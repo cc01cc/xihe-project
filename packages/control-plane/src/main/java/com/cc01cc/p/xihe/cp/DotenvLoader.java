@@ -15,7 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Module-local env chain loader (PLAN-0307 T3.1/T3.5; spec/config-env-target §1.2/§1.5).
+ * Module-local env chain loader.
  *
  * <p>Single-authority loader for the Control Plane: CLI {@code --set} &gt; process env snapshot &gt;
  * file chain ({@code .env} → {@code .env.$XIHE_ENV} → {@code .env.local}) &gt; code default.

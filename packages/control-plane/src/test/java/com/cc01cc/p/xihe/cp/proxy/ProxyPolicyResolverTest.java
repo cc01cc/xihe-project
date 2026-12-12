@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-2004 §2: the three layers resolve by narrowing only. The cases below are the acceptance
+ * * The three layers resolve by narrowing only. The cases below are the acceptance
  * matrix: precedence, each widening rejection, and the freeze step.
  */
 class ProxyPolicyResolverTest {

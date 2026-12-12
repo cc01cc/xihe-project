@@ -32,8 +32,8 @@ public interface AuthorizationGrantRepository extends JpaRepository<Authorizatio
      *   <li>a {@code null} workspace argument therefore yields instance rows only.</li>
      * </ul>
      *
-     * <p>The retired {@code default}/{@code direct} sources are excluded by construction: they
-     * are not in the caller's source list, so a leftover V87 row is inert until V88 converts it
+     * <p>The {@code default}/{@code direct} sources are excluded by construction: they
+     * are not in the caller's source list, so such a row is inert until conversion rewrites it
      * (or the caller deliberately keeps reading it).</p>
      */
     @Query("select g from AuthorizationGrant g "

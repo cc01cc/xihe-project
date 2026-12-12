@@ -12,7 +12,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-830 / DEV-037 §2: one namespace registry decides the matcher and whether a namespace may be
+ * One namespace registry decides the matcher and whether a namespace may be
  * written to a grant. Each case pins a face that used to be a scattered string literal, so a future
  * namespace is a registry row rather than a parser change.
  */

@@ -17,12 +17,12 @@ import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-579: the audit write faces of {@link AuditLogger} must be enumerated from the class itself,
+ * The audit write faces of {@link AuditLogger} must be enumerated from the class itself,
  * never from a hand written list, and call sites must be resolved <b>by receiver type</b>.
  *
  * <p>Why the second half matters: grepping {@code ".record(" } counts every unrelated {@code record}
- * method in the tree (measured 2026-11-14: 69 hits, of which almost none target AuditLogger), and
- * grepping a method name twice gave two different numbers for the same method (72 vs 73). ArchUnit
+ * method in the tree, and grepping a method name twice can give two different numbers for the same
+ * method. ArchUnit
  * resolves the receiver type from bytecode, so this class is both the instrument and the gate.</p>
  */
 class AuditEntryPointInventoryTest {
@@ -90,10 +90,10 @@ class AuditEntryPointInventoryTest {
             }
         }
 
-        // task-598 follow-up (2026-11-18, cp-2): the sentinel above hit its own documented branch --
-        // DoNotIncludeTests() now drops the test surface on this toolchain (ArchUnit on Java 25), so the
-        // manual location filter was deleted as the in-code instruction says. Main-only scope is trusted
-        // to the import option again.
+        // The sentinel above hits its own documented branch:
+        // {@code DoNotIncludeTests()} drops the test surface on this toolchain (ArchUnit on Java 25), so the
+        // manual location filter is unnecessary; main-only scope is trusted
+        // to the import option.
 
         int foreign = 0;
         java.util.Set<String> foreignNames = new java.util.TreeSet<>();
@@ -147,7 +147,7 @@ class AuditEntryPointInventoryTest {
         json.append("  \"_total\": ").append(total).append(",\n");
         json.append("  \"_foreignEntryPoints\": ").append(foreign).append("\n}\n");
 
-        // task-607: the artefacts follow the real build output, never a hard coded target/. Two lanes
+        // The artefacts follow the real build output, never a hard coded target/. Two lanes
         // building into different directories must each read their own file.
         Path outputDir = outputDirectory();
         Files.createDirectories(outputDir);

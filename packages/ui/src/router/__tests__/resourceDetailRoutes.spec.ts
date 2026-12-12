@@ -9,7 +9,7 @@ import {
 } from "../resourceDetailRoutes";
 
 /**
- * task-228：资源详情路由的**装配**判据（不拉真 router 实例）。
+ * 资源详情路由的**装配**判据（不拉真 router 实例）。
  *
  * <p>为什么不用真 router：实测在 `beforeAll` 里 `import("../index")` 会把整条应用外壳拉起来
  * （全局守卫 + 布局 + api）并超时；而本卡要钉的两件事本身是**可判定**的：
@@ -34,7 +34,7 @@ function location(
     } as unknown as RouteLocationNormalized;
 }
 
-describe("资源详情路由表形状（task-228）", () => {
+describe("资源详情路由表形状", () => {
     // knowledge remains a G3 gap; scratchpad is a personal resource with a detail route.
     it("可管理资源各一条详情路由；knowledge 不在「可管理资源」集合里", () => {
         expect([...RESOURCE_DETAIL_IDS]).toEqual(["scratchpad", "credentials", "mcp", "skills"]);
@@ -72,7 +72,7 @@ describe("?layer= 强制（缺省/非法都落到默认层并 replace 回 URL）
         const redirect = normalizeResourceLayerQuery("mcp")(
             location("resources-mcp-detail", { layer: "SESSION" }),
         );
-        // task-145 / DSD-1511：mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区只剩 INSTANCE
+        // mcp 的 WORKSPACE 层在「工作区设置」，资源区只剩 INSTANCE
         // ⇒ 默认（回落）层从 WORKSPACE 变为 INSTANCE。
         expect(redirect).toMatchObject({ query: { layer: "INSTANCE" }, replace: true });
     });
@@ -88,7 +88,7 @@ describe("?layer= 强制（缺省/非法都落到默认层并 replace 回 URL）
         const redirect = normalizeResourceLayerQuery("mcp")(
             location("resources-mcp-detail", { layer: "USER" }),
         );
-        // 同上：mcp 可见层只剩 INSTANCE（task-145 / DSD-1511），默认层不再是 WORKSPACE。
+        // 同上：mcp 可见层只剩 INSTANCE，默认层不是 WORKSPACE。
         expect(redirect).toMatchObject({ query: { layer: "INSTANCE" }, replace: true });
     });
 

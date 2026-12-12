@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1201 integration: the passthrough endpoint must relay the rendered body <b>byte-for-byte</b>,
+ * * Integration: the passthrough endpoint must relay the rendered body <b>byte-for-byte</b>,
  * attach the registry-declared credential header in memory, scan usage on the CP side into a
  * {@code llm.usage} event, and never let a header reach the audit row.
  */

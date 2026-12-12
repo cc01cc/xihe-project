@@ -56,7 +56,7 @@ public record PolicyContext(Map<String, ToolFaceRegistry.Face> extraFaces,
 
     /**
      * Fail-closed context: every builtin action class is on the ask list so no unreadable
-     * context can relax the decision to an automatic allow (spec §4.3). Used when persisted
+     * context can relax the decision to an automatic allow. Used when persisted
      * context cannot be read.
      */
     public static PolicyContext failedClosed() {

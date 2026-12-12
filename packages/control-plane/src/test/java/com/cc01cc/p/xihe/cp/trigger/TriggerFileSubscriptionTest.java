@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-1714: explicit file subscriptions share the task-1708 table and delivery path, but accept
+ * * Explicit file subscriptions share the automation subscription table and delivery path, but accept
  * only a non-empty path/change scope and the three file-safe actions.
  */
 class TriggerFileSubscriptionTest {

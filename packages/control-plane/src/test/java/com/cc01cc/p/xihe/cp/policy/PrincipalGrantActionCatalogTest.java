@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0585: unit coverage for the pieces the HTTP contract cannot reach without a live database —
- * the action/resource catalog rules and the narrowed 409 classification (only the V65
+ * Unit coverage for the pieces the HTTP contract cannot reach without a live database —
+ * the action/resource catalog rules and the narrowed 409 classification (only the direct-grant
  * {@code uq_grants_direct_subject} race maps to {@code DIRECT_GRANT_CONFLICT}).
  */
 class PrincipalGrantActionCatalogTest {

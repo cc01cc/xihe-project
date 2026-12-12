@@ -1,5 +1,5 @@
 /**
- * BL-352 真栈复核 · 首绑闭环探针（`@host`）。
+ * 真栈复核 · 首绑闭环探针（`@host`）。
  *
  * 要回答的问题（`0673` 在 lab 里撞了三道门后提出的）：**"给 agent 主体加工作区角色"的正确顺序是什么？
  * 顺序错了会得到什么错？** 本文件把它写成一条**可执行**的顺序证明：
@@ -22,7 +22,7 @@
  *    （新建主体只有 instance 作用域默认角色 `bindInstanceRoles`，而 `roleBoundPrincipalIds` 只查
  *    `scope_type='workspace'`（`:520-527`）⇒ 首绑前必然没有 workspace 绑定。）
  *
- * 2. **首绑之后加"系统工作区角色"恒 409 `ROLE_BINDING_EXCEEDS_CAP`（产品现状 = BL-355，待裁定）**。
+ * 2. **首绑之后加"系统工作区角色"恒 409 `ROLE_BINDING_EXCEEDS_CAP`（产品现状，待裁定）**。
  *    cap = `retainCovered(bindingPermissions, principalEffectiveAtoms)`（`AgentPrincipalService:602-614`），
  *    即角色原子必须**同时**出现在「② 授的权限」与「主体自身原子集」里；
  *    而 `WS_VIEWER` = `read` + `USE_WORKSPACE_RUNTIME`（`SystemGrantPresetCatalog:196-204`）、
@@ -34,7 +34,7 @@
  *
  * 第 2 个用例（可选正向面）：② 一次性授满 `AGENT_USER` 的原子集（cap 覆盖全部原子）后，尝试绑
  * `AGENT_USER`（原子集 = `AGENT_BASE_ATOMS`）⇒ 期望 201。这是"能否找到**原子集 ⊆ cap**
- * 的系统角色"的探针：若它也失败，正好是 `BL-355` 的补强证据（**不自建自定义角色**，避免污染测试数据）。
+ * 的系统角色"的探针：若它也失败，正好是该缺口的补强证据（**不自建自定义角色**，避免污染测试数据）。
  *
  * 必须经 `scripts/e2e-host.mjs` 运行（依赖 runner 注入的 `XIHE_*` 与隔离栈/库）。
  */
@@ -67,9 +67,9 @@ const CP_POLICY_JAVA = resolve(
  * `ACTION_*` 的字符串值再从 `ToolFaceRegistry.java` 的常量声明解析。产品以后再加原子，
  * 本 spec 自动跟随，不需要改常量。
  *
- * 常量当前住在 `PermissionCatalogData.java` 的 `Presets` 内部类（task-1004 搬迁）。
+ * 常量住在 `PermissionCatalogData.java` 的 `Presets` 内部类。
  *
- * 首绑 cap 不能含 `exec@*`：`AGENT_USER` 是 `BASE_ATOMS` **minus exec**（DSD-1500 R2，exec 改为显式
+ * 首绑 cap 不能含 `exec@*`：`AGENT_USER` 是 `BASE_ATOMS` **minus exec**（exec 改为显式
  * 绑 `WS_RUNNER`），含 exec 会触发 `AGENT_PERMISSION_SCOPE_EXCEEDED`（principal-exceeding=[exec@*]）。
  * exec 的超范围行为由下方独立负向断言覆盖。
  */
@@ -96,7 +96,7 @@ function agentBaseAtomPermissions(): Array<{ actionClass: string; resource: stri
     const registry = readFileSync(resolve(CP_POLICY_JAVA, "ToolFaceRegistry.java"), "utf8");
     const actionClasses = new Map<string, string>();
     for (const match of registry.matchAll(
-        // 用 \x22 代替裸双引号：块注释门把正则里的 " 当成字符串起点（task-803 实测），
+        // 用 \x22 代替裸双引号：块注释门把正则里的 " 当成字符串起点（实测），
         // 语义等价（匹配 Java 常量声明里的字符串字面量）。
         /public\s+static\s+final\s+String\s+(ACTION_[A-Z0-9_]+)\s*=\s*\x22([^\x22]*)\x22;/gu,
     )) {
@@ -178,7 +178,7 @@ test("@host BL-352 首绑闭环：顺序错 ⇒ 403；首绑 ⇒ 200；再绑系
             "若 403 ROLE_NOT_GRANTABLE 且 detail 含 MEMORY_WRITE_SELF ⇒ BL-349 回退（查 V129/V130 与 seed）",
     ).toBe(200);
 
-    // ③ 首绑之后再绑系统工作区角色 ⇒ 409 ROLE_BINDING_EXCEEDS_CAP（= BL-355 的存在性证明）
+    // ③ 首绑之后再绑系统工作区角色 ⇒ 409 ROLE_BINDING_EXCEEDS_CAP（缺口的存证）
     const secondRole = await request.post(
         `${CP_URL}/api/v1/agent-principals/${principalId}/presets?workspaceId=${workspaceId}`,
         { headers, data: { presetId: WS_VIEWER_ROLE_ID } },
@@ -191,8 +191,8 @@ test("@host BL-352 首绑闭环：顺序错 ⇒ 403；首绑 ⇒ 200；再绑系
     expect(secondRoleText, `③ 应命中 ROLE_BINDING_EXCEEDS_CAP；实际：${secondRoleText}`).toContain(
         "ROLE_BINDING_EXCEEDS_CAP",
     );
-    // 断言消息把产品缺口写进"通过路径"，避免后来者误以为这是测试问题：
-    // cap 天花板：AGENT_USER 缺 USE_WORKSPACE_RUNTIME ⇒ 系统工作区角色不可授予（BL-355，待产品裁定）
+    // 断言消息把产品缺口写进"通过路径"，避免把它误读成测试问题：
+    // cap 天花板：AGENT_USER 缺 USE_WORKSPACE_RUNTIME ⇒ 系统工作区角色不可授予（待产品裁定）
     console.log(
         `[bl352-loop] OK principal=${principalId} workspace=${workspaceId} cp=${CP_URL} ` +
             `earlyBind=${earlyBind.status()} firstBind=200 systemRole=${secondRole.status()}(ROLE_BINDING_EXCEEDS_CAP)`,
@@ -204,8 +204,8 @@ test("@host BL-352 可选正向面：cap 覆盖 AGENT_BASE_ATOMS 后能否授予
 }) => {
     // 这条探"原子集 ⊆ cap 的系统角色是否存在"：
     // ② 授满 AGENT_USER 原子集（AGENT_BASE_ATOMS）⇒ cap 覆盖 AGENT_USER 原子集 ⇒ 应 201。
-    // 若它失败，说明**连唯一的候选系统角色也授不了** ⇒ BL-355 的补强证据（不要自建角色绕过）。
-    // AGENT_USER 原子集 == BASE_ATOMS minus exec；带 USE_WORKSPACE_RUNTIME 的角色恒 409（BL-355）
+    // 若它失败，说明**连唯一的候选系统角色也授不了** ⇒ 该缺口的补强证据（不要自建角色绕过）。
+    // AGENT_USER 原子集 == BASE_ATOMS minus exec；带 USE_WORKSPACE_RUNTIME 的角色恒 409
     const owner = await registerJourneyUser(request, "bl352-positive-owner");
     const workspaceId = owner.workspaceId;
     const headers = { ...owner.headers, "X-Workspace-Id": workspaceId };

@@ -18,7 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0605: run-bound byte channel for image attachments.
+ * Run-bound byte channel for image attachments.
  *
  * <p>The Agent never receives image bytes through the dispatch payload; it pulls them
  * back over the internal route, and every pull must prove three-way ownership
@@ -30,7 +30,7 @@ public class AttachmentContentService {
 
     private static final Logger logger = LoggerFactory.getLogger(AttachmentContentService.class);
 
-    /** Per-image ceiling for the vision channel (PLAN-0605 D6). */
+    /** Per-image ceiling for the vision channel. */
     public static final long MAX_IMAGE_BYTES = 10L * 1024 * 1024;
 
     private static final Set<String> SUPPORTED_IMAGE_MIMES =

@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-996 / task-948 (R39 治理面): HTTP face of 「与模板对比」 and 「重新对齐」.
+ * HTTP face of 「与模板对比」 and 「重新对齐」.
  *
  * <pre>
  * GET  /api/v1/presets/governance/compare?subjectType=&amp;subjectId=&amp;presetId=

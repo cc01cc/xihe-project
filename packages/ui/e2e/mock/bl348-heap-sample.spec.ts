@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-348 heap 口径通道的**采样夹具**（由采样探针驱动，也可单独跑）。
+ * heap 口径通道的**采样夹具**（由采样探针驱动，也可单独跑）。
  *
  * 与 `bl329-long-session-budget.spec.ts` 的分工：
  * - 那个用例是**预算门**（断言预算，跑在 dev server 上，heap 只做量级 sanity）；
@@ -151,7 +151,7 @@ test.describe("BL-348 heap 口径通道", () => {
         const outPath = process.env.BL348_OUT;
         if (outPath) writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
         console.log(`[BL-348 SAMPLE] ${JSON.stringify(metrics)}`);
-        // 通道**不做断言**：预算断言属于 BL-329 的门，本夹具只负责"如实、可比地采样"。
+        // 通道**不做断言**：预算断言属于预算门，本夹具只负责"如实、可比地采样"。
         expect(metrics.renderedRows.median).toBeGreaterThan(0);
     });
 });

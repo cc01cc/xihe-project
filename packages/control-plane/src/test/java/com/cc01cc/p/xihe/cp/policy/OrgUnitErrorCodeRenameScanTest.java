@@ -12,14 +12,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-838: the org-unit governance refusal is a <b>preset</b> judgement, so the retired role-scoped
+ * The org-unit governance refusal is a <b>preset</b> judgement, so the role-scoped
  * spelling of the refusal code (and its response component) must be gone. This is the
  * reverse half of the rename: a positive assertion somewhere else cannot prove the old string
  * never lingers next to it, and a stale copy in a description is exactly what a client would read.
  *
- * <p>The scan is scoped to this module's sources plus {@code spec/protocol/http/openapi.yaml} — the card's
+ * <p>The scan is scoped to this module's sources plus {@code spec/protocol/http/openapi.yaml} — the
  * write surface. {@code packages/ui} and {@code docs/i18n} are owned by other lanes; their copies
- * are reported by task-838 rather than edited here.</p>
+ * are reported rather than edited here.</p>
  */
 class OrgUnitErrorCodeRenameScanTest {
 

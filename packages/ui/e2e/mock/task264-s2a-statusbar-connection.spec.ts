@@ -5,9 +5,9 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 const SESSION_ID = "task264-session";
 
 /**
- * task-264（S2a）验收：**非聊天页面包屑可见 + 连接态正确**。
+ * 验收：**非聊天页面包屑可见 + 连接态正确**。
  *
- * <p>这是开口项 1（D-1640 ①：SSE 连接态提升 store、状态栏上移壳层）「做与不做」的唯一差别：
+ * <p>这是开口项 1（SSE 连接态提升 store、状态栏上移壳层）「做与不做」的唯一差别：
  * 状态栏若仍是页面级（只挂 WorkspaceView），其余五页就没有面包屑。本 spec 用**非聊天页**咬住它。</p>
  *
  * <p><b>为什么选 environment 而不是 scheduled-tasks</b>：连接态「正确与否」取决于该页是否订阅
@@ -27,13 +27,13 @@ const SESSION_ID = "task264-session";
  * </ol>
  *
  * <p>连接态断言用 data-connection-state 属性（三态各有独立值），不是「元素存在」
- * （D-1153 判据，与 WorkspaceStatusBar.spec.ts 同口径）。面包屑段结构用 data-slot，
- * 与 task185-breadcrumb-segments.spec.ts 同口径。</p>
+ * （判据与 WorkspaceStatusBar.spec.ts 同口径）。面包屑段结构用 data-slot，
+ * 与面包屑段结构 spec 同口径。</p>
  */
 test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接态读数）", () => {
     // 夹具缺口（不是放宽产品断言）：mock 车道没有「工作区环境」读面端点
     // （GET /api/v1/workspaces/{id}/environment）⇒ 环境页必 404。本读数只关心壳层面包屑/连接态，
-    // 页面自身的错误态不影响读数；逐条放行该端点（task174-six-pages-aria.spec.ts 同口径）。
+    // 页面自身的错误态不影响读数；逐条放行该端点（与六页 aria spec 同口径）。
     test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, "workspaces/[^/]+/environment"] });
 
     test("直链非聊天页（environment，不订阅 SSE）：面包屑三段、唯一 aria-current、连接态=未连接", async ({
@@ -80,7 +80,7 @@ test.describe("task-264 S2a：状态栏壳化（面包屑全页可见 + 连接�
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // ② 会话页按 task-118 不挂工作区二级导航；用面包屑回概览，再点导航「环境」。
+        // ② 会话页不挂工作区二级导航；用面包屑回概览，再点导航「环境」。
         await page.getByTestId("workspace-breadcrumb-container").click();
         await expect(page.getByTestId("workspace-overview-page")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,

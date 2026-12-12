@@ -25,10 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-313 / D-182: the materializer's malformed-row repair path must survive its own flush order.
+ * The materializer's malformed-row repair path must survive its own flush order.
  *
- * <p>task-933: a malformed `source='assigned'` row with a NULL origin (multiple atoms in one
- * permissions array — produced by legacy fixture SQL or manual damage, never by the product)
+ * <p>A malformed `source='assigned'` row with a NULL origin (multiple atoms in one
+ * permissions array — produced by fixture SQL or manual damage, never by the product)
  * violates {@code uq_grants_role_atom}'s
  * one-atom-per-row invariant. {@code reconcile} correctly puts such a row into {@code toDelete} and
  * rewrites the desired atoms, but before the flush fix Hibernate executed the INSERT before the
@@ -94,7 +94,7 @@ class PresetGrantMalformedReconcileTest extends AbstractReusableIntegrationTest 
 
         // The damage: one malformed multi-atom row — exactly the runner-DB shape
         // ([network, SPAWN_AGENT@*], source='assigned', NULL origin, instance scope).
-        // task-933: an assigned row is what the materializer owns now; a NULL origin pins it to
+        // An assigned row is what the materializer owns; a NULL origin pins it to
         // the unattributed group, which survives a group rewrite ONLY while it parses as one
         // atom — this one is malformed (two atoms) and the malformed-branch of reconcile
         // deletes it exactly as before.

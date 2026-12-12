@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -21,7 +21,7 @@ const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const MODEL_ID = process.env.XIHE_E2E_FAKE_MODEL ?? "fake-openai";
 const EVIDENCE_DIR = evidenceDir("plan-0572");
 
-/** PLAN-0572: a persisted tool card must come back after a full page reload. */
+/** a persisted tool card must come back after a full page reload. */
 test.describe("@host PLAN-0572 tool card refresh", () => {
     test("read_file tool card survives refresh on desktop and mobile", async ({
         page,
@@ -38,13 +38,13 @@ test.describe("@host PLAN-0572 tool card refresh", () => {
         await ensureAgentWorkspaceBinding(wsId);
         await waitForControlPlaneAgentReady(request, headers);
 
-        // PLAN-0374 session gates: Session creation requires a workspace-bound
+        // Session gates: Session creation requires a workspace-bound
         // agent principal, so create template → principal → binding → session.
         const meRes = await request.get(`${CP_URL}/api/v1/auth/me`, { headers });
         expect(meRes.ok(), await meRes.text()).toBeTruthy();
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, headers, {
             userId,

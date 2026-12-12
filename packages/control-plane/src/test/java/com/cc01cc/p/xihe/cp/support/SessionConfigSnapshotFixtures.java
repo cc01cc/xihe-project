@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 
 /**
- * task-1520 / V208 fixture: {@code sessions.config_snapshot} is NOT NULL and
+ * V208 fixture: {@code sessions.config_snapshot} is NOT NULL and
  * {@code SessionConfigSnapshotService} is the only production writer. Test code that inserts a
  * {@code Session} straight through a repository bypasses that service, so hundreds of fixtures
  * carried {@code null} and every one of them failed against the real PostgreSQL schema.

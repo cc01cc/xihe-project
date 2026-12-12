@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0622 M1.5 (R1/R3/R5/R6/R7 + V8): the unified governor's contract, on a controllable clock
+ * The unified governor's contract, on a controllable clock
  * so expiry and window behaviour are deterministic without sleeping.
  */
 class ResourceGovernorTest {

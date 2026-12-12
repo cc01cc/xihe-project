@@ -1,9 +1,9 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R9 @host — reasoning（思考过程）三段同值矩阵。
+ * @host — reasoning（思考过程）三段同值矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M7 组）只验流式渲染，并把
- * **「完成后的持久折叠态」明确留给 real-lane R9**（mock 注释原话）。本 spec 验真栈三段：
+ * mock 侧的 transport spec 只验流式渲染，并把
+ * **「完成后的持久折叠态」留给 real-lane**（mock 注释原话）。本 spec 验真栈三段：
  *
  *  1. **durable 读面**：`<think>…</think>` 载体（fake LLM `XIHE-E2E-REASONING` marker，
  *     见 `e2e/fixtures/reasoning-chunks.mjs` 的载体选择依据）随 `delta.content` 入库 ⇒
@@ -60,16 +60,16 @@ interface MessageRow {
     role?: string;
     content?: string;
     runId?: string;
-    /** PLAN-0659 T1.2 的 actor 归因来源；PLAN-0669 M1b（V121）起 durable 读面返回该字段。 */
+    /** actor 归因来源；durable 读面返回该字段。 */
     participantId?: string | null;
 }
 
 /**
- * 归因证据（PLAN-0659 §2 混主体正例）：durable 消息行里的 `participantId` 必须齐全。
+ * 归因证据（混主体正例）：durable 消息行里的 `participantId` 必须齐全。
  *
- * PLAN-0669 M1（V121）前该字段恒缺省（BL-197 ①：`actorView.hasMultipleActors` 因此恒 false，
- * actor 徽标永不渲染）；M1b 起 CP 投影该字段，这里从"只记日志"升级为**断言**：
- * R9-1 只有一条 assistant 行 ⇒ `withParticipantId=1`（Lead 2026-11-05 验收口径）。
+ * 该字段缺省时 `actorView.hasMultipleActors` 恒 false，
+ * actor 徽标永不渲染；CP 投影该字段后，这里从"只记日志"升级为**断言**：
+ * 只有一条 assistant 行 ⇒ `withParticipantId=1`。
  */
 async function logParticipantIdAvailability(request: APIRequestContext): Promise<void> {
     const response = await request.get(messagesPath(), { headers });
@@ -197,7 +197,7 @@ test.describe("@host PLAN-0658 R9 reasoning 三段同值", () => {
 
     test("R9-2 UI 完成态：reasoning 过程行默认折叠、正文无原始标签", async ({ page }) => {
         expect(durableContent, "R9-1 必须先拿到 durable 内容").not.toBe("");
-        // OWNER 视角的浏览器上下文种子（PLAN-0560：角色只认 sessionStorage）。
+        // OWNER 视角的浏览器上下文种子（角色只认 sessionStorage）。
         await page.addInitScript(
             ({ accessToken, ws }) => {
                 localStorage.setItem("xihe-token", accessToken);
@@ -244,7 +244,7 @@ test.describe("@host PLAN-0658 R9 reasoning 三段同值", () => {
         await expect(reasoningRows.first(), "reasoning 过程行").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        // PLAN-0659 T2.1 §2 · T1.2 渲染契约（real 链路，身份只认 data-*）：
+        // 渲染契约（real 链路，身份只认 data-*）：
         // ① 过程行带 `data-process-kind`；
         // ② 本会话是**单主体**（只有 PRIMARY agent 应答）⇒ 不得出现 `process-row-actor` 徽标；
         // ③ 单 run 会话**无** `run-header`（只有分组态/多 run 才渲染）。
@@ -278,7 +278,7 @@ test.describe("@host PLAN-0658 R9 reasoning 三段同值", () => {
             "正文结论可见",
         ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // 展开：第二段（只在展开体里）出现 ⇒ 折叠/展开两态可区分（BL-231「展不开」若复现就在这失败）。
+        // 展开：第二段（只在展开体里）出现 ⇒ 折叠/展开两态可区分（「展不开」若复现就在这失败）。
         await toggle.click();
         await expect(toggle, "展开后 aria-expanded=true").toHaveAttribute("aria-expanded", "true");
         await expect(
@@ -334,7 +334,7 @@ test.describe("@host PLAN-0658 R9 reasoning 三段同值", () => {
             timeout: LONG_TIMEOUT_MS,
         });
         const toggle = reasoningRows.first().getByTestId("process-row-toggle");
-        // 刷新后仍是折叠态（持久折叠 = mock M7 留给 R9 的判据）。
+        // 刷新后仍是折叠态（持久折叠 = mock 留给 real-lane 的判据）。
         await expect(toggle, "刷新后默认折叠").toHaveAttribute("aria-expanded", "false");
         await expect(
             reasoningRows.first().getByText(REASONING_STEP_2, { exact: false }),
@@ -352,28 +352,23 @@ test.describe("@host PLAN-0658 R9 reasoning 三段同值", () => {
     });
 
     /**
-     * PLAN-0659 T2.1 §2 · T1.2 渲染契约**正例**：混主体线程里，过程行必须挂 actor 徽标，
+     * 渲染契约**正例**：混主体线程里，过程行必须挂 actor 徽标，
      * 且 `data-actor-principal-id` = 该过程行所属消息的参与者 id，**顺序与发言顺序一致**。
      *
      * 只证明"单主体不出徽标"（负例）不够 —— 那只能说明"不乱显示"；本用例证明
-     * "该显示时显示对了"（0659 的核心卖点：混主体可辨）。
+     * "该显示时显示对了"（混主体可辨）。
      *
-     * 构造：本会话已由 PRIMARY agent 产出 R9-1 的 reasoning 消息（participantId = PRIMARY 行）；
+     * 构造：本会话已由 PRIMARY agent 产出一条 reasoning 消息（participantId = PRIMARY 行）；
      * 本用例再加入第二个 agent 参与者（as 它发送）产出第二条 reasoning 消息 ⇒ 线程里
      * 两个不同 `message.participantId` ⇒ `hasMultipleActors=true` ⇒ 两条过程行都带 actor 徽标。
      *
-     * **2026-11-04 曾实测不成立（BL-197 ①），2026-11-05 已由 PLAN-0669 M1 补齐** ——
      * `actorView.actorOf` 从 `message.participantId` 派生徽标，`hasMultipleActors` 也只看这个字段；
-     * M1 之前 durable 读面 `SessionMessage` 没有 `participantId`，历史线程里 `hasMultipleActors`
-     * 恒 false ⇒ actor 徽标永不渲染（当时实测 `process-row-actor` count=0、`process-reasoning`=2）。
-     * **2026-11-05 真栈复验（PLAN-0669 M1 已合入 develop `ea26a672`，flyway 122）**：
-     * durable 归因已补齐 —— 两条 assistant 行各自带不同 `participantId`（SQL + API 双证），
+     * durable 读面 `SessionMessage` 必须带 `participantId`，否则历史线程里 `hasMultipleActors`
+     * 恒 false ⇒ actor 徽标永不渲染（`process-row-actor` count=0、`process-reasoning`=2）。
+     * 真栈读数：两条 assistant 行各自带不同 `participantId`（SQL + API 双证），
      * 消息身份行也按服务端归因正确渲染（`AgentR9… 主智能体` / `AgentR9Extra… 成员`）。
-     * **但 reasoning 过程行仍无 actor 徽标**：`ReasoningPart.vue` 渲染 `ProcessRow` 时
-     * 没有把 `actor` 透传下去（同一缺口只在 reasoning 行；thinking marker / tool card 已接）。
-     * **BL-286 已合入 develop（`935c9ff3` / `94a9830b`）**：`ReasoningPart` 现在把
-     * `actor` 从 `MessageItem.actorForRows` 透传到 `ProcessRow`，reasoning 行与 thinking/tool
-     * 行同一契约；本用例解除 `.fixme`，由真栈复验（stack-1，`runningCommit=79cca962`）。
+     * `ReasoningPart` 把 `actor` 从 `MessageItem.actorForRows` 透传到 `ProcessRow`，
+     * reasoning 行与 thinking/tool 行同一契约；本用例由真栈复验。
      */
     test("R9-4 混主体：两个 principal 各出过程行，actor 徽标 id 与顺序正确", async ({
         page,

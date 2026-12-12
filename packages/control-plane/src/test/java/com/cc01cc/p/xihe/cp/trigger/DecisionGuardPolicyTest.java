@@ -7,7 +7,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * task-1913: the pure decision matrix of the guard.
+ * * The pure decision matrix of the guard.
  *
  * <p>The guard is the user's proxy: only an explicit grant, an enabled profile, a low-risk
  * reversible action, the represented user as the subject, and confidence at/above the threshold

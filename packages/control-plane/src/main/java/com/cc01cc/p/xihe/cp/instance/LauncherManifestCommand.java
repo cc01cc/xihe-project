@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * task-2031: the only control-plane-to-launcher bridge for the instance manifest.
+ * The only control-plane-to-launcher bridge for the instance manifest.
  *
  * <p>This class never reads or writes instance.json itself. It invokes the packaged launcher with
  * a bounded subprocess and consumes the launcher's stable {@code __XIHE_JSON__} read protocol.</p>

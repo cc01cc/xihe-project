@@ -23,11 +23,11 @@ class TelemetryControllerTest {
             new tools.jackson.databind.ObjectMapper();
 
     /**
-     * 2026-11-04（task-29 C 类）：`TelemetryController` 的 RollingFileAppender 建在**静态初始化**里，
-     * sink 路径由类首次加载那一刻的 XIHE_LOG_DIR 决定；别的测试 reset logback 后 appender 被摘掉且
-     * 静态块不会重跑 —— 这正是白名单里"顺序/残留文件敏感 1F+1E"的根因。
-     * 所以本类改断**控制器确实把记录交给 xihe.telemetry**（挂一个本进程 ListAppender，顺序无关），
-     * 并在产品 appender 仍存在时额外验证"落盘"（有上限轮询，不固定 sleep）。
+     * * `TelemetryController` 的 RollingFileAppender 建在**静态初始化**里，
+     * * sink 路径由类首次加载那一刻的 XIHE_LOG_DIR 决定；logback 被 reset 后 appender 会被摘掉，
+     * * 静态块不会重跑，所以文件面不能作为唯一断言。
+     * * 本类断言**控制器确实把记录交给 xihe.telemetry**（挂一个本进程 ListAppender，顺序无关），
+     * * 并在产品 appender 仍存在时额外验证落盘（有上限轮询，不固定 sleep）。
      */
     private static ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent>
             attachTelemetryCapture() {

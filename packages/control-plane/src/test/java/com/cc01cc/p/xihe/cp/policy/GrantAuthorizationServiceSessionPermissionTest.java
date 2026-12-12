@@ -29,7 +29,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** task-1688: the responder's member permission is an additional ceiling, never a widening. */
+/** The responder's member permission is an additional ceiling, never a widening. */
 class GrantAuthorizationServiceSessionPermissionTest {
 
     private static final String USER_ID = "11111111-1111-4111-8111-111111111111";

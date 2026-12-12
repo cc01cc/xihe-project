@@ -1,4 +1,4 @@
-/** task-758：认证面稳定错误码 → 本地化文案。 */
+/** 认证面稳定错误码 → 本地化文案。 */
 export const AUTH_ERROR_KEYS: Record<string, string> = {
     INVALID_CREDENTIALS: "authErrors.invalidCredentials",
     AUTH_RATE_LIMITED: "authErrors.rateLimited",
@@ -12,7 +12,7 @@ export const AUTH_ERROR_KEYS: Record<string, string> = {
 };
 
 /**
- * task-902：CP 的 canonical atom 名（action: / cap:）在读取边界归一化一次。
+ * CP 的 canonical atom 名（action: / cap:）在读取边界归一化一次。
  * body action 比较只认裸名；cap: 不参与 action 比较。
  */
 export function bareAtom(value: string | null | undefined): string | null {

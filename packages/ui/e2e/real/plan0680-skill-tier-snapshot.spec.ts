@@ -1,23 +1,22 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0680 T3.1 — 技能绑定双轴 **快照 tier 成功链**真栈 spec（`@host`）
+ * 技能绑定双轴 **快照 tier 成功链**真栈 spec（`@host`）
  *
- * 对应任务：`tasks.md:32` T3.1「host E2E 单 spec（成功链）：J1 + J2（绑定 → run →
- *   快照 tier 三字段 → 解绑 → 快照少一项）」。
- * 对应判据：`verify.md:14` **V2「快照落双轴 tier」**——
+ * 覆盖：绑定 → run → 快照 tier 三字段 → 解绑 → 快照少一项。
+ * 判据 **「快照落双轴 tier」**：
  *   该 run `skills_snapshot.items[]` 含该 skill 且 `tier.scopeType='workspace'`、
  *   `tier.subjectType='agent_principal'`（host E2E 断言快照 JSON）；解绑后快照少一项。
- *   判据原文期望（`verify.md:16`）：`tier={subjectType:'agent_principal',
+ *   期望形状：`tier={subjectType:'agent_principal',
  *   scopeType:'workspace', definitionScopeType:…}`。
  *
- * 为什么必须有这条：现有 `plan0680-skill-dual-axis.spec.ts` 覆盖 J1/J2/J3/J8/J9，
+ * 为什么必须有这条：现有双轴 spec 覆盖绑定/解绑/跨工作区负例，
  *   但**没有任何一条读 `skills_snapshot`**——绑定写入面绿了不等于 run 时真的把
- *   双轴 tier 冻结进快照。tier 三字段是本 PLAN 的核心产物，只能靠跑真 chat 验证。
+ *   双轴 tier 冻结进快照。tier 三字段是技能绑定的核心产物，只能靠跑真 chat 验证。
  *
  * 栈前条件（窗口期缺一不可）：
  *   1. 隔离栈经 `scripts/e2e-host.mjs` 启动，注入 `XIHE_E2E_PG_CONTAINER` /
  *      `XIHE_E2E_PG_DATABASE` / `XIHE_E2E_PG_USER`（读 `chat_runs` 用 psql 直连隔离库，
- *      与 `plan0678-skills-positive.spec.ts` 同口径）。
+ *      与 skills 正例 spec 同口径）。
  *   2. CP `/actuator/health` == 200，Agent 已就绪（chat 会真派发到 fake provider）。
  *      **CP 侧 readiness 由本 spec 自己等**（`waitForControlPlaneAgentReady`，见 ③ 处
  *      注释）：CP 的 chat 准入读的是 `HealthMonitor` 缓存而不是实时探针，新栈首轮
@@ -25,9 +24,9 @@
  *      `AGENT_UNAVAILABLE`（r7 实证，属 spec 前置缺口，不是产品缺陷）。
  *   3. `ensureFakeUserProvider` 能在新注册身份上装好 fake provider（本 spec 自建身份，
  *      不依赖预置种子用户）。
- *   4. **【D-67 supersede】instance 作用域技能导入需要 instance admin**（`SkillImportService:80-92`
+ *   4. **instance 作用域技能导入需要 instance admin**（`SkillImportService:80-92`
  *      实证：`instance ⇒ instance admin`，否则 403 `SKILL_IMPORT_FORBIDDEN`）。
- *      **403 是正确产品行为，不是缺陷**；0680 的被测面是**绑定 / 快照 / 层级**，不是导入授权。
+ *      **403 是正确产品行为，不是缺陷**；被测面是**绑定 / 快照 / 层级**，不是导入授权。
  *      因此本 spec 在**隔离库**落一行授权种子作为**夹具前置**：
  *      `grant_preset_bindings(SUPER_ADMIN, instance)` + **`grants`（`MANAGE_SKILL_LIBRARY`@`*`,
  *      `source=preset`, instance）** —— 后者才是真正生效的物化授权（`RequesterAuthority`
@@ -40,10 +39,10 @@
  *      （不匹配直接 fail，绝不触碰 stack-1 的 `xihe_1`），随栈销毁。
  *
  * 运行（窗口期，`--spec` 不合法——spec 是**位置参数**，cwd = `packages/ui`）：
- *   `mise run test:e2e:host -- --report-name=plan0680-t3-1 --expect-tests=1 e2e/real/plan0680-skill-tier-snapshot.spec.ts`
+ *   `mise run test:e2e:host -- --report-name=<name> --expect-tests=1 e2e/real/<本文件>`
  * 实施期不启栈、不跑浏览器；本文件只保证 `--list` 通过。
  *
- * 冻结语义来源：`spec/agent/principal-workspace-binding.md:72-125`「技能绑定双轴（PLAN-0680 增补）」
+ * 冻结语义来源：`spec/agent/principal-workspace-binding.md:72-125`「技能绑定双轴」
  *   `:74-84` 档位由服务端派生（workspace 上下文 ⇒ `workspace(caller.workspaceId)`）；
  *   `:118` UI 徽标 testid；tier 三字段的 wire 形状见 `docs/api/openapi.yaml`
  *   `AgentPrincipalSkillBindingView` 与 `chat_runs.skills_snapshot` 的 items schema。
@@ -89,7 +88,7 @@ interface Identity {
     workspaceId: string;
 }
 
-/** 注册 + 建 direct_attach 工作区 + fake provider（照抄 `plan0680-skill-dual-axis.spec.ts:57-79`）。 */
+/** 注册 + 建 direct_attach 工作区 + fake provider。 */
 async function newIdentity(request: APIRequestContext, label: string): Promise<Identity> {
     const nonce = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
     const email = `${label}-${nonce}@test.com`;
@@ -114,11 +113,11 @@ async function newIdentity(request: APIRequestContext, label: string): Promise<I
     return { email, userId, accessToken: body.accessToken, workspaceId };
 }
 
-/** `V87__dynamic_access_roles.sql:40-58` 的实例超管角色（照抄 `plan0678-skills-positive.spec.ts:50`）。 */
+/** 实例超管角色的固定 UUID。 */
 const SUPER_ADMIN_PRESET_ID = "00000000-0000-4000-8000-000000000001";
 
 /**
- * **【D-67 夹具前置】** 在隔离库把受测身份提到 instance admin，并重新登录取新 token。
+ * **【夹具前置】** 在隔离库把受测身份提到 instance admin，并重新登录取新 token。
  *
  * - **为什么要直写 DB**：CP 无 role-binding / grant 的 HTTP 写面（`openapi.yaml` 只有
  *   `/api/v1/presets*` 只读目录）；`DataSeeder` 的 `admin@xihe.local` 依赖隔离栈未注入的
@@ -128,7 +127,7 @@ const SUPER_ADMIN_PRESET_ID = "00000000-0000-4000-8000-000000000001";
  * - **为什么两行缺一不可**：`grant_preset_bindings` 只是授权预设绑定记录；`RequesterAuthority
  *   .holdsActionAtom` 读的是**物化后的 `grants` 表**，只写前者仍会 403
  *   `SKILL_IMPORT_FORBIDDEN`（`host-e2e` 坑表 §19）。
- * - **安全边界（D-67 边界 1）**：库名**必须**以 `xihe_e2e` 前缀断言通过，否则直接 fail ——
+ * - **安全边界**：库名**必须**以 `xihe_e2e` 前缀断言通过，否则直接 fail ——
  *   绝不触碰 stack-1 的 `xihe_1`。种子随隔离栈销毁。
  * - **不改被测断言**：本函数只准备前置数据，断言（`tier.definitionScopeType === "instance"`、
  *   200 判据、三字段）一字不动。
@@ -168,7 +167,7 @@ async function escalateToInstanceAdmin(
     // ③ 重新登录取新 token（token 里的权限面在签发时固化，旧 token 拿不到新 grant）
     const password = process.env.XIHE_E2E_PASSWORD ?? "XhE2e!plan0680dual1";
     const login = await request.post(`${CP_URL}/api/v1/auth/login`, {
-        // 登录字段是 `identifier`（email 或 username），不是 `email`（PLAN-0565 裁定 #7）
+        // 登录字段是 `identifier`（email 或 username），不是 `email`
         data: { identifier: identity.email, password },
     });
     const loginText = await login.text();
@@ -179,7 +178,7 @@ async function escalateToInstanceAdmin(
 }
 
 /**
- * 技能导入载荷的**单点构造器**（D-71）。
+ * 技能导入载荷的**单点构造器**。
  *
  * 为什么要抽出来：本 spec 连踩 5 层夹具错（`definitionScope` / `trusted` /
  * `agentName` 命名 / `results[].skillId` 取值 / **`sourcePath` 漏传**），全是
@@ -216,7 +215,7 @@ function headersOf(identity: Identity): Record<string, string> {
 }
 
 /**
- * 直连隔离库读 `chat_runs`（照抄 `plan0678-skills-positive.spec.ts:52-66`）。
+ * 直连隔离库读 `chat_runs`。
  * 快照是 CP 写入的 durable 记录，没有等价的公开读端点；不经此路无法断言 tier。
  */
 function queryIsolatedPostgres(sql: string): string {
@@ -270,7 +269,7 @@ function snapshotItems(snapshot: string): SnapshotItem[] {
     return Array.isArray(parsed.items) ? parsed.items : [];
 }
 
-/** 同 `plan0678:sendChat`：先挂 SSE 再派发 chat（CP 要求订阅存在）。 */
+/** 先挂 SSE 再派发 chat（CP 要求订阅存在）。 */
 async function sendChat(
     request: APIRequestContext,
     identity: Identity,
@@ -281,7 +280,7 @@ async function sendChat(
     const branchId = await getRootBranchId(request, sessionId, headers);
     // `openSessionSse(sessionId, token, extraHeaders)` 返回的是关闭函数，不是带 close() 的句柄
     const closeSse = await openSessionSse(sessionId, identity.accessToken);
-    // D-73：`toolMode` 的合法值域是 `{none, workspace}`（openapi.yaml ChatRequest.toolMode
+    // `toolMode` 的合法值域是 `{none, workspace}`（openapi.yaml ChatRequest.toolMode
     // enum，CP `ChatController:551` 不复核、`:1531` 原样透传，Agent `api/chat.py:405-406`
     // 对非值域直接 400 `INVALID_REQUEST` 且**不写日志**）。本 spec 验的是 agent principal
     // 绑定的 skills_snapshot，与 workspace 工具无关 ⇒ 取 `none`：不初始化 MCP，链路最短、
@@ -311,7 +310,7 @@ async function waitForRun(sessionId: string): Promise<ChatRunRow> {
 test("@host 0680-T3.1 快照落双轴 tier：绑定 → run → skills_snapshot.items[].tier 三字段 → 解绑 → 快照少一项", async ({
     request,
 }) => {
-    // 【D-67 夹具前置】先注册身份，再在隔离库提权到 instance admin 并换新 token。
+    // 【夹具前置】先注册身份，再在隔离库提权到 instance admin 并换新 token。
     // 这段只准备前置数据；下面所有断言（200 判据 / tier 三字段 / 解绑少一项）一字未动。
     const identity = await escalateToInstanceAdmin(
         request,
@@ -336,7 +335,7 @@ test("@host 0680-T3.1 快照落双轴 tier：绑定 → run → skills_snapshot.
         [200, 201],
         `技能导入应 2xx，实际 ${imported.status()}：${await imported.text()}`,
     ).toContain(imported.status());
-    // 响应形状**照抄既有通过写法** `plan0678-skills-positive.spec.ts:219-232`：
+    // 响应形状**照既有的通过写法**：
     // CP `SkillController.importResponse()` 的 wire 字段是 `results[].skillId`
     //（`Outcome(UUID skillId, String name, String action, int version, …)`），
     // 不是 `skills[].id` / `ids[]` / `id` —— 那是凭想象的猜测，实测 `undefined`。
@@ -392,7 +391,7 @@ test("@host 0680-T3.1 快照落双轴 tier：绑定 → run → skills_snapshot.
     expect(run.status, "本条断言要求 run 成功，否则快照不产生").toBe("succeeded");
     expect(run.skillsSnapshot, "skills_snapshot 不应是 {}（{} 只表示未捕获）").not.toBe("{}");
 
-    // ④ V2 核心：tier 三字段
+    // ④ 核心：tier 三字段
     const items = snapshotItems(run.skillsSnapshot);
     const hit = items.find((item) => item.skillId === skillId);
     expect(hit, `快照 items 应含刚绑的 skill ${skillId}`).toBeDefined();
@@ -407,7 +406,7 @@ test("@host 0680-T3.1 快照落双轴 tier：绑定 → run → skills_snapshot.
     ).toBe("instance");
     const countBeforeUnbind = items.length;
 
-    // ⑤ 解绑 → 再跑 → 快照少一项（T3.1 的另一半）
+    // ⑤ 解绑 → 再跑 → 快照少一项（另一半）
     // 解绑面是 `DELETE /api/v1/skill-bindings/{bindingId}`（openapi.yaml:4529-4541
     // ⇒ 204；CP `SkillBindingController.java:28` 映射集合 + `:61` `@DeleteMapping("/{bindingId}")`）。
     // **不要**复用上面的 `SKILL_BINDING_PATH`：那是写入面

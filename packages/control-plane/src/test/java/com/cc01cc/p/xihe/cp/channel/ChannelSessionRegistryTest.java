@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for the channel session registry and handler helpers (PLAN-245).
+ * * Unit tests for the channel session registry and handler helpers.
  * Pure in-memory behaviour — no WebSocket transport involved.
  */
 class ChannelSessionRegistryTest {

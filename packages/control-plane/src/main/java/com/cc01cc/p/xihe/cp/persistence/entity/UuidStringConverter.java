@@ -8,7 +8,7 @@ import java.util.UUID;
 /**
  * Maps PostgreSQL native UUID columns to Java String attributes.
  *
- * PLAN-280: the canonical schema stores ids as UUID; the application layer
+ * The canonical schema stores ids as UUID; the application layer
  * keeps String ids (API/JSON/SSE already exchange UUID strings), so this
  * converter owns the boundary conversion instead of churning ~100 files to
  * java.util.UUID.

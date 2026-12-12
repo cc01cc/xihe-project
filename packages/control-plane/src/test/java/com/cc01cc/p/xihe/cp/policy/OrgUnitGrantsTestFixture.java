@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.List;
 
 /**
- * PLAN-0773 M2-8b: the {@link OrgUnitGrants} every pre-existing test should use — <b>no rows</b>,
+ * The {@link OrgUnitGrants} every pre-existing test should use — <b>no rows</b>,
  * so the four read points behave exactly as they did before the wiring.
  *
  * <p>Tests that construct {@link RequesterAuthority} by hand need <i>something</i> for the fourth

@@ -1,5 +1,5 @@
 /**
- * BL-477: counted body scroll lock for overlays that own their own DOM.
+ * Counted body scroll lock for overlays that own their own DOM.
  *
  * `BaseModal` renders a plain `Teleport`ed card, so it has to lock the page itself.
  * Overlays built on reka's `Dialog` do **not** need it: reka-ui 2.11.0 ships

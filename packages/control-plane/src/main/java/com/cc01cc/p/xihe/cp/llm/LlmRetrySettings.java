@@ -5,7 +5,7 @@ import io.github.resilience4j.core.IntervalFunction;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Retry budget for one dispatch (task-1233 / D-1954).
+ * Retry budget for one dispatch.
  *
  * <p>A non-positive budget, or {@code maxAttempts <= 1}, collapses to a single attempt: that is the
  * documented "retry off" switch, not a special code path.</p>

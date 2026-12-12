@@ -26,7 +26,7 @@ public class CalendarReminderOccurrenceAdapter
     }
 
     /**
-     * task-2022: the reminder domain has no Agent column on {@code calendar_reminder_configs}; the
+     * The reminder domain has no Agent column on {@code calendar_reminder_configs}; the
      * creator lives on the calendar business row, so both lookups read it through this port.
      */
     @Override

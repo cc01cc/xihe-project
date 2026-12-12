@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
@@ -26,10 +26,10 @@ function samePath(a: string, b: string): boolean {
     return norm(a) === norm(b);
 }
 
-// PLAN-0384 M3 / V1–V4, V9–V12：真实浏览器完成「添加 Workspace」全流程。
+// 真实浏览器完成「添加 Workspace」全流程。
 // 链路：工具栏入口 → source browser 选目录 → 真实 capability preflight → 执行模式卡片
 // → 确认摘要 → POST /api/v1/workspaces → Environment ready → 模式切换。
-// 跑法：node scripts/e2e-host-detached.mjs e2e/real/plan0384-workspace-add.spec.ts --llm-mode=mock
+// 跑法：node scripts/e2e-host-detached.mjs e2e/real/<本文件> --llm-mode=mock
 test.describe("@host PLAN-0384 workspace add flow", () => {
     test.describe.configure({ mode: "serial" });
 
@@ -44,7 +44,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
     });
 
     test.afterEach(async () => {
-        // V9: the flow must not emit actionable console/page errors.
+        // the flow must not emit actionable console/page errors.
         expect(actionableErrors(pageErrors), pageErrors.join("\n")).toEqual([]);
     });
 
@@ -64,7 +64,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
 
         const runId = process.env.XIHE_E2E_RUN_ID;
         if (!runId) throw new Error("PLAN-0384 host E2E requires the isolated e2e-host runner");
-        // BL-547（task-175）：runner 进程内重试会把 host root 改名为 <runId>-rN；原路径
+        // runner 进程内重试会把 host root 改名为 <runId>-rN；原路径
         // 在重试轮直接不存在。回退扫描同基名的轮次目录（基目录必有）。
         const hostBase = path.resolve(process.cwd(), "../../.tmp/e2e-host");
         const runBase = runId.replace(/-r\d+$/, "");
@@ -174,19 +174,19 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         seedPage(page);
         await page.goto(`/workbench/${seedWs}`);
 
-        // task-1023：区头 `+` 一步直达创建弹窗（不再经过菜单）。
+        // 区头 `+` 一步直达创建弹窗（不再经过菜单）。
         await page.getByTestId("sidebar-new-workspace").click();
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible();
 
-        // task-957（545947475）：向导单页化 + 多根。`workspace-storage-direct` /
+        // 向导单页化 + 多根。`workspace-storage-direct` /
         // `workspace-source-path` / `workspace-source-read` 已退役；`direct_attach` 是唯一
         // 存储态（`workspace-storage-single-option` 只是说明行），根目录写进
-        // `workspace-root-path`，Enter 触发 commitRootPath ⇒ browse + preflight（V1 的
+        // `workspace-root-path`，Enter 触发 commitRootPath ⇒ browse + preflight（
         // 「走 Runtime 可见源码浏览器、不用 File.path」判据不变）。
         await page.locator('[data-testid="workspace-root-path"]').fill(addDir);
         await page.locator('[data-testid="workspace-root-path"]').press("Enter");
         await expect(page.locator('[data-testid="workspace-source-browser"]')).toBeVisible();
-        // task-1165：点「使用此目录」**之前**必须先等浏览面板的当前路径真的落到 addDir。
+        // 点「使用此目录」**之前**必须先等浏览面板的当前路径真的落到 addDir。
         // 为什么必须等：`WorkspaceCreateDialog.vue:773-775` 的面包段显示的就是 `sourcePath`，
         // 而开屏 `discoverSystemRoots()`（`:382-400`）会立刻 `browse(首个系统根)`（本机 = `C:\`），
         // 且 `browse()` 自带 `if (!target || sourceLoading.value) return;`（`:359-361`）——
@@ -207,13 +207,13 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
                     "（首屏系统根发现与用户输入竞态：sourceLoading 期间的 browse 被整次丢弃 ⇒ 产品缺陷，非测试问题）",
             })
             .toBe(true);
-        // BL-547（task-175）：点击「使用此目录」必须等按钮 enabled —— 目录读取完成前
+        // 点击「使用此目录」必须等按钮 enabled —— 目录读取完成前
         // `:disabled="sourceLoading || !sourcePath.trim()"` 会吞掉 click（hostPath 缺失 ⇒
         // 后续 POST payload.hostPath undefined，实测 Received: undefined）。
         const sourceUse = page.locator('[data-testid="workspace-source-use"]');
         await expect(sourceUse).toBeEnabled({ timeout: LONG_TIMEOUT_MS });
         await sourceUse.click();
-        // task-1165：写回后根输入框必须仍是 addDir —— 变成 `C:\` 就是默认根覆盖了用户输入。
+        // 写回后根输入框必须仍是 addDir —— 变成 `C:\` 就是默认根覆盖了用户输入。
         // 用 samePath 而不是 `toHaveValue` 正则：分隔符形态由 Runtime 回包归一，
         // 断言的是「同一个目录」而不是「同一串字符」。
         const rootPathInput = page.locator('[data-testid="workspace-root-path"]');
@@ -224,7 +224,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
             })
             .toBe(true);
 
-        // V2: execution-mode cards read the real preflight result.
+        // execution-mode cards read the real preflight result.
         const mxcStatus = page.locator('[data-testid="workspace-execution-mxc-status"]');
         const mxcCard = page.getByTestId("workspace-execution-mode-mxc");
         let expectedExecutionMode: "windows-mxc" | "windows-host" = "windows-mxc";
@@ -268,11 +268,11 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
             fullPage: true,
         });
 
-        // task-1165：task-957 单页化后 `workspace-execution-next` 已退役（`git grep` 在 src 0 命中），
+        // 单页化后 `workspace-execution-next` 不存在（`git grep` 在 src 0 命中），
         // 名称、风险勾选与执行后端在**同一页**，没有「下一步」。提交门是 footer 的
         // `workspace-create-submit`（`:disabled="!canSubmit"`，阻塞原因同处 `workspace-submit-blocked`，
-        // task-1019/1126），风险勾选的现役落点是 `workspace-host-risk-ack`
-        // （与 plan0384-mxc-unavailable.spec.ts:195 同形，不再用 accessible-name 正则匹配）。
+        // 风险勾选的现役落点是 `workspace-host-risk-ack`
+        // （与 mxc-unavailable spec:195 同形，不用 accessible-name 正则匹配）。
         const submitButton = page.locator('[data-testid="workspace-create-submit"]');
         await page
             .locator('[data-testid="workspace-create-name"]')
@@ -309,13 +309,13 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
             payload = request.postDataJSON() as Record<string, unknown>;
         expect(payload.storageMode).toBe("direct_attach");
         expect(payload.executionMode).toBe(expectedExecutionMode);
-        // BL-547（task-175）：PLAN-0639 M1 起 direct-attach 的 wire 形态是 roots[]
+        // direct-attach 的 wire 形态是 roots[]
         // （roots[0].path = 主根，与 hostPath 同值），hostPath 字段已不存在（实测
         // payload.hostPath === undefined）。断言改为 roots[0].path。
         expect((payload.roots as Array<{ path: string }>)[0]?.path).toBe(addDir);
         expect(request.headers()["idempotency-key"]).toBeTruthy();
 
-        // V8: the new workspace is selected and its environment becomes readable.
+        // the new workspace is selected and its environment becomes readable.
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeHidden({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -389,7 +389,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         await page.goto(`/workbench/${wsId}/environment`);
         const select = page.locator('[data-testid="workspace-execution-mode"]');
         await expect(select).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        // task-803：选项文本已本地化（zh「Windows 宿主直跑」/ en「Windows host process」），
+        // 选项文本已本地化（zh「Windows 宿主直跑」/ en「Windows host process」），
         // 不能再用 wire 值 `windows-host` 当选项名，也不能再用它断言触发器文本。
         await chooseRekaOption(page, select, /Windows 宿主直跑|Windows host process/);
         await expectRekaValue(select, /Windows 宿主直跑|Windows host process/);
@@ -457,7 +457,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         expect(String((await second.json()).id ?? "")).toBe(firstId);
     });
 
-    // PLAN-0618：`managed_import`（docker）的两个字段校验分支。
+    // `managed_import`（docker）的两个字段校验分支。
     // 后端冻结时 `WorkspaceController.create` 在**字段校验之前**先返回 409 BACKEND_DISABLED
     // （`WorkspaceController.java:98-100` 的 `requireCreationAllowed()` 先于 hostPath/profile 校验），
     // 所以期望 400 的这两条只在 docker 后端启用时才成立 ⇒ case 级冻结，解冻时随后端一起恢复。
@@ -565,7 +565,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        // task-957（545947475）后没有 storage 选择器：direct_attach 是唯一态，根目录行即入口。
+        // 没有 storage 选择器：direct_attach 是唯一态，根目录行即入口。
         await expect(page.locator('[data-testid="workspace-root-path"]')).toBeVisible();
         await page.screenshot({
             scale: "css",

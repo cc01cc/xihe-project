@@ -15,13 +15,13 @@ vi.mock("../../composables/api", () => ({
         me: vi.fn<typeof apiModule.api.me>(),
         getWorkspace: vi.fn<typeof apiModule.api.getWorkspace>(),
         getCurrentWorkspace: vi.fn<typeof apiModule.api.getCurrentWorkspace>(),
-        // PLAN-0651 T4.2: the action-atom projection behind the settings permission surfaces.
+        // The action-atom projection behind the settings permission surfaces.
         getSelfPermissions: vi.fn<typeof apiModule.api.getSelfPermissions>(),
     },
     request: vi.fn<typeof apiModule.request>(),
     onAuthTokensRefreshed: vi.fn<(cb: (accessToken: string) => void) => void>(),
     registerForceLogout: vi.fn<(fn: () => void) => void>(),
-    // PLAN-0612 / BL-181: the store now registers the 409 recovery hook, so the module mock
+    // The store registers the 409 recovery hook, so the module mock
     // must expose it — otherwise every test in this file dies at import time.
     registerWorkspaceContextRequired: vi.fn<(fn: () => void) => void>(),
 }));
@@ -236,7 +236,7 @@ describe("useAuthStore", () => {
         expect(store.userName).toBe("no-name@test.com");
     });
 
-    // PLAN-0608 I6（预期变更）：登录响应里的 workspace 只是 **fallback**，绝不写进
+    // 登录响应里的 workspace 只是 **fallback**，绝不写进
     // tab 上下文——否则每个后续请求都会带着「回退值」冒充用户意图（review P0-1）。
     // 判据未削弱：仍然断言「不得写 localStorage」，并**加强**为「连 sessionStorage 也不得写」，
     // 另加一条 selectWorkspace 之后才允许写入的对照，防止把"什么都不写"当成实现。
@@ -279,7 +279,7 @@ describe("useAuthStore", () => {
     });
 
     /**
-     * task-158：真栈首屏实测 `GET /api/v1/workspaces/:id` 在同一毫秒发两次 ——
+     * 真栈首屏实测 `GET /api/v1/workspaces/:id` 在同一毫秒发两次 ——
      * `AppLayout.onMounted` 的 `hydrateWorkspace()`（t=1170）与 `WorkspaceView` 里
      * `selectSessionForWorkspace` 的 `selectWorkspace()`（t=1171），两份 463 字节同载荷。
      * 这里钉住「同 id 并发只发一次」：把 `stores/auth.ts` 的 `loadWorkspaceOnce` 换回直连
@@ -382,7 +382,7 @@ describe("useAuthStore", () => {
     });
 
     /**
-     * task-414（RBAC P0-2）：本用例原来断言「角色名 OWNER ⇒ canManageWorkspace」，那正是硬规则禁止的
+     * 断言「角色名 OWNER ⇒ canManageWorkspace」正是硬规则禁止的
      * 角色名特判。改为**能力位驱动**并补一条负例（角色名 OWNER 但无 admin 能力 ⇒ 不可管理）——
      * 断言是**加强**不是放宽：写侧三条保持原样（无投影时回落 CP/旧 CP 兼容路径），管理侧现在要求能力位。
      * 真实 OWNER 不会因此丢入口：CP 的 `CapabilitiesView.workspaceAdminOf` 就列出他管理的工作区。
@@ -423,7 +423,7 @@ describe("useAuthStore", () => {
         expect(sessionStorage.getItem("xihe-workspace")).toBeNull();
     });
 
-    it("logout clears the last-location key（task-111 H3：登出不得跨账号恢复）", () => {
+    it("logout clears the last-location key（登出不得跨账号恢复）", () => {
         const store = useAuthStore();
         localStorage.setItem(
             "xihe-last-location",
@@ -459,7 +459,7 @@ describe("useAuthStore", () => {
     });
 });
 
-describe("useAuthStore capabilities (PLAN-0610 W5a)", () => {
+describe("useAuthStore capabilities", () => {
     it("derives isAdmin / isInstanceSuper from the capability projection, not from a role string", () => {
         const store = useAuthStore();
         store.$patch({
@@ -561,14 +561,14 @@ describe("useAuthStore capabilities (PLAN-0610 W5a)", () => {
 });
 
 /**
- * PLAN-0651 T4.2 (D51-07): the settings permission surfaces are gated by the `MANAGE_ROLES`
+ * The settings permission surfaces are gated by the `MANAGE_ROLES`
  * **action atom** from `GET /me/permissions`. CP's gate is
  * `@requesterAuthority.holdsActionAtom('MANAGE_ROLES')` = membership in the instance-scope grant
  * atoms (`RequesterAuthority.actionAtoms` collects `actionClass` only — no resource matching), so
  * the store must (a) read `instancePermissions` and never `instanceCapabilities`, and (b) never let
  * a workspace-scope atom unlock an instance-scope surface.
  */
-describe("useAuthStore self permission atoms (PLAN-0651 T4.2)", () => {
+describe("useAuthStore self permission atoms", () => {
     const ATOM_WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
     beforeEach(async () => {
@@ -604,7 +604,7 @@ describe("useAuthStore self permission atoms (PLAN-0651 T4.2)", () => {
     });
 
     /**
-     * task-74 的负例：实例内容读面与工具面写面的 CP 对端是**动作原子**
+     * 负例：实例内容读面与工具面写面的 CP 对端是**动作原子**
      * （`ConfigController.java:89-90` / `PolicyController.java:166-168`），
      * 不是 `cap:instance:admin`。所以「有 cap 无原子 ⇒ false」与「有原子无 cap ⇒ true」两个方向都要钉，
      * 否则下一个人按 `AGENTS.md`「禁止 isInstanceAdmin 特判」把这里改回能力位也不会红。
@@ -699,11 +699,11 @@ describe("useAuthStore self permission atoms (PLAN-0651 T4.2)", () => {
     });
 
     /**
-     * task-902: CP's canonical spelling is `action:MANAGE_ROLES` (task-835). The store's
+     * CP's canonical spelling is `action:MANAGE_ROLES`. The store's
      * comparison surface is the bare action class, so the read boundary must normalize.
      * Removing the normalization makes the first assertion red.
      */
-    it("normalizes canonical action: atoms and excludes cap: atoms (task-902)", async () => {
+    it("normalizes canonical action: atoms and excludes cap: atoms", async () => {
         localStorage.setItem("xihe-token", "token");
         const { api } = await import("../../composables/api"),
             store = useAuthStore();
@@ -721,7 +721,7 @@ describe("useAuthStore self permission atoms (PLAN-0651 T4.2)", () => {
         expect(store.canManageRoles).toBe(true);
     });
 
-    it("bareAtom keeps bare names, strips action:, and rejects cap: (task-902)", () => {
+    it("bareAtom keeps bare names, strips action:, and rejects cap:", () => {
         expect(bareAtom("action:MANAGE_ROLES")).toBe("MANAGE_ROLES");
         expect(bareAtom("MANAGE_ROLES")).toBe("MANAGE_ROLES");
         expect(bareAtom("cap:instance:admin")).toBeNull();

@@ -42,13 +42,13 @@ public class OAuthCredentialService {
     private final McpProxyCatalogService mcpProxyCatalogService;
     private final DbLockTimeout dbLockTimeout;
     /**
-     * PLAN-0584: {@code OAuthTokenBroker} depends on this service, so a plain
-     * constructor injection would cycle. The former {@code @Lazy} parameter made
-     * Spring build a CGLIB lazy-resolution proxy at runtime, which GraalVM Native
-     * Image cannot register (MissingReflectionRegistrationError on
-     * {@code CGLIB$FACTORY_DATA}); Spring recommends the lightweight
-     * {@link ObjectProvider} arrangement instead. Resolution stays deferred to the
-     * first broker call, preserving the original lazy semantics.
+     * {@code OAuthTokenBroker} depends on this service, so a plain constructor injection would
+     * cycle. {@code ObjectProvider} defers resolution to the first broker call without the CGLIB
+     * lazy-resolution proxy that a {@code @Lazy} parameter builds: GraalVM Native Image cannot
+     * register that proxy and fails with MissingReflectionRegistrationError on
+     * {@code CGLIB$FACTORY_DATA}.
+     *
+     *
      */
     private final ObjectProvider<OAuthTokenBroker> brokerProvider;
     private final OAuthRevocationClient revocationClient;
@@ -77,9 +77,9 @@ public class OAuthCredentialService {
     }
 
     /**
-     * PLAN-0759 / BL-548 (D2): the stored server-level OAuth block is authoritative;
-     * request parameters are optional overrides so older callers that still send the
-     * full set keep working. Only fields the caller actually supplied are overridden.
+     * The stored server-level OAuth block is authoritative; request parameters are optional
+     * overrides, and only fields the caller actually supplied replace the stored value.
+     *
      */
     public AuthorizationStart start(StartRequest request) {
         StartRequest effective = mergeStoredOauth(request);
@@ -131,7 +131,7 @@ public class OAuthCredentialService {
     }
 
     /**
-     * PLAN-0349: broker entry point. Cache hits and same-key single-flight live
+     * Broker entry point. Cache hits and same-key single-flight live
      * in {@link OAuthTokenBroker}; this method only keeps the facade contract
      * used by {@link OAuthController}.
      */
@@ -140,14 +140,14 @@ public class OAuthCredentialService {
     }
 
     /**
-     * PLAN-0349 decision #7: provider refresh under the credential row lock.
-     * Called by the broker leader (bypassing the single-flight entry only in
-     * the S4 rotation test). Applies the PLAN-0346 lock timeout first; a lock
+     * Provider refresh under the credential row lock.
+     * Called by the broker leader, which bypasses the single-flight entry for rotation.
+     * Applies the shared lock timeout first; a lock
      * wait beyond {@code cp.lock-timeout-ms} surfaces as
      * {@code CannotAcquireLockException} (503 {@code OPERATION_LOCK_TIMEOUT})
      * and is intentionally not caught here.
      *
-     * <p>PLAN-0470 #20: Workspace access is checked at the orchestration
+     * <p>Workspace access is checked at the orchestration
      * entry (the internal token endpoint), not here; this method only keeps
      * the MCP-server-enabled precondition.
      */
@@ -250,7 +250,7 @@ public class OAuthCredentialService {
     }
 
     /**
-     * PLAN-0349 decision #12: classify provider outcomes into the two broker
+     * Classify provider outcomes into the two broker
      * tiers. 4xx (or a parseable OAuth {@code error}) is a definite rejection →
      * REAUTH; unreachable/timeout/5xx/unparseable 2xx → UNAVAILABLE. Neither
      * the request form (carries the refresh token) nor the provider response
@@ -472,7 +472,7 @@ public class OAuthCredentialService {
     public record AccessGrant(String accessToken, long expiresIn, String scope) {}
 
     /**
-     * PLAN-0349: provider-fresh token plus the raw {@code expires_in} the
+     * Provider-fresh token plus the raw {@code expires_in} the
      * provider returned ({@code null} = omitted). The broker needs the
      * distinction because a missing value maps to the conservative 300s TTL
      * while an explicit value subtracts the 60s skew first.

@@ -1,15 +1,15 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0588 V1 / T3.1 — two workspaces, one Agent process, each with its own
- * MCP tool context (supersedes PLAN-0348 V4's fail-closed expectation).
+ * Two workspaces, one Agent process, each with its own
+ * MCP tool context (the fail-closed expectation is not the contract).
  *
- * Product design after PLAN-0588 (`spec/shard-registry-contract.md`):
+ * Product design (`spec/shard-registry-contract.md`):
  *  - a Session is still pinned to one Workspace for its lifetime (I5, unchanged);
  *  - the Agent process now holds one MCP shard per workspace, so chats in two
  *    workspaces succeed on the same process instead of failing closed with
  *    "MCP workspace context cannot be reused across workspaces".
  *
- * Judged here (verify.md V1 + V3 + V9):
+ * Judged here:
  *  1. Workspace A and Workspace B both reach a non-failed run on one process
  *     (write_file lane pauses at the approval gate, which already proves the
  *     workspace tool call was dispatched);
@@ -17,11 +17,11 @@
  *     `mcp_invocation` audit rows (no cross-workspace reuse);
  *  3. the Agent PID and instanceId are unchanged (no process restart) and the
  *     agent log carries no cross-workspace rejection;
- *  4. `logs/agent-rebind-*.log` count stays 0 (T4.2a `disabled` producer).
+ *  4. `logs/agent-rebind-*.log` count stays 0 (`disabled` producer).
  *
  * Run (isolated host stack; never against a dev stack):
  *   node scripts/e2e-host.mjs --llm-mode=write_file \
- *     e2e/real/plan-0348-session-workspace-isolation.spec.ts
+ *     e2e/real/<本文件>
  */
 import { execSync } from "node:child_process";
 import fs from "node:fs";
@@ -46,7 +46,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const RUN_ID = process.env.XIHE_E2E_RUN_ID ?? "";
 const AGENT_PORT = Number(process.env.XIHE_AGENT_PORT || "12632");
 const AGENT_URL = `http://127.0.0.1:${AGENT_PORT}`;
-// BL-560 / task-770：`XIHE_E2E_RUN_ID` 按轮次轮转（round2 是 `…-r2`），而日志根是
+// `XIHE_E2E_RUN_ID` 按轮次轮转（round2 是 `…-r2`），而日志根是
 // runner 进程级固定的 `XIHE_WORKSPACE_HOST_ROOT`。继续用轮转 id 拼路径会在 round2
 // 读到不存在的 `…-r2/logs/agent.log`，把"shard 已创建"误报成空串。
 const HOST_ROOT =
@@ -163,7 +163,7 @@ test("@host two workspaces each get their own MCP shard on one Agent process", a
         sessionA,
         "wire-model",
     );
-    // task-770：run7 全程 `--llm-mode=real`，fake LLM 的默认分支只回纯文本，
+    // run7 全程 `--llm-mode=real`，fake LLM 的默认分支只回纯文本，
     // `XIHE-E2E-WRITE` 不会产生工具调用。用 fake LLM 的 per-session chain 标记
     // 激活 `wf1-coding` 第 1 步 read_file，不依赖 runner 的全局 llm-mode。
     await sendChat(page, "XIHE-E2E-CHAIN wf1-coding XIHE-E2E-READ README.md");
@@ -219,7 +219,7 @@ test("@host two workspaces each get their own MCP shard on one Agent process", a
             })
             .toMatch(/^(succeeded|failed|partial|cancelled|ambiguous|awaiting_approval|none)$/);
         const statusB = await latestRunStatus(request, b.headers, b.workspaceId);
-        // PLAN-0588: B no longer fails closed; it gets its own shard.
+        // B no longer fails closed; it gets its own shard.
         expect(statusB, "Workspace B must not fail on the same Agent process").not.toBe("failed");
     } finally {
         await contextB.close();

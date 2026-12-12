@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * PLAN-0407 T3.1 / verify V6 — the tiered query internal API on a real PostgreSQL chain:
+ * The tiered query internal API on a real PostgreSQL chain:
  * Tier-1 stays grant-free downward, reverse/out-of-chain queries fail closed, and Tier-2 denies
  * without an explicit grant through the single evaluation kernel.
  */
@@ -148,7 +148,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(grandchildRun.getId().toString(), depthTwo.getBody().get("runId"));
         assertEquals("running", depthTwo.getBody().get("state"));
         assertNotNull(depthTwo.getBody().get("at"));
-        // no grant rows for any subject were created in this fixture: grant-free is the point
+        // no grant rows for any subject exist in this fixture: grant-free is the point
     }
 
     @Test

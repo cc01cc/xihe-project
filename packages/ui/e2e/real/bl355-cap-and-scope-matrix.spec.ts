@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-355 / BL-356 现状矩阵补测（`@host`）—— 把 `bl355-bl356-status-statement.md` 里 4 个
+ * 现状矩阵补测（`@host`）—— 把 status statement 里 4 个
  * "未实测"格补成实测：
  *
  *  A. 绑 `WS_VIEWER` / `WS_EDITOR` / `WS_OWNER` ⇒ 期望 **409 `ROLE_BINDING_EXCEEDS_CAP`**
@@ -10,8 +10,8 @@
  *     workspace 私有技能（`SkillController:73-87`）。
  *  C. **HUMAN responder + 显式 `toParticipantIds: []`** ⇒ run 终态
  *     `terminal_outcome = suppressed_no_responder` 且 `chat_runs.agent_principal_id` **IS NULL**
- *     （`ChatSubmissionService:191-200`：human id 永不落库；task-110 的有意拒绝只覆盖
- *     「as = 自己的 participant + TO 缺失」这条 dead letter，显式空 TO 仍走 D-1273 抑制路径）。
+ *     （`ChatSubmissionService:191-200`：human id 永不落库；有意拒绝只覆盖
+ *     「as = 自己的 participant + TO 缺失」这条 dead letter，显式空 TO 仍走抑制路径）。
  *  D. continuation 的 principal 继承 —— **本文件不覆盖**：`POST /chat/runs/{sourceRunId}/continue`
  *     要求 source run 处于 `ambiguous`/`CP_RESTARTED`（`openapi.yaml:1633-1640`），真栈没有确定性
  *     构造手段（需故障注入）；保持"未实测"并在文档里写明卡点。
@@ -36,7 +36,7 @@ test.describe.configure({ retries: 0 });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const TERMINAL = /^(succeeded|failed|cancelled|ambiguous)$/u;
-/** `SystemGrantPresetCatalog`：三个系统工作区角色。VIEWER 已在 BL-355 实测，串行补 EDITOR/OWNER。 */
+/** `SystemGrantPresetCatalog`：三个系统工作区角色。VIEWER 已实测，串行补 EDITOR/OWNER。 */
 const WORKSPACE_ROLES = [
     // VIEWER/EDITOR：原子都在 cap 之外 ⇒ 撞 cap 门（ROLE_BINDING_EXCEEDS_CAP）
     {
@@ -261,8 +261,8 @@ test("@host BL-354 矩阵 C：HUMAN responder + 显式空 TO ⇒ suppressed_no_r
             branchId,
             content: "BL-354 human responder submission",
             asParticipantId: humanParticipantId,
-            // task-110：as=自己的 participant 且 TO 缺失是 400 AS_SELF_WITHOUT_TARGET 的 dead letter；
-            // 显式空数组表示「我不请任何人回答」⇒ D-1273 的 suppressed_no_responder。
+            // as=自己的 participant 且 TO 缺失是 400 AS_SELF_WITHOUT_TARGET 的 dead letter；
+            // 显式空数组表示「我不请任何人回答」⇒ suppressed_no_responder。
             toParticipantIds: [],
             toolMode: "chat",
         }),

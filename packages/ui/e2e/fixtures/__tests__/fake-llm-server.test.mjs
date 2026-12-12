@@ -1,5 +1,4 @@
 // fixture 自测：fake-llm-server（启停 + 主路径 + 错误/边界，端口 0）。
-//
 // 门禁：`mise run test:e2e:fixtures`（= node --test "e2e/fixtures/__tests__/*.test.mjs"）。
 // 与 chain-scripts.test.mjs 的分工：那条钉 `mode=chain` 状态机；这里只钉「进程能起停、
 // port 0 能服务、main path 通、坏请求有明确状态码」，不重复覆盖 chain/reasoning 的语义。

@@ -42,7 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1712: PostgreSQL lane for the schedule occurrence projection.
+ * * PostgreSQL lane for the schedule occurrence projection.
  *
  * <p>The H2 lane cannot prove the unique occurrence identity, JSONB filter matching or Flyway
  * backfill. This class keeps the scanner out of the way with a one-hour initial delay and exercises

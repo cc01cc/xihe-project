@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0649 T4.1/T4.2 — headed real-stack walkthrough (V1 + V2).
+ * Headed real-stack walkthrough.
  *
  * Claim under test: a CP-decided refusal is **visible** (not silent) and **durable** (survives a
  * reload), while the tool body never reaches any carrier.
@@ -27,18 +27,18 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
  * Three carriers must agree on one `refusalCode`:
  *   1. durable   — `context_events.tool.result.payload` (sanitized at write),
  *   2. wire DTO  — `GET /api/v1/sessions/{id}/messages?branchId=` → `toolCalls[].refusalCode`,
- *   3. rendered  — the tool card's expanded `[data-testid="tool-refusal-code"]` (PLAN-0649 M3).
+ *   3. rendered  — the tool card's expanded `[data-testid="tool-refusal-code"]` .
  *
  * The SSE hop is covered by `tests/unit/test_tool_refusal_observability.py` and `useSSE.spec.ts`
- * (M1/M3): the relay publishes the same payload object this spec reads from `context_events`.
+ * The relay publishes the same payload object this spec reads from `context_events`.
  *
- * Why this file is not a copy of `plan0630-delegation-walkthrough.spec.ts`: 0630 asserts the child
+ * Why this file is not a copy of the delegation walkthrough spec: that one asserts the child
  * session/PRIMARY/interactive half and reads the refusal as free-floating conversation text; 0649
  * asserts the *card* (refusal block + failure state) and the three-carrier equality. Both share the
  * same fixture recipe (real model, `maxCount=1` → second spawn refused) because that recipe is the
  * only known way to produce a real `DELEGATION_LIMIT_EXCEEDED` on a live stack.
  *
- * NOT RUN YET (PLAN-0649 M4 hand-off): this file is delivered compile-checked only — running it
+ * NOT RUN YET: this file is delivered compile-checked only — running it
  * needs a host stack + real provider key, which is the Lead's L2 trigger point. See
  * `evidence/m4-walkthrough.md` for what it is expected to prove and what stays unproven until then.
  */
@@ -156,7 +156,7 @@ async function ensureOpenAiCompatConnection(
 
 /**
  * The persisted card the UI renders after a reload comes from this DTO, so it is also the carrier
- * V2 names explicitly. `branchId` is required by the route (PLAN-0410).
+ * The reason names it explicitly. `branchId` is required by the route.
  */
 async function readToolCalls(
     request: APIRequestContext,
@@ -239,7 +239,7 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
         ]);
         const connection = await ensureOpenAiCompatConnection(request, headers);
 
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, headers, {
             userId,
@@ -263,7 +263,7 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
             data: {
                 name: "PLAN0649Delegator",
                 templateId,
-                // SessionProviderDefaults (2026-11-04 P0, task-24) resolves the agent-principal
+                // SessionProviderDefaults resolves the agent-principal
                 // default model FIRST; without it session create falls through to the effective
                 // llm-provider profile, which cannot resolve for a fresh journey user and fails
                 // with 409 LLM_PROFILE_CONFLICT (attempt 5). The template's provider/model do NOT
@@ -373,7 +373,7 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
         await page.goto(`/workbench/${wsId}/session/${sessionId}`, { waitUntil: "load" });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const modal = page.locator('[data-testid="modal-content"]');
-        // sendChat (shared helper) asserts on an optimistic DOM bubble; after the 0645 SSE M2
+        // sendChat (shared helper) asserts on an optimistic DOM bubble; after the SSE relay change
         // merge that bubble no longer renders within its 3s window, so its retry loop re-clicks a
         // now-empty (disabled) composer and hangs the click. Send inline and wait for the run on
         // the server side instead — the dispatch path under test is unchanged.
@@ -461,7 +461,7 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
             "DTO carrier must hold the CP placeholder, never the tool body",
         ).toContain(WITHHELD_PREFIX);
 
-        // ── Step 4: carrier 3 — the rendered card (V1: visible, not silent) ──
+        // ── Step 4: carrier 3 — the rendered card (visible, not silent) ──
         const cardCount = await expandAllToolCards(page);
         const refusalBlock = page.getByTestId("tool-refusal").first();
         await expect(refusalBlock, "the refusal block is rendered on the tool card").toBeVisible({
@@ -471,7 +471,7 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
         const liveShot = path.join(EVIDENCE_DIR, "refusal-card-live.png");
         await page.screenshot({ scale: "css", path: liveShot, fullPage: false });
 
-        // ── Step 5: V2 — reload and require the same three carriers to still agree ──
+        // ── Step 5: reload and require the same three carriers to still agree ──
         await page.reload({ waitUntil: "load" });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         // After a full reload the workspace view may land on the session list; reopen the

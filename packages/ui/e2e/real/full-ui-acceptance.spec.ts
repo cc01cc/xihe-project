@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { expectPlatformScreenshot } from "../helpers/visual";
@@ -26,7 +26,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     });
     expect(response.status(), await response.text()).toBe(201);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     const workspaceId = await ensureWorkspace(request, body.accessToken);
     return {
         accessToken: body.accessToken,
@@ -35,7 +35,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
 }
 
 /**
- * task-2091：`direct_attach` 建区只声明主根，`defaultWorkingRootId` 仍是 null（"no-default"）
+ * `direct_attach` 建区只声明主根，`defaultWorkingRootId` 仍是 null（"no-default"）
  * ⇒ 文件树按设计「工作区暂无文件」、编辑/上传路径全不可达。这里显式把主根绑成默认根，
  * 让编辑器/文件树用例走真实产品入口，而不是把产品的拦截态当通过。
  */
@@ -130,7 +130,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
             title: "Session Lifecycle Initial",
         });
         await installAuth(page, auth);
-        // task-1655：`/workspace` 已只是 redirect 到 `/workbench` picker；会话动作发生在
+        // `/workspace` 已只是 redirect 到 `/workbench` picker；会话动作发生在
         // 现行 `/workbench/:id/session/:sid` 路由（该路由也渲染全局侧栏）。
         await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
 
@@ -194,10 +194,10 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
             "write_file must not return a tool error",
         ).toContain("acceptance.md");
         await installAuth(page, auth);
-        // task-1655：概览页不承载 dock；文件树/编辑器在会话页的右栏。
+        // 概览页不承载 dock；文件树/编辑器在会话页的右栏。
         await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
 
-        // task-369：文件树与编辑器是**两个面板**——`files` 是树，`code` 是编辑器。
+        // 文件树与编辑器是**两个面板**——`files` 是树，`code` 是编辑器。
         // 窄视口下中央树会自动收起，所以在右栏打开 `files` 面板再选文件（判据仍走产品路径），
         // 选中文件后 Workbench 会按 WorkspaceWorkbench.vue:963-971 自动把 `code` 页签拉到前台。
         await openDockPanel(page, "files");
@@ -212,7 +212,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         await expect(page.getByText("Acceptance", { exact: false }).first()).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
-        // task-134：旧 textarea（workspace-markdown-source）随 CM6 编辑器退役（314146d12）。
+        // 旧 textarea（workspace-markdown-source）随 CM6 编辑器退役（314146d12）。
         // MarkdownEditor 默认源码态，内容在 contenteditable 的 `.cm-content` 里（同上文 mock 口径）。
         const source = page.getByTestId("workspace-aux-panel").locator(".cm-content");
         await expect(source).toHaveAttribute("contenteditable", "true");
@@ -226,7 +226,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
 
         const read = await callMcp(request, auth, "read_file", { path: "acceptance.md" }, rootId);
         expect(read.result?.content?.[0]?.text).toContain("Changed through UI");
-        // Baseline `plan-269-real-workspace-editor-saved-current.png` still captures the pre-W4
+        // The saved-editor baseline still captures the pre-wave-4
         // editor-first layout: refresh it in the baseline follow-up (snapshots are not updated in
         // this change). The functional assertions above carry the coverage.
     });
@@ -238,7 +238,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         const auth = await register(request, "workspace-environment");
         await installAuth(page, auth);
         await page.goto(`/workbench/${auth.workspaceId}/environment`);
-        // task-809 / task-771：host 车道的 register() 走 direct_attach，CP 创建后在事务提交后
+        // host 车道的 register() 走 direct_attach，CP 创建后在事务提交后
         // 即把 hostPath + roots 推给 Runtime，环境状态直接是 ready；`unbound → Prepare` 是
         // managed_import 的生命周期，在该场景不可达（见 evidence/2026-11-22-cp-product-fixes §2）。
         // 状态文案会随 locale 本地化（zh-CN 为「就绪」），所以断言走稳定的 data-value。
@@ -279,7 +279,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         });
         await installAuth(page, auth);
         await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
-        // task-369 / D-1777：上传入口已迁到文件面板头部（`workspace-file-upload`）。
+        // 上传入口在文件面板头部（`workspace-file-upload`）。
         await openDockPanel(page, "files");
         await expect(page.getByTestId("workspace-file-tree")).toBeVisible();
         await page.getByTestId("workspace-file-upload").click();
@@ -294,7 +294,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         await expect(page.getByRole("button", { name: "uploaded.md", exact: true })).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        // Baseline `plan-269-real-workspace-uploaded-current.png` still captures the pre-W4
+        // The uploaded-file baseline still captures the pre-wave-4
         // editor-first layout: refresh it in the baseline follow-up (snapshots are not updated in
         // this change). The tree visibility assertions above carry the coverage.
     });
@@ -359,9 +359,9 @@ test.describe("@host PLAN-269 full UI acceptance: real mobile flows", () => {
             return doc ? doc.scrollWidth - doc.clientWidth : 0;
         });
         expect(overflow).toBeLessThanOrEqual(2);
-        // Baseline `plan-269-real-mobile-chat-sheet-current.png` is stale: the W4 toolbar adds the
+        // The mobile-chat-sheet baseline is stale: the wave-4 toolbar adds the
         // mobile changes toggle and the chat sheet carries the policy-mode controls (uncommitted
-        // T1.13 UI). Refresh it in the baseline follow-up (snapshots are not updated here); the
+        // UI). Refresh it in the baseline follow-up (snapshots are not updated here); the
         // sheet/overflow assertions above carry the coverage.
     });
 });

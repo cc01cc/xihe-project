@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0466 T3.1 / verify V1-V3: the audit read view, its routes, ACL tiers and
+ * The audit read view, its routes, ACL tiers and
  * redaction matrix against a real PostgreSQL schema (V55 view included).
  *
  * <p>Fixture: 9 entries for one owner — 4 chat_runs (one with terminal history, one
@@ -186,7 +186,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // V1: view coverage + type tags + user-tier projection
+    // view coverage + type tags + user-tier projection
     // ------------------------------------------------------------------
 
     @Test
@@ -242,7 +242,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // V1: filters, unknown values, pagination boundaries
+    // filters, unknown values, pagination boundaries
     // ------------------------------------------------------------------
 
     @Test
@@ -303,7 +303,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // V2: cross-user / cross-workspace negatives and 404 semantics
+    // cross-user / cross-workspace negatives and 404 semantics
     // ------------------------------------------------------------------
 
     @Test
@@ -359,7 +359,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // V3: detail timeline per domain, degrade branch, unknown/late display
+    // detail timeline per domain, degrade branch, unknown/late display
     // ------------------------------------------------------------------
 
     @Test
@@ -440,7 +440,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // V2: policy summary safety + internal tier
+    // policy summary safety + internal tier
     // ------------------------------------------------------------------
 
     @Test
@@ -523,7 +523,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T1.1: EXPLAIN evidence for the paged VIEW query
+    // EXPLAIN evidence for the paged VIEW query
     // ------------------------------------------------------------------
 
     @Test

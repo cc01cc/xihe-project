@@ -19,7 +19,7 @@ import java.util.UUID;
  * Answers whether a guard holds an explicit {@code configure} grant scoped to
  * {@code org_unit:<中枢组>}, and whether the central group exists on its org path.
  *
- * <p><b>Where the grant is read from, and why not from the org-unit expander.</b> The card says
+ * <p><b>Where the grant is read from, and why not from the org-unit expander.</b> The rule is
  * "只有显式 grant 到 {@code org_unit:<中枢组>} 的 {@code configure} 类 atom 才允许 apply".
  * {@code OrgUnitGovernancePolicy} deliberately restricts org-unit role bindings to
  * three governance atoms, and the central group must not become a "超级部门"
@@ -31,26 +31,27 @@ import java.util.UUID;
  *
  * <ol>
  *   <li>the guard principal is an active member of the central group (or a unit below it on the
- *       same chain), i.e. the scope predicate the card's {@code org_unit:<中枢组>} names;</li>
+ *       same chain), i.e. the scope predicate {@code org_unit:<中枢组>} names;</li>
  *   <li>a granted permission is a configure-family atom whose resource pattern covers
  *       {@code org_unit:<centralGroupId>}.</li>
  * </ol>
  *
  * <p>A configure grant at workspace or instance scope (wildcard {@code *}) is deliberately
- * <b>not</b> accepted: the card requires the grant to be scoped to the central group, and treating
- * a broader grant as satisfying it would silently widen the apply surface.</p>
+ * <b>not</b> accepted: the grant must be scoped to the central group, and treating a broader grant
+ * as satisfying it would silently widen the apply surface.</p>
  */
+
 @Service
 public class GuardConfigureGrantReader {
 
-    /** The atoms whose holding the card treats as a "configure 类 atom". */
+    /** The atoms treated as a "configure 类 atom". */
     public static final Set<String> CONFIGURE_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_AGENT_CONFIGURE,
             ToolFaceRegistry.ACTION_AGENT_OWNER_CONFIGURE,
             ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
             ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY);
 
-    /** The resource namespace the card uses for the central group ({@code org_unit:<id>}). */
+    /** The resource namespace used for the central group ({@code org_unit:<id>}). */
     public static final String ORG_UNIT_RESOURCE_PREFIX = "org_unit:";
 
     static final String MEMBER_AGENT_PRINCIPAL = "agent_principal";
@@ -176,10 +177,11 @@ public class GuardConfigureGrantReader {
      * Does a stored resource pattern cover the central-group resource?
      *
      * <p>STRICT on purpose: only the exact {@code org_unit:<centralId>} spelling counts. The
-     * wildcard {@code *} covers it in the evaluator, but the card requires the grant to be scoped
+     * wildcard {@code *} covers it in the evaluator, but the rule requires the grant to be scoped
      * to the central group; accepting {@code *} here would let an instance-wide configure grant
      * satisfy a central-group rule.</p>
      */
+
     static boolean resourceCovers(String grantedResource, String required) {
         return grantedResource != null && required != null
                 && grantedResource.strip().equals(required);

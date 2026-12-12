@@ -27,8 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0495 T2.1/T2.2/T2.3（契约: 0494 I1/I2 + 0495 §方案 4/5, V2/V4/V7）：
- * 生命周期服务——创建/replace（保 ID、revision+1、重指纹）/软删/existsForOwner
+ * 生命周期服务契约：
+ * 创建/replace（保 ID、revision+1、重指纹）/软删/existsForOwner
  * 作用域；每次变更落 credential_events（永不落值）与 AuditLogger；明文与后缀
  * 扫描断言（DB 非密文列 + 审计流）。
  */

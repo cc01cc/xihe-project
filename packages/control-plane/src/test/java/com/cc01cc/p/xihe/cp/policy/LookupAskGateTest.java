@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V14 (PLAN-0407 verify, P0=A): the lookup/ask-list three states after the T2.8 retirement of
+ * The lookup/ask-list three states with the rule layer absent from
  * rule adjudication.
  *
  * <ol>
@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code McpProxyTest#handleToolsCall_grantDenied_doesNotEvaluateApproval} (approval is never
  * evaluated, zero pending rows); the {@code .git}/{@code .xihe-shadow} L0 critical-path
  * counter-proof stays in {@code HardGuardTest#blocksCriticalPathDeletion} — HardGuard is outside
- * the T2.8 retirement scope (design #21).
+ * the decision path.
  */
 class LookupAskGateTest extends AbstractReusableIntegrationTest {
 
@@ -160,7 +160,7 @@ class LookupAskGateTest extends AbstractReusableIntegrationTest {
     }
 
     private void register() {
-        // PLAN-0470 #25: register orchestration moved to AuthController; the
+        // Register orchestration lives in AuthController; the
         // fixture reproduces the entry sequence (registerUser -> default
         // Workspace -> issueTokens) directly.
         com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(

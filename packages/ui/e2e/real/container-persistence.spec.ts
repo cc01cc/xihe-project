@@ -1,4 +1,4 @@
-// lane: 真栈回归（profile=all，经 scripts/e2e-real-stack.mjs --stack <n> 直跑，需真栈登录态）—— 容器页签持久化 + 30 次 reload 矩阵，耗时与 IO 重，不进 host 车道（T-2318 分类表）。
+// lane: 真栈回归（profile=all）—— 容器页签持久化 + 30 次 reload 矩阵，不进 host 车道。
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-126（O3 / task-85 定因：**持久片被两个 writer 覆盖**，不是渲染落后）的三条回归。
+ * 定因：**持久片被两个 writer 覆盖**，不是渲染落后。三条回归：
  *
  * <p>缺陷形态：工作台挂载时把整份 `xihe-layout-ws:&lt;ws&gt;` 快照读进内存（`initialLayout`），
  * 之后任何**几何**变更（开合右栏、拖宽、折叠树）都会把这份**挂载时刻的** openTabs 连同几何一起
@@ -24,7 +24,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeou
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** packages/ui/e2e/real → A03-xihe */
+/** e2e real specs → repository root */
 const PROJECT_ROOT = path.resolve(HERE, "../../../..");
 const PASSWORD_FILE = path.join(PROJECT_ROOT, ".local", "dev", "admin-password");
 const ADMIN_IDENTIFIER = process.env.XIHE_E2E_ADMIN_IDENTIFIER ?? "admin@xihe.local";
@@ -38,7 +38,7 @@ const LAYOUT_KEY_PREFIX = "xihe-layout-ws:";
 const layoutKeyOf = (workspaceId: string): string => LAYOUT_KEY_PREFIX + workspaceId;
 
 /**
- * task-85 取证用的两个读数时刻（相对 reload 起点）：早读 700ms、晚读 3300ms。
+ * 两个读数时刻（相对 reload 起点）：早读 700ms、晚读 3300ms。
  * 两者不一致 = 装载期还有写落在持久片上 = 本卡要防的漂移。
  * 慢机上 workbench 可能 700ms 还没挂载 ⇒ `sleepTo` 只会**睡到该时刻**，
  * 若装载本身已超过该时刻就立刻读（不额外等待、也不跳过这次读数）。

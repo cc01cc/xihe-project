@@ -28,21 +28,20 @@ import java.util.UUID;
  * rather than re-decided:</p>
  *
  * <ul>
- *   <li><b>Ring</b> — `trg_org_units_reject_cycle` (V165) raises SQLSTATE `XH001` inside the
- *       statement that changes `parent_id`. That is the authoritative refusal: a service-side
- *       pre-check alone would be a check that a forgotten code path (a future bulk move, a script)
- *       could skip. The pre-check below exists <b>only</b> to give the readable 422 without waiting
- *       for the constraint, and the trigger still catches anything it misses.</li>
+ *   <li><b>Ring</b> — the cycle trigger raises SQLSTATE `XH001` inside the statement that changes
+ *       `parent_id`. That is the authoritative refusal: a service-side pre-check alone would be a
+ *       check that a forgotten code path (a future bulk move, a script) could skip. The pre-check
+ *       below exists <b>only</b> to give the readable 422 without waiting for the constraint, and
+ *       the trigger still catches anything it misses.</li>
  *   <li><b>Sibling name</b> — `uq_org_units_sibling_name` is `UNIQUE NULLS NOT DISTINCT
- *       (parent_id, name)` (V163), so two roots cannot share a name. A duplicate is `409`, never a
- *       second row: a UI hint cannot repair two units with one name — it can only say
- *       "exists", and the user wants "only one".</li>
+ *       (parent_id, name)`, so two roots cannot share a name. A duplicate is `409`, never a
+ *       second row: a UI hint cannot repair two units with one name — it can only say "exists",
+ *       and the user wants "only one".</li>
  * </ul>
  *
  * <p>Scope and atom come from {@link OrgUnitAccess}, the same resolver the read face uses — so a
- * non-member's write attempt is a <b>404</b> (not 403) exactly as on the read face. That is the
- * regression this batch is most likely to introduce if someone "simplifies" it into a
- * `@PreAuthorize`, and it is pinned by a test.</p>
+ * non-member's write attempt is a <b>404</b> (not 403) exactly as on the read face. Collapsing
+ * this into a `@PreAuthorize` would turn that 404 into a 403, and a test pins the difference.</p>
  */
 @Service
 public class OrgUnitWriteService {
@@ -54,7 +53,7 @@ public class OrgUnitWriteService {
 
     private static final Logger logger = LoggerFactory.getLogger(OrgUnitWriteService.class);
 
-    /** PostgreSQL SQLSTATE raised by the V165 cycle trigger. */
+    /** PostgreSQL SQLSTATE raised by the cycle trigger on `org_units`. */
     private static final String CYCLE_SQLSTATE = "XH001";
     private static final String UNIQUE_VIOLATION_SQLSTATE = "23505";
     private static final String FOREIGN_KEY_VIOLATION_SQLSTATE = "23503";
@@ -120,7 +119,7 @@ public class OrgUnitWriteService {
         // The central group is the one node whose position decides where
         // grant inheritance stops. A move is a structural change to that decision, so it is refused
         // here as an operator error rather than allowed to silently reshape the authorization tree.
-        // Renaming stays allowed: the card keeps the name editable and only freezes the kind.
+        // Renaming stays allowed: only the kind is frozen, the name stays editable.
         requireNotCentral(unit, "move");
         UUID parentId = OrgUnitAccess.parseUuid(parentIdValue, "INVALID_ORG_UNIT_ID");
         String parentPath = null;
@@ -158,13 +157,13 @@ public class OrgUnitWriteService {
      * deleting the subtree and its members in one statement — would let one click delete people's
      * governance scope, which is not what an org-tree delete should mean. Preset bindings are the
      * one thing that <b>does</b> go with the unit: they are configuration of the unit itself
-     * (`org_unit_preset_bindings`, `ON DELETE CASCADE` in V166) and a preset binding without a unit
+     * (`org_unit_preset_bindings` declares `ON DELETE CASCADE`) and a preset binding without a unit
      * has no meaning. Their ids are captured in the audit row before the cascade runs, so "what
      * disappeared" is still readable after the rows are gone.</p>
      *
-     * <p>The database remains the judgement behind the readable refusal: V163/V164 use
+     * <p>The database remains the judgement behind the readable refusal: the schema declares
      * `ON DELETE RESTRICT` for `parent_id` and `org_unit_members`, so a raced-in child or member
-     * (or a future caller that skips this check) is refused by PostgreSQL; that racing case is
+     * (or a future caller that skips this check) gets refused by PostgreSQL; that racing case is
      * translated back into the same 409 rather than surfacing as a 500.</p>
      */
     @Transactional
@@ -241,10 +240,10 @@ public class OrgUnitWriteService {
     /**
      * Refuse a structural write against a central group.
      *
-     * <p>The kind is frozen by the card: an operator may rename the central group but may not move
-     * or delete it. Enforced here rather than in a database constraint because the refusal has to
-     * carry a readable reason and a stable code; the database's job (single-central, closed
-     * vocabulary) is already handled by V275.</p>
+     * <p>The kind is frozen: an operator may rename the central group but may not move or delete
+     * it. Enforced here rather than in a database constraint because the refusal has to carry a
+     * readable reason and a stable code; the database's job (single-central, closed vocabulary) is
+     * already covered by its own constraints.</p>
      */
     private static void requireNotCentral(OrgUnitReadRepository.UnitRow unit, String operation) {
         if (unit.kind() != null && OrgUnitKind.parse(unit.kind()).stopsGrantInheritance()) {

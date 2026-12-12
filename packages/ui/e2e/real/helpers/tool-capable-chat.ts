@@ -3,7 +3,7 @@ import { expect, type APIRequestContext } from "@playwright/test";
 import { CP_URL } from "./journey";
 
 /**
- * PLAN-0591 capability gate: the catalog declares
+ * Capability gate: the catalog declares
  * `custom-openai-compatible.capability.tools = false`, so the default
  * mock-lane binding cannot dispatch a request that carries MCP tools
  * (`LLM_TOOL_ROUTE_UNSUPPORTED` before the transport attempt opens). Bind the
@@ -11,7 +11,7 @@ import { CP_URL } from "./journey";
  * LLM instead, which keeps workspace-tool chats working in the mock lane.
  *
  * Shared by the specs that need real workspace-tool runs
- * (plan-0348-session-workspace-isolation, session-branch).
+ * (workspace isolation / session-branch specs).
  */
 interface ConnectionView {
     id: string;
@@ -91,7 +91,7 @@ export async function bindToolCapableChat(
         );
         expect(patched.ok(), `models ${patched.status()}: ${await patched.text()}`).toBe(true);
         connection = (await patched.json()) as ConnectionView;
-        // task-770：PATCH 任何有变更的字段都会把连接重置成 VERIFYING
+        // PATCH 任何有变更的字段都会把连接重置成 VERIFYING
         // （ProviderConnectionService.java:322）；不重新 verify 就直接绑会话会收到
         // 400 PROVIDER_CONNECTION_UNAVAILABLE "not ready or not accessible"。
         const reverified = await request.post(

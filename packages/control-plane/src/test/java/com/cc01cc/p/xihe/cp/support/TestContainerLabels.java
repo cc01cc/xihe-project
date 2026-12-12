@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.support;
 import java.util.Map;
 
 /**
- * task-104 债②（infra-1，2026-11-11）：给 CP 测试自己起的 Testcontainers 容器打上「本轮归属」标签。
+ * 给 CP 测试自己起的 Testcontainers 容器打上「本轮归属」标签。
  *
  * <p><b>为什么需要它</b>（实测，非推断）：`mise run test:cp` 已经把自己的 run id 注入环境
  * （{@code scripts/cp-test-run.mjs:33-39}，提交 {@code ce8dde566}，

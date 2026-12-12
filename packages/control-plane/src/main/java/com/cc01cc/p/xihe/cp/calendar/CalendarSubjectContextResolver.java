@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1920: derives the calendar subject only from a verified acting-user Run token.
+ * Derives the calendar subject only from a verified acting-user Run token.
  *
  * <p>A human request, a principal-partition Agent, or a workspace-partition Agent has no subject
  * partition. An acting-user Agent must present a verified run and the Session OWNER is the

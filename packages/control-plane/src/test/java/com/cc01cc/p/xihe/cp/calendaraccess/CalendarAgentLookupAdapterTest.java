@@ -18,7 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-2002: a calendar proposal must use the frozen owner field. The creator is provenance only and
+ * * A calendar proposal must use the frozen owner field. The creator is provenance only and
  * an inactive owner must fail closed rather than fall back to the creator.
  */
 class CalendarAgentLookupAdapterTest {

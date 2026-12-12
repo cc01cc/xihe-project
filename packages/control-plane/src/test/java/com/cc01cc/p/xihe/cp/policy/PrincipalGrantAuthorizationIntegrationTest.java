@@ -40,26 +40,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W2 / decision #28: the retired PLAN-0585 grant surface no longer unlocks the two gates
- * it existed for, and it must not write anything on the way out.
+ * The principal-grant surface does not unlock the two gates it existed for, and it must not write
+ * anything on the way out.
  *
- * <p>The old scenario (admin grants {@code CREATE_ACCOUNT} → agent-principal creation becomes 201)
- * is replaced by access-role bindings in W3; this test only asserts the retirement contract and the
- * untouched default-deny baseline around agent-principal creation.</p>
+ * <p>The scenario it covered (admin grants {@code CREATE_ACCOUNT} → agent-principal creation
+ * becomes 201) belongs to access-role bindings; this test only asserts the retirement contract and
+ * the untouched default-deny baseline around agent-principal creation.</p>
  *
- * <p><b>Creation has two doors (PLAN-0750 M1, G1=(1a), user ruling 2026-11-10).</b> No workspace
- * context routes to the <b>user-level</b> door, authorized by {@code CREATE_OWN_AGENT} (re-planted by
- * V148 after BL-312 removed it); an explicit context routes to the <b>workspace-tier</b> door,
- * authorized by {@code MANAGE_WORKSPACE_AGENTS}. The two are never alias-merged. D-196/BL-336
- * (revising D22) removed the old unconditional {@code 409 WORKSPACE_CONTEXT_REQUIRED} from
- * creation and made it <b>scope-aware</b>: it now guards the write paths of an already-existing
+ * <p><b>Creation has two doors.</b> No workspace context routes to the <b>user-level</b> door,
+ * authorized by {@code CREATE_OWN_AGENT}; an explicit context routes to the <b>workspace-tier</b>
+ * door, authorized by {@code MANAGE_WORKSPACE_AGENTS}. The two are never alias-merged. The
+ * {@code 409 WORKSPACE_CONTEXT_REQUIRED} applies only to the write paths of an already-existing
+ * workspace-owned principal, which is the negative case pinned at the bottom of this class.</p>
  * workspace-owned principal, which is the negative case pinned at the bottom of this class.</p>
  *
  * <p><b>Fixture rule (why {@code ensureUserDefault} is called):</b> the atom gate reads
  * <b>materialized</b> grants ({@code RequesterAuthority.allowsForUser} →
  * {@code AuthorizationGrantRepository.findScopedGrants}), so an actor must be bound through the same
  * production path registration uses. A bare {@code users} row plus a JWT has no grant rows at all and
- * is refused by the atom gate — which is exactly what the retired assertions were masking.</p>
+ * is refused by the atom gate — a refusal a workspace-context check would mask.</p>
  */
 class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegrationTest {
 
@@ -116,9 +115,9 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * PLAN-0610 W4a: an instance administrator is a binding holder (the retired {@code users.role}
+     * An instance administrator is a binding holder (no {@code users.role}
      * column never authorizes). Capability atoms are never materialized, so no grant row is needed
-     * for {@code cap:instance:admin} to reach the request authorities; the cache is dropped because
+     * by {@code cap:instance:admin}, yet the cache is dropped because
      * the row is written behind {@code AuthzContext}'s back.
      */
     private void grantInstanceAdmin(UUID userId) {
@@ -160,16 +159,15 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     @Test
     void withoutWorkspaceContextCreatesAUserLevelPrincipal() {
         fixture();
-        // Door 1 of 2 (PLAN-0750 M1): no workspace context ⇒ the user-level door, authorized by
-        // CREATE_OWN_AGENT ⇒ 201. The old unconditional 409 for creation is gone by design
-        // (D-196/BL-336 removed it, a183fd955 contracted the removal and
-        // OpenApiYamlContractTest:707 asserts the operation must not declare it any more).
+        // Door 1 of 2: no workspace context ⇒ the user-level door, authorized by
+        // CREATE_OWN_AGENT ⇒ 201. Creation has no unconditional 409 by design
+        // (OpenApiYamlContractTest asserts the operation must not declare it).
         User plain = userRepository.saveAndFlush(new User(
                 "grant-auth-plain-" + UUID.randomUUID() + "@test.com", "hash",
                 "Grant auth plain", "grantplain" + shortId()));
         // Production binding path (registration does exactly this): without materialized grants the
         // atom gate — not a precondition — would answer 403, which is the failure this class used to
-        // hide behind the retired 409.
+        // hide behind a 409.
         grantDefaultService.ensureUserDefault(plain);
         String plainToken = TestDataFactory.createGlobalToken(
                 plain.getId().toString(), plain.getEmail(), "USER", 0);
@@ -190,7 +188,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     @Test
     void withWorkspaceContextTheAtomGateStillFailsClosedForAPlainMember() {
         fixture();
-        // Layer 2 of 2 (BL-326): the security intent of the original test. The caller now HAS a valid
+        // Layer 2 of 2: the security intent. The caller HAS a valid
         // workspace context (member of the admin's workspace), so the request reaches the atom gate
         // and must be refused for lacking MANAGE_WORKSPACE_AGENTS — a 201 here would mean the atom
         // gate disappeared while the context precondition still answered 409 above.
@@ -265,8 +263,8 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * task-971 counter-example (a): a plain account creates its own agent while carrying the
-     * agent-default {@code action:clone}. Before the fix this was 403 PRIVILEGE_ESCALATION
+     * Counter-example (a): a plain account creates its own agent while carrying the
+     * agent-default {@code action:clone}. A human subset check would answer 403 PRIVILEGE_ESCALATION
      * ({@code action:clone@*}) because the human actor does not hold what the AGENT_USER preset
      * carries; the human subset rule does not belong on the agent-template path.
      */
@@ -280,7 +278,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
         String plainToken = TestDataFactory.createGlobalToken(
                 plain.getId().toString(), plain.getEmail(), "USER", 0);
         // The premise of the counter-example: the human deliberately does NOT hold the agent-only
-        // atom. V261 moved this from clone to SPAWN_AGENT: ordinary Agent presets no longer carry
+        // atom. The check reads SPAWN_AGENT: ordinary Agent presets do not carry
         // clone (only AGENT_DELEGATOR/SUPER_ADMIN do), while AGENT_USER does carry SPAWN_AGENT.
         assertFalse(hasAtomGrant(GrantPrincipalPathResolver.USER, plain.getId(), "action:SPAWN_AGENT"),
                 "a human USER must not hold action:SPAWN_AGENT; otherwise the case proves nothing");
@@ -300,7 +298,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * task-971 counter-example (b): the human-to-human binding path keeps the subset gate verbatim.
+     * Counter-example (b): the human-to-human binding path keeps the subset gate verbatim.
      * ADMIN holds MANAGE_ROLES (so it reaches the surface) but no {@code action:clone}; handing the
      * clone-bearing AGENT_DELEGATOR role to another human is still 403 PRIVILEGE_ESCALATION.
      */
@@ -335,7 +333,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * task-971 counter-example (c): the instance-administration atoms stay outside the agent face.
+     * Counter-example (c): the instance-administration atoms stay outside the agent face.
      * Even the new agent-template judgement cannot smuggle them in — the forbidden-atoms gate
      * ({@link PermissionAtomCatalog#firstForbiddenAgentPrincipalAtom}) refuses before any write.
      */

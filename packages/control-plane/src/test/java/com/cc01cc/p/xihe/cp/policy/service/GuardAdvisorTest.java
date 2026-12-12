@@ -14,7 +14,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-1912 directed readings: advice only, closed inputs and fail-closed ask. */
+/** Directed readings: advice only, closed inputs and fail-closed ask. */
 class GuardAdvisorTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2184: the product policy reads provider-egress from the instance config on every call.
+ * * The product policy reads provider-egress from the instance config on every call.
  *
  * <p>This runs on the migrated PostgreSQL lane, so the V292 seed is present and a config write is a
  * real config row plus config_audit row. It proves the same JVM sees the new value without rebuilding

@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0576 T3.2: run-local failure classification and cursor progress without a
+ * Run-local failure classification and cursor progress without a
  * database — CAS conflicts and undecryptable rows are counted as unmigratable
  * but never stop the scan, and there is no failure limit.
  */

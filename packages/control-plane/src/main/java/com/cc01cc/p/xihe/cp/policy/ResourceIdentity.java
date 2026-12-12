@@ -8,10 +8,10 @@ import java.util.regex.Pattern;
  *
  * <p><b>声明键</b> {@code fs:<rootScopeId>/<rel>}：可审计、可落 grant 行；不含宿主绝对路径。
  * <b>求交键</b> {@code phys:<归一化绝对路径>}：只在求值期构造，<b>不写回 grant 行</b> ——
- * 工作区搬家后缓存的 phys 会过期，等于又一处「过期即丢」（V160:4-10 已踩过）。
- * 两键共用 {@link PathKey} 这一个 normalize 入口，禁止各写一份（501 §10.3 第 1 条）。</p>
+ * 工作区搬家后缓存的 phys 会过期，等于又一处「过期即丢」。
+ * 两键共用 {@link PathKey} 这一个 normalize 入口，禁止各写一份。</p>
  *
- * <p>七条禁令（501 §10.4）与落点：①目录资源不得进冻结快照（本类只服务 grants 行）；
+ * <p>七条禁令与落点：①目录资源不得进冻结快照（本类只服务 grants 行）；
  * ②不把宿主绝对路径存成声明串（声明键永不含绝对路径，phys 只作求值键）；
  * ③授权面不解析符号链接（逃逸由执行面 {@code fs.rs} 拒绝，本类只做词法层）；
  * ④拒绝 {@code ..}/{@code .}/UNC/{@code \\?\} 前缀（{@link #parseDeclaration} fail-closed）；
@@ -25,7 +25,7 @@ public final class ResourceIdentity {
     public static final String DECLARATION_PREFIX = ResourceNamespaces.FS_PREFIX;
     public static final String PHYSICAL_PREFIX = ResourceNamespaces.PHYS_PREFIX;
 
-    /** 盘符段：{@code D:} 或 {@code D:/...}。 */
+    /** 盘符段：{@code <letter>:} 或 {@code <letter>:/...}。 */
     private static final Pattern DRIVE_SEGMENT = Pattern.compile("^[A-Za-z]:(/.*)?$");
 
     public enum ScopeKind { INSTANCE, WORKSPACE }
@@ -106,7 +106,7 @@ public final class ResourceIdentity {
      *
      * @return {@code null} = 这一对不构成「双 {@code fs:} 声明键」（调用方按原匹配器处理，{@code *}
      *     仍走通配）；{@code false} = 有一侧是声明键但解析不出 phys ⇒ <b>拒绝</b>，
-     *     <b>绝不回退成字符串比较</b>（501 §10.4 第 7 条）。
+     *     <b>绝不回退成字符串比较</b>。
      */
     public static Boolean matchesDeclaration(String grantResource, String requestResource,
             Function<String, RootScope> scopes) {

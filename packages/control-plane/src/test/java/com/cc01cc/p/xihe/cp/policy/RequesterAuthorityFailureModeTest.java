@@ -30,13 +30,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-213: an unreadable grant store must not be reported as "the caller holds nothing".
+ * An unreadable grant store must not be reported as "the caller holds nothing".
  *
- * <p>Before this card every evaluation read in {@link RequesterAuthority} caught
- * {@code RuntimeException} and returned {@code Set.of()}. The escalation guard reads that empty set
- * as a permissions verdict, so a missing table or column surfaced as
- * {@code 403 PRIVILEGE_ESCALATION} at {@code GrantabilityGuard#assertGrantableRows} - the caller
- * was blamed for a server-side failure, and {@code audit_logs} recorded a grant attempt as
+ * <p>An evaluation read in {@link RequesterAuthority} that catches {@code RuntimeException} and
+ * returns {@code Set.of()} hands the escalation guard an empty set it reads as a permissions
+ * verdict, so a missing table or column surfaces as {@code 403 PRIVILEGE_ESCALATION} at
+ * {@code GrantabilityGuard#assertGrantableRows} - the caller
+ * gets blamed for a server-side failure, and {@code audit_logs} records a grant attempt as
  * "exceeded" with every requested atom listed. The tests below pin the three fixed properties:</p>
  *
  * <ol>
@@ -93,7 +93,7 @@ class RequesterAuthorityFailureModeTest {
     void actionAtomsRefusesInsteadOfReportingThatTheSubjectHoldsNothing() {
         when(grants.findScopedGrants(any(), any(), any(), any())).thenThrow(storeUnreadable());
 
-        // holdsActionAtom is the SpEL entry point of the MANAGE_* gates: before task-213 it turned
+        // holdsActionAtom is the SpEL entry point of the MANAGE_* gates: swallowing the failure turns
         // this failure into "false", i.e. a 403 on every role/binding write.
         CpApiException refusal = assertThrows(CpApiException.class,
                 () -> authority.holdsActionAtom(SUBJECT, ToolFaceRegistry.ACTION_MANAGE_ROLES, WORKSPACE));
@@ -130,7 +130,7 @@ class RequesterAuthorityFailureModeTest {
         assertEquals(RequesterAuthority.AtomSourceStatus.UNAVAILABLE, lookup.status());
         assertEquals("BadSqlGrammarException", lookup.failureType());
         assertEquals(Set.of(), lookup.sources());
-        // The legacy audit view keeps degrading: an audit-only face must not fail a write.
+        // The audit view keeps degrading: an audit-only face must not fail a write.
         assertEquals(Set.of(),
                 authority.atomSources(SUBJECT, ToolFaceRegistry.ACTION_MANAGE_ROLES, WORKSPACE));
     }

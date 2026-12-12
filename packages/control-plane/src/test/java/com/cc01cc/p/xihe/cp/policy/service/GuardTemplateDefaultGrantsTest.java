@@ -38,9 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1924 materializes a guard template's {@code default_grants} into the one evaluation store.
- * task-2075 consumes those {@code source='template'} rows only for a {@code SYSTEM_PRESET} guard
- * whose own hooks document explicitly enables a guard advisor. The task-946 narrow branch remains
+ * A guard template's {@code default_grants} are materialized into the one evaluation store.
+ * Those {@code source='template'} rows are consumed only for a {@code SYSTEM_PRESET} guard
+ * whose own hooks document explicitly enables a guard advisor. The narrow branch remains
  * unchanged for ordinary Agents, and an explicitly disabled guard is excluded from both the narrow
  * branch and the no-role fallback.
  *

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,9 +20,9 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0670 M2d —— **中间位置 prepend 锚定** e2e（Lead 2026-11-05 要求补的诚实边界）。
+ * **中间位置 prepend 锚定** e2e。
  *
- * 顶部加载 / 新消息贴底 / 搜索定位已由 `plan0670-m2d-smoke.spec.ts` 覆盖；这条只钉最难的：
+ * 顶部加载 / 新消息贴底 / 搜索定位已由 smoke spec 覆盖；这条只钉最难的：
  *   滚到列表 ~50% → 触发“加载更早” → **当前可见行视觉位置不变（±2px）**，
  *   且**不跳到顶部、不贴底**；scrollTop 的增量 ≈ scrollHeight 的增量（prepend 补偿）。
  *

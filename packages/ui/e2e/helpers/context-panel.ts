@@ -4,24 +4,22 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * 会话设置面板（`SessionContextPanel.vue`：审批模式 / 上下文模板 / 上下文源 / 分支）
  * 的「打开并校验」封装，返回时**面板已可见且（页签在标签条上时）目标标签选中**。
  *
- * ## task-6（`DSD-1453` / N-6 选 A）之后的入口只剩一个页签
- * 静态 `context` 页签已退役（值域、渲染分支、标题键一并删除）。会话设置面板现在**只**经右栏
- * 容器内页签 `pane:right:session-config:<sid>` 打开 —— 面板体仍是同一份 `SessionContextPanel`，
- * 所以「面板可见」这条判据**认不出页签**，要判"开的是哪个页签"必须看芯片的 `aria-selected`。
+ * ## 入口只剩一个页签
+ * 会话设置面板**只**经右栏容器内页签 `pane:right:session-config:<sid>` 打开 ——
+ * 面板体是 `SessionContextPanel`，所以「面板可见」这条判据**认不出页签**，
+ * 要判"开的是哪个页签"必须看芯片的 `aria-selected`。
  *
  * 本帮助器因此固定开 session-config 页签，走产品面上的稳定入口：
  * **中栏「+」新建空白页签 → 页签内 `DockPanelPicker` 选面板**
  * （触发器 `workspace-container-plus-main` → 磁贴 `dock-panel-picker-tile-session-config`）。
- * 旧下拉项 `workspace-add-item-*` 已随「+」改为空白页签而退役。
  *
- * **为什么不点聊天列摘要行**（task-151 的教训）：32px 摘要行 `session-settings-summary` 确实也开
+ * **为什么不点聊天列摘要行**：32px 摘要行 `session-settings-summary` 确实也开
  * 同一个 session-config 页签，但它是**用户快捷键**，点它会顺带验证"摘要行可用"这件事 —— 只想验证面板
  * 内容的 spec 不该依赖它；而「+」选择器在 dock 收起（rail）时同样可用，是与 dock 形态无关的那条路。
  *
  * ## dock 形态
- * `floating` 已随 `D-1754 ④` 退场（task-94 S1 / task-162），右栏恒为正常列；
- * `DOCK_PINNED_MIN_VIEWPORT`（1800）只剩**首启默认**语义（≥1800 首启展开右栏、<1800 首启收起
- * 但页签与激活项就位）。当前形态只有两种：
+ * 右栏恒为正常列，DOCK_PINNED_MIN_VIEWPORT（1800）只剩**首启默认**语义
+ * （≥1800 首启展开右栏、<1800 首启收起但页签与激活项就位）。当前形态只有两种：
  * - **开**：dock 常驻最后一列，开标签只切换活动标签；
  * - **收起 / rail**：`WorkspaceDock` 是 `v-if` 渲染的，收起时连标签条都不在 DOM 里
  *   （`dock-tab-*` 计数为 0）⇒ 落到中栏「+」，「+」与 dock 是否展开无关。
@@ -35,7 +33,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
  */
 
 /** `useWorkspaceLayout.ts` 的 `DOCK_INLINE_MIN_VIEWPORT`：只管**首启默认**（≥1800 首启展开右栏），
- * 不再决定 dock 形态（floating 已退场；名里 inline 是历史残留，见 task-179）。 */
+ * 不决定 dock 形态（右栏恒为正常列；常量名里的 inline 不描述当前形态）。 */
 export const DOCK_PINNED_MIN_VIEWPORT = 1800;
 
 /** 会话设置页签的 testid 前缀：完整 id 是 `pane:right:session-config:<sid>`（sid 由产品带上，
@@ -43,9 +41,8 @@ export const DOCK_PINNED_MIN_VIEWPORT = 1800;
 const SESSION_CONFIG_TAB_SELECTOR = '[data-testid^="dock-tab-pane:right:session-config:"]';
 
 /**
- * task-1726（Workbench 页签壳）：中栏「+」现在是「新建空白页签」，
- * 面板选择改在空白页签内部的 `DockPanelPicker`（`dock-panel-picker-tile-<view>`），
- * 旧下拉项 `workspace-add-item-*` 已退役。
+ * 中栏「+」是「新建空白页签」，面板选择在空白页签内部的 `DockPanelPicker`
+ * （`dock-panel-picker-tile-<view>`）。
  */
 const SESSION_CONFIG_VIEW = "session-config";
 
@@ -60,7 +57,7 @@ export function dockRoot(page: Page): Locator {
  * **必须只取可见的那个**：`session-context-panel` 这个 testid 在页面上可能出现
  * 两份（dock 内的面板 + 移动端 sheet 里就地展开的同一份组件），直接用
  * `getByTestId` 会触发 strict mode violation（"resolved to 2 elements"）。
- * 2026-11-03 真机 e2e 实测：`approval-policy` / `context-sources` 三例因此误报
+ * 真机 e2e 实测：`approval-policy` / `context-sources` 三例因此误报
  * "面板不可见"，实际是被隐藏副本卡住解析 —— 不是面板没打开。
  *
  * **它认不出页签 id**：会话设置页签与任何未来复用该组件的入口渲染同一份组件，
@@ -300,7 +297,7 @@ async function openTargetDockTab(page: Page, options: OpenContextPanelOptions): 
 /**
  * 经中栏「+」的组件选择器开页签。
  *
- * 为什么是这条：中栏「+」自 task-140 起就是**组件选择器**（`WorkspaceContainerAddButton`），
+ * 为什么是这条：中栏「+」就是**组件选择器**（`WorkspaceContainerAddButton`），
  * 选中项一律经 `openDockTab` 进右栏 dock 并激活对应页签 —— 这是产品上"把某个面板开出来"的
  * 正规路径，且在 dock 收起（rail）时同样可用。
  *

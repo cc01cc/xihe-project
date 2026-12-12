@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { CHROME_EXCLUDED_KEYS, type LayoutReading } from "./contracts";
 
-// ── 帧门（task-93 ③ / task-82 定因）────────────────────────────────────────────
+// ── 帧门 ────────────────────────────────────────────────────────────────────
 // 任何「读布局宽度」的断言之前都必须先过这道门。背景（实测）：后台标签页或不可见窗口里 rAF 不推进，
 // reka Splitter 面板的 flex-grow 过渡（px 336 → % 21.1）会冻结在起始帧，于是 sidebar 读成 1585px、
 // workspace-main / chat-composer 读成 0；直接读数的结果在 0 / 中间态 / 稳态之间随机。
@@ -47,11 +47,11 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
         const content = rect('[data-testid="message-scroller-viewport"]');
         const contentTop = content ? content.y : null;
 
-        // 顶带扫描：上限取内容区起点（旧探针写死 120 导致 5 条带被截断成 4 条，A2）
+        // 顶带扫描：上限取内容区起点（旧探针写死 120 导致 5 条带被截断成 4 条）
         const scanTo = Math.max(1, Math.round(contentTop ?? Math.min(240, viewport.h / 2)));
         const contentX = Math.round(viewport.w * 0.55);
         // 每段带 attributed：像素是否归属某个**具名** chrome 元素（data-testid / role=tablist）。
-        // 只命中裸标签（div/span/none）的段不计入 A2 覆盖 —— 否则 tiling 恒等覆盖，门就永远不会红（task-120）。
+        // 只命中裸标签（div/span/none）的段不计入带层覆盖 —— 否则 tiling 恒等覆盖，门就永远不会红。
         const raw: { fromY: number; key: string; attributed: boolean }[] = [];
         let last: string | null = null;
         for (let y = 0; y < scanTo; y += 1) {
@@ -78,7 +78,7 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
             }
         }
         // raw 段 = 逐 y 扫描得到的连续片段（tiling）：先全部保留，再按 4px 判据筛出「带」。
-        // task-120：A2 的覆盖和必须用**未经 4px 过滤**的 raw 段算，否则 1440 的 2px 碎片会被当成缺口。
+        // 带层覆盖和必须用**未经 4px 过滤**的 raw 段算，否则 1440 的 2px 碎片会被当成缺口。
         const rawSegs: { key: string; fromY: number; h: number; attributed: boolean }[] = [];
         for (let i = 0; i < raw.length; i += 1) {
             const from = raw[i].fromY;
@@ -103,13 +103,13 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
         const notice = rect('[data-testid="sse-subscriber-limit-notice"]');
         const chromeNotice = notice ? notice.h : 0;
         const chromeHeight = chromeEnd - chromeNotice;
-        // ①A2 口径（task-120 / task-117 归因）：chrome 区覆盖和按 **raw 段**累加（含 ≤4px 碎片），
-        // 不是 Σ(>4px 带高)。task-117 当时 1440 的 workspace-secondary-nav 被 28px 行内导航项切成 2/28/2
-        // 三段，两侧各 2px 在旧口径里被丢掉 ⇒ Σ带高 120 vs chromeHeight 124（**历史读数**：该导航带已由
-        // task-118 移除，现 chromeHeight=64），红的是量测口径不是产品缺口。
+        // ①带层扫描口径：chrome 区覆盖和按 **raw 段**累加（含 ≤4px 碎片），
+        // 不是 Σ(>4px 带高)。1440 下 workspace-secondary-nav 被 28px 行内导航项切成 2/28/2
+        // 三段，两侧各 2px 若被丢掉 ⇒ Σ带高 120 vs chromeHeight 124
+        // （现 chromeHeight=64），红的是量测口径不是产品缺口。
         // 最后一段可能越过容器底边 ⇒ 按 chromeEnd 截断；运行态横幅不在产品 chrome 里 ⇒ 扣掉 chromeNotice。
         // 只累加 **attributed** raw 段（命中 data-testid / role=tablist）：逐 y tiling 的覆盖和恒等于
-        // chromeEnd，若不分归属，A2 就永远不可能红 —— 那不是门。只命中裸标签的段进 chromeUnattributed。
+        // chromeEnd，若不分归属，带层门就永远不可能红 —— 那不是门。只命中裸标签的段进 chromeUnattributed。
         const chromeRaw = rawSegs.filter((seg) => seg.fromY < chromeEnd);
         const chromeCoverage = Math.max(
             0,
@@ -151,7 +151,7 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
             }
         }
 
-        // D-1907 rev5：开合图标必须在顶栏右侧常驻区、**不得**落在右栏 DOM 子树内
+        // 开合图标必须在顶栏右侧常驻区、**不得**落在右栏 DOM 子树内
         const dockOpenEls = Array.from(document.querySelectorAll('[data-testid="dock-open"]'));
         const dockOpenEl = dockOpenEls[0] ?? null;
         const dockOpenRect = dockOpenEl
@@ -196,10 +196,10 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
             rightTabs: document.querySelectorAll(
                 '[data-testid="workspace-container-tabs"][data-container="right"]',
             ).length,
-            // 右栏展开态的第二个判据：D-1907 rev3 要求开合由「唯一 aria-pressed 图标」表达（现状是六面板图标）
+            // 右栏展开态的第二个判据：开合由「唯一 aria-pressed 图标」表达（现状是六面板图标）
             ariaPressedTrue: document.querySelectorAll('[aria-pressed="true"]').length,
             // 顶部历史面板图标（files/code/changes/monitor/members/delegation；六个 id 由 1407521e3
-            // task-137/D-1907 一次性删除，src 内 0 命中）。这里保留字面量清单只为 rect 可见读数
+            // 这批 id 在 src 内 0 命中）。这里保留字面量清单只为 rect 可见读数
             // （诊断打印，现状恒空）；判据与墓碑口径见 RETIRED_PANEL_ICON_IDS 注释。
             visiblePanelIcons: [
                 "workspace-toolbar-files",

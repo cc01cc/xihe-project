@@ -27,7 +27,7 @@ import java.util.UUID;
  * <p>The membership check admits the administrator fallback
  * {@link AuthzContext#canWorkspaceAdmin(UUID, UUID)}. Without it this resolver and its call sites
  * disagree about instance administrators: an {@code instance:admin} holder administers every
- * workspace by capability but would be rejected here before its atoms were evaluated. The fallback
+ * workspace by capability but would be rejected here before its atoms get evaluated. The fallback
  * grants nothing by itself — the caller still has to pass the atom evaluation that follows.</p>
  *
  * <p>A client-supplied {@code scope}/{@code scopeId} value is never used as a source; if it
@@ -97,7 +97,7 @@ public class AccessScopeResolver {
         }
         boolean active = workspaceRepository.findByIdAndDeletedAtIsNull(workspaceId).isPresent();
         boolean member = memberships.isMember(workspaceId, userUuid);
-        // W3-2a (round-4 P2): an instance administrator is not a member of the workspaces it
+        // An instance administrator is not a member of the workspaces it
         // administers, so the membership gate alone would contradict decision #15. The atom
         // evaluation that follows this resolver still decides whether the action is allowed.
         boolean workspaceAdmin = !member && authzContext.canWorkspaceAdmin(userUuid, workspaceId);
@@ -112,7 +112,7 @@ public class AccessScopeResolver {
     /**
      * Rejects a client-supplied scope that contradicts the resolved one. Absent values are fine
      * (they are simply not a source). This is the "do not trust request parameters" gate for the
-     * W3 binding API, which denormalizes {@code scope} for readability only.
+     * binding API, which denormalizes {@code scope} for readability only.
      */
     public void requireClientScopeConsistent(AccessScope resolved, String requestedScopeType,
                                              String requestedScopeId) {

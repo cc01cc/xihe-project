@@ -13,15 +13,15 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0343 decision #5: internal read-only aggregation over the session's
- * llm.usage context events (older rows may originate from legacy usage mirrors).
- * NOT a public API surface — consumers are tests and PLAN-0355 back-testing.
+ * Internal read-only aggregation over the session's
+ * llm.usage context events.
+ * NOT a public API surface — consumers are tests and back-testing.
  *
- * Recomputation contract (V3): sums are derived from the per-run snapshots;
- * legacy rows without a {@code model} key count toward {@code partial} but
- * contribute nothing to cost sums and never trigger alerts (spec §2.2).
+ * Recomputation contract: sums are derived from the per-run snapshots;
+ * rows without a {@code model} key count toward {@code partial} but
+ * contribute nothing to cost sums and never trigger alerts.
  *
- * PLAN-0410 T2.2: aggregation runs on ONE branch path — a sibling branch's
+ * Aggregation runs on ONE branch path — a sibling branch's
  * usage never enters this branch's sums.
  */
 @Service
@@ -42,7 +42,7 @@ public class UsageAggregator {
     }
 
     /**
-     * Aggregated usage for the Session root path (legacy selector-less entry;
+     * Aggregated usage for the Session root path (selector-less entry;
      * a Session without a root row can only hold Session/global events).
      */
     public Agg aggregate(UUID sessionId) {
@@ -56,7 +56,7 @@ public class UsageAggregator {
      *
      * <p>{@code sumCost} is null when no row carries a cost; {@code partial} is
      * true when any snapshot lacks a computable cost (unmapped, fallback or
-     * legacy row without a model key).
+     * true when any snapshot lacks a computable cost (unmapped, fallback or a row without a model key).
      */
     public Agg aggregate(UUID sessionId, String branchId) {
         long sumIn = 0;

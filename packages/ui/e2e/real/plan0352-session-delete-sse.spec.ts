@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,7 +27,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     });
     expect(response.ok()).toBe(true);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // Registration does not create a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),

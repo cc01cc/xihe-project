@@ -5,12 +5,12 @@ import { LAYER_DOMAINS } from "../../stores/config";
 import { i18n } from "../../i18n";
 
 /**
- * WUI-006（方案 A）：网络代理是实例层运维/安全页，**不是配置域**。
+ * 网络代理是实例层运维/安全页，**不是配置域**。
  *
  * 判据与 authorizationOverviewRoute 同形：路由记录必须自己写 settingsLayer，
  * 左侧入口必须指向它，且路径不得混进层×域矩阵。
  */
-describe("networkProxyRoute（WUI-006：网络代理显式写层，不靠兜底）", () => {
+describe("networkProxyRoute（网络代理显式写层，不靠兜底）", () => {
     const NAME = "settings-network-proxy";
     const PATH = "/settings/network-proxy";
 

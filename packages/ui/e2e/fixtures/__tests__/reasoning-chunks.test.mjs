@@ -1,6 +1,4 @@
-// PLAN-0658 R9 fixture 自测：reasoning 段落生成器（`--llm-mode=reasoning` /
-// `XIHE-E2E-REASONING` marker）。
-//
+// reasoning 段落生成器的 fixture 自测（`--llm-mode=reasoning` / `XIHE-E2E-REASONING` marker）。
 // 门禁：`mise run test:e2e:fixtures`（等价 `node --test "e2e/fixtures/__tests__/*.test.mjs"`），
 // 改 `e2e/fixtures/` 后必跑（packages/ui AGENTS.md / 根 AGENTS.md 硬要求）。
 import assert from "node:assert/strict";

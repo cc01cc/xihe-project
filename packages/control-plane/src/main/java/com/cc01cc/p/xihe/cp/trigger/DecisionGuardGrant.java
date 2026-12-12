@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
 /**
- * task-1913: the explicit "decide on behalf of user:&lt;id&gt;" grant.
+ * The explicit "decide on behalf of user:&lt;id&gt;" grant.
  *
  * <p>A grant is a durable, user-owned fact: the user created a {@code DECIDE_ON_BEHALF}
  * subscription for this guard principal on the guard input event, and the subscription is

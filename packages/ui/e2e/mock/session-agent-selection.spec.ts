@@ -20,7 +20,7 @@ const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_CREATE_PATTERN = /^\/api\/v1\/(?:sessions|workspaces\/[^/]+\/sessions)$/;
 
 /**
- * task-1134：task-928 之后前端**不再**在本地判空后回退，而是把空主体交给 CP 解析默认链
+ * 前端**不在**本地判空后回退，而是把空主体交给 CP 解析默认链
  * （`env > 管理员锁定 > workspace-default-binding > …`）。因此「没有默认智能体」在 wire 上的
  * 事实是 `POST /sessions` 带空 `agentPrincipalId` ⇒ CP `400` + `agentPrincipalId is required …`，
  * 不是前端短路。
@@ -61,14 +61,14 @@ async function mockMissingDefaultAgent(page: Page): Promise<void> {
 }
 
 /**
- * task-206（Lead 裁定 A，2026-11-15）：智能体面板的**唯一入口**。
+ * 智能体面板的**唯一入口**。
  *
- * <p>入口已随 **ab564bad0 / D-1538** 从「工作台 dock 浮层」迁到「成员页 → 智能体页签」：
+ * <p>入口在「成员页 → 智能体页签」，不是工作台 dock 浮层：
  * `WorkspaceToolbar.vue` 现条目里**没有** agents（`workspace-toolbar-agents` 与 `-mobile` 变体均已退役），
  * 成员页 `WorkspaceMembersView.vue:87-90` 渲染**同一个** `WorkspaceAgentsPanel`（「不复制智能体状态」），
  * 面板内 testid（`workspace-agent-management-dialog` / `agent-principal-*` / `workspace-agent-*`）不变。</p>
  *
- * <p>task-1410：成员页是一份合并列表（人类 + 智能体），`WorkspaceAgentsPanel` 恒挂载 ⇒
+ * <p>成员页是一份合并列表（人类 + 智能体），`WorkspaceAgentsPanel` 恒挂载 ⇒
  * 不再有「智能体」页签要点；成员页是路由页，移动端同样直达。</p>
  *
  * <p>就绪门沿用原文的 `heading「已绑定智能体」`：点页签后才挂载面板 ⇒ 这个门仍然必要。</p>
@@ -91,7 +91,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
         await route.fulfill({
             status: 200,
             contentType: "application/json",
-            // PLAN-0622 M1.2 contract: the list is `{agents:[…]}` and each row carries `bound`
+            // Contract: the list is `{agents:[…]}` and each row carries `bound`
             // (visible but not yet bound to this workspace) / `disabled` (D26/D27). A bare array
             // with no `bound` made `api.getWorkspaceAgents` throw on `raw.agents.map` and left
             // `boundWorkspaceAgents` empty, so the picker could never offer this Agent.
@@ -123,7 +123,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
 
     await selectByIndex(selector, 1);
     const createRequestPromise = page.waitForRequest(
-        // PLAN-0608 C′: UI now posts to /api/v1/workspaces/{id}/sessions, so match
+        // The UI posts to /api/v1/workspaces/{id}/sessions, so match
         // both surfaces by pathname instead of a suffix.
         (request) =>
             request.method() === "POST" &&
@@ -136,7 +136,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
         /\/workbench\/11111111-1111-4111-8111-111111111111\/session\/mock-session-/,
     );
     await expect(page.getByTestId("modal-backdrop")).toHaveCount(0);
-    // D-1167 ④（task-365 F）：工具栏 chip 删除。会话身份仍由创建请求钉住；
+    // 工具栏 chip 不存在。会话身份仍由创建请求钉住；
     // 这里钉「chip 不再出现在 workbench chrome 里」。
     await expect(page.getByTestId("workspace-active-agent")).toHaveCount(0);
     if ((page.viewportSize()?.width ?? 1920) < 768) {
@@ -172,7 +172,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
         expect(hitTest.targetIsInput, JSON.stringify(hitTest)).toBe(true);
         expect(hitTest.sheetOpacity, JSON.stringify(hitTest)).toBe("1");
     }
-    // task-52 / batch-02 ②：默认标题不再是前端硬编码的英文 `New Chat`，而是 i18n 键
+    // 默认标题不是前端硬编码的英文 `New Chat`，而是 i18n 键
     // `workspace.sessionDefaultTitle`（本 spec 未覆盖 `xihe-language` ⇒ 默认 zh-CN ⇒「未命名会话」）。
     // 钉**请求体**而不是渲染文案：这条要证明的是「发出去的 title 已本地化」，
     // 光看侧栏显示会被任何一层 fallback 蒙过去。
@@ -190,7 +190,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
 });
 
 /**
- * task-116（方案 A UI 侧）：工作区设了默认智能体时，`?newChat=1` **不再经过选择框**。
+ * 工作区设了默认智能体时，`?newChat=1` **不经过选择框**。
  *
  * <p>与上一条用例是同一功能的两分支：没有默认值（`isDefault` 缺失）⇒ 弹选择框；有默认值 ⇒
  * 直接以它建会话。这里桩的列表行只多一个 `isDefault: true`，其余字段与上一条同形，证明判据落在
@@ -207,7 +207,7 @@ test("creates a Workspace Session straight from the default Agent without the pi
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                // CP task-106（V177）：`GET /agents` 每行带 `isDefault`；缺省 = 不是默认。
+                // `GET /agents` 每行带 `isDefault`；缺省 = 不是默认。
                 body: JSON.stringify({
                     agents: [
                         {
@@ -252,7 +252,7 @@ test("creates a Workspace Session straight from the default Agent without the pi
 });
 
 /**
- * task-1134：task-928（用户裁定 2026-11-24）之后工作区面板**只绑不建** ——
+ * 工作区面板**只绑不建** ——
  * 主体创建的唯一入口在「设置 → 平台智能体」，本面板只从
  * `GET /agents?includeBindable=true` 的候选里绑定。旧用例的 `agent-principal-create` /
  * `agent-principal-name` / `agent-cap-read` 等 testid 已不存在，这里改为当前形态：
@@ -370,7 +370,7 @@ test("binds an existing candidate and confirms unbinding", async ({ page }) => {
 /**
  * 缺 `MANAGE_WORKSPACE_AGENTS` 时，候选读面本身就是 403（`agent-candidates-forbidden`），
  * 页面不会渲染任何绑定按钮，也不会发出 PUT。旧的 `agent-principal-name` 创建表单已随
- * task-928 移除，判据改落在「候选读面 + 零写请求」上。
+ * 「新建」入口不存在，判据落在「候选读面 + 零写请求」上。
  */
 test("a caller without MANAGE_WORKSPACE_AGENTS cannot bind", async ({ page }) => {
     await setupMockAuth(page);
@@ -488,7 +488,7 @@ async function stubAgentTemplates(page: Page): Promise<void> {
     });
 }
 
-/** `WorkspaceAgentView` row (PLAN-0622 M1.2 shape, `permissionsSnapshot` required). */
+/**`WorkspaceAgentView` row (`permissionsSnapshot` required). */
 function agentViewRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
         principalId: "agent-1",

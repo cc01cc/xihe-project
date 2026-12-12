@@ -2,7 +2,6 @@
 // lane 说明（T-2318 逐测试标注，先例 ui-health.spec.ts:112）：「settings config page」「dialogs
 // remain closable」两条纯行为用例带 profile 标记（MCP 路由经 f743b1b1a 迁移后未真栈复跑，档2）；
 // 前两条用例内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）故不标注。
-// 分类证据：internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md
 import { generateE2EPassword } from "./helpers/password";
 import { gotoWorkspaceWithChat } from "./helpers/chat";
 import { test, expect } from "@playwright/test";
@@ -37,7 +36,7 @@ test.describe("Mobile Viewport (390x844)", () => {
         authWorkspaceId = await ensureWorkspace(request, body.accessToken);
         // On mobile the conversation column is unmounted (WorkspaceView `v-if="sessionId"`),
         // so the chat FAB only renders once a Session exists. Seed one through the same
-        // contract the product now enforces (task-106 / 0623): the session must belong to an
+        // contract the product now enforces: the session must belong to an
         // explicit workspace and resolve a bound principal + provider defaults. The old
         // bare `POST /api/v1/sessions {}` silently 400s (no principal / provider), leaving
         // no session and therefore no FAB — a fixture drift, not a product defect.
@@ -81,6 +80,6 @@ test.describe("Mobile Viewport (390x844)", () => {
         await expectPlatformScreenshot(page, "mobile-chat.png");
     });
 
-    // (a) demote — task-2166：两条窄屏纯 UI 断言已迁到 mock 车道；真栈保留本文件
+    // 两条窄屏纯 UI 断言由 mock 车道持有；真栈保留本文件
     // 前两条 login/chat health smoke，不再重复采集移动端设置/Sheet 布局。
 });

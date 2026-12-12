@@ -64,9 +64,9 @@ class RuntimeWorkspaceEventControllerTest {
     }
 
     /**
-     * PLAN-0639 M7 (VM14): the Runtime attributes a host event to the deepest
-     * declared root and sends that root on the wire; dropping it here (the pre-M7
-     * shape) made every multi-root file event arrive labelled with the workspace id.
+     * * The Runtime attributes a host event to the deepest
+     * * declared root and sends that root on the wire. Dropping it here makes every multi-root file
+     * * event arrive labelled with the workspace id.
      */
     @Test
     void forwardsTheRuntimeRootAttribution() {

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -102,7 +102,7 @@ test.describe("@host PLAN-0470 checkpoint direct-attach MXC consumer", () => {
             workspaceId: string;
         };
 
-        // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+        // registration no longer creates a workspace; create one explicitly.
         registered.workspaceId = await ensureWorkspace(request, registered.accessToken);
         const deleteDefault = await request.delete(
             `${CP_URL}/api/v1/workspaces/${registered.workspaceId}`,
@@ -132,7 +132,7 @@ test.describe("@host PLAN-0470 checkpoint direct-attach MXC consumer", () => {
         });
         expect(refreshed.ok(), await refreshed.text()).toBeTruthy();
         const auth = (await refreshed.json()) as { accessToken: string; workspaceId: string };
-        // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+        // registration no longer creates a workspace; create one explicitly.
         auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
         expect(auth.workspaceId).toBe(workspace.id);
         const headers = {
@@ -202,9 +202,9 @@ test.describe("@host PLAN-0470 checkpoint direct-attach MXC consumer", () => {
                 ),
             workspace.id,
         );
-        // Workspace IA convergence (PLAN-0560 / `cb5651a7`): chat now lives at
+        // Workspace IA convergence: chat lives at
         // `/workbench/:workspaceId/session/:sessionId`; the flat `/chat/:sessionId`
-        // is a legacy redirect (src/router/index.ts:135).
+        // is a redirect (src/router/index.ts:135).
         await page.goto(`/workbench/${workspace.id}/session/${sessionId}`, { waitUntil: "load" });
         // Explicit Session binding: CP now rejects POST /api/v1/chat with 409
         // API_TYPE_REBIND_REQUIRED ("Explicit Session binding is required",

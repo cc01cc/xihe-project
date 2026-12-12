@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1855: the HTTP contract for {@code POST /api/v1/agent-principals/{principalId}/owner}.
+ * The HTTP contract for {@code POST /api/v1/agent-principals/{principalId}/owner}.
  *
  * <p>The route is a real Spring MVC path through the JWT tenant interceptor and the service's
  * authority read. Fixtures are written with SQL because the owner trigger and the principal

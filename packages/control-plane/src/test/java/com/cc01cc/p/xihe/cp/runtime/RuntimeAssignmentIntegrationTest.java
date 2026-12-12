@@ -61,8 +61,8 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "ExecutionSpec Test"),
                 AuthResponse.class);
-        // PLAN-0614 (blank start): registration no longer creates a workspace, so the fixture
-        // creates the caller's own before an execution spec can exist for it.
+        // Registration does not create a workspace, so the fixture creates the caller's own before an
+        // execution spec can exist for it.
         String workspaceId = workspaceFixture.ensureOwnedWorkspace(
                 java.util.UUID.fromString(registration.getBody().getUser().getId()),
                 "Execution spec workspace").getId().toString();

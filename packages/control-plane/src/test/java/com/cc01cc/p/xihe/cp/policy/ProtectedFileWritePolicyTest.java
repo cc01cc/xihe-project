@@ -19,7 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0627 D27-20 (Q2 = C′): path-conditional three-tier write policy for protected files.
+ * Path-conditional three-tier write policy for protected files.
  *
  * <p>The tiers are expressed with the existing vocabulary, not a new enum:
  * <ul>
@@ -150,7 +150,7 @@ class ProtectedFileWritePolicyTest {
 
     @Test
     void hardGuardOwnsCriticalPathDenialsAndThisRuleNeverProducesThem() {
-        // task-115: delete_file carries the `delete` atom now, so HardGuard's critical-path floor
+        // delete_file carries the `delete` atom, so HardGuard's critical-path floor
         // finally runs and owns the refusal. The pin here is non-interference: the protected-file
         // branch must not be what denied, and an ordinary deletion keeps the unchanged auto path.
         PolicyVerdict denied = verdict("delete_file", writeBody(".git/config"), "auto");

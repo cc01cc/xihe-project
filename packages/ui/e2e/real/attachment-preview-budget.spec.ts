@@ -1,11 +1,11 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0683（BL-381）—— 附件预览三态预算 E5/E6 真栈 spec（**A 路线**：真上传 + fixture-only 换字节）。
+ * 附件预览三态预算 E5/E6 真栈 spec（**A 路线**：真上传 + fixture-only 换字节）。
  *
  * 定位：只补「真链路证据」，不新增产品能力。断言面严格限定在 PLAN design/verify 的三态口径：
  *   E6 未打开态 —— 不交互就没有附件内容请求；附件位于首屏之外（初始视口上方，见下），
  *      滚动到图片缩略图进入视口后才出现内容请求（该请求在**本栈**上是 401，属已登记独立缺陷
- *      BL-443，不属 0683 判据，见 `BL443_NOTE`）。
+ *      不属本 spec 判据，见 `BL443_NOTE`）。
  *   E5 预览态 —— 点开附件卡片只发**一次**受预算约束的 Range 请求（≤8 MiB），206 + Content-Range
  *      total 为真实文件长度；截断提示与「继续加载 / 下载原文件」双入口可见；点「继续」才发第二段
  *      Range（`bytes=<budget>-`），两段合并字节数恰好等于真实文件长度。
@@ -29,10 +29,10 @@
  * 运行协议（窗口由 Lead 排期后执行；本文件自身不 boot 栈）：
  *   node scripts/e2e-host.mjs --persistent --llm-mode=mock
  *   XIHE_E2E_EXTERNAL_SERVER=1 XIHE_E2E_EXPECT_CP_COMMIT=<branch HEAD> \
- *   XIHE_EVIDENCE_DIR=<PLAN-0683>/evidence pnpm exec playwright test \
+ *   XIHE_EVIDENCE_DIR=<repo>/evidence pnpm exec playwright test \
  *     --config e2e/playwright.config.ts e2e/real/attachment-preview-budget.spec.ts --expect-tests=2
  *   XIHE_E2E_PG_CONTAINER/DATABASE/USER 来自 e2e-host runner 注入（容器名不许硬编码）。
- *   V5 三连测：同一夹具连跑 3 次，结论一致才算可判定。
+ *   三连测：同一夹具连跑 3 次，结论一致才算可判定。
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -222,7 +222,7 @@ let journeyCtx: JourneyContext | null = null;
 // 小工具：证据落点 / caliber / psql
 // ---------------------------------------------------------------------------
 
-/** one 工作区根标记（同 PLAN-0682 bl382 spec 与 xhkit perf 口径）。 */
+/** 工作区根标记（与 xhkit perf 同口径）。 */
 function resolveOneRoot(): string {
     const hostRoot = process.env.XIHE_WORKSPACE_HOST_ROOT;
     const start = hostRoot ? path.resolve(hostRoot, "../../..") : process.cwd();
@@ -241,7 +241,7 @@ function resolveOneRoot(): string {
     );
 }
 
-// task-803：PLAN-0683 已归档到 plans/archive/，仓根旧路径不再存在；归档位优先，保留未归档回退。
+// 归档位优先，其次未归档路径；仓库根旧路径不再存在。
 const PLAN_EVIDENCE_SUFFIXES = [
     path.join("plans", "archive", "PLAN-0683-XH-bl381-attachment-preview-budget", "evidence"),
     path.join("plans", "PLAN-0683-XH-bl381-attachment-preview-budget", "evidence"),
@@ -795,7 +795,7 @@ test.describe("PLAN-0683 附件预览三态预算（真栈 E5/E6）", () => {
         ).toHaveLength(0);
         await captureEvidence(page, "t3.1-e6-initial-zero-load");
 
-        // 滚动到图片卡片进入视口 → 懒加载触发一次内容请求（本栈上是 401，属 BL-443）。
+        // 滚动到图片卡片进入视口 → 懒加载触发一次内容请求（本栈上是 401）。
         const pngResponsePromise = page.waitForResponse(
             (response) => response.url().includes(state.pngFileId),
             { timeout: LONG_TIMEOUT_MS },

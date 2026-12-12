@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { startRequestTracker, waitForPageErrorWindow } from "./helpers/ui-stability";
 import { ensureWorkspace } from "./helpers/workspace";
@@ -22,7 +22,7 @@ interface HealthPage {
 const pages: HealthPage[] = [
     {
         path: "/workspace",
-        // task-1655：`/workspace` 已是 legacy 入口，redirect 到 `/workbench` 的 picker；
+        // `/workspace` 是 picker 入口，redirect 到 `/workbench`；
         // 不再落 composer（那是旧模块页的假设），锚点改用 picker 根节点。
         name: "workspace-picker-legacy-entry",
         requiresAuth: true,
@@ -33,14 +33,14 @@ const pages: HealthPage[] = [
         path: "/settings/user/model-config",
         name: "settings-user-llm-provider",
         requiresAuth: true,
-        // task-1435：model-config 域刻意不渲染重复的 `settings-domain-title`（由左栏承担），
+        // model-config 域刻意不渲染重复的 `settings-domain-title`（由左栏承担），
         // 域页根节点才是稳定的“已加载”锚点。
         keySelector: '[data-testid="settings-domain-view"]',
         benign: [] as string[],
     },
     {
-        // PLAN-0772 M2：知识库没有可管理实体（G3 缺口）⇒ 资源区留缺口页。
-        // task-209（D-1019）：原先的承载面「工作区设置 → knowledge 页签」已撤，
+        // 知识库没有可管理实体（G3 缺口）⇒ 资源区留缺口页。
+        // 原先的承载面「工作区设置 → knowledge 页签」已撤，
         // 这里改扫资源区的缺口页（页面本身不依赖工作区上下文，无上下文也渲染）。
         path: "/resources/knowledge?layer=WORKSPACE",
         name: "resources-knowledge-gap",
@@ -62,8 +62,8 @@ const pages: HealthPage[] = [
         keySelector: '[data-testid="settings-monitoring-heading"]',
         benign: [] as string[],
     },
-    // PLAN-0369: use the freshly registered user's own workspace id (resolved in the
-    // test body). task-1655：旧 `/workspace/:workspaceId/**` 已不存在，会落 404 但 SPA
+    // use the freshly registered user's own workspace id (resolved in the
+    // test body). `/workspace/:workspaceId/**` 不存在，会落 404 但 SPA
     // 文档仍是 200 ⇒ 旧写法是“假绿”；工作区容器现在在 `/workbench/:workspaceId`。
     {
         path: "/workbench/{workspaceId}",
@@ -104,11 +104,10 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
         });
         const auth = await r.json();
         authToken = auth.accessToken;
-        // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+        // registration no longer creates a workspace — create one explicitly.
         workspaceId = await ensureWorkspace(request, authToken);
-        // Workspace-first landing never auto-creates a Session (PLAN-0328 M3 T3.7);
+        // Workspace-first landing never auto-creates a Session ;
         // seed one so the chat hit-test has a real session route to open.
-        //
         // 首启 seed 的默认 Agent（Lead）指向 deepseek，而 e2e-host 的 fake LLM 是 openai；
         // 空 body 建会话会按默认 Agent 解析而 400 PROVIDER_REQUIRED。这里先补当前用户自己的
         // openai fake 连接，再把连接/模型三件套显式传给建会话请求。
@@ -158,7 +157,7 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
                     { token: authToken, wsId: workspaceId },
                 );
             }
-            // PLAN-0586 (round-2 P1): attach the request tracker BEFORE navigation so
+            // attach the request tracker BEFORE navigation so
             // requests already in flight during `goto` are tracked; dispose afterwards.
             const requestTracker = startRequestTracker(page);
             try {

@@ -35,7 +35,7 @@ import java.util.concurrent.TimeoutException;
  * and only a presented allow/deny patches the approval summary. No retry, ChatRun, Session or
  * Workspace Job is created here.</p>
  *
- * <p>task-1912 adds the three assembled-surface facts ({@code run.context.assembled},
+ * <p>Three assembled-surface facts are also advised ({@code run.context.assembled},
  * {@code tool.surface.assembled}, {@code skill.surface.assembled}). Their advice is evaluated from
  * the event payload itself, and a presented allow may <b>apply</b> a narrowing when the guard holds
  * a central-group configure grant: the before/after pair is persisted once in
@@ -82,7 +82,7 @@ public class TriggerAdviceService {
     }
 
     /**
-     * Approval-only fixture form (task-1709/1911 tests construct it directly). The assembled path
+     * Approval-only fixture form (tests construct it directly). The assembled path
      * is present but has no guard side wired, so every assembled delivery settles as advice.
      */
     public TriggerAdviceService(JdbcTemplate jdbc, TriggerDeliveryStore deliveries,
@@ -274,7 +274,7 @@ public class TriggerAdviceService {
     }
 
     /**
-     * task-1911: patches the approval summary with presented verdicts. Kept separate from the
+     * Patches the approval summary with presented verdicts. Kept separate from the
      * assembled path because only an approval row has a {@code policy_summary} to merge into.
      */
     private String applyAdvice(UUID deliveryId, String requestId, String advisorKind,

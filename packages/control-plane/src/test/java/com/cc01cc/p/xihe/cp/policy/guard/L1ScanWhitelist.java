@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.policy.guard;
 import java.util.List;
 
 /**
- * task-837 L1 whitelist — <b>data, kept in its own file</b>, not scattered {@code @Disabled} or
+ * The L1 whitelist — <b>data, kept in its own file</b>, not scattered {@code @Disabled} or
  * inline suppressions in the gate.
  *
  * <p>Contract (enforced by {@link L1ControllerSourceScanGuardTest}):</p>
@@ -11,7 +11,7 @@ import java.util.List;
  *   <li>every entry carries {@code reason + owner + reviewDate};</li>
  *   <li><b>only-shrink</b> — an entry whose {@code allowed} count is above the real hit count must be
  *       tightened, and an entry that no longer reproduces must be deleted;</li>
- *   <li>no entry may be owned by {@code task-859}: that delivery must leave zero role/owner
+ *   <li>no entry may carry the gate's own owner: the migration must leave zero role/owner
  *       judgements in {@code controller/*.java}.</li>
  * </ul>
  */

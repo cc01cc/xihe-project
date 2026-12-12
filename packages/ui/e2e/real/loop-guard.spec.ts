@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { createHash } from "node:crypto";
@@ -11,7 +11,7 @@ import {
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 // Passed runs recycle test-results (screenshots included), so evidence lands in
-// a persistent gitignored dir for the PLAN T3.2/T4.1 record.
+// a persistent gitignored dir for the record.
 const EVIDENCE_DIR = resolve(process.cwd(), "../../.tmp/loop-guard-evidence");
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
@@ -28,7 +28,7 @@ const SHARED_PASSWORD =
 test.describe.configure({ mode: "serial" });
 
 /**
- * PLAN-0493 T3.2/T4.1 host lane — real UI → CP → Agent → Runtime chain, fake
+ * Host lane — real UI → CP → Agent → Runtime chain, fake
  * LLM scripted into an identical-signature loop (`repeat` mode):
  *
  * 1. The scripted agent calls `glob` with the same arguments every turn. The
@@ -83,7 +83,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
     }
 
     /**
-     * PLAN-0439 admission for the fake-LLM lane. The shared browser helper
+     * Admission for the fake-LLM lane. The shared browser helper
      * (`ensureChatBinding`) creates its fixture connection with the
      * `e2e-chat-binding-fixture` key, which the fake LLM rejects with 401 (it
      * enforces `Bearer sk-fake-openai-key`); bound dispatch would fail with
@@ -198,7 +198,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
             ).length;
     }
 
-    // PLAN-0493 T3.1: a zero-content tier-2 stop surfaces through the recovery
+    // A zero-content tier-2 stop surfaces through the recovery
     // banner (no assistant message exists to carry the error box), so the
     // reason + takeover hint are asserted there.
     function recoveryBanner(page: Page) {
@@ -227,7 +227,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
         });
         const textarea = page.locator("textarea");
         await expect(textarea).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        // PLAN-0439 admission: bind the session before the first send (fake key).
+        // Admission: bind the session before the first send (fake key).
         await ensureFakeChatBinding(request, sessionId);
 
         const firstMarker = `loop-first-${Date.now()}`;

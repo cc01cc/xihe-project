@@ -30,7 +30,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 /**
- * PLAN-0610 W3-2a: the access-role administration surface on real PostgreSQL.
+ * The access-role administration surface on real PostgreSQL.
  *
  * <p>Every case goes through the public HTTP API (the authorization gate included) with SQL-built
  * fixtures — the role model is a database fact, so the fixture writes bindings directly and the
@@ -95,7 +95,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     // ── catalog ─────────────────────────────────────────────────────────────
 
     /**
-     * task-895: a persisted {@code cap:} row in {@code grants} must not turn the listing into a 500.
+     * A persisted {@code cap:} row in {@code grants} must not turn the listing into a 500.
      *
      * <p>Reproduces the real shape: the e2e seed helper materializes bindings with raw SQL
      * ({@code INSERT … SELECT FROM grant_preset_bindings JOIN grant_preset_atoms}), so a built-in
@@ -154,7 +154,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         JsonNode body = objectMapper.readTree(response.getBody());
         JsonNode atoms = body.path("atoms");
         // Derived, never a hard-coded count: the catalog is the union of the action atoms and the
-        // capability atoms (BL-312 removed the former PLAN-0622 D8 atom from the action atoms).
+        // capability atoms (the action list has no reserved placeholder atom).
         assertEquals(PermissionAtomCatalog.actionAtoms().size() + PermissionAtomCatalog.capabilityAtoms().size(),
                 atoms.size(), "catalog = every action atom plus every capability atom");
         assertEquals(List.of("instance", "workspace"), texts(body.path("scopes")));
@@ -169,7 +169,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         assertTrue(byName.get("cap:instance:admin").path("capability").asBoolean());
         assertEquals("instance", byName.get("cap:instance:admin").path("scopeClass").asText());
         assertEquals("both", byName.get("cap:workspace:admin").path("scopeClass").asText());
-        // PLAN-0750 M1 (G1, user ruling 2026-11-10): the atom is back with user-level semantics —
+        // The atom has user-level semantics —
         // the roles/catalog face must list it again, as an instance-bindable action atom that is
         // also agent-principal-forbidden (not a capability).
         assertTrue(byName.containsKey(AtomNames.action("CREATE_OWN_AGENT")),
@@ -182,7 +182,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
                 .filter(JsonNode::asBoolean).count(), "exactly the catalog's capability atoms");
     }
 
-    // ── task-415 (RBAC P0-1① / P1-2): the catalog's two missing projections ────
+    // ── the catalog's two missing projections ────
 
     @Test
     void catalogProjectsTheAgentPrincipalForbiddenFlag() throws Exception {
@@ -253,7 +253,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
                 "instance:admin belongs to the fixed instance-administrator default set");
         assertFalse(texts(byRole.get("USER").path("atoms")).contains("cap:instance:admin"),
                 "a plain user is not an instance administrator by default");
-        // Lead's flow-P0 question (ui-1 step 0): the instance-agent write gate needs BOTH halves, and
+        // The instance-agent write gate needs BOTH halves, and
         // the administrator default set carries both — so a disabled button on a plain account is the
         // gate working, not a missing default grant.
         assertTrue(texts(byRole.get("ADMIN").path("atoms")).contains(
@@ -363,10 +363,10 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     /**
-     * task-933 / R39 反证①（真实 PostgreSQL，服务写路径）：改预设内容 ⇒ 已导入主体的权限**不变**。
+     * 反证①（真实 PostgreSQL，服务写路径）：改预设内容 ⇒ 已导入主体的权限**不变**。
      *
-     * <p>Pre-R39 {@code PATCH /api/v1/presets/{id}} ended with {@code materializePreset}, which
-     * rewrote every holder's rows — exactly the binding R39 forbids ("预设 = 只读模板、无约束力").
+     * <p>{@code PATCH /api/v1/presets/{id}} must not end in {@code materializePreset}: that would
+     * rewrite every holder's rows, exactly the binding the contract forbids ("预设 = 只读模板、无约束力").
      * The edit now only changes the template rows. Proof at this seam, not the unit mock: after a
      * real edit that ADDS an atom, the holder's {@code assigned} rows are byte-identical (same
      * count, same ids, same {@code origin_preset_id}), and the added atom is NOT held — because
@@ -374,7 +374,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
      *
      * <p>Then the explicit governance replay ({@code materializePreset}) is what an operator uses
      * to realign: it brings the new atom in, and every touched row still says {@code assigned} —
-     * the retired axis can never come back through a write.</p>
+     * that axis can never come back through a write.</p>
      */
     @Test
     void editingAPresetLeavesItsHoldersUntouchedUntilAnExplicitReplay() throws Exception {
@@ -393,7 +393,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
                         ToolFaceRegistry.ACTION_MANAGE_ROLES, null),
                 "the holder does not hold MANAGE_ROLES yet (the template does not carry it; USER never does either)");
 
-        // The template changes: MANAGE_ROLES is ADDED. Under R39 this must not touch a single
+        // The template changes: MANAGE_ROLES is ADDED. That must not touch a single
         // holder row.
         ResponseEntity<String> edited = call(HttpMethod.PATCH, "/api/v1/presets/" + readerRoleId,
                 Map.of("atoms", List.of("read", "MANAGE_ROLES")), superToken);
@@ -438,7 +438,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     /**
-     * BL-394: the service pattern must be the V87 {@code ck_roles_name_format} pattern. Names the
+     * The service pattern must be the {@code ck_roles_name_format} pattern. Names the
      * old looser pattern accepted (lowercase, dot, hyphen, leading digit, wrong length) used to
      * reach the INSERT and answer 500 INTERNAL_ERROR; the service now refuses them as field-level
      * 400s, and every name it accepts also lands in the database.
@@ -506,7 +506,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         assertEquals(HttpStatus.CONFLICT, deleted.getStatusCode());
         assertTrue(deleted.getBody().contains("SYSTEM_ROLE_IMMUTABLE"));
 
-        // Restore the seeded display name so the shared database keeps the V87 state.
+        // Restore the seeded display name so the shared database keeps its seeded state.
         jdbc.update("UPDATE grant_presets SET display_name = 'Administrator' WHERE name = 'ADMIN'");
     }
 
@@ -677,12 +677,12 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     // ── gates ───────────────────────────────────────────────────────────────
 
     /**
-     * D-168 (user ruling 2026-11-05, migration V125): ADMIN now holds {@code MANAGE_ROLES}, so the
+     * ADMIN holds {@code MANAGE_ROLES}, so the
      * old "ADMIN has no MANAGE_ROLES ⇒ blanket 403" assertion is a fact this round deliberately
      * changed. Recorded here as an approved semantic change (not a masked failure): the gate is
      * still the action atom, and the subset guard is now what bounds ADMIN.
      *
-     * <p>Core negative (V3.3): ADMIN cannot create a role carrying {@code GRANT_ANY_ATOM} — it does
+     * <p>Core negative: ADMIN cannot create a role carrying {@code GRANT_ANY_ATOM} — it does
      * not hold the bypass atom, so {@code GrantabilityGuard} answers 403 {@code PRIVILEGE_ESCALATION}
      * and names it.</p>
      */
@@ -703,13 +703,13 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         assertEquals(HttpStatus.OK,
                 call(HttpMethod.GET, "/api/v1/presets", null, adminToken).getStatusCode());
 
-        // Positive (V3.1): within its own atom set (read is a USER-default atom) ADMIN may create.
+        // Positive: within its own atom set (read is a USER-default atom) ADMIN may create.
         assertEquals(HttpStatus.CREATED, call(HttpMethod.POST, "/api/v1/presets",
                         Map.of("name", "ADMIN_MADE", "atoms", List.of("read")), adminToken)
                         .getStatusCode(),
                 "ADMIN may delegate atoms it holds");
 
-        // Negative (V3.2 / M2+M3 core): GRANT_ANY_ATOM is SUPER_ADMIN-only ⇒ 403 + atom named.
+        // Negative: GRANT_ANY_ATOM is SUPER_ADMIN-only ⇒ 403 + atom named.
         ResponseEntity<String> escalated = call(HttpMethod.POST, "/api/v1/presets",
                 Map.of("name", "ADMIN_ESCALATED", "atoms", List.of("GRANT_ANY_ATOM")), adminToken);
         assertEquals(HttpStatus.FORBIDDEN, escalated.getStatusCode(),
@@ -733,7 +733,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     /**
-     * PLAN-0673 V3.1 身份级正例（audit-1 §5.2 的整改项）：“ADMIN 能绑定”是产品承诺，而此前只有
+     * 身份级正例：“ADMIN 能绑定”是产品承诺，而不是只有
      * 自定义 {@code ROLE_MANAGER}（同持 {@code MANAGE_ROLES}）的 HTTP 正/负例。
      *
      * <p>设计不变式是“门是原子不是角色名”，所以原子级证明是主证；本用例是**防退化**锁：一旦 ADMIN
@@ -764,7 +764,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         assertTrue(grantRows(subjectId, "instance", null) >= 1,
                 "the subject's role atoms were materialized in the same transaction");
 
-        // Same identity, outside its subset: GRANT_ANY_ATOM is SUPER_ADMIN-only (V2.1 fresh assertion).
+        // Same identity, outside its subset: GRANT_ANY_ATOM is SUPER_ADMIN-only.
         String bypassRoleId = createRole(superToken, "ADMIN_BIND_BYPASS", List.of("GRANT_ANY_ATOM"));
         ResponseEntity<String> denied = appendInstanceBinding(adminToken, subjectId, bypassRoleId);
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(), denied.getBody());
@@ -804,7 +804,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
                 capabilityEscalation.getBody());
     }
 
-    // ── task-81 / DSD-1485: per-atom resource patterns (the role write face) ──
+    // ── per-atom resource patterns (the role write face) ──
 
     /**
      * 正 1 的写面半：对象形态的原子必须原样落库、原样回读（响应、库面、GET 列表三处同一串），
@@ -900,7 +900,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         invalid.put("a colon segment", "fs:" + workspaceId + "/src/app:1");
         invalid.put("a backslash", "fs:" + workspaceId + "\\src");
         invalid.put("a drive letter inside the path", "fs:" + workspaceId + "/C:/Windows");
-        // task-830: the resource-namespace registry refuses these at the write face, each with its
+        // The resource-namespace registry refuses these at the write face, each with its
         // own reason. phys: is evaluation-only; workspace:/session: are visibility context (note
         // workspace:admin is a capability atom, so it never reaches this path); unknown fails closed.
         invalid.put("an evaluation-only physical key", "phys:/h/ws/src");
@@ -1003,11 +1003,11 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     // ── fixtures / helpers ──────────────────────────────────────────────────
 
     /**
-     * task-895: the raw-SQL materialization shape used by the e2e grant helper — it copies
+     * The raw-SQL materialization shape used by the e2e grant helper — it copies
      * {@code grant_preset_atoms} without the capability filter the Java materializer applies.
      *
-     * <p>task-933: the row must say {@code assigned}, not the retired {@code preset}. With
-     * {@code PRESET} out of {@link GrantSources#EVALUATION_SOURCES} (and out of V186's CHECK), a
+     * <p>The row must say {@code assigned}, never {@code preset}. With
+     * {@code PRESET} out of {@link GrantSources#EVALUATION_SOURCES} (and out of the CHECK), a
      * {@code preset} fixture is never read by the evaluator at all, so this case would pass
      * vacuously instead of proving that a capability row is inert on the read path.</p>
      */
@@ -1070,8 +1070,8 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     /**
      * Materialized atoms of one scope (`scopeId` null = every workspace of that type).
      *
-     * <p>task-933 / R39: {@code assigned} is the source a materialization writes now. Counting the
-     * retired {@code preset} would read an always-empty set — every assertion below would pass for
+     * <p>{@code assigned} is the source a materialization writes. Counting the
+     * {@code preset} would read an always-empty set — every assertion below would pass for
      * the wrong reason (0 == 0).</p>
      */
     private int grantRows(String subjectId, String scopeType, String scopeId) {
@@ -1097,7 +1097,7 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     private String createWorkspace(String token) throws Exception {
-        // PLAN-0618: the public create route requires an explicit direct_attach payload + Runtime probe;
+        // The public create route requires an explicit direct_attach payload + Runtime probe;
         // these tests exercise the role API, so the carrier workspace comes from the fixture instead.
         return workspaceFixture.createOwnedWorkspace("role-api-" + UUID.randomUUID(), userIdOf(token))
                 .getId().toString();

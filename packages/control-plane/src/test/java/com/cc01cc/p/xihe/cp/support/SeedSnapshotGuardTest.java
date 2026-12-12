@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-200（{@code D-1575}）的守卫探针：**不需要 Spring 上下文**，只碰 provider 的建库/校验面。
+ * 快照闸的守卫探针：**不需要 Spring 上下文**，只碰 provider 的建库/校验面。
  *
  * <p>为什么单开一个非 Spring 类：这三条断言要证明的是「<b>机制</b>」而不是业务行为——</p>
  * <ol>
@@ -100,7 +100,7 @@ class SeedSnapshotGuardTest {
     void contentVerificationRefusesAMigratedButUnseededDatabase() {
         // 前提必须自建（R2）：不能用 migratedDatabase(...) —— 快照就绪后它会改从**快照库**克隆，
         // 于是这个「迁过但没种子」的库实际带种子，断言会随"之前跑过哪个上下文"漂移
-        // （task-200 全量首跑实测：本用例在 Spring 类之后跑假红）。
+        // （本用例若排在 Spring 类之后会假红）。
         String migrated = TestDatabaseProvider.templateClone("guard-unseeded").databaseName();
         IllegalStateException failure = assertThrows(IllegalStateException.class,
                 () -> TestDatabaseProvider.verifySeedSnapshotContent(migrated));

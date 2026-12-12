@@ -25,18 +25,18 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Workspace-scoped Job API（PLAN-0390 M2 / PLAN-0465 T2.1）。
+ * Workspace-scoped Job API.
  *
  * <p>Responses use domain {@code jobId} (`workspace_jobs.id`) as the only public
- * Job identity; `runtimeJobId` remains an internal Runtime backend handle.
+ * `runtimeJobId` is an internal Runtime backend handle.
  * Canonical job-output/cancel routes are
- * {@code GET/POST /api/v1/workspaces/{workspaceId}/jobs/{jobId}/…}；
- * legacy operation/item routes are retired by PLAN-0467.</p>
+ * {@code GET/POST /api/v1/workspaces/{workspaceId}/jobs/{jobId}/…}.</p>
+ *
  */
 @RestController
 public class WorkspaceJobController {
 
-    /** PLAN-0344 T1.2：续看分页缺省 64KiB / 上限 1MiB（与 Runtime JOB_CAP 一致）。 */
+    /** 续看分页缺省 64KiB / 上限 1MiB（与 Runtime JOB_CAP 一致）。 */
     private static final long DEFAULT_OUTPUT_LIMIT = 64 * 1024;
     private static final long MAX_OUTPUT_LIMIT = 1024 * 1024;
 
@@ -91,11 +91,11 @@ public class WorkspaceJobController {
                     "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key is required to start a Workspace job");
         }
         try {
-            // PLAN-0470 #26: all four Job endpoints gate on Workspace access at
+            // All four Job endpoints gate on Workspace access at
             // this entry; start additionally resolves executionMode here and
-            // passes it down — the Job service no longer reads Workspace data.
+            // passes it down — the Job service never reads Workspace data.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-            // PLAN-0612 M4: starting a Job executes in the workspace backend; docker
+            // Starting a Job executes in the workspace backend; docker
             // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
             backendPolicy.requireOperationAllowed(workspace);
             WorkspaceJobStartService.StartOutcome outcome = workspaceJobStartService.startForWorkspace(

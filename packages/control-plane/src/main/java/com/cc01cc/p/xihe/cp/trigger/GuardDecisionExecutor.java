@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1913: the real {@link TriggerDecisionExecutor} behind the task-1911
+ * The real {@link TriggerDecisionExecutor} behind the
  * {@code decide_on_behalf} action.
  *
- * <p>It is the only path that can turn the 1911 seam from "always ask" into a delegated
+ * <p>It is the only path that can turn the seam from "always ask" into a delegated
  * decision. It reads the server-derived ask, delegates evaluation to the chat-side guard
  * through {@link DecisionGuardPort} (dependency inversion, so the two slices stay acyclic),
  * applies only an ALLOW/DENY the guard actually produced, and writes the decision record after the

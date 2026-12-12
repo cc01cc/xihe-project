@@ -1,5 +1,5 @@
 /**
- * task-174（S2b）判据 ②：**六个页面**的容器页签行 + `aria-current` 分层读数 + 截图证据。
+ * 判据 ②：**六个页面**的容器页签行 + `aria-current` 分层读数 + 截图证据。
  *
  * 六个页面 = 设计稿 §2.1 的 center 六个单例页面板（`page:sessions`/`environment`/
  * `scheduled-tasks`/`resources`/`settings`/`members`），今天仍是路由页，故按路由取证。
@@ -34,10 +34,10 @@ if (REPO_EVIDENCE_DIR.includes(`A03-xihe${sep}internal`)) {
 }
 
 /**
- * task-244（2026-11-15）：**常规测试跑不得写仓库**。
- * 此前本 spec 无条件把 6 张 PNG + readings.json 写进仓库证据目录，
- * 后果是「跑一次测试 ⇒ 工作树变脏」：19:50 的窗口段甲 s1 步（以及 20:31 的 task-149 C 步全量跑）
- * 都把 6 个已跟踪文件重写了一遍，git status 里出现 6 个 M 却没有 owner（D-1608 家族：谁写的不清楚）。
+ * **常规测试跑不得写仓库**。
+ * 若本 spec 无条件把 6 张 PNG + readings.json 写进仓库证据目录，
+ * 后果是「跑一次测试 ⇒ 工作树变脏」：一次全量跑就把 6 个已跟踪文件重写了一遍，
+ * git status 里出现 6 个 M 却没有 owner（谁写的不清楚）。
  *
  * 现行口径：
  * · 默认 ⇒ 写 Playwright 的 `testInfo.outputDir`（lane 产物目录，已被 .gitignore 覆盖）；

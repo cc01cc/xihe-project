@@ -1,18 +1,17 @@
-// timeout-exempt: long E2E step(s) reviewed in task-189 (mock lane boot + module menus)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (mock lane boot + module menus)
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { GLOBAL_MODULES } from "../../src/lib/globalModules";
 
 /**
- * task-189 / BL-584 / BL-578 / D-896（**④b 已由 D-899 推翻**，`task-259` 回退）：
- * 全局条双态 + 二级菜单的**真浏览器证据**。
+ * 全局条双态 + 二级菜单的**真浏览器证据**（④b 的旧结论已推翻、已回退）：
  *
  * <p>为什么必须是 Playwright 而不是 jsdom：本卡要证明的三件事都在「真实布局 + 真实 popup」上——
  * ① 折叠/展开的**实测宽度**（56px ↔ 192/224px，vendor Sidebar 的 `--sidebar-width` 变量参与），
  * ② `DropdownMenu` 的 popup 真的挂在 body 上并可按 `side=right` 定位，
  * ③ 键盘（Tab → Enter/Space）能开菜单与切态。这三条 jsdom 全测不了（reka-ui 的程序化选择
  * 与 popup 定位在 jsdom 下不存在，见 `packages/ui/AGENTS.md` §Reka UI 交互陷阱）。
- * ④（`task-259`）**指针停在模块行上不开菜单** —— 这是一条"什么都没发生"的断言，只有真实
+ * ④ **指针停在模块行上不开菜单** —— 这是一条"什么都没发生"的断言，只有真实
  * 浏览器 + 真墙钟等待才判得了（jsdom 里没有指针合成，删 handler 与没触发同读数）。它与
  * 第 1 条用例里「chevron 点击后菜单出现」**成对**：只留前者会变成"删了菜单也算绿"。</p>
  */
@@ -58,7 +57,7 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
     }
 
     /**
-     * task-1443（用户 2026-11-28 裁定）：模块行不再有二级菜单，整行直接导航。
+     * 模块行不再有二级菜单，整行直接导航。
      * 判据从「折叠态不悬浮开菜单」升级为「菜单节点根本不存在 + 一次点击直达」。
      */
     test("折叠态：无二级菜单节点，模块行一次点击直达落地页", async ({ page }) => {

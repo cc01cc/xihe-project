@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
 /**
- * Log redaction at the encoder serialization boundary (PLAN-196 M1).
+ * Log redaction at the encoder serialization boundary.
  */
 public final class LogRedactor {
 

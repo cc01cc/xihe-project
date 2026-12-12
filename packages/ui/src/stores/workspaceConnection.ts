@@ -4,7 +4,7 @@ import { useChatStore } from "../features/workspace/chat/stores/chat";
 import { useSessionStore } from "./session";
 
 /**
- * 计费来源/费用的 wire 值 → i18n key（task-941）。
+ * 计费来源/费用的 wire 值 → i18n key。
  *
  * <p><b>为什么映射表放在本 store 而不是组件里</b>：卡片要求「状态由本 store 提供、组件内不得
  * 硬编码文案」。表里只有**键**（文案本身仍全部来自 `src/i18n`），所以组件只做 `t(key)`，
@@ -42,7 +42,7 @@ export const WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE = "WORKSPACE_EVENTS_CONNECT_TI
 export const WORKSPACE_EVENT_CONNECT_FAILED_CODE = "WORKSPACE_EVENTS_CONNECT_FAILED";
 
 /**
- * 工作区**连接读数**（task-160 / S2a；`D-1527` ①）。
+ * 工作区**连接读数**。
  *
  * <p><b>它是什么</b>：底部状态栏从页面级挂载搬到了壳层（`WorkspaceShell`），而连接态原本是
  * **页面级实例**（`useWorkspaceSSE`，见 `WorkspaceStatusBar.vue` 旧注释）—— 壳层拿不到页面实例，
@@ -51,9 +51,9 @@ export const WORKSPACE_EVENT_CONNECT_FAILED_CODE = "WORKSPACE_EVENTS_CONNECT_FAI
  *
  * <p><b>为什么不是把 `useWorkspaceSSE` 搬进 store</b>：那一搬等于把「谁连、何时连、怎么重连」
  * 变成全局单例，会和 `useSharedEventLeader` 的标签页协作、页面挂载期语义（切页即断）打架。
- * 裁定的边界是「只发布只读字段」，这里照办。</p>
+ * 边界是「只发布只读字段」，这里照办。</p>
  *
- * <p><b>只读通道，写方是页面 watch（Lead 2026-11-15 追加约束）</b>：本 store 的角色是
+ * <p><b>只读通道，写方是页面 watch</b>：本 store 的角色是
  * 「页面读数 → 壳层展示」的**通道**，不是状态的 owner。唯一 writer 是页面侧的 watch：
  * `useWorkspaceSSE` 发布连接读数、`WorkspaceView` 发布 `usageInput/usageOutput`。
  * 其它任何地方都不许调用 `publishConnection` / `publishUsage` —— 两个 writer 会让状态栏在两次
@@ -63,7 +63,7 @@ export const WORKSPACE_EVENT_CONNECT_FAILED_CODE = "WORKSPACE_EVENTS_CONNECT_FAI
  * `lastUsage` 派生），状态栏上移后没有 props 来源；若不发布，聊天页那条「本次 run 用量」会消失
  * （可见回归）。所以与连接态同一通道发布，语义仍是一条：**页面读数 → 壳层展示**。</p>
  *
- * <p><b>task-941 追加：费用/计费来源走「同一快照的只读派生」，不新增 writer。</b>
+ * <p><b>费用/计费来源走「同一快照的只读派生」，不新增 writer。</b>
  * `usageCost/usageSource` 从 `chatStore.getSessionLastUsage(当前会话)` 就地派生（见
  * `usageDetail` 的注释）—— 那份快照的唯一 writer 是 SSE `usage` 事件落库，所以本条不破
  * 「每个读数只有一个 writer」的判据；`publishUsage` 仍然只由 `WorkspaceView` 调用。</p>
@@ -71,7 +71,7 @@ export const WORKSPACE_EVENT_CONNECT_FAILED_CODE = "WORKSPACE_EVENTS_CONNECT_FAI
 
 export const useWorkspaceConnectionStore = defineStore("workspaceConnection", () => {
     /**
-     * **本页有没有订阅文件事件**（task-81 P1-1）。
+     * **本页有没有订阅文件事件**。
      *
      * <p><b>为什么需要它</b>：`connected=false` 有**两种完全不同的原因** —— ①订阅了但断了
      * （真故障）②本页根本没订阅（环境/资源/成员/设置等页）。状态栏把它们压成同一句
@@ -92,7 +92,7 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
     /** 最近一次连接错误文本；`null` = 无错误。 */
     const error = ref<string | null>(null);
     /**
-     * task-1516：页面把「重连」动作登记到 store，壳层横幅只调 `requestRetry()`。
+     * 页面把「重连」动作登记到 store，壳层横幅只调 `requestRetry()`。
      * 连接生命周期仍在 page/composable 里；这里只存一个**当前页**的回调。
      */
     const retryHandler = ref<(() => void) | null>(null);
@@ -129,7 +129,7 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
     }
 
     /**
-     * 计费读数的唯一事实源（task-941）：`chatStore.getSessionLastUsage(当前会话)`。
+     * 计费读数的唯一事实源：`chatStore.getSessionLastUsage(当前会话)`。
      *
      * <p><b>为什么这里不发布、而是就地派生</b>：`sessionLastUsage` 已经是 chat store 里的
      * per-session 全局快照（唯一 writer = SSE `usage` 事件落库，`SSEStream.vue#onUsage`）。
@@ -210,7 +210,7 @@ export const useWorkspaceConnectionStore = defineStore("workspaceConnection", ()
      * 页面卸载时清空：切到「环境 / 设置」这类不订阅 SSE 的页时，不能留着上一页的旧读数
      * （旧值会让人以为当前页也在收事件）。**这个意图不变。**
      *
-     * <p>task-81 P1-1 的关键修正：原来这里把 `connected` 置 false 后，状态栏读成「未连接」
+     * <p>关键修正：把 `connected` 置 false 后，状态栏读成「未连接」
      * —— 与「订阅了但断了」不可区分。现在同时把 `subscribed` 置 false，让显示侧能读出
      * 「**本页未订阅**」这个中性事实，而不是一个看起来像故障的读数。</p>
      */

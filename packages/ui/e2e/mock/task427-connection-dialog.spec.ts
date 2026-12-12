@@ -4,16 +4,16 @@ import { resolveExpectedChain } from "../helpers/chain";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-427 P2（B 一致性）：连接弹窗 footer 的「验证并保存」「取消」此前没有 testid，
- * 消费者只能靠 button[type="submit"] 之类的结构选择器定位（task-284 spec :84 就是这么写的）。
+ * 连接弹窗 footer 的「验证并保存」「取消」有 testid，
+ * 消费者不必靠 button[type="submit"] 之类的结构选择器定位。
  * ui-2 在 188e816b 补了 provider-connection-submit / provider-connection-cancel；
  * 本 spec 是这两个 testid 的第一个消费者 —— 没有消费者就等于没验过。
  *
  * <p>跑法（单 spec = L0，独立 --output 避免与他人产物互删）：XIHE_E2E_PROFILE=mock
  * XIHE_E2E_EXPECT_CHAIN=preview pnpm exec playwright test --config e2e/playwright.config.ts
- * --workers=1 --output=<临时目录>/task-427</p>
+ * --workers=1 --output=<临时目录>/report</p>
  *
- * <p>不调 setupMockAuth：它的 api/v1 通配兜底会盖掉 task-454 的真写面（同 task-284 的理由）。</p>
+ * <p>不调 setupMockAuth：它的 api/v1 通配兜底会盖掉真写面。</p>
  */
 const INSTANCE_URL = "/settings/instance/model-config";
 const ROWS = 'article[data-testid^="provider-connection-"]';

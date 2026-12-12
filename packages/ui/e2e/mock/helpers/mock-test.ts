@@ -34,7 +34,7 @@ import { collectPageFailures, expectNoPageFailures, type PageFailures } from "./
  * 默认 allow 清单（逐条写明来源；新增必须带出处，禁止"看到红就加一条"）。
  *
  * 1. Google Fonts `@import`（`src/styles/main.css`）：离线/受限网络下必然
- *    `net::ERR_CONNECTION_CLOSED`。来源：`e2e/real/plan-0508-transport-telemetry.spec.ts:105`、
+ * `net::ERR_CONNECTION_CLOSED`。来源：真栈 transport-telemetry spec 的 `:105`、
  *    `e2e/real/run-trace.spec.ts:348`、`session-projections.ts` 的 `FONT_ORIGIN_FAILURE`。
  * 2. `net::ERR_ABORTED`：用例主动 `page.reload()` / 切路由时进行中的请求被浏览器取消，
  *    属**导航语义**不是失败。来源：Playwright 文档 "Network events"（navigation abort）；
@@ -64,7 +64,7 @@ export const test = base.extend<MockGateFixtures>({
             use: (value: PageFailures) => Promise<void>,
         ) => {
             const failures: PageFailures = collectPageFailures(page);
-            // PLAN-0699 M1（D-701）：mock 车道没有真实后端；未桩的 `/auth/bootstrap-status` 会走
+            // mock 车道没有真实后端；未桩的 `/auth/bootstrap-status` 会走
             // Vite proxy 返回 502，console-error 门禁因此把 6 条无关断言判红。用与路由守卫失败回退
             // 一致的语义（`router/index.ts` 的 `{initialized:true}`）兜底；业务 spec 自己后注册
             // 的 route 仍按 Playwright 后注册优先覆盖本兜底。

@@ -3,11 +3,11 @@ package com.cc01cc.p.xihe.cp.proxy;
 import java.util.Locale;
 
 /**
- * D-2004 §2/§3: the transport a registry entry speaks.
+ * The transport a registry entry speaks.
  *
  * <p>{@code socks5} is the only SOCKS variant admitted. {@code socks5h} is rejected on purpose:
  * it delegates DNS resolution to the proxy, which would bypass the local resolve-then-validate
- * pinning that Provider egress keeps (D-2004 §3). Adding a variant later requires a new constant
+ * pinning that Provider egress keeps. Adding a variant requires a new constant
  * plus the pinning review that goes with it.</p>
  */
 public enum ProxyProtocol {

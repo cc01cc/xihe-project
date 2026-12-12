@@ -28,13 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M2-11 batch B (task-237): create / rename / move, and the refusals they must produce.
+ * Create / rename / move, and the refusals they must produce.
  *
  * <p>The negatives carry this class, because each one is a refusal that a plausible implementation
  * would answer differently:</p>
  *
  * <ul>
- *   <li><b>ring ⇒ 422</b> and the rows are unchanged — and the refusal is also produced by the V165
+ *   <li><b>ring ⇒ 422</b> and the rows are unchanged — and the refusal is also produced by the
  *       trigger when the service's readable pre-check is bypassed, which is what makes the trigger
  *       (not the pre-check) the judgement;</li>
  *   <li><b>duplicate sibling name ⇒ 409</b> and no second row appears (`uq_org_units_sibling_name`
@@ -233,7 +233,7 @@ class OrgUnitWriteServiceIntegrationTest extends AbstractIntegrationTest {
                 () -> writeService.rename(unit.id().toString(), "other-" + suffix)).getCode());
     }
 
-    // ------------------------------------------------------------------ delete (R32)
+    // ------------------------------------------------------------------ delete
 
     @Test
     void deletingAnEmptyUnitRemovesItWritesTheAuditRowAndTheReadFaceIsA404() {

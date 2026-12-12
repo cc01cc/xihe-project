@@ -18,13 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-2006/task-2010: pins {@link ScratchpadNotebook} to the migrated PostgreSQL schema.
+ * * Pins {@link ScratchpadNotebook} to the migrated PostgreSQL schema.
  *
  * <p>The full application context cannot be the first line of defence here: an unrelated entity
  * mapping error would prevent Hibernate from reaching this table. This test therefore validates
  * only the notebook entity against the real Flyway-migrated database, so a ttl_days or revision
  * regression is isolated and reported without depending on another lane. It also asserts that the
- * retired multi-note table is gone rather than left behind as a hidden compatibility path.</p>
+ * * multi-note table is absent instead of surviving unnoticed as a hidden compatibility path.</p>
  */
 class ScratchpadSchemaValidationPostgresTest {
 

@@ -4,7 +4,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { SearchableCombobox } from "@/components/ui/combobox";
 
 /**
- * PLAN-0698 helper: the migrated pages use the shadcn-vue/reka `Select` (a button
+ * Helper: the pages use the shadcn-vue/reka `Select` (a button
  * trigger + a popup) instead of a native `<select>`. Unit tests keep asserting the
  * same semantics by emitting the same `update:modelValue` the trigger would emit;
  * the real click path is covered by the Playwright mock/E2E lane.
@@ -50,7 +50,7 @@ export async function setSelectValue(wrapper: Wrapper, selector: string, value: 
 }
 
 /**
- * task-152：>8 项站点已从 Select 换成可搜索的 `SearchableCombobox`（同一语义：
+ * >8 项的站点用可搜索的 `SearchableCombobox`（同一语义：
  * 发 `update:modelValue`，值为选项的 wire 值）。真实点选/过滤路径由该组件自己的
  * `__tests__/SearchableCombobox.spec.ts` 与真栈读数覆盖。
  */

@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1856: one place decides whether an actor may see calendar details, write an event, or
+ * One place decides whether an actor may see calendar details, write an event, or
  * manage a calendar. No controller or repository repeats this matrix.
  *
  * <p>Agent Owner means the human resolved by {@code agent_principals.agent_owner_user_id}. A

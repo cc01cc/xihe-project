@@ -42,7 +42,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1912 / acceptance lines 4–5: the assembled guard events drive a registered advisor, and an
+ * * The assembled guard events drive a registered advisor, and an
  * apply with a central-group configure grant leaves a before/after, revertible, durable record.
  *
  * <p>Real PostgreSQL, full V1→V278 chain, the real executor and the real chat-side bridge; only
@@ -52,7 +52,7 @@ import static org.mockito.Mockito.when;
  * <ul>
  *   <li>without a grant the same delivery settles as presented advice and writes no row;</li>
  *   <li>with a central-scoped configure grant it applies, and the row carries before/after;</li>
- *   <li>a widening recommendation is refused even with the grant (requirement 5);</li>
+ * *   <li>a widening recommendation is refused even with the grant;</li>
  *   <li>a replay of the same delivery cannot create a second row, and revert is a one-way mark.</li>
  * </ul>
  */
@@ -296,7 +296,7 @@ class AssembledSurfaceAdviceExecutorTest {
                 "SELECT kind FROM org_units WHERE id = ?", String.class, CENTRAL));
     }
 
-    /** The guard is a member of the central group (the card's {@code org_unit:<中枢组>}). */
+    /** The guard is a member of the central group ({@code org_unit:<中枢组>}). */
     private static void bindGuardToCentral() {
         jdbc.update("INSERT INTO org_unit_members (org_unit_id, member_kind, member_id)"
                 + " VALUES (?, 'agent_principal', ?) ON CONFLICT DO NOTHING", CENTRAL, GUARD);

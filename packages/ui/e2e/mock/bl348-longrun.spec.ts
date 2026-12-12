@@ -1,11 +1,11 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-348 段 2（**已入库的 90s 长跑探针**）：90 秒连续滚动下的 heap 时间序列。
+ * 段 2（**已入库的 90s 长跑探针**）：90 秒连续滚动下的 heap 时间序列。
  *
  * 目的：回答"长时间滚动时 heap 是否单调上升"，**不是**跑 30 分钟长跑。
  * 采样：每 15 秒用 CDP 取一次 `HeapProfiler.collectGarbage` ×2 后的 `Runtime.getHeapUsage`。
  *
- * 现状（task-116 审计如实化）：本文件当初按「临时探针，**不提交**」写，但它**已随 develop 入库**
+ * 现状：本文件按「临时探针」写就，但**已随 develop 入库**
  * ⇒ 这里如实描述，不再自称临时物：
  *  - **因成本默认 skip**（90s 会拖慢 mock 全量；它是全量 8 条 skip 之一），`BL348_LONGRUN=1` 才跑；
  *  - **长期口径回归不看本文件**：生产口径的 heap 采样与"拒绝对比"硬门由

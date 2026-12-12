@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import type { NewChatAnchorReading, SessionsCountReading } from "./contracts";
 import { settleLayoutFrames } from "./layout-reader";
 
-// ── ⑥E2' 锚点取样（task-13 / DSD-1466）────────────────────────────────────────────
+// ── ⑥E2' 锚点取样 ──────────────────────────────────────────────────────────────
 // 红值（new-chat 底边 95.0 vs 首个会话行顶边 76.0，倒挂 19.0px）是**两个采样缺陷叠加**，不是布局重叠：
 //   ① 首个会话行在 [data-testid="sidebar-workspace-groups"]（WorkspaceSessionGroups.vue:352，
 //      min-h-0 flex-1 overflow-y-auto）里，前序步骤（会话导航 / ⑥E1 开浮层）会把该容器滚走；
@@ -60,15 +60,14 @@ export async function readNewChatAnchor(page: Page): Promise<NewChatAnchorReadin
     });
 }
 
-// ── ⑥E4① 会话区头计数取样（task-52 / DSD-1464）──────────────────────────────────
+// ── ⑥E4① 会话区头计数取样 ──────────────────────────────────────────────────────
 // 判什么：`sidebar-sessions-count` 的**文本**必须等于列表里**实际渲染**的会话行数
 // （`[data-testid="sidebar-workspace-groups"]` 内 `[data-testid="session-item"]` 按节点数），
 // 空态必须读成 0。裁定原文（DSD-1464 口径①）：计数 = 左栏列表当前渲染的会话总数
 // （独立会话区 + 各工作区分组内会话合计，随搜索/过滤同步），单独渲染、不拼进 t() 文案。
-//
 // 为什么不能只 `count()` 了事：0 条会话时区头照样在（恒常），所以「区头命中 1」与「计数对」是
-// 两条不同判据 —— 前者是 task-73 E4① 的可见性，后者是 DSD-1464 的读数一致性。
-// 取样口径沿用 readNewChatAnchor（DSD-1466/task-13）：先等组头就位 → 过帧门 → 列表 scrollTop 归零 →
+// 两条不同判据 —— 前者是 E4① 的可见性，后者是读数一致性。
+// 取样口径沿用 readNewChatAnchor：先等组头就位 → 过帧门 → 列表 scrollTop 归零 →
 // **一次 evaluate（rAF 对齐、连续两帧一致）**同帧读数，避免「文本早帧 / 行数晚帧」的跨帧假红。
 // 行被滚出容器的情形不影响计数（按 DOM 节点数，不按 rect）。
 export async function readSessionsCount(page: Page): Promise<SessionsCountReading> {

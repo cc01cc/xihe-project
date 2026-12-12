@@ -21,7 +21,7 @@ import java.util.UUID;
  * no administrator may read another user's USER-owned row or a workspace row it is not a member of.
  * Any bypass is exactly how "one 200, one 403" comes back.</p>
  *
- * <p>The atom gate stays where it was (each caller keeps its own action class: {@code
+ * <p>The atom gate stays in the caller (each caller keeps its own action class: {@code
  * credential_manage@credential:<id>} for references/events/bindings, {@code
  * credential_reveal@credential:<id>} for reveal). Callers apply atom-then-ownership or
  * ownership-then-atom as their failure contract requires, but both must pass.</p>

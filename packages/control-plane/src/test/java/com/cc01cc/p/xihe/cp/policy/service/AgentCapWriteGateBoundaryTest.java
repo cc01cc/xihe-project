@@ -45,9 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 V4.2 (①②) — the BL-287 cap write gate and the runtime boundary around it.
+ * The cap write gate and the runtime boundary around it.
  *
- * <p>The M1 evidence recorded two gaps that the existing suites cannot express:</p>
+ * <p>Two gaps the existing suites cannot express:</p>
  *
  * <ol>
  *   <li>{@code GrantPresetAdminService.update} re-checks {@code assertWithinCap}/{@code assertAgentBindable}
@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       silently widening a binding whose effective set the cap keeps clipped;</li>
  *   <li>{@code GRANT_ANY_ATOM} must not bypass the cap or the agent-forbidden atom gate. The bypass
  *       lives inside the <b>grant-side</b> guard ({@code RoleBindingService} orders forbidden → cap →
- *       guard precisely so this holds) and there was no explicit test for it.</li>
+ *       guard precisely so this holds) and no explicit test covered it.</li>
  * </ol>
  *
  * <p>Every refusal is also a zero-write assertion: the three tables ({@code grant_preset_atoms},
@@ -100,7 +100,7 @@ class AgentCapWriteGateBoundaryTest extends AbstractReusableIntegrationTest {
     // ── ① an already bound agent role cannot be widened past the cap ─────────
 
     /**
-     * The BL-287 write gate on the <b>update</b> path: the role is already bound to the agent in this
+     * The write gate on the <b>update</b> path: the role is already bound to the agent in this
      * workspace with a read-only cap, so adding {@code write} must refuse with 409 naming the atom —
      * not commit and leave the binding silently clipped by the intersection.
      */
@@ -251,7 +251,7 @@ class AgentCapWriteGateBoundaryTest extends AbstractReusableIntegrationTest {
         assertEquals(grantsBefore, grantsOfPrincipal(principal.getId()), "no grant row was written");
 
         // Same bypass holder, same API, in-cap role: the path works — and the grant-side bypass really
-        // was taken (audited), so the refusal above is the cap, not a broken bind surface.
+        // got taken (audited), so the refusal above is the cap, not a broken bind surface.
         UUID inCapRole = createRole(READ);
         bindRoleToPrincipal(inCapRole, superAdmin.getId(), workspace.getId());
         assertEquals(1, bindingsOfRole(inCapRole), "the in-cap binding is written");

@@ -64,7 +64,7 @@ export interface OnboardingLayoutMeasurement {
 }
 
 /**
- * task-1878: the first-install journey must bind visual density to real geometry.
+ * the first-install journey must bind visual density to real geometry.
  * Returns only layout numbers so the spec can assert width tiers without screenshots
  * becoming the sole evidence.
  */
@@ -113,7 +113,7 @@ export async function captureOnboardingScreenshot(
 }
 
 /**
- * Failure evidence for task-1691. The spec must name the step, the last HTTP
+ * Failure evidence. The spec must name the step, the last HTTP
  * response and the latest seed snapshot without dumping credentials or auth
  * material.
  */
@@ -268,7 +268,7 @@ export async function readFirstRunAdministrator(
     const acknowledged = await acknowledgeResponse;
     await ledger.record("first-run-acknowledge", acknowledged);
     expect(acknowledged.status(), ledger.describe("first-run-acknowledge")).toBe(200);
-    // task-1940: the entry guard skips its own status probe after the ACK, so the
+    // the entry guard skips its own status probe after the ACK, so the
     // post-ACK state must be observed here. Use 127.0.0.1, not localhost: ::1 does
     // not satisfy FirstRunLocalAccess.isLoopbackAddress's numeric-literal check.
     const postAckStatusUrl = `http://127.0.0.1:${process.env.XIHE_CP_PORT}/api/v1/bootstrap/first-run-account/status`;
@@ -287,7 +287,7 @@ export async function readFirstRunAdministrator(
         body: Buffer.from(ackJsonText),
         contentType: "application/json",
     });
-    // task-2041: the run bundle is judged from <run>/playwright-artifacts.
+    // the run bundle is judged from <run>/playwright-artifacts.
     // A Playwright attachment never lands there, so write the same payload to
     // the runner-owned artifact directory when one was provided.
     const artifactsDir = process.env.XIHE_MOCK_OUTPUT_DIR;
@@ -711,8 +711,8 @@ export async function expectSingleToChip(
 }
 
 /**
- * task-2197: an untouched composer omits `toParticipantIds` so CP applies the stored default TO.
- * Removing every chip is the explicit clear (`[]`), which keeps its D-1273 message-only meaning.
+ * an untouched composer omits `toParticipantIds` so CP applies the stored default TO.
+ * Removing every chip is the explicit clear (`[]`), which keeps its message-only meaning.
  */
 export async function clearToTargets(page: Page): Promise<void> {
     const remove = page.getByTestId("to-targets-chip-remove");

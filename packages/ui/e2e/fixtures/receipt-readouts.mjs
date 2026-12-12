@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * task-76: a "readout field" in an emitted receipt must BE a readout, never a literal.
+ * A "readout field" in an emitted receipt must BE a readout, never a literal.
  *
- * <p>Root cause (reported by task-74): e2e/mock/task43-rsi-observation.spec.ts carried
- * checks.pageFailures: 0 in its evidence object -- a hardcoded literal: the test signature never
- * destructured the pageFailures fixture, so that line was the file's only occurrence. It is not in
- * the judgement chain, yet it claims in DATA that "this gate ran and was clean". The real gate is
- * e2e/mock/helpers/mock-test.ts (auto fixture teardown -> expectNoPageFailures); so the lie is the
- * receipt cell, not the assertion. This class (claim = readout, written as a constant) had no
- * instrument before this checker.</p>
+ * <p>The failure mode this catches: a spec's evidence object carries `checks.pageFailures: 0` as a
+ * hardcoded literal -- the test signature never destructured the pageFailures fixture, so that line
+ * is the file's only occurrence. It is not in the judgement chain, yet it claims in DATA that
+ * "this gate ran and was clean". The real gate is e2e/mock/helpers/mock-test.ts (auto fixture
+ * teardown -> expectNoPageFailures); so the lie is the receipt cell, not the assertion. This class
+ * (claim = readout, written as a constant) had no instrument before this checker.</p>
  *
  * <p><b>Criterion (deliberately narrow -- see check-orphan-snapshots.mjs on "a criterion that
  * misfires is worse than none")</b>:</p>
@@ -212,7 +211,7 @@ const MAX_DEPTH = 8;
 /** Walk one object body, recursing into nested object literals. */
 function walkObject(body, bodyOffset, source, prefix, out, visited = new Set()) {
     for (const entry of topLevelEntries(body)) {
-        // Shorthand property (task-76 mutation B, measured): a receipt written as
+        // Shorthand property (measured): a receipt written as
         // { ..., checks, ... } passes the object by NAME. Without this branch the scan stops at
         // the outer object and a bad field one level down reads as "no hits" -- i.e. the gate
         // goes green precisely on the tidy refactor that keeps the bug. Follow the identifier.
@@ -270,7 +269,7 @@ function walkObject(body, bodyOffset, source, prefix, out, visited = new Set()) 
 /**
  * Blank out comments while PRESERVING string literals and every byte offset.
  *
- * <p>Why this exists (measured, task-76 mutation A): with the literal restored plus a trailing
+ * <p>Why this exists (measured): with the literal restored plus a trailing
  * comment ("pageFailures: 0, // MUTATION A ..."), the entry value read as
  * "0 // MUTATION A ...", isPureLiteral() said false, and the gate stayed GREEN on a tree that
  * carries the bug. A criterion defeated by a comment is worse than none: it reports clean exactly

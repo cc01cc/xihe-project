@@ -73,9 +73,9 @@ class WorkspaceEventManagerTest {
     }
 
     /**
-     * PLAN-0691 T1.6a: the attach/detach helper stays on the pinned kind and carries only the coarse
-     * cause ({@code reason}); consecutive catalog changes consume consecutive sequences. The 9-field
-     * envelope is deliberately untouched — per-binding payload fields are T1.6b's cross-wire decision.
+     * * The attach/detach helper stays on the pinned kind and carries only the coarse cause
+     * * ({@code reason}); consecutive catalog changes consume consecutive sequences. The 9-field
+     * * envelope is deliberately untouched: per-binding payload fields are a separate wire decision.
      */
     @Test
     void pluginBindingChangedHelperAnnouncesKindOnlyChangesInOrder() {
@@ -96,9 +96,8 @@ class WorkspaceEventManagerTest {
     }
 
     /**
-     * PLAN-0691 T1.6-C1：`plugin_binding` 是跨 lane 的 wire 字面量（UI 分支 + lane A 的
-     * binding 端点共用）。这条测试同时钉死字面量与"白名单能收"两个事实——只钉字面量会漏掉
-     * 白名单忘加，只钉白名单会漏掉改名。
+     * * `plugin_binding` 是跨端的 wire 字面量（UI 分支与该端点共用）。这条测试同时钉死
+     * * 字面量与"白名单能收"两个事实——只钉字面量会漏掉白名单忘加，只钉白名单会漏掉改名。
      */
     @Test
     void pluginBindingKindIsAcceptedAndPinnedToTheCrossLaneLiteral() {

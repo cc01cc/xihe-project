@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** task-134 A3: a wedged request must be visible as a number, not only as a log line. */
+/** A wedged request must be visible as a number, not only as a log line. */
 class ChatQueueDepthMetricsTest {
 
     @Test

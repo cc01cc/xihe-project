@@ -1,8 +1,8 @@
 /*
- * PLAN-0756 T4: dockview 主题 → 产品 token 映射。
+ * dockview 主题 → 产品 token 映射。
  *
  * 只覆写 dockview 自带的 `--dv-*` CSS 变量到产品 token，**不新增色阶、不引入第二套
- * 设计语言**（A03 UI 规则）。POC 实测 dockview 自带 CSS 有 116 个 `--dv-*` 变量；
+ * 设计语言**。dockview 自带 CSS 有 116 个 `--dv-*` 变量；
  * 本表只映射**视觉会露出**的少数（背景/分隔/选中指示/焦点），其余走 dockview 默认。
  *
  * `themeLight`（对象，非字符串）已把主题类 `dockview-theme-light` 挂到 `.dv-shell`，
@@ -25,7 +25,7 @@
 }
 
 /*
- * task-181（BL-561 / task-486 面）：.dv-sash 键盘焦点环。
+ * .dv-sash 键盘焦点环。
  *
  * dockSashA11y 已给 sash 挂 role/tabindex（键盘可达），但 vendor 无层规则
  * `.dv-split-view-container .dv-sash-container .dv-sash { outline: none }` 压过 base 层

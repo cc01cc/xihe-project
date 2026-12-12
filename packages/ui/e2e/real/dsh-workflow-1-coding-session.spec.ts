@@ -1,16 +1,16 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0648 T1.1 @host — **DSH 工作流 1：Agent 编码会话**（读 → 写(审批) → 跑命令 → 收尾）。
+ * @host — **DSH 工作流 1：Agent 编码会话**（读 → 写(审批) → 跑命令 → 收尾）。
  *
  * 为什么这条 spec 存在：`e2e/real/` 里 4/5 个 DSH 工作流已有覆盖，只有"编码会话"
- * 这条端到端链路是空的（详见 PLAN-0644 design §4.1 的覆盖矩阵）。
+ * 这条端到端链路没有既有覆盖（见 design 的覆盖矩阵）。
  *
  * 驱动方式：fake LLM 的 `mode=chain`（见 `e2e/fixtures/chain-scripts.mjs` 的 `wf1-coding`
  * = read_file → write_file → exec_command → text）。链由**首条 user 消息里的
  * `XIHE-E2E-CHAIN wf1-coding` 标记**按会话激活，所以本 spec 不需要 runner 换
  * `--llm-mode`，可以和其它 spec 共用同一个栈。
  *
- * 断言口径（BL-204 教训：不做 in-page 绕过，只认用户可感知结果）：
+ * 断言口径（不做 in-page 绕过，只认用户可感知结果）：
  *   1. 每轮 `POST /api/v1/chat` 都拿到 runId（链真的被驱动了）；
  *   2. 写文件那轮弹出**审批卡片**，点 `approval-approve` 后卡片消失；
  *   3. 审批通过后，文件出现在**工作区文件树**里（点刷新再断言）；
@@ -21,8 +21,8 @@
  *   - 每次发送前必须等上一 Run 终止（409 CHAT_IN_PROGRESS），由 startRun 里的
  *     waitForControlPlaneAgentReady + ensureChatBinding 承担；
  *   - 无固定 sleep：只用 expect.poll / 显式 timeout；
- *   - **首次真栈运行尚未发生**（PLAN-0648 停栈窗口内首跑），若某条断言与产品实际
- *     标记不符，按 BL-204 的口径修 spec，不改产品去迁就测试。
+ *   - 若某条断言与产品实际标记不符，按「只认用户可感知结果」的口径修 spec，
+ *     不改产品去迁就测试。
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -78,7 +78,7 @@ test.describe("@host PLAN-0648 T1.1 DSH 工作流 1 — 编码会话", () => {
         ctx = await registerJourneyUser(request, "dsh-wf1");
         agentBindingWorkspaceId = ctx.workspaceId;
 
-        // 会话创建的连接解析（task-24, 2026-11-04）：三件套全空时 CP 按权威顺序补默认
+        // 会话创建的连接解析：三件套全空时 CP 按权威顺序补默认
         // （主体默认 → instance llm-provider profile），profile 走严格解析
         // （ConfigService:1199 → 消费用户自己的 USER 连接）；本 spec 的 journey user 没有
         // 连接 ⇒ 409 LLM_PROFILE_CONFLICT（首跑实测）。
@@ -190,7 +190,7 @@ test.describe("@host PLAN-0648 T1.1 DSH 工作流 1 — 编码会话", () => {
             `现在在这个工作区里跑一条命令看看。 XIHE-E2E-EXEC dir`,
         );
         expect(run3, "turn 3 runId").toMatch(/^[0-9a-f-]{36}$/i);
-        // task-824：`exec` 在默认 ask 列表里（PolicyContext.DEFAULT_ASK_ACTION_CLASSES），第 3 轮
+        // `exec` 在默认 ask 列表里（PolicyContext.DEFAULT_ASK_ACTION_CLASSES），第 3 轮
         // 同样弹审批；不点掉它，run 停在 awaiting_approval，第 4 轮的发送会被 run 守卫锁住。
         await approveCard(page);
         await expectAssistantMessage(page, `turn 3 (execute_command) 必须有回复`);
@@ -201,7 +201,7 @@ test.describe("@host PLAN-0648 T1.1 DSH 工作流 1 — 编码会话", () => {
         await expectAssistantMessage(page, `turn 4 (收尾) 必须有回复`);
 
         // ── checkpoint：本 RUN 之后捕获行为可见 ────────────────────────────
-        // task-824：组件实际 testid 是 `run-checkpoint-marker`（RunCheckpointMarker.vue），
+        // 组件实际 testid 是 `run-checkpoint-marker`（RunCheckpointMarker.vue），
         // 旧选择器 `checkpoint-*` 从未命中过；同时钉住 kind，避免 degraded/none 的空壳蒙混过关。
         const checkpointEntry = page
             .locator(
@@ -221,7 +221,7 @@ async function openChat(page: Page): Promise<void> {
     seedPage(page, ctx);
     const chatUrl = `/workbench/${ctx.workspaceId}/session/${sessionId}`;
     // Vite dev 首次深路由会撞上依赖预打包窗口：pageError「Failed to fetch dynamically
-    // imported module: …/AppLayout.vue」（2026-11-04 T1.1 首跑 trace 实测，network 同时
+    // imported module: …/AppLayout.vue」（首跑 trace 实测，network 同时
     // 在拉 /node_modules/.vite/deps/*）。预打包结束后要么 Vite 自动 full-reload、要么需要
     // 重新导航一次。两段式显式等待 + 一次重导航，无固定 sleep。
     await page.goto(chatUrl, { waitUntil: "load" });
@@ -335,7 +335,7 @@ async function startRun(
                         message: `run ${id} must reach a terminal state`,
                     },
                 )
-                // task-770：write_file 轮停在审批门是链的正常暂停点（下一步 approveCard
+                // write_file 轮停在审批门是链的正常暂停点（下一步 approveCard
                 // 才会推进），不能把它当"永远等不到终态"。这里把 awaiting_approval
                 // 视为已 settled；真正卡死仍会被 30s 轮询判红。
                 .toMatch(/^(succeeded|failed|partial|ambiguous|cancelled|awaiting_approval)$/);
@@ -365,7 +365,7 @@ async function startRun(
         const input = page.locator('[data-testid="chat-input"]');
         const send = page.locator('[data-testid="chat-send-button"]');
         await expect(input, "chat input").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        // task-770：原实现在**填字之前**等 `send` enabled，空 composer 上按钮恒 disabled，
+        // 原实现在**填字之前**等 `send` enabled，空 composer 上按钮恒 disabled，
         // 这一等就吃掉整个 30s 测试超时 ⇒ 循环里的 fill 根本没机会跑（报错伪装成
         // "chat send never returned a runId"）。等待必须放在 fill 之后；循环里已经是这个顺序，
         // 因此这里不再做预等待。turn2 的 run 守卫锁仍由循环内每轮的 enabled 等待覆盖。
@@ -401,7 +401,7 @@ async function startRun(
             console.log(
                 `[t1.1] attempt ${attempt + 1} settled runId=${runId ? "<set>" : "<empty>"} chatLog=[${chatLog.join(" | ") || "empty"}]`,
             );
-            // task-770 / run7：runId 为空时绝不能拿空串去轮询终态 —— 那会把
+            // runId 为空时绝不能拿空串去轮询终态 —— 那会把
             // "没抓到 runId" 伪装成 "run 不终态"。空值直接进入下一轮重试。
             if (!runId) continue;
             await waitRunTerminal(runId);

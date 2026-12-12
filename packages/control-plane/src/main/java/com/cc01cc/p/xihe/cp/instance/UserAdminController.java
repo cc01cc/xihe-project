@@ -24,21 +24,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0581 §3: the user-management surface (6 routes, ADMIN only).
+ * The user-management surface (6 routes, ADMIN only).
  *
  * <pre>
  * GET    /api/v1/users                              list (q/status/includeDeleted/page/size)
  * GET    /api/v1/users/{userId}                     detail
  * POST   /api/v1/users                              create (+ one-time temporaryPassword)
  * PATCH  /api/v1/users/{userId}/status              ACTIVE|DISABLED
- * DELETE /api/v1/users/{userId}                     soft delete (204)
+ * soft-delete  DELETE /api/v1/users/{userId}        204
  * POST   /api/v1/users/{userId}/password-reset      one-time temporaryPassword
  * </pre>
  *
- * <p>PLAN-0610 W3-2b: {@code PATCH /api/v1/users/{userId}/role} is retired with the legacy tier
- * column; elevation is a role-binding write, not an account field. The two controllers share the
- * {@code /api/v1/users} base path, which is fine — different classes, disjoint
- * sub-paths.
+ * <p>No route changes an account's role: elevation is a role-binding write, not an account
+ * field. The two controllers share the {@code /api/v1/users} base path, which is fine —
+ * different classes, disjoint sub-paths.</p>
+ *
  *
  * <p>All writes delegate to {@link UserAdminService}, which owns the instance
  * lock, the guard order, the dual-channel revocation and the audit rows. This
@@ -52,7 +52,7 @@ public class UserAdminController {
     public record StatusRequest(String status) {}
 
     /** Body of the admin create route: password is optional (server generates one then). */
-    /** PLAN-0610 W3-2b: the retired {@code role} field is gone; creation always assigns USER. */
+    /** There is no {@code role} field; creation always assigns USER. */
     public record CreateUserRequest(String email, String username, String password,
                                     String name) {}
 
@@ -133,8 +133,8 @@ public class UserAdminController {
     }
 
     /**
-     * PLAN-0615 (BL-179 A3–A6): the acting administrator, read from {@link TenantContext} — the same
-     * source {@code InstanceOwnerController.callerId()} used. Reading it here removes the
+     * The acting administrator, read from {@link TenantContext} — the same
+     * source {@code InstanceOwnerController.callerId()} reads. Reading it here removes the
      * controller→controller dependency while keeping the identical fail-closed guard.
      *
      * <p>{@code @PreAuthorize} already guarantees a principal, so the throw is an invariant fuse, not

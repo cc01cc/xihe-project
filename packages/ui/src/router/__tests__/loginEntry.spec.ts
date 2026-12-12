@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { isEntryRouteName, shouldBounceEntryToWorkspace } from "../loginEntry";
 
 /**
- * task-224 档 3 的反向用例：入口页守卫不再"有 token 就弹 /workspace"。
+ * 入口页守卫的反向用例：不"有 token 就弹 /workspace"。
  *
  * 这是**行为变更**点，所以两侧都要钉住：完整会话照旧让路（不许把它顺手改坏），
  * 半个会话留在入口页（新语义，也是递归的起点所在）。
  */
-describe("loginEntry（task-224 档 3）", () => {
+describe("loginEntry", () => {
     it("入口页判定只认 login/register/onboarding", () => {
         expect(isEntryRouteName("login")).toBe(true);
         expect(isEntryRouteName("register")).toBe(true);

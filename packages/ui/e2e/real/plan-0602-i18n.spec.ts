@@ -1,12 +1,12 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0602 runtime language switch — the 7-item checklist from
- * `plans/PLAN-0602-XH-i18n-runtime-switch/evidence/m1-language-switch.md` §4, made executable.
+ * Runtime language switch — the 7-item checklist from
+ * the m1 evidence §4, made executable.
  *
  * External-stack mode (no port or account is hardcoded here):
  *   XIHE_E2E_EXTERNAL_SERVER=1        reuse the running UI (playwright.config webServer gate)
@@ -101,7 +101,7 @@ async function seedContext(page: Page, user: FixtureUser): Promise<void> {
     );
 }
 
-// (a) demote — task-2166：六条纯 i18n 持久化/回闪/移动宽度断言已迁到
+// 六条纯 i18n 持久化/回闪/移动宽度断言由 mock 车道持有
 // `e2e/mock/settings-ui-contract.spec.ts`（同一组件 SUT，不需要 CP/Agent/Runtime 真链）。
 // 真链保留最小 smoke：注册 fixture 用户、打开 user-preference、证明语言控件可用。
 test.describe("@host PLAN-0602 runtime language switch", () => {

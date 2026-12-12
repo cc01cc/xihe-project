@@ -18,11 +18,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PLAN-0610 T2.2: the migration-window write freeze.
+ * The migration-window write freeze.
  *
  * <p>Default off (daily development and the normal suites are unaffected); when on, member and
- * role writes answer 503 {@code MIGRATION_IN_PROGRESS} before touching the legacy facts, so the
- * V88 copy cannot race an online membership write.</p>
+ * role writes answer 503 {@code MIGRATION_IN_PROGRESS} before touching the grant facts, so the
+ * schema copy cannot race an online membership write.</p>
  */
 class MaintenanceWriteFreezeTest {
 

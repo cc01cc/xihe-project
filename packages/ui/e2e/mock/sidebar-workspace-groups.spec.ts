@@ -1,6 +1,6 @@
-// timeout-exempt: 首屏到分组渲染要等 workspace 列表 + 一组会话两跳（task-352 review）
+// timeout-exempt: 首屏到分组渲染要等 workspace 列表 + 一组会话两跳
 /**
- * task-352 / `D-1206`：左栏二级列表 = 工作区分组 + 会话项，懒加载。
+ * 左栏二级列表 = 工作区分组 + 会话项，懒加载。
  *
  * <p>这里只钉**只能整链路验的那两条**：请求账本（首屏 0/1、展开 +1、折叠再展开 +0）与
  * 两种空态的可见差异。组件层的那几条在 `src/features/workspace/chat/__tests__/` 里。
@@ -67,7 +67,7 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
         await setupMockSessions(page, {
             sessions: [{ id: "s-a1", title: "Alpha 会话", workspaceId: WS_A }],
         });
-        // task-189 对接：能力已提取到 helpers/grouped-sessions.ts（G4 单一实现）。
+        // 能力已提取到 helpers/grouped-sessions.ts（单一实现）。
         await stubWorkspaceList(page, [
             { id: WS_A, name: "Alpha 工作区" },
             { id: WS_B, name: "Beta 工作区" },

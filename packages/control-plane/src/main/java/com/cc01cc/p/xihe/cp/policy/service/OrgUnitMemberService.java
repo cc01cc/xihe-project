@@ -24,11 +24,11 @@ import java.util.UUID;
  * Add/move/remove one human or agent in a unit.
  *
  * <p><b>Why the response has to carry {@code affectedWorkspaceIds}.</b> A subject's org-unit
- * membership decides which <i>atoms</i> it holds (design §4.1.1), while its {@code WS_OWNER} bindings
- * are untouched by the move — "the permission follows the person" (§4.6). So a move can silently
- * change what a workspace owner may do, and nothing in {@code grant_preset_bindings} records that it
- * happened. G1's judgement is therefore: <b>say which workspaces are affected, and require
- * confirmation when the answer is non-empty</b>.</p>
+ * membership decides which <i>atoms</i> it holds, while its {@code WS_OWNER} bindings are untouched
+ * by the move — "the permission follows the person". So a move can silently change what a
+ * workspace owner may do, and nothing in {@code grant_preset_bindings} records that it happened.
+ * The judgement is therefore: <b>say which workspaces are affected, and require confirmation when
+ * the answer is non-empty</b>.</p>
  *
  * <p><b>Two deliberate details:</b></p>
  * <ul>
@@ -37,11 +37,11 @@ import java.util.UUID;
  *       unconditionally for that reason.</li>
  *   <li>The audit row is written <b>in the same transaction</b> as the membership write: a move
  *       that is not audited cannot happen. And when confirmation is missing, <b>nothing</b> runs —
- *       no membership write and no audit row — which is the third clause of {@code verify.md}
- *       V2-11 and the reason the check sits <i>before</i> the first write rather than after.</li>
+ *       no membership write and no audit row — which is why the check sits <i>before</i> the first
+ *       write rather than after.</li>
  * </ul>
  *
- * <p>The atom is {@code MANAGE_ORG_UNIT_MEMBERS} (design §4.2), and the scope/atom order comes from
+ * <p>The atom is {@code MANAGE_ORG_UNIT_MEMBERS}, and the scope/atom order comes from
  * {@link OrgUnitAccess}: a non-member is a <b>404</b>, not a 403, on this face too.</p>
  */
 @Service
@@ -101,8 +101,8 @@ public class OrgUnitMemberService {
         List<UUID> affected = members.ownedWorkspaceIds(memberKind, memberId);
         if (!affected.isEmpty() && !confirmAffected) {
             // Refuse BEFORE the first write: the clause is "409 and the rows did not change", not
-            // "409 and the rows were rolled back". Both are equivalent in the end state, but only
-            // the first also leaves the audit count untouched without relying on a rollback.
+             // "409 after a rollback". Both reach the same end state, but only the first leaves the
+             // audit count untouched without depending on a rollback transaction.
             throw new CpApiException(HttpStatus.CONFLICT, "ORG_UNIT_MOVE_CONFIRMATION_REQUIRED",
                     "this move affects " + affected.size() + " workspace(s) owned by the subject;"
                             + " resend with confirmAffected=true");
@@ -150,18 +150,18 @@ public class OrgUnitMemberService {
     }
 
     /**
-     * "Remove" is <b>deactivation</b>, not a bare membership delete (the MVP ruling:
-     * every member is inside the org, so the only exits are "move to another unit" — which is
-     * {@link #move} — and "delete the subject").
+     * "Remove" is <b>deactivation</b>, not a bare membership delete: every member is inside the
+     * org, so the only exits are "move to another unit" — which is {@link #move} — and "delete the
+     * subject".
      *
-     * <p><b>Why plan A and not "drop the endpoint".</b> Dropping the endpoint would leave no way to
-     * delete an account from the org surface, and the very next caller would either re-add a bare
-     * delete or deactivate subjects through some unrelated admin face. Deactivation uses the
-     * lifecycle columns the platform already owns ({@code users.status}/{@code users.deleted_at},
-     * {@code agent_principals.disabled_at}) and revokes both credential channels for a human
-     * ({@code token_version}/{@code session_version}), so a removed member stops authenticating on
-     * the next request rather than after the access-token TTL. No new column is needed: this is
-     * why the card's V188 is <b>not</b> consumed.</p>
+     * <p><b>Why deactivation rather than "drop the endpoint".</b> Dropping the endpoint would leave
+     * no way to delete an account from the org surface, and the very next caller would either
+     * re-add a bare delete or deactivate subjects through some unrelated admin face. Deactivation
+     * uses the lifecycle columns the platform already owns ({@code users.status}/{@code
+     * users.deleted_at}, {@code agent_principals.disabled_at}) and revokes both credential
+     * channels of a human ({@code token_version}/{@code session_version}), so a removed member
+     * stops authenticating on the next request rather than after the access-token TTL. No new
+     * column is needed.</p>
      *
      * <p>The pair-specific 404 runs <b>before</b> deactivation: a caller targeting the wrong unit
      * must not be able to disable a subject that merely lives somewhere else in its subtree.</p>
@@ -195,11 +195,11 @@ public class OrgUnitMemberService {
 
     /**
      * Agent principals use {@code disabled_at}, the same column the principal admin face writes.
-     * The human branch deliberately delegates to {@link UserLifecycleService}: R31 made "remove"
-     * mean "deactivate the account", so it must share the same self/owner/last-admin/workspace-owner
+     * The human branch deliberately delegates to {@link UserLifecycleService}: "remove" means
+     * "deactivate the account", so it must share the same self/owner/last-admin/workspace-owner
      * guards as the admin face instead of writing the columns directly.
      *
-     * @return true when the subject was already deactivated (a row whose membership outlived
+     * @return true when the subject is already deactivated (a row whose membership outlived
      *     the account), false when this call performed the transition.
      */
     /**

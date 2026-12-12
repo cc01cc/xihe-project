@@ -1,15 +1,12 @@
-// 钉住 `e2e/real/helpers/workspace.ts#isolatedWorkspaceHostPath` 的两条车道（task-65 / D-1717）。
-//
+// 钉住 `e2e/real/helpers/workspace.ts#isolatedWorkspaceHostPath` 的两条车道。
 // 为什么必须有一条测试：隔离根用 `Date.now()` 命名，而 **Date.now() 在同一同步块内连续调用
 // 会返回同一个毫秒值**、Playwright 的 worker 又**复用同一个 pid** ⇒ 同毫秒内多次调用会拿到
 // 同一个目录，两个工作区就**静默共用**宿主目录。这种污染**不会报错**，跑完只会得到
 // 「文件莫名有了/没了」，比断言失败更难查。
-//
-// **两条车道都在本文件里钉**（task-68 / D-1722）：原先只有回落车道防碰撞，run-id 车道
-// `e2e-ws-<Date.now()>` 实测 50 次连续调用只得到 3~5 个不同目录（碰撞率 90%+，稳定撞）。
-// `plan0639-multi-root.spec.ts` 当年只在那一处自己加随机后缀绕开 —— 绕开不等于修好。
+// **两条车道都在本文件里钉**：只防一条车道不够 —— run-id 车道
+// `e2e-ws-<Date.now()>` 实测 50 次连续调用只得到 3~5 个不同目录（碰撞率 90%+，稳定撞）；
+// 在调用点自己加随机后缀绕开也只是绕开，不是修好。
 // 所以这里钉的是「连续两次拿到的根不同」这条**静默失败的可观测判据**，不是打印好看。
-//
 // 运行：`pnpm run test:e2e:fixtures`（node:test，不起栈、不起浏览器，秒级）。
 // 本文件直接 import 生产 helper（Node 24 原生剥 TS 类型），不是复刻一份逻辑 —— 复刻的测试
 // 只能证明复刻品对，证明不了被测实现。
@@ -70,9 +67,9 @@ describe("isolatedWorkspaceHostPath", () => {
         assert.equal(path.dirname(path.dirname(hostPath)), expectedParent);
     });
 
-    // 核心判据（task-68）：**两条车道各 50 次，必须 50 个不同目录**。
+    // 核心判据：**两条车道各 50 次，必须 50 个不同目录**。
     // 这里用 table 而不是写两遍：两条车道的判据必须一模一样，否则"一条防住了、
-    // 一条没防住"会再次变成读不出来的事（就是本卡修的那个半吊子状态）。
+    // 一条没防住"会再次变成读不出来的事。
     const lanes = [
         { label: "external 车道（无 RUN_ID）", runId: undefined },
         { label: "run-id 车道（有 RUN_ID）", runId: "task68-collision" },

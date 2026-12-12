@@ -21,7 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** task-542：冻结那一刻恰好一条、纯记录、独立事务、失败不阻断会话。 */
+/** 冻结那一刻恰好一条、纯记录、独立事务、失败不阻断会话。 */
 class SessionSnapshotAuditTest {
 
     private static final String WORKSPACE = "ws-1";

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,9 +12,9 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0350-workspace-events");
 
-// PLAN-0350 M3 / V1–V7：真实 host 的 Workspace 文件事件链路。
+// 真实 host 的 Workspace 文件事件链路。
 // 链路：Runtime host notify watcher → CP internal ingress → Workspace SSE → UI 文件树刷新。
-// 跑法：node scripts/e2e-host-detached.mjs e2e/real/plan0350-workspace-events.spec.ts --llm-mode=mock
+// 跑法：node scripts/e2e-host-detached.mjs e2e/real/<本文件> --llm-mode=mock
 test.describe("@host PLAN-0350 workspace file events", () => {
     test.describe.configure({ mode: "serial" });
 
@@ -170,7 +170,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
         page,
         request,
     }) => {
-        // PLAN-0618 M5 / B: this case calls `POST /workspaces/{id}/materialize`, i.e. the docker
+        // This case calls `POST /workspaces/{id}/materialize`, i.e. the docker
         // materialization entry point. With the backend frozen CP answers 502 runtime_unavailable
         // before any Runtime watcher is installed, so the SSE delivery below can never be observed.
         test.skip(
@@ -179,7 +179,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
                 "after an external host write into the workspace, the workspace events stream delivers a file_changed event carrying only Workspace-relative POSIX paths (no host root / drive letter) and a sequence number",
             ),
         );
-        // Unauthorized subscribers fail closed (V1).
+        // Unauthorized subscribers fail closed.
         const denied = await request.get(`${CP_URL}/api/v1/workspaces/${wsId}/events`, {
             headers: { Authorization: `Bearer ${otherAuth}` },
         });
@@ -209,7 +209,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
             .toContain("file_changed");
         const events = (await readSubscriber(page)).events;
         expect(events).toContain(fileName);
-        // V3: only Workspace-relative POSIX hints — no host root, drive letter or backslash path.
+        // only Workspace-relative POSIX hints — no host root, drive letter or backslash path.
         expect(events).not.toContain(hostPath);
         expect(events).not.toMatch(/[A-Za-z]:\\\\/);
         expect(events).toMatch(/sequence/);
@@ -225,7 +225,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
     }) => {
         seedPage(page);
         await page.goto(`/workbench/${wsId}`, { waitUntil: "load" });
-        // task-134（DSD-1507 ①）：同一个读数换了节点 —— 会话头不再渲染 workspace-event-status
+        // 同一个读数换了节点 —— 会话头不再渲染 workspace-event-status
         // （页面身份行只留标题/查看者/风险），文件事件连接态现在由底部状态栏承载
         // （WorkspaceStatusBar.vue 的 workspace-status-connection，data-connection-state 派生自
         // 同一个 useWorkspaceConnectionStore，publish 方仍是 WorkspaceView 的 useWorkspaceSSE）。
@@ -291,7 +291,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
         });
         expect([200, 204], `delete failed: ${deleted.status()}`).toContain(deleted.status());
 
-        // V6: the deletion closes the live subscription (the reader reaches EOF).
+        // the deletion closes the live subscription (the reader reaches EOF).
         await expect
             .poll(async () => (await readSubscriber(page)).state, { timeout: LONG_TIMEOUT_MS })
             .toBe("closed");

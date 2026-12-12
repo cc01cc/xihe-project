@@ -1,12 +1,12 @@
 /**
- * 双侧轨迹对账（task-50）—— 编排器。
+ * 双侧轨迹对账 —— 编排器。
  *
  * 一次执行同时产出三样东西（同目录、同一次运行，所以「两侧读数」不会来自不同时刻）：
  *   traces/mock-<case>.json      mock 车道轨迹（本地桩服务）
  *   traces/contract-<case>.json  契约车道轨迹（openapi.yaml）
  *   traces/diff-<case>.txt       两侧逐条对账结果；**非空 ⇒ exit 1**
  *
- * 真栈车道（traces/real-<case>.json）留到有窗口：`--real-base-url` + `--token` 已接线，
+ * 真栈车道产出 traces/real-<case>.json：`--real-base-url` + `--token`，
  * 见 `lanes.mjs` 的 `recordHttpLane`。
  *
  * 用法：

@@ -34,11 +34,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1284: the connection-scoped lease identity path at the dispatcher boundary.
+ * * The connection-scoped lease identity path at the dispatcher boundary.
  *
  * <p>Plain JUnit + Mockito, no Spring context (same reason as {@code LlmEmbedDispatchTest}: new
- * per-class integration classes would need the context-reuse whitelist, which is outside this
- * card's write_scopes). The three counter-proofs the card names are all here:
+ * * per-class integration classes would need the context-reuse whitelist, and a Spring-free test
+ * * adds no entry there). The three counter-proofs are all here:
  * a run-scoped lease on this path is refused, a lease that {@code redeem} rejects is refused, and
  * the caller cannot supply a key/baseUrl (the carrier is closed).</p>
  */

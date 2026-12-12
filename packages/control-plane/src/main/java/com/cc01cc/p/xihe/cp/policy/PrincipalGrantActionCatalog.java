@@ -23,7 +23,7 @@ import java.util.UUID;
  */
 public final class PrincipalGrantActionCatalog {
 
-    /** Grant row source written by this surface; uniqueness per subject is enforced by V65. */
+/** Grant row source written by this surface; uniqueness per subject is enforced by a unique key. */
     public static final String SOURCE_DIRECT = "direct";
 
     /** Grant row read state; {@code grants.ck_grants_read_state} only allows unread/read. */

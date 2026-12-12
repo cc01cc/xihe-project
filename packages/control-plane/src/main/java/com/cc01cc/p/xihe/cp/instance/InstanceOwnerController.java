@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0580: the instance-ownership surface
- * (spec {@code api-instance-ownership-contract.md} §3/§4).
+ * The instance-ownership surface.
+ *
  *
  * <pre>
  * GET /api/v1/instance/owner   authenticated: who owns the instance, and am I it
@@ -27,8 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>The GET response deliberately carries <b>no</b> account identifiers
  * ({@code username}/{@code email}/{@code name}): {@code /api/v1/users*} is
- * ADMIN-only in PLAN-0581, so exposing the owner's handle to every authenticated
- * USER would be an account-enumeration side channel (decision #22 / round-1 F9).
+ * ADMIN-only, so exposing the owner's handle to every authenticated
+ * USER would be an account-enumeration side channel.
  * {@code isCurrentUser} is the only thing the non-admin UI needs.
  */
 @RestController
@@ -40,7 +40,7 @@ public class InstanceOwnerController {
 
     /**
      * Transfer body: target account plus the caller's password (re-authentication).
-     * {@code reason} (PLAN-0767 M1-5) is optional on the wire and required only on the emergency
+     * {@code reason} is optional on the wire and required only on the emergency
      * face (unowned instance or an unusable owner pointer); the normal owner-to-owner transfer
      * ignores it.
      */

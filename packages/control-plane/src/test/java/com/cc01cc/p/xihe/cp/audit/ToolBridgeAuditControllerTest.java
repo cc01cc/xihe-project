@@ -23,7 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2235: the bridge's own audit write path.
+ * The bridge's own audit write path.
  *
  * <p>The controller must never let a caller name another run's session. A run token is checked
  * against the ChatRun row; the instance-wide service token is accepted only with the run header

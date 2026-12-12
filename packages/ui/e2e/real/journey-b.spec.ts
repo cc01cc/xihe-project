@@ -1,14 +1,13 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// PLAN-0353 D1 (Q1-A): journey-b evidence — manual workspace mutations.
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// Journey-b evidence — manual workspace mutations.
 // B1: human-readable error while Runtime is down, then recovery after restart;
 // B2: the user-direct UI mutation lands as a direct-user MCP invocation.
-//
 // Host profile only. Run via:
 //   node scripts/e2e-host.mjs --retries=0 e2e/real/journey-b.spec.ts
 // The spec kills the isolated Runtime process itself; the restart is guarded
 // unconditionally in B1-fail-human's finally and re-checked in B1-recover
-// (PLAN-0579 R3) so a failed B1 assertion can no longer leave the runtime dead
-// for the remaining serial specs. PLAN-0369: the restarted process is
+// so a failed B1 assertion can no longer leave the runtime dead
+// for the remaining serial specs. The restarted process is
 // intentionally LEFT RUNNING so the remaining specs in a full @host run keep a
 // working Runtime (the previous afterAll kill cascaded into every later
 // Runtime-dependent spec); the isolated runner reaps it by port during
@@ -25,7 +24,7 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const RUNTIME_PORT = Number(process.env.XIHE_RUNTIME_PORT || "12633");
 const RUNTIME_DIR = path.resolve(process.cwd(), "../runtime");
 const RUNTIME_EXE_NAME = process.platform === "win32" ? "xihe-runtime.exe" : "xihe-runtime";
-// PLAN-0579 R2: the restart binary must survive an external CARGO_TARGET_DIR.
+// The restart binary must survive an external CARGO_TARGET_DIR.
 // The host runner injects XIHE_RUNTIME_EXE (the binary it actually launched,
 // resolved across the same candidates); the local fallback mirrors cargo's
 // debug/release resolution so standalone runs keep working, and a miss reports
@@ -53,10 +52,10 @@ const HOST_ROOT =
         process.env.XIHE_E2E_RUN_ID ?? "unknown-run",
     );
 // 运行证据写 .local（已 gitignore）；需要入册时再把摘要/截图拷入对应 PLAN evidence。
-// 2026-09-19: PLAN-0369 归档后此前的 plans/PLAN-0369-.../evidence 落点会在旧路径重建目录。
+// 重启轮次会在旧路径重建 evidence 目录。
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/journey-b"),
-    // PLAN-0579 R1: the humanized copy for RUNTIME_UNAVAILABLE per the current
-    // mapping (packages/ui/src/lib/errorMessages.ts, PLAN-0557); the old
+    // The humanized copy for RUNTIME_UNAVAILABLE per the current
+    // mapping (packages/ui/src/lib/errorMessages.ts); the
     // "沙盒未就绪" copy moved to MCP_STREAM_*. Hard-coded verbatim so a future
     // copy drift keeps failing this assertion instead of silently passing.
     HUMAN_RUNTIME_DOWN =
@@ -117,7 +116,7 @@ async function waitForHttp(url: string, timeoutMs = 120000): Promise<void> {
 }
 
 /**
- * BL-538: declare this service stop to the host runner *before* it happens.
+ * declare this service stop to the host runner *before* it happens.
  *
  * The runner's fail-fast only looked at "which phase did the exit happen in", so this spec's
  * intentional Runtime kill was classified as a real crash and aborted the run (masking every
@@ -220,7 +219,7 @@ async function spawnRuntime(): Promise<void> {
 }
 
 /**
- * PLAN-0579 R3: restart the runtime only when it is actually down, so the B1
+ * Restart the runtime only when it is actually down, so the B1
  * finally and B1-recover can both call this without double-spawning onto the
  * same port. Recovery must not depend on B1 assertions passing: in serial mode
  * a failed assertion would otherwise skip the only restart point and cascade
@@ -401,15 +400,15 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
         await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await expect(dirButton(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // BL-538: the next exit of the Runtime is intentional — tell the runner before killing it.
+        // the next exit of the Runtime is intentional — tell the runner before killing it.
         const clearExpectedExit = declareExpectedServiceExit("runtime");
         try {
             await killRuntime();
 
             const fileName = `journey-b-b1-error-${Date.now()}.md`;
-            // PLAN-0579 R1: PLAN-0557 unified an unreachable Runtime into
+            // An unreachable Runtime is unified into
             // 503 RUNTIME_UNAVAILABLE (McpProxyController.dependencyFailure);
-            // the old 502 expectation came from PLAN-0353 and timed out here.
+            // a 502 expectation would time out here.
             const problemResponse = page.waitForResponse(
                 (res) =>
                     res.url().includes("/api/v1/mcp") &&
@@ -421,7 +420,7 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
             expect(problem.code, `problem body: ${JSON.stringify(problem)}`).toBe(
                 "RUNTIME_UNAVAILABLE",
             );
-            // task-59（D-1708 缺陷 B）：**建文件失败是文件级故障**，不再把整棵树报成
+            // **建文件失败是文件级故障**，不再把整棵树报成
             // 「文件树加载失败」。文案仍逐字钉住 RUNTIME_UNAVAILABLE 的可读化结果；
             // 出口从「重试整棵树」换成文件级提示的关闭/重试动作（树本身没坏，不该提议重载它）。
             await expect(page.getByText(HUMAN_RUNTIME_DOWN).first()).toBeVisible({
@@ -439,7 +438,7 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
             });
         } finally {
             clearExpectedExit();
-            // PLAN-0579 R3: recovery is unconditional — a failed assertion above
+            // Recovery is unconditional — a failed assertion above
             // must not leave the runtime dead for the remaining serial specs.
             await ensureRuntimeUp(request);
         }

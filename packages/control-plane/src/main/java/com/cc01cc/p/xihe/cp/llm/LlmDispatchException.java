@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.llm;
 import org.springframework.http.HttpStatus;
 
 /**
- * Fail-closed dispatch rejection carrying a machine code for the problem+json response (task-1201).
+ * Fail-closed dispatch rejection carrying a machine code for the problem+json response.
  * Codes are stable and never embed the provider key or any header value.
  */
 public class LlmDispatchException extends RuntimeException {

@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * D-2004 §2: CRUD for the instance proxy registry.
+ * CRUD for the instance proxy registry.
  *
  * <p>Invariants enforced here, not left to callers:
  * <ul>
@@ -79,7 +79,7 @@ public class ProxyRegistryService {
         }
     }
 
-    /** Create/update request; validation happens in the service, not in the controller. */
+    /** Request body for create and update; validation happens in the service, not the controller. */
     public record UpsertRequest(String proxyKey, String label, String protocol, String host,
                                 Integer port, String credentialId, List<String> noProxy,
                                 ProxyExitKind exitKind, Boolean enabled) {}

@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0659 T1.1：run 分组渲染的**真浏览器证据**（mock lane：无后端，Playwright 自起 Vite
+ * run 分组渲染的**真浏览器证据**（mock lane：无后端，Playwright 自起 Vite
  * dev server，路由拦截见 `helpers/auth.ts` / `helpers/session-matrix.ts`）。
  *
  * 覆盖 V1 判据：
@@ -12,8 +12,8 @@
  * 截图证据落 `XIHE_EVIDENCE_DIR`（缺失即失败，见 `helpers/evidence.ts`）。
  * 运行方式（避开其它车道的 stack 端口；本 spec 只需自己的 dev server + 单窗口浏览器）：
  *   $env:XIHE_UI_PORT = "12650"; $env:XIHE_E2E_BROWSER_CHANNEL = "chrome-beta"
- *   $env:XIHE_E2E_HEADED = "1"; $env:XIHE_EVIDENCE_DIR = "<one>/plans/PLAN-0659-.../evidence"
- *   pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock/plan0659-run-grouping.spec.ts
+ * $env:XIHE_E2E_HEADED = "1"; $env:XIHE_EVIDENCE_DIR = "<evidence dir>"
+ * pnpm exec playwright test --config e2e/playwright.config.ts <this spec file>
  */
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
@@ -250,7 +250,7 @@ test.describe("PLAN-0659 T1.1 — run 分组渲染", () => {
         await closeMonitorDockTab(page);
 
         await expect(page.getByTestId("message-item")).toHaveCount(2, { timeout: LONG_TIMEOUT_MS });
-        // task-1893 起单 run 也是「一个 run 容器 + 一个 run 头」，不再走无头特例。
+        // 单 run 也是「一个 run 容器 + 一个 run 头」，不走无头特例。
         // 与 `RunGrouping.spec.ts` 的 `uses one run container...` 单测同口径。
         const header = page.getByTestId("run-header");
         await expect(header, "单 run 仍有一个 run 头").toHaveCount(1);

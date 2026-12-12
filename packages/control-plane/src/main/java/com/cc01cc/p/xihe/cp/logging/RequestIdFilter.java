@@ -14,7 +14,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * Generates or propagates X-Request-Id, binds it to MDC and the response (PLAN-196 M2).
+ * Generates or propagates X-Request-Id, binds it to MDC and the response.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

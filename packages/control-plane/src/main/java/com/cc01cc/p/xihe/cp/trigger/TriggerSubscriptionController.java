@@ -27,7 +27,7 @@ import java.util.UUID;
 import java.time.Instant;
 
 /**
- * task-1708: the bounded subscription management face. The service, not this controller, owns the
+ * The bounded subscription management face. The service, not this controller, owns the
  * self/manage atom distinction because one route serves both owner scopes.
  */
 @RestController

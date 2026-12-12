@@ -30,7 +30,7 @@ import java.util.UUID;
  * <p>Static on purpose: the guard is a pure read over two repositories, so the write side keeps its
  * existing collaborators and the read side inherits the same transaction boundary as the view it
  * feeds. Adding a bean here would have meant widening a constructor whose call sites live outside
- * this card's write scope.</p>
+ * this class's write scope.</p>
  */
 public final class ScopeOwnerGuard {
 
@@ -63,7 +63,7 @@ public final class ScopeOwnerGuard {
         /**
          * Would dropping <b>this</b> binding still satisfy I5?
          *
-         * <p>{@code uq_role_bindings} (V87) makes {@code (subject, role, scope)} unique, so one row
+         * <p>{@code uq_role_bindings} makes {@code (subject, role, scope)} unique, so one row
          * is exactly one holder. A row whose subject is not usable (DISABLED or soft-deleted) is not
          * counted in {@link #activeHolders}, so removing it can never take the count to zero; the
          * read side must <b>not</b> call it the last holder. {@code subjectUsable} is the fact the
@@ -127,7 +127,7 @@ public final class ScopeOwnerGuard {
     /**
      * Write-side entry for the instance scope: the facts, or fail closed.
      *
-     * <p>A missing {@code SUPER_ADMIN} row means V87 was never applied to a database that is
+     * <p>A missing {@code SUPER_ADMIN} row means the schema never got applied to a database that is
      * accepting binding writes; treating that as "no guard needed" would let a full-set PUT empty the
      * instance. The message is the one {@code requireScopeKeepsItsOwner} used inline before this
      * class existed, so the write side's observable failure is unchanged.</p>

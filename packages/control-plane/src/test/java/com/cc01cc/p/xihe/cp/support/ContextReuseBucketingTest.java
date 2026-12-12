@@ -26,26 +26,26 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-11（task-255 全量分桶）静态守卫：把 193 个 AbstractIntegrationTest 体系类锁进两个互斥且穷尽的桶——
- * reusable（AbstractReusableIntegrationTest，共享 1 个上下文）与 per-class（白名单
- * context-reuse/per-class-whitelist.tsv，保持原基类/原 context key）。
+ * Static guard over the AbstractIntegrationTest family: every class belongs to exactly one bucket,
+ * reusable (AbstractReusableIntegrationTest, one shared context) or per-class (a whitelist row in
+ * context-reuse/per-class-whitelist.tsv, keeping its own base class and context key).
  *
- * <p>三道锁：(R1) reusable 类不得带 per-class 标记，@DynamicPropertySource/@TestPropertySource/
- * @ActiveProfiles/@DirtiesContext/mockito bean override 属 context key 本体**无逃生口**；@BeforeAll/@AfterAll/
- * @Nested/@Async 等可选标记只允许带 // context-reuse-ok: <理由> 且逐条打印（预算 10）。
- * (R2/R3) 白名单与复用桶互斥且穷尽 193 类；白名单判定码与源码推导严格一致、类必须存在（stale/漂移即红）。
+ * <p>(R1) A reusable class must not carry a per-class marker: the context-key annotations
+ * (@DynamicPropertySource, @TestPropertySource, @ActiveProfiles, @DirtiesContext, mockito bean
+ * override) admit no escape hatch, and @BeforeAll/@AfterAll/@Nested/@Async are exempt only with a
+ * `// context-reuse-ok: <reason>` marker, printed one by one (budget 10). (R2/R3) The whitelist and
  *
- * <p>判定码推导是静态文本启发式（去注释 + 行首注解 + 并发/SSE 类型 + 类自己的 @SpringBootTest 参数变体）。
- * 它是 ratchet 不是证明：误判成 per-class 只损失时间；漏判方向由 R2 兜住（未迁移类必须在白名单显式登记）。
+ * the reusable bucket are mutually exclusive and exhaustive over the family; each whitelist verdict
+ * code must equal the source-derived code, and every listed class must exist (a stale row is red).
  *
- * <p><b>R4（task-29，context key 注解 ratchet）</b>：全测试树里会改 TestContext cache key 的 9 类注解
- * （{@code @DirtiesContext} / {@code @DynamicPropertySource} / {@code @ActiveProfiles} /
+ * <p><b>R4 (context-key annotation ratchet)</b>: the nine annotation families that change the
+ * TestContext cache key ({@code @DirtiesContext} / {@code @DynamicPropertySource} /
  * {@code @TestPropertySource} / {@code @MockitoBean} / {@code @MockitoSpyBean} / {@code @Import} /
- * {@code @TestConfiguration} / {@code @SpringBootTest}）必须逐条登记在
- * {@code context-reuse/context-cache-key-annotations.tsv}。基线由
- * {@code node scripts/check-context-cache-key-annotations.mjs --write} 重算（禁止手抄），守卫用同一
- * 口径重扫并双向比对：新增未登记 ⇒ 红（打印 annotation+file）；基线残留行 ⇒ 红（防腐化）；reasonCode
- * 由注解类别推导，不接受自定义理由；行序必须稳定（annotation,file 升序），防止手插行。</p>
+ * {@code @TestConfiguration} / {@code @SpringBootTest}) must be registered line by line in
+ * {@code context-reuse/context-cache-key-annotations.tsv}. The baseline is recomputed by
+ * {@code node scripts/check-context-cache-key-annotations.mjs --write}, never copied by hand; the
+ * guard rescans with the same rule and compares both ways: a new unregistered annotation is red with
+ * annotation+file, a stale baseline row is red, and the reasonCode is a function of the annotation
  */
 class ContextReuseBucketingTest {
 
@@ -58,11 +58,11 @@ class ContextReuseBucketingTest {
 
     static final String WHITELIST_RESOURCE = "/context-reuse/per-class-whitelist.tsv";
 
-    /** task-29 R4：全测试树 context cache-key 注解基线（生成脚本产出，禁止手抄）。 */
+    /** 全测试树 context cache-key 注解基线（生成脚本产出，禁止手抄）。 */
     static final String CONTEXT_KEY_RESOURCE = "/context-reuse/context-cache-key-annotations.tsv";
 
     /**
-     * task-29：会改 Spring TestContext cache key 的 9 类注解 → 推导 reasonCode。
+     * 会改 Spring TestContext cache key 的 9 类注解 → 推导 reasonCode。
      *
      * <p>reasonCode 是**注解类别**的函数（不是人工理由）：这样基线行既不能编造解释，也不需要第二套
      * 判定逻辑；九类之外出现的新注解类型必须先改这里（并用脚本重算基线），等于每次扩面都要过一道卡。</p>
@@ -88,7 +88,7 @@ class ContextReuseBucketingTest {
     static final String PER_CLASS_BASE = "AbstractIntegrationTest";
 
     /**
-     * 基类判定正则（task-205）：只在 {@link #stripComments(String)} 之后匹配，注释里的同形短语不参与分桶。
+     * 基类判定正则：只在 {@link #stripComments(String)} 之后匹配，注释里的同形短语不参与分桶。
      *
      * <p>为什么单独抽常量：{@link #baseOf(String)} 与回归测试都要用它；抽出来后「剥注释口径」是单点，
      * 改回 {@code matcher(source)} 会让 {@code commentMentioningOtherBaseDoesNotFlipBucketing} 当场红。</p>
@@ -116,7 +116,7 @@ class ContextReuseBucketingTest {
             optional("test-listeners", "^\\s*@(?:TestExecutionListeners|RecordApplicationEvents|Sql\\()"),
             optional("test-constructor", "^\\s*@TestConstructor\\b"));
 
-    /** 手动判定码：只允许 design §4.1 已批准的「提交/派发 async chat run」17 类。 */
+    /** 手动判定码：只允许「提交/派发 async chat run」这一类。 */
     static final String MANUAL_CHAT_RUN_DISPATCH = "chat-run-dispatch";
 
     static final Set<String> ASYNC_CHAT_RUN_CLASSES = Set.of(
@@ -230,73 +230,17 @@ class ContextReuseBucketingTest {
                 problems.add("白名单条目对应类不存在（stale）：" + fqcn);
             }
         }
-        // 计数写进消息里会随常量一起过期（本轮就先写死 192、改成 193 又得再改一次），改由实读拼接。
+        // 计数写进消息里会随常量一起过期，改由实读拼接。
         assertEquals(List.of(), problems, "白名单/复用桶必须互斥且穷尽 " + classes.size() + " 类：" + problems);
-        // cp-2（L1 预存清偿）：跨车道新增 10 个 per-class 类补登（audit×2 / chat×1 / config×2 /
-        // controller×1 / service OrgUnit×4），并把 AgentPrincipalOrgUnitGateTest 按守卫设计从
-        // reusable 移入 per-class（它带 @TestConfiguration，严格标记无逃生口）⇒ 77→88。
-        // task-31（0cc9fb449 / D-1866 规则命名）：新增 chat/SessionTitleNamingIntegrationTest（基底类 = per-class 那一支），
-        // 带 @DynamicPropertySource(:82) + @TestConfiguration(:334) 两个严格标记 ⇒ 按 R1 只能 per-class，补登白名单 1 行；
-        // 常量取守卫实读（-Dtest=ContextReuseBucketingTest 报 expected <88> but was <89>）。判据与派生逻辑一字未改。
-        // task-194（2026-11-21）：2026-11-19/20 的 H2→PG 迁移与新建类（a8a6f557c 八类 / 7311d4897 两类 /
-        // ae6e0f207 ConfigBundle / f6c7e54fc JdbcOrgUnit）改基类为 AbstractIntegrationTest 时未登记白名单，
-        // 该守卫自 2026-11-20 起一直红且期间未保护任何东西（门红了没人跑）。本轮只为这 12 类补登记 +
-        // 按实读重算常量：perClass 89→101 / reusable 85→91 / total 174→192（TeamTaskCreatePersistenceTest
-        // 由 task-188 新增、基底属复用桶（即上面 REUSABLE_BASE）⇒ 计入 reusable，不进白名单）。
-        // 判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改，也未改成「从集合长度推导」。
-        // task-194（同批追加）：task-202 的 caf2937e8 把 crossmodule 两类的基类换成新的
-        // crossmodule/AbstractWireMockPgTest（抽象基类，本身直接继承 AbstractIntegrationTest），
-        // 该基类自己也被 scanner 计入 per-class ⇒ 白名单 +1 行（与 plugin/kv、plugin/records 两个抽象基类
-        // 的既有惯例一致，:78/:83），常量按实读 101→102。判据仍是一字未改的「未登记即红」。
-        // task-205（341afb2e1 修主缺陷，本卡补残留）：基类判定已改成「先 stripComments 再匹配」
-        // （见 baseOf()），注释里的「extends + 基类名」短语**不再**参与分桶。下面这行是本况描述，
-        // 同时是刻意的回归锚点：「extends AbstractIntegrationTest」字样留在本文件注释里，
-        // 一旦有人把 baseOf() 改回 matcher(source)，本文件会把自己判成 per-class 而当场红
-        // （另一条独立兜底：commentMentioningOtherBaseDoesNotFlipBucketing）。
-        // 已剥口径的边界：stripComments 只剥注释，不剥字符串字面量/文本块（"extends Abstract…"
-        // 这样的字符串仍会被计入）；当前树无此形态，真要收紧须另立口径。
-        // task-148（DSD-1513 首启内容组）：新增 config/FirstRunContentSeedIntegrationTest 与
-        // config/FirstRunContentSeedBackfillIntegrationTest，两者都自带 @DynamicPropertySource（本地
-        // direct-attach 探针桩，context key 唯一）⇒ 只能进 per-class ⇒ 白名单 102→104、合计 193→195。
-        // 判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改，只更新实测常量。
-        // task-970（实读）：task-932 的 DefaultAgentMaterializationIntegrationTest 与 task-946 的
-        // AgentPrincipalReadSourceScopeTest 均以 per-class 基类运行且此前未登记 ⇒ 白名单 105→107、
-        // per-class 107、合计 198→200；reusable 保持 93（下面一条先通过即是本轮实读）。
-        // task-1007（990 全量实读）：task-931/953/956 新增的 4 个 per-class 类从未登记
-        // （chat.FailedMessageTraceTest / provider.ProviderConnectionLabelUniquenessTest /
-        // service.OrgUnitMemberCandidateHttpTest / service.OrgUnitMemberCandidateReadTest），
-        // 4 类均无自有 context-key 注解、只是继承 AbstractIntegrationTest 的上下文 ⇒ 补登后
-        // 白名单 107→111、per-class 107→111、reusable 93→95、合计 200→206。
-        // 判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改，只更新实测常量。
-        // task-1048（任务书：task-1038 报的 2 条红）：task-1015 的 service.DefaultAgentOwnerBoundaryIntegrationTest
-        // 自带 @DynamicPropertySource（WireMock 运行时探针 URL）+ @BeforeAll/@AfterAll，继承
-        // AbstractIntegrationTest 的独立库 ⇒ 只能 per-class，补登白名单 1 行（判定码
-        // dynamic-property-source,before-all）。实读：白名单 111→112、per-class 111→112、
-        // 合计 206→207、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
-        // task-1221（任务书：task-1200 的 ChatRunAdmissionHttpTest 未登记导致 2 条红）：该类自带
-        // @DynamicPropertySource（strict，注册随机端口假 Agent URL 与 run 上限 ⇒ context key 唯一，R1 无逃生口）
-        // + CountDownLatch/SSE 面 + @AfterAll，继承 AbstractIntegrationTest ⇒ 只能 per-class，补登白名单 1 行
-        // （判定码 dynamic-property-source,async-sse,before-all）。实读：白名单 112→113、per-class 112→113、
-        // 合计 207→208、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
+        // The constants below are read from the guard, never derived from set sizes: a class that changes
+        // buckets must first be registered in the whitelist (unregistered ⇒ red), and the numbers then
+        // follow the real scan.
+        // This file mentions "extends AbstractIntegrationTest" only in a comment on purpose: the base
+        // classifier strips comments before matching, so the mention must not flip this class into the
+        // per-class bucket. Changing baseOf() back to matcher(source) turns that into a red here.
         assertEquals(159, whitelist.size(), "per-class 白名单 = 159（HEAD 全树实读）");
         assertEquals(159, perClass, "per-class 类数必须等于白名单条目数（实读 159）");
-        // 2026-11-13（task-157）：9b356e6a9（PLAN-0774）新增 WorkspaceAgentCapSourceIntegrationTest（@SpringBootTest）
-        // ⇒ 进 reusable 桶 +1：78→79，合计 155→156。只更新由实现推导出的常量，上面的判据
-        // （problems 空集 + 白名单/复用桶互斥穷尽）一字未改；也未改成「从集合长度推导」——那样等于同义反复。
-        // cp-2：reusable 79→84（跨车道新增 5 类 reusable），合计 172。判据一字未改，只更新实测常量。
-        // task-23（D-1865 跨主体委派）：新增 policy/CrossPrincipalDelegationCapIntegrationTest（真 PG 授权面
-        // 证据，无 context-key 注解）⇒ reusable 84→85、合计 172→173。两处派生值均先读实测再写常量
-        // （守卫读数 expected 84 but was 85；独立扫描 extends 计数 85/88/173 对上）。判据一字未改。
-        // task-31（0cc9fb449 / D-1866）：chat/SessionTitleNamingIntegrationTest 属 per-class ⇒ per-class 88→89、
-        // 合计 173→174，reusable 不变（下面 :reusable 断言先通过，即是本轮实读）。三个数字都取自守卫读数：
-        // 「白名单 = 88 ⇒ was 89」/「per-class 类数 = 88 ⇒ was 89」/「173 ⇒ was 174」。判据与派生逻辑一字未改。
-        // task-756（run4 记账门）：config/FirstRunContentSeedOnboardingIntegrationTest 属 per-class ⇒
-        // per-class 104→105、合计 195→196，reusable 不变（先由本轮守卫实读触发，再写常量）。
-        // D-1922 守卫波（8149b5fc2）：新增 policy/guard/L3RoutePrincipalMatrixTest 与
-        // L4DenyExplainabilityGuardTest，两者都 extends AbstractReusableIntegrationTest 且无
-        // context-key 注解 ⇒ reusable 91→93、合计 196→198。判据一字未改，只更新守卫实读常量。
-        // task-1927（2026-12-08）：MemoryExtractionServiceTest 与 MemoryPromotionServiceTest 均
-        // extends AbstractReusableIntegrationTest ⇒ reusable +2、合计 +2，per-class 白名单仍为 154。
+        // The reusable count follows the same rule: read it from the guard after the bucket change.
         assertEquals(118, reusable, "reusable 桶 = 118（实读：277 类 - 159 per-class）");
         assertEquals(277, classes.size(), "277 = 159 per-class + 118 reusable（HEAD 实读）");
         Map<String, Integer> counts = new TreeMap<>();
@@ -344,10 +288,10 @@ class ContextReuseBucketingTest {
     }
 
     /**
-     * 基类判定（task-205）：{@link #stripComments(String)} 之后再取首处「extends &lt;基类&gt;」。
+     * 基类判定：{@link #stripComments(String)} 之后再取首处「extends &lt;基类&gt;」。
      *
      * <p>抽成纯函数有两个目的：①scan() 与回归测试共用同一口径（单点，改回原始文本必红）；
-     * ②测试可以对合成输入断言，不必在共享树里造临时 {@code .java} 夹具（卡面硬约束）。</p>
+     * ②测试可以对合成输入断言，不必在共享树里造临时 {@code .java} 夹具。</p>
      */
     static String baseOf(String source) {
         Matcher matcher = EXTENDS_PATTERN.matcher(stripComments(source));
@@ -501,12 +445,12 @@ class ContextReuseBucketingTest {
         assertEquals(List.of(), unknown, "白名单出现枚举外的判定码：" + unknown);
     }
 
-    // --------------------------------------- task-205 残留：注释不参与分桶的回归自证
+    // --------------------------------------- 注释不参与分桶的回归自证
 
     /**
-     * task-205 回归自证：注释里出现「extends &lt;另一基类&gt;」不得翻转分桶。
+     * 回归自证：注释里出现「extends &lt;另一基类&gt;」不得翻转分桶。
      *
-     * <p>输入刻意做成 task-194 实踩时的形态——注释先声明 reusable，真实声明是 per-class。三条断言各管一件事：
+     * <p>输入刻意做成踩过的形态——注释先声明 reusable，真实声明是 per-class。三条断言各管一件事：
      * ①原始文本匹配确实会翻到 reusable（证明这个输入真有翻转能力，不是空断言）；
      * ②{@link #baseOf(String)}（scan() 的同一口径）只认真实声明；
      * ③守卫文件自身不被注释里的字样计入（本卡红线：不许整类豁免守卫自身，只能证明它本来就不该被计入）。</p>
@@ -523,7 +467,7 @@ class ContextReuseBucketingTest {
                 "守卫文件自身不得被注释里的 extends 字样计入");
     }
 
-    // ------------------------------------------------- R4 (task-29 context-key ratchet)
+    // ------------------------------------------------- R4 (context-key ratchet)
 
     record ContextKeyRow(String annotation, String relative, String reason) {
     }
@@ -533,7 +477,7 @@ class ContextReuseBucketingTest {
     }
 
     /**
-     * R4（task-29）：全测试树里会改 TestContext cache key 的 9 类注解必须登记在基线 TSV 里。
+     * R4：全测试树里会改 TestContext cache key 的 9 类注解必须登记在基线 TSV 里。
      *
      * <p>双向比对：新增未登记 ⇒ 红（打印 annotation+file，照卡面要求）；基线残留行 ⇒ 红（防腐化，
      * 基线只能随源码一起缩）；reasonCode 漂移 ⇒ 红（必须由注解类别推导）。重算基线：

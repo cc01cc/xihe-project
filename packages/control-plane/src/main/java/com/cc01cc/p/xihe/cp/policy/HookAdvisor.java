@@ -7,7 +7,7 @@ package com.cc01cc.p.xihe.cp.policy;
  * the registry returns beans implementing this interface. The built-in guard is the first
  * implementation (kind {@code guard}); future plugins implement the same interface and appear
  * automatically (Spring injects {@code List<HookAdvisor>}). No plugin loading mechanism is built
- * here — the shape stays open, per the YAGNI ruling.
+ * here — the shape stays open on purpose (YAGNI).
  */
 public interface HookAdvisor {
 

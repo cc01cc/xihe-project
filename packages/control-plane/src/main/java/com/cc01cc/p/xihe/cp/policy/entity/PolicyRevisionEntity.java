@@ -12,14 +12,14 @@ import java.time.Instant;
  * {@code policy_rules} / {@code tool_faces} mutation — including deletes, which the previous
  * {@code max(updated_at)} derivation could not observe.
  *
- * <p>Only {@code id = 1} may exist (V21 CHECK); reads go through a scalar JPQL query in
+ * <p>Only {@code id = 1} may exist (a CHECK constraint); reads go through a scalar JPQL query in
  * {@code PolicyRevisionRepository} so a bump is visible even inside the bumping transaction.</p>
  */
 @Entity
 @Table(name = "policy_revision")
 public class PolicyRevisionEntity {
 
-    /** The only legal row id (V21 CHECK constraint). */
+/** The only legal row id (a CHECK constraint enforces it). */
     public static final short SINGLETON_ID = 1;
 
     @Id

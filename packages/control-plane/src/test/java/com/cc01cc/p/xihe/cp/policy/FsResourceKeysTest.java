@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-533：声明键生产者（路径 → {@code fs:<workspaceId>/<rel>}）。
+ * 声明键生产者（路径 → {@code fs:<workspaceId>/<rel>}）。
  *
  * <p>最后一条用例是判据 ② 的单元级落点：授予行里的声明键保持<b>未归一</b>原始形态（大写 SRC），
  * 请求侧用生产者<b>真实产出</b>的键，两者串不同但 phys 相同 ⇒ 求交必须成立。若把求交退化成串比较，
@@ -38,7 +38,7 @@ class FsResourceKeysTest {
         assertNull(FsResourceKeys.declarationKey(null, "H:/ws", "H:/ws/a"));
     }
 
-    /** {@code H:/wsx} 不是 {@code H:/ws} 之内 —— 前缀兄弟必须靠段边界判，不能 startsWith。 */
+    /** {@code <letter>:/wsx} 不是 {@code <letter>:/ws} 之内 —— 前缀兄弟必须靠段边界判，不能 startsWith。 */
     @Test
     void prefixSiblingIsNotWithin() {
         assertNull(FsResourceKeys.declarationKey("ws-1", "H:/ws", "H:/wsx/a"));
@@ -75,7 +75,7 @@ class FsResourceKeysTest {
         assertTrue(requestResource.endsWith("/src/app.ts"), "生产者输出已词法归一");
     }
 
-    /** task-81 / G-2：工具收到的相对路径必须落进<b>同一个</b> {@code fs:<wsId>} 命名空间。 */
+    /** 工具收到的相对路径必须落进<b>同一个</b> {@code fs:<wsId>} 命名空间。 */
     @Test
     void relativePathsBecomeDeclarationKeysInTheSameNamespace() {
         String workspaceId = "3f2a1b4c-0000-4000-8000-000000000001";

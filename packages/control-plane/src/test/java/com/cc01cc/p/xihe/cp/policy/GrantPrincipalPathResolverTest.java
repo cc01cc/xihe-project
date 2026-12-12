@@ -23,9 +23,9 @@ import static org.mockito.Mockito.when;
 class GrantPrincipalPathResolverTest {
 
     /**
-     * PLAN-0464 T2.2: with no invocation row the verdict is {@link Optional#empty()}
+     * With no invocation row the verdict is {@link Optional#empty()}
      * and the caller ({@code GrantAuthorizationService}) fails closed - there is no
-     * legacy operation/item path left to fall back to.
+     * operation/item path left to fall back to.
      */
     @Test
     void missingInvocationYieldsEmptyVerdictWithoutTouchingLegacyOperationRecord() {
@@ -50,7 +50,7 @@ class GrantPrincipalPathResolverTest {
     }
 
     /**
-     * PLAN-0463 T1.3 → PLAN-0464 T2.2 (verify V1/V4): an active in-scope
+     * An active in-scope
      * invocation authorizes with no operation/item row at all, and a cross-user
      * invocation fails closed.
      */
@@ -111,7 +111,7 @@ class GrantPrincipalPathResolverTest {
                 toolCallId.toString(), "read_file"));
     }
 
-    // ── D-1865 / task-23: the chain is a scope + lineage check, not an identity check ──
+    // ── the chain is a scope + lineage check, not an identity check ──
     //
     // Before the fix every cross-principal case below threw IllegalArgumentException, which
     // ChatSubmissionService.bindOrValidateAgentSession masks as 403 AGENT_PRINCIPAL_MISSING and

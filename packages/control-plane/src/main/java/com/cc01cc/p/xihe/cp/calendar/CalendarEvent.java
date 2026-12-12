@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1650: one calendar occurrence, either a planned event or an actual occurrence.
+ * One calendar occurrence, either a planned event or an actual occurrence.
  *
  * <p>The three policy axes stay independent columns by design: availability answers "does this
  * block time", disturbance answers "how may this event interrupt", and agent questions answer
@@ -31,7 +31,7 @@ import java.util.UUID;
  * {@code confirmedByUserId}/{@code confirmedAt}, because only that source asserts human presence.</p>
  *
  * <p>This entity intentionally does not publish reminders or trigger automation. A stable
- * {@code occurrenceKey} is stored so task-1693 can deduplicate reminders and cancel/re-arm the
+ * {@code occurrenceKey} is stable so reminder deduplication can cancel and re-arm the
  * previous occurrence when this row is rescheduled or cancelled.</p>
  */
 @Entity
@@ -88,7 +88,7 @@ public class CalendarEvent {
     public static final String VISIBILITY_PRIVATE = "private";
     public static final String VISIBILITY_WORKSPACE = "workspace";
     /**
-     * task-2021 3b: a masked projection must not leak the real occurrence key. The placeholder is
+     * A masked projection must not leak the real occurrence key. The placeholder is
      * deliberately constant and carries no identifier, so it cannot be correlated back to a run
      * or a recurring schedule; the wire type stays a string.
      */
@@ -110,7 +110,7 @@ public class CalendarEvent {
     @Column(name = "workspace_id", columnDefinition = "uuid")
     private UUID workspaceId;
 
-    /** task-1856: the identity-bearing calendar this occurrence belongs to. */
+    /** The identity-bearing calendar this occurrence belongs to. */
     @Column(name = "calendar_id", nullable = false, columnDefinition = "uuid")
     private UUID calendarId;
 

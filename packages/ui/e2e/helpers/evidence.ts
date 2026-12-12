@@ -4,19 +4,18 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * PLAN-0659：把「真浏览器截图」落盘到 PLAN 的 `evidence/` 目录。
+ * 把「真浏览器截图」落盘到证据目录。
  *
- * 证据目录优先由 `XIHE_EVIDENCE_DIR` **显式注入**：A03 主检出与各 worktree 到 `plans/` 的
+ * 证据目录优先由 `XIHE_EVIDENCE_DIR` **显式注入**：主检出与各 worktree 到证据目录的
  * 相对深度不同（`packages/ui` 下一层数会变），写死相对路径在某个 checkout 里会静默落到
  * 错误位置或被当成「已取证」。
  *
- * 2026-11-05（Lead 批准的最小修法）：变量未注入时**不再让用例直接红**，而是回退到
- * `<repo>/.local/evidence/e2e-auto`（`.local/` 已在 `.gitignore:95` 忽略）并打一行 WARN。
- * 这条回退只决定**截图落点**，不改任何断言语义；mock 基线上那 4 条
- * `XIHE_EVIDENCE_DIR is not set` 的环境前置红由此消除。需要把证据放到 PLAN 目录时仍应显式注入。
+ * 变量未注入时回退到 `<repo>/.local/evidence/e2e-auto`（`.local/` 已在 `.gitignore:95` 忽略）
+ * 并打一行 WARN：用例不因环境缺省直接红，只有**截图落点**受影响，断言语义不变。
+ * 需要把证据归到某一批验证时仍应显式注入。
  *
  * 截图是**证据**不是视觉基线：不进 `toHaveScreenshot` 比对（平台/字体差异），路径记进
- * 测试注解 `evidence`，由 PLAN verify 逐张复核。
+ * 测试注解 `evidence`，供逐张复核。
  */
 
 /** 本文件位于 `<repo>/packages/ui/e2e/helpers/` ⇒ 上跳四级即仓库根。 */

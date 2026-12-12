@@ -46,7 +46,7 @@ public class TriggerFanoutService {
         this.batchSize = batchSize;
     }
 
-    /** Keeps legacy tests and the notification-only fixture constructible without the webhook slice. */
+    /** Constructs the service without the webhook slice (notification-only mode). */
     public TriggerFanoutService(TriggerEventStore events,
                                 TriggerDeliveryStore deliveries,
                                 PlatformTransactionManager transactionManager,

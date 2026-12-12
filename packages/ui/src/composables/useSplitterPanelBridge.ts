@@ -3,8 +3,8 @@ import { onBeforeUnmount, ref, watch, type Ref } from "vue";
 import { logger } from "../lib/logger";
 
 /**
- * PLAN-0753 T3: integration layer between reka's Splitter primitives and our
- * hand-rolled resize contracts (PLAN-0626 one-frame-behind fix, PLAN-0582
+ * Integration layer between reka's Splitter primitives and our
+ * hand-rolled resize contracts (one-frame-behind fix, persistence, keyboard
  * persistence, DEV-011 keyboard discipline). reka owns the flex layout and the
  * pointer drag; this bridge keeps OUR invariants on top of it:
  *
@@ -16,13 +16,13 @@ import { logger } from "../lib/logger";
  *   constraint-driven re-inits stay display-only (clamps must not write back);
  * - keyboard keys are routed by the consumer (verbatim parity with the old
  *   handlers) through a capture-phase listener on the SplitterGroup ancestor;
- *   preventDefault stops reka's percent-based internal resize (ruling ①);
+ *   preventDefault stops reka's percent-based internal resize;
  * - collapse()/expand() bridge navOpen/navYielded-style state machines without
  *   touching min constraints (collapse may go below minSize by design); they are
- *   gated on layoutReady **exactly like resizeToWidth** (task-147: reka's
+ *   gated on layoutReady **exactly like resizeToWidth** (reka's
  *   collapsePanel asserts on a layout it has not initialized yet) and replayed in
  *   order once the first @resize proves the layout exists;
- * - viewport changes re-issue resize(displayClamp(userWidth)) - ruling ③'s
+ * - viewport changes re-issue resize(displayClamp(userWidth)) - the viewport
  *   watcher - so a display clamp crossing never lands in the store.
  */
 export interface SplitterPanelBridgeOptions {
@@ -47,7 +47,7 @@ export interface SplitterPanelBridgeOptions {
     /** Live width bubble; its text is written imperatively during drags. */
     bubble?: Ref<HTMLElement | null>;
     /**
-     * task-94 (B): 面板在 reka 里的尺寸单位换算。默认 `px`（内部 group 曾用 px）。
+     * 面板在 reka 里的尺寸单位换算。默认 `px`。
      * 内层 group 现在用 **百分比**：组里只要有 px 面板且首次测量拿不到 groupSize，
      * reka 的 `convertPanelConstraintsToPercent` 就返回 null（`units.ts:29-38`）⇒ `layout`
      * 永远初始化不了 ⇒ 重渲染期 `isPanelCollapsed → getPanelSize` 断言。
@@ -110,7 +110,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
      * 里抛出未捕获错误（实测 fresh-review 布局切换即复现）。</p>
      *
      * <p>所以唯一真相是「首帧已到 + 当前面板实例声明可用」。面板实例在 `:ref` 替换后
-     * 会重新提供 `isLayoutReady`；没有提供时退回旧的 `layoutReady` 语义。</p>
+     * 会重新提供 `isLayoutReady`；没有提供时用 `layoutReady` 兜底。</p>
      */
     function canDrivePanel(): boolean {
         const panel = panelRef.value;
@@ -135,7 +135,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
      * <p>为什么必须有这道门：`SplitterPanel.resize()` 在 layout 还没初始化时走
      * `SplitterGroup.js:315-316` 的 `assert(panelSize != null)` **硬抛**（`utils/assert.js:5`），
      * 在 `:ref` 投递后的 nextTick 里调用它会变成一条未处理的 Promise rejection
-     * （task-51 实测 3 条）。**collapse()/expand() 是同一道门**（task-147）：`collapsePanel`
+     * **collapse()/expand() 是同一道门**：`collapsePanel`
      * 在 `SplitterGroup.js:383` 对同一个 `panelSize` 断言，而从 `AppLayout.vue` 的 watcher
      * 抛出去就是整页崩（那正是「pinned 右栏 + 会话列让位」的必经时序）。vendor 不提供
      * `isLayoutReady`，只在文档里写「resize(1-100)」（`docs/content/meta/SplitterPanel.md`）
@@ -145,8 +145,8 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
     /**
      * 就绪前积压的意图，**有序**（见 `enqueue` / `flushPendingIntents`）。
      *
-     * <p>task-147：这个槽原先只装宽度（`pendingWidth: number | null`，单槽后写覆盖）。
-     * collapse()/expand() 当时**没过这道门**，而它们在 layout 未初始化时调
+     * <p>这个槽必须装有序意图，不能只装宽度（`pendingWidth: number | null` 会被后写覆盖）。
+     * collapse()/expand() 也走这道门：它们在 layout 未初始化时调
      * `SplitterGroup.js:377-405` 的 `collapsePanel`，那里的
      * `assert(panelSize != null, 'Panel size not found')` 取的是 `layout[panelIndex]`
      * （`panelDataHelper`，同文件 `:488-500`）—— layout 还没初始化时它是 `undefined` ⇒
@@ -237,7 +237,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
     /**
      * 就绪前入队。
      *
-     * <p>**一条有序队列，不是 width / transition 两条队列**（task-147 的判据）：</p>
+     * <p>**一条有序队列，不是 width / transition 两条队列**：</p>
      * <ul>
      *   <li><b>跨类别的顺序是语义，不是实现细节。</b> `AppLayout.vue` 在展开时先
      *       `expand()` 再 `resizeToWidth(effectiveNavWidth)`——reka 的 `expandPanel` 会
@@ -299,7 +299,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
         markLayoutReady();
         if (!draggingActive) return;
         // reka 的 @resize 就是它自己对这一帧的最终值（px 组=像素、% 组=百分比，都已过约束夹取），
-        // 因此 release 沿用它即可 —— 不再回读 getSize()。BL-562 的根因就在这里：
+        // 因此 release 沿用它即可 —— 不回读 getSize()。根因就在这里：
         // getSize() 会 assert(layout[panelIndex] != null)，而 reka 的 "drag 结束" 事件可以在
         // 「group 还没量到几何 / 布局尚未重算」的窗口里到达（实测：在 handle 命中区内按下即抬起、
         // 一次 resize 都没有，也会走 dragging(true) → dragging(false)），此时 layout 里没有该面板，
@@ -356,7 +356,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
      * 三个命令式入口的返回值统一是「这一笔**此刻**是否已经落到 reka」：
      * `true` = 已生效；`false` = 已排队（等首帧 @resize 后按序重放）。
      *
-     * <p>为什么不返回 void：task-147 之前调用方（`AppLayout.vue` 的 watch）在未就绪时
+     * <p>为什么不返回 void：调用方（`AppLayout.vue` 的 watch）在未就绪时
      * 什么也拿不到，于是「调过了」被当成「做完了」。排队不等于吞掉——它必须有 flush 时机
      * （首帧 @resize），且调用方要能分辨两者；`pendingCount` / `layoutReady` 提供同一事实的
      * 响应式投影。</p>
@@ -378,7 +378,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
     }
 
     /**
-     * 折叠：与 `resizeToWidth` **同口径** gate `layoutReady`（task-147）。
+     * 折叠：与 `resizeToWidth` **同口径** gate `layoutReady`。
      *
      * <p>为什么不能「就绪前先调，崩了再说」：未初始化时 reka 的 `collapsePanel` 走
      * `assert(panelSize != null)`，在 watcher 里抛出的错误会冒到 Vue 的错误处理，

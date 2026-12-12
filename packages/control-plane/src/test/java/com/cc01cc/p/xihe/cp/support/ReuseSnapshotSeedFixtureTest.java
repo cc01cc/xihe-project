@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-11 R-D 夹具（Lead 硬条件②）：证明复用桶的**类库**也带启动期写入——不是靠"测试碰巧绿"。
+ * 复用桶夹具：证明复用桶的**类库**也带启动期写入——不是靠"测试碰巧绿"。
  *
  * <p>启动期写入来自 {@code config/DataSeeder}（{@code CommandLineRunner}）：admin 用户、
  * InstanceOwnership 指针、SUPER_ADMIN 实例绑定。它们只写默认库；R-D 用「默认库快照 + 类库从快照克隆」

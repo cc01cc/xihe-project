@@ -8,21 +8,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1164: the drive-root defect and the coupling that blocks the obvious fix.
+ * The drive-root coupling that blocks the obvious fix.
  *
- * <p><b>Defect (open, product-level):</b> {@link PathKey#lexical(String)} collapses {@code C:\}
+ * <p><b>Defect (open, product-level):</b> {@link PathKey#lexical(String)} collapses {@code <letter>:\}
  * to {@code c:}. The Runtime rejects that form — {@code PathBuf::from("c:").is_absolute()} is false
- * on Windows — with {@code 400 INVALID_REQUEST "hostPath must be an absolute path"}, and CP maps
- * it to {@code 502 RUNTIME_UNAVAILABLE}. Evidence and the full matrix:
- * {@code internal/A03-xihe/evidence/2026-11-26-cp-pathkey-drive-root/}.</p>
+ * it to {@code 502 RUNTIME_UNAVAILABLE}. The matrix below states the whole defect.</p>
  *
  * <p><b>Why {@code lexical()} cannot be changed in isolation:</b> the canonical form carries an
  * implicit invariant — <i>it never ends in a separator</i> — and four call sites derive relative
  * paths from it with {@code candidate.substring(root.length() + 1)}
  * ({@link FsResourceKeys#declarationKey}, {@code WorkspaceController.workspaceRelativeRootPath},
  * {@code WorkspaceService.auditRootPath}, {@code LegacySliceBoundary}). Changing a drive root to
- * {@code c:/} makes that {@code + 1} eat the first character of the first real segment, so
- * {@code C:\ws\a.txt} and {@code C:\xs\a.txt} both derive {@code fs:<ws>/s/a.txt} — two different
+ * {@code <letter>:/} makes that {@code + 1} eat the first character of the first real segment, so
+ * {@code <letter>:\ws\a.txt} and {@code <letter>:\xs\a.txt} both derive {@code fs:<ws>/s/a.txt} — two different
  * directories colliding into one authorization key. The tests below pin the <b>contract the
  * callers depend on</b> (correct, distinct relative derivation) rather than the current canonical
  * spelling, so they stay green under the correct fix and go red under the partial one.</p>
@@ -46,7 +44,7 @@ class PathKeyDriveRootCouplingTest {
     }
 
     /**
-     * task-1164 requirement 3: the fix is an OUTBOUND adapter, so the invariant itself must not
+     * Requirement 3: the fix is an OUTBOUND adapter, so the invariant itself must not
      * move. If {@code lexical()} starts emitting a trailing separator for drive roots, the four
      * {@code substring(root.length() + 1)} derivations above shift by one character and the
      * authorization keys collide — this test is what catches that.
@@ -118,7 +116,7 @@ class PathKeyDriveRootCouplingTest {
     }
 
     /**
-     * D-1556 cross-atom-family shape matrix, current behaviour. A normaliser change must keep
+     * Cross-atom-family shape matrix, current behaviour. A normaliser change must keep
      * every one of these rows, not only the path family.
      */
     @Test

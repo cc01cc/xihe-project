@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,13 +12,13 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0384-mxc-unavailable");
 
 /**
- * PLAN-0384 V4 / T3.2: the MXC-unavailable branch must be exercised against the REAL backend.
+ * The MXC-unavailable branch must be exercised against the REAL backend.
  *
  * This spec requires a host stack booted with MXC unavailable, e.g.
  *   $env:XIHE_MXC_EXECUTABLE='C:\nonexistent\wxc-exec.exe'
  *   node scripts/e2e-host.mjs --persistent --llm-mode=mock
  *   $env:XIHE_E2E_EXTERNAL_SERVER='1'; node scripts/e2e-host.mjs --llm-mode=mock \
- *     e2e/real/plan0384-mxc-unavailable.spec.ts
+ *     e2e/real/<本文件>
  */
 test.describe("@host PLAN-0384 MXC unavailable branch", () => {
     test.describe.configure({ mode: "serial" });
@@ -29,7 +29,7 @@ test.describe("@host PLAN-0384 MXC unavailable branch", () => {
         hostRoot = "",
         targetDir = "",
         pageErrors: string[] = [],
-        // PLAN-0384 V4 covers the MXC-*unavailable* branch only. Probe the real
+        // This spec covers the MXC-*unavailable* branch only. Probe the real
         // backend and skip on hosts where windows-mxc is actually usable — the
         // premise ("available=false + reason") cannot hold there.
         mxcAvailable = false;
@@ -157,7 +157,7 @@ test.describe("@host PLAN-0384 MXC unavailable branch", () => {
         );
         seedPage(page);
         await page.goto(`/workbench/${seedWs}`);
-        // task-1023：区头 `+` 一步直达创建弹窗（不再经过菜单）。
+        // 区头 `+` 一步直达创建弹窗（不再经过菜单）。
         await page.getByTestId("sidebar-new-workspace").click();
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible();
 
@@ -166,7 +166,7 @@ test.describe("@host PLAN-0384 MXC unavailable branch", () => {
         await page.locator('[data-testid="workspace-source-read"]').click();
         await page.locator('[data-testid="workspace-source-use"]').click();
 
-        // V2/V4: the MXC card is disabled and carries the real reason; the switch guidance is shown.
+        // The MXC card is disabled and carries the real reason; the switch guidance is shown.
         const mxcCard = page.locator('[data-testid="workspace-execution-mode-mxc"]');
         await expect(mxcCard).toBeDisabled({ timeout: LONG_TIMEOUT_MS });
         await expect(page.locator('[data-testid="workspace-execution-mxc-status"]')).toContainText(

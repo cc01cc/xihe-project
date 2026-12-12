@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0349 broker unit tests: TTL policy, cache hits, single-flight merge and
+ * * Broker unit tests: TTL policy, cache hits, single-flight merge and
  * failure propagation, and the revocation-epoch guard. Uses a manual clock so
  * expiry is exercised without sleeping (project-wide no-sleep rule).
  */

@@ -255,8 +255,8 @@ public class ToolFaceService {
      *
      * <p>The {@code WorkspaceRole.canManage(role)} check is a <b>retained role judgement</b>: the
      * face is OWNER-only, while the atom's default set also includes WS_EDITOR, so replacing the
-     * role check with the atom would widen the face — a pending ruling. Only the old instance
-     * bypass is migrated, and it is evaluated at <b>instance scope</b> so a workspace-scoped row
+     * role check with the atom would widen the face, so the role check stays. Only the instance
+     * bypass is evaluated at <b>instance scope</b> so a workspace-scoped row
      * (WS_OWNER/WS_EDITOR) cannot silently become the bypass. ADMIN/SUPER_ADMIN hold the atom at
      * instance scope, so the instance cell is unchanged; the 403 message/shape stays the same.</p>
      */

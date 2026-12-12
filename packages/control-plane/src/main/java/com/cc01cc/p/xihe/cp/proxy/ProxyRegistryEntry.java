@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * D-2004 §2: one approved proxy in the instance registry.
+ * One approved proxy in the instance registry.
  *
  * <p>The row stores a credential <b>reference</b>, never a value. There is deliberately no
  * username/password column and no resolved-IP column: proxy authentication goes through the

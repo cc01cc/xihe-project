@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import java.util.UUID;
 
 /**
- * task-1913: one server-derived ask routed to the decision guard.
+ * One server-derived ask routed to the decision guard.
  *
  * <p>Every field is derived by the producing side — the represented user is never a
  * client-supplied value. The record is shared by the trigger executor (producer) and the chat

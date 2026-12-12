@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Page, type Response } from "@playwright/test";
@@ -424,7 +424,7 @@ test.describe("@host PLAN-0509 Run trace browser acceptance", () => {
         expect(run.status, "the real provider completed this no-tool Run").toBe("succeeded");
 
         const runSelect = page.getByTestId("monitor-trace-run-select");
-        // BL-547（task-175）：运行追踪选择器是 reka Select（无原生 option 元素）；
+        // 运行追踪选择器是 reka Select（无原生 option 元素）；
         // 选项文本 = "{短 id} · {label}" —— 用短 id 等选项出现并点击（覆盖原 attached 轮询）。
         await chooseRekaOption(page, runSelect, new RegExp(runId.slice(0, 8)), LONG_TIMEOUT_MS);
         await expect

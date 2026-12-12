@@ -18,7 +18,7 @@ public class RequestQueue {
     private static final Logger logger = LoggerFactory.getLogger(RequestQueue.class);
     private static final int MAX_SIZE = 100;
     /**
-     * task-134 A2: parked requests live this long. Reconciliation reads the same constant, because
+     * Parked requests live this long. Reconciliation reads the same constant, because
      * TTL expiry has exactly one owner — the periodic reconciler — so the two sides cannot drift.
      *
      * <p>Shared contract: {@code ChatRunReconciliationService} derives its takeover window from this
@@ -28,7 +28,7 @@ public class RequestQueue {
     public static final long TTL_SECONDS = 60;
 
     private final ConcurrentLinkedQueue<QueuedRequest> queue = new ConcurrentLinkedQueue<>();
-    /** task-136: the TTL is 60 s of wall clock, so expiry can only be tested with an injected clock. */
+    /** The TTL is 60 s of wall clock, so expiry can only be tested with an injected clock. */
     private final Clock clock;
 
     public RequestQueue() {
@@ -60,7 +60,7 @@ public class RequestQueue {
                 workspaceId, requestId, runId, Map.of());
     }
 
-    /** PLAN-0308 T1.9：per-call 超时（已校验）随排队请求保留，投递时不丢。 */
+    /** per-call 超时（已校验）随排队请求保留，投递时不丢。 */
     public boolean enqueue(String sessionId, String content, String provider, String model,
                            String toolMode, List<AttachmentInfo> attachments, String userId,
                            String workspaceId, String requestId, String runId,
@@ -78,18 +78,18 @@ public class RequestQueue {
     }
 
     /**
-     * task-132: the consumer reports whether it actually handed the request to the transport.
+     * The consumer reports whether it actually handed the request to the transport.
      *
-     * <p>Without this, "no exception" was indistinguishable from "delivered": a consumer that
-     * refused a request (e.g. the drain guard deciding the run is already active) still counted as
-     * a delivery, so the drain line said N things were sent while N were dropped (the field is
-     * {@code delivered} since task-136 split the counters).</p>
+     * <p>Without this, "no exception" is indistinguishable from "delivered": a consumer that
+     * refused a request (e.g. the drain guard deciding the run is already active) would still count
+     * as a delivery, so the drain line would say N things were sent while N were dropped.</p>
+     *
      */
     @FunctionalInterface
     public interface Deliverer {
 
         /**
-         * task-136: {@code true} means the request was <b>handed to</b> {@code execAsync}
+         * {@code true} means the request was <b>handed to</b> {@code execAsync}
          * (fire-and-forget) — it does <b>not</b> mean end-to-end delivery. The transport, the agent
          * and the run's terminal state are all downstream of this call: a real failure is expressed
          * by {@code chat_runs.status}/{@code error_code} plus {@code chat_run_history}, never by this
@@ -106,9 +106,9 @@ public class RequestQueue {
     }
 
     public int drain(Deliverer sender, Consumer<QueuedRequest> onDropped) {
-        // task-136: three mutually exclusive outcomes, so the three log fields can be read side by
-        // side (they sum to the number of entries the scan touched). Before this, "dropped"
-        // included expiries while "expiredCount" was printed next to it as if they were siblings.
+        // Three mutually exclusive outcomes, so the three log fields can be read side by
+        // side: they sum to the number of entries the scan touched, and no entry is
+        // counted twice.
         int delivered = 0;
         int dropped = 0;
         int expired = 0;
@@ -119,7 +119,7 @@ public class RequestQueue {
             }
 
             if (Instant.now(clock).getEpochSecond() - req.createdAt().getEpochSecond() > TTL_SECONDS) {
-                // task-134 A2 (constraint 1): TTL expiry has ONE owner — the periodic reconciler,
+                // TTL expiry has ONE owner — the periodic reconciler,
                 // which is the only observer that is guaranteed to run (the drain only fires on a
                 // down→up edge and does not run at all for a wedged request). Emitting a terminal
                 // here would race the reconciler for the same run and make the user-visible code

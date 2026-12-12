@@ -5,7 +5,7 @@ import { expect, test } from "./helpers/mock-test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-33（用户截图报障）：组织树层级缩进的**文字起点**判据。
+ * 组织树层级缩进的**文字起点**判据（用户截图报障）。
  *
  * <p>为什么这条断言必须放在真浏览器、不能放进 jsdom 单测：</p>
  * <ul>
@@ -105,7 +105,7 @@ async function readRow(page: Page, key: string): Promise<RowReading> {
         const label = document.querySelector(`[data-testid="org-tree-label-${rowKey}"]`);
         if (!(label instanceof HTMLElement)) throw new Error(`缺少行 ${rowKey}`);
         const box = label.getBoundingClientRect();
-        // 只量**文字节点**的起点：task-135 起 label 内还有绝对定位的引导线 span，
+        // 只量**文字节点**的起点：label 内还有绝对定位的引导线 span，
         // selectNodeContents(label) 会把它们的矩形并进 union，文字起点被引导线拉回左边（实测差 12 而非 24）。
         const textNode = Array.from(label.childNodes).find(
             (node) =>
@@ -141,7 +141,7 @@ async function readRow(page: Page, key: string): Promise<RowReading> {
  * 排查会被引向产品代码。正因如此，本 spec **不经过那条兜底**：只种 localStorage 让请求真的打到
  * dev mock server（`preview/mock/api-server.ts` 有 `/org-units` 真数据），数据面由它负责。</p>
  *
- * <p><b>与夹具口径无关</b>：即便将来 `task-64` 把兜底改成"404 + 明确 body"（保留 `permissive`
+ * <p><b>与夹具口径无关</b>：即便将来兜底改成"404 + 明确 body"（保留 `permissive`
  * 开关），本 spec 也不会受影响 —— 它压根不注册那条 blanket。若某天确实需要 `setupMockAuth`
  * （例如要会话投影夹具），**必须在本 spec 之后再给 `/org-units` 注册自己的 route**：
  * Playwright 的 route 是 **LIFO**（后注册的优先匹配），顺序写反就会被 `200 {}` 吃掉。</p>
@@ -213,7 +213,7 @@ test.describe("task-33 组织树层级缩进（真浏览器）", () => {
         const depth1 = await readRow(page, "ou-analytics");
         const depth2 = await readRow(page, "ou-storage");
 
-        // ① task-922 B / task-1410 后缩进挂在**整行**（TreeItem 的 paddingLeft），
+        // ① 缩进挂在**整行**（TreeItem 的 paddingLeft），
         //    label 的盒左缘因此跟着每层 +24。判据随之改成「盒左缘按同一步长递进」；
         //    文字起点的 24 步长仍是主判据（②）。
         expect([depth0.boxLeft, depth1.boxLeft, depth2.boxLeft]).toEqual([
@@ -222,18 +222,18 @@ test.describe("task-33 组织树层级缩进（真浏览器）", () => {
             depth0.boxLeft + 48,
         ]);
         // ② 文字起点：基准 8 + 深度 × 24（见 OrgUnitTreePanel 的 INDENT_BASE / INDENT_STEP）。
-        //    task-135 把步长 16 → 24：真数据只有 2 个 org 单元（默认组织 + task42probe，深度 0/1），
+        // 步长 16 → 24：真数据只有 2 个 org 单元（默认组织 + 探针组织，深度 0/1），
         //    一档 16px 在 px-2 行容器 + 固定 28px chevron 列的稀释下肉眼几乎看不出缩进，卡面判据是 ≥20。
         expect(depth1.textLeft - depth0.textLeft).toBe(24);
         expect(depth2.textLeft - depth1.textLeft).toBe(24);
-        // ③ task-922 B 后缩进挂在整行（label 的祖先），label 自身 padding = 0；
+        // ③ 缩进挂在整行（label 的祖先），label 自身 padding = 0；
         //    缩进的绝对位置由 ①（盒左缘）与 ②（文字起点）承担，不再从 label padding 读取。
         expect([depth0.paddingLeft, depth1.paddingLeft, depth2.paddingLeft]).toEqual([
             "0px",
             "0px",
             "0px",
         ]);
-        // ④ task-922 B 后缩进改挂在整行，原先绝对定位的 1px 引导线 span 已随实现删除。
+        // ④ 缩进挂在整行，没有绝对定位的 1px 引导线 span。
         //    这里正面钉住「没有引导线」，避免有人复活第二条视觉缩进通道。
         expect([depth0.guideCount, depth1.guideCount, depth2.guideCount]).toEqual([0, 0, 0]);
     });

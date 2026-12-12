@@ -1,5 +1,5 @@
 // 主栏页签行上限与溢出策略。
-// task-1738 起主栏页签按会话隔离：打开多个会话不再累积成 workspace-global 页签。
+// 主栏页签按会话隔离：打开多个会话不再累积成 workspace-global 页签。
 // 溢出态必须在同一会话内构造，本文件用「合法面板 + 会话主区迁移夹具」把主栏铺满，
 // 再通过行尾「+」创建一个空白页签制造第 9 个页签。
 // 判据保持不变：
@@ -33,7 +33,7 @@ function mainRow(page: Page) {
 }
 
 /**
- * task-1868 key format, mirrored here instead of importing `useTabWorkspaceView`:
+ * Key format mirrored here instead of importing `useTabWorkspaceView`:
  * that module imports the auth store, whose module graph reaches the router and
  * `createWebHistory()` at collection time (no `location` in the Playwright worker).
  * The storage key is the contract under test, so a literal mirror is intentional.
@@ -83,7 +83,7 @@ async function boot(page: Page): Promise<void> {
     });
 }
 
-/** 迁移夹具：把合法的会话主区页签写进 task-1868 的 browser-tab-private 存储。 */
+/**迁移夹具：把合法的会话主区页签写进 browser-tab-private 存储。 */
 async function seedSessionMainTabs(page: Page, ids: readonly string[]): Promise<void> {
     const key = tabWorkspaceViewKey("user-1", WORKSPACE_ID);
     await page.addInitScript(

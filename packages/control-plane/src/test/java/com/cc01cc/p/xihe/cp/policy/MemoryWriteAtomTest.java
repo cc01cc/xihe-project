@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-345 (user ruling 2026-11-06): two memory atoms.
+ * Two memory atoms.
  *
  * <ul>
  *   <li>{@code MEMORY_WRITE} = write <b>any</b> subject: SUPER_ADMIN + workspace administrators
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       ADMIN and every WS_* role; an <b>agent-forbidden</b> atom (human ownership capability).</li>
  * </ul>
  *
- * <p>The database half of the parity contract (scripts/V129 rows == these seeds) is asserted by
+ * <p>The database half of the parity contract (the seeded rows equal these seeds) is asserted by
  * {@code DefaultSetMigrationParityTest} / {@code AgentPrincipalScopeMigrationTest}; this class is the
  * cheap code-side check.</p>
  */
@@ -77,7 +77,7 @@ class MemoryWriteAtomTest {
             assertTrue(atomsOf(role).contains(MEMORY_WRITE_SELF),
                     role + " must be able to write memory of the principals it owns");
         }
-        // BL-349 (P0): WS_* roles are bindable to agent principals, so they may not carry the
+        // WS_* roles are bindable to agent principals, so they may not carry the
         // agent-forbidden self atom — that combination made every agent workspace binding 403.
         for (String role : List.of(SystemGrantPresetCatalog.WS_OWNER, SystemGrantPresetCatalog.WS_EDITOR,
                 SystemGrantPresetCatalog.WS_VIEWER)) {

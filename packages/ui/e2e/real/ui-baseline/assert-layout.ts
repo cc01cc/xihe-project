@@ -51,7 +51,7 @@ export function assertLayoutGate(ctx: BaselineViewportContext): void {
 
 export function assertChrome(ctx: BaselineViewportContext): void {
     const { layout, tag, testInfo } = ctx;
-    // ① 顶带层数与顶带高度（A1 修正口径：真机三档 3 条 / 96px，排除 settings-summary 后 2 条 / 64px、
+    // ① 顶带层数与顶带高度（修正口径：真机三档 3 条 / 96px，排除 settings-summary 后 2 条 / 64px、
     //    contentTop=97；断言常量取上限 ≤3 条，见文件头常量注释）
     expect
         .soft(
@@ -66,11 +66,11 @@ export function assertChrome(ctx: BaselineViewportContext): void {
         )
         .toBeLessThanOrEqual(CHROME_MAX_CONTENT_TOP);
 
-    // ①A2（doc:34；task-120 改口径）：带层扫描必须覆盖到会话容器底边 —— **raw 段覆盖和**（含 ≤4px
+    // ①带层扫描（doc:34）：必须覆盖到会话容器底边 —— **raw 段覆盖和**（含 ≤4px
     //    碎片）与 chromeHeight 之差 ≤1px。旧口径只累加 >4px 的带：1440 的导航带被 28px 行内项切成
-    //    2/28/2，两侧各 2px 碎片被丢 ⇒ Σ带高 120 vs chromeHeight 124（task-117 **历史读数**，该带已由
-    //    task-118 移除，现 chromeHeight=64），红的是量测口径不是产品缺口
-    //    （task-117 归因）。碎片单列 chromeSlivers；Σ(>4px) 仅保留为诊断读数，不再参与判据。
+    //    2/28/2，两侧各 2px 碎片被丢 ⇒ Σ带高 120 vs chromeHeight 124
+    //    （现 chromeHeight=64），红的是量测口径不是产品缺口。
+    //    碎片单列 chromeSlivers；Σ(>4px) 仅保留为诊断读数，不再参与判据。
     const chromeBandSum = layout.chromeBands.reduce((sum, band) => sum + band.h, 0);
     const bandScanGap = Math.max(0, layout.chromeHeight - layout.chromeCoverage);
     expect
@@ -80,7 +80,7 @@ export function assertChrome(ctx: BaselineViewportContext): void {
         )
         .toBeLessThanOrEqual(BAND_SCAN_TOLERANCE_PX);
 
-    // ① 首带必须是常驻 chrome 带（task-98 ② 的会话页口径由 task-118 改写）：会话页没有工作区级
+    // ① 首带必须是常驻 chrome 带：会话页没有工作区级
     //    导航带，首带 = 容器页签行；带名集合随断点变化 ⇒ 只钉首带，不硬编码整条带名序列。
     expect
         .soft(
@@ -89,7 +89,7 @@ export function assertChrome(ctx: BaselineViewportContext): void {
         )
         .toBe(FIRST_CHROME_BAND_KEY);
 
-    // ① 运行态横幅只记账、不判红，但不得压缩 composer 可视高度（task-98 ①）
+    // ① 运行态横幅只记账、不判红，但不得压缩 composer 可视高度
     if (layout.chromeNotice > 0) {
         testInfo.annotations.push({
             type: "sse-notice",
@@ -111,7 +111,7 @@ export function assertChrome(ctx: BaselineViewportContext): void {
 
 export async function assertComposer(ctx: BaselineViewportContext): Promise<void> {
     const { page, layout, tag, vp } = ctx;
-    // ② composer 块高 / 视口高（A3；task-9 后现状 12.33%@1920×1080 / 14.80%@1440×900，绑定档是 900）
+    // ② composer 块高 / 视口高（12.33%@1920×1080 / 14.80%@1440×900，绑定档是 900）
     const composerRatio = layout.composer ? layout.composer.h / layout.viewport.h : Number.NaN;
     expect
         .soft(
@@ -125,7 +125,7 @@ export async function assertComposer(ctx: BaselineViewportContext): Promise<void
     //    所以 doc:44 真正要守的东西拆成两层，任意一层漂移都会红（不是把阈值抹掉）：
     //      a) composer 根（data-testid=chat-composer）背景 alpha 必须 = 1 —— 块本身不透，消息列表不会从 composer 下方透出；
     //      b) 内层 tint 必须是 --muted 的 30%（bg-muted/30）—— 对齐 DSD-1462 方案包，改成 /10、/60 或换 token 都算偏离设计。
-    //    现状 InputArea.vue:1985 的 bg-muted/30 与根 bg-background 都在；行号历史 :1883 → :1970 → :1985（定位不稳按类名 bg-muted/30 grep）。
+    //    现状 InputArea.vue:1985 的 bg-muted/30 与根 bg-background 都在（定位不稳按类名 bg-muted/30 grep）。
     const composerBgs = await page
         .evaluate(() => {
             const root = document.querySelector('[data-testid="chat-composer"]');
@@ -189,7 +189,7 @@ export async function assertComposer(ctx: BaselineViewportContext): Promise<void
             .toBeNull();
     }
 
-    // ③b 死区平衡（B3-②，**task-67 r5 口径**，Lead 2026-11-20 00:46 裁定）：
+    // ③b 死区平衡（B3-②）：
     // 旧口径「1920 展开态右死区 ≤40px」在 896 定宽下数学不可达（最小 130.81），已废；
     // 现在只判「右死区 ≈ (主列宽 − 内盒宽) / 2」⇒ 左右余量相等。居中本身由 ③a 判，
     // 这条判的是「余量没有全堆在右边 / 没有贴左」。三档视口都判，不再依赖「1920 必须展开右栏」。

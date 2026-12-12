@@ -14,13 +14,13 @@ import { mockRunsFor } from "./run-registry";
  * 没有逐项二分出"缺哪一条就必然不发"（每次实验约 40 s，成本高于收益）；四条备齐是本夹具的
  * 契约，不是对产品发送路径各段必要性的断言。</p>
  *
- * 1. 会话投影要带 provider 绑定（`ChatPanel.guardProviderBinding`，BL-270）—— 用
+ * 1. 会话投影要带 provider 绑定（`ChatPanel.guardProviderBinding`）—— 用
  *    `sendableSession()` 让它自带，不靠 bind-defaults 回带后的重放；
  * 2. `POST /api/v1/chat` 要回一个**已知** runId 的 202（否则 SSE 侧对不上 run）；
  * 3. 会话参与者投影要在（`GET /sessions/{id}/participants`）；
  * 4. context event stream 要在（对话流的推送面）。
  *
- * <p>判据见 `e2e/mock/task590-sendable-fixture.spec.ts`：装它 ⇒ 1 条 `POST /chat` + 气泡 +1 +
+ * <p>判据见同目录的 sendable 夹具 spec：装它 ⇒ 1 条 `POST /chat` + 气泡 +1 +
  * 输入框清空且 **0 条** bind-defaults；不装 ⇒ 0 条 `POST /chat`。</p>
  */
 export async function setupMockSendable(
@@ -33,7 +33,7 @@ export async function setupMockSendable(
     // 注册在 setupMockAuth 之后：Playwright 后注册的路由优先。
     await page.route("**/api/v1/chat", async (route) => {
         const body = route.request().postDataJSON() as { sessionId?: string } | null;
-        // task-149 B：与 `setupMockAuth` 的默认桩**共用同一张登记表**（`mockRunsFor` 按 page 身份隔离），
+        // 与 `setupMockAuth` 的默认桩**共用同一张登记表**（`mockRunsFor` 按 page 身份隔离），
         // 否则这里造出来的 run 在 `GET /chat/runs/{id}` 上是 404 —— 那是「两份清单漂移」，不是产品问题。
         mockRunsFor(page).record({ runId, sessionId: body?.sessionId ?? sessionId });
         await route.fulfill({

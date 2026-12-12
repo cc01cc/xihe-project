@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * D-2034: the single CP resolver for the host's static HTTP(S) proxy environment.
+ * The single CP resolver for the host's static HTTP(S) proxy environment.
  *
  * <p>This class is the only place in CP that reads {@code HTTP_PROXY}, {@code HTTPS_PROXY} or
  * {@code NO_PROXY}. Every egress that supports the MVP mode passes through it; callers never

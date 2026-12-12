@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1912: the value object of one applied guard-surface advice.
+ * The value object of one applied guard-surface advice.
  *
  * <p>It is the trigger slice's own type (not a chat type) because the executor that produces it
  * lives in {@code cp.trigger}: the apply path is a trigger action outcome, and the chat side only

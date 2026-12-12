@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { createHash } from "node:crypto";
@@ -22,7 +22,7 @@ const SHARED_PASSWORD =
 test.describe.configure({ mode: "serial" });
 
 /**
- * PLAN-0492 T3.1/T3.2 host lane — real UI → CP → Agent chain:
+ * Host lane — real UI → CP → Agent chain:
  *
  * 1. Save `agent-runtime.runMaxTokens=1` through the real settings UI (user
  *    layer; the key is user/workspace writable per decision #19).
@@ -86,8 +86,8 @@ test.describe("@host PLAN-0492 run-budget exhaustion", () => {
         const [saveResponse] = await Promise.all([
             page.waitForResponse(
                 (response) =>
-                    // Not the retired template keys: this asserts the unrelated `runMaxTokens`
-                    // agent-config scalar save (task-1914 only retired `presets`/`templates`).
+                    // Not the template keys: this asserts the unrelated `runMaxTokens`
+                    // agent-config scalar save.
                     response.url().includes("/api/v1/config/user/agent-config") &&
                     response.request().method() === "PUT",
             ),

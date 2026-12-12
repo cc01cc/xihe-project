@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1736: proves the transport connects to the validated address, not to a
+ * * Proves the transport connects to the validated address, not to a
  * second DNS answer, while keeping the original host for SNI and certificate
  * verification.
  */

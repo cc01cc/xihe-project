@@ -4,9 +4,9 @@ import flatI18nKeys from "virtual:xihe-i18n-keys";
 import { i18nFixtureBacklog } from "./i18nFixtureBacklog";
 
 /**
- * task-93/task-105 · 兜底断言：**渲染结果里不许出现裸 i18n 键**。
+ * 兜底断言：**渲染结果里不许出现裸 i18n 键**。
  *
- * <p>为什么需要它：`i18n-scan` 是**静态**门，只看源码字面量；而 task-87 的事故是**测试夹具**只写了
+ * <p>为什么需要它：`i18n-scan` 是**静态**门，只看源码字面量；而事故形态是**测试夹具**只写了
  * 一半 `messages`，组件 `t(labelKey)` 取不到值 ⇒ vue-i18n 原样返回键名，页面上出现
  * `settings.ia.resourceSkills`，**测试照样绿**。静态门结构上看不见夹具（`*.spec.ts` 在扫描范围外），
  * 但测试跑起来时裸键就在 DOM 里 —— 这条断言就是那一刻的探针。</p>

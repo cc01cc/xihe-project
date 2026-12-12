@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.llm;
 import java.io.IOException;
 
 /**
- * Signal that one attempt is retryable under the three-condition gate (task-1233).
+ * Signal that one attempt is retryable under the three-condition gate.
  *
  * <p>Deliberately not an {@link IOException}: only exceptions of this exact type are retried
  * (see the {@code RetryConfig.retryOnException} predicate), so a mid-stream {@code IOException}

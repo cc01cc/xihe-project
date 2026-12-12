@@ -5,7 +5,7 @@
  * `setupMockSessions` 对 `/sessions/{id}/{未知后缀}` 回 404 —— 聊天列一挂载就会请求
  * `derived-state` / `follow-ups` / `commands` / `participants` 四类投影，
  * 不桩就是真 404 + 「Failed to load …」console error。那是**夹具缺口**，不是产品缺陷；
- * 一旦把 "0 console error" 当门禁，它会伪装成产品回归（PLAN-0660 T5.6 实测）。
+ * 一旦把 "0 console error" 当门禁，它会伪装成产品回归。
  *
  * 形状来源（**不手写"应该有"的字段**）：2026-11-05 对 stack-1 真实 CP 逐个拉取记录，
  * 原始响应留档见 `.local/evidence/bl-318-mock-gate.md` §附录：
@@ -258,7 +258,7 @@ export async function stubSessionProjectionsForAllSessions(
     });
     // the isolation card is mounted in the same context panel. Keep a
     // per-session in-memory projection so PATCH read-back is truthful, while the
-    // neutral default remains the pre-D-1982 `workspace` grant.
+    // neutral default is the `workspace` grant.
     const isolationModes = new Map<string, "scoped" | "workspace">();
     await page.route("**/api/v1/sessions/*/isolation", async (route) => {
         const sessionId =
@@ -290,7 +290,7 @@ export async function stubSessionProjectionsForAllSessions(
 /**
  * 外部字体请求的失败信号：`src/styles/main.css` 用 `@import` 拉 Google Fonts，离线/受限网络下
  * 浏览器会报 `net::ERR_CONNECTION_CLOSED`。既有的 "0 console error" 用法也用同一条放行
- * （`e2e/real/plan-0508-transport-telemetry.spec.ts:105`、`e2e/real/run-trace.spec.ts:348`）。
+ * （`e2e/real/transport-telemetry.spec.ts:105`、`e2e/real/run-trace.spec.ts:348`）。
  * 它是**环境**信号，与本 lane 的判据无关；放行只针对这一个来源。
  */
 export const FONT_ORIGIN_FAILURE = /fonts\.(googleapis|gstatic)\.com/;

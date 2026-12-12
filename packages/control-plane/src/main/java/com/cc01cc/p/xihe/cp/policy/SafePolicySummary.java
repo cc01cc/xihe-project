@@ -12,7 +12,7 @@ import java.util.Set;
 
 /**
  * Safe policy verdict snapshot stored with an MCP invocation or spawn approval:
- * "why was this call allowed / blocked" without persisting raw inputs.
+ * "why is this call allowed or blocked" without persisting raw inputs.
  *
  * <p>The stored shape is exactly {@link #POLICY_KEYS} — camelCase keys, lower-case enum words,
  * nullable {@code matchedRule} / {@code mode} / {@code allowedBy}. It never carries arguments,

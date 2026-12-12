@@ -5,7 +5,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { findLeaks, summarizeLeaks } from "../../src/lib/copyLeakPatterns";
 
 /**
- * PLAN-0772 M2 / task-228：资源**详情单页**（`/resources/<id>/:pk?layer=<LAYER>`）。
+ * 资源**详情单页**（`/resources/<id>/:pk?layer=<LAYER>`）。
  *
  * <p>为什么这必须是浏览器证据（单测替代不了）：</p>
  * <ul>
@@ -245,7 +245,7 @@ test.describe("PLAN-0772 task-228: 资源详情单页", () => {
     /*
      * 原本这里有一条「agents 的 ?layer=WORKSPACE 能进」的详情页用例。
      * 资源区的智能体页（含详情深链）已摘除 ⇒ 该页不存在，用例连同断言一起删除。
-     * 旧 URL 的去向（302 到哪个新家）**统一由** `task97-agent-landing-redirect.spec.ts` 钉住，
+     * 旧 URL 的去向（302 到哪个新家）**统一由**着陆重定向 spec 钉住，
      * 避免同一条契约在两个文件里各写一份（两份会各自漂移，正是今晚反复踩的坑）。
      */
 
@@ -255,7 +255,7 @@ test.describe("PLAN-0772 task-228: 资源详情单页", () => {
      * <p>为什么这条必须存在：卡面原先写「真栈凑不出来，得走 mock 车道」，但那是**推定**、不是读数。
      * 现在两侧都量过：真栈 stack-2 的实例层三个列表全空 —— `/instance/credentials` 0 行、
      * `/instance/agent-principals` 0 行、`/instance/mcp` **HTTP 404** ⇒ 真栈上确实到不了这个区块。
-     * 结论同向，但依据从推定变成读数（D-1879 的教训就是推定当读数用会带走一整批结论）。</p>
+     * 结论同向，但依据是读数而不是推定（推定当读数用会带走一整批结论）。</p>
      *
      * <p>形态判据（`services/fieldState.ts#wireStateOf`）：**wire 里没有这个键**才叫 absent；
      * `null` / `""` / `[]` 都是 empty。所以夹具必须**整键删掉** —— 本文件上面的 CREDENTIAL 写的是

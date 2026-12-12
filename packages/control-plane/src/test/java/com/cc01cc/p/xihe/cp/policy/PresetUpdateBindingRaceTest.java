@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 M1 — the update/bind races must not produce a binding whose atoms were never subset
+ * The update/bind races must not produce a binding whose atoms never had a subset
  * checked, and every gate denial must leave the three tables untouched.
  *
  * <p>Both writers serialise on the same lock order — instance mutex → role row (→ principal/binding)
@@ -57,7 +57,7 @@ class PresetUpdateBindingRaceTest extends AbstractIntegrationTest {
 
     /**
      * The race: one writer adds an atom to the role, the other binds it to an agent principal in
-     * the same workspace. Whichever wins, the binding must never carry an atom that was never
+     * the same workspace. Whichever wins, the binding must never carry an atom that never
      * subset-checked against the final role state — expressed here as "the materialised atom set
      * equals one of the two possible role definitions".
      */

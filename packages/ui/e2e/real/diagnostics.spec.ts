@@ -1,17 +1,17 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0342 T2.2 — diagnostics feedback Host E2E (@host).
+ * Diagnostics feedback Host E2E (@host).
  *
- * Run (from A03-xihe, no --skip-runtime: diagnostics need real sandbox exec):
+ * Run (from the repository root, no --skip-runtime: diagnostics need real sandbox exec):
  *   XIHE_E2E_LLM_MODE=exec_command node scripts/e2e-host.mjs e2e/real/diagnostics.spec.ts
  *
  * Covers:
- * - V1/V2/V3: L0 parse hit → diagnostics visible in the tool card, raw output
+ * - L0 parse hit → diagnostics visible in the tool card, raw output
  *   preserved in the (collapsed) fallback, and the next LLM turn actually saw
  *   the injected block (fake-llm echoes DIAG-VISIBLE from the tool message).
- * - V4: continuous-repeat suppression, then regression re-injection after a
+ * continuous-repeat suppression, then regression re-injection after a
  *   success round.
- * - V8: desktop + mobile evidence (DOM, computed style, screenshot,
+ * desktop + mobile evidence (DOM, computed style, screenshot,
  *   console/pageerror, horizontal-overflow check).
  */
 import { appendFileSync, mkdirSync } from "node:fs";
@@ -93,7 +93,7 @@ async function awaitRunTerminal(
 // ── Browser helpers (no fixed sleeps) ───────────────────────────────────────
 
 async function openWorkspace(page: Page, ctx: JourneyContext): Promise<void> {
-    // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
+    // single-binding Agent — rebind before the workspace-tool chat.
     await ensureAgentWorkspaceBinding(ctx.workspaceId);
     seedPage(page, ctx);
     await page.goto(`/workbench/${ctx.workspaceId}`, { waitUntil: "load" });
@@ -141,7 +141,7 @@ async function startRun(scope: Page | Locator, text: string): Promise<string> {
  * focus/pointer events, which unmounts the card (`ChatPanel v-if="open"`).
  * With `reopenChat` the helper keeps clicking the sheet trigger so the card
  * reappears — the real user recovery path for this pre-existing behavior
- * (recorded under PLAN-0342 decision #14 / known issue).
+ * (recorded as a known issue).
  */
 async function approveCardIfShown(
     page: Page,
@@ -239,7 +239,7 @@ test.describe("@host diagnostics feedback", () => {
             "mismatched types",
         );
 
-        // PLAN-0342 review fix: call/result ids differ on the wire; exactly one
+        // Call/result ids differ on the wire; exactly one
         // card per tool call (no ghost "running" card) must render.
         await expect(page.locator('[data-testid="tool-card-toggle"]')).toHaveCount(1);
 

@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-142: each rejection branch of the CP checkpoint face, asserted as (status, code, {@code branch})
+ * Each rejection branch of the CP checkpoint face, asserted as (status, code, {@code branch})
  * against a real PostgreSQL carrying the real V72 constraints and the real V43 branch/Run schema.
  *
  * <p>Why this lane instead of H2 or a mocked JdbcTemplate: the branches being separated here are
@@ -139,7 +139,7 @@ class AgentGraphCheckpointErrorBranchesPgTest {
         return value == null ? 0 : value;
     }
 
-    /** The card's assertion target: status, code and the structured branch, together. */
+    /** The assertion target: status, code and the structured branch, together. */
     private static void assertRejection(int status, String code,
             AgentGraphCheckpointService.CheckpointBranch branch, Runnable action) {
         CpApiException failure = assertThrows(CpApiException.class, action::run);
@@ -311,7 +311,7 @@ class AgentGraphCheckpointErrorBranchesPgTest {
 
     @Test
     void theBranchAndCursorDefensiveStatesAreUnreachableThroughThisSchema() {
-        // task-142 evidence for the lead's ruling #1 and #3. `BRANCH_MISSING_FOR_SESSION` and the two
+        // `BRANCH_MISSING_FOR_SESSION` and the two
         // "conflict but the row read back empty" branches need a lineage whose branch row is gone, or a
         // saver-key conflict with no visible row. V72 forbids exactly those states:
         // fk_agent_graph_checkpoint_lineage_branch and the writes/checkpoint FKs are enforced (deferred

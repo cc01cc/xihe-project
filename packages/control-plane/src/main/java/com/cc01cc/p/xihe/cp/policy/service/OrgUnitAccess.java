@@ -18,7 +18,7 @@ import java.util.UUID;
  * <ol>
  *   <li><b>Scope first, and it is what answers 404.</b> A caller with neither a membership row nor
  *       the required atom is told the unit does not exist — for any unit id, existing or not. A 403
- *       here would confirm existence to a non-member, which is the leak {@code design.md} §4.3
+ *       here would confirm existence to a non-member, which is the leak the scope order
  *       forbids.</li>
  *   <li><b>Atom second.</b> A member without the atom is refused 403. Had the atom gate been a
  *       {@code @PreAuthorize} on the controller (the obvious place), it would run before this
@@ -30,7 +30,7 @@ import java.util.UUID;
  * {@code MANAGE_ORG_UNITS} instead of copying the sequence (a copy is what would eventually answer
  * 403 where the read face answers 404).</p>
  *
- * <p>No caching (M2-10a): every call re-reads the membership row, so a move changes authority on the
+ * <p>No caching: every call re-reads the membership row, so a move changes authority on the
  * next request.</p>
  */
 @Component

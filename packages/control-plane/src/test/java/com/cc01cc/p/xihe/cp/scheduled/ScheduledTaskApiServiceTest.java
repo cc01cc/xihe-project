@@ -55,8 +55,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0489 T1.4：API 服务层——create 校验矩阵（cron/时区/TTL/配额）、处置状态机
- * （409/state 分流/remove 幂等/postpone 校验）、权限（0486 #9/#10）与 audit 落点。
+ * API 服务层——create 校验矩阵（cron/时区/TTL/配额）、处置状态机
+ * （409/state 分流/remove 幂等/postpone 校验）、权限与 audit 落点。
  */
 class ScheduledTaskApiServiceTest {
 
@@ -114,7 +114,7 @@ class ScheduledTaskApiServiceTest {
         when(repository.countByWorkspaceIdAndStatusIn(any(), anyCollection())).thenReturn(0L);
         when(repository.countByWorkspaceIdAndUserIdAndStatusIn(any(), any(), anyCollection()))
                 .thenReturn(0L);
-        // task-163: the quota now reads origin-aware counts; both sets are stubbed so a test that
+        // The quota reads origin-aware counts; both sets are stubbed so a test that
         // forgets one gets 0 (empty) rather than a Mockito null-unboxing failure.
         when(repository.countByWorkspaceIdAndStatusInAndOrigin(any(), anyCollection(), anyString()))
                 .thenReturn(0L);
@@ -147,7 +147,7 @@ class ScheduledTaskApiServiceTest {
     /**
      * 校验层判据：Spring 原生 6 段（带秒字段）在 API 面必须 400，与解析层
      * {@code CronExpressionsTest#rejects_six_field_cron_instead_of_passing_it_through} 同一口径
-     * （task-96，用户 18:56 裁案 5）。
+     * （6 段一律拒绝）。
      */
     @Test
     void create_rejects_six_field_cron_with_400() {
@@ -212,7 +212,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /**
-     * `M2-8b` gate 3 (`ScheduledTaskApiService`): this gate reads the subject's org-unit grants too —
+     * Gate 3 ({@code ScheduledTaskApiService}): this gate reads the subject's org-unit grants too —
      * and, because the whitelist is applied inside the expansion, **they can never widen it**.
      *
      * <p>Both halves are asserted, because a wiring that silently widens an unrelated gate would
@@ -249,7 +249,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /** A service whose org-unit source grants one governance-or-not atom to the human actor. */
-    /** task-163: a real codec over a throwaway key — the wiring, not the crypto, is under test here. */
+    /** A real codec over a throwaway key — the wiring, not the crypto, is under test here. */
     static ScheduledTaskCursorCodec cursorCodec() {
         return new ScheduledTaskCursorCodec(
                 "test-scheduled-task-cursor-secret", new tools.jackson.databind.ObjectMapper());
@@ -340,7 +340,7 @@ class ScheduledTaskApiServiceTest {
         stubPrincipal(true);
         when(sessionService.requireCurrent(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID)))
                 .thenReturn(sessionBoundTo("99999999-9999-4999-8999-999999999999"));
-        // PLAN-0689 A2c: the gate reads the target Session's PRIMARY participant principal.
+        // The gate reads the target Session's PRIMARY participant principal.
         when(sessionParticipantRepository.defaultToPrincipalId(any()))
                 .thenReturn(Optional.of(UUID.fromString("99999999-9999-4999-8999-999999999999")));
 
@@ -391,7 +391,7 @@ class ScheduledTaskApiServiceTest {
                 contains("agentPrincipalId=" + PRINCIPAL_ID));
     }
 
-    // ── 处置权（0486 #10） ─────────────────────────────────────────────────
+    // ── 处置权 ───────────────────────────────────────────────────────────
 
     @Test
     void creator_disposes_own_task_without_manage_grant() {
@@ -652,7 +652,7 @@ class ScheduledTaskApiServiceTest {
     }
 
 
-    // ── task-163 聚合读面 / 会话读面 ──────────────────────────────────────
+    // ── 聚合读面 / 会话读面 ──────────────────────────────────────────────
 
     /**
      * The aggregate face's visible set is exactly the subject's workspace bindings: a row of a
@@ -701,7 +701,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /**
-     * task-163 卡面判据⑤: the automation faces summarise a prompt to 80 characters. The 17-field DTO
+     * The automation faces summarise a prompt to 80 characters. The 17-field DTO
      * is unchanged (same record, different cap), so a client sees one contract with a narrower list
      * projection — the workspace list keeps its own 120.
      */
@@ -726,7 +726,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /**
-     * task-163 判据③: the session face matches {@code target_session_id} in BOTH origins — that is
+     * The session face matches {@code target_session_id} in BOTH origins — that is
      * where a system participant-wake projection belongs. The gate is the session read gate, so a
      * caller who may not read the session never reaches the query.
      */
@@ -839,7 +839,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /**
-     * task-163 判据④ (Lead 加码): the quota must count only rows a principal CREATED. A system
+     * The quota must count only rows a principal CREATED. A system
      * projection row is not the caller's, so it cannot push the workspace over its limit — but the
      * user-origin count still does, which is the other half of the same assertion.
      */
@@ -896,7 +896,7 @@ class ScheduledTaskApiServiceTest {
                         : Optional.empty());
     }
 
-    /** task-163: a row of a given workspace/origin; every read-face test is about those two facts. */
+    /** A row of a given workspace/origin; every read-face test is about those two facts. */
     private static ScheduledTask taskIn(UUID workspaceId, String origin) {
         ScheduledTask task = scheduledTask(ScheduledTask.STATUS_SCHEDULED, UUID.fromString(USER_ID));
         task.setWorkspaceId(workspaceId);
@@ -905,7 +905,7 @@ class ScheduledTaskApiServiceTest {
     }
 
     /**
-     * task-163 keyset: a row created {@code secondsAgo} in the past. {@code created_at} is written by
+     * A keyset row created {@code secondsAgo} in the past. {@code created_at} is written by
      * {@code @PrePersist} and has no setter, so the fixture sets the field the same way the persistence
      * provider would (ReflectionTestUtils is the established pattern in this test tree).
      */

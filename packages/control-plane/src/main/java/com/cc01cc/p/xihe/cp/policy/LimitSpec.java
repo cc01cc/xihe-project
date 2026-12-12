@@ -6,7 +6,7 @@ package com.cc01cc.p.xihe.cp.policy;
  * (backwards compatible: an unconfigured connection behaves exactly as before).
  *
  * <p>{@code maxQueue} is a <b>fast-fail</b> ceiling, not a waiting room: the governor never
- * blocks, it refuses with 429 once the combined outstanding count reaches it (design §3: "快速
+ * blocks, it refuses with 429 once the combined outstanding count reaches it ("快速
  * 失败，不无限排队"). {@code windowTokenBudget} is enforced against tokens recorded through
  * {@link ResourceGovernor#recordTokens}; with no recorded usage the window admits.</p>
  */

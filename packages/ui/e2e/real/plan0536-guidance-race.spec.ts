@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -11,7 +11,7 @@ import { actionableErrors, collectPageErrors } from "./helpers/console";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0536: the one ordering PLAN-0530 V7a could not produce.
+ * The one ordering that was hard to produce.
  *
  * A real Guidance POST leaves the browser and is held inside CP; the real cancel
  * endpoint then moves the Run to `cancelling`; the barrier releases and the
@@ -93,7 +93,7 @@ test("@host Guidance race: a held POST returns the frozen 409 after a real cance
     page,
     request,
 }) => {
-    // PLAN-0536 / DEV-020 §3.2: the race needs the approval lane so the
+    // DEV-020 §3.2: the race needs the approval lane so the
     // guidance POST can be held behind the approval modal; a mock-mode batch
     // never renders that modal and would time out. Gate instead of failing.
     test.skip(
@@ -147,7 +147,7 @@ test("@host Guidance race: a held POST returns the frozen 409 after a real cance
         await releaseBarrier(request, runId);
     }
 
-    // V4: visible banner, no phantom list item, input no longer offered.
+    // visible banner, no phantom list item, input no longer offered.
     const banner = page.locator('[data-testid="guidance-banner-error"]');
     await expect(banner).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(banner).toContainText("Run 已结束或不再接受指导");

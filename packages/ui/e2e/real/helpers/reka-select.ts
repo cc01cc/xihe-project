@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * BL-547 (task-175): reka-ui `Select` 交互形态辅助。
+ * reka-ui `Select` 交互形态辅助。
  *
  * 背景：`components/ui/select` 的触发器是 `SelectTrigger` = `<button role="combobox">`
  * （reka-ui 原语），不是原生 `<select>`。因此：

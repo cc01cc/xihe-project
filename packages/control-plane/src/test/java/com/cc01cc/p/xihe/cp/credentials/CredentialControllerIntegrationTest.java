@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0496 M3 (T3.1; contract: 0496 §方案 6): the credential management API over
+ * The credential management API over
  * real HTTP — manage gates (wildcard for register, concrete id for operate),
  * sanitized responses, list with reference counts, delete with the reference
  * report, batch bindings all-or-nothing, precheck and 401/403/400 edges.
@@ -112,8 +112,8 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertTrue(created.getBody().contains("\"fingerprint\""));
         assertTrue(created.getBody().contains("\"ownerType\":\"USER\""));
         assertFalse(created.getBody().contains(secret), "the response must never carry the plaintext");
-        // 结构化断言（BL-432）：不按「全 body 搜 4 位末串」判——响应含 fingerprint（64 hex）与 id/ownerId（UUID），
-        // 随机十六进制偶然出现 "6789" 会让断言假红（2026-11-07 L2 run2 实测 flake），与密钥是否泄漏无关。
+        // 结构化断言：不按「全 body 搜 4 位末串」判——响应含 fingerprint（64 hex）与 id/ownerId（UUID），
+        // 随机十六进制偶然出现 "6789" 会让断言假红，与密钥是否泄漏无关。
         JsonNode view = parse(created.getBody());
         view.propertyNames().forEach(name -> {
             String lower = name.toLowerCase(java.util.Locale.ROOT);
@@ -350,7 +350,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         token = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId();
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
+        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId(), "Credential controller workspace")
                 .getId().toString();
     }

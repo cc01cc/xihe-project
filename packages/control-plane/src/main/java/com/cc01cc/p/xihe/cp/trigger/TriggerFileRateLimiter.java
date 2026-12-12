@@ -111,7 +111,7 @@ public class TriggerFileRateLimiter {
 
     /**
      * Primary delivery action service: file-event deliveries pass through the limiter before any
-     * fixed Action executes. Non-file events keep the task-1704/1708 behavior unchanged.
+     * fixed Action executes. Non-file events do not pass through the limiter.
      */
     @Primary
     @Component

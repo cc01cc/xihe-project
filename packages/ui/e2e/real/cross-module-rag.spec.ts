@@ -20,14 +20,14 @@ test.describe("@host Cross-Module — Knowledge Base RAG", () => {
             localStorage.setItem("xihe-token", token);
         }, accessToken);
 
-        // PLAN-0772 M2：`/settings/knowledge` 直接删除（决策 10 不留 redirect）。知识库在 CP 侧是
+        // `/settings/knowledge` 不存在路由（不留 redirect）。知识库在 CP 侧是
         // 后端缺口（G3：无库实体），所以资源区的落点是**缺口说明页** —— 本用例改为验证这个落点
         // 真的存在且不再把人送回旧路径。
         await page.goto("/resources/knowledge");
         await expect(page.getByTestId("resources-knowledge-gap")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
-        // task-803：缺口页同时有 h2 标题和 h3 FAQ 小标题，heading 正则 strict 命中 2 个；
+        // 缺口页同时有 h2 标题和 h3 FAQ 小标题，heading 正则 strict 命中 2 个；
         // 用缺口标题 testid（KnowledgeResourceView.vue:46）钉住真正的页面标题。
         await expect(page.getByTestId("resources-knowledge-gap-title")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,

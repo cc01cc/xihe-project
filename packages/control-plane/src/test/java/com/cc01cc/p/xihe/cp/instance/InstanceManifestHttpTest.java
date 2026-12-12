@@ -72,7 +72,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-2031: the typed manifest face over a real Spring MVC binding.
+ * * The typed manifest face over a real Spring MVC binding.
  *
  * <p>The launcher subprocess is mocked because its own read/write behaviour is covered by
  * {@code launcher-security-behavior.test.mjs}; this class pins the CP boundary: the instance id

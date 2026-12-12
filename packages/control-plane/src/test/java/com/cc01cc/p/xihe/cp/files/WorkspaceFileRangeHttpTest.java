@@ -44,8 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0683 T1.2 (BL-381): real-HTTP coverage for the attachment Range contract
- * (E1/E2/E3/E4) plus explicit rejection of multi-range and malformed headers.
+ * * Real-HTTP coverage for the attachment Range contract plus explicit rejection of multi-range
+ * * and malformed headers.
  */
 @TestPropertySource(properties = {
         "spring.servlet.multipart.max-file-size=16MB",
@@ -226,9 +226,9 @@ class WorkspaceFileRangeHttpTest extends AbstractH2Test {
     }
 
     /**
-     * Audit B1 regression: `HttpRange.parseRanges` normalizes these headers into a valid
-     * single range (sign dropped, trailing empty list element dropped), which used to answer
-     * 206 with a body the client never asked for.
+     * * Range-header normalization regression: `HttpRange.parseRanges` would turn these headers into a
+     * * valid single range (sign dropped, trailing empty list element dropped), so the CP rejects them
+     * * explicitly instead of answering 206 with a body the client never asked for.
      */
     @Test
     void range_silentlyNormalizedHeadersAreRejectedExplicitly() throws IOException {

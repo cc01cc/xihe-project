@@ -1,7 +1,7 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * Capacity / sampling batch (PLAN-0546) — closes the sampling items that
- * PLAN-0588 / 0590 / 0583 handed off at archive time.
+ * Capacity / sampling batch — closes the sampling items that
+ * were handed off at archive time.
  *
  * One spec, mode-gated by env so a single stack boot answers exactly one
  * question (each mode needs different Agent env knobs):
@@ -177,7 +177,7 @@ async function workspaceToolChat(
 }
 
 /**
- * task-775：4 个模型域已退出工作区层（`settingsIa.ts:19` / PLAN-0766 T2.4），
+ * 4 个模型域不在工作区层（`settingsIa.ts:19`），
  * 工作区层写 `context-policy` 必须 400 + `DOMAIN_NOT_WORKSPACE_WRITABLE`。
  */
 async function expectWorkspaceContextPolicyNotWritable(
@@ -220,7 +220,7 @@ test("@host capacity: maxShards mode keeps run config identical", async ({ reque
     ).filter((line) => line.includes("model=wire-model"));
     expect(resolved.length, "a run must log its resolved context policy").toBeGreaterThan(0);
     const line = resolved[resolved.length - 1];
-    // task-775：工作区层已不可写 ⇒ 解析到代码默认值（不再是 source=config 的 98765/4321）。
+    // 工作区层已不可写 ⇒ 解析到代码默认值（不再是 source=config 的 98765/4321）。
     expect(line, "no workspace layer ⇒ code defaults").toContain("maxInputTokens=None");
     expect(line).toContain("pruneWindowChars=80000");
 
@@ -318,7 +318,7 @@ test("@host capacity: a workspace rediscovers after the idle TTL and still calls
     expect(first).not.toBe("failed");
     expect(shardCreates(fixture.ctx.workspaceId).length, "first discovery").toBe(1);
 
-    // Let the idle TTL elapse; the registry reclaims lazily on the next pickup.
+    // Wait for the idle TTL; the registry reclaims lazily on the next pickup.
     await new Promise((resolve) => setTimeout(resolve, (IDLE_TTL + 3) * 1000));
 
     // A second session in the same workspace: the first run is parked at the

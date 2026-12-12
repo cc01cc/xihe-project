@@ -15,11 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-521 Q-d：两层授权求交必须落在 {@code phys} 键上，不得退化成字符串相等。
+ * 两层授权求交必须落在 {@code phys} 键上，不得退化成字符串相等。
  *
- * <p><b>测试设计约束</b>（501 §11.2）：声明键一律保持「未归一」的原始形态 —— 两条键在串上必须
+ * <p><b>测试设计约束</b>：声明键一律保持「未归一」的原始形态 —— 两条键在串上必须
  * 不同，否则上层归一已经把两条合成一条，phys 缺陷被掩盖，绿的用例测的是声明键归一而不是 phys 求交。
- * 与 task-517 那条「不删 V168 唯一索引，应用层缺陷红不出来」是同一形状：分层防线会互相掩盖。</p>
+ * 与「不删唯一索引，应用层缺陷红不出来」是同一形状：分层防线会互相掩盖。</p>
  */
 class GrantIntersectionResourceIdentityTest {
 
@@ -30,7 +30,7 @@ class GrantIntersectionResourceIdentityTest {
         return evaluator;
     }
 
-    /** 红 1：实例级授予 D:/ws 与工作区根 d:/ws/ 是同一物理目录 ⇒ 求交必须非空。 */
+    /** 红 1：实例级授予 {@code <letter>:/ws} 与工作区根 {@code <letter>:/ws/} 是同一物理目录 ⇒ 求交必须非空。 */
     @Test
     void instanceGrantAndWorkspaceRootAreOneDirectory() {
         GrantIntersectionEvaluator evaluator = withScopes(Map.of(
@@ -41,7 +41,7 @@ class GrantIntersectionResourceIdentityTest {
                 "实例级 D:/ws 与工作区根 d:/ws/ 必须相交（phys 相等）");
     }
 
-    /** 红 2：fs:inst-2/H:/ws/a 与 fs:ws-2/a 指向同一物理目录 ⇒ 必须判同一。 */
+    /** 红 2：fs:inst-2/<letter>:/ws/a 与 fs:ws-2/a 指向同一物理目录 ⇒ 必须判同一。 */
     @Test
     void instanceAndWorkspaceSpellingsOfOneDirectoryIntersect() {
         GrantIntersectionEvaluator evaluator = withScopes(Map.of(
@@ -115,7 +115,7 @@ class GrantIntersectionResourceIdentityTest {
     }
 
     /**
-     * task-830: a declaration key is root-relative, so the same {@code fs:} grant keeps matching when
+     * A declaration key is root-relative, so the same {@code fs:} grant keeps matching when
      * the workspace is mounted at a different host root (machine move / container / restored backup).
      * This is why {@code phys:} must never be persisted — it would bake one of these roots in.
      */
@@ -139,7 +139,7 @@ class GrantIntersectionResourceIdentityTest {
         assertNull(ResourceIdentity.matchesDeclaration("*", "fs:ws-1/a", id -> null));
     }
     /**
-     * 不变量 B（task-81 / DSD-1485）：{@code PermissionAtom} 的 JSON 形态只认 {@code actionClass} 与
+     * 不变量 B：{@code PermissionAtom} 的 JSON 形态只认 {@code actionClass} 与
      * {@code resource}，第三个字段必须继续抛。写面新增的 {@code {actionClass, resource}} 形态不得顺带
      * 把「未知字段」放宽成忽略 —— 否则 {@code action_class} 这类拼写错误会静默退化成 canonical
      * {@code *}，一条本该收窄到某个路径的授予就变成全量授予。

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
@@ -21,7 +21,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     const body = await response.json();
     return {
         accessToken: body.accessToken,
-        // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+        // registration no longer creates a workspace — create one explicitly.
         workspaceId: await ensureWorkspace(request, body.accessToken),
         userId: body.user.id,
     };
@@ -43,7 +43,7 @@ function installAuth(page: Page, auth: Auth) {
                 "xihe-workspace",
                 JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
             );
-            // PLAN-0577: per-tab workspace context wins over localStorage.
+            // per-tab workspace context wins over localStorage.
             // Without overwriting sessionStorage the second viewport run keeps
             // the previous user's workspace id and CP rejects the request.
             sessionStorage.setItem(
@@ -60,13 +60,13 @@ function installAuth(page: Page, auth: Auth) {
     );
 }
 
-// PLAN-0505 V4（真实链路浏览器验证）：API 种子连接与三类引用 → UI 删除入口
+// 真实链路浏览器验证：API 种子连接与三类引用 → UI 删除入口
 // 拉取 delete-impact 预览 → 取消（服务端零变更）→ 确认 → 级联清理读回为零。
-// PLAN-0577：同一真实流程分别覆盖桌面与移动 viewport，每次使用独立用户数据。
+// 同一真实流程分别覆盖桌面与移动 viewport，每次使用独立用户数据。
 // 跑法：node scripts/e2e-host.mjs --skip-runtime --llm-mode=mock
-//        e2e/real/plan-0505-delete-impact.spec.ts
+//        e2e/real/<本文件>
 // （连接经 API 种子而非 UI 表单：mock 夹具的 picker→form 链路存在预存债务，
-//  见 PLAN-0401 evidence；删除流本身不依赖该夹具。）
+//  删除流本身不依赖该夹具。）
 const VIEWPORTS = [
     { tag: "desktop", width: 1920, height: 1080 },
     { tag: "mobile", width: 390, height: 844 },
@@ -300,7 +300,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
             await expect(article).toHaveCount(0, { timeout: LONG_TIMEOUT_MS });
             await expect(page.getByTestId("provider-delete-confirm-modal")).not.toBeVisible();
 
-            // V1 read-back: the connection and all three reference kinds are gone.
+            // Read-back: the connection and all three reference kinds are gone.
             const remaining = await request.get(`${CP_URL}/api/v1/provider-connections`, {
                 headers: authHeaders(auth),
             });

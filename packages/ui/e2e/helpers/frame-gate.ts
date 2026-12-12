@@ -1,14 +1,14 @@
 /**
- * frame-gate.ts —— 布局读数/采样的共用前置条件（task-127：从 one/.tmp/xh/ui-gates/splitter-transition/frame-gate.mjs 迁入）。
+ * 布局读数/采样的共用前置条件：读数前先确认过渡已收敛。
  *
- * 为什么要门（[实测] task-82 / task-93 / task-117）：
+ * 为什么要门（[实测]）：
  * - 后台标签页或不可见窗口里 rAF 不推进，reka Splitter 的 flex-grow 过渡会冻结在起始帧，
  *   于是 [data-testid="sidebar"] 读成 1585px、workspace-main / chat-composer 读成 0；
- *   直接读数的结果在 0 / 中间态 / 稳态之间随机（1440 的 ③a 曾读到 0.0 / 16.7 这类假值）。
+ *   直接读数的结果在 0 / 中间态 / 稳态之间随机（1440 宽下会读到 0.0 / 16.7 这类假值）。
  * - 先 page.screenshot() 强制合成一帧，再轮询 document.getAnimations() 的 running 数，
  *   8s 不收敛就用 a.finish() 强制定格，并把「已强制定格」返回给调用方写进证据（不许静默）。
  *
- * 另提供逐帧采样器（task-127 用）：installFrameSampler 在文档启动前挂 rAF 循环，
+ * 另提供逐帧采样器：installFrameSampler 在文档启动前挂 rAF 循环，
  * 记录每帧 sidebar / main 宽与 running 动画数 —— 首帧闪光只有逐帧采样才能看见（收尾后读数永远一致）。
  */
 import type { Page } from "@playwright/test";

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { test, expect } from "@playwright/test";
@@ -14,10 +14,10 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const FAKE_LLM_BASE = `http://127.0.0.1:${process.env.XIHE_FAKE_LLM_PORT || "12639"}/openai/v1`;
 
-// PLAN-0504：用户层 profile 改动必须真正到达下一轮 chat 的 run payload。
+// 用户层 profile 改动必须真正到达下一轮 chat 的 run payload。
 // 链路：UI 保存 profile → CP user 层存储 → 合并配置 → getChatModelSource 解析 →
 // POST /api/v1/chat 的 provider/model。会话经 API 创建（不携带 model 绑定），
-// 因此 payload 即 UI 默认解析结果；PLAN-0439 后未绑定会话在 Agent 侧按设计拒绝
+// 因此 payload 即 UI 默认解析结果；未绑定会话在 Agent 侧按设计拒绝
 // 派发（PROVIDER_CONNECTION_UNAVAILABLE），故以 payload 为断言边界。
 // 跑法：node scripts/e2e-host.mjs --llm-mode=success e2e/real/config-run-effective.spec.ts
 test.describe("@host PLAN-0504 — UI profile reaches the Agent run payload", () => {
@@ -78,10 +78,10 @@ test.describe("@host PLAN-0504 — UI profile reaches the Agent run payload", ()
         expect(verified.ok(), await verified.text()).toBe(true);
 
         // 1. Save the whole profile unit through the API.
-        // PLAN-0752 迁移：profile 保存面（`llm-provider-profile` / `llm-profile-*`）在本次 IA
-        // 重构中被 ProviderHub 模型身份区取代（src 0 命中）——task-134 把「整 unit 写入」这一
-        // 契约换到 API 侧执行，旧保存面只保留退休判据（负向断言，门按判据不计 E），
-        // 后续步骤（配置合并缓存 / 首条消息的实际 provider+model）因此仍可真跑（task-78 起不再 fixme）。
+        // profile 保存面（`llm-provider-profile` / `llm-profile-*`）在 IA
+        // 重构后由 ProviderHub 模型身份区取代（src 0 命中）——「整 unit 写入」这一
+        // 契约换到 API 侧执行，UI 保存面只保留负向断言（门按判据不计 E），
+        // 后续步骤（配置合并缓存 / 首条消息的实际 provider+model）仍可真跑。
         await expect(page.getByTestId("llm-provider-profile")).toHaveCount(0);
         const saveResponse = await request.put(`${CP_URL}/api/v1/config/user/model-config`, {
             headers,
@@ -119,7 +119,7 @@ test.describe("@host PLAN-0504 — UI profile reaches the Agent run payload", ()
         );
 
         // 3. A session without a model binding: its first send resolves the
-        //    provider/model through the saved profile (the chain PLAN-0504 owns).
+        //    provider/model through the saved profile.
         await ensureAgentWorkspaceBinding(auth.workspaceId);
         const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: "P0504ProfileAgent",

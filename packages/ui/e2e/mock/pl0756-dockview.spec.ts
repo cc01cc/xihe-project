@@ -1,13 +1,13 @@
 /**
- * PLAN-0756 V2/V3/V5：dock 区 dockview 集成 Playwright 验证（决策 #18 ②：dockview 集成一律
+ * dock 区 dockview 集成 Playwright 验证（dockview 集成一律
  * Playwright，jsdom 不覆盖）。mock lane，route 模式参照 `bl382-prepend-full-scroll.spec.ts`。
  *
  * 覆盖：
  * - V2  序列化往返：打开 tab 集 / 活动 tab 与布局持久面一致；
  * - V2b dockview 宿主实渲染（`globalThis.__xhUseDockview` 开启后 `.dv-shell` 出现 + 面板内容挂载）；
  * - V3  clamp 不写回：`proportionalLayout:false` 下视口收窄，持久尺寸不变；
- * - V5  模式：pinned/floating 断点派生 + 手选优先 —— 已随 floating 退场删除（task-179；
- *   原 V5 测的是已删的 dockModeManual / dock-mode-toggle，翻旗后勿照旧复活）。
+ * - V5  模式：pinned/floating 断点派生 + 手选优先 —— 已随 floating 退场删除；
+ * 原 V5 测的是已删的 dockModeManual / dock-mode-toggle，翻旗后勿照旧复活。
  *
  * 跑法（lane 内）：`XIHE_UI_PORT=<port> XIHE_E2E_EXTERNAL_SERVER=1 pnpm exec playwright test
  * --config e2e/playwright.config.ts e2e/mock/pl0756-dockview.spec.ts`
@@ -16,8 +16,7 @@
  * MVP」**，`WorkspaceDock.vue` 的 dockview 渲染分支已整段注释、`dockviewEnabled` 恒
  * false，这些用例当前必然失败（V2b 断言 `.dv-shell` 出现）。文件保留作重新启用时的
  * 现成验收脚本：恢复 `WorkspaceDock.vue` 渲染分支 + 去掉本文件的 `.skip` 即可复用。
- * 裁定与重新启用清单见 `plans/PLAN-0756-XH-m7m8-dock-layout-deps/evidence/
- * dockview-capability-demo.md`。
+ * 重新启用的步骤就是上面两条：恢复 `WorkspaceDock.vue` 的渲染分支 + 去掉本文件的 `.skip`。
  */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -95,7 +94,7 @@ test.describe.skip("PLAN-0756 dockview 集成（用户 2026-11-10 裁定停用�
     });
 
     test("V2b dockview host renders the dock area when the flag is on", async ({ page }) => {
-        // PLAN-0756 T1：打开 dockview 宿主后 dock 区由 dockview 接管（`.dv-shell` + 面板内容）。
+        // 打开 dockview 宿主后 dock 区由 dockview 接管（`.dv-shell` + 面板内容）。
         await page.addInitScript(() => {
             (globalThis as { __xhUseDockview?: boolean }).__xhUseDockview = true;
         });
@@ -137,7 +136,7 @@ test.describe.skip("PLAN-0756 dockview 集成（用户 2026-11-10 裁定停用�
     });
 
     // 原 V5「断点派生 + 手选优先」整条随 floating 退场而失效——它测的
-    // dockModeManual / dock-mode-toggle / floating 派生都已在 task-94 S1 + task-162 删除
-    // （D-1754 ④：右栏恒为正常列）。翻旗重启用时如需覆盖「组间比例」语义，按 BL-561
-    // 的 dockSashA11y 契约另写，不要复活本条。
+    // dockModeManual / dock-mode-toggle / floating 派生都不存在
+    // （右栏恒为正常列）。翻旗重启用时如需覆盖「组间比例」语义，
+    // 按 dockSashA11y 契约另写，不要复活本条。
 });

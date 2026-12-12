@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1200: the workspace-scoped chat-run ceiling. Until this card, chat runs had no run-level
+ * The workspace-scoped chat-run ceiling. Chat runs would otherwise have no run-level
  * limit at all — {@code LimitSpec} is all-nullable and {@code null} means "never refuse" — so the
- * only ceiling was the credential lease (one connection / one model). These assertions pin the three
+ * ceiling but the credential lease (one connection / one model). These assertions pin the three
  * properties the controller relies on: the ceiling refuses with the same 429 shape as every other
  * governor refusal, it is scoped per workspace (one tenant filling its runs cannot starve another),
  * and the terminal owner frees the slot by run id.

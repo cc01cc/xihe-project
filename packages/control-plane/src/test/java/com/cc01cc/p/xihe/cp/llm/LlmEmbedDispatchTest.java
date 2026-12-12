@@ -42,13 +42,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1252: the embedding passthrough at the dispatcher boundary, with a local fake provider.
+ * * The embedding passthrough at the dispatcher boundary, with a local fake provider.
  *
  * <p>Plain JUnit + Mockito and <b>no Spring context</b>, deliberately: {@code
  * ContextReuseBucketingTest} requires every new per-class integration class to be registered in
- * {@code test/resources/context-reuse/per-class-whitelist.tsv}, which is outside this card's
- * write_scopes. A Spring-free test adds no entry there, so this card cannot repeat the task-1201
- * omission (LlmDispatchHttpTest is still unregistered and keeps that gate red).</p>
+ * * {@code test/resources/context-reuse/per-class-whitelist.tsv}, and a Spring-free test adds no
+ * * entry there.</p>
  */
 class LlmEmbedDispatchTest {
 

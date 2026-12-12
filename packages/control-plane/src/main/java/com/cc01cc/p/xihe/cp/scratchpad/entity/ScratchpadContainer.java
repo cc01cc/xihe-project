@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2205: one instance-scoped, owner-private scratchpad container.
+ * One instance-scoped, owner-private scratchpad container.
  *
  * <p>The container carries ownership only. Independent notebooks inside it own title, body,
  * revision, timestamps and TTL.</p>

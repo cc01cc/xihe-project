@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2088: CP working-root foundation on real PostgreSQL.
+ * * CP working-root foundation on real PostgreSQL.
  *
  * <p>These tests exercise the product services, not a mocked resolver: Workspace creation writes
  * independent root rows and an explicit default; Session writes validate the override; Run

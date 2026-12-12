@@ -36,8 +36,8 @@ public class OAuthController {
         try {
             String userId = requireAuthentication(authentication);
             String workspaceId = required(request.workspaceId(), "workspaceId");
-            // PLAN-0470 #20: workspace access is an orchestration-entry gate;
-            // the credential service no longer reads Workspace data.
+            // Workspace access is an orchestration-entry gate;
+            // the credential service never reads Workspace data.
             workspaceService.requireOwnerOrMemberAccess(workspaceId, userId);
             OAuthCredentialService.AuthorizationStart start = service.start(new OAuthCredentialService.StartRequest(
                     userId,
@@ -77,7 +77,7 @@ public class OAuthController {
         try {
             String userId = requireAuthentication(authentication);
             String workspaceId = required(request.workspaceId(), "workspaceId");
-            // PLAN-0470 #20: same entry-level gate as start/token.
+            // Same entry-level gate as start/token.
             workspaceService.requireOwnerOrMemberAccess(workspaceId, userId);
             boolean revoked = service.revoke(userId, workspaceId, required(request.serverId(), "serverId"));
             if (!revoked) {
@@ -97,7 +97,7 @@ public class OAuthController {
                         CapabilityAuthorities.CAP_RUNTIME_INFRA)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Internal service authorization required");
         }
-        // PLAN-0349: caller-side parameter problems are 400 (defensive branch, not a
+        // Caller-side parameter problems are 400 (defensive branch, not a
         // cross-layer promise; Runtime maps its own 400s into the unavailable tier).
         if (isBlank(request.userId()) || isBlank(request.workspaceId())
                 || isBlank(request.serverId()) || isBlank(request.scope())) {
@@ -105,11 +105,11 @@ public class OAuthController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "OAuth token request is invalid");
         }
         try {
-            // PLAN-0470 #20: the internal refresh entry verifies workspace
-            // access up front (previously only the cache-miss path checked);
-            // a member removed mid-TTL now fails here instead of serving a
-            // cached token. IllegalArgumentException maps to the same 401
-            // OAUTH_REAUTH_REQUIRED the wrapped broker failure produced.
+            // The internal refresh entry verifies workspace access up front, so a
+            // member removed mid-TTL fails here instead of being served a cached
+            // token. IllegalArgumentException maps to the same 401
+            // OAUTH_REAUTH_REQUIRED the wrapped broker failure produces. That keeps the
+            // error identical whether the access check or the broker rejected the call.
             workspaceService.requireOwnerOrMemberAccess(request.workspaceId(), request.userId());
             OAuthCredentialService.AccessGrant grant = service.issueAccessToken(
                     request.userId(), request.workspaceId(), request.serverId(), request.scope());

@@ -1,12 +1,11 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s); budget is LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0622 M4（T4.1）—— 有头走查：PERSONAL agent 建/绑/禁用 + 429 提示（S1–S4）。
+ * 有头走查：PERSONAL agent 建/绑/禁用 + 429 提示（S1–S4）。
  *
  * 与无头批次的关系：
  * - 本文件在 `e2e/headed/` 下，只有 `--batch=headed`（或显式传 `e2e/headed`）才会收集；
  * - 需要 `XIHE_E2E_HEADED=1` + `XIHE_E2E_BROWSER_CHANNEL=chrome-beta`（全机单窗口串行）；
- * - **当前预期红**：UI 改动在 `plan-0622-ui`、CP M1 在 `plan-0622-cp`，均未合入 develop；
- *   本文件先按 `evidence/m3-ui.md` 的 testid 清单写，未合入前断言必然失败（属预期，不是回归）。
+ * - 断言只覆盖已落地的 testid；未落地的场景写 `notCovered` + 原因，不写「预期红」。
  *
  * 证据（**不提交**）：`.tmp/xh-headed-0622/runs/<XIHE_E2E_RUN_ID>/`
  *   shots/NN-*.png      每步截图（成功断言之后才截）
@@ -33,15 +32,12 @@ const GOLDPATH_PASSWORD = process.env.XIHE_E2E_GOLDPATH_PASSWORD ?? "";
 const FAKE_LLM_MODEL = "fake-openai";
 
 /**
- * PLAN-0622 M3/M4 testid 清单 —— 记录**当前实际状态**（verify V11 的归档依据）。
+ * testid 清单 —— 记录**当前实际状态**。
  *
  * 状态语义（比 `verifiedInDevelop` 布尔值更能说明问题）：
  * - `asserted`：develop 已存在该 testid，且本次 headed 走查**真的断言过**它；
  * - `exists-unasserted`：develop 已存在，但本 spec 没有断言（`note` 写为什么走不到）；
- * - `blocked`：UI 侧已实现，但**缺 CP 字段或前置**导致真机无法断言（`note` 写卡在哪个前置）。
- *
- * 2026-11-02 实测基线：S1 PASS / S2 PASS / S3 FAIL（CP D27 缺 `disabled`）/
- * S4 未执行（`test.describe.configure({ mode: "serial" })`，S3 失败后连带跳过）。
+ * - `blocked`：UI 侧已实现，但**缺 CP 字段或前置**导致真机无法断言（`note` 写缺哪个前置）。
  */
 type TestIdStatus = "asserted" | "exists-unasserted" | "blocked";
 
@@ -197,7 +193,7 @@ type StepRecord = {
 const steps: StepRecord[] = [];
 const notCovered: Array<{ id: string; reason: string }> = [];
 /**
- * V11 归档口径：`serial` 模式下一条失败会让后续用例变 skipped，
+ * 归档口径：`serial` 模式下一条失败会让后续用例变 skipped，
  * 所以"跳过"必须与"未覆盖"分开统计 —— 否则报告会把"从未执行"写成"未验证"。
  */
 const failedTests: string[] = [];
@@ -284,7 +280,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
 
     // Playwright **强制** hook 第一个参数用对象解构（普通标识符会被
     // "First argument must use the object destructuring pattern" 拒绝，同
-    // session-participants.spec.ts 2026-11-03 实测）；空解构 `{}` 需 no-empty-pattern 抑制。
+    // session-participants.spec.ts 实测）；空解构 `{}` 需 no-empty-pattern 抑制。
     // eslint-disable-next-line no-empty-pattern
     test.afterEach(({}, testInfo) => {
         if (testInfo.status === "failed" || testInfo.status === "timedOut") {
@@ -357,7 +353,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
 
         await expect(page.getByTestId("agent-principal-scope")).toHaveCount(0);
 
-        // 2026-11-04 主体名规则（`src/lib/principalName.ts`：不得含空格、不得数字开头，CP 同源）：
+        // 主体名规则（`src/lib/principalName.ts`：不得含空格、不得数字开头，CP 同源）：
         // 原用例名 `Headed Personal <hex>` 带空格 ⇒ `createBlocked` 在点击前就禁用创建按钮，
         // `click()` 在 `element is not enabled` 上重试到 180 s 超时（S1「create 超时」的真实原因）。
         const name = `HeadedPersonal${randomUUID().replaceAll("-", "").slice(0, 8)}`;
@@ -378,7 +374,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
         expect(principalId).toMatch(/^[0-9a-f-]{36}$/i);
         expect(createdBody).not.toHaveProperty("scope");
 
-        // 2026-11-05 口径（Lead 裁定 + D-177）：**创建与绑定是两个授权动作**
+        // **创建与绑定是两个授权动作**
         // （`CREATE_ACCOUNT` / `MANAGE_WORKSPACE_AGENTS`）。创建不回填 owner、也不自动绑 workspace，
         // 因此创建成功后主体出现在「已创建，尚未绑定到此工作区」区（`unbound-agent-principal`），
         // 而 `workspace-agent-<id>` 是**已绑定行**（WorkspaceAgentsPanel.vue:1186-1193 vs :1299），
@@ -422,7 +418,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
             const bound = await bindResponse;
             expect([200, 201, 204], await bound.text()).toContain(bound.status());
             boundInUi = true;
-            // 2026-11-05（Lead 批准，加严）：绑定成功后主体必须出现在"已绑定智能体"区
+            // 绑定成功后主体必须出现在"已绑定智能体"区
             // （`workspace-agent-<id>` 是已绑定行；S1 已把"创建后落在 unbound 区"作为预期断言，
             // 这条把「绑定后可见」补成硬断言，不再只靠截图）。
             await expect(page.getByTestId(`workspace-agent-${principalId}`)).toBeVisible({
@@ -455,7 +451,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
                 assertion: `会话空态可选 PERSONAL agent 并建会话成功 session=${sessionId}`,
             });
         } catch (error) {
-            // 绑定已经成功过 ⇒ 建会话再失败就是真回归，必须响（不再用对话框提示兜底）。
+            // 绑定已经成功过 ⇒ 建会话再失败就是真回归，必须响（不经对话框提示兜底）。
             if (boundInUi) throw error;
             // 无 MANAGE_WORKSPACE_AGENTS 时必须给可操作文案（fail-closed），而不是静默失败。
             const forbiddenHint = page.getByTestId("agent-bind-forbidden-hint");
@@ -484,8 +480,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
         await openAgentsPanel(page, { workspaceId });
 
         // 真实 UI 的"两次确认"是**同一个按钮点两次**（第一次进入确认态、按钮文案变成确认文案；
-        // 第二次才发 POST），不是 alertdialog —— 旧 spec 假设了对话框，所以 15s 等不到元素。
-        //
+        // 第二次才发 POST），不是 alertdialog —— 按对话框等待会 15s 等不到元素。
         // 用例自足性：共享栈上工作区里可能已有**多个**已绑定 agent（每跑一次 S1 就多一个），
         // 所以"工作区只剩一个 agent"不是可靠前提。先把 S1 建的那个禁用（S3a 证据），
         // 再把其余仍可用的逐个禁用，直到工作区真的没有可用 agent。
@@ -558,7 +553,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
         // 工作区此刻已**没有可用 agent**（唯一绑定的那个刚被禁用），所以正确的 UX 不是弹出选择器，
         // 而是说明真实原因（"已绑定的 Agent 已被禁用"）+ 给出去管理的入口；选择器不该出现。
         await page.getByTestId("sidebar-new-chat").click();
-        // task-373 / `D-1236`：搜索行 icon 现在是两项菜单（工作区新建 / 独立会话新建），
+        // 搜索行 icon 是两项菜单（工作区新建 / 独立会话新建），
         // 触发器 testid 不变 ⇒ 这里补一次菜单项点击，语义仍是「在此工作区新建会话」。
         await page.getByTestId("sidebar-new-chat-workspace").click();
         const unavailableHint = page.getByTestId("workspace-agent-unavailable-hint");
@@ -590,7 +585,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
         expect(sessionId, "S4 depends on S2's session").not.toBe("");
         await loginViaForm(page, GOLDPATH_EMAIL, GOLDPATH_PASSWORD);
 
-        // mock 版：不依赖 CP M1.5 governor；真机版在 M1.5 合入后按同一断言跑（见 evidence/m4-headed.md）。
+        // 用 route 造 429：断言只依赖响应形状，不依赖 CP 侧 governor 是否启用。
         await page.route("**/api/v1/chat", async (route) => {
             if (route.request().method() !== "POST") {
                 await route.continue();

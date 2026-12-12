@@ -53,9 +53,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0349 broker integration scenarios S2/S5/S6/S7 on H2 (no row-lock
- * timing semantics here — those live in the PostgreSQL suite), plus the HTTP
- * error mapping of the internal broker endpoint and log redaction (S8).
+ * * Broker integration scenarios on H2 (no row-lock timing semantics here — those live in the
+ * * PostgreSQL suite), plus the HTTP error mapping of the internal broker endpoint and log
+ * * redaction.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")
@@ -329,7 +329,7 @@ class OAuthBrokerIntegrationTest {
         assertEquals(401, response.statusCode());
     }
 
-    // ------------------------------------------------------------- S8 / RFC 7009
+    // ------------------------------------------------------------------ RFC 7009
 
     @Test
     void s8LogsNeverContainTokenMaterial() {
@@ -589,7 +589,7 @@ class OAuthBrokerIntegrationTest {
         }
     }
 
-    /** task-70：命名线程工厂 —— 死锁/超时现场能认出是哪个用例的哪处提交（替代 `pool-N-thread-M`）。 */
+    /** 命名线程工厂 —— 死锁/超时现场能认出是哪个用例的哪处提交（替代 `pool-N-thread-M`）。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {

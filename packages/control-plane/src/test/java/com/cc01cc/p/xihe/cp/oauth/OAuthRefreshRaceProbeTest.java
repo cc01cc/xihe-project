@@ -38,15 +38,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0349 single-flight regression for the same credential triple.
+ * * Single-flight regression for the same credential triple.
  *
- * <p>Originally written for M0 T0.2 as the RMO-1 race probe: against the
- * pre-broker code (A03 {@code b68d58c}) it deterministically reproduced two
- * concurrent refreshes presenting the same pre-rotation refresh token, one of
- * them failing with {@code invalid_grant} (evidence/race-probe.md). Since M1
- * the broker must merge same-key requests into one provider refresh; the
- * 8-way caller barrier keeps the assertion on real concurrency rather than a
- * sequential shortcut.
+ * * <p>Without single-flight, two concurrent refreshes present the same pre-rotation refresh token
+ * * and one of them fails with {@code invalid_grant}. The broker merges same-key requests into one
+ * * provider refresh; the 8-way caller barrier keeps the assertion on real concurrency rather than a
+ * * sequential shortcut.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")

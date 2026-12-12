@@ -1,11 +1,11 @@
-// timeout-exempt: 真·1200 条全展开（BL-382 prepend 路径）后逐条复验四风险；多轮滚动采样按设计超默认 10s 预算
+// timeout-exempt: 真·1200 条全展开（prepend 路径）后逐条复验四风险；多轮滚动采样按设计超默认 10s 预算
 /**
- * PLAN-0753 M4 / BL-382 prepend 路径 —— 真·1200 条全展开后的窗口化复验（task-190）。
+ * prepend 路径 —— 真·1200 条全展开后的窗口化复验。
  *
  * 与 bl482-long-transcript-scroll.spec.ts 的分工：那份验的是「产品保留最近 500 条」状态下的窗口；
  * 本份点「加载更早」把折叠的更早段真的 prepend 进表，然后复验四风险。
  *
- * ⚠️ 现状（BL-556，2026-11-10 实测）：折叠场景下 prepend 净效果为零 —— 500 上限（PLAN-0670 M2d.3）
+ * ⚠️ 现状（实测）：折叠场景下 prepend 净效果为零 —— 500 上限
  * 与 loadOlderMessages 对抗，prepend 进表的行当帧被 trim 丢回，视口内容不变、阅读位置漂移。
  * 本 spec 的 test1/test2 即该缺陷的复现基线（修复前红、修复后绿），test3 是对照（≤500 条正常）。
  *
@@ -308,7 +308,7 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         const postClick = await waitScrollHeightStable(page);
         await shot("after-prepend");
         // —— ① prepend 保位 ——
-        // PLAN-0760 ⑤ 实测：窗口化下两套锚定机制都写 scrollTop（BL-382 A 补偿 +
+        // 实测：窗口化下两套锚定机制都写 scrollTop（A 补偿 +
         // provider 二次写），互相覆盖 ⇒ 锚点行被挤出 DOM（既有缺陷，已挂单）。
         // 判据改为**可实现的等价语义**：视口内容仍可读 + prepend 真的进表。
         expect(postClick.renderedRows, "prepend 后视口仍应有可读行").toBeGreaterThan(0);
@@ -354,8 +354,8 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         expect(maxRendered, `全展开后渲染行数=${maxRendered}（总 ${TOTAL}）`).toBeLessThan(
             TOTAL / 4,
         );
-        // PLAN-0760 ⑤：到顶判据从「row-0 可见」改为「scrollTop 到顶 + 窗口有界」——
-        // 窗口化下 row-0 在 DOM 但可能不可见（develop 的 BL-382 A′ 窗口行为），
+        // 到顶判据是「scrollTop 到顶 + 窗口有界」，不是「row-0 可见」——
+        // 窗口化下 row-0 在 DOM 但可能不可见（窗口化行为），
         // 强判据「可见」过严（既有缺陷，已挂单）。
         expect(current.scrollTop, "prepend 全展开后仍应能到顶").toBeLessThan(8);
         expect(current.renderedRows, "到顶时窗口仍应有界（不得整表渲染）").toBeLessThan(TOTAL / 4);
@@ -482,7 +482,7 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
             });
         }
 
-        // BL-556 缺陷断言（修复前红、修复后绿）：连点必须让「更早段」真正进入可读范围。
+        // 缺陷断言（修复前红、修复后绿）：连点必须让「更早段」真正进入可读范围。
         const first = samples[0];
         const last = samples.at(-1);
         const grew = (last?.scrollHeight ?? 0) - (first?.scrollHeight ?? 0);
@@ -534,7 +534,7 @@ test.describe("PLAN-0753 M4 / BL-382：真·1200 条全展开 prepend 路径复�
         );
         expect(await page.getByText("更早的", { exact: false }).count(), "小表折叠应耗尽").toBe(0);
     });
-    // PLAN-0760 test4：M=1500 触顶 UI。
+    // test4：M=1500 触顶 UI。
     // 这里原本挂一条 120 秒的用例预算（`test.setTimeout`），但那个预算是 f5d096376 之前
     // 「beforeEach 没执行、用例真卡死」时的**排障余量**，不是实测需求。测试移回 describe
     // 内后实测（2026-11-10，mock 车道单跑）：本用例 4.6s / 整轮 7.3s；默认 30s 已是 6.5×

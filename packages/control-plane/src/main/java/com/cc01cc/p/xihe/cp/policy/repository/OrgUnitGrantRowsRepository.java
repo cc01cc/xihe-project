@@ -17,7 +17,7 @@ import java.util.UUID;
  * it must not filter, cache or reorder them into meaning.</p>
  *
  * <p><b>Why two queries and not one per unit.</b> A member has exactly one membership row
- * ({@code V164} primary key {@code (member_kind, member_id)}), so the chain is resolved by
+ * (primary key {@code (member_kind, member_id)}), so the chain is resolved by
  * <b>one recursive walk</b> up {@code org_units.parent_id}: one query for the chain, one for the
  * bindings on it. Neither query loops over its own result in the client, and the server walks only
  * the handful of ancestors.</p>
@@ -36,7 +36,7 @@ import java.util.UUID;
  * ancestor side; {@code OrgUnitGrantExpander.ancestorPaths} states the semantics at length, and
  * the integration test asserts the reverse direction is empty.</p>
  *
- * <p><b>No caching</b> ({@code M2-10a}): both methods run on every evaluation. A member moved
+ * <p><b>No caching</b>: both methods run on every evaluation. A member moved
  * between units must change authority on the next read, so a memoized chain would be a stale
  * answer — the class holds no state beyond the {@link JdbcTemplate}.</p>
  *
@@ -94,7 +94,7 @@ public class OrgUnitGrantRowsRepository {
      * inherit again. {@code c.kind <> 'central'} is the whole rule: {@code central} itself does not
      * continue the climb.
      *
-     * <p>On a database migrated by V275 no non-{@code root} row exists above a central row (the
+     * <p>In a migrated database no non-{@code root} row exists above a central row (the
      * central group is a child of the root and the single-central index forbids a second one), so
      * the stop changes nothing about which rows are reachable that the tree shape did not already
      * decide. It is still written here because the requirement is about the <i>rule</i>: if an

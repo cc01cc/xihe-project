@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } fro
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
 
 /**
- * task-190：设置页**整页草稿**的离开守卫（路由内离开 + 浏览器级离开）。
+ * 设置页**整页草稿**的离开守卫（路由内离开 + 浏览器级离开）。
  *
  * <p>为什么抽成 composable 而不是写在 `SettingsDomainView` 里：守卫的判据（有草稿才拦、两个动作
  * 各自放行/留守、`beforeunload` 只在有草稿时挂）必须能脱离整页挂载被单测钉住 —— 写死在页面里
@@ -10,7 +10,7 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate } from "vue-router";
  *
  * <p>草稿**来源**不在本 composable：页面把 `ConfigLayerPanels` 聚合出的 dirty 标签推进来
  * （`setDrafts`），本模块只负责「有草稿时把导航挂起并等用户拍板」。丢弃**不触发保存** ——
- * 这里没有任何保存动作，草稿由面板卸载自然消失（J4 的判据就是「丢弃后保存次数为 0」）。</p>
+ * 这里没有任何保存动作，草稿由面板卸载自然消失（判据：丢弃后保存次数为 0）。</p>
  */
 export interface DraftLeaveGuard {
     /** 有未保存改动的域标签（给确认框点名用）。 */

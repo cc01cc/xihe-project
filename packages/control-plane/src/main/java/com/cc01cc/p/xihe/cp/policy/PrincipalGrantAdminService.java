@@ -7,20 +7,19 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * The administrator-only catalog write surface.
+ * The administrator-only catalog write surface, which answers {@code 410} on both entries.
  *
  * <p>The audited {@code /api/v1/principal-grants/*} write surface stored the two opt-in atoms
- * ({@code CREATE_ACCOUNT}, {@code MANAGE_WORKSPACE_AGENTS}) in a {@code grants.source='direct'} row.
- * V88 narrows {@code ck_grants_source} to the five post-migration values, so that write can no
- * longer succeed; keeping a "guaranteed to fail" writer would surface as a 500 on the next PATCH.
- * The admin grant model is replaced by access-role bindings (W3 API), so both the read and write
- * entries return {@link HttpStatus#GONE} {@code PRINCIPAL_GRANTS_RETIRED} until W3 deletes the
- * routes and W5 removes the UI page.</p>
+ * ({@code CREATE_ACCOUNT}, {@code MANAGE_WORKSPACE_AGENTS}) in a {@code grants.source='direct'}
+ * row. The {@code ck_grants_source} constraint admits only the five direct-grant-free values, so
+ * that write cannot succeed, and a "guaranteed to fail" writer would surface as a 500 on the next
+ * PATCH. The admin grant model is replaced by access-role bindings, so both the read and write
+ * entries return {@link HttpStatus#GONE} {@code PRINCIPAL_GRANTS_RETIRED}.</p>
  *
  * <p>What deliberately stays here: the request/response records the controller still references and
  * {@link #mentionsConstraint(Throwable)} (a pure helper asserted by
  * {@code PrincipalGrantActionCatalogTest}). {@code PrincipalGrantActionCatalog} stays as a
- * read-only vocabulary until W3 removes the surface.</p>
+ * read-only vocabulary for as long as the routes exist.</p>
  */
 @Service
 public class PrincipalGrantAdminService {
@@ -34,30 +33,30 @@ public class PrincipalGrantAdminService {
     /** One requested {@code {actionClass, resource?}} atom from the PATCH body (kept for the controller). */
     public record AtomInput(String actionClass, String resource) {}
 
-    /** One manageable atom as returned by the retired read view. */
+    /** One manageable atom as returned by the read view. */
     public record AtomView(String actionClass, String resource) {}
 
-    /** Retired read view shape (kept so the controller keeps compiling until W3). */
+    /** Read view shape (kept so the controller keeps compiling while the route exists). */
     public record GrantView(String userId, String username, List<AtomView> grants) {}
 
-    /** Retired write result shape. */
+    /** Write result shape. */
     public record GrantMutation(String userId, String username, List<AtomView> grants,
                                 boolean changed) {}
 
-    /** GET /api/v1/principal-grants/{username} — retired by V88, removed in W3. */
+    /** GET /api/v1/principal-grants/{username} — answers {@code 410} PRINCIPAL_GRANTS_RETIRED. */
     public GrantView read(String username) {
         throw retired();
     }
 
-    /** PATCH /api/v1/principal-grants/{username} — retired by V88, removed in W3. */
+    /** PATCH /api/v1/principal-grants/{username} — answers {@code 410} PRINCIPAL_GRANTS_RETIRED. */
     public GrantMutation patch(String actorUserId, String username,
                                List<AtomInput> add, List<AtomInput> remove) {
         throw retired();
     }
 
     /**
-     * True when a persistence failure mentions the V65 direct-grant fence. Now only a pure helper
-     * used by the catalog assertions; the surface never reaches a constraint.
+     * True when a persistence failure mentions the direct-grant fence. A pure helper used by the
+     * catalog assertions; the surface never reaches a constraint.
      */
     public static boolean mentionsConstraint(Throwable error) {
         return mentionsConstraint(error, "uq_grants_direct_subject");

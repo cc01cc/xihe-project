@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-2021: the real PostgreSQL + HTTP acceptance lane for calendar visibility.
+ * * The real PostgreSQL + HTTP acceptance lane for calendar visibility.
  *
  * <p>These cases drive the public routes, not the resolver in isolation: a workspace member only
  * sees a calendar when the calendar's audience explicitly contains {@code workspace}; a
@@ -334,7 +334,7 @@ class CalendarVisibilityHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-2021 requirement 3b, defect 2 closed by {@code f2ed7699b}: a masked projection must
+     * * A masked projection must
      * publish the fixed placeholder, never the stored occurrence key. This case creates a
      * non-default workspace calendar with {@code time_title} details so the member really gets a
      * masked row (busy_only would produce no row), then asserts the placeholder on the wire.

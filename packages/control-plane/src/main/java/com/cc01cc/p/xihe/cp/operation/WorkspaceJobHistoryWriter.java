@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * PLAN-0465 T1.3: the only writer of {@code workspace_job_history}.
+ * The only writer of {@code workspace_job_history}.
  *
  * <p>Runs inside the caller's transaction so a history row commits or rolls back
  * with the transition it describes. Callers must already hold the

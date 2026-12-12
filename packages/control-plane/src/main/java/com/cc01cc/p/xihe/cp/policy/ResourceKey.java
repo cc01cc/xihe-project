@@ -6,7 +6,7 @@ package com.cc01cc.p.xihe.cp.policy;
  * <p>{@code kind} is the resource class; {@code scope} is the concrete key inside that class
  * (for example {@code connection:<uuid>} or {@code connection:<uuid>/<provider>/<model>}).
  * A session-scoped key is rejected on construction: the session is a UX container, never a
- * concurrency limit (design decision "资源限额不挂会话"; checklist V8).</p>
+ * concurrency limit ("资源限额不挂会话").</p>
  */
 public record ResourceKey(Kind kind, String scope) {
 
@@ -75,7 +75,7 @@ public record ResourceKey(Kind kind, String scope) {
      * {@code agent:<uuid>} or {@code human:<uuid>}) so agent ids and user ids can never share a
      * bucket by accident. A blank reference is <b>not</b> skipped: it lands in one explicit shared
      * bucket, mirroring the {@code run:instance} fallback above — silently skipping admission would
-     * turn an unset identity into an unbounded quota (the failure mode this card exists to prevent).</p>
+     * turn an unset identity into an unbounded quota (the failure mode this class exists to prevent).</p>
      */
     public static ResourceKey runPrincipal(String principalRef) {
         String bucket = principalRef == null || principalRef.isBlank() ? "unattributed" : principalRef.trim();

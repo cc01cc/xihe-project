@@ -20,16 +20,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * limiter per resource class.
  *
  * <p><b>In-memory by design.</b> The counters are a runtime admission decision, not durable state:
- * a restart resets them, and no table/cleanup path is introduced for them (膨胀门). Slots are
- * released on the terminal path of the work that borrowed them; a slot whose borrower never reports
- * a terminal state is reclaimed when its lease expires, so a crash degrades to "the limit heals
+ * a restart resets them, and no table or cleanup path is introduced for them. Slots are released
+ * on the terminal path of the work that borrowed them; a slot whose borrower never reports a
+ * terminal state is reclaimed when its lease expires, so a crash degrades to "the limit heals
  * after the lease TTL" instead of "the limit is permanently exhausted".</p>
  *
  * <p>Admission never blocks and never queues: a refusal is a {@code 429 RESOURCE_EXHAUSTED} with a
- * {@code Retry-After} hint (checklist R1/R2/R6/R7). {@link #release} is idempotent — releasing an
- * unknown or already released lease is a no-op, so a success callback and a cancel callback that
- * both fire can never drive the outstanding count negative (R3).</p>
+ * {@code Retry-After} hint. {@link #release} is idempotent — releasing an unknown or already
+ * released lease is a no-op, so a success callback and a cancel callback that both fire can never
+ * drive the outstanding count negative.</p>
  */
+
 @Component
 public class ResourceGovernor {
 
@@ -90,8 +91,9 @@ public class ResourceGovernor {
      * end, cancellation, reconciliation, restart recovery), so the lease objects cannot travel with
      * the work — they are indexed by run id instead. Nothing here is durable: a restart drops the
      * map and the counters together, which is the documented degradation (the limit heals when the
-     * slot TTL elapses, R5).
+     * slot TTL elapses).
      */
+
     private final Map<String, RunSlots> runSlots = new ConcurrentHashMap<>();
     private final java.time.Clock clock;
 
@@ -180,7 +182,7 @@ public class ResourceGovernor {
             }
         }
 
-        /** Both leases in the order they were borrowed; convenience for {@link #bindToRun}. */
+        /** Both leases in the order of borrowing; convenience for {@link #bindToRun}. */
         public List<Lease> leases() {
             return List.of(workspace, principal);
         }
@@ -202,8 +204,9 @@ public class ResourceGovernor {
      * ({@code run:<workspaceId>} / {@code run:principal:<ref>}).
      *
      * <p>Atomic: if the principal layer refuses, the already-borrowed workspace lease is released
-     * before rethrowing, so a refused request never leaves half a lease behind (checklist R2/R3).</p>
+     * before rethrowing, so a refused request never leaves half a lease behind.</p>
      */
+
     public RunAdmission acquireRun(String workspaceId, String principalRef) {
         Lease workspaceLease = tryAcquire(ResourceKey.run(workspaceId), runLimit, runLeaseTtl);
         try {
@@ -228,12 +231,13 @@ public class ResourceGovernor {
     /**
      * Admit one unit of work, or refuse with {@code 429 RESOURCE_EXHAUSTED}.
      *
-     * <p>Callers must invoke this <b>before</b> persisting anything for the work (checklist R2:
-     * a refused request must not leave a row behind).</p>
+     * <p>Callers must invoke this <b>before</b> persisting anything for the work: a refused request
+     * must not leave a row behind.</p>
      *
      * @param ttl how long the slot may stay borrowed without a {@link #release}; pass the lifetime
      *            of the thing that borrowed it (for a credential lease, the lease TTL)
      */
+
     public Lease tryAcquire(ResourceKey key, LimitSpec limit, Duration ttl) {
         if (key == null || limit == null) {
             throw new IllegalArgumentException("A resource key and a limit spec are required");

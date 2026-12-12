@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * task-2205: TTL expiry is recoverable soft delete. The sweep archives expired notebooks and
+ * TTL expiry is recoverable soft delete. The sweep archives expired notebooks and
  * never removes their body; a human can restore one and the normal editor continues to work.
  */
 @Component

@@ -1,12 +1,12 @@
 /**
- * task-74 → task-119 → task-132：色板 token 的「层次」与「色板保真」门（默认档 = light / neutral）。
+ * 色板 token 的「层次」与「色板保真」门（默认档 = light / neutral）。
  *
- * <p><b>task-119（用户 2026-11-20 00:48 裁定）</b>：卡片层次**不再用 card/bg 面差衡量**，
+ * <p><b>卡片层次不用 card/bg 面差衡量</b>，
  * 改为「阴影 + 边框」两层表达 —— 用户原话「那你就用阴影与边框呀？难道阴影与边框不能用吗？」。
  * 依据是结构事实：neutral 的 card/bg 只有 1.091，slate light 的 --background 与 --card
- * 同为 oklch(1 0 0) ⇒ card/bg 恒 1.000，**任何面差门都过不了**（task-103 三选项测算已证，
- * one/.tmp/xh/ui-gates/slate-gate-options/README.md）。所以原来的 MIN_CARD_OVER_BG=1.15
- * 面差门在这里**删除**，换成三条可执行判据：
+ * 同为 oklch(1 0 0) ⇒ card/bg 恒 1.000，**任何面差门都过不了**（三选项测算已证，
+ * 见运维记录）。MIN_CARD_OVER_BG=1.15
+ * 面差门**不存在**，改用三条可执行判据：
  *
  * <ol>
  *   <li>卡片必须带**非 none 阴影**（Card.vue 消费 --shadow-card，且该 token 在 main.css 的
@@ -17,38 +17,38 @@
  *   <li>--border 装饰线**不回退**：≥ 1.15（现状值，亮 1.207 / 暗 1.252；亮色旧画布 0.97 时是 1.155）。</li>
  * </ol>
  *
- * <p>关于 ② 与 --border 的区别（读完再改阈值）：Lead m01168 的「border 门降 1.20」用的是
- * **slate** 读数（1.232 / 1.252），而默认档是 **neutral**，其亮色 --border/bg 在旧画布 0.97 下
- * 只有 **1.155**（2026-11-21 DSD-1521 B 案把画布提到 0.985 之后是 1.207），按 1.20 判曾在默认档
- * 亮色**恒红**；同时 --border 本身不属 WCAG 1.4.11（装饰线，Lead
- * 2026-11-13 裁定不动，见 color-shadcn-neutral.css:47-52），1.35 是 task-74 自拍值。
+ * <p>关于 ② 与 --border 的区别（读完再改阈值）：「border 门降 1.20」用的是
+ * **slate** 读数（1.232 / 1.252），而默认档是 **neutral**，其亮色 --border/bg
+ * 只有 **1.207**，按 1.20 判会让默认档
+ * 亮色**恒红**；同时 --border 本身不属 WCAG 1.4.11（装饰线，
+ * 不动，见 color-shadcn-neutral.css），1.35 不是官方值。
  * 故：1.20 只判**卡片实际可见边界**（环对页面底：亮 1.241 / 暗 1.245，四 palette 全过；
  * 真机像素 1.253 / 1.223），--border 保留 1.15 的不回退下限。改这里之前先把这两条读完。</p>
  *
- * <p>两档都要判（Lead task-74 补口径 ①）：亮色与暗色各一套 boundary / border / muted-fg。
- * 浏览器侧实测锚（Chromium + 真机 12640 的 /preview.html，task-119 取证目录
- * internal/A03-xihe/evidence/2026-11-20-card-shadow-gate/，含两份截图与像素采样 readings.json）：
+ * <p>两档都要判：亮色与暗色各一套 boundary / border / muted-fg。
+ * 浏览器侧实测锚（Chromium + 真机的 /preview.html，取证目录
+ * 见运维记录，含两份截图与像素采样 readings.json）：
  * light 环对页面底 1.240（像素实测 1.253：#dcdcdc 对 #f5f5f5）/ border 1.155 / muted-fg 4.841。
  * 2026-11-21 DSD-1521 B 案（画布 0.985、--muted / --accent 回 0.97）之后用同一套 canvas 复测：
  * 环对页面底 1.253 / border 1.207 / muted-fg 对底 5.031、对 --muted 4.816 —— 读数见
- * internal/A03-xihe/evidence/2026-11-21-palette-b/browser-measure.json；
+ * 见浏览器实测记录；
  * dark 1.245（像素 1.223：#202020 对 #090909）/ 1.252 / 7.633。
  * 本文件的数由 8bit 通道四舍五入后计算，与实测差 ≤0.03（--muted-foreground 最明显 4.816 vs 4.841）。</p>
  *
  * <p>为什么必须有会红的断言：ConfigDomainPanel.spec.ts 这类只断言「用了哪个 token」的用例，
- * 在色板被改回纯灰时依旧全绿（D-1162 ③ 的同一形态）。证据只证明某个时刻。</p>
+ * 在色板被改回纯灰时依旧全绿（同类形态）。证据只证明某个时刻。</p>
  *
- * <p>C2 的判据形态（task-132 改判）：<b>不</b>判 chroma 够不够「冷」。用户 2026-11-20 00:49 裁定
- * 不换色板，而本仓色板 = shadcn neutral registry 原样照抄（chroma 全 0），要求 chroma &gt; 0
+ * <p>C2 的判据形态：<b>不</b>判 chroma 够不够「冷」。
+ * 本仓色板 = shadcn neutral registry 原样照抄（chroma 全 0），要求 chroma &gt; 0
  * 等于要求改色值 —— 那不是回归门，是设计偏好。故 C2 改为<b>色板保真门</b>：31 个中性 token
  * 逐个与 registry cssVarsV4 比对（oklch 数值一致 + 中性键 chroma = 0），并把文件头已声明的
  * <b>有意偏离</b>写成显式白名单（--ring/--sidebar-ring → var(--primary)、--input、
- * 「面差」键、--destructive 的 task-89 解 L）。本门只防漂移、不表达设计偏好；
+ * 「面差」键、--destructive 的解 L）。本门只防漂移、不表达设计偏好；
  * 任何擅自改色值、加 chroma、换 palette 都会红。官方值取自
  * https://www.shadcn-vue.com/r/colors/neutral.json 的 cssVarsV4（2026-11-20 核对）。</p>
  *
- * <p>旧 C2（断言 main.css 文案含「中性冷白」且 chroma &gt; 0）已删除：main.css:154 的
- * 「中性冷白 / 蓝拆分色板」是 A″ 固化基线的<b>标签</b>（2026-11-06 用户裁定），不是
+ * <p>C2 不判 main.css 文案：「中性冷白 / 蓝拆分色板」
+ * 是 A″ 固化基线的<b>标签</b>，不是
  * 「每个 token 必须带色相」的承诺；拿它反推色值等于用文案当判据。</p>
  *
  * <p>实现说明：不手写 CSS parser（postcss 是 vite 的硬依赖，按 vite 的位置解析它）；
@@ -153,7 +153,7 @@ const { light, dark } = parseTheme("color-shadcn-neutral.css");
 
 const SURFACES = ["--background", "--card", "--popover", "--muted", "--sidebar"] as const;
 
-/** 卡片可见边界门：ring-foreground/10 合成后的比值（task-119）。 */
+/** 卡片可见边界门：ring-foreground/10 合成后的比值。 */
 const MIN_CARD_BOUNDARY = 1.2;
 /** Card.vue 的 ring 类写死 ring-foreground/10，即 --foreground 的 10% alpha。 */
 const CARD_RING_ALPHA = 0.1;
@@ -177,7 +177,7 @@ function surface(name: string, block: Block = light): { r: number; g: number; b:
  * 卡片可见边界 = --foreground 以 10% alpha 叠在**页面底**上（= Card.vue 的 ring-foreground/10）。
  *
  * <p>为什么底是 --background 而不是 --card：`ring-1` 是 box-shadow，画在卡片**外圈**，
- * 它压着的面是页面底。真机像素取证（task-119，--0.75px 亚像素位置）：
+ * 它压着的面是页面底。真机像素取证（--0.75px 亚像素位置）：
  * light 环 #dcdcdc 对页面底 #f5f5f5；dark 环 #202020 对页面底 #090909 ——
  * 与「10% 的 --foreground 叠在 --background 上」的理论值一致（误差 ≤1 个 8bit 通道）。</p>
  */
@@ -187,7 +187,7 @@ function cardBoundary(block: Block = light): number {
     return round3(contrastRatio(compositeOver(ring, page), page));
 }
 
-describe("C1 层次：卡片阴影 + 可见边界（task-119 改判，默认档 light / neutral）", () => {
+describe("C1 层次：卡片阴影 + 可见边界（默认档 light / neutral）", () => {
     it("卡片必须带非 none 阴影：Card.vue 消费 --shadow-card，且 light / dark 双档都有定义", () => {
         const cardVue = readFileSync(CARD_VUE, "utf8");
         expect(
@@ -379,7 +379,7 @@ const OFFICIAL_NEUTRAL: Record<Theme, Record<string, string>> = {
 /**
  * 有意偏离官方值的地方 —— 每一组都对应 color-shadcn-neutral.css 文件头/逐 token 注释里的依据。
  *
- * <p>改这张表 = 改色板基线，必须先有新的用户裁定与证据包；值写在这里而不是「跳过检查」，
+ * <p>改这张表 = 改色板基线，必须先有新的用户决策与证据包；值写在这里而不是「跳过检查」，
  * 是为了让偏离本身也被钉住（有人把 --input 调回官方 0.922，门同样会红）。</p>
  */
 const INTENTIONAL_DEVIATIONS: Record<Theme, Record<string, { value: string; why: string }>> = {
@@ -504,7 +504,7 @@ function checkPalette(theme: Theme): void {
     }
 }
 
-describe("C2 色板保真（task-132：只防漂移，不表达设计偏好）", () => {
+describe("C2 色板保真（只防漂移，不表达设计偏好）", () => {
     it("light 档：31 键与 shadcn neutral registry 一致，仅文件头声明的 3 组有意偏离（7 处）", () => {
         checkPalette("light");
     });

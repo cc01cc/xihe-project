@@ -8,7 +8,7 @@ import { i18n } from "../../i18n";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
 
 /**
- * task-105 · 裸 i18n 键护栏的自测（正负例）。
+ * 裸 i18n 键护栏的自测（正负例）。
  *
  * 护栏有两半：
  *  ① `findRawI18nKeys(html)` —— 判据本体（只认逐字等于真实 locale 键的 token）；
@@ -24,7 +24,7 @@ function viewOf(plugin: { global: { t: (key: string) => unknown } }, key: string
     });
 }
 
-describe("i18nKeys 裸键护栏（task-105）", () => {
+describe("i18nKeys 裸键护栏", () => {
     it("知道本仓的真实键集合（非空，且含已知键）", () => {
         const keys = knownI18nKeys();
         expect(keys.size).toBeGreaterThan(2000);
@@ -32,7 +32,7 @@ describe("i18nKeys 裸键护栏（task-105）", () => {
     });
 
     it("负例：夹具缺键 ⇒ 挂载即抛，且点名缺的是哪个键", () => {
-        // 复刻 task-87 的事故形态：夹具只给了别处的键，组件要的键不在里面。
+        // 事故形态：夹具只给了别处的键，组件要的键不在里面。
         const partial = createI18n({
             legacy: false,
             locale: DEFAULT_LOCALE,

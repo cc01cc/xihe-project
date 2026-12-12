@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component;
  *       would let the two disagree.</li>
  *   <li><b>Everyone else needs {@code MANAGE_SESSION_CONFIG} in the addressed scope</b> — the
  *       workspace roles WS_OWNER / WS_EDITOR and the instance administrator hold it by default
- *       (V207). It is a plain action atom (permission-catalog rule), never a capability alias.</li>
- * </ul>
+ *       workspace roles WS_OWNER / WS_EDITOR and the instance administrator hold it by default.
+ *       It is a plain action atom (permission-catalog rule), never a capability alias.</li>
  *
  * <p>The read face has its own, wider predicate ({@link SessionReadAccess#requireReadable}): an
  * invited HUMAN participant may read the snapshot but may not write it. That asymmetry is
@@ -56,7 +56,7 @@ public class SessionConfigWriteGuard {
     }
 
     /**
-     * Authorizes one snapshot write. The authorized row is deliberately <b>not</b> returned: it was
+     * Authorizes one snapshot write. The authorized row is deliberately <b>not</b> returned: it is
      * loaded in a read-only transaction, so the write must re-read it inside its own transaction
      * ({@code SessionConfigWriteService}). Returning the entity would invite a detached merge that
      * silently overwrites a concurrent write.

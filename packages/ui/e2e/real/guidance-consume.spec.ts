@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
@@ -39,7 +39,7 @@ async function createApprovalAgent(
 ): Promise<string> {
     const { userId, workspaceId, headers } = options;
     seedApprovalGrant(userId, workspaceId);
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -98,13 +98,13 @@ test("@host guidance is consumed after an approved tool batch", async ({ page, r
         });
     expect([200, 201], await register.text()).toContain(register.status());
     const authBody = (await register.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614 起注册不再建默认工作区：先显式兜底一个，再用于 workspace 上下文头与夹具。
+    // 注册不建默认工作区：先显式兜底一个，再用于 workspace 上下文头与夹具。
     const wsId = await ensureWorkspace(request, authBody.accessToken);
     const authHeaders = {
         Authorization: `Bearer ${authBody.accessToken}`,
         "Content-Type": "application/json",
-        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
-        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再有 409 上下文前置。
+        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
+        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403）。
         "X-Workspace-Id": wsId,
     };
     const me = await request.get(`${CP_URL}/api/v1/auth/me`, { headers: authHeaders });

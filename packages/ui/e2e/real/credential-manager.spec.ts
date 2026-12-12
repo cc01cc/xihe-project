@@ -1,19 +1,19 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0498 T4.1/T4.2/T4.3 —— 凭据管理器 UI 全链路（真实浏览器 + 真实 CP/Agent 进程）。
+ * 凭据管理器 UI 全链路（真实浏览器 + 真实 CP/Agent 进程）。
  *
  * 前置条件（缺一不可）：
- *  1. 栈必须以 `--llm-mode=credential_acquire` 启动（复用 0497 的确定性 acquire 模式：
+ *  1. 栈必须以 `--llm-mode=credential_acquire` 启动（确定性 acquire 模式：
  *     fake LLM 按 `XIHE-E2E-ACQUIRE <credentialId>` 标记产出 acquire_credential tool call）。
  *  2. 必须是隔离栈（scripts/e2e-host.mjs 注入 XIHE_E2E_PG_*）：durable 明文扫描直接查
  *     该轮隔离库；非隔离栈整体 skip。
  *
  * 覆盖：
- *  - T4.1 主流程：UI 登记（token/lease + token/reveal）→ 角色凭据区块（含 precheck 天花板）
+ *  - 主流程：UI 登记（token/lease + token/reveal）→ 角色凭据区块（含 precheck 天花板）
  *    → UI 绑定 Agent → 租约 use（manual ask → 审批 → 交付）→ UI reveal（step-up 一次性展示）；
- *  - T4.2 错误路径：天花板警告阻止保存、reveal 错误密码内联、reveal 限流（5 次/15 分钟）、
+ *  - 错误路径：天花板警告阻止保存、reveal 错误密码内联、reveal 限流（5 次/15 分钟）、
  *    删除引用报告（绑定后引用可查）；
- *  - T4.3 证据：关键步骤截图 + 脱敏断言（durable 表/页面/投影无明文）。
+ *  - 证据：关键步骤截图 + 脱敏断言（durable 表/页面/投影无明文）。
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -143,7 +143,7 @@ async function createCredentialViaUi(
     const dialog = page.getByTestId("credentials-create-dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByTestId("credentials-create-label").fill(options.label);
-    // BL-547（task-175）：层/种类是 reka Select（触发器为 button）；选项文本 = 本地化标签。
+    // 层/种类是 reka Select（触发器为 button）；选项文本 = 本地化标签。
     await chooseRekaOption(
         page,
         dialog.getByTestId("credentials-create-tier"),
@@ -205,8 +205,8 @@ test("@host credential manager — UI registration, role block, binding, lease u
     const authHeaders = {
         Authorization: `Bearer ${authToken}`,
         "Content-Type": "application/json",
-        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
-        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再有 409 上下文前置。
+        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
+        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403）。
         "X-Workspace-Id": wsId,
     };
     const meResponse = await request.get(`${CP_URL}/api/v1/auth/me`, { headers: authHeaders });
@@ -229,10 +229,10 @@ test("@host credential manager — UI registration, role block, binding, lease u
         name: "Default Workspace",
     });
 
-    // --- T4.1 ① UI 登记：lease 档 + reveal 档 + key-pair 档各一 ---
-    // PLAN-0772 M2：凭据在资源模块，个人层是默认层（`?layer=USER`）。
+    // --- ① UI 登记：lease 档 + reveal 档 + key-pair 档各一 ---
+    // 凭据在资源模块，个人层是默认层（`?layer=USER`）。
     await page.goto("/resources/credentials?layer=USER", { waitUntil: "load" });
-    // task-134：`credentials-heading` 随设置页壳退役；凭据资源页（PLAN-0772 M2）的页标题是
+    // 凭据资源页的页标题是
     // `settings-page-title`（CredentialsPanel.vue:157），列表标题是 `credentials-list-heading`。
     await expect(page.getByTestId("settings-page-title")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(page.getByTestId("credentials-list-heading")).toBeVisible({
@@ -287,12 +287,12 @@ test("@host credential manager — UI registration, role block, binding, lease u
         { actionClass: "credential_reveal", resource: `credential:${revealCredentialId}` },
     ]);
 
-    // --- T4.1 ② 模板天花板（T4.2 的等价负向判据）---
-    // task-1914 / D-2013 后 UI 没有“新建模板”入口，`agent-role-name`/`agent-role-save`/
-    // `credential-role-block` 所在旧面板已随 dbce3bf99 退役；模板改走
-    // `POST /api/v1/agent-templates`。天花板判据保留在**同一真源**上：模板声明的 defaultGrants
+    // --- ② 模板天花板（等价负向判据）---
+    // UI 没有“新建模板”入口，`agent-role-name`/`agent-role-save`/
+    // `credential-role-block` 所在面板不存在；模板走
+    // `POST /api/v1/agent-templates`。天花板判据在**同一真源**上：模板声明的 defaultGrants
     // 只引用 reveal 凭据（无 credential_use 覆盖）时，CP 拒绝（`requireAtomsWithinGrants`
-    // ⇒ FORBIDDEN），与旧 UI 的“未覆盖凭据阻止保存”是同一规则。
+    // ⇒ FORBIDDEN），即“未覆盖凭据阻止保存”。
     const uncoveredTemplate = await request.post(`${CP_URL}/api/v1/agent-templates`, {
         headers: authHeaders,
         data: {
@@ -363,15 +363,15 @@ test("@host credential manager — UI registration, role block, binding, lease u
         expect(capResponse.status(), await capResponse.text()).toBe(200);
     }
 
-    // --- T4.1 ③ UI 绑定（批量：两个 principal 一次提交；workspace cap 由绑定 API 写入）---
-    // PLAN-0772 M2：凭据在资源模块，个人层是默认层（`?layer=USER`）。
+    // --- ③ UI 绑定（批量：两个 principal 一次提交；workspace cap 由绑定 API 写入）---
+    // 凭据在资源模块，个人层是默认层（`?layer=USER`）。
     await page.goto("/resources/credentials?layer=USER", { waitUntil: "load" });
     await openCredentialDetail(page, leaseCredentialId!);
     await page.getByTestId("credentials-tab-bindings").click();
     await expect(page.getByTestId("credential-bindings"), "生效范围文案").toContainText(
         "新建会话生效",
     );
-    // BL-547（task-175）：绑定工作区是 reka Select（触发器为 button），selectOption 不适用；
+    // 绑定工作区是 reka Select（触发器为 button），selectOption 不适用；
     // 选项文本 = workspace.name（ensureWorkspace 命名为 e2e-workspace-<ts>）。
     await chooseRekaOption(page, page.getByTestId("credential-bind-workspace"), /^e2e-workspace-/);
     await expect(page.getByTestId(`credential-bind-agent-${principalId}`)).toBeVisible({
@@ -391,7 +391,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     });
     await page.getByTestId("credentials-detail-close").click();
 
-    // --- T4.2 删除引用报告（绑定后引用可查；此处只验证并取消）---
+    // --- 删除引用报告（绑定后引用可查；此处只验证并取消）---
     await openCredentialDetail(page, leaseCredentialId!);
     await page.getByTestId("credentials-detail-delete").click();
     const referenceList = page.getByTestId("credentials-delete-references");
@@ -406,7 +406,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     await page.getByTestId("credentials-delete-cancel").click();
     await page.getByTestId("credentials-detail-close").click();
 
-    // --- T4.1 ④ 租约 use：manual ask → 审批 → 交付 ---
+    // --- ④ 租约 use：manual ask → 审批 → 交付 ---
     const policyResponse = await request.put(
         `${CP_URL}/api/v1/workspaces/${wsId}/config/approval-policy`,
         {
@@ -441,8 +441,8 @@ test("@host credential manager — UI registration, role block, binding, lease u
     await expect(page.locator("text=Acquired.").first()).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await awaitLatestChatRunCompleted(request, authHeaders, wsId);
 
-    // --- T4.1 ⑤ UI reveal：错误密码内联 → 正确密码一次性展示 ---
-    // PLAN-0772 M2：凭据在资源模块，个人层是默认层（`?layer=USER`）。
+    // --- ⑤ UI reveal：错误密码内联 → 正确密码一次性展示 ---
+    // 凭据在资源模块，个人层是默认层（`?layer=USER`）。
     await page.goto("/resources/credentials?layer=USER", { waitUntil: "load" });
     await openCredentialDetail(page, revealCredentialId!);
     await page.getByTestId("credentials-detail-reveal").click();
@@ -476,7 +476,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     await expect(revealDialog).toBeHidden();
     expect(await page.content(), "关闭 reveal 后页面不得再含明文").not.toContain(revealSecret);
 
-    // --- T4.2 reveal 限流：连续错误密码 → 429 文案 ---
+    // --- reveal 限流：连续错误密码 → 429 文案 ---
     await page.getByTestId("credentials-detail-reveal").click();
     await expect(revealDialog).toBeVisible();
     let rateLimited = false;
@@ -495,7 +495,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     await revealDialog.getByTestId("credentials-reveal-cancel").click();
     await page.getByTestId("credentials-detail-close").click();
 
-    // --- T3.2 审计轨迹（lease 凭据：签发+兑换；无明文）---
+    // --- 审计轨迹（lease 凭据：签发+兑换；无明文）---
     await openCredentialDetail(page, leaseCredentialId!);
     await page.getByTestId("credentials-tab-audit").click();
     const events = page.getByTestId("credential-audit-events");
@@ -509,10 +509,10 @@ test("@host credential manager — UI registration, role block, binding, lease u
     });
     await page.getByTestId("credentials-detail-close").click();
 
-    // --- V5 批量解绑：两个 principal 一次提交 → 已绑定标记消失 ---
+    // --- 批量解绑：两个 principal 一次提交 → 已绑定标记消失 ---
     await openCredentialDetail(page, leaseCredentialId!);
     await page.getByTestId("credentials-tab-bindings").click();
-    // BL-547（task-175）：绑定工作区是 reka Select（触发器为 button），selectOption 不适用；
+    // 绑定工作区是 reka Select（触发器为 button），selectOption 不适用；
     // 选项文本 = workspace.name（ensureWorkspace 命名为 e2e-workspace-<ts>）。
     await chooseRekaOption(page, page.getByTestId("credential-bind-workspace"), /^e2e-workspace-/);
     await expect(page.getByTestId(`credential-bind-agent-${principalId}`)).toBeVisible({
@@ -527,7 +527,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
     ).toHaveCount(0, { timeout: LONG_TIMEOUT_MS });
     await page.getByTestId("credentials-detail-close").click();
 
-    // --- I5 / V2：durable 面零明文（含 reveal 明文）---
+    // --- durable 面零明文（含 reveal 明文）---
     const sessionsRes = await request.get(`${CP_URL}/api/v1/sessions`, { headers: authHeaders });
     expect(sessionsRes.ok()).toBeTruthy();
     const sessions = (await sessionsRes.json()) as { sessions: Array<{ id: string }> };

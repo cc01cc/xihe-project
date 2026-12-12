@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Client telemetry ingress (PLAN-0522). The batch is validated, then written to
+ * Client telemetry ingress. The batch is validated, then written to
  * the local {@code {XIHE_LOG_DIR}/telemetry.log} sink; entries carrying an
  * explicit structured {@code eventId}/{@code eventType} are additionally
  * best-effort relayed to the shared TLM service when the instance
@@ -117,7 +117,7 @@ public class TelemetryController {
 
     /**
      * Server-side caps before any write/relay. An empty batch stays an accepted
-     * no-op (unchanged legacy contract); violations fail the whole batch with a
+     * no-op; violations fail the whole batch with a
      * Problem Details body and write nothing.
      */
     ResponseEntity<?> validate(TelemetryEntry.BatchRequest request) {

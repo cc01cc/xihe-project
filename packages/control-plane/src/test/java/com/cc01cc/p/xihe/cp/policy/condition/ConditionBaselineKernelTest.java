@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-863 / spec/security/authorization.md §2.2: the two <b>MVP fail-closed</b> condition rules,
+ * The two <b>MVP fail-closed</b> condition rules,
  * pinned at the evaluation kernel (no Spring, no database).
  *
  * <p>A: an unregistered condition key makes the carrying grant row inapplicable ⇒ DENY, with the
@@ -157,7 +157,7 @@ class ConditionBaselineKernelTest {
         assertEquals(Set.of(ConditionKeys.WORKSPACE, ConditionKeys.SESSION), ConditionKeys.registered());
     }
 
-    /** The inert gate is exactly the pre-task-863 behaviour. */
+    /** The inert gate behaves exactly like no gate at all. */
     @Test
     void inertGateIsIndistinguishableFromNoGate() {
         PolicyRequest request = request(null);
@@ -182,7 +182,7 @@ class ConditionBaselineKernelTest {
     }
 
     private static GrantAtom atom(String actionClass, String grantId) {
-        // task-933: the origin column is provenance only; these kernel rows are unattributed.
+        // The origin column is provenance only; these kernel rows are unattributed.
         return new GrantAtom(actionClass, "*", grantId, GrantSources.ASSIGNED, null);
     }
 }

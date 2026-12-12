@@ -34,23 +34,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1659: the agent credential boundary after the blanket ban is narrowed.
+ * The agent credential boundary.
  *
  * <p>{@code credential_use} is now bindable to an agent principal, but only as an exact
  * {@code credential:<uuid>} atom; {@code credential_reveal} and {@code credential_manage} stay
  * forbidden. The cap intersection must keep an exact atom it is allowed to carry, and
  * {@link CredentialUseCap} must fail closed on a wildcard even when the ceiling carries one.</p>
  *
- * <p>Mutation control: the old D-1585 invariant reddened when {@code credential_use} was removed
- * from {@code PermissionAtomCatalog.AGENT_FORBIDDEN_ATOMS}; that is exactly the task-1659 change.
- * This test now pins the replacement contract in both directions.</p>
+ * <p>Mutation control: the invariant reddens when {@code credential_use} disappears
+ * from {@code PermissionAtomCatalog.AGENT_FORBIDDEN_ATOMS}. This test pins the replacement
+ * contract in both directions.</p>
  */
 class AgentCredentialAtomForbiddenTest extends AbstractReusableIntegrationTest {
 
     private static final List<String> FORBIDDEN_CREDENTIAL_ATOMS = List.of(
             ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
             ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE).stream()
-            // task-835: the catalog's forbidden set is canonical (`action:…`); compare canonical.
+            // The catalog's forbidden set is canonical (`action:…`); compare canonical.
             .map(com.cc01cc.p.xihe.cp.policy.AtomNames::action)
             .toList();
 

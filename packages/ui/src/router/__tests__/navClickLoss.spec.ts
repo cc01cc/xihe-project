@@ -9,14 +9,14 @@ import { WORKSPACE_PICKER_PATH } from "../../lib/routes";
 import { i18n } from "../../i18n";
 
 /**
- * task-1012：全局导航「点击被吞」的回归判据。
+ * 全局导航「点击被吞」的回归判据。
  *
  * 卡面要的是**可执行**约束，不是注释里的口头约定：
  * 1) 快速连点两个 rail 按钮（同一 tick）后，最终 URL 必须等于**最后一次点击**的目标；
  * 2) 模块二级菜单必须是**非模态** —— 模态 DropdownMenu 会把文档其余部分标成
  *    `pointer-events: none`，于是「菜单开着 → 点另一个 rail 按钮」的第一次点击只用来关菜单，
  *    目标按钮收不到事件（浏览器实测 10/10 丢失，见 evidence/2026-11-24-nav-click-loss）；
- * 3) chevron 触发器不得用 `absolute` 压在导航按钮的命中区上 —— 旧实现里点行右侧
+ * 3) chevron 触发器不得用 `absolute` 压在导航按钮的命中区上 —— 压在命中区上时点行右侧
  *    14px 会开菜单而不导航（实测 10/10）。
  *
  * 这里用**真实 vue-router（memory history）**而不是 vi.mock：本卡要证的是"最终落地路由"，
@@ -55,7 +55,7 @@ async function mountRailAt(path: string) {
 
 const testId = (id: string) => `[data-testid="global-rail-module-${id}"]`;
 
-describe("task-1012 rail 连点可靠性", () => {
+describe("rail 连点可靠性", () => {
     it("同一 tick 内连点 settings → workbench，最终落到最后的 picker 入口", async () => {
         const { wrapper, router } = await mountRailAt(SCHEDULED_TASKS_PATH);
         await wrapper.get(testId("settings")).trigger("click");

@@ -10,21 +10,21 @@ import type {
 } from "@/types";
 
 /**
- * PLAN-0498 credential manager state (consumes the 0496/0497 API surface).
+ * Credential manager state.
  *
- * `load` owns the owner-scoped list; a superseded response is dropped so a slow
+ * `load` owns the owner-scoped list; a replaced response is dropped so a slow
  * older call cannot overwrite a newer one (same guard as the audit store).
- * Lifecycle actions refresh the list on success; the response of a superseded
+ * Lifecycle actions refresh the list on success; the response of a replaced
  * request is dropped. Detail tabs (bindings/references/audit) load per feature
- * in M2/M3 without extending this store.
+ * are separate features and do not extend this store.
  *
- * `task-239`（治本 `task-237` 真栈证实的 P1）：**WORKSPACE 层必须同时带
+ * **WORKSPACE 层必须同时带
  * `ownerType` 与 `ownerId`** —— 契约 `openapi.yaml:960` 写明 "Required for USER/WORKSPACE
  * owners"，而 CP 在缺 `ownerId` 时会把它回落成调用者自己的 user id
  * （`CredentialAdminService.java:357-374`），随后 `isWorkspaceMember(user-uuid, actor)`
  * 恒 false ⇒ **403**（`CredentialAdminService.java:313` 抛
- * `"Workspace membership is required"`；真栈实测见
- * `internal/A03-xihe/evidence/2026-11-12-credentials-workspace-403-probe/`）。
+ * `"Workspace membership is required"`。
+ * 真栈探针证实了这条链路）。
  * 所以这里**不发这个请求**、置 `scopeMissing`，由面板渲染「先选择工作区」的诚实态；
  * **绝不静默退化成无参调用** —— 无参拿到的是调用者自己的 USER 凭据，把它标成工作区凭据
  * 正是本 P1 的反面坑。`USER` / `INSTANCE` 层不传 `ownerId`（`INSTANCE` 若传即 400）。
@@ -72,9 +72,9 @@ export const useCredentialsStore = defineStore("credentials", () => {
     }
 
     /**
-     * task-239：生命周期动作重载**同一层**，而不是无参 `load()`。
-     * 旧写法（`load()` 无参）会在新建/替换/删除工作区凭据后把列表翻回个人层 ——
-     * **既有隐性 bug，非本卡引入**（`lastScope` 之前不存在，刷新只能退回 USER 默认视图）。
+     * 生命周期动作重载**同一层**，而不是无参 `load()`。
+     * 无参 `load()` 会在新建/替换/删除工作区凭据后把列表翻回个人层 ——
+     * 所以刷新必须带 `lastScope`，否则只能退回 USER 默认视图。
      */
     function reload() {
         return load(lastScope.ownerType, lastScope.ownerId);

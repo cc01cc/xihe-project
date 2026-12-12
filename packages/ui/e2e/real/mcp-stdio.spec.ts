@@ -11,8 +11,8 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 // Single-source stdio fixture (e2e/fixtures/fake-stdio-mcp.mjs), consumed as
 // `node -e` source text: the Runtime spawns stdio servers from a workspace cwd,
 // where a repo-relative fixture path would not resolve. Mode "echo-arg" makes
-// tools/call echo the text argument back (the second inlined copy, plan0366,
-// uses mode "echo" for a constant answer).
+// tools/call echo the text argument back (another inline copy of this fixture
+// in a sibling spec uses mode "echo" for a constant answer).
 const FIXTURE_SCRIPT = readFileSync(
     path.resolve(process.cwd(), "e2e/fixtures/fake-stdio-mcp.mjs"),
     "utf8",

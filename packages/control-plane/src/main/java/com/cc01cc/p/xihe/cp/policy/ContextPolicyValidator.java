@@ -55,11 +55,11 @@ import java.util.Set;
  */
 public final class ContextPolicyValidator {
 
-    /** v1 memory types (user ruling 2026-11-02: profile + fact only). */
+/** v1 memory types: profile and fact only. */
     public static final Set<String> MEMORY_TYPES = Set.of("profile", "fact");
     public static final String WRITE_MODE_OFF = "off";
     public static final String WRITE_MODE_TOOL = "tool";
-    /** v1-reserved, planned for M2. Kept named so the refusal message can cite the roadmap value. */
+    /** v1-reserved; kept named so the refusal message can cite the roadmap value. */
     public static final String WRITE_MODE_JUDGE_RESERVED = "judge";
 
     /**
@@ -118,7 +118,7 @@ public final class ContextPolicyValidator {
 
         // Shape-checked here so an illegal value is a 400 at the write gate, never a stored
         // document the resolver later reports as a wiring fault (invalid_value). Both sides trim the
-        // wire value identically, so a padded value is granted exactly as it was validated.
+        // wire value identically, so a padded value is granted exactly as validation saw it.
         JsonNode derivedToolMode = policy.get(DERIVED_RUN_TOOL_MODE_KEY);
         if (derivedToolMode != null) {
             if (!derivedToolMode.isTextual()) {

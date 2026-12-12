@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0576 T1.3: AAD format contract — v1 stays byte-identical to PLAN-0495;
+ * AAD format contract — v1 is frozen byte-identical;
  * v2 has the frozen field order and rejects ambiguous/blank input.
  */
 class CredentialAadTest {

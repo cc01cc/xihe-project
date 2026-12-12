@@ -1,14 +1,14 @@
 // timeout-exempt: C group is a real kill/restart lane (budgets come from env-driven constants, not literals).
 /**
- * task-12 | task-160 §C —— 真栈判据 C 组：B5 + C1–C4。
+ * 真栈判据 C 组：B5 + C1–C4。
  *
- * 判据原文（不改写）：`A03-xihe/spec/session/team-tasks.md` §5.1 B5 与 C1–C4。
+ * 判据原文（不改写）：`spec/session/team-tasks.md` §5.1 B5 与 C1–C4。
  *
  * 车道（唯一合法形态）：**一次性 owned e2e-host 栈**
  *   `XIHE_E2E_TEAM_C=1 node scripts/e2e-host.mjs --jar-mode=use --llm-mode=spawn_agent \
  *      --retries=0 e2e/real/team-c-group.spec.ts`
  * 该形态下 runner 自己启动 CP/Agent/Runtime 并在本 spec 运行期间处于 `tests` 阶段，
- * 因此 BL-538 的声明式停服窗口（`XIHE_E2E_EXPECTED_EXIT_DIR`，见 scripts/e2e-host.mjs:1340/
+ * 因此声明式停服窗口（`XIHE_E2E_EXPECTED_EXIT_DIR`，见 scripts/e2e-host.mjs:1340/
  * 1758/2270/2299 与 journey-b.spec.ts:127 的同构实现）会生效：本 spec 在 kill CP **之前**
  * 先写 `control-plane.json` 声明，runner 把这次非零退出判成 `declared`（记 spec+窗口），
  * 不再 abort 整栈。声明单次消费；kill 未发生时由 disposer 删掉。
@@ -16,14 +16,14 @@
  * 明确禁止：共享 stack-2 上杀 CP；第二个栈编排。CP 的**重启**不在声明机制职责内，
  * 由本 spec 用 runner 启动它时的同一份命令/环境语义拉起并等 `/actuator/health`（同
  * journey-b 重启 Runtime 的做法）；teardown 时 runner 按 e2e 端口段回收该 detached 进程
- * （scripts/e2e-host.mjs:2438 注明的 PLAN-0369 行为）。
+ * （scripts/e2e-host.mjs:2438 注明的行为）。
  *
  * 读数落盘：每步写 `runs/<id>-<ts>.json`（默认 evidence 的 runs/ 由
- * `XIHE_TEAM_C_RUNS_DIR` 指定），退出码语义沿用 task-160：
+ * `XIHE_TEAM_C_RUNS_DIR` 指定），退出码语义：
  *   0 全 PASS / 1 有 FAIL / 2 前置不满足 / 3 有 UNMEASURED（由驱动脚本读 summary 判定，
  *   本 spec 自身只保证「未跑项 = UNMEASURED/PRECONDITION_UNMET + 原因」，不留白当绿）。
  *
- * 与 task-86 的分区：本文件是 task-12 独占的新增文件；不改任何既有 spec、不新增共享 helper。
+ * 分区：本文件是独占的新增文件；不改任何既有 spec、不新增共享 helper。
  */
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -221,7 +221,7 @@ async function readWaitingMouth(
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * BL-538：声明式停服窗口（与 journey-b.spec.ts:127 同构；不新增共享 helper）
+ * 声明式停服窗口（与 journey-b.spec.ts:127 同构；不新增共享 helper）
  * ──────────────────────────────────────────────────────────────────────────── */
 
 interface Declaration {
@@ -466,7 +466,7 @@ async function buildFixture(
 /**
  * B5 needs a real `spawn_agent`: the principal must carry SPAWN_AGENT, the *operator* needs the
  * same ceiling (principal cap ⊆ operator union), and the session freezes the snapshot at creation
- * (plan0630-delegation-walkthrough.spec.ts:286-327 is the proven recipe; this is its minimal form).
+ * (the delegation walkthrough spec:286-327 is the proven recipe; this is its minimal form).
  */
 async function buildSpawnFixture(request: APIRequestContext): Promise<Fixture> {
     const ctx = await registerJourneyUser(request, "team-c-b5");
@@ -478,7 +478,7 @@ async function buildSpawnFixture(request: APIRequestContext): Promise<Fixture> {
     expect(me.ok(), await me.text()).toBeTruthy();
     const { id: userId } = (await me.json()) as { id: string };
     // The operator's own ceiling must include SPAWN_AGENT: the workspace cap is checked as
-    // `cap ⊆ principal atoms` AND `cap ⊆ actor atoms` (plan0630:286-310).
+    // `cap ⊆ principal atoms` AND `cap ⊆ actor atoms` (same recipe:286-310).
     seedUserGrant(userId, ctx.workspaceId, [{ actionClass: "SPAWN_AGENT", resource: "*" }]);
     const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
         name: `TeamCSpawn${Date.now().toString(36)}`,
@@ -494,7 +494,7 @@ async function buildSpawnFixture(request: APIRequestContext): Promise<Fixture> {
                 `'role', 'instance', NULL, 'read', now() ON CONFLICT DO NOTHING`,
         );
     // The bind happened inside the helper with read-only permissions, so the SPAWN_AGENT atom must
-    // exist on the principal BEFORE the cap is widened (plan0630:288-321). Seed, widen, re-seed.
+    // exist on the principal BEFORE the cap is widened (same recipe:288-321). Seed, widen, re-seed.
     grantSpawnAtom();
     const widened = await request.put(
         `${CP_URL}/api/v1/workspaces/${ctx.workspaceId}/agents/${principalId}`,
@@ -636,7 +636,7 @@ function runStatus(runId: string): string {
     );
 }
 
-/** 读 CP 日志是否出现 D-1836 的签名（`No active transaction`）。 */
+/** 读 CP 日志是否出现 `No active transaction`。 */
 function scanD1836(): { hits: number; lines: string[] } {
     const logsDir = path.join(HOST_ROOT, "logs");
     if (!existsSync(logsDir)) return { hits: 0, lines: [] };
@@ -667,7 +667,7 @@ function scanCpLogs(pattern: RegExp): { hits: number; lines: string[] } {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * task-724 C3：runner-owned Agent 故障注入（runner 只在 C 组一次性栈上暴露）
+ * C3：runner-owned Agent 故障注入（runner 只在 C 组一次性栈上暴露）
  * ──────────────────────────────────────────────────────────────────────────── */
 
 const HOST_CONTROL_URL = process.env.XIHE_E2E_HOST_CONTROL_URL ?? "";
@@ -788,7 +788,7 @@ test.describe("task-12 C group — real-stack kill/restart criteria @host", () =
             psqlScalar(
                 `SELECT count(*) FROM agent_graph_checkpoints c JOIN agent_graph_checkpoint_lineages l ` +
                     `ON l.lineage_id = c.lineage_id WHERE l.source_run_id = '${runId}' ` +
-                    // V72: the payload column is `checkpoint_blob BYTEA`; `encode(...,'escape')` is a
+                    // the payload column is `checkpoint_blob BYTEA`; `encode(...,'escape')` is a
                     // text-safe projection that cannot throw on binary (unlike convert_from).
                     `AND encode(checkpoint_blob,'escape') LIKE '%ask_user%'`,
             ),
@@ -827,7 +827,7 @@ test.describe("task-12 C group — real-stack kill/restart criteria @host", () =
                 : "FAIL",
         );
 
-        // task-724 C1 negative control: the same-stack fixture chain
+        // C1 negative control: the same-stack fixture chain
         // `unregistered_schema` emits one tool call whose name is not in the
         // graph registry. The Agent's chat model adapter (`_check_response`,
         // api_chat_model.py) rejects it before the graph dispatches, so the run
@@ -1144,7 +1144,7 @@ test.describe("task-12 C group — real-stack kill/restart criteria @host", () =
         }
         const questionId = pending.value[0]?.[0] ?? "";
         const answerText = `T12C C3 durable ${Date.now()}`;
-        // task-724: force the CP→Agent respond call to fail. The runner-owned
+        // force the CP→Agent respond call to fail. The runner-owned
         // transparent proxy answers only this path with 502; the Agent keeps
         // running and the C3 flow (answer durable → park → replay) is real.
         const controlExposed = Boolean(HOST_CONTROL_URL && HOST_CONTROL_TOKEN);

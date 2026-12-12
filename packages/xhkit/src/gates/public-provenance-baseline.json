@@ -2,18 +2,18 @@
   "schema": "public-provenance-baseline-v1",
   "generatedAt": "2026-12-12",
   "totals": {
-    "path:machine": 120,
-    "ledger:BL": 1333,
-    "ledger:D": 2646,
-    "path:private": 191,
-    "ledger:task": 12676,
-    "ledger:PLAN": 7641,
-    "ledger:T": 2765,
-    "design:D": 830,
+    "path:machine": 119,
+    "ledger:BL": 1226,
+    "ledger:D": 2527,
+    "path:private": 185,
+    "ledger:task": 12034,
+    "ledger:PLAN": 6463,
+    "ledger:T": 2167,
+    "design:D": 654,
     "filename:ledger": 158,
     "ledger:CP": 84,
-    "design:P": 18,
+    "design:P": 15,
     "filename:decision": 2
   },
-  "digest": "sha256:9e426576071c1ee6a5aff3cfa9a1bd6e4d5d05183dca5a533940b0279322800e"
+  "digest": "sha256:f8c18d6f47516ae4fc4650025ceea01aeef4a2dae6219e61431c36356f44544b"
 }

@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1653: target visibility for the unified collaboration refs surface.
+ * Target visibility for the unified collaboration refs surface.
  *
  * <p>This class is read-only. It checks every target through its owning read face and never
  * publishes an event or creates a second workflow path. Private decisions reuse the owning read

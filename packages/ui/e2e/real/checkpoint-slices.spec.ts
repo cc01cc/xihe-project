@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0338 M1 (T1.1–T1.3) @host matrix — Run checkpoint **slice model** on the
+ * @host matrix — Run checkpoint **slice model** on the
  * isolated real stack (native CP/Agent/Runtime + Docker Sandbox + fake LLM).
  *
  * Semantics under test (2026-09-16 slice model, spec/slice-model.md):
@@ -10,7 +10,7 @@
  *   - restore is git-native against the slice (`restore` for M/D, `delete` for
  *     A) with `acknowledgeTypeChanges`, per-path outcomes + `suspects`; excluded
  *     paths (`.env`, `node_modules/`, …) are never planned and never touched;
- *   - nested repositories are flattened (PLAN-0361 L1): their files become
+ *   - nested repositories are flattened: their files become
  *     ordinary blobs in the slice (restorable per file) and any `.git` is
  *     skipped and never enters the shadow object store.
  *
@@ -33,7 +33,7 @@
  *
  * Evidence: structured observations are appended to
  * `.local/evidence/checkpoint-slices/<llm-mode>.jsonl` (consumed by the
- * PLAN-0338 `evidence/t1.1-host-matrix.md` write-up).
+ * the host matrix write-up).
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -72,9 +72,9 @@ const PROJECT_DIR = path.resolve(process.cwd(), "../..");
 const HOST_ROOT =
     process.env.XIHE_WORKSPACE_HOST_ROOT ?? path.join(PROJECT_DIR, ".tmp", "e2e-host", RUN_ID);
 const EVIDENCE_DIR = path.join(PROJECT_DIR, ".local", "evidence", "checkpoint-slices");
-// PLAN-0369: workspace this file's Agent binding was ensured for.
+// workspace this file's Agent binding was ensured for.
 let agentBindingWorkspaceId = "";
-// PLAN-0361: the bound-principal chat session this spec sends through.
+// the bound-principal chat session this spec sends through.
 let checkpointSessionId = "";
 
 const NONCE = Date.now().toString(36),
@@ -396,7 +396,7 @@ async function checkpointFile(
 
 async function openWorkspace(page: Page, ctx: JourneyContext): Promise<void> {
     seedPage(page, ctx);
-    // PLAN-0361 checkpoint E2E bootstrap fix: sessions need a bound Agent principal,
+    // Checkpoint E2E bootstrap: sessions need a bound Agent principal,
     // so open the bootstrapped session's chat route directly rather than relying on
     // the removed auto-create path that left the workspace on its empty state.
     await page.goto(`/workbench/${ctx.workspaceId}/session/${checkpointSessionId}`, {
@@ -411,7 +411,7 @@ async function openWorkspace(page: Page, ctx: JourneyContext): Promise<void> {
  * Send a chat message and return the Run id from the `POST /api/v1/chat`
  * response. Retries cover the two known hazards without sleeps: a session
  * switch clearing the input asynchronously, and a click before the SSE
- * component hydrates that never POSTs (PLAN-294 M1).
+ * component hydrates that never POSTs .
  */
 async function startRun(
     page: Page,
@@ -419,13 +419,13 @@ async function startRun(
     headers: Record<string, string>,
     text: string,
 ): Promise<string> {
-    // PLAN-0369: keep the Agent's single MCP workspace bound to this spec.
+    // keep the Agent's single MCP workspace bound to this spec.
     if (agentBindingWorkspaceId) await ensureAgentWorkspaceBinding(agentBindingWorkspaceId);
     // The Agent rebind restarts the process; CP's cached Agent health gates chat
     // admission. Without this wait the Run is queued with `agent_down` and can end
     // without a `done` event → CP synthesizes `ambiguous` (AGENT_DONE_MISSING).
     await waitForControlPlaneAgentReady(request, headers);
-    // PLAN-0439: chat admission requires an explicit Session binding (READY chat
+    // chat admission requires an explicit Session binding (READY chat
     // connection + template pin) — the send path binds the session first.
     if (checkpointSessionId) await ensureChatBinding(page, checkpointSessionId);
     const input = page.locator('[data-testid="chat-input"]'),
@@ -805,7 +805,7 @@ test.describe("@host PLAN-0338 checkpoint slice model (real Runtime + CP)", () =
         });
     });
 
-    // S3 ─ nested repository files are flattened and restorable (PLAN-0361 L1) ─
+    // S3 ─ nested repository files are flattened and restorable ─
     test("S3: nested repository files are captured as ordinary blobs and restorable", async ({
         page,
         request,

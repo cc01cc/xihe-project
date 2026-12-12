@@ -71,7 +71,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
         const content = readBody.content ?? readBody.data ?? "";
         expect(content).toContain(fileContent);
 
-        // Delete goes through the CP so the logical Workspace is marked deleted;
+        // Deletion goes through the CP so the logical Workspace is marked deleted;
         // the Runtime only releases ephemeral Sandbox state and keeps files.
         const delRes = await request.delete(`${CP_URL}/api/v1/workspaces/${wsId}`, {
             headers: { Authorization: `Bearer ${auth.accessToken}` },

@@ -20,10 +20,10 @@ import java.util.UUID;
 import java.util.Set;
 
 /**
- * task-2031: {@code GET/PATCH /api/v1/instance/manifest}.
+ * The read/write face of the instance manifest: {@code GET/PATCH /api/v1/instance/manifest}.
  *
  * <p>The endpoint is instance-scoped: the actor must already be authenticated; read requires
- * N2 {@code READ_INSTANCE_CONTENT}, write requires N3 {@code WRITE_INSTANCE_CONTENT}. The request
+ * {@code READ_INSTANCE_CONTENT}, write requires {@code WRITE_INSTANCE_CONTENT}. The request
  * body never carries an instance id, so a tab cannot redirect the edit at another instance.</p>
  */
 @RestController

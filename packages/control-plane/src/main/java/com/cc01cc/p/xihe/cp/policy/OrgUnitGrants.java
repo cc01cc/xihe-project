@@ -23,9 +23,9 @@ import java.util.UUID;
  *
  * <p><b>Judgement comes from {@link OrgUnitGovernancePolicy}, via the expander.</b> Rows whose role
  * carries a non-governance atom are dropped here exactly as on the write side — one predicate,
- * two entry points ({@code M2-8c}). This class adds no whitelist of its own.</p>
+ * two entry points. This class adds no whitelist of its own.</p>
  *
- * <p><b>No caching</b> ({@code M2-10a}): every call re-reads both the membership and the bindings,
+ * <p><b>No caching</b>: every call re-reads both the membership and the bindings,
  * so moving a member changes authority on the next evaluation. A {@code @Cacheable} here — or a
  * static map for "hot" subjects — would break that guarantee and reintroduce the stale-answer class
  * of bug the plan forbids.</p>
@@ -89,7 +89,7 @@ public class OrgUnitGrants {
     }
 
     /**
-     * grant vocabulary → {@code org_unit_members.member_kind} ({@code V164} CHECK vocabulary).
+     * grant vocabulary → {@code org_unit_members.member_kind} (the column's CHECK vocabulary).
      *
      * <p>The two vocabularies differ on purpose: {@code grants.subject_type} says {@code user}
      * because that is who the token belongs to, while a membership row says {@code human} because

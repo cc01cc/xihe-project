@@ -2,17 +2,17 @@ import { logger } from "@/lib/logger";
 import type * as shikiModule from "shiki";
 
 /**
- * PLAN-0753 M1 (F1/F2/F3, task-167 render matrix): one lazy shiki singleton for the whole app.
+ * One lazy shiki singleton for the whole app.
  *
- * - **F1**: `createHighlighter()` used to run per code block per content change, reloading 15
+ * - **call cost**: `createHighlighter()` must not run per code block per content change, reloading 15
  *   grammars + 2 themes every time. The singleton loads once; every block reuses the instance.
- * - **F2**: both app themes are registered and every highlight carries BOTH palettes as CSS
+ * - **dual palette**: both app themes are registered and every highlight carries BOTH palettes as CSS
  *   custom properties (`defaultColor: false`), so which palette paints follows the document
  *   scheme (Tailwind `dark` class on `<html>`; see `styles/main.css`) instead of a pinned
  *   theme name. The theme ids below are shiki grammar ids, not a second design language — the
  *   selection is CSS-driven and never hardcoded at the call site.
- * - **F3**: this composable is the single highlight path for streaming and final states alike;
- *   the per-token highlight.js branch is gone. highlight.js itself stays in package.json
+ * - **single path**: this composable is the single highlight path for streaming and final states alike;
+ *   there is no per-token highlight.js branch. highlight.js itself stays in package.json
  *   untouched (design #5: a later @git-diff-view adoption would reuse it as one copy).
  */
 const PRELOADED_LANGS = [

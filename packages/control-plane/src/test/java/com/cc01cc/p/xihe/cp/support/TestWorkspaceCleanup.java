@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 /**
- * PLAN-0710: deterministic, deadlock-tolerant cleanup for workspace-scoped CP test fixtures.
+ * Deterministic, deadlock-tolerant cleanup for workspace-scoped CP test fixtures.
  *
  * <p><b>Why:</b> integration classes run async chat/spawn threads whose cascades touch
  * {@code sessions}/{@code chat_runs} while {@code @AfterEach} deletes the same workspace. Two
@@ -47,7 +47,7 @@ public final class TestWorkspaceCleanup {
     }
 
     /**
-     * Hard-deletes a fixture workspace after clearing the task-2088 working-root cycle.
+     * Hard-deletes a fixture workspace after clearing the working-root cycle.
      *
      * <p>{@code workspaces.default_working_root_id} references {@code workspace_roots} and
      * {@code workspace_roots.workspace_id} references {@code workspaces} with

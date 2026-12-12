@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-316 —— 窗口化渲染（PLAN-0670 M2d.2）**在产品浏览器里真的生效**。
+ * 窗口化渲染**在产品浏览器里真的生效**。
  *
  * 缺陷链（修复前）：`MessageList.vue` 用 `inject(MessageScrollerContextKey, null)` 取滚动视口，而
  * 提供该 context 的 `MessageScrollerProvider` 是它**自己的子节点** ⇒ inject 恒 null ⇒
@@ -9,7 +9,7 @@
  * 本 spec 是**真实浏览器**判据（mock 车道，headless）：jsdom 没有布局、`clientHeight` 恒 0，
  * 单测只能伪造高度；只有真实浏览器能证明"产品里窗口真的在切"。
  *
- * 同时守住 BL-315：窗口化一旦生效，`measure()` 会被渲染 effect 真实读到，自触发循环（Vue
+ * 同时守住自触发循环：窗口化一旦生效，`measure()` 会被渲染 effect 真实读到，循环（Vue
  * `Maximum recursive updates exceeded`）会立刻回到 dev 构建的 pageError 里 —— 所以这里
  * 用 `expectNoPageFailures` 把 pageError / console error / >=400 响应一并判零。
  */
@@ -63,7 +63,7 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
     });
 
     test.afterEach(() => {
-        // BL-315 回归（真实浏览器、窗口化生效的前提下）：零 pageError / 零 console error。
+        // 自触发循环回归（真实浏览器、窗口化生效的前提下）：零 pageError / 零 console error。
         expectNoPageFailures(failures, [FONT_ORIGIN_FAILURE]);
     });
 
@@ -100,12 +100,12 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
         expect(topSpacerHeight, "顶部占位必须为正").toBeGreaterThan(0);
 
         /**
-         * task-238 / D-1631 —— **入口即贴底的直接读数**（此前只有上面两条间接证据：最早行不在 DOM、
+         * **入口即贴底的直接读数**（上面两条只是间接证据：最早行不在 DOM、
          * 顶部占位为正）。首次进入长会话若被虚拟器的首次 attach 写回打成 0（修前实测：产品侧
          * `scrollToEnd` 写 44390，30 ms 后被库写回 0，而 `defaultScrollPositionAppliedRef` 是一次性
          * latch ⇒ 不再重试），窗口就永久停在顶部：`rows 1..13 / topSpacer=0 / bottomSpacer=42676`。
          * 间接证据对「停在顶部」的判别力来自排他 —— topSpacer>0 只说明窗口切过，不说明停在底部。
-         * 8 px 容差与 BL-340 `TOLERANCE_PX` 同口径，吸收 spacer 取整与亚像素。
+         * 8 px 容差与上滚采样门 `TOLERANCE_PX` 同口径，吸收 spacer 取整与亚像素。
          */
         await expect
             .poll(
@@ -137,11 +137,11 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
      * 3. 全程零 pageError / console error（`afterEach` 的 `expectNoPageFailures`）。
      */
     /**
-     * BL-340 上滚补偿族 · **task-259 已修，fixme 已解除**（2026-11-15 23:35）。
+     * 上滚补偿族 · **已修，fixme 已解除**。
      *
-     * 历史（保留以免重蹈）：task-255 之前长会话首次进入**停在顶部**（初始 st=0）⇒ 第一步
-     * `max(0, 0-2000)=0` ⇒ 序列全 0 ⇒「单调不增 + 能到顶」**平凡成立**（假绿，D-1634）；
-     * task-255 修好落点后本条转真红，暴露的是既有缺陷。task-255 收口时临时 fixme，由本卡解除。
+     * 保留以免重蹈：落点未修时长会话首次进入**停在顶部**（初始 st=0）⇒ 第一步
+     * `max(0, 0-2000)=0` ⇒ 序列全 0 ⇒「单调不增 + 能到顶」**平凡成立**（假绿）；
+     * 落点修好后本条转真红，暴露的是既有缺陷；定位清楚后 fixme 解除。
      *
      * **修法（两处，缺一不可）：
      *   ① `MessageList.vue` 给视口加 `[overflow-anchor:none]` —— 关掉**浏览器原生滚动锚定**。

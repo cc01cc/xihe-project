@@ -1,5 +1,5 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// PLAN-0343 U1/V6: run-terminal usage line — task-936 moved it to the bottom status bar.
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// Run-terminal usage line — it lives in the bottom status bar.
 // Flow: register → workspace page → deterministic write_file chat (approve) →
 // run reaches done → the status-bar usage reading must show tokens, a mapped cost
 // (or 未定价) and a source badge. DOM + screenshot + console evidence.
@@ -47,7 +47,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         page,
         request,
     }) => {
-        // PLAN-0369: the deterministic write_file marker only exists in the fake-LLM
+        // the deterministic write_file marker only exists in the fake-LLM
         // `write_file` mode; the built-in `mock` provider never emits a tool call.
         test.skip(
             LLM_MODE !== "write_file",
@@ -59,7 +59,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         });
 
         seedPage(page, ctx);
-        // PLAN-0369: this spec's workspace may differ from the previously bound
+        // this spec's workspace may differ from the previously bound
         // one — restart the Agent so its MCP context matches before the chat.
         await ensureAgentWorkspaceBinding(ctx.workspaceId);
         await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
@@ -90,7 +90,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         // once per run, before done).
         await awaitLatestChatRunCompleted(request, ctx.headers, ctx.workspaceId);
 
-        // The usage line: tokens · cost · source badge. task-936（收 task-941）把这份读数从会话头
+        // The usage line: tokens · cost · source badge. 这份读数从会话头
         // 搬到**底部状态栏**；`workspace-conversation` 里已经没有它，`check-session-shell` SS4 还钉着
         // 「头部不得回潮」⇒ 旧定位在 develop 上是空的（本用例因此是存量红点）。
         // 断言口径**不变**：一轮 run 结束后仍要同时看到 tokens · 费用 · 计费来源，只是搜索面换到
@@ -104,8 +104,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         // tokens segment (in <n> · out <n>)
         expect(lineText).toMatch(/in \d+ · out \d+/);
         // cost segment: $number, 未定价（无价目表条目）, or —（无 token 计数时的用量兜底）
-        //
-        // task-52 / batch-02 ①：原断言钉的是内部术语 `未映射`（CP `UsageCostMapper` 的
+        // 原断言钉的是内部术语 `未映射`（CP `UsageCostMapper` 的
         // `"unmapped"` 原始标记）。用户看不出「未映射」= 「这个模型没有价目表条目」⇒ 前端改成
         // 「未定价」。**CP 的 wire 值没动**（`costNote` 仍是英文原样，进 `:data-cost-note`），
         // 改的只是展示层 —— 所以这条断言现在钉的是**用户能读到的那句话**。
@@ -113,7 +112,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         // source badge: 真实计费 | 估算 | 用量兜底（原 real/estimated/fallback 三个内部标记）
         expect(lineText).toMatch(/真实计费|估算|用量兜底/);
 
-        // task-945：读数已经不在会话头 ⇒ 证据文件名同步改掉，并落到 Playwright 的持久目录
+        // 读数已经不在会话头 ⇒ 证据文件名同步改掉，并落到 Playwright 的持久目录
         // （相对 cwd 的 `usage-line-header.png` 是旧的 E_EVIDENCE_NOT_PERSISTED 落点）。
         await page.screenshot({
             scale: "css",

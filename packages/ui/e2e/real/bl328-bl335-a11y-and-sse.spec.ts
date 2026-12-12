@@ -1,15 +1,15 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-328 / BL-332 / BL-333 / BL-335 真栈复核（`@host`）。
+ * 真栈复核（`@host`）。
  *
  * 四条都是"产品已修 + 单测绿，但没有端到端证据"。本文件按可行性分档，**不伪绿**：
  *
  * | BL | 本文件覆盖 | 说明 |
  * |---|---|---|
- * | **BL-332** | ✅ | 同 context 两页 ⇒ workspace 上游 `/api/v1/events?workspaceId=…` **恰好 1 条**；依据 `useWorkspaceSSE.ts:190` 的 `useSharedEventLeader(channelKey, upstreamConnect, …)` |
- * | **BL-335** | ✅ | 需把**同一用户**的并发订阅推过 8（CP `UserChannelSseManager.java:103/136` 第 9 条回 `429 USER_CHANNEL_FULL`）⇒ 9 个**独立 context**（共享 leader 让同 context 不撞限）；原表写「skipped」是旧状态，task-78 更正 |
- * | **BL-328** | ↗ | 真实现已迁至 `bl328-bl333-a11y-and-sse.spec.ts`（approval 车道：Escape ⇒ 焦点落 pill ⇒ 点 pill 重开）；本文件旧占位只有 skip 声明、无 body，task-78 已删 |
- * | **BL-333** | ↗ | 同上文件（A 页决定 ⇒ B 页卡片 1s 级消失且再点不发请求 + 草稿保留） |
+ * | **共享 SSE** | ✅ | 同 context 两页 ⇒ workspace 上游 `/api/v1/events?workspaceId=…` **恰好 1 条** |
+ * | **第 9 条订阅** | ✅ | 同一用户并发订阅推过 8（第 9 条回 `429 USER_CHANNEL_FULL`）⇒ 9 个**独立 context** |
+ * | **Escape 关闭审批卡** | ↗ | 真实现见 a11y/SSE spec（approval 车道：Escape ⇒ 焦点落 pill ⇒ 点 pill 重开） |
+ * | **跨页审批** | ↗ | 同上文件（A 页决定 ⇒ B 页卡片 1s 级消失且再点不发请求 + 草稿保留） |
  *
  * 必须经 `scripts/e2e-host.mjs` 运行。
  */

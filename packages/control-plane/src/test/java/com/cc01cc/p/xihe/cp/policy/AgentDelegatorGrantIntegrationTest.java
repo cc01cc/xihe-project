@@ -33,14 +33,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 2026-11-04 ruling (task-25): {@code AGENT_DELEGATOR} actually reaches the run's authorization
+ * {@code AGENT_DELEGATOR} reaches the run's authorization
  * surface.
  *
  * <p><b>验收顺序是契约的一部分</b>：绑定 {@code AGENT_DELEGATOR} + 工作区能力上限含
- * {@code SPAWN_AGENT} → 创建会话 → 该会话的授权面含该原子。task-1373 删掉了
- * {@code sessions.agent_permissions_snapshot} 之后，会话的授权面就是它的 PRIMARY participant
- * 的 live cap：<b>事后授予对已存在会话同样立即生效</b>（此前被冻结快照挡住）。这是本卡记录在案的
- * 行为放宽，反向断言也因此从「旧会话不变」改成「旧会话跟随」。</p>
+ * {@code SPAWN_AGENT} → 创建会话 → 该会话的授权面含该原子。会话的授权面就是其 PRIMARY
+ * participant 的 live cap：<b>事后授予对已存在会话同样立即生效</b>。这是本契约记录在案的行为
+ * 放宽，反向断言也因此从「旧会话不变」改成「旧会话跟随」。</p>
  *
  * <p>两条真实的"缩小/提权"规则（不是测试取巧）：
  * ① 授予角色受「you cannot grant what you do not hold」约束，所以本测试把操作者提升为实例
@@ -112,8 +111,7 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
         grantDelegatorRole(principalId);
         bindAgentToWorkspace(principalId, SPAWN_ATOM_JSON);
 
-        // 3) task-1373：会话不再持有冻结快照 ⇒ 授予对**已存在会话**同样立即生效。
-        //    （快照列被删前这里断言的是相反的一条；行为放宽已记录在 task-1373 证据 README。）
+        // 3) 会话不持有冻结快照 ⇒ 授予对**已存在会话**同样立即生效。
         assertTrue(agentPrincipalService.resolveCapFor(principalId, workspaceId).toString()
                 .contains(SPAWN_AGENT), "授予 + cap 之后的 live cap 应立即可见");
         assertTrue(sessionSnapshot(existingSessionId).contains(SPAWN_AGENT),
@@ -189,8 +187,8 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
     }
 
     /**
-     * task-1373: a Session no longer freezes a cap column. The authorization input for an existing
-     * Session is now its PRIMARY participant's live cap, so this reads exactly that.
+     * A Session does not freeze a cap column. The authorization input for an existing
+     * Session is its PRIMARY participant's live cap, so this reads exactly that.
      */
     private String sessionSnapshot(String sessionId) {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();

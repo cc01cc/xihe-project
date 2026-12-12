@@ -46,8 +46,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1233: the three-condition retry gate, exercised at the dispatcher boundary with a local fake
- * provider. Plain JUnit + Mockito (no Spring context) so the card adds no test-context footprint.
+ * * The three-condition retry gate, exercised at the dispatcher boundary with a local fake
+ * * provider. Plain JUnit + Mockito (no Spring context) so the class adds no test-context footprint.
  */
 class LlmDispatchRetryTest {
 
@@ -246,11 +246,10 @@ class LlmDispatchRetryTest {
      * accepted the connection, but no response header ever arrived (it died mid-generation). The
      * client cannot tell "never dispatched" from "already billed", so we must not replay.
      *
-     * <p>Before this card's fix the classifier keyed on "send() threw IOException" and recorded
-     * {@code connect_failed}, which retried — a second connection for work the provider may already
-     * have done. Measured on JDK 25: a dead port surfaces as {@code ConnectException}, an accepted
-     * connection that dies without a header as {@code IOException("HTTP/1.1 header parser received
-     * no bytes")}.</p>
+     * * <p>The classifier keys on what the socket did, not on "send() threw IOException": a dead port
+     * * surfaces as {@code ConnectException} and is a connect failure, while an accepted connection that
+     * * dies before a header is a {@code stream_aborted} outcome: a retry would repeat work the provider
+     * * may already have billed.</p>
      */
     @Test
     void neverRetriesOnceTheRequestWasWrittenEvenWithoutAResponseHeader() throws Exception {
@@ -352,7 +351,7 @@ class LlmDispatchRetryTest {
      *
      * <p>Draining the body is not cosmetic: closing a socket that still has received-but-unread data
      * makes Windows send RST instead of FIN, which would throw away the response bytes we are trying
-     * to prove were relayed. That is precisely the flakiness this rewrite removes.</p>
+     * * to prove were relayed.</p>
      */
     private static void readRequest(Socket socket) throws IOException {
         InputStream in = socket.getInputStream();
@@ -412,8 +411,8 @@ class LlmDispatchRetryTest {
      * Accept the connection, read the request, then RST without answering.
      *
      * <p>Nothing was sent, so the client gets an IOException from {@code send()} — but the request
-     * had already reached the provider. This is the shape that used to be mislabelled
-     * {@code connect_failed} and retried.</p>
+     * * had already reached the provider. This is the shape that must be classified as a stream abort,
+     * * never as {@code connect_failed} that may be retried.</p>
      */
     private static void serveSilentDeath(ServerSocket server, AtomicInteger counter) {
         try (Socket socket = server.accept()) {

@@ -10,8 +10,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * PLAN-0343 decision #7 / PLAN-0354 Q5-A: the single cost computation point
- * (pricing domain, per-MTok). Extracted verbatim from ChatController so both the
+ * The single cost computation point
+ * (pricing domain, per-MTok). Both the run-terminal usage snapshot and the
  * run-terminal usage snapshot and the compaction.applied usage sub-object map
  * cost the same way.
  *

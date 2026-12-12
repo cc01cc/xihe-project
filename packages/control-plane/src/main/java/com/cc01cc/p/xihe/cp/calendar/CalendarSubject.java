@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1856: a calendar is an identity-bearing first-class resource.
+ * A calendar is an identity-bearing first-class resource.
  *
  * <p>The owner principal is either a human account or an Agent principal. The Agent's human
  * owner is resolved through {@code agent_principals.agent_owner_user_id}; this table never

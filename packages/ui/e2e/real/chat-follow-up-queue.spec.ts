@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { randomUUID } from "node:crypto";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
@@ -25,7 +25,7 @@ async function createBoundAgent(
     headers: Record<string, string>,
 ): Promise<string> {
     seedUserGrant(userId, workspaceId, [{ actionClass: "delete", resource: "*" }]);
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -113,12 +113,12 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
         register.status(),
     );
     const auth = (await register.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // registration no longer creates a workspace; create one explicitly.
     auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
     const headers = {
         Authorization: `Bearer ${auth.accessToken}`,
         "Content-Type": "application/json",
-        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
+        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
         // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再有 409 上下文前置。
         "X-Workspace-Id": auth.workspaceId,
     };
@@ -146,7 +146,7 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
     await page.getByTestId("workspace-create-session").click();
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
-    // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项。
+    // reka Select —— 按 id 反查名字后点选项。
     await chooseWorkspacePrincipalById(page, agentSelect, principalId);
     await page.getByTestId("workspace-create-agent-session").click();
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });

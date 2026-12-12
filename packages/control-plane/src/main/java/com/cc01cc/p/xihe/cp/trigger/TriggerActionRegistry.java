@@ -45,7 +45,7 @@ public class TriggerActionRegistry implements TriggerActionExecutor {
 
     @Override
     public ActionOutcome execute(TriggerRecords.DeliveryContext context) {
-        // D-1980: only actions that create a new run/job consume depth. Refuse
+        // Only actions that create a new run/job consume depth. Refuse
         // the fifth hop before any domain command is issued; advice/decision/notify stay
         // lightweight and do not extend the chain.
         boolean createsAutomation = switch (context.subscription().actionKind()) {

@@ -25,7 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 /**
- * PLAN-0610 W3-3: the workspace-membership seam against real PostgreSQL.
+ * The workspace-membership seam against real PostgreSQL.
  *
  * <p>Four claims, each cross-surface (the point of round-4 P2-5 is that all readers agree):</p>
  *
@@ -36,8 +36,8 @@ import com.cc01cc.p.xihe.cp.support.TestRestClient;
  *       tenant gate, appears in the member list and sees the workspace in its workspace list — the
  *       three readers that used to query {@code workspace_users} directly.</li>
  *   <li>A member removal through the API drops the binding, so every reader stops admitting the
- *       subject (V89 dropped the legacy table, so the binding is the only membership fact).</li>
- *   <li><b>Reads stay out of the audit table</b> (PLAN-0651 V7): three identical member-list GETs
+ *       subject (the binding is the only membership fact).</li>
+ *   <li><b>Reads stay out of the audit table</b>: three identical member-list GETs
  *       add no {@code audit_logs} rows, while a rejection the guard must record adds exactly one —
  *       the control that proves the counter could have moved at all.</li>
  * </ol>
@@ -124,7 +124,7 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
         String memberId = userIdOf(register("seam-removal-member@test.com"));
         String memberToken = login("seam-removal-member@test.com");
 
-        // A workspace-tier binding is the only way in (V89 dropped workspace_users).
+        // A workspace-tier binding is the only way in.
         jdbc.update("INSERT INTO grant_preset_bindings (id, role_id, subject_type, subject_id, scope_type,"
                         + " scope_id, granted_at) SELECT gen_random_uuid(), r.id, 'user',"
                         + " CAST(? AS UUID), 'workspace', CAST(? AS UUID), NOW()"
@@ -148,7 +148,7 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
 
     @Test
     void nonMemberDenialIsLoggedAsActionAtomDeniedWithSourceNone() throws Exception {
-        // PLAN-0651 T1.5 (proposal B, B5): the member-face denial must produce the canonical
+        // The member-face denial must produce the canonical
         // [POLICY] event=action_atom_denied line with the four closed fields, and a subject
         // denied here holds MANAGE_WORKSPACE_MEMBERS from no evaluation source (source=none).
         String ownerToken = register("seam-atom-owner@test.com");
@@ -197,13 +197,13 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
     }
 
     /**
-     * PLAN-0651 T4.5 / verify V7: the member list is one of the four named read faces, so three
+     * The member list is one of the four named read faces, so three
      * identical GETs must not append a row per request to {@code audit_logs}. The rejected
      * escalation after the reads is the positive control: "the count did not move" is also what an
      * unused table reports, so the same test proves the counter is live — a decision the guard must
      * record moves it by exactly one row.
      *
-     * <p>V7's write-face clause ("an allowed write keeps its existing audit row") is covered by the
+     * <p>The write-face clause ("an allowed write keeps its existing audit row") is covered by the
      * role/binding and member write tests, so this case stays on the read face plus the counter's
      * liveness.</p>
      */
@@ -266,7 +266,7 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
 
     /**
      * A real instance {@code ADMIN} (MANAGE_ROLES without the super-admin's atom set): the
-     * plausible-requester shape for the grant-guard rejection used as the V7 positive control.
+     * plausible-requester shape for the grant-guard rejection used as the positive control.
      */
     private String instanceAdmin(String email) throws Exception {
         register(email);
@@ -296,7 +296,7 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
                         + " 'assigned', 'instance', 'read'"
                         + " FROM grant_preset_bindings b JOIN grant_preset_atoms rp ON rp.role_id = b.role_id"
                         + " WHERE b.subject_type = 'user' AND b.subject_id = CAST(? AS UUID)"
-                // task-835: exclude capability atoms by their `cap:` prefix. The old `'%:%'`
+                // Exclude capability atoms by their `cap:` prefix. The old `'%:%'`
                 // predicate now matches every canonical `action:` atom too, which materialized
                 // nothing and made ADMIN/SUPER_ADMIN look unprivileged.
                 + " AND b.scope_type = 'instance' AND rp.action_class NOT LIKE 'cap:%'",
@@ -305,10 +305,10 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
     }
 
     private String createWorkspace(String token, String prefix) throws Exception {
-        // PLAN-0618: the public create route now needs an explicit direct_attach payload + Runtime probe;
+        // The public create route needs an explicit direct_attach payload + Runtime probe;
         // these tests exercise the membership/binding seams, so the carrier row comes from the fixture.
         // (The pure "API creation binds the creator as OWNER" assertion moved, unchanged in meaning, to
-        // WorkspaceCreationOwnerBindingWireMockTest in the WireMock lane — Lead 裁定 B.)
+        // WorkspaceCreationOwnerBindingWireMockTest in the WireMock lane.)
         return workspaceFixture.createOwnedWorkspace(prefix + "-" + UUID.randomUUID(), userIdOf(token))
                 .getId().toString();
     }
@@ -379,7 +379,7 @@ class WorkspaceMembershipSeamIntegrationTest extends AbstractReusableIntegration
                 userId, workspaceId);
     }
 
-    /** Table-wide audit row count; the V7 read-face assertion compares it across the GETs. */
+    /** Table-wide audit row count; the read-face assertion compares it across the GETs. */
     private int auditRows() {
         return countRows("SELECT COUNT(*) FROM audit_logs");
     }

@@ -4,7 +4,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import { i18n } from "../../i18n";
 import ModuleStage from "../../layouts/ModuleStage.vue";
 
-describe("ModuleStage (PLAN-0762 T2.2)", () => {
+describe("ModuleStage", () => {
     it("renders one module inside the stage container", async () => {
         const router = createRouter({
             history: createMemoryHistory(),

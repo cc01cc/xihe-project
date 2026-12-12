@@ -11,15 +11,15 @@ import { agentName } from "./helpers/agent-name";
 import { chooseRekaOption } from "./helpers/reka-select";
 import { TEST_TIMEOUT_MS } from "../timeouts";
 import { WORKBENCH_PATH } from "../../src/lib/globalModules";
-// PLAN-0608 M3 — C′ 会话归属的**浏览器侧**证据。
-// 判据映射（编号以 `plans/PLAN-0608-XH-session-workspace-ownership/verify.md` V10 原文为准）：
-//   test 1 → V2 硬断言（必修 4）：登录后「未导航前」tab 上下文不存在/未选择
-//   test 2 → V2 正向（UI 主路径建会话落 target，且正常路径无 400/409）；V10 ①③ 的 UI 形态
-//   test 3 → V5：0559 多标签隔离不回归 + 登出清理 + 再登录不继承
-//   test 4 → V6 / T3.1：双 `browser.newContext()`，B、C 同进 workspace A 各自建会话
-// 网络断言口径（Lead 2026-10-31 裁定）：**以浏览器侧 page.on("response") 为准**，
+// 会话归属的**浏览器侧**证据。
+// 判据映射：
+//   test 1 → 硬断言：登录后「未导航前」tab 上下文不存在/未选择
+//   test 2 → 正向（UI 主路径建会话落 target，且正常路径无 400/409）
+//   test 3 → 多标签隔离不回归 + 登出清理 + 再登录不继承
+//   test 4 → 双 `browser.newContext()`，B、C 同进 workspace A 各自建会话
+// 网络断言口径：**以浏览器侧 page.on("response") 为准**，
 // CP 侧 API 查询只作交叉佐证，不得单独作为「UI 发出了什么」的证据。
-// 跑法：见 `.local/xh-m3-browser-batch-plan.md` §9（`--persistent` 起栈 + `XIHE_E2E_EXTERNAL_SERVER=1`）。
+// 跑法：`--persistent` 起栈 + `XIHE_E2E_EXTERNAL_SERVER=1`。
 
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
@@ -49,7 +49,7 @@ async function registerAccount(request: APIRequestContext, name: string): Promis
         user?: { id?: string };
         userId?: string;
     };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // Registration does not create a workspace; create one explicitly.
     body.workspaceId = await ensureWorkspace(request, body.accessToken);
     const userId = body.user?.id ?? body.userId;
     expect(userId, "register must return the user id").toBeTruthy();
@@ -89,7 +89,7 @@ async function buildTwoWorkspaceFixture(request: APIRequestContext) {
     const g = await registerAccount(request, "p0608g");
     const targetWs = g.workspaceId;
     await addMember(request, g, targetWs, b.username, "EDITOR");
-    // PLAN-0552 严格解析（task-158 诊断）：新注册用户没有 USER 连接 ⇒ 经 principal 建会话
+    // 严格解析：新注册用户没有 USER 连接 ⇒ 经 principal 建会话
     // 409 LLM_PROFILE_CONFLICT。先给实际操作者 B 备好 fake 连接（幂等，见 helper 注释）。
     await ensureUserDefaultFakeConnection(request, b);
 
@@ -157,7 +157,7 @@ function trackSessionCalls(page: Page): SessionCall[] {
 }
 
 /**
- * task-106 / task-928 的设计内探测：`createSessionForWorkspace()` 先按**默认智能体**建一次
+ * 设计内探测：`createSessionForWorkspace()` 先按**默认智能体**建一次
  * （`submitAgentSession(defaultAgent?.principalId ?? "", true)`），前端不得本地判空 —— 默认链
  * 由 CP 解析（workspace > workspace-default > user > instance）。没有可用默认时 CP 回
  * `400 INVALID_REQUEST: agentPrincipalId is required: no usable default agent was resolved…`，
@@ -187,11 +187,11 @@ async function loginThroughUi(page: Page, email: string): Promise<void> {
     await page.fill('input[name="identifier"]', email);
     await page.fill('input[name="password"]', SHARED_PASSWORD);
     await page.press('input[name="password"]', "Enter");
-    // task-146（`D-1122` / `D-1688`）：模块入口已从 `/workspace` 搬到 `/workbench`
+    // 模块入口是 `/workbench`
     // （`/workspace` 只剩「picker 入口」的 redirect 记录，见 `src/lib/routes.ts` 的
-    // `WORKSPACE_PICKER_PATH`）。**判据意图不变**：登录后必须停在**选择面**（模块入口），
-    // 不得直接落进容器页 `/workbench/<id>` —— 那正是 I6「不得把回退 workspace 写进 tab 上下文」
-    // 的可观察形态。⇒ 改判据、不删：落点换成模块入口常量（单一来源，改名不会再静默过期），
+    // `WORKSPACE_PICKER_PATH`）。**判据**：登录后必须停在**选择面**（模块入口），
+    // 不得直接落进容器页 `/workbench/<id>` —— 那正是「不得把回退 workspace 写进 tab 上下文」
+    // 的可观察形态。落点用模块入口常量（单一来源，改名不会再静默过期），
     // 负向那一半（不是容器页）在 :187 显式保留。
     await expect
         .poll(() => new URL(page.url()).pathname, {
@@ -208,7 +208,7 @@ async function createSessionThroughUi(page: Page, workspaceId: string, principal
     await page.getByTestId("workspace-create-session").click();
     const principalSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(principalSelect).toBeVisible();
-    // BL-547（task-175）：agent 选择器是 reka Select（触发器是 button），`selectOption` 不适用
+    // agent 选择器是 reka Select（触发器是 button），`selectOption` 不适用
     // —— 点触发器 → 点选项（选项文本 = agent 名 · 模板名，用 agent 名做前缀匹配）。
     await chooseRekaOption(page, principalSelect, principalName);
     const created = page.waitForResponse(
@@ -237,7 +237,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
             await page.evaluate(() => sessionStorage.getItem("xihe-workspace")),
             "登录不得把回退值写进 tab 上下文（I6）",
         ).toBeNull();
-        // task-146：选择面的**落点**是 `/workbench`（`workspace-home` 渲染 `WorkspacePicker`）；
+        // 选择面的**落点**是 `/workbench`（`workspace-home` 渲染 `WorkspacePicker`）；
         // `/workspace` 是旧模块入口的 redirect 记录，落定后不会停在它上面。
         expect(new URL(page.url()).pathname, "未选择前应停在选择面路由（模块入口）").toBe(
             WORKBENCH_PATH,
@@ -351,7 +351,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
             { accessToken: owner.accessToken, workspaceId: workspaceA },
             { name: principalName },
         );
-        // 同 fixture 门：B、C 都要经 UI 建会话 ⇒ 各自备 fake 连接（PLAN-0552 严格解析）。
+        // 同 fixture 门：B、C 都要经 UI 建会话 ⇒ 各自备 fake 连接（严格解析）。
         await ensureUserDefaultFakeConnection(request, b);
         await ensureUserDefaultFakeConnection(request, c);
 
@@ -406,8 +406,8 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
     });
 
     // ─────────────────── 以下是 **API 级**补测（不需要浏览器） ───────────────────
-    // 依据 Lead 2026-10-31 指令补齐 verify 剩余便宜项：V3 三形态、V4 幂等 + 零成员、V1 列表隔离。
-    // 判据取自 `verify.md` V1/V3/V4 原文，不新增判据。
+    // API 级补测：三形态、幂等 + 零成员、列表隔离。
+    // 不新增判据。
 
     test("5. [V3 单成员零回归] 三种调用形态均 201 且落在唯一 ws", async ({ request }) => {
         test.setTimeout(TEST_TIMEOUT_MS);
@@ -448,7 +448,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
             workspaceId: ((await pathForm.json()) as { workspaceId?: string }).workspaceId,
         });
 
-        // task-174（PLAN-0647）：无上下文 legacy 形态建的是 workspaceless 会话（workspaceId=null），
+        // 无上下文形态建的是 workspaceless 会话（workspaceId=null），
         // 「落在唯一 ws」只对显式带上下文的形态成立；无输入形态改为断言「落在空工作区」。
         const explicit = results.filter((r) => r.form !== "无输入（legacy）");
         const legacy = results.find((r) => r.form === "无输入（legacy）")!;
@@ -468,16 +468,15 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         ).toHaveLength(0);
     });
 
-    // task-175 / BL-547（E 组：V4 语义过时）：
-    // 原断言「无上下文连发 3 次 ⇒ 409 WORKSPACE_CONTEXT_REQUIRED」的前提已被两条 plan 取代：
-    //   ① PLAN-0689 B3（G2）把 agentPrincipalId 变成创建必填 ⇒ 空 body 先撞 400 INVALID_REQUEST
-    //      （SessionService.createAgentSession:195）；
-    //   ② PLAN-0647 D-678/D-687 让「完全没有 workspace 输入」直接走 workspaceless 分支
-    //      （SessionCreationService:71-83，**在 memberWorkspaceCount / resolver 之前返回**），
-    //      所以 409 分支对这条路由已不可达 —— 该形态不再有「歧义」而言。
-    // 现行确定性（本用例改为断言它）：缺 agentPrincipalId ⇒ 每次 400 且零副作用；
+    // 现行确定性：
+    //   `agentPrincipalId` 是创建必填 ⇒ 空 body 先撞 400 INVALID_REQUEST
+    //   （SessionService.createAgentSession:195）；
+    //   「完全没有 workspace 输入」直接走 workspaceless 分支
+    //   （SessionCreationService:71-83，**在 memberWorkspaceCount / resolver 之前返回**），
+    //   所以不存在「上下文歧义」。
+    // 本用例断言：缺 agentPrincipalId ⇒ 每次 400 且零副作用；
     // 带 agentPrincipalId 且无上下文 ⇒ 201 workspaceless，**不静默回退到任何成员 ws**
-    // —— V4 真正要守的是「不得替用户挑一个 workspace」。
+    // —— 真正要守的是「不得替用户挑一个 workspace」。
     test("6. [V4 无输入确定性] 缺 agentPrincipalId 连发 3 次都是 400 且行数不变；带 principal 则 workspaceless", async ({
         request,
     }) => {
@@ -513,7 +512,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         ]);
         expect(after, "会话行数必须不变（前 " + before + " / 后 " + after + "）").toBe(before);
 
-        // 另一半：显式 principal + 无上下文 ⇒ workspaceless（PLAN-0647），不得落进 B 的任一成员 ws。
+        // 另一半：显式 principal + 无上下文 ⇒ workspaceless，不得落进 B 的任一成员 ws。
         // fixture 已用 G 身份把 principal 绑进 targetWs（对 B 可见），列表回查取 id 即可。
         const agentList = await request.get(CP_URL + "/api/v1/workspaces/" + targetWs + "/agents", {
             headers: { ...headers, "X-Workspace-Id": targetWs },
@@ -539,13 +538,10 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         ).toBeNull();
     });
 
-    // 零成员（verify V4 原文允许降级）：登录路径会自动建默认 workspace
+    // 零成员：登录路径会自动建默认 workspace
     // （`AuthController#withDefaultWorkspace` → `getOrCreateDefaultWorkspace`），
     // 故产品路径**不可构造**「0 个成员 ws 的已登录用户」；该态由
     // `SessionWorkspaceResolverTest`（no-input + memberCount=0 → USE(null) → 下游 401）单测覆盖。
-    // (a) delete — task-2166: the skipped zero-member placeholder was not executable
-    // (login always creates a default workspace); its rule lives in CP
-    // `SessionWorkspaceResolverTest` (no-input + memberCount=0 -> USE(null)).
 
     test("7. [V1 列表隔离] 同一 ws 内 B/C 的会话列表互不包含对方", async ({ request }) => {
         test.setTimeout(TEST_TIMEOUT_MS);
@@ -562,7 +558,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         );
 
         const createInA = async (account: typeof b) => {
-            // task-158：每个「消费用户」各需要自己的 USER 连接（分钟级多账号场景）。
+            // 每个「消费用户」各需要自己的 USER 连接（分钟级多账号场景）。
             await ensureUserDefaultFakeConnection(request, {
                 accessToken: account.accessToken,
                 workspaceId: workspaceA,
@@ -595,7 +591,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         expect(listC, "C 的列表必须含自己的会话").toContain(sessionC);
         expect(listC, "C 的列表不得含 B 的会话").not.toContain(sessionB);
 
-        // 遗留（承接 L1/L2）：V1 的另一条「各跑一次纯 chat + 双 run 快照对照 user 层」
+        // 未纳入：另一条「各跑一次纯 chat + 双 run 快照对照 user 层」
         // 需要 `--llm-mode=success` 与 run 配置快照比对，成本高，不在本批。
     });
 });

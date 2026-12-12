@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-1853: a large attachment through the production adapter/controller path.
+ * * A large attachment through the production adapter/controller path.
  *
  * <p>The adapter is the real read-only OpenCode SQLite reader; the store, materializer,
  * quota and controller are the same classes the product wires. Only the HTTP entrypoint is

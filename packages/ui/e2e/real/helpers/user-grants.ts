@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 
@@ -7,7 +7,7 @@ export interface GrantPermission {
     resource: string;
 }
 
-/** V64/V65: the standard ceiling set every journey user needs for config/agent writes. */
+/** The standard ceiling set every journey user needs for config/agent writes. */
 export function standardWorkspaceUserPermissions(workspaceId: string): Array<GrantPermission> {
     return [
         { actionClass: "CREATE_ACCOUNT", resource: "*" },
@@ -17,17 +17,17 @@ export function standardWorkspaceUserPermissions(workspaceId: string): Array<Gra
 }
 
 /**
- * PLAN-0610 W6/T6.1: E2E ceiling seeds used to write one legacy `direct` grants row per subject.
- * V88 narrowed `ck_grants_source` to the post-migration five values and the authorization gate now
+ * E2E ceiling seeds write one `direct` grants row per subject.
+ * `ck_grants_source` accepts five values and the authorization gate now
  * reads the union of the subject's access-role bindings, so the fixture seeds the real model:
  *
  *   `grant_presets` (one deterministic per-subject E2E preset) + `grant_preset_atoms`
  *   + `grant_preset_bindings` (user subject, instance scope) + materialized `grants(source='assigned')`
- *   （task-933 / V186：`preset` 已不再被 `ck_grants_source` 接受，导入/物化一律写 `assigned`）。
+ *   （`preset` 不被 `ck_grants_source` 接受，导入/物化一律写 `assigned`）。
  *
- * task-832 / V182 renamed the five persistence surfaces (`roles`→`grant_presets`,
+ * The five persistence surfaces are `roles`→`grant_presets`,
  * `role_permissions`→`grant_preset_atoms`, `role_bindings`→`grant_preset_bindings`) and converted
- * the materialized source value `'role'`→`'preset'`（随后 task-933 / V186 再改 `'preset'`→`'assigned'`）。The SQL below is raw psql, so it does not
+ * the materialized source value `'role'`→`'assigned'`. The SQL below is raw psql, so it does not
  * follow the Java rename: a stale table name here fails the whole beforeAll with
  * `relation "roles" does not exist`. The constraint name `uq_role_bindings` is untouched by a
  * table rename and must stay as-is.
@@ -160,7 +160,7 @@ END $$;`;
 }
 
 /**
- * PLAN-0610 W3-3: rewrites the subject's workspace-scope membership (one binding per workspace).
+ * Rewrites the subject's workspace-scope membership (one binding per workspace).
  *
  * The member surface, the tenant gate, D9 and the grant evaluation all read the workspace-scope
  * role binding now, so a negative case that used to rely on "the owner has no

@@ -23,7 +23,7 @@ test.skip(
 );
 
 /**
- * task-25 D（`D-1175` 收窄重开）的**浏览器判据**，跑在 **preview 链路**上：
+ * 预览会话的**浏览器判据**，跑在 **preview 链路**上：
  * `XIHE_E2E_EXPECT_CHAIN=preview` ⇒ config 注入 `XIHE_UI_MOCK_API=1` ⇒ vite 挂 mock 中间件，
  * 并把 `/workspace/**` 的 HTML 入口改写成 `preview-real.html`（注入 mock 登录态、强制 zh-CN）。
  *
@@ -34,7 +34,7 @@ test.skip(
  *
  * <p>跑法（单 spec = L0）：
  * `XIHE_E2E_PROFILE=mock XIHE_UI_PORT=12736 XIHE_E2E_BROWSER_CHANNEL=chrome-beta XIHE_E2E_EXPECT_CHAIN=preview`
- * `pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock/task25-preview-sessions.spec.ts --workers=1`</p>
+ * `pnpm exec playwright test --config e2e/playwright.config.ts <this spec file> --workers=1`</p>
  */
 /**直接取夹具常量，别再手抄一份 —— 抄的那份会和夹具静默漂移。 */
 const WS_ID = MOCK_SESSION_WORKSPACE_ID;
@@ -44,7 +44,7 @@ const WORKSPACELESS_TITLE = "独立会话：契约核对";
 test.describe("preview mock sessions (task-25 D)", () => {
     test("工作区会话列表来自夹具（不是空态），点开能看到消息体与工具卡", async ({ page }) => {
         await page.goto("/workspace");
-        // 无 tab 上下文 ⇒ 选择面（PLAN-0608 C′）；mock 只有一个工作区，点它进去。
+        // 无 tab 上下文 ⇒ 选择面；mock 只有一个工作区，点它进去。
         await page
             .getByTestId(`workspace-picker-item-${WS_ID}`)
             .click({ timeout: ACTION_TIMEOUT_MS });
@@ -69,7 +69,7 @@ test.describe("preview mock sessions (task-25 D)", () => {
         await expect(page.getByText("read_file", { exact: false }).first()).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        // 长值样本真的渲染成代码块（cp-2 task-392 的折行取证前提）。
+        // 长值样本真的渲染成代码块（折行取证前提）。
         await expect
             .poll(async () => page.locator("pre").count(), { timeout: EXPECT_TIMEOUT_MS })
             .toBeGreaterThanOrEqual(1);

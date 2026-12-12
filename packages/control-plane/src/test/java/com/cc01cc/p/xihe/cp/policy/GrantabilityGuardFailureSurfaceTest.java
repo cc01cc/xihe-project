@@ -25,7 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-213, guard-level: what the caller actually sees at the escalation gate.
+ * Guard-level: what the caller actually sees at the escalation gate.
  *
  * <p>{@code GrantabilityGuard#assertGrantableRows} reads the caller's rows through
  * {@link RequesterAuthority#actionPermissions} and turns "not covered" into

@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-542 判据①②④：真库读数，不是日志读数。
+ * 真库读数，不是日志读数。
  *
- * <p>口径（Lead 2026-11-14 给定）：<b>表只增 1 行 / 一次会话</b>，不用「不翻倍」这种模糊说法。
- * 快照行比全表均值宽属可接受（基线 p50 224 B / max 1736 B）。</p>
+ * <p>口径：<b>表只增 1 行 / 一次会话</b>，不用「不翻倍」这种模糊说法。
+ * 快照行比全表均值宽属可接受。</p>
  */
 class SessionSnapshotAuditIntegrationTest extends AbstractIntegrationTest {
 
@@ -34,7 +34,7 @@ class SessionSnapshotAuditIntegrationTest extends AbstractIntegrationTest {
         return count == null ? 0 : count;
     }
 
-    /** ① 恰好一条 ② enforcement=none 可查 ④ 一次冻结只增 1 行。 */
+    /** 恰好一条、enforcement=none 可查、一次冻结只增 1 行。 */
     @Test
     void oneRowPerFrozenSessionWithEnforcementNoneQueryable() {
         int before = rows();
@@ -42,7 +42,7 @@ class SessionSnapshotAuditIntegrationTest extends AbstractIntegrationTest {
         UUID userId = UUID.randomUUID();
         jdbc.update("INSERT INTO users (id, email, password_hash, username) VALUES (?, ?, ?, ?)",
                 userId, userId + "@task542.test", "x", "task542-" + userId.toString().substring(0, 8));
-        // 无工作区会话（D-686 合法形态）：audit_logs 对 workspaces 也有外键，且这正好覆盖
+        // 无工作区会话是合法形态：audit_logs 对 workspaces 也有外键，且这正好覆盖
         // 「根数量查不到 ⇒ 照实记 0」那条口径（不拿默认值填空）。
         Session session = new Session(null, userId.toString(), "t");
         session.setId(UUID.randomUUID());

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** PLAN-0328 M1: L0 hard guard checks (spec §13.1). */
+/** L0 hard guard checks. */
 class HardGuardTest {
 
     private final HardGuard guard = new HardGuard();
@@ -32,9 +32,9 @@ class HardGuardTest {
     }
 
     /**
-     * DSD-1500 R1 (task-115): the form a tool actually receives is workspace-relative, so the
+     * The form a tool actually receives is workspace-relative, so the
      * root-level `.git` / `.xihe-shadow` / `.xihe-data` shape is the one that matters. The
-     * pre-task-115 match required a leading separator ("/.git") and never saw it.
+     * a match that required a leading separator ("/.git") would never see it.
      */
     @Test
     void blocksRootLevelCriticalPathDeletion() {

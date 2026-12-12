@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * task-1723 / D-1982: the CP-frozen root set of one Run.
+ * The CP-frozen root set of one Run.
  *
  * <p>This service is the single reader of {@code ChatRun.permission_snapshot.roots}.
  * Runtime consumes the result; it never re-resolves grants. A missing run or a
@@ -107,7 +107,7 @@ public class RunRootGrantsService implements RunRootGrants {
             "update-ref", "gc", "prune");
 
     /**
-     * task-1745: narrow one tool call inside the Run's frozen result.
+     * Narrow one tool call inside the Run's frozen result.
      *
      * <p>{@code declaredRoots} is the workspace's current declaration, used
      * only to recover the host path matching a frozen {@code rootId}. The
@@ -454,7 +454,7 @@ public class RunRootGrantsService implements RunRootGrants {
                 .filter(rootId -> !rootId.isBlank());
     }
 
-    /** task-1745: serialized per-call grants for the Runtime MCP header. */
+    /** Serialized per-call grants for the Runtime MCP header. */
     public Optional<String> headerForCall(String runId, String toolName, JsonNode arguments,
                                           List<Map<String, String>> declaredRoots) {
         Optional<List<Map<String, String>>> grants =

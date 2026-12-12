@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
@@ -20,7 +20,7 @@ const HOST_ROOT =
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/journey-c");
 
-// PLAN-292 Journey C spec: post-290 debts with hard Host evidence.
+// Journey C spec: follow-up debts with hard Host evidence.
 //   T6  — image preview via binary-safe read_file_range (no LLM needed)
 //   H2  — >500-char write_file approval lands via argumentsHash matching
 //   C1-C3 — refresh mid-approval recovers banner + modal; decide still works
@@ -30,7 +30,7 @@ const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/journey-
 test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
     test.describe.configure({ mode: "serial" });
 
-    // PLAN-290 constraint: the Agent keeps ONE MCP workspace binding per process
+    // Constraint: the Agent keeps ONE MCP workspace binding per process
     // — every test must share a single registered user/workspace (journey-a did
     // the same). Unique file names keep the runs independent.
     let sharedAuth: string, sharedWs: string, sharedHeaders: Record<string, string>;
@@ -114,7 +114,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
         seedPage(page, authToken, wsId);
         await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         // The tree renders via the reka-ui Tree primitive (ARIA tree/treeitem),
-        // not the legacy FileTreeNode div — select by role.
+        // not the FileTreeNode div — select by role.
         const node = page.getByRole("treeitem", { name: imageName });
         await expect(node, "image file appears in the tree").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
@@ -140,7 +140,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
             LLM_MODE !== "write_file",
             "requires XIHE_E2E_LLM_MODE=write_file fake LLM marker mode",
         );
-        // PLAN-0369: rebind the Agent when this spec's workspace differs from the
+        // rebind the Agent when this spec's workspace differs from the
         // previously bound one (no-op when it already matches).
         await ensureAgentWorkspaceBinding(sharedWs);
         const authToken = sharedAuth,
@@ -150,7 +150,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
         const hostDir = path.join(HOST_ROOT, wsId),
             fileName = `journey-c-big-${Date.now()}.md`;
         // >500 chars single line: forces the approval preview truncation that used
-        // to 409 after approval (PLAN-290 §7 grant-vs-preview debt).
+        // to 409 after approval (grant-vs-preview debt).
         const content = Array.from(
             { length: 30 },
             (_, i) => `XIHE grant hash probe line ${i} with deterministic padding 0123456789.`,
@@ -209,7 +209,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
             LLM_MODE !== "write_file",
             "requires XIHE_E2E_LLM_MODE=write_file fake LLM marker mode",
         );
-        // PLAN-0369: rebind the Agent when this spec's workspace differs from the
+        // rebind the Agent when this spec's workspace differs from the
         // previously bound one (no-op when it already matches).
         await ensureAgentWorkspaceBinding(sharedWs);
         const authToken = sharedAuth,
@@ -274,7 +274,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
             LLM_MODE !== "write_file",
             "requires XIHE_E2E_LLM_MODE=write_file fake LLM marker mode",
         );
-        // PLAN-0369: rebind the Agent when this spec's workspace differs from the
+        // rebind the Agent when this spec's workspace differs from the
         // previously bound one (no-op when it already matches).
         await ensureAgentWorkspaceBinding(sharedWs);
         const authToken = sharedAuth,

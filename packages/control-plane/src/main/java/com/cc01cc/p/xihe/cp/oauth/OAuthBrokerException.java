@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.oauth;
 
 /**
- * PLAN-0349: two-tier broker failure classification (decision #12).
+ * Two-tier broker failure classification.
  *
  * <p>{@link Kind#REAUTH_REQUIRED} = deterministic, not retryable: missing
  * credential, non-AUTHORIZED status, scope mismatch, or the provider
@@ -11,7 +11,7 @@ package com.cc01cc.p.xihe.cp.oauth;
  * <p>{@link Kind#TOKEN_UNAVAILABLE} = transient: provider unreachable,
  * timeout, 5xx, or an unparseable provider response. Mapped to 503
  * {@code OAUTH_TOKEN_UNAVAILABLE}. Row-lock wait timeouts keep their own
- * {@code OPERATION_LOCK_TIMEOUT} mapping (PLAN-0346) and never pass through
+ * {@code OPERATION_LOCK_TIMEOUT} mapping and never pass through
  * this type.
  *
  * <p>Messages must stay sanitized: no token material, no provider response

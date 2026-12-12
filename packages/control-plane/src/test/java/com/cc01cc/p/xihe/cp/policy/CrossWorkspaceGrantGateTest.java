@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W1c (round-3 P0-1): the two remaining <b>unscoped</b> grant reads in authorization
+ * The two remaining <b>unscoped</b> grant reads in authorization
  * gates, pinned as negative cases.
  *
  * <p>Repro shape (from the implementation audit): one user is {@code WS_OWNER} in workspace A and
@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code MANAGE_WORKSPACE_AGENTS} / {@code CREATE_SCHEDULED_TASK} (both are {@code
  * scope_class=both}) into {@code grants(source='assigned')}. Because the gates read every grant row of
  * the subject, the workspace-A atom satisfied the gate for a workspace-B mutation, while the
- * membership gate was already scoped — the two halves of the decision disagreed.</p>
+ * membership gate is already scoped — the two halves of the decision would disagree.</p>
  *
  * <p>Fixed by switching both gates to {@code findScopedGrants} (the same predicate the evaluation
  * kernel uses). Each test keeps the positive control so the fix cannot be mistaken for "the gate
@@ -135,9 +135,9 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
     @Test
     void scopedRowsAreVisibleInSqlSoTheFixIsProvable() {
         Fixture fixture = fixture("sql");
-        // task-118: the fixture already owns workspace A, so re-binding here must stay idempotent.
+        // The fixture already owns workspace A, so re-binding here must stay idempotent.
         // The previous hand-rolled bindingRepository.save() produced a SECOND workspace binding row
-        // for the same (user, workspace) pair: H2's create-drop has no uq_grant_preset_bindings, so it
+        // on the same (user, workspace) pair: H2's create-drop has no uq_grant_preset_bindings, so it
         // passed there, while PostgreSQL rejects the duplicate key. bindWorkspaceRole() deletes the
         // existing workspace-scope binding first, so the intended post-state is identical.
         workspaceFixture.bindWorkspaceRole(fixture.workspaceA(), fixture.userId(), WorkspaceRole.OWNER);
@@ -155,7 +155,7 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
                         .equals(com.cc01cc.p.xihe.cp.policy.AtomNames.bare(
                                 row.getPermissions().get(0).get("actionClass").asText()))),
                 "workspace B sees no agent-management row (only its own WS_VIEWER read)");
-        // PLAN-0651 M2 T2.1: WS_VIEWER also carries USE_WORKSPACE_RUNTIME, so "B only sees read"
+        // WS_VIEWER also carries USE_WORKSPACE_RUNTIME, so "B only sees read"
         // became "B only sees WS_VIEWER atoms". Derive the set from the catalog: the assertion is
         // about the workspace scope, not about the exact atom count.
         java.util.Set<String> viewerAtoms = PresetAtomExpectations.materializedAtoms(
@@ -183,7 +183,7 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
         workspaceFixture.bindWorkspaceRole(workspaceA.getId().toString(), owner, WorkspaceRole.OWNER);
         workspaceFixture.bindWorkspaceRole(workspaceB.getId().toString(), owner, WorkspaceRole.VIEWER);
 
-        // task-118: bindWorkspaceRole() above already wrote (and materialized) the OWNER binding in A
+        // bindWorkspaceRole() above already wrote (and materialized) the OWNER binding in A
         // and the VIEWER binding in B. The extra manual saves that used to sit here added duplicate
         // rows for the same pairs -- invisible on H2 (no uq_grant_preset_bindings) and a duplicate-key error
         // on PostgreSQL. The materialization below is kept because later assertions read the rows.
@@ -199,7 +199,7 @@ class CrossWorkspaceGrantGateTest extends AbstractIntegrationTest {
     }
 
     private void bindAtomInWorkspace(UUID userId, UUID workspaceId, String actionClass) {
-        // task-118 (DSD-1502): the role name must satisfy ck_roles_name_format
+        // The role name must satisfy ck_roles_name_format
         // (V87__dynamic_access_roles.sql:26: ^[A-Z][A-Z0-9_]{1,63}$). H2 has no such constraint, so the
         // old "GATE_" + actionClass + roleId spelling only blew up once this class moved to the PG lane.
         UUID roleId = UUID.randomUUID();

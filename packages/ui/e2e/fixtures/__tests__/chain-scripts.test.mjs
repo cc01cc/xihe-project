@@ -1,9 +1,7 @@
-// PLAN-0648 e2e 门测试：fake-llm `mode=chain` 自测（纯 fixture，不起 XH 栈，秒级）。
-//
+// fake-llm `mode=chain` 自测（纯 fixture，不起 XH 栈，秒级）。
 // 为什么单独立这个门：chain 的状态机（会话游标 / 重试重放 / 耗尽回落）是**测试夹具自身**
 // 的逻辑，出错时在真栈上的表现是"工具莫名不出现"，排障成本极高。这里直接用 node:test
 // 拉起 fake server 打几轮 chat/completions，把状态机钉死。
-//
 // 运行：pnpm run test:e2e:fixtures   （无需 Docker / 无需 XH 栈 / 无需浏览器）
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -198,9 +196,9 @@ describe("fake-llm mode=chain (marker activation)", () => {
     });
 });
 
-// PLAN-0660 T5.23：`ask-user` 链 = ask_user 工具调用 → （人类作答，真栈上 run 在此阻塞）
+// `ask-user` 链 = ask_user 工具调用 → （人类作答，真栈上 run 在此阻塞）
 // → 工具结果回来后续请求返回 prose。这里把「链条目 + mode 分发 + 续请求收尾」钉死，
-// 真栈 spec（`e2e/real/plan0660-ask-user.spec.ts`）才敢只依赖它。
+// 真栈 spec 才敢只依赖它。
 describe("fake-llm mode=chain (ask-user script)", () => {
     /** @type {import("node:child_process").ChildProcess} */
     let server;

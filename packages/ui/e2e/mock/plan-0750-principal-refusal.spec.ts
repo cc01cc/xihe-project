@@ -1,5 +1,5 @@
 /**
- * PLAN-0750 V10 —— 提交期「principal 不可用」的拒绝面（mock lane，无栈）。
+ * 提交期「principal 不可用」的拒绝面（mock lane，无栈）。
  *
  * ## 为什么这条判据看的是 toast 而不是消息卡片
  *
@@ -11,7 +11,7 @@
  * ## A1-lite 判据
  *
  * `errorCopyKey()` 只给 `AGENT_PRINCIPAL_MISSING` / `AGENT_PRINCIPAL_DISABLED` 开 i18n key，
- * 于是这两个码的 toast **跟随 locale**；其余码仍走 `mappedErrorCopy`（硬编码中文，见 BL-563）。
+ * 于是这两个码的 toast **跟随 locale**；其余码仍走 `mappedErrorCopy`（硬编码中文）。
  * 因此这里必须同时断言：en 下**不得出现中文**，且非白名单码**仍走旧路径**（旧路径的特征是
  * 带 `CODE — ` 前缀，key 路径不带）。
  *
@@ -73,10 +73,10 @@ async function setupRefusalLane(page: Page, refusal: Refusal): Promise<RecordedR
         sessions: [{ id: SESSION_ID, title: "V10 principal refusal", agentPrincipalId: null }],
     });
     // 工作区级 SSE 的默认桩只回一个会被立刻判为 invalid JSON 的 200 ⇒ 应用进入
-    // ~280 ms 一次的重连循环，dock 每轮都重渲染。BL-562（reka Splitter 在重渲染窗口内抛
+    // ~280 ms 一次的重连循环，dock 每轮都重渲染。reka Splitter 在重渲染窗口内抛
     // 「Panel size not found」）正是被这种 churn 触发的存量为患缺陷，会让本 spec 的公共门禁
     // 随机变红（与用例断言无关）。这里把重连间隔拉到 60 s，让本用例只关心**一次**提交。
-    // task-100（2026-11-11）：**上面这条绕行现在已经失效且无害** —— 默认夹具
+    // **上面这条绕行现在已经失效且无害** —— 默认夹具
     // （`installWorkspaceEventStream`）把这条 URL 用 in-page 长连接截住了，churn 的源头已修，
     // 所以这条 `page.route` 根本不会被触发。保留它**不是**因为还必需，而是删掉要额外验证一次、
     // 而它现在什么也不做；下次动这个 spec 时可以顺手删。**不要**把它当"必需的桩"照抄到别处。
@@ -181,7 +181,7 @@ test.describe("PLAN-0750 V10 — 提交期 principal 拒绝的 toast 通道", ()
         page,
     }) => {
         // 判据 = 旧路径特有形态（`chatErrorToastText` 会拼 `CODE — 文案`）；key 路径不拼码。
-        // 这条锁住「加法没顺手改别的码」，其余码的硬编码中文问题归 BL-563。
+        // 这条锁住「加法没顺手改别的码」，其余码仍是硬编码中文。
         await setupRefusalLane(page, {
             code: "PROVIDER_REQUIRED",
             detail: "The session has no provider connection bound",

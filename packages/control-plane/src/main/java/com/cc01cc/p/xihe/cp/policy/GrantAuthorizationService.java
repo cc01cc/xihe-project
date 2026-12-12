@@ -189,7 +189,7 @@ public class GrantAuthorizationService {
                 permissionPath.add(evaluator.union(actingUserGrants));
             }
             // A responder that is not the Session default TO may only use a SUBSET of
-            // the default TO's binding cap. The leaf hop was skipped below because "the leaf's own binding
+            // the default TO's binding cap. The leaf hop is skipped below because "the leaf's own binding
             // cap is the layer above" — true only while the leaf identity IS the default TO. Once the
             // identity follows the responder, the default-TO cap must be added explicitly as a ceiling or
             // a MEMBER could mint a second trust source.
@@ -271,7 +271,7 @@ public class GrantAuthorizationService {
      * </ul>
      *
      * <p>A missing Run, an unreadable snapshot or an unmatched member fails closed: silently
-     * dropping the ceiling would let an in-flight Run regain permissions it was not admitted with.
+     * dropping the ceiling would let an in-flight Run regain permissions it did not get admitted with.
      */
     private Set<GrantIntersectionEvaluator.PermissionAtom> sessionCeiling(
             PolicyRequest request, String runId) {

@@ -45,7 +45,7 @@ public final class TriggerJson {
     }
 
     /**
-     * task-1913: the array counterpart of {@link #readObject} for bounded ref lists. A blank
+     * The array counterpart of {@link #readObject} for bounded ref lists. A blank
      * value is the empty array; a non-array value is invalid (never silently coerced).
      */
     public static List<JsonNode> readArray(String value) {

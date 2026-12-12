@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1920: the verified acting-user fact, stated as a calendar-owned port.
+ * The verified acting-user fact, stated as a calendar-owned port.
  *
  * <p>The run-token derivation belongs to the auth slice. Declaring the port here and implementing
  * it in {@code cp.calendaraccess} keeps the dependency pointing out of the calendar slice instead

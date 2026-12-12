@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0317 T2.4：Runtime 取消客户端的响应映射（无需 Docker）。
+ * * Runtime 取消客户端的响应映射（无需 Docker）。
  */
 class RuntimeExecutionClientTest {
 

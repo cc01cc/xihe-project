@@ -18,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * DSD-1497 (task-125) acceptance ②: the explanation agrees with the golden decision table, row by row.
+ * Acceptance ②: the explanation agrees with the golden decision table, row by row.
  *
- * <p>The baseline itself is task-110's ({@code authz-golden-baseline.json}, 59 rows). This test does
+ * <p>The baseline is {@code authz-golden-baseline.json} (59 rows). This test does
  * not restate any verdict — every expectation is read from the baseline — and it does not restate the
  * evaluation either: the intersection rows verdict through
  * {@link GrantIntersectionEvaluator#explain}, which is the kernel
@@ -59,7 +59,7 @@ class ExplainMatchesGoldenBaselineTest {
             PolicyRequest request = policyRequest(row);
             List<Set<GrantIntersectionEvaluator.PermissionAtom>> path = principalPath(row, evaluator);
             List<GrantIntersectionEvaluator.PrincipalLevel> levels = labelledLevels(row, evaluator);
-            // task-834: the token rows are part of the decision input. Both faces must see the very
+            // The token rows are part of the decision input. Both faces must see the very
             // same live-token list, otherwise a session-temporary grant would explain a decision the
             // kernel never made with it.
             List<GrantIntersectionEvaluator.GrantAtom> tokens = liveTokenAtoms(row, java.time.Instant.now());
@@ -90,7 +90,7 @@ class ExplainMatchesGoldenBaselineTest {
                 if (explanation.matchedGrantRefs().isEmpty()) {
                     failures.add(id + " —— 已放行却没有可引用的命中行");
                 }
-                // task-834: a pair a live token covered must be attributed to that token, never to a
+                // A pair a live token covered must be attributed to that token, never to a
                 // level that does not hold the atom.
                 if (!tokens.isEmpty() && explanation.matchedGrantRefs().stream()
                         .noneMatch(ref -> GrantIntersectionEvaluator.SESSION_TOKEN_LABEL
@@ -170,7 +170,7 @@ class ExplainMatchesGoldenBaselineTest {
                     ToolShape.OPAQUE, "user-1", null, null, null, null);
             GrantIntersectionEvaluator.GrantExplanation explanation = evaluator.explain(request, List.of(
                     new GrantIntersectionEvaluator.PrincipalLevel("user-grants", List.of(
-                            // task-933: a non-import source carries no origin template
+                            // A non-import source carries no origin template
                             new GrantIntersectionEvaluator.GrantAtom("read", "*", "grant-1",
                                     "role", null)))));
             if (explanation.allowed()) {

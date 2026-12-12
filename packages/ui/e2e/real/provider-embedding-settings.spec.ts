@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { randomUUID } from "node:crypto";
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
@@ -104,10 +104,10 @@ test.describe.serial("@host PLAN-0485 embedding provider settings", () => {
         await expect(select).toContainText(`E2E embedding ${connectionKey}`, {
             timeout: LONG_TIMEOUT_MS,
         });
-        // BL-547（task-175）：连接选择器是 reka Select；选项文本 = 连接标签（个人/工作区 后缀）。
+        // 连接选择器是 reka Select；选项文本 = 连接标签（个人/工作区 后缀）。
         await chooseRekaOption(page, select, new RegExp("E2E embedding " + connectionKey));
 
-        // Fixed V1 model/dimension contract is displayed, never editable.
+        // Fixed model/dimension contract is displayed, never editable.
         const contract = panel.getByTestId("embedding-contract");
         await expect(contract).toContainText(MODEL);
         await expect(contract).toContainText("768");

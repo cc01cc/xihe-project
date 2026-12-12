@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * D-1706 ③ / task-56: what actually happens to a {@code scheduled_tasks} row whose
+ * What actually happens to a {@code scheduled_tasks} row whose
  * {@code next_fire_at} is NULL.
  *
  * <p>This class exists because "make the column nullable" on its own is a <b>silent failure</b>, not
@@ -61,7 +61,7 @@ class ScheduledTaskNullabilityTest extends AbstractH2Test {
         repository.deleteAll();
     }
 
-    /** A row that is legal except for the missing fire instant (D-1706 ③ shape). */
+    /** A row that is legal except for the missing fire instant (the NULL next_fire_at shape). */
     private ScheduledTask nullFireRow() {
         ScheduledTask task = new ScheduledTask();
         task.setWorkspaceId(UUID.randomUUID());

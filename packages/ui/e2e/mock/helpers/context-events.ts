@@ -55,7 +55,7 @@ export async function pushContextEvent(page: Page, name: string, data: unknown):
  * 真实 CP 把这条流一直开着，只周期发 `heartbeat` 具名事件（`WorkspaceEventManager.java:206-217`）。
  * 旧桩用 `page.route(...).fulfill({ body: "retry: 1000\n\n" })`，而 `route.fulfill` **必定结束响应体**
  * ⇒ 客户端立刻 `clean_close`（`chatTransport.ts:199-207`）⇒ `scheduleReconnect`，`retryDelay(1)` =
- * 250–312 ms，且重连成功后 `reconnectAttempt` 归零（`:150-153`）⇒ **恒速重连**。task-98 实测
+ * 250–312 ms，且重连成功后 `reconnectAttempt` 归零（`:150-153`）⇒ **恒速重连**，实测
  * **101 次 / 30 s**（真实长连接基线是 0）。
  *
  * 有限体无法建模「流」（Playwright 没有流式 fulfill），所以这里改用 in-page `window.fetch` 覆盖
@@ -63,11 +63,11 @@ export async function pushContextEvent(page: Page, name: string, data: unknown):
  *
  * 注意：**不要**在这里先发 `retry: 1000\n\n`。SSE 解析器对空行无条件 dispatch 空消息
  * （`@microsoft/fetch-event-source/lib/esm/parse.js:66-68`），产品的 `JSON.parse(message.data)`
- * 就会记 `workspace_sse_invalid_json` —— 那是 task-101 的产品面，不该由夹具制造。
+ * 就会记 `workspace_sse_invalid_json` —— 那是产品行为，不该由夹具制造。
  * 因此这条流在第一个事件之前**一个字节都不发**。
  */
 /**
- * task-101 ② 的测量场景（`XH_FIXTURE_SSE_SCENARIO`）。
+ * 测量场景（`XH_FIXTURE_SSE_SCENARIO`）。
  *
  * 存在的理由：R1 的判据是「**30 s 观测窗内连接数**」，而现成的 spec 只活 1.8–2.8 s ——
  * 没有固定分母就没法说「30 s 内多少次」。所以需要一个能被固定在某个场景里、
@@ -210,7 +210,7 @@ export async function pushWorkspaceEvent(page: Page, name: string, data: unknown
 }
 
 /**
- * 会话聊天流（`GET /api/v1/events?sessionId=…`，见 `useSSE.ts:821`）的**长连接**桩 —— task-62。
+ * 会话聊天流（`GET /api/v1/events?sessionId=…`，见 `useSSE.ts:821`）的**长连接**桩。
  *
  * <p><b>为什么需要它</b>：mock 车道原来的默认桩是 `page.route("**\/api/v1/events**")` 回
  * `"retry: 5000\n\n"` 的**有限体**。`route.fulfill` 必定结束响应体 ⇒ 客户端 `clean_close` ⇒

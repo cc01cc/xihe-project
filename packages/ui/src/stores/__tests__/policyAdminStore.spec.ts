@@ -86,7 +86,7 @@ describe("usePolicyAdminStore", () => {
 
         await store.loadDomains();
 
-        // task-45：底层英文 message 不再直出（改前 `toContain("backend down")` 钉的是缺陷）
+        // 底层英文 message 不出现在用户文案（`toContain("backend down")` 钉的是缺陷）
         expect(store.domainsError).not.toContain("backend down");
         expect(store.domainsError).toContain("请求失败");
     });
@@ -100,7 +100,7 @@ describe("usePolicyAdminStore", () => {
         await store.loadRules("workspace");
 
         expect(store.rulesForbidden.workspace).toBe(true);
-        // task-45：码与 CP 英文 detail 都不进用户文案
+        // 码与 CP 英文 detail 都不进用户文案
         expect(store.rulesError.workspace).not.toContain("FORBIDDEN");
         expect(store.rulesError.workspace).not.toContain("workspace-layer rules require");
     });
@@ -208,7 +208,7 @@ describe("usePolicyAdminStore", () => {
         ).rejects.toThrow("built-in face cannot be overridden");
 
         expect(store.toolFacesForbidden).toBe(true);
-        // task-78：工具面页是**诊断面** ⇒ store 存整份 presentation。三个字段各判一次：
+        // 工具面页是**诊断面** ⇒ store 存整份 presentation。三个字段各判一次：
         // 文案里不带码/原文（code 与 technicalDetail 走独立字段，页面左上角屏幕上的码）；
         // 码**必须留着** —— 页面要靠它「可见可复制」，丢了就又是「文案要求用户出示错误码」。
         expect(store.toolFacesError?.code).toBe("FORBIDDEN");

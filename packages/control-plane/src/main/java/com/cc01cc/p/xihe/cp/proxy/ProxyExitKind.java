@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.proxy;
 import java.util.Locale;
 
 /**
- * D-2004 §1: the first three product egresses that share one proxy registry but keep their own
+ * The first three product egresses that share one proxy registry but keep their own
  * selection rows.
  *
  * <p>{@code web_fetch} stays direct-by-design and is deliberately absent here. A single generic

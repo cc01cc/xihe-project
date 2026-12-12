@@ -5,7 +5,7 @@ import { ensureWorkspace } from "./helpers/workspace";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-227 J3：Select 弹层里的 Tab 行为（正例）。
+ * Select 弹层里的 Tab 行为（正例）。
  *
  * 被测对象 = 本仓 `patches/reka-ui@2.11.0.patch` 对 `dist/Select/SelectContentImpl` 的改写：
  * 上游 2.11.0 在 `handleKeyDown` 里把 Tab 无条件 `preventDefault()`（焦点被吞、层不关），
@@ -63,9 +63,8 @@ async function openTypeSelect(page: Page) {
 
 test.describe.configure({ retries: 0 });
 
-// (a) demote — task-2166：两条 Tab/Shift+Tab 焦点断言已迁到
-// `e2e/mock/settings-ui-contract.spec.ts`（同一 SUT，不需要真链）。
-// 保留最小 smoke，证明真实栈仍能打开分类层。
+// 两条 Tab/Shift+Tab 焦点断言由 mock 车道（`settings-ui-contract.spec.ts`）持有，
+// 同一 SUT 不需要真链；这里保留最小 smoke，证明真实栈仍能打开分类层。
 test("@host task-227 Select smoke: audit type layer opens on the real stack", async ({
     page,
     request,

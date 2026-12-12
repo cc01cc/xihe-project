@@ -11,15 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0628 M2b 收尾 A: the bridge from {@code params.arguments.skill} to the authorization gate.
+ * The bridge from {@code params.arguments.skill} to the authorization gate.
  *
- * <p>What this pins: the resource the grant gate evaluates is {@code skill:<uuid>}, the V87 default
+ * <p>What this pins: the resource the grant gate evaluates is {@code skill:<uuid>}, the seeded default
  * seed ({@code read + *}) still covers it, and a read grant narrowed to a different skill does not.
  * The positive control at the end proves the second assertion is not passing merely because the
  * request is malformed.</p>
  *
- * <p>What this <b>cannot</b> pin today: a policy rule with {@code effect=DENY}. PLAN-0407 T2.8
- * retired rule adjudication ({@code PolicyEngine} no longer reads {@code policy_rules}), so the only
+ * <p>What this <b>cannot</b> pin today: a policy rule with {@code effect=DENY}. Rule adjudication
+ * does not run ({@code PolicyEngine} does not read {@code policy_rules}), so the only
  * denial in the current architecture is "no grant covers the resource". That is the second case
  * below; an {@code effect=DENY} rule is inert storage until a separate decision re-wires it.</p>
  */
@@ -33,7 +33,7 @@ class SkillReadResourceWiringTest {
     void defaultSeedReadWildcardStillAllowsTheSkillResource() throws Exception {
         UUID skillId = UUID.randomUUID();
 
-        // V87 seeds every access role with read + *, and the default path must keep working after
+        // The seed gives every access role read + *, and the default path must keep working after
         // the extractor starts emitting skill:<uuid>.
         assertTrue(evaluator.allows(requestFor(skillId),
                         List.of(parse("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"))),

@@ -52,9 +52,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0610 W1a T1.5: the preset materializer.
+ * The preset materializer.
  *
- * <p>task-933 / R39 pins the shape the evaluation query relies on: importing a preset writes one
+ * <p>The contract pins the shape the evaluation query relies on: importing a preset writes one
  * {@code source='assigned'} row per atom, carrying the {@code origin_preset_id} of the import group
  * that produced it, with the binding scope copied onto the row; capability atoms are filtered out
  * (design #23) and an atom that cannot live in the binding scope is rejected rather than dropped
@@ -62,9 +62,9 @@ import static org.mockito.Mockito.when;
  *
  * <p>Because a preset is now a READ-ONLY TEMPLATE, the identity of a reconciled row is
  * {@code (scope, atom, importGroup)}: a rewrite never removes a row another still-bound group
- * carries, and a NULL-origin row (manual work, or a legacy row V186 could not attribute) survives
- * every group rewrite. {@code GrantSources.PRESET} is neither written nor evaluated any more — the
- * retired axis must not be able to come back through a write.</p>
+ * carries, and a NULL-origin row (manual work, or a row the backfill could not attribute) survives
+ * every group rewrite. {@code GrantSources.PRESET} is neither written nor evaluated — the
+ * preset axis must not be able to come back through a write.</p>
  */
 class PresetGrantMaterializerTest {
 
@@ -105,7 +105,7 @@ class PresetGrantMaterializerTest {
                 new GrantIntersectionEvaluator(), authzContext, auditLogger, new ObjectMapper());
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(anyString(), any(), anyString()))
                 .thenReturn(List.of());
-        // task-1236: sync runs only for agent subjects; keep the default empty so user cases are unaffected.
+        // Sync runs only for agent subjects; keep the default empty so user cases are unaffected.
         when(workspaceAgentRepository.findByIdPrincipalId(any())).thenReturn(List.of());
         // The epoch bump reads the row FOR UPDATE; unstubbed it answers null and the bump NPEs.
         when(userRepository.findByIdForUpdate(any())).thenAnswer(invocation ->
@@ -133,7 +133,7 @@ class PresetGrantMaterializerTest {
         assertEquals(5 + 4, result.created());
         assertEquals(0, result.deleted());
         for (AuthorizationGrant row : saved) {
-            // task-933 / R39: an imported atom is an `assigned` row — never the retired `preset`.
+            // An imported atom is an `assigned` row — never `preset`.
             assertEquals(GrantSources.ASSIGNED, row.getSource());
             assertNotNull(row.getOriginPresetId(), "an import always cites the preset it came from");
             assertEquals("read", row.getReadState());
@@ -142,7 +142,7 @@ class PresetGrantMaterializerTest {
                     row.getScopeType());
             // The origin id is the import group = the PRESET id (the column's own name, and what a
             // display face can resolve). Two presets imported into one scope stay two rows because
-            // the V186 unique key carries the origin.
+            // the unique key carries the origin.
             assertEquals(row.getScopeId() == null ? USER_PRESET : WS_EDITOR_PRESET,
                     row.getOriginPresetId(),
                     "each row cites the template its import group came from: "
@@ -207,7 +207,7 @@ class PresetGrantMaterializerTest {
     }
 
     /**
-     * task-933 / R39 per-group identity: the SAME atom under two import groups is two rows, and a
+     * Per-group identity: the SAME atom under two import groups is two rows, and a
      * rewrite only removes a row whose OWN group no longer carries it. {@code CREATE_TEMPLATE} is
      * desired by EXTRA_PRESET (B2) and not by USER_PRESET (B1): B1's row goes, B2's row stays.
      */
@@ -240,8 +240,8 @@ class PresetGrantMaterializerTest {
     }
 
     /**
-     * task-933 / R39: an unattributed (NULL-origin) row is LOCAL work — a manual grant, or a legacy
-     * row V186 could not attribute to exactly one preset. No import group owns it, so no group
+     * An unattributed (NULL-origin) row is LOCAL work — a manual grant, or a
+     * row the backfill could not attribute to exactly one preset. No import group owns it, so no group
      * rewrite may delete it; the subject keeps 「导入后每个主体可独立微调」.
      */
     @Test
@@ -260,7 +260,7 @@ class PresetGrantMaterializerTest {
                 "deleting an unattributed row here would wipe manual work the moment a preset is re-imported");
         verify(grantRepository, never()).deleteAll(anyList());
         // The five imported atoms are still written as their OWN rows: a NULL-origin row does not
-        // satisfy a group's desired atom (the V186 key carries origin_preset_id for exactly this).
+        // satisfy a group's desired atom (the unique key carries origin_preset_id for exactly this).
         assertEquals(5, result.created());
         for (AuthorizationGrant row : savedRows()) {
             assertNotNull(row.getOriginPresetId(), "an import always attributes its own group");
@@ -300,7 +300,7 @@ class PresetGrantMaterializerTest {
     // ------------------------------------------------------------------ replay (重新对齐)
 
     /**
-     * task-933 反证③: an explicit governance replay restores the preset set WITHIN the holder's own
+     * 反证③: an explicit governance replay restores the preset set WITHIN the holder's own
      * import group — an atom the holder deleted comes back, a locally added atom inside that group
      * is removed by the realign — and every row still says {@code assigned}, never {@code preset}.
      */
@@ -336,7 +336,7 @@ class PresetGrantMaterializerTest {
     }
 
     /**
-     * task-933 治理面「与预设对比」: the compare face reads the preset through exactly the
+     * 治理面「与预设对比」: the compare face reads the preset through exactly the
      * projection a replay writes, so a comparison can never display a set the replay would not
      * produce. Without this parity the 「看见本地改了哪些」 answer would be a second, drifting truth.
      */
@@ -388,7 +388,7 @@ class PresetGrantMaterializerTest {
     // ------------------------------------------------------------------ epoch / cache
 
     /**
-     * PLAN-0610 W1c-2 (round-4 P1-1): the per-subject epoch bumps take {@code SELECT … FOR UPDATE}
+     * The per-subject epoch bumps take {@code SELECT … FOR UPDATE}
      * locks in <b>sorted subject-id order</b>, not the order {@code findByRoleId} returned. Without
      * the sort two concurrent preset edits over intersecting holder sets could form an ABBA cycle
      * and PostgreSQL would abort one with {@code 40P01}.
@@ -416,7 +416,7 @@ class PresetGrantMaterializerTest {
     }
 
     /**
-     * PLAN-0610 W1c-2 (round-4 P1-2): invalidation happens <b>twice</b> — once inside the writing
+     * Invalidation happens <b>twice</b> — once inside the writing
      * transaction (same-request readers such as {@code /me/permissions}) and once after the
      * transaction completes (a concurrent reader may have re-filled the cache from the pre-commit
      * state in between).
@@ -453,7 +453,7 @@ class PresetGrantMaterializerTest {
         when(permissionRepository.findByIdRoleIdIn(anyCollection())).thenReturn(rows);
     }
 
-    /** Presets store the canonical spelling (task-835); capability atoms already carry `cap:`. */
+    /** Presets store the canonical spelling; capability atoms already carry `cap:`. */
     private static String canonicalAtom(String atom) {
         return AtomNames.isCapabilityFamily(atom) ? atom : AtomNames.action(atom);
     }
@@ -532,7 +532,7 @@ class PresetGrantMaterializerTest {
         return rows;
     }
 
-    // ------------------------------------------------- task-1236 副本2 同步（card B）
+    // ------------------------------------------------- 副本2 同步
 
     @Test
     void recomputesBaselineBindingSnapshotAfterAgentGrantsChange() {

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -56,7 +56,7 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
         `register failed: ${registered.status()} ${await registered.text()}`,
     ).toContain(registered.status());
     const auth = (await registered.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // registration no longer creates a workspace; create one explicitly.
     auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
     const workspaceId = auth.workspaceId;
     const headers = {
@@ -73,7 +73,7 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
         { actionClass: "write", resource: "*" },
     ]);
 
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -115,7 +115,7 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
     await page.getByTestId("workspace-create-session").click();
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
-    // BL-547（task-175）：reka Select —— native index 选择改为点第一项。
+    // reka Select —— native index 选择改为点第一项。
     await chooseFirstRekaOption(page, agentSelect);
     const sessionCreatedPromise = page.waitForResponse((response) =>
         isSessionCreateRequest(response.url(), response.request().method()),

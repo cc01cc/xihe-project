@@ -4,7 +4,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * PLAN-0633 C1 (D33-09): the explicit lowering path for JSON trees in response maps.
+ * The explicit lowering path for JSON trees in response maps.
  *
  * <p>The CP keeps some JSON documents as Jackson 3 {@link JsonNode} values. When a response map
  * carries one of those trees, lower it to plain {@code Map}/{@code List}/scalars at the boundary so

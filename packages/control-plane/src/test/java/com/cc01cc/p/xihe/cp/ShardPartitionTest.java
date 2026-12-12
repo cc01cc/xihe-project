@@ -22,7 +22,7 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 /**
- * task-611: the 2-shard surefire split must partition every test class exactly once.
+ * The 2-shard surefire split must partition every test class exactly once.
  *
  * <p><b>The two lists mean different things</b> (this is the part people re-guess):</p>
  * <ul>
@@ -34,12 +34,12 @@ import org.w3c.dom.NodeList;
  *
  * <p>That shape is safe <i>only</i> as long as (A ∪ B) == every {@code *Test} source and A ∩ B == ∅.
  * Nothing in the build enforces it: a package that A forgets and B excludes anyway runs in neither shard,
- * and the suite stays green while the count silently drops. This failure mode matches task-598
- * ({@code DoNotIncludeTests()} silently over-counting): no error, only numbers that do not add up.</p>
+ * and the suite stays green while the count silently drops. This failure mode has no error signal:
+ * only numbers that do not add up ({@code DoNotIncludeTests()} over-counted the same way).</p>
  *
  * <p>So this test recomputes the partition from {@code pom.xml} + the source tree, without surefire and
- * without reading surefire reports. {@code pom.xml} line ~367 used to claim "有专门的并集校验" (a dedicated
- * union check existed) — until this class there was none; it now is that check.</p>
+ * without reading surefire reports. {@code pom.xml} claims "有专门的并集校验" (a dedicated
+ * union check) — this class is that check.</p>
  *
  * <p>Scope note: the enumeration is by <b>source file</b> ({@code *Test.java} etc.), which is the same
  * granularity as surefire's include/exclude patterns. A file that compiles to zero test cases is still
@@ -109,7 +109,7 @@ class ShardPartitionTest {
                 SHARD_A_COVERED_SUFFIXES).isEqualTo(SHARD_A_COVERED_SUFFIXES);
 
         // Who runs this check itself: it lives in the module root package, which is shard B's. A run of
-        // shard A alone therefore does NOT verify the partition (D-1046) — see the module AGENTS.md §L2 2-shard.
+        // shard A alone therefore does NOT verify the partition — see the module AGENTS.md 2-shard section.
         String self = "com/cc01cc/p/xihe/cp/ShardPartitionTest.java";
         assertThat(shardB).as("this partition check is shard B's; do not report a shard-A-only run as"
                 + " \"partition verified\"").contains(self);

@@ -21,7 +21,7 @@ public class LayeredPolicyResolver {
     }
 
     /**
-     * Shape-aware matching (spec §8.1): structured tools treat resources as paths ({@code *} does not
+     * Shape-aware matching: structured tools treat resources as paths ({@code *} does not
      * cross {@code /}), while interpreter/opaque tools treat them as free text (command strings), where
      * {@code *} must be able to match arguments containing {@code /} (e.g. {@code rm -rf *}).
      */

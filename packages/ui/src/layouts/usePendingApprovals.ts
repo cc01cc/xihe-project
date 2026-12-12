@@ -19,7 +19,7 @@ type AuthLike = {
 /**
  * 壳级待审批轮询与「其他会话待审批」投影。
  *
- * task-601：轮询的生命周期跟随工作区上下文，而不是「壳挂载起、壳卸载停」。
+ * 轮询的生命周期跟随工作区上下文，而不是「壳挂载起、壳卸载停」。
  * 无上下文 ⇒ 停表 + 取消在途 + 清投影；有上下文 ⇒ 重新起表。
  */
 export function usePendingApprovals(deps: {
@@ -57,7 +57,7 @@ export function usePendingApprovals(deps: {
     const firstPendingOtherSession = computed(() => pendingForOtherSessions.value[0] ?? null);
 
     function refreshPendingApprovals() {
-        // task-601 残留口：路由切到 ws-less 页时，清上下文发生在新视图的 setup 里，比
+        // 路由切到 ws-less 页时，清上下文发生在新视图的 setup 里，比
         // `route.fullPath` 的 watch 更晚 ⇒ 这一拍 `auth.currentWorkspaceId` 仍是旧工作区，
         // 请求就会带着旧头出去。上下文类型以路由为准，所以独立会话路由上一律不轮询。
         if (deps.route.name === "standalone-chat") {

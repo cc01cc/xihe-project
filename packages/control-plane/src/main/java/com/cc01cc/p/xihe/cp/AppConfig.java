@@ -56,7 +56,7 @@ public class AppConfig {
     /**
      * Workspace delete notification. The Runtime side stops the sandbox
      * container, which can block for the Docker stop grace period — observed
-     * ~9.9s in the PLAN-0327 M4 host run, i.e. a 10s read timeout is too tight
+     * ~9.9s in a host measurement, i.e. a 10s read timeout is too tight
      * for this call. Cleanup is best-effort after commit, so a generous read
      * budget is preferred over a premature timeout.
      */

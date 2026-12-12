@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1708: the three fixed automation adapters reuse the domain command services, re-check the
+ * * The three fixed automation adapters reuse the domain command services, re-check the
  * owner's current atoms, and treat the delivery id as the downstream idempotency key.
  */
 class TriggerActionAdaptersTest {

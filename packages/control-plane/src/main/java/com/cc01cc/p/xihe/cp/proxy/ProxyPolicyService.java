@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * D-2004 §2/§4: the three-layer selection service.
+ * The three-layer selection service.
  *
  * <p>The instance owns the registry, the default and the hard boundary. A workspace may only pick
  * inside that boundary (or inherit), a session may only store the final value, and an admitted Run
@@ -277,7 +277,7 @@ public class ProxyPolicyService {
     }
 
     /**
-     * D-2019: validate a Provider connection's stored choice against the current instance
+     * Validate a Provider connection's stored choice against the current instance
      * boundary. A null/blank value means inherit and is not resolved here.
      */
     @Transactional(readOnly = true)
@@ -291,7 +291,7 @@ public class ProxyPolicyService {
         } catch (IllegalArgumentException invalid) {
             throw ProxyProblem.invalid(invalid.getMessage());
         }
-        // D-2034: system is the MVP default and needs no instance registry boundary.
+        // system is the MVP default and needs no instance registry boundary.
         if (selection.system()) {
             return selection;
         }
@@ -312,7 +312,7 @@ public class ProxyPolicyService {
     }
 
     /**
-     * D-2019: freeze the Provider connection choice in the same admission transaction that
+     * Freeze the Provider connection choice in the same admission transaction that
      * writes {@code chat_runs}. A connection-level selection wins after boundary validation;
      * a null connection choice resolves the existing three-layer policy.
      */
@@ -325,7 +325,7 @@ public class ProxyPolicyService {
     }
 
     /**
-     * D-2019: a continuation child continues the parent Run, so its proxy freeze is copied from
+     * A continuation child continues the parent Run, so its proxy freeze is copied from
      * the parent rather than re-resolved against the current connection registry or defaults.
      * The parent row is authoritative; a missing parent row is a conflict, never a direct
      * fallback.

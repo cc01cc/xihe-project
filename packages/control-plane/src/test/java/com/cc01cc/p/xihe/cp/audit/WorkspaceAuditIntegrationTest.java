@@ -29,9 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2275 / Wave 3 T3.3: the workspace governance log over real HTTP and PostgreSQL.
+ * The workspace governance log over real HTTP and PostgreSQL.
  *
- * <p>The fixture covers the boundaries the card names: member-only access, the persisted
+ * <p>The fixture covers the read boundaries: member-only access, the persisted
  * workspace/unattributed scope split, stable pagination, inclusive/exclusive dates, action and
  * actor filters, cross-workspace isolation, and detail redaction. Rows are inserted directly so
  * the read projection can be measured without going through any write-path convenience.</p>

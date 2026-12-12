@@ -17,15 +17,15 @@ import org.springframework.stereotype.Component;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 
 /**
- * PLAN-0349: process-local access-token broker in front of
+ * Process-local access-token broker in front of
  * {@link OAuthCredentialService}. Keeps one cached access token per
  * {@code (userId, workspaceId, serverId)}, merges concurrent same-key
  * refreshes into a single provider round trip (single-flight), and never
  * writes a refresh result into the cache once the credential has been revoked
- * (per-key revocation epoch, decision #13).
+ * (per-key revocation epoch).
  *
- * <p>Single CP instance assumption (decision #6); multi-instance consistency
- * is recorded as design risk #3.
+ * Single CP instance assumption; multi-instance consistency
+ * is a known design risk.
  *
  * <p>Observability (decision #10) uses structured SLF4J events only. Token
  * material and provider response bodies are never logged.

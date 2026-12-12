@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1913 directed lane: V274 schema, the profile/decision-record stores and the executor/answerer
+ * * Directed PostgreSQL lane: V274 schema, the profile/decision-record stores and the executor/answerer
  * matrix against real PostgreSQL.
  *
  * <p>The migration is applied on a real database so the V274 CHECK constraints and the

@@ -38,10 +38,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 V4.2 (③) — one decision, three independent ceilings.
+ * One decision, three independent ceilings.
  *
  * <p>{@code GrantAuthorizationService.allows} intersects <b>every</b> principal on the path: the
- * agent principal's own grant rows, the workspace binding snapshot (the BL-287 {@code cap}) and each
+ * agent principal's own grant rows, the workspace binding snapshot (the {@code cap}) and each
  * Session's frozen {@code agent_permissions_snapshot} (including the spawn ancestors). The individual
  * pieces are covered elsewhere ({@code SetWorkspaceCapGateIntegrationTest} for the cap,
  * {@code AgentDelegatorGrantIntegrationTest} for snapshot freezing), but no single case showed that
@@ -64,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
 
-    // task-835: persisted grant rows/snapshots carry canonical atoms; fixtures use the stored form.
+    // Persisted grant rows/snapshots carry canonical atoms; fixtures use the stored form.
     private static final String READ = com.cc01cc.p.xihe.cp.policy.AtomNames.action(
             ToolFaceRegistry.ACTION_READ);
     private static final String WRITE = com.cc01cc.p.xihe.cp.policy.AtomNames.action(
@@ -119,7 +119,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
         GrantPreset spawnRole = newRole("THREEWAY_SPAWN", List.of(SPAWN_AGENT));
         bindRole(spawnRole.getId(), "agent_principal", principalId, AccessScope.instance());
 
-        // ② workspace cap layer — the real write path (BL-287): `network` is deliberately left out
+        // ② workspace cap layer — the real write path: `network` is deliberately left out
         // even though the principal itself holds it through its default role.
         JsonNode cap = atoms(READ, WRITE, SPAWN_AGENT);
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId, cap);
@@ -188,7 +188,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1373: a Session no longer freezes a cap column. Its authorization level is its default-TO
+     * A Session does not freeze a cap column. Its authorization level is its default-TO
      * participant's workspace binding cap — the same row {@code GrantAuthorizationService} intersects
      * for every hop of the path.
      */

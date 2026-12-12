@@ -5,8 +5,8 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * task-185：chat 页面包屑曾经只有两段且没有当前项；task-1796 收口为
- * `工作台 › 工作区 › 会话` 后，chat 与普通工作区页一样有三段，
+ * chat 页面包屑是 `工作台 › 工作区 › 会话` 三段，
+ * 与普通工作区页同构，
  * 末段是唯一 `BreadcrumbPage`。本 spec 读段结构与 `aria-current` 一起验证。
  */
 test.describe("task-185 chat 页面包屑段结构", () => {
@@ -74,8 +74,8 @@ test.describe("task-185 chat 页面包屑段结构", () => {
             "前提：scheduled 页状态栏渲染",
         ).toBeGreaterThanOrEqual(0);
 
-        // task-1796 收口后的层级是「工作台 › 工作区 › 会话」：会话页也有第三段，
-        // 且末段 BreadcrumbPage 是唯一当前项；旧 D-1548 的两段/零当前项口径已退役。
+        // 层级是「工作台 › 工作区 › 会话」：会话页也有第三段，
+        // 且末段 BreadcrumbPage 是唯一当前项；两段/零当前项的口径不成立。
         expect(chat.segments.length, "会话页面包屑 3 段").toBe(3);
         expect(chat.hasPageSegment, "会话页有 breadcrumb-page 末段").toBe(1);
         expect(chat.statusBarAriaCurrent, "会话页只有一个 aria-current").toBe(1);

@@ -56,7 +56,7 @@ test("@host PLAN-0584 native CP validates config schema through HTTP", async ({ 
     }
 });
 
-// T3.2 authorization boundary: the native image must reject an anonymous write and a
+// Authorization boundary: the native image must reject an anonymous write and a
 // role-insufficient write with the same shapes as the JVM build (probed on an isolated
 // native CP: 401 AUTHORIZATION_REQUIRED / 403 FORBIDDEN).
 test("@host PLAN-0584 native CP rejects anonymous and under-privileged config writes", async ({

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** PLAN-0328 M1: MCP argument → resource extraction (spec §8.1 binding scope). */
+/** MCP argument → resource extraction (binding scope). */
 class PolicyResourceExtractorTest {
 
     @Test

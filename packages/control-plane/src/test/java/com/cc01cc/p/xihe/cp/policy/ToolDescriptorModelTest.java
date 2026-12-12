@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-1857: the three-layer resolver and the real built-in census. */
+/** The three-layer resolver and the real built-in census. */
 class ToolDescriptorModelTest {
 
     private final ObjectMapper json = new ObjectMapper();

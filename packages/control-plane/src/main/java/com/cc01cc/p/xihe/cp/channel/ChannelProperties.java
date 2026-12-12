@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.channel;
 
-/** Channel tuning properties (PLAN-245). */
+/** Channel tuning properties. */
 public record ChannelProperties(long heartbeatTimeoutSeconds) {
 
     public ChannelProperties {

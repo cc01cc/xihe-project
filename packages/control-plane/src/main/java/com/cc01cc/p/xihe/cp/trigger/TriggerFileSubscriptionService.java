@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * File-event subscription validation layered on the task-1708 automation CRUD.
+ * File-event subscription validation layered on the automation CRUD.
  *
  * <p>The generic management face still serves every event type. A file subscription is only
  * accepted here when it has a non-empty Workspace-relative path scope, a closed change-type set,

@@ -7,7 +7,7 @@ import { createPinia } from "pinia";
 import SettingsLayout from "../SettingsLayout.vue";
 
 /**
- * task-156：设置页「← 返回聊天」只在移动端保留。
+ * 设置页「← 返回聊天」只在移动端保留。
  * 判据：桌面（lg+）左 rail 已有「工作台」同动作（BackToChatButton 与之重复），
  * 移动端 rail 不渲染 ⇒ 页内按钮必须保留；实现用容器 `lg:hidden`，组件本身不动。
  */
@@ -43,7 +43,7 @@ const messages = {
 
 const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
 
-/** task-63：路径要能按用例改（面包屑末段取 `settingsPageTitleKey(route.path)`）。 */
+/** 路径要能按用例改（面包屑末段取 `settingsPageTitleKey(route.path)`）。 */
 const routeState = vi.hoisted(() => ({
     path: "/settings/instance/rag",
     meta: {} as Record<string, unknown>,
@@ -77,7 +77,7 @@ vi.mock("vue-router", () => ({
 function mountLayout() {
     return mount(SettingsLayout, {
         global: {
-            // task-429：task-341（b14f0195b）给 SettingsLayout 加了 useAuthStore()（:29），
+            // SettingsLayout 调用 useAuthStore()（:29），
             // 需要 active Pinia。fresh store 无 token ⇒ hydrateWorkspace 早退（auth.ts:472），不发请求。
             plugins: [i18n, createPinia()],
             stubs: {
@@ -96,13 +96,13 @@ function mountLayout() {
 }
 
 /**
- * task-63：面包屑末段 = **目的页页标题**，不是左栏入口名。
+ * 面包屑末段 = **目的页页标题**，不是左栏入口名。
  *
- * <p>判据两例（卡面要求）：登记过的运维/安全页 ⇒ 渲染末段；未登记的路径 ⇒ 不渲染末段
+ * <p>判据两例：登记过的运维/安全页 ⇒ 渲染末段；未登记的路径 ⇒ 不渲染末段
  * （宁缺不猜，别把入口名或路径硬翻成一句人话）。`domain` 由布局算好后传给
  * `SettingsLayerHeader`，这里用能读取 props 的 stub 观察它 —— 不去断言子组件的 DOM 结构。</p>
  */
-describe("SettingsLayout 面包屑末段取目的页页标题（task-63）", () => {
+describe("SettingsLayout 面包屑末段取目的页页标题", () => {
     function mountWithHeaderProbe() {
         return mount(SettingsLayout, {
             global: {
@@ -143,7 +143,7 @@ describe("SettingsLayout 面包屑末段取目的页页标题（task-63）", () 
     });
 });
 
-describe("SettingsLayout 返回聊天入口 (task-156)", () => {
+describe("SettingsLayout 返回聊天入口", () => {
     it("keeps the back-to-chat button only on mobile (container is lg:hidden)", () => {
         const wrapper = mountLayout();
         const button = wrapper.find('[data-testid="settings-back-to-chat"]');
@@ -155,9 +155,9 @@ describe("SettingsLayout 返回聊天入口 (task-156)", () => {
 });
 
 /**
- * task-510（G-08 + H-01）：移动抽屉必须是**真的 Sheet**（reka Dialog 原语），不是手搓 div。
+ * 移动抽屉必须是**真的 Sheet**（reka Dialog 原语），不是手搓 div。
  *
- * <p>修前那一段自己写了 `role="dialog" aria-modal="true" data-variant="sheet"` 和遮罩
+ * <p>手搓那一段会自己写 `role="dialog" aria-modal="true" data-variant="sheet"` 和遮罩
  * `@click` —— **看起来像 vendor 件，却没有它的行为**：Esc 关不掉、Tab 焦点跑到背后正文，
  * 读屏/键盘用户在抽屉里没有出口（除了点遮罩）。判据不是"看起来对不对"，是这两条行为：
  * ① `Escape` ⇒ 抽屉消失；② 焦点进到抽屉内部（reka 打开时自动聚焦首个可聚焦元素）。</p>
@@ -165,7 +165,7 @@ describe("SettingsLayout 返回聊天入口 (task-156)", () => {
  * <p>为什么钉行为而不是钉 `import`：替换成 Sheet 只是手段。判据要能独立成立 ——
  * 将来有人把 Sheet 换成别的原语（如 Dialog），只要行为还在，这两条仍应通过。</p>
  */
-describe("SettingsLayout 移动抽屉必须是真 Sheet（task-510）", () => {
+describe("SettingsLayout 移动抽屉必须是真 Sheet", () => {
     async function openDrawer() {
         const wrapper = mountLayout();
         await wrapper.get('[data-testid="settings-drawer-toggle"]').trigger("click");
@@ -199,13 +199,13 @@ describe("SettingsLayout 移动抽屉必须是真 Sheet（task-510）", () => {
 });
 
 /**
- * H-05（task-227 ⑨ 类）：移动端抽屉开关原先是手搓 `<button class="inline-flex min-h-[36px] …">`
- * —— 圆角/边框/hover 各写一遍，且没有 vendor 的焦点环。换 `Button` 后有两件事必须同时成立：
- * ① 它真的是 vendor 件（`data-slot="button"`）；② **触控热区没缩水** —— vendor `sm` 是 h-7
- * （28 px，4px 栅格；3.5px 栅格时代是 24.5 px），而这里原本刻意留了 36 px（`min-h-[36px]`）。
+ * 移动端抽屉开关必须是 vendor `Button`，不能手搓 `<button class="inline-flex min-h-[36px] …">`
+ * 手搓会把圆角/边框/hover 各写一遍，也没有 vendor 的焦点环。两件事必须同时成立：
+ * ① 它真的是 vendor 件（`data-slot="button"`）；② **触控热区不缩水** —— vendor `sm` 是 h-7
+ * （28 px，4px 栅格），抽屉开关需要 36 px（`min-h-[36px]`）。
  * 少了那条覆盖类，热区会默默缩掉 8 px。
  */
-describe("SettingsLayout 移动抽屉开关是 vendor Button（H-05）", () => {
+describe("SettingsLayout 移动抽屉开关是 vendor Button", () => {
     it("data-slot=button + outline，且触控热区仍是 36px", () => {
         const wrapper = mountLayout();
         const toggle = wrapper.get('[data-testid="settings-drawer-toggle"]');

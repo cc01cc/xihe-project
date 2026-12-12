@@ -29,7 +29,7 @@ import java.util.UUID;
  * authorization kernel {@link GrantAuthorizationService#allows} must allow reading the target
  * session's content (principal grants ∩ binding cap ∩ session caps). Without an explicit grant
  * the answer is 403. Workspace-file content is not served through this API — it keeps flowing
- * through the existing workspace file channel (spec §5 "或走 workspace 文件").</p>
+ * through the existing workspace file channel ("或走 workspace 文件").</p>
  *
  * <p>Callers authenticate with the internal service Bearer ({@code /internal/v1/**}); the
  * requester/target session IDs are supplied by the caller's own principal resolution — this
@@ -54,7 +54,7 @@ public class TieredQueryService {
         this.grantAuthorizationService = grantAuthorizationService;
     }
 
-    /** Tier-1 response — exactly the spec §5 field set, never any content field. */
+    /** Tier-1 response — exactly the field set, never any content field. */
     public record Tier1Status(String sessionId, String runId, String state, Instant at) {}
 
     /** Tier-2 response — a decision only; content is read by the caller's own channel. */

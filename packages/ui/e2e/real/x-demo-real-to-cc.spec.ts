@@ -1,9 +1,9 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// lane: 推广素材拍摄管线 —— XIHE_E2E_DEMO_REAL=1 门控（默认 skip）+ demo 账号状态文件 + token 预算（≤2 条正式消息，serial）；runbook e2e/DEMO-CHANNEL.md（T-2318 分类表）。
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// lane: 推广素材拍摄管线 —— XIHE_E2E_DEMO_REAL=1 门控（默认 skip）+ demo 状态文件 + token 预算（≤2 条正式消息）。
 /**
- * X 图文「真实数据」版（task-15 用户追加；mock 版定构图后一次性真实运行）。
+ * X 图文「真实数据」版（mock 版定构图后一次性真实运行）。
  *
- * token 经济（Lead D-77）：1 条验证消息（≤10 token）+ **最多 2 条正式消息**；提示词写死短答；
+ * token 经济：1 条验证消息（≤10 token）+ **最多 2 条正式消息**；提示词写死短答；
  * **构图问题只重截不重发**（本 spec 的 shot() 不发送任何消息）。预算超了直接 fail。
  *
  * 前置（脚本外已完成的 API 侧准备，见 README）：
@@ -12,7 +12,7 @@
  *  - 状态由 `XIHE_DEMO_STATE_FILE` 指向的 JSON 提供（含 token/sessionId/workspaceId；**只读不打印**）。
  *
  * 真栈事实：UI 12630 / CP 12631，provider=deepseek model=deepseek-flash。
- * 限制：BL-239（TO/CC 本地态，发送后不刷新立即截）、BL-197（actor 只在实时会话，不滚旧消息）。
+ * 限制：TO/CC 是本地态（发送后不刷新立即截）；actor 只在实时会话，不滚旧消息。
  * runbook（门控变量 / 三步顺序 / 状态文件契约）：`e2e/DEMO-CHANNEL.md`。
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -192,7 +192,7 @@ test.describe("X 演示截图（真实数据：deepseek-flash）", () => {
         await page.locator("textarea").first().fill(PROMPTS.run1);
         await shot(page, "01-to-cc-chips.png");
 
-        // 只剩 1 条正式消息预算（总 run 4）：发送后立刻验证 BL-270 —— 不应出现 bind-defaults toast。
+        // 只剩 1 条正式消息预算（总 run 4）：发送后立刻验证不应出现 bind-defaults toast。
         await page.getByTestId("chat-send-button").click();
         await page.waitForTimeout(1800);
         const toast = await page.evaluate(() => ({
@@ -256,10 +256,10 @@ test.describe("X 演示截图（真实数据：deepseek-flash）", () => {
             { id: state.workspaceId, name: "产品交付线" },
         );
         // 卡构图：右栏 480 宽 + 文件树收起。
-        // task-156：右栏**恒为正常列**（`D-1754 ④` 判据 3 已落地，`DockMode` 只剩 "pinned"）——
+        // 右栏**恒为正常列**（`DockMode` 只剩 "pinned"）——
         // 旧注释「1440 视口默认 floating 会盖住聊天区」已过期：该形态已退场，派生与手选键均已删除。
         // 1440 + 480 的现行后果是**导航面板让位**（主列 624 < 舒适底线 720 ⇒ navYielded），
-        // 不是浮窗遮挡；构图若依赖导航可见，须按 task-94 S2 的模型重新取数（真栈 L2）。
+        // 不是浮窗遮挡；构图若依赖导航可见，须按当前模型重新取数（真栈 L2）。
         await page.addInitScript((workspaceId) => {
             localStorage.setItem(
                 `xihe-layout-ws:${workspaceId}`,

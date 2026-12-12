@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0631 色彩方案质量门。**默认 = C2′（C2 弱化描边版，用户 2026-11-03 圈选定案）**，
+ * 色彩方案质量门。**默认 = C2′（C2 弱化描边版，用户圈选定案）**，
  * C1/C3 仅 `?color=c1|c3` opt-in 对比用。用户三条反馈（本次需求）：
  * ① C2 描边 #8b93a1 太实 → 弱化为 #c9cfd6（白底上 1.57:1，弱化但可见）；
  * ② 「新建工作区」不配主按钮层级（低频/可逆/位置固定）→ 中性 ghost；
@@ -24,7 +24,7 @@
  *   $env:XIHE_UI_PORT = "12650"                      # 可选：避开别的车道
  * $env:XH_0631_COLOR_SHOT_DIR = "<证据目录>/0631-color"
  *   pnpm exec playwright test --config e2e/playwright.config.ts `
- *       e2e/mock/plan-0631-color.spec.ts --reporter=list
+ * <this spec file> --reporter=list
  *
  * 产物默认落在**最近一层名为 `one` 的祖先**下的 `.local/xh-d28/shots/0631-color`
  * （worktree 与主 checkout 都成立），可用 `XH_0631_COLOR_SHOT_DIR` 覆盖。
@@ -71,13 +71,13 @@ const SHOT_DIR = process.env.XH_0631_COLOR_SHOT_DIR
     : defaultShotDir();
 
 /**
- * task-257 / 簇④（`850a011cb` + `a2a24caf3`）：自有色板（C1 / C3 / C2′）连同
+ * 自有色板（C1 / C3 / C2′）连同
  * `--action` / `--action-foreground` / `--action-border` / `--bubble` / `--brand` /
  * `--link` / `--badge` 一组 token 已整体下线（`main.css:325-326` 把 `bg-action` 全量塌成
  * `bg-primary`），配色统一到 shadcn-vue 官方 5 个 base color；旧参数值（`c1` / `c3` /
  * `c2′` …）由 `resolveColorScheme` 忽略 ⇒ 落 `DEFAULT_COLOR_SCHEME`。
  *
- * task-1462 / `ecd2dd406` 把默认方案从 neutral 改为 gray。这里的期望必须跟着产品单一
+ * 默认方案已从 neutral 改为 gray。这里的期望必须跟着产品单一
  * 常量与 palette 源文件走，否则每次默认换色都会产生一批「看似产品回归、实为断言冻结在
  * 旧色板」的假红。`getComputedStyle` 对自定义属性返回作者写入的文本（不做色彩空间归一），
  * 所以直接取 `color-shadcn-${DEFAULT_COLOR_SCHEME}.css` 的原文比对。
@@ -94,7 +94,7 @@ const EXPECTED = {
     foreground: DEFAULT_TOKENS.light["--foreground"],
     mutedForeground: DEFAULT_TOKENS.light["--muted-foreground"],
     border: DEFAULT_TOKENS.light["--border"],
-    /** task-187 的 destructive 对比度调整写在 palette 源文件里，这里自然跟随。 */
+    /**destructive 的对比度调整写在 palette 源文件里，这里自然跟随。 */
     destructive: DEFAULT_TOKENS.light["--destructive"],
 } as const;
 
@@ -258,7 +258,7 @@ async function mockSessionProjections(page: Page, sessionId: string): Promise<vo
             }),
         });
     });
-    // Do not replace the roster with an empty list here: task-1528 derives "can
+    // Do not replace the roster with an empty list here: the send gate derives "can
     // send" from at least one active AGENT participant. An empty roster makes the
     // send button legitimately disabled, so the colour/focus assertions would be
     // measuring a non-sendable fixture instead of the palette. The default
@@ -367,7 +367,7 @@ async function installPolicyModeRoute(page: Page): Promise<void> {
 /** 设置页：角色定义（含系统徽标 = secondary Badge、选中 tab、主按钮）。 */
 async function mockRolesApis(page: Page): Promise<void> {
     const atom = { name: "read", scopeClass: "both", capability: false, resource: "*" };
-    // D-713/B7：/settings/presets 直链会自己拉 /me/permissions（ensureSelfPermissions）；
+    // /settings/presets 直链会自己拉 /me/permissions（ensureSelfPermissions）；
     // setupMockAuth 的 catch-all 对未桩端点回 200 {}，MANAGE_ROLES 原子缺失会 fail-closed。
     await page.route("**/api/v1/me/permissions", async (route) => {
         await route.fulfill({
@@ -491,7 +491,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
                 };
             });
             // 焦点环：从 composer 走真实键盘路径到发送按钮。前置是可发送（见上方
-            // participants 说明）；发送键被 task-1528 禁用时这里会明确失败，而不是
+            // participants 说明）；发送键被发送门禁用时这里会明确失败，而不是
             // 用直接 focus 把「不可发送」伪装成「焦点环正常」。
             await page.getByTestId("chat-input").focus();
             for (let step = 0; step < 12; step += 1) {
@@ -526,7 +526,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             // 几何必须还是 B（色彩方案不许顺手改密度/字号/圆角）。
             expect(body.fontSizePx, "B 正文 14px").toBeCloseTo(14, 0);
             expect(body.lineHeightPx, "B 正文行高 20px（上游默认 1.4286）").toBeCloseTo(20, 0);
-            // task-187：发送按钮在 task-135（`5829a5cf5`）改成圆形图标钮（`size-9` + `rounded-full`，
+            // 发送按钮是圆形图标钮（`size-9` + `rounded-full`，
             // `InputArea.vue:1146`）⇒ 判据从「圆角 10px」换成「仍是圆钮（计算圆角 ≥ 高的一半）」。
             // 咬住的是「色板改动顺手把控制件改成直角/矩形」；密度判据仍由上面的字号/行高承担。
             expect(send.rect.height, "发送按钮仍是 36px 图标钮").toBeCloseTo(36, 0);
@@ -830,7 +830,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         // 几何必须还是 B（色彩方案不许顺手改密度/字号/圆角）。
         expect(body.fontSizePx, "B 正文 14px").toBeCloseTo(14, 0);
         expect(body.lineHeightPx, "B 正文行高 20px（上游默认 1.4286）").toBeCloseTo(20, 0);
-        // task-187：同前 —— 发送按钮是 task-135 之后的圆形图标钮，判「圆钮」而不是「圆角 10px」。
+        // 同前 —— 发送按钮是圆形图标钮，判「圆钮」而不是「圆角 10px」。
         expect(send.rect.height, "发送按钮仍是 36px 图标钮").toBeCloseTo(36, 0);
         expect(
             send.borderRadiusPx,

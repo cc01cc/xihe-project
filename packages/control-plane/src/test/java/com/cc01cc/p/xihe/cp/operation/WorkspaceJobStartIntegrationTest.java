@@ -63,9 +63,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0390 M2 T2.2/T1.3/T2.3 + PLAN-0465 T1.1–T1.4：Workspace Job start 的 durable
+ * Workspace Job start 的 durable
  * 契约（`workspace_jobs` 域）、幂等（含并发同 key）、scope 收口触发与 Runtime
- * 重启 interrupted 收口；wire 以 domain jobId 为身份（decision #7）。
+ * 重启 interrupted 收口；wire 以 domain jobId 为身份。
  */
 class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
 
@@ -214,11 +214,11 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map<?, ?> job = response.getBody();
         assertNotNull(job);
-        // PLAN-0465 decision #7：wire 身份 = domain jobId；Runtime handle 落 runtimeJobId。
+        // wire 身份 = domain jobId；Runtime handle 落 runtimeJobId。
         String jobId = (String) job.get("jobId");
         assertNotNull(jobId);
         assertEquals("workspace", job.get("scope"));
-        // PLAN-0618: the carrier workspace is now the product's direct_attach shape (the docker backend
+        // The carrier workspace uses the product's direct_attach shape (the docker backend
         // is frozen); this case verifies the durable Job row + dispatch, not container semantics.
         assertEquals("windows-host", job.get("backendKind"));
         assertEquals("windows-host", job.get("executionMode"));
@@ -453,7 +453,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0465 T1.4（0464 review P0 回归断言）：ChatRun 终态的 after-commit 触发器
+     * ChatRun 终态的 after-commit 触发器
      * 必须把本 Run 的 active Job 收口在 **`workspace_jobs`** 上，且收口后
      * `hasRunningForWorkspace` 门（WORKSPACE_BUSY / 删除阻塞）解除。
      */
@@ -478,7 +478,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         JobStateService.JobArchive archive = jobStateService.findByJobId(jobId).orElseThrow();
         assertEquals("cancelled", archive.status(), "Run 终态必须收口本 Run 的 run-scope Job");
         assertEquals(JobStateService.REASON_SCOPE_RUN_END, archive.cancelReason());
-        // 收口落在新表上（触发器行为回归断言，0464 接线 + 0465 换表）。
+        // 收口落在 `workspace_jobs` 上（触发器行为回归断言）。
         List<Map<String, Object>> listed = jobStateService.listView(workspaceId);
         assertEquals(1, listed.size());
         assertEquals("cancelled", listed.get(0).get("status"));

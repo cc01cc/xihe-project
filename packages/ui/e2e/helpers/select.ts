@@ -2,13 +2,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { i18n } from "../../src/i18n";
 
 /**
- * PLAN-0707：0698 把原生 `<select>` 换成 shadcn/reka `Select`（trigger 是 button，
- * 选项在 popup 的 `role="option"`，DOM 上没有 value 属性）。e2e 里原来的
- * `locator.selectOption()` / `toHaveValue()` 因此失效；本 helper 是唯一适配层。
+ * 下拉控件是 shadcn/reka `Select`（trigger 是 button，选项在 popup 的 `role="option"`，
+ * DOM 上没有 value 属性）。e2e 里 `locator.selectOption()` / `toHaveValue()` 因此不适用；
+ * 本 helper 是唯一适配层。
  *
- * task-210（Lead 裁定 A，2026-11-15）：本表只登记 **wire 值 → i18n 键**，显示文案**运行时从语言包取**。
- * 原先存的是「wire 值 → 硬编码中文标签」的值副本，与 `src/i18n` 各存一份 ⇒ 文案一改副本就静默过期
- * （task-202 实证：本表写 `"windows-mxc": "windows-mxc"`，而产品早已渲染「Windows MXC 沙箱」=
+ * 本表只登记 **wire 值 → i18n 键**，显示文案**运行时从语言包取**。
+ * 存硬编码标签就等于给文案造副本，与 `src/i18n` 各存一份 ⇒ 文案一改副本静默过期
+ * （实测反例：写 `"windows-mxc": "windows-mxc"` 这类值副本，而产品渲染「Windows MXC 沙箱」=
  * `workspace.environmentExecutionMode.windowsMxc`）。**抄文案 = 造副本；认键 = 只有一份真源。**
  */
 export const SELECT_LABEL_KEYS: Record<string, Record<string, string>> = {
@@ -22,8 +22,7 @@ export const SELECT_LABEL_KEYS: Record<string, Record<string, string>> = {
         opaque: "chat.approvalShapeOpaque",
     },
     /**
-     * task-16（D-1908 二）：会话设置面板里的独立审批模式下拉 `session-policy-mode` 已退役
-     * （写入口换成会话权限三档），映射随之删掉；档位选择器是它的替代写入口。
+     * 会话权限三档的档位选择器（`session-tier-select`）是会话设置面板里的唯一档位写入口。
      */
     "session-tier-select": {
         view: "sessionSettings.tierView",
@@ -40,7 +39,7 @@ export const SELECT_LABEL_KEYS: Record<string, Record<string, string>> = {
         manual: "chat.approvalModeManual",
         auto: "chat.approvalModeAuto",
     },
-    /** task-250 §4.6：logging 级别选项已人话化（`ConfigLayerPanels.vue:85-101` levelLabel）。 */
+    /** logging 级别选项的显示文案走语言包（`ConfigLayerPanels.vue:85-101` levelLabel）。 */
     "config-select-logging-levelCp": {
         TRACE: "settings.logLevelTrace",
         DEBUG: "settings.logLevelDebug",
@@ -54,7 +53,7 @@ export const SELECT_LABEL_KEYS: Record<string, Record<string, string>> = {
  * 取某个 i18n 键的文案：先当前 locale，缺失再回落 zh-CN；两者都没有则返回 `null`。
  *
  * <p>**test-only export，不属产品 API** —— 导出是为了让单测能直接打「键缺失」这条分支；
- * 不导出就只能靠「编一个不存在的 testid」间接覆盖，那等于写一条永远绿的断言（D-1281）。</p>
+ * 不导出就只能靠「编一个不存在的 testid」间接覆盖，那等于写一条永远绿的断言。</p>
  */
 export function copyForKey(key: string): string | null {
     const current = String(i18n.global.locale.value ?? i18n.global.locale);

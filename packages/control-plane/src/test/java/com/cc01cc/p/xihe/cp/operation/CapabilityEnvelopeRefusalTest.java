@@ -47,7 +47,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * V10 / design #16 (PLAN-0407 G2 Q5): three serial gates, role × envelope zero-coupling. A big
+ * Three serial gates, role × envelope zero-coupling. A big
  * role (maximal permission set) never widens the backend envelope: when the envelope cannot
  * physically execute (Runtime refuses the launch, or the Runtime is unreachable) the outcome is a
  * physical error — and the refusal path creates <b>zero</b> pending approval rows, because an
@@ -146,9 +146,9 @@ class CapabilityEnvelopeRefusalTest extends AbstractIntegrationTest {
                 message + " (V10: 包络拒绝不触发审批)");
     }
 
-    /** design #16: a maximal permission set — every vocabulary action class incl. the PLAN-0496 credential atoms. */
+    /** A maximal permission set — every vocabulary action class including the credential atoms. */
     private void grantMaximalRole() {
-        // PLAN-0610/task-933: registration already materializes the USER atoms as source='assigned' rows
+        // Registration already materializes the USER atoms as source='assigned' rows
         // (one row per atom, uq_grants_role_atom); add only the missing credential atoms.
         java.util.UUID subject = UUID.fromString(userId);
         java.util.Set<String> existing = new java.util.HashSet<>();

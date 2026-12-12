@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 
 /**
- * task-49：vendor `DialogContent`/`AlertDialogContent` **不产** `aria-modal` —— reka-ui 的
+ * vendor `DialogContent`/`AlertDialogContent` **不产** `aria-modal` —— reka-ui 的
  * `dist/Dialog/DialogContentImpl.js` 只设 `aria-labelledby` / `aria-describedby`（[源码]）。
  * 本仓既有做法是**调用点显式补** `aria-modal="true"`（BaseModal / AttachmentPreviewDialog /
  * ResourcesLayout / SessionList 四处先例）。

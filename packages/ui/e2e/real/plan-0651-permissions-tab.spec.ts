@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -6,33 +6,31 @@ import { generateE2EPassword } from "./helpers/password";
 import { CP_URL, evidenceDir } from "./helpers/journey";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
-// PLAN-0651 T4.2 — the settings nav decides from the `MANAGE_ROLES` **action atom**, not from
+// The settings nav decides from the `MANAGE_ROLES` **action atom**, not from
 // `isInstanceAdmin` (Lead ruling ①, 2026-11-06). This spec walks the real stack and checks the
 // three identities that separate the two criteria:
-//
 //   1. instance admin            — atom ✓ capability ✓ → roles tab ✓  config-locks tab ✓
 //   2. plain registered user     — atom ✗ capability ✗ → both hidden, direct URL still 403
 //   3. custom role, atom only    — atom ✓ capability ✗ → roles tab ✓  config-locks tab ✗
-//
 // Case 3 is the negative control for the ruling: if the nav still read `isInstanceAdmin`, the
 // roles tab would be hidden there; if config-locks were atomized by mistake, it would show.
 // CP gate parity: RoleController:52-53 / BindingController:35-36 `holdsActionAtom('MANAGE_ROLES')`;
 // the atom comes from `GET /api/v1/me/permissions` (`instancePermissions`, not the capability list).
-// BL-392: config-locks stays on `cap:instance:admin` (ConfigLockController:41/51/70) — no atom yet.
+// config-locks stays on `cap:instance:admin` (ConfigLockController:41/51/70) — no atom yet.
 
 const ADMIN_EMAIL = "admin@xihe.local";
 const ADMIN_PASSWORD = process.env.XIHE_E2E_ADMIN_PASSWORD ?? "";
 const EVIDENCE = evidenceDir("plan-0651-t42-permissions-tab");
 
-// PLAN-0752：左栏换成层×域（`SettingsSidebar`）。运维/安全项在 task-171 补了 per-item testid
-// `settings-nav-ops-<id>`，域链接在 task-172 补了层限定 per-domain testid
+// 左栏是层×域（`SettingsSidebar`）。运维/安全项有 per-item testid
+// `settings-nav-ops-<id>`，域链接有层限定 per-domain testid
 // `settings-nav-domain-<layer>-<domain>`（同名域跨层必须带层）⇒ 三个入口断言绑语义，不再按 URL 定位。
 const ROLES_TAB = '[data-testid="settings-nav-ops-presets"]';
 const LOCKS_TAB = '[data-testid="settings-nav-ops-config-locks"]';
-// task-769：用户层模型配置组 id = `model-config`（settingsIa.ts:186；SettingsSidebar.vue:530）。
+// 用户层模型配置组 id = `model-config`（settingsIa.ts:186；SettingsSidebar.vue:530）。
 const CONFIG_TAB = '[data-testid="settings-nav-domain-user-model-config"]';
 const SETTINGS_PATH = "/settings/user/model-config";
-// task-242：实例层组的**可点标题**（`CollapsibleTrigger` 自带 id，属既有属性，不新造 testid）。
+// 实例层组的**可点标题**（`CollapsibleTrigger` 自带 id，属既有属性，不新造 testid）。
 // `data-testid="settings-nav-group-primary"` 在实例层与个人层各出现一次（不唯一）⇒ 取 id。
 const INSTANCE_GROUP = "#settings-nav-instance";
 
@@ -92,9 +90,9 @@ function instanceAtoms(body: PermissionsBody): string[] {
 }
 
 /**
- * task-242（窗口 #2 暴露的过期断言修法，Lead 裁定 ①）：**先展开实例层组再断言实例层 ops 项**。
+ * **先展开实例层组再断言实例层 ops 项**。
  *
- * 背景（机制已坐实，不在本文件里改产品）：PLAN-0752 后左栏是「层×域」，`SettingsSidebar.vue:157-165`
+ * 背景（机制已坐实，不在本文件里改产品）：左栏是「层×域」，`SettingsSidebar.vue:157-165`
  * 用 `instanceOpen = ref(activeLayer === "instance")` + `watch(activeLayer)` 让**只有当前层默认展开**；
  * 而本 spec 的落点是个人层（`SETTINGS_PATH`）⇒ 实例组收起、其 ops 子项（`settings-nav-ops-*`）
  * **不挂载** ⇒ 直接断言会 `element(s) not found`。
@@ -180,9 +178,9 @@ test.describe("@host PLAN-0651 T4.2 permissions tab atom judgment", () => {
         const body = await openSettings(page);
         console.log(`[plan-0651] admin instancePermissions=${instanceAtoms(body).join(",")}`);
         expect(instanceAtoms(body)).toContain("action:MANAGE_ROLES");
-        // task-242：实例层 ops 项在个人层落点下默认收起 ⇒ 先展开组，再断言（不改产品默认）。
+        // 实例层 ops 项在个人层落点下默认收起 ⇒ 先展开组，再断言（不改产品默认）。
         await openInstanceOps(page);
-        // BL-392: this face has no atom yet, so the capability `isInstanceAdmin` still drives it.
+        // this face has no atom yet, so the capability `isInstanceAdmin` still drives it.
         await expect(page.locator(LOCKS_TAB)).toBeVisible();
         await shoot(page, "admin-settings-nav");
     });
@@ -200,7 +198,7 @@ test.describe("@host PLAN-0651 T4.2 permissions tab atom judgment", () => {
         await expect(page.locator(ROLES_TAB)).toHaveCount(0);
         await expect(page.locator(LOCKS_TAB)).toHaveCount(0);
         await shoot(page, "plain-user-settings-nav");
-        // PLAN-0651 T4.2 does not touch the RolesView guard (Lead ruling ①): the retired-flag
+        // The RolesView guard is untouched: the retired-flag
         // guard still answers the forbidden view for a direct navigation.
         await page.goto("/settings/presets");
         await expect(page.locator('[data-testid="roles-forbidden"]')).toBeVisible();
@@ -212,7 +210,7 @@ test.describe("@host PLAN-0651 T4.2 permissions tab atom judgment", () => {
     }) => {
         test.setTimeout(TEST_TIMEOUT_MS);
         const headers = await adminHeaders(request);
-        // Role names are constrained by V87 `ck_roles_name_format` (^[A-Z][A-Z0-9_]{1,63}$).
+        // Role names are constrained by `ck_roles_name_format` (^[A-Z][A-Z0-9_]{1,63}$).
         const created = await request.post(`${CP_URL}/api/v1/presets`, {
             headers,
             data: {
@@ -234,9 +232,9 @@ test.describe("@host PLAN-0651 T4.2 permissions tab atom judgment", () => {
             `[plan-0651] atom-only instancePermissions=${instanceAtoms(body).join(",")} capabilities=${(body.instanceCapabilities ?? []).join(",")}`,
         );
         expect(instanceAtoms(body)).toContain("action:MANAGE_ROLES");
-        // task-242：先展开实例层组（同上），再断言 roles 可见 / config-locks 不可见。
+        // 先展开实例层组（同上），再断言 roles 可见 / config-locks 不可见。
         await openInstanceOps(page);
-        // No `cap:instance:admin` ⇒ the capability-driven face must stay hidden (BL-392).
+        // No `cap:instance:admin` ⇒ the capability-driven face must stay hidden .
         await expect(page.locator(LOCKS_TAB)).toHaveCount(0);
         await shoot(page, "atom-only-settings-nav");
     });

@@ -1,5 +1,5 @@
 /**
- * PLAN-0658 role/actor 组：三角色渲染（M4）与 TO 收件人（M3）合并。
+ * role/actor 组：三角色渲染与 TO 收件人合并。
  *
  * 覆盖清单：
  *  - M4 OWNER/VIEWER 渲染矩阵与只读用户 chat 可达；
@@ -27,7 +27,7 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
     test("OWNER：一级成员页可见，设置页管理动作区可见", async ({ page }) => {
         await setupMockAuth(page); // 默认 workspaceRole = OWNER
         await setupMockSessions(page, { sessions: [] });
-        // task-236（M4-3）：成员提升为一级页 —— OWNER 在 /members 看到成员面板本体。
+        // 成员是一级页 —— OWNER 在 /members 看到成员面板本体。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`);
         await expect(
             page.getByTestId("workspace-members-page"),
@@ -52,7 +52,7 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
             capabilitiesPreset: "viewer",
         });
         await setupMockSessions(page, { sessions: [] });
-        // task-236（M4-3）：设置页无成员 tab、无管理动作区；直进成员页也不渲染列表（不发明 403 页）。
+        // 设置页无成员 tab、无管理动作区；直进成员页也不渲染列表（不发明 403 页）。
         await openSettings(page);
         await expect(
             page.getByTestId("ws-settings-tab-members"),
@@ -121,9 +121,9 @@ test.describe("会话矩阵 M3 — TO 收件人候选", () => {
         );
     });
 
-    // 原「默认预选 PRIMARY，单选取而代之」随「代发身份」入口整块退役
-    // （`InputArea.vue:586-587` 说明 D-1882③ / task-55；`:280` `toTargetIds` 空初值）。
-    // 按 D-1930 删除该用例，不改成「初始为空」的同名异义壳。
+    // 「默认预选 PRIMARY，单选取而代之」随「代发身份」入口一起不存在
+    // （`InputArea.vue:586-587`；`:280` `toTargetIds` 空初值）。
+    // 不再保留该用例，也不改成「初始为空」的同名异义壳。
 
     test("清空输入后 Esc 关闭候选面（不误提交）", async ({ page }) => {
         await openComposer(page);
@@ -141,7 +141,7 @@ test.describe("会话矩阵 M3 — TO 收件人候选", () => {
     });
 });
 
-// ── M2 抄送交互（原 session-matrix-cc.spec.ts，task-2177 合并）───────────────
+// ── M2 抄送交互 ────────────────────────────────────────────────────────
 // 覆盖：CC 展开、多选/移除、停用主体缺席、TO/CC 互斥、@ 自动入抄送与抑制、无客户端上限。
 
 async function openCcComposer(page: Page): Promise<void> {

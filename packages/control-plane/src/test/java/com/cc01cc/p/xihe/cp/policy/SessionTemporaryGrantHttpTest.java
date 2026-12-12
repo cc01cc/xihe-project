@@ -31,21 +31,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-200 / DSD-1509 follow-up: the <b>wire face</b> of {@code POST
+ * The <b>wire face</b> of {@code POST
  * /api/v1/sessions/{sessionId}/temporary-grants}.
  *
- * <p><b>Why this test exists.</b> task-124 shipped the controller binding
+ * <p><b>Why this test exists.</b> The controller used to bind the body to
  * {@code @RequestBody com.fasterxml.jackson.databind.JsonNode}. Boot 4 binds request bodies with
- * <b>Jackson 3</b>, so that legacy node could not be constructed and every request that carried a
- * body died <em>before the handler ran</em>. The service-level integration test
+ * <b>Jackson 3</b>, so that node cannot be constructed and every request that carried a
+ * body dies <em>before the handler runs</em>. The service-level integration test
  * ({@link SessionTemporaryGrantIntegrationTest}) calls {@code service.issue(...)} directly and
- * therefore never crossed a mapper — that is how the defect shipped with a green suite. This class
+ * therefore never crosses a mapper — that is how the defect ships with a green suite. This class
  * crosses the real HTTP converter instead: standalone MockMvc in Boot 4 wires the same Jackson 3
- * converter production uses, so a legacy binding face fails here exactly as it fails in
+ * converter production uses, so a broken binding face fails here exactly as it fails in
  * production.</p>
  *
  * <p><b>What is asserted.</b> Not "the response is not a 500" — that would also pass if the body
- * were deserialised into an empty object. The readings below tie the <em>request</em> fields to the
+ * get deserialised into an empty object. The readings below tie the <em>request</em> fields to the
  * <em>service call</em> (the JSON atom tree the store would persist, and the TTL) and the
  * <em>response</em> body to the created row: the two ends of the wire, not a status code.</p>
  */

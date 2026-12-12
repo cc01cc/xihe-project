@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-1887 independent read-only acceptance against PostgreSQL, CP files and
+ * * Independent read-only acceptance against PostgreSQL, CP files and
  * the real DSH adapter. The class is skipped only when Docker is unavailable.
  */
 class HarnessReadOnlyAcceptancePostgresTest {

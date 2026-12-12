@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import {
@@ -16,7 +16,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock",
     EVIDENCE_DIR = evidenceDir("journey-d-overflow");
 
-// PLAN-0341 V2 (T2.2): fake-llm mode=overflow refuses the first completion
+// fake-llm mode=overflow refuses the first completion
 // with context_length_exceeded until a compacted SUM system message is
 // present; CP must compact + re-dispatch the same run once, then the retry
 // succeeds with OVERFLOW-RETRY-OK. U3 toast is the user-visible marker.
@@ -56,7 +56,7 @@ test.describe("@host Journey D — overflow retry (CTX-1)", () => {
             .first();
         await expect(assistant).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // U3 toast marker (PLAN-0340/spec/ui-surfaces.md) + V9 computed style.
+        // Context-limit toast marker plus its computed style.
         const overflowToast = page.getByText(/上下文超限|Context limit exceeded/),
             toastEl = overflowToast.first();
         await expect(toastEl).toBeVisible({ timeout: LONG_TIMEOUT_MS });

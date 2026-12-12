@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0495 M3 key rotation + PLAN-0576 M3 crypto migration: v1→v2 AAD and
+ * Key rotation and the crypto migration: v1→v2 AAD and
  * SHA-256→HMAC fingerprint promotion in one id-cursor run, key rotation, soft
  * delete skip, failure crossing, CAS fences against replace/delete, and
  * deliverability after migration.
@@ -58,7 +58,7 @@ class CredentialRotationIntegrationTest {
     private static final byte[] KEY_V2 =
             "fedcba9876543210fedcba9876543210".getBytes(StandardCharsets.US_ASCII);
     private static final String OPERATOR_TOKEN = "test-credential-operator-token";
-    /** PLAN-eff/task-13 M1（A1）/ task-28：库由 JVM 单例容器下发（模板克隆，HEAD schema）；本类 Flyway 到 HEAD 仅兜底。 */
+    /** 库由 JVM 单例容器下发（模板克隆，HEAD schema）；本类 Flyway 到 HEAD 仅兜底。 */
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.migratedDatabase("credential_rot");
 
     @DynamicPropertySource

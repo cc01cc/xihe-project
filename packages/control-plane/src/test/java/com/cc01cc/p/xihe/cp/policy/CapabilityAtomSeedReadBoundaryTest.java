@@ -22,17 +22,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-895: the <b>real Flyway seeding path</b>, then the grant read boundary on top of it.
+ * The <b>real Flyway seeding path</b>, then the grant read boundary on top of it.
  *
- * <p>This is the case the card requires so the "stack-2 could not see it" blind spot cannot come
+ * <p>This case keeps the "stack-2 could not see it" blind spot from coming
  * back: the database is empty, {@code classpath:db/migration} is replayed to head, and the
  * assertions are made against rows the migrations actually wrote.</p>
  *
  * <p>It pins three facts:</p>
  * <ol>
- *   <li>the seeds <b>do</b> write {@code cap:} rows into {@code grant_preset_atoms} (V87 / V111) —
+ *   <li>the seeds <b>do</b> write {@code cap:} rows into {@code grant_preset_atoms} (the seed
  *       capability atoms are legitimate preset atoms;</li>
- *   <li>the product write path keeps them out of {@code grants} (V88's invariant: 0 rows);</li>
+ *   <li>the product write path keeps them out of {@code grants} (the read boundary's invariant: 0
  *   <li>when a {@code cap:} row <b>does</b> reach {@code grants} (persisted data from any writer),
  *       the evaluation read treats it as inert instead of throwing
  *       {@code Unknown actionClass: cap:...}.</li>

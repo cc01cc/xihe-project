@@ -16,7 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0328 T1.7: the durable policy revision is a monotonic counter — a tightening delete
+ * The durable policy revision is a monotonic counter — a tightening delete
  * advances it, it survives restarts, and a missing counter row fails closed.
  */
 class PolicyRevisionTest {

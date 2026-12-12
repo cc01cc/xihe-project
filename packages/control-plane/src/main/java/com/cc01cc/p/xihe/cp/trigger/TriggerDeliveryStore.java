@@ -86,7 +86,7 @@ public class TriggerDeliveryStore {
     }
 
     /**
-     * D-2002: disabling an Agent also cancels every queued automation it owns. A subscription is
+     * Disabling an Agent also cancels every queued automation it owns. A subscription is
      * owned by one principal, so the status filter is the only narrowing needed — a lease already
      * claimed is finished by its executor and must not be yanked out from under it.
      */
@@ -103,7 +103,7 @@ public class TriggerDeliveryStore {
     }
 
     /**
-     * D-2002: a queued wake whose target participant belongs to the disabled Agent is also stale.
+     * A queued wake whose target participant belongs to the disabled Agent is also stale.
      * The participant id is carried inside the subscription's {@code action_spec}; matching on the
      * JSON key keeps the row shape stable and avoids a second wake table.
      */
@@ -154,10 +154,10 @@ public class TriggerDeliveryStore {
     }
 
     /**
-     * task-1913: the decision channel shares the same lease/CAS mechanics as automation, but the
+     * The decision channel shares the same lease/CAS mechanics as automation, but the
      * worker is a different bean graph ({@code decision} vs {@code automation}). Without a
-     * decision-aware claim the {@code decide_on_behalf} rows were never consumed: they stayed
-     * {@code pending} forever while the executor was only covered by hand-built tests.
+     * decision-aware claim the {@code decide_on_behalf} rows would never be consumed and stay
+     * {@code pending} forever.
      */
     public List<TriggerRecords.DeliveryClaim> claimDecisionDue(
             String leaseOwner, long leaseMillis, int limit) {

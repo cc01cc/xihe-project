@@ -28,7 +28,7 @@ import org.springframework.test.context.MergedContextConfiguration;
  * order-dependent, "a different victim every run" symptom this customizer removes.
  *
  * <p>The definition is registered before configuration-class processing, under the name and bean
- * class the scanner itself would produce, so {@code ClassPathBeanDefinitionScanner} treats the
+ * the scanner itself would produce, so {@code ClassPathBeanDefinitionScanner} treats the
  * scanned candidate as compatible and skips it: no duplicate definitions, and after the class has
  * been loaded once the fixture no longer depends on a directory listing. Loading is lazy, so
  * contexts that never inject the fixture never instantiate it.

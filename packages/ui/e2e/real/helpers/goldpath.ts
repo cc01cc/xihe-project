@@ -226,11 +226,10 @@ export async function createSessionThroughUi(
     const sessionCreateResponse = page.waitForResponse((response) =>
         isSessionCreateRequest(response.url(), response.request().method()),
     );
-    // task-1655：会话页左栏首屏是折叠 rail，旧 `sidebar-workspace-group-new-*` 根本不渲染；
+    // 会话页左栏首屏是折叠 rail，`sidebar-workspace-group-new-*` 不渲染；
     // 概览页（`/workbench/:id`）的主 CTA 是 `workspace-overview-open-sessions`。两条现行入口
     // 的判定已由共享 helper 收口（含移动端与 `?newChat=1` 分支），这里不再维护第二份。
-    //
-    // task-1655 另一面：会话卡在概览页时不能点 `?newChat=1` 自己——那里没有会话，只能从
+    // 会话卡在概览页时不能点 `?newChat=1` 自己——那里没有会话，只能从
     // 概览的「新建会话」加 `newChat=1` 进会话再创建。`/workbench/:id` 首页也不暴露
     // `sidebar-new-chat*`（那是 `WorkspaceView` 的会话内入口）。
     const overview = page.getByTestId("workspace-overview-open-sessions");

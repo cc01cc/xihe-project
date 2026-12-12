@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
@@ -24,7 +24,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 test.describe.configure({ mode: "serial", retries: 0, timeout: LONG_TIMEOUT_MS });
 
 /**
- * PLAN-0626 M2: the branch selector moved out of the chat column's accordion into
+ * The branch selector lives outside the chat column's accordion, in
  * the dock `context` tab (`SessionContextPanel`). On desktop the summary row is only
  * the entry point — it emits `open-context-panel` — so the panel has to be opened
  * explicitly; `selectOption` then sees a visible element. `openContextPanel` works
@@ -43,7 +43,7 @@ async function expandSessionSettings(page: Page): Promise<void> {
 }
 
 /**
- * task-807（task-786 定因）：session-config 页签的 id **按会话绑定**
+ * session-config 页签的 id **按会话绑定**
  * （`pane:right:session-config:<sid>`，产品侧见
  * `packages/ui/src/features/workspace/lib/panelTabs.ts`）。fork 跳转只换了宿主会话，
  * 右栏里仍是**源会话**的页签 —— run7 `session-branch:127` 就是这么读到
@@ -96,10 +96,10 @@ test.describe("@host Session branch path", () => {
         userId = ((await meResponse.json()) as { id: string }).id;
         seedUserGrant(userId, journey.workspaceId);
 
-        // task-175 / BL-547（卡面「400 bind(provider…)」红点）：把用户级 fake 连接提前到
+        // 把用户级 fake 连接提前到
         // 模板/principal 创建之前。原顺序是先 bind 再建连接 —— 若 principal/绑定链在校验时
         // 解析模板 provider/model（本模板 provider="openai"、model="fake-openai"）而此刻
-        // 用户还没有任何 USER 连接，400 报文就会带 provider 字样（task-158 观测形态）。
+        // 用户还没有任何 USER 连接，400 报文就会带 provider 字样。
         // 【未实测】根因以真栈复现的 400 报文为准；此处只把「连接必须先于消费方」这一
         // 显然成立的夹具顺序修正，不动产品码。
         await ensureUserDefaultFakeConnection(request, {
@@ -107,7 +107,7 @@ test.describe("@host Session branch path", () => {
             workspaceId: journey.workspaceId,
         });
 
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, workspaceHeaders, {
             userId,
@@ -148,7 +148,7 @@ test.describe("@host Session branch path", () => {
         page,
         request,
     }, testInfo) => {
-        // BL-148: chat goes through a ProviderConnection (PLAN-0439); in the real
+        // chat goes through a ProviderConnection ; in the real
         // lane `sendChat` → `ensureChatBinding` builds it from the runner-provided
         // identity (node side, key never enters the page).
         await ensureAgentWorkspaceBinding(journey.workspaceId);
@@ -200,11 +200,11 @@ test.describe("@host Session branch path", () => {
             .locator('[data-testid="chat-input"]')
             .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS });
 
-        // PLAN-0591 capability gate: bind the tool-capable `openai` row instead
+        // Capability gate: bind the tool-capable `openai` row instead
         // of the default `custom-openai-compatible` fixture (capability.tools =
         // false), otherwise a workspace-tool chat fails closed with
         // LLM_TOOL_ROUTE_UNSUPPORTED before any transport attempt.
-        // BL-547（task-175）实测修正：helper 之前固定绑定 "wire-model"，但会话创建
+        // 实测修正：helper 之前固定绑定 "wire-model"，但会话创建
         // （POST /sessions:119-124）按 principal 模板 provider/model 解析（openai/fake-openai），
         // PATCH 的 modelName 与连接模型集不一致 ⇒ SessionService.bindProviderConnection
         // requireUsableForOwner 抛 PROVIDER_CONNECTION_UNAVAILABLE（实测 400 报文
@@ -260,7 +260,7 @@ test.describe("@host Session branch path", () => {
         // removed on 2026-11-03. Tests now interact with the visible panel like a user.
         await expandSessionSettings(page);
         const branchSelect = page.getByTestId("session-branch-select");
-        // BL-547（task-175）：reka Select —— 触发器可见文本 = 主路径（选中根分支）。
+        // reka Select —— 触发器可见文本 = 主路径（选中根分支）。
         await expectRekaValue(branchSelect, /主路径|Main path/);
 
         const anchorMessage = page.locator('[data-slot="message"][data-align="start"]').last();
@@ -281,7 +281,7 @@ test.describe("@host Session branch path", () => {
             forkPointMessageId: string;
         };
         expect(createdBranch.parentBranchId).toBe(rootBranchId);
-        // BL-547（task-175）：同上，按短 id 断言当前选中项文本。
+        // 同上，按短 id 断言当前选中项文本。
         await expectRekaValue(
             branchSelect,
             new RegExp(
@@ -346,11 +346,11 @@ test.describe("@host Session branch path", () => {
         const rootMessages = (await rootMessagesResponse.json()) as Array<{ content: string }>;
         expect(rootMessages.some((message) => message.content === branchChatText)).toBe(false);
 
-        // V8 second flow: rewind to the original path by switching the selector back
+        // Second flow: rewind to the original path by switching the selector back
         // to root, assert the original messages are shown again and the branch-only
         // message is gone from the DOM, then re-select the branch before forking.
         await expandSessionSettings(page);
-        // BL-547（task-175）：分支选择器是 reka Select；根分支选项文本 = 本地化「主路径」。
+        // 分支选择器是 reka Select；根分支选项文本 = 本地化「主路径」。
         await chooseRekaOption(page, branchSelect, /主路径|Main path/);
         await expectRekaValue(branchSelect, /主路径|Main path/);
         await expect(page.locator('[data-slot="message"]').last()).toContainText(anchorText);
@@ -414,14 +414,14 @@ test.describe("@host Session branch path", () => {
             .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS });
 
         const childBranchId = await getRootBranchId(request, childId, workspaceHeaders);
-        // task-807（task-786）：fork 跳转后右栏仍是源会话的 session-config 页签，
+        // fork 跳转后右栏仍是源会话的 session-config 页签，
         // 必须先切到子会话自己的页签，断言才打在子会话面板上。
         await focusSessionConfigTab(page, childId);
         const childBranchSelect = page.getByTestId("session-branch-select");
         // 面板归属由既有的 `id="session-branch-<sid>"` 锚点证明：读到源会话面板时 id 是
         // `session-branch-<source>`，expectRekaValue 会看到源会话选中的子分支 label。
         await expect(childBranchSelect).toHaveAttribute("id", `session-branch-${childId}`);
-        // BL-547（task-175）：reka Select —— 子会话只有根分支，选中态 = 「主路径」文本。
+        // reka Select —— 子会话只有根分支，选中态 = 「主路径」文本。
         await expectRekaValue(childBranchSelect, /主路径|Main path/);
         const childMessagesResponse = await request.get(
             `${CP_URL}/api/v1/sessions/${childId}/messages?branchId=${childBranchId}`,
@@ -463,7 +463,7 @@ test.describe("@host Session branch path", () => {
             throw new Error("Forked Session did not persist its summary seed event");
         expect(childDb.seedPayload.summary_seed.messages).toHaveLength(branchMessages.length);
         expect(sourceDb.chatRunCount).toBeGreaterThan(0);
-        // PLAN-0464: a ChatRun has no Operation root any more; its durable
+        // a ChatRun has no Operation root any more; its durable
         // transition record is the chat_run_history row.
         expect(sourceDb.historyCount).toBeGreaterThan(0);
         expect(sourceDb.files).toHaveLength(1);
@@ -572,7 +572,7 @@ test.describe("@host Session branch path", () => {
         const mobileChatSheet = page.getByTestId("mobile-chat-sheet");
         await expect(mobileChatSheet).toBeVisible();
         const mobileBranchSelect = mobileChatSheet.getByTestId("session-branch-select");
-        // BL-547（task-175）：同上（移动端同一 reka Select）。
+        // 同上（移动端同一 reka Select）。
         await expectRekaValue(mobileBranchSelect, /主路径|Main path/);
         // Same collapsible settings panel as on desktop: the branch selector only
         // becomes visible once the panel is expanded inside the mobile sheet.
@@ -585,7 +585,7 @@ test.describe("@host Session branch path", () => {
             await mobileSummary.dispatchEvent("click");
         }
         // The messages list is pinned to the bottom by MessageScroller, so the header
-        // select cannot stay in-viewport while the latest message is shown; assert it
+        // The select cannot stay in-viewport while the latest message is shown; assert it
         // is rendered and holds the child branch instead of viewport intersection.
         await expect(mobileBranchSelect).toBeVisible();
         await expect(
@@ -644,9 +644,9 @@ test.describe("@host Session branch path", () => {
             .locator('[data-testid="chat-input"]')
             .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS });
 
-        // PLAN-0591 capability gate: same tool-capable binding as the first
+        // Capability gate: same tool-capable binding as the first
         // case (see bindToolCapableChat in helpers/tool-capable-chat.ts).
-        // BL-547（task-175）：同第一处 —— 绑定模型须与会话解析模型一致（fake-openai）。
+        // 同第一处 —— 绑定模型须与会话解析模型一致（fake-openai）。
         await bindToolCapableChat(
             request,
             { authToken: journey.authToken, workspaceId: journey.workspaceId },
@@ -783,7 +783,7 @@ function readSessionSnapshot(sessionId: string): {
         );
     }
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new Error("unexpected Session id");
-    // PLAN-0689 A7 / V133：`sessions.agent_principal_id` 已被删除（V133:18 `DROP COLUMN`），会话身份
+    // 会话身份由 PRIMARY 参与者行承载（`sessions.agent_principal_id` 列不存在），
     // 改读 PRIMARY 参与者行 —— 与 CP 的 `SessionViews.toView` / `SessionParticipantRepository
     // .primaryPrincipalId` 同源。**不置 null**：这份快照要和 fork 事件 seedPayload 对照，null 会让
     // 对照失去意义（无 PRIMARY 时列本来就该是 null，等同旧列语义）。

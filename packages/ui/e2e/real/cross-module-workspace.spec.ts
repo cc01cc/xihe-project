@@ -26,7 +26,7 @@ async function registerUser(name: string): Promise<RegisteredUser> {
 test.describe("Cross-Module — Workspace", () => {
     test("@host workspace overview renders after login", async ({ page, request }) => {
         const { token } = await registerUser("ws");
-        // task-769 / PLAN-0614：注册不再创建默认工作区（workspace.ts:8-14），必须 ensureWorkspace。
+        // 注册不创建默认工作区（workspace.ts:8-14），必须显式 ensureWorkspace。
         const workspaceId = await ensureWorkspace(request, token);
         await page.addInitScript(
             ({ t, ws }) => {

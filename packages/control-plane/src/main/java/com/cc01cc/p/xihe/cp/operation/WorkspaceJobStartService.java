@@ -28,16 +28,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0390 M2 T2.2 / PLAN-0465 T1.2：Workspace Job start 编排。
+ * Workspace Job start 编排。
  *
- * <p>顺序：幂等重读（`workspace_jobs`，V36 语义）→ 创建
+ * <p>顺序：幂等重读（`workspace_jobs`）→ 创建
  * `workspace_jobs` 行与 history `start` → Runtime
  * 派发 → 落 running / 失败收口。CP 是 durable 唯一写者，Runtime 只返回执行事实；
  * dispatch 复用既有 per-request exec（Docker 立即执行，direct-attach 显式
  * `PROCESS_BACKEND_LAUNCH_PENDING`，不 fallback）。</p>
  *
- * <p>PLAN-0470 #26：Workspace 授权检查与 executionMode 读取由编排入口
- * （WorkspaceJobController）先行完成并作为参数传入；本服务不再依赖
+ * <p>Workspace 授权检查与 executionMode 读取由编排入口
+ * （WorkspaceJobController）先行完成并作为参数传入；本服务不依赖
  * WorkspaceService。`start()` 只能由该入口调用（前置检查在入口）。</p>
  *
  * <p>`jobId` = `workspace_jobs.id` is the domain identity sent to Runtime.</p>
@@ -49,8 +49,8 @@ public class WorkspaceJobStartService {
 
     private static final Set<String> SCOPES =
             Set.of(JobStateService.SCOPE_RUN, JobStateService.SCOPE_SESSION, JobStateService.SCOPE_WORKSPACE);
-    // PLAN-0489 T1.3（0486 §4）：定时任务分派来源 'scheduled' 同批入枚举；
-    // openapi.yaml 两处 source enum 与 DEV-019 枚举由后续波次同步。
+    // 定时任务分派来源 'scheduled' 与既有来源同批入枚举；
+    // openapi.yaml 两处 source enum 与本枚举必须同步。
     private static final Set<String> SOURCES = Set.of("ui", "agent", "runtime", "system", "mcp",
             "scheduled", "automation");
 
@@ -111,7 +111,7 @@ public class WorkspaceJobStartService {
         return startForWorkspace(workspaceId, userId, request, idempotencyKey, workspace, null);
     }
 
-    /** D-1980: automation-created jobs carry their causal context into the terminal event. */
+    /** Automation-created jobs carry their causal context into the terminal event. */
     public StartOutcome startForWorkspace(String workspaceId, String userId, StartRequest request,
                               String idempotencyKey, Workspace workspace,
                               TriggerRecords.Origin origin) {

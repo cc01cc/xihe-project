@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0344 T1.2 来源③：周期对账档案中 status=running 的 job——
+ * 周期对账：档案中 status=running 的 job——
  * 逐个走 Runtime {@code get_background_process}（只查档案内 jobId，不扫全容器），
  * 把 Agent 永远不会再查询的终态回填进档案；job 在容器里消失（容器重建/TTL异常）
  * 且不可达判空失败时收敛为 orphaned，不留悬空 running。
@@ -45,7 +45,7 @@ public class JobReconciliationService {
         if (candidates.isEmpty()) {
             return;
         }
-        // PLAN-0390 T2.3（决策 #11）：Runtime 重启判据 = bootId 变化。
+        // Runtime 重启判据 = bootId 变化。
         // 进程重启后旧 handle 一律失效：记录过旧 bootId 的 active Job 落
         // interrupted（cancelReason=runtime_restart），不自动重放。
         int interrupted = 0;
@@ -64,7 +64,7 @@ public class JobReconciliationService {
         int orphaned = 0;
         int unreachable = 0;
         for (JobStateService.JobStateRef ref : candidates) {
-            // PLAN-0465：写入键 = domain jobId；post-0464 chat MCP 行 itemId 为 null 不再跳过。
+            // 写入键 = domain jobId；chat MCP 行的 itemId 为 null 也不跳过。
             if (ref.workspaceJobId() == null || ref.jobId() == null) {
                 continue;
             }

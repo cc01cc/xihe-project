@@ -1,20 +1,15 @@
-// lane: 未收集的一次性探针（T-2318）—— playwright.config.ts testMatch 只收 e2e/real/*.spec.ts
-// 顶层，probes/ 子目录不进任何车道；要跑就按文件头 run 说明临时拷到顶层，跑完移出（不提交）。
-// PLAN-0586 one-shot negative probe (review round-1 #2 / round-2 P1).
-//
-// Proves that the ui-health guard still catches a page error thrown ~500 ms AFTER the
-// page load event, with the request tracker attached BEFORE navigation (so navigation
-// requests are tracked). It needs no XH stack: the page is route-mocked inline.
-//
-// Run (from packages/ui; stack not required, after the p2 E2E window is released):
-//   (Get-Content e2e/real/helpers/probes/plan0586-pageerror-probe.spec.ts -Raw).
-//     Replace('../ui-stability','./helpers/ui-stability') |
-//     Set-Content e2e/real/_plan0586-pageerror-probe.spec.ts -NoNewline
+// lane: 未收集的一次性探针（playwright.config.ts testMatch 只收 e2e/real/*.spec.ts 顶层，
+// probes/ 子目录不进任何车道）；要跑就按下面的 run 说明临时拷到顶层，跑完移出（不提交）。
+// One-shot negative probe: the ui-health guard must still catch a page error thrown
+// ~500 ms AFTER the page load event, with the request tracker attached BEFORE navigation
+// (so navigation requests are tracked). No XH stack is needed: the page is route-mocked inline.
+// Run (from packages/ui; no stack required):
+//   copy this file to e2e/real/<temp>.spec.ts, rewriting the '../ui-stability'
+//   import to './helpers/ui-stability'
 //   $env:XIHE_E2E_EXTERNAL_SERVER='1'
-//   pnpm exec playwright test e2e/real/_plan0586-pageerror-probe.spec.ts --config e2e/playwright.config.ts
-//   # expected: 1 passed, with PLAN0586_PROBE requests/pageErrors lines as evidence
-//   # afterwards move _plan0586-pageerror-probe.spec.ts out of testDir (do not commit it)
-//
+//   pnpm exec playwright test e2e/real/<temp>.spec.ts --config e2e/playwright.config.ts
+//   # expected: 1 passed, with PROBE requests/pageErrors lines as evidence
+//   # afterwards move <temp>.spec.ts out of testDir (do not commit it)
 // This file is NOT collected by the suite: playwright.config.ts testMatch is
 // `e2e/real/*.spec.ts` (top level only), so the probes/ sub-directory stays out.
 import { expect, test } from "@playwright/test";

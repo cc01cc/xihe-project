@@ -1,8 +1,8 @@
-// lane: 真栈回归（profile=all，经 scripts/e2e-real-stack.mjs --stack <n> 直跑）—— Splitter 首帧逐帧采样，需真机帧时序（不可见窗口 rAF 不推进），不进 host 车道（T-2318 分类表）。
+// lane: 真栈回归（profile=all）—— Splitter 首帧逐帧采样，需真机帧时序，不进 host 车道。
 /**
- * Splitter 首帧闪光回归门（task-127；定因见 task-93 结论）。
+ * Splitter 首帧闪光回归门。
  *
- * 缺陷形态 [实测 task-93]：首帧 sidebar = 1585.3px，192.4ms 内收缩到 336px —— 肉眼可见的一次跳动。
+ * 缺陷形态 [实测]：首帧 sidebar = 1585.3px，192.4ms 内收缩到 336px —— 肉眼可见的一次跳动。
  * 根因 [源码] reka-ui 2.11.0 dist/utils/style.js:45-50：layout 未初始化时把 px 的 defaultSize
  * 当作无单位 flex-grow（336 : 1）；我方放大器是 AppLayout.vue:458 / Sidebar.vue:182 的
  * transition-[flex-grow] duration-300。
@@ -27,9 +27,9 @@ import {
 } from "../helpers/frame-gate";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** packages/ui/e2e/real → A03-xihe */
+/** e2e real specs → repository root */
 const PROJECT_ROOT = path.resolve(HERE, "../../../..");
-/** A03-xihe → one */
+/** repository root → workspace root */
 const ONE_ROOT = path.resolve(PROJECT_ROOT, "..");
 const PASSWORD_FILE = path.join(PROJECT_ROOT, ".local", "dev", "admin-password");
 const ADMIN_IDENTIFIER = process.env.XIHE_E2E_ADMIN_IDENTIFIER ?? "admin@xihe.local";

@@ -4,8 +4,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * PLAN-0651 L2 triage (2026-11-05): expected atoms of a built-in role, <b>derived from the code
- * catalog</b>, so a widened default set (e.g. WS_EDITOR 4→7, WS_VIEWER 1→2 in 0651 M2 T2.1) cannot
+ * Expected atoms of a built-in role, <b>derived from the code
+ * catalog</b>, so a widened default set (e.g. WS_EDITOR 4→7, WS_VIEWER 1→2) cannot
  * silently re-break unrelated assertions.
  *
  * <p><b>Deliberately not a contract.</b> The single hard-coded snapshot of the default-grant matrix

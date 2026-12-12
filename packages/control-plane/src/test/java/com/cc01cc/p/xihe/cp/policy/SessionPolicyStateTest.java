@@ -10,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * PLAN-0328 M1 (mode moved out by PLAN-0337): session-only rules and reuse grants (L4) never leak
+ * Session-only rules and reuse grants (L4) never leak
  * into other scopes; the session mode is persisted and covered by {@code SessionApprovalModeTest}.
  */
 class SessionPolicyStateTest {

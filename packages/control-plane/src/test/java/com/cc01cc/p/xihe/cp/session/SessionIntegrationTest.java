@@ -149,7 +149,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
 
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
-        // PLAN-0614: the register path no longer creates a workspace, so the fixture creates one
+        // The register path does not create a workspace, so the fixture creates one
         // explicitly (the session APIs under test need a real workspace + WS_OWNER binding).
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
 
@@ -304,14 +304,14 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         long before = sessionRepository.count();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        // PLAN-0647 D-678: a creation without X-Workspace-Id is workspace-less by contract (the
-        // token's workspace claim is no longer a fallback). This fixture asserts a workspace-bound
+        // A creation without X-Workspace-Id is workspace-less by contract (the
+        // token's workspace claim is not a fallback). This fixture asserts a workspace-bound
         // principal, so it must send the workspace explicitly.
         headers.set("X-Workspace-Id", workspaceId);
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
 
-        // task-1365 判据（建会话允许空）：缺 agentPrincipalId 时先走默认链，解析不到就是
-        // 「无 TO 会话」——201 落地，不再是 400。这是本断言从 400 改成 201 的依据，不是历史遗留。
+        // 建会话允许空：缺 agentPrincipalId 时先走默认链，解析不到就是
+        // 「无 TO 会话」——201 落地，不是 400。
         ResponseEntity<Map> missingPrincipal = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "Missing principal"), headers), Map.class);
         assertEquals(HttpStatus.CREATED, missingPrincipal.getStatusCode(),
@@ -319,8 +319,8 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(before + 1, sessionRepository.count(),
                 "a principal-less Session is a legal state since task-1365");
 
-        // 2026-11-04 P0（task-24）：裸会话已被禁止，建会话必须带显式 provider 绑定，
-        // 否则 CP 在写行前返回 400 PROVIDER_REQUIRED（原断言期待 201 是旧契约）。
+        // 裸会话已被禁止，建会话必须带显式 provider 绑定，
+        // 否则 CP 在写行前返回 400 PROVIDER_REQUIRED。
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-int-" + UUID.randomUUID().toString().substring(0, 8));
@@ -338,7 +338,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principal.getId(),
                 sessionParticipantRepository.defaultToPrincipalId(session.getId()).orElse(null),
                 "PLAN-0689 A7: Session creation writes the PRIMARY participant");
-        // task-1373: no per-Session cap column any more; the binding row above is the only cap.
+        // There is no per-Session cap column; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
     }
@@ -407,9 +407,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1365 判据的另一半：无 TO 的会话不仅能建，还能收消息——消息落库、但不产生 ChatRun。
+     * 无 TO 的会话不仅能建，还能收消息——消息落库、但不产生 ChatRun。
      *
-     * <p>这是 task-1383 补的反证：只把 400 改 201 只能证明「建得出来」，证不了「建出来还能用」。
+     * <p>反证：只断言 201 只能证明「建得出来」，证不了「建出来还能用」。
      * 真实 PG + 真实 HTTP 面，避免 mock 绿。
      */
     @Test
@@ -508,7 +508,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 T1.1 / V1：删除成功后服务端收尾 SSE（`complete`），连接不驻留。
+     * 删除成功后服务端收尾 SSE（`complete`），连接不驻留。
      */
     @Test
     void deleteSession_endpointCompletesSseSubscription() {
@@ -527,7 +527,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 T1.2 / V1：在飞 run 先取消 + 有界等待（上界 N=2s）后删除；
+     * 在飞 run 先取消 + 有界等待（上界 2s）后删除；
      * 等待无法满足（无 worker release）也必须返回并完成删除，由
      * `session_delete_sse_wait_timeout` 日志留证（超时分支见 ChatRunLeaseIntegrationTest）。
      */
@@ -582,7 +582,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", password), Map.class)
                 .getBody().get("accessToken").toString();
-        // PLAN-0614: the second account needs its own workspace, otherwise the tenant gate answers 401
+        // The second account needs its own workspace, otherwise the tenant gate answers 401
         // before the ownership check this test is about (existing codes only, no new ones).
         workspaceFixture.ensureOwnedWorkspace(
                 userRepository.findByEmail(otherEmail).orElseThrow().getId(), "Other workspace");
@@ -615,7 +615,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", TestDataFactory.PASSWORD), Map.class)
                 .getBody().get("accessToken").toString();
-        // PLAN-0614: give the other account a workspace so the ownership check (404) is reached.
+        // Give the other account a workspace so the ownership check (404) is reached.
         workspaceFixture.ensureOwnedWorkspace(
                 userRepository.findByEmail(otherEmail).orElseThrow().getId(), "Events other workspace");
 

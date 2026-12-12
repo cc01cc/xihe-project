@@ -19,9 +19,9 @@ public interface OAuthCredentialRepository extends JpaRepository<OAuthCredential
             String userId, String workspaceId, String serverId);
 
     /**
-     * PLAN-0349 decision #7: row lock for refresh rotation and revocation so
+     * Row lock for refresh rotation and revocation so
      * that concurrent refreshes serialize on the credential row instead of
-     * consuming the same refresh token twice (RMO-1). Callers must run inside
+     * consuming the same refresh token twice. Callers must run inside
      * a transaction that applied {@code DbLockTimeout} first.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

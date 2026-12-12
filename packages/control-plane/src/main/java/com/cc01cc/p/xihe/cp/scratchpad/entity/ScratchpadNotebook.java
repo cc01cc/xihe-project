@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2205: one independent temporary text unit inside a {@link ScratchpadContainer}.
+ * One independent temporary text unit inside a {@link ScratchpadContainer}.
  *
  * <p>Title, body, revision, TTL and timestamps belong to the notebook, not the container.
  * Archived rows stay in place for recovery; no path hard-deletes the content.</p>

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -19,7 +19,7 @@ const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock",
     EVIDENCE_DIR = evidenceDir("journey-d-circuit");
 const SERVICE_TOKEN = process.env.XIHE_CP_API_TOKEN ?? "";
 
-// PLAN-0341 V3/V9 (U4): recovery-band circuit surfaces as a session toast.
+// Recovery-band circuit surfaces as a session toast.
 // Seed a fat keep-recent via internal context events, public-compact, and
 // assert the warn toast + toast computed style (low-disturbance banner).
 test.describe("@host Journey D — compaction circuit (U4)", () => {
@@ -39,7 +39,7 @@ test.describe("@host Journey D — compaction circuit (U4)", () => {
         const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: "JourneyCircuitFixture",
         });
-        // task-174（PLAN-0647）：getRootBranchId 走 GET /sessions/{id}/branches（带 ws 上下文），
+        // getRootBranchId 走 GET /sessions/{id}/branches（带 ws 上下文），
         // 会话必须落在 ctx.workspaceId ⇒ 显式路径形态。
         const sessionId = await createSessionWithPrincipal(request, auth, {
             principalId,

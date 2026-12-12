@@ -10,7 +10,7 @@ import java.util.Properties;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0534: the Control Plane's own version, derived from the single manifest
+ * The Control Plane's own version, derived from the single manifest
  * ({@code pom.xml}) through Maven resource filtering.
  *
  * <p>The filtered {@code pom.properties} is the only runtime source. When it is

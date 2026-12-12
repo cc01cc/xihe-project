@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0605: internal byte channel used by the Agent to render image content parts.
+ * Internal byte channel used by the Agent to render image content parts.
  *
  * <p>Service-authenticated (`/internal/v1/**`), run-bound, and never cached: the
  * response carries the stored bytes only, no metadata beyond content type/length.

@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0496 M2 (T2.1/T2.2; contract: 0494 #12/#13 + 0496 §方案 5):
+ * The credential binding service, end to end:
  * the credential-binding path — use atoms land on the principal credential_binding row and
  * the Workspace cap in one transaction under the credential_manage gate, the
  * operator ceiling and the existence check; unbind removes them; bindings apply to
@@ -265,7 +265,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     @Test
     void bindingAppliesImmediatelyToExistingAndNewSessions() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-        // 2026-11-04 P0（task-24）：裸会话被禁止 —— 这两个 createAgentSession 必须带显式 provider 绑定。
+        // 裸会话被禁止 —— 这两个 createAgentSession 必须带显式 provider 绑定。
         var chatConnection = ChatBindingTestSupport.ensureChatConnection(providerConnections, "USER",
                 creatorId.toString(), "cb-int-" + UUID.randomUUID().toString().substring(0, 8));
         Session before = sessionService.createAgentSession(creatorId.toString(), workspaceId,
@@ -286,14 +286,14 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
                 "a new session picks up the binding (0494 #13)");
 
         Session reloaded = sessionRepository.findById(before.getId()).orElseThrow();
-        // task-1373: sessions.agent_permissions_snapshot is gone (V193) ⇒ there is no frozen copy left,
+        // sessions.agent_permissions_snapshot is gone ⇒ there is no frozen copy left,
         // so an existing session follows the live cap too. Recorded behaviour change, not a silent one.
         assertEquals(before.getId(), reloaded.getId());
         assertTrue(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "with the session snapshot column dropped, an existing session follows the live cap");
     }
 
-    /** task-1373: the session's authorization input is now its principal's live cap. */
+    /** The session's authorization input is its principal's live cap. */
     private JsonNode liveCap(Fixture fixture) {
         return agentPrincipalService.resolveCapFor(fixture.principalId, fixture.workspaceId);
     }
@@ -416,7 +416,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     }
 
     /**
-     * PLAN-0610: user grants are materialized {@code source='assigned'} rows and a materialized row
+     * User grants are materialized {@code source='assigned'} rows and a materialized row
      * carries exactly one atom. The fixture therefore seeds one row per atom (idempotently) — a
      * multi-atom row would be treated as malformed and rewritten by the materializer, which collides
      * with {@code uq_grants_role_atom} when the delete and the insert land in one flush.

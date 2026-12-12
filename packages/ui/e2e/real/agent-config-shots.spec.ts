@@ -1,7 +1,7 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// lane: 手动取证脚本 —— XIHE_E2E_AGENT_CONFIG=1 门控（默认 skip）+ XIHE_DEMO_STATE_FILE / OUT 出图目录；PLAN-0667 M3 真栈取证，不是车道回归（T-2318 分类表）。
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// lane: 手动取证脚本 —— XIHE_E2E_AGENT_CONFIG=1 门控（默认 skip）；真栈取证，不是车道回归。
 /**
- * PLAN-0667 M3 联调取证：真实 stack-1 上渲染「记忆 / 角色 / 技能」三块，出 zh/en 两张截图。
+ * 联调取证：真实 stack-1 上渲染「记忆 / 角色 / 技能」三块，出 zh/en 两张截图。
  *
  * 门控：`XIHE_E2E_AGENT_CONFIG=1`（默认 skip）；需要 stack-1 四端口 + demo 账号 state 文件。
  * 零 run：只读列表，不发消息、不绑定（绑定/409 由 API 联调脚本单独取证）。
@@ -57,7 +57,7 @@ test.describe("PLAN-0667 M3 真栈三块同屏", () => {
             (lang) => localStorage.setItem("xihe-language", lang),
             language === "en" ? "en-US" : "zh-CN",
         );
-        // task-134：工具栏 agents 入口随 D-1538 退役；面板现在只在「成员页 -> 智能体页签」。
+        // 工具栏没有 agents 入口；面板只在「成员页 -> 智能体页签」。
         await openAgentsPanel(page, { workspaceId: state.workspaceId, timeout: LONG_TIMEOUT_MS });
         const toggle = page.locator('[data-testid^="agent-roles-toggle-"]').first();
         await expect(toggle).toBeVisible({ timeout: LONG_TIMEOUT_MS });

@@ -1,11 +1,11 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0678 · UI 配置面与"注入实证"的对应关系（只覆盖**当前已存在**的 UI 面）。
+ * UI 配置面与"注入实证"的对应关系（只覆盖**当前已存在**的 UI 面）。
  *
  * 边界（重要，别在本文件里假装验到更多）：
- * - **记忆写入面（pin/取消 pin）属 PLAN-0629 M1-5/M2，未落地**（`i18n/index.ts:391-399` 文案
+ * - **记忆写入面（pin/取消 pin）未落地**（`i18n/index.ts:391-399` 文案
  *   自己写着"当前只有查看；记忆写入在后续版本开放"）⇒ 无法断言"点击发请求"；
- * - **技能目录展示属 PLAN-0628，未落地**；`maxEntries`/`maxSkills` 全仓 0 命中，
+ * - **技能目录展示未落地**；`maxEntries`/`maxSkills` 全仓 0 命中，
  *   `agent_memory`/`skill_catalog` 的参数目前只存在于 run 快照，没有 UI 展示面；
  * - 因此本 spec 只钉两件**现在能证伪**的事实：
  *   ① 配置面**读 API 而不是硬编码**（改响应 ⇒ 页面值跟着变）；

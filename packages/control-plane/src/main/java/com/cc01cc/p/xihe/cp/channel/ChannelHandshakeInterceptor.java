@@ -12,7 +12,7 @@ import java.security.MessageDigest;
 import java.util.Map;
 
 /**
- * Handshake auth for the XH Channel endpoint (PLAN-245).
+ * Handshake auth for the XH Channel endpoint.
  *
  * <p>The Runtime presents the shared service token via the standard
  * {@code Authorization: Bearer <token>} header on the WS Upgrade request.

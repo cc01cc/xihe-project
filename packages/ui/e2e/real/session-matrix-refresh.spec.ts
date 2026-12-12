@@ -1,17 +1,17 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R8 @host — 刷新恢复（BL-228 守护）· 多账户 / CC 语境。
+ * @host — 刷新恢复 · 多账户 / CC 语境。
  *
- * 权威定义（`evidence/r-matrix-source.md`）：R8 = 流维度「刷新恢复（BL-228 守护）多账户/CC
+ * 权威定义：流维度「刷新恢复多账户/CC
  * 语境：reload 后三段同值」，断言面 UI + durable。
  *
- * BL-228 的历史症状：刷新后流式态残留/回复丢失或重复（live SSE 与历史投影的竞态）。本 spec
+ * 症状：刷新后流式态残留/回复丢失或重复（live SSE 与历史投影的竞态）。本 spec
  * 用真栈把它钉住：
- *  1. R8-1 OWNER 刷新：`POST /chat`（带 cc=[B]）→ 首屏看到气泡 → `reload()` 后**仍然恰好一条**
+ *  1. OWNER 刷新：`POST /chat`（带 cc=[B]）→ 首屏看到气泡 → `reload()` 后**仍然恰好一条**
  *     （不重复、不丢），且该 run 在 durable 读面是终态；
- *  2. R8-2 CC 语境刷新：reload 后 composer 不残留 cc chips（草稿/抄送状态不复活），消息仍恰好一条；
- *  3. R8-3〔fixme · BL-237〕第二人类账户 B 刷新后应能看到同一条消息 —— 当前读面 owner-only，
- *     受阻于 BL-237，不用放宽断言换绿。
+ *  2. CC 语境刷新：reload 后 composer 不残留 cc chips（草稿/抄送状态不复活），消息仍恰好一条；
+ *  3. 〔fixme〕第二人类账户 B 刷新后应能看到同一条消息 —— 当前读面 owner-only，
+ *     不靠放宽断言换绿。
  */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { CP_URL, getRootBranchId } from "./helpers/journey";
@@ -37,7 +37,7 @@ interface Account {
     username: string;
     userId: string;
     workspaceId: string;
-    /** Real login credentials (BL-237 seed fix: product login path instead of fake storage). */
+    /** Real login credentials: product login path instead of fake storage. */
     email: string;
 }
 
@@ -102,7 +102,7 @@ function seedOwnerPage(page: Page): void {
 }
 
 /**
- * PLAN-0668 BL-299 前置（R8-3 seed 修复）：真实登录，和 UI 用户路径一致；假 storage seed
+ * 前置：真实登录，和 UI 用户路径一致；假 storage seed
  * （假 user id、无 refresh token）与真实登录不等价，会让读面 spec 永远红。
  */
 async function loginMemberInBrowser(page: Page): Promise<void> {
@@ -115,7 +115,7 @@ async function loginMemberInBrowser(page: Page): Promise<void> {
         .locator("form")
         .first()
         .evaluate((form) => (form as HTMLFormElement).requestSubmit());
-    // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+    // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
     await page.waitForURL(/\/workbench/, { timeout: LONG_TIMEOUT_MS });
 }
 test.describe("@host PLAN-0658 R8 刷新恢复（BL-228 守护）", () => {
@@ -168,7 +168,7 @@ test.describe("@host PLAN-0658 R8 刷新恢复（BL-228 守护）", () => {
                 defaultModelName: FAKE_LLM_MODEL,
             },
         );
-        // task-174：显式钉定建会话用的连接与模型身份，不依赖隐式解析。
+        // 显式钉定建会话用的连接与模型身份，不依赖隐式解析。
         // 动机（这条不是防御性编码，是实测出来的）：隐式解析让「重跑」本身不可信 ——
         // 同一栈上若已有别的 READY 连接，重跑会拿到 400 PROVIDER_CONNECTION_AMBIGUOUS（
         // G2 创建门把「多条 READY 候选」显式化），于是「重跑验证红是否还在」这件事
@@ -289,7 +289,7 @@ test.describe("@host PLAN-0658 R8 刷新恢复（BL-228 守护）", () => {
         ).toHaveCount(1, { timeout: LONG_TIMEOUT_MS });
     });
 
-    // BL-237：会话读面 owner-only（`SessionService.requireCurrent` 按 session.user_id 过滤）⇒
+    // 会话读面 owner-only（`SessionService.requireCurrent` 按 session.user_id 过滤）⇒
     // 受邀人类参与者刷新后读不到消息。本项记录**期望行为**：读面加参与者分支后自动转绿。
     test("R8-3 第二人类账户刷新后应能看到同一条消息（BL-237）", async ({ page }) => {
         await loginMemberInBrowser(page);

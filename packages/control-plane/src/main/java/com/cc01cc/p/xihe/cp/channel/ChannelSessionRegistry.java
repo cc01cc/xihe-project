@@ -12,7 +12,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * In-memory registry of connected Runtime channel sessions (PLAN-245).
+ * In-memory registry of connected Runtime channel sessions.
  *
  * <p>One process-level session per deviceId. A repeated deviceId with a live
  * session is rejected (DEVICE_CONFLICT) so a stale connection can never shadow

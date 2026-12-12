@@ -4,14 +4,14 @@ import { LAYER_DOMAINS } from "../../stores/config";
 import { instanceOpsGroups } from "../../lib/settingsIa";
 
 /**
- * task-8 的机器判据：授权总览（`/settings/authorization-overview`）**不是配置域**，
+ * 机器判据：授权总览（`/settings/authorization-overview`）**不是配置域**，
  * 它是运维/安全组里的独立页 —— 所以 `settingsLayer` 必须显式写在路由 meta 上。
  *
  * <p>为什么专门钉：`lib/settingsIa.ts:142-145` 的 `settingsLayerForPath()` 对未知路径
  * **一律兜底 "instance"**。靠兜底写层，页面上看不出任何异常，只有把页搬层时才会静默出错
- * （task-160 同类隐式 bug）。所以这里判的是「路由记录自己写了层」，不是「函数算出来的层」。</p>
+ * （同类隐式 bug）。所以这里判的是「路由记录自己写了层」，不是「函数算出来的层」。</p>
  */
-describe("authorizationOverviewRoute（task-8：授权总览显式写层，不靠派生）", () => {
+describe("authorizationOverviewRoute（授权总览显式写层，不靠派生）", () => {
     const NAME = "settings-authorization-overview";
     const PATH = "/settings/authorization-overview";
 

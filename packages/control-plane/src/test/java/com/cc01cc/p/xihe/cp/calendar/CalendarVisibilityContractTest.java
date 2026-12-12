@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1856: the visibility matrix is split into time visibility, detail fields, and management.
+ * * The visibility matrix is split into time visibility, detail fields, and management.
  *
  * <p>These are contract tests for the CP resolver: an event override may only narrow; an
  * instance administrator gets details only through an explicit break-glass reason; disabled

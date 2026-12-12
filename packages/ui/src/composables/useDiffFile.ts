@@ -1,7 +1,7 @@
 /**
- * PLAN-0755 M6 —— @git-diff-view 适配层（POC task-182 验收③ 的生产落地）。
+ * @git-diff-view 适配层。
  *
- * 两种数据源形态（POC 实测的静默坑）：
+ * 两种数据源形态（都会踩到静默解析坑）：
  * - **A 本地文本对**：`generateDiffFile(old, new, lang)`（`@git-diff-view/file`）——库内
  *   fast-diff 计算 unified diff。core 的 `createInstance` 从文本对**算不出** diff
  *   （`diffLineLength=0`、全行 `isHidden=true`、tbody 空）⇒ 文件对比必须走 `file` 包。

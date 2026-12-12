@@ -1,6 +1,6 @@
 // timeout-exempt: single real-stack route smoke
 // lane: 视觉基线 lane（linux 侧维护）—— mock owner（`e2e/mock/screenshots.spec.ts`）持完整矩阵；
-// 本文件在 task-2166 `prune-ui-screenshot-owner` 中收敛为最小冒烟，
+// 本文件只保留最小冒烟，
 // 供 `config/e2e-batches.jsonc` 的 evidence 批次继续引用。
 import { test, expect } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";

@@ -19,7 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-/** task-548：回滚进 audit_logs —— 能回答谁/哪个 checkpoint/结果，且写失败不阻断回滚。 */
+/** 回滚进 audit_logs —— 能回答谁/哪个 checkpoint/结果，且写失败不阻断回滚。 */
 class CheckpointRevertAuditTest {
 
     private static final String CHECKPOINT_ID = "33333333-3333-3333-3333-333333333333";

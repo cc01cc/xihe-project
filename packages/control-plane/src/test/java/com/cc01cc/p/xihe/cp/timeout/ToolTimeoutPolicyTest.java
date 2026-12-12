@@ -43,7 +43,7 @@ class ToolTimeoutPolicyTest {
 
     @Test
     void perCallValidationEnforcesPositiveAndCap() {
-        // PLAN-0308 T3.1：per-call 与数据库配置同顶 30s。
+        // per-call 与数据库配置同顶 30s。
         assertThat(ToolTimeoutPolicy.MAX_BUDGET_SECONDS).isEqualTo(30L);
         assertThat(policy.parsePerCall("30")).isEqualTo(30L);
         assertThat(policy.parsePerCall("1")).isEqualTo(1L);
@@ -61,7 +61,7 @@ class ToolTimeoutPolicyTest {
         assertThat(policy.parseConfigSeconds("30")).isEqualTo(30);
         assertThat(policy.parseConfigSeconds("1")).isEqualTo(1);
         assertThat(policy.parseConfigSeconds("31")).isNull();
-        // 遗留大值（旧上限 600 时代的配置）不再生效，回落默认。
+        // 超过上限的配置值不生效，回落默认值。
         assertThat(policy.parseConfigSeconds("90")).isNull();
         assertThat(policy.parseConfigSeconds("600")).isNull();
         assertThat(policy.parseConfigSeconds("0")).isNull();
@@ -72,7 +72,7 @@ class ToolTimeoutPolicyTest {
 
     @Test
     void schemaCeilingMatchesPolicyConstant() throws Exception {
-        // T3.1 评审修复：三方同步的 schema `maximum`/`pattern` 必须与 CP 常量一致，
+        // schema 的 `maximum`/`pattern` 必须与 CP 常量一致，
         // 改常量漏改 schema（或反之）会让 CI 直接失败，而不是线上静默漂移。
         try (java.io.InputStream in = getClass().getResourceAsStream("/config-schemas/agent-config.json")) {
             assertThat(in).as("agent-config schema on classpath").isNotNull();
@@ -95,7 +95,7 @@ class ToolTimeoutPolicyTest {
         assertThat(policy.waits(30, "config").agentSeconds()).isEqualTo(34);
     }
 
-    // PLAN-0308 T1.9：run 请求携带的 per-call 映射校验（非法/超限 → 400，不静默截断）。
+    // run 请求携带的 per-call 映射校验（非法/超限 → 400，不静默截断）。
 
     @Test
     void perCallMapAcceptsIntegersAndNumericStrings() {

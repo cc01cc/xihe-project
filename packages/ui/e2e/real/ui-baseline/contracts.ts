@@ -3,9 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** packages/ui/e2e/real/ui-baseline → A03-xihe */
+/** ui-baseline directory */
 const PROJECT_ROOT = path.resolve(HERE, "../../../..");
-/** A03-xihe → one */
+/** repository root */
 const ONE_ROOT = path.resolve(PROJECT_ROOT, "..");
 
 export const PASSWORD_FILE = path.join(PROJECT_ROOT, ".local", "dev", "admin-password");
@@ -16,29 +16,24 @@ export const SHOT_DIR = path.join(ONE_ROOT, ".tmp", "xh", "ui-gates", "shots");
 export const ONE_ROOT_PATH = ONE_ROOT;
 
 // ── 判据常量（括号内为 2026-11-19 真机现状，改前应红） ────────────────────────────
-/** ① 顶带层数上限。真机口径（2026-11-20 三档实测，读数与截图见
- *  internal/A03-xihe/evidence/2026-11-20-chrome-density/README.md）：会话页顶部 = **3 条带 / 96px**
+/** ① 顶带层数上限。真机口径：会话页顶部 = **3 条带 / 96px**
  *  （container-tabs 0–32 + workspace-conversation 32–64 + settings-summary 64–96），contentTop=97；
  *  其中 settings-summary 属 chat 列内行（SessionSettingsPanel.vue:196，由 ChatPanel 挂载），按本 spec
  *  口径 **不计入**顶带 ⇒ 常驻顶带 **2 条 / 64px**（chromeHeight=64，探针与 spec 读数一致）。
- *  旧「4 条带 / 124px」含 task-118 移除的 workspace-secondary-nav 与 task-60 移除的 28px
- *  session-sandbox-enforcement 带；清单 v1 的「157px / 5 条带」是并入口径 —— 两者只作历史参考，
- *  不作断言值（常量仍取上限：≤3 条 / ≤104px）。 */
+ *  常量取上限：≤3 条 / ≤104px。 */
 export const CHROME_MAX_BANDS = 3;
 /** 行高基数：xs 行 32px；内容区起点允许 3 行 + 8px 边框内距 */
 export const CHROME_ROW_HEIGHT_PX = 32;
 export const CHROME_MAX_CONTENT_TOP = CHROME_MAX_BANDS * CHROME_ROW_HEIGHT_PX + 8; // 104
-/** ② composer 块高 / 视口高。task-9（DSD-1465）收敛后现状 = **12.33%@1920×1080 / 14.80%@1440×900**（composer 133.2px；
- *  改前 206.4px = 19.11%@1080 / 22.93%@900，读数见 internal/A03-xihe/evidence/2026-11-20-composer-height/README.md）。
+/** ② composer 块高 / 视口高 = **12.33%@1920×1080 / 14.80%@1440×900**（composer 133.2px）。
  *  900 档是本门的绑定档：0.15 × 900 = 135px。 */
 export const COMPOSER_MAX_VIEWPORT_RATIO = 0.15;
 /**
- * ③ composer 居中容差（**task-67 r5 口径**，Lead 2026-11-20 00:46 裁定；取代 rev0 的
- * `COMPOSER_MAX_RIGHT_DEAD_ZONE_PX = 40`）。
+ * ③ composer 居中容差。
  *
- * <p><b>为什么废掉「右死区 ≤40px」</b>：那条门在 896 定宽下**数学不可达** —— 内盒
+ * <p><b>为什么不用「右死区 ≤40px」</b>：那条门在 896 定宽下**数学不可达** —— 内盒
  * `InputArea.vue:1481` 是 `w-full max-w-4xl`（896），1920 展开态主列 1157.61 ⇒ 居中后最小死区恒
- * (1157.61 − 896) / 2 = **130.81**（task-67 实测 130.81 / 70.31 / 150.64，三个视口是「完全居中」的
+ * (1157.61 − 896) / 2 = **130.81**（实测 130.81 / 70.31 / 150.64，三个视口是「完全居中」的
  * 对称余量，不是偏左）。一条永远过不了的门只会逼下一个人去改设计宽度。</p>
  *
  * <p><b>现行两条判据（都只判「偏差」，不判绝对值）</b>：
@@ -50,22 +45,22 @@ export const COMPOSER_MAX_VIEWPORT_RATIO = 0.15;
  * 是上面两条。</p>
  */
 export const COMPOSER_CENTER_TOLERANCE_PX = 2;
-/** ⑤ D-1907 **rev5**（2026-11-19 Lead 改判，取代 rev3 的「唯一 + 可见 + 可开」三条）：
- *  - rev3：旧口径「折叠态留 40±2px rail 把手」作废，判据 = 开合图标唯一 + 折叠态可见 + 点已激活页签不关整列
+/** ⑤ 开合图标的三条判据：
+ *  - 开合图标唯一 + 折叠态可见 + 点已激活页签不关整列
  *    + 顶部不再有六面板图标；
- *  - rev4 更正：E2 不以「与搜索框重叠」立论，rail 内只剩 28px 展开按钮；
- *  - rev5：开合图标必须在**顶栏右侧常驻区**、**不得**放右栏内部 ⇒ 本文件额外判
+ *  - rail 内只剩 28px 展开按钮；
+ *  - 开合图标必须在**顶栏右侧常驻区**、**不得**放右栏内部 ⇒ 本文件额外判
  *    「dock-open 不落在 [data-container=right] 子树内」与「dock-open 垂直中心在顶带内」。
- *  故本文件不再有任何 rail 宽度常量。 */
-/** ③a 改前基线（帧门后真机读数，见文件头注释；仅用于失败消息里的改前/改后对比） */
+ *  故本文件没有任何 rail 宽度常量。 */
+/** ③a 居中余量基线（帧门后真机读数，见文件头注释；仅用于失败消息里的对比） */
 export const COMPOSER_CENTER_BASELINE: Record<string, number> = {
     "1920x1080": 130.8,
     "1440x900": 70.3,
     "1600x900": 150.6,
 };
-/** ① 首带必须是常驻 chrome 带。**task-118（D-1907 rev7）改了这里的口径**：会话页不再挂工作区级
+/** ① 首带必须是常驻 chrome 带：会话页不挂工作区级
  *  导航带（`workspace-secondary-nav` 只出现在工作区自己的页面），会话页 y=0 起就是容器页签行
- *  `workspace-container-tabs`。真机读数：`.tmp/xh/ui-gates/task-118/chrome-readings.json` —— 1920 会话页
+ *  `workspace-container-tabs`。真机读数：1920 会话页
  *  y=0 页签行 32px，同一工作区 /members 页 y=0 仍是导航带 32px（⇒ 会话页少一条 32px 带）。
  *  带名集合仍随断点变化，故只钉首带、不硬编码整条序列。 */
 export const FIRST_CHROME_BAND_KEY = "workspace-container-tabs";
@@ -77,10 +72,9 @@ export const HIT_MIN_PX = 28;
  *  SSE limit 横幅是运行态提示而非常驻 chrome。两者都照原样记进 bands 供诊断，但不算顶带层数/高度。 */
 export const CHROME_EXCLUDED_KEYS = ["session-settings-summary", "sse-subscriber-limit-notice"];
 /**
- * ⑤F5'（task-9 建，task-24 复核）：桌面**历史**面板图标 testid 清单，六个 id **全部**由
- * 1407521e3（refactor(ui): 面板图标入口收敛到右栏「+」(task-137/D-1907)）一次性从 src 删除，
- * 现 src 内 0 命中 ⇒ 本清单是**墓碑**：期望计数恒 = 0，作用是「旧 id 不得复活」这条回归。
- * task-24 复核口径：不按 id 逐个裁撤（六个同属一个退役提交，只删其中一颗会让清单既不全也不一致），
+ * ⑤F5' 桌面**历史**面板图标 testid 清单：六个 id 在 src 内 0 命中
+ * ⇒ 本清单是**墓碑**：期望计数恒 = 0，作用是「旧 id 不得复活」这条回归。
+ * 不按 id 逐个裁撤（六个同属一个退役提交，只删其中一颗会让清单既不全也不一致），
  * 改为在 ⑤F5' 里**同时**补正向锚点「唯一开合入口 workspace-dock-toggle = 1」——
  * 墓碑门挡不住「换一套新图标簇回来」，正向锚点挡得住（见 :1394 附近断言）。
  * 判据只数这六个精确 id：前缀 workspace-toolbar-* 不能当口径 —— 它同时命中 3 个移动态控件
@@ -107,17 +101,17 @@ export const VIEWPORTS = [
     { name: "1600x900", width: 1600, height: 900 },
 ] as const;
 
-/** 宽屏可选档（UI_BASELINE_WIDE=1 才注册）：2560 只验同一套 6 类断言，不进 D-1907 的 3 档默认门 */
+/** 宽屏可选档（UI_BASELINE_WIDE=1 才注册）：2560 只验同一套 6 类断言，不进 3 档默认门 */
 export const WIDE_VIEWPORTS = [{ name: "2560x1440", width: 2560, height: 1440 }] as const;
 
-/** D1/D2 统一口径 testid（D-1907 rev3 目标态；task-101 的 S1 落地前产品侧不存在 ⇒ 断言应红）。
- *  旧键 dock-open 本轮**不得删**：它是现状读数来源，删掉会同时失去改前/改后对比。 */
+/** D1/D2 统一口径 testid（产品侧存在 `workspace-dock-toggle` 时断言应绿）。
+ *  `dock-open` 键**不得删**：它是读数来源，删掉会同时失去改前/改后对比。 */
 export const DOCK_TOGGLE_TESTID = "workspace-dock-toggle";
 export const DOCK_TOGGLE_LEGACY_TESTID = "dock-open";
-/** E1 区头动作簇最小命中区（D-1907 C：动作簇 ≥32×32；恒常动作下限仍是 HIT_MIN_PX = 28） */
+/** E1 区头动作簇最小命中区（动作簇 ≥32×32；恒常动作下限仍是 HIT_MIN_PX = 28） */
 export const ACTION_CLUSTER_MIN_PX = 32;
 /**
- * ⑥ **浮层菜单行**（`role=menuitem`）命中区下限（task-149，Lead 2026-11-20 裁定）。
+ * ⑥ **浮层菜单行**（`role=menuitem`）命中区下限。
  *
  * <p><b>为什么不套上面那两条</b>：`HIT_MIN_PX` / `ACTION_CLUSTER_MIN_PX` 是**常驻 chrome 的
  * 可点面积门**（防图标退化成 1×1 点不到）；下拉菜单行不是常驻动作，套同一阈值测的是另一件事
@@ -127,9 +121,9 @@ export const ACTION_CLUSTER_MIN_PX = 32;
 export const MENU_ROW_MIN_HEIGHT_PX = 20;
 export const MENU_ROW_MIN_WIDTH_PX = 120;
 /**
- * ⑥ 导航面板**让位门**（task-158 口径修正）。
+ * ⑥ 导航面板**让位门**。
  *
- * <p>D-1829 的舒适线（`useWorkspaceLayout.ts` `computeWorkbenchSqueeze`，MAIN_COMFORT_MIN_WIDTH = 720）
+ * <p>舒适线（`useWorkspaceLayout.ts` `computeWorkbenchSqueeze`，MAIN_COMFORT_MIN_WIDTH = 720）
  * 在 **1440 档**会把导航面板收成 rail（56px + 1px 边框 ≈ 57.03；`WorkspaceWorkbench.vue:531` 记录了
  * 2026-11-17 ui-41 的同档实测 57.03）。这是产品既定行为，不是缺陷。</p>
  *
@@ -141,11 +135,11 @@ export const MENU_ROW_MIN_WIDTH_PX = 120;
  * （折叠条 + 展开按钮），形态切换另有 ⑥E2 专门判 rail。</p>
  */
 export const NAV_YIELD_MAX_PX = 100;
-/** A2 带层扫描容差：Σ(chromeBands.h) 与 chromeHeight 之差超此值即视为扫描被截断 */
+/** 带层扫描容差：Σ(chromeBands.h) 与 chromeHeight 之差超此值即视为扫描被截断 */
 export const BAND_SCAN_TOLERANCE_PX = 1;
 
 /**
- * 首屏就位探针预算（task-19）。
+ * 首屏就位探针预算。
  *
  * <p>真栈冷启首屏 P95≈12s，超过 Playwright 单 action 10s 上限（scripts/check-e2e-timeouts.mjs 的
  * ACTION_CAP_MS），所以这里**不抬 `timeout:` 字面量**，而是把等待拆成「短步探针 + 显式 deadline」：
@@ -189,7 +183,10 @@ export interface LayoutReading {
     chromeEnd: number;
     chromeHeight: number;
     chromeNotice: number;
-    /** ①A2 口径（task-120）：chrome 区内**有主像素**（命中 data-testid / role=tablist 的 raw 段，含 ≤4px 碎片）的覆盖和，按 chromeEnd 截断后扣掉运行态横幅 */
+    /**
+     * ①带层扫描口径：chrome 区内**有主像素**（命中 data-testid / role=tablist 的 raw 段）的覆盖和，
+     * 按 chromeEnd 截断后扣掉运行态横幅。
+     */
     chromeCoverage: number;
     /** 被 `to - from > 4` 判据丢弃的 ≤4px 碎片（只统计 chrome 区内、非排除键），供诊断 */
     chromeSlivers: Band[];
@@ -211,9 +208,9 @@ export interface LayoutReading {
     /** 首个 dock-open 是否落在右栏 DOM 子树内（rev5 要求 false；无控件时为 null） */
     dockOpenInRightPanel: boolean | null;
     rightTabs: number;
-    /** 展开态判据之二：页面上 aria-pressed=true 的控件数（D-1907 rev3 的唯一开合图标） */
+    /** 展开态判据之二：页面上 aria-pressed=true 的控件数（唯一开合图标） */
     ariaPressedTrue: number;
-    /** 顶部仍可见的六面板图标 testid（D-1907 rev3 要求为 0） */
+    /** 顶部仍可见的六面板图标 testid（要求为 0） */
     visiblePanelIcons: string[];
     sidebarBox: Rect | null;
     sidebar: { newChat: Rect | null; search: Rect | null; addWs: Rect | null };

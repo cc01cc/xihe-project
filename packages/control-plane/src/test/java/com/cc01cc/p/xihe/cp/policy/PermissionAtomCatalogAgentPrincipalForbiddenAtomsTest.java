@@ -10,16 +10,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0667 T0.4/T1.6: the agent-principal forbidden atom set is a <b>pinned contract</b>.
+ * The agent-principal forbidden atom set is a <b>pinned contract</b>.
  *
  * <p>Why the expectation is <b>derived</b> instead of a hard-coded list: two plans are developing
- * this vocabulary in parallel (PLAN-0651 T2.1 grows the atom count 19&rarr;27 and the forbidden set
- * 13&rarr;21). A literal list would make whichever lane merges second fail for no product reason.
- * The rule is therefore restated from the atom metadata — something the implementation and the test
+ * <p>Why the expectation is <b>derived</b> instead of a hard-coded list: the vocabulary grows, and
+ * a parallel change to the atom count or the forbidden set would make a literal list fail for no
+ * product reason.
  * read through different doors:</p>
  * <ul>
  *   <li>every atom whose {@code scope_class} is {@code instance}, except {@code credential_use}
- *       (task-1659: an agent may hold that one exact credential resource);</li>
+ *       (an agent may hold that one exact credential resource);</li>
  *   <li>every capability atom (an agent is a grantee, never an administrator);</li>
  *   <li>the two workspace-administration atoms an agent may be managed <em>by</em>, never
  *       <em>with</em>.</li>
@@ -82,7 +82,7 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
     }
 
     /**
-     * task-1659: the capability is deliberately narrowed, not removed. An agent may hold
+     * The capability is deliberately narrowed, not removed. An agent may hold
      * {@code credential_use}; it must still be refused {@code credential_reveal} and
      * {@code credential_manage}, and the wildcard confinement is enforced by
      * {@link CredentialUseCap}.
@@ -121,7 +121,7 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
     }
 
     /**
-     * task-835 (Lead ruling): the bare capability spelling must resolve to the same atom as the
+     * The bare capability spelling must resolve to the same atom as the
      * canonical one, and both must be agent-forbidden. Without the resolution the forbidden lookup
      * answers "bindable" for {@code workspace:admin} — a silent widening, not a 400.
      */
@@ -147,9 +147,9 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
      * The rule re-derived from the per-atom metadata flag only (never from
      * {@code agentPrincipalForbiddenAtoms()}), so a change in the aggregate method is visible instead
      * of being compared with itself. Adding/removing an atom from the forbidden set is therefore a
-     * one-line metadata edit whose effect this test sees automatically (Lead ruling 2026-11-05:
-     * derive by flag, not by a hand-written predicate — the predicate is what went stale when the
-     * set was narrowed 21&rarr;16).
+     * one-line metadata edit whose effect this test sees automatically (the rule is derived from
+     * the flag, never from a hand-written predicate — a predicate is what goes stale when the
+     * set changes).
      */
     private static Set<String> derivedForbiddenSet() {
         Set<String> derived = new TreeSet<>();

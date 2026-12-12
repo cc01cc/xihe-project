@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
@@ -49,18 +49,18 @@ async function waitForControlPlaneAgentReady(
         .toBe("up/ready");
 }
 
-// PLAN-0344 T1.4c：durable job 的真实 host 证据。
+// durable job 的真实 host 证据。
 // 链路：workspace 会话发起 start_background_process（审批）→ 刷新后 job 卡片
-// 从 messages DTO jobSummary 重建（PLAN-0465 decision #7 键位 = domain jobId，
+// 从 messages DTO jobSummary 重建（键位 = domain jobId，
 // canonical 路由 /workspaces/{ws}/jobs/{jobId}/output）→ 按字节游标续看真实
 // 容器输出 → destroy workspace → 访问边界收敛 404 WORKSPACE_NOT_FOUND
-//（409 LOST/EXPIRED 区分在 Workspace 存活期可观察，由 plan0390 覆盖）。
+//（409 LOST/EXPIRED 区分在 Workspace 存活期可观察，由 job-start spec 覆盖）。
 // 需要确定性 fake LLM 标记模式：
 //   node scripts/e2e-host.mjs --retries=0 e2e/real/job-resume.spec.ts --llm-mode=job
 test.describe("@host PLAN-0344 durable job resume", () => {
     test.describe.configure({ mode: "serial" });
 
-    // PLAN-290 约束：Agent 每进程只绑定一个 workspace，测试共享同一注册用户/工作区。
+    // 约束：Agent 每进程只绑定一个 workspace，测试共享同一注册用户/工作区。
     let sharedAuth: string, sharedWs: string, sharedHeaders: Record<string, string>;
     /** cad8e727 后会话必须挂 agentPrincipalId：套件级 bootstrap 出的共享会话。 */
     let suiteSessionId = "";
@@ -81,7 +81,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
             "Content-Type": "application/json",
         };
 
-        // PLAN-0465 T3.2 调整（与 plan0366 同模式，cad8e727/0401 IA 后 fresh
+        // 入口位置（与 MCP status spec 同模式，IA 迁移后 fresh
         // workspace 无零会话 composer）：grants → 模板 → principal → binding → 会话。
         const bootHeaders = { ...sharedHeaders, "X-Workspace-Id": sharedWs };
         const me = await request.get(`${CP_URL}/api/v1/auth/me`, { headers: bootHeaders });
@@ -92,7 +92,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
             { actionClass: "read", resource: "*" },
             { actionClass: "write", resource: "*" },
         ];
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, bootHeaders, {
             userId,
@@ -117,7 +117,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
         );
         expect(binding.status(), await binding.text()).toBe(200);
 
-        // task-774（用户裁定 2026-11-22）：`exec@*` 不在工作区可授范围（AGENT_USER =
+        // `exec@*` 不在工作区可授范围（AGENT_USER =
         // BASE_ATOMS minus exec）。首绑显式抬 exec ⇒ 必须 403 AGENT_PERMISSION_SCOPE_EXCEEDED，
         // 不放宽产品守卫。用一次性 principal，避免污染主夹具。
         const execProbe = await request.post(`${CP_URL}/api/v1/agent-principals`, {
@@ -139,7 +139,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
             `首绑 exec@* 应 403 AGENT_PERMISSION_SCOPE_EXCEEDED；实际 ${execBind.status()}：${execBindText}`,
         ).toBe(403);
         expect(execBindText).toContain("AGENT_PERMISSION_SCOPE_EXCEEDED");
-        // task-158：instance profile 的严格解析要消费用户自己的 USER 连接，见 helper 注释。
+        // instance profile 的严格解析要消费用户自己的 USER 连接，见 helper 注释。
         await ensureUserDefaultFakeConnection(request, {
             accessToken: sharedAuth,
             workspaceId: sharedWs,
@@ -251,7 +251,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
         request,
     }) => {
         test.skip(LLM_MODE !== "job", "requires XIHE_E2E_LLM_MODE=job fake LLM marker mode");
-        // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
+        // single-binding Agent — rebind before the workspace-tool chat.
         await ensureAgentWorkspaceBinding(sharedWs);
         await waitForControlPlaneAgentReady(request, sharedHeaders);
         mkdirSync(EVIDENCE_DIR, { recursive: true });
@@ -316,7 +316,7 @@ test.describe("@host PLAN-0344 durable job resume", () => {
         const summary = messages
             .flatMap((message) => message.jobSummary ?? [])
             .find((job) => job.toolName === "start_background_process");
-        // PLAN-0465 decision #7：jobSummary 身份 = domain jobId（itemId 已移除）。
+        // jobSummary 身份 = domain jobId（itemId 不在其中）。
         expect(summary?.jobId, "jobSummary archived in the messages DTO").toBeTruthy();
         const jobId = summary?.jobId ?? "",
             jobWorkspaceId = summary?.workspaceId ?? sharedWs;
@@ -351,10 +351,10 @@ test.describe("@host PLAN-0344 durable job resume", () => {
             del.status(),
         );
 
-        // PLAN-0465（访问边界与 plan0390 listAfterDestroy 同判据）：destroy 后
+        // destroy 后
         // requireActiveWorkspace 先判 Workspace 存在性 → canonical 输出路由
         // 404 WORKSPACE_NOT_FOUND. 409 LOST/EXPIRED 的区分只在
-        // Workspace 存活期可观察——该能力由 plan0390 覆盖（容器内 job 目录删除 →
+        // Workspace 存活期可观察——该能力由 job-start spec 覆盖（容器内 job 目录删除 →
         // 409 JOB_OUTPUT_LOST；沙盒移除 → 503 RUNTIME_ERROR）。
         const outputPath = `${CP_URL}/api/v1/workspaces/${jobWorkspaceId}/jobs/${jobId}/output`;
         await expect

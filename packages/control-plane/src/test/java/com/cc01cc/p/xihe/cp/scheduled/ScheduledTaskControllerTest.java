@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * PLAN-0489 T1.4：scheduled-tasks 控制器 wire 面——Problem Details code、
+ * scheduled-tasks 控制器 wire 面——Problem Details code、
  * RFC 9457 字段、camelCase 读 DTO 与 remove 幂等响应体。直接构造 controller
  * （对齐 {@code WorkspaceJobControllerTest} 单测风格）+ 轻量 MockMvc 断言 JSON 形态。
  */
@@ -152,7 +152,7 @@ class ScheduledTaskControllerTest {
 
     @Test
     void missingPrincipalAnswersForbiddenInsteadOfUnauthorized() {
-        // PLAN-0615 (BL-182): invariant fuse → 403 FORBIDDEN, not the 401 clients read as expiry.
+        // invariant fuse → 403 FORBIDDEN, not the 401 clients read as expiry.
         TenantContext.clear();
 
         ResponseEntity<?> response = controller.list(WORKSPACE_ID, 0, 100);

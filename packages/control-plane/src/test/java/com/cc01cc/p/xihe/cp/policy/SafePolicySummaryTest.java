@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0328 T1.15: the operation record keeps a safe policy verdict snapshot — exact keys,
+ * The operation record keeps a safe policy verdict snapshot — exact keys,
  * lower-case enum words, nullable descriptor fields, and never raw arguments or bodies.
  */
 class SafePolicySummaryTest {
@@ -161,7 +161,7 @@ class SafePolicySummaryTest {
         assertNull(policy.get("allowedBy"));
         assertEquals("exec", policy.get("actionClass"));
         assertEquals("interpreter", policy.get("shape"));
-        // T1.7: legacy V19 snapshots stay readable and report reuse as not applicable.
+        // Old snapshots stay readable and report reuse as not applicable.
         assertNull(policy.get("reused"));
         assertFalse(policy.containsKey("arguments"));
         assertFalse(policy.containsKey("details"));

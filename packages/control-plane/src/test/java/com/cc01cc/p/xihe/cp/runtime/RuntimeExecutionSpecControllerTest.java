@@ -16,8 +16,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-415: the Runtime indexes {@code roots[0]}; sending {@code roots: []} for a legacy
- * spec (V104 added the column without backfilling) panicked there and surfaced as 503.
+ * * The Runtime indexes {@code roots[0]}, so an empty {@code roots: []} panics there and surfaces
+ * * as 503. V104 added the column without backfilling, so rows can still carry that empty shape.
  */
 class RuntimeExecutionSpecControllerTest {
 
@@ -78,10 +78,10 @@ class RuntimeExecutionSpecControllerTest {
     }
 
     /**
-     * task-1164: the route is the Runtime's declared-root truth, and the stored/lexical form of a
+     * * The route is the Runtime's declared-root truth, and the stored/lexical form of a
      * drive-root workspace is {@code c:}. The Runtime's path grammar reads that as drive-RELATIVE,
-     * so it must leave here as {@code c:/}. Covered at the egress (not at spec write time) so rows
-     * persisted before the fix are covered by the same reading.
+     * * so it must leave here as {@code c:/}. Covered at the egress (not at spec write time) so every
+     * * persisted row gets the same reading.
      */
     @Test
     void driveRootWorkspaceIsOutboundAsAnAbsoluteDriveRoot() {

@@ -83,7 +83,7 @@ async function openDrawer() {
     return { wrapper, toggle };
 }
 
-describe("ResourcesLayout 资源区移动抽屉（task-1845）", () => {
+describe("ResourcesLayout 资源区移动抽屉", () => {
     it("使用真模态 Sheet，打开后焦点进入且背景从可访问树隐藏", async () => {
         const { wrapper } = await openDrawer();
         const drawer = document.body.querySelector(

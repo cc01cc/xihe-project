@@ -18,10 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-1912: the production gate in front of the three assembled guard facts.
+ * * The production gate in front of the three assembled guard facts.
  *
- * <p>The publisher must be silent when no enabled advice subscriber exists (the card's "do not
- * change existing behaviour" line), and must publish exactly one event when one does. The gate
+ * * <p>The publisher must be silent when no enabled advice subscriber exists (existing behaviour
+ * * must not change), and must publish exactly one event when one does. The gate
  * reads the same {@code trigger_subscriptions} table the fan-out reads, so this test seeds that
  * table directly rather than mocking a second gate.</p>
  */

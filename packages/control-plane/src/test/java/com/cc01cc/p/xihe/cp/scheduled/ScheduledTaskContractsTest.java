@@ -39,7 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.when;
 /**
- * D-1706 stage one: the contract table is THE definition of what each trigger/action requires.
+ * The contract table is THE definition of what each trigger/action requires.
  *
  * <p>This class holds the two readings the card asks for, both written so they cannot pass by
  * accident:</p>
@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
  * </ol>
  *
  * <p>It also pins the error matrix: every declared parameter has its own code, so a missing
- * required parameter no longer collapses into one shared sentence (the pre-D-1706 shape, where
+ * required parameter collapses into one shared sentence (the shape where
  * session_wakeup answered one message for either targetSessionId or prompt).</p>
  */
 class ScheduledTaskContractsTest {
@@ -66,7 +66,7 @@ class ScheduledTaskContractsTest {
     private static final String USER_ID = "22222222-2222-4222-8222-222222222222";
     private static final String SESSION_ID = "33333333-3333-4333-8333-333333333333";
 
-    /** Jackson 3: the wire type Spring Boot 4 binds request bodies with (task-67 / D-1720). */
+    /** Jackson 3: the wire type Spring Boot 4 binds request bodies with. */
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private ScheduledTaskRepository repository;

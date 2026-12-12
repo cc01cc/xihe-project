@@ -5,7 +5,7 @@
  * 根因方向：布局模型在首帧还没追上真实宿主宽度（宿主有 `transition-[flex-grow]
  * duration-300`，实测宿主从 6px 长到 1436px）⇒ 应用侧 setSize 是在**错的总宽**上分配余量。
  *
- * task-1645 / D-1978 后 dockview 实验路径已冻结；本回归迁移到默认手写 dock：
+ * dockview 实验路径已冻结；本回归钉默认手写 dock：
  * 断言右栏首帧直接使用持久化的 `dockWidth`，不再读取已下线的 `.dv-groupview`。
  *
  * 判据（Lead 2026-11-14 裁定，**不许用「等一会儿再截屏」造假绿**）：
@@ -206,7 +206,7 @@ test("首帧闪窄：右栏错误宽度可见时长 < 150ms（修前 ≥ 300ms �
     );
 
     const wrongFrames = readings.map((r) => r.wrongFrames);
-    // task-1645 后产品默认走手写 dock：右栏首帧直接使用持久化宽度，
+    // 产品默认走手写 dock：右栏首帧直接使用持久化宽度，
     // 不再存在旧 dockview 的「先分到最小宽再纠正」窗口。错误布局帧数为 0
     // 是修复后的目标态；仍用 final width + <150ms 阈值保证扫描没有空转。
     expect(

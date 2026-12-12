@@ -35,9 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-33 / Q-11: the org-unit grant source reads the real tables instead of the M1-9 placeholder.
+ * The org-unit grant source reads the real tables rather than a placeholder.
  *
- * <p>This test is the card's evidence, so each method maps to one acceptance clause:</p>
+ * <p>Each method maps to one acceptance clause:</p>
  * <ul>
  *   <li>{@link #theWiredSourceIsTheJdbcOneAndNoPendingPlaceholderIsLeft()} — the bean in the
  *       container is the reader, not a no-op that would keep the whole expansion silently empty;</li>
@@ -269,7 +269,7 @@ class JdbcOrgUnitGrantSourceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1909 requirement 3, through the REAL recursive CTE (not the expander fixture): a member
+     * Requirement 3, through the REAL recursive CTE (not the expander fixture): a member
      * of a team below a central group inherits the central group's binding and the team's own,
      * but nothing from a row ABOVE the central group.
      *
@@ -293,7 +293,7 @@ class JdbcOrgUnitGrantSourceIntegrationTest extends AbstractIntegrationTest {
         bind(rootUnit, rootRole);
         bind(central, centralRole);
 
-        // The port is what production uses; its Rows carry the chain this stop was implemented in.
+        // The port is what production uses; its Rows carry the chain the stop lives in.
         OrgUnitGrantExpander.Rows rows = source.rowsFor(
                 new OrgUnitGrantExpander.MemberRef(HUMAN, member));
 
@@ -312,7 +312,7 @@ class JdbcOrgUnitGrantSourceIntegrationTest extends AbstractIntegrationTest {
 
     // ------------------------------------------------------------------ fixtures
 
-    /** Like {@link #insertUnit} but the caller chooses the kind (task-1909). */
+    /** Like {@link #insertUnit} but the caller chooses the kind. */
     private UUID insertUnitOfKind(UUID parentId, String name, String parentPath, int depth, String kind) {
         UUID id = UUID.randomUUID();
         String path = parentPath == null ? label(id) : parentPath + "." + label(id);
@@ -324,7 +324,7 @@ class JdbcOrgUnitGrantSourceIntegrationTest extends AbstractIntegrationTest {
     private UUID insertUnit(UUID parentId, String name, String parentPath, int depth) {
         UUID id = UUID.randomUUID();
         String path = parentPath == null ? label(id) : parentPath + "." + label(id);
-        // task-1909: ck_org_units_kind_root makes kind='root' the same statement as "no parent".
+        // ck_org_units_kind_root makes kind='root' the same statement as "no parent".
         jdbc.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
                 + " VALUES (?, ?, ?, ?::ltree, ?, ?)", id, parentId, name, path, depth,
                 parentId == null ? "root" : "team");

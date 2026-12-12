@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1705: calendar reminders use task-1712's shared occurrence table and task-1704's fixed
+ * Calendar reminders use the shared occurrence table and the fixed
  * notify_human action. No calendar-local scanner, occurrence table, run or job is created.
  */
 @TestPropertySource(properties = {

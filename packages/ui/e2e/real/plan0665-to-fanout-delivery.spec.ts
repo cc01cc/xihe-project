@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -21,14 +21,14 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0665 M2 —— TO 多目标 fan-out 的**真栈演示**（BL-239 可视闭环的判据脚本）。
+ * TO 多目标 fan-out 的**真栈演示**（可视闭环的判据脚本）。
  *
  * 运行方式（标准 real lane，必须经 e2e-host；手起 `mise run dev` 不满足本 spec 的夹具契约）：
  *
  *   # 1) 起持久隔离栈（fake LLM = success，注入 XIHE_E2E_RUN_ID / PG 容器 / 端口 / agent fake env）
  *   node scripts/e2e-host.mjs --persistent --llm-mode=success
  *   # 2) 复用该栈跑本 spec（runner 会校验 CP build commit == HEAD）
- *   node scripts/e2e-host.mjs --batch=plan0665-fanout e2e/real/plan0665-to-fanout-delivery.spec.ts
+ *   node scripts/e2e-host.mjs --batch=fanout e2e/real/<本文件>
  *   # 3) 收尾（必须，零残留）
  *   node scripts/e2e-host.mjs --teardown
  *
@@ -40,16 +40,16 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
  * 判据（一条消息、两个 TO 目标）：
  *   1. UI 出现**两个 run 分组**（`run-header` 的 `data-run-id` 不同）；
  *   2. 每个分组各自显示 `发送→A` / `发送→B` 徽标；
- *   3. **刷新后徽标仍在**（durable `messages.delivery`，BL-239）；
+ *   3. **刷新后徽标仍在**（durable `messages.delivery`）；
  *   4. DB 断言 `messages.delivery.to` 有两个 id；两条 `chat_runs.origin` 分别为
  *      `user_submission` / `scheduled`（**不同也按 runId 分组** —— 0620/0665 真栈依据）。
  *
- * 证据：`.local/evidence/plan-0665/`（截图 + 观测 JSON + DB 转储），绝不写入 worktree。
+ * 证据：`.local/evidence/`（截图 + 观测 JSON + DB 转储），绝不写入 worktree。
  */
 /**
  * 证据根**不依赖 `process.cwd()`**（直跑 Playwright / 从 worktree 跑时 cwd 不同，会写到
  * "不知道去哪了"的位置）。优先用 e2e-host 注入的 `XIHE_WORKSPACE_HOST_ROOT`
- * （= `<one>/A03-xihe/.tmp/e2e-host/<runId>`，上 4 级即 one 根）；手工直跑时从 cwd 上 3 级
+ * （= `<repo>/.tmp/e2e-host/<runId>`）；手工直跑时从 cwd 上 3 级
  * 推导，worktree 下多退一级 `.worktrees`。
  */
 function resolveEvidenceDir(): string {
@@ -251,7 +251,7 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
             name: agentName("FanoutAlpha", Date.now()),
             actions: ["read"],
             systemPrompt: "Reply with a single short sentence naming yourself as Alpha.",
-            // task-1741：被 TO 的 Agent 必须自带模型意图，否则 composer 的 provider 绑定守卫
+            // 被 TO 的 Agent 必须自带模型意图，否则 composer 的 provider 绑定守卫
             // 会先弹引导/自动绑定而不发 POST（真栈实测：请求根本没到 CP，run-header=0）。
             defaultModelProvider: "openai",
             defaultModelName: FAKE_MODEL,
@@ -291,7 +291,7 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
                 displayName?: string;
             }>;
         };
-        // task-1477：workspace-bound session 会快照 agent-config.defaultParticipants（首启为
+        // workspace-bound session 会快照 agent-config.defaultParticipants（首启为
         // Lead / WorkerA / WorkerB），所以名册不再“恰好两个 AGENT”。本用例只钉自己创建的两个
         // fixture agent 都在名册中，并仍只把这两个名字作为 TO 目标。
         const agentARow = rosterBody.participants.find(
@@ -373,7 +373,7 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
         expect(origins[0]).not.toBe(origins[1]);
         persist();
 
-        // ── UI 判据 3：刷新后徽标仍在（BL-239 可视闭环）──
+        // ── UI 判据 3：刷新后徽标仍在（可视闭环）──
         await page.reload();
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect

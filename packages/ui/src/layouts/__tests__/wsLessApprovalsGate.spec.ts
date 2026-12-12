@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from "pinia";
 import type * as apiModule from "../../composables/api";
 
 /**
- * task-601：ws-less（独立会话）上下文里的 approvals 身份泄漏。
+ * ws-less（独立会话）上下文里的 approvals 身份泄漏。
  *
- * 卡面机制：`approvals/pending` 自己没有工作区头，头来自 `apiAuthHeaders` 的 tab 上下文兜底；
+ * 机制：`approvals/pending` 自己没有工作区头，头来自 `apiAuthHeaders` 的 tab 上下文兜底；
  * 进入 ws-less 时「清空」与「在途请求 / 迟到的写回」会交错 ⇒ ws-less 页上出现带非空
  * `X-Workspace-Id` 的请求（上一个工作区的待审批、MCP 握手）。
  *
@@ -27,7 +27,7 @@ vi.mock("../../services/chatTransport", () => ({
     disconnectChatTransport: () => {},
 }));
 
-describe("task-601 approvals 不在 ws-less 上下文里带旧工作区身份", () => {
+describe("approvals 不在 ws-less 上下文里带旧工作区身份", () => {
     beforeEach(() => {
         vi.resetModules();
         sessionStorage.clear();
@@ -80,7 +80,7 @@ describe("task-601 approvals 不在 ws-less 上下文里带旧工作区身份", 
         });
         await pending;
 
-        // 旧写法会把结果写回 ⇒ sessionStorage 被复活、后续请求重新带上旧身份。
+        // 直接把结果写回 ⇒ sessionStorage 被复活、后续请求重新带上旧身份。
         expect(readTabWorkspaceId()).toBeNull();
         expect(store.currentWorkspaceId).toBeNull();
     });

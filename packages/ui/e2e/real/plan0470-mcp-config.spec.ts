@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test } from "@playwright/test";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
@@ -33,7 +33,7 @@ test.describe("@host PLAN-0470 MCP instance registry consumer", () => {
             { token: auth.accessToken, wsId: workspaceId },
         );
 
-        // task-145 / DSD-1511：MCP 的 WORKSPACE 层已迁到工作区设置，资源区只剩实例层。
+        // MCP 的 WORKSPACE 层在工作区设置页，资源区只剩实例层。
         // 深链 `?layer=WORKSPACE` 必须静默回落到实例注册表，且不再发工作区 mcp-config 请求。
         const workspaceConfigRequests: string[] = [];
         page.on("request", (req) => {

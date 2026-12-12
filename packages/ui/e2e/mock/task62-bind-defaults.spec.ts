@@ -1,4 +1,4 @@
-// timeout-exempt: 独立会话首帧要等 SSE/分支/参与者多个读面，发送后再等 202（task-62 判据）
+// timeout-exempt: 独立会话首帧要等 SSE/分支/参与者多个读面，发送后再等 202
 /**
  * mock 车道里**独立会话（workspaceless）发不出消息**。
  *
@@ -13,7 +13,7 @@
  * `isConnected=false` ⇒ `SSEStream.vue:310-314` 只 `console.warn` 就 return ⇒ **消息根本没发**。
  *
  * <p>所以本 spec 判据是「**wire 上真有一条 `POST /api/v1/chat`**」，而不是「界面上看起来发了」。
- * task-1673 之后，普通消息（无 TO/CC/Agent 代发）不属于 Agent-Run 路径，发送前不应再调用
+ * 普通消息（无 TO/CC/Agent 代发）不属于 Agent-Run 路径，发送前不应调用
  * `bind-defaults`；绑定守卫只服务于确定会启动 Agent Run 的发送。</p>
  *
  * <p>第二条与第三条构成正负对照：默认（长连接）能发；显式 `sse: false`（旧有限体口径）不能发 ——
@@ -99,8 +99,8 @@ test.describe("task-62 独立会话发送：默认必须是长连接", () => {
     });
 
     /**
-     * 负例（可执行的「陷阱说明书」）：`sse: false` = 退回 task-62 之前的有限体默认值。
-     * 那时发送**静默不发生** —— 界面没反应、输入框内容还在、wire 上零 `POST /api/v1/chat`。
+     * 负例（可执行的「陷阱说明书」）：`sse: false` = 有限体默认值。
+     * 此时发送**静默不发生** —— 界面没反应、输入框内容还在、wire 上零 `POST /api/v1/chat`。
      * 这条用例的存在意义：若有人把默认值改回有限体，第一条用例会红；而这条会一直绿着提醒
      * 「有限体口径下发送是不可能成功的」，而不是让下一个人重新踩一遍。
      */
@@ -119,7 +119,7 @@ test.describe("task-62 独立会话发送：默认必须是长连接", () => {
                 timeout: EXPECT_TIMEOUT_MS,
             })
             .toBe(0);
-        // 用户看到的是：草稿还在、没有任何错误提示 —— 正是 task-63 要修的产品面症状。
+        // 用户看到的是：草稿还在、没有任何错误提示 —— 正是要修的产品面症状。
         await expect(page.locator("textarea")).toHaveValue("这条不会发出去");
     });
 });

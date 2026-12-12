@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test } from "@playwright/test";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS } from "../timeouts";
@@ -30,11 +30,11 @@ test.describe("Workspace environment status", () => {
             ({ token, workspaceId }) => {
                 localStorage.setItem("xihe-token", token);
                 localStorage.setItem("xihe-user", JSON.stringify({ workspaceId }));
-                // PLAN-0608 C′：/workspace 在**无 tab 工作区上下文**时渲染显式选择面，
+                // /workspace 在**无 tab 工作区上下文**时渲染显式选择面，
                 // 只有上下文已存在守卫才跳 /workbench/{id}。并存键由守卫的
                 // migrateLegacyWorkspace() 搬进 sessionStorage；audit/approval 等
                 // 58 处 real spec 同样种这个键，本 spec 之前漏了 → 停在选择面、
-                // GET .../environment 从未发出、30 s 超时（task-140/142）。
+                // GET .../environment 从未发出、30 s 超时。
                 localStorage.setItem(
                     "xihe-workspace",
                     JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
@@ -55,7 +55,7 @@ test.describe("Workspace environment status", () => {
         );
 
         await page.goto("/workspace", { waitUntil: "load" });
-        // C3 (task-217): the secondary nav is now the desktop page entry (the tab
+        // C3 : the secondary nav is now the desktop page entry (the tab
         // bar no longer carries page tabs). The post-navigation identity assertions
         // below (URL + environment heading + API 200) are unchanged.
         await expect(page.getByTestId("workspace-nav-environment")).toBeVisible({
@@ -69,14 +69,14 @@ test.describe("Workspace environment status", () => {
         expect((await environmentResponse).status()).toBe(200);
 
         await expect(page.getByTestId("workspace-environment-heading")).toBeVisible();
-        // task-59 / D-1442：徽标的**可见文本是人话**（就绪/物化中…），wire 原值只在
+        // 徽标的**可见文本是人话**（就绪/物化中…），wire 原值只在
         // `data-value` 属性上。原来这里断言正文含 "ready" —— 那是在断言缺陷本身。
         const statusBadge = page.getByTestId("workspace-environment-status");
         await expect(statusBadge).toHaveAttribute("data-value", /^(ready|materializing)$/);
         // 可见文本不得是 lowercase wire 标识符（zh 是中文、en 是首字母大写，两者都过）。
         await expect(statusBadge).not.toHaveText(/^[a-z][a-z_]*$/);
         await expect(page.getByText(auth.workspaceId, { exact: true }).first()).toBeVisible();
-        // task-46：这两行原是一对自相矛盾的断言 —— 上一行要求页面上**出现** storageBackend 的
+        // 这两行原是一对自相矛盾的断言 —— 上一行要求页面上**出现** storageBackend 的
         // 枚举值 host_directory（把缺陷本身当成了期望），下一行又要求不出现 storagePath。
         // 契约里 storageBackend / storageMode 都是数据字段，页面只该给人话标签（宿主机目录 /
         // 直接挂载 / 托管副本），未知值回落「未知」类文案。所以改成「枚举值不得出现在正文」。

@@ -50,8 +50,8 @@ class WorkspaceJobControllerTest {
 
     @Test
     void missingPrincipalAnswersForbiddenInsteadOfUnauthorized() {
-        // PLAN-0615 (BL-182): with no principal in the tenant context the guard is an invariant fuse;
-        // it must answer 403 FORBIDDEN (the 401 made clients force a logout) and touch nothing else.
+        // With no principal in the tenant context the guard is an invariant fuse;
+        // it must answer 403 FORBIDDEN (a 401 would make clients force a logout) and touch nothing else.
         TenantContext.clear();
 
         ResponseEntity<?> response = controller.list("workspace-1");
@@ -180,7 +180,7 @@ class WorkspaceJobControllerTest {
         assertEquals("INVALID_PATH", ((Map<?, ?>) response.getBody()).get("code"));
     }
 
-    /** PLAN-0470 #26: the start entry resolves executionMode itself; seed the access-check return. */
+    /** The start entry resolves executionMode itself; seed the access-check return. */
     private void workspaceWithMode(String executionMode) {
         Workspace workspace = new Workspace();
         workspace.setExecutionMode(executionMode);

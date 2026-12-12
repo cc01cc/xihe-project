@@ -1,30 +1,28 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R1 @host — 多人类账户矩阵（**从未真栈验过**的最高价值场景）。
+ * @host — 多人类账户矩阵。
  *
- * 真栈实测结论（2026-11-04，本 spec 首跑 + CP 源码核对）：
- *  - **会话本体读面是 owner-only**（BL-237）：`SessionController.get` 与
+ * 读面语义（CP 源码核对）：
+ *  - **会话本体读面是 owner-only**：`SessionController.get` 与
  *    `MessageController.listMessages` 都先走
  *    `SessionService.requireCurrent(sessionId, userId, workspaceId)`，而它按
  *    `id AND user_id AND workspace_id AND archived=false` 过滤（`SessionService:261`）——
  *    受邀人类参与者拿到的就是 `404 SESSION_NOT_FOUND`；
  *  - **参与者名册读面是多人类感知的**：`SessionParticipantService.requireVisibleSession`
  *    允许 owner / 受邀 HUMAN 参与者 / 可管理该工作区者，其余 403 `SESSION_ACCESS_DENIED`；
- *  - **人类参与者唤醒**（BL-238，T4.1 起已修复）：旧实现 wake 用 owner 身份走 `authorizeAsParticipant`，
- *    必然 `PARTICIPANT_CAP_DENIED` + `UnexpectedRollbackException`（BL-214 是其症状）；现按「人=通知」投递。
- *  两条都曾是 B 类（授权/通知语义变更），当时本 lane 不动产品、缺口项以 `test.fixme` 记录期望；
- *  现状（2026-11-07）：BL-237 已由 R1-a2〔PLAN-0668 转正〕、BL-238 已由 T4.1 打开 fixme 覆盖并转绿。
+ *  - **人类参与者唤醒按「人=通知」投递**：不能拿 owner 身份走 `authorizeAsParticipant`，
+ *    否则 `PARTICIPANT_CAP_DENIED` + `UnexpectedRollbackException`。
  *
  * 覆盖：
- *  1. R1-a 双账户互见 —— A（owner）发送后**A 的** messages 读面可见（wire + durable）；
- *  2. R1-a2〔PLAN-0668 转正〕B（受邀参与者）应能读同一会话消息；
- *  3. R1-b〔T4.1 打开 fixme · BL-238 已修复〕@ 对方 → 人类参与者收到 durable 通知（notify-only）；
- *  4. R1-c 抄送对方 → 202 + B 收到旁听通知（cursor 前进；cc 不走 wake 授权，故可达）；
- *  5. R1-d 旁观者（同工作区 VIEWER，非参与者）403 SESSION_ACCESS_DENIED；外部账户
+ *  1. 双账户互见 —— A（owner）发送后**A 的** messages 读面可见（wire + durable）；
+ *  2. B（受邀参与者）能读同一会话消息；
+ *  3. @ 对方 → 人类参与者收到 durable 通知（notify-only）；
+ *  4. 抄送对方 → 202 + B 收到旁听通知（cursor 前进；cc 不走 wake 授权，故可达）；
+ *  5. 旁观者（同工作区 VIEWER，非参与者）403 SESSION_ACCESS_DENIED；外部账户
  *     在租户层就被拦（403 WORKSPACE_FORBIDDEN）；
- *  6. R1-e〔PLAN-0668 转正〕B 登录后 UI 看到消息气泡；R1-a2n 负向矩阵。
+ *  6. B 登录后 UI 看到消息气泡；负向矩阵。
  *
- * 硬约束（xh-host-e2e-pitfalls）：serial + retries 0；无固定 sleep；断言只认用户可感知结果与
+ * 硬约束：serial + retries 0；无固定 sleep；断言只认用户可感知结果与
  * 产品权威读面（messages/participants API），不做 in-page 绕过。
  *
  * SSE 门：`POST /api/v1/chat` 要求会话已有活跃 SSE 订阅（DEV-014），否则 409
@@ -57,11 +55,11 @@ const FAKE_LLM_API_KEY = "sk-fake-openai-key";
 interface Account {
     token: string;
     userId: string;
-    /** Real login credentials (BL-237 seed fix: use the product login path in UI tests). */
+    /** Real login credentials: UI tests use the product login path, not a storage seed. */
     email: string;
     /** 加工作区成员按 username 寻址（`POST /workspaces/{id}/members`）。 */
     username: string;
-    /** 人类参与者的 echo displayName（PLAN-0684/D-183：= 账号 username；@ 提及按 displayName 解析，见 MentionParser）。 */
+    /** 人类参与者的 echo displayName（= 账号 username；@ 提及按 displayName 解析，见 MentionParser）。 */
     displayName: string;
     workspaceId: string;
     headers: Record<string, string>;
@@ -97,10 +95,10 @@ async function registerAccount(request: APIRequestContext, label: string): Promi
     expect(response.status(), `register ${label}: ${await response.text()}`).toBe(201);
     const auth = (await response.json()) as { accessToken: string; user: { id: string } };
     const workspaceId = await ensureWorkspace(request, auth.accessToken);
-    // 两个身份面别靠猜：登录响应的 user 视图不带 username（PLAN-0565 裁定 #7 由 email 派生）；
+    // 两个身份面别靠猜：登录响应的 user 视图不带 username（由 email 派生）；
     // `POST /members` 按 **username** 寻址，@ 提及按参与者 echo **displayName** 解析
-    // （MentionParser）。PLAN-0684/D-183 起 HUMAN echo displayName = 账号 username（单源，
-    // user.name 不再参与投影）。`/auth/me` 是二者唯一的权威读面。
+    // （MentionParser）。HUMAN echo displayName = 账号 username（单源，
+    // user.name 不参与投影）。`/auth/me` 是二者唯一的权威读面。
     const me = await request.get(`${CP_URL}/api/v1/auth/me`, {
         headers: { Authorization: `Bearer ${auth.accessToken}` },
     });
@@ -123,7 +121,7 @@ async function registerAccount(request: APIRequestContext, label: string): Promi
 }
 
 /**
- * PLAN-0668 BL-299 前置（R1-e/R8-3 seed 修复）：走**产品真实登录**而不是假 storage seed。
+ * 走**产品真实登录**而不是假 storage seed。
  * 假 seed（`xihe-user.id="e2e-member"`、无 refresh token）与真实登录不等价，导致读面验证永远红。
  */
 async function loginMemberInBrowser(page: Page): Promise<void> {
@@ -136,7 +134,7 @@ async function loginMemberInBrowser(page: Page): Promise<void> {
         .locator("form")
         .first()
         .evaluate((form) => (form as HTMLFormElement).requestSubmit());
-    // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+    // 登录落模块入口 /workbench：/workspace 是 redirect 入口
     await page.waitForURL(/\/workbench/, { timeout: LONG_TIMEOUT_MS });
 }
 
@@ -193,7 +191,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
                 `${CP_URL}/api/v1/workspaces/${owner.workspaceId}/members`,
                 {
                     headers: owner.headers,
-                    // PLAN-0565: 规范角色 OWNER/EDITOR/VIEWER（legacy MEMBER 已废）
+                    // 规范角色 OWNER/EDITOR/VIEWER（没有 MEMBER）
                     data: { username: account.username, role },
                 },
             );
@@ -202,7 +200,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
             );
         }
 
-        // owner 的 fake provider 连接（会话创建解析用；T1.1 同款配方）。
+        // owner 的 fake provider 连接（会话创建解析用）。
         const created = await request.post(`${CP_URL}/api/v1/provider-connections`, {
             headers: owner.headers,
             data: {
@@ -236,11 +234,11 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
                 defaultModelName: FAKE_LLM_MODEL,
             },
         );
-        // task-174（PLAN-0647）：后续 participants/messages/branches 都是 workspace 面，
+        // 后续 participants/messages/branches 都是 workspace 面，
         // 会话必须落在 owner.workspaceId ⇒ 显式路径形态。
-        // task-174（G2 创建门）：owner 现有两条 READY 连接（夹具专用 r1-<NONCE> + task-158 的
-        // default），隐式解析 400 PROVIDER_CONNECTION_AMBIGUOUS ⇒ 显式钉到夹具自建的
-        // :205-226 连接（其注释自述"会话创建解析用"，即原设计意图）。
+        // owner 有两条 READY 连接（夹具专用 r1-<NONCE> + 默认），
+        // 隐式解析 400 PROVIDER_CONNECTION_AMBIGUOUS ⇒ 显式钉到夹具自建的
+        // :205-226 连接。
         sessionId = await createSessionWithPrincipal(
             request,
             { accessToken: owner.token, workspaceId: owner.workspaceId },
@@ -248,7 +246,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
                 principalId,
                 title: `r1-matrix-${NONCE}`,
                 workspaceId: owner.workspaceId,
-                // PLAN-0438 模型身份是 connectionId+modelId 对：显式连接必须同批给 modelName
+                // 模型身份是 connectionId+modelId 对：显式连接必须同批给 modelName
                 //（SessionService.bindApiTemplate:505 requireModel），provider 同批核对。
                 providerConnectionId: connectionId,
                 modelProvider: "openai",
@@ -321,10 +319,10 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
             .toBe("visible");
     });
 
-    // BL-237（2026-11-04 登记，B 类待裁定）：会话读面 owner-only，名册读面却多人类感知。
+    // 会话读面 owner-only，名册读面却多人类感知。
     // `SessionController.get` / `MessageController.listMessages` 都先 `SessionService.requireCurrent`
     // （`SessionService:261`），按 `session.user_id = 调用者` 过滤 ⇒ 受邀参与者拿到
-    // 404 SESSION_NOT_FOUND；而 `SessionParticipantService.requireVisibleSession` 已允许
+    // 404 SESSION_NOT_FOUND；而 `SessionParticipantService.requireVisibleSession` 允许
     // owner/受邀 HUMAN/管理者读名册 ⇒「被 @ 到却看不到消息」。
     // 本项记录**期望行为**：读面加参与者分支后无需改断言即可转绿。
     test("R1-a2 受邀参与者应能读会话消息（BL-237：requireCurrent owner-only）", async ({
@@ -344,7 +342,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
         ).toBe(true);
     });
 
-    // PLAN-0668 D5：读面负向矩阵（与 R1-a2 同 describe，API 级）。实现已由 M1 的
+    // 读面负向矩阵（API 级）。实现由
     // SessionReadAccess.requireReadable 收敛；这里只钉"不可见一律 not-区分 404 / 未登录 401"。
     test("R1-a2n 非参与者/跨工作区/未登录均不可读消息（not-区分）", async ({ request }) => {
         // 1) 同 workspace 的 VIEWER 旁观者（不是 Session participant）
@@ -366,17 +364,17 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
         expect(unauthenticated.status(), "未登录消息读面").toBe(401);
         expect(await problemCode(unauthenticated), "未登录错误码").toBe("AUTHORIZATION_REQUIRED");
     });
-    // BL-238（2026-11-04 登记，B 类待裁定）：@ 人类参与者**永远叫不醒对方**。
-    // `WakeFanOutService.runSerial` → `WakeDispatchService.fire()` 用
+    // @ 人类参与者必须收到 notify（人=通知），不能走 wake 授权。
+    // `WakeFanOutService.runSerial` → `WakeDispatchService.fire()` 若用
     // `authorizeAsParticipant(session.getUserId(), …, 参与人 id)` 做唤醒授权，即拿**会话 owner
-    // 的身份**判断"能否以该参与者身份发言"；D23-08 对人类参与者的规则是"以别人身份发言 =
+    // 的身份**判断"能否以该参与者身份发言"；对人类的规则是"以别人身份发言 =
     // 冒充"⇒ 必然 `PARTICIPANT_CAP_DENIED`，`fire` 捕获后返回 refused，**`notifyHuman`
-    // （人=通知：`wake_dispatch` notify，读面上表现为派生未读 +1 —— V112 起没有 `mention_count`
-    // 列）根本走不到**。更糟的是捕获发生在
-    // `@Transactional` 外层方法里、内层事务已被标记 rollback-only，实测 CP 记
-    // `wake_handoff_dropped reason=UnexpectedRollbackException`（round
-    // `wake:mention:d87ba33c…`：recipients=1 started=0 deferred=0 dropped=1），整轮 fan-out
-    // 直接中断。BL-214（派生未读恒 0）是这条链的**症状**，不是独立缺陷。
+    // （`wake_dispatch` notify，读面上表现为派生未读 +1 —— 没有 `mention_count`
+    // 列）根本走不到**。且捕获发生在
+    // `@Transactional` 外层方法里、内层事务已被标记 rollback-only，CP 会记
+    // `wake_handoff_dropped reason=UnexpectedRollbackException`（
+    // `wake:mention:…`：recipients=1 started=0 deferred=0 dropped=1），整轮 fan-out
+    // 直接中断；派生未读恒 0 是这条链的**症状**。
     test("R1-b @ 对方：B 的提及游标累计（BL-238：wake 授权用 owner 身份 ⇒ 人类参与者恒 refused）", async ({
         request,
     }) => {
@@ -384,7 +382,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
         expect(before, "B 作为受邀参与者可读名册（view=true）").toBeGreaterThanOrEqual(0);
 
         // @ 按 displayName 解析（MentionParser：@ 后接参与者 echo displayName + 边界；
-        // PLAN-0684/D-183 起 echo displayName = 账号 username）。
+        // echo displayName = 账号 username）。
         const sent = await request.post(`${CP_URL}/api/v1/chat`, {
             headers: owner.headers,
             data: {
@@ -416,7 +414,7 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
         });
         expect(sent.status(), await sent.text()).toBe(202);
 
-        // 旁听语义（PLAN-0630 D30-14）：通知信号推进派生未读（`wake_dispatch` notify；V112 起无
+        // 旁听语义：通知信号推进派生未读（`wake_dispatch` notify；没有
         // `mention_count` 列），但不额外起 run。
         await expect
             .poll(() => memberMentionCount(request), {
@@ -456,13 +454,12 @@ test.describe("@host PLAN-0658 R1 多人类账户", () => {
         expect(await problemCode(outsiderParticipants)).toBe("WORKSPACE_FORBIDDEN");
     });
 
-    // BL-237 下游表现（同 R1-a2）：UI 的消息投影走 `GET /sessions/{id}/messages`，读面被
+    // 消息投影走 `GET /sessions/{id}/messages`，读面被
     // owner-only gate 挡住 ⇒ 受邀参与者登录后看不到会话内容（页签/输入框可能仍在）。
-    // 读面放开即转绿。
     test("R1-e B 登录后 UI 可见消息气泡（BL-237 下游：消息投影被 owner-only gate 挡住）", async ({
         page,
     }) => {
-        // 真实登录（BL-237 seed 修复）：假 storage seed 与真实登录不等价，会让本 spec 永远红。
+        // 真实登录：假 storage seed 与真实登录不等价，会让本 spec 永远红。
         await loginMemberInBrowser(page);
         await page.goto(workspaceSessionPath(owner.workspaceId, sessionId));
         await expect(page.getByTestId("chat-input"), "member composer mounts").toBeVisible({

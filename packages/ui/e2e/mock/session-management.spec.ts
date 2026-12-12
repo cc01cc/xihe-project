@@ -10,7 +10,7 @@ import { GLOBAL_MODULES } from "../../src/lib/globalModules";
  * The collapse control sits in the panel head, and the only other re-open control
  * (`mobile-sidebar-toggle`) renders for `isMobile` only.
  *
- * PLAN-0762 T2.1（`f97bdf039`，2026-11-11）之后机制又变了一次：全局 56px 条上移到 `App.vue`
+ * 全局 56px 条在 `App.vue`
  * 的 `GlobalRail`，工作区面板折叠时不再以 0 宽留在 DOM，而是**改渲染**折叠条
  * `sidebar-collapsed-strip`（`Sidebar.vue:155-170`，`v-if`；面板走 `v-else` 不进 DOM），
  * 重开控件 = 同一条上的 `sidebar-expand`。自动让位（`forceCollapsed`）不渲染该条 ——
@@ -81,7 +81,7 @@ async function boxWidth(locator: ReturnType<Page["getByTestId"]>): Promise<numbe
  *
  * 为什么是「连续两次采样相同」而不是固定等待一段时长：
  *   ① 固定等待把**过渡时长的具体值**写进测试（300 ms 只是当前实现），实现改成 150/500 ms 就假红或假绿；
- *      「连续两次相同」只假设「布局稳定后不再变化」，与时长无关 —— 与 D-889 同一条逻辑（写性质，不写结果值）。
+ * 「连续两次相同」只假设「布局稳定后不再变化」，与时长无关 —— 写性质，不写结果值。
  *   ② 过渡可能被中途打断或重定向（连续点折叠/展开），固定等待会在被打断时提前返回一个不稳定的值；
  *      轮询式判据在下一次采样发现变化会继续等。
  *   ③ 代价（写清楚才不会误用）：若两次采样恰好落在过渡的平缓段，会提前返回一次 —— 所以它只用来取**基准**，
@@ -104,7 +104,7 @@ async function settledWidth(locator: ReturnType<Page["getByTestId"]>): Promise<n
 }
 
 async function collapseThenReopenFromCollapsedStrip(page: Page): Promise<void> {
-    // `aside` alone is ambiguous: the workspace dock (`workspace-aux-panel`, PLAN-0582) is an
+    // `aside` alone is ambiguous: the workspace dock (`workspace-aux-panel`) is an
     // <aside> too, so the shell's navigation panel must be addressed by its stable testid.
     const sidebar = page.getByTestId("sidebar"),
         panel = page.getByTestId("sidebar-panel");
@@ -119,11 +119,11 @@ async function collapseThenReopenFromCollapsedStrip(page: Page): Promise<void> {
     // The collapse control lives in the panel head (S2 ruling #1).
     await page.getByTestId("sidebar-collapse").click();
 
-    // 折叠态（PLAN-0762 T2.1）：面板不再以 0 宽留在 DOM —— `Sidebar.vue` 改渲染 56px 折叠条
+    // 折叠态：面板不以 0 宽留在 DOM —— `Sidebar.vue` 渲染 56px 折叠条
     // （`sidebar-collapsed-strip`，`v-if`；面板走 `v-else` 不进 DOM）。所以判据从旧实现的
     // 「aria-hidden/inert + 残宽≈0」改成「面板不可见 + 折叠条可见 + 折叠条比展开态窄」。
     // 仍不写死 56：宽度由壳层 splitter 的 `collapsedSize` 决定，写死就是把下一次布局调整变成
-    // 假红（同 D-889 的写法：写性质，不写结果值）。
+    // 假红（写性质，不写结果值）。
     const strip = page.getByTestId("sidebar-collapsed-strip");
     await expect(strip).toBeVisible();
     await expect(panel).toBeHidden(); // 对「元素不在 DOM」同样成立
@@ -161,7 +161,7 @@ async function collapseThenReopenFromCollapsedStrip(page: Page): Promise<void> {
 }
 
 /**
- * D-933（用户 2026-11-11 裁定）：全局条上的 admin 入口**直接移除、不设替代入口** ——
+ * 全局条上的 admin 入口**不存在、也没有替代入口** ——
  * `config-locks`/`roles` 归设置区安全组（导航按能力过滤）。所以这条断言的是「不存在」，
  * 不是「换个元素继续找入口」：谁把 `NavRail`（或等价 admin 独立入口）挂回来，这里必红。
  *
@@ -175,15 +175,15 @@ async function expectNoAdminEntryOnGlobalRail(page: Page): Promise<void> {
     // 旧 NavRail 的两个 testid 整体不得再出现在页面上（组件本体仍在树里，但产品零挂载）。
     await expect(page.getByTestId("nav-rail")).toHaveCount(0);
     await expect(page.getByTestId("nav-rail-admin")).toHaveCount(0);
-    // 模块入口**按 SSOT 派生的条数**校验，不写死数字（task-141，2026-11-15）。
-    // 旧写法写死「三个模块」：`dc3603db6`（PLAN-0773 M3 / task-240，组织成员页；Lead 裁 (a)：
-    // 实例级面进全局模块）把 `GLOBAL_MODULES` 加成了四个（workbench / org-members / resources / settings，
-    // 见 `src/lib/globalModules.ts:27` 的 id 联合与 `:113` 起的模块表）；`task-11`（`D-1220` ③ 回退）
-    // 再加第五个 `scheduled-tasks`（末位）⇒ 现在是五个。那条写死的期望自 task-240 起就过期；
-    // `resources-ia.spec.ts:39` 的计数也已按 SSOT 派生（`GLOBAL_MODULES.length`），两条互相矛盾本身
+    // 模块入口**按 SSOT 派生的条数**校验，不写死数字。
+    // 写死数字会过期：模块表由 `GLOBAL_MODULES` 给出（组织成员页等实例级面都在表里），
+    // 当前条目 = workbench / org-members / resources / settings / scheduled-tasks，
+    // 见 `src/lib/globalModules.ts:27` 的 id 联合与 `:113` 起的模块表。
+    // 所以判据只比集合，不比「恰好 N 个」；
+    // `resources-ia.spec.ts:39` 的计数同样按 SSOT 派生（`GLOBAL_MODULES.length`），两条互相矛盾本身
     // 就说明写死数字会被产品演进甩下。
     // 本条意图是「全局条只有表里的模块 + 旧 NavRail admin 入口不再出现」，不是「恰好 N 个」——
-    // 所以两侧对撞：落点从 DOM 取、期望集从 SSOT 取（`D-1137` 锚独立基准）。
+    // 所以两侧对撞：落点从 DOM 取、期望集从 SSOT 取（锚独立基准）。
     for (const module of GLOBAL_MODULES) {
         await expect(page.getByTestId("global-rail-module-" + module.id)).toHaveCount(1);
     }
@@ -240,7 +240,7 @@ test.describe("Session Management", () => {
         await expect(page.locator('[data-testid="session-item"]')).toHaveCount(3, {
             timeout: EXPECT_TIMEOUT_MS,
         });
-        // task-1432 B：工作区分组内按最近更新排序，旧「今天/昨天/更早」时间桶已取消。
+        // 工作区分组内按最近更新排序，没有「今天/昨天/更早」时间桶。
         for (const retired of ["今天", "昨天", "更早"]) {
             await expect(
                 page.getByTestId("sidebar-panel").getByText(retired, { exact: true }),

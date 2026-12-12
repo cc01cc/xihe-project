@@ -13,7 +13,7 @@ test.describe("Session switch between chat and workspace", () => {
         // 下面要断言「两个 workspace 的事件流都被请求过」（`page.on("request")`），
         // 而默认的 in-page 长连接桩不走网络层 ⇒ 显式退回网络层桩形态。
         await setupMockAuth(page, { workspaceEvents: "off" });
-        // task-352（`D-1206`）后左栏是「工作区分组 + 会话项」：会话行只在分组里渲染，
+        // 左栏是「工作区分组 + 会话项」：会话行只在分组里渲染，
         // 分组清单来自 `GET /api/v1/workspaces`。本 spec 原先只桩 sessions ⇒ 分组落到
         // 「加载失败」态、`session-item` 整块不渲染（实测红在「navigation panel session tree
         // switches session」）。这里补两个工作区的列表桩（数组形态）。
@@ -107,7 +107,7 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // PLAN-0582 S1: the toolbar <select> is gone; the navigation panel is the
+        // The toolbar <select> is gone; the navigation panel is the
         // single session switcher.
         await expect(page.locator('[data-testid="sidebar"] select')).toHaveCount(0);
         await page
@@ -166,7 +166,7 @@ test.describe("Session switch between chat and workspace", () => {
             },
         });
 
-        // 本用例需要**两个真实工作区**，而共享夹具的 `KNOWN_WORKSPACE_IDS`（`D-1178`）刻意
+        // 本用例需要**两个真实工作区**，而共享夹具的 `KNOWN_WORKSPACE_IDS` 刻意
         // 不含 `22222222-2222-4222-8222-222222222222` —— 那份名单是为了让「访问不存在的工作区应当 404」可验，不能为
         // 本用例放宽（放宽等于把别处的负例洗掉）。所以这里在 spec 内单独回 22222222-2222-4222-8222-222222222222 的详情。
         // 不补这条的实测后果：`GET /api/v1/workspaces/22222222-2222-4222-8222-222222222222` 404 ⇒ WorkspaceView 判定
@@ -270,7 +270,7 @@ test.describe("Session switch between chat and workspace", () => {
         await firstHistory;
         const input = page.locator('[data-testid="chat-input"]');
         await input.fill("start a long run");
-        // task-1870 之后的发送按钮可访问名是「发送消息」；稳定锚点是 testid，不再绑 aria-label。
+        // 发送按钮可访问名是「发送消息」；稳定锚点是 testid，不绑 aria-label。
         await page.getByTestId("chat-send-button").click();
         await expect(page.getByText("start a long run")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,

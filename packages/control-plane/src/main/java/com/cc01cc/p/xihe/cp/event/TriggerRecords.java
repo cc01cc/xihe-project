@@ -34,7 +34,7 @@ public final class TriggerRecords {
     }
 
     /**
-     * D-1980: the causal context carried by an automation-created run/job.
+     * The causal context carried by an automation-created run/job.
      * {@code automationDepth} is the depth of the object itself (root event = 1).
      */
     public record Origin(UUID rootEventId, UUID causationEventId, int automationDepth) {

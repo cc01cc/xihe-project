@@ -11,9 +11,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0622 M1.4 (K2): the pure agent-principal credential decision.
+ * The pure agent-principal credential decision.
  *
- * <p>task-1659: an agent cap authorizes only an exact {@code credential:<uuid>} atom. A wildcard,
+ * <p>An agent cap authorizes only an exact {@code credential:<uuid>} atom. A wildcard,
  * a bare {@code *}, a malformed resource or a missing atom answers false so the caller fails
  * closed; the wildcard remains valid only as a human/admin ceiling.</p>
  */

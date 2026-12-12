@@ -18,7 +18,7 @@ import java.util.UUID;
  * so evaluation can filter by request scope without re-reading the bindings.</p>
  *
  * <p>{@code scope_id} references {@code workspaces(id) ON DELETE CASCADE}: a deleted workspace
- * must not leave a dangling binding. Instance bindings keep {@code scope_id} NULL (V87
+ * must not leave a dangling binding. Instance bindings keep {@code scope_id} NULL (the
  * {@code ck_grant_preset_bindings_scope}).</p>
  */
 @Entity
@@ -48,7 +48,7 @@ public class GrantPresetBinding { // OK: JPA @Entity — the no-arg constructor 
     private UUID grantedBy;
 
     /**
-     * Lead ruling 2026-11-05 (<b>ROLE_BINDING_IMMUTABLE semantics</b>): {@code true} only for a
+     * <b>ROLE_BINDING_IMMUTABLE semantics</b>: {@code true} only for a
      * binding created by the seeding/default-granting paths (migrations, or the default role written
      * at agent-principal creation / workspace binding). Immutability is about <em>"this row is a
      * default, not something the user chose"</em>, <b>not</b> about {@code roles.is_system}: a user

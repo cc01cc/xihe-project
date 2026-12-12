@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { seedUserGrant } from "./helpers/user-grants";
 import {
@@ -36,7 +36,7 @@ async function createBoundAgent(
         { actionClass: "delete", resource: "*" },
         { actionClass: "write", resource: "*" },
     ]);
-    // task-1914 / D-2013: templates live in `agent_templates`; the retired agent-config keys
+    // Templates live in `agent_templates`; the agent-config keys
     // answer 410. The preset comes from an isolated-DB seed because CP has no preset write face.
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -50,7 +50,7 @@ async function createBoundAgent(
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
-        // V280 不把模板的 modelIntent 写进主体默认模型（`PrincipalCreationSupport` 只认
+        // 模板的 modelIntent 不写进主体默认模型（`PrincipalCreationSupport` 只认
         // create 请求上的 defaultModelProvider/Name）；缺了它 composer 的 provider 绑定门会
         // 拒绝「发送给 Agent」并提示"缺少可解析的默认模型"。
         data: {
@@ -74,7 +74,7 @@ async function createBoundAgent(
         headers,
     });
     expect(agentsResponse.status(), await agentsResponse.text()).toBe(200);
-    // PLAN-0622 M1.2 冻结信封：GET /workspaces/{id}/agents 返回 `{agents:[…]}`（AgentPrincipalController
+    // 冻结信封：GET /workspaces/{id}/agents 返回 `{agents:[…]}`（AgentPrincipalController
     // 的 /agents 面），不再是裸数组；按信封取列表再比对。
     const agentsBody = (await agentsResponse.json()) as { agents: Array<{ principalId: string }> };
     expect(agentsBody.agents.map((agent) => agent.principalId)).toContain(principalId);
@@ -96,7 +96,7 @@ async function submitChat(page: Page, prompt: string): Promise<string> {
 }
 
 // Single serial test on purpose: the Agent keeps a process-level MCP workspace
-// binding (PLAN-262 boundary), so the approve → reject → persistence flow must
+// binding, so the approve → reject → persistence flow must
 // share one registered user/workspace and one browser session. Retries create
 // a fresh workspace via the in-test register and cannot reuse the same Agent.
 test("@host Chat approval — approve, reject and persistence in one flow", async ({
@@ -116,15 +116,15 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
     const auth = await reg.json(),
         authToken: string = auth.accessToken,
         wsId = await ensureWorkspace(request, auth.accessToken);
-    // PLAN-0670 M2d（与 bl328 同一决定性修复）：UI「创建 agent 会话」要求该用户已有 READY 的
+    // UI「创建 agent 会话」要求该用户已有 READY 的
     // provider 连接 + user 层 llm profile；缺了会在 `POST /workspaces/{id}/sessions` 报
     // `No usable provider connection matches the profile`，chat-input 永远不出现。
     await ensureFakeUserProvider(request, { accessToken: authToken, workspaceId: wsId });
     const authHeaders = {
         Authorization: `Bearer ${authToken}`,
         "Content-Type": "application/json",
-        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
-        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再有 409 上下文前置。
+        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
+        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403）。
         "X-Workspace-Id": wsId,
     };
 
@@ -142,7 +142,7 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
         actionClass: "delete",
     });
 
-    // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
+    // single-binding Agent — rebind before the workspace-tool chat.
     await ensureAgentWorkspaceBinding(wsId);
     await waitForControlPlaneAgentReady(request, authHeaders);
 
@@ -156,16 +156,16 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
         name: "Default Workspace",
     });
 
-    // task-34 / task-1655: the workspace container is `/workbench/:id`; `/workspace` is only the
-    // legacy module entry (it redirects to the picker) and `/workspace/:id` is a 404.
+    // The workspace container is `/workbench/:id`; `/workspace` is the
+    // picker entry (it redirects) and `/workspace/:id` is a 404.
     await page.goto("/workbench/" + wsId, { waitUntil: "load" });
-    // task-1564 / D-1963: the workspace overview no longer renders `workspace-create-session`
+    // The workspace overview does not render `workspace-create-session`
     // (that id only exists in a `session-empty` surface). The shipped create entry is the
     // sidebar/toolbar "new chat" + agent picker, which `openAgentSessionSelector` drives.
     await openAgentSessionSelector(page);
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
-    // BL-547（task-175）：reka Select —— native index 选择改为点第一项。
+    // reka Select —— native index 选择改为点第一项。
     await chooseFirstRekaOption(page, agentSelect);
     await page.getByTestId("workspace-create-agent-session").click();
     const textarea = page.locator("textarea");
@@ -180,7 +180,7 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
     await expect(modal.locator("text=delete file")).toBeVisible();
     await expect(modal.locator("text=README.md")).toBeVisible();
     await expectPlatformScreenshot(page, "approval-real-modal.png", {
-        // task-365 F：工具栏「当前智能体」chip 已删（D-1167 ④），mask 里那项一并移除，
+        // 工具栏没有「当前智能体」chip，mask 里也没有那一项，
         // 否则 getByTestId 找不到元素会让快照本身失败。
         mask: [page.locator("time")],
     });

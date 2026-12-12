@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-349 回退护栏 / 冻结冒烟闸门（`@host`）。
+ * 回退护栏 / 冻结冒烟闸门（`@host`）。
  *
  * 为什么存在：2026-11-06 冻结 #1 曾因 `V129__bl345_memory_write_self_atom.sql` 把
  * `MEMORY_WRITE_SELF` 加进**默认 workspace 角色**而整轮不通过 —— 任何"用默认角色绑定 agent
@@ -22,7 +22,7 @@
  *   2. `PUT /api/v1/workspaces/{ws}/agents/{pid}`（body 只有 `permissions:[{read,*}]`）⇒ **200**；
  *   3. 该主体的 materialized grants **不含 `MEMORY_WRITE_SELF`**（且非空，避免空集误绿）。
  *
- * BL-349 回退症状：第 2 步返回 403 `ROLE_NOT_GRANTABLE`，detail 含
+ * 回退症状：第 2 步返回 403 `ROLE_NOT_GRANTABLE`，detail 含
  * "default workspace role carries an atom that cannot be granted to an agent: MEMORY_WRITE_SELF"。
  */
 import { execFileSync } from "node:child_process";
@@ -60,7 +60,7 @@ test("@host BL-349 冒烟闸门：建主体 + 绑定必须 200，且默认角色
     const name = `AgentBl349Guard${nonce}`; // 字母开头、纯字母数字（v29 名称规则）
 
     // 步骤 1+2：helper 内部先 POST（带 X-Workspace-Id）再 PUT 绑定，并对 201/200 各自断言。
-    // 若 BL-349 回退，这里会以 403 ROLE_NOT_GRANTABLE 抛出；包一层把"回退症状"写进失败信息，
+    // 若回退，这里会以 403 ROLE_NOT_GRANTABLE 抛出；包一层把"回退症状"写进失败信息，
     // 让冻结核对的人不用再翻历史记录就知道该看什么。
     let principalId: string;
     try {
@@ -80,7 +80,7 @@ test("@host BL-349 冒烟闸门：建主体 + 绑定必须 200，且默认角色
     expect(principalId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
 
     // 步骤 3：绑定后的 materialized grants 必须非空（证明角色确实被 materialize），
-    // 且**不得**包含 `MEMORY_WRITE_SELF`（BL-349 的正题：该原子不可授予 agent 主体）。
+    // 且**不得**包含 `MEMORY_WRITE_SELF`（该原子不可授予 agent 主体）。
     const grantText = queryIsolatedPostgres(
         `SELECT COALESCE(string_agg(permissions::text, ' | ' ORDER BY permissions::text), '') ` +
             `FROM grants WHERE subject_type = 'agent_principal' AND subject_id = '${principalId}'::uuid`,

@@ -1,7 +1,7 @@
 import { ref, type Ref } from "vue";
 
 /**
- * PLAN-0626 follow-up (dock resize "one frame behind"): a pointer drag must not go
+ * Dock resize "one frame behind" fix: a pointer drag must not go
  * through Vue's reactive graph. Writing the width imperatively keeps the panel glued
  * to the pointer, while the store (and therefore persistence) is only touched once,
  * on pointer release.

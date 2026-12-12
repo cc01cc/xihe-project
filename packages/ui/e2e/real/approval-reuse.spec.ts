@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0337 T1.3 / V5 —— 审批疲劳消除（grant 复用）与 `auto` 免批的常驻 host 回归。
+ * 审批疲劳消除（grant 复用）与 `auto` 免批的常驻 host 回归。
  *
  * 前置条件（缺一不可）：
  *  1. 栈必须用 `--llm-mode=write_file` 启动，例如
@@ -23,7 +23,7 @@
  *  - 审批行数：隔离 PostgreSQL `approval_requests`（durable），按各组专属写路径**字面**匹配
  *    （`position(...)`，不用 `LIKE` 以免 `_` 当通配符误匹配）；
  *  - 复用命中：CP 审计 JSONL 的 `action=grant_reused`；
- *  - 闸门来源：durable `approval_requests.origin='cp_gate'`（V25；不再依赖日志文本匹配）。
+ *  - 闸门来源：durable `approval_requests.origin='cp_gate'`（不依赖日志文本匹配）。
  *
  * 三组写路径与内容互不相同（避免跨组命中同一 grant），组内逐字节相同（命中同一 arguments_hash）。
  * 组 B/C 在未修复代码下会多弹审批卡：用例**始终**点击档位按钮释放 run（避免前一组把会话卡在
@@ -57,7 +57,7 @@ const AUDIT_LOG = path.join(HOST_ROOT, "logs", "audit.log");
 const TERMINAL_RUN_STATES = /^(succeeded|failed|partial|ambiguous|cancelled)$/;
 const TERMINAL_CHAT_RUN_STATES = /^(succeeded|failed|partial|cancelled|ambiguous)$/;
 
-// 单会话单 workspace：Agent 每进程只绑定一个 workspace（PLAN-262 边界），retry 会重新注册
+// 单会话单 workspace：Agent 每进程只绑定一个 workspace，retry 会重新注册
 // 新 workspace 而旧 Agent 无法复用，因此本文件关闭重试。
 test.describe.configure({ retries: 0 });
 
@@ -140,7 +140,7 @@ const countAction = (actions: string[], action: string): number =>
     actions.filter((entry) => entry === action).length;
 
 /**
- * 按 durable 来源统计审批行（V25 `approval_requests.origin`）。
+ * 按 durable 来源统计审批行（`approval_requests.origin`）。
  * 这是审计/Audit 2 B1 建议的收口口径：不再依赖 `audit.log`/`cp.log` 的文本匹配，
  * 直接查库区分「CP 闸门判定创建」与「Agent 中继（模型显式提问）创建」。
  */
@@ -213,7 +213,7 @@ async function sendMarkerTurn(
 
     const marker = `XIHE-E2E-WRITE ${turn.path} ${turn.content}`;
     let runId = "";
-    // SSE 尚未 hydrate 时点击不会 POST（PLAN-294 M1）：无 sleep 地有限重试直到观测到 chat POST。
+    // SSE 尚未 hydrate 时点击不会 POST：无 sleep 地有限重试直到观测到 chat POST。
     for (let attempt = 0; attempt < 3 && !runId; attempt += 1) {
         const posted = page.waitForResponse(
             (response) =>
@@ -296,7 +296,7 @@ test("@host 审批复用护栏：once 对照组 3/3、session 复用 1 行 + gra
 
     await test.step("准备：注册单 workspace + 单会话（Agent 单 workspace 绑定）", async () => {
         ctx = await registerJourneyUser(request, "ApprovalReuseGuard");
-        // PLAN-0369: single-binding Agent — rebind before the workspace chats.
+        // single-binding Agent — rebind before the workspace chats.
         await ensureAgentWorkspaceBinding(ctx.workspaceId);
         const created = await request.post(`${CP_URL}/api/v1/sessions`, {
             headers: ctx.headers,
@@ -429,7 +429,7 @@ test("@host 审批复用护栏：once 对照组 3/3、session 复用 1 行 + gra
         .toBe(CONTENT_C);
 
     // 来源：审批行必须由 CP 闸门判定产生，而不是 Agent 中继（模型显式提问）。
-    // V25 起 `approval_requests.origin` 是唯一权威口径（此前两条创建路径在 durable 行上同构，
+    // `approval_requests.origin` 是唯一权威口径（两条创建路径在 durable 行上同构，
     // 只能翻 audit.log/cp.log 文本猜，见 Audit 2 B1）。
     // 精确值而非 >0：A 组 3 次 + B 组首轮 1 次 = 恰好 4；阈值过松会放过"混合回归"。
     const gateOwnedRows = approvalRowCountByOrigin(sessionId, "cp_gate");

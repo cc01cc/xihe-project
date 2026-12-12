@@ -1,15 +1,15 @@
 /*
- * PLAN-0762/task-48 M2 —— shadcn-vue base color = zinc.
+ * shadcn-vue base color = zinc.
  *
  * 取值来源：https://www.shadcn-vue.com/r/colors/zinc.json 的 cssVarsV4（light/dark 各 32 键），
- * **原样照抄，不调色**（用户 2026-11-11 裁定）。与 https://ui.shadcn.com/r/colors/zinc.json 交叉一致。
+ * **原样照抄，不调色**。与 https://ui.shadcn.com/r/colors/zinc.json 交叉一致。
  * 唯一例外是 --ring / --sidebar-ring（见文件内注释与 evidence/2026-11-11-color-shadcn-unify/m2-impl.md）。
  *
  * 灯的判定：明暗仍由 `useTheme` 的 `xihe-theme` 控制（<html class="dark">），本文件只换色板。
  */
 html[data-xh-color="zinc"] {
     /*
-     * 偏离官方值（用户 2026-11-11 裁定）：官方 --ring = oklch(0.708 0 0) 对 --background 实测
+     * 偏离官方值：官方 --ring = oklch(0.708 0 0) 对 --background 实测
      * 2.58–2.63:1（Chromium 栅格化 + WCAG 公式，5 个 base 同量级）< WCAG 2.2 SC 1.4.11/2.4.11
      * 要求的 3:1 ⇒ 这里改用 --primary（浅色 ≈17:1、深色 ≈15:1）。这是**唯一**偏离官方色值之处，
      * 其余 30 个键一律照抄 shadcn-vue registry 的 cssVarsV4。改回官方只需把下面两行换成官方值。
@@ -28,18 +28,18 @@ html[data-xh-color="zinc"] {
     --muted-foreground: oklch(0.552 0.016 285.938);
     --accent: oklch(0.967 0.001 286.375);
     --accent-foreground: oklch(0.21 0.006 285.885);
-    /* task-89：shadcn 官方值 0.577 落本仓浅底只有 4.38:1（<4.5）。
+    /* shadcn 官方值 0.577 落本仓浅底只有 4.38:1（<4.5）。
        按 WCAG 2.2 SC 1.4.3 正文 4.5 复算后取 0.55 ⇒ 对 --background 4.73、对 --muted 更高。
        只解 L、不动 C/H：色相仍是同一支红，观感差异在一档以内。
-       读数与复算：一个 token 只有「换视觉」才达标时就该先审用法（D 号见 task-89 回执）。 */
+       读数与复算：一个 token 只有「换视觉」才达标时就该先审用法。 */
     --destructive: oklch(0.55 0.245 27.325);
     --border: oklch(0.92 0.004 286.32);
-    /* task-310（2026-11-13）：`--input` = 可交互控件的边界，按 WCAG 1.4.11 需 ≥3:1。
+    /* `--input` = 可交互控件的边界，按 WCAG 1.4.11 需 ≥3:1。
        判据底面取【最差的那个】（`--muted`）而不是 `--background` —— 只按浅底算会偏乐观
        （旧值 0.66 对 #fff 报 3.11，对真底 oklch(0.97) 只有 2.85、对 `--muted` 2.54）。
        新值对 5 个底面的最差 = 3.135。`--border` 保持不动：装饰线不受 1.4.11 约束，
-       一起提等于把全站描边统一加重 = 换风格、收益 0（Lead 2026-11-13 裁定）。
-       读数与复算脚本：internal/A03-xihe/evidence/2026-11-13-config-domain-selects/README.md §9 */
+       一起提等于把全站描边统一加重 = 换风格、收益 0。
+       读数与复算脚本见运维记录。 */
     --input: oklch(0.633 0.004 286.32);
     --ring: var(--primary);
     --chart-1: oklch(0.646 0.222 41.116);
@@ -75,7 +75,7 @@ html[data-xh-color="zinc"].dark {
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
-    /* task-310：同上判据（5 个底面最差 = 3.141）。此处 C=0 是【纯灰】，不是漏了调色板色相：
+    /* 同上判据（5 个底面最差 = 3.141）。此处 C=0 是【纯灰】，不是漏了调色板色相：
        规则 = 取本调色板 `--border` 的 C/H、只解 L，而暗色 `--border` 是 oklch(1 0 0 / 10%) 本身无彩度
        ⇒ C=0 是这条规则的正确输出；亮色带色相，是因为亮色 `--border` 本身带色相。
        要改这里之前先读证据包，别当 bug 顺手修。 */

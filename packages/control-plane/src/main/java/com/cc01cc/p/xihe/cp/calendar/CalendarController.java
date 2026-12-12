@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1650: the global calendar read/write face plus the masked workspace busy projection.
+ * The global calendar read/write face plus the masked workspace busy projection.
  *
  * <p>Calendar is a global module ({@code /calendar}); {@code workspaceId} is an optional body or
  * query filter, never a second calendar route. The page itself is wired by Lead, not here.</p>
@@ -61,7 +61,7 @@ public class CalendarController {
     }
 
     /**
-     * task-2001: the single-event body face. A list/range request never returns another
+     * The single-event body face. A list/range request never returns another
      * subject's body; this endpoint is where the four-tier disclosure decision and its one
      * audit/notice are applied.
      */

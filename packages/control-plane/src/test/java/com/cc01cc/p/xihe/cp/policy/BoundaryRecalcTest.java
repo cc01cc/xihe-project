@@ -297,8 +297,8 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
         grant.setId(UUID.randomUUID());
         grant.setSubjectType(GrantPrincipalPathResolver.AGENT_PRINCIPAL);
         grant.setSubjectId(subjectId);
-        // Mocked fixture only (the repository is a mock here, no DB CHECK): keep the legacy
-        // 'default' source so the unit path under test is the one that reads it.
+        // Mocked fixture only (the repository is a mock here, no DB CHECK): use the 'default'
+        // source so the unit path under test is the one that reads it.
         grant.setSource("default");
         grant.setPermissions(permissions);
         return grant;

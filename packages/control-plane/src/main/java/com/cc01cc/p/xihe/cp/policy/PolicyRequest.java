@@ -8,7 +8,7 @@ import java.util.Objects;
  *
  * <p>{@code actionClasses} carries every domain the call touches (e.g. a move touches delete and
  * write); multi-domain verdicts combine as "any DENY wins, else any ASK, else ALLOW"
- * (spec §4.2 step 3).</p>
+ * (the combining rule of the request contract).</p>
  */
 public record PolicyRequest(
         String tool,

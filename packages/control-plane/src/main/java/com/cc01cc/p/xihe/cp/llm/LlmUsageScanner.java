@@ -13,8 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
 /**
- * Extracts provider usage from the raw response while the bytes are relayed byte-for-byte
- * (task-1201). Never mutates or re-serializes the body.
+ * Extracts provider usage from the raw response while the bytes are relayed byte-for-byte;
+ * it never mutates or re-serializes the body.
  *
  * <p>The three wire families carry usage under different keys. Mapping mirrors the Agent's
  * {@code _reported(...)} tables in {@code llm/api_sender.py} so CP self-scanning and the Agent's
@@ -28,7 +28,7 @@ import java.util.Objects;
  *       {@code input_tokens_details.cached_tokens};</li>
  *   <li>{@code dashscope-multimodal-embedding}: {@code input_tokens}/{@code output_tokens}.</li>
  *   <li>{@code openai-embeddings}: {@code prompt_tokens} only — an embedding call has no
- *       completion side, so {@code output_tokens} stays null rather than 0 (task-1252).</li>
+ * completion side, so {@code output_tokens} stays null rather than 0.</li>
  * </ul>
  */
 public final class LlmUsageScanner {

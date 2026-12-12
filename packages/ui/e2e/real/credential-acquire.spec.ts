@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0497 T2.2 —— acquire_credential 真实链路（CP + Agent 进程）。
+ * acquire_credential 真实链路（CP + Agent 进程）。
  *
  * 前置条件（缺一不可）：
  *  1. 栈必须以 `--llm-mode=credential_acquire` 启动，例如
@@ -10,7 +10,7 @@
  *  2. 必须是隔离栈（`XIHE_E2E_PG_CONTAINER` 等由 scripts/e2e-host.mjs 注入）：durable
  *     明文扫描直接查该轮隔离库；非隔离栈整体 skip，绝不误查 dev 库。
  *
- * 断言口径（V2/V5 的真实进程半）：
+ * 断言口径（真实进程半）：
  *  - 闭环：manual ask 配置下工具调用挂起 → UI 审批 → 交付 → 运行以 "Acquired." 成功收尾；
  *  - 明文只进 Agent 进程内存：UI 页面、messages projection、隔离库所有 durable 表
  *    （messages / approval_requests / mcp_invocations / credential_leases /
@@ -41,7 +41,7 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 
 // Single serial test: the Agent keeps one process-level MCP workspace binding
-// (PLAN-262), so register + approve must share one workspace/browser session.
+// , so register + approve must share one workspace/browser session.
 test.describe.configure({ mode: "serial", retries: 0 });
 
 // The durable plaintext scan needs the isolated PostgreSQL fixture; the dev DB
@@ -91,7 +91,7 @@ async function provisionCredentialAgent(
         actionClass: "credential_use",
         resource: `credential:${credentialId}`,
     };
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -153,7 +153,7 @@ function tablesLeakingSecret(secret: string): string[] {
         "audit_logs",
         "chat_runs",
         // Wave review: tool.result 的 durable 落点（context_events.payload）与其投影
-        // 是交付链路的直接落库面，必须纳入 V2 明文扫描。
+        // 是交付链路的直接落库面，必须纳入明文扫描。
         "context_events",
         "context_projections",
     ];
@@ -198,8 +198,8 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
     const authHeaders = {
         Authorization: `Bearer ${authToken}`,
         "Content-Type": "application/json",
-        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
-        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再有 409 上下文前置。
+        // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
+        // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403）。
         "X-Workspace-Id": wsId,
     };
 
@@ -240,7 +240,7 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
         credentialId,
     });
 
-    // V5: manual ask on the credential_use action class parks the tool call.
+    // manual ask on the credential_use action class parks the tool call.
     const policyResponse = await request.put(
         `${CP_URL}/api/v1/workspaces/${wsId}/config/approval-policy`,
         {
@@ -250,7 +250,7 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
     );
     expect(policyResponse.status(), await policyResponse.text()).toBe(200);
 
-    // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
+    // single-binding Agent — rebind before the workspace-tool chat.
     await ensureAgentWorkspaceBinding(wsId);
     await waitForControlPlaneAgentReady(request, {
         Authorization: `Bearer ${authToken}`,

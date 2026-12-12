@@ -8,7 +8,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.UUID;
 
 /**
- * task-1912: the production producer of the three assembled guard facts.
+ * The production producer of the three assembled guard facts.
  *
  * <p>Before this class, {@code run.context.assembled}, {@code tool.surface.assembled} and
  * {@code skill.surface.assembled} existed only as catalog values: templates could subscribe to

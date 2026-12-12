@@ -1,5 +1,5 @@
 /**
- * task-139 判据 ②：**未处理异常真的走通了遥测通道**（行为证据，不是 `git grep`）。
+ * 判据 ②：**未处理异常真的走通了遥测通道**（行为证据，不是 `git grep`）。
  *
  * <p>为什么这条必须存在：`installGlobalErrorTelemetry()`（`src/lib/logger.ts:523`）挂 `error` +
  * `unhandledrejection` 产出 `ui.unhandled_error` / `ui.unhandled_rejection`；接线点在
@@ -13,7 +13,7 @@
  * 才能同时覆盖 recordEvent → batch → flush → POST 三段。</p>
  *
  * <p>**边界（写在这里，免得下一个人以为漏检）**：
- * ① 只验形状与连通性，不验上报量/去重/会话上限 —— 那些是 `task-148`，本卡不碰（卡面边界 ③）；
+ * ① 只验形状与连通性，不验上报量/去重/会话上限 —— 那些不在本条范围内；
  * ② `errorCode` 是**闭集**（`STRUCTURED_ERROR_CODES = TypeError|ReferenceError|RangeError|SyntaxError`，
  *    其余归一成 `UnknownError`）⇒ 用例必须用闭集内的错误类型，否则断言会落成 `UnknownError` 而看不出原因；
  * ③ 只记录错误**名**，不记录 message/stack（`logger.ts:519-522` 的隐私口径）⇒ 「首因」只能断到名字这一级，
@@ -31,7 +31,7 @@ interface TelemetryBatch {
     entries?: Array<Record<string, unknown>>;
 }
 
-/** 触发用的错误文案前缀：让「预期内的未捕获错误」在 BL-318 门禁里**精确放行**（不是整体跳过）。 */
+/**触发用的错误文案前缀：让「预期内的未捕获错误」在页面失败门禁里**精确放行**（不是整体跳过）。 */
 const PROBE_TOKEN = "task139-probe";
 
 test.use({

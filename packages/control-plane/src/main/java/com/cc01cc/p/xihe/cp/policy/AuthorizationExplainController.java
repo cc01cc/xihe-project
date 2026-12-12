@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The read-only "why was this allowed / denied?" endpoint.
+ * The read-only "why is this allowed or denied?" endpoint.
  *
  * <p>{@code POST /api/v1/authorization/explain} answers one question about <b>the caller themselves</b>:
  * given an action class and a resource, would my grants authorize it, and if not, at which level and
@@ -89,7 +89,7 @@ public class AuthorizationExplainController {
 
     /**
      * The wire shape. {@code missingAtom} is the deepest miss (null when allowed); {@code missingLevels}
-     * keeps every miss so a caller can see that several levels were missing at once. Row identities are
+     * keeps every miss so a caller can see that several levels are missing at once. Row identities are
      * the caller's own grants — nothing about another subject can reach this map, because nothing about
      * another subject is read.
      */
@@ -112,8 +112,8 @@ public class AuthorizationExplainController {
             row.put("resource", match.resource());
             row.put("grantId", match.grantId());
             row.put("grantSource", match.grantSource());
-            // An `assigned` row cites the read-only template its atom was
-            // imported from — provenance for display and compare/realign ONLY. The preset did
+            // An `assigned` row cites the read-only template its atom derives
+            // from — provenance for display and compare/realign ONLY. The preset did
             // not authorize this atom (the row does); a preset content change never moves this
             // field (the row keeps the origin id), so the explanation cannot claim otherwise.
             // Every other source keeps it null.

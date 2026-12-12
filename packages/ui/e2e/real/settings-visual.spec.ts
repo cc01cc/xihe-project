@@ -1,9 +1,9 @@
 // lane: visual — 本文件是设置页视觉取证；行为断言与截图同属 visual 车道。
 // lane 说明（T-2318 逐测试标注，先例 ui-health.spec.ts:112）：「settings domain page renders」
 // 纯行为（landmark 断言 + 裸截图到 outputPath，Windows 不 skip）带 profile 标记；「settings data /
-// monitoring」两条内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）不标注。本文件历史上在注释里
+// monitoring」两条内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）不标注。
 // 提过 host 车道但标题无标记（卡面 grep 口径误计为已标记）—— 真正的第 19 个孤儿，被 T-2318 门禁
-// 上线当天抓到。分类证据：internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md §7
+// 上线当天抓到。
 import { generateE2EPassword } from "./helpers/password";
 import { test, expect } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
@@ -34,11 +34,11 @@ test.beforeEach(async ({ page }) => {
         localStorage.setItem("xihe-token", t);
         localStorage.setItem("xihe-user", JSON.stringify({ id: "vis", name: "Visual" }));
     }, authToken);
-    // PLAN-0752：设置面按「层×域」拆页，选用户层 llm-provider 域页作为视觉基线入口。
+    // 设置面按「层×域」拆页，选用户层 llm-provider 域页作为视觉基线入口。
     await page.goto("/settings/user/model-config", { waitUntil: "load" });
 });
 
-// (a) demote — task-2166：纯设置页渲染断言已迁到 mock `settings-ui-contract.spec.ts`；
+// 纯设置页渲染断言由 mock `settings-ui-contract.spec.ts` 持有；
 // 本文件保留 data/monitoring 两条真实栈健康 smoke。
 
 test("settings data page with tab nav", async ({ page }) => {

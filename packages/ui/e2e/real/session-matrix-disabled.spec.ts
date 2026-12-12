@@ -1,22 +1,22 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R5 @host — 停用主体后的候选 / 成员行过滤。
+ * @host — 停用主体后的候选 / 成员行过滤。
  *
- * 权威定义（`evidence/r-matrix-source.md`）：R5 = 主体维度「停用主体后候选/成员行过滤」，
- * 断言面：候选过滤走 **API 投影**（D-1882③ 后 composer 代发入口已删），成员行仍走 UI。
+ * 权威定义：主体维度「停用主体后候选/成员行过滤」，
+ * 断言面：候选过滤走 **API 投影**（composer 没有代发入口），成员行仍走 UI。
  *
  * 产品语义（源码依据）：
  *  - 可选 responder = `useSessionParticipantsStore().speakAsCandidates`
  *    = `selfOwned === true && !disabledAt`（`stores/sessionParticipants.ts:47-49`）——
  *    停用主体不在其中（服务端会 403 `PARTICIPANT_DISABLED`，那是"根本不接受"）；
- *    D-1882③（task-55）删除了 composer 代发控件（`InputArea.vue:117-131`），该集合只剩 API 投影可断言；
+ *    composer 没有代发控件（`InputArea.vue:117-131`），该集合只剩 API 投影可断言；
  *  - 成员行（`SessionParticipantsPanel` → `ParticipantRow`）**保留**停用行（软停用留审计），
  *    但打 `participant-disabled-badge-<id>` 并降透明度（`ParticipantRow.vue:142,148,196`）。
  *
  * 覆盖：
- *  1. R5-1 API 前置：AGENT 参与者 soft-disable 后名册 `disabledAt` 非空、`capabilities.speakAs` 仍真；
- *  2. R5-2 API 候选：可选 responder 里**没有**停用主体，enabled 的 PRIMARY 仍在（证明非空集）；
- *  3. R5-3 UI 成员行：成员面板仍有该行，但带停用徽标；PRIMARY 行无徽标。
+ *  1. API 前置：AGENT 参与者 soft-disable 后名册 `disabledAt` 非空、`capabilities.speakAs` 仍真；
+ *  2. API 候选：可选 responder 里**没有**停用主体，enabled 的 PRIMARY 仍在（证明非空集）；
+ *  3. UI 成员行：成员面板仍有该行，但带停用徽标；PRIMARY 行无徽标。
  */
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { CP_URL, getRootBranchId } from "./helpers/journey";
@@ -219,7 +219,7 @@ test.describe("@host PLAN-0658 R5 停用主体过滤", () => {
     });
 
     /**
-     * D-1882③（task-55）：composer「代发身份」入口已删（`InputArea.vue:117-131`，全树 0 渲染
+     * composer 没有「代发身份」入口（`InputArea.vue:117-131`，全树 0 渲染
      * `speak-as-input`），候选面没有 DOM 可断言。改为同一份 API 投影：
      *  - `capabilities.speakAs === true`（仍有 enabled 候选）；
      *  - 可选 responder = 名册 `selfOwned && !disabledAt`（`stores/sessionParticipants.ts:47-49`）；
@@ -256,7 +256,7 @@ test.describe("@host PLAN-0658 R5 停用主体过滤", () => {
             timeout: LONG_TIMEOUT_MS,
         });
 
-        // 打开右栏的「成员」页签（task-137 后入口 = 行尾开合图标 → 「+」→ 选类型）。
+        // 打开右栏的「成员」页签（入口 = 行尾开合图标 → 「+」→ 选类型）。
         await openDockPanel(page, "members");
         await expect(page.getByTestId("session-participants-panel"), "成员面板").toBeVisible({
             timeout: LONG_TIMEOUT_MS,

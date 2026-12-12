@@ -16,8 +16,8 @@ export async function runFocusAssertions(
         await page.locator('[data-testid="chat-input"]').click();
         await page.locator("body").click({ position: { x: 2, y: 2 } });
         const presses = await tabToChatInput(page);
-        // task-102 F-1：旧写法把「未到达」写成 presses >= 0，而 tabToChatInput 未到达时返回 -1
-        // ⇒ 旧分支恒真（假绿），现在无条件判「至少 1 次 Tab 就到得了 chat-input」。
+        // 「未到达」不能写成 presses >= 0：tabToChatInput 未到达时返回 -1，
+        // 该分支恒真（假绿）；改为无条件判「至少 1 次 Tab 就到得了 chat-input」。
         expect
             .soft(
                 presses,
@@ -35,7 +35,7 @@ export async function runFocusAssertions(
             await page.waitForTimeout(400);
             const chain = await readFocusChain(page);
             focus = { presses, ...chain };
-            // task-102 F-2：旧写法在链为空时 maxRingLayers 恒为 0 ⇒ 环层数断言恒绿（假绿）。
+            // 链为空时 maxRingLayers 恒为 0 ⇒ 环层数断言恒绿（假绿）。
             // 先判「链里至少有一层」，再判层数上限。
             const nonEmptyLayers = chain.chain.filter((layer) => layer !== null);
             expect

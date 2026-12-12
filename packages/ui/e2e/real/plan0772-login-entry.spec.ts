@@ -4,9 +4,9 @@ import { generateE2EPassword } from "./helpers/password";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0772 / task-224 档 3 — 登录入口守卫的三态（**真栈 lane，@host**）。
+ * 登录入口守卫的三态（**真栈 lane，@host**）。
  *
- * ## 为什么需要这一条（task-224 的遗留）
+ * ## 为什么需要这一条
  * 档 3 把入口页判据从「localStorage 里有 token 就弹 `/workspace`」改成「token **且** 缓存 user
  * 齐备才弹」。mock lane 完全不触 `/login`（`grep` 证实 `e2e/mock/**` 没有任何 `/login` 导航），
  * 所以这个**浏览器可见的行为变更**只能靠真栈证据：
@@ -19,7 +19,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
  *   `XIHE_CP_PORT` 由 host runner 注入，缺省 12631 与单栈一致）；
  * - 浏览器为 Chrome Beta（`XIHE_E2E_BROWSER_CHANNEL=chrome-beta`，host runner 已注入）；
  * - 运行方式（spec 在 `mock-full`/`real-full` 批的 `e2e/real` 目录里，无需改批清单）：
- *   `mise run test:e2e:host -- --batch=mock-full --only=plan0772-login-entry`
+ *   `mise run test:e2e:host -- --batch=mock-full --only=<本文件>`
  * - **本卡没有真栈窗口，因此这三条在本卡里只做静态校验**（`typecheck:e2e` + 用例评审），
  *   执行证据要等窗口；`@host` 标签是 host profile 的 grep 门（`playwright.config.ts:42`），
  *   少了它 host lane 会"跑 0 条"而不是红。
@@ -124,7 +124,7 @@ test.describe("PLAN-0772 — Login entry guard (task-224 档 3)", () => {
 
         await page.goto("/login");
         // 只断言最终落点：完整会话（token + 缓存 user）必须让路给模块入口 /workbench。
-        // 登录/进站落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+        // 登录/进站落模块入口 /workbench：/workspace 已是 redirect 入口
         await page.waitForURL(/\/workbench/, { timeout: ACTION_TIMEOUT_MS });
         const landed = new URL(page.url());
         expect(landed.pathname.startsWith("/workbench")).toBe(true);
@@ -149,14 +149,14 @@ test.describe("PLAN-0772 — Login entry guard (task-224 档 3)", () => {
 
         const current = new URL(page.url());
         expect(current.pathname).toBe("/login");
-        // `?redirect=` 里不许出现 `login`（task-224 的自增链正是这么长出来的）。
+        // `?redirect=` 里不许出现 `login`（否则会自增链）。
         expect(current.searchParams.get("redirect") ?? "").not.toContain("login");
     });
 
     test("@host 同一批并发 401 只触发一次登录跳转（档 2 单飞）", async ({ page }) => {
         // 本用例**不需要注册账号**：token 与 refresh 都塞无效值，CP 永远不会认它；
         // 于是 `/auth/refresh` 必然 401 ⇒ 每个 401 都走 `forceLogout` 分支
-        //（复现 task-223 的必要条件 b：同屏并发多个 401）。
+        //（复现该问题的必要条件 b：同屏并发多个 401）。
         await seedSession(page, { token: "invalid-token", refreshToken: "invalid-refresh" });
         await instrumentLoginPushes(page);
 

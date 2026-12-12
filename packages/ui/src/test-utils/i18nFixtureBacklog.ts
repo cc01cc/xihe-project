@@ -1,5 +1,5 @@
 /**
- * task-105 · 裸 i18n 键护栏的**待办清单**（棘轮：只许缩小）。
+ * 裸 i18n 键护栏的**待办清单**（棘轮：只许缩小）。
  *
  * 列出的 spec 渲染出了裸键（局部 messages 夹具缺键），`expectNoRawI18nKey` 暂按警告处理；
  * **未列出的 spec 一律严格**：挂载即断言，裸键就红。补齐夹具后删掉对应条目即可。
@@ -34,17 +34,17 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
     },
     "components/settings/__tests__/ConfigDomainPanel.anchor.spec.ts": {
         keys: ["settings.configCardExpandHint", "settings.configCardFieldCount"],
-        // task-149（2026-11-22 全量复测，435 文件 / 324 行告警口径）：本条目 `[i18n]` 读数**仍为 0**，
+        // 本条目 `[i18n]` 读数为 **0**，
         // 但**不能按「零裸键」删除** —— 这两个键只在**折叠态**渲染（ConfigDomainPanel 里
         // `v-if="!expanded"` 下的字段数徽标与摘要行），而护栏只在 `mount()` 返回那一刻扫一次
-        // `wrapper.html()`（src/test-utils/vueTestUtils.ts:47）。task-225 起域卡默认展开，折叠发生在
+        // `wrapper.html()`（src/test-utils/vueTestUtils.ts:47）。域卡默认展开，折叠发生在
         // 用例里点开合按钮之后 ⇒ **护栏结构上看不见它们**。同一份全量里 intlify 仍报 2 次缺键
-        // （挂在本 spec 的 TC-A2 段下），同目录 ConfigDomainPanel.asyncEntries.spec.ts 另报 4 次
+        // （挂在本 spec 的折叠段下），同目录 ConfigDomainPanel.asyncEntries.spec.ts 另报 4 次
         // ⇒ 夹具确实缺、测试确实在查。正解是给这两个 spec 的局部 messages 补上 2 个键（i18n 回填卡），
         // 补完才能删本条目。**不要因为「读数 0」就删**。
-        // task-715（2026-11-22 复测，本目录 35 个清单 spec 定向跑 + 全量）：读数仍是 **0 条 `[i18n]` / 2 条
+        // 复测（本目录 35 个清单 spec 定向跑 + 全量）：读数为 **0 条 `[i18n]` / 2 条
         // `[intlify] Not found`**（`settings.configCardFieldCount`、`settings.configCardExpandHint`），
-        // 与 task-149 的定性和判据一致 ⇒ **保留**。只有把折叠态那两处并进挂载时刻的 html，或给这两个
+        // 与上述定性和判据一致 ⇒ **保留**。只有把折叠态那两处并进挂载时刻的 html，或给这两个
         // spec 的局部 messages 补上 2 个键，才允许删本条。
         note: "折叠态渲染的 2 个裸键（字段数徽标 + 展开提示）：夹具 messages 缺键。护栏只在挂载时刻扫一次、域卡默认展开 ⇒ 本条目的 [i18n] 读数恒为 0（假阴性，不是已修好）。补齐这 2 个键后删除。（task-715 复测：仍 0 [i18n] / 2 [intlify]，保留。）",
     },
@@ -55,9 +55,9 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
             "settings.ia.gapNoteMcp",
             "settings.ia.layerWorkspaceDefault",
         ],
-        // task-108：本清单里原来那条「实例级智能体缺口说明」的键已随死文案一起删除（消费者 task-165 摘除、
-        // 真入口 task-91 上线）。**这里故意不写出完整键名** —— `i18n-scan` 第 ③ 类会把源码里长得像键的字面量
-        // 当引用查两侧 locale，写了就 `unresolved-key` 红（task-108 实测拦下过一次）。task-129 删聚合键时
+        // 本清单里「实例级智能体缺口说明」那条键已随死文案一起删除（消费者摘除、
+        // 真入口上线）。**这里故意不写出完整键名** —— `i18n-scan` 第 ③ 类会把源码里长得像键的字面量
+        // 当引用查两侧 locale，写了就 `unresolved-key` 红（实测拦下过一次）。删聚合键时
         // 用的也是「描述而不写字面量」这个写法，照它。
         note: "渲染出 5 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从清单移除。（原 7 键中的两个「知识库·MCP」聚合键已由 task-129 从两侧 locale 删除：无任何 IA 条目引用 ⇒ 死键、渲染不出来，故同批从清单移除；「实例级智能体缺口说明」那条由 task-108 同法移除。）【task-108 实测存疑项】本条 keys 与当前渲染**不一致**：2026-11-15 vitest 实测该 spec 只渲染出 `settings.groupModelConfig`、`settings.groupAgentConfig`（2 个，且都不在本列表内）⇒ 这 4 条是历史记录、不是当前事实。闸门按 spec 路径整体放行，故不影响绿，但**别把它当读数用**。",
     },
@@ -129,7 +129,7 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
         keys: [
             "common.files",
             "files.titleFiles",
-            // task-162 ②：dock 形态三键已随 locale 删除（浮窗退场），此清单条目同步收账。
+            // dock 形态三键不在 locale 里（浮窗退场），此清单条目同步收账。
             "workspace.importSource",
             "workspace.noActiveFile",
             "workspace.panelMembers",

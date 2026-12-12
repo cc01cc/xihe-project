@@ -32,7 +32,7 @@ test.describe("@host Settings — Tier Tabs & Interactions", () => {
         request,
     }) => {
         await registerAndLogin(page, request, "save-toast");
-        // task-1435：model-config 域刻意不重复渲染 `settings-domain-title`（页头与左栏已承担），
+        // model-config 域刻意不重复渲染 `settings-domain-title`（页头与左栏已承担），
         // 因此以域页根节点与模型提供方分区作为现行加载锚点。
         await page.goto("/settings/user/model-config", { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-view")).toBeVisible({
@@ -42,7 +42,7 @@ test.describe("@host Settings — Tier Tabs & Interactions", () => {
 
         const profilePanel = page.getByTestId("config-domain-model-config");
         await expect(profilePanel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        // task-225 / ConfigDomainPanel.vue:103：域卡默认展开，toggle 是「收起」而不是「展开」。
+        // ConfigDomainPanel.vue:103：域卡默认展开，toggle 是「收起」而不是「展开」。
         // 先钉默认展开态，再直接操作字段；不得用强制点击把已展开的面板收起来。
         await expect(profilePanel.getByTestId("config-domain-toggle-model-config")).toHaveAttribute(
             "aria-expanded",
@@ -51,7 +51,7 @@ test.describe("@host Settings — Tier Tabs & Interactions", () => {
 
         // context-policy 首字段是数字输入（ConfigDomainPanel.vue:940/977 的 config-text/config-number）；
         // 只取面板内第一个 input，语义仍是「改一个值 → 保存」。
-        // task-285：model-config 的 typed 叶子字段；选择声明的 softThresholdPct（0–1）。
+        // model-config 的 typed 叶子字段；选择声明的 softThresholdPct（0–1）。
         // 固定成一个与默认 0.72 不同、仍在 step 内的值；旧用例填 6 位时间戳，越过 max 后会弹失败 toast。
         const editInput = profilePanel
             .getByTestId("config-field-model-config-defaults.softThresholdPct")

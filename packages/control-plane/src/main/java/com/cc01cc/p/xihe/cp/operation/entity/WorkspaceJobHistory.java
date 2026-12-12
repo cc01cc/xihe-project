@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0465 T1.3 (PLAN-0462 decision #8): append-only transition history for one
+ * Append-only transition history for one
  * Workspace Job.
  *
  * <p>Rows are never updated; the sequence is allocated per job inside the writer

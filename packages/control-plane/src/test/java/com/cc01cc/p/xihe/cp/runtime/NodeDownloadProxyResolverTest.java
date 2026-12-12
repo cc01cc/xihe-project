@@ -35,7 +35,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1990: the managed Node download is instance-scoped. This suite pins the approved
+ * * The managed Node download is instance-scoped. This suite pins the approved
  * null-context rule: no workspace/session lookup, and a missing instance policy preserves direct.
  */
 class NodeDownloadProxyResolverTest {

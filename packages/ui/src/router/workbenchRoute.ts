@@ -1,7 +1,7 @@
 import type { RouteLocationNormalizedLoaded, RouteLocation } from "vue-router";
 
 /**
- * task-110：哪些工作区路由会挂载工作台（Content Workbench）？
+ * 哪些工作区路由会挂载工作台（Content Workbench）？
  *
  * <p>这一事实的 SSOT 是**路由表**：只有 `/workbench/:workspaceId/session/:sessionId` 渲染
  * `WorkspaceWorkbench` 并发页签行 claim。工作区根页只承载概览与最近会话索引，其余工作区页
@@ -9,7 +9,7 @@ import type { RouteLocationNormalizedLoaded, RouteLocation } from "vue-router";
  *
  * <p>为什么抽成纯函数而不是在组件里内联两个字符串：路由名在本仓已被抄过多处
  * （`WorkspaceTabBar.vue:94`、`lib/lastLocation.ts:172`、`chat/sessionRoute.ts:9`…），
- * 而「哪两条路由有工作台」是新的独立事实 —— 抽出来才能单测，也才能在 task-69 三元组化时
+ * 「哪两条路由有工作台」是独立事实 —— 抽出来才能单测，也才能在路由三元组化时
  * 一处替换（见 `one/.tmp/xh/ui-gates/tabbar-leak-fix/prep.md` §1.2.3）。</p>
  */
 export const WORKBENCH_ROUTE_NAMES = ["workbench-session"] as const;

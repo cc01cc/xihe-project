@@ -13,7 +13,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-835 (approval contract §2.3): approval authority is the atom
+ * Approval authority is the atom
  * {@code (action:approve, the resource of this request)} — not a hard-coded run-owner branch.
  *
  * <p>Three invariants are pinned here: the atom carries the request-scoped sentinel instead of

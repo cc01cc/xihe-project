@@ -1,5 +1,5 @@
 /**
- * WUI-009：设置域页是懒加载块，块解码前内容列不能是空白。
+ * 设置域页是懒加载块，块解码前内容列不能是空白。
  *
  * <p>判据是**行为**而不是模板字符串：路由页块挂起时，`Suspense` 回退面必须在屏、
  * 带可见文案与骨架；块解析完成后回退面消失、真实页面出现。</p>
@@ -59,7 +59,7 @@ beforeEach(() => {
     );
 });
 
-describe("SettingsLayout · 懒加载块首帧（WUI-009）", () => {
+describe("SettingsLayout · 懒加载块首帧", () => {
     it("块挂起时显示可见加载面，解析完成后换成真实页面", async () => {
         const { wrapper, resolveLoader } = await mountAtPending();
 

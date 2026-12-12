@@ -45,8 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0497 M3 (T3.1/T3.2; contract: 0497 design §方案 3/6, decisions #3/#7/#9/#10,
- * I3/I5/I6): the reveal strong action over real HTTP — user-only
+ * The reveal strong action over real HTTP: user-only
+ * credential_reveal intersection, reveal-tier gate, step-up throttling (5
  * credential_reveal intersection, reveal-tier gate, step-up throttling (5
  * failures / 15 minutes), no-store response, value-free audit trail, the
  * owner-visible events read surface and the v1 no-approval guarantee.
@@ -313,7 +313,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
         token = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId();
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
+        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture
                 .ensureOwnedWorkspace(userId, "Credential reveal workspace").getId().toString();
     }

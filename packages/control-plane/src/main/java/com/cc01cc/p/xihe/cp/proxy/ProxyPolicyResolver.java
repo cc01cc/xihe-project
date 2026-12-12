@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.proxy;
 
 /**
- * D-2004 §2: the three-layer proxy resolution, expressed as a pure function.
+ * The three-layer proxy resolution, expressed as a pure function.
  *
  * <p>Semantics, in order:
  * <ol>

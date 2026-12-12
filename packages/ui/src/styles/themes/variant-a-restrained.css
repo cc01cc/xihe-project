@@ -1,5 +1,5 @@
 /*
- * PLAN-0631 M2 视觉语言候选 A —— 克制（restrained）。
+ * 视觉语言候选 A —— 克制（restrained）。
  *
  * **仅用于对比与回归，非发布默认**：默认视觉语言是 B（密集，token 在
  * `src/styles/main.css` 的 `:root`）。本文件只在 `?variant=a` 时覆盖默认值，
@@ -25,9 +25,9 @@
  */
 html[data-xh-variant="a"]:not(.dark) {
     /*
-     * task-48 M2：本文件**不再覆盖任何颜色 token**（原 background / surface-canvas / surface-content /
-     * brand / primary / border 系列的覆盖声明已下线，配色统一由 styles/themes/color-shadcn 系列承担）。
-     * 视觉语言轴现在只剩
+     * 本文件**不覆盖任何颜色 token**：配色统一由 styles/themes/color-shadcn 系列承担。
+     * 视觉语言轴只剩
+     * 几何：圆角 / 密度 / 字号 / 行高。
      * 几何：圆角 / 密度 / 字号 / 行高 —— 与 DEV 里"visualVariant 管密度圆角字号"的说法一致。
      */
     /* —— 圆角：主档 8px；消息气泡用弹层档 12px（不做胶囊） —— */

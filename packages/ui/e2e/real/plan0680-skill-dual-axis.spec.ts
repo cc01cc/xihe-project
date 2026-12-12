@@ -1,8 +1,8 @@
 /**
- * PLAN-0680 M3 — 技能绑定双轴 真栈 spec（`@host`，J1/J2/J3）
+ * 技能绑定双轴 真栈 spec（`@host`，J1/J2/J3）
  *
  * 冻结语义来源（lane 版，HEAD 84f1bff8）：
- *   `spec/agent/principal-workspace-binding.md:72-125`「技能绑定双轴（PLAN-0680 增补）」
+ *   `spec/agent/principal-workspace-binding.md:72-125`「技能绑定双轴」
  *     :86 档位由服务端派生：请求体带 scopeType/scopeId ⇒ 400 INVALID_REQUEST
  *     :88 同档唯一 ⇒ 409 SKILL_BINDING_EXISTS；跨档并存允许
  *     :92-94 解绑按行自身档位授权；workspace tier 删他工作区行或 instance 行 ⇒ 404 SKILL_BINDING_NOT_FOUND
@@ -15,7 +15,7 @@
  *   `bl355-cap-and-scope-matrix.spec.ts:82-141`（newIdentity / headers / provisionWorkspaceAgentPrincipal / 矩阵断言）
  *   `workspace-agent-management.spec.ts`（技能绑定管理面）
  *
- * 必须经 `scripts/e2e-host.mjs` 运行（依赖隔离栈与 `XIHE_E2E_*`）。本文件由 PLAN-0680 M3 落盘，
+ * 必须经 `scripts/e2e-host.mjs` 运行（依赖隔离栈与 `XIHE_E2E_*`）。
  * **窗口期才跑**；实施期不启动栈。
  *
  * 路由真值（已核实，`AgentPrincipalSkillBindingController`）：
@@ -27,9 +27,9 @@
  *   i18n `workspace.agentSkillScopeWorkspace` / `workspace.agentSkillScopeInstance`，
  *   zh「工作区级」/「实例级」（`i18n/index.ts:485-486`），en「Workspace scope」/「Instance scope」（`:2893-2894`）。
  *   J9 宿主是 Workbench dock 的 agents tab 展开技能面板（rbacPrincipalId === principalId 分支，
- *   面板在 settings 路由不渲染）；入口照抄 PLAN-0667 M3（`agent-config-shots.spec.ts:57-61`）：
+ *   面板在 settings 路由不渲染）；入口照抄 `agent-config-shots.spec.ts:57-61`：
  *   工作台路由 → `workspace-toolbar-agents` 点击 → `agent-skills-toggle-<pid>` 展开。
- *   T3.3（r9 后）前置已内建：instance/workspace 两档技能定义各一 + 两档各绑一条（服务端派生档位）。
+ *   前置已内建：instance/workspace 两档技能定义各一 + 两档各绑一条（服务端派生档位）。
  */
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
@@ -48,7 +48,7 @@ const SKILL_BINDING_PATH = (principalId: string, workspaceId: string): string =>
 
 /**
  * 条目路由：binding id 必须在 path 里、workspaceId 在 query 里。
- * task-771 裁决（A03 `d268d1c4`）：把 id 拼到集合路由的 query 后面会被 Express/fastify
+ * 把 id 拼到集合路由的 query 后面会被 Express/fastify
  * 当成 `workspaceId=ws/<uuid>`，集合路由无 DELETE ⇒ 405。正确形状是
  * `DELETE /agent-principals/{id}/skills/{bindingId}?workspaceId=<ws>` ⇒ 404 SKILL_BINDING_NOT_FOUND。
  */
@@ -104,7 +104,7 @@ function headersOf(identity: Identity): Record<string, string> {
 }
 
 /**
- * 技能导入载荷的单点构造器（照抄 `plan0680-skill-tier-snapshot.spec.ts:198-206`，
+ * 技能导入载荷的单点构造器（照抄 tier 快照 spec，
  * 必填字段以 `SkillImportValidator` 为准；`trusted` 是原语 boolean，省略会 400）。
  */
 function buildSkillItem(nonce: string, tag: "inst" | "ws") {
@@ -149,7 +149,7 @@ test("@host 0680-J1 跨工作区不生效：绑他工作区私有技能定义 �
     const owner = await newIdentity(request, "p0680-j1");
 
     // 同一用户在另一个工作区里，作为「他工作区」。
-    // task-770：`ensureWorkspace()` 返回第一个既有工作区，第二次调用仍是同一个 id；
+    // `ensureWorkspace()` 返回第一个既有工作区，第二次调用仍是同一个 id；
     // 这里要的是“额外工作区”，必须显式创建，否则 not.toBe 必红。
     const otherWorkspaceId = await createDirectAttachWorkspace(request, owner.accessToken);
     expect(otherWorkspaceId).not.toBe(owner.workspaceId);
@@ -162,7 +162,7 @@ test("@host 0680-J1 跨工作区不生效：绑他工作区私有技能定义 �
     expect(principalId).toMatch(UUID);
 
     // 他工作区的私有技能定义：在 W 上下文里按「不存在」处理（:100）。
-    // task-78：不再因「库里恰好没有资产」而 skip —— 先以他工作区为授权上下文导入一条
+    // 不再因「库里恰好没有资产」而 skip —— 先以他工作区为授权上下文导入一条
     // workspace 档定义（`headersOf` 取 identity.workspaceId，故传入覆盖 workspaceId 的身份），
     // 再用导入响应里的 skillId（wire 字段 `results[].skillId`，清单项同名字段）去绑。
     const foreignIdentity: Identity = { ...owner, workspaceId: otherWorkspaceId };
@@ -197,7 +197,7 @@ test("@host 0680-J1 跨工作区不生效：绑他工作区私有技能定义 �
     );
 
     // 本工作区私有定义可绑（:100 后半句）；无资产时跳过而非伪造
-    // 本工作区私有定义可绑（:100 后半句）：同样先导入再绑，201 为硬断言（task-78 去掉 skip）。
+    // 本工作区私有定义可绑（:100 后半句）：同样先导入再绑，201 为硬断言。
     const ownSkillId = await importSkill(
         request,
         owner,
@@ -298,10 +298,10 @@ test("@host 0680-J3 角色轴仍单轴：只开技能轴，角色绑定面维持
     expect(roleBind.status()).toBeLessThan(500);
 });
 
-// (a) demote — task-2166：J8 的 BL-354 场景仍是不可判定占位（无断言、无证据）。
-// 原 skip 不产生覆盖读数，保留它只增加 host 的 skip 噪声；BL-354 关闭后按 SPEC 5 重立。
+// J8 的 continuation 场景是不可判定占位（无断言、无证据）。
+// skip 不产生覆盖读数，保留它只增加 host 的 skip 噪声；语义冻结后重立。
 
 // 0680-J9（档位徽标双语）：旧本用例点击 `agent-skills-toggle-*` / `agent-skills-list` 并读
 // `agent-skill-scope-*`，而当前产品面已迁到 `InstanceAgentSkillsDialog`（`instance-agent-skill-scope-*`）；
-// 同一断言现由 mock E2E `task402-instance-agent-skills.spec.ts`（zh「工作区级/实例级」+ scopeType）
+// 同一断言现由 mock E2E 的 instance-agent-skills spec（zh「工作区级/实例级」+ scopeType）
 // 与组件单测 `InstanceAgentSkillsDialog.spec.ts`（zh/en 双语）承接。real 层保留其余 J1/J2/J3 真栈链。

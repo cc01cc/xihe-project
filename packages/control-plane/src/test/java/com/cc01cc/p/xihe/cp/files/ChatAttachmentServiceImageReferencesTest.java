@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** PLAN-0605: the dispatch payload carries image references only (ids + metadata). */
+/** The dispatch payload carries image references only (ids + metadata). */
 class ChatAttachmentServiceImageReferencesTest {
 
     private static final UUID MESSAGE_ID = UUID.randomUUID();

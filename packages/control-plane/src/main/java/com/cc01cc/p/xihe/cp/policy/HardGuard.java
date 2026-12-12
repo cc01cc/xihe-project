@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  */
 public class HardGuard {
 
-    /** Guard kinds, mirroring spec §13.1. */
+/** Guard kinds, mirroring the spec's guard vocabulary. */
     public enum Kind {
         /** Path outside the workspace — gate can refuse dispatch. */
         PATH_ESCAPE(true),
@@ -52,7 +52,7 @@ public class HardGuard {
      * {@link #checkWorkspaceResources}. Segment equality also keeps {@code .gitignore} and
      * {@code .gitkeep} out without a special case.
      *
-     * <p>{@code .xihe-data} is named by DSD-1500 R1 as a third protected directory. It has no
+     * <p>{@code .xihe-data} is a third protected directory. It has no
      * reference in this repository today, so the entry is defence in depth, not a live path.
      */
     private static final Set<String> CRITICAL_SEGMENTS = Set.of(".git", ".xihe-shadow", ".xihe-data");

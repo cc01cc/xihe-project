@@ -21,15 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1150: the card's acceptance is a <b>real scrape payload</b>, not an in-memory double. This
+ * * The acceptance criterion is a <b>real scrape payload</b>, not an in-memory double. This
  * context turns the exporter on and reads the Prometheus text exposition twice: once before any
  * event (the "制造前" reading) and once after three connections and two finished runs (the
  * "制造后" reading). A metric that only exists in the registry but never reaches the exposition
  * would still be invisible to Prometheus, and this test is what closes that gap.
  *
- * <p>It deliberately does not start a stack: the workspace's shared stacks belong to other lanes,
- * and the card's own rule is "单测优先，不为这次改动起整套栈". The same three commands the Lead
- * would run against a live stack are the ones exercised here through the real endpoint.</p>
+ * * <p>It deliberately does not start a stack: shared stacks belong to other lanes, and unit-level
+ * * coverage is the rule. The three commands an operator would run against a live stack are the
+ * * ones exercised here through the real endpoint.</p>
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -57,9 +57,9 @@ class CpBusinessMetricsScrapeTest {
     private CpBusinessMetrics metrics;
 
     /**
-     * When {@code -Dxihe.metrics.dump.dir=<dir>} is set, the two payloads land as files. The card
-     * requires "制造前/制造后" readings in the evidence directory; the only honest way to produce
-     * them is to write out what the endpoint actually returned in this run.
+     * * When {@code -Dxihe.metrics.dump.dir=<dir>} is set, the two payloads land as files, so a run
+     * * leaves its before/after readings behind; the only honest way to produce them is to write
+     * * out what the endpoint actually returned in this run.
      */
     private void dump(String name, String payload) throws java.io.IOException {
         String dir = System.getProperty("xihe.metrics.dump.dir");
@@ -83,7 +83,7 @@ class CpBusinessMetricsScrapeTest {
         assertTrue(before.contains("# TYPE xihe_build_info gauge"),
                 "build_info must be exported before anything happens; it is identity, not an event");
         assertEquals(1.0, sample(before, "xihe_build_info"), "build_info is always 1");
-        // Card criterion 5, third bullet: the commit tag is the repo HEAD's short sha. A shared
+        // The commit tag is the repo HEAD's short sha. A shared
         // checkout can advance between the launcher's stamp and this run, so the assertion accepts
         // an ancestor of HEAD (the stamp then names the commit the classes were built from) and
         // reports which case applied instead of silently weakening.
@@ -172,7 +172,7 @@ class CpBusinessMetricsScrapeTest {
         return 0.0;
     }
 
-    /** Reads the repo HEAD through git, so the assertion names the same reference the card does. */
+    /** Reads the repo HEAD through git, so the assertion names the revision the build stamped. */
     private static final class RepoHead {
 
         private static String cachedFull;

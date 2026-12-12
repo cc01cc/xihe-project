@@ -34,10 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M2-11 (task-246): `PUT …/preset-bindings` — whole-set replace with the governance
+ * `PUT …/preset-bindings` — whole-set replace with the governance
  * whitelist enforced before the first write.
  *
- * <p>The negatives carry the card's two mandatory cases plus the 404/unknown-role path the card
+ * <p>The negatives carry the two mandatory cases plus the 404/unknown-role path the
  * asked to keep on one test:</p>
  * <ul>
  *   <li><b>non-governance preset ⇒ 409 ORG_SCOPE_PRESET_FORBIDDEN, code asserted</b>, and both the
@@ -197,7 +197,7 @@ class OrgUnitPresetBindingServiceIntegrationTest extends AbstractIntegrationTest
                 "scope violations answer 403/FORBIDDEN — the same code the read face uses");
 
         // A caller with the atom but no membership row is the instance-level holder (design
-        // §4.2), so to reach the 404 path the grant must go too: no membership AND no atom.
+        // so to reach the 404 path the grant must go too: no membership AND no atom.
         jdbc.update("DELETE FROM org_unit_members WHERE member_id = ?", caller);
         jdbc.update("DELETE FROM grants WHERE subject_id = ?", caller);
         CpApiException notAMember = assertThrows(CpApiException.class,

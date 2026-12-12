@@ -2,7 +2,7 @@ import { expect, test } from "./helpers/mock-test";
 import path from "node:path";
 
 /**
- * PLAN-0364 M4：ProviderHub 协议族分组与能力只读展示；
+ * ProviderHub 协议族分组与能力只读展示；
  * 「模型发现」不再提供后端未实现的选项。
  */
 
@@ -152,10 +152,10 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
         await expect(streamingBadge).toBeVisible();
 
         // 模型发现按当前 CP 契约展示：ProviderConnectionService 接受
-        // remote-models / curated / manual 三种（PLAN-0438；原第三值已按 task-1422 删除），
+        // remote-models / curated / manual 三种，
         // 已退役的旧「精选模型」标签不得复现。
         await page.getByTestId("provider-picker-custom-openai-compatible").click();
-        // BL-476 L1：模型发现是 reka `Select`（combobox + listbox），选项只在弹层打开时挂载。
+        // 模型发现是 reka `Select`（combobox + listbox），选项只在弹层打开时挂载。
         const discoveryTrigger = page
             .getByTestId("provider-connection-modal")
             .getByTestId("provider-connection-field-discovery");

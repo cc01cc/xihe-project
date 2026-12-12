@@ -29,7 +29,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1913: one real Spring container, one real PostgreSQL database, one end-to-end decision.
+ * * One real Spring container, one real PostgreSQL database, one end-to-end decision.
  *
  * <p>The chain is the product one: a durable approval event is written by the real publisher,
  * the real fan-out writes a {@code decision} delivery, the decision worker claims it (the

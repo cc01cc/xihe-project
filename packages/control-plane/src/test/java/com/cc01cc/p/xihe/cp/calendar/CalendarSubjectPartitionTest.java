@@ -31,7 +31,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-1920: an acting-user Agent row belongs to the Session owner, never to the Agent Owner. */
+/** An acting-user Agent row belongs to the Session owner, never to the Agent Owner. */
 class CalendarSubjectPartitionTest {
 
     private static final UUID AGENT_OWNER =
@@ -197,7 +197,7 @@ class CalendarSubjectPartitionTest {
         assertTrue(view.refs().isEmpty());
         assertTrue(view.masked());
         assertEquals("subject_partition_masked", view.maskedReason());
-        // task-2021 3b: a masked projection must not carry the real occurrence key, since it
+        // A masked projection must not carry the real occurrence key, since it
         // correlates the row back to a run or a recurring schedule. The placeholder is constant.
         assertEquals(CalendarEvent.MASKED_OCCURRENCE_KEY, view.occurrenceKey());
         verify(audit, never()).recordDurableChange(any(), any(), any(), any(), any(), any(),
@@ -234,7 +234,7 @@ class CalendarSubjectPartitionTest {
     }
 
     /**
-     * task-2001: list/range projection must stay metadata-only even when the body policy would
+     * * List/range projection must stay metadata-only even when the body policy would
      * grant a single-resource read. The body decision belongs to {@code projectSingle}.
      */
     @Test

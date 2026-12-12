@@ -1,8 +1,8 @@
 /**
- * PLAN-0755 M6 —— @git-diff-view 主题覆写（POC task-182 验收① 集成层）。
+ * @git-diff-view 主题覆写。
  *
  * 契约：git-diff-view 内部主题变量 scoped 在 `.diff-tailwindcss-wrapper[data-theme] .diff-style-root`
- * （库内硬编码色）。这里用 A03 token 覆写，跟随 `data-xh-color` 换色（POC 实测两通道）：
+ * （库内硬编码色）。这里用产品 token 覆写，跟随 `data-xh-color` 换色：
  * - 行级底色 = `--diff-*-content--` / `--diff-*-lineNumber--` 等内部变量；
  * - 语法色 = `.diff-line-syntax-raw .hljs-*` 类（hljs 为唯一高亮点，无第二副本）。
  *

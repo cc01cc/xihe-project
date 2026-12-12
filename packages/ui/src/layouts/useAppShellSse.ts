@@ -34,7 +34,7 @@ export function useAppShellSse(deps: {
     );
 
     /**
-     * task-1516：SSE 横幅**全页只渲染这一处**（页面内的同名横幅已删除）。
+     * SSE 横幅**全页只渲染这一处**（页面内的同名横幅已删除）。
      * 三态都由 workspaceConnection 的发布读数 + 模块级 limit 标记派生：
      * - limit：订阅上限（429）优先，文案说清恢复方式；
      * - reconnecting：本订阅周期曾经连上过，现在又在连接；

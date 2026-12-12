@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -14,18 +14,18 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 import { chooseRekaOption } from "./helpers/reka-select";
 
 const EVIDENCE_DIR = evidenceDir("plan0489-scheduled-tasks");
-/** 目标会话标题：创建对话框的会话选择器（reka Select）按可见文本选，见 BL-547。 */
+/** 目标会话标题：创建对话框的会话选择器（reka Select）按可见文本选。 */
 const TARGET_SESSION_TITLE = "Plan0489 target session";
 
-// PLAN-0489 T2.2 / V4：定时任务的真实浏览器 E2E（UI 面契约 = spec/ui-surfaces.md U1/U2/U3，
-// 视觉基线 = evidence/PLAN-0489-scheduled-task-UI-preview.html，已由用户审阅通过）。
+// 定时任务的真实浏览器 E2E（UI 面契约 = spec/ui-surfaces.md U1/U2/U3，
+// 视觉基线已经用户审阅通过）。
 // 链路：工具栏「定时任务」入口 → 列表（表头/状态徽标/创建者列）→ 创建对话框（cron + delay_once）
-// → 构造 missed（隔离 PG 夹具改 next_fire_at，**禁止的生产钩子一律不加**，T2.2 约定）
+// → 构造 missed（隔离 PG 夹具改 next_fire_at，**禁止的生产钩子一律不加**）
 // → 三处置（补跑 / 推迟 / 移除 + remove 幂等）→ 非法 cron 错误态 → 移动 viewport。
-// 夹具前提（与 agent-principal / plan0359 同模式）：fresh user 只有 GrantDefaultService 的
+// 夹具前提（与 agent-principal 同模式）：fresh user 只有 GrantDefaultService 的
 // read/write/exec 默认授权，CREATE_SCHEDULED_TASK 默认 deny → 经 grants 行种子；目标会话经
 // helpers/agent-principal 引导（grants → 模板 → principal → binding → 会话）。
-//   node scripts/e2e-host.mjs e2e/real/plan0489-scheduled-tasks.spec.ts --llm-mode=mock
+//   node scripts/e2e-host.mjs e2e/real/<本文件> --llm-mode=mock
 test.describe("@host PLAN-0489 scheduled tasks", () => {
     test.describe.configure({ mode: "serial" });
 
@@ -44,7 +44,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         rerunTaskId = "",
         removeTaskId = "",
         pageErrors: string[] = [],
-        // BL-335 契约：同一用户的第 9 条 user-channel（GET /api/v1/user-events）SSE 会被 CP
+        // 契约：同一用户的第 9 条 user-channel（GET /api/v1/user-events）SSE 会被 CP
         // 以 429 USER_CHANNEL_FULL 拒绝，壳级横幅随之常驻。本 spec 是 serial 单用户 9 用例
         // （beforeAll 只注册一个 journey 用户），最后一条必然撞上限一次；这里只记录**实测到的**
         // CP 429 响应，供 afterEach 精确核销对应的一条 console 条目。
@@ -106,7 +106,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         ]);
     }
 
-    /** T2.2 构造 missed：把 next_fire_at 拨到 grace（10min）之前，等扫描标 missed——无生产钩子。 */
+    /** 构造 missed：把 next_fire_at 拨到 grace（10min）之前，等扫描标 missed——无生产钩子。 */
     function armPast(taskIds: string[]): void {
         const idList = taskIds.map((id) => `'${id}'::uuid`).join(", ");
         queryIsolatedPostgres(
@@ -260,7 +260,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         const principalId = await provisionWorkspaceAgentPrincipal(request, agentAuth, {
             name: "Plan0489Scheduled",
         });
-        // task-174（PLAN-0647）：cron targetSessionId 校验走 requireCurrent（ScheduledTaskApiService:235），
+        // cron targetSessionId 校验走 requireCurrent（ScheduledTaskApiService:235），
         // 目标会话必须落在 ctx.workspaceId ⇒ 显式路径形态。
         sessionId = await createSessionWithPrincipal(request, agentAuth, {
             principalId,
@@ -299,7 +299,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         // the tab bar). Label + post-navigation identity assertions are kept.
         const entry = page.locator('[data-testid="workspace-nav-scheduled-tasks"]');
         await expect(entry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        // task-11 / D-1220 ③：产品文案已把工作区入口从「定时任务」改为「自动化任务」。
+        // 工作区入口的产品文案是「自动化任务」。
         await expect(entry).toContainText("自动化任务");
         await entry.click();
         await page.waitForURL(
@@ -328,7 +328,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         );
         await expect(
             firstRow.locator('[data-testid="scheduled-task-creator-type-row"]'),
-            // task-770：创建者类型徽标已本地化（zh-CN 下 human → 人类）。
+            // 创建者类型徽标已本地化（zh-CN 下 human → 人类）。
         ).toContainText("人类");
         await expect(firstRow.locator("td").nth(5)).toContainText(user.name);
 
@@ -350,7 +350,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         await expect(dialog).toBeVisible();
 
         await page.getByTestId("st-create-cron-expr").fill("0 9 * * *");
-        // BL-547（task-175）：会话选择器是 reka Select（触发器为 button），selectOption 不适用。
+        // 会话选择器是 reka Select（触发器为 button），selectOption 不适用。
         await chooseRekaOption(page, page.getByTestId("st-create-session"), TARGET_SESSION_TITLE);
         await page.getByTestId("st-create-prompt").fill("PLAN-0489 cron wake prompt");
 
@@ -404,7 +404,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
 
         await page.getByTestId("st-create-mode-delay").click();
         await page.getByTestId("st-create-delay-amount").fill("1");
-        // BL-547（task-175）：会话选择器是 reka Select（触发器为 button），selectOption 不适用。
+        // 会话选择器是 reka Select（触发器为 button），selectOption 不适用。
         await chooseRekaOption(page, page.getByTestId("st-create-session"), TARGET_SESSION_TITLE);
         await page.getByTestId("st-create-prompt").fill("PLAN-0489 delay wake prompt");
 
@@ -446,7 +446,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         });
     });
 
-    // ── T2.2：构造 missed（夹具改库，无生产钩子） ────────────────────────────
+    // ── 构造 missed（夹具改库，无生产钩子） ────────────────────────────
 
     test("T2.2 constructs missed rows by fixture-updating next_fire_at (no production hook)", async ({
         page,
@@ -638,7 +638,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
             "已取消",
         );
 
-        // 幂等（V4/0486 §4）：再 remove → 200 {changed:false}。行已 cancelled 后 UI 不再渲染
+        // 幂等（§4）：再 remove → 200 {changed:false}。行已 cancelled 后 UI 不再渲染
         // 移除按钮，removeUnchanged toast（i18n key workspace.scheduledTasks.removeUnchanged）
         // 无法从 UI 驱动，故幂等性由 API 断言 + i18n 映射共同证明。
         const again = await request.post(
@@ -684,7 +684,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
 
         // 5 字段但 day-of-week=8 非法：客户端只查字段数 → 由服务端 400 拒绝（真实错误链路）。
         await page.getByTestId("st-create-cron-expr").fill("0 9 * * 8");
-        // BL-547（task-175）：会话选择器是 reka Select（触发器为 button），selectOption 不适用。
+        // 会话选择器是 reka Select（触发器为 button），selectOption 不适用。
         await chooseRekaOption(page, page.getByTestId("st-create-session"), TARGET_SESSION_TITLE);
         await page.getByTestId("st-create-prompt").fill("PLAN-0489 invalid cron prompt");
 

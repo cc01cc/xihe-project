@@ -256,13 +256,14 @@ public class BindingAdminService {
     // ── validation ──────────────────────────────────────────────────────────
 
     /**
-     * Design §5 {@code 409 LAST_SUPER_ADMIN}: removing the last usable {@code SUPER_ADMIN} instance
-     * binding is refused and rolls the whole replacement back (I1/I5). A full-set PUT is the only
-     * place that can express "nobody is a super administrator any more", so the guard lives here
-     * next to the write it forbids rather than in a caller.
+     * The {@code 409 LAST_SUPER_ADMIN} guard: removing the last usable {@code SUPER_ADMIN} instance
+     * binding is refused and rolls the whole replacement back. A full-set PUT is the only place
+     * that can express "nobody is a super administrator any more", so the guard lives here next to
+     * the write it forbids rather than in a caller.
      *
-     * <p>W3-3 adds the workspace analogue ({@code 409 LAST_OWNER}): the same full-set write can drop
-     * the last {@code WS_OWNER} of a workspace, which the member API refuses one row at a time.</p>
+     * <p>The workspace analogue ({@code 409 LAST_OWNER}) uses the same shape: the same full-set
+     * write can drop the last {@code WS_OWNER} of a workspace, which the member API refuses one row
+     * at a time.</p>
      */
     private void requireScopeKeepsItsOwner(AccessScope scope) {
         if (scope.isInstance()) {
@@ -288,8 +289,8 @@ public class BindingAdminService {
      * governance whitelist.
      *
      * <p>An org-unit binding hands a role to the unit's whole subtree, and its atoms are
-     * projected as {@code instance} rows (§4.1.1) — a role carrying a workspace-content atom
-     * would therefore spread that atom to every workspace its members can reach. The whitelist
+     * projected as {@code instance} rows — a role carrying a workspace-content atom would
+     * therefore spread that atom to every workspace its members can reach. The whitelist
      * that forbids this (atoms ⊆ MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS /
      * READ_ORG_UNIT_MEMBERS) lives in {@link OrgUnitGovernancePolicy} and nowhere else; this
      * method is the write-side entry into it, {@code OrgUnitGrantExpander} is the
@@ -297,14 +298,13 @@ public class BindingAdminService {
      * that reaches the table by any other route is still filtered at evaluation.
      *</p>
      *
-     * <p><b>Where the writer is.</b> {@code org_unit_preset_bindings} is {@code M1-9}'s table and
-     * does not exist yet, so no code path in this repository can insert such a row today. This
-     * gate is the mandatory first call for the writer that lands with it, and the reason it is
-     * here — in the service that owns binding writes — is the same reason
-     * {@code requireScopeKeepsItsOwner} is here: a guard lives next to the write it forbids,
-     * not in a caller that can be forgotten. Stated rather than papered over: the proof available
-     * today is "refused <b>and no writer was reached</b>", not "count(*) unchanged" — the
-     * latter would only say the table happens to be empty.</p>
+     * <p><b>Where the writer is.</b> No code path in this repository inserts an org-unit preset
+     * binding, so this gate is the mandatory first call for the writer that will, and the reason it
+     * is here — in the service that owns binding writes — is the same reason
+     * {@code requireScopeKeepsItsOwner} is here: a guard lives next to the write it forbids, not in
+     * a caller that can be forgotten. Stated rather than papered over: the proof this gate offers
+     * is "refused <b>and no writer reached</b>", not "count(*) unchanged" — the latter would only
+     * say the table happens to be empty.</p>
      *
      * @param roleIds the roles the org-unit binding would grant (may be null/empty)
      * @throws CpApiException {@code 409 ORG_SCOPE_PRESET_FORBIDDEN} naming the preset and the

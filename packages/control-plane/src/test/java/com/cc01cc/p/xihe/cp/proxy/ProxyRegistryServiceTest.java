@@ -23,7 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** D-2004 §2: registry CRUD invariants, credential reference only, and the widening rejections. */
+/** Registry CRUD invariants, credential reference only, and the widening rejections. */
 class ProxyRegistryServiceTest {
 
     private ProxyRegistryRepository registry;

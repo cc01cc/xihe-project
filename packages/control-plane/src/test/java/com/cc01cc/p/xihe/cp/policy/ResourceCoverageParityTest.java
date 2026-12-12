@@ -10,10 +10,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * D-1561 (task-194): the runtime evaluator ({@link LayeredPolicyResolver}) is the authorization
+ * The runtime evaluator ({@link LayeredPolicyResolver}) is the authorization
  * semantics SSOT. {@link ToolFaceRegistry#resourceCovers} runs on the write/derivation face
  * (template-to-principal derivation, role-editor precheck, credential binding) and used to answer
- * the exact-or-bare-{@code *} rule only, so a {@code <kind>:*} ceiling such as {@code skill:*} was
+ * the exact-or-bare-{@code *} rule only, so a {@code <kind>:*} ceiling such as {@code skill:*} gets
  * reported as "not covered" while the runtime evaluator allowed it (over-strict => false rejects).
  *
  * <p>This guard feeds the same (ceiling, candidate) matrix to both matchers and requires the same
@@ -60,7 +60,7 @@ class ResourceCoverageParityTest {
 
     @Test
     void aKindWildcardCeilingCoversAConcreteSchemeValue() {
-        // The over-strict reading that motivated D-1561, now pinned as a positive.
+        // The over-strict reading, pinned as a positive.
         assertTrue(ToolFaceRegistry.resourceCovers("read", "skill:*", "skill:" + ID),
                 "a skill:* ceiling must cover a concrete skill id on the derivation face too");
         assertTrue(ToolFaceRegistry.resourceCovers("skill_read", "skill:*", "skill:" + ID));
@@ -77,7 +77,7 @@ class ResourceCoverageParityTest {
                 "an exact ceiling covers only its own id");
         // The wide ceiling covers the whole namespace (write-time canonicalisation is what keeps a
         // partial glob out of storage); a *partial glob ceiling* is where the two matchers really
-        // diverge, and the credential family is deliberately the stricter one (D-1561 item 3).
+        // diverge, and the credential family is deliberately the stricter one.
         assertTrue(ToolFaceRegistry.resourceCovers("credential_use", "credential:*", "credential:ab*"),
                 "the wide credential ceiling covers every credential-prefixed candidate");
         assertFalse(ToolFaceRegistry.resourceCovers("credential_use", "credential:ab*", "credential:abc"),

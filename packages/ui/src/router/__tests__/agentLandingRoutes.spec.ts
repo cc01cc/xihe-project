@@ -4,18 +4,18 @@ import router from "../index";
 import { LEGACY_RESOURCE_PATHS } from "../../lib/legacyRoutes";
 
 /**
- * task-91 / task-96（用户裁定「智能体是组织成员，不是资源」）：摘除后的**落点与 302** 判据。
+ * 「智能体是组织成员，不是资源」：摘除后的**落点与 302** 判据。
  *
  * <p>两类判据刻意分开：</p>
  * <ul>
- *   <li>**落点**（task-91）：实例层新页已注册、左栏入口指向它、两条 `agent-profile` 旧路径仍 302 到
+ *   <li>**落点**：实例层新页已注册、左栏入口指向它、两条 `agent-profile` 旧路径仍 302 到
  *       组织成员页、设置区里没有第二份个人主体页；</li>
- *   <li>**302 分流**（task-96）：六种旧 URL 各落到哪个新家，**并且目标真的能解析** ——
- *       `D-1456` 判据 3：只断言「redirect 返回了某个 name」会假绿，必须再断言
+ *   <li>**302 分流**：六种旧 URL 各落到哪个新家，**并且目标真的能解析** ——
+ *       判据 3：只断言「redirect 返回了某个 name」会假绿，必须再断言
  *       `router.resolve(<target>).name !== "settings-not-found"`，否则指向不存在页的 302 也能过。</li>
  * </ul>
  *
- * <p>`D-1456` 判据 4 在最后一例：`/resources/agents` **不得**进 `LEGACY_RESOURCE_PATHS` ——
+ * <p>判据 4 在最后一例：`/resources/agents` **不得**进 `LEGACY_RESOURCE_PATHS` ——
  * 那个清单的语义是「一次性删除、不留 redirect（决策 10）」，与 302 相反；顺手加进去会让用户书签
  * 从「跳一次」退化成「白屏 404」。</p>
  */
@@ -51,8 +51,8 @@ function assertResolvable(target: { name?: string; path?: string }, label: strin
     expect(resolved.matched.length, label + " 的 302 目标没有匹配到任何路由").toBeGreaterThan(0);
 }
 
-describe("智能体落点（task-91）", () => {
-    it("实例层旧平台智能体页已退役，唯一新家是组织成员页", () => {
+describe("智能体落点", () => {
+    it("实例层平台智能体页指向组织成员页", () => {
         expect(
             router
                 .getRoutes()
@@ -77,7 +77,7 @@ describe("智能体落点（task-91）", () => {
     });
 });
 
-describe("资源区智能体页摘除后的 302 分流（task-96 / D-1456）", () => {
+describe("资源区智能体页摘除后的 302 分流", () => {
     it("?layer=INSTANCE ⇒ 组织成员页", () => {
         const target = targetOf(redirectOf("/resources/agents")({ query: { layer: "INSTANCE" } }));
         expect(target).toEqual({ name: "org-members", query: {} });
@@ -123,7 +123,7 @@ describe("资源区智能体页摘除后的 302 分流（task-96 / D-1456）", (
         //     assign({ query: to.query, hash: to.hash, params: … }, newTargetLocation)
         // ⇒ 返回值**不带 query 键**时旧 query 被继承，落地 URL 会变成
         //     /members?layer=USER 、/workspace/<id>/members?workspaceId=<id>
-        // 那是过期参数（落地页可能自行解读 ?layer）。task-97 裁定 A：显式清空。
+        // 那是过期参数（落地页可能自行解读 ?layer）。必须显式清空。
         const cases: { query: Record<string, unknown> }[] = [
             { query: { layer: "INSTANCE" } },
             { query: { layer: "WORKSPACE", workspaceId: "ws-1" } },

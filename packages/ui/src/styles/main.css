@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* task-185：Sheet 宽度档位 class 由 sheetWidthClass 运行时拼接（前缀 data-[side=…]: + 档位表 sm:max-w-*）。
+/* Sheet 宽度档位 class 由 sheetWidthClass 运行时拼接（前缀 data-[side=…]: + 档位表 sm:max-w-*）。
  * Tailwind 4.3.3 的源码扫描器看不见拼接结果 ⇒ 这一行是这 8 个组合进入产物的唯一路径。
  * 它不是样式覆盖，是 safelist：删掉它，档位在生产会静默塌回 384（confirm）。 */
 @source inline("data-[side={left,right}]:sm:max-w-{sm,lg,3xl,5xl}");
@@ -11,31 +11,32 @@
 @import "./shimmer.css";
 @import "./diffTheme.css";
 /*
- * dockview 自带样式（BL-564 / task-324）：必须在这里，且**必须排在 ./dockview-theme.css 之前** ——
+ * dockview 自带样式：必须在这里，且**必须排在 ./dockview-theme.css 之前** ——
  * 后者是 XH 自己的覆盖（只针对 [data-dockview-host] / .dockview-host），排后面才能赢。
  *
  * 为什么这条是硬阻断而不是"翻开关时顺手加"：不 import 时 .dv- 变量生效数为 0、
  * .dv-groupview 高度塌到 151px、.dv-sash 是 position:static ⇒ 指针拖动完全不可能生效。
- * （读数见 internal/A03-xihe/evidence/2026-11-13-workspace-layout-target/README.md §13.2）
+ * （读数见 workspace-layout-target §13.2 的运维记录）
  *
  * 安全性：该文件 656 个选择器里 619 个含 .dv-，其余 19 个全是 dockview 自己的主题类名
- * （.dockview-theme-* / .dockview-spaced），**零全局选择器**（无 :root / html / body / * / 裸标签 / @import / @font-face）。
- * ⇒ 在没有任何 .dv- 元素的页面上不可能产生影响；实测 25 页 × 2 主题逐项比对见 README §13.5。
+ * （.dockview-theme-* / .dockview-spaced），**零全局选择器**（无 :root / html / body / * / 裸标签 /
+ * @import / @font-face）。⇒ 在没有任何 .dv- 元素的页面上不可能产生影响；
+ * 实测 25 页 × 2 主题逐项比对见 README §13.5。
  */
 @import "dockview-vue/dist/styles/dockview.css";
 @import "./dockview-theme.css";
 @import "./typeset.css";
 
 /*
- * 字体（task-72 / D-833 → **D-1132 撤下 → D-1133 搬出产品包**，2026-11-13）：MVP 阶段**不做自托管字体**，
- * 用系统字体栈。整套自托管实现（子集产物 + 构建/覆盖/断言/聚合四脚本 + 决策稿）已搬到 ONE 侧
- * internal/A03-xihe/deferred/font-self-hosted/（**缓做区，不是历史区**）。
+ * 字体：MVP 阶段**不做自托管字体**，
+ * 用系统字体栈。自托管实现（子集产物 + 构建/覆盖/断言/聚合四脚本）留在缓做区，
+ * 不在产品包内。
  *
- * 为什么搬走而不是留着：留着 woff2 + 门脚本会让后来人以为「字体是做了的」——
- * 「不删」≠「不干扰」（D-1133）。恢复前必须满足的六条可执行判据在该目录 README 第 3 节。
+ * 产品包内不留 woff2 + 门脚本：留着会让读者以为「字体是做了的」——
+ * 「不删」≠「不干扰」。恢复前必须满足的六条可执行判据见缓做区 README 第 3 节。
  *
- * 为什么回系统栈（D-1132 三条事实，详见该目录 README 第 1 节）：
- *   1. 系统字体对 CJK 全覆盖 ⇒「子集过期 → 静默回落」这**整族失效模式消失**（撤下前实测积压 104 缺字）；
+ * 为什么用系统栈（三条事实，详见缓做区 README 第 1 节）：
+ *   1. 系统字体对 CJK 全覆盖 ⇒「子集过期 → 静默回落」这**整族失效模式消失**（自托管实测积压 104 缺字）；
  *   2. 自托管的真实收益是换机一致性，MVP 还没到多机分发阶段（宽差实测仅 0.15%）；
  *   3. 代价不是 328 KB，是**常开的高频门** —— 源码每加一个汉字就过期一次。
  *
@@ -44,15 +45,15 @@
  */
 
 /*
- * PLAN-0631 M2（D31-M2-视觉语言 = B 密集）：默认视觉语言 = B，token 直接落
+ * 默认视觉语言 = B（密集），token 直接落
  * 下文 `:root`（基础层），组件只消费 `var(--…)`，不散落新色值。
  *
  * A（克制）/ C（现状+）只保留为 **opt-in 覆盖**（`?variant=a` / `?variant=c`，
  * 见 `src/lib/visualVariant.ts`），**仅用于对比与回归，非发布默认**。
  * 没有 `data-xh-variant` 属性时渲染的就是 B —— 不存在"候选层"了。
  *
- * PLAN-0631 色彩方案（用户 2026-11-03「色彩不够克制 / 大块按钮一定要蓝色吗」）：
- * **默认 = C2′（蓝仅小面积，用户 2026-11-03 圈选）**，token 直接落在下文 `:root`；
+ * 色彩方案：
+ * **默认 = C2′（蓝仅小面积）**，token 直接落在下文 `:root`；
  * C1/C3 保留为 **opt-in 覆盖**（`?color=c1|c3`，见 `src/lib/colorScheme.ts`），
  * **仅对比用**。只改颜色语义 token；密度/圆角/字号沿用 B。
  * C2′ 的三条用户反馈（2026-11-03）：①主操作描边由 #8b93a1 弱化为 #c9cfd6；
@@ -100,10 +101,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * PLAN-0753 M1 (F2, task-167 render matrix): the shiki singleton emits dual-theme tokens with
+ * The shiki singleton emits dual-theme tokens with
  * `defaultColor: false` — every span carries both palettes as CSS custom properties and nothing
  * is pinned inline. Which palette paints follows the document scheme (the Tailwind `dark`
- * class on `<html>`; `data-xh-color` c1/c3 are light-palette variants and keep the light code
+ * scheme class on `<html>`; `data-xh-color` c1/c3 are light-palette variants and keep the light code
  * theme), so code blocks follow the app theme instead of a second, hardcoded one. Only color
  * and background switch — font-style/weight vars are intentionally not consumed because an
  * unset var would resolve to inherited rather than initial.
@@ -123,9 +124,9 @@
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
-    /* PLAN-0582 S2: two surface layers + one brand accent (review P0-2 / P2-1). */
+    /* Two surface layers + one brand accent. */
     --color-surface-canvas: var(--surface-canvas);
-    /* PLAN-0631 M0：hover 加深档（--border-strong），仅"可点行/卡片 hover"语义用。 */
+    /* hover 加深档（--border-strong），仅"可点行/卡片 hover"语义用。 */
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
     --color-popover: var(--popover);
@@ -133,7 +134,7 @@
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
     /*
-     * PLAN-0631 色彩方案：把"动作填充 / 链接 / 徽标 / 气泡"从 --primary 里拆出来。
+     * 把"动作填充 / 链接 / 徽标 / 气泡"从 --primary 里拆出来。
      * 默认 = C2′：action = 白底描边、bubble = 品牌蓝实心（用户反馈①③）；
      * C1/C3 在各自文件里覆盖这些 token（仅对比用）。
      */
@@ -159,7 +160,7 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
-    /* 纯系统字体栈（D-1132，自托管已缓做）。顺序依据 —— **中文优先，不是拉丁优先**：
+    /* 纯系统字体栈（自托管缓做）。顺序依据 —— **中文优先，不是拉丁优先**：
        ① 中文族排在前面时，中英文落在**同一族**（实测 A 栈：zh/lat/混排 CDP 全部报 Microsoft YaHei，
           latW 241.50）；把 "Segoe UI" 提到首位会让中英**拆成两族**（实测 B 栈：lat=Segoe UI、
           zh=Microsoft YaHei、混排 Segoe UI×8 + 雅黑×5 ⇒ 同一行两种字形基线不同，正是自托管当初要消灭的
@@ -169,7 +170,7 @@
        判据（可复算）：CDP CSS.getPlatformFontsForNode 取 zh/lat/混排三段，全部同族 = 通过。 */
     --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
     --font-heading: var(--font-sans);
-    /* task-1683：代码字体偏好也必须覆盖 Tailwind 的 `font-mono`，否则只有 CodeMirror
+    /* 代码字体偏好也必须覆盖 Tailwind 的 `font-mono`，否则只有 CodeMirror
        的 `.cm-scroller` 变化，标签/预览/代码片段仍停在旧字体栈。 */
     --font-mono: var(--xh-code-font, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
     --color-chart-5: var(--chart-5);
@@ -181,17 +182,17 @@
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) + 4px);
-    /* PLAN-0631 M0 圆角三档（语义变量；组件 M1 逐面翻，M0 只立变量+规则注释）：
+    /* 圆角三档（语义变量；组件只消费变量）：
        control = 按钮/输入/小控件；card = 卡片/面板；overlay = 弹层/dropdown。
-       PLAN-0631 M2（D31-M2 = B 密集）：三档默认都收进 `--radius`，**M2 当时冻结为 4px**；
+       三档默认都收进 `--radius`；
        A/C 需要分层时在各自变量集里覆盖（见 variant-a / variant-c）。
-       **现行基线（2026-11-06 用户裁定 A″ 整体固化）**：`--radius` = `0.625rem` = **10px**
-       （`d266e7e3` A″ 上调），已取代 M2 的 4px。圆角 10px 与「正文 14px·1.55 + 中性冷白 /
-       蓝拆分色板」同属 A″ 固化后的现行基线，不再待用户裁定；原待裁登记见 BL-397。 */
+       **现行基线**：`--radius` = `0.625rem` = **10px**。
+       圆角 10px 与「正文 14px·1.55 + 中性冷白 /
+       蓝拆分色板」同属 A″ 固化后的现行基线。 */
     --radius-control: var(--radius);
     --radius-card: var(--radius);
     --radius-overlay: var(--radius);
-    /* PLAN-0631 M0：tinted 弹层阴影（hue 取自 accent 264），仅弹层语义（M1 起 dropdown/popover 用）。 */
+    /* tinted 弹层阴影（hue 取自 accent 264），仅弹层语义（dropdown/popover 用）。 */
     --shadow-popover: 0 10px 30px oklch(0.25 0.03 264 / 0.14), 0 2px 8px oklch(0.25 0.03 264 / 0.1);
 }
 
@@ -213,12 +214,12 @@
     }
 
     /*
-     * PLAN-0631 M0：滚动条基线（Tailwind 4.3 scrollbar 家族的 token 层采纳；组件级
-     * utility（scrollbar-thin/scrollbar-gutter-*）M1 逐面翻）。thin = 不占布局宽度；
+     * 滚动条基线（Tailwind 4.3 scrollbar 家族的 token 层采纳；组件级
+     * utility（scrollbar-thin/scrollbar-gutter-*）逐面消费）。thin = 不占布局宽度；
      * gutter stable = 预留滚动槽，治"消息列表出现/消失滚动条时的布局抖动"。
      */
     /*
-     * task-294：滚动条 thumb 用**专用** token，不用 --border。
+     * 滚动条 thumb 用**专用** token，不用 --border。
      * 判据是 thumb vs track 的对比度 ≥ 3:1（WCAG 1.4.11 非文本对比度），不是"看起来有边框"：
      *   --border  oklch(0.922 0 0) → 浅色 1.155:1（#E5E5E5 对 #F5F5F5）
      *              oklch(1 0 0 / 10%) → 深色 1.256:1（合成后 #222323 对 #0A0A0A）
@@ -230,7 +231,7 @@
     :root {
         --scrollbar-thumb: oklch(0.6 0 0);
         /*
-         * task-119（用户 2026-11-20 00:48 裁定「层次用阴影与边框表达」）：卡片层次**不再靠
+         * 卡片层次**不靠
          * card/bg 面差**（neutral 只有 1.091、slate light 恒 1.000，结构上做不到），改由
          * 阴影承担。取两层：1px 贴边（描边感的软替代）+ 向下扩散（离开画布的悬浮感）。
          * 亮色用 foreground 的极低 alpha；深色必须**加不透明度并放大扩散**，否则在
@@ -240,7 +241,7 @@
          */
         --shadow-card: 0 1px 2px 0 oklch(0.145 0 0 / 0.06), 0 3px 8px -4px oklch(0.145 0 0 / 0.1);
         /*
-         * task-294：color-scheme 的权威声明。缺它时浏览器把原生控件（滚动条、焦点环、
+         * color-scheme 的权威声明。缺它时浏览器把原生控件（滚动条、焦点环、
          * checkbox/radio、日期选择器、autofill 底）一律按浅色渲染 —— 实测切深色后
          * 原生 textarea 仍是 rgb(255,255,255)。<meta name="color-scheme"> 只是 CSS
          * 加载前的前置提示，这里才是准绳（CSS 声明优先于 meta）。
@@ -255,7 +256,7 @@
      */
     :root.dark {
         color-scheme: dark;
-        /* task-119：深色档阴影（理由见 :root 注释）。黑阴影叠黑底要更重、扩散更大一档才看得见。 */
+        /* 深色档阴影（理由见 :root 注释）。黑阴影叠黑底要更重、扩散更大一档才看得见。 */
         --shadow-card: 0 1px 2px 0 oklch(0 0 0 / 0.55), 0 4px 12px -6px oklch(0 0 0 / 0.65);
     }
 
@@ -269,9 +270,9 @@
     }
 
     /*
-     * task-39：焦点轮廓**必须待在 base 层里**。
+     * 焦点轮廓**必须待在 base 层里**。
      *
-     * 这条原来写在 `@layer base` 之外 ⇒ 它是「无层规则」，按 CSS 层叠层规则**压过所有**
+     * 写在 `@layer base` 之外会成为「无层规则」，按 CSS 层叠层规则**压过所有**
      * Tailwind utility（无层 > 有层，与选择器特异性无关）。后果：`focus:outline-none`
      * 写了等于没写（哑弹），实测 `sidebar-session-search` 焦点态仍是 `outline-style: solid`。
      *
@@ -384,13 +385,13 @@
 }
 
 /*
- * PLAN-0631 M2 默认视觉语言 = B（密集，用户 2026-11-03 圈选；决策 D31-M2）。
+ * 默认视觉语言 = B（密集）。
  *
  * 下面这些数值是用户圈选的 B，**不要改数值**；改语言 = 改这一层，组件不写死色值/字号。
  * - 密度：间距 = Tailwind 默认 4px 步进（`--spacing`）、正文 14px / 行高 20px（上游
  *   `calc(1.25 / 0.875)`）、表格行 32px（见文件下方 `tr` 规则）。这三者是同一档：
- *   `h-8` = 32px 与 `tr` = 32px 对齐。D-1842 之前这里曾是 3.5px 步进 + 行高 1.55，
- *   两处都已在下方 `:root` 删除（那是「行高装不下内距」的根因，见该处注释）。
+ *   `h-8` = 32px 与 `tr` = 32px 对齐。3.5px 步进 + 行高 1.55 会让行高装不下内距，
+ *   所以下方 `:root` 不覆盖这两处。
  * - 圆角：主档 4px（`rounded-sm` 档收到 0，小控件方正）、消息气泡 8px
  *   （`--radius-3xl`，`rounded-3xl` 的消费点是 `BubbleContent`）。
  * - 强调色：**只有一个** `#2450c8`，只出现在 CTA / 焦点环 / 当前项；`--accent`
@@ -404,17 +405,17 @@
  */
 :root {
     /*
-     * task-48 M2：颜色 token 已迁出本文件 —— 5 个 shadcn base color 方案在
+     * 颜色 token 不在本文件 —— 5 个 shadcn base color 方案在
      * styles/themes/color-shadcn-{neutral,gray,slate,stone,zinc}.css（neutral 是默认）。
-     * 本块只保留**共享几何** token，以及 task-1642 的三个派生选中态 token。
+     * 本块只保留**共享几何** token，以及三个派生选中态 token。
      *
-     * --surface-canvas 是本仓的历史别名（全局条与设置左栏底色），统一指向官方 --sidebar，
+     * --surface-canvas 是全局条与设置左栏底色的别名，统一指向官方 --sidebar，
      * 这样它跟着方案自动变，不再自带一套灰阶。
      */
     --surface-canvas: var(--sidebar);
 
     /*
-     * task-1642：跨组件的「当前项」只消费这三个语义 token。
+     * 跨组件的「当前项」只消费这三个语义 token。
      * 底面与指示条从 --primary 派生；正文保持 --foreground，避免为了染色牺牲 4.5:1。
      */
     --selected-bg: color-mix(in oklab, var(--primary) 14%, var(--card));
@@ -422,9 +423,9 @@
     --selected-indicator: var(--primary);
 
     /*
-     * task-130（D-1910）：会话列宽 —— 单列 fluid-then-cap（先流式、到上限封顶）。
+     * 会话列宽 —— 单列 fluid-then-cap（先流式、到上限封顶）。
      *
-     * 起因不是「896 太窄」，而是**两套栅格**：composer 内层写死 896，而消息气泡是 75% 无上限
+     * 必须统一成一套栅格：composer 内层写死 896，而消息气泡是 75% 无上限
      * ⇒ 3440 下 composer 左缘与消息左缘永不 X 轴对齐（实测差 ~595px）。本 token 让四处
      * （composer 内层 / 消息列 / 跟进队列 / 团队看板）共用同一个列宽基数：min(父宽, 96rem)。
      * 后续「带层 / 内部布局 / 元信息行」只改 token 或内层结构，不再各写各的 max-w。
@@ -433,13 +434,13 @@
     --chat-column-max: 96rem;
 
     /*
-     * task-130：气泡可读性上限（宽屏）。为何不是 ch：ch 是「0」的数字宽，本页 14px 字号下 ch≈7.8px，
+     * 气泡可读性上限（宽屏）。为何不是 ch：ch 是「0」的数字宽，本页 14px 字号下 ch≈7.8px，
      * 68ch≈530px 对 CJK 只剩 29 汉字/行（低于 30 行/字的可读门槛）；44em = 44×14 = 616px ⇒ 约 44 汉字/行。
      */
     --chat-bubble-max: 44em;
 
     /*
-     * PLAN-0702 / BL-327: mobile safe-area insets. Defined once at the root; components consume the
+     * Mobile safe-area insets. Defined once at the root; components consume the
      * vars. env(safe-area-inset-*) is 0 on desktop browsers, so no layout change when absent.
      * `useMobileSafeArea` overrides the bottom var to 0px while the on-screen keyboard is open.
      */
@@ -448,23 +449,23 @@
     --mobile-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
     --mobile-safe-area-inset-left: env(safe-area-inset-left, 0px);
     /*
-     * PLAN-0673 UI 视觉 token 实验（A″ = A 几何 + B 色彩，2026-11-05 用户批准）：
+     * UI 视觉 token（A″ = A 几何 + B 色彩）：
      * 只改亮色 token；`.dark` 段本轮不动。`.dark` 只换调色板，不改几何 —— 密度/字号/圆角
      * 全部只在下方 `:root` 定义一次（字阶 token 的唯一性由 `chatBubbleTypography.spec.ts` 守）。
      * 对照度：正文 #16181d/#fbfbfc 16.9:1、次要 #64686f/#f5f6f8 5.18:1、
      * 填充蓝 #3b5bd0 白字 5.84:1（详见 .local/evidence/xh-ui-refresh/token-experiment.md）。
      */
-    /* BL-518 / PLAN-0714：overlay 层级 token（改层级只改这里；组件只消费 var）。 */
+    /* overlay 层级 token（改层级只改这里；组件只消费 var）。 */
     --z-modal-backdrop: 60;
     --z-popover: 70;
     --z-select: 70;
     /* vue-sonner 库内硬编码 999999999（lib/index.css:43）；此 token 仅用于文档对齐。 */
     --z-toast: 999999999;
     /*
- * task-48 M2（配色统一到 shadcn-vue 官方 5 个 base color）：
- * 原「色彩方案语义角色」注释（C2′ 的 action/bubble/link/badge 四段 + C1/C3 覆盖说明 + 边框三级
- * --border-strong/--border-subtle）已随 token 一并下线 —— 现在颜色只有一套语义角色，取值全部来自
- * styles/themes/color-shadcn-{neutral,gray,slate,stone,zinc}.css，本文件不再定义任何颜色 token。
+ * 配色统一到 shadcn-vue 官方 5 个 base color：颜色只有一套语义角色，取值全部来自
+ * styles/themes/color-shadcn-{neutral,gray,slate,stone,zinc}.css，本文件不定义任何颜色 token。
+ * C2′ / C1 / C3 的语义角色段与边框三级都已并入这一套。
+ *
  * 自有颜色只剩 --surface-canvas 别名与 --selected-* 派生值；后者只消费官方
  * --primary / --foreground / --card，不新增基础色值。
  */
@@ -475,7 +476,7 @@
     /*
      * 密度：间距回到 Tailwind 默认 4px 步进（@theme 的 --spacing）。
      *
-     * D-1842（用户 2026-11-16：「56 需要根治…代码尽量不要有历史遗留」）之前这里覆盖成
+     * 这里若覆盖成
      * 0.21875rem（= 0.25rem × 0.875 = 3.5px），把全站 h-N / p-N / size-N 缩了 12.5%：
      * h-8 只剩 28px，而 vendor 按钮声明 p-2（7×2）+ 正文 21.7px = 35.7 > 28 ⇒ 内距算术上
      * 兑现不了，文字净空仅 3.15px —— 用户反馈的「行高太小」即此。
@@ -485,14 +486,14 @@
      * 两条都在本批撤回，缺一不可：
      * - --spacing → 默认 0.25rem：h-8 = 32px。
      * - --text-sm--line-height → 默认 calc(1.25 / 0.875)（14px 档 = 20px）：它是 A″
-     *   （d266e7e3）实验上调的绝对值 1.55，行高变高会把上面 35.7 撑得更大。
+     *   的绝对值 1.55 会把上面 35.7 撑得更大。
      *   两条一起恢复到上游几何后净空 = (32 − 20) / 2 = 6px，与 shadcn 原生一致。
      *   （只恢复 --spacing 则净空 (32 − 21.7) / 2 = 5.15px —— 仍偏紧，所以必须同批。）
      * - 表格行仍钉 32px（见下方 tr 规则），恰好与恢复后的 h-8 同档。
      *
-     * 仍是非默认、但**不在本轮范围**的同族遗留（已报 Lead，勿在此默改）：
+     * 仍是非默认、但**不在本轮范围**的同族覆盖（勿在此默改）：
      * --text-xs--line-height 1.6（默认 1.333）、--text-base 0.9375rem（默认 1rem）、
-     * --leading-relaxed 1.55（默认 1.625；气泡正文 token，与已删的 1.55 原为成对值）。
+     * --leading-relaxed 1.55（默认 1.625；气泡正文 token）。
      */
     --text-xs: 0.75rem;
     --text-xs--line-height: 1.6;
@@ -515,10 +516,10 @@ html:not([data-xh-variant]) tr {
 }
 
 /*
- * task-48 M2：原「C2′ 白底按钮 1px 描边 + hover 浅灰底」的两条补偿规则已删除 ——
- * 它们靠 `[class*="bg-action"]` 与 `html:not([data-xh-color])` 命中，而两张牌都随 M2 消失：
- * `bg-action` 类名已全量塌陷成 `bg-primary`（34 文件 / 61 处），`data-xh-color` 现在恒被设置
- * （5 个方案之一，含默认 neutral）。主按钮外观自此完全由官方 `--primary` / `--border` 决定。
+ * 主按钮外观完全由官方 `--primary` / `--border` 决定，不写「白底按钮 1px 描边 + hover 浅灰底」的补偿规则。
+ * 这类规则靠 `[class*="bg-action"]` 与 `html:not([data-xh-color])` 命中，而两张牌都不存在：
+ * `bg-action` 类名是 `bg-primary`，`data-xh-color` 恒被设置
+ * （5 个方案之一，含默认 neutral）。
  */
 
-/* task-48 M2：原 .dark 颜色块已搬进 styles/themes/color-shadcn-*.css 的 `.dark` 选择器。 */
+/* .dark 颜色块在 styles/themes/color-shadcn-*.css 的 `.dark` 选择器里。 */

@@ -37,7 +37,7 @@ public class HookAdvisorRegistry {
     public static final String ACTION_APPROVAL_REQUESTED = "approval.requested";
 
     /**
-     * The frozen action-class vocabulary. Exact match only — globs are rejected by ruling.
+     * The frozen action-class vocabulary. Exact match only — globs are rejected.
      *
      * <p>The four context/tool/skill/decision guard inputs are actual trigger events (the event
      * catalog is closed). A template may subscribe only to those four

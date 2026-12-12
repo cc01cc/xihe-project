@@ -36,9 +36,9 @@ function createLayerRecord<T>(create: () => T): Record<PolicyRuleLayer, T> {
 }
 
 /**
- * task-45：只产出**可读文案**（改前拼 `CODE: english detail` 直出）。
+ * 只产出**可读文案**（不拼 `CODE: english detail`）。
  *
- * task-78：**形状跟着消费者走，不是一刀切**。本 store 里两类错误位的处境不同，分别记在这里：
+ * **形状跟着消费者走，不是一刀切**。本 store 里两类错误位的处境不同，分别记在这里：
  *
  * - `toolFacesError`：有**诊断面**消费者（`ToolFacesView` 设置页的持久错误卡）⇒ 存**整份**
  *   `ErrorPresentation`（同 `features/workspace/stores/scheduledTasks.ts:78`）。理由不是「统一好看」：
@@ -46,10 +46,10 @@ function createLayerRecord<T>(create: () => T): Record<PolicyRuleLayer, T> {
  *   **错误码**」），那句文案要求用户出示一个码，页面就必须给出码 —— 只存 copy 等于把码丢在路上。
  *   原来拆成 `toolFacesError` + `toolFacesErrorDetail` 两个字段，两者永远同生同灭，合并后少一个可漂移的字段。
  * - `domainsError` / `rulesError` / `conflictsError`：**当前没有任何渲染消费者**（唯一会渲染它们的
- *   policy-rule 编辑器已随 task-74 B4 / PLAN-0752 M1 退役：`/settings/policy` 只剩 302 与 403 两条
+ *   policy-rule 编辑器不存在：`/settings/policy` 只剩 302 与 403 两条
  *   断言，见 `e2e/mock/policy-management.spec.ts:341-347`）⇒ 屏上没有文案，**判据不适用**，
- *   2026-11-17 不动类型（无消费者时改类型是纯噪音）。它们仍是孤儿字段：要么将来接回屏面时按本段
- *   口径存整份 presentation，要么单独清理，登记在 task-78 判读表里。
+ *   无消费者时不动类型（改类型是纯噪音）。它们仍是孤儿字段：要么将来接回屏面时按本段
+ *   口径存整份 presentation，要么单独清理。
  */
 function errorCopy(cause: unknown, fallback: string): string {
     return presentCauseError(i18n.global.t, cause, fallback).copy;
@@ -77,7 +77,7 @@ export const usePolicyAdminStore = defineStore("policyAdmin", () => {
         toolFaces = ref<PolicyToolFaceView[]>([]),
         toolFacesScope = ref<PolicyToolFaceQueryScope>("workspace"),
         toolFacesLoading = ref(false),
-        /** task-78：工具面页是诊断面 ⇒ 存整份 presentation（copy + code + technicalDetail）。 */
+        /** 工具面页是诊断面 ⇒ 存整份 presentation（copy + code + technicalDetail）。 */
         toolFacesError = ref<ErrorPresentation | null>(null),
         toolFacesForbidden = ref(false),
         classifyingTool = ref(false);

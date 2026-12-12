@@ -38,8 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M2-11 batch C + M2-10b G1 (task-237): add/move/remove a member, and the three clauses
- * of `verify.md` V2-11 that G1 pins.
+ * Add/move/remove a member, and the three clauses
+ * of `verify.md` that the contract pins.
  *
  * <p>The clauses are asserted as <b>readings</b>, not prose:</p>
  * <ol>
@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       hold while the third is broken.</li>
  * </ol>
  *
- * <p>The negatives also cover the authorization order this card keeps re-establishing: a non-member
+ * <p>The negatives also cover the authorization order this service keeps re-establishing: a non-member
  * is a <b>404</b> on the member face too, and a member without `MANAGE_ORG_UNIT_MEMBERS` is a 403
  * <b>with its code asserted</b> (a status-only assertion cannot tell "the atom gate" from "some
  * other 403").</p>
@@ -181,7 +181,7 @@ class OrgUnitMemberServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * R31 (task-956): the old assertion "the membership row is gone" is no longer enough. The
+     * The assertion "the membership row is gone" is not enough. The
      * invariant is the MVP one: <b>no path may leave an active subject outside the org</b>. So after
      * a remove the subject must be (a) absent from every unit <b>and</b> (b) deactivated — an
      * account row that survives for traceability, but one that cannot authenticate. A second

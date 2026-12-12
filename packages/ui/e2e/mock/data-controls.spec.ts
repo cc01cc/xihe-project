@@ -11,7 +11,7 @@ test.describe("Data Controls", () => {
             // assertions below read the zh-Hans copy, so the fixture must request zh-CN; seeding
             // a locale other than the copy under test is what made this spec red.
             localStorage.setItem("xihe-language", "zh-CN");
-            // PLAN-0752 M4：`/settings/data` 是「有 atom」页（`WRITE_INSTANCE_CONTENT`，导出另需实例管理员）。
+            // `/settings/data` 是「有 atom」页（`WRITE_INSTANCE_CONTENT`，导出另需实例管理员）。
             // 去看 `DataControlsView` 的 `canUseInstanceData`：零能力 ⇒ 整页只渲染 403 卡片、
             // 导出/导入按钮不挂载。本 spec 不带 `setupMockAuth`（它自己 stub 全部 `/api/v1/**`），
             // 所以在这里直接种一个带实例管理员能力的能力投影。
@@ -56,9 +56,9 @@ test.describe("Data Controls", () => {
         await expectPlatformScreenshot(page, "data-controls-buttons.png");
     });
 
-    // task-376：正例的行为契约用 testid 锚（D-1225），且不带视觉门 ——
+    // 正例的行为契约用 testid 锚，且不带视觉门 ——
     // 上面那条视觉用例在非 linux 平台整条 skip（helpers/visual.ts:16），
-    // 把 testid 断言塞进它等于在本机一条都没跑（D-1199：要证明被测路径真跑了）。
+    // 把 testid 断言塞进它等于在本机一条都没跑（要证明被测路径真跑了）。
     test("mounts all four data controls when the atom is present", async ({ page }) => {
         // 能力位与原子互不蕴含（auth/CapabilityProjectionService）⇒ 测原子路径就把能力位拿掉：
         // 零能力用户 + 权威投影只带 WRITE_INSTANCE_CONTENT ⇒ 四控件应挂载。
@@ -107,7 +107,7 @@ test.describe("Data Controls", () => {
         await expect(page.getByTestId("settings-data-import-file")).toHaveCount(1);
     });
 
-    // task-367 普查出的「真盲区」反面补钉：无 WRITE_INSTANCE_CONTENT 原子 ⇒ 四控件整块不挂载
+    // 「真盲区」反面补钉：无 WRITE_INSTANCE_CONTENT 原子 ⇒ 四控件整块不挂载
     // （不是 disabled），门是 DataControlsView 的 `v-if=dataDenied` atom-denied 分支。
     test("unmounts all data controls without the WRITE_INSTANCE_CONTENT atom", async ({ page }) => {
         // beforeEach 种的是实例管理员；这里后写一条 init script 覆盖成零能力投影
@@ -125,7 +125,7 @@ test.describe("Data Controls", () => {
         });
         let retentionRequests = 0;
         await page.route("**/api/v1/**", (route) => {
-            // PLAN-0752 T4.4 判据②：无权限整页 403 ⇒ 连保留期取数都不该发。
+            // 判据②：无权限整页 403 ⇒ 连保留期取数都不该发。
             if (route.request().url().includes("/checkpoints/retention")) retentionRequests++;
             return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
         });
@@ -149,7 +149,7 @@ test.describe("Data Controls", () => {
         expect(retentionRequests).toBe(0);
     });
 
-    // task-76（Lead 裁定 ②）：判据落在**行为**上 —— 点「导出会话」不发 `/config/export`、不产生
+    // 判据落在**行为**上 —— 点「导出会话」不发 `/config/export`、不产生
     // 下载；点「导出设置」仍恰好一次并落盘 `xihe-settings.json`（别把唯一能用的那个一起弄坏）。
     // 浏览器里 Playwright 的 `download` 事件是真实落盘的唯一证据（jsdom 完全观测不到）。
     test("task-76: chats export is inert while settings export still downloads", async ({

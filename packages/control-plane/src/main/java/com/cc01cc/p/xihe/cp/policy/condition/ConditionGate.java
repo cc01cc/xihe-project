@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * Conditions attached <b>per grant row</b>, kept separate from the grant's permission
- * atoms (spec/security/authorization.md §2.2: conditions and grants are two data sets; changing a
+ * atoms (conditions and grants are two data sets; changing a
  * condition never requires re-issuing a grant).
  *
  * <p>Row identity is the grant id, so an atom that covers a pair but whose row carries a failing

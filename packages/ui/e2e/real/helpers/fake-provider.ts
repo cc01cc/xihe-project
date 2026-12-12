@@ -5,7 +5,7 @@ const FAKE_LLM_PORT = process.env.XIHE_FAKE_LLM_PORT || "12680";
 const FAKE_MODEL = "fake-m2d-probe";
 
 /**
- * PLAN-0670 M2d 探针共用夹具：给新用户建 USER 作用域 `openai` 连接（指向 e2e-host 的
+ * 探针共用夹具：给新用户建 USER 作用域 `openai` 连接（指向 e2e-host 的
  * fake LLM、dummy key）→ verify READY → user 层 llm profile 指向它。
  * 这样 `POST /sessions` 能解析出可用 profile，而 Agent 侧由 e2e-host 的
  * `XIHE_API_BASE`/fake key 落在同一个 fake server 上。

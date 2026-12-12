@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1912: the append-once, revert-by-mark store behind the guard-surface apply path (V278).
+ * The append-once, revert-by-mark store behind the guard-surface apply path.
  *
  * <p>The table is created by {@code V278__task1912_guard_surface_applications.sql}; each row is
  * keyed by the advice delivery ({@code uq_guard_surface_delivery}) so a duplicated delivery cannot

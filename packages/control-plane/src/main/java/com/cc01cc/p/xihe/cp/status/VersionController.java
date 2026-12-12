@@ -15,10 +15,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0534: deployment identity surface.
+ * Deployment identity surface.
  *
  * <p>This is the only module surface allowed to read {@code XIHE_STACK_ID}
- * (PLAN-0533 invariant I6). It reports identity, not health: an unreachable
+ * and no other surface may. It reports identity, not health: an unreachable
  * Agent or Runtime yields {@code 200} with that module's version as
  * {@code null}. {@code modules.ui} is intentionally absent.
  */

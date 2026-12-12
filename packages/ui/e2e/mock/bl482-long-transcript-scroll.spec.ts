@@ -1,15 +1,15 @@
-// timeout-exempt: 千条级真实浏览器滚动留证（PLAN-0753 M4 task-185），单步滚动采样按设计超过默认 10s 预算
+// timeout-exempt: 千条级真实浏览器滚动留证，单步滚动采样按设计超过默认 10s 预算
 /**
- * PLAN-0753 M4（task-185）—— **千条级长会话窗口化滚动留证**（mock 车道，真实 Chrome Beta）。
+ * **千条级长会话窗口化滚动留证**（mock 车道，真实 Chrome Beta）。
  *
  * 为什么必须真浏览器：窗口化四项契约（prepend 保位 / 贴底跟随 / 动态高度 / 滚动锚定）全部是**布局事实**；
  * jsdom 无布局，只能给合成数字。本 spec 在 1200 条真实消息上钉四条产品可见判据：
  * 1. 窗口有界：任意滚动位置渲染行数远小于总条数（窗口化真的在切页）；
  * 2. 能到顶/能到底：上滚单调不增直到 0（不拽回），到底后末行在 DOM 里；
  * 3. 占位与视口同步：离底时上下占位都 > 0（scrollHeight 由占位撑住，滚动条语义不变）；
- * 4. 全程零 pageError / console error（窗口化生效下无 BL-315 自触发循环）。
+ * 4. 全程零 pageError / console error（窗口化生效下无自触发循环）。
  *
- * 截图留证：`XH_0753_EVIDENCE_DIR` 存在时写到该目录（PLAN evidence 目录），否则落 Playwright 输出目录。
+ * 截图留证：`XH_0753_EVIDENCE_DIR` 存在时写到该目录，否则落 Playwright 输出目录。
  */
 import { expect, test, type Page } from "@playwright/test";
 import { ChatPage } from "../page-objects/ChatPage";
@@ -25,7 +25,7 @@ const TOTAL = 1_200;
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * 产品侧「最近 500 条」上限（PLAN-0670 M2d.3）：注入 1200 条时窗口表里保留最后 500 条，
+ * 产品侧「最近 500 条」上限：注入 1200 条时窗口表里保留最后 500 条，
  * 更早的 700 条以「已折叠 · 点击加载」横幅占位（不是虚拟窗口）。所以"表顶"= 第 700 条，
  * 不是第 0 条 —— 上滚到顶的判据要用它。
  */
@@ -246,13 +246,13 @@ test.describe("PLAN-0753 M4：千条级长会话窗口化滚动留证", () => {
         // —— 回到底部：末行可见、下占位归零 ——
         const beforeBottom = await readSample(page);
         await scrollToOffset(page, beforeBottom.scrollHeight);
-        // task-332（BL-603）：判据 = 「距**自身**底部 ≤ 8px」，`scrollHeight`/`clientHeight`/`scrollTop`
+        // 判据 = 「距**自身**底部 ≤ 8px」，`scrollHeight`/`clientHeight`/`scrollTop`
         // 必须**同一次读数内**取。旧写法拿跳前的 `beforeBottom.scrollHeight ± 40px` 当跳后上界，前提不成立：
         // 窗口化下总高 = 「已测行实测 + 未测行 fallback 120px」之和（`useVirtualMessageWindow.ts:95`
         // 的 `estimateSize`），一次跳到底会把几条从未量过的短行从 120px 估算换成 ~45px 实测 ⇒ 总高在
-        // 跳的瞬间收缩数百 px（BL-603 实测 −224 / −252 px），`max` 随之下降，40px 容差被击穿 ——
+        // 跳的瞬间收缩数百 px（实测 −224 / −252 px），`max` 随之下降，40px 容差被击穿 ——
         // 而那一轮同一读数里 `scrollHeight − clientHeight − scrollTop = 0`，产品正贴在自身最大滚动位。
-        // 写法与 `bl340-anchor-invariant.spec.ts:87-99`、`bl316-scroll-follow.spec.ts:96-99` 同源；
+        // 写法与上滚锚定门、滚动跟随门同源；
         // 8px 比旧 40px 更严 —— 这是收紧判据，不是放宽。
         await expect
             .poll(

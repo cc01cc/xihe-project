@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1912: the read and revert face of an applied guard-surface narrowing.
+ * The read and revert face of an applied guard-surface narrowing.
  *
  * <p>The write side lives in {@code AssembledSurfaceAdviceExecutor}: one row per applied delivery,
  * carrying the before/after documents. This class is the product's answer to "show me what the
@@ -23,7 +23,7 @@ import java.util.UUID;
  * Re-publishing the before document would change a <em>future</em> run's assembly, not undo the
  * past, and would create a second writer over the same surface. The durable mark is therefore
  * the authoritative answer: consumers that read {@link #appliedForRun} see the narrowing only
- * while the row is {@code applied}, and a reverted row is skipped.</p>
+ * as long as the row is {@code applied}, and a reverted row is skipped.</p>
  */
 @Service
 public class GuardSurfaceApplyService {

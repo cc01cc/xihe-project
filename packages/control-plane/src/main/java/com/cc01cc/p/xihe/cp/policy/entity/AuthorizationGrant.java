@@ -44,10 +44,10 @@ public class AuthorizationGrant {
     private String roleName;
 
     /**
-     * The preset this row was imported from. Display and
+     * The preset this row derives from. Display and
      * &quot;compare / realign&quot; only — it never participates in a decision. Rows whose
-     * {@code source} is not {@code assigned} keep it NULL (V186 backfills it only for a
-     * unique preset match); {@code originPresetId} carries no constraint on purpose, an
+     * {@code source} is not {@code assigned} keep it NULL (nothing to point at);
+     * {@code originPresetId} carries no constraint on purpose, an
      * orphaned id must not break the read face (same in-memory-only discipline as
      * {@code OrgUnitGrantExpander.SOURCE} staying out of {@code grants}).
      */
@@ -60,13 +60,13 @@ public class AuthorizationGrant {
     /**
      * The scope this materialized atom belongs to. {@code instance} rows always
      * participate in evaluation; {@code workspace} rows only when the request resolves to that
-     * workspace. Defaults to {@code instance} so every pre-V87 row keeps its (instance-wide)
+     * workspace. Defaults to {@code instance}, so a row without an explicit scope keeps its (instance-wide)
      * meaning.
      */
     @Column(name = "scope_type", nullable = false, length = 16)
     private String scopeType = "instance";
 
-    /** NULL for {@code instance} scope; the workspace id for {@code workspace} scope (V87 CHECK). */
+    /** NULL for {@code instance} scope; the workspace id for {@code workspace} scope. */
     @Column(name = "scope_id", columnDefinition = "uuid")
     private UUID scopeId;
 

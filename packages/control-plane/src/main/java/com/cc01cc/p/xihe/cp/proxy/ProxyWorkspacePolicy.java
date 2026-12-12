@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * D-2004 §2: the workspace narrowing. {@code selection == null} means "inherit the instance
+ * The workspace narrowing. {@code selection == null} means "inherit the instance
  * default", never "no boundary".
  */
 @Entity

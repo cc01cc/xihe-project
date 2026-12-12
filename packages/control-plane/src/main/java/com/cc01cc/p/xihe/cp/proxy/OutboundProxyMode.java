@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * D-2034: the MVP outbound proxy mode.
+ * The MVP outbound proxy mode.
  *
  * <p>{@code system} follows the host's static HTTP(S) proxy environment. When the host has no
  * proxy configured it is equivalent to {@code direct}. {@code direct} never reads the proxy

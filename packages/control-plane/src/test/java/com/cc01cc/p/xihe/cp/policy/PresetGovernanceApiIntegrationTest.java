@@ -27,9 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-996: the compare / realign HTTP face against a real PostgreSQL + Spring context.
+ * The compare / realign HTTP face against a real PostgreSQL + Spring context.
  *
- * <p>These cases are deliberately end-to-end: the point of the card is that the difference a user
+ * <p>These cases are deliberately end-to-end: the point is that the difference a user
  * sees is exactly what the replay writes, so the assertions read the {@code grants} table
  * ({@code source}, {@code origin_preset_id}, row counts) rather than only the JSON.</p>
  */

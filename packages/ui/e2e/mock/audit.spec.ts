@@ -30,7 +30,7 @@ const chatEntry = {
 };
 
 // Entry policy snapshots mirror the exact wire shape of CP OperationPolicySummary
-// (PLAN-0328 T1.15/T1.7): lower-case enums, nullable matchedRule/mode/allowedBy, and the
+// (wire contract): lower-case enums, nullable matchedRule/mode/allowedBy, and the
 // nullable `reused` session-reuse annotation (null = not applicable).
 const invAuto = {
     type: "mcp_invocation",
@@ -87,7 +87,7 @@ const invReuse = {
     ...invAuto,
     id: "inv-reuse",
     toolCallId: "call-reuse-4",
-    // T1.7: the engine verdict stayed `ask`; the dispatch was then authorized by an exact
+    // The engine verdict is `ask`; the dispatch is then authorized by an exact
     // session fingerprint reuse, which the projection annotates with reused=true.
     policy: {
         effect: "ask",
@@ -457,7 +457,7 @@ test.describe("Audit read view (PLAN-0466)", () => {
             "结构化",
         );
 
-        // T1.7: only the reused=true entry carries the reuse marker (icon + text); the null rows
+        // Only the reused=true entry carries the reuse marker (icon + text); the null rows
         // and the null rows must not have reuse invented for them.
         const reuseResponse = page.waitForResponse(detailResponse("inv-reuse"));
         await page.getByTestId("settings-audit-entry-inv-reuse").click();
@@ -477,7 +477,7 @@ test.describe("Audit read view (PLAN-0466)", () => {
         await expect(page.getByTestId("settings-audit-policy-call-ask-3-reused")).toHaveCount(0);
         await expect(page.getByTestId("settings-audit-policy-absent-inv-legacy")).toHaveCount(0);
 
-        // The answerer annotation stays unimplemented (T1.9): the view must not invent it.
+        // The answerer annotation is unimplemented: the view must not invent it.
         await expect(page.getByTestId("settings-audit-items").getByText(/回答者/)).toHaveCount(0);
     });
 

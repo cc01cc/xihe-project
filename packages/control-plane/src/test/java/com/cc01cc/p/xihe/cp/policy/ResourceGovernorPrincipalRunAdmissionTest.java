@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1239: the per-principal chat-run ceiling, layered under the workspace ceiling of task-1200.
+ * The per-principal chat-run ceiling, layered under the workspace ceiling.
  *
- * <p>The failure mode this card exists to prevent is the one {@code LimitSpec} makes easy: every
+ * <p>The failure mode this guard exists to prevent is the one {@code LimitSpec} makes easy: every
  * field is nullable and {@code null} means "never refuse", so a principal layer configured with a
  * null ceiling would look installed and enforce nothing. These assertions therefore pin, in order:
  * the ceiling actually refuses ({@code 1 ⇒ second run 429}), it refuses on the <b>principal</b> axis

@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-2021: break-glass is a separate face from ordinary subscription reads.
+ * * Break-glass is a separate face from ordinary subscription reads.
  *
  * <p>{@code GET /calendar/events?calendarIds=} never accepts a {@code reason}; a reason on the
  * per-calendar route is a real break-glass read, scoped to one calendar, audited exactly once.
@@ -120,7 +120,7 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-2021 requirement 8, defect 1 closed by {@code f2ed7699b}: the positive break-glass read
+     * * The positive break-glass read must answer 200 and write exactly one audit row.
      * must answer 200 and write exactly one audit row. In particular, a successful read cannot be
      * a 500 from "cannot execute INSERT in a read-only transaction"; the transaction boundary is
      * part of the contract, not an implementation detail.

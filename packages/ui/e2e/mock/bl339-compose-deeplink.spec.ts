@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-339 · 深链预填（`?compose=<base64url(JSON)>`）的 mock E2E。
+ * 深链预填（`?compose=<base64url(JSON)>`）的 mock E2E。
  *
  * 产品口径：外部入口（托盘 / 通知 / CLI / 别的应用）能把「要发的内容 + 目标主体」带进来，
  * 但**只预填、绝不代发**。本 spec 用 mock 夹具自包含地证三件事：
@@ -94,9 +94,9 @@ test.describe("BL-339 深链预填", () => {
     });
 
     /**
-     * task-113 第 0 步（BL-339，2026-11-15）：**名册未就绪时，整条深链不得被消费**。
+     * 第 0 步：**名册未就绪时，整条深链不得被消费**。
      *
-     * <p>缺陷（task-111 定位，file:line 见卡）：`InputArea.prefillDraft` 用 `participants ?? []` 当候选过滤
+     * <p>缺陷：`InputArea.prefillDraft` 用 `participants ?? []` 当候选过滤
      * ⇒ store 的「未加载」（`participants === null`）被折叠成「空」⇒ `to`/`cc` 里的 id **全被滤掉却不报错**；
      * 而 `ChatPanel` 把 `applied`/`idle` 都当已消费 ⇒ `compose` 参数被 `replace` 清掉 ⇒ **收件人永久丢失**，
      * 重开同一链接也不会再预填；wire 上 `toTargetsPayload` 退化成 `undefined`（省略键）⇒ CP 走默认响应者
@@ -114,7 +114,7 @@ test.describe("BL-339 深链预填", () => {
 
         const TEXT = "来自托盘的预填内容：请转给 Mock Agent";
         const TO_ID = "participant-agent";
-        // task-113 B 步：这条链路上原本没有任何观察面（`InputArea.vue` 里 `console.*` 零命中），
+        // B 步：这条链路没有其他观察面（`InputArea.vue` 里 `console.*` 零命中），
         // 所以 warn 必须被收下来当证据，否则「静默」只能靠读源码断言。
         const warnings: string[] = [];
         page.on("console", (message) => {
@@ -181,13 +181,13 @@ test.describe("BL-339 深链预填", () => {
     });
 
     /**
-     * task-113 A 步判据（第三形态）：**名册已加载但 id 不在册 ⇒ 一个都不写 + 保留参数**。
+     * A 步判据（第三形态）：**名册已加载但 id 不在册 ⇒ 一个都不写 + 保留参数**。
      *
      * <p>这是「全有或全无」的判别用例：旧行为会把命中的那个填上去、漏掉的静默丢 ⇒ 用户看到 1 个
      * chip 就以为通知了 2 个人。断言：①没有 chip ②warn 走「名册已加载」分支（与「尚未加载」可区分）
      * ③**参数被消费** ④用户可见提示点名 **id**（不是「部分收件人无效」这种没点名的话）。</p>
      *
-     * <p>**规格变更（task-126 F3，2026-11-15）**：本条此前断言「参数保留（可重试）」。那个期望把
+     * <p>**规格说明**：本条此前断言「参数保留（可重试）」，该期望把
      * **不可满足**（这些 id 永远不在本会话名册里）与 **可满足但还没到**（名册未加载）钉成了同一形态 ⇒
      * 深链参数**永久滞留 URL**、每次重试刷一条 warn、界面零提示。现在按「能不能满足」分流：
      * 名册未到 ⇒ 保留参数等重试（见上一条用例）；id 不在册 ⇒ 消费参数 + 提示一次。
@@ -255,7 +255,7 @@ test.describe("BL-339 深链预填", () => {
     });
 
     /**
-     * task-126 F4：**「名册到达后重试」这条承重跳此前没有用例钉住**。
+     * **「名册到达后重试」这条承重跳此前没有用例钉住**。
      *
      * <p>`InputArea.prefillDraft` 里 `input.value === next.text ⇒ applied` 的幂等分支是它成立的前提：
      * 没有它，重试时正文已被自己写过 ⇒ 判成「用户已输入」⇒ `blocked` ⇒ 参数永远清不掉（缺陷以新机制复活）。

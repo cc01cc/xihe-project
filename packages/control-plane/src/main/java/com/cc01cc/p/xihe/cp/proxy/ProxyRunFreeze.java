@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * D-2004 §4 / DEV-017 §4: the proxy choice frozen at Run admission.
+ * The proxy choice frozen at Run admission.
  *
  * <p>{@code registryRevision} records which registry revision the choice was resolved against, so
  * an audit can distinguish "same selection, proxy redefined" from "selection unchanged and target

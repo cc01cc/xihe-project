@@ -1,11 +1,11 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 M8：工具与命令过程渲染矩阵（mock lane，无栈）。
+ * 工具与命令过程渲染矩阵（mock lane，无栈）。
  *
  * 覆盖清单（用户新增维度「中间过程显示」）：
  *  - tool call 卡三态：执行中（running）/ 完成（completed）/ 失败（failed）；
  *  - `exec_command` 输出渲染（raw-arguments 的命令、raw-result 的 stdout、超长截断提示）；
- *  - **refusal 卡**（BL-220 / PLAN-0649：`tool-refusal` + `tool-refusal-code`；
+ * - **refusal 卡**（`tool-refusal` + `tool-refusal-code`；
  *    判据是 `refusalCode` 而不是 status）；
  *  - 多工具连续调用的**顺序**。
  *
@@ -126,7 +126,7 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await expect(page.getByTestId("raw-result").first()).toContainText("BEGIN-OF-LONG-OUTPUT", {
             timeout: ACTION_TIMEOUT_MS,
         });
-        // task-988 后截断提示只保留固定文案（不再拼字符总数），并跟随 locale。
+        // 截断提示只保留固定文案（不拼字符总数），并跟随 locale。
         await expect(page.getByText(/输出已截断|Output truncated/)).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
@@ -153,7 +153,7 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
     });
 });
 
-// ── M1 @ typeahead（原 session-matrix-mention.spec.ts，task-2177 合并）─────────
+// ── M1 @ typeahead ─────────────────────────────────────────────────────
 // 覆盖：@ 候选面、↑↓/Enter/Tab/Esc、过滤、停用主体缺席、TO 多选。
 
 async function openMentionComposer(page: Page): Promise<void> {

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0660 T5.5 (transaction-timing gap): the user-channel hint must follow the transaction, not
+ * * The user-channel hint must follow the transaction, not
  * precede it.
  *
  * <p>Three states, each against a REAL transaction (H2, real repositories and audit — the timing is
@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li><b>before commit</b> — inside the still-open transaction the hint has NOT been pushed
  *       (a receiver refreshing here reads the old unread count and must not be fooled by a push);</li>
  *   <li><b>after commit</b> — the same transaction commits and the hint is pushed exactly once,
- *       while the durable {@code wake_dispatch} audit row exists;</li>
+ * *       and the durable {@code wake_dispatch} audit row exists;</li>
  *   <li><b>rollback</b> — zero hints AND no durable audit row (a rolled-back notify must never
  *       reach the wire);</li>
  *   <li><b>post-commit push failure</b> — the business transaction still commits (the push is a

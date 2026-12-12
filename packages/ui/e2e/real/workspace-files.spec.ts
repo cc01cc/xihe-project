@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { createDirectAttachWorkspace, ensureWorkspace } from "./helpers/workspace";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
@@ -33,7 +33,7 @@ function findEntries(node: unknown, depth = 0): unknown[] | null {
 }
 
 /**
- * PLAN-0586 round-2 fixture (Lead ruling A, test-infra): create an extra workspace owned
+ * Fixture (test-infra): create an extra workspace owned
  * by the same registered user, prove same-user membership, then materialize its storage
  * over MCP so the UI renders a real empty file tree. The membership check is a
  * precondition: a 403 here is a product/membership regression, not a fixture problem.
@@ -42,7 +42,7 @@ async function createMaterializedEmptyWorkspace(
     request: APIRequestContext,
     token: string,
 ): Promise<{ workspaceId: string; headers: McpHeaders }> {
-    // PLAN-0618 M5 / A1+A2: `storageMode` is required now (400 INVALID_REQUEST otherwise), and the
+    // `storageMode` is required (400 INVALID_REQUEST otherwise), and the
     // docker backend is frozen, so this fixture must create an explicit `direct_attach` workspace
     // (isolated hostPath + preflight-selected execution mode) through the shared helper instead of
     // posting a bare `{ name }`.
@@ -110,7 +110,7 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
         });
         const auth = await r.json();
         authToken = auth.accessToken;
-        // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+        // registration no longer creates a workspace — create one explicitly.
         wsId = await ensureWorkspace(request, authToken);
 
         const mcpHeaders = {
@@ -362,10 +362,10 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
             },
         });
         const registered = (await r.json()) as { accessToken: string; workspaceId: string };
-        // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+        // registration no longer creates a workspace; create one explicitly.
         registered.workspaceId = await ensureWorkspace(request, registered.accessToken);
         expect(registered.workspaceId, "register must return a workspaceId").toBeTruthy();
-        // PLAN-0586 round-2 fixture (Lead ruling A): same registered user owns an extra,
+        // Fixture: same registered user owns an extra,
         // materialized, empty workspace; membership is a hard precondition above.
         const { workspaceId, headers } = await createMaterializedEmptyWorkspace(
             request,

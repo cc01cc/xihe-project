@@ -1,8 +1,8 @@
 /**
- * 双侧轨迹对账（task-50）—— 用例注册表。
+ * 双侧轨迹对账 —— 用例注册表。
  *
  * 一条「用例」= 一层页面上会发出的那串 API 请求（`calls`），外加 **mock 车道要回什么**（`stubs`）。
- * 两侧跑同一份 `calls`：mock 车道打本地桩服务，real 车道打真栈（本轮未跑，见 README §4）。
+ * 两侧跑同一份 `calls`：mock 车道打本地桩服务，real 车道打真栈（见 README §4）。
  *
  * `compare` = 本条用例要判的归一化路径白名单；不在名单里的仍然写进轨迹但标 `compared:false`。
  * 这是把「本用例负责的形状」写死 —— 要覆盖更多就往 `compare` 里加一条。
@@ -11,8 +11,7 @@
  * `/workspaces`、`/agent-principals` 三处 `route.fulfill` 的原文；工作区层按 `openapi.yaml`
  * 的 `WorkspaceAgentListResponse`（`{agents}`）/ `AgentPrincipalListResponse`（`{principals}`）补键名。
  *
- * 本轮只落 1 条（`stack-1` 被 R13 占着，真栈录波要等窗口）。机制通了以后再补：
- * 资源区凭据三层（`/credentials` + `/instance/credentials`）。
+ * 扩展方式：新用例按同一形状加进注册表 —— 例如资源区凭据三层（`/credentials` + `/instance/credentials`）。
  */
 
 const AGENT_ROW = {

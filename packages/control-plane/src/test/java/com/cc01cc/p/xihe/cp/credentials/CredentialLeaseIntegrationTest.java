@@ -31,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0497 M1 (T1.1/T1.2; contract: 0497 design §方案 1/2, I1/I2/I5/I6, decisions #2/#7/#10):
- * the generic credential lease — one-step issue+delivery with tier/status gates,
+ * The generic credential lease contract:
+ * one-step issue+delivery with tier/status gates,
  * hash-only tokens, single-use TTL consumption, binding and revision fences,
  * fail-closed error semantics, dual audits (credential_events + AuditLogger)
  * and no plaintext in any durable or audited surface.

@@ -1,9 +1,9 @@
 /**
- * task-151 / task-6（承 D-1907 / DSD-1453）：**会话设置面板只有一条页签路，静态 `context` 页签已退役**。
+ * **会话设置面板只有一条页签路，静态 `context` 页签已退役**。
  *
- * <p>task-151 时这里钉的是「helper 开的是 `context` 页签、不是会话配置」；task-6（DSD-1453 / N-6 选 A）
- * 把静态 `context` 页签整个退役后，会话设置面板只经 `pane:right:session-config:<sid>` 打开，
- * helper 也随之改为「固定开 session-config」。本 spec 因此钉三件事：</p>
+ * <p>这里的判据是「helper 开的是会话配置页签，不是静态 `context` 页签」；
+ * 静态 `context` 页签已整个退役，会话设置面板只经 `pane:right:session-config:<sid>` 打开，
+ * helper 固定开 session-config。本 spec 因此钉三件事：</p>
  *
  * <p>① 点聊天列摘要行 ⇒ 开的是会话配置页签，且没有 `dock-tab-context`（静态页签不退回来）；
  * ② `openContextPanel(page)`（无参，9 个消费 spec 的调用形态）⇒ 开的是会话配置页签、已选中，
@@ -20,10 +20,10 @@ const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "task151-session";
 const CHAT_PATH = "/workbench/" + WORKSPACE_ID + "/session/" + SESSION_ID;
 const LAYOUT_KEY = "xihe-layout-ws:" + WORKSPACE_ID;
-/** 会话配置页签（task-129 / D-1907 的三元组值域），摘要行与 helper 开的就是它。 */
+/**会话配置页签（三元组 id 值域），摘要行与 helper 开的就是它。 */
 const CONFIG_TAB_ID = "pane:right:session-config:" + SESSION_ID;
 
-/** 固定首启态：右栏收起、无 dock 页签 —— 让「从零开面板」的读数可复现（同 task-129 的 boot 口径）。 */
+/**固定首启态：右栏收起、无 dock 页签 —— 让「从零开面板」的读数可复现。 */
 async function boot(page: Page): Promise<void> {
     await setupMockAuth(page, {});
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "task-151" }] });
@@ -92,7 +92,7 @@ function configTab(page: Page) {
     return page.getByTestId("dock-tab-" + CONFIG_TAB_ID);
 }
 
-/** 已退役的静态 `context` 页签芯片（task-6 后必须恒为 0）。 */
+/**静态 `context` 页签芯片（必须恒为 0）。 */
 function contextTab(page: Page) {
     return page.getByTestId("dock-tab-context");
 }
@@ -109,7 +109,7 @@ test("the summary row opens the session-config pane, not the retired context pan
     await expandDock(page);
     await page.getByTestId("session-settings-summary").click({ timeout: ACTION_TIMEOUT_MS });
 
-    // 摘要行 = 会话配置快捷开关（task-129 rev10 产品现状）。
+    // 摘要行 = 会话配置快捷开关。
     await expect(configTab(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await expect(configTab(page)).toHaveAttribute("aria-selected", "true");
     // 关键反证：退役的静态 context 页签没有以任何形态出现。
@@ -127,14 +127,14 @@ test("openContextPanel opens the session-config pane through the main add menu (
     // 打开的是会话配置页签本身，且已选中。
     await expect(configTab(page)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await expect(configTab(page)).toHaveAttribute("aria-selected", "true");
-    // **task-6 红线**：静态 context 页签退役后不再出现（芯片不存在）。
+    // **红线**：静态 context 页签不再出现（芯片不存在）。
     await expect(contextTab(page), "静态 context 页签必须已退役").toHaveCount(0);
     // 面板本体仍可见（判据不变，只是页签 id 现在被钉在了 session-config 上）。
     await expect(
         page.locator('[data-testid="session-context-panel"]').filter({ visible: true }),
     ).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
-    // 「+」页面在 task-1726 后是空白页签（选择器在页签体内）：
+    // 「+」页面是空白页签（选择器在页签体内）：
     // 这里只钉产品面上不再有旧静态 context 项；不要假设旧的下拉菜单仍存在。
     await page.getByTestId("workspace-container-plus-main").click({ timeout: ACTION_TIMEOUT_MS });
     const picker = page.getByTestId("dock-panel-picker");

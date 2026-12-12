@@ -62,7 +62,7 @@ public class TriggerEventStore {
     }
 
     /**
-     * H2 is the legacy Java-lifecycle lane, not a merge-safety net. It has no
+     * H2 runs the Java-lifecycle test lane, not a merge-safety net. It has no
      * {@code ON CONFLICT ... DO NOTHING}, so the same append-only insert is expressed as a
      * {@code MERGE} keyed by {@code event_key}. PostgreSQL remains the only concurrency
      * boundary the product relies on; this branch keeps H2 classes able to drive a terminal

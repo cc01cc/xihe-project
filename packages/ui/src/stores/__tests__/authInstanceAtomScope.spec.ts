@@ -5,10 +5,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { useAuthStore } from "../auth";
 
 /**
- * task-217（2026-11-15，来源 D-1598）：**实例作用域原子出现在工作区作用域投影里时，不得解锁工作区写面**。
+ * **实例作用域原子出现在工作区作用域投影里时，不得解锁工作区写面**。
  *
- * <p>为什么需要这条：`task-216` 给共享夹具词表加了实例写原子 `WRITE_INSTANCE_CONTENT`，`ui-1` 的结论是
- * 「语义保持」。复核（`task-217` 前身，我做的只读分析）发现：**语义保持的依据不是「作用域隔离」**，
+ * <p>为什么需要这条：共享夹具词表含实例写原子 `WRITE_INSTANCE_CONTENT`，容易得出错误结论：
+ * 「语义保持」。复核发现：**语义保持的依据不是「作用域隔离」**，
  * 而是产品侧**按名精确匹配** ——</p>
  *
  * <ul>
@@ -46,7 +46,7 @@ const WS_WRITE = "WRITE_WORKSPACE_CONTENT";
 /**
  * 与 `e2e/mock/helpers/auth.ts` 的 `PERMISSION_ATOMS` 同形的默认词表（含实例写原子）。
  *
- * <p><b>task-70（2026-11-17）删掉了两条编造名</b>：本夹具此前带着 `MANAGE_INSTANCE_CONFIG` 与
+ * <p><b>夹具不含两条编造名</b>：`MANAGE_INSTANCE_CONFIG` 与
  * `VIEW_INSTANCE_AUDIT`，而 `grep packages/control-plane/**` 对这两个串是 **0 hits** ——
  * 它们不在 CP 的 `ToolFaceRegistry` 常量声明里、也不在 `builtinActionClasses()` 词汇表里。
  * 这不是「夹具多给了一条无害的名字」：它让「实例管理员词表」看起来比 CP 真实目录更宽，
@@ -57,7 +57,7 @@ const WS_WRITE = "WRITE_WORKSPACE_CONTENT";
  * 实例层**写**面的真名是 `WRITE_INSTANCE_CONTENT`（`INSTANCE_WRITE`，`ToolFaceRegistry.java:76`），
  * 已在下面这一项里 —— 不需要第二个别名。</p>
  *
- * <p>机器判据在 `src/preview/__tests__/previewPermissions.spec.ts` 的 task-70 describe：
+ * <p>机器判据在 `src/preview/__tests__/previewPermissions.spec.ts` 的对应 describe：
  * 它直读 CP 源码，把「原子名必须真实存在」变成会红的断言。**本文件不重复那道门**（这里没有 CP 依赖）；
  * 它只负责「夹具形状」。</p>
  */
@@ -112,12 +112,12 @@ beforeEach(() => {
     sessionStorage.clear();
 });
 
-describe("task-217 · 实例作用域原子不得解锁工作区写面", () => {
+describe("实例作用域原子不得解锁工作区写面", () => {
     it("默认预设形状（同一份词表喂两个字段）⇒ 实例原子在 workspace 集合里（wire 层未隔离）", () => {
         const s = store();
         setWorkspace(s);
         setProjection(s, { instance: DEFAULT_ATOMS, workspace: DEFAULT_ATOMS });
-        // ① 实例面：可用（这就是 task-216 要修的三条红的前提）
+        // ① 实例面：可用（这是工作区写面判据成立的前提）
         expect(s.hasInstanceAtom(INSTANCE_WRITE)).toBe(true);
         // ② 工作区面：不可写 —— 而「实例原子确实进了工作区列表」这件事由文件末尾的形状钉子证明
         //    （store 只导出 `hasInstanceAtom`，没有 `hasWorkspaceAtom`：工作区面只能通过 `canWriteWorkspace` 观察）
@@ -147,8 +147,8 @@ describe("task-217 · 实例作用域原子不得解锁工作区写面", () => {
         );
         expect(panel).toContain('workspaceAtoms.value.includes("MANAGE_WORKSPACE_AGENTS")');
         expect(panel).toContain('workspaceAtoms.value.includes("MEMORY_WRITE")');
-        // task-1044：旧断言 `not.toContain(INSTANCE_WRITE)` 把**展示名映射**也算成了 gating ——
-        // task-949 在面板里加了 `WRITE_INSTANCE_CONTENT: "agentAtomWriteInstanceContent"` 翻译表，
+        // 断言 `not.toContain(INSTANCE_WRITE)` 会把**展示名映射**也算成 gating ——
+        // 面板加了 `WRITE_INSTANCE_CONTENT: "agentAtomWriteInstanceContent"` 翻译表，
         // 那是把原子翻成人话，不放行任何写面。这里收窄到「判定表达式」：
         // ① 任何 includes(...) 调用都不得引用实例原子；② 实例原子在整文件只允许出现一次（即那条映射），
         //    多出第二处就说明有人加了新的用法，必须重新审。
@@ -158,7 +158,7 @@ describe("task-217 · 实例作用域原子不得解锁工作区写面", () => {
     });
 });
 
-describe("task-217 · 夹具形状钉子（防「夹具做了隔离」的误读传播）", () => {
+describe("夹具形状钉子（防「夹具做了隔离」的误读传播）", () => {
     /**
      * 这里**读源码文本**而不是 import `e2e/mock/helpers/auth.ts`：该文件顶层 `import { test } from "@playwright/test"`，
      * 在 `src/**` 的 vitest/tsc 面里引入会把 Playwright 类型与运行时带进产品侧 —— 那是更差的耦合。

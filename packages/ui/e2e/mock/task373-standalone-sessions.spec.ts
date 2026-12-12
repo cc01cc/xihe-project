@@ -1,11 +1,11 @@
-// timeout-exempt: long E2E step(s) reviewed in task-373 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-373 / `D-1228` + `D-1236` 的硬判据：**一个无工作区的会话能在界面上被找到并打开**。
+ * 硬判据：**一个无工作区的会话能在界面上被找到并打开**。
  *
  * <p>这里全部用真组件 + mock 数据（夹具 `workspacelessSessions` 走 `GET /sessions?scope=workspaceless`，
  * 与工作区作用域是两份数据）。判据覆盖：分组在最上、为 0 隐藏、行可点开独立会话页、新建入口两项菜单、
@@ -52,9 +52,9 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         const group = page.getByTestId("sidebar-standalone-group");
         await expect(group).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(group).toContainText("独立会话");
-        // 在最上（D-1754 ③，D-1221 ① 作废）：它是分组容器里的第一个 section。
+        // 在最上：它是分组容器里的第一个 section。
         const sections = page.locator('[data-testid="sidebar-workspace-groups"] section');
-        // D-1754 ③：独立会话在最上（D-1221 ① 作废）。first 是顺序判据，last 已不代表位置。
+        // 独立会话在最上。first 是顺序判据，last 不代表位置。
         await expect(sections.first()).toHaveAttribute("data-testid", "sidebar-standalone-group", {
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -201,7 +201,7 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         // 新建的会话立刻出现在独立会话分组里（不必刷新）。
-        // task-52 / batch-02 ②：默认标题已本地化（`workspace.sessionDefaultTitle` = 「未命名会话」），
+        // 默认标题已本地化（`workspace.sessionDefaultTitle` = 「未命名会话」），
         // 不再在中文界面里露出英文 `New Chat`。
         await expect(page.getByTestId("sidebar-standalone-group")).toContainText("未命名会话", {
             timeout: EXPECT_TIMEOUT_MS,

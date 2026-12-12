@@ -14,7 +14,7 @@ import java.util.UUID;
  * A persisted authorization rule.
  *
  * <p>{@code layer} ∈ instance | user | workspace；{@code ownerId} 为 userId / workspaceId，
- * instance 层为 NULL。{@code locked} 规则只允许 deny/ask（V15 有 CHECK 约束）。</p>
+ * instance 层为 NULL。{@code locked} 规则只允许 deny/ask（有 CHECK 约束）。</p>
  */
 @Entity
 @Table(name = "policy_rules")

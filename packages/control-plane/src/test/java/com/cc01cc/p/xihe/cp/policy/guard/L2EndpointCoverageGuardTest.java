@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * task-837 L2: every implemented route must declare the atom it enforces
+ * Every implemented route must declare the atom it enforces
  * ({@code @PolicyChecked(atom=…)}) or be an intentionally public route (health / login callbacks).
  *
  * <p>Route enumeration uses <b>Spring's own annotation model</b>
@@ -34,16 +34,16 @@ import org.springframework.web.bind.annotation.RestController;
  * not a hand-rolled source regex. That keeps the gate runnable without starting the application
  * context (see the blocker below) while still seeing every annotation-registered controller.</p>
  *
- * <p><b>Blocker (2026-11-23, task-859 residue):</b> {@code WorkspaceController} now has two
+ * <p><b>Blocker (migration residue):</b> {@code WorkspaceController} has two
  * constructors with no {@code @Autowired}, so the real application context fails with
  * {@code No default constructor found}. The live-mapping twin of this gate
  * ({@code RequestMappingHandlerMapping}, the {@code RouteContractParityTest} style) is ready to be
  * switched on the moment that one-line product fix lands; until then it cannot be green and is not
  * claimed.</p>
  *
- * <p><b>Honest state (2026-11-23):</b> task-859 annotated the endpoints it changed (14 sites); the
- * remaining ~370 routes are migrated product-side (task-863 and the per-module annotation wave), not
- * by this card. The gate therefore runs in <b>only-shrink baseline</b> mode: a route outside the
+ * <p><b>Honest state:</b> the migrated endpoints carry the annotation (14 sites); the
+ * remaining ~370 routes are migrated product-side (the per-module annotation wave), not
+ * by this gate. The gate therefore runs in <b>only-shrink baseline</b> mode: a route outside the
  * baseline that lacks {@code @PolicyChecked} fails immediately (the real "new endpoint without a
  * gate" case), and a baseline entry that no longer reproduces fails too. Coverage reaching 100% is
  * the exit criterion of that migration, tracked in the baseline header — not something this test can
@@ -72,7 +72,7 @@ class L2EndpointCoverageGuardTest {
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh");
     /*
-     * task-1715: POST /api/v1/webhooks/{endpointId} is intentionally not a user principal route;
+     * POST /api/v1/webhooks/{endpointId} is intentionally not a user principal route;
      * its gate is the endpoint HMAC secret, so there is no atom to evaluate. It is handled by a
      * separate public declaration below rather than widening this set to every method.
      */

@@ -20,26 +20,26 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
- * M1b (task-1150): the CP business readings that already existed as facts but had no number.
+ * The CP business readings — counts and latency distributions for CP-owned facts.
  *
- * <p>Before this class CP published only two gauges ({@code xihe.chat.queue.depth},
- * {@code xihe.audit.fail_open.*}) — no success/failure count and no latency distribution, so
- * "the service is up but every run fails" and "runs are slow" were both unreadable. Health
+ * <p>The service publishes success/failure counts and latency distributions, not only liveness
+ * gauges ({@code xihe.chat.queue.depth}, {@code xihe.audit.fail_open.*}): "the service is up but
+ * every run fails" and "runs are slow" must both be readable. Health
  * ({@code GET /api/v1/status}) cannot answer either: it is a pull-style liveness aggregate,
  * not a metric pipeline (that would show "green" while p95 sits at nine seconds).</p>
  *
- * <p><b>Emit-point discipline</b> (card requirement 4): CP only counts what CP itself sees as the
- * entry point. Provider step latency belongs to Agent ({@code task-1151}) and tool execution to
+ * <p><b>Emit-point discipline</b>: CP only counts what CP itself sees as the
+ * entry point. Provider step latency belongs to the Agent and tool execution to
  * Runtime; nothing here duplicates their clocks.</p>
  *
- * <p><b>Vocabulary</b> is the CP stable-event table in {@code DEV-004 §6.3} — the metric names are
+ * <p><b>Vocabulary</b> is the CP stable-event table — the metric names are
  * the same facts one-for-one ({@code chat_run_finished} / {@code chat_run_failed} /
  * {@code chat_sse_rejected}), not a second glossary.</p>
  *
- * <p>Fields keep strong references to the meters (same reason as the queue-depth gauge now
- * owned by {@code status.RequestQueue}): a meter nobody holds must not become unreadable.</p>
+ * <p>Fields keep strong references to the meters (a meter nobody holds must not become
+ * unreadable); the queue-depth gauge follows the same rule in {@code status.RequestQueue}.
  *
- * <p>task-1744 (D-1997 §6): the {@code build_info} version tag no longer reads through the
+ * <p>The {@code build_info} version tag must not read through the
  * {@code status} application slice. This facility reads the two classpath stamps itself, so
  * observability registers business readings without importing a business service.</p>
  */
@@ -197,7 +197,7 @@ public class CpBusinessMetrics {
     /**
      * The build commit, from the single stamp the launcher writes
      * ({@code classes/META-INF/build-info.properties}, the file {@code cpBuild} reads on disk).
-     * {@code XIHE_BUILD_COMMIT} is that same stamp travelling as env metadata (G12/BL-535), so it
+     * {@code XIHE_BUILD_COMMIT} is that same stamp travelling as env metadata, so it
      * is a fallback, not a second source. There is no {@code git rev-parse} path here on purpose:
      * one implementation of "which commit", never two that can disagree.
      */

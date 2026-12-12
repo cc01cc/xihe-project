@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import { expectPlatformScreenshot } from "../helpers/visual";
@@ -37,9 +37,9 @@ async function registerUser(
         workspaceId: string;
         user: { id: string; username?: string };
     };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // registration no longer creates a workspace; create one explicitly.
     auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
-    // PLAN-0565 ruling #7: blank usernames derive from the email local part.
+    // Blank usernames derive from the email local part.
     const derived = auth.user.username ?? email.split("@")[0].replace(/[^a-z0-9]/g, "");
     return {
         token: auth.accessToken,
@@ -51,7 +51,7 @@ async function registerUser(
 }
 
 function seedWorkspaceContext(page: Page, user: RegisteredUser, role: string): void {
-    // Local-storage legacy shape + sessionStorage post-login shape (PLAN-0560);
+    // Local-storage shape + sessionStorage post-login shape;
     // role fields must live in sessionStorage (migrateLegacyWorkspace drops them).
     page.addInitScript(
         ({ token, ws, role: r }) => {
@@ -86,7 +86,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
         // All accounts derive usernames from the email local part (ruling #7
         // default path) — the register response's user view does not carry the
         // username field, so explicit usernames would not be assertable here.
-        // task-827: only the UI journey shares these two accounts. The matrix
+        // only the UI journey shares these two accounts. The matrix
         // test below registers its own set so the cases cannot leak state into
         // each other (a UI journey that failed before removing the editor used
         // to turn the matrix add into a 409 MEMBER_ALREADY_EXISTS).
@@ -100,7 +100,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
             if (msg.type() === "error") consoleErrors.push(msg.text());
         });
         seedWorkspaceContext(page, owner, "OWNER");
-        // task-236（M4-3）：成员是一级页了 —— 直达 /members（旧 ?tab=members 深链重定向到此）。
+        // 成员是一级页了 —— 直达 /members（旧 ?tab=members 深链重定向到此）。
         await page.goto(`/workbench/${owner.workspaceId}/members`, {
             waitUntil: "load",
         });
@@ -112,7 +112,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
             timeout: LONG_TIMEOUT_MS,
         });
         await expect(page.getByTestId("ws-members-row")).toHaveCount(1);
-        // task-1561：`ws-members-panel` 现在只是加人表单区域；成员名在合并后的成员表里。
+        // `ws-members-panel` 现在只是加人表单区域；成员名在合并后的成员表里。
         await expect(page.getByTestId("workspace-members-list")).toContainText(owner.username);
 
         // No horizontal collapse at mobile width (DEV-011 responsive rule).
@@ -126,7 +126,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
 
         // Add the editor target by username (ruling #7) — real POST + reload.
         await page.getByTestId("ws-members-add-input").fill(editorTarget.username);
-        // 就绪等待（BL-344 残留；证据 `.local/evidence/bl344-members-residual.md` §2）：
+        // 就绪等待（证据见本地 evidence 目录 §2）：
         // 桌面/移动视口切换后成员面板容器会被**替换一次**——旧容器里的输入随之清空、按钮回到 disabled。
         // 2026-11-06 捕获实证：fill 之后按钮 6 s 不可点、`inputValue` 被清空，而 MutationObserver 在
         // 被替换的容器内记录到**零 childList** 变更 ⇒ 是**容器节点被换掉**，不是原地重渲染。
@@ -149,7 +149,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
             "该用户不存在，请对方先注册",
         );
 
-        // task-769：OWNER 行按设计**不再渲染**角色 Select（WorkspaceMembersPanel.vue:330-338，
+        // OWNER 行按设计**不再渲染**角色 Select（WorkspaceMembersPanel.vue:330-338，
         // 锁定行只保留角色 chip），旧断言「disabled select」对象已不存在。改为钉「OWNER 行保留且无角色选择器」。
         const ownerRow = page.getByTestId("ws-members-row").filter({ hasText: owner.username });
         await expect(ownerRow).toBeVisible();
@@ -175,13 +175,13 @@ test.describe("@host PLAN-0565 workspace members", () => {
 
         // Browser consumer evidence: no JS errors across the whole journey.
         // "Failed to load resource" entries are the browser's automatic logs
-        // for deliberately provoked 4xx responses (ruling-6 probe), not defects.
+        // covers deliberately provoked 4xx responses (probe), not defects.
         const jsErrors = consoleErrors.filter((m) => !m.includes("Failed to load resource"));
         expect(jsErrors, `console errors: ${jsErrors.join(" || ")}`).toEqual([]);
     });
 
     test("member matrix holds on the real API chain", async ({ request }) => {
-        // task-827: fresh accounts per test (and per retry) — this case must not
+        // fresh accounts per test (and per retry) — this case must not
         // depend on the UI journey above having cleaned up after itself, or on a
         // previous run leaving the editor behind. A leftover member is exactly
         // what produced `409 MEMBER_ALREADY_EXISTS` at the add below.

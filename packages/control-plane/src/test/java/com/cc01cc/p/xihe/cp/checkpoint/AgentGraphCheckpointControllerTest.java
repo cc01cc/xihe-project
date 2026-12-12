@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** task-1946: the retry-after protocol must be observable on the wire, not only in the service. */
+/** The retry-after protocol must be observable on the wire, not only in the service. */
 class AgentGraphCheckpointControllerTest {
 
     private AgentGraphCheckpointService service;

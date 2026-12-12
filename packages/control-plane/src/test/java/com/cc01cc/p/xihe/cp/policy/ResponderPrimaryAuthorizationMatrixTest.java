@@ -43,7 +43,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1595: the responder may only receive the intersection of its own grants and binding cap
+ * The responder may only receive the intersection of its own grants and binding cap
  * with the Session PRIMARY's binding cap. The same Run identity feeds the lease cap and the tool
  * grant decision, so both sides must answer the same atom the same way.
  */

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2184: provider egress is read from the instance config on every evaluation.
+ * * Provider egress is read from the instance config on every evaluation.
  *
  * <p>The fixture store emulates the config table, not ConfigService internals. What this pins is
  * the contract the rest of CP relies on: a fresh snapshot per policy call, fail-closed empties,

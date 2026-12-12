@@ -1,4 +1,4 @@
-// timeout-exempt: empty-packaged-install -> administrator -> DeepSeek verify -> first Agent reply is a real-provider L2 path
+// timeout-exempt: empty install -> administrator -> provider verify -> first Agent reply over a real provider
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

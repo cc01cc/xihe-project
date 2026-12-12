@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * task-2001: notebook owner reads use the same persisted resource fact and four-tier decision as
+ * * Notebook owner reads use the same persisted resource fact and four-tier decision as
  * memory/calendar. The existing self-read endpoints stay untouched and never select another user.
  */
 class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {

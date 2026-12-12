@@ -30,24 +30,24 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M2-11 batch A (task-237): the judgement of the two read endpoints, on a real database.
+ * The judgement of the two read endpoints, on a real database.
  *
  * <p>What is under test is <b>who may see what</b>, not that a SELECT returns rows. The negatives
  * are the substance, and each exists because a plausible alternative would have been wrong:</p>
  *
  * <ul>
  *   <li>a <b>non-member</b> gets 404 for every unit id — existing or not — because a 403 would
- *       confirm existence (design §4.3);</li>
+ *       confirm existence;</li>
  *   <li>a <b>member without the atom</b> gets 403: the atom gate runs after scope, so it cannot
  *       collapse into the 404 above;</li>
  *   <li>a <b>member</b> reading a sibling or an ancestor gets 403 — the rule is
  *       "descendant-or-self", and an ancestor is not inside its own subtree;</li>
- *   <li>an <b>instance-level reader</b> (atom, no membership) sees the whole tree: design §4.2's
+ *   <li>an <b>instance-level reader</b> (atom, no membership) sees the whole tree: the
  *       default grant, and the only way to hold the atom without a membership row today.</li>
  * </ul>
  *
  * <p>Fixtures are SQL rows, not API calls: this batch adds no write endpoint, so a membership row
- * can only be produced by a fixture until batch C lands (same reasoning as M2-10a's negative).</p>
+ * can only be produced by a fixture until the write side lands.</p>
  */
 class OrgUnitReadServiceIntegrationTest extends AbstractIntegrationTest {
 
@@ -114,7 +114,7 @@ class OrgUnitReadServiceIntegrationTest extends AbstractIntegrationTest {
         assertEquals("ORG_UNIT_NOT_FOUND", listRefused.getCode());
 
         // The same answer for an id that exists and for one that does not: if they differed, the
-        // error itself would be the existence oracle the ruling refuses.
+        // error itself would be the existence oracle this ordering refuses.
         assertEquals("ORG_UNIT_NOT_FOUND", assertThrows(CpApiException.class,
                 () -> readService.members(existing.id.toString(), false)).getCode());
         assertEquals("ORG_UNIT_NOT_FOUND", assertThrows(CpApiException.class,

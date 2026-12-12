@@ -1,22 +1,22 @@
-// timeout-exempt: long E2E step(s) reviewed in task-86 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-86：补 task-78 删除 `plan-0503-config-catalog.spec.ts` 后留下的三条覆盖缺口。
+ * 补 config catalog 面留下的三条覆盖缺口。
  *
  * 为什么这三条要单独补：原 spec 的 5 个用例里有 4 个驱动的是**已退役的 testid**
  * （`llm-provider-profile` 等，`src/**` 0 命中），整文件被 describe.skip 挂着；删文件是正确处置，
- * 但其中 V4 漂移注解、V5 手写模型、V7 orphan 三条对应的**能力仍然活着**，只是活在新入口上：
+ * 但其中漂移注解、手写模型、orphan 三条对应的**能力仍然活着**，只是活在新入口上：
  *
- * - V4：`ProviderHub.vue:1352 provider-default-drift`（PLAN-0523 T3.2 漂移条目）
- * - V5：`ProviderHub.vue:2675-2684` 手写模型 textarea（`form.modelDiscovery === 'manual'`）
- * - V7：`ProviderHub.vue:1992-2012 provider-orphan-bindings / provider-orphan-model-<model>`
+ * `ProviderHub.vue:1352 provider-default-drift`（漂移条目）
+ * `ProviderHub.vue:2675-2684` 手写模型 textarea（`form.modelDiscovery === 'manual'`）
+ * `ProviderHub.vue:1992-2012 provider-orphan-bindings / provider-orphan-model-<model>`
  *
  * 每条都按「能力现在在哪 → 怎么驱动 → 断言什么」写，驱动面只用**存活**的选择器与公开 API；
- * 不许用 `test.skip` 顶替（task-78 同一口径）。V7 的原始场景要求真栈，本文件在起栈窗口内跑。
+ * 不许用 `test.skip` 顶替。orphan 的原始场景要求真栈，本文件在起栈窗口内跑。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const FAKE_LLM_BASE = `http://127.0.0.1:${process.env.XIHE_FAKE_LLM_PORT || "12680"}/openai/v1`;
@@ -51,7 +51,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     });
     expect(response.status(), await response.text()).toBe(201);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),
@@ -157,7 +157,7 @@ async function listConnections(request: APIRequestContext, auth: Auth): Promise<
 
 /**
  * `modelDiscovery=manual` 的 verify 不走网络，只校验 `manualModels` 非空后直接 markReady
- * （`ProviderConnectionService.verify:344-350`）。V4 的 profile 写入要求连接 READY
+ * （`ProviderConnectionService.verify:344-350`）。漂移用例的 profile 写入要求连接 READY
  * （`ConfigService.validateProviderProfile:1193-1230`），所以必须先 verify 再写 profile。
  */
 async function verifyConnection(request: APIRequestContext, auth: Auth, id: string) {
@@ -231,7 +231,7 @@ async function openConnectionForm(page: Page) {
 }
 
 /**
- * V5 的驱动面：模型发现选「手动输入模型」→ 手写模型 textarea（`ProviderHub.vue:2675-2684`）。
+ * 手写模型的驱动面：模型发现选「手动输入模型」→ 手写模型 textarea（`ProviderHub.vue:2675-2684`）。
  * 提交时按 `/[,\n]/` 切分并 trim（`:1104-1107`），所以这里故意用换行 + 逗号混排验证切分。
  */
 async function createConnectionThroughModal(
@@ -245,7 +245,7 @@ async function createConnectionThroughModal(
     await page.getByTestId("provider-connection-field-discovery").click();
     await page.getByTestId("provider-connection-discovery-option-manual").click();
     await modal.getByLabel("模型列表").fill(options.models);
-    // task-953（4e4dd4456）：footer 拆成「验证」+「保存」，旧的「验证并保存」已不存在；
+    // footer 拆成「验证」+「保存」，旧的「验证并保存」已不存在；
     // 验证端点只接受已落库的连接，新建走提交按钮。
     await modal.getByTestId("provider-connection-submit").click();
     await expect(modal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
@@ -285,11 +285,11 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
     test.setTimeout(TEST_TIMEOUT_MS);
 
     /**
-     * V4：默认 profile 指向的连接在列表里不可见时，必须**保留**琥珀失效条目并原样保留配置，
-     * 等用户「设为默认」替换（`PLAN-0523 T3.2` / `ProviderHub.vue:555-558` 的 never auto-rewritten）。
+     * 默认 profile 指向的连接在列表里不可见时，必须**保留**琥珀失效条目并原样保留配置，
+     * 等用户「设为默认」替换（`ProviderHub.vue:555-558` 的 never auto-rewritten）。
      * 能力活着的反证：把该 connectionKey 的行造出来 ⇒ 条目消失、默认连接卡片出现。
      *
-     * 漂移构造（PLAN-0505 T2.2 之后）：「先写后删」不再可行 —— 删除连接会级联清掉指向它的
+     * 漂移构造：「先写后删」不可行 —— 删除连接会级联清掉指向它的
      * 同一 owner 的 profile（`ProviderConnectionService.delete` → `cleanupProfiles`），所以旧写法
      * 只会得到空 profile，漂移条目永远不出现。可用的真实路径是**跨 scope 不可见**：admin 建
      * INSTANCE 连接；普通用户的连接列表不含实例层连接，而 user 层 profile 解析允许回落到
@@ -365,7 +365,7 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
     });
 
     /**
-     * V5：手写模型是 `modelDiscovery === "manual"` 时唯一的模型来源（`ProviderHub.vue:553`）。
+     * 手写模型是 `modelDiscovery === "manual"` 时唯一的模型来源（`ProviderHub.vue:553`）。
      * 断言三段：弹窗保存 → 模型区渲染 → 数据面 `manualModels` 与回填 textarea 一致。
      */
     test("V5 手写模型经弹窗保存后进入模型区并回填", async ({ page, request }) => {
@@ -414,7 +414,7 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
     });
 
     /**
-     * V7：按模型绑定了模板、但该模型已不在当前目录时，绑定必须**保留并可见**，且可由用户清除
+     * 按模型绑定了模板、但该模型已不在当前目录时，绑定必须**保留并可见**，且可由用户清除
      * （`ProviderHub.vue:587-598` / `1983-2041`）。清除走真实 UI（Select → 继承连接默认模板），
      * 再以数据面读回证明绑定被删而不是仅从界面隐藏。
      */
@@ -427,7 +427,7 @@ test.describe("@host task-86 provider hub 三条覆盖缺口", () => {
                 label: "Orphan Line",
                 models: ["kept-model"],
             });
-            // task-771/766：`ghost-template` 从未发布，写 providerModelBindings 会被
+            // `ghost-template` 从未发布，写 providerModelBindings 会被
             // `ApiRequestTemplateService.resolveRef:454-468` 以 409 API_TYPE_TEMPLATE_MISMATCH 拒绝
             // （Published template is unavailable）。orphan 的语义是「模型不在连接目录里」，
             // 不是「模板不存在」；所以这里取实例层已发布的 builtin（`builtins():1046-1058`，

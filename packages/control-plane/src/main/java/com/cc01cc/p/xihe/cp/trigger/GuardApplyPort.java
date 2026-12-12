@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * task-1912: the dependency-inverted seam between the advice executor and the guard side.
+ * The dependency-inverted seam between the advice executor and the guard side.
  *
  * <p>Why a port instead of a direct call: the apply decision reads org-unit grants and narrows
  * surface documents, both of which live in {@code cp.service}/{@code cp.policy}; importing those

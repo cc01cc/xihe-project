@@ -20,7 +20,7 @@ import java.util.Map;
  *
  * <p>Header fields are authoritative for identity and tree shape. The
  * {@code subagent/catalog} stream is only a cross-check. Team tasks fold by
- * revision; TODO writes are full snapshots keyed by {@code seq}.</p>
+ * revision; team-task writes are full snapshots keyed by {@code seq}.</p>
  */
 final class DshV4DomainReader {
 

@@ -16,29 +16,28 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-868: a Spring bean with two or more constructors and no {@code @Autowired} makes Spring fall
+ * A Spring bean with two or more constructors and no {@code @Autowired} makes Spring fall
  * back to a no-argument constructor; the bean cannot be created and every {@code @SpringBootTest}
- * context dies. task-859 introduced exactly that in {@code WorkspaceController} (a four-argument
- * constructor plus a three-argument test seam), and the repository already documented the rule in
+ * context dies. A four-argument controller constructor plus a three-argument test seam is enough
+ * to trigger it; the repository documents the rule in
  * {@code chat/UserQuestionService}: "The {@code @Autowired} is required because the clock seam below
- * adds a second constructor". A rule that only lives in comments was missed once — so it is scanned
+ * adds a second constructor". A rule that only lives in comments gets missed — so it is scanned
  * here.
  *
- * <p>Scope (the card's): {@code src/main/java/**}{@code /controller/*.java} and
+ * <p>Scope: {@code src/main/java/**}{@code /controller/*.java} and
  * {@code .../service/*.java}. For each file, constructors are counted on comment-stripped source;
  * a file with {@code >= 2} constructors and no {@code @Autowired} fails unless whitelisted.</p>
  *
- * <p>Falsifiability (§3.2): {@link #scannerFlagsTwoConstructorsWithoutAutowired()} feeds synthetic
+ * <p>Falsifiability: {@link #scannerFlagsTwoConstructorsWithoutAutowired()} feeds synthetic
  * sources — a two-constructor class without the annotation must be flagged, the same class with
  * {@code @Autowired} must not, and a single-constructor class must not — so a scanner that matches
- * nothing cannot pass this class. The card also requires a live counterproof (a temporary offending
- * class in the real tree); that reading is recorded in
- * {@code internal/A03-xihe/evidence/2026-11-23-cp-boot-fix/README.md}.</p>
+ * nothing cannot pass this class. A live counterproof (a temporary offending class in the real
+ * tree) is part of the review record, not of this repository.</p>
  */
 class ConstructorAutowireGuardTest {
 
     private static final Path MAIN_JAVA = Path.of("src", "main", "java");
-    /** Packages that hold @RestController types after task-1362 moved them out of the old controller/. */
+    /** Packages that hold @RestController types under the capability-slice layout. */
     private static final Set<String> CONTROLLER_DIRS = Set.of(
             "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
 
@@ -190,8 +189,8 @@ class ConstructorAutowireGuardTest {
     }
 
     /**
-     * task-1362: controllers no longer all live in a directory named {@code controller}; after the
-     * capability-slice move they are @RestController types in workspace/agent/instance/runtime/
+     * Controllers do not all live in a directory named {@code controller}; under the
+     * capability-slice layout they are @RestController types in workspace/agent/instance/runtime/
      * credentials/checkpoint. Service scope is unchanged (direct child of {@code service}).
      */
     private static String scopeOf(Path path, String text) {

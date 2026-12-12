@@ -5,10 +5,9 @@ import { ensureWorkspace } from "./helpers/workspace";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-28（原 task-222）：锁住 SearchableCombobox 弹层打开态下的 Tab 落点。
+ * 锁住 SearchableCombobox 弹层打开态下的 Tab 落点。
  *
- * 背景（task-215；见 src/components/ui/combobox/ComboboxViewport.vue:16-29 注释与
- * internal/A03-xihe/evidence/2026-11-21-combobox-a11y/）：
+ * 背景（见 src/components/ui/combobox/ComboboxViewport.vue:16-29 注释）：
  * Chrome 130 起「没有可聚焦子项的可滚动容器」默认进入顺序焦点导航，本 viewport 是 overflow-y-auto
  * 且 24 个选项全是 tabindex=-1（无可聚焦子项）⇒ 不加拦截时第一次 Tab 停在 role=presentation 的
  * viewport div 上、面板不关（用户体感 = 多一跳）。ComboboxViewport.vue:32 的显式 tabindex="-1"
@@ -94,8 +93,7 @@ async function openStatusCombobox(page: Page) {
 
 test.describe.configure({ retries: 0 });
 
-// (a) demote — task-2166：三条纯 Tab/焦点断言已迁到
-// `e2e/mock/settings-ui-contract.spec.ts`（同一 SUT，不需要 CP/Agent/Runtime 真链）。
+// 三条纯 Tab/焦点断言由 mock 车道持有（同一 SUT，不需要 CP/Agent/Runtime 真链）。
 // 保留本文件的注册/环境证明，只跑最小 smoke，避免下游 grep 指向空文件。
 test("@host task-28 combobox smoke: audit filter opens on the real stack", async ({
     page,

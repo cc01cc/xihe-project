@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0678 V3 技能正向（`@host`）：**instance 作用域导入 2 个技能 → 绑到主体 → 跑一次真 chat →
+ * 技能正向（`@host`）：**instance 作用域导入 2 个技能 → 绑到主体 → 跑一次真 chat →
  * `chat_runs.skills_snapshot` 里必须冻结这 2 项**（含反向对照）。
  *
  * 为什么必须 **instance 作用域**：主体技能绑定恒写 `scope_type='instance'/scope_id=null`
@@ -15,10 +15,10 @@
  * 再用新 token 做 instance 导入。**这是"绕过 API 的提权"，仅对 `XIHE_E2E_PG_*` 指向的隔离库执行，
  * 随栈销毁** —— 报告里必须单列这一句（与 `0673` lab 的处理同口径）。
  *
- * 顺序按 `BL-352` 的教训（先首绑，再绑技能/建会话）：
+ * 顺序（先首绑，再绑技能/建会话）：
  *   ① 注册（自带凭据，便于 ④b 重新登录）→ 建 direct_attach 工作区 ⇒ OWNER
  *   ② 建 agent 主体（带 `X-Workspace-Id`）⇒ 201
- *   ③ 首绑 `PUT /workspaces/{ws}/agents/{pid}` ⇒ 200（BL-349 修复后必过）
+ *   ③ 首绑 `PUT /workspaces/{ws}/agents/{pid}` ⇒ 200
  *   ④b psql 授 `SUPER_ADMIN` → `POST /auth/login` 取新 token
  *   ⑤ `POST /api/v1/skills/import`（**instance 作用域**，2 个技能）⇒ 200，拿 2 个 skillId
  *   ⑥ `POST /api/v1/agent-principals/{pid}/skills?workspaceId={ws}` ×2 ⇒ 201 ×2
@@ -156,7 +156,7 @@ test("@host PLAN-0678 V3 技能正向：instance 导入 2 技能 → 绑定 → 
     const workspaceId = await ensureWorkspace(request, regBody.accessToken);
     await ensureFakeUserProvider(request, { accessToken: regBody.accessToken, workspaceId });
 
-    // ②③ 建主体 + 首绑（首绑必须先于任何"绑定类端点"，BL-352 门 1）
+    // ②③ 建主体 + 首绑（首绑必须先于任何"绑定类端点"）
     const principalId = await provisionWorkspaceAgentPrincipal(
         request,
         { accessToken: regBody.accessToken, workspaceId },
@@ -195,7 +195,7 @@ test("@host PLAN-0678 V3 技能正向：instance 导入 2 技能 → 绑定 → 
     ).toBe("1");
 
     const login = await request.post(`${CP_URL}/api/v1/auth/login`, {
-        // PLAN-0565 ruling #7: 登录字段是 `identifier`（email 或 username），不是 `email`
+        // 登录字段是 `identifier`（email 或 username），不是 `email`
         data: { identifier: email, password },
     });
     const loginText = await login.text();

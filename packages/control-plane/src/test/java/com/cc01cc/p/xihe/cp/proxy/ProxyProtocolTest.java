@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** D-2004 §3: socks5h is rejected, never silently coerced to socks5. */
+/** socks5h is rejected, never silently coerced to socks5. */
 class ProxyProtocolTest {
 
     @Test

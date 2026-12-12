@@ -1,10 +1,10 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// lane: 手动取证脚本 —— XIHE_E2E_MENTION_CURSOR=1 门控（默认 skip）+ XIHE_DEMO_STATE_FILE 状态文件，发送 1 条真实消息（token 预算，retries=0）；PLAN-0660 T5.6 取证（T-2318 分类表）。
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// lane: 手动取证脚本 —— XIHE_E2E_MENTION_CURSOR=1 门控（默认 skip）+ 状态文件，发送 1 条真实消息（retries=0）。
 /**
- * PLAN-0660 T5.6 浏览器证据：@ 提及产生未读徽标 ⇒ 推进游标（PATCH cursor）后徽标消失。
+ * 浏览器证据：@ 提及产生未读徽标 ⇒ 推进游标（PATCH cursor）后徽标消失。
  *
  * 门控：`XIHE_E2E_MENTION_CURSOR=1`（默认 skip）。真栈 stack-2；**发送 1 条真实消息**（@本人；
- * PLAN-0684/D-183 后参与者 echo displayName = 账号 username，@ 提及按 username 寻址）
+ * 参与者 echo displayName = 账号 username，@ 提及按 username 寻址）
  * 制造未读，产生 1 个 run —— 报告里如实计数；retries=0，避免重试多发。
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -29,7 +29,7 @@ interface DemoState {
 
 test.describe.configure({ retries: 0 });
 
-/** 保证 members 页签可见（幂等）：task-137 后入口 = 行尾开合图标 → 「+」→ 选类型。 */
+/** 保证 members 页签可见（幂等）：入口 = 行尾开合图标 → 「+」→ 选类型。 */
 async function openMembers(page: Page): Promise<void> {
     await openDockPanel(page, "members");
     await expect(page.getByTestId("dock-tab-members")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -48,7 +48,7 @@ test.describe("PLAN-0660 T5.6 游标推进后徽标下降", () => {
         });
         expect(login.status()).toBe(200);
         state.token = ((await login.json()) as { accessToken: string }).accessToken;
-        // PLAN-0684/D-183：名册 echo displayName = 账号 username；/auth/me 是权威读面。
+        // 名册 echo displayName = 账号 username；/auth/me 是权威读面。
         const me = await request.get(`${CP}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${state.token}` },
         });
@@ -113,7 +113,7 @@ test.describe("PLAN-0660 T5.6 游标推进后徽标下降", () => {
         await page.screenshot({ path: join(OUT, "mention-badge-before.png"), scale: "css" });
         console.log(`[mention-cursor] before text=${JSON.stringify(beforeText)}`);
 
-        // 3) UI「标记已读」推进本人游标（PLAN-0687：原 in-page PATCH cursor 属 bypass，改走产品路径）
+        // 3) UI「标记已读」推进本人游标（in-page PATCH cursor 属 bypass，走产品路径）
         const row = page.getByTestId(`participant-row-${me.participantId}`);
         const advance = row.getByTestId("participant-cursor-advance");
         if (!(await advance.isVisible().catch(() => false))) {

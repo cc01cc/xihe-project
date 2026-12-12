@@ -5,7 +5,7 @@ const KEYBOARD_HEIGHT_THRESHOLD = 150;
 const BOTTOM_INSET_VAR = "--mobile-safe-area-inset-bottom";
 
 /**
- * PLAN-0702 / BL-327: keep the mobile composer above the on-screen keyboard.
+ * Keep the mobile composer above the on-screen keyboard.
  *
  * iOS Safari / Android Chrome shrink `window.visualViewport` when the keyboard opens while
  * `env(safe-area-inset-bottom)` still reports the home-indicator inset. In that state the bottom
@@ -45,8 +45,8 @@ export function useMobileSafeArea(): void {
     onBeforeUnmount(() => {
         const viewport = window.visualViewport;
         if (frame !== 0) window.cancelAnimationFrame(frame);
-        // task-1890: an unmount while the keyboard is open used to leave the override behind,
-        // so the next surface lost the home-indicator inset until a resize happened.
+        // An unmount while the keyboard is open must not leave the override behind,
+        // or the next surface loses the home-indicator inset until a resize happens.
         document.documentElement.style.removeProperty(BOTTOM_INSET_VAR);
         if (!viewport) return;
         viewport.removeEventListener("resize", schedule);

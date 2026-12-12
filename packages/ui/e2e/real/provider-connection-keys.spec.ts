@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { expectPlatformScreenshot } from "../helpers/visual";
@@ -8,17 +8,17 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 const PROVIDER_ID = "custom-openai-compatible";
-// task-808：API/持久化层与 UI 展示层是两层判据，不能混用。
+// API/持久化层与 UI 展示层是两层判据，不能混用。
 // 原始 id 由 CP 目录给出（docs/api/openapi.yaml:7629 `apiTypeId`）；UI 显示名由
 // formatApiType() 渲染（lib/apiTypeLabels.ts:25），词表在 src/i18n/index.ts
 // （zh `apiTypeOpenaiChatCompletions`:3153 / en:7620，`operationChat`:2891 / :7344）。
 const API_TYPE_ID = "openai-chat-completions";
 const API_TYPE_VERSION = 1;
 /**
- * task-1175: this testid renders the **technical** detail line, so the expectation is
+ * this testid renders the **technical** detail line, so the expectation is
  * `formatApiTypeTechnical()`'s `id@version` — not a localized label.
  *
- * History: task-1011 (e742d30e5) split the display in two — `formatApiType()` (localized,
+ * The display is split in two — `formatApiType()` (localized,
  * used for the main display) and `formatApiTypeTechnical()` (raw `id@version`, used for this
  * read-only field, see ProviderHub.vue:1649). The table below still held the pre-split
  * localized short names (`OpenAI 对话补全@1`), so this assertion read as a product regression
@@ -63,7 +63,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     });
     expect(response.status(), await response.text()).toBe(201);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),
@@ -95,7 +95,7 @@ async function openConnectionForm(page: Page) {
 }
 
 /**
- * BL-476 L1：模型发现字段已从原生 select 换成 reka `Select`（combobox + listbox），
+ * 模型发现字段是 reka `Select`（combobox + listbox），
  * `selectOption` 不再适用 —— 改为「点触发器 → 点 portal 里的选项」。
  */
 async function selectDiscovery(page: Page, value: "manual" | "curated" | "remote-models") {
@@ -105,7 +105,7 @@ async function selectDiscovery(page: Page, value: "manual" | "curated" | "remote
 
 async function createConnection(page: Page, options: { key: string; label: string }) {
     const modal = await openConnectionForm(page);
-    // task-78：弹窗只继承当前页 layer（USER），不再有 scope 选择器（PLAN-0560/0563）。
+    // 弹窗只继承当前页 layer（USER），没有 scope 选择器。
     await expect(
         modal.locator('input[name="provider-scope"]'),
         "连接弹窗不应再有 scope 选择器（PLAN-0560/0563 已移除）；它复活说明 UI 回退",
@@ -115,7 +115,7 @@ async function createConnection(page: Page, options: { key: string; label: strin
     await modal.getByLabel("Base URL").fill("http://localhost:1/v1");
     await selectDiscovery(page, "manual");
     await modal.getByLabel("模型列表").fill("test-model");
-    // task-953（4e4dd4456）：弹窗 footer 拆成「验证」(provider-connection-verify-only) +
+    // 弹窗 footer 拆成「验证」(provider-connection-verify-only) +
     // 「保存」(provider-connection-submit, type=submit)；旧的合并按钮「验证并保存」已不存在。
     // 验证端点只接受已落库的连接（verifyOnly 的注释），所以新建一律点提交。
     await modal.getByTestId("provider-connection-submit").click();
@@ -123,7 +123,7 @@ async function createConnection(page: Page, options: { key: string; label: strin
 }
 
 /**
- * task-78：工作区层没有 UI 建面（工作区配置 tab 已随 task-253 移除），改用 API 建同 key 的
+ * 工作区层没有 UI 建面（工作区配置 tab 不存在），改用 API 建同 key 的
  * WORKSPACE 行，再回用户层列表验证两档并存。body 键名取 OpenAPI `ProviderConnectionCreateRequest`
  * （docs/api/openapi.yaml:9495-9509）；`custom-openai-compatible` 的 `credential.required=false`
  * （provider-catalog/providers.json:330）⇒ 不需要 apiKey。
@@ -176,7 +176,7 @@ async function cleanup(request: APIRequestContext, auth: Auth) {
     const body = await list.json();
     for (const connection of body.connections ?? []) {
         if (connection.providerId !== PROVIDER_ID) continue;
-        // PLAN-0505: DELETE now blocks (409 CONNECTION_IN_USE) while sessions
+        // Deletion blocks (409 CONNECTION_IN_USE) while sessions
         // reference the connection. Each test registers a fresh user on an
         // isolated DB, so no session can reference these connections; keep the
         // direct API cleanup and fail loudly if the precondition ever breaks.
@@ -198,20 +198,20 @@ async function cleanup(request: APIRequestContext, auth: Auth) {
 }
 
 test.describe("@host PLAN-0438 Provider Connection keys", () => {
-    // task-78（原 BL-138 跳过项，重写为真实现而不是继续 skip）：flow 保留，两处前提按现状落地 ——
-    // ① 连接弹窗自 PLAN-0560/0563 起不再提供 scope 选择（"连接弹窗不再提供 scope 选择：
+    // flow 保留，两处前提按现状落地 ——
+    // ① 连接弹窗不提供 scope 选择（"连接弹窗不再提供 scope 选择：
     //    新建取当前页 scope"）⇒ USER 档由 UI 创建，且**每次创建都负向断言**
     //    `input[name="provider-scope"]` 计数为 0（选择器复活的当天就红，不再是一行等待超时）；
-    // ② 工作区层没有 UI 建面：`/workspace/:id/settings?tab=config` 深链已随 task-253 移除
+    // ② 工作区层没有 UI 建面：`/workspace/:id/settings?tab=config` 深链不存在
     //    （ConfigLayerPanels.vue:67 注释），ProviderHub 的 `layer` 只剩 instance|user
     //    （ConfigLayerPanels.vue:486-490）⇒ WORKSPACE 档改由 API 建同一 connectionKey 的行，
     //    再回用户层列表断言同 key 两行并存（listVisible 同时返回 USER 行 + 当前 WORKSPACE 行，
     //    ProviderConnectionService.java:108-124）。
-    // PLAN-0505 follow-up (P-3): cold-stack create+verify roundtrips can take
+    // Cold-stack create+verify roundtrips can take
     // ~24s on the first attempt; the default 30s test timeout flakes. The
     // flow itself is bounded by per-step waits, so this only widens the headroom.
     // 两轮真实连接新建 + 读回/编辑/冲突重试 + 清理，冷栈实测越过 30 s
-    // （PLAN-0505 P-3 的 24 s 只是首轮往返）；按预算门 60 s 上限放宽。
+    // （24 s 只是首轮往返）；按预算门 60 s 上限放宽。
     // timeout-exempt: 见上两行——真实连接往返在冷栈上越过 30 s
     test.setTimeout(60_000);
     test("creates, reads, updates and scopes keyed connections without secret readback", async ({
@@ -254,7 +254,7 @@ test.describe("@host PLAN-0438 Provider Connection keys", () => {
                 );
 
                 // UI 层：只读技术详情走 formatApiTypeTechnical() ⇒ 原文是 `id@version`（不本地化）；
-                // operation 仍是本地化标签，按当前 locale 取唯一期望值（task-1175）。
+                // operation 仍是本地化标签，按当前 locale 取唯一期望值。
                 const locale = await page.evaluate(() => document.documentElement.lang);
                 const labels = apiTypeUiLabels(locale);
                 const readonlyType = page.getByTestId("provider-connection-readonly-type");

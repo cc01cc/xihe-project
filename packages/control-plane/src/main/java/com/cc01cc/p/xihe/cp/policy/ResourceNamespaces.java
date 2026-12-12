@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
  *       whole workspace.</li>
  *   <li>{@link Matcher#TREE} — hierarchical coverage. {@code agent-unit:} is registered for the
  *       spawn hierarchy: it is the <b>agent's own unit subtree</b>, never the
- *       visibility scope. The visibility namespace {@code org:} stays unregistered (DEV-037 §2):
+ *       visibility scope. The visibility namespace {@code org:} stays unregistered:
  *       "which units may I see" is conditions, "which unit may this spawn target" is the resource
  *       axis. Registering {@code agent-unit} instead of {@code org} keeps those two questions
  *       apart.</li>
@@ -74,7 +74,7 @@ public final class ResourceNamespaces {
     public static final String WORKSPACE_CONTEXT = "workspace";
     public static final String SESSION_CONTEXT = "session";
 
-    /** Visibility-scope namespace name; deliberately <b>not</b> registered (DEV-037 §2). */
+    /** Visibility-scope namespace name; deliberately <b>not</b> registered. */
     public static final String ORG_TREE = "org";
 
     /**

@@ -1,5 +1,4 @@
 // fixture 自测：fake-mcp-server（启停 + 主路径 + 错误/边界，端口 0）。
-//
 // 门禁：`mise run test:e2e:fixtures`（= node --test "e2e/fixtures/__tests__/*.test.mjs"）。
 // 覆盖范围刻意最小：只证明「能起在 port 0、session 贯穿 initialize→tools/list→tools/call、
 // 坏请求有明确状态码、关掉后无监听」；checkpoint-resume / mutation 状态机不在本文件重复。

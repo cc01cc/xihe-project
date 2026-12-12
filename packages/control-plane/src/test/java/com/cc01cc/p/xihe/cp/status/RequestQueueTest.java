@@ -50,7 +50,7 @@ class RequestQueueTest {
         assertEquals("run-1", request.runId());
     }
 
-    // PLAN-0308 T1.9：排队路径必须保留 per-call 超时（Agent 不可用时的投递不丢配置）。
+    // 排队路径必须保留 per-call 超时（Agent 不可用时的投递不丢配置）。
 
     @Test
     void enqueuePreservesPerCallToolTimeouts() {
@@ -100,7 +100,7 @@ class RequestQueueTest {
         assertEquals(0, count);
     }
 
-    // ── task-132: `count` must state deliveries, not "loops that did not throw" ──
+    // ── `count` must state deliveries, not "loops that did not throw" ──
 
     private static ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> captureQueueLog() {
         ch.qos.logback.classic.Logger logger =
@@ -152,7 +152,7 @@ class RequestQueueTest {
         assertTrue(line.contains("expired=0"), line);
     }
 
-    /** task-136: the three counters are mutually exclusive, so they can be read side by side. */
+    /** The three counters are mutually exclusive, so they can be read side by side. */
     @Test
     void anExpiredRequestIsCountedOnlyAsExpired() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
@@ -173,7 +173,7 @@ class RequestQueueTest {
     }
 
     /**
-     * task-134 A2 / T2 (constraint 1): TTL expiry has one owner — the reconciler. A drain that meets
+     * * TTL expiry has one owner — the reconciler. A drain that meets
      * an already-expired entry must <b>not</b> hand it to the drop consumer, or two writers race for
      * the same run's terminal state and the code the user sees depends on who ran first.
      */
@@ -199,7 +199,7 @@ class RequestQueueTest {
         assertTrue(expiredLine.contains("runId=run-1"), "the expiry must be traceable to the run: " + expiredLine);
     }
 
-    /** task-136: with three exclusive counters the line is self-checking: their sum is the scan size. */
+    /** With three exclusive counters the line is self-checking: their sum is the scan size. */
     @Test
     void theThreeCountersAddUpToWhatTheDrainScanned() {
         MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
@@ -227,7 +227,7 @@ class RequestQueueTest {
         assertEquals(100, queue.size());
     }
 
-    /** task-136: the queue's TTL is wall-clock, so a test needs a clock it can move. */
+    /** The queue's TTL is wall-clock, so a test needs a clock it can move. */
     static final class MutableClock extends Clock {
 
         private Instant now;

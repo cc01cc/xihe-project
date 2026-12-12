@@ -1,7 +1,7 @@
 /**
  * **字段在 wire 上有 ≠ 行为对** —— 两条真链路用例，各带判别力对照。
  *
- * 来源：task-49 矩阵里「丢字段有副作用」的唯二两处，此前**都没有实测**。
+ * 取「丢字段有副作用」的唯二两处，此前**都没有实测**。
  *
  * ## 为什么不能用单测代替
  *
@@ -203,8 +203,8 @@ async function tabWorkspace(page: Page): Promise<Record<string, unknown>> {
 /**
  * 打开**本工作区 MCP 面板**并把工作区投影取回来。
  *
- * D-1432 / task-41 把 WORKSPACE 层 MCP 从资源区**搬回工作区设置** ⇒ `?tab=mcp` 现在直接就是面板
- * （`WorkspaceSettingsView.vue:434` 的 `ws-settings-mcp` 容器），D-1023 那条「设置页 → 提示条 → 资源区」
+ * WORKSPACE 层 MCP 从资源区**搬回工作区设置** ⇒ `?tab=mcp` 直接就是面板
+ * （`WorkspaceSettingsView.vue:434` 的 `ws-settings-mcp` 容器），旧「设置页 → 提示条 → 资源区」
  * 的迁移链已不存在；资源区那一层只剩指路卡（`WorkspaceLayerMovedNotice`）。
  */
 async function hydrateThenOpenMcp(page: Page): Promise<void> {
@@ -229,7 +229,7 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
     });
 
     test("description（验收流程）：只改名字保存 —— 描述原值不变", async ({ page }) => {
-        // task-341 ① 的回执。修前的读数（`task-63` 实测）：`ws-settings-description-input` 的值是 **""**，
+        // ① 的回执。缺陷读数：`ws-settings-description-input` 的值是 **""**，
         // 而页签上下文里 `description` 有值 ⇒ 点保存发 `description: ""` ⇒ 既有描述被清空。
         // 修的是挂载顺序（`onMounted` 里先 `await loadWorkspace()` 再 `startEdit()`）。
         const probes = await bootFreshTab(
@@ -318,10 +318,10 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
     test("【深链落地回执】直接落设置页 mcp tab：投影被取回，wire 的 VIEWER + canWrite=false 生效", async ({
         page,
     }) => {
-        // task-341 ② 的回执。修前这条的读数是「`detailHits` = 0 且写面可写」（`task-63` 实测）。
+        // ② 的回执。缺陷读数是「`detailHits` = 0 且写面可写」。
         // 判据③（卡面）：本条**不 seed `workspaceRole`** —— 角色只能从 wire 来。
-        // 靠 seed 补答案正是 `task-40` 当初漏掉这个缺口的形态（D-1199）。
-        // task-133（D-1432/task-41）：WORKSPACE 层 MCP 的落地页从资源区搬到了设置页 mcp tab ⇒
+        // 靠 seed 补答案正是当初漏掉这个缺口的形态（要证明被测路径真跑了）。
+        // WORKSPACE 层 MCP 的落地页是设置页 mcp tab ⇒
         // 「直接落地」现在打的是设置页深链，而不是 `/resources/mcp?layer=WORKSPACE`（后者只剩指路卡）。
         const probes = await bootFreshTab(page, { workspaceRole: "VIEWER", canWrite: false });
         await page.goto(`${SETTINGS_URL}?tab=mcp`, { waitUntil: "load" });

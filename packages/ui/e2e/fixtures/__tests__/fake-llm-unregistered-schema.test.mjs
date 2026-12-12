@@ -1,5 +1,4 @@
-// task-724 C1：fake-LLM `unregistered_schema` 模式的夹具自检。
-//
+// fake-LLM `unregistered_schema` 模式的夹具自检。
 // 判据不是「能回一段话」，而是：
 //   ① 首轮响应确实发出一个工具名不在注册表内的 tool_call（稳定的探针名）；
 //   ② tool 结果后的续请求返回固定 prose，让 spec 能区分「闩住持久化」与「run 崩掉」。

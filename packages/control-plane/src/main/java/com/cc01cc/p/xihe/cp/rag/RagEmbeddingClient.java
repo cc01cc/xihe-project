@@ -22,10 +22,10 @@ import java.util.regex.Pattern;
 /**
  * CP-owned embedding dispatch for RAG.
  *
- * <p>task-1736: the Agent no longer redeems a provider lease and calls the
- * provider itself. CP builds the pinned DashScope request, dispatches it through
- * the existing {@link LlmDispatcher}, and returns only validated vectors to the
- * RAG transaction. The provider key never leaves CP.</p>
+ * <p>The Agent never redeems a provider lease or calls the provider itself. CP builds the
+ * pinned DashScope request, dispatches it through the existing {@link LlmDispatcher}, and returns
+ * only validated vectors to the RAG transaction. The provider key never leaves CP.</p>
+ *
  */
 @Component
 public class RagEmbeddingClient implements RagEmbeddingPort {

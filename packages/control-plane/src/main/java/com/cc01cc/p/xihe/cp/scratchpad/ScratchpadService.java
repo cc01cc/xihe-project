@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2205 read/list/admin facade for one private container and many independent notebooks.
+ * Read/list/admin facade for one private container and many independent notebooks.
  *
  * <p>Writes live in {@link ScratchpadWriteService}; both share the same owner derivation and
  * per-notebook revision contract.</p>

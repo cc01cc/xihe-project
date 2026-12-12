@@ -12,11 +12,11 @@ export interface SessionPolicyState {
     changing: boolean;
     loaded: boolean;
     /**
-     * task-45：**可读文案**（不再是 `CODE: english detail`）。原始 detail 只留在
+     * **可读文案**（不是 `CODE: english detail`）。原始 detail 只留在
      * `logger.warn` 的 cause 里；本字段当前没有渲染消费者（`SessionPolicyControls` 只判空、
      * 用自己的本地化文案），所以不额外存 detail —— 无消费者的字段会漂移。
      *
-     * task-78 判定（**不改类型，刻意与 policyAdmin 不同**）：这处**不是诊断面**，判据不是
+     * 判定（**不改类型，刻意与 policyAdmin 不同**）：这处**不是诊断面**，判据不是
      * 「它长得像错误条」，而是**屏幕上有没有文案要求用户出示错误码**。
      * `SessionPolicyControls.vue:56-61` 对 `error` **只判空**，文案换成自己的
      * `chat.approvalModeLoadFailed` / `approvalModeChangeFailed`（两句都不提错误码），
@@ -43,8 +43,8 @@ export const usePolicyStore = defineStore("policy", () => {
         loadPromises = new Map<string, Promise<void>>(),
         mutationGenerations = new Map<string, number>();
     /**
-     * task-1719：`reset()`（登录态 hydration 每轮都会调，`stores/auth.ts:612`）会把整个
-     * `states` 换成空对象。修前在途的 `load()` 仍把结果写进**它捕获的那个旧对象**，而读取方
+     * `reset()`（登录态 hydration 每轮都会调，`stores/auth.ts:612`）会把整个
+     * `states` 换成空对象。在途的 `load()` 若把结果写进**它捕获的那个旧对象**，读取方
      * 只看新对象 ⇒ mode 永久 null，安全横幅（auto 放行）无声消失。
      * 代数（generation）让 reset 前的在途请求作废，并让就绪的消费方重新拉取一次。
      */

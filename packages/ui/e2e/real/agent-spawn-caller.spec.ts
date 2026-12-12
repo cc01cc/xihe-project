@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -142,13 +142,13 @@ function seedUserSpawnPermissions(userId: string, workspaceId: string): void {
     ]);
 }
 
-// BL-314 定性（2026-11-05 18:16，Lead 源码核对 + 真栈 spawn11 实证）：
+// 定性（源码核对 + 真栈实证）：
 // **给 agent 增加能力的合法入口是 instance 面角色绑定**，不是 workspace 角色绑定。
 //   - `AgentBindingAtomPolicy.assertWithinCap` / `AgentPrincipalRoleBindingService.requireWithinCap`
 //     对 instance 绑定（workspaceId == null）直接放行（"pass by construction"）；
 //   - `AgentPrincipalService.validateGrantableRoles` 只查「角色存在 / 非 agent 禁授原子 /
 //     调用者在实例面可授」，**不含 cap 门**，所以创建时带 roleIds 就能把能力物化到主体；
-//   - workspace 角色绑定按 D-180「role=reach」只表达可达性，扩能力必 409 ROLE_BINDING_EXCEEDS_CAP。
+//   - workspace 角色绑定只表达可达性（role=reach），扩能力必 409 ROLE_BINDING_EXCEEDS_CAP。
 // 因此 fixture 建一条只含 SPAWN_AGENT 的角色，创建主体时用 roleIds 绑到 instance 面，再设 workspace cap。
 function createSpawnCapabilityRole(): string {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase();
@@ -178,7 +178,7 @@ function createSpawnCapabilityRole(): string {
  * setWorkspaceCap/重算之后：SPAWN_AGENT 必须仍以"单原子 + source=preset + preset_binding 背书"存在。
  *
  * 资源维度注意：`PresetGrantMaterializer` 对 `resource_pattern = '*'` 会**省略** `resource` 键，canonical
- * 形态是 `{"actionClass":"action:SPAWN_AGENT"}`（task-835 起原子带 `action:` 前缀）。所以这里不能要求
+ * 形态是 `{"actionClass":"action:SPAWN_AGENT"}`（原子带 `action:` 前缀）。所以这里不能要求
  * `resource:"*"` —— spawn12 实测该行确实存在，却因多要求一个键而被判 0 行。
  */
 function assertSpawnGrantSurvivedCapPut(principalId: string, presetId: string): void {
@@ -378,8 +378,8 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
     // 会话创建要解析到"本用户的"READY chat 连接（instance 层 profile → 消费方 USER 连接）。
     await ensureFakeChatConnection(request, workspaceHeaders);
 
-    // BL-314：能力走 instance 面角色绑定（创建时 roleIds）→ 再设 workspace cap。
-    // 不再需要「空 cap 建绑定行 → workspace 绑角色」的三段顺序：那是 D-180「role=reach」下
+    // 能力走 instance 面角色绑定（创建时 roleIds）→ 再设 workspace cap。
+    // 不再需要「空 cap 建绑定行 → workspace 绑角色」的三段顺序：那是「role=reach」下
     // 唯一会被 cap 门拒绝的走法（409 ROLE_BINDING_EXCEEDS_CAP，spawn11 实证）。
     const spawnRoleId = createSpawnCapabilityRole();
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
@@ -500,7 +500,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
     await createSession.click();
     const principalPicker = page.getByTestId("workspace-agent-principal-select");
     await expect(principalPicker).toBeVisible();
-    // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项。
+    // reka Select —— 按 id 反查名字后点选项。
     await chooseWorkspacePrincipalById(page, principalPicker, principalId);
     const sessionResponsePromise = page.waitForResponse((response) =>
         isSessionCreateRequest(response.url(), response.request().method()),
@@ -562,7 +562,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
             )
             .toBe(1);
 
-        // PLAN-0464 T2.1: the parent run and the spawn waiting link now come
+        // The parent run and the spawn waiting link now come
         // from the Chat domain — no Operation row is involved.
         const parentRunsResponse = await request.get(
             `${CP_URL}/api/v1/chat/sessions/${parentSessionId}/runs?page=0&size=50`,
@@ -632,12 +632,12 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
         // Live (no reload): the projection must have populated the badge already.
         await expect(page.getByTestId("derived-active-child")).toContainText(childName);
 
-        // PLAN-0464 note: the ToolCallCard `tool-call-waiting-on` badge is fed
+        // Note: the ToolCallCard `tool-call-waiting-on` badge is fed
         // only by the live streaming store (the messages API returns no
         // toolCalls for this branch), so the durable waiting-link evidence is
         // the endpoint network/DOM assertions below, not the badge.
 
-        // PLAN-0464 V5: a reload while the child is still active forces the
+        // A reload while the child is still active forces the
         // panel's own mount path to rebuild the waiting projection from the
         // session-runs endpoint (refresh-recovery network + DOM evidence).
         await page.reload({ waitUntil: "load" });
@@ -975,7 +975,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
             contentType: "application/json",
         });
 
-        // D-1866: CP's `SessionTitleDeriver` rewrites the title from the first user message,
+        // CP's `SessionTitleDeriver` rewrites the title from the first user message,
         // so the title captured at creation time is stale by now. Read the derived title back
         // by session id (the same `sessions.title` the sidebar renders) instead of pinning a
         // literal, then locate the parent row by that derived title and assert it is the row
@@ -995,7 +995,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
         // The spawned child's task reuses the parent message, so both derivations can be the
         // same string (`XIHE-E2E-SPAWN …`); the title cannot tell the two rows apart. The
         // current-workspace list also renders rows without the standalone list's
-        // `data-session-id` wrapper (plan-0507), so the unique `aria-current` row is the
+        // `data-session-id` wrapper, so the unique `aria-current` row is the
         // identity check here (one resolved element, see the 896 reading).
         const parentSessionItem = page.locator('[data-testid="session-item"][aria-current="page"]');
         await expect(parentSessionItem).toBeVisible();
@@ -1043,7 +1043,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
             1,
         );
 
-        // BL-315（2026-11-05 定性，Lead 裁定 A 类）：父会话被删 ⇒ 子会话委派树"断根"，read-only
+        // 父会话被删 ⇒ 子会话委派树"断根"，read-only
         // 预算视图按设计 fail-closed：CP `DelegationBudgetService.treeBroken()`
         // （DelegationBudgetService.java:425-429）返回 409 DELEGATION_POLICY_INVALID，UI
         // `SessionList.vue:106-119` 已 catch+warn（不抛错、不渲染预算 chip）。这是**预期失败**，
@@ -1105,7 +1105,6 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
          * **禁止** `status === 409` 或 `code` 单条件放行；任何其它失败一律判红。
          * 失效条件：若将来产品改语义 (a)（父删后子会话团队板回退为自己当根 / 团队板仍可用），
          * 后端不再返回这两条 409 ⇒ **此过滤器必须删除**，并把断言改成「200 + 团队板可读」。
-         * 详见 task-909 与 `internal/A03-xihe/docs/backlog` BL-642。
          */
         const childTeamTasksPath = `/api/v1/sessions/${childSessionId}/team-tasks`;
         const expectedParentDeleteFailClosed: Array<{
@@ -1172,7 +1171,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
         );
         expect(apiFailures).toEqual([]);
         expect(derivedStateResponses.every((item) => item.status === 200)).toBe(true);
-        // 放在最后：BL-315（`<MessageScrollerContent>` 递归）由 lane-mscroll 修，修好后本行即绿。
+        // 放在最后：`<MessageScrollerContent>` 递归问题由 lane-mscroll 修，修好后本行即绿。
         expect(pageErrors).toEqual([]);
 
         await test.info().attach("agent-spawn-evidence.json", {
@@ -1186,7 +1185,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
                         childRunId,
                         principalId,
                         browserChatRequests,
-                        // BL-315 证据：删父后子会话预算视图的 fail-closed 409（预期，已显式登记）。
+                        // 证据：删父后子会话预算视图的 fail-closed 409（预期，已显式登记）。
                         delegationUsageAfterParentDelete: {
                             path: childDelegationUsagePath,
                             status: delegationUsageResponse.status(),

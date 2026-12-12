@@ -1,5 +1,5 @@
 /**
- * PLAN-0688 T2.2: Host-lane evidence for the dedicated command / patch / read
+ * Host-lane evidence for the dedicated command / patch / read
  * tool cards plus the generic fallback.
  *
  * The card projection is proven through the real UI -> CP -> Postgres read path:
@@ -11,7 +11,7 @@
  * only emits read/write/exec/text and has no `apply_patch` mode, so a host-only
  * command run cannot produce a patch card. The visual contract under test is
  * the projection, not the agent executor; the live-agent read/refresh path is
- * already covered by `plan0572-toolcalls-refresh.spec.ts`.
+ * already covered by the toolcalls refresh spec.
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -32,7 +32,7 @@ import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 const MODEL_ID = process.env.XIHE_E2E_FAKE_MODEL ?? "fake-openai";
 
 /**
- * Timeout budget SSOT: `internal/A03-xihe/docs/test-timeout-budget.md`.
+ * Timeout budget SSOT: `docs/test-timeout-budget.md`.
  * - `first-render` is paid **once** by the first session page; the ordinary `expect` budget (10 s)
  *   covers every later page.
  * - Measured cold first render: **964 ms** (run6, 2026-11-08) ⇒ the default was tightened from the
@@ -127,7 +127,7 @@ async function ensureAgentPrincipal(
     const userId = ((await me.json()) as { id: string }).id;
     seedUserGrant(userId, workspaceId, [{ actionClass: "write", resource: "*" }]);
 
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -373,7 +373,7 @@ async function openChatSurface(page: Page): Promise<void> {
             timeout: EXPECT_TIMEOUT_MS,
         });
     }
-    // PLAN-0689 B3: do NOT fall back to `ensureChatReady` here — that helper clicks「新建对话」,
+    // Do NOT fall back to `ensureChatReady` here — that helper clicks「新建对话」,
     // which now opens the「选择智能体」dialog (a new conversation needs an explicit agent choice)
     // and leaves a modal backdrop that swallows every later click (2026-11-08 e2e: 240 s click
     // timeout on `tool-card-toggle`). This spec only visits sessions already created through
@@ -582,7 +582,7 @@ async function runViewportCase(
     request: APIRequestContext,
     options: {
         label: string;
-        /** V1 file-name suffix: `desktop-1920x1080` / `mobile-390x844`. */
+        /** File-name suffix: `desktop-1920x1080` / `mobile-390x844`. */
         suffix: string;
         captureRunning: boolean;
         captureFallback: boolean;
@@ -590,7 +590,7 @@ async function runViewportCase(
 ): Promise<void> {
     if (options.captureRunning) resetAttentionFile();
     const ctx = await registerJourneyUser(request, options.label);
-    // task-238 A: the imported instance profile resolves to the *consuming user's own*
+    // The imported instance profile resolves to the *consuming user's own*
     // USER+READY connection, so the journey user must own one before `POST /sessions`
     // (otherwise 409 LLM_PROFILE_CONFLICT at the session creation below).
     await ensureUserDefaultConnection(request, ctx);

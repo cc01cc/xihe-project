@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0651 regression: a {@code null} workspace id in a {@link PolicyRequest} means
+ * A {@code null} workspace id in a {@link PolicyRequest} means
  * <b>instance-scope evaluation</b> (how the instance-only atoms N1/N10 are asked), not an error.
  *
  * <p>The first implementation passed the null straight into {@code UUID.fromString}, throwing an

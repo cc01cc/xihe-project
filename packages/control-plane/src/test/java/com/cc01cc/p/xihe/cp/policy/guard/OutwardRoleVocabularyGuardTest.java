@@ -17,9 +17,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-886 outward role vocabulary residue gate.
+ * Outward role vocabulary residue gate.
  *
- * <p>{@code task-880} renamed the outward segments {@code /roles -> /presets} and
+ * <p>The outward segments are {@code /roles -> /presets} and
  * {@code role-bindings -> preset-bindings}. This gate keeps that rename from regressing on the
  * <b>outward</b> faces:</p>
  * <ul>
@@ -29,11 +29,11 @@ import org.junit.jupiter.api.Test;
  *   <li>{@code @*Mapping("...")} route arguments under CP {@code src/main/java}.</li>
  * </ul>
  *
- * <p><b>Deliberately out of scope</b> (BL-638): internal identifiers {@code roleId}/{@code roleIds}
+ * <p><b>Deliberately out of scope</b>: internal identifiers {@code roleId}/{@code roleIds}
  * and the {@code AgentRoleBindingsSection.vue} {@code data-testid}. The forbidden spellings are
  * {@code /roles\b} and {@code role-bindings}; a camel-case {@code roleId} or an underscore
  * {@code role_bindings} cannot match, so the gate does not force the component layer to rename
- * what was intentionally left alone.</p>
+ * what is intentionally left alone.</p>
  *
  * <p><b>Only-shrink</b>: {@link OutwardRoleVocabularyWhitelist} is empty because the rename
  * baseline is zero; any hit fails. A future entry must carry {@code reason + owner + reviewDate}

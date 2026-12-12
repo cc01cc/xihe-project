@@ -1,5 +1,5 @@
 /**
- * task-80：**链路自证**（Playwright `globalSetup`）。
+ * **链路自证**（Playwright `globalSetup`）。
  *
  * 判据不是"跑起来绿了"，而是**先拿到链路证据再允许跑**：
  * 1. 按 `resolveExpectedChain()` 得到本次**声明**的链路（显式声明优先，否则从 `XIHE_UI_MOCK_API` 推导）；
@@ -7,7 +7,7 @@
  * 3. 两者不一致 ⇒ **整轮 fail-fast**，并打印"当前服务的是哪个 HTML / 期望哪个 / 怎么改"。
  *
  * 为什么值得一次额外请求（~几十 ms）：不加这一步，`mock` 车道的"绿"可能来自另一条链路
- * （`index.html`），而报告里没有任何字段能说明这件事 —— 与 `task-75` 的"绿灯骗人"同一类病，
+ * （`index.html`），而报告里没有任何字段能说明这件事 —— 与"绿灯骗人"同一类病，
  * 只是这次骗人的不是断言，是**被测对象不在场**。
  */
 import {
@@ -26,8 +26,8 @@ const CHAIN_HINT: Record<"index" | "preview", string> = {
 
 export default async function chainProof(): Promise<void> {
     const expected = resolveExpectedChain();
-    // task-398 / D-1241：默认端口须与 playwright.config.ts 的 UI_PORT 默认一致且离 stack 段（旧 12630=stack-1 ui，
-    // 未设 env 时 config 起 12750 而探针打 12630 ⇒ 被测对象不在场，D-1219 同族）。
+    // 默认端口须与 playwright.config.ts 的 UI_PORT 默认一致且避开 stack 段：
+    // 两侧不一致时 config 起的端口与探针打的端口不同 ⇒ 被测对象不在场。
     const base = (
         process.env.XIHE_E2E_BASE_URL ?? `http://localhost:${process.env.XIHE_UI_PORT || "12750"}`
     ).replace(/\/$/, "");

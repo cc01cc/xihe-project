@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Explicit session-scoped approval-mode override.
  *
- * <p>The retired permission tier no longer participates here. The only stored input is
+ * <p>The permission tier does not participate here. The only stored input is
  * {@code sessions.approval_mode} ({@code manual}/{@code auto}); a missing value inherits the
  * existing {@code approval-policy} configuration layer. Member permission atoms and the former
  * {@code view/workspace/full} vocabulary have no path into approval-mode resolution.</p>

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-1150 criterion 5: every metric must be proven to move with a real event, and to stay put
+ * * Every metric must be proven to move with a real event, and to stay put
  * without one. Three failure shapes are covered explicitly, because each of them reads as green:
  *
  * <ol>
@@ -80,7 +80,7 @@ class CpBusinessMetricsTest {
     }
 
     /**
-     * Card criterion 5, third bullet: {@code xihe_build_info}'s commit is the repo HEAD's short
+     * * {@code xihe_build_info}'s commit is the repo HEAD's short
      * sha. The stamp is the only source the class reads (never {@code git rev-parse}), so the
      * assertion is about the tag the meter was registered with — and the test's own stamp is the
      * value the launcher would have written.

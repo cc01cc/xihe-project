@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * task-1856: calendars become first-class and every occurrence has a calendar id.
+ * * Calendars are first-class and every occurrence has a calendar id.
  *
  * <p>This replays V251 -> V252 on an empty PostgreSQL database. The pre-migration fixtures have
  * to exist before V252 so the assertions exercise the real backfill, not a test that inserts its

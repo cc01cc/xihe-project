@@ -7,8 +7,8 @@ import type { AuditEntry, AuditEntryDetail, AuditEntryType, AuditListFilters } f
  * Audit read state.
  *
  * Reads the four-domain audit surface (`/api/v1/audit/entries*`) instead of the
- * legacy ledger routes; `load` owns the list (entries/paging/error), `loadDetail`
- * owns one entry's timeline. Responses of a superseded request are dropped so a
+ * Ledger routes; `load` owns the list (entries/paging/error), `loadDetail`
+ * owns one entry's timeline. Responses of a replaced request are dropped so a
  * slow older call can never overwrite a newer filter result.
  */
 export const useAuditStore = defineStore("audit", () => {
@@ -44,7 +44,7 @@ export const useAuditStore = defineStore("audit", () => {
         } catch (e) {
             if (token !== requestToken) return;
             entries.value = [];
-            // task-168（F-18）：保留原始 cause（含 ApiError.problem），错误面自行做缺口/本地化换算。
+            // 保留原始 cause（含 ApiError.problem），错误面自行做缺口/本地化换算。
             error.value = e instanceof Error ? e : new Error(String(e));
         } finally {
             if (token === requestToken) loading.value = false;
@@ -52,7 +52,7 @@ export const useAuditStore = defineStore("audit", () => {
     }
 
     /**
-     * task-2183：就近面板要同时展示会话内的 `chat_run` / `mcp_invocation` / `approval`。
+     * 就近面板要同时展示会话内的 `chat_run` / `mcp_invocation` / `approval`。
      *
      * <p>不把三次 `load` 串起来：那样后一次会覆盖前一次的结果。这里每个类型各取一页
      * （`page=0`），在 store 内合成一个**只读展示集**；`load` 的单类型分页语义保持不变，
@@ -107,7 +107,7 @@ export const useAuditStore = defineStore("audit", () => {
         } catch (e) {
             if (token !== detailToken) return;
             selectedDetail.value = null;
-            // task-168（F-18）：保留原始 cause（含 ApiError.problem），错误面自行做缺口/本地化换算。
+            // 保留原始 cause（含 ApiError.problem），错误面自行做缺口/本地化换算。
             error.value = e instanceof Error ? e : new Error(String(e));
         } finally {
             if (token === detailToken) detailLoading.value = false;

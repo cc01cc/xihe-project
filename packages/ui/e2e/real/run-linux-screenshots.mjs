@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 // 真栈视觉基线 · Linux 容器执行器（一条命令从零到出图）
-//
 // 为什么需要它：`expectPlatformScreenshot` 在非 linux 平台直接 test.skip
-// （packages/ui/e2e/helpers/visual.ts:16-34，task-174 故意改的），所以真栈截图
+// （packages/ui/e2e/helpers/visual.ts:16-34），所以真栈截图
 // 必须在 Linux 容器里跑；而栈（CP + Vite）跑在宿主 Windows 上。
 // 于是整个执行方式由两半组成，缺任何一半都复现不了：
 //   半 A（宿主，本文件）：docker run 的参数 —— 镜像 / 挂载 / 环境变量 / 工作目录
 //   半 B（容器内，嵌入在 CONTAINER_SH）：端口转发 + readiness 轮询 + 跑 spec
-//
 // 参数出处（逐项，全部可由 git 内文件复核，不凭记忆）：
 //   镜像 digest    evidence/2026-11-13-bl601-real-lane/runlog/r1-generate-4.txt:3
 //   挂载 target    ebd. :4（原文：「node_modules 是 Windows 绝对 symlink，必须挂到同一路径」）
@@ -17,14 +15,12 @@
 //   工作目录       【推断】= packages/ui：半 B 里的 node_modules/@playwright/test/cli.js
 //                  与 --config=e2e/playwright.config.ts 都是相对该目录解析
 //   未记录项       --rm / --add-host / --ipc=host：runlog 是摘要不是完整命令行，见 README §8.6
-//
-// 自证判据（task-342）：没有栈时跑，报的是「栈没起」而不是「参数错」——
+// 自证判据：没有栈时跑，报的是「栈没起」而不是「参数错」——
 //   所以栈探测在**宿主侧**先做一次，容器内再做一次，两侧分别给结论。
 
-//
 // lint 说明：本文件把 POSIX sh 脚本内联在普通字符串里，`${...}` 是 sh 的参数展开
 // （`: "${UI_PORT:?}"`），不是 JS 模板占位符 —— 改成模板字面量会在解析期直接报错
-// （这正是 task-342 初版的 bug）。故按文件关闭这条 warn 级规则：
+// （这正是已知的 bug）。故按文件关闭这条 warn 级规则：
 /* oxlint-disable no-template-curly-in-string */
 
 import { spawn } from "node:child_process";
@@ -155,7 +151,7 @@ async function main() {
     const dryRun = argv.includes("--dry-run");
     const passthrough = argv.filter((a) => a !== "--dry-run");
 
-    // 定位 one 根：本文件在 <one>/A03-xihe/packages/ui/e2e/real/
+    // 定位仓库根：本文件在 <repo>/packages/ui/e2e/real/
     const here = path.dirname(fileURLToPath(import.meta.url));
     const oneRoot = path.resolve(here, "../../../../..");
     const uiDir = path.join(oneRoot, "A03-xihe", "packages", "ui");
@@ -215,7 +211,7 @@ async function main() {
     if (dv.code !== 0) die(EXIT.DOCKER, "docker 不可用", dv.out.trim());
     log("[preflight] docker server " + dv.out.trim());
 
-    // ② 镜像（不 pull、不 build：task-342 边界）
+    // ② 镜像（不 pull、不 build）
     const di = await run("docker", ["image", "inspect", IMAGE, "--format", "{{.Id}}"]);
     if (di.code !== 0) {
         die(

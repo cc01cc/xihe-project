@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0576 T2.4: keyed fingerprint stability/domain separation and the single
+ * Keyed fingerprint stability and domain separation, plus the single
  * canonical implementation shared by create/replace and rotation.
  */
 class CredentialFingerprintTest {

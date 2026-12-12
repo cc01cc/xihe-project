@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1913: the append-only decision record.
+ * The append-only decision record.
  *
  * <p>Rows are written for every delegated outcome (ALLOW, DENY and DEFER) so a user can always
  * see what the guard decided and refused. There is no update or delete path: the record is audit,

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * task-1856: the canonical visibility model for calendars.
+ * The canonical visibility model for calendars.
  *
  * <p>Time visibility and detail-field visibility are deliberately separate from management.
  * An event-level override may only narrow a calendar default: it can lower time visibility,

@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.logging.LogRedactor;
 import java.util.List;
 
 /**
- * task-1913: the decision vocabulary of the guard — deliberately NOT {@code HookVerdict}.
+ * The decision vocabulary of the guard — deliberately NOT {@code HookVerdict}.
  *
  * <p>A delegated decision is described by what was decided ({@link Outcome}), for whom
  * ({@code onBehalfOfUserId}), how sure the guard was ({@code confidence}), whether the action can

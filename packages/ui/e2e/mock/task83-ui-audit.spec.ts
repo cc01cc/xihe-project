@@ -1,5 +1,5 @@
 /**
- * task-83（UI 自审 02）：补齐自审批次 01 明确留下的五项边界。
+ * UI 自审 02：补齐自审批次 01 明确留下的五项边界。
  *
  * 批次 01 的诚实边界原文：「截图不能证明 ①对比度（未测 WCAG 比值）②键盘可达与焦点顺序
  * （未真 Tab）③点击结果（未逐个点）。深色模式与 390×844 未拍。」
@@ -11,7 +11,7 @@
  *     - 对比度必须走 computed → sRGB → WCAG；禁止拿 oklch 的 L 当亮度
  *       （本仓实证：按 L 估会把 oklch(0.205 0 0) 算成 ~4.9:1，真值 17.16:1）
  *     - 背景取逐层向上合成的实际绘制背景；半透明层必须继续向下合成
- *       （反例：批次 01 D-1 停在 bg-primary/10 算出 1.24:1 假违例，全链合成后 6.94/13.44 达标）
+ * （反例：批次 01 停在 bg-primary/10 算出 1.24:1 假违例，全链合成后 6.94/13.44 达标）
  *     - 前景带 alpha 时同样要合成（本 spec 的灰点就是 bg-muted-foreground/40）
  *   ui-review/references/component-patterns.md §3：折叠态文字必须完全移除
  *   ui-review/references/dimensions.md：触控 WCAG 2.5.8(AA) 24×24 底 / HIG 44×44 手感底
@@ -26,7 +26,7 @@ import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { contrastRatio } from "../helpers/color";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
-// task-89（加法前置）：只复用既有种子函数，不引入第二套登录逻辑。
+// 只复用既有种子函数，不引入第二套登录逻辑。
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 // 复用 src 的预览夹具（auth.ts:32 同源做法）：手抄一份环境 body 必然漂移。
 import { mockWorkspaceEnvironment } from "../../src/preview/mock/data/workspaceEnvironment";
@@ -73,9 +73,9 @@ const AA_NON_TEXT = 3;
 const TOUCH_MIN = 44;
 
 /**
- * task-89（加法前置）：本 spec 交付时**只种了主题、没种登录态**（grep `xihe-token` = 0 处），
+ * 本 spec 交付时**只种了主题、没种登录态**（grep `xihe-token` = 0 处），
  * 而在 HEAD 上未登录会被守卫弹到 `/login` ⇒ 每条页面用例都红在 `settle()` 的 15s 超时，
- * 扫到的其实是登录页（task-89 实测失败截图整屏是「登录 / 输入你的账号信息」）。
+ * 扫到的其实是登录页（失败截图整屏是「登录 / 输入你的账号信息」）。
  *
  * 这里只做**加法**：调用 `helpers/auth.ts` 既有的 `setupMockAuth` 种子。
  * **10 条既有断言一行未动，任何 timeout 未放宽。**
@@ -85,7 +85,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * task-89 状态指纹（Lead 裁：读数必须记「在某状态下」的值，否则两个数字不可比）。
+ * 状态指纹（读数必须记「在某状态下」的值，否则两个数字不可比）。
  *
  * 为什么必须记：卡面说 4 个目标「到邻居矩形 0px、最近邻居 workspace-nav-sessions」，
  * 而实测那个 0px 出现在**390×844 且侧栏收起态**——此时 `[data-testid=sidebar]` 只有 1px 宽、
@@ -261,9 +261,9 @@ async function measureTargets(page: Page, min: number) {
 /**
  * 等 SPA 真的渲染完：domcontentloaded 后 #app 还要一会儿才出内容（实测 appLen 1219 → 71122）。
  *
- * task-37（2026-11-17）：原裸字面量 15000 无 exempt，被 check-e2e-timeouts 判红。定性为可缩：
+ * 裸字面量 15000 无 exempt，会被 check-e2e-timeouts 判红。定性为可缩：
  * mock 车道全桩、无外部进程，本 spec 全部用例整测 ≤6.9 s（含 8 页循环），settle 实际亚秒级；
- * 姊妹 spec task90-members-tablist-name.spec.ts:32 同一 settle 用 EXPECT_TIMEOUT_MS 常绿。
+ * 姊妹 spec 里同一 settle 用 EXPECT_TIMEOUT_MS 常绿。
  * ⇒ 引用 SSOT 常量（默认 10 s，E2E_EXPECT_TIMEOUT_MS 可覆盖），与预算文档「值动态可配」一致。
  * 证据：私有证据区的超时分诊 README。
  */
@@ -399,10 +399,10 @@ async function stubWorkspace(page: Page): Promise<void> {
             body: JSON.stringify({ servers: [], servers_json: "[]" }),
         });
     });
-    // task-39（2026-11-17）：D-1432/task-41 把 MCP 的 WORKSPACE 层搬回设置页后，
+    // MCP 的 WORKSPACE 层搬回设置页后，
     // `WorkspaceMcpPanel` 挂载即读两条新端点（composables/api.ts getStdioServers /
     // getMcpServerStatus），旧 mcp-config 桩覆盖不到 ⇒ 两 404 被公共门禁判红
-    // （vendor Tabs 方向键用例的业务断言本身全过；task-37 基线同红，见
+    // （vendor Tabs 方向键用例的业务断言本身全过；基线同红，见
     // 私有证据区的超时分诊 README §5）。
     // 标准空集形状照 full-ui-domain.spec.ts 的 MCP 可恢复性用例：
     // stdio = {generation, hash, servers}、status = {servers, count}；不放宽 console/404 门。
@@ -420,8 +420,8 @@ async function stubWorkspace(page: Page): Promise<void> {
             body: JSON.stringify({ servers: [], count: 0 }),
         }),
     );
-    // task-39 追加（同卡实测）：ui-3 lane 的 task-36 WIP（FileTreePanel.vue，
-    // 未提交）让文件树挂载即读 GET /workspaces/{id}/git-status，
+    // 追加（实测）：ui-3 lane 上未提交的 FileTreePanel.vue 改动，
+    // 让文件树挂载即读 GET /workspaces/{id}/git-status，
     // 本 spec 的 workbench/environment 页因此多出一条 404（dark 背景与对比度扫描两用例被门禁判红）。
     // 空态信封照 types/index.ts WorkspaceGitStatus（isRepository:false + entries:[]，
     // normalizeWorkspaceGitStatus 原样接受）；非 git 工作区是合法状态，不放宽门禁。
@@ -470,7 +470,7 @@ test.describe("task-83 ① 深色模式", () => {
     test("P1-1 的中性灰点在**两个主题**下都 ≥3:1（非文本 UI）", async ({ page }) => {
         // Lead 的担心是「dark 下 bg-muted 与 bg-background 差距不够 ⇒ 灰点消失」。
         // 实测后性质变了：/40 在 light 1.72、dark 2.16 —— **两个主题都不达标**，
-        // 是「从未达标」的存量违例（task-312 9c9042d76 引入），不是 dark 专属回归。
+        // 是「从未达标」的存量违例，不是 dark 专属回归。
         // 判定：(a) 按状态线索判 3:1，无豁免 —— 点带 aria-hidden ⇒ 对读屏隐形
         // ⇒ 恰恰是视觉用户的线索，不能当装饰豁免。
         for (const scheme of ["light", "dark"] as const) {
@@ -640,7 +640,7 @@ test.describe("task-83 ② 移动端 390×844", () => {
                 console.log("[mobile]   EXCLUDED " + JSON.stringify(e.label) + " ← " + e.reason);
             }
         }
-        // 报告型断言：扫描本身必须有效（否则「0 个」是假绿，见 D-1711）。
+        // 报告型断言：扫描本身必须有效（否则「0 个」是假绿）。
         expect(data.total, "至少要扫到触控目标，否则扫描失效").toBeGreaterThan(10);
         expect(data.under24 + data.ge24, "两档计数必须合得上总数").toBe(data.total);
     });
@@ -837,11 +837,11 @@ test.describe("task-83 ④ 键盘可达", () => {
         });
         // **必须限定到设置页那个 tablist**：实测本页有 **2 个 tablist** ——
         //   tablist[0] aria-label=null      tabs=6  ← 工作区导航（workspace-nav-*）
-        //   tablist[1] aria-label=工作区设置页签 tabs=4  ← vendor Tabs（task-81 P1-2）
+        // tablist[1] aria-label=工作区设置页签 tabs=4  ← vendor Tabs
         // 全局 selector 会抓到导航页签（且导航页签也有 aria-selected=true），
         // 断言就会落在错误的 tablist 上。
 
-        // **顺带记录一个本卡实测发现（不在 task-81 写面内，先记录不改）**：
+        // **顺带记录一个实测发现（不在本卡写面内，先记录不改）**：
         // 工作区导航自己的 tablist **没有 aria-label** ⇒ 屏幕阅读器读出「tablist」但不报组名。
         // 它与设置页 tablist 是两件事：导航那组 6 个页签从未有名字。
         await expect(
@@ -870,14 +870,14 @@ test.describe("task-83 ④ 键盘可达", () => {
         // 同样必须限定组内：全局 selector 命中 2 个（导航页签也有 aria-selected=true），
         // Playwright strict mode 会直接报 strict mode violation。
         const controls = await page.locator(tabSel).getAttribute("aria-controls");
-        // **实测：此处 aria-controls = null（不是 task-81 注释里写的那样）。**
+        // **实测：此处 aria-controls = null（与早先注释写的不一样）。**
         // 源码口径（reka TabsTrigger.js:36）：
         //   contentId = rootContext.contentIds.has(value) ? makeContentId(baseId, value) : undefined
         // 只有注册了对应的 `<TabsContent>` 才会有 id ⇒ 才有 aria-controls。
         // 本页四个面板是各自按 activeTab 条件挂载的（没有 TabsContent 容器）⇒ 必然为 null。
         // 这不是缺陷，是**vendor 的行为边界**：aria-controls 需要 TabsContent 参与。
         // 所以本卡的判据改成「有 TabsContent 时必须有 id、无 TabsContent 时为 null 且不冒领」。
-        // 顺带纠正 task-81 的过度声明 —— 那条写「vendor 自带 aria-controls」，在本页不成立。
+        // 顺带纠正早先的过度声明 —— 那条写「vendor 自带 aria-controls」，在本页不成立。
         console.log("[kbd] aria-controls=" + (controls ?? "null"));
         if (controls === null) {
             console.log(
@@ -953,14 +953,14 @@ test.describe("task-83 ⑤ 点击验证", () => {
 });
 
 /**
- * task-89 ② 桌面展开态：同一套 `measureTargets`，判「两条 WCAG 2.5.8 量都过」。
+ * ② 桌面展开态：同一套 `measureTargets`，判「两条 WCAG 2.5.8 量都过」。
  *
  * 为什么必须另开一个态：卡面那 4 条 spacing 是在 **390×844 侧栏收起态**量的，而那时
  * `[data-testid=sidebar]` 只有 1px 宽、`sidebar-panel` 宽 0 —— 控件被裁掉，
  * `elementFromPoint` 打到的是后面的 `a[workspace-nav-sessions]` ⇒ 量出来的「圆心到邻居矩形=0px」
  * 是**两个不同 UI 区域的几何重叠**，不是「与邻居贴死」。桌面展开态才是它们真正可交互的地方。
  *
- * **变异腿（task-49 2026-11-21 复核：原判据已失效，此处如实改写）**：原注释写「区头 `gap-1`
+ * **变异腿（复核结论：原判据已失效，此处如实改写）**：原注释写「区头 `gap-1`
  * 改 0 时 `导入工作区目录` / `添加 Workspace` 的圆心到邻居矩形掉到 10.5 ⇒ 本用例必须红」。
  * 两处都对不上现状：①`导入工作区目录` 自 44d2e7e14 起已是下拉菜单项，不常驻、不参与本测量；
  * ②区头三个动作是 `h-8 w-8` = 32×32（Sidebar.vue:373/:400/:413）⇒ 全部 ≥24，
@@ -1025,8 +1025,8 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
         expect(violate, "桌面展开态不得有 spacing 违例").toHaveLength(0);
         // 这几个目标必须在**被判定**的集合里（而不是被过滤掉的），
         // 否则上面那句「0 违例」可能只是「一个都没量」。
-        // task-49（2026-11-21）：原清单首项是「导入工作区目录」，该断言在 HEAD 上恒红。
-        // 根因是**测试面缺陷，不是产品缺陷**：44d2e7e14（task-365 B，D-1220 ②）把导入源从
+        // 原清单首项是「导入工作区目录」，该断言在 HEAD 上恒红。
+        // 根因是**测试面缺陷，不是产品缺陷**：导入源已从
         // 区头常驻图标降为 sidebar-new-workspace 下拉里的 DropdownMenuItem
         // （Sidebar.vue:388-394，包在 :380 DropdownMenuContent 内）。未展开下拉时它不在 DOM 可见集合，
         // elementFromPoint 根本点不到 ⇒ measureTargets 的 sel（不带 role=menuitem）也选不中，

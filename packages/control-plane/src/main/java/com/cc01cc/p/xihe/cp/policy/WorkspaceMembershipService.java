@@ -32,15 +32,15 @@ import java.util.UUID;
  * The <b>single membership seam</b> of a workspace.
  *
  * <p>Before this class every surface asked {@code workspace_users} directly (member API, tenant
- * interceptor, D9 context access, grant evaluation, attachment access, agent templates) and the
+ * interceptor, context access, grant evaluation, attachment access, agent templates) and the
  * access-role model answered the same question from {@code grant_preset_bindings} — round-4 P2-5 called
- * that a semantic fork: an instance administrator and a workspace member were judged by two
+ * that a semantic fork: an instance administrator and a workspace member got judged by two
  * different queries. Now there is one implementation and every caller shares it:</p>
  *
  * <ul>
  *   <li><b>Truth</b>: {@code grant_preset_bindings(subject_type='user', scope_type='workspace',
  *       scope_id=<workspace>)} with the system roles {@code WS_OWNER} / {@code WS_EDITOR} /
- *       {@code WS_VIEWER} (V87 seeds, V88 backfilled from {@code workspace_users.role}).</li>
+ *       {@code WS_VIEWER}.</li>
  *   <li><b>Writes</b> go to the binding only, then materialize the subject in the same transaction
  *       ({@link PresetGrantMaterializer#materializeSubject}: {@code source='assigned'} rows reconciled,
  *       the current import value; the older {@code source='preset'} is a
@@ -135,9 +135,9 @@ public class WorkspaceMembershipService {
 
     /**
      * The workspace owner as the wire/derived view sees it: the earliest-granted {@code WS_OWNER}
-     * binding subject. {@code workspaces.owner_id} is gone (V89); an owner is a binding, and the
+     * binding subject. An owner is a binding, and the
      * contract keeps a single {@code ownerId} field by reporting the first owner (the creator unless
-     * ownership was handed over). Empty when the workspace has no owner binding.
+     * ownership got handed over). Empty when the workspace has no owner binding.
      */
     @Transactional(readOnly = true)
     public Optional<UUID> ownerOf(UUID workspaceId) {

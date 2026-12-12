@@ -10,10 +10,10 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * PLAN-0407 T2.8 (design #18/#19): the approval decision is driven by the approval-policy ask
+ * The approval decision is driven by the approval-policy ask
  * list. Persisted rule layers no longer exist as a channel to the engine (PolicyContext dropped
  * them, the provider stopped loading them, and {@code LayeredPolicyResolver.resolve} is gone) —
- * these cases pin the ask-list behavior that replaced them (V14).
+ * these cases pin the ask-list behavior.
  */
 class PolicyEngineLayersTest {
 

@@ -29,15 +29,15 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class WorkspaceEventManager {
 
-    /** PLAN-0489 T1.5：scheduled task 状态变化的粗粒度失效事件 kind（无 per-row payload）。 */
+    /** scheduled task 状态变化的粗粒度失效事件 kind（无 per-row payload）。 */
     public static final String KIND_SCHEDULED_TASKS_CHANGED =
             EventKeys.SCHEDULED_TASKS_CHANGED.key();
 
     /**
-     * PLAN-0691 T1.6-C1：插件绑定生命周期事件（attach / detach）的粗粒度失效 kind。
+     * 插件绑定生命周期事件（attach / detach）的粗粒度失效 kind。
      *
      * <p>**这是跨 lane 的 wire 字面量**：UI 侧 `useWorkspaceSSE.ts` 的
-     * {@code PLUGIN_BINDING_EVENT_KIND} 与 lane A（T1.2 binding 端点）都按
+     * {@code PLUGIN_BINDING_EVENT_KIND} 与 lane A（binding 端点）都按
      * {@code plugin_binding} 对齐，改名会让两侧同时静默失效，所以测试里钉死了该字面量。</p>
      *
      * <p>**白名单登记不是可选项**：{@code validateKind} 是 publish 的唯一闸门，未登记的 kind
@@ -47,7 +47,7 @@ public class WorkspaceEventManager {
      *
      * <p>载荷说明：binding 细分字段（{@code bindingId}/{@code action}/{@code revision}/
      * {@code catalogVersion}）在当前 9 字段 {@link WorkspaceEvent} 信封里**没有位置**，
-     * 信封是否扩展属于 T1.6 持久化那一步（B 类）的裁定；本常量只负责让该 kind 合法，
+     * 信封是否扩展属于持久化那一步的裁定；本常量只负责让该 kind 合法，
      * 不预设字段形状。</p>
      */
     public static final String KIND_PLUGIN_BINDING = EventKeys.PLUGIN_BINDING.key();
@@ -121,7 +121,7 @@ public class WorkspaceEventManager {
     }
 
     /**
-     * PLAN-0639 M7 (VM14): publish with an explicit root attribution.
+     * Publish with an explicit root attribution.
      *
      * <p>{@code rootId} is the declared root that owns the relative {@code path}.
      * File-change callers must supply it; non-file lifecycle events may omit it.
@@ -167,12 +167,12 @@ public class WorkspaceEventManager {
     }
 
     /**
-     * PLAN-0691 T1.6: announce that a session's attached-plugin catalog changed (attach / detach).
+     * Announce that a session's attached-plugin catalog changed (attach / detach).
      *
      * <p><b>Kind-only, on purpose.</b> The 9-field envelope has no slot for
      * {@code bindingId}/{@code action}/{@code revision}/{@code catalogVersion}, and the UI already
      * consumes this event as "the attached set moved, re-read it" — it tracks only the sequence
-     * number and deliberately parses no body. Extending the envelope is T1.6b (a cross-wire change),
+     * number and deliberately parses no body. Extending the envelope is a cross-wire change,
      * so this helper carries the coarse cause in {@code reason} and nothing else.</p>
      *
      * <p>The reason is log/diagnostic text, never an authorization input: consumers must not branch
@@ -307,7 +307,7 @@ public class WorkspaceEventManager {
     }
 
     /**
-     * PLAN-0639 M7 (VM14): a root id is an opaque attribution token, never a path.
+     * A root id is an opaque attribution token, never a path.
      * Blank means no root attribution (lifecycle events); anything that could be
      * read as a path or exceed the column budget fails closed. File events are
      * required to carry a non-blank root before they reach this manager.

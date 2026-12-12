@@ -1,4 +1,4 @@
-// lane: 真栈回归（profile=all，经 scripts/e2e-real-stack.mjs --stack <n> 直跑，需真栈登录态）—— 全局页签行归属的路由矩阵，不进 host 车道（T-2318 分类表）。
+// lane: 真栈回归（profile=all）—— 全局页签行归属的路由矩阵，不进 host 车道。
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-110：顶部全局页签行（workspace-tab-bar）**只属于工作台页**。
+ * 顶部全局页签行（workspace-tab-bar）**只属于工作台页**。
  *
- * <p>缺陷形态（task-104 取证）：localStorage 里 xihe-layout-ws:&lt;ws&gt; 的 openTabs 非空时，
+ * <p>缺陷形态：localStorage 里 xihe-layout-ws:&lt;ws&gt; 的 openTabs 非空时，
  * 五个「工作区壳内、工作台未挂载」的页面多渲染一条 32px 全局页签行，把正文整体下推 32px，
  * 且点它会把用户带离当前页。根因是两道门都不判「当前路由是不是工作台」：
  * AppLayout.vue:206-211 只看路径前缀，WorkspaceTabBar.vue:268 只看容器有没有认领 ——
@@ -23,12 +23,12 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-/** packages/ui/e2e/real → A03-xihe */
+/** e2e real specs → repository root */
 const PROJECT_ROOT = path.resolve(HERE, "../../../..");
 const PASSWORD_FILE = path.join(PROJECT_ROOT, ".local", "dev", "admin-password");
 const ADMIN_IDENTIFIER = process.env.XIHE_E2E_ADMIN_IDENTIFIER ?? "admin@xihe.local";
 
-/** 工作台页签持久片：只写 openTabs 一片，**不写几何**（task-85：几何缺失会被工作台默认值覆盖）。 */
+/** 工作台页签持久片：只写 openTabs 一片，**不写几何**（几何缺失会被工作台默认值覆盖）。 */
 const layoutKeyOf = (workspaceId: string): string => "xihe-layout-ws:" + workspaceId;
 
 /**
@@ -202,7 +202,7 @@ test.describe("task-110 全局页签行只属于工作台页", () => {
             // 判据刻意只比「同一次装载内」的 DOM，不做跨装载比较：这些页面的顶部几何由异步内容
             // 决定，2026-11-20 实测同一页两次装载的视图顶边能差 500px 以上（57/357/617px），
             // 跨装载比像素量的是加载阶段而不是本案缺陷；下推 32px 的取证留在
-            // one/.tmp/xh/ui-gates/global-tabbar-leak/repro.json（task-104）。
+            // one/.tmp/xh/ui-gates/global-tabbar-leak/repro.json。
             expect(seeded.sessionTabRows, "非工作台页不得出现钉住的会话页签").toBe(0);
         });
     }

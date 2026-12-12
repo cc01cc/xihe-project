@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.event;
 import java.util.UUID;
 
 /**
- * PLAN-0660 T5.4/T5.5 — the narrow seam the notification domain uses to reach a **user's** channel.
+ * The narrow seam the notification domain uses to reach a **user's** channel.
  *
  * <p>Deliberately a port, following {@code CompactionNoticePort}: the wake/dispatch code may only say
  * "this participant was notified" / "this question changed state" and knows nothing about SSE

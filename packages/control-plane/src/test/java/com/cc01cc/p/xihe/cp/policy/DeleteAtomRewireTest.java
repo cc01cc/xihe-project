@@ -21,7 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * DSD-1500 R1 (task-115): the delete atom rewiring.
+ * The delete atom rewiring.
  *
  * <p>Before this change a deletion request carried only the {@code write} atom, so
  * {@link HardGuard}'s critical-path branch (keyed on {@code delete}) never ran and a write grant

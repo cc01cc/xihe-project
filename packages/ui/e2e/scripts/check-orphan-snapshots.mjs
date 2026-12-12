@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * task-80：**孤儿截图基线**只读检查（report-only 起步）。
- * task-5（2026-11-12）：**收紧「被引用」的判定**，修子串假阴性。
+ * **孤儿截图基线**只读检查（report-only 起步）。
  *
  * 病根与"被测对象不在场"同源：**目录里存在的东西没人引用** —— 看起来有保护，其实早没人用。
- * 例：`task-75` 重写 `theme.spec.ts` 后，两张主题基线已无任何 spec 引用，但目录里还在
+ * 例：一次 spec 重写后，两张主题基线已无任何 spec 引用，但目录里还在
  * （零删除纪律 ⇒ 不自动删，只报告）。
  *
  * 判据：快照文件名去掉平台后缀（`-linux`/`-win32`/`-darwin`）与扩展名得到 `base`
@@ -12,11 +11,11 @@
  * - `dynamic`：被截图语境下的模板串覆盖（如 ``config-${tab}-tab``）；
  * - `orphan`：两者皆无。
  *
- * **为什么不再用 `sourceText.includes(base)`**（task-5 实测）：子串判定把三类"并非引用"的出现
+ * **为什么不按子串判定（`sourceText.includes(base)`）**：子串判定把三类"并非引用"的出现
  * 算成引用 —— ① testid 前缀（`settings-knowledge` ⊂ `settings-knowledge-heading`）；
- * ② 更长快照名的前缀（`plan-269-real-provider-picker` ⊂ `…-provider-picker-current`）；
+ * ② 更长快照名的前缀（`chat-empty` ⊂ `chat-empty-state`）；
  * ③ **只在注释里被提到**（注释写"这张基线已过期"，反而让这张基线永不判孤儿）。
- * 实测当前树上这类误判 **21 张**（testid 前缀 1 / 更长截图名 5 / 仅注释 13 / 更长 route 名 2）。
+ * 实测树上这类误判集中在四种来源（testid 前缀 / 更长截图名 / 仅注释 / 更长 route 名）。
  *
  * 名字来源（`referenced`）：
  * - A 图片扩展名字面量：`expectPlatformScreenshot(page, "chat-empty.png")` / `toHaveScreenshot("x.png")`；
@@ -24,18 +23,18 @@
  * - C 截图语境里的模板串 ⇒ 归 `dynamic`（静态字符 ≥6）。
  * 整行注释（`//`、`*`、`/*` 开头）先剔除：注释里写快照名是**说明**，不是**引用**。
  *
- * 自查过的三个坑（前两个第一版都踩了）：
+ * 自查过的三个坑：
  * 1. **检查器把自己算进去** —— 本文件（含 `--selftest` 夹具）里就有真实快照名字面量，故整体排除自身；
  * 2. **模板匹配过宽** —— 静态字符过短的模板（如 ``${a}-${b}``）能匹配任何名字，会吞掉真孤儿
  *    （约束：静态字符 ≥6 + 截图语境）；
- * 3. **排除必须可审计** —— 旧子串规则会判成"已引用"、新判据判成孤儿的，逐条打印（`--print-excluded`），
+ * 3. **排除必须可审计** —— 被排除的候选逐条打印（`--print-excluded`），
  *    否则"判据收紧"看起来和"漏判"一样。
  *
  * 用法：
  *   node e2e/scripts/check-orphan-snapshots.mjs                # report-only（有孤儿也 exit 0）
  *   node e2e/scripts/check-orphan-snapshots.mjs --json
  *   node e2e/scripts/check-orphan-snapshots.mjs --print-excluded
- *   node e2e/scripts/check-orphan-snapshots.mjs --enforce      # 有孤儿即 exit 1（等批准再接门）
+ *   node e2e/scripts/check-orphan-snapshots.mjs --enforce      # 有孤儿即 exit 1
  *   node e2e/scripts/check-orphan-snapshots.mjs --selftest     # 7 例正负例，不读仓库
  * 退出码：0 = 扫过且结论可用；1 = --enforce 有孤儿 或 --selftest 有例失败；2 = 一张基线都没扫到。
  */

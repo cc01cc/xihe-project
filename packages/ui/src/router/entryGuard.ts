@@ -135,8 +135,8 @@ export async function resolveEntryGuardRedirect({
 
     if (requiresAuth && !token) {
         const bootstrap = await resolveEntryBootstrap();
-        // PLAN-0612 T6.3：入口判定抽成纯函数（`lib/authEntry.ts`），才能对"仍跳 /login"这类回归
-        // 做单测。PLAN-0758 后只剩 onboarding / login 两态。
+        // 入口判定抽成纯函数（`lib/authEntry.ts`），才能对"仍跳 /login"这类回归
+        // 做单测。入口只有 onboarding / login 两态。
         const entry = resolveUnauthenticatedEntry(bootstrap);
         if (entry === "onboarding") {
             return {
@@ -154,10 +154,10 @@ export async function resolveEntryGuardRedirect({
         shouldBounceEntryToWorkspace(Boolean(token), cachedUserPresent()) &&
         !(to.name === "onboarding" && to.query.providerSetup === "1")
     ) {
-        // task-224 档 3（守卫语义，**行为变更**）：旧判据是"localStorage 里有 token 就弹走"，
-        // 于是半个会话（token 残留、user 已没了，或 token 早已过期但没被校验）也会被当成
-        // 已登录弹进 /workspace —— 那正是"12 个并发 401"的起点。新判据要求**会话材料齐备**
-        // （token + 缓存 user 都在）才让路；不齐备就停在入口页。
+        // 守卫语义：判据不是"localStorage 里有 token 就弹走"，而是**会话材料齐备**——
+        // 否则半个会话（token 残留、user 已没了，或 token 早已过期但没被校验）会被当成
+        // 已登录弹进 /workspace —— 那正是"12 个并发 401"的起点。齐备的判据是
+        // token + 缓存 user 都在；不齐备就停在入口页。
         return { path: "/workbench" };
     }
 

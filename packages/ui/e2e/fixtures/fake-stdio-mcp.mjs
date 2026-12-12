@@ -1,32 +1,27 @@
 /**
  * Shared fake stdio MCP server for host E2E — single source of truth for the
- * stdio fixture that used to be inlined twice (and had already drifted) in
- * e2e/real/mcp-stdio.spec.ts and e2e/real/plan0366-mcp-status-job-cancel.spec.ts.
+ * stdio fixture used by the real-lane MCP specs.
  *
  * Consumed as SOURCE TEXT, not executed by path: the Runtime spawns stdio
  * servers with a workspace cwd, so a repo-relative fixture path would not
- * resolve there. Specs embed this file via `node -e`:
+ * resolve there. Specs read the file with `readFileSync(process.cwd() +
+ * "/e2e/fixtures/fake-stdio-mcp.mjs", "utf8")` and pass the text as the `-e`
+ * argument of a `node` stdio server entry:
  *
- *   import { readFileSync } from "node:fs";
- *   import path from "node:path";
- *   const FIXTURE_SCRIPT = readFileSync(
- *       path.resolve(process.cwd(), "e2e/fixtures/fake-stdio-mcp.mjs"),
- *       "utf8",
- *   );
  *   servers: { "e2e-stdio": { command: "node", args: ["-e", FIXTURE_SCRIPT, "echo-arg"] } }
  *
  * Mode (first user arg under `node -e`; see the argv probe note below):
- *   "echo-arg" -> tools/call answers `echo:<text argument>`  (mcp-stdio.spec.ts)
- *   "echo"     -> tools/call answers the constant `echo`      (plan0366)
+ *   "echo-arg" -> tools/call answers `echo:<text argument>`  (stdio echo spec)
+ *   "echo"     -> tools/call answers the constant `echo`      (job/status spec)
  *
- * Byte-compatibility notes (identical wire behavior to both inlined copies):
+ * Wire behavior notes:
  * - initialize advertises protocolVersion "2025-11-25". That pinned version is
- *   what the existing assertions tolerate; bumping the advertised version is a
- *   deliberate, separate change (the 2026-11-02 new-protocol-only ruling binds
- *   product coverage, not what this fixture chooses to answer).
+ *   what the assertions tolerate; bumping the advertised version is a
+ *   deliberate, separate change (the new-protocol-only rule binds product
+ *   coverage, not what this fixture chooses to answer).
  * - Newline-delimited JSON-RPC over stdio (MCP stdio base transport).
  *
- * argv probe (Node 24, 2026-11-02): `node -e "..." alpha beta` yields
+ * argv probe (Node 24): `node -e "..." alpha beta` yields
  * process.argv = [node, "alpha", "beta"], so the mode flag is process.argv[1].
  * Keep this file dependency-free and side-effect-free at import time.
  */

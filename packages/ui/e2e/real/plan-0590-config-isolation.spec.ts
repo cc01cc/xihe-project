@@ -1,24 +1,20 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-// PLAN-0590 — Agent run-config isolation across two workspaces in one process.
-//
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
+// Agent run-config isolation across two workspaces in one process.
 // Target invariant: a chat run in workspace B resolves config from B's own
 // (workspace, user) identity, never from the workspace the Agent process was
 // booted with (`XIHE_WORKSPACE_ID`).
-//
-// task-775 / PLAN-0766 T2.4: the model domains (task-1411 并域后 = model-config,
+// The model domains (merged = model-config,
 // embedding, rag) left the workspace layer. The spec no longer seeds a workspace
 // layer; it asserts the PUT is refused (400 DOMAIN_NOT_WORKSPACE_WRITABLE), that a
-// workspace-layer GET of those domains is refused (403 FORBIDDEN, task-812), and
+// workspace-layer GET of those domains is refused (403 FORBIDDEN), and
 // that both runs resolve the code defaults. The old baseline env is retired.
-//
 // The chat itself runs through the product composer (the UI owns the dispatch
 // shape); only the session SSE subscription stays in-page as a read-only probe.
-// PLAN-0687 removed the old in-page POST /api/v1/chat: that POST completed a
+// There is no in-page POST /api/v1/chat: that POST completed a
 // product behaviour from inside `page.evaluate` and bypassed the UI under test.
-// MCP tooling (PLAN-0588) is deliberately out of scope here.
-//
+// MCP tooling  is deliberately out of scope here.
 // Runs on the host E2E mock lane (fake LLM, 0 real provider calls):
-//   node scripts/e2e-host.mjs --llm-mode=mock e2e/real/plan-0590-config-isolation.spec.ts
+//   node scripts/e2e-host.mjs --llm-mode=mock e2e/real/<本文件>
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -40,7 +36,7 @@ import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * 写入尝试用的值：4 个模型域已退出工作区层（`settingsIa.ts:19` / PLAN-0766 T2.4），
+ * 写入尝试用的值：4 个模型域不在工作区层（`settingsIa.ts:19`），
  * 这些值只用于负向断言的 payload；它们不会再落到任何工作区层。
  */
 const A_MAX_INPUT_TOKENS = 98765;
@@ -48,7 +44,7 @@ const A_PRUNE_WINDOW_CHARS = 4321;
 /** Code defaults (`context_policy.py`), i.e. what B must resolve. */
 const CODE_DEFAULT_PRUNE_WINDOW_CHARS = 80000;
 
-/** 已退出工作区层的 4 个模型域（task-775 / PLAN-0766 T2.4）。 */
+/** 已退出工作区层的 4 个模型域。 */
 const WORKSPACE_LAYER_EXITED_MODEL_DOMAINS = ["model-config", "embedding", "rag"] as const;
 const EVIDENCE_DIR = evidenceDir("plan-0590-config-isolation");
 
@@ -134,8 +130,8 @@ async function provisionPlainChatPrincipal(
     auth: AgentAuth,
     name: string,
 ): Promise<string> {
-    // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。PLAN-0750 M1 起
-    // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再 409；BL-328（409499d6）的历史修复保留。
+    // fixture-only: 带 X-Workspace-Id = 工作区门（MANAGE_WORKSPACE_AGENTS）。
+    // 缺头 = 用户级门（CREATE_OWN_AGENT ⇒ 201 / 缺原子 403），不再 409。
     const headers = {
         Authorization: `Bearer ${auth.accessToken}`,
         "Content-Type": "application/json",
@@ -146,7 +142,7 @@ async function provisionPlainChatPrincipal(
     const { id: userId } = (await me.json()) as { id: string };
     seedUserGrantPermissions(userId, standardWorkspaceUserPermissions(auth.workspaceId));
 
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -174,7 +170,7 @@ async function provisionPlainChatPrincipal(
 }
 
 /**
- * task-775：模型 4 域已退出工作区层，工作区层写入必须被 CP 以
+ * 模型 4 域已退出工作区层，工作区层写入必须被 CP 以
  * 400 `DOMAIN_NOT_WORKSPACE_WRITABLE: <domain>` 拒绝（`ConfigController.java:548-555`）。
  */
 async function expectWorkspaceModelDomainNotWritable(
@@ -205,7 +201,7 @@ async function expectWorkspaceModelDomainNotWritable(
 }
 
 /**
- * task-812（PLAN-0590:425）：模型域已退出工作区层，所以按工作区层读该域时 CP
+ * 模型域已退出工作区层，所以按工作区层读该域时 CP
  * 不是返回空对象，而是直接 403 `FORBIDDEN` / `Configuration layer is not readable`
  * （`ConfigController.java:217-220`，经 `ConfigService.isLayerWritable`）。
  * 旧断言把 403 读成失败，属断言过期，不是产品缺陷。
@@ -231,7 +227,7 @@ async function expectWorkspaceLayerNotReadable(
 
 /**
  * 仍留在工作区层的域（如 agent-config）按工作区层读必须 200；新工作区没有写层，
- * 因此内容为空对象。task-812：与 403 分支按域区分，不得放宽成「非 200 都算过」。
+ * 因此内容为空对象。与 403 分支按域区分，不得放宽成「非 200 都算过」。
  */
 async function expectEmptyWorkspaceLayer(
     request: APIRequestContext,
@@ -254,7 +250,7 @@ async function expectEmptyWorkspaceLayer(
 /**
  * Plain chat through the product path: subscribe the session SSE from the page
  * (read-only probe; CP requires a subscriber before dispatch), send from the
- * composer, then read the probe buffer back. PLAN-0687: the old in-page
+ * composer, then read the probe buffer back. There is no in-page
  * `POST /api/v1/chat` was a bypass — sending now goes through the UI under test.
  */
 async function runPlainChat(
@@ -378,7 +374,7 @@ test.describe("@host PLAN-0590 Agent run-config isolation (two workspaces, one p
             workspaceId: wsB.workspaceId,
         });
 
-        // task-775：4 个模型域在工作区层不可写；逐域拿 400 + DOMAIN_NOT_WORKSPACE_WRITABLE。
+        // 4 个模型域在工作区层不可写；逐域拿 400 + DOMAIN_NOT_WORKSPACE_WRITABLE。
         for (const domain of WORKSPACE_LAYER_EXITED_MODEL_DOMAINS) {
             await expectWorkspaceModelDomainNotWritable(request, wsA, domain);
         }
@@ -460,7 +456,7 @@ test.describe("@host PLAN-0590 Agent run-config isolation (two workspaces, one p
             scoped.length,
             `A run must log its workspace identity; lines=${JSON.stringify(policies.map((p) => p.line))}`,
         ).toBeGreaterThan(0);
-        // task-775：model-config 已退出工作区层，A 只能解析到代码默认值。
+        // model-config 已退出工作区层，A 只能解析到代码默认值。
         expect(scoped[scoped.length - 1].maxInputTokens).toBe("None");
         expect(scoped[scoped.length - 1].pruneWindowChars).toBe(CODE_DEFAULT_PRUNE_WINDOW_CHARS);
     });

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
@@ -391,7 +391,7 @@ test("@host PLAN-0510 continuation resumes only an exact safe checkpoint", async
     page,
     request,
 }) => {
-    // PLAN-0510: this probe only runs through the runner's dedicated resume lane
+    // This probe only runs through the runner's dedicated resume lane
     // (the spec is passed explicitly and e2e-host.mjs derives
     // XIHE_E2E_LLM_MODE=checkpoint_resume). A directory-expanded batch cannot
     // satisfy that contract, so gate it instead of failing the whole lane.
@@ -536,7 +536,7 @@ test("@host PLAN-0510 continuation resumes only an exact safe checkpoint", async
 
         // Ambiguous: the remote fixture increments its independent side-effect
         // counter and drops the MCP response. CP restart converts the active
-        // source Run to CP_RESTARTED; freshness rejects before V70 admission.
+        // source Run to CP_RESTARTED; freshness rejects it before admission.
         await resetFakeMutation();
         const ambiguousArm = (await hostControl("/resume-fixture", {
             action: "arm-ambiguous",

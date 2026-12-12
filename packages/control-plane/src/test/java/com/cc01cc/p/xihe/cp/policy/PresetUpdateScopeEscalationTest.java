@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 M1 — role definition updates must not escalate through an existing binding's scope.
+ * Role definition updates must not escalate through an existing binding's scope.
  *
  * <p>The defect: {@code GrantPresetAdminService.update} used an any-scope definition judgement and then
  * {@code PresetGrantMaterializer} re-materialised <b>every</b> holder in that holder's own binding
@@ -92,7 +92,7 @@ class PresetUpdateScopeEscalationTest extends AbstractReusableIntegrationTest {
         roleAdmin.update(role.getId(), new GrantPresetAdminViews.PresetUpdate(null, null, null, List.of(
                 ToolFaceRegistry.ACTION_READ, ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME)));
 
-        // task-933 / R39: the positive control is about the ESCALATION GATE, not about propagation.
+        // The positive control is about the ESCALATION GATE, not about propagation.
         // A preset is a read-only template now, so an accepted edit changes the template rows and
         // NOTHING else — the holder keeps exactly what it imported.
         assertFalse(grantRows(holder.getId(), workspaceB.getId()).contains(
@@ -202,7 +202,7 @@ class PresetUpdateScopeEscalationTest extends AbstractReusableIntegrationTest {
         actAs(author);
         roleAdmin.update(role.getId(),
                 new GrantPresetAdminViews.PresetUpdate(null, "Renamed", null,
-                        // task-81: the 4th argument is the atom-input list; spell the type out so the
+                        // The 4th argument is the atom-input list; spell the type out so the
                         // text-only convenience constructor cannot make a bare null ambiguous.
                         (List<GrantPresetAdminViews.AtomInput>) null));
 

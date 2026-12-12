@@ -4,7 +4,7 @@ import { closeDockPanel, dockTab, openDockPanel } from "../../helpers/dock";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 
 /**
- * PLAN-0659 浏览器证据（mock 车道）的共用夹具。只做两件与**判据无关**的页面收拾：
+ * 浏览器证据（mock 车道）的共用夹具。只做两件与**判据无关**的页面收拾：
  *
  * 1. 桩 `derived-state` 空投影：mock 车道不造委派数据时该面板诚实报「暂不可用」——那是
  *    **没桩**，不是被测行为；截图留证时不能把红字当产品缺陷看。
@@ -29,7 +29,7 @@ export async function closeMonitorDockTab(page: Page): Promise<void> {
     }
     // 关闭键只在**活动**页签上渲染（`close-active-only`）⇒ 非活动页签先激活再关。
     // 旧写法直接找 `dock-tab-close-monitor`，monitor 不是活动页签时 count=0 ⇒ 一次都没点，
-    // 断言收到 1（task-137 实测）。这里改走共用帮助器，顺序 = 展开 → 激活 → 关。
+    // 断言收到 1。这里走共用帮助器，顺序 = 展开 → 激活 → 关。
     await openDockPanel(page, "monitor");
     await closeDockPanel(page, "monitor");
 }

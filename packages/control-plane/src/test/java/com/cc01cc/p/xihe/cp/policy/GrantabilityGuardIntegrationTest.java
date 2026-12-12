@@ -30,9 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 M1 acceptance (V1.1–V1.4, V4.1, T1.5): the grant-side subset guard against real
- * materialized grants. The guard is called from the service layer ({@code GrantPresetAdminService.create/
- * update}, {@code BindingAdminService.replace}); these tests exercise the guard itself with the
+ * The grant-side subset guard against real
+ * materialized grants. The guard is called from the service layer ({@code GrantPresetAdminService.create/update}
+ * and {@code BindingAdminService.replace}); these tests exercise the guard itself with the
  * same repositories/materializer the production write paths use, and pin the two-layer judgement:
  * role <b>definitions</b> are any-scope, <b>bindings</b> are target-scope (instance ⊇ workspace).
  */
@@ -54,7 +54,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         TenantContext.clear();
     }
 
-    // V1.1 — role definition: atoms ⊆ caller held in ANY scope; over-subset ⇒ 403 + atom named.
+    // Role definition: atoms ⊆ caller held in ANY scope; over-subset ⇒ 403 + atom named.
     @Test
     void roleDefinitionJudgementIsAnyScopeAndNamesTheExceedingAtom() {
         User owner = newUser("guard-def");
@@ -79,7 +79,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertTrue(workspaceA != null);
     }
 
-    // V1.2 — cross-workspace binding: the same atoms are fine in A, rejected in B (write not held in B).
+    // Cross-workspace binding: the same atoms are fine in A, rejected in B (write not held in B).
     @Test
     void crossWorkspaceBindingIsRejectedAtTheTargetScope() {
         User owner = newUser("guard-cross");
@@ -97,7 +97,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertTrue(denied.getMessage().contains("write"), "the missing atom is named: " + denied.getMessage());
     }
 
-    // V1.3 — instance ⊇ workspace: an instance holder can bind in any workspace.
+    // instance ⊇ workspace: an instance holder can bind in any workspace.
     @Test
     void instanceHolderMayBindInAnyWorkspace() {
         User holder = newUser("guard-instance");
@@ -109,7 +109,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                 AccessScope.workspace(workspaceB.getId()));
     }
 
-    // V1.4 — workspace ⊉ instance: a workspace holder cannot bind at instance scope.
+    // workspace ⊉ instance: a workspace holder cannot bind at instance scope.
     @Test
     void workspaceHolderMayNotBindAtInstanceScope() {
         User owner = newUser("guard-ws-only");
@@ -145,8 +145,8 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
     }
 
-    // V4.1 — the subset gate answers 403 (grantor lacks the atom); the target-cap gate stays 409
-    // (BL-287, asserted by AgentPrincipalRoleBindingContractTest#bindingAtomsOutsideTheCapIsRefused…).
+    // The subset gate answers 403 (grantor lacks the atom); the target-cap gate stays 409
+    // ({@code ROLE_BINDING_EXCEEDS_CAP}, asserted by AgentPrincipalRoleBindingContractTest).
     @Test
     void subsetDenialIsForbiddenNotConflict() {
         User plain = newUser("guard-plain");
@@ -157,7 +157,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
     }
 
-    // V2.2/V2.4 (D-166) — the bypass atom skips the subset AND the audit records WHAT was skipped.
+    // The bypass atom skips the subset AND the audit records WHAT got skipped.
     @Test
     void grantAnyAtomBypassesTheSubsetAndAuditsTheSkippedAtoms() {
         User bypassHolder = newUser("guard-bypass");
@@ -172,14 +172,14 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         String detail = jdbcTemplate.queryForObject("SELECT details FROM audit_logs WHERE action ="
                 + " 'role_grant_guard_bypassed' AND user_id = ? ORDER BY created_at DESC LIMIT 1",
                 String.class, bypassHolder.getId());
-        // PLAN-0673: the audit names the exact ROW (action+resource), not just the action — the
+        // The audit names the exact ROW (action+resource), not just the action — the
         // whole point of the fix is that `write` and `write@*` are different grants.
         assertTrue(detail != null && detail.contains("bypass=true")
                         && detail.contains("skipped=[action:write@*]"),
                 "the bypass audit names exactly what was skipped: " + detail);
     }
 
-    // V2.1/V2.3 + V3.1/V3.2 (D-166/D-168) — ADMIN holds MANAGE_ROLES, not the bypass atom.
+    // ADMIN holds MANAGE_ROLES, not the bypass atom.
     @Test
     void adminDelegatesWithinItsSubsetButCannotGrantTheBypassAtom() {
         User admin = newUser("guard-admin");
@@ -200,7 +200,7 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertTrue(denied.getMessage().contains("GRANT_ANY_ATOM"), denied.getMessage());
     }
 
-    // V2.2 — SUPER_ADMIN (V125 default holder) goes through the bypass branch, and even an
+    // SUPER_ADMIN (the seeded default holder) goes through the bypass branch, and even an
     // "all atoms held" request leaves an audit row (skipped=[] is still a bypass decision).
     @Test
     void superAdminGoesThroughTheBypassBranchAndItIsAudited() {
@@ -217,9 +217,9 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertTrue(bypassed != null && bypassed >= 1, "the SUPER_ADMIN bypass is audited");
     }
 
-    // PLAN-0673 (Lead review): the NAME path must request the catalog's canonical resource —
+    // The NAME path must request the catalog's canonical resource —
     // a literal "*" made every credential request wider than the rows materialised from
-    // grant_preset_atoms, so a legitimate holder of (credential_use, credential:*) was denied by the
+    // grant_preset_atoms, so a legitimate holder of (credential_use, credential:*) got denied by the
     // "concrete does not cover wildcard" rule. Positive + negative, no bypass atom involved.
     @Test
     void namePathAllowsAHolderOfTheCanonicalCredentialResource() {

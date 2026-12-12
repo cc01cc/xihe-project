@@ -6,7 +6,7 @@ import java.util.Set;
 /**
  * An advisor's verdict — strictly advisory input to the gate.
  *
- * <p>Three values, fixed by ruling (the two-value draft in the design notes was a typo):
+ * <p>The vocabulary has exactly three values:
  * {@code allow}, {@code ask}, {@code deny}. Even {@code deny} is only PRESENTED — the policy
  * gate remains the sole executor of a rejection (no auto-deny configuration exists).
  * Uncertainty (timeout, unwired dependency) must be reported as {@code ask}.

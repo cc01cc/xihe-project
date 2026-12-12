@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1201: the three header families must match the Agent's {@code api_sender.py:577-585}, and an
+ * * The three header families must match the Agent's {@code api_sender.py}, and an
  * unknown scheme must fail closed instead of dispatching unauthenticated.
  */
 class LlmAuthSchemeTest {

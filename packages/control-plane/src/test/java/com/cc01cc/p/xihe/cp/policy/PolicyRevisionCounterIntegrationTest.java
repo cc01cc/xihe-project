@@ -38,8 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0328 T1.7 counter fix on the real PostgreSQL schema: rule/face mutations (including a
- * tightening delete of a non-newest rule) advance the durable revision, so a grant that was valid
+ * The counter on the real PostgreSQL schema: rule/face mutations (including a
+ * tightening delete of a non-newest rule) advance the durable revision, so a grant that is valid
  * before the delete is rejected at consume time.
  */
 class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTest {
@@ -125,7 +125,7 @@ class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTe
 
     @Test
     void baselineCounterRowIsSeededByFlywayAndSingleValued() {
-        // Flyway baseline squash: the former V21 seed now lives in V2__baseline_seed.sql.
+        // Flyway baseline squash: the seed lives in V2__baseline_seed.sql.
         Integer applied = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '2' AND success = true",
                 Integer.class);
@@ -146,7 +146,7 @@ class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTe
                 new PolicyRuleService.RuleInput("exec", "*", "deny", 0, false));
 
         assertEquals(initial + 2, policyRevision.current());
-        // The rule-delete path retired with the /policy/rules CRUD (PLAN-0407 T2.8); revision
+        // There is no rule-delete path (/policy/rules CRUD does not exist); revision
         // invalidation on remaining mutations is covered by the consume-time test below.
     }
 
@@ -177,7 +177,7 @@ class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTe
         approvedGrant(stale, grantRevision);
 
         // Any durable rule mutation still advances the revision (retained approval purpose ③,
-        // V20/V21); the rule row itself no longer adjudicates anything (PLAN-0407 T2.8).
+        // the schema); the rule row itself does not adjudicate anything.
         ruleService.create(WORKSPACE_LAYER, userId, workspaceId, false,
                 new PolicyRuleService.RuleInput("exec", "*", "deny", 0, false));
         assertEquals(grantRevision + 1, policyRevision.current(),

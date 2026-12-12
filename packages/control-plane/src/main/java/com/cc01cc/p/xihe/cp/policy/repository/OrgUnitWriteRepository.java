@@ -10,15 +10,15 @@ import java.util.UUID;
  * The write side of the org-unit tree.
  *
  * <p><b>`path` and `depth` are maintained by the writer, in the same transaction as
- * `parent_id`</b> (design §3.1): the table stores all three, and the database enforces only the
- * parent/depth shape and the sibling name — a move that updated `parent_id` alone would leave a
- * tree whose rows disagree with its own index, and every subtree query would then be wrong in the
- * same direction (silently, because nothing compares the two).</p>
+ * `parent_id`</b>: the table stores all three, and the database enforces only the parent/depth
+ * shape and the sibling name — a move that updated `parent_id` alone would leave a tree whose rows
+ * disagree with its own index, and every subtree query would then be wrong in the same direction
+ * (silently, because nothing compares the two).</p>
  *
  * <p>The move is two statements on purpose. A single update would have to special-case the moved
  * row (`subpath(path, nlevel(old))` is empty for it, so the concatenation would drop its own
  * label). Two statements also put the cycle trigger where it belongs: the trigger fires on the
- * moved row's `parent_id` update, and descendants are rewritten before it — so a ring is refused
+ * moved row's `parent_id` update, and descendants get rewritten before it — so a ring gets refused
  * by the database and the transaction rolls back with nothing half-shifted.</p>
  */
 @Repository
@@ -89,14 +89,14 @@ public class OrgUnitWriteRepository {
                 parentId, newSelfPath, newDepth, parentId == null ? "root" : "team", id);
     }
 
-    /** Direct children of a unit — the "may this unit be deleted" question R32 asks first. */
+    /** Direct children of a unit — the first count the "may this unit be deleted" question needs. */
     public int countChildren(UUID id) {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM org_units WHERE parent_id = ?",
                 Integer.class, id);
         return count == null ? 0 : count;
     }
 
-    /** Members of a unit (its subtree is empty once it has no children) — the second refusal R32 asks. */
+    /** Members of a unit (its subtree is empty once it has no children) — the second count it needs. */
     public int countMembers(UUID id) {
         Integer count = jdbc.queryForObject("SELECT count(*) FROM org_unit_members WHERE org_unit_id = ?",
                 Integer.class, id);
@@ -110,10 +110,11 @@ public class OrgUnitWriteRepository {
     }
 
     /**
-     * Delete one unit. The database still carries the judgement: V163's `ON DELETE RESTRICT` on
-     * `parent_id` and V164's `ON DELETE RESTRICT` on `org_unit_members` refuse a non-empty unit even
-     * were a future caller to skip the service checks; only `org_unit_preset_bindings` cascades,
-     * which the service states in the contract and records in the audit row.
+     * Delete one unit. The database still carries the judgement: the schema declares
+     * `ON DELETE RESTRICT` on `parent_id` and on `org_unit_members`, so a non-empty unit gets
+     * refused even by a future caller that skips the service checks; only
+     * `org_unit_preset_bindings` cascades, which the service states in the contract and records in
+     * the audit row.
      */
     public void delete(UUID id) {
         jdbc.update("DELETE FROM org_units WHERE id = ?", id);

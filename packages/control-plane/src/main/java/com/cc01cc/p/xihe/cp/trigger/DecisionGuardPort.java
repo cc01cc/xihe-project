@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
 /**
- * task-1913: dependency-inverted seam between the trigger executor and the chat-side guard.
+ * Dependency-inverted seam between the trigger executor and the chat-side guard.
  *
  * <p>Why a port: the answerer implements {@code ApprovalAnswerer} and therefore lives in
  * {@code cp.chat}, while the triggers slice may not import {@code cp.chat} — that edge closes a

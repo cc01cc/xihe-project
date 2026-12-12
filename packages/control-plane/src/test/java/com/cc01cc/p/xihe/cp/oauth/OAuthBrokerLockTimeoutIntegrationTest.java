@@ -55,10 +55,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0349 PostgreSQL suite: S4 rotation under forced lock contention (real
- * {@code SELECT ... FOR UPDATE} serialization; H2 cannot express the lock
- * semantics) and the PLAN-0346 lock wait timeout surfacing as 503
- * {@code OPERATION_LOCK_TIMEOUT} at the HTTP edge.
+ * * PostgreSQL suite: rotation under forced lock contention (real {@code SELECT ... FOR UPDATE}
+ * * serialization; H2 cannot express the lock semantics) and the lock wait timeout surfacing as
+ * * 503 {@code OPERATION_LOCK_TIMEOUT} at the HTTP edge.
  */
 class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
 

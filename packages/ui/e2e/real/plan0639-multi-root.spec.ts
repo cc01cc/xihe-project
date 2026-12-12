@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -11,7 +11,7 @@ const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword(),
     ALPHA_FILE = "alpha-root-a.md",
     BETA_FILE = "beta-root-b.md";
 
-/** PLAN-0639 OpenAPI `Workspace.roots` projection: ordered [{id, alias, position}]. */
+/** OpenAPI `Workspace.roots` projection: ordered [{id, alias, position}]. */
 type WorkspaceRootView = {
     id?: string;
     alias?: string | null;
@@ -27,7 +27,7 @@ type WorkspaceView = {
 };
 
 /**
- * PLAN-0639 M1 design.md §6 判据 6（real profile）：
+ * design.md §6 判据 6（real profile）：
  * 建双根工作区 → 树分组渲染 → 动作后截图复核。
  *
  * 覆盖三层证据：
@@ -37,7 +37,7 @@ type WorkspaceView = {
  * 3. UI —— 注册 → 登录表单 → 打开工作区 → 文件树渲染 → 动作（打开文件）后截图；
  *    分组根渲染的验收断言 = 第二根文件在树中可见（设计 §5 候选①「分组根」的最小可判定形态）。
  *
- * 截图产物（相对 packages/ui）：test-results/plan0639-multi-root-*.png
+ * 截图产物（相对 packages/ui）：test-results/multi-root-*.png
  */
 async function registerUser(
     request: APIRequestContext,
@@ -61,7 +61,7 @@ function normalizeWinPath(value: string): string {
 /**
  * 两个隔离临时根目录（主/次），各放一个指纹文件，供树渲染与分组断言使用。
  *
- * task-68 / D-1722：这里原先自己加 `-b<rand>` 后缀绕开「同毫秒两次调用拿到同一路径」，
+ * 这里不自己加 `-b<rand>` 后缀绕「同毫秒两次调用拿到同一路径」，
  * 那是**绕开缺陷而不是修好缺陷**（其余调用方仍在雷区）。helper 已改为两条车道都带
  * 进程内序号 + nonce，所以绕法已撤 —— 直接两次调用就能拿到两个不同目录。
  * 若将来有人再看到这里加后缀，说明 helper 的防碰撞失效了，别用绕法掩盖。
@@ -135,11 +135,11 @@ async function getWorkspace(
 /** 真实登录表单（标准登录路径）。 */
 async function loginViaForm(page: Page, email: string): Promise<void> {
     await page.goto("/login", { waitUntil: "load" });
-    // 当前 LoginView 的账号输入框 name="identifier"（PLAN-0565 ruling #7：email 或 username）。
+    // 当前 LoginView 的账号输入框 name="identifier"（email 或 username）。
     await page.fill('input[name="identifier"]', email);
     await page.fill('input[type="password"]', SHARED_PASSWORD);
     await page.click('button[type="submit"]');
-    // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+    // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
     await page.waitForURL(/\/workbench/, { timeout: LONG_TIMEOUT_MS });
 }
 
@@ -165,7 +165,7 @@ test.describe("@host PLAN-0639 M1 — multi-root workspace (roots[] wire)", () =
             "owner must see the primary root host path (CP 回显 canonical 小写路径，按归一化比较)",
         ).toBe(normalizeWinPath(rootA));
 
-        // OpenAPI Workspace schema (PLAN-0639 M1): roots = ordered [{id, alias, position}],
+        // OpenAPI Workspace schema : roots = ordered [{id, alias, position}],
         // Root[0].id == workspace.id (primary root invariant).
         expect(
             Array.isArray(ws.roots),
@@ -263,7 +263,7 @@ test.describe("@host PLAN-0639 M1 — multi-root workspace (roots[] wire)", () =
         await page.screenshot({ path: "test-results/plan0639-multi-root-file-open.png" });
 
         // 分组根验收（design §5 候选①）：第二根的文件必须在树中可到达/可见。
-        // M2 已实现分组渲染（FileTreePanel rootGroups，PLAN-0639 M2）；但**第二根默认收起是设计**
+        // 分组渲染已实现（FileTreePanel rootGroups）；但**第二根默认收起是设计**
         // （stores/workspace.ts:551-555 isRootExpanded：只有 primaryRoot 自动展开，其余等用户选择；
         //   单测 fileTreeRoots.spec.ts:112「expansion gates loading」已钉住）。
         // ⇒ 打开 alpha 文件会把右栏切到「代码」页签，文件树（含组头）随页签卸载；这是布局行为，

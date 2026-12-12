@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 /**
- * task-224 复现脚本：并发 401 下的登录重定向递归。
+ * 并发 401 下的登录重定向递归复现脚本。
  *
- * 复现的必要条件（task-223 已定位，不重新论证）：
+ * 复现的必要条件：
  *  (a) 存在**被当作已登录**的 token（不校验有效性，只要 localStorage 里有）；
  *  (b) 同屏**并发多个 401** ⇒ 每个 401 各调一次 `forceLogout()`（无去重）。
  *
@@ -113,7 +113,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("task-224 复现：并发 401 下的登录重定向递归", () => {
+describe("并发 401 下的登录重定向递归", () => {
     it("交错 10 个 401 ⇒ redirect 嵌套层数（档 1 的目标）", async () => {
         const harness = await buildHarness("/workspace/ws-1");
         for (let i = 0; i < 10; i++) {

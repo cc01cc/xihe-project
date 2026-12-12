@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1653: one server-side read model for collaboration refs.
+ * One server-side read model for collaboration refs.
  *
  * <p>Incoming refs are resolved one target at a time by {@link RefVisibility}. The response omits
  * both missing targets and targets the caller may not read; it never returns an "exists but
@@ -37,7 +37,7 @@ import java.util.UUID;
  * routes. Reverse links are found from the four authoritative tables with one bounded query, then
  * every source is resolved through the same visibility gate.</p>
  *
- * <p>The class does not publish trigger events. Automation remains owned by the task-1693
+ * <p>The class does not publish trigger events. Automation is owned by the
  * Event -> Subscription -> Handler -> Action contract.</p>
  */
 @Service

@@ -7,7 +7,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
-// task-118 (DSD-1502): this lane is NOT a merge-safety net any more — it is kept only for the
+// This lane is NOT a merge-safety net — it is kept only for the
 // 56 classes whose fixtures live entirely inside JPA-created tables. The org_units family (V162–V167)
 // has no entity, so create-drop cannot build it: RequesterAuthority's org-unit lookup throws, every
 // atom resolves to the empty set, and instance-scope gates answer 403 while 404s appear where a
@@ -18,26 +18,20 @@ import org.springframework.test.context.ActiveProfiles;
 // (workspace_members) are JPA tables and keep their normal meaning on H2.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")
-// PLAN-0612 M4: see AbstractWireMockTest — `.env.dev` sets the frozen default as a system property,
+// See AbstractWireMockTest — `.env.dev` sets the frozen default as a system property,
 // while the H2 lane needs the docker workspace backend available for its workspace fixtures.
-// 现值 = disabled（486e83083 / PLAN-0618 M3 冻结 docker 后端；上句是冻结前口径）。
+// 现值 = disabled（docker 后端冻结）；上一句是可选路径的口径。
 @org.springframework.test.context.TestPropertySource(
         properties = "XIHE_WORKSPACE_DOCKER_BACKEND=disabled")
-// L2 Phase 3 (2026-11-03): the AFTER_CLASS @DirtiesContext STAYS HERE — this line was temporarily
-// removed, measured, and deliberately put back. Do not remove it again without reading
-// `.local/xh-d28/l2-phase3-report.md` §10 first. Short version, measured on the full lane:
-//   * removing it made the 24-class H2 batch look great (creations 24 -> 10, -18 s) — and that batch
-//     PASSED because the classes that still close their own context happened to run last;
-//   * on the full shard (233 suites) it produced 50 errors (`Table "users" not found (this database is
-//     empty)`) because `application-h2.properties` uses a FIXED in-memory database name: any class that
-//     closes the shared context runs `ddl-auto=create-drop` and drops the tables for everyone else;
-//   * giving each context its own database (`mem:testdb-${random.uuid}`) did fix that (0 "database
-//     empty", URL per context) but exposed the next layer: classes whose @BeforeEach inserts FIXED ids
-//     now collide on unique constraints in the shared schema (9 errors in 2 classes, and the "next one"
-//     is not predictable).
-// ⇒ prerequisites before anyone tries again: (1) audit the WHOLE lane for fixed-id fixtures and make
-// them random; (2) make the H2 database name per-context; (3) only then drop this annotation. Payoff is
-// ~18 s; that trade was judged not worth it in PLAN L2 Phase 3.
+// The AFTER_CLASS @DirtiesContext stays here: the H2 lane uses one fixed in-memory database name
+// (`application-h2.properties`), so any class that closes the shared context runs
+// `ddl-auto=create-drop` and drops the tables for every other class. Measured on the full shard:
+// removing the annotation produced 50 `Table "users" not found (this database is empty)` errors, and
+// a per-context database name only moved the failure to fixed-id fixtures colliding on unique
+// constraints in the shared schema. Prerequisites before anyone tries again: (1) audit the whole
+// lane for fixed-id fixtures and make them random; (2) make the H2 database name per-context;
+// (3) only then drop this annotation. The payoff is a few seconds per class, not worth a lane
+// that fails only in some orders. Do not remove the annotation without those three steps.
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 public abstract class AbstractH2Test {
 

@@ -29,7 +29,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * task-1990 real coverage: an HTTP proxy that demands Basic authentication, a 407 → 200
+ * * Real coverage: an HTTP proxy that demands Basic authentication, a 407 → 200
  * transition with the persisted key_pair credential, a saveEntryAndDefault that rolls back the
  * registry row when the policy write fails, and an audit that never contains the secret value.
  */

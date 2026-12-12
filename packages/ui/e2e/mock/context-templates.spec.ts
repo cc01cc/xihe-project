@@ -9,17 +9,15 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 import { selectByLocator } from "../helpers/select";
 
 /**
- * PLAN-0414 V6 (binding selector half): real-browser verification that the
+ * Real-browser verification that the
  * per-Session request-template selector pins an explicit template revision —
  * asserting the PATCH payload, the visible badge, and the rendered screenshot.
  *
  * The settings half of the original spec (component insert/reorder, live budget
- * preview, immutable revision append) asserted a template model that PLAN-0439
- * (`b74f9a44`) replaced with the API request template editor. No counterpart
- * survives, and that surface is now covered by `e2e/real/api-request-template.spec.ts`,
- * `plan0416-context-reliability.spec.ts`, `plan0503-config-catalog.spec.ts` and
- * `plan0505-delete-impact.spec.ts`, so the stale half was removed rather than
- * remapped.
+ * preview, immutable revision append) asserted a template model that the API request
+ * template editor replaced. That surface now lives in `e2e/real/api-request-template.spec.ts`
+ * plus the context-reliability / config-catalog / delete-impact specs, so the stale
+ * half is covered elsewhere and is not remapped here.
  * Screenshots land in the gitignored per-plan evidence directory as run artifacts.
  */
 
@@ -73,7 +71,7 @@ test.describe("Context templates (PLAN-0414)", () => {
         // The pinned binding, as the CP would persist it. The Session projection must
         // reflect this after the PATCH: `SessionContextTemplate` applies the PATCH response
         // (OpenAPI: `updateSessionApiRequestTemplate` → `Session`) to the store, and the chat
-        // summary row — a second instance of the resolver (PLAN-0626 M2-3) — re-reads the
+        // summary row — a second instance of the resolver — re-reads the
         // session. A GET stub that keeps answering "unbound" forever models a server losing
         // writes, which is what made the summary assert stay red while the pin had succeeded.
         let bound: {
@@ -94,7 +92,7 @@ test.describe("Context templates (PLAN-0414)", () => {
         });
 
         // The session must carry a provider connection so the panel can scope
-        // the visible templates to that connection's api type (PLAN-0523 T3.5).
+        // the visible templates to that connection's api type.
         await page.route(`**/api/v1/sessions/${SESSION_ID}`, async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
             await route.fulfill({
@@ -159,8 +157,8 @@ test.describe("Context templates (PLAN-0414)", () => {
             await page.getByTestId("mobile-chat-open").click();
         }
 
-        // PLAN-0582 S4 / PLAN-0626 M2: collapsed by default. task-1438 removed the
-        // always-on template risk badge from the summary row; the resolved state now
+        // Collapsed by default. The
+        // always-on template risk badge is not part of the summary row; the resolved state
         // belongs to the selector in the dock's session-config tab.
         const settingsSummary = page.getByTestId("session-settings-summary");
         await expect(settingsSummary).toBeVisible({ timeout: LONG_TIMEOUT_MS });

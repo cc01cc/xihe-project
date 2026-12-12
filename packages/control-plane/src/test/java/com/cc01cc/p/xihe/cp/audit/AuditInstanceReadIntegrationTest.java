@@ -40,9 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2182: the instance operation record over real HTTP and a real PostgreSQL schema.
+ * The instance operation record over real HTTP and a real PostgreSQL schema.
  *
- * <p>It proves the three boundaries the card names: (1) non-admin is refused with the same
+ * <p>It proves three boundaries: (1) non-admin is refused with the same
  * 403 for an empty or populated record, (2) the admin can read both {@code audit_logs} and
  * {@code config_audit} rows while workspace-scoped rows stay out, and (3) action/resource/time
  * filters and pagination are applied in SQL. The fixture deliberately writes token-like text into

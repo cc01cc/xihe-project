@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-1992: the Node archive consumer keeps one stable {@code .downloads/<key>.partial} entry, so
+ * * The Node archive consumer keeps one stable {@code .downloads/<key>.partial} entry, so
  * an interrupted install can resume instead of losing the partial with a random staging directory.
  */
 class NodeArchiveInstallerTest {

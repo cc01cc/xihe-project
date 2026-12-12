@@ -5,17 +5,17 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 const SESSION_ID = "task174-session";
 
 /**
- * task-174（S2b）判据读数脚本 —— 段1：容器内页签行的 DOM 事实。
+ * 判据读数脚本 —— 段1：容器内页签行的 DOM 事实。
  *
  * 判据①：容器数 == 页签行数（**DOM 读数**，不是看图）；
  * 判据②：顶部不再有全局页签行（`workspace-tab-bar` 计数 = 0）；
  * 判据②附带：`aria-current` **按容器分别报**（每行 ≤1），不报全页总数（旧口径会误判）。
- * task-1372 起会话路由的右栏开合图标在页级 `session-topbar`，不再挂在 main 容器行尾。
+ * 会话路由的右栏开合图标在页级 `session-topbar`，不在 main 容器行尾。
  *
- * 读数直接打印成一行 JSON 前缀 `[task174]`，便于贴进卡面；断言只钉前两条硬事实，
+ * 读数直接打印成一行 JSON 前缀，便于贴进卡面；断言只钉前两条硬事实，
  * 其余数字先如实输出 —— 数字变了应当看见变化，而不是被一条宽断言吞掉。
  *
- * **task-65 A 段（`D-1777`/`D-1778`，2026-11-17）翻新了容器值域**：`tree` 不再是容器（文件树是
+ * **容器值域已翻新**：`tree` 不再是容器（文件树是
  * 右栏的 `files` 面板），`CONTAINER_IDS = ["main","right"]`。于是本文件里凡是遍历
  * `["tree","main"]` 的地方都改成 `["main","right"]`，并新增**判据 8**把「有且只有两栏、
  * 右栏是正常列不是 overlay」钉死。
@@ -49,7 +49,7 @@ test.describe("task-174 S2b 容器页签行", () => {
         const globalRows = await page.locator('[data-testid="workspace-tab-bar"]').count();
 
         const perContainer: Record<string, { tabs: number; ariaCurrent: number }> = {};
-        // task-65 A 段：行值域 = {main, right}（`tree` 已不是容器）。
+        // 行值域 = {main, right}（`tree` 不是容器）。
         for (const container of ["main", "right"] as const) {
             const row = page.locator(
                 `[data-testid="workspace-container-tabs"][data-container="${container}"]`,
@@ -62,7 +62,7 @@ test.describe("task-174 S2b 容器页签行", () => {
         const statusBarAriaCurrent = await page
             .locator('[data-testid="workspace-status-bar"] [aria-current]')
             .count();
-        // task-137：六颗旧图标已退役；task-1372：会话页的右栏开合图标移到页级 32px 顶栏。
+        // 六颗旧图标不存在；会话页的右栏开合图标在页级 32px 顶栏。
         // 两个宿主分开读，避免「main 行里没有」被误报成「全页没有」。
         const panelToggles = await page
             .locator('#workspace-nav-actions [data-testid^="workspace-toolbar-"]')
@@ -102,7 +102,7 @@ test.describe("task-174 S2b 容器页签行", () => {
         expect(globalRows, "判据2：顶部不再有全局页签行").toBe(0);
         for (const container of ["main", "right"] as const) {
             // 非空前提：行存在且真有页签 —— 否则 `≤1` 会在「行根本没渲染」时空过
-            // （task-65 A 段之前 tree 行的读数是 tabs:0 / ariaCurrent:0，正是这种空过）。
+            // （tree 行若渲染为空，读数正是 tabs:0 / ariaCurrent:0 这种空过）。
             expect(perContainer[container]!.tabs, container + " 行必须有页签").toBeGreaterThan(0);
             expect(
                 perContainer[container]!.ariaCurrent,
@@ -279,12 +279,12 @@ test.describe("task-174 S2b 容器页签行", () => {
     });
 
     /**
-     * 判据 8（task-65 A 段 / `D-1777`·`D-1778` 卡面验收）：**有且只有两栏**、**右栏不是 overlay**。
+     * 判据 8：**有且只有两栏**、**右栏不是 overlay**。
      *
      * 两件事分开钉，因为会被两种不同的走偏方式破坏：
      * - 「只有两栏」：若把 right 挤进 main 那一行（读法甲「一个容器内两栏」）⇒ 行数从 2 掉到 1，
      *   或两行共用同一份 tab 数据源 ⇒ 前两条红。
-     * - 「右栏是正常列」：若 `dockMode: floating` 的 absolute 定位回来（`D-1754 ④` 判据 3 的禁区）
+     * - 「右栏是正常列」：若 `dockMode: floating` 的 absolute 定位回来（右栏固定为正常列的禁区）
      *   ⇒ 右栏会盖在主列上 ⇒ 几何/层级三条红。
      *
      * 取值全部是**可机器复算**的 DOM 事实（行数 / `data-container` / tab 前缀 / computed position /

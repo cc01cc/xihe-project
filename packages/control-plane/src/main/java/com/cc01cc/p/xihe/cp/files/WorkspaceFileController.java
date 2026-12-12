@@ -34,10 +34,10 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Workspace file endpoints always go through the Runtime. CP no longer reads
- * or writes {@code storagePath} directly. The legacy CP-hosted workspace file
- * route has been removed; for non-attachment files, clients should call the
- * Runtime directly with the workspace-scoped bearer token.
+ * Workspace file endpoints always go through the Runtime; CP never reads
+ * or writes {@code storagePath} directly. Only attachments are served here;
+ * for other files, clients call the Runtime directly with the workspace-scoped
+ * bearer token.
  */
 @RestController
 public class WorkspaceFileController {
@@ -45,18 +45,18 @@ public class WorkspaceFileController {
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceFileController.class);
     private static final long MAX_UPLOAD_SIZE = RuntimeWorkspaceFileClient.MAX_WORKSPACE_FILE_BYTES;
     /**
-     * BL-381 / PLAN-0683: attachment preview budget. A single ranged response is
+     * Attachment preview budget. A single ranged response is
      * clamped to this many bytes; the {@code Content-Range} total stays the real
      * file length (the budget caps bytes-on-wire, never the reported file size).
      */
     private static final long ATTACHMENT_PREVIEW_BUDGET_BYTES = 8L * 1024 * 1024;
     /**
-     * BL-381 / PLAN-0683 audit B1: strict single-range grammar for the {@code bytes} unit.
+     * Strict single-range grammar for the {@code bytes} unit.
      *
      * <p>{@link HttpRange#parseRanges(String)} is deliberately permissive — it drops empty
      * list elements (`bytes=0-9,` → one range), accepts a sign (`bytes=+0-9` → {@code 0-9})
      * and concatenates multi-ranges. Any of those silently turning into a 206 is a wire
-     * contract violation ({@code verify.md} V1 freezes 400 + {@code Content-Range: bytes
+     * contract violation (the contract freezes 400 + {@code Content-Range: bytes
      * *}{@code /total} for malformed/multi-range/non-bytes input), so the header is validated
      * strictly here before the permissive parser runs.</p>
      */
@@ -140,13 +140,13 @@ public class WorkspaceFileController {
     }
 
     /**
-     * BL-381 / PLAN-0683: single-segment byte ranges with a server-side preview budget.
+     * Single-segment byte ranges with a server-side preview budget.
      *
      * <p>Only the response length is clamped ({@code end = min(end, start + budget - 1)}),
      * never the start offset, and {@code Content-Range} always reports the real file
      * length. Multi-range requests are rejected explicitly: the implicit Spring MVC
      * range handling answers them with 206 + no {@code Content-Range} + a concatenated
-     * body (see {@code plans/PLAN-0683-.../evidence/t0.3-cp-range-probe.md}), which is not
+     * body, which is not
      * an acceptable wire contract.</p>
      */
     private ResponseEntity<?> serveAttachmentRange(
@@ -232,8 +232,8 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
             }
-            // PLAN-0612 M4: an existing docker workspace's file operations fail closed (503)
-            // while the backend is frozen; direct_attach workspaces are unaffected.
+            // An existing docker workspace's file operations fail closed (503) while
+            // the backend is frozen; direct_attach workspaces are unaffected.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             backendPolicy.requireOperationAllowed(workspace);
             if (file.getSize() > MAX_UPLOAD_SIZE) {

@@ -4,7 +4,7 @@ import { ACTION_TIMEOUT_MS } from "../timeouts";
 import { PERMISSION_ATOMS } from "./helpers/auth";
 
 /**
- * task-385（D-1233）+ task-386（D-1232）的浏览器判据。两条都是**纯 UI**（D-1203：不加 HTTP
+ * 浏览器判据。两条都是**纯 UI**（不加 HTTP
  * warning 字段、不改服务端行为），所以 mock lane 就能钉住；真栈复跑归 L2 窗口。
  *
  * 385：实例层保存 profile 时连接未就绪 ⇒ inline 警示**且保存真的发生**（不阻断）、可关闭。
@@ -96,7 +96,7 @@ async function mockApis(page: Page, fixture: Fixture) {
     });
     await page.route("**/api/v1/**", (route) => route.fulfill(json({})));
     /**
-     * task-248（2026-11-15）：兜底 `{}` 会把 `GET /me/permissions` 吃成空投影，而自 D-1521
+     * 兜底 `{}` 会把 `GET /me/permissions` 吃成空投影，而实例层域页的读面判据
      * （`f66d091d3`，11:37）起实例层配置面的读面判据是动作原子 `READ_INSTANCE_CONTENT`
      * （`src/views/settings/SettingsDomainView.vue:86-92`）⇒ 页面渲 403 视图、
      * `provider-profile-warning` / `config-source-own-credential-model-config` 都不挂载。

@@ -1,18 +1,18 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0750 V10 —— 真栈负例：未绑定 principal 的会话 + 带 workspaceId 的提交。
+ * 真栈负例：未绑定 principal 的会话 + 带 workspaceId 的提交。
  *
- * 判据（V10）：CP 必须回 **403 `AGENT_PRINCIPAL_MISSING`**（不是泛化 403、不是 200 回退），
+ * 判据：CP 必须回 **403 `AGENT_PRINCIPAL_MISSING`**（不是泛化 403、不是 200 回退），
  * 错误含可操作指引，且**不发生任何静默降级**（不重发、不自动 rebind、不改绑定）。
  *
- * 与 mock 车道（`e2e/mock/plan-0750-principal-refusal.spec.ts`）的分工：
+ * 与 mock 车道（principal-refusal spec）的分工：
  * - mock 车道的 `POST /api/v1/chat` 是**我们桩的** 403，只能证明 UI 面对该码怎么渲染；
  * - 本 spec 的 403 来自**真 CP** 的 `ChatSubmissionService.requireActiveWorkspaceBinding`，
  *   证明「真栈在缺绑定时不会静默降级」，并核 CP 日志没有回退分支输出。
  *
- * 前置：栈 `verdict=fresh`（blocked_by task-222 的栈刷新卡）。跑法：
+ * 前置：栈 `verdict=fresh`。跑法：
  * ```
- * XIHE_E2E_EXPECT_CP_COMMIT=<分支 HEAD> node scripts/e2e-host.mjs --spec e2e/real/plan-0750-v10-principal-missing.spec.ts
+ * XIHE_E2E_EXPECT_CP_COMMIT=<分支 HEAD> node scripts/e2e-host.mjs --spec e2e/real/<本文件>
  * ```
  * 本 spec 只在拿到 403 时才走断言主体；若拿到 202 则**显式 skip 并打印原因**，
  * 不用「skip 掉」把真栈降级路径的缺口藏起来。
@@ -69,7 +69,7 @@ async function bootstrapUnboundPrincipalSession(
     const password = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
     // ⚠️ CP 的名称规则（NameFormat.PATTERN_SOURCE）：首字符必须是字母或汉字，之后只允许
     // 字母/数字/汉字 —— **空格与连字符都会 400 INVALID_NAME_FORMAT**。所以这里的 name 必须是
-    // 纯字母数字形态（实测：`e2eV105e340c2389` → 201；`V10-Missing-abc` → 400）。
+    // 纯字母数字形态（实测：纯字母数字 → 201；带连字符 → 400）。
     // 密码用 generateE2EPassword()，它的产物**不能**当 name 用。
     const token = randomUUID().replace(/-/g, "").slice(0, 10);
     const register = await request.post(`${CP_URL}/api/v1/auth/register`, {
@@ -111,7 +111,7 @@ async function bootstrapUnboundPrincipalSession(
     // ⚠️ 模板的 model 必须与上面 profile 里的 model **同一个串**（helpers/fake-provider.ts
     // 的 FAKE_MODEL），否则 profile 解析不到连接，仍是同一个 409。
     const FAKE_MODEL = "fake-m2d-probe";
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -157,7 +157,7 @@ async function bootstrapUnboundPrincipalSession(
     await page.getByTestId("workspace-create-session").click();
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
-    // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项。
+    // reka Select —— 按 id 反查名字后点选项。
     await chooseWorkspacePrincipalById(page, agentSelect, foreignPrincipalId);
     await page.getByTestId("workspace-create-agent-session").click();
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -219,7 +219,7 @@ test("@host V10 未绑定 principal 的提交 ⇒ 403 AGENT_PRINCIPAL_MISSING + 
     const status = response.status();
     const body = (await response.json().catch(() => ({}))) as { code?: string };
 
-    // V10 判据：未绑定 principal 的提交**必须**被 403 拒。真栈若返回 202（产品降级放行），
+    // 判据：未绑定 principal 的提交**必须**被 403 拒。真栈若返回 202（产品降级放行），
     // 这里必须硬失败——旧实现用 test.skip 把产品降级报成 skipped，属于 §3.2 假绿形态。
     expect(status, `提交必须被 403 拒（真 CP），实际 ${status}：${JSON.stringify(body)}`).toBe(403);
     expect(body.code, "必须是专用码 AGENT_PRINCIPAL_MISSING").toBe("AGENT_PRINCIPAL_MISSING");

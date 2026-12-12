@@ -53,7 +53,7 @@ export async function runMatrix(
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const tag = `${vp.name}-threed${theme}`;
         chatUrl = await openChatSurface(page, chatUrl);
-        // 零横幅（task-98 ①）：先让运行态 SSE 横幅退场再读数；仍未退场则按 chromeNotice 记账，不判红
+        // 零横幅：先让运行态 SSE 横幅退场再读数；仍未退场则按 chromeNotice 记账，不判红
         const noticeState = await ensureZeroNotice(page);
         if (!noticeState.cleared) {
             console.log(

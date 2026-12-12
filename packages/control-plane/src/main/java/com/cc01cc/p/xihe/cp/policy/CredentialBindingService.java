@@ -166,7 +166,7 @@ public class CredentialBindingService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "workspaceId and principalId are required");
         }
-        // B1 裁定（2026-10-13，round-4 R5）：bindings 对齐 setWorkspaceCap 的前置——
+        // bindings 与 setWorkspaceCap 对齐的前置条件——
         // 目标 workspace 必须存在且活跃，且操作者必须是其成员（否则持有 manage@<id>
         // 的调用者知道他人 workspaceId 即可跨 workspace 写绑定）。
         workspaceService.requireActiveWorkspace(workspaceId.toString());

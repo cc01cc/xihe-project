@@ -1,11 +1,11 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0550 BL-119 (@host, isolated stack): a real Run whose shadow objects are
+ * @host, isolated stack: a real Run whose shadow objects are
  * unavailable must surface `GIT_FAILED` through Runtime → CP durable row → UI.
  *
  * Run with:
  *   node scripts/e2e-host.mjs --llm-mode=write_file --retries=0 \
- *     e2e/real/plan0550-checkpoint-reason.spec.ts
+ *     e2e/real/<本文件>
  *
  * The shadow `objects` directory is renamed (not deleted) before the Run and is
  * restored in `finally`; the isolated stack is torn down by the runner.
@@ -60,7 +60,7 @@ test.describe("@host PLAN-0550 checkpoint reason GIT_FAILED", () => {
     });
 
     test("GIT_FAILED propagates to CP durable state and the marker", async ({ page, request }) => {
-        // BL-142 / task-78：seam 已重写，用例恢复真跑（不再 skip）。
+        // seam 已重写，用例真跑（不 skip）。
         // 旧 seam 只 park `objects`，Runtime 在 run start 会把被掏空的 shadow repo 重新
         // bootstrap（`runtime.log`: "shadow git repository bootstrapped"），checkpoint 终态
         // `captured` 而非 `degraded`（2026-10-29 mock 与 write_file 两车道复现）。

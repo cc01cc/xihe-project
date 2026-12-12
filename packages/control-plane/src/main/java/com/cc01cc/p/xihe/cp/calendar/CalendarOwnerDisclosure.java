@@ -4,7 +4,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * task-1920/task-2001 boundary: asks whether an Agent Owner may read the body of a row that
+ * Asks whether an Agent Owner may read the body of a row that
  * belongs to another human's subject partition.
  *
  * <p>The calendar package owns the partition fact (a non-null {@code subject_user_id} that is not

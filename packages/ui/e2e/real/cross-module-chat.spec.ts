@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { generateE2EPassword } from "./helpers/password";
 import { gotoWorkspaceWithChat } from "./helpers/chat";
 import { getRootBranchId } from "./helpers/journey";
@@ -35,7 +35,7 @@ async function registerAuth(request: APIRequestContext, name: string): Promise<R
         body: JSON.stringify({ email, password: SHARED_PASSWORD, name }),
     });
     const body = await reg.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),
@@ -151,7 +151,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
             { token: auth.accessToken, workspaceId: auth.workspaceId },
         );
 
-        // task-209（D-1019）：MCP 面已从「工作区设置的 MCP 页签」搬到资源区工作区层
+        // MCP 面已从「工作区设置的 MCP 页签」搬到资源区工作区层
         // （`/resources/mcp?layer=WORKSPACE`）。判据不变：面板能渲染、内置工具可见。
         await page.goto("/resources/mcp?layer=WORKSPACE");
         await expect(page.locator("text=MCP 服务").first()).toBeVisible({
@@ -206,7 +206,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         const body = await getResp.json();
         expect(body).toHaveProperty("mcpServers");
 
-        // Verify it appears in the UI（task-209：资源区工作区层的 MCP 面）
+        // Verify it appears in the UI（资源区工作区层的 MCP 面）
         await page.goto("/resources/mcp?layer=WORKSPACE");
         await expect(page.locator("text=MCP 服务").first()).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -296,11 +296,11 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         expect(registration.ok()).toBe(true);
         const auth = await registration.json(),
             serverId = randomUUID();
-        // PLAN-0614: this block registers inline; ensure the workspace before using the id.
+        // this block registers inline; ensure the workspace before using the id.
         auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
         const fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT || "13640",
             uiPort = process.env.XIHE_UI_PORT || "12630";
-        // task-209（D-1019）：远程 MCP 列表已从工作区设置的 mcp 页签搬到资源区工作区层。
+        // 远程 MCP 列表已从工作区设置的 mcp 页签搬到资源区工作区层。
         // `redirectUri` 必须与用户实际所在的页面一致（OAuth 回调要落回同一屏），所以跟着改。
         const mcpPagePath = "/resources/mcp?layer=WORKSPACE";
         const redirectUri = `http://localhost:${uiPort}${mcpPagePath}`;
@@ -373,7 +373,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         expect(registration.ok()).toBe(true);
         const auth = await registration.json(),
             serverId = randomUUID();
-        // PLAN-0614: this block registers inline; ensure the workspace before using the id.
+        // this block registers inline; ensure the workspace before using the id.
         auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
         const fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT || "13640";
         const fakeMcpPort = process.env.XIHE_FAKE_MCP_PORT || "13641",

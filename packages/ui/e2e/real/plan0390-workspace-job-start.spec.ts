@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -12,14 +12,14 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0390-workspace-job");
 
-// PLAN-0390 M2 T2.2 / V10 + PLAN-0465 T2.1/T3.2：Workspace Job 的真实 host 证据
+// Workspace Job 的真实 host 证据
 // （无需 Chat 会话）。链路：CP `POST /api/v1/workspaces/{ws}/jobs`（Idempotency-Key）
 // → Runtime internal `jobs/start` → 真实 Docker 后台 job → `workspace_jobs`
 // durable projection（scope/backendKind）→ 重复 start 幂等 → canonical 路径字节游标
 // 续看/游标单调 → 刷新后 projection 仍在 → 显式取消落终态 → destroy 后 list 404。
-// PLAN-0465 decision #7：wire `jobId` = domain 身份；`runtimeJobId` = Runtime
+// Wire：`jobId` = domain 身份；`runtimeJobId` = Runtime
 // backend handle（容器输出目录键）。
-//   node scripts/e2e-host-detached.mjs e2e/real/plan0390-workspace-job-start.spec.ts --llm-mode=mock
+//   node scripts/e2e-host-detached.mjs e2e/real/<本文件> --llm-mode=mock
 test.describe("@host PLAN-0390 workspace job start", () => {
     test.describe.configure({ mode: "serial" });
 
@@ -70,7 +70,7 @@ test.describe("@host PLAN-0390 workspace job start", () => {
         });
     }
 
-    // PLAN-0465 T2.1：canonical 输出路径（decision #7 键位 = domain jobId）。
+    // canonical 输出路径（键位 = domain jobId）。
     async function readOutput(request: APIRequestContext, jobId: string, offset = 0) {
         const res = await request.get(
             `${CP_URL}/api/v1/workspaces/${sharedWs}/jobs/${jobId}/output?stream=stdout&offset=${offset}&limit=65536`,
@@ -106,7 +106,7 @@ test.describe("@host PLAN-0390 workspace job start", () => {
         const first = await startJob(request, command, key);
         expect(first.status(), `start failed: ${first.status()} ${await first.text()}`).toBe(202);
         const created = (await first.json()) as Record<string, unknown>;
-        // PLAN-0465 decision #7：jobId = workspace_jobs.id（canonical Job identity）。
+        // jobId = workspace_jobs.id（canonical Job identity）。
         const jobId = String(created.jobId);
         expect(jobId, "jobId is the canonical Job identity").toBeTruthy();
         // runtimeJobId = Runtime backend handle（jobs/start 返回，容器输出目录键）。

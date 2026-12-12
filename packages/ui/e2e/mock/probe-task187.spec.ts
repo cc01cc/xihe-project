@@ -5,9 +5,9 @@ import { permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * `task-187` 探针（**只读分诊用，不是验收用例**）。
+ * 探针（**只读分诊用，不是验收用例**）。
  *
- * 目的：把 `task-76` 剩的三条红（`workspace-members:259` · `policy-management:378` ·
+ * 目的：把剩余三条红（`workspace-members:259` · `policy-management:378` ·
  * `resources-ia:160`）的**判类读数**一次打出来。判类规则已由 Lead 固化，读数一到直接归类：
  *
  * - `members:259`：`selfPermissionsStatus=ready` ∧ `workspaceProjection` 匹配当前 workspace ∧
@@ -129,7 +129,7 @@ test.describe("task-187 探针（只读分诊）", () => {
                 }),
             );
         });
-        // 原用例的投影口径（task-470 / b87fd4f7b）；`*` 后缀容忍 query，避免 glob 漏匹配。
+        // 原用例的投影口径；`*` 后缀容忍 query，避免 glob 漏匹配。
         await page.route("**/api/v1/me/permissions*", (route) =>
             route.fulfill({
                 status: 200,
@@ -194,7 +194,7 @@ test.describe("task-187 探针（只读分诊）", () => {
     });
 
     test("探针 2：policy-management:378 —— 域面板节点 + closest 宿主", async ({ page }) => {
-        // D-1521 起实例域页的读面判据是动作原子（不是能力位）⇒ 只摘掉 READ_INSTANCE_CONTENT，
+        // 实例域页的读面判据是动作原子（不是能力位）⇒ 只摘掉 READ_INSTANCE_CONTENT，
         // 其余原子保留，才能稳定复现 403 视图。
         await setupMockAuth(page, {
             capabilities: { isInstanceAdmin: false },

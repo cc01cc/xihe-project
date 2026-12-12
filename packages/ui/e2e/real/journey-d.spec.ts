@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -32,15 +32,15 @@ const HOST_ROOT =
         : path.resolve(process.cwd(), "../../.xihe-workspaces"));
 const EVIDENCE_DIR = evidenceDir("journey-d");
 
-// PLAN-294 Journey D spec: context pipeline + auto-compaction.
+// Journey D spec: context pipeline + auto-compaction.
 //   D1 — multi-turn memory: turn-2 LLM response must reference turn-1's marker
-//   (M2/M3 tests will extend this spec with compaction assertions.)
+//   (later tests will extend this spec with compaction assertions.)
 // D1 needs the deterministic fake LLM marker mode:
 //   XIHE_E2E_LLM_MODE=history-marker mise run test:e2e:host -- e2e/real/journey-d.spec.ts
 // The fake LLM scans the full messages array it receives and echoes:
 //   XIHE-HIST-SEEN: <prior markers> | XIHE-HIST-CURRENT: <current marker>
-// M0 intentionally pins the CURRENT broken behavior: turn-2 sees no history,
-// so D1 FAILS with "no prior markers" until M1 wires the pipeline.
+// This block intentionally pins the CURRENT broken behavior: turn-2 sees no history,
+// so it FAILS with "no prior markers" until the pipeline is wired.
 test.describe("@host Journey D — context pipeline", () => {
     test.describe.configure({ mode: "serial" });
 
@@ -62,7 +62,7 @@ test.describe("@host Journey D — context pipeline", () => {
             LLM_MODE !== "history-marker",
             "requires XIHE_E2E_LLM_MODE=history-marker fake LLM marker mode",
         );
-        // PLAN-0369: single-binding Agent — rebind before the workspace chat.
+        // single-binding Agent — rebind before the workspace chat.
         await ensureAgentWorkspaceBinding(sharedWs);
         // The fake-marker envelope assertions only hold against the fixture; a
         // real-provider smoke run (D1-real) must not execute them.
@@ -96,7 +96,7 @@ test.describe("@host Journey D — context pipeline", () => {
         const lastAssistant = page.locator('[data-slot="message"][data-align="start"]').last();
 
         // Turn 1: plant the marker. The reply echoes XIHE-HIST-SEEN: none (first
-        // turn — no history yet, this half holds both before and after M1).
+        // turn — no history yet, this half holds regardless).
         await sendChat(page, `Remember marker XIHE-E2E-HIST ${marker1} for later.`);
         await expect(
             lastAssistant,
@@ -142,22 +142,22 @@ test.describe("@host Journey D — context pipeline", () => {
             !process.env.XIHE_E2E_REAL_XIAOMI_KEY,
             "requires a real provider key (XIHE_E2E_REAL_XIAOMI_KEY)",
         );
-        // PLAN-0372 decision #A: this boundary case pins the native `xiaomi` route
-        // under a workspace (tool-enabled) chat. PLAN-0364 M3 removed the silent
+        // This boundary case pins the native `xiaomi` route
+        // under a workspace (tool-enabled) chat. There is no silent
         // switch to an OpenAI-compatible route, so the run MUST fail with the
-        // explicit `LLM_TOOL_ROUTE_UNSUPPORTED` mapping (PLAN-0364 M3 behavior).
+        // explicit `LLM_TOOL_ROUTE_UNSUPPORTED` mapping.
         test.skip(
             REAL_ROUTE !== "native",
             "native-route boundary case only runs with XIHE_E2E_REAL_ROUTE=native",
         );
-        // BL-148: real lane — the composer only renders with an explicitly
+        // real lane — the composer only renders with an explicitly
         // provisioned + bound Session; the runner-provided identity builds the
         // real connection (node-side, key never enters the page).
         test.skip(
             LLM_MODE === "real" && !process.env.XIHE_E2E_REAL_KEY,
             "BL-148: real lane requires the runner-provided provider identity (XIHE_E2E_REAL_KEY)",
         );
-        // PLAN-0372 (BL-28): the real lane restarts the Agent through the same
+        // the real lane restarts the Agent through the same
         // contract as mock now — rebind its single MCP workspace to this spec's
         // registered workspace before the first workspace chat.
         await ensureAgentWorkspaceBinding(sharedWs);
@@ -332,10 +332,10 @@ test.describe("@host Journey D — context pipeline", () => {
             LLM_MODE !== "history-marker",
             "requires XIHE_E2E_LLM_MODE=history-marker fake LLM marker mode",
         );
-        // PLAN-0369: single-binding Agent — rebind before the workspace chat.
+        // single-binding Agent — rebind before the workspace chat.
         await ensureAgentWorkspaceBinding(sharedWs);
         // The marker envelope is a fixture contract; a real model treats it as
-        // prompt injection and refuses (observed with mimo, PLAN-301 M3).
+        // prompt injection and refuses (observed with mimo).
         test.skip(
             !!process.env.XIHE_E2E_REAL_XIAOMI_KEY,
             "fixture marker envelope is fixture-only; real runs use D1-real",
@@ -359,7 +359,7 @@ test.describe("@host Journey D — context pipeline", () => {
         await awaitLatestChatRunCompleted(page.request, sharedHeaders);
 
         // Manual compaction (decision #15): user-reachable endpoint on
-        // /api/v1/sessions (M3 UI entry will call the same route).
+        // /api/v1/sessions (the UI entry calls the same route).
         const sessRes = await page.request.get(`${CP_URL}/api/v1/sessions`, { headers });
         expect(sessRes.ok(), `sessions list ${sessRes.status()}`).toBeTruthy();
         const body = (await sessRes.json()) as { sessions?: Array<{ id: string }> };

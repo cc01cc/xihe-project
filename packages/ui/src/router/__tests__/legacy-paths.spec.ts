@@ -4,23 +4,23 @@ import { LEGACY_RESOURCE_PATHS } from "../../lib/legacyRoutes";
 import router from "../index";
 
 /**
- * `task-301`（PLAN-0772 `T2.3` 遗留）：**七条已删除的旧资源路径不在路由表**（unit 车道守卫）。
+ * **七条已删除的资源路径不在路由表**（unit 车道守卫）。
  *
  * <p>为什么需要这条（`297` 盘点的结论）：e2e 侧已有 404 负断言
  * （`e2e/mock/resources-ia.spec.ts:389-400`，7/7 覆盖），但那是 **mock 车道、要起栈**；
- * unit 车道此前 **0 条**守着「旧路径没被加回路由表」—— 本文件补的就是这半秒级的绊线。</p>
+ * unit 车道守着「已删除路径不被加回路由表」—— 本文件补的就是这半秒级的绊线。</p>
  *
  * <p><b>为什么断言两件而不是一件</b>：只断言 `resolve(path).name === "settings-not-found"`
  * 会假绿 —— 若哪天有人把兜底路由改名成与真实路由同名（或反过来），name 判据可以同时成立而
- * 路由表里真的躺着一条旧路径。所以第二条直接查
- * `router.getRoutes()` 里**是否存在 `path` 精确等于该旧路径的记录**，那是"不在表里"的本体判据。</p>
+ * 路由表里真的躺着一条已删除路径。所以第二条直接查
+ * `router.getRoutes()` 里**是否存在 `path` 精确等于该已删除路径的记录**，那是"不在表里"的本体判据。</p>
  *
- * <p><b>清单的单源（`task-315` 收口 `297` 缺口 3）</b>：
+ * <p><b>清单的单源</b>：
  * 已删除资源路径的**唯一**清单是 `src/lib/legacyRoutes.ts` 的 `LEGACY_RESOURCE_PATHS`
- * （{@link GUARD}.legacy 直接引用它，本文件不再手抄）。**新增删除必须同批改那个模块** ——
+ * （{@link GUARD} 直接引用它，本文件不手抄）。**新增删除必须同批改那个模块** ——
  * 否则本门以及对面的 e2e 404 负断言对新路径同时是盲的（它们只能证明"列出来的这些"不在表里）。
- * 单源之前的形态是三处手抄（本文件 + `e2e/mock/resources-ia.spec.ts` + `router/index.ts` 注释），
- * 任何一处漏改都会让另一处静默过期。</p>
+ * 三处手抄（本文件 + `e2e/mock/resources-ia.spec.ts` + `router/index.ts` 注释）不再存在，
+ * 单源让漏改在一处就可见。</p>
  *
  * <p><b>反向自检不是可选项</b>：{@link GUARD}.live 与 {@link GUARD}.surviving 两组断言证明
  * "这套写法能分辨存活/已删" —— 否则「七条都解析到 404」可能只是因为判据恒真
@@ -29,14 +29,14 @@ import router from "../index";
 interface GuardFixture {
     /** 设置区兜底路由的 name（`router/index.ts` 的 `settings-not-found`）。 */
     readonly notFoundName: string;
-    /** 已删除的七条旧资源路径（PLAN-0772 M2 / 决策 10）。**数据来自单源，不在本文件手抄。** */
+    /** 已删除的七条资源路径。**数据来自单源，不在本文件手抄。** */
     readonly legacy: readonly string[];
     /** 反向自检：**活着**的新资源路径（名字来自 `router/index.ts` 的 `resources-<id>`）。 */
     readonly live: readonly (readonly [path: string, name: string])[];
     /**
      * 反向自检第二种：一条**仍存活**的 `/settings/instance/<域>` 路径。
      *
-     * <p>它证明七条旧路径的 404 **不是**因为 `/settings` 子树整体消失（那样"表里没有该 path"
+     * <p>它证明七条已删除路径的 404 **不是**因为 `/settings` 子树整体消失（那样"表里没有该 path"
      * 会对任何路径恒真）；层进 URL 时代之后的配置域页必须一直在。</p>
      */
     readonly surviving: { readonly path: string; readonly name: string };
@@ -49,7 +49,7 @@ const GUARD: GuardFixture = {
         ["/resources/credentials", "resources-credentials"],
         ["/resources/mcp", "resources-mcp"],
         ["/resources/skills", "resources-skills"],
-        // task-96：`/resources/agents` 不再是资源页（改为 302 到新落点）⇒ 从「存活」侧移出。
+        // `/resources/agents` 不是资源页（改为 302 到新落点）⇒ 从「存活」侧移出。
         // 它的 302 判据在 `router/__tests__/agentLandingRoutes.spec.ts`。
         ["/resources/knowledge", "resources-knowledge"],
     ],
@@ -63,9 +63,9 @@ function exactRoutePaths(): readonly string[] {
     return router.getRoutes().map((route) => route.path);
 }
 
-describe("旧资源路径不在路由表（task-301 / PLAN-0772 T2.3）", () => {
+describe("已删除资源路径不在路由表", () => {
     /**
-     * 判据一：七条旧路径全部落到设置区兜底路由。
+     * 判据一：七条已删除路径全部落到设置区兜底路由。
      *
      * <p>一次性比较整张表（`toEqual` 对数组），失败时会打印**全部**七条的 path 与 name，
      * 不用为每一条单独跑一遍才知道哪条漏了。</p>
@@ -80,7 +80,7 @@ describe("旧资源路径不在路由表（task-301 / PLAN-0772 T2.3）", () => 
     });
 
     /**
-     * 判据二（本体）：路由表里没有 `path` 精确等于任何一条旧路径的记录。
+     * 判据二（本体）：路由表里没有 `path` 精确等于任何一条已删除路径的记录。
      *
      * <p>这条同时兜住"兜底与真实路由同名"的假绿：即便 name 判据成立，只要表里有这条精确 path，
      * 这里就会红。`getRoutes()` 返回的是**扁平化后的完整 path**，所以嵌套子路由也会被覆盖。</p>
@@ -120,17 +120,17 @@ describe("旧资源路径不在路由表（task-301 / PLAN-0772 T2.3）", () => 
 });
 
 /**
- * task-485 / task-226 D4（用户 2026-11-14 ④）：`agent-profile` 撤出设置区 ⇒ 两条旧深层链接
+ * `agent-profile` 已撤出设置区 ⇒ 两条旧深层链接
  * **302 到成员管理**，不做 404。
  *
  * <p>为什么用 unit 也钉一遍（e2e 侧已钉终态 URL）：浏览器段要起栈、要等 Chrome 单窗
- * （task-378 占用中），而这半秒的判据能直接回答"重定向还在不在、落点还是不是成员页"。
- * 两侧都留着的理由同上面 task-301 那段：**e2e 断的是页面终态，unit 断的是路由表本身**。</p>
+ * ），而这半秒的判据能直接回答"重定向还在不在、落点还是不是成员页"。
+ * 两侧都留着的理由同上：**e2e 断的是页面终态，unit 断的是路由表本身**。</p>
  *
  * <p>反向自检（不是可选项）：同一套 `resolve` 判据下，一条**仍存活**的设置页必须解析到真实 name，
  * 否则"解析到 org-members"可能只是因为路由表没装配（`resolve` 对任何路径都回某个兜底）。</p>
  */
-describe("task-485：agent-profile 撤出设置区（302 → 成员管理）", () => {
+describe("agent-profile 撤出设置区（302 → 成员管理）", () => {
     const RETIRED = ["/settings/instance/agent-profile", "/settings/user/agent-profile"] as const;
 
     /**
@@ -139,7 +139,7 @@ describe("task-485：agent-profile 撤出设置区（302 → 成员管理）", (
      * <p><b>为什么不断言"resolve 之后就到 /members"</b>（第一版这么写，实测红）：vue-router 4 的
      * `router.resolve()` **不跟随 redirect** —— 跟随只发生在导航时（`pushWithRedirect`）。所以
      * resolve 一条 redirect 记录得到的是"匹配到该记录、name 为空、path 原样"（`[实测]` 2026-11-14）。
-     * 真 302 终态由 e2e 钉（`config-settings.spec.ts` / `plan-0752-settings-ia.spec.ts` 的
+     * 真 302 终态由 e2e 钉（`config-settings.spec.ts` 的
      * `toHaveURL(/\/members$/)`）；unit 这一侧钉的是**路由表里这条记录还在、目标没串**。</p>
      */
     it("两条旧路径都有 redirect 记录且指向成员管理页", () => {
@@ -167,12 +167,12 @@ describe("task-485：agent-profile 撤出设置区（302 → 成员管理）", (
 });
 
 /**
- * task-1411：并域后 `agent-config` 是**真域**（不再是「组页 + 两个单域」双轨）。
+ * `agent-config` 是**真域**。
  *
  * <p>判据三件：①三层都注册 `-domain-` 路由；②meta 只有 `settingsDomain`、没有 `settingsGroup`；
- * ③旧组 name（`settings-instance-agent-config`）不再存在 —— 不留别名（D-1953）。</p>
+ * ③ 组页 name（`settings-instance-agent-config`）不得存在 —— 不留别名。</p>
  */
-describe("task-1411：agent-config 是真域（组页机制已删）", () => {
+describe("agent-config 是真域", () => {
     it("三层都注册域路由，且 meta 只有 settingsDomain", () => {
         for (const layer of ["instance", "user", "workspace-default"] as const) {
             const path = `/settings/${layer}/agent-config`;

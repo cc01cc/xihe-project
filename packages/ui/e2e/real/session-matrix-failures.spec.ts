@@ -1,10 +1,10 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R7 @host — 失败终态（durable）矩阵。
+ * @host — 失败终态（durable）矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M6 组）只验**渲染**：可重试错误出现
+ * mock 侧的 transport spec 只验**渲染**：可重试错误出现
  * `message-error` 横幅 + 重试入口，非可重试错误不诱导重试；它把 **durable 终态留给
- * real-lane R7**（mock 注释原话：`durable 终态由 real-lane R7 覆盖`）。
+ * real-lane**（mock 注释原话：`durable 终态由 real-lane 覆盖`）。
  *
  * 本 spec 验真栈的 durable 面：
  *  1. 一次 provider 流错误（fake LLM 的 `XIHE-E2E-DROP` 标记：preamble 后直接断流、无内容）
@@ -80,7 +80,7 @@ let sessionId = "";
 let rootBranchId = "";
 let primaryParticipantId = "";
 let closeSse: (() => void) | null = null;
-/** R7-1 产生的失败 run，供 R7-2/R7-3 复用（serial）。 */
+/** 失败 run 供后续用例复用（serial）。 */
 let failedRunId = "";
 
 test.describe.configure({ mode: "serial", retries: 0 });
@@ -188,7 +188,7 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
                 sessionId,
                 branchId: rootBranchId,
                 content: `XIHE-E2E-DROP r7 ${NONCE}`,
-                // task-1673：没有 TO 的普通发言走 message_only（202、runId=null），不会触发
+                // 没有 TO 的普通发言走 message_only（202、runId=null），不会触发
                 // provider 调用。本用例要测 provider 流错误，必须显式把 PRIMARY 作为 TO 目标。
                 toParticipantIds: [primaryParticipantId],
             },
@@ -213,7 +213,7 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
     test("R7-2 durable 读面带稳定 errorCode 与传输尝试行", async ({ request }) => {
         expect(failedRunId, "R7-1 必须已产生终态 run").not.toBe("");
 
-        // 会话运行摘要：terminalOutcome + 稳定 errorCode（SessionRunSummary，BL-197 ② 之外的部分）。
+        // 会话运行摘要：terminalOutcome + 稳定 errorCode（SessionRunSummary）。
         const runs = await request.get(
             `${CP_URL}/api/v1/chat/sessions/${encodeURIComponent(sessionId)}/runs`,
             { headers },
@@ -231,7 +231,7 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
         );
         expect(SAFE_CODES.has(code), `errorCode=${code} 必须属 CP 稳定码白名单`).toBe(true);
 
-        // 传输尝试行：可诊断证据（PLAN-0508 的 durable transport attempts）。
+        // 传输尝试行：可诊断证据（durable transport attempts）。
         const attempts = await request.get(
             `${CP_URL}/api/v1/chat/runs/${encodeURIComponent(failedRunId)}/attempts`,
             { headers },

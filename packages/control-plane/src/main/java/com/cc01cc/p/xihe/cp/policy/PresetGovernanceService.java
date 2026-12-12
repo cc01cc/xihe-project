@@ -215,7 +215,7 @@ public class PresetGovernanceService {
                 GrantIntersectionEvaluator.PermissionAtom atom = row.getKey().getKey();
                 UUID origin = row.getKey().getValue();
                 if (UNATTRIBUTED_ORIGIN.equals(origin)) {
-                    // Local work: no group owns it, so no realign may delete it (R39).
+                // Local work: no group owns it, so no realign may delete it.
                     localAdded.computeIfAbsent(atom, ignored -> new ArrayList<>()).add(null);
                     continue;
                 }

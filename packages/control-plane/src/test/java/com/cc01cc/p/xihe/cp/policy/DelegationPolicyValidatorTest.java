@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 M1: the delegation-budget document has exactly one parser and two exits.
+ * The delegation-budget document has exactly one parser and two exits.
  *
  * <p>The matrix here is deliberately exhaustive on {@code 0} and on "looks numeric but is not an
  * integer": the sibling run-budget family treats {@code 0} as "dimension disabled / unlimited", and

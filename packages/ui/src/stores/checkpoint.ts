@@ -17,7 +17,7 @@ export interface WorkspaceCheckpointRecord extends WorkspaceCheckpoint {
 export const useCheckpointStore = defineStore("checkpoint", () => {
     const records = ref<Record<string, WorkspaceCheckpointRecord>>({}),
         eventRecords = ref<Record<string, WorkspaceCheckpointEvent>>({}),
-        /** task-45：存**呈现对象**（可读文案 + 可选技术详情），供变更面板的持久错误条折叠显示。 */
+        /** 存**呈现对象**（可读文案 + 可选技术详情），供变更面板的持久错误条折叠显示。 */
         workspaceErrors = ref<Record<string, ErrorPresentation>>({}),
         inFlight = new Map<string, Promise<WorkspaceCheckpointRecord[] | null>>(),
         loadedWorkspaces = new Set<string>();

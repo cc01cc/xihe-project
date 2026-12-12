@@ -1,9 +1,9 @@
 // timeout-exempt: 真栈跨上下文观测需要两个工作区与长窗口（LONG_TIMEOUT_MS）
 /**
- * task-3（原 task-621）· 工作区 **A → B** 跨上下文 · **真栈态**（task-182 之后新开窗口 2026-11-15）。
+ * 工作区 **A → B** 跨上下文 · **真栈态**。
  *
  * 与 mock 车道同族但**边界不同**，两份文件**都要留**：
- *  - `e2e/mock/task585-wsless-header-audit.spec.ts`：mock 车道，**无栈也要能跑**；它的
+ *  - mock 车道的 wsless-header-audit spec：**无栈也要能跑**；它的
  *    「A→B 真实态」用例保持 `test.skip`（mock 无真 CP，无法复现「CP 按 workspace 相等过滤」的行为）。
  *  - 本文件：**真栈专用**，不桩任何 `/api`，所以它只能在 `XIHE_E2E_EXTERNAL_SERVER=1` 指向真栈时跑。
  *
@@ -11,7 +11,7 @@
  *  ① **边界后**（进入 B 之后发出的）`/api/*` 请求里，带 A 的 `X-Workspace-Id` 头 / `workspaceId` 参数 = **0**；
  *  ② **正面控制**：边界后必须出现带 **B** 头的请求（证明真的在 B 上下文里跑，而不是页面根本没动）；
  *  ③ **仪器自证**：边界后**人为注入**一条带 A 头的页面内 `fetch`，钩子必须抓到它（≥1）
- *     —— 否则「① 为 0」可能只是钩子没工作（D-1516 同族：不可复算的 0 等于没有读数）。
+ *     —— 否则「① 为 0」可能只是钩子没工作（不可复算的 0 等于没有读数）。
  */
 import fs from "node:fs";
 
@@ -63,7 +63,7 @@ test("@host A→B（真栈 · 同 tab 深链）：边界后带 A 的 workspace �
 
     // **只在第一个文档播种**（关键，否则仪器自己会制造泄漏）：`seedPage` 用的是
     // `page.addInitScript`，它在**每次导航**都会重放 —— 于是进入 B 的那次也会把 A 的
-    // legacy `localStorage["xihe-workspace"]` 重新写回去，而 `migrateLegacyWorkspace()` 会在
+    // `localStorage["xihe-workspace"]` 重新写回去，而 `migrateLegacyWorkspace()` 会在
     // 首个请求前用它播种 tab 上下文 ⇒ 读数变成「测试自己造的 A 头」（2026-11-15 实测第一轮
     // 就是这么假的：2 条 A 头与 B 头同一毫秒发出）。用一次性旗标把播种限制在首个文档。
     page.addInitScript(

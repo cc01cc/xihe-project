@@ -43,7 +43,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * task-869 L3: the route × six-principal matrix on <b>real PostgreSQL</b>.
+ * The route × six-principal matrix on <b>real PostgreSQL</b>.
  *
  * <p>Two gates live here, and they answer different questions:</p>
  *
@@ -62,7 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Where the product <b>does</b> mix them today, the deviation is not silently accepted: it must
  * be listed in {@code l3-known-gaps.txt}, one line per (route, principal) with owner + reviewDate +
  * reason, and the entry fails the moment it stops reproducing (only-shrink, the same discipline as
- * the L2 baseline). The gap file is what makes this matrix honest before task-859's HTTP migration
+ * the L2 baseline). The gap file is what makes this matrix honest before the HTTP migration
  * finishes; it is not a place to add new gaps.</p>
  *
  * <p>Excluded from the sweep, each for a stated reason: framework surfaces ({@code /v3/api-docs},

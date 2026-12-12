@@ -137,7 +137,7 @@ final class PermissionCatalogData {
 
     /**
      * Decision #27 instance-only atoms. The org-unit governance atoms are intentionally absent until
-     * M2-8c decides their scope; changing that by guessing would make them unbindable.
+     * the write side decides their scope; changing that by guessing would make them unbindable.
      */
     static final Set<String> INSTANCE_ONLY_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_CREDENTIAL_USE,
@@ -245,9 +245,9 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_DELETE),
                 wildcard(ToolFaceRegistry.ACTION_NETWORK),
-                // CLONE ruling: the ordinary agent may delegate to ANOTHER agent, but may not
+                // The ordinary agent may delegate to ANOTHER agent, but may not
                 // derive a second instance of itself; that self-derivation atom stays on the
-                // AGENT_DELEGATOR (Lead) preset only.
+                // The AGENT_DELEGATOR preset only.
                 wildcard(ToolFaceRegistry.ACTION_SPAWN_AGENT),
                 wildcard(ToolFaceRegistry.ACTION_PLUGIN_INVOKE),
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),

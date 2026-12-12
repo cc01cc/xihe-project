@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Resolves a dispatch request's identity and wire context (task-1201 run path, task-1284 lease path).
+ * Resolves a dispatch request's identity and wire context (run path, lease path).
  *
  * <p>The transport slice owns only the request shape and the outbound contract. Provider binding,
  * credential redemption and apiType lookup are supplied by {@link LlmDispatchBindingPort}; this

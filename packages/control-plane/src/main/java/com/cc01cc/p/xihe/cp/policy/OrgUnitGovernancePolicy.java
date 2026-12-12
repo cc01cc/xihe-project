@@ -27,32 +27,32 @@ import java.util.function.Function;
  *   <li>the failure direction differs: "atom not in the governance set" is refused, whereas
  *       "atom happens to look instance-only" would be allowed — the latter can downgrade an
  *       instance privilege into a subtree;</li>
- *   <li>the design intent is stated in the plan itself: governance roles are made <i>of</i> these
- *       three atoms ({@code M2-3} seeds {@code ORG_LEADER} that way), so "0 roles qualify today"
- *       is a starting point, not a defect to be papered over.</li>
+ *   <li>governance roles are made <i>of</i> these three atoms ({@code ORG_LEADER} is seeded that
+ *       way), so "no role qualifies today" is a starting point, not a defect to be papered
+ *       over.</li>
  * </ol>
  *
  * <p><b>Deliberately not a database constraint.</b> The scope class of an atom is owned by
  * {@link PermissionAtomCatalog} in code; writing it into a {@code CHECK} or trigger would create a
- * second copy of the same truth (the exact reason {@code V87} keeps its contract in Java). This
- * class is therefore the single definition, and both sides call it:</p>
+ * second copy of the same truth. This class is therefore the single definition, and both sides
+ * call it:</p>
  *
  * <ul>
  *   <li><b>write side</b> — {@link #requireGovernanceRole(Collection)} on
  *       {@code PUT /api/v1/org-units/{unitId}/preset-bindings} answers {@code 409}
  *       {@value #CODE_FORBIDDEN};</li>
- *   <li><b>evaluation side</b> — {@link #filterGovernanceRoles(Collection, Function)} drops the same
- *       rows while org-unit grants are expanded, so a row that reached the table some other way
- *       (older data, a migration, a direct insert) still cannot escalate.</li>
+ *   <li><b>evaluation side</b> — {@link #filterGovernanceRoles(Collection, Function)} drops the
+ *       same rows while org-unit grants are expanded, so a row that reached the table some other
+ *       way (older data, a migration, a direct insert) still cannot escalate.</li>
  * </ul>
  *
- * <p>Both entry points are wired by {@code M2-8c}; M1-9 lands the judgement only, together with
- * its tests, because the table it would validate does not exist yet.</p>
+ * <p>Both entry points share this one judgement; the class decides nothing else, because the
+ * table it validates is not created here.</p>
  *
  * <p><b>Who reaches this judgement (scope order):</b> a caller with neither a membership row nor
  * an instance-scope governance atom is a <b>404</b>, never a 403; a caller holding the atom without
- * a membership row is the instance-level holder and sees the whole tree (design §4.2). That order
- * lives in {@code OrgUnitAccess}, the single scope resolver both faces share.</p>
+ * a membership row is the instance-level holder and sees the whole tree. That order lives in
+ * {@code OrgUnitAccess}, the single scope resolver both faces share.</p>
  *
  */
 public final class OrgUnitGovernancePolicy {
@@ -91,18 +91,17 @@ public final class OrgUnitGovernancePolicy {
      * <p>An empty (or {@code null}) atom set answers {@code true}: it grants nothing, so it cannot
      * leak anything, and refusing it would be judging intent instead of leak. The escalation that a
      * <i>later</i> role-definition update could smuggle into an already-bound empty role is a
-     * different window and belongs to the role-update path ({@code M2-8c} re-checks org-unit
-     * bindings there); it is not something this predicate can decide.</p>
+     * different window and belongs to the role-update path, which re-checks org-unit bindings
+     * there; it is not something this predicate can decide.</p>
      *
      * <p><b>The safety of that allowance is borrowed, and this is where it is borrowed from.</b>
      * Accepting an empty atom set is safe <i>because</i> evaluation re-applies this same predicate
      * to every org-unit binding on every evaluation ({@link #filterGovernanceRoles}, called by
-     * {@code OrgUnitGrantExpander}; no cache — {@code M2-10a} forbids one). A role that later
-     * gains a non-governance atom therefore cannot smuggle atoms through an org-unit binding,
-     * even though the write side let its empty form in. If that evaluation-side filter is ever
-     * removed, or made to run once and be cached, this acceptance stops being safe and this
-     * predicate alone does not make it safe. Removing the filter is a security change, not a
-     * performance change.</p>
+     * {@code OrgUnitGrantExpander}; nothing on that path is cached). A role that later gains a
+     * non-governance atom therefore cannot smuggle atoms through an org-unit binding, even though
+     * the write side let its empty form in. If that evaluation-side filter is ever removed, or made
+     * to run once and be cached, this acceptance stops being safe and this predicate alone does not
+     * make it safe. Removing the filter is a security change, not a performance change.</p>
      *
      * @param roleAtomNames atom names of the role being bound (may be {@code null})
      * @return whether the role may be bound inside an org unit
@@ -148,11 +147,11 @@ public final class OrgUnitGovernancePolicy {
     /**
      * The same gate, with the role named in the refusal.
      *
-     * <p>{@code M2-8a}'s strict expansion arm hits rows that the write side never saw, so the message
-     * must say <i>which</i> role is being refused and <i>which</i> atom put it outside the
-     * whitelist; identifying a row by "one of your roles" is not actionable. The judgement is
-     * still {@link #offendingAtoms} — this overload only words the refusal, it does not loosen
-     * or tighten it, and both arms therefore cannot drift apart.</p>
+     * <p>The strict expansion arm hits rows that the write side never saw, so the message must say
+     * <i>which</i> role is being refused and <i>which</i> atom put it outside the whitelist;
+     * identifying a row by "one of your roles" is not actionable. The judgement is still
+     * {@link #offendingAtoms} — this overload only words the refusal, it does not loosen or tighten
+     * it, and both arms therefore cannot drift apart.</p>
      *
      * @param roleName      the role being bound, or {@code null} when the caller has no name to give
      * @param roleAtomNames atom names of that role

@@ -15,7 +15,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0651 T1.5 (A1, Lead requirement): <b>equivalence evidence</b> for the shared kernel entry.
+ * <b>Equivalence evidence</b> for the shared kernel entry.
  *
  * <p>The refactor replaced {@code AgentPrincipalService#requireUserAction}'s local
  * "read scoped grants + {@code evaluator.allows}" sequence with
@@ -38,14 +38,14 @@ class RequesterAuthorityAllowsForUserEquivalenceTest {
     @BeforeEach
     void setUp() {
         grants = mock(AuthorizationGrantRepository.class);
-        // M2-8b: the org-unit source is empty here on purpose — this test pins the behaviour of
+        // The org-unit source is empty here on purpose — this test pins the behaviour of
         // the *existing* (non-org-unit) atoms before and after the wiring, so feeding it rows would
         // test the new path instead of the equivalence.
         authority = new RequesterAuthority(grants, evaluator, mock(AuthzContext.class),
                 OrgUnitGrantsTestFixture.withoutRows());
     }
 
-    /** The pre-A1 implementation, verbatim, so both sides evaluate the same request. */
+    /** The prior inline implementation, verbatim, so both sides evaluate the same request. */
     private boolean legacyAllows(PolicyRequest request, UUID workspaceId) {
         return evaluator.allows(request, List.of(evaluator.union(
                 grants.findScopedGrants(GrantPrincipalPathResolver.USER,
@@ -103,7 +103,7 @@ class RequesterAuthorityAllowsForUserEquivalenceTest {
 
     @Test
     void emptyGrantSetDeniesOnBothPaths() {
-        // BL-312: the former D8 sample atom ACTION_OWN_AGENT no longer exists; the equivalence
+        // The sample atom ACTION_OWN_AGENT does not exist; the equivalence
         // probe uses a still-existing user-tier atom instead.
         assertSameAsLegacy("no grants ⇒ deny",
                 request(ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF, "*", ToolShape.OPAQUE), List.of());

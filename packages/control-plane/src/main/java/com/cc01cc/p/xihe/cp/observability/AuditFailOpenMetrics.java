@@ -11,10 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * 审计写入 fail-open 计数器的可观测出口（task-597）。
+ * 审计写入 fail-open 计数器的可观测出口。
  *
- * <p>三处欠账（542 会话快照冻结 / 548 checkpoint 回滚 / 575 工作区创建）此前只有计数器与事件名，
- * 没有任何可读出口 —— 按 D-1074「看不见的缺口等于没有门」，缺了失败也没人能看见。本类把四个
+ * 三处审计写入只有计数器与事件名，没有任何可读出口 —— 看不见的缺口等于没有门，
+ * 缺了失败也没人能看见。本类把四个
  * fail-open 计数器接到 Micrometer，统一前缀 {@code xihe.audit.fail_open.}。</p>
  *
  * <p><b>「读数为 0」怎么解释</b>（本类的存在理由）：光有 {@code failures=0} 分不清「没失败」与

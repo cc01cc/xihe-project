@@ -2,7 +2,7 @@ import type { RouteLocationNormalized } from "vue-router";
 import { resolveResourceLayer, type ResourceId } from "../lib/settingsIa";
 
 /**
- * 资源详情单页的路由片段（PLAN-0772 M2 / task-228）。
+ * 资源详情单页的路由片段。
  *
  * <p>抽成独立模块的原因：路由表本身在 `router/index.ts` 里与全局守卫、布局、懒加载组件绑在一起，
  * 单测要真实例化它就得连带拉起半条应用（实测 `beforeAll` 里 `import("../index")` 会超时）。

@@ -35,7 +35,7 @@ function seedReadyModel(store: ReturnType<typeof useConfigStore>, provider: stri
     };
 }
 
-/** task-140：名册是"来源判定"的第二块数据，直接写 store 状态（不 mock 网络）。 */
+/** 名册是"来源判定"的第二块数据，直接写 store 状态（不 mock 网络）。 */
 function seedRoster(
     participants: SessionParticipantView[] | null,
     extra: { forbidden?: boolean; error?: string } = {},
@@ -46,7 +46,7 @@ function seedRoster(
     roster.error = extra.error ?? "";
 }
 
-/** task-2：会话行是"会话覆盖"那层的真源（CP 用四列判定），直接写 store 列表投影。 */
+/** 会话行是"会话覆盖"那层的真源（CP 用四列判定），直接写 store 列表投影。 */
 function seedSessionRow(
     id: string,
     row: {
@@ -140,7 +140,7 @@ describe("useConfigStore", () => {
         });
 
         /**
-         * task-74：入参语义是「能否读实例内容」（CP 原子 `READ_INSTANCE_CONTENT`，
+         * 入参语义是「能否读实例内容」（CP 原子 `READ_INSTANCE_CONTENT`，
          * `ConfigController.java:89-90`），不是「是不是管理员」。用例名跟着改，
          * 否则下一个人会以为这里该传能力位。
          */
@@ -201,7 +201,7 @@ describe("useConfigStore", () => {
 
             await store.loadAllDomains();
 
-            // PLAN-0573: logging is outside the CP non-admin readable set
+            // logging is outside the CP non-admin readable set
             // (ConfigService.isReadableByNonAdmin) — the UI must not issue the
             // doomed request at all (strict console gate sees every 403).
             expect(requestedDomains).not.toContain("logging");
@@ -270,8 +270,8 @@ describe("useConfigStore", () => {
                 model: "gpt-4o",
                 source: "session",
             });
-            // task-140（J1）：清单状态不再否决来源 —— 变的是"角标"，不是"会不会发"。
-            // 旧实现在这里连 unreachable / 未登记连接一律返回 undefined，于是 UI 说未绑定、
+            // 清单状态不否决来源 —— 变的是"角标"，不是"会不会发"。
+            // 若对 unreachable / 未登记连接一律返回 undefined，UI 会说未绑定、
             // CP 却照常按会话列发送（展示与事实反了）。
             store.setSessionModel("s1", "openai", "gpt-4o", "connection-b");
             expect(fallback(store, "s1").model).toBe("gpt-4o");
@@ -337,7 +337,7 @@ describe("useConfigStore", () => {
             });
         });
 
-        it("resolves the merged profile unit (PLAN-0504)", () => {
+        it("resolves the merged profile unit", () => {
             const store = useConfigStore();
             store.mergedConfig = {
                 "model-config": {
@@ -367,7 +367,7 @@ describe("useConfigStore", () => {
                 source: "none",
             });
 
-            // Legacy keys have no compat reads.
+            // Keys outside the known set are not read.
             store.mergedConfig = {
                 "model-config": { defaultProvider: "deepseek", defaultModel: "deepseek-chat" },
             };
@@ -391,7 +391,7 @@ describe("useConfigStore", () => {
                 },
             };
 
-            // task-140（J1）：profile 是 CP 链路的第三层，它不查 UI 的清单缓存；
+            // profile 是 CP 链路的第三层，它不查 UI 的清单缓存；
             // 清单里没有只该显示"本地清单未发现"角标，不该把来源判成不存在。
             expect(fallback(store, "s1")).toMatchObject({
                 provider: "anthropic",
@@ -430,7 +430,7 @@ describe("useConfigStore", () => {
             });
         });
 
-        it("returns the ready chat union when the provider filter is empty (PLAN-0503)", () => {
+        it("returns the ready chat union when the provider filter is empty", () => {
             const store = useConfigStore();
             store.modelCache = {
                 models: {},
@@ -454,7 +454,7 @@ describe("useConfigStore", () => {
             expect(store.getChatModels("")).toEqual(["gpt-4o", "deepseek-chat"]);
         });
 
-        it("ignores provider-less legacy bindings so merged defaults win (PLAN-0503 review)", () => {
+        it("ignores provider-less bindings so merged defaults win", () => {
             const store = useConfigStore();
             seedReadyModel(store, "openai", "gpt-4o");
             store.mergedConfig = {
@@ -466,7 +466,7 @@ describe("useConfigStore", () => {
                     }),
                 },
             };
-            // Migration writes provider "" when a legacy string binding cannot be
+            // A migrated string binding writes provider "" when it cannot be
             // attributed; availability is unverifiable, so defaults must win.
             store.setSessionModel("s1", "", "gpt-4o");
 
@@ -478,8 +478,8 @@ describe("useConfigStore", () => {
         });
     });
 
-    describe("chat model source (task-140)", () => {
-        it("does not read agent defaults from a stale auth workspace (task-1812)", async () => {
+    describe("chat model source", () => {
+        it("does not read agent defaults from a stale auth workspace", async () => {
             const workspaceA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
             const workspaceB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
             const store = useConfigStore();
@@ -627,7 +627,7 @@ describe("useConfigStore", () => {
             store.setSessionModel("s1", "openai", "gpt-4o");
             expect(store.getChatModelSource("s1", "ws-1").source).toBe("session");
 
-            // 会话覆盖被清掉（legacy 迁移会留下 provider ""）⇒ 立刻回落到主体默认。
+            // 会话覆盖被清掉（迁移会留下 provider ""）⇒ 立刻回落到主体默认。
             store.setSessionModel("s1", "", "");
             expect(store.getChatModelSource("s1", "ws-1")).toMatchObject({
                 source: "agent-principal",
@@ -663,7 +663,7 @@ describe("useConfigStore", () => {
             ).toEqual(expect.objectContaining({ provider: source.provider, model: source.model }));
         });
 
-        // ---- task-2：三态之外的第三种「不知道」——读失败不许猜成「没有来源」 ----
+        // ---- 三态之外的第三种「不知道」——读失败不许猜成「没有来源」 ----
 
         it("reports unavailable (not none) when the roster read failed", () => {
             const store = useConfigStore();
@@ -717,7 +717,7 @@ describe("useConfigStore", () => {
             expect(source.model).toBeNull();
         });
 
-        // ---- task-2：会话覆盖那层必须读**会话行**（CP dispatch 的真源），不是本地镜像 ----
+        // ---- 会话覆盖那层必须读**会话行**（CP dispatch 的真源），不是本地镜像 ----
 
         it("reads the session-row binding as the session override", () => {
             const store = useConfigStore();
@@ -914,7 +914,7 @@ describe("useConfigStore", () => {
         });
     });
 
-    describe("layer config (PLAN-0307 T2.17)", () => {
+    describe("layer config", () => {
         function mockLayerFetch() {
             const calls: { url: string; init?: RequestInit }[] = [];
             vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
@@ -937,22 +937,22 @@ describe("useConfigStore", () => {
             return calls;
         }
 
-        it("loadLayerDomains fetches only the layer domain set with includeMeta (task-253: no workspace query)", async () => {
+        it("loadLayerDomains fetches only the layer domain set with includeMeta (no workspace query)", async () => {
             const calls = mockLayerFetch();
             const store = useConfigStore();
 
             await store.loadLayerDomains("user");
 
-            // Each domain issues a config read plus a PLAN-0554 meta read.
+            // Each domain issues a config read plus a meta read.
             const domainCalls = calls.filter((call) => !call.url.includes("/meta"));
             const metaCalls = calls.filter((call) => call.url.includes("/meta"));
-            // task-1411：并域后用户层 8 → **5** 域（每域一次读 + 一次 meta）。
+            // 并域后用户层是 **5** 域（每域一次读 + 一次 meta）。
             expect(domainCalls).toHaveLength(5);
             expect(metaCalls).toHaveLength(5);
             for (const call of domainCalls) {
                 expect(call.url).toContain("layer=user");
                 expect(call.url).toContain("includeMeta=true");
-                // task-253：工作区层从 UI 移除后，读面不再拼 workspaceId 查询参数。
+                // 工作区层不在 UI，读面不拼 workspaceId 查询参数。
                 expect(call.url).not.toContain("workspaceId=");
             }
             for (const call of metaCalls) {
@@ -961,14 +961,14 @@ describe("useConfigStore", () => {
                 expect(call.url).not.toContain("workspaceId=");
             }
             expect(Object.keys(store.layerConfig.user)).toHaveLength(5);
-            // task-485：撤出设置区的域**不再发起读**（否则等于白打一次 CP，还带 403 风险）。
+            // 撤出设置区的域**不发起读**（否则等于白打一次 CP，还带 403 风险）。
             expect(calls.some((call) => call.url.includes("/config/agent-profile"))).toBe(false);
             expect(store.layerConfig.user["embedding"]).toEqual({ "user-embedding-key": "value" });
             expect(store.envOverridden["embedding"]).toEqual({ model: "env-model" });
             expect(store.envOverridden["rag"]).toEqual({});
         });
 
-        it("job-policy is instance-only once the workspace layer is gone (PLAN-0373 / task-253)", async () => {
+        it("job-policy is instance-only (no workspace layer)", async () => {
             const calls = mockLayerFetch(),
                 store = useConfigStore();
 
@@ -979,8 +979,8 @@ describe("useConfigStore", () => {
             expect(calls.some((c) => c.url.includes("/config/job-policy?layer=instance"))).toBe(
                 true,
             );
-            // task-1411：实例层矩阵 = 域宇宙 9 − `agent-profile` = 8 ⇒ 断言改成对 `LAYER_DOMAINS.instance`
-            // 取值（不再等于 `INSTANCE_DOMAINS.length`：那是**域宇宙**，域类不减、矩阵格减）。
+            // 实例层矩阵 = 域宇宙 9 − `agent-profile` = 8 ⇒ 断言对 `LAYER_DOMAINS.instance`
+            // 取值（不等于 `INSTANCE_DOMAINS.length`：那是**域宇宙**，域类不减、矩阵格减）。
             expect(Object.keys(store.layerConfig.instance)).toHaveLength(
                 LAYER_DOMAINS.instance.length,
             );
@@ -999,7 +999,7 @@ describe("useConfigStore", () => {
 
             const domainCalls = calls.filter((call) => !call.url.includes("/meta"));
             const metaCalls = calls.filter((call) => call.url.includes("/meta"));
-            // task-1411：并域后 5 域（模型/智能体各自从 3/2 个旧域收到 1 个）。
+            // 并域后 5 域（模型/智能体各自合成 1 个域）。
             expect(domainCalls).toHaveLength(5);
             expect(metaCalls).toHaveLength(5);
             for (const call of calls) {
@@ -1094,8 +1094,8 @@ describe("useConfigStore", () => {
 
             store.clearForUserSwitch();
 
-            // PLAN-0766：workspace-default 也是全局层的成员，切换/登出时必须一起清。
-            // PLAN-0773 M4-1（task-190）：per-workspace 层 `workspace` 也进 `layerConfig`，登出/切换
+            // workspace-default 也是全局层的成员，切换/登出时必须一起清。
+            // per-workspace 层 `workspace` 也进 `layerConfig`，登出/切换
             // 必须一起清 —— 它是**按工作区**的行集，比 workspace-default 更敏感（换人不许看到上一个
             // 工作区的值）。断言写全键而不是只断言"某键为空"，否则新增层被漏清时它不会红。
             expect(store.layerConfig).toEqual({
@@ -1110,41 +1110,40 @@ describe("useConfigStore", () => {
 });
 
 /**
- * task-155：从**死页** `views/settings/ConfigSettings.vue` 的 spec 迁来的**域注册矩阵**断言。
+ * **域注册矩阵**断言。
  *
- * 为什么搬：死页生产 0 import、router 未路由（判定见
- * `internal/A03-xihe/evidence/2026-11-12-dead-page-config-settings/`），计划删除；但它的 spec 里有
- * **4 组**断言断的是 `stores/config.ts` 的域矩阵 —— 与渲染无关，删页就丢。搬前活覆盖：
- * `job-policy` 已有等价覆盖（见 `loadLayerDomains` 用例）；`agent-config` **只有 2/3**
- * （本节补"个人层也可写"）；`model-config` / `agent-config` **0 覆盖**（本节迁入）。
- * 另补 `model-config`（死页从未断言过它的**注册**，只有渲面用例）与 `approval-policy`
- * （死页只以"个人层不渲面板"隐含表达矩阵事实）。逐域对照见
- * `internal/A03-xihe/evidence/2026-11-12-configstore-domain-assertions/` §2。
+ * 本组断的是 `stores/config.ts` 的域注册矩阵，与渲染无关。
+ * `job-policy` 由 `loadLayerDomains` 用例覆盖；`agent-config` 在这里补"个人层也可写"；
+ * `model-config` / `agent-config` 的**注册**也在本节，另补 `approval-policy` 的矩阵事实。
+ *
+ * 判据：只断"矩阵事实"（哪个域在哪层可写、在不在合并视图），**不断渲染**；
+ * 渲染面由 `SettingsDomainView` / `ProviderHub` 的 spec 负责。矩阵 SSOT 是 `stores/config.ts`，
+ * 与 CP `ConfigService` 的 `*_WRITABLE_DOMAINS` 对账由文档矩阵承担。
  *
  * 判据：本组只断"矩阵事实"（哪个域在哪层可写、在不在合并视图），**不断渲染**；
  * 渲染面由 `SettingsDomainView` / `ProviderHub` 的 spec 负责。矩阵 SSOT 是 `stores/config.ts`，
- * 与 CP `ConfigService` 的 `*_WRITABLE_DOMAINS` 对账由 PLAN-0752/0766 的文档矩阵承担。
+ * 与 CP `ConfigService` 的 `*_WRITABLE_DOMAINS` 对账由文档矩阵承担。
  */
-describe("域注册矩阵（task-155：从死页 ConfigSettings.spec 迁移）", () => {
+describe("域注册矩阵", () => {
     it("agent-config：实例/个人可写，工作区默认层同样登记", () => {
         expect(LAYER_DOMAINS.instance).toContain("agent-config");
         expect(LAYER_DOMAINS.user).toContain("agent-config");
-        // D-1122 / T2.4：workspace-default 是 4 域（5 − 1，不含 service-only 的 context-templates）。
+        // workspace-default 是 4 域（5 − 1，不含 service-only 的 context-templates）。
         expect(LAYER_DOMAINS["workspace-default"]).toContain("agent-config");
     });
 
-    it("model-config：实例/个人可写且保留在合并视图，工作区层已退出（D-1122 / T2.4）", () => {
+    it("model-config：实例/个人可写且保留在合并视图，工作区层不含它", () => {
         expect(INSTANCE_DOMAINS).toContain("model-config");
         expect(LAYER_DOMAINS.instance).toContain("model-config");
         expect(LAYER_DOMAINS.user).toContain("model-config");
-        // 翻面不删（D-1122 49A / PLAN-0766 T2.4，2026-11-13）：模型 4 域退出工作区层，
+        // 模型 4 域不在工作区层，
         // CP WORKSPACE_WRITABLE_DOMAINS 已不含它 ⇒ 这一向从"含"变"不含"。
         expect(LAYER_DOMAINS["workspace-default"]).not.toContain("model-config");
         // 与 model-config 相反：它是可在合并视图读的域（agent/context 模板才 explicit-only）。
         expect(CONFIG_DOMAINS).toContain("model-config");
     });
 
-    it("agent-config：实例/个人可写，并在合并视图（task-1411 并域后不再是 explicit-only）", () => {
+    it("agent-config：实例/个人可写，并在合并视图", () => {
         // 上文 `mergedConfig persistence` 只断了 INSTANCE_DOMAINS/CONFIG_DOMAINS 两向，
         // 「个人层也可写」这一向此前**全仓没有任何断言** ⇒ 删死页会静默丢掉它。
         expect(LAYER_DOMAINS.instance).toContain("agent-config");

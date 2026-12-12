@@ -31,7 +31,7 @@ public class WorkspaceImportService {
     public WorkspaceImport create(String workspaceId, String ownerId, String sourcePath,
                                   String excludeRules, String idempotencyKey) {
         workspaceAccess.requireWritable(workspaceId, ownerId);
-        // PLAN-0612 M4: imports write into the workspace through the Runtime; docker
+        // Imports write into the workspace through the Runtime; docker
         // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
         if (sourcePath == null || sourcePath.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IMPORT_SOURCE_REQUIRED", "sourcePath is required");

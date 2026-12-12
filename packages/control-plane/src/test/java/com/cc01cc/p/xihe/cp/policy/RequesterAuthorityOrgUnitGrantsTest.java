@@ -17,13 +17,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0773 M2-8b: <b>all four evaluation reads</b> in {@link RequesterAuthority} see the subject's
+ * <b>All four evaluation reads</b> in {@link RequesterAuthority} see the subject's
  * org-unit grants, and see nothing when the row is not a governance one.
  *
  * <p><b>Why four assertions and not one.</b> The failure mode is a <i>missed site</i>
  * ({@code tasks.md:106}: forgetting one means silently granting less — a 403 for somebody who
  * should pass). A test that only exercised {@code actionAtoms} would stay green while
- * {@code atomSources} answered from the pre-M2-8b rows; so each of the four public reads is
+ * {@code atomSources} answers from the org-unit rows; so each of the four public reads is
  * asserted separately, and the wiring itself is a single private method
  * ({@code withOrgUnitGrants}) counted by grep.</p>
  *
@@ -102,7 +102,7 @@ class RequesterAuthorityOrgUnitGrantsTest {
 
     /**
      * The same four reads with a <b>non-governance</b> binding: nothing, at every site. A row like
-     * this cannot reach the table through the {@code M2-8c} write gate, but the evaluation side must
+     * this cannot reach the table through the write gate, but the evaluation side must
      * not depend on that ({@code tasks.md:116}: 两处判据必须各自生效).
      */
     @Test

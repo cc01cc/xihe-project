@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -43,8 +43,9 @@ interface MonitorBody {
     };
 }
 
-// PLAN-0507 T4.1/T4.2：右栏 Monitor 的真实浏览器验收（0453 #13/#17 已确认形态）。
-// 覆盖：从模块入口 /workbench 进工作台 → 从右栏入口打开 Monitor → 空态 → 一次真实 Run 后的数据对照（与 /runs、/monitor 双 API 互证）
+// 右栏 Monitor 的真实浏览器验收（已确认形态）。
+// 覆盖：从模块入口 /workbench 进工作台 → 从右栏入口打开 Monitor → 空态 → 一次真实 Run 后的数据对照
+// （与 /runs、/monitor 双 API 互证）
 // → SSE 事件驱动刷新（第二次 Run 无需手动刷新）→ 视图切换 → 取数失败保留快照+重试恢复
 // → SSE 断开 stale 与重连恢复 → 移动端两视图 sheet。
 //   node scripts/e2e-host.mjs --batch=session-monitor --retries=0
@@ -59,7 +60,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
     const shots: Array<{ name: string; bytes: number; viewport: string }> = [];
 
     test.beforeAll(async ({ request }) => {
-        // PLAN-0525 / BL-143: `ensureAgentWorkspaceBinding` now uses a 30s
+        // `ensureAgentWorkspaceBinding` uses a 30s
         // readiness budget (fast-fail on terminal `llmReady` states, 500ms poll)
         // instead of 180s. Keep this hook's own budget above it (90s) so a
         // describe-scope `test.setTimeout` still cannot mask the helper's
@@ -153,7 +154,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
         });
     }
 
-    // 现行 IA（task-34 / D-1122）：`/workspace` 已退化为模块入口 redirect，模块入口是
+    // 现行 IA：`/workspace` 已退化为模块入口 redirect，模块入口是
     // `/workbench`；有 tab 上下文（`seedPage` 写入的 `xihe-workspace`）时守卫把它接到
     // 工作区容器 `/workbench/{id}`。spec 走这条真实入口，不再直接深链容器路由。
     async function enterWorkbench(page: Page): Promise<void> {
@@ -167,7 +168,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
      * `ensureChatReady` falls back to clicking 「新建会话」 when the composer is not yet
      * visible. That button opens a two-item dropdown, and reka's modal dismissable layer
      * sets `body { pointer-events: none }` while it is open — every later click then
-     * hit-tests to `<html>` and hangs until the test timeout (run12 task-825 trace).
+     * hit-tests to `<html>` and hangs until the test timeout.
      * Dismiss that layer before touching the dock. Event-driven: poll the real signal.
      */
     async function enterReadyWorkbench(page: Page): Promise<void> {
@@ -204,7 +205,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
         page,
         request,
     }) => {
-        // BL-148: the probe run needs a usable chat connection; `ensureChatBinding`
+        // the probe run needs a usable chat connection; `ensureChatBinding`
         // builds the real-lane one from the runner-provided identity (node side).
         seedPage(page, ctx);
         await enterReadyWorkbench(page);
@@ -212,16 +213,16 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
         // Bind a chat connection through the same fixture path sendChat specs use,
         // so readiness.connection has a READY fact to show.
         await ensureChatBinding(page, sessionId);
-        // PLAN-0525: readiness is checked per layer before the first send — Agent
+        // readiness is checked per layer before the first send — Agent
         // direct health here, Session Provider connection inside ensureChatBinding.
         await assertAgentLlmReady();
-        // BL-148: chat admission reads CP's cached Agent health; the direct health
+        // chat admission reads CP's cached Agent health; the direct health
         // check above can pass while that cache is still "unknown" right after the
         // rebind (observed 503 AGENT_UNAVAILABLE in both lanes). Wait for the CP
         // cache explicitly instead of failing the send.
         await waitForControlPlaneAgentReady(request, ctx.headers);
 
-        // task-137 / S3b：桌面右栏默认只在 ≥1800 宽屏首开 monitor；Playwright 的
+        // 桌面右栏默认只在 ≥1800 宽屏首开 monitor；Playwright 的
         // 默认视口更窄，dock 首开是收起的。测试必须先走唯一入口展开右栏并选中 monitor，
         // 不能再假设 `session-monitor-panel` 首帧就在 DOM 里。
         await openDockPanel(page, "monitor", { timeoutMs: LONG_TIMEOUT_MS });
@@ -288,7 +289,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
             { timeout: LONG_TIMEOUT_MS },
         );
 
-        // 切到变更面板再切回 monitor（task-137 后切页签 = 点页签行上的页签芯片）。
+        // 切到变更面板再切回 monitor（切页签 = 点页签行上的页签芯片）。
         await openDockPanel(page, "changes");
         await expect(page.locator('[data-testid="workspace-changes-panel"]')).toBeVisible();
         await openDockPanel(page, "monitor");
@@ -348,7 +349,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
         intentionalAbort = true;
         // Narrow to the chat stream (`?sessionId=`) only. The workspace context stream
         // (`?workspaceId=`) powers the shell/dock layout; aborting it too leaves the dock
-        // tab row clipped, so `dock-tab-monitor` cannot receive the click (task-777 moved
+        // tab row clipped, so `dock-tab-monitor` cannot receive the click (moved
         // the entry through /workbench, which made that dependency visible).
         const route = /\/api\/v1\/events\?sessionId=/;
         await page.route(route, (handler) => handler.abort());
@@ -389,10 +390,10 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
             waitUntil: "load",
         });
 
-        // PLAN-0560 M3 (cb5651a7) converged the workspace toolbar entries: on
+        // The workspace toolbar entries are converged: on
         // mobile the monitor entry lives in the toolbar overflow menu
         // (`workspace-toolbar-more-mobile` → `workspace-toolbar-more-monitor`).
-        // task-137 下线了桌面那一排面板图标（含监控面板那一颗），
+        // 桌面没有那一排面板图标（含监控面板那一颗），
         // 移动档的 overflow 入口是本 spec 唯一关心的入口；打开后默认选中
         // monitor 页签（`mobile-aux-tab-monitor`, aria-selected=true）。
         const overflow = page.locator('[data-testid="workspace-toolbar-more-mobile"]');

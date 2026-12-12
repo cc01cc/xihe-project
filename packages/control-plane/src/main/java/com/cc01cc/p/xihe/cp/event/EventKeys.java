@@ -68,8 +68,8 @@ public final class EventKeys {
             EventKey.of("workspace_event_error", "workspace", "workspace_event");
 
     /**
-     * task-1660: canonical log key retired from the BL-303 alias
-     * `session_messages_pagination_required` (alias window closed 2026-11-19).
+     * The canonical log key for a messages read that must be paged.
+     *
      */
     public static final EventKey MESSAGES_PAGE_REQUIRED =
             EventKey.of("messages_page_required", "messages", "log");

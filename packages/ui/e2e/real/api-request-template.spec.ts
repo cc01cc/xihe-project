@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
@@ -10,9 +10,9 @@ import { chooseRekaOption, expectRekaValue } from "./helpers/reka-select";
 import { formatApiType } from "../../src/lib/apiTypeLabels";
 import { i18n } from "../../src/i18n";
 
-// task-769：`api-request-type` 选项经 formatApiType() 渲染成本地名，不再按裸 `apiTypeId@version` 取
+// `api-request-type` 选项经 formatApiType() 渲染成本地名，不再按裸 `apiTypeId@version` 取
 // （run5b L35581 实测 `OpenAI 对话补全@1`）。
-// task-964（6ab3017a5）：选项与已选值都改成 `formatApiType(type.apiTypeId, null, t)`
+// 选项与已选值都改成 `formatApiType(type.apiTypeId, null, t)`
 // （ContextTemplatesPanel.vue 的 SelectItem / 已选展示），版本后缀不再进下拉项 ⇒ 这里必须传 null，
 // 否则拼出 `OpenAI Chat Completions（v1）` 而 UI 只渲染 `OpenAI Chat Completions`（本轮 5s 超时即此）。
 const apiTypeLabel = (apiTypeId: string): string =>
@@ -31,7 +31,7 @@ test.beforeAll(async ({ request }) => {
     });
     expect(registration.status()).toBe(201);
     auth = await registration.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
     principalId = await provisionWorkspaceAgentPrincipal(request, auth, { name: "TemplateWire" });
 });
@@ -188,8 +188,8 @@ for (const wire of cases) {
                 const panel = page.getByTestId("model-config-panel");
                 await expect(panel).toBeVisible();
                 await panel.getByTestId("api-request-new").click();
-                // BL-547（task-175）：draft type 是 reka Select（触发器为 button）；
-                // task-769：选项文本 = formatApiType() 的本地化名 + `@version`。
+                // draft type 是 reka Select（触发器为 button）；
+                // 选项文本 = formatApiType() 的本地化名 + `@version`。
                 await chooseRekaOption(
                     page,
                     panel.getByTestId("api-request-draft-type"),
@@ -231,11 +231,11 @@ for (const wire of cases) {
                     (item: { name: string }) => item.name === templateName,
                 );
                 expect(template.bodySource).toBe(bodySource);
-                // PLAN-0752：一个域一页，模板面板与 ProviderHub 不再同页 ⇒ 切到 llm-provider 域页。
+                // 一个域一页，模板面板与 ProviderHub 不再同页 ⇒ 切到 llm-provider 域页。
                 await page.goto("/settings/user/model-config");
                 const hub = page.getByTestId("provider-hub");
                 await hub.getByTestId(`provider-connection-${wire.providerId}`).click();
-                // BL-547：绑定下拉不再用 refKey 值选（reka 选项按可见文本点），refKey 只作
+                // 绑定下拉不再用 refKey 值选（reka 选项按可见文本点），refKey 只作
                 // 服务端契约的注记保留在注释里：user:<templateId>:<version>。
                 const defaultSelect = hub.getByRole("combobox", {
                     name: "连接默认请求模板",
@@ -247,7 +247,7 @@ for (const wire of cases) {
                         r.url().includes("/config/user/model-config") &&
                         r.request().method() === "PUT",
                 );
-                // BL-547：模板绑定下拉同样是 reka Select —— 选项文本 = "名称 v版本"。
+                // 模板绑定下拉同样是 reka Select —— 选项文本 = "名称 v版本"。
                 const templateOption = templateName + " v" + template.version;
                 await chooseRekaOption(page, defaultSelect, templateOption);
                 expect((await defaultSaved).status()).toBe(200);
@@ -385,7 +385,7 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
     const panel = page.getByTestId("model-config-panel");
     await expect(panel).toBeVisible();
     await panel.getByTestId("api-request-new").click();
-    // BL-547（task-175）：draft type 是 reka Select（触发器为 button），同 :178 的迁移。
+    // draft type 是 reka Select（触发器为 button），同 :178 的迁移。
     await chooseRekaOption(
         page,
         panel.getByTestId("api-request-draft-type"),

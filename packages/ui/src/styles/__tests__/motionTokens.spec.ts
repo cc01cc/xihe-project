@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * task-1804: the motion vocabulary is a product surface, not a per-component choice.
+ * The motion vocabulary is a product surface, not a per-component choice.
  *
  * The primitive owns the only allowed product `animate-spin`; every production surface
  * must use `MotionStateIcon`/`LoadingSurface`/`StatusTransition`/`NewEntityFlash`.

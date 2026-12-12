@@ -29,7 +29,7 @@ function markdownResponseTokens(): string[] {
 test.describe("Chat", () => {
     test.beforeEach(async ({ page }) => {
         await setupMockAuth(page);
-        // task-352（`D-1206`）：左栏改「工作区分组 + 会话项」后，会话行只渲染在分组里，
+        // 左栏是「工作区分组 + 会话项」：会话行只渲染在分组里，
         // 分组清单来自 `GET /api/v1/workspaces`。本 spec 原先只桩 sessions ⇒ 分组落到
         // 「加载失败」态、会话行整块不渲染（两条用例实测红在这里：`aside >> text=TypeScript Help`
         // 找不到）。补一条**列表**桩：`api.listWorkspaces()` 直接吃数组（不是 `{workspaces:[…]}`）。
@@ -177,7 +177,7 @@ test.describe("Chat", () => {
         await expect(page).toHaveURL(
             (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
         );
-        // task-352 的当前对应物：概览页「最近会话」空态。
+        // 概览页「最近会话」空态。
         await expect(page.getByTestId("recent-sessions-empty")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
@@ -232,7 +232,7 @@ test.describe("Chat", () => {
         );
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/context-session");
-        // PLAN-0626 M2: the context-sources block lives in the dock `context` tab
+        // The context-sources block lives in the dock `context` tab
         // (`SessionContextPanel` → `SessionSettingsPanel` → `ContextSourcesU1`) and is not mounted
         // in the chat column, so the panel has to be opened before the block exists at all.
         // Asserting visibility is the user-visible behaviour; "exists but hidden" would not be.
@@ -261,7 +261,7 @@ test.describe("Chat", () => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/usage-session");
         await page.getByTestId("chat-input").fill("show usage");
         await page.getByTestId("chat-input").press("Enter");
-        // task-941（收 task-936 的 blocker）：用量读数自 task-936 起**只在底部状态栏**渲染 ——
+        // 用量读数**只在底部状态栏**渲染 ——
         // 会话头的 `workspace-usage-cost/source` 与 in/out 已整段移除（`check-session-shell` SS4
         // 钉着「头部不得回潮」）。旧的 `workspace-conversation` 定位因此在 develop 上是空的
         // （改前基线红在这里）。断言口径不变（「一轮 run 后能看到 tokens · cost · 来源」），
@@ -271,10 +271,10 @@ test.describe("Chat", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(statusBar.getByTestId("workspace-status-usage-cost")).toHaveText("$0.012");
-        // 来源徽标渲染的是 **i18n 文案**，不是 wire 原值（task-16 跟改；映射表现在在
+        // 来源徽标渲染的是 **i18n 文案**，不是 wire 原值（映射表现在在
         // `stores/workspaceConnection.ts` 的 `USAGE_SOURCE_I18N_KEYS`）。两个方向都不放松：
         // `data-source` 仍是 wire 原值（real），可见文本从语言包取
-        // （`copyForKey`，不抄副本 —— 见 `e2e/helpers/select.ts` 头注释 task-210）。
+        // （`copyForKey`，不抄副本 —— 见 `e2e/helpers/select.ts` 头注释）。
         const sourceBadge = statusBar.getByTestId("workspace-status-usage-source");
         await expect(sourceBadge).toHaveAttribute("data-source", "real");
         const realCopy = copyForKey("workspace.usageSourceReal");
@@ -392,7 +392,7 @@ test.describe("Chat", () => {
     });
 
     // 这条用例**故意**桩出 500（验的就是上传失败后的草稿保留 + toast），所以它的失败信号
-    // 要逐条放行 attachments 端点 —— 用 allow 正则而不是整体跳过判据（BL-318 §allow 纪律）。
+    // 要逐条放行 attachments 端点 —— 用 allow 正则而不是整体跳过判据（allow 纪律）。
     test.describe("attachment failure path", () => {
         test.use({
             // 两条通道都要放行：①响应本身 500（`/attachments`）；②UI 用 logger.error 记录

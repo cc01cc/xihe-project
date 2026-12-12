@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * PLAN-0660 T5.4 — {@code GET /api/v1/user-events}: the **user-level** SSE channel.
+ * {@code GET /api/v1/user-events} is the **user-level** SSE channel.
  *
  * <p>Contract ({@code spec/session/user-channel.md} §4): authenticated by the user's Bearer token
  * only — **no {@code X-Workspace-Id} is required** (the channel is per user and survives workspace

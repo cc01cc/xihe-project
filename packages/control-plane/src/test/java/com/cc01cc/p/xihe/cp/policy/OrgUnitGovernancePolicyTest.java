@@ -14,18 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M1-9 / D-1118: the org-unit governance-role judgement, at <b>function level</b>.
+ * The org-unit governance-role judgement, at <b>function level</b>.
  *
- * <p><b>Evidence level, stated up front</b> (this is the whole point of the card): these tests
- * exercise the predicate and its two call shapes. They are <b>not</b> integration evidence —
- * {@code org_units} / {@code org_unit_preset_bindings} /
- * {@code PUT /api/v1/org-units/{unitId}/role-bindings} do not exist yet ({@code M1-1} / {@code M1-9}
- * DDL and {@code M2-8c} wiring are still open), so "the row did not change" and "a directly
- * inserted row is filtered" are simulated at the collection level. The real-insert verification
- * must be added by {@code M2-8c} on top of the real table; do not read these three arms as
+ * <p><b>Evidence level, stated up front:</b> these tests exercise the predicate and its two call
+ * shapes. They are <b>not</b> integration evidence — no org-unit table or role-binding endpoint
+ * exists, so "the row did not change" and "a directly inserted row is filtered" are simulated at
+ * the collection level. Integration proof needs the real table; do not read these three arms as
  * integration proof.</p>
  *
- * <p>The three arms the card asks for:</p>
+ * <p>The three arms:</p>
  * <ol>
  *   <li>a pure governance role is accepted;</li>
  *   <li>a role carrying a workspace-bindable atom is refused with {@code 409} and the offending
@@ -41,7 +38,7 @@ class OrgUnitGovernancePolicyTest {
             OrgUnitGovernancePolicy.ATOM_MANAGE_ORG_UNIT_MEMBERS,
             OrgUnitGovernancePolicy.ATOM_READ_ORG_UNIT_MEMBERS);
 
-    /** Arm 1: the role the plan intends to seed ({@code M2-3} ORG_LEADER) passes. */
+    /** Arm 1: the governance role the seed creates (ORG_LEADER) passes. */
     @Test
     void pureGovernanceRoleIsAccepted() {
         assertTrue(OrgUnitGovernancePolicy.isGovernanceRole(ORG_LEADER_ATOMS));
@@ -93,7 +90,7 @@ class OrgUnitGovernancePolicyTest {
                 () -> OrgUnitGovernancePolicy.requireGovernanceRole(atoms));
     }
 
-    /** A binding that was never checked by the write side, as a direct insert would produce. */
+    /** A binding the write side never checked, as a direct insert would produce. */
     private record Binding(String role, List<String> atoms) {
     }
 
@@ -102,8 +99,8 @@ class OrgUnitGovernancePolicyTest {
      *
      * <p><b>This is a function-level simulation of a direct insert</b>: there is no table to write
      * to yet, so the "illegal row" is a collection element that the write-side gate never saw. The
-     * real-insert arm belongs to {@code M2-8c}; keeping that sentence next to the assertion is
-     * deliberate — an evidence level that is not written down gets read as a stronger one later.</p>
+     * to, so the "illegal row" is a collection element the write-side gate never saw. The
+     * real-insert arm needs the real table; keeping that sentence next to the assertion is
      */
     @Test
     void evaluationSideDropsIllegalBindingThatBypassedTheWriteSide() {
@@ -137,7 +134,7 @@ class OrgUnitGovernancePolicyTest {
     /**
      * Empty role: allowed, and pinned on purpose. It grants nothing, so nothing can leak; the
      * escalation risk (a later role-definition update filling it) belongs to the role-update path
-     * and is recorded in the class javadoc under {@code M2-8c}. Pinned so nobody flips the
+     * and is recorded in the class javadoc. Pinned so nobody flips the
      * semantics silently.
      */
     @Test
@@ -147,16 +144,16 @@ class OrgUnitGovernancePolicyTest {
     }
 
     /**
-     * After {@code M2-2} (task-158 / V162) the three atoms are catalogued, and the whitelist starts
+     * The three atoms are catalogued, and the whitelist starts
      * answering for real without a single line of judge code changing — that is what this test
      * checks: registration, not a second rule.
      *
      * <p><b>Scope class is still deliberately not asserted.</b> Which class a governance atom takes
      * depends on how org-unit grants are evaluated (a new scope family vs a projection onto existing
-     * scopes) — {@code M2-8c} owns that question, and {@code Atom.bindableIn} makes an
+     * scopes) — the evaluation design owns that question, and {@code Atom.bindableIn} makes an
      * {@code instance}-class atom unusable in any non-instance scope. The first version of this test
-     * asserted {@code instance} and was removed for exactly that reason; do not reintroduce it as a
-     * "tidy-up". The catalog carries the marker {@code 〔待 M2-8c 定〕}.</p>
+     * assert {@code instance} would break for exactly that reason; do not add it back as a
+     * "tidy-up".</p>
      */
     @Test
     void governanceAtomsAreCataloguedAndTheWhitelistAnswers() {

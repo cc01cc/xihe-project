@@ -27,7 +27,7 @@ import { useCheckpointStore } from "./checkpoint";
 import { EMPTY_USER_CAPABILITIES, type User, type UserCapabilities } from "../types";
 import { i18n } from "../i18n";
 import { problemDetailText } from "../lib/errorMessages";
-// PLAN-0546: SPA-route logout. router/index.ts does not import stores, so this is acyclic.
+// SPA-route logout. router/index.ts does not import stores, so this is acyclic.
 import router from "../router";
 import { safeRedirect } from "../router/safeRedirect";
 import { AUTH_ERROR_KEYS, bareAtom, bareAtoms } from "./authAtoms";
@@ -44,12 +44,12 @@ export const useAuthStore = defineStore("auth", () => {
         error = ref<string | null>(null),
         workspaceSeedPending = ref(false),
         workspaceSeedError = ref<string | null>(null),
-        /** task-758：仅诊断面（可展开区/日志）可见的后端原始 detail。 */
+        /** 仅诊断面（可展开区/日志）可见的后端原始 detail。 */
         errorDetail = ref<string | null>(null),
         lastError = ref<{ code: string; retryAfterSeconds?: number } | null>(null);
 
     const isAuthenticated = computed(() => !!token.value),
-        /** task-1414：name → username → email；三者皆无给本地化明确文案，不用 ''/'—'/硬编码英文冒充身份。 */
+        /** name → username → email；三者皆无给本地化明确文案，不用 ''/'—'/硬编码英文冒充身份。 */
         userName = computed(
             () =>
                 user.value?.name ??
@@ -58,8 +58,8 @@ export const useAuthStore = defineStore("auth", () => {
                 i18n.global.t("common.unnamedUser"),
         );
     /**
-     * PLAN-0610 W3-2b (decision #22): authority comes from the capability projection, never from a
-     * role string. A cached pre-upgrade user carries no capabilities until
+     * Authority comes from the capability projection, never from a
+     * role string. A cached user carries no capabilities until
      * {@link refreshCapabilities} runs, so the default is "no capability" — CP stays authoritative
      * either way (a hidden entry is a UX affordance, not an authorization decision).
      */
@@ -70,28 +70,28 @@ export const useAuthStore = defineStore("auth", () => {
         /** `cap:instance:super` — the full-permission system role (implies {@link isAdmin}). */
         isInstanceSuper = computed(() => capabilities.value.isInstanceSuper);
 
-    /** PLAN-0651 T4.2：权限面按 action atom 判定，原子来自 /me/permissions；失败 fail-closed。 */
+    /** 权限面按 action atom 判定，原子来自 /me/permissions；失败 fail-closed。 */
     const ATOM_MANAGE_ROLES = "MANAGE_ROLES";
     /**
-     * N2 `READ_INSTANCE_CONTENT`（`tool/ToolFaceRegistry.java:75`）：CP 用它守**实例内容读面** ——
+     * `READ_INSTANCE_CONTENT`（`tool/ToolFaceRegistry.java:75`）：CP 用它守**实例内容读面** ——
      * `config/ConfigController.java:89-90`（`canReadInstanceContent()`）+ `:207-220`（`GET /config/{domain}`
      * 的非白名单域）+ `:319`（`/config/{domain}/meta?layer=instance`）；`service/AgentTemplateService.java:252-255`
      * 用它决定能否读 instance 层智能体模板。**这是动作原子，不是能力位** —— 两者互不蕴含。
      */
     const ATOM_READ_INSTANCE_CONTENT = "READ_INSTANCE_CONTENT";
     /**
-     * N3 `MANAGE_WORKSPACE_POLICY`（`tool/ToolFaceRegistry.java:91`）：`policy/PolicyController.java:166-168`
+     * `MANAGE_WORKSPACE_POLICY`（`tool/ToolFaceRegistry.java:91`）：`policy/PolicyController.java:166-168`
      * 的 `isAdmin()` **就是它**（不是 `cap:instance:admin`）⇒ 工具面读写面的对端判据是动作原子。
      */
     const ATOM_MANAGE_WORKSPACE_POLICY = "MANAGE_WORKSPACE_POLICY";
     const selfPermissions = ref<SelfPermissionsView | null>(null);
     /**
-     * task-420（D-1254）：投影的**读取状态**，与「投影内容」分开存。
+     * 投影的**读取状态**，与「投影内容」分开存。
      *
      * <p>为什么必须分开：selfPermissions === null 同时代表「还没读」与「读失败」两种情况，
      * 消费方只看内容就把两者都渲染成「账号缺原子」—— 真管理员在加载中/读取失败时看到确定性的
-     * 拒绝文案（delay/abort 因果探针实测，证据 internal/A03-xihe/evidence/
-     * 2026-11-14-instance-flow-audit/ 图 16-19）。状态是 SSOT，写门三态由它派生。</p>
+     * 拒绝文案（delay/abort 因果探针实测）。状态是 SSOT，写门三态由它派生。</p>
+     *
      */
     const selfPermissionsStatus = ref<"idle" | "loading" | "ready" | "error">("idle");
     let selfPermissionsRequest: Promise<boolean> | null = null;
@@ -128,8 +128,8 @@ export const useAuthStore = defineStore("auth", () => {
     const canManageWorkspacePolicy = computed(() => hasInstanceAtom(ATOM_MANAGE_WORKSPACE_POLICY));
 
     /**
-     * PLAN-0752 V15：设置区「实例层可见 / 可写」判据必须与 CP 同源。CP 的 `ConfigController`
-     * 与 `ConfigLockController` 放行实例层用的是 capability `cap:instance:admin`（BL-392），
+     * 设置区「实例层可见 / 可写」判据必须与 CP 同源。CP 的 `ConfigController`
+     * 与 `ConfigLockController` 放行实例层用的是 capability `cap:instance:admin`，
      * 它由 `GET /me/capabilities` 投影成 `isInstanceAdmin`。这里用一个**名字说清能力位**的
      * 访问器，避免调用点再写 `isAdmin` 这种看起来像角色判断的字面量。
      */
@@ -176,7 +176,7 @@ export const useAuthStore = defineStore("auth", () => {
         selfPermissionsRequest = null;
     }
 
-    /** task-414：工作区权限读投影；成员管理面对端是 workspaceAdmin 能力位，不能映射到原子。 */
+    /** 工作区权限读投影；成员管理面对端是 workspaceAdmin 能力位，不能映射到原子。 */
     const ATOM_WRITE_WORKSPACE_CONTENT = "WRITE_WORKSPACE_CONTENT";
     /** 当前工作区在投影里的那一条；`null` = 还没读到 / 不是成员（两者都不等于「无权」）。 */
     const workspaceProjection = computed(() => {
@@ -198,7 +198,7 @@ export const useAuthStore = defineStore("auth", () => {
         const bare = bareAtom(actionClass);
         return bare !== null && workspaceAtoms.value.has(bare);
     }
-    /** 投影已读到**且**含当前工作区 —— 只有这时原子判据才算权威（task-420 三态同源）。 */
+    /** 投影已读到**且**含当前工作区 —— 只有这时原子判据才算权威（三态同源）。 */
     const workspacePermissionsKnown = computed(
         () => selfPermissionsStatus.value === "ready" && workspaceProjection.value !== null,
     );
@@ -213,7 +213,7 @@ export const useAuthStore = defineStore("auth", () => {
         return capabilities.value.workspaceAdminOf.includes(workspaceId);
     }
     /**
-     * PLAN-0559 role matrix. Legacy responses without `workspaceRole` fall back
+     * Role matrix. A response without `workspaceRole` falls back
      * to owner/EDITOR inference so an old CP build does not hide every write
      * control; the server still enforces the role.
      */
@@ -226,8 +226,8 @@ export const useAuthStore = defineStore("auth", () => {
         return ownerId && user.value?.id && ownerId === user.value.id ? "OWNER" : "EDITOR";
     });
     /**
-     * task-414：投影可用时**只**看原子；不可用时回落 CP 自己给的 `canWrite`（仍是服务端权威），
-     * 最后才是旧 CP 兼容的角色推断 —— 那条分支只为「老 CP 不返回投影」保留，**不是**主判据。
+     * 投影可用时**只**看原子；不可用时回落 CP 自己给的 `canWrite`（仍是服务端权威），
+     * 最后才是按角色推断 —— 那条分支只为「CP 不返回投影」保留，**不是**主判据。
      */
     const canWriteWorkspace = computed(() => {
         if (workspacePermissionsKnown.value) return hasWorkspaceAtom(ATOM_WRITE_WORKSPACE_CONTENT);
@@ -240,7 +240,7 @@ export const useAuthStore = defineStore("auth", () => {
             workspaceProjection.value?.workspaceAdmin === true,
     );
 
-    /** BL-344：能力位三态；工作区未定前不得把加载态当成已确定。 */
+    /** 能力位三态；工作区未定前不得把加载态当成已确定。 */
     const workspaceRoleKnown = computed(
         () =>
             workspace.value !== null &&
@@ -248,14 +248,14 @@ export const useAuthStore = defineStore("auth", () => {
     );
 
     /**
-     * PLAN-0565 ruling #2: the members tab is visible to OWNER/EDITOR and hidden
-     * for VIEWER. CP stays authoritative (list returns 403 for VIEWER anyway).
+     * The members tab is visible to OWNER/EDITOR and hidden
+     * VIEWER 不可见。CP stays authoritative (list returns 403 for VIEWER anyway).
      *
-     * BL-344：`undefined`（未知）**不等于**无权 —— 调用方"未知时不销毁子树、不回落 tab"，
+     * `undefined`（未知）**不等于**无权 —— 调用方"未知时不销毁子树、不回落 tab"，
      * 只有确定 `false` 才隐藏/回落。
      */
     const canViewMembers = computed<boolean | undefined>(() => {
-        // task-414：投影可用时按原子/能力位判（可写或可管理 ⇒ 可见），不看 VIEWER 这个名字。
+        // 投影可用时按原子/能力位判（可写或可管理 ⇒ 可见），不看 VIEWER 这个名字。
         if (workspacePermissionsKnown.value) {
             return canWriteWorkspace.value || canManageWorkspace.value;
         }
@@ -263,7 +263,7 @@ export const useAuthStore = defineStore("auth", () => {
     });
 
     /**
-     * PLAN-0328 decision #56 / PLAN-0559: workspace OWNER (or instance ADMIN) may
+     * Workspace OWNER (or instance ADMIN) may
      * classify tools. The client only decides whether to offer the affordance;
      * CP remains authoritative and returns 403 otherwise.
      */
@@ -276,7 +276,7 @@ export const useAuthStore = defineStore("auth", () => {
         token.value = t;
         user.value = u;
         workspace.value = ws;
-        // PLAN-0651 T4.2: a new session invalidates the atom projection fetched for the previous one.
+        // A new session invalidates the atom projection fetched for the previous one.
         clearSelfPermissions();
         localStorage.setItem("xihe-token", t);
         localStorage.setItem("xihe-user", JSON.stringify(user.value));
@@ -284,18 +284,18 @@ export const useAuthStore = defineStore("auth", () => {
             refreshToken.value = rt;
             localStorage.setItem("xihe-refresh-token", rt);
         }
-        // PLAN-0608 (I6): the login response's workspace is a *fallback*, not the
+        // The login response's workspace is a *fallback*, not the
         // user's choice. The post-auth landing decides from the real list: exactly
         // one workspace is selected, zero/many clears the tab context for the picker.
-        // New authentication session: rotate the anonymous telemetry session id (PLAN-0527).
+        // New authentication session: rotate the anonymous telemetry session id.
         rotateAnonSessionId();
     }
 
-    /** PLAN-0611：采用守卫写下的会话；不清 tab 上下文（守卫刚写入的就是本次目标工作区）。 */
+    /** 采用守卫写下的会话；不清 tab 上下文（守卫刚写入的就是本次目标工作区）。 */
     function adoptGuardSession(
         accessToken: string,
         guardUser: User,
-        // PLAN-0614 决策 #5：守卫传进来的可能是"上次 tab 上下文"（只有 id/name/role），
+        // 守卫传进来的可能是"上次 tab 上下文"（只有 id/name/role），
         // 未必是完整的 /workspaces 视图对象；store 这里与 `readWorkspace()` 一样按
         // `ApiWorkspace` 视图使用，缺字段时由调用方/后续刷新补齐。
         guardWorkspace: TabWorkspace | ApiWorkspace | null,
@@ -304,7 +304,7 @@ export const useAuthStore = defineStore("auth", () => {
         token.value = accessToken;
         user.value = guardUser;
         workspace.value = guardWorkspace as ApiWorkspace | null;
-        // PLAN-0651 T4.2: the guard session replaces the subject; atom projection must be re-fetched.
+        // The guard session replaces the subject; atom projection must be re-fetched.
         clearSelfPermissions();
         localStorage.setItem("xihe-token", accessToken);
         localStorage.setItem("xihe-user", JSON.stringify(guardUser));
@@ -318,9 +318,9 @@ export const useAuthStore = defineStore("auth", () => {
     let firstRunWorkspaceWait: Promise<void> | null = null;
 
     /**
-     * PLAN-0565 ruling #7: identifier is email or username.
+     * Identifier is email or username.
      *
-     * The login response is not workspace intent (PLAN-0608 I6), so landing still
+     * The login response is not workspace intent, so landing still
      * resolves from the real list. A first-run login can race the content seeder:
      * zero workspaces is not "no workspace", it is "not ready yet".
      */
@@ -347,7 +347,7 @@ export const useAuthStore = defineStore("auth", () => {
         }
     }
 
-    /** PLAN-0565 ruling #7: optional username; blank derives one from email. */
+    /** Optional username; blank derives one from email. */
     async function register(email: string, password: string, name: string, username?: string) {
         loading.value = true;
         error.value = null;
@@ -446,7 +446,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * task-758：把认证失败的 cause 拆成「本地化主文案 + 稳定码 + 诊断 detail」。
+     * 把认证失败的 cause 拆成「本地化主文案 + 稳定码 + 诊断 detail」。
      * 无 problem.code 时合成 `AUTH_HTTP_<status>` / `AUTH_UNKNOWN`，保证码恒非空。
      */
     function applyAuthError(cause: unknown, fallbackKey: string, action: string): void {
@@ -470,7 +470,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * PLAN-0610 W5a: refresh the caller's capability projection from `GET /auth/me`.
+     * Refresh the caller's capability projection from `GET /auth/me`.
      *
      * <p>Capabilities ride on the login/register response, so a fresh sign-in is already
      * correct. This exists for the two cases where the cached `xihe-user` is stale: a reload with a
@@ -539,18 +539,18 @@ export const useAuthStore = defineStore("auth", () => {
         error.value = null;
         errorDetail.value = null;
         lastError.value = null;
-        // PLAN-0651 T4.2: atom projection belongs to the signed-out subject.
+        // Atom projection belongs to the signed-out subject.
         clearSelfPermissions();
         localStorage.removeItem("xihe-token");
         localStorage.removeItem("xihe-refresh-token");
         localStorage.removeItem("xihe-user");
         localStorage.removeItem("xihe:first-run-provider-setup");
         clearTabWorkspace();
-        // task-111 / H3：上一跳（跨 tab，localStorage）同批清 —— 登出换账号后绝不能把
+        // 上一跳（跨 tab，localStorage）同批清 —— 登出换账号后绝不能把
         // 上一个账号的会话恢复回来（跨账号信息泄漏）。清理在 clearAuthState 内部，
         // logout / handleRemoteLogout / forceLogout 所有路径自动生效。
         clearLastLocation();
-        // Logout: clear the anonymous telemetry session id (PLAN-0527 decision #5).
+        // Logout: clear the anonymous telemetry session id.
         clearAnonSessionId();
         clearSessionCaches();
     }
@@ -581,16 +581,16 @@ export const useAuthStore = defineStore("auth", () => {
         }
         try {
             if (!tabWorkspaceId) {
-                // PLAN-0608 (I6): never invent a workspace from the fallback
+                // Never invent a workspace from the fallback
                 // (`/workspaces/current` = first member workspace). "Not chosen yet"
                 // is a real state; the router renders the picker for it.
                 workspace.value = null;
                 return;
             }
             const current = await loadWorkspaceOnce(tabWorkspaceId);
-            // task-601：**await 之后要复核 tab 上下文**。进入 ws-less（独立会话）时
+            // **await 之后要复核 tab 上下文**。进入 ws-less（独立会话）时
             // `enterWorkspaceless()` 会把 ref 与 sessionStorage 两份一起清，但本函数在 await 前
-            // 就捕获了 `tabWorkspaceId`；旧写法直接把结果写回去 ⇒ 已清空的上下文被「复活」，
+            // 就捕获了 `tabWorkspaceId`；直接把结果写回去 ⇒ 已清空的上下文被「复活」，
             // 之后 approvals 轮询与 MCP 握手就继续拿旧工作区身份（ws-less 页上的泄漏源之一）。
             // 结果只写回给**仍然是发起者**的那个上下文，否则丢弃。
             if (readTabWorkspaceId() !== tabWorkspaceId) return;
@@ -607,12 +607,12 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * task-158：首屏同一个工作区的 `GET /workspaces/:id` 会在同一拍里发两次 ——
+     * 首屏同一个工作区的 `GET /workspaces/:id` 会在同一拍里发两次 ——
      * `AppLayout.onMounted` 的 `hydrateWorkspace()` 与 `WorkspaceView.selectSessionForWorkspace`
      * 的 `selectWorkspace()`（实测 t=1170 / t=1171，两份 463 字节同载荷）。这里只做**在途合并**、
      * 不做结果缓存：同 id 的并发调用共享同一个 Promise，settled 即删除。因此
      * `refreshWorkspace()` 的「强制重读」语义不变（重读时没有同 id 在途 ⇒ 真发一次），
-     * task-601 的「await 之后复核发起者」与 `selectSequence` 取号也由各调用方原样保留。
+     * 「await 之后复核发起者」与 `selectSequence` 取号也由各调用方原样保留。
      */
     const workspaceLoads = new Map<string, Promise<ApiWorkspace>>();
 
@@ -629,7 +629,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * PLAN-0641 M2 T3.1: force a workspace re-read after a mutation that changes
+     * Force a workspace re-read after a mutation that changes
      * the root projection (declare/undeclare). `hydrateWorkspace` deliberately
      * short-circuits on a loaded workspace, so the refresh needs its own entry.
      */
@@ -638,7 +638,7 @@ export const useAuthStore = defineStore("auth", () => {
         if (!token.value || !tabWorkspaceId) return;
         try {
             const current = await loadWorkspaceOnce(tabWorkspaceId);
-            // task-601：同 hydrateWorkspace —— await 期间上下文可能已被清空（进入 ws-less），
+            // 同 hydrateWorkspace —— await 期间上下文可能已被清空（进入 ws-less），
             // 写回会把旧身份复活，因此只有仍是发起者时才落地。
             if (readTabWorkspaceId() !== tabWorkspaceId) return;
             workspace.value = current;
@@ -650,7 +650,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     let selectSequence = 0;
 
-    /** task-802：同 id 缓存可先返回以免阻塞首屏，但必须后台重读根投影；去重归 loadWorkspaceOnce。 */
+    /** 同 id 缓存可先返回以免阻塞首屏，但必须后台重读根投影；去重归 loadWorkspaceOnce。 */
     async function selectWorkspace(workspaceId: string): Promise<ApiWorkspace> {
         const sequence = ++selectSequence;
         const cached = workspace.value;
@@ -676,7 +676,7 @@ export const useAuthStore = defineStore("auth", () => {
             }
             workspace.value = selected;
             writeTabWorkspace(selected);
-            // PLAN-0555 R8: the connection list is workspace-scoped; without this
+            // The connection list is workspace-scoped; without this
             // the composer keeps showing the previous workspace's connections.
             useConfigStore().invalidateProviderConnections();
             return selected;
@@ -690,7 +690,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * task-802：把缓存命中的旧投影换成 CP 的最新视图。失败只记警告 —— 缓存本身可用，
+     * 把缓存命中的旧投影换成 CP 的最新视图。失败只记警告 —— 缓存本身可用，
      * 后台收敛失败不该把用户已经进入的工作区打成错误态（下次进入会再试）。
      */
     async function refreshProjection(workspaceId: string, sequence: number): Promise<void> {
@@ -706,11 +706,11 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /**
-     * task-373 / `D-1228`：进入「独立会话」上下文（无工作区）。
+     * 进入「独立会话」上下文（无工作区）。
      *
      * <p>为什么必须清：CP 的会话读门按 workspace **相等**过滤
      * （`SessionReadAccess#resolve`），带着 tab 工作区头去读一个 `workspace_id IS NULL`
-     * 的会话必然 404；只有不带（或空）头的请求才走行探针（`ChatController` D-47-05）。</p>
+     * 的会话必然 404；只有不带（或空）头的请求才走行探针（`ChatController`）。</p>
      *
      * <p>内存 ref 与 sessionStorage **两份一起清** —— 只清一份会让 `apiAuthHeaders`
      * （读 storage）与 `currentWorkspaceId`（读 ref）分叉。不清会话缓存：左栏那一组仍要
@@ -723,7 +723,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     const currentWorkspaceId = computed(() => workspace.value?.id ?? null);
 
-    // PLAN-0546: silent refresh (api.ts) writes new tokens to localStorage; keep the
+    // Silent refresh (api.ts) writes new tokens to localStorage; keep the
     // in-memory refs in sync and route via SPA instead of window.location.href.
     onAuthTokensRefreshed((accessToken) => {
         token.value = accessToken;
@@ -731,7 +731,7 @@ export const useAuthStore = defineStore("auth", () => {
     });
     registerForceLogout(() => {
         logout();
-        // task-224 档 1（止血）：回跳目标一律过 `safeRedirect`。改前这里原样塞
+        // 回跳目标一律过 `safeRedirect`。原样塞
         // `window.location.pathname + window.search`，而登出后浏览器已经停在
         // `/login?redirect=…` 上 ⇒ 下一次登出把上一次的登录页 URL 再套一层，
         // 并发 401 就会累积成 `/login?redirect=/login?redirect=…` 的自增链。
@@ -740,7 +740,7 @@ export const useAuthStore = defineStore("auth", () => {
             query: { redirect: safeRedirect(window.location.pathname + window.location.search) },
         });
     });
-    // BL-181: 409 WORKSPACE_CONTEXT_REQUIRED is a recoverable state (authenticated, no workspace
+    // 409 WORKSPACE_CONTEXT_REQUIRED is a recoverable state (authenticated, no workspace
     // context). Clear the tab context so the router guard does not bounce straight back into the
     // missing workspace, then open the picker — the account keeps its session.
     registerWorkspaceContextRequired(() => {

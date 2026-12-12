@@ -39,21 +39,21 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * DSD-1500 R2+R3 (Q-93) at the evaluation boundary: an Agent principal is born without exec, and
+ * At the evaluation boundary: an Agent principal is born without exec, and
  * exec comes back only when the preset that carries it (WS_RUNNER) is landed on BOTH levels of the
  * principal path.
  *
  * <p>The evaluator intersects every level ({@link GrantIntersectionEvaluator#allows}), so a
  * Workspace-only grant of exec is dead weight: the instance level (role grants) and the Workspace
  * binding cap must both carry it. The cap is resolved live ({@code SessionParticipant} carries no
- * cap snapshot; Lead ruling 2026-11-02), so this test walks the levels in order and proves that an
+ * cap snapshot), so this test walks the levels in order and proves that an
  * earlier Session follows the raised cap once both levels agree.</p>
  *
  * <p>Fixture note: the two levels are written straight through the repositories plus
  * {@link PresetGrantMaterializer} (the same fixture technique as
  * {@code SetWorkspaceCapGateIntegrationTest}). The production order is "raise the cap, then bind",
  * because {@code AgentPrincipalPresetBindingService} refuses a role whose atoms exceed the cap
- * (BL-287 / ROLE_BINDING_EXCEEDS_CAP); that gate has its own coverage in
+ * ({@code ROLE_BINDING_EXCEEDS_CAP}); that gate has its own coverage in
  * {@code SetWorkspaceCapGateIntegrationTest} and
  * {@code AgentPrincipalRoleBindingIntegrationTest}. This class pins the evaluation OUTCOME, which
  * is what DSD-1500 changed.</p>
@@ -113,7 +113,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
      * 正 2: exec is denied before the preset lands and WS_RUNNER at both levels permits it.
      *
      * <p>The cap is resolved live ({@code SessionParticipant} deliberately carries no cap
-     * snapshot; Lead ruling 2026-11-02). Raising the Workspace cap therefore lifts exec for
+     * snapshot). Raising the Workspace cap therefore lifts exec for
      * Sessions created earlier too — a frozen snapshot at the Session level does not exist in
      * this design, so the old Session is expected to follow the new cap.</p>
      */
@@ -243,7 +243,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
 
         // Placing the agent into the workspace is the product path that materializes the default
         // Workspace binding: PUT /api/v1/workspaces/{id}/agents/{principalId} with an empty body
-        // means "inherit the role baseline" (D-1109 / setWorkspaceCap(null)), so the cap is derived
+        // means "inherit the role baseline" (setWorkspaceCap(null)), so the cap is derived
         // by the product from the default Workspace role instead of being hand-built here.
         TenantContext.setUserId(owner.getId().toString());
         TenantContext.setWorkspaceId(workspace.getId().toString());

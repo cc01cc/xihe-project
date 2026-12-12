@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0338: typed mapping of the Runtime slice-checkpoint contract
+ * * Typed mapping of the Runtime slice-checkpoint contract
  * (no Docker required).
  */
 class RuntimeCheckpointClientTest {
@@ -228,7 +228,7 @@ class RuntimeCheckpointClientTest {
                 client.workspaceGitStatus("").outcome());
     }
 
-    // ── PLAN-0338: slice preview / restore / blob / git-status ──────────────
+    // ── slice preview / restore / blob / git-status ──────────────
 
     @Test
     void previewRevertSendsSliceRefAndParsesContractFields() throws IOException {
@@ -441,7 +441,7 @@ class RuntimeCheckpointClientTest {
         assertNotNull(unavailable.entries());
     }
 
-    /** PLAN-0686 G8 (T2.2 A): repeated {@code ?path=} on the wire, and "" is not null. */
+    /** Repeated {@code ?path=} on the wire, and "" is not null. */
     @Test
     void gitDiffSendsRepeatedPathsAndKeepsAnEmptyPatchAsEmptyString() throws IOException {
         String url = startServer((method, path) -> new Stub(200,
@@ -482,7 +482,7 @@ class RuntimeCheckpointClientTest {
                 "a refused read must not claim a repository state either");
     }
 
-    /** PLAN-0686 G8 (T2.2 B): limit/range/repeated path, plus the truncated window. */
+    /** Limit/range/repeated path, plus the truncated window. */
     @Test
     void gitLogSendsLimitRangeAndPathsAndParsesEntries() throws IOException {
         String url = startServer((method, path) -> new Stub(200,

@@ -1,11 +1,11 @@
-// timeout-exempt: 视觉判据要在真浏览器取 computed style（task-534 卡面①）
+// timeout-exempt: 视觉判据要在真浏览器取 computed style
 import { expect, test } from "./helpers/mock-test";
 import { MOCK_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * task-534 判据①：**真浏览器**取 dotfile / 空目录 / 空 logs 的 computed 样式。
+ * 判据①：**真浏览器**取 dotfile / 空目录 / 空 logs 的 computed 样式。
  *
  * 为什么必须真浏览器：jsdom 没有样式表，`getComputedStyle` 拿不到 Tailwind 生成的规则 ——
  * 单测只能断言 class 名单（"看起来像生效"），量不到"真的生效"。
@@ -17,7 +17,7 @@ import { openDockPanel } from "../helpers/dock";
  * 判据（数值不写"看起来淡了"，一律给实测值 + 对照）：
  *  1 dotfile 行文字色 != 普通文件行文字色（并给出两者 rgb）
  *  2 空目录行 opacity < 1（并给出实测值；普通目录 = 1）
- *  3 空 logs **不渲染**（D-1234 合法例外）—— 与"空目录可见"形成对照
+ * 3 空 logs **不渲染**（合法例外）—— 与"空目录可见"形成对照
  */
 
 const SEED = [

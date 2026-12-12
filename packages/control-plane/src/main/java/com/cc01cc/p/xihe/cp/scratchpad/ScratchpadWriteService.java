@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2205 write side for independent notebooks inside one owner-private container.
+ * Write side for independent notebooks inside one owner-private container.
  *
  * <p>Every mutation is revision-bound and idempotent per container. Archive, TTL expiry and
  * restore are soft-delete transitions; no method removes content.</p>

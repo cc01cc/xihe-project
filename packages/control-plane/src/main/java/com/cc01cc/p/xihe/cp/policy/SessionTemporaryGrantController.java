@@ -44,7 +44,7 @@ import java.util.Map;
  * a raw node, so the service keeps its single write-side shape gate. The map is the wire shape only;
  * the {@code atoms} array is tree-ified inside the handler (the CP's JSON tree) and
  * {@code ttlSeconds} is validated here, so every rule downstream — including "unknown atom field"
- * and "absent resource means wildcard" — stays exactly where it was. This is the same split
+ * and "absent resource means wildcard" — stays exactly where it sits. This is the same split
  * {@code AgentPrincipalWireBody.parseCreate} uses for the principal face.</p>
  */
 @RestController

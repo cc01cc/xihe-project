@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-328 真栈复核（`@host` + **approval 车道**）：`Escape` 本地关闭审批卡后，
+ * 真栈复核（`@host` + **approval 车道**）：`Escape` 本地关闭审批卡后，
  * 焦点必须落到 `pending-approval-reopen-pill`；点 pill 重开 ⇒ 卡恢复。
  *
  * 产品依据：`ChatPanel.vue:312-322`（Escape/遮罩关闭后 `nextTick` 把焦点交给 `reopenPillRef`）、
@@ -49,7 +49,7 @@ async function createBoundAgent(
     headers: Record<string, string>,
 ): Promise<string> {
     seedUserGrant(userId, workspaceId, [{ actionClass: "delete", resource: "*" }]);
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -64,7 +64,7 @@ async function createBoundAgent(
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
-        // V280 keeps the template's modelIntent declarative only: the principal default model has
+        // The template's modelIntent stays declarative only: the principal default model has
         // to be sent on create, or the composer's provider guard refuses the addressed Agent.
         data: {
             name: "FollowUpApprovalAgent",
@@ -105,7 +105,7 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
         register.status(),
     );
     const auth = (await register.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // registration no longer creates a workspace; create one explicitly.
     auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
     // **决定性修复**（A′ 窗口探针结论，runId 见报告）：必须先给该用户建 READY 的 fake provider，
     // 否则 UI「创建 agent 会话」的 `POST /workspaces/{id}/sessions` 不会成功，chat-input 永远不出现。
@@ -117,7 +117,7 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
     // 与照搬版唯一的差异（Lead 要求显式写清）：**加 `X-Workspace-Id`**。
     // 照搬版没有它，当时实测 `POST /agent-principals` 409 WORKSPACE_CONTEXT_REQUIRED
     //（runId host-1793912025131-e8a4）—— 说明那条 spec 的 approval 路径久未跑过。
-    //（历史注记：PLAN-0750 M1 起缺头 = 用户级门 CREATE_OWN_AGENT，201/403，该 409 已成历史。）
+    //（缺头 = 用户级门 CREATE_OWN_AGENT，201/403。）
     const headers = {
         Authorization: `Bearer ${auth.accessToken}`,
         "Content-Type": "application/json",
@@ -143,14 +143,14 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
         { id: auth.workspaceId, name: "Default Workspace" },
     );
 
-    // task-34 / task-1655: `/workbench/:id` is the workspace container; `/workspace/:id` is a 404.
+    // `/workbench/:id` is the workspace container; `/workspace/:id` is a 404.
     await page.goto(`/workbench/${auth.workspaceId}`, { waitUntil: "domcontentloaded" });
-    // task-1564 / D-1963: the overview page renders the shipped "new chat" entry, not the
+    // The overview page renders the shipped "new chat" entry, not the
     // retired `workspace-create-session` button (that id only exists inside a session-empty state).
     await openAgentSessionSelector(page);
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
-    // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项。
+    // reka Select —— 按 id 反查名字后点选项。
     await chooseWorkspacePrincipalById(page, agentSelect, principalId);
     await page.getByTestId("workspace-create-agent-session").click();
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -174,7 +174,7 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
     };
 }
 
-// ── BL-328 ────────────────────────────────────────────────────────────────────────────────
+// ── Escape 关闭审批卡 ──────────────────────────────────────────────────────────────────────
 
 test("@host BL-328 Escape 关闭审批卡 ⇒ 焦点回到重开 pill；点 pill 重开", async ({
     page,
@@ -187,14 +187,14 @@ test("@host BL-328 Escape 关闭审批卡 ⇒ 焦点回到重开 pill；点 pill
     // ⇒ 结论修正：**needs "approval 车道 + 建会话段" 两条都跑通的夹具**，而该 spec 的 approval
     //    路径已长期未跑（`requireApprovalMode` 默认 skip），照搬不能解决。
     // 下一步（15–20 min）：用 `--llm-mode=mock` 下已验证的建会话（`ensureFakeUserProvider` +
-    //    UI create-session，见 plan0678-skills-positive）先打通会话，再切 approval 车道跑同一段；
+    //    UI create-session）先打通会话，再切 approval 车道跑同一段；
     //    或查 CP 侧 POST /sessions 在该车道的失败码（本轮日志无 2xx）。
     const session = await bootstrapSession(request, page);
 
     const approval = page.getByTestId("approval-modal-content");
     await page.getByTestId("chat-input").fill("please delete README.md");
     await page.getByTestId("chat-send-button").click();
-    // task-78：原 try/catch ⇒ test.skip 已删。审批卡不出现就是缺陷（车道不符或 fake LLM 未走
+    // 原 try/catch ⇒ test.skip 已删。审批卡不出现就是缺陷（车道不符或 fake LLM 未走
     // delete 工具），必须红并点名车道要求，不能再以 skip 掩掉焦点判据。
     await expect(
         approval,
@@ -207,7 +207,7 @@ test("@host BL-328 Escape 关闭审批卡 ⇒ 焦点回到重开 pill；点 pill
 
     const pill = page.getByTestId("pending-approval-reopen-pill");
     await expect(pill).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-    // 判据 1：焦点落在 pill 上（BL-328 的正题）
+    // 判据 1：焦点落在 pill 上（正题）
     await expect
         .poll(
             () =>
@@ -237,7 +237,7 @@ test("@host BL-328 Escape 关闭审批卡 ⇒ 焦点回到重开 pill；点 pill
     );
 });
 
-// ── BL-333（①②） + BL-360（③，回归用例）────────────────────────────────────────────────────
+// ── 焦点与层序（①②） + 回归（③）──────────────────────────────────────────────────────────
 
 async function openApprovalOnBothPages(browser: Browser, request: APIRequestContext) {
     const context = await browser.newContext();
@@ -257,7 +257,7 @@ async function openApprovalOnBothPages(browser: Browser, request: APIRequestCont
         (workspace) => localStorage.setItem("xihe-workspace", JSON.stringify(workspace)),
         { id: session.workspaceId, name: "Default Workspace" },
     );
-    // task-34 / task-1655: the workspace container is `/workbench/:id`; `/workspace/:id` 404s.
+    // The workspace container is `/workbench/:id`; `/workspace/:id` 404s.
     await pageB.goto(`/workbench/${session.workspaceId}/session/${session.sessionId}`, {
         waitUntil: "domcontentloaded",
     });
@@ -335,7 +335,7 @@ test("@host BL-333 判据③ 远端决定后他页 chat-input 草稿保留（草
         (workspace) => localStorage.setItem("xihe-workspace", JSON.stringify(workspace)),
         { id: session.workspaceId, name: "Default Workspace" },
     );
-    // task-34 / task-1655: `/workspace/:id/...` is the retired module entry and redirects to the
+    // `/workspace/:id/...` is not a module entry; it redirects to the
     // workspace picker; the session page lives under `/workbench/:workspaceId/session/:sessionId`.
     await pageB.goto(`/workbench/${session.workspaceId}/session/${session.sessionId}`, {
         waitUntil: "domcontentloaded",

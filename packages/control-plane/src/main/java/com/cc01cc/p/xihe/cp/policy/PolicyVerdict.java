@@ -4,9 +4,8 @@ import java.util.List;
 
 /**
  * Approval decision produced by {@link PolicyEngine} (the ask list decides, not
- * rule layers). Carries the source layer and reason so audits and the UI can answer "why was
- * this allowed / asked"; {@code matchedRule} stays null since rule
- * adjudication retired.
+ * rule layers). Carries the source layer and reason so audits and the UI can answer "why is
+ * this allowed or asked"; {@code matchedRule} stays null because rule adjudication does not run.
  *
  * @param allowedBy non-null when the outcome came from an `auto` mode rather than the ask list
  *                  (audit field `allowed_by`), e.g. {@code auto@SESSION}.

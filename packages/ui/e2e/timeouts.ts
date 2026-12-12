@@ -1,10 +1,8 @@
-// task-252: the single timeout budget for Playwright E2E.
-//
-// User ruling 2026-11-08: E2E waits are budgeted so a slow/broken step fails in seconds instead
-// of minutes. Defaults: action/assertion 10 s, whole-test 30 s, and a `LONG_TIMEOUT_MS` escape
-// hatch (30 s) that may only be used with a `// timeout-exempt: <reason>` marker (hard cap 60 s,
-// enforced by scripts/check-e2e-timeouts.mjs).
-//
+// The single timeout budget for Playwright E2E.
+// E2E waits are budgeted so a slow/broken step fails in seconds instead of minutes.
+// Defaults: action/assertion 10 s, whole-test 30 s, and a `LONG_TIMEOUT_MS` escape
+// hatch (30 s) that may only be used with a `// timeout-exempt: <reason>` marker
+// (hard cap 60 s, enforced by scripts/check-e2e-timeouts.mjs).
 // Every value is env-overridable (E2E_*_TIMEOUT_MS) for slow machines/CI lanes; the override is
 // read at process start, so `E2E_ACTION_TIMEOUT_MS=5000 pnpm exec playwright test` tightens a run
 // without editing code.
@@ -42,15 +40,15 @@ export const SERVER_START_TIMEOUT_MS = envMs("E2E_SERVER_START_TIMEOUT_MS", 120_
  *
  * <p>为什么单列：这些等待等的不是 UI 渲染，而是真 provider 的一轮往返（30–180 s），
  * 塞进 `TEST_TIMEOUT_MS`/`LONG_TIMEOUT_MS` 会让「整测超时」与「这一轮没回来」两件事混成一个数；
- * 按用途分四档，值就是既有实测口径（task-237 扩门时逐个定性后保留，没有放大）。
+ * 按用途分档，每档的值都经实测定性后保留，不放大。
  * 每个键可单独用 `E2E_REAL_PROVIDER_*_MS` 覆盖。</p>
  */
 export const REAL_PROVIDER_POLL_MS = {
-    /** 模型目录/连接目录就绪（PLAN-0503）。 */
+    /** 模型目录/连接目录就绪。 */
     catalog: envMs("E2E_REAL_PROVIDER_CATALOG_MS", 30_000),
-    /** 会话投影快照落地（PLAN-0680 两向）。 */
+    /** 会话投影快照落地（双向）。 */
     snapshot: envMs("E2E_REAL_PROVIDER_SNAPSHOT_MS", 60_000),
-    /** 页内 SSE 窗口（PLAN-0590 普通聊天）。 */
+    /** 页内 SSE 窗口（普通聊天）。 */
     sseWindow: envMs("E2E_REAL_PROVIDER_SSE_MS", 120_000),
     /** 终态 run 计数（x-demo 投递卡）。 */
     terminalRun: envMs("E2E_REAL_PROVIDER_TERMINAL_RUN_MS", 180_000),

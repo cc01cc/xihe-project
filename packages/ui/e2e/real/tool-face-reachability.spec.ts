@@ -1,5 +1,5 @@
 /**
- * task-732: proof that the CP-owned conditional faces reach the provider request.
+ * proof that the CP-owned conditional faces reach the provider request.
  *
  * The acceptance criterion is not "the number is big": it is the three-way
  * identity
@@ -11,14 +11,14 @@
  * `native_tools()` maps every tool one-to-one, so `tool_count` is the rendered
  * length of `all_tools`. Three runs in two lanes:
  *
- *   R1 workspace, wired    -> every face present (expect 38 today);
- *   R2 toolMode=none wired -> exactly the six conditional faces (expect 6),
+ *   Workspace, wired -> every face present (expect 38 today);
+ *   toolMode=none, wired -> exactly the six conditional faces (expect 6),
  *                             which isolates the injected face group;
- *   R3 workspace, unwired  -> `XIHE_CP_URL` empty so both builders take their
+ *   Workspace, unwired -> `XIHE_CP_URL` empty so both builders take their
  *                             documented gray seam; the handoff names vanish and
  *                             `tool_count` drops by exactly two (expect 36).
  *
- * R1/R2 share one boot. R3 needs the harness switch
+ * The first two share one boot; the third needs the harness switch
  * `XIHE_E2E_AGENT_UNWIRE_FACES=1` (scripts/e2e-host.mjs), because the gate is an
  * agent-process env value, not a per-request one.
  */
@@ -130,7 +130,7 @@ async function runStatus(
 }
 
 async function createWorkspacePrincipal(request: APIRequestContext, auth: Auth): Promise<string> {
-    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // Template rows live in `agent_templates`; the agent-config keys
     // answer 410. Preset row is seeded directly (CP exposes no preset write face).
     const { templateId } = await seedUserAgentTemplate(request, auth.headers, {
         userId: auth.userId,

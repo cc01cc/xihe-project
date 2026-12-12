@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0576 T1.4/T1.7: the unified envelope entry point — v2 round-trip,
+ * The unified envelope entry point — v2 round-trip,
  * explicit unsupported-version failure and the "only the ciphertext
  * column was swapped" negatives (old revision / other kind / other key version
  * / other owner).

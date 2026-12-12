@@ -41,7 +41,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0344 T1.2：job-output 续看端点的对外契约（LOST/EXPIRED/归属/分页）。
+ * job-output 续看端点的对外契约（LOST/EXPIRED/归属/分页）。
  */
 class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
 
@@ -98,7 +98,7 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
         job.setUserId(UUID.fromString(userId));
         job.setSessionId(UUID.fromString(sessionId));
         job.setSource("ui");
-        // BL-326（2026-11-05）：同 WorkspaceJobCancelIntegrationTest —— `scope` NOT NULL，取值走 JobStateService 单一来源。
+        // 同 WorkspaceJobCancelIntegrationTest：`scope` NOT NULL，取值走 JobStateService 单一来源。
         job.setScope(JobStateService.SCOPE_WORKSPACE);
         job.setIdempotencyKey("output-" + jobId);
         job.setInputHash("output-hash");
@@ -205,7 +205,7 @@ class WorkspaceJobOutputIntegrationTest extends AbstractIntegrationTest {
         UUID domainJobId = newJob(jobId);
         when(runtimeJobClient.jobOutput(eq(workspaceId), eq(jobId), anyString(), any(), any()))
                 .thenReturn(new RuntimeJobClient.JobOutputResult(false, false, null));
-        // destroy 流程把 running 档案收口为 orphaned（decision #4/P1-2）；
+        // destroy 流程把 running 档案收口为 orphaned；
         // 续看必须报 LOST（job 随容器丢失），而不是 EXPIRED。
         Map<String, Object> orphaned = new LinkedHashMap<>();
         orphaned.put("status", "orphaned");

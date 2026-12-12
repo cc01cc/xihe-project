@@ -26,15 +26,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * PLAN-0610 W2 / decision #28: the PLAN-0585 target-user row-lock contract is retired with the
- * surface itself.
+ * The target-user row-lock contract: the surface itself is gone.
  *
- * <p>Before V88 this class proved that a lock wait beyond {@code cp.lock-timeout-ms} surfaced as
- * 503 {@code OPERATION_LOCK_TIMEOUT} instead of a silent success. The retired service now answers
+ * <p>The old contract had a lock wait beyond {@code cp.lock-timeout-ms} surface as
+ * 503 {@code OPERATION_LOCK_TIMEOUT} instead of a silent success. The service answers
  * {@code 410 PRINCIPAL_GRANTS_RETIRED} before any lock or database work, so the bounded-wait
- * property no longer exists on this surface (access-role binding writes are W3's contract). This
- * test keeps the class name and asserts the retirement so a future reader does not assume the lock
- * semantics are still live.</p>
+ * property does not exist on this surface (access-role binding writes own that contract). This
+ * test keeps the class name and asserts the retirement so a future reader does not assume the
+ * lock semantics are still live.</p>
  */
 class PrincipalGrantLockTimeoutContractTest extends AbstractReusableIntegrationTest {
 
@@ -75,9 +74,9 @@ class PrincipalGrantLockTimeoutContractTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * PLAN-0610 W4a: an instance administrator is a binding holder (the retired {@code users.role}
+     * An instance administrator is a binding holder (no {@code users.role}
      * column never authorizes). Capability atoms are never materialized, so no grant row is needed
-     * for {@code cap:instance:admin} to reach the request authorities; the cache is dropped because
+     * by {@code cap:instance:admin}, yet the cache is dropped because
      * the row is written behind {@code AuthzContext}'s back.
      */
     private void grantInstanceAdmin(UUID userId) {

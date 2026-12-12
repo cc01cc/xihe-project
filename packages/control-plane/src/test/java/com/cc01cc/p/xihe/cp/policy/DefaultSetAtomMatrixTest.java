@@ -13,23 +13,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0651 T2.3: the default-grant matrix for the ten atoms this plan adds (N1–N10) across the
+ * The default-grant matrix for the ten new atoms across the
  * built-in roles, as a <b>hard-coded table</b>.
  *
  * <p>Why hard-coded: generating the expectation from {@code SystemGrantPresetCatalog} would compare
  * the catalog with itself (self-fulfilling). The table below is the reviewed contract (spec
- * {@code atom-contract.md} §3 "默认授予集"); the test asserts the code matches it cell by cell and
+ * {@code atom-contract.md} "默认授予集"); the test asserts the code matches it cell by cell and
  * names the offending atom × role, so a wrong default points at the exact cell instead of
  * "matrix mismatch".</p>
  *
- * <p><b>No bare role counts</b> (BL-326, 2026-11-05): the earlier version pinned
- * {@code assertEquals(7, EXPECTED.size())}, which went stale the moment V127 added a default role.
+ * <p><b>No bare role counts</b>: pinning
+ * {@code assertEquals(7, EXPECTED.size())} goes stale the moment a default role is added.
  * The role set is now compared <b>by name</b> against {@code SystemGrantPresetCatalog.presetSeeds()}, so
  * a new built-in role fails until it is reviewed into this table — the check bites, and it never
  * needs a magic number again.</p>
  *
  * <p>The migration side of the parity check (DB {@code grant_preset_atoms} == this table) belongs to
- * T2.2's verifier: it must run on a <b>Flyway-only</b> database, because a booted context seeds the
+ * The parity verifier must run on a <b>Flyway-only</b> database, because a booted context seeds the
  * rows from this very code catalog and would prove nothing.</p>
  */
 class DefaultSetAtomMatrixTest {
@@ -73,10 +73,10 @@ class DefaultSetAtomMatrixTest {
         table.put(SystemGrantPresetCatalog.WS_VIEWER, Set.of(
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));
         table.put(SystemGrantPresetCatalog.AGENT_DELEGATOR, Set.of());
-        // V127 / D-174: the agent default INSTANCE role — the base set (BL-312 removed the former
-        // CREATE_OWN_AGENT differentiator), so none of N1–N10 (all cells false).
+        // The agent default INSTANCE role — the base set (no CREATE_OWN_AGENT
+        // differentiator), so none of the default-set atoms (all cells false).
         table.put(SystemGrantPresetCatalog.AGENT_USER, Set.of());
-        // DSD-1500 (Q-93) R3: the three presets. AGENT_WORKER is read/write/delete only, so it holds
+        // The three presets. AGENT_WORKER is read/write/delete only, so it holds
         // none of N1–N10; AGENT_READER mirrors WS_VIEWER and WS_RUNNER is exec + the runtime channel,
         // so both hold N7 (USE_WORKSPACE_RUNTIME) and nothing else. A cell flipping here means a preset
         // silently gained a governance atom.
@@ -85,7 +85,7 @@ class DefaultSetAtomMatrixTest {
         table.put(SystemGrantPresetCatalog.AGENT_WORKER, Set.of());
         table.put(SystemGrantPresetCatalog.WS_RUNNER, Set.of(
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));
-        // M2-3 (task-835/V162): the org-unit governance preset; none of N1–N10 is an org atom.
+        // The org-unit governance preset; none of the default-set atoms is an org atom.
         table.put(SystemGrantPresetCatalog.ORG_LEADER, Set.of());
         table.replaceAll((role, atoms) -> atoms.stream()
                 .map(com.cc01cc.p.xihe.cp.policy.AtomNames::action)
@@ -140,7 +140,7 @@ class DefaultSetAtomMatrixTest {
 
     @Test
     void nobodyGrantsTheMemberAtomToAWorkspaceRole() {
-        // D51-26: N10 is deliberately instance-only in the default sets — a workspace role that
+        // The members atom is deliberately instance-only in the default sets — a workspace role that
         // silently gained it would widen member administration, so it is pinned separately.
         assertFalse(codeAtomsOf(SystemGrantPresetCatalog.WS_OWNER)
                         .contains(com.cc01cc.p.xihe.cp.policy.AtomNames.action(
@@ -156,7 +156,7 @@ class DefaultSetAtomMatrixTest {
 
     @Test
     void cloneIsAgentOnlyByDefault() {
-        // CLONE ruling: only the Lead-class delegator preset derives a second instance of itself
+        // Only the delegator preset derives a second instance of itself
         // by default. Ordinary agent presets keep SPAWN_AGENT (delegate to another principal) but
         // must not carry clone. Human presets never carry it either; SUPER_ADMIN mirrors every
         // catalog atom (DefaultSetMigrationParityTest), not a human default.
@@ -185,7 +185,7 @@ class DefaultSetAtomMatrixTest {
 
     @Test
     void ordinaryAgentKeepsSpawnButNotClone() {
-        // The CLONE ruling splits "delegate to another" from "derive a second self": the ordinary
+        // The clone contract splits "delegate to another" from "derive a second self": the ordinary
         // agent default keeps SPAWN_AGENT while clone moves to the delegator preset only.
         String spawn = com.cc01cc.p.xihe.cp.policy.AtomNames.action(
                 ToolFaceRegistry.ACTION_SPAWN_AGENT);
@@ -201,7 +201,7 @@ class DefaultSetAtomMatrixTest {
 
     @Test
     void onlyTheInstanceAndManagementFacesAreForbiddenToAgentPrincipals() {
-        // PLAN-0651 M2 (Lead ruling 2026-11-05): forbidden = instance-domain administration plus the
+        // Forbidden = instance-domain administration plus the
         // workspace management faces (16 atoms). N5–N9 are workspace capabilities the owner hands
         // out through roles, so an agent CAN hold them — forbidding them made every WS_EDITOR role
         // unbindable and would have forbidden an agent from running code.
@@ -211,19 +211,19 @@ class DefaultSetAtomMatrixTest {
                 ToolFaceRegistry.ACTION_VIEW_SECRET_CONTENT,
                 ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS,
-                // BL-345: the human ownership capability — an agent is a grantee, not an owner.
+                // The human ownership capability — an agent is a grantee, not an owner.
                 ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF,
-                // PLAN-0750 M1 (G1): creating an agent principal is an account capability, same family.
+                // Creating an agent principal is an account capability, same family.
                 ToolFaceRegistry.ACTION_CREATE_OWN_AGENT,
-                // PLAN-0691 T1.3: an agent may invoke a bound builtin plugin (PLUGIN_INVOKE, bindable)
+                // An agent may invoke a bound builtin plugin (PLUGIN_INVOKE, bindable)
                 // but may not install one (PLUGIN_MANAGE), bind one (PLUGIN_BIND) or touch the plugin
                 // data plane (PLUGIN_DATA) — the installed surface is instance administration.
                 ToolFaceRegistry.ACTION_PLUGIN_MANAGE,
                 ToolFaceRegistry.ACTION_PLUGIN_BIND,
                 ToolFaceRegistry.ACTION_PLUGIN_DATA,
-                // task-1695: an agent may propose a decision but never make one effective.
+                // An agent may propose a decision but never make one effective.
                 ToolFaceRegistry.ACTION_DECISION_EFFECTIVE,
-                // task-1708: an agent owns its own subscriptions but cannot administer others'.
+                // An agent owns its own subscriptions but cannot administer others'.
                 ToolFaceRegistry.ACTION_AUTOMATION_MANAGE);
         Set<String> bindableByRuling = Set.of(
                 ToolFaceRegistry.ACTION_MANAGE_SKILL_LIBRARY,
@@ -231,13 +231,13 @@ class DefaultSetAtomMatrixTest {
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_RUNTIME,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY,
-                // PLAN-0691 T1.3 / spec B-4: the one plugin atom an agent may hold.
+                // The one plugin atom an agent may hold.
                 ToolFaceRegistry.ACTION_PLUGIN_INVOKE,
                 ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
                 ToolFaceRegistry.ACTION_CALENDAR_WRITE,
-                // task-1708: SELF_MANAGE is the one automation atom an agent may hold.
+                // SELF_MANAGE is the one automation atom an agent may hold.
                 ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE);
 
         for (String atom : forbiddenByRuling) {
@@ -249,7 +249,7 @@ class DefaultSetAtomMatrixTest {
                     "must be grantable to agent principals (workspace capability): " + atom);
         }
         // The aggregate is the single source of truth 0667 derives from. Assert the relation, not
-        // a historical absolute count: every instance-only atom except the task-1659
+        // an absolute count: every instance-only atom except the
         // credential_use exception is forbidden, and credential_use itself stays bindable.
         Set<String> forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
         for (String instanceOnly : PermissionCatalogData.INSTANCE_ONLY_ATOMS) {

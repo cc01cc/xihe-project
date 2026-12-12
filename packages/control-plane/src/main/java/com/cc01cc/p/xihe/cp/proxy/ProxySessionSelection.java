@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * D-2004 §2: the session's final proxy value. No boundary columns exist here on purpose; a session
+ * The session's final proxy value. No boundary columns exist here on purpose; a session
  * can only store a value inside the instance/workspace boundary.
  */
 @Entity

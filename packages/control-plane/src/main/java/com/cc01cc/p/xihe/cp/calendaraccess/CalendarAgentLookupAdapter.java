@@ -28,7 +28,7 @@ public class CalendarAgentLookupAdapter implements CalendarAgentLookup {
 
     private AgentRef toRef(AgentPrincipal principal) {
         UUID owner = principal.getAgentOwnerUserId();
-        // D-2002: createdByUserId is provenance only. An owner that does not resolve to an ACTIVE
+        // createdByUserId is provenance only. An owner that does not resolve to an ACTIVE
         // human fails closed, so a calendar proposal can never fall back to the creator.
         boolean ownerUsable = owner != null
                 && users.findById(owner).filter(com.cc01cc.p.xihe.cp.auth.entity.User::isUsable).isPresent();

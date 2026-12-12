@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-329 · 长会话窗口化预算（把"人工测量过的数字"变成可回归的门）。
+ * 长会话窗口化预算（把"人工测量过的数字"变成可回归的门）。
  *
  * 背景数字（2026-11-05 人工实测，2k vs 5k 消息）：渲染行 50、DOM ~1,336→1,345、
  * heap 54.3→54.5 MB、60 fps；5 次往返后回基线（DOM 1,363、heap 51.0→47.9 MB）。
@@ -168,7 +168,7 @@ test.describe("BL-329 长会话窗口化预算", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
     /**
-     * BL-340 §20 语义判定（2026-11-06 读码审计）：**本用例的滚动全部是"程序化滚动"**，
+     * 语义判定：**本用例的滚动全部是"程序化滚动"**，
      * 且**其断言不依赖用户意图语义**，因此保持现状即可——
      * - 初始到底（app 的 `defaultScrollPosition`）、滚到中部、往返到顶/到底：只关心**几何**（窗口换页后行数/DOM 是否回收），
      *   不关心 `mode`；脚本设 `scrollTop` 不置用户意图（`messageScrollerViewport.vue` 的 wheel/touchmove/键盘白名单才会置位）。
@@ -195,7 +195,7 @@ test.describe("BL-329 长会话窗口化预算", () => {
         expectWithinBudget("DOM 节点数（滚到底）", atBottom.domNodes, BUDGET.domNodes);
         // heap：**故意不做绝对阈值**。本车道跑的是 Vite dev server + Playwright，
         // `performance.memory.usedJSHeapSize` 含 dev 运行时与源码映射，实测 359–413MB，
-        // 与 BL-329 人工基线（54MB）不是同一口径 ⇒ 绝对值不可比（记为"未验证"）。
+        // 与人工基线（54MB）不是同一口径 ⇒ 绝对值不可比（记为"未验证"）。
         // 这里只做**量级 sanity**（>900MB 视为异常泄漏），并把实测值打进控制台供对照。
         if (atBottom.heapMb !== null) {
             expect(

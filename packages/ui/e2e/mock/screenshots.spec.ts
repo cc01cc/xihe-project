@@ -17,7 +17,7 @@ interface Route {
     needsInstanceAdmin?: boolean;
 }
 
-// Screenshot owner（task-2166 `prune-ui-screenshot-owner`）：mock 侧保留完整路由矩阵，
+// Screenshot owner：mock 侧保留完整路由矩阵，
 // real 侧只留真实栈最小冒烟（`ui-health.spec.ts` + 单条登录可见性）。以下矩阵是唯一截图 owner。
 const allRoutes: Route[] = [
     { path: "/login", name: "login", requiresAuth: false },
@@ -67,7 +67,7 @@ const allRoutes: Route[] = [
 const readinessLandmarks: Record<string, { testId: string } | { selector: string }> = {
     login: { selector: "form[aria-busy]" },
     register: { selector: "form[aria-busy]" },
-    // 无 tab 上下文时的选择面（PLAN-0608 C′）。
+    // 无 tab 上下文时的选择面。
     "workspace-default": { testId: "workspace-picker" },
     // 聊天面：composer 只在会话投影落地后挂载。
     "workspace-session": { testId: "chat-input" },
@@ -102,7 +102,7 @@ for (const route of allRoutes) {
 
         if (route.needsInstanceAdmin) {
             // 只给需要它的两条路由加，**不广播**：其它路由的截图是别的渲染面，
-            // 多给一次能力位就可能让第 3 张基线变（task-171 验收 ②）。
+            // 多给一次能力位就可能让第 3 张基线变。
             await page.addInitScript(() => {
                 localStorage.setItem(
                     "xihe-user",
@@ -149,14 +149,14 @@ for (const route of allRoutes) {
 
         await page.route("**/api/v1/**", async (route2) => {
             const requestUrl = new URL(route2.request().url());
-            // task-202 B 半（2026-11-15 读码定位）：实例层域页的**读面**判据自 D-1521 起是动作原子
+            // 实例层域页的**读面**判据是动作原子
             // `READ_INSTANCE_CONTENT`（`src/views/settings/SettingsDomainView.vue:86-92`：
             // `selfPermissionsStatus==="ready" && !auth.canReadInstanceContent` ⇒ `SettingsForbiddenView`），
             // **不是**能力位 `isInstanceAdmin`。本 spec 只在上面的 `:97-114` 种了能力位，而
             // `/me/permissions` 落到本条的 `{}` 兜底 ⇒ 空投影 ⇒ `settings-config` 渲染「这一层需要实例管理员能力」，
             // `settings-domain-title` 永不出现（实测快照是**确定性的** forbidden 视图，不是 30 s 超时的偶然）。
             // ⇒ 只给 `needsInstanceAdmin` 的两条路由补这份投影：与上面种能力位**同一个路由级开关**，
-            //   **不广播**（理由同 task-171：多给一次权限就可能让别的路由截图基线变脸）。
+            // **不广播**（多给一次权限就可能让别的路由截图基线变脸）。
             //   也只给**读**原子 —— 补 `MANAGE_INSTANCE_CONFIG` 之类会额外露出写控件，同样会改基线。
             if (route.needsInstanceAdmin && requestUrl.pathname.endsWith("/me/permissions")) {
                 await route2.fulfill({
@@ -186,10 +186,10 @@ for (const route of allRoutes) {
                 });
                 return;
             }
-            // task-466（D-1322 / D-1363）：会话集合读面只有 `/api/v1/sessions`；
+            // 会话集合读面只有 `/api/v1/sessions`；
             // `/api/v1/workspaces/{id}/sessions` 是 POST-only 写面，不许在这里回假列表。
             // **不要在这条之后再插一条 `{sessions: []}` 正则桩**：LIFO 后注册优先，会把下面给真会话行的
-            // 桩盖成空集 ⇒ 断言变空断言（D-1281 同族，task-461 注释里写明「不许照抄到需要内容的场景」）。
+            // 桩盖成空集 ⇒ 断言变空断言（需要内容的场景不许照抄空集桩）。
             if (requestUrl.pathname === "/api/v1/sessions") {
                 await route2.fulfill({
                     status: 200,
@@ -380,7 +380,7 @@ for (const route of allRoutes) {
                 return;
             }
             if (requestUrl.pathname.endsWith("/agents")) {
-                // PLAN-0622 M1.2 envelope; `raw.agents.map` throws on a bare array.
+                // Envelope shape: `raw.agents.map` throws on a bare array.
                 await route2.fulfill({
                     status: 200,
                     contentType: "application/json",
@@ -424,7 +424,7 @@ for (const route of allRoutes) {
                 : page.locator(landmark.selector).first();
         await expect(gate).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // **D-1085 ② 要求的非空断言**：截图前先证明「主内容真的挂载了且占了版面」。
+        // **非空断言**：截图前先证明「主内容真的挂载了且占了版面」。
         // 只比 sha 相等是禁止的 —— 两次都拍白也能逐字节相同（今晚实证过）。
         // 一级（这里）证明非空，二级（两次独立运行 sha256 相同）才允许说「稳态」。
         const gateBox = await gate.boundingBox();

@@ -20,7 +20,7 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.dataInvalid;
 
 /**
- * task-1782: validated calendar inputs and projections, kept out of the orchestration service.
+ * Validated calendar inputs and projections, kept out of the orchestration service.
  *
  * <p>This helper owns only shape/value rules. Authorization, persistence and reminders stay in
  * {@link CalendarService}; no second source of calendar state is introduced here.</p>

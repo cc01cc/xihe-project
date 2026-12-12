@@ -6,15 +6,15 @@ import java.util.Set;
  * The <b>one</b> registry of
  * condition keys.
  *
- * <p>A condition key names the request-context field the condition reads (spec §2.4: workspace /
- * org unit / session are context, not a matching axis). Without this registry every key was free
+ * <p>A condition key names the request-context field the condition reads (workspace /
+ * org unit / session are context, not a matching axis). Without this registry every key is free
  * and an unknown key could be ignored — which is fail-<i>open</i>. The registry makes the set
  * closed: a key that is not listed here is {@code unregistered}, and the baseline gate denies the
  * carrying grant row instead of skipping the condition.</p>
  *
- * <p><b>MVP scope (this card).</b> The registry only lists fields the kernel can actually read from
+ * <p><b>Scope of this registry.</b> It only lists fields the kernel can actually read from
  * a request today: {@link #WORKSPACE} and {@link #SESSION}. Org-unit visibility is deliberately
- * <b>not</b> a condition key: spec §2.1/§2.2 keep the org tree in the visibility guard, and
+ * <b>not</b> a condition key: the org tree stays in the visibility guard, and
  * {@code in_subtree} is not part of the operator set. Registering a name here is a promise that
  * the evaluation path can answer it; a name with no reader would turn every condition on it into a
  * permanent deny.</p>

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import {
     createSessionWithPrincipal,
@@ -32,7 +32,7 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     });
     expect(response.ok()).toBe(true);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),
@@ -84,8 +84,8 @@ async function openChat(
     auth: Auth,
     sessionId = "",
 ): Promise<string> {
-    // BL-177 classification B: `/workspace` no longer lands on a composer that creates the Session
-    // implicitly. Since PLAN-0614 blank start it is the workspace home, and its "create chat" CTA
+    // `/workspace` does not land on a composer that creates the Session
+    // implicitly. It is the workspace home, and its "create chat" CTA
     // needs an Agent principal the blank-start account does not have — so clicking it leaves the
     // empty state up and the composer never appears (the reproduced 10s textarea timeout). Provision
     // the principal + Session explicitly, exactly like the real lane documents, and open its route.
@@ -128,7 +128,7 @@ async function openWorkspaceFromLanding(page: Page, auth: Auth): Promise<void> {
         auth.accessToken,
     );
     await page.goto("/workspace", { waitUntil: "load" });
-    // PLAN-0608 I6 / PLAN-0614: without a tab context the app shows the workspace picker.
+    // Without a tab context the app shows the workspace picker.
     const pickerItem = page.locator('[data-testid^="workspace-picker-item-"]').first();
     await pickerItem.waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS });
     await pickerItem.click();
@@ -287,16 +287,14 @@ test.describe("PLAN-247 Chat availability @host", () => {
         });
     }
 
-    // BL-177: the mock lane used to collect ZERO cases from this spec — `mode` defaults to `mock`
+    // the mock lane used to collect ZERO cases from this spec — `mode` defaults to `mock`
     // and no branch matched it ("No tests found"), so mock-full never covered this spec at all.
-    //
     // It cannot simply reuse the success-lane case (classification A, reproduced):
     //   * scripts/e2e-host.mjs seeds the mock lane with `profile.model = mock` — there is no
     //     fake-openai / fake-deepseek catalog, which is exactly what that case asserts;
     //   * and the blank-start UI creates a Session only through the agent-selection dialog, which needs
     //     an Agent *bound to the workspace*; a fresh account has none, so the empty-state CTA cannot
     //     reach a composer (that is also why the success-lane reproduction stopped at `textarea`).
-    //
     // What the mock lane *can* assert without weakening anything is the property this spec is named
     // for and the exact thing that regressed: from the blank-start landing, chat must stay reachable.
     if (mode === "mock") {
@@ -307,15 +305,15 @@ test.describe("PLAN-247 Chat availability @host", () => {
             const auth = await register(request, "mock-availability");
             await openWorkspaceFromLanding(page, auth);
 
-            // No Session yet: the workspace root is the read-only overview (task-1564 /
-            // D-1963). Its "new chat" CTA is `workspace-overview-open-sessions`; the older
+            // No Session yet: the workspace root is the read-only overview.
+            // Its "new chat" CTA is `workspace-overview-open-sessions`; the
             // `workspace-create-session` id only exists inside a /session route's empty state,
             // which a blank-start landing never renders. Assert the shipped surface, not the
             // retired one.
             await expect(page.getByTestId("workspace-overview-open-sessions")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
-            // task-1441 / task-1870: the old `sidebar-new-chat` id is gone, and the `...`
+            // The `sidebar-new-chat` id does not exist, and the `...`
             // menu only renders on a session surface (this blank-start landing is the
             // workspace root). The shipped affordances are the workspace-row "new session"
             // button and the sidebar's "new session in this workspace" button; both are
@@ -344,7 +342,7 @@ test.describe("PLAN-247 Chat availability @host", () => {
             request,
         }) => {
             test.setTimeout(TEST_TIMEOUT_MS);
-            // BL-148: the real lane has no fake-LLM fixture and no auto-created
+            // the real lane has no fake-LLM fixture and no auto-created
             // Session. Provision the Agent principal + Session explicitly, open
             // the Chat route and bind the runner-provided real connection. The
             // key stays in the node test process (ensureChatBinding).

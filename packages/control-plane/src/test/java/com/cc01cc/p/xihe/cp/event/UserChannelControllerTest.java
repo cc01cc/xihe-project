@@ -21,7 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1661: the user-events route is a user-level pipe. Authentication is Bearer-only, the tenant
+ * * The user-events route is a user-level pipe. Authentication is Bearer-only, the tenant
  * principal and the token subject must agree, and the explicit subscriber-limit refusal must survive
  * the controller boundary instead of becoming a generic failure.
  */

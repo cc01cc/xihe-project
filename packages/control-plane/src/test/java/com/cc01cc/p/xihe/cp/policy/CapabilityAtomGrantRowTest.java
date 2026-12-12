@@ -14,15 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-895: a capability-family atom in a <b>stored</b> {@code grants.permissions} row is inert.
+ * A capability-family atom in a <b>stored</b> {@code grants.permissions} row is inert.
  *
  * <p>The defect this pins: {@link GrantIntersectionEvaluator.PermissionAtom}'s constructor treats
  * every non-action name as {@code Unknown actionClass} and throws. Because a grant row is persisted
- * data written by several paths (the materializer, raw-SQL fixtures, legacy backfills), one
+ * data written by several paths (the materializer, raw-SQL fixtures, backfills), one
  * {@code cap:...} row turned <b>every</b> evaluation of that subject into a 500 — including the
  * {@code MANAGE_ROLES} gate on {@code GET /api/v1/presets}.</p>
  *
- * <p>The three cases below are the card's required readings, at the kernel level:</p>
+ * <p>The three cases below are the required readings, at the kernel level:</p>
  * <ol>
  *   <li>a cap-only row is skipped, not thrown on;</li>
  *   <li>the ALLOW/DENY verdicts are <b>identical</b> with and without the cap row — the cap never

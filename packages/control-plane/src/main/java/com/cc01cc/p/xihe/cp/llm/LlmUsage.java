@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.llm;
 
 /**
- * Provider-reported token usage, normalized across the three wire families (task-1201).
+ * Provider-reported token usage, normalized across the three wire families.
  *
  * <p>{@code null} means "the provider did not report this counter" and is deliberately distinct from
  * {@code 0}: a zero would poison cache-hit averages. The normalized names match the Agent's

@@ -1,5 +1,5 @@
 /**
- * mock 车道的"浏览器侧失败信号"收集器（PLAN-0660 T5.6 / BL-311 复核用）。
+ * mock 车道的"浏览器侧失败信号"收集器（复核用）。
  *
  * mock 车道里所有出网请求都被 `page.route` 桩住，因此**任何** console error、未捕获 pageerror
  * 或 `>= 400` 响应都由我们自己的夹具产生 —— 出现即说明夹具或产品路径有问题，不该被静默放过。
@@ -11,7 +11,7 @@
  * `Failed to load resource: the server responded with a status of 403 (Forbidden)`，
  * 不带 URL，单看 text 无法区分"预期的那条"和"别的地方坏了"。
  *
- * 为什么 `>=400` 条目还要带「为什么」（task-118 ②）：像「工作区详情 404」这类失败，
+ * 为什么 `>=400` 条目还要带「为什么」：像「工作区详情 404」这类失败，
  * 浏览器只给你 `404 (Not Found)`，真正的含义（这个 id 不在 `KNOWN_WORKSPACE_IDS`、spec 未自补桩）
  * 由夹具登记（`helpers/fixture-hints.ts`）。另外三条通道**合并成一次断言**，避免第一条红就把
  * 后面两条的信息吞掉。
@@ -37,7 +37,7 @@ export function collectPageFailures(page: Page): PageFailures {
     page.on("response", (response) => {
         if (response.status() < 400) return;
         const url = response.url();
-        // task-118 ②：`>=400` 条目必须带「为什么」。浏览器 console 那条文案是 Chrome 生成的
+        // `>=400` 条目必须带「为什么」。浏览器 console 那条文案是 Chrome 生成的
         // （`Failed to load resource: … 404 (Not Found)`，拿不到响应体），所以原因改由夹具在 fulfill
         // 之前登记（`helpers/fixture-hints.ts`），这里按同一 URL **同步**取回 —— 不读 `response.body()`，
         // 因为读 body 是异步的而门禁在 teardown 里同步断言，会造成「有时有说明、有时没有」的竞态。
@@ -49,7 +49,7 @@ export function collectPageFailures(page: Page): PageFailures {
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-/** 把路径里的具体 id 归一成 `:id`，让「同一条路由的多次失败」聚成一类（task-192 ③）。 */
+/**把路径里的具体 id 归一成 `:id`，让「同一条路由的多次失败」聚成一类。 */
 function normalizePath(pathname: string): string {
     return pathname.replace(UUID_RE, ":id").replace(/\/\d{2,}(?=\/|$)/g, "/:n");
 }
@@ -63,7 +63,7 @@ export interface FailureReport {
     /** 按 `host + 归一路径` 归类，含状态码集合与计数。 */
     groups: Array<{ key: string; count: number; statuses: string[]; sample: string }>;
     /**
-     * `task-220` ①：命中「Vite 依赖预打包陈旧」的条目。
+     * 命中「Vite 依赖预打包陈旧」的条目。
      *
      * <p>这些条目**仍然是失败**（不从 unexpected 里剔除）：`504 (Outdated Optimize Dep)` 会让动态
      * import 直接失败、页面半初始化，此时业务断言的红与产品无关。单独列出来的用途是**归因**，
@@ -75,7 +75,7 @@ export interface FailureReport {
 }
 
 /**
- * 失败信号分诊（task-192 ③）。
+ * 失败信号分诊。
  *
  * <p>为什么需要：门禁只有「有失败」没有「哪一类」时，红点读不出结论 —— 三条 A→B 红点全被重复的
  * `404 /api/v1/__ab_instrument_probe` 与 `502 /api/v1/mcp` 盖住，看不出「A 头断言到底怎样」。
@@ -129,7 +129,7 @@ export function classifyFailures(failures: PageFailures, allow: RegExp[] = []): 
         unexpected.pageErrors.length +
         unexpected.consoleErrors.length +
         unexpected.failedResponses.length;
-    // task-220 ①：环境类红单独归因（不移出 unexpected，只让读数分得清）。
+    // 环境类红单独归因（不移出 unexpected，只让读数分得清）。
     const staleDeps = pickStaleDepsFailures([
         ...unexpected.failedResponses,
         ...unexpected.consoleErrors,
@@ -166,12 +166,12 @@ export function expectNoPageFailures(failures: PageFailures, allow: RegExp[] = [
         unexpected.consoleErrors.length +
         unexpected.failedResponses.length;
     if (count === 0) return;
-    // task-118 ②：**一次断言、三种通道全列**。修前是三条独立 `expect`，第一条失败就 throw
-    // ⇒ 后面的通道在输出里**一行都不出现**（`task-75` 实测：23 条红里 `no unexpected >=400
+    // **一次断言、三种通道全列**。若写成三条独立 `expect`，第一条失败就 throw
+    // ⇒ 后面的通道在输出里**一行都不出现**（实测：23 条红里 `no unexpected >=400
     // responses` 从未被打印过，而那些失败的真正原因是 404 响应）。合并的验收标准是
     // 「**合并不减少输出**」：这条断言失败时，console 原文、pageerror 原文、
     // `status/url/夹具原因` 三者会一起出现在 diff 里。allow 的逐条过滤语义不变。
-    // task-192 ③：消息里直接带**归类清单**（host+归一路径 × 计数 + 跳过的条数），
+    // 消息里直接带**归类清单**（host+归一路径 × 计数 + 跳过的条数），
     // 否则读报告的人只能看到「有 N 条失败」，看不出哪一类是基础设施噪声、哪一类是断言要看的。
     expect(
         unexpected,

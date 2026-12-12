@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-1708: the subscription management face must cross the Boot 4 Jackson-3 converter.
+ * * The subscription management face must cross the Boot 4 Jackson-3 converter.
  *
  * <p>The request records deliberately carry plain maps, not Jackson-2 nodes. This test asserts the
  * values reach the service as the CP's Jackson-2 tree and the response is the contract row, not a

@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
-/** task-1856: audit actions specific to calendar identity and break-glass reads. */
+/** Audit actions specific to calendar identity and break-glass reads. */
 @Service
 public class CalendarAudit {
 

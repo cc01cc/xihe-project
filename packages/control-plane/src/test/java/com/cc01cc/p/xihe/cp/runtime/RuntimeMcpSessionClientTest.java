@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0366 T1.1：Runtime `mcp/servers` 读通道的传输契约（无需 Docker）。
+ * * Runtime `mcp/servers` 读通道的传输契约（无需 Docker）。
  */
 class RuntimeMcpSessionClientTest {
 

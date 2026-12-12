@@ -21,9 +21,9 @@ import java.util.UUID;
 /**
  * Issues, lists and revokes <b>session-level temporary capability tokens</b>.
  *
- * <p>R2 of DSD-1500 removed {@code exec} from the agent defaults, so a running conversation has no
+ * <p>The agent defaults carry no {@code exec}, so a running conversation has no
  * execution path unless a human hands it one for a bounded time. This service is that hand: a row in
- * {@code session_temporary_grants} (V180) names one session, one agent principal, the atoms it
+ * {@code session_temporary_grants} names one session, one agent principal, the atoms it
  * covers and an expiry; {@link GrantAuthorizationService} reads the live rows on every decision and
  * lets them replace the per-level holding test for exactly those pairs.</p>
  *
@@ -151,7 +151,7 @@ public class SessionTemporaryGrantService {
     }
 
     /**
-     * Revokes one token of this session. Returns the row as it was just before revocation (for the
+     * Revokes one token of this session. Returns the row as it stood just before revocation (for the
      * response body). Absent, already revoked, expired and another session's id all report the same
      * 404 — a revocation must not become an existence oracle.
      */
@@ -217,7 +217,7 @@ public class SessionTemporaryGrantService {
      *
      * <p>Two {@code fs:} declaration keys are compared as prefixes inside the same root
      * ({@code fs:<ws>} covers {@code fs:<ws>/src}); a declaration key on one side only is never
-     * compared as a string (501 §10.4 ⑦, the same refusal {@link ResourceIdentity} makes). Anything
+     * compared as a string (the same refusal {@link ResourceIdentity} makes). Anything
      * else is the wildcard or an exact value — a partial glob is <b>not</b> treated as a prefix, so an
      * unusual pattern cannot silently widen the token.</p>
      */

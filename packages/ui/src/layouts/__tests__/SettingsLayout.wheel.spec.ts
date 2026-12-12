@@ -1,7 +1,7 @@
 /**
- * task-1451：设置页的滚动所有权属于文档，左栏与内容列都不再各自截获滚轮。
+ * 设置页的滚动所有权属于文档，左栏与内容列都不各自截获滚轮。
  *
- * <p>task-1405 C5 的「左栏转发给内容列」已随内容列滚动容器一起退场。本文件保留在
+ * <p>没有「左栏转发给内容列」：内容列不拥有滚动容器。本文件保留在
  * 同一路径，防止有人用 `overflow-y-auto` + wheel handler 把第二套滚动模型装回来。</p>
  */
 import { describe, expect, it, vi } from "vitest";
@@ -55,7 +55,7 @@ function makeScrollable(main: HTMLElement) {
     main.scrollTop = 0;
 }
 
-describe("SettingsLayout · 滚轮作用域（task-1405 C5）", () => {
+describe("SettingsLayout · 滚轮作用域", () => {
     it("滚轮在左侧导航上时不被布局截获，也不会改写内容列 scrollTop", () => {
         const wrapper = mountLayout();
         const main = wrapper.get<HTMLElement>("main#main-content").element;

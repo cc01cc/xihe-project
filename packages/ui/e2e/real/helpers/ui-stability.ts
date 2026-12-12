@@ -1,43 +1,35 @@
 import { expect, type Page, type Request } from "@playwright/test";
 
 /**
- * PLAN-0586 helpers for the ui-health guard.
+ * Helpers for the ui-health guard.
  *
  * Background (review round-1 #2 / round-2 P1): the previous fixed 1.5 s wait after
  * `goto(... load)` was a *delayed pageerror observation window*, not a rendering wait.
  * Replacing it with `waitForLoadState("load")` was a no-op; and attaching request
  * listeners after `goto` meant already in-flight requests never entered the pending set
  * (the quiescence poll returned 0 on the first tick). The tracker therefore must be
- * created BEFORE navigation:
- *
- *   const tracker = startRequestTracker(page);
- *   try {
- *       await page.goto(...);
- *       await tracker.waitForQuiescence();
- *       await waitForPageErrorWindow(page);
- *   } finally {
- *       tracker.dispose();
- *   }
+ * created BEFORE navigation: start it, call `goto`, `waitForQuiescence()`,
+ * `waitForPageErrorWindow()`, and dispose it in a `finally`.
  *
  * `waitForPageErrorWindow` stays a bounded `page.waitForEvent("pageerror")` observation
  * window (not a fixed sleep): a delayed error resolves it immediately and is still
  * asserted by `expect(pageErrors).toHaveLength(0)`.
  *
  * The window guarantee is proven by the negative probe in
- * `e2e/real/helpers/probes/plan0586-pageerror-probe.spec.ts` (copied into testDir only
- * while running; see the probe header for the exact commands).
+ * the pageerror probe under `e2e/real/helpers/probes/` (copied into testDir only
+ * when run; see the probe header for the exact commands).
  */
 
 /**
  * SSE / long-lived streams keep a connection open and must not block quiescence.
  *
- * task-857: `\/(events|sse)(\?|$)` can never match `/api/v1/user-events` (the segment is
+ * `\/(events|sse)(\?|$)` can never match `/api/v1/user-events` (the segment is
  * `-events`, not `/events`), and the user channel is opened with `fetch` rather than
  * `EventSource` (`src/features/workspace/chat/useUserChannelSSE.ts:110-111`), so Playwright
  * reports `resourceType=fetch` and the `eventsource` branch does not catch it either. The
  * long poll therefore stayed in the pending set and `waitForQuiescence` timed out on an idle
  * page. Listed explicitly, per endpoint, so an ordinary request still has to drain.
- * Regression guard: `e2e/real/helpers/probes/task857-quiescence-probe.spec.ts`.
+ * Regression guard: the quiescence probe under `e2e/real/helpers/probes/`.
  */
 const LONG_LIVED_URL = /\/(events|sse)(\?|$)|\/user-events(\?|$)|heartbeat|stream|long-poll/i;
 
@@ -81,7 +73,7 @@ export function startRequestTracker(page: Page): RequestTracker {
                     })
                     .toBe(0);
             } catch (error) {
-                // task-801: a bare "pending=3" made the flaky ui-health failure
+                // a bare "pending=3" made the flaky ui-health failure
                 // unattributable. Name every still-open request (method + URL +
                 // resource type) so the next red run identifies the endpoint.
                 const pendingRequests = [...pending]

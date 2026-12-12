@@ -65,7 +65,7 @@ const isMobile = ref(mobileMediaQuery?.matches ?? false);
  */
 const auth = useAuthStore();
 /**
- * task-1823/task-2198：移动抽屉与桌面工作台导航各自保存展开状态；全局 rail
+ * 移动抽屉与桌面工作台导航各自保存展开状态；全局 rail
  * 折叠不再改变工作台 `navOpen`。
  */
 const mobileNavOpen = ref(false);
@@ -76,7 +76,7 @@ watch(
     () => void globalLayout.reload(),
 );
 const { navOpen, navWidth, effectiveNavWidth, navYielded } = workspaceLayout;
-// S5-W2: the workbench publishes its squeeze demand here (single geometry owner).
+// The workbench publishes its squeeze demand here (single geometry owner).
 provide(WORKSPACE_LAYOUT_KEY, workspaceLayout);
 const route = useRoute();
 const router = useRouter();
@@ -119,7 +119,7 @@ const {
 } = usePendingApprovals({ agentStore, auth, route, sessionStore });
 
 /**
- * PLAN-0753 T3: the navigation panel's resize handle id. reka derives the
+ * The navigation panel's resize handle id. reka derives the
  * `data-panel-resize-handle-id` attribute from it, and the bridge locates the
  * handle by the same value in its capture-phase keyboard router.
  */
@@ -136,7 +136,7 @@ const navPanelCollapsed = computed(() => !navOpen.value || navYielded.value);
  * Outer-shell splitter 一律用百分比交给 reka，持久化仍是像素。
  *
  * px 组只要首次注册时量不到 group width，reka 的 layout 就会永久停在 `[]`；
- * layout 为空时 `defaultSize` 会被直接当成 `flex-grow`。导航面板因此曾以
+ * layout 为空时 `defaultSize` 会被直接当成 `flex-grow`。导航面板会以
  * 336:1 吃掉整行，资源页主栏只剩约 5px。百分比组不依赖首次测量，layout
  * 首轮必然初始化；像素宽只在 `useSplitterPanelBridge` 的 `sizeUnit` 换算里出现。
  *
@@ -204,12 +204,12 @@ const navPanelEl = ref<SplitterPanelExposed | null>(null);
 const navSplitter = useNavSplitterPolicy({ navOpen, isMobile });
 
 /**
- * PLAN-0753 T3 —— 导航面板（splitter panel #1）的桥接层。
+ * 导航面板（splitter panel #1）的桥接层。
  *
  * reka 拥有 flex 几何与指针拖拽，桥接把**我们自己的**不变量叠在上面（见
  * `useSplitterPanelBridge` 头注释）：存储宽度只经 release(`getSize()` 真值) /
  * 键盘 / 双击三条路写入；`@resize` 只喂宽度气泡；视口夹取只走 display resize
- * （ruling ③）；collapse/expand 由 `navOpen`/`navYielded` 驱动且永不 commit。
+ * collapse/expand 由 `navOpen`/`navYielded` 驱动且永不 commit。
  * panel #1 的像素宽 = 固定 56px icon rail + 导航面板存储宽（R-D：收起后 rail 仍在）。
  */
 const navBridge = useSplitterPanelBridge({
@@ -347,7 +347,7 @@ watch(
     },
 );
 
-// PLAN-0582 V10: layout is user-scoped state. Dropping it here (instead of in
+// Layout is user-scoped state. Dropping it here (instead of in
 // the auth store) keeps the single writer in the layout layer while still
 // covering logout and cross-tab logout broadcasts.
 watch(
@@ -360,9 +360,9 @@ watch(
 );
 
 /**
- * task-601：工作区上下文一变为空（进入 ws-less / 登出）就停表 + 取消在途；再拿到上下文时重起。
+ * 工作区上下文一变为空（进入 ws-less / 登出）就停表 + 取消在途；再拿到上下文时重起。
  *
- * <p>task-158：这里原本是**两个** watcher —— 一个只跟 `currentWorkspaceId` 管轮询表（内部
+ * <p>这里只能是**一个**合并 watcher：拆成两个时——一个只跟 `currentWorkspaceId` 管轮询表（内部
  * `startPendingPolling()` 会立刻首拉），另一个跟 `[user.id, currentWorkspaceId]` 做
  * `reset()` + 首拉。登录/hydration 那一拍两个依赖同时变化 ⇒ 两边都动作：前者先发出
  * `GET /approvals/pending`，后者立刻 `agentStore.reset()` 把它 abort 掉再发一条（真栈实测
@@ -385,7 +385,7 @@ watch(
 );
 
 /**
- * PLAN-0660 T5.6 —— user-channel（`GET /api/v1/user-events`）的**唯一生产挂载点**。
+ * user-channel（`GET /api/v1/user-events`）的**唯一生产挂载点**。
  *
  * 为什么选 AppLayout，而不是 App/tab/面板：
  * - 频道是**用户级**的（`spec/session/user-channel.md` §4：只按 Bearer 认证、无 workspace 上下文），
@@ -408,18 +408,18 @@ const userChannel = useUserChannelSse({
     onNotified: (sessionId, participantId) => {
         participantsStore.onUserChannelHint(sessionId, participantId);
     },
-    // PLAN-0660 T5.18/T5.19：`user_question` 帧只带 `{questionId,sessionId,state}`，**没有正文**
+    // `user_question` 帧只带 `{questionId,sessionId,state}`，**没有正文**
     // （§4 的 hint 语义），所以这里不做任何本地改写，只把用户级投影标脏 —— store 内部 300ms 合并、
     // 到点整体重拉，重复帧因此不会追加出重复条目。
     onQuestion: (questionId, sessionId, state) => {
         userQuestionsStore.onUserChannelHint(questionId, sessionId, state);
     },
-    // D-2005：`security_notice_created` 只带 notificationId，表示 durable security notice 新建了
+    // `security_notice_created` 只带 notificationId，表示 durable security notice 新建了
     // 一行。正文与已读状态仍以认证主体收件箱为唯一事实源，这里只标脏、由读模型合并重拉。
     onSecurityNotice: (notificationId) => {
         securityNotices.onUserChannelHint(notificationId);
     },
-    // T5.18 的另一半：通道**不 replay**，断线期间的事件不补发，所以每次握手成功（含重连）都要重拉
+    // 通道**不 replay**，断线期间的事件不补发，所以每次握手成功（含重连）都要重拉
     // 投影。首连也走这里，因此挂载时不必再单独拉一次（通道连不上时徽标本就不该谎报旧状态）。
     onConnected: () => {
         clearSseSubscriberLimit("USER_CHANNEL_FULL", "user-channel");
@@ -428,7 +428,7 @@ const userChannel = useUserChannelSse({
         // 正好漏掉断线期间新建的通知。首连同走这条路径，所以挂载时不必再单独拉一次。
         void securityNotices.reload();
     },
-    // BL-335：撞上 `429 USER_CHANNEL_FULL` 时通道自己停掉重连（上限是持续态），这里只负责
+    // 撞上 `429 USER_CHANNEL_FULL` 时通道自己停掉重连（上限是持续态），这里只负责
     // 把"该页数据已停止刷新"的指引交给壳级横幅。
     onSubscriberLimit: (code) => {
         reportSseSubscriberLimit(code, "user-channel");
@@ -479,9 +479,9 @@ onMounted(() => {
         }
     }
     void auth.hydrateWorkspace();
-    // PLAN-0660 T5.6：已登录才开流（未登录的壳不该对着空 token 起一轮退避重连）。
+    // 已登录才开流（未登录的壳不该对着空 token 起一轮退避重连）。
     if (auth.isAuthenticated) userChannel.start();
-    // task-159（G2 残余，DSD-1516）：`isAuthenticated` 只看 token（`stores/auth.ts:61`），所以
+    // `isAuthenticated` 只看 token（`stores/auth.ts:61`），所以
     // 「token 已在、`/auth/me` 未回、user 还是 null」这一拍里，无条件首拉发出的那条
     // `GET /approvals/pending` 必然在 user 到位那一拍被上面合并 watcher 的 `agentStore.reset()`
     // abort 掉再重发（真栈实测 t=251 / t=255 两条，间隔 4ms）。身份未知时**只等不拉**：
@@ -492,15 +492,15 @@ onMounted(() => {
 onUnmounted(() => {
     splitterObserver?.disconnect();
     splitterObserver = null;
-    // PLAN-0660 T5.6：成对卸载 —— leader 释放后 follower 可接管，dispose 会 abort 在途 fetch
+    // 成对卸载 —— leader 释放后 follower 可接管，dispose 会 abort 在途 fetch
     // 并清掉退避定时器，不留重连循环。
     userChannel.dispose();
-    // PLAN-0660 T5.19：成对作废投影 —— 清合并窗 + 让在途响应失效 + 复位成「未加载」。
+    // 成对作废投影 —— 清合并窗 + 让在途响应失效 + 复位成「未加载」。
     // 只清 timer 不够：store 是进程级单例，快速换账号时旧请求回来会写进新账号的列表。
     userQuestionsStore.dispose();
     // 同一个用户级读模型：安全通知的合并窗与在途响应也必须随壳一起作废。
     securityNotices.dispose();
-    // BL-335：壳卸载（登出/切账号）时清掉订阅上限状态，避免下一个人看到上一个会话的横幅。
+    // 壳卸载（登出/切账号）时清掉订阅上限状态，避免下一个人看到上一个会话的横幅。
     clearSseSubscriberLimit(undefined, "user-channel");
     stopPendingPolling();
     if (mobileMediaQuery) {
@@ -514,16 +514,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <!-- PLAN-0762 T2.2：根容器不再拥有 100vh —— 高度由全局层（App.vue 的 h-screen + ModuleStage）传递，
+    <!-- 根容器不拥有 100vh —— 高度由全局层（App.vue 的 h-screen + ModuleStage）传递，
          否则 56px 全局条 + 100vh 模块会横向溢出。 -->
     <div class="flex h-full min-h-0 overflow-hidden bg-background text-foreground">
         <!--
-            PLAN-0753 T3 —— 壳的几何交给 reka SplitterGroup：panel #1 是导航
+            壳的几何交给 reka SplitterGroup：panel #1 是导航
             （aside 从 fixed 变 static flex 子项，宽度由 reka 的 flex-grow 驱动），
-            handle 是相邻 flex 项（`-ml-1` 抵消自身 4px ⇒ 主列起始位与旧的
-            fixed+margin 逐像素一致），panel #2 包 main。
+            handle 是相邻 flex 项（`-ml-1` 抵消自身 4px ⇒ 主列起始位不变），
+            panel #2 包 main。
             同一个 group 常驻是为了让 `<main>`（含唯一 router-view）跨断点不换实例
-            （BL-344）；移动端不渲染导航 panel，抽屉改为 Teleport 到 body 的
+            移动端不渲染导航 panel，抽屉改为 Teleport 到 body 的
             `position: fixed` 浮层 ⇒ 不参与 split、也不产生挤压。
         -->
         <SplitterGroup
@@ -560,9 +560,9 @@ onUnmounted(() => {
                 testid/aria 走 fallthrough attrs（reka 的 handle 自己不渲染它们；
                 不 fork SplitterResizeHandle）。aria-valuenow/min/max 是**首帧初值**（像素）：
                 group 测量到几何后，reka 的 useWindowSplitterPanelGroupBehavior 会用 0–100
-                百分比 remove/set 这三个属性（同标度自洽，dev-3 裁定 ③）。
+                百分比 remove/set 这三个属性（同标度自洽）。
 
-                PLAN-0762 M4 (T4.1)：⋮ 抓手的视觉在 SashGrip 里，`z-10` 只为让 24px 圆浮在
+                ⋮ 抓手的视觉在 SashGrip 里，`z-10` 只为让 24px 圆浮在
                 两侧 panel 之上；热区仍是 `w-1`（4px），reka 自己的 `hitAreaMargins` 是另一层，
                 改宽度会同时改"拖不动"的边界，禁止。
             -->
@@ -597,7 +597,7 @@ onUnmounted(() => {
                             : 'flex flex-col overflow-x-hidden overflow-y-auto'
                     "
                 >
-                    <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
+                    <!-- SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
                     <AppShellNotices
                         :user-channel-limit-active="userChannelLimitActive"
                         :sse-notice-state="sseNoticeState"
@@ -616,19 +616,19 @@ onUnmounted(() => {
                         :session-id="workspaceTabBarSessionId"
                     />
                     <!--
-                BL-344 残留（根治）：这里**只能有一个 `<router-view>`**。
-                历史上是 `v-if` 分支里一个 + `v-else` 一个 —— 两个不同的 outlet 实例，
+                这里**只能有一个 `<router-view>`**。
+                `v-if` 分支一个 + `v-else` 一个 = 两个不同的 outlet 实例，
                 当视口跨断点切换（`workspaceTabBarVisible` 随 `isMobile` 翻转）时，被路由的页面
                 会**整体卸载重挂**（`e2e` 观测：被观察容器内 `mutations=0`、输入被清空，
-                因为旧节点是连根移除的）。用户可见后果：正在填的表单草稿丢失。
+                因为节点是连根移除的）。用户可见后果：正在填的表单草稿丢失。
                 现在统一为一个 outlet，只切换外层容器是否参与布局：
                 - 有页签栏（桌面 /workspace）：flex 列，页面拿到页签栏以下的剩余高度；
                 - 无页签栏（移动）：`contents`（display:contents）让子节点等价于 `main` 的直接子节点，
-                  布局与旧的 `v-else` 分支逐像素一致，但**不换实例**。
+                  布局与移动端原布局逐像素一致，但**不换实例**。
             -->
-                    <!-- 单一 router-view：断点切换不得换实例（否则路由页面整体重挂、草稿丢失；见 BL-344）。 -->
+                    <!-- 单一 router-view：断点切换不得换实例（否则路由页面整体重挂、草稿丢失）。 -->
                     <!--
-                        task-1890：两种断点下这里都是**真实 flex 盒子**。移动端曾用
+                        两种断点下这里都是**真实 flex 盒子**。移动端不用
                         `display:contents` 让子节点直插 `main`，于是 `flex-1`/`min-h-0` 在移动端
                         全部失效、会话页 `h-full` 解析不到确定高度 ⇒ ChatPanel 变成内容高，
                         composer 被消息列表顶到视口外（真实栈 390×844：composer

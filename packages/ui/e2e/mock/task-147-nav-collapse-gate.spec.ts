@@ -1,5 +1,5 @@
 /**
- * task-147（P0）：**collapse()/expand() 与 resizeToWidth() 同口径 gate `layoutReady`** 的回归判据
+ * **collapse()/expand() 与 resizeToWidth() 同口径 gate `layoutReady`** 的回归判据
  * （mock lane，L0 单 spec）。
  *
  * ── 被测机制（崩栈）────────────────────────────────────────────────────────────────
@@ -11,7 +11,7 @@
  * `panelDataHelper` 的 `panelSize` 就是 `layout[panelIndex]`（`SplitterGroup.js:494`）；
  * layout 尚未初始化时它是 `undefined` ⇒ 断言必抛。reka 不提供 `isLayoutReady`，只提供
  * 「它自己报过一次尺寸」这个信号，所以桥接层把「就绪」定义成「首帧 @resize 已到」，
- * 三条命令式入口（resize / collapse / expand）共用它（task-51 只 gate 了宽度）。
+ * 三条命令式入口（resize / collapse / expand）共用它。
  *
  * ── 触发链是几何派生的，所以阈值是 5px 的差 ────────────────────────────────────────
  *   nav 面板 = RAIL(56) + navWidth(280) = 336，手柄 4px，**pinned** dock 360
@@ -33,7 +33,7 @@
  * ── 跑法 ──────────────────────────────────────────────────────────────────────────
  * 自带 webServer（lane 端口自选，别落在共享 stack 段）：
  *   $env:XIHE_UI_PORT='12784'; pnpm exec playwright test --config e2e/playwright.config.ts \
- *     e2e/mock/task-147-nav-collapse-gate.spec.ts --reporter=line
+ * <this spec file> --reporter=line
  * 复用已起的 dev server（多次复跑更快，也避开 vite 首次预打包的 504）：
  *   $env:XIHE_E2E_EXTERNAL_SERVER='1'; ... 同上
  */
@@ -62,8 +62,8 @@ interface Reading {
 }
 
 /**
- * 种子：**pinned 且真渲染**的右栏。task-162 后 `deriveDockMode` 与 `dockModeManual` 已删
- * （D-1754 ④：右栏恒为正常列），pinned 恒成立 —— <1800 也无需任何"手选"就能保持
+ * 种子：**pinned 且真渲染**的右栏。`deriveDockMode` 与 `dockModeManual` 不存在
+ * （右栏恒为正常列），pinned 恒成立 —— <1800 也无需任何"手选"就能保持
  * pinned（正是本复现场景；seedLayout 只写现行持久面键）。
  */
 async function seedLayout(page: Page): Promise<void> {

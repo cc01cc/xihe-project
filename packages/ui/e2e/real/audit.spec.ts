@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
@@ -54,7 +54,7 @@ async function register(request: APIRequestContext): Promise<Auth> {
     });
     expect(response.status(), await response.text()).toBe(201);
     const body = await response.json();
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     return {
         accessToken: body.accessToken,
         workspaceId: await ensureWorkspace(request, body.accessToken),
@@ -84,7 +84,7 @@ async function findSessionId(request: APIRequestContext, auth: Auth): Promise<st
     return body.sessions?.[0]?.id ?? "";
 }
 
-/** PLAN-0466: the session's chat run must surface as a `chat_run` audit entry. */
+/** the session's chat run must surface as a `chat_run` audit entry. */
 async function findChatRunEntry(
     request: APIRequestContext,
     auth: Auth,
@@ -222,7 +222,7 @@ test("@host PLAN-0466 Audit read view serves the four-domain entry stream", asyn
             response.status() === 200
         );
     });
-    // BL-547（task-175）：类型筛选是 reka Select（触发器为 button），selectOption 不适用 ——
+    // 类型筛选是 reka Select（触发器为 button），selectOption 不适用 ——
     // 点触发器 → 点选项（选项文本 = 本地化的类型标签，中英两套都接受）。
     await chooseRekaOption(page, page.getByTestId("settings-audit-type"), /对话运行|Chat run/);
     await filterResponse;
@@ -349,7 +349,7 @@ test("@host PLAN-0466 AuditView paginates and surfaces a list error", async ({ p
         }),
         chooseRekaOption(page, page.getByTestId("settings-audit-status"), /^失败$|^Failed$/),
     ]);
-    // task-769：错误面改为 SettingsErrorSurface（AuditView.vue:354-358 传 :cause；
+    // 错误面改为 SettingsErrorSurface（AuditView.vue:354-358 传 :cause；
     // SettingsErrorSurface.vue:113 data-testid="settings-error-panel"），不再渲染旧英文句。
     await expect(page.getByTestId("settings-error-panel")).toBeVisible();
     await expect(page.getByTestId("settings-audit-no-selection")).toBeVisible();

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { CP_URL } from "./journey";
 import { seedUserGrantPermissions, standardWorkspaceUserPermissions } from "./user-grants";
@@ -11,7 +11,7 @@ import { LONG_TIMEOUT_MS } from "../../timeouts";
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
- * BL-547（task-175）：reka Select 的选项只以可见文本渲染（reka SelectItem 不出
+ * reka Select 的选项只以可见文本渲染（reka SelectItem 不出
  * data-value），按 principalId 选不了项。从页面 localStorage 取 token，经列表端点
  * 反查 principal 名，供 chooseRekaOption 按 "agent.name · templateName" 文本匹配。
  */
@@ -75,7 +75,7 @@ type PrincipalOptions = {
     actions?: ToolAction[];
     systemPrompt?: string;
     /**
-     * PLAN-0623：模型意图。**可选** —— 不传时请求体与改动前完全一致（既有 24 个调用点
+     * 模型意图。**可选** —— 不传时不带这两个键（既有调用点
      * 行为不变）。参与者视图的 `defaultModelProvider/Name` 直接取自 principal，所以需要
      * "AGENT 行有模型段"的场景必须显式给值；不给值时 UI 会（正确地）不渲染模型段。
      */
@@ -86,17 +86,17 @@ type SessionOptions = {
     principalId: string;
     title: string;
     /**
-     * task-174：显式钉定建会话用的 provider 连接与模型身份（PLAN-0438：模型身份 =
+     * 显式钉定建会话用的 provider 连接与模型身份（模型身份 =
      * connectionId + modelId，SessionService.bindApiTemplate:505 对显式连接强制
-     * requireModel ⇒ modelName 必须同批给）。G2 创建门把「多条 READY 候选」显式化为
+     * requireModel ⇒ modelName 必须同批给）。创建门把「多条 READY 候选」显式化为
      * 400 PROVIDER_CONNECTION_AMBIGUOUS 并提示 pass providerConnectionId explicitly；
-     * 三个字段均可选透传，不传 = 逐字节旧行为（隐式解析）。
+     * 三个字段均可选透传，不传 = 隐式解析。
      */
     providerConnectionId?: string;
     modelProvider?: string;
     modelName?: string;
     /**
-     * PLAN-0601 显式绑定（可选）：POST /api/v1/sessions 的 binding 字段，满足
+     * 显式绑定（可选）：POST /api/v1/sessions 的 binding 字段，满足
      * `ApiRequestTemplateService.admissionSnapshot` —— 不传则**裸会话**，agent dispatch 会
      * 409 `API_TYPE_REBIND_REQUIRED`。字段名即 wire 名（providerConnectionId/modelProvider/modelName/
      * contextTemplateLayer/Id/Version）。
@@ -114,8 +114,8 @@ type SessionOptions = {
 const DEFAULT_SYSTEM_PROMPT = "Use only the Workspace tools provided by CP.";
 
 /**
- * task-824 / V179（DSD-1500 R2/R3）：`exec` 已从 AGENT_USER（默认实例角色）与 WS_EDITOR（默认工作区
- * 角色）退役，只剩显式的 WS_RUNNER 携带。principal 的有效权限 = 角色基线 ∩ workspace cap，所以
+ * `exec` 不在 AGENT_USER（默认实例角色）与 WS_EDITOR（默认工作区
+ * 角色）里，只剩显式的 WS_RUNNER 携带。principal 的有效权限 = 角色基线 ∩ workspace cap，所以
  * `exec@*` 的 cap 超过一个只绑了 AGENT_USER 的 principal，`setWorkspaceCap` 会 403
  * `AGENT_PERMISSION_SCOPE_EXCEEDED`（principal-exceeding=[exec@*]）。
  *
@@ -148,9 +148,9 @@ function seedPrincipalManagementGrant(
     workspaceId: string,
     actions: ToolAction[],
 ): void {
-    // V64/V65: one direct grant row per subject — merge into the existing row
+    // One direct grant row per subject — merge into the existing row
     // (the journey user may already carry a spec-seeded direct grant).
-    // task-824: WS_RUNNER 同时携带 USE_WORKSPACE_RUNTIME；实例绑定的 subset 守卫只认 caller 在
+    // WS_RUNNER 同时携带 USE_WORKSPACE_RUNTIME；实例绑定的 subset 守卫只认 caller 在
     // **instance** 作用域的持有量，而普通账号的该 atom 只在 workspace 作用域（WS_OWNER/WS_EDITOR）。
     seedUserGrantPermissions(userId, [
         ...standardWorkspaceUserPermissions(workspaceId),
@@ -162,10 +162,10 @@ function seedPrincipalManagementGrant(
 }
 
 /**
- * PLAN-0608 C′: session creation now has TWO surfaces —
- * `POST /api/v1/sessions` (legacy header-only) and
+ * Session creation has TWO surfaces —
+ * `POST /api/v1/sessions` (header-only form) and
  * `POST /api/v1/workspaces/{workspaceId}/sessions` (path form, what the UI sends).
- * Matching only the legacy path made every `waitForResponse`/`waitForRequest`
+ * Matching only the header-only path makes every `waitForResponse`/`waitForRequest`
  * around a UI-created session hang until timeout, so all e2e matchers go through
  * this single predicate instead of `url().endsWith("/api/v1/sessions")`.
  */
@@ -193,7 +193,7 @@ export async function selectChatRecipient(page: Page, displayName: string): Prom
     });
 }
 /**
- * task-158：为「当前 token 的消费用户」补齐一条 USER 层的默认 fake 连接。
+ * 为「当前 token 的消费用户」补齐一条 USER 层的默认 fake 连接。
  *
  * 为什么需要（实测机制，不是猜）：mock 车道 runner 只写 **instance 层** profile
  * `{providerId: openai, connectionKey: default, model: mock}`（`scripts/e2e-host.mjs`
@@ -201,7 +201,7 @@ export async function selectChatRecipient(page: Page, displayName: string): Prom
  * `profileScope ∈ {user, instance}` 一律要求 **消费用户自己** 有一条
  * `OWNER_USER + userId + providerId + connectionKey` 且 READY 的连接
  * （`ConfigService.java:1204-1217`）。spec 里新注册的用户天然没有连接 ⇒ 建会话
- * 409 `LLM_PROFILE_CONFLICT`（证据：task-158 诊断，建连接前后同一调用 409→201）。
+ * 409 `LLM_PROFILE_CONFLICT`。
  *
  * 幂等：已有同 providerId+connectionKey 的 READY 连接时直接复用；否则 verify 到 READY。
  */
@@ -215,7 +215,7 @@ export async function ensureUserDefaultFakeConnection(
     };
     if (auth.workspaceId) headers["X-Workspace-Id"] = auth.workspaceId;
     const rows = await listUserConnections(request, auth);
-    // task-770：已有任意 READY USER 连接时不再补 default。否则 spec 自建
+    // 已有任意 READY USER 连接时不再补 default。否则 spec 自建
     // `connectionKey=r6-…` 后本 helper 再补一条，会把用户变成 2 条候选，
     // createSession 被 CP 以 PROVIDER_CONNECTION_AMBIGUOUS 拒绝（报告 §2.1 G）。
     const ready = rows.filter(isUsableConnection);
@@ -277,10 +277,10 @@ export async function provisionWorkspaceAgentPrincipal(
         // D21: WORKSPACE-scope principal creation requires an explicit workspace context.
         "X-Workspace-Id": auth.workspaceId,
     };
-    // PLAN-0614: fail fast when the caller forgot `ensureWorkspace()`. Passing a null workspace
+    // Fail fast when the caller forgot `ensureWorkspace()`. Passing a null workspace
     // would seed a grant row with `resource = null`, and the real failure would surface much later
     // (workspace-scoped 404/403 deep inside the agent flow) instead of here.
-    // PLAN-0661: CP 对不合法主体名回答 400 INVALID_NAME_FORMAT；夹具名先在本层 fail-fast，
+    // CP 对不合法主体名回答 400 INVALID_NAME_FORMAT；夹具名先在本层 fail-fast，
     // 免得错误在 agent 流程深处才冒出来（新夹具名一律用 agentName() 生成）。
     if (!AGENT_NAME_PATTERN.test(name)) {
         throw new Error(
@@ -292,7 +292,7 @@ export async function provisionWorkspaceAgentPrincipal(
             "provisionWorkspaceAgentPrincipal requires a workspace; call ensureWorkspace() first",
         );
     }
-    // task-158：建 principal 的用户必须自己有一条 key=default 的 USER 连接，否则后续建会话 409。
+    // 建 principal 的用户必须自己有一条 key=default 的 USER 连接，否则后续建会话 409。
     await ensureUserDefaultFakeConnection(request, auth);
     const me = await request.get(`${CP_URL}/api/v1/auth/me`, { headers });
     expect(me.ok(), await me.text()).toBe(true);
@@ -303,7 +303,7 @@ export async function provisionWorkspaceAgentPrincipal(
     const roleIds = actions.includes("exec")
         ? await instanceRoleIdsForCreate(request, headers, auth.workspaceId)
         : [];
-    // task-1914 / D-2013: the template is a row in `agent_templates` now. The preset is seeded
+    // The template is a row in `agent_templates`. The preset is seeded
     // directly because CP has no preset write face (see agent-template-fixture.ts).
     const { templateId } = await seedUserAgentTemplate(request, headers, {
         userId,
@@ -321,11 +321,11 @@ export async function provisionWorkspaceAgentPrincipal(
             name,
             templateId,
             ...(roleIds.length > 0 ? { presetIds: roleIds } : {}),
-            // BL-343：D-174（`51d3fa95`）起 create 的 body 白名单不再收 `scope`
-            // （"body 去 scope，旧值 400，无兼容分支"）；主体归属改由**工作区上下文**
-            // （上面的 `X-Workspace-Id`）表达。这里既不送 `scope`，也不做"兼容旧值"分支——
+            // create 的 body 白名单不收 `scope`（"body 去 scope，传旧值 400，无兼容分支"）；
+            // 主体归属由**工作区上下文**（上面的 `X-Workspace-Id`）表达。
+            // 这里既不送 `scope`，也不做"兼容旧值"分支——
             // 契约变了就在夹具侧同步，而不是放宽断言。
-            // 只在调用方显式给了模型意图时才带上这两个键（不传 ⇒ 体与旧行为一致）。
+            // 只在调用方显式给了模型意图时才带上这两个键。
             ...(defaultModelProvider ? { defaultModelProvider } : {}),
             ...(defaultModelName ? { defaultModelName } : {}),
         },
@@ -367,16 +367,16 @@ export async function createSessionWithPrincipal(
         modelName,
     }: SessionOptions & { workspaceId?: string },
 ): Promise<string> {
-    // task-770 / 报告 §2.1 A：调用方普遍已经把 workspaceId 放在 auth 上，但 options
+    // 调用方普遍已经把 workspaceId 放在 auth 上，但 options
     // 里漏传。默认取 auth.workspaceId，保证会话走 path 形式并归属 workspace，而不是
-    // legacy `/sessions` 落进「独立会话」。
+    // 落到 `/sessions` 的「独立会话」。
     const resolvedWorkspaceId = workspaceId ?? auth.workspaceId;
     const url = resolvedWorkspaceId
         ? `${CP_URL}/api/v1/workspaces/${resolvedWorkspaceId}/sessions`
         : `${CP_URL}/api/v1/sessions`;
     const headers: Record<string, string> = { Authorization: `Bearer ${auth.accessToken}` };
     if (resolvedWorkspaceId) headers["X-Workspace-Id"] = resolvedWorkspaceId;
-    // task-174 / task-770：显式连接优先；未显式给时只在 0 条 READY 时补一条 default。
+    // 显式连接优先；未显式给时只在 0 条 READY 时补一条 default。
     // 恰好 1 条 READY 时**不**把它转成显式 providerConnectionId —— 显式连接会让 CP 跳过
     // 三件套默认解析，随后 bindApiTemplate 因 modelName 为空拒绝（`modelName is required`）。
     // 留空则 CP 走默认解析，单候选不会歧义；多条保持 CP 的显式 400。
@@ -394,7 +394,7 @@ export async function createSessionWithPrincipal(
             agentPrincipalId: principalId,
             // 有绑定才带（不传 ⇒ 与旧行为逐字节一致）。
             ...(binding ? binding : {}),
-            // task-174：有显式模型身份才带（同上，缺席 = 隐式解析旧行为）。
+            // 有显式模型身份才带（同上，缺席 = 隐式解析）。
             ...(resolvedProviderConnectionId
                 ? { providerConnectionId: resolvedProviderConnectionId }
                 : {}),
@@ -444,11 +444,11 @@ export async function openAgentSessionSelector(page: Page): Promise<void> {
     if (!(await isVisible(principalSelect))) {
         const desktopEntry = page.getByTestId("sidebar-new-chat");
         const mobileEntry = page.getByTestId("workspace-toolbar-new-chat-mobile");
-        // task-1564 / D-1963: the workspace overview (`/workbench/:id`) renders its own primary
+        // The workspace overview (`/workbench/:id`) renders its own primary
         // CTA instead of the in-session empty-state button. Without this the helper waits for a
         // sidebar entry that is not on the overview page and the whole test times out.
         const overviewEntry = page.getByTestId("workspace-overview-open-sessions");
-        // task-770 / 报告 §2.1 B：首帧未渲染时单次 isVisible() 会直接判无入口。
+        // 首帧未渲染时单次 isVisible() 会直接判无入口。
         // 两个入口都 waitFor（同一 LONG_TIMEOUT_MS），谁先可见点谁。
         const firstVisible = await Promise.race([
             desktopEntry
@@ -468,8 +468,8 @@ export async function openAgentSessionSelector(page: Page): Promise<void> {
             await overviewEntry.click({ timeout: LONG_TIMEOUT_MS });
         } else if (firstVisible === "desktop") {
             await desktopEntry.click();
-            // task-373 / `D-1236`：搜索行 icon 现在是两项菜单（工作区新建 / 独立会话新建），
-            // 触发器 testid 不变 ⇒ 这里补一次菜单项点击，语义仍是「在此工作区新建会话」。
+            // 搜索行 icon 是两项菜单（工作区新建 / 独立会话新建），
+            // 触发器 testid 不变 ⇒ 这里点一次菜单项，语义仍是「在此工作区新建会话」。
             await page
                 .getByTestId("sidebar-new-chat-workspace")
                 .click({ timeout: LONG_TIMEOUT_MS });
@@ -492,7 +492,7 @@ export async function createWorkspaceSessionWithPrincipal(
 ): Promise<string> {
     await openAgentSessionSelector(page);
     const principalSelect = page.getByTestId("workspace-agent-principal-select");
-    // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项（见 resolvePrincipalNameForPicker）。
+    // reka Select —— 按 id 反查名字后点选项（见 resolvePrincipalNameForPicker）。
     await chooseWorkspacePrincipalById(page, principalSelect, principalId);
 
     const responsePromise = page.waitForResponse((response) =>

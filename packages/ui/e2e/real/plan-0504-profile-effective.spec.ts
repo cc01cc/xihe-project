@@ -22,7 +22,7 @@ async function agentHealth(): Promise<AgentHealth | null> {
 }
 
 /**
- * PLAN-0504 T3.3 / V5: the Agent re-polls config every 30s — wait until its
+ * The Agent re-polls config every 30s — wait until its
  * process-level snapshot reflects the expected provider/model and readiness.
  */
 async function waitForAgentIdentity(
@@ -41,9 +41,9 @@ async function waitForAgentIdentity(
     throw new Error(`agent never reached ${label}; last health: ${last.slice(0, 500)}`);
 }
 
-// PLAN-0504 V5/T3.3（真实进程链路）：CP 写 profile → Agent 进程级身份生效；
+// 真实进程链路：CP 写 profile → Agent 进程级身份生效；
 // 清空 profile → readiness fail-closed（LLM_NOT_CONFIGURED），不再 mock=ready。
-// 跑法：node scripts/e2e-host.mjs --llm-mode=success e2e/real/plan-0504-profile-effective.spec.ts
+// 跑法：node scripts/e2e-host.mjs --llm-mode=success e2e/real/<本文件>
 test.describe.serial("@host PLAN-0504 profile reaches the Agent process", () => {
     test.skip(LLM_MODE !== "success", "requires XIHE_E2E_LLM_MODE=success (env fallback keys)");
 
@@ -85,7 +85,7 @@ test.describe.serial("@host PLAN-0504 profile reaches the Agent process", () => 
             );
             // The hand-written model is not in the directory catalog, so the
             // derived readiness is model_unavailable (not ready) — the identity
-            // itself is the T3.3 proof point.
+            // itself is the proof point.
             expect(applied.llmReady).toBe("model_unavailable");
 
             // 2. Clear the profile: the whole unit disappears and readiness fails

@@ -4,7 +4,7 @@ import { api } from "../composables/api";
 import { logger } from "../lib/logger";
 
 /**
- * task-1516：CP 连接态的**只读探针**（`GET /api/v1/health`）。
+ * CP 连接态的**只读探针**（`GET /api/v1/health`）。
  *
  * <p>为什么独立于 `workspaceConnection`：那个 store 表达的是「本页文件事件 SSE」，
  * 而用户要的是「CP 本身是否可达」。两者会同时存在且不必相等 —— 重启前旧标签页的 SSE

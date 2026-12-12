@@ -42,9 +42,9 @@ function toSession(record: ApiSession): Session {
         createdAt: record.createdAt ?? now,
         updatedAt: record.updatedAt ?? record.createdAt ?? now,
         workspaceId: record.workspaceId,
-        // task-2197: read-only projection of the Session's first default-TO Agent; never written back.
+        // Read-only projection of the Session's first default-TO Agent; never written back.
         agentPrincipalId: record.agentPrincipalId ?? null,
-        // task-2197: owner comes from sessions.user_id, not a participant row; never written back.
+        // Owner comes from sessions.user_id, not a participant row; never written back.
         ownerUserId: record.ownerUserId ?? null,
         isolation: record.isolation,
         kind: record.kind ?? null,
@@ -77,7 +77,7 @@ export const useSessionStore = defineStore("session", () => {
         storeGeneration = 0;
 
     /**
-     * task-937 / R74：写后失效的**统一信号**。
+     * 写后失效的**统一信号**。
      *
      * <p>约定：创建/改名/删除/发送等写动作成功后，读面必须**在同一次动作内**重读，禁止
      * 「只在 mount 或列表为空时读一次」的短路。写动作的收尾由调用方推进这个版本号；
@@ -91,7 +91,7 @@ export const useSessionStore = defineStore("session", () => {
         };
 
     // Cross-view state that is intentionally not persisted via localStorage.
-    // PLAN-030 will implement the backend session-scoped attachment store.
+    // The backend owns the durable session-scoped attachment store.
     const attachments = ref<Record<string, AttachmentFile[]>>({});
     const fileContexts = ref<Record<string, FileContext>>({});
 
@@ -199,13 +199,13 @@ export const useSessionStore = defineStore("session", () => {
     }
 
     /**
-     * task-352 / `D-1206`：左栏按工作区分组，**展开某组才拉该组**。
+     * 左栏按工作区分组，**展开某组才拉该组**。
      *
      * <p>三条约束（都写在卡面的反向读数里）：
      * ① 这个缓存按 workspace 分键，不覆盖当前工作区的 live 投影（`sessions`）；
      * ② 缓存命中就不再发请求 —— 「折叠再展开不重拉」靠的是 `has(workspaceId)`，不是节流；
      * ③ 归一化只有一条路：仍然走 `toSession`。另起一套映射会把「缺字段填默认值」这条
-     *    静默归一化复制成两份（`task-42` §4 已记过同一形态）。</p>
+     *    静默归一化复制成两份。</p>
      */
     const sessionsByWorkspace = ref<Record<string, Session[]>>({});
     async function loadWorkspaceSessions(workspaceId: string, force = false): Promise<Session[]> {
@@ -220,11 +220,11 @@ export const useSessionStore = defineStore("session", () => {
     }
 
     /**
-     * task-373 / `D-1228` + `D-1236`：独立会话（无工作区）的**独立投影**。
+     * 独立会话（无工作区）的**独立投影**。
      *
      * <p>与 `sessionsByWorkspace` 同三条约束：不覆盖当前工作区的 live 投影、命中缓存不重拉、
      * 归一化只走 `toSession`。差别是它没有 workspace 键 —— 一个用户只有一份，且它**不属于**
-     * 任何工作区分组（左栏**在最上**渲染，为 0 隐藏；`D-1754` ③ 已作废 `D-1221` ①「位置：列表末尾」，位置由 `WorkspaceSessionGroups.vue` 模板钉）。</p>
+     * 任何工作区分组（左栏**在最上**渲染，为 0 隐藏；位置由 `WorkspaceSessionGroups.vue` 模板钉）。</p>
      */
     const workspacelessSessions = ref<Session[]>([]);
     const workspacelessLoaded = ref(false);
@@ -249,7 +249,7 @@ export const useSessionStore = defineStore("session", () => {
     }
 
     /**
-     * task-373：离开工作区上下文（进独立会话页）前，把 live 投影存进按组缓存。
+     * 离开工作区上下文（进独立会话页）前，把 live 投影存进按组缓存。
      * 不存的话那一组会立刻显示成「该组暂无会话」—— 数据还在，只是换了投影来源（假空态）。
      */
     function cacheLiveSessionsFor(workspaceId: string): void {
@@ -280,7 +280,7 @@ export const useSessionStore = defineStore("session", () => {
         const index = sessions.value.findIndex((item) => item.id === session.id);
         if (index >= 0) sessions.value.splice(index, 1, session);
         else sessions.value.unshift(session);
-        // task-937：派生字段（标题/成员/委派血缘）在**所有**已读投影里同步，不能只改 live 投影。
+        // 派生字段（标题/成员/委派血缘）在**所有**已读投影里同步，不能只改 live 投影。
         // 别组快照若已缓存，不在这里替换就会一直停在旧标题，直到用户展开-折叠或整页刷新。
         if (session.workspaceId) {
             const cached = sessionsByWorkspace.value[session.workspaceId];
@@ -307,7 +307,7 @@ export const useSessionStore = defineStore("session", () => {
     }
 
     /**
-     * task-52 / batch-02（P1）：默认名 **不再用英文 `"New Chat"`**。
+     * 默认名**不用英文 `"New Chat"`**。
      *
      * <p>现象（截图 `.tmp/xh/b02-10-chat-full.png`）：中文界面上新建的会话在侧栏与顶栏都叫
      * `New Chat`，旁边其它会话是中文名 —— 中文界面里出现英文默认名。真因就在这一行：
@@ -359,7 +359,7 @@ export const useSessionStore = defineStore("session", () => {
                 currentSessionId.value = sessions.value[0]?.id ?? null;
             }
         }
-        // task-937：别组快照与独立会话投影也要同步删除，否则分组里会留一条幽灵行。
+        // 别组快照与独立会话投影也要同步删除，否则分组里会留一条幽灵行。
         for (const [workspaceId, cached] of Object.entries(sessionsByWorkspace.value)) {
             if (!cached.some((session) => session.id === id)) continue;
             sessionsByWorkspace.value = {

@@ -13,7 +13,7 @@ import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-597 判据 2/3：接线后失败可见；读数为 0 时能区分「没失败」与「没接线」。
+ * * 接线后失败可见；读数为 0 时能区分「没失败」与「没接线」。
  */
 class AuditFailOpenMetricsTest {
 

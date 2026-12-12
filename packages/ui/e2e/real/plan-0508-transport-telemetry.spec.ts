@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -52,7 +52,7 @@ interface AttemptsBody {
     aggregate: { attemptCount: number; failedCount: number; partialCount: number };
 }
 
-// PLAN-0508 T5.1/T5.2: provider-wire transport telemetry — the Agent dispatches
+// Provider-wire transport telemetry — the Agent dispatches
 // real HTTP to the fake LLM (llm-mode=success), the CP persists each attempt row
 // before relaying, and the Monitor renders the running → terminal → refresh
 // states. Deterministic categories come from the fake-LLM markers
@@ -71,7 +71,7 @@ test.describe("@host PLAN-0508 transport telemetry relay and diagnostics", () =>
     const shots: Array<{ name: string; bytes: number; viewport: string }> = [];
 
     test.beforeAll(async ({ request }) => {
-        // PLAN-0525 / BL-143: `ensureAgentWorkspaceBinding` now uses a 30s
+        // `ensureAgentWorkspaceBinding` uses a 30s
         // readiness budget (fast-fail on terminal `llmReady` states, 500ms poll)
         // instead of 180s. Keep this hook's budget above it (90s) so the helper's
         // descriptive error is still not masked by an opaque beforeAll timeout.
@@ -178,7 +178,7 @@ test.describe("@host PLAN-0508 transport telemetry relay and diagnostics", () =>
         await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await ensureChatReady(page);
         await ensureChatBinding(page, sessionId);
-        // PLAN-0525: check readiness per layer before the wire send — Agent direct
+        // check readiness per layer before the wire send — Agent direct
         // health here, Session Provider connection inside ensureChatBinding.
         await assertAgentLlmReady();
 

@@ -1,27 +1,23 @@
 // lane: 未收集的一次性常驻探针（T-2318 同形态）—— playwright.config.ts testMatch 只收
 // e2e/real/*.spec.ts 顶层，probes/ 子目录不进任何车道；要跑就按下面 run 说明临时拷到顶层，
 // 跑完移出（拷贝件不提交，源文件提交）。
-//
-// task-857 回归守卫：`ui-stability.ts` 的 LONG_LIVED_URL 必须把 `/api/v1/user-events`
+// 回归守卫：`ui-stability.ts` 的 LONG_LIVED_URL 必须把 `/api/v1/user-events`
 // 排除出「未静默」判据，同时**不得**把普通在途请求一起放过。
-// 根因（确定性，非概率抖动）：旧正则 `\/(events|sse)(\?|$)` 结构上匹配不到 `-events`，
+// 根因（确定性，非概率抖动）：正则 `\/(events|sse)(\?|$)` 结构上匹配不到 `-events`，
 // 而 user channel 用 fetch 开（`useUserChannelSSE.ts:110-111`）⇒ resourceType=fetch，
 // eventsource 分支也接不住 ⇒ 空闲页面上的长轮询让 waitForQuiescence 随机超时。
-// 判据：有人把正则改回去，本探针第 1 条必须红。
-//
+// 判据：正则一旦漏掉 `-events`，本探针第 1 条必须红。
 // Run (from packages/ui; **no XH stack needed**, both cases route-mock inline):
-//   (Get-Content e2e/real/helpers/probes/task857-quiescence-probe.spec.ts -Raw).
-//     Replace('../ui-stability','./helpers/ui-stability') |
-//     Set-Content e2e/real/_task857-quiescence-probe.spec.ts -NoNewline
+//   copy this file to e2e/real/<temp>.spec.ts, rewriting the '../ui-stability'
+//   import to './helpers/ui-stability'
 //   $env:XIHE_E2E_EXTERNAL_SERVER='1'
 //   $env:XIHE_E2E_BROWSER_CHANNEL='chrome-beta'
-//   pnpm exec playwright test e2e/real/_task857-quiescence-probe.spec.ts `
+//   pnpm exec playwright test e2e/real/<temp>.spec.ts `
 //     --config e2e/playwright.config.ts --workers=1 --retries=0 --reporter=line
 //   # expected: 2 passed
-//   #   line 1 ⇒ TASK857_PROBE outcome=QUIESCENT          (user-events 被排除)
-//   #   line 2 ⇒ TASK857_NEG outcome=TIMEOUT ... /api/v1/slow (普通请求仍必须红)
-//   # afterwards move _task857-quiescence-probe.spec.ts out of testDir (do not commit it)
-//
+//   #   line 1 ⇒ QUIESCENT (user-events 被排除)
+//   #   line 2 ⇒ NEG outcome=TIMEOUT ... /api/v1/slow (普通请求仍必须红)
+//   # afterwards move <temp>.spec.ts out of testDir (do not commit it)
 // This file is NOT collected by the suite: playwright.config.ts testMatch is
 // `e2e/real/*.spec.ts` (top level only), so the probes/ sub-directory stays out.
 import { expect, test } from "@playwright/test";

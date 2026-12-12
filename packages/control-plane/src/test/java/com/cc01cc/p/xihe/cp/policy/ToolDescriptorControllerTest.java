@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2234: the resource view must publish the same catalog fields as {@code tools/list}
+ * The resource view must publish the same catalog fields as {@code tools/list}
  * instead of forcing the UI to guess a namespace and risk from the issued id.
  */
 class ToolDescriptorControllerTest {

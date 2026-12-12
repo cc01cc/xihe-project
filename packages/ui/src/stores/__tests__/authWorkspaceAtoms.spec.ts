@@ -4,9 +4,9 @@ import { useAuthStore } from "../auth";
 import type * as apiModule from "../../composables/api";
 
 /**
- * task-414（RBAC P0-2，硬规则「权限面先定能力原子」）：工作区层判据必须在**能力原子层**求值，
- * 不得按角色名特判。真栈实测（证据 internal/A03-xihe/evidence/2026-11-14-instance-flow-audit/
- * task414-role-atoms.json）：WS_OWNER 15 项含 `workspace:admin(cap)`；WS_EDITOR 10 项含
+ * 硬规则「权限面先定能力原子」：工作区层判据必须在**能力原子层**求值，
+ * 不得按角色名特判。真栈实测读数：
+ * WS_OWNER 15 项含 `workspace:admin(cap)`；WS_EDITOR 10 项含
  * `WRITE_WORKSPACE_CONTENT` 但**无** admin 能力；WS_VIEWER 只有 `USE_WORKSPACE_RUNTIME` + `read`。
  * **投影里没有 `MANAGE_WORKSPACE_MEMBERS`**（连 OWNER 也没有）⇒ 成员管理面的对端是 `workspaceAdmin`
  * 能力位，不是动作原子；把它映射到某个 MANAGE_* 原子会连 OWNER 一起判无权。
@@ -74,7 +74,7 @@ beforeEach(() => {
     sessionStorage.clear();
 });
 
-describe("auth · task-414 工作区判据走能力原子（禁角色名特判）", () => {
+describe("auth · 工作区判据走能力原子（禁角色名特判）", () => {
     it("角色名 VIEWER 但持 WRITE_WORKSPACE_CONTENT ⇒ 可写（自定义角色不再被误判）", () => {
         const s = store();
         setWorkspace(s, { workspaceRole: "VIEWER", canWrite: false });
@@ -119,7 +119,7 @@ describe("auth · task-414 工作区判据走能力原子（禁角色名特判�
         expect(s.canViewMembers).toBe(false);
     });
 
-    it("BL-344 三态保持：投影未读到且无角色投影 ⇒ canViewMembers 仍是 undefined", () => {
+    it("三态保持：投影未读到且无角色投影 ⇒ canViewMembers 仍是 undefined", () => {
         const s = store();
         setWorkspace(s, { workspaceRole: undefined, ownerId: undefined });
         s.selfPermissionsStatus = "loading";

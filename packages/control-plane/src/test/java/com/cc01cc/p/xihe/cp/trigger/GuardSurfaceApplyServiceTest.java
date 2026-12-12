@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1912: the read/revert face of an applied guard-surface narrowing.
+ * * The read/revert face of an applied guard-surface narrowing.
  *
  * <p>Real PostgreSQL and the real store/audit path; only workspace access is mocked so this test
  * isolates the guard slice. Asserted: a reverted apply leaves the effective set, and a second

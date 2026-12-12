@@ -5,7 +5,7 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 
 /**
- * PLAN-0566 T3.4 (D6 ②): asserts the PLAN-0558 register rate limit over the
+ * Asserts the register rate limit over the
  * real chain. Run through the runner's ratelimit lane so CP boots with
  * `XIHE_CP_AUTH_LOGIN_REGISTER_MAX_ATTEMPTS=6` and
  * `XIHE_CP_AUTH_TRUSTED_PROXIES=127.0.0.1/32,::1/128`:
@@ -16,7 +16,7 @@ const PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
  * trusted proxy) and shares one register bucket, so attempt 7 must be
  * throttled with 429 + AUTH_RATE_LIMITED + Retry-After. Without the trusted
  * proxies this assertion would legitimately fail — that gap is the
- * PLAN-0570 IPv6 loopback-exemption defect, intentionally not worked around
+ * IPv6 loopback-exemption defect, intentionally not worked around
  * here.
  */
 test.describe("@host Auth register rate limit", () => {

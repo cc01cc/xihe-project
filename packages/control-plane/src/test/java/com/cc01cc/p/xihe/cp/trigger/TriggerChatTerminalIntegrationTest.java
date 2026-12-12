@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1980 / task-1710: the terminal CAS writes the durable {@code chat.run.terminal} fact in its own
+ * * The terminal CAS writes the durable {@code chat.run.terminal} fact in its own
  * transaction, while the in-process {@code ChatRunTerminalizedEvent} keeps serving queue/wake
  * observers. The restart case uses a fresh worker instance after the terminal commit.
  */

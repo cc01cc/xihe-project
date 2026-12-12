@@ -11,10 +11,10 @@ import java.util.UUID;
 /**
  * The read side of the org-unit tables, as plain JDBC.
  *
- * <p>Why JDBC and not JPA: {@code org_units.path} is an <b>ltree</b> ({@code V163}) and the only
- * queries this card needs are {@code path <@ ?::ltree} subtree tests plus a parent/child hop. A
- * Hibernate entity would add a user type for one column and would still be hand-written for the
- * ltree operator, so the ORM would buy nothing and hide the one thing that matters (which direction
+ * <p>Why JDBC and not JPA: {@code org_units.path} is an <b>ltree</b> and the only queries this
+ * service needs are {@code path <@ ?::ltree} subtree tests plus a parent/child hop. A Hibernate
+ * entity would add a user type for one column and would still be hand-written for the ltree
+ * operator, so the ORM would buy nothing and hide the one thing that matters (which direction
  * {@code <@} points). The direction is the load-bearing part: in ltree {@code B <@ A} means
  * "B is a descendant-or-self of A", so the subtree of a unit is every row whose path is
  * {@code <@} that unit's path — not the reverse.</p>
@@ -28,11 +28,11 @@ public class OrgUnitReadRepository {
 
     /**
      * One unit row; {@code path} is the de-hyphenated ltree text, and {@code nameKey} is the
-     * nullable i18n key a SEEDED unit carries (V181 / DSD-1520 D3c). The row keeps the stored
-     * {@code name} because that is the fallback for every unit without a key -- a user-created or
-     * user-renamed unit has {@code nameKey == null} and must render exactly its stored name. The
-     * translation itself does not happen here: a repository that picked a locale would be a second
-     * source of truth beside the request, so the service resolves it (OrgUnitReadService.nodes).
+     * nullable i18n key a seeded unit carries. The row keeps the stored {@code name} because that
+     * is the fallback for every unit without a key -- a user-created or user-renamed unit has
+     * {@code nameKey == null} and must render exactly its stored name. The translation itself does
+     * not happen here: a repository that picked a locale would be a second source of truth beside
+     * the request, so the service resolves it (OrgUnitReadService.nodes).
      */
     /**
      * One unit row.
@@ -45,10 +45,10 @@ public class OrgUnitReadRepository {
                           String kind) {
 
         /**
-         * The pre-1909 fixture shape. {@code kind} is left {@code null} ("no kind was read") rather
-         * than guessed as {@code team}, so a fixture never silently claims the production default.
-         * Callers that decide on the kind treat null as "no central node", which is the behaviour
-         * every fixture written before V275 describes.
+         * A fixture shape that leaves the kind unread. {@code kind} stays {@code null} ("no kind
+         * read") rather than guessed as {@code team}, so a fixture never silently claims the
+         * production default. Callers that decide on the kind treat null as "no central node",
+         * which is what a fixture without the stop kind describes.
          */
         public UnitRow(UUID id, UUID parentId, String name, String nameKey, String path, int depth) {
             this(id, parentId, name, nameKey, path, depth, null);

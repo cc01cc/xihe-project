@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-2205: one private container, many independent notebooks.
+ * One private container, many independent notebooks.
  *
  * <p>The human owner is derived from the authenticated caller. Agents reach the same notebooks
  * through CP-owned MCP tools. No route accepts an owner or container id.</p>

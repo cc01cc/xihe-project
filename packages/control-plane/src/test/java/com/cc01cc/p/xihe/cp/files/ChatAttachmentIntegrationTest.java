@@ -186,7 +186,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
                 .orElseThrow().status());
 
         // deleteSessionAttachments takes the per-File pessimistic lock (same lock/order as an in-flight
-        // fork copy). Since BL-180 the service owns that transaction boundary itself; this wrapper is
+        // fork copy). The service owns that transaction boundary itself; this wrapper is
         // kept on purpose as a second layer of defence (and as a guard against the boundary silently
         // regressing) — see deleteSessionAttachments_ownsItsTransactionBoundary for the no-wrapper case.
         new org.springframework.transaction.support.TransactionTemplate(transactionManager)
@@ -199,12 +199,12 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * BL-180 regression: {@code deleteSessionAttachments} takes a per-File pessimistic lock
-     * ({@code SELECT … FOR UPDATE}), which is only legal inside a transaction. The method used to have
-     * no transaction boundary of its own, so this call — **no outer transaction**, exactly what a new
-     * caller or a script would do — failed with "no transaction is in progress" (PLAN-0615 had to wrap
-     * the test in a TransactionTemplate to hide it). The service now owns the boundary (default
-     * {@code REQUIRED}: it joins the session-delete transaction when there is one).
+     * * Regression guard: {@code deleteSessionAttachments} takes a per-File pessimistic lock
+     * * ({@code SELECT … FOR UPDATE}), which is only legal inside a transaction. Without a boundary
+     * * of its own this call — **no outer transaction**, exactly what a new caller or a script
+     * * would do — fails with "no transaction is in progress". The service owns that boundary (default
+     * * {@code REQUIRED}: it joins the session-delete transaction when there is one, so no caller has to
+     * * supply one).
      */
     @Test
     void deleteSessionAttachments_ownsItsTransactionBoundary() throws IOException {

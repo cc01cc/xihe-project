@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-2031: the typed wire face for the launcher-owned instance manifest.
+ * The typed wire face for the launcher-owned instance manifest.
  *
  * <p>This is deliberately a projection, not a schema: every write still runs through the
  * launcher's InstanceSchema.validate + canonical writer. The control plane must not invent a

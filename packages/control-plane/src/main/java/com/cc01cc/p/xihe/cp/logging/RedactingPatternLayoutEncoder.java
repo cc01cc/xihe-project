@@ -6,7 +6,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import java.nio.charset.StandardCharsets;
 
 /**
- * PatternLayoutEncoder that redacts secrets from console output (PLAN-196 M1).
+ * PatternLayoutEncoder that redacts secrets from console output.
  */
 public class RedactingPatternLayoutEncoder extends PatternLayoutEncoder {
 

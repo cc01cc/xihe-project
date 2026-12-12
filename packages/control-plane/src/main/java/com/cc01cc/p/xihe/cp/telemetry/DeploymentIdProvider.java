@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * Resolves the stable, per-deployment identifier used as the {@code deploymentId}
- * telemetry dimension (PLAN-0527). Resolution order: the {@code XIHE_DEPLOYMENT_ID}
+ * telemetry dimension. Resolution order: the {@code XIHE_DEPLOYMENT_ID}
  * environment/property override, else a random id persisted under the instance log
  * directory ({@code {XIHE_LOG_DIR}/deployment-id}) so it survives restarts and can be
  * reset by an administrator. It is never derived from hardware or user identity, and

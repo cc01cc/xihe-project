@@ -33,7 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * task-142, defensive lane: the branches a real PostgreSQL refuses to reach, so they cannot be proven
+ * Defensive lane: the branches a real PostgreSQL refuses to reach, so they cannot be proven
  * in {@link AgentGraphCheckpointErrorBranchesPgTest}. That class also asserts an orphaned lineage is
  * <i>uninsertable</i>; what is left here is "the write reported a conflict yet the row reads back empty",
  * the unreadable just-inserted row, and the cursor states -- reachable only by racing another
@@ -227,7 +227,7 @@ class AgentGraphCheckpointDefensiveBranchesTest {
 
     @Test
     void aStoredCheckpointWithoutADecidableCursorSaysSoInsteadOfClaimingAbsence() {
-        // The lead's ruling #2: the row EXISTS here, only its cursor is unreadable -- the detail must
+        // The row EXISTS here, only its cursor is unreadable -- the detail must
         // not read like "nothing is stored", or a caller will branch to a fresh run instead of repairing.
         stubContinuationRead("{\"step\": 3}");
         CpApiException failure = assertThrows(CpApiException.class,

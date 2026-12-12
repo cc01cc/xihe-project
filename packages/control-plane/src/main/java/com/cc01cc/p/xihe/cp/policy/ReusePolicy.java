@@ -5,7 +5,7 @@ import java.util.Set;
 
 /**
  * Pure reuse rules for the grant core: which reuse tiers a tool shape may receive, and the
- * mode precedence that invalidates grants across mode switches (spec §9 R4 / §10, decisions
+ * mode precedence that invalidates grants across mode switches (the decision table,
  * #20/#27/#29). No persistence, no Spring, no chat-package dependency.
  */
 public final class ReusePolicy {
@@ -33,7 +33,7 @@ public final class ReusePolicy {
     }
 
     /**
-     * Allowed decision tiers by face shape (spec §8.1): structured → once/session/saved;
+     * Allowed decision tiers by face shape: structured → once/session/saved;
      * structured+delete → once; interpreter → once/session; opaque/unclassified → once.
      */
     public static Set<Tier> allowedTiers(ToolShape shape, String actionClass) {

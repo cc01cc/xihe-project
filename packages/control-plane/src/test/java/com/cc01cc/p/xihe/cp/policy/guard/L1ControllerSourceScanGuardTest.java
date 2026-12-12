@@ -16,21 +16,21 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-837 L1: the HTTP layer must not decide authorization by identity or role name.
+ * The HTTP layer must not decide authorization by identity or role name.
  *
  * <p>Scans {@code controller/*.java} for the forbidden spellings ({@code userId.equals(},
  * {@code ownerId.equals(}, {@code "ADMIN"}, {@code "SUPER_ADMIN"}, {@code "WS_OWNER"},
  * {@code WorkspaceRole.}, {@code isAdmin()}, {@code isInstanceAdmin()}). Comments and string
- * literals are lexed properly: a comment explaining what was removed is not a hit, while a
+ * literals are lexed properly: a comment that names a forbidden spelling is not a hit, while a
  * forbidden token inside a string literal <b>is</b> (it is still a role-name judgement).</p>
  *
  * <p><b>Whitelist is data, not code</b>: {@link L1ScanWhitelist},
  * every entry carrying {@code reason + owner + reviewDate}. The gate is <b>only-shrink</b>: an entry
  * that no longer reproduces fails (delete it), and an entry whose actual count dropped must be
- * tightened — otherwise "allowed" would silently become a permanent hole. No entry may use
- * {@code owner=task-859}: that delivery must leave zero residues (the card's acceptance).</p>
+ * tightened — otherwise "allowed" would silently become a permanent hole. No entry may carry
+ * the gate's own owner: the migration leaves zero residues.</p>
  *
- * <p>Falsifiability (§3.2): {@link #scannerDetectsCodeAndIgnoresComments()} feeds a synthetic
+ * <p>Falsifiability: {@link #scannerDetectsCodeAndIgnoresComments()} feeds a synthetic
  * snippet with one real hit and one comment-only mention, so a scanner that silently matches nothing
  * cannot pass this class.</p>
  */
@@ -38,7 +38,7 @@ class L1ControllerSourceScanGuardTest {
 
     private static final Path CP_DIR =
             Path.of("src", "main", "java", "com", "cc01cc", "p", "xihe", "cp");
-    /** task-1362: controller packages after the capability-slice move (the old controller/ is gone). */
+    /** Controller packages under the capability-slice layout. */
     private static final Set<String> CONTROLLER_DIRS = Set.of(
             "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
     private static final List<String> FORBIDDEN = List.of(

@@ -36,9 +36,9 @@ import {
 } from "../lib/settingsIa";
 
 /**
- * PLAN-0772 M2（设计决策 8）：资源模块独立布局（`/resources/*`）。
+ * 资源模块独立布局（`/resources/*`）。
  *
- * <p>为什么必须新布局（`task-181` 盘点实测，不是猜）：资源页原来挂在 `/settings` 的子路由上，
+ * <p>为什么必须新布局：资源页若挂在 `/settings` 的子路由上，
  * 层头/层身份来自 `SettingsLayout.vue:144-170` 对 `SettingsLayerHeader` 的渲染；**搬出 `/settings`
  * 就同时丢掉层头**（`git grep -n "SettingsLayerHeader" -- src/views` ⇒ 0 命中）⇒ 本布局自带
  * ①资源左栏 ②面包屑 + 标题 ③层 tab（`ResourceLayerTabs`），三者都在这里装配一次，
@@ -60,7 +60,7 @@ const resourceId = computed<ResourceId | null>(() => {
 
 const def = computed(() => (resourceId.value ? resourceDef(resourceId.value) : null));
 /**
- * 层页签来源 = **可见层**（task-145 / DSD-1511）：已迁到工作区设置的 WORKSPACE 层不再出现在
+ * 层页签来源 = **可见层**：迁到工作区设置的 WORKSPACE 层不出现在
  * 页签条上，继续用 `layersForResource`（后端实体口径）会把这一层渲染成一张「请到别处」的空壳。
  */
 const layers = computed<readonly ResourceLayer[]>(() => {
@@ -79,7 +79,7 @@ const childOwnsPageHeading = computed(
         resourceId.value === "tool-faces" ||
         resourceId.value === "tool-descriptors",
 );
-/** task-1494：工具组（MCP）的面包屑根是「工具」，其余仍是「资源」。 */
+/** 工具组（MCP）的面包屑根是「工具」，其余仍是「资源」。 */
 const rootLabelKey = computed(() =>
     resourceId.value && resourceDef(resourceId.value).navGroup === "tools"
         ? "resources.navGroupTools"
@@ -94,7 +94,7 @@ const personalGroupLabelKey = computed(() =>
 const WORKSPACE_ID = computed(() => readTabWorkspaceId());
 
 /**
- * task-341 ②：**资源区落地时必须自己把工作区投影取回来**。
+ * **资源区落地时必须自己把工作区投影取回来**。
  *
  * <p>`/resources/**` 挂的是本布局、`/settings/**` 挂的是 `SettingsLayout`，**都不是 `AppLayout`** ——
  * 而 `hydrateWorkspace()` 过去只在 `AppLayout.vue:307`（以及 `Sidebar`/`WorkspaceView` 的几处页内调用）
@@ -117,14 +117,14 @@ onMounted(() => {
  * action atom）当前账号不具备。
  *
  * <p>`T2b.3` 删掉了第三类 `pendingBackend`：技能个人层后端已实现（`V156` / `SkillLibraryService`），
- * 而它的读面**不挂原子**（P-189-3）⇒ 「后端未实现」这条门已无任何资源命中，留着就是给下一个读者
+ * 而它的读面**不挂原子**⇒ 「后端未实现」这条门已无任何资源命中，留着就是给下一个读者
  * 一个能把 tab 误置灰的开关。</p>
  */
 const disabledReason = computed<Partial<Record<ResourceLayer, string>>>(() => {
     const out: Partial<Record<ResourceLayer, string>> = {};
     if (!resourceId.value) return out;
     for (const rule of resourceDef(resourceId.value).layerRules) {
-        // PLAN-0772 M2 / Lead 2026-11-12 裁定 c：**当前层**的不可用理由由页面正文承担（技能个人层/无工作区
+        // **当前层**的不可用理由由页面正文承担（技能个人层/无工作区
         // 上下文都各有自己的说明卡）—— 页头再列一遍就是同一句话说两遍。所以理由只给"非当前层"的 tab：
         // 用户看到「这一层置灰」时立刻知道原因，进到那层后又只从正文读一次。
         if (rule.layer === active.value) continue;
@@ -158,9 +158,10 @@ const drawerOpen = ref(false);
 
 /**
  * vendor `SidebarMenuButton` 在 setup 里直接 `useSidebar()`（reka `createContext` 无 fallback）⇒
- * 任何用到 `SidebarMenuButton`（资源左栏 `ResourceNav` 也走它）的布局都**必须**提供 context。这里手工 provide（与 `SettingsSidebar.vue:118`
- * 同一手法），**不挂第二个 `SidebarProvider`** —— 它自带 ⌘B 监听与宽度副作用，设置区已经吃过一次亏
- * （`SettingsSidebar.vue:66-76` 的逐条实证）。本布局的宽度口径只有一个：`--resources-sidebar-width`。
+ * 任何用到 `SidebarMenuButton`（资源左栏 `ResourceNav` 也走它）的布局都**必须**提供 context。
+ * 这里手工 provide（与 `SettingsSidebar.vue:118` 同一手法），**不挂第二个 `SidebarProvider`** ——
+ * 它自带 ⌘B 监听与宽度副作用，设置区已经吃过一次亏（`SettingsSidebar.vue:66-76` 的逐条实证）。
+ * 本布局的宽度口径只有一个：`--resources-sidebar-width`。
  */
 const sidebarOpen = ref(true);
 const sidebarOpenMobile = ref(false);
@@ -207,9 +208,9 @@ watch(
         >
             <div class="sticky top-0 h-full overflow-y-auto">
                 <!--
-                    task-1132 / F6+A-08：此前这里先渲染一枚「资源」标题，紧接着
+                    这里不渲染「资源」标题：页面正文自行承担标题，
                     `ResourceNav` 又渲染「资源 4」组标签 ⇒ 同一栏两行写着同一个词。
-                    导航组标签本身已带计数，删掉外层重复标题即可，不新增第二套名字。
+                    导航组标签本身已带计数，外层重复标题就是缺陷，不新增第二套名字。
                 -->
                 <ResourceNav
                     group-label-key="resources.navGroup"
@@ -220,7 +221,7 @@ watch(
         </aside>
 
         <!--
-            task-1845：资源区移动抽屉必须复用 vendor Sheet（reka Dialog + FocusScope），
+            资源区移动抽屉必须复用 vendor Sheet（reka Dialog + FocusScope），
             不再手写 `role=dialog`。行为由原语保证：打开后焦点进入、Tab 锁定、Esc 关闭、
             关闭后回到触发按钮，弹层之外同时从可访问树中隐藏。
         -->
@@ -331,7 +332,7 @@ watch(
                         </BreadcrumbList>
                     </Breadcrumb>
                     <!--
-                        PLAN-0772 M2 / Lead 裁定（双标题）：这里**不再渲染 h1**。
+                        这里**不渲染 h1**（避免双标题）。
 
                         资源页的标题已由各面板自带（`CredentialsPanel` 等的 `settings-page-title`、
                         缺口页/未接线页自己的 h2）—— 布局再放一个 h1 会让同一屏出现两个同级标题，
@@ -339,7 +340,7 @@ watch(
                         承担的是"我在哪一层"的定位），页名由面包屑末级 + 面板标题共同表达。
                     -->
                     <!--
-                        task-162：这里此前是 `<div v-if="layers.length" class="mt-3">` 包住组件
+                        这里用 `<div v-if="layers.length" class="mt-3">` 包住组件
                         ——「0 层不渲染」是**条自己**的规则，写在包装层就成了第二处条件，
                         且与组件里那条（`layers.length > 1`）口径不一致，才会让 mcp 的单层页签渲染出来。
                         现在整条判据只在 `ResourceLayerTabs.vue` 一处；包装层删除，`mt-3` 移进组件根节点。
@@ -354,7 +355,7 @@ watch(
                 </div>
             </header>
 
-            <!-- task-22（task-34 改白残项）：内容列自己带白底（bg-card）。此前无背景类 ⇒ 透出
+            <!-- 内容列自己带白底（bg-card）。缺背景类会透出
                  root 的 --background oklch(0.97 0 0) 浅灰；与 SettingsLayout.vue:227 同形态。 -->
             <main
                 id="main-content"

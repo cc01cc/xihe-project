@@ -1,9 +1,9 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0660 T5.6 —— user-channel（`GET /api/v1/user-events`）+ 已读游标推进的**产品 UI 路径**
+ * user-channel（`GET /api/v1/user-events`）+ 已读游标推进的**产品 UI 路径**
  * （mock lane：无栈、无 CP、无 docker、无真实后端）。
  *
- * 为什么要这条 spec：T5.6 之前的"证据"是在 spec 里直接 `page.evaluate(fetch PATCH …)` —— 那证明的是
+ * 为什么要这条 spec：只靠 spec 里直接 `page.evaluate(fetch PATCH …)` 的"证据"证明的是
  * CP 端点存在，不是产品路径存在。这里断言的才是产品路径：登录壳订阅 user-channel、帧流进
  * `sessionParticipants` store、控件调用新增的 api client。
  *
@@ -314,7 +314,7 @@ async function pushUserChannelFrame(page: Page, name: string, payload: unknown):
     );
 }
 
-/** 进会话 → 打开右栏的 `members` 页签（task-137 后入口 = 行尾开合图标 → 「+」→ 选类型，桌面布局）。 */
+/**进会话 → 打开右栏的 `members` 页签（入口 = 行尾开合图标 → 「+」→ 选类型，桌面布局）。 */
 async function openMembersPanel(page: Page): Promise<void> {
     await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });

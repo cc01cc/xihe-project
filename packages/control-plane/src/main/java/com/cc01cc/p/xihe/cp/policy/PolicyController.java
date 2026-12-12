@@ -110,8 +110,8 @@ public class PolicyController {
     /**
      * Session-scoped approval-mode switch.
      *
-     * <p>The retired permission-tier guard used to authorize this write from a tier write.
-     * Approval mode is now a plain session safety override: the session owner writes it, and no
+     * <p>No permission-tier guard authorizes this write. Approval mode is a plain session safety
+     * override: the session owner writes it, and no member permission atom or {@code view/workspace/full}
      * member permission atom or {@code view/workspace/full} value participates.</p>
      */
     @PreAuthorize("isAuthenticated()")

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2200 / WUI-020: every permission atom must carry a non-empty bilingual description, and the
+ * Every permission atom must carry a non-empty bilingual description, and the
  * catalog view must project it next to the already-localized display name.
  */
 class PermissionAtomDescriptionsTest {

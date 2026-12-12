@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0409 V46 recovery. The request table is the durable work source; this
+ * Session-fork recovery. The request table is the durable work source; this
  * service only removes abandoned child namespaces and never replays a fork.
  */
 @Service

@@ -22,7 +22,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
-/** PLAN-0328 M1 batch 4: tool face classification guardrails and upsert semantics. */
+/** Tool face classification guardrails and upsert semantics. */
 class ToolFaceServiceTest {
 
     private final ToolFaceRepository repository = mock(ToolFaceRepository.class);
@@ -107,10 +107,10 @@ class ToolFaceServiceTest {
     }
 
     /**
-     * PLAN-0651 M3 T3.3 (A14): the old instance-admin bypass is now the N9 atom, evaluated at
+     * The instance-admin bypass is the instance-scope management atom, evaluated at
      * <b>instance scope</b>. A caller with no workspace role but with the instance N9 row (ADMIN /
      * SUPER_ADMIN default set) keeps today's "admin may manage any workspace's faces" cell; a
-     * workspace-scoped N9 row must not be consulted for this bypass (D51-28 keeps the OWNER role
+     * workspace-scoped row must not be consulted for this bypass (the OWNER role
      * judgement for workspace rows).
      */
     @Test
@@ -225,7 +225,7 @@ class ToolFaceServiceTest {
                 "create scope=instance tool=execute_command actionClass=read shape=structured forced=true");
     }
 
-    /* ── task-1235（A8-P0-3）：方向约束 ─────────────────────────────────────
+    /* ── 方向约束 ─────────────────────────────────────
      * 判据来自 ToolFaceService 内的固定偏序表；下面每个用例只钉一条方向读
      * （拒绝的读数与会话里要求「反证 1/2」一一对应），不放宽任何既有断言。
      */

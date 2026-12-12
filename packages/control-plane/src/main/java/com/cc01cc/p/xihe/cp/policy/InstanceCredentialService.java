@@ -17,7 +17,7 @@ import java.util.UUID;
  *
  * <p>The owner model is fixed: an instance credential is
  * {@code owner_type=INSTANCE} with an empty {@code owner_id}, stored under a database
- * pairing constraint (V155). This service therefore adds no owner logic of its own; it only:
+ * pairing constraint. This service therefore adds no owner logic of its own; it only:
  * </p>
  * <ol>
  *   <li>pins the owner to INSTANCE (the HTTP body may not name an owner at all — an instance row has

@@ -22,7 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0651 T1.5 (proposal B, Lead-approved 2026-11-06): the B3 field contract of the canonical
+ * The field contract of the canonical
  * {@code [POLICY] event=action_atom_denied} deny stream. Four closed fields — a
  * {@link PermissionAtomCatalog} atom (or {@code -}), uuid subject and workspace ({@code -} when
  * absent), and the {@link GrantSources#EVALUATION_SOURCES} rows carrying the atom ({@code none}
@@ -86,7 +86,7 @@ class ActionAtomDeniedLogTest {
         authority.logActionAtomDenied(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS,
                 UUID.randomUUID(), UUID.randomUUID());
 
-        // task-933: the materialized source is `assigned` now; the joined label is derived from the
+        // The materialized source is `assigned`; the joined label is derived from the
         // rows, so an edit here follows the fixture (it is not a relaxed assertion — the exact
         // ordering and the second source are still pinned).
         assertEquals("assigned,spawn", deniedFields().get("source"));
@@ -105,9 +105,9 @@ class ActionAtomDeniedLogTest {
 
     @Test
     void sourceLookupFailureIsNoLongerFlattenedToNone() {
-        // task-213: "the store could not be read" and "no row carries the atom" used to be the same
-        // word on this line, which is exactly what made a missing table look like a permissions
-        // verdict. The degrade stays (an audit face must not fail a write), the word changes.
+        // "the store could not be read" and "no row carries the atom" are DIFFERENT answers on this
+        // line; collapsing them made a missing table look like a permissions verdict. The degrade stays
+        // (an audit face must not fail a write); the word distinguishes the two.
         when(grants.findScopedGrants(any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("db down"));
 

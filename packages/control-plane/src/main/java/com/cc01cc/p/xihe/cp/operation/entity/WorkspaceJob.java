@@ -16,10 +16,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0465 T1.1 (PLAN-0462 decision #5/#7): the Workspace Job domain store.
+ * The Workspace Job domain store.
  *
  * <p>{@code id} is the domain {@code jobId} — the only Job identity on the wire.
- * {@code state} carries the former {@code job_state} extension payload (row-lock
+ * {@code state} carries the state-machine payload (row-lock
  * + monotonic-forward semantics live in {@code JobStateService}); {@code status}
  * and {@code scope} are promoted query columns mirrored from that payload.</p>
  */
@@ -65,7 +65,7 @@ public class WorkspaceJob {
     @JdbcTypeCode(SqlTypes.JSON)
     private String state;
 
-    /** D-1980: causal context for an automation-created job; NULL otherwise. */
+    /** Causal context for an automation-created job; NULL otherwise. */
     @Column(name = "trigger_context", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
     private JsonNode triggerContext;

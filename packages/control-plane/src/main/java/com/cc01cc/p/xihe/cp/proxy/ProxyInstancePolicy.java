@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * D-2004 §2: the instance default and the hard boundary, one row per exit kind.
+ * The instance default and the hard boundary, one row per exit kind.
  *
  * <p>{@code approvedProxyKeys} is the approved set a workspace may narrow inside. Keeping the
  * approved set on the same row as the default prevents a second "approved proxies" table from

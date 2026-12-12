@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0495 T1.2/T1.3（契约: PLAN-0494 #8 决策基线 + PLAN-0495 V1/V5/V7）：
  * credential 加密域配置——单 key 与 key ring 两形态、缺 current 启动失败、
  * dev fallback 门、AAD 绑定（跨凭据/跨 owner 拼接解密失败）。
  */

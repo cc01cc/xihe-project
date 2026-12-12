@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Best-effort server-to-server relay of approved structured telemetry events to
- * the shared TLM ingest service (PLAN-0522). Disabled by default: it requires
+ * the shared TLM ingest service. Disabled by default: it requires
  * the instance {@code logging.centralTelemetryEnabled} gate plus the deployment
  * XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN. Failures never block the local sink, and
  * free text ({@code message}/{@code data}) is never forwarded.

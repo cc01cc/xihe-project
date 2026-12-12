@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Channel tuning properties (PLAN-245).
+ * Channel tuning properties.
  *
  * <p>Registered unconditionally: {@link RuntimeChannelHandler} is a plain
  * {@code @Component} that must resolve even when the WebSocket endpoint is

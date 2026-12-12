@@ -12,12 +12,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-556: the atom vocabulary size is stated as prose in three places. All three drifted and
- * disagreed with each other (17 / 18 = 15+3 / 31 = 28+3) while the real vocabulary was 40 = 37+3
- * — a reader who opened the catalog read 31 and got 40.
+ * The atom vocabulary size is stated as prose in three places, and the numbers are checked against
+ * the catalog: a reader who opens the catalog and reads a prose count must see the same number.
  *
  * <p>This gate closes that class: the expected numbers are <b>computed from the atom collections</b>
- * (never hardcoded, D-1409), and each prose site is asserted against the computed values, so a
+ * (never hardcoded), and each prose site is asserted against the computed values, so a
  * mutation in any single site fails at that site's assertion.</p>
  */
 class PolicyVocabularyCountProseTest {

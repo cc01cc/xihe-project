@@ -5,7 +5,7 @@ import { api } from "../../composables/api";
 import type { Session } from "../../types";
 
 /**
- * task-373：独立会话投影的三条判据 —— 缓存命中不重拉、新建立刻可见、切用户清空。
+ * 独立会话投影的三条判据 —— 缓存命中不重拉、新建立刻可见、切用户清空。
  * 它与 `sessions`（当前工作区 live 投影）和 `sessionsByWorkspace`（别组快照）是**三份**状态。
  */
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -39,7 +39,7 @@ beforeEach(() => {
     sessionStorage.clear();
 });
 
-describe("sessionStore workspaceless projection (task-373)", () => {
+describe("sessionStore workspaceless projection", () => {
     it("loads once and serves the cache afterwards; force reloads", async () => {
         const load = vi.spyOn(api, "getWorkspacelessSessions").mockResolvedValue({
             sessions: [row(SESSION_ID, "Standalone")] as never,

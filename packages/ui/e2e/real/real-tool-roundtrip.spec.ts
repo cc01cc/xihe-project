@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -18,7 +18,7 @@ import { seedUserGrant } from "./helpers/user-grants";
 import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
-// PLAN-0372 (BL-28) decision #B: real-lane workspace tool round-trip over the
+// Real-lane workspace tool round-trip over the
 // OpenAI-compatible MiMo connection. The runner imports the OpenAI-compatible
 // provider config (same MiMo endpoint + the same real key) and hands the Agent
 // `XIHE_OPENAI_API_KEY` only when `XIHE_E2E_REAL_ROUTE=openai-compat`; every
@@ -34,7 +34,7 @@ const HOST_ROOT =
         : path.resolve(process.cwd(), "../../.xihe-workspaces"));
 const EVIDENCE_DIR = evidenceDir("plan-0372-real-compat");
 
-// 2026-11-06 (PLAN-0650 M4 V5)：真模型单轮时延会显著超过 fake lane 口径（本机实测
+// 2026-11-06 ：真模型单轮时延会显著超过 fake lane 口径（本机实测
 // mimo-v2.6-flash 一轮 ≈4m45s），原 300s 硬编 budget 直接超时。预算与派生等待一律
 // env 可调（同一条 env，单一旋钮），缺省 900s；不按模型特例硬编。各阶段等待按
 // 原 300s 口径的比例随 budget 缩放，单测/默认缺省（900s）下为原值的 3 倍。
@@ -68,15 +68,15 @@ test.describe("@host PLAN-0372 real lane — OpenAI-compatible tool round-trip",
         const ctx = await registerJourneyUser(request, "real-compat"),
             wsId = ctx.workspaceId;
         const headers = { ...ctx.headers, "X-Workspace-Id": wsId };
-        // PLAN-0372 (BL-28): per-run workspace binding; the restart contract in
+        // per-run workspace binding; the restart contract in
         // this mode carries XIHE_OPENAI_API_KEY (same real key, never printed).
         await ensureAgentWorkspaceBinding(wsId);
         // The rebind leaves CP's cached agent readiness stale until its next
         // probe; the chat gate rejects with AGENT_UNAVAILABLE (llmReady unknown)
-        // if the first send wins that race (2026-10-02 real run, 114ms miss).
+        // when the first send wins that race (real run, 114ms miss).
         await waitForControlPlaneAgentReady(request, headers);
 
-        // PLAN-0374 session gates: Session creation requires at least one
+        // Session gates: Session creation requires at least one
         // workspace-bound agent principal, so seed grants/template/principal/
         // binding and create the Session through the API (session-branch pattern).
         const meRes = await request.get(`${CP_URL}/api/v1/auth/me`, { headers });
@@ -84,7 +84,7 @@ test.describe("@host PLAN-0372 real lane — OpenAI-compatible tool round-trip",
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
         const setupHeaders = { ...headers, "X-Workspace-Id": wsId };
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, setupHeaders, {
             userId,
@@ -110,7 +110,7 @@ test.describe("@host PLAN-0372 real lane — OpenAI-compatible tool round-trip",
             },
         );
         expect(bindRes.status(), await bindRes.text()).toBe(200);
-        // PLAN-0650 M4: task-24 strict resolve maps the instance-layer profile to
+        // Strict resolve maps the instance-layer profile to
         // the *consuming user's own* USER+READY connectionKey='default' (no
         // cross-owner fallback). The runner seeds that connection on its admin
         // account; this spec acts as a fresh journey user, so seed our own before

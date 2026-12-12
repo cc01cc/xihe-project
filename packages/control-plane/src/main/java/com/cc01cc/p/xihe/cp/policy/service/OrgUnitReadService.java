@@ -16,14 +16,13 @@ import java.util.UUID;
 /**
  * Who may see which org-unit nodes and members.
  *
- * <p>The two gates and their <b>order</b> are the whole content of this class (design §4.1/§4.3,
- * `tasks.md` M2-11 判据③):</p>
+ * <p>The two gates and their <b>order</b> are the whole content of this class:</p>
  *
  * <ol>
  *   <li><b>Scope</b> — resolved first, and it is what answers `404`. A caller with no membership row
  *       and no instance-scope `READ_ORG_UNIT_MEMBERS` is told the unit does not exist, for any unit
  *       id, existing or not. That is not politeness: a 403 there would confirm existence to a
- *       non-member, which is exactly the leak the ruling forbids.</li>
+ *       non-member, which is exactly the leak this ordering forbids.</li>
  *   <li><b>Atom</b> — only then `READ_ORG_UNIT_MEMBERS`. A member without it is refused with 403;
  *       had the atom gate run first (as a `@PreAuthorize` would), every non-member would get 403
  *       too and the 404 above could never be produced.</li>
@@ -31,18 +30,18 @@ import java.util.UUID;
  *
  * <p>Two visibility shapes fall out: a <b>member</b> sees the subtree of its own unit
  * (`path <@ own.path`); an <b>instance-level reader</b> (atom, no membership) sees the whole tree.
- * The second shape is not a back door — design §4.2 grants the instance admin the atoms at
- * instance scope, and there is no other way to hold `READ_ORG_UNIT_MEMBERS` without a membership
- * row today (`org_unit_preset_bindings` is M1-9 and absent).</p>
+ * The second shape is not a back door — the instance admin holds the atoms at instance scope, and
+ * there is no other way to hold `READ_ORG_UNIT_MEMBERS` without a membership row.</p>
  *
- * <p>No caching (M2-10a): every call re-reads the membership row, so a move changes what a caller
- * sees on the next request. A memoized scope here would be the exact bug G2 exists to prevent.</p>
+ * <p>No caching: every call re-reads the membership row, so a move changes what a caller sees on
+ * the next request. A memoized scope here would be the exact bug this ordering exists to
+ * prevent.</p>
  */
 @Service
 public class OrgUnitReadService {
 
-    /** The read atom of design §4.2. A separate "read the tree" atom was not invented: M2-2 froze
-     *  the atom set, and a tree node carries no member detail to justify a second atom. */
+    /** The read atom for the tree. A separate "read the tree" atom would be a second vocabulary
+     *  entry for the same visibility, and a tree node carries no member detail to justify it. */
     public static final String READ_ATOM = ToolFaceRegistry.ACTION_READ_ORG_UNIT_MEMBERS;
 
     private final OrgUnitReadRepository units;

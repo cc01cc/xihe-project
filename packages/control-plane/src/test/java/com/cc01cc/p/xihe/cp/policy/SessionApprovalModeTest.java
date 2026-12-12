@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * The session approval override is stored only as {@code sessions.approval_mode}. The retired
+ * The session approval override is stored only as {@code sessions.approval_mode}. The
  * permission tier has no read or write path through this component.
  */
 class SessionApprovalModeTest {

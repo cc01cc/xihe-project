@@ -45,7 +45,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-1711: a Workspace Job terminal fact fans out to task-1708's fixed Action. */
+/** A Workspace Job terminal fact fans out to the fixed automation Action. */
 class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest {
 
     @Autowired private WorkspaceFixture workspaceFixture;

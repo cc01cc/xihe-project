@@ -27,16 +27,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-960 (R25/R29/R30): the org-member candidate read face, asserted as invariants rather than
+ * The org-member candidate read face, asserted as invariants rather than
  * specific ids or counts.
  *
- * <p><b>R25/R29</b> — a candidate is a subject that belongs to <b>no unit at all</b>. The assertion
+ * <p>The first rule — a candidate is a subject that belongs to <b>no unit at all</b>. The assertion
  * {@code candidates ∩ members(whole tree) == ∅} is deliberately not scoped to the unit being edited:
- * the bug this card fixes is a list that offered people already sitting somewhere in the tree, so
+ * the bug this guard fixes is a list that offered people already sitting somewhere in the tree, so
  * "not in <i>this</i> unit" would let the same person be added twice. A subject in a descendant unit
  * moves through the existing {@code move} face instead.</p>
  *
- * <p><b>R30</b> — hierarchy is expressed only by the unit tree. The org member read/write faces must
+ * <p><b>Hierarchy</b> is expressed only by the unit tree. The org member read/write faces must
  * not grow a per-row identity such as {@code role: "lead"} / {@code 负责人} to create a level
  * difference inside one unit. {@link #orgMemberFacesCarryNoHierarchyIdentityMarker()} scans the
  * sources; {@link #theHierarchyMarkerScannerFailsOnAPeerLevelLeadField()} proves the scanner itself
@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OrgUnitMemberCandidateReadTest extends AbstractIntegrationTest {
 
     /**
-     * Identity labels that would turn a flat member list into a level (R30/D-1935). The generic word
+     * Identity labels that would turn a flat member list into a level. The generic word
      * {@code role} is not matched on its own: preset bindings legitimately use "role", and the
      * hierarchy ban is about a member-level lead/leader/owner-label field, not governance presets.
      */

@@ -7,7 +7,7 @@ import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
 
 /**
- * Registers the XH Channel WebSocket endpoint (PLAN-245).
+ * Registers the XH Channel WebSocket endpoint.
  *
  * <p>Active only when {@code xihe.channel.enabled=true} (default false). With
  * the switch off, no WS endpoint exists and Runtime keeps the plain-HTTP

@@ -2,7 +2,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 
 /**
- * task-167 · 实例层「导入技能」写面（mock 车道）。
+ * 实例层「导入技能」写面（mock 车道）。
  *
  * <p>只验**一条真链路**：持有 `MANAGE_SKILL_LIBRARY` → 入口可点 → 填 JSON 批 → 提交 → 夹具返回
  * `SkillImportResponse`（`created:1`）→ 列表从 1 行变 2 行。之所以要 e2e 而不只单测：单测里
@@ -179,9 +179,9 @@ test.describe("实例层技能导入（task-167）", () => {
         await expect(entry).toBeDisabled();
         const reason = page.getByTestId("skills-write-disabled");
         await expect(reason).toBeVisible();
-        // task-67（F-17 补条）：这条原先钉的是**原子常量** `MANAGE_SKILL_LIBRARY`，文案去泄露后
-        // （A03 f63195fc3）它恒红 —— 改文案没改断言，且当时只跑了改过的 spec，所以红了两笔才被发现。
-        // 两面都要有，只留一面就是 F-17 的原始形态：
+        // 这条钉的是**原子常量** `MANAGE_SKILL_LIBRARY` 与用户可见文案两面：文案去泄露后
+        // 只钉常量会恒红 —— 改文案没改断言，且只跑了改过的 spec，所以红了两笔才被发现。
+        // 两面都要有，只留一面就是当初的原始形态：
         //   正向 —— 钉用户真正看到的人话；
         //   反向 —— 钉住常量不许回流进用户文案（这条面另有仪器：DEV-011 §14 的「权限原子/枚举常量」
         //   形态 /[A-Z][A-Z0-9]+(_[A-Z0-9]+)+/ 由 check:copy-leak 在技能三面上跑，当前 0 命中）。

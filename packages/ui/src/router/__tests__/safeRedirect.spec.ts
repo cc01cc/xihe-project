@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loginRedirectTarget, safeRedirect } from "../safeRedirect";
 
 /**
- * task-224 档 4：`safeRedirect` 的反向用例。
+ * `safeRedirect` 的反向用例。
  *
  * 这四条对应任务卡点名要拒的输入（`/login` 开头、嵌套 `redirect=`、超长、正常路径），
  * 另补 `//host`（协议相对 URL）与被回收的空白/非字符串入参 —— 它们都会让"回跳"变成
@@ -50,7 +50,7 @@ describe("safeRedirect", () => {
     });
 
     /**
-     * task-2165 / WUI-013：入口守卫只能写入**单层** redirect。
+     * 入口守卫只能写入**单层** redirect。
      *
      * <p>复现：清 localStorage 后访问 `/workbench/<id>` ⇒ 守卫记下 target；浏览器入口
      * 在 `?redirect=` 上把整串 URL 再套一次就变成 `login?redirect=/login?redirect=…`。

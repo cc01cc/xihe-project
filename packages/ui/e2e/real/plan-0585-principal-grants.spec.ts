@@ -1,14 +1,14 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openAgentsPanel } from "../helpers/agents-panel";
 
 /**
- * PLAN-0610 W5c — **retirement spec** (formerly the PLAN-0585 M2 acceptance for the grant page).
+ * **Retirement spec** for the grant page acceptance.
  *
- * The `/api/v1/principal-grants/*` write surface was retired in W2 (decision #28: `410
- * PRINCIPAL_GRANTS_RETIRED`, `source='direct'` rows went inert with V88) and the admin page itself
+ * The `/api/v1/principal-grants/*` write surface answers `410
+ * PRINCIPAL_GRANTS_RETIRED`; `source='direct'` rows are inert and the admin page itself
  * is retired in W5c: the component is gone, the nav entry is gone, and `/settings/principal-grants`
  * is a **redirect** to `/settings/presets` so an old bookmark does not land on a blank route.
  *
@@ -37,7 +37,7 @@ interface AdminSession {
 /**
  * The exact shape `stores/auth.ts` hydrates from `localStorage["xihe-user"]`.
  *
- * PLAN-0610 W3-2b (decision #22): authority comes from `capabilities`, never from a `role` string, so
+ * Authority comes from `capabilities`, never from a `role` string, so
  * seeding a `role` (as this spec used to) would silently render every admin surface as its 403
  * branch — that is exactly the fixture mistake the old comment warned about, one level deeper.
  */
@@ -152,7 +152,7 @@ async function firstWorkspace(
     return rows[0].id;
 }
 
-/** Seeds the UI auth context without driving the login form (PLAN-0560 storage shape). */
+/** Seeds the UI auth context without driving the login form (storage shape). */
 function seedContext(page: Page, session: AdminSession, asAdmin: boolean) {
     const identity: Identity = {
         id: session.userId,
@@ -247,7 +247,7 @@ test.describe("@host PLAN-0610 W5c principal-grant retirement", () => {
         });
 
         await page.goto("/settings/user/model-config", { waitUntil: "load" });
-        // 运维/安全项有语义 testid（task-171）；下面「退役面不得被链」那条断言的语义就是 URL，
+        // 运维/安全项有语义 testid；下面「退役面不得被链」那条断言的语义就是 URL，
         // 继续按 href 断言退役面不在左栏。
         const rolesItem = page.getByTestId("settings-nav-ops-roles");
         await expect(rolesItem).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -276,7 +276,7 @@ test.describe("@host PLAN-0610 W5c principal-grant retirement", () => {
 
     test("F-02 guidance points at the role surface, not the retired page", async ({ page }) => {
         seedContext(page, admin, true);
-        // task-134：入口已从工具栏迁到成员页 -> 智能体页签（D-1538）。
+        // 入口已从工具栏迁到成员页 -> 智能体页签。
         await openAgentsPanel(page, { workspaceId: admin.workspaceId, timeout: LONG_TIMEOUT_MS });
 
         const link = page.getByTestId("agent-grant-panel-link");

@@ -1,5 +1,5 @@
 /**
- * R17（`task-40`）：VIEWER 只读 —— **资源区四个写面**的权限断言。
+ * VIEWER 只读 —— **资源区四个写面**的权限断言。
  *
  * 背景：已关闭的 C1（工作区 MCP 面板 `readonly` 在搬家时丢失 ⇒ VIEWER 可保存）是 P0 级回归。
  * 搬一次家就丢一次门，靠人记得是不够的 —— 本文件给四个资源页各钉一条**机器可判**的断言。
@@ -70,7 +70,7 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
               : undefined),
     });
 
-    // 兜底：未桩的端点一律 200 `{}`（与 `plan-0560-settings.spec.ts` 同形；mock 车道没有真后端）。
+    // 兜底：未桩的端点一律 200 `{}`（mock 车道没有真后端）。
     await page.route("**/api/v1/**", (route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
     );
@@ -305,7 +305,7 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await bootResourcePage(page, { role: "VIEWER" });
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
 
-        // 阳性锚点：工作区设置页的 MCP 面板容器在（D-1432/task-41：WORKSPACE 层 MCP 搬回设置页，
+        // 阳性锚点：工作区设置页的 MCP 面板容器在（WORKSPACE 层 MCP 搬回设置页，
         // 资源区只剩指路卡 ⇒ 必须落在 `ws-settings-mcp`，而不是 `resources-header`）。
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
 
@@ -320,7 +320,7 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await expect(page.getByTestId("workspace-mcp-readonly-reason")).toBeVisible();
 
         // ④ 保存 / 授权按钮按产品口径**不渲染**（`WorkspaceMcpPanel.vue:245/279` 的 `v-if="!readonly"`）;
-        //    这条与 `plan-0560-settings.spec.ts:139` 同源，本文件不另立相反口径。
+        // 这条与设置页只读门同源，本文件不另立相反口径。
         await expect(page.getByTestId("mcp-config-save")).toHaveCount(0);
         await expect(page.locator('[data-testid^="remote-mcp-"] button')).toHaveCount(0);
 

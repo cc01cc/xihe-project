@@ -4,13 +4,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 /**
- * task-310 判据：`--input`（可交互控件边界）对**最差底面**必须 ≥ 3.10:1（WCAG 1.4.11 要 3:1，
+ * 判据：`--input`（可交互控件边界）对**最差底面**必须 ≥ 3.10:1（WCAG 1.4.11 要 3:1，
  * 3.10 是我们刻意留的余量 —— 写进断言，才不会被下一个人当"多出来的 0.1"抹掉）。
  *
- * 为什么要有这条测试（Lead 2026-11-13 裁定）：token 改好之后，`ConfigDomainPanel.spec.ts` 只能
+ * 为什么要有这条测试：token 改好之后，`ConfigDomainPanel.spec.ts` 只能
  * 断言「用了 `border-input` 这个 token」，**不再断言「对比度够」**。于是有人把 `--input` 改回
  * `oklch(0.928 …)`，那条 spec 依然全绿，而 10 个格子会一起掉到 1.1:1。
- * ⇒ 证据只证明某个时刻；**10 格读数必须是会红的断言**（`D-1162` ③ 的同一形态）。
+ * ⇒ 证据只证明某个时刻；**10 格读数必须是会红的断言**（同类形态）。
  *
  * 分母纪律：报的是 5 个底面里**最差**的那个（`--muted` 恒为最差），只按 `--background` 算会系统性
  * 偏乐观（旧值就是这样"过"了 3.11，实测 2.54）。
@@ -47,7 +47,7 @@ const MIN_RATIO = 3.1;
  *  （--background 0.97→0.985、--muted / --accent 0.93→0.97），同一套 canvas 重新实测十组：
  *  **只有 light/neutral 变了，3.136 → 3.525** —— 最差底面仍然是 --muted，是它自己从 0.93
  *  抬回官方 0.97 之后与 --input 的差变小了；其余九组逐条复测与原值一致，原样保留。
- *  读数与脚本：internal/A03-xihe/evidence/2026-11-21-palette-b/（browser-measure.json）。</p> */
+ *  读数与脚本见运维记录。</p> */
 const MEASURED: Record<string, number> = {
     "light/neutral": 3.525,
     "light/gray": 3.184,
@@ -197,7 +197,7 @@ const cells = PALETTES.map((p) => {
     };
 });
 
-describe("--input 对比度（task-310）：10 格 × 5 底面，最差 ≥ 3.10", () => {
+describe("--input 对比度：10 格 × 5 底面，最差 ≥ 3.10", () => {
     it("10 格全部达标（暗色最差的 dark/stone 是刻意贴线的那一格）", () => {
         const bad = cells
             .flatMap((c) => [
@@ -234,7 +234,7 @@ describe("--input 对比度（task-310）：10 格 × 5 底面，最差 ≥ 3.10
         expect(r.worst).toBeLessThan(MIN_RATIO);
         expect(r.worst).toBeLessThan(3);
         // 分母选错的现场：改前值对**纯白 #fff** 算是过 3:1 的（旧注释就是这么写出"3.11"的），
-        // 对真底面 oklch(0.97) 只有 2.854、对 --muted 2.54 ⇒ 分母选错方向会系统性掩盖问题（D-1139）。
+        // 对真底面 oklch(0.97) 只有 2.854、对 --muted 2.54 ⇒ 分母选错方向会系统性掩盖问题。
         const white = { r: 255, g: 255, b: 255 };
         const onWhite = contrast(over(oklchToRgb("oklch(0.66 0 0)"), white), white);
         expect(Math.round(onWhite * 1000) / 1000).toBeGreaterThan(3);

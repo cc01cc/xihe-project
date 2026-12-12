@@ -4,7 +4,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0651 T1.4 test fake: a {@link RequesterAuthority} that answers
+ * A test fake: a {@link RequesterAuthority} that answers
  * {@link #holdsActionAtom(UUID, String, UUID)} from an <b>explicitly declared</b> atom set and
  * denies everything else.
  *
@@ -14,7 +14,7 @@ import java.util.UUID;
  * <em>which atom</em> a management operation needs. Here a test must name the atom, so the
  * assertion documents the authorization fact it stands on.</p>
  *
- * <p><b>Coverage contract (Lead ruling ④):</b> this fake may only be used where the real semantic
+ * <p><b>Coverage contract:</b> this fake may only be used where the real semantic
  * is covered by an integration test that materializes the seeded role. For the agent-principal
  * surface that is {@code AgentPrincipalScopeContractTest} / {@code AgentPrincipalVisibilityContractTest}
  * / {@code AgentPrincipalHooksHttpTest} / {@code AgentPrincipalContextPolicyHttpTest} (they run
@@ -37,7 +37,7 @@ public final class DeclaredAtomAuthority extends RequesterAuthority {
     }
 
     /**
-     * PLAN-0651 T1.5-A1: {@code AgentPrincipalService.requireUserAction} now delegates to the shared
+     * {@code AgentPrincipalService.requireUserAction} delegates to the shared
      * kernel entry {@link RequesterAuthority#allowsForUser} (same {@code findScopedGrants} +
      * {@code evaluator.allows} sequence, moved so the two implementations cannot drift). The fake
      * declares the atoms, so the equivalent answer here is "every requested action class is

@@ -34,7 +34,7 @@ function credential(overrides: Partial<CredentialSummary> = {}): CredentialSumma
     };
 }
 
-describe("credentials store (task-239)", () => {
+describe("credentials store", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -50,8 +50,8 @@ describe("credentials store (task-239)", () => {
 
         await store.load("WORKSPACE", "ws-1");
 
-        // task-239 的核心：WORKSPACE 层两参必须同时发出（缺 ownerId ⇒ CP 回落成调用者
-        // user id ⇒ 403，task-237 真栈实测）。这条断言的对象就是**构造出的请求参数**，
+        // WORKSPACE 层两参必须同时发出（缺 ownerId ⇒ CP 回落成调用者
+        // user id ⇒ 403，真栈实测）。这条断言的对象就是**构造出的请求参数**，
         // 而 `api.ts:4939-4946` 是该 URL 的唯一构造点 ⇒ 断言入参 ≡ 断言 URL。
         expect(mockedApi.listCredentials).toHaveBeenCalledTimes(1);
         expect(mockedApi.listCredentials).toHaveBeenCalledWith({
@@ -118,7 +118,7 @@ describe("credentials store (task-239)", () => {
         expect(store.scopeMissing).toBe(false);
     });
 
-    it("reloads the same layer after a mutation (既有隐性 bug：旧实现退回 USER 层)", async () => {
+    it("reloads the same layer after a mutation (不是退回 USER 层)", async () => {
         mockedApi.createCredential.mockResolvedValue(credential() as never);
         mockedApi.listCredentials.mockResolvedValue({ credentials: [credential()], count: 1 });
         const store = useCredentialsStore();
@@ -126,7 +126,7 @@ describe("credentials store (task-239)", () => {
         await store.load("WORKSPACE", "ws-1");
         await store.create({ ownerType: "WORKSPACE", ownerId: "ws-1", label: "ws key" } as never);
 
-        // 旧实现 `create` 里是 `await load()`（无参）⇒ 建完工作区凭据后列表会翻回个人层。
+        // `create` 里若无参 `await load()`⇒ 建完工作区凭据后列表会翻回个人层。
         // 新实现按 lastScope 重载 ⇒ 两次请求都带同一个 ownerId，且第二次不是 `{}`。
         const calls = mockedApi.listCredentials.mock.calls;
         expect(calls).toHaveLength(2);

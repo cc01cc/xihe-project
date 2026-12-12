@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -19,12 +19,12 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * PLAN-0630 T5.9 — headed real-stack walkthrough (V14):
+ * Headed real-stack walkthrough:
  *   real agent calls `spawn_agent` → the child session appears with a PRIMARY participant →
  *   the child session is interactive → a budget refusal is visible in the UI (not silent).
  *
  * Evidence: 4 screenshots + the session/run ids of every step under
- * `one/.local/evidence/plan-0630/` (host-e2e §6 — never inside the worktree), plus the
+ * `.local/evidence/` (host-e2e §6 — never inside the worktree), plus the
  * refusal text asserted from the rendered DOM.
  */
 
@@ -155,7 +155,7 @@ async function ensureOpenAiCompatConnection(
             apiTypeId: "openai-chat-completions",
             apiTypeVersion: 1,
             apiKey,
-            // task-24 严格解析：instance 层 profile（runner 导入 `openai`/`default`/`mimo-v2.6-flash`）
+            // 严格解析：instance 层 profile（runner 导入 `openai`/`default`/`mimo-v2.6-flash`）
             // 只在**消费用户自己**的 USER 连接里按 providerId+connectionKey 查 READY；key 不是
             // `default` 时 `POST /sessions` 直接 409 LLM_PROFILE_CONFLICT。改名只动夹具标识。
             connectionKey: "default",
@@ -240,7 +240,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         ]);
         const connection = await ensureOpenAiCompatConnection(request, headers, MODEL_ID);
 
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, headers, {
             userId,
@@ -249,7 +249,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             systemPrompt:
                 "You are an orchestration agent. When the user asks you to spawn a child agent, call the spawn_agent tool with the given prompt. Reply concisely.",
             // host-e2e §3: spawn_agent is a CP-owned MCP tool and only exists
-            // for a workspace-tool run (toolMode=workspace).
+            // Covers a workspace-tool run (toolMode=workspace).
             toolMode: "workspace",
             modelIntent: { provider: "openai", model: MODEL_ID },
             presetName: "PLAN0630 Delegation Role",
@@ -271,7 +271,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         // 工作区 cap 的两道校验（AgentPrincipalService.setWorkspaceCap）：cap ⊆ principal 原子
         // 并集 **且** ⊆ 操作者并集。新 principal 只带 agent_default 原子，SPAWN_AGENT 必须先落
         // grants 才能通过 —— 而且是**每行单原子**（多原子行会被 RoleGrantMaterializer 判
-        // malformed 并在 repair 路径撞 uq_grants_role_atom，BL-230）。instance 作用域行镜像
+        // malformed 并在 repair 路径撞 uq_grants_role_atom）。instance 作用域行镜像
         // 角色授权，绑定写的是 workspace 作用域行，唯一键不冲突。配方照 0649（已验证）。
         psql(
             `INSERT INTO grants (id, granter_type, granter_id, subject_type, subject_id, permissions, source, scope_type, scope_id, read_state, created_at)
@@ -311,7 +311,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             "the principal carries SPAWN_AGENT before the session freezes its snapshot",
         ).toBeGreaterThan(0);
 
-        // M1 budget: maxCount=1 → the first spawn of a run is allowed, the second is refused
+        // Budget: maxCount=1 → the first spawn of a run is allowed, the second is refused
         // with DELEGATION_LIMIT_EXCEEDED while the first child is still in flight.
         const delegationPolicy = await request.patch(
             `${CP_URL}/api/v1/agent-principals/${principalId}`,
@@ -357,7 +357,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const modal = page.locator('[data-testid="modal-content"]');
         /**
-         * PLAN-0663: "no approval modal on screen" is a state over time — the modal is portal-rendered
+         * "no approval modal on screen" is a state over time — the modal is portal-rendered
          * and re-rendered by SSE, so a one-shot `toBeHidden()` can observe a detached node mid-update
          * (`Received: undefined`) and flake. Poll the VISIBLE state instead.
          */
@@ -395,7 +395,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             fullPage: false,
         });
         await modal.locator('[data-testid="approval-approve"]').click();
-        // PLAN-0663 §r3 定性：`toBeHidden()` 是一次性 DOM 快照，而审批模态是 portal 渲染并被 SSE
+        // 定性：`toBeHidden()` 是一次性 DOM 快照，而审批模态是 portal 渲染并被 SSE
         // 重渲染（BaseModal.vue:44/48/57）——快照可能读到被替换/脱离的节点（`Received: undefined`），
         // 或与常驻 dock panel 的重渲染竞争，产生假红。改用本文件 :366-389 已定的可见性轮询：
         // 「absent 或 hidden」都算"不再显示"，只有仍然可见才红。
@@ -500,7 +500,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         await expect(primaryBadge, "the members dock shows the PRIMARY badge").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        // BL-240: the badge renders the **localized role label** from
+        // the badge renders the **localized role label** from
         // `workspace.participantRolePrimary` (zh「主智能体」/ en "Primary agent") and keeps the wire
         // enum on `data-session-role`; the retired `/PRIMARY|主要/i` pattern predated that i18n key
         // ("主要" is no longer any label). Pin BOTH facts — the structural role attribute and the
@@ -564,10 +564,10 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         persist();
 
         // ── Step 4: two spawn attempts in one parent run → the precheck refuses the over-budget one ──
-        // PLAN-0663 (BL-255): the delegation budget is evaluated BEFORE an approval request exists.
+        // the delegation budget is evaluated BEFORE an approval request exists.
         // The first spawn of this run still asks (and gets) the modal; once its child is in flight the
         // second spawn is refused by the precheck — it must NOT open a second modal, and it must not
-        // leave a pending approval row behind (that residue is what BL-240 hit).
+        // leave a pending approval row behind.
         await page.goto(workspaceSessionPath(wsId, parentSessionId), { waitUntil: "load" });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await waitForIdleSession(request, headers, parentSessionId);
@@ -587,7 +587,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             page,
             "请连续调用 spawn_agent 工具两次（必须两次都用工具调用）：第一次的 prompt 填「回复标记 T59-SPAWN-ONE」，第二次的 prompt 填「回复标记 T59-SPAWN-TWO」。两次调用之间不要等待，也不要只调用一次。",
         );
-        // PLAN-0663: with the budget already exhausted (step1's child still owns the single slot),
+        // with the budget already exhausted (step1's child still owns the single slot),
         // BOTH spawn calls of this run are refused by the precheck — no approval modal may appear at
         // all. The `approvalSeen` branch only covers the (rare) snapshot where a slot is still free:
         // approval semantics are unchanged there, and the second call is still refused by the precheck.
@@ -653,7 +653,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             refusedRows,
             "a precheck refusal must not be the post-approval (TOCTOU) branch",
         ).not.toContain("post_approval");
-        // V1 (DOM): the durable facts are asserted above and persisted first; the modal must not be on
+        // the durable facts are asserted above and persisted first; the modal must not be on
         // screen either (single-shot read — the DOM is re-rendered by SSE, so a polled locator can
         // observe a detached node mid-update and flake).
         // 同类 portal + SSE 重渲染风险（与 :406 同源）：一次性 `isVisible()` 快照可能读到
@@ -676,7 +676,7 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
             )
             .toBe(false);
 
-        // V14/T5.9 criterion: the refusal must be visible in the UI, not a silent failure.
+        // Criterion: the refusal must be visible in the UI, not a silent failure.
         // 2026-11-05 第 2 次实跑实证：`page.reload()` 后消息列表是**异步渲染**（窗口化列表首屏更晚），
         // 原先只等 `chat-input` 就读 DOM ⇒ `conversationText=[]` 假红（截图证明拒绝当时已可见）。
         // 因此先等消息列表真正渲染，再展开工具卡；"拒绝可见"改用轮询断言（判据不降级）。

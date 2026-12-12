@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1913: the per-user decision-guard profile store.
+ * The per-user decision-guard profile store.
  *
  * <p>The profile belongs to the user ({@code owner_user_id}); the executor principal
  * ({@code principal_id}) is replaceable. A missing or disabled profile is the same answer as

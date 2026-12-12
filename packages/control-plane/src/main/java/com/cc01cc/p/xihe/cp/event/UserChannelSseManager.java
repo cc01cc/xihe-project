@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * PLAN-0660 T5.4 — the **user-level** SSE channel behind {@code GET /api/v1/user-events}.
+ * The **user-level** SSE channel behind {@code GET /api/v1/user-events}.
  *
  * <p>Frozen contract ({@code spec/session/user-channel.md} §4):</p>
  * <ul>
@@ -179,7 +179,7 @@ public class UserChannelSseManager implements UserChannelPort {
     }
 
     /**
-     * task-1651: an announcement changed. The hint carries identifiers only — the body and read
+     * An announcement changed. The hint carries identifiers only — the body and read
      * counts stay behind {@code GET /api/v1/announcements}; no replay is promised.
      */
     public void announcementChanged(String userId, String announcementId, String channelId,

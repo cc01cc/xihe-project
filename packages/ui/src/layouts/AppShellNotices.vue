@@ -23,7 +23,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
+    <!-- SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
     <SseSubscriberLimitNotice
         v-if="userChannelLimitActive"
         channel="user"

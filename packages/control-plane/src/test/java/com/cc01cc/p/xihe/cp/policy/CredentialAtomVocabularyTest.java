@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0496 M1 (T1.1/T1.3): the credential vocabulary — three atoms with the canonical
+ * The credential vocabulary — three atoms with the canonical
  * {@code credential:<uuid>} / {@code credential:*} resource namespace, and the fail-fast
  * request rule (evaluation requests must carry a concrete id, never the wildcard).
  */
@@ -116,7 +116,7 @@ class CredentialAtomVocabularyTest {
 
     @Test
     void resourceCoversIsKeyedByActionClassNotResourcePrefix() {
-        // non-credential atom with a credential-prefixed resource keeps the legacy rule
+        // non-credential atom with a credential-prefixed resource keeps the existing rule
         assertTrue(ToolFaceRegistry.resourceCovers("read", "*", "credential:whatever"));
         assertFalse(ToolFaceRegistry.resourceCovers("read", "credential:abc", "credential:whatever"));
         // the credential namespace applies to the credential atoms

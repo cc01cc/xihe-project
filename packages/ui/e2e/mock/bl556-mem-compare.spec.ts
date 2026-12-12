@@ -1,8 +1,8 @@
-// timeout-exempt: CDP heap 采样 + prepend 几何稳定，按 BL-348 通道协议超默认 30s
+// timeout-exempt: CDP heap 采样 + prepend 几何稳定，按 CDP 通道协议超默认 30s
 /**
- * PLAN-0760 内存对照（2000 档）：prepend 前后 CDP JS heap + rendered rows 窗口有界。
+ * 内存对照（2000 档）：prepend 前后 CDP JS heap + rendered rows 窗口有界。
  *
- * 复用 BL-348 的 CDP 采样协议（collectGarbage×2 → rAF → 连采取中位）。
+ * 复用 CDP 采样协议（collectGarbage×2 → rAF → 连采取中位）。
  * 对照点：首屏 500（N=最近段）→ 连点 prepend 到 M=1500（总 2000）前后各采样一次，
  * 验证 ① JS heap 增长有界 ② rendered rows < 总量/4（虚拟滚动窗口有界，不随总量线性膨胀）。
  */

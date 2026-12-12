@@ -1,5 +1,5 @@
 /*
- * PLAN-0631 M2 视觉语言候选 C —— 现状+（current plus / consistency only）。
+ * 视觉语言候选 C —— 现状+（current plus / consistency only）。
  *
  * **仅用于对比与回归，非发布默认**：默认视觉语言是 B（密集，token 在
  * `src/styles/main.css` 的 `:root`）。本文件只在 `?variant=c` 时覆盖默认值，

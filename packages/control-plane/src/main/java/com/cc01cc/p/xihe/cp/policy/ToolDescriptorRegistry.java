@@ -72,7 +72,7 @@ public final class ToolDescriptorRegistry {
             List.of(LEVEL_INSTANCE, LEVEL_WORKSPACE);
     private static final Set<String> WEB_FETCH_FORMATS = Set.of("text", "html", "markdown");
     private static final Set<String> OUTPUT_STREAMS = Set.of("stdout", "stderr");
-    /** Mirrors ToolTimeoutPolicy: synchronous tool budget is capped at 30 s by product ruling. */
+    /** Mirrors ToolTimeoutPolicy: synchronous tool budget is capped at 30 s by product policy. */
     private static final long TOOL_TIMEOUT_DEFAULT_SECONDS = 30L;
     private static final long TOOL_TIMEOUT_MAX_SECONDS = 30L;
     /** The same real face table used by policy; only its instance API can enumerate tools. */

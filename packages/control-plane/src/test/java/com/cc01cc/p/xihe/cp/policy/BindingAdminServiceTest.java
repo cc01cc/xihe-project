@@ -32,17 +32,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0773 M2-8c: the org-unit role-binding <b>write gate</b>, and its agreement with the
+ * The org-unit role-binding <b>write gate</b>, and its agreement with the
  * evaluation side.
  *
- * <p><b>Evidence level, stated up front.</b> {@code org_unit_preset_bindings} is {@code M1-9}'s table
+ * <p><b>Evidence level, stated up front.</b> {@code org_unit_preset_bindings} is a table
  * and does not exist yet, so there is no writer to interrupt and no {@code count(*)} to compare.
  * The two proofs available — and the ones this class makes — are:</p>
  *
  * <ol>
- *   <li><b>refused, and no writer was reached</b>: on a {@code 409} the only two things that can
+ *   <li><b>refused, and no writer reached</b>: on a {@code 409} the only two things that can
  *       write a binding in this service ({@link GrantPresetBindingRepository} through the
- *       materializer) were <i>never touched</i> ({@code verifyNoInteractions}). "No row was
+ *       materializer) stay <i>untouched</i> ({@code verifyNoInteractions}). "No row
  *       written" is a structural statement here, not an observation about an empty table;</li>
  *   <li><b>both sides agree on every atom set</b>: the gate refuses exactly the roles that
  *       {@code OrgUnitGrantExpander} drops — same {@code OrgUnitGovernancePolicy}, two entry
@@ -96,9 +96,9 @@ class BindingAdminServiceTest {
     }
 
     /**
-     * The card's named negative case: a role carrying a workspace-content atom is refused with
+     * The named negative case: a role carrying a workspace-content atom is refused with
      * {@code 409 ORG_SCOPE_PRESET_FORBIDDEN}, the message names the preset <b>and</b> the atom, and no
-     * writer in this service was reached.
+     * writer in this service reached.
      */
     @Test
     void orgBindingWithContentAtomIs409() {
@@ -115,8 +115,8 @@ class BindingAdminServiceTest {
                 "the refusal must name the role: " + refused.getMessage());
         assertTrue(refused.getMessage().contains(ToolFaceRegistry.ACTION_EXEC),
                 "the refusal must name the offending atom: " + refused.getMessage());
-        // Structural: nothing that can write a binding row was reached at all. There is no
-        // org_unit_preset_bindings writer in this repository yet (M1-9), and the gate precedes every
+        // Structural: nothing that can write a binding row gets reached at all. There is no
+        // org_unit_preset_bindings writer in this repository yet, and the gate precedes every
         // writer there will be — asserted here so the ordering cannot silently invert later.
         verifyNoInteractions(bindings, materializer, audit);
     }

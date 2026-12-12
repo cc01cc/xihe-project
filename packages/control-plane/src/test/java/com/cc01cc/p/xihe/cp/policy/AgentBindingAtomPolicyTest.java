@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-1659: the agent binding gate is resource-aware. The action-only table lookup is not enough:
+ * The agent binding gate is resource-aware. The action-only table lookup is not enough:
  * an agent may hold `credential_use` only for one exact credential, and the workspace cap must
  * compare the whole `(action, resource)` pair.
  */

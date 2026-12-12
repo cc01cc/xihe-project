@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-2031: the instance-manifest application boundary.
+ * The instance-manifest application boundary.
  *
  * <p>The launcher owns the manifest schema, atomic write and CAS. This service only:
  * validates that the typed patch is non-empty, converts the whitelisted fields into launcher

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0646 MVP static gate: the thread seam decides visibility by scope ownership, never by role name,
+ * Static gate: the thread seam decides visibility by scope ownership, never by role name,
  * instance-admin special-casing or capability string matching (the @PreAuthorize("isAuthenticated()")
  * gate is the only auth touch). Anything that reintroduces a privileged special case turns this red.
  */

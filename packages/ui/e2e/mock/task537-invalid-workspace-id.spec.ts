@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { isUuid } from "../../src/lib/uuid";
 
 /**
- * task-537（Lead 2026-11-14 派；来自 task-397 真栈读数）：**非 UUID 的工作区路径不许渲染成空壳**。
+ * **非 UUID 的工作区路径不许渲染成空壳**。
  *
  * <p>真栈修前读数：`/workspace/workspace-1` ⇒ CP `400 X-Workspace-Id must be a UUID`（两条），
  * 左栏「还没有工作区」、页面无任何错误文案 —— 用户看到的是「空」而不是「错」。</p>
@@ -14,7 +14,7 @@ import { isUuid } from "../../src/lib/uuid";
  * ① 明确错误态（不是空态）② 非法 id 一次都不发给后端 ③ 合法 UUID 不被误伤（负向对照）。</p>
  */
 
-// task-239（2026-11-15）：这里**必须**是形状非法的值 —— 守卫 `router/index.ts:610` 只在 `!isUuid(id)` 时
+// 这里**必须**是形状非法的值 —— 守卫 `router/index.ts:610` 只在 `!isUuid(id)` 时
 // 才清上下文回列表页。此前 `0cc0faeb9`机械替换 249 处 `workspace-1` → `11111111-1111-4111-8111-111111111111`，
 // 把本行也换成了**形状合法的固定 UUID**（那个值是 mock 夹具的正常工作区 id）⇒ 守卫不触发 ⇒ 渲染工作区壳
 // ⇒ 负向对照自我失效（测试红，但产品是对的）。形状判定只看 `UUID_PATTERN`、不验版本位，所以"看起来像 v4"也是合法。
@@ -60,7 +60,7 @@ test("task-537 非 UUID 工作区路径：回列表页 + 明确错误态 + 不�
 
     // ① 落地在工作区列表页（可行动作就在眼前），不是停在一个空壳工作区里
     await expect(page.getByTestId("workspace-picker")).toBeVisible();
-    // task-537 的守卫重定向到 `workspace-home`；该路由的 URL 已迁到 `/workbench`
+    // 守卫重定向到 `workspace-home`；该路由的 URL 在 `/workbench`
     // （`router/index.ts:88-104`，路由名保持 `workspace-home`）。
     await expect(page).toHaveURL(/\/workbench(?:\?|$)/);
 

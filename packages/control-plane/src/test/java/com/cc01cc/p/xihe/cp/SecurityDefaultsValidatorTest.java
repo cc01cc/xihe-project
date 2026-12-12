@@ -145,7 +145,7 @@ class SecurityDefaultsValidatorTest {
         assertTrue(violations.get(0).startsWith("XIHE_CP_CREDENTIALS_FINGERPRINT_KEY"));
     }
 
-    /** DSD-1491 ② (task-98 正1): a prod start without the database password is refused. */
+    /** A prod start without the database password is refused. */
     @Test
     void prodWithBlankDatasourcePasswordRefusesToStart() {
         System.setProperty("XIHE_ENV", "prod");
@@ -166,8 +166,8 @@ class SecurityDefaultsValidatorTest {
     }
 
     /**
-     * DSD-1491 ② (task-98 反1): the dev stack runs PostgreSQL passwordless and opts out with an
-     * explicit switch; the very same switch must not silence the prod gate (正2: a real password
+     * The dev stack runs PostgreSQL passwordless and opts out with an
+     * explicit switch; the very same switch must not silence the prod gate (a real password
      * needs no switch at all).
      */
     @Test
@@ -206,7 +206,7 @@ class SecurityDefaultsValidatorTest {
     }
 
     /*
-     * task-1247: the fallback chain resolves a MISSING / BLANK service token to the public
+     * The fallback chain resolves a MISSING / BLANK service token to the public
      * `dev-token-not-secure`, but the validator only compared against that string. Case D is the
      * decisive shape: every other secret configured, all directional tokens forgotten.
      */

@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /**
- * PLAN-0328 M1 batch 4 guardrails, trimmed by PLAN-0407 T2.8: the list/conflicts/delete
- * administration surface retired with the rule CRUD; what remains is the approval storage
- * write path ({@code create}) and the domain dictionary ({@code domains}).
+ * The approval storage write path ({@code create}) and the domain dictionary ({@code domains}):
+ * the list/conflicts/delete administration surface does not exist, and no rule row adjudicates
+ * anything.
  */
 class PolicyRuleServiceTest {
 
@@ -63,7 +63,7 @@ class PolicyRuleServiceTest {
     }
 
     /**
-     * A15 (D-1955): the instance-admin bypass is the N9 atom at instance scope. A caller with no
+     * The instance-admin bypass is the instance-scope management atom. A caller with no
      * workspace role (matrix S1 "non-member") but the instance N9 row keeps the bypass; the role face
      * is now {@code WorkspaceRole.canManage} (OWNER-only) — see {@link #workspaceLayerCreateRequiresWorkspaceOwner}.
      */
@@ -81,7 +81,7 @@ class PolicyRuleServiceTest {
 
     @Test
     void userLayerCreateWithoutUserContextAnswersForbidden() {
-        // PLAN-0615 (BL-182): the user-layer guard is an invariant fuse (a caller is always known
+        // The user-layer guard is an invariant fuse (a caller is always known
         // when @PreAuthorize passes). It answers 403 FORBIDDEN — never the 401 that clients treat as
         // session expiry — and the detail text is preserved.
         TenantContext.clear();
@@ -128,7 +128,7 @@ class PolicyRuleServiceTest {
     }
 
     /**
-     * D-1955 (task-1241 3a): A15 is narrowed to {@code canManage} — only a workspace OWNER writes
+     * The workspace-layer write is narrowed to {@code canManage} — only a workspace OWNER writes
      * workspace-layer rules. Every non-owner role (VIEWER/EDITOR/ADMIN/MEMBER — the latter two
      * canonicalise to EDITOR) is refused 403 with the OWNER-named message; OWNER passes.
      */

@@ -1,21 +1,21 @@
 /**
- * task-2（原 task-613）：**指针拖拽 SplitterPanel 不回退**的回归判据（mock lane，L0 单 spec）。
+ * **指针拖拽 SplitterPanel 不回退**的回归判据（mock lane，L0 单 spec）。
  *
- * ── 前提退场（2026-11-17 · task-65 收尾段 · D-1777 / D-1778）────────────────────────────
+ * ── 前提退场 ────────────────────────────────────────────────────────────────
  * 本文件原本 8 条判据的被测对象是**工作台内层的 reka SplitterGroup**：WorkspaceWorkbench.vue
  * 的第一道 SplitterPanel = 文件树列（[data-testid="workspace-file-rail"] + tree-resizer）。
  * 用户 2026-11-17 两句裁定把树从中栏的一列改成**右栏的 files 面板**：
- *   · D-1777「右侧容器显示目录树组件」⇒ 树归右栏容器；
- *   · D-1778「两栏等价 ⇒ 树必须先是普通面板」⇒ 树不再占容器级特例。
+ * · 「右侧容器显示目录树组件」⇒ 树归右栏容器；
+ * · 「两栏等价 ⇒ 树必须先是普通面板」⇒ 树不再占容器级特例。
  * 结果：**内层 SplitterGroup 整个退场**（工作台今天只剩 flex 列），树的宽度语义从 reka 百分比
  * splitter 改成**右栏 dock 宽（px）**。⇒ 这不是「断言写错」，是**判据对、对象没了**
- * （**前提退场**；与 task353-center-container.spec.ts 的「判据被推翻」是两回事，别合并成一句）。
+ * （**前提退场**；与中心容器那组「判据被推翻」是两回事，别合并成一句）。
  *
  * ── 为什么本文件**没有**整条 skip（Lead 裁定要求先回答的问题）──────────────────────────
  * 问：Splitter 指针拖拽这条契约今天还有对象吗？**有。**
  *   · **外层** reka SplitterGroup（AppLayout.vue:402：「导航 | 内容」两道 panel，手柄
  *     [data-testid="sidebar-resizer"]）不但还在，而且走的是**同一个** useSplitterPanelBridge
- *     —— task-2 修的那个失效机制（函数 ref 每 patch 回调 ⇒ 每帧 bootstrap ⇒ 把 reka 刚应用的
+ * —— 那个失效机制（函数 ref 每 patch 回调 ⇒ 每帧 bootstrap ⇒ 把 reka 刚应用的
  *     增量撤回去）在这条路径上**依然存在**；
  *   · ⇒ 通用判据（拖拽每点生效 + 每点恰 1 次 layout 写入 + release 落盘 + 键盘步长不是 reka 的
  *     百分比默认值）**改断对象后仍可判**，因此它**迁移保留**。
@@ -26,10 +26,10 @@
  * 原 ② reload 后宽度保持                      → 新 ② CP user-layouts/global.navWidth 落盘 + reload 保持
  * 原 ③ 键盘 240→201（方向不反）                → 新 ③ ArrowRight×3 = +48；End = clamp 到 NAV_WIDTH_MAX
  * 原 ④ 外层 nav 手柄有效                       → 并入新 ①/②（同一对象）
- * 原 ⑤⑥⑦⑧ 树作为 splitter panel 的专属判据     → 退役；其 dock 宽语义由 task497 / bl576 覆盖
+ * 原 ⑤⑥⑦⑧ 树作为 splitter panel 的专属判据     → 退役；其 dock 宽语义由布局宽度门与主列守卫覆盖
  *
  * 跑法：$env:XIHE_UI_PORT='12788'; pnpm exec playwright test --config e2e/playwright.config.ts
- * e2e/mock/task2-splitter-pointer-drag.spec.ts
+ * <this spec file>
  */
 import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
@@ -90,7 +90,7 @@ async function frame(page: Page): Promise<void> {
 /** 等几何与 store 都稳定（连续两次一致），不裸读中间帧。 */
 async function settle(page: Page): Promise<Reading> {
     // 稳定窗口 350ms：宿主链有 transition-[flex-grow] duration-300（AppLayout / Sidebar 两处），
-    // 两帧相同不足以排除过渡中间态（task-497 的 waitForStableGeometry 是同一口径，不另造一套）。
+    // 两帧相同不足以排除过渡中间态（`waitForStableGeometry` 是同一口径，不另造一套）。
     let previous = await read(page);
     let stableSince = Date.now();
     for (let i = 0; i < 120; i += 1) {
@@ -307,7 +307,7 @@ test("① 指针拖拽 5 点（导航分隔条）：panel 变宽，每点恰 1 �
 
     // ①-b 拖拽期 style 写入次数 = 拖拽点数。
     //     旧形态（每次 patch 都 bootstrap）= reka 一次 + 回写一次 = 2× ⇒ 这条必然红；
-    //     task-2 修的就是这一条。对象从树面板换成 nav 面板，**判别力不变**。
+    // 判据咬的就是这一条。对象从树面板换成 nav 面板，**判别力不变**。
     expect(writesDuringDrag, "拖拽期每点只该有 1 次 layout 写入（回写会变成 2×）").toBe(
         samples.length,
     );
@@ -349,9 +349,9 @@ test("② reload 后 CP navWidth 保持（持久化契约；面板回放属独�
         state: "visible",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    // task-1867 moved the durable width to CP. The assertion that survives the
-    // migration is "the CP row is still there after reload"; asserting the rendered
-    // panel equals it here would re-encode the retired localStorage semantics and
+    // The durable width lives in CP. The assertion that holds across the
+    // current contract is "the CP row is still there after reload"; asserting the rendered
+    // panel equals it here would re-encode localStorage semantics and
     // currently fails because AppLayout never re-issues reka's resize after the CP
     // load arrives (separate product bug, not this type-gate fix).
     const afterReload = await settle(page);

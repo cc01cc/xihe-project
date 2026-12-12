@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
 
 /**
- * CP-side LLM passthrough (task-1201) with a bounded, three-condition retry gate (task-1233).
+ * CP-side LLM passthrough with a bounded, three-condition retry gate.
  *
  * <p><b>Retryable:</b> (1) the connection fails before any response byte exists; (2) the provider
  * answers 429/5xx <i>before</i> generation starts. <b>Never retryable:</b> once the request bytes have
@@ -43,7 +43,7 @@ public class LlmDispatcher {
 
     private static final int CHUNK = 8192;
     private static final int MAX_ERROR_BODY = 64 * 1024;
-    /** Registry {@code operation} values (task-1252): an endpoint may only dispatch its own family. */
+    /** Registry {@code operation} values: an endpoint may only dispatch its own family. */
     private static final String OPERATION_CHAT = "chat";
     private static final String OPERATION_EMBEDDING = "embedding";
 
@@ -92,7 +92,7 @@ public class LlmDispatcher {
     }
 
     /**
-     * Forward one embedding request (task-1252). Same body-read-only, same credential handling, same
+     * Forward one embedding request. Same body-read-only, same credential handling, same
      * three-condition retry gate as {@link #dispatch}: the only differences are that the apiType must
      * be declared {@code operation=embedding} and that a streaming body is rejected (the embedding
      * wire family has no stream shape, so accepting one would relay a partial body as if complete).
@@ -183,7 +183,7 @@ public class LlmDispatcher {
         return relay(ctx, out, attemptNo, response, status, start);
     }
 
-    /** True only when no request byte can have reached the provider (D-1954 condition 1). */
+    /** True only when no request byte can have reached the provider. */
     private static boolean connectionNeverEstablished(IOException failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConnectException

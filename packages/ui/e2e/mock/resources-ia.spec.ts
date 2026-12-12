@@ -2,7 +2,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { PERMISSION_ATOMS, permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 
 // 资源路径清单的**唯一单源**：本文件与 `src/router/__tests__/` 下的用例
-// 共用同一份数据，不再各自手抄。`e2e → src/lib` 是既有惯例（同目录 `plan-0752-settings-ia.spec.ts`
+// 共用同一份数据，不再各自手抄。`e2e → src/lib` 是既有惯例（同目录的设置 IA spec
 // 就引 `src/lib/settingsIaRequests`），不是本卡新开的依赖方向。
 import { LEGACY_RESOURCE_PATHS } from "../../src/lib/legacyRoutes";
 // 模块条数的期望从 SSOT 取，不再写死字面量（同 `session-management.spec.ts:189`、
@@ -10,21 +10,20 @@ import { LEGACY_RESOURCE_PATHS } from "../../src/lib/legacyRoutes";
 import { GLOBAL_MODULES } from "../../src/lib/globalModules";
 
 /**
- * PLAN-0772 M2：资源面搬出 `/settings`、成为**第三个顶层入口**（`/resources/*`）。
+ * 资源面搬出 `/settings`、成为**第三个顶层入口**（`/resources/*`）。
  *
  * <p>本 spec 只钉 M2 的**可判定**部分（信息架构与布线，不重测各面板的读写链路 —— 那些由
  * `skills-import` / `agent-principals` / `credential-manager` 等既有 spec 继续覆盖）：</p>
  * <ul>
  *   <li>全局条**五个**实例级入口（`workbench` / `org-members` / `resources` / `settings` / `scheduled-tasks`），
  *       `/resources` 上「资源」是当前项；设置区左栏**一个资源条目都没有**
- * （负数判据：两个入口 = 双入口）。**为什么是四个而不是三个**：本 spec 写于
- *       `08cae77b9`（task-188 资源区搬家），当时 `GLOBAL_MODULES` 只有三项；`dc3603db6`
- *       （`task-240` / PLAN-0773 M3，Lead 裁 (a)「实例级面进全局模块」）加了第 2 位的
- *       `org-members`，产品侧单测 `src/lib/__tests__/globalModules.spec.ts` 同批改成「四个模块」，
- *       而**本文件的 `3` 没跟着改** ⇒ 到 HEAD 上必红。判为「规格落后产品」，不是副作用。</li>
- *   <li><b>再改一次（`task-11` / `D-1220` ③ 回退）</b>：`D-1220` ③ 曾把「定时任务」做成跟着工作区上下文出现的
- *       rail 面板组；`task-11` 把面板组整段摘除、改为**第五个实例级模块**（顶层 `/scheduled-tasks`），
- *       于是 `GLOBAL_MODULES` 从四项变五项 ⇒ 本文件计数 4→5。同前例：规格落后产品，不是副作用。</li>
+ * （负数判据：两个入口 = 双入口）。**入口数从 SSOT 现算，不写死**：
+ * `GLOBAL_MODULES` 的模块表是唯一来源（`src/lib/globalModules.ts`），
+ * 计数与逐个 id 两条判据都从它派生，产品加减模块时本文件不用跟着改；
+ * 写死数字会落后于产品演进（本文件的 `3`→`4`→`5` 就是这么过期的）。</li>
+ * <li><b>定时任务在全局条</b>：它是**第五个实例级模块**（顶层 `/scheduled-tasks`），
+ *       不跟着工作区上下文出现 —— rail 里没有工作区级面板组。
+ *       入口数徽标同样由 `GLOBAL_MODULES` 派生。</li>
  *   <li>层 tab 的**存在性**必须等于后端真实层（凭据 3 / MCP 2 / 技能 3）：多画一层就是编造能力，
  *       少画一层就是藏能力。</li>
  *   <li>层 tab **写回 `?layer=`**（决策 9 的新能力：每个层都是可分享深链）。</li>
@@ -50,7 +49,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
         const rail = page.getByTestId("global-rail-module-resources");
         await expect(rail).toBeVisible();
-        // 计数口径（`task-11` 起 5，此前 4）：rail 把 `GLOBAL_MODULES` 劈成主区（除 `settings`
+        // 计数口径：rail 把 `GLOBAL_MODULES` 劈成主区（除 `settings`
         // 的其余项）+ footer（`settings` 一项），两处共用 `global-rail-module-*` 前缀。
         // **期望值从 SSOT 现算**：写死字面量会被产品演进甩下 —— 本文件的 3→4→5 已经连踩两次。
         // 「哪五个」仍逐个钉住下面的 id 清单（带名基线），所以派生计数不会把判据变弱。
@@ -81,10 +80,10 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(page).toHaveURL(/\/settings/);
         // 判据是**负数**：搬家后设置区左栏一个资源条目都不该有。
         await expect(page.locator('[data-testid^="settings-nav-resource-"]')).toHaveCount(0);
-        // 计数也随之变（入口数徽标）。**用户层现在是 5**（task-485 之后；此前是 7）：
+        // 计数也随之变（入口数徽标）。**用户层现在是 5**：
         // 用户层矩阵 8 个配置域（`agent-profile` 已迁出设置区，9 → 8）
         //  − 3 个模型域（`llm-provider` / `context-policy` / `api-request-templates`）折 1 个「模型配置」组
-        //  − 2 个智能体域（`agent-templates` / `agent-runtime`）折 1 个「智能体配置」组（task-485 新组）
+        // − 2 个智能体域（`agent-templates` / `agent-runtime`）折 1 个「智能体配置」组
         //  ⇒ 8 − 3 − 2 + 2 = **5 个入口**。域一个都没合并（锁定/继承/env 覆盖仍按域求值）。
         await expect(page.getByTestId("settings-nav-count-user")).toHaveText("5 个入口");
         // 实例层现在是 **17 个入口**：
@@ -196,7 +195,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     });
     test("MCP：只剩全平台一层（无个人层 + 本工作区层已迁）", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
-        // 兜底桩不认 `/api/v1/instance/mcp`（task-64：没有宽松放行口）⇒ 这条读面必须显式给响应，
+        // 兜底桩不认 `/api/v1/instance/mcp`（没有宽松放行口）⇒ 这条读面必须显式给响应，
         // 形状照 `src/services/instanceResources.ts:510-521`（servers[] + count）。
         let instanceMcpHits = 0;
         await page.route("**/api/v1/instance/mcp", (route) => {
@@ -253,7 +252,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await page.goto("/resources/mcp");
 
         // 两条依据叠加：①G1 后端没有个人层（`mcp_remote_servers.workspace_id NOT NULL`）；
-        // ②task-145 / DSD-1511：WORKSPACE 层迁到「工作区设置」⇒ 资源区可见层只剩 INSTANCE
+        // ② WORKSPACE 层在「工作区设置」⇒ 资源区可见层只剩 INSTANCE
         // （SSOT：`src/lib/settingsIa.ts:498-502` `visibleLayersForResource`）。
         // 默认层随可见层回落：INSTANCE（`settingsIa.ts:504-517` `defaultLayerForResource`）。
         await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
@@ -442,7 +441,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         // USER 筛选只显示个人库的行；instance 行不会因共用列表而漏进来。
         await expect(page.locator('[data-testid^="skill-item-"]')).toHaveCount(1);
         await expect(page.locator('[data-testid="skill-item-skill-instance-leak"]')).toHaveCount(0);
-        // 写面按原子判：夹具默认授予 `MANAGE_PERSONAL_SKILLS`（CP 默认授予每个账号，D-1019）⇒ 按钮可点。
+        // 写面按原子判：夹具默认授予 `MANAGE_PERSONAL_SKILLS`（CP 默认授予每个账号）⇒ 按钮可点。
         await expect(page.getByTestId("skills-import")).toBeEnabled();
         await expect(page.getByTestId("skills-write-disabled")).toHaveCount(0);
     });
@@ -482,13 +481,13 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
      * 实例层能力位置灰。**它们测的是已被摘除的页面**（资源区 `/resources/agents` 现在 302 到新家），
      * 因此连同断言一起删除，不是被放松；
      *
-     * 去向由 `task97-agent-landing-redirect.spec.ts` 统一钉住（URL 终态 + 宿主页标识）；
-     * 三个新家的正文行为各有归属：平台智能体页 `task401/402/430/431`、组织成员页
+     * 去向由着陆重定向 spec 统一钉住（URL 终态 + 宿主页标识）；
+     * 三个新家的正文行为各有归属：平台智能体页、组织成员页
      * `agent-principals.spec.ts`、工作区成员页 `workspace-members.spec.ts`。
      */
     test("旧资源路径直接删除（无 redirect）：渲染 404，URL 不跳走", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
-        // 数据来源换成单源（`src/lib/legacyRoutes.ts`，`task-315`）；下面三条断言与循环体一个字未动 ——
+        // 数据来源是单源（`src/lib/legacyRoutes.ts`）；下面三条断言与循环体一个字未动 ——
         // 七条路径的 404 负断言是「没留两套页面」的唯一机器证据，不许为了单源削弱它。
         const legacy = LEGACY_RESOURCE_PATHS;
         for (const path of legacy) {

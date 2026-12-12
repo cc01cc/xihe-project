@@ -1,10 +1,10 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0660 T5.23 — ask_user 真栈浏览器验收（串行门控骨架）。
+ * ask_user 真栈浏览器验收（串行门控骨架）。
  *
- * 状态（2026-11-06）：**骨架，未实跑，待窗口**。本文件只把「agent 提问 → 用户端不刷新即出现
- * 卡片 → 作答 → agent 继续」的驱动与判据写死，等 T5.18–T5.22（UI 车道）合入并拿到实际
- * `data-testid` 后，再在窗口内真跑并把结果落 `.local/evidence/plan-0660/acceptance/`。
+ * 状态：**骨架，未实跑，待窗口**。本文件只把「agent 提问 → 用户端不刷新即出现
+ * 卡片 → 作答 → agent 继续」的驱动与判据写死，UI 车道合入并拿到实际
+ * `data-testid` 后，再在窗口内真跑。
  *
  * 为什么必须门控：真栈套件跑一轮 10–25 分钟且要占 PG/端口/浏览器，默认 suite 里放一条
  * 未实现完的用例只会制造假绿/假红。因此与 `mention-cursor-badge.spec.ts` 同构：
@@ -22,25 +22,24 @@
  *
  * 运行前提（窗口内，按顺序）：
  *   1) `node scripts/e2e-host.mjs --persistent --llm-mode=success`   # 隔离 host 栈（含 fake LLM）
- *   2) 另开终端：`XIHE_E2E_ASK_USER=1 node scripts/e2e-host.mjs --batch=plan0660-ask-user e2e/real/plan0660-ask-user.spec.ts`
+ *   2) 另开终端：`XIHE_E2E_ASK_USER=1 node scripts/e2e-host.mjs --batch=ask-user e2e/real/<本文件>`
  *      （`XIHE_ASK_USER_DIR` / `XIHE_ASK_USER_CARD_*` 可选，见下）
  *   3) `node scripts/e2e-host.mjs --teardown`
  *
- * 覆盖与判据（对 `plans/PLAN-0660-xh-wake-notify-gate/verify.md`）：
- *   - V8：提问卡在不刷新页面的前提下出现（page 不做任何 reload/navigation，断言导航计数）；
+ * 覆盖与判据：
+ *   提问卡在不刷新页面的前提下出现（page 不做任何 reload/navigation，断言导航计数）；
  *          作答后 durable 投影 `state=answered`、`answer` 回显、`settledAt` 非空；agent 继续输出
  *          `Answer received.`（fake LLM 的 followUp 只在回答推回 Agent 之后才可能被请求）。
- *   - V8 附带：`user_questions` 行状态转储（psql，前后各一次）与截图；
- *   - V11 半边：作答后 `pendingCount` 归零（徽标归零的权威投影侧证据；DOM 徽标半边见
+ *   附带：`user_questions` 行状态转储（psql，前后各一次）与截图；
+ *   半边：作答后 `pendingCount` 归零（徽标归零的权威投影侧证据；DOM 徽标半边见
  *          `e2e/real/mention-cursor-badge.spec.ts`，两 spec 同窗口一起跑）。
- * 判据「同一 questionId 仅一次 pending 推送」(V9) 与 SSE 帧级证据不在本 spec 内：hint 帧要
- * 从 CP 日志/用户通道观察，见 T5.24 runbook §3（本 spec 只把「未刷新即出现卡片」作为
+ * 判据「同一 questionId 仅一次 pending 推送」 与 SSE 帧级证据不在本 spec 内：hint 帧要
+ * 从 CP 日志/用户通道观察（本 spec 只把「未刷新即出现卡片」作为
  * 用户通道投递成功的行为级证据）。
  *
- * 回填状态（2026-11-06，T5.23 写侧）：testid **已按 T5.18–T5.22 的实现回填**，来源是
- *   `src/features/workspace/components/UserQuestionCard.vue`（卡片/输入框/提交/状态）与
- *   `UserQuestionsEntry.vue`（侧边栏入口与展开面板）；对照表见
- *   `.local/evidence/plan-0660/acceptance/t523-testid-map.md`。五个都保留 `XIHE_ASK_USER_*`
+ * testid 全部取自真实实现：`src/features/workspace/components/UserQuestionCard.vue`
+ *   （卡片/输入框/提交/状态）与 `UserQuestionsEntry.vue`（侧边栏入口与展开面板）。
+ *   五个都保留 `XIHE_ASK_USER_*`
  *   env 覆盖，实现再改时不必改码即可先探一次。
  *
  * 与真实组件对齐后的两处结构性修正（判据只收紧、不放松）：
@@ -78,14 +77,13 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 /** 门控：只有窗口显式打开时才跑（默认 suite 里恒 skip，不计入假绿）。 */
 const ENABLED = process.env.XIHE_E2E_ASK_USER === "1";
 
-/** 证据落点：默认 A03-xihe/.local/evidence/plan-0660/acceptance/ask-user；可用 env 覆盖。 */
+/** 证据落点：默认 `.local/evidence/ask-user`；可用 env 覆盖。 */
 const OUT =
     process.env.XIHE_ASK_USER_DIR ??
     join(process.cwd(), "..", "..", ".local", "evidence", "plan-0660", "acceptance", "ask-user");
 
 /**
- * testid：全部取自真实实现（`UserQuestionCard.vue` / `UserQuestionsEntry.vue`），
- * 对照表见 `.local/evidence/plan-0660/acceptance/t523-testid-map.md`。
+ * testid：全部取自真实实现（`UserQuestionCard.vue` / `UserQuestionsEntry.vue`）。
  */
 const CARD_TESTID = process.env.XIHE_ASK_USER_CARD_TESTID ?? "user-question-card";
 const ANSWER_INPUT_TESTID = process.env.XIHE_ASK_USER_INPUT_TESTID ?? "user-question-input";
@@ -181,7 +179,7 @@ test.describe("PLAN-0660 T5.23 ask_user 真栈全链（窗口门控骨架） @ho
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await ensureChatReady(page);
 
-        // V8 的「不刷新」判据：此后不再 reload/goto，主 frame 导航计数必须停在 1（初次 goto）。
+        // 「不刷新」判据：此后不再 reload/goto，主 frame 导航计数必须停在 1（初次 goto）。
         let navigations = 0;
         page.on("framenavigated", (frame) => {
             if (frame === page.mainFrame()) navigations += 1;
@@ -303,7 +301,7 @@ test.describe("PLAN-0660 T5.23 ask_user 真栈全链（窗口门控骨架） @ho
         );
         await page.screenshot({ path: join(OUT, "ask-entry-cleared.png"), scale: "css" });
 
-        // V11 投影侧：同一 filter 下 pendingCount 归零（徽标归零的权威来源）。
+        // 投影侧：同一 filter 下 pendingCount 归零（徽标归零的权威来源）。
         const afterListResponse = await request.get(
             `${CP_URL}/api/v1/user-questions?state=pending`,
             { headers },
@@ -334,7 +332,7 @@ test.describe("PLAN-0660 T5.23 ask_user 真栈全链（窗口门控骨架） @ho
     });
 });
 
-/** V8 要求的 `user_questions` 行状态转储（host 栈的隔离 PG，由 runner 注入连接信息）。 */
+/** 判定所需的 `user_questions` 行状态转储（host 栈的隔离 PG，由 runner 注入连接信息）。 */
 function psqlRow(questionId: string): string {
     const container = process.env.XIHE_E2E_PG_CONTAINER,
         database = process.env.XIHE_E2E_PG_DATABASE,
@@ -353,7 +351,7 @@ function psqlRow(questionId: string): string {
     ).trim();
 }
 
-/** 把 chat 绑到会走 `chain` 模式激活的 fake LLM（与 plan0665 的真实链路夹具同构）。 */
+/** 把 chat 绑到会走 `chain` 模式激活的 fake LLM（与真实链路夹具同构）。 */
 async function ensureFakeProvider(
     request: APIRequestContext,
     auth: { accessToken: string; workspaceId: string },

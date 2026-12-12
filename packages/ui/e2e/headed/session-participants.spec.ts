@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s); budget is LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -28,7 +28,7 @@ const GOLDPATH_EMAIL = process.env.XIHE_E2E_GOLDPATH_EMAIL ?? "";
 const GOLDPATH_PASSWORD = process.env.XIHE_E2E_GOLDPATH_PASSWORD ?? "";
 
 /**
- * PLAN-0623 走查 testid 清单（verify V12 归档依据）。状态与 0622 同构：
+ * 走查 testid 清单：
  * - `asserted`：本 spec 真的断言过，`file:line` 指向源码里确实存在的那一行；
  * - `exists-unasserted`：源码存在但本 spec 未断言（写清为什么走不到）；
  * - `blocked`：依赖的能力/数据尚未具备，真机无法稳定造出。
@@ -224,7 +224,7 @@ function attachPageDiagnostics(page: Page): void {
  *
  * 原因：`page.evaluate` 访问 `localStorage` 要求当前文档是合法 origin；在 S2–S4 里
  * 新测试拿到的 `page` 还停在 `about:blank`（本测试尚未导航），直接 evaluate 会抛
- * `SecurityError: Access is denied for this document`（2026-11-02 真机实测）。
+ * `SecurityError: Access is denied for this document`（真机实测）。
  * storageState 由浏览器侧导出，不依赖当前文档。
  */
 async function tokenOf(page: Page): Promise<string> {
@@ -267,7 +267,7 @@ async function loginViaForm(page: Page, identifier: string, password: string): P
 }
 
 /**
- * PLAN-0601 显式绑定：API 裸建会话（`POST /workspaces/{id}/sessions` 只带 agentPrincipalId）
+ * 显式绑定：API 裸建会话（`POST /workspaces/{id}/sessions` 只带 agentPrincipalId）
  * 的 providerConnectionId/contextTemplate* 全为 null ⇒ agent dispatch 直接 409
  * `API_TYPE_REBIND_REQUIRED`（`ApiRequestTemplateService.admissionSnapshot` 刻意 fail-closed）。
  *
@@ -340,7 +340,7 @@ async function resolveHeadedSessionBinding(
     };
 }
 /**
- * task-85 链变格：S2 的长准备链抽成可复用 helper —— 各场景**缺啥补啥**（幂等），
+ * S2 的长准备链抽成可复用 helper —— 各场景**缺啥补啥**（幂等），
  * 而不是把 S2 当隐式 setup。`--grep S6` 单跑时模块状态为空，helper 会自建全套前置；
  * 全链跑时前置已就位，helper 直接短路返回（"自建"这一性质由幂等断言保证）。
  */
@@ -348,7 +348,7 @@ let connectionPrepared = false;
 let headedToken = "";
 
 /**
- * task-85-A：自足场景的 API 凭证**helper 内部自取**（不依赖任何场景先跑）。
+ * 自足场景的 API 凭证**helper 内部自取**（不依赖任何场景先跑）。
  * 用 bootstrap 账号走 API login（response.accessToken），run 级缓存；
  * UI 场景仍各自 loginViaForm（那是页面状态，不是 API 凭证）。
  */
@@ -399,16 +399,16 @@ async function ensureAgentPrincipal(request: APIRequestContext, token: string): 
 /**
  * 缺 READY chat connection ⇒ 用 CLI 准备函数补齐（幂等断言：已有则复用不新建）。
  *
- * 第一个参数是历史遗留：CLI 用 `--email`/`--password-env` 自己取凭据，不需要页面 token，
- * 因此形参保留位置但不使用（`_token`，调用方无需改动）。
+ * 第一个参数保留位置但不使用（`_token`）：CLI 用 `--email`/`--password-env` 自己取凭据，
+ * 不需要页面 token，因此调用方无需改动。
  *
- * **readiness 轮询（PLAN-0658 R4，A 类测试基础设施修正）**：`prepareConnection` 在
+ * **readiness 轮询**：`prepareConnection` 在
  * 「连接已存在但缺目标模型」时会 PATCH `manualModels`，而 PATCH 会让连接重新进入
- * `VERIFYING`（CP 异步复验）——旧实现只查一次状态就直接断言 READY，冷栈上实测偶发拿到
+ * `VERIFYING`（CP 异步复验）—— 只查一次状态就断言 READY 时，冷栈上会拿到
  * `VERIFYING`（`the prepared connection must be READY`，Expected READY / Received VERIFYING）。
- * 这里改为**轮询到 READY**：非终态（`UNVERIFIED`/`VERIFYING`）继续等，**终态**
+ * 这里**轮询到 READY**：非终态（`UNVERIFIED`/`VERIFYING`）继续等，**终态**
  * （`INVALID_CREDENTIALS`/`UNREACHABLE`/`DISABLED`）立即失败，不浪费超时预算；
- * 超时预算沿用既有 `XIHE_E2E_READY_TIMEOUT_MS` 覆盖机制。**本修正不放宽任何 R4 断言。**
+ * 超时预算沿用 `XIHE_E2E_READY_TIMEOUT_MS` 覆盖机制。
  */
 const CONNECTION_READY_TIMEOUT_MS = Number(process.env.XIHE_E2E_READY_TIMEOUT_MS ?? "30000"),
     CONNECTION_READY_POLL_MS = 500,
@@ -458,7 +458,7 @@ async function ensureTwoMemberSession(request: APIRequestContext): Promise<void>
     await ensureConnectionReady(token);
     if (sessionId && humanParticipantId) return;
 
-    // PLAN-0601：API 裸建会话没有显式绑定 ⇒ agent dispatch 会 409 API_TYPE_REBIND_REQUIRED。
+    // API 裸建会话没有显式绑定 ⇒ agent dispatch 会 409 API_TYPE_REBIND_REQUIRED。
     // 绑定来源复用 CLI 的挑选口径（真实数据，不从配置猜）。
     const binding = await resolveHeadedSessionBinding(request, token);
     sessionId = await createSessionWithPrincipal(
@@ -482,7 +482,7 @@ async function ensureTwoMemberSession(request: APIRequestContext): Promise<void>
         "the session must live in the workspace this run created",
     ).toBe(workspaceId);
 
-    // CP 不变式（D23-13）：会话创建事务内必须播种**恰好一行** role=PRIMARY。
+    // CP 不变式：会话创建事务内必须播种**恰好一行** role=PRIMARY。
     // 失败信息必须指向 CP（控制面缺陷，不是 UI）。
     const seeded = await request.get(`${CP_URL}/api/v1/sessions/${sessionId}/participants`, {
         headers: { Authorization: `Bearer ${token}`, "X-Workspace-Id": workspaceId },
@@ -564,7 +564,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
     });
 
     // Playwright **强制** hook 第一个参数用对象解构（普通标识符会被
-    // "First argument must use the object destructuring pattern" 拒绝 —— 2026-11-03
+    // "First argument must use the object destructuring pattern" 拒绝 —— 有头车道实测
     // 有头车道实测整个文件因此 0 用例收集）；空解构 `{}` 需要 no-empty-pattern 抑制注释。
     // eslint-disable-next-line no-empty-pattern
     test.afterEach(({}, testInfo) => {
@@ -626,7 +626,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await loginViaForm(page, GOLDPATH_EMAIL, GOLDPATH_PASSWORD);
         const token = await tokenOf(page);
         // 用例**自建专属工作区**：不复用 workspaces[0]（共享栈上那里可能有别人留下的工作区
-        // 和活动会话，会让"无会话空态"的前提不成立 —— 2026-11-02 真机实测过）。
+        // 和活动会话，会让"无会话空态"的前提不成立 —— 真机实测过）。
         const before = await request.get(`${CP_URL}/api/v1/workspaces`, {
             headers: { Authorization: `Bearer ${token}` },
         });
@@ -685,7 +685,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
     });
 
     test("S2@host 行渲染：AGENT 有来源+模型段，HUMAN 无模型段", async ({ page, request }) => {
-        // task-85 链变格：S2 的长准备链（专属工作区 → agent principal → READY 连接 →
+        // S2 的长准备链（专属工作区 → agent principal → READY 连接 →
         // 显式绑定 → 建会话 → PRIMARY 播种断言 → 加 HUMAN → 捕获 id/displayName）
         // 已抽成 ensureTwoMemberSession（缺啥补啥、幂等）；S2 本体只负责渲染断言。
         await loginViaForm(page, GOLDPATH_EMAIL, GOLDPATH_PASSWORD);
@@ -726,7 +726,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
             humanRow.getByTestId(`participant-initials-${humanParticipantId}`),
         ).not.toBeEmpty();
 
-        // 主体 tier/source 徽标已随 D-174 移除；AGENT 的模型段仍必须渲染。
+        // 主体 tier/source 徽标不渲染（只保留 AGENT 的模型段）。
         expect(await page.locator("[data-testid^='participant-source-badge-']").count()).toBe(0);
         // 有值时**必须**渲染，且文本是"provider / model"（ParticipantRow.vue 的 modelIntent）：
         // 这条同时证明 ① 模型意图能存 ② 经 participants 视图传到 UI ③ 格式正确。
@@ -770,7 +770,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await expect(input).toHaveValue(
             new RegExp(`@${humanDisplayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
         );
-        // 提及只改草稿：不许发出任何 chat 请求（代发是 D23-27 明确不做的动作）。
+        // 提及只改草稿：不许发出任何 chat 请求（代发要由用户显式发起，提及不做这件事）。
         expect(chatPosts, "mentioning must not send a message").toBe(0);
 
         await shot(page, {
@@ -810,8 +810,8 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await page.goto(`/workbench/${workspaceId}/session/${sessionId}`, { waitUntil: "load" });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // task-55（D-1882③）：composer 的「代发身份」入口（speak-as-bar / speak-as-select）已整块移除，
-        // 见 src/features/workspace/chat/components/InputArea.vue:1537-1542 的文档块（恢复成本 = 一个 v-if）。
+        // composer 只渲染 chat-input：「代发身份」入口（speak-as-bar / speak-as-select）不渲染，
+        // 见 src/features/workspace/chat/components/InputArea.vue:1537-1542 的文档块。
         // 能力本身仍在 CP（下面 capabilities.speakAs 断言），但 asParticipantId 只由「发送（TO）」栏决定。
         expect(expectedCandidates.length).toBeGreaterThan(0);
         await expect(page.getByTestId("speak-as-bar")).toHaveCount(0);
@@ -825,8 +825,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await page.getByTestId("chat-send-button").click();
         const sent = await chatRequest;
         const body = sent.postDataJSON() as { asParticipantId?: string; content?: string };
-        // 未在 TO 栏显式指定 ⇒ 不得凭空代发（TO 栏填 asParticipantId 的覆盖见
-        // e2e/real/plan0630-to-cc.spec.ts:374；mock 侧见 e2e/mock/plan0659-delivery-semantics.spec.ts:109）。
+        // 未在 TO 栏显式指定 ⇒ 不得凭空代发（TO 栏填 asParticipantId 的覆盖由专门的代发 spec 负责）。
         expect(body.asParticipantId ?? null, "composer must not invent a 代发 identity").toBe(null);
         expect(body.content).toBe("headed speak-as probe");
 
@@ -869,7 +868,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         );
 
         // 面板的数据在打开那一刻加载 —— 发送后先关再开，让它重新拉取拿到新游标。
-        // task-137：面板入口不再是工具栏图标 ⇒ 关 = 点该页签的关闭按钮，开 = 走「开合图标 → + → 选类型」。
+        // 面板入口只有开合图标 ⇒ 关 = 点该页签的关闭按钮，开 = 走「开合图标 → + → 选类型」。
         await closeDockPanel(page, "members");
         await expect(page.getByTestId("session-participants-panel")).toBeHidden({
             timeout: LONG_TIMEOUT_MS,
@@ -879,7 +878,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
             timeout: LONG_TIMEOUT_MS,
         });
 
-        // 0624 的核心可见效果：服务端推进派生未读（notify 事件 − 读指针；V112 起无 mention_count 列）⇒ 未读徽标出现（只有 >0 才渲染）。
+        // 派生未读 = notify 事件 − 读指针（无 mention_count 列）⇒ 未读徽标出现（只有 >0 才渲染）。
         const badge = page.getByTestId(`participant-mention-badge-${humanParticipantId}`);
         await expect
             .poll(
@@ -992,7 +991,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         const answered = await removal;
         expect([200, 204], await answered.text()).toContain(answered.status());
 
-        // D23-26：soft disable ⇒ 行不消失，出现「已停用」徽标。
+        // soft disable ⇒ 行不消失，出现「已停用」徽标。
         await expect(
             page.getByTestId(`participant-disabled-badge-${humanParticipantId}`),
             "a soft-disabled participant must stay visible with its badge",
@@ -1006,11 +1005,8 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
     });
 
     /**
-     * PLAN-0658 R4（权威定义见 `plans/PLAN-0658-xh-session-test-matrix/evidence/r-matrix-source.md`）：
      * 「@ typeahead 真栈键盘（↑↓ / Enter / Tab / Esc）+ 真栈发送」，断言面 UI + wire。
-     *
-     * 设计决策 2：R4 **放 headed/**，扩展本 spec 而不是新建 real spec（草稿里 R4 的通道列写的是
-     * `real(headed)`）。键盘契约来自 `InputArea.vue:920-940`：ArrowDown/ArrowUp 移动
+     * 键盘契约来自 `InputArea.vue:920-940`：ArrowDown/ArrowUp 移动
      * `triggerIndex`、Enter/Tab 选中插入、Escape 只关候选面（保留草稿）。
      */
     test("R4@host @ typeahead 键盘：↑↓ 移动 / Enter 插入 / Tab 插入 / Esc 关面保草稿 + 真栈发送", async ({
@@ -1025,7 +1021,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         const menu = page.getByTestId("chat-input-trigger-menu");
         await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        // ① `@` 打开统一候选面（PLAN-0635 D35-01：单个 listbox），默认选中第一项。
+        // ① `@` 打开统一候选面（单个 listbox），默认选中第一项。
         await input.click();
         await input.fill("@");
         await expect(menu, "@ opens the unified candidate surface").toBeVisible({
@@ -1114,7 +1110,7 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
             "participants-empty-none",
             "会话创建时必定带 PRIMARY（D23-13），无法造出「参与者为空」的会话 ⇒ 该态仅组件测试覆盖",
         );
-        // D23-27 的拒绝分支：需要"owner 但不 selfOwned"或越权场景，单账号造不出；
+        // 代发的拒绝分支：需要"owner 但不 selfOwned"或越权场景，单账号造不出；
         // UI 侧映射（PARTICIPANT_CAP_DENIED / PARTICIPANT_DISABLED → 本地化）由组件测试覆盖。
         recordNotCovered(
             "speakAs-denied-403",

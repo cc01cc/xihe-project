@@ -41,7 +41,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0660 T5.4 / T5.5 — the user-channel contract (`spec/session/user-channel.md` §4/§5).
+ * * The user-channel contract (`spec/session/user-channel.md` §4/§5).
  *
  * <p>Three things a naive SSE manager gets wrong are pinned here: keeping <b>every</b> tab of one user
  * (no single-connection replacement — unlike Chat SSE), never leaking one user's hint into another
@@ -519,7 +519,7 @@ class UserChannelSseManagerTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0660 T5.4 security gaps (D-174): revocation / version churn /
+    // Security gaps: revocation / version churn /
     // concurrency must close the existing connection at the NEXT send, and
     // the per-user cap must be atomic under concurrent registration.
     // ------------------------------------------------------------------

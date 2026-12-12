@@ -5,7 +5,7 @@
  * main.css needs this theme file, but shadcn-vue is intentionally not a
  * package dependency (see packages/ui/README): components and styles are
  * vendored locally. Keep this file byte-aligned with the upstream package
- * when upgrading the theme. Vendored per PLAN-0470 ruling B (2026-10-09) to
+ * when upgrading the theme. Vendored to
  * remove the undeclared runtime dependency that broke fresh installs.
  */
 @theme inline {

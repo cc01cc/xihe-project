@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W1c (round-3 P1-2): the capability cache must be cleared <b>after</b> the transaction
+ * The capability cache must be cleared <b>after</b> the transaction
  * that changed the bindings commits, and a role-permission edit must bump the epoch of every
  * affected user subject.
  *
@@ -57,7 +57,7 @@ class PresetMaterializationEpochTest extends AbstractH2Test {
             bindingRepository.delete(binding);
             materializer.materializeSubject("user", user.getId(), user.getId(), null);
             // W1c-2 (round-4 P1-2): the write path invalidates *immediately* as well, so a reader in
-            // the same transaction (W3's /me/permissions or the binding echo) sees the post-change
+            // the same transaction (/me/permissions or the binding echo) sees the post-change
             // state instead of the cache filled before the write. A cache hit would still say `true`.
             assertFalse(authzContext.isInstanceSuper(user.getId()),
                     "same-transaction readers must not see the pre-change snapshot");

@@ -1,13 +1,13 @@
-// lane: @real —— 只能在真栈跑（写面 POST/PATCH/DELETE /api/v1/presets 在 mock 里按 task-72 有意留 404，
+// lane: @real —— 只能在真栈跑（写面 POST/PATCH/DELETE /api/v1/presets 在 mock 里有意留 404，
 // 不补假写面），三条拒绝报文必须来自真实 CP。
-// timeout-exempt: real-stack identity setup for task-126 (LONG_TIMEOUT_MS waits on CP + UI login)
+// timeout-exempt: real-stack identity setup (LONG_TIMEOUT_MS waits on CP + UI login)
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { CP_URL } from "./helpers/journey";
 import { generateE2EPassword } from "./helpers/password";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-126 — 角色编辑器的资源前缀必须原样到达 CP，且 CP 的三条拒绝**原文**要能落到 UI 上。
+ * 角色编辑器的资源前缀必须原样到达 CP，且 CP 的三条拒绝**原文**要能落到 UI 上。
  *
  * <p>Lead 裁定（2026-11-20 22:50）选了「纯文本完整形态」：**不做下拉预校验**，否则 400/404 在提交前
  * 就被拦住，卡面第 3 条要求的「原文可见」根本达不到。于是本 spec 走真栈验证两件事：</p>
@@ -18,12 +18,12 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
  *       `GET /api/v1/presets` 复读确认落库（卡面要求「请求体实测含该字段且后端 200 落库」）。</li>
  *   <li><b>三条拒绝的原文</b>：`400 INVALID_GRANT_RESOURCE`（`src` 不是合法形态）、
  *       `404 WORKSPACE_NOT_FOUND`（uuid 不存在）、`403 FORBIDDEN`（有 MANAGE_ROLES 原子但缺
- *       工作区管理权，PLAN-0651 的自定义角色身份）——每条都当场抓 CP 的真实响应体，并断言
+ *       工作区管理权，自定义角色身份）——每条都当场抓 CP 的真实响应体，并断言
  *       `[data-testid="roles-error"]` 的文本**等于**响应里的 `detail`，证明 UI 没有把报文吞成
  *       「保存失败」。</li>
  * </ol>
  *
- * <p>契约事实（task-81 GrantResourcePattern，实测）：唯一合法形态 `fs:<workspaceUuid>[/<rel>]`；
+ * <p>契约事实（GrantResourcePattern，实测）：唯一合法形态 `fs:<workspaceUuid>[/<rel>]`；
  * 空白/裸串仍按 canonical 处理（capability 原子写 `*`、instance-only 原子不可收窄）。</p>
  */
 
@@ -242,7 +242,7 @@ test.describe("task-126 role editor resource prefix (real stack)", () => {
         });
 
         // ③ 403 FORBIDDEN — an identity that holds MANAGE_ROLES but cannot administer the
-        // workspace's bindings (PLAN-0651's custom-role pattern, reused as the negative control).
+        // workspace's bindings (the custom-role pattern, reused as the negative control).
         const granterName = `XH_T126_GRANTER_${stampValue}`;
         const granter = await request.post(`${CP_URL}/api/v1/presets`, {
             headers,

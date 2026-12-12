@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-1865 requirement 2, decision-layer half: admitting a cross-principal chain must not lift the
+ * Requirement 2, decision-layer half: admitting a cross-principal chain must not lift the
  * leaf above an ancestor's frozen cap.
  *
  * <p>{@link GrantAuthorizationService#allows} builds the ceiling as
@@ -143,7 +143,7 @@ class CrossPrincipalCapIntersectionTest {
     }
 
     /**
-     * task-1373: a SessionPathView no longer carries a frozen cap — the chain ceiling is resolved from
+     * A SessionPathView carries no frozen cap — the chain ceiling is resolved from
      * each hop's live workspace binding. {@code cap} stays in the signature so the fixtures read the
      * same, and is intentionally unused.
      */

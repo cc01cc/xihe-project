@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.event;
 
 /**
- * task-1912: the one mapping from an assembled guard event's wire name to the surface it describes.
+ * The one mapping from an assembled guard event's wire name to the surface it describes.
  *
  * <p>It lives in {@code event} because both ends need it and neither owns the other: the trigger
  * delivery path (which settles the apply reference) and the chat apply bridge (which derives the

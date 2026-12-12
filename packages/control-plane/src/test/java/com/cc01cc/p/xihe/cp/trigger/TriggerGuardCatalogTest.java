@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1911 directed lane: the four guard events, the closed ADVISE/DECIDE_ON_BEHALF matrix and
+ * * Directed PostgreSQL lane: the four guard events, the closed ADVISE/DECIDE_ON_BEHALF matrix and
  * the decision seam. The migration runs on real PostgreSQL so the V272 CHECK constraints are
  * exercised, not only the Java switch.
  */

@@ -1,8 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * task-137（D-1907 图标簇收敛）：桌面六个 `workspace-toolbar-*` 面板图标已下线，
- * 唯一入口收敛为「主列行尾开合图标 `workspace-dock-toggle` → 右栏页签行 `+` → 选面板类型」。
+ * 打开右栏面板的唯一入口是「主列行尾开合图标 `workspace-dock-toggle` → 右栏页签行 `+` → 选面板类型」。
  *
  * 这个帮助器把「打开某个面板」收敛成一步，返回时右栏可见且目标页签已选中：
  * - dock 已收起（`aria-pressed === "false"`）⇒ 先点开合图标展开；
@@ -13,8 +12,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /**
  * dock 面板类型 = `WorkspaceDock.vue` 右页签行「+」菜单的 **7** 个可选类型。
  *
- * task-6（DSD-1453 / N-6 选 A）起静态 `context` 页签退役：context 信息只留在 session-config
- * 面板（`dock-tab-pane:right:session-config:<sid>`，它不是静态类型，不属本联合）。
+ * context 信息只留在 session-config 面板（`dock-tab-pane:right:session-config:<sid>`，
+ * 它不是静态类型，不属本联合）。
  */
 export type DockPanelId =
     | "files"
@@ -59,8 +58,7 @@ export async function expandDock(page: Page): Promise<void> {
 }
 
 /**
- * 收起右栏（已收起则不动）。用于原先「再点一次面板图标把面板关掉」的复原段：
- * 新口径下收起 = 点开合图标，而不是点面板类型。
+ * 收起右栏（已收起则不动）。收起 = 点开合图标，而不是点面板类型。
  */
 export async function collapseDock(page: Page): Promise<void> {
     if (await isDockOpen(page)) await dockToggle(page).click();

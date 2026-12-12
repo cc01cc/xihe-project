@@ -1,12 +1,12 @@
 /**
- * 双侧轨迹对账（task-50）—— 车道。两个车道**共用同一个录波器**（`recordHttpLane`）：
+ * 双侧轨迹对账 —— 车道。两个车道**共用同一个录波器**（`recordHttpLane`）：
  * 差别只有 `baseUrl` 与桩服务，所以「两侧读数」是同一把尺子量出来的。
  *
  * mock 车道 = 本地 `node:http` 桩服务，桩体来自 `cases.mjs`（与 `e2e/mock/*.spec.ts` 的
- * `route.fulfill` 同源）。为什么不用 Playwright：本轮判据是 **HTTP 形状**（method/path/status/键集），
- * 浏览器只是多一层不确定性；真栈车道要登录态，那部分等窗口时再加，不影响这里的对账口径。
+ * `route.fulfill` 同源）。为什么不用 Playwright：判据是 **HTTP 形状**（method/path/status/键集），
+ * 浏览器只是多一层不确定性；真栈车道要登录态，属于另一条车道的事，不影响这里的对账口径。
  *
- * real 车道 = `--base-url <真栈地址> --token <bearer>`，代码已就位、本轮未跑（`stack-1` 被 R13 占着）。
+ * real 车道 = `--base-url <真栈地址> --token <bearer>`，与 mock 车道共用同一录波器。
  */
 
 import http from "node:http";

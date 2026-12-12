@@ -11,17 +11,17 @@ import java.util.UUID;
  * The {@code org_unit_members} row, and the one question it asks about a member — which
  * workspaces it owns.
  *
- * <p>`org_unit_members` is unique on `(member_kind, member_id)` (V164), so a subject sits in at most
- * one unit: adding a member to a second unit is a <b>move</b>, expressed here as an upsert on that
- * key rather than a second insert. The write is one statement so the row can never be briefly
- * absent (a delete+insert pair would leave a window in which the subject holds nothing).</p>
+ * <p>`org_unit_members` is unique on `(member_kind, member_id)`, so a subject sits in at most one
+ * unit: adding a member to a second unit is a <b>move</b>, expressed here as an upsert on that key
+ * rather than a second insert. The write is one statement so the row can never be briefly absent
+ * (a delete+insert pair would leave a window in which the subject holds nothing).</p>
  */
 @Repository
 public class OrgUnitMemberRepository {
 
     private static final String WS_OWNER = "WS_OWNER";
 
-    /** The two legal {@code org_unit_members.member_kind} values (V164 CHECK). */
+    /** The two legal {@code org_unit_members.member_kind} values (the column's CHECK). */
     public static final String KIND_HUMAN = "human";
     public static final String KIND_AGENT_PRINCIPAL = "agent_principal";
 
@@ -60,7 +60,7 @@ public class OrgUnitMemberRepository {
                 unitId, memberKind, memberId);
     }
 
-    /** @return true when a row was removed (false means the subject was not in that unit) */
+    /** @return true when a row is gone (false means the subject is not in that unit) */
     public boolean remove(String memberKind, UUID memberId, UUID unitId) {
         return jdbc.update("DELETE FROM org_unit_members"
                 + " WHERE member_kind = ? AND member_id = ? AND org_unit_id = ?",
@@ -74,18 +74,18 @@ public class OrgUnitMemberRepository {
      * <p>The invariant is {@code candidates ∩ members(whole tree) == ∅}: the query filters with
      * {@code NOT EXISTS} against {@code org_unit_members}, not against the unit being edited. A
      * subject sitting in a descendant (or any other) unit is "already in the org", and moving it to
-     * this unit is the {@code move} face -- offering it here as if it were new would let a caller
+     * this unit is the {@code move} face -- offering it here as a new membership would let a caller
      * add the same person twice. This is the server-side judgement; a client that filters a broader
-     * user/principal list itself would reproduce the same bug the moment a new list face forgets
-     * the rule.</p>
+     * user/principal list itself would reproduce the same bug the moment a new list face forgets the
+     * rule.</p>
      *
      * <p>Disabled subjects are excluded because the write face refuses them
      * ({@code status = DISABLED}/{@code deleted_at} for humans, {@code disabled_at} for principals);
      * a candidate row is meant to be a row {@code move} will accept. {@code query} is a
      * case-insensitive display-name search, nullable; it only narrows the set, never widens it.</p>
      *
-     * <p>There is no free-floating member, so a subject that is deactivated is
-     * also not a candidate: it has no unit to return to and cannot be re-added while disabled.</p>
+     * <p>There is no free-floating member, so a subject that is deactivated is also not a
+     * candidate: it has no unit to return to and cannot be re-added while disabled.</p>
      */
     public List<CandidateRow> findUnassignedCandidates(String memberKind, String query) {
         String like = query == null || query.isBlank()
@@ -127,9 +127,9 @@ public class OrgUnitMemberRepository {
 
     /**
      * Remove every membership row of one subject. The primary key is
-     * {@code (member_kind, member_id)} (V164), so this is at most one row today; the statement is
-     * written as a set delete so a future schema change cannot leave a second row behind and
-     * reintroduce a free-floating member.
+     * {@code (member_kind, member_id)}, so this is at most one row; the statement is written as a
+     * set delete so a future schema change cannot leave a second row behind and reintroduce a
+     * free-floating member.
      *
      * @return the number of rows removed
      */

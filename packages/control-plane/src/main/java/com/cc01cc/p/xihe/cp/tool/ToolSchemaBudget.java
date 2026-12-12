@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-2207: the tool-schema count/token reading and its hard cap.
+ * The tool-schema count/token reading and its hard cap.
  *
- * <p>The model pays for every schema it can see, not only for the tools it calls. Before this
- * class the tool face had no observable size: a run could be handed an unbounded list and only
- * discover the cost when the provider rejected the request. The reading is deliberately the same
+ * <p>The model pays for every schema it can see, not only for the tools it calls, so the tool
+ * face needs an observable size: without one a run can be handed an unbounded list and only
+ * discover the cost when the provider rejects the request. The reading is deliberately the same
  * {@code chars / 4} estimate the context guard uses, so the two numbers are comparable.</p>
  *
  * <p>Caps are a product judgement, not a measurement: 64 tools keeps a realistic workspace

@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * In-memory verdict cache — fingerprint {@code SHA-256(kind ‖ actionClass ‖
  * sorted(resources) ‖ canonical whitelist key)} with a 300s TTL. Wrong-cache loss is one extra
- * model call, which is exactly what the budget ruling accepts; the durable, auditable record of
+ * model call, which is exactly what the budget accepts; the durable, auditable record of
  * advice remains the approval's {@code policySummary.hooks} section.
  */
 @Component

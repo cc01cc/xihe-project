@@ -144,14 +144,14 @@ beforeEach(async () => {
     localStorage.clear();
     layoutBackend.navWidth = null;
     layoutBackend.revision = 0;
-    // PLAN-0660 T5.6：AppLayout 现在挂载时就会订阅 user-channel。本套用例考的是布局与审批 IA，
+    // AppLayout 挂载时就会订阅 user-channel。本套用例考的是布局与审批 IA，
     // 所以这里把 `fetch` 停在一个**永不完结**的请求上：既不真的出网，也不触发退避重连定时器，
     // 输出里就不会混进与本套件无关的连接噪音（`AppLayoutUserChannel.spec.ts` 专测那条链路）。
     vi.stubGlobal(
         "fetch",
         vi.fn<typeof fetch>(() => new Promise<Response>(() => undefined)),
     );
-    // PLAN-0608 I6（预期变更，判据未削弱）：`hydrateWorkspace` 不再用
+    // `hydrateWorkspace` 不用
     // `/workspaces/current` 回填回退值，所以「已有 workspace」必须由 tab 上下文提供。
     // 本组用例考的是审批 banner/轮询，不是上下文解析 ⇒ 显式播种上下文即可，
     // 断言（banner 出现/计数/轮询次数/导航）一条未改。
@@ -178,7 +178,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", () => {
+describe("AppLayout navigation IA (splitter panels)", () => {
     it("mounts a cold authenticated shell without hitting the auth TDZ", async () => {
         useAuthStore().$patch({
             token: "token",
@@ -196,16 +196,16 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     it("renders nav|main as splitter panels with the resize handle between them", async () => {
         const wrapper = await mountLayout(createTestRouter());
 
-        // PLAN-0753 T3: 壳的几何归 reka SplitterGroup —— 导航是 panel #1（aside 不再
+        // 壳的几何归 reka SplitterGroup —— 导航是 panel #1（aside 不再
         // fixed、main 不再用 margin 清位），main 是 panel #2，handle 是两项之间的
-        // flex 项（`-ml-1` 抵消自身 4px ⇒ 主列起始位与旧几何一致）。
+        // flex 项（`-ml-1` 抵消自身 4px ⇒ 主列起始位不变）。
         const group = wrapper.get("[data-panel-group]");
         expect(group.attributes("data-orientation")).toBe("horizontal");
 
         const panels = wrapper.findAll("[data-panel]");
         expect(panels.length).toBe(2);
         // `as-child`：导航面板**就是 aside 本身**（不另套一层 div），这也是像素几何
-        // 与旧 `aside + fixed` 对齐的前提。
+        // 与 `aside + fixed` 逐像素对齐的前提。
         expect(panels[0].element.tagName).toBe("ASIDE");
         expect(panels[0].attributes("data-testid")).toBe("sidebar-stub");
         expect(panels[1].find("main").exists()).toBe(true);
@@ -213,7 +213,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         // asserted in the stored-state and browser cases below. Here we only pin
         // the structural contract: a nav panel, a main panel, and a live handle.
 
-        // 主列不再由 margin-left 偏移（旧的 fixed aside + marginLeft 组合退场）。
+        // 主列不由 margin-left 偏移（fixed aside + marginLeft 组合不存在）。
         expect(wrapper.get("main").attributes("style") ?? "").not.toContain("margin");
 
         // testid/aria 走 handle 的 fallthrough attrs（不 fork SplitterResizeHandle）。
@@ -225,7 +225,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         expect(handle.attributes("aria-label")).toBe("Resize navigation panel");
         expect(handle.attributes("data-panel-resize-handle-id")).toBe("nav-resize-handle");
         // aria-valuenow/min/max 的**标度所有权**：首帧是 fallthrough 的像素初值，
-        // group 测量到几何后由 reka 用 0–100 百分比接管（dev-3 裁定 ③）；首帧值见下一条用例。
+        // group 测量到几何后由 reka 用 0–100 百分比接管；首帧值见下一条用例。
     });
 
     it("gives both shell panels a percentage size so the nav cannot claim the row", async () => {
@@ -255,7 +255,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
             },
         });
 
-        // 测量前：fallthrough 绑定就是消费面看到的初值（像素标度，与旧手写 handle 一致）。
+        // 测量前：fallthrough 绑定就是消费面看到的初值（像素标度，与手写 handle 一致）。
         const handle = wrapper.get('[data-testid="sidebar-resizer"]');
         expect(handle.attributes("aria-valuenow")).toBe("280");
         expect(handle.attributes("aria-valuemin")).toBe("220");
@@ -269,7 +269,7 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     });
 
     /**
-     * task-1017：跨页导航会把整块壳重新挂载。reka 首帧写的是最终 `flex-grow`，但如果面板
+     * 跨页导航会把整块壳重新挂载。reka 首帧写的是最终 `flex-grow`，但如果面板
      * 无条件带 `transition-[flex-grow]`，浏览器会从 0 起算 ⇒ 主列先塌成几像素再爬回来；
      * 工作台在这段窗口内量一次几何就会记录成塌缩（用户看到 70/382px、刷新才恢复）。
      *
@@ -293,14 +293,14 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         // 面板 data-state 是 reka 的折叠语义（defaultSize === collapsedSize）。
         const panels = wrapper.findAll("[data-panel]");
         expect(panels[0].attributes("data-state")).toBe("collapsed");
-        // 收起时 handle 卸载（旧行为 `v-if="!isMobile && open"`）。
+        // 收起时 handle 卸载（`v-if="!isMobile && open"`）。
         expect(wrapper.find('[data-testid="sidebar-resizer"]').exists()).toBe(false);
         // 主列仍然渲染（面板收起不等于主列退场）。
         expect(wrapper.find("main").exists()).toBe(true);
     });
 
     /**
-     * task-1890：会话页要拿到「视口 − 顶栏」的有界高度，链路必须是真实的 flex 盒子。
+     * 会话页要拿到「视口 − 顶栏」的有界高度，链路必须是真实的 flex 盒子。
      * `display:contents` 会让 `flex-1/min-h-0` 失效，`main` 不是 flex 列时子级拿不到剩余高度
      * —— 两者叠加就是 390×844 下 composer 被内容顶出视口（y=784.67 / bottom=976.99）。
      */
@@ -404,9 +404,9 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         await flushPromises();
         expect(readNavWidth()).toBe(280);
 
-        // task-32 / PLAN-0762 M4：Home/End 到边界。语义在 `useSplitterPanelBridge.ts:139`
+        // Home/End 到边界。语义在 `useSplitterPanelBridge.ts:139`
         // 的统一入口 + `AppLayout.vue:119-120` 的映射（Home→MIN、End→MAX）—— dock 的同一对
-        // 键早就有逐键断言（`WorkspaceDock.spec.ts:230-234`），共用的实现此前只有 dock 一侧被测。
+        // 键早就有逐键断言（`WorkspaceDock.spec.ts:230-234`），共用实现必须两侧都测。
         // 数值引 `useWorkspaceLayout` 常量，不写字面量：改范围时这条会跟着一起动。
         await wrapper.get('[data-testid="sidebar-resizer"]').trigger("keydown", { key: "Home" });
         await flushPromises();
@@ -508,13 +508,13 @@ describe("AppLayout pending approval indicators", () => {
     });
 
     /**
-     * task-158：真栈实测首屏 `GET /api/v1/approvals/pending` 两条 —— 第一条在 4 ms 后被 abort、
+     * 真栈实测首屏 `GET /api/v1/approvals/pending` 两条 —— 第一条在 4 ms 后被 abort、
      * 第二条 1 453 ms 才回。发起方是 `AppLayout.vue` 里同拍互触发两个 watcher：
      * `watch(() => auth.currentWorkspaceId)` 先 `startPendingPolling()` 发第一条，
      * 紧接 `watch(() => [auth.user?.id, auth.currentWorkspaceId])` 的 `agentStore.reset()`
      * 把它 abort 掉再发第二条（abort 栈 `agent.ts:331` ← `AppLayout.vue:238`，实测 t=1269/1274）。
      * 两个 watcher 合并成一个之后，本用例钉住「同拍只发一次、且没有请求被半路 abort」。
-     * 把两个 watcher 拆回旧写法本用例即红（实测见证据 README §回归断言）。
+     * 拆成两个 watcher 时本用例即红。
      */
     it("requests pending approvals once and never aborts it when the context arrives after mount", async () => {
         const auth = useAuthStore();
@@ -538,7 +538,7 @@ describe("AppLayout pending approval indicators", () => {
         });
         await flushPromises();
 
-        // 旧写法（两个 watcher 同拍各动作一次）：先发一条、再 `agentStore.reset()` 把它 abort 掉。
+        // 两个 watcher 同拍各动作一次：先发一条、再 `agentStore.reset()` 把它 abort 掉。
         expect(api.getPendingApprovals).toHaveBeenCalledTimes(1);
         expect(signals.map((signal) => signal.aborted)).toEqual([false]);
         release([]);
@@ -547,7 +547,7 @@ describe("AppLayout pending approval indicators", () => {
     });
 
     /**
-     * task-159（G2 残余，DSD-1516）：真栈 dev 首屏实测 `GET /approvals/pending` 出现两条
+     * 真栈 dev 首屏实测 `GET /approvals/pending` 出现两条
      * （t=251 与 t=255，间隔 4ms）—— 第一条来自 `onMounted` 的无条件 `startPendingPolling()`，
      * 那时 token 已在（`isAuthenticated` 只看 token，`stores/auth.ts:61`）、tab 工作区上下文也已从
      * localStorage 恢复，但 `/auth/me` 还没回 ⇒ `auth.user` 仍是 null。等 `/auth/me` 落地，

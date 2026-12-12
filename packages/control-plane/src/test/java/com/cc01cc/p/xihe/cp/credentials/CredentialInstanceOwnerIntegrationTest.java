@@ -32,11 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-166 / D-1007 + D-1009: the three read paths that must distinguish the INSTANCE owner from
+ * The three read paths that must distinguish the INSTANCE owner from
  * USER and WORKSPACE owners, plus the write-side pairing rule.
  *
- * <p>The point of these tests is the <b>negative</b> direction (PLAN-0771/verify.md anti-false-green
- * #2): a list that silently returns nothing, or a list that leaks an instance row into a user's
+ * <p>The point of these tests is the <b>negative</b> direction:
+ * a list that silently returns nothing, or a list that leaks an instance row into a user's
  * view, both look "green" if the assertion is only "not null / non-empty". Every assertion here
  * names the exact expected id set, so a wrong path fails instead of passing vacuously.
  */

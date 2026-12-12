@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0610 W3-2b: {@code GET /api/v1/me/permissions} — the caller's own effective capabilities.
+ * {@code GET /api/v1/me/permissions} — the caller's own effective capabilities.
  *
  * <p>Read-only self-service surface (design §3.5): instance-scope atoms plus one entry per active
  * workspace membership. The data source is the materialized {@code grants} union plus the

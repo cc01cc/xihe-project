@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { ACTION_TIMEOUT_MS } from "../../timeouts";
 
 /**
- * Workspace-first landing never auto-creates a Session (PLAN-0328 M3 T3.7).
+ * Workspace-first landing never auto-creates a Session .
  * Tests that need a live composer must create one through the visible affordance:
  * - desktop: the no-session empty-state CTA, or the sidebar button
  * - mobile (conversation column unmounted): the MobileChatSheet FAB, which only
@@ -17,7 +17,7 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
     const chatFab = page.getByTestId("mobile-chat-open"),
         sidebarNew = page.getByTestId("sidebar-new-chat");
 
-    // task-916：把「有没有种子会话」的判定放到**会话列表自身落定**之后，而不是对空态 CTA
+    // 把「有没有种子会话」的判定放到**会话列表自身落定**之后，而不是对空态 CTA
     // 做一次 `isVisible()` 猜测。侧栏分组（`WorkspaceSessionGroups.ensureGroup`）与页面自动
     // 选中（`WorkspaceView.selectSessionForWorkspace`）读的是同一个
     // `sessionStore.loadSessions()`：分组 loading 结束后要么渲染 SessionList 行，要么渲染
@@ -36,7 +36,7 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
             .waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS })
             .then(() => tag)
             .catch(() => null);
-    // 空态 CTA 刻意不参与这一轮判定：它会在列表回填前先渲染，先命中就等于把 task-49 的
+    // 空态 CTA 刻意不参与这一轮判定：它会在列表回填前先渲染，先命中就等于把回归的
     // 竞态原样请回来；只有列表落定后仍无会话（`no-sessions`）才允许点它。
     const ready = await Promise.race([
         pick(textarea, "chat"),
@@ -83,7 +83,7 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
             await clickCtaUnlessChatAppears();
         } else if (fallback === "sidebar-new") {
             await sidebarNew.click();
-            // task-373 / `D-1236`：搜索行 icon 现在是两项菜单（工作区新建 / 独立会话新建），
+            // 搜索行 icon 是两项菜单（工作区新建 / 独立会话新建），
             // 触发器 testid 不变 ⇒ 这里补一次菜单项点击，语义仍是「在此工作区新建会话」。
             await page.getByTestId("sidebar-new-chat-workspace").click();
         }

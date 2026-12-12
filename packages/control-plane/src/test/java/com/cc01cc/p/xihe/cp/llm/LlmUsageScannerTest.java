@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1201: CP's self-scan must map all three provider families (and cache counters) onto the same
+ * * CP's self-scan must map all three provider families (and cache counters) onto the same
  * four normalized names the Agent reports, with "absent" distinct from "zero".
  */
 class LlmUsageScannerTest {
@@ -72,7 +72,7 @@ class LlmUsageScannerTest {
         assertTrue(usage.isEmpty());
     }
 
-    // task-1252: the embedding family reports the input side under two different names and never
+    // The embedding family reports the input side under two different names and never
     // produces an output side. A zero outputTokens would be read downstream as "model generated 0
     // tokens", so it must stay null.
     @Test

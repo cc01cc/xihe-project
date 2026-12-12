@@ -58,7 +58,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     @Autowired
     private GrantAuthorizationService grantAuthorizationService;
 
-    /** B 类夹具单一来源（BL-326）：生产注册路径就是 ensureUserDefault。 */
+    /** B 类夹具单一来源：生产注册路径就是 ensureUserDefault。 */
     @Autowired
     private GrantDefaultService grantDefaultService;
 
@@ -123,7 +123,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private AgentRunTokenService agentRunTokens;
 
     private String userId;
-    /** task-81 / G-2：共用前置里的读会话 id（{@link #seedPrefixFixture()} 填）。 */
+    /** 共用前置里的读会话 id（{@link #seedPrefixFixture()} 填）。 */
     private String prefixSessionId;
     private UUID workspaceId;
     private UUID unjoinedWorkspaceId;
@@ -481,7 +481,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         User user = userRepository.saveAndFlush(new User("principal-lifecycle-" + UUID.randomUUID() + "@test.com",
                 "hash", "Principal lifecycle test"));
         userId = user.getId().toString();
-        // B 类根因（BL-326）：该账号随后 createPrincipal，默认 AGENT_USER 原子必须由调用者自身持有；
+        // B 类根因：该账号随后 createPrincipal，默认 AGENT_USER 原子必须由调用者自身持有；
         // 走生产同一路径 ensureUserDefault，不手写原子名。
         grantDefaultService.ensureUserDefault(user);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Principal lifecycle", userId);
@@ -490,7 +490,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         // read@*/write@* 已由 ensureUserDefault 的 USER 角色物化（uq_grants_role_atom 唯一约束），无需再手插。
         addGrant("user", UUID.fromString(userId), "assigned", null, null,
                 atoms("MANAGE_WORKSPACE_AGENTS"));
-        // BL-326/D22：`requireDisableAuthority` 只认 owner 或 MANAGE_AGENT_PRINCIPALS；0651 tier 移除后
+        // `requireDisableAuthority` 只认 owner 或 MANAGE_AGENT_PRINCIPALS；tier 移除后
         // workspace 作用域 principal 的 ownerUserId 为 null，所以"授权路径可用"必须由这个原子证明。
         addGrant("user", UUID.fromString(userId), "assigned", null, null,
                 atoms("MANAGE_AGENT_PRINCIPALS"));
@@ -505,11 +505,11 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 userId, "ScopedAgent", "template-code", snapshot);
         principalId = principal.getId();
 
-        // 2026-11-04 裁定（PLAN-0629「role 行是唯一权威源」）：creation 不再写 template 快照行
-        // （createAgentPrincipalGrant 已删除），权限只来自绑定角色 —— 原断言"creation intersects
-        // template capabilities with creator grants"已过时。新规则：每个原子一行，集合 = 绑定角色原子集。
-        // B 类（BL-326，2026-11-05）：V127/D-174 之后 agent principal 的默认 instance 角色是
-        // **AGENT_USER**（BL-312 移除 CREATE_OWN_AGENT 后，其种子即基础集），不再是 USER。
+        // role 行是唯一权威源：creation 不写 template 快照行，权限只来自绑定角色。
+        // 于是"creation intersects template capabilities with creator grants"不是规则；新规则：
+        // 每个原子一行，集合 = 绑定角色原子集。
+        // B 类：agent principal 的默认 instance 角色是
+        // **AGENT_USER**（其种子即基础集），不是 USER。
         // 期望集合从角色目录单一来源派生，不写字面量。
         java.util.Set<String> expectedPresetAtoms =
                 PresetAtomExpectations.declaredAtoms(SystemGrantPresetCatalog.AGENT_USER);
@@ -569,10 +569,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 + "WHERE action = 'workspace_agent_cap_updated' AND workspace_id = ? AND resource_id = ?",
                 Integer.class, workspaceId, principalId.toString()));
 
-        // B 类（BL-326，2026-11-05）：夹具改走 ensureUserDefault 后，调用者已持有完整 instance USER
-        // 默认集（含 network@*），旧用例用 "network" 已不再"超出调用者持有"。原样本 CREATE_OWN_AGENT
-        // 随 BL-312（2026-11-09）移除，改用 MEMORY_WRITE_SELF：调用者作为 human USER 持有它，而
-        // agent principal（AGENT_USER = 基础集）明确**不**持有 —— "cap 不得超出被绑定 principal 的
+        // B 类：夹具走 ensureUserDefault，调用者已持有完整 instance USER 默认集（含 network@*），
+        // 因此 "network" 不“超出调用者持有”。样本改用 MEMORY_WRITE_SELF：调用者作为 human USER
+        // 持有它，而 agent principal（AGENT_USER = 基础集）明确**不**持有 —— "cap 不得超出被绑定
+        // principal 的授权"的原意不变。
         // 授权"的原意不变。
         assertThrows(CpApiException.class, () -> agentPrincipalService.setWorkspaceCap(
                 userId, workspaceId, principalId, atoms("MEMORY_WRITE_SELF")),
@@ -593,7 +593,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 Integer.class, workspaceId, principalId.toString()));
 
         // This fixture grants the instance-scoped management atom. That authority is sufficient
-        // without workspace context; do not preserve the retired unconditional context refusal.
+        // without workspace context; do not reintroduce an unconditional context refusal.
         assertTrue(agentPrincipalService.disablePrincipal(userId, principalId));
         AgentPrincipal disabled = agentPrincipalRepository.findById(principalId).orElseThrow();
         assertTrue(disabled.getDisabledAt() != null);
@@ -607,12 +607,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         User user = userRepository.saveAndFlush(new User("template-scope-" + UUID.randomUUID() + "@test.com",
                 "hash", "Template scope test"));
         userId = user.getId().toString();
-        // B 类根因（BL-326）：同上 —— createPrincipal 需要调用者持有 instance USER 默认集。
+        // B 类根因：同上 —— createPrincipal 需要调用者持有 instance USER 默认集。
         grantDefaultService.ensureUserDefault(user);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Template scope workspace", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-        // read@*/write@* 已由 ensureUserDefault 物化（uq_grants_role_atom），此测试不再手插。
+        // read@*/write@* 由 ensureUserDefault 物化（uq_grants_role_atom），此测试不手插。
 
         UUID userRoleId = UUID.randomUUID();
         UUID workspaceRoleId = UUID.randomUUID();
@@ -653,15 +653,15 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         AgentTemplateService.ResolvedTemplate defaultTemplate = agentTemplateService.resolveForCreation(
                 userId, workspaceId.toString(), null);
         assertEquals("default", defaultTemplate.sourceLayer());
-        // PLAN-0610 W4b: the default snapshot is the caller's materialized atom set. The fixture user
-        // holds the WS_OWNER binding, so the default carries the owner rings (design #23/#27: the
-        // workspace usage atoms are materialized, only capability atoms are not).
-        // PLAN-0651 M2 T2.1 widened WS_OWNER (adds N5–N9) — compare as a SET derived from the
+        // The default snapshot is the caller's materialized atom set. The fixture user
+        // holds the WS_OWNER binding, so the default carries the owner rings (the workspace
+        // usage atoms are materialized; only capability atoms are not).
+        // WS_OWNER carries the N5–N9 atoms — compare as a SET derived from the
         // catalog, not as an ordered literal, so the next widening does not re-break this assertion.
         java.util.Set<String> defaultAtoms = new java.util.LinkedHashSet<>();
         defaultTemplate.snapshot().path("permissions")
                 .forEach(atom -> defaultAtoms.add(atom.path("actionClass").asText()));
-        // B 类（BL-326）：夹具现在走生产注册路径（ensureUserDefault），调用者同时持有 instance USER
+        // B 类：夹具走生产注册路径（ensureUserDefault），调用者同时持有 instance USER
         // 默认集与 WS_OWNER 工作区环，default 快照就是两者的并集。期望从目录派生（不写字面量）。
         java.util.Set<String> expectedDefaultAtoms = new java.util.LinkedHashSet<>(
                 PresetAtomExpectations.materializedAtoms(SystemGrantPresetCatalog.USER));
@@ -705,8 +705,8 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         updatedUserTemplate.setPresetId(userRoleId);
         agentTemplateRepository.saveAndFlush(updatedUserTemplate);
 
-        // PLAN-0610 W4a: the instance template layer is readable with cap:instance:admin, which a
-        // binding provides (the retired users.role column no longer authorizes).
+        // The instance template layer is readable with cap:instance:admin, which a
+        // binding provides (no users.role column authorizes anything).
         grantInstanceAdmin(UUID.fromString(userId));
         AgentTemplateService.ResolvedTemplate instanceTemplate = agentTemplateService.resolveForCreation(
                 userId, null, instanceTemplateId.toString());
@@ -714,7 +714,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-81 / G-2；请求侧的相对工具路径现在换算成与授予行<b>同一个</b> {@code fs:<wsId>/<rel>}
+     * 请求侧的相对工具路径换算成与授予行<b>同一个</b> {@code fs:<wsId>/<rel>}
      * 声明键 ⇒ 「授予某个路径前缀」真正按路径生效（正 1/正 2），换不出的形态保持原串、由求交与
      * 硬门双拒（反 1）。
      */
@@ -738,8 +738,8 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-81 / G-2 反 2：授予侧停在老形态（相对模式串）时请求侧已是声明键 ⇒ 不可比 ⇒ <b>拒绝</b>。
-     * 这是本次收紧的一处语义（相对模式串不再覆盖文件工具路径），因此配一条通配对照证明拒绝来自
+     * 反 2：授予侧停在老形态（相对模式串）时请求侧已是声明键 ⇒ 不可比 ⇒ <b>拒绝</b>。
+     * 这是收紧的一处语义（相对模式串不覆盖文件工具路径），因此配一条通配对照证明拒绝来自
      * 授予形态而不是「读工具被整体拒」。
      */
     @Test
@@ -756,7 +756,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-81 / G-2 边界：声明键换算<b>只</b>对 workspace 文件工具做。{@code execute_command} 的
+     * 边界：声明键换算<b>只</b>对 workspace 文件工具做。{@code execute_command} 的
      * {@code command} 是解释器输入，不是路径，把它拼进 {@code fs:} 命名空间会放宽授权 ⇒ 不换算，
      * 于是声明键授予覆盖不到它（fail-closed），通配授予照旧放行。
      */
@@ -778,8 +778,8 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * PLAN-0610 W4a (round-3 P1-4): the instance template layer is gated by the
-     * {@code cap:instance:admin} capability, which comes from a role binding — the retired
+     * The instance template layer is gated by the
+     * {@code cap:instance:admin} capability, which comes from a role binding — no
      * {@code users.role} column no longer authorizes anything.
      */
     private void grantInstanceAdmin(UUID userId) {
@@ -792,7 +792,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         bindingRepository.flush();
         bindingRepository.save(new GrantPresetBinding(adminRole.getId(), "user", userId,
                 AccessScope.INSTANCE, null, userId));
-        // B 类（BL-326，2026-11-05）：必须**物化** ADMIN 的行动作原子（N2 READ_INSTANCE_CONTENT 等）。
+        // B 类：必须**物化** ADMIN 的行动作原子（N2 READ_INSTANCE_CONTENT 等）。
         // 旧注释说"夹具已手写同原子行、capability 从绑定解析"——但 cap:instance:admin 是 capability，
         // 而实例层模板读取判定的是**行动作原子** `READ_INSTANCE_CONTENT`（AgentTemplateService:249 →
         // requesterAuthority.holdsActionAtom），它只认 grants 行；夹具只手写过 read/write，于是判定为
@@ -800,7 +800,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         materializer.materializeSubject("user", userId, userId, null);
         bindingRepository.flush();
         authzContext.invalidate(userId);
-        // B 类（BL-326）：本测试在换绑定**之前**已经求值过 capability（第 571 行的默认模板解析），
+        // B 类：本测试在换绑定**之前**已经求值过 capability（第 571 行的默认模板解析），
         // 单主体 invalidate 不一定覆盖动作原子缓存 ⇒ 全量失效，否则实例层读取仍拿旧结果。
         authzContext.invalidateAll();
     }
@@ -891,7 +891,7 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-81 / G-2：三个声明键用例的公共前置。OWNER 用户 + 直连工作区 + 稳定 Agent principal
+     * 三个声明键用例的公共前置。OWNER 用户 + 直连工作区 + 稳定 Agent principal
      * （其 Workspace binding cap 就是本组用例收窄的那一层，见 {@code setBindingCap}）。
      *
      * <p>三层参与方路径都是通配：用户侧 OWNER 角色 + 显式 grant、会话 cap、binding cap；因此下面

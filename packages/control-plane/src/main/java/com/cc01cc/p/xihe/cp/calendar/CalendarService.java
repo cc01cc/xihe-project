@@ -36,7 +36,7 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.window;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.writeJson;
 
 /**
- * task-1650 / task-1856: occurrence orchestration over identity-bearing calendars.
+ * Occurrence orchestration over identity-bearing calendars.
  *
  * <p>An event's owner_user_id remains the human whose time is being written; the calendar_id
  * supplies the identity used for visibility. Event-level visibility may only narrow the calendar

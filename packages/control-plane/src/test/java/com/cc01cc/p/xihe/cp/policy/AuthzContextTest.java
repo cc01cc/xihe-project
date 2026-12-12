@@ -19,7 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0610 W1a T1.15 / round-2 P1-4: capability atoms become authorities at authentication time.
+ * Capability atoms become authorities at authentication time.
  *
  * <p>Pins the three rules of the contract: instance-scope {@code instance:super}/{@code
  * instance:admin} become global authorities ({@code cap:<atom>}), {@code workspace:admin} is a

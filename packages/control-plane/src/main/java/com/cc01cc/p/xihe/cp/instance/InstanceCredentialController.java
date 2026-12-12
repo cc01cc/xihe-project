@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0771 M3 (contract {@code 37e7ddd8} / D-932 contract-first, D-1009): the instance credential
+ * The instance credential surface — {@code GET/POST /api/v1/instance/credentials},
  * surface — {@code GET/POST /api/v1/instance/credentials},
  * {@code GET/DELETE /api/v1/instance/credentials/{id}},
  * {@code POST /api/v1/instance/credentials/{id}/reveal}.
@@ -35,7 +35,7 @@ import java.util.UUID;
  * <ol>
  *   <li>{@code cap:instance:admin} on every path (the atom layer underneath is unchanged:
  *       {@code credential_manage@credential:*} for register, {@code credential_manage@credential:<id>}
- *       for delete, {@code credential_reveal@credential:<id>} for reveal);</li>
+ * on delete and {@code credential_reveal@credential:<id>} for reveal);</li>
  *   <li>a row that is not INSTANCE-owned is answered <b>404 {@code CREDENTIAL_NOT_FOUND}</b>, the
  *       identical answer a missing row gives (no cross-owner existence oracle);</li>
  *   <li>create rejects {@code ownerType}/{@code ownerId} with 400 {@code INVALID_REQUEST} — an
@@ -45,7 +45,7 @@ import java.util.UUID;
  * </ol>
  *
  * <p>No REST surface for anything else lives here: there is deliberately no promote/import
- * operation (D-1009 2/3 — a user or workspace credential can never become an instance one).</p>
+ * operation (a user or workspace credential can never become an instance one).</p>
  */
 @RestController
 @RequestMapping("/api/v1/instance/credentials")

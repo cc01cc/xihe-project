@@ -49,7 +49,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1715: the webhook lane on real PostgreSQL. The HTTP status matrix lives in the MockMvc
+ * * The webhook lane on real PostgreSQL. The HTTP status matrix lives in the MockMvc
  * controller test; this class proves the durable side — one receipt/event pair, exact-subscription
  * fan-out, and no domain start on the request thread.
  */

@@ -12,10 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0633 C1: the single sanctioned Jackson-2 → wire exit.
+ * * The single sanctioned Jackson-2 → wire exit.
  *
  * <p>The two overloads must stay behaviourally identical: the no-mapper one exists only because
- * static helpers (reached from tests without a Spring context) hold no mapper, and lowering a tree
+ * * test-only helpers without a Spring context hold no mapper, and lowering a tree
  * reads the tree alone — never a mapper feature. This test is what keeps that claim honest.
  */
 class JacksonNodeExitTest {

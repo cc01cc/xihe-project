@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0485 T2.3: embedding test action. The public body must stay empty —
+ * Embedding test action. The public body must stay empty —
  * owner/profile/credential/model values come only from the authenticated
  * request context and the saved effective profile.
  */

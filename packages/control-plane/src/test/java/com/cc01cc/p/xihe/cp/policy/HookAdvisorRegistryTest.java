@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0625 M2 (D25-12/14): subscription validation is one place, and the registry filters
+ * Subscription validation is one place, and the registry filters
  * advisors by the principal row's {@code on} whitelist with exact action-class matching.
  */
 class HookAdvisorRegistryTest {
@@ -100,7 +100,7 @@ class HookAdvisorRegistryTest {
     }
 
     /**
-     * task-53: the kind set is open (D25-10), so an unregistered kind must stay writable — but the
+     * The kind set is open, so an unregistered kind must stay writable — but the
      * registry must expose it so the parse face is not silent, and it must still never dispatch.
      */
     @Test
@@ -116,7 +116,7 @@ class HookAdvisorRegistryTest {
                 "an unregistered kind must not select any advisor");
     }
 
-    /** task-53: the parse-face warning is structured and deduplicated per action class + kind. */
+    /** The parse-face warning is structured and deduplicated per action class + kind. */
     @Test
     void unregisteredKindWarnsOnceWithTheStructuredEvent() throws Exception {
         JsonNode checked = hooks(
@@ -144,7 +144,7 @@ class HookAdvisorRegistryTest {
         assertTrue(message.contains("kind=future-plugin"), message);
     }
 
-    /** task-53: the registered kind keeps dispatching, and emits no unregistered-kind warning. */
+    /** The registered kind keeps dispatching, and emits no unregistered-kind warning. */
     @Test
     void registeredGuardStillDispatchesAndWarnsNothing() throws Exception {
         JsonNode checked = HookAdvisorRegistry.validateSubscriptions(hooks(

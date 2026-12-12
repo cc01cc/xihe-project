@@ -54,7 +54,7 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
                 id: "user-1",
                 email: "test@xihe.local",
                 name: "Test",
-                // PLAN-0610 W3-2b decision #22: authority comes from the capability projection,
+                // Authority comes from the capability projection,
                 // never from the retired `role` string — `authStore.isAdmin` reads
                 // `user.capabilities.isInstanceAdmin`. A fixture that only carries `role` models a
                 // pre-upgrade cached user, so the instance layer this spec is about is unreachable
@@ -80,12 +80,12 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
         await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     });
     /**
-     * task-248（2026-11-15）：兜底 `{}` 会把 `GET /me/permissions` 吃成**空投影**，而自 D-1521
-     * （`f66d091d3`，11:37）起实例层域页的读面判据是**动作原子** `READ_INSTANCE_CONTENT`，
+     * 兜底 `{}` 会把 `GET /me/permissions` 吃成**空投影**，而实例层域页的读面判据是
+     * **动作原子** `READ_INSTANCE_CONTENT`，
      * 不是能力位 `isInstanceAdmin`（`src/views/settings/SettingsDomainView.vue:86-92`：
      * `selfPermissionsStatus === "ready" && !auth.canReadInstanceContent` ⇒ 渲染 403 视图、**不挂域面板**）。
      * 本 spec 的 localStorage 只种了能力位 ⇒ 实测页面渲「这一层需要实例管理员能力」、`config-domain-rag` 不存在。
-     * 修法与同族先例一致（`config-settings.spec.ts:42-66`、`plan-0752-settings-ia.spec.ts:105`）：
+     * 修法与同族先例一致（`config-settings.spec.ts` 的同形补投影）：
      * **只补这一条投影**，原子表复用夹具导出的 `PERMISSION_ATOMS`，不在这里拼第二份词表；
      * **必须注册在兜底之后**（Playwright LIFO ⇒ 后注册者胜）。
      */
@@ -240,7 +240,7 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
  * <p>旧写法 `domain.locator("button").first().click()` 是**盲点第一个按钮**：`ConfigDomainPanel.vue`
  * 的头部按钮 `config-domain-toggle-${domain}` 就排第一，而域卡自 `9e63df3d2 feat(ui): 配置域卡默认展开`
  * 起**默认展开**（`:90 const expanded = ref(true)`）⇒ 那一下点击是在**收起**卡片 ⇒ 字段全被 `v-if="expanded"`
- * 摘掉 ⇒ 4 条用例红在「字段找不到」。**产品没错**（默认展开是有意的），错的是这条交互假设过期（D-1333 第一类）。
+ * 摘掉 ⇒ 4 条用例红在「字段找不到」。**产品没错**（默认展开是有意的），错的是这条交互假设过期。
  * 所以：只在 `aria-expanded === "false"` 时点，并**正向前置**断言字段真的可见 —— 万一以后默认态再翻回折叠，
  * 这里仍会展开成功，而不会静默地什么都不做。</p>
  */
@@ -293,7 +293,7 @@ test.describe("PLAN-0554 config provenance", () => {
         await expect(page.getByTestId("config-source-rag-minScore")).toContainText("环境变量锁定");
     });
 
-    // PLAN-0752 V6（task-133）：点继承层徽标 ⇒ 跳到对应层同一条目并**聚焦**那条目。
+    // 点继承层徽标 ⇒ 跳到对应层同一条目并**聚焦**那条目。
     // 旧口径 V18 只把「徽标跳转」列成覆盖面（verify.md:113 自陈缺断言），这条把它变成判据：
     // ①落地 URL 的层与域正确且带 #<setting-key>；②目标行获得焦点并短暂高亮；③**无整页刷新**。
     test("inherited source chip jumps to the same key on the instance layer", async ({ page }) => {
@@ -338,7 +338,7 @@ test.describe("PLAN-0554 config provenance", () => {
     }) => {
         await mockConfig(page, "ADMIN");
         // 用例验「工作区覆盖 + 继承自 instance」，原先宿在工作区「配置」标签上
-        // （task-253 用户 2026-11-10 裁定，提交 51c1d2a40）。工作区层整体移除后，覆盖语义只剩
+        // 工作区层整体移除后，覆盖语义只剩
         // instance → user 两层 ⇒ 改到用户层 rag 域页，并把「不再是 workspace 来源」写成正面断言。
         await page.goto("/settings/user/rag", { waitUntil: "load" });
         await openRag(page);
@@ -360,9 +360,9 @@ test.describe("PLAN-0554 config provenance", () => {
         // 旧：页签里只有 user（无 instance / workspace 签）；新：侧栏只渲染「用户配置」一段层分组。
         // 058220aa0 给层分组加了入口数徽标（SettingsSidebar.vue:117/244），组标题从此是两段文本
         //（「用户配置」+「N 个入口」）⇒ 原来写死的 toHaveText("用户配置") 必然漂移。
-        // 改法按 D-889：断言**性质**，不写某次渲染的**结果值**（12）。
-        // task-250 §4.1：`settings-nav-group-primary` 在 `SettingsSidebar.vue:324/434` **双挂载**
-        //（管理员场景 strict-mode 命中多元素）⇒ 改按全树唯一 id 定位（先例 task-242/plan-0651），
+        // 改法：断言**性质**，不写某次渲染的**结果值**（12）。
+        // `settings-nav-group-primary` 在 `SettingsSidebar.vue:324/434` **双挂载**
+        // （管理员场景 strict-mode 命中多元素）⇒ 改按全树唯一 id 定位，
         //  组名与入口数徽标分开断言（整按钮 textContent 会把两段文本拼成一串）。
         const userGroup = page.locator("#settings-nav-user");
         await expect(userGroup).toHaveCount(1);

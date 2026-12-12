@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * task-1920: V277 must add the subject partition without breaking existing occurrence uniqueness.
+ * * The V277 subject partition must not break existing occurrence uniqueness.
  *
  * <p>Replays V276 -> V277 on a real PostgreSQL database. The assertions read the persisted
  * constraint names and insert real rows: A/B may share the same calendar and occurrence key,

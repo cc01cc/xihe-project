@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0651 D51-37: every atom of the vocabulary must carry a non-empty display label in both
+ * Every atom of the vocabulary must carry a non-empty display label in both
  * supported locales, so a newly added atom can never reach the role editor as a bare wire name.
  *
  * <p>The labels live in the CP (not the UI) because the role editor deliberately keeps no

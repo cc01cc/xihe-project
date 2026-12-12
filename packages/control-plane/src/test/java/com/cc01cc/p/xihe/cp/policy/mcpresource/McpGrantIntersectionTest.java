@@ -12,7 +12,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-870 / D-1921 acceptance kernel: {@code mcp:<sid>} is appended to the object resources, so
+ * Acceptance kernel: {@code mcp:<sid>} is appended to the object resources, so
  * the intersection requires both pairs. These are the positive / key counterexample / control
  * readings; {@link McpGatewayResourceAppendTest} proves the gateway actually appends the value.
  */

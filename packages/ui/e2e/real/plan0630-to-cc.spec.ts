@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0630 M5b (D30-14) / T5b.4 — real-stack browser walkthrough of the composer
+ * Real-stack browser walkthrough of the composer
  * to/cc semantics on the MiMo OpenAI-compatible route.
  *
  * Contract under test (tasks.md T5b.4):
@@ -28,7 +28,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
  *   - `@B` → B answers passively (WHEN_MENTIONED).
  *
  * Evidence (task requirement: 3 screenshots) lands OUTSIDE the worktree in
- * `one/.local/evidence/plan-0630/` (host-e2e §6: evidence is copied out before
+ * `.local/evidence/` (host-e2e §6: evidence is copied out before
  * any worktree cleanup), and every step records the session/participant/run ids.
  */
 
@@ -99,7 +99,7 @@ async function listParticipants(
 }
 
 /**
- * PLAN-0439 / BL-148: chat admission needs an explicit Session binding (a READY
+ * Chat admission needs an explicit Session binding (a READY
  * chat connection at the pinned revision). The real key is taken from the
  * runner-provided env on the node side only — it never enters the page context.
  */
@@ -138,7 +138,7 @@ async function ensureOpenAiCompatConnection(
             apiTypeId: "openai-chat-completions",
             apiTypeVersion: 1,
             apiKey,
-            // task-24 严格解析：instance 层 profile（runner 导入 `openai`/`default`/`mimo-v2.6-flash`）
+            // 严格解析：instance 层 profile（runner 导入 `openai`/`default`/`mimo-v2.6-flash`）
             // 在**消费用户自己**的 USER 连接里按 providerId+connectionKey 查 READY；key 不是
             // `default` 时 `POST /sessions` 直接 409 LLM_PROFILE_CONFLICT。改名只动夹具标识，
             // 断言与步骤不变。
@@ -221,7 +221,7 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
         const connection = await ensureOpenAiCompatConnection(request, headers, MODEL_ID);
 
         // One template + two WORKSPACE principals: A (PRIMARY) and B (cc member).
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, headers, {
             userId,
@@ -368,8 +368,8 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
                 { timeout: LONG_TIMEOUT_MS, intervals: [2_000, 3_000] },
             )
             .toBeGreaterThan(0);
-        // A is the responder: the run carries A as its responder (R1 run-level responder) or leaves the
-        // legacy NULL, but it must never be attributed to the cc observer B.
+        // A is the responder: the run carries A as its responder (run-level responder) or leaves the
+        // NULL, but it must never be attributed to the cc observer B.
         expect(
             scalar(
                 `SELECT count(*) FROM chat_runs WHERE session_id = '${sessionId}'::uuid AND agent_principal_id = '${principalB}'::uuid`,
@@ -388,7 +388,7 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
             "to=A runId",
         );
         // The responder identity row renders only once a message carries a persisted participant id
-        // (PLAN-0631), so the attribution proof is the run rows above plus the answer content here.
+        // , so the attribution proof is the run rows above plus the answer content here.
         const assistantTextA = await page
             .locator('[data-slot="message"][data-align="start"]')
             .last()
@@ -400,8 +400,8 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
             `SELECT count(*) FROM context_events WHERE session_id = '${sessionId}'::uuid AND event_type = 'wake_dispatch' AND payload->>'participantId' = '${participantBId}' AND payload->>'outcome' = 'notify' AND payload->>'triggerSource' = 'cc'`,
         );
         expect(notifyCount, "B receives the cc notify (wake_dispatch outcome=notify)").toBe(1);
-        // V112 dropped `session_participant_cursors.mention_count`: unread is DERIVED from the event
-        // stream (inventory §Session Participants M5-A). Same assertion, derived read.
+        // `session_participant_cursors.mention_count` is dropped: unread is DERIVED from the event
+        // stream (inventory §Session Participants). Same assertion, derived read.
         const mentionCountB = scalar(
             `SELECT count(*) FROM context_events e LEFT JOIN session_participant_cursors c ON c.participant_id = '${participantBId}'::uuid WHERE e.session_id = '${sessionId}'::uuid AND e.event_type = 'wake_dispatch' AND e.payload->>'outcome' = 'notify' AND e.payload->>'participantId' = '${participantBId}' AND e.sequence > COALESCE(c.last_read_event_seq, 0)`,
         );
@@ -433,7 +433,7 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
         await input.fill(
             `@${displayB} 只回复这个标记，不要输出任何其他内容，也不要调用任何工具：${markerB}`,
         );
-        // PLAN-0630 T5b.2: the mention lands in the cc chips automatically.
+        // The mention lands in the cc chips automatically.
         await expect(
             page.getByTestId("cc-chip").filter({ hasText: displayB }),
             "the @mention auto-adds B to the cc chips",
@@ -496,10 +496,10 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
                 return { runId, principalId: principalId || null, status };
             });
         for (const run of runs) sessionRuns.push(run);
-        // R1 writes chat_runs.agent_principal_id only for participant-attributed runs; the legacy
+        // The writer sets chat_runs.agent_principal_id only for participant-attributed runs; the
         // NULL path is allowed, so the attribution invariant is "never B for the to=A submission".
         // 该不变式只覆盖**第一条提交**那个 run（toRunId，第 2 步落库时锁定）：第 3 步 @B 触发的
-        // mention wake 本来就该由 B 作答（PLAN-0631 之后这个 run 会带 participantId=B），
+        // mention wake 本来就该由 B 作答（这个 run 会带 participantId=B），
         // 对整体列表做"没有 run 属于 B"的全局否定会被它误伤。
         const toRun = runs.find((run) => run.runId === toRunId);
         expect(sessionRuns.length).toBeGreaterThanOrEqual(2);

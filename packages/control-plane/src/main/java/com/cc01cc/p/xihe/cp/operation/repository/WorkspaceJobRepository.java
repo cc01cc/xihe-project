@@ -14,11 +14,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0465 T1.1: `workspace_jobs` repository.
+ * `workspace_jobs` repository.
  *
  * <p>Read-modify-write of the mutable Job state always goes through a
  * `...ForUpdate` probe so reconciliation, scope closure and tool-result sync
- * serialize on the row (the extension-era row lock, now on the domain row).</p>
+ * serialize on the row (one row lock for the domain row).</p>
  */
 public interface WorkspaceJobRepository extends JpaRepository<WorkspaceJob, UUID> {
 
@@ -29,7 +29,7 @@ public interface WorkspaceJobRepository extends JpaRepository<WorkspaceJob, UUID
     Optional<WorkspaceJob> findByIdForUpdate(@Param("id") UUID id);
 
     /**
-     * PLAN-0465：post-0464 chat-run MCP 行以 tool_call_id 为物化键
+     * chat-run MCP 行以 tool_call_id 为物化键
      *（一个 tool call 对应一个 job 档案，get/cancel 结果回写同一行）。
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -68,6 +68,6 @@ public interface WorkspaceJobRepository extends JpaRepository<WorkspaceJob, UUID
     List<WorkspaceJob> findByScopeAndWorkspaceIdAndStatusIn(
             String scope, UUID workspaceId, Collection<String> status);
 
-    /** PLAN-0465 T2.2: Message jobSummary source (run → domain rows). */
+    /** Message jobSummary source (run → domain rows). */
     List<WorkspaceJob> findByRunIdOrderByCreatedAtAsc(UUID runId);
 }

@@ -133,7 +133,7 @@ describe("audit store", () => {
         expect(store.loading).toBe(false);
     });
 
-    it("task-2183：loadTypes 合成三类结果并保持会话 scope", async () => {
+    it("loadTypes 合成三类结果并保持会话 scope", async () => {
         const store = useAuditStore();
         vi.mocked(api.listAuditEntries).mockImplementation(async (filters) => {
             const type = filters?.type;

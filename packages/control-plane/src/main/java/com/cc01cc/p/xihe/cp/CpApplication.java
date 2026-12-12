@@ -22,9 +22,9 @@ public class CpApplication {
     private static final Logger logger = LoggerFactory.getLogger(CpApplication.class);
 
     public static void main(String[] args) {
-        // PLAN-0307 T3.1/T3.5: env chain + CLI --set load before Spring starts.
+        // Env chain + CLI --set load before Spring starts.
         DotenvLoader.load(args);
-        // PLAN-0307 T3.4: reject dangerous factory defaults in prod (WARN in dev/test).
+        // Reject dangerous factory defaults in prod (WARN in dev/test).
         SecurityDefaultsValidator.enforce();
         SpringApplication.run(CpApplication.class, args);
     }

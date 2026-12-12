@@ -11,7 +11,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-870 / D-1921: the {@code mcp:} namespace row, canonicalization, and the channel-gate rule.
+ * The {@code mcp:} namespace row, canonicalization, and the channel-gate rule.
  *
  * <p>The gate must not be implied by {@code *}: every preset (including every agent preset) holds
  * {@code write@*}, so if a bare wildcard covered {@code mcp:<id>} the per-server default would be

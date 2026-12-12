@@ -1,7 +1,7 @@
 /**
- * task-80：**链路自证**的共用逻辑（config 与 globalSetup 都从这里取，避免两处各写一份判断）。
+ * **链路自证**的共用逻辑（config 与 globalSetup 都从这里取，避免两处各写一份判断）。
  *
- * 背景（`green-light-audit.md` §A4.3）：mock 车道的 `webServer.command` 是 `pnpm dev`，
+ * 背景：mock 车道的 `webServer.command` 是 `pnpm dev`，
  * 而 vite 的 mock 中间件只在 `XIHE_UI_MOCK_API=1` 时挂载（`src/preview/mock/api-server.ts:13/154`）。
  * 那个中间件同时决定 `/settings|/workspace/**` 的 HTML 入口被改写成 `preview-real.html`。
  * ⇒ **同一个命令，两种完全不同的被测入口**：
@@ -11,7 +11,7 @@
  * - `preview` 链路：`/settings/**` 由 `preview-real.html` 承载（有 mock 登录态注入 + 语言强制 zh-CN），
  *   网络层既可用 vite 中间件也可被 `page.route` 覆盖。
  *
- * 两条链路上"持久化/刷新后仍 X"类断言的结论**可能相反**（`task-75` 红②第一次 6 passed 就是这个），
+ * 两条链路上"持久化/刷新后仍 X"类断言的结论**可能相反**，
  * 所以 e2e 不允许"不知道自己跑在哪条链路上"：本文件负责**声明期望链路**，setup 负责**证明实际链路**。
  */
 

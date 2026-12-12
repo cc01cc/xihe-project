@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * The surviving resolver surface after PLAN-0407 T2.8 (design #18/#21/#27): the shape-aware
+ * The resolver surface: the shape-aware
  * resource matcher shared with the grant evaluator, plus the rule-row invariants still written by
- * the approval storage path. Layered rule adjudication tests retired with {@code resolve()}.
+ * the approval storage path. Layered rule adjudication has no {@code resolve()} here.
  */
 class LayeredPolicyResolverTest {
 
@@ -35,7 +35,7 @@ class LayeredPolicyResolverTest {
 
     @Test
     void pathComparisonAgreesAcrossBothSides() {
-        // task-505: containment (PathKey) and policy matching must reach the same verdict on a
+        // Containment (PathKey) and policy matching must reach the same verdict on a
         // physically identical path even when case / trailing slashes differ.
         String base = "H:/ws";
         String candidate = "h:\\WS\\A\\";
@@ -54,7 +54,7 @@ class LayeredPolicyResolverTest {
 
     @Test
     void preFixMatcherWasRedOnCaseAndTrailingSlash() {
-        // The pre-task-505 matcher folded only backslashes ("no case fold, no trailing-slash
+        // A matcher that folded only backslashes ("no case fold, no trailing-slash
         // strip"); this witness keeps that shape so the red side is explicit: it says NO MATCH
         // while the containment check and the unified PathKey say MATCH.
         String pattern = "H:/ws/a";
@@ -69,7 +69,7 @@ class LayeredPolicyResolverTest {
 
     @Test
     void realResolvesSymlinkButLexicalDoesNot() throws IOException {
-        // task-505 third negative case: a symlink/junction is lexically OUTSIDE the authorized root
+        // Third negative case: a symlink/junction is lexically OUTSIDE the authorized root
         // but really INSIDE it — the two levels must never be mixed.
         Path root = Files.createTempDirectory("task505-symlink");
         Path inside = Files.createDirectories(root.resolve("inside"));
@@ -99,7 +99,7 @@ class LayeredPolicyResolverTest {
 
     @Test
     void schemeKeyedResourcesAreResourceIdentitiesNotOsPaths() {
-        // D-1556 (task-177): `<kind>:<value>` atoms are resource identities, not filesystem paths.
+        // `<kind>:<value>` atoms are resource identities, not filesystem paths.
         // `Path.of("credential:<uuid>")` throws InvalidPathException ON WINDOWS, which made every
         // narrow grant silently deny on the only platform the project runs on (Linux CI stayed green).
         String credentialId = "credential:" + java.util.UUID.randomUUID();
@@ -117,7 +117,7 @@ class LayeredPolicyResolverTest {
 
     @Test
     void schemeNormalisationKeepsFailClosedRulesAndLeavesRealPathsAlone() {
-        // Lead requirement on D-1556: only `scheme:value` gets the OS-free normalisation. Dot
+        // Only `scheme:value` gets the OS-free normalisation. Dot
         // segments / UNC / extended prefixes stay rejected, and real Windows paths keep Path.of.
         assertFalse(LayeredPolicyResolver.matches(
                         "credential:a/../b", "credential:a/../b", ToolShape.STRUCTURED),
@@ -136,13 +136,13 @@ class LayeredPolicyResolverTest {
 
     @Test
     void schemeNormalisationAgreesWithTheOsNormaliserOnItsSharedDomain() {
-        // D-1556 follow-up (Lead, 2026-11-15): the equivalence the fix leans on is
+        // The equivalence the path branch leans on is
         // "collapseLexically agrees with Path.of().normalize() wherever Path.of accepts the input".
         // That is what makes the scheme branch a NO-OP on Linux (Path.of accepts `credential:<id>`
         // there and returns it unchanged), and it is checkable on any platform because the *value
         // part* of a scheme key is colon-free.
         //
-        // (a) the path branch is byte-identical to the pre-D-1556 inline expression, and both
+        // (a) the path branch is byte-identical to the inline expression it replaces, and both
         // branches agree on the domain they share.
         for (String declared : new String[] {"ws/a", "WS/A/", "ws\\a\\", "H:/ws/a",
                 "C:\\ws\\A\\", "notes/today.md"}) {
@@ -164,7 +164,7 @@ class LayeredPolicyResolverTest {
         assertEquals("ws//a", PathKey.lexicalPattern("ws//a"));
     }
 
-    /** The pre-D-1556 lexical expression, kept here as the reference the path branch must match. */
+    /** The inline lexical expression, kept here as the reference the path branch must match. */
     private static String preFixLexical(String raw) {
         String normalized = Path.of(raw).normalize().toString().replace('\\', '/');
         int end = normalized.length();

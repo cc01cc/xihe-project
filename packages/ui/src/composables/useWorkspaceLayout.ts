@@ -12,12 +12,12 @@ import {
 import { type UserLayoutState } from "./useUserLayout";
 
 /**
- * task-1867 layout geometry owner.
+ * Layout geometry owner.
  *
  * <p>Only durable geometry lives in CP (`user_layout_preferences`): nav/tree/dock widths,
  * standalone session order, pinned panel views and the one-time below-floor hint.
  * Open/active tabs, collapse/focus, current column and file target are browser-tab view
- * state and belong to task-1868; they are not persisted here.</p>
+ * state and are not persisted here.</p>
  */
 export * from "../lib/workbenchGeometry";
 
@@ -86,7 +86,7 @@ export type DockMode = "pinned";
  * Runtime workbench layout for one session/workbench mount.
  *
  * <p>`treeWidth`/`dockWidth` mirror the CP workspace preference. Collapse/focus/tabs/active
- * column are runtime-only until task-1868 gives them a tab-private store. `openTabs` and
+ * column are runtime-only view state. `openTabs` and
  * `activeDockTabs` stay in this interface because the container model still reads them, but
  * no code path writes them to localStorage.</p>
  */

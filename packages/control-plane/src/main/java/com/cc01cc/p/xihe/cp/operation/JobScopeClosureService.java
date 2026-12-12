@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0390 T1.3：Job scope 收口。
+ * Job scope 收口。
  *
- * <p>scope 是 Job 的存活边界（spec/execution-job-contract.md §Scope 收口）：
+ * <p>scope 是 Job 的存活边界：
  * <ul>
  *   <li>{@code run}：run 进入终态 → {@code scope_run_end}</li>
  *   <li>{@code session}：session 硬删 → {@code scope_session_stop}</li>

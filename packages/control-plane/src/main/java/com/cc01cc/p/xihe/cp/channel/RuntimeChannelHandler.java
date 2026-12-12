@@ -20,9 +20,9 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 /**
- * XH Channel handler for Runtime connections (PLAN-245).
+ * XH Channel handler for Runtime connections.
  *
- * <p>Message flow follows plans/research/PLAN-245-xh-channel-protocol.md:
+ * <p>Message flow: hello → welcome (+ optional resync_required), then app-level heartbeat
  * hello → welcome (+ optional resync_required), then app-level heartbeat
  * events. Transport ping/pong stays framework-managed; this handler never
  * conflates connection liveness with business readiness.</p>
@@ -186,7 +186,7 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
             }
             // Full spec-store comparison is delegated to resync: Runtime calls
             // ensure_workspace_materialized per id, which performs the targeted
-            // ExecutionSpec lookup and reconcile (PLAN-222 semantics).
+            // ExecutionSpec lookup and reconcile, as the resync contract specifies.
         }
         return drifted;
     }

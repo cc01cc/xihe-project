@@ -18,7 +18,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * task-2205 request guards and view shaping for the multi-notebook scratchpad surface.
+ * Request guards and view shaping for the multi-notebook scratchpad surface.
  *
  * <p>A container is owner-private; every text unit inside it carries its own title, body,
  * revision, TTL and archive state. The owner is always derived server-side.</p>

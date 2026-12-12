@@ -7,14 +7,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * PLAN-0307 T3.4 (decisions #7/#25/#32): distributed fail-fast for dangerous factory defaults.
+ * Distributed fail-fast for dangerous factory defaults.
  *
  * <p>Runs after the config chain is loaded (CLI/env/files) and validates the effective values.
  * With an explicit {@code XIHE_ENV=prod}, any insecure default refuses startup and lists the
  * offending keys plus the fix; in dev/test (or unset, defaulting to dev) the same findings are
  * only WARNed, and the release gate must force an explicit {@code prod}. No Spring prod profile.
  *
- * <p>The key list mirrors {@code spec/config-env-target.md} §6 and is duplicated per module by
+ * <p>The key list is duplicated per module by
  * design (no shared runtime dependency); keep the three implementations in sync.
  */
 public final class SecurityDefaultsValidator {
@@ -97,12 +97,12 @@ public final class SecurityDefaultsValidator {
             violations.add("XIHE_CP_CREDENTIALS_KEY: required in prod "
                     + "(provide a base64 key or a key ring)");
         }
-        // PLAN-0576 T2.1: the fingerprint HMAC key is independent of the key ring.
+        // The fingerprint HMAC key is independent of the key ring.
         if (isBlank(lookup.apply("XIHE_CP_CREDENTIALS_FINGERPRINT_KEY"))) {
             violations.add("XIHE_CP_CREDENTIALS_FINGERPRINT_KEY: required in prod "
                     + "(provide a base64 32-byte HMAC key)");
         }
-        // DSD-1491 ② (task-98): the packaged launcher always injects XIHE_CP_DATASOURCE_PASSWORD
+        // The packaged launcher always injects XIHE_CP_DATASOURCE_PASSWORD
         // (Launcher cpEnv); the dev stack keeps PostgreSQL passwordless (host auth `trust`) and
         // must opt out explicitly. The opt-out never applies in prod.
         if (isBlank(lookup.apply("XIHE_CP_DATASOURCE_PASSWORD")) && !devOnlyBlankPasswordOptOut(lookup)) {
@@ -160,9 +160,9 @@ public final class SecurityDefaultsValidator {
     }
 
     /**
-     * DSD-1491 ②: development stacks run PostgreSQL passwordless ({@code POSTGRES_HOST_AUTH_METHOD:
-     * trust}), so a blank database password is normal there and only silenced through an explicit
-     * switch. In prod the switch is ignored: {@code XIHE_CP_DATASOURCE_PASSWORD} stays mandatory.
+     * Development stacks run PostgreSQL passwordless ({@code POSTGRES_HOST_AUTH_METHOD:
+     * trust}), so a blank database password is normal there and is silenced only through an
+     * explicit opt-out; in prod the opt-out is ignored and the password stays mandatory.
      */
     private static boolean devOnlyBlankPasswordOptOut(Function<String, String> lookup) {
         return !PROD_ENV_NAME.equals(lookup.apply("XIHE_ENV"))

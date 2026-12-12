@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-985: the HTTP read face of the org-member candidate picker.
+ * The HTTP read face of the org-member candidate picker.
  *
  * <p>What must not regress is the <b>server-side</b> judgement: a subject already placed in any
  * unit never appears (the whole-tree {@code NOT EXISTS}), an unassigned subject does, and {@code q}
@@ -78,7 +78,7 @@ class OrgUnitMemberCandidateHttpTest extends AbstractIntegrationTest {
     @Test
     void subjectsAlreadyInAnyUnitAreAbsentWhileUnassignedSubjectsAppear() {
         // The assigned subject sits in the very unit being edited; the whole-tree rule also covers
-        // descendants/siblings (task-960's repository test), so one assigned row is enough here.
+        // descendants/siblings (the repository test), so one assigned row is enough here.
         UUID assigned = insertUser("assigned");
         insertMembership(unit, "human", assigned);
         UUID unassigned = insertUser("unassigned");

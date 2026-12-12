@@ -20,7 +20,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/** task-1713: durable file-event ingress is Workspace-scoped and needs no Session. */
+/** Durable file-event ingress is Workspace-scoped and needs no Session. */
 class TriggerFileEventIngressIntegrationTest {
 
     private static JdbcTemplate jdbc;

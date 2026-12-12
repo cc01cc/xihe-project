@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-993: the browser face is visible to the approval workflow and can never be auto-allowed.
+ * The browser face is visible to the approval workflow and can never be auto-allowed.
  *
- * <p>The refutation for this card flips one of these: adding a {@code browser_*} name to
+ * <p>The refutation flips one of these: adding a {@code browser_*} name to
  * {@code AUTO_ALLOW_TOOLS} turns {@link #browserToolsAreNeverInTheAutoAllowSet()} red, and
  * removing the {@code isBrowserTool} floor in {@code PolicyEngine} turns
  * {@link #autoModeStillAsksWithoutAnAllowedByBypass()} red.</p>

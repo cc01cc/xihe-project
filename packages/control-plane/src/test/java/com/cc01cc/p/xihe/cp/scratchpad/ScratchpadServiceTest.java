@@ -45,7 +45,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2205: list/read/disclosure shape for one container with independent notebooks.
+ * * List/read/disclosure shape for one container with independent notebooks.
  */
 class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
 

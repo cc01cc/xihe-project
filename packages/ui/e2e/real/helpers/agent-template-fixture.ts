@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * host-E2E fixtures for Agent templates after task-1914 / D-2013.
+ * host-E2E fixtures for Agent templates.
  *
  * The retired `agent-config` keys (`presets`/`templates`) are gone and the CP answers
  * `410 AGENT_TEMPLATE_CONFIG_RETIRED`; templates are created through
@@ -14,7 +14,7 @@
  * user, so a fixture must seed one directly.
  *
  * Direct `psql` seeding follows the established isolated-stack fixture convention
- * (`plan0630-delegation-walkthrough.spec.ts` seeds `grants` the same way). This is fixture-only:
+ * (the delegation walkthrough spec seeds `grants` the same way). This is fixture-only:
  * product installs cannot reach this path, and the template itself is created through the public
  * contract so scope authorization, name uniqueness and audit rows are the real ones.
  */
@@ -34,7 +34,7 @@ export type SeedTemplateOptions = {
     description?: string;
     systemPrompt: string;
     toolMode?: "none" | "workspace";
-    /** Former template `provider` + `model`, which V280 stores as `model_intent`. */
+    /** The template's `provider` + `model` are stored as `model_intent`. */
     modelIntent?: { provider?: string; model?: string };
     presetName?: string;
     presetPermissions: TemplateAtom[];

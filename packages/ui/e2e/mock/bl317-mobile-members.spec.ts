@@ -1,9 +1,9 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-317 / D-198 —— 移动端成员面板（最小版）：390×844 从**溢出菜单**进 `members`、
+ * 移动端成员面板（最小版）：390×844 从**溢出菜单**进 `members`、
  * 入口徽标 = 服务端未读和、三处命中区域 ≥44×44、写能力投影正确。
  *
- * 为什么入口是溢出菜单：桌面那一排面板开关键已整体下线（task-137，唯一入口 = 行尾开合图标
+ * 为什么入口是溢出菜单：桌面那一排面板开关键已整体下线（唯一入口 = 行尾开合图标
  * → 右栏「+」→ 选类型，桌面档没有第二组图标），移动端真正可达的是
  * `workspace-toolbar-more-mobile` 溢出菜单 —— 调研（`.local/evidence/bl-317-mobile-research.md`
  * §4-#1）里 5 个有移动端代码的参考仓也是同一形态：**入口在菜单、面板独占一屏**。
@@ -34,7 +34,7 @@ const AGENT_PARTICIPANT_ID = "part-bl317-agent";
 const CURSOR_ADVANCE_TO_LATEST = 9_007_199_254_740_991;
 /** 服务端给的未读提及数（入口徽标必须等于它，而不是恒 0）。 */
 const SERVER_MENTION_COUNT = 3;
-/** D-198 移动端验收视口。 */
+/**移动端验收视口。 */
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 /** 触摸命中区域下限（Lead 决策 2）。 */
 const MIN_TOUCH = 44;

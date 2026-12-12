@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W1b-1 (design §12 R2-5/R2-9): the {@code cap:<atom>} authority pipeline, end to end.
+ * The {@code cap:<atom>} authority pipeline, end to end.
  *
  * <p>Four contract facts are pinned here, all through the real HTTP chain (H2 profile):</p>
  *
@@ -43,10 +43,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>an access token issued before a {@code users.token_version} bump is 401.</li>
  * </ol>
  *
- * <p>Plus the T1.9 seed fact: the bootstrap admin starts with the SUPER_ADMIN binding, so the
+ * <p>Plus the seed fact: the bootstrap admin starts with the SUPER_ADMIN binding, so the
  * 15 action atoms are materialized and {@code cap:instance:super} resolves — before any login.</p>
  *
- * <p>PLAN-0651 T4.5 adds the reverse of that seed fact (verify V4④): the binding, not a role name,
+ * <p>The reverse of that seed fact: the binding, not a role name,
  * is where the capability comes from — deleting it through the replacement API flips
  * {@code canWorkspaceAdmin} back to false inside the same request window, because the materializer
  * invalidates the cache while it writes instead of letting the 30 s TTL expire.</p>
@@ -91,7 +91,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
     void plainAuthenticatedUserIsForbiddenButAuthenticated() {
         Session session = register("cap-user-" + UUID.randomUUID() + "@test.com");
         // The URL layer admits the authenticated user and the request reaches the endpoint: a fresh
-        // account has no workspace (PLAN-0614 blank start), so the endpoint answers 409
+        // account has no workspace (blank start), so the endpoint answers 409
         // WORKSPACE_CONTEXT_REQUIRED — proof of authentication, without the 401 that the UI reads as
         // "you are logged out".
         assertEquals(HttpStatus.CONFLICT.value(), getSessions(session.token()),
@@ -156,7 +156,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0651 T4.5 / verify V4④ (reverse): ADMIN reaches {@code canWorkspaceAdmin} on any
+     * ADMIN reaches {@code canWorkspaceAdmin} on any
      * workspace because the default grant set says so, not because a role name matched. Replacing
      * the instance binding set through the real API must therefore take the capability away again —
      * and it must do so immediately: the positive read above warms the 30 s {@link AuthzContext}

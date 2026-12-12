@@ -1,10 +1,10 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R6 @host — 并发/排队（durable queue）矩阵。
+ * @host — 并发/排队（durable queue）矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M5 组）只验 UI affordance 与 wire：
+ * mock 侧的 transport spec 只验 UI affordance 与 wire：
  * 第一个 run 还在流式时 composer 切成"排队"形态，第二条消息只发 `POST /sessions/{id}/follow-ups`
- * （**不是**第二个 `POST /chat`），排队的转录形态留给 real-lane R6。本 spec 验 durable 面：
+ * （**不是**第二个 `POST /chat`），排队的转录形态由本 spec 验 durable 面：
  *
  *  1. 运行中排队：run A 在跑（fake LLM 的 `XIHE-E2E-SLOW <ms>` 标记拉长窗口）时，follow-up 落到
  *     durable 队列（`FollowUpQueueSnapshot`：queueState=queued、outstandingCount、item 的
@@ -199,7 +199,7 @@ test.describe("@host PLAN-0658 R6 并发排队（durable queue）", () => {
         expect(item!.status, "尚未被受理").toBe("queued");
         queueItemId = item!.queueItemId;
 
-        // 同一刻会话里只有 run A：排队**不**额外起 run（mock M5 的 wire 口径在 durable 面成立）。
+        // 同一刻会话里只有 run A：排队**不**额外起 run（mock 的 wire 口径在 durable 面成立）。
         const runs = await sessionRuns(request);
         expect(runs.length, "运行中排队不产生第二个 run").toBe(1);
         expect(runs[0]!.runId).toBe(slowRunId);

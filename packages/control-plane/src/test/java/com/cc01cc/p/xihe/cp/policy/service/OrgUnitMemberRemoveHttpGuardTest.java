@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1853: the org-unit remove HTTP door must not bypass the lifecycle guards.
+ * The org-unit remove HTTP door must not bypass the lifecycle guards.
  *
  * <p>This exercises the real route and security seam rather than calling the service directly:
  * {@code DELETE /api/v1/org-units/{unitId}/members/{memberId}} must answer the same instance-owner

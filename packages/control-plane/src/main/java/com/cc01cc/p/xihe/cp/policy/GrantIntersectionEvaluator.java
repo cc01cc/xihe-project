@@ -76,10 +76,10 @@ public class GrantIntersectionEvaluator {
      * cite which grant authorized, so the attributed twin carries {@code grantId}/{@code grantSource}.
      * Levels built from a bare atom set carry {@code null} identities and simply cite nothing.
      *
-     * <p>An {@code assigned} row additionally carries the preset it was imported
-     * from ({@code originPresetId}) — display/compare/realign provenance only. It says where the
-     * row came from, never that the preset authorized anything: the <b>row</b> holds the atom,
-     * the preset is a read-only template. Every other source keeps it {@code null}.</p>
+     * <p>An {@code assigned} row additionally carries the preset it derives from
+     * ({@code originPresetId}) — display/compare/realign provenance only. It says where the row came
+     * from, never that the preset authorized anything: the <b>row</b> holds the atom, the preset is
+     * a read-only template. Every other source keeps it {@code null}.</p>
      */
     public record GrantAtom(String actionClass, String resource, String grantId, String grantSource,
                             String originPresetId) {
@@ -109,20 +109,20 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * One reason a request was refused, at a level. {@code level} is the zero-based index into the
-     * principal path; {@code -1} means the refusal happened <b>before</b> any level was evaluated
-     * (empty request, empty path, an action class outside the vocabulary, a blank resource) and the
-     * reason token names which.
+     * One reason the kernel refuses a request, at a level. {@code level} is the zero-based index
+     * into the principal path; {@code -1} means the refusal precedes level evaluation (empty
+     * request, empty path, an action class outside the vocabulary, a blank resource) and the reason
+     * token names which.
      */
     public record MissingLevel(int level, String levelLabel, String actionClass, String resource, String reason) {}
 
     /**
      * One grant row that carried a requested atom on a level.
      *
-     * <p>An {@code assigned} row additionally cites the preset it was imported
-     * from ({@code originPresetId}) — display/compare/realign provenance only. It never says the
-     * preset authorized the atom: the <b>row</b> holds it, the preset is a read-only template.
-     * Every other source (and a session token) keeps it {@code null}.</p>
+     * <p>An {@code assigned} row additionally cites the preset it derives from
+     * ({@code originPresetId}) — display/compare/realign provenance only. It never says the preset
+     * authorized the atom: the <b>row</b> holds it, the preset is a read-only template. Every other
+     * source (and a session token) keeps it {@code null}.</p>
      */
     public record MatchedGrant(int level, String levelLabel, String actionClass, String resource,
                                String grantId, String grantSource, String originPresetId) {}
@@ -135,7 +135,7 @@ public class GrantIntersectionEvaluator {
      *
      * <p>{@code allowed} is the same boolean {@link #allows} returns for the same inputs — it is the
      * kernel's own verdict, not a re-derivation. {@code deepestMissingLevel} is the highest missing
-     * level index, or {@code -1} when the request was allowed or refused before level evaluation
+     * level index, or {@code -1} when the request is allowed or refused before level evaluation
      * ({@code missingAtom.reason} then carries the token).</p>
      */
     public record GrantExplanation(boolean allowed, int deepestMissingLevel, MissingLevel missingAtom,
@@ -148,7 +148,7 @@ public class GrantIntersectionEvaluator {
             evaluatedLevels = evaluatedLevels == null ? List.of() : List.copyOf(evaluatedLevels);
         }
 
-        /** A refusal that never reached the level scan; no grant row was read. */
+        /** A refusal that never reached the level scan; no grant row is read. */
         public static GrantExplanation deniedBeforeEvaluation(String reason) {
             MissingLevel miss = new MissingLevel(-1, null, null, null, reason);
             return new GrantExplanation(false, -1, miss, List.of(miss), List.of(), List.of());
@@ -242,7 +242,7 @@ public class GrantIntersectionEvaluator {
             }
             String grantId = grant.getId() == null ? null : grant.getId().toString();
             String grantSource = grant.getSource();
-            // The origin id cites the template the row was imported from; every other source (and a
+            // The origin id cites the template the row derives from; every other source (and a
             // row with no origin) cites nothing extra.
             String originPresetId = GrantSources.ASSIGNED.equals(grantSource)
                     && grant.getOriginPresetId() != null
@@ -264,8 +264,8 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * Q-d: when both sides are {@code fs:} declaration keys, resolve them to {@code phys:} and
-     * compare THERE (never as strings, 501 §10.4 #7). Anything else uses the shared matcher.
+     * When both sides are {@code fs:} declaration keys, resolve them to {@code phys:} and compare
+     * THERE, as resolved paths, never as strings. Anything else uses the shared matcher.
      */
     public boolean matchesResource(String grantResource, String requestResource, ToolShape shape) {
         // The MCP channel is granted explicitly; `*` never covers it.
@@ -485,9 +485,9 @@ public class GrantIntersectionEvaluator {
         if (!record) {
             return new GrantExplanation(allowed, -1, null, List.of(), List.of(), List.of());
         }
-        // A pair refused by the vocabulary pre-check never reaches a level, so no level was
-        // evaluated -- reporting them as evaluated (matched=false) reads as "we looked and found
-        // nothing", which is the opposite of what happened.
+        // A pair refused by the vocabulary pre-check never reaches a level, so nothing gets
+        // evaluated there -- reporting the pairs as evaluated (matched=false) reads as "we looked
+        // and found nothing", which is the opposite of what happened.
         List<EvaluatedLevel> evaluated = new ArrayList<>(evaluatedAnyPair ? levelCount : 0);
         if (evaluatedAnyPair) {
             for (int index = 0; index < levelCount; index++) {

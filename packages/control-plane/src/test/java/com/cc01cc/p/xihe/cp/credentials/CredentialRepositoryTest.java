@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0495 T1.1：credentials / credential_events repository 基础行为——
+ * credentials / credential_events repository 基础行为——
  * UUID 转换、rev/状态默认、软删过滤、owner 列表、revision 单调、事件时间序。
  */
 class CredentialRepositoryTest extends AbstractReusableIntegrationTest {

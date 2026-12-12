@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** D-2004 §1: the first three product egresses only; web_fetch stays direct-by-design. */
+/** The first three product egresses only; web_fetch stays direct-by-design. */
 class ProxyExitKindTest {
 
     @Test

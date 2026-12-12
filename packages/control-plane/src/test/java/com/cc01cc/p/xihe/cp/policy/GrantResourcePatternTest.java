@@ -16,7 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-830: the grant write face reads the {@link ResourceNamespaces} registry. The three refusals
+ * The grant write face reads the {@link ResourceNamespaces} registry. The three refusals
  * that used to be implicit (anything not {@code fs:} simply fell through to the workspace-prefix
  * rule) now have distinct 400 reasons, and {@code phys:} is pinned as never-storable.
  */

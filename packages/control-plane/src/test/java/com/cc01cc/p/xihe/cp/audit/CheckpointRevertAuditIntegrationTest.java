@@ -28,11 +28,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
- * task-548 判据①：回滚**产品写点**（{@code RunCheckpointService#recordRevert}）真的往 audit_logs 写一行，
+ * 回滚**产品写点**（{@code RunCheckpointService#recordRevert}）真的往 audit_logs 写一行，
  * 且能按 result 值筛出来、行内有 actor / checkpointId / 时间。
  *
- * <p><b>证明边界（必须写在报告里）</b>：本用例证明「代码路径被执行且落库」，
- * <b>不</b>证明「真 Runtime 真回滚后也写一行」—— 后者需要真栈，待 stack-1 CP 重建窗口复验。</p>
+ * <p><b>证明边界</b>：本用例证明「代码路径被执行且落库」，
+ * <b>不</b>证明「真 Runtime 真回滚后也写一行」—— 后者需要真栈，属于集成验收。</p>
  */
 class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
 
@@ -66,7 +66,7 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.ensureOwnedWorkspace(userId);
         String workspaceId = workspace.getId().toString();
         // run_checkpoints.root_id 非空 ⇒ 需要一条真根（回滚门也要按根判）。
-        // task-2088: ensureOwnedWorkspace already materializes the default root at position 0;
+        // ensureOwnedWorkspace already materializes the default root at position 0;
         // a second row with the same host path violates uq_workspace_roots_active_path.
         UUID rootId = workspace.getDefaultWorkingRootId();
 

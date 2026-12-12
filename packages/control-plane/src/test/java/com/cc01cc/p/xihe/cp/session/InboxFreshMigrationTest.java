@@ -19,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0408 T1.1: V45 Inbox migration on a fresh real PostgreSQL database.
+ * V45 Inbox migration on a fresh real PostgreSQL database.
  *
- * <p>Frozen shape from PLAN-0408 tasks T1.1: seven columns
+ * <p>Frozen shape: seven columns
  * {@code id,to_session_id,type,ref,payload_pointer,created_at,injected_run_id},
  * fixed {@code type='child_terminal'}, unique key
  * {@code (to_session_id,type,ref)}, payload whitelist limited to
@@ -30,10 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Paired with {@link InboxV44UpgradeMigrationTest}: fresh and upgrade are
  * separate classes, commands and evidence files; neither stands in for the
- * other (PLAN-0408 tasks T1.1 "V45 migration evidence separation").
+ * other: fresh and upgrade evidence stay separate.
  */
 class InboxFreshMigrationTest {
-    /** PLAN-eff/task-13 M1（A1）/ task-28：库由 JVM 单例容器下发（模板克隆，HEAD schema）；本类 Flyway 到 HEAD 仅兜底。 */
+    /** 库由 JVM 单例容器下发（模板克隆，HEAD schema）；本类 Flyway 到 HEAD 仅兜底。 */
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.migratedDatabase("inbox_fresh_mi");
 
     @Test
@@ -51,7 +51,7 @@ class InboxFreshMigrationTest {
             assertNotNull(scalarString(connection, "SELECT to_regclass('public.inbox')"),
                     "inbox must exist after V45");
 
-            // frozen seven-column shape (tasks T1.1 / spec §2)
+            // frozen seven-column shape (spec §2)
             assertEquals(7, scalarInt(connection, "SELECT count(*) FROM information_schema.columns "
                     + "WHERE table_schema = 'public' AND table_name = 'inbox'"),
                     "the Inbox table must stay at the frozen seven columns");

@@ -400,7 +400,7 @@ public class GrantPresetAdminService {
 
     private GrantPresetAdminViews.RoleView toView(GrantPreset role, List<AtomSpec> atoms,
                                            long bindingCount) {
-        // Stable order regardless of how the atoms were supplied: the UI diffs this list.
+                                           // Stable order regardless of how the atoms arrive: the UI diffs this list.
         List<GrantPresetAdminViews.AtomView> views = atoms.stream()
                 .sorted(Comparator.comparing(AtomSpec::actionClass)
                         .thenComparing(AtomSpec::resourcePattern))

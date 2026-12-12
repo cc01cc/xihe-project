@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * task-2001: the single-event read entry point.
+ * The single-event read entry point.
  *
  * <p>Kept separate from {@link CalendarService} so the write/cancel orchestration stays under its
  * file budget. Audience visibility and subject disclosure both remain in

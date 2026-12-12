@@ -1,17 +1,17 @@
 // timeout-exempt: 8 个核心面 × zh/en 两轮，逐元素取 ariaSnapshot（LONG_TIMEOUT_MS 25 s 预算）。
 /**
- * task-762（W2 / P2-3）：可访问名称快照门。
+ * 可访问名称快照门：只收 role + accessible name 这一层。
  *
  * 只收「role + accessible name」这一层，不收像素/截图：
  *   - 枚举页面内可见的 `button` / `a` / `input` / `[role=combobox]`；
  *   - 用 Playwright 的 `locator.ariaSnapshot()`（浏览器原生 AX 计算）取首行的 role/name；
  *   - 对结果按 role、name 排序后落 JSON，zh-CN / en-US 各一份。
  *
- * 覆盖合同列出的 8 个核心面（与 task-753 同口径）：
+ * 覆盖合同列出的 8 个核心面（与视口矩阵门同口径）：
  *   ① 会话列表 ② 聊天/composer ③ TO 指派 ④ 成员面板
  *   ⑤ 设置（Provider/模型） ⑥ 审批浮层 ⑦ 运行状态/错误态 ⑧ 首装/登录
  *
- * 快照落点（均在 task-762 写域内）：
+ * 快照落点：
  *   baseline: packages/xhkit/src/gates/vendored/evidence/2026-11-22-w2-a11y-name-snapshot/baseline/
  *   current : A03-xihe/packages/ui/test-results/a11y-name-snapshot/（运行产物，不入库）
  *
@@ -313,10 +313,10 @@ type ExpectedFaceDeltas = Partial<
  * `to` makes the normal diff fail. Anything not listed still fails as drift.
  *
  * Causes:
- * - ①: task-2225 restores the shared sidebar session list/search on the workspace overview;
+ * - ①: the workspace overview again shares the sidebar session list/search;
  *   only the two panel-collapse accessible names changed.
- * - ④/⑦: task-1870 keeps the session list/search off these non-session workspace pages.
- * - ②/③/⑥: chat tab/dock consolidation and the composer shortcut hint (task-1868 era), plus the
+ * - ④/⑦: the session list/search stays off these non-session workspace pages.
+ * - ②/③/⑥: chat tab/dock consolidation and the composer shortcut hint, plus the
  *   second file-panel toolbar entry.
  * - ⑤: Settings instance IA grew from 15 to 18 entries (8 domains + catalog + 9 ops/security);
  *   the workbench sidebar collapse control was renamed to the global-navigation label.

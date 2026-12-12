@@ -13,16 +13,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /**
- * task-251（A 方案）：上下文复用时的**路由 DataSource**。
+ * 上下文复用时的**路由 DataSource**。
  *
  * <p>上下文只建一次，库仍然"每类一个"：按 {@link ReusableContextSupport#resolveKey()} 的键，
  * 懒建一个指向该类克隆库（{@code TestDatabaseProvider.migratedDatabase(...)}）的 Hikari DS 并缓存。
  * key 为 {@code null} 时落默认库（一个迁移过的独立库，供上下文启动期 Flyway/JPA validate 使用）。
  *
  * <p>**PG 不能按连接切库**，所以路由粒度 = "每个类一个 target DS/pool"，不用
- * "单库多 schema + SET search_path"（理由见 {@code internal/A03-xihe/docs/test-context-reuse-design.md} §2）。
+ * "单库多 schema + SET search_path"（PG 的库由连接串决定，不能在连接间切换）。
  *
- * <p>**生命周期（谁建谁关，task-11 实测补）**：
+ * <p>**生命周期（谁建谁关）**：
  * <ul>
  *   <li><b>默认池</b>：上下文启动期首次 Flyway/JPA validate 时懒建（键 {@link #DEFAULT_KEY}）；
  *       活到 JVM 退出（进程结束即释放），**不按类关闭**；</li>
@@ -37,17 +37,17 @@ public class ReusableTestDatabaseRouting implements DataSource {
 
     static final String DEFAULT_KEY = "reuse-default";
 
-    /** task-11 R-D：启动期写入快照库（容器内、JVM 结束随容器消失、不回收）。 */
+    /** 启动期写入快照库（容器内、JVM 结束随容器消失、不回收）。 */
     public static final String SEED_DATABASE = "xihe_t_reuse_seed";
 
     /**
-     * task-200（{@code D-1575}）：<b>快照闸必须是 JVM 级</b>，不能是实例字段。
+     * <b>快照闸必须是 JVM 级</b>，不能是实例字段。
      *
      * <p>失败形态（实测 3/3）：路由 bean 由 {@code ReusableTestContextConfiguration} <b>每个 Spring
      * 上下文 new 一个</b>，而库名 {@link #SEED_DATABASE} 与 PG 容器都是 <b>JVM 级静态</b>。闸挂在实例上 ⇒
      * 上下文一变闸就归零、库名却没变 ⇒ 第二个 reusable 上下文再发一次
      * {@code CREATE DATABASE xihe_t_reuse_seed …} ⇒ {@code 42P04 database already exists} ⇒
-     * 白烧 5 s 重试后 {@code IllegalStateException}，整类 2E（{@code task-194} 第 1 遍 +1E、
+     * 白烧 5 s 重试后 {@code IllegalStateException}，整类报错（
      * {@code AgentPrincipalOrgUnitGateTest} 的 nested {@code @TestConfiguration} 制造第二个上下文）。</p>
      *
      * <p>所以闸的状态放在静态槽里；实例上只留「本上下文已经校验过」这个纯缓存标志，
@@ -70,7 +70,7 @@ public class ReusableTestDatabaseRouting implements DataSource {
 
     /**
      * 「本上下文已经确认过快照可用」——纯缓存，避免每个 {@code @BeforeEach} 都跑一次校验 SQL。
-     * <b>不要</b>拿它当建库闸（那正是 task-200 修掉的缺陷形状）。
+     * <b>不要</b>拿它当建库闸（那就是已知的缺陷形状）。
      */
     private volatile boolean seedVerifiedForThisContext;
 
@@ -97,10 +97,10 @@ public class ReusableTestDatabaseRouting implements DataSource {
     }
 
     /**
-     * task-11 R-D：取「启动期写入快照」。必须在**默认上下文启动完成后、首类测试开始前**调用
+     * 取「启动期写入快照」。必须在**默认上下文启动完成后、首类测试开始前**调用
      * （基类 {@code @BeforeEach} 在 bind 之后调用）；本方法幂等，只建一次。
      *
-     * <p>时序约束（Lead 硬条件①）：不得在 context refresh 中途取——routing 只在测试线程的
+     * <p>时序约束：不得在 context refresh 中途取——routing 只在测试线程的
      * 非默认键路径调用它，而默认键的建库发生在上下文 refresh（Flyway）期间，两条路径不交叉。
      */
     public void prepareSeedSnapshot() {
@@ -147,7 +147,7 @@ public class ReusableTestDatabaseRouting implements DataSource {
         config.setJdbcUrl(database.jdbcUrl());
         config.setUsername(database.username());
         config.setPassword(database.password());
-        // task-11（batch1 实测）：每类一个池，类末由基类 @AfterAll 关闭；池子必须
+        // 每类一个池，类末由基类 @AfterAll 关闭；池子必须
         // minimumIdle=0 + 上限 2，否则 25 类 × 4 连接就会打到 PG max_connections=100
         // （实测 FATAL: sorry, too many clients already，随后每类首连接级联失败）。
         config.setMinimumIdle(0);

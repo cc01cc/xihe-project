@@ -1,5 +1,4 @@
 // fixture 自测：fake-stdio-mcp（stdio JSON-RPC，无监听；启停 + 主路径 + 错误/边界）。
-//
 // 生产方式与真实 spec 一致：把源码当文本交给 `node -e`（Runtime 在 workspace cwd 里 spawn，
 // 仓库相对路径在那边不存在），本测试也从源码读入而不是直接执行文件路径。
 import assert from "node:assert/strict";

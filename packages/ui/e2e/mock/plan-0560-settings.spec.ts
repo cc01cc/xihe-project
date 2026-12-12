@@ -143,9 +143,9 @@ test.describe("PLAN-0560 workspace settings", () => {
         await expect(page.getByTestId("settings-domain-view")).toHaveCount(0);
     });
 
-    // task-253（2026-11-10）：工作区块配置层整体退役 ⇒ 本用例的「config 区块只读」段（含
+    // 工作区块配置层已整体退役 ⇒ 本用例的「config 区块只读」段（含
     // ws-settings-tab-config 入口与 config-domain-* 面板断言）随删；常规信息段保留。
-    // task-209（D-1019）：MCP 段跟着搬家 —— 工作区设置不再有 MCP tab，MCP 的唯一入口是
+    // MCP 段跟着搬家 —— 工作区设置不再有 MCP tab，MCP 的唯一入口是
     // `/resources/mcp?layer=WORKSPACE` ⇒ **只读判据一并搬过去**（VIEWER 必须看到禁用 textarea
     // 且不渲染保存按钮）。判据对象换成资源页容器，不能继续在 settings 页里判「没有保存按钮」：
     // 那会恒真（假绿）。
@@ -210,7 +210,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         await expect(page.getByTestId("ws-settings-delete")).toHaveCount(0);
         await expect(page.getByTestId("ws-settings-name")).toBeVisible();
 
-        // (a) 删 —— 配置区块只读段：工作区域配置 tab 已随 task-253 退役，没有可点的入口了。
+        // (a) 删 —— 配置区块只读段：工作区域配置 tab 已退役，没有可点的入口了。
         // 工作区配置面的只读判定不再有产品对象（实例/用户两层的锁定语义由 config-settings 覆盖）。
 
         // MCP 区块（**工作区设置 · mcp tab**）：JSON textarea 禁用、保存按钮不渲染。

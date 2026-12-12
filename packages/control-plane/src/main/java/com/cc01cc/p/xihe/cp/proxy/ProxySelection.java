@@ -3,8 +3,8 @@ package com.cc01cc.p.xihe.cp.proxy;
 /**
  * One frozen outbound proxy choice: {@code system}, {@code direct} or {@code proxy:<key>}.
  *
- * <p>D-2034 makes {@code system} the MVP default and {@code direct} the explicit bypass. The
- * {@code proxy:<key>} form remains the storage shape for the post-MVP registry; MVP surfaces do
+ * <p>{@code system} is the MVP default and {@code direct} the explicit bypass. The
+ * {@code proxy:<key>} form is reserved storage for the registry; MVP surfaces do
  * not offer it. Parsing is strict because a typo must not degrade into a silent mode change.</p>
  */
 public record ProxySelection(Mode mode, String proxyKey) {

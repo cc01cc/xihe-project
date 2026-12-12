@@ -21,7 +21,7 @@ import java.util.UUID;
  *
  * <p>{@code is_system} presets are seeded by the migration and are immutable (no delete, no
  * permission edit; display name only). The field is internal and must never reach an API view
- * directly — the W3 role view projects {name, displayName, description, isSystem}.</p>
+ * directly — the role view projects {name, displayName, description, isSystem}.</p>
  */
 @Entity
 @Table(name = "grant_presets")

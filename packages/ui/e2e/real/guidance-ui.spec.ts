@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -23,7 +23,7 @@ async function captureEvidence(page: Page, name: string) {
 
 test.describe.configure({ mode: "serial", retries: 0 });
 
-/** PLAN-0530 fixture, shared with the PLAN-0536 race journey via `helpers/guidance-session.ts`. */
+/** Fixture shared with the guidance race journey via `helpers/guidance-session.ts`. */
 async function registerAndCreateSession(page: Page, request: APIRequestContext) {
     const fixture = await registerAndCreateGuidanceSession(page, request);
     return { authHeaders: fixture.authHeaders, sessionId: fixture.sessionId, runId: fixture.runId };

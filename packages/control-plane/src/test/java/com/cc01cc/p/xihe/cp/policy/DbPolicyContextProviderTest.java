@@ -17,9 +17,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * PLAN-0328 M1 + PLAN-0407 T2.8: persisted faces load per request, the approval mode and ask
+ * Persisted faces load per request, the approval mode and ask
  * list read fresh from {@code approval-policy}, and the provider fails closed on error.
- * Rule-layer loading retired with the adjudication engine (design #18/#21).
+ * Rule-layer loading is absent: the adjudication engine is not part of this provider.
  */
 class DbPolicyContextProviderTest {
 
@@ -111,7 +111,7 @@ class DbPolicyContextProviderTest {
 
     @Test
     void instanceApprovalModeIsReportedAsInstanceLayer() {
-        // PLAN-0364 决策 #9：instance 默认不再被错标为 WORKSPACE。
+        // instance 默认不得被错标为 WORKSPACE。
         when(configService.effective("approval-policy", null, UUID.fromString(WS)))
                 .thenReturn(effectiveApprovalMode("instance", "auto"));
 
@@ -123,7 +123,7 @@ class DbPolicyContextProviderTest {
 
     @Test
     void envOverriddenApprovalModeIsReportedAsInstanceLayer() {
-        // PLAN-0364 决策 #2：env = instance 级部署钉死。
+        // env = instance 级部署钉死。
         when(configService.effective("approval-policy", null, UUID.fromString(WS)))
                 .thenReturn(effectiveApprovalMode("env", "auto"));
 

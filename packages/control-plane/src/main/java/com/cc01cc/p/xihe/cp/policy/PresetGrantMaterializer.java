@@ -353,7 +353,7 @@ public class PresetGrantMaterializer {
      *
      * <p>Bumping inside the binding loop took {@code SELECT … FOR UPDATE} locks in
      * {@code findByRoleId}'s return order, so two concurrent role edits over intersecting holder
-     * sets ({@code R1={A,B}}, {@code R2={B,A}}) could form an ABBA cycle — PostgreSQL then aborts
+     * sets ({@code RA={A,B}}, {@code RB={B,A}}) could form an ABBA cycle — PostgreSQL then aborts
      * one of them with {@code 40P01} and nothing maps that to a retryable error. Sorting by
      * {@link UUID#compareTo} (a total order that every process computes identically: signed
      * most-significant-long first) gives all materializer transactions the same lock order, which

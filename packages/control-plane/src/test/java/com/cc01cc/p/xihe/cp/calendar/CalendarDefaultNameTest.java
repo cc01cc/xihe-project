@@ -13,7 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-2201 / WUI-032: default calendar names use the subject's display name. */
+/** Default calendar names use the subject's display name. */
 class CalendarDefaultNameTest {
 
     @Test

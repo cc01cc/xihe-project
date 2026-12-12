@@ -1,7 +1,7 @@
 /**
- * task-90 判据 ① ② —— 成员页 `tablist` 的**可访问名**必须落在有 `role` 的那个元素上。
+ * 判据 ① ② —— 成员页 `tablist` 的**可访问名**必须落在有 `role` 的那个元素上。
  *
- * 病因（与 task-81 P1-2 同源，本页是漏改的姊妹页）：`aria-label` 原来挂在 `<Tabs>` 根上。
+ * 病因（本页是漏改的姊妹页）：`aria-label` 原来挂在 `<Tabs>` 根上。
  * reka 的 `TabsRoot.cjs` **不输出任何 `role`**（源码 `grep -c role` = 0 命中），
  * vendor `Tabs.vue` 只把 attrs 透传给 `TabsRoot` ⇒ label 落到一个无 role 的外层 div，
  * `[role="tablist"]` 自身的可访问名仍是空 ⇒ 屏幕阅读器不播报组名。
@@ -16,7 +16,7 @@
  *
  * 【变异验证方法（判据 ②）】把 `aria-label` 移回 `<Tabs>` 根后重跑本 spec：
  * 下面「带名字的 tablist 数 = 1」这条会变成 **0** ⇒ 红。
- * 实测已在 task-90 执行过（改前红、改后绿，读数见报告）；
+ * 实测已执行过（改前红、改后绿，读数见报告）；
  * 变异本身（改代码→跑→红→改回）不是常驻断言，故不留在文件里。
  */
 import { expect, test } from "./helpers/mock-test";
@@ -46,7 +46,7 @@ async function gotoMembers(page: Page, dark: boolean): Promise<void> {
 }
 
 /**
- * task-1410 N1（用户 2026-11-28 裁 (a)）**取代** task-90 ①：成员页不再用两个 tab 区分
+ * **取代**判据 ①：成员页不再用两个 tab 区分
  * 人类与智能体（契约里 human 与 agent_principal 本就是一张表），所以「tablist 组名」这个
  * 被测量对象已不存在。本 spec 保留同一份「不是空断言」的结构，改为钉合并列表与类型列，
  * 并**反证**旧 tab 不会回流。

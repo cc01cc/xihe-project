@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,11 +10,11 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0396-job-capability");
 
-// PLAN-0396 T3.1 / V6：direct-attach（windows-host）工作区的 Job 能力透出与 UI 渲染。
+// direct-attach（windows-host）工作区的 Job 能力透出与 UI 渲染。
 // 链路：CP POST /api/v1/workspaces（storageMode=direct_attach, executionMode=windows-host）
 // → UI environment 页 → 断言「无隔离」提示与可用入口 → 截图。
-// 该用例同时覆盖 0394 V1/V3 与 0395 V4/V5 的浏览器侧。
-//   node scripts/e2e-host-detached.mjs e2e/real/plan0396-workspace-job-capability.spec.ts --llm-mode=mock
+// 该用例同时覆盖两个 job spec 的浏览器侧。
+//   node scripts/e2e-host-detached.mjs e2e/real/<本文件> --llm-mode=mock
 test.describe("@host PLAN-0396 workspace job capability", () => {
     test.describe.configure({ mode: "serial" });
 

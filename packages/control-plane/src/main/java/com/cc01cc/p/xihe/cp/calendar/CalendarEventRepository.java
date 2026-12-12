@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1650: owner-scoped calendar reads and revision-guarded lifecycle writes.
+ * Owner-scoped calendar reads and revision-guarded lifecycle writes.
  *
  * <p>The workspace busy projection is a separate query from the owner read. It selects only
  * accepted schedule occurrences and never returns title, description, participants, or refs.</p>
@@ -108,7 +108,7 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("occurrenceKey") String occurrenceKey);
 
     /**
-     * task-2022: Agent lifecycle disable needs the Agent-created events that can still carry a
+     * Agent lifecycle disable needs the Agent-created events that can still carry a
      * live reminder. Read-only and additive; it selects ids only, so the calendar business row
      * (visibility, participants, partition) is never copied into the reminder domain.
      */

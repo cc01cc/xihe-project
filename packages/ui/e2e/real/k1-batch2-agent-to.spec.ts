@@ -1,6 +1,6 @@
-// timeout-exempt: real-provider Agent-to-Agent TO acceptance (task-735, LONG_TIMEOUT_MS)
+// timeout-exempt: real-provider Agent-to-Agent TO acceptance (LONG_TIMEOUT_MS)
 /**
- * task-735: the MVP sentence's last missing half — an agent must decide to TO another agent.
+ * the MVP sentence's last missing half — an agent must decide to TO another agent.
  *
  * This spec drives a real provider (Xiaomi MiMo through the OpenAI-compatible route) and asserts
  * the model, not the harness, emits `dispatch_agent_task`. The fixture is deliberately three
@@ -304,9 +304,9 @@ async function readTargetRunId(rootRunId: string, sessionId: string): Promise<st
 }
 
 function readToolCalls(rootRunId: string, sessionId: string): ToolCallRow[] {
-    // PLAN-0381 keeps two payload shapes behind the writer gate: the default legacy shape has
+    // Two payload shapes are kept behind the writer gate: the default shape has
     // `call_id/tool_name/tool_input` and no runId; the v2 shape has `toolCallId/toolName/runId`.
-    // Read both, and filter to the root run in JS (legacy rows carry no runId at all).
+    // Read both, and filter to the root run in JS (rows without a runId).
     const raw = psql(
         `SELECT coalesce(payload->>'toolName', payload->>'tool_name', ''), ` +
             `coalesce(payload->>'toolCallId', payload->>'call_id', ''), ` +
@@ -472,7 +472,7 @@ function readTargetPromptFlags(runId: string): {
     const [admittedCount] = rows(admittedRaw)[0] ?? [];
 
     // Strict source: the provider request body is what the model actually saw. The row may exist
-    // while its body is withheld by the audit tier (metadata/off) — that is the observability gap
+    // its body is withheld by the audit tier (metadata/off) — that is the observability gap
     // this assertion exposes, not a reason to lower the criterion.
     const bodyRaw = psql(
         `SELECT coalesce((request_body IS NOT NULL)::text, 'false'), ` +
@@ -652,7 +652,7 @@ test.describe("@host task-735 K1 batch2 agent-initiated TO", () => {
                 "addressee identity in the delivered USER row",
             ).toBe(true);
 
-            // task-741 (1): the internal wake row must never appear in the normal USER view.
+            // the internal wake row must never appear in the normal USER view.
             const visibleMessages = await request.get(
                 `${CP_URL}/api/v1/sessions/${sessionId}/messages?branchId=${branchId}`,
                 { headers: auth.headers },

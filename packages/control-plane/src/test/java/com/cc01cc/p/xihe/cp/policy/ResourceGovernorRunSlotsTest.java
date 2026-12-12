@@ -10,13 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0622 D28: run-scoped slot bookkeeping.
+ * Run-scoped slot bookkeeping.
  *
  * <p>The chat admission path borrows the slots on the request thread but the terminal state is
  * committed by a different thread (stream end, cancellation, reconciliation, restart recovery), so
  * the leases are indexed by run id. These assertions cover the two properties that makes that safe:
  * binding shows up in {@code inflight}, and releasing by id is idempotent — a cancellation callback
- * racing the stream terminal must never drive the outstanding count negative (R3).</p>
+ * racing the stream terminal must never drive the outstanding count negative.</p>
  */
 class ResourceGovernorRunSlotsTest {
 
@@ -90,7 +90,7 @@ class ResourceGovernorRunSlotsTest {
                 List.of(governor.tryAcquire(key, ONE_INFLIGHT, Duration.ofMillis(1))));
         Thread.sleep(20);
 
-        // No release reached the governor: the crash-safety net is the slot TTL (R5).
+        // No release reached the governor: the crash-safety net is the slot TTL.
         assertEquals(0, governor.inflight(key));
         ResourceGovernor.Lease admittedAgain = governor.tryAcquire(key, ONE_INFLIGHT, Duration.ofMinutes(5));
         assertEquals(1, governor.inflight(key));

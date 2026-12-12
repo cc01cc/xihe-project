@@ -39,7 +39,7 @@ export type ConfigSource =
     | "none";
 
 /**
- * task-1541 / DEV-017 §2: one declared bound of a config meta row, as projected by
+ * One declared bound of a config meta row, as projected by
  * `GET /config/{domain}/meta`. `leaf` is the declaration key without its domain prefix —
  * the spelling the settings field keys use — so a field is matched to its bounds by name.
  *
@@ -55,7 +55,7 @@ export interface ConfigKeyBounds {
     unit?: string | null;
 }
 
-/** PLAN-0554: per-key provenance returned by GET /config/{domain}/meta. */
+/** Per-key provenance returned by GET /config/{domain}/meta. */
 export interface ConfigKeyMeta {
     key: string;
     source: ConfigSource;
@@ -65,17 +65,17 @@ export interface ConfigKeyMeta {
     instanceEligible: boolean;
     defaultPresent: boolean;
     overridable: boolean;
-    /** PLAN-0556: administrator lock; the instance value is pinned above workspace/user. */
+    /** Administrator lock; the instance value is pinned above workspace/user. */
     adminLocked?: boolean;
     lockReason?: string | null;
-    /** task-1541: declared bounds of this storage row, one entry per nested declaration. */
+    /** Declared bounds of this storage row, one entry per nested declaration. */
     bounds?: ConfigKeyBounds[];
 }
 
 /**
- * PLAN-0307 target domain set (decision #37). Instance layer only.
+ * Target domain set. Instance layer only.
  *
- * task-1411：域宇宙 12 → 9（模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`）。
+ * 域宇宙是 9 个域：模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`。
  */
 export const INSTANCE_DOMAINS = [
     "model-config",
@@ -92,16 +92,16 @@ export const INSTANCE_DOMAINS = [
 
 export type ConfigDomain = (typeof INSTANCE_DOMAINS)[number];
 
-/** 合并读面域：task-1411 后 `model-config` / `agent-config` 都可 layer-less 读，无排除项。 */
+/** 合并读面域：`model-config` / `agent-config` 都可 layer-less 读，无排除项。 */
 export const CONFIG_DOMAINS: readonly ConfigDomain[] = [...INSTANCE_DOMAINS];
 
 /**
- * PLAN-0573: domains a non-admin session may read via the merged
+ * Domains a non-admin session may read via the merged
  * `GET /config/{domain}` view. Mirror of the CP semantics
  * (ConfigService.java:90-96,137-141: USER_WRITABLE ∪ WORKSPACE_WRITABLE ∪
  * EXPLICIT_ONLY; today only `logging` falls outside). CP stays authoritative —
  * the UI merely avoids issuing requests it knows will be rejected with 403.
- * task-1411 后仍是 8 域（`logging` 是唯一不在非管理员读白名单里的 UI 域）。
+ * 非管理员可读 8 域（`logging` 是唯一不在白名单里的 UI 域）。
  */
 const NON_ADMIN_READABLE_DOMAINS: ReadonlySet<ConfigDomain> = new Set<ConfigDomain>([
     "model-config",
@@ -127,7 +127,7 @@ const SETTINGS_INSTANCE_DOMAINS: readonly ConfigDomain[] = INSTANCE_DOMAINS.filt
     (domain) => domain !== "agent-profile",
 );
 
-/** 用户层域集：task-1411 并域后 8 → 5；不为凑数补 logging/approval-policy/job-policy。 */
+/** 用户层域集：并域后 5 域；不为凑数补 logging/approval-policy/job-policy。 */
 const SETTINGS_USER_DOMAINS: readonly ConfigDomain[] = [
     "model-config",
     "embedding",
@@ -137,21 +137,21 @@ const SETTINGS_USER_DOMAINS: readonly ConfigDomain[] = [
 ];
 
 export const LAYER_DOMAINS: Record<ConfigLayer, readonly ConfigDomain[]> = {
-    // task-485：`agent-profile` 已迁出设置区；task-1411 并域后实例层 11 → 8 域
+    // `agent-profile` 不在设置区；实例层 8 域
     // （见 `SETTINGS_INSTANCE_DOMAINS`）。
     instance: SETTINGS_INSTANCE_DOMAINS,
-    // task-485 / D-1122 49A + PLAN-0766 T2.4：工作区层（workspace-default 与 per-workspace 共用）
-    // 在 T2.4 后是 4 域，task-485 再把 `agent-config` 撤下 ⇒ **3 域**（用户裁定「工作区没有
+    // 工作区层（workspace-default 与 per-workspace 共用）
+    // 是 **3 域**（`agent-config` 不在其中；规则是「工作区没有
     // 智能体模板与角色，只有能用的智能体」）。CP 侧 `WORKSPACE_WRITABLE_DOMAINS` 仍是 5 域
     // （含 service-only 的 `context-templates`），本数组是「UI 可服务 ∩ 矩阵允许」的交集。
     // 刻意不列 context-templates：列了就是左栏出现一个点进去必然失败的入口。
     "workspace-default": GENERIC_WORKSPACE_DOMAINS,
-    // PLAN-0773 M4-1：**per-workspace 层**与 `workspace-default` 用的是**同一张矩阵**（task-485 起 3 域），
+    // **per-workspace 层**与 `workspace-default` 用**同一张矩阵**（3 域），
     // 且共用同一个数组常量 —— 不是巧合，是同一个 CP 常量 `WORKSPACE_WRITABLE_DOMAINS` 的两个落库面：
     // 一个写"某一工作区自己的行"，一个写"没显式覆盖时的部署级默认行"。分成两份数组等于
     // 允许两层的可写域集漂移（今天相同、明天有人只改一处），而契约里它们是**同一个集合**。
     workspace: GENERIC_WORKSPACE_DOMAINS,
-    // task-485：`agent-profile` 迁出；task-1411 并域后用户层 8 → 5 域（见 `SETTINGS_USER_DOMAINS`）。
+    // `agent-profile` 不在其中；用户层 5 域（见 `SETTINGS_USER_DOMAINS`）。
     user: SETTINGS_USER_DOMAINS,
 };
 
@@ -168,15 +168,15 @@ const MODEL_CACHE_KEY = "xihe-model-cache",
     MERGED_CONFIG_KEY = "xihe-config-merged";
 
 /**
- * task-140：模型来源判定的结果。`loading`、`unavailable` 与 `none` 必须分开 ——
+ * 模型来源判定的结果。`loading`、`unavailable` 与 `none` 必须分开 ——
  * `loading` 是"数据还没到，不确定"，`unavailable` 是"该读的读失败了，仍然不确定"
  * （名册 403/失败、工作区主体默认读失败），`none` 才是"链路上确实没有来源"。
  * 把前两者渲染成 `none` 会让用户看到"未绑定模型"的告警态 —— 那是假否定：
  * CP 侧同一会话仍可能从主体默认/profile 解析出模型并发送成功。
  *
- * task-2（task-140 收尾）：`unavailable` 是本轮新增的第三态。它**不猜来源**：
+ * `unavailable` 是第三态。它**不猜来源**：
  * provider/model 置 null、source 保持 `none`，由展示层画「来源未知」并指向 explain 面
- * （模型来源 explain 端点属 task-8，命名以本状态串 `unavailable` 为准，别另造）。
+ * （命名以状态串 `unavailable` 为准，别另造）。
  */
 export type ChatModelSourceStatus = "loading" | "ready" | "unavailable";
 
@@ -197,8 +197,8 @@ export const useConfigStore = defineStore("config", () => {
         error = ref<string | null>(null);
 
     /**
-     * Per-layer raw entries (T2.17)。`workspace`（per-workspace 层，PLAN-0773 M4-1）与
-     * `workspace-default`（部署级共享默认值，PLAN-0766）是两个不同的行集，都存在这里。
+     * Per-layer raw entries. `workspace`（per-workspace 层）与
+     * `workspace-default`（部署级共享默认值）是两个不同的行集，都存在这里。
      */
     const layerConfig = ref<Record<ConfigLayer, Record<string, Record<string, string>>>>({
         instance: {},
@@ -208,7 +208,7 @@ export const useConfigStore = defineStore("config", () => {
     });
     const layerLoading = ref(false);
     /**
-     * BL-619：**per-layer** 加载标志。`layerLoading` 是瞬时全局标志 —— 任何一层在飞的加载都会翻转它，
+     * **per-layer** 加载标志。`layerLoading` 是瞬时全局标志 —— 任何一层在飞的加载都会翻转它，
      * 而「首次加载遮罩」只能看**当前层**是否在加载。否则 A 层的加载会把 B 层的面板卸载，B 层重新挂载
      * 又发一次加载 ⇒ 自持回环（`SettingsDomainView.vue:99-105` 记的是同一条回环在另一个视图上的形态）。
      */
@@ -220,7 +220,7 @@ export const useConfigStore = defineStore("config", () => {
     });
     /** domain -> key -> env-effective value when an env overlay wins (decision #22). */
     const envOverridden = ref<Record<string, Record<string, string>>>({});
-    /** PLAN-0554: layer -> domain -> key -> provenance metadata. */
+    /** Layer -> domain -> key -> provenance metadata. */
     const layerMeta = ref<Record<ConfigLayer, Record<string, Record<string, ConfigKeyMeta>>>>({
         instance: {},
         "workspace-default": {},
@@ -235,7 +235,7 @@ export const useConfigStore = defineStore("config", () => {
         ),
         modelFavorites = useLocalStorage<ModelFavorite[]>(MODEL_FAVORITES_KEY, []),
         modelError = ref<string | null>(null),
-        // PLAN-0523 T3.5: single-source provider connection list; consumers
+        // Single-source provider connection list; consumers
         // subscribe here instead of issuing their own listProviderConnections.
         providerConnections = ref<ProviderConnection[]>([]),
         providerConnectionsLoaded = ref(false),
@@ -252,7 +252,7 @@ export const useConfigStore = defineStore("config", () => {
                 providerConnectionsLoaded.value = true;
                 providerConnectionsError.value = false;
             } catch (cause) {
-                // PLAN-0555: the composer must distinguish "not loaded" from
+                // The composer must distinguish "not loaded" from
                 // "load failed" so it does not claim "no connection recorded".
                 providerConnectionsError.value = true;
                 throw cause;
@@ -307,7 +307,7 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * PLAN-0573 + task-74：入参是**能否读实例内容**，判据与 CP 同源 ——
+     * 入参是**能否读实例内容**，判据与 CP 同源 ——
      * `config/ConfigController.java:89-90` 的 `canReadInstanceContent()`（原子 `READ_INSTANCE_CONTENT`）
      * 决定 `GET /config/{domain}` 是否放行非白名单域（`:207-220`）。**不是能力位，也不是角色**：
      * 传 `auth.isAdmin` 会让「有原子无 `cap:instance:admin`」的账号少拉几个域（UI 比 CP 严）。
@@ -335,19 +335,19 @@ export const useConfigStore = defineStore("config", () => {
         }
     }
 
-    /** BL-619：读写 per-layer 标志，并让全局 `layerLoading` 继续反映「是否有任何层在加载」。 */
+    /** 读写 per-layer 标志，并让全局 `layerLoading` 继续反映「是否有任何层在加载」。 */
     function setLayerLoading(layer: ConfigLayer, loading: boolean): void {
         layerLoadingByLayer.value = { ...layerLoadingByLayer.value, [layer]: loading };
         layerLoading.value = Object.values(layerLoadingByLayer.value).some(Boolean);
     }
 
-    /** BL-619：设置页的首次加载遮罩只认**当前层**，不认别的层在飞的加载。 */
+    /** 设置页的首次加载遮罩只认**当前层**，不认别的层在飞的加载。 */
     function isLayerLoading(layer: ConfigLayer): boolean {
         return layerLoadingByLayer.value[layer] ?? false;
     }
 
     /**
-     * PLAN-0307 T2.17: load one layer's entries for all writable domains of that
+     * Load one layer's entries for all writable domains of that
      * layer, together with the env-lock metadata (`includeMeta=true`).
      */
     async function loadLayerDomains(
@@ -366,7 +366,7 @@ export const useConfigStore = defineStore("config", () => {
                 layer === "workspace"
                     ? `/workspaces/${workspaceId}/config/${domain}`
                     : `/config/${domain}`;
-            // BL-619：**按域隔离**。旧写法 `Promise.all` 让任一个域 500 时整层 reject ⇒ `layerConfig`
+            // **按域隔离**。`Promise.all` 让任一个域 500 时整层 reject ⇒ `layerConfig`
             // 永不落库 ⇒ 设置页 `hasLayerData` 恒假 ⇒ 首次加载遮罩反复卸载/重挂面板（README §0 的回环）。
             // 失败域仍必须显式呈现（`error` 落文案 + 调用方照旧收到 reject），不许变成静默成功。
             const settled = await Promise.allSettled(
@@ -428,7 +428,7 @@ export const useConfigStore = defineStore("config", () => {
         }
     }
 
-    /** PLAN-0307 T2.17: write one layer/domain through the unified layer endpoint. */
+    /** Write one layer/domain through the unified layer endpoint. */
     async function putLayerConfig(
         layer: ConfigLayer,
         domain: string,
@@ -451,8 +451,8 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * PLAN-0766：清掉某层的一个键（workspace-default 用 `DELETE /config/workspace-default/{domain}/{key}`，
-     * 契约 b05aad952 里与 PUT 同批登记；清空后该键回落到 user/instance/code default）。
+     * 清掉某层的一个键（workspace-default 用 `DELETE /config/workspace-default/{domain}/{key}`；
+     * 清空后该键回落到 user/instance/code default）。
      */
     async function deleteLayerKey(
         layer: ConfigLayer,
@@ -474,12 +474,12 @@ export const useConfigStore = defineStore("config", () => {
         );
     }
 
-    /** PLAN-0554: clear one instance-layer default (falls back to code default). */
+    /** Clear one instance-layer default (falls back to code default). */
     async function deleteInstanceKey(domain: string, key: string): Promise<void> {
         await deleteLayerKey("instance", domain, key);
     }
 
-    /** Admin export (instance layer, T2.21/T2.25). */
+    /** Admin export (instance layer). */
     async function exportConfig(includeSecrets: boolean): Promise<string> {
         const data = await request<Record<string, unknown>>(
             `/config/export?layer=instance&includeSecrets=${includeSecrets}`,
@@ -496,7 +496,7 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * task-140：工作区智能体列表里的**默认模型**，key = workspaceId。
+     * 工作区智能体列表里的**默认模型**，key = workspaceId。
      *
      * 为什么不用参与者 view 上的 `defaultModelProvider/Name`：那是 CP 联表直读
      * （`SessionParticipantService.java:911-912`），**没有工作区 binding 门**；而真正决定
@@ -510,11 +510,11 @@ export const useConfigStore = defineStore("config", () => {
     >({});
     const workspaceAgentDefaultsInflight = new Map<string, Promise<void>>();
     /**
-     * task-2：按 workspaceId 记"这份主体默认读失败了"。
+     * 按 workspaceId 记"这份主体默认读失败了"。
      *
      * 为什么需要它：`ensureWorkspaceAgentDefaults` 失败时把该工作区写成 `{}`（与"读到但没有默认"
      * 同形），于是 `getChatModelSource` 会把「没读到」判成「主体没有默认」再回落到 profile，
-     * 最后甚至可能落在 `none` 显示"未绑定模型" —— 这就是 Lead 说的"取不到来源时不许猜"。
+     * 最后甚至可能落在 `none` 显示"未绑定模型" —— 取不到来源时不许猜。
      * 失败面单独记，展示层据此画「来源未知」而不是「没有来源」。
      */
     const workspaceAgentDefaultsFailed = ref<Record<string, boolean>>({});
@@ -528,7 +528,7 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * PLAN-0503: ready + chat-capable models for a provider. An empty
+     * Ready + chat-capable models for a provider. An empty
      * `provider` returns the union across providers (config-page candidates
      * when no provider is selected yet).
      */
@@ -539,7 +539,7 @@ export const useConfigStore = defineStore("config", () => {
         return [
             ...new Set(
                 entries.flatMap(([catalogKey, catalog]) => {
-                    // Legacy provider-keyed catalogs omit providerId; the map key IS the
+                    // Provider-keyed catalogs omit providerId; the map key IS the
                     // provider id for that shape. Scoped catalogs carry providerId explicitly.
                     const catalogProvider = catalog?.providerId ?? catalogKey;
                     if (!catalog || catalog.status !== "ready") {
@@ -590,7 +590,7 @@ export const useConfigStore = defineStore("config", () => {
                 };
             } catch (cause) {
                 // 读面失败 ≠ 主体没有默认：宁可回落 profile 并把失败留在日志里，
-                // 也不要把"没读到"渲染成"未绑定"（那正是 task-140 要修的那类假否定）。
+                // 也不要把"没读到"渲染成"未绑定"（那类假否定）。
                 logger.warn(
                     "workspace agent defaults read failed; model source falls back to the profile layer",
                     cause,
@@ -599,7 +599,7 @@ export const useConfigStore = defineStore("config", () => {
                     ...workspaceAgentDefaults.value,
                     [workspaceId]: {},
                 };
-                // task-2：读失败要和"读到但没有默认"分开记，否则下一句就变成猜。
+                // 读失败要和"读到但没有默认"分开记，否则下一句就变成猜。
                 workspaceAgentDefaultsFailed.value = {
                     ...workspaceAgentDefaultsFailed.value,
                     [workspaceId]: true,
@@ -638,7 +638,7 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * task-140（J1/J4）：**运行期模型来源**的唯一判定入口。
+     * **运行期模型来源**的唯一判定入口。
      *
      * 三个消费方（composer chip / SSEStream 发送 / ChatPanel 幂等签名）都读这一份，
      * 解析本身在 `chat/modelDisplay.ts` 的 `resolveChatModelSource`（与 CP 同构）。
@@ -670,8 +670,8 @@ export const useConfigStore = defineStore("config", () => {
             source: "none",
             inDiscoveredList: null,
         });
-        // task-2：读失败 = 仍然不知道，**不等于**没有来源。provider/model 一律 null，
-        // 由展示层画「来源未知」并指向 explain 面（task-8），绝不回落到下一层去猜。
+        // 读失败 = 仍然不知道，**不等于**没有来源。provider/model 一律 null，
+        // 由展示层画「来源未知」并指向 explain 面，绝不回落到下一层去猜。
         const unreadable = (): ChatModelSourceResolution => ({
             status: "unavailable",
             provider: null,
@@ -736,7 +736,7 @@ export const useConfigStore = defineStore("config", () => {
         if (!sessionId) return;
         const roster = useSessionParticipantsStore();
         await roster.ensureLoaded(sessionId);
-        // task-1812：调用方可能在 roster await 前仍持有旧 auth id。请求路径与请求头必须
+        // 调用方可能在 roster await 前仍持有旧 auth id。请求路径与请求头必须
         // 指向同一个工作区；tab 和已提交路由任一未收敛到该 id 时，宁可这次不读主体默认，
         // 也不让 `GET /workspaces/A/agents` 带着 B 的 `X-Workspace-Id` 发出去。
         const settledWorkspaceId =
@@ -777,7 +777,7 @@ export const useConfigStore = defineStore("config", () => {
         providerConnections.value = [];
         providerConnectionsLoaded.value = false;
         providerConnectionsError.value = false;
-        // task-140：主体默认模型是"某个工作区里某个主体的"数据，换用户必须一起丢。
+        // 主体默认模型是"某个工作区里某个主体的"数据，换用户必须一起丢。
         workspaceAgentDefaults.value = {};
         workspaceAgentDefaultsFailed.value = {};
         workspaceAgentDefaultsInflight.clear();

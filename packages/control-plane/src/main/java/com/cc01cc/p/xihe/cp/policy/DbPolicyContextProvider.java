@@ -116,7 +116,7 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         }
     }
 
-    /** Principal-scoped overload; the retired permission tier is not part of the context. */
+    /** Principal-scoped overload; the permission tier is not part of the context. */
     @Override
     @Transactional(readOnly = true)
     public PolicyContext load(String userId, String workspaceId, String sessionId, String principalId) {

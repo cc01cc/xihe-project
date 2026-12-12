@@ -1,7 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s); budget is LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0621 M0/M1 —— 有头浏览器真实场景走查（S1–S8）。
- *
+ * 有头浏览器真实场景走查（S1–S8）。
  * 与无头批次的关系：
  * - 本目录**不在** `e2e/mock` / `e2e/real` 之内，`mock-full`（`specs: ["e2e/real"]`）天然收集不到它；
  * - 只有 `--batch=headed` 或显式传 `e2e/headed` 才会跑；
@@ -12,7 +11,7 @@
  *   report.json         每步 step/URL/断言/截图/关键状态码
  *   console-errors.log  console.error + pageerror + requestfailed
  *
- * 纪律：本文件只做**观察与断言**，不修 finding（M3 才修）；断言失败即记录事实，不吞错。
+ * 纪律：本文件只做**观察与断言**，不修 finding；断言失败即记录事实，不吞错。
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -43,8 +42,7 @@ type StepRecord = {
 };
 
 const steps: StepRecord[] = [];
-// 注意：S6 → S7 原计划用 `lastChatUrl` 在 serial 的 test 之间传递"上一轮对话页 URL"，
-// 但 S7 已并入 S6（同一浏览器上下文内验证刷新），该变量从未被读写过 —— 已删除。
+// S7 与 S6 在同一浏览器上下文内验证刷新，所以不需要跨用例传递"上一轮对话页 URL"的变量。
 const consoleLog: string[] = [];
 let shotSeq = 0;
 
@@ -84,7 +82,7 @@ async function tokenOf(page: Page): Promise<string> {
     return token!;
 }
 
-/** 走真实登录表单（`#identifier` + `#password`）——F-02 的观察点就在这里。 */
+/** 走真实登录表单（`#identifier` + `#password`）——登录链路的观察点就在这里。 */
 async function loginViaForm(page: Page, identifier: string, password: string): Promise<void> {
     await page.goto("/login", { waitUntil: "load" });
     await page.locator("#identifier").fill(identifier);
@@ -96,7 +94,7 @@ async function loginViaForm(page: Page, identifier: string, password: string): P
     );
     await page.locator("button[type=submit]").first().click();
     const response = await loginResponse;
-    // F-02：表单**确实**会 POST /auth/login；这里把状态码留档，失败时一眼能看到是 401 还是没发请求。
+    // 表单**确实**会 POST /auth/login；这里把状态码留档，失败时一眼能看到是 401 还是没发请求。
     test.info().annotations.push({
         type: "headed-login-form",
         description: `POST /auth/login → ${response.status()}`,
@@ -118,7 +116,7 @@ function validUsername(seed: string): string {
 }
 
 /**
- * 表单注册：用户名按邮箱派生（`validUsername`），第三个参数是历史遗留的显示名，
+ * 表单注册：用户名按邮箱派生（`validUsername`），第三个参数是显示名，
  * 注册表单并不消费它 ⇒ 用 `_name` 保留位置，调用方无需改动。
  */
 async function registerViaForm(page: Page, email: string, _name: string): Promise<void> {
@@ -276,7 +274,7 @@ async function createWorkspaceViaDialog(
 }
 
 async function createAndBindAgent(page: Page): Promise<string> {
-    // task-134：工具栏 agents 入口已退役（D-1538），改走成员页 -> 智能体页签。
+    // 智能体入口在成员页 -> 智能体页签，不存在工具栏入口。
     await openAgentsPanel(page, { timeout: LONG_TIMEOUT_MS });
     await page
         .getByTestId("agent-principal-name")
@@ -317,8 +315,7 @@ async function bindToolCapableConnection(
 ): Promise<void> {
     await bindToolCapableChat(request, { authToken, workspaceId }, sessionId, FAKE_LLM_MODEL);
 }
-// 原来的 `latestSessionId(page, workspaceId)` 已删除：S6/S7 合并后没有任何调用点（oxlint
-// 报未使用函数）。会话 id 现在由 `bindToolCapableChat` 或各用例自己的 API 调用取得。
+// 会话 id 由 `bindToolCapableChat` 或各用例自己的 API 调用取得，不提供读页面的辅助函数。
 test.describe.serial("@host headed walkthrough — real user scenarios S1–S8", () => {
     test.beforeAll(() => {
         mkdirSync(SHOTS_DIR, { recursive: true });
@@ -382,7 +379,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         await shot(page, "S2", "s2-first-account-empty-picker", "首个账号注册后落到空态选择面");
     });
 
-    // ── S3：非首个账号注册（F-01 的账号来源）────────────────────────────────
+    // ── S3：非首个账号注册（后续用例的账号来源）──────────────────────────────
     test("S3@host 非首个账号注册成功并落到空态选择面", async ({ page }) => {
         const email = `headed-second-${Date.now()}@test.local`;
         await registerViaForm(page, email, "Headed Second");
@@ -397,7 +394,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         expect(["picker-empty", "picker"]).toContain(landing);
         await shot(page, "S3", "s3-second-account-landing", `第二个账号落点=${landing}`);
 
-        // 留档：这个账号的实例能力（F-01 的判断依据之一）。
+        // 留档：这个账号的实例能力（普通账号入口判据之一）。
         const token = await tokenOf(page);
         const permissions = await page.request.get(`${CP_URL}/api/v1/me/permissions`, {
             headers: bearer(token),
@@ -444,7 +441,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         );
     });
 
-    // ── S5：普通账号的 Agent 入口（F-01）────────────────────────────────────
+    // ── S5：普通账号的 Agent 入口 ────────────────────────────────────────────
     test("S5@host 普通账号尝试建 Agent：入口可见性与提示是否可操作（F-01）", async ({
         page,
         request,
@@ -461,7 +458,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
             })
             .toBe(true);
 
-        // PLAN-0621 F-01 真机证据：普通账号必须在**工作区内**才能看到 Agent 工具条。
+        // 真机规则：普通账号必须在**工作区内**才能看到 Agent 工具条。
         // 因此先由首个账号（持 CREATE_ACCOUNT / MANAGE_WORKSPACE_AGENTS）把它邀请进工作区，
         // 再切回普通账号观察入口 —— 否则 S5 的 UI 分支会因"无工作区"被跳过（那不是证据）。
         const plainEmail = fresh;
@@ -496,14 +493,13 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         await loginViaForm(page, plainEmail, SHARED_PASSWORD);
         await page.goto(`/workbench/${s5WorkspaceId}`, { waitUntil: "load" });
         // `landOnWorkspacePicker` 的返回值（picker-empty / picker / workspace 三态）在 S5 里
-        // 只用于"等到落点确定"，断言交给下面的截图与后续 API 行为 ⇒ 不绑定变量
-        // （原本的 `const landing = …` 从未被读取，oxlint 报未使用变量）。
+        // 只用于"等到落点确定"，断言交给下面的截图与后续 API 行为 ⇒ 不绑定变量。
         await landOnWorkspacePicker(page);
         await shot(page, "S5", "s5-plain-account-landing", "普通账号进入后的落点");
 
-        // UI 侧：打开 Agent 管理面板 —— tier scope 写入已彻底退出；普通账号（无
+        // UI 侧：打开 Agent 管理面板 —— 普通账号（无
         // MANAGE_WORKSPACE_AGENTS）必须在点击前被禁用，并给出授权提示。
-        // task-134：入口已从工具栏迁到成员页；普通账号照样能进成员页，权限在面板内判。
+        // 入口在成员页；普通账号照样能进成员页，权限在面板内判。
         const membersEntryVisible = await membersNavItem(page)
             .isVisible()
             .catch(() => false);
@@ -599,7 +595,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         await bindToolCapableConnection(request, token, workspaceId, headedSessionId);
         await page.reload({ waitUntil: "load" });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        // 2026-11-04 用户裁定移除 composer 模型选择器：不再断言模型选择器触发器可见。
+        // composer 不渲染模型选择器 ⇒ 不断言模型选择器触发器可见。
 
         await page.getByTestId("chat-input").fill("你好，介绍一下这个工作区");
         const chatResponse = page.waitForResponse(

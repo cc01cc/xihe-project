@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0673 V1.5 — the update ∥ bind concurrency matrix.
+ * The update ∥ bind concurrency matrix.
  *
  * <p>{@code PresetUpdateBindingRaceTest} pinned the <b>agent target in one workspace</b>; this class
  * closes the rest of the matrix the verify line asks for:</p>
@@ -98,7 +98,7 @@ class PresetUpdateBindingConcurrencyMatrixTest extends AbstractIntegrationTest {
      * new user in B.
      *
      * <p>Exactly one writer must be refused, in every interleaving: if the bind commits first the
-     * update sees a B-scoped binding and refuses; if the update commits first the bind reads the new
+     * the update sees a B-scoped binding and refuses; if the update commits first the bind reads the new
      * definition and refuses. {@code USE_WORKSPACE_RUNTIME} must never reach a workspace-B grant.</p>
      */
     @Test
@@ -154,7 +154,7 @@ class PresetUpdateBindingConcurrencyMatrixTest extends AbstractIntegrationTest {
             assertEquals(Set.of(), Set.copyOf(
                             grantAtoms(holderB.getId(), AccessScope.WORKSPACE, workspaceB.getId())),
                     "the refused bind writes no grants row");
-            // task-933 / R39: an accepted edit only changes the template. It does NOT reconcile
+            // An accepted edit only changes the template. It does NOT reconcile
             // holders, so even the A-scoped holder (whose scope the author legitimately controls)
             // keeps exactly what it imported. An explicit replay is the only thing that moves it.
             assertFalse(grantAtoms(holderA.getId(), AccessScope.WORKSPACE, workspaceA.getId()).contains(UWR),
@@ -326,7 +326,8 @@ class PresetUpdateBindingConcurrencyMatrixTest extends AbstractIntegrationTest {
 
     // ── ④ zero partial write per combination ────────────────────────────────
 
-    /** User target, workspace scope: the 403 leaves {@code grant_preset_atoms}/{@code grant_preset_bindings}/{@code grants} alone. */
+    /** User target, workspace scope: the 403 leaves
+    *  {@code grant_preset_atoms}/{@code grant_preset_bindings}/{@code grants} alone. */
     @Test
     void deniedWorkspaceScopeUpdateWritesNothingToTheThreeTables() {
         User author = newUser("mzw");

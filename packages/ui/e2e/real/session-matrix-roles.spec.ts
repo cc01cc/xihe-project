@@ -1,13 +1,13 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R3 @host — 三角色会话可见性（OWNER / MEMBER(EDITOR) / VIEWER 各登录断言）。
+ * @host — 三角色会话可见性（OWNER / MEMBER(EDITOR) / VIEWER 各登录断言）。
  *
- * 权威定义（`evidence/r-matrix-source.md`）：R3 = 成员维度的三角色会话可见性，断言面 UI+wire。
+ * 权威定义：成员维度的三角色会话可见性，断言面 UI+wire。
  *
- * 真栈事实（与 BL-237 区分）：会话**本体**归 `session.user_id` 所有（`SessionService.requireCurrent`
+ * 真栈事实：会话**本体**归 `session.user_id` 所有（`SessionService.requireCurrent`
  * 按 `id AND user_id AND workspace_id AND archived` 过滤），所以工作区成员（EDITOR/VIEWER）
  * **只要不是该会话的参与者**，就应当 fail-closed 到 404 `SESSION_NOT_FOUND` —— 这是**正确语义**
- * （隐私边界），不是 BL-237。BL-237 特指「已被邀进会话的人类参与者仍读不到」，本 spec 不涉及。
+ * （隐私边界）。「已被邀进会话的人类参与者仍读不到」是另一条边界，本 spec 不涉及。
  *
  * 覆盖：
  *  1. OWNER：`GET /sessions/{id}` 与 `/messages` 200，能看到自己刚发的消息；
@@ -266,7 +266,7 @@ test.describe("@host PLAN-0658 R3 三角色会话可见性", () => {
         expect(sent.status(), `viewer chat status=${sent.status()} code=${code}`).toBe(403);
         expect(code, "VIEWER 写面稳定码").toBe("WORKSPACE_READ_ONLY");
 
-        // OWNER 读面仍然只有自己那条 R3 消息（VIEWER 的尝试没有落库）。
+        // OWNER 读面仍然只有自己那条消息（VIEWER 的尝试没有落库）。
         const ownerMessages = await request.get(messagesPath(), { headers: owner.headers });
         expect(ownerMessages.status()).toBe(200);
         const payload = (await ownerMessages.json()) as

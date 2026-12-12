@@ -91,21 +91,21 @@ public final class PathKey {
      * <p>{@link #lexical(String)} deliberately produces a canonical form that never ends in a
      * separator, and four derivation sites depend on that invariant by cutting a relative path at
      * {@code root.length() + 1}. So the canonical form cannot absorb the drive root's separator:
-     * {@code C:\ws\a.txt} and {@code C:\xs\a.txt} would both reduce to {@code s/a.txt} and collide
-     * into one authorization key. The separator is a property of the <b>Runtime's</b> path grammar,
-     * so it is restored only on the way out.</p>
+     * {@code <letter>:\ws\a.txt} and {@code <letter>:\xs\a.txt} would both reduce to
+     * {@code s/a.txt} and collide into one authorization key. The separator is a property of the
+     * <b>Runtime's</b> path grammar, so it is restored only on the way out.</p>
      *
      * <p>Why the Runtime needs it: Rust {@code PathBuf::from("c:").is_absolute()} is false (a bare
      * drive letter is drive-<i>relative</i> there), so {@code hostPath=c:} is rejected with
      * {@code 400 INVALID_REQUEST "hostPath must be an absolute path"}.</p>
      *
      * <p>Only the two-character {@code <letter>:} shape changes. Every other value — including
-     * {@code /}, {@code c:/ws}, {@code ws/a} and a {@code null} from a fail-closed input — is
+     * {@code /}, {@code <letter>:/ws}, {@code ws/a} and a {@code null} from a fail-closed input — is
      * returned unchanged.</p>
      *
-     * <p>Known trade-off: after lexical normalisation the root
-     * {@code C:\} and the drive-relative {@code C:} are the same canonical value {@code c:}, so both
-     * leave as the drive root {@code c:/}.</p>
+     * <p>Known trade-off: after lexical normalisation the root {@code <letter>:\} and the
+     * drive-relative {@code <letter>:} are the same canonical value {@code <letter>:}, so both leave
+     * as the drive root {@code <letter>:/}.</p>
      */
     public static String runtimeHostPath(String lexical) {
         if (lexical == null || lexical.length() != 2) {
@@ -135,9 +135,9 @@ public final class PathKey {
     /**
      * Is this value a {@code scheme:value} resource identity rather than an OS path?
      *
-     * <p>A drive-letter path ({@code C:\ws}, {@code C:/ws}) has the colon at index 1 after a letter
-     * and stays a path; anything whose first colon comes before any separator is a scheme
-     * ({@code credential:<uuid>}, {@code skill:<uuid>}, {@code fs:<rootScopeId>/<rel>}).</p>
+     * <p>A drive-letter path ({@code <letter>:\ws}, {@code <letter>:/ws}) has the colon at index 1
+     * after a letter and stays a path; anything whose first colon comes before any separator is a
+     * scheme ({@code credential:<uuid>}, {@code skill:<uuid>}, {@code fs:<rootScopeId>/<rel>}).</p>
      */
     static boolean isSchemeValue(String raw) {
         int colon = raw.indexOf(':');

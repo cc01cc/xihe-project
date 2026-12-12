@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
@@ -25,7 +25,7 @@ const HOST_ROOT =
         ? path.resolve(process.cwd(), "../../.tmp/e2e-host", process.env.XIHE_E2E_RUN_ID)
         : path.resolve(process.cwd(), "../../.xihe-workspaces"));
 
-// Agent keeps one MCP workspace binding per process (PLAN-262). Approve → reject
+// Agent keeps one MCP workspace binding per process . Approve → reject
 // must share one registered user/workspace; do not parallelize with another
 // workspace chat on the same Agent.
 test.describe("@host Journey A — AI write_file approve/reject", () => {
@@ -35,7 +35,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
         page,
         request,
     }, testInfo) => {
-        // PLAN-0369: the deterministic write_file tool call only exists in the
+        // the deterministic write_file tool call only exists in the
         // fake-LLM `write_file` marker mode; the built-in `mock` provider answers
         // with plain text, so this flow can never produce an approval modal there.
         test.skip(
@@ -66,7 +66,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
                 "Content-Type": "application/json",
             };
 
-        // PLAN-0369: the Agent owns one MCP workspace per process — rebind it to
+        // the Agent owns one MCP workspace per process — rebind it to
         // this spec's fresh workspace before the first workspace-tool chat.
         await ensureAgentWorkspaceBinding(wsId);
         await waitForControlPlaneAgentReady(request, {
@@ -99,7 +99,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
         await expect(page).toHaveURL(new RegExp(`/workbench/${wsId}/session/${sessionId}$`));
         const modal = page.locator('[data-testid="modal-content"]');
 
-        // --- A1+A2: approve write_file → FS change ---
+        // --- approve write_file → FS change ---
         // The deterministic write_file fixture triggers on the XIHE-E2E-WRITE
         // marker (real-model runs keep the natural-language prompt shape).
         await sendChat(page, `XIHE-E2E-WRITE ${approveFile} ${approveContent}`);
@@ -116,7 +116,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
         await modal.locator('[data-testid="approval-approve"]').click();
         await expect(modal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
 
-        // FS readback (A2 hard assert) — path normalization: workspace-relative file
+        // FS readback (hard assert) — path normalization: workspace-relative file
         const approvedPath = path.join(hostDir, approveFile);
         await expect
             .poll(
@@ -143,7 +143,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
             fullPage: false,
         });
 
-        // A5: the MCP invocation domain owns the durable tool-call history.
+        // the MCP invocation domain owns the durable tool-call history.
         let writeInvocationId = "";
         await expect
             .poll(
@@ -180,7 +180,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
         // (grant response / tool_result). Avoid CHAT_IN_PROGRESS on next send.
         await awaitLatestChatRunCompleted(page.request, authHeaders);
 
-        // --- A3: reject write_file → APPROVAL_REJECTED; no new file ---
+        // --- reject write_file → APPROVAL_REJECTED; no new file ---
         await sendChat(page, `XIHE-E2E-WRITE ${rejectFile} # should not exist`);
         await expect(modal, "approval modal for reject case").toBeVisible({
             timeout: LONG_TIMEOUT_MS,

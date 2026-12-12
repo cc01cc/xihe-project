@@ -3,13 +3,13 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * task-39：**焦点轮廓必须待在 `@layer base` 里**（静态守卫）。
+ * **焦点轮廓必须待在 `@layer base` 里**（静态守卫）。
  *
  * <p>为什么需要一条静态判据：这是纯 CSS 层叠问题，jsdom 不实现层叠层（`@layer`）语义，
  * 单测里 `getComputedStyle` 永远拿不到"无层规则压过 utility"的真实结果 —— 换句话说，
  * 这个缺陷在组件测试里**天然测不到**，只能靠量源码结构 + 真浏览器读数（见卡面证据）。</p>
  *
- * <p>实证（task-39 改动前后各 345 个 Tab 焦点停点）：规则在层外时，`focus:outline-none`
+ * <p>实证（各 345 个 Tab 焦点停点）：规则在层外时，`focus:outline-none`
  * 是哑弹，`vendor Input/Textarea` 与三个分隔条全靠这条 2px 纯色近黑 outline 撑着焦点可见性；
  * 搬进 base 层后它们会失去唯一指示 ⇒ 同批给 vendor 输入族与三个分隔条补了自有环。
  * 本 spec 同时钉住"搬层"与"补环"两件事，缺一个就有控件悄悄失去焦点可见性。</p>
@@ -68,7 +68,7 @@ function focusRuleOffset(css: string): number {
     return matches[0].index ?? -1;
 }
 
-describe("task-39 全局焦点轮廓的层归属", () => {
+describe("全局焦点轮廓的层归属", () => {
     it("main.css 的 *:focus-visible 在 @layer base 内（在层外就是压过所有 utility 的无层规则）", () => {
         const css = read("src/styles/main.css");
         const offset = focusRuleOffset(css);
@@ -95,7 +95,7 @@ describe("task-39 全局焦点轮廓的层归属", () => {
     });
 
     it("两个分隔条保留自有环（键盘可聚焦，DEV-011 §10 要求环形轮廓）", () => {
-        // task-175 B：tree-resizer 已随 D-1777/D-1778（e88bfd492，树改为右栏 files 面板）整段删除，
+        // tree-resizer 不存在（树在右栏 files 面板），
         // 其「不存在」由 WorkspaceWorkbench.spec.ts 的正向判据钉住（搜 tree-resizer 非存在断言）。
         // 产品路径现存的可聚焦分隔条只有 sidebar 与 dock 两个 ⇒ 表收窄到这两个，环判据不放宽。
         const separators: Array<[string, string]> = [
@@ -112,16 +112,16 @@ describe("task-39 全局焦点轮廓的层归属", () => {
 });
 
 /**
- * B1（task-74）：**焦点环不得与常驻 border 同时画出第二条边**。
+ * **焦点环不得与常驻 border 同时画出第二条边**。
  *
- * <p>缺陷形态（Lead 2026-11-19 清单 B1）：composer 容器用 `has-[textarea:focus-visible]:ring-2`
+ * <p>缺陷形态：composer 容器用 `has-[textarea:focus-visible]:ring-2`
  * 代为显示聚焦，但自己还留着常驻 `border`（1px，`--border` = oklch(0.922 0 0)）⇒ 聚焦时
  * 一圈浅灰描边 + 一圈 50% 近黑环 = 双层边，看起来像两个控件套在一起。</p>
  *
  * <p>正确形态树里就有（shadcn vendor `InputGroup.vue:16`）：`…:border-ring` 与环同一批上，
  * 边框在聚焦时变成环色 ⇒ 视觉上仍是一条边。判据就守这条机制，不靠人肉白名单。</p>
  *
- * <p>判据钉在**同一元素**上（Lead task-74 补口径 ②）：命中的是「自己带常驻 border、又用
+ * <p>判据钉在**同一元素**上：命中的是「自己带常驻 border、又用
  * `has-[…:focus-visible]:ring` 代为聚焦」的那层容器，不是 composer 外框 —— 按外框层数断言会
  * 永远通过（audit-2 实测那层 896×92 外框 focus 前后 `box-shadow` 完全不变），双层发生在内层
  * 容器上。所以门必须落在「带 ring 类的那一个开标签」。</p>
@@ -135,7 +135,7 @@ describe("task-39 全局焦点轮廓的层归属", () => {
  * 同一开标签内任一属性带 `border-ring` 即视为合规。</p>
  */
 /**
- * 合规形态二选一（task-67 补）：
+ * 合规形态二选一：
  * ① 常驻 border 保留 ⇒ 同批收 `:focus-visible]:border-ring`（vendor InputGroup 形态，视觉仍一条边）；
  * ② 常驻 border 去掉 ⇒ 必须**显式**写 `border-0`（配合 `ring-1 ring-<color>` 画出静止态那一条边）。
  * ② 是 composer 的真实形态：容器若保留 1px border 又画环，浏览器门
@@ -165,7 +165,7 @@ describe("B1 focus 环与常驻 border 不得同画", () => {
                     continue;
                 }
                 // 显式零宽也算合规：这层已经**不画**常驻 border，环独自承担唯一一条边
-                // （task-67 composer：`border` → `border-0 ring-1 ring-border`）。此时
+                // （composer 形态：`border` → `border-0 ring-1 ring-border`）。此时
                 // `border-ring` 无从收色（宽度 0），硬要它出现就是逼人补一个没有视觉作用的类。
                 if (hasNoConstantBorder(literal.text)) continue;
                 violations.push(rel + ":" + literal.line + "「" + literal.text.trim() + "」");

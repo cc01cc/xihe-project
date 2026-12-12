@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1782: actual provenance is an admission-free trust label.
+ * * Actual provenance is an admission-free trust label.
  *
  * <p>Calendar actuals must remain readable regardless of whether they were human-confirmed,
  * Agent-reported, linked to a run, or system-observed. Only {@code human_confirmed} carries the

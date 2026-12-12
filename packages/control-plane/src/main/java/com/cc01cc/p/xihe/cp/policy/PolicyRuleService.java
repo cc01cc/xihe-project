@@ -29,7 +29,7 @@ import java.util.UUID;
  * <ul>
  *   <li>layer 只允许 instance / user / workspace；instance 层需 ADMIN（且 owner 恒为 null）；</li>
  *   <li>user 层 owner 取本人；workspace 层 owner 取当前 workspace（L3 写入需 workspace OWNER/ADMIN，决策 #58）；</li>
- *   <li>locked 仅 ADMIN 可设，且只能 deny/ask（与 V15 的 DB CHECK 一致）。</li>
+ *   <li>locked 仅 ADMIN 可设，且只能 deny/ask（与 DB CHECK 一致）。</li>
  * </ul>
  */
 @Service

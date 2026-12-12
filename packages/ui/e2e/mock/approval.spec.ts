@@ -9,7 +9,7 @@ import { contextPanel, openContextPanel } from "../helpers/context-panel";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { copyForKey, selectByLocator } from "../helpers/select";
 
-// BL-328 家族：`expired decision` 用例**故意**让 decision 端点回 410（验"过期后卡片不关闭 + 可见错误"），
+// 过期审批族：`expired decision` 用例**故意**让 decision 端点回 410（验"过期后卡片不关闭 + 可见错误"），
 // 逐条放行该端点与它的 logger 输出；其余通道不放行。
 test.use({
     mockAllow: [
@@ -146,7 +146,7 @@ async function openApprovalChat(page: Page) {
 }
 
 /**
- * 推一条审批事件。task-161 起**不直接调页内 pusher**：必须走 `pushMockApproval`，
+ * 推一条审批事件。**不直接调页内 pusher**：必须走 `pushMockApproval`，
  * 它把"推进 SSE"与"登记到待决派生表"合成一个动作，否则 `GET /approvals/pending` 会回空
  * 并让客户端把刚推来的卡撤掉（`src/stores/agent.ts:306-323`）。
  */
@@ -168,8 +168,8 @@ test.describe("Chat approval flow", () => {
         await setupMockSessions(page, {
             sessions: [
                 // A real Session always carries its bound Agent principal (`POST /sessions`
-                // requires one). Without it every send used to detour into the principal-binding
-                // dialog (removed by PLAN-0689 B3), which is what made "…cannot expose or cancel
+                // requires one). Without it every send detours into the principal-binding
+                // dialog, which is what made "…cannot expose or cancel
                 // its run" unable to ever see `chat-stop-button` (2026-11-03 mock-lane 实测：无
                 // `/chat` POST).
                 { id: SESSION_ID, title: "Approval Flow", agentPrincipalId: AGENT_PRINCIPAL_ID },
@@ -525,7 +525,7 @@ test.describe("Chat approval flow", () => {
         });
         await openApprovalChat(page);
 
-        // PLAN-0582 S4 的原始判据是「摘要行显示当前模式」；task-1688 退役整会话权限档位后，
+        // 摘要行不再承载审批模式档位：该档位已退役，
         // 摘要行不再承载该档位，替代判据只剩：
         //  1) 摘要行**不再**出现审批模式标签（反向钉住删除生效）；
         //  2) 模式本身走 API 读回具体值（不是「非空」）。
@@ -541,10 +541,10 @@ test.describe("Chat approval flow", () => {
         expect(await readModeFromApi(page), "closing the banner flips the mode to manual").toBe(
             "manual",
         );
-        // PLAN-0626 M2: the summary row is only the entry, so open the panel
+        // The summary row is only the entry, so open the panel
         // explicitly (the helper asserts visibility — no waitForTimeout after the click).
         await openContextPanel(page);
-        // task-16 跟改（D-1908 二）：面板里的独立审批模式下拉 `session-policy-mode` 已退役
+        // 面板里的独立审批模式下拉 `session-policy-mode` 已删除
         // （唯一持有者 `SessionPolicyControls.vue` 无任何 import，模式降级为档位的派生值）；
         // 模式现在只有「横幅里的关闭自动放行」这一条写路径，所以这里反向钉住「面板不再承载
         // 模式写入口」，而不是去读一个不存在的 trigger。
@@ -602,7 +602,7 @@ test.describe("Chat approval flow", () => {
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await dialog.locator('[data-testid="approval-approve"]').click();
 
-        // PLAN-0663 M2/T2.1 语义：APPROVAL_EXPIRED 不再留在 modal 内展示错误，而是
+        // APPROVAL_EXPIRED 不再留在 modal 内展示错误，而是
         // 由 store 退休该审批（modal 关闭）+ 一条非模态 toast 说明；断言跟随产品语义。
         await expect(dialog).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
         await expect(
@@ -761,11 +761,11 @@ test.describe("Chat approval flow", () => {
     });
 
     /**
-     * PLAN-0626 M2 的 dock 帮助器 `openContextPanel` 的**关闭语义**（用同一份已稳定的 mock
-     * 会话夹具钉死）。task-179：原 floating 子块随浮窗退场而删（D-1754 ④ 判据 3——右栏恒为
+     * dock 帮助器 `openContextPanel` 的**关闭语义**（用同一份已稳定的 mock
+     * 会话夹具钉死）。floating 子块随浮窗退场而删（右栏恒为
      * 正常列，"非模态浮窗 + Esc 关闭"那套形态已不存在；原 floating 测试还断言已删的
      * `dock-mode-toggle`，改前即红）；pinned 的「Esc 不得关闭用户刻意选择的布局」判据保留，
-     * 但不再断言已删除的 mode toggle（task-94 S1 已删 pin/浮窗切换按钮）。
+     * 但不再断言已删除的 mode toggle（pin/浮窗切换按钮也不存在）。
      */
     test.describe("PLAN-0626 M2 — context 面板的关闭语义", () => {
         test("opens pinned and Esc must not close a deliberate layout choice", async ({ page }) => {

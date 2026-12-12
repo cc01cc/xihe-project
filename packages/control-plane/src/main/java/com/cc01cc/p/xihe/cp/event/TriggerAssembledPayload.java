@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1912: the closed payload of the three assembled guard facts.
+ * The closed payload of the three assembled guard facts.
  *
  * <p>The advisors read exactly these fields, so the producer and the advisor cannot drift: the
  * constants below are the one spelling, and {@link TriggerEventValidation} refuses an event whose

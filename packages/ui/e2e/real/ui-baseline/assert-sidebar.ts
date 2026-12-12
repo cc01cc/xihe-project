@@ -13,14 +13,14 @@ import { readNewChatAnchor, readSessionsCount } from "./sidebar-reader";
 
 export async function runSidebarAssertions(ctx: BaselineViewportContext): Promise<void> {
     const { page, layout, tag, testInfo } = ctx;
-    // ⑥ 左栏（task-102 二轮）：E1/E1a 命中区、E1' 三常驻动作、E2' new-chat 位置、E3 组头「+」、
+    // ⑥ 左栏：E1/E1a 命中区、E1' 三常驻动作、E2' new-chat 位置、E3 组头「+」、
     //    E4① 会话区头、E4② 会话/工作区次级动作常驻入口。
-    //    F-6：旧「新建会话与搜索框纵向不重叠」立论已撤（D-1236/task-373 起该键就是两项菜单触发器），删除。
-    //    可见性一律用 count/isVisible 判（F-7：不按 rect 猜）。
+    //    「新建会话与搜索框纵向不重叠」不成立（该键是两项菜单触发器）。
+    //    可见性一律用 count/isVisible 判（不按 rect 猜）。
     const { newChat } = layout.sidebar;
     // 让位态判据：侧栏盒宽 < 100 ⇒ rail 形态（展开态 336.39，让位态 57.03，见 NAV_YIELD_MAX_PX）。
     const navYielded = (layout.sidebarBox?.w ?? 0) < NAV_YIELD_MAX_PX;
-    // task-1023（取代 task-149 的两步入口）：sidebar-new-workspace 是**一步直达**的常驻动作
+    // sidebar-new-workspace 是**一步直达**的常驻动作
     // （点它直接开创建弹窗）；导入源改由紧邻的 sidebar-workspace-actions chevron 菜单承载。
     // 旧菜单项 sidebar-add-workspace 不得复活。菜单项未展开时不在 DOM ⇒ 展开 → 量 → 关闭。
     const trigger = page.locator('[data-testid="sidebar-new-workspace"]');
@@ -34,7 +34,7 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
     const triggerBox = triggerCount > 0 ? await trigger.first().boundingBox() : null;
     expect.soft(newChat, `${tag} ⑥未找到 [data-testid=sidebar-new-chat]`).not.toBeNull();
 
-    // task-1023：一步直达后不再有「添加 Workspace」菜单行。
+    // 一步直达后不再有「添加 Workspace」菜单行。
     expect
         .soft(
             await page.locator('[data-testid="sidebar-add-workspace"]').count(),
@@ -101,21 +101,19 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
             .toBe(0);
     }
 
-    // ── ⑥ 判定表（task-149，Lead 2026-11-20 裁定；类别 → 阈值 → 为什么）────────────────────────
+    // ── ⑥ 判定表（类别 → 阈值 → 为什么）────────────────────────────────────────────────────────
     // 类别              | 例子                                            | 阈值
     // 常驻动作（chrome） | sidebar-new-chat / sidebar-new-workspace        | ≥28×28（E1a）；
-    //                   |                                                 | 区头动作簇 ≥32×32（E1，D-1907 C）
+    //                   |                                                 | 区头动作簇 ≥32×32（E1）
     // 浮层菜单行         | sidebar-import-source                           | 可见 + 可用 + 高 ≥20px + 宽 ≥120px
-    //
     // 为什么按类分开：28/32 是**常驻 chrome 的可点面积门**，防的是「图标退化成点不到」；下拉菜单行不是
     // 常驻动作，套同一阈值测的是另一件事（触摸目标尺寸），而本项目没有该 D 级口径 —— 菜单行 =
     // DropdownMenuContent（Sidebar.vue:283，class="w-56"）里的 DropdownMenuItem，shadcn/reka 默认
     // 行高 ~28px，真机实测 27.7px 属 border-box 级差。20px = 鼠标可稳定命中下限，120px 防窄条。
     // 菜单项在菜单未展开时不在 DOM（见上方展开/关闭流程），这里量的都是「真展开后」的盒子。
     // 让位态（navYielded，1440 档的既定形态）：面板被夹到 rail 宽、内容被裁掉，但**没有被销毁**，
-    // 加宽窗口即原样恢复（S5-W2 渲染层让位，不改存储的 open）。
-    //
-    // 这里钉的是「让位 ≠ 用户折叠」这条设计规则（Sidebar.vue:73-75 / PLAN-0762 T2.1）：
+    // 加宽窗口即原样恢复（渲染层让位，不改存储的 open）。
+    // 这里钉的是「让位 ≠ 用户折叠」这条设计规则（Sidebar.vue:73-75）：
     // 让位态**不渲染** `sidebar-collapsed-strip`（那条只在用户手动折叠后出现，由 ⑥E2 判），
     // 但 `sidebar-panel` 必须仍在 DOM 里 —— 少了它，加宽窗口就恢复不回来。
     // 面板内动作（E1a / E1' / E3 / E4② / E2'）在让位态**没有对象可量**，见 NAV_YIELD_MAX_PX。
@@ -142,9 +140,9 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
                 .toBeGreaterThanOrEqual(HIT_MIN_PX);
         }
         // E1（浮层菜单行口径，见判定表）：可见 + 可用 + 高 ≥20 + 宽 ≥120 —— **不再套** 28/32。
-        // 这三项原来套的是常驻动作的 28/32，且因旧写法取不到元素而**从未真正执行**（空覆盖）；task-149
-        // 修好展开流程后它们首次执行，暴露的是「27.7px < 28」这种跨类误判，故按 Lead 裁定改成按类判定。
-        // task-1023：新建工作区已是一步直达的常驻动作（上面按 32×32 量），浮层只剩导入源。
+        // 这三项不套常驻动作的 28/32：旧写法取不到元素，等于**空覆盖**；
+        // 修好展开流程后首次执行，暴露的是「27.7px < 28」这种跨类误判，故按类判定。
+        // 新建工作区已是一步直达的常驻动作（上面按 32×32 量），浮层只剩导入源。
         const menuRows = [
             {
                 testId: "sidebar-import-source",
@@ -177,11 +175,10 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
         }
 
         // E2'：新建会话必须在首个会话行之上（Sidebar.vue:373-413 现状仍在搜索行 ⇒ 改前必红）
-        //      task-9 注释漂移修正：旧注 :279-337 已是失效行号。
-        //      task-13（DSD-1466）：判据/采样口径加固，红值来源与取样口径见 readNewChatAnchor 注释。
+        //      判据/采样口径加固，红值来源与取样口径见 readNewChatAnchor 注释。
         //      A 判据（底边 − 顶边 ≤ 0）**不得单独使用** —— 只挪数字就能骗过它；必须与
         //      B（new-chat 底边 ≤ 列表容器顶边）和 C（首行落在容器可视区内）在同一帧、同一
-        //      scrollTop 状态下同时成立。task-120 F-8 的「0 条会话时 boundingBox 无限等待」
+        //      scrollTop 状态下同时成立。「0 条会话时 boundingBox 无限等待」
         //      由 querySelector 返回 null 天然规避（不再需要先 count）。
         const anchor = await readNewChatAnchor(page);
         testInfo.annotations.push({
@@ -247,7 +244,7 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
         }
 
         // E3 / E4① / E4②：常驻可见性用 count + isVisible 判据
-        // task-158：`sidebar-group-add` 在 packages/ui/src 全仓 0 命中（git log -S 只命中 spec 提交
+        // `sidebar-group-add` 在 packages/ui/src 全仓 0 命中（git log -S 只命中 spec 提交
         // 153e83cdf）⇒ 旧写法是**空覆盖**：产品把「组头新建会话」实现在工作区分组
         // （WorkspaceSessionGroups.vue:484 `sidebar-workspace-group-new-<wsid>`，min-h-7 min-w-7 常驻）
         // 与独立会话区（:403 `sidebar-standalone-group-new`）上。判据仍是不 hover 也可见，未放宽。
@@ -271,7 +268,7 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
                 `${tag} ⑥E4① 会话区头计数 ${sessionsHeaderCount}（实测 ${sessionsHeaderCount}，阈值 =1 归属卡 task-73 E4①）`,
             )
             .toBe(1);
-        // ⑥E4① 读数一致性（task-52 / DSD-1464 口径①）：区头计数 = 列表**实际渲染**的会话行数，
+        // ⑥E4① 读数一致性（口径①）：区头计数 = 列表**实际渲染**的会话行数，
         // 空态 0。上面那条只判「区头存在且唯一」，判不出「数字是不是真的」—— 数字写死 0 或
         // 只数当前工作区都能过。取样口径同 readNewChatAnchor（同帧、scrollTop 归零）。
         const counts = await readSessionsCount(page);
@@ -310,7 +307,7 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
                 `${tag} ⑥E4① 取不到 [data-testid="sidebar-workspace-groups"] 容器 ⇒ 行数读 0 不可信（归属卡 task-52 / DSD-1464 口径①）`,
             )
             .toBe(true);
-        // task-158：同一处空覆盖 —— 会话行「⋯」的真键是 SessionItem.vue:174 `session-item-more`
+        // 同一处空覆盖 —— 会话行「⋯」的真键是 SessionItem.vue:174 `session-item-more`
         // （h-7 w-7，opacity-70 常驻，hover 才 100），`sidebar-session-more` 产品从未有过。
         const sessionMoreVisible = await page
             .locator('[data-testid="session-item-more"]')
@@ -338,7 +335,7 @@ export async function runSidebarAssertions(ctx: BaselineViewportContext): Promis
             .toBe(true);
 
         // E1'：常驻动作（add-workspace / session-search）默认可见。
-        // task-150（`DSD-1515`）：左栏「工作区设置/成员」第二入口已删除（「不再渲染」由单测
+        // 左栏「工作区设置/成员」第二入口已删除（「不再渲染」由单测
         // `Sidebar.spec.ts` 的负向用例守住，e2e 侧不留该入口的 testid 字面）⇒ 设置/成员改由
         // 工作区页导航承载，可达性在同屏路由块里验（`workspace-nav-settings` / `-members`）。
         const sessionSearchVisible = await page

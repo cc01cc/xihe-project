@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0771 M3 / task-173 (contract {@code 37e7ddd8}, D-932 contract-first, D-1009): the five
+ * The five
  * instance credential endpoints over real HTTP.
  *
  * <p>Every endpoint carries at least one <b>negative</b> case, and each assertion pins the exact

@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** PLAN-0408 T2.2/T2.3 real HTTP projection and user-boundary coverage. */
+/** Real HTTP projection and user-boundary coverage. */
 class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest {
 
     @Autowired private UserRepository users;
@@ -165,9 +165,9 @@ class SessionDerivedStateIntegrationTest extends AbstractReusableIntegrationTest
         ResponseEntity<Map> unauthenticated = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + parent.getId() + "/derived-state",
                 HttpMethod.GET, new HttpEntity<>(new HttpHeaders()), Map.class);
-        // PLAN-0610 W3-2b removed the {@code role} claim from access tokens (a signed role string is
-        // a second vocabulary that can go stale), so the old "a SERVICE claim is forbidden" probe no
-        // longer exists: the argument is ignored and this is an ordinary owner token.
+        // Access tokens carry no {@code role} claim (a signed role string is
+        // a second vocabulary that can go stale), so there is no "a SERVICE claim is forbidden" probe:
+        // the argument is ignored and this is an ordinary owner token.
         String legacyClaimToken = jwtTokenProvider.createAccessToken(owner.getId().toString(),
                 owner.getEmail(), "SERVICE", workspace.getId().toString(), 0);
         ResponseEntity<Map> noRoleClaim = restClient.exchange(

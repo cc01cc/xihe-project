@@ -18,13 +18,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1912: the read and revert face of applied guard-surface narrowings.
+ * The read and revert face of applied guard-surface narrowings.
  *
  * <p>Read routes are workspace-scoped (the same {@code requireAccessibleWorkspace} rule every
  * other workspace read uses). Revert is an explicit product action with the same workspace access
- * gate; the durable audit row records the actor and the reason. This route is deliberately added
- * to {@code RouteContractParityTest.KNOWN_GAPS} until {@code task-2009} merges it into the
- * OpenAPI contract — the same pattern the other new routes in this MVP use.</p>
+ * gate; the durable audit row records the actor and the reason. The route is listed in
+ * {@code RouteContractParityTest.KNOWN_GAPS} until it is merged into the
+ * OpenAPI contract, the same pattern as every other route added in this release.</p>
  */
 @RestController
 public class GuardSurfaceApplyController {

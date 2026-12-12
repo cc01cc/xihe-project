@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-125 / DSD-1497 mechanism ①: {@code POST /api/v1/authorization/explain} against a real
+ * {@code POST /api/v1/authorization/explain} against a real
  * Tomcat, a real tenant guard and a real grant table.
  *
  * <p>The six faces that this class pins:</p>
@@ -105,7 +105,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertEquals(1, matched.size(), response.getBody());
         assertEquals(grantId.toString(), matched.get(0).path("grantId").asText(),
                 "the referenced row must be the caller's own grant: " + response.getBody());
-        // task-933 / R39: the row that authorized is an IMPORT (`assigned`), not a live preset
+        // The row that authorized is an IMPORT (`assigned`), not a live preset
         // axis, and it cites no template (the helper row has no origin) — the explanation can
         // never say "the preset authorized this".
         assertEquals(GrantSources.ASSIGNED, matched.get(0).path("grantSource").asText(),
@@ -118,12 +118,12 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-933 ④ (the explain must not lie about the preset): an {@code assigned} row imported
+     * The explain must not lie about the preset: an {@code assigned} row imported
      * from a template cites that template as PROVENANCE, while the authority stays with the row.
      *
      * <p>The template id here is a random UUID with no {@code grant_presets} row behind it —
-     * exactly the orphan case the V186 column deliberately leaves unchecked. If a preset row
-     * were required for the decision, this request would deny; it does not, so citing the
+     * exactly the orphan case the origin column deliberately leaves unchecked. If a preset row
+     * mattered for the decision, this request would deny; it does not, so citing the
      * template provably cannot mean the template authorized anything.</p>
      */
     @Test
@@ -157,7 +157,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
 
         // The USER role that every registration materializes carries read/write/delete/exec/network at
         // "*" (V87__dynamic_access_roles.sql:170-176); MANAGE_ROLES is SUPER_ADMIN/ADMIN only
-        // (V87:150-151), so this caller has levels and still nothing that matches.
+        // (the seed migration), so this caller has levels and still nothing that matches.
         ResponseEntity<String> response = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_MANAGE_ROLES), null);
 
@@ -281,7 +281,7 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         return grantInstanceAtom(subjectId, actionClass, null);
     }
 
-    /** task-933: {@code assigned} rows carry an optional template provenance (never a filter). */
+    /** {@code assigned} rows carry an optional template provenance (never a filter). */
     private UUID grantInstanceAtom(UUID subjectId, String actionClass, UUID originPresetId) {
         ArrayNode permissions = objectMapper.createArrayNode();
         ObjectNode atom = objectMapper.createObjectNode();

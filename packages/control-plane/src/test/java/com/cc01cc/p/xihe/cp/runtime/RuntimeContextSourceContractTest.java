@@ -24,11 +24,11 @@ import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0382 T3.2: {@link RuntimeContextSourceClient} wire contract against a
+ * * {@link RuntimeContextSourceClient} wire contract against a
  * real HTTP server (WireMock, no Spring context).
  *
  * <p>Freezes spec §3's wire→status mapping (found/not-found/error three-state,
- * 4xx→failed, transport/5xx→unavailable) and T1.4's bounded retry rule (ONE
+ * * 4xx→failed, transport/5xx→unavailable) and the bounded retry rule (ONE
  * immediate retry, transport + 5xx only, 4xx never retried).
  */
 class RuntimeContextSourceContractTest {

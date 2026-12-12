@@ -8,8 +8,8 @@ import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService;
 import java.util.UUID;
 
 /**
- * PLAN-0767 M1-3: the single fixture identity for tests that used to compare against the removed
- * {@code ProviderConnection.INSTANCE_OWNER_ID} sentinel. The id is a fixed UUID so instance-scope
+ * The single fixture identity for tests that compare against a named instance owner instead of the
+ * per-connection sentinel. The id is a fixed UUID so instance-scope
  * fixtures keep a stable owner; the mock reproduces the real dash-insensitive comparison.
  */
 public final class TestInstanceIdentity {

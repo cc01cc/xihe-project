@@ -6,7 +6,7 @@ import net.logstash.logback.encoder.LogstashEncoder;
 import java.nio.charset.StandardCharsets;
 
 /**
- * LogstashEncoder that redacts secrets from the serialized JSON output (PLAN-196 M1).
+ * LogstashEncoder that redacts secrets from the serialized JSON output.
  */
 public class RedactingLogstashEncoder extends LogstashEncoder {
 

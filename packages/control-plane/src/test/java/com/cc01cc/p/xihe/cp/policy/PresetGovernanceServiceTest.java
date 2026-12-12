@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-996: the compare classifier is the read-side projection of the reconciliation kernel.
+ * The compare classifier is the read-side projection of the reconciliation kernel.
  *
  * <p>Every case below is stated in the kernel's own vocabulary — {@code (scope, atom,
  * originPresetId)} rows, {@code source='assigned'}, NULL origin = local work — so a regression in
@@ -103,7 +103,7 @@ class PresetGovernanceServiceTest {
 
     @Test
     void theSameAtomUnderTwoGroupsIsTwoRowsAndOnlyTheMissingGroupIsReported() {
-        // V186 keys uq_grants_role_atom on (subject, scope, atom, origin_preset_id): the second
+        // uq_grants_role_atom keys on (subject, scope, atom, origin_preset_id): the second
         // group is a DISTINCT row, not a duplicate — so group B is missing while group A is fine.
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 desired(Map.of(read(), Set.of(PRESET_A, PRESET_B)));

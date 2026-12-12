@@ -1,26 +1,21 @@
-// task-76: receipt "readout field" gate -- positive/negative cases + real-tree scan.
-//
-// Background (reported by task-74): e2e/mock/task43-rsi-observation.spec.ts emitted an evidence
-// object carrying 'checks.pageFailures: 0' -- a hardcoded literal. The spec signature never
-// destructured the pageFailures fixture, so that field is the ONLY occurrence in the whole file:
-// it claims "this gate ran, and it was clean", while it is always 0.
-//
+// receipt "readout field" gate -- positive/negative cases + real-tree scan.
+// Background: a mock spec emitted an evidence object carrying 'checks.pageFailures: 0' -- a
+// hardcoded literal. The spec signature never destructured the pageFailures fixture, so that
+// field is the ONLY occurrence in the whole file: it claims "this gate ran, and it was clean",
+// while it is always 0.
 // The real gate is fine (mock-test.ts auto fixture teardown -> expectNoPageFailures). What lies
-// is only this receipt cell. This checker is the instrument for that class (a sibling of D-1760
-// "observed != judged": claim = readout but written as a constant).
-//
+// is only this receipt cell. This checker is the instrument for that class ("observed != judged":
+// claim = readout but written as a constant).
 // Why node:test and not vitest: the criterion module lives under e2e/, while vitest include only
 // covers src/** (vite.config.ts:162). Pure-code tests under e2e/ go to
 // e2e/fixtures/__tests__/*.test.mjs (pnpm run test:e2e:fixtures, wired into mise validate).
-//
-// The criterion is not "the scanner runs" but both sides pinned (D-1760):
+// The criterion is not "the scanner runs" but both sides pinned:
 //   (1) real tree: zero hits (fix landed, no residue);
-//   (2) put the task-43 literal back into a sample -> must go red, otherwise this instrument
+//   (2) put the hardcoded literal back into a sample -> must go red, otherwise this instrument
 //       cannot detect the very bug it was built for;
 //   (3) five legitimate writing styles must stay at zero hits (stub response bodies / criterion
 //       inputs / assertion expectation objects / accumulators / prose fields) -- a criterion that
 //       misfires is worse than no criterion (same lesson as check-orphan-snapshots.mjs).
-//
 // Run: pnpm run test:e2e:fixtures
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -48,7 +43,7 @@ function collectSources(dir) {
     return out;
 }
 
-// -- (2) positive: the task-43 shape must go red ------------------------------------------------
+// -- (2) positive: a hardcoded readout literal must go red ---------------------------------------
 test("positive: 'checks.pageFailures: 0' inside an emitted evidence object is a hit", () => {
     const source = [
         "test('x', async ({ page }, testInfo) => {",
@@ -87,7 +82,7 @@ test("positive: a writeFileSync report is in scope too (not only testInfo.attach
     );
 });
 
-// Two blind spots found BY MUTATION while building this gate (task-76) -- both were real green
+// Two blind spots found BY MUTATION while building this gate -- both were real green
 // readings on a tree carrying the bug, so they are pinned as positive cases now:
 // (a) a trailing comment after the literal ("pageFailures: 0, // explains why") defeated the
 //     literal test; (b) a shorthand property ("{ ..., checks, ... }") hid the whole nested object.

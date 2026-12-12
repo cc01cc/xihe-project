@@ -1,4 +1,4 @@
-// Shared helpers for journey-* Host specs (PLAN-294 ②3 extraction).
+// Shared helpers for journey-* Host specs.
 // The journey specs previously duplicated registration, page seeding, chat
 // send, and terminal-state polling; this module is their single source.
 import { execSync, spawn } from "node:child_process";
@@ -78,7 +78,7 @@ export async function registerJourneyUser(
         reg.status(),
     );
     const auth = (await reg.json()) as { accessToken: string; workspaceId: string | null };
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly so the
+    // Registration does not create a workspace — create one explicitly so the
     // journey fixtures keep a real workspace id (the Docker workspace backend is frozen, so this
     // must be a direct_attach workspace; see helpers/workspace.ts).
     const workspaceId = await ensureWorkspace(request, auth.accessToken);
@@ -93,7 +93,7 @@ export async function registerJourneyUser(
 }
 
 /**
- * PLAN-0688 T2.2 (task-238): the host lane imports an **instance-level** fake LLM profile
+ * The host lane imports an **instance-level** fake LLM profile
  * `{providerId:'openai', connectionKey:'default', model:'fake-openai'}`. Strict resolution
  * (`ConfigService.resolveLlmProfile`, decision #4) looks the connection up in the *profile's*
  * layer — for an instance profile that means **the consuming user's own USER-scoped**
@@ -173,7 +173,7 @@ export async function ensureUserDefaultConnection(
         ).toBe("READY");
     }
 
-    // task-238 (root cause of the blocking modal): the workspace UI shows the PLAN-0555
+    // Root cause of the blocking modal: the workspace UI shows the
     // model-binding guide whenever the *user* has no explicit default model binding, even though
     // an instance-scope profile exists. Write the user-scope profile pointing at this connection so
     // the guide never opens (that is the root cause fix; a spec-side "close the dialog" fallback is
@@ -216,12 +216,12 @@ export async function getRootBranchId(
     return root.branchId;
 }
 
-// ── PLAN-0369: Agent workspace binding ──────────────────────────────────────
+// ── Agent workspace binding ─────────────────────────────────────────────────
 // The Agent process owns exactly ONE MCP workspace context (`main.py`
 // `_get_mcp_tools`: a different workspace raises "MCP workspace context cannot
 // be reused across workspaces"). That is product design (LIF-2 single
 // binding) — switching workspaces requires restarting the Agent process, as
-// documented in A03-xihe/AGENTS.md. Specs that chat from a workspace page
+// documented in the project AGENTS.md. Specs that chat from a workspace page
 // call `ensureAgentWorkspaceBinding(<their workspace>)` before the first send
 // so a full @host run can move between spec-local workspaces.
 const AGENT_PORT = Number(process.env.XIHE_AGENT_PORT || "12632");
@@ -233,7 +233,7 @@ const HOST_ROOT = path.resolve(
 );
 const AGENT_DIR = path.resolve(process.cwd(), "../agent");
 const BINDING_STATE_FILE = path.join(HOST_ROOT, "agent-binding.json");
-// BL-143: agent rebind readiness budget. Measured spawn -> llmReady=ready is
+// Agent rebind readiness budget. Measured spawn -> llmReady=ready is
 // ~8.7s (6.8-8.9s across 8 rebind logs, 2026-10-29) plus the 0.5s poll grain, so
 // 30s keeps ~3x headroom. Terminal LLM states fail fast instead of burning the
 // budget: waiting 180s for a state that will never turn ready was the single
@@ -292,7 +292,7 @@ async function agentHealthOk(): Promise<{ ok: boolean; llmReady: string }> {
 }
 
 /**
- * PLAN-0525: assert the isolated Agent's own health endpoint reports
+ * Assert the isolated Agent's own health endpoint reports
  * `llmReady=ready`. Readiness is a per-layer fact: this checks the Agent
  * directly, not the CP cache and not any Provider Connection.
  */
@@ -420,7 +420,7 @@ export async function ensureAgentWorkspaceBinding(workspaceId: string): Promise<
         if (health.ok && health.llmReady === "ready") {
             const waitedMs = Date.now() - readyStartedAt;
             if (waitedMs > 3000) {
-                // PLAN-0586: expose the real agent-ready budget under batch load so the
+                // Expose the real agent-ready budget under batch load so the
                 // timeout can be tuned from measurements instead of guesses.
                 console.log(
                     `[journey] agent-ready waited ${waitedMs}ms (workspace ${workspaceId}, log ${logFile})`,
@@ -433,7 +433,7 @@ export async function ensureAgentWorkspaceBinding(workspaceId: string): Promise<
             return;
         }
         if (health.ok && TERMINAL_LLM_READY_STATES.has(health.llmReady)) {
-            // BL-143 fail-fast: a terminal LLM readiness state never turns ready
+            // Fail-fast: a terminal LLM readiness state never turns ready
             // by waiting. Surface the cause (provider connection / credential
             // resolution) immediately instead of burning the whole budget.
             throw new Error(
@@ -466,7 +466,7 @@ export function seedPage(page: Page, ctx: JourneyContext): void {
 }
 
 /**
- * BL-148: real-lane connection identity injected by `scripts/e2e-host.mjs` into
+ * Real-lane connection identity injected by `scripts/e2e-host.mjs` into
  * the node test process only. The key never reaches the browser context — every
  * credential-bearing request below runs through Playwright's APIRequestContext.
  */
@@ -503,7 +503,7 @@ type ConnectionView = {
 };
 
 /**
- * BL-148: the real lane starts no fake-LLM fixture, so the mock branch below
+ * The real lane starts no fake-LLM fixture, so the mock branch below
  * cannot bind a reachable endpoint. A real connection with manual model
  * discovery verifies READY without a network call
  * (ProviderConnectionService.verify: manual + manualModels → READY), and the
@@ -618,21 +618,21 @@ async function ensureRealChatBinding(
 }
 
 /**
- * PLAN-0439: chat admission requires an explicit Session binding — a visible
+ * Chat admission requires an explicit Session binding — a visible
  * READY chat connection at the pinned revision plus the template pin triple.
  * Specs written before the API-native runtime created raw Sessions, so the
  * send path binds the active session first. Idempotent: a bound session is
  * left untouched, and the fixture connection is created once per workspace.
  */
 export async function ensureChatBinding(page: Page, sessionId: string): Promise<void> {
-    // BL-148: real lane — no fake LLM fixture exists, so build the equivalent
+    // Real lane — no fake LLM fixture exists, so build the equivalent
     // real connection from the runner-provided identity (node-side only).
     const realLane = realLaneConnectionConfig();
     if (realLane) {
         await ensureRealChatBinding(page, sessionId, realLane);
         return;
     }
-    // PLAN-0439: bound sessions dispatch through the connection, so the
+    // Bound sessions dispatch through the connection, so the
     // fixture connection must point at a reachable OpenAI-compatible endpoint.
     // The host runner serves one for every mode (fake-llm fixture).
     const fakeLlmPort = process.env.XIHE_FAKE_LLM_PORT;
@@ -652,7 +652,7 @@ export async function ensureChatBinding(page: Page, sessionId: string): Promise<
             };
             const session = await (await fetch(`/api/v1/sessions/${sid}`, { headers })).json();
             if (session?.providerConnectionId) {
-                // PLAN-0525: a bound Session is only chat-ready when the connection
+                // A bound Session is only chat-ready when the connection
                 // body itself reports READY. An id, HTTP 200, or an earlier verify
                 // response is not readiness evidence (CP has no GET /{id}, so the
                 // status comes from the list view).
@@ -691,7 +691,7 @@ export async function ensureChatBinding(page: Page, sessionId: string): Promise<
                         providerId: "custom-openai-compatible",
                         apiTypeId: "openai-chat-completions",
                         apiTypeVersion: 1,
-                        // PLAN-0497 (2026-10-13): the fake LLM enforces its provider
+                        // The fake LLM enforces its provider
                         // key (`sk-fake-openai-key`, same source as the Agent env);
                         // any other value makes bound dispatch fail with
                         // LLM_CREDENTIALS_INVALID before the model call.
@@ -712,7 +712,7 @@ export async function ensureChatBinding(page: Page, sessionId: string): Promise<
                 );
                 if (!verified.ok) return `verify ${verified.status} ${await verified.text()}`;
                 connection = ((await verified.json()) as { connection: ConnectionView }).connection;
-                // PLAN-0525: verify returns HTTP 200 even for non-READY outcomes, so
+                // Verify returns HTTP 200 even for non-READY outcomes, so
                 // the body status is the only trustworthy gate before dispatch.
                 if (connection.status !== "READY") {
                     return `verify-not-ready:${String(connection.status)}`;
@@ -818,11 +818,11 @@ async function probeSendBlocked(send: Locator): Promise<boolean> {
  *  - 新建对话 switches sessions asynchronously and clears the input — retry
  *    the fill until the send button reflects the non-empty input;
  *  - a click before the SSE stream component hydrates returns null from
- *    sendMessage and never POSTs (PLAN-294 M1) — retry until there is
+ *    sendMessage and never POSTs — retry until there is
  *    **observable send evidence** (bubble count grew / bubble visible /
  *    input cleared), not just "the click did not throw";
- *  - a disabled or overlapped button makes `click` wait forever (PLAN-0660
- *    T5.23 run6/run7b: 900s test budget burnt) — probe clickability first,
+ *  - a disabled or overlapped button makes `click` wait forever
+ *    (900s test budget burnt) — probe clickability first,
  *    and cap the whole routine with a bounded budget.
  */
 export async function sendChat(page: Page, text: string): Promise<void> {
@@ -854,10 +854,9 @@ export async function sendChat(page: Page, text: string): Promise<void> {
         "sonner-toast detach",
     ).catch(() => {});
     const bubbles = page.locator('[data-slot="message"][data-align="end"]');
-    // PLAN-0660 T5.23（run6 / run7b 两次 900s 超时根因）：判据从「乐观气泡可见」升级为
-    // **可观测发送证据三选一** —— ① 消息条数严格增长 ② 新气泡真实可见 ③ 输入框文本已离开。
-    // run7b 实测：CP 侧 01:24:06 已 `event=run_question_asked`（消息确实发出、ask_user 真被调用），
-    // 但旧判据只认「新气泡可见」，于是又点了一次、卡在点不动的按钮上直到测试超时。
+    // 判据是 **可观测发送证据三选一** —— ① 消息条数严格增长 ② 新气泡真实可见 ③ 输入框文本已离开。
+    // 只认「新气泡可见」会在 CP 已 `event=run_question_asked`（消息确实发出、ask_user 真被调用）
+    // 但气泡没及时渲染时再点一次，卡在点不动的按钮上直到测试超时。
     // 同时整段加**总预算**：预算耗尽必须抛错，不允许「没抛异常就算过」。
     const baseline = await bubbles.count().catch(() => 0);
     const startedAt = Date.now();
@@ -951,7 +950,7 @@ export async function sendChat(page: Page, text: string): Promise<void> {
 }
 
 /**
- * Wait until the session's latest non-legacy operation reaches a terminal state.
+ * Wait until the session's latest operation reaches a terminal state.
  *
  * Wait for the newest ChatRun visible in the domain-owned audit projection.
  */

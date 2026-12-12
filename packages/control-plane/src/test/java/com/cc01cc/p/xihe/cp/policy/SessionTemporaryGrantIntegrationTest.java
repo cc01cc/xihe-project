@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-124 / DSD-1509 ② — session-scoped temporary capability tokens (the only explicit exception to
+ * Session-scoped temporary capability tokens (the only explicit exception to
  * "every level of the intersection must hold the atom").
  *
  * <p>Six acceptance readings, one test each:</p>
@@ -75,7 +75,7 @@ class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTe
     @Autowired
     private SessionTemporaryGrantStore temporaryGrantStore;
 
-    /** B 类夹具单一来源（BL-326）：生产注册路径就是 ensureUserDefault（本夹具需要人类持有 exec）。 */
+    /** B 类夹具单一来源：生产注册路径就是 ensureUserDefault（本夹具需要人类持有 exec）。 */
     @Autowired
     private GrantDefaultService grantDefaultService;
 
@@ -249,8 +249,8 @@ class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTe
         Session session = newFixture(atoms(ToolFaceRegistry.ACTION_READ));
 
         // Same creator, but the workspace role is downgraded to VIEWER: WS_VIEWER carries read plus
-        // USE_WORKSPACE_RUNTIME only. WS_EDITOR is NOT enough here — since task-108 / D-1908 rev3
-        // (V178) the editor seed also carries session:permission:configure ("give first, ask later"),
+        // USE_WORKSPACE_RUNTIME only. WS_EDITOR is NOT enough here — the editor seed also carries
+        // session:permission:configure ("give first, ask later"),
         // so downgrading to EDITOR would leave the gate satisfied and the assertion would pass for the
         // wrong reason.
         workspaceFixture.unbindWorkspaceRole(workspaceId, UUID.fromString(userId));

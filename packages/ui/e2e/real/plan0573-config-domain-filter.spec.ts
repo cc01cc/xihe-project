@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -7,7 +7,7 @@ import { ensureWorkspace } from "./helpers/workspace";
 import { generateE2EPassword } from "./helpers/password";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
-// PLAN-0573: the UI must not issue merged `GET /config/{domain}` requests for
+// The UI must not issue merged `GET /config/{domain}` requests for
 // domains CP rejects with 403 for non-admins (the strict console gate sees
 // every 403). Non-admin boots fetch the readable subset; admin behavior is
 // unchanged (full CONFIG_DOMAINS pull, instance tab renders `logging`).
@@ -82,7 +82,7 @@ test.describe.serial("@host PLAN-0573 config domain filter", () => {
             accessToken: string;
             workspaceId: string;
         };
-        // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+        // Registration does not create a workspace; create one explicitly.
         registered.workspaceId = await ensureWorkspace(request, registered.accessToken);
         // Register returns only tokens — hydrate the user object the SPA seeds
         // from /auth/me (role=USER drives the non-admin filter path).

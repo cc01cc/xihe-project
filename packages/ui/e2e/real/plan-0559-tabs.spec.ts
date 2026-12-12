@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { replaceWorkspaceRole } from "./helpers/user-grants";
@@ -25,12 +25,12 @@ async function register(request: APIRequestContext, label: string) {
 
 async function login(page: Page, email: string, password: string) {
     await page.goto("/login");
-    // 765281fb5（task-79 #5 预告）：产品 LoginView.vue:86 用 name="identifier"，name="email"
+    // 产品 LoginView.vue:86 用 name="identifier"，name="email"
     // 的 input 根本不存在 ⇒ page.fill 永远等到超时（B 类，与本 helper 同源同形态）。
     await page.fill('input[name="identifier"]', email);
     await page.fill('input[type="password"]', password);
     await page.click('button[type="submit"]');
-    // 登录/进站落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+    // 登录/进站落模块入口 /workbench：/workspace 已是 redirect 入口
     // （router/index.ts:94、:613）。同形修复 477e138f2 / 765281fb5 均有真栈运行证据；
     // 本处为档2：静态同源可判、本卡无栈窗口未实跑，不声称已修绿（T-2318 分类表 §3）。
     await page.waitForURL(/\/workbench/, { timeout: LONG_TIMEOUT_MS });
@@ -66,7 +66,7 @@ test.describe("@host PLAN-0559 workspace tabs", () => {
         const other = await register(request, "other");
         const workspaceA = await ensureWorkspace(request, owner.body.accessToken);
 
-        // PLAN-0618：`POST /workspaces` 的 storageMode 是必填无默认值，裸 `{ name }`
+        // `POST /workspaces` 的 storageMode 是必填无默认值，裸 `{ name }`
         // 会被 CP 以 400 INVALID_REQUEST 拒绝。这里要的是同用户第二个工作区，
         // 直接用 helper 的 direct_attach 三件套（storageMode + hostPath + executionMode）。
         const workspaceB = await createDirectAttachWorkspace(request, owner.body.accessToken);
@@ -175,7 +175,7 @@ test.describe("@host PLAN-0559 workspace tabs", () => {
         const workspaceId = await ensureWorkspace(request, owner.body.accessToken);
 
         const grant = (userId: string, role: "VIEWER" | "EDITOR") => {
-            // PLAN-0610 W4b: `workspace_users` is gone (V89); memberships are role bindings,
+            // `workspace_users` is gone; memberships are role bindings,
             // so the fixture writes a WS_* binding and re-materializes the workspace scope.
             replaceWorkspaceRole(userId, workspaceId, `WS_${role}`);
         };

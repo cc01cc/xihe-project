@@ -30,20 +30,20 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0465 T1.2：Workspace Job durable 状态机（存储迁到 `workspace_jobs`，
- * PLAN-0462 decision #5/#7）。
+ * Workspace Job durable 状态机（存储为 `workspace_jobs`）。
+ *
  *
  * <p>与 append-only 的操作记录扩展不同，job 状态是**可变事实**：同一 job 行按
  * 「状态机前进」规则 upsert（running → 终态一次性，终态不可回退/异终态覆盖），
  * 并发写者之间用行锁串行化，撞唯一索引后重试一次。状态每次前进都同步 `status`
- * 查询列与 {@code workspace_job_history}（decision #8）。</p>
+ * 查询列与 {@code workspace_job_history}。</p>
  *
- * <p>All reads and writes use the canonical `workspace_jobs.id` or `tool_call_id`;
- * no operation-record or extension fallback remains.</p>
+ * <p>All reads and writes use the canonical `workspace_jobs.id` or `tool_call_id`; there is
+ * no operation-record or extension fallback.</p>
  *
- * <p>字段与状态机冻结口径见
- * {@code plans/PLAN-0344-XH-durable-job-continuation/evidence/job-freeze.md}；
- * 30 天扫描窗取舍见 {@code plans/PLAN-0465-xh-workspace-job-store/evidence/m0-baseline.md}。</p>
+ * <p>字段与状态机口径以 job 存储契约为准；
+ * 30 天扫描窗是有意的保留取舍，不承诺全量回溯。</p>
+ *
  */
 @Service
 public class JobStateService {
@@ -60,15 +60,15 @@ public class JobStateService {
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_RUNNING = "running";
     /**
-     * PLAN-0390 决策 #10：新增 `interrupted` 终态用于 Runtime 重启/启动未确认收口；
-     * Docker 既有 `succeeded/timeout/orphaned` 词汇本批不改名（归一化归 0392–0395）。
+     * 新增 `interrupted` 终态用于 Runtime 重启/启动未确认收口；
+     * `succeeded/timeout/orphaned` 词汇保持不变（归一化另行处理）。
      */
     public static final String STATUS_INTERRUPTED = "interrupted";
     private static final Set<String> ACTIVE = Set.of(STATUS_PENDING, STATUS_RUNNING);
     private static final Set<String> TERMINAL =
             Set.of("succeeded", "cancelled", "timeout", "orphaned", STATUS_INTERRUPTED);
 
-    /** `cancelReason` 冻结词汇（spec/execution-job-contract.md §Scope 收口）。 */
+    /** `cancelReason` 冻结词汇（执行契约的 scope 收口一节）。 */
     public static final String REASON_USER_CANCEL = "user_cancel";
     public static final String REASON_SCOPE_RUN_END = "scope_run_end";
     public static final String REASON_SCOPE_SESSION_STOP = "scope_session_stop";
@@ -354,7 +354,7 @@ public class JobStateService {
     }
 
     /**
-     * PLAN-0465 T1.1：创建 domain Job 行 + 初始 state + history {@code start}。
+     * 创建 domain Job 行 + 初始 state + history {@code start}。
      * 无事务注解——由 {@code WorkspaceJobStartService} 的 REQUIRES_NEW 事务调用。
      */
     public WorkspaceJob createJob(WorkspaceJob row, Map<String, Object> initialState) {
@@ -575,10 +575,10 @@ public class JobStateService {
     /**
      * Returns whether a durable background job still owns this Workspace.
      *
-     * <p>PLAN-0465 30 天窗重审：extension 时代靠 created_at 窗口兜住无索引的
-     * payload 扫描；迁到 `workspace_jobs` 后 `(workspace_id, …)` 为索引等值探针，
-     * **窗口取消**——超过 30 天仍 active 的 Job 重新计入删除/切换保护
-     * （数据完整性缺口关闭，取舍记录见 evidence/m0-baseline.md）。</p>
+     * <p>`(workspace_id, …)` 是索引等值探针，所以这里不设 created_at 窗口：
+     * 超过 30 天仍 active 的 Job 同样计入删除/切换保护，
+     * 数据完整性优先于扫描成本。</p>
+     *
      */
     @Transactional(readOnly = true)
     public boolean hasRunningForWorkspace(String workspaceId) {
@@ -589,7 +589,7 @@ public class JobStateService {
         return id != null && jobs.existsByWorkspaceIdAndStatusIn(id, ACTIVE);
     }
 
-    /** PLAN-0391: non-terminal Job count for one workspace (explains 409 WORKSPACE_BUSY). */
+    /** 单个 workspace 的 non-terminal Job 计数（409 WORKSPACE_BUSY 的判据）。 */
     @Transactional(readOnly = true)
     public int activeJobCount(String workspaceId) {
         UUID id = parseUuid(workspaceId);
@@ -758,9 +758,9 @@ public class JobStateService {
         return marked;
     }
 
-    // ── Wire 投影 / 幂等 / Message jobSummary（PLAN-0465） ──────────────────
+    // ── Wire 投影 / 幂等 / Message jobSummary ──────────────────
 
-    /** Workspace Job list（新表，按创建时间倒序）。 */
+    /** Workspace Job list（按创建时间倒序）。 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listView(String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -786,7 +786,7 @@ public class JobStateService {
     }
 
     /**
-     * PLAN-0465 decision #7 wire：`jobId` = domain 身份（新表 id），
+     * `jobId` = domain 身份（`workspace_jobs.id`），
      * `runtimeJobId` = Runtime backend handle（原 wire `jobId` 的值，供输出目录
      * 操作/诊断使用）。
      */
@@ -840,7 +840,7 @@ public class JobStateService {
         return jobs.findByUserIdAndSessionIdAndIdempotencyKey(user, session, idempotencyKey);
     }
 
-    /** PLAN-0465 T2.2：Message jobSummary 源（run → domain 行，按创建时间升序）。 */
+    /** Message jobSummary 源（run → domain 行，按创建时间升序）。 */
     @Transactional(readOnly = true)
     public List<WorkspaceJob> listByRun(String runId) {
         if (runId == null || runId.isBlank()) {
@@ -979,7 +979,7 @@ public class JobStateService {
         return TERMINAL.contains(Objects.toString(status, ""));
     }
 
-    /** PLAN-0344 T1.4：messages DTO 回填 jobSummary 时的工具名过滤。 */
+    /** messages DTO 回填 jobSummary 时的工具名过滤。 */
     public static boolean isJobTool(String toolName) {
         return toolName != null && JOB_TOOLS.contains(toolName);
     }

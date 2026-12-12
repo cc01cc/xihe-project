@@ -4,13 +4,13 @@ import { WORKBENCH_PATH } from "../../lib/globalModules";
 import router from "../index";
 
 /**
- * task-1655：Workbench > Workspace 的机器判据。
+ * Workbench > Workspace 的机器判据。
  *
  * <p>正向钉住三条入口层级：`/workbench`（详情/选择器）→ `/workbench/:workspaceId`
  * （工作台页）→ `/workbench/:workspaceId/session/:sessionId`（会话页）。反向钉住旧
  * `/workspace/:workspaceId/**` 已从路由表删除，避免「URL 改了但旧路由还活着」的双活。</p>
  */
-describe("task-1655：Workbench > Workspace 路由层级", () => {
+describe("Workbench > Workspace 路由层级", () => {
     it("WORKBENCH_PATH 是 /workbench", () => {
         expect(WORKBENCH_PATH).toBe("/workbench");
     });

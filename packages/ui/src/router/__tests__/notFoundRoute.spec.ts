@@ -5,7 +5,7 @@ import { LAST_LOCATION_KEY } from "../../lib/lastLocation";
 import type * as apiModule from "../../composables/api";
 
 /**
- * D-02：未知路径必须是真 404，而不是 catch-all redirect 到 /workbench 后被
+ * 未知路径必须是真 404，而不是 catch-all redirect 到 /workbench 后被
  * last-location 恢复回上一会话。用真路由模块（守卫 + afterEach 都是真实现）。
  */
 const WS_LAST = "22222222-2222-4222-8222-222222222222";
@@ -72,7 +72,7 @@ beforeEach(async () => {
     localStorage.setItem("xihe-token", "token");
 });
 
-describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () => {
+describe("未知路由显示 NotFound，不静默恢复上一会话", () => {
     it("/definitely-not-a-route 落到 not-found，URL 不被改写，上一跳不恢复", async () => {
         seedLastLocation();
         const before = localStorage.getItem(LAST_LOCATION_KEY);
@@ -86,7 +86,7 @@ describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () 
         expect(localStorage.getItem(LAST_LOCATION_KEY), "404 不得覆盖上一跳").toBe(before);
     });
 
-    it("仍然保留显式 legacy 入口：/workspace 继续落到工作台", async () => {
+    it("显式入口：/workspace 继续落到工作台", async () => {
         await navigate("/workspace");
         expect(router.currentRoute.value.name).toBe("workbench-home");
         expect(window.location.pathname.startsWith("/workbench")).toBe(true);
@@ -98,7 +98,7 @@ describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () 
 });
 
 /**
- * task-2165 / WUI-002: "Messages" is a top-level, workspace-independent page.
+ * "Messages" is a top-level, workspace-independent page.
  *
  * <p>Two contracts meet here: the route is a direct child of the root router
  * (not under `/workbench/:workspaceId`), and its guard must not perform any
@@ -106,7 +106,7 @@ describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () 
  * exists but sits under a workspace shell can still be redirected to
  * `workbench-home` before the page ever mounts.</p>
  */
-describe("task-2165: /notifications stays a global page without workspace context", () => {
+describe("/notifications stays a global page without workspace context", () => {
     it("resolves to a real named route that is not nested under a workspace container", () => {
         const resolved = router.resolve("/notifications");
         expect(resolved.name).toBe("notifications");

@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0759 / BL-548 (D2): the stored server-level OAuth block is authoritative and
+ * * The stored server-level OAuth block is authoritative and
  * request parameters are optional overrides. Blank request fields must fall back to
  * the stored values; non-blank ones keep the caller's value.
  */

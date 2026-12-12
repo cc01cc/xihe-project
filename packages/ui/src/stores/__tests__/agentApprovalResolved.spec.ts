@@ -5,7 +5,7 @@ import type { ApprovalRequest } from "../../types";
 import { api, type ChatApprovalDecisionResponse } from "../../composables/api";
 
 /**
- * PLAN-0676 T3（BL-333）：`approval_decided` 的存储侧语义。
+ * `approval_decided` 的存储侧语义。
  *
  * 三条性质：①命中待办卡 ⇒ 撤卡；②重复/乱序广播 ⇒ 幂等（返回 false，不改状态）；
  * ③撤掉的卡不会被后到的 `approval_request` 重放复活（tombstone）。
@@ -102,7 +102,7 @@ describe("agent store · applyApprovalResolved", () => {
         expect(store.resolvedApprovals["req-3"]?.state).toBe("approved");
     });
 
-    it("keeps the card and the draft when the user had typed feedback (BL-344 class)", () => {
+    it("keeps the card and the draft when the user had typed feedback", () => {
         const store = useAgentStore();
         store.addApprovalRequest(pendingApproval("req-draft"));
         store.setApprovalDraft("req-draft", "这段复核意见不能丢");

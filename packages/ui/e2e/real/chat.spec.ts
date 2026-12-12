@@ -1,4 +1,4 @@
-// lane: 非 host —— 两条用例体内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip，host 车道 BL-421 fail-on-skip）；夹具重种已由 a4d30b0ca 真栈实测（all-profile external stack-2）。原 compose 车道已冻结（2026-10-07），现仅 profile=all 直跑可达（T-2318 分类表）。
+// lane: 非 host —— 两条用例体内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）；现仅 profile=all 直跑可达。
 import { randomUUID } from "node:crypto";
 import { agentName } from "./helpers/agent-name";
 import { generateE2EPassword } from "./helpers/password";
@@ -20,7 +20,7 @@ type ChatFixture = {
 };
 
 /**
- * Seed a `direct_attach` workspace (PLAN-0614: `POST /auth/register` no longer creates one).
+ * Seed a `direct_attach` workspace (`POST /auth/register` does not create one).
  *
  * Docker workspace backend is frozen (DEV-018), so this goes straight to `direct_attach` with a
  * real capability preflight — no `managed_import` probe, and no silent downgrade: when neither
@@ -37,10 +37,10 @@ async function seedWorkspace(request: APIRequestContext, authToken: string): Pro
     const first = Array.isArray(existing) ? existing[0]?.id : undefined;
     if (first) return first;
 
-    // task-49 的隔离根去重后只剩一处实现（task-71）。本文件原先自带一份手写拷贝：叶子名只由
+    // 隔离根只由共享 helper 实现。手写拷贝的问题是：叶子名只由
     // 「时间戳」拼成，而 Date.now() 在同一同步块内连续调用返回同一毫秒 ⇒ 两个 seed 出来的工作区
-    // 会**静默**共用同一个宿主目录；它还自己重算根目录、绕开 helper 的序号 + 随机 nonce，即 task-68
-    // 修掉的那条缺陷在这里原封不动（D-1722）。
+    // 会**静默**共用同一个宿主目录；它还自己重算根目录、绕开 helper 的序号 + 随机 nonce。
+    // 修掉的那条缺陷在这里原封不动。
     // 现在两条车道都走 isolatedWorkspaceHostPath()（有 RUN_ID 用 run-id、否则进程级隔离根），并由它
     // 打印实际使用的根与车道 —— 碰撞原本是静默的，不打印等于跑完没人知道文件写到了哪。
     const hostPath = isolatedWorkspaceHostPath();
@@ -78,11 +78,11 @@ async function seedWorkspace(request: APIRequestContext, authToken: string): Pro
 }
 
 /**
- * Seed the state the composer actually needs (task-49).
+ * Seed the state the composer actually needs .
  *
  * Baseline failure: `beforeAll` registered a brand-new account and stopped there. Registration
- * creates no workspace (PLAN-0614) and the workspace-first landing never auto-creates a Session
- * (PLAN-0328 M3 T3.7), so the page rendered `WorkspacePicker` ("你还没有工作区") where the
+ * creates no workspace  and the workspace-first landing never auto-creates a Session
+ * , so the page rendered `WorkspacePicker` ("你还没有工作区") where the
  * composer is not mounted at all — the asserted `textarea` could never appear.
  *
  * Registering a fresh identity per run is this spec's design, so the fixture keeps that and seeds
@@ -108,7 +108,7 @@ async function seedChatFixture(
         // D21: WORKSPACE-scope principal creation takes the workspace context via header.
         "X-Workspace-Id": workspaceId,
     };
-    // PLAN-0661: principal names are `^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$`;
+    // principal names are `^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$`;
     // agentName() is the e2e single implementation (a kebab-case name is 400 INVALID_NAME_FORMAT).
     const created = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
@@ -156,7 +156,7 @@ test.describe("Chat — Real Backend", () => {
         await page.addInitScript((t) => {
             localStorage.setItem("xihe-token", t);
         }, fixture.authToken);
-        // Workspace context is tab-scoped (sessionStorage `xihe-workspace`); this legacy
+        // Workspace context is tab-scoped (sessionStorage `xihe-workspace`); this
         // localStorage seed is migrated on boot. Without it `/workspace` renders the picker.
         await page.addInitScript(
             (ws) => localStorage.setItem("xihe-workspace", JSON.stringify(ws)),
@@ -166,7 +166,7 @@ test.describe("Chat — Real Backend", () => {
     });
 
     test("chat page renders with sidebar and input area", async ({ page }) => {
-        // task-49 acceptance ③: prove the composer is reached *inside the seeded workspace*,
+        // Acceptance: prove the composer is reached *inside the seeded workspace*,
         // not on some page state that merely happens to contain a textarea.
         await expect(
             page.getByTestId(`sidebar-workspace-group-${fixture.workspaceId}`),

@@ -4,7 +4,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * task-36 / RSI 缺口1 —— **task-945 按 task-939 的新 IA 重写**。
+ * RSI 缺口1 —— **按新 IA 重写**。
  *
  * 判据（三层，缺一层就是假绿）：
  *   ① 文件树经过 loading 物化后 treeitems>0；
@@ -50,12 +50,12 @@ test.describe("task-36 RSI read-state fix (mock lane)", () => {
             }),
         );
 
-        // The right dock is session-scoped since D-1978. Opening a panel from the
+        // The right dock is session-scoped. Opening a panel from the
         // workspace root (no session) is correctly a no-op, so enter through the
         // seeded session instead of expecting a workspace-level dock.
         await page.goto(`/workbench/${MOCK_WORKSPACE_ID}/session/session-1`);
 
-        // task-1719: the file tree is the right-dock `files` panel (D-1777/D-1778).
+        // The file tree is the right-dock `files` panel.
         // Wide-screen defaults already open it; `openDockPanel` stays idempotent and
         // falls back to the blank-tab picker when it is absent.
         await openDockPanel(page, "files");

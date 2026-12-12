@@ -1,16 +1,16 @@
 // timeout-exempt: 单页 1920 采样 + 3s 布局收敛窗口（face-overflow.ts，LONG_TIMEOUT_MS 预算）。
 /**
- * task-852（W2）：1920×1080「只断页面根会绿、容器轴判红」的入库反证。
+ * 1920×1080「只断页面根会绿、容器轴判红」的入库反证。
  *
- * 与 `task844-1366-face-overflow.spec.ts` 同手法，但钉在 1920：
+ * 与 1366 核心面溢出 spec 同手法，但钉在 1920：
  *   1. 注入前，页面根 + `main` 容器都必须绿（否则反证没有参照物）；
  *   2. 向 `main` 注入**流内** 6000px 探针后，`document.documentElement.scrollWidth`
  *      仍 `<= window.innerWidth`（页面根假绿），而 `main.scrollWidth > clientWidth + 1`
  *      （容器轴判红）；
- *   3. `assertFaceNoHorizontalOverflow()` 必须抛红，证明 task-852 的容器判据不是恒绿。
+ * 3. `assertFaceNoHorizontalOverflow()` 必须抛红，证明容器判据不是恒绿。
  *
  * 探针必须留在流内：绝对定位子元素只计入其包含块的滚动溢出，不会进入 `main` 自己的
- * `scrollWidth`（task-844 首版就是这么假绿的）。
+ * `scrollWidth`（首版就是这么假绿的）。
  */
 import { expect, test } from "./helpers/mock-test";
 import {

@@ -207,7 +207,7 @@ public class ToolFaceRegistry {
     // a role may be bound inside an org unit only when its atom set is a subset of these three
     // (ORG_LEADER is seeded exactly like that).
     // Scope class: **deliberately not decided here** — the three fall into the default (`both`) by
-    // not being listed in PermissionAtomCatalog.INSTANCE_ONLY_ATOMS, which is a state, not a ruling:
+    // not being listed in PermissionAtomCatalog.INSTANCE_ONLY_ATOMS, which is a state, not a verdict:
     // whether an org-unit grant is evaluated as a new scope family or projected onto an existing one
     // is still open, and `Atom.bindableIn` makes an `instance`-class atom unusable in any
     // non-instance scope.
@@ -243,7 +243,7 @@ public class ToolFaceRegistry {
             // The three read-only Git tools ride the same reasoning — they read a named target
             // (status / diff / log of the workspace's own user repository), so they take the
             // existing `read` atom and STRUCTURED shape instead of a new atom or `extraFaces`
-            // (spec/protocol/mcp.md §3.5).
+            // (see {@code spec/protocol/mcp.md}).
             "git_status", "git_diff", "git_log");
 
     private static final Set<String> WRITE_TOOLS = Set.of(

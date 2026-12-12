@@ -19,7 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 
 /**
- * PLAN-0349 decision #8: best-effort RFC 7009 token revocation.
+ * Best-effort RFC 7009 token revocation.
  *
  * <p>The credential row does not store a revocation endpoint, so the endpoint
  * is discovered per revoke from the token endpoint origin via RFC 8414

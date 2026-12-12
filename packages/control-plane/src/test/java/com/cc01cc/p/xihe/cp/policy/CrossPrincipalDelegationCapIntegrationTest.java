@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1865 (task-23): a cross-principal delegation chain must be admitted, and must still be
+ * A cross-principal delegation chain must be admitted, and must still be
  * ceilinged by every ancestor.
  *
  * <p>resolveAgent used to require the LEAF principal to equal every ancestor's, so the shape
@@ -125,7 +125,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
         addAgentGrant(p1, atoms(READ, WRITE));
         addAgentGrant(p2, atoms(READ, WRITE, NETWORK));
         addAgentGrant(p3, atoms(READ, WRITE, NETWORK, DELETE));
-        // task-1373: a Session no longer freezes a cap, so the ancestor ceiling is its PRIMARY's
+        // A Session does not freeze a cap, so the ancestor ceiling is its PRIMARY's
         // current Workspace binding. P1's binding is the narrow layer; P2/P3 stay wide.
         bindWorkspaceAgent(p1, atoms(READ, WRITE));
         bindWorkspaceAgent(p2, atoms(READ, WRITE, NETWORK));
@@ -175,7 +175,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
                         + "denials above are the ancestor cap deciding and not an under-provisioned leaf");
 
         // (4) The ceiling is re-read per decision instead of being cached at admission.
-        // task-1373: a Session has no cap snapshot; narrowing P1's live binding narrows its descendants.
+        // A Session has no cap snapshot; narrowing P1's live binding narrows its descendants.
         WorkspaceAgent narrowed = workspaceAgentRepository.findById(
                 new WorkspaceAgentId(p1, workspaceId)).orElseThrow();
         narrowed.setPermissionsSnapshot(atoms(READ));
@@ -248,7 +248,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * task-1373: a Session no longer freezes a cap column. Its authorization level is its default-TO
+     * A Session does not freeze a cap column. Its authorization level is its default-TO
      * participant's workspace binding cap — the same row every hop of the path is intersected with.
      */
     private List<String> snapshotAtoms(Session session) {

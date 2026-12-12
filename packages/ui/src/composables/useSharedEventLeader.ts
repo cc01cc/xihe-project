@@ -10,7 +10,7 @@ import {
 import { logger } from "@/lib/logger";
 
 /**
- * PLAN-0676 T1（BL-332）：同一 channelKey 的多标签页共享一条上游连接。
+ * 同一 channelKey 的多标签页共享一条上游连接。
  *
  * <p>选主优先 Web Locks；缺失时用 localStorage 心跳锁（TTL 5s、TTL/3 续期、抢占前抖动 + 二次比对 nonce）；
  * 两者都不可用才 degraded-local。`isConnected === true` 只能表示"leader 且上游 open"，或
@@ -444,7 +444,7 @@ export function useSharedEventLeader<T>(
             return;
         }
         if (message.type === "leader-released") {
-            // 干净关闭会立刻交还锁：follower 收到就抢，不必等 TTL 过期（T1.2「<1.5s 接管」）。
+            // 干净关闭会立刻交还锁：follower 收到就抢，不必等 TTL 过期（<1.5s 接管）。
             if (role.value === "follower" && storage) {
                 void acquireStorageLock();
             }

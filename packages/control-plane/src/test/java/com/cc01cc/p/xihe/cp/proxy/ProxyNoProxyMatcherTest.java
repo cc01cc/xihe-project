@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** D-2004 §2: noProxy matches only the forms it claims; an unrecognized entry never widens bypass. */
+/** noProxy matches only the forms it claims; an unrecognized entry never widens bypass. */
 class ProxyNoProxyMatcherTest {
 
     @Test

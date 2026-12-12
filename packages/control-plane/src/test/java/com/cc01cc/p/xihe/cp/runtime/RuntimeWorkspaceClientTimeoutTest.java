@@ -24,7 +24,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * CHN-5: CP → Runtime calls must fail fast when the Runtime accepts the TCP
+ * * CP → Runtime calls must fail fast when the Runtime accepts the TCP
  * connection but never responds. Without the bounded TestRestClient the request
  * thread would hang indefinitely; with the read timeout it surfaces through the
  * existing "unavailable" path.

@@ -31,16 +31,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0465 T1.2：start 编排在 `workspace_jobs` 域上的契约——
+ * start 编排在 `workspace_jobs` 域上的契约——
  * 幂等重读（V36 语义）→ 原子 domain row → 派发 → 失败收口。
  *
- * <p>PLAN-0470 #26：Workspace access/executionMode 由编排入口先行解析并作为参数
+ * <p>Workspace access/executionMode 由编排入口先行解析并作为参数
  * 传入；本单测直接传 executionMode，不再 mock WorkspaceService。</p>
  */
 class WorkspaceJobStartServiceTest {
 
     private static final String WORKSPACE_ID = "11111111-1111-1111-1111-111111111111";
-    /** 0465：domain 行 user_id 为 UUID 列，userId 必须是合法 UUID。 */
+    /** domain 行 user_id 为 UUID 列，userId 必须是合法 UUID。 */
     private static final String USER_ID = "33333333-3333-3333-3333-333333333333";
 
     private JobStateService jobStateService;
@@ -104,7 +104,7 @@ class WorkspaceJobStartServiceTest {
         assertEquals("IDEMPOTENCY_KEY_REQUIRED", error.getCode());
     }
 
-    /** PLAN-0489 T1.3（0486 §4）：SOURCES 收编 'scheduled'，normalizeSource 不得再回落 ui。 */
+    /** SOURCES 收编 'scheduled'，normalizeSource 不得回落 ui。 */
     @Test
     void scheduledSourceIsAcceptedWithoutUiFallback() {
         when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any()))

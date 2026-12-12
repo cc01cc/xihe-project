@@ -43,10 +43,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0496 V1 (round-4): credential evaluation across the three snapshot layers —
+ * Credential evaluation across the three snapshot layers —
  * {@code {credential_use, credential:<id>}} must be rejected when any one of the
  * principal grant, the Workspace binding cap or the Session snapshot lacks the atom,
- * and pass when all three carry it. Spawn child caps come from the D-49 active-binding
+ * and pass when all three carry it. Spawn child caps come from the active-binding
  * gate ({@code resolveCapFor}), never from a now-dropped Session identity column.
  */
 class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationTest {
@@ -179,10 +179,10 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId,
                 objectMapper.createArrayNode());
 
-        // 2026-11-04 裁定（PLAN-0629「role 行是唯一权威源」）：求值只看 source='assigned' 的行；
+        // role 行是唯一权威源：求值只看 source='assigned' 的行；
         // creation 物化的 role 行（默认实例角色，一原子一行）才是权威源，所以把 credential 原子
-        // 合进 role 行，而不是已降级为 legacy-only 的 agent_default 行。
-        // 2026-11-04 裁定：creation 不再写 legacy 快照行；把 credential 原子作为一条**新的**
+        // 合进 role 行，而不是 agent_default 行。
+        // creation 不写快照行；把 credential 原子作为一条**新的**
         // source='assigned' 行写入（role 行一原子一行，避免把两个原子塞进同一行触发 uq 约束）。
         AuthorizationGrant credentialRoleRow = new AuthorizationGrant();
         credentialRoleRow.setGranterType(GrantPrincipalPathResolver.USER);
@@ -198,7 +198,7 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(session);
-        // PLAN-0689 A7: grant evaluation resolves the Session's agent path through the
+        // Grant evaluation resolves the Session's agent path through the
         // PRIMARY participant row; the dropped sessions.agent_principal_id column cannot
         // stand in for it.
         bindPrimaryParticipant(session.getId().toString(), principalId.toString());

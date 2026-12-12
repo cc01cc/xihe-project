@@ -18,7 +18,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1712: the scanner is only a time-source adapter. It must call the occurrence service once
+ * The scanner is only a time-source adapter. It must call the occurrence service once
  * per due row, never dispatch a domain action and never turn an event failure into a missed count.
  */
 class ScheduledTaskScanServiceTest {

@@ -7,18 +7,18 @@ import { workspacePageOfMeta } from "../../lib/workspacePages";
 import { clearTabWorkspace } from "../../lib/workspaceContext";
 
 /**
- * task-111（H1 / H2 / H4-c）+ task-145（① / ②）+ **task-34（页级恢复）** 的**真路由**读数。
+ * 上一跳恢复的**真路由**读数。
  *
  * 驱动 `router/index.ts` 真模块（守卫 + 模块级 afterEach 都是真实现），不替身：
- *  - H1 两侧：sessionStorage 有 tab 上下文时必须回本 tab 落点（即使上一跳是别处）；
+ *  - tab 上下文优先：sessionStorage 有 tab 上下文时必须回本 tab 落点（即使上一跳是别处）；
  *    无 tab 上下文时上一跳必须真的生效（证明读数不是「两边都不恢复」的假绿）。
- *  - H2 两侧：被守卫 redirect 的深链（非 UUID workspaceId ⇒ 弹 workbench-home）不得写入；
+ *  - 写点纪律：被守卫 redirect 的深链（非 UUID workspaceId ⇒ 弹 workbench-home）不得写入；
  *    真正落地的工作区页/会话页必须写入（证明写点本身活着）。
- *  - H4-c 两侧：**冷启显式**进 picker（`/workspace` → redirect → `workbench-home`）不得恢复；
+ *  - 显式进 picker：**冷启显式**进 picker（`/workspace` → redirect → `workbench-home`）不得恢复；
  *    冷启 `/workbench`（无 `redirectedFrom`）必须仍恢复 —— 这是 ①② 都不许废掉的真控制。
- *  - task-145 ①：站内到达 `workbench-home` 一律不恢复（删工作区/无权/上下文冲突的回弹）。
- *  - task-145 ②：站内从死工作区回弹时，指向它的上一跳被忘掉 ⇒ 下一次冷启不落在死工作区。
- *  - **task-34 ④**：tab 上下文负责「哪个工作区」、上一跳负责「哪一页」；两者同工作区 ⇒ 恢复页级，
+ *  - 站内到达 `workbench-home` 一律不恢复（删工作区/无权/上下文冲突的回弹）。
+ *  - 站内从死工作区回弹时，指向它的上一跳被忘掉 ⇒ 下一次冷启不落在死工作区。
+ *  - **页级恢复**：tab 上下文负责「哪个工作区」、上一跳负责「哪一页」；两者同工作区 ⇒ 恢复页级，
  *    别的工作区 ⇒ 上下文优先（不许把本 tab 拖进别的工作区）。
  *
  * **每个用例一个全新 router**（`vi.resetModules()` + 重新 import）：恢复只在冷启发生，而
@@ -26,12 +26,12 @@ import { clearTabWorkspace } from "../../lib/workspaceContext";
  * 第一次导航才是它。共用单例时从第二个用例起全部变成站内导航，冷启判据就再也测不到。
  *
  * 变异判据（若实现回退即红）：
- *  - H1：若守卫先读上一跳再读 tab 上下文 ⇒ H1-A 落在 WS_LAST/chat 而非 WS_TAB ⇒ 红。
- *  - H2：若写点挪进 beforeEach ⇒ H2-A 会写下 {workspaceId:"not-a-uuid"} ⇒ 红。
- *  - H4-c：若删掉「冷启 + 显式 picker」判据 ⇒ A/A2 落在 WS_LAST/chat ⇒ 红。
+ *  - tab 上下文优先：若守卫先读上一跳再读 tab 上下文 ⇒ 落在 WS_LAST/chat 而非 WS_TAB ⇒ 红。
+ *  - 写点纪律：若写点挪进 beforeEach ⇒ 会写下 {workspaceId:"not-a-uuid"} ⇒ 红。
+ *  - 显式 picker：若删掉「冷启 + 显式 picker」判据 ⇒ 落在 WS_LAST/chat ⇒ 红。
  *  - ①：若删掉冷启判据 ⇒ ① 用例被恢复送回 WS_LAST/chat ⇒ 红。
  *  - ②：若删掉 `forgetLastLocationForWorkspace` ⇒ ② 用例的键仍在、下一次冷启又回死工作区 ⇒ 红。
- *  - task-34：若把页级记录降回「裸工作区」⇒ P1/P2 落在 /workbench/<id> 而非该页 ⇒ 红；
+ *  - 页级记录：若把它降回「裸工作区」⇒ P1/P2 落在 /workbench/<id> 而非该页 ⇒ 红；
  *    若 tab 上下文与上一跳异工作区时仍按上一跳恢复 ⇒ P4 落在 WS_LAST 的工作区 ⇒ 红。
  */
 
@@ -80,7 +80,7 @@ beforeEach(async () => {
     await freshRouter();
 });
 
-describe("H1：tab 上下文（sessionStorage）优先于上一跳（localStorage）", () => {
+describe("tab 上下文（sessionStorage）优先于上一跳（localStorage）", () => {
     it("A 面：两 tab 各停一处，本 tab 重载回本 tab 落点", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WS_TAB }));
         seedLastLocation("workspace", WS_LAST, SESS_LAST);
@@ -92,7 +92,7 @@ describe("H1：tab 上下文（sessionStorage）优先于上一跳（localStorag
         expect(landed).toBe(`/workbench/${WS_TAB}`);
     });
 
-    it("A2 面（task-34 ④ 正面）：上一跳与本 tab 同工作区 ⇒ 恢复页级", async () => {
+    it("上一跳与本 tab 同工作区 ⇒ 恢复页级", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WS_TAB }));
         seedLastLocation("workspace", WS_TAB, null, "environment");
         await navigate("/workbench");
@@ -101,7 +101,7 @@ describe("H1：tab 上下文（sessionStorage）优先于上一跳（localStorag
         expect(landed, "同工作区的页级落点必须被恢复").toBe(`/workbench/${WS_TAB}/environment`);
     });
 
-    it("A3 面（task-34 ④ 反面）：上一跳属于别的工作区 ⇒ 上下文优先，落本工作区会话页", async () => {
+    it("上一跳属于别的工作区 ⇒ 上下文优先，落本工作区会话页", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WS_TAB }));
         seedLastLocation("workspace", WS_LAST, null, "scheduled-tasks");
         await navigate("/workbench");
@@ -130,7 +130,7 @@ describe("H1：tab 上下文（sessionStorage）优先于上一跳（localStorag
     });
 });
 
-describe("task-34：/workbench 恢复上一次落下的**工作区页**（页级）", () => {
+describe("/workbench 恢复上一次落下的**工作区页**（页级）", () => {
     it("P1：上一跳停环境页 ⇒ 冷启 /workbench 落环境页", async () => {
         seedLastLocation("workspace", WS_LAST, null, "environment");
         await navigate("/workbench");
@@ -158,7 +158,7 @@ describe("task-34：/workbench 恢复上一次落下的**工作区页**（页级
         await navigate("/workbench");
         expect(window.location.pathname, "无记录 = 空态").toBe("/workbench");
         expect(router.currentRoute.value.name).toBe("workbench-home");
-        // 旧键形：task-34 之前写下的 {kind,workspaceId,sessionId,at}（没有 page）。
+        // 键形：没有 page 字段的 {kind,workspaceId,sessionId,at}。
         localStorage.setItem(
             LAST_LOCATION_KEY,
             JSON.stringify({
@@ -180,7 +180,7 @@ describe("task-34：/workbench 恢复上一次落下的**工作区页**（页级
     });
 });
 
-describe("H2：写点必须是 afterEach —— redirect 目标不得写入上一跳", () => {
+describe("写点必须是 afterEach —— redirect 目标不得写入上一跳", () => {
     it("A 面：指向非 UUID 工作区的深链被守卫弹走，不写上一跳", async () => {
         await navigate("/workbench/not-a-uuid/session/sess-1");
         const landed = window.location.pathname + window.location.search,
@@ -243,8 +243,8 @@ describe("H2：写点必须是 afterEach —— redirect 目标不得写入上�
     });
 });
 
-describe("H4-c：冷启显式进 picker 不恢复（冷启 /workbench 仍恢复 = 真控制）", () => {
-    it("A3 面：已有 tab 上下文时显式 /workspace 仍必须落到 picker", async () => {
+describe("冷启显式进 picker 不恢复（冷启 /workbench 仍恢复 = 真控制）", () => {
+    it("已有 tab 上下文时显式 /workspace 仍必须落到 picker", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WS_TAB }));
         seedLastLocation("workspace", WS_TAB, null, "environment");
         const seeded = localStorage.getItem(LAST_LOCATION_KEY);
@@ -295,11 +295,11 @@ describe("H4-c：冷启显式进 picker 不恢复（冷启 /workbench 仍恢复 
         // —— 不是「恢复恰好没跑」的巧合。冷启判据（①）在这里放行，唯一拦住恢复的是本判据。
         expect(router.currentRoute.value.redirectedFrom?.path).toBe(WORKSPACE_PICKER_PATH);
         // picker 不是可恢复页面（`lastLocationForRoute` 对它返回 null）⇒ 上一跳原样留着：
-        // 既没被清（H1 的读法仍在），也没被改写成别的落点。
+        // 既没被清（tab 上下文的读法仍在），也没被改写成别的落点。
         expect(localStorage.getItem(LAST_LOCATION_KEY)).toBe(seeded);
     });
 
-    it("A2 面：冷启带 query 的显式入口同样不恢复，query 原样透传给 picker", async () => {
+    it("冷启带 query 的显式入口同样不恢复，query 原样透传给 picker", async () => {
         seedLastLocation("workspace", WS_LAST, SESS_LAST);
         await navigate(WORKSPACE_PICKER_PATH + "?invalidWorkspace=1");
         const landed = window.location.pathname + window.location.search;
@@ -342,7 +342,7 @@ describe("H4-c：冷启显式进 picker 不恢复（冷启 /workbench 仍恢复 
     });
 });
 
-describe("task-34：页清单三处同源（路由表 meta ↔ routes.ts 页 id 清单 ↔ 地址生成器）", () => {
+describe("页清单三处同源（路由表 meta ↔ routes.ts 页 id 清单 ↔ 地址生成器）", () => {
     it("路由表里每个 meta.workspacePage 都在这份清单里，且 resolve 出来的路径与 workspacePagePath 逐字节相同", () => {
         const pages = router
             .getRoutes()
@@ -372,7 +372,7 @@ describe("task-34：页清单三处同源（路由表 meta ↔ routes.ts 页 id 
     });
 });
 
-describe("task-145 ①：站内到达 workbench-home 一律不恢复", () => {
+describe("站内到达 workbench-home 一律不恢复", () => {
     it("删工作区/无权的回弹：清 tab 上下文后回 picker ⇒ 落在 picker，不被上一跳送回原工作区", async () => {
         // 真实链路起手：冷启先落在该工作区的会话页（= 恢复落点，或用户直接打开深链）。
         await navigate(`/workbench/${WS_LAST}/session/${SESS_LAST}`);
@@ -397,7 +397,7 @@ describe("task-145 ①：站内到达 workbench-home 一律不恢复", () => {
     });
 });
 
-describe("task-145 ②：指向死工作区的上一跳被忘掉（下一次冷启不落在死工作区）", () => {
+describe("指向死工作区的上一跳被忘掉（下一次冷启不落在死工作区）", () => {
     it("恢复落在死工作区 → 回弹时清键 → 下一次冷启落在 picker", async () => {
         seedLastLocation("workspace", WS_DEAD, null, "settings");
         // 冷启 ⇒ 被恢复到那个（已删除/无权的）工作区的设置页：读点没错，错在键没被清。
@@ -422,7 +422,7 @@ describe("task-145 ②：指向死工作区的上一跳被忘掉（下一次冷�
         // 变异判据：删掉 forgetLastLocationForWorkspace ⇒ 键仍在 ⇒ 红。
         expect(afterBounce, "前置：① 生效后回弹应落在 picker").toBe("/workbench");
         expect(keyAfterBounce, "指向死工作区的上一跳必须被清").toBeNull();
-        // 判据的下半句（卡面原文「下一次冷启也不落在死工作区」）：冷启一次新实例。
+        // 判据的下半句（「下一次冷启也不落在死工作区」）：冷启一次新实例。
         await freshRouter();
         await navigate("/workbench");
         process.stdout.write("[②-cold] next cold start landed=" + window.location.pathname + "\n");
@@ -430,7 +430,7 @@ describe("task-145 ②：指向死工作区的上一跳被忘掉（下一次冷�
         expect(window.location.pathname, "下一次冷启不得落在死工作区").toBe("/workbench");
     });
 });
-describe("task-1655：会话页与 8 个工作区页都进上一跳，/workbench 不覆盖记录", () => {
+describe("会话页与 8 个工作区页都进上一跳，/workbench 不覆盖记录", () => {
     it("9 条落点逐一入账（会话页 + 8 个工作区页）", async () => {
         const cases = [
             {
@@ -465,7 +465,7 @@ describe("task-1655：会话页与 8 个工作区页都进上一跳，/workbench
         const before = localStorage.getItem(LAST_LOCATION_KEY);
         expect(readLastLocation()).toMatchObject({ page: "members" });
 
-        // 站内进 /workbench：tab 上下文分支会把导航弹回本工作区（task-145 ①：站内到达
+        // 站内进 /workbench：tab 上下文分支会把导航弹回本工作区（站内到达
         // workbench-home 不恢复）；本条只钉「记录不被改写、也不被清」，以及「详情页没被记成上一跳」。
         await navigate("/workbench");
         const after = localStorage.getItem(LAST_LOCATION_KEY);

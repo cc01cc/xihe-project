@@ -16,10 +16,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * PLAN-0605: the dispatch `images[]` payload is built from the admitted message attachment
+ * * The dispatch `images[]` payload is built from the admitted message attachment
  * JSON (`messages.attachments`), whose shape is produced by ChatController as
- * `[{fileId,name,type,size}]`. This pins that contract (M3 harness used the wrong request
- * field once, so both ends must be asserted explicitly).
+ * * `[{fileId,name,type,size}]`. Both ends are asserted explicitly so a mismatch in the request
+ * * field name cannot pass unnoticed.
  */
 class ChatAttachmentServiceAttachmentsJsonTest {
 

@@ -20,15 +20,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M2-8a: the org-unit group expander, the five cases {@code tasks.md:103} names.
+ * The org-unit group expander, the five cases the contract names.
  *
  * <p><b>Evidence level, stated up front.</b> These are function-level tests over the in-memory row
- * shapes ({@code org_units} / {@code org_unit_members} / {@code org_unit_preset_bindings}): the card
+ * shapes ({@code org_units} / {@code org_unit_members} / {@code org_unit_preset_bindings}): the class
  * is DB-free on purpose, so no table is touched here and the expander has no persistence
  * collaborator to call. "Not persisted" is therefore asserted <i>positively</i> — every expanded
  * row has {@code id == null}, and {@code AuthorizationGrant.onCreate()} is the only thing that
  * fills that field ({@code @PrePersist}) — rather than by counting rows in a table this test never
- * opens. The real-insert arm belongs to {@code M2-8c}, which owns the write side.</p>
+ * opens. The real-insert arm belongs to the write side, which owns the table.</p>
  *
  * <p>Two of the five cases are the ones that are easy to get wrong, so they get extra assertions:
  * <b>ancestors are a union</b> (a binding two levels up must survive <i>and</i> a descendant's
@@ -164,13 +164,13 @@ class OrgUnitGrantExpanderTest {
     }
 
     /**
-     * task-1909 requirement 3: a {@code central} node takes part in the chain (its own binding is
+     * Requirement 3: a {@code central} node takes part in the chain (its own binding is
      * explicit authority for the central group) but nothing above it does.
      *
      * <p>The fixture puts a binding on the central group AND on the root above it. The expected
      * answer is one row: the central group's. A stop rule that merely skipped the central row
      * would return zero, and one that stopped <i>before</i> adding it would also return zero —
-     * both would be wrong in the direction that silently removes authority the card says is legal.
+     * both would be wrong in the direction that silently removes authority the contract calls legal.
      * A stop rule applied after the loop would return two, which is the escalation this exists to
      * prevent.</p>
      */
@@ -339,12 +339,12 @@ class OrgUnitGrantExpanderTest {
     }
 
     /**
-     * The card's hard assertion, made positively: the expander has no persistence collaborator and
+     * The hard assertion, made positively: the expander has no persistence collaborator and
      * hands back transient rows. {@code AuthorizationGrant} fills {@code id}/{@code createdAt} in
      * {@code @PrePersist}, so a non-null id would prove a write went through JPA.
      */
     /**
-     * `M2-8c` evaluation arm: a row that reached the table **without passing the write gate** (a
+     * Evaluation arm: a row that reached the table **without passing the write gate** (a
      * direct insert, a migration, an older writer) is still dropped here — the write side and the
      * evaluation side each have to work on their own, and this is the only way to prove it: the
      * write side cannot be part of the fixture, or the test would just be checking itself.

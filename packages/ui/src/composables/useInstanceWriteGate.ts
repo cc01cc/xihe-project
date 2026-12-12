@@ -3,9 +3,9 @@ import { computed, type ComputedRef } from "vue";
 import { useAuthStore } from "../stores/auth";
 
 /**
- * task-420（D-1254）：实例写面的**三态门**（原先是二态）。
+ * 实例写面的**三态门**。
  *
- * <p>缺陷形态（因果探针实测，证据 `internal/A03-xihe/evidence/2026-11-14-instance-flow-audit/`
+ * <p>缺陷形态（因果探针实测，
  * 图 16-19）：写面只看 `hasInstanceAtom(atom)`，而原子投影 `GET /me/permissions` 是**异步**的。
  * 于是「还没读到」与「读失败」都被渲染成「当前账号缺动作原子 X」——
  * 真管理员（`instanceCapabilities` 含 `instance:admin`、投影里确有该原子）在加载中看到确定性拒绝，

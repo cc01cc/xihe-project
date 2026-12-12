@@ -18,11 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0651 M3 T3.3 + D-165 (Lead ruling 2026-11-05): A13 reuses N9
+ * The admin tool-face gate reuses the instance-scope management atom
  * {@code MANAGE_WORKSPACE_POLICY}, evaluated at <b>instance scope</b>.
  *
- * <p>The scope boundary is the whole point of the reuse: N9 is {@code scope_class=both}, so a
- * WS_OWNER's workspace-scoped N9 row must NOT satisfy the instance-scope query — otherwise A14's
+ * <p>The scope boundary is the whole point of the reuse: the atom is {@code scope_class=both}, so a
+ * WS_OWNER's workspace-scoped row must NOT satisfy the instance-scope query — otherwise the
  * workspace permission would leak into the instance tool-face face. This test runs against real
  * materialized grants (the same rows the production evaluation reads), not a mocked authority.</p>
  */
@@ -62,9 +62,9 @@ class ToolFaceAdminAtomScopeIntegrationTest extends AbstractReusableIntegrationT
         assertTrue(requesterAuthority.holdsActionAtom(admin.getId(),
                         ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY, null),
                 "ADMIN's instance N9 row authorizes the instance tool-face face (matrix S1)");
-        // D-168 (user ruling 2026-11-05, migration V125): ADMIN now administers roles/bindings, so
+        // ADMIN administers roles/bindings, so
         // MANAGE_ROLES is part of its materialized instance set. The delegation bound is enforced
-        // by the subset guard (PLAN-0673 M1), not by absence of the atom — see
+        // by the subset guard, not by absence of the atom — see
         // GrantabilityGuardIntegrationTest for the escalation counter-proofs.
         assertTrue(requesterAuthority.holdsActionAtom(admin.getId(),
                         ToolFaceRegistry.ACTION_MANAGE_ROLES, null),

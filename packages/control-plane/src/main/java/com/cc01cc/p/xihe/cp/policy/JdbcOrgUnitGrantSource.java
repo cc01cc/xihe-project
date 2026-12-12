@@ -32,7 +32,7 @@ import java.util.UUID;
  * implementation in code and one in the materializer, both visible; putting it in the repository
  * would hide it behind a SQL projection that no test reads directly.</p>
  *
- * <p><b>No caching, ever</b> ({@code M2-10a}, restated by the port): rows are re-read on every call,
+ * <p><b>No caching, ever</b> (restated by the port): rows are re-read on every call,
  * so moving a member between units changes authority on the next evaluation. There is no field on
  * this class except the two collaborators.</p>
  *
@@ -83,7 +83,7 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
     /**
      * The member's own unit: the <b>deepest</b> row of the chain.
      *
-     * <p>{@code org_unit_members} keys members by {@code (member_kind, member_id)} (V164), so
+     * <p>{@code org_unit_members} keys members by {@code (member_kind, member_id)}, so
      * there is exactly one own unit and the chain is exactly its ancestors — "deepest" is that
      * unit, not a tie-break between candidates. The repository orders the chain by
      * {@code depth}, which is what makes the last element the answer.</p>

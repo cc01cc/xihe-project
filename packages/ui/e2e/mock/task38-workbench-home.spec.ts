@@ -142,7 +142,7 @@ test.describe("workbench detail page (task-38)", () => {
     });
 });
 /**
- * task-34（DSD-1472 ②）：`/workbench` 恢复的是**上一跳落下的那一页**（页级，不是「工作区根」）。
+ * `/workbench` 恢复的是**上一跳落下的那一页**（页级，不是「工作区根」）。
  *
  * <p>四个面各一条：① 裸工作区上一跳（page = environment）⇒ 落在该工作区环境页；② 会话页上一跳
  * ⇒ 落在会话页；③ 上一跳属于别的工作区而本 tab 上下文是 A ⇒ **上下文优先**，落 A 的工作区页
@@ -152,7 +152,7 @@ test.describe("workbench detail page (task-38)", () => {
  * 「清 `xihe-workspace`」这一步排在 `setupMockAuth` 的播种之后（Playwright 按注册顺序跑 init
  * script），保证 tab 上下文只在明确要它的用例里存在。</p>
  *
- * <p><b>播种必须是「每个 context 一次」，不能每次导航都跑</b>（`task-34` 实施期踩到）：
+ * <p><b>播种必须是「每个 context 一次」，不能每次导航都跑</b>（实施期踩到）：
  * `page.addInitScript` 在**每一次**导航前都会执行（含 `page.goto`），而无条件 `removeItem` 会在
  * 第二次导航前把上一跳与 tab 上下文抹掉 —— 症状是「进内容页 → 回 `/workbench`」永远落 picker，
  * 看上去像恢复逻辑失效。这里用 sessionStorage 的标记位做一次性守卫：同一 context 内只有首次
@@ -268,7 +268,7 @@ test.describe("workbench landing restores the last visited workspace page (task-
     });
 
     test("旧键形（没有 page 字段）⇒ fail-closed 丢弃，回工作台空态", async ({ page }) => {
-        // 旧记录 = task-34 之前的四字段形态；用户裁定「不做兼容、旧值丢弃不迁移」。
+        // 旧记录 = 四字段形态；用户裁定「不做兼容、旧值丢弃不迁移」。
         await openWorkbenchWithSeed(page, {
             last: lastLocation({
                 kind: "workspace",

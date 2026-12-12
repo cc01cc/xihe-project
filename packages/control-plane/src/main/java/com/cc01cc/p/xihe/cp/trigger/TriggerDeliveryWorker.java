@@ -78,7 +78,7 @@ public class TriggerDeliveryWorker {
     }
 
     /**
-     * task-1913: the decision channel has its own claim predicate. The two worker methods
+     * The decision channel has its own claim predicate. The two worker methods
      * deliberately stay separate: a decision must not be executed by the automation round
      * (different handler/action matrix) and the union query would blur that boundary.
      */

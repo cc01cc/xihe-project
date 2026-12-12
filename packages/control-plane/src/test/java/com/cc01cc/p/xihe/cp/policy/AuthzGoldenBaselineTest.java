@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code PermissionAtomCatalog.requireScopeCompatible:438-445}；capability/词汇表门
  * {@code GrantIntersectionEvaluator.PermissionAtom:18-34}（capability 原子不是 action 原子，构造即抛）。</p>
  *
- * <p>task-834 加了三组「三源快照」用例（{@code chain-level-change} / {@code token-revocation} /
+ * <p>三组「三源快照」用例（{@code chain-level-change} / {@code token-revocation} /
  * {@code token-expiry}）。它们带一个可选的 {@code tokens} 字段，表示会话临时令牌
  * （{@code session_temporary_grants} 行）。本测试<b>不自己实现活性判定</b>：每行令牌都构造成真实的
  * {@link SessionTemporaryGrant}，由它自己的 {@code liveAt(now)} 决定能否进入判定输入，再按
@@ -82,7 +82,7 @@ class AuthzGoldenBaselineTest {
         Set<String> required = new LinkedHashSet<>(List.of(
                 "single-level", "parent-chain", "fs-prefix", "empty-grants",
                 "snapshot-drift", "instance-only-scope", "capability-atom",
-                // task-834：三源快照去重的三组验收用例（链上改一级 / 撤销 / TTL 过期），缺任一组即本卡未落地
+                // 三源快照去重的三组验收用例（链上改一级 / 撤销 / TTL 过期），缺任一组即未落地
                 "chain-level-change", "token-revocation", "token-expiry"));
         Set<String> seen = new LinkedHashSet<>();
         seen.addAll(allowByCategory.keySet());
@@ -202,7 +202,7 @@ class AuthzGoldenBaselineTest {
             }
             for (GrantIntersectionEvaluator.PermissionAtom atom : grant.atoms()) {
                 atoms.add(new GrantIntersectionEvaluator.GrantAtom(atom.actionClass(), atom.resource(),
-                        // task-933: the origin column is assigned-row provenance only; a session
+                        // The origin column is assigned-row provenance only; a session
                         // token (like every non-import source) cites no template.
                         grant.id().toString(), GrantSources.SESSION_TEMP, null));
             }

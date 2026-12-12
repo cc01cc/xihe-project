@@ -1,7 +1,6 @@
 // lane 说明（T-2318 逐测试标注，先例 ui-health.spec.ts:112）：四条纯行为用例带 profile 标记
 // （765281fb5 真栈 stack-2 实测 4 passed / 2 skipped，all-profile）；前两条页面加载用例内嵌视觉断言
 // （helpers/visual.ts 非 linux 平台 skip）故不标注。
-// 分类证据：internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md
 import { generateE2EPassword } from "./helpers/password";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { test, expect } from "@playwright/test";
@@ -55,7 +54,7 @@ test.describe("Auth — Real Backend", () => {
         await page.fill('input[name="identifier"]', email);
         await page.fill('input[type="password"]', SHARED_PASSWORD);
         await page.click('button[type="submit"]');
-        // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+        // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
         await page.waitForURL(/\/workbench/, { timeout: ACTION_TIMEOUT_MS });
         await expect(page.locator("#app")).toBeAttached();
     });
@@ -93,7 +92,7 @@ test.describe("Auth — Real Backend", () => {
         await expect(page.locator('form[aria-busy="true"]')).toBeVisible();
         await expect(page.locator('input[name="identifier"]')).toBeDisabled();
         await expect(page.locator('input[name="password"]')).toBeDisabled();
-        // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+        // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
         await page.waitForURL(/\/workbench/, { timeout: ACTION_TIMEOUT_MS });
         expect(loginRequests).toBe(1);
     });
@@ -111,7 +110,7 @@ test.describe("Auth — Real Backend", () => {
         await page.fill('input[name="identifier"]', email);
         await page.fill('input[type="password"]', SHARED_PASSWORD);
         await page.click('button[type="submit"]');
-        // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+        // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
         await page.waitForURL(/\/workbench/, { timeout: ACTION_TIMEOUT_MS });
 
         let loginRequests = 0;
@@ -121,7 +120,7 @@ test.describe("Auth — Real Backend", () => {
             }
         });
         await page.goto("/login");
-        // 登录落模块入口 /workbench（task-34 / D-1122）：/workspace 已是 redirect 入口
+        // 登录落模块入口 /workbench：/workspace 已是 redirect 入口
         await page.waitForURL(/\/workbench/, { timeout: ACTION_TIMEOUT_MS });
         expect(loginRequests).toBe(0);
     });
@@ -134,10 +133,9 @@ test.describe("Auth — Real Backend", () => {
             () => document.documentElement.scrollWidth > window.innerWidth,
         );
         expect(overflows).toBe(false);
-        // 不在此出图（task-79，2026-11-16）：原 L133 的 page.screenshot 把 PNG 写进包根
-        // （packages/ui/plan-0558-login-mobile.png），是未跟踪的运行产物，且**不参与任何断言**
-        // —— 本条判据就是上面的 expect(overflows).toBe(false)。该图已于 PLAN-0558 归档期
-        // 复制到 plans/.../evidence/screenshots/login-mobile-390x844.png，PLAN-0558 自己的
-        // P2 记录也写着「运行产物不提交」⇒ 交付图一律走 ui-mock-shot.mjs（带 manifest/指纹）。
+        // 不在此出图：page.screenshot 会把 PNG 写进包根
+        // （packages/ui/login-mobile.png），是未跟踪的运行产物，且**不参与任何断言**
+        // —— 本条判据就是上面的 expect(overflows).toBe(false)。
+        // 运行产物不提交 ⇒ 交付图一律走 ui-mock-shot.mjs（带 manifest/指纹）。
     });
 });

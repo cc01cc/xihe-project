@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import fs from "node:fs";
@@ -52,7 +52,7 @@ test.describe("@host Workspace import", () => {
             `register ${tag} failed: ${response.status()} ${await response.text()}`,
         ).toContain(response.status());
         const body = await response.json();
-        // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+        // registration no longer creates a workspace — create one explicitly.
         const user = {
             token: body.accessToken as string,
             wsId: await ensureWorkspace(request, body.accessToken as string),
@@ -90,7 +90,7 @@ test.describe("@host Workspace import", () => {
         options: { read?: boolean } = {},
     ) {
         await page.goto(`/workbench/${user.wsId}`, { waitUntil: "load" });
-        // task-149：菜单项在 DropdownMenuContent 内，未展开时不在 DOM ⇒ 必须先展开区头菜单。
+        // 菜单项在 DropdownMenuContent 内，未展开时不在 DOM ⇒ 必须先展开区头菜单。
         await clickSidebarActionMenuItem(page, "sidebar-import-source");
         const dialog = page.getByRole("dialog");
         await expect(dialog).toBeVisible();
@@ -113,12 +113,12 @@ test.describe("@host Workspace import", () => {
     test.afterAll(async ({ request }) => {
         // Workspace files live under the isolated host root, which the runner recycles at
         // teardown; only the test-created temp source trees need explicit removal here.
-        // PLAN-0586: 90 s budget (formerly 180 s) keeps ~3x headroom over the measured
+        // The 90 s budget keeps ~3x headroom over the measured
         // ~31 s concurrent teardown while staying far below the old serial worst case.
         test.setTimeout(TEST_TIMEOUT_MS);
         if (sourceDir) fs.rmSync(sourceDir, { recursive: true, force: true });
         for (const dir of bulkDirs) fs.rmSync(dir, { recursive: true, force: true });
-        // PLAN-0586: CP workspace DELETE takes ~11 s each here (active-job/cleanup gate),
+        // CP workspace DELETE takes ~11 s each here (active-job/cleanup gate),
         // so issue the independent deletes concurrently instead of serially. The runner's
         // teardown still performs the residual check on the isolated host root.
         const results = await Promise.all(
@@ -177,7 +177,7 @@ test.describe("@host Workspace import", () => {
         });
         await expect(dialog).toBeHidden({ timeout: LONG_TIMEOUT_MS });
 
-        // PLAN-0384 V5: durable completion must correspond to real copied files.
+        // Durable completion must correspond to real copied files.
         const copied = path.join(hostRoot(), user.wsId, "src", "imported.md");
         await expect.poll(() => fs.existsSync(copied), { timeout: LONG_TIMEOUT_MS }).toBe(true);
         expect(fs.readFileSync(copied, "utf8")).toContain("Imported");
@@ -204,7 +204,7 @@ test.describe("@host Workspace import", () => {
 
         // Disconnect (reload) mid-import; the durable record must restore the in-flight import.
         await page.reload({ waitUntil: "load" });
-        // task-149：reload 后菜单是关的，同样要先展开区头菜单再点菜单项。
+        // reload 后菜单是关的，同样要先展开区头菜单再点菜单项。
         await clickSidebarActionMenuItem(page, "sidebar-import-source");
         await expect(page.getByTestId("workspace-import-recovered")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
@@ -241,7 +241,7 @@ test.describe("@host Workspace import", () => {
         });
         await page.getByTestId("workspace-import-cancel").click();
 
-        // PLAN-0384 V5: cancellation is reflected in the dialog and the durable record.
+        // Cancellation is reflected in the dialog and the durable record.
         // 2026-10-29: on loaded full-matrix runs (mock-full + one isolated rerun)
         // the docker import job's cancel acknowledgement sometimes took >30 s and
         // the assertion flipped between 排队中/进行中; the same case passed in 9 s
@@ -261,7 +261,7 @@ test.describe("@host Workspace import", () => {
             read: false,
         });
 
-        // PLAN-0384 V5: the failure is visible in the UI (durable status carries the reason).
+        // The failure is visible in the UI (durable status carries the reason).
         await expect(page.getByTestId("workspace-import-status")).toContainText(/导入失败/, {
             timeout: LONG_TIMEOUT_MS,
         });
@@ -274,7 +274,7 @@ test.describe("@host Workspace import", () => {
         const user = await registerUser(request, "oversized");
         seedPage(page, user);
         await page.goto(`/workbench/${user.wsId}`, { waitUntil: "load" });
-        // task-769：产品默认 zh-CN 渲染「上传文件」，title 双语取。
+        // 产品默认 zh-CN 渲染「上传文件」，title 双语取。
         await page.getByTitle(/上传文件|Upload files/).click();
         const uploadInput = page.locator('input[type="file"]').last();
         await expect(uploadInput).toBeAttached();

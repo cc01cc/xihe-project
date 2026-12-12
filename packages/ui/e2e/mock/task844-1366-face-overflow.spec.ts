@@ -1,16 +1,16 @@
-// timeout-exempt: 8 个核心面逐面 boot + 3s 收敛窗口（task-844，LONG_TIMEOUT_MS 预算）。
+// timeout-exempt: 8 个核心面逐面 boot + 3s 收敛窗口（LONG_TIMEOUT_MS 预算）。
 /**
- * task-844（W2 / P0-1 增量）：1366×768 下核心面「页面根 + 代表性容器」双轴横向溢出。
+ * 1366×768 下核心面「页面根 + 代表性容器」双轴横向溢出。
  *
- * 与 `task753-1366-overflow.spec.ts` 的关系（不重复、不替代）：
- *   - task-753 判据：`document.scrollingElement.scrollWidth <= clientWidth + 1`，两档视口（1366/1920），
+ * 与 1366 页面根溢出 spec 的关系（不重复、不替代）：
+ * - 页面根 spec 的判据：`document.scrollingElement.scrollWidth <= clientWidth + 1`，两档视口（1366/1920），
  *     只读**页面根**；其负例是临时探针，跑完即删。
  *   - 本 spec 判据：按合同 §3 原文 `document.documentElement.scrollWidth <= window.innerWidth`，
  *     且**每个面再读一个代表性容器**（`scrollWidth <= clientWidth + 1` 且无 `overflow-x: scroll`），
  *     并保留一条**入库反证**：测试内注入 6000px 探针后断言函数必须抛红。
  *
  * 覆盖合同 §3 的 8 个核心面：会话列表、聊天/composer、TO 指派、成员面板、设置（Provider/模型）、
- * 审批浮层、运行状态/错误态、登录/首装。仅 1366×768（1920 的页面根读数由 task-753 覆盖）。
+ * 审批浮层、运行状态/错误态、登录/首装。仅 1366×768（1920 的页面根读数由页面根 spec 覆盖）。
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";

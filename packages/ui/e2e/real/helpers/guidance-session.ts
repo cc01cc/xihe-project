@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./password";
 import { ensureWorkspace } from "./workspace";
@@ -13,12 +13,12 @@ import type { JourneyContext } from "./journey";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 
 /**
- * PLAN-0530/0536 shared Host fixture: register a user, create an approval-mode
+ * Shared Host fixture: register a user, create an approval-mode
  * agent, open a Session in the real UI, and drive one chat turn until the Run is
  * parked in `awaiting_approval` (the only deterministic active-Run state the
  * fake LLM can reach).
  *
- * Extracted from `guidance-ui.spec.ts` so the race journey (PLAN-0536) reuses
+ * Extracted from `guidance-ui.spec.ts` so the race journey  reuses
  * the identical precondition instead of duplicating it.
  */
 export const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
@@ -44,7 +44,7 @@ export async function registerAndCreateGuidanceSession(
         });
     expect([200, 201], await register.text()).toContain(register.status());
     const authBody = (await register.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    // registration no longer creates a workspace — create one explicitly.
     authBody.workspaceId = await ensureWorkspace(request, authBody.accessToken);
     const authHeaders = {
             Authorization: `Bearer ${authBody.accessToken}`,

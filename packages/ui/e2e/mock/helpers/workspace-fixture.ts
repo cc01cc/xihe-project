@@ -12,18 +12,18 @@ import { recordFixtureHint } from "./fixture-hints";
  * ## 为什么不是"放行给 mock 服务器"
  * mock 车道默认 `XIHE_UI_MOCK_API=0`（`e2e/helpers/chain.ts#mockApiEnvFor` 只对 `preview` 回 `1`）
  * ⇒ `src/preview/mock/api-server.ts` 的中间件**根本没挂**，`route.fallback()` 只会掉到 dev proxy
- * 的真 CP 上（实测 401）。要放行到插件，得换整条车道的数据面 —— 那是 `task-339`，不在本卡。
+ * 的真 CP 上（实测 401）。要放行到插件，得换整条车道的数据面 —— 那不在本卡范围。
  *
  * ## 这个来源能证明什么、不能证明什么
  * 能：UI 能从一份**形状完整**的信封里正确读出 `roots` 并归一化。
- * 不能：真实 CP 返回的信封就是这 14 个字段 —— 后者归真栈窗口与 PLAN-0763 A+ 生成腿。
+ * 不能：真实 CP 返回的信封就是这 14 个字段 —— 后者归真栈窗口与生成腿。
  *
- * ## 自造 id 的 spec 必须自补桩（task-118 / 2026-11-15）
+ * ## 自造 id 的 spec 必须自补桩
  *
- * `KNOWN_WORKSPACE_IDS` 是**封闭表**（`D-1178`：泛化匹配会让 mock 车道永远验不了「访问不存在的工作区 ⇒ 404」）。
+ * `KNOWN_WORKSPACE_IDS` 是**封闭表**（泛化匹配会让 mock 车道永远验不了「访问不存在的工作区 ⇒ 404」）。
  * 所以 spec 若用一个**自己编的** workspace id，`GET /api/v1/workspaces/<id>` 会**静默 404**，
  * 而 404 的后果离报错点很远：`stores/auth.ts#hydrateWorkspace` 的 catch 会清掉页签上下文 ⇒ 工作区为 null
- * ⇒ 页面不渲染 ⇒ 一片连锁红（实测形状：`task-75` 的 `approval.spec.ts` 23 条红全红在 `chat-input` 找不到，
+ * ⇒ 页面不渲染 ⇒ 一片连锁红（实测形状：`approval.spec.ts` 23 条红全红在 `chat-input` 找不到，
  * 每条另带 2 条 console 404）。**自补桩的最小形态**（形状仍由本文件的 `workspaceWire()` 单点供给）：
  *
  * ```ts
@@ -38,7 +38,7 @@ import { recordFixtureHint } from "./fixture-hints";
  * ```
  *
  * ⚠️ 本文件是**块注释**：把 glob 的 `**` 与路径的 `/` 直接连写会**提前闭合注释**
- * （`task-66` 事故族：整条 mock 车道加载失败、`playwright --list` 归零）。上面的 `"**" + "/api/…"`
+ * （事故族：整条 mock 车道加载失败、`playwright --list` 归零）。上面的 `"**" + "/api/…"`
  * 是故意拆开的，别"顺手整理"成一行。
  */
 
@@ -80,7 +80,7 @@ export function defaultWorkingRoot(id: string, hostPath: string | null = null) {
 /**
  * 默认工作区（单根 ⇒ 文件树保持扁平，与改造前的画面一致）。
  * The default root id equals the workspace id, matching the CP's single-root
- * projection (and plan0639's primary root fixture). Callers that pass `roots` still get
+ * projection (and the primary root fixture). Callers that pass `roots` still get
  * `defaultWorkingRootId = roots[0].id` unless they override it explicitly.
  */
 export function workspaceWire(overrides: Partial<WorkspaceWire> = {}): WorkspaceWire {
@@ -141,8 +141,8 @@ export async function fulfillWorkspaceDetail(
     options: WorkspaceDetailOptions = {},
 ): Promise<void> {
     if (!(KNOWN_WORKSPACE_IDS as readonly string[]).includes(requestedId)) {
-        // task-118 ②：404 **必须自解释**。否则红点只会出现在「页面为什么没渲染」那一层
-        // （`task-75`：23 条红全红在 `chat-input` 找不到），而真因是夹具没有这个工作区。
+        // 404 **必须自解释**。否则红点只会出现在「页面为什么没渲染」那一层
+        // （23 条红全红在 `chat-input` 找不到），而真因是夹具没有这个工作区。
         // 语义不变：状态码仍 `404`（可被 `unknownIdStatus` 覆盖）、`code` 仍 `WORKSPACE_NOT_FOUND`，
         // 只是在 `detail` 末尾追加一句可读原因，并把同一句登记给 `page-failures.ts` 的 `>=400` 通道。
         const hint =

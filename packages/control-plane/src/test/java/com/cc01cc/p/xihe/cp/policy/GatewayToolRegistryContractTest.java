@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * PLAN-290 M0.2 — cross-layer tool registry contract.
+ * Cross-layer tool registry contract.
  *
  * <p>The Gateway MCP tool surface (packages/runtime/src/main.rs #[tool_router]
  * fn names) is the canonical public LLM tool set. Every Gateway-public tool
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.mock;
  * <p>The Gateway set below is intentionally hardcoded (extracted from
  * #[tool] function names) rather than parsed at test time: a drift in the
  * Gateway must be an explicit edit here, visible in review — mirroring the
- * PLAN-290 §3.6-D "single source of truth + contract alignment" principle.
+ * "single source of truth + contract alignment" principle.
  * CP-only entries not yet on Gateway (snapshot/revert/
  * write_file_binary) are allowed as a superset; the reverse direction
  * (Gateway → Policy gap) is what this test fails on.
@@ -34,7 +34,7 @@ class GatewayToolRegistryContractTest {
      * Canonical Gateway MCP tool set — extracted from
      * packages/runtime/src/main.rs #[tool_router] impl XiheRuntime
      * (rmcp exposes snake_case fn names as MCP tool names).
-     * Frozen by PLAN-290 M0.2; update in lockstep with #[tool] additions.
+     * Frozen by the cross-layer contract; update in lockstep with #[tool] additions.
      */
     private static final Set<String> GATEWAY_PUBLIC_TOOLS = Set.of(
         "read_file",
@@ -131,7 +131,7 @@ class GatewayToolRegistryContractTest {
     }
 
     /**
-     * task-1736: web_fetch performs CP-governed outbound I/O. It must pass the
+     * web_fetch performs CP-governed outbound I/O. It must pass the
      * network action grant and the approval policy, never the local read
      * auto-allow set.
      */
@@ -164,9 +164,9 @@ class GatewayToolRegistryContractTest {
     }
 
     /**
-     * PLAN-292 M2 / PLAN-0328 T3.2 / PLAN-0357: every classified tool must be
+     * Every classified tool must be
      * Gateway-public — no floating policy entries, no undeclared superset drift.
-     * The former internal-only snapshot operations were retired with the legacy
+     * The internal-only snapshot operations do not exist, so their classification entries do not either.
      * snapshot implementation; their classification entries are gone too.
      */
     @Test
@@ -179,7 +179,7 @@ class GatewayToolRegistryContractTest {
     }
 
     /**
-     * PLAN-0328 M1 T1.20: every Gateway-public tool must resolve to a classified action class
+     * Every Gateway-public tool must resolve to a classified action class
      * and a declared shape — the approval-grant path refuses unclassified tools, so a gap here
      * would make "保存为规则" fail on a Gateway tool.
      */

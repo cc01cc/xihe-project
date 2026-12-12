@@ -29,10 +29,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * After the approval-guard retirement (task-1907), the instance template read path must remain
- * readable and must no longer list the retired guard template/preset pair (...a2/...a1).
+ * The instance template read path must remain
+ * readable and must not list the guard template/preset pair (...a2/...a1).
  *
- * <p>V271 removes both entries from the instance document. The exact ids are asserted absent so
+ * <p>Both entries are absent from the instance document. The exact ids are asserted absent so
  * the retirement cannot be mistaken for a "template still exists, just unused" state.</p>
  */
 class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTest {

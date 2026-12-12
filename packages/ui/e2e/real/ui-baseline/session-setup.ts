@@ -147,7 +147,7 @@ async function discoverSession(
     throw new Error("会话发现失败（重试 3 次）：" + lastError);
 }
 
-/** 首屏就位探针（task-19）：按 READY_PROBE_STEP_MS 步长轮询到 deadline。
+/** 首屏就位探针：按 READY_PROBE_STEP_MS 步长轮询到 deadline。
  *  命中返回 true、到 deadline 返回 false（调用方决定 fail 还是只记账）。deadline 写成
  *  `Date.now() + 常量` 形态 —— 静态门（check-e2e-timeouts.mjs）认作显式声明；单次 waitFor 恒
  *  ≤5s，不越 10s action 上限，也就不需要 timeout-exempt。 */
@@ -217,8 +217,8 @@ export async function openChatSurface(page: Page, target: string | null): Promis
     return page.url();
 }
 
-/** 零横幅基线（task-98 ①）：运行态 SSE 订阅上限横幅是测试产物，出现即污染顶带读数。
- *  先等它自行消失（旧 page 已关，服务端订阅数应回落），还不行就 reload 一次再等；
+/** 零横幅基线：运行态 SSE 订阅上限横幅是测试产物，出现即污染顶带读数。
+ *  先等它自行消失（页面已关，服务端订阅数应回落），还不行就 reload 一次再等；
  *  仍未消失则由读数记账（chromeNotice），不判红。 */
 async function waitForNoticeGone(page: Page, waitMs: number): Promise<boolean> {
     const notice = page.locator('[data-testid="sse-subscriber-limit-notice"]');

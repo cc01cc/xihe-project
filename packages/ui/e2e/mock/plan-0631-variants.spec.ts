@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0631 M2：视觉语言（**默认 = B 密集**；A 克制 / C 现状+ 只是 opt-in 覆盖）的
+ * 视觉语言（**默认 = B 密集**；A 克制 / C 现状+ 只是 opt-in 覆盖）的
  * **真实截图 + 质量门**。
  *
  * 为什么是 spec 而不是 `scripts/shoot-*.mjs`：截图必须跑在"应用真的被 Vite 服务起来"
@@ -16,7 +16,7 @@
  *   $env:XIHE_UI_PORT = "12650"                     # 可选：避免和别的车道抢 12630
  * $env:XH_0631_SHOT_DIR = "<证据目录>/0631"   # 可选
  *   pnpm exec playwright test --config e2e/playwright.config.ts `
- *       e2e/mock/plan-0631-variants.spec.ts --reporter=list
+ * <this spec file> --reporter=list
  *
  * 这个 spec 同时是**质量门**，不是"截图完事"：
  * - 0 console error / 0 pageerror（默认态 + A/C × 两个页面，各自断言）；
@@ -72,21 +72,21 @@ const DEFAULT_B = {
     name: "密集",
     bodyFontPx: 14,
     /*
-     * D-1842（2026-11-16 用户裁定「能根治都根治」）：正文行高回到 Tailwind 默认
+     * 正文行高回到 Tailwind 默认
      * `calc(1.25 / 0.875)` ⇒ 14 × 1.4286 = **20px**。此前 A″ 实验把它钉成绝对值 1.55
      * ⇒ 21.7px；那是「行高装不下 `p-2` 内距」的根因之一，已与 `--spacing` 同批撤回。
      * 基线跟着**源头**改（不是为了让测试变绿而放宽）：量到的 20 现在是对的读数。
      */
     lineHeightPx: 20,
     controlRadiusPx: 10,
-    /** Tailwind 默认 0.25rem = 4px 步进（`main.css` 的 `:root` 已不再覆盖，D-1842）。 */
+    /**Tailwind 默认 0.25rem = 4px 步进（`main.css` 的 `:root` 已不再覆盖）。 */
     spacing: "0.25rem",
     radius: "0.625rem",
     textSm: "0.875rem",
     /*
-     * task-48 M2：颜色不再是本 spec 断言的对象。原 `brand: "#3b5bd0"` / `foreground: "#16181d"`
-     * / `mutedForeground: "#64686f"` 是 C2′ 自有色板的值，已随「统一 shadcn-vue 官方配色」下线。
-     * task-1462 / `ecd2dd406` 又把默认从 neutral 改为 gray ⇒ 期望必须从默认 palette 源文件读取
+     * 颜色不再是本 spec 断言的对象：`brand` / `foreground` / `mutedForeground`
+     * 这类常量属于 C2′ 自有色板，已随「统一 shadcn-vue 官方配色」下线。
+     * 默认方案现为 gray ⇒ 期望必须从默认 palette 源文件读取
      * 原样字符串（getComputedStyle 对自定义属性返回作者写入的文本，不做色彩空间归一）。
      */
     primary: DEFAULT_TOKENS.light["--primary"],
@@ -585,7 +585,7 @@ async function measure(
                 },
                 control: {
                     borderRadiusPx: px(controlStyle.borderTopLeftRadius),
-                    // task-16 跟改：圆形控件的 computed radius 是 `calc(infinity * 1px)`，
+                    // 圆形控件的 computed radius 是 `calc(infinity * 1px)`，
                     // Chromium clamp 成 2^25 ⇒ 只能配合高度做语义判据（见 `expectCircularControl`）。
                     heightPx: Number(controlElement.getBoundingClientRect().height.toFixed(1)),
                     background: controlStyle.backgroundColor,
@@ -602,7 +602,7 @@ async function measure(
 }
 
 /**
- * 圆角判据（task-16 跟改，2026-11-20）。
+ * 圆角判据。
  *
  * 改前：`expect(result.control.borderRadiusPx).toBeCloseTo(variant.controlRadiusPx)` —— 期望 8/10px，
  * 实收 **33554400**，失败消息形如
@@ -785,7 +785,7 @@ test.describe("PLAN-0631 M2 visual variants", () => {
             await prepareAuth(page);
             await mockConfigApis(page);
 
-            // PLAN-0752 M1：设置区一页一域（层进 URL），密度/配色仍按同一批锚点量。
+            // 设置区一页一域（层进 URL），密度/配色仍按同一批锚点量。
             // 两个域各展开一次以证明「表单与列表都吃变体」，测量与截图回到 logging 域（量的是它）。
             const fields: Record<string, string> = {
                 rag: "config-field-rag-chunkSize",

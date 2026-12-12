@@ -46,7 +46,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0339 T0.4: workspace slice-checkpoint lifecycle — single terminal capture,
+ * Workspace slice-checkpoint lifecycle — single terminal capture,
  * no-change omission, frozen degradation policy, domain-owned revert summaries and startup compensation.
  */
 class RunCheckpointServiceTest {
@@ -80,7 +80,7 @@ class RunCheckpointServiceTest {
         sseManager = mock(SseEmitterManager.class);
         rows.clear();
 
-        // PLAN-0639 M8: one Run holds one row per captured root, so the (run, workspace)
+        // One Run holds one row per captured root, so the (run, workspace)
         // lookup is a list and the idempotency lookup adds the root dimension.
         when(repository.findBySourceRunIdAndWorkspaceId(anyString(), anyString()))
                 .thenAnswer(invocation -> rows.stream()
@@ -139,9 +139,9 @@ class RunCheckpointServiceTest {
                 org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.chat.repository.SessionRepository.class),
                 workspaceRootRepository, new ObjectMapper(), sseManager,
                 mock(WorkspaceNestedReposService.class));
-        // PLAN-0641 T7.2：legacy-slice gate 通过 @Autowired **字段**读 workspace 仓储（构造器签名
+        // 合成主根 gate 通过 @Autowired **字段**读 workspace 仓储（构造器签名
         // 保持不变，真实 Spring 注入）。纯 Mockito 测试必须补这个字段，否则 revert 路径 NPE。
-        // 这里返回空 workspace（legacy hostPath 形态由合成主根兜底），与本测试对 runtime 调用的桩一致。
+        // 这里返回空 workspace（hostPath 形态由合成主根兜底），与本测试对 runtime 调用的桩一致。
         workspaceRepository = mock(com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository.class);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "workspaceRepository",
                 workspaceRepository);
@@ -229,7 +229,7 @@ class RunCheckpointServiceTest {
         return "run-terminal-capture:" + runId;
     }
 
-    // ── PLAN-0338: terminal capture ─────────────────────────────────────────
+    // ── terminal capture ──────────────────────────────────────────────────
 
     @Test
     @SuppressWarnings("unchecked")
@@ -277,12 +277,12 @@ class RunCheckpointServiceTest {
         verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
     }
 
-    // ── PLAN-0639 M8: one slice row per declared root ───────────────────────
+    // ── one slice row per declared root ────────────────────────────────────
 
     /**
-     * M8's reason for existing: the same Run is captured once per declared root and
-     * writes one row per root. Pre-M8 the second root never got a slice — the capture
-     * call happened exactly once, for the workspace path.
+     * The same Run is captured once per declared root and writes one row per root; a
+     * capture that runs only for the workspace path leaves the second root unsliced, so
+     * the root dimension is asserted here.
      */
     @Test
     void terminalCaptureWritesOneRowPerDeclaredRoot() {
@@ -661,7 +661,7 @@ class RunCheckpointServiceTest {
     }
 
     /**
-     * task-578: the sweep counter is what ops read ("how much did this round capture?") but it counts
+     * The sweep counter is what ops read ("how much did this round capture?") but it counts
      * Runs whose **primary** root persisted, so a multi-root Run whose primary root fails while a
      * secondary root is captured leaves a {@code captured} row in the table and still reports 0.
      */
@@ -685,7 +685,7 @@ class RunCheckpointServiceTest {
     }
 
     /**
-     * task-591: a Run whose secondary root is already captured but whose primary root has no captured
+     * A Run whose secondary root is already captured but whose primary root has no captured
      * row is selected again (the predicate is root-level), and the re-run writes **only** the missing
      * primary row — the captured secondary root is skipped, so the sweep stays idempotent.
      */
@@ -738,7 +738,7 @@ class RunCheckpointServiceTest {
         assertEquals(1, rows.size());
     }
 
-    // ── PLAN-0328 M3 W2: view / revert / file / git / retention ─────────────
+    // ── view / revert / file / git / retention ────────────────────────────
 
     private RuntimeCheckpointClient.RevertPreview previewOk() {
         return new RuntimeCheckpointClient.RevertPreview(RuntimeCheckpointClient.Outcome.OK, SLICE_REF,
@@ -845,7 +845,7 @@ class RunCheckpointServiceTest {
     }
 
     /**
-     * PLAN-0645 V9 (D45-09): the frozen judgement is workspace-level non-terminal **existence**,
+     * The frozen judgement is workspace-level non-terminal **existence**,
      * so two concurrent in-flight runs are exactly the state the gate must hold on — for preview
      * and revert alike, and before any slice lookup or Runtime work. The query's frozen status set
      * is asserted directly: both runs (running / streaming / awaiting_approval) must be inside it,
@@ -1007,7 +1007,7 @@ class RunCheckpointServiceTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> revert = (Map<String, Object>) payload.getValue().get("revert");
         assertEquals(RunCheckpoint.REVERT_ROLLED_BACK, revert.get("state"));
-        // PLAN-0645 V8: `run_checkpoint` is producer-less — it must keep using the participant-less
+        // `run_checkpoint` is producer-less — it must keep using the participant-less
         // send, so a client can never mistake it for a run's attributed output.
         verify(sseManager, never()).send(eq(SESSION_ID), eq("run_checkpoint"), any(), any());
     }
@@ -1050,7 +1050,7 @@ class RunCheckpointServiceTest {
     }
 
     /**
-     * task-548 判据①②：回滚路径**真的**写了审计（谁 / 哪个 checkpoint / 结果）。这条用例存在的理由：
+     * 回滚路径**真的**写了审计（谁 / 哪个 checkpoint / 结果）。这条用例存在的理由：
      * 审计组件为 null 时其余用例照样全绿 —— 不钉住接线，「构件存在但不在产品路径上」会再来一次。
      */
     @Test
@@ -1160,7 +1160,7 @@ class RunCheckpointServiceTest {
         verify(client, never()).revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any());
     }
 
-    // ── PLAN-0639 D39-3: a soft-deleted root freezes execute-revert, preview stays readable ──
+    // ── a soft-deleted root freezes execute-revert, preview stays readable ──
 
     private static final String SECONDARY_ROOT_ID = "33333333-3333-3333-3333-333333333333";
 

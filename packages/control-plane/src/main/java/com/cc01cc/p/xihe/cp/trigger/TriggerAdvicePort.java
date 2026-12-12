@@ -8,8 +8,8 @@ import java.util.UUID;
  * Consumer-owned advice surface; verdict types never enter trigger.
  *
  * <p>Two fact shapes are supported without a second port: the approval-backed
- * {@link #findApproval}/{@link #evaluate} pair (task-1911 and earlier) and the assembled-surface
- * {@link #evaluateAssembled} form added by task-1912. The assembled form receives the event's own
+ * {@link #findApproval}/{@link #evaluate} pair and the assembled-surface
+ * {@link #evaluateAssembled} form. The assembled form receives the event's own
  * payload — the guard advisors read exactly those fields — and answers an evaluation whose
  * presentation is settled on the delivery, because an assembled fact has no approval row to
  * patch.</p>

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +20,7 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0670 M2d —— first-paint probe（Lead 2026-11-05 要求）：
+ * first-paint probe：
  * 门禁的 `renderMs=180s` 是"等待渲染全量"的超时时长，不是用户感知的首屏。
  * 这里测**页面导航 → 第一条 [data-message-role] 出现**的真实耗时，覆盖 1k/5k/20k 三档
  * （窗口化 + 分页后三档首屏都是同一页，预期近似常数）。

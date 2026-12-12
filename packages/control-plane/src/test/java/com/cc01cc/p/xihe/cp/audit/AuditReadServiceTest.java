@@ -15,9 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1238 (B5): the principal dimension of the audit read model, asserted on the <b>SQL text</b>.
+ * The principal dimension of the audit read model, asserted on the <b>SQL text</b>.
  *
- * <p>The card's requirement ③/反证 2 is "the filter happens in the WHERE clause, never as a
+ * <p>The requirement is "the filter happens in the WHERE clause, never as a
  * post-filter". A behavioural test cannot distinguish the two — both return the same page — so the
  * only honest instrument is the generated predicate itself. The end-to-end counts are covered by
  * {@link AuditPrincipalAggregateIntegrationTest} against a real PostgreSQL schema.</p>

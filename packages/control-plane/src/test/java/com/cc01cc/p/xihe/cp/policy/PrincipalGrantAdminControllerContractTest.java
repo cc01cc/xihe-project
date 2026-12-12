@@ -30,13 +30,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W2 / decision #28: the PLAN-0585 {@code /api/v1/principal-grants/*} surface is
- * retired at the service layer with {@code 410 PRINCIPAL_GRANTS_RETIRED}.
+ * The {@code /api/v1/principal-grants/*} surface answers {@code 410 PRINCIPAL_GRANTS_RETIRED}
+ * at the service layer.
  *
- * <p>Why retirement instead of a source rename: V88 narrows {@code ck_grants_source} to the five
- * post-migration values, so the legacy {@code source='direct'} write can never succeed again; a
- * still-live writer would answer 500 on the next PATCH. The surface is replaced by access-role
- * bindings (W3); the controller routes are deleted in W3 and the UI page in W5.</p>
+ * <p>Why retirement instead of a source rename: {@code ck_grants_source} admits only the five
+ * direct-grant-free values, so the {@code source='direct'} write can never succeed; a still-live
+ * writer would answer 500 on the next PATCH. The surface is replaced by access-role bindings; the
+ * controller routes and the UI page are gone with it.</p>
+ */
  */
 class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrationTest {
 
@@ -86,9 +87,9 @@ class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrat
     }
 
     /**
-     * PLAN-0610 W4a: an instance administrator is a binding holder (the retired {@code users.role}
+     * An instance administrator is a binding holder (no {@code users.role}
      * column never authorizes). Capability atoms are never materialized, so no grant row is needed
-     * for {@code cap:instance:admin} to reach the request authorities; the cache is dropped because
+     * by {@code cap:instance:admin}, yet the cache is dropped because
      * the row is written behind {@code AuthzContext}'s back.
      */
     private void grantInstanceAdmin(UUID userId) {

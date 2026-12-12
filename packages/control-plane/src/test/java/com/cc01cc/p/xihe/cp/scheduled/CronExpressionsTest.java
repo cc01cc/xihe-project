@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0489 T1.2（design 决策 #3）：Spring CronExpression 5→6 段映射（段数只认 5 段，task-96）、时区求值
+ * Spring CronExpression 5→6 段映射（段数只认 5 段）、时区求值
  * 与 DST 最小实测（Europe/Berlin 2026 边界：03-29 spring forward / 10-25 fall back）。
- * DST 断言按任务契约：不抛异常且 next 单调；墙钟跳时行为打印留证（不锁秒级值）。
+ * DST 断言：不抛异常且 next 单调；墙钟跳时行为打印留证（不锁秒级值）。
  */
 class CronExpressionsTest {
 
@@ -30,7 +30,7 @@ class CronExpressionsTest {
 
     /**
      * 解析层判据：Spring 原生 6 段一律拒绝，与校验层 {@code ScheduledTaskContracts#requireCronExpression}
-     * 的「5 段 only」同一口径（task-96，用户 18:56 裁案 5；原实现 6 段原样透传）。
+     * 的「5 段 only」同一口径（6 段一律拒绝，不透传）。
      */
     @Test
     void rejects_six_field_cron_instead_of_passing_it_through() {

@@ -5,9 +5,9 @@ import type { Language } from "../types";
 import { DEFAULT_LOCALE, applyLocale, normalizeLocale } from "../i18n/locale";
 
 /**
- * 明暗（`task-65`）：`xihe-theme` 的**唯一**持久化面。
+ * 明暗：`xihe-theme` 的**唯一**持久化面。
  *
- * <p>为什么把它从 `useTheme` 里提出来成模块级单例：此前同一个键有**两个写者、两种序列化** ——
+ * <p>为什么把它从 `useTheme` 里提出来成模块级单例：同一个键若有**两个写者、两种序列化** ——
  * `useColorMode({storageKey})` 写裸字符串 `dark`，而另一个 `useLocalStorage` 写 JSON `"dark"`，
  * `index.html` 的预涂脚本按 JSON 解析（遇到裸值 `JSON.parse("dark")` 抛错 ⇒ 不加 `dark` 类），
  * 于是用户"点了深色、刷新回到浅色"。现在**只有这一处写 localStorage**，形态固定**裸值**，
@@ -85,7 +85,7 @@ const BOOT_MIGRATION = migrateLegacyThemeValue();
 
 /**
  * 明暗 SSOT（模块级 ref，不依赖 Pinia 实例，composable 与 store 共用同一份）。
- * 落盘形态固定为**裸值**（`dark` / `light` / `system`）—— 这是 `task-65` 的**负断言**基准：
+ * 落盘形态固定为**裸值**（`dark` / `light` / `system`）—— 负断言基准：
  * 任何动作后磁盘上只允许这一种形态，不允许再出现 `"dark"` 这类 JSON 引号形态。
  */
 export const themeStorage = useLocalStorage<ThemeMode>(THEME_STORAGE_KEY, "system");
@@ -98,9 +98,9 @@ if (BOOT_MIGRATION.value && themeStorage.value !== BOOT_MIGRATION.value) {
 
 export const useSettingsStore = defineStore("settings", () => {
     const theme = themeStorage,
-        // PLAN-0602: VueUse persists this key as JSON, so both read and write stay JSON-shaped.
+        // VueUse persists this key as JSON, so both read and write stay JSON-shaped.
         storedLanguage = useLocalStorage<Language>("xihe-language", DEFAULT_LOCALE),
-        // Always a supported locale: legacy/hand-edited values are normalized on read.
+        // Always a supported locale: hand-edited values are normalized on read.
         language = computed<Language>(() => normalizeLocale(storedLanguage.value));
 
     /** Applies a language choice to vue-i18n, `<html lang>` and the persisted key. */

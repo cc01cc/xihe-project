@@ -46,7 +46,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1714: file deliveries recheck the owner at execution time and stop excess events for the
+ * * File deliveries recheck the owner at execution time and stop excess events for the
  * same subscription+path with an explicit {@code skipped_rate_limited} reading.
  */
 class TriggerFileEventDeliveryTest {

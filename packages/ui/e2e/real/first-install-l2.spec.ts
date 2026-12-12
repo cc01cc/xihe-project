@@ -1,6 +1,6 @@
 // timeout-exempt: first-install L2 polls PostgreSQL after a real onboarding registration (budgets are env-driven).
 /**
- * task-1692 | first-install L2: real PostgreSQL seed contract after onboarding.
+ * first-install L2: real PostgreSQL seed contract after onboarding.
  *
  * Lane:
  *   XIHE_SEED_ADMIN=false XIHE_E2E_FIRST_INSTALL=1 \
@@ -16,7 +16,7 @@
  *   - agent_principals=3 (Lead/WorkerA/WorkerB), all deepseek/deepseek-flash;
  *   - `agent-config.defaultAgentPrincipalId` points at Lead;
  *   - the DeepSeek catalog declares `defaultModel=deepseek-flash` and the seed log says
- *     `pendingModelIntent=false` (D-1917's no-model branch is not the first-install path);
+ *     `pendingModelIntent=false` (the no-model branch is not the first-install path);
  *   - a session created with the default Agent stores Lead as its default TO; a message without
  *     an explicit TO therefore creates exactly one Lead Run instead of `message_only`;
  *   - an explicit `toParticipantIds: []` still stores a `message_only` turn with no additional

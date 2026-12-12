@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 wire shapes for the org-unit endpoints.
+ * Wire shapes for the org-unit endpoints.
  *
  * <p>Deliberately separate from the repository rows: the response is a contract
  * ({@code openapi.yaml} `OrgUnitNode` / `OrgUnitMemberView`), and the rows are storage. Reusing the
@@ -12,7 +12,7 @@ import java.util.UUID;
  * schemas carry `additionalProperties: false`, so an extra field is not a harmless addition
  * either.</p>
  *
- * <p>`path` is absent on purpose: it is a materialized index (design §3.1), not a client-facing
+ * <p>`path` is absent on purpose: it is a materialized index, not a client-facing
  * identity, and exposing it would invite a client to derive parentage from it while the truth is
  * `parentId`. The one place it is returned is the create response, where the contract says so.</p>
  */
@@ -21,7 +21,7 @@ public final class OrgUnitWireView {
     /**
      * One org-tree node.
      *
-     * <p>{@code kind} (task-1909) is {@code root} / {@code central} / {@code team}, parsed from the
+     * <p>{@code kind} is {@code root} / {@code central} / {@code team}, parsed from the
      * stored column by the service. It is a component of the record rather than an omitted field
      * because the response contract carries {@code additionalProperties: false}: a serializer that
      * added the property only when non-null would violate the schema for every node without a kind,
@@ -32,7 +32,7 @@ public final class OrgUnitWireView {
     public record Node(UUID id, String name, UUID parentId, int depth, boolean hasChildren,
                        String kind) {
 
-        /** Convenience for callers that build a node without the kind (pre-1909 shape). */
+        /** Convenience for callers that build a node without a kind. */
         public Node(UUID id, String name, UUID parentId, int depth, boolean hasChildren) {
             this(id, name, parentId, depth, hasChildren, null);
         }
@@ -40,7 +40,7 @@ public final class OrgUnitWireView {
 
     public record NodeList(List<Node> nodes) {}
 
-    /** Create response: the id plus the materialized path (the contract's one place for `path`). */
+    /** The create response: the id plus the materialized path (the contract's one place for `path`). */
     public record Created(UUID id, String path) {}
 
     /** {@code origin} is the agent provenance; it is null for a human member. */
@@ -50,7 +50,7 @@ public final class OrgUnitWireView {
     public record MemberList(List<Member> members) {}
 
     /**
-     * task-985: one row of the "add a member" candidate picker. Deliberately no {@code orgUnitId}:
+     * One row of the "add a member" candidate picker. Deliberately no {@code orgUnitId}:
      * a candidate by definition belongs to no unit, and carrying a field the server never fills
      * would invite a client to read absence as "somewhere else".
      */

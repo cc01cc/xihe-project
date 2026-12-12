@@ -1,5 +1,5 @@
 /**
- * task-149 A：`GET /api/v1/config/{domain}/meta` 的**按域生成器**。
+ * `GET /api/v1/config/{domain}/meta` 的**按域生成器**。
  *
  * <p>**为什么要生成器而不是 12 个手写桩**：这个端点的路径形状是 `config/{domain}/meta`，域集合由
  * 产品侧 `src/stores/config.ts` 的 `INSTANCE_DOMAINS`（12 域）决定。手写桩会在「下一个域加进来」
@@ -110,11 +110,11 @@ export function buildConfigMetaKeys(entries: Record<string, string>): ConfigKeyM
  * 仍会让对应组合在新建连接弹窗里**选不到**。</p>
  */
 /**
- * task-163：`GET /api/v1/presets/catalog?locale=` 的桩（PLAN-0610 W3-2a）。
+ * `GET /api/v1/presets/catalog?locale=` 的桩。
  *
  * <p>**为什么它不再是「刻意不桩」**：Lead 2026-11-15 裁定翻转 —— 该路由**真实存在**
  * （`docs/api/openapi.yaml:5438-5454`，operationId `getRoleCatalog`，`MANAGE_ROLES` 门），
- * 页面请求它是对的，此前的 404 是**夹具缺桩**（C 全量里 3× warn + `plan-0631-color` 的
+ * 页面请求它是对的，此前的 404 是**夹具缺桩**（C 全量里 3× warn + 色彩方案 spec 的
  * settings 用例整条挂掉）。把 404 写进 `mockAllow` 等于把错误行为固化成契约 ⇒ 补桩。</p>
  *
  * <p>**形状来源**：`openapi.yaml:6921-6936`（`RoleCatalogView` / `RoleAtomView` /
@@ -122,7 +122,7 @@ export function buildConfigMetaKeys(entries: Record<string, string>): ConfigKeyM
  * 见 `:5443` 的 description），这里只列本 helper 身份投影里**真的会判**的 6 个 action 原子
  * （与 `auth.ts` 的 `PERMISSION_ATOMS` 同源，不另造一份）加 3 个 capability 原子
  * （`instance:super` / `instance:admin` / `workspace:admin`，见 `:5443` 与 `:5444-5449`）。
- * 其余原子**不编** —— 编了就是 `D-1485` 那类「第二份清单」。</p>
+ * 其余原子**不编** —— 编了就是「第二份清单」。</p>
  *
  * <p>`displayName` 由服务端按 `?locale` 解析（`:5443` 末段：zh-CN 默认、en-US 支持）；本夹具只给
  * zh-CN 一套，`en-US` 请求也回 zh-CN —— 这与 mock 车道「只验形状与门禁、不验本地化词表」的

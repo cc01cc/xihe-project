@@ -1,21 +1,21 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0658 R2 @host — TO（发送 / speak-as）wire 面矩阵。
+ * @host — TO（发送 / speak-as）wire 面矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-role-actor.spec.ts` 的 M3 组）只验**候选面**：候选 = 本人拥有的、未停用
+ * mock 侧的 role-actor spec 只验**候选面**：候选 = 本人拥有的、未停用
  * 的参与者（selfOwned 且 disabledAt 为空），默认预选 PRIMARY、单选取而代之。它们明确把
- * **wire 面留给 real-lane R2**，也就是本 spec：
+ * **wire 面留给 real-lane**，也就是本 spec：
  *
  *  1. selfOwned / capabilities.speakAs 在真栈的取值（owner 视角）；
  *  2. 默认发送（不带 as）⇒ run 归属 PRIMARY agent（durable：`chat_runs.agent_principal_id`）；
- *  3. 显式 `asParticipantId` = 工作区 agent ⇒ 202 且 run 归属**该 agent**（D23-08 授权通过）；
+ *  3. 显式 `asParticipantId` = 工作区 agent ⇒ 202 且 run 归属**该 agent**（授权通过）；
  *  4. TO 他人人类：显式 TO 他人 HUMAN 行 ⇒ 202 仅投递通知（`notifiedTargets`、零回答），
- *     不是代发、不归属任何 agent（task-65：TO 判的是可投递性，不是 speak-as）；
+ *     不是代发、不归属任何 agent（TO 判的是可投递性，不是 speak-as）；
  *  5. 停用主体：AGENT 参与者被 soft-disable 后，名册 `disabledAt` 非空（候选过滤依据），
  *     且 as 它发送 ⇒ 403 `PARTICIPANT_DISABLED`。
  *
- * D-1882③（task-55）已删除 composer「代发身份」入口（`InputArea.vue:117-131`，全树不再渲染
- * `speak-as-input`），所以 R2-6 不再断言 composer DOM，改用同一份 API 投影：`capabilities.speakAs`
+ * composer 没有「代发身份」入口（`InputArea.vue:117-131`，全树不渲染
+ * `speak-as-input`），所以本用例不断言 composer DOM，改用同一份 API 投影：`capabilities.speakAs`
  * + 名册里 `selfOwned && !disabledAt` 的可选 responder 集合 + `asParticipantId` 的 wire 归属。
  *
  * 断言只认产品权威读面（`GET /sessions/{id}/participants`、`GET /chat/runs/{runId}`）与
@@ -254,7 +254,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     test("R2-1 selfOwned / speakAs：自有 agent 可发送，他人人类行不可", async ({ request }) => {
         const roster = await participants(request);
         const rows = roster.participants ?? [];
-        // task-1528：会话创建者现在总会获得一条 HUMAN OWNER 行；R2 仍钉 owner 的自有主体
+        // 会话创建者总会获得一条 HUMAN OWNER 行；本用例仍钉 owner 的自有主体
         // 可发送、他人不可冒用。
         const ownerRow = rows.find(
             (row) => row.principalKind === "HUMAN" && row.principalId === userId,
@@ -280,7 +280,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
         expect(otherHuman, "另一人类参与者行").toBeTruthy();
         expect(otherHuman!.selfOwned, "他人人类行 selfOwned=false（不可代发言）").toBe(false);
         expect(roster.capabilities?.speakAs, "capabilities.speakAs").toBe(true);
-        // 停用态由 R2-5 断言（此时间点全员可用）。
+        // 停用态由「显式 TO 停用主体」用例断言（此时间点全员可用）。
         expect(
             rows.every((row) => !row.disabledAt),
             "名册此时无停用主体",
@@ -290,12 +290,12 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     // 归属判据说明：`POST /chat` 的 202 体是 `ChatRunResponse`（同一事务写下的 `chat_runs`
     // 行），**带 `agentPrincipalId`**；而状态读面 `GET /chat/runs/{runId}` 是
     // `ChatRunStatusResponse`（不含该字段），`GET /sessions/{id}/runs` 的 `SessionRunSummary`
-    // 也缺它（BL-197 ①/②）。所以"谁代表这一轮说话"以 202 体为 wire 判据，再用状态读面确认
+    // 也缺它。所以"谁代表这一轮说话"以 202 体为 wire 判据，再用状态读面确认
     // 这轮真的跑起来并落到终态。
     const TERMINAL = new Set(["succeeded", "failed", "partial", "ambiguous", "cancelled"]);
 
     test("R2-2 默认发送：run 归属 PRIMARY agent", async ({ request }) => {
-        // task-1673/task-1864：缺省 TO 的普通消息只落库（message_only），不会再创建 run；
+        // 缺省 TO 的普通消息只落库（message_only），不创建 run；
         // 要让“默认回答者”真正跑起来，必须显式把 PRIMARY 作为 TO 目标。
         const sent = await postChat(request, {
             content: `R2 default ${NONCE}`,
@@ -323,7 +323,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     test("R2-3 显式 as=工作区 agent：run 归属该 agent", async ({ request }) => {
         const sent = await postChat(request, {
             content: `R2 as-agent ${NONCE}`,
-            // task-1864：`asParticipantId` 已从 wire 面退役；显式 TO 目标决定回答者归属。
+            // `asParticipantId` 已从 wire 面退役；显式 TO 目标决定回答者归属。
             toParticipantIds: [extraAgentParticipantId],
         });
         expect(sent.status(), await sent.text()).toBe(202);
@@ -343,9 +343,9 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     });
 
     test("R2-4 显式 TO 他人人类参与者：只投递通知，不构成代发", async ({ request }) => {
-        // task-65（D-1438 兑现②）：TO 的判据是**可投递性**，HUMAN 目标被接受并落到
-        // `notifiedTargets[]`（投递即通知本身），零 run 归属；旧断言（403 PARTICIPANT_CAP_DENIED）
-        // 属于 speak-as 时代，随 task-1864 退役。
+        // TO 的判据是**可投递性**，HUMAN 目标被接受并落到
+        // `notifiedTargets[]`（投递即通知本身），零 run 归属；403 PARTICIPANT_CAP_DENIED
+        // 不是这里的语义。
         const notified = await postChat(request, {
             content: `R2 impersonate ${NONCE}`,
             toParticipantIds: [memberParticipantId],
@@ -365,17 +365,17 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     });
 
     /**
-     * PLAN-0659 T2.1 §2（real 段）· T1.3 投递语义（API 面）：**发送→<agent>** 的可达性由名册
+     * 投递语义（API 面）：**发送→<agent>** 的可达性由名册
      * 投影与 wire 归属证明。
      *
-     * D-1882③（task-55）删除 composer「代发身份」入口后，`InputArea.vue:117-131` 不再渲染
+     * composer 没有「代发身份」入口：`InputArea.vue:117-131` 不渲染
      * `RecipientField`、`emit("send")` 第 3 位恒 undefined；`speak-as-input` 全树 0 渲染。
      * 因此本用例改断言：
      *  ① 名册 `capabilities.speakAs === true`（owner 至少有一个可代发主体）；
      *  ② 可选 responder = 名册里 `selfOwned && !disabledAt` 的行（`stores/sessionParticipants.ts:47-49`），
      *     目标 agent 必须在其中；
      *  ③ 以该 agent 的 participantId 发 `POST /chat` ⇒ 202 且 run 归属该 agent（wire 通路仍在）。
-     * 本用例必须排在 R2-5 之前 —— R2-5 会把该 agent 停用。
+     * 本用例必须排在停用用例之前 —— 那条会把该 agent 停用。
      */
     test("R2-6 API 发送→：目标 agent 在可选 responder 内，显式 TO 后 run 归属该 agent", async ({
         request,

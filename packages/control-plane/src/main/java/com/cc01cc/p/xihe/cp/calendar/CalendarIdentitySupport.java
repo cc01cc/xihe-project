@@ -27,7 +27,7 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requiredText;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.timezone;
 
 /**
- * task-1856: calendar identity helpers that keep {@link CalendarService} within its file budget.
+ * Calendar identity helpers that keep {@link CalendarService} within its file budget.
  *
  * <p>These helpers own the default-calendar resolution and the read-side projection only. They
  * do not write event state and do not duplicate authorization: every projection asks
@@ -306,7 +306,7 @@ public class CalendarIdentitySupport {
     }
 
     /**
-     * task-2001 single-resource read: metadata visibility is checked first, then the body goes
+     * Single-resource read: metadata visibility is checked first, then the body goes
      * through the disclosure port, which writes exactly one audit row and one notice before the
      * supplier runs. This is the only calendar path that may cross another subject partition with
      * the four-tier policy; list projection above stays metadata-only.
@@ -385,7 +385,7 @@ public class CalendarIdentitySupport {
     }
 
     /**
-     * D-2005/D-2007: a row parked in another human's subject partition is never "owner visible"
+     * A row parked in another human's subject partition is never "owner visible"
      * just because the viewer owns the Agent. The row stays listed (a calendar is not supposed to
      * silently shrink), but its body is metadata unless the Agent's four-tier policy lets this
      * Owner read it. The subject itself and any non-Owner/other member do not see the row at all.

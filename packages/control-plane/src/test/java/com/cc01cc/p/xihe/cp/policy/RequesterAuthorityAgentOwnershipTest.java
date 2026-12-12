@@ -18,7 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * D-2002 / task-1855: ownership is a field-derived grant, not a role row.
+ * Ownership is a field-derived grant, not a role row.
  *
  * <p>The proof has three parts: the owner receives the concrete {@code agent:<id>} atoms,
  * ownership of Agent A never answers for Agent B, and the transfer/break-glass atoms are not

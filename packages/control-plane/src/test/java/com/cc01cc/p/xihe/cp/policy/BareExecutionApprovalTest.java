@@ -54,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * V11 / design #13 (PLAN-0407 G2 Q4 correction): bare execution removes only the sandbox hard
+ * Bare execution removes only the sandbox hard
  * constraint on the capability plane — the carrier is the existing {@code windows-host} execution
  * mode. The authorization intersection and the approval gate take <b>zero</b> exemption: under a
  * bare workspace plus manual approval mode an on-list write tool must still be parked at the
@@ -252,9 +252,9 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
      * Real MCP gate invocation: seeds only the tool-name cache, everything else (grant gate,
      * verdict, approval service, durable row) is the production wiring.
      *
-     * <p>PLAN-0470 batch note: the tool-name cache moved to
-     * {@code McpToolTimeoutService} in 3994a50e; the reflection target here
-     * was stale on HEAD and is corrected to the owning service.
+     * <p>The tool-name cache lives in
+     * {@code McpToolTimeoutService}; the reflection target here
+     * names the owning service.
      */
     @SuppressWarnings("unchecked")
     private ResponseEntity<String> callGate(String body) throws Exception {
@@ -292,7 +292,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
 
     /** Registration default + stable principal/binding/Session caps + bare workspace + manual mode. */
     private void bareWorkspaceFixture() {
-        // PLAN-0470 #25: reproduces the AuthController register orchestration.
+        // Reproduces the AuthController register orchestration.
         com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(
                 "bare-execution-" + UUID.randomUUID() + "@test.com", "grant-test-password",
                 "Bare execution test"));

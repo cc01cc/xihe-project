@@ -18,14 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0647 M3 / V5 + PLAN-0704 M0 static gate.
+ * Static gate.
  *
  * <p><b>Pure-chat scope:</b> the workspace-less session path must never resolve authority through
  * an instance-scope fallback or a role-name special case. This gate scans only the conversation
  * surface ({@code chat/} and {@code service/}); the policy/binding-admin files that legitimately
- * use {@code AccessScope.instance()} are audited and allowlisted line-by-line (D-711: 7 files).</p>
+ * use {@code AccessScope.instance()} are audited and allowlisted line-by-line.</p>
  *
- * <p><b>Enforced (PLAN-0704 M0):</b> any hit outside the audited allowlist fails. Comments are
+ * <p><b>Enforced:</b> any hit outside the audited allowlist fails. Comments are
  * stripped first so a {@code // ROLE_ADMIN ...} explanation cannot trip the gate, and the detector
  * still has a synthetic self-test that proves every forbidden form is caught.</p>
  */
@@ -41,7 +41,7 @@ class WorkspaceLessSessionScopeScanTest {
     private static final List<Path> SCAN_ROOTS = serviceScanRoots();
 
     /**
-     * Audited legal instance-management faces (D-711). Each entry is an explicit, reviewed
+     * Audited legal instance-management faces. Each entry is an explicit, reviewed
      * exception: these services administer instance-scoped bindings/roles and never serve the
      * pure-chat request path. Do not add a file here to silence a regression.
      */

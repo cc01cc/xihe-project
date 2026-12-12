@@ -1,5 +1,5 @@
 /**
- * PLAN-0659 T1.3：消息头投递语义的**真浏览器证据**（mock 车道，无后端）。
+ * 消息头投递语义的**真浏览器证据**（mock 车道，无后端）。
  *
  * 覆盖 V3 判据三态：`发送→(A)` / `@被@者`（高亮 chip）/ `抄送→(B,C)`，并断言 @ 不重复
  * 计入抄送名单。**限制**：TO/CC 没有持久载体，会话重载后三态丢失；@ 可从正文 +
@@ -56,7 +56,7 @@ async function captureChatPost(page: Page): Promise<{ current: () => ChatPostBod
     return { current: () => captured };
 }
 
-/** 现行契约：谁作答由「发送（TO）」决定；代发身份入口已随 task-55 / D-1882③ 退役。 */
+/**现行契约：谁作答由「发送（TO）」决定；代发身份入口不存在。 */
 async function selectTo(page: Page, name: string): Promise<void> {
     const field = page.getByTestId("to-targets-input");
     await field.fill(name);
@@ -87,7 +87,7 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         await openMockSession(page, SESSION_ID);
         await closeMonitorDockTab(page);
 
-        // task-55 / D-1882③：代发身份入口已退役，TO 初始为空；主动指向 PRIMARY AGENT。
+        // 代发身份入口不存在，TO 初始为空；主动指向 PRIMARY AGENT。
         await expect(page.getByTestId("to-targets-chip")).toHaveCount(0);
         await selectTo(page, "Agent Alpha");
         // 抄送：展开并选 Viewer Three。
@@ -133,7 +133,7 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         const delivery = page.getByTestId("message-delivery");
         await expect(delivery, "投递行随消息渲染").toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
-        // 三态只保留可持久部分：**BL-239 已知缺口** —— TO/CC 无持久载体，server 回包
+        // 三态只保留可持久部分：**已知缺口** —— TO/CC 无持久载体，server 回包
         // 替换乐观消息后 message-delivery-to 会丢失（MessageItem.vue:366 v-if deliveryToNames）。
         // 修复前不断言 TO；被 @ 与抄送仍从消息 + roster 派生，继续断言。
         const mention = page.getByTestId("message-delivery-mention");

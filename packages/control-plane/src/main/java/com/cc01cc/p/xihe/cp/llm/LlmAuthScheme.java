@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Outbound authentication header family declared by an api-input-types entry's
- * {@code authScheme} field (task-1201).
+ * {@code authScheme} field.
  *
  * <p>Mirrors the Agent's three-way header construction at {@code llm/api_sender.py:577-585}: the
  * anthropic family adds {@code x-api-key} plus the static {@code anthropic-version}, the responses

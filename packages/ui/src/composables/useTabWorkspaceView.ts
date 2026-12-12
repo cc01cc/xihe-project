@@ -11,7 +11,7 @@ import {
 import { isWorkTabId } from "../features/workspace/lib/workTabs";
 
 /**
- * task-1868: browser-tab-private workbench view.
+ * Browser-tab-private workbench view.
  *
  * <p>The durable geometry (nav/tree/dock widths, session order, pins) lives in CP.
  * Open tabs, active tabs, collapse/focus, the current column and the file open target

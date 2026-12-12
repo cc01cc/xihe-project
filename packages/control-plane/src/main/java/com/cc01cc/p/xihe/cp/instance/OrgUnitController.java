@@ -25,19 +25,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0773 M2-11 (batch A): the two read endpoints of the org-unit group, per the contract in
- * `docs/api/openapi.yaml` (`tasks.md` M2-11 端点契约 lines 146-153, written contract-first).
+ * The two read endpoints of the org-unit group.
+ *
  *
  * <p><b>Why `isAuthenticated()` rather than `holdsActionAtom`.</b> The atom gate lives in
  * {@link OrgUnitReadService} on purpose: gating it here would answer 403 before the service can
- * answer 404 for a non-member, and `设计 §4.3` forbids the 403 there ("非成员读任意单元 ⇒ 404，不泄露
+ * answer 404 for a non-member, and the design forbids the 403 there ("非成员读任意单元 ⇒ 404，不泄露
  * 存在性"). A `@PreAuthorize` atom check cannot express "403 only when the unit is visible to
  * you", so it would either leak existence or move the decision into the annotation — both worse
  * than one explicit service call in the design's own order.</p>
  *
- * <p>Batch B (create/rename/move) and batch C (members/role bindings) land in this same controller
- * as separate commits; the six not-yet-implemented routes are declared in
- * {@code RouteContractParityTest.PLANNED_APIS} until their batch removes them.</p>
+ * <p>Write routes (create/rename/move, members, role bindings) live in this same controller
+ * and are declared in {@code RouteContractParityTest.PLANNED_APIS} until each one is implemented.</p>
+ *
  */
 @RestController
 @RequestMapping("/api/v1/org-units")
@@ -107,7 +107,7 @@ public class OrgUnitController {
     }
 
     /**
-     * R32 (task-956): delete an empty unit. A unit with direct children or members is a
+     * Delete an empty unit. A unit with direct children or members is a
      * {@code 409} carrying both counts in the problem body — the caller has to see the impact
      * before deciding, rather than learn that a whole subtree disappeared in one click. The
      * unit's preset bindings cascade with it (they are configuration of that unit); the audit
@@ -137,8 +137,8 @@ public class OrgUnitController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@PathVariable String unitId, @PathVariable String memberId,
                              @RequestParam String memberKind) {
-        // R31: this deactivates the subject (soft delete / disabled), not just the membership
-        // row; see OrgUnitMemberService.remove for the MVP ruling (task-956).
+        // This deactivates the subject (soft delete / disabled), not just the membership
+        // row; see OrgUnitMemberService.remove for the rule.
         memberService.remove(unitId, memberId, memberKind);
     }
 
@@ -174,7 +174,7 @@ public class OrgUnitController {
     }
 
     /**
-     * task-985: the "add a member" picker. Server-side candidate judgement
+     * The "add a member" picker. Server-side candidate judgement
      * ({@code findUnassignedCandidates}) — a subject already placed anywhere in the tree or a
      * disabled subject is absent by construction, so the client must not fetch a broader directory
      * and filter it itself. The gates (scope 404 before atom 403) are the write face's own, so a

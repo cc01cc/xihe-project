@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -18,7 +18,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * PLAN-0339 T0.4 — workspace checkpoint slice restore, real host stack.
+ * Workspace checkpoint slice restore, real host stack.
  *
  * Scenarios (all assertions are request/response/persistence/visible-result):
  *   S1  L1 write_file  : approve → file on host → capture → workspace list → UI preview (no raw
@@ -58,9 +58,9 @@ const HOST_ROOT =
         : path.resolve(process.cwd(), "../../.xihe-workspaces"));
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/checkpoint-rollback");
-// PLAN-0369: workspace this file's Agent binding was ensured for.
+// workspace this file's Agent binding was ensured for.
 let agentBindingWorkspaceId = "";
-// PLAN-0361: bound-principal chat session this spec sends through.
+// bound-principal chat session this spec sends through.
 let rollbackSessionId = "";
 const BASELINE_FILE = ".xihe-checkpoint-rollback-baseline.txt",
     BASELINE_CONTENT = "checkpoint rollback baseline\n";
@@ -160,13 +160,13 @@ async function sendChat(
     headers: Record<string, string>,
     text: string,
 ): Promise<void> {
-    // PLAN-0369: workspace-tool chats need the Agent bound to THIS spec's
+    // workspace-tool chats need the Agent bound to THIS spec's
     // workspace (single-binding product rule); no-op when already bound.
     if (agentBindingWorkspaceId) await ensureAgentWorkspaceBinding(agentBindingWorkspaceId);
     // The rebind restarts the Agent; CP's cached health gates chat admission, and a
     // queued `agent_down` Run can end without a `done` → CP marks it `ambiguous`.
     await waitForControlPlaneAgentReady(request, headers);
-    // PLAN-0439: chat admission requires an explicit Session binding.
+    // chat admission requires an explicit Session binding.
     if (rollbackSessionId) await ensureChatBinding(page, rollbackSessionId);
     const input = page.locator('[data-testid="chat-input"]'),
         send = page.locator('[data-testid="chat-send-button"]');
@@ -518,7 +518,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
             reg.status(),
         );
         const auth = (await reg.json()) as { accessToken: string; workspaceId: string };
-        // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+        // registration no longer creates a workspace; create one explicitly.
         auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
         sharedAuth = auth.accessToken;
         sharedWs = auth.workspaceId;
@@ -528,7 +528,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
             "Content-Type": "application/json",
         };
         hostDir = path.join(HOST_ROOT, sharedWs);
-        // PLAN-0361: a chat Session requires a bound Agent principal.
+        // a chat Session requires a bound Agent principal.
         const principalId = await provisionWorkspaceAgentPrincipal(
             request,
             { accessToken: sharedAuth, workspaceId: sharedWs },
@@ -706,13 +706,13 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
         // on this surface, so a reload would drop the run's marker — reported product gap).
         const treeRefresh = page.getByTestId("workspace-file-refresh").first();
         if (await treeRefresh.isVisible().catch(() => false)) await treeRefresh.click();
-        // task-137：代码面板入口 = 行尾开合图标 → 右栏「+」→ 选「代码」。
+        // 代码面板入口 = 行尾开合图标 → 右栏「+」→ 选「代码」。
         await openDockPanel(page, "code");
         await expect(page.getByTestId("workspace-aux-panel")).toBeVisible();
         const fileButton = page.getByRole("button", { name: fileName, exact: true });
         await expect(fileButton).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await fileButton.click();
-        // task-134：旧 textarea（workspace-markdown-source）随 CM6 编辑器退役（314146d12）。
+        // 旧 textarea（workspace-markdown-source）随 CM6 编辑器退役（314146d12）。
         // MarkdownEditor 默认就是源码态（`showSource = ref(true)`），内容在 contenteditable 的
         // `.cm-content` 里；容器没有 testid，按产品面板（workspace-aux-panel）收窄（同 mock
         // full-ui-domain.spec.ts 的 workspace 编辑器既有口径）。
@@ -764,7 +764,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
         request,
     }) => {
         test.skip(LLM_MODE !== "write_file", "requires XIHE_E2E_LLM_MODE=write_file");
-        // V8: the shadow checkpoint works on a plain directory — no `.git` is created in the workspace.
+        // the shadow checkpoint works on a plain directory — no `.git` is created in the workspace.
         expect(existsSync(path.join(hostDir, ".git")), "non-git workspace has no user repo").toBe(
             false,
         );

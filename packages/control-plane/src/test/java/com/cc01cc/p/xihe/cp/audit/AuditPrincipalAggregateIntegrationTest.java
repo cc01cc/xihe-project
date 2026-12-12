@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1238 (B5): the principal aggregate against a real PostgreSQL schema.
+ * The principal aggregate against a real PostgreSQL schema.
  *
  * <p>Fixture: two principals of the owner, one run each, plus tool calls on both runs, plus a third
  * principal that belongs to another user (the cross-owner negative). Two of the four assertions are
@@ -213,8 +213,8 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
 
     private UUID insertPrincipal(String name, String createdBy) {
         UUID id = UUID.randomUUID();
-        // task-1855 / D-2002: V247 makes agent_owner_user_id NOT NULL and enforces an ACTIVE human
-        // owner at insert time; created_by_user_id alone no longer satisfies the trigger.
+        // V247 makes agent_owner_user_id NOT NULL and enforces an ACTIVE human
+        // owner at insert time: created_by_user_id alone does not satisfy the trigger.
         jdbcTemplate.update("INSERT INTO agent_principals"
                         + " (id, name, created_by_user_id, agent_owner_user_id, origin)"
                         + " VALUES (?, ?, ?, ?, 'USER')",

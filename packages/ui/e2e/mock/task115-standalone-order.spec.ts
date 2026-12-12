@@ -1,11 +1,11 @@
-// timeout-exempt: long E2E step(s) reviewed in task-152 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-152 / `D-1221` ④：**独立会话（L3）可排序** —— 真实浏览器判据。
+ * **独立会话（L3）可排序** —— 真实浏览器判据。
  *
  * <p>夹具事实（决定判据怎么写）：独立会话区**今天没有时间桶** —— 快照模式下
  * `timeGroups` 返回单个 `foreign` 桶且无标签（`SessionList.vue`），渲染是「一段平铺列表」。
@@ -231,7 +231,7 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         await expect(
             page.locator('[data-testid="sidebar-standalone-group"] [data-session-id]'),
         ).toHaveCount(3, { timeout: EXPECT_TIMEOUT_MS });
-        // 工作区分组的会话行**不得**被包成拖拽单元（L2 属 task-153，越界即违规）。
+        // 工作区分组的会话行**不得**被包成拖拽单元（L2 的排序域，越界即违规）。
         await expect(
             page.locator('[data-testid^="sidebar-workspace-group-"] [data-session-id]'),
         ).toHaveCount(0);

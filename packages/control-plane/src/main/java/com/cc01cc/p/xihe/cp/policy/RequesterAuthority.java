@@ -119,7 +119,7 @@ public class RequesterAuthority {
      *
      * <p>Why not keep the boolean expression: Spring's {@code AccessDeniedException} carries no
      * atom, so the problem response could only say "FORBIDDEN" — the caller had no way to learn
-     * <i>which</i> atom was missing or at which level. This method refuses with
+     * <i>which</i> atom is missing or at which level. This method refuses with
      * {@code 403 code=FORBIDDEN} plus {@code missingAtom}/{@code missingLevel} taken from
      * {@link GrantIntersectionEvaluator.GrantExplanation} — the same kernel {@code /explain} and
      * real tool calls use, so the two cannot answer differently.</p>
@@ -306,8 +306,8 @@ public class RequesterAuthority {
 
     /**
      * The subject's effective action atoms for one request scope: instance rows plus (when a
-     * workspace is addressed) that workspace's rows. Retired sources are excluded through
-     * {@link GrantSources#EVALUATION_SOURCES}.
+     * workspace is addressed) that workspace's rows. Sources outside
+     * {@link GrantSources#EVALUATION_SOURCES} are excluded.
      */
     public Set<String> actionAtoms(UUID subjectId, UUID workspaceId) {
         if (subjectId == null) {
@@ -379,9 +379,9 @@ public class RequesterAuthority {
      * of an opaque "allowed".
      */
     public Set<String> atomSources(UUID subjectId, String actionClass, UUID workspaceId) {
-        // Kept as the degrade-by-default view (Lead ruling A: the audit-only faces may not start
-        // failing writes). Callers that must tell "no source" from "could not look" use
-        // {@link #atomSourceLookup}, which carries the three-state status instead of flattening it.
+        // Kept as the degrade-by-default view: the audit-only faces must not start failing writes.
+        // Callers that must tell "no source" from "could not look" use {@link #atomSourceLookup},
+        // which carries the three-state status instead of flattening it.
         return atomSourceLookup(subjectId, actionClass, workspaceId).sources();
     }
 
@@ -433,13 +433,12 @@ public class RequesterAuthority {
 
     /**
      * One WARN line per denied action-atom authority decision — {@code [POLICY]
-     * event=action_atom_denied}, the canonical deny audit stream. Every field is a closed vocabulary:
-     * the atom
-     * is a {@link PermissionAtomCatalog} name (or {@code -} when the denial is not a catalog
-     * decision), subject and workspace are uuids ({@code -} when absent), and {@code source}
-     * lists the {@link GrantSources#EVALUATION_SOURCES} rows carrying the atom — {@code none}
-     * when the subject holds it from no source at all, the "why was this denied" key. No names,
-     * emails, resource strings or content fragments: a denial stays at the atom layer and
+     * event=action_atom_denied}, the canonical deny audit stream. Every field is a closed
+     * vocabulary: the atom is a {@link PermissionAtomCatalog} name (or {@code -} when the denial is
+     * not a catalog decision), subject and workspace are uuids ({@code -} when absent), and
+     * {@code source} lists the {@link GrantSources#EVALUATION_SOURCES} rows carrying the atom —
+     * {@code none} when the subject holds it from no source at all, the "why is this denied" key.
+     * No names, emails, resource strings or content fragments: a denial stays at the atom layer and
      * never goes to {@code audit_logs}.
      */
     public void logActionAtomDenied(String atom, UUID subjectId, UUID workspaceId) {
@@ -467,15 +466,15 @@ public class RequesterAuthority {
         try {
             return effectiveActionPermissions(subjectId, workspaceId);
         } catch (RuntimeException e) {
-            // This was the swallow that made a failed read look like "the caller holds nothing" at
-            // GrantabilityGuard (403 "Cannot grant atoms the caller does not hold"). It now surfaces
+            // Collapsing a read failure into "the caller holds nothing" is the swallow that makes
+            // GrantabilityGuard answer 403 "Cannot grant atoms the caller does not hold"; it surfaces
             // as an identifiable 500 instead of a permissions verdict.
             throw evaluationUnavailable("tool_permission_evaluation_failed", subjectId, workspaceId, e);
         }
     }
 
     /**
-     * W3-2a {@code MANAGE_ROLES} gate as a service call, for the paths whose decision needs the
+     * The {@code MANAGE_ROLES} gate as a service call, for the paths whose decision needs the
      * resource row first (for example a workspace-scoped binding write).
      */
     public void requireManageRoles() {
@@ -486,9 +485,9 @@ public class RequesterAuthority {
     }
 
     /**
-     * W3-2a: a workspace-scope binding write additionally requires
-     * {@code MANAGE_WORKSPACE_AGENTS} <b>in that workspace</b>. An instance-scope binding of that
-     * atom covers every workspace; a workspace binding covers its own workspace only.
+     * A workspace-scope binding write additionally requires {@code MANAGE_WORKSPACE_AGENTS}
+     * <b>in that workspace</b>. An instance-scope binding of that atom covers every workspace; a
+     * workspace binding covers its own workspace only.
      */
     public void requireWorkspaceBindingAuthority(UUID workspaceId) {
         UUID subjectId = currentSubjectId();

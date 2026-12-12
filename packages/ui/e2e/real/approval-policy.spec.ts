@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { openContextPanel } from "../helpers/context-panel";
@@ -10,9 +10,9 @@ import {
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0337 M1 真实链路验收（@host）：
+ * 真实链路验收（@host）：
  * - Workspace 级 `approval-policy.mode` 有真实 UI 写入面，刷新后仍生效（读回 DB）；
- * - Session 级模式落库（V24），Workspace Chat 路由的模式控件与 DB 一致；
+ * - Session 级模式落库，Workspace Chat 路由的模式控件与 DB 一致；
  * - 整会话 permission tier 已退役：`/sessions/{id}/tier` 为 404，`/policy/mode` 不回 tier；
  * - 断言 request/response 与页面可见结果一致，不依赖 mock。
  *
@@ -37,7 +37,7 @@ async function register(request: APIRequestContext): Promise<Auth> {
     });
     expect(response.status(), await response.text()).toBe(201);
     const body = (await response.json()) as { accessToken: string; workspaceId: string };
-    // PLAN-0614: registration no longer creates a workspace; create one explicitly.
+    // registration no longer creates a workspace; create one explicitly.
     body.workspaceId = await ensureWorkspace(request, body.accessToken);
     return { accessToken: body.accessToken, workspaceId: body.workspaceId };
 }
@@ -104,18 +104,18 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     page,
     request,
 }, testInfo) => {
-    // BL-144 (known UI issue, product backlog): the save half of this case is
+    // the save half of this case is
     // green (PUT workspace/approval-policy → DB read-back "auto"), but after a
     // page reload the workspace-settings config select stays empty even with a
     // 20s budget, while the API read-back already reports "auto". Reproduced in
     // the full matrix AND in an isolated 2-spec run (2026-10-29), so it is not
     // ordering/pollution: the workspace-layer config does not populate that
     // field on reload (empty select observed in error-context). Tracked as
-    // BL-144「UI reload 后 workspace 层 config 拉取慢/首屏 select 长时间为空」;
+    // 「UI reload 后 workspace 层 config 拉取慢/首屏 select 长时间为空」;
     // reinstate this case after the product fix.
-    // BL-421：已知产品缺陷不是车道/环境门，但 fixme 标注不带 `skip` reason，
-    // 分类器只会看到 «no skip annotation reason»。用 skip(true, reason) 把 BL-144 明确写进
-    // skip annotation，便于 BL-421 逐条点名；恢复条件仍是 BL-144 产品修复后重写本用例。
+    // 已知产品缺陷不是车道/环境门，但 fixme 标注不带 `skip` reason，
+    // 分类器只会看到 «no skip annotation reason»。用 skip(true, reason) 把原因明确写进
+    // skip annotation，便于逐条点名；恢复条件是产品修复后重写本用例。
     test.skip(
         true,
         "BL-144: after reload the workspace-layer approval-policy select never populates (empty value at 20s) while the API read-back is 'auto'",
@@ -123,11 +123,11 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     const auth = await register(request);
     await installAuth(page, auth);
 
-    // PLAN-0752 迁移：旧全局配置页入口与其「实例 tab 不列该域」断言随旧页退役。
+    // 全局配置页入口与其「实例 tab 不列该域」断言不存在。
     // 恢复本用例时直接在下面 workspace 域页（`/workbench/:id/settings?tab=config`）上重写；
-    // 审批模式只有 workspace 一个配置面（PLAN-0337），实例层不该出现可写入口。
+    // 审批模式只有 workspace 一个配置面，实例层不该出现可写入口。
 
-    // PLAN-0560: the workspace override lives on the workspace settings page.
+    // the workspace override lives on the workspace settings page.
     await page.goto(`/workbench/${auth.workspaceId}/settings?tab=config`, { waitUntil: "load" });
     const domain = page.getByTestId("config-domain-approval-policy");
     await expect(domain).toBeVisible();
@@ -180,7 +180,7 @@ test("@host PLAN-0337 Session approval mode is persisted and reflected by the ch
     const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
         name: "ApprovalPolicyFixture",
     });
-    // task-174（PLAN-0647）：legacy 无上下文形态现在建 workspaceless 会话，后续 policy/mode
+    // 无上下文形态建 workspaceless 会话，后续 policy/mode
     // 是 workspace 面（PolicyController:129 requireCurrent）⇒ 显式走路径形态。
     const sessionId = await createSessionWithPrincipal(request, auth, {
         principalId,
@@ -193,7 +193,7 @@ test("@host PLAN-0337 Session approval mode is persisted and reflected by the ch
     expect(created.mode).toBe("auto");
     expect(created.scope).toBe("session");
 
-    // 落库读回：模式来自 sessions.approval_mode（V24），非进程内存。
+    // 落库读回：模式来自 sessions.approval_mode，非进程内存。
     await expect
         .poll(() => readSessionMode(request, auth, sessionId), { timeout: EXPECT_TIMEOUT_MS })
         .toBe("auto");

@@ -1,17 +1,17 @@
 /**
- * task-188 S2/S3（MVP⑤）：team_tasks 只读板的会话域 store。
+ * team_tasks 只读板的会话域 store。
  *
  * <p>刷新机制（方案 §3，「不新增 SSE」硬约束下的选型落地）：</p>
  * <ul>
  *   <li><b>主路径</b>：既有 derived_state_changed hint —— useSSE（useSSE.ts:466）收到后调
- *       notifySessionEvent，sessionEvents.ts（PLAN-0507 进程内总线）分发给本 store 重读投影。
- *       不开新 SSE 连接、不登记新 event kind；CP 侧仅对既有 kind 多推（cp-1 W0 对齐 ③）。</li>
+ *       notifySessionEvent，sessionEvents.ts（进程内总线）分发给本 store 重读投影。
+ *       不开新 SSE 连接、不登记新 event kind；CP 侧仅对既有 kind 多推。</li>
  *   <li><b>兜底</b>：可见性感知轮询（30 s，document hidden 即停；hint 到达不重置计时器 —
  *       定时器本身已去抖同刻触发，靠 inFlight 去重）。</li>
  *   <li><b>去重</b>：inFlight 期间的重入直接丢弃，慢轮询不争抢（方案 §3-3）。</li>
  * </ul>
  *
- * <p>只读裁定（D-1821）：本 store 只有 GET 消费 + 本地状态，零写方法。</p>
+ * <p>只读契约：本 store 只有 GET 消费 + 本地状态，零写方法。</p>
  */
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
@@ -41,7 +41,7 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
     /** 已解析的用户文案（configure 注入 presentError）；null = 无错误。 */
     const error = ref<string | null>(null);
     /**
-     * task-1516：同一错误码重复出现时**只留一行**，后续只递增计数（`error` 末尾追加 `(×N)`）。
+     * 同一错误码重复出现时**只留一行**，后续只递增计数（`error` 末尾追加 `(×N)`）。
      * `errorBase` 保存不带计数的原文，避免每次刷新把 `(×2)(×3)` 叠上去。
      */
     const errorCode = ref<string | null>(null);
@@ -111,7 +111,7 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
         } catch (cause) {
             if (sessionId !== attachedSessionId) return;
             // 404 = 端点未登记（旧 CP / 未挂该路由的 mock 车道）⇒ 按「本队无板」处理并留 warn，
-            // 不上错误横幅 —— N1 针对的是读面存在时的失败；端点缺席时挂横幅会让 mock 车道
+            // 不上错误横幅 —— 读面存在时的失败才挂；端点缺席时挂横幅会让 mock 车道
             // 每会话都出假错误。其余失败（5xx/403/形状破坏）照旧显式。
             if (cause instanceof ApiError && cause.problem.status === 404) {
                 logger.warn("team_tasks_endpoint_missing", { sessionId });
@@ -134,7 +134,7 @@ export const useTeamTasksStore = defineStore("teamTasks", () => {
         }
     }
 
-    /** 轮询 tick：页面不可见即跳过一次（可见性感知轮询裁定的落点；可单测）。 */
+    /** 轮询 tick：页面不可见即跳过一次（可见性感知轮询；可单测）。 */
     function pollTick(): void {
         if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
         void refresh();

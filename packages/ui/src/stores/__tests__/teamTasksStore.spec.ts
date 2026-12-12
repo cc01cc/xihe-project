@@ -5,8 +5,8 @@ import { useTeamTasksStore } from "../teamTasks";
 import { notifySessionEvent } from "../../features/workspace/chat/sessionEvents";
 
 /**
- * task-188 S2/S3 L0-S2：teamTasks store。
- * 反假绿对应：N1（失败吞成空）、N7（hint/轮询触发重读的 call count 严格等值）、
+ * teamTasks store。
+ * 反假绿对应：失败吞成空、hint/轮询触发重读的 call count 严格等值、
  * 切换守卫（迟到的响应不许回填旧会话 —— vue skill 硬约束同款）。
  */
 
@@ -73,7 +73,7 @@ describe("useTeamTasksStore", () => {
         expect(store.hasContent).toBe(true);
     });
 
-    it("refreshes exactly once per derived_state_changed hint (N7)", async () => {
+    it("refreshes exactly once per derived_state_changed hint", async () => {
         spy.mockResolvedValue([wireTask()]);
         const store = useTeamTasksStore();
         store.attach(SESSION, { rootSessionId: ROOT });
@@ -85,7 +85,7 @@ describe("useTeamTasksStore", () => {
         expect(spy).toHaveBeenCalledTimes(2);
     });
 
-    it("pollTick refreshes when visible and skips when hidden (N7)", async () => {
+    it("pollTick refreshes when visible and skips when hidden", async () => {
         spy.mockResolvedValue([wireTask()]);
         const store = useTeamTasksStore();
         store.attach(SESSION, { rootSessionId: ROOT });
@@ -126,7 +126,7 @@ describe("useTeamTasksStore", () => {
         expect(spy).toHaveBeenCalledTimes(1);
     });
 
-    it("surfaces read failures as an explicit error, never a silent empty list (N1)", async () => {
+    it("surfaces read failures as an explicit error, never a silent empty list", async () => {
         spy.mockRejectedValue(new Error("boom"));
         const store = useTeamTasksStore();
         store.configure({ presentError: (cause) => "已解析：" + (cause as Error).message });

@@ -48,8 +48,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0366 T1.4：单 job 取消端点的对外契约（幂等/未确认/失联/不可达/归属/审计）。
- * 覆盖 spec §二「响应与状态映射」全部分支与决策 #14 的 `job.cancel` 事件。
+ * 单 job 取消端点的对外契约（幂等/未确认/失联/不可达/归属/审计）。
+ * 覆盖 spec §二「响应与状态映射」全部分支与 `job.cancel` 事件。
  */
 class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
 
@@ -114,8 +114,8 @@ class WorkspaceJobCancelIntegrationTest extends AbstractIntegrationTest {
         job.setUserId(UUID.fromString(userId));
         job.setSessionId(UUID.fromString(sessionId));
         job.setSource("ui");
-        // BL-326（2026-11-05）：`workspace_jobs.scope` 是 NOT NULL（V53 ck_workspace_jobs_scope ∈ run|session|workspace），
-        // 本夹具的建档行曾随 0e1dc095（PLAN-0651 D-174/D-180「tier 移除」）被误删，导致 11 个 E。取值走 JobStateService 单一来源。
+        // `workspace_jobs.scope` 是 NOT NULL（V53 ck_workspace_jobs_scope ∈ run|session|workspace），
+        // 取值走 JobStateService 单一来源，夹具不得内联 scope 字面量。
         job.setScope(JobStateService.SCOPE_WORKSPACE);
         job.setStatus(status);
         Map<String, Object> state = new LinkedHashMap<>();

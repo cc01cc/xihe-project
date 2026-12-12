@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * task-1913: the pure decision rule of the guard.
+ * The pure decision rule of the guard.
  *
  * <p>The guard is the user's proxy, never the Agent's own decision maker and never the Leader's
  * superior. It answers ONLY when all of the following hold: the user explicitly granted

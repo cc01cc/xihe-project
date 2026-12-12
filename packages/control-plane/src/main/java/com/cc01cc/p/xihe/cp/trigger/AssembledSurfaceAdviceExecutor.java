@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1912: the assembled-surface half of {@link TriggerAdviceService}.
+ * The assembled-surface half of {@link TriggerAdviceService}.
  *
  * <p>Extracted (not copied) from the service when the file crossed the 500-line Checkstyle
  * ceiling: the approval-advice path and the assembled path share only the delivery store and the

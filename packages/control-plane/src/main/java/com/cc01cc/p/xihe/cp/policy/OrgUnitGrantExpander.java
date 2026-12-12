@@ -19,8 +19,7 @@ import java.util.UUID;
  * holds through its own unit <i>and every ancestor unit</i> — as in-memory
  * {@link AuthorizationGrant} rows that are <b>never persisted</b>.
  *
- * <p>The pipeline this class implements is the one in {@code design.md} §4.1.1 (the 43A landing
- * point), in that order:</p>
+ * <p>The pipeline, in order:</p>
  *
  * <pre>
  * member → org_unit_members (which unit)            -- case 2 when there is no row
@@ -30,32 +29,32 @@ import java.util.UUID;
  *        → AuthorizationGrant(scopeType='instance')          -- in memory, id stays null
  * </pre>
  *
- * <p><b>Why the output is {@code instance}</b> (§4.1.1): a group grant has no location; it only
- * adds atoms to a <i>subject</i>. The evaluator understands exactly two scopes
- * ({@code AccessScope}), so the only legal projection is {@code instance}. That projection is also
- * the security boundary: an {@code instance} row applies to <b>every</b> workspace the user can
- * reach, which is why a role allowed here must be a governance role — see the judgement below.</p>
+ * <p><b>Why the output is {@code instance}:</b> a group grant has no location; it only adds
+ * atoms to a <i>subject</i>. The evaluator understands exactly two scopes ({@code AccessScope}),
+ * so the only legal projection is {@code instance}. That projection is also the security
+ * boundary: an {@code instance} row applies to <b>every</b> workspace the user can reach, which
+ * is why a role allowed here must be a governance role — see the judgement below.</p>
  *
  * <p><b>The judgement is not re-implemented here.</b> Non-governance roles are handled with
  * {@link OrgUnitGovernancePolicy#filterGovernanceRoles} (evaluation side) and
  * {@link OrgUnitGovernancePolicy#requireGovernanceRole} (strict side) — the same single definition
  * {@code GrantPresetAdminService} wires into the write side: atoms must be a subset of
- * {@code MANAGE_ORG_UNITS} / {@code MANAGE_ORG_UNIT_MEMBERS} / {@code READ_ORG_UNIT_MEMBERS}).
- * A second copy of that whitelist here would be a copy that nobody updates and that therefore
- * <i>lets things through</i> — the failure direction this whole plan exists to avoid.</p>
+ * {@code MANAGE_ORG_UNITS} / {@code MANAGE_ORG_UNIT_MEMBERS} / {@code READ_ORG_UNIT_MEMBERS}.
+ * A second copy of that whitelist here would be a copy that nobody updates, and an unmaintained
+ * copy <i>lets things through</i> — the failure direction this class exists to prevent.</p>
  *
  * <p><b>Ancestor direction (ltree semantics, measured not guessed).</b> {@code path} is a
- * materialised ltree ({@code V163}); in ltree {@code B <@ A} means "B is a descendant-or-self of
- * A", so {@code 'a.b' <@ 'a.b.c'} is <b>false</b> and {@code 'a.b.c' <@ 'a.b'} is true. The chain
- * of a member of {@code a.b.c} is therefore {@code {a, a.b, a.b.c}} — the <b>prefixes</b> of its
- * own path, which is what {@link #ancestorPaths} returns. Writing this the other way round
+ * materialised ltree column; in ltree {@code B <@ A} means "B is a descendant-or-self of A", so
+ * {@code 'a.b' <@ 'a.b.c'} is <b>false</b> and {@code 'a.b.c' <@ 'a.b'} is true. The chain of a
+ * member of {@code a.b.c} is therefore {@code {a, a.b, a.b.c}} — the <b>prefixes</b> of its own
+ * path, which is what {@link #ancestorPaths} returns. Reading the operator the other way round
  * ("include descendants") would hand a member of {@code a.b} the bindings of {@code a.b.c}.</p>
  *
- * <p><b>Evidence level, stated up front.</b> This card is deliberately DB-free: the three row sets
- * are handed in already loaded (see {@link Rows}), so the tests are function-level and there is no
- * table access here at all. Loading the rows by unit chain — and wiring the result into
- * {@code GrantIntersectionEvaluator.union} at the four read points — is {@code M2-8b}; the write
- * side plus the {@code 409} on the endpoint is {@code M2-8c}.</p>
+ * <p><b>Evidence level, stated up front.</b> This class is deliberately DB-free: the three row
+ * sets are handed in already loaded (see {@link Rows}), so the tests are function-level and there
+ * is no table access here at all. Loading the rows by unit chain, and feeding the result into
+ * {@code GrantIntersectionEvaluator.union} at the four read points, is the caller's job; the
+ * {@code 409} refusal lives on the endpoint.</p>
  *
  */
 @Component
@@ -67,21 +66,21 @@ public final class OrgUnitGrantExpander {
     /** {@code granter_type} label: the granting body is the unit the binding sits on. */
     public static final String GRANTER_ORG_UNIT = "org_unit";
 
-    /** The only scope type an expanded row may carry (§4.1.1: no third scope, ever). */
+    /** The only scope type an expanded row may carry: the model has no third scope, ever. */
     public static final String SCOPE_INSTANCE = "instance";
 
-    /** {@code org_unit_members.member_kind} of a human account ({@code V164} CHECK vocabulary). */
+    /** {@code org_unit_members.member_kind} of a human account (the column's CHECK vocabulary). */
     public static final String MEMBER_HUMAN = "human";
 
-    /** {@code org_unit_members.member_kind} of an agent principal ({@code V164} CHECK vocabulary). */
+    /** {@code org_unit_members.member_kind} of an agent principal (the column's CHECK vocabulary). */
     public static final String MEMBER_AGENT_PRINCIPAL = "agent_principal";
 
     /** A role with no permission rows grants nothing; {@code union(...)} requires an array, not null. */
     private static final JsonNode NO_PERMISSIONS = JsonNodeFactory.instance.arrayNode();
 
     /**
-     * What to do with a binding whose role is not a governance role (card case 5 — both arms, not
-     * one of them).
+     * What to do with a binding whose role is not a governance role: both refusal paths, not just
+     * one of them.
      */
     public enum NonGovernanceRolePolicy {
         /** Drop the binding; the row never reaches evaluation (the default, and the safe one). */
@@ -119,7 +118,7 @@ public final class OrgUnitGrantExpander {
                                  JsonNode permissions) {
     }
 
-    /** The three row sets, already loaded. Keeping them as plain rows is what makes this card DB-free. */
+    /** The three row sets, already loaded. Keeping them as plain rows makes this class DB-free. */
     public record Rows(List<UnitRow> units, List<MembershipRow> members, List<RoleBindingRow> bindings) {
     }
 
@@ -288,10 +287,10 @@ public final class OrgUnitGrantExpander {
     /**
      * Whether this unit ends ancestor grant inheritance.
      *
-     * <p>{@code null} kind means "the caller did not describe kinds" (the pre-1909 fixture shape)
-     * and therefore "no stop" — see {@link UnitRow}. A non-null value is parsed strictly so a row
-     * carrying a spelling outside the V275 CHECK fails closed instead of being quietly treated as
-     * a team.</p>
+     * <p>{@code null} kind means "the caller did not describe kinds" (a fixture that predates the
+     * stop flag) and therefore "no stop" — see {@link UnitRow}. A non-null value is parsed strictly
+     * so a row carrying a spelling outside the column's CHECK vocabulary fails closed instead of
+     * being quietly treated as a team.</p>
      */
     private static boolean stopsInheritance(UnitRow unit) {
         return unit.kind() != null && OrgUnitKind.parse(unit.kind()).stopsGrantInheritance();
@@ -319,7 +318,8 @@ public final class OrgUnitGrantExpander {
     /**
      * Builds the in-memory row. {@code id} and {@code createdAt} stay {@code null} on purpose:
      * {@code AuthorizationGrant.onCreate()} fills them at {@code @PrePersist}, so a {@code null} id
-     * is the witness that this row never went through JPA (the card's "未落库" assertion).
+     * proves this row never went through JPA — the assertion that it did not get
+     * persisted.
      */
     private static AuthorizationGrant toGrant(RoleBindingRow binding, MemberRef member) {
         AuthorizationGrant grant = new AuthorizationGrant();

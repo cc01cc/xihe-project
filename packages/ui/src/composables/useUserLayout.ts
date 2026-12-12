@@ -184,7 +184,7 @@ function sameScopeKey(left: string, right: string): boolean {
  *
  * <p>The durable row owns only widths, session ordering, pinned panel views and the
  * one-time hint. Per-tab view state (open/active tabs, collapsed columns, focus,
- * current column) belongs to task-1868 and is never sent here.</p>
+ * current column) is browser-tab view state and is never sent here.</p>
  *
  * <p>Writes coalesce for 250ms into one partial PATCH carrying the revision of the
  * scope that created the batch. A 409 re-reads once and retries the same fields.

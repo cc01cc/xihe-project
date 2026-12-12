@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -17,9 +17,9 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan0366");
 
-// PLAN-0366 T2.3：MCP 状态可见 + 单 job 取消的真实 host 证据。
+// MCP 状态可见 + 单 job 取消的真实 host 证据。
 // 跑法：
-//   node scripts/e2e-host.mjs --retries=0 --llm-mode=job-cancel e2e/real/plan0366-mcp-status-job-cancel.spec.ts
+//   node scripts/e2e-host.mjs --retries=0 --llm-mode=job-cancel e2e/real/<本文件>
 // 场景：S1 stdio 徽章（ready/failed/无记录）；S2 同 run 两个 job 取消其中之一
 // （run 继续、另一 job 不受影响、取消未确认反馈）；S4 越权 404；S5 审计事件。
 // Single-source stdio fixture (e2e/fixtures/fake-stdio-mcp.mjs), consumed as
@@ -35,7 +35,7 @@ const STDIO_FIXTURE_SCRIPT = readFileSync(
 test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
     test.describe.configure({ mode: "serial" });
 
-    // PLAN-290 约束：Agent 每进程只绑定一个 workspace，全部用例共享同一注册用户/工作区。
+    // 约束：Agent 每进程只绑定一个 workspace，全部用例共享同一注册用户/工作区。
     let sharedAuth: string, sharedWs: string, sharedHeaders: Record<string, string>;
     /** cad8e727 后会话必须挂 agentPrincipalId：套件级 bootstrap 出的共享会话。 */
     let suiteSessionId = "";
@@ -56,11 +56,11 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             "Content-Type": "application/json",
         };
 
-        // PLAN-0465 T3.2 调整（plan0366 入口随 cad8e727/0401 IA 迁移）：
+        // 入口位置：
         // fresh workspace 无 agent binding → UI「新建对话」只能 toast、零会话
         // composer 不渲染；照 session-branch 既有模式 API bootstrap
         // grants → 模板 → principal → binding → 会话，S2 直接进 chat 路由。
-        // task-774（用户裁定 2026-11-22）：模板 role / 首绑 cap 只用 agent 可授的 BASE_ATOMS
+        // 模板 role / 首绑 cap 只用 agent 可授的 BASE_ATOMS
         // 子集（read/write）。`exec@*` 超出工作区可授范围（AGENT_USER = BASE_ATOMS minus exec，
         // exec 改为显式绑 WS_RUNNER），由下方独立负向断言覆盖。
         const bootHeaders = { ...sharedHeaders, "X-Workspace-Id": sharedWs };
@@ -73,7 +73,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             { actionClass: "read", resource: "*" },
             { actionClass: "write", resource: "*" },
         ]);
-        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // Template rows live in `agent_templates`; the agent-config
         // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
         const { templateId } = await seedUserAgentTemplate(request, bootHeaders, {
             userId,
@@ -124,7 +124,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             `首绑 exec@* 应 403 AGENT_PERMISSION_SCOPE_EXCEEDED；实际 ${execBind.status()}：${execBindText}`,
         ).toBe(403);
         expect(execBindText).toContain("AGENT_PERMISSION_SCOPE_EXCEEDED");
-        // task-158：instance profile 的严格解析要消费用户自己的 USER 连接，见 helper 注释。
+        // instance profile 的严格解析要消费用户自己的 USER 连接，见 helper 注释。
         await ensureUserDefaultFakeConnection(request, {
             accessToken: sharedAuth,
             workspaceId: sharedWs,
@@ -208,7 +208,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
     }
 
     /**
-     * PLAN-0464/0465：ChatRun 不再有 chat operation root，run 收敛以
+     * ChatRun 没有 chat operation root，run 收敛以
      * `GET /chat/runs/{runId}` 为关联面（messages DTO 每条消息带 runId）。
      */
     async function latestRunId(request: APIRequestContext, sessionId: string): Promise<string> {
@@ -263,7 +263,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         return status;
     }
 
-    /** S5 domain history：直接查 `workspace_job_history`（PLAN-0462 decision #8）。 */
+    /** S5 domain history：直接查 `workspace_job_history`。 */
     function queryIsolatedPostgres(sql: string): string {
         const container = process.env.XIHE_E2E_PG_CONTAINER,
             database = process.env.XIHE_E2E_PG_DATABASE;
@@ -297,7 +297,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             jobSummary?: Array<{ jobId?: string; workspaceId?: string; status?: string }>;
         }>;
         // 同一工具调用会双份出现在 parts 与 tool-result 消息 → 按 jobId 去重保序
-        // （PLAN-0465 decision #7：jobId = domain 身份，itemId 已从 jobSummary 移除）。
+        // （jobId = domain 身份，itemId 不在 jobSummary 里）。
         const unique = new Map<string, { jobId: string; workspaceId?: string; status?: string }>();
         for (const job of messages.flatMap((message) => message.jobSummary ?? [])) {
             if (job.jobId && !unique.has(job.jobId)) {
@@ -419,7 +419,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         ).toBe(false);
         expect(snapshot.count).toBe(snapshot.servers.length);
 
-        // UI：资源区工作区层的 MCP 面（task-209 从「工作区设置 MCP 标签」搬来）→ 三行徽章
+        // UI：资源区工作区层的 MCP 面 → 三行徽章
         // （可用 / 失败+原因 / 无记录）。判据不变。
         seedPage(page, sharedAuth, sharedWs);
         await page.goto("/resources/mcp?layer=WORKSPACE", { waitUntil: "load" });
@@ -478,7 +478,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
             LLM_MODE !== "job-cancel",
             "requires XIHE_E2E_LLM_MODE=job-cancel fake LLM marker mode",
         );
-        // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
+        // single-binding Agent — rebind before the workspace-tool chat.
         await ensureAgentWorkspaceBinding(sharedWs);
         mkdirSync(EVIDENCE_DIR, { recursive: true });
         seedPage(page, sharedAuth, sharedWs);
@@ -495,7 +495,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         await page.locator('[data-testid="chat-send-button"]').click();
         await approveUntil(page, "Two jobs started.");
 
-        // 取会话并等 run 收尾（避免 CHAT_IN_PROGRESS 与重载竞态；PLAN-0464 起
+        // 取会话并等 run 收尾（避免 CHAT_IN_PROGRESS 与重载竞态；
         // run 终态以 `/chat/runs/{runId}` 为关联面）。
         const sessionId = await resolveSessionId(request);
         await awaitLatestChatRunTerminal(request, sessionId);
@@ -583,7 +583,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         expect(controlChunk.jobStatus, "the other same-run job keeps running").toBe("running");
 
         // S3 未确认分支 UI 反馈：真实栈无法稳定复现「SIGKILL 后仍存活」→ 路由拦截 502
-        // PLAN-0465 T2.1：UI cancel 走 canonical 路径 /workspaces/{ws}/jobs/{jobId}/cancel。
+        // UI cancel 走 canonical 路径 /workspaces/{ws}/jobs/{jobId}/cancel。
         await page.route("**/api/v1/workspaces/*/jobs/*/cancel", async (route) => {
             await route.fulfill({
                 status: 502,
@@ -619,7 +619,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         });
         expect([200, 201]).toContain(otherReg.status());
         const otherToken = (await otherReg.json()).accessToken as string;
-        // PLAN-0465 T2.1：canonical 路径的越权语义 = Workspace access 先判归属，
+        // canonical 路径的越权语义 = Workspace access 先判归属，
         // 无关用户一律 404（不泄露 Workspace/Job 存在性）。
         const foreign = await request.post(
             `${CP_URL}/api/v1/workspaces/${sharedWs}/jobs/${cancelBody.jobId}/cancel`,
@@ -637,7 +637,7 @@ test.describe("@host PLAN-0366 MCP status + single job cancel", () => {
         const finalRunStatus = await awaitLatestChatRunTerminal(request, sessionId);
         expect(finalRunStatus, "run survives the single-job cancel").not.toBe("cancelled");
 
-        // S5 审计（PLAN-0465 T1.3 / PLAN-0462 decision #8）：domain transition
+        // S5 审计：domain transition
         // history 落 `workspace_job_history`——MCP 起的 Job 从 running 直接入域
         // （start 事件 to_status=running），取消产生 cancel 事件
         // （from=running → to=cancelled，cancel_reason=user_cancel）。

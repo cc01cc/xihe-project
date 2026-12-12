@@ -49,7 +49,7 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
                     accessToken: account.accessToken,
                     workspaceId,
                 });
-                // task-1655：概览页的「新建会话」要求用户层 llm profile 能解析到一条 READY
+                // 概览页的「新建会话」要求用户层 llm profile 能解析到一条 READY
                 // 连接（否则在 CTA 处就弹「没有可用的模型连接」，选择器根本不开）。连接只是
                 // 一半，profile 指向它才是可解析的默认模型。
                 const profile = await request.put(

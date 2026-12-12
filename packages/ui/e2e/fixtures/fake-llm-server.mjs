@@ -7,8 +7,8 @@ const port = Number(process.env.XIHE_FAKE_LLM_PORT ?? "13642"),
     mode = process.env.XIHE_FAKE_LLM_MODE ?? "success";
 const pendingSpawnResponses = new Set();
 
-// PLAN-0648 (mode=chain): run a scripted sequence of existing modes for one
-// conversation. The script name comes from XIHE_FAKE_LLM_MODE ("chain:<name>");
+// mode=chain: run a scripted sequence of existing modes for one conversation.
+// The script name comes from XIHE_FAKE_LLM_MODE ("chain:<name>");
 // each step is just an existing mode name — per-step parameters stay with each
 // mode's marker convention (the spec embeds the marker in the matching turn's
 // user message). The cursor is keyed by the conversation fingerprint (first
@@ -62,7 +62,7 @@ function resolveChainMode(requestBody) {
     // 一轮用户消息可能触发多个 LLM 请求（请求1 → 工具调用 → 工具结果 → 请求2…）。
     // 只有「最后一条是新的 user 消息」才推进游标；轮内续请求（tool/assistant 结尾）
     // 与完全相同的重试都**重放当前步**，让 builder 自己的 followUp 分支收尾——
-    // 否则一轮会吃掉两步，链从第 2 轮起整体错位（2026-11-04 首跑前实测推理）。
+    // 否则一轮会吃掉两步，链从第 2 轮起整体错位（实测推理）。
     const freshTurn = lastMessage?.role === "user";
     let index;
     if (turnFp === state.lastTurnFp) {
@@ -118,7 +118,7 @@ async function readBody(request) {
 }
 
 async function sendCompletion(response, provider, requestBody) {
-    // PLAN-0341 T2.2 (mode: overflow): must decide BEFORE the SSE preamble —
+    // mode: overflow — must decide BEFORE the SSE preamble:
     // first attempt returns HTTP 400 context_length_exceeded (maps to Agent
     // CONTEXT_OVERFLOW); the post-compact retry (SUM present) streams success.
     if (mode === "overflow") {
@@ -126,7 +126,7 @@ async function sendCompletion(response, provider, requestBody) {
         return;
     }
 
-    // PLAN-0648 (mode=chain): the scripted per-conversation mode overrides the
+    // mode=chain: the scripted per-conversation mode overrides the
     // startup mode. Exhaustion resolves to "text" here, which falls through the
     // dispatch below into the default success path (plain prose, no tool call).
     const chainResolved = resolveChainMode(requestBody);
@@ -195,13 +195,13 @@ async function sendCompletion(response, provider, requestBody) {
         return;
     }
 
-    // PLAN-0660 T5.23: deterministic `ask_user` tool call (chain step `ask_user`).
+    // deterministic `ask_user` tool call (chain step `ask_user`).
     if (effectiveMode === "ask_user") {
         sendAskUserCompletion(response, requestBody);
         return;
     }
 
-    // task-724 C1 negative control: a tool call whose name is not in the tool
+    // Negative control: a tool call whose name is not in the tool
     // registry. The Agent graph answers it with an error ToolMessage
     // (`<name> is not a valid tool`), and the checkpoint saver must latch
     // instead of persisting the unknown schema. The follow-up turn returns
@@ -216,7 +216,7 @@ async function sendCompletion(response, provider, requestBody) {
         return;
     }
 
-    // PLAN-0508 T5.1 transport telemetry categories (default/success mode,
+    // transport telemetry categories (default/success mode,
     // marker-gated so one run can cover all three):
     //  - XIHE-E2E-SLOW <ms>: stall before the first chunk (slow first response);
     //  - XIHE-E2E-DROP: tear the SSE stream down right after the preamble
@@ -234,7 +234,7 @@ async function sendCompletion(response, provider, requestBody) {
         return;
     }
 
-    // PLAN-0658 R9: reasoning 段落（`<think>…</think>` 内联载体，见 reasoning-chunks.mjs）。
+    // reasoning 段落（`<think>…</think>` 内联载体，见 reasoning-chunks.mjs）。
     // 两条激活通道：提示词 marker（按消息触发，不改 runner 的 --llm-mode）/ 整机 mode=reasoning。
     // 未命中时返回 null ⇒ 下面的成功路径与既有模式**逐字节不变**。
     const reasoningSegments = composeReasoningStream(lastUserText, {
@@ -246,7 +246,7 @@ async function sendCompletion(response, provider, requestBody) {
     }
 
     const lastMessage = requestBody.messages?.at(-1)?.content ?? "empty";
-    // PLAN-0307 T2.17 (V17): echo the model so a spec can prove that the
+    // echo the model so a spec can prove that the
     // UI-saved config actually reached the LLM call.
     const modelEcho = requestBody.model ? ` model=${requestBody.model}` : "";
     const chunks = [
@@ -448,7 +448,7 @@ function writeToolCall(response, id, name, args) {
 }
 
 /**
- * PLAN-0658 R9: 按 `composeReasoningStream` 的冻结段落表逐段下发（每段一个 delta，
+ * 按 `composeReasoningStream` 的冻结段落表逐段下发（每段一个 delta，
  * 30ms 间隔），因此 reasoning 段落**确实是流式**到达的，而不是一次性整块。
  */
 async function sendReasoningCompletion(response, segments) {
@@ -508,7 +508,7 @@ function sendApprovalCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0497 T2.2 (mode: credential_acquire): deterministic acquire_credential
+// mode: credential_acquire — deterministic acquire_credential
 // tool call. The spec embeds the target id in the user message:
 // XIHE-E2E-ACQUIRE <credentialId> — the first turn issues the tool call; the
 // tool-result follow-up answers with a fixed confirmation that never echoes the
@@ -562,7 +562,7 @@ function sendCredentialAcquireCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-292 M1/M3 (mode: write_file): deterministic write_file tool call for
+// mode: write_file — deterministic write_file tool call for
 // hermetic grant-hash + recovery specs. The spec embeds a marker in the user
 // message: XIHE-E2E-WRITE <path> <content...>. The content is emitted verbatim
 // so the approval preview exceeds the 500-char truncation bound and the
@@ -570,10 +570,10 @@ function sendCredentialAcquireCompletion(response, requestBody) {
 function sendWriteFileCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    // PLAN-294 M1 made conversation history (including old tool results) part
-    // of every request, so "any tool result present" no longer identifies the
-    // follow-up phase. The user's marker is the phase signal instead: a fresh
-    // write_file request carries a marker in the LAST user message.
+    // Conversation history (including old tool results) is part of every request,
+    // so "any tool result present" does not identify the follow-up phase. The
+    // user's marker is the phase signal instead: a fresh write_file request
+    // carries a marker in the LAST user message.
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-WRITE ");
@@ -624,7 +624,7 @@ function sendWriteFileCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0510: exact Host checkpoint-resume lane. The first provider turn emits
+// exact Host checkpoint-resume lane. The first provider turn emits
 // one deterministic pending mutation call; after the matching ToolMessage is
 // delivered, the follow-up returns fixed text and never echoes tool arguments.
 function sendCheckpointResumeCompletion(response, requestBody) {
@@ -682,7 +682,7 @@ function sendCheckpointResumeCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0493 T3.2/T4.1 (mode: repeat): emits the SAME glob tool call every turn
+// mode: repeat — emits the SAME glob tool call every turn
 // so the observation window deterministically walks both tiers with one
 // signature — 2nd identical attempt warns, 3rd/4th are refused without
 // execution, 5th escalates to RUN_NO_PROGRESS. The attempt counter derives
@@ -738,14 +738,14 @@ function sendRepeatCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-294 M0 (mode: history-marker): pins the "no conversation memory" gap.
+// mode: history-marker — pins the "no conversation memory" gap.
 // The spec embeds a per-turn marker in the user message: XIHE-E2E-HIST <token>.
 // The fake LLM scans the ENTIRE messages array (system + full history, exactly
 // what the real provider would receive) for prior markers and echoes the
 // findings — so a passing turn-2 assertion requires turn-1's marker to have
-// reached the provider request. Under the current broken pipeline (no history
-// into the LLM input), only the current turn's marker is ever visible and the
-// spec's turn-2 expectation fails, which is precisely the M0 pin.
+// reached the provider request. While the pipeline keeps prior turns out of the
+// LLM input, only the current turn's marker is visible and the spec's turn-2
+// expectation fails — that failure is the pin.
 function sendHistoryMarkerCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         seen = [],
@@ -770,7 +770,7 @@ function sendHistoryMarkerCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0341 T2.2 (mode: overflow): deterministic CONTEXT_OVERFLOW probe.
+// mode: overflow — deterministic CONTEXT_OVERFLOW probe.
 // User message carries `XIHE-E2E-OVERFLOW`. Without a compacted SUM system
 // message the fake provider refuses with context_length_exceeded; after CP
 // force-compact + retry the SUM marker is present and the run succeeds.
@@ -818,7 +818,7 @@ const server = createServer(async (request, response) => {
     // No keep-alive on this fixture. The CP pools upstream connections; when a pooled socket
     // outlives Node's default 5s keep-alive window the next dispatch reuses a connection the
     // server already closed and the CP reports `dispatch_transport_failed detail=Connection
-    // reset`, which ends the run before the deterministic tool call (measured 2026-12-08:
+    // reset`, which ends the run before the deterministic tool call (measured: the
     // approval lane flaked exactly this way). Closing per response removes the reuse race.
     response.setHeader("Connection", "close");
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
@@ -982,11 +982,11 @@ function sendSpawnAgentCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0308 M1 收尾（mode: exec_command）：确定性的长命令 execute_command 工具调用，
+// mode: exec_command — 确定性的长命令 execute_command 工具调用，
 // 供“三跳等待值 + 预算跑满”冒烟使用。spec 在用户消息里嵌入标记：
 //   XIHE-E2E-EXEC <shell command> [--timeout <secs>]
 // `--timeout` 透传给沙盒自身的单命令界（不传则用容器默认 30s —— 那是沙盒内层界，
-// 不属于 PLAN-0308 的三跳预算模型；冒烟必须显式给出更长的界才能验证外层预算）。
+// 不属于三跳外层预算模型；冒烟必须显式给出更长的界才能验证外层预算）。
 function sendExecCommandCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
@@ -1034,7 +1034,7 @@ function sendExecCommandCompletion(response, requestBody) {
         return;
     }
 
-    // PLAN-0342 T2.2: echo whether the tool message carried the injected
+    // echo whether the tool message carried the injected
     // diagnostics block so the spec can prove the model-visible channel.
     const diagSeen = messages.some(
         (m) =>
@@ -1049,7 +1049,7 @@ function sendExecCommandCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0344 (mode: job): deterministic durable-job flow. The user message
+// mode: job — deterministic durable-job flow. The user message
 // carries the XIHE-E2E-JOB marker; the first completion starts a background
 // job that prints two lines and stays alive (>page TTL is irrelevant here),
 // and the follow-up streams a plain answer so the run reaches done(success).
@@ -1100,7 +1100,7 @@ function sendJobCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0366 (mode: job-cancel): deterministic two-job flow for single-job cancel.
+// mode: job-cancel — deterministic two-job flow for single-job cancel.
 // The marker message emits TWO start_background_process calls in one completion
 // (target A `cancel-target-a` + control B `keep-running-b`, each through the
 // approval gate); the tool-result follow-up closes the run. A later user message
@@ -1167,7 +1167,7 @@ function sendJobCancelCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0308 M1 收尾（mode: read_file）：非审批工具调用的最小确定性驱动。
+// mode: read_file — 非审批工具调用的最小确定性驱动。
 // 用于隔离「审批后挂起」与「所有 MCP 工具调用都挂起」两类故障：
 //   XIHE-E2E-READ <path>
 function sendReadFileCompletion(response, requestBody) {
@@ -1220,14 +1220,12 @@ function sendReadFileCompletion(response, requestBody) {
     response.end("data: [DONE]\n\n");
 }
 
-// PLAN-0660 T5.23（mode: ask_user / chain 步）：确定性的 `ask_user` 工具调用。
-//
+// mode: ask_user / chain 步 — 确定性的 `ask_user` 工具调用。
 // 与 read_file/write_file 同构：一轮里第一次请求发 tool_call，工具之后的续请求
 // （last.role === "tool"）返回纯文本收尾。区别在阻塞语义：`ask_user` 会把整轮 run
-// **停住**直到人类作答（T5.15 共享 human-wait 队列），所以这个 followUp 只会在
+// **停住**直到人类作答（共享 human-wait 队列），所以这个 followUp 只会在
 // 回答落库、CP 经 `/internal/v1/agent/user-question/respond` 把答案推回 Agent 之后出现
-// ——正好是「作答 → agent 继续」的端到端断言点（T5.23 判据 V8）。
-//
+// ——正好是「作答 → agent 继续」的端到端断言点。
 // 问题正文取同轮 user 消息里的 `XIHE-E2E-ASK <text>` 标记（无标记用固定追问兜底），
 // 这样多个 spec 可在同一栈上按会话激活同一条链（`XIHE-E2E-CHAIN ask-user`）。
 function sendAskUserCompletion(response, requestBody) {
@@ -1275,7 +1273,7 @@ function sendAskUserCompletion(response, requestBody) {
 }
 
 /**
- * task-724 C1 negative control: one deterministic tool call whose name is not
+ * Negative control: one deterministic tool call whose name is not
  * registered with the graph. The tool name is a stable marker the spec greps
  * for in `messages.tool_calls` and in checkpoint payloads.
  */

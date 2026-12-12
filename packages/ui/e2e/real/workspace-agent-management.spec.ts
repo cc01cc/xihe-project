@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -50,7 +50,7 @@ function scalarCount(sql: string): number {
 }
 
 /**
- * task-1165：走**现役 UI 入口**重取候选区（`WorkspaceAgentsPanel.vue:193` 的
+ * 走**现役 UI 入口**重取候选区（`WorkspaceAgentsPanel.vue:193` 的
  * `workspace-agent-refresh` ⇒ `refreshAgentsAndCandidates()`，`useAgentsPanelList.ts:137-141`
  * 先读列表再读候选——候选去重依赖已绑定集合，绕开 UI 自己打 `?includeBindable=true`
  * 会读到「已绑却仍列为候选」的假状态，那不是产品给用户的读数）。
@@ -97,11 +97,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         { actionClass: "MANAGE_WORKSPACE_AGENTS", resource: workspaceB },
     ]);
 
-    // BL-343：本 spec 的 owner 用户此前**从未配置 provider connection / llm profile**，而
+    // owner 用户没有 provider connection / llm profile（`registerJourneyUser` 只建用户与 workspace），而
     // `POST /api/v1/sessions` 在解析不出可用 profile 时会 409 `LLM_PROFILE_CONFLICT`。
-    // 用既有夹具补齐（`registerJourneyUser` 不做这一步，plan0670-* 系列都是显式补的）。
-    // 实测依据（BL-346 探针）：**有** ready 连接 + **无** model intent ⇒ 开会话 201；
-    // 无连接时才会 409/400 —— 所以阻塞点是连接/profile，不是 model intent。
+    // 这里用既有夹具补齐：**有** ready 连接 + **无** model intent ⇒ 开会话 201；
+    // 无连接时才会 409/400 —— 阻塞点是连接/profile，不是 model intent。
     await ensureFakeUserProvider(request, {
         accessToken: owner.authToken,
         workspaceId: owner.workspaceId,
@@ -117,7 +116,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     });
     seedPage(page, owner);
 
-    // PLAN-0752：`/settings/policy` 仍重定向，但落点从旧配置页改为实例层默认域页。
+    // `/settings/policy` 仍重定向，落点是实例层默认域页。
     await page.goto("/settings/policy", { waitUntil: "load" });
     await expect(page).toHaveURL(/\/settings\/instance\/llm-provider$/);
     await expect(page.locator('a[href="/settings/policy"]')).toHaveCount(0);
@@ -129,9 +128,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const templatePanel = page.getByTestId("agent-config-panel");
     await expect(templatePanel).toBeVisible();
 
-    // task-1914 / D-2013 + dbce3bf99：旧「新建角色/新建模板」表单（`agent-role-*` /
-    // `agent-template-name|role|provider|model|form`）已整体退役；现役设置页只剩模板读面
-    // （表格/详情/编辑/版本/归档）。模板改走 `POST /api/v1/agent-templates`，preset 行由隔离库
+    // 设置页没有「新建角色/新建模板」表单（`agent-role-*` / `agent-template-*` 写面已摘除），
+    // 只剩模板读面（表格/详情/编辑/版本/归档）。模板走 `POST /api/v1/agent-templates`，preset 行由隔离库
     // 直插（CP 无 preset 写面）。本用例的验收点仍是真栈模板+主体+绑定链路，故用夹具建模板，
     // 再在设置页读回同一行（下面重进设置页时面板会重新拉取列表）。
     await seedUserAgentTemplate(request, owner.headers, {
@@ -187,18 +185,18 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         path: testInfo.outputPath("agent-template-created-in-settings.png"),
     });
 
-    // task-134：智能体面板入口 = 成员页 -> 智能体页签（工具栏入口随 D-1538 退役）。
+    // 智能体面板入口 = 成员页 -> 智能体页签（工具栏没有入口）。
     await openAgentsPanel(page, { workspaceId: workspaceA, timeout: LONG_TIMEOUT_MS });
     const dialog = page.getByTestId("workspace-agent-management-dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("暂无活动会话")).toHaveCount(0);
 
-    // ── task-1165（Lead 裁定 = A 案）：创建改走**现役唯一用户门** ──────────────────────────
-    // 旧落点 `agent-principal-name` / `-template` / `-create-form` / `-create` 已随 task-928
-    // （用户裁定 2026-11-24「工作区只绑不建」）从 `WorkspaceAgentsPanel` 整体摘除
-    // ⇒ `[实测]` 四个 id 在 `src/**` 全 0 命中。现役创建门是
-    // `POST /api/v1/agent-principals` + **空** `X-Workspace-Id`（`AgentPrincipalController.java:149`
-    // 只要求 `isAuthenticated()`；`AgentPrincipalService.requireCreationAction` 在无工作区上下文时
+    // ── 创建走**现役唯一用户门** ──────────────────────────────────────────────────────────
+    // `WorkspaceAgentsPanel` 没有「新建主体」表单：`agent-principal-name` / `-template` /
+    // `-create-form` / `-create` 四个 id 在 `src/**` 全 0 命中（「工作区只绑不建」）。
+    // 现役创建门是 `POST /api/v1/agent-principals` + **空** `X-Workspace-Id`
+    // （`AgentPrincipalController.java:149` 只要求 `isAuthenticated()`；
+    // `AgentPrincipalService.requireCreationAction` 在无工作区上下文时
     // 走 `CREATE_OWN_AGENT`，`settingsIa.ts:627-631` 记该门 G4b 已关闭）。
     // `[实测]` 本卡探针：该调用 = **201**，回包 `origin=USER`，
     // 审计 `agent_principal_created.details.authorizationAction = CREATE_OWN_AGENT`。
@@ -219,13 +217,12 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(createdPrincipal.templateId).toBe(templateId);
     expect(createdPrincipal.templateName).toBe("Browser Workspace Reader");
     expect(createdPrincipal.origin, "用户门建出来的普通成员 origin=USER").toBe("USER");
-    // task-1165 契约读数（**不是放宽断言**）：`systemPrompt` 自 task-974 / R35
-    // （用户裁定 2026-11-24）起是 `AgentPrincipalCreateView` 的 **required** 字段
-    // （`docs/api/openapi.yaml:8485`，投影实现 `AgentPrincipalWireView.java:62`
-    // 从冻结快照取 `template_snapshot.systemPrompt`）。⇒ 旧断言
-    // 「create 回包整体不得含模板提示词」今天在本链路**不可能成立**，
-    // 且与落点无关（同一端点的回包，UI 按钮那条死落点也一样会含）。
-    // 改法 = 按契约**精确断言这个字段等于快照值**（含即证明回显读的是持久快照），
+    // 契约读数（**不是放宽断言**）：`systemPrompt` 是 `AgentPrincipalCreateView` 的
+    // **required** 字段（`docs/api/openapi.yaml:8485`，投影实现 `AgentPrincipalWireView.java:62`
+    // 从冻结快照取 `template_snapshot.systemPrompt`）。⇒
+    // 「create 回包整体不得含模板提示词」在本链路**不可能成立**，
+    // 且与落点无关（同一端点的回包，UI 按钮那条入口也一样会含）。
+    // 判据 = 按契约**精确断言这个字段等于快照值**（含即证明回显读的是持久快照），
     // 防泄露的判据仍留在它真正该在的两处：下方 `audit_logs.details` 与主机日志扫描
     // （两者仍逐条 `not.toContain(TEMPLATE_PROMPT)`，未削弱），
     // 凭证类哨兵在本回包上也仍然禁（下一行）。
@@ -270,10 +267,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         false,
     );
 
-    // task-1165：绑定走候选行的现役按钮（`agent-candidate-bind-<pid>`，
+    // 绑定走候选行的现役按钮（`agent-candidate-bind-<pid>`，
     // `WorkspaceAgentsPanel.vue:174` ⇒ `bindCandidate` ⇒ `PUT` **省略** permissions，
-    // D-1109/47A ⇒ CP 记 `capSource=baseline`）。旧落点 `agent-principal-bind` 与
-    // 「绑定时顺手勾 cap」这一支已随 task-928 的「只绑不建」消失：绑定与显式上限是两次独立写入。
+    // ⇒ CP 记 `capSource=baseline`）。绑定与显式上限是两次独立写入，
+    // 不存在「绑定时顺手勾 cap」这一支。
     const bindResponsePromise = page.waitForResponse(
         (response) =>
             response.url().endsWith(`/api/v1/workspaces/${workspaceA}/agents/${principalId}`) &&
@@ -295,10 +292,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         `baseline 上限不该是空集：${JSON.stringify(baselinePermissions)}`,
     ).toBeGreaterThan(0);
 
-    // task-1165（第一段上限读数，只读不写）：`startEditing` 按 CP 记的 `capSource` 回显
+    // 第一段上限读数（只读不写）：`startEditing` 按 CP 记的 `capSource` 回显
     // （baseline ⇒ 继承态），继承态**不渲染**逐原子勾选框（`AgentCapEditorSection.vue:188-196`；
     // 单测 `WorkspaceAgentsPanel.spec.ts:746` 钉住继承态里 `agent-cap-write` 不存在），
-    // 所以「绑定后立刻就是 read@src/*」这个旧形态在产品里已经不成立。
+    // 所以绑定后不会立刻变成 `read@src/*`。
     const bindingA = page.getByTestId(`workspace-agent-${principalId}`);
     await expect(bindingA).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(
@@ -312,7 +309,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     await bindingA.getByTestId(`workspace-agent-cap-mode-explicit-${principalId}`).click();
     // 两态可分辨的闭环：切显式态后勾选框必须出现（不是恒无，也不是恒有）。
     await expect(page.getByTestId("agent-cap-read")).toBeVisible();
-    // task-928 的提交前门（产品现状，如实钉住而不是绕过）：显式草稿由 `permissionsSnapshot`
+    // 提交前门（产品现状，如实钉住而不是绕过）：显式草稿由 `permissionsSnapshot`
     // 播种（`useAgentsPanelCapability.ts:234`），继承来的 baseline 集合含有操作者自己**没有**的
     // 原子 ⇒ `capExceedsActorError` 非空 ⇒ 保存按钮 disabled（`AgentCapEditorSection.vue:367-371`）。
     // ⇒ 本用例的显式上限写入只能走 API（与 workspace B 的绑定同形）；UI 仍负责读回已存上限。
@@ -333,18 +330,18 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     );
     expect(bindBResponse.status(), await bindBResponse.text()).toBe(200);
 
-    // BL-343：绑定期望账本的**基线点**必须移到绑定动作之后。PLAN-0651 D-174 起，主体绑定授权预设会
-    // 通过 `PresetGrantMaterializer` materialize `source='assigned'` 的 grants 行（V186 起新写用 `GrantSources.ASSIGNED`）
-    // ——这是新语义，不是"改能力时偷偷发授权"。原先在创建后就取基线，导致 `preset:` 行一出现就判红。
-    // 守卫的原意（改能力不产生 grant 行）不变：基线之后只做 UI 能力编辑，再比对账本必须逐字相同。
+    // 绑定期望账本的**基线点**在绑定动作之后。主体绑定授权预设会
+    // 通过 `PresetGrantMaterializer` materialize `source='assigned'` 的 grants 行
+    // （新写用 `GrantSources.ASSIGNED`）——这不是"改能力时偷偷发授权"。
+    // 守卫语义不变：基线之后只做 UI 能力编辑，再比对账本必须逐字相同。
     const principalGrantsBefore = queryIsolatedPostgres(
         `SELECT source || ':' || permissions::text FROM grants ` +
             `WHERE subject_type = 'agent_principal' AND subject_id = '${principalId}'::uuid ORDER BY source`,
     );
 
-    // task-1165：显式上限的**写入**走 API（UI 那条路被 task-928 的 actor-ceiling 门禁用，
-    // 已在上方如实钉住 disabled + 两态可分辨），写入仍是一次 PUT ⇒ `workspace_agent_cap_updated`
-    // 计数保持 1（与旧用例等价，没有多造一条审计）。终态与旧用例逐字相同：
+    // 显式上限的**写入**走 API（UI 那条路被 actor-ceiling 门禁用，
+    // 上方已如实钉住 disabled + 两态可分辨），写入仍是一次 PUT ⇒ `workspace_agent_cap_updated`
+    // 计数保持 1（没有多造一条审计）。终态：
     // `read@src/*` + `write@reports/*`，之后由 UI 读回（不靠回包自证）。
     const capUpdateResponse = await request.put(
         `${CP_URL}/api/v1/workspaces/${workspaceA}/agents/${principalId}`,
@@ -388,8 +385,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         headers: secondOwner.headers,
     });
     expect(bindingBResponse.status()).toBe(200);
-    // BL-343：`GET /api/v1/workspaces/{id}/agents` 自 PLAN-0622 M1.2（`474c2153`）起返回**冻结封套**
-    // `{agents:[…]}`（此前是裸数组）。按封套解析，不做"数组/封套都兼容"的宽松解析——宽松解析会让
+    // `GET /api/v1/workspaces/{id}/agents` 返回**冻结封套** `{agents:[…]}`。
+    // 按封套解析，不做"数组/封套都兼容"的宽松解析——宽松解析会让
     // 下次契约再变时又静默通过。
     const bindingBEnvelope = (await bindingBResponse.json()) as {
         agents: Array<{
@@ -417,11 +414,11 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const reloadedBinding = page.getByTestId(`workspace-agent-${principalId}`);
     await expect(reloadedBinding).toContainText("reports/*");
 
-    // BL-343：这里曾经稳定红，真因是**夹具缺 provider 连接/profile**（不是产品缺陷，也不是 model intent）：
+    // 真因是**夹具缺 provider 连接/profile**（不是产品缺陷，也不是 model intent）：
     // `registerJourneyUser` 只建用户与 workspace，不建 `provider-connections`，而 `POST /sessions`
-    // 在解析不出可用 profile 时必 409 `LLM_PROFILE_CONFLICT`。实测（BL-346 探针，2026-11-06）：
+    // 在解析不出可用 profile 时必 409 `LLM_PROFILE_CONFLICT`。三种读数：
     //   · 无连接 + 无 model intent ⇒ 409 LLM_PROFILE_CONFLICT
-    //   · 无连接 + 有 model intent ⇒ 400 PROVIDER_REQUIRED（说明"有 intent"只是换了一道门）
+    //   · 无连接 + 有 model intent ⇒ 400 PROVIDER_REQUIRED（"有 intent"只是换了一道门）
     //   · **有** ready 连接 + **无** model intent ⇒ **201**（profile 从 user llm-provider 解析成功）
     // ⇒ 在测试前置里补 `ensureFakeUserProvider` 即可（见本 spec 开头），断言保持严格不变。
     const historicalSessionResponse = await request.post(`${CP_URL}/api/v1/sessions`, {
@@ -442,8 +439,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     );
     await unbindButton.click();
     expect((await deleteResponsePromise).status()).toBe(204);
-    // task-1165：旧的「解绑后面板显示`此工作区尚未绑定智能体`」在本链路**语义前提已失效**——
-    // `[实测]` task-1015 / D-1935 起，工作区创建时系统会物化**默认名册**（隔离库读数：
+    // 解绑后不会出现「此工作区尚未绑定智能体」：工作区创建时系统会物化**默认名册**（隔离库读数：
     // 每个新工作区都有 `Lead` / `WorkerA` / `WorkerB` 三行 `workspace_agents`，
     // `cap_source=baseline`，审计 `authorizationAction=default-materialize`），
     // ⇒ `noBoundAgent` 那个整区空态对 journey 用户的工作区**永远不成立**
@@ -482,14 +478,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
                 `AND user_id = '${actorUserId}'::uuid AND resource_id = '${principalId}'`,
         ),
     ) as Record<string, unknown>;
-    // BL-343：D-174（`51d3fa95`）"create 单 workspace 授权路径"之后，创建主体命中的原子是
-    // `MANAGE_WORKSPACE_AGENTS`（审计记录的是**实际授权原子**），不再是旧的 `CREATE_ACCOUNT`。
-    // task-1165：本链路改走**用户门** ⇒ 审计里的实际授权原子是 `CREATE_OWN_AGENT`
+    // 走**用户门**时，审计里的实际授权原子是 `CREATE_OWN_AGENT`
     // （`AgentPrincipalService.requireCreationAction`：无工作区上下文 ⇒ CREATE_OWN_AGENT；
-    // `[实测]` 本卡探针的 `agent_principal_created.details.authorizationAction` 原文即
-    // `CREATE_OWN_AGENT`）。**这不是放宽**：审计仍钉「记录的是真正授权这次写入的原子」，
-    // 只是那条原子在本链路下不是 `MANAGE_WORKSPACE_AGENTS`。
-    // 若将来 task-1168 补回「实例主体 → 工作区」入口，应另加一条覆盖工作区门的 create 断言，
+    // `agent_principal_created.details.authorizationAction` 原文即 `CREATE_OWN_AGENT`）。
+    // 带工作区上下文时命中的是 `MANAGE_WORKSPACE_AGENTS`。**这不是放宽**：
+    // 审计仍钉「记录的是真正授权这次写入的原子」，只是那条原子在本链路下不是
+    // `MANAGE_WORKSPACE_AGENTS`。
+    // 若将来补回「实例主体 → 工作区」入口，应另加一条覆盖工作区门的 create 断言，
     // 而不是把本条改回去。
     expect(principalAudit).toMatchObject({
         authorizationAction: "CREATE_OWN_AGENT",
@@ -512,9 +507,9 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         ),
     ).toBe(1);
     const templateAuditDetails = JSON.parse(templateAudit) as Record<string, unknown>;
-    // task-1914：模板表行的审计由 `AgentTemplateWriteSupport.recordAudit` 写
+    // 模板表行的审计由 `AgentTemplateWriteSupport.recordAudit` 写
     // （action=`agent_template_created`，details 里是 scope/scopeId/templateId/presetId/version），
-    // 不再是旧 config 写面的 `changedKeys`/`permissionDiff`。
+    // 不是 config 写面的 `changedKeys`/`permissionDiff`。
     expect(templateAuditDetails).toMatchObject({
         authorizationAction: "CREATE_TEMPLATE",
         scope: "user",
@@ -549,8 +544,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         authorizationAction: "MANAGE_WORKSPACE_AGENTS",
         principalId,
         permissionsBefore: [],
-        // task-1165：绑定不再顺带上限 ⇒ `permissionsAfter` 是 CP 记的 **baseline 集合**
-        // （探针原文：13 个 `action:*` 原子），不是旧断言的 `read@src/*`。
+        // 绑定不顺带上限 ⇒ `permissionsAfter` 是 CP 记的 **baseline 集合**
+        // （探针原文：13 个 `action:*` 原子），不是 `read@src/*`。
         // 值从**同一次 PUT 的回包**派生（硬编码 13 项就是下一次目录扩原子时烂掉的那类常量），
         // 但等值判断仍是严格 `toEqual`：审计写的必须与写面返回的逐字相同。
         permissionsAfter: baselinePermissions,
@@ -590,13 +585,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     });
     expect(unbindAudit).not.toHaveProperty("permissionsAfter");
 
-    // BL-343：`workspace-agent-management-dialog` 已**不是弹窗**——`WorkspaceAgentsPanel.vue:980`
-    // 的注释写明「relocation. It is now the panel body, not a modal」，所以旧 spec 那套
-    // `modal-content` + `Close` 按钮 + 关闭后计数为 0 的路径已不存在。改按当前结构：离开该路由后
-    // 面板随之消失，并仍**严格**断言它已不在（不是把断言删掉，只是换到正确的时机）。
+    // `workspace-agent-management-dialog` 不是弹窗——`WorkspaceAgentsPanel.vue:980`
+    // 的注释写明「relocation. It is now the panel body, not a modal」，所以没有
+    // `modal-content` + `Close` 按钮。按当前结构：离开该路由后面板随之消失，
+    // 并仍**严格**断言它已不在（不是把断言删掉，只是换到正确的时机）。
     await page.goto("/settings/user/agent-config", { waitUntil: "load" });
     await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(0);
-    // task-1914：模板归档 = `POST /agent-templates/{id}/archive`（两次点击确认；行随后从
+    // 模板归档 = `POST /agent-templates/{id}/archive`（两次点击确认；行随后从
     // active 列表消失，归档行仍在 includeArchived=true 的历史里）。
     await templatePanel.getByTestId(`agent-template-open-${templateId}`).click();
     const detailDrawer = page.getByTestId("agent-template-detail-drawer");
@@ -623,7 +618,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
 
     const e2eRunId = process.env.XIHE_E2E_RUN_ID;
     if (!e2eRunId) throw new Error("XIHE_E2E_RUN_ID is required for isolated log scanning");
-    // BL-547（task-175）：runner 进程内重试会把 host root 改名为 <runId>-rN，原路径在重试轮
+    // runner 进程内重试会把 host root 改名为 <runId>-rN，原路径在重试轮
     // 直接 ENOENT。按基名匹配该 run 的全部轮次目录，每一轮的日志都扫（不削弱断言）。
     const runBase = e2eRunId.replace(/-r\d+$/, "");
     const hostRoot = resolve(process.cwd(), "../../.tmp/e2e-host");
@@ -651,10 +646,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         expect(content, `${file} leaked a provider secret`).not.toContain(PROVIDER_SECRET_SENTINEL);
     }
 
-    // task-1165：旧判据「前端一条会话 POST 都不许发」已被 task-928 的用户裁定推翻——
+    // 判据不是「前端一条会话 POST 都不许发」——
     // `WorkspaceView.vue:393-396` 明写「前端**不得**本地判空后 return，默认链由 CP 解析，
     // 本地没有默认时传空串让 CP 决定」⇒ 打开新建会话**必然**发一次默认探测 POST。
-    // 判据因此换成同样严格、但证的是现在这件事：
+    // 判据因此是同样严格、但证的是现在这件事：
     //   ① 探测请求恰好一条（不得退化成多条重试）；
     //   ② CP 必须**明确拒绝**（400 + `INVALID_REQUEST` + 默认链文案），不接受 2xx 静默成功；
     //   ③ 该工作区不得因此落任何会话行（下面按 durable 表核）。
@@ -683,14 +678,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     );
     await page.goto(`/workbench/${workspaceA}?newChat=1`, { waitUntil: "load" });
     expect((await emptyBindingReload).status()).toBe(200);
-    // task-1165：旧断言期望「此工作区尚未绑定智能体」，本链路拿不到它——不是落点灭失，是**产品新语义**：
-    // task-1015 / D-1935 起工作区创建即物化默认名册（`Lead`/`WorkerA`/`WorkerB`），
+    // 解绑后拿不到「此工作区尚未绑定智能体」——不是落点灭失，是**产品新语义**：
+    // 工作区创建即物化默认名册（`Lead`/`WorkerA`/`WorkerB`），
     // 解绑本主体后工作区 A 仍有 3 条 `bound=true` 行 ⇒
     // `WorkspaceView.vue:401-403` 的 `bound? "all-disabled" : "none-bound"` 必然走
     // `all-disabled` ⇒ 文案变「已绑定的智能体已被禁用…」。
-    // `[实测]` 但该分类与库内事实矛盾：隔离库 `agent_principals.disabled_at IS NULL`
-    // 对 Lead/WorkerA/WorkerB/T44PersistentAgent **全部为 f**（读数
-    // `internal/A03-xihe/evidence/2026-11-26-e2e-real-relocate/default-roster.txt`），
+    // 但该分类与库内事实矛盾：隔离库 `agent_principals.disabled_at IS NULL`
+    // 对 Lead/WorkerA/WorkerB/T44PersistentAgent **全部为 f**，
     // 没有任何主体被禁用，真实原因是「没有可用的默认主体」。
     // ⇒ 按本仓既有先例（`bl352-first-bind-loop.spec.ts` 用断言钉「产品缺口的存在性证明」）：
     // **这里如实断言当前文案**，它是缺陷存在的证据，不是「测试没写对」。
@@ -715,11 +709,10 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         scalarCount(`SELECT count(*) FROM sessions WHERE workspace_id = '${workspaceA}'::uuid`),
         "默认探测不得在 workspaceA 落任何会话",
     ).toBe(0);
-    // task-1165：CP 说「没有可用默认」后，UI 按 task-928 的回退链**必须**弹出手选对话框
+    // CP 说「没有可用默认」后，UI 按回退链**必须**弹出手选对话框
     // （`WorkspaceView.vue:404-405` `showAgentSelection = true`，宿主 `BaseModal.vue:144-171`）。
-    // 这一步过去被旧断言「一条 POST 都不许发」掩盖（那时前端本地判空直接 return，对话框不出现）；
-    // 现在它是真实产品行为，必须正面断言，并且**关掉对话框**再往下走 ——
-    // 否则 `modal-overlay` 会吃掉后续导航点击（本轮实测到的形态）。
+    // 这是真实产品行为，必须正面断言，并且**关掉对话框**再往下走 ——
+    // 否则 `modal-overlay` 会吃掉后续导航点击。
     const agentPicker = page.getByTestId("modal-content");
     await expect(agentPicker).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await expect(agentPicker.getByTestId("workspace-agent-principal-select")).toBeVisible();
@@ -729,10 +722,9 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     await page.getByTestId("modal-close").click();
     await expect(page.getByTestId("modal-backdrop")).toHaveCount(0);
 
-    // BL-554（2026-11-10 用户裁定；PLAN-0647 D-678 / PLAN-0689 A7 后的语义）：**不带工作区上下文**
-    // 的会话创建是「纯对话会话」`sessions.workspace_id IS NULL`，它没有工作区绑定可校验 ⇒ 未绑定到
-    // workspaceA 的 principal 也能创建（201），且会话**不落地**在该工作区。旧断言期望 403 是 PLAN-0647
-    // 之前的语义残留（那时代理商会回落到默认工作区，同一请求实际是工作区的）。
+    // **不带工作区上下文**的会话创建是「纯对话会话」`sessions.workspace_id IS NULL`，
+    // 它没有工作区绑定可校验 ⇒ 未绑定到
+    // workspaceA 的 principal 也能创建（201），且会话**不落地**在该工作区。
     const unboundWorkspacelessAttempt = await request.post(`${CP_URL}/api/v1/sessions`, {
         headers: owner.headers,
         data: { title: "Workspaceless after unbind", agentPrincipalId: principalId },
@@ -752,22 +744,21 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     ).toBe(0);
     // 工作区侧的真门（本条断言的真正对象）：**带** `X-Workspace-Id` 的同一请求必须 403 ——
     // `requireActiveWorkspaceBinding` 只认 workspace 作用域绑定（instance 角色绑定不构成工作区资格，
-    // PLAN-0629 语义），解绑后 `workspace_agents` 行与 workspace 角色授权都已删除。
+    // 解绑后 `workspace_agents` 行与 workspace 角色授权都已删除。
     const unboundWorkspaceAttempt = await request.post(`${CP_URL}/api/v1/sessions`, {
         headers: { ...owner.headers, "X-Workspace-Id": workspaceA },
         data: { title: "Must stay uncreated", agentPrincipalId: principalId },
     });
     expect(unboundWorkspaceAttempt.status(), await unboundWorkspaceAttempt.text()).toBe(403);
     // History kept: the pre-unbind session still resolves with the same PRIMARY.
-    // PLAN-0689 A7 / V133：`sessions.agent_principal_id` 已被删除（V133:18 `DROP COLUMN`），会话
-    // 身份改由 PRIMARY 参与者行承载 —— CP 的唯一读入口是
+    // 会话身份由 PRIMARY 参与者行承载，`sessions.agent_principal_id` 列不存在 —— 唯一读入口是
     // `SessionParticipantRepository.primaryPrincipalId` → `SessionViews.toView`，所以这里必须查同一张表，
     // 否则这条 case 会在 host lane 上抛 `column "agent_principal_id" does not exist`。
-    // 计数仍等价于"会话数"：`uq_session_participants_primary`（V92:95-96）保证每个会话最多一行 PRIMARY，
-    // `uq_session_participants_principal`（V92:90-91）保证每个 (session, principal) 最多一行。
+    // 计数仍等价于"会话数"：`uq_session_participants_primary` 保证每个会话最多一行 PRIMARY，
+    // `uq_session_participants_principal` 保证每个 (session, principal) 最多一行。
     // 不额外过滤 `disabled_at`：view 侧的 PRIMARY 读路径同样不过滤，两处必须同口径（解绑只删
     // `workspace_agents` 绑定，不动 `session_participants`，历史行本来就该留着）。
-    // PRIMARY 计数从 1 变 2：解绑前的历史会话 + 本次「纯对话」会话（BL-554 后者的
+    // PRIMARY 计数从 1 变 2：解绑前的历史会话 + 本次「纯对话」会话（后者的
     // PRIMARY 由 `SessionService.createAgentSession` → `ensurePrimaryParticipant` 一同落库）。
     expect(
         scalarCount(
@@ -794,14 +785,13 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         principalId,
     );
 
-    // ── PLAN-0610 W6/T6.1（2026-11-06 BL-343 校正）─────────────────────────────────────────────
-    // create 与 bind 是**两个独立原子**，但方向与旧用例相反：
+    // ── create 与 bind 是两个独立原子 ────────────────────────────────────────────────────
     //   · 建 agent principal 需要 **`MANAGE_WORKSPACE_AGENTS`（workspace 作用域、必须是具体 UUID）**；
     //     `AgentPrincipalService.requireCreationAction()` 注释写明这是 "the original default creation
-    //     authorization"，即原始设计，不是后来收紧。
+    //     authorization"，即原始设计。
     //   · **实例级 `CREATE_ACCOUNT` 只接受 `resource:"*"`**（`PrincipalGrantActionCatalog`），管的是
     //     「建账号（用户）」，**不构成建工作区 agent 的授权**。
-    // 旧用例假设「有 CREATE_ACCOUNT 就能建（201）、只是绑不了」，方向正好相反，故改写为**反向隔离**：
+    // 判据是**反向隔离**：
     //   ①④ 实例 CREATE_ACCOUNT + 工作区仅 WS_EDITOR ⇒ 建 = **403**，且错误指向 MANAGE_WORKSPACE_AGENTS；
     //   ②  工作区恢复 WS_OWNER（携带 MANAGE_WORKSPACE_AGENTS@该 ws）⇒ 建 = **201**；
     //   ③  保留「能建 ≠ 能绑」整组断言：用 ② 建出的主体，降级回 WS_EDITOR 后再绑 ⇒ 403 + 未绑定行仍在。
@@ -811,9 +801,8 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // ①/④ 实例级 CREATE_ACCOUNT 不足以建工作区 agent：WS_EDITOR 无 MANAGE_WORKSPACE_AGENTS ⇒ 403
     replaceWorkspaceRole(actorUserId, workspaceA, "WS_EDITOR");
     await openAgentsPanel(page, { timeout: LONG_TIMEOUT_MS });
-    // task-1165：UI 侧的「创建被拦」读数改按**现役 fail-closed 面**断言。
-    // 旧落点 `agent-create-forbidden-hint` / `agent-principal-create`（禁用态）随 task-928 消失；
-    // 现役形态是候选读面整请求 403 ⇒ `agent-candidates-forbidden`
+    // UI 侧的「创建被拦」读数按**现役 fail-closed 面**断言：
+    // 候选读面整请求 403 ⇒ `agent-candidates-forbidden`
     // （`WorkspaceAgentsPanel.vue:117`；`useAgentsPanelList.ts:124-129` 把 403 与
     // 「没有候选」分开：`forbidden` ≠ 空列表），且候选列表**不得**渲染 ⇒ 一个名字都不泄露
     // （CP 侧同判据：`listBindableCandidates` 在任何仓储读取之前先 `requireWorkspaceAgentManagement`）。
@@ -842,16 +831,16 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // ② 恢复工作区管理权（WS_OWNER 携带 MANAGE_WORKSPACE_AGENTS@workspaceA）⇒ 建 = 201
     replaceWorkspaceRole(actorUserId, workspaceA, "WS_OWNER");
     await openAgentsPanel(page, { workspaceId: workspaceA, timeout: LONG_TIMEOUT_MS });
-    // task-779 正向对照保留，但换成现役两态：
+    // 正向对照按现役两态：
     //   负态 = 403 时 `agent-candidates-forbidden` 在、列表不在（上面已钉）；
     //   正态 = 权限恢复后 forbidden 必须消失、候选列表必须真渲染出来。
-    // 「工作区门」这一支今天只能由 API 触发（UI 已无创建入口，task-928），
+    // 「工作区门」这一支只能由 API 触发（UI 无创建入口），
     // 所以 create 走 API、能力读数走 UI —— 两条都必须有读数，不接受只留 API 那条。
-    // task-1165 序因（本卡实测，不是落点灭失）：本用例前段已经按产品行为**删除**了
+    // 序因：本用例前段已经按产品行为**删除**了
     // `Browser Workspace Reader`（`agent-template-delete` 的两步确认 + PUT 200 + 行消失，
     // 同时验证「主体快照不受模板删除影响」）⇒ 到这里再引用该 templateId，
-    // CP 回答 404 `AGENT_TEMPLATE_NOT_FOUND`（原文见 evidence/after.txt）。
-    // 旧用例感觉不到这一点，是因为它在更早的落点就红了，从没跑到这里。
+    // CP 回答 404 `AGENT_TEMPLATE_NOT_FOUND`。
+    // 判据是先**正面钉住**「已删模板不可再被引用」（404 + 未建行），
     // 修法不是放宽：先**正面钉住**「已删模板不可再被引用」（404 + 未建行），
     // 再用无模板引用（CP `defaultSnapshot` 路径）证明本条真正要证的**工作区门**仍然放行。
     const staleTemplateResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {

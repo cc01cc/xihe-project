@@ -26,9 +26,9 @@ import ChatRunStatusBanners from "../../features/workspace/chat/components/ChatR
 import { useSecurityNotices } from "../../features/notifications/useSecurityNotices";
 
 /**
- * PLAN-0660 T5.6 —— user-channel 的**生产接线点**（`AppLayout.vue`）行为证据。
+ * user-channel 的**生产接线点**（`AppLayout.vue`）行为证据。
  *
- * 这组用例存在的理由：hook 与 store action 各自早有单测，但"生产 caller = 0"正是 T5.6 要修的病。
+ * 这组用例存在的理由：hook 与 store action 各自早有单测，但"生产 caller = 0"的缺陷只能在这里钉住。
  * 所以这里不测 hook 的内部逻辑（`useUserChannelSSE.spec.ts` 已覆盖），只测三件**接线**事实：
  * 1. 登录后的壳挂载时真的发出 `GET /api/v1/user-events`（带 Bearer，不是匿名轮询）；
  * 2. 帧真的流进 `sessionParticipants.onUserChannelHint`（能驱动名单重读，不是接了但丢在半路）；
@@ -300,7 +300,7 @@ beforeEach(async () => {
     });
 });
 
-describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
+describe("AppLayout user-channel subscription", () => {
     it("opens the user channel with the Bearer token once the shell mounts", async () => {
         const harness = installSseFetch();
 
@@ -334,7 +334,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
         wrapper.unmount();
     });
 
-    it("refetches the question projection on every handshake (T5.18: no replay, so reconnect ⇒ reload)", async () => {
+    it("refetches the question projection on every handshake (no replay, so reconnect ⇒ reload)", async () => {
         const harness = installSseFetch();
         const { wrapper } = await mountLayout();
         await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
@@ -358,7 +358,7 @@ describe("AppLayout user-channel subscription (PLAN-0660 T5.6)", () => {
             'event: user_question\ndata: {"questionId":"q-1","sessionId":"s-1","state":"pending"}\n\n',
         );
 
-        // T5.19：hint 只标脏，投影在 300ms 合并窗后**整体重拉**（不是本地追加条目）。
+        // hint 只标脏，投影在 300ms 合并窗后**整体重拉**（不是本地追加条目）。
         await vi.waitFor(() => expect(listQuestions).toHaveBeenCalledTimes(2));
         expect(listQuestions).toHaveBeenLastCalledWith({ state: "pending" });
 

@@ -20,7 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * D-2004 §2/§4 acceptance: instance default/boundary, workspace narrowing, session final value,
+ * * Instance default/boundary, workspace narrowing, session final value,
  * and the Run freeze being write-once. Each rejection asserts its own problem code, so "rejected"
  * cannot hide a silent clamp.
  */

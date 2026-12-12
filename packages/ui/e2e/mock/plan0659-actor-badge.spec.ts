@@ -1,12 +1,12 @@
 // timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-0659 T1.2：actor 徽标的**真浏览器证据**（mock 车道，无后端）。
+ * actor 徽标的**真浏览器证据**（mock 车道，无后端）。
  *
  * 覆盖 V2 判据「混主体线程可辨（截图 + DOM 断言）」：
  *  - SSE 事件盖 `participantId` ⇒ 助手消息归因到 Agent Alpha，**身份行**带
  *    `data-actor-principal-id` / `data-actor-kind`（身份断言认 id，不认名字文本）；
- *  - 第二轮把 composer「发送（TO）」栏指向 Agent Beta（task-55 / D-1882③ 之后
- *    **没有「代发身份」入口**，谁作答由 TO 决定）⇒ 服务端把该轮归因到第二个主体，
+ * - 第二轮把 composer「发送（TO）」栏指向 Agent Beta（代发身份入口不存在，
+ * 谁作答由 TO 决定）⇒ 服务端把该轮归因到第二个主体，
  *    混主体成立后过程行才挂 actor 徽标（单主体线程不重复刷身份）。
  *
  * 注意：历史消息没有归因，所以本 spec 必须走**真实发送 + SSE 事件**，

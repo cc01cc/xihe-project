@@ -1,5 +1,4 @@
 // fixture 自测：fake-oauth-server（启停 + 主路径 + 错误/边界，端口 0）。
-//
 // 门禁：`mise run test:e2e:fixtures`（= node --test "e2e/fixtures/__tests__/*.test.mjs"）。
 // 覆盖范围刻意最小：discovery → authorize(302) → token(PKCE) → refresh → revoke 一条链，
 // 加 PKCE 不匹配 / 未知 refresh / 未知路径三类错误；不重复 CP 侧 OAuth 策略语义。

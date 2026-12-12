@@ -5,7 +5,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { findLeaks, summarizeLeaks } from "../../src/lib/copyLeakPatterns";
 
 /**
- * task-57 判据 4：把三处「仅源级、改后仍未上屏」的文案**测到上屏**。
+ * 判据 4：把三处「仅源级、改后仍未上屏」的文案**测到上屏**。
  *
  * <p>三处原先都只在 i18n 源里被认出来，没有任何渲染面证据。本文件给每一处一个真实格子：</p>
  * <ul>
@@ -56,7 +56,7 @@ async function stubSkillsList(page: Page): Promise<void> {
 /**
  * mock 车道的默认工作区 id（`workspace-fixture.ts:74`）。
  *
- * <p><b>为什么不能用真栈那个 id</b>：`KNOWN_WORKSPACE_IDS` 是**封闭表**（D-1178 —— 泛化匹配会让 mock
+ * <p><b>为什么不能用真栈那个 id</b>：`KNOWN_WORKSPACE_IDS` 是**封闭表**（泛化匹配会让 mock
  * 车道永远验不了「访问不存在的工作区 ⇒ 404」）。拿真栈 id 进来会被夹具 404，症状是「面板根本没渲染」，
  * 很容易被误读成「这个面不存在」⇒ 又会造出一条假阴性。要么用登记过的 id，要么按该文件头注释自补桩；
  * 本 spec 不需要自造 id，所以用默认值。</p>
@@ -68,7 +68,7 @@ const WS_ID = "11111111-1111-4111-8111-111111111111";
  * <p>不是工作区设置 › 技能 tab —— 第一版派到那里，页面自己写着「写面未接线：导入对话框的 scope 由
  * JSON 里的 definitionScope 决定」，技能导入入口一个都不渲染，`toBeEnabled` 直接
  * element(s) not found。**「按钮找不到」的第一因是落点错，不是文案没渲染**：这条读数如果跳过，
- * 下一步就会去改文案，改完还是找不到 —— 同一个坑在 task-47 已经踩过一次（先怀疑仪器与落点）。</p>
+ * 下一步就会去改文案，改完还是找不到 —— 这个坑已经踩过一次（先怀疑仪器与落点）。</p>
  */
 const URL_SKILLS = "/resources/skills?layer=INSTANCE";
 

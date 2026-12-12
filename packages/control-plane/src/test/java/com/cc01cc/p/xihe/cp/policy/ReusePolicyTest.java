@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** PLAN-0328 T1.7: pure reuse rules — shape ceilings and mode precedence. */
+/** Pure reuse rules — shape ceilings and mode precedence. */
 class ReusePolicyTest {
 
     @Test

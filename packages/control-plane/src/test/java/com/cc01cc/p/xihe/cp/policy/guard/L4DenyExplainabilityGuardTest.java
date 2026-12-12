@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * task-869 L4: every policy DENY must be explainable — {@code code + missingAtom + missingLevel} —
+ * Every policy DENY must be explainable — {@code code + missingAtom + missingLevel} —
  * and {@code /explain} must reach the <b>same conclusion</b> as the denying path.
  *
  * <p>The decision kernel is {@link RequesterAuthority#requireActionAtom(String)}: it refuses with a
@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p><b>Known boundary (reported, not hidden):</b> only the {@code require*} entry points emit this
  * body today. The existing {@code @PreAuthorize("@requesterAuthority.holdsActionAtom(...)")} call
- * sites live in controllers owned by another lane (task-843); switching them to {@code require*}
+ * sites live in controllers owned by another lane; switching them to {@code require*}
  * is a one-token change per site but belongs to that lane's write scope. Until then those
  * refusals still answer the old {@code code=FORBIDDEN} body without the two fields.</p>
  */

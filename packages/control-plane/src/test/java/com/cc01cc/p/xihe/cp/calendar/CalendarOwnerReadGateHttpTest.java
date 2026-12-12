@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * task-2001: calendar owner reads distinguish range metadata from one-event body disclosure.
+ * * Calendar owner reads distinguish range metadata from one-event body disclosure.
  */
 class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
 

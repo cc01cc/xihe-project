@@ -15,14 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * DSD-1497 (task-125) acceptance ③: the trail, not just the verdict.
+ * Acceptance ③: the trail, not just the verdict.
  *
  * <p>Six families that a caller actually hits are pinned here so {@code deepestMissingLevel} cannot
  * quietly collapse into "somewhere": an atom missing on a shared level (交汇), a missing level deep in
  * a parent chain (父链两级), an fs declaration that does not cover the request (fs 前缀), a level that
  * only holds instance-scope atoms (instance-only), an atom outside the action vocabulary (能力原子),
  * and a level that carries no grants at all (空 grants). Each case asserts the level index AND the
- * reason token, because "denied at level 1" is only useful if it says whether the level was empty or
+ * reason token, because "denied at level 1" is only useful if it says whether the level is empty or
  * simply did not match.</p>
  *
  * <p>Everything here is the pure kernel: no Spring, no database. The wiring that fills the level
@@ -245,11 +245,11 @@ class GrantExplanationKernelTest {
 
     private static GrantIntersectionEvaluator.GrantAtom atom(String actionClass, String resource,
                                                              String grantId, String grantSource) {
-        // task-835: grant rows carry canonical atoms; fixtures follow the stored form.
+        // Grant rows carry canonical atoms; fixtures follow the stored form.
         return new GrantIntersectionEvaluator.GrantAtom(
                 com.cc01cc.p.xihe.cp.policy.AtomNames.action(actionClass),
                 resource, grantId, grantSource,
-                // task-933: the origin column is provenance only; these fixture rows are
+                // The origin column is provenance only; these fixture rows are
                 // unattributed unless the fixture names an origin template.
                 null);
     }

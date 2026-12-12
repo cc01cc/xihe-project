@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0610 W1a T1.6 / V11: workspace scope isolation on a real (H2) schema.
+ * Workspace scope isolation on a real (H2) schema.
  *
  * <p>Two workspaces, one membership each. A binding in workspace A must authorize inside A and
  * must <b>not</b> authorize inside B, and the materialized {@code grants} row must carry the
@@ -84,7 +84,7 @@ class GrantScopeIsolationIntegrationTest extends AbstractIntegrationTest {
         List<AuthorizationGrant> roleRows = grantRepository
                 .findBySubjectTypeAndSubjectIdAndSource("user", fixture.userId(),
                         GrantSources.ASSIGNED);
-        // PLAN-0651 M2 T2.1 widened the default set (WS_EDITOR 4→7: +MANAGE_PROVIDER_CONNECTIONS,
+        // The default set grew (WS_EDITOR 4→7: +MANAGE_PROVIDER_CONNECTIONS,
         // +USE_WORKSPACE_RUNTIME, +MANAGE_WORKSPACE_POLICY). Derive from the code catalog instead of
         // a literal, so the next widening does not re-break an assertion that is about scope, not
         // about the exact count.
@@ -129,7 +129,7 @@ class GrantScopeIsolationIntegrationTest extends AbstractIntegrationTest {
                                 fixture.userId(), fixture.workspaceA())),
                 "the instance USER role carries no credential atom");
         // The USER default set is the five registration atoms plus MEMORY_WRITE_SELF/PLUGIN_INVOKE
-        // (BL-312 removed the former PLAN-0622 D8 atom). The count is derived from the code-side
+        // (the action list has no placeholder atom). The count is derived from the code-side
         // role seed so the next atom change does not silently re-break it.
         assertEquals(seedAtomCount(SystemGrantPresetCatalog.USER), grantRepository.findScopedGrants(
                         "user", fixture.userId(), GrantSources.EVALUATION_SOURCES, fixture.workspaceB()).stream()
@@ -212,7 +212,7 @@ class GrantScopeIsolationIntegrationTest extends AbstractIntegrationTest {
     private Fixture fixture(String tag) {
         User user = userRepository.save(new User("scope-" + tag + "-" + UUID.randomUUID()
                 + "@test.local", "hash", "Scope " + tag));
-        // No membership is seeded: each test writes exactly the binding it studies (V89: a binding
+        // No membership is seeded: each test writes exactly the binding it studies (a binding
         // is the only membership fact, so a bare workspace here is a workspace with no members).
         Workspace workspaceA = workspaceFixture.createWorkspace("scope-" + tag + "-a");
         Workspace workspaceB = workspaceFixture.createWorkspace("scope-" + tag + "-b");

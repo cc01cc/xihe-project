@@ -39,14 +39,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0407 T2.9 matrix, re-based on PLAN-0610 role materialization (W1a T1.5/T1.6).
+ * The default-set matrix: which atoms each built-in role holds.
  *
- * <p>The contract is unchanged — {@code USER} = 注册最小集, {@code ADMIN} = 全 allow 的一个集
- * including the PLAN-0496 credential atoms — but the storage shape moved: the set is no longer one
- * {@code source='default'} row, it is the union of {@code source='assigned'} rows (one row per atom,
- * V87 {@code uq_grants_role_atom}) produced by {@link PresetGrantMaterializer}. Capability atoms are
- * part of the role definition and are <b>not</b> materialized (design #23), which is why ADMIN's
- * action atoms (and not its capability atoms) appear in {@code grants}.</p>
+ * <p>The contract: {@code USER} = 注册最小集, {@code ADMIN} = 全 allow 的一个集 including the
+ * three credential atoms. The storage shape is a union of atoms — not one {@code
+ * source='default'} row, but the union of {@code source='assigned'} rows (one row per atom,
+ * {@code uq_grants_role_atom}) produced by {@link PresetGrantMaterializer}. Capability atoms are
+ * part of the role definition and are <b>not</b> materialized, which is why ADMIN's action atoms
+ * (and not its capability atoms) appear in {@code grants}.</p>
  *
  * <p>Deliberately NOT duplicated here: bootstrap idempotency and concurrency
  * ({@code GrantDefaultBootstrapIntegrationTest}), scope isolation
@@ -60,121 +60,117 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     /**
-     * spec §4.1 USER row / evidence matrix USER column: the five allow rows plus the BL-345 SELF
-     * atom, the base PLUGIN_INVOKE and the PLAN-0750 M1 (G1) own-agent atom. credential atoms stay
-     * denied.
+     * The USER row of the matrix: the five allow rows plus the SELF memory-write atom, the base
+     * PLUGIN_INVOKE and the own-agent atom. credential atoms stay denied.
      */
     private static final Set<String> USER_MATRIX = canonical(Set.of(
             "read", "write", "delete", "exec", "network",
-            // BL-345 (user ruling 2026-11-06): every account may write memory of the principals
-            // it owns; writing arbitrary subjects stays an owner/SUPER_ADMIN atom.
+            // Every account may write memory of the principals it owns; writing arbitrary
+            // subjects stays an owner/SUPER_ADMIN atom.
             "MEMORY_WRITE_SELF",
-            // PLAN-0691 T1.3 (M1) spec B-4: invoking an already-bound BUILTIN plugin is in the base
-            // set (install ≠ grant; a third-party plugin has no default at all).
+            // Invoking an already-bound BUILTIN plugin is in the base set (install ≠ grant; a
+            // third-party plugin has no default at all).
             "PLUGIN_INVOKE",
-            // PLAN-0750 M1 (G1, 2026-11-10): an ordinary account may create its own user-level
-            // principal (owner = actor, no Workspace binding). Instance scope, agent-forbidden —
-            // it is NOT the workspace tier (MANAGE_WORKSPACE_AGENTS) and not CREATE_ACCOUNT.
+            // An ordinary account may create its own user-level principal (owner = actor, no
+            // Workspace binding). Instance scope, agent-forbidden — it is NOT the workspace tier
+            // (MANAGE_WORKSPACE_AGENTS) and not CREATE_ACCOUNT.
             "CREATE_OWN_AGENT",
-            // V156 / D-1019 (task-221, 2026-11-12): every account owns a personal skill library, so
-            // its write atom is in the registration default set. Instance-bindable only (decision
-            // #27) — a workspace-scoped grant cannot carry it, and it never leaves the owner's own
-            // library.
+            // Every account owns a personal skill library, so its write atom is in the
+            // registration default set. Instance-bindable only — a workspace-scoped grant cannot
+            // carry it, and it never leaves the owner's own library.
             "MANAGE_PERSONAL_SKILLS",
-            // task-188 MVP⑤ (V172, 2026-11-18): the shared base set gained TEAM_TASK_MANAGE (the
-            // session human owner directs the board by default), and the USER derivation carries
-            // every base atom — so the registration default set now holds it too (9 -> 10).
+            // The shared base set carries TEAM_TASK_MANAGE (the session human owner directs the
+            // board by default), and the USER derivation carries every base atom — so the
+            // registration default set holds it too (9 -> 10).
             "TEAM_TASK_MANAGE",
-            // task-1695: every member may propose a decision and write their own calendar.
+            // Every member may propose a decision and write their own calendar.
             "DECISION_PROPOSE", "CALENDAR_WRITE",
-            // task-1708: every human owns their automation subscriptions.
+            // Every human owns their automation subscriptions.
             "AUTOMATION_SELF_MANAGE",
-            // task-2010 / D-2006: the single private notebook is a personal surface, so its
-            // self-management atom is part of the registration default.
+            // The single private notebook is a personal surface, so its self-management atom is
+            // part of the registration default.
             "scratchpad.self_manage",
-            // task-1840: imported-history search and explicit read are ordinary USER defaults;
-            // workspace and viewer-principal filtering stays in the catalog.
+            // Imported-history search and explicit read are ordinary USER defaults; workspace and
+            // viewer-principal filtering stays in the catalog.
             "harness_history.search", "harness_history.read"));
 
     /**
-     * spec §4.1 ADMIN row / evidence matrix full-allow column: five rows plus the
-     * PLAN-0496 three credential atoms (the legacy single `credential` word retired).
+     * The ADMIN row of the matrix: five rows plus the three credential atoms (there is no
+     * single `credential` word).
      */
     private static final Set<String> ADMIN_MATRIX = canonical(Set.of(
             "read", "write", "delete", "exec", "network",
             "credential_use", "credential_reveal", "credential_manage",
-            // PLAN-0651 M1 (D51-26): the two faces that used to be an isInstanceAdmin() bypass.
-            // These are action atoms and therefore materialize; workspace:admin does NOT (capability).
+            // The two faces an isInstanceAdmin() check would otherwise bypass. These are action
+            // atoms and therefore materialize; workspace:admin does NOT (capability).
             "MANAGE_AGENT_PRINCIPALS", "MANAGE_WORKSPACE_MEMBERS",
-            // PLAN-0651 M2 T2.1: the eight P1 atoms are part of the fixed instance-administrator
-            // set (D51-27). 19 action atoms + these 8 = 27, plus GRANT_ANY_ATOM (PLAN-0673 M2,
-            // D-166) = 28 (see SkillReadFaceTest for the count; BL-312 removed the former D8 atom
-            // from the 20). MEMORY_WRITE_SELF (BL-345) is in USER's set above and therefore
-            // inherited here.
+            // The eight P1 atoms are part of the fixed instance-administrator set. 19 action atoms
+            // + these 8 = 27, plus GRANT_ANY_ATOM (super-admin only) = 28 (see SkillReadFaceTest
+            // as the count source; the extra atom that once made it 20 does not exist). MEMORY_WRITE_SELF
+            // is in USER's set above and therefore inherited here.
             "READ_INSTANCE_CONTENT", "WRITE_INSTANCE_CONTENT", "VIEW_SECRET_CONTENT",
             "MANAGE_SKILL_LIBRARY", "MANAGE_PROVIDER_CONNECTIONS", "USE_WORKSPACE_RUNTIME",
             "MANAGE_WORKSPACE_RUNTIME", "MANAGE_WORKSPACE_POLICY",
-            // D-168 (2026-11-05 user ruling) + migration V125: ADMIN administers roles/bindings, so
-            // MANAGE_ROLES is part of its default set. The subset guard (PLAN-0673 M1) still bounds
-            // what it can delegate, and GRANT_ANY_ATOM stays SUPER_ADMIN-only (D-166).
+            // ADMIN administers roles/bindings, so MANAGE_ROLES is part of its default set. The
+            // subset guard still bounds what it can delegate, and GRANT_ANY_ATOM stays
+            // SUPER_ADMIN-only.
             "MANAGE_ROLES",
-            // D-928 / PLAN-0766 (task-158 contract, migration V153): the shared workspace-default
-            // layer write atom is part of the fixed instance-administrator set.
+            // The shared workspace-default layer write atom is part of the fixed
+            // instance-administrator set.
             "MANAGE_WORKSPACE_DEFAULT_CONFIG",
-            // BL-345: ADMIN inherits the USER default set (SELF), but not MEMORY_WRITE (any subject).
+            // ADMIN inherits the USER default set (SELF), but not MEMORY_WRITE (any subject).
             "MEMORY_WRITE_SELF",
-            // PLAN-0691 T1.3 (M1): the four plugin atoms joined the vocabulary; ADMIN (the fixed
+            // The four plugin atoms are part of the vocabulary; ADMIN (the fixed
             // instance-administrator set) holds manage + bind, inherits invoke from USER's set, and
             // never holds PLUGIN_DATA (the data plane belongs to a binding, not to a person).
             "PLUGIN_MANAGE", "PLUGIN_BIND", "PLUGIN_INVOKE",
-            // PLAN-0750 M1 (G1): ADMIN derives from USER_DEFAULT_ATOMS in the code catalog, so it
-            // inherits the restored own-agent atom without a second literal.
+            // ADMIN derives from USER_DEFAULT_ATOMS in the code catalog, so it inherits the
+            // own-agent atom without a second literal.
             "CREATE_OWN_AGENT",
-            // V156 / D-1019: the same derivation carries the personal-skill atom into ADMIN.
+            // The same derivation carries the personal-skill atom into ADMIN.
             "MANAGE_PERSONAL_SKILLS",
-            // task-229 / PLAN-0773 (V157): the two workspace write faces. They join the fixed
-            // instance-administrator set for the SAME reason the workspace-layer management atoms
-            // above are there (MANAGE_WORKSPACE_POLICY / RUNTIME / PROVIDER_CONNECTIONS): an
-            // instance administrator writes any workspace's configuration. Leaving them out would
-            // REMOVE that ability, not "tighten" anything — the per-endpoint gate is what turns a
-            // non-member into 404 and a read-only member into 403.
+            // The two workspace write faces. They join the fixed instance-administrator set for the
+            // SAME reason the workspace-layer management atoms above are there
+            // (MANAGE_WORKSPACE_POLICY / RUNTIME / PROVIDER_CONNECTIONS): an instance administrator
+            // writes any workspace's configuration. Leaving them out would REMOVE that ability, not
+            // "tighten" anything — the per-endpoint gate is what turns a non-member into 404 and a
+            // read-only member into 403.
             "WRITE_WORKSPACE_CONTENT", "MANAGE_WORKSPACE_MCP",
-            // task-188 MVP⑤ (V172): ADMIN's derivation passed USER_DEFAULT_ATOMS, so the new
-            // TEAM_TASK_MANAGE base atom arrives the same way MANAGE_PERSONAL_SKILLS did — no
-            // second literal, just inheritance (the measured parity gate forced the ADMIN seed,
-            // so removing it would REMOVE the ability, not tighten it).
+            // ADMIN's derivation includes USER_DEFAULT_ATOMS, so the TEAM_TASK_MANAGE base atom
+            // arrives the same way MANAGE_PERSONAL_SKILLS does — no second literal, just
+            // inheritance (the parity gate forces the ADMIN seed; removing it would REMOVE the
+            // ability, not tighten it).
             "TEAM_TASK_MANAGE",
-            // task-108 / D-1908 rev3 (V178): the session-relaxation atom joined the ADMIN seed
-            // (SystemGrantPresetCatalog.java:262, migration V178:31-34), so the fixed
-            // instance-administrator set grows by one more literal — same reasoning as V157/V172
-            // above: the seed is what the role holds, and dropping it here would assert a set the
-            // code no longer builds (V178:44-55 also backfills it onto existing ADMIN bindings).
+            // The session-relaxation atom is part of the ADMIN seed (SystemGrantPresetCatalog, the
+            // session-relaxation entry), so the fixed instance-administrator set holds one more
+            // literal — same reasoning as the two workspace write faces above: the seed is what the
+            // role holds, and dropping it here would assert a set the code does not build.
             "session:permission:configure",
             "MANAGE_SESSION_CONFIG",
-            // task-1695 (V223): ADMIN inherits DECISION_PROPOSE and CALENDAR_WRITE from USER and
-            // adds the three administration faces below.
+            // ADMIN inherits DECISION_PROPOSE and CALENDAR_WRITE from USER and adds the three
+            // administration faces below.
             "DECISION_PROPOSE", "CALENDAR_WRITE",
             "ANNOUNCEMENT_PUBLISH", "WORKSPACE_TASK_MANAGE", "DECISION_EFFECTIVE",
-            // task-835 (approval contract §2.3, V183): ADMIN decides approvals. The grant carries
-            // the request-scoped sentinel, so it covers exactly the resource of the request.
+            // ADMIN decides approvals (see the approval contract). The grant carries the
+            // request-scoped sentinel, so it covers exactly the resource of the request.
             "approve",
-            // task-1708: ADMIN inherits SELF from USER and adds the workspace-wide manage atom.
+            // ADMIN inherits SELF from USER and adds the workspace-wide manage atom.
             "AUTOMATION_SELF_MANAGE", "AUTOMATION_MANAGE",
-            // task-2010 / D-2006: the personal notebook atom arrives through USER_DEFAULT_ATOMS.
+            // The personal notebook atom arrives through USER_DEFAULT_ATOMS.
             "scratchpad.self_manage",
-            // task-1855 agent ownership: the fixed instance-administrator set holds the
-            // governance, configure, lifecycle and break-glass faces; the owner-scoped faces
-            // (owner read/configure/stop/transfer) stay with the owning human, not ADMIN.
+            // The fixed instance-administrator set holds the governance, configure, lifecycle and
+            // break-glass faces; the owner-scoped faces (owner read/configure/stop/transfer) stay
+            // with the owning human, not ADMIN.
             "AGENT_GOVERNANCE_READ", "AGENT_CONFIGURE", "AGENT_LIFECYCLE_MANAGE",
             "AGENT_OWNER_BREAK_GLASS",
-            // task-1840: both atoms arrive through USER_DEFAULT_ATOMS.
+            // Both atoms arrive through USER_DEFAULT_ATOMS.
             "harness_history.search", "harness_history.read"));
 
-    /** spec §2.1: vocabulary members that never enter a built-in default set. */
+    /** Vocabulary members that never enter a built-in default set. */
     private static final List<String> OUT_OF_DEFAULT_VOCABULARY = List.of(
             "CREATE_ACCOUNT", "CREATE_TEMPLATE", "MANAGE_WORKSPACE_AGENTS", "SPAWN_AGENT");
 
-    /** task-835: the reviewed matrices are written with the short atom body; grants carry `action:`. */
+    /** The reviewed matrices are written with the short atom body; grants carry `action:`. */
     private static Set<String> canonical(Set<String> atoms) {
         return atoms.stream().map(AtomNames::action)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -241,7 +237,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         userRepository.deleteById(userUuid);
     }
 
-    /** spec §4.1 USER row + evidence matrix USER column, behaviorally re-checked by the evaluator. */
+    /** The USER row, behaviorally re-checked by the evaluator. */
     @Test
     void registeredUserDefaultGrantMatchesSpec41AndTheEvidenceMatrixUserRow() {
         register();
@@ -270,11 +266,11 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * spec §4.1 ADMIN row + evidence matrix full-allow column, incl. the credential behavior.
+     * The ADMIN row of the matrix, including the credential behavior.
      *
-     * <p>PLAN-0610 W1b T1.9: the bootstrap admin is seeded with the SUPER_ADMIN instance binding
-     * (invariant I1), so the ADMIN matrix is verified through an explicit ADMIN binding instead of
-     * the seeded account — that keeps this assertion about the role, not about the seed.</p>
+     * <p>The bootstrap admin carries the SUPER_ADMIN instance binding, so the ADMIN matrix is
+     * verified through an explicit ADMIN binding instead of the seeded account — that keeps this
+     * assertion about the role, not about the seed.</p>
      */
     @Test
     void adminRoleBindingMatchesSpec41AndTheEvidenceMatrixFullAllowColumn() {
@@ -316,7 +312,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                 "spec §2.1: even the full-allow ADMIN set denies SPAWN_AGENT (无 grant 在 approval 之前拒绝)");
     }
 
-    /** PLAN-0610 W1b T1.9: the bootstrap admin holds SUPER_ADMIN (all action atoms). */
+    /** The bootstrap admin holds SUPER_ADMIN (all action atoms). */
     @Test
     void seededAdminIsSuperAdminWithEveryActionAtom() {
         User admin = userRepository.findByEmail("admin@xihe.local").orElseThrow();
@@ -327,7 +323,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                 "and resolves cap:instance:super from the seeded binding");
     }
 
-    /** spec §3.1/§2.1 未列即 deny: vocabulary classes absent from the grant evaluate deny. */
+    /** 未列即 deny: vocabulary classes absent from the grant evaluate deny. */
     @Test
     void unlistedInVocabularyActionClassesAreDeniedByTheDefaultGrant() {
         register();
@@ -335,7 +331,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                 "these action classes are inside the permission vocabulary (spec §2.1), so their "
                         + "deny must come from 未列即 deny rather than a vocabulary miss");
 
-        // PLAN-0610 W3-3: registration also creates a personal workspace and binds the creator to
+        // Registration also creates a personal workspace and binds the creator to
         // WS_OWNER, which legitimately carries MANAGE_WORKSPACE_AGENTS *in that workspace*. The
         // default-set claim is about what the USER tier grants anywhere, so probe a workspace the
         // subject does not own.
@@ -350,7 +346,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                 "control: the listed classes of the same grant still evaluate allow");
     }
 
-    /** spec §3.1/G1: other sources still union with the materialized role rows. */
+    /** Other sources still union with the materialized role rows. */
     @Test
     void extraSourceAtomsUnionWithTheMaterializedRoleRows() {
         register();
@@ -368,8 +364,8 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         snapshot.setSubjectId(userUuid);
         snapshot.setGranterType("user");
         snapshot.setGranterId(admin.getId());
-        // PLAN-0610 T1.6: `template` is one of the union sources; the retired `direct` source is
-        // no longer read (T1.13 moves credential bindings to `credential_binding`).
+        // `template` is one of the union sources; the `direct` source is not read, and
+        // credential bindings live in `credential_binding`.
         snapshot.setSource(GrantSources.TEMPLATE);
         snapshot.setScopeType(AccessScope.INSTANCE);
         ArrayNode permissions = objectMapper.createArrayNode();
@@ -392,7 +388,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
     }
 
     private void register() {
-        // PLAN-0470 #25: reproduces the AuthController register orchestration.
+        // Reproduces the AuthController register orchestration.
         com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(
                 "default-matrix-" + UUID.randomUUID() + "@test.com", "matrix-test-password",
                 "Default matrix test"));
@@ -402,7 +398,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * The subject's <b>instance-tier</b> materialized rows. PLAN-0610 W3-3 registers a personal
+     * The subject's <b>instance-tier</b> materialized rows. Registration creates a personal
      * workspace, whose WS_OWNER binding also materializes rows for the same user; this matrix is
      * about the instance default set, so the workspace scope is excluded here and covered by the
      * workspace-binding tests.
@@ -424,7 +420,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         return atoms;
     }
 
-    /** spec §2.1: atoms are {actionClass[, resource]} only — no effect/priority/locked fields. */
+    /** Atoms are {actionClass[, resource]} only — no effect/priority/locked fields. */
     private void assertCanonicalAtoms(String subjectType, UUID subjectId) {
         Set<String> allowedFields = Set.of("actionClass", "resource");
         for (AuthorizationGrant grant : grantRows(subjectType, subjectId)) {
@@ -440,11 +436,11 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                     canonical = resource != null
                             && ToolFaceRegistry.isCanonicalCredentialResource(resource.asText());
                 } else if (ToolFaceRegistry.isApproveActionClass(actionClass)) {
-                    // task-835: approve is scoped to the request's own resource (never `*`).
+                    // approve is scoped to the request's own resource (never `*`).
                     canonical = resource != null
                             && ResourceNamespaces.isRequestResource(resource.asText());
                 } else {
-                    // task-870 / D-1921: a registered namespace may carry its `ns:*` ceiling
+                    // A registered namespace may carry its `ns:*` ceiling
                     // (mcp:*, skill:*); anything else must stay the bare wildcard.
                     canonical = resource == null || "*".equals(resource.asText())
                             || isRegisteredCeiling(resource.asText());
@@ -464,7 +460,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                         == ResourceNamespaces.Grantability.GRANTABLE;
     }
 
-    /** task-870 / V184: the ADMIN set carries every `mcp:*` ceiling atom from the code catalog. */
+    /** The ADMIN set carries every `mcp:*` ceiling atom from the code catalog. */
     private void assertMcpCeiling(String subjectType, UUID subjectId) {
         Set<String> expected = new LinkedHashSet<>();
         for (SystemGrantPresetCatalog.AtomRef atom : SystemGrantPresetCatalog.mcpCeilingAtoms()) {
@@ -476,7 +472,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
                         + difference(expected, actual));
     }
 
-    /** task-835 / V183: approve is seeded with the request-scoped sentinel, never `*`. */
+    /** approve is seeded with the request-scoped sentinel, never `*`. */
     private void assertApproveSentinel(String subjectType, UUID subjectId) {
         Set<String> actual = materializedAtomPairs(subjectType, subjectId);
         String approve = AtomNames.action("approve") + " @"

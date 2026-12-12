@@ -1,8 +1,8 @@
 /**
- * task-844（W2 / P0-1 增量）：核心面「页面根 + 代表性容器」双轴横向溢出读数。
+ * 核心面「页面根 + 代表性容器」双轴横向溢出读数。
  *
- * 与 `helpers/overflow-guard.ts`（task-753，只读 `document.scrollingElement`）并存：
- * task-753 证明了 8 个核心面在 1366/1920 下**页面根**不溢出；但页面根不溢出 ≠ 容器没被
+ * 与 `helpers/overflow-guard.ts`（只读 `document.scrollingElement`）并存：
+ * 页面根守卫证明了 8 个核心面在 1366/1920 下**页面根**不溢出；但页面根不溢出 ≠ 容器没被
  * 静默裁剪/横向滚动。例如 `overflow-x: hidden` 或 `auto` 的面板会把内容裁掉或生出横向滚动条，
  * 页面根读数仍可以是 `scrollWidth <= innerWidth`。本 helper 因此把「代表性容器」也纳入判据：
  *
@@ -11,7 +11,7 @@
  * 3. 目标容器 `overflow-x !== "scroll"`（`scroll` 会常驻横向滚动条；`auto` 无溢出时不渲染滚动条，
  *    其「是否真的溢出」已由第 2 条兜住）。
  *
- * 反证（`task844-1366-face-overflow.spec.ts` 内）：测试内向容器注入 6000px 探针后，
+ * 反证（1366 核心面溢出 spec 内）：测试内向容器注入 6000px 探针后，
  * `assertFaceNoHorizontalOverflow()` **必须抛红**，证明本判据不是恒绿。
  *
  * 不设面级豁免、不放宽阈值；先给 3s 挂载收敛窗口（轮询，不是固定 sleep），永久溢出仍判红。
@@ -40,7 +40,7 @@ export interface FaceOverflowReading {
     widest: WidestDescendant | null;
 }
 
-/** 子像素取整容差与挂载过渡收敛窗口（与 task-753 同口径，不放宽）。 */
+/**子像素取整容差与挂载过渡收敛窗口（与页面根守卫同口径，不放宽）。 */
 const OVERFLOW_TOLERANCE_PX = 1;
 const OVERFLOW_SETTLE_MS = 3_000;
 const OVERFLOW_POLL_MS = 100;

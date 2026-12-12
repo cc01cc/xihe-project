@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1913: resolves the explicit {@code DECIDE_ON_BEHALF @ user:<id>} grant of a guard.
+ * Resolves the explicit {@code DECIDE_ON_BEHALF @ user:<id>} grant of a guard.
  *
  * <p><b>Who grants whom.</b> The grant is the user's, not the guard's: a guard principal is
  * created and owned by a human ({@code agent_principals.created_by_user_id}), and it may decide

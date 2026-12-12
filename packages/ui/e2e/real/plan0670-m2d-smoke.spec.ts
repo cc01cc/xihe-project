@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,13 +20,13 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0670 M2d —— 三项交互 smoke（真栈，e2e-host `--llm-mode=success`）：
+ * 三项交互 smoke（真栈，e2e-host `--llm-mode=success`）：
  *   ① 滚动到顶能加载更早（分页 + prepend 锚点不跳）；
  *   ② 新消息贴底（auto-scroll 语义不变）；
  *   ③ 搜索定位（搜索态关闭窗口化、过滤 + 回到顶部行为不变）。
  *
  * 种子：120 条历史消息直连 PG（与 perf gate 同一 seed 思路，避免把 API 写吞吐当夹具）。
- * 运行：e2e-host 持久栈 + 本 spec（详见 PLAN-0670 M2d 验收记录）。
+ * 运行：e2e-host 持久栈 + 本 spec。
  */
 const EVIDENCE_DIR = (() => {
     const hostRoot = process.env.XIHE_WORKSPACE_HOST_ROOT;

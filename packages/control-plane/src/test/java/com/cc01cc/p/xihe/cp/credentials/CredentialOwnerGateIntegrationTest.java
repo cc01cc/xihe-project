@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * DSD-1519 (task-142): every credential face answers "may I?" with the management atom AND the
+ * Every credential face answers "may I?" with the management atom AND the
  * ownership gate. These cases pin the four read faces against a row that exists and belongs to
  * somebody else, which is the shape the detail page hit (one face 200, the next 403), plus the
  * positive branch, the missing row and the no-admin-bypass rule.
@@ -109,7 +109,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         actors.clear();
     }
 
-    /** T1: references — the atom alone used to answer 200 for a foreign row. */
+    /** T1: references — the atom alone must not answer 200 for a foreign row. */
     @Test
     void referencesRefusesAForeignUserRowEvenWhenTheManageAtomIsHeld() {
         Actor owner = registerActor("owner");
@@ -127,7 +127,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
                 "the refusal must not carry the owner id");
     }
 
-    /** T2: events — ownership-only before, now the same AND as references. */
+    /** T2: events — ownership alone is not enough; the same AND as references applies. */
     @Test
     void eventsRefusesAForeignUserRow() {
         Actor owner = registerActor("owner");
@@ -142,7 +142,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         assertEquals("FORBIDDEN", problemCode(foreign));
     }
 
-    /** T3: reveal — before the change the atom alone released a foreign plaintext. */
+    /** T3: reveal — the atom alone must not release a foreign plaintext. */
     @Test
     void revealRefusesAForeignUserRowAndNeverLeaksTheSecret() {
         Actor owner = registerActor("owner");
@@ -162,7 +162,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         assertFalse(foreign.getBody().contains(secret), "a refused reveal must not carry the plaintext");
     }
 
-    /** T4: bindings — 422 before (existence fence), 403 now (ownership gate). */
+    /** T4: bindings — 403 from the ownership gate, not 422 from an existence fence. */
     @Test
     void bindingsRefusesAForeignUserRow() {
         Actor owner = registerActor("owner");
@@ -214,7 +214,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         assertEquals("no-store", references.getHeaders().getFirst("Cache-Control"));
     }
 
-    /** T7: the ownership gate keeps no admin bypass (DSD-1519). */
+    /** T7: the ownership gate keeps no admin bypass. */
     @Test
     void theInstanceAdminHoldingTheManageAtomStillCannotReadAForeignUserRow() {
         Actor owner = registerActor("owner");
@@ -245,7 +245,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
         assertEquals("CREDENTIAL_NOT_FOUND", problemCode(response));
     }
 
-    // ---- write faces (A, task-142 / DSD-1519 1) ------------------------------------------
+    // ---- write faces -------------------------------------------------------------------
 
     /**
      * W1: replace is destructive, so it carries both gates as well. The attacker holds the

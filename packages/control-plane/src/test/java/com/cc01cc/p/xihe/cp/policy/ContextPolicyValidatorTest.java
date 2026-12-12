@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 M1 (D29-25): the single write-side gate for {@code agent_principals.context_policy}, pinned
+ * The single write-side gate for {@code agent_principals.context_policy}, pinned
  * on its own.
  *
  * <p>Why a dedicated unit test exists next to {@code AgentPrincipalContextPolicyHttpTest}: the HTTP
@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * so its contract must not depend on the HTTP surface.</p>
  *
  * <p>Accepted forms and refusals — the refusals are the user-facing contract, not implementation
- * details: everything that would store a policy the runtime cannot execute is a 400. PLAN-0629 M1-6
- * (D29-26) adds the three {@code passive} values to the accepted set and its own refusal test.</p>
+ * details: everything that would store a policy the runtime cannot execute is a 400. The three
+ * {@code passive} values are in the accepted set and have their own refusal test.</p>
  */
 class ContextPolicyValidatorTest {
 
@@ -56,7 +56,7 @@ class ContextPolicyValidatorTest {
     void acceptsPartialDocumentsAndAnEmptyDocument() throws Exception {
         // Every memory field is optional: a document may switch memory on and leave the rest at the
         // documented defaults (writeMode=off, passive=off, types=[]), and an empty document is the
-        // "no policy" form. PLAN-0629 M1-6 adds the three passive values to the accepted set.
+        // "no policy" form. The three passive values are in the accepted set.
         for (String accepted : List.of(
                 "{}",
                 "{\"memory\":{}}",
@@ -75,13 +75,13 @@ class ContextPolicyValidatorTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // task-16: the derived-run tool surface is writable on the same document
+    // The derived-run tool surface is writable on the same document
     // ---------------------------------------------------------------------------------------
 
     /**
-     * task-16 (D-1869 follow-up): the derived-run tool surface lives in the same column
+     * The derived-run tool surface lives in the same column
      * (`context_policy->>'derivedRunToolMode'`) but used to have no product-face writer — the
-     * top-level whitelist knew only `memory`, so PATCH answered 400 and the only producer was a
+     * top-level whitelist allowed only `memory`, so PATCH answered 400 and the only producer is a
      * direct SQL UPDATE. Both granted values are now part of the accepted document, alone and
      * alongside the memory section.
      */
@@ -169,7 +169,7 @@ class ContextPolicyValidatorTest {
 
     @Test
     void rejectsAnyPassiveModeOutsideOffSummaryJudge() {
-        // D29-26: three values only. "auto"/"always" must not silently become a mode nobody runs.
+        // Three values only. "auto"/"always" must not silently become a mode nobody runs.
         assertInvalid("{\"memory\":{\"passive\":\"auto\"}}",
                 "passive must be \"off\", \"summary\" or \"judge\"");
         assertInvalid("{\"memory\":{\"passive\":\"always\"}}",

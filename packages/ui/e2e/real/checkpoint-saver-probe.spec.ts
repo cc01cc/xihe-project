@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
@@ -205,7 +205,7 @@ function checkpointRowsAfterSessionDelete(lineageId: string): {
 test("@host PLAN-0510 T0.5 — Agent BaseCheckpointSaver persists through CP", async ({
     request,
 }) => {
-    // PLAN-0510 T0.5: this probe only runs in the runner's dedicated saver-probe
+    // This probe only runs in the runner's dedicated saver-probe
     // lane (the spec is passed explicitly, so e2e-host.mjs wires the probe
     // control server + Agent profile). In a directory-expanded batch the flag is
     // false and the probe cannot assert anything — gate it instead of failing.

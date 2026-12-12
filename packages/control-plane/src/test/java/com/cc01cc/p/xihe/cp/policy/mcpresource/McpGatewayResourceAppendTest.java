@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-870 / D-1921: the gateway appends {@code mcp:<sid>} to the object resources (never replaces
+ * The gateway appends {@code mcp:<sid>} to the object resources (never replaces
  * them), the built-in ids add nothing, and the write face accepts only canonical {@code mcp:}
  * patterns.
  */

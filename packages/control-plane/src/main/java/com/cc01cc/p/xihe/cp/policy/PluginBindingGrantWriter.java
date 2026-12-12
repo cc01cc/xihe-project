@@ -32,7 +32,7 @@ import java.util.UUID;
  *   <li><b>update</b> → {@link #materialize} again, because the binding row and its atom set are the
  *       source of truth and the grant must follow them;</li>
  *   <li><b>delete</b> → {@link #revoke} drops every row that binding issued, so the authority dies
- *       with the binding it was derived from.</li>
+ *       with the binding it derives from.</li>
  * </ul>
  *
  * <h2>Where each column comes from, and why</h2>

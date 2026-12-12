@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 
 /**
- * D-2004 §2: every proxy rejection carries its own stable problem code, so a caller can tell
+ * Every proxy rejection carries its own stable problem code, so a caller can tell
  * "workspace tried to widen the boundary" apart from "the proxy key does not exist" without
  * parsing a message. The codes are part of the foundation contract; renaming one is a breaking
  * change for the later Provider / MCP / Node slices that consume this package.

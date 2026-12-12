@@ -17,7 +17,7 @@ export async function runWorkspaceRouteAssertions(ctx: BaselineViewportContext):
             `${tag} ⑥E1' 配置工作区页不可达（实测 ${page.url()}，期望含 ${settingsPath} 归属卡 task-73 E1'）`,
         )
         .toContain(`/workbench/${wsId}/settings`);
-    // task-150（`DSD-1515`）：设置/成员只从**工作区页导航**进入 ⇒ 导航项必须在场。
+    // 设置/成员只从**工作区页导航**进入 ⇒ 导航项必须在场。
     // 口径：整页 goto 后壳层要等工作区 hydrate 才挂导航，故用有界 waitFor（非即时 isVisible），
     // 与文件内其它「短步探针」同型；超时仍按 false 记账，不改变失败语义。
     const settingsNavVisible = await page
@@ -52,8 +52,8 @@ export async function runWorkspaceRouteAssertions(ctx: BaselineViewportContext):
             `${tag} ⑥E1' 工作区页导航缺「成员」项（实测 visible=${membersNavVisible}；task-150 起成员页只能从工作区页导航进入）`,
         )
         .toBe(true);
-    // task-150 / DSD-1515：工作区配置入口从导航面板区头删除后不得再常驻。
-    // 旧决策追溯检查 D-1907/C-1 的断言锚点就是下一句的开头。
+    // 工作区配置入口从导航面板区头删除后不得再常驻。
+    // 断言锚点就是下一句的开头。
     const configEntryCount = await page
         .locator('[data-testid^="sidebar-workspace-config"]')
         .count();

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 import { createServer, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";

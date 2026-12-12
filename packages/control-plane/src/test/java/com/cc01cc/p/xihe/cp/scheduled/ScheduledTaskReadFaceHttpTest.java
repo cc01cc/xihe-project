@@ -25,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-163 wire 面：两个自动化读面端点（{@code GET /api/v1/scheduled-tasks} 与
+ * 两个自动化读面端点的 wire 面（{@code GET /api/v1/scheduled-tasks} 与
  * {@code GET /api/v1/sessions/{sessionId}/scheduled-tasks}）。standalone MockMvc + 真实
  * {@link ProblemDetailsHandler}，断言的是**序列化后的 JSON 形状**（信封键、行内 origin、游标），
  * 而不是 Java 对象——那样才证明跨 converter 之后客户端读到什么。

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** D-2034: system/direct are the MVP modes; the registry form stays strict for post-MVP. */
+/** System/direct are the supported modes; the registry form stays strict for post-MVP. */
 class ProxySelectionTest {
 
     @Test
