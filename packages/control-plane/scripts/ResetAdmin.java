@@ -17,14 +17,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-229: XH reset-admin — dev 密码重置 CLI（对应 EW reset-admin.ts, PLAN-138 M4.5）。
+ * XH reset-admin — dev password reset CLI.
  *
- * **只改密码**（UPDATE），不再自建账号：旧 INSERT 分支写 `users.role`，而 V89（PLAN-0610 W4b）
- * 已 `DROP COLUMN role` ⇒ 在任何已迁移库上必然 SQL 报错；继续保留等于给运维假成功（BL-523）。
- * 用户行不存在时显式失败（exit 3）并指向 `mise run dev:reset` 或重启 CP 由 DataSeeder 建行。
+ * Only updates the password. It never creates accounts: a self-created row would lack the
+ * instance-owner and SUPER_ADMIN bindings. A missing user row fails explicitly (exit 3) and
+ * points to `mise run dev:reset` or a CP restart so DataSeeder can create the row.
  *
- * 密码输入优先级（BL-523 起）：**stdin > env `XIHE_RESET_ADMIN_PASSWORD` > `--password`**；
- * 最后者保留但打印 deprecation WARN —— 明文 argv 会进进程表与 shell 历史。
+ * Password precedence: stdin > env `XIHE_RESET_ADMIN_PASSWORD` > `--password`.
+ * The last one is kept but prints a deprecation warning: a plaintext argv value enters the
+ * process table and shell history.
  *   - stdin：`--password-stdin` 显式阻塞读；否则仅在「非交互终端且有数据可读」时自动识别
  *     （不阻塞是硬要求：没有管道时本工具不能把 CLI 卡住）。
  *   - 三路都没有 ⇒ 随机生成 24 字节 base64url（>=12 位硬约束）并打印。
@@ -34,16 +35,16 @@ import java.util.regex.Pattern;
  *   echo <pw> | java ResetAdmin.java [--password-stdin] …
  *
  * 目标库解析顺序：--url > XIHE_CP_DATASOURCE_URL > localhost:$XIHE_PG_PORT/$POSTGRES_DB
- * （默认 12634/xihe_1，与 PLAN-0533 的 `xihe_<n>` 命名一致；启动时会打印实际目标，
+ * （默认 12634/xihe_1，与 `xihe_<n>` 命名一致；启动时会打印实际目标，
  * 避免在旧库上改密码却以为改的是运行库）。
  */
 public class ResetAdmin {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int PASSWORD_BYTES = 24;
-    /** 非 argv 输入通道（BL-523）：优先级高于已废弃的 `--password`。 */
+    /** 非 argv 输入通道：优先级高于已废弃的 `--password`。 */
     private static final String PASSWORD_ENV = "XIHE_RESET_ADMIN_PASSWORD";
-    /** 用户行不存在（本工具只改密码，不再自建；BL-523）。区别于 2 = 用法错误。 */
+    /** 用户行不存在（本工具只改密码，不再自建）。区别于 2 = 用法错误。 */
     private static final int EXIT_USER_MISSING = 3;
 
     public static void main(String[] args) throws Exception {
@@ -73,7 +74,7 @@ public class ResetAdmin {
 
         System.out.println("[reset-admin] target = " + url);
 
-        // BL-523: stdin > env > --password（后者已废弃）。哪一路命中都要可解释，但不回显值。
+        // stdin > env > --password（后者已废弃）。哪一路命中都要可解释，但不回显值。
         String password = null;
         String source;
         String fromStdin = readPasswordFromStdin(passwordStdin);
@@ -104,7 +105,7 @@ public class ResetAdmin {
         if (dryRun) {
             // 只报来源，不连库、不回显值 —— 用于核对三条输入通道是否按预期生效。
             // password == null 时**不能**报 "generated"：本工具自己确实会随机生成，但经 wrapper
-            // （scripts/reset-admin.ps1）调用时真正的来源是单源链（PLAN-0770 B′），那条由 wrapper 打印。
+            // （scripts/reset-admin.ps1）调用时真正的来源由 wrapper 打印。
             // 这里若写 generated，读的人会把"没传值"误读成"这次要随机生成一个新密码"——实测已发生。
             String origin = password == null
                     ? "not-provided（未传入：经 wrapper 调用时真实来源见其 dry-run 行；直接调用本工具会生成一次性随机密码）"
@@ -138,10 +139,9 @@ public class ResetAdmin {
             }
 
             if (id == null) {
-                // BL-523：不再 INSERT 半可用账号（缺 instance owner / SUPER_ADMIN 绑定，且旧 SQL 写已删列）。
+                // 行不存在时不自建账号：自建行缺 instance owner / SUPER_ADMIN 绑定。
                 System.err.println("[reset-admin] 用户行不存在: " + email + " —— 本工具只改密码，不再自建账号。");
-                System.err.println("[reset-admin] 原因: 旧 INSERT 分支写 users.role，而 V89（PLAN-0610 W4b）已删该列"
-                        + "（BL-523）；自建行还会缺 instance owner / SUPER_ADMIN 绑定。");
+                System.err.println("[reset-admin] 原因: 自建行会缺 instance owner / SUPER_ADMIN 绑定。");
                 System.err.println("[reset-admin] 处理: 运行 `mise run dev:reset` 重置开发库，或重启该栈让 CP 的"
                         + " DataSeeder 建 admin 行后重跑本命令。");
                 System.exit(EXIT_USER_MISSING);
@@ -151,7 +151,7 @@ public class ResetAdmin {
                     "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")) {
                 ps.setString(1, hash);
                 ps.setTimestamp(2, now);
-                // users.id 是原生 UUID 列（PLAN-280），字符串绑定会报 uuid = character varying。
+                // users.id 是原生 UUID 列；字符串绑定会报 uuid = character varying。
                 ps.setObject(3, UUID.fromString(id));
                 ps.executeUpdate();
             }
@@ -233,7 +233,7 @@ public class ResetAdmin {
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    /** `--password` 已废弃：明文 argv 会进进程表与 shell 历史（BL-523）。 */
+    /** `--password` 已废弃：明文 argv 会进进程表与 shell 历史。 */
     private static void warnDeprecatedArgv() {
         System.err.println("[reset-admin] 警告: --password 走明文 argv（进进程表 / shell 历史），已废弃；"
                 + "改用 stdin（`echo <pw> | …`）或 env " + PASSWORD_ENV);
@@ -277,9 +277,7 @@ public class ResetAdmin {
     }
 
     /**
-     * Default target, following PLAN-0533's per-stack database naming (xihe_1, xihe_2, ...).
-     * The pre-0533 default was the single `xihe` database, which silently wrote the admin
-     * password to a database the running services no longer read.
+     * Default target, following the per-stack database naming (xihe_1, xihe_2, ...).
      */
     private static String defaultJdbcUrl() {
         return "jdbc:postgresql://localhost:" + envOr("XIHE_PG_PORT", "12634") + "/" + envOr("POSTGRES_DB", "xihe_1");
