@@ -6,7 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** task-1265: accumulator for one SSE relay (single reader thread). */
+/** Accumulator for one SSE relay (single reader thread). */
 final class ChatRunRelayState {
     final StringBuilder assistantContent = new StringBuilder();
     final StringBuilder reasoningContent = new StringBuilder();

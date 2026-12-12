@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunApproval {
     private final ChatController c;
 
@@ -19,25 +19,25 @@ class ChatRunApproval {
                                       String runId, String requestId, String userId, String workspaceId,
                                       com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder.RunState runState) {
         Object parsedPayload = c.diagnostics.stampRunIdIfAbsent(c.diagnostics.parsePayload(eventName, payload), runId);
-        // PLAN-0508 T3.2: durable-before-forward transport persistence. Best-
+        // Durable-before-forward transport persistence. Best-
         // effort by contract — malformed payloads and write failures are logged
         // and the SSE dispatch continues unchanged.
         if ("transport_progress".equals(eventName) || "transport_attempt".equals(eventName)) {
             c.stream.persistTransportTelemetry(eventName, c.diagnostics.asMap(parsedPayload), runId);
         }
-        // PLAN-0679 T2.2: same durable-before-forward contract as the transport rows — the
+        // Same durable-before-forward contract as the transport rows — the
         // fingerprint row is best-effort (a dropped document is reported as not_captured, never as
         // a fake state) and the relay below still runs, so a diagnostics write cannot break a run.
         if (ProviderRequestFingerprintRecorder.EVENT_NAME.equals(eventName)) {
             c.providerRequestFingerprintRecorder.recordFirstDispatch(c.diagnostics.asMap(parsedPayload), runId);
         }
-        // PLAN-0464 T2.2：Agent 侧工具事实记账只剩执行域（invocation + agent_tool
-        // attempt）；旧工具记录器及其 operation_* 写入已随本计划删除。
+        // Agent 侧工具事实记账只剩执行域（invocation + agent_tool
+        // attempt），没有独立的工具记录器。
         c.mcpRelayToolRecorder.record(eventName, c.diagnostics.asMap(parsedPayload), runId, requestId, runState);
         if ("approval_request".equals(eventName)) {
             ChatApproval storedApproval = c.approvalService.recordPending(
                     c.diagnostics.asMap(parsedPayload), sessionId, runId, userId, workspaceId);
-            // T1.9: an answerer-rejected row is terminal from creation — never park the run or
+            // An answerer-rejected row is terminal from creation — never park the run or
             // push an approval card for it. The blocked Agent waiter is notified inside the
             // service (best-effort respond), so the run just continues on the failed tool call.
             if (!c.approvalService.isAwaitingAnswer(storedApproval)) {

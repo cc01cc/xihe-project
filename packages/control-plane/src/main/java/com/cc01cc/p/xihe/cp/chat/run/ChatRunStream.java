@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunStream {
     private final ChatController c;
 
@@ -204,7 +204,7 @@ class ChatRunStream {
             return;
         }
         // Agent emits token/tool_call/tool_result/done; UI expects token for text.
-        // Accumulate assistant text from token and legacy message events; ignore tool/status/done.
+        // Accumulate assistant text from token and message events; ignore tool/status/done.
         if (!"token".equals(eventName) && !"message".equals(eventName)) {
             return;
         }
@@ -250,8 +250,8 @@ class ChatRunStream {
             }
             String model = c.diagnostics.stringValue(usage, "model");
             if (model == null) {
-                // Pre-0343 payloads without a model key stay verbatim (spec
-                // §2.2 legacy rows: aggregation handles them, no alert).
+                // A payload without a model key stays verbatim: aggregation handles such rows,
+                // no alert.
                 return parsedPayload;
             }
             Map<String, Object> usageCopy = new java.util.HashMap<>();

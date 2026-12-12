@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunQueries {
     private final ChatController c;
 
@@ -50,13 +50,13 @@ class ChatRunQueries {
         if (userId == null) {
             throw CpApiException.workspaceContextRequired();
         }
-        // PLAN-0647 D-678/D-47-05: a request WITHOUT the header is the workspace-less intent; it must
-        // resolve an owner-only, workspace-less Session (a workspace Session answers 400 WORKSPACE_
+        // A request WITHOUT the header is the workspace-less intent; it must resolve an
+        // owner-only, workspace-less Session (a workspace Session answers 400 WORKSPACE_
         // CONTEXT_REQUIRED instead of being adopted by the interceptor/token fallback). Requests
         // WITH the header keep the byte-identical workspace path.
         if (workspaceHeader == null) {
-            // Header-less: the ROW decides (D-47-05). A NULL workspace is the pure-chat scope; a
-            // workspace Session keeps its workspace from the token claim (the pre-D-678 behaviour).
+            // Header-less: the ROW decides. A NULL workspace is the pure-chat scope; a
+            // workspace Session keeps its workspace from the token claim, never the interceptor.
             Session rowProbe = c.sessionService.requireOwnedSession(sessionId, userId);
             if (rowProbe.getWorkspaceId() == null) {
                 workspaceId = null;
@@ -69,12 +69,12 @@ class ChatRunQueries {
         } else {
             c.sessionService.requireCurrent(sessionId, userId, workspaceId);
         }
-        // PLAN-0623 M1b-③ / D23-08: a declared participant view must be one the caller is
-        // authorised to act for — same gate as chat --as; undeclared = observer (full stream).
+        // A declared participant view must be one the caller is authorised to act for — the
+        // same gate as chat --as; undeclared = observer (full stream).
         String declaredView = asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId;
         if (declaredView != null) {
-            // D-1438 (task-48): a workspace-less session supports a declared participant view too.
-            // The gate is the participant gate (D23-08), not a workspace context — it answers 403
+            // A workspace-less session supports a declared participant view too.
+            // The gate is the participant gate, not a workspace context — it answers 403
             // PARTICIPANT_CAP_DENIED on its own when the caller may not speak as that row.
             c.sessionParticipantService.authorizeAsParticipant(userId, workspaceId, sessionId, declaredView);
         }
@@ -139,7 +139,7 @@ class ChatRunQueries {
         if (userId == null || workspaceId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-        // BL-299: the run list is read-only metadata (runId/status/origin/terminal outcome/error
+        // The run list is read-only metadata (runId/status/origin/terminal outcome/error
         // code/timestamps/waiting links). The messages read surface already exposes the same run
         // fields to an invited participant; there is no owner-only content here.
         Session session = c.sessionService.requireReadable(sessionId, userId, workspaceId);
@@ -185,7 +185,7 @@ class ChatRunQueries {
         }
 
         String reason = request != null ? (String) request.getOrDefault("reason", "user_requested") : "user_requested";
-        // PLAN-0407 T2.5：序列化认领（条件更新，与 spawn 的 parent Run 行锁同一行）
+        // 序列化认领（条件更新，与 spawn 的 parent Run 行锁同一行）
         // → 认领获胜者收口根 run → 沿 kind=spawn 停止传播 + 有界等待。
         ChatRunCancellationService.CancelClaim claim;
         try {

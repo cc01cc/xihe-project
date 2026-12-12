@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** task-1265/task-2279: the continuation envelope sent to the Agent. */
+/** The continuation envelope sent to the Agent. */
 final class ChatRunAgentContinuation {
 
     private ChatRunAgentContinuation() {

@@ -15,7 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.http.HttpStatus;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunLifecycle {
     private final ChatController c;
     ChatRunLifecycle(ChatController c) {
@@ -80,7 +80,7 @@ class ChatRunLifecycle {
         boolean dbReleased = c.chatRunLifecycleService.releaseLease(UUID.fromString(runId), instanceId()) > 0;
         boolean memoryReleased = c.activeRunRegistry.release(sessionId, runId);
         c.eventPublisher.publishEvent(new FollowUpQueueWakeupEvent(sessionId));
-        // PLAN-0352 T1.2：唤醒会话删除路径的 release 等待位（终态投递在此之后已完成）。
+        // 唤醒会话删除路径的 release 等待位（终态投递在此之后已完成）。
         c.chatRunCancellationService.onRunReleased(runId);
         if (dbReleased || memoryReleased) {
             ChatController.logger.info("[LIFECYCLE] service=cp event=chat_run_lease_released sessionId={} runId={} reason={} dbReleased={} memoryReleased={}",
@@ -288,7 +288,7 @@ class ChatRunLifecycle {
                     runId, errorCode);
             return;
         }
-        // PLAN-0706: the detail key is OMITTED (never null) when CP has no localized copy; the UI
+        // The detail key is OMITTED (never null) when CP has no localized copy; the UI
         // renders humanizeErrorCode(code) instead of an English fallback sentence.
         Map<String, Object> errorEvent = new java.util.LinkedHashMap<>();
         errorEvent.put("code", errorCode);
@@ -321,15 +321,15 @@ class ChatRunLifecycle {
                     "Chat run has no Agent principal to bound the credential lease");
         }
         if (workspaceId == null) {
-            // PLAN-0647 D-697: pure-chat has no tool face, so the credential lease cap is an
+            // Pure-chat has no tool face, so the credential lease cap is an
             // explicit EMPTY array (zero capability) — never null, which the lease contract reads as
             // "uncapped". This is a DIFFERENT object from the authorization snapshot: the snapshot
-            // stays null (D-686, "not applicable"), the lease cap is [] (D-697, "zero grants").
+            // stays null ("not applicable"), the lease cap is [] ("zero grants").
             return c.objectMapper.createArrayNode();
         }
         UUID workspaceUuid = UUID.fromString(workspaceId);
         JsonNode responderCap = c.participantCapabilityService.resolveParticipantCap(responder, workspaceUuid);
-        // task-2197: the lease cap follows the Session's first default-TO Agent. With no default
+        // The lease cap follows the Session's first default-TO Agent. With no default
         // target the Session has no answering authority, so the cap stays empty (fail closed).
         UUID defaultToPrincipalId = c.sessionParticipantService
                 .defaultToPrincipalIdFor(UUID.fromString(sessionId)).orElse(null);
@@ -359,7 +359,7 @@ class ChatRunLifecycle {
             WindowConfig window = resolveMaxInputTokens(userId, workspaceId, model);
             Long maxInputTokens = window.configured() ? window.tokens() : null;
             c.contextService.compactForOverflow(sessionId, workspaceId, userId, runId, summaryConfig);
-            // PLAN-0410 T2.3 (matrix §4): overflow_retry is run-scoped — the
+            // Overflow_retry is run-scoped — the
             // durable correlation lets CP derive its branch on append.
             c.contextService.appendEvent(sessionId, workspaceId, userId, "context.overflow_retry", Map.of(
                     "runId", runId == null ? "" : runId,
@@ -396,14 +396,13 @@ class ChatRunLifecycle {
     }
 
     /**
-     * task-1537 item 4: resolves the <b>operator-configured</b> model window only.
+     * Resolves the <b>operator-configured</b> model window only.
      *
      * <p>{@code resolveConfigured} deliberately excludes the declared {@code config_keys.default}
      * (128000 for {@code model-config.defaults.maxInputTokens}). Falling back to that default here
      * would always answer 128000 and shadow the window the provider actually reported for a
-     * 1M-token model — the very regression the deleted {@code READ_FACE_DEFAULTS} comment warned
-     * about. Absence is therefore returned as an explicit {@code configured=false}, never as an
-     * ambiguous null.</p>
+     * 1M-token model — the regression a read-face default would reintroduce. Absence is therefore
+     * returned as an explicit {@code configured=false}, never as an ambiguous null.</p>
      */
     WindowConfig resolveMaxInputTokens(String userId, String workspaceId, String model) {
         try {
@@ -437,7 +436,7 @@ class ChatRunLifecycle {
     boolean deliverQueuedRequest(RequestQueue.QueuedRequest req) {
         String requestId = c.diagnostics.nonBlankOrGenerated(req.requestId());
         String runId = c.diagnostics.nonBlankOrGenerated(req.runId());
-        // task-131: this run was parked by this process, so the local claim it still holds is a
+        // This run was parked by this process, so the local claim it still holds is a
         // handoff, not a duplicate dispatch. resumeHandedOff() takes back only parked runs; a run
         // that is genuinely ACTIVE still answers false here.
         if (!c.activeRunRegistry.resumeHandedOff(req.sessionId(), runId)

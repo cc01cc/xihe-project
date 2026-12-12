@@ -18,7 +18,7 @@ import org.slf4j.MDC;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
-/** task-1265: the per-run worker (prepare, payload, dispatch loop) split out of ChatController. */
+/** The per-run worker (prepare, payload, dispatch loop) split out of ChatController. */
 final class ChatRunExecution {
     private final ChatController c;
 
@@ -126,14 +126,13 @@ final class ChatRunExecution {
                 ctx.persistedRun = c.chatRunReadService.findExecutionRun(ctx.runId)
                         .orElseThrow(() -> new IllegalStateException("Chat run not found"));
                 SummaryProvider.RunSummaryConfig summaryConfig = summaryConfig(ctx.persistedRun);
-                // PLAN-294 M3 (decisions #4/#18): pre-run compaction gate — the gate
+                // Pre-run compaction gate — the gate
                 // compresses history before the run consumes it. Context service owns the
-                // cooldown/anti-thrash rules. PLAN-0645 removed the implicit "one run per
-                // Session" serialization this comment used to rely on: two runs of the same
-                // Session can both pass the gate, and per-Session compaction mutual exclusion
-                // is a PLAN-0645 backlog item, not an invariant.
+                // cooldown/anti-thrash rules. There is no implicit "one run per Session"
+                // serialization: two runs of the same Session can both pass the gate, and
+                // per-Session compaction mutual exclusion is not an invariant.
                 try {
-                    // PLAN-0410 T2.2: the gate resolves THIS Run's branch path —
+                    // The gate resolves THIS Run's branch path —
                     // sibling Run usage/summary/circuit never drive the decision.
                     if (ctx.workspaceId != null && ctx.continuationContext == null
                             && c.contextService.shouldAutoCompact(ctx.sessionId, ctx.runId)) {
@@ -150,7 +149,7 @@ final class ChatRunExecution {
                             ctx.sessionId, ctx.runId, gateError.getMessage());
                 }
                 ctx.refreshRootAgentsMd = c.diagnostics.shouldRefreshRootAgentsMd(ctx.persistedRun.context());
-                // PLAN-0340/0415: the source policy is fixed by the admission
+                // The source policy is fixed by the admission
                 // template. per_chat_run refreshes each turn; per_session pins
                 // the first successful source snapshot for this Session.
                 if (ctx.workspaceId != null && ctx.continuationContext == null) {
@@ -161,7 +160,7 @@ final class ChatRunExecution {
                                 ctx.sessionId, ctx.workspaceId, ctx.userId, ctx.refreshRootAgentsMd);
                         ChatController.logger.info("[LIFECYCLE] service=cp event=chat_pre_run_source_refresh sessionId={} runId={} status={}",
                                 ctx.sessionId, ctx.runId, sourceStatus);
-                        // PLAN-0340 U2: only AGENTS.md chain created/updated (not env, not unchanged/failed).
+                        // Only AGENTS.md chain created/updated (not env, not unchanged/failed).
                         if ("created".equals(sourceStatus) || "updated".equals(sourceStatus)) {
                             c.sseManager.send(ctx.sessionId,
                                     EventKeys.CONTEXT_SOURCES_CHANGED.key(), Map.of(
@@ -184,7 +183,7 @@ final class ChatRunExecution {
                 ctx.effectiveModel = ctx.persistedRun.model() == null ? ctx.model : ctx.persistedRun.model();
                 ctx.credentialLease = null;
                 if (ctx.persistedRun.providerConnectionId() != null) {
-                    // PLAN-0689 A7/D-55: the lease identity is the ONE Responder resolved at dispatch
+                    // The lease identity is the ONE Responder resolved at dispatch
                     // entry (request thread or durable-run handoff) — the same principal that bounds
                     // the cap. A missing Responder is refused by leaseCapFor below; never fall back
                     // to the dropped Session column.
@@ -193,15 +192,15 @@ final class ChatRunExecution {
                     ctx.credentialLease = c.credentialLeases.issue(ctx.userId, ctx.workspaceId, ctx.sessionId, ctx.runId,
                             ctx.persistedRun.providerConnectionId(), ctx.effectiveProvider, ctx.effectiveModel,
                             ctx.persistedRun.connectionRevision(), leasePrincipalId,
-                            // PLAN-0623 M1b-② / PLAN-0689 A7/D-55: single-source cap — the same
-                            // Responder that names the lease identity also bounds it.
+                            // Single-source cap — the same Responder that names the lease identity
+                            // also bounds it.
                             c.lifecycle.leaseCapFor(ctx.effectiveResponder, ctx.workspaceId, ctx.sessionId),
                             ctx.continuationContext == null ? ctx.admission : null);
                 }
     }
 
     /**
-     * task-2093: project the Run's admission-frozen config once for the pre-run
+     * Project the Run's admission-frozen config once for the pre-run
      * summary hop. The projection never re-reads a config layer; it is the same
      * document dispatch sends to the Agent.
      */
@@ -220,9 +219,9 @@ final class ChatRunExecution {
                 ctx.agentRequest.put("workspaceId", ctx.workspaceId);
                 ctx.agentRequest.put("requestId", ctx.requestId);
                 ctx.agentRequest.put("runId", ctx.runId);
-                // PLAN-0660 T5.16 + task-1880: the parent pointer still tells the Agent it is a
-                // child (wake framing, lineage), but it no longer gates ask_user — CP admits an
-                // ask from any run whose Session has a human interaction surface.
+                // The parent pointer still tells the Agent it is a child (wake framing, lineage).
+                // It does not gate ask_user — CP admits an ask from any run whose Session has a
+                // human interaction surface.
                 c.diagnostics.putParentRunId(ctx.agentRequest, ctx.persistedRun.parentRunId());
                 ctx.agentRequest.put("stream", true);
                 Map<String, Object> continuation = ChatRunAgentContinuation.build(ctx);
@@ -241,18 +240,18 @@ final class ChatRunExecution {
                     ctx.agentRequest.put("providerConnectionId", ctx.persistedRun.providerConnectionId());
                     ctx.agentRequest.put("connectionRevision", ctx.persistedRun.connectionRevision());
                 }
-                // PLAN-0415 M1: only the admission-frozen template snapshot and,
+                // Only the admission-frozen template snapshot and,
                 // when present, the CP-selected model instructions cross to Agent.
                 // The existing AgentChatIntegrationTest security contract keeps
                 // principal IDs and permission snapshots strictly CP-local.
                 ctx.boundSession = ctx.workspaceId == null
                         ? c.sessionService.requireOwnedSession(ctx.sessionId, ctx.userId)
                         : c.sessionService.requireCurrent(ctx.sessionId, ctx.userId, ctx.workspaceId);
-                // PLAN-0689 A4 (T1.4 / design §2): the run's own stamp is the only execution
+                // The run's own stamp is the only execution
                 // identity. A Session with no binding is legal (dev data / HUMAN-only sessions)
                 // and must not fail the dispatch here.
                 ctx.agentRequest.put("contextTemplateSnapshot", ctx.persistedRun.context().contextTemplateSnapshot());
-                // PLAN-0605: image references (ids + metadata only). Bytes stay behind the
+                // Image references (ids + metadata only). Bytes stay behind the
                 // run-bound internal route; the Agent pulls them lazily while rendering.
                 ctx.imageReferences = c.chatRunReadService
                         .findUserMessageAttachmentsJson(ctx.runId)
@@ -261,7 +260,7 @@ final class ChatRunExecution {
                 if (!ctx.imageReferences.isEmpty()) {
                     ctx.agentRequest.put("images", ctx.imageReferences);
                 }
-                // task-1731: retrieve once, freeze on the Run, then reuse the frozen document.
+                // Retrieve once, freeze on the Run, then reuse the frozen document.
                 ctx.ragContext = ChatRunRagContextReader.resolve(
                         c.ragContextService, c.chatRunReadService, ctx.persistedRun.ragContext(),
                         ctx.runId, ctx.userId, ctx.workspaceId, ctx.content,
@@ -272,20 +271,20 @@ final class ChatRunExecution {
                 if (!ctx.componentSources.isEmpty()) {
                     ctx.agentRequest.put("componentSources", ctx.componentSources);
                 }
-                // PLAN-0689 A4 (T1.4 / design §3-A): instructions for THIS run resolve from the
-                // run's own principal stamp, not from the Session column A7 deletes.
+                // Instructions for THIS run resolve from the
+                // run's own principal stamp, never from a Session-level column.
                 ctx.agentInstructions = c.agentPrincipalService.resolveSystemInstructionsForRun(
                         ctx.persistedRun.context().agentPrincipalId());
                 if (ctx.agentInstructions != null) {
                     ctx.agentRequest.put("instructions", ctx.agentInstructions);
                 }
-                // task-1860: this Run's admission-frozen Session document is the ONE configuration
+                // This Run's admission-frozen Session document is the ONE configuration
                 // fact source. The projection below is a shape adapter only; it never re-reads
                 // config layers, so a later workspace/user edit cannot change an in-flight Run.
                 ctx.runConfig = RunConfigPayload.project(ctx.persistedRun.configSnapshot());
                 ctx.agentRequest.put("runConfig", ctx.runConfig);
-                // PLAN-0308 M1（spec S2.1）：CP 计算好的等待值随 run 下发（Agent 只消费）；
-                // per-call 原始值（T1.9）同批下发，供 Agent 随工具调用附带入站头。
+                // CP 计算好的等待值随 run 下发（Agent 只消费）；
+                // per-call 原始值同批下发，供 Agent 随工具调用附带入站头。
                 // Pure chat has no MCP tool face; the timeout payload is workspace-scoped (cache key
                 // is the workspace id) and is therefore omitted rather than resolved with null.
                 if (ctx.workspaceId != null) {
@@ -303,7 +302,7 @@ final class ChatRunExecution {
                     }
                     ctx.agentRequest.put("attachments", agentAttachments);
                 }
-                // PLAN-0635 M2: additive, optional — absent when the message mentions no path.
+                // Additive, optional — absent when the message mentions no path.
                 if (ctx.workspaceId != null) {
                     c.support.attachPathMentions(ctx.agentRequest, ctx.sessionId, ctx.userId, ctx.workspaceId, ctx.content);
                 }
@@ -313,19 +312,19 @@ final class ChatRunExecution {
     void encodeRequest(ChatRunExecContext ctx) throws Exception {
                 ctx.agentRequestBody = c.objectMapper.writeValueAsString(ctx.agentRequest);
 
-                // task-1231: the credential the Agent uses to call BACK into CP. Minted once per dispatch
+                // The credential the Agent uses to call BACK into CP. Minted once per dispatch
                 // (the overflow retry below re-sends the same token); revoked in the terminal transaction.
                 ctx.runToken = c.agentRunTokens.issue(UUID.fromString(ctx.runId), UUID.fromString(ctx.sessionId),
                         c.diagnostics.uuidOrNull(ctx.workspaceId), c.diagnostics.uuidOrNull(ctx.persistedRun.context().agentPrincipalId()),
                         com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
 
-                // PLAN-0666 M1b: fingerprint the outbound context at the first dispatch.
+                // Fingerprint the outbound context at the first dispatch.
                 // Placed after the payload is complete and before any POST — the only point where
-                // every layer (componentSources/instructions/overrides/images) exists (design D3).
+                // every layer (componentSources/instructions/overrides/images) exists.
                 // Fail-open: never blocks the run.
                 c.lifecycle.recordContextFingerprint(ctx.runId, ctx.sessionId, ctx.userId, ctx.workspaceId, ctx.persistedRun, ctx.content,
                         ctx.componentSources, ctx.agentInstructions, ctx.runConfig, ctx.agentRequest);
-                // task-1912: the assembled surfaces are facts the run decides here, before the first
+                // The assembled surfaces are facts the run decides here, before the first
                 // provider POST. Publishing them is gated on an enabled advice subscription, and a
                 // publish failure never blocks the run (advice input, not an execution gate).
                 c.eventPublisher.publishEvent(new GuardSurfaceFacts.SurfacesAssembled(
@@ -333,7 +332,7 @@ final class ChatRunExecution {
                         ctx.effectiveResponder == null ? null : ctx.effectiveResponder.principalId(),
                         ctx.persistedRun, ctx.content, ctx.toolMode, ctx.componentSources));
 
-                // PLAN-0341 T1.1 (decision #2/#3): at-most-once overflow retry.
+                // At-most-once overflow retry.
                 // On CONTEXT_OVERFLOW: force-compact (bypass cooldown) → preflight →
                 // re-dispatch the same runId before any terminal transition.
                 ctx.overflowRetried = false;
@@ -355,7 +354,7 @@ final class ChatRunExecution {
                         .header("X-User-Id", ctx.userId)
                         .header("X-Session-Id", ctx.sessionId);
                     if (ctx.workspaceId != null) {
-                        // PLAN-0647: the header is omitted (not null) for a workspace-less Run.
+                        // The header is omitted (not null) for a workspace-less Run.
                         dispatchBuilder.header("X-Workspace-Id", ctx.workspaceId);
                     }
                     if (ctx.overflowRetried) {
@@ -425,7 +424,7 @@ final class ChatRunExecution {
                         ctx.requestId, ctx.sessionId, ctx.runId, ctx.assistantContent == null ? 0 : ctx.assistantContent.length(),
                         ctx.reasoningContent == null ? 0 : ctx.reasoningContent.length());
 
-                // PLAN-0572 D5: persist a tool-only terminal turn as well; the
+                // Persist a tool-only terminal turn as well; the
                 // service returns null only when there is neither text nor tools nor reasoning.
                 ctx.assistantMessageId = c.chatSubmissionService.persistAssistantResponse(
                         ctx.sessionId, ctx.runId, ctx.assistantContent, ctx.reasoningContent);
@@ -439,7 +438,7 @@ final class ChatRunExecution {
                 ctx.status = "success".equals(ctx.outcome)
                         ? "succeeded"
                         : "partial".equals(ctx.outcome) ? "partial" : "ambiguous".equals(ctx.outcome) ? "ambiguous" : "failed";
-                // PLAN-0492 T2.2: a budget-exhausted run converges to `failed`
+                // A budget-exhausted run converges to `failed`
                 // (via the relay outcome) with the exhausted dimension written as
                 // the durable terminal fact (history payload + error detail).
                 ctx.exhaustedDimension = "RUN_BUDGET_EXHAUSTED".equals(ctx.relayResult.errorCode())
@@ -458,9 +457,9 @@ final class ChatRunExecution {
                         ctx.relayResult.agentContextTruncation());
                 ctx.terminalStatus.set(ctx.status);
                 ctx.terminalErrorCode.set(ctx.relayResult.errorCode());
-                // PLAN-0352 V1: the session SSE must observe the terminal error/done
-                // BEFORE the connection closes. Two real orders exist around session
-                // delete (claim `cancelling` → settleCancellation durable `cancelled`):
+                // The session SSE must observe the terminal error/done
+                // BEFORE the connection closes. Two real orders exist around a session delete —
+                // claim `cancelling`, then settleCancellation makes it durable `cancelled`:
                 // ① settle already committed → our transition is a no-op but the events
                 //    must still be delivered; ② relay ends first while the run sits in
                 //    `cancelling` → the durable terminal is owned by the settle path,

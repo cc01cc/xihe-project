@@ -21,7 +21,7 @@ import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.status.CircuitBreaker;
 import org.springframework.http.MediaType;
 
-/** task-1265: per-request state + validation phases for {@code POST /api/v1/chat}. */
+/** Per-request state + validation phases for {@code POST /api/v1/chat}. */
 final class ChatRunSubmission {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(ChatRunSubmission.class);
@@ -64,7 +64,7 @@ final class ChatRunSubmission {
     boolean handedOff;
     ChatRun chatRun;
     Message userMessage;
-    /** DEV-017 §4: the binding captured when the Session row was read for this submission. */
+    /** The binding captured when the Session row was read for this submission. */
     boolean boundAtSubmissionAdmission;
     String frozenProvider;
     String frozenModel;
@@ -169,10 +169,10 @@ final class ChatRunSubmission {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
         }
         content = (String) request.getOrDefault("content", "");
-        // task-1864: the retired `asParticipantId` wire field is gone. A submission's responder is
-        // derived only from the first AGENT TO target (`authorizeTargets`); an absent TO is an
-        // ordinary message and an explicit TO=[] keeps its D-1273 suppression meaning.
-        // PLAN-0630 M5b (D30-14): optional composer cc list — observer participant ids. Every
+        // A submission's responder is derived only from the first AGENT TO target
+        // (`authorizeTargets`); an absent TO is an ordinary message and an explicit TO=[]
+        // means "suppress the responder".
+        // optional composer cc list — observer participant ids. Every
         // entry must be a UUID string (400 INVALID_REQUEST otherwise); roster membership and
         // disabled state are resolved fail-closed in WakeFanOutService, same as mentions.
         // cc is notify-only and deliberately NOT part of the idempotency request hash.
@@ -180,7 +180,7 @@ final class ChatRunSubmission {
         if (ccFailure != null) {
             return ccFailure;
         }
-        // PLAN-0665 M1 (D6/Q3) + task-2197: TO is the Session's default TO set when the field is
+        // TO is the Session's default TO set when the field is
         // absent, and the explicit selection (including []) when it is present. Shape is validated
         // here (fail-closed 400, never silently dropped); roster authz runs further down.
         Object rawTargets = request.get(ChatToTargets.FIELD);
@@ -202,7 +202,7 @@ final class ChatRunSubmission {
         }
         provider = (String) request.get("provider");
         model = (String) request.get("model");
-        // PLAN-0308 M1 T1.9（决策 #28/#29，spec S2.2 规则 6）：run 请求可携带 per-tool 超时
+        // Run 请求可携带 per-tool 超时
         // （per-call，最高优先输入）。非法/超上限 → 400 拒绝并署名，不静默截断。
         perCallTimeouts = 
                 c.toolTimeoutPolicy.validatePerCallMap(request.get("toolTimeouts"));
@@ -211,8 +211,8 @@ final class ChatRunSubmission {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", perCallTimeouts.error());
         }
 
-        // PLAN-0647 D-678/D-697: the pure-chat (workspace-less) door. The decision uses the ROW
-        // (D-47-05), never the interceptor fallback: a workspace Session without a workspace context
+        // The pure-chat (workspace-less) door. The decision uses the ROW, never the
+        // interceptor fallback: a workspace Session without a workspace context
         // is a 400; a workspace-less Session needs no workspace. Every surface that requires a
         // workspace is refused here BEFORE any run is persisted: attachments and participant
         // views get explicit 400s with zero run rows. toolMode is derived later from the grant.
@@ -235,11 +235,10 @@ final class ChatRunSubmission {
             }
         }
         if (workspacelessSession != null) {
-            // D-1438 (task-48): participants are not tools. An independent session is isomorphic to
-            // a normal one — several members, humans included, targetable (TO) and cc-able — so those
-            // three no longer belong to this gate; "no tool-calling ability" remains the only
-            // difference (derived toolMode is always none here). Attachments keep their refusal: files are
-            // still workspace-scoped on the service path (ChatAttachmentService), a separate card.
+            // Participants are not tools. An independent session is isomorphic to a normal one —
+            // several members, humans included, targetable (TO) and cc-able — so this gate only
+            // enforces "no tool-calling ability" (derived toolMode is always none here). Attachments
+            // keep their refusal: files are workspace-scoped on the service path (ChatAttachmentService).
             if (!c.support.extractAttachmentIds(request).isEmpty()) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
                         "WORKSPACE_LESS_FEATURE_FORBIDDEN",
@@ -261,7 +260,7 @@ final class ChatRunSubmission {
         if (workspaceId != null && workspacelessSession == null) {
             try {
                 c.sessionService.requireWorkspace(userId, workspaceId);
-                // PLAN-0618 M1 (BL-178): the frozen docker backend is refused here — before the SSE and
+                // The frozen docker backend is refused here — before the SSE and
                 // circuit-breaker checks — so the client sees the contract's 503 BACKEND_DISABLED instead
                 // of a raw Runtime transport error.
                 c.sessionService.requireBackendUsableWorkspace(workspaceId);
@@ -283,12 +282,12 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
                     "This session has no agent recipient; add an agent before sending");
         }
-        // task-2197: the Run's answering identity is exactly the first AGENT TO target.
+        // The Run's answering identity is exactly the first AGENT TO target.
         responders = routing.ordinaryMessage()
                 ? List.of()
                 : c.support.respondersFor(sessionId, responderParticipantId);
         responder = responders.isEmpty() ? null : responders.get(0);
-        // task-2197: an empty effective TO set (no stored default, explicit [], or no @Agent) is a
+        // An empty effective TO set (no stored default, explicit [], or no @Agent) is a
         // plain conversation message — it is persisted and never creates a Run.
         messageOnly = routing.ordinaryMessage();
         requestId = c.diagnostics.currentRequestId();
@@ -321,7 +320,7 @@ final class ChatRunSubmission {
         }
 
         try {
-            // D-47-05: the ROW decides. A workspace-less Session uses the row probe (the request may
+            // The ROW decides. A workspace-less Session uses the row probe (the request may
             // still carry a token/header workspace claim — it must not be adopted); a workspace
             // Session keeps the byte-identical requireCurrent path.
             session = workspacelessSession != null
@@ -331,9 +330,9 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
         // From here on, the effective tenant is the ROW's workspace (null for pure chat): lease
-        // cap（D-697 []）、Agent payload、wake/mention、run.workspace_id all follow this value.
+        // cap（[] = zero grants）、Agent payload、wake/mention、run.workspace_id all follow this value.
         workspaceId = session.getWorkspaceId();
-        // task-2206: toolMode is not a request/UI choice. The Session grant is the final grant
+        // ToolMode is not a request/UI choice. The Session grant is the final grant
         // layer; the Run freezes the mode derived from it.
         var grants = c.sessionGrantService == null ? null : c.sessionGrantService.getIfAvailable();
         toolMode = grants == null
@@ -372,9 +371,9 @@ final class ChatRunSubmission {
             }
         }
 
-        // DEV-017 §4 (task-1521 requirement 4): the freeze is the authority, not the live Session.
-        // A Session that was bound when this submission started keeps that binding for this Run even
-        // if the Session row is re-pointed a moment later; the browser's display hints never win.
+        // The freeze is the authority, not the live Session. A Session that was bound when this
+        // submission started keeps that binding for this Run even when the Session row is
+        // re-pointed a moment later; the browser's display hints never win.
         // Admission (ChatModelResolutionService / admissionSnapshot) already validated the explicit
         // binding and answers API_TYPE_REBIND_REQUIRED from the frozen fingerprint, so reading the
         // live columns here would be a second, weaker decision path.
@@ -419,8 +418,8 @@ final class ChatRunSubmission {
             }
         }
 
-        // 0689 B3: wire field deleted ⇒ the run principal is never part of the identity; the key
-        // can no longer appear in the canonical form, so this hash family is "identity v3".
+        // The run principal is never part of the identity: no wire field can carry it, so the key
+        // cannot appear in the canonical form and this hash family is "identity v3".
         requestHash = c.support.requestHash(content, provider, model, toolMode, attachmentIds,
                 perCallTimeouts.values(), null, branchId,
                 ChatToTargets.canonical(toParticipantIds));
@@ -438,16 +437,16 @@ final class ChatRunSubmission {
             return ChatMessageOnlyFlow.submit(this);
         }
 
-        // PLAN-0622 D28 (verify V7 / D14): borrow this run's governor slots on the **request
+        // Borrow this run's governor slots on the **request
         // thread**, before anything is persisted, so an over-limit POST /chat answers
         // 429 RESOURCE_EXHAUSTED (Retry-After + resourceKind + scope) instead of 202 followed by
-        // an asynchronous RESOURCE_EXHAUSTED run failure (R2: a refusal leaves no row behind).
+        // an asynchronous RESOURCE_EXHAUSTED run failure (a refusal leaves no row behind).
         admission = c.credentialLeases.admit(
                 session.getProviderConnectionId(), provider, model, null);
-        // task-1200 / task-1239: admission judges TWO layers, fixed order — workspace (provider streams
+        // Admission judges TWO layers, fixed order — workspace (provider streams
         // this tenant drives), then principal (runs this subject drives). A refusal from either is the
         // governor's 429 whose scope names the layer, and the governor frees its own workspace lease when
-        // the principal layer refuses, so no half lease survives (R2). Borrowed after the credential lease.
+        // the principal layer refuses, so no half lease survives. Borrowed after the credential lease.
 
         try {
             runAdmission = c.governor.acquireRun(workspaceId, com.cc01cc.p.xihe.cp.policy.ResourceKey.principalRef(

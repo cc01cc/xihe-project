@@ -19,18 +19,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1232 (D-1958) 路 B: the single wakeup entry for a parent Run suspended on a spawned child.
+ * The single wakeup entry for a parent Run suspended on a spawned child.
  *
- * <p>Why a narrow new service instead of extending {@code ChatRunTerminalService.settleWaitingLink}:
- * the terminal path already owns the child-side link clearing, and its 3-transaction ordering is
- * load-bearing (D-1934). A listener on the existing {@code ChatRunTerminalizedEvent} gives the same
- * wakeup with no change to the terminal choke point or the controller.</p>
+ * <p>This is separate from {@code ChatRunTerminalService.settleWaitingLink}: the terminal path
+ * already owns the child-side link clearing, and its 3-transaction ordering is load-bearing. A
+ * listener on the existing {@code ChatRunTerminalizedEvent} gives the same wakeup with no change to
+ * the terminal choke point or the controller.</p>
  *
  * <p>Facts used, and why each is the only correct source:</p>
  * <ul>
- *   <li>The parent is found from {@code chat_runs.awaiting_child_run_id} — the parent-side mirror
- *       V191 added. {@code child.waiting_on_run_id} is already cleared by the terminal transaction
- *       before this event fires, so reading the child row cannot find the parent.</li>
+ *   <li>The parent is found from {@code chat_runs.awaiting_child_run_id}; the child-side
+ *       {@code waiting_on_run_id} is already cleared by the terminal transaction before this event
+ *       fires, so reading the child row cannot find the parent.</li>
  *   <li>{@code awaiting_child_tool_call_id} is carried along so the caller can prove the wakeup
  *       belongs to the same spawn_agent tool call (the Agent resumption keys on it).</li>
  *   <li>Status is re-checked here rather than trusted from the event: a Run that already left
@@ -38,13 +38,13 @@ import java.util.UUID;
  * </ul>
  *
  * <p>What this service deliberately does not do: it does not write a placeholder ToolMessage
- * (D-1958 B1/B2 keeps that in the Agent checkpoint), and it does not terminalize the parent. The
+ * (the Agent checkpoint keeps that), and it does not terminalize the parent. The
  * parent goes back to {@code queued}, which is the existing dispatchable vocabulary.</p>
  */
 @Service
 public class RunWakeupService {
 
-    /** task-1232 (D-1958): the suspension status this service exists for. */
+    /** The suspension status this service exists for. */
     public static final String AWAITING_CHILD_STATUS = "awaiting_child";
 
     private static final Logger logger = LoggerFactory.getLogger(RunWakeupService.class);
@@ -52,15 +52,16 @@ public class RunWakeupService {
     private final ChatRunRepository chatRuns;
     private final ApplicationEventPublisher eventPublisher;
     /**
-     * task-1880: optional so isolated unit constructions keep the historical two-argument seam.
-     * Production always supplies it; without it the service falls back to the V191 scalar link.
+     * Optional so an isolated unit construction can omit it. Production always supplies it;
+     * without it the service falls back to the scalar link on
+     * {@code chat_runs.awaiting_child_run_id}.
      */
     @Autowired(required = false)
     private SpawnChildJoinProjection childJoins;
 
     /**
-     * task-2279: the existing spawn/continuation queue is the dispatch handoff. Optional so the
-     * historical two-argument unit seam still constructs; production always supplies it.
+     * The spawn/continuation queue is the dispatch handoff. Optional so an isolated unit
+     * construction can omit it; production always supplies it.
      */
     @Autowired(required = false)
     private RunDispatchQueue dispatchQueue;
@@ -135,7 +136,7 @@ public class RunWakeupService {
     }
 
     /**
-     * Restart reconciliation (D-1958): {@code awaiting_child} is a live status, so a restart must not
+     * Restart reconciliation: {@code awaiting_child} is a live status, so a restart must not
      * terminalize the parent. If the child already ended while CP was down, wake now; if the child is
      * still running, leave the parent suspended; if the link itself is broken, report it so the caller
      * can settle it.
@@ -167,7 +168,7 @@ public class RunWakeupService {
     /** Moves a verified {@code awaiting_child} parent back to {@code queued} and announces it. */
     private WakeOutcome wake(ChatRun parent) {
         /*
-         * task-1905: the durable projection owns the single-winner decision. Both child terminal
+         * The durable projection owns the single-winner decision. Both child terminal
          * listeners run in independent REQUIRES_NEW transactions and can see "no live child" at
          * the same time. The UPDATE in claimLastChildWake is a database CAS on the parent row; only
          * the transaction that changes exactly one row may publish the queued event. This also
@@ -199,7 +200,7 @@ public class RunWakeupService {
             return WakeOutcome.WOKEN;
         }
         /*
-         * task-1880: serialise the final join decision on the parent row. Two child terminal
+         * Serialise the final join decision on the parent row. Two child terminal
          * events can arrive together; both would otherwise observe "no live child" and publish
          * two wakeups. The lock also re-reads the status, so a replay after the first wake is a
          * strict no-op.

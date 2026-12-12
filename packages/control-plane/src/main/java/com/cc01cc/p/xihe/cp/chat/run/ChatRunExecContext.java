@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** task-1265: per-run state handed to the ChatRunExecution phases (one worker thread owns it). */
+/** Per-run state handed to the ChatRunExecution phases (one worker thread owns it). */
 final class ChatRunExecContext {
     final String sessionId;
     final String content;

@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunDiagnostics {
     private final ChatController c;
 
@@ -35,11 +35,11 @@ class ChatRunDiagnostics {
                     "IDEMPOTENCY_KEY_CONFLICT", "APPROVAL_REJECTED", "APPROVAL_EXPIRED",
                     "APPROVAL_EXECUTOR_UNSUPPORTED", "APPROVAL_DECISION_CONFLICT", "AGENT_EVENT_ID_MISMATCH",
                     "CONTEXT_OVERFLOW", "RUN_BUDGET_EXHAUSTED", "RUN_NO_PROGRESS",
-                    // task-30 / D-1890③: 200 + finish_reason=length with an empty body is a
+                    // 200 + finish_reason=length with an empty body is a
                     // terminal, informational outcome (never a compaction retry); it still has
                     // to survive to the run terminal instead of collapsing to AGENT_UNAVAILABLE.
                     "LLM_OUTPUT_TRUNCATED", "LLM_TOOL_ARGUMENTS_TRUNCATED" -> code;
-            // PLAN-0416 V12/V6: these are Agent-side fail-closed rejections raised
+            // These are Agent-side fail-closed rejections raised
             // BEFORE any provider dispatch. Their whole point is a stable,
             // actionable code on the wire; collapsing them to AGENT_UNAVAILABLE
             // hides the real cause from the run terminal and the UI.
@@ -54,7 +54,7 @@ class ChatRunDiagnostics {
             case "SSE_SUBSCRIPTION_REQUIRED", "CHAT_IN_PROGRESS", "IDEMPOTENCY_KEY_CONFLICT",
                     "APPROVAL_REJECTED", "APPROVAL_EXPIRED", "APPROVAL_EXECUTOR_UNSUPPORTED",
                     "APPROVAL_DECISION_CONFLICT", "AGENT_EVENT_ID_MISMATCH",
-                    // PLAN-0416 V12/V6: the Agent marks these retryable=false; a
+                    // The Agent marks these retryable=false; a
                     // client must not be invited to retry a fail-closed baseline.
                     "RAG_PROFILE_UNAVAILABLE", "RAG_LEASE_INVALID", "RAG_LEASE_MISMATCH",
                     "RAG_QUERY_FAILED", "BASELINE_UNAUTHORIZED" -> false;
@@ -241,7 +241,7 @@ class ChatRunDiagnostics {
         tools.jackson.databind.JsonNode snapshot = run.contextTemplateSnapshot();
         tools.jackson.databind.JsonNode components = snapshot == null
                 ? null : snapshot.path("template").path("components");
-        // Pre-template/legacy ChatRuns retain the existing per-run refresh.
+        // A ChatRun with no usable template components keeps the per-run refresh.
         if (components == null || !components.isArray()) {
             return true;
         }

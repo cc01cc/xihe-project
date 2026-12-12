@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** task-1673: routing and response for sends that must not create an Agent Run. */
+/** Routing and response for sends that must not create an Agent Run. */
 final class ChatMessageOnlyFlow {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(ChatMessageOnlyFlow.class);
@@ -19,7 +19,7 @@ final class ChatMessageOnlyFlow {
     }
 
     /**
-     * An omitted TO field is an ordinary conversation message. Explicit TO=[] keeps its D-1273
+     * An omitted TO field is an ordinary conversation message. Explicit TO=[] keeps its
      * meaning and still bypasses the no-agent guard; every other request that asks for a response
      * must have an enabled Agent recipient, except an explicit Human-only TO that notifies members
      * without invoking an Agent.
@@ -27,7 +27,7 @@ final class ChatMessageOnlyFlow {
     static Routing route(java.util.List<java.util.UUID> effectiveTargets,
                          boolean hasAgentRecipient, boolean humanOnlyTargetSelection,
                          boolean hasCcRecipients) {
-        // task-2197: the effective TO set (stored default, explicit selection, or @Agent mentions
+        // The effective TO set (stored default, explicit selection, or @Agent mentions
         // already merged by the caller) is the only reason to create a Run. Empty means a plain
         // conversation message — including an explicit clear — so no Run row is created.
         boolean ordinaryMessage = effectiveTargets == null || effectiveTargets.isEmpty();
@@ -43,7 +43,7 @@ final class ChatMessageOnlyFlow {
                 q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                 q.content, q.attachmentsJson, q.attachmentIds,
                 ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
-        // task-2278: a message-only send records this turn only. The stored default TO changes
+        // A message-only send records this turn only. The stored default TO changes
         // exclusively through an explicit participant update, never as a side effect of an
         // ordinary message — an explicit empty TO must not erase the Session's default.
         q.userMessage = only;

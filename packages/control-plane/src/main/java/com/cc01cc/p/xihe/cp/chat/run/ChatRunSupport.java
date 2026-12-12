@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
+/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunSupport {
     private final ChatController c;
 
@@ -27,9 +27,9 @@ class ChatRunSupport {
     }
 
     /**
-     * task-1512/task-1528: does this Session have an eligible <b>agent</b> recipient? The roster
-     * always holds the human owner since task-1528, so "any participant" is no longer the right
-     * question — answer 400 {@code NO_RECIPIENT} only when no enabled AGENT participant can answer,
+     * Does this Session have an eligible <b>agent</b> recipient? The roster always holds the
+     * human owner, so "any participant" is the wrong question — answer 400
+     * {@code NO_RECIPIENT} only when no enabled AGENT participant can answer,
      * before {@code admissionSnapshot} / model resolution, so an agent-less session is never
      * reported as a binding failure. A roster read failure is fail-open: a DB fault must not be
      * re-labelled as "no recipient".
@@ -68,9 +68,9 @@ class ChatRunSupport {
     }
 
     /**
-     * task-2197: a Run's answering identity is exactly its TO target. The former
-     * {@code respond_policy} scan and the single-role fallback are gone — a Session's default TO
-     * set is the only non-explicit source of multiple responders, and it is resolved by
+     * A Run's answering identity is exactly its TO target. No {@code respond_policy} scan and no
+     * single-role fallback exists — a Session's default TO set is the only non-explicit source
+     * of multiple responders, and it is resolved by
      * {@code SessionDefaultToService} before this point.
      */
     List<SessionParticipantService.Responder> respondersFor(String sessionId,
@@ -103,7 +103,7 @@ class ChatRunSupport {
             }
             return entries;
         } catch (RuntimeException noRoster) {
-            // BL-273: a roster failure must be VISIBLE — silently returning an empty roster degrades a
+            // A roster failure must be VISIBLE — silently returning an empty roster degrades a
             // DB/permission fault into "@mention suppression quietly stopped working" with no alert.
             // The dispatch still proceeds (chat must not die because the roster is unreadable), but the
             // warn line is greppable: event=mention_roster_unavailable.
@@ -215,7 +215,7 @@ class ChatRunSupport {
         }
         body.put("runIds", runIds);
 
-        // BL-283 (Lead ruling 2026-11-05) + task-53 + task-60: FIVE explicit buckets, one
+        // FIVE explicit buckets, one
         // invariant — runIds + failed + deferred + notified + suppressed = requested targets.
         // Deferred = queued (a follow-up item waits for a slot); notified = a HUMAN target
         // whose delivery IS the notification (outcome=notify, no run); suppressed = the
@@ -238,7 +238,7 @@ class ChatRunSupport {
                     notifiedTargets.size(), suppressedTargets.size());
         }
         if (!suppressedTargets.isEmpty()) {
-            // task-60: INFO, not ERROR — a muted / judge-declined / policy-refused target is
+            // INFO, not ERROR — a muted / judge-declined / policy-refused target is
             // not a malfunction. The detail token says which of the three it was.
             body.put("suppressedTargets", suppressedTargets);
             ChatController.logger.info("[LIFECYCLE] service=cp event=to_fanout_suppressed sessionId={} "

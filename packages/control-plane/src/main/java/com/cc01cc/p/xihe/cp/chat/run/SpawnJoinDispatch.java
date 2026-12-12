@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-2279: dispatch the original parent Run after its last child settles.
+ * Dispatch the original parent Run after its last child settles.
  *
  * <p>Deliberately not a continuation child: no new ChatRun, no append_user_turn, no new
  * checkpoint. The same {@code parentRunId} resumes from its latest safe checkpoint with
