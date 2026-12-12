@@ -6,87 +6,97 @@ sidebar_group: "开发指南"
 sidebar_order: 18
 status: active
 created: 2026-09-02
-updated: 2026-11-30
+updated: 2026-12-12
 doc_type: reference
 ---
 
 # DEV-018: 当前已知问题
 
-本册收“现在仍能复现或仍未处置”的问题，不收已修复过程和完整历史。维护规则只有一条：修复后移出本册，留一行归档指针；需要回溯时查 `plans/archive/` 或内部证据库。
+本册只收当前仍能复现或尚未处置的问题。修复后直接删除对应条目，不保留修复过程。
 
 ## 当前问题索引
 
 | 类别 | 包含 | 处理方式 |
 |---|---|---|
-| 模块契约 | OpenAPI 405 漂移、上下文 epoch 残项 | 有复现面，尚未修复；一项收口后移出 |
-| 工作区能力 | checkpoint 自研存储残余、docker 冻结解冻面 | 只保留仍可复现的边界，不把解冻步骤写成已办 |
-| 运行与可观测 | Runtime 零日志、工作区资源释放 docker 盲区 | 按 DEV-015、DEV-020 的验收口径复核 |
-| 技术债 | 测试基线、构建身份、进程内记录 | 进 backlog 或独立事项，不在本册装作已修 |
+| 模块契约 | 上下文 epoch 缺少 producer | 三选一收口 |
+| 工作区能力 | checkpoint 存储边界、docker 冻结与释放盲区 | 保留边界；解冻前补锁 |
+| 运行与可观测 | Runtime 错误细节、进程内状态 | 按 DEV-015、DEV-020 复核 |
+| 能力数据 | provider 工具能力证据 | 同批补证据 |
 
-## 1. OpenAPI 与 MCP 入口 405 漂移
+## 1. 上下文 epoch 契约缺口
 
-`spec/protocol/http/openapi.yaml` 的 `mcpStream`（GET）与 `mcpDisconnect`（DELETE）声明返回 `200` 或 `204`，代码却固定返回 405。
+`epoch.started`、`epoch.replaced` 与 `session.created` 的 epoch 分支没有生产 producer。
 
-影响是契约读者按 YAML 实现时会得到错误预期；运行时行为本身不受影响。收口方式是修订 OpenAPI，并同批跑 `check:openapi`，不改运行时。
+投影默认初始化空 epoch；真实更新 epoch 的只有 source refresh、env、compaction 与 fork seed 四条路径。
 
-## 2. 上下文 epoch 契约与实现不一致
+影响范围是绕过 source refresh 的合成会话、测试夹具和首轮 chat 前快照；这些路径会读到空 epoch。普通路径被 `context.source_changed` 掩盖，常规使用中不容易暴露。
 
-`epoch.started`、`epoch.replaced` 与 `session.created` 的 epoch 分支没有生产 producer；目前只有 L1、env 和 compaction 三个子槽被真实更新。
+收口有三选一：
 
-影响范围是绕过 source refresh 的合成会话、测试夹具和首轮 chat 前快照，这些路径会读到空 epoch。普通路径被 `context.source_changed` 掩盖，因此问题不容易在常规使用中暴露。
+- 登记为已知问题，不改 spec。
+- 修订 spec，声明该分支未实现。
+- 另立任务接上 producer。
 
-收口有三选一：登记 known issue 不改 spec；修订 spec 声明未实现；另立任务接上 producer。恢复路径表达不一致已收口，本条只剩 producer 与 payload 键映射。
+## 2. checkpoint 存储边界
 
-## 3. checkpoint 自研存储残余
+`XIHE_CHECKPOINT_STORAGE` 默认是 `git`；`dual` 与 `self` 是 opt-in。`self` 只允许在 `XIHE_ENV=dev|staging` 且设置 `XIHE_CHECKPOINT_SELF_ACK=1` 时启动。
 
-`self` 模式的 store 是主路径，git shadow 只是 best-effort 备份；`Opaque` 与 `Reject` 策略仍走 legacy git capture。
+`self` 模式下 store 是主路径，git shadow 是 best-effort 备份；普通路径在 git 缺失时只降级备份并记 WARN，不阻断 capture。
 
-git 缺失时只降级备份并记 WARN，不阻断 capture。`self.cleanup` 只删 shadow，store slice 和 sidecar 仍保留，磁盘增长需要显式处理。
+`Opaque` 嵌套仓策略是例外：它的 store capture 由 git tree 喂入，不能当成纯 store 路径。`Reject` 策略在检测到嵌套仓时拒绝 capture，不静默降级。
 
-真实机器迁移与 store 清理策略尚未执行，需要独立跟进；V3 symlink restore parity 是登记例外。
+store restore 对 symlink 条目 fail-closed，不猜测还原。
 
-## 4. Runtime 可观测性缺口
+显式 cleanup 删除 shadow、store slice 与 index/refs/stat；manifest 与 blob 留给显式 store GC。磁盘增长需要跑清理或 GC，不会随 workspace 释放自动消失。
 
-Runtime 没有 per-request trace，`map_error` 不打日志，problem 的 `requestId` 是自造的；CP 侧只能看到一条静态 WARN。
+收口条件：若把 `self` 推出 dev/staging，先解决 `Opaque` 对 git 的依赖与 symlink restore；否则维持 opt-in 边界。
 
-因此文件读取失败和非文件读取 403 在 Runtime 侧是零日志，排障只能靠 CP 与浏览器证据。这是一笔独立可观测性债，不随 403 到 404 的语义修复关闭。
+## 3. Runtime 错误可观测性
 
-## 5. 工作区资源释放的 docker 盲区
+Runtime 已为每个请求打一条 access log，带 method、path、status、elapsed 与 requestId；4xx 记 WARN，5xx 记 ERROR。
 
-active-Job 门只覆盖 Job engine 管理的 host 和 MXC 执行；Docker 容器内 job 不在表中。
+requestId 由 `x-request-id` 中间件透传或生成，写回响应头；problem body 复用同一个值。
 
-docker 模式下 Runtime 侧无法感知在飞容器 job。CP durable `hasRunningForWorkspace` 仍会先拒绝，但两条路径没有共享锁，存在 check-then-act 窗口。
+缺口在错误细节：`map_error` 把文件操作错误压成少量通用 code，detail 固定为 `Runtime file operation failed`，且不打日志。
 
-随 docker 解冻批次补共享锁，或显式登记不可用面。`cleanupFailed` 目前恒为 false，也是契约预留。
+access log 只有状态码；403 是路径越界还是 symlink escape、404 是文件不存在还是 workspace 不存在，都无法从日志区分。
 
-## 6. docker 后端冻结范围
+收口方式是在 `map_error` 返回前记录映射分支与原始 detail，或把结构化 reason 挂到 problem；requestId 继续作为跨层关联键。
 
-产品面、测试面与默认值三面一起冻结。`storageMode` 没有默认值，显式 `managed_import` 会在落库前返回 409。
+## 4. docker 后端
 
-既有 docker 工作区的 materialize、Job、上传和 chat 都会返回 503；读面与执行模式迁移出口保留。
+### 4.1 docker 后端冻结范围
 
-解冻按 DEV-031 §7 的步骤执行，不把冻结说成 Runtime 缺陷。
+产品面、测试面与默认值一起冻结。`storageMode` 没有默认值：省略或留空返回 400 `INVALID_REQUEST`，显式 `managed_import` 在落库前返回 409 `BACKEND_DISABLED`。
 
-## 7. 工具能力与多模态残余
+既有 docker 工作区的 materialize、Job start、上传与 chat 返回 503 `BACKEND_DISABLED`；读面、cancel、release 与 execution-mode 切换保持可用。
 
-`capability.tools` 已经是唯一判定源，不支持的 apiType 在 dispatch 前失败；模型级差异仍由 provider 返回 400 兜底。
+解冻按 DEV-031 §7 执行，不把冻结说成 Runtime 缺陷。
 
-能力数据需要人工证据维护；改动 `catalogRevision` 必须带证据指针。`supports.toolsPartial` 用于表达混合态。
+### 4.2 资源释放盲区
 
-模型级差异不在能力门内细分；新增 apiType 时同批补证据。证据见 DEV-013 §5.3。
+active-Job 门只覆盖 Job engine 管理的 host 与 MXC 执行；Docker 容器内 job 不在表中。docker 模式下 Runtime 侧无法感知在飞容器 job。
 
-## 8. 测试与构建身份债
+CP durable `hasRunningForWorkspace` 仍会先拒绝，但两条路径没有共享锁，存在 check-then-act 窗口。
 
-`test:cp:baseline` 仍需先跑 `test:cp`，再独立跑基线。构建身份需要 jar 旁 sidecar 与树哈希双证。
+`cleanupFailed` 目前恒为 false，是契约预留。
 
-只读 stage 报告会漂；没有清单的旧 jar 走内容判据；`target/test-classes` 共享写竞争已有运行时守卫，但仍需串行纪律。
+解冻前必须补共享锁，或显式登记该面不可用。
 
-基线只许缩小，条目转绿必须删；构建身份新产物必须由产出路径写清单。证据见 DEV-045 与 DEV-020 §3.6.1。
+## 5. provider 工具能力数据
 
-## 9. 进程内记录与无调度器边界
+`capability.tools` 已经是唯一判定源；缺失按 unsupported fail-closed。不支持的 apiType 在 dispatch 前失败，模型级差异仍由 provider 返回 400 兜底。
 
-`DiagnosticsLedger` 与登录失败计数都在进程内存里，重启清空。用户问答没有后台调度器，超期行只在读面或 run 终态惰性 settle。
+能力数据需要人工证据维护。改动 `catalogRevision` 必须带证据指针；`supports.toolsPartial` 用于表达混合态。
 
-影响是去重可能重复一次；从未被读且 run 未终态的问答行可能长期保持 `pending`。
+口径见 DEV-003 §5；证据登记规则见 `packages/control-plane/src/main/resources/provider-catalog/README.md`。
 
-多实例部署前必须补外置记录或显式声明单实例；问答 settle 需要调度器或读面覆盖策略。
+新增 apiType 时同批补证据；模型级差异不在能力门内细分。
+
+## 6. 进程内状态与单实例边界
+
+`DiagnosticsLog` 的去重记录与 `LoginAttemptService` 的登录失败计数都在进程内存里，重启清空。
+
+去重状态丢失只会多报一次噪声；登录锁定状态丢失会短暂放宽暴力破解保护。
+
+多实例部署前必须把这两类状态外置，或显式声明单实例边界。

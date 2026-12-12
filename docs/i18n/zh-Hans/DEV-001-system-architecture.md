@@ -60,7 +60,7 @@ flowchart LR
 职责：LLM 调用、多 Agent 编排、工具选择与规划决策。
 
 chat 请求由 `ApiChatModel` 按模板渲染请求体，`ApiSender` 以 httpx 单次转发到 CP 的 `/internal/v1/llm/dispatch`。
-CP 持有 provider 凭据与 base URL，再转发到 provider；转发是 single-attempt，不做 SDK 重建或自动重试（见 DEV-013 §2.3）。
+CP 持有 provider 凭据与 base URL，再转发到 provider；转发是 single-attempt，不做 SDK 重建或自动重试（见 DEV-013 §2）。
 本服务不直接持有 provider 凭据。
 
 | 方面 | 选型 |
@@ -72,7 +72,7 @@ CP 持有 provider 凭据与 base URL，再转发到 provider；转发是 single
 LLM 出口：
 
 - chat 与摘要：由 Agent 渲染请求体，经 CP `/internal/v1/llm/dispatch` 代发；这两条路径上 Agent 不持有 provider 凭据与 base URL，CP 对转发 body 只读。
-- RAG embedding：按请求级租约在 Agent 内请求，见 DEV-013 §3.7。
+- RAG embedding：按请求级租约在 Agent 内请求，见 DEV-013 §3。
 - 出口约束：只保留 CP 代发这一条路，不做 direct / proxy 双模；usage 由 CP 自扫；Responses 协议统一用 `openai-responses`。
 - 模板约束：MVP 不开放用户自定义 apiType；模板只能改请求体（bodySource + 变量绑定），改不了响应与流式形状。
 - 审计：按发送侧记录，CP 转发对 body 只读。
@@ -98,7 +98,7 @@ LLM 出口：
 
 三者共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝，消费方按能力声明分支；缺失能力显式返回 `UNSUPPORTED`，不静默回退（见 DEV-031）。
 
-`docker` 后端已冻结：CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed（见 DEV-014 §8b）。
+`docker` 后端当前不可用：CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed（见 DEV-031 §7）。
 Strict、Coding、Isolated 三 profile 只作用于 docker 路径；`sandbox.rs` 的 `SecurityProfile` 由 docker 容器创建消费（见 DEV-015）。
 
 跨后端约束：
@@ -122,7 +122,7 @@ Strict、Coding、Isolated 三 profile 只作用于 docker 路径；`sandbox.rs`
 | `xihe-stdio-fixture` | 测试用 stdio 回显进程（非产品 binary） |
 | `xihe-plugin-fixture` | 插件工艺样本，只给 `tests/plugin_runner_test.rs` 用（不是产品插件） |
 
-stdio MCP 会话由宿主 `exec attach` 长驻连接承载（见 DEV-016 §5）。
+stdio MCP 由 Runtime 以宿主子进程运行；`docker` 模式不启动 stdio MCP（见 DEV-016 §7）。
 
 CP → Runtime REST 端点由 Axum 注册；业务路由前缀 `/internal/v1/runtime/`。完整路由表见 `packages/runtime/src/main.rs` 的 `build_app_router`。
 
