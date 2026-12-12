@@ -61,11 +61,17 @@ cargo run
 按顺序走一遍，能快速分清认证、工作区、会话还是流式传输出了问题：
 
 1. `POST /api/v1/auth/login` 取 `accessToken`。
+
 2. `GET /api/v1/auth/me` 取当前 workspace。
+
 3. `GET /api/v1/workspaces/{id}/agents` 选一个 principal。
+
 4. `POST /api/v1/sessions` 建会话，必须带 `agentPrincipalId`。
+
 5. `GET /api/v1/sessions/{id}/branches` 取 root branch。
+
 6. 保持 `GET /api/v1/events?sessionId=` 的 SSE 连接。
+
 7. `POST /api/v1/chat` 带 session、branch、content；token 与 done 从 SSE 返回。
 
 常见故障：

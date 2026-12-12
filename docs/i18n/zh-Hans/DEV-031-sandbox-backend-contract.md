@@ -221,12 +221,14 @@ Runtime 内部可以记录 `declared`（声明支持）与 `probed`（启动或�
 | 2. per-call execute | 仅有 `execute` | 每次调用启动一个新进程（MCP 本身无会话状态；代价是冷启动、无进程内状态） |
 | 3. 不支持 | 两者皆无 | 返回 `UNSUPPORTED`（fail-closed，不静默改走其他方式） |
 
-现状：stdio MCP 的宿主子进程承载已落地（`windows-host` / `windows-mxc`，`McpExecutionLane`）。
-Docker 的 `exec attach` lane 已 retired，不得作为当前产品路径。
-驱动式交互式 PTY 是另一档能力，已通过 `terminal_*` 工具面接入：
-MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
-该面要求显式启用 `mxc-sdk-isolation-session` Cargo feature；未启用时 fail-closed。
-不得用一次性执行伪装长驻终端。
+现状：
+
+- stdio MCP 的宿主子进程承载已落地：`windows-host` / `windows-mxc`，`McpExecutionLane`。
+- Docker `exec attach` lane 不是当前产品路径。
+- 驱动式交互式 PTY 是另一档能力，已通过 `terminal_*` 工具面接入。
+- MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
+- 该面要求显式启用 `mxc-sdk-isolation-session` Cargo feature；未启用时 fail-closed。
+- 不得用一次性执行伪装长驻终端。
 
 ## 7. 现状映射（三后端）
 
@@ -234,8 +236,8 @@ MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
 |---|---|---|
 | `execute` | per-request exec（`xihe-container-runtime --oneshot`） | 已在接缝上 |
 | `ensure` / `destroy` | 容器生命周期 + 物化重建；`WorkspaceManager`/`Registry` 双路径 | 双路径收敛归工作区生命周期专项 |
-| `session` | 宿主子进程会话（`mcp_session.rs`，`windows-host` / `windows-mxc`）；Docker lane retired | PTY 是独立的 IsolationSession 工具面（`terminal_*`） |
-| `endpoint(port)` | 无端口发布（原 39001 发布方案已退役） | 「vestigial（残留、已无消费者）」 |
+| `session` | 宿主子进程会话（`mcp_session.rs`，`windows-host` / `windows-mxc`） | PTY 是独立的 IsolationSession 工具面（`terminal_*`） |
+| `endpoint(port)` | 无端口发布 | 当前无消费者 |
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
 | 快照/回滚 | 不在沙盒层（属工作区文件变更层，不在本契约范围） | 与执行实体解耦 |
 | 运行时 env | 契约已定；host 与 MXC 的声明/注入已分别接线 | Docker 路径忽略 env |
@@ -246,7 +248,14 @@ MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
 | `windows-host` | 可用，需用户显式选择 | 只做路径守卫；path scope 仅 advisory，不是进程级隔离 |
 | `docker` | 当前不可用 | `managed_import` 保留 identity；产品与测试面关闭 |
 
-当前 backend 方向：`windows-mxc` 是主力承接后端，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
+当前 backend 方向：
+
+- `windows-mxc` 是主力承接后端，成熟度通过 `maturity: "experimental"` 报告。
+- `windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护。
+- `docker` 保持稳定 backend identity，Docker 卷 / guard 线后置。
+- 三者共用 `contractVersion: "v1"`。
+- 消费方按 `available` / `reason` 和 executionMode 分支。
+- platform / provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
 
 MXC 两档能力不得混写：
 
@@ -258,7 +267,11 @@ MXC 两档能力不得混写：
   因此 per-sandbox OS 边界不是 per-XH-member 文件边界。
 - 路径冲突/写冲突检测属 agent/CP 编排层，不属沙箱。
 
-`docker` 仍是 `managed_import` 的唯一执行后端 identity，但**当前不可用**：产品面（新建、执行、聊天）、测试面与默认值都关闭，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。用户侧入口（direct-attach、挂载已有目录、MXC 与宿主的能力差异、受管工作区不可转换）见 USER-001 §2.6。
+`docker` 仍是 `managed_import` 的唯一执行后端 identity，但**当前不可用**：
+
+- 产品面（新建、执行、聊天）、测试面与默认值都关闭。
+- CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。
+- 用户侧入口见 USER-001 §2.6：direct-attach、挂载已有目录、MXC 与宿主的能力差异、受管工作区不可转换。
 
 ## 8. 变更规则
 
