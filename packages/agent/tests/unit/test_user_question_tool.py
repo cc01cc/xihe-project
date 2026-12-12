@@ -1,4 +1,4 @@
-"""PLAN-0660 M5-C (T5.14–T5.16): ask_user tool — separation, wait and release semantics.
+"""ask_user tool — separation, wait and release semantics.
 
 Six verification classes at the tool edge:
 * normal answer (CP push resolves the blocked wait),
@@ -6,7 +6,7 @@ Six verification classes at the tool edge:
 * plain ask local ceiling (fail-closed unbounded wait),
 * run cancel (waiter is removed, no fabricated answer),
 * replayed / duplicate / protocol-error answers (idempotent or rejected, never guessed),
-* T5.16 refusal mapping (a CP refusal ends the wait with a readable error, and only a
+* * refusal mapping (a CP refusal ends the wait with a readable error, and only a
   recognised refusal becomes a result — unknown transport failures still raise).
 
 The elapsed-budget exclusion is asserted in ``test_langgraph_runner_budget.py`` (it needs the
@@ -264,12 +264,12 @@ async def test_ask_user_without_event_sink_fails_closed():
     assert tool.get_pending() == []
 
 
-# -- task-1880: a spawned (child) run asks through CP like any other run -------------------------
+# -- a spawned (child) run asks through CP like any other run -------------------------
 
 
 @pytest.mark.asyncio
 async def test_ask_user_child_run_publishes_and_waits_like_a_root_run():
-    """task-1880: ``parentRunId`` no longer short-circuits the ask; CP owns the admission gate."""
+    """``parentRunId`` does not short-circuit the ask; CP owns the admission gate."""
     tool = UserQuestionTool()
     context = _context()
     context.metadata[PARENT_RUN_ID_KEY] = "parent-run-1"
@@ -303,7 +303,7 @@ async def test_ask_user_blank_parent_run_id_still_asks_as_a_root_run():
     assert (await task)["status"] == "answered"
 
 
-# -- T5.16: CP refusal mapping (a child run must not wait out the ceiling) -------------------
+# -- CP refusal mapping (a child run must not wait out the ceiling) -------------------
 
 
 class _ProblemResponse:

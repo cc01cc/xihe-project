@@ -1,10 +1,10 @@
-"""工具面契约（PLAN-0337 M2 起）：审批权威在 CP，Agent 侧不得持有本地判定。
+"""工具面契约：审批权威在 CP，Agent 侧不得持有本地判定。
 
-历史：本文件原先冻结 Agent 侧 `REQUIRE_APPROVAL_TOOLS` 清单，并与 CP 的
-`GatewayToolRegistryContractTest`（`GATEWAY_PUBLIC_TOOLS` +
-`gatewayMutationTools_requireApproval`）做等值断言。M2 已删除该清单——
-**工具分类与「是否需要人工确认」的唯一权威是 CP**（`ToolFaceRegistry` + 闸门），
-因此等值断言不再有对端可比，改为守卫「本地判定不得重新回到 Agent 侧」。
+工具分类与「是否需要人工确认」的唯一权威是 CP（`ToolFaceRegistry` + 闸门）。
+本文件因此不冻结 Agent 侧清单，而是守卫「本地判定不得回到 Agent 侧」；
+CP 侧的 `GatewayToolRegistryContractTest`（`GATEWAY_PUBLIC_TOOLS` +
+*`gatewayMutationTools_requireApproval`）仍是分类权威的对端定义。
+Agent 侧只消费 CP 的判定，不维护自己的 allowlist。
 
 Agent 侧的行为契约见 `test_gate_owned_approval_contract.py`（首调用直达闸门、
 无本地清单、gate 信号等待 + 只重试一次）。
@@ -14,7 +14,7 @@ import inspect
 
 from xihe_agent.adapters import mcp_client as mcp_client_module
 
-# M2 删除的符号：任何人重新引入即为回归（审批判定必须留在 CP）。
+# 本地判定的符号：任何人重新引入即为回归（审批判定必须留在 CP）。
 _FORBIDDEN_LOCAL_DECISION_SYMBOLS = (
     "REQUIRE_APPROVAL_TOOLS",
     "_request_approval",

@@ -1,4 +1,4 @@
-"""PLAN-0354 spec §8: Agent summarize prompt, usage extraction and route contract."""
+"""Agent summarize prompt, usage extraction and route contract (spec §8)."""
 
 import asyncio
 import base64
@@ -20,9 +20,9 @@ from xihe_agent.llm.summarize import (
 )
 from xihe_agent.main import app as agent_app
 
-# task-1203: summarize is CP-mediated now. It renders the chat body and posts it
+# summarize is CP-mediated. It renders the chat body and posts it
 # to `/internal/v1/llm/dispatch` as base64; the provider SDK path (an
-# `llm.ainvoke(messages)` call against a provider connection) is gone (D-1953).
+# call against a provider connection) is absent.
 
 DEV_TOKEN = {"Authorization": "Bearer xihe-agent-test-token"}
 
@@ -73,7 +73,7 @@ def test_extract_usage_falls_back_to_local_estimate():
 
 
 class _FakeLLM:
-    """Legacy provider-SDK double. Kept only to prove it is no longer used."""
+    """Provider-SDK double. Kept only to prove it is not used."""
 
     def __init__(self, message: AIMessage):
         self._message = message
@@ -174,7 +174,7 @@ async def _run_against_fake_cp(responder) -> tuple[str, dict[str, Any], list[dic
 
 @pytest.mark.asyncio
 async def test_summarize_returns_content_and_usage_via_cp_dispatch():
-    """task-1301: the old double took an `llm` object and called `ainvoke`.
+    """The double takes an `llm` object and calls `ainvoke`.
 
     That surface is gone; summarize renders the body itself and posts the base64
     envelope. Asserting on the envelope proves both the content and the fact that
@@ -216,7 +216,7 @@ def _install_lease(monkeypatch, error: Exception | None = None) -> None:
             "baseUrl": "http://localhost:1",
             "model": "m1",
             "connectionRevision": 1,
-            # task-1203: the summarize hop now dispatches through CP, so the lease
+            # The summarize hop dispatches through CP, so the lease
             # must name the apiType it is bound to (the route fails closed without it).
             "apiTypeId": "openai-chat-completions",
             "apiTypeVersion": 1,
@@ -236,9 +236,9 @@ def _run_config() -> dict[str, Any]:
 
 
 def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
-    """task-1203: the route no longer builds an `llm` object (`create_llm` is not
+    """The route does not build an `llm` object (`create_llm` is not
     called on this hop). It dispatches through CP, so the double is a CP endpoint
-    and the assertion moved onto the envelope the Agent would post."""
+    and the assertion sits on the envelope the Agent would post."""
     _install_lease(monkeypatch)
     captured: dict[str, Any] = {}
 
@@ -324,7 +324,7 @@ def test_manual_compaction_without_a_run_uses_the_service_token_whitelist(
 
 
 def test_summarize_endpoint_does_not_build_a_provider_llm(monkeypatch):
-    """D-1953: there is no provider-SDK branch left to fall back to."""
+    """There is no provider-SDK branch to fall back to."""
 
     def _create_llm(*_args: Any, **_kwargs: Any) -> Any:
         raise AssertionError("summarize must not construct a provider LLM")

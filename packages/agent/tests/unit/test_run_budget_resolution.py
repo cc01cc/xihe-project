@@ -1,4 +1,4 @@
-"""PLAN-0492 T2.1 (L0): effective run budget resolution and ceiling clamps.
+"""Effective run budget resolution and ceiling clamps.
 
 Four frozen states:
 1. nothing configured -> code defaults (25 / 600 / 0);
@@ -22,8 +22,8 @@ def test_run_budget_defaults_when_nothing_configured(monkeypatch):
 
     budget = _resolve_run_budget(_snapshot(), {}, {})
 
-    # Token defaults calibrated 2026-10-13 from real-provider runs
-    # (p95=25535 over 15 runs; PLAN-0492 evidence/m0-token-calibration.md).
+    # Token defaults calibrated from real-provider runs
+    # (p95=25535 over 15 runs).
     assert (budget.max_turns, budget.max_elapsed_seconds, budget.max_tokens) == (25, 600, 500000)
 
 

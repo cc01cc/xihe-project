@@ -1,4 +1,4 @@
-"""PLAN-0605 M2: vision renderer post-transform (decision B) unit matrix.
+"""Vision renderer post-transform unit matrix.
 
 Covers: ref validation, byte fetch (success + all failure classes must NOT degrade to
 text), and the transform itself (text fidelity, last-user-message-only, renderer gating).

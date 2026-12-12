@@ -1,7 +1,7 @@
-"""PLAN-0649 M1: refusal/status metadata crosses the run boundary instead of the body.
+"""Refusal/status metadata crosses the run boundary instead of the body.
 
-Contract: `plans/PLAN-0649-XH-tool-result-observability/spec/tool-refusal-observability.md`
-§1 (fields/venues) and §2 (invariants I1–I3). The tests here pin the three things M1
+Contract: refusal fields, venues and the invariants below.
+The tests here pin three things and nothing more:
 promises and nothing more:
 
 - the refusal code is taken from CP's structured envelope and shape-checked;
@@ -118,7 +118,7 @@ async def test_refusal_metadata_reaches_durable_payload_and_message():
     content, artifact = await adapter._arun(prompt="child", tool_call_id="call-9")
 
     _, result_payload = _payloads(event_store)
-    # task-988：durable 走有界投影；refusal 码仍是独立的形状校验通道。
+    # durable 走有界投影；refusal 码仍是独立的形状校验通道。
     assert result_payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert f"Tool error: {REFUSAL_CODE}" in result_payload["result"]["preview"]
     assert result_payload["status"] == "failed"
@@ -138,9 +138,9 @@ async def test_refusal_metadata_reaches_durable_payload_and_message():
 async def test_plain_tool_error_marks_failed_without_inventing_a_code():
     """An `is_error` without CP's structured code is a failure, not a refusal.
 
-    PLAN-0649 M2 (Lead 2026-11-03 ruling): the durable `status` widens from
+    The durable `status` widens from
     "refusal only" to **every** `is_error` — a failed call is failed whether or
-    not CP attached a code, so durable history and the card agree. `refusalCode`
+    not CP attached a code, so durable history and admission agree. `refusalCode`
     stays the narrower, CP-decided signal and is never invented from the text
     (spec I2).
     """

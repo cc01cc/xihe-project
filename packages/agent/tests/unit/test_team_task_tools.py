@@ -1,4 +1,4 @@
-"""task-188 MVP⑤ S2: the four team-task board tools — tool-edge contract tests.
+"""The four team-task board tools — tool-edge contract tests.
 
 Verification classes at the adapter edge (no CP, no real stack — the client is an
 injected fake, same pattern as the ask_user event-sink tests):

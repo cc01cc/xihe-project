@@ -1,7 +1,7 @@
-"""PLAN-0605 M1: vision capability gate matrix (unit only, no provider calls).
+"""Vision capability gate matrix (unit only, no provider calls).
 
 The gate is evaluated after ``validate_body`` and before ``begin_attempt()``, so a
-rejected run must never produce an outbound attempt (PLAN-0591 D5 analogue).
+rejected run must never produce an outbound attempt.
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ async def test_vision_gate_rejects_unsupported_before_transport(type_id):
 
 @pytest.mark.parametrize("type_id", ["openai-responses", "anthropic-messages"])
 async def test_vision_gate_rejects_when_capability_true_but_no_renderer(type_id):
-    """V2 判据：数据 true 但无渲染实现也必须拒绝，不得静默丢图。"""
+    """数据 true 但无渲染实现也必须拒绝，不得静默丢图。"""
     sender = ApiSender(chat_type(type_id, 1), _grant(type_id, vision=True), "request-1", 3)
     assert sender.vision_supported is True
     with pytest.raises(ApiRequestError, match="LLM_VISION_ROUTE_UNSUPPORTED"):

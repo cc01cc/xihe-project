@@ -175,7 +175,7 @@ def test_unmarked_tool_persists_bounded_presentation_projection() -> None:
     output, _artifact = _run_immediate(adapter._arun())
 
     # The current Run still receives its result; the durable tool.result carries
-    # task-988's explicitly-marked, bounded presentation projection — never the
+    # The explicitly-marked, bounded presentation projection — never the
     # raw model-wire envelope and never an unbounded body.
     assert result_canary in output
     assert diagnostic_canary in output

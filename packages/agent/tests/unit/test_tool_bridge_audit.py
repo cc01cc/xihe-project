@@ -1,4 +1,4 @@
-"""task-2235: the tool bridge reports bounded facts without ever breaking the call."""
+"""The tool bridge reports bounded facts without ever breaking the call."""
 
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
-"""PLAN-0381 M1: tool history pairing, writer gate, provider mapping.
+"""Tool history pairing, writer gate, provider mapping.
 
 Frozen cross-language contract:
-plans/PLAN-0381-XH-context-history-tool-output-bounds/evidence/m1-contract.md
+The pairing, writer-gate and provider-mapping rules below are the contract.
 """
 
 import json
@@ -52,7 +52,7 @@ def _event(seq: int, event_type: str, payload: dict) -> Event:
 
 
 class _RecordingTool:
-    """BaseAgentTool fake that counts executions (V2: no history re-run)."""
+    """BaseAgentTool fake that counts executions (restored history never re-runs)."""
 
     def __init__(self) -> None:
         self._spec = ToolSpec(
@@ -71,7 +71,7 @@ class _RecordingTool:
         return {"content": "file content"}
 
 
-# --- T1.1: apply_event reconstruction ------------------------------------
+# --- apply_event reconstruction ------------------------------------
 
 def test_apply_tool_called_v2_payload_creates_declaration():
     ctx = AgentContext.empty("session-1")
@@ -94,7 +94,7 @@ def test_apply_tool_called_v2_payload_creates_declaration():
     assert message.role == "ai"
     assert [(ref.call_id, ref.tool_name) for ref in message.tool_calls] == [("c1", "read_file")]
     assert message.tool_calls[0].arguments == {"path": "a.txt"}
-    # runtime_state keeps its legacy key shape (contract §2 dual-read)
+    # runtime_state keeps its dual-read key shape (contract §2)
     assert ctx.runtime_state["tool_calls"][0]["call_id"] == "c1"
     assert ctx.runtime_state["tool_calls"][0]["tool_input"] == {"path": "a.txt"}
 
@@ -269,7 +269,7 @@ def test_tool_called_event_uses_canonical_payload():
     }
 
 
-# --- T1.5: bounded helpers -----------------------------------------------
+# --- bounded helpers -----------------------------------------------
 
 def test_bound_tool_arguments_passthrough_and_marker():
     small = {"path": "a"}
@@ -295,7 +295,7 @@ def test_parse_tool_result_bounded_json_preview():
     assert len(parsed.content) <= 4096
 
 
-# --- T1.4: provider mapping (contract §7) --------------------------------
+# --- provider mapping (contract §7) --------------------------------
 
 def _paired_history() -> list[TextMessage]:
     return [
@@ -397,7 +397,7 @@ def test_mapping_status_domain_mapping():
     ]
     mapped = langgraph_runner_module.to_langchain_messages(history)
     assert mapped[1].status == "error"
-    assert mapped[3].status == "success"  # legacy status "" → completed semantics
+    assert mapped[3].status == "success"  # empty status "" → completed semantics
 
 
 def test_mapping_rebounds_defensive_arguments():
@@ -415,7 +415,7 @@ def test_mapping_rebounds_defensive_arguments():
     assert args.get("__xihe_truncated__") is True
 
 
-# --- canonical tool event payloads (T1.2) --------------------------------
+# --- canonical tool event payloads ---------------------------------
 
 def _adapter(ctx: AgentContext, event_store: MagicMock) -> LCToolAdapter:
     return LCToolAdapter(_RecordingTool(), ctx, event_store)
@@ -442,7 +442,7 @@ async def test_tool_events_use_canonical_payload():
     assert "call_id" not in called.payload
     assert result.payload["schemaVersion"] == 2
     assert result.payload["status"] == "completed"
-    # task-988：durable tool.result 落显式标记的有界投影（preview/truncated/sizeBytes）。
+    # durable tool.result 落显式标记的有界投影（preview/truncated/sizeBytes）。
     assert result.payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result.payload["result"]["preview"] == "file content"
     assert result.payload["result"]["truncated"] is False
@@ -463,7 +463,7 @@ async def test_tool_event_bounds_huge_arguments():
     assert called.payload["arguments"]["__xihe_truncated__"] is True
 
 
-# --- V2: restored history never re-executes (runner stream) ---------------
+# --- restored history never re-executes (runner stream) ---
 
 @pytest.mark.asyncio
 async def test_restored_tool_history_does_not_reexecute_tools():
@@ -481,7 +481,7 @@ async def test_restored_tool_history_does_not_reexecute_tools():
     assert tool.execute_calls == [], "historical tool pairs must map to messages, never re-run"
 
 
-# --- task-1737: acquire_credential returns a variable token -----------------
+# --- acquire_credential returns a variable token -----------------
 
 class _CredentialDeliveryTool:
     """CP-owned acquire_credential fake that returns a run-bound variable token."""
@@ -553,7 +553,7 @@ async def test_acquire_credential_token_enters_current_model_call_not_durable_hi
     assert CREDENTIAL_DELIVERED_PLACEHOLDER in json.dumps(result_events[0].payload)
 
     # tool.called only carries the credential id argument. 键名随 writer gate 而变
-    # （v2 `toolCallId` / legacy `call_id`），故按值断言关联 id 语义。
+    # （`toolCallId` / `call_id`），故按值断言关联 id 语义。
     called_events = [event for event in appended if event.type == "tool.called"]
     assert called_events
     called_payload = json.dumps(called_events[0].payload)

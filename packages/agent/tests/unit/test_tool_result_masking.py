@@ -1,4 +1,4 @@
-"""PLAN-294 decision #17 / PLAN-0341 T1.2: tool-result prune layer rules.
+"""Tool-result prune layer rules.
 
 The pruner runs on the projection history BEFORE the keep-recent tail is
 reached by the LLM: stale tool results that are byte-identical duplicates of
@@ -51,7 +51,7 @@ def test_masks_oversized_old_tool_result() -> None:
 
 def test_keeps_recent_tail_unmasked() -> None:
     # The oversized result sits INSIDE the keep-recent tail (last 10
-    # messages) — decision #17 only prunes history outside the window.
+    # messages) — the prune only touches history outside the window.
     big = "y" * (TOOL_RESULT_MASK_CHARS + 1)
     history = [TextMessage(role="human", content="seed")]
     history += [TextMessage(role="human", content=f"filler {i}") for i in range(9)]
@@ -99,7 +99,7 @@ def test_non_tool_and_placeholder_inputs_pass_through(content: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# PLAN-0341 T1.2 additions: tombstones, prune window, pair-aligned fuse
+# additional rules: tombstones, prune window, pair-aligned fuse
 # ---------------------------------------------------------------------------
 
 

@@ -1,9 +1,9 @@
-"""PLAN-0628 M3-①: the cross-language pin for the skills listing, Agent half.
+"""The cross-language pin for the skills listing, Agent half.
 
 CP's ``SkillCatalogSourceService.view(Listing)`` renders one line per skill; this package's
 :func:`xihe_agent.context.skill_catalog.render_from_component_sources` turns those lines into the
-model-visible ``${xh.skill_catalog}`` text. Each side used to be tested only against itself, so
-"the model reads exactly the lines CP produced" rested on reading two files carefully.
+model-visible ``${xh.skill_catalog}`` text. Each side tested only against itself would leave
+"the model reads exactly the lines CP produced" resting on reading two files carefully.
 
 Now both suites read **one** fixture — ``spec/fixtures/skill-catalog-render.json``:
 
@@ -17,13 +17,13 @@ sentence). Those strings live in this module — pinning them here means a rewor
 slide through: it makes this test and the CP contract go red together, which is the point of a
 shared fixture (改 fixture = 改契约).
 
-D28-41 is asserted structurally, not by comment: the truncation sentence is reserved by the final
+The truncation sentence is asserted structurally, not by comment: it is reserved by the final
 renderer (``cp_truncated`` covers the CP-side cut; the reserved note covers this side's budget cut),
 so every case whose ``componentView.truncated`` is true must end with that sentence even when the
 budget here would have been happy with the listing it received.
 
-Dirty data (PLAN-0628 M3b-②, rulings A/B/C): the ``dirty-description-*`` cases store descriptions
-the previous import path could persist — surrounding whitespace, an empty string, and an embedded
+Dirty data: the ``dirty-description-*`` cases store descriptions
+an import path can persist — surrounding whitespace, an empty string, and an embedded
 line break — and pin the model-visible result. This side is **not** changed to fix them (its
 ``strip()`` stays: CP is the rendering authority and normalises the stored value first); what is
 added here is the negative half of the pin: no rendered line may be a *fragment* of a CP item, so
@@ -153,7 +153,7 @@ def test_the_agent_only_drops_lines_it_never_rewrites_them() -> None:
         )
         assert len(rendered) <= len(lines), f"{name}: more lines than CP produced"
 
-        # D28-41: a CP-side cut must reach the model even when this side's budget was satisfied.
+        # A CP-side cut must reach the model even when this side's budget was satisfied.
         if case["componentView"]["truncated"]:
             assert content.endswith(note), (
                 f"{name}: CP reported the listing as cut, so the model must be told in-band"
@@ -161,7 +161,7 @@ def test_the_agent_only_drops_lines_it_never_rewrites_them() -> None:
 
 
 def test_a_listing_item_never_spans_two_lines() -> None:
-    """PLAN-0628 M3b-② (裁定 C): one listing item is one prompt line.
+    """One listing item is one prompt line.
 
     Why this is a semantic assertion and not a cosmetic one: the model reads the block as a list of
     ``name — description`` lines, so a description that contains a break puts half of it on the next
@@ -225,8 +225,8 @@ def test_the_contract_covers_the_scenarios_the_design_needs() -> None:
     assert any(
         len(line) > 500 for case in cases for line in case["componentView"]["items"]
     ), "no over-long line: CP must prove it does not chop a name or a description"
-    # PLAN-0628 M3b-②: the three dirty-description shapes are the cross-language pin for rulings
-    # A/B/C; dropping one re-opens the drift that produced them.
+    # The three dirty-description shapes are the cross-language pin for the stored-value
+    # normalization CP applies first; dropping one re-opens the drift that produced them.
     assert {
         "dirty-description-whitespace",
         "dirty-description-blank",

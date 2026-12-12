@@ -1,4 +1,4 @@
-"""PLAN-0660 T5.12 (Agent half): the CP answer-push route for `ask_user`.
+"""The CP answer-push route for `ask_user` (Agent half).
 
 Contract (`docs/api/inventory.md`): ``200 {status: accepted|already_delivered}``; a non-2xx is
 fail-closed on the CP side (durable row stays ``pending``), so the route must never answer 200

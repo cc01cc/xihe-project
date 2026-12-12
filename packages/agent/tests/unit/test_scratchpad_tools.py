@@ -1,4 +1,4 @@
-"""task-2205: seven notebook faces, one CP client, no client-chosen owner."""
+"""Seven notebook faces, one CP client, no client-chosen owner."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""task-2230: the CP catalog projection and stable bridge must stay bounded and fail closed."""
+"""The CP catalog projection and stable bridge must stay bounded and fail closed."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
-"""PLAN-0679 T1.1: canonical sha256 module acceptance (design D3 / risk R2).
+"""Canonical sha256 module acceptance.
 
-Mirrors the 0666 R2 acceptance shape:
+Acceptance shape:
 - same fixture must hash identically from two independent processes;
 - scrambled key insertion order must not change the hash;
 - a realistic provider body fixture must hash stably (golden pin).
@@ -41,7 +41,7 @@ def _load_fixture() -> Any:
 
 
 def test_same_fixture_two_independent_processes_equal() -> None:
-    """R2: two fresh interpreter processes must agree on the fixture hash."""
+    """Two fresh interpreter processes must agree on the fixture hash."""
     script = (
         "import json,sys;"
         "from pathlib import Path;"
@@ -144,7 +144,7 @@ def test_canonical_json_tolerates_tuples_as_arrays() -> None:
     assert canonical_json((1, 2)) == canonical_json([1, 2]) == "[1,2]"
 
 
-# --- PLAN-0679 T1.2: six-layer document builder (design 4.2) ----------------------------
+# --- six-layer document builder (design 4.2) ----------------------------
 
 
 def _document(**overrides: Any) -> dict[str, Any]:
@@ -263,7 +263,7 @@ def test_normal_document_passes_through_event_payload() -> None:
         bytes_total=1024,
         role_histogram={"user": 1, "assistant": 3},
     )
-    # T2.2 contract: the document is carried verbatim inside the envelope; the request block is
+    # contract: the document is carried verbatim inside the envelope; the request block is
     # assembled from the values the caller measured on the final rendered body.
     assert payload["document"] is document
     assert payload["request"] == {

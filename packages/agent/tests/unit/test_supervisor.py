@@ -31,7 +31,7 @@ def mock_tool() -> str:
 class ScriptedChatModel(BaseChatModel):
     """Minimal chat model that replays a fixed script (one entry per call).
 
-    Only used to prove the handoff wiring: the graph must route a
+    The fake model proves the handoff wiring: the graph must route a
     ``transfer_to_<worker>`` tool call into the worker node and come back to the
     supervisor for the final answer.
     """
@@ -67,7 +67,7 @@ async def test_build_supervisor_no_registry():
 
 
 def test_build_supervisor_wires_supervisor_worker_nodes_without_checkpointer():
-    """PLAN-0633 batch E: built in-house, no langgraph-supervisor, no checkpointer."""
+    """Built in-house: no langgraph-supervisor, no checkpointer."""
     model = MagicMock()
     model.agenerate = AsyncMock()
     supervisor = build_supervisor(model, [mock_tool], [])

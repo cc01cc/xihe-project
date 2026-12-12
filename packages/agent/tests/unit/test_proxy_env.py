@@ -1,4 +1,4 @@
-"""PLAN-0539: a hostile ``NO_PROXY`` must not break agent startup.
+"""A hostile ``NO_PROXY`` must not break agent startup.
 
 The host injects ``[::1]`` into every child process; httpx parses each
 ``NO_PROXY`` entry as a URL while *constructing* a client, so a bracketed IPv6

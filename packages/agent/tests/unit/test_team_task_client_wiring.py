@@ -1,4 +1,4 @@
-"""task-188 MVP⑤ S2 (L0): the runtime wiring of the team-task client callable.
+"""The runtime wiring of the team-task client callable.
 
 Three frozen assertions at the assembly point (langgraph_runner.stream, the same
 block that injects the approval/question sinks):
@@ -328,7 +328,7 @@ async def test_client_reports_missing_structured_content_as_protocol(stub_manage
     assert err.value.code == CODE_PROTOCOL
 
 
-# -- D-1831: the four faces join the run tool table only when wired -----------------------------
+# -- the four faces join the run tool table only when wired ---------------------------
 
 
 @pytest.mark.asyncio
@@ -383,7 +383,7 @@ async def test_runner_omits_faces_when_client_unwired(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_create_end_to_end_through_the_run_table(monkeypatch, stub_manager):
-    """D-1831 assertion 3: one team_task_create call straight off the adapted run
+    """Assertion 3: one team_task_create call straight off the adapted run
     table reaches the stubbed CP transport with per-call identity headers."""
     outcomes: list = []
 

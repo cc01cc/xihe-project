@@ -1,4 +1,4 @@
-"""PLAN-0679 T1.2 + task-103: provider request capture on ApiChatModel dispatch (D2/D4/B-1).
+"""Provider request capture on ApiChatModel dispatch.
 
 Drives the real generation seam (``_agenerate``) against a stand-in sender that records the
 bytes it was handed, and asserts the side-channel contract: one event per dispatched provider
@@ -158,7 +158,7 @@ def test_every_step_emits_one_fingerprint_without_prompt_content() -> None:
     assert document["layers"]["toolSchema"]["count"] == 1
     assert document["layers"]["config"]["samplingKeys"] == []
 
-    # T2.2: the request block carries the facts CP persists verbatim (counts/model/api type), and
+    # the request block carries the facts CP persists verbatim (counts/model/api type), and
     # the completed body's own calibration is the byte total - no second measurement.
     request = payload["request"]
     assert request["apiTypeId"] == "openai-chat-completions"

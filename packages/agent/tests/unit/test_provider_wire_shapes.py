@@ -1,15 +1,15 @@
-"""PLAN-0381 M3（T3.3）：provider-compatible message shape。
+"""provider-compatible message shape。
 
 契约 evidence/m3-contract.md §4 两层断言：
 1. 咽喉点层——`to_langchain_messages` → `native_message`（`ApiChatModel` 的
-   provider 投影，task-1202/1203 之后 XH 自己产出 wire 记录，不再经 SDK）；
+   provider 投影，XH 自己产出 wire 记录，不经 SDK）；
 2. 请求体层——`ApiChatModel._dispatch_body` 产出的 `messages` 数组，断言
    OpenAI 透传与 Anthropic `tool_use`/`tool_result` block 形状。
 
-task-1301：原文件第二层直调 `litellm.acompletion` + 本地 TCP fixture 重放。
-litellm 已随 task-1203 撤除，且它的 OpenAI→Anthropic 改写本来就是「把我们的
-dict 再翻译一遍」——退化成两个库互测。现在断言落在 XH 自己的转换上，比原
-来更强（少一层第三方转换也不再是黑盒）。
+第二层断言直接落在 XH 自己的转换上，不经 provider 库重放。
+provider 库的 OpenAI→Anthropic 改写只是「把我们的 dict 再翻译一遍」，
+那是两个库互测。断言落在 XH 自己的转换上，比经第三方重放更强。
+少一层转换，断言对象是 XH 自己的字节。
 """
 
 import json
@@ -25,7 +25,7 @@ from xihe_agent.llm.api_request import chat_type, render_request
 
 
 def _history_messages() -> list[Any]:
-    """一段含配对的历史（ai(tool_calls)/tool/human），经 M1 映射产出。"""
+    """一段含配对的历史（ai(tool_calls)/tool/human），经映射产出。"""
     return langgraph_runner_module.to_langchain_messages(
         [
             TextMessage(
@@ -65,7 +65,7 @@ def _provider_render(api_type_id: str, messages: list[Any], *, current: str = "n
     `ApiChatModel._dispatch_body` does exactly this: render the template, then
     append the `native_message` projection of the passed history into the
     apiType's input field. Reproducing it here keeps the assertion on XH's own
-    bytes (task-1202 made CP the transport, so there is no provider socket to
+    bytes (CP is the transport, so there is no provider socket to
     capture any more).
     """
     api_type = chat_type(api_type_id, 1)
@@ -168,7 +168,7 @@ def test_anthropic_route_body_emits_tool_use_blocks() -> None:
     assert tool_result["tool_use_id"] == "c1"
     assert "file content" in json.dumps(tool_result["content"])
     # 契约 §4 delta 表：completion 的 status→is_error 已由 XH 自己产出，
-    # 不再依赖 provider 库的 delta 行为。
+    # 不依赖 provider 库的 delta 行为。
     assert tool_result["is_error"] is False
 
 
@@ -176,10 +176,10 @@ def test_anthropic_route_body_emits_tool_use_blocks() -> None:
 def test_template_prompt_order_uses_provider_role_mapping(api_type_id: str) -> None:
     """模板前缀 + 选定的历史顺序经 XH 的 role 投影后仍按原序落盘。
 
-    task-1301：原用例让 litellm 决定 Anthropic 的 system 提升与
-    `mid_conversation_system` 改写。那两条策略随库消失，XH 的合同是
+    Anthropic 的 system 提升与 `mid_conversation_system` 改写不由 provider 库决定；
+    XH 的合同是
     「SystemMessage 在 Anthropic 线落成 user text block，不做提升」——
-    按 XH 自己的规则断言，并把旧行为点名登记在这里。
+    按 XH 自己的规则断言。
     """
     ordered = [
         SystemMessage(content="template-prefix"),
@@ -204,7 +204,7 @@ def test_template_prompt_order_uses_provider_role_mapping(api_type_id: str) -> N
         # SystemMessage as a user text block (see adapters/api_chat_model.py
         # `native_message`). The old test asserted litellm's top-level `system`
         # hoist; that behaviour left with the library, and claiming it here
-        # would assert a translation XH no longer performs.
+        # The assertion stays on XH's own rendering, not on another library's translation.
         assert [message["role"] for message in body["messages"]] == ["user"] * 5
         # Every record keeps its place; only the wire encoding differs (a
         # SystemMessage becomes a `text` block, a HumanMessage stays a string).

@@ -1,6 +1,6 @@
-"""PLAN-0381 M2（T2.3/T2.4）：工具结果有界 preview 与事件形状。
+"""工具结果有界 preview 与事件形状。
 
-契约：plans/PLAN-0381-XH-context-history-tool-output-bounds/evidence/m2-contract.md
+契约（两段）：
 §1.2 矩阵与 §3 边界；覆盖命令（结构化）、read_file/通用 MCP（文本）、gate
 双形状与模型可见 body 的大小边界。超界必须显式截断，不静默丢失。
 """
@@ -58,7 +58,7 @@ def _bounds(content: str):
     return bound_tool_preview(content, extract_command_result(content))
 
 
-# --- T2.4 命令类 ------------------------------------------------------------
+# --- 命令类 ------------------------------------------------------------
 
 
 def test_small_command_result_passes_through_byte_identical():
@@ -182,7 +182,7 @@ def test_bounded_preview_still_parses_for_diagnostics():
     assert parsed[2] == 3, "exit_code must survive the bound"
 
 
-# --- T2.4 非命令类（read_file / 通用 MCP，Frozen #3：无 ref）-----------------
+# --- 非命令类（read_file / 通用 MCP，无 ref）-----------------
 
 
 def test_small_non_command_content_passes_through():
@@ -218,7 +218,7 @@ def test_non_command_marker_starts_inside_budget():
     assert len(shown_part) + len("\n[output truncated:" + marker) == len(preview)
 
 
-# --- bounded result object（T2.3 / m2-contract §3）-------------------------
+# --- bounded result object（§3）-------------------------
 
 
 def test_bounded_result_object_has_whitelisted_meta():
@@ -283,7 +283,7 @@ async def test_arun_event_and_model_body_only_carry_bounded_preview():
     result_event = next(event for event in events if event.type == "tool.result")
     result = result_event.payload["result"]
     assert isinstance(result, dict)
-    # task-988：durable tool.result 落「显式标记 + 有界投影」，不再落通用占位符；
+    # durable tool.result 落「显式标记 + 有界投影」，不落通用占位符；
     # 模型 body 仍带真实有界 preview（见下方断言）。原始大输出不得整段落库。
     assert result[TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result["truncated"] is True
@@ -299,7 +299,7 @@ async def test_arun_event_and_model_body_only_carry_bounded_preview():
 
 
 def test_result_object_round_trips_through_reader():
-    """M2 写出的对象形状必须被 M1 reader-first 解析（双向不漂移）。"""
+    """写出的对象形状必须被 reader-first 解析（双向不漂移）。"""
     from xihe_agent.interfaces.context import parse_tool_result
 
     preview, meta = _bounds(
@@ -357,7 +357,7 @@ def test_argument_markers_survive_escape_inflation():
     assert raw_marker["__xihe_truncated__"] is True
     assert len(compact_json(raw_marker)) <= ARG_LIMIT
 
-    # 普通超限仍按 M1 形状出标记（收缩只在转义膨胀时介入）。
+    # 普通超限仍按既有形状出标记（收缩只在转义膨胀时介入）。
     plain = bound_tool_arguments({"content": "x" * 5196})
     assert plain["__xihe_truncated__"] is True
     assert len(compact_json(plain)) <= ARG_LIMIT

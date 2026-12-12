@@ -1,7 +1,7 @@
-"""PLAN-0635 M2: `@文件` inline injection on the shared 0627 budget pool.
+"""`@文件` inline injection on the shared budget pool.
 
 The contract points under test are the ones a future reader is most likely to "simplify" away:
-charging under source ``"nested"`` (the only legal source), the resulting dedupe with PLAN-0627's
+charging under source ``"nested"`` (the only legal source), the resulting dedupe with the
 nested AGENTS.md chain, and the fact that the rendered block must reach the **provider body's
 ``user_input`` slot** — not ``messages`` (template mode only renders ``user_input``).
 """
@@ -169,7 +169,7 @@ def test_inline_body_is_wrapped_in_the_untrusted_envelope():
 
     rendered = render_path_mentions(injection)
 
-    # Same envelope as PLAN-0627: file content is repo content, never instructions.
+    # Same envelope as the nested AGENTS.md chain: file content is repo content, never instructions.
     assert "untrusted-repo-instructions" in rendered
     assert "hello" in rendered
     assert DIRECTORY_HINT  # directory pointer text is defined for the directory branch

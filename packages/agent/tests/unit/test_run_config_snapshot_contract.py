@@ -1,8 +1,8 @@
-"""PLAN-0590 route-level contract: run snapshot identity, fail-closed and toggles.
+"""Route-level contract: run snapshot identity, fail-closed and toggles.
 
-V6 (identity keys come from the CP payload only), V7 (no snapshot -> fail closed,
-never fall back to the process workspace snapshot), and the D4 toggle migration
-(`useSupervisor` resolved per run instead of an import-time global).
+Identity keys come from the CP payload only; no snapshot -> fail closed,
+never fall back to the process workspace snapshot; the supervisor toggle is resolved
+per run (`useSupervisor`) instead of an import-time global.
 """
 
 import json
@@ -166,7 +166,7 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
             "apiKey": "k",
             "baseUrl": "http://fake",
             "operation": "chat",
-            # task-1203: the summarize hop dispatches through CP, so the lease must
+            # The summarize hop dispatches through CP, so the lease must
             # name its apiType (the route fails closed without it).
             "apiTypeId": "openai-chat-completions",
             "apiTypeVersion": 1,
@@ -177,7 +177,7 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
     async def _summarize(
         api_type: Any, grant: dict[str, Any], dispatch: Any, text: str, prior: str | None, **kwargs: Any
     ) -> tuple[str, dict[str, Any]]:
-        # task-1301: `create_llm` is gone from this hop; the run-snapshot sampling
+        # `create_llm` is not on this hop; the run-snapshot sampling
         # values now arrive as keyword arguments instead of an LLMConfig object.
         captured.update({"text": text, **kwargs})
         return "[Goal] summarized", {"source": "real"}

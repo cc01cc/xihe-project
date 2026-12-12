@@ -1,4 +1,4 @@
-"""task-2274: Wave 3 parent/child join on the Agent side.
+"""Parent/child join on the Agent side.
 
 These tests use the real LangGraph API (``create_agent`` + ``astream_events`` +
 ``Command(update)``) so the pause/injection shape is proven, not simulated. They also pin

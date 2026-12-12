@@ -1,4 +1,4 @@
-"""task-83 (D-1869): a woken run is told it is the addressee; a root run is not.
+"""A woken run is told it is the addressee; a root run is not.
 
 The measured defect: dispatched runs answered in the dispatcher's voice, because the
 branch transcript was their only identity signal. The frame is agent-side assembly on the

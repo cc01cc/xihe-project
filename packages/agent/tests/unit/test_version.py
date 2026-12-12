@@ -1,4 +1,4 @@
-"""PLAN-0534: the Agent version comes from installed package metadata."""
+"""The Agent version comes from installed package metadata."""
 
 from importlib.metadata import PackageNotFoundError, version
 

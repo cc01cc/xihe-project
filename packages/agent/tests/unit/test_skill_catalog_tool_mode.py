@@ -1,4 +1,4 @@
-"""task-2207: the Skill catalog and `skill_read` are one layer.
+"""The Skill catalog and `skill_read` are one layer.
 
 `toolMode=none` means no MCP client, so `skill_read` is not in the tool table. Injecting the
 listing anyway advertises a capability the model cannot use. This pins the suppression for all

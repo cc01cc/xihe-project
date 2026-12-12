@@ -1,4 +1,4 @@
-"""PLAN-0416: occurrence pruning must survive replay and snapshot recovery."""
+"""Occurrence pruning must survive replay and snapshot recovery."""
 
 from datetime import UTC, datetime
 from hashlib import sha256

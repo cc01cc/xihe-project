@@ -1,4 +1,4 @@
-"""task-2227: the stable search/call bridge.
+"""The stable search/call bridge.
 
 The first schema must contain only eager tools plus ``tool_search`` and ``tool_call``; deferred
 schemas are output-only. ``tool_call`` must not create a second privilege path: it invokes the

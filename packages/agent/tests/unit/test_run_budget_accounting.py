@@ -1,4 +1,4 @@
-"""task-101 (B): budget accounting - growth vs cumulative, fail-open, identity."""
+"""Budget accounting - growth vs cumulative, fail-open, identity."""
 
 from xihe_agent.interfaces.agent_runner import RunBudget
 from xihe_agent.interfaces.usage import RunUsage
@@ -64,7 +64,7 @@ def test_run_budget_carries_accounting_mode() -> None:
 
 
 def test_langchain_usage_carries_cache_read_only_when_reported() -> None:
-    """task-107: the mapping hop must not drop the cached-prefix counter."""
+    """The mapping hop must not drop the cached-prefix counter."""
     from xihe_agent.llm.api_sender import _langchain_usage
 
     with_cache = _langchain_usage({"input_tokens": 6000, "output_tokens": 800, "cache_read_input_tokens": 5400})

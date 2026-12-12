@@ -1,4 +1,4 @@
-"""PLAN-0628 M1: the skills listing budget block.
+"""The skills listing budget block.
 
 The two invariants under test are the ones a future edit is most likely to break: the block is
 charged on the **shared** budget pool via ``charge_assembly`` (so it cannot quietly get a second budget
@@ -109,7 +109,7 @@ def test_component_max_tokens_only_tightens() -> None:
 
 
 def test_shares_one_budget_pool_with_nested_injection() -> None:
-    """D27-22: one budget pool, so the two eager sources see each other's usage."""
+    """One budget pool, so the two eager sources see each other's usage."""
     injection_log = InjectionLog.create(128_000)
 
     block = render_skill_catalog(_lines(10), injection_log=injection_log)
@@ -141,7 +141,7 @@ def test_truncation_is_said_in_model_visible_text_not_only_in_diagnostics() -> N
 
 
 def test_cp_truncated_listing_is_announced_to_the_model() -> None:
-    """PLAN-0628 M2a (D28-39 → D28-31): CP's ``maxSkills`` cap cuts the listing *before* it reaches
+    """CP's ``maxSkills`` cap cuts the listing *before* it reaches
     the Agent, so the Agent's own budget can be perfectly happy with what it received. That is the
     dangerous case: a short listing would read as the complete set. The in-band sentence must still
     be emitted, and through the reserved-budget path (charged before the lines)."""

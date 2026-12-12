@@ -1,9 +1,9 @@
-"""PLAN-0605 M1 P0 regression: outbound normalization must not swallow content parts.
+"""Outbound normalization must not swallow content parts.
 
 ``llm/base.py`` collapses pure-string content lists (``[""]``) for MiMo compatibility.
 Structured blocks (images) must survive untouched, both at the LangChain message layer
 (``_normalize_outbound_messages``) and at the already-serialized wire layer
-(``_normalize_message_dict``). Without this pin, M2 image parts would be silently
+(``_normalize_message_dict``). Without this pin, image parts would be silently
 rewritten into text.
 """
 

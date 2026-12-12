@@ -1,4 +1,4 @@
-"""PLAN-0529 integration probe: real LangGraphRunner + Guidance pre-injection.
+"""Integration probe: real LangGraphRunner + Guidance pre-injection.
 
 Drives the REAL `LangGraphRunner` -> `build_react_graph` (locked LangGraph) with
 a scripted tool-calling model wrapped by `GuidanceInjectionModel`, a fake
@@ -173,7 +173,7 @@ async def test_multiple_guidance_items_follow_cp_sequence_order() -> None:
 @pytest.mark.asyncio
 async def test_consumer_absence_keeps_runner_behavior_unchanged() -> None:
     # No consumer wired (registry workers, unit calls): the runner must behave
-    # exactly as before PLAN-0529. MockChatModel is a real BaseChatModel.
+    # exactly as without a consumer wired. MockChatModel is a real BaseChatModel.
     runner = LangGraphRunner(model_factory=lambda _model: MockChatModel())
     config = RunnerConfig(model="mock", system_prompt="probe", tools=[CountingTool()])
     events = []

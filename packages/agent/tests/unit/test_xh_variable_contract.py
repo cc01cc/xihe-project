@@ -1,12 +1,12 @@
-"""PLAN-0632 Gate G-0 — the ${xh.*} slot contract, driven by the shared fixture.
+"""The ${xh.*} slot contract, driven by the shared fixture.
 
 `spec/fixtures/xh-variables.json` is the single source of truth for the request-template
 variable set and its substitution semantics. Both sides test against it, so adding,
 renaming or re-classifying a slot on one side only turns this suite (or the CP mirror
 `ApiRequestXhVariableFixtureTest`) red.
 
-The concrete failure these tests exist to prevent: 0628 (skills listing) and 0629 (memory)
-each added a "context component" that never reached the model wire, because the model-visible
+The concrete failure these tests exist to prevent: a skills-listing and a memory
+block each added a "context component" that never reached the model wire, because the model-visible
 surface is exactly `VARIABLES` and production chat renders an api-request template instead.
 """
 

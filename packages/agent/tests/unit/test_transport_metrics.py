@@ -1,4 +1,4 @@
-"""PLAN-0508 T3.1 transport telemetry tests; ephemeral loopback recorder, no credentials."""
+"""Transport telemetry tests; ephemeral loopback recorder, no credentials."""
 
 import asyncio
 import base64

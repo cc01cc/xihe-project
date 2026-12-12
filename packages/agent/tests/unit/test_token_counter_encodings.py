@@ -1,4 +1,4 @@
-"""task-1203: data-driven tokenizer choice, no litellm dependency."""
+"""Data-driven tokenizer choice, no litellm dependency."""
 
 import pytest
 
@@ -65,7 +65,7 @@ def test_deepseek_deviation_is_documented_and_safe_side():
 
 
 def test_tokenizer_ref_no_longer_imports_litellm():
-    """The module must not import litellm at all (D-1953: no compat layer)."""
+    """The module must not import litellm at all."""
     import ast
     import inspect
 

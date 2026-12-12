@@ -1,4 +1,4 @@
-"""task-1860: the per-layer override channel is retired; the frozen runConfig is the only base."""
+"""The frozen runConfig is the only override base."""
 
 import pytest
 
@@ -58,7 +58,7 @@ class TestLLMConfigFromEntries:
         cfg = LLMConfig.from_entries(
             {
                 "profile": '{"providerId":"openai","connectionKey":"default","model":"gpt-4o-mini"}',
-                # PLAN-0523 T3.6: layer-global sampling keys are retired — they
+                # Layer-global sampling keys are retired — they
                 # must be ignored (defaults win), never read.
                 "timeout": "120",
                 "maxTokens": "2048",
@@ -91,7 +91,7 @@ class TestLLMConfigFromEntries:
         assert cfg.model == "mimo-v2.5"
 
     def test_no_profile_has_no_implicit_default(self, monkeypatch: pytest.MonkeyPatch):
-        """PLAN-0504 decision #10: empty identity, readiness fails closed."""
+        """Empty identity, readiness fails closed."""
         for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
 

@@ -214,7 +214,7 @@ def test_streamed_state_is_isolated_by_run_id():
     )
 
     assert streamed is not None
-    # PLAN-294 M1: translate() returns a list for on_chat_model_end (usage
+    # translate() returns a list for on_chat_model_end (usage
     # event first when the output carries usage_metadata, then the token
     # fallback); a streamed end without usage yields nothing (None, as before).
     assert isinstance(fallback, list) and len(fallback) == 1
@@ -322,7 +322,7 @@ async def test_unknown_event_passthrough():
     assert len(results) == 0
 
 
-# ── PLAN-0326 决策 #9：事件 origin 判别 + 审批原语孤儿事件抑制 ──────────────────
+# ── 事件 origin 判别 + 审批原语孤儿事件抑制 ──────────────────────────────────
 
 
 def _parse(result: str) -> dict[str, Any]:
@@ -387,7 +387,7 @@ async def test_request_approval_tool_call_also_suppressed():
 
 @pytest.mark.asyncio
 async def test_ask_user_tool_call_is_suppressed():
-    # PLAN-0660 M5-C: the question body must never ride a tool_call frame into the session stream.
+    # The question body must never ride a tool_call frame into the session stream.
     adapter = LangGraphEventAdapter(local_tool_names={"request_approval", "ask_user", "generate_image"})
     events = [
         {
@@ -421,7 +421,7 @@ def _as_list(value):
     return value if isinstance(value, list) else [value]
 
 
-# ── PLAN-0342 T1.2：诊断从 ToolMessage artifact 复制到 SSE tool_result ────────
+# ── 诊断从 ToolMessage artifact 复制到 SSE tool_result ───────────────────────
 
 DIAGNOSTICS_BUNDLE = {
     "items": [
@@ -518,7 +518,7 @@ async def test_tool_end_ignores_non_dict_or_empty_diagnostics_artifact():
 
 @pytest.mark.asyncio
 async def test_acquire_credential_streams_placeholder_not_the_value():
-    """PLAN-0497 T2.1: the delivered value must never reach the SSE/UI channel."""
+    """The delivered value must never reach the SSE/UI channel."""
     secret = "sk-live-delivery-secret-98765"
     events = [
         {
@@ -546,7 +546,7 @@ async def test_acquire_credential_streams_placeholder_not_the_value():
 
 @pytest.mark.asyncio
 async def test_acquire_credential_raw_output_streams_placeholder():
-    """PLAN-0497 T2.1: the non-ToolMessage fallback must not fail open either."""
+    """The non-ToolMessage fallback must not fail open either."""
     secret = "sk-raw-delivery-secret-12345"
     events = [
         {

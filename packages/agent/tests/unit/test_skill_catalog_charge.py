@@ -1,18 +1,18 @@
-"""PLAN-0627 收尾③: the skills listing is *booked* on the run budget pool, not merely rendered.
+"""The skills listing is *booked* on the run budget pool, not merely rendered.
 
-PLAN-0628 M1-②/③a shipped the renderer; the 0627 task board still carried "``charge_assembly``
-被 0628 真正调用" because nothing pinned the properties that make "charged" more than a number in a
+The renderer exists; what needs pinning is that ``charge_assembly``
+is really called, and that "charged" is more than a number in a
 return value:
 
 1. the charge lands on the **run-scoped** budget pool (``log_for_context``) and the reported token
    count is the pool's own number, so an operator can read ``used`` next to the cap;
-2. the truncation sentence is *paid for before* the lines (D28-41) — "cut" and "told" are one event,
+2. the truncation sentence is *paid for before* the lines — "cut" and "told" are one event,
    including when the cut comes from the shared pool instead of the 1% skills cap;
 3. charging is not repeated if the seam renders twice in the same run (``try_charge`` is not
    idempotent, so the caller has to skip keys already in ``charged_keys``).
 
-The fourth property is the one this file added a fix for: the reservation used to be computed from
-the skills *cap* alone, so a pool-driven cut dropped the sentence — exactly the failure D28-41
+The fourth property is the reason the reservation is computed from both sources: from
+the skills *cap* alone, a pool-driven cut dropped the sentence — the failure the reserved note
 exists to prevent.
 """
 
@@ -105,7 +105,7 @@ def test_over_budget_cut_keeps_the_sentence_and_has_paid_for_it() -> None:
     # Reserved, not appended for free: it has its own budget-pool entry …
     assert TRUNCATION_NOTE_KEY in injection_log.charged_keys("skills")
     assert injection_log.by_source["skills"] == block.charged
-    # … and that entry precedes the header, i.e. it was charged BEFORE the lines (D28-41). If the
+    # … and that entry precedes the header, i.e. it is charged BEFORE the lines. If the
     # reservation moved after `charge_assembly`, the sentence would be dropped exactly when the cap
     # is full — which is exactly when the model needs it.
     keys = [str(entry["key"]) for entry in injection_log.entries if entry["source"] == "skills"]
@@ -152,9 +152,9 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     assert injection_log.used() <= injection_log.limits.total
 
 def test_the_skill_id_suffix_does_not_change_the_budget_pool_key() -> None:
-    """task-258 / D-1277: the ``[skillId=<uuid>]`` suffix must not re-key the budget pool.
+    """The ``[skillId=<uuid>]`` suffix must not re-key the budget pool.
 
-    CP appends the suffix so the model can address ``skill_read`` by uuid (F-11). The suffix sits
+    CP appends the suffix so the model can address ``skill_read`` by uuid. The suffix sits
     *after* the name/description separator, so the budget-pool key — the display name in front of the
     separator — is unchanged. If it changed, the same skill listed with and without a suffix would
     be booked twice in one run, quietly spending the shared pool.
@@ -177,7 +177,7 @@ def test_the_skill_id_suffix_does_not_change_the_budget_pool_key() -> None:
 
 
 def test_different_skill_names_still_get_different_budget_pool_keys() -> None:
-    """task-258: the guard above must not be satisfiable by a constant key.
+    """The guard above must not be satisfiable by a constant key.
 
     A ``_line_key`` that always returned the same string would pass the suffix test while making
     every skill after the first one free. Two different names must therefore stay two keys, and
