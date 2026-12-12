@@ -14,10 +14,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-106 (user ruling 2026-11-20 00:28, option A): which agent a Session gets when the caller does
+ * Which agent a Session gets when the caller does
  * not name one.
  *
- * <p>The chain, highest priority first — the same D-928 order {@link ConfigService#resolve} uses, so
+ * <p>The chain, highest priority first — the same order {@link ConfigService#resolve} uses, so
  * this key behaves like every other config key (env &gt; administrator lock &gt; workspace &gt;
  * workspace-default &gt; user &gt; instance):</p>
  *
@@ -31,22 +31,22 @@ import java.util.UUID;
  *
  * <p>Two boundaries that are deliberate:</p>
  * <ul>
- *   <li>a workspace-less Session skips the three workspace-scoped sources (D-687: there is no
+ *   <li>a workspace-less Session skips the three workspace-scoped sources (there is no
  *       workspace context to resolve from);</li>
  *   <li>every candidate is re-validated ({@link AgentPrincipalService#isSessionAgentUsable}) before it
  *       is returned: a stale or disabled principal is skipped with a WARN and the chain continues —
  *       same rule as {@link WorkspacelessDefaultRoster} ("a default must never block creating a
  *       session"). Only when nothing usable exists does the create fail, and it fails with the
- *       actionable message below rather than the old bare "agentPrincipalId is required".</li>
+ *       actionable message below rather than a bare "agentPrincipalId is required".</li>
  * </ul>
  */
 @Service
 public class SessionAgentDefaults {
 
-    /** D-928 config domain that owns the key (same domain as {@code defaultParticipants}). */
+    /** Config domain that owns the key (same domain as {@code defaultParticipants}). */
     public static final String DOMAIN = "agent-config";
 
-    /** task-106: the config key the chain reads when the caller names no agent. */
+    /** The config key the chain reads when the caller names no agent. */
     public static final String KEY = "defaultAgentPrincipalId";
 
     private static final Logger logger = LoggerFactory.getLogger(SessionAgentDefaults.class);
@@ -98,7 +98,7 @@ public class SessionAgentDefaults {
     }
 
     /**
-     * task-1365（用户裁定 2026-11-27）：**没有 TO 的会话也是合法会话**。
+     * **没有 TO 的会话也是合法会话**。
      * 链路与 {@link #resolve} 一致，只是「一条都没解析到」时返回 {@code null} 而不是抛 400。
      */
     @Transactional(readOnly = true)
@@ -127,8 +127,8 @@ public class SessionAgentDefaults {
             return chain;
         }
         if (workspaceUuid != null) {
-            // task-1373: the "workspace default binding" layer is gone with the binding default flag
-            // (V193). A workspace's default agent is no longer a single bindable flag — the roster is
+            // There is no "workspace default binding" layer: a workspace's default agent is not a
+            // single bindable flag — the roster is
             // the many-to-many answer, so this chain starts at the config layers.
             chain.add(new Candidate("workspace",
                     configService.layerEntries("workspace", DOMAIN, null, workspaceUuid).get(KEY)));

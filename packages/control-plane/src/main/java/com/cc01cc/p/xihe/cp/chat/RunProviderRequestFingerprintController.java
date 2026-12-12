@@ -18,20 +18,18 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0679 T2.3: read-only provider-request fingerprint + two-run diff (design D6).
+ * Read-only provider-request fingerprint + two-run diff.
  *
- * <p>Sits next to the run read surfaces ({@code /api/v1/chat/runs/{runId}/context-fingerprint},
- * PLAN-0666) — one route carries both behaviours: without {@code against} the run's fingerprint
- * envelope, with {@code against} the per-layer diff of the two requests. Authorization reuses the
- * exact run-trace gate (run identity + {@code SessionService.requireCurrent}); no new permission
- * atom is introduced (design D6).</p>
+ * <p>Sits next to the run read surfaces ({@code /api/v1/chat/runs/{runId}/context-fingerprint}) —
+ * one route carries both behaviours: without {@code against} the run's fingerprint envelope, with
+ * {@code against} the per-layer diff of the two requests. Authorization reuses the exact run-trace
+ * gate (run identity + {@code SessionService.requireCurrent}); no new permission atom.</p>
  *
  * <p>The read path is intentionally thin: run identity and ownership resolve through the same
  * service as every other run read, so the workspace/ownership check cannot drift from RunTrace.
  * The row lookup is delegated to {@link RunProviderRequestReadService} — this controller holds no
  * JPA repository ({@code CpArchitectureTest#controllersDoNotDependOnRepositories}). Jackson-2 nodes
- * leave the control plane only through {@link JacksonNodeExit#toDocument(ObjectNode)}
- * (PLAN-0633 C1).</p>
+ * leave the control plane only through {@link JacksonNodeExit#toDocument(ObjectNode)}.</p>
  */
 @RestController
 public class RunProviderRequestFingerprintController {

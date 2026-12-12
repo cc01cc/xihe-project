@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1912: the chat-side implementation of {@link GuardApplyPort}.
+ * The chat-side implementation of {@link GuardApplyPort}.
  *
  * <p>It answers the card's two questions about an apply in one place:</p>
  *

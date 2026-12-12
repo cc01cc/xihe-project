@@ -40,13 +40,12 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * DEV-017 §4 (task-1521): freezes the four facts a Run is admitted with.
+ * DEV-017 §4: freezes the four facts a Run is admitted with.
  *
- * <p>Today's admission snapshot covers the template and the connection only. The Session's
- * configuration was not carried at all, so a configuration edit that landed while a Run was in
- * flight could silently change what that Run did. This component fills the remaining three
- * columns and the fingerprint, so the binding gate can compare against what was frozen instead of
- * re-reading the live Session (requirement 4).</p>
+ * <p>The admission snapshot must cover the Session's configuration, not only the template and the
+ * connection: otherwise a configuration edit that lands while a Run is in flight silently changes
+ * what that Run does. This component writes the remaining three columns and the fingerprint, so
+ * the binding gate compares against what was frozen instead of re-reading the live Session.</p>
  *
  * <p>Everything here is a <b>copy of data that already exists</b>: the Session document produced by
  * {@code SessionConfigSnapshotService}, the per-hop binding atoms that the policy layer already
@@ -112,9 +111,9 @@ public class RunConfigFreeze {
     }
 
     /**
-     * D-2019: copy the Provider connection choice and resolve the three-layer policy into the
-     * Run's immutable {@code provider_connection} freeze row. This must run after the ChatRun
-     * insert (the freeze row has a FK to {@code chat_runs}) but still inside the admission
+     * Copy the Provider connection choice and resolve the three-layer policy into the
+     * Run's immutable {@code provider_connection} freeze row. The freeze row has a FK to
+     * {@code chat_runs}, so this must run after the ChatRun insert but still inside the admission
      * transaction, so a failed freeze rolls the Run back instead of admitting an unfrozen Run.
      */
     public void freezeProxy(ChatRun run, String providerConnectionId) {
@@ -178,7 +177,7 @@ public class RunConfigFreeze {
     }
 
     /**
-     * task-1860: a Session snapshot is reused only while its recorded bounds map still equals the
+     * A Session snapshot is reused only while its recorded bounds map still equals the
      * bounds this instance would resolve now. A changed bound is the one thing that makes the
      * stored effective value stale; an ordinary value edit already rewrites the Session snapshot
      * through SessionConfigWriteService, so it is not re-resolved here.
@@ -274,7 +273,7 @@ public class RunConfigFreeze {
     }
 
     /**
-     * task-2088: a continuation copies the parent's working-root snapshot verbatim. A parent
+     * A continuation copies the parent's working-root snapshot verbatim. A parent
      * without a snapshot or whose root path disappeared fails closed; it never re-resolves the
      * Workspace default or Session override.
      */
@@ -384,7 +383,7 @@ public class RunConfigFreeze {
     }
 
     /**
-     * D-1982: the root + access result is part of the same admission snapshot. It is written
+     * The root + access result is part of the same admission snapshot. It is written
      * beside the permission path (not nested under it) so the two failure markers stay independent:
      * a broken principal path must not erase the roots the Run was admitted with, and vice versa.
      */
@@ -420,7 +419,7 @@ public class RunConfigFreeze {
         if (workingRoots == null) {
             return;
         }
-        // task-2088: a Run resolves and freezes a working root at admission. A workspace-less
+        // A Run resolves and freezes a working root at admission. A workspace-less
         // Session has no root namespace, so this must fail closed with WORKING_ROOT_REQUIRED
         // rather than persisting a Run whose working-root projection is silently empty.
         WorkingRootService.Resolved resolved = workingRoots.resolveForRun(session);

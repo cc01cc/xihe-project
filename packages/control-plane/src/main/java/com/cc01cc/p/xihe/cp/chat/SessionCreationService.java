@@ -13,16 +13,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * PLAN-0608 C′ (decision #8/#9): the single decision point for "which workspace
- * owns a new session". Both entry surfaces —
+ * The single decision point for "which workspace owns a new session". Both entry surfaces —
  * {@code POST /api/v1/sessions} and
  * {@code POST /api/v1/workspaces/{workspaceId}/sessions} — funnel through
- * {@link SessionWorkspaceResolver} here, so the ownership rule exists exactly
- * once (I1).
+ * {@link SessionWorkspaceResolver} here, so the ownership rule exists exactly once.
  *
- * <p>B-narrow (decision #3) is scoped to <b>session creation only</b>: other
- * tenant consumers (policy, workspace files, chat attachments) keep the legacy
- * fallback untouched.
+ * <p>The narrower rule is scoped to <b>session creation only</b>: other tenant consumers (policy,
+ * workspace files, chat attachments) keep their existing fallback untouched.
  */
 @Service
 public class SessionCreationService {
@@ -52,9 +49,9 @@ public class SessionCreationService {
     }
 
     /**
-     * PLAN-0647 MVP (D-678 #1): the body may carry an explicit {@code workspaceId}; when path,
+     * The body may carry an explicit {@code workspaceId}; when path,
      * header <b>and</b> body all agree that no workspace is named, this creates a workspace-less
-     * session instead of falling back to the interceptor's "first active workspace" (D47-05).
+     * session instead of falling back to the interceptor's "first active workspace".
      *
      * @param bodyWorkspaceId raw body {@code workspaceId} (absent and null are equivalent), else null
      */
@@ -70,7 +67,7 @@ public class SessionCreationService {
         String bodyWorkspace = TenantContext.normalizeWorkspaceId(bodyWorkspaceId);
 
         if (pathWorkspace == null && headerWorkspace == null && bodyWorkspace == null) {
-            // PLAN-0647 D-678/D-687: genuinely no workspace — do not resolve the interceptor fallback.
+            // Genuinely no workspace — do not resolve the interceptor fallback.
             Session session = sessionService.createAgentSession(userId, null,
                     params == null ? null : params.title(),
                     params == null ? null : params.modelProvider(),
@@ -123,7 +120,7 @@ public class SessionCreationService {
             workspaceId = explicitWorkspace;
         }
 
-        // PLAN-0618 M1 (BL-178): a session on the frozen docker backend is refused before any row is
+        // A session on the frozen docker backend is refused before any row is
         // written, with the same 503 BACKEND_DISABLED the other workspace operations return.
         sessionService.requireBackendUsableWorkspace(workspaceId);
 

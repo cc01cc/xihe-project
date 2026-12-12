@@ -111,8 +111,8 @@ public class ApprovalPolicySummary {
             if (root == null || !root.isObject()) {
                 return Optional.empty();
             }
-            // PLAN-0625 G/task-83: the stored summary may carry the versioned "hooks" advice
-            // section (AdviceMergeService). Extra keys beyond POLICY_KEYS+hooks still fail;
+            // The stored summary may carry the versioned "hooks" advice section
+            // (AdviceMergeService). Extra keys beyond POLICY_KEYS+hooks still fail;
             // a malformed hooks section is DROPPED, never poisons the policy parse.
             Set<String> keys = keysOf(root);
             boolean hasHooks = keys.remove("hooks");
@@ -168,7 +168,7 @@ public class ApprovalPolicySummary {
     }
 
     /**
-     * task-83: a hooks section is advice-shaped ({version:int>=1, advisors:[{kind,verdict,…}]}).
+     * A hooks section is advice-shaped ({version:int>=1, advisors:[{kind,verdict,…}]}).
      * Anything else is dropped (null) so the policy parse still succeeds.
      */
     private static JsonNode sanitizeHooks(JsonNode hooks) {

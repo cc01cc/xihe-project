@@ -9,17 +9,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
- * task-161 / D-1786 面 B：恢复投放队列（内存态，按会话 FIFO）。
+ * 恢复投放队列（内存态，按会话 FIFO）。
  *
  * <p>存的是「恢复动作」而不是 run：一个 run 等答案/等审批，人答复后 CP 要先申请执行槽才能唤醒
  * Agent；申请不到就 park 在此，等 {@code ChatRunTerminalizedEvent} 排水（见
  * {@code ChatRunDispatchQueueService}）。</p>
  *
- * <p>为什么内存就够（D-215 范围内）：XH 未上线、dev 单实例。队列的 durable 事实由
- * {@code chat_runs.status='queued'} 承担（UI 事实标记 + 对账/取消语义都走既有词汇）；
- * CP 重启时既有 {@code ChatRunRecoveryService}/{@code ChatRunReconciliationService} 会把
- * parked run 终态化，内存队列随之失去对应项 —— 排水时对 run 状态做校验，死项丢弃并记日志。
- * 多实例持久队列是后续卡，不在本卡范围（证据 README §7.5）。</p>
+ * <p>为什么内存就够：队列的 durable 事实由 {@code chat_runs.status='queued'} 承担
+ * （UI 事实标记 + 对账/取消语义都走既有词汇）；CP 重启时既有
+ * {@code ChatRunRecoveryService}/{@code ChatRunReconciliationService} 会把 parked run 终态化，
+ * 内存队列随之失去对应项 —— 排水时对 run 状态做校验，死项丢弃并记日志。跨实例持久队列不在
+ * 本类范围内。</p>
  *
  * <p>线程模型：park/poll/remove 由请求线程与事件监听线程并发触碰，一律
  * {@link ConcurrentHashMap} + {@link ConcurrentLinkedDeque}；position 读面允许瞬时近似，
@@ -44,7 +44,7 @@ public class RunDispatchQueue {
     }
 
     /**
-     * task-2279: a parent Run woken by the last child terminal. The child results are the
+     * A parent Run woken by the last child terminal. The child results are the
      * continuation side channel; no placeholder CP context event is written.
      */
     public record SpawnJoinResume(String runId, String sessionId,
@@ -72,7 +72,7 @@ public class RunDispatchQueue {
     }
 
     /**
-     * task-2279: wakeup and startup rebuild can both observe the same durable join fact. Only one
+     * Wakeup and startup rebuild can both observe the same durable join fact. Only one
      * in-memory entry per Run is allowed; the second observation is a no-op.
      */
     public boolean parkIfAbsent(Entry entry) {

@@ -22,33 +22,29 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-40 §3 (D-1884 / D-1885): an agent finishing its turn can hand the session to another
+ * An agent finishing its turn can hand the session to another
  * participant of the SAME session, without a human pressing TO.
  *
- * <p><b>Lead Q1 ruling, written into the contract face (this comment is the code half of it):</b>
- * 人发起 vs agent 发起靠审计面区分、不靠 run 行 —— origin 侧 wake run
- * 一律 "scheduled" 那条限制，用 wake_dispatch 审计行的 triggerSource="to" 补齐。
- * The run row therefore stays trigger_source="chain" (zero migration: the CHECK already allows it)
- * and the distinguishability lives in the durable wake_dispatch rows this method produces:
- * parentRunId != null (an agent handoff IS a delegation edge, unlike human TO siblings), the audit
- * label "to", and the round prefix "wake:to:agent:". A reader that wants "was this TO typed by a
- * human or emitted by an agent" joins on those; nobody may add a column for it later — that is what
- * "agent_to 是未来升级项，不是本批欠账" means.</p>
+ * <p>人发起 vs agent 发起靠审计面区分、不靠 run 行：origin 侧 wake run 一律 "scheduled"，
+ * 区分靠 wake_dispatch 审计行的 {@code triggerSource="to"}。The run row therefore stays
+ * {@code trigger_source="chain"}, and the distinguishability lives in the durable wake_dispatch rows
+ * this method produces: parentRunId != null (an agent handoff IS a delegation edge, unlike human TO
+ * siblings), the audit label "to", and the round prefix "wake:to:agent:". A reader that wants "was
+ * this TO typed by a human or emitted by an agent" joins on those; no column may be added for it.</p>
  *
- * <p><b>Lead Q3 ruling:</b> the handoff line lands as an ASSISTANT messages row under the CALLING
- * run, because the acceptance verb is 告知 — a line that only exists inside a wake prompt leaves
- * the human audience unable to read what LEAD said. It is written through the ONE assistant write
- * point with {@link ChatSubmissionService.AssistantWriteKind#AGENT_HANDOFF}, which keeps PLAN-0669
- * "one assistant write point" true and skips exactly the two side effects a handoff must not have
- * (see that enum).</p>
+ * <p>The handoff line lands as an ASSISTANT message row under the CALLING run, because the acceptance
+ * verb is 告知 — a line that only exists inside a wake prompt leaves the human audience unable to read
+ * what LEAD said. It is written through the ONE assistant write point with
+ * {@link ChatSubmissionService.AssistantWriteKind#AGENT_HANDOFF}, which keeps the "one assistant write
+ * point" invariant true and skips exactly the two side effects a handoff must not have (see that
+ * enum).</p>
  *
  * <p><b>Never a false announcement:</b> the line is persisted only once at least one audience member
  * was actually acted on (a Run, a queued hand-off, a notify, or a deliberate suppression). If every
  * target failed validation or dispatch, the session gets no sentence claiming a hand-off happened:
- * the buckets in the response say what did. Same 失败不静默 face task-53 / task-60 built for human
- * TO.</p>
+ * the buckets in the response say what did — the same 失败不静默 face the human TO path has.</p>
  *
- * <p><b>Scope boundary (task-1880):</b> this service is for a handoff <em>inside one Session</em>.
+ * <p><b>Scope boundary:</b> this service is for a handoff <em>inside one Session</em>.
  * It is intentionally not the cross-session channel — directed messages between child Sessions go
  * through {@link com.cc01cc.p.xihe.cp.chat.intersession.InterSessionMessageService}, which owns the
  * durable message row and never auto-injects it into an Agent context.</p>
@@ -127,7 +123,7 @@ public class AgentHandoffService {
     }
 
     /**
-     * task-40 §3 第二批：同一面接受**显示名**（模型只会读名字，不会读 UUID）。
+     * 同一面接受**显示名**（模型只会读名字，不会读 UUID）。
      *
      * <p>解析口径 = {@code MentionParser} 的既有语义：忽略大小写、忽略前导 {@code @}、trim 后
      * **精确匹配本会话 roster 的 displayName**；命中 0 个（不认识）或命中多个（重名）都算未解析
@@ -190,7 +186,7 @@ public class AgentHandoffService {
         List<String> unresolvedNames = new ArrayList<>();
         List<UUID> resolvedTo = new ArrayList<>(toIds);
         List<UUID> resolvedCc = new ArrayList<>(ccIds);
-        // task-40 §3 第二批：把显示名解析成 participantId（口径 = MentionParser 既有语义）。
+        // 把显示名解析成 participantId（口径 = MentionParser 既有语义）。
         // 只有真的给了名字才读名册——用 id 点名的调用方（人类 composer 那条面）不背这次额外查询。
         if (!toNames.isEmpty() || !ccNames.isEmpty()) {
             List<SessionParticipantService.ParticipantView> roster =
@@ -219,7 +215,7 @@ public class AgentHandoffService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_SELF_TARGET",
                     "A hand-off cannot name the handing-off participant");
         }
-        // task-2232: the same submission already delivered this message to some of the named
+        // The same submission already delivered this message to some of the named
         // members (durable messages.delivery.to on the CALLING run's user message). That is a
         // read-only fact, not a refusal: exclude those targets from the fan-out and report them
         // under their own bucket. Without this the model sees a "0 runs" hand-off and tells the
@@ -266,9 +262,9 @@ public class AgentHandoffService {
 
     /**
      * The participants this CALLING run's user Message was durably addressed to. This is the
-     * submission's own TO set ({@code messages.delivery.to}, V120/PLAN-0665 D3), read once and
-     * intersected with what the hand-off names. Empty when the row is absent or has no delivery
-     * record (a wake/internal message), which is exactly the pre-task-2232 behaviour.
+     * submission's own TO set ({@code messages.delivery.to}), read once and intersected with what
+     * the hand-off names. Empty when the row is absent or has no delivery record (a wake/internal
+     * message), so the hand-off is not narrowed further.
      */
     private List<UUID> deliveryTargets(ChatRun run, List<UUID> requested) {
         String userMessageId = run.getUserMessageId();
@@ -340,10 +336,10 @@ public class AgentHandoffService {
     }
 
     /**
-     * task-40 §3 第二批：run 作用域的名册读面 —— agent 侧「名字从哪来」的唯一答案。
+     * Run 作用域的名册读面 —— agent 侧「名字从哪来」的唯一答案。
      *
      * <p>为什么必须让模型自己读：把名册当快照塞进提示词等于把解析从 CP 搬到提示词，换个模型就散
-     * （Lead 2026-11-19 口径）。这里返回的就是 {@code MentionParser} 用的同一份 roster.</p>
+     * 这里返回的就是 {@code MentionParser} 用的同一份 roster.</p>
      *
      * <p>禁用的参与者**照样返回**（{@code disabled=true}）：让模型看见它、并知道它不会被叫醒，
      * 比让它猜「为什么名单里没有」好；投递门本身仍会拒它。</p>

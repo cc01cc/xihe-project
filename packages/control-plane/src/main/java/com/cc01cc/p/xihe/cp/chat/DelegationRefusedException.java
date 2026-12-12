@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 
 /**
- * PLAN-0630 M1: a spawn refused by the delegation budget, carrying everything the durable audit line
+ * A spawn refused by the delegation budget, carrying everything the durable audit line
  * needs.
  *
  * <p>It subclasses {@link CpApiException} so both spawn entries keep their normal error mapping: the
@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
  *
  * <p><b>Why the audit detail rides on the exception:</b> the refusal is thrown inside
  * {@code createSpawnFromParent}'s transaction, so an audit row written there would roll back with it
- * (INV-7). The detail is carried out to {@code AgentSpawnExecutionService.execute}, which writes the
+ * The detail is carried out to {@code AgentSpawnExecutionService.execute}, which writes the
  * single {@code agent_spawn_refused} row <em>outside</em> that transaction.</p>
  *
  * <p>The detail deliberately carries <b>no prompt and no tool arguments</b> — audit rows must not
@@ -23,7 +23,7 @@ import org.springframework.http.HttpStatus;
 public class DelegationRefusedException extends CpApiException {
 
     /**
-     * PLAN-0663: where the refusal was decided. The two phases answer different operator questions —
+     * Where the refusal was decided. The two phases answer different operator questions —
      * {@code precheck} means "the user was never asked" (no approval request exists), while
      * {@code post_approval} means "the user approved and the budget moved on before dispatch"
      * (TOCTOU). Both use the same error code; only the durable audit distinguishes them.
@@ -56,7 +56,7 @@ public class DelegationRefusedException extends CpApiException {
     }
 
     /**
-     * PLAN-0648 ruling A1: the principal's {@code delegationPolicy.maxCount = 0} — delegation is
+     * The principal's {@code delegationPolicy.maxCount = 0} — delegation is
      * explicitly disabled. Same {@code DELEGATION_LIMIT_EXCEEDED} envelope as the budget refusals;
      * the {@code delegation_disabled} reason distinguishes it in the audit detail.
      */
@@ -64,7 +64,7 @@ public class DelegationRefusedException extends CpApiException {
         return disabled(context, DelegationAuditContext.PHASE_POST_APPROVAL, depth, maxDepth);
     }
 
-    /** PLAN-0663: phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
+    /** Phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
     public static DelegationRefusedException disabled(DelegationAuditContext context, String phase,
                                                       int depth, int maxDepth) {
         return new DelegationRefusedException(ToolRefusalCodes.DELEGATION_LIMIT_EXCEEDED,
@@ -84,11 +84,11 @@ public class DelegationRefusedException extends CpApiException {
                 current, maxCount);
     }
 
-    /** PLAN-0663: phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
+    /** Phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
     public static DelegationRefusedException refused(String reason, DelegationAuditContext context,
                                                     String phase, int depth, int maxDepth, int current,
                                                     int maxCount) {
-        // PLAN-0708 / BL-516: the wire message is the stable code (UI localizes it); the rich
+        // The wire message is the stable code (UI localizes it); the rich
         // reason/depth/count facts stay in the durable audit detail only.
         return new DelegationRefusedException(ToolRefusalCodes.DELEGATION_LIMIT_EXCEEDED,
                 ToolRefusalCodes.DELEGATION_LIMIT_EXCEEDED,
@@ -101,7 +101,7 @@ public class DelegationRefusedException extends CpApiException {
         return policyInvalid(reason, context, DelegationAuditContext.PHASE_POST_APPROVAL, detail);
     }
 
-    /** PLAN-0663: phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
+    /** Phase-aware variant; see {@link DelegationAuditContext#PHASE_PRECHECK}. */
     public static DelegationRefusedException policyInvalid(String reason, DelegationAuditContext context,
                                                            String phase, String detail) {
         return new DelegationRefusedException(ToolRefusalCodes.DELEGATION_POLICY_INVALID,
@@ -122,7 +122,7 @@ public class DelegationRefusedException extends CpApiException {
         /** Post-approval refusal: the user decided, then the budget moved (TOCTOU). */
         public static final String PHASE_POST_APPROVAL = DelegationRefusedException.PHASE_POST_APPROVAL;
 
-        /** Historical shape: every pre-PLAN-0663 refusal was decided after an approval. */
+        /** Post-approval shape: a refusal decided after an approval (phase=post_approval). */
         String toAuditDetail(String reason, int depth, int maxDepth, int current, int maxCount) {
             return toAuditDetail(reason, PHASE_POST_APPROVAL, depth, maxDepth, current, maxCount);
         }

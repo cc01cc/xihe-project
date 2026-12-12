@@ -15,22 +15,21 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0642 T2.1 (D42-03): the runtime model resolution chain for an unbound Session.
+ * The runtime model resolution chain for an unbound Session.
  *
- * <p>Steps 2-5 of the frozen six-step chain (step 1, the public {@code ChatRequest.provider/model}
- * legacy hint, is intentionally ignored in this MVP: B-3 — "does the public wire hint apply to an
- * unbound Session" — is still pending user ruling, so the conservative default keeps today's
- * behaviour, i.e. the hint never decides anything and no wire/OpenAPI semantics change):</p>
+ * <p>The chain, top to bottom. The public {@code ChatRequest.provider/model} hint is deliberately
+ * not a step: it never decides the model of an unbound Session, so the wire contract carries no
+ * such promise.</p>
  * <ol>
  *   <li>Session explicit binding (four columns complete; admission already validated the revision);</li>
  *   <li>the first enabled default-TO Agent principal {@code default_model_*};</li>
  *   <li>effective {@code model-config.profile} (workspace → user → instance via ConfigService);</li>
- *   <li>nothing resolved ⇒ 409 {@code LLM_NOT_CONFIGURED} (code reused per B-2 — no new code).</li>
+ *   <li>nothing resolved ⇒ 409 {@code LLM_NOT_CONFIGURED}.</li>
  * </ol>
  *
  * <p>The result is written to {@code chat_runs} only; the Session's model columns are never written
- * back (D42-08 stop-write). Ambiguous multi-candidate connection resolution fails closed with the
- * same reused code instead of silently picking one.</p>
+ * back, so a resolution stays scoped to the Run that needed it. Ambiguous multi-candidate connection
+ * resolution fails closed with the same code instead of silently picking one.</p>
  */
 @Service
 public class ChatModelResolutionService {
@@ -70,7 +69,7 @@ public class ChatModelResolutionService {
             requireTargetConnection(resolved, primaryAgentPrincipalId);
             return resolved;
         }
-        // Nothing resolvable — the reused code (B-2), no new error code.
+        // Nothing resolvable — the existing code, no new error code.
         throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
                 "No model resolved: set a default-TO agent default model or an effective model-config profile");
     }
@@ -88,7 +87,7 @@ public class ChatModelResolutionService {
             return new Resolution(session.getModelProvider(), session.getModelName(),
                     session.getProviderConnectionId(), session.getConnectionRevision(), "session");
         }
-        // task-2197: a half-written Session bundle (provider/model without a connection) must not
+        // A half-written Session bundle (provider/model without a connection) must not
         // refuse the send. Continue down the chain; the missing connection is an admission fact of
         // the target Run and lands there as a durable, target-scoped failure.
 
@@ -111,7 +110,7 @@ public class ChatModelResolutionService {
     }
 
     /**
-     * task-2197: per-target resolution for a multi-Agent TO round. The target's own declared model
+     * Per-target resolution for a multi-Agent TO round. The target's own declared model
      * wins over the Session-wide binding, so two Agents can answer through different connections;
      * a target with no resolvable model still falls through to the Session/profile chain. A failure
      * here belongs to that target only.
@@ -150,7 +149,7 @@ public class ChatModelResolutionService {
                     session.getUserId(), session.getWorkspaceId(), intent.provider().trim());
             ProviderConnection connection = candidates != null && candidates.size() == 1
                     ? candidates.getFirst() : null;
-            // task-2209: the source names WHY the connection half is empty, so admission can fail
+            // The source names WHY the connection half is empty, so admission can fail
             // this target with a readable code instead of a connection-less Run.
             String source = connection != null
                     ? "agent-principal"
@@ -165,7 +164,7 @@ public class ChatModelResolutionService {
     }
 
     /**
-     * task-2209: an Agent intent that names (provider, model) but has no unique usable connection
+     * An Agent intent that names (provider, model) but has no unique usable connection
      * belongs to that target, not to the Session. Admission runs AFTER the user message has been
      * persisted, so this refusal is both durable and target-scoped; readiness
      * ({@link #resolveOrNull}) still returns the unresolved value so the message reaches admission.

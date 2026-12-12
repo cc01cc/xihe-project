@@ -4,9 +4,9 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0328 M1 (spec §12, decision #22): the deferred auto-review answerer.
+ * The deferred auto-review answerer ({@code spec/security/approval.md}).
  *
- * <p>The scope tier is the constant {@link Tier#OFF} in this batch: no LLM call, no config
+ * <p>The scope tier is the constant {@link Tier#OFF}: no LLM call, no config
  * lookup, no Runtime/sandbox access. OFF always answers {@code UNAVAILABLE}, so the chain
  * falls through to the human and this answerer can never auto-allow. A future sync/adaptive
  * tier must keep the same fail-closed contract — a failed review falls back to the human

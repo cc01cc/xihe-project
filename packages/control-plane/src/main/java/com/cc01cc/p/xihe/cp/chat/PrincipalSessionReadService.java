@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-19: the <b>agent-principal</b> read face behind "every conversation this subject takes part
+ * The <b>agent-principal</b> read face behind "every conversation this subject takes part
  * in".
  *
  * <p><b>Why this cannot be a client-side filter.</b> {@code GET /api/v1/sessions} answers the
@@ -31,19 +31,19 @@ import java.util.UUID;
  * row) would therefore (a) silently under-report and (b) miss MEMBER/GUARD rows by construction.
  * The same reasoning the {@code spawn-sessions} face froze for delegated children applies here.</p>
  *
- * <p><b>Source of truth.</b> {@code session_participants} — V92 calls it "the durable shape of who
- * is in this conversation". {@code (principal_kind='AGENT', principal_id)} with <b>no role
+ * <p><b>Source of truth.</b> {@code session_participants} is "the durable shape of who is in this
+ * conversation". {@code (principal_kind='AGENT', principal_id)} with <b>no role
  * predicate</b> is exactly "as any participant", which is why default-TO members, MEMBER and GUARD all land
  * here. {@code chat_runs.agent_principal_id} is <b>not</b> used: it only exists once the subject
  * actually ran, so a member or guard that never spoke would vanish (and a second attribution source
- * would raise "which one wins" — D-215).</p>
+ * would raise "which one wins").</p>
  *
- * <p><b>Two independent invariants</b> (same ruling as task-134 / D-1785):</p>
+ * <p><b>Two independent invariants</b>:</p>
  * <ul>
  *   <li><b>Count</b> — every row of the cohort, never filtered by read visibility and never capped
  *       by {@code limit}; otherwise the number under-reports in a multi-member Workspace.</li>
  *   <li><b>Content</b> — {@code title} is projected only for a Session the caller may read (owner,
- *       or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out of content read). An
+ *       or an enabled HUMAN participant; managers are kept out of content read). An
  *       unreadable row answers {@code title:null, readable:false} and is still counted.</li>
  * </ul>
  *
@@ -55,7 +55,7 @@ import java.util.UUID;
  * <p><b>Scope</b>: one authorizing Workspace. Rows outside it, archived rows unless
  * {@code includeArchived}, and participant rows that were disabled ({@code disabled_at}) are
  * excluded. Workspace-less Sessions are out of this face by construction: the workspace is the
- * authorization context, exactly like the V107 memory face.</p>
+ * authorization context, exactly like the memory face.</p>
  *
  * <p>Read-only: no durable write, no SSE, no migration.</p>
  */
@@ -237,7 +237,7 @@ public class PrincipalSessionReadService {
         return new HumanResponse(workspaceId, subjectUserId, counts, rows, truncated, limit);
     }
 
-    /** Newest Session first; a null createdAt (legacy) sorts last; id breaks ties deterministically. */
+    /** Newest Session first; a null createdAt sorts last; id breaks ties deterministically. */
     private static final Comparator<Candidate> CANDIDATE_ORDER = Comparator
             .comparing((Candidate candidate) -> candidate.session().getCreatedAt() == null
                     ? Instant.EPOCH : candidate.session().getCreatedAt())
@@ -299,7 +299,7 @@ public class PrincipalSessionReadService {
     }
 
     /**
-     * The content face (PLAN-0668 D1b): owner, or an enabled HUMAN participant. Managers are absent
+     * The content face: owner, or an enabled HUMAN participant. Managers are absent
      * on purpose — reading the roster must not become reading every conversation's title.
      */
     private Set<UUID> readableSessionIds(String actorUserId, List<Candidate> page) {

@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * PLAN-0679 T2.3 + task-103: the one impure step of the provider-request read path, kept out of the
+ * The one impure step of the provider-request read path, kept out of the
  * controller.
  *
  * <p>{@code CpArchitectureTest#controllersDoNotDependOnRepositories} forbids a controller from
@@ -30,7 +30,7 @@ public class RunProviderRequestReadService {
      * the diagnostics event travels with the dispatch, so between capture and absence the run is
      * simply not captured yet (envelope reason {@code not_captured}, two-level model).
      *
-     * <p>task-103: every step is returned, in provider order. {@code fingerprint} / {@code request} at
+     * <p>Every step is returned, in provider order. {@code fingerprint} / {@code request} at
      * the top of the envelope stay the first step's (the v1 shape every existing reader expects);
      * {@code steps} carries all of them plus the attempt facts, so retries are countable.</p>
      */

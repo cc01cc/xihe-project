@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * task-1860: projects the Run's frozen Session configuration onto the Agent wire shape.
+ * Projects the Run's frozen Session configuration onto the Agent wire shape.
  *
  * <p>This is a shape adapter, not a resolver: the input is already the effective document frozen
  * at admission ({@code values.<domain>.<key>.v}). It never merges layers, never re-clamps, and

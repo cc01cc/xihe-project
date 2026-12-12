@@ -34,9 +34,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Chat HTTP surface. task-1265 split the run lifecycle, SSE relay, approval relay and read
- * projections into {@code chat.run}; this class keeps the endpoint declarations, argument
- * assembly and exception mapping only.
+ * Chat HTTP surface. The run lifecycle, SSE relay, approval relay and read projections live in
+ * {@code chat.run}; this class keeps the endpoint declarations, argument assembly and exception
+ * mapping only.
  */
 @RestController
 public class ChatController implements SpawnJoinDispatcher {
@@ -67,14 +67,14 @@ public class ChatController implements SpawnJoinDispatcher {
     final com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver;
     final ConfigService configService;
     /**
-     * task-2206: the one derivation point for a Run's tool face. Optional only because unit tests
+     * The one derivation point for a Run's tool face. Optional only because unit tests
      * build this controller without Spring; production always has the grant service.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
     /**
-     * task-2279: spawn-join resume reads the parent Run's latest safe checkpoint. Optional only
+     * Spawn-join resume reads the parent Run's latest safe checkpoint. Optional only
      * because unit tests build this controller without Spring.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -214,7 +214,7 @@ public class ChatController implements SpawnJoinDispatcher {
         });
     }
 
-    /** task-1150: optional CP business metrics; the positional constructor is built by tests. */
+    /** Optional CP business metrics; the positional constructor is built by tests. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setBusinessMetrics(com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics metrics) {
         this.businessMetrics = metrics;
@@ -365,8 +365,9 @@ public class ChatController implements SpawnJoinDispatcher {
     }
 
     /**
-     * task-1265 split regression: the admitted Follow-up child must be dispatched after commit.
-     * Without this listener the child stays {@code accepted} and the queue stalls.
+     * The admitted Follow-up child must be dispatched after commit: the queue child is already
+     * durable, so only a post-commit listener can start it. Without this listener the child stays
+     * {@code accepted} and the queue stalls.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onFollowUpChildAdmitted(FollowUpChildAdmittedEvent event) {
@@ -385,7 +386,7 @@ public class ChatController implements SpawnJoinDispatcher {
         return lifecycle.dispatchSpawnRunDetailed(runId);
     }
 
-    /** task-2279: dispatch a parent Run parked by the spawn/join wakeup. */
+    /** Dispatch a parent Run parked by the spawn/join wakeup. */
     @Override
     public SpawnJoinDispatcher.Outcome dispatch(RunDispatchQueue.SpawnJoinResume payload) {
         DispatchOutcome outcome = spawnJoinDispatch.dispatch(payload);
@@ -430,7 +431,7 @@ public class ChatController implements SpawnJoinDispatcher {
     }
 
     /**
-     * task-1200: one virtual thread per run. The factory stays here so the source gate
+     * One virtual thread per run. The factory stays here so the source gate
      * {@code ChatControllerRunWorkerThreadTest} keeps observing the real construction site.
      */
     Thread startRunWorker(ChatRunExecContext ctx) {

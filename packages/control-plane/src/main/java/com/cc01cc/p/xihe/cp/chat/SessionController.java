@@ -37,7 +37,7 @@ public class SessionController {
 
     private static final Logger logger = LoggerFactory.getLogger(SessionController.class);
 
-    /** PLAN-0352 决策 #2：删除路径等待终态投递的上界 N=2s。 */
+    /** 删除路径等待终态投递的上界 N=2s。 */
     private static final Duration SESSION_DELETE_SSE_WAIT = Duration.ofSeconds(2);
 
     private final SessionService sessionService;
@@ -74,7 +74,7 @@ public class SessionController {
     }
 
     /**
-     * task-2197: the Session view's {@code agentPrincipalId} is the first enabled Agent in the
+     * The Session view's {@code agentPrincipalId} is the first enabled Agent in the
      * default TO set. An empty default TO renders the field as null (display class — no exception,
      * and never a fallback to the dropped {@code sessions.agent_principal_id} column).
      */
@@ -87,7 +87,7 @@ public class SessionController {
     }
 
     /**
-     * D-1236 (task-390): the optional {@code scope} parameter selects the workspace-less read face.
+     * The optional {@code scope} parameter selects the workspace-less read face.
      * Without it the behaviour is unchanged (workspace context required); an unknown value is a
      * client input error, answered 400 INVALID_SCOPE like the other scope-bearing routes.
      */
@@ -106,7 +106,7 @@ public class SessionController {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
         List<Session> readable = sessionService.listReadable(userId, workspaceId, scope);
-        // task-2197: one batched default-TO read for the whole page (no per-Session query).
+        // One batched default-TO read for the whole page (no per-Session query).
         Map<UUID, UUID> primaries = sessionParticipantService.defaultToPrincipalIdsFor(
                 readable.stream().map(Session::getId).toList());
         List<Map<String, Object>> sessions = readable.stream()
@@ -142,7 +142,7 @@ public class SessionController {
         }
     }
 
-    // PLAN-294 decision #15: user-facing manual compaction. The context
+    // User-facing manual compaction. The context
     // controller exposes the same operation on /internal/v1 (service-only);
     // this is the browser-reachable entry with USER ownership checks.
     @PostMapping("/{sessionId}/compact")
@@ -162,9 +162,8 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
         }
-        // PLAN-294 D.4-8 (decision #15/#18): a manual compaction must not
-        // tear context out from under an active run (appendix E.4 "no tools
-        // in flight during compaction").
+        // A manual compaction must not tear context out from under an active run
+        // (no tools in flight during compaction).
         if (activeRunRegistry.hasActive(sessionId)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "BRANCH_LOCK",
@@ -283,7 +282,7 @@ public class SessionController {
     }
 
     /**
-     * 2026-11-04 P0（task-24）：把已存在的"裸会话"按默认绑定重绑（老数据补救路径）。
+     * 把已存在的"裸会话"按默认绑定重绑（老数据补救路径）。
      * 幂等：已绑定则原样返回；无可用默认配置 ⇒ 400 PROVIDER_REQUIRED。
      */
     @PostMapping("/{sessionId}/bind-defaults")
@@ -304,10 +303,10 @@ public class SessionController {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
         try {
-            // PLAN-0352 LIF-1（决策 #1/#2/#3）：授权校验 → 删除事务外取消在飞 run +
+            // 授权校验 → 删除事务外取消在飞 run +
             // 有界等待终态投递 → 删除事务 → 成功后 complete（删除失败保留连接）。
             // Reject an already-copying fork before cancellation has any side effect,
-            // and record the durable delete intent (PLAN-0409 design #22, V47) in the
+            // and record the durable delete intent in the
             // same short lock: later fork claims/mutations get SESSION_DELETING, so the
             // lock-free cancellation window below can no longer race a fork claim.
             // Re-entrant: a retried DELETE resumes from here; the intent has no undo.
@@ -316,7 +315,7 @@ public class SessionController {
                     sessionId, userId, workspaceId, "session_deleted");
             chatRunCancellationService.awaitTerminalDelivery(
                     sessionId, inFlightRuns, SESSION_DELETE_SSE_WAIT);
-            // PLAN-0390 T1.3：session 硬删前关闭 scope=session 的 active Job。
+            // Session 硬删前关闭 scope=session 的 active Job。
             // Close Session-scoped Jobs before deleting the owner Session; purge
             // Session-owned MCP invocations as part of the same deletion lifecycle.
             // Session-scoped Jobs must not outlive their Session.
@@ -353,7 +352,7 @@ public class SessionController {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId());
         view.put("title", session.getTitle());
-        // PLAN-0655 T1.5: delegation projection — the sidebar draws the parent/child tree from the
+        // Delegation projection — the sidebar draws the parent/child tree from the
         // LIST (the detail view already carried these; without them the UI needs N+1 GETs).
         view.put("kind", session.getKind());
         view.put("spawnedFromSessionId", session.getSpawnedFromSessionId());
@@ -362,11 +361,11 @@ public class SessionController {
         // when entering a workspace. Omitting this field makes direct workspace
         // navigation create a duplicate session.
         view.put("workspaceId", session.getWorkspaceId());
-        // task-2197: the owner is sessions.user_id (no OWNER participant row); the UI uses this
+        // The owner is sessions.user_id (no OWNER participant row); the UI uses this
         // projection to decide whether Session settings are editable for the current user.
         view.put("ownerUserId", session.getUserId());
         view.put("workingRootId", session.getWorkingRootId());
-        // task-2197: the list projection's agentPrincipalId is the first enabled Agent in the
+        // The list projection's agentPrincipalId is the first enabled Agent in the
         // default TO set (resolved once per page by `list()`), not the sessions column.
         view.put("agentPrincipalId", agentPrincipalId == null ? null : agentPrincipalId.toString());
         view.put("contextTemplateLayer", session.getContextTemplateLayer());
@@ -374,7 +373,7 @@ public class SessionController {
         view.put("contextTemplateVersion", session.getContextTemplateVersion());
         view.put("isolation", session.getIsolationMode() == null
                 ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
-        // BL-270 (P1, 2026-11-04): chat binding must be projected on the LIST too. The UI's provider
+        // Chat binding must be projected on the LIST too. The UI's provider
         // guard reads the session row (`hasBinding` = providerConnectionId); a missing field made every
         // send re-run `POST bind-defaults` + toast on a real stack although the session was already
         // bound (the single-session GET carried the fields). Same three fields/values as

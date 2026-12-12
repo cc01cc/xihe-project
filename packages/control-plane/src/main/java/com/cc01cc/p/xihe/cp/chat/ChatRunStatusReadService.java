@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0470 (decision #18): the ChatRun-domain minimal-field read used by
+ * The ChatRun-domain minimal-field read used by
  * authorization/judgment callers (grant principal path, tiered status query).
  * Deliberately a separate leaf from {@link ChatRunReadService} — that public-API
  * projection also injects ApprovalService, which would create an authorization
@@ -60,9 +60,9 @@ public class ChatRunStatusReadService implements RunLeaseStatusPort {
     }
 
     /**
-     * PLAN-0689 A3b (design §3-A): the run's own principal stamp — the only execution identity a
-     * run-scoped read may use. Empty when the run is unknown or carries no stamp; callers must
-     * fail closed instead of falling back to the Session's column (which A7 deletes).
+     * The run's own principal stamp — the only execution identity a run-scoped read may use. Empty
+     * when the run is unknown or carries no stamp; callers must fail closed instead of falling back
+     * to the Session's column (which no longer holds a responder).
      */
     @Transactional(readOnly = true)
     public Optional<UUID> agentPrincipalIdByRunId(String runId) {
@@ -70,7 +70,7 @@ public class ChatRunStatusReadService implements RunLeaseStatusPort {
                 .flatMap(run -> Optional.ofNullable(run.getAgentPrincipalId()));
     }
 
-    /** PLAN-0407 Tier-1 ordering: newest run first, id as the tie-breaker. */
+    /** Ordering: newest run first, id as the tie-breaker. */
     @Transactional(readOnly = true)
     public Optional<ChatRunStatusView> findLatestBySession(String sessionId) {
         return chatRuns.findFirstBySessionIdOrderByCreatedAtDescIdDesc(sessionId)

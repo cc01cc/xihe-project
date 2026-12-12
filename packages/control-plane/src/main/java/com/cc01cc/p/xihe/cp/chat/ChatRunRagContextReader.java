@@ -5,7 +5,7 @@ import tools.jackson.databind.JsonNode;
 import java.util.Map;
 
 /**
- * task-1731: freezes the Run's CP-retrieved RAG context once and reuses it thereafter.
+ * Freezes the Run's CP-retrieved RAG context once and reuses it thereafter.
  */
 final class ChatRunRagContextReader {
 

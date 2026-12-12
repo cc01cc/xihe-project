@@ -20,9 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * PLAN-0623 M1a: session participants CRUD.
+ * Session participants CRUD.
  *
- * <p>Response shape follows the M1.2 envelope rule (a named object, never a bare array):
+ * <p>Response shape follows the envelope rule (a named object, never a bare array):
  * {@code {participants:[…], capabilities:{view,manage,mention}}}. The capability block exists so the
  * UI can disable actions <i>before</i> the click, instead of surfacing a 403 afterwards.</p>
  */
@@ -85,7 +85,7 @@ public class SessionParticipantController {
     }
 
     /**
-     * PLAN-0660 T5.1: advance the caller's own read cursor for this session.
+     * Advance the caller's own read cursor for this session.
      *
      * <p>Advance-only + clamped + self-only (`spec/session/user-channel.md` §2). The response is the
      * same {@code readCursor} shape the list endpoint returns, so the UI can render the derived

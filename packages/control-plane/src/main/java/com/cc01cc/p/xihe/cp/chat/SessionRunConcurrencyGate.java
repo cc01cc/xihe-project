@@ -14,46 +14,39 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * PLAN-0645 (D45-01): the single owner of "how many ChatRuns may one Session have
+ * The single owner of "how many ChatRuns may one Session have
  * in flight".
  *
- * <p>Before PLAN-0645 the Session had exactly one in-flight Run, enforced twice:
- * the JVM map in {@link ChatActiveRunRegistry} and an existence check inside
- * {@code ChatSubmissionService}. The JVM map cannot express "up to N" (and never
- * covered multi-instance), so the authoritative check is this count, evaluated
- * <b>while the caller already holds the Session row lock</b>
- * ({@code findByIdForUpdate}), inside the same transaction that inserts the run.
- * That is what makes it atomic across requests and instances without adding a DB
- * constraint — SQL cannot express "at most N rows in non-terminal status" with a
- * unique index.</p>
+ * <p>The authoritative check is this count, evaluated <b>while the caller already holds the
+ * Session row lock</b> ({@code findByIdForUpdate}), inside the same transaction that inserts the
+ * run. That is what makes it atomic across requests and instances without adding a DB constraint —
+ * SQL cannot express "at most N rows in non-terminal status" with a unique index. The JVM map in
+ * {@link ChatActiveRunRegistry} can express neither "up to N" nor multi-instance, so it only
+ * answers "which runs is this process driving?" and never gates admission.</p>
  *
- * <p>task-161 / D-1786 面 A: the admission count no longer counts
- * <b>waiting-for-human</b> Runs. A Run blocked on a pending user question or a live
- * approval holds no execution slot, so "two agents asked simultaneously, the third
- * message 409s" is gone. The formal model lives in
- * {@code internal/A03-xihe/evidence/2026-11-17-candidate-a-admission-cost/README.md §7}:
- * every non-terminal Run is exactly one of <em>waiting</em> (human input pending),
- * <em>parked</em> (queued for resume, see {@link RunDispatchQueue}), or
- * <em>executing</em>; admission requires {@code executing + parked < cap} —
- * parked entries double as virtual slots, so "no jumping the queue" falls out of
- * the count instead of needing a separate rule (D-1801 ruling ②③).</p>
+ * <p>The admission count does not count <b>waiting-for-human</b> Runs. A Run blocked on a pending
+ * user question or a live approval holds no execution slot, so "two agents asked simultaneously,
+ * the third message 409s" cannot happen. Every non-terminal Run is exactly one of <em>waiting</em>
+ * (human input pending), <em>parked</em> (queued for resume, see {@link RunDispatchQueue}), or
+ * <em>executing</em>; admission requires {@code executing + parked < cap} — parked entries double
+ * as virtual slots, so "no jumping the queue" falls out of the count instead of needing a separate
+ * rule.</p>
  *
  * <p>The cap is {@code agent-config.maxConcurrentRunsPerSession} (instance-only,
- * default 2, range 1–4). {@code cap=1} reproduces the frozen single-flight
- * behaviour exactly, which is why the rollback is one config write and not a code
- * switch. Unreadable/invalid values fall back to the default with a warning: this
- * is a resource-admission valve, not a security boundary, so a misconfigured value
- * must not fail every chat. The cap NUMBER is user-owned (D-1798) — this class
+ * default 2, range 1–4). {@code cap=1} reproduces single-flight behaviour, so tightening the
+ * valve is one config write and not a code switch. Unreadable/invalid values fall back to the
+ * default with a warning: this is a resource-admission valve, not a security boundary, so a
+ * misconfigured value must not fail every chat. The cap NUMBER is user-owned — this class
  * never changes it.</p>
  *
- * <p>Snapshot honesty (§3.3 of the evidence): the waiting probe reads
+ * <p>Snapshot honesty: the waiting probe reads
  * {@code user_questions}/{@code approval_requests}, whose writers do not take the
  * Session row lock, so the classification is a point-in-time snapshot. That is
  * sufficient: the hard bound {@code executing ≤ cap} is enforced structurally by
  * the resume gate ({@link #canResume}) plus the drain, not by this admission
  * snapshot.</p>
  *
- * <p>task-1232 (D-1958): a Run suspended on a spawned child ({@code awaiting_child}) is a
+ * <p>A Run suspended on a spawned child ({@code awaiting_child}) is a
  * <b>spawn join</b>, not a human wait — it owns its slot. The child owns one too, so freeing
  * the parent's slot would let one spawn consume two slots for the price of one.</p>
  */
@@ -73,7 +66,7 @@ public class SessionRunConcurrencyGate {
     private static final List<String> APPROVAL_LIVE_STATES =
             List.of("pending", "dispatching", "dispatch_unknown");
 
-    /** task-1232 (D-1958): spawn join — a non-terminal status that deliberately owns a slot. */
+    /** Spawn join — a non-terminal status that deliberately owns a slot. */
     private static final String AWAITING_CHILD_STATUS = "awaiting_child";
 
     private static final Logger logger = LoggerFactory.getLogger(SessionRunConcurrencyGate.class);
@@ -126,7 +119,7 @@ public class SessionRunConcurrencyGate {
      */
     private boolean isWaiting(ChatRun run) {
         if (AWAITING_CHILD_STATUS.equals(run.getStatus())) {
-            // task-1232 (D-1958): a spawn join is not a human wait — it owns a slot (see class doc).
+            // A spawn join is not a human wait — it owns a slot (see class doc).
             return false;
         }
         if ("awaiting_approval".equals(run.getStatus())) {
@@ -141,7 +134,7 @@ public class SessionRunConcurrencyGate {
     /**
      * Admission occupancy {@code E + Q}: every non-terminal Run that is not
      * waiting — executing and parked alike. Parked entries count as virtual slots
-     * so a queued resume cannot be jumped by a fresh admission (D-1801 ②③).
+     * so a queued resume cannot be jumped by a fresh admission.
      * This is the number the admission gate compares against the cap.
      */
     int admissionOccupancy(String sessionId) {
@@ -176,7 +169,7 @@ public class SessionRunConcurrencyGate {
     }
 
     /**
-     * Resume gate (D-1786 面 B): true when this Run may resume executing now, i.e.
+     * Resume gate: true when this Run may resume executing now, i.e.
      * the executing count of the Session <b>excluding this Run</b> is below the cap.
      * The resuming Run itself may transiently classify as executing (after its
      * answer CAS it is no longer waiting), so it is excluded from the count. Parked
@@ -204,17 +197,13 @@ public class SessionRunConcurrencyGate {
      * Admission gate. Callers MUST already hold the Session row lock (both
      * {@code ChatSubmissionService.persist} and
      * {@code ChatRunContinuationService.continueRun} do), otherwise the count is
-     * only advisory.
+     * only advisory. {@code public} only because {@code chat.submit.SubmissionAdmission} owns this
+     * check; behaviour, wording and the 409 code are part of the contract.
      *
      * @throws CpApiException {@code 409 CHAT_IN_PROGRESS} when the Session already
      *                        holds {@code cap} non-waiting Runs (executing or
      *                        parked — parked ones block admission so the queue
      *                        cannot be jumped).
-     */
-    /**
-     * task-1232 split (cp-chat-submission-service): {@code public} only because
-     * {@code chat.submit.SubmissionAdmission} (the moved admission primitives) is the single caller
-     * that now owns this check; behaviour, wording and the 409 code are unchanged.
      */
     public void requireSlot(String sessionId) {
         int cap = maxConcurrentRuns();
@@ -233,7 +222,7 @@ public class SessionRunConcurrencyGate {
     }
 
     /**
-     * PLAN-0407 T2.5 spawn 准入门（task-1232 从 {@code ChatSubmissionService} 搬来，行为逐字不变）。
+     * spawn 准入门。
      * 调用方必须已持 parent Run 行锁（{@link ChatRunRepository#findByIdForUpdate}）——与 cancel 的
      * 条件更新在同一行序列化：cancel 先认领则此处拒绝，spawn 先提交则 cancel 的传播看到已提交 child。
      * 只放行在途且未被认领的状态；幂等 replay 在本门之前返回。

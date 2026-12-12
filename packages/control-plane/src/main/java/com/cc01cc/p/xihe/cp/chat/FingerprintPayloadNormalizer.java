@@ -11,19 +11,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0666 / BL-285 follow-up (2026-11-05): the fingerprint may only hash <b>context state</b>, never
- * values that merely prove "this dispatch happened later". Two real-stack defects motivated this
- * class:
+ * The fingerprint may only hash <b>context state</b>, never values that merely prove "this dispatch
+ * happened later". Two rules keep that true:
  *
  * <ol>
  *   <li><b>Volatile fields</b> — {@code skills_snapshot.capturedAt} (and any future timestamp) changes
- *       on every run, so the {@code skills} layer read as "changed" forever. A fingerprint that always
- *       changes is not a fingerprint.</li>
- *   <li><b>Layer aggregation</b> — the {@code memory} layer used to hash <i>all</i>
- *       {@code componentSources}, so a skills change polluted the memory layer and "only layer X
- *       changed" could never hold. The memory layer keeps the memory + tree components
- *       ({@code agent_memory}, {@code workspace_tree}, {@code agents_md_tree}); skill sources belong to
- *       the dedicated {@code skills} layer.</li>
+ *       on every run, so without stripping it the {@code skills} layer reads as "changed" forever.
+ *       A fingerprint that always changes is not a fingerprint.</li>
+ *   <li><b>Layer aggregation</b> — the {@code memory} layer must hash only the memory + tree components
+ *       ({@code agent_memory}, {@code workspace_tree}, {@code agents_md_tree}). Hashing <i>all</i>
+ *       {@code componentSources} lets a skills change pollute the memory layer, and "only layer X
+ *       changed" could never hold; skill sources belong to the dedicated {@code skills} layer.</li>
  * </ol>
  *
  * <p>Only the payload that enters the fingerprint is normalized — the stored snapshots
@@ -33,9 +31,8 @@ import java.util.Map;
 final class FingerprintPayloadNormalizer {
 
     /**
-     * Keys that are stripped wherever they appear in a hashed payload. Audit table (PLAN-0671
-     * evidence) is the source of truth for why each one is here — the shared property is "changes
-     * without the context changing".
+     * Keys that are stripped wherever they appear in a hashed payload. The shared property is
+     * "changes without the context changing".
      */
     static final List<String> VOLATILE_KEYS = List.of(
             "capturedAt",

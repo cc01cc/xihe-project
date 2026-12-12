@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1913: the decision-guard answerer on the existing approval ask seam.
+ * The decision-guard answerer on the existing approval ask seam.
  *
  * <p>It answers an already-evaluated {@code ask}, never widens upstream policy, and may only
  * ALLOW/DENY on behalf of a user who explicitly granted {@code DECIDE_ON_BEHALF}. Every other

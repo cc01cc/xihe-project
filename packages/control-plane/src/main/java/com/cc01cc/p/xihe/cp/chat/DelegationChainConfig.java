@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * task-188 MVP⑤ S2: makes {@link DelegationChainWalker} an injectable bean.
+ * Makes {@link DelegationChainWalker} an injectable bean.
  *
  * <p>The walker is a dependency-free final helper whose three collaborators are repositories; the
  * existing call sites build it inline ({@code new DelegationChainWalker(sessionRepo, runRepo,

@@ -12,10 +12,10 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * task-2279: the CP side of the Agent `childResults` contract.
+ * The CP side of the Agent `childResults` contract.
  *
- * <p>The JSON fixture is owned by task-2274
- * ({@code packages/agent/tests/fixtures/wave3-spawn-join-contract.json}); this record is the
+ * <p>The JSON fixture lives at
+ * {@code packages/agent/tests/fixtures/wave3-spawn-join-contract.json}; this record is the
  * producer and validator for the same shape. The Agent rejects unknown/missing fields,
  * duplicate toolCallId/childRunId, non-canonical UUIDs and non-terminal states, so CP must
  * fail closed before a parent is woken: a malformed join payload is never repaired in flight.</p>

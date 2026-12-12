@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0666 M1b: writes the per-run context fingerprint at the first dispatch.
+ * Writes the per-run context fingerprint at the first dispatch.
  *
  * <p><b>Failure policy (D5, fail-open):</b> nothing here may fail the run. Any exception is logged
  * (redacted), the document is re-attempted as {@code {"status":"error","reasonCode":"HASH_FAILED"}},
@@ -81,7 +81,7 @@ public class ContextFingerprintRecorder {
     }
 
     /**
-     * BL-285 follow-up (2026-11-05): every layer payload goes through
+     * Every layer payload goes through
      * {@link FingerprintPayloadNormalizer} before hashing —
      * volatile fields ({@code capturedAt} and friends) are stripped, and the {@code memory} layer is
      * narrowed to the memory/tree component sources so a skills change cannot pollute it. The stored
@@ -154,9 +154,9 @@ public class ContextFingerprintRecorder {
     }
 
     /**
-     * D5 workspace switch: {@code model-config.defaults.fingerprintEnabled}, default true.
+     * Workspace switch: {@code model-config.defaults.fingerprintEnabled}, default true.
      *
-     * <p>task-1972: this reads the same frozen {@code runConfig} that dispatch sends. It must not
+     * <p>This reads the same frozen {@code runConfig} that dispatch sends. It must not
      * resolve live configuration — an in-flight Run keeps the switch it was admitted with.</p>
      */
     private boolean workspaceEnabled(RecordInput input) {

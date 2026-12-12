@@ -17,10 +17,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0507: read-only Session monitor aggregate over existing durable facts
+ * Read-only Session monitor aggregate over existing durable facts
  * (sessions row, chat_runs, provider verify facts, agent readiness snapshot).
  * No new durable state; unavailable values stay explicit (null), never zero-filled.
- * Contract: plans/PLAN-0507-XH-session-monitor-panel/spec/monitor-endpoint-contract.md
  */
 @Service
 public class SessionMonitorService {
@@ -53,7 +52,7 @@ public class SessionMonitorService {
 
     public Map<String, Object> getMonitor(Session session, String userId, String workspaceId) {
         String sessionId = session.getId().toString();
-        // task-2197: the monitor's agentPrincipalId comes from the default-TO participant row.
+        // The monitor's agentPrincipalId comes from the default-TO participant row.
         UUID agentPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId()).orElse(null);
         List<ChatRun> window = chatRuns.findBySessionIdAndStatusInOrderByTerminalAtDescIdDesc(
                 sessionId, TERMINAL_STATUSES, PageRequest.of(0, HISTORY_WINDOW));
@@ -80,7 +79,7 @@ public class SessionMonitorService {
     }
 
     /**
-     * task-2197: {@code agentPrincipalId} is the Session's default-TO participant principal,
+     * {@code agentPrincipalId} is the Session's default-TO participant principal,
      * resolved by {@link #getMonitor}. Empty default TO ⇒ null (display class: no exception, and
      * never a fallback to the {@code sessions.agent_principal_id} column).
      */

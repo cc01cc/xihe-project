@@ -19,12 +19,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-161 / D-1786 面 B：恢复投放的「申请槽」一侧。
+ * 恢复投放的「申请槽」一侧。
  *
  * <p>两个恢复路径（问题答案 {@code UserQuestionService.deliverAnswer}、审批决定
  * {@code ApprovalService.decide}）在唤醒 Agent <b>之前</b> 经这里申请执行槽：
  * {@link SessionRunConcurrencyGate#canResume} 为真 → 立即恢复；为假 → park 进
- * {@link RunDispatchQueue}（纯 FIFO，D-1801 ③），等 {@code ChatRunTerminalizedEvent}
+ * {@link RunDispatchQueue}（纯 FIFO），等 {@code ChatRunTerminalizedEvent}
  * 排水（{@link ChatRunDispatchDrainService}）。</p>
  *
  * <p>park 的 durable 事实 = {@code chat_runs.status='queued'}（既有词汇，见
@@ -64,8 +64,7 @@ public class ChatRunDispatchQueueService {
     /**
      * 问题答案的恢复闸（在 deliverAnswer 的 CAS 之后调用，同一事务内）。
      *
-     * <p>G3-a C3 / 留白 L-4（本实现取「park 挂重放」形态，供 Lead 裁定）：槽在、respond 抛错
-     * 的典型场景是重启窗口内 agent 尚未恢复。此时若照旧向上抛、由外层事务回滚 CAS，
+     * <p>槽在、respond 抛错的典型场景是重启窗口内 agent 尚未恢复。此时若照旧向上抛、由外层事务回滚 CAS，
      * 「人已经答了」会随回滚一起埋掉，用户重答只会再撞一次 —— 即条件稿所说的「无限回滚」。
      * 改为：答案保持 durable（markAnswered 已在本事务内成功），run 落 'queued' 换发 lease
      * 并入列，respond 由排水（终态事件）与启动重放接手重试。fail-closed 底线不变：
@@ -86,12 +85,12 @@ public class ChatRunDispatchQueueService {
                 logger.warn("[LIFECYCLE] service=cp event=chat_run_respond_failed_park_for_replay "
                                 + "sessionId={} runId={} failureType={}",
                         sessionId, runId, respondFailed.getClass().getSimpleName());
-                // fall through to the park path below (G3-a C3).
+                // fall through to the park path below.
             }
         }
         if (!parkRunAsQueued(runId, List.of("running", "streaming", "dispatching"))) {
             // 状态期望集落空（run 已不在可 park 的状态）：队列项会成为死项、答案永远等不到执行。
-            // 这种情形下 fail-open —— 照旧立即唤醒（回到本卡之前的行为），宁可超一次 cap，
+            // 这种情形下 fail-open —— 照旧立即唤醒，宁可超一次 cap，
             // 也不能让「用户已经回答」变成永远不恢复。
             logger.warn("[LIFECYCLE] service=cp event=chat_run_park_skipped_fallback_respond "
                     + "sessionId={} runId={}", sessionId, runId);
@@ -144,7 +143,7 @@ public class ChatRunDispatchQueueService {
     }
 
     /**
-     * G3-a C2：启动重建时为仍 'queued' 的 run 换发 parked lease。重启前 park 的 run 其
+     * 启动重建时为仍 'queued' 的 run 换发 parked lease。重启前 park 的 run 其
      * lease 可能早已过期；不续期的话周期对账会在 grace 后把它当 stale 终态化，重放目标
      * 就没了。queued→queued 的 CAS 转移顺带完成续期。
      *
@@ -155,7 +154,7 @@ public class ChatRunDispatchQueueService {
     }
 
     /**
-     * 队列位置读面（D-1785：位置可见）。position 0 起 = 「前面还有 N 个」。
+     * 队列位置读面。position 0 起 = 「前面还有 N 个」，队首先恢复。
      * 权威顺序是内存 deque；UI 按既有 run-state 刷新节奏轮询。
      */
     public List<Map<String, Object>> queueView(String sessionId) {

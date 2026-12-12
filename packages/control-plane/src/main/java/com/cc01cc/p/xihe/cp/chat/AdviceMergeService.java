@@ -26,7 +26,7 @@ import java.util.UUID;
  *
  * <p>An approval-backed adapter supplies the event shape while these merge rules stay event-neutral:
  * the same presented allow/deny rows and the same idempotent deny priority are reused as the
- * advice catalog grows (task-1911).</p>
+ * advice catalog grows.</p>
  */
 @Service
 public class AdviceMergeService {
@@ -66,7 +66,7 @@ public class AdviceMergeService {
     }
 
     /**
-     * task-1912: evaluates the same advisors for an <b>assembled-surface</b> fact.
+     * Evaluates the same advisors for an <b>assembled-surface</b> fact.
      *
      * <p>The approval form above is one event shape; the assembled guards are another. Both go
      * through this one evaluation seam and the same fail-closed normalisation (null/failure ⇒

@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import org.slf4j.Logger;
 
 /**
- * BL-354 (P2, follows the BL-347 audit): make a NULL {@code agent_principal_id} on a <b>derived</b>
+ * Make a NULL {@code agent_principal_id} on a <b>derived</b>
  * run visible without changing behaviour.
  *
  * <p>Why log-only, not fail: a continuation child of a human-responder {@code user_submission} run

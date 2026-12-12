@@ -11,11 +11,11 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * task-188 MVP⑤ S2: the read-only team-task board projection (the UI TeamBoardPanel's read mouth).
+ * The read-only team-task board projection (the UI TeamBoardPanel's read mouth).
  *
- * <p>Two GETs, zero writes (D-1821 面板只读裁定 — claim/reassign/steer travel the existing command
- * surfaces: agent tool faces, approvals, the steer endpoint). The wire row is the ui-1
- * {@code ApiTeamTask} contract — 15 fields including {@code teamRootSessionId}, the UI's N4
+ * <p>Two GETs, zero writes: claim/reassign/steer travel the existing command
+ * surfaces (agent tool faces, approvals, the steer endpoint). The wire row is the
+ * {@code ApiTeamTask} contract — 15 fields including {@code teamRootSessionId}, the UI's
  * "not my team's task" filter key; deleted rows are included (tombstones) and the UI layers its
  * own filter on top. Promptless by construction: no field of this projection carries body text
  * beyond the task's own subject/description.</p>

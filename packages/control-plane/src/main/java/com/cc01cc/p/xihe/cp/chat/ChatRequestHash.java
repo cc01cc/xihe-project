@@ -34,13 +34,12 @@ final class ChatRequestHash {
     }
 
     /**
-     * PLAN-0665 D6: the {@code toParticipantIds} set is part of the idempotency identity — it
-     * changes the <b>material outcome</b> (how many runs, who answers).
+     * The {@code toParticipantIds} set is part of the idempotency identity — it changes the
+     * <b>material outcome</b> (how many runs, who answers).
      *
      * <p>Canonical form: {@code toParticipantIds} is sorted + de-duplicated (the selection order of
      * a set must not fork the identity); blank/null entries are ignored. {@code cc} stays OUT of the
-     * hash (notify-only, D30-14). task-1864 removed the retired {@code asParticipantId} wire field,
-     * so it no longer has a canonical key either.</p>
+     * hash: it is notify-only, it never decides who answers, so it must not fork the identity.</p>
      */
     static String calculate(ObjectMapper objectMapper, String content, String provider, String model,
                             String toolMode, List<String> attachmentIds,

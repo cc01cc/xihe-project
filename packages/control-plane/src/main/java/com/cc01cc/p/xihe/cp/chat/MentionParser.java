@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0624 M4 (D24-12/13): resolves the mention tokens a user's message carries into the
+ * Resolves the mention tokens a user's message carries into the
  * session's participant roster.
  *
- * <p>The wire format is fixed by the 0623 UI (the parser's established consumer):
+ * <p>The wire format is fixed by the UI (the parser's established consumer):
  * {@code @displayName } — a bare display name with a trailing space, inserted by
  * {@code InputArea.insertMention} ({@code packages/ui/.../InputArea.vue}). Parsing rules:</p>
  *
@@ -18,17 +18,16 @@ import java.util.UUID;
  *       never re-interpret history;</li>
  *   <li><b>Greedy longest match</b>: names may contain spaces, so the longest roster name that
  *       prefixes the token (followed by whitespace or end of text) wins — "John" vs
- *       "John Doe" both present resolves to "John Doe". <b>Historical-compatibility only</b>:
- *       决策 v23/v29 (2026-11-04) forbid spaces in every new name surface (username / agent
- *       subject name / displayName), so newly created participants cannot carry a spaced name;
- *       the greedy path is kept so mentions inside <em>pre-ruling</em> messages still resolve,
- *       and it stays fail-closed (a tie or a miss leaves the token literal);</li>
+ *       "John Doe" both present resolves to "John Doe". <b>A spaced name cannot be created</b>: every
+ *       name surface (username / agent subject name / displayName) forbids spaces, so the greedy
+ *       path exists only for mentions inside older messages; it stays fail-closed (a tie or a miss
+ *       leaves the token literal);</li>
  *   <li>{@code @all} is a reserved token (case-insensitive); a participant may not carry the
  *       display name "all" (application-layer validation in SessionParticipantService);</li>
  *   <li><b>Ambiguity and misses fail closed</b>: a token matching zero or multiple enabled
  *       participants stays literal text and is reported in {@code unresolvedTokens} — the
  *       caller audits it, the parser never guesses;</li>
- *   <li><b>Markdown code is not speech</b> (task-21): an {@code @} inside a fenced code block or
+ *   <li><b>Markdown code is not speech</b>: an {@code @} inside a fenced code block or
  *       an inline code span is neither a mention nor an unresolved token. Agent replies paste
  *       code such as {@code @click="toTop"}; those tokens must not show up as "未识别" chips, and
  *       — because this same parse call is the wake-chain entry point — a pasted sample that
@@ -68,7 +67,7 @@ public final class MentionParser {
 
     /**
      * Scans {@code content} for {@code @} tokens and resolves them against the roster.
-     * Disabled participants are invisible (D23-26: a disabled member cannot be woken).
+     * Disabled participants are invisible: a disabled member cannot be woken.
      */
     public static ParseResult parse(String content, List<RosterEntry> roster) {
         if (content == null || content.isBlank() || roster == null || roster.isEmpty()) {
@@ -85,7 +84,7 @@ public final class MentionParser {
                 break;
             }
             if (code[at]) {
-                // Markdown code is not speech: a pasted @click / @example is not a mention (task-21).
+                // Markdown code is not speech: a pasted @click / @example is not a mention.
                 index = at + 1;
                 continue;
             }
@@ -165,7 +164,7 @@ public final class MentionParser {
         return end;
     }
 
-    // ── task-21: markdown code masking (an '@' in code is neither a mention nor a wake target) ──
+    // ── markdown code masking (an '@' in code is neither a mention nor a wake target) ──
 
     /**
      * Marks every character that belongs to markdown code. Two passes: fenced code blocks first

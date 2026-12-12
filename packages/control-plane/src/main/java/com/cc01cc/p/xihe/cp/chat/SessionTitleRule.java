@@ -6,12 +6,12 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * D-1866 / task-24: <b>rule-based</b> session naming. Pure string processing — no model, no
+ * <b>rule-based</b> session naming. Pure string processing — no model, no
  * provider client, no I/O, no clock.
  *
  * <p>Why no LLM: the title is derived from a message the user already sent. Piping that text to a
  * provider to summarise it would widen the privacy surface and add cost/latency to a purely
- * cosmetic field (D-1866 rationale ②). Every rule below is deterministic, so the same message
+ * cosmetic field. Every rule below is deterministic, so the same message
  * always yields the same title on every replica.
  *
  * <p>Two hard constraints live in {@link SessionTitleDeriver}, not here, because they are about

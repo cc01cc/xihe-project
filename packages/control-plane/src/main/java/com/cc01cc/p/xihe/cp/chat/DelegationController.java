@@ -23,9 +23,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0655 human delegation surface. Phase 1 ships the read view; the spawn route
- * (POST …/delegation-spawn, contract `8a546e3f`) lands in the same controller once the
- * approval replay is wired.
+ * Human delegation surface. The read view and the spawn route (POST …/delegation-spawn) share this
+ * controller; a spawn that needs consent answers with an approval request until a grant is replayed.
  */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}")
@@ -98,7 +97,7 @@ public class DelegationController {
         return ResponseEntity.ok(body);
     }
     /**
-     * Human delegation (PLAN-0655, contract 8a546e3f). Capability first (SPAWN_AGENT evaluated as
+     * Human delegation spawn. Capability first (SPAWN_AGENT evaluated as
      * capability atoms through the existing spawn grant/policy gate — no role-name checks anywhere),
      * then the budget gate inside the parent Session+Run locks, then creation. The ask answer travels
      * as 202 + approvalRequestId; the client re-POSTs with the same Idempotency-Key after grant.
@@ -178,7 +177,7 @@ public class DelegationController {
             result = chatSubmissionService.createDelegation(parentRun.getId().toString(),
                     principalId.toString(), task, idempotencyKey, gate.authorization());
         } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
-            // task-1889: the durable row is written by the delegation coordinator after the
+            // The durable row is written by the delegation coordinator after the
             // transaction rolls back; this method only maps the carried refusal to the problem shape.
             return ProblemDetailsHandler.problemResponse(refused.getStatus(), refused.getCode(),
                     refused.getMessage());

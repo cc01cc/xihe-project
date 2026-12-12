@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * G3-a C2: startup replay of dispatch-parked runs that carry a durable answer.
+ * Startup replay of dispatch-parked runs that carry a durable answer.
  *
  * <p>The dispatch queue ({@link RunDispatchQueue}) is an in-memory deque with no startup
  * rebuild — after a CP restart a run parked as {@code queued} with an already-answered
@@ -34,7 +34,7 @@ import java.util.Set;
  *       replay payload (the answer body) is fully durable, so a replay is lossless.</li>
  *   <li>Approvals are deliberately NOT replayed here: a dispatching approval's decision
  *       body (reject feedback, rule overrides) is not fully durable, so {@code ChatRunRecoveryService}
- *       settles those to {@code dispatch_unknown} for an explicit user retry instead (G3-a C5).</li>
+ *       settles those to {@code dispatch_unknown} for an explicit user retry instead.</li>
  *   <li>Queued runs without a durable answer keep the pre-existing fate (lease expiry →
  *       periodic reconciliation sweep).</li>
  * </ul>
@@ -56,7 +56,7 @@ public class ChatRunDispatchRecoveryService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     private final ChatRunDispatchDrainService drainService;
 
-    /** task-2279: rebuild a queued parent from its durable child join projection. */
+    /** Rebuild a queued parent from its durable child join projection. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SpawnChildJoinProjection spawnChildJoins;
 
@@ -87,7 +87,7 @@ public class ChatRunDispatchRecoveryService {
                         .findFirstByRunIdAndStateOrderByCreatedAtDescIdDesc(
                                 run.getId(), UserQuestion.STATE_ANSWERED);
                 if (answered.isEmpty()) {
-                    // task-2279: queued parent with every child settled is rearmed, not swept.
+                    // Queued parent with every child settled is rearmed, not swept.
                     if (rebuildSpawnJoin(run)) {
                         sessions.add(run.getSessionId());
                         rebuilt++;

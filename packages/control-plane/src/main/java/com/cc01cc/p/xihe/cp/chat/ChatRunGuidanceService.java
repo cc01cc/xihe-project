@@ -21,7 +21,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0528: single transition owner for Run-scoped Guidance records.
+ * Single transition owner for Run-scoped Guidance records
+ * ({@code spec/session/chat-run-operation.md}).
  *
  * <p>Frozen wire/state contract: {@code spec/session/chat-run-operation.md}.
  * Status changes only go through this service; terminal-expired migration happens in

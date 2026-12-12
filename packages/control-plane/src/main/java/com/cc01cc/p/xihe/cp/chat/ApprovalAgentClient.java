@@ -24,7 +24,7 @@ public class ApprovalAgentClient {
     private final ObjectMapper objectMapper;
     private final String agentBaseUrl;
     private final String agentApiToken;
-    /** task-2185: the decision relay must never pin a caller thread for the old 10s budget. */
+    /** The decision relay must never pin a caller thread for the old 10s budget. */
     private final Duration respondTimeout;
 
     public ApprovalAgentClient(
@@ -39,8 +39,8 @@ public class ApprovalAgentClient {
     }
 
     /**
-     * Forwards one decision to the Agent (PLAN-0328 M1): {@code decision} is the wire kind and
-     * {@code feedback} the optional rejection note carried to the model (decision #23).
+     * Forwards one decision to the Agent: {@code decision} is the wire kind and
+     * {@code feedback} the optional rejection note carried to the model.
      */
     public Map<String, Object> respond(String requestId, boolean approved, String decision, String feedback) {
         Map<String, Object> body = new LinkedHashMap<>();

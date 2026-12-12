@@ -9,23 +9,23 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0665 M1: the {@code toParticipantIds} wire field — parse + canonicalization.
+ * The {@code toParticipantIds} wire field — parse + canonicalization.
  *
- * <p>Semantics (design §2, Q1/Q3): the composer's "发送" may select 1..N <b>AGENT</b> participants;
+ * <p>Semantics: the composer's "发送" may select 1..N <b>AGENT</b> participants;
  * each selected target answers with its own run. This class owns the pure, side-effect-free parts so
  * they can be unit-tested without a Spring context:</p>
  *
  * <ul>
  *   <li>{@link #parse(Object)} — validate the raw JSON value and return de-duplicated UUIDs in
- *       <b>first-seen order</b> (selection order matters for dispatch/queueing, D2).</li>
+ *       <b>first-seen order</b> (selection order matters for dispatch/queueing).</li>
  *   <li>{@link #canonical(List)} — sorted + de-duplicated string form used by the idempotency hash
- *       (D6: set order must not fork the request identity).</li>
+ *       (set order must not fork the request identity).</li>
  * </ul>
  *
  * <p>Entries are participant ids, not principal ids. The target gate lives in
- * {@code SessionParticipantService#authorizeToTargets} because it needs the roster; since task-65 it
- * asks for DELIVERABILITY of both kinds (a HUMAN target is notified, an AGENT target answers), not
- * for the caller's speak-as rights.</p>
+ * {@code SessionParticipantService#authorizeToTargets} because it needs the roster; that gate asks
+ * about DELIVERABILITY of both kinds (a HUMAN target is notified, an AGENT target answers), not
+ * about the caller's speak-as rights.</p>
  */
 final class ChatToTargets {
 
@@ -61,8 +61,8 @@ final class ChatToTargets {
     }
 
     /**
-     * task-443 (F-12 / D-1273): the wire distinguishes an <b>absent</b> {@code toParticipantIds} field
-     * (legacy single-responder path — the primary answers) from an <b>explicit empty array</b> (the
+     * The wire distinguishes an <b>absent</b> {@code toParticipantIds} field
+     * (the primary answers) from an <b>explicit empty array</b> (the
      * caller cleared every TO chip ⇒ notify nobody, {@code SUPPRESSED_NO_RESPONDER}). {@link #parse}
      * collapses both to an empty list for dispatch/canonicalization, so this classifier preserves the
      * presence distinction the suppression branch needs. A present empty array ⇒ {@code true};
@@ -74,8 +74,8 @@ final class ChatToTargets {
     }
 
     /**
-     * True only when the wire field is absent. This is the branch task-1673 turns into an ordinary
-     * conversation message; an explicit empty array keeps its D-1273 suppression meaning.
+     * True only when the wire field is absent. That branch becomes an ordinary conversation message;
+     * an explicit empty array keeps its suppression meaning.
      */
     static boolean isAbsent(Object raw) {
         return raw == null;

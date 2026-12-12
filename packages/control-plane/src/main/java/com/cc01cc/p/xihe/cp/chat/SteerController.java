@@ -11,14 +11,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * task-188 MVP⑤ S3: {@code POST /api/v1/sessions/{childSessionId}/steers} — the Lead's mid-run
+ * {@code POST /api/v1/sessions/{childSessionId}/steers} — the Lead's mid-run
  * 指挥插话.
  *
  * <p>The wire is the plan's §2.3 shape verbatim: required {@code Idempotency-Key} (1..128),
  * {@code {text, expectedRevision?}}, {@code 202} on enqueue and {@code 200} on an idempotent replay,
  * the body being the EXISTING {@link FollowUpQueueSnapshot} (whose item view now carries
- * {@code sourceKind}/{@code fromSessionId}). No new SSE, no new queue: the steer is an ordinary V49
- * item on the child, tagged by V173 (see {@link SteerService}).</p>
+ * {@code sourceKind}/{@code fromSessionId}). No new SSE, no new queue: the steer is an ordinary
+ * follow-up item on the child, tagged with its source (see {@link SteerService}).</p>
  *
  * <p>Kept as its own controller rather than appended to {@code ChatController}: that class already
  * owns the follow-up/session faces and a large constructor, and a new surface should not force

@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * {@code POST /internal/v1/llm/dispatch} and {@code POST /internal/v1/llm/embed} — the CP-side LLM
- * passthrough (task-1201) and its embedding sibling (task-1252).
+ * passthrough and its embedding sibling.
  */
 @RestController
 @RequestMapping("/internal/v1/llm")

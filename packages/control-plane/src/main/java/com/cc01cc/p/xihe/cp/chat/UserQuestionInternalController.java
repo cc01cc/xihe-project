@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * G3-a C4: internal service-Bearer read mouth for the Agent's resume claim ("is my run
+ * Internal service-Bearer read mouth for the Agent's resume claim ("is my run
  * still waiting, and was it answered while I was away?"). Frozen shape:
  * spec/session/user-channel.md §5.2 minimisation applies — the question prompt never
  * appears on this mouth; only the envelope (state + answer) crosses, and only inside

@@ -20,7 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Persists one record per actual outbound attempt (task-1201 + task-1233).
+ * Persists one record per actual outbound attempt.
  *
  * <ol>
  *   <li><b>audit</b> — one {@code chat_run_provider_requests} row at {@code tier=metadata} per attempt
@@ -121,9 +121,9 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
     }
 
     /**
-     * Record one attempt made under a connection-scoped credential lease (judge / template probe,
-     * task-1284). Such a call has no chat run, so it cannot write the run-keyed
-     * {@code chat_run_provider_requests} row. CP still self-scans usage (D-1954):
+     * Record one attempt made under a connection-scoped credential lease (judge / template probe).
+     * Such a call has no chat run, so it cannot write the run-keyed
+     * {@code chat_run_provider_requests} row. CP still self-scans usage:
      *
      * <ul>
      *   <li><b>judge</b> carries a session — the same {@code llm.usage} event the run path emits, so

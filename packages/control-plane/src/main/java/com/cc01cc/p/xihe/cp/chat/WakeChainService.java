@@ -22,42 +22,24 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0630 M3 (T3.1-T3.5): the wake chain walks the durable edges — the in-memory
- * {@code WakeChainRegistry} is gone.
+ * The wake chain walks the durable edges; there is no in-memory registry, so a CP restart
+ * continues the same logical chain. Contract: {@code spec/session/chat-run-operation.md}. Every
+ * assistant text arrives from {@code ChatSubmissionService.persistAssistantResponse} and wakes the
+ * next link through the SAME {@link WakeDispatchService#fire} as mentions and schedules — one
+ * entry, three triggers.
  *
- * <p>Single choke point: {@code ChatSubmissionService.persistAssistantResponse} forwards every
- * assistant text here. Mentions found in an agent's output wake the next link — through the
- * SAME {@link WakeDispatchService#fire} as mentions and schedules (one entry, three triggers).
- * Every gate reads the chain fresh from the run rows ({@link DelegationChainWalker#walkFromRun},
- * &le; 10 hops, one primary-key read per hop), so a CP restart continues the same logical chain
- * instead of resetting it (design §4.2):</p>
- *
+ * <p>Gates re-read the chain from the run rows ({@link DelegationChainWalker#walkFromRun}, &le; 10
+ * hops) and are all fail-closed:</p>
  * <ul>
- *   <li><b>depth (T3.4)</b>: two readings off one walk, each against its own ceiling, both
- *       fail-closed. The would-be child sits at {@code wakeDepth = hops} (user message = 0, the
- *       first woken agent = 1 — a root run is its own single-node path) and inherits
- *       {@code spawnDepth = spawnHops} (a wake hop never adds a spawn edge). The wake hop refuses
- *       with {@code depth_exceeded} when {@code wakeDepth > agent-config.wakeChainMaxDepth},
- *       and with {@code delegation_limit_exceeded} when
- *       {@code spawnDepth >} the root principal's delegation maxDepth — the SAME effective limit
- *       {@link DelegationBudgetService#maxSpawnDepth} computes for the spawn gate, so 委托深度 has
- *       one definition. The wake-depth gate runs first: it is the chain's own ceiling.</li>
- *   <li><b>cycle (T3.3)</b>: the key is the principal, not the participant — the path already
- *       carries the principal of the agent that ran each hop ({@code principalPath}), so the same
- *       agent appearing in two sessions of the path (e.g. a spawn child that inherits the parent
- *       principal) is caught. In-session this is equivalent to the old participantId key
- *       (participant→principal is 1:1); the only behavior change is the cross-session case, which
- *       is the fix (design §3.2).</li>
- *   <li><b>broken chain</b>: a missing parent run or a missing ancestor row refuses with
- *       {@code ancestor_missing}/{@code tree_broken} — an orphan is never read as a depth-0 root
- *       (D30-08, shared with the spawn gate).</li>
- *   <li><b>refusals never create a run</b> — they are {@code wake_dispatch} events
- *       ({@code outcome=chain_refused}) plus one {@code wake_chain_refused} line, the M4 audit
- *       surface. Zero new event names (T3.5, design §7.1): every refusal cause rides the single
- *       frozen event name in its {@code reason} field —
- *       {@code cycle|depth_exceeded|ancestor_missing|tree_broken|delegation_limit_exceeded|
- *       root_principal_missing|policy_unreadable} — and the payload gains
- *       {@code parentRunId}/{@code rootRunId}/{@code wakeDepth}/{@code spawnDepth} fields only.</li>
+ *   <li><b>depth</b>: {@code wakeDepth = hops} against the chain's own ceiling first, then
+ *       {@code spawnDepth} against the same effective limit the spawn gate uses; no wake hop adds a
+ *       spawn edge.</li>
+ *   <li><b>cycle</b>: keyed by the principal that ran each hop, so one agent reached through two
+ *       sessions of the path is caught. <b>broken chain</b>: a missing parent run or ancestor row
+ *       refuses; an orphan is never read as a depth-0 root.</li>
+ *   <li><b>refusals never create a run</b>: one {@code wake_dispatch} row
+ *       ({@code outcome=chain_refused}) plus one {@code wake_chain_refused} line; the cause rides
+ *       {@code reason}, and the payload gains only the depth ids.</li>
  * </ul>
  */
 @Service
@@ -101,9 +83,9 @@ public class WakeChainService {
     }
 
     /**
-     * M3 entry: an agent run's assistant text just settled.
+     * The entry for an agent run whose assistant text just settled.
      *
-     * <p>task-66①: the return value is the tokens the roster could NOT resolve (never null;
+     * <p>The return value is the tokens the roster could NOT resolve (never null;
      * empty for the clean case). It exists so the caller that just wrote the assistant Message can
      * put the fact on that Message's own {@code delivery} projection — the durable event stays the
      * audit reading ({@link #auditUnresolvedMention}), the message field is the <b>visible</b> one,
@@ -115,9 +97,10 @@ public class WakeChainService {
             views = participantService.list(sessionOwner(sessionId), workspaceOf(sessionId),
                     sessionId).participants();
         } catch (RuntimeException noRoster) {
-            // The run must still settle (a wake failure may never fail the run), but the old silent
-            // return made "empty roster" and "roster read failed" indistinguishable — PLAN-0630 M1
-            // fixed the empty-roster half at the source (spawn children now get their default TO).
+            // The run must still settle (a wake failure may never fail the run), but a silent
+            // return would make "empty roster" and "roster read failed" indistinguishable. This log
+            // line is what separates them: an empty roster is a policy outcome, a read failure is a
+            // defect.
             logger.warn("[LIFECYCLE] service=cp event=wake_roster_unreadable sessionId={} runId={} failureType={}",
                     sessionId, runId, noRoster.getClass().getSimpleName());
             return List.of();
@@ -132,7 +115,7 @@ public class WakeChainService {
                         view.respondPolicy(), view.disabledAt()))
                 .toList();
         MentionParser.ParseResult parsed = MentionParser.parse(content, roster);
-        // task-63: an unresolved @token used to stop existing right here. MentionParser already
+        // An unresolved @token used to stop existing right here. MentionParser already
         // reports them (MentionParser:91-95 collects the token, :156-160 returns the list), and this
         // chain path dropped that list on the floor — so "I named someone and nothing happened" was
         // indistinguishable from "nobody was named" in the session, in the logs and in the DB.
@@ -188,7 +171,7 @@ public class WakeChainService {
         int spawnDepth = walk.spawnHops();
         String rootRunId = walk.hops().getLast().nodeId().toString();
 
-        // T3.3: refuse when the target's principal already owns a run on this path.
+        // Refuse when the target's principal already owns a run on this path.
         UUID linkPrincipalId = principalByParticipant.get(link.participantId());
         String cycleKey = linkPrincipalId == null ? null : linkPrincipalId.toString();
         if (cycleKey != null && walk.principalPath().contains(cycleKey)) {
@@ -196,7 +179,7 @@ public class WakeChainService {
                     null);
             return;
         }
-        // T3.4: two readings, two ceilings, both fail-closed; the chain's own depth gate first.
+        // Two readings, two ceilings, both fail-closed; the chain's own depth gate first.
         if (wakeDepth > maxDepth()) {
             auditRefused(sessionId, link, parentRunId, rootRunId, wakeDepth, spawnDepth,
                     "depth_exceeded", null);
@@ -216,7 +199,7 @@ public class WakeChainService {
 
         String childRoundId = "wake:chain:" + parentRunId + ":" + link.participantId();
         // The durable chain parent rides along — dispatch re-walks inside the parent run row lock
-        // and serializes duplicate hops before any wake run exists (M2 T2.8/T2.9).
+        // and serializes duplicate hops before any wake run exists.
         WakeDispatchService.WakeFireResult result = wakeDispatchService.fire(
                 link.participantId(), "chain", childRoundId, UUID.fromString(sessionId), parentRunId);
         if (result.dispatched()) {
@@ -228,7 +211,7 @@ public class WakeChainService {
     }
 
     /**
-     * T3.4: the spawn-depth ceiling comes from the SAME resolver the spawn gate uses
+     * The spawn-depth ceiling comes from the SAME resolver the spawn gate uses
      * ({@link DelegationBudgetService#maxSpawnDepth}), rooted at the walked chain root. An
      * unresolvable limit (root without a principal, unreadable/invalid stored policy) comes back as
      * a refusal carrying its own reason token — the caller refuses the link fail-closed, mirroring
@@ -257,7 +240,7 @@ public class WakeChainService {
                               String detail) {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElse(null);
         ObjectNode payload = objectMapper.createObjectNode();
-        // The root round string the M2 registry used to carry: "wake:chain:" + the ROOT run id,
+        // The root round string: "wake:chain:" + the ROOT run id,
         // falling back to the refused parent when the walk could not resolve a root.
         payload.put("wakeRoundId", "wake:chain:" + (rootRunId == null ? parentRunId : rootRunId));
         payload.put("participantId", link.participantId().toString());
@@ -265,10 +248,10 @@ public class WakeChainService {
         payload.put("outcome", "chain_refused");
         payload.put("parentRunId", parentRunId);
         // The refusal token itself — the verify contract reads `reason`, the same key the spawn gate's
-        // audit detail and the docs use (a prose "error" string was the M3 drift).
+        // audit detail and the docs use.
         payload.put("reason", reason);
         if (rootRunId != null) {
-            // T3.5 observability fields — same wake_dispatch event, more context, no new name.
+            // Observability fields — same wake_dispatch event, more context, no new name.
             payload.put("rootRunId", rootRunId);
             payload.put("wakeDepth", wakeDepth);
             payload.put("spawnDepth", spawnDepth);
@@ -283,7 +266,7 @@ public class WakeChainService {
     }
 
     /**
-     * task-63: the durable reading for a mention the roster could not resolve — one
+     * The durable reading for a mention the roster could not resolve — one
      * {@code wake_dispatch} row per unresolved token, carrying the existing coarse
      * {@code outcome=refused} (nothing was dispatched) and the cause in the machine
      * {@code reason} token {@code mention_unresolved}.
@@ -332,7 +315,7 @@ public class WakeChainService {
     }
 
     /**
-     * PLAN-0630 M1: the depth is instance-level config ({@code agent-config.wakeChainMaxDepth},
+     * The depth is instance-level config ({@code agent-config.wakeChainMaxDepth},
      * instance only) resolved without user/workspace context — the same layer the config schema and
      * {@code ConfigService.INSTANCE_ONLY_KEYS} declare. Invalid or unreadable values fall back to the
      * strictest default (3) and are logged: a silent fallback hides a misconfiguration, and a silent

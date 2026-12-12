@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0660 M5-B / T5.10: the three public question routes (user Bearer; <b>no workspace context</b>
+ * The three public question routes (user Bearer; <b>no workspace context</b>
  * — the same shape as {@code GET /api/v1/user-events}, contract {@code spec/session/user-channel.md}
  * §4/§5).
  *
@@ -29,18 +29,18 @@ import java.util.UUID;
  *       otherwise the badge and the list would disagree.</li>
  *   <li><b>Single read = addressee or session-visible reader.</b> {@code GET /{id}} additionally
  *       accepts the frozen {@code SessionReadAccess} read rule (owner / invited enabled HUMAN
- *       participant). That reader gets the <b>same projection</b> (PLAN-0648 design.md §5.2 "会话可见者
+ *       participant). That reader gets the <b>same projection</b> ("会话可见者
  *       可读投影"; no field-level redaction exists in the contract) but never the answer right.</li>
  *   <li><b>Answer = addressee only.</b> {@code POST /{id}/answer} by anybody else — including a
  *       session-visible reader — is the same {@code 404 QUESTION_NOT_FOUND}.</li>
  *   <li>There is <b>no 403 branch anywhere</b>: "not yours", "session not visible" and "does not
- *       exist" are indistinguishable (spec §5.3).</li>
+ *       exist" are indistinguishable.</li>
  * </ul>
  *
  * <h2>Parameters</h2>
  *
  * <ul>
- *   <li>{@code state}: only {@code pending} is accepted today (the route contract in the design is
+ *   <li>{@code state}: only {@code pending} is accepted (the route contract is
  *       {@code ?state=pending}). Anything else — including a typo — is {@code 400 INVALID_REQUEST}
  *       rather than being silently ignored, so a client can never believe it filtered.</li>
  *   <li>{@code limit}: default {@value #DEFAULT_LIMIT}, {@code >= 1} required, values above
@@ -79,7 +79,7 @@ public class UserQuestionController {
                     "state must be pending");
         }
         int size = limitOrDefault(limit);
-        // BL-423: one snapshot — a single clock read inside a single transaction — so the badge can
+        // One snapshot — a single clock read inside a single transaction — so the badge can
         // never disagree with the items it is rendered next to (deadline boundary, see service).
         UserQuestionService.ProjectionSnapshot snapshot =
                 service.findProjectionWithCount(userId, effectiveState, size);

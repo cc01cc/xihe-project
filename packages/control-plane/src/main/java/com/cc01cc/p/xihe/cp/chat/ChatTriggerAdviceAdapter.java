@@ -81,7 +81,7 @@ public class ChatTriggerAdviceAdapter implements TriggerAdvicePort {
     }
 
     /**
-     * task-1912: the assembled-surface advice path. The event payload is exactly what the producer
+     * The assembled-surface advice path. The event payload is exactly what the producer
      * published (the guard advisors read only those fields), and the selected advisor set comes from
      * the durable subscription's {@code advisorKind}. Presentation is returned to the caller; there
      * is no approval row to patch, so the merge arm is a no-op.

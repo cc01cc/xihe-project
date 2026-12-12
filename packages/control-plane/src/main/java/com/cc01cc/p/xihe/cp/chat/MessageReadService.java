@@ -32,8 +32,8 @@ public class MessageReadService {
     private static final Logger logger = LoggerFactory.getLogger(MessageReadService.class);
 
     /**
-     * PLAN-0670 M2b: hard ceiling for the <b>legacy full-read</b> path ({@code GET /messages} without
-     * {@code limit}/{@code before}). Kept equal to the BL-279 export cap on purpose — both guards are
+     * Hard ceiling for the <b>full-read</b> path ({@code GET /messages} without
+     * {@code limit}/{@code before}). Kept equal to the export cap on purpose — both guards are
      * "count before reading", so they must not drift into two different numbers.
      */
     public static final int MAX_FULL_READ_MESSAGES = SessionExportService.MAX_MESSAGES;
@@ -80,7 +80,7 @@ public class MessageReadService {
                                                           String endpointLabel) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Message message : messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId)) {
-            // PLAN-0630 M5b / D3: internal Messages (wake instructions) are model input only — they
+            // Internal Messages (wake instructions) are model input only — they
             // never render in the conversation. The filter lives here, in the single public read
             // entry, so no caller can forget it; dispatch reads the content via findDispatchMessage.
             if (!Message.VISIBILITY_USER.equals(message.getVisibility())) {
@@ -90,7 +90,7 @@ public class MessageReadService {
                 result.add(toMessageDto(message));
             }
         }
-        // PLAN-0670 M2b (T2b.4): one WARN line when this read path materialises a large conversation.
+        // One WARN line when this read path materialises a large conversation.
         // Estimate only — never log content (privacy) — and stay silent unless the deployment turned
         // the guard on and the estimate crosses its threshold.
         memoryGuard.observe(endpointLabel, result.size(), estimateResponseBytes(result));
@@ -98,7 +98,7 @@ public class MessageReadService {
     }
 
     /**
-     * PLAN-0670 M2c/B: the export read path never materialises the session. Returns a lazy,
+     * The export read path never materialises the session. Returns a lazy,
      * cursor-backed stream of raw messages (same order as
      * {@link #listVisibleMessages}) that must be consumed inside a read-only transaction and closed.
      * Visibility/anchor predicates stay exactly where they are ({@link #visibleMessageIterator}), so
@@ -189,7 +189,7 @@ public class MessageReadService {
     /** Hard upper bound of {@code ?limit=}; larger values are truncated (never rejected). */
     public static final int MAX_PAGE_LIMIT = 200;
 
-    /** One page plus the envelope fields of PLAN-0670 M2. */
+    /** One page plus the pagination envelope fields. */
     public record MessagePage(List<Map<String, Object>> messages, int limit, boolean truncated,
                               String nextCursor) {
     }
@@ -198,7 +198,7 @@ public class MessageReadService {
     }
 
     /**
-     * PLAN-0670 M2 cursor pagination.
+     * Cursor pagination.
      *
      * <p>Returns the newest {@code limit} visible messages of the branch path (ascending), or the
      * page strictly older than {@code beforeCursor}. The cursor is opaque and encodes the composite
@@ -282,7 +282,7 @@ public class MessageReadService {
     }
 
     /**
-     * BL-279: cheap session-wide message count for the export precheck. Counts **all** rows (every
+     * Cheap session-wide message count for the export precheck. Counts **all** rows (every
      * branch and visibility) because the cap guards CP memory before any message is materialised;
      * the export is refused rather than silently truncated. Uses {@code idx_messages_session_id}.
      */
@@ -327,16 +327,16 @@ public class MessageReadService {
         dto.put("role", message.getRole().name());
         dto.put("content", message.getContent());
         dto.put("createdAt", message.getCreatedAt());
-        // PLAN-0669 M1b (V121): durable actor attribution — the participant id the UI resolves
-        // against the roster. Omitted (not null) for pre-V121 rows and for user messages (v1), so
+        // Durable actor attribution — the participant id the UI resolves
+        // against the roster. Omitted (not null) for rows without attribution and for user messages, so
         // clients keep the single "no attribution ⇒ no badge" path (D4) instead of an "unknown" state.
         if (message.getParticipantId() != null) {
             dto.put("participantId", message.getParticipantId());
         }
         putToolCalls(dto, message);
         putDelivery(dto, message);
-        // PLAN-0761 (BL-555): reasoning is a plain string, so this is a plain projection — omitted
-        // (not null) for pre-V150 rows, the same "absent ⇒ no thinking block" contract as toolCalls.
+        // Reasoning is a plain string, so this is a plain projection — omitted
+        // (not null) for rows that carry none, the same "absent ⇒ no thinking block" contract as toolCalls.
         putReasoning(dto, message);
         if (message.getRunId() != null) {
             ChatRun run = chatRunRepository.findById(java.util.UUID.fromString(message.getRunId())).orElse(null);
@@ -369,7 +369,7 @@ public class MessageReadService {
     }
 
     /**
-     * PLAN-0665 D3 (V120): expose the durable TO / CC audience. Same fail-soft rule as tool calls —
+     * Expose the durable TO / CC audience. Same fail-soft rule as tool calls —
      * a malformed payload must never break the message listing (the field is simply omitted).
      */
     private void putDelivery(Map<String, Object> dto, Message message) {
@@ -387,9 +387,9 @@ public class MessageReadService {
         }
     }
     /**
-     * PLAN-0761 (BL-555): expose the durable reasoning text of an assistant Message. Plain string,
+     * Expose the durable reasoning text of an assistant Message. Plain string,
      * no parsing and no size gate — the Agent already bounded it by the model's own output, and the
-     * same text was relayed live over SSE. Omitted for Messages written before V150.
+     * same text was relayed live over SSE. Omitted for Messages that carry no reasoning.
      */
     private void putReasoning(Map<String, Object> dto, Message message) {
         String reasoning = message.getReasoning();
@@ -399,7 +399,7 @@ public class MessageReadService {
         dto.put("reasoning", reasoning);
     }
 
-    /** PLAN-0572: expose the Message's bounded snapshot; parse failures never break the listing. */
+    /** Expose the Message's bounded snapshot; parse failures never break the listing. */
     private void putToolCalls(Map<String, Object> dto, Message message) {
         String snapshotJson = message.getToolCalls();
         if (snapshotJson == null || snapshotJson.isBlank()) {
@@ -413,7 +413,7 @@ public class MessageReadService {
             }
             List<Map<String, Object>> projected = objectMapper.convertValue(
                     calls, new TypeReference<List<Map<String, Object>>>() { });
-            // task-988: the durable snapshot stores the bounded preview as text, so the truncation
+            // The durable snapshot stores the bounded preview as text, so the truncation
             // fact travels as an explicit marker. Expose it as a flag instead of making every
             // client re-parse a marker, and normalize the older CP JSON marker into readable text.
             for (Map<String, Object> call : projected) {
@@ -466,7 +466,7 @@ public class MessageReadService {
     }
 
     /**
-     * task-988: rebuild a readable preview from the legacy CP bound marker
+     * Rebuild a readable preview from the CP truncation marker
      * ({@code {"__xihe_truncated__":true,"__chars__":N,"__prefix__":"..."}}). Returns {@code null}
      * for anything that does not parse, so the caller keeps the original text untouched.
      */

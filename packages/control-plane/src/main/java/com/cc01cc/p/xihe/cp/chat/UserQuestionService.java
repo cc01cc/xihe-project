@@ -37,15 +37,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0660 M5-B / T5.9: the question state machine ("the agent is waiting for an answer").
+ * The question state machine ("the agent is waiting for an answer").
  *
- * <p>Frozen contract: PLAN-0648 design.md §5.2/§6 (merged by D66-12) and
- * {@code spec/session/user-channel.md} §5/§6. CP owns the durable state; the Agent owns the wait
- * deadline. States move forward only: {@code pending -> answered} (the addressee, CAS),
- * {@code pending -> expired} (deadline, or the run reached a terminal status),
+ * <p>Contract: {@code spec/session/user-channel.md} §5/§6. CP owns the durable state; the Agent
+ * owns the wait deadline. States move forward only: {@code pending -> answered} (the addressee,
+ * CAS), {@code pending -> expired} (deadline, or the run reached a terminal status),
  * {@code pending -> cancelled} (the run was cancelled).</p>
  *
- * <p><b>Deadline settlement is lazy (V13 / PLAN-0660).</b> CP owns no scheduler for
+ * <p><b>Deadline settlement is lazy.</b> CP owns no scheduler for
  * {@code user_questions} and the Agent's timeout callback is not part of this layer, so the deadline
  * becomes durable at the first read of the row: the list projection, the {@code pendingCount} and
  * the single-read faces settle every overdue {@code pending} row to {@code expired} before they
@@ -57,18 +56,17 @@ import java.util.UUID;
  *
  * <h2>Lock order (deliberate, read before changing anything here)</h2>
  *
- * <p>The project's frozen run-level order is <b>Session → Run</b>
- * ({@code ChatRunTerminalService:353}, {@code ChatSubmissionService:769-773},
- * {@code ChatRunCancellationService:180-186}). {@link #recordPending} takes the <b>Run</b> lock only
- * — the second lock of that pair, never Run→Session — which is the same single-lock shape as
- * {@code ChatRunTransportService:59}. It never touches the identity write protocol
- * ({@code instance_owner → role → principal}, D-175/D-180): those locks guard user/role
- * materialisation, this one serialises human-interaction creation <i>for one run</i>.</p>
+ * <p>The project's frozen run-level order is <b>Session → Run</b> ({@code ChatRunTerminalService},
+ * {@code ChatSubmissionService}, {@code ChatRunCancellationService}). {@link #recordPending} takes
+ * the <b>Run</b> lock only — the second lock of that pair, never Run→Session — which is the same
+ * single-lock shape as {@code ChatRunTransportService}. It never touches the identity write
+ * protocol those locks guard: user/role materialisation serialises elsewhere, this one serialises
+ * human-interaction creation <i>for one run</i>.</p>
  *
  * <p>Why a lock is required at all: "one pending human interaction per run" spans
  * {@code approval_requests} and {@code user_questions}, so no database constraint can express it
- * (V128 header; PLAN-0648 §6). The approval write path today
- * ({@code ApprovalService.recordPending}:150) reads the run with an <b>unlocked</b> {@code findById}
+ * (see {@code spec/session/user-channel.md} §6). The approval write path
+ * ({@code ApprovalService.recordPending}) reads the run with an <b>unlocked</b> {@code findById}
  * and takes no run lock, so a check-then-act between the two tables has no serialisation point. The
  * run row is that point: holding it makes the two-table check atomic against every other question
  * creation, and against any future approval claim that follows the same order. If an approval write
@@ -91,12 +89,12 @@ public class UserQuestionService {
 
     private static final Logger logger = LoggerFactory.getLogger(UserQuestionService.class);
 
-    /** PLAN-0648 §6: the write-side prompt limit; a writer rule, deliberately not a DB CHECK. */
+    /** The write-side prompt limit; a writer rule, deliberately not a DB CHECK. */
     public static final int MAX_PROMPT_LENGTH = 2000;
 
     /**
      * Lead ruling ⑧-2 (2026-11-05): the answer limit is symmetric with the prompt limit. Same shape as
-     * {@link #MAX_PROMPT_LENGTH} — a writer rule, not a DB CHECK, so V128's frozen schema is untouched.
+     * {@link #MAX_PROMPT_LENGTH} — a writer rule, not a DB CHECK, so the frozen schema is untouched.
      */
     public static final int MAX_ANSWER_LENGTH = 2000;
 
@@ -129,7 +127,7 @@ public class UserQuestionService {
     private final TransactionTemplate transactionTemplate;
     private final ChatRunDispatchQueueService dispatchQueueService;
     /**
-     * task-1913: the question is the second subject the decision guard may answer on behalf. The
+     * The question is the second subject the decision guard may answer on behalf. The
      * durable event is published in the same transaction that inserts the question row, exactly
      * as approvals do; a missing publisher (mocked unit lane) is fail-closed for triggers only,
      * never for the question itself.
@@ -140,33 +138,33 @@ public class UserQuestionService {
         this.triggerEvents = triggerEvents;
     }
     /**
-     * task-1880: the caller-provenance half of the ask gate. Null in the mocked unit lanes, where
+     * The caller-provenance half of the ask gate. Null in the mocked unit lanes, where
      * the addressee/session checks alone apply (fail closed, never widen) — the same seam pattern the
      * {@code requesterAuthority} field uses.
      */
     @Autowired(required = false)
     private SessionParticipantRepository participantRepository;
     /**
-     * task-859: the approval authority is {@code (action:approve, this request's resource)}, not
+     * The approval authority is {@code (action:approve, this request's resource)}, not
      * "is the caller the run owner". Null in the clock-seam constructor used by unit tests, where
      * the addressee rule alone applies (fail closed, never widen).
      */
     private final RequesterAuthority requesterAuthority;
     /**
-     * BL-423: the deadline is a wall-clock boundary, so "which side of {@code expiresAt} are we on"
+     * The deadline is a wall-clock boundary, so "which side of {@code expiresAt} are we on"
      * has to be answerable <b>once per request</b> and pin-able in tests. Same seam pattern as
      * {@code LoginAttemptService}/{@code ResourceGovernor}.
      */
     private final Clock clock;
 
     /**
-     * task-1913: the explicit {@code DECIDE_ON_BEHALF} grant reader for the on-behalf answer
+     * The explicit {@code DECIDE_ON_BEHALF} grant reader for the on-behalf answer
      * path. Null in the mocked unit lanes, where the addressee rule alone applies (fail closed,
      * never widen) — the same seam pattern as {@code requesterAuthority}.
      */
     private DecisionGuardGrantReader decisionGuardGrants;
 
-    /** task-1913: Spring wiring of the grant reader; unused in the clock/test constructors. */
+    /** Spring wiring of the grant reader; unused in the clock/test constructors. */
     @Autowired(required = false)
     public void setDecisionGuardGrants(DecisionGuardGrantReader decisionGuardGrants) {
         this.decisionGuardGrants = decisionGuardGrants;
@@ -247,7 +245,7 @@ public class UserQuestionService {
                 HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
                 "User question references an unknown chat run"));
         requireRunOwnership(run, expectedSessionId, expectedRunId, userId, workspaceId);
-        // task-1880: a child run is no longer refused just for having a parent_run_id. The gate is
+        // A child run is no longer refused just for having a parent_run_id. The gate is
         // "the Session has a human interaction surface AND this caller may ask on its run" — a
         // spawned sub-session is a first-class conversation, so its agent may ask its own human.
         requireQuestionSurface(run, askedByParticipantId);
@@ -264,7 +262,7 @@ public class UserQuestionService {
             throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_ALREADY_PENDING",
                     "This run is already waiting for an answer");
         }
-        // v1 addressee is the run owner (PLAN-0648 decision #14: the session owner is the only
+        // The addressee is the run owner (the session owner is the only
         // human a root run may ask). Cross-user asking needs a wider session-visibility decision.
         UserQuestion row = new UserQuestion(UUID.fromString(run.getSessionId()), runId,
                 askedByParticipantId, UUID.fromString(run.getUserId()), body, expiresAt);
@@ -278,7 +276,7 @@ public class UserQuestionService {
     }
 
     /**
-     * task-1913: the durable "the Agent is waiting for an answer" fact is also the trigger fact.
+     * The durable "the Agent is waiting for an answer" fact is also the trigger fact.
      * The payload names only server-derived identities (question, run, session, addressee) and
      * the action class; the prompt never enters the trigger table, matching the approval payload
      * shape and the user-channel minimisation rule.
@@ -326,7 +324,7 @@ public class UserQuestionService {
     }
 
     /**
-     * task-1880: the ask gate. Root and child runs use the SAME rule:
+     * The ask gate. Root and child runs use the SAME rule:
      * <ul>
      *   <li>the run's Session must exist, be readable by the addressee (the human who owns the
      *       session), which is the interaction surface;</li>
@@ -335,8 +333,8 @@ public class UserQuestionService {
      *       provenance-broken and is refused with the existing mismatch shape.</li>
      * </ul>
      * Both halves need the participant repository to distinguish "caller may not ask" from
-     * "session missing"; when it is absent (mocked unit lanes, no Spring wiring) the pre-task-1880
-     * addressee rule alone applies, which never widens access. Production always injects it.
+     * "session missing"; when it is absent (mocked unit lanes, no Spring wiring) the addressee rule
+     * alone applies, which never widens access. Production always injects it.
      */
     private void requireQuestionSurface(ChatRun run, UUID askedByParticipantId) {
         if (participantRepository == null) {
@@ -395,7 +393,7 @@ public class UserQuestionService {
     /**
      * Answers a pending question. Only the addressee may answer; everybody else — including a session
      * reader who can see the question — gets the same 404 as for a nonexistent id, so the endpoint
-     * never leaks existence (spec §5.3, T5.10).
+     * never leaks existence.
      *
      * <p>The CAS carries the deadline predicate, so "expired at the same moment as the answer" can
      * never be recorded as answered. When the CAS loses, the row is re-read (fresh state, bypassing
@@ -404,7 +402,7 @@ public class UserQuestionService {
      * deadline passed (that row is settled to {@code expired} on the way out — lazy settlement, the
      * same shape as the approval expiry path).</p>
      *
-     * <p>Ordering (T5.12, claim-then-dispatch with a rollback, mirroring {@code ApprovalService}'s
+     * <p>Ordering (claim-then-dispatch with a rollback, mirroring {@code ApprovalService}'s
      * claim-before-deliver shape): the CAS advance and the callback to the waiting Agent happen
      * inside <b>one</b> transaction, so a delivery that the Agent did not accept rolls the advance
      * back and the row stays {@code pending}. Only a 2xx from the Agent makes an answer durable — a
@@ -413,7 +411,7 @@ public class UserQuestionService {
      *
      * <p>The losing-CAS path deliberately sits <b>outside</b> that transaction: the lazy expiry there
      * must survive the thrown 409 (inside a transaction it would be rolled back and leave a pending
-     * row nobody can answer — the exact bug the PostgreSQL lane caught in T5.9). Same reason the
+     * row nobody can answer). Same reason the
      * method itself is not {@code @Transactional}: with {@code TransactionTemplate} the transactional
      * scope is explicit at any call site (precedent: {@code ChatRunCancellationService:76},
      * {@code AuthController:121}), and it cannot accidentally cover the 409 branch.</p>
@@ -457,7 +455,7 @@ public class UserQuestionService {
     }
 
     /**
-     * task-1913: answers a pending question on behalf of its addressee.
+     * Answers a pending question on behalf of its addressee.
      *
      * <p>This is the ONLY delegated answer path, and it is strictly narrower than {@link
      * #answer}: the caller must act for the question's own addressee, that user must own an
@@ -465,7 +463,7 @@ public class UserQuestionService {
      * still be pending. The normal addressee answer path and its semantics are untouched.</p>
      *
      * <p>The audit row keeps the acting principal as {@code userId} and records {@code
-     * on_behalf_of_user_id} separately (V264), so "the guard answered" and "for whom" are both
+     * on_behalf_of_user_id} separately, so "the guard answered" and "for whom" are both
      * durable facts. Delegated answers to other users' questions are refused with the same
      * uniform 404 as a missing row.</p>
      *
@@ -540,7 +538,7 @@ public class UserQuestionService {
     private UserQuestion deliverAnswer(UUID questionId, String userId, UUID addressee, String rawAnswer,
             Instant now) {
         UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionService::notFound);
-        // task-859: the addressee is the primary answerer, and approval authority is the atom
+        // The addressee is the primary answerer, and approval authority is the atom
         // (action:approve, this request's resource). Ownership alone is no longer the only gate —
         // but it stays sufficient, because the default USER preset does not hold action:approve and
         // the human a run asks must always be able to answer their own agent.
@@ -556,7 +554,7 @@ public class UserQuestionService {
             return null;
         }
         // Fail-closed: if this call throws, the transaction rolls the advance back and the question
-        // stays pending for another attempt. task-161 / D-1786 面 B：唤醒前先申请执行槽 ——
+        // stays pending for another attempt. 唤醒前先申请执行槽 ——
         // 拿到槽 → 立即 respond（本路径，行为同原样）；拿不到 → park（答案保持 durable，
         // respond 挂到 ChatRunTerminalizedEvent 排水，run 落 'queued' 作事实标记）。
         boolean resumed = dispatchQueueService.resumeQuestionOrPark(row, body);
@@ -572,7 +570,7 @@ public class UserQuestionService {
     }
 
     /**
-     * task-859: true when {@code userId} holds {@code (action:approve, this request's resource)} in
+     * True when {@code userId} holds {@code (action:approve, this request's resource)} in
      * the run's workspace. The resource names the request itself (session + run); the approve grant
      * carries the {@code $request} sentinel, so it covers exactly the resource being decided and
      * never a wildcard. Failure to resolve the scope fails closed.
@@ -671,7 +669,7 @@ public class UserQuestionService {
     }
 
     /**
-     * BL-423: the list and its badge count must come from <b>one</b> snapshot.
+     * The list and its badge count must come from <b>one</b> snapshot.
      *
      * <p>{@link #findProjection} + {@link #pendingCount} each read their own {@code now} inside
      * their own transaction. A {@code expiresAt} that falls between the two made a single response
@@ -697,7 +695,7 @@ public class UserQuestionService {
         return new ProjectionSnapshot(items, pending);
     }
 
-    /** BL-423: one request's list plus badge, both read at a single {@code now}. */
+    /** One request's list plus badge, both read at a single {@code now}. */
     public record ProjectionSnapshot(List<UserQuestion> items, long pendingCount) {
     }
 
@@ -736,7 +734,7 @@ public class UserQuestionService {
     }
 
     /**
-     * T5.10 single read for {@code GET /api/v1/user-questions/{id}}: the addressee, <b>or</b> a
+     * Single read for {@code GET /api/v1/user-questions/{id}}: the addressee, <b>or</b> a
      * session-visible reader (owner / invited enabled HUMAN participant — the frozen
      * {@link SessionReadAccess} read rule, so this face agrees with the session read face instead of
      * inventing a second visibility predicate).
@@ -760,7 +758,7 @@ public class UserQuestionService {
     }
 
     /**
-     * V13 lazy expiry for the inbox faces: one conditional statement settles every overdue
+     * Lazy expiry for the inbox faces: one conditional statement settles every overdue
      * {@code pending} row of this addressee. Scoped by addressee so a read never writes another
      * user's inbox, and only when a row actually moved is a lifecycle line emitted.
      */
@@ -898,12 +896,12 @@ public class UserQuestionService {
     }
 
     // ---------------------------------------------------------------------------------------
-    // G3-a C4: agent resume claim read mouth (internal service surface)
+    // agent resume claim read mouth (internal service surface)
     // ---------------------------------------------------------------------------------------
 
     /**
-     * G3-a C4: the newest waiting row of one run, as an envelope view for the Agent's
-     * resume claim (A2). Read-only, internal-service surface:
+     * The newest waiting row of one run, as an envelope view for the Agent's
+     * resume claim. Read-only, internal-service surface:
      *
      * <ul>
      *   <li>{@code pending} (unexpired) → the agent re-arms its local waiter;
@@ -916,9 +914,9 @@ public class UserQuestionService {
      * </ul>
      *
      * <p>Minimisation (spec/session/user-channel.md §5.2): the question prompt NEVER leaves
-     * CP on this mouth — the agent already holds it in its checkpoint input projection
-     * (G3-a §0-2). Only the answer crosses, and only inside the service trust domain
-     * (same rule as the respond callback).</p>
+     * CP on this mouth — the agent already holds it in its checkpoint input projection. Only the
+     * answer crosses, and only inside the service trust domain (same rule as the respond
+     * callback).</p>
      */
     @Transactional(readOnly = true)
     public Optional<AgentWaitingView> agentWaitingRow(String runId) {
@@ -946,7 +944,7 @@ public class UserQuestionService {
         return Optional.empty();
     }
 
-    /** G3-a C4 envelope: {@code answer} is non-null only in the {@code answered} state. */
+    /** Agent waiting envelope: {@code answer} is non-null only in the {@code answered} state. */
     public record AgentWaitingView(String questionId, String state, String answer, Instant expiresAt) {
     }
 }

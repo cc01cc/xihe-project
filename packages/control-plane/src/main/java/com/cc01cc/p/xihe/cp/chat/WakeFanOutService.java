@@ -21,13 +21,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * PLAN-0624 M4 (D24-10/15): the serial fan-out behind one wake round.
+ * The serial fan-out behind one wake round.
  *
- * <p>One single-thread executor per session guarantees the 0623 R4 order
- * ({@code session_participants.order_index}) without any locking. Continuation is driven by
+ * <p>One single-thread executor per session guarantees the
+ * {@code session_participants.order_index} order without any locking. Continuation is driven by
  * {@link ChatRunTerminalizedEvent} — the existing terminal choke point — so "wait for
- * recipient i before i+1" never sleeps a thread blindly; the bounded wait (D24: 超时 failed
- * 续行, Q3) is a config key, not a constant.</p>
+ * recipient i before i+1" never sleeps a thread blindly; the bounded wait (a timeout is a failed
+ * continuation) is a config key, not a constant.</p>
  *
  * <p>Runs on the caller's thread only until the first submission is queued; everything after
  * that lives on the session executor, so the user's POST /chat returns immediately.</p>
@@ -46,10 +46,10 @@ public class WakeFanOutService {
 
     private final WakeDispatchService wakeDispatchService;
     private final ConfigService configService;
-    /** PLAN-0630 M5b: cc observer notifications; {@code null} in the legacy 2-arg construction. */
+    /** Cc observer notifications; {@code null} in the 2-arg test construction. */
     private final EventStoreService eventStoreService;
     private final Map<String, CompletableFuture<Void>> terminalAwaiters = new ConcurrentHashMap<>();
-    /** PLAN-0648 task-34: shared dispatch pool (replaces the per-session single thread). */
+    /** Shared dispatch pool (replaces the per-session single thread). */
     private static final java.util.concurrent.ExecutorService WAKE_POOL =
             java.util.concurrent.Executors.newFixedThreadPool(4, runnable -> {
                 Thread thread = new Thread(runnable, "wake-fanout");
@@ -73,20 +73,20 @@ public class WakeFanOutService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ChatRunStatusReadService chatRunStatus;
 
-    /** PLAN-0660 T5.5: user-channel hint target and the participant lookup it needs (both optional). */
+    /** User-channel hint target and the participant lookup it needs (both optional). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cc01cc.p.xihe.cp.event.UserChannelPort userChannel;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRepository;
 
-    /** Legacy test seam (WakeFanOutServiceTest builds with dispatch + config only). */
+    /** Test seam (WakeFanOutServiceTest builds with dispatch + config only). */
     public WakeFanOutService(WakeDispatchService wakeDispatchService, ConfigService configService) {
         this(wakeDispatchService, configService, null);
     }
 
     /**
-     * PLAN-0660 T5.3: the cc notify no longer touches a cursor — unread is derived from
+     * The cc notify no longer touches a cursor — unread is derived from
      * {@code wake_dispatch ∧ outcome=notify ∧ sequence > last_read_event_seq}
      * (`spec/session/user-channel.md` §3). The 4-arg shape drops its cursor repository with it.
      */
@@ -122,10 +122,10 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0630 M5b (D30-14): the composer's optional {@code cc} observer list rides the same
+     * The composer's optional {@code cc} observer list rides the same
      * wake round. Semantics = 旁听名单: an observer gets the durable notify signal
      * ({@code wake_dispatch} outcome {@code notify}) — which advances the participant's
-     * <b>derived</b> unread count (V112 dropped the {@code mention_count} column; the count is
+     * <b>derived</b> unread count (there is no {@code mention_count} column; the count is
      * re-derived from these events past the read pointer), the same signal a human mention
      * produces — but <b>never a Run</b>; an agent observer still answers when actually
      * {@code @}-mentioned (WHEN_MENTIONED equivalent), which the mention fan-out above already
@@ -138,7 +138,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0665 M1: a TO request owns its targets. When the same participant is both {@code @}-mentioned
+     * A TO request owns its targets. When the same participant is both {@code @}-mentioned
      * and TO-selected, the TO path must be the only one that creates a run — otherwise one message
      * would produce two runs for one participant and {@code runIds[] + failedTargets[]} would no
      * longer add up to the requested target count. The mention round therefore skips TO targets.
@@ -146,7 +146,7 @@ public class WakeFanOutService {
     public WakeHandoff fanOut(UUID sessionId, String workspaceId, String userId, String rootRunId,
                               String content, List<MentionParser.RosterEntry> roster,
                               List<UUID> ccParticipantIds, Set<UUID> skipParticipantIds) {
-        // PLAN-0648 task-33: every branch of this method reports what it did. The suppression path
+        // Every branch of this method reports what it did. The suppression path
         // promises a hand-off ("I do not answer" must never mean "nobody answers"), so a round that
         // silently finds nothing is a lost message — it used to be unobservable, which is exactly how
         // the old default-responder rounds of session e1d08857 lost their wake with no trace at all.
@@ -181,7 +181,7 @@ public class WakeFanOutService {
                     content == null ? 0 : content.length());
             return WakeHandoff.skipped("no_recipients");
         }
-        // PLAN-0648 task-34: rounds are independent messages, so a slow round must never starve the
+        // Rounds are independent messages, so a slow round must never starve the
         // next one. The per-session single-thread executor used to serialize *rounds* (and then
         // blocked inside the round on a terminal wait), which is exactly how three hand-offs ended
         // with one drain. Ordering stays inside the round (runSerial fires recipients in order).
@@ -203,7 +203,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * task-60: is this non-dispatch outcome a <b>suppression</b> (nothing went wrong — the target was
+     * Is this non-dispatch outcome a <b>suppression</b> (nothing went wrong — the target was
      * deliberately not woken) rather than a failure?
      *
      * <p>The {@code (outcome, detail)} pair is required, not belt-and-braces: both labels are mixed.
@@ -212,7 +212,7 @@ public class WakeFanOutService {
      * not "lift the policy and retry"). {@code judged_no} is produced by four things and only one of
      * them is a decision — an unanswered judge, a malformed verdict and a judge call that threw all
      * land there too, and those are failures. Bucketing on {@code outcome} alone would launder real
-     * failures into "nothing to see here", the mirror image of the bug task-53 fixed.</p>
+     * failures into "nothing to see here".</p>
      */
     private static boolean isSuppression(String outcome, String detail) {
         if ("skipped_muted".equals(outcome)) {
@@ -228,41 +228,40 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0665 M1 (D1 a'): the <b>single</b> entry for explicit TO targets. A one-element and an
+     * The <b>single</b> entry for explicit TO targets. A one-element and an
      * N-element selection both go through this method — the only difference is the target-set size,
      * so the single-TO and multi-TO paths cannot drift (Lead's hard requirement).
      *
      * <p>Unlike {@link #fanOut} (fire-and-forget, mention/cc round), the runs here are created
      * <b>synchronously in the caller's thread</b> and in selection order, because the caller has to
-     * answer {@code runIds[]} (Q1: {@code runId = runIds[0]}). Each target's audit rides the existing
+     * answer {@code runIds[]} (the first run is the response's {@code runId}). Each target's audit rides
      * {@code wake_dispatch} envelope with {@code triggerSource="to"}; {@code parent_run_id} stays
-     * NULL on purpose — it carries delegation-chain semantics (Q2), and fan-out targets are siblings
+     * NULL on purpose — it carries delegation-chain semantics, and fan-out targets are siblings
      * of one user submission, not delegates.</p>
      *
-     * <p><b>Never silent (2026-11-05 real-stack finding)</b>: a target that cannot be dispatched is
-     * returned in {@link TargetedWake#failedTargets()} and logged at ERROR, so the caller can report
-     * it in the 202 body. A DB constraint violation here used to be swallowed into a dropped log line
-     * while the response still looked complete — {@code runIds.size() + failedTargets.size() +
+     * <p><b>Never silent</b>: a target that cannot be dispatched is returned in
+     * {@link TargetedWake#failedTargets()} and logged at ERROR, so the caller can report it in the
+     * 202 body. A DB constraint violation must never be swallowed into a dropped log line while the
+     * response still looks complete — {@code runIds.size() + failedTargets.size() +
      * deferredTargets.size() + notifiedTargets.size() + suppressedTargets.size()} must always equal
-     * the requested target count (BL-283 split "queued" out of "failed"; task-53 split "notified" out
-     * of "failed"; task-60 split "suppressed" out of "failed" by the (outcome, detail) pair).</p>
+     * the requested target count, and the buckets are disjoint by construction.</p>
      */
     public TargetedWake targetedFanOut(UUID sessionId, String workspaceId, String userId,
                                        String rootRunId, String content,
                                        List<UUID> targetParticipantIds) {
         // Human-initiated TO: the targets are SIBLINGS of one user submission, so the wake edge
-        // stays NULL and the Run is classified user-triggered (Q2 above).
+        // stays NULL and the Run is classified user-triggered.
         return targetedWake(sessionId, workspaceId, userId, rootRunId, content, targetParticipantIds,
                 "wake:to:" + rootRunId, "user", "to", null);
     }
 
     /**
-     * task-40 §3 (D-1884 / D-1885): the SAME fan-out entered by an AGENT during its own run.
+     * The SAME fan-out entered by an AGENT during its own run.
      *
      * <p>Only the coordinates differ, which is why this is one dispatch loop and not two:
      * {@code wakeRoundId} is namespaced {@code wake:to:agent:} so a reader of the audit trail can
      * tell the agent round apart from a human round without touching the Run rows; the created Run
-     * is classified {@code chain} (Lead's Q1 — zero migration, the CHECK already allows it); and
+     * is classified {@code chain} (the CHECK already allows it); and
      * {@code parentRunId} is the CALLING run, which is what makes the durable hop edge real. That
      * last one is not decoration: {@code WakeDispatchService.refuseBrokenChain} dedupes by
      * (parentRunId, responderPrincipal) and applies the cycle/depth gates only when a parent is
@@ -294,15 +293,15 @@ public class WakeFanOutService {
         for (UUID participantId : targetParticipantIds) {
             WakeDispatchService.WakeFireResult result;
             try {
-                // Column value and audit label come from the entry, not from here (task-40 §3):
+                // Column value and audit label come from the entry, not from here:
                 // human TO ⇒ "user" + NULL parent (siblings of one submission); an agent handoff ⇒
                 // "chain" + the calling run (a real delegation edge, and the only shape where
                 // refuseBrokenChain's duplicate-hop gate applies). chat_runs.trigger_source CHECK
-                // allows both values already, which is why Q1 needed zero migration.
+                // allows both values.
                 result = wakeDispatchService.fire(participantId, runTriggerSource, auditLabel,
                         wakeRoundId, sessionId, parentRunId, content);
             } catch (RuntimeException failure) {
-                // Q3 (task-34 invariant): one target's failure never aborts the fan-out round, but it
+                // One target's failure never aborts the fan-out round, but it
                 // is never silent either — the caller reports it as failedTargets[].
                 failedTargets.add(new TargetedFailure(participantId.toString(),
                         failure.getClass().getSimpleName()));
@@ -315,11 +314,11 @@ public class WakeFanOutService {
                 runIds.add(result.runId());
                 observeTerminalAsync(result.runId().toString(), waitSeconds());
             } else {
-                // BL-283 (Lead ruling 2026-11-05): deferred is QUEUED, not failed. The target has a
+                // Deferred is QUEUED, not failed. The target has a
                 // follow-up item waiting for a slot, so it belongs in deferredTargets[] — counting it
                 // as a failure made "concurrency full" indistinguishable from a real dispatch error.
                 String reason = result.outcome() == null ? "not_dispatched" : result.outcome();
-                // task-2232: a delegation hop refused because this parent run already woke the same
+                // A delegation hop refused because this parent run already woke the same
                 // responder has NOT failed and was NOT muted. The platform already acted on this
                 // target; treating it as a failure made the model say "WorkerA did not start" while
                 // WorkerA's run existed. Keep the read-only bucket visibly separate from refusal
@@ -336,7 +335,7 @@ public class WakeFanOutService {
                                     + "targetParticipantId={} round={} runIds={}", sessionId,
                             participantId, wakeRoundId, runIds);
                 } else if (isSuppression(reason, result.detail())) {
-                    // task-60: nothing went wrong — the target was deliberately not woken. It keeps
+                    // Nothing went wrong — the target was deliberately not woken. It keeps
                     // its own bucket and an INFO line (ERROR here was a fake alarm), and the detail
                     // token says which suppression it was (config state / judge decision / policy).
                     suppressedTargets.add(new TargetedFailure(participantId.toString(), reason,
@@ -345,7 +344,7 @@ public class WakeFanOutService {
                                     + "targetParticipantId={} round={} outcome={} detail={} runIds={}",
                             sessionId, participantId, wakeRoundId, reason, result.detail(), runIds);
                 } else if ("notify".equals(reason)) {
-                    // task-53 (D-1438 precondition): a HUMAN target is delivered as a notification and
+                    // A HUMAN target is delivered as a notification and
                     // WakeDispatchService has already written the durable wake_dispatch row with
                     // outcome=notify, so filing it under failedTargets[] with an ERROR was a projection
                     // bug — the notice IS the delivery. Classification is by OUTCOME, not by principal
@@ -378,7 +377,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * What one explicit TO fan-out did: the created run ids, in selection order (Q1 {@code runIds[]}),
+     * What one explicit TO fan-out did: the created run ids, in selection order ({@code runIds[]}),
      * and the targets that did not get a run — split into the bucket that names what actually happened
      * (runtime failure / queued / notified / suppressed / already targeted — pre-validation failures
      * reject the whole request instead).
@@ -401,10 +400,9 @@ public class WakeFanOutService {
         /**
          * Total targets accounted for: every requested target is exactly one of "dispatched (run)",
          * "queued (deferred)", "notified (human target)", "suppressed (deliberately not woken)" or
-         * "failed", plus task-2232's "already targeted" (the platform already delivered this message
-         * to that member). BL-283 made deferred a first-class outcome, task-53 did the same for
-         * notified (D-1438 precondition), task-60 for suppressed and task-2232 for already-targeted,
-         * so the conservation invariant is
+         * "failed", plus "already targeted" (the platform already delivered this message to that
+         * member). Deferred, notified, suppressed and already-targeted are first-class outcomes, so
+         * the conservation invariant is
          * {@code runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets
          * + alreadyTargeted == targets}.
          */
@@ -416,9 +414,9 @@ public class WakeFanOutService {
 
     /**
      * One TO target that did not get a run: {@code reason} is the outcome/exception simple name.
-     * The name says "failure" for historical reasons only — the same shape carries the deferred and
-     * notified buckets (task-53), because the wire shape is identical ({@code participantId, reason})
-     * and a rename would have bought six diff churns without a single behaviour change.
+     * The name says "failure" although the same shape carries the deferred and notified buckets:
+     * the wire shape is identical ({@code participantId, reason}), so a rename would buy diff churn
+     * without a behaviour change.
      */
     public record TargetedFailure(String participantId, String reason, String detail) {
 
@@ -495,7 +493,7 @@ public class WakeFanOutService {
         for (String token : unresolvedTokens) {
             logger.info("[LIFECYCLE] service=cp event=wake_mention_unresolved sessionId={} "
                     + "token={} round={}", sessionId, token, wakeRoundId);
-            // task-66② (D-1884-B): the log line used to be the ONLY trace of a human's mistyped @.
+            // The log line used to be the ONLY trace of a human's mistyped @.
             auditUnresolvedTargetName(sessionId, workspaceId, userId, wakeRoundId, "mention");
         }
         int started = 0;
@@ -504,12 +502,12 @@ public class WakeFanOutService {
         for (MentionParser.RosterEntry recipient : recipients) {
             WakeDispatchService.WakeFireResult result;
             try {
-                // PLAN-0648 task-31 (P0): the woken agent needs the message that woke it.
+                // The woken agent needs the message that woke it.
                 result = wakeDispatchService.fire(recipient.participantId(), "mention",
                         wakeRoundId, sessionId, null, triggeringContent);
             } catch (RuntimeException failure) {
-                // Q3: one recipient's failure never aborts the round — but it is never silent either:
-                // every hand-off must end as started / deferred / dropped (task-34 invariant).
+                // One recipient's failure never aborts the round — but it is never silent either:
+                // every hand-off must end as started / deferred / dropped.
                 dropped++;
                 logger.error("[LIFECYCLE] service=cp event=wake_handoff_dropped sessionId={} "
                         + "participantId={} round={} reason={}", sessionId, recipient.participantId(),
@@ -518,7 +516,7 @@ public class WakeFanOutService {
             }
             if (result.dispatched() && result.runId() != null) {
                 started++;
-                // PLAN-0648 task-34: dispatching and waiting are different jobs. `runSerial` fires
+                // Dispatching and waiting are different jobs. `runSerial` fires
                 // the next recipient immediately; the terminal observation runs on its own thread and
                 // only produces log lines. Blocking here (600 s default, completion source that never
                 // fired) is what starved every later round of the session.
@@ -540,7 +538,7 @@ public class WakeFanOutService {
             try {
                 notifyObserver(sessionId, workspaceId, userId, wakeRoundId, observer);
             } catch (RuntimeException failure) {
-                // Q3: a failed notification never aborts the round either. Same frozen event name as
+                // A failed notification never aborts the round either. Same frozen event name as
                 // every other cc outcome; the failure is the `failed` outcome, not a new event.
                 logger.error("[LIFECYCLE] service=cp event=wake_dispatch triggerSource=cc "
                                 + "outcome=failed sessionId={} participantId={} round={} failureType={}",
@@ -551,14 +549,14 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0630 M5b: the cc notify — durable {@code wake_dispatch} outcome {@code notify}
+     * The cc notify — durable {@code wake_dispatch} outcome {@code notify}
      * (fields mirror {@code WakeDispatchService}'s audit envelope: wakeRoundId, participantId,
      * triggerSource, outcome). No Run is created and nothing speaks as the observer.
      *
-     * <p>PLAN-0660 T5.3: the cursor advance is gone on purpose — the "@N" unread badge is a
+     * <p>The cursor advance is deliberately absent — the "@N" unread badge is a
      * derived value (`spec/session/user-channel.md` §3), so this path only records the notify.</p>
      *
-     * <p>PLAN-0660 T5.5: after the durable row, push the minimal hint
+     * <p>After the durable row, push the minimal hint
      * `{sessionId, participantId}` to the observer's own user channel (§4). Both collaborators are
      * optional — without them this method behaves exactly as before; a push failure is logged with an
      * incrementable event name and never retried on the dispatch path.</p>
@@ -569,13 +567,13 @@ public class WakeFanOutService {
     }
 
     /**
-     * task-40 §3 (D-1885): the CC half of an agent-initiated handoff — 告知不指派.
+     * The CC half of an agent-initiated handoff — 告知不指派.
      *
      * <p>Same durable notify the human composer cc round produces (one
      * {@code wake_dispatch} row with {@code triggerSource="cc", outcome="notify"}), reached WITHOUT
      * going through {@link #fanOut}: the handoff line is prose the caller wrote on purpose, and
      * re-parsing it for mentions would let the text itself decide who gets a Run — the second
-     * dispatch mechanism Q1/N3 exists to prevent. Membership and enablement are gated here against
+     * dispatch mechanism the hand-off must not create. Membership and enablement are gated here against
      * the roster row, so the caller cannot bypass them either. Both drop reasons reuse the
      * vocabulary {@code resolveCcObservers} already logs ({@code not_in_roster} / {@code disabled}),
      * and a missing roster collaborator (unit wiring) reuses the existing
@@ -621,13 +619,13 @@ public class WakeFanOutService {
     }
 
     /**
-     * task-66② (D-1884-B) / task-40 §3 第二批: an unresolved target NAME leaves the same durable
+     * An unresolved target NAME leaves the same durable
      * reading on every face that accepts names — the human composer (triggerSource="mention") and
      * the agent hand-off face (triggerSource="to"). Two callers, ONE row shape: a second shape would
      * let the same mistake look different depending on who made it.
 
-     * <p>Originally written for a mistyped `@name` from a HUMAN sender, which leaves the same durable reading
-     * the agent path leaves ({@code WakeChainService.auditUnresolvedMention}, task-63) — same event
+     * <p>The case is a mistyped `@name` from a HUMAN sender, which leaves the same durable reading
+     * the agent path leaves ({@code WakeChainService.auditUnresolvedMention}) — same event
      * name {@code wake_dispatch}, same {@code outcome=refused} / {@code reason=mention_unresolved},
      * same empty {@code participantId} because an unresolved token names nobody, and one row per
      * token. Nothing here invents a vocabulary.
@@ -674,8 +672,8 @@ public class WakeFanOutService {
     }
 
     /**
-     * T5.5 seam: resolve the observer's principal (the roster entry carries no principal id) and push
-     * the hint. No-op when the user channel or the participant lookup is absent.
+     * Resolve the observer's principal (the roster entry carries no principal id) and push the
+     * hint. No-op when the user channel or the participant lookup is absent.
      */
     private void pushObserverHint(UUID sessionId, UUID participantId) {
         if (userChannel == null || participantRepository == null) {
@@ -697,7 +695,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0648 task-34: the run may already be terminal when we start waiting (a fast answer, or the
+     * The run may already be terminal when we start waiting (a fast answer, or the
      * terminal event published before this registration). Reading the row first turns that race into
      * a no-op instead of a full timeout — the timeout itself is only observability now, never the
      * ordering mechanism.
@@ -720,7 +718,7 @@ public class WakeFanOutService {
                 || status.equals("partial") || status.equals("ambiguous") || status.equals("cancelled"));
     }
 
-    /** Last finished round's counters: enqueued == started + deferred + dropped (task-34 invariant). */
+    /** Last finished round's counters: enqueued == started + deferred + dropped. */
     record WakeRoundStats(String roundId, int enqueued, int recipients, int started, int deferred,
                           int dropped, int unresolved, int ccObservers) {
         boolean balanced() {
@@ -736,7 +734,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0648 task-34: observation only. A single observer thread per process drains these waits,
+     * Observation only. A single observer thread per process drains these waits,
      * so a slow run can never occupy a fan-out thread; each wait logs its own outcome, including the
      * structured timeout line, so "did the woken run ever finish" is answerable from logs alone.
      */
@@ -791,7 +789,7 @@ public class WakeFanOutService {
     }
 
     /**
-     * PLAN-0648 task-34: one shared pool for every round. Rounds are independent (each carries its
+     * One shared pool for every round. Rounds are independent (each carries its
      * own message), so they must not queue behind each other; ordering inside a round is kept by the
      * sequential loop in runSerial. Bounded so a wedged round cannot spawn threads without limit,
      * and daemon so shutdown never waits on an in-flight wake.

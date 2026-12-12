@@ -16,13 +16,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Internal service-Bearer surface for an agent-initiated TO (task-40 §3, D-1884 / D-1885).
+ * Internal service-Bearer surface for an agent-initiated TO.
  *
  * <p>Wire: POST /internal/v1/chat/runs/{runId}/to with Idempotency-Key, body
  * {content, toParticipantIds[], ccParticipantIds[]}. The actor is the RUN in the path: session,
  * workspace, owner and responder principal are all read off the chat_runs row, and the body carries
- * no actor field — an agent that names another participant still speaks as itself, which is why Q2
- * needed no new capability atom.</p>
+ * no actor field — an agent that names another participant still speaks as itself, so the face
+ * needs no new capability atom.</p>
  *
  * <p>Response is the audience accounting, not a bare accepted flag: {@code to} carries the five
  * buckets the human composer already promises (runIds / deferredTargets / notifiedTargets /
@@ -50,7 +50,7 @@ public class ChatRunHandoffInternalController {
     /**
      * The body carries no actor: runId in the path is the actor (see class javadoc).
      *
-     * <p>task-40 §3 第二批：{@code toDisplayNames} / {@code ccDisplayNames} 与 id 形式并存。模型只会
+     * <p>{@code toDisplayNames} / {@code ccDisplayNames} 与 id 形式并存。模型只会
      * 读名字、不会读 UUID，所以「按显示名点名」是这条内部面的主用法；解析在 CP 内按
      * {@code MentionParser} 的既有语义做（精确、忽略大小写），未解析的名字复用 reason 词
      * {@code mention_unresolved}，不新增 problem code。</p>

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * PLAN-0464 T1.5: the only writer of {@code approval_history}.
+ * Sole writer of {@code approval_history}.
  *
  * <p>Runs inside the caller's transaction so a history row commits or rolls back
  * with the {@code approval_requests} transition it describes. Every caller has

@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
 import org.springframework.http.HttpStatus;
 
 /**
- * PLAN-0615 (BL-179 A1/A2): the session-creation request mapping shared by
+ * The session-creation request mapping shared by
  * {@link SessionController} and {@link WorkspaceSessionController}.
  *
  * <p>It used to live on {@code SessionController}, which made the path-addressed controller depend on
@@ -24,7 +24,7 @@ public final class SessionRequests {
                                        String contextTemplateId, Integer contextTemplateVersion,
                                        String workingRootId) {}
 
-    /** PLAN-0608: shared request mapping for both creation surfaces. */
+    /** Shared request mapping for both creation surfaces. */
     public static SessionCreationService.Params paramsFrom(CreateSessionRequest request) {
         if (request == null) {
             return new SessionCreationService.Params(null, null, null, null, null, null, null);

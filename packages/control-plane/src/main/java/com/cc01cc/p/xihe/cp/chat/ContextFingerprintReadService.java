@@ -11,20 +11,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0666 M1a/M1b: pure read-side projection of a stored context fingerprint plus the two-run
- * diff (design D4/D5). No repository, no HTTP, no clock — the controller wiring (M1b) is a thin
- * adapter over these two methods.
+ * Pure read-side projection of a stored context fingerprint plus the two-run diff. No repository,
+ * no HTTP, no clock — the controller wiring is a thin adapter over these two methods.
  *
  * <p>Why an envelope instead of returning the stored document directly: a missing column has to
- * stay explicit. Legacy rows (written before PLAN-0666) have {@code NULL} and no amount of
- * back-filling can reconstruct them, so the read side reports
- * {@code available=false + reason="pre_plan"}; a run that never dispatched reports
+ * stay explicit. A {@code NULL} column cannot be reconstructed after the fact, so the read side
+ * reports {@code available=false + reason="pre_plan"}; a run that never dispatched reports
  * {@code reason="not_dispatched"}.
  *
- * <p><b>Two-level model (Lead 2026-11-05, spec §可观测性; assertion):</b> a <b>stored</b> document
+ * <p><b>Two-level model:</b> a <b>stored</b> document
  * is exactly one of {@code ok/disabled/error} — {@code not_dispatched} is never stored. Absence is
  * carried only by this envelope ({@code available=false + reason}), and <b>"no document" must never
- * be mapped to {@code disabled} or {@code error}</b>: a legacy run is neither switched off nor
+ * be mapped to {@code disabled} or {@code error}</b>: such a run is neither switched off nor
  * broken. If someone later wants "submitted but not dispatched" to be a stored state, that needs
  * its own decision — do not add a fifth status silently.
  */

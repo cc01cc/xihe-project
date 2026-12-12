@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 /**
- * task-2279: the application-level seam for the spawn/join resume handoff.
+ * The application-level seam for the spawn/join resume handoff.
  *
  * <p>{@code ChatRunDispatchDrainService} must not depend on the web controller
  * ({@code CpArchitectureRules.APPLICATION_TO_CONTROLLER}), so it holds this narrow

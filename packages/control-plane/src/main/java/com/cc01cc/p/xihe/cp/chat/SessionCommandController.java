@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0635 M3 (D35-02 ruling A): the {@code /} command registry, decided on the server.
+ * The {@code /} command registry, decided on the server.
  *
  * <p>{@code GET /api/v1/sessions/{sessionId}/commands} returns the commands this session can use
  * <b>now</b>. The browser renders exactly this list (plus its own local-only commands {@code /clear}
@@ -23,8 +23,8 @@ import java.util.UUID;
  * server marked unavailable — it shows it greyed with the reason.
  *
  * <p>Compaction is deliberately not re-implemented: {@code /compact} reuses the existing
- * {@code POST /api/v1/sessions/{sessionId}/compact} (PLAN-294 decision #15). The registry only
- * mirrors that endpoint's preconditions (D35-10). The {@code /export} artifact lives in
+ * {@code POST /api/v1/sessions/{sessionId}/compact}. The registry only mirrors that endpoint's
+ * preconditions. The {@code /export} artifact lives in
  * {@link SessionExportController} so the registry and the export stay independently reviewable.
  */
 @RestController
@@ -52,8 +52,8 @@ public class SessionCommandController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "sessionId must be a UUID");
         }
         try {
-            // BL-299: command availability is a session read face — owner or invited enabled
-            // HUMAN participant (SessionReadAccess, BL-298). Managers stay excluded; this
+            // Command availability is a session read face — owner or invited enabled
+            // HUMAN participant (SessionReadAccess). Managers stay excluded; this
             // controller has no write route, so no write face is widened here.
             sessionService.requireReadable(sessionId, userId, workspaceId);
         } catch (CpApiException e) {

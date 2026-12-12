@@ -7,23 +7,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0635 M3: render a session as Markdown for the {@code /export} command.
+ * Render a session as Markdown for the {@code /export} command.
  *
- * <p>Why CP-side: the M1 stub sent a fixed English prompt to the model — i.e. it asked the LLM to
- * pretend to export, produced no artifact and burned a run. Export is a read of data we already
- * own, so it is generated here from the existing message read surface and never touches the Agent
- * or a provider.
+ * <p>Why CP-side: export is a read of data CP already owns, so it is generated here from the
+ * existing message read surface and never touches the Agent or a provider.
  *
  * <p>Bounded by design: a session can be huge, so the renderer takes an already windowed view and
  * additionally caps the number of messages, each message's content, and the total document. Every
  * cap is disclosed in the document header (a silently truncated export is worse than none).
  *
- * <p>PLAN-0670 M2c/B: the renderer now consumes an {@link Iterator} instead of a materialised
- * {@code List}, so the export controller can stream the conversation through the read surface
- * (JDBC cursor, fetch size 200) without holding the session in heap. The document body is still
- * capped at {@link #MAX_DOCUMENT_CHARS}, which bounds the renderer's own footprint to ~4 MB even
- * for the worst allowed session. The output is **byte-for-byte identical** to the pre-streaming
- * implementation for every input (see {@code SessionExportServiceTest}'s differential golden test).
+ * <p>The renderer consumes an {@link Iterator} instead of a materialised {@code List}, so the
+ * controller can stream the conversation through the read surface (JDBC cursor, fetch size 200)
+ * without holding the session in heap. The document body is capped at
+ * {@link #MAX_DOCUMENT_CHARS}, which bounds the renderer's own footprint even for the worst allowed
+ * session. The output is byte-for-byte identical for every input (see
+ * {@code SessionExportServiceTest}'s differential golden test).
  */
 @Service
 public class SessionExportService {
@@ -31,12 +29,12 @@ public class SessionExportService {
     /**
      * Hard ceiling on exported messages (the read surface returns the visible branch path).
      *
-     * <p>BL-295: this constant is the **only** expression of the export cap. Export is a bounded
-     * artifact: the renderer stops after this many visible messages and discloses the cut in the
-     * document header ({@code messagesTruncated}), always answering 200. The former session-wide
-     * {@code 413 EXPORT_TOO_LARGE} precheck was removed — it counted all session rows (every
-     * branch/visibility) and refused a small branch of a large session; streaming decoupled memory
-     * from session size, so there is no numeric refusal to make. Do not duplicate the number.
+     * <p>This constant is the **only** expression of the export cap. Export is a bounded artifact:
+     * the renderer stops after this many visible messages and discloses the cut in the document
+     * header ({@code messagesTruncated}), always answering 200. A session-wide precheck would count
+     * all session rows (every branch/visibility) and refuse a small branch of a large session;
+     * streaming keeps memory decoupled from session size, so there is no numeric refusal to make.
+     * Do not duplicate the number.
      */
     static final int MAX_MESSAGES = 2_000;
     /** Per-message content ceiling in characters (long tool results / pastes). */

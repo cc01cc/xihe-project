@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import java.time.Instant;
 
 /**
- * PLAN-0660 V13 follow-up: durable background expiry for {@code user_questions}.
+ * Durable background expiry for {@code user_questions}.
  *
  * <p>The read faces still settle overdue rows lazily, so a missed scheduler tick never leaves an
  * answerable card visible. This sweeper exists so rows nobody reads are also durably settled and

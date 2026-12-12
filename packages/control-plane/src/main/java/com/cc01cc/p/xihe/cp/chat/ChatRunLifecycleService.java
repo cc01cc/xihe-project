@@ -33,7 +33,7 @@ public class ChatRunLifecycleService {
     }
 
     /**
-     * PLAN-0492 T2.2: {@code budgetDimension} carries the exhausted run-budget
+     * {@code budgetDimension} carries the exhausted run-budget
      * dimension into the terminal write (history payload + error detail);
      * all other callers pass {@code null} through the 9-arg overload.
      */
@@ -46,7 +46,7 @@ public class ChatRunLifecycleService {
     }
 
     /**
-     * PLAN-0670 M2c / BL-293: {@code contextTruncation} is the Agent's inbound truncation marker,
+     * {@code contextTruncation} is the Agent's inbound truncation marker,
      * parsed from the same terminal {@code done} payload CP relays to the UI; it is persisted into
      * {@code chat_runs.context_truncation} by the terminal owner. Non-relay terminal paths pass null.
      */

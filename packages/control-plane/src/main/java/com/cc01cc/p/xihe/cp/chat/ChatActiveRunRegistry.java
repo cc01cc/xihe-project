@@ -8,9 +8,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Session→Run active-run registry shared by ChatController and the
- * recovery / reconciliation / session adapters (PLAN-0470 Session/Chat S1).
+ * recovery, reconciliation and session adapters.
  *
- * <p>PLAN-0645 (D45-02): one Session may drive several in-flight Runs, so the
+ * <p>One Session may drive several in-flight Runs, so the
  * registry keeps a <b>set</b> of run ids per Session instead of a single slot.
  * Two consequences are deliberate:</p>
  * <ul>
@@ -28,14 +28,14 @@ public class ChatActiveRunRegistry {
 
     private final Map<String, Set<String>> activeRuns = new ConcurrentHashMap<>();
     /**
-     * task-131: runs this process has <b>parked</b> for transport recovery. They stay in
+     * Runs this process has <b>parked</b> for transport recovery. They stay in
      * {@link #activeRuns} on purpose — a queued run is still in flight for the Session (compaction
      * must stay deferred, reconciliation must not call it stale) — but nobody is driving them, so
      * the recovery drain is allowed to take them back. Keeping the distinction here, instead of
      * releasing the claim, is what stops the drain from treating "I registered it" as "someone is
      * running it".
      *
-     * <p>task-134 A2: the <b>instant</b> of the handoff is kept too, because "parked" is only
+     * <p>The <b>instant</b> of the handoff is kept too, because "parked" is only
      * legitimate while the queue can still deliver it: once a run has been parked longer than the
      * queue's own TTL, reconciliation must take it over instead of skipping it forever.</p>
      */
@@ -71,7 +71,7 @@ public class ChatActiveRunRegistry {
     }
 
     /**
-     * task-131/task-134 A2: parks a run this process already claimed ("handed off" for transport
+     * Parks a run this process already claimed ("handed off" for transport
      * recovery) at an explicit instant.
      *
      * <p>There is deliberately no "now" overload: the caller passes the instant, so production and
@@ -89,7 +89,7 @@ public class ChatActiveRunRegistry {
     }
 
     /**
-     * task-131: takes a handed-off run back from the recovery drain.
+     * Takes a handed-off run back from the recovery drain.
      *
      * @return {@code true} when this run was parked by this process (the drain may dispatch it, and
      *         it is ACTIVE again), or when nothing is registered for it at all (defensive: the
@@ -106,7 +106,7 @@ public class ChatActiveRunRegistry {
         return claim(sessionId, runId);
     }
 
-    /** task-131: is this run parked for transport recovery rather than being driven? */
+    /** Is this run parked for transport recovery rather than being driven? */
     boolean isHandedOff(String runId) {
         if (runId == null) {
             return false;
@@ -120,7 +120,7 @@ public class ChatActiveRunRegistry {
     }
 
     /**
-     * task-134 A2: was this run parked <b>before</b> {@code cutoff}? Reconciliation uses it to tell
+     * Was this run parked <b>before</b> {@code cutoff}? Reconciliation uses it to tell
      * "still waiting for the agent, the queue may yet deliver it" from "the queue's TTL has passed,
      * nobody is going to deliver it".
      */
@@ -152,7 +152,7 @@ public class ChatActiveRunRegistry {
         return handedOffRuns.computeIfAbsent(sessionId, ignored -> new ConcurrentHashMap<>());
     }
 
-    /** PLAN-0645: "this Session has at least one run in flight in this process". */
+    /** "This Session has at least one run in flight in this process". */
     boolean hasActive(String sessionId) {
         Set<String> runIds = activeRuns.get(sessionId);
         return runIds != null && !runIds.isEmpty();
@@ -164,7 +164,7 @@ public class ChatActiveRunRegistry {
         return runIds == null ? Set.of() : Set.copyOf(runIds);
     }
 
-    /** PLAN-0317 T2.7：该 run 是否正由本进程处理（周期对账的防误伤保护）。 */
+    /** 该 run 是否正由本进程处理（周期对账的防误伤保护）。 */
     boolean isRunActiveLocally(String runId) {
         if (runId == null) {
             return false;
@@ -178,7 +178,7 @@ public class ChatActiveRunRegistry {
     }
 
     /**
-     * PLAN-0645 D45-06: local-only serialization token for work that is not a
+     * Local-only serialization token for work that is not a
      * Run (the Follow-up queue admission for one Session). Kept apart from the
      * run sets on purpose: the queue has its own single-active-child rule and
      * must not compete with unrelated Runs for a Session-wide slot.

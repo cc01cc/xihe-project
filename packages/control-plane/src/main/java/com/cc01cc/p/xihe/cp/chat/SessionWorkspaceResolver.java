@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 /**
- * PLAN-0608 C′: the single resolver for "which workspace owns this session
- * creation". Two explicit input surfaces exist (spec §I5):
+ * The single resolver for "which workspace owns this session
+ * creation". Two explicit input surfaces exist:
  *
  * <ul>
  *   <li><b>path</b> — {@code POST /api/v1/workspaces/{wsId}/sessions}</li>
@@ -10,15 +10,14 @@ package com.cc01cc.p.xihe.cp.chat;
  *       {@code TenantContextInterceptor})</li>
  * </ul>
  *
- * <p>Both surfaces feed <b>one</b> result (I1: the resolver output is unique).
+ * <p>Both surfaces feed <b>one</b> result: the resolver output is unique.
  * Giving both with different values is an explicit client-input conflict, not a
  * second ownership source: it is rejected with 400
  * {@code WORKSPACE_CONTEXT_CONFLICT} instead of silently picking one.
  *
- * <p>When neither surface is present the legacy fallback policy applies
- * (B-narrow, decision #3): more than one active member workspace is ambiguous
- * and fails with 409 {@code WORKSPACE_CONTEXT_REQUIRED}; exactly one workspace
- * (or zero) keeps the pre-existing behaviour (fallback / 401 downstream).
+ * <p>When neither surface is present the fallback policy applies: more than one active member
+ * workspace is ambiguous and fails with 409 {@code WORKSPACE_CONTEXT_REQUIRED}; exactly one
+ * workspace (or zero) keeps the existing behaviour (fallback / 401 downstream).
  *
  * <p>Pure and side-effect free so the three-source and conflict matrix is
  * unit-testable without a Spring context.

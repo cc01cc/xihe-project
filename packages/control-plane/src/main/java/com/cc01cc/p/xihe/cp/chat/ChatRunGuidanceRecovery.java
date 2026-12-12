@@ -9,12 +9,11 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0528 one-shot startup sweep: guidance left pending on already-terminal
- * runs (CP crash window between run settlement and the same-transaction
- * expire — e.g. rows created before this PLAN deployed) converges to
- * terminal_expired. Runs after the Follow-up recovery listener.
+ * One-shot startup sweep: guidance left pending on already-terminal
+ * runs (a CP crash between run settlement and the same-transaction expire)
+ * converges to terminal_expired. Runs after the Follow-up recovery listener.
  *
- * <p>PLAN-0543: the listener itself is non-transactional and fail-open. The
+ * <p>The listener itself is non-transactional and fail-open. The
  * transaction belongs to {@link ChatRunGuidanceService#recoverPendingOnTerminalRuns()};
  * a failed sweep only warns, because startup must never be blocked by recovery.
  */

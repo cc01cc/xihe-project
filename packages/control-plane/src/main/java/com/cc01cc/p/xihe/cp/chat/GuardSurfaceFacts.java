@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1912: turns the three assembled surfaces of one run into guard facts.
+ * Turns the three assembled surfaces of one run into guard facts.
  *
  * <p>The chat pipeline publishes {@link SurfacesAssembled} at the one point where every layer
  * exists (after the outbound payload is complete, before the first provider POST). This listener

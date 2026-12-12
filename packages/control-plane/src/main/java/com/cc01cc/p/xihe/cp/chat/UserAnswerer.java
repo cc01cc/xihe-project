@@ -4,7 +4,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0328 M1 (spec §12): the human answerer. The UI submits the real decision through the
+ * The human answerer. The UI submits the real decision through the
  * existing decision API, so the chain only ever sees {@code DEFER} — this answerer can never
  * auto-allow or auto-deny a request.
  *

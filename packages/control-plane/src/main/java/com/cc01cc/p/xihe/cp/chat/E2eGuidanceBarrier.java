@@ -17,10 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * PLAN-0536: E2E-only Guidance barrier. Frozen contract:
- * {@code plans/archive/PLAN-0536-xh-guidance-race-error-e2e/spec/e2e-guidance-barrier.md}.
- *
- * <p>The barrier exists only to make one ordering deterministic: a browser
+ * E2E-only Guidance barrier. Contract: a browser
  * Guidance POST has reached CP, the Run is cancelled through the real endpoint,
  * and only then the POST continues into the unchanged production validation and
  * returns the frozen {@code 409 GUIDANCE_RUN_NOT_ACTIVE}.

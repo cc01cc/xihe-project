@@ -7,16 +7,17 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * PLAN-0328 M1 (spec §3 ⑦/⑧, §12, decisions #18/#22): the pluggable answerer chain for one
+ * The pluggable answerer chain for one
  * {@code ask} verdict.
  *
- * <p>Answerers are consulted in order ({@code user} → {@code auto_review}, spec §3):
+ * <p>Contract: {@code spec/security/approval.md}. Answerers are consulted in order
+ * ({@code user} → {@code auto_review}):
  * {@code DEFER} and {@code UNAVAILABLE} fall through to the next answerer, and the first
  * {@code ALLOW}/{@code DENY} wins. An answerer that throws or returns nothing is treated as
  * {@code UNAVAILABLE} with a safe lifecycle log — an answerer failure can never become an
  * allow. When no answerer can answer (all-UNAVAILABLE, or an empty chain) the chain reports
  * {@link #ANSWERER_NONE}: the caller owns the fail-closed reject so that a pending row nobody
- * can answer is never persisted (spec §3 ⑧ "无可用回答者 → deny").</p>
+ * can answer is never persisted ("no available answerer ⇒ deny").</p>
  */
 @Component
 public class AnswererChain {

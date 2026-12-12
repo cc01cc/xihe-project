@@ -42,17 +42,16 @@ import java.util.UUID;
 /**
  * The only CP owner that commits a ChatRun terminal state.
  *
- * <p>PLAN-0464: the ChatRun row is the single root. This service no longer
- * writes only the ChatRun terminal transition, its
+ * <p>The ChatRun row is the single root: the terminal transition, its
  * {@code chat_run_history} row, the spawn waiting-link settlement, the Inbox
- * notice and (when the relay supplied it) the {@code llm.usage} ContextEvent,
- * all in one transaction.</p>
+ * notice and (when the relay supplied it) the {@code llm.usage} ContextEvent all
+ * commit in one transaction.</p>
  */
 @Service
 public class ChatRunTerminalService {
     private static final Logger logger = LoggerFactory.getLogger(ChatRunTerminalService.class);
     private static final String TERMINAL_APPLICATION_NAME_PREFIX = "xihe-terminal-";
-    /** PLAN-0492: payload-only serializer for the safe terminal history facts. */
+    /** Payload-only serializer for the safe terminal history facts. */
     private static final ObjectMapper SHARED_OBJECT_MAPPER = new ObjectMapper();
 
     /** Who owned the terminal write; also selects the history event type. */
@@ -97,13 +96,13 @@ public class ChatRunTerminalService {
             /** Relay in-memory usage payload (cost-enriched) or {@code null}. */
             Object usagePayload,
             /**
-             * PLAN-0492: exhausted run-budget dimension (turns/elapsed_seconds/tokens)
+             * Exhausted run-budget dimension (turns/elapsed_seconds/tokens)
              * when the run converged via {@code RUN_BUDGET_EXHAUSTED}; recorded in the
              * durable history payload, {@code null} for every other terminal path.
              */
             String budgetDimension,
             /**
-             * PLAN-0670 M2c / BL-293: the Agent's inbound truncation marker, parsed from the same
+             * The Agent's inbound truncation marker, parsed from the same
              * {@code done} payload that is relayed to the UI; persisted verbatim into
              * {@code chat_runs.context_truncation}. {@code null} = nothing was dropped (never {}).
              */
@@ -159,10 +158,9 @@ public class ChatRunTerminalService {
     private final SessionRepository sessions;
     private final ApprovalService approvalService;
     /**
-     * PLAN-0660 T5.11: a terminal run must never leave a question waiting. Wired here (not in T5.9)
-     * because questions only start existing with this batch's relay. Same ordering rule as
-     * {@link ApprovalService}'s terminal expiry: the settle runs inside the winner's terminal
-     * transaction, so a rolled-back termination rolls the settle back too.
+     * A terminal run must never leave a question waiting. The settle runs inside the winner's
+     * terminal transaction — the same ordering rule as {@link ApprovalService}'s terminal expiry —
+     * so a rolled-back termination rolls the settle back too.
      */
     private final UserQuestionService userQuestionService;
     private final ChatRunHistoryWriter historyWriter;
@@ -180,7 +178,7 @@ public class ChatRunTerminalService {
     private final org.springframework.context.ApplicationEventPublisher eventPublisher; private final com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
 
     /**
-     * task-2279: optional so the large historical constructor surface in tests stays valid.
+     * Optional so the large historical constructor surface in tests stays valid.
      * Production always supplies it; without it the terminal write is unchanged.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -206,7 +204,7 @@ public class ChatRunTerminalService {
             ChatRunTransportService transportAttempts,
             com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor,
             TriggerEventPublisher triggerEvents,
-            // PLAN-0648 task-34: the terminal choke point also signals run termination to the wake
+            // The terminal choke point also signals run termination to the wake
             // fan-out (`ChatRunTerminalizedEvent`); until now nothing published it, so every awaiter
             // sat until its timeout and starved later rounds on the per-session executor.
             @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -290,7 +288,7 @@ public class ChatRunTerminalService {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
         entityManager.refresh(run); agentRunTokens.revokeForRun(runId);
-        // task-2279: the child summary/error/state belongs to the SAME terminal transaction as
+        // The child summary/error/state belongs to the SAME terminal transaction as
         // the ChatRun transition. A lost after-commit event can no longer erase a child result.
         if (childJoins != null) {
             childJoins.settleTerminal(runId.toString(), run.getAssistantMessageId(),
@@ -298,24 +296,24 @@ public class ChatRunTerminalService {
         }
         publishChatRunTerminal(run, session, terminalAt);
 
-        // PLAN-0670 M2c / BL-293: persist the inbound truncation marker that CP already relayed to
-        // the UI. It is the SAME parsed done payload, not a re-read/re-derivation (BL-293 hardening);
+        // Persist the inbound truncation marker that CP already relayed to
+        // the UI. It is the SAME parsed done payload, not a re-read/re-derivation;
         // `run` is managed here, so the dirty field is flushed with the terminal transaction. NULL
         // stays NULL when the run did not truncate — never write an empty object or all-zero stats.
         run.setContextTruncation(request.contextTruncation());
 
-        // PLAN-0622 D28: the chat admission path borrows governor slots on the request thread; the
+        // The chat admission path borrows governor slots on the request thread; the
         // terminal owner that wins this write releases them, whichever path produced the terminal
         // state (stream end, cancellation, reconciliation, restart recovery).
         releaseGovernorSlotsOnCommit(request.runId());
 
         approvalService.expirePendingForTerminalRun(runId.toString(), request.status());
-        // PLAN-0660 T5.11: the question counterpart — same transaction, same terminal winner. A run
+        // The question counterpart — same transaction, same terminal winner. A run
         // that ends (or is cancelled) must not leave a question that can never be answered; the
         // settle itself is pending-only and idempotent, so a replay changes nothing.
         userQuestionService.cancelPendingForTerminalRun(runId, request.status());
 
-        // task-101 (B): the budget-charged amount rides in the SAME usage envelope as the
+        // The budget-charged amount rides in the SAME usage envelope as the
         // real counts. `run` is managed here, so the dirty field flushes with the terminal
         // transaction. Absent key => leave NULL (unknown), never 0.
         run.setBudgetConsumed(budgetConsumedFrom(request.usagePayload()));
@@ -325,7 +323,7 @@ public class ChatRunTerminalService {
         writeUsageEvent(run, request.usagePayload());
         if (parentLink != null && !parentLink.missing()) {
             settleWaitingLink(run);
-            // PLAN-0407 T2.6b: Inbox business key is the last lock/write of this
+            // Inbox business key is the last lock/write of this
             // transaction (design #45); an Inbox failure rolls back ChatRun
             // terminal status, terminal_at, waiting link and history.
             upsertChildTerminalInbox(parentLink.sessionId(), sessionId, runId, inboxState(request));
@@ -337,11 +335,11 @@ public class ChatRunTerminalService {
         }
 
         followUpQueueService.settleTerminal(sessionId.toString(), runId.toString(), request.status());
-        // PLAN-0528: guidance pending → terminal_expired inside the same terminal
+        // Guidance pending → terminal_expired inside the same terminal
         // transaction (spec §2 invariant), mirroring the Follow-up settle.
         chatRunGuidanceService.settleTerminal(runId);
         requestCheckpointAfterCommit(runId.toString());
-        // PLAN-0464 T1.2 (review round-1 #1): the run-scope Job收口 trigger is
+        // The run-scope Job收口 trigger is
         // now owned by the Chat terminal path. Both are best-effort after commit (Runtime is remote).
         requestRunScopeClosureAfterCommit(runId.toString());
         settleStrandedInvocationsAfterCommit(runId.toString(), request);
@@ -351,7 +349,7 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0648 task-34: the run-terminated signal every waiter listens for. Publishing here (the
+     * The run-terminated signal every waiter listens for. Publishing here (the
      * single terminal choke point) is what makes "wait for the woken run" terminate at all; a
      * consumer that missed the event (registered late) still reconciles from the row state.
      */
@@ -385,7 +383,7 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * D-1980 / task-1710: the durable {@code chat.run.terminal} fact shares the terminal CAS
+     * The durable {@code chat.run.terminal} fact shares the terminal CAS
      * transaction, so a crash after commit leaves a recoverable event and a failed insert rolls the
      * status back. The in-process {@link ChatRunTerminalizedEvent} remains a separate observer hint.
      */
@@ -453,19 +451,18 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0464 T2.1: the waiting link is read from the child run row itself.
-     * Lock order (task-85): parent Session → child Session → parent Run → child Run — every
-     * Session row before every chat_runs row, tree-wide. The child Session lock used to be taken
-     * by {@link #terminalize} *after* this method had already locked the parent Run; the wake path
-     * (WakeDispatchService, which locks the parent Run and then the child Session row through the
-     * event-sequence lock) inverted that order and the spawn path deadlocked with SQLSTATE 40P01.
+     * The waiting link is read from the child run row itself.
+     * Lock order: parent Session → child Session → parent Run → child Run — every
+     * Session row before every chat_runs row, tree-wide. Inverting it deadlocks with SQLSTATE 40P01:
+     * the wake path (WakeDispatchService locks the parent Run, then the child Session row through
+     * the event-sequence lock) and this path would otherwise take the same rows in opposite order.
      *
      * <p>A non-terminal spawn child MUST carry the link: {@code
      * createSpawnFromParent} writes it in the same transaction as the run, so a
      * missing link is an invariant breach (the terminal transaction rolls back
      * rather than silently skipping the parent settle and the derived Inbox
-     * notice). The link is never backfilled (design 风险画像), which is why this
-     * is enforced as a hard invariant instead of a legacy fallback read.</p>
+     * notice). The link is never backfilled, which is why this is enforced as a hard invariant
+     * rather than a fallback read.</p>
      */
     private ParentLink lockParentLink(Session childSessionLocator, UUID childRunId) {
         if (!Session.KIND_SPAWN.equals(childSessionLocator.getKind())) {
@@ -498,7 +495,7 @@ public class ChatRunTerminalService {
             throw terminalInvariant("Spawn child is missing its waiting link", childRunId);
         }
 
-        // task-2130: a reused child opens a new run in the SAME Session, so its creation
+        // A reused child opens a new run in the SAME Session, so its creation
         // provenance keeps naming the round that created the Session while this run's waiting
         // link names the round that spawned it. The waiting link is the join edge for this run;
         // requiring it to equal spawned_from_run_id made every second round unterminalizable.
@@ -514,7 +511,7 @@ public class ChatRunTerminalService {
         }
         entityManager.refresh(parentSession);
 
-        // task-85 (lock order): every Session row is locked BEFORE any chat_runs row, tree-wide.
+        // Every Session row is locked BEFORE any chat_runs row, tree-wide.
         // The child Session lock used to be taken by terminalize() only *after* this method had
         // already locked the parent Run, and the wake path (WakeDispatchService) asks for the child
         // Session row after taking the parent Run — two opposite orders on the same pair of rows,
@@ -553,7 +550,7 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0492 T2.2: the durable history payload carries the exhausted budget
+     * The durable history payload carries the exhausted budget
      * dimension (safe machine-readable value only); every other terminal path
      * keeps {@code null} so the payload contract stays unchanged.
      */
@@ -567,7 +564,7 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0464 T1.4: the terminal transition writes the {@code llm.usage}
+     * The terminal transition writes the {@code llm.usage}
      * ContextEvent from the relay's in-memory usage payload — the same input the
      * retired {@code llm_usage} extension used. No usage data (recovery /
      * CP_RESTARTED / cancel without a relay) writes no event.
@@ -612,10 +609,10 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0463 handoff gap 2: gate-created invocations whose relay was lost stay
-     * {@code active}; the terminal transition is their reconciliation point.
+     * Gate-created invocations whose relay was lost stay {@code active}; the terminal transition is
+     * their reconciliation point.
      *
-     * <p>PLAN-0510（2026-10-16 用户裁定 甲）：Run 中止于 {@code ambiguous}（如
+     * <p>Run 中止于 {@code ambiguous}（如
      * {@code CP_RESTARTED}）时，搁置副作用的"是否发生"未知，必须收敛为
      * {@link McpInvocation#STATUS_UNKNOWN} 而非 {@code failed}——把"未知"记成"失败"会
      * 破坏 fail-closed 设计赖以区分的语义（spec 矩阵要求 transport-unknown 为 ambiguous）。</p>
@@ -648,11 +645,11 @@ public class ChatRunTerminalService {
     }
 
     /**
-     * PLAN-0622 D28: release the governor slots a chat admission borrowed for this run.
+     * Release the governor slots a chat admission borrowed for this run.
      *
      * <p>Registered after commit so a rolled-back transition never frees a slot that is still in
      * use. {@code releaseRun} is idempotent, so a cancellation callback racing the stream terminal
-     * cannot drive the outstanding count negative (R3).</p>
+     * cannot drive the outstanding count negative.</p>
      */
     private void releaseGovernorSlotsOnCommit(String runId) {
         try {
@@ -668,7 +665,7 @@ public class ChatRunTerminalService {
         }
     }
 
-    /** PLAN-0407 T2.6b: one notice per (parent Session, child_terminal, child run), same transaction. */
+    /** One notice per (parent Session, child_terminal, child run), same transaction. */
     private void upsertChildTerminalInbox(UUID parentSessionId, UUID childSessionId, UUID childRunId,
                                           String state) {
         String payload = "{\"sessionId\":\"" + childSessionId + "\",\"runId\":\"" + childRunId
@@ -709,7 +706,7 @@ public class ChatRunTerminalService {
                     // The parent page owns the derived-state view; the payload identifies the child run.
                     boolean delivered = sseEmitters.send(parentSessionId.toString(),
                             EventKeys.DERIVED_STATE_CHANGED.key(), payload);
-                    // task-21：把「发出→收到→处理」三段对得上的发送日志（与 spawn hint 那条对齐）。
+                    // 把「发出→收到→处理」三段对得上的发送日志（与 spawn hint 那条对齐）。
                     logger.info("[LIFECYCLE] service=cp event=derived_state_terminal_hint parentSessionId={} "
                                     + "childRunId={} delivered={}", parentSessionId, childRunId, delivered);
                 } catch (RuntimeException error) {

@@ -15,13 +15,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0666 M1a: deterministic per-layer context fingerprint.
+ * Deterministic per-layer context fingerprint.
  *
  * <p>Only a <b>pure function</b> lives here: no Spring, no repository, no clock. The dispatch path
- * (M1b) supplies the layer payloads and persists the returned document into
+ * supplies the layer payloads and persists the returned document into
  * {@code chat_runs.context_fingerprint}.
  *
- * <p>Determinism is the whole contract (design D6, the head acceptance item): the same input must
+ * <p>Determinism is the whole contract: the same input must
  * produce the same bytes in any JVM, in any order the caller happened to build its maps in. That is
  * why this class <b>does not delegate serialization to a configured {@code ObjectMapper}</b> — key
  * order, number formatting and escaping all become explicit rules below:
@@ -39,7 +39,7 @@ import java.util.Map;
  *
  * <p>Layers are a fixed, ordered set. Every layer is present in the output: one that the caller
  * cannot see yet is emitted as {@code {"unavailable": "<reason>"}} instead of being omitted — a
- * silently missing layer would read as "unchanged" in a diff (design §2.1/D5; PLAN-0666 D1).
+ * silently missing layer would read as "unchanged" in a diff.
  */
 public final class ContextFingerprintCalculator {
 
@@ -54,9 +54,9 @@ public final class ContextFingerprintCalculator {
     public static final String UNAVAILABLE_NOT_PROVIDED = "not_provided";
 
     /**
-     * Stored-document states, a closed set (design D5, Lead 2026-11-05): a reader must be able to
+     * Stored-document states, a closed set: a reader must be able to
      * tell "workspace switched it off" from "collection failed" from "the run never dispatched".
-     * The absence of a stored document (legacy rows) is a <b>read-side</b> reason, never a fifth
+     * The absence of a stored document is a <b>read-side</b> reason, never a fifth
      * status — see {@link ContextFingerprintReadService}.
      */
     public static final String STATUS_OK = "ok";
@@ -73,7 +73,7 @@ public final class ContextFingerprintCalculator {
     /** Read-side reason: the run never reached dispatch, so no document was ever written. */
     public static final String REASON_NOT_DISPATCHED = "not_dispatched";
 
-    /** Read-side reason: the row predates PLAN-0666 (or its write failed); indistinguishable by design. */
+    /** Read-side reason: the row carries no fingerprint and never will; indistinguishable from a failed write. */
     public static final String REASON_PRE_PLAN = "pre_plan";
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
@@ -153,7 +153,7 @@ public final class ContextFingerprintCalculator {
     /**
      * Synthetic document for "the run never reached dispatch".
      *
-     * <p><b>Two-level model (Lead 2026-11-05, spec §可观测性):</b> only {@code ok/disabled/error} are
+     * <p><b>Two-level model:</b> only {@code ok/disabled/error} are
      * <b>stored</b>; {@code not_dispatched} never is. Absence is carried by the read-side envelope
      * ({@code available=false + reason ∈ {pre_plan, not_dispatched}}). This method therefore exists
      * only so a read-side adapter <i>could</i> materialize the state for a client that prefers a

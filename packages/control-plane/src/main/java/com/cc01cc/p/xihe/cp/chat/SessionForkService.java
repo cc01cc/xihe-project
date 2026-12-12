@@ -206,7 +206,7 @@ public class SessionForkService {
     }
 
     /**
-     * task-1880: materialise a spawn {@code contextMode=fork} child. The spawn row is already
+     * Materialise a spawn {@code contextMode=fork} child. The spawn row is already
      * created as a normal {@code kind=spawn} session, so this method deliberately does not create a
      * second Session or a {@code session_fork_requests} row. It copies the visible message prefix
      * (and attachments) into the child root branch and writes the same {@code session.forked}
@@ -308,15 +308,15 @@ public class SessionForkService {
         if (source.isArchived() || !userId.equals(source.getUserId()) || !workspaceId.equals(source.getWorkspaceId())) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
         }
-        // PLAN-0409 design #22: the durable delete intent is set under this same row
+        // The durable delete intent is set under this same row
         // lock before any deletion side effect, so a claim landing after DELETE's
         // precheck is rejected here instead of racing the final delete transaction.
         if (source.getDeleteRequestedAt() != null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                     "Session is being deleted");
         }
-        // PLAN-0689 A6 (R4 / design §3-B): the fork needs the source conversation's default responder —
-        // its default-TO participant — not the Session column (A7 drops it). Resolved with the existing
+        // The fork needs the source conversation's default responder —
+        // its default-TO participant — not the Session column (which no longer holds a responder).
         // responder query; an empty default TO keeps the same fail-closed 409 below.
         UUID sourcePrimaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(source.getId(), null);
         if (sourcePrimaryPrincipalId == null) {
@@ -454,11 +454,11 @@ public class SessionForkService {
                     sourceMessage.getContent());
             childMessage.setRunId(sourceMessage.getRunId());
             childMessage.setBranchId(childRootBranchId);
-            // PLAN-0572 D1=A: the tool-call snapshot travels with its message.
+            // The tool-call snapshot travels with its message.
             childMessage.setToolCalls(sourceMessage.getToolCalls());
-            // PLAN-0761 (BL-555): reasoning travels with the message too.
+            // Reasoning travels with the message too.
             childMessage.setReasoning(sourceMessage.getReasoning());
-            // PLAN-0669 D4: attribution is deliberately not copied.
+            // Attribution is deliberately not copied.
             childMessage = messages.saveAndFlush(childMessage);
             childMessage.setAttachments(copyAttachments(sourceMessage, childMessage, claim,
                     sourceFilesByMessage.getOrDefault(sourceMessage.getId(), List.of())));

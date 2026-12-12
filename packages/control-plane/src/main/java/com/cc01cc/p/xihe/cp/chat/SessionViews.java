@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0615 (BL-179 A1/A2): the Session → wire view mapping shared by {@link SessionController}
+ * The Session → wire view mapping shared by {@link SessionController}
  * and {@link WorkspaceSessionController}.
  *
  * <p>Same reasoning as {@link SessionRequests}: a mapping is not a controller duty, and the
@@ -20,7 +20,7 @@ public final class SessionViews {
     }
 
     /**
-     * task-2197: {@code agentPrincipalId} is the first enabled Agent in the Session default TO set,
+     * {@code agentPrincipalId} is the first enabled Agent in the Session default TO set,
      * passed in by the caller from {@code SessionParticipantRepository}. The view never reads the
      * dropped {@code sessions.agent_principal_id} column. An empty default TO leaves the field null
      * (display class: never an exception, never a fallback to the column).
@@ -30,7 +30,7 @@ public final class SessionViews {
     }
 
     /**
-     * task-2088: the Session read carries both the explicit override and the current effective
+     * The Session read carries both the explicit override and the current effective
      * root. The effective value is supplied by the caller from one bounded lookup; it is never a
      * frozen Run value.
      */
@@ -40,7 +40,7 @@ public final class SessionViews {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId());
         view.put("workspaceId", session.getWorkspaceId());
-        // task-2197: the human owner is derived from sessions.user_id, never a participant row.
+        // The human owner is derived from sessions.user_id, never a participant row.
         // The UI needs it to decide who may edit Session settings (e.g. the model binding).
         view.put("ownerUserId", session.getUserId());
         view.put("workingRootId", session.getWorkingRootId());
@@ -63,7 +63,7 @@ public final class SessionViews {
         view.put("contextTemplateVersion", session.getContextTemplateVersion());
         view.put("isolation", session.getIsolationMode() == null
                 ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
-        // PLAN-0668 M2: detail symmetry with SessionSummary — list and detail both carry the
+        // Detail symmetry with SessionSummary — list and detail both carry the
         // delegation lineage now that the wire contract declares it on Session as well.
         view.put("kind", session.getKind());
         view.put("spawnedFromSessionId", session.getSpawnedFromSessionId());

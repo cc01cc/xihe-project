@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0679 T2.2 + task-103 (D-1869①): per-(run, provider step) persistence of the Agent's
+ * Per-(run, provider step) persistence of the Agent's
  * six-layer provider-request record, including the verbatim wire bytes.
  *
  * <p><b>One row per dispatched step.</b> The Agent emits one {@code provider_request_fingerprint}

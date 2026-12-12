@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * task-1912 requirement 5: <b>apply must never confer new authority</b>.
+ * <b>Apply must never confer new authority</b>.
  *
  * <p>The three guard surfaces are all "widen or narrow" surfaces, and the only direction a guard may
  * ever move is <b>narrow</b>. This class is the single decision of what "narrow" means per surface:

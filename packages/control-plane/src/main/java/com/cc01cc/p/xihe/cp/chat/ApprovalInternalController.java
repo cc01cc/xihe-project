@@ -13,11 +13,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * G3-a C4-approval (task-188 D-1834): internal service-Bearer read mouth for the Agent's
- * approval resume claim. Frozen shape mirrors the user-question mouth: {@code {runId, items[]}}
- * with zero or one item of {@code {requestId, state, expiresAt?}} — omitted-never-null keys.
+ * Internal service-Bearer read mouth for the Agent's approval resume claim. Frozen shape mirrors
+ * the user-question mouth: {@code {runId, items[]}} with zero or one item of
+ * {@code {requestId, state, expiresAt?}} — omitted-never-null keys.
  *
- * <p>Deliberate C5/D-1820 non-symmetry: this mouth reads the waiting fact and NEVER consumes
+ * <p>Deliberately not symmetric with the decide face: this mouth reads the waiting fact and NEVER consumes
  * it — reading an approved/rejected row leaves the row (and {@code grant_consumed_at}) untouched.
  * Only an overdue pending row is lazily settled to expired (in the DB), same as the
  * user-question mouth.</p>

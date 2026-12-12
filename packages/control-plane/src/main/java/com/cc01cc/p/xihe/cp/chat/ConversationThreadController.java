@@ -20,12 +20,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0646 MVP (D-671): minimal conversation-thread face.
+ * Minimal conversation-thread face ({@code spec/session/conversation-thread.md}).
  *
  * <p>Routes: {@code POST /api/v1/conversation-threads} (create), {@code GET .../{id}} (read),
  * {@code POST .../{id}/sessions} (attach one session). The Session creation path itself is deliberately
  * untouched: {@code SessionCreateRequest} carries no thread, and existing sessions stay valid with
- * {@code conversation_thread_id = NULL} (V1/V6).</p>
+ * {@code conversation_thread_id = NULL}).</p>
  */
 @RestController
 @RequestMapping("/api/v1/conversation-threads")

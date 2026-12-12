@@ -12,7 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * task-21 / F1：spawn **创建** 时的 refresh hint 发送端。
+ * Spawn **创建** 时的 refresh hint 发送端。
  *
  * <p>为什么需要它：终态那条 hint（ChatRunTerminalService#publishDerivedStateAfterCommit）只覆盖
  * 「子 run 结束」，而 anchor 在 spawn 那一刻就该出现在父会话时间线上。没有这条 hint，父页面只能
@@ -53,8 +53,8 @@ public class DerivedStateHintPublisher {
     }
 
     /**
-     * 事务内注册 afterCommit，事务外立即发送。抽成通用形态是为了终态那条将来也能走同一路径
-     * （本次不改它，避免把 task-21 的面扩到终态服务的既有测试）。
+     * 事务内注册 afterCommit，事务外立即发送。抽成通用形态是为了让终态路径复用同一实现，
+     * 不必再写第二份。
      */
     void sendAfterCommit(String parentSessionId, String event, String childRunId,
                          Map<String, String> payload) {
@@ -74,7 +74,7 @@ public class DerivedStateHintPublisher {
                       Map<String, String> payload) {
         try {
             boolean delivered = sseEmitters.send(parentSessionId, "derived_state_changed", payload);
-            // 「发出→收到→处理」三段可对账的发送日志（task-21 验收要求，与终态那条同格式）。
+            // 「发出→收到→处理」三段可对账的发送日志（与终态那条同格式）。
             logger.info("[LIFECYCLE] service=cp event={} parentSessionId={} childRunId={} delivered={}",
                     event, parentSessionId, childRunId, delivered);
         } catch (RuntimeException error) {

@@ -17,17 +17,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0536: control surface for {@link E2eGuidanceBarrier}.
+ * Control surface for {@link E2eGuidanceBarrier}.
  *
- * <p>Registered only under the {@code e2e} profile, so the routes do not exist
- * for {@code dev} or {@code prod}. Sitting under {@code /internal/v1/**} means
+ * <p>Registered only under the {@code e2e} profile, so the routes do not exist outside it.
+ * Sitting under {@code /internal/v1/**} means
  * {@code SecurityConfig} already restricts every call to the
  * {@code cap:internal_service} capability, which only the runner-issued service token can
  * obtain — a normal user JWT is rejected by the security chain before reaching
  * this class.
- *
- * <p>Frozen contract:
- * {@code plans/archive/PLAN-0536-xh-guidance-race-error-e2e/spec/e2e-guidance-barrier.md}.
  */
 @RestController
 @Profile("e2e")

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Internal service-Bearer read face: the session roster as the AGENT sees it (task-40 §3 第二批).
+ * Internal service-Bearer read face: the session roster as the AGENT sees it.
  *
  * <p>Why this face exists: the hand-off face accepts display names, and the model may only use names
  * it actually read. Reading them here (run-scoped, actor = the run row) keeps name resolution in CP

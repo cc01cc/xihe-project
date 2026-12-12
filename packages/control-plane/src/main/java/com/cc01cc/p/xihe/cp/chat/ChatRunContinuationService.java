@@ -41,7 +41,7 @@ class ChatRunContinuationService {
     private final EntityManager entityManager;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
-    /** PLAN-0645 D45-01: the continuation child is one more in-flight run for the Session. */
+    /** The continuation child is one more in-flight run for the Session. */
     private final SessionRunConcurrencyGate runConcurrencyGate;
 
     ChatRunContinuationService(ChatRunRepository runs,
@@ -106,7 +106,7 @@ class ChatRunContinuationService {
             throw new CpApiException(HttpStatus.CONFLICT, "CONTINUATION_SOURCE_INELIGIBLE",
                     "Only a CP_RESTARTED ambiguous source Run can be continued");
         }
-        // PLAN-0645 D45-01: bounded concurrency replaces the single-flight check — the
+        // Bounded concurrency replaces the single-flight check — the
         // continuation child is one more in-flight run, so it only needs a free slot
         // (evaluated under the Session row lock taken above), not an idle Session.
         runConcurrencyGate.requireSlot(source.getSessionId());
@@ -138,26 +138,26 @@ class ChatRunContinuationService {
                 idempotencyKey, requestHash, source.getProvider(), source.getModel(), source.getToolMode(), "accepted");
         child.setOrigin(ChatRun.ORIGIN_USER_SUBMISSION);
         child.setBranchId(branchId);
-        // PLAN-0689 A3 (T1.3 / design §3-C): the continuation child inherits the identity of the
+        // The continuation child inherits the identity of the
         // Run it continues — that Run's own stamp — instead of re-deriving it from the Session.
         child.setAgentPrincipalId(source.getAgentPrincipalId());
         child.setContextTemplateSnapshot(source.getContextTemplateSnapshot());
-        // PLAN-0628 M2a (D28-39 ②): the child inherits the parent listing verbatim instead of
+        // The child inherits the parent listing verbatim instead of
         // re-resolving it — a binding added while the parent ran must NOT appear here, otherwise the
         // continuation would see a different capability set than the Run it continues. The marker
         // `snapshotSource=inherited` records that provenance.
         child.setSkillsSnapshot(
                 com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService.inherited(source.getSkillsSnapshot()));
-        // PLAN-0691 T1.6b (design S4 / D-62): a continuation child continues the Run it continues,
-        // so it inherits the parent's frozen plugin catalog verbatim (D28-39 ② analogue: a binding
-        // attached while the parent ran must not appear mid-continuation). Admission-time capture is
-        // for the roots; the derived paths that re-resolve a capability set re-derive it there.
+        // A continuation child continues the Run it continues,
+        // so it inherits the parent's frozen plugin catalog verbatim: a binding
+        // attached while the parent ran must not appear mid-continuation. Admission-time capture
+        // belongs to the roots; the derived paths that re-resolve a capability set re-derive it there.
         child.setPluginSnapshot(
                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.inherited(
                         source.getPluginSnapshot()));
         child.setProviderConnectionId(source.getProviderConnectionId());
         child.setConnectionRevision(source.getConnectionRevision());
-        // DEV-017 §4 (task-1521): the child continues the Run it continues, so all four frozen
+        // DEV-017 §4: the child continues the Run it continues, so all four frozen
         // facts are inherited verbatim — a configuration or binding change that landed while the
         // parent ran must not appear mid-chain.
         RunConfigFreeze.inherit(child, source);
@@ -183,7 +183,7 @@ class ChatRunContinuationService {
             Message userMessage = new Message(source.getSessionId(), MessageRole.USER, request.content());
             userMessage.setRunId(child.getId().toString());
             userMessage.setBranchId(branchId);
-            // PLAN-0669 D2: user turns carry no durable attribution in v1 (a TO target is an
+            // User turns carry no durable attribution in v1 (a TO target is an
             // audience identity, not the author) — NULL is the contract.
             messages.save(userMessage);
             child.setUserMessageId(userMessage.getId().toString());

@@ -11,18 +11,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0679 T2.3: pure read-side projection of a stored provider-request fingerprint plus the
- * two-run diff (design D5/D6, 4.4). No repository, no HTTP, no clock — the controller is a thin
- * adapter over these methods (same split as PLAN-0666 {@code ContextFingerprintReadService}).
+ * Pure read-side projection of a stored provider-request fingerprint plus the two-run diff. No
+ * repository, no HTTP, no clock — the controller is a thin adapter over these methods (same split
+ * as {@code ContextFingerprintReadService}).
  *
- * <p><b>Two-level model (design D5, 0666 D5 precedent):</b> a stored document is a six-layer
+ * <p><b>Two-level model:</b> a stored document is a six-layer
  * diagnostic or the Agent's fail-open error marker; "no row at all" is <b>never</b> stored and is
  * carried only by the envelope as {@code available=false, reason=not_captured}. It must not be
  * re-encoded as {@code disabled} or {@code error} — a run whose diagnostics were dropped is neither
  * switched off nor broken.</p>
  *
  * <p>A layer verdict is never silently downgraded: an unavailable side reports
- * {@code unavailable} + {@code side} + {@code reason}, never {@code unchanged} (design 4.4).</p>
+ * {@code unavailable} + {@code side} + {@code reason}, never {@code unchanged}.</p>
  */
 public final class ProviderRequestFingerprintReadService {
 
@@ -51,7 +51,7 @@ public final class ProviderRequestFingerprintReadService {
                        JsonNode document, Metadata metadata, List<Step> steps) {}
 
     /**
-     * One captured provider step (task-103): the request metadata of that step plus the attempt facts
+     * One captured provider step: the request metadata of that step plus the attempt facts
      * the Agent measured - tier, HTTP status, timings, finish reason, cache counters, parameter values
      * and the sha256/byte count of the verbatim bodies held in the record.
      *
@@ -80,7 +80,7 @@ public final class ProviderRequestFingerprintReadService {
         return captured(runId, sessionId, document, metadata, List.of());
     }
 
-    /** Envelope for a run with a stored row and its captured steps (task-103). */
+    /** Envelope for a run with a stored row and its captured steps. */
     public static View captured(String runId, String sessionId, JsonNode document, Metadata metadata,
                                 List<Step> steps) {
         requireText(runId, "runId");

@@ -24,28 +24,25 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * PLAN-0635 M3: the real {@code /export} — a Markdown artifact, not a prompt.
+ * The {@code /export} face — a Markdown artifact, not a prompt.
  *
- * <p>The M1 stub sent a fixed English sentence to the model ("Export chat history"): no artifact,
- * no data read, and a wasted run. Export is a read of data CP already owns, so the document is
- * generated here from the existing message read surface and never touches the Agent or a provider.
+ * <p>Export is a read of data CP already owns, so the document is generated here from the existing
+ * message read surface and never touches the Agent or a provider.
  *
- * <p>BL-295: export is a <b>bounded artifact</b>, not an error face. The renderer
- * ({@link SessionExportService#MAX_MESSAGES}) already cap the document and disclose the cut in the
- * header ({@code messagesTruncated}/{@code contentTruncated}); the old session-wide count precheck
- * that refused with {@code 413 EXPORT_TOO_LARGE} was removed because it counted ALL session rows
- * (every branch/visibility) and therefore refused legitimate exports of a small branch in a large
- * session. The streaming read ({@link SessionExportStreamRenderer}) keeps memory decoupled from the
- * session size, so no numeric refusal is needed: a 20k-message session with 50 visible messages
- * exports 50 messages, and a session with more than 2000 visible messages exports the newest 2000
- * with an explicit disclosure.
+ * <p>Export is a <b>bounded artifact</b>, not an error face. The renderer
+ * ({@link SessionExportService#MAX_MESSAGES}) caps the document and discloses the cut in the
+ * header ({@code messagesTruncated}/{@code contentTruncated}). A session-wide count precheck would
+ * count ALL session rows (every branch/visibility) and therefore refuse legitimate exports of a
+ * small branch in a large session, so no numeric refusal exists. The streaming read
+ * ({@link SessionExportStreamRenderer}) keeps memory decoupled from the session size: a 20k-message
+ * session with 50 visible messages exports 50 messages, and a session with more than 2000 visible
+ * messages exports the newest 2000 with an explicit disclosure.
  *
- * <p>PLAN-0670 M2c/B: the document is prepared inside a short read-only transaction by
+ * <p>The document is prepared inside a short read-only transaction by
  * {@link SessionExportStreamRenderer} (cursor-backed read; document capped at {@code 2M} chars) and
  * the response is written with {@link StreamingResponseBody} in fixed-size chunks, so the body is
  * never buffered by the servlet layer and a client that disconnects stops the write immediately.
- * Wire format is unchanged ({@code text/markdown; charset=UTF-8} + attachment disposition) and the
- * Markdown bytes are identical to the pre-streaming implementation.
+ * Wire format is {@code text/markdown; charset=UTF-8} plus the attachment disposition.
  *
  * <p>Why the headers are set on {@link HttpServletResponse} instead of a {@code ResponseEntity}:
  * Spring MVC only dispatches {@link StreamingResponseBody} when it is the declared return type
@@ -109,7 +106,7 @@ public class SessionExportController {
         } catch (CpApiException e) {
             throw e;
         }
-        // BL-295: bounded export, no numeric refusal. The renderer caps the document at
+        // Bounded export, no numeric refusal. The renderer caps the document at
         // MAX_MESSAGES and discloses the cut in the header; the old session-wide count precheck was
         // removed (it refused a 50-message branch of a 20k-message session). Streaming decouples
         // memory from session size, so this path is always 200 for an authorised session/branch.

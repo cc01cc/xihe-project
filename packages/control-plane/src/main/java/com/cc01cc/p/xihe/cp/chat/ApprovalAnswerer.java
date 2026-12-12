@@ -3,8 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
 
 /**
- * PLAN-0328 M1 (spec §3 ⑦ / §12, decisions #22/#34): one pluggable answerer on the approval
- * ask seam.
+ * One pluggable answerer on the approval ask seam ({@code spec/security/approval.md}).
  *
  * <p>An answerer only ever answers an already-evaluated {@code ask} verdict — it must not
  * participate in the layered policy evaluation that produced the ask, and it must not widen

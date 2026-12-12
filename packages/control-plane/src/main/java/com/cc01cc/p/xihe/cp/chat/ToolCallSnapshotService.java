@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * PLAN-0572 D1=A: builds the bounded tool-call snapshot persisted on an
+ * Builds the bounded tool-call snapshot persisted on an
  * assistant Message.
  *
  * <p>The source is the Run's own durable tool events. The durable payload is
@@ -44,7 +44,7 @@ public class ToolCallSnapshotService {
     private static final String APPROVAL_TOOL = "request_approval";
 
     /**
-     * PLAN-0649 M2 (T2.4, spec §1/§3 I3): the same refusal-code shape the durable sanitizer keeps.
+     * The same refusal-code shape the durable sanitizer keeps.
      * Re-checked here rather than trusted: the snapshot is a separate carrier, and every layer is
      * fail-closed on its own (a malformed value is dropped, never stored).
      */
@@ -270,7 +270,7 @@ public class ToolCallSnapshotService {
         };
     }
 
-    /** PLAN-0649 M2: shape-checked refusal metadata; anything else is "no refusal information". */
+    /** Shape-checked refusal metadata; anything else is "no refusal information". */
     private static String refusalCode(String raw) {
         return raw != null && REFUSAL_CODE_PATTERN.matcher(raw).matches() ? raw : null;
     }

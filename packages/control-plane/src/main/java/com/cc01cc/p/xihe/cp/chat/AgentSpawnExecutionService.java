@@ -30,7 +30,7 @@ public class AgentSpawnExecutionService {
         this.auditLogger = auditLogger;
     }
 
-    /** task-1889: optional so existing non-Spring fixtures keep their constructor signature. */
+    /** Optional so existing non-Spring fixtures keep their constructor signature. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setTargetDelegation(AgentTargetDelegationGate targetDelegation) {
         this.targetDelegation = targetDelegation;
@@ -81,7 +81,7 @@ public class AgentSpawnExecutionService {
             result = submissions.createSpawnFromParent(
                     invocation.parentRunId(), invocation.toolCallId(), authorization);
         } catch (DelegationRefusedException refused) {
-            // PLAN-0630 M1 (INV-7): the refusal is thrown inside createSpawnFromParent's transaction, so
+            // The refusal is thrown inside createSpawnFromParent's transaction, so
             // an audit row written there would roll back with it. This catch is the first point outside
             // that transaction — both spawn entries (the internal HTTP route and the CP-owned MCP tool)
             // pass through here, so this is the single place the refused attempt becomes durable.
@@ -91,7 +91,7 @@ public class AgentSpawnExecutionService {
                     refused.auditDetail());
             throw refused;
         } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
-            // Same INV-7 boundary: the authoritative target check runs inside the transaction,
+            // Same boundary: the authoritative target check runs inside the transaction,
             // so this is its single durable home outside that transaction.
             if (refused.auditDetail() != null) {
                 auditLogger.recordDurableChange(invocation.userId(), invocation.workspaceId(),

@@ -10,9 +10,9 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * task-161 / D-1786 面 B：排水。监听 {@link ChatRunTerminalizedEvent}（既有终态收口事件，
- * {@code ChatRunTerminalService} 提交后发布；先例消费者 {@code WakeFanOutService}）——
- * 一个 run 终态 ⇒ 会话可能腾出执行槽 ⇒ 按 FIFO 弹出队首并恢复，直到 {@code E ≥ cap} 或队列空。
+ * 排水：监听 {@link ChatRunTerminalizedEvent}（终态收口事件，{@code ChatRunTerminalService}
+ * 提交后发布，先例消费者 {@code WakeFanOutService}）——一个 run 终态 ⇒ 会话可能腾出执行槽 ⇒
+ * 按 FIFO 弹出队首并恢复，直到 {@code E ≥ cap} 或队列空。
  *
  * <p>恢复动作本身（respond + 状态转移 + lease）在各自的执行器里：
  * 问题答案 → {@link ChatRunDispatchQueueService#resumeQuestionNow}；
@@ -20,16 +20,16 @@ import java.time.Instant;
  * 本类只负责「何时弹、弹给谁」。</p>
  *
  * <p>事件在提交后发布，监听线程即提交线程：排水里的 DB 写各自短事务，不持有终态路径的锁。
- * 恢复抛错 ⇒ 回队首等下一次排水（G3-a：终态事件 <b>或</b> 一次有界定时重试 —— 重启窗口内
- * agent 尚未恢复时，下一个 terminal 事件可能永远不会来；定时重试保证 respond 有第二次机会，
- * 每次失败都会再排一次，直到 parked lease 到期由对账兜底清扫，不留永久楔死）。</p>
+ * 恢复抛错 ⇒ 回队首等下一次排水。终态事件与一次有界定时重试互为兜底：重启窗口内 agent
+ * 尚未恢复时，下一个 terminal 事件可能永远不会来。定时重试保证 respond 有第二次机会，
+ * 每次失败都会再排一次，直到 parked lease 到期由对账清扫，不留永久楔死。</p>
  */
 @Service
 public class ChatRunDispatchDrainService {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatRunDispatchDrainService.class);
 
-    /** G3-a C2/C3：resume 失败后的定时重试间隔（每次失败重排，有界由 lease 兜底）。 */
+    /** resume 失败后的定时重试间隔（每次失败重排，有界由 lease 兜底）。 */
     private static final Duration RESUME_RETRY_DELAY = Duration.ofSeconds(60);
 
     private final SessionRunConcurrencyGate gate;
@@ -73,7 +73,7 @@ public class ChatRunDispatchDrainService {
                                 + "runId={} failureType={} requeued=true",
                         sessionId, entry.runId(), resumeFailed.getClass().getSimpleName());
                 scheduleResumeRetry(sessionId);
-                // G3-a：队首失败即本轮收手（head-of-line）。继续弹只会让同一项被
+                // 队首失败即本轮收手（head-of-line）。继续弹只会让同一项被
                 // 立刻重试 —— respond 持续失败时是单轮死循环。失败的队首留在原地，
                 // 重放由上面的定时重试或下一个终态事件驱动。
                 return;
@@ -81,7 +81,7 @@ public class ChatRunDispatchDrainService {
         }
     }
 
-    /** G3-a：终态事件之外的有界重试来源。失败重排、异常不向外抛（对账 lease 是兜底）。 */
+    /** 终态事件之外的有界重试来源。失败重排、异常不向外抛（对账 lease 是兜底）。 */
     private void scheduleResumeRetry(String sessionId) {
         try {
             taskScheduler.schedule(() -> {

@@ -18,14 +18,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 /**
- * task-188 MVP⑤ S3: the steer channel — a Lead's mid-run 指挥插话 to a child Session.
+ * The steer channel — a Lead's mid-run 指挥插话 to a child Session.
  *
- * <p><b>Reuse, not a second queue</b> (D-1821 默认③): a steer becomes an ordinary V49 FIFO item on
+ * <p><b>Reuse, not a second queue</b>: a steer becomes an ordinary FIFO item on
  * the CHILD Session, tagged {@code source_kind='agent_steer'} + {@code from_session_id} = the
- * steering Session (V173). Admission, capacity, settlement, restart recovery and the wake-up event
+ * steering Session. Admission, capacity, settlement, restart recovery and the wake-up event
  * are therefore all the existing ones — this class adds exactly two things: the Lead/tenant
- * authorization gate, and the attribution stamp. There is no second write point to keep in sync
- * (task-128 §4's warning is precisely against building half of each in two places).</p>
+ * authorization gate, and the attribution stamp. There is no second write point to keep in sync:
+ * building half of each in two places is exactly what this avoids.</p>
  *
  * <p><b>Non-preemptive by construction</b>: an in-flight child run makes the head ineligible
  * (existing {@code anchor_not_terminal}), so the steer waits for the next boundary and is delivered
@@ -34,7 +34,7 @@ import java.util.UUID;
  *
  * <p><b>Lead判定 is a relationship, not a role</b>: the caller must be an ancestor of the child in
  * the same tree — {@code walkFromSession(caller)} ends at the SAME root as the child's, and the
- * caller sits strictly above it. No {@code isInstanceAdmin}-style special case (design §4.2).</p>
+ * caller sits strictly above it. No {@code isInstanceAdmin}-style special case.</p>
  */
 @Service
 public class SteerService {
@@ -103,7 +103,7 @@ public class SteerService {
     }
 
     /**
-     * Stamps the two V173 columns onto the row the queue just wrote. Same transaction, so the row is
+     * Stamps the two attribution columns onto the row the queue just wrote. Same transaction, so the row is
      * never observable as "queued without attribution" (the L0 negative case pins this). The row is
      * looked up by (session, idempotencyKey) — the queue's own uniqueness key — not by position.
      */
@@ -114,7 +114,7 @@ public class SteerService {
                         "steer row vanished between enqueue and attribution stamp"));
         row.setSourceKind(SessionFollowUpItem.SOURCE_AGENT_STEER);
         row.setFromSessionId(steeringSessionId);
-        // expectedRevision is ADVISORY (D-1830 / plan §1.2): persisted for the reader, never a gate
+        // expectedRevision is ADVISORY: persisted for the reader, never a gate
         // on the queue — the queue has no revision to compare, and inventing a queue-wide one would
         // be a new mechanism past the inflation gate.
         row.setExpectedRevision(expectedRevision);

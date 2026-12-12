@@ -68,18 +68,18 @@ public class ApprovalService {
     /** One decision may release/reject at most this many session peers (serial Agent HTTP bound). */
     private static final int MAX_PROPAGATION_PER_DECISION = 20;
     /**
-     * task-2185: bounded decision relay. The user's decision is already durable before any
+     * Bounded decision relay. The user's decision is already durable before any
      * Agent call; a transient Agent failure must not turn the row back into an actionable ask.
      */
     private static final int RESPOND_MAX_ATTEMPTS = 3;
     private static final long RESPOND_BACKOFF_BASE_MILLIS = 500L;
-    /** task-2185: identical run+tool+arguments decisions inside this window are not re-asked. */
+    /** Identical run+tool+arguments decisions inside this window are not re-asked. */
     private static final long GATE_DEDUPE_WINDOW_SECONDS = 30;
-    // PLAN-292 M1: canonical form must byte-match the Agent's
+    // Canonical form must byte-match the Agent's
     // json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).
     private static final String HASH_ALGORITHM = "SHA-256";
 
-    /** task-161：排水重放把 parked run 换回 running 时的 lease TTL（与 ChatSubmissionService 同口径）。 */
+    /** 排水重放把 parked run 换回 running 时的 lease TTL（与 ChatSubmissionService 同口径）。 */
     private static final java.time.Duration LEASE_TTL = java.time.Duration.ofMinutes(10);
 
     private final ChatApprovalRepository approvalRepository;
@@ -98,19 +98,19 @@ public class ApprovalService {
     private final WorkspaceRepository workspaceRepository;
     private final AnswererChain answererChain;
     private final TriggerEventPublisher triggerEvents;
-    /** PLAN-0676 T3（BL-333）：审批已决后向会话 SSE 广播，多标签页/多浏览器据此撤卡。 */
+    /** 审批已决后向会话 SSE 广播，多标签页/多浏览器据此撤卡。 */
     private final SseEmitterManager sseManager;
-    /** task-161 / D-1786 面 B：决定执行前的恢复槽申请；拿不到则整单决定入队。 */
+    /** 决定执行前的恢复槽申请；拿不到则整单决定入队。 */
     private final ChatRunDispatchQueueService dispatchQueueService;
-    /** task-161：排水重放时把 parked（queued）run 换回 running 需要换发 lease。 */
+    /** 排水重放时把 parked（queued）run 换回 running 需要换发 lease。 */
     private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity;
-    /** task-2283: read-side applicant label; the durable row keeps the applicant's principal id. */
+    /** Read-side applicant label; the durable row keeps the applicant's principal id. */
     private final UserRepository userRepository;
-    /** task-2185: the relay runs off the user request thread. */
+    /** The relay runs off the user request thread. */
     private final Executor respondExecutor;
     private final boolean ownsRespondExecutor;
     /**
-     * task-2185: short-window gate dedupe. Keyed by runId + tool + a normalized argument
+     * Short-window gate dedupe. Keyed by runId + tool + a normalized argument
      * fingerprint (absent/null `cwd` folds to ".", so a model retry cannot re-open the same ask).
      * Bounded opportunistically: stale entries are pruned on insert.
      */
@@ -150,7 +150,7 @@ public class ApprovalService {
                 userRepository, Executors.newVirtualThreadPerTaskExecutor(), true);
     }
 
-    /** Test seam: a direct executor keeps legacy assertions deterministic. */
+    /** Test seam: a direct executor keeps assertions deterministic. */
     ApprovalService(ChatApprovalRepository approvalRepository,
                     ChatRunRepository chatRunRepository,
                     ApprovalAgentClient agentClient,
@@ -260,7 +260,7 @@ public class ApprovalService {
     }
 
     /**
-     * PLAN-0470 (decision #18): bounded read of decided approvals for Context
+     * Bounded read of decided approvals for Context
      * constraint extraction — the Context summary path never touches
      * {@link ChatApprovalRepository} directly.
      */
@@ -281,7 +281,7 @@ public class ApprovalService {
      * Convenience overload for the **Agent-relay** path: an approval request that reached CP from
      * the Agent's event stream (model-initiated {@code request_approval}). Gate-created rows must
      * use the explicit-origin overload so the durable row records {@link ChatApproval#ORIGIN_CP_GATE}
-     * (PLAN-0337 V25: the two paths used to converge into indistinguishable rows).
+     * (the two paths must stay distinguishable in the durable row).
      */
     @Transactional
     public ChatApproval recordPending(Map<?, ?> payload, String expectedSessionId, String expectedRunId,
@@ -345,11 +345,11 @@ public class ApprovalService {
     }
 
     /**
-     * T1.9 answerer seam (spec §3 ⑦/⑧, §12): every newly created ask goes through the chain
-     * before it can become a durable row. {@code DEFER} keeps the human path — a pending row the
-     * user can answer. Every other resolution (an all-UNAVAILABLE chain, an answerer DENY, or an
-     * ALLOW this batch cannot dispatch) is recorded as an immediate fail-closed reject instead of
-     * parking a pending row nobody can answer (decision #18).
+     * The answerer seam ({@code spec/security/approval.md}): every newly created ask goes through
+     * the chain before it can become a durable row. {@code DEFER} keeps the human path — a pending
+     * row the user can answer. Every other resolution (an all-UNAVAILABLE chain, an answerer DENY,
+     * or an ALLOW this path cannot dispatch) is recorded as an immediate fail-closed reject instead
+     * of parking a pending row nobody can answer.
      *
      * <p>Both creation paths converge here: the Agent-relay {@code recordPending} and the
      * gate-created {@code recordGatePending} (which delegates to it). Row identity, decision state
@@ -502,7 +502,7 @@ public class ApprovalService {
                 .toList();
     }
 
-    // PLAN-292 M3 (C2): run-scoped recovery view for GET /chat/runs/{runId} —
+    // Run-scoped recovery view for GET /chat/runs/{runId} —
     // lets a refreshed or reconnected client re-render the pending approval
     // even when the SSE replay path is unavailable. Same fail-closed shape as
     // replayPending: expired rows are dropped, decisions are never fabricated.
@@ -545,7 +545,7 @@ public class ApprovalService {
     }
 
     /**
-     * PLAN-0328 M1 (spec §14, decision #23/#25): one decision entry point for the three grant tiers,
+     * One decision entry point for the three grant tiers,
      * rejection with feedback, and the session propagation semantics.
      *
      * <p>Order of operations: validate/derive the grant → claim the row → materialize the rule
@@ -576,7 +576,7 @@ public class ApprovalService {
         if (isTerminal(approval.getState())) {
             return idempotentTerminal(approval, decision, approved);
         }
-        // PLAN-290 M0.4 dispatch_unknown reconciliation: a lost dispatch outcome is
+        // dispatch_unknown reconciliation: a lost dispatch outcome is
         // retryable by an explicit user decision (no automatic replay). Re-entering
         // dispatching from dispatch_unknown is an atomic conditional update.
         if (!"pending".equals(approval.getState()) && !"dispatch_unknown".equals(approval.getState())) {
@@ -610,7 +610,7 @@ public class ApprovalService {
     }
 
     /**
-     * task-161：排水重放一个已入队的审批决定。
+     * 排水重放一个已入队的审批决定。
      *
      * <p>入队时 {@code decide} 已经走完「派生/校验 → markDispatching → history(dispatching)」，
      * 所以这里从 claim 之后接着做（不重新 claim：重放再 claim 会与已 dispatching 的行冲突）。
@@ -644,7 +644,7 @@ public class ApprovalService {
         }
     }
 
-    /** task-161：parked（queued）run 在重放决定时换回 running 并换发 lease。 */
+    /** Parked（queued）run 在重放决定时换回 running 并换发 lease。 */
     private void resumeParkedRun(String runId) {
         int updated = chatRunRepository.resumeQueuedRun(java.util.UUID.fromString(runId),
                 identity.instanceId().toString(), Instant.now().plus(LEASE_TTL));
@@ -654,10 +654,10 @@ public class ApprovalService {
     }
 
     /**
-     * task-161：{@code decide} 的 claim 之后半段（规则物化 → markDecided → returnRun →
+     * {@code decide} 的 claim 之后半段（规则物化 → markDecided → returnRun →
      * 广播 → 异步 respond → propagate → 响应）。首个路径与排水重放共用，保证「同一个决定只有一套执行逻辑」。
      *
-     * <p>task-2185：用户决定先落库。{@code markDecided} 必须发生在任何 Agent HTTP 之前，
+     * <p>用户决定先落库。{@code markDecided} 必须发生在任何 Agent HTTP 之前，
      * 这样 UI 的 {@code decided_at} 不受 Agent 超时影响；respond 失败只留告警与可重试记录，
      * 绝不回滚已落库的决定。</p>
      */
@@ -665,7 +665,7 @@ public class ApprovalService {
                                                  ApprovalDecision decision, ChatApproval approval,
                                                  ApprovalGrantWriter.RulePlan plan, String modeAtGrant) {
         boolean approved = decision.kind().isApproved();
-        // task-161 / D-1786 面 B：执行前的恢复槽申请。拿不到槽 ⇒ 整单决定入队（行保持
+        // 执行前的恢复槽申请。拿不到槽 ⇒ 整单决定入队（行保持
         // dispatching = 「决定已作出、待执行」的事实），由 ChatRunTerminalizedEvent 排水重放
         // 本方法后半段。刻意放在 markDispatching 之后：回滚即回到 pending，用户可重试，
         // 不会留下「已决定但无人执行」的行。上方 respond→markDecided→returnRun 的顺序不动。
@@ -679,7 +679,7 @@ public class ApprovalService {
         }
         try {
             if (plan != null) {
-                // task-161：claim 阶段已把三者写进 approval 行（setModeAtGrant/setPolicyRevision/
+                // Claim 阶段已把三者写进 approval 行（setModeAtGrant/setPolicyRevision/
                 // setSandboxGeneration），重放路径因此从行上读，不再依赖 decide 的局部变量。
                 grantWriter.commit(plan, approval.getSessionId(), userId, workspaceId,
                         new ApprovalGrantWriter.GrantContext(approval.getTool(), approval.getArgumentsHash(),
@@ -715,7 +715,7 @@ public class ApprovalService {
                         + "decision={} marked={} markDecidedMs={}",
                 requestId, approval.getOrigin(), decision.kind().wireName(), decided,
                 (decidedNanos - decideStartedNanos) / 1_000_000L);
-        // task-1913: keep the managed entity coherent with the bulk transition. Without this
+        // Keep the managed entity coherent with the bulk transition. Without this
         // write-back the entity still carries state='pending' (from the caller's read) and the
         // flush after markDecided restores the old state, so a later read sees pending while
         // history says approved. The bulk update is the durable truth; mirror it on the entity.
@@ -731,7 +731,7 @@ public class ApprovalService {
         audit.record(approval.getSessionId(), approval.getTool(), "approval_decision",
                 decision.kind().wireName() + (decision.feedback() == null ? "" : " feedback=" + safeFeedback(decision.feedback())));
         broadcastResolved(approval, requestId, userId, decision, approved);
-        // task-2185: the Agent relay is fire-and-forget *after* the durable decision. A slow or
+        // The Agent relay is fire-and-forget *after* the durable decision. A slow or
         // failing Agent can no longer hold the user's POST open or roll the row back.
         scheduleAgentRespond(approval, approved, decision.kind().wireName(), decision.feedback(), 1);
         int propagated = propagate(approval, decision);
@@ -740,7 +740,7 @@ public class ApprovalService {
     }
 
     /**
-     * task-2185: bounded, off-thread decision relay. The whole attempt sequence runs on one
+     * Bounded, off-thread decision relay. The whole attempt sequence runs on one
      * worker so a retry cannot outlive the executor shutdown; backoff is bounded by attempts.
      */
     private void scheduleAgentRespond(ChatApproval approval, boolean approved, String kind,
@@ -814,7 +814,7 @@ public class ApprovalService {
     }
 
     /**
-     * task-2185: a failed relay must not move the durable decision. The audit row is the
+     * A failed relay must not move the durable decision. The audit row is the
      * retryable breadcrumb: state stays approved/rejected and the failure carries the code.
      */
     private void recordRelayFailure(String requestId, ChatApproval approval, String code, int attempts) {
@@ -831,7 +831,7 @@ public class ApprovalService {
     }
 
     /**
-     * task-2185 dedupe fingerprint. The canonical body hash already folds ordering and map keys;
+     * Gate dedupe fingerprint. The canonical body hash already folds ordering and map keys;
      * on top of it we remove volatile request ids (`id`, `requestId`, ids inside params) and fold
      * the model's common `cwd` retry (null ↔ ".") so a semantically identical retry matches.
      */
@@ -915,7 +915,7 @@ public class ApprovalService {
     }
 
     /**
-     * PLAN-0676 T3（BL-333）：把"这张审批已被决定"广播给会话的所有连接。
+     * 把"这张审批已被决定"广播给会话的所有连接。
      *
      * <p>为什么需要：审批请求本身是会话级广播（`ChatController` 的 `sseManager.send(sessionId,
      * "approval_request", …)`），所以同一会话的每个标签页/浏览器都握着同一张待办卡。此前决定后
@@ -962,8 +962,8 @@ public class ApprovalService {
     }
 
     /**
-     * Terminal rows are idempotent only for the exact recorded decision kind (V16). Legacy rows
-     * without a recorded kind keep the boolean comparison; anything else fails closed with 409.
+     * Terminal rows are idempotent only for the exact recorded decision kind. A row without a
+     * recorded kind keeps the boolean comparison; anything else fails closed with 409.
      */
     private Map<String, Object> idempotentTerminal(ChatApproval approval, ApprovalDecision decision,
                                                    boolean approved) {
@@ -1000,7 +1000,7 @@ public class ApprovalService {
         List<ChatApproval> pending = approvalRepository
                 .findBySessionIdAndUserIdAndWorkspaceIdAndStateInOrderByCreatedAtAsc(
                         decided.getSessionId(), decided.getUserId(), decided.getWorkspaceId(), List.of("pending"));
-        // One context load for the whole sweep instead of one per pending row (V16 review fix).
+        // One context load for the whole sweep instead of one per pending row.
         PolicyContext context = approved
                 ? grantWriter.loadContext(decided.getUserId(), decided.getWorkspaceId(), decided.getSessionId())
                 : null;
@@ -1090,7 +1090,7 @@ public class ApprovalService {
     }
 
     // ---------------------------------------------------------------------------------------
-    // G3-a C4-approval (task-188 D-1834): Agent resume claim read mouth (internal service surface)
+    // Agent resume claim read mouth (internal service surface)
     // ---------------------------------------------------------------------------------------
 
     /**
@@ -1102,22 +1102,22 @@ public class ApprovalService {
             List.of("pending", "dispatching", "dispatch_unknown", "approved", "rejected", "expired");
 
     /**
-     * G3-a C4-approval (task-188 D-1834): the run's current approval fact as an envelope for the
-     * Agent's resume claim (agent-1 {@code _approval_resume_lookup}). Frozen wire shape (agent-1):
+     * The run's current approval fact as an envelope for the Agent's resume claim
+     * ({@code _approval_resume_lookup}). Frozen wire shape:
      * requestId / state: pending|approved|rejected|expired / feedback? / expiresAt? -- with
      * omitted-never-null keys, same discipline as the user-question mouth.
      *
-     * <p>This is a read of the waiting fact, NOT a consume -- the C5/D-1820 deliberate
-     * asymmetry: reading an {@code approved} or {@code rejected} row changes NOTHING on the row
-     * (no {@code grant_consumed_at}, no markConsumed; the durable consume belongs to the C5
-     * dispatch path only). The only write this method may perform is the lazy expiry settlement
+     * <p>This is a read of the waiting fact, NOT a consume -- deliberately asymmetric with the
+     * dispatch path: reading an {@code approved} or {@code rejected} row changes NOTHING on the row
+     * (no {@code grant_consumed_at}, no markConsumed; the durable consume belongs to the dispatch
+     * path only). The only write this method may perform is the lazy expiry settlement
      * of an overdue {@code pending} row -- same CAS-predicate discipline as the user-question
      * mouth, landing in the DB -- which is why the transaction is NOT readOnly.</p>
      *
      * <p>State mapping (the wire union has no dispatch states):
      * {@code pending} reads as pending (with expiresAt); {@code dispatching} and
      * {@code dispatch_unknown} fold into pending (a decision is in flight or its result unknown;
-     * the C5 explicit retry is a separate mechanism this mouth does not drive);
+     * the explicit retry is a separate mechanism this mouth does not drive);
      * {@code approved}/{@code rejected} surface verbatim with no expiresAt (the deadline is moot
      * once decided); {@code expired} surfaces verbatim with expiresAt (the lapsed deadline is
      * the fact). {@code feedback} is never emitted: decision feedback is fire-and-forget on the
@@ -1171,7 +1171,7 @@ public class ApprovalService {
     }
 
     /**
-     * G3-a C4-approval envelope: {@code expiresAt} is carried only while the deadline is a live
+     * Approval envelope: {@code expiresAt} is carried only while the deadline is a live
      * fact (pending / expired states); {@code feedback} has no durable source and is therefore
      * never part of this view.
      */
@@ -1185,7 +1185,7 @@ public class ApprovalService {
     }
 
     /**
-     * PLAN-0464 T1.5: the single write path of {@code approval_history}. Runs in
+     * The single write path of {@code approval_history}. Runs in
      * the caller's transaction so a history row commits with the
      * {@code approval_requests} transition it describes.
      */
@@ -1250,10 +1250,10 @@ public class ApprovalService {
      * The approval row remains terminally approved; grant_consumed_at records
      * whether this particular downstream dispatch already used it.
      *
-     * <p>T1.7 consume checks are all fail-closed: expiry, mode rank (a grant issued under a
+     * <p>Consume checks are all fail-closed: expiry, mode rank (a grant issued under a
      * stricter mode never survives a looser-to-stricter switch), durable policy revision and
-     * sandbox generation. Legacy rows without the V20 columns are rejected. The audit record
-     * shares the consume success boundary (R7).</p>
+     * sandbox generation. A row missing any of those columns is rejected. The audit record
+     * shares the consume success boundary.</p>
      */
     @Transactional
     public boolean consumeApprovedGrant(String requestId, String userId, String workspaceId,
@@ -1291,7 +1291,7 @@ public class ApprovalService {
         return false;
     }
 
-    /** All T1.7 consume-time invalidations; a single failure rejects the grant. */
+    /** All consume-time invalidations; a single failure rejects the grant. */
     private boolean consumeStillValid(ChatApproval approval, String sessionId, String workspaceId) {
         Instant now = Instant.now();
         if (approval.getExpiresAt() == null || !approval.getExpiresAt().isAfter(now)) {
@@ -1320,7 +1320,7 @@ public class ApprovalService {
     }
 
     /**
-     * T1.7 session-tier reuse: an exact (sessionId, tool, canonical arguments hash) grant whose
+     * Session-tier reuse: an exact (sessionId, tool, canonical arguments hash) grant whose
      * mode rank, policy revision and sandbox generation still hold dispatches without a pending
      * approval. A hit is audited ({@code grant_reused scope=session}); every miss stays fail-closed.
      */
@@ -1357,7 +1357,7 @@ public class ApprovalService {
     }
 
     /**
-     * T1.7 gate-side idempotency: the live non-terminal row for one exact invocation, if any.
+     * Gate-side idempotency: the live non-terminal row for one exact invocation, if any.
      * The gate must reuse this row instead of archiving a duplicate approval request.
      */
     @Transactional(readOnly = true)
@@ -1377,7 +1377,7 @@ public class ApprovalService {
     }
 
     /**
-     * Gate-side creation outcome (T1.9): {@link #parked()} marks a live row that is waiting for an
+     * Gate-side creation outcome: {@link #parked()} marks a live row that is waiting for an
      * external answer (push a card / register the Agent waiter); a non-parked outcome is a
      * terminal answerer rejection — the gate must answer with a normal fail-closed denial instead
      * of an approval signal, because no card/waiter can ever resolve it.
@@ -1393,7 +1393,7 @@ public class ApprovalService {
         }
 
         public static GateApprovalOutcome deduped(ChatApproval row) {
-            // task-2185: never re-park or re-card a already-decided ask. The gate answers with
+            // Never re-park or re-card a already-decided ask. The gate answers with
             // a visible refusal; a legitimate retry instead carries the grant header and is
             // consumed by consumeApprovedGrant before this path is ever reached.
             return new GateApprovalOutcome(row, false);
@@ -1406,11 +1406,11 @@ public class ApprovalService {
     }
 
     /**
-     * Post-gate approval creation (T1.7/T1.9): reuse the live row for the same exact invocation or
+     * Post-gate approval creation: reuse the live row for the same exact invocation or
      * persist a new pending request owned by the authenticated run. The canonical hash and the
      * bounded redacted preview are derived from the same MCP body the gate evaluated. The run is
      * moved to {@code awaiting_approval} exactly like the Agent-relay path. Empty means the caller
-     * must fall back to the legacy fail-closed 409 (missing or foreign run context).
+     * must fall back to the fail-closed 409 (missing or foreign run context).
      */
     @Transactional
     public Optional<GateApprovalOutcome> recordGatePending(String sessionId, String runId, String userId,
@@ -1424,7 +1424,7 @@ public class ApprovalService {
         String canonicalBody = canonicalApprovalBody(tool, mcpBody);
         String argumentsHash = canonicalInvocationHash(tool, canonicalBody);
         String dedupeKey = gateDedupeKey(runId, tool, canonicalBody);
-        // task-2185: a parallel duplicate delivery (same run+tool+normalized arguments in the
+        // A parallel duplicate delivery (same run+tool+normalized arguments in the
         // window) reuses the remembered row so two tabs/retries never raise two cards.
         Optional<GateDedupeEntry> remembered = recentGate(dedupeKey);
         if (remembered.isPresent()) {
@@ -1443,7 +1443,7 @@ public class ApprovalService {
         Optional<ChatApproval> existing = findLivePendingForInvocation(sessionId, tool, argumentsHash);
         boolean reused = existing.isPresent();
         if (!reused) {
-            // task-2185: a just-approved identical ask is a retry, not a new user decision.
+            // A just-approved identical ask is a retry, not a new user decision.
             // The user decided this exact run+tool+arguments moments ago; re-parking the run
             // and opening a second card is the "approve → new modal" loop.
             Optional<GateDedupeEntry> deduped = recentlyDecidedGate(dedupeKey);
@@ -1470,14 +1470,14 @@ public class ApprovalService {
             payload.put("details", gateDetailsPreview(tool, canonicalBody));
             payload.put("argumentsHash", argumentsHash);
             payload.put("expiresAt", expiresAt.toString());
-            // PLAN-0337 V25: gate-created rows are tagged cp_gate so the durable row (and any
+            // Gate-created rows are tagged cp_gate so the durable row (and any
             // audit/statistics query) can tell them apart from Agent-relayed model requests.
             existing = Optional.of(recordPending(payload, sessionId, runId, userId, workspaceId,
                     ChatApproval.ORIGIN_CP_GATE));
             rememberGate(dedupeKey, existing.get().getRequestId().toString(), Instant.now());
         }
         ChatApproval row = existing.get();
-        // T1.9: an answerer-rejected row is terminal from creation; parking the run on
+        // An answerer-rejected row is terminal from creation; parking the run on
         // awaiting_approval would make it wait for an answer that can never come.
         if (isAwaitingAnswer(row)) {
             chatRunRepository.transition(UUID.fromString(runId), List.of("running", "streaming"),
@@ -1521,7 +1521,7 @@ public class ApprovalService {
     }
 
     /**
-     * Session mode at decision time (PLAN-0337): the persisted session override, else the builtin
+     * Session mode at decision time: the persisted session override, else the builtin
      * manual. The workspace default is intentionally not folded in here — a grant stores the mode
      * that was actually in force for the session tier.
      */
@@ -1551,9 +1551,9 @@ public class ApprovalService {
         return decision.kind().isApproved() ? decision.kind().wireName() : null;
     }
 
-    // PLAN-292 M1 (H1): match by canonical arguments hash first so a truncated
+    // Match by canonical arguments hash first so a truncated
     // preview cannot fail an approved large write (409 after approval). Rows
-    // without a stored hash (pre-V9) keep the legacy whole-JSON comparison.
+    // without a stored hash keeps the whole-JSON comparison.
     // Every miss stays fail-closed: the caller maps false to 409/404 upstream.
     private boolean matchesInvocation(ChatApproval approval, String tool, String mcpBody) {
         String storedHash = approval.getArgumentsHash();
@@ -1614,7 +1614,7 @@ public class ApprovalService {
         return SpawnAgents.canonicalApprovalBody(mcpBody, objectMapper, logger);
     }
 
-    /** Freeze shape before the hash/preview are derived; an unreadable body keeps legacy behavior. */
+    /** Freeze shape before the hash/preview are derived; an unreadable body falls back to the raw text. */
     private String canonicalApprovalBody(String tool, String mcpBody) {
         try {
             return canonicalInvocationBody(tool, mcpBody);
@@ -1657,7 +1657,7 @@ public class ApprovalService {
         payload.put("runId", approval.getRunId());
         payload.put("sessionId", approval.getSessionId());
         payload.put("workspaceId", approval.getWorkspaceId());
-        // task-2283: the applicant is the human whose Run parked the Ask. The principal id is the
+        // The applicant is the human whose Run parked the Ask. The principal id is the
         // durable link; displayName is a read-side projection and may be null for a deleted user.
         Map<String, Object> applicant = new LinkedHashMap<>();
         applicant.put("principalId", approval.getUserId());
@@ -1669,9 +1669,9 @@ public class ApprovalService {
         payload.put("argumentsHash", approval.getArgumentsHash());
         payload.put("expiresAt", approval.getExpiresAt());
         payload.put("state", approval.getState());
-        // PLAN-0371 (APV-4): expose the durable creation provenance to the read side.
+        // Expose the durable creation provenance to the read side.
         // `cp_gate` = CP policy gate, `agent_relay` = model-initiated request_approval;
-        // legacy rows predating V25 keep null and the UI must stay quiet.
+        // A row with no recorded origin keeps null and the UI must stay quiet.
         payload.put("origin", approval.getOrigin());
         payload.put("replayed", replayed);
         policySummary.readStored(approval.getPolicySummary()).ifPresent(policy -> {
@@ -1741,7 +1741,7 @@ public class ApprovalService {
         return "approved".equals(state) || "rejected".equals(state) || "expired".equals(state);
     }
 
-    /** Malformed ids must surface as 400 INVALID_REQUEST, never a raw 500 (PLAN-290 M0.4). */
+    /** Malformed ids must surface as 400 INVALID_REQUEST, never a raw 500. */
     private UUID parseRequestId(String requestId) {
         try {
             return UUID.fromString(requestId);

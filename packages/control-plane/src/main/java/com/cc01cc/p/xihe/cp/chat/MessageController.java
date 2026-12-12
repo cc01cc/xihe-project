@@ -77,15 +77,15 @@ public class MessageController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
 
-        // PLAN-0670 M2: no pagination parameter keeps the legacy full-list contract byte-for-byte
+        // No pagination parameter keeps the full-list contract byte-for-byte
         // (old clients must not suddenly receive only 50 rows). Any pagination parameter switches to
         // the cursor envelope; an absent `limit` then defaults to 50 and values above 200 are
         // truncated (the effective limit is echoed in the response).
         if (limit == null && before == null) {
-            // PLAN-0670 M2b: compatibility must not mean unbounded memory. Refuse BEFORE reading a
-            // single row (same "count first" pattern as the BL-279 A1 export guard, same 2000 cap):
+            // Compatibility must not mean unbounded memory. Refuse BEFORE reading a
+            // single row (same "count first" pattern as the export guard, same 2000 cap):
             // a normal session keeps the old byte-for-byte response, a long one gets an actionable
-            // 413 instead of a ~90 MB heap spike. Never silently truncate the legacy contract.
+            // 413 instead of a ~90 MB heap spike. Never silently truncate the full-list contract.
             long totalMessages = messageReadService.countSessionMessages(sessionId);
             if (totalMessages > MessageReadService.MAX_FULL_READ_MESSAGES) {
                 logger.warn("[LIFECYCLE] service=cp event="
@@ -128,7 +128,7 @@ public class MessageController {
         return ResponseEntity.ok(response);
     }
 
-    /** PLAN-0670 M2 default page size when a pagination parameter is present but `limit` is not. */
+    /** Default page size when a pagination parameter is present but `limit` is not. */
     private static final int DEFAULT_PAGE_LIMIT = 50;
 
     @PreAuthorize("isAuthenticated()")

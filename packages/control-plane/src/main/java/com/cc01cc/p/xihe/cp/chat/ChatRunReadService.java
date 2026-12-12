@@ -28,7 +28,7 @@ public class ChatRunReadService {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatRunReadService.class);
 
-    /** task-105: the config domain that owns runMaxTokens / runMaxTokensCeiling / budgetAccounting. */
+    /** The config domain that owns runMaxTokens / runMaxTokensCeiling / budgetAccounting. */
     static final String AGENT_RUNTIME_DOMAIN = "agent-config";
 
     private final ChatRunRepository chatRunRepository;
@@ -53,7 +53,7 @@ public class ChatRunReadService {
     }
 
     /**
-     * PLAN-0605: the user message's admitted attachment JSON for this run. Dispatch builds
+     * The user message's admitted attachment JSON for this run. Dispatch builds
      * `images[]` from it, so it does not depend on `files.message_id` being linked yet.
      */
     Optional<String> findUserMessageAttachmentsJson(String runId) {
@@ -66,7 +66,7 @@ public class ChatRunReadService {
     }
 
     /**
-     * BL-370: the one owner gate. Order is load-bearing and frozen: unknown run ⇒ 404
+     * The one owner gate. Order is load-bearing and frozen: unknown run ⇒ 404
      * RUN_NOT_FOUND, then wrong owner/workspace ⇒ 403 FORBIDDEN. Callers must not pre-check owner
      * before existence or a cross-tenant probe would learn the difference (404 vs 403).
      */
@@ -83,7 +83,7 @@ public class ChatRunReadService {
     }
 
     /**
-     * BL-370 (S1): read-run entry point for controllers that used to inject ChatRunRepository.
+     * Read-run entry point for controllers that used to inject ChatRunRepository.
      * Same 404-before-403 gate as {@link #getStatus}; a controller still owns any additional
      * session-level authorization that must run *after* this one.
      */
@@ -91,12 +91,12 @@ public class ChatRunReadService {
         return requireOwnedChatRun(runUuid, userId, workspaceId);
     }
 
-    /** BL-370 (S1): latest run of a session as the delegation provenance anchor (null = none). */
+    /** Latest run of a session as the delegation provenance anchor (null = none). */
     public ChatRun latestRunForSession(String sessionId) {
         return chatRunRepository.findFirstBySessionIdOrderByCreatedAtDescIdDesc(sessionId).orElse(null);
     }
 
-    /** BL-370 (S1): dispatch evidence without leaking the attempt repository to callers. */
+    /** Dispatch evidence without leaking the attempt repository to callers. */
     public boolean hasTransportAttempt(String runId) {
         return transportAttempts.existsByRunId(runId);
     }
@@ -116,14 +116,14 @@ public class ChatRunReadService {
         body.put("origin", run.getOrigin());
         body.put("status", effectiveStatus);
         body.put("terminalOutcome", run.getTerminalOutcome());
-        // PLAN-0493 T3.1: terminal cause fact (e.g. RUN_NO_PROGRESS) so the
+        // Terminal cause fact (e.g. RUN_NO_PROGRESS) so the
         // recovery banner can present the reason; free-form like the runs list.
         body.put("errorCode", run.getErrorCode());
         body.put("leaseExpired", leaseExpired);
         body.put("pendingApprovals", pendingApprovals);
-        // PLAN-0628 M2a-③ (D28-42): the admission-frozen skills listing, replay-only. The stored
-        // document is a Jackson-2 node, so it leaves through a typed projection (C1); `null` means
-        // "this Run captured no snapshot" ({}) and never "this Run had no skills" (D28-40).
+        // The admission-frozen skills listing, replay-only. The stored document is a Jackson-2 node,
+        // so it leaves through a typed projection; `null` means "this Run captured no
+        // snapshot" ({}) and never "this Run had no skills".
         body.put("skillsSnapshot", com.cc01cc.p.xihe.cp.skill.SkillSnapshotView.of(run.getSkillsSnapshot()));
         body.put("workingRoot", workingRootView(run));
         putBudgetFace(body, run);
@@ -131,8 +131,8 @@ public class ChatRunReadService {
     }
 
     /**
-     * task-2088: the public Run snapshot projection. The frozen host path is
-     * CP-private audit state and must never cross this read boundary. A pre-V286 Run has
+     * The public Run snapshot projection. The frozen host path is
+     * CP-private audit state and must never cross this read boundary. A Run with no stored snapshot has
      * no snapshot at all, so the key is present with a null value; UI treats that as
      * "unavailable" rather than inventing a root.
      */
@@ -150,19 +150,19 @@ public class ChatRunReadService {
     }
 
     /**
-     * task-105 (D-1869 ①): the Run's budget face. Both numbers ride together on purpose — a view
+     * The Run's budget face. Both numbers ride together on purpose — a view
      * that shows only one of them tells half a story:
      *
      * <ul>
      *   <li>{@code tokenCount} — the provider's real cumulative total, straight from
      *       {@code chat_runs.token_count}; its semantics do not change here.</li>
      *   <li>{@code budgetConsumed} — the accounting value from {@code chat_runs.budget_consumed}.
-     *       The durable column is nullable (V174, task-101/B) and {@code null} means "not
+     *       The durable column is nullable and {@code null} means "not
      *       recorded", so a historical Run leaves the field null; it is never coerced to 0.</li>
      *   <li>{@code runMaxTokens} / {@code runMaxTokensCeiling} / {@code budgetAccounting} — the
      *       limits "adjustable" needs to be visible, resolved from the same
      *       {@code agent-config} scope dispatch used for this Run. {@code chat_runs} keeps no
-     *       per-run config snapshot (PLAN-0590's snapshot lives in the dispatch payload only), so
+     *       per-run config snapshot (the dispatch payload carries its own), so
      *       these are read-time effective values and the contract says so.</li>
      * </ul>
      */
@@ -207,7 +207,7 @@ public class ChatRunReadService {
     }
 
     /**
-     * PLAN-0508 T2.2: durable provider HTTP transport attempts of one Run in
+     * Durable provider HTTP transport attempts of one Run in
      * {@code seq} order, plus the same-count aggregate as the session monitor.
      * Authorization follows {@link #getStatus}; provider/model/connection
      * identity is projected from the immutable ChatRun snapshot. Wire bytes are
@@ -331,7 +331,7 @@ public class ChatRunReadService {
                         new ContextTemplateSourceService.RunContext(
                         run.getId().toString(), run.getSessionId(), run.getWorkspaceId(), run.getUserId(),
                         run.getContextTemplateSnapshot(),
-                        // PLAN-0628 M2a (D28-39): dispatch renders the listing from this frozen
+                        // Dispatch renders the listing from this frozen
                         // document, never from the live bindings.
                         run.getSkillsSnapshot(),
                         run.getAgentPrincipalId() == null ? null : run.getAgentPrincipalId().toString()),
@@ -339,7 +339,7 @@ public class ChatRunReadService {
     }
 
     /**
-     * task-1731: one-shot freeze of the Run's retrieved RAG context.
+     * One-shot freeze of the Run's retrieved RAG context.
      *
      * <p>Write-once is enforced in SQL ({@code rag_context IS NULL}); a no-op means an
      * earlier dispatch already froze it. Serialization or persistence failure is thrown so

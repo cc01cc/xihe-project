@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * D-1866 / task-24: writes the rule-derived title at the moment a user-facing message of a
+ * Writes the rule-derived title at the moment a user-facing message of a
  * Session lands. The durable fact is {@code sessions.title}; every surface (UI sidebar, OpenAPI
  * clients, MCP callers, spawned child Sessions that inherit the parent title) reads it from
  * there, so naming on the server is what keeps "one title" true across clients.
@@ -26,7 +26,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>Zero model calls: this class must stay dependent on the rule only. Widgets such as a
  * provider client, an LLM call or an event stream would turn a cosmetic field into privacy
- * surface plus cost/latency (D-1866 rationale ②), so none is injected.
+ * surface plus cost/latency, so none is injected.
  */
 @Service
 public class SessionTitleDeriver {

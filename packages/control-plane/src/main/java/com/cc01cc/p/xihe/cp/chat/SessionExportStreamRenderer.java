@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * PLAN-0670 M2c/B: prepares the export document inside a short read-only transaction.
+ * Prepares the export document inside a short read-only transaction.
  *
  * <p>Why a separate bean: a {@code @Transactional} method on the controller would keep the JPA
  * transaction open while the servlet container writes the response body (the transaction interceptor

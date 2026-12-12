@@ -13,26 +13,26 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0630 M2 (T2.7/T2.8): the single durable-chain walk behind both delegation gates.
+ * The single durable-chain walk behind both delegation gates.
  *
- * <p>One walk, two readings, both fail-closed (design §3.1): the path yields every hop
+ * <p>One walk, two readings, both fail-closed: the path yields every hop
  * ({@code hops}), the spawn-edge count ({@code spawnHops}, the delegation depth the budget gate
  * consumes), and the principal of every hop on the path ({@code principalPath}, nearest-first,
- * the M3 cycle key — run responder first, the hop Session's default-TO participant as fallback). The
- * walk never persists anything — each derivation computes it fresh
- * (&le; 10 hops, one primary-key read per hop).</p>
+ * the cycle key — the run's own responder stamp, null when the run is unstamped). The walk never
+ * persists anything — each derivation computes it fresh (&le; 10 hops, one primary-key read per
+ * hop).</p>
  *
- * <p><b>Edge semantics</b> (design §2.1/§3.3): a spawn run carries its parent on
+ * <p><b>Edge semantics</b>: a spawn run carries its parent on
  * {@code waiting_on_run_id} (never on {@code parent_run_id} — one fact, one column); a chain/judge
  * wake run carries it on {@code parent_run_id}; a later (user or wake) run inside a spawn session
  * crosses through the session provenance ({@code spawned_from_run_id}); a fork session is an
  * authority root and terminates the walk.</p>
  *
- * <p><b>Missing ancestors refuse the derivation</b> (D30-08): a referenced run/session row that no
+ * <p><b>Missing ancestors refuse the derivation</b>: a referenced run/session row that no
  * longer exists throws {@link AncestorMissingException} with reason {@code ancestor_missing} —
  * shared by the spawn budget gate and the wake chain, so both paths audit the same refusal. A
- * structurally broken link (spawn provenance the V40 CHECK should have made impossible) reports
- * {@code tree_broken}, preserving the pre-walker budget behavior for that unreachable shape.</p>
+ * structurally broken link (spawn provenance the CHECK constraint should have made impossible)
+ * reports {@code tree_broken}.</p>
  */
 public final class DelegationChainWalker {
 
@@ -68,15 +68,14 @@ public final class DelegationChainWalker {
 
     /**
      * The walked path: every hop nearest-first, the number of spawn edges on it (the delegation
-     * depth), and — nearest-first, the M3 cycle key — the principal of the agent that <b>ran</b>
-     * each hop ({@code chat_runs.agent_principal_id}, the responder stamp), falling back to the
-     * hop Session's {@code session_participants} default-TO principal when the run carries no responder
-     * (pre-V92 rows, human turns). Null entries mark hops where neither principal exists.
+     * depth), and — nearest-first, the cycle key — the principal of the agent that <b>ran</b> each
+     * hop ({@code chat_runs.agent_principal_id}, the responder stamp). There is no session-level
+     * fallback: a hop whose run carries no responder stays null, and callers fail closed on it.
      */
     public record ChainWalk(List<Hop> hops, int spawnHops, List<String> principalPath) {}
 
     /**
-     * The shared fail-closed signal (T2.8): the chain points at a row that no longer exists, or is
+     * The shared fail-closed signal: the chain points at a row that no longer exists, or is
      * structurally broken. {@link #reason()} distinguishes the durable audit value.
      */
     public static final class AncestorMissingException extends RuntimeException {
@@ -120,7 +119,7 @@ public final class DelegationChainWalker {
             }
             UUID up = current.getSpawnedFromSessionId();
             if (up == null) {
-                // V40's CHECK makes this unreachable in practice; fail closed exactly like the gate did.
+                // The CHECK constraint makes this unreachable in practice; fail closed exactly like the gate does.
                 throw broken("spawn session without provenance " + current.getId());
             }
             current = sessionRepository.findById(up)
@@ -128,8 +127,8 @@ public final class DelegationChainWalker {
             edge = EDGE_SPAWN;
             spawnHops++;
         }
-        // PLAN-0689 A3b: principalPath may now legitimately hold nulls (an unstamped run stays
-        // unattributed) and List.copyOf rejects null elements — wrap the private copy instead.
+        // principalPath may legitimately hold nulls (an unstamped run stays unattributed) and
+        // List.copyOf rejects null elements — wrap the private copy instead.
         return new ChainWalk(List.copyOf(hops), spawnHops,
                 java.util.Collections.unmodifiableList(principalPath));
     }
@@ -154,13 +153,13 @@ public final class DelegationChainWalker {
             UUID sessionId = UUID.fromString(current.getSessionId());
             Session session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> missing("run session " + sessionId));
-            // T3.3: the cycle key is WHO RAN the hop, not the session default TO. A session keeps its
+            // The cycle key is WHO RAN the hop, not the session default TO. A session keeps its
             // default-TO principal while its wake runs carry each responder's stamp, so the session
             // reading alone would let two non-primary participants ping-pong forever (A→B→C→B is
             // invisible when every hop reads the same session principal).
-            // PLAN-0689 A3b (T1.3 / design §2): the old responder fallback onto the Session's
-            // default TO is empty — an unstamped run stays unattributed (run → NULL, never guess
-            // a responder). Both root-principal readers already fail closed on the resulting null.
+            // The responder fallback onto the Session's default TO is deliberately absent — an
+            // unstamped run stays unattributed (run → NULL, never guess a responder). Both
+            // root-principal readers already fail closed on the resulting null.
             UUID runPrincipalId = current.getAgentPrincipalId();
             String principalId = runPrincipalId == null ? null : runPrincipalId.toString();
             hops.add(new Hop(current.getId(), sessionId, edge, principalId));
@@ -171,7 +170,7 @@ public final class DelegationChainWalker {
                 // design §3.3: the spawn row's parent lives on waiting_on_run_id.
                 parentRunId = current.getWaitingOnRunId();
                 if (parentRunId == null) {
-                    // Pre-V52 rows never got the waiting link; the session provenance (V40) still knows.
+                    // A row without a waiting link still has the session provenance.
                     UUID fromRun = session.getSpawnedFromRunId();
                     parentRunId = fromRun == null ? null : fromRun.toString();
                 }
@@ -202,8 +201,8 @@ public final class DelegationChainWalker {
                 spawnHops++;
             }
         }
-        // PLAN-0689 A3b: principalPath may now legitimately hold nulls (an unstamped run stays
-        // unattributed) and List.copyOf rejects null elements — wrap the private copy instead.
+        // principalPath may legitimately hold nulls (an unstamped run stays unattributed) and
+        // List.copyOf rejects null elements — wrap the private copy instead.
         return new ChainWalk(List.copyOf(hops), spawnHops,
                 java.util.Collections.unmodifiableList(principalPath));
     }

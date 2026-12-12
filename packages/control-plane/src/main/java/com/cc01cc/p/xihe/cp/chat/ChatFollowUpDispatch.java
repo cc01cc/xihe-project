@@ -4,9 +4,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1265 split regression: the Follow-up queue commits the child Run and publishes
- * {@link FollowUpChildAdmittedEvent}, but the dispatch listener was dropped from the controller.
- * A child therefore stayed {@code accepted} forever and the FIFO never advanced.
+ * Dispatches an admitted Follow-up child. The queue commits the child Run and publishes
+ * {@link FollowUpChildAdmittedEvent}; without this listener the child stays {@code accepted}
+ * forever and the session FIFO never advances.
  *
  * <p>Kept out of {@link ChatRunLifecycle} so the lifecycle class stays inside the 500-line
  * checkstyle bound; the listener in {@link ChatController} delegates here.

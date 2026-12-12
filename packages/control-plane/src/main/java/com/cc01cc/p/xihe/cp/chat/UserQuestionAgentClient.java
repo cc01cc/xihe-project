@@ -16,19 +16,19 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0660 M5-B / T5.12: delivers one answered question back to the waiting Agent.
+ * Delivers one answered question back to the waiting Agent.
  *
  * <p>Mirrors {@link ApprovalAgentClient}: same bearer header ({@code cp.agent-api-token}), same
  * {@code /internal/v1/agent/...} namespace, same short explicit timeouts, same fail-closed error
  * disposition. The Agent route it targets is
  * {@code POST /internal/v1/agent/user-question/respond} — the question counterpart of
- * {@code api/approval.py:15-34} (its 200 + {@code already_delivered} replay answer is what makes a
+ * {@code api/approval.py} (its 200 + {@code already_delivered} replay answer is what makes a
  * retried delivery idempotent).</p>
  *
  * <p><b>Only a 2xx counts as delivered.</b> Every other outcome — a 4xx/5xx from the Agent, a
  * timeout, a connection failure — is one {@code AGENT_QUESTION_DELIVERY_FAILED} failure, because the
- * caller's rule is "the answer is durable only if the waiting run actually received it" (T5.12
- * judgement: a failed callback must leave the row pending, never fabricate {@code answered}). The
+ * caller's rule is "the answer is durable only if the waiting run actually received it": a failed
+ * callback must leave the row pending, never fabricate {@code answered}. The
  * exception never carries the answer body: only the upstream status code.</p>
  */
 @Component

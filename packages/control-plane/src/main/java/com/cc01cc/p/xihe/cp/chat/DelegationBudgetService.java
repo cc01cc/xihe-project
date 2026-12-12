@@ -22,14 +22,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0630 M1: the delegation budget gate — "one agent subject may only fan out so far".
+ * The delegation budget gate — "one agent subject may only fan out so far".
  *
- * <p>Frozen semantics (PLAN-0630 README ruling #2 + Lead rulings 2026-11-02):</p>
+ * <p>Frozen semantics:</p>
  * <ul>
  *   <li><b>budget root</b> — walk up the <em>spawn</em> edges from the parent session and stop at the
  *       first session whose {@code kind} is not {@code spawn}. That session is the root; it may be an
  *       ordinary session ({@code kind = NULL}) <b>or</b> a fork ({@code kind = fork}) — a fork is a new
- *       authority root (design §1.1), so a fork child spawning must not be charged to the forked-from
+ *       authority root, so a fork child spawning must not be charged to the forked-from
  *       tree. Testing {@code kind IS NULL} instead would walk straight through the fork edge.</li>
  *   <li><b>depth</b> — root = 0, each spawn edge +1; the new child's depth is {@code depth + 1} and is
  *       refused when {@code depth > maxDepth}.</li>
@@ -40,11 +40,11 @@ import java.util.UUID;
  *       {@code maxCount + 1}.</li>
  *   <li><b>budget source</b> — only the <b>root</b> subject's {@code delegation_policy} (+ the
  *       instance-level ceilings). Reading the parent's or the delegated subject's own limits would
- *       re-enable the very thing ruling #2 forbids ("a sub-agent's own limits are inert as a
+ *       re-enable exactly what the budget-root rule forbids ("a sub-agent's own limits are inert as a
  *       subagent").</li>
  * </ul>
  *
- * <p><b>Where the call belongs</b> (INV-8): after the idempotency replay in
+ * <p><b>Where the call belongs</b>: after the idempotency replay in
  * {@code createSpawnFromParent} (otherwise a retry of the <em>same</em> tool call would be refused by
  * the budget — the child itself is the last slot) and before {@code consumeApprovedGrant} (otherwise a
  * one-shot approval is burnt by a refusal). It must also run inside the parent Session+Run row locks,
@@ -98,7 +98,7 @@ public class DelegationBudgetService {
      *
      * <p>Caller must already hold the parent Session and parent Run row locks.</p>
      *
-     * <p>PLAN-0663: this is the <b>authoritative</b> (post-approval) evaluation — the refusal detail
+     * <p>This is the <b>authoritative</b> (post-approval) evaluation — the refusal detail
      * carries {@code phase=post_approval} so operators can tell "approved, then the budget moved"
      * (TOCTOU) apart from "never asked" ({@link #precheckBeforeApproval}).</p>
      */
@@ -107,12 +107,12 @@ public class DelegationBudgetService {
     }
 
     /**
-     * PLAN-0663: <b>read-only</b> budget precheck for the approval gate, run BEFORE an approval request
+     * <b>read-only</b> budget precheck for the approval gate, run BEFORE an approval request
      * is created.
      *
      * <p>Why it exists: the budget is a "can this happen" fact and an approval is a "may this happen"
      * decision. Asking a human to approve a delegation that the current snapshot already forbids
-     * wastes a round-trip and (before PLAN-0663) left a modal on screen for a spawn that could never
+     * wastes a round-trip and would leave a modal on screen for a spawn that could never
      * run.</p>
      *
      * <p><b>Not authoritative.</b> This reads without the parent Session/Run row locks, so two
@@ -165,7 +165,7 @@ public class DelegationBudgetService {
 
         DelegationLimits limits = effectiveLimits(rootPrincipalId, audit, phase);
         int childDepth = walk.depth() + 1;
-        // PLAN-0648 ruling A1: maxCount=0 is the explicit "delegation disabled" value. Refuse every
+        // MaxCount=0 is the explicit "delegation disabled" value. Refuse every
         // spawn under this principal with a dedicated reason (the refusal envelope stays the same
         // DELEGATION_LIMIT_EXCEEDED shape the client already handles).
         if (limits.maxCount() == 0) {
@@ -188,7 +188,7 @@ public class DelegationBudgetService {
     }
 
     /**
-     * T3.4: the wake chain's spawn-depth ceiling — the SAME effective {@code maxDepth} this gate
+     * The wake chain's spawn-depth ceiling — the SAME effective {@code maxDepth} this gate
      * enforces on a spawn (root principal's {@code delegation_policy} ∩ instance ceiling), so
      * "委托深度" has exactly one definition on both gates. The wake path reads only maxDepth; the
      * count budget stays spawn-only.
@@ -208,7 +208,7 @@ public class DelegationBudgetService {
     private record Walk(Session root, int depth, String rootPrincipalId) {}
 
     /**
-     * task-1880: the shared tree identity used by spawn reuse validation. It is the SAME root the
+     * The shared tree identity used by spawn reuse validation. It is the SAME root the
      * budget gate walks to, so "same team" cannot drift from "same delegation budget".
      */
     public String rootSessionIdOf(Session session) {
@@ -216,11 +216,10 @@ public class DelegationBudgetService {
     }
 
     /**
-     * T2.7: the walk itself now lives in {@link DelegationChainWalker} (shared with the wake chain).
-     * Behavior is unchanged — same root, same depth, same 512-node cap. T2.8: a missing ancestor row
-     * now refuses with {@code reason=ancestor_missing} (the shared determination) instead of the
-     * generic {@code tree_broken}; a structurally broken link keeps the historical {@code tree_broken}
-     * audit value.
+     * The walk itself lives in {@link DelegationChainWalker}, shared with the wake chain — same root,
+     * same depth, same 512-node cap. A missing ancestor row refuses with
+     * {@code reason=ancestor_missing} (the shared determination); a structurally broken link keeps
+     * the {@code tree_broken} audit value.
      */
     private Walk walkToRoot(Session parentSession) {
         DelegationChainWalker.ChainWalk walk;
@@ -236,8 +235,7 @@ public class DelegationBudgetService {
 
     private static DelegationRefusedException ancestorRefused(
             DelegationChainWalker.AncestorMissingException missing, Session parentSession) {
-        // M3 (T3.5): design §7.1 fixes this line to the pre-existing delegation_tree_broken name —
-        // the M2 introduction of delegation_chain_broken was event-name drift, and event names are
+        // The event name is delegation_tree_broken, never delegation_chain_broken: event names are
         // the query/alert contract surface (零新事件名).
         logger.warn("[LIFECYCLE] service=cp event=delegation_tree_broken reason={} detail={}",
                 missing.reason(), missing.getMessage());
@@ -327,7 +325,7 @@ public class DelegationBudgetService {
     }
 
     /**
-     * PLAN-0655: the shared usage traversal behind both the gate's count and the read view. One
+     * The shared usage traversal behind both the gate's count and the read view. One
      * predicate ("spawn session with a non-terminal run"), one traversal cap, one hop accounting —
      * the read view cannot drift from the gate because there is nothing to drift: it IS the gate's
      * query, with the hop distance recorded alongside.
@@ -369,7 +367,7 @@ public class DelegationBudgetService {
     private record UsageTraversal(int usedSessions, int deepestLiveDepth) {}
 
     /**
-     * PLAN-0655 read view (GET /api/v1/sessions/{sessionId}/delegation-usage). The SAME evaluation
+     * Read view for {@code GET /api/v1/sessions/{sessionId}/delegation-usage}. The SAME evaluation
      * point as the budget gate: same root walk, same stored-policy read, same effective-limits
      * clamp, same live-run predicate. An unreadable stored policy fails closed here exactly like
      * the gate does (409 DELEGATION_POLICY_INVALID) — the read face never silently substitutes
@@ -394,7 +392,7 @@ public class DelegationBudgetService {
 
     /** Read view row; field names mirror the OpenAPI DelegationUsageView schema. */
     /**
-     * PLAN-0655 T2: read-only budget precheck for the HUMAN route, run BEFORE the ask gate.
+     * Read-only budget precheck for the HUMAN route, run BEFORE the ask gate.
      * Without it the gate would park an approval for a delegation that can never be created
      * (disabled by maxCount=0, or count already exhausted) and ask a human to approve a
      * guaranteed refusal. The authoritative locked check still runs inside createDelegation;

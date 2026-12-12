@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-188 MVP⑤ S2: the shared team-task board (V172).
+ * The shared team-task board.
  *
  * <p>One board per tree: the board key is the tree's root session, established by
  * {@link DelegationChainWalker} on every call — the tree, not the caller's session, is the team.
@@ -54,7 +54,7 @@ public class TeamTaskService {
     static final int SCOPE_ENTRY_MAX = 512;
     static final int SCOPE_LIST_MAX = 50;
 
-    /** wire-ready projection row — the ui-1 ApiTeamTask contract (15 fields, taskRootSessionId included). */
+    /** wire-ready projection row — the {@code ApiTeamTask} contract (15 fields, taskRootSessionId included). */
     public record TeamTaskView(
             String taskId,
             String teamRootSessionId,
@@ -157,7 +157,7 @@ public class TeamTaskService {
     }
 
     /**
-     * Read-face conservatism (D-1821 面板只读裁定): the readable human is the ROOT session's
+     * Read-face conservatism: the readable human is the ROOT session's
      * owner — the Lead. Tree members are agent principals (they use the tool faces, not this
      * HTTP mouth); a non-owner human gets 403 even for a session they can read elsewhere, because
      * the board names every teammate's task.

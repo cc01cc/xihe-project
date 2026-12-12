@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * PLAN-0317 T2.7（决策 #9）：周期收敛"卡住的 run"。
+ * 周期收敛"卡住的 run"。
  *
  * <p>候选 = 非终态 + 无有效 lease + 创建已超过宽限期；再用"本进程是否正在处理
  * 该 run"做二次保护，避免误伤正在流式输出的运行（v1 单 CP 实例，该保护是权威
@@ -75,9 +75,9 @@ public class ChatRunReconciliationService {
         int cancelled = 0;
         int ambiguous = 0;
         int skippedActive = 0;
-        // task-134 A2: a parked (handed-off) run is only "still ours to deliver" while the queue can
+        // A parked (handed-off) run is only "still ours to deliver" while the queue can
         // still deliver it. Past the queue's own TTL the parked entry is dead, and skipping the run
-        // because it is "locally registered" would skip it forever (D-1485: registered ≠ owned).
+        // because it is "locally registered" would skip it forever: registered ≠ owned.
         // Shared contract: this window IS the queue's TTL (RequestQueue.TTL_SECONDS). Changing one
         // side without the other makes the two disagree about when a parked run is still deliverable.
         Instant queueCutoff = now.minus(Duration.ofSeconds(RequestQueue.TTL_SECONDS));
@@ -86,7 +86,7 @@ public class ChatRunReconciliationService {
             if (activeRunRegistry.isRunActiveLocally(runId)) {
                 if (!activeRunRegistry.isHandedOffBefore(runId, queueCutoff)) {
                     skippedActive++;
-                    // task-134 A3: the batch total cannot say *which* run was skipped, and a skipped
+                    // The batch total cannot say *which* run was skipped, and a skipped
                     // run is exactly what "wedged forever" looks like from the outside.
                     logger.info("[LIFECYCLE] service=cp event=chat_run_reconcile_skipped runId={} sessionId={} status={} reason=locally_registered",
                             runId, run.getSessionId(), run.getStatus());
@@ -123,7 +123,7 @@ public class ChatRunReconciliationService {
     }
 
     /**
-     * task-134 A2: the run was parked for transport recovery and the queue's TTL has passed, so the
+     * The run was parked for transport recovery and the queue's TTL has passed, so the
      * parked entry can never be delivered. Terminalize it as its <b>own</b> outcome instead of
      * "unknown": the request never left CP, so {@code QUEUE_EXPIRED} says more than a generic stale
      * reconciliation would.

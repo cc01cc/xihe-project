@@ -24,14 +24,16 @@ import java.util.UUID;
  * Reconciles chat runs that were left in an active status when the previous CP
  * process stopped. Runs with a live approval request resume as awaiting_approval
  * so the decision can still be dispatched; runs with a live pending user question
- * resume as running (G3-a C1: the question row is the durable waiting fact — the
+ * resume as running (the question row is the durable waiting fact — the
  * run must not be terminalized while a human can still answer); queued runs that
  * carry a durable answered question are left for {@link ChatRunDispatchRecoveryService}
- * to replay (G3-a C2); all other active runs are marked ambiguous with
+ * to replay; all other active runs are marked ambiguous with
  * CP_RESTARTED because their Agent stream state is unrecoverable.
- * <p>PLAN-0317 T2.6（决策 #8）：取消请求中途重启的 run（status=cancelling）
- * 收敛为 cancelled——用户意图明确，不应落入 ambiguous。
- * <p>G3-a C5: an approval left {@code dispatching} across a restart has an
+ *
+ * <p>取消请求中途重启的 run（status=cancelling）收敛为 cancelled——用户意图明确，
+ * 不应落入 ambiguous。
+ *
+ * <p>An approval left {@code dispatching} across a restart has an
  * unknowable dispatch outcome, so it is settled to {@code dispatch_unknown}
  * (the explicit user-retry vocabulary, ApprovalService.decide) instead of being
  * silently replayed — the durable approval row does not carry the full decision
@@ -52,7 +54,7 @@ public class ChatRunRecoveryService {
     private final ApprovalHistoryWriter approvalHistoryWriter;
     private final RunCheckpointService runCheckpointService;
     /**
-     * task-1232 (D-1958): live-status suspension wakeup. Field-injected and optional on purpose — the
+     * Live-status suspension wakeup. Field-injected and optional on purpose — the
      * recovery service is constructible in unit tests without the whole spawn stack, and a missing
      * wakeup publisher must not fail startup (same contract as the other optional collaborators).
      */
@@ -60,7 +62,7 @@ public class ChatRunRecoveryService {
     private RunWakeupService runWakeupService;
 
     /**
-     * task-2279: a queued parent with a durable spawn join is rearmed by
+     * A queued parent with a durable spawn join is rearmed by
      * {@link ChatRunDispatchRecoveryService}; it must never be buried as CP_RESTARTED.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -91,11 +93,11 @@ public class ChatRunRecoveryService {
         int rearmed = reconcileSuspendedParents();
         List<ChatRun> recoverable = chatRunRepository.findRecoverableRuns(ChatRunRepository.ACTIVE_LEASE_STATUSES)
                 .stream()
-                // task-1232 (D-1958): defence in depth. The suspension pass above already handled
+                // Defence in depth. The suspension pass above already handled
                 // every awaiting_child parent; this filter keeps the ambiguous-settle branch from
                 // ever terminalizing one, even if the shared constant is widened later.
                 .filter(run -> !RunWakeupService.AWAITING_CHILD_STATUS.equals(run.getStatus()))
-                // task-2279: queued is not "unrecoverable" when the durable child join says all
+                // Queued is not "unrecoverable" when the durable child join says all
                 // children are settled. The LOWEST-precedence recovery listener rebuilds the
                 // dispatch entry; this pass must leave the row alone.
                 .filter(run -> !isRearmableSpawnJoin(run))
@@ -111,7 +113,7 @@ public class ChatRunRecoveryService {
         for (ChatRun run : recoverable) {
             try {
                 if (hasReplayableParkedAnswer(run)) {
-                    // G3-a C2: queued + answered question — ChatRunDispatchRecoveryService
+                    // queued + answered question — ChatRunDispatchRecoveryService
                     // (LOWEST precedence, runs after this listener) rebuilds the dispatch
                     // queue from this durable fact and replays. Terminalizing here would
                     // bury the answer the human already gave.
@@ -122,25 +124,25 @@ public class ChatRunRecoveryService {
                     String fromStatus = run.getStatus();
                     run.setStatus("awaiting_approval");
                     chatRunRepository.save(run);
-                    // PLAN-0464 T1.3: the live-approval restore branch is one of
+                    // The live-approval restore branch is one of
                     // the four history writers (restore, not a terminal event).
                     historyWriter.append(ChatRunHistory.EVENT_RESTORE,
                             ChatRunHistory.SOURCE_RECOVERY, "system",
                             run.getId(), UUID.fromString(run.getSessionId()), fromStatus,
                             "awaiting_approval", null, null, null);
-                    // G3-a C5: an approval stuck in dispatching across the restart has an
+                    // An approval stuck in dispatching across the restart has an
                     // unknowable dispatch outcome. Settle it to dispatch_unknown so the
                     // explicit user-retry path (ApprovalService.decide) can complete it —
                     // no silent replay of a partially-known decision.
                     settleDispatchingApprovals(run);
-                    // PLAN-0645: the registry keeps a set per Session, so every recovered run is
+                    // The registry keeps a set per Session, so every recovered run is
                     // restored (a Session may legitimately have several in-flight runs).
                     activeRunRegistry.restore(run.getSessionId(), run.getId().toString());
                     restored++;
                     logger.info("[LIFECYCLE] service=cp event=chat_run_recovered runId={} sessionId={} status=awaiting_approval reason=live_approval",
                             run.getId(), run.getSessionId());
                 } else if (hasLiveQuestion(run)) {
-                    // G3-a C1: a live pending question means a human can still answer.
+                    // A live pending question means a human can still answer.
                     // Restore the run as running (no new status vocabulary — the question
                     // row remains the durable waiting fact) and let the normal answer
                     // path (deliverAnswer → respond) resume it once the agent is back.
@@ -178,7 +180,7 @@ public class ChatRunRecoveryService {
     }
 
     /**
-     * task-1232 (D-1958): a Run suspended on a spawned child is neither dead nor terminal, so the
+     * A Run suspended on a spawned child is neither dead nor terminal, so the
      * ambiguous-settle branch below must never see it — that branch would bury a parent that is
      * merely waiting. This pass therefore runs first and hands each suspended parent to
      * {@link RunWakeupService}: child already terminal ⇒ re-arm now; child still running ⇒ stay
@@ -225,7 +227,7 @@ public class ChatRunRecoveryService {
     }
 
     /**
-     * PLAN-0338（切片模型补拍）：恢复事务提交后，对"已终态但没有任何 checkpoint
+     * 恢复事务提交后，对"已终态但没有任何 checkpoint
      * 投影行"的 Run 补拍切片。放在独立的低优先级监听器里，保证：(a) 先看到恢复写下的
      * 终态；(b) 不在恢复事务内做 Runtime HTTP 调用。幂等——每次启动重复执行安全。
      */
@@ -242,7 +244,7 @@ public class ChatRunRecoveryService {
     }
 
     /**
-     * PLAN-0317 T2.6: settle Runs left cancelling by a process restart as
+     * Settle Runs left cancelling by a process restart as
      * cancelled, reconciling their domain-owned records through the terminal service.
      */
     private int reconcileCancellingRuns() {
@@ -274,7 +276,7 @@ public class ChatRunRecoveryService {
         return approvals.stream().anyMatch(approval -> approval.getExpiresAt().isAfter(now));
     }
 
-    /** G3-a C1: an unexpired pending question row — the run is waiting on a human, not dead. */
+    /** An unexpired pending question row — the run is waiting on a human, not dead. */
     private boolean hasLiveQuestion(ChatRun run) {
         List<UserQuestion> pending = questionRepository.findByRunIdAndStateIn(
                 run.getId(), List.of(UserQuestion.STATE_PENDING));
@@ -283,7 +285,7 @@ public class ChatRunRecoveryService {
                 || question.getExpiresAt().isAfter(now));
     }
 
-    /** G3-a C2 handoff: queued with a durable answered question — replay, don't terminalize. */
+    /** Handoff: queued with a durable answered question — replay, don't terminalize. */
     private boolean hasReplayableParkedAnswer(ChatRun run) {
         return "queued".equals(run.getStatus())
                 && questionRepository.existsByRunIdAndState(run.getId(), UserQuestion.STATE_ANSWERED);
@@ -295,7 +297,7 @@ public class ChatRunRecoveryService {
                 && spawnChildJoins.hasProjection(run.getId());
     }
 
-    /** G3-a C5: settle approvals left dispatching by the restart to the explicit-retry state. */
+    /** Settle approvals left dispatching by the restart to the explicit-retry state. */
     private void settleDispatchingApprovals(ChatRun run) {
         Instant now = Instant.now();
         for (ChatApproval approval : approvalRepository.findByRunIdAndStateIn(

@@ -71,7 +71,7 @@ public class FollowUpQueueService {
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
     private final TaskScheduler taskScheduler;
-    /** task-2206: derive the queued turn's tool face instead of trusting the request body. */
+    /** Derive the queued turn's tool face instead of trusting the request body. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
@@ -495,9 +495,9 @@ public class FollowUpQueueService {
                     attachmentInfos(row.getAttachmentRefs()), row.getBranchId(), row.getAnchorRunId(),
                     row.getPauseReason(), row.getChildRunId(), row.getChildMessageId(),
                     row.getCreatedAt(), row.getUpdatedAt(),
-                    // task-188 S3 (V173): pass the columns through VERBATIM — a null source_kind
+                    // Pass the columns through VERBATIM — a null source_kind
                     // means "no attribution" on the wire, not "human". Defaulting it here would
-                    // make every pre-V173 row render as attributed, which is exactly the
+                    // make every row without a source kind render as attributed, which is exactly the
                     // "never unknown" rule the badge follows (DEV-032).
                     row.getSourceKind(),
                     row.getFromSessionId() == null

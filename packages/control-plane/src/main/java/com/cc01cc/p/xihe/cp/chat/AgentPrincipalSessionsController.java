@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-19: subject-level read face for "every conversation this Agent principal takes part in".
+ * Subject-level read face for "every conversation this Agent principal takes part in".
  *
  * <pre>
  * GET /api/v1/agent-principals/{principalId}/sessions?workspaceId=…&amp;includeArchived=…&amp;limit=…
@@ -28,7 +28,7 @@ import java.util.UUID;
  * <p>Why a new endpoint instead of a {@code principalId} filter on {@code GET /api/v1/sessions}:
  * that route's workspace-scoped semantics must stay byte-identical (its caller-visible set, its
  * errors, its response shape), and the new semantics (any participant role, honest counts) are a
- * different authorization question. Keeping it on its own path also matches the V107 shape of the
+ * different authorization question. Keeping it on its own path also matches the shape of the
  * sibling subject faces ({@code /agent-principals/{id}/memories}), where the workspace travels as an
  * <b>authorization context</b>, never as "which data set".</p>
  *

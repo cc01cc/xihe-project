@@ -30,7 +30,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 /**
  * SseEmitterManager manages the SSE connections of a UI session.
  *
- * <p>BL-306: a session is no longer one connection. Multiple viewers (owner tabs, declared
+ * <p>A session is not one connection. Multiple viewers (owner tabs, declared
  * participant views) must coexist, so the registry is keyed by
  * {@code sessionId -> connectionKey}, where
  * {@code connectionKey = viewerKey + "\0" + connectionInstance}:
@@ -44,10 +44,10 @@ import io.micrometer.core.instrument.MeterRegistry;
  *       with the same instance replaces only that entry.</li>
  * </ul>
  *
- * <p>{@code sse.multiConnection.enabled=false} switches back to the legacy single-entry behaviour
- * (server-side rollback; changing only the UI does not roll back).
+ * <p>{@code sse.multiConnection.enabled=false} collapses the registry to a single entry per
+ * session (server-side rollback; changing only the UI does not roll back).
  *
- * <p>PLAN-0470 #24/D1b: also implements {@link CompactionNoticePort} so the
+ * <p>Also implements {@link CompactionNoticePort} so the
  * Context domain can surface compaction-circuit notices without depending on
  * this concrete class; wire format is unchanged.
  */
@@ -63,7 +63,7 @@ public class SseEmitterManager implements CompactionNoticePort {
     private final Map<String, Map<String, EmitterEntry>> emitters = new ConcurrentHashMap<>();
     private final Map<String, AtomicLong> generations = new ConcurrentHashMap<>();
     /**
-     * task-1150: the {@code xihe.sse.connections} meter. Held in a field, and the gauge's subject is
+     * The {@code xihe.sse.connections} meter. Held in a field, and the gauge's subject is
      * <b>this instance</b>, because Micrometer keeps a gauge's subject weakly: a per-call number
      * would leave a {@code NaN} series behind at the first GC (the {@code ChatQueueDepthMetrics} trap).
      */
@@ -76,7 +76,7 @@ public class SseEmitterManager implements CompactionNoticePort {
     private int maxConnectionsPerSession = 8;
 
     /**
-     * task-1150: exposes the live connection count as {@code xihe_sse_connections}.
+     * Exposes the live connection count as {@code xihe_sse_connections}.
      *
      * <p>Registered here rather than in {@code cp.observability} on purpose: the CP slice-cycle gate
      * forbids a {@code observability -> chat} back edge, and this manager is the only object that
@@ -100,8 +100,8 @@ public class SseEmitterManager implements CompactionNoticePort {
     }
 
     /**
-     * PLAN-0623 M1b-③: {@code asParticipantId} declares the subscriber's <b>participant view</b>
-     * (D23-28 observer semantics). Declared ⇒ only events produced by that participant plus
+     * {@code asParticipantId} declares the subscriber's <b>participant view</b> (observer
+     * semantics). Declared ⇒ only events produced by that participant plus
      * producer-less system events; undeclared ⇒ the full stream. Filtering is by <b>producer</b>,
      * never by visibility — system events are broadcast to every view.
      */
@@ -110,7 +110,7 @@ public class SseEmitterManager implements CompactionNoticePort {
     }
 
     /**
-     * BL-306: {@code connectionId} is the client's per-tab connection instance (header
+     * {@code connectionId} is the client's per-tab connection instance (header
      * {@code X-XH-SSE-Connection-Id}). Same instance ⇒ replace that entry; different instance ⇒
      * coexist (up to the per-session limit, 409 {@code SSE_CONNECTION_LIMIT} when exceeded).
      */
@@ -157,19 +157,19 @@ public class SseEmitterManager implements CompactionNoticePort {
         return emitter;
     }
 
-    /** Legacy shape: an event with no participant attribution (system event). */
+    /** Shape for an event with no participant attribution (system event). */
     public boolean send(String sessionId, String eventName, Object data) {
         return send(sessionId, eventName, data, null);
     }
 
     /**
-     * PLAN-0623 M1b-③: every event carries {@code participantId} — the participant row that
+     * Every event carries {@code participantId} — the participant row that
      * produced this output, or {@code null} for producer-less system events (never invented).
      * The payload is enriched with the field so undeclared (observer) consumers can still tell
      * multi-subject streams apart. Delivery to a declared view is skipped (not an error) when
      * the producer is another participant.
      *
-     * <p>BL-306: the event is fanned out to every live connection of the session; a failed
+     * <p>The event is fanned out to every live connection of the session; a failed
      * connection only removes its own entry and never aborts the rest of the broadcast.
      */
     public boolean send(String sessionId, String eventName, Object data, String participantId) {
@@ -214,10 +214,10 @@ public class SseEmitterManager implements CompactionNoticePort {
     }
 
     /**
-     * PLAN-0470 #24/D1b: preserves the exact wire contract used by
+     * Preserves the exact wire contract used by
      * {@code ContextService} — event {@code context_compaction_circuit} with a
      * {@code type/state/reason} payload. Failures are logged here and never
-     * thrown, matching the previous inline try/catch at the call sites.
+     * thrown: a notice must not fail the context operation that produced it.
      */
     @Override
     public void sendCompactionNotice(String sessionId, String state, String reason) {
@@ -273,7 +273,7 @@ public class SseEmitterManager implements CompactionNoticePort {
         return true;
     }
 
-    /** BL-306: any live entry counts — /chat only needs "at least one subscriber". */
+    /** Any live entry counts — /chat only needs "at least one subscriber". */
     public boolean hasEmitter(String sessionId) {
         return snapshot(sessionId).stream().anyMatch(entry -> !entry.closed.get());
     }
@@ -284,7 +284,7 @@ public class SseEmitterManager implements CompactionNoticePort {
     }
 
     /**
-     * task-1150: the aggregate the {@code xihe_sse_connections} gauge reads. Exposed as a plain
+     * The aggregate the {@code xihe_sse_connections} gauge reads. Exposed as a plain
      * {@code double} from <b>this instance</b> on purpose — Micrometer holds a gauge's subject
      * weakly, so handing it a per-call number would leave a {@code NaN} series behind after the
      * first GC. One sum over the two map layers, no session tag (card requirement 1).

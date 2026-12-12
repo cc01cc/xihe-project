@@ -20,20 +20,20 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * Materializes the grant behind an approval decision (PLAN-0328 M1, spec/approval.md §6.2/§14).
+ * Materializes the grant behind an approval decision ({@code spec/security/approval.md}).
  *
  * <ul>
- *   <li>{@code session} → one exact-invocation reuse fingerprint in the in-memory L4 state
- *       ("本会话允许", never persisted; T1.7);</li>
- *   <li>{@code saved} → one ALLOW rule at L3 workspace (default) or L2 user;</li>
- *   <li>{@code reject_always} → the persistent DENY counterpart (decision #25).</li>
+ *   <li>{@code session} → one exact-invocation reuse fingerprint in the in-memory session state
+ *       ("allow for this session", never persisted: a restart forgets it);</li>
+ *   <li>{@code saved} → one ALLOW rule at workspace scope (default) or user scope;</li>
+ *   <li>{@code reject_always} → the persistent DENY counterpart.</li>
  * </ul>
  *
  * <p>The action class is always taken from the tool-face registry: classification authority stays
- * with the classification workflow (owner/admin, decision #56), so a decision may only narrow the
+ * with the classification workflow (owner or admin), so a decision may only narrow the
  * {@code resource} and never introduce an action class of its own. An unclassified tool is refused
- * (default ask + no reuse, spec §8) — classify first, then grant. Reuse tiers beyond the face
- * shape's ceiling (opaque/interpreter/delete) are refused with 400 REUSE_NOT_ALLOWED_FOR_SHAPE.</p>
+ * (default ask + no reuse) — classify first, then grant. Reuse tiers beyond the face shape's
+ * ceiling (opaque/interpreter/delete) are refused with 400 REUSE_NOT_ALLOWED_FOR_SHAPE.</p>
  */
 @Component
 public class ApprovalGrantWriter {

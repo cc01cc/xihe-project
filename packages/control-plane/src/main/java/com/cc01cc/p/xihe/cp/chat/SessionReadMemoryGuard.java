@@ -6,10 +6,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0670 M2b (T2b.4): a <b>switchable</b> heap watermark for the unbounded read paths.
+ * A <b>switchable</b> heap watermark for the unbounded read paths.
  *
- * <p>Why: the 20k-message baseline (PLAN-0670 evidence {@code m2b-baseline.md}) showed the CP can
- * allocate ~90 MB for one full conversation read. The hard ceiling
+ * <p>Why: a full conversation read of 20k messages allocates roughly 90 MB in the CP. The hard ceiling
  * ({@code 413 PAGINATION_REQUIRED}) stops the worst case, but a long session that stays just under
  * the cap still deserves a signal <b>before</b> users report "it got slow". This guard emits one WARN
  * line when an estimate crosses the threshold, and stays silent (and off by default) otherwise.</p>

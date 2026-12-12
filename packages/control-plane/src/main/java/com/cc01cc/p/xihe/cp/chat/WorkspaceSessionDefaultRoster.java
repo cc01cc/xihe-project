@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1477: snapshots the workspace's default member template into a new workspace-bound Session.
+ * Snapshots the workspace's default member template into a new workspace-bound Session.
  *
  * <p>The source is the same {@code agent-config.defaultParticipants} key that
  * {@link WorkspacelessDefaultRoster} uses, resolved through the normal config chain with the

@@ -15,11 +15,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Commits approval rows and their optional metadata in the caller's transaction.
  *
- * <p>PLAN-0464 T1.5: the isolated {@code REQUIRES_NEW} transactions are gone —
- * they left a partial-commit window where the approval row was durable while its
- * approval-history write was not. Row, policy summary and
- * history now form a single approval-domain transaction that commits or rolls
- * back together.</p>
+ * <p>Row, policy summary and history share one approval-domain transaction, so they commit or
+ * roll back together. Isolated {@code REQUIRES_NEW} writes would reopen a partial-commit
+ * window: the approval row durable, its history row lost.</p>
  */
 @Component
 public class ApprovalPendingStore {

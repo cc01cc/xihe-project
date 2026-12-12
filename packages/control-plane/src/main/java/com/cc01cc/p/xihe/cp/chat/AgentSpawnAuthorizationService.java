@@ -35,7 +35,7 @@ import java.util.Optional;
  *
  * <p>Two entry points share one {@link #gate}: the agent channel ({@link #authorize}, MCP
  * {@code spawn_agent}) evaluates the calling AGENT principal's grant path; the human delegation
- * channel ({@link #authorizeUserSpawn}, PLAN-0655) evaluates the CALLER's user grant path.</p>
+ * channel ({@link #authorizeUserSpawn}) evaluates the CALLER's user grant path.</p>
  */
 @Service
 public class AgentSpawnAuthorizationService {
@@ -49,7 +49,7 @@ public class AgentSpawnAuthorizationService {
     private final SseEmitterManager sseManager;
     private final AuditLogger audit;
     private final DelegationBudgetService delegationBudget;
-    /** PLAN-0651 T1.5 (proposal B): emits the canonical {@code action_atom_denied} deny stream. */
+    /** Emits the canonical {@code action_atom_denied} deny stream. */
     private final RequesterAuthority requesterAuthority;
     private final OrgUnitMemberRepository orgUnitMembers;
     private final OrgUnitReadRepository orgUnits;
@@ -91,7 +91,7 @@ public class AgentSpawnAuthorizationService {
     }
 
     /**
-     * PLAN-0655: the HUMAN delegation gate. Same verdict/ask machinery as {@link #authorize}, but
+     * The HUMAN delegation gate. Same verdict/ask machinery as {@link #authorize}, but
      * the capability check evaluates the CALLER'S user grant path (workspace role-binding atoms
      * such as AGENT_DELEGATOR's SPAWN_AGENT) — the chosen child principal's cap is intentionally
      * NOT consulted: being delegated TO is not the same as holding the spawn capability.
@@ -107,7 +107,7 @@ public class AgentSpawnAuthorizationService {
                 invocation.userId(), invocation.workspaceId(), invocation.parentSessionId());
         List<String> hierarchy = spawnHierarchyResources(invocation);
         String policyBody = spawnPolicyBody(invocation, hierarchy);
-        // task-935 / task-961 + CLONE ruling: self-derivation is "no target" OR "target == caller".
+        // Self-derivation is "no target" OR "target == caller".
         // An explicit different target is delegation to that principal, so only the spawn face is
         // evaluated. The human delegation arm never asks for clone: its target is always explicit
         // and human presets do not carry it.
@@ -118,7 +118,7 @@ public class AgentSpawnAuthorizationService {
                 invocation.parentSessionId(), invocation.userId(), invocation.workspaceId(),
                 userOnly, hierarchy, extraActionClasses);
         if (!allowed) {
-            // PLAN-0651 T1.5 (proposal B): the spawn-face denial joins the canonical
+            // The spawn-face denial joins the canonical
             // action_atom_denied stream. The evaluated subject is the caller's user on the human
             // delegation channel and the calling agent principal on the MCP channel; a path
             // denied here by definition holds SPAWN_AGENT from no evaluation source (B4: atom
@@ -139,7 +139,7 @@ public class AgentSpawnAuthorizationService {
                     "Spawn is denied by the current policy");
         }
 
-        // task-1889: target-side consent is a separate gate from the caller's grant path. It runs
+        // Target-side consent is a separate gate from the caller's grant path. It runs
         // after the caller is authorized (an unauthorized caller must not learn a target's consent)
         // and before approval parking (a refused target never produces a modal, child session or
         // child run). The authoritative re-check inside the spawn transaction remains the TOCTOU
@@ -173,7 +173,7 @@ public class AgentSpawnAuthorizationService {
     }
 
     /**
-     * task-935 / D-1935: the spawn hierarchy is a resource on the normal grant axis, never a
+     * The spawn hierarchy is a resource on the normal grant axis, never a
      * separate descendant check. The appended resource is the caller agent's own unit subtree
      * ({@code agent-unit:<ltree>}); {@link ResourceNamespaces.Matcher#TREE} then decides coverage
      * exactly like {@code mcp:} does for the gateway channel. Notification tools (TO/CC,
@@ -213,7 +213,7 @@ public class AgentSpawnAuthorizationService {
     }
 
     /**
-     * task-961 + CLONE ruling: tell the policy extractor which object the spawn targets.
+     * Tell the policy extractor which object the spawn targets.
      * {@code PolicyResourceExtractor} recognizes the {@code target} key, so the request carries
      * {@code agent-unit:<target subtree>} instead of its resource-less {@code *} fallback. A
      * self-derivation (no target, or a target naming the caller) injects the caller's own subtree
@@ -245,7 +245,7 @@ public class AgentSpawnAuthorizationService {
 
     private GateResult createPendingApproval(ChatSubmissionService.SpawnInvocation invocation) {
         String tool = ChatSubmissionService.SPAWN_TOOL_NAME;
-        // PLAN-0663 M1: a budget check is a "can this happen" fact, an approval is a "may this
+        // A budget check is a "can this happen" fact, an approval is a "may this
         // happen" decision. Evaluate the budget BEFORE parking an approval request, so a human is
         // never asked to approve a spawn the current snapshot already forbids (and so no modal is
         // left on screen for a spawn that cannot run). This is a read-only precheck — the
@@ -255,7 +255,7 @@ public class AgentSpawnAuthorizationService {
                     invocation.toolCallId());
         } catch (DelegationRefusedException refused) {
             // The refusal never enters createSpawnFromParent's transaction, so this is its single
-            // durable home (INV-7). Detail carries phase=precheck and no prompt/arguments.
+            // durable home. Detail carries phase=precheck and no prompt/arguments.
             audit.recordDurableChange(invocation.userId(), invocation.workspaceId(), "agent_spawn_refused",
                     "chat_session", invocation.parentSessionId(), refused.auditDetail());
             audit.record(invocation.parentSessionId(), tool, "tool_error", refused.getCode());

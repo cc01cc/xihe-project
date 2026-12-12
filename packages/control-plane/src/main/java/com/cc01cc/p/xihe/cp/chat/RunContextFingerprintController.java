@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0666 M2: read-only context fingerprint + two-run diff (design D4).
+ * Read-only context fingerprint + two-run diff.
  *
  * <p>Route prefix follows the existing run read surfaces ({@code /api/v1/chat/runs/{runId}/trace});
  * one route carries both behaviours: without {@code against} it returns the envelope, with
@@ -28,7 +28,7 @@ import java.util.UUID;
  * (run identity + {@code SessionService.requireCurrent}) — no new bypass.
  *
  * <p>Jackson-2 nodes never leave the control plane directly: both responses go through
- * {@link JacksonNodeExit#toDocument(JsonNode)} (PLAN-0633 C1).
+ * {@link JacksonNodeExit#toDocument(JsonNode)}.
  */
 @RestController
 public class RunContextFingerprintController {

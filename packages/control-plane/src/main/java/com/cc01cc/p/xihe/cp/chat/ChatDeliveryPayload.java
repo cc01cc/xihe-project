@@ -10,16 +10,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0665 D3 (V120): build the durable delivery audience written on the user Message.
+ * Builds the durable delivery audience written on the user Message.
  *
  * <p>Shape: {@code {"to":["<participantId>",...],"cc":["<participantId>",...]}}. Participant ids only
  * — display names are resolved from the roster at render time, so a rename never leaves stale text
  * behind. {@code @}-mentions are deliberately <b>not</b> stored here: they are rebuilt from the
- * message body + roster, which already survives refreshes today (BL-239 only lost TO/CC).</p>
+ * message body plus roster, so they never survive as a copy that can drift.</p>
  *
- * <p>{@code to} is exactly the caller's TO set. task-1864 removed the retired explicit-speaker field,
- * so there is no second attribution source to fold in. Returns {@code null} when there is nothing to
- * persist (no TO and no CC), so Messages written by non-composer callers keep the pre-V120 shape.</p>
+ * <p>{@code to} is exactly the caller's TO set, with no second attribution source to fold in.
+ * Returns {@code null} when there is nothing to persist (no TO and no CC), so Messages written by
+ * non-composer callers carry no audience object at all.</p>
  */
 final class ChatDeliveryPayload {
 

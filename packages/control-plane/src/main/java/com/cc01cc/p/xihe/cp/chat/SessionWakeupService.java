@@ -22,13 +22,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0489 T1.3（contract: PLAN-0486 spec/scheduled-task.md v3.3 §4 session_wakeup）：
  * 定时任务的会话唤醒分派适配——复用既有 chat 域服务，不绕过任何授权门。
  *
  * <p>四语义落点：① target_gone（session 404/归档/外属归并）→ {@link TargetGoneException}；
  * ② busy（在途 Run 或未清空 follow-up 队列，镜像 {@code ChatSubmissionService}
  * 两个 admission 门的只读预检）→ 复用 {@link FollowUpQueueService#enqueue} 既有
- * 公共入队路径顺延，不计 missed；③ 空闲会话（PLAN-0489 决策 #7）→ 经
+ * 公共入队路径顺延，不计 missed；③ 空闲会话 → 经
  * {@link ChatSubmissionService#createScheduled} 落 origin=scheduled 的 ChatRun +
  * user Message 载体，再以 {@link ScheduledRunDispatchRequestedEvent} 同步事件交给
  * {@code ChatController.dispatchScheduledRun} 走 headless lease/registry/execAsync
@@ -53,7 +52,7 @@ public class SessionWakeupService {
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final SessionParticipantService sessionParticipantService;
-    /** task-2206: the Session grant, not the trigger caller, decides the Run's tool face. */
+    /** The Session grant, not the trigger caller, decides the Run's tool face. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
@@ -102,21 +101,21 @@ public class SessionWakeupService {
     }
 
     /**
-     * task-86 (decision = (a)): a <b>delegation-derived</b> run (a chain hop with a causal parent run,
+     * A <b>delegation-derived</b> run (a chain hop with a causal parent run,
      * i.e. what dispatch_agent_task creates) must not inherit its tool surface from the dispatching
      * request nor fall through to the ChatRun column default. The caller — WakeDispatchService, the one
      * place that knows both the woken principal and that this is a delegation edge — passes the value
      * resolved from the woken principal's own context_policy. A null here means the run is NOT
-     * delegation-derived (schedule/user/mention paths), which keeps today's value on purpose: task-86
-     * only moves the derived path, and the mention/cc surfaces are registered as an open item rather
-     * than silently widened here.
+     * delegation-derived (schedule/user/mention paths), which keeps that value on purpose: only the
+     * derived path moves, and the mention/cc surfaces stay untouched rather than silently widened
+     * here.
      */
     public WakeupResult wakeup(String sessionId, String userId, String workspaceId,
                                String prompt, String idempotencyKey, String derivedToolMode) {
         return wakeup(sessionId, userId, workspaceId, prompt, idempotencyKey, derivedToolMode, null);
     }
 
-    /** D-1980: carry the automation causal context onto the newly created run. */
+    /** Carry the automation causal context onto the newly created run. */
     public WakeupResult wakeup(String sessionId, String userId, String workspaceId,
                                String prompt, String idempotencyKey, String derivedToolMode,
                                TriggerRecords.Origin origin) {
@@ -125,7 +124,7 @@ public class SessionWakeupService {
     }
 
     /**
-     * task-2197: a woken TO target answers as itself. Its model connection is resolved from that
+     * A woken TO target answers as itself. Its model connection is resolved from that
      * principal (then the Session/profile chain) so one target's missing connection cannot block
      * another target.
      */
@@ -142,18 +141,18 @@ public class SessionWakeupService {
             throw e;
         }
 
-        // PLAN-0645 D45-06: "busy" no longer means "a run is in flight" — a Session may now run
+        // "busy" no longer means "a run is in flight" — a Session may now run
         // up to {@code maxConcurrentRunsPerSession} runs, so a wake starts immediately unless the
-        // cap is already full. This is exactly what unblocks PLAN-0630 T5b.4 step 3: before 0645
-        // every mention wake of a Session whose root run was still streaming was deferred into the
-        // follow-up queue, so the woken agent's run only ever appeared after the root run ended.
+        // cap is already full. Under single-flight every mention wake of a Session whose root run was
+        // still streaming was deferred into the follow-up queue, so the woken agent's run only ever
+        // appeared after the root run ended.
         // A full cap (409 CHAT_IN_PROGRESS from the Session-locked admission) keeps the frozen
         // "deferred = 顺延入队, 不计 missed" semantics, and an outstanding queue keeps deferring
         // because normal Chat admission would otherwise reject with FOLLOW_UP_QUEUE_NOT_EMPTY.
         boolean queueOutstanding = followUpItemRepository.countBySessionIdAndStatusIn(
                 sessionId, SessionFollowUpItemRepository.OUTSTANDING_STATUSES) > 0;
         if (!queueOutstanding) {
-            // BL-283: the cap refusal must come back as a VALUE, never as an exception escaping a
+            // The cap refusal must come back as a VALUE, never as an exception escaping a
             // transactional boundary — `createScheduled` is REQUIRED, so a thrown 409 would mark the
             // CALLER's transaction rollback-only and the deferred enqueue/audit below would be lost
             // (the caller then commits into UnexpectedRollbackException). `tryCreateScheduled` catches
@@ -191,16 +190,16 @@ public class SessionWakeupService {
     }
 
     /**
-     * PLAN-0624 M4 (D24-03/10): wake-triggered run attributed to a participant. Same
-     * admission path as the scheduled wakeup; responder attribution and the G-24
+     * Wake-triggered run attributed to a participant. Same
+     * admission path as the scheduled wakeup; responder attribution and the
      * trigger_source are stamped inside this transaction (the same dirty-checking
-     * boundary as PLAN-0623 M1b-1's user-submission responder write).
+     * boundary as the user-submission responder write).
      *
      * <p>The responder stamped on the run is the answering agent's <b>principal</b> id — the
-     * {@code chat_runs.agent_principal_id} column carries an FK to {@code agent_principals}
-     * (V92 R1), and the dispatch-side authorization gate has already verified that row.</p>
+     * {@code chat_runs.agent_principal_id} column carries an FK to {@code agent_principals},
+     * and the dispatch-side authorization gate has already verified that row.</p>
      *
-     * <p>PLAN-0630 M2 (T2.6, design §4): {@code parentRunId} is the durable wake edge — the run
+     * <p>{@code parentRunId} is the durable wake edge — the run
      * whose output woke this one. It is stamped only for {@code trigger_source ∈ {chain, judge}}
      * (chain hops and judge-gated hops have a causal parent); schedule/user wakes pass {@code null}
      * and stay roots, and spawn rows never reach this method (their parent lives on
@@ -215,7 +214,7 @@ public class SessionWakeupService {
                 triggerSource, parentRunId, null);
     }
 
-    /** task-86: see the {@link #wakeup(String, String, String, String, String, String)} overload. */
+    /** See the {@link #wakeup(String, String, String, String, String, String)} overload. */
     public WakeupResult wakeupAs(String sessionId, String userId, String workspaceId, String prompt,
                                  String idempotencyKey, java.util.UUID asResponderPrincipalId,
                                  String triggerSource, java.util.UUID parentRunId,
@@ -246,7 +245,7 @@ public class SessionWakeupService {
     }
 
     /**
-     * PLAN-0489 决策 #7: idle path — persist the scheduled ChatRun carrier through
+     * Idle path — persist the scheduled ChatRun carrier through
      * the existing submission state machine, then hand off to the headless
      * dispatch chain via the same synchronous event pattern as spawn Runs
      * (no ChatController injection → no dependency cycle).
@@ -256,7 +255,7 @@ public class SessionWakeupService {
                                            String derivedToolMode, TriggerRecords.Origin origin,
                                            UUID responderPrincipalId) {
         String branchId = branchPathService.ensureRootBranchId(sessionId);
-        // task-2197: a TO target resolves its own connection (Agent default → Session/profile),
+        // A TO target resolves its own connection (Agent default → Session/profile),
         // independently of the other targets. A scheduled wake with no target keeps the existing
         // Session-first behaviour.
         String provider = session.getProviderConnectionId() == null ? null : session.getModelProvider();
@@ -288,7 +287,7 @@ public class SessionWakeupService {
                 .map(UUID::toString)
                 .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_NOT_FOUND",
                         "The scheduled Run target is not a participant of its Session"));
-        // task-2206: the Session grant is the final grant layer. `derivedToolMode` stays only as
+        // The Session grant is the final grant layer. `derivedToolMode` stays only as
         // the test-only fallback when the grant service is absent (unit contexts).
         var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
         String toolMode = grants == null
@@ -298,7 +297,7 @@ public class SessionWakeupService {
         String runId = UUID.randomUUID().toString();
         String requestHash = ChatRequestHash.calculate(objectMapper, prompt, provider, model,
                 toolMode, List.of(), Map.of(), principalId, branchId);
-        // BL-283: a full run cap answers as an empty Optional instead of a thrown 409 — the throw used
+        // A full run cap answers as an empty Optional instead of a thrown 409 — the throw used
         // to cross `createScheduled`'s REQUIRED boundary and poison the caller's transaction.
         java.util.Optional<ChatSubmissionService.Submission> created = origin == null
                 ? chatSubmissionService.tryCreateScheduled(

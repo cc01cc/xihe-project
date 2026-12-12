@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 /**
- * PLAN-0608 C′ (decision #8): the explicit, <em>path-addressed</em> session
+ * The explicit, <em>path-addressed</em> session
  * creation surface. Unlike {@code POST /api/v1/sessions} it never depends on
  * "what the tab happened to have selected", which is what made the UI path
- * unusable for multi-workspace members (review P0-1).
+ * unusable for multi-workspace members.
  *
  * <p>Conflicts and ambiguity are owned by {@link SessionCreationService}; this
  * controller only maps HTTP to that single decision point.
@@ -50,7 +50,7 @@ public class WorkspaceSessionController {
         try {
             Session session = sessionCreationService.create(TenantContext.getUserId(), workspaceId, workspaceHeader,
                     SessionRequests.paramsFrom(request));
-            // task-2197: the created view's agentPrincipalId is the default-TO participant row
+            // The created view's agentPrincipalId is the default-TO participant row
             // (null when the Session has none — display class, no exception, no column fallback).
             UUID primaryPrincipalId = sessionParticipantService.defaultToPrincipalIdFor(session.getId()).orElse(null);
             var effective = sessionService == null ? null

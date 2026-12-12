@@ -6,15 +6,16 @@ import org.springframework.http.HttpStatus;
 import java.util.Locale;
 
 /**
- * One approval decision (PLAN-0328 M1, spec/approval.md §14).
+ * One approval decision ({@code spec/security/approval.md}).
  *
  * <p>Three grant tiers ({@code once} / {@code session} / {@code saved}), plain rejection with
- * optional feedback, and the persistent {@code reject_always} deny (decision #25). The legacy
- * boolean body maps to {@code once} / {@code reject}, so the pre-0328 UI keeps working.</p>
+ * optional feedback, and the persistent {@code reject_always} deny. The boolean {@code approved}
+ * body is the two-value shorthand of that vocabulary: {@code true} is {@code once}, {@code false}
+ * is {@code reject}.</p>
  *
  * <p>Validation is deliberately fail-closed: an unknown kind, feedback on an approval, a layer
  * on a non-persistent kind, or a rule override on a non-granting kind is a 400 — never a silent
- * coercion (spec §12 "未知/解析失败的选项 → fail-closed").</p>
+ * coercion, so an unparseable option can never widen the caller's authority.</p>
  */
 public record ApprovalDecision(Kind kind, String feedback, String layer, String actionClass, String resource) {
 

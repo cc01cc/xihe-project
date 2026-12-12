@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0528 public Guidance surface for the run's owning user (frozen wire:
+ * Guidance surface for the run's owning user (frozen wire:
  * spec/session/chat-run-operation.md §Run Guidance). No SSE events by ruling:
  * clients refetch this snapshot after submit and on run terminal events.
  */
@@ -31,7 +31,7 @@ public class ChatRunGuidanceController {
 
     private final ChatRunGuidanceService service;
     /**
-     * PLAN-0536: only present under the {@code e2e} profile, so dev and prod
+     * Only present under the {@code e2e} profile, so dev and prod
      * resolve {@code null} and the production path is unchanged.
      */
     private final ObjectProvider<E2eGuidanceBarrier> e2eBarrier;

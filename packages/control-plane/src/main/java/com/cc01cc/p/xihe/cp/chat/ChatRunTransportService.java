@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** Sole writer for durable provider HTTP attempt lifecycle rows (PLAN-0508). */
+/** Sole writer for durable provider HTTP attempt lifecycle rows. */
 @Service
 public class ChatRunTransportService {
 

@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * task-1913: the chat-side implementation of {@link DecisionGuardPort}.
+ * The chat-side implementation of {@link DecisionGuardPort}.
  *
  * <p>It evaluates through {@link DecisionGuardAnswerer} (the one policy, no second approval
  * chain) and applies an ALLOW/DENY through the existing domain commands:
- * {@code ApprovalService.decide} for approvals and {@link UserQuestionService#answerOnBehalf}
- * for user questions. Both commands keep their own identity and audit semantics; this bridge
- * only supplies the server-derived represented user.</p>
+ * {@code ApprovalService.decide} for approvals and {@link UserQuestionService#answerOnBehalf} for
+ * user questions. Each command keeps its own identity and audit semantics; this bridge
+ * supplies only the server-derived represented user.</p>
  */
 @Component
 public class DecisionGuardBridge implements DecisionGuardPort {

@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PLAN-0635 M3 (D35-02 ruling A): the session command registry.
+ * The session command registry.
  *
  * <p>Availability is decided <b>here</b>, never in the UI: the browser only renders what the
  * registry returns. Each command declares a {@code policyTool} — an <em>existing</em> tool face
@@ -24,7 +24,7 @@ import java.util.List;
  * comes from the structured log line below ({@code command → policyTool → verdict}), not from
  * leaking the mechanism into the response.
  *
- * <p>Availability semantics (ruling A, 2026-11-02):
+ * <p>Availability semantics:
  * <ul>
  *   <li>{@code available=false, reason="approval_required"} — the policy would ask; the UI must
  *       keep showing the command (greyed + reason), never hide it: a hidden command means the
@@ -36,9 +36,9 @@ import java.util.List;
  *       unreadable policy context (fail-closed; the run itself is unaffected).</li>
  * </ul>
  *
- * <p>M3 v1 exposes built-in commands only. Skill-derived commands ({@code /skill:<name>}) are
- * designed but not implemented: their listing must come from the PLAN-0628 run snapshot
- * ({@code skills_snapshot} + {@code skill_read}), which is not in develop yet (D35-07).
+ * <p>The registry exposes built-in commands only. Skill-derived commands ({@code /skill:<name>}) are
+ * designed but not implemented: their listing must come from the Run's frozen skills snapshot
+ * ({@code skills_snapshot}) plus the {@code skill_read} face, neither of which exists yet.
  */
 @Service
 public class SessionCommandCatalog {
