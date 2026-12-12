@@ -3,8 +3,8 @@ import { CONFIG_SCHEMA_CATALOG } from "../../../lib/configSchemaCatalog";
 import { MOCK_VALUES } from "../data/mockValues";
 
 /**
- * task-127：MOCK_VALUES 覆盖门 —— 每个 schema 字段必须有真实取值（禁占位）。
- * schema 事实只来自产品侧生成器 `configSchemaCatalog.ts`，不再维护预览专用副本。
+ * MOCK_VALUES 覆盖门 —— 每个 schema 字段必须有真实取值（禁占位）。
+ * schema 事实只来自产品侧生成器 `configSchemaCatalog.ts`，不维护预览专用副本。
  */
 
 const UI_DOMAINS = [

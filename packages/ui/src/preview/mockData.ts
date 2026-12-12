@@ -39,7 +39,7 @@ export const mockSessions: Session[] = [
         createdAt: "2026-11-03T09:12:00Z",
         updatedAt: "2026-11-03T10:02:00Z",
         workspaceId: PREVIEW_WORKSPACE_ID,
-        // task-2197: simulates the Session's default-TO projection (no longer a single Session column).
+        // Simulates the Session's default-TO projection (the agent principal is not a Session column).
         agentPrincipalId: "7a10c3e0-0000-4000-8000-0000000000a1",
         modelProvider: "anthropic",
         modelName: "claude-sonnet-4.5",
@@ -287,7 +287,7 @@ export const mockAgents: WorkspaceAgentBinding[] = [
 ];
 
 /**
- * Mock agent-principal role bindings for the M5 T5.2 preview block.
+ * Mock agent-principal role bindings for the preview block.
  * `a1` has one editable row plus one seed row; `a2` is deliberately unbound.
  */
 export const mockAgentRoleBindings: Record<string, AgentRoleBinding[]> = {
@@ -331,7 +331,7 @@ export const mockAgentRoleCapByAgent: Record<string, string[]> = {
 };
 
 /** Rows follow the current `WorkspaceAgentMemory` wire: `pinned`, `updatedAt`, `content`, `origin`
- *  （V106 删掉了 `type` 分类列，来源字段是 `origin`: manual/run）。 */
+ *  （来源字段是 `origin`: manual/run）。 */
 export const mockMemories: WorkspaceAgentMemory[] = [
     {
         id: "mem-1",
@@ -595,7 +595,7 @@ export const mockBindings: ApiBindingSet = {
 };
 
 /* ------------------------------------------------------------------ *
- * PLAN-0679 T3.1: provider-request fingerprint block (`SessionMonitorPanel`).
+ * Provider-request fingerprint block (`SessionMonitorPanel`).
  * Shapes mirror the OpenAPI `ProviderRequestFingerprint*` schemas; the panel receives
  * these through its fetch seam, so the preview stays offline.
  * ------------------------------------------------------------------ */
@@ -697,7 +697,7 @@ export const mockProviderFingerprintError: ProviderRequestFingerprintView = {
     request: mockFingerprintRequestMeta,
 };
 /**
- * task-112：`RunBudgetSummary` 的 fixture —— 与 `api.getChatRunStatus` 的返回类型同形。
+ * `RunBudgetSummary` 的 fixture —— 与 `api.getChatRunStatus` 的返回类型同形。
  *
  * 取**真机读数**的形状而非整数占位：`tokenCount` 13166 / `budgetConsumed` 1262 来自 stack-5 上
  * run `cd378844-802c-4e92-a05c-1734c584ac4d` 的 `GET /api/v1/chat/runs/{id}`（2026-11-19 实测），
@@ -729,7 +729,7 @@ export const mockChatRunStatusUnrecorded: Awaited<ReturnType<typeof api.getChatR
 };
 
 /**
- * task-83 第三腿：`SessionMonitorPanel` 的 fixture（供 preview 挂真面板量行宽）。
+ * `SessionMonitorPanel` 的 fixture（供 preview 挂真面板量行宽）。
  *
  * 取值刻意取**真实量级**：UUID 36 字符、`errorCode` 用真实码、时间戳用 ISO。
  * 理由：这个面板的 `font-mono` 内容主要是 runId / errorCode / revision 这类**长串**，
@@ -906,7 +906,7 @@ export const mockLongWindowsPathToolCall: ToolCall = {
     completedAt: "2026-11-11T05:46:09Z",
 };
 
-// 正对照（task-102 压力腿可见性）：**单行**超长参数 JSON —— 没有硬换行，折行完全由字宽决定。
+// 正对照（压力腿可见性）：**单行**超长参数 JSON —— 没有硬换行，折行完全由字宽决定。
 // 用途：证明 1.5× 字距压力腿对「break-all 的 pre 块」真的会增行；若这张都不增行，
 // 就说明压力腿对这类块失明，chat-long 的「0」必须改写成 n/a。
 export const mockLongWrapProbeToolCall: ToolCall = {

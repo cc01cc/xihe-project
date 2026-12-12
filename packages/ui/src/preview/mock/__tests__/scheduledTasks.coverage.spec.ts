@@ -1,12 +1,12 @@
 /**
- * task-72 的机器判据：**mock 车道真的有自动化任务与仓库状态两条读面**，且形状/判定照契约。
+ * 机器判据：**mock 车道真的有自动化任务与仓库状态两条读面**，且形状/判定照契约。
  *
  * <p>为什么要钉死这些：根因是「端点根本不存在」（`grep 'scheduled-tasks' src/preview/` = 0 命中），
  * 页面在 mock 车道上整页红条「请求失败」+ 错误码 `MOCK_ENDPOINT_MISSING`。如果测试只断言
  * 「不再是 404」，下一次有人把 404 通配成 200 也能过 —— 所以这里同时钉住五类反例：
  * ① 未知 workspace 仍 404 `WORKSPACE_NOT_FOUND`（不是把所有 404 都改成 200）；
- * ② `/scheduled-tasks/{id}` 子路由仍 404（列表路由不得吞掉详情/处置面 —— 那四条本卡故意不实现）；
- * ③ 外壳逐字段等值于 e2e 桩（`e2e/mock/helpers/auth.ts:1448-1462` 的 task-174 桩形状）；
+ * ② `/scheduled-tasks/{id}` 子路由仍 404（列表路由不得吞掉详情/处置面 —— 那四条故意不实现）；
+ * ③ 外壳逐字段等值于 e2e 桩（`e2e/mock/helpers/auth.ts:1448-1462`）；
  * ④ 四颗计数 chip 与夹具一致（`all/active/pending/done` 的集合划分能对上，不允许「计数与可见项矛盾」）；
  * ⑤ git-status 的每条 entry 路径在虚拟文件系统里**真实存在**（不是编一个树里没有的文件）。
  */
@@ -118,7 +118,7 @@ describe("mock 自动化任务读面：形状照契约（task-72）", () => {
         const answer = await call(handler, listUrl);
         expect(answer.status).toBe(200);
         const body = asPage(answer.body);
-        // 外壳四个字段逐条钉住（`e2e/mock/helpers/auth.ts:1453-1462` 的 task-174 桩就是这一份）。
+        // 外壳四个字段逐条钉住（`e2e/mock/helpers/auth.ts:1453-1462` 的桩就是这一份）。
         expect(body.workspaceId).toBe(WS);
         expect(body.page).toBe(0);
         // 页面发的是 `?size=200`（`stores/scheduledTasks.ts` 的 `listScheduledTasks(ws, { size: 200 })`）。

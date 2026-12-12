@@ -7,12 +7,12 @@ import {
 } from "../data/workspaceEnvironment";
 
 /**
- * task-54（D-1444）：环境页「托管副本冻结态」的 mock 开关。
+ * 环境页「托管副本冻结态」的 mock 开关。
  *
  * <p>为什么要给一个 mock 开关写覆盖测：它是**同一个 commit 能拍出两组不同外观的图**的唯一变量，
  * 而这个变量的证据面（manifest `env`）本身也需要有人钉住「默认态真的没被污染」。
  * 少了这条，把夹具默认值悄悄改成 managed_import 也能让所有测试绿 —— 那种改法会让预览图
- * 谎报产品默认态（PLAN-0618 后新建工作区只能 direct_attach）。</p>
+ * 谎报产品默认态（新建工作区只能 direct_attach）。</p>
  */
 const WS = "9f8e7d6c-5b4a-4321-8fed-cba987654321";
 

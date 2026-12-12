@@ -1,5 +1,5 @@
 /**
- * task-127：单页稿的**示例值表** —— 产品 schema catalog 里每个可见字段一份真实感取值（禁占位）。
+ * 单页稿的**示例值表** —— 产品 schema catalog 里每个可见字段一份真实感取值（禁占位）。
  *
  * 值域纪律：enum 字段的值必须 ∈ SCHEMA_CATALOG options（对账脚本逐键校验）；
  * 文案用产品语境真实样例（连接名 / 模型名 / 路径），不写 xxx / lorem / placeholder。
@@ -8,7 +8,7 @@
 
 import { apiRequestTemplateEntries } from "./apiRequestTemplates";
 
-/** task-1411：并域后各旧域的夹具值在合并域内展开（避免同一 key 写三份字面量）。 */
+/** 合并域内展开原各域的夹具值（避免同一 key 写三份字面量）。 */
 const MODEL_PROFILE_VALUES = {
     "profile.providerId": "anthropic",
     "profile.connectionKey": "conn-claude-primary",
@@ -25,14 +25,14 @@ const MODEL_PROFILE_VALUES = {
 
 const MODEL_TEMPLATE_VALUES = {
     ...apiRequestTemplateEntries(),
-    // task-1411：并入 model-config 的另外两个模板键（CP schema 要求存在且非空）。
+    // 并入 model-config 的另外两个模板键（CP schema 要求存在且非空）。
     connectionDefaultTemplates: JSON.stringify({}),
     providerModelBindings: JSON.stringify({}),
 };
 
 const AGENT_TEMPLATE_VALUES = {
-    // task-910：CP 配置键 `agent-config.roles` → `presets`（task-903 重生成产品 schema catalog），
-    // 本表必须同步；字段形态对齐 config-schemas/agent-config.json $defs.preset。
+    // CP 配置键是 `agent-config.presets`，本表必须与产品 schema catalog 同步；
+    // 字段形态对齐 config-schemas/agent-config.json $defs.preset。
     presets: [
         {
             id: "6f1c0d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f",
@@ -88,7 +88,7 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
         runMaxTurnsCeiling: 200,
         runMaxElapsedSecondsCeiling: 7200,
         runMaxTokensCeiling: 1000000,
-        // task-136：9a4cffa99 追平 CP schema 时只加了 catalog 未补值 ⇒ task-127 覆盖门 2 红。
+        // catalog 新增字段必须同批补值，否则覆盖门会红。
         budgetAccounting: "growth",
         loopRepeatWarn: 3,
         loopRepeatRefuse: 6,
@@ -107,12 +107,11 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
         delegationMaxCountCeiling: 12,
         delegationMaxDepthCeiling: 4,
         loopExemptTools: ["workspace.read_file", "workspace.list_dir", "workspace.stat"],
-        // task-186：b73f60027（task-106 / D-928）追平 CP schema 时只加了 catalog 未补值 ⇒
-        // task-127 覆盖门 1 红（与 :31 的 task-136 同一坑）。默认智能体是「调用方没给
+        // catalog 新增字段必须同批补值，否则覆盖门会红。默认智能体是「调用方没给
         // agentPrincipalId、工作区也没默认绑定」时的兜底主体，取值形态同 defaultParticipants 的主体 id。
         defaultAgentPrincipalId: "3a2b1c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-        // D-1438 / task-94：独立会话默认参与者（数组键，schema 为 json）——
-        // 新增 schema 字段必须同批补 mock 取值，否则 task-127 覆盖门会红。
+        // 独立会话默认参与者（数组键，schema 为 json）——
+        // 新增 schema 字段必须同批补 mock 取值，否则覆盖门会红。
         defaultParticipants: [
             {
                 principalKind: "AGENT",
@@ -192,7 +191,7 @@ export const MOCK_VALUES: Record<string, Record<string, unknown>> = {
         topK: 6,
         minScore: 0.35,
     },
-    // 两域此前缺 fixtures（GET entries=0 触发证据门红）：补真实感样例，字段形状待 dev-2 清单登记。
+    // 这两个域的 fixtures 必须非空（GET entries=0 会触发证据门红）；字段形状待清单登记。
     "context-templates": {
         templates: [
             {

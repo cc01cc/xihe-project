@@ -1,9 +1,9 @@
 import type { ApiOrgUnitMember, ApiOrgUnitNode } from "../../../composables/api";
 
 /**
- * PLAN-0773 M3（task-240）：组织单元 mock 夹具（真页面 + mock 数据预览用）。
+ * 组织单元 mock 夹具（真页面 + mock 数据预览用）。
  *
- * <p>这里同时钉住三件在真契约里容易造错的事（卡面 ⑥ 的反例守卫）：</p>
+ * <p>这里同时钉住三件在真契约里容易造错的事（反例守卫）：</p>
  * ① `orgUnitId` 是**成员实际所在单元**，不是父单元 —— 三个成员分别落在三个不同单元，
  *    任何"照抄父单元 id"的填法都会让页面显示错名字（单测 `OrgMembersView.spec` 同款断言）；
  * ② `hasChildren` 与真实子集一致（有子级才是 true），懒加载据此决定要不要发请求；

@@ -17,11 +17,11 @@ import {
 } from "../data/previewPermissions";
 
 /**
- * task-449 / D-1287（D-1281 同形）的机器判据：**夹具真的被路由消费**，且形状与判定照 CP。
+ * 机器判据：**夹具真的被路由消费**，且形状与判定照 CP。
  *
  * <p>两条判据缺一不可：①「造了数据没人用」—— 每个导出夹具都必须能从至少一条路由拿到；
  * ②「用了但形状/判定是发明的」—— 信封、required 字段、capSource 四态、PUT 空体=baseline、
- * 未知 suffix 仍 404 逐条钉。task-417 的浏览器证据依赖这里的四态样本真的存在。</p>
+ * 未知 suffix 仍 404 逐条钉。浏览器证据依赖这里的四态样本真的存在。</p>
  */
 
 interface Captured {
@@ -110,7 +110,7 @@ describe("mock 工作区智能体夹具被路由消费（task-449）", () => {
             ]) {
                 expect(row, key).toHaveProperty(key);
             }
-            // hooks 是对象文档不是数组（PLAN-0625 Gap I）。
+            // hooks 是对象文档不是数组。
             expect(Array.isArray(row.hooks)).toBe(false);
         }
     });
@@ -271,7 +271,7 @@ describe("mock 工作区智能体夹具被路由消费（task-449）", () => {
 
 /**
  * 第 14 条缺口（浏览器实测照出来的，不是代码地图上数出来的）：写面判据要的工作区档原子
- * 此前根本不在投影里 ⇒ 「修改上限」按钮恒禁用 ⇒ 417 的写回环无法取证。
+ * 不在投影里时 ⇒ 「修改上限」按钮恒禁用 ⇒ 写回环无法取证。
  */
 describe("mock 权限投影的工作区档授予（task-449 浏览器实测补缺）", () => {
     it("GET /me/permissions 带 workspaces[]，MANAGE_WORKSPACE_AGENTS 在册且 resource 是具体工作区", async () => {
@@ -323,9 +323,9 @@ describe("mock 权限投影的工作区档授予（task-449 浏览器实测补�
 });
 
 /**
- * task-469（417 P1-6）：**live 生效权限读面**的 mock 判据。核心不是「有这条路由」，而是
+ * **live 生效权限读面**的 mock 判据。核心不是「有这条路由」，而是
  * **它真的按 live 语义求值**：与快照分得开（两个方向都有样本）、命中来源两态、显式零权限仍是零、
- * 未知 suffix 仍 404（不通配 200 掩盖缺口，D-1248）。契约 `EffectiveCapView`（openapi:6994）7 required。
+ * 未知 suffix 仍 404（不通配 200 掩盖缺口）。契约 `EffectiveCapView`（openapi:6994）7 required。
  */
 describe("mock live effective-cap 读面（task-469）", () => {
     const capUrl = (pid: string) => `/workspaces/${WS}/agents/${pid}/effective-cap`;
@@ -366,7 +366,7 @@ describe("mock live effective-cap 读面（task-469）", () => {
             const grantSources = provenance.grantSources as Record<string, unknown>;
             expect(typeof grantSources).toBe("object");
             expect(grantSources).not.toBeNull();
-            // task-91：键集 == 两个 id 数组的并集（契约原文），值只能是 string。
+            // 键集 == 两个 id 数组的并集（契约原文），值只能是 string。
             const union = [
                 ...(provenance.principalGrantIds as string[]),
                 ...(provenance.bindingGrantIds as string[]),
@@ -467,9 +467,9 @@ describe("mock live effective-cap 读面（task-469）", () => {
     });
 
     it("mock 边界留痕：天花板权威是角色绑定行，不是 row.roleIds 那个显示字段", async () => {
-        // disabled / legacy 两行**没有角色绑定行**（种子里只有 explicit/zero/inherit 三条）
+        // `disabled` / `legacy` 两行**没有角色绑定行**（种子里只有 explicit/zero/inherit 三条）
         // ⇒ 天花板为空 ⇒ live 为空，即使 row.roleIds 写着 EDITOR。这是 mock 的既有数据形态，
-        // **本批不改夹具数据去凑判据**（D-1319）；真值在 CP 的角色绑定，mock 只近似到绑定行这一层。
+        // **不改夹具数据去凑判据**；真值在 CP 的角色绑定，mock 只近似到绑定行这一层。
         for (const pid of [MOCK_AGENT_PRINCIPAL_IDS.disabled, MOCK_AGENT_PRINCIPAL_IDS.legacy]) {
             expect(agentRoleBindingsOf(pid)).toEqual([]);
             const view = await viewOf(pid);

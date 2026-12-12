@@ -15,11 +15,11 @@ import {
 import { mockTeamTasks } from "../data/teamTasks";
 
 /**
- * task-25 D（`D-1175` 收窄重开）的机器判据：**新夹具真的被路由消费**，且形状照契约。
+ * 机器判据：**夹具真的被路由消费**，且形状照契约。
  *
  * <p>两条判据缺一不可：①「造了数据没人用」——每个导出夹具都必须能从至少一条路由拿到；
  * ②「用了但形状是发明的」——required 字段、role enum、裸数组 vs 信封、四类投影形状逐条钉。
- * cp-2 `task-392` 依赖这里的高风险桶样本（长代码行 / 长日志行 / 深路径 / 长 CJK / 超长不可断 token）
+ * 高风险桶样本（长代码行 / 长日志行 / 深路径 / 长 CJK / 超长不可断 token）
  * 真的出现在消息体里，所以样本存在性也是判据，不是装饰。</p>
  */
 
@@ -255,7 +255,7 @@ describe("mock 会话夹具被路由消费（task-25 D）", () => {
             available: ["view", "workspace", "full"],
         });
 
-        // task-146：S1 有非空 team-tasks 夹具（看板真挂载读数用），形状必须过 api.ts:447 的 14 字段；
+        // S1 有非空 team-tasks 夹具（看板真挂载读数用），形状必须过 api.ts:447 的 14 字段；
         // 无夹具的会话仍回合法空集 —— 两条都钉，否则「造了数据没人用」或「用空集掩盖缺口」都会漏。
         const tasks = await call(handler, `/sessions/${SESSION_ID}/team-tasks`);
         expect(tasks.status).toBe(200);
@@ -435,6 +435,6 @@ describe("mock 会话夹具被路由消费（task-25 D）", () => {
         }
     });
     // 会话级 SSE（`/events?sessionId=`）不在这里断言：它**永不 end**，本文件的假 res 以 end 为解析时机，
-    // 挂上来会把用例吊死。它的判据在浏览器侧（task25-preview-sessions.spec.ts 的失败门禁：
+    // 挂上来会把用例吊死。它的判据在浏览器侧（preview-sessions 的失败门禁：
     // 404 会让 fetch-event-source 无限重连并刷 console error）。
 });

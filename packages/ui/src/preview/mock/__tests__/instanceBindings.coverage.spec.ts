@@ -58,7 +58,7 @@ function call(handler: ApiHandler, url: string, method = "GET", body?: unknown):
 }
 
 /**
- * task-54（D-1444）：`GET /bindings?scopeType=instance` 的机器判据。
+ * `GET /bindings?scopeType=instance` 的机器判据。
  *
  * <p>这条面是组织成员**详情抽屉段②**的数据源；在补它之前是 404（`MOCK_ENDPOINT_MISSING`）⇒
  * 段②渲染成 error 态。四条判据缺一不可：①路由真的被消费（不是造了没人用）；②**两个 subject**
@@ -88,7 +88,7 @@ describe("GET /bindings?scopeType=instance（task-54 段②数据源）", () => 
         const subjects = rows.map((row) => row.subjectId);
         expect(subjects).toContain("mock-user");
         expect(new Set(subjects).size).toBe(rows.length);
-        // 张安（mock-user）在实例层是 USER（V87 种子的注册最小集角色）
+        // 张安（mock-user）在实例层是 USER（注册最小集角色）
         const own = (
             answer.body as { bindings: Array<{ subjectId: string; roleName: string }> }
         ).bindings.filter((row) => row.subjectId === "mock-user");

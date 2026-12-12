@@ -1,5 +1,5 @@
 /**
- * task-165 · mock lane 的实例层凭据与 MCP 资源
+ * mock lane 的实例层凭据与 MCP 资源
  * （`/api/v1/instance/{credentials,mcp}`）。
  *
  * <p><b>为什么把状态与判定放在这里而不是塞进 `api-server.ts`</b>：`api-server.ts` 已经 1000+ 行
@@ -8,7 +8,7 @@
  * （见 `__tests__/instanceResources.mock.spec.ts`）。</p>
  *
  * <p><b>状态是可变的**内存集合**</b>：新建/删除/PATCH 真的改数组 —— 否则拍图时点「创建」后
- * 列表不变，等于把「假保真」拍进交付图（task-146 的旧账）。进程内单例，dev server 重启即复位。</p>
+ * 列表不变，等于把「假保真」拍进交付图。进程内单例，dev server 重启即复位。</p>
  *
  * <p><b>不校验业务规则</b>：这里只做形状与状态码，不复制 CP 的授权/唯一性/引用约束。
  * mock lane 的职责是「让真组件拿到真形状的数据」，不是第二套后端。</p>

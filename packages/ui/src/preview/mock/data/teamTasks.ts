@@ -1,10 +1,10 @@
 /**
- * task-146：team-board 真挂载读数用的 mock 任务投影夹具。
+ * team-board 真挂载读数用的 mock 任务投影夹具。
  *
  * <p>为什么需要：`ChatPanel.vue:1788` 用 `v-if="teamTasksStore.hasContent"` 挂载看板，
  * 真栈所有可得会话的 `team_tasks` 都是空集合，且 CP 只有读端点
  * （`TeamTaskController.java:34` GET 列表 / `:48` GET 单条，**无写端点**）⇒ 真栈造不出任务卡。
- * 预览车道此前也硬回 `{ tasks: [] }`（"合法空集，不伪造行"），于是看板在两条车道上都挂不起来。</p>
+ * 预览车道若对空态会话一律回 `{ tasks: [] }`（"合法空集，不伪造行"），看板就没有内容可挂。</p>
  *
  * <p>本夹具口径：**只给 S1 一份非空投影**，其余会话仍走合法空集（空态是真实形态，不能被抹掉）。
  * 字段集照 `ApiTeamTask`（api.ts:447，14 字段）与 `normalizeTeamTaskProjection`

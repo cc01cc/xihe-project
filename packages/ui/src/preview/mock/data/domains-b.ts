@@ -47,7 +47,7 @@ import { writableAtOf, type MockDomain } from "./types";
  */
 const userPreference: MockDomain = {
     id: "user-preference",
-    // [task-81 D-829 ②] 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
+    // 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
     layerDerivedOnly: true,
     label: "偏好设置",
     summary: "两个键都能存进 CP，但界面外观不读它们：主题与语言真正生效的是浏览器本地存储。",
@@ -87,11 +87,11 @@ const userPreference: MockDomain = {
  * logging：6 个真键，全部仅实例层可写。
  *
  * 只讲一件事：**哪个键真的会改变日志**。`levelCp` / `levelAgent` 有消费方且热应用；
- * `logLevel` 是 legacy（被 `levelCp` 覆盖）；`levelRuntime` / `levelUi` 无消费方。
+ * `logLevel` 是被 `levelCp` 覆盖的通用键；`levelRuntime` / `levelUi` 无消费方。
  */
 const logging: MockDomain = {
     id: "logging",
-    // [task-81 D-829 ②] 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
+    // 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
     layerDerivedOnly: true,
     label: "日志",
     summary:
@@ -124,7 +124,7 @@ const logging: MockDomain = {
                 },
                 {
                     // [源码] logging.json:6；LoggingConfigInitializer.java:52-59 应用到
-                    //        com.cc01cc.p.xihe.cp，且写在 logLevel 之后 ⇒ 覆盖 legacy。
+                    //        com.cc01cc.p.xihe.cp，且写在 logLevel 之后 ⇒ 覆盖 logLevel。
                     key: "levelCp",
                     label: "CP 日志级别",
                     help: "[源码] CP 自身日志级别，写入后由 CP 热应用（无需重启）；它优先于 `logLevel`，所以只改 `logLevel` 看不到变化。",
@@ -182,7 +182,7 @@ const logging: MockDomain = {
  */
 const jobPolicy: MockDomain = {
     id: "job-policy",
-    // [task-81 D-829 ②] 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
+    // 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
     layerDerivedOnly: true,
     label: "任务策略",
     summary: "后台任务的默认时限与硬上限。上限会钳制默认值和模型传入的值，0 表示未设上限。",

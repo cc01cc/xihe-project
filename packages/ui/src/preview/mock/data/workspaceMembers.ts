@@ -1,9 +1,9 @@
 /**
- * 工作区成员面（`/api/v1/workspaces/{workspaceId}/members`）的夹具 + dispatch —— task-38。
+ * 工作区成员面（`/api/v1/workspaces/{workspaceId}/members`）的夹具 + dispatch。
  *
  * ## 为什么有这个文件
- * 用户实拍：工作区「成员」页（`/workspace/<id>/members`）报 `出错: API error 404`。
- * 根因不是页面写错，是 **mock 车道根本没有这条端点**：`api-server.ts` 里只实现了
+ * 没有这条端点时，工作区「成员」页（`/workspace/<id>/members`）会报 `出错: API error 404`。
+ * 根因不是页面写错，是 **mock 车道没有这条端点**：`api-server.ts` 里只实现了
  * `/org-units/{id}/members`（组织成员），`workspaces/` 前缀的分支只有 sessions / checkpoints /
  * agents / environment / jobs / stdio-servers / mcp/servers ⇒ 产品页拿到 404，渲染错误态。
  * 而 `ApiError.message` 在响应体缺 `code` 时回退成 `API error <status>`（`composables/api.ts:2549`），
@@ -17,17 +17,17 @@
  * - `DELETE /{userId}` → 204（无体）；404 `MEMBER_NOT_FOUND`；409 `LAST_OWNER`；
  * - 未知 workspace ⇒ 404 `WORKSPACE_NOT_FOUND`（**不是**把所有 404 都改成 200 —— 那条反例由
  *   `__tests__/workspaceMembers.coverage.spec.ts` 钉住）。
- * `role` 只出 `OWNER|EDITOR|VIEWER`：契约里 legacy `ADMIN/MEMBER` **投影**为 `EDITOR`，不往 UI 漏旧词。
+ * `role` 只出 `OWNER|EDITOR|VIEWER`：契约的 `ADMIN/MEMBER` **投影**为 `EDITOR`，不往 UI 漏旧词。
  *
  * ## 两个只有 mock 才需要的开关（都写在这里，不自创第三个）
- * - `XIHE_UI_MOCK_MEMBER_VIEWER=1` ⇒ 模拟「非 OWNER」：读也 403 `WORKSPACE_FORBIDDEN`（PLAN-0565 裁定 #2：
+ * - `XIHE_UI_MOCK_MEMBER_VIEWER=1` ⇒ 模拟「非 OWNER」：读也 403 `WORKSPACE_FORBIDDEN`（
  *   VIEWER 连列表都不给），写也 403。默认关闭，与 `XIHE_UI_MOCK_DENIED` / `_NONADMIN` 同形。
  * - 唯一 OWNER 的「降级/移除」⇒ 409 `LAST_OWNER`：这条**不需要开关**，它是真实判定（server-authoritative），
  *   用户下面就会点「把自己改成只读」「移除自己」。
  *
  * ## 不做什么（诚实边界）
  * 不复刻 CP 的审计落库、`role_bindings`、账号密码/邀请流，也不做「按 email 邀请」——契约里添加成员
- * **只按唯一 username**（PLAN-0565 裁定 #7），多给一条入口等于教 UI 走不存在的路。
+ * **只按唯一 username**，多给一条入口等于教 UI 走不存在的路。
  */
 
 export interface MockWorkspaceMember {
@@ -88,7 +88,7 @@ const INITIAL_MEMBERS: MockWorkspaceMember[] = [
 
 /**
  * 成员表。**可变**：POST/PATCH/DELETE 真的改它 —— 否则「加完人列表不变」会在预览里被
- * 当成产品 bug（task-449 同款教训：夹具必须是路由真的消费的那一份）。
+ * 当成产品 bug（夹具必须是路由真的消费的那一份）。
  */
 let members: MockWorkspaceMember[] = INITIAL_MEMBERS.map((row) => ({ ...row }));
 
@@ -144,7 +144,7 @@ function validateUsername(
 
 /**
  * 成员面 dispatch。未知 suffix/方法一律回 `null` ⇒ 上层 404 `MOCK_ENDPOINT_MISSING`，
- * **不做通配 200 掩盖缺口**（D-1248）。
+ * **不做通配 200 掩盖缺口**。
  */
 export async function handleWorkspaceMemberResource(
     method: string,

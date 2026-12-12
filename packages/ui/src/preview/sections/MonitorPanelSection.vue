@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * task-83 第三腿：`SessionMonitorPanel`（运行态监控面板）在 **dock 面板宽**下的行宽样本。
+ * `SessionMonitorPanel`（运行态监控面板）在 **dock 面板宽**下的行宽样本。
  *
  * 为什么单独开一块：这个面板是全包 `font-mono` 密度第 2 的地方（11 处），也是**唯一不在设置区**
  * 的高密度使用点，而它天生住在窄容器里（dock 宽 320–480）。只量宽容器（设置区 1152px 内容列）
  * 会得到一个「无顶行」的结论，却无法区分「真没有」与「这个容器宽根本不会顶行」。
  *
  * 三档宽度固定 320 / 400 / 480（dock 的 min / 常用 / max），每档一个真实面板实例，
- * 容器高 640px 与 dock 常态高度同量级。量法见 `one/.tmp/xh/task83/measure-mono-width.mjs`。
+ * 容器高 640px 与 dock 常态高度同量级。
  *
  * 数据：全部走面板的 fetch seam 注入，**不发任何请求**（生产恒用 `api.*`）。
  * 四个 seam 都得给：面板会自动选中 activity[0] 的 run 并取 attempts / trace / 指纹，
@@ -116,7 +116,7 @@ const fingerprintFetcher = async (): Promise<ProviderRequestFingerprintView> =>
     mockProviderFingerprintView;
 
 /**
- * task-112：`RunBudgetSummary` 自己读 `GET /chat/runs/{runId}`，与上面四条不是同一个端点 ——
+ * `RunBudgetSummary` 自己读 `GET /chat/runs/{runId}`，与上面四条不是同一个端点 ——
  * 只挡那四条时它仍会打到真 CP。三档宽度刻意给**两种读数**：320 用「有记账值」的样例，
  * 480 用「`budgetConsumed` 未记录」的历史回合样片，正好把 null ≠ 0 的分辨摆在同一屏。
  */

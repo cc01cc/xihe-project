@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isNonAdminPreviewMode, mockAuthCapabilities } from "../data/previewPermissions";
 
 /**
- * task-227 ⑨ 类 H-11 的截图证据通道：`SettingsForbiddenView` 只在 `capabilities.isInstanceAdmin === false`
+ * 截图证据通道：`SettingsForbiddenView` 只在 `capabilities.isInstanceAdmin === false`
  * 时渲染，而 mock 的能力位恒为 true ⇒ 该页面在 mock 车道上没有任何可达路径，截图证据断在这里。
  * 这里钉住新增的 `?nonadmin=1` 门：**只摘一个能力位**（演"少一个能力位"，不是"降成空集"——
  * 后者在 CP 里不存在），且默认形态（无参数 / 只有 ?denied=1）一个字节都不变。

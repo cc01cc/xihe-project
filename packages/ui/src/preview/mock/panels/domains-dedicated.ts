@@ -3,18 +3,17 @@ import { writableAtOf, type MockDomain } from "../data/types";
 /**
  * 专用面板域（整块编辑）三份数据：embedding / agent-config / model-config。
  *
- * 分工（Lead 2026-11-11）：model-config 归另一份面板负责；本文件只写这三个域，且**只写数据、不建画布**
- * —— 列表态 / 详情态的版式原由设计稿 `screens/DomainPanelCanvas.vue` 渲染，该文件已随 `38c5b833` 删除；
- * 本文件现在只留数据。
+ * 分工：model-config 归另一份面板负责；本文件只写这三个域，且**只写数据、不建画布**
+ * —— 列表态 / 详情态的版式由 canvas 渲染；本文件只留数据。
  *
  * 徽标：面板域的资源计数由统一派生函数 `badgeOf()` 计算（量资源条数，单位取 `panel.unit`）；
- * 本文件**不提供第二个派生实现** —— 早先的 `panelBadgeOf()` 要求写死 unit，导致没有该 unit 的面板域
- * （如 `model-config`）长期显示「—」；该函数已删除，勿重新引入。
+ * 本文件**不提供第二个派生实现** —— 写死 unit 的派生会让没有该 unit 的面板域
+ * （如 `model-config`）永远显示「—」，不要再引入。
  *
  * 三条硬纪律的落点：
  * 1. 真组件：本文件不含任何标记，版式全部由 canvas 用 @/components/ui/** 渲染；
  * 2. 结论句标来源：summary / help 里凡是「结论」都带 [源码 file:line] / [文档] / [推导]；
- * 3. 与 PLAN-0762 无冲突：本文件不表态布局模型（rail 两模块 / 左栏三档宽都在外壳件里）。
+ * 3. 本文件不表态布局模型（rail 两模块 / 左栏三档宽都在外壳件里）。
  *
  * 事实基线（[源码] 2026-11-11 逐条核对，工作树 t233-ui-mock @ 884e7327f）：
  * - 12 个 UI 域：ConfigService.java:76-79；explicit-only：:82-83；
@@ -39,9 +38,9 @@ import { writableAtOf, type MockDomain } from "../data/types";
 const EMBEDDING_MODEL = "tongyi-embedding-vision-flash-2026-03-06";
 
 /**
- * embedding 的层可写性：解析链覆盖已在 `data/types.ts` 的 `RESOLVE_OVERRIDES` 内置
+ * embedding 的层可写性：解析链覆盖在 `data/types.ts` 的 `RESOLVE_OVERRIDES` 里
  * （chain = [workspace, user]，source = EmbeddingProfileService.java:97-104），
- * 所以这里直接调 `writableAtOf()` 即可 —— 本地不再做任何收窄（2026-11-11 裁定 ④ 落地后删除）。
+ * 所以这里直接调 `writableAtOf()` 即可 —— 本地不做任何收窄。
  */
 
 const embedding: MockDomain = {
@@ -408,7 +407,7 @@ const apiRequestTemplates: MockDomain = {
                             control: "select",
                             value: "published",
                             options: ["draft", "published"],
-                            // [task-81 ⑦-3] 列表里写「已发布」、控件却显示 published ⇒ 同一产品两种写法
+                            // 列表里写「已发布」、控件却显示 published ⇒ 同一产品两种写法
                             optionLabels: { draft: "草稿", published: "已发布" },
                             writableAt: writableAtOf("model-config", "templates[].status"),
                         },

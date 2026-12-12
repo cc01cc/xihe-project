@@ -1,22 +1,22 @@
 /**
- * task-449 / D-1287（D-1281 同形）：工作区智能体夹具 —— 让「冻结上限快照」有行可渲染。
+ * 工作区智能体夹具 —— 让「冻结上限快照」有行可渲染。
  *
- * 为什么存在：`GET /workspaces/{id}/agents` 此前回 `{agents:[]}`（合法空集）⇒
- * ① task-417 的快照标注与 `capSource` 来源徽标在 mock 车道**没有行可渲染**、拿不到浏览器证据；
- * ② `WorkspaceAgentsPanel` 消费 21 条 api 面，空集把其中缺失的那些**藏了起来**（本卡实测 13 条缺）。
- * 「空集不是没有缺口，是看不见缺口」（D-1281，task-25 会话夹具富化后照出 6 条缺口同形）。
+ * 为什么存在：`GET /workspaces/{id}/agents` 回 `{agents:[]}`（合法空集）时
+ * ① 快照标注与 `capSource` 来源徽标在 mock 车道**没有行可渲染**、拿不到浏览器证据；
+ * ② `WorkspaceAgentsPanel` 消费 21 条 api 面，空集把其中缺失的那些**藏了起来**（实测 13 条缺）。
+ * 「空集不是没有缺口，是看不见缺口」。
  *
  * 契约纪律（逐条照 CP，不发明字段）：
  * - 读面投影 = `WorkspaceAgentController.toView:286-316`：principalId / name / templateId /
  *   templateName / createdAt / permissionsSnapshot / capSource / bound / hooks / contextPolicy /
- *   disabled / **roleIds**（BL-326：required，手写序列化器曾静默漏发）。
+ *   disabled / **roleIds**（required，手写序列化器会静默漏发）。
  * - `permissionsSnapshot` 的原子是 `{actionClass, resource?}`（`toValue:322-335`：resource 只在存在时给）。
- * - **capSource 四态**（D-1109）：explicit 非空 / explicit 空=零权限 / baseline 空=继承 / 缺省=旧响应。
- *   空数组的语义由 capSource 决定，**不由长度猜** —— 这正是 417 修掉的错判（继承态被说成零权限）。
- * - 记忆信封 `{memories:[…]}`；角色绑定信封 `{bindings:[…]}`（2026-11-05 实测 wire；冻结稿写 items，UI 两者都收）。
+ * - **capSource 四态**：explicit 非空 / explicit 空=零权限 / baseline 空=继承 / 缺省=无来源。
+ *   空数组的语义由 capSource 决定，**不由长度猜** —— 继承态不能被说成零权限。
+ * - 记忆信封 `{memories:[…]}`；角色绑定信封 `{bindings:[…]}`（实测 wire；另一种稿写 items，UI 两者都收）。
  * - 写面 cap（`PUT /workspaces/{ws}/agents/{pid}`）：**空体 ⇒ baseline**；`{permissions:[…]}` ⇒ explicit
- *   （`[]` 永远表示零权限，不是「用基线」，46C 已否决）。响应 `{principalId,workspaceId,permissions,capSource}`。
- * - `hooks` 是**对象文档**（`{advisors:[…]}`）不是权限数组（PLAN-0625 Gap I：数组投影曾让订阅行永不亮）。
+ *   （`[]` 永远表示零权限，不是「用基线」）。响应 `{principalId,workspaceId,permissions,capSource}`。
+ * - `hooks` 是**对象文档**（`{advisors:[…]}`）不是权限数组（数组投影会让订阅行永不亮）。
  */
 
 /** 与 data/sessions.ts 同一个 mock 工作区，避免两套 id 让跨面夹具对不上。 */
@@ -36,13 +36,13 @@ export interface MockWorkspaceAgentRow {
     createdAt: string;
     systemPrompt: string | null;
     permissionsSnapshot: MockAgentAtom[];
-    /** 缺省 = D-1109 之前的旧响应（该行没有 cap 绑定来源）；null 同义。 */
+    /** 缺省 = 该行没有 cap 绑定来源；null 同义。 */
     capSource?: "baseline" | "explicit" | null;
     bound: boolean;
     disabled: boolean;
     /**
-     * 默认智能体（task-139，CP 侧 task-106）：**每 workspace 至多一个 true**。
-     * 缺省 = 不是默认（旧响应形状）；UI 只认这一字段，不做本地推断。
+     * 默认智能体：**每 workspace 至多一个 true**。
+     * 缺省 = 不是默认；UI 只认这一字段，不做本地推断。
      */
     isDefault?: boolean;
     roleIds: string[];
@@ -57,7 +57,7 @@ export interface MockAgentMemoryRow {
     pinned: boolean;
     updatedAt: string;
     origin: "manual" | "run";
-    /** 归档软删（PLAN-0629 M1-5）：retired 行默认不列出，`?status=all` 才给。 */
+    /** 归档软删：retired 行默认不列出，`?status=all` 才给。 */
     retired: boolean;
 }
 
@@ -278,7 +278,7 @@ export function agentRoleBindingsOf(principalId: string): MockAgentRoleBindingRo
  * 返回 CP 的响应形状；未知主体回 null（调用方转 404），不做通配成功。
  */
 /**
- * task-469（417 P1-6）：角色 → 原子天花板（**mock 近似**，真值在 CP 的角色定义）。
+ * 角色 → 原子天花板（**mock 近似**，真值在 CP 的角色定义）。
  * **不用 `roleBindings.atomSummary`**：那是**截断的显示摘要**（种子里 atomCount=5 /
  * atomsTruncated=true 而 summary 只有 3 条），拿它当权威会少算原子。
  */
@@ -315,8 +315,8 @@ function sameAtom(a: MockAgentAtom, b: MockAgentAtom): boolean {
  * - 有 cap 绑定行（`capSource === "explicit"`）⇒ `binding-snapshot`：绑定原子**保留到主体生效上限**
  *   （与角色天花板求交）⇒ 快照里超出天花板的原子在 live 面**消失**（PID_EXPLICIT 的 credential_use）。
  * - 否则（baseline / 旧响应 / 未绑定）⇒ `role-binding`：live = 角色天花板本身 ⇒ 继承态快照是 `[]`
- *   而 live 非空（PID_INHERIT）。**显式零权限仍是零**（`[]` 不是「用基线」，D-1109）。
- * 两条各有机制 ⇒ 判据能区分「读了 live」与「换了个字段的快照」（D-1281）。
+ *   而 live 非空（PID_INHERIT）。**显式零权限仍是零**（`[]` 不是「用基线」）。
+ * 两条各有机制 ⇒ 判据能区分「读了 live」与「换了个字段的快照」。
  *
  * <p>`provenance` 的 id 是**合成确定值**（同一主体每次一致），**不是真 CP grant 行**；
  * `bindingGrantIds` 用角色绑定行 id。`bound` = **是否存在 cap 绑定行**，与列表行里表示
@@ -399,7 +399,7 @@ export function setWorkspaceAgentCap(
 }
 
 /**
- * 设默认智能体（task-139，CP task-106 的 mock 对位）。
+ * 设默认智能体（CP 写面的 mock 对位）。
  *
  * <p>不变量「每 workspace 至多一个默认」在这里**一处收窄**：先把同集合其它行清掉再置该行。
  * 没有走「先清后置两次调用」是因为 preview 是单进程内存集合，两步之间插入一次 GET 就会
@@ -493,7 +493,7 @@ function problem(status: number, code: string, detail: string): MockAgentDispatc
 }
 
 /**
- * 工作区智能体面的 dispatch（task-449）。路径与判定逐条照 CP：
+ * 工作区智能体面的 dispatch。路径与判定逐条照 CP：
  * - `WorkspaceAgentController`：list / PUT cap（空体=baseline）/ DELETE unbind / memories 子资源；
  * - `AgentPrincipalController`：create / disable / PATCH contextPolicy（整对象替换）；
  * - 授权预设绑定：`/agent-principals/{pid}/presets`（信封 `{bindings:[…]}`）+ `/presets` 目录（裸数组）。
@@ -510,7 +510,7 @@ export async function handleWorkspaceAgentResource(
     if (listMatch && method === "GET") {
         return { status: 200, body: { agents: workspaceAgentsOfWorkspace(listMatch[1]) } };
     }
-    // task-139：`PUT|DELETE /workspaces/{ws}/agents/{pid}/default`。两侧都回 204（CP 的写面
+    // `PUT|DELETE /workspaces/{ws}/agents/{pid}/default`。两侧都回 204（CP 的写面
     // 不带实体），读回仍走列表面 —— 与 `GET /agents` 的 `isDefault` 构成唯一事实源。
     const defaultMatch = path.match(/^\/workspaces\/([^/]+)\/agents\/([^/]+)\/default$/);
     if (defaultMatch) {
@@ -561,8 +561,8 @@ export async function handleWorkspaceAgentResource(
                 : { status: 204, body: null };
         }
     }
-    // task-469（417 P1-6）：live 生效权限读面。**显式接线** —— 未知 suffix 仍回 null ⇒ 404
-    // MOCK_ENDPOINT_MISSING，不用通配 200 掩盖缺口（D-1248）。非 GET 落到同样的 null 分支
+    // live 生效权限读面。**显式接线** —— 未知 suffix 仍回 null ⇒ 404
+    // MOCK_ENDPOINT_MISSING，不用通配 200 掩盖缺口。非 GET 落到同样的 null 分支
     // （与 memories 子资源同口径；mock 不复刻 Spring 的 405 形状）。
     const effectiveCapMatch = path.match(/^\/workspaces\/([^/]+)\/agents\/([^/]+)\/effective-cap$/);
     if (effectiveCapMatch && method === "GET") {
@@ -610,7 +610,7 @@ export async function handleWorkspaceAgentResource(
         if (memoryId && method === "DELETE") {
             const row = memories.find((item) => item.id === memoryId);
             if (!row) return problem(404, "MEMORY_NOT_FOUND", "Memory not found");
-            row.retired = true; // 归档软删，不是物理删除（PLAN-0629 M1-5）
+            row.retired = true; // 归档软删，不是物理删除
             return { status: 204, body: null };
         }
     }

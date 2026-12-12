@@ -8,7 +8,7 @@ import {
 } from "../data/workspaceMembers";
 
 /**
- * task-38 的机器判据：**mock 车道真的有工作区成员面**，且形状/判定/错误码照 `openapi.yaml`
+ * 机器判据：**mock 车道真的有工作区成员面**，且形状/判定/错误码照 `openapi.yaml`
  * （`:548-629` 四条 path、`:6984-6986` 三个 schema），不是照页面想要的形状编。
  *
  * <p>为什么必须钉死这些：根因是「端点根本不存在」⇒ 页面拿 `API error 404`（`ApiError` 在响应体

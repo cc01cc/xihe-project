@@ -1,23 +1,23 @@
 /**
- * task-25 D（收窄重开，`D-1175`）：mock 车道的**会话与消息**夹具。
+ * mock 车道的**会话与消息**夹具。
  *
- * <p>为什么必须有：此前 `GET /sessions` 硬回 `{sessions:[]}`（api-server 的「合法空集」口径），
- * 于是聊天面在预览/mock 车道**永远没有消息体与工具卡挂载** —— cp-2 `task-392` 的折行取证因此
- * 只能测到「短值 + 已渲染」的 16 行子集（`D-1146` 上界），真正会折行的高风险桶
- * （code / code-input / log-or-code / path）与 24 行聊天面一行都没测到。这里给出**长值样本**
+ * <p>为什么必须有非空夹具：`GET /sessions` 回 `{sessions:[]}`（api-server 的「合法空集」口径）时，
+ * 聊天面在预览/mock 车道**没有消息体与工具卡可挂载** —— 折行取证只能测到「短值 + 已渲染」的
+ * 16 行子集，真正会折行的高风险桶（code / code-input / log-or-code / path）与 24 行聊天面
+ * 一行都测不到。这里给出**长值样本**
  * （长代码行、长日志行、深路径、长 CJK 行、超长不可断 token）让那些桶真的渲染出来。</p>
  *
  * <p>形状来源（**不发明字段**）：`docs/api/openapi.yaml` 的 `Session`（required:
  * id / workspaceId / title / archived / agentPrincipalId）与 `SessionMessage`（required:
  * id / sessionId / role / content / createdAt / attachments；`toolCalls` 项 required:
  * id / name / arguments / status / startedAt / truncated）。投影形状照 `e2e/mock/helpers/session-projections.ts`
- * 里 2026-11-05 对真实 CP 的逐条留档。</p>
+ * 里对真实 CP 的逐条留档。</p>
  *
  * <p>两条契约纪律：① `role` 的 enum 只有 **USER / ASSISTANT**，没有 TOOL 角色 —— 工具卡是
  * assistant 消息上的 `toolCalls`，造一个 TOOL 角色就是发明契约；② `toolCalls[].result` 是
  * **CP 消毒后的占位文本**（原始工具输出永不持久化），所以这里写占位而不是编造原始输出。</p>
  *
- * <p>独立会话（task-373 / `D-1228`）：`workspaceId` 是**显式 null**，不是缺字段。</p>
+ * <p>独立会话：`workspaceId` 是**显式 null**，不是缺字段。</p>
  */
 
 /** 与 api-server 的 `MOCK_WORKSPACE.id` 同一个工作区（不是第二套 id）。 */
@@ -157,7 +157,7 @@ export const mockSessions: MockSessionRow[] = [
         connectionRevision: 1,
     },
     {
-        // 独立会话：workspaceId 显式 null（task-373 / D-1228），不是缺字段。
+        // 独立会话：workspaceId 显式 null，不是缺字段。
         id: S3,
         workspaceId: null,
         title: "独立会话：契约核对",

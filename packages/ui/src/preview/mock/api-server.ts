@@ -10,7 +10,7 @@ import {
 import { mockWorkspaceEnvironment, mockWorkspaceJobs } from "./data/workspaceEnvironment";
 import { handleInstanceResource } from "./data/instanceResources";
 import { handleAgentSkillBinding } from "./data/agentSkillBindings";
-// task-25 D（D-1175 收窄重开）：会话/消息/投影夹具（长值样本供 cp-2 task-392 折行取证）。
+// 会话/消息/投影夹具（长值样本供聊天面折行取证）。
 import {
     mockSessionBranches,
     mockSessionMessages,
@@ -21,15 +21,15 @@ import {
     sessionsOfWorkspace,
     workspacelessSessions,
 } from "./data/sessions";
-// task-146：team-board 真挂载读数夹具（真栈无写端点 ⇒ 只能在预览车道造非空投影）。
+// team-board 真挂载读数夹具（真栈无写端点 ⇒ 只能在预览车道造非空投影）。
 import { teamTasksOfSession } from "./data/teamTasks";
-// task-449 / D-1287（D-1281 同形）：工作区智能体夹具 —— capSource 四态 + 记忆/角色绑定 + 写面判定。
+// 工作区智能体夹具 —— capSource 四态 + 记忆/角色绑定 + 写面判定。
 import { handleWorkspaceAgentResource } from "./data/workspaceAgents";
-// task-191：个人主体列表夹具（行内「配置」入口 + 详情抽屉在 mock 车道的唯一数据源）。
+// 个人主体列表夹具（行内「配置」入口 + 详情抽屉的唯一数据源）。
 import { mockPersonalAgentPrincipals } from "./data/agentPrincipals";
-// task-38：工作区成员面夹具 + dispatch（用户实拍「成员页 API error 404」）。
+// 工作区成员面夹具 + dispatch（没有它成员页报 API error 404）。
 import { handleWorkspaceMemberResource } from "./data/workspaceMembers";
-// task-84：角色页的原子目录 —— 从 CP policy 源码派生（43 = 40 action + 3 capability），
+// 角色页的原子目录 —— 从 CP policy 源码派生（43 = 40 action + 3 capability），
 // 不抄第二份清单；派生与边界见 data/roleCatalog.ts 文件头。
 import { mockRoleCatalog } from "./data/roleCatalog";
 import {
@@ -66,7 +66,7 @@ import {
     transferNode,
     writeFile,
 } from "./data/workspaceTree";
-// task-72：工作区**自动化任务**与**仓库状态**两条读面 —— 此前 mock 车道完全没有它们，页面上是
+// 工作区**自动化任务**与**仓库状态**两条读面 —— 缺它们时页面是
 // 「请求失败」红条 / 文件树面板常驻「加载失败」。夹具与出处见 data/scheduledTasks.ts 文件头。
 import {
     MOCK_SCHEDULED_TASKS_WORKSPACE_ID,
@@ -77,15 +77,15 @@ import {
 import { handleWorkspaceTaskResource } from "./data/workspaceTasks";
 
 /**
- * task-137 rev2（Lead 2026-11-11 拍板）：**真实 UI + mock 数据** —— 数据在**网络层** mock。
+ * **真实 UI + mock 数据** —— 数据在**网络层** mock。
  *
- * 为什么放这里：用户纠正过「mock UI 稿 = 真实的最终 UI，只是数据是 mock」；预览页要渲染产品
+ * 为什么放这里：mock UI 稿要等于真实的最终 UI，只是数据是 mock；预览页要渲染产品
  * 真页面（真 router / NavRail / SettingsSidebar / ConfigLayerPanels），不能有平行组件，也不能
  * 在产品代码里加 mock 分支。所以唯一合法位置是 vite dev server 中间件：只在
  * `XIHE_UI_MOCK_API=1` 且 command === "serve" 时挂载，正常 dev / build 完全不存在该插件。
  *
  * 端点集合按「设置区 5 个 SHOTS 域所需」收敛；缺端点时页面会显错误横幅 —— 先补端点再拍，
- * 不带着错误横幅出图（Lead 口径）。
+ * 不带着错误横幅出图。
  */
 export interface MockApiOptions {
     /** 便于测试/拍图时确认挂的是 mock lane。 */
@@ -98,13 +98,13 @@ const CAPABILITIES = {
     canCreateWorkspace: true,
 };
 
-/** task-1724 isolation projection: neutral default + in-memory writes for the preview lane. */
+/** Isolation projection: neutral default + in-memory writes for the preview lane. */
 const mockIsolationModes = new Map<string, "scoped" | "workspace">();
 function mockIsolation(sessionId: string): "scoped" | "workspace" {
     return mockIsolationModes.get(sessionId) ?? "workspace";
 }
 
-/** task-149：mock lane 的「当前工作区」（字段对齐 ApiWorkspace，storageMode 用产品默认 direct_attach）。 */
+/** mock lane 的「当前工作区」（字段对齐 ApiWorkspace，storageMode 用产品默认 direct_attach）。 */
 const MOCK_WORKSPACE = {
     id: "9f8e7d6c-5b4a-4321-8fed-cba987654321",
     name: "Xihe 主工作区",
@@ -116,7 +116,7 @@ const MOCK_WORKSPACE = {
     workspaceRole: "OWNER",
     canWrite: true,
     hostPath: null,
-    // task-25 C：两个声明根（PLAN-0639 多根契约；数据面 V103 workspace_roots 已实现 ⇒ 这里只是填数据）。
+    // 两个声明根（多根契约的数据面；这里只填数据）。
     // path 是 workspace 相对路径、只用于组头显示（FileTreePanel.vue:161-166 优先取它）；
     // 文件树用的是 root 相对路径，与 path 无关（见 data/workspaceTree.ts 头注释）。
     roots: [
@@ -135,7 +135,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 }
 
 /**
- * 内存持久：D-914 ② 交互深度 B 轻量版 —— 保存走真 PUT，写到内存（不校验、不回 400），
+ * 内存持久 —— 保存走真 PUT，写到内存（不校验、不回 400），
  * 刷新页面能读回（dev server 进程活着期间有效；重启即回到 fixtures 初值）。
  */
 const layerMemory = new Map<string, Record<string, Record<string, string>>>();
@@ -233,7 +233,7 @@ type MockToolOutcome =
     | { ok: false; code: string; detail?: string };
 
 /**
- * task-25 A（2026-11-13）：`/mcp` 的工具面 —— 只覆盖 UI 真会调的那 8 个工具
+ * `/mcp` 的工具面 —— 只覆盖 UI 真会调的那 8 个工具
  * （`composables/api.ts:4354-4437` 全量枚举：list_directory / read_file / read_file_range /
  * write_file / delete_file / move_file / copy_file / mkdir）。
  *
@@ -315,7 +315,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
             // 只在 XIHE_UI_MOCK_API=1 时存在 ⇒ 正常 dev 的 index.html 行为逐字节不变。
             server.middlewares.use((req, _res, next) => {
                 const url = req.url ?? "/";
-                // task-240：组织成员页（/members）也是真路由真组件，同一个 dev-only 入口；
+                // 组织成员页（/members）也是真路由真组件，同一个 dev-only 入口；
                 // 不加这一段它会被 Vite 兜底成 index.html，拿不到 mock 登录态与语言固定。
                 if (
                     /^\/(settings|workspace|workbench|resources|members)(\/|$)/.test(url) &&
@@ -335,7 +335,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 // 会话与权限：真页面只要有 token 就会走这两条。
                 if (path === "/auth/me") {
                     /**
-                     * task-227 ⑨ 类 H-11 的截图证据通道：`?nonadmin=1` ⇒ 摘掉 `isInstanceAdmin`，
+                     * 截图证据通道：`?nonadmin=1` ⇒ 摘掉 `isInstanceAdmin`，
                      * 让 `SettingsForbiddenView`（403）在 mock 车道上真的可达（默认能力位恒 true 时
                      * 该视图没有任何路径）。切换判据与 `?denied=1` 同形：从 Referer 读页面查询串。
                      */
@@ -353,11 +353,11 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     });
                 }
                 /**
-                 * task-54（D-1444）：组织成员**详情抽屉段②**读的实例绑定面。
+                 * 组织成员**详情抽屉段②**读的实例绑定面。
                  *
-                 * <p>补之前这条面完全没 mock ⇒ 抽屉拿到 404 ⇒ 段②渲染成 error 态（`accessState` "error"）。
-                 * 只实现 `scopeType=instance`（抽屉唯一用到的那个）；`workspace` 照旧**响亮 404**，
-                 * 不返回空集合 —— 空集合会让「没实现」看起来像「本来就没有绑定」（task-64 同款教训）。</p>
+                 * <p>没有这条面时抽屉拿到 404 ⇒ 段②渲染成 error 态（`accessState` "error"）。
+                 * 只实现 `scopeType=instance`（抽屉唯一用到的那个）；`workspace` **响亮 404**，
+                 * 不返回空集合 —— 空集合会让「没实现」看起来像「本来就没有绑定」。</p>
                  */
                 if (path === "/bindings" && (req.method ?? "GET") === "GET") {
                     const scope = url.searchParams.get("scopeType") ?? "instance";
@@ -373,7 +373,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
 
                 if (path === "/me/permissions") {
                     /**
-                     * task-249：权限投影搬进 `data/previewPermissions.ts`（原子清单 + 受限模式判定），
+                     * 权限投影在 `data/previewPermissions.ts`（原子清单 + 受限模式判定），
                      * 这里只做一次 dispatch。受限模式的切换通道见该文件头注释：页面 URL 带
                      * `?denied=1` ⇒ 从 `Referer` 读出来并**扣留 credential_manage**（保留 403 形态可演）。
                      */
@@ -393,7 +393,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     );
                 }
 
-                // task-149：运行期端点（dev-2 inventory §9 判为「已登记、缺口在 mock 层」）。
+                // 运行期端点（契约已登记、缺口在 mock 层）。
                 // /workspaces 与 /workspaces/current 是产品 api.ts 在用的读取面；
                 // 返回一条「当前工作区」，让设置页 / 工作区相关能力探测不再吃 404。
                 if (path === "/workspaces" && (req.method ?? "GET") === "GET") {
@@ -404,7 +404,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
 
                 /**
-                 * task-25 A 附（2026-11-13 实测补）：进入 `/workspace/:id` 时页面会打这两个读面，mock 缺 ⇒
+                 * 进入 `/workspace/:id` 时页面会打这两个读面，mock 缺 ⇒
                  * `WorkspaceView.vue:173` 打出 `Load workspace failed (API error 404)`，工作区存储形态
                  * 也就读不到，**文件树连锁不加载**。这不是「树端点缺失」，是「工作区详情缺失」——
                  * 树自己的通路是上面的 `/mcp`。
@@ -446,7 +446,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                  * 是**严格信封**校验（`api.ts:3331-3346`），形状不符会抛错 —— 所以给合法的空集，
                  * 而不是 404 或裸数组。
                  */
-                /** 嵌套仓库发现读面（PLAN-0641 F4）：形状 {workspaceId, cachedAt, items}；
+                /** 嵌套仓库发现读面：形状 {workspaceId, cachedAt, items}；
                  *  mock 没有未声明的嵌套仓库，给合法空集（不是 404 —— 404 会在页面留红点）。 */
                 if (
                     path === `/workspaces/${MOCK_WORKSPACE.id}/nested-repos` &&
@@ -460,9 +460,9 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
 
                 /**
-                 * task-38：**工作区成员面**（openapi:548-629 四条 path）。此前 mock 只实现了
-                 * `/org-units/{id}/members`（组织成员），`/workspaces/{id}/members` 根本不存在
-                 * ⇒ 成员页 `/workspace/:id/members` 一进来就渲染 `出错: API error 404`（用户实拍）。
+                 * **工作区成员面**（openapi:548-629 四条 path）。只实现 `/org-units/{id}/members`
+                 * （组织成员）时，`/workspaces/{id}/members` 不存在
+                 * ⇒ 成员页 `/workspace/:id/members` 一进来就渲染 `出错: API error 404`。
                  * 形状（裸数组 MemberView[] / 201 / 204 / 403 / 404 / 409）与判定边界见
                  * `data/workspaceMembers.ts` 文件头；未知 workspace 仍 404（反例不许放宽）。
                  */
@@ -510,7 +510,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
 
                 /**
-                 * PLAN-0773 M3（task-240）：组织单元读面（openapi.yaml :6040）。
+                 * 组织单元读面（openapi.yaml :6040）。
                  * 形状按契约：`{ nodes }` / `{ members }` —— 不是裸数组（api.ts 的信封校验会抛）。
                  * `parentId` = 直接子级、`q` = 名搜（服务端忽略 parentId），夹具见 data/orgUnits.ts。
                  */
@@ -551,7 +551,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
 
                 /**
-                 * task-25 A（2026-11-13）：文件树**不走 REST**，走 MCP 工具网关 ——
+                 * 文件树**不走 REST**，走 MCP 工具网关 ——
                  * `stores/workspace.ts:182 fetchDirectoryTree` → `api.ts:4354` → `api.ts:2662`
                  * `callRuntimeTool` → `POST /api/v1/mcp` 的 JSON-RPC `tools/call{name:"list_directory"}`，
                  * **递归在前端**（每个目录一次调用）。所以这里补的是 `/mcp` 分派，
@@ -656,20 +656,20 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
 
                 /**
-                 * PLAN-0772 task-203/task-225：三条读面原先**在 mock 车道缺失** ⇒ 真页面（`/resources/agents`、
-                 * 工作台外壳）一进来就吃 404，页面上出现 `API error 404` 红条（交付图会被污染，2026-11-12 实测）。
+                 * 三条读面缺任何一条，真页面（`/resources/agents`、工作台外壳）一进来就吃 404，
+                 * 页面上出现 `API error 404` 红条（交付图会被污染）。
                  *
                  * 口径：只补**读面最小合法响应**，形状对齐 openapi（`{sessions}` / `{principals}` /
                  * `{layer, workspaceId, templates}`）；列表给**合法空集**而不是假行 —— mock 账号确实没有这些数据，
-                 * 给假行会把「空态」这条真实形态从预览里抹掉（V11「各层数据来自各自契约」的同一判据）。
+                 * 给假行会把「空态」这条真实形态从预览里抹掉（「各层数据来自各自契约」的同一判据）。
                  */
                 const methodIsGet = (req.method ?? "GET") === "GET";
                 if (path === "/sessions" && methodIsGet) {
                     // `api.getSessions()`：顶层 `{sessions:[…]}`（也接受裸数组，这里按信封给）。
-                    // task-373 / `D-1236` 甲案：`scope=workspaceless` 是**另一份**读面（独立会话）。
-                    // task-25 D（`D-1175` 收窄重开）：**不再硬回空集** —— 空集让聊天面在 mock 车道
-                    // 永远没有消息体与工具卡挂载，cp-2 `task-392` 的折行取证因此只测到「短值+已渲染」
-                    // 子集（`D-1146` 上界）。夹具见 `data/sessions.ts`（形状照 openapi，长值样本齐全）。
+                    // `scope=workspaceless` 是**另一份**读面（独立会话）。
+                    // 回非空夹具：空集让聊天面在 mock 车道没有消息体与工具卡挂载，
+                    // 折行取证只能测到「短值+已渲染」的子集。夹具见 `data/sessions.ts`
+                    // （形状照 openapi，长值样本齐全）。
                     // 未知 scope 仍 fail-closed 400，与 CP 同口径。
                     const sessionScope = url.searchParams.get("scope");
                     if (sessionScope !== null && sessionScope !== "workspaceless") {
@@ -726,9 +726,9 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(405, { code: "METHOD_NOT_ALLOWED" });
                 }
                 /**
-                 * 会话子资源读面（task-25 D）。四类投影的形状照 `e2e/mock/helpers/session-projections.ts`
-                 * 里 2026-11-05 对真实 CP 的逐条留档 —— 不桩它们，聊天列一挂载就是真 404 +
-                 * 「Failed to load …」console error（夹具缺口会伪装成产品回归，PLAN-0660 T5.6 实测）。
+                 * 会话子资源读面。四类投影的形状照 `e2e/mock/helpers/session-projections.ts`
+                 * 里对真实 CP 的逐条留档 —— 不桩它们，聊天列一挂载就是真 404 +
+                 * 「Failed to load …」console error（夹具缺口会伪装成产品回归）。
                  */
                 const sessionItemMatch = path.match(/^\/sessions\/([^/]+)(\/.*)?$/);
                 if (sessionItemMatch && methodIsGet) {
@@ -738,7 +738,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     if (!session) return respond(404, { code: "SESSION_NOT_FOUND" });
                     if (suffix === "") return respond(200, session);
                     if (suffix === "/messages") {
-                        // 契约（openapi listMessages）：无 limit/before ⇒ **裸数组**（legacy 全量、升序）。
+                        // 契约（openapi listMessages）：无 limit/before ⇒ **裸数组**（全量、升序）。
                         return respond(200, mockSessionMessages[sessionId] ?? []);
                     }
                     if (suffix === "/branches") {
@@ -794,7 +794,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         });
                     }
                     if (suffix === "/tier" && methodIsGet) {
-                        // task-136：D-1908 rev4 会话权限档位读面（api.ts:4964）；预览按「继承工作区档」呈现。
+                        // 会话权限档位读面（api.ts:4964）；预览按「继承工作区档」呈现。
                         return respond(200, {
                             tier: "workspace",
                             source: "workspace",
@@ -805,16 +805,16 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         });
                     }
                     if (suffix === "/team-tasks") {
-                        // task-136：D-1821 / task-188 S2 只读投影（api.ts:3477 已调）。
-                        // task-146：S1 给非空夹具（看板的真挂载读数需要 hasContent 成立）；
+                        // 只读投影（api.ts:3477 已调）。
+                        // S1 给非空夹具（看板的真挂载读数需要 hasContent 成立）；
                         // 其余会话仍回合法空集 —— 空态是真实形态，不因造样本而被抹掉。
                         return respond(200, { tasks: teamTasksOfSession(sessionId) });
                     }
                     return respond(404, { code: "MOCK_ENDPOINT_MISSING", detail: suffix });
                 }
                 /**
-                 * task-25 D 附（**浏览器实测补**）：会话一旦真的能点开，聊天面还会打这 5 条读面。
-                 * 此前 `sessions=[]` 让聊天面永远打不开，于是这些缺口被空集掩盖了 —— 夹具一富化就照出来：
+                 * 会话一旦真的能点开，聊天面还会打这 5 条读面。
+                 * 聊天面打不开时这些缺口被空集掩盖；夹具一富化就会照出来：
                  * runs / monitor / policy-mode / checkpoints / 会话级 SSE。形状来源：
                  * `e2e/mock/helpers/auth.ts` 对真实 CP 的留档（runs / monitor / policy）与 `api.ts` 的解析器
                  * （checkpoints 是**裸数组**、policy/mode 严格校验 sessionId + mode enum）。
@@ -874,12 +874,12 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 }
                 if (path === "/agent-principals" && methodIsGet) {
                     // `api.listMyAgentPrincipals()`：`{principals:[…]}`；个人视图只回 `created_by=self`。
-                    // task-191：不再回空集 —— 空集让行内「配置」入口与详情抽屉在浏览器车道无路可走
-                    // （D-1281：空集不是没有缺口，是看不见缺口）。夹具见 data/agentPrincipals.ts。
+                    // 回非空夹具 —— 空集让行内「配置」入口与详情抽屉在浏览器车道无路可走
+                    // （空集不是没有缺口，是看不见缺口）。夹具见 data/agentPrincipals.ts。
                     return respond(200, { principals: mockPersonalAgentPrincipals() });
                 }
                 /**
-                 * task-84：`GET /api/v1/presets/catalog?locale=` —— 授权预设页（/settings/presets 与
+                 * `GET /api/v1/presets/catalog?locale=` —— 授权预设页（/settings/presets 与
                  * /settings/principal-grants，后者是前者的 redirect）的**唯一**原子词表来源。
                  *
                  * <p>补之前这条面在 mock 车道是 404 `MOCK_ENDPOINT_MISSING`，而 `RolesView` 把
@@ -894,7 +894,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                  *
                  * <p><b>写面仍不补</b>（`POST /presets` / `PATCH|DELETE /presets/{presetId}` / 绑定写面）：
                  * CP 侧有配额、`MANAGE_ROLES` 授权、`ROLE_IN_USE` 409 与系统角色不可变，只复刻一半
-                 * 就是「mock 里点得通、真栈 409」的假通过（task-72 的裁定，同样适用这里）。</p>
+                 * 就是「mock 里点得通、真栈 409」的假通过。</p>
                  */
                 if (path === "/presets/catalog" && methodIsGet) {
                     const locale = url.searchParams.get("locale") ?? "zh-CN";
@@ -910,11 +910,11 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     }
                 }
                 /**
-                 * task-449 / D-1287：这里原先回 `{agents:[]}`（task-225 补的合法空集）。空集让
-                 * `WorkspaceAgentsPanel` 在 mock 车道**没有行可渲染** ⇒ task-417 的「冻结上限快照」标注与
+                 * 回 `{agents:[]}`（合法空集）会让
+                 * `WorkspaceAgentsPanel` 在 mock 车道**没有行可渲染** ⇒「冻结上限快照」标注与
                  * `capSource` 来源徽标拿不到浏览器证据，且面板消费的 21 条面里缺哪些**看不见**
-                 * （D-1281：空集不是没有缺口，是看不见缺口）。现在改夹具驱动：六行覆盖 capSource 四态
-                 * （explicit 非空 / explicit 空=零权限 / baseline 空=继承 / 缺省=旧响应）+ disabled + bound=false。
+                 * （空集不是没有缺口，是看不见缺口）。所以走夹具驱动：六行覆盖 capSource 四态
+                 * （explicit 非空 / explicit 空=零权限 / baseline 空=继承 / 缺省=无来源）+ disabled + bound=false。
                  * 判定与内存集合在 `data/workspaceAgents.ts`，这里只做一次 dispatch（与 instance/skills 同形）。
                  * 未知 suffix 仍回 404 `MOCK_ENDPOINT_MISSING`，**不做通配 200**。
                  */
@@ -981,8 +981,8 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         templates: [],
                     });
                 }
-                // task-49（Lead 2026-11-11 扩授权）：工作区环境页的读取面。
-                // 原先只 mock 了 /workspaces 与 /workspaces/current ⇒ 环境页吃 404、Job 三列不渲染。
+                // 工作区环境页的读取面。
+                // 只 mock /workspaces 与 /workspaces/current 时环境页吃 404、Job 三列不渲染。
                 // 这里**只增**两条读端点，既有两条的返回结构不动；夹具见 data/workspaceEnvironment.ts。
                 const environmentMatch = path.match(/^\/workspaces\/([^/]+)\/environment$/);
                 if (environmentMatch && (req.method ?? "GET") === "GET") {
@@ -994,7 +994,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, mockWorkspaceJobs(jobsMatch[1]));
                 }
                 /**
-                 * task-1649：工作区任务面。此前预览车道没有 `/workspaces/{id}/tasks`，
+                 * 工作区任务面。没有 `/workspaces/{id}/tasks` 时
                  * 任务页一进来就是 404 `MOCK_ENDPOINT_MISSING`，错误 Alert 与空态还会同时出现。
                  * 这里把读面与写面都交给 `data/workspaceTasks.ts`：GET 回 `{tasks}`，
                  * POST/PATCH/DELETE 回裸 TaskView，形状与 CP `WorkspaceTaskController` 一致。
@@ -1045,14 +1045,14 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return;
                 }
                 /**
-                 * task-72：工作区**自动化任务**页的列表读面（Lead 实拍整页红条的唯一失败项
+                 * 工作区**自动化任务**页的列表读面（整页红条的唯一失败项是
                  * `GET /workspaces/{id}/scheduled-tasks?size=200 => 404`）。
                  *
                  * 只接**列表**（正则以 `/scheduled-tasks` **结尾**，理由与 e2e 桩同一条：
                  * 不会吞掉 `/scheduled-tasks/{id}` 的详情/rerun/remove/postpone 四条写面 ——
-                 * 那四条本卡**故意不实现**，仍走下面的 404 兜底，免得演「mock 里点得通、真栈 409」）。
+                 * 那四条**故意不实现**，仍走下面的 404 兜底，免得演「mock 里点得通、真栈 409」）。
                  * 外壳 `{workspaceId, page, size, tasks}` 逐字段照 `e2e/mock/helpers/auth.ts:1448-1462`
-                 * 的 task-174 桩（预览与 e2e 共用同一形状），只把 `tasks` 换成 3 条真夹具。
+                 * 的桩（预览与 e2e 共用同一形状），只把 `tasks` 换成 3 条真夹具。
                  * 未知 workspace 不回假数据 —— 与成员面同一口径（反例由 coverage 测钉住）。
                  */
                 const scheduledTasksMatch = path.match(/^\/workspaces\/([^/]+)\/scheduled-tasks$/);
@@ -1086,7 +1086,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     );
                 }
                 /**
-                 * task-72：工作区**仓库状态**读面（`GET /workspaces/{id}/git-status`）。
+                 * 工作区**仓库状态**读面（`GET /workspaces/{id}/git-status`）。
                  *
                  * 消费方在产品代码里（不在 `src/preview/`）：`WorkspaceChangesPanel.vue`
                  * 的「待提交」tab 调 `api.getWorkspaceGitStatus`，mock 缺 ⇒ 面板常驻
@@ -1109,12 +1109,12 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     options.log?.("[mock-api] GET workspace git-status → fixtures");
                     return respond(200, mockWorkspaceGitStatus());
                 }
-                // task-83：实例层 Skills 页的读面（`GET /skills` 默认 definitionScope=instance）。
+                // 实例层 Skills 页的读面（`GET /skills` 默认 definitionScope=instance）。
                 // 列表**不带 body**；正文只在 `?includeBody=true` 时给 —— 与 openapi 一致，
                 // 免得页面在 mock lane 上养成「列表就有正文」的错误假设。
                 if (path === "/skills" && (req.method ?? "GET") === "GET") {
-                    // PLAN-0772 M2：`definitionScope=workspace` 是**另一个层**的读面（`getWorkspaceSkills`），
-                    // 早先这里不分 scope 一律回实例定义 ⇒ 技能「本工作区」页会显示实例行并被打上「本工作区」
+                    // `definitionScope=workspace` 是**另一个层**的读面（`getWorkspaceSkills`），
+                    // 不分 scope 一律回实例定义 ⇒ 技能「本工作区」页会显示实例行并被打上「本工作区」
                     // 徽标（拿别层数据冒充本层的典型假象）。夹具按 scope 分开回。
                     if (url.searchParams.get("definitionScope") === "workspace") {
                         return respond(
@@ -1143,9 +1143,9 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, detail);
                 }
                 /**
-                 * task-247：资源详情单页（`/resources/<id>/:pk?layer=`）要的**凭据**三条读面。
+                 * 资源详情单页（`/resources/<id>/:pk?layer=`）要的**凭据**三条读面。
                  *
-                 * <p>task-228 §7.3 报备时**故意没有**回空壳 200：空壳会让页面的 `ready` 与"夹具缺"
+                 * <p>这里**故意不回**空壳 200：空壳会让页面的 `ready` 与"夹具缺"
                  * 长得一样，等于把缺口藏起来。这里补的是真夹具（`data/resourceReadFaces.ts`），
                  * 形状照 `CredentialList` / `CredentialReferencesView` / `CredentialEventsView`。</p>
                  */
@@ -1194,7 +1194,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, { events });
                 }
                 /**
-                 * task-247：**MCP 工作区层**两条读面（原缺口第 4、5 条）。详情页把 pk 认作
+                 * **MCP 工作区层**两条读面（缺口第 4、5 条）。详情页把 pk 认作
                  * `stdio-servers` 的 `servers` 映射键，运行状态另在 `mcp/servers` 里 ——
                  * 两条都缺时页面落 `error`，只补一条会落 `ready` 但没状态字段（看似成功实则半张页）。
                  */
@@ -1213,11 +1213,11 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, mockMcpServerStatus());
                 }
 
-                // task-165：实例层凭据与 MCP 资源（D-1008：`/api/v1/instance/<资源>`）。
+                // 实例层凭据与 MCP 资源（`/api/v1/instance/<资源>`）。
                 // 判定与内存集合在 data/instanceResources.ts —— 这里只做一次 dispatch，
                 // 免得 1000+ 行的 if 链继续变长。只接这两段，**不接** `/instance/` 全部：
                 // `/instance/identity`、`/instance/owner` 等既有端点不能被这层抢走。
-                // 实例智能体读面已退役；组织成员统一走 `/agent-principals`。
+                // 组织成员统一走 `/agent-principals`。
                 if (/^\/instance\/(credentials|mcp)(\/|$)/.test(path)) {
                     const instanceMethod = req.method ?? "GET";
                     const readJsonBody = (): Promise<Record<string, unknown>> =>
@@ -1266,7 +1266,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         });
                     return;
                 }
-                // task-402 / D-1243 G2：agent 主体技能绑定（v1 principal 级路径）。
+                // agent 主体技能绑定（v1 principal 级路径）。
                 // 实例档/工作区档由 `workspaceId` 有无派生（CP deriveScope:196），判定与内存集合
                 // 在 data/agentSkillBindings.ts —— 这里只做一次 dispatch。真 HTTP 已验（stack-1）。
                 if (/^\/agent-principals\/[^/]+\/skills(\/|$)/.test(path)) {
@@ -1342,11 +1342,11 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return;
                 }
 
-                // embedding 面板（EmbeddingSettingsPanel）依赖的 3 个契约端点（D-916 补）：
+                // embedding 面板（EmbeddingSettingsPanel）依赖的 3 个契约端点：
                 // 有效 profile 解析 / 连接测试 / （写路径复用 PUT /config/instance/embedding）。
                 if (path === "/config/embedding/effective") {
-                    // 由「写入后的层数据」解析，不再返回静态 fixture —— 否则 PUT 成功后
-                    // 页面仍显示旧 profile（task-146 的另一条验收：PUT 后 effective 也要读到新值）。
+                    // 由「写入后的层数据」解析，不返回静态 fixture —— 否则 PUT 成功后
+                    // 页面仍显示旧 profile（PUT 后 effective 也要读到新值）。
                     const instanceProfile = parseEmbeddingProfile(
                         mergedEntries("instance", "embedding"),
                     );
@@ -1391,14 +1391,14 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
 
                 // Provider 面（model-config 页 = ProviderHub）：目录 / 连接 / 模型目录 / 输入类型。
                 /**
-                 * task-284 ②a 前置（D-1281 假可用族）：这块原先缺 `defaultApiType` 与
-                 * `supportedApiTypes`（`ProviderDefinition.required` 八项里的两项，`openapi.yaml:8069`），
+                 * mock 前置（判据②a）：`defaultApiType` 与
+                 * `supportedApiTypes` 是 `ProviderDefinition.required` 八项里的两项（`openapi.yaml:8069`），
                  * 而 `ProviderHub:710` 读 `provider.defaultApiType.apiTypeId`、`:716` 读
-                 * `supportedApiTypes.find(...)` ⇒ 点「连接」选 provider 后 `resetForm` 当场抛
+                 * `supportedApiTypes.find(...)` ⇒ 缺任一项，点「连接」选 provider 后 `resetForm` 当场抛
                  * `Cannot read properties of undefined (reading 'apiTypeId')`，表单永不出现
-                 * ⇒ **mock 车道的「新建连接」入口一直不可用**（按钮渲染了但一点就抛）。
+                 * ⇒ **mock 车道的「新建连接」入口不可用**（按钮渲染了但一点就抛）。
                  *
-                 * task-457（D-1304，Lead 裁同批对齐）：**改为逐字镜像 CP 真源**，不再用 mock 近似值。
+                 * 目录**逐字镜像 CP 真源**，不用 mock 近似值。
                  * 真源 = `packages/control-plane/src/main/resources/provider-catalog/providers.json`
                  * （openai `:2-15`、anthropic `:16-29`、dashscope-qwen `:100-122`）。据此纠正 284 那批的
                  * 近似：`adapter` openai 是 **native-litellm**（不是 openai-compatible）、`modelDiscovery`
@@ -1408,8 +1408,8 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                  * **为什么加第三个 provider**：CP `ProviderConnectionService.create:213` 调
                  * `catalog.supportedPair(providerId, apiTypeId, version)` ⇒ **类型按 provider 约束**；
                  * CP 里唯一支持 `dashscope-multimodal-embedding` 的是 **dashscope-qwen**（providers.json:109-118），
-                 * openai 只支持 openai-chat-completions（`:11`）⇒ 夹具那条 embedding 连接原先挂在 openai 上
-                 * 是**非法组合**，只改 apiTypeId 会造出新漂移（runtime-1 前置核查要求）⇒ 连 providerId 一起对齐。
+                 * openai 只支持 openai-chat-completions（`:11`）⇒ embedding 连接挂在 openai 上是**非法组合**，
+                 * 只改 apiTypeId 会造出新漂移 ⇒ providerId 必须一起对齐。
                  *
                  * **诚实边界（仍是 mock，不是 CP）**：① 这里只搬 CP 23 个 provider 里的 **3 个**、5 个 API Type
                  * 里的 **3 个** —— 是**子集**，不是另一套词表；② `catalogRevision: "v3"` 表示夹具带了
@@ -1530,11 +1530,11 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     });
                 }
                 /**
-                 * task-454 / D-1301：这里原先是**无方法守卫**的静态列表 ⇒ POST 也回 200 + 原样三行
-                 * （假保存：UI 弹「已保存」而列表不变，验「能建连接」必假绿），且三行 scope 是小写
-                 * `instance`（CP 枚举与 `ProviderScope` 都是大写）⇒ 全被渲染成「User」徽标。
-                 * 现在夹具与写面都在 `data/providerConnections.ts`，这里只做一次 dispatch
-                 * （与 task-449 的工作区智能体同形）。未知 suffix 仍 404 `MOCK_ENDPOINT_MISSING`。
+                 * 写面必须按方法分支：**无方法守卫**的静态列表会让 POST 也回 200 + 原样三行
+                 * （假保存：UI 弹「已保存」而列表不变，验「能建连接」必假绿），且 scope 必须大写
+                 * `INSTANCE`（CP 枚举与 `ProviderScope` 都是大写；小写全被渲染成「User」徽标）。
+                 * 夹具与写面都在 `data/providerConnections.ts`，这里只做一次 dispatch
+                 * （与工作区智能体同形）。未知 suffix 仍 404 `MOCK_ENDPOINT_MISSING`。
                  */
                 if (/^\/provider-connections(\/|$)/.test(path)) {
                     const connMethod = req.method ?? "GET";
@@ -1582,18 +1582,18 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return;
                 }
                 if (path === "/models") {
-                    // task-454：目录与连接夹具同源（key = connectionId，条目带 connectionId），
+                    // 目录与连接夹具同源（key = connectionId，条目带 connectionId），
                     // 新建连接的手填模型走 verify 回显，不在这里另造一份名字。
                     return respond(200, mockModelCatalogResponse());
                 }
                 /**
-                 * task-457：API Type 注册表同样**逐字镜像 CP**
+                 * API Type 注册表同样**逐字镜像 CP**
                  * （`control-plane/src/main/resources/api-input-types/api-input-types.json`）。
-                 * 旧值有两处漂移：`openai-chat` 在 CP 不存在（真名 **openai-chat-completions**），
-                 * 且 `path`/`requestShape`/`responseShape`/`streamShape` 是 mock 自造的简写
+                 * 名字必须是 CP 真名（如 **openai-chat-completions**，不是简写 `openai-chat`），
+                 * `path`/`requestShape`/`responseShape`/`streamShape` 也照 CP 抄，不写简写
                  * （CP 的 path 不含 `/v1` 前缀，前缀由 **requiredBaseSuffix** 承载）。
-                 * 同批补 `requiredBaseSuffix` —— 它是契约 **required** 字段（`openapi.yaml:8050/:8057`），
-                 * 旧 mock 漏了它（UI `types/providerConnection.ts:51-60 ApiInputType` 也漏，已另报 Lead）。
+                 * `requiredBaseSuffix` 是契约 **required** 字段（`openapi.yaml:8050/:8057`），
+                 * 不能漏（UI `types/providerConnection.ts:51-60 ApiInputType` 当前也没有）。
                  * 只搬夹具用得到的 3 型（CP 共 5 型）：**子集，不是另一套词表**。
                  */
                 if (path === "/api-input-types") {
@@ -1637,10 +1637,10 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     });
                 }
 
-                // 写路径（D-914 B 轻量版）：真组件保存走 PUT /config/{layer}/{domain}，
+                // 写路径：真组件保存走 PUT /config/{layer}/{domain}，
                 // 这里只按产品契约收下 map 并落内存（不校验、不回 400）。
-                // PLAN-0766（task-160）：加共享 workspace-default 层；wire 值小写，与契约
-                // b05aad952 的 PUT /config/workspace-default/{domain} 一致（CP 侧随 task-159 注册）。
+                // 共享 workspace-default 层：wire 值小写，与契约
+                // PUT /config/workspace-default/{domain} 一致。
                 const writeMatch = path.match(
                     /^\/config\/(instance|user|workspace-default)\/([a-z0-9-]+)$/,
                 );
@@ -1658,14 +1658,14 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                             parsed = {};
                         }
                         // 平铺体（logging 那种）原样落库；嵌套体（{profile:{…}}）展开成点号键 ——
-                        // 不展开就会出现「PUT 200 但 GET ?layer 仍是 fixture 值」的假保真（task-146）。
+                        // 不展开就会出现「PUT 200 但 GET ?layer 仍是 fixture 值」的假保真。
                         const flat = flattenWrite(parsed);
                         if (
                             domain === "embedding" &&
                             (Object.keys(flat).length === 0 || flat.profile === "")
                         ) {
                             // 「清除并恢复继承」产品发 {}：必须把本层 profile 的点号键一起清掉，
-                            // 否则 fixtures 的旧点号键还会被解析成旧值。
+                            // 否则 fixtures 里的点号键还会被解析成残留值。
                             flat.profile = "";
                             flat["profile.providerId"] = "";
                             flat["profile.connectionKey"] = "";
@@ -1692,7 +1692,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return;
                 }
 
-                // PLAN-0766：清掉 workspace-default 层的单个键（回落到 user/instance/code）。
+                // 清掉 workspace-default 层的单个键（回落到 user/instance/code）。
                 const wsDefaultDelete = path.match(
                     /^\/config\/workspace-default\/([a-z0-9-]+)\/([A-Za-z0-9_.-]+)$/,
                 );
@@ -1710,7 +1710,7 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     const domain = configMatch[1];
                     const isMeta = path.endsWith("/meta");
                     if (isMeta) {
-                        // meta 是产品已登记契约（ConfigKeyMeta，PLAN-0554）：真组件用 writable/locked
+                        // meta 是产品已登记契约（ConfigKeyMeta）：真组件用 writable/locked
                         // 决定渲染可编辑控件还是只读行。空 keys ⇒ 全只读 ⇒ B 轻量版编辑不了，
                         // 所以这里按 schema 生成 meta（值本身仍来自 fixtures 层）。
                         const layer = url.searchParams.get("layer") ?? "instance";
@@ -1719,8 +1719,8 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                         const userMemory = memoryFor("user", domain);
                         const workspaceDefaultMemory = memoryFor("workspace-default", domain);
                         /**
-                         * task-25 B1（2026-11-13）：原实现把 `source` 恒填 `"code"`，两个问题 ——
-                         * ① `"code"` **不在契约枚举里**（openapi:6357 只有 instance|user|workspace-default|workspace|env|default）；
+                         * `source` 必须按实际来源填，两条理由：
+                         * ① 取值必须 ∈ 契约枚举（openapi:6357 只有 instance|user|workspace-default|workspace|env|default）；
                          * ② 恒值 ⇒ 「谁覆盖了这个键」在实例页**永远显示不出来**，是个「看起来正常、其实永远为假」的信号。
                          * 现按契约逐字（openapi:6357「Resolved provenance of the value」）给**解析后的来源**，
                          * 优先级与产品自述的层序一致：workspace-default > user > instance > default（mock 无 env overlay）。
@@ -1779,8 +1779,8 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                     return respond(200, mergedEntries("instance", domain));
                 }
 
-                // task-157：approval-policy 域「工具分类」页签（ToolFacesView）需要的唯一 mock
-                // 端点。响应按 PolicyToolFaceView 的数组形状（PLAN-0328 M1）返回空目录 ——
+                // approval-policy 域「工具分类」页签（ToolFacesView）需要的唯一 mock
+                // 端点。响应按 PolicyToolFaceView 的数组形状返回空目录 ——
                 // mock lane 没有真实工具注册表，空数组即「暂无工具记录」，不虚构分类行。
                 if (path === "/policy/tool-faces" && (req.method ?? "GET") === "GET") {
                     return respond(200, []);

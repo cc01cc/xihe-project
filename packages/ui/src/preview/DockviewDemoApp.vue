@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0756 决策材料：dockview 能力演示页（dev-only，不进产品路由）。
+ * dockview 能力演示页（dev-only，不进产品路由）。
  *
  * 演示 6 项能力，全部走 dockview 真实 API（不是模拟）：拆两组 / 跨组拖 tab / sash 缩放 /
  * 浮动组 / toJSON+fromJSON 序列化恢复 / 收窄能力对照（disableDnd + disableFloatingGroups）。

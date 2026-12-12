@@ -28,9 +28,9 @@ import SectionShell from "../SectionShell.vue";
 import { PREVIEW_SESSION_ID, mockConversation, mockSessions } from "../mockData";
 
 /**
- * Pinned dock shape（task-162 ① 后**唯一**形态）：the dock is a flex sibling that takes
+ * Pinned dock shape（**唯一**形态）：the dock is a flex sibling that takes
  * 360px, the file tree keeps its 240px column and the primary column yields. Nothing here
- * is absolutely positioned —— 绝对定位的浮窗形态已随 `D-1754 ④` 退场。
+ * is absolutely positioned —— 不存在绝对定位的浮窗形态。
  */
 const treeRows = [
     { name: "src", depth: 0, kind: "dir" as const },
@@ -50,7 +50,7 @@ const railItems = [
 ];
 
 const { width } = useWindowSize();
-/** `deriveDockMode` 已退役（task-162 ①）：≥1800 只影响预览排版示例的密度，不再决定 dock 形态。 */
+/** ≥1800 只影响预览排版示例的密度，不决定 dock 形态（dock 恒为 pinned）。 */
 const pinned = computed(() => width.value >= 1800);
 
 const memorySwitch = { enabled: true };

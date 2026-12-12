@@ -1,9 +1,9 @@
 /**
  * 虚拟文件系统（内存 VFS）—— mock 车道的工作区文件树数据面。
  *
- * 为什么是内存 VFS 而不是读真实磁盘（用户 2026-11-12 复审：「业界遇到真实文件系统就没法 mock 了吗」）：
- * 业界标准做法就是给一个假的树。好处三条：① 不依赖 `H:` 与任何宿主机路径，桌面与 CI 都能跑；
- * ② 能给「很多文件 / 大文件 / 二进制」的观感而不占真实字节；③ 树的形状可以被断言（task-25 V1–V3）。
+ * 为什么是内存 VFS 而不是读真实磁盘：业界遇到真实文件系统也只是给一个假的树。
+ * 好处三条：① 不依赖宿主机路径，桌面与 CI 都能跑；
+ * ② 能给「很多文件 / 大文件 / 二进制」的观感而不占真实字节；③ 树的形状可以被断言。
  *
  * **路径语义（重要）**：wire 上的 `path` 是 **root 相对**路径，`""` = 根；不是宿主机路径，也不带
  * `/mock/...` 前缀（那只是给人看的别名，见 `MOCK_ROOT_TREES` 注释）。前端自己逐层递归
@@ -179,7 +179,7 @@ const DOCS_ROOT: MockFsNode = dir("", [
 ]);
 
 /**
- * 两个 root（PLAN-0639 多根契约；数据面 `V103 workspace_roots` 已实现，这里只是填数据）。
+ * 两个 root（多根契约的数据面；这里只填数据）。
  * key = rootId，与 `api-server.ts` 的 `MOCK_WORKSPACE.roots` 一一对应。
  */
 export const MOCK_ROOT_TREES: Record<string, MockFsNode> = {
@@ -190,21 +190,21 @@ export const MOCK_ROOT_TREES: Record<string, MockFsNode> = {
 export const MOCK_DEFAULT_ROOT_ID = "mock-root-main";
 
 /* ------------------------------------------------------------------------------------------------
- * 视觉夹具**变体**（task-534）：默认树里 dotfile 与空目录各 0 条 ——
+ * 视觉夹具**变体**：默认树里 dotfile 与空目录各 0 条 ——
  * 于是「dotfile 置灰 / 空目录淡样式」这两条视觉判据在真浏览器里**没有取样对象**
  * （jsdom 又没有样式表，取不到 computed color）。
  *
- * 这里**不改默认树**：task-25 V1–V3 钉住了默认树的行数与顺序，动它就是动别人的判据。
+ * 这里**不改默认树**：默认树的行数与顺序有既定判据钉着，动它就会推翻别人的读数。
  * 变体只在 localStorage 开关 `xihe-mock-tree-variant=visual` 时被 `selectRootTrees()` 选中，
  * 产品默认路径与既有 e2e 读数一概不受影响（引用面见 `grep MOCK_ROOT_TREES_VISUAL`）。
  * ---------------------------------------------------------------------------------------------- */
 const VISUAL_ROOT: MockFsNode = dir("", [
     dir("src", [text("main.ts", "export const ok = true;\n")]),
-    // 空目录（≠ logs）：D-1234「空目录可见 + 淡样式」的取样对象。
+    // 空目录（≠ logs）：「空目录可见 + 淡样式」的取样对象。
     dir("empty-notes", []),
-    // 空 logs：D-1234 的合法例外，必须**隐藏**（与上面那个空目录形成对照）。
+    // 空 logs：同一规则的合法例外，必须**隐藏**（与上面那个空目录形成对照）。
     dir("logs", []),
-    // 两个 dotfile：D-1234「可见、排普通条目之后、置灰」的取样对象。
+    // 两个 dotfile：「可见、排普通条目之后、置灰」的取样对象。
     text(".env.local", "XIHE_MOCK_TREE=visual\n"),
     text(".editorconfig", "root = true\n"),
     text("README.md", "# 视觉夹具变体\n\ndotfile / 空目录 / 空 logs 三条取样对象都在这里。\n"),
@@ -244,7 +244,7 @@ function isError(value: unknown): value is MockFsError {
 /** rootId 缺省 = 主根；未知 rootId **必须报错**，静默回落会让「多根可分辨」的验收假绿。 */
 function rootTree(rootId: string | undefined): MockFsNode | MockFsError {
     const id = rootId ?? MOCK_DEFAULT_ROOT_ID;
-    // task-534：变体只在开关打开时生效；默认路径与既有读数一字不变。
+    // 变体只在开关打开时生效；默认路径与既有读数一字不变。
     const tree = selectRootTrees()[id];
     if (!tree) return { code: "UNKNOWN_ROOT", detail: id };
     return tree;

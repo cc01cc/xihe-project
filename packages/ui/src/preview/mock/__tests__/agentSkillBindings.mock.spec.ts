@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 /**
- * task-402 / `D-1243 G2`：mock lane 的 agent 主体技能绑定判定。
+ * mock lane 的 agent 主体技能绑定判定。
  *
  * <p>为什么夹具也要单测：mock 绿不等于真链路，但**夹具自己照契约实现**才有资格当 UI 的替身。
- * 这里的判据全部来自真 HTTP 实测（stack-1，2026-11-14 02:35，`.tmp/xh/task-402/probe-report.json`）
+ * 这里的判据全部来自真 HTTP 实测
  * 与 CP 源码（`AgentPrincipalSkillBindingService`）：不带 workspaceId ⇒ instance 行、
  * body 白名单只收 skillId、实例档绑不到工作区私有定义（404 不泄露存在性）、同 scope 重复 409、
  * 实例档可删任意 scope 行而工作区档只能删本工作区行。</p>

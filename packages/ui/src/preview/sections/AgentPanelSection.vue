@@ -28,8 +28,8 @@ import { mockAgents } from "../mockData";
  * Target shape of the agent panel: `Card` sections, a collapsible create form (with its
  * own "advanced" sub-collapsible), `Badge` for permissions and binding status, `Tooltip` for
  * implementation detail that must not occupy permanent space, `Skeleton` for the loading
- * row and a CTA-driven empty state. M5 sync: no principal scope in the mock create form,
- * and the agent role-binding block is a preview-only twin of the real T5.2 child component.
+ * row and a CTA-driven empty state. The mock create form has no principal scope, and the
+ * agent role-binding block is a preview-only twin of the real child component.
  */
 const { t } = useI18n();
 const formOpen = ref(true);

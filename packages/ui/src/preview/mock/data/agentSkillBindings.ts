@@ -1,14 +1,14 @@
 /**
- * task-402 / `D-1243 G2` · mock lane 的 **agent 主体技能绑定**（`/api/v1/agent-principals/{id}/skills`）。
+ * mock lane 的 **agent 主体技能绑定**（`/api/v1/agent-principals/{id}/skills`）。
  *
  * <p>为什么单独一份：这是 v1 principal 级路径，不属于 `/instance/*` 三资源（那份在
  * `instanceResources.ts`），也不属于技能**定义**库（`skills.ts`）。绑定是「主体 × 定义 × scope」
  * 的第三张表，塞进任何一份都会把两件事的状态搅在一起。</p>
  *
  * <p>**scope 由请求派生，客户端不选**（CP `AgentPrincipalSkillBindingService#deriveScope:196`）：
- * 带 `workspaceId` ⇒ workspace 行；不带 ⇒ instance 行。真 HTTP 已在 stack-1 验过
- * （2026-11-14 02:35，`.tmp/xh/task-402/probe-report.json`：不带 workspaceId 的 POST ⇒ 201
- * `scopeType=instance`/`scopeId=null`，DELETE ⇒ 204，body 多带一键 ⇒ 400 INVALID_REQUEST）。
+ * 带 `workspaceId` ⇒ workspace 行；不带 ⇒ instance 行。真 HTTP 实测：
+ * 不带 workspaceId 的 POST ⇒ 201 `scopeType=instance`/`scopeId=null`，DELETE ⇒ 204，
+ * body 多带一键 ⇒ 400 INVALID_REQUEST。
  * 这里照同一口径实现，**不是**「mock 想怎么回就怎么回」。</p>
  *
  * <p>照契约实现的判定：body 白名单只收 `skillId`；实例档只能绑实例库定义（工作区私有定义 ⇒ 404

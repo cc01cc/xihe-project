@@ -11,7 +11,7 @@ import {
 } from "../mock/data/previewPermissions";
 
 /**
- * task-249：preview 权限投影夹具（`/me/permissions`）的**名字与切换**守卫。
+ * preview 权限投影夹具（`/me/permissions`）的**名字与切换**守卫。
  *
  * <p>为什么值得单测：权限投影是"页面能不能用"的总闸，错一个原子名会让预览里整页变 403 或整页变
  * 可写，而 preview 车道**没有 e2e/组件测试覆盖**。这里钉三件事：①原子名照 CP 真实目录（尤其
@@ -72,12 +72,12 @@ describe("preview 权限投影（task-249）", () => {
 });
 
 /**
- * task-70：**「原子名必须在 CP 真实目录里」的机器判据**（本卡核心）。
+ * **「原子名必须在 CP 真实目录里」的机器判据**。
  *
  * <p><b>为什么需要</b>：上面那个 describe 钉的是「无重复 / resource 是 `*` / 受限模式只扣一条」，
- * 全是**形状**断言 —— 一个编造的名字照样能通过。事实是：本文件此前躺着 `MANAGE_INSTANCE_CONFIG` 与
- * `VIEW_INSTANCE_AUDIT`，`grep packages/control-plane/**` **0 hits**，而注释写着「不许编造」。
- * 注释是自律、不是判据；同族 `D-1760`（观测采了没判定）说的就是这种「绿了但没人判」。</p>
+ * 全是**形状**断言 —— 一个编造的名字照样能通过。`MANAGE_INSTANCE_CONFIG` 与
+ * `VIEW_INSTANCE_AUDIT` 在 CP 全仓 **0 hits**，形状断言却照样绿，而注释写着「不许编造」。
+ * 注释是自律、不是判据；观测采了不判定，就是这种「绿了但没人判」。</p>
  *
  * <p><b>实现方式（(a) 直接读 CP 源码做字符串/集合包含检查）</b>：不维护一份手写白名单 ——
  * 白名单本身就是第二个可以编造的东西。这里直读
@@ -94,7 +94,7 @@ describe("preview 权限投影（task-249）", () => {
  *
  * <p><b>判据（两个断言，都能红）</b>：①每个 `actionClass` 都出现在**声明值**里；
  * ②每个 `actionClass` 都出现在**词汇表**里。把任意一条改成 `FAKE_ATOM_X`，①与②同时红
- * —— 变异读数见卡面（task-70）。</p>
+ * —— 变异读数会当场变红。</p>
  *
  * <p><b>为什么读源码文本而不是 import/编译 Java</b>：UI 包的单测不跑 JVM（跑一次编译器要起 mvn），
  * 而这道门要守的是「名字存在」这一**静态事实**，不是「行为正确」。同形先例：
@@ -179,7 +179,7 @@ describe("task-70 · 预览原子名必须在 CP 真实目录里（机器判据�
 
     it("每条实例档原子都在 ToolFaceRegistry 的常量声明里（编造名在这里红）", () => {
         for (const name of names) expect(DECLARED, `${name} 在 CP 里没有声明`).toContain(name);
-        // 反例钉子：这两个名字 CP 全仓 0 hits，是**编出来的**（task-70 删掉它们的原因见夹具注释）。
+        // 反例钉子：这两个名字 CP 全仓 0 hits，是**编出来的**（理由见夹具注释）。
         // 把它们写在这里，是为了让「以后有人以为是漏配、又想加回来」时先读到这条红。
         expect(DECLARED).not.toContain("MANAGE_INSTANCE_CONFIG");
         expect(DECLARED).not.toContain("VIEW_INSTANCE_AUDIT");

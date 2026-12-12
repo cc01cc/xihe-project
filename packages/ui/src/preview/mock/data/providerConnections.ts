@@ -2,13 +2,13 @@ import type { ProviderConnection } from "../../../types/providerConnection";
 import { compatibleTemplateOptions } from "./apiRequestTemplates";
 
 /**
- * task-454 / D-1301（task-284 判据②a 的前置）：实例层 provider 连接夹具 + **真写面**。
+ * 实例层 provider 连接夹具 + **真写面**。
  *
- * <p>修两个实测缺陷（探针读数见卡面）：⑴ 三行 `scope` 是小写 `"instance"`，而 CP 枚举与
- * `ProviderScope` 都是大写 ⇒ `ProviderHub.scopeLabel` 三态穷举后落 else，三行全被渲染成「User」，
- * 实例层看不到任何 INSTANCE 行；⑵ `api-server.ts` 的 `if (path === "/provider-connections")`
- * **没有方法守卫** ⇒ POST 落进同一分支回 200 + 原样静态列表：UI 弹「已保存」而列表不变，
- * 谁拿它验「能建连接」都会**假绿**（D-1281 同族新子类：不是空集藏缺口，是假成功藏缺口）。</p>
+ * <p>两条硬约束：⑴ `scope` 必须是**大写** `INSTANCE`（CP 枚举与 `ProviderScope` 都大写；
+ * 小写会让 `ProviderHub.scopeLabel` 三态穷举后落 else，三行全被渲染成「User」，
+ * 实例层看不到任何 INSTANCE 行）；⑵ `/provider-connections` 必须**按方法分支**：
+ * POST 回 200 + 原样静态列表会让 UI 弹「已保存」而列表不变，
+ * 谁拿它验「能建连接」都会**假绿**（不是空集藏缺口，是假成功藏缺口）。</p>
  *
  * <p>形状照消费侧契约，不发明字段：行 = `ProviderConnection`（`types/providerConnection.ts:87-119`）；
  * 写面回**裸连接对象**（`providerConnectionService.ts:77-94`），verify 回 `{connection, models}`
@@ -22,31 +22,28 @@ import { compatibleTemplateOptions } from "./apiRequestTemplates";
  * 不做 revision CAS（CP 有，mock 只递增 revision）；② `operation` 不由 API Type 注册表推导
  * （CP 由类型推导，mock 取请求体给的值否则 `chat`）；③ verify 只看 `hasKey`：有 key ⇒ READY，
  * 无 key ⇒ UNVERIFIED，不真打上游；④ delete-impact 的引用计数恒 0（mock 不建模会话/模板/profile 引用），
- * 所以「无引用」是 mock 的局限不是事实；⑤ `api-type-change-impact` **已实现（task-459）**，
+ * 所以「无引用」是 mock 的局限不是事实；⑤ `api-type-change-impact` **有实现**，
  * 但它的两个「影响量」是夹具常量：`incompatibleOverrides` 恒 `[]`、`sessionRebindCount` 恒 `0`
  * —— mock 不建模 override 行与会话引用，**「无影响」是局限不是事实**（与 ④ 同形）。
  * `compatibleTemplates` 则**不是常量**：它由 `data/apiRequestTemplates.ts` 的已发布夹具按
  * 「类型 + 版本」派生，与 `GET /config/model-config` 的 `entries.templates` **同源**。
  * 未知 suffix 仍回 `null`（上层 404 `MOCK_ENDPOINT_MISSING`，**不做通配 200**）。</p>
  *
- * <p><b>⑤ 的后果链不是「少一个端点」，别当无影响</b>（runtime-1 复核指出，我核了源码；
- * 这段留作历史证据 —— task-459 之前本端点确实不存在）：`ProviderHub.vue:731-757` 的
+ * <p><b>⑤ 的后果链不是「少一个端点」，别当无影响</b>：`ProviderHub.vue:731-757` 的
  * `previewTypeChange()` 在**编辑连接时切换 apiType** 触发，`:742` 在 try 内调
- * `getConnectionTypeImpact` ⇒ 当时 mock 404 抛错 ⇒ ①`catch` 里 `:755 toast.error(...)` **弹错误提示**；
+ * `getConnectionTypeImpact` ⇒ 端点 404 抛错 ⇒ ①`catch` 里 `:755 toast.error(...)` **弹错误提示**；
  * ② try 在抛出点中断 ⇒ `:750 listVisibleTemplates()` **不执行** ⇒ `templateOptions` 永不加载（选项空）。
  * 两半缺一：只补 impact 会把「弹错 + 选项空」换成「不弹错但仍保存不了」（`:858-869` 的保存门还要
- * `defaultTemplate`）⇒ 459 把 impact 面与模板夹具**同一批**补上。</p>
+ * `defaultTemplate`）⇒ impact 面与模板夹具必须**同一批**在职。</p>
  */
 /**
  * 夹具行类型：**单一产品类型** `ProviderConnection`（15 字段 + `operation` 枚举全受类型门管）。
  *
- * <p>task-454 期间这里曾有一个 `DriftedImageRow` 联合分支，用来容纳 `conn-image-primary` 的
- * 非法值 `operation: "image"`（当时不改那行一个字节，因为 runtime-1 的判定集依赖它逐字未动）。
- * **task-457 裁定后该分支已删**：CP `ApiInputTypeService.java:21` 的 `OPERATIONS` 只有
- * `[chat, embedding]`，且 `:41-49` 在加载注册表时就校验 ⇒ `image` 在 CP 启动即被拒，不是合法 wire 值。
- * 那行已改 `chat`（图像语义由**模型能力** `gpt-image-1.capabilities.image` 承载，契约就是这么分的），
- * 于是放宽的理由消失，类型收回单一产品类型 —— **放宽的作用域也是判据的一部分**（runtime-1 复核意见），
- * 现在任何一行拼错 operation 都会被类型门当场抓住，而不是只靠运行时断言。</p>
+ * <p>夹具行类型只用**单一产品类型** `ProviderConnection`：CP `ApiInputTypeService.java:21` 的
+ * `OPERATIONS` 只有 `[chat, embedding]`，且 `:41-49` 在加载注册表时就校验 ⇒ `image` 在 CP 启动
+ * 即被拒，不是合法 wire 值。图像语义由**模型能力** `gpt-image-1.capabilities.image` 承载，
+ * 契约就是这么分的。**放宽的作用域也是判据的一部分**：类型门必须窄到单一产品类型，
+ * 这样任何一行拼错 operation 都会被类型门当场抓住，而不是只靠运行时断言。</p>
  */
 
 export interface MockResourceResult {
@@ -56,7 +53,7 @@ export interface MockResourceResult {
 
 type ReadJsonBody = () => Promise<Record<string, unknown>>;
 
-/** 种子四行：三条原有（只把 scope 改大写，其余逐字未动）+ 一条新增 INSTANCE chat 连接。 */
+/** 种子四行：三条以模型/嵌入为主的连接 + 一条 INSTANCE chat 连接。 */
 const SEED: readonly ProviderConnection[] = [
     {
         id: "conn-claude-primary",
@@ -77,11 +74,11 @@ const SEED: readonly ProviderConnection[] = [
     },
     {
         id: "conn-embed-primary",
-        // task-457：CP 里唯一支持 dashscope-multimodal-embedding 的 provider 是 dashscope-qwen
+        // CP 里唯一支持 dashscope-multimodal-embedding 的 provider 是 dashscope-qwen
         // （providers.json:109-118）；openai 只支持 openai-chat-completions（:11），而 CP
-        // create:213 按 catalog.supportedPair(providerId, type, version) 校验 ⇒ 原「openai +
-        // openai-embeddings」是**双重非法**（型不存在 + 组合不成立）。只改 apiTypeId 会造出新漂移，
-        // 所以 providerId 一起对齐。modelDiscovery 取该 pair 的 override `manual`（:115），
+        // CP create:213 按 catalog.supportedPair(providerId, type, version) 校验 ⇒ 「openai +
+        // openai-embeddings」是**双重非法**（型不存在 + 组合不成立），providerId 与 apiTypeId 必须一起对齐。
+        // modelDiscovery 取该 pair 的 override `manual`（:115），
         // 手填模型随之给一条（manual 发现方式下列表不能为空，否则这条连接在 UI 里选不出模型）。
         providerId: "dashscope-qwen",
         connectionKey: "conn-embed-primary",
@@ -102,10 +99,10 @@ const SEED: readonly ProviderConnection[] = [
         id: "conn-image-primary",
         providerId: "openai",
         connectionKey: "conn-image-primary",
-        // task-457：`image` 不是合法 operation（CP OPERATIONS 只有 chat/embedding，加载即校验）。
+        // `image` 不是合法 operation（CP OPERATIONS 只有 chat/embedding，加载即校验）。
         // 这条连接在 CP 语义下就是**chat 型连接**，图像能力挂在模型上（gpt-image-1.capabilities.image）。
         // label 保留原文（它是用户起的名字，不是契约值）；`chatModelsOf` 按 capabilities.chat 过滤后
-        // 这条仍为空 ⇒ 对话模型选择器行为不变（已跑判定集实测，不是预判）。
+        // 这条仍为空 ⇒ 对话模型选择器行为不变。
         apiTypeId: "openai-chat-completions",
         apiTypeVersion: 1,
         operation: "chat",
@@ -120,8 +117,8 @@ const SEED: readonly ProviderConnection[] = [
         revision: 1,
     },
     {
-        // task-454 新增：判据②a 要「≥2 个 INSTANCE 连接且各带 ≥2 个模型」。原有只有主连接是 chat，
-        // 另两条是 embedding / image ⇒ 加一条 chat，**不改现有行**（别的 spec 依赖它们）。
+        // 判据要「≥2 个 INSTANCE 连接且各带 ≥2 个模型」。只让主连接是 chat、
+        // 另两条是 embedding / image 不满足 ⇒ 加一条 chat，**不改现有行**（别的 spec 依赖它们）。
         id: "conn-claude-secondary",
         providerId: "anthropic",
         connectionKey: "conn-claude-secondary",
@@ -148,8 +145,8 @@ const MODEL_CATALOG: Readonly<
         { name: "claude-sonnet-4-5", capabilities: { chat: true } },
         { name: "claude-haiku-4-5", capabilities: { chat: true } },
     ],
-    // task-457：这行 operation 由非法的 `image` 改为 `chat`（CP 只有 chat/embedding）⇒ 它现在是
-    // **chat 型连接**，就必须带 chat 模型，否则「chat 连接却选不出任何对话模型」是新的假可用。
+    // operation 只能是 `chat`（CP 只有 chat/embedding）⇒ 这条是**chat 型连接**，就必须带 chat 模型，
+    // 否则「chat 连接却选不出任何对话模型」是新的假可用。
     // `gpt-image-1` 保留：图像能力由**模型能力**承载（契约的分法），不是由 operation 承载。
     "conn-image-primary": [
         { name: "gpt-4o", capabilities: { chat: true } },

@@ -1,7 +1,7 @@
 /**
- * 域内容区数据契约（task-77，Lead 定义；三方共写，字段名不得自创）。
+ * 域内容区数据契约（字段名不得自创）。
  *
- * 硬要求（逐条对应卡 + 2026-11-11 裁定）：
+ * 硬要求：
  * 1. `key` 必须是真实配置键 —— 取自
  *    `packages/control-plane/src/main/resources/config-schemas/<domain>.json` 的 `properties`；
  *    后端无此键时写 `state: "gap"` 并在 `help` 里写明「后端无此键」。
@@ -9,7 +9,7 @@
  *    单值表达不了「实例层与用户层都能改」这种两处都可写的情况）。
  * 3. `help` 回答「改这个会怎样」，不写同义反复。
  * 4. `label`/`help` 的结论性表述标来源：[裁定 …] / [文档] / [引用 …] / [推导] / [实测]。
- * 5. 字段数以**真实键数**为准，左栏 badge 由数据派生（裁定 B：不再从产品截图抄数字）。
+ * 5. 字段数以**真实键数**为准，左栏 badge 由数据派生（裁定 B：不从产品截图抄数字）。
  *
  * **规则（2026-11-11 升级）：顶层键数 ≠ 字段数，要数到叶子。**
  * 反例：`model-config.json` 顶层只有 `defaults` 一个键，叶子却有 13 个
@@ -19,7 +19,7 @@
  * 下一个数键的人一定还会犯 —— 这条是给他们的。
  */
 
-/** 字段可在哪些层写；自上而下的可写层清单（PLAN-0766 起含共享的工作区默认层）。 */
+/** 字段可在哪些层写；自上而下的可写层清单（含共享的工作区默认层）。 */
 export type MockLayer = "instance" | "workspace-default" | "workspace" | "user";
 
 export interface MockField {
@@ -32,7 +32,7 @@ export interface MockField {
     value: string | number | boolean;
     options?: string[];
     /**
-     * [task-81 ⑦-3] 接口枚举原值 → 屏上标签（`published` → 「已发布」）。
+     * 接口枚举原值 → 屏上标签（`published` → 「已发布」）。
      * 只改显示，不改 `value`/`options`：数据仍按接口原值写，避免为了好看先把数据改坏。
      */
     optionLabels?: Record<string, string>;
@@ -107,7 +107,7 @@ export interface MockDomain {
     };
 }
 
-/** 域集合，逐字取自 `ConfigService.java`（task-1411 并域后核对）。 */
+/** 域集合，逐字取自 `ConfigService.java`（并域后核对）。 */
 const EXPLICIT_ONLY_DOMAINS = new Set(["context-templates"]);
 const WORKSPACE_WRITABLE_DOMAINS = new Set([
     "agent-config",
@@ -116,7 +116,7 @@ const WORKSPACE_WRITABLE_DOMAINS = new Set([
     "job-policy",
 ]);
 /**
- * PLAN-0766（task-183）：工作区默认层的可写集 = `WORKSPACE_WRITABLE ∩ UI_DOMAINS`
+ * 工作区默认层的可写集 = `WORKSPACE_WRITABLE ∩ UI_DOMAINS`
  * —— `context-templates` 是服务专属面（通用 API 无 meta 视图），不接受该层写入。
  * [源码] `ConfigService.java:77-80,114-117`。
  */
@@ -149,7 +149,7 @@ const USER_WRITABLE_DOMAINS = new Set([
  * 域级解析链覆盖（2026-11-11 裁定 ④）。
  *
  * **`source` 必填、不给默认值**：可选字段等于允许留空，而留空的覆盖表和没有覆盖表一样危险，
- * 却看起来更权威。改成必填后，「没有出处」在类型层就编不过。
+ * 却看起来更权威。作为必填字段，「没有出处」在类型层就编不过。
  */
 export interface DomainResolveOverride {
     chain: MockLayer[];
@@ -164,12 +164,12 @@ export interface DomainResolveOverride {
  */
 export const RESOLVE_OVERRIDES: Record<string, DomainResolveOverride> = {
     embedding: {
-        // D-1122 / T2.4：embedding 已退出工作区层（WORKSPACE_WRITABLE 不含它）⇒ 链只到 user。
+        // embedding 不在工作区层（WORKSPACE_WRITABLE 不含它）⇒ 链只到 user。
         chain: ["user"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/EmbeddingProfileService.java:97-104",
     },
     "model-config": {
-        // task-1411：model-config 不是工作区可写域 ⇒ 解析链只到 user/instance。
+        // model-config 不是工作区可写域 ⇒ 解析链只到 user/instance。
         chain: ["user", "instance"],
         source: "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/config/ConfigService.java:1152-1174",
     },
@@ -181,9 +181,8 @@ const INSTANCE_ONLY_KEYS: Record<string, string[]> = {
      * [源码 ConfigService.java:99-118] 12 个键，逐字对齐 CP 的 INSTANCE_ONLY_KEYS。
      * 非实例层写入抛 ConfigAccessException（ConfigService.java:963-974）。
      *
-     * **2026-11-11 修正**：这里原先只有 `instructions` 一个键，另外 11 个天花板/闸门键在屏上
-     * 会显示成「三层可写」，与 CP 行为**相反**。发现者是 agent-config 数据的 subagent
-     * （他按纪律没有手填 writableAt、也没有自建覆盖表，而是把缺陷报上来 —— 做法正确）。
+     * 键必须全部列在覆盖表里：只列 `instructions` 时，另外 11 个天花板/闸门键在屏上
+     * 会显示成「三层可写」，与 CP 行为**相反**。writableAt 一律不手填、不自建覆盖表。
      *
      * 注意：本表仍是**手抄镜像**，与 `STORES` 那三张域集合表同病。真正的解法是让层可写性
      * 由契约声明（OpenAPI 域枚举 + 层矩阵），见 Q-1111-22 的设计建议；本文件只是过渡。

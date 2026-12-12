@@ -1,9 +1,9 @@
 /**
- * task-191 · mock lane 的**个人主体列表**（`GET /api/v1/agent-principals`，个人视图）。
+ * mock lane 的**个人主体列表**（`GET /api/v1/agent-principals`，个人视图）。
  *
- * <p>为什么不再回空集：`{principals:[]}` 让用户层主体面板在 mock 车道**没有行可渲染** ⇒
- * 本卡新增的行内「配置」入口、以及详情抽屉的四个写分区，在浏览器车道一个都点不到（D-1281：
- * 空集不是「没有缺口」，是**看不见**缺口）。夹具按 `AgentPrincipalView` 的形状给，包含：
+ * <p>为什么不回空集：`{principals:[]}` 让用户层主体面板在 mock 车道**没有行可渲染** ⇒
+ * 行内「配置」入口与详情抽屉的四个写分区在浏览器里一个都点不到
+ * （空集不是「没有缺口」，是**看不见**缺口）。夹具按 `AgentPrincipalView` 的形状给，包含：
  * </p>
  * <ul>
  *   <li>完整文档行（hooks / contextPolicy / delegationPolicy / allowedModels 都有值）—— 抽屉里
@@ -79,7 +79,7 @@ const PRINCIPALS: MockPersonalPrincipal[] = [
         templateName: "Operator",
         createdAt: "2026-10-21T03:22:00Z",
         // 已禁用行的唯一表达方式：disabledAt 有值（写布尔 disabled 是**线形错误**，
-        // 契约里没有这个字段 —— 早先夹具写成 disabled:true 导致图 15 少了「已禁用」徽标）。
+        // 契约里没有这个字段；写成 disabled:true 会让「已禁用」徽标永远不出现）。
         disabledAt: "2026-11-10T00:00:00Z",
         origin: "USER",
         systemPrompt: null,

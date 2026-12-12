@@ -2,23 +2,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
- * task-84：GET /api/v1/presets/catalog?locale= 的 mock 夹具 —— **从 CP 源码派生，不抄第二份清单**。
+ * GET /api/v1/presets/catalog?locale= 的 mock 夹具 —— **从 CP 源码派生，不抄第二份清单**。
  *
- * <p><b>选档理由（(b) 全量派生，卡面要求写死）</b>：本仓此前在 e2e 夹具
- * （e2e/mock/helpers/stub-families.ts 的 ROLE_CATALOG_FIXTURE）里手抄了一个原子子集，
- * 头注释自己写着「子集不是全集」。子集在 e2e 里够用（那里只验身份投影里真会判的原子），
- * 但预览车道的价值是「让人看见真实形态」：只给子集 ⇒ 角色编辑器的原子选择器缺项，
- * 等于把「可选原子」这件事在预览里说成只有手抄的那几项。而**再手抄一份全量**就是 D-1485 那类「第二份清单」
- * —— 手抄件随 CP 增原子必然滞后，且滞后时页面**看起来正常**（少几个选项没人报错）。
- * ⇒ 选 **(b) 从 CP 源码派生全量**（Lead 倾向），代价与边界见下方。</p>
+ * <p><b>选档理由（全量派生）</b>：手抄一个原子子集（如 e2e 夹具
+ * `e2e/mock/helpers/stub-families.ts` 的 `ROLE_CATALOG_FIXTURE`）只够验身份投影里真会判的原子，
+ * 子集本身就是「不是全集」。而预览车道的价值是「让人看见真实形态」：只给子集 ⇒ 角色编辑器的
+ * 原子选择器缺项，等于把「可选原子」这件事在预览里说成只有手抄的那几项。**再手抄一份全量**
+ * 就是「第二份清单」—— 手抄件随 CP 增原子必然滞后，且滞后时页面**看起来正常**（少几个选项没人报错）。
+ * ⇒ 一律从 CP 源码派生全量，代价与边界见下方。</p>
  *
  * <p><b>派生来源（逐项，锚点见 ROLE_CATALOG_SOURCES）</b>：本模块在运行时读
  * `CP_POLICY_FILE` 登记的全部 Java 源文件（清单就是那个常量，不在这里抄个数）。
  * <b>本文件与 ROLE_CATALOG_SOURCES 一律按「符号名 / 标记串」指位，不写 CP 的行号</b> —— 派生器自己就是
  * `source.indexOf(marker)` 定位（见 declaredConstants / parenBodyAfter / methodBody），CP 挪动声明位置
- * 不会改变语义；而写死行号会随 CP 演进过期 —— 本文件原先给的就是行号（`builtinActionClasses()` 的位置、
- * `ACTION_ATOM_NAMES` 的跨度等），task-1057 已全部换成符号锚点，并由
- * `__tests__/roleCatalog.anchors.spec.ts` 钉住两件事：来源清单里不许再出现 CP 行号，
+ * 不会改变语义；而写死行号会随 CP 演进过期 —— 所以来源清单只认符号名，
+ * `__tests__/roleCatalog.anchors.spec.ts` 钉住两件事：来源清单里不许出现 CP 行号，
  * 且清单点名的每个符号必须在对应 CP 文件里真找得到。</p>
  * <ul>
  *   <li>policy/ToolFaceRegistry.java —— `public static final String ACTION_*` 常量**声明值**与
@@ -26,7 +24,7 @@ import { resolve } from "node:path";
  *       （该方法体内注释原文：「a constant without this line is invisible」）。</li>
  *   <li>policy/PermissionAtomCatalog.java —— 原子**顺序**（`ACTION_ATOM_NAMES` /
  *       `CAPABILITY_ATOM_NAMES`）、resource 规则
- *       （`actionResource()` —— task-830 起它只是委派给 `ResourceNamespaces.canonicalResourceFor()`：
+ *       （`actionResource()` 委派给 `ResourceNamespaces.canonicalResourceFor()`：
  *       credential 族用 `credential:*`，其余 `*`）。</li>
  *   <li>policy/PermissionCatalogData.java —— scope_class（`INSTANCE_ONLY_ATOMS`）、
  *       agentPrincipalForbidden（`AGENT_FORBIDDEN_ATOMS`）、defaultGrants（`presetSeeds()`，含
@@ -45,7 +43,7 @@ import { resolve } from "node:path";
  * ③ defaultGrants 的 description 是源码字符串字面量的拼接结果，**不本地化** —— CP 的 PresetSeed
  * 描述本来就只有英文一份，UI 也不渲染它（RolesView 只消费 atoms / roles）。
  * ④ 本模块**不提供写面**：角色/绑定的 POST/PATCH/DELETE 仍走 404 兜底（CP 侧有配额、授权、
- * 409 状态机，只复刻一半就是「mock 里点得通、真栈 409」的假通过 —— 同 task-72 的裁定）。</p>
+ * 409 状态机，只复刻一半就是「mock 里点得通、真栈 409」的假通过）。</p>
  */
 
 /** CP 的 policy 包相对检出根的路径（UI 与 CP 是 packages/ 下的兄弟包）。 */
@@ -117,7 +115,7 @@ function readCpFile(dir: string, file: CpSourceFile): string {
     return readFileSync(full, "utf8");
 }
 
-/** 去行注释：正文注释里到处写原子名（「PLAN-0750 M1 … CREATE_OWN_AGENT」），留着会把「在集合里」变成空话。 */
+/** 去行注释：正文注释里到处写原子名，留着会把「在集合里」变成空话。 */
 function withoutLineComments(source: string): string {
     // 用 replace + /g 而不是 replaceAll：本包 tsconfig 的 lib 是 ES2020（没有 replaceAll）。
     return source.replace(/\/\/[^\n]*/g, "");
@@ -128,7 +126,7 @@ function withoutBlockComments(source: string): string {
     return source.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
-/** public static final String ACTION_X = "VALUE"; ⇒ ACTION_X → VALUE（只认这一种声明形态）。 */
+/** 只认这一种声明形态：`public static final String ACTION_X = "VALUE"` ⇒ ACTION_X → VALUE。 */
 function declaredConstants(source: string): Map<string, string> {
     const table = new Map<string, string>();
     for (const hit of source.matchAll(/public static final String ([A-Z0-9_]+) = "([^"]+)";/g)) {
@@ -304,8 +302,8 @@ function atomDisplayName(sources: CpSources, atomName: string, locale: string): 
     return locale.trim().toLowerCase().startsWith("en") ? byLocale.en : byLocale.zh;
 }
 
-/** AtomRef.wildcard 的 resource 规则（PermissionAtomCatalog 的 `actionResource()`，task-830 起
- *  委派 `ResourceNamespaces.canonicalResourceFor()`；credential 族常量见 `CREDENTIAL_RESOURCE_WILDCARD`）。 */
+/** AtomRef.wildcard 的 resource 规则（`PermissionAtomCatalog.actionResource()` 委派
+ *  `ResourceNamespaces.canonicalResourceFor()`；credential 族常量见 `CREDENTIAL_RESOURCE_WILDCARD`）。 */
 function canonicalResource(sources: CpSources, atomName: string): string {
     const credentialPrefix = sources.constants.get("CREDENTIAL_ACTION_PREFIX") ?? "credential_";
     const credentialWildcard =
@@ -346,8 +344,8 @@ function expandSeedAtoms(opts: {
         }
         names.push(name);
     }
-    // CP 侧是 stream().map(AtomRef::actionClass).distinct()（GrantPresetAdminService 的
-    // presets 组装处；类名原为 RoleAdminService，已改名）⇒ 保序去重。
+    // CP 侧是 stream().map(AtomRef::actionClass).distinct()
+    // （GrantPresetAdminService 的 presets 组装处）⇒ 保序去重。
     return [...new Set(names)];
 }
 
@@ -478,7 +476,7 @@ export function deriveRoleCatalog(locale = "zh-CN", dir = cpPolicyDir()): MockRo
     return { atoms, scopes: sources.scopes, defaultGrants: defaultGrants(sources, vocabulary) };
 }
 
-/** 派生来源清单（写进卡面/回执用；CP 改结构时这些锚点会先红在单测里）。 */
+/** 派生来源清单（CP 改结构时这些锚点会先红在单测里）。 */
 // 格式契约（roleCatalog.coverage.spec.ts 会按它解析，改格式前先改判据）：
 // ① 条数固定 6；② 每条必须以 `<文件名>.java:` 开头（判据取 split(":")[0] 去 existsSync）；
 // ③ 冒号后一律写**符号名**（常量/方法名），不写 CP 行号 —— 行号会随 CP 演进过期，符号名不会。

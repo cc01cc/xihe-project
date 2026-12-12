@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// task-162 ①：computed 随 dockMode 徽标恒 pinned 化一并退场（本文件不再有响应式计算）。
 import { useWindowSize } from "@vueuse/core";
 import { Moon, PanelRight, Sun } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +33,7 @@ const blocks = [
 ];
 
 const { width } = useWindowSize();
-// task-162 ①：`deriveDockMode` 已退役、形态收窄为 pinned 单值 —— 徽标不再有第二态可显示。
+// dock 形态恒为 pinned 单值：徽标只显示这一种形态。
 const dockMode = "pinned";
 </script>
 

@@ -8,13 +8,13 @@ import { writableAtOf, type MockDomain } from "./types";
  * `properties`（[实测] 2026-11-11 逐份读原文件）：agent-profile **1** / approval-policy **2**。
  * 本文件共 **4 行** = 3 行真键 + 1 行 `state:"gap"`（`approval-policy.toolFaces`，见下）。
  *
- * **不补位凑数**：字段数就是 1 + 3。上一版这里曾有 14 行 `state:"gap"`，是为了对齐旧 mock
- * 的虚构计数补出来的，已按 Lead 裁定全部删除；**只有下面这一个 gap 是被点名保留的**。
+ * **不补位凑数**：字段数就是 1 + 3，行数不为好看而补。**只有下面这一个 gap 行**
+ * （`approval-policy.toolFaces`）有真实对应面，其余补位 gap 一律不加。
  *
  * ## 为什么只有这 4 行
- * - `embedding` / `agent-config` / `model-config` 三个域**已不在本文件**：它们是
+ * - `embedding` / `agent-config` / `model-config` 三个域**不在本文件**：它们是
  *   专用面板域，整块编辑由 `panels/domains-dedicated.ts` 负责。同 id 的表单版会让 `?domain=`
- *   先命中表单、拿不到面板域（旧设计稿的 `TAKEN_IDS` 去重；该稿已随 `38c5b833` 删除）。
+ *   先命中表单、拿不到面板域（`TAKEN_IDS` 按面板域优先去重）。
  * - `approval-policy.toolFaces` 是**唯一**允许的 gap 行：它覆盖在 `tool_faces` 表上
  *   （[源码] `DbPolicyContextProvider.java:22-23`），不是配置键，但用户会来这页找
  *   「这个工具算哪类动作」——藏起来只会让人以为产品没有这个面。
@@ -26,19 +26,20 @@ import { writableAtOf, type MockDomain } from "./types";
  * 所以它在「无工作区上下文」的页面上改了也不会有任何效果）。
  *
  * ## 每行出处（`[源码]` = 读过代码；`[推导]` = 由该代码推得）
- * | key | 出处 | 等级 |
- * | --- | --- | --- |
- * | agent-profile.userName | api/chat.py:402-403,551；app_state.py:509；prompts.py:9,35 | 源码 |
- * | approval-policy.mode | approval-policy.json:4；PolicyEngine.java:146-161；PolicyVerdict.java:25-27；DbPolicyContextProvider.java:135-145 | 源码 |
- * | approval-policy.askActionClasses | approval-policy.json:5-8；PolicyContext.java:36-38,70-74；PolicyEngine.java:149-152；DbPolicyContextProvider.java:162-190 | 源码 |
- * | approval-policy.toolFaces | DbPolicyContextProvider.java:22-23,226-232；ToolFaceEntity.java:19-21；PolicyController.java:60-83 | 源码（gap） |
+ * - `agent-profile.userName`：api/chat.py:402-403,551；app_state.py:509；prompts.py:9,35（源码）
+ * - `approval-policy.mode`：approval-policy.json:4；PolicyEngine.java:146-161；
+ *   PolicyVerdict.java:25-27；DbPolicyContextProvider.java:135-145（源码）
+ * - `approval-policy.askActionClasses`：approval-policy.json:5-8；
+ *   PolicyContext.java:36-38,70-74；PolicyEngine.java:149-152；DbPolicyContextProvider.java:162-190（源码）
+ * - `approval-policy.toolFaces`：DbPolicyContextProvider.java:22-23,226-232；
+ *   ToolFaceEntity.java:19-21；PolicyController.java:60-83（源码，gap）
  *
  * 行号只写在这里：`help` 里不放 Java 行号（屏上只留「[源码]」类别标签）。
  */
 
 const agentProfile: MockDomain = {
     id: "agent-profile",
-    // [task-81 D-829 ②] 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
+    // 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
     layerDerivedOnly: true,
     label: "智能体档案",
     summary: "只有一个真键：Agent 在系统提示里怎么称呼你。它只是称呼，不参与权限判定。",
@@ -73,7 +74,7 @@ const agentProfile: MockDomain = {
  */
 const approvalPolicy: MockDomain = {
     id: "approval-policy",
-    // [task-81 D-829 ②] 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
+    // 跨层合并域、无 resolveChain 覆盖 ⇒ 层可写性是推导值
     layerDerivedOnly: true,
     label: "审批策略",
     summary:

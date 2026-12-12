@@ -1,18 +1,18 @@
 /**
- * task-83 · 实例层 Skills 页的 mock 夹具（mock lane 专用，**不进产品代码**）。
+ * 实例层 Skills 页的 mock 夹具（mock lane 专用，**不进产品代码**）。
  *
  * <p>形状严格跟 openapi `SkillView` 对齐：`required` 13 个字段一个不少，正文只在
  * `?includeBody=true` 时出现（列表接口本来就不返回 body）。这样页面在 mock lane 与真壳上的
  * 解析路径完全一致 —— 如果夹具多给一个字段、页面偷懒用了它，换真栈就会空。</p>
  *
- * <p>刻意覆盖四种展示面：①普通定义 ②`oversize` 标记（D28-15：只标记不拒绝）③`trusted`
+ * <p>刻意覆盖四种展示面：①普通定义 ②`oversize` 标记（只标记不拒绝）③`trusted`
  * 受信来源 ④带附件 + 超长正文（用来验「正文别铺满」的 `max-h` 滚动）。</p>
  */
 
 export interface MockSkillView {
     skillId: string;
     name: string;
-    /** PLAN-0772 M2：夹具要能表达**工作区层**，所以 scope 不写死成 instance。 */
+    /** 夹具要能表达**工作区层**，所以 scope 不写死成 instance。 */
     definitionScope: { type: "instance" | "workspace" | "user"; workspaceId?: string | null };
     description: string;
     bodyTokensEst: number;
@@ -124,11 +124,11 @@ const BASE: ReadonlyArray<MockSkillView> = [
 
 /** 列表面：**不返回 body**（与 openapi `listSkills` 一致；BASE 里没有任何一条带 body）。 */
 /**
- * PLAN-0772 M2：**本工作区**层的夹具（`GET /skills?definitionScope=workspace&workspaceId=`）。
+ * **本工作区**层的夹具（`GET /skills?definitionScope=workspace&workspaceId=`）。
  *
- * <p>为什么必须单独一组：mock 早先对 workspace 查询也回实例定义（`BASE`），页面上于是出现
+ * <p>为什么必须单独一组：对 workspace 查询回实例定义（`BASE`）会让页面上出现
  * 「4 个本工作区技能」而它们的 `skillId` 是 `skill-000N-instance-*` —— 拿实例层的数据冒充本层，
- * 正是 V11 禁的那种假象。夹具按 scope 分开回，页面才可能验到「本层只显示本层的行」。</p>
+ * 是预览里必须避免的假象。夹具按 scope 分开回，页面才验得到「本层只显示本层的行」。</p>
  */
 const WORKSPACE_BASE: ReadonlyArray<MockSkillView> = [
     {
@@ -167,7 +167,7 @@ export function mockSkillDefinitions(): { items: MockSkillView[] } {
     return { items: BASE.map((skill) => ({ ...skill })) };
 }
 
-/** 本工作区层的列表面（PLAN-0772 M2：按 scope 分开回，绝不拿实例定义冒充）。 */
+/** 本工作区层的列表面（按 scope 分开回，绝不拿实例定义冒充）。 */
 export function mockWorkspaceSkillDefinitions(workspaceId: string | null): {
     items: Array<Omit<MockSkillView, "body">>;
 } {

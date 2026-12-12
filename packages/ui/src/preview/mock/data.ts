@@ -19,35 +19,34 @@ import {
     UserCog,
     Wrench,
 } from "@lucide/vue";
-// 域全集与派生计数只在 `data/all-domains.ts` 一处（此前有两处各拼一份 ⇒ 必然漂；旧双拼实现已随 38c5b833 删除）
+// 域全集与派生计数只在 `data/all-domains.ts` 一处（两处各拼一份必然漂）
 import { badgeOf } from "./data/all-domains";
-// task-121 ①：**清单**不再手写 —— 层/域矩阵与资源、运维分组的唯一正文在 `lib/settingsIa.ts`。
-// 2026-11-11 用户亲审：「用户层的域怎么就这么几个？」—— 稿上手写 4 条，真值 9 域 + 3 资源 = 12。
+// **清单**不手写 —— 层/域矩阵与资源、运维分组的唯一正文在 `lib/settingsIa.ts`。
+// 用户层的真值是 9 域 + 3 资源 = 12；手写清单会漏项。
 import { domainsForLayer, instanceOpsGroups, resourceGroups } from "@/lib/settingsIa";
 
 /**
- * Mock data for the task-233 sheets.
+ * Mock data for the preview sheets.
  *
  * Counts are the **CP matrix facts** already used by `src/lib/settingsIa.ts` (instance 11
- * domains + 2 ops + 5 security, task-485 撤 `agent-profile` 后的读数), re-stated here so these
- * sheets do not depend on that module's `SettingsLayer` shape. Nothing is invented; nothing is
- * fetched.
+ * domains + 2 ops + 5 security), re-stated here so these sheets do not depend on that module's
+ * `SettingsLayer` shape. Nothing is invented; nothing is fetched.
  */
 export interface NavItem {
     id: string;
     label: string;
     icon: typeof Wrench;
     badge?: string;
-    // 示例，非真实名单；真实缺口以 settings-ui-issue-inventory N-09 / C-01 为准
+    // 示例状态，非真实名单。
     /**
-     * 能力未提供（settings-ui-issue-inventory N-09）：**这个能力本身不存在**，不是「本域没配」。
-     * task-509 补提交：稿面上**不写**内部术语/缺口编号（曾写「后端缺口」），用户读到的是状态。
-     * 注意现状 —— 这个 flag 目前在 preview 里只被 `navReconciliation.spec` 用于核对条目集合，
+     * 能力未提供：**这个能力本身不存在**，不是「本域没配」。
+     * 稿面上**不写**内部术语/缺口编号，用户读到的是状态。
+     * 这个 flag 目前在 preview 里只被 `navReconciliation.spec` 用于核对条目集合，
      * **没有组件据它渲染可见文本**（`grep \.gap\b src/preview` 只剩本声明）；要做文字标记时
-     * 用「暂不可用」，不要捡回「缺口」。
+     * 用「暂不可用」，不要写「缺口」。
      */
     gap?: boolean;
-    /** 能力存在但本层 0 项配置（C-01）：可点，右侧「未配置」虚线标记。 */
+    /** 能力存在但本层 0 项配置：可点，右侧「未配置」虚线标记。 */
     unconfigured?: boolean;
 }
 
@@ -68,13 +67,13 @@ const ICONS: Record<string, typeof Wrench> = {
     "network-proxy": Network,
     "provider-egress": Network,
     "config-locks": LockKeyhole,
-    // task-901：安全组的 `roles` 页改名 `presets`（`settingsIa.ts:719`）；
-    // 元数据键必须同批跟，否则 `missingNavMeta` 会把新页记成「无图标」。
+    // 安全组的页名是 `presets`（`settingsIa.ts:719`）；
+    // 元数据键必须同批跟，否则 `missingNavMeta` 会把该页记成「无图标」。
     presets: ShieldCheck,
-    // task-96：平台智能体的新家（`instanceOpsGroups()` 的安全组）；不加这一条 `missingNavMeta` 会红。
+    // 平台智能体在 `instanceOpsGroups()` 的安全组；不加这一条 `missingNavMeta` 会红。
     "agent-principals": Bot,
     audit: ScrollText,
-    // task-8：授权总览（安全组末尾）。与 `SettingsSidebar.vue` 的 OPS_ICONS 同图标：
+    // 授权总览（安全组末尾）。与 `SettingsSidebar.vue` 的 OPS_ICONS 同图标：
     // 两处都缺就会让 `missingNavMeta` 记成「无图标」，稿页上出现「N 条无图标」。
     "authorization-overview": ShieldCheck,
     // 资源模块的 id 来自 `resourceGroups()`（mcp/credentials/skills/knowledge）；
@@ -122,7 +121,7 @@ const LABELS: Record<string, string> = {
 /**
  * 缺展示元数据的条目 id（生成后有条目、但 ICONS/LABELS 里没有它）。
  *
- * <p>为什么要有这个数组：**console.warn 在截图评审时等于不存在**（Lead 2026-11-11 ⑨'）。
+ * <p>为什么要有这个数组：**console.warn 在截图评审时等于不存在**。
  * 生成式清单一旦多出一条新域而没有图标，评审者只能从页面上看见「N 条无图标」才能发现，
  * 而不是等下一次有人读控制台。</p>
  */
@@ -146,13 +145,13 @@ function groupItems(groupId: string): NavItem[] {
 /**
  * 实例层 12 个配置域（CP `UI_DOMAINS` 全集，见 `ConfigService.java:76-79`）。
  *
- * **计数由数据派生，不是从产品截图抄的**（2026-11-11 裁定 B）：
+ * **计数由数据派生，不是从产品截图抄的**：
  * `fieldCountOf()` 数 `domains-*.ts` 里真实存在的 `groups[].fields[]`；
  * 某域数据还没落地时渲染 **`—`**，**不渲染 0**（0 会被读成「这个域没有配置项」，是另一种假信息）。
  * 每个域的数据落地后，那个数字自动变真 —— 不需要再批量改一遍。
  */
 // 徽标文本由 `data/all-domains.ts` 的 `badgeOf()` 派生（面板域量资源条数 / 表单域量配置项数 /
-// 数据未落地渲染 `—`），这里不再保留第二份实现。
+// 数据未落地渲染 `—`）；实现只有那一份。
 
 // **生成式**：id 只来自 `domainsForLayer("instance")`（= LAYER_DOMAINS.instance），不在此重列。
 export const domains: NavItem[] = domainsForLayer("instance")
@@ -169,34 +168,32 @@ export const securityItems: NavItem[] = groupItems("security").map((nav) =>
     nav.id === "audit" ? { ...nav, gap: true } : nav,
 );
 /**
- * PLAN-0772 M2：资源**已是独立模块**（第三个顶层入口 `/resources`），不再属于设置区左栏
- * ⇒ 这 5 条从「实例层资源组」搬到模块级清单，生成自 `resourceGroups()`（5 资源 × 层 tab）。
+ * 资源是**独立模块**（第三个顶层入口 `/resources`），不属于设置区左栏
+ * ⇒ 这 5 条是模块级清单，生成自 `resourceGroups()`（5 资源 × 层 tab）。
  *
- * <p>这条搬家在稿上必须看得见：把条目留在设置区，评审者会以为资源还在设置里。</p>
+ * <p>资源条目必须在稿上出现在模块里：留在设置区会让评审者以为资源还在设置里。</p>
  */
 export const resourceItems: NavItem[] = resourceGroups().map((resource) =>
     item(resource.id, undefined, { gap: resource.path ? undefined : true }),
 );
 /**
- * 用户层入口（Lead 2026-11-10 裁定：全局设置只有实例层与用户层；工作区设置在各工作区内部，
- * 本轮不设计）。
+ * 用户层入口（全局设置只有实例层与用户层；工作区设置在各工作区内部）。
  *
  * <p>「偏好设置」在两层都存在：实例层那次是**默认值**，用户层这次是**我自己的偏好**
  * （CP 矩阵 `LAYER_DOMAINS.user` 含 `user-preference`）。所以它出现在两个分组里是矩阵事实，
  * 不是重复条目——这也是为什么左栏必须按层分组：同一条目在不同层是不同的写入目标。</p>
  */
 // 用户层只剩 5 个配置域（`domainsForLayer("user")`，含 user-preference：它在两层都存在，是矩阵事实）。
-// 3 条资源入口已随 PLAN-0772 M2 搬到资源模块（`/resources/*`），设置区不再有资源条目。
+// 资源入口在资源模块（`/resources/*`），设置区没有资源条目。
 export const userItems: NavItem[] = domainsForLayer("user").map((domain) =>
     item(domain, badgeOf(domain)),
 );
 
 /**
- * **对账表**（稿页直接打印，2026-11-11 裁定）：每段条目数由生成结果现算，不写死。
+ * **对账表**（稿页直接打印）：每段条目数由生成结果现算，不写死。
  *
  * <p>为什么把表放在页面上而不是只写在汇报里：下一轮评审的人不必读代码、也不必问谁，
- * 自己在稿上就能数「实例 11+2+5=18 / 用户 8」对不对得上产品左栏（旧读数「12+2+3+4=21 /
- * 用户 9+3=12」是 task-485 撤 `agent-profile` 之前的数字，已作废）。</p>
+ * 自己在稿上就能数「实例 11+2+5=18 / 用户 8」对不对得上产品左栏。</p>
  */
 export const NAV_RECONCILIATION: { segment: string; count: number }[] = [
     { segment: "实例层 · 配置域", count: domains.length },
@@ -207,9 +204,9 @@ export const NAV_RECONCILIATION: { segment: string; count: number }[] = [
 ];
 
 /**
- * 徽标口径（与产品 `SettingsSidebar.vue` 的入口数一致：域 + ops 条目；资源已搬走不再计入）。
+ * 徽标口径（与产品 `SettingsSidebar.vue` 的入口数一致：域 + ops 条目；资源条目在资源模块，不计入）。
  *
- * <p>WUI-006 的数：实例层未折叠条目 = 8 域 + 2 运维 + 7 安全 = **17**（权限过滤前）；
+ * <p>实例层未折叠条目 = 8 域 + 2 运维 + 7 安全 = **17**（权限过滤前）；
  * 缺 `MANAGE_ROLES` 时少 `presets` 一行、也非实例管理员时再少 `config-locks`。
  * 用户层 = 5 域；资源模块 = 5 资源条目。</p>
  */
@@ -222,24 +219,22 @@ export const NAV_COUNTS = {
 /**
  * 全局条（模块切换）：**五个**实例级模块 —— 工作台 / 组织成员 / 资源 / 设置 / 自动化任务。
  *
- * <p><b>为什么不是「只有两个」</b>：旧裁定 PLAN-0762 T2.3 / DEV-010 §10.2「MVP 只放主体工作区 +
- * 设置页，不加第三个」已被后续三条裁定逐次 supersede —— PLAN-0772 M2 加「资源」（D-1011）、
- * task-240 / PLAN-0773 M3 加「组织成员」（Lead 裁 (a)：「实例级面进全局模块」）、task-11 /
- * D-1220 ③ 回退把「自动化任务」从工作区上下文面板改成恒在的实例级模块。
+ * <p><b>为什么是五个</b>：每个都是恒在的实例级面，各自有独立路由与图标，不挂在某个工作区
+ * 上下文里：「资源」（`/resources`）、「组织成员」、「自动化任务」都在全局模块里。
  * 产品侧同源：`src/lib/globalModules.ts:113-170` 的 `GLOBAL_MODULES`（本数组与它逐项同名同序，
  * 判据是 id 与顺序一致；文案仍由各自 i18n 键给值，稿页这里写死中文只为脱离 i18n 运行）。</p>
  *
- * <p>2026-11-11 返工：此处原有一个 `observability / 观测` 项 —— **它不是模块**
- * （[源码] `monitoring` 只是设置页路由 `settings-monitoring`，见 `router/index.ts:121-122`），已删。</p>
+ * <p>`observability / 观测` **不是模块**
+ * （[源码] `monitoring` 只是设置页路由 `settings-monitoring`，见 `router/index.ts:121-122`），不要加进来。</p>
  */
 export const modules: NavItem[] = [
-    // 产品 id 是 workbench（labelKey `sidebar.workbench`「工作台」）；旧稿写成 workspace/工作区，
-    // 与「工作区」这个**内容面**概念撞名（DSD-1490 称呼表第 1/2 行），按产品对齐。
+    // 产品 id 是 workbench（labelKey `sidebar.workbench`「工作台」）；不要写成 workspace/工作区，
+    // 那会与「工作区」这个**内容面**概念撞名。
     { id: "workbench", label: "工作台", icon: MessageSquare },
-    // task-240 / PLAN-0773 M3：实例级「组织成员」面进全局模块（产品图标 Network，见 globalModules.ts:126）。
+    // 实例级「组织成员」面（产品图标 Network，见 globalModules.ts:126）。
     { id: "org-members", label: "组织成员", icon: Network },
     { id: "resources", label: "资源", icon: Wrench },
     { id: "settings", label: "设置", icon: SlidersHorizontal },
-    // task-11 / D-1220 ③ 回退：恒在的实例级「自动化任务」总览（产品图标 ListChecks，globalModules.ts:159）。
+    // 恒在的实例级「自动化任务」总览（产品图标 ListChecks，globalModules.ts:159）。
     { id: "scheduled-tasks", label: "自动化任务", icon: ListChecks },
 ];

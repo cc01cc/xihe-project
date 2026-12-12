@@ -9,11 +9,11 @@ import {
 } from "../data/providerConnections";
 
 /**
- * task-454 / D-1301 的机器判据。承重的是**假成功反例**：旧实现 `POST /provider-connections`
+ * 机器判据。承重的是**假成功反例**：没有方法守卫时 `POST /provider-connections`
  * 回 200 + 原样静态列表（无方法守卫），UI 弹「已保存」而列表不变 ⇒ 谁拿它验「能建连接」都假绿。
  * 所以这里不只断言状态码，**每条写面都断言 GET 回读真的变了**（+1 / −1 / label 变 / revision 递增）。
  *
- * <p>另钉：scope 大写对齐 CP 枚举、≥2 条 INSTANCE chat 连接各带 ≥2 个 chat 模型（task-284 判据②a
+ * <p>另钉：scope 大写对齐 CP 枚举、≥2 条 INSTANCE chat 连接各带 ≥2 个 chat 模型（判据②a
  * 的数据面前置）、`/models` 的 key = connectionId 且条目带 connectionId（`ProviderHub:312-313` 的取法）、
  * 15 个字段齐（runtime-1 复核清单①）、未知 id 用 CP 原码 404、未知 suffix 仍 404 不通配。</p>
  */
@@ -160,12 +160,11 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     /**
-     * 判据前提被 task-457 裁定改过，这里**明写为什么改**，不是为了让红变绿：
-     * 旧判据是「embedding / image 两行模型目录逐字保留（加行不改现有行）」—— 那是 454 期间
-     * 「不动 runtime-1 已复核的行」的承诺。457 裁定 `operation: image` 非法（CP 加载注册表即拒），
-     * 该行改 chat ⇒ **它现在是 chat 型连接**，继续钉「只有一个 image 模型」等于钉住一个非法状态。
-     * 新判据：① 未受影响的主连接逐字不变；② 该行**保留** gpt-image-1 的 image 能力（图像语义搬到模型能力上）；
-     * ③ 该行同时带 ≥2 个 chat 模型（否则「chat 连接选不出对话模型」是新的假可用，D-1281 同族）。
+     * 判据前提**明写在此**，不是为了让红变绿：
+     * `operation: image` 非法（CP 加载注册表即拒），该行只能是 chat
+     * ⇒ **它是 chat 型连接**，继续钉「只有一个 image 模型」等于钉住一个非法状态。
+     * 判据：① 未受影响的主连接逐字不变；② 该行**保留** gpt-image-1 的 image 能力（图像语义搬到模型能力上）；
+     * ③ 该行同时带 ≥2 个 chat 模型（否则「chat 连接选不出对话模型」是新的假可用）。
      */
     it("主连接模型目录逐字不变；image 行改 chat 后保留图像模型且带 ≥2 个 chat 模型", async () => {
         const catalog = mockModelCatalogResponse();
@@ -283,9 +282,9 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     it("未实现的 suffix 仍回 null ⇒ 上层 404 MOCK_ENDPOINT_MISSING（不做通配 200）", async () => {
-        // task-459 前本用例拿 `api-type-change-impact` 当「未实现」的例子；那条现已实现（回 200）
-        // ⇒ 换成**真正未知**的 suffix，三条判据（404 / CP 侧不懂的 code / 不通配 200）原样保留。
-        // 这是 D-1319「数据/产品变了就改期望」而不是放宽：新 suffix 永远不该被实现。
+        // 拿**真正未知**的 suffix 当「未实现」的例子（`api-type-change-impact` 已实现、回 200，
+        // 不能再用它），三条判据（404 / CP 侧不懂的 code / 不通配 200）原样保留。
+        // 数据/产品变了就改期望，而不是放宽：新 suffix 永远不该被实现。
         const answer = await call(handler, LIST + "/conn-claude-primary/not-a-real-suffix");
         expect(answer.status).toBe(404);
         expect((answer.body as { code: string }).code).toBe("MOCK_ENDPOINT_MISSING");
@@ -308,18 +307,18 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
 });
 
 /**
- * task-284 ②a 的 mock 前置（Lead 裁②）：`/provider-catalog` 的形状判据。
+ * mock 前置（判据②a）：`/provider-catalog` 的形状判据。
  *
  * <p>为什么在这里钉：浏览器实测点「连接」选 provider 后表单**永不出现**，pageerror =
  * `Cannot read properties of undefined (reading 'apiTypeId')` —— mock 的两个 provider 缺
  * `defaultApiType` 与 `supportedApiTypes`，而 `ProviderHub:710/:716` 直接读它们 ⇒ `resetForm` 抛。
- * 即 **mock 车道的「新建连接」入口一直不可用**（按钮渲染了但一点就抛，D-1281 假可用族）。</p>
+ * 即 **mock 车道的「新建连接」入口不可用**（按钮渲染了但一点就抛，假可用族）。</p>
  *
  * <p>判据照契约 `openapi.yaml:8061-8120`，不发明字段：`ProviderDefinition.required` 八项、
  * `supportedApiTypes` minItems 1、`defaultApiType` 必须是 `supportedApiTypes` 里的一对、
- * `catalogRevision` enum `[v1,v2,v3]`（旧值 `mock-1` 不在 enum 内）、`credential.type` enum
- * `[api-key,none]`（旧值 `api_key` 不在 enum 内）、`ProviderSupports.required` = customBaseUrl+streaming
- * （旧形状 `{chat,embedding,image}`  entirely 不是契约字段）。</p>
+ * `catalogRevision` enum `[v1,v2,v3]`（`mock-1` 不在 enum 内）、`credential.type` enum
+ * `[api-key,none]`（`api_key` 不在 enum 内）、`ProviderSupports.required` = customBaseUrl+streaming
+ * （`{chat,embedding,image}` 不是契约字段）。</p>
  */
 describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => {
     const REQUIRED = [
@@ -395,7 +394,7 @@ describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => 
 });
 
 /**
- * task-457（D-1304 / Lead 裁同批对齐）：**mock 必须镜像 CP 真源**，不是「内部自洽就算对」。
+ * **mock 必须镜像 CP 真源**，不是「内部自洽就算对」。
  *
  * <p>真源（只读实读，develop）：① `ApiInputTypeService.java:21` `OPERATIONS = List.of("chat",
  * "embedding")` + `:41-49 validate()` 加载注册表即校验 ⇒ CP 启动就拒 `image`；② 注册表

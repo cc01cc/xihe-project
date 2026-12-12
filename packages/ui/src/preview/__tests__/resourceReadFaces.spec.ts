@@ -9,13 +9,12 @@ import {
 } from "../mock/data/resourceReadFaces";
 
 /**
- * task-247：preview mock 的 5 条资源读面夹具的**形状守卫**。
+ * preview mock 的 5 条资源读面夹具的**形状守卫**。
  *
  * <p>为什么单测要管 mock 夹具：这些端点是"让页面进入 `ready`"的唯一来源 —— 夹具形状走形
  * （少 `count`、`state` 用了 openapi 没有的字面量、stdio 配置名与状态 `serverId` 对不上）时，
  * 页面会静默退化成半张页或 `error`，而**没有任何 e2e/单测**覆盖 preview 车道。这里把
- * "开preview 时至少数据面是自洽的"钉成可判定条件；真页面是否 `ready` 由
- * `evidence/2026-11-12-preview-resource-readfaces/verify.json` 的浏览器读数证明。</p>
+ * "开preview 时至少数据面是自洽的"钉成可判定条件；真页面是否 `ready` 由浏览器读数证明。</p>
  *
  * <p>判据边界：本文件**不**测 HTTP 派发（`api-server.ts` 是 vite 插件，挂载点是 dev server）；
  * 端点连通性由证据包里的 `curl` 读数负责。这里只测夹具自身不撒谎。</p>

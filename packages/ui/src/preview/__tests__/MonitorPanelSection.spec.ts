@@ -4,7 +4,7 @@ import { i18n } from "../../i18n";
 import MonitorPanelSection from "../sections/MonitorPanelSection.vue";
 
 /**
- * task-83 第三腿：这块预览的**唯一职责**是把真实 `SessionMonitorPanel` 挂进三档 dock 宽，
+ * 这块预览的**唯一职责**是把真实 `SessionMonitorPanel` 挂进三档 dock 宽，
  * 供量测算每行文本的视觉行数。所以断言分两类：
  *   ① 结构：三档宽度 + 每档一个真实面板；
  *   ② 内容：等宽文本真的渲染出来了 —— 否则量测会得到「无顶行」，而那是「页面是空的」冒充的。

@@ -10,7 +10,7 @@ import { writableAtOf, type MockDomain } from "./types";
  * 全是顶层键、无嵌套路径。`additionalProperties:false`（schema:44）⇒ 屏上多画的键写进去必被拒。
  *
  * ## 契约差异（必须如实说明，不靠排版绕过）
- * 本卡下发的说明里要求每字段有 `source` 与 `state: "real" | "gap"`；`./types` 的 `MockField`
+ * 域数据要求每字段有 `source` 与 `state: "real" | "gap"`；`./types` 的 `MockField`
  * **没有** `source` 字段，`state` 只接受 `"gap" | "unconfigured"`（"real" 不存在）。
  * 按「字段名不得自创」，这里的处理是：
  * - 出处放**每行上方的注释**（`// [源码] <path>:<line>`），机器可核、不上屏（行号不进 help）；
@@ -401,7 +401,8 @@ export const domains: MockDomain[] = [
                 fields: [
                     {
                         // [源码] control-plane/.../chat/WakeFanOutService.java:39（默认 60 秒）
-                        // [源码] control-plane/.../chat/WakeFanOutService.java:560-569（resolve("agent-config","wakeDispatchWaitSeconds",null,null)）
+                        // [源码] control-plane/.../chat/WakeFanOutService.java:560-569
+                        //        （resolve("agent-config","wakeDispatchWaitSeconds",null,null)）
                         // [源码] config-schemas/agent-config.json:44（additionalProperties:false ⇒ 写这个键被拒）
                         key: "wakeDispatchWaitSeconds",
                         label: "唤醒派发等待（秒）",

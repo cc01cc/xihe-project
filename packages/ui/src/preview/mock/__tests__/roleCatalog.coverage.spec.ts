@@ -7,20 +7,18 @@ import { mockApiPlugin } from "../api-server";
 import { deriveRoleCatalog, mockRoleCatalog, ROLE_CATALOG_SOURCES } from "../data/roleCatalog";
 
 /**
- * task-84：\`GET /api/v1/presets/catalog\` mock 夹具的**机器判据**。
+ * \`GET /api/v1/presets/catalog\` mock 夹具的**机器判据**。
  *
- * <p><b>为什么要这道门</b>：这条面此前在 mock 车道是 404，角色页整页渲染成「该页面需要的服务端能力
- * 还没提供」；补夹具最容易踩的坑是**手抄一份原子表** —— 那既不会红也不会绿，只会让页面看起来正常而
- * 少了几个选项（\`D-1485\` 的「第二份清单」）。所以本门判的不是「形状对不对」，而是
- * 「**这些名字是不是 CP 真会认的那些**」。原子**个数不在本文件写死**（task-1045）：同一条门
- * 历史上红过四次、每次都靠人肉改数 —— 40→41（task-188 MVP⑤ S2 `TEAM_TASK_MANAGE`）、
- * 41→42（task-108 `session:permission:configure`）、42→43（task-835 `action:approve`）、
- * 43→44（task-935 / D-1935 `action:clone`）。根因是**人肉同步常量**而非某次疏忽，所以数量一律
- * 从 CP 源码派生（与 task-186 把写死的 8 改成 `SYSTEM_PRESET_NAMES.length` 同一口径）。</p>
+ * <p><b>为什么要这道门</b>：没有夹具时角色页整页渲染成「该页面需要的服务端能力还没提供」；
+ * 补夹具最容易踩的坑是**手抄一份原子表** —— 那既不会红也不会绿，只会让页面看起来正常而
+ * 少了几个选项（「第二份清单」）。所以本门判的不是「形状对不对」，而是
+ * 「**这些名字是不是 CP 真会认的那些**」。原子**个数不在本文件写死**：手抄常量会随 CP
+ * 增原子滞后，每次都要人肉改数才能绿。数量一律从 CP 源码派生
+ * （如 `SYSTEM_PRESET_NAMES.length`，而不是写死 8）。</p>
  *
  * <p><b>判据分四层，每层都能红</b>：</p>
  * <ol>
- *   <li><b>词汇表（本轮核心，复用 task-70 的读法）</b>：每个非能力原子名都必须在
+ *   <li><b>词汇表</b>：每个非能力原子名都必须在
  *       \`ToolFaceRegistry.builtinActionClasses()\` 的方法体里（\`//\` 注释先剥掉 —— 否则
  *       「在词汇表里」是句空话）；反之，该集合必须**等于** mock 的动作原子集，
  *       「漏一个」与「多一个」都红。</li>
@@ -65,7 +63,7 @@ if (
     );
 }
 
-/** 去注释：注释里写满原子名（「PLAN-0750 M1 … CREATE_OWN_AGENT」），留着判据就变成空话。 */
+/** 去注释：注释里写满原子名，留着判据就变成空话。 */
 function code(source: string): string {
     return source.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/\/\/[^\n]*/g, "");
 }
@@ -119,7 +117,7 @@ function values(body: string): string[] {
     return out;
 }
 
-/** \`builtinActionClasses()\` 的方法体（与 task-70 同一读法：从签名后第一个 \`{\` 到第一个 \`}\`）。 */
+/** \`builtinActionClasses()\` 的方法体（从签名后第一个 \`{\` 到第一个 \`}\`）。 */
 const BUILTIN_START = TFR.indexOf(SIGNATURE);
 const BUILTIN_BODY = (() => {
     if (BUILTIN_START <= 0) return "";
@@ -216,11 +214,11 @@ const actionAtoms = CATALOG.atoms.filter((atom) => !atom.capability);
 const capabilityAtoms = CATALOG.atoms.filter((atom) => atom.capability);
 
 /**
- * CP 应提供的原子总数（task-1045：派生，不在本文件写死 46）。
+ * CP 应提供的原子总数（派生，不在本文件写死）。
  *
  * <p>两个加数**各走一条独立读取路径**：动作原子取 `ToolFaceRegistry.builtinActionClasses()`
  * 的词汇表，能力原子取独立解析的 `PermissionAtomCatalog.CAPABILITY_ATOM_NAMES`。CP 只在其中
- * 一处登记新原子（漏加 `builtinActionClasses()`，正是 task-935 修的那类面）⇒ 这里不会静默通过。
+ * 一处登记新原子（漏加 `builtinActionClasses()` 的那类面）⇒ 这里不会静默通过。
  * 空集退化由「判据前提」那条的 `VOCABULARY.size > 20` 下限挡住（不写死总数 ⇒ 必须有下限，
  * 否则 0==0 恒真）。</p>
  */
@@ -287,7 +285,7 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
             "CP 的 builtinActionClasses() 签名不在了（改名要同批改这道门）",
         ).toBeGreaterThan(0);
         expect(VOCABULARY.size).toBeGreaterThan(20);
-        // task-1045：数量不写死（历史四次漏更 40→41→42→43→44 的根因是人肉同步常量）。
+        // 数量不写死（人肉同步常量会随 CP 增原子滞后）。
         // 「非空且有下限」由上面两行钉住，这里判的是「mock 与 CP 独立读取的规模一致」——
         // 动作数对上 `builtinActionClasses()`，能力数对上独立解析的 `CAPABILITY_ATOM_NAMES`。
         // 「谁等于谁」的逐名双向核对在下一条用例，本条只保证它不是 0==0 的空门。
@@ -315,7 +313,7 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
 
     it("能力原子：3 个 cap:* 且都不是动作原子（能力原子不进 builtinActionClasses）", () => {
         const names = capabilityAtoms.map((atom) => atom.name);
-        // task-835 起 `PermissionAtomCatalog` 的 CAP_* 声明值就是 `cap:*`
+        // `PermissionAtomCatalog` 的 CAP_* 声明值就是 `cap:*`
         // （该类的 `CAP_INSTANCE_SUPER` / `CAP_INSTANCE_ADMIN` / `CAP_WORKSPACE_ADMIN` 三个常量），
         // mock 已按 CP 源码派生。
         expect(names).toEqual(["cap:instance:super", "cap:instance:admin", "cap:workspace:admin"]);
@@ -384,9 +382,9 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
     });
 
     it("defaultGrants：预设集合与 CP presetSeeds() 派生一致 + atoms 是字符串数组（openapi RoleDefaultGrantView）", () => {
-        // task-186：原来写死 8 个预设，而 CP 已 11 个 PresetSeed（task-116 加了 AGENT_READER /
-        // AGENT_WORKER / WS_RUNNER）⇒ 每加一个角色这道门就红一次，且红在数字上读不出「谁变了」。
-        // 改为与 SYSTEM_PRESET_NAMES 比数量：它就是从 SystemGrantPresetCatalog.presetSeeds() 源码派生的
+        // 写死预设个数会随 CP 增 PresetSeed（如 AGENT_READER / AGENT_WORKER / WS_RUNNER）
+        // 每加一个角色就红一次，且红在数字上读不出「谁变了」。
+        // 与 SYSTEM_PRESET_NAMES 比数量：它就是从 SystemGrantPresetCatalog.presetSeeds() 源码派生的
         // 名单（本文件的 `SYSTEM_PRESET_NAMES`，同样从 presetSeeds() 方法体派生），CP 再加角色这条自动跟；
         // 下面的 arrayContaining 是给派生器本身的锚。
         expect(SYSTEM_PRESET_NAMES, "presetSeeds() 派生失败 ⇒ 数量比较会退化成 0=0").toEqual(
@@ -411,7 +409,7 @@ describe("task-84 · /presets/catalog mock 夹具（形状与派生）", () => {
         const superAdmin = CATALOG.defaultGrants[0];
         expect(superAdmin.roleName).toBe("SUPER_ADMIN");
         expect(superAdmin.atoms).toHaveLength(CATALOG.atoms.length);
-        // task-835 起能力原子带 `cap:` 前缀（`PermissionAtomCatalog` 的三个 `CAP_*` 常量声明值）。
+        // 能力原子带 `cap:` 前缀（`PermissionAtomCatalog` 的三个 `CAP_*` 常量声明值）。
         expect(superAdmin.atoms).toContain("cap:instance:super");
         const wsViewer = CATALOG.defaultGrants.find((grant) => grant.roleName === "WS_VIEWER");
         expect(wsViewer?.atoms).toEqual(["read", "USE_WORKSPACE_RUNTIME"]);
@@ -455,10 +453,10 @@ describe("task-84 · /presets/catalog 走真实中间件（接线 + 边界）", 
         };
         expect(Array.isArray(body.atoms)).toBe(true);
         // 数量 = CP 独立读取的 `builtinActionClasses()` + `CAPABILITY_ATOM_NAMES`（见 EXPECTED_ATOM_TOTAL）。
-        // task-1045 前这里写死 46，同一条门在 CP 加原子时红过一次、靠人肉改数绿掉。
+        // 写死数字会在 CP 加原子时红，只能靠人肉改数绿掉。
         expect(body.atoms).toHaveLength(EXPECTED_ATOM_TOTAL);
         expect(body.scopes).toEqual(["instance", "workspace"]);
-        // task-186：同 defaultGrants 那条 —— 数量取 CP 派生的名单长度，不写死。
+        // 同 defaultGrants 那条 —— 数量取 CP 派生的名单长度，不写死。
         expect(body.defaultGrants).toHaveLength(SYSTEM_PRESET_NAMES.length);
         // 形状对齐 openapi RoleAtomView（字段齐、类型对）。
         for (const atom of body.atoms as Record<string, unknown>[]) {
@@ -500,7 +498,7 @@ describe("task-84 · /presets/catalog 走真实中间件（接线 + 边界）", 
     });
 
     it("写面**有意**仍是 404 MOCK_ENDPOINT_MISSING（不复刻半套 CP 状态机）", async () => {
-        // task-72 的裁定：只复刻一半的写面 ⇒ 「mock 里点得通、真栈 409」的假通过。
+        // 只复刻一半的写面 ⇒ 「mock 里点得通、真栈 409」的假通过。
         const created = await call(handler, "/presets", "POST", {
             name: "MOCK_ROLE",
             displayName: "x",

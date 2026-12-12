@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0773 M0-4（task-144）：第 4 条能力 = **虚拟化**，只在这里验（不进 jsdom）。
+ * 第 4 条能力 = **虚拟化**，只在这里验（不进 jsdom）。
  *
  * 为什么不在单测里：`jsdom` 没有布局 ⇒ `offsetHeight` / `getBoundingClientRect()` 恒 0 ⇒ 虚拟化窗口
  * 算出「0 项可见」，这个 0 **假红与假绿不可分辨**。本页跑在真浏览器里，读数从 **DOM 实测**得出。
@@ -9,7 +9,8 @@
  * 给出 `{ total, rendered, engaged }`；`engaged = rendered < total` 才是「虚拟化真的生效」。
  *
  * ⚠ 第一次跑（窗口后 09:10）要先确认两件事，**不要把「页面能开」当「虚拟化生效」**：
- *  1. 滚动容器必须是有高度且 `position: relative` 的祖先（`TreeVirtualizer` 内部 `useParentElement` 取它当 scrollElement）；
+ *  1. 滚动容器必须是有高度且 `position: relative` 的祖先
+ *     （`TreeVirtualizer` 内部 `useParentElement` 取它当 scrollElement）；
  *  2. 虚拟项由 `TreeVirtualizer` 注入 `position: absolute` + `translateY` 样式，**槽里只能出一个根节点**。
  * 若 `engaged=false`，说明是接线问题而不是「库不支持」——读数会当场显示出来（rendered === total）。
  */

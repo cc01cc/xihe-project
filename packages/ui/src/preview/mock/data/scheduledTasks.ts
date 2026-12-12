@@ -1,13 +1,13 @@
 /**
  * 工作区**自动化任务**读面（`GET /api/v1/workspaces/{id}/scheduled-tasks`）夹具 + 工作区
- * **git 状态**读面（`GET /api/v1/workspaces/{id}/git-status`）夹具 —— task-72。
+ * **git 状态**读面（`GET /api/v1/workspaces/{id}/git-status`）夹具。
  *
  * ## 为什么有这个文件
- * Lead 实拍：`/workspace/<id>/scheduled-tasks` 整页红条「请求失败…」，网络实测唯一失败项是
+ * 缺这两条端点时：`/workspace/<id>/scheduled-tasks` 整页红条「请求失败…」，网络里唯一失败项是
  * `GET /api/v1/workspaces/<id>/scheduled-tasks?size=200 => 404`。`grep 'scheduled-tasks' src/preview/`
- * = 0 命中 ⇒ **mock 车道根本没有这条端点**（同类对照：credentials / workspaceMembers /
+ * = 0 命中 ⇒ **mock 车道没有这条端点**（同类对照：credentials / workspaceMembers /
  * workspaceAgents / workspaceEnvironment / sessions / providerConnections / apiRequestTemplates /
- * orgUnits 都有 data 模块）。自动化任务是**当时唯一整页不可自审的工作区页**。
+ * orgUnits 都有 data 模块）。自动化任务是**唯一整页不可自审的工作区页**。
  * 同时 `/api/v1/git-status` 同类缺口：「变更」面板「待提交」tab 的只读仓库状态
  * （`WorkspaceChangesPanel.vue` 消费）打开该 tab 就打它，404 让面板常驻「加载失败」。
  *
@@ -17,15 +17,15 @@
  *    （`:9037-9042` required `workspaceId/page/size/tasks`）；明细 `ScheduledTask`
  *    （`:8992-9019`，**17 个字段**，required `id/triggerKind/timezone/targetKind/status/
  *    missedCount/createdBy/createdAt/updatedAt`，列表项 `prompt` 截断到 120 字符）。
- * ② **外壳**照 e2e 已落地的读数桩 `e2e/mock/helpers/auth.ts:1448-1462`（task-174 所加）：
+ * ② **外壳**照 e2e 的读数桩 `e2e/mock/helpers/auth.ts:1448-1462`：
  *    `200 { workspaceId, page: 0, size: 200, tasks: [...] }` —— 本模块只把 `tasks` 从空数组
  *    换成真夹具，**外壳逐字段不动**（那是 e2e 与预览共用的形状，另造一份必然漂）。
  * ③ **git-status**：`docs/api/openapi.yaml:3964-3985`（required `isRepository` / `entries`，
  *    entry = `{status, path}`；非 Git 工作区 `isRepository:false` + 空 entries）；
  *    UI 侧解析器 `composables/api.ts:1919-1932` 的 `normalizeWorkspaceGitStatus`；
- *    e2e 夹具形状 `e2e/mock/task36-readstate-fix.spec.ts:19-25`（` M` / `??` 两个 porcelain 前缀样本）。
+ *    e2e 夹具同形（` M` / `??` 两个 porcelain 前缀样本）。
  *
- * ## 比 e2e 桩「多一点」的三件事（卡面 ①②③）
+ * ## 比 e2e 桩「多一点」的三件事
  * ① **非空列表**：3 条夹具覆盖四种 tab —— `scheduled`（调度中 1）/ `missed`（待处理 1）/
  *    `completed`（已结束 1）⇒ 「全部 3 / 调度中 1 / 待处理 1 / 已结束 1」四颗计数 chip **能对上**；
  *    三种 `triggerKind`（cron / interval / delay_once）、两种 `targetKind`、human 与 agent 两种
@@ -33,8 +33,8 @@
  * ② **保留空态**：`?empty=1`（页面 URL 查询串经 `Referer` 读回，与 `?denied=1` / `?nonadmin=1`
  *    同一形态，见 `data/previewPermissions.ts:123-153`）⇒ 返回 `tasks: []`，即「本工作区暂无自动化任务」。
  *    **不做 env 开关**：`XIHE_UI_MOCK_*` 参与截图 manifest 的环境快照（`scripts/ui-mock-shot.mjs`
- *    的 `MOCK_ENV_KEYS`），新增一个键要同批改脚本；本卡 write_scopes 只到 `src/preview/**`。
- * ③ **失败态不做**：不造 500 /「请求失败」夹具（卡面明确：失败态已由 task-67 在单测层覆盖）。
+ *    的 `MOCK_ENV_KEYS`），新增一个键要同批改脚本；本模块的写域只到 `src/preview/**`。
+ * ③ **失败态不做**：不造 500 /「请求失败」夹具（失败态由单测层覆盖）。
  *    唯一保留的 404 是**未知 workspace**（`WORKSPACE_NOT_FOUND`）——那是真实判定，不是演失败。
  *
  * ## 诚实边界（写面不复刻 —— 与 `data/providerConnections.ts` 同一口径）
@@ -46,7 +46,7 @@
  * ② 页面处置按钮的可用性由 `canManageScheduledTask`（`features/workspace/stores/scheduledTasks.ts:65-77`）
  *    fail-closed 判定：只认 **human 且 creator 名命中当前用户**。故三条夹具的 `createdBy` 故意都是
  *    **非当前预览用户**（阿岚 / 周野 / agent），按钮呈真实产品的「需要授权」禁用态 ——
- *    **不制造「看得到、点了 404」的死入口**（那正是本卡要消掉的那类假象）。
+ *    **不制造「看得到、点了 404」的死入口**。
  */
 import type { ScheduledTask, ScheduledTaskListPage } from "../../../types";
 
@@ -95,7 +95,7 @@ function task(
  * 为什么不用 `Date.now()` 派生：截图执行器 `scripts/ui-mock-shot.mjs` 连拍两次比 sha，
  * 时间派生的值会让**每一轮像素都不同** ⇒ 抖动判据恒红、交付图不可复算。**确定性优先于「新鲜感」**，
  * 代价是这套夹具随快照瞬时远去而「看起来过期」（cron 那条的 nextFireAt 会落在过去）。
- * 要改口径，得先改截图执行器的判据（不在本卡 write_scopes 内）。
+ * 要改口径，得先改截图执行器的判据。
  *
  * 覆盖矩阵（列表页与四颗计数 chip 的取样对象，缺一条就有一支分支在预览里看不到）：
  *

@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { mockApiPlugin } from "../api-server";
 
 /**
- * task-25 A/B1 的机器判据（mock 车道）：
+ * mock 车道的机器判据：
  *
  * ① `/mcp` 分派真的能供上文件树 —— 树通路的唯一真实形态是 JSON-RPC `tools/call{list_directory}`，
  *    **不是** REST 树端点（`stores/workspace.ts:182` → `api.ts:2662` `callRuntimeTool`）。
  * ② `list_directory` **只给一层**：递归在前端（`workspace.ts:192-194`），mock 返回整棵树会让递归重复展开。
  * ③ 未知 `rootId` 必须报错（静默回落主根会让「多根可分辨」的验收变成假绿）。
- * ④ `meta.source` 不再恒 `"code"`：user 层写了一键之后，实例层 meta 必须能表达「被 user 覆盖」。
+ * ④ `meta.source` 按实际来源填：user 层写了一键之后，实例层 meta 必须能表达「被 user 覆盖」。
  *    同时 `GET /config/{domain}?layer=instance` 的**值**必须逐字节不变（层隔离）。
  */
 

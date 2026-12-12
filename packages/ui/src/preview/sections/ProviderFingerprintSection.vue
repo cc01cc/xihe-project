@@ -16,7 +16,7 @@ import type {
 } from "../../types";
 
 /**
- * PLAN-0679 T3.1 preview block: the **real** `ProviderRequestFingerprintPanel` driven by fixture
+ * Preview block for the **real** `ProviderRequestFingerprintPanel` driven by fixture
  * data through its fetch seam. Four states side by side — captured envelope, absent
  * (`not_captured`), fail-open error marker, and the two-run layer diff. Nothing on this page
  * talks to `/api/v1/**`.

@@ -5,7 +5,7 @@ import { writableAtOf, type MockDomain } from "./types";
  *
  * **键全部取自** `packages/control-plane/src/main/resources/config-schemas/<domain>.json`
  * （[实测] 2026-11-11 逐个 `ConvertFrom-Json | .properties` 计数）：model-config 4 / agent-config 30 /
- * model-config 2 / rag 4。**左栏 badge 由本文件的字段数派生**（裁定 B），不再手写旧数字。
+ * model-config 2 / rag 4。**左栏 badge 由本文件的字段数派生**（裁定 B），不手写数字。
  *
  * `writableAt` 一律走 `writableAtOf()`；[裁定 A] `model-config` 有跨层合并（不在 explicit-only），
  * 真 explicit-only 的是 agent-config / model-config。
@@ -14,7 +14,7 @@ import { writableAtOf, type MockDomain } from "./types";
 
 const rag: MockDomain = {
     id: "rag",
-    // [task-81 D-829 ②] 层可写性只有 Set 推导、没找到 resolveChain ⇒ 屏上标 [推导]，且不显示「继承自上层」
+    // 层可写性只有 Set 推导、没找到 resolveChain ⇒ 屏上标 [推导]，且不显示「继承自上层」
     layerDerivedOnly: true,
     label: "RAG 检索",
     summary: "检索参数：分块、召回、重排与相似度阈值。数值越大召回越粗、调用越少。",
@@ -72,7 +72,7 @@ const llmProvider: MockDomain = {
     layout: "panel",
     groups: [],
     panel: {
-        // [task-81] 量词由数据给：左栏徽标与标题行都读它；缺省「条目」（12 个徽标里唯一一个「—」的根因）
+        // 量词由数据给：左栏徽标与标题行都读它；缺省「条目」（12 个徽标里唯一一个「—」的根因）
         unit: "个提供商",
         addLabel: "新增提供商",
         columns: [

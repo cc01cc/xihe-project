@@ -1,9 +1,9 @@
 import type { CredentialEventView, CredentialReference, CredentialSummary } from "../../../types";
 
 /**
- * task-247：`src/preview/mock/api-server.ts` 缺的 5 条资源读面的**夹具**。
+ * 资源详情页 5 条读面的**夹具**（`src/preview/mock/api-server.ts` 只做 dispatch）。
  *
- * <p>背景（task-228 §7.3 报备）：资源详情单页 `/resources/<id>/:pk?layer=` 在 preview 车道进不去
+ * <p>背景：资源详情单页 `/resources/<id>/:pk?layer=` 在 preview 车道进不去
  * `ready` —— 它要的三条读面（凭据列表 / 引用 / 审计）与 mcp 工作区层两条读面（stdio 配置 / 会话状态）
  * 在 mock 层没有端点，页面只能落 `error`。当时**没有**为了让页面"看起来没坏"而回空壳 200：空壳会让
  * `ready` 与"夹具缺"长得一样，等于把缺口藏起来。本文件补的是**真形状夹具**。</p>

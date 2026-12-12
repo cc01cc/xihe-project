@@ -1,11 +1,11 @@
 /**
- * task-459 / D-1306：API 请求模板夹具 —— **impact 面与 config 读面共用这一份**。
+ * API 请求模板夹具 —— **impact 面与 config 读面共用这一份**。
  *
  * <p>为什么单独成文件：`ProviderHub.previewTypeChange()` 要两样东西才算整条修好 ——
  * ① `GET /provider-connections/{id}/api-type-change-impact` 的 `compatibleTemplates`；
  * ② `listVisibleTemplates()` 读 `GET /config/model-config?layer=…` 的 `entries.templates`
  * （JSON 字符串 → `parseTemplates` → 再 filter `status==="published"`）。这两样若各写一份常量，
- * 迟早漂移（454/457 已踩过「两处名字不一致」）⇒ 单一事实源在这里，两个消费方都从它派生。</p>
+ * 迟早漂移（两处各写一份名字就会不一致）⇒ 单一事实源在这里，两个消费方都从它派生。</p>
  *
  * <p>形状照 `ApiRequestTemplate`（`openapi.yaml:8189` required = id/version/name/apiTypeId/
  * apiTypeVersion/bodySource/status）。`bodySource` 只用 `spec/fixtures/xh-variables.json` 声明的

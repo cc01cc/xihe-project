@@ -21,7 +21,7 @@ import {
 } from "../mockData";
 
 /**
- * Preview-only twin of `components/settings/AgentRoleBindingsSection.vue` (M5 T5.2).
+ * Preview-only twin of `components/settings/AgentRoleBindingsSection.vue`.
  * Same interaction skeleton — agent picker, current rows, pending diff, read-only seed,
  * unbind-before-bind — but every read/write is local mock state and never calls `/api/v1/**`.
  */

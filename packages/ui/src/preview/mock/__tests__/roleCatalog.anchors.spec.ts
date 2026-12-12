@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ROLE_CATALOG_SOURCES } from "../data/roleCatalog";
 
 /**
- * task-1057 · 派生来源清单的**防腐门**（本卡要求 3）。
+ * 派生来源清单的**防腐门**。
  *
  * <p>为什么要这道门：`roleCatalog.ts` 的头注释与 `ROLE_CATALOG_SOURCES` 是「下一个读者去哪核对」的
  * 唯一入口，而注释不进编译、数字不进断言 ⇒ 没有任何门会因它过期而红。实测漂移就在眼前：
@@ -20,7 +20,7 @@ import { ROLE_CATALOG_SOURCES } from "../data/roleCatalog";
  *       符号被改名/删除时这道门红，而不是让下一个人按死行号空跑。</li>
  * </ol>
  *
- * <p>反空集：CP 源码读不到时**抛**（不是 skip），与 task-84 那道门同口径。</p>
+ * <p>反空集：CP 源码读不到时**抛**（不是 skip），与其它派生门同口径。</p>
  */
 
 const CP_POLICY_DIR = resolve(
@@ -31,7 +31,7 @@ const CP_POLICY_DIR = resolve(
 /**
  * 每条来源里点名的符号（去掉文件名前缀后）：`fooBar()` 形态的方法名，以及
  * `SOME_CONSTANT` 形态的全大写常量。只认「带下划线的全大写」是有意的 ——
- * 它排除了 `en-US` / `zh-CN` / `D-1485` 这类非符号词。
+ * 它排除了 `en-US` / `zh-CN` 这类非符号词。
  */
 function symbolsIn(entry: string): string[] {
     const afterFile = entry.slice(entry.indexOf(":") + 1);

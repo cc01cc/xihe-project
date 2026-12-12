@@ -30,6 +30,6 @@ export function installPreviewStores(): void {
     const workspace = useWorkspaceStore();
     workspace.fileTree = [];
 
-    // The composer no longer offers model selection (2026-11-04 ruling: the model comes
-    // from the agent principal / connection config), so no config-store seeding is needed.
+    // The composer takes the model from the agent principal / connection config, so no
+    // config-store seeding is needed.
 }
