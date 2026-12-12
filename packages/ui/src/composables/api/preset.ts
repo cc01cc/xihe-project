@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 preset 段（逐字节搬运）。 */
+/* Preset API re-exported by composables/api.ts. */
 import { request } from "./_core";
 import { catalogLocale } from "./_normalize";
 
@@ -9,14 +9,14 @@ export interface ApiPresetAtom {
     capability: boolean;
     resource: string;
     /**
-     * 服务端按 `?locale` 解析好的显示标签（PLAN-0651 D51-37）。UI 不自建原子词表，
+     * 服务端按 `?locale` 解析好的显示标签。UI 不自建原子词表，
      * 只渲染这个字段；缺省时回退到 `name`（服务端保证非空）。
      */
     displayName?: string;
-    /** task-2200: server-localized explanation of what granting this atom permits. */
+    /** Server-localized explanation of what granting this atom permits. */
     description?: string;
     /**
-     * task-415（RBAC P0-1）投影：该原子**永不可授予智能体主体**（CP
+     * 投影：该原子**永不可授予智能体主体**（CP
      * `PermissionAtomCatalog.agentPrincipalForbiddenAtoms()` 为 SSOT，openapi RoleAtom 已登记）。
      * UI 只消费这个标记，不本地重算词表。缺省视为 false —— 服务端对只持
      * `MANAGE_WORKSPACE_AGENTS` 的调用方本就会**整行剔除**含禁用原子的预设（listPresets 契约），
@@ -57,7 +57,7 @@ export interface ApiBindingRow {
     id: string;
     subjectType: string;
     subjectId: string;
-    /** UI projection of wire `presetId` (task-843); see `ApiPresetBindingWireRow`. */
+    /** UI projection of wire `presetId`; see `ApiPresetBindingWireRow`. */
     roleId: string;
     roleName: string;
     grantedBy: string | null;
@@ -148,14 +148,14 @@ export function toApiBindingSet(wire: ApiPresetBindingWireSet): ApiBindingSet {
 
 export const presetApi = {
     presetsCatalog(): Promise<ApiPresetCatalog> {
-        // D51-37: the CP resolves the label server-side from an explicit locale; the UI keeps no
+        // The CP resolves the label server-side from an explicit locale; the UI keeps no
         // atom vocabulary. `<html lang>` is the locale SSOT written by applyLocale().
         return request<ApiPresetCatalog>(
             `/presets/catalog?locale=${encodeURIComponent(catalogLocale())}`,
         );
     },
     listPresets(workspaceId?: string): Promise<ApiPreset[]> {
-        // PLAN-0667 M3：候选预设按 workspace 授权上下文过滤（Lead 2026-11-05 冻结：不新增候选端点）。
+        // 候选预设按 workspace 授权上下文过滤（不新增候选端点）。
         const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
         return request<ApiPreset[]>(`/presets${query}`);
     },

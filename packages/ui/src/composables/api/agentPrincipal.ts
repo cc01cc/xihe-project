@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 agentPrincipal 段（逐字节搬运）。 */
+/* Agent principal API re-exported by composables/api.ts. */
 import { logger } from "../../lib/logger";
 import { request } from "./_core";
 import { asRecord } from "./_normalize";
@@ -58,17 +58,17 @@ export interface AgentPrincipalSummary {
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     /**
-     * task-191：契约 `AgentPrincipalView` 本就携带（列表投影 required），旧解析器损耗丢弃。
+     * 契约 `AgentPrincipalView` 本就携带（列表投影 required），解析不得丢弃。
      * `null` = 不限制可用模型集。
      */
     allowedModels?: AgentModelRef[] | null;
-    /** 同上：V96 hook 订阅文档；`null` = 无订阅。 */
+    /** 同上：hook 订阅文档；`null` = 无订阅。 */
     hooks?: Record<string, unknown> | null;
-    /** 同上：D29-21 记忆策略文档；`null` = 无策略（记忆关）。 */
+    /** 同上：记忆策略文档；`null` = 无策略（记忆关）。 */
     contextPolicy?: Record<string, unknown> | null;
-    /** 同上：V100 委派预算 {maxCount,maxDepth}；`null` = 代码默认（8/3）。 */
+    /** 同上：委派预算 {maxCount,maxDepth}；`null` = 代码默认（8/3）。 */
     delegationPolicy?: Record<string, unknown> | null;
-    /** task-1889: target-side spawn consent; absent only when the list projection drops it. */
+    /** Target-side spawn consent; absent only when the list projection drops it. */
     acceptsDelegation?: boolean;
     /** 当前人设文本；`null` = 未设置。 */
     systemPrompt?: string | null;
@@ -90,7 +90,7 @@ export function parseAgentPrincipalSummaryRow(
         defaultModelProvider:
             typeof row.defaultModelProvider === "string" ? row.defaultModelProvider : null,
         defaultModelName: typeof row.defaultModelName === "string" ? row.defaultModelName : null,
-        // task-191：列表视图本就携带的文档字段（fail-closed 解析：非对象/畸形一律 null，
+        // 列表视图本就携带的文档字段（fail-closed 解析：非对象/畸形一律 null，
         // 与 getWorkspaceAgents 的 hooks 口径一致，不让单行畸形污染整列）。
         allowedModels: parseAgentModelRefs(row.allowedModels),
         hooks: isPlainRecord(row.hooks) ? row.hooks : null,
@@ -110,7 +110,7 @@ export interface AgentPrincipalUpdateBody {
     defaultModelProvider?: string | null;
     defaultModelName?: string | null;
     allowedModels?: AgentModelRef[] | null;
-    /** task-974 / R35: the persona; absent keeps it, null clears it. */
+    /** The persona; absent keeps it, null clears it. */
     systemPrompt?: string | null;
 }
 export interface AgentPrincipalUpdateView {
@@ -147,11 +147,11 @@ export interface AgentTemplateSummary {
     toolMode: "none" | "workspace";
     provider?: string;
     model?: string;
-    /** task-901：CP 模板下发只写 `presetId`（`roleId` 是已退役键），UI 不得再读旧键。 */
+    /** CP 模板下发只写 `presetId`；UI 不得读 `roleId`。 */
     presetId?: string;
     /**
-     * task-1915: the list face is the same wire for every layer; these fields are optional because
-     * the older `agent-config` JSON documents never carried them. A system guard template is
+     * The list face is the same wire for every layer; these fields are optional because
+     * documents that predate them may omit them. A system guard template is
      * `category === "system"` and must not appear in an ordinary picker.
      */
     category?: string;
@@ -164,7 +164,7 @@ export interface AgentTemplateLayerResponse {
     workspaceId: string | null;
     templates: AgentTemplateSummary[];
 }
-/** task-1915: the template detail/history/reference read faces already live in CP. */
+/** The template detail/history/reference read faces live in CP. */
 export interface AgentTemplateVersionSummary {
     id: string;
     name: string;
@@ -226,7 +226,7 @@ export const agentPrincipalApi = {
             logger.warn("[agent-principals] agent principal envelope malformed; treated as empty");
             return [];
         }
-        // task-195：行解析与单条读面共用 parseAgentPrincipalSummaryRow —— 两处各写一份，
+        // 行解析与单条读面共用 parseAgentPrincipalSummaryRow —— 两处各写一份，
         // 迟早会有一边漏字段而没人发现。
         return raw.principals.flatMap((row) => {
             const parsed = parseAgentPrincipalSummaryRow(row);
@@ -245,7 +245,7 @@ export const agentPrincipalApi = {
         }
         return parsed;
     },
-    /** task-1864: subject-scoped list; `workspaceId` is the authorization query, not a partition. */
+    /** Subject-scoped list; `workspaceId` is the authorization query, not a partition. */
     async getWorkspaceAgentMemories(
         principalId: string,
         workspaceId: string,
@@ -266,7 +266,7 @@ export const agentPrincipalApi = {
             .filter((row): row is WorkspaceAgentMemory => row !== null);
     },
     /**
-     * task-1918: the current subject's own `user` + `agent_user` memories. The path principal is a
+     * The current subject's own `user` + `agent_user` memories. The path principal is a
      * shape/route carrier only — CP derives the target user from the authenticated subject, and
      * `agent`-private rows are never included.
      */
@@ -275,7 +275,7 @@ export const agentPrincipalApi = {
             `/agent-principals/${encodeURIComponent(principalId)}/memories/export`,
         );
     },
-    /** task-1918: soft-delete one own memory; Agent-private ids answer the same 404. */
+    /** Soft-delete one own memory; Agent-private ids answer the same 404. */
     async deleteMyAgentMemory(principalId: string, memoryId: string): Promise<void> {
         await request<void>(
             `/agent-principals/${encodeURIComponent(principalId)}/memories/own/${encodeURIComponent(memoryId)}`,
@@ -392,8 +392,8 @@ export const agentPrincipalApi = {
         });
     },
     /**
-     * task-1915: the clone/save-as-template endpoints exist in CP (`AgentCloneController`) but had
-     * no UI consumer. The paths and bodies are copied from the controller, not invented here.
+     * The clone/save-as-template endpoints exist in CP (`AgentCloneController`) but have
+     * no other UI consumer. The paths and bodies come from the controller, not invented here.
      */
     cloneAgentPrincipal(
         principalId: string,

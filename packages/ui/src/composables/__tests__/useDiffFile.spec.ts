@@ -1,5 +1,5 @@
 /**
- * PLAN-0755 M6 —— @git-diff-view 适配层验收（POC task-182 验收③ 的生产落地）。
+ * @git-diff-view 适配层的验收：只钉适配层契约。
  *
  * - 双形态等价：同一组 old/new 文本分别喂 A（generateDiffFile）与
  *   B（core+hunks），行序列逐一相等。
@@ -17,7 +17,7 @@ import {
 const OLD = ['import { a } from "x";', "const v = 1;", "export { v };"].join("\n");
 const NEW = ['import { a } from "x";', "const v = 2;", "export { v };"].join("\n");
 
-describe("PLAN-0755 useDiffFile 适配层", () => {
+describe("useDiffFile 适配层", () => {
     it("形态 A（本地文本对）产生非空 diff", () => {
         const f = diffFileFromText({
             oldContent: OLD,

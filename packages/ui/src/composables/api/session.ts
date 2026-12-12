@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 session 段（逐字节搬运）。 */
+/* Session API re-exported by composables/api.ts. */
 import type { SessionDerivedStateResponse } from "../../types";
 import { logger } from "../../lib/logger";
 import { request, apiRaw, apiDelete } from "./_core";
@@ -21,9 +21,9 @@ export interface SessionBindingPatch {
     contextTemplateId?: string;
     contextTemplateVersion?: number;
     confirmedTypeChange?: boolean;
-    /** task-2088: set the explicit Session working-root override. */
+    /** Set the explicit Session working-root override. */
     workingRootId?: string | null;
-    /** task-2088: clear the explicit override so later Runs inherit the Workspace default. */
+    /** Clear the explicit override so later Runs inherit the Workspace default. */
     clearWorkingRoot?: boolean;
 }
 export interface ApiSessionBranch {
@@ -81,7 +81,7 @@ export function normalizeSessionListPayload(payload: unknown): SessionListRespon
               ? payload
               : null;
     if (!rawSessions) throw new Error("Invalid sessions response: missing sessions");
-    // D4 list policy: one malformed row is dropped and named in a WARN; the rest of the list
+    // List policy: one malformed row is dropped and named in a WARN; the rest of the list
     // (and the session tree) still renders. Single-item faces below keep throwing.
     const sessions: SessionResponse[] = [];
     for (const raw of rawSessions) {

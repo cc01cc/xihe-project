@@ -116,8 +116,8 @@ describe("Workspace Agent management API", () => {
         );
     });
 
-    it("unwraps the frozen {agents:[…]} envelope and never the legacy bare array", async () => {
-        // PLAN-0622（CP `13e54cad`）：list 契约是 `{agents:[…]}`，item 用 `permissionsSnapshot`。
+    it("unwraps the frozen {agents:[…]} envelope and never a bare array", async () => {
+        // list 契约是 `{agents:[…]}`，item 用 `permissionsSnapshot`。
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -174,8 +174,8 @@ describe("Workspace Agent management API", () => {
     });
 
     it("degrades a row without permissionsSnapshot instead of handing the panel a crash", async () => {
-        // `permissionsSnapshot` is required by `WorkspaceAgentView`, but one malformed row used to
-        // abort the panel render (`permissionsSnapshot.length`), which froze the list on its previous
+        // `permissionsSnapshot` is required by `WorkspaceAgentView`, but one malformed row must not
+        // abort the panel render (`permissionsSnapshot.length`), freezing the list on its previous
         // "loading" frame. The mapper keeps the failure observable and the row usable.
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -237,7 +237,7 @@ describe("Workspace Agent management API", () => {
         ]);
     });
 
-    it("passes the archive filter only when asked for it (PLAN-0629 M1-5)", async () => {
+    it("passes the archive filter only when asked for it", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () => Promise.resolve({ memories: [] }),
@@ -252,7 +252,7 @@ describe("Workspace Agent management API", () => {
     });
 
     it("drops malformed memory rows instead of guessing their fields", async () => {
-        // v2 裁定：`type` 随 CP 删列，不再是必填（仍要求 id/pinned/updatedAt/content）；
+        // `type` 不再是必填（仍要求 id/pinned/updatedAt/content）；
         // 缺 `pinned` 等核心字段 ⇒ 丢行 + warn，绝不猜默认值。
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -928,7 +928,7 @@ describe("api.getHealth", () => {
 const RULE_ID = "77777777-7777-4777-8777-777777777777",
     FACE_ID = "88888888-8888-4888-8888-888888888888";
 
-describe("api policy admin (PLAN-0328)", () => {
+describe("api policy admin", () => {
     it("lists policy domains with the effective layer and rule counts", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -1206,7 +1206,7 @@ describe("api policy admin (PLAN-0328)", () => {
 
 // Exact shape produced by CP SafePolicySummary. An auto verdict is
 // `effect: 'allow'` with a non-null allowedBy; the ask rule it upgraded stays in matchedRule.
-// `reused` is the T1.7 annotation and is nullable (null = reuse not applicable; V19 snapshots
+// `reused` is an optional annotation and is nullable (null = reuse not applicable; rows that
 // omit the key entirely).
 const OPERATION_POLICY = {
     effect: "allow",
@@ -1273,7 +1273,7 @@ describe("normalizeSafePolicySummary", () => {
             normalizeSafePolicySummary({ ...OPERATION_POLICY, reused: null })?.reused,
         ).toBeNull();
 
-        // V19 snapshots predate `reused`: the key stays absent instead of becoming `false`.
+        // A snapshot without `reused`: the key stays absent instead of becoming `false`.
         const legacySnapshot: Record<string, unknown> = { ...OPERATION_POLICY };
         delete legacySnapshot.reused;
         const legacy = normalizeSafePolicySummary(legacySnapshot);
@@ -1287,7 +1287,7 @@ describe("normalizeSafePolicySummary", () => {
     });
 });
 
-describe("api.startWorkspaceJob (PLAN-0390)", () => {
+describe("api.startWorkspaceJob", () => {
     it("sends the start body with the Idempotency-Key and workspace headers", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -1456,7 +1456,7 @@ describe("workspaceJobErrorReason", () => {
     });
 });
 
-describe("api.getRunTrace (PLAN-0509)", () => {
+describe("api.getRunTrace", () => {
     it("requests an opaque cursor page and strips fields outside the safe DTO", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -1748,7 +1748,7 @@ describe("api.getRunTrace (PLAN-0509)", () => {
     });
 });
 
-describe("api audit entries (PLAN-0466 T2.1)", () => {
+describe("api audit entries", () => {
     it("lists audit entries with the type/status/paging query", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -1876,7 +1876,7 @@ describe("api audit entries (PLAN-0466 T2.1)", () => {
     });
 });
 
-describe("workspace header (PLAN-0559)", () => {
+describe("workspace header", () => {
     it("adds the tab workspace when no explicit header is given", () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
         expect(apiAuthHeaders()["X-Workspace-Id"]).toBe(WORKSPACE_ID);
@@ -2000,7 +2000,7 @@ describe("agent principal creation", () => {
         expect(headersOf(lastCall())["X-Workspace-Id"]).toBe(WORKSPACE_ID);
     });
 
-    it("never puts workspaceId in the create body (R4 / G3=(b))", async () => {
+    it("never puts workspaceId in the create body", async () => {
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID }));
         fetchSpy.mockResolvedValueOnce(createdResponse());
 
@@ -2037,9 +2037,9 @@ describe("agent principal creation", () => {
 
         const rows = await api.listMyAgentPrincipals();
 
-        // R3：个人视图靠"没有 workspaceId 参数"选择，不是靠 header。
+        // 个人视图靠"没有 workspaceId 参数"选择，不是靠 header。
         expect(lastCall()[0]).toBe("/api/v1/agent-principals");
-        // task-191：行解析不再丢文档字段（丢失的后果是详情抽屉把「有订阅/有预算」画成未设置）。
+        // 行解析必须保留文档字段（丢了的后果是详情抽屉把「有订阅/有预算」画成未设置）。
         // wire 缺席 ⇒ 各文档字段解析为 null；origin 是契约必填且只接受两个枚举值。
         expect(rows).toEqual([
             {
@@ -2061,7 +2061,7 @@ describe("agent principal creation", () => {
         ]);
     });
 
-    it("task-191: listMyAgentPrincipals 保留文档字段，origin 必填且畸形值 fail-closed", async () => {
+    it("listMyAgentPrincipals 保留文档字段，origin 必填且畸形值 fail-closed", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -2112,7 +2112,7 @@ describe("agent principal creation", () => {
         expect(rows).toHaveLength(1);
     });
 
-    it("task-191: updateAgentPrincipal 只发传入的键（absent=不触碰、显式 null=清空）", async () => {
+    it("updateAgentPrincipal 只发传入的键（absent=不触碰、显式 null=清空）", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -2151,9 +2151,9 @@ describe("agent principal creation", () => {
     });
 });
 
-// PLAN-0622 D14：429 的 `resourceKind` / `retryAfterSeconds` 是**契约字段**，必须穿过
+// 429 的 `resourceKind` / `retryAfterSeconds` 是**契约字段**，必须穿过
 // ApiError 传到 UI；否则 MessageItem 只能落到兜底文案「资源」，用户不知道是连接还是模型不够。
-describe("apiErrorFromResponse Resource Governor fields (PLAN-0622)", () => {
+describe("apiErrorFromResponse Resource Governor fields", () => {
     function mock429(body: Record<string, unknown>, headers: Record<string, string> = {}) {
         fetchSpy.mockResolvedValueOnce({
             ok: false,
@@ -2217,9 +2217,9 @@ describe("apiErrorFromResponse Resource Governor fields (PLAN-0622)", () => {
     });
 });
 
-// PLAN-0623 D23-25：严格信封。契约是 `{participants:[…]}` 就只认它；形状不符**显式失败**，
+// 严格信封。契约是 `{participants:[…]}` 就只认它；形状不符**显式失败**，
 // 绝不做 `Array.isArray(x) ? x : x.participants` 这种双形状兼容（那会让"契约破了"表现为"能跑"）。
-describe("getSessionParticipants strict envelope (PLAN-0623 D23-25)", () => {
+describe("getSessionParticipants strict envelope", () => {
     function mockPayload(payload: unknown) {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -2325,7 +2325,7 @@ describe("getSessionParticipants strict envelope (PLAN-0623 D23-25)", () => {
     });
 });
 
-describe("normalizeApprovalRequest hooks section (PLAN-0625 G, strict version gate)", () => {
+describe("normalizeApprovalRequest hooks section (strict version gate)", () => {
     const advisor = {
         kind: "guard",
         verdict: "deny" as const,
@@ -2360,7 +2360,7 @@ describe("normalizeApprovalRequest hooks section (PLAN-0625 G, strict version ga
         expect(approval?.policy?.hooks).toEqual({ version: 1, advisors: [advisor] });
     });
 
-    it("drops and warns on an unknown hooks version (fail-closed, D23-25 same source)", () => {
+    it("drops and warns on an unknown hooks version (fail-closed)", () => {
         const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
         try {
             const approval = normalizeApprovalRequest(
@@ -2388,7 +2388,7 @@ describe("normalizeApprovalRequest hooks section (PLAN-0625 G, strict version ga
     });
 });
 
-describe("getWorkspaceAgents principal hooks (PLAN-0625 M3, fail-closed)", () => {
+describe("getWorkspaceAgents principal hooks (fail-closed)", () => {
     function envelope(hooks: unknown) {
         return {
             ok: true,
@@ -2479,7 +2479,7 @@ describe("getWorkspaceAgents principal hooks (PLAN-0625 M3, fail-closed)", () =>
         expect(agents[0]?.hooks).toBeNull();
     });
 
-    it("treats the legacy `[]` projection as no subscriptions without warning", async () => {
+    it("treats an empty `[]` projection as no subscriptions without warning", async () => {
         const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
         try {
             fetchSpy.mockResolvedValueOnce(envelope([]));
@@ -2532,10 +2532,10 @@ describe("getWorkspaceAgents principal hooks (PLAN-0625 M3, fail-closed)", () =>
     });
 });
 
-// PLAN-0659 T1.4：委派 lineage 必须在 list 投影里透传（会话树 / 委派 DAG 的数据源）。
-// 回归背景：`normalizeSession` 曾只白名单部分字段，把 contract 里 required 的
-// kind/spawnedFromSessionId/spawnedAt 丢掉 ⇒ 真实链路上父子嵌套与「委派」徽标永远不出现。
-describe("api.getSessions delegation lineage (PLAN-0659 T1.4)", () => {
+// 委派 lineage 必须在 list 投影里透传（会话树 / 委派 DAG 的数据源）。
+// 回归判据：`normalizeSession` 必须保留 contract 里 required 的
+// kind/spawnedFromSessionId/spawnedAt —— 丢了就真实链路上父子嵌套与「委派」徽标永远不出现。
+describe("api.getSessions delegation lineage", () => {
     it("keeps kind / spawnedFromSessionId / spawnedAt from the wire payload", async () => {
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -2608,9 +2608,9 @@ describe("api.getSessions delegation lineage (PLAN-0659 T1.4)", () => {
     });
 
     it("normalizes the CP lowercase `spawn` wire kind to the UI canonical uppercase", async () => {
-        // M3 real stack 2026-11-05: CP emits `spawn` (Session.KIND_SPAWN / OpenAPI enum), while
+        // Real stack 2026-11-05: CP emits `spawn` (Session.KIND_SPAWN / OpenAPI enum), while
         // every UI consumer (tree/badge/DAG) keys on `SPAWN`; without this the child rendered as a
-        // root session in the real UI even though the wire lineage was present.
+        // root session in the real UI even though the wire lineage is present.
         fetchSpy.mockResolvedValueOnce({
             ok: true,
             json: () =>
@@ -2646,7 +2646,7 @@ describe("api.getSessions delegation lineage (PLAN-0659 T1.4)", () => {
         });
     });
 });
-// PLAN-0668 M2: contract-driven guard. The required field names are PARSED from the published
+// Contract-driven guard: the required field names are PARSED from the published
 // OpenAPI document — not hand-kept here — so a future contract addition fails this test instead
 // of silently disappearing from the UI projection.
 function openapiText(): string {
@@ -2684,7 +2684,7 @@ function openapiRequired(schema: string): string[] {
         .filter(Boolean);
 }
 
-describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
+describe("OpenAPI Session contract guard", () => {
     it("keeps every required field of Session + SessionSummary in the normalized projection", async () => {
         const required = [
             ...new Set([...openapiRequired("Session"), ...openapiRequired("SessionSummary")]),
@@ -2727,7 +2727,7 @@ describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
         ).toEqual([]);
     });
 
-    it("drops a malformed list row and names the missing required field in the WARN (D4)", async () => {
+    it("drops a malformed list row and names the missing required field in the WARN", async () => {
         const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
         fetchSpy.mockResolvedValueOnce({
             ok: true,
@@ -2769,8 +2769,8 @@ describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
         });
     });
 
-    it("keeps the real M3 session response satisfying every Session.required field", async () => {
-        // Real response captured from stack-1 (PLAN-0668 M3, CP 9b249e35): not hand-built.
+    it("keeps a real session response satisfying every Session.required field", async () => {
+        // Real response captured from a live stack: not hand-built.
         const real = JSON.parse(
             readFileSync(
                 resolve(process.cwd(), "src/composables/__tests__/fixtures/sessions-real.json"),
@@ -2798,7 +2798,7 @@ describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
  * 假问题；`id` 缺失会让 `applySettled` 的按 id 匹配静默失效。所以做不到就抛，不能由 `undefined`
  * 冒充成合法投影响应。
  */
-describe("api user-question envelope (PLAN-0660 P3-3)", () => {
+describe("api user-question envelope", () => {
     const QUESTION = {
         id: "77777777-7777-4777-8777-777777777777",
         sessionId: SESSION_ID,

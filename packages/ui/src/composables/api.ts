@@ -1,4 +1,4 @@
-/* task-1032：composables/api.ts 聚合入口，只 re-export；既有调用点零改动。 */
+/* API aggregate entry: re-exports only. */
 import { authApi } from "./api/auth";
 import { sessionApi } from "./api/session";
 import { sessionMessageApi } from "./api/sessionMessage";

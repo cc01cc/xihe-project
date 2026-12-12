@@ -5,7 +5,7 @@ import { defineComponent, h, onMounted, type Component } from "vue";
 import { useDraftLeaveGuard } from "../useDraftLeaveGuard";
 
 /**
- * task-190 J1/J2：设置页**整页草稿**的离开守卫。
+ * 设置页**整页草稿**的离开守卫。
  *
  * <p>跑真 `createRouter` + 真导航，而不是 mock 掉 `onBeforeRouteLeave`：本卡要证明的正是
  * 「导航真的被挂起、真的按用户选择放行/取消」，mock 掉守卫钩子等于自证同义反复。四个动作各一条断言：</p>
@@ -13,7 +13,7 @@ import { useDraftLeaveGuard } from "../useDraftLeaveGuard";
  *   <li>无草稿 ⇒ 直接放行（不许无差别拦人）；</li>
  *   <li>有草稿 ⇒ 导航挂起 + 确认框打开，路由不动；</li>
  *   <li>「继续编辑」⇒ 导航取消，仍在本页；</li>
- *   <li>「丢弃并离开」⇒ 导航放行，**且保存次数 0**（Lead 判据 ④：丢弃不是「先把改动存了再走」）。</li>
+ *   <li>「丢弃并离开」⇒ 导航放行，**且保存次数 0**（丢弃不是「先把改动存了再走」）。</li>
  * </ol>
  *
  * <p>另有 `beforeunload` 的挂/摘（J2）：刷新是浏览器级离开，路由守卫拦不到；漏摘会让整个站点
@@ -113,7 +113,7 @@ describe("useDraftLeaveGuard · 路由内离开（J1）", () => {
         wrapper.unmount();
     });
 
-    it("「丢弃并离开」放行导航，且保存次数为 0（Lead 判据 ④）", async () => {
+    it("「丢弃并离开」放行导航，且保存次数为 0", async () => {
         const wrapper = await mountApp();
         const guard = harnesses.logging.guard;
         guard.setDrafts(["日志"]);

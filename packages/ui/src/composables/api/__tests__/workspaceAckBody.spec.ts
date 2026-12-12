@@ -2,13 +2,13 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { api } from "../../api";
 
 /**
- * D-1961 D1 end-to-end evidence at the wire level.
+ * End-to-end evidence at the wire level.
  *
  * <p>The dialog-side unit test proves the component PASSES `acknowledgeNoIsolation`; this spec proves
  * the API layer PUTS IT ON THE REQUEST BODY — and only for {@code windows-host}. It intercepts
  * {@code fetch}, so the assertion reads the serialized body原文, not the function arguments.</p>
  */
-describe("createWorkspace body / acknowledgeNoIsolation (D-1961 D1)", () => {
+describe("createWorkspace body / acknowledgeNoIsolation", () => {
     const realFetch = globalThis.fetch;
     let captured: { url: string; body: unknown }[];
 

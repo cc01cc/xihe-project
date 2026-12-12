@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { sanitizeSessionOrder } from "../useWorkspaceLayout";
 
 /**
- * task-1867 moved the standalone session order from `xihe-layout-global` to CP
- * `user_layout_preferences.sessionOrder`. The browser-key round-trip no longer exists;
+ * The standalone session order lives on CP, not in `xihe-layout-global`.
+ * `user_layout_preferences.sessionOrder`; there is no browser-key round-trip,
  * the only logic still worth pinning here is the payload sanitizer shared with the
  * `useUserLayout` PATCH path.
  */
-describe("standaloneSessionOrder sanitizer (task-1867 CP payload)", () => {
+describe("standaloneSessionOrder sanitizer (CP payload)", () => {
     it("keeps only non-empty unique strings", () => {
         expect(sanitizeSessionOrder(["a", 3, "", null, "b", "a"])).toEqual(["a", "b"]);
     });

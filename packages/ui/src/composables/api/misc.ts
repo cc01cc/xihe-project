@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 misc 段（逐字节搬运）。 */
+/* Misc API re-exported by composables/api.ts. */
 import type {
     AuditEntry,
     AuditEntryDetail,
@@ -114,7 +114,7 @@ export function normalizeAuditList(value: unknown): AuditListResponse {
 }
 
 /**
- * task-2182: instance ledger rows. `detail` is already redacted server-side; the UI only
+ * Instance ledger rows. `detail` is already redacted server-side; the UI only
  * rejects malformed entries so a bad row cannot become an undefined key in the list.
  */
 export function normalizeAuditInstanceList(value: unknown): AuditInstanceListResponse {

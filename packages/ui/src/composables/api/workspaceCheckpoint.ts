@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 workspaceCheckpoint 段（逐字节搬运）。 */
+/* Workspace checkpoint API re-exported by composables/api.ts. */
 import type {
     CheckpointCleanupResult,
     CheckpointNestedRepoAffected,

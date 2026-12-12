@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type WorkspaceAgentPermission } from "../api";
 
 /**
- * 47A（`task-152` / D-1109）—— **上限三态在 wire 上是三种不同的请求体**。
+ * **上限三态在 wire 上是三种不同的请求体**。
  *
  * <p>为什么不在面板 spec 里了事：那边只能断言「组件把哪个参数交给了 api 方法」，
  * 而真正决定 CP 记 `capSource=baseline` 还是 `explicit` 的是**序列化后的 body** ——

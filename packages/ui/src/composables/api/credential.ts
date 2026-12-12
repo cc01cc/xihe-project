@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 credential 段（逐字节搬运）。 */
+/* Credential API re-exported by composables/api.ts. */
 import type {
     CredentialBindPayload,
     CredentialBindResult,

@@ -9,11 +9,11 @@ import {
 } from "../../stores/settings";
 
 /**
- * `task-65`：明暗持久化（P1 回归）。
+ * 明暗持久化（回归判据）。
  *
- * 修前这里断言的是 `localStorage.getItem("xihe-theme") === "dark"`（**裸值**）——
- * 也就是把 bug 的序列化形态当成了契约；`index.html` 的预涂脚本按 JSON 解析，于是
- * "点了深色、刷新回浅色"永远测不出来。现在契约改成：**磁盘上只允许 JSON**
+ * 断言的是 `localStorage.getItem("xihe-theme") === "dark"`（**裸值**）——
+ * 把裸值当契约时，`index.html` 的预涂脚本按 JSON 解析，于是
+ * "点了深色、刷新回浅色"测不出来。契约是：**磁盘上只允许 JSON**
  * （`"dark"` / `"light"` / `"system"` 三种字面量），并有负断言钉住。
  */
 
@@ -61,7 +61,7 @@ describe("useTheme：基本行为", () => {
     });
 });
 
-describe("useTheme：持久化契约（task-65）", () => {
+describe("useTheme：持久化契约", () => {
     it("写盘只有一种形态：JSON 字符串（不是裸值）", async () => {
         const { setColorMode } = useTheme();
 
@@ -113,7 +113,7 @@ describe("useTheme：持久化契约（task-65）", () => {
     });
 });
 
-describe("旧值兼容（task-65 第 3 条）", () => {
+describe("旧值兼容（读取时归一化）", () => {
     it("parseStoredTheme 同时接受 JSON 与裸值，其余返回 null", () => {
         expect(parseStoredTheme('"dark"')).toBe("dark");
         expect(parseStoredTheme("dark")).toBe("dark");

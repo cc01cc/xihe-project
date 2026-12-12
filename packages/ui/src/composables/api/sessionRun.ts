@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 sessionRun 段（逐字节搬运）。 */
+/* Session run API re-exported by composables/api.ts. */
 import type {
     ApprovalRequest,
     RunTransportAttemptsResponse,
@@ -25,7 +25,7 @@ export interface DelegationUsageView {
     principalId: string | null;
     principalName: string | null;
     policySource: "subject" | "code-defaults";
-    /** `maxCount = 0` — the root's delegation policy disables delegation (ruling A1). */
+    /** `maxCount = 0` — the root's delegation policy disables delegation. */
     disabled: boolean;
 }
 export interface DelegationSpawnResult {
@@ -150,12 +150,12 @@ export const sessionRunApi = {
         origin: "user_submission" | "spawn";
         status: string;
         terminalOutcome?: string | null;
-        // PLAN-0493 T3.1: terminal cause fact (e.g. RUN_NO_PROGRESS).
+        // Terminal cause fact (e.g. RUN_NO_PROGRESS).
         errorCode?: string | null;
         leaseExpired: boolean;
         pendingApprovals: ApprovalRequest[];
         /**
-         * task-105 (D-1869 ①) budget face, projected by CP `ChatRunReadService.putBudgetFace`.
+         * Budget face, projected by CP `ChatRunReadService.putBudgetFace`.
          * Both numbers ride together on purpose, and `null` always means **not recorded**
          * (a historical Run predating V174) — it is never coerced to 0.
          */
@@ -167,7 +167,7 @@ export const sessionRunApi = {
         /** Which accounting mode charged `budgetConsumed`; CP defaults to `growth`. */
         budgetAccounting: "growth" | "cumulative" | null;
         /**
-         * task-2091: optional frozen Run working-root snapshot. The current public
+         * Optional frozen Run working-root snapshot. The current public
          * contract does not project it; the parser accepts it when a CP build does.
          */
         workingRoot?: ApiRunWorkingRoot | null;
@@ -189,7 +189,7 @@ export const sessionRunApi = {
                     approval ? { ...approval, runId: approval.runId || runId } : null,
                 )
                 .filter((approval): approval is ApprovalRequest => approval !== null);
-        // task-105 (D-1869 ①): the budget face is a read-only projection — an absent or
+        // The budget face is a read-only projection — an absent or
         // unrecognised accounting mode stays null instead of defaulting to "growth" here;
         // CP already resolved its Agent default, so UI never invents one.
         const budgetAccounting = isEnumValue(record.budgetAccounting, [

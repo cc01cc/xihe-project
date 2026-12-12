@@ -38,7 +38,7 @@ export {
     useMessageScrollerVisibility,
 } from "./messageScrollerVisibility";
 
-/** BL-316：控制器选项 = Provider props + 投影声明；projectedItemCount 用 getter 读最新值。 */
+/** 控制器选项 = Provider props + 投影声明；projectedItemCount 用 getter 读最新值。 */
 export interface MessageScrollerControllerOptions extends MessageScrollerProviderProps {
     /** 投影声明：内容 DOM 所投影的底层完整条目数；undefined = 不是投影。 */
     projectedItemCount?: () => number | undefined;
@@ -92,7 +92,7 @@ export function useMessageScrollerController({
 
     const previousDefaultScrollPositionRef = { current: defaultScrollPosition };
 
-    /** BL-316 第二步：上一次看到的"底层完整条目数"（见 `handleContentChange` 的投影判定）。 */
+    /** 上一次看到的"底层完整条目数"（见 `handleContentChange` 的投影判定）。 */
     const previousProjectedCountRef = { current: undefined as number | undefined };
 
     if (previousDefaultScrollPositionRef.current !== defaultScrollPosition) {
@@ -205,7 +205,7 @@ export function useMessageScrollerController({
             viewport = viewportRef.value;
 
         if (!anchor || !viewport || !anchor.element.isConnected) {
-            // R4：无有效锚点 ⇒ 本次 prepend 声明已消费，清零避免污染后续 childList 变化。
+            // 无有效锚点 ⇒ 本次 prepend 声明已消费，清零避免污染后续 childList 变化。
             pendingPrependRef.value = false;
             return false;
         }
@@ -338,7 +338,7 @@ export function useMessageScrollerController({
             ),
             previousItemCount = itemCountRef.value,
             previousFirstItem = firstItemRef.value,
-            /** BL-316：用数据层 sourceItemCount 区分窗口换页与真正的新消息。 */
+            /** 用数据层 sourceItemCount 区分窗口换页与真正的新消息。 */
             projectedCount = projectedItemCount?.(),
             previousProjectedCount = previousProjectedCountRef.current,
             projectionOnly =
@@ -355,7 +355,7 @@ export function useMessageScrollerController({
                 return;
             }
 
-            // 换页不改滚动位置：不调 scrollToEnd，避免换页 ↔ 贴底闭环自激（BL-340）。
+            // 换页不改滚动位置：不调 scrollToEnd，避免换页 ↔ 贴底闭环自激。
             if (projectionOnly) {
                 commitScrollState();
                 scheduleVisibilitySync();
@@ -383,7 +383,7 @@ export function useMessageScrollerController({
                     preserveScrollOnPrependRef.value &&
                     (previousFirstItemIndex > 0 || pendingPrependRef.value === true);
             if (didPrepend) {
-                // R4（评审必做）：**消费即清** —— 标志只对「下一帧内容变化」有效。
+                // **消费即清** —— 标志只对「下一帧内容变化」有效。
                 // 不清的话，一次 prepend 之后每次 childList 变化都会被判成 prepend，
                 // 走 restorePrependedAnchor() ⇒ 新消息到达时的贴底跟随被截断。
                 pendingPrependRef.value = false;
@@ -601,7 +601,7 @@ export function useMessageScrollerController({
         setPendingPrepend: (value: boolean) => {
             pendingPrependRef.value = value;
         },
-        /** PLAN-0760：只读观测标志（测试与诊断用，不开放写）。 */
+        /** 只读观测标志（测试与诊断用，不开放写）。 */
         getPendingPrepend: () => pendingPrependRef.value,
         scrollToEnd,
         scrollToMessage,

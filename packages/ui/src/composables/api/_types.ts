@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 _types 段（逐字节搬运）。 */
+/* API wire types re-exported by composables/api.ts. */
 import type { WorkspaceExecutionMode, WorkspaceStorageMode } from "../../types";
 
 export interface ProblemDetails {
@@ -8,14 +8,14 @@ export interface ProblemDetails {
     code: string;
     detail?: string;
     requestId: string;
-    /** PLAN-0555: field-level validation/conflict target (for example `label`). */
+    /** Field-level validation/conflict target (for example `label`). */
     field?: string;
     runId?: string;
     provider?: string;
     model?: string;
     retryable?: boolean;
     outcome?: string;
-    /** PLAN-0622 Resource Governor：429 时 CP 给出的建议等待秒数（header `Retry-After` 同源）。 */
+    /** Resource Governor：429 时 CP 给出的建议等待秒数（header `Retry-After` 同源）。 */
     retryAfterSeconds?: number;
     /** 资源种类：CONNECTION / MODEL / FILE_WRITE / PROCESS / JOB / MCP —— 用于更准确的话术。 */
     resourceKind?: string;
@@ -24,11 +24,11 @@ export interface ApiWorkspaceRoot {
     id: string;
     alias: string | null;
     position: number;
-    /** task-2088: declared access axis; the UI never widens it. */
+    /** Declared access axis; the UI never widens it. */
     access: "read" | "write";
-    /** task-2088: the Workspace default marker. Position zero is never the marker. */
+    /** The Workspace default marker. Position zero is never the marker. */
     default: boolean;
-    /** PLAN-0641 B12: workspace-relative POSIX path (null for the default root / no host visibility). */
+    /** Workspace-relative POSIX path (null for the default root / no host visibility). */
     path?: string | null;
 }
 export interface ApiWorkspace {
@@ -41,9 +41,9 @@ export interface ApiWorkspace {
     storageRef?: string;
     storageMode?: WorkspaceStorageMode;
     hostPath?: string | null;
-    /** task-2088: explicit Workspace default working root; null blocks Run admission. */
+    /** Explicit Workspace default working root; null blocks Run admission. */
     defaultWorkingRootId?: string | null;
-    /** PLAN-0639 M1: ordered root projection [{id, alias, position}]. */
+    /** Ordered root projection [{id, alias, position}]. */
     roots?: ApiWorkspaceRoot[];
     executionMode?: WorkspaceExecutionMode;
     workspaceRole?: "OWNER" | "EDITOR" | "VIEWER" | null;
@@ -82,22 +82,22 @@ export interface ApiUserCapabilities {
 export interface ApiSession {
     id: string;
     title: string;
-    /** task-373 / `D-1228`：独立会话 = 显式 null（不是缺字段）。 */
+    /** 独立会话 = 显式 null（不是缺字段）。 */
     workspaceId?: string | null;
-    /** task-2197: response-only projection from the Session's first default-TO Agent. UI never writes it. */
+    /** Response-only projection from the Session's first default-TO Agent. UI never writes it. */
     agentPrincipalId?: string | null;
-    /** task-2197: the human Session owner (`sessions.user_id`); owner-only Session settings read this. */
+    /** The human Session owner (`sessions.user_id`); owner-only Session settings read this. */
     ownerUserId?: string | null;
-    /** D-1982: the mode the next run freezes. */
+    /** The isolation mode the next run freezes. */
     isolation?: "scoped" | "workspace";
     createdAt?: string;
     updatedAt?: string;
-    /** OpenAPI `Session.required`: archived is contract-required (PLAN-0668 M2). */
+    /** OpenAPI `Session.required`: archived is contract-required. */
     archived?: boolean;
-    /** PLAN-0655 T1.5: delegation projection — `SPAWN` = delegated child session. */
+    /** Delegation projection — `SPAWN` = delegated child session. */
     kind?: string | null;
     spawnedFromSessionId?: string | null;
-    /** PLAN-0668 D3: optional lineage (exists on the wire/DB, not required by UI). */
+    /** Optional lineage (exists on the wire/DB, not required by UI). */
     spawnedFromRunId?: string | null;
     spawnedAt?: string | null;
     modelProvider?: string;
@@ -107,11 +107,11 @@ export interface ApiSession {
     contextTemplateLayer?: "instance" | "user" | "workspace" | null;
     contextTemplateId?: string | null;
     contextTemplateVersion?: number | null;
-    /** task-2088: explicit Session override; null means inherit the Workspace default. */
+    /** Explicit Session override; null means inherit the Workspace default. */
     workingRootId?: string | null;
-    /** task-2088: read-only current effective root for the next Run (detail projection only). */
+    /** Read-only current effective root for the next Run (detail projection only). */
     effectiveWorkingRootId?: string | null;
-    /** task-2088: where the effective root came from (detail projection only). */
+    /** Where the effective root came from (detail projection only). */
     workingRootSource?: "workspace_default" | "session_override" | null;
 }
 export interface ApiFollowUpAttachment {
@@ -133,8 +133,8 @@ export interface ApiFollowUpItem {
     childRunId: string | null;
     childMessageId: string | null;
     /**
-     * task-188 S3（MVP⑤）：steer 复用 V49 队列后的来源标注（cp-1 W0 对齐 ②）。
-     * "agent_steer" = Lead 中途指挥插话（UI 渲染「来自 Lead」徽标）；缺省/human ⇒ 不渲染徽标。
+     * steer 复用队列后的来源标注。
+     * "agent_steer" = 主导智能体的中途插话（UI 渲染来源徽标）；缺省/human ⇒ 不渲染徽标。
      */
     sourceKind?: string | null;
     /** steer 来源会话（sourceKind === "agent_steer" 时非空）。 */
@@ -152,8 +152,8 @@ export interface ApiFollowUpQueueSnapshot {
 }
 
 /**
- * task-2091: a Run's frozen working-root snapshot. The public Run read face does not
- * project it yet (task-2009 merged Workspace/Session fields only), so this type is
+ * A Run's frozen working-root snapshot. The public Run read face does not
+ * project it, so this type is
  * consumed by the UI projection when a Run response carries the optional object.
  */
 export interface ApiRunWorkingRoot {
@@ -163,7 +163,7 @@ export interface ApiRunWorkingRoot {
     resolvedAt?: string | null;
 }
 export interface SessionResponse extends ApiSession {
-    /** Detail Session requires it; list SessionSummary does not (M2: both shapes share normalize). */
+    /** Detail Session requires it; list SessionSummary does not (both shapes share normalize). */
     archived?: boolean;
     workspace?: ApiWorkspace;
 }

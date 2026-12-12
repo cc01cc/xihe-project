@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 org 段（逐字节搬运）。 */
+/* Org API re-exported by composables/api.ts. */
 import { request, apiGet } from "./_core";
 import type { ApiUserCapabilities } from "./_types";
 
@@ -9,12 +9,12 @@ export interface ApiOrgUnitNode {
     depth: number;
     hasChildren: boolean;
     /**
-     * task-1909: `root` / `central` / `team`, from `org_units.kind`.
+     * `root` / `central` / `team`, from `org_units.kind`.
      *
-     * Optional because the field is newer than the wire contract (task-2009 owns the OpenAPI
-     * update): a response that predates it, or a fixture that does not model kinds, simply omits
-     * it. Absence is never treated as a fourth value — the tree renders the plain label for an
-     * unknown kind, exactly as it did before the column existed.
+     * Optional because the field can be absent: a response that predates it, or a fixture
+     * that does not model kinds, simply omits it. Absence is never treated as a fourth value:
+     * the tree renders the plain label for an unknown kind, so the label stays stable
+     * whichever wire shape arrives.
      */
     kind?: "root" | "central" | "team" | null;
 }
@@ -46,7 +46,7 @@ export interface ApiOrgUnitMemberMoveResult {
 }
 export interface ApiOrgUnitRoleBindingList {
     /**
-     * UI projection of wire `presetIds` (task-843): the HTTP contract speaks grant presets, the
+     * UI projection of wire `presetIds`: the HTTP contract speaks grant presets, the
      * component-facing name stays `roleIds` so the org-members panel keeps one vocabulary.
      */
     roleIds: string[];
@@ -64,7 +64,7 @@ export interface ApiUserCreated {
     /** 服务端只在调用方没给密码时下发一次；页面必须当场展示，不落库、不回显第二次。 */
     temporaryPassword?: string;
 }
-/** task-52 读面的形状（与 `GET /me/permissions` 同源，同 `resolveCapFor` 求值）。 */
+/** 读面的形状（与 `GET /me/permissions` 同源，同 `resolveCapFor` 求值）。 */
 export interface ApiPermissionAtomSource {
     source: string;
     roleName?: string | null;
@@ -95,7 +95,7 @@ export const orgApi = {
         return Array.isArray(body?.items) ? body.items : [];
     },
     /**
-     * task-1400 M5：创建人类成员。契约 `POST /api/v1/users` 只有 `email` 必填；不给密码时
+     * 创建人类成员。契约 `POST /api/v1/users` 只有 `email` 必填；不给密码时
      * 服务端生成强密码并**只返回一次** `temporaryPassword`（不发邮件、不落日志）。
      */
     createUser(input: {
@@ -109,10 +109,10 @@ export const orgApi = {
         return request<ApiUserCreated>("/users", { method: "POST", body: JSON.stringify(body) });
     },
     /**
-     * task-52 / task-1406 D1：**他人**的有效权限读面。此前 UI 零调用点，界面因此写着
-     * 「他人权限不在本页展示」—— 那是把成员列表端点的限制误读成系统级限制。
+     * **他人**的有效权限读面。
+     * 成员列表端点的限制不是系统级限制：本读面单独回答他人权限。
      *
-     * <p>拒绝形态是 **404 `MEMBER_NOT_FOUND`**（故意与"不存在"同形，D-1437）：调用方必须
+     * <p>拒绝形态是 **404 `MEMBER_NOT_FOUND`**（故意与"不存在"同形）：调用方必须
      * 显示「无权读取」，不得显示「该成员没有权限」。</p>
      */
     getMemberEffectivePermissions(

@@ -4,7 +4,7 @@ import { mount, type VueWrapper } from "@vue/test-utils";
 import { useSplitterPanelBridge, type SplitterPanelExposed } from "../useSplitterPanelBridge";
 import { logger } from "../../lib/logger";
 
-// PLAN-0753 T3：桥接层把不变量（release 恰一次写 / 键盘纪律 / 夹取不写回 /
+// 桥接层把不变量（release 恰一次写 / 键盘纪律 / 夹取不写回 /
 // collapse 桥接 / imperative bubble）压成可单测的机制。宿主按 AppLayout 的
 // 即将形态接线：group 上 @keydown.capture，handle 用 fallthrough id。
 
@@ -55,7 +55,7 @@ function mountHost(opts: {
     width?: number;
     viewport?: number;
     displayResize?: (width: number, viewportWidth: number) => number;
-    /** task-94 (B)：给了就按百分比组接线（reka 收/发 %，store 仍是 px）。 */
+    /** 给了就按百分比组接线（reka 收/发 %，store 仍是 px）。 */
     percentGroup?: Ref<number>;
     /** 关掉 Sidebar 的图标 rail 换算（+56px），让 px/percent 断言保持直观。 */
     identityWidths?: boolean;
@@ -120,24 +120,24 @@ function press(wrapper: VueWrapper, key: string, target?: Element): KeyboardEven
     return evt;
 }
 
-describe("useSplitterPanelBridge (PLAN-0753 T3)", () => {
+describe("useSplitterPanelBridge", () => {
     it("commits exactly once on release using the last reka-reported size; drag events never commit", () => {
         const host = mountHost({ width: 280 });
         host.bridge.onDragging(true);
         host.bridge.onResize(300 + 56); // mid-drag: bubble feed only
         host.bridge.onResize(320 + 56);
         expect(host.commits).toEqual([]);
-        // BL-562：release 不再回读 panel.getSize() —— reka 的 @resize 就是它自己这一帧的
+        // release 不回读 panel.getSize() —— reka 的 @resize 就是它自己这一帧的
         // 最终像素值（px 单位下已过约束夹取），沿用即可，且不会踩 vendor 的 layout 断言。
         host.bridge.onDragging(false);
         expect(host.commits).toEqual([320]); // toWidth(376) = 320; clamp no-op
         expect(host.bridge.resizing.value).toBe(false);
     });
 
-    it("commits nothing when the drag ends without a single resize event (BL-562)", () => {
+    it("commits nothing when the drag ends without a single resize event", () => {
         // 实测形态：在 handle 命中区内 pointerdown 后立刻 pointerup（一次 resize 都没有），
         // 或 group 尚未量到几何 —— reka 照样发 dragging(true) → dragging(false)。
-        // 旧实现会在这一下回读 getSize()，reka 抛 "Panel size not found" 未捕获错误，
+        // 回读 getSize() 会让 reka 抛 "Panel size not found" 未捕获错误，
         // 且会把面板当前宽度当新宽度写回 store。现在既不读也不写。
         const host = mountHost({ width: 280 });
         host.bridge.onDragging(true);
@@ -196,10 +196,10 @@ describe("useSplitterPanelBridge (PLAN-0753 T3)", () => {
 });
 
 /**
- * task-94 (B)：内层 group 从 px 尺寸改成百分比尺寸（让 reka 的 layout 一定能初始化），
+ * 内层 group 用百分比尺寸（让 reka 的 layout 一定能初始化），
  * 但**持久化语义仍是 px** —— 换算压在这一层，下面 4 条把这个契约钉住。
  */
-describe("useSplitterPanelBridge — 百分比组（task-94 / B）", () => {
+describe("useSplitterPanelBridge — 百分比组", () => {
     it("reka 报出的百分比按组宽折成 px 再提交（release 仍只写一次）", () => {
         const groupWidth = ref(1200);
         const host = mountHost({ width: 240, percentGroup: groupWidth, identityWidths: true });
@@ -219,7 +219,7 @@ describe("useSplitterPanelBridge — 百分比组（task-94 / B）", () => {
         expect(host.commits).toEqual([360]);
     });
 
-    it("一次 resize 都没收到就不提交（BL-562 的负例在百分比组同样成立）", () => {
+    it("一次 resize 都没收到就不提交（百分比组同样成立）", () => {
         const groupWidth = ref(1200);
         const host = mountHost({ width: 240, percentGroup: groupWidth, identityWidths: true });
         host.bridge.onDragging(true);
@@ -242,7 +242,7 @@ describe("useSplitterPanelBridge — 百分比组（task-94 / B）", () => {
 });
 
 /**
- * task-51（D-1442 / 方案 A）：**layout 就绪前的命令式 resize 必须排队**。
+ * **layout 就绪前的命令式 resize 必须排队**。
  *
  * 背景：`SplitterPanel.resize()` 在 layout 未初始化时走 `SplitterGroup.js:315-316` 的
  * `assert(panelSize != null)` 硬抛；Workbench 在 `:ref` 投递后的 nextTick 里调它 ⇒ 3 条
@@ -252,7 +252,7 @@ describe("useSplitterPanelBridge — 百分比组（task-94 / B）", () => {
  * - `coalesced` = 排队值被新值取代（**正常**：viewport 连续变化就会发生）；
  * - `dropped` = 意图消失（异常：卸载时仍有排队 / 面板引用已释放），**正常路径恒 0**。
  */
-describe("useSplitterPanelBridge — layout 就绪前排队（task-51 / A）", () => {
+describe("useSplitterPanelBridge — layout 就绪前排队", () => {
     it("未就绪时 resizeToWidth 不碰 reka，也不记任何丢弃", () => {
         const host = mountHost({ width: 240, identityWidths: true, ready: false });
         host.bridge.resizeToWidth(300);
@@ -301,7 +301,7 @@ describe("useSplitterPanelBridge — layout 就绪前排队（task-51 / A）", (
     });
 });
 /**
- * task-147（P0）：**collapse()/expand() 与 resizeToWidth() 同口径 gate `layoutReady`**。
+ * **collapse()/expand() 与 resizeToWidth() 同口径 gate `layoutReady`**。
  *
  * 崩栈（实测 1280/1440/1455 崩、1460 不崩）：
  * ```
@@ -313,7 +313,7 @@ describe("useSplitterPanelBridge — layout 就绪前排队（task-51 / A）", (
  * （宽度可合并、状态转移不可合并）；③排队不是吞掉 —— 返回值 / pendingCount 让调用方
  * 分得清「已生效」与「已排队」，卸载仍有排队时按笔数记 dropped。
  */
-describe("useSplitterPanelBridge — collapse/expand 也要 gate layoutReady（task-147）", () => {
+describe("useSplitterPanelBridge — collapse/expand 也要 gate layoutReady", () => {
     it("就绪前 collapse/expand 一律不碰 reka：返回 false、排队计数、零丢弃", () => {
         const host = mountHost({ width: 240, identityWidths: true, ready: false });
         expect(host.bridge.collapse()).toBe(false);

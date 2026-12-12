@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 auth 段（逐字节搬运）。 */
+/* Auth API re-exported by composables/api.ts. */
 import { request } from "./_core";
 import type { ApiUserCapabilities, ApiWorkspace } from "./_types";
 
@@ -39,7 +39,7 @@ export const authApi = {
             accessToken: string;
             refreshToken: string;
             user: ApiAuthUser;
-            // PLAN-0614: CP returns null when the account has no workspace (registration no longer creates one).
+            // CP returns null when the account has no workspace (registration does not create one).
 
             workspaceId?: string | null;
             workspace?: ApiWorkspace | null;
@@ -49,9 +49,9 @@ export const authApi = {
         });
     },
     register(email: string | undefined, password: string, name: string, username?: string) {
-        // PLAN-0526: local mode may omit the password (server generates one).
-        // PLAN-0565 ruling #7: optional username; blank derives one from email.
-        // task-1413: email is optional; when blank the field is omitted entirely (the CP stores
+        // Local mode may omit the password (server generates one).
+        // Optional username; blank derives one from email.
+        // email is optional; when blank the field is omitted entirely (the CP stores
         // NULL) instead of sending an empty string.
         const body: Record<string, string | undefined> = {
             email: email || undefined,
@@ -63,7 +63,7 @@ export const authApi = {
             accessToken: string;
             refreshToken: string;
             user: ApiAuthUser;
-            // PLAN-0614: CP returns null when the account has no workspace (registration no longer creates one).
+            // CP returns null when the account has no workspace (registration does not create one).
 
             workspaceId?: string | null;
             workspace?: ApiWorkspace | null;

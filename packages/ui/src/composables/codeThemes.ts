@@ -1,5 +1,5 @@
 /**
- * task-1448：命名代码高亮主题目录（`@uiw/codemirror-themes-all`，MIT）。
+ * 命名代码高亮主题目录（`@uiw/codemirror-themes-all`，MIT）。
  *
  * <p>一个包收齐 `@uiw/codemirror-theme-*` 的命名主题，避免为每个主题各加一条直接依赖。
  * 这里只做**选择表**：id、展示名、CM6 扩展、三色试色预览；主题色板由上游维护，不在本仓复制。</p>

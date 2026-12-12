@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 agentSkill 段（逐字节搬运）。 */
+/* Agent skill API re-exported by composables/api.ts. */
 import { logger } from "../../lib/logger";
 import { request } from "./_core";
 
@@ -12,14 +12,14 @@ export interface AgentSkillBinding {
     description?: string | null;
     /**
      * Definition home, independent of the binding scope: `workspace` = a workspace-private
-     * definition, `instance` = the instance library. It is NEVER the V156 user/personal layer
-     * (A2/D-1019) — this face refuses a user-scope definition with 404 SKILL_NOT_FOUND, so `user`
-     * can never appear here. The old literal `personal` meant "instance library" and was renamed
-     * to `instance` (2026-11-12, openapi x-breaking-note) because it collided with that new layer.
+     * definition, `instance` = the instance library. It is NEVER the user/personal layer.
+     * This face refuses a user-scope definition with 404 SKILL_NOT_FOUND, so `user`
+     * can never appear here. The literal `personal` means "instance library" and is renamed
+     * to `instance` in the wire contract because it collided with the user layer.
      */
     sourceType?: string | null;
     sourceName?: string | null;
-    /** PLAN-0680: binding activation scope, server-derived from the workspace context. */
+    /** Binding activation scope, server-derived from the workspace context. */
     scopeType: "instance" | "workspace";
     scopeId: string | null;
     scopeName: string | null;
@@ -37,7 +37,7 @@ export interface SkillDefinitionSummary {
     description: string;
     /** `codePointCount/2` 的估算值（服务端算，UI 只读；**不是**精确 token 数）。 */
     bodyTokensEst: number;
-    /** `bodyTokensEst` 超过阈值：服务端只**标记**，从不拒绝/截断（D28-15）。 */
+    /** `bodyTokensEst` 超过阈值：服务端只**标记**，从不拒绝/截断。 */
     oversize: boolean;
     trusted: boolean;
     sourcePath: string;
@@ -55,7 +55,7 @@ export interface SkillImportItemPayload {
     body: string;
     sourcePath: string;
     attachments?: Array<{ path: string; sizeBytes: number; sha256: string; kind?: string }>;
-    /** D28-09 rule 1：**只有实例管理员**能置 true，否则整条被拒（`SKILL_TRUSTED_FORBIDDEN`）。 */
+    /** **只有实例管理员**能置 true，否则整条被拒（`SKILL_TRUSTED_FORBIDDEN`）。 */
     trusted?: boolean;
 }
 export type SkillDefinitionScopePayload =
@@ -242,7 +242,7 @@ export const agentSkillApi = {
             const bindingId = typeof row.bindingId === "string" ? row.bindingId : "";
             const skillId = typeof row.skillId === "string" ? row.skillId : "";
             const name = typeof row.name === "string" ? row.name : "";
-            // scopeType is required by the PLAN-0680 wire contract: a row without a valid
+            // scopeType is required by the wire contract: a row without a valid
             // axis cannot be rendered as either tier, so drop it instead of guessing instance.
             const scopeType =
                 row.scopeType === "instance" || row.scopeType === "workspace"

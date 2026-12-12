@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 _errors 段（逐字节搬运）。 */
+/* API error mapping re-exported by composables/api.ts. */
 import { ApiError } from "./_core";
 
 export const WORKSPACE_JOB_ERROR_CODES = [

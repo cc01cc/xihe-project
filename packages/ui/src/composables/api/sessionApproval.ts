@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 sessionApproval 段（逐字节搬运）。 */
+/* Session approval API re-exported by composables/api.ts. */
 import type {
     ApprovalDecision,
     ApprovalDecisionKind,
@@ -9,7 +9,7 @@ import { request } from "./_core";
 import { asRecord } from "./_normalize";
 
 export interface ChatApprovalDecisionResponse {
-    /** task-161: `queued` = the decision is durable but waits for an execution slot. */
+    /** `queued` = the decision is durable but waits for an execution slot. */
     status: "accepted" | "already_decided" | "queued";
     requestId: string;
     approved: boolean;

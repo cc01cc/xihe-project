@@ -1,8 +1,8 @@
 /**
- * PLAN-0755 M6 —— CodeMirror 6 编辑器宿主 composable（POC task-182 验收② 的生产落地）。
+ * CodeMirror 6 编辑器宿主 composable。
  *
- * 契约（硬验收 V2）：`state.doc.toString()` 是文档 SSOT —— 每次变更后由宿主读出并
- * `emit("update:modelValue")`；读出与写回都按 **UTF-8 byte** 口径核对（POC 坑：
+ * 契约：`state.doc.toString()` 是文档 SSOT —— 每次变更后由宿主读出并
+ * `emit("update:modelValue")`；读出与写回都按 **UTF-8 byte** 口径核对（坑：
  * `Text.length` 是 UTF-16 码元，与 `Buffer.byteLength` 不等，中文文档差值可达数十）。
  *
  * 设计：

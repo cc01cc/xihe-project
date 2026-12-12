@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// PLAN-0753 M1 (F1/F2/F3): the singleton contract of the shared shiki composable.
+// The singleton contract of the shared shiki composable.
 interface FakeHighlighter {
     codeToHtml: (code: string, options?: Record<string, unknown>) => string;
     loadLanguage: (lang: string) => Promise<void>;

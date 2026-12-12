@@ -45,7 +45,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("global layout defaults and CP fallback (task-1867)", () => {
+describe("global layout defaults and CP fallback", () => {
     it("defaults to the fixed icon rail and the default panel width", () => {
         expect(RAIL_WIDTH).toBe(56);
         expect(defaultGlobalLayout()).toEqual({ navWidth: NAV_WIDTH_DEFAULT });
@@ -69,7 +69,7 @@ describe("global layout defaults and CP fallback (task-1867)", () => {
     });
 });
 
-describe("per-workspace dock layout defaults (task-1867)", () => {
+describe("per-workspace dock layout defaults", () => {
     it("defaults to a collapsed dock with no tabs and the 360px default width", () => {
         expect(defaultWorkspaceLayout()).toEqual({
             treeCollapsed: false,
@@ -78,18 +78,18 @@ describe("per-workspace dock layout defaults (task-1867)", () => {
             dockWidth: DOCK_WIDTH_DEFAULT,
             dockTabs: [],
             activeDockTab: null,
-            // task-138：按容器的活动页签默认是空的（读侧才把旧 activeDockTab 归一到 right）。
+            // 按容器的活动页签默认是空的（读侧才把旧 activeDockTab 归一到 right）。
             activeDockTabs: { main: null, right: null },
-            // task-94 S1：floating 退场后的**存储默认**是 pinned（旧键里的 "floating" 仍能读，
-            // 但渲染侧已没有产生它的路径）；这里跟着改成 pinned，别把 impl 的默认当 bug 改回去。
+            // **存储默认**是 pinned（读侧仍接受键里的 "floating"，
+            // 但渲染侧已没有产生它的路径）；别把 impl 的默认当 bug 改回去。
             dockMode: "pinned",
             dockFocus: false,
             // C3: pages never enter the tab bar; the default open set is empty.
             openTabs: [],
-            // D-1545：窄屏当前显示的栏（旧载荷缺字段 ⇒ 读成 main，行为同改动前）。
+            // 窄屏当前显示的栏（载荷缺字段 ⇒ 读成 main）。
             activeColumn: "main",
-            // task-65 A 段（D-1777/D-1778）：文件内容投到哪个容器的唯一真源，默认右栏
-            // （今天唯一已接线的挂载点）。旧载荷缺字段 ⇒ 读成默认，不新增持久化键。
+            // 文件内容投到哪个容器的唯一真源，默认右栏
+            // （唯一已接线的挂载点）。载荷缺字段 ⇒ 读成默认，不新增持久化键。
             openTarget: "right",
         });
     });
@@ -101,7 +101,7 @@ describe("per-workspace dock layout defaults (task-1867)", () => {
         expect(clampDockWidth(359.4)).toBe(359);
     });
 
-    it("refuses the next dock tab once DOCK_MAX_TABS is reached (D26-06)", () => {
+    it("refuses the next dock tab once DOCK_MAX_TABS is reached", () => {
         // Only known ids are allowed, so the cap is exercised through the pure predicate.
         expect(canOpenDockTab(0)).toBe(true);
         expect(canOpenDockTab(DOCK_MAX_TABS - 1)).toBe(true);
@@ -194,7 +194,7 @@ describe("useWorkspaceLayout", () => {
     });
 });
 
-describe("PLAN-0582 S3a: breakpoint helpers (S2 audit P1-1/P1-4)", () => {
+describe("breakpoint helpers", () => {
     it("clamps the navigation panel per breakpoint without rewriting the stored value", () => {
         expect(clampNavWidthForViewport(280, 1920)).toBe(280);
         expect(clampNavWidthForViewport(280, 1440)).toBe(280);
@@ -207,10 +207,10 @@ describe("PLAN-0582 S3a: breakpoint helpers (S2 audit P1-1/P1-4)", () => {
 
     it("seeds the files+monitor dock default at both breakpoints, opening it only on wide screens", () => {
         /**
-         * 为什么宽屏首启带 `files` 是【期望行为】而不是副作用（card task-139/157 的问题）：
-         * `task-94 S5 / D4`（Lead 2026-11-17 裁「D4 必须同批修」）明写**两档首启都带 files 页签**，
-         * 与 `task-65 A 段`（`D-1777`/`D-1778`，「右侧容器显示目录树组件」）同源。
-         * 反面实证就在 D4 里：<1800 首启若不给 files 页签，`renderedDockTabs=0`、树根本不在 DOM ⇒
+         * 为什么宽屏首启带 `files` 是【期望行为】而不是副作用：
+         * 规则明写**两档首启都带 files 页签**，
+         * 依据是「右侧容器显示目录树组件」。
+         * 反面实证：<1800 首启若不给 files 页签，`renderedDockTabs=0`、树根本不在 DOM ⇒
          * 用户会以为「树不在这个版本里」。少一个页签不是布局差异，是**功能看起来不存在**。
          * ⇒ 两档唯一差异是「dock 是否已展开」：宽屏展开且 files 在前，窄屏收起但页签与激活项就位。
          */
@@ -226,7 +226,7 @@ describe("PLAN-0582 S3a: breakpoint helpers (S2 audit P1-1/P1-4)", () => {
     });
 });
 
-describe("PLAN-0582 S3b: draggable columns, dock mode and anti-squeeze", () => {
+describe("draggable columns, dock mode and anti-squeeze", () => {
     it("clamps the file tree width to 200-320", () => {
         expect(clampTreeWidth(TREE_WIDTH_DEFAULT)).toBe(240);
         expect(clampTreeWidth(120)).toBe(TREE_WIDTH_MIN);
@@ -241,7 +241,7 @@ describe("PLAN-0582 S3b: draggable columns, dock mode and anti-squeeze", () => {
         }
     });
 
-    it("computes the two-column main width from the dock alone (no tree term, task-94 S2)", () => {
+    it("computes the two-column main width from the dock alone (no tree term)", () => {
         expect(
             computeWorkbenchSqueeze({ workbenchWidth: 1804, dockWidth: 360, dockOpen: true }),
         ).toEqual({ mainWidth: 1444, navYielded: false });
@@ -262,7 +262,7 @@ describe("PLAN-0582 S3b: draggable columns, dock mode and anti-squeeze", () => {
         expect(squeezed.mainWidth).toBeGreaterThanOrEqual(MAIN_COMFORT_MIN_WIDTH);
     });
 
-    it("lets the main column break the 640 floor instead of switching shape (D-1829)", () => {
+    it("lets the main column break the 640 floor instead of switching shape", () => {
         const squeezed = computeWorkbenchSqueeze({
             workbenchWidth: 900,
             navPanelWidth: 0,
@@ -281,7 +281,7 @@ describe("PLAN-0582 S3b: draggable columns, dock mode and anti-squeeze", () => {
         ).toBe(900);
     });
 
-    it("uses 640 as the report line only (no second magic number, D-1829)", () => {
+    it("uses 640 as the report line only (no second magic number)", () => {
         const onTheLine = computeWorkbenchSqueeze({
             workbenchWidth: 1000,
             dockWidth: 360,
@@ -309,7 +309,7 @@ describe("PLAN-0582 S3b: draggable columns, dock mode and anti-squeeze", () => {
     });
 });
 
-describe("PLAN-0582 S5-W2: navigation panel yields (spec 1.5-C rule 2)", () => {
+describe("navigation panel yields at the squeeze point", () => {
     const navPanelWidth = (viewport) => (viewport < 1280 ? 240 : viewport < 1440 ? 260 : 280);
     const workbenchWidth = (viewport) => viewport - RAIL_WIDTH - navPanelWidth(viewport);
 
@@ -326,7 +326,7 @@ describe("PLAN-0582 S5-W2: navigation panel yields (spec 1.5-C rule 2)", () => {
         expect(result.mainWidth).toBeGreaterThanOrEqual(MAIN_MIN_WIDTH);
     });
 
-    it("keeps 1024px two-column with a broken floor now that the tree no longer pads the row (D-1829)", () => {
+    it("keeps 1024px two-column with a broken floor now that the tree no longer pads the row", () => {
         const viewport = 1024;
         const result = computeWorkbenchSqueeze({
             workbenchWidth: workbenchWidth(viewport),
@@ -340,18 +340,18 @@ describe("PLAN-0582 S5-W2: navigation panel yields (spec 1.5-C rule 2)", () => {
     });
 });
 
-// task-6（DSD-1453 / N-6 选 A）：静态 context 页签已退役 —— 会话信息只经右栏
+// 静态 context 页签不存在 —— 会话信息只经右栏
 // `pane:<container>:session-config:<sid>` 页签（本体仍是同一份 SessionContextPanel）。
-describe("task-6：静态 context 页签退役", () => {
+describe("静态 context 页签不存在", () => {
     it("no longer treats context as a dock tab id", () => {
         expect(DOCK_TAB_IDS).not.toContain("context");
         expect(isDockTabId("context")).toBe(false);
-        // task-2183：右栏新增 `audit` 一项；既有 7 项顺序未动（顺序判据在下方逐项钉住）。
+        // 右栏有 `audit` 一项；既有 7 项顺序未动（顺序判据在下方逐项钉住）。
         expect(DOCK_TAB_IDS).toHaveLength(8);
         expect(isDockTabId("approval")).toBe(false);
     });
 
-    it("knows the delegation tab id (PLAN-0659 T1.4)", () => {
+    it("knows the delegation tab id", () => {
         expect(DOCK_TAB_IDS).toContain("delegation");
         expect(isDockTabId("delegation")).toBe(true);
         expect(new Set(DOCK_TAB_IDS).size).toBe(DOCK_TAB_IDS.length);
@@ -359,7 +359,7 @@ describe("task-6：静态 context 页签退役", () => {
         expect(defaultWorkspaceLayout().dockTabs).toEqual([]);
     });
 
-    it("task-2183：audit 只追加在既有 7 项之后，不重排", () => {
+    it("audit 只追加在既有 7 项之后，不重排", () => {
         expect(DOCK_TAB_IDS).toEqual([
             "files",
             "code",
@@ -376,7 +376,7 @@ describe("task-6：静态 context 页签退役", () => {
     });
 });
 
-describe("D-1828 mobileDrawerWidth（移动抽屉开态宽度守卫）", () => {
+describe("mobileDrawerWidth（移动抽屉开态宽度守卫）", () => {
     it("keeps the stored width when the viewport comfortably fits it", () => {
         // 390px 手机：min(280, 374) = 280 —— 既有主路径不动。
         expect(mobileDrawerWidth(280, 390)).toBe(280);
@@ -422,12 +422,12 @@ describe("D-1828 mobileDrawerWidth（移动抽屉开态宽度守卫）", () => {
 });
 
 /**
- * D-1829（条目 58B）：主列破 640 的一次性提示标记。
+ * 主列破 640 的一次性提示标记。
  *
  * <p>「不是每次」的判据落在这里：标记落 `xihe-main-floor-hint-shown`，`clearLayoutStorage`
  * （登出/切账号）必须把它一起清掉 —— 否则下一个账号继承「已提示」状态，永远看不到这条说明。</p>
  */
-describe("task-138: dynamic pane tab ids", () => {
+describe("dynamic pane tab ids", () => {
     const pane = (container: "main" | "right", view: string, sid?: string): string =>
         "pane:" + container + ":" + view + (sid === undefined ? "" : ":" + sid);
 

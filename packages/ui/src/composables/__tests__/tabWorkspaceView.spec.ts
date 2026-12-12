@@ -37,7 +37,7 @@ class MemoryStorage implements Storage {
     }
 }
 
-describe("task-1868 · tab-private workbench view", () => {
+describe("tab-private workbench view", () => {
     it("keys the store by user and workspace", () => {
         expect(tabWorkspaceViewKey("user-1", "workspace-1")).toBe(
             `${TAB_WORKSPACE_VIEW_PREFIX}user-1:workspace-1`,

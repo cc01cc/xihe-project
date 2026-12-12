@@ -9,7 +9,7 @@ import {
 } from "../lib/colorScheme";
 
 /**
- * 5 个 base color 方案的响应式视图（task-48 M2）。
+ * 5 个 base color 方案的响应式视图。
  *
  * 单一数据源仍是 `lib/colorScheme.ts`（持久化键 `xihe-color-scheme` + `<html data-xh-color>`）；
  * 这里只是让组件能读当前值、改值时同时落库 + 改属性。用**模块级单例**而不是每个组件各自读

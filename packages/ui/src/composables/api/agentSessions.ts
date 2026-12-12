@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 agentSessions 段（逐字节搬运）。 */
+/* Agent session API re-exported by composables/api.ts. */
 import { request } from "./_core";
 import { asRecord, isEnumValue } from "./_normalize";
 

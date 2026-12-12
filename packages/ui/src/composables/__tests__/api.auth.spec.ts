@@ -83,7 +83,7 @@ describe("api.login", () => {
         registerForceLogout(() => undefined);
     });
 
-    it("recovers a 409 WORKSPACE_CONTEXT_REQUIRED in the picker instead of logging out (BL-181)", async () => {
+    it("recovers a 409 WORKSPACE_CONTEXT_REQUIRED in the picker instead of logging out ", async () => {
         localStorage.setItem("xihe-token", "existing-token");
         const logoutSpy = vi.fn<() => void>();
         const pickerSpy = vi.fn<() => void>();
@@ -130,7 +130,7 @@ describe("api.login", () => {
         localStorage.setItem("xihe-user", "{}");
         // @ts-expect-error jsdom allows location.href assignment
         delete window.location;
-        // PLAN-0772 M2：凭据页已搬到资源区（层在 ?layer=），替身路径跟着换；
+        // 凭据页在资源区（层由 ?layer= 选择），替身路径与线上路径一致；
         // 断言本体与路径无关（step-up 401 不跳转 + token 保留）。
         // @ts-expect-error redefine for test
         window.location = {
@@ -158,7 +158,7 @@ describe("api.login", () => {
     });
 });
 
-describe("silent refresh on 401 (PLAN-0546)", () => {
+describe("silent refresh on 401", () => {
     function mockJson(status: number, body: unknown): Response {
         return {
             ok: status >= 200 && status < 300,
@@ -337,7 +337,7 @@ describe("api.register", () => {
     });
 });
 
-describe("BL-422: one 401 end state, whichever channel noticed it", () => {
+describe("one 401 end state, whichever channel noticed it", () => {
     beforeEach(() => {
         // @ts-expect-error jsdom allows location.href assignment
         delete window.location;
@@ -346,12 +346,12 @@ describe("BL-422: one 401 end state, whichever channel noticed it", () => {
     });
 
     /**
-     * BL-422: the SSE entry point used to carry its own copy of the logout. That copy cleared
+     * The SSE entry point must not own a second copy of the logout: that copy clears
      * three localStorage keys and hard-navigated, so a token that expired *during a stream* reached
      * a different end state than one that expired on a normal request: the in-memory auth refs
      * stayed, the permission projection stayed, `clearAnonSessionId`/`clearSessionCaches` were
-     * skipped, other tabs were never told, and the `redirect` the SPA route adds was lost. This
-     * pins that both entries now land on the same delegated implementation.
+     * skipped, other tabs never told, and the `redirect` the SPA route adds lost. This
+     * pins that both entries land on the same delegated implementation.
      */
     it("the SSE entry delegates instead of clearing state on its own", () => {
         const logoutSpy = vi.fn<() => void>();
@@ -373,7 +373,7 @@ describe("BL-422: one 401 end state, whichever channel noticed it", () => {
     });
 
     /**
-     * BL-422: the race the audit asked for. One dead token can make the HTTP layer and an SSE
+     * The race this pins: one dead token can make the HTTP layer and an SSE
      * stream report 401 in the same tick. The guarantee is not "log out exactly once" (clearing
      * state and routing to /login are naturally idempotent) but "no interleaving leaves a half
      * logged-out client": storage ends empty, the seam ran, and neither path hard-navigated.
@@ -403,12 +403,12 @@ describe("BL-422: one 401 end state, whichever channel noticed it", () => {
 });
 
 /**
- * task-427 P1（A 反馈）：单飞刷新（PLAN-0546）已经在了，但**并发请求仍会各自先吃一个 401**
+ * 单飞刷新已就位，但**并发请求仍会各自先吃一个 401**
  * —— 它们带着过期 token 出门，回来才去刷新。用户看到一串瞬时错误态 + 控制台噪声。
  * 修法：出门前看 access token 的 `exp`，快过期就**先等单飞刷新**再发（预刷新）。
- * 判据不是「刷新只调一次」（旧实现也满足），而是「**没有任何业务请求带着过期 token 发出**」。
+ * 判据是「**没有任何业务请求带着过期 token 发出**」。
  */
-describe("proactive refresh before expiry (task-427)", () => {
+describe("proactive refresh before expiry", () => {
     function b64url(value: unknown): string {
         return btoa(JSON.stringify(value))
             .replace(/\+/g, "-")
@@ -462,4 +462,4 @@ describe("proactive refresh before expiry (task-427)", () => {
     });
 });
 
-// ── task-125 (c′)：重放是**传输层事实**（HTTP 状态），不在 body 里 ────────────────
+// ── 重放是**传输层事实**（HTTP 状态），不在 body 里 ────────────────

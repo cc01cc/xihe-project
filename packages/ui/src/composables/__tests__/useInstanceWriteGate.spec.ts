@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useInstanceWriteGate } from "../useInstanceWriteGate";
 
 /**
- * task-420（D-1254）：实例写门**三态**（外加 allowed）的判据。
+ * 实例写门**三态**（外加 allowed）的判据。
  *
- * <p>缺陷复现口径与真栈探针一致（`internal/A03-xihe/evidence/2026-11-14-instance-flow-audit/`
+ * <p>缺陷复现口径与真栈探针一致（探针读数见运维记录，
  * 图 16-19）：投影 `GET /me/permissions` 延迟 ⇒ 加载中；abort ⇒ 读取失败。
  * 二态实现把两者都判成「缺原子」，本组用例钉住「未判定 ≠ 拒绝」。</p>
  *

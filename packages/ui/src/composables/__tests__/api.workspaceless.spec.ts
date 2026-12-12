@@ -8,7 +8,7 @@ import {
 import { logger } from "../../lib/logger";
 
 /**
- * task-373 / `D-1236` 甲案的**线上形状**判据（不是实现细节）：
+ * **线上形状**判据（不是实现细节）：
  * ① 不带 scope 的 `GET /sessions` 逐字节不变（URL 无 scope、tab 工作区头照旧注入）；
  * ② `scope=workspaceless` 必须**不带工作区上下文** —— CP 的读门按 workspace 相等过滤，
  *    带着 tab 工作区头读独立会话必 404（`SessionReadAccess#resolve`）；
@@ -46,7 +46,7 @@ afterEach(() => {
     fetchSpy.mockRestore();
 });
 
-describe("api.getWorkspacelessSessions (task-373)", () => {
+describe("api.getWorkspacelessSessions", () => {
     it("asks for scope=workspaceless and sends a blank workspace header even with a tab workspace", async () => {
         writeTabWorkspace({ id: WORKSPACE_ID, name: "Ws" });
         fetchSpy.mockResolvedValueOnce(okJson({ sessions: [sessionRow(SESSION_ID, null)] }));
@@ -74,7 +74,7 @@ describe("api.getWorkspacelessSessions (task-373)", () => {
         expect((init.headers as Record<string, string>)["X-Workspace-Id"]).toBe(WORKSPACE_ID);
     });
 
-    it("drops a malformed row with a WARN instead of failing the whole standalone list (D4)", async () => {
+    it("drops a malformed row with a WARN instead of failing the whole standalone list", async () => {
         const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
         fetchSpy.mockResolvedValueOnce(
             okJson({ sessions: [{ id: "bad-row" }, sessionRow(SESSION_ID, null)] }),
@@ -88,7 +88,7 @@ describe("api.getWorkspacelessSessions (task-373)", () => {
     });
 });
 
-describe("api.createStandaloneSession (task-373)", () => {
+describe("api.createStandaloneSession", () => {
     it("POSTs /sessions with no workspace input even when the tab holds a workspace", async () => {
         writeTabWorkspace({ id: WORKSPACE_ID });
         fetchSpy.mockResolvedValueOnce({

@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 workspace 段（逐字节搬运）。 */
+/* Workspace API re-exported by composables/api.ts. */
 import type {
     WorkspaceEvent,
     WorkspaceEnvironment,
@@ -35,7 +35,7 @@ export interface ApiWorkspaceMember {
     role: "OWNER" | "EDITOR" | "VIEWER";
     createdAt: string;
 }
-/** task-1562: the CP candidate face returns no role or membership facts. */
+/** The CP candidate face returns no role or membership facts. */
 export type ApiWorkspaceMemberCandidate = components["schemas"]["MemberCandidateView"];
 export type MemberAssignableRole = "EDITOR" | "VIEWER";
 export type WorkspaceMemberPrincipalKind = "HUMAN" | "AGENT";
@@ -127,8 +127,8 @@ export function normalizeWorkspaceEvent(
         source,
         reason: typeof record.reason === "string" ? record.reason : undefined,
         status: typeof record.status === "string" ? record.status : undefined,
-        // PLAN-0639 M2: root attribution rides the event envelope (D39-6); absent on
-        // legacy single-root events, where the primary root is implied.
+        // Root attribution rides the event envelope; absent on
+        // single-root events, where the primary root is implied.
         rootId:
             typeof record.rootId === "string" && record.rootId.length > 0
                 ? record.rootId
@@ -258,10 +258,10 @@ export const workspaceApi = {
         storageMode?: WorkspaceStorageMode;
         hostPath?: string;
         roots?: { path: string; alias?: string | null; access?: "read" | "write" }[];
-        /** task-2088: required for a multi-root request; never inferred from position zero. */
+        /** Required for a multi-root request; never inferred from position zero. */
         defaultRootPath?: string;
         executionMode?: WorkspaceExecutionMode;
-        /** D-1961 D1: windows-host has no isolation; creation states the caller knows it. */
+        /** windows-host has no isolation; creation states the caller knows it. */
         acknowledgeNoIsolation?: boolean;
         idempotencyKey?: string;
     }): Promise<ApiWorkspace> {
@@ -271,11 +271,11 @@ export const workspaceApi = {
         if (input.profile !== undefined) body.profile = input.profile;
         if (input.storageMode !== undefined) body.storageMode = input.storageMode;
         if (input.hostPath !== undefined) body.hostPath = input.hostPath;
-        // PLAN-0639 M1: multi-root creation.  Mutually exclusive with hostPath.
+        // Multi-root creation. Mutually exclusive with hostPath.
         if (input.roots !== undefined) body.roots = input.roots;
         if (input.defaultRootPath !== undefined) body.defaultRootPath = input.defaultRootPath;
         if (input.executionMode !== undefined) body.executionMode = input.executionMode;
-        // D-1961 D1: only windows-host carries the acknowledgement. Sending `false` on the other
+        // Only windows-host carries the acknowledgement. Sending `false` on the other
         // modes would look like a general-purpose field CP filters — it is not one: keep it off.
         if (input.executionMode === "windows-host" && input.acknowledgeNoIsolation !== undefined) {
             body.acknowledgeNoIsolation = input.acknowledgeNoIsolation;

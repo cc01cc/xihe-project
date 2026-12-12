@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 _normalize 段（逐字节搬运）。 */
+/* Wire-to-UI normalization re-exported by composables/api.ts. */
 import type {
     ApprovalGuardAdvisor,
     ApprovalHooksSection,
@@ -46,7 +46,7 @@ export function asRecord(value: unknown): JsonRecord | null {
 }
 export function normalizePrincipalHooks(value: unknown): AgentPrincipalHooks | null {
     if (value === null || value === undefined) return null;
-    // Gap I 的旧 CP 投影把 hooks 降级成 `[]`：语义就是“无订阅”，不告警也不渲染。
+    // hooks 投影可能是空数组 `[]`：语义就是“无订阅”，不告警也不渲染。
     if (Array.isArray(value) && value.length === 0) return null;
     const record = asRecord(value);
     if (!record || Array.isArray(record) || !Array.isArray(record.advisors)) {
@@ -214,8 +214,8 @@ export function normalizeApprovalRequest(
         if (hasField(record, key) && record[key] !== null && typeof record[key] !== "string")
             return null;
     }
-    // PLAN-0371: origin is display-only provenance. Unknown values are dropped instead of
-    // rejecting the whole request; an explicit null (pre-V25 legacy row) is preserved so the
+    // origin is display-only provenance. Unknown values are dropped instead of
+    // rejecting the whole request; an explicit null is preserved so the
     // UI can stay quiet without inventing an origin.
     const origin =
         record.origin === null
@@ -310,7 +310,7 @@ export function normalizeWorkspace(value: unknown): ApiWorkspace | undefined {
                 : record.defaultWorkingRootId === null
                   ? null
                   : undefined,
-        // task-44：roots 必须同批映射（否则多根在 UI 上恒不可见）。
+        // roots 必须同批映射（否则多根在 UI 上恒不可见）。
         roots: normalizeWorkspaceRoots(record.roots),
         executionMode: isEnumValue(record.executionMode, [
             "docker",
@@ -373,9 +373,9 @@ export function normalizeSession(
         throw new InvalidSessionProjectionError("archived", "expected boolean");
     }
     const workspace = normalizeWorkspace(root?.workspace) ?? normalizeWorkspace(record.workspace);
-    // task-373 / `D-1228`：独立会话的 `workspaceId` 是**显式 null**（CP 视图里键在、值为 null）。
+    // 独立会话的 `workspaceId` 是**显式 null**（CP 视图里键在、值为 null）。
     // 缺键或类型不对仍然 fail-closed —— 「没有工作区」与「投影坏了」是两件事，不能互相冒充。
-    // 此前这里硬要求非空字符串 ⇒ 独立会话在**所有**读面上都被判坏行（列表丢弃、详情抛错），
+    // 硬要求非空字符串会让独立会话在**所有**读面上被判坏行（列表丢弃、详情抛错），
     // 于是「无工作区会话能在界面上被找到」在投影层就不可能成立。
     const workspaceless = "workspaceId" in record && record.workspaceId === null;
     const workspaceId =
@@ -396,22 +396,22 @@ export function normalizeSession(
         workspaceId: workspaceId ?? null,
         agentPrincipalId:
             typeof record.agentPrincipalId === "string" ? record.agentPrincipalId : null,
-        // task-2197: the Session owner is sessions.user_id, projected for owner-only settings.
+        // The Session owner is sessions.user_id, projected for owner-only settings.
         ownerUserId: typeof record.ownerUserId === "string" ? record.ownerUserId : null,
         isolation:
             record.isolation === "scoped" || record.isolation === "workspace"
                 ? record.isolation
                 : undefined,
-        // PLAN-0655 T1.5 / PLAN-0659 T1.4：委派 lineage 必须在 list 投影里透传。
+        // 委派 lineage 必须在 list 投影里透传。
         // OpenAPI 的 Session 契约（`required: [kind, spawnedFromSessionId, spawnedFromRunId,
-        // spawnedAt]`）与 `stores/session.ts#toSession` 都消费这三个字段；此前 normalize 把
-        // 它们丢了 ⇒ 会话树的父子嵌套与「委派」徽标在真实链路上永远看不到（单测直接塞
+        // spawnedAt]`）与 `stores/session.ts#toSession` 都消费这三个字段；normalize 丢了
+        // 它们 ⇒ 会话树的父子嵌套与「委派」徽标在真实链路上永远看不到（单测直接塞
         // store 状态，故一直没暴露）。这是投影层缺陷，不是夹具问题。
         // Contract/CP wire uses lowercase `spawn` / `fork` (Session.KIND_* and the OpenAPI
         // SessionSummary enum), while every UI consumer (session tree, badge, DAG) keys on the
         // canonical uppercase form. Normalize here so a real list response actually nests children.
-        // M3 real stack 2026-11-05: before this, GET /sessions emitted `spawn` and the tree/badge
-        // silently treated the child as a root session.
+        // Real stack 2026-11-05: GET /sessions emits `spawn`; normalize it or the tree/badge
+        // silently treats the child as a root session.
         kind: typeof record.kind === "string" ? record.kind.toUpperCase() : null,
         spawnedFromSessionId:
             typeof record.spawnedFromSessionId === "string" ? record.spawnedFromSessionId : null,

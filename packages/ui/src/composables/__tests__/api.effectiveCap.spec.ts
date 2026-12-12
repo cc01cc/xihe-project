@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 
 /**
- * task-469（417 P1-6）：live 生效权限客户端的 **fail-closed 解析**判据。
+ * live 生效权限客户端的 **fail-closed 解析**判据。
  *
  * <p>为什么单独立一份：面板 spec 把 `api` 整个 mock 掉了，**测不到解析层**；而「畸形响应怎么办」
  * 正是本面最容易出空断言的地方 —— 若解析静默补默认值或回落到 `permissionsSnapshot`，界面上
- * 「读了 live」与「显示快照」就分不开（D-1281）。这里用 fetch 替身打**真实客户端代码**。</p>
+ * 「读了 live」与「显示快照」就分不开。这里用 fetch 替身打**真实客户端代码**。</p>
  */
 const WS = "66666666-6666-4666-8666-666666666666";
 const PID = "77777777-7777-4777-8777-777777777777";
@@ -48,7 +48,7 @@ function stubFetch(body: unknown, status = 200) {
 }
 
 beforeEach(() => {
-    // 没有 refresh token ⇒ 不触发 task-427 的预刷新分支，请求直接出门。
+    // 没有 refresh token ⇒ 不触发预刷新分支，请求直接出门。
     localStorage.clear();
 });
 
@@ -56,7 +56,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("api.getWorkspaceAgentEffectiveCap（task-469 fail-closed）", () => {
+describe("api.getWorkspaceAgentEffectiveCap fail-closed", () => {
     it("合法视图逐字段投影，URL 按 workspace + principal 寻址", async () => {
         const fetchMock = stubFetch(VIEW);
         const view = await api.getWorkspaceAgentEffectiveCap(WS, PID);
@@ -72,7 +72,7 @@ describe("api.getWorkspaceAgentEffectiveCap（task-469 fail-closed）", () => {
         expect(view.effectiveCap).toEqual([{ actionClass: "tool_execute" }]);
     });
 
-    // Lead m02700 裁定 D：整字段缺失 = 旧 CP 滚动部署窗口 ⇒ 容忍为空 map（渲染层全标未知），
+    // 整字段缺失 ⇒ 容忍为空 map（渲染层全标未知）——响应可能缺该字段，
     // 形状错则必须抛错——**不许静默当 `{}`**。
     it("grantSources 整字段缺失 ⇒ 容忍为空 map，不抛错", async () => {
         stubFetch({

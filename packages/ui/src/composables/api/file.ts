@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 file 段（逐字节搬运）。 */
+/* File API re-exported by composables/api.ts. */
 import { callRuntimeTool } from "./_core";
 
 export const fileApi = {

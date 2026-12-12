@@ -1,11 +1,11 @@
 /**
- * PLAN-0755 M6 —— CM6 验收单测（POC task-182 四条硬验收的生产落地证据）。
+ * CM6 验收单测（四条硬验收的生产落地证据）。
  *
- * - V1 主题：CM6 产物只写 `var(--token)`（断言 cmTheme 的 style-mod 产物含 token，
+ * - 主题：CM6 产物只写 `var(--token)`（断言 cmTheme 的 style-mod 产物含 token，
  *   且不含任何十六进制色值）。
- * - V2 byte 往返：`state.doc.toString()` 编辑序列逐步与期望串 **UTF-8 byte** 相等
+ * - byte 往返：`state.doc.toString()` 编辑序列逐步与期望串 **UTF-8 byte** 相等
  *   （POC 坑：`Text.length` 是 UTF-16 码元，与 `Buffer.byteLength` 不等）。
- * - V4 成本：`state.update` 单字符插入耗时 ≤ 现状流式全量重高亮基线（1.86 ms，
+ * - 成本：`state.update` 单字符插入耗时 ≤ 现状流式全量重高亮基线（1.86 ms，
  *   POC 实测；此处只断言不劣于基线的 10×，避免机器抖动误伤）。
  */
 import { describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ const SAMPLE = [
     "- 列表项 B",
 ].join("\n");
 
-describe("PLAN-0755 CM6 验收（V1 主题）", () => {
+describe("CM6 验收（主题）", () => {
     it("主题产物只写 var(--token)，不含十六进制色值", () => {
         // CM6 的 `EditorView.theme` 返回 Extension 数组（内部 style-mod 编码）。
         // 递归收集所有字符串/对象节点，拼成可断言的序列化文本。
@@ -50,7 +50,7 @@ describe("PLAN-0755 CM6 验收（V1 主题）", () => {
     });
 });
 
-describe("PLAN-0755 CM6 验收（V2 byte 往返）", () => {
+describe("CM6 验收（byte 往返）", () => {
     /** 用 UTF-8 byte 口径比较（POC 坑：UTF-16 length ≠ UTF-8 byteLength）。 */
     function expectByteEqual(actual: string, expected: string) {
         const a = Buffer.from(actual, "utf8");
@@ -108,7 +108,7 @@ describe("PLAN-0755 CM6 验收（V2 byte 往返）", () => {
     });
 });
 
-describe("PLAN-0755 CM6 验收（V4 成本）", () => {
+describe("CM6 验收（成本）", () => {
     it("state.update 单字符插入 ≤ 现状基线的 10×（1.86ms → 18.6ms 上限）", () => {
         const doc = SAMPLE.repeat(50); // 大文档
         let state = EditorState.create({ doc, extensions: [markdown(), ...cmExtensions] });

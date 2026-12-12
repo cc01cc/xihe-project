@@ -2,7 +2,7 @@ import { computed, readonly, ref, type Ref } from "vue";
 import { NAMED_CODE_THEME_IDS, type NamedCodeThemeId } from "./codeThemes";
 
 /**
- * task-1448：代码配色偏好（跟随主题 + 多个命名主题）。
+ * 代码配色偏好（跟随主题 + 多个命名主题）。
  *
  * <p>存储是**客户端偏好**，与 `theme`（明暗）和 `color-scheme`（5 套 base color）正交；
  * 沿用 `xihe-*` 前缀的裸字符串键（与 `xihe-theme` 同族），不写 CP 配置。CodeMirror 的
@@ -113,7 +113,7 @@ export function isCodeFontPreference(value: unknown): value is CodeFontPreferenc
 }
 
 /**
- * task-1448：旧三档一次性映射（不留双分支）。`light` / `dark` 分别落到 GitHub 浅/深，
+ * 三档存量值的一次性映射（不留双分支）。`light` / `dark` 分别落到 GitHub 浅/深，
  * 读到时立刻写回新值 ⇒ cmTheme 永远只认新集合。
  */
 const LEGACY_CODE_THEME_MAP: Record<string, CodeThemePreference> = {

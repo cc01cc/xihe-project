@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 agentWorkspace 段（逐字节搬运）。 */
+/* Agent workspace API re-exported by composables/api.ts. */
 import { logger } from "../../lib/logger";
 import { request } from "./_core";
 import { normalizePrincipalHooks, asRecord, catalogLocale, isEnumValue } from "./_normalize";
@@ -17,7 +17,7 @@ export interface WorkspaceAgentBinding {
     /** 工作区绑定的工作区角色；角色绑定的 scope 与主体无关。 */
     permissionsSnapshot: Array<{ actionClass: string; resource?: string }>;
     /**
-     * D-1109：这份冻结上限的来源 —— `explicit` = 调用方显式传了数组（`[]` 表示零权限）；
+     * 这份冻结上限的来源 —— `explicit` = 调用方显式传了数组（`[]` 表示零权限）；
      * `baseline` = 调用方省略字段、由角色基线派生；`null`/缺省 = 该行没有 cap 绑定。
      */
     capSource?: "baseline" | "explicit" | null;
@@ -26,7 +26,7 @@ export interface WorkspaceAgentBinding {
     /** 主体被禁用后不能用于新会话。 */
     disabled: boolean;
     /**
-     * task-1669：该主体是当前调用者在当前工作区解析出的默认智能体。
+     * 该主体是当前调用者在当前工作区解析出的默认智能体。
      * CP 以 `agent-config.defaultAgentPrincipalId` 的有效层级链计算并随 `GET /agents` 透出；
      * 读面唯一来源是这份列表 —— UI 不缓存、不做乐观默认。
      */
@@ -35,7 +35,7 @@ export interface WorkspaceAgentBinding {
     defaultModelName?: string | null;
     /** `null`/缺省 = 不限制可用模型集。 */
     allowedModels?: AgentModelRef[] | null;
-    /** PLAN-0625 M3（V96）：hook 订阅；`null`/缺省 = 无订阅（不渲染订阅行）。 */
+    /** hook 订阅；`null`/缺省 = 无订阅（不渲染订阅行）。 */
     hooks?: AgentPrincipalHooks | null;
     /**
      * 主体 `contextPolicy`（CP `AgentPrincipalView`）。UI 只为「启用记忆」开关读写它的
@@ -68,11 +68,11 @@ export interface WorkspaceAgentEffectiveCap {
     effectiveCap: WorkspaceAgentPermission[];
     capSource: { binding: "binding-snapshot" | "role-binding" };
     /**
-     * task-91（Q-112 档 B）：`grantSources` = `grantId → source`（词表 SSOT = `docs/api/openapi.yaml`
+     * `grantSources` = `grantId → source`（词表 SSOT = `docs/api/openapi.yaml`
      * 的 `EffectiveCapView.provenance.grantSources.additionalProperties.enum`，CP 真身
      * `.../cp/policy/GrantSources.java`）。**键集 == 两个数组的并集**，空集为 `{}`。
      *
-     * <p>两种容错口径（都不许静默丢）：**整字段缺失** = 旧 CP 滚动部署窗口 ⇒ 解析为 `{}`（全渲染「来源未知」）；
+     * <p>两种容错口径（都不许静默丢）：**整字段缺失** ⇒ 解析为 `{}`（全渲染「来源未知」）；
      * **形状错**（非对象 / 值非 string）⇒ 抛 malformed，不退化成 `{}`。</p>
      */
     provenance: {
@@ -87,7 +87,7 @@ export interface WorkspaceAgentCapResponse {
     principalId: string;
     workspaceId: string;
     permissions: WorkspaceAgentPermission[];
-    /** D-1109：本次写入的来源（`baseline` = 省略字段继承角色基线；`explicit` = 显式数组）。 */
+    /** 本次写入的来源（`baseline` = 省略字段继承角色基线；`explicit` = 显式数组）。 */
     capSource?: "baseline" | "explicit";
 }
 
@@ -96,13 +96,13 @@ export const agentWorkspaceApi = {
         const raw = await request<{ agents: Array<Record<string, unknown>> }>(
             `/workspaces/${encodeURIComponent(workspaceId)}/agents`,
         );
-        // hooks 经 fail-closed 解析（V96：null=无订阅；畸形=视为无订阅 + warn）。
-        //
+        // hooks 经 fail-closed 解析（null=无订阅；畸形=视为无订阅 + warn）。
+
         // `permissionsSnapshot` 在 `WorkspaceAgentView` 里是 required，但**单行**畸形不能让
         // 整张列表失去更新：面板的能力列表读 `.length`，一旦是 undefined，渲染函数抛错 ⇒ Vue
         // 放弃本次更新，DOM 停在上一个「正在加载智能体…」帧，加载结束也永远看不出来。这里把
         // 缺字段降级为「没有冻结上限」并留 warn，让加载终态与失败原因都能被用户看到。
-        //
+
         // `origin` 不是可猜字段：`USER` / `SYSTEM_PRESET` 是 CP 的唯一来源判别。缺字段或未知值
         // 必须丢行，不能默认成 `USER`，否则系统预置会被错误当成普通成员。
         return raw.agents.flatMap((agent) => {
@@ -120,7 +120,7 @@ export const agentWorkspaceApi = {
                     permissionsSnapshot: Array.isArray(snapshot)
                         ? (snapshot as WorkspaceAgentBinding["permissionsSnapshot"])
                         : [],
-                    // task-116：默认标记只认 wire 上的布尔（缺字段/畸形一律 false，不猜）。
+                    // 默认标记只认 wire 上的布尔（缺字段/畸形一律 false，不猜）。
                     isDefault: agent.isDefault === true,
                     hooks: normalizePrincipalHooks(agent.hooks),
                     // 「启用记忆」开关要读现值并整对象回写，故这里原样保留 CP 的 contextPolicy。
@@ -149,7 +149,7 @@ export const agentWorkspaceApi = {
         }
         return rows.flatMap((row) => {
             const bindingId = typeof row.bindingId === "string" ? row.bindingId : "";
-            // task-843: the wire key is `presetId`; `AgentRoleBinding.roleId` is the UI projection.
+            // The wire key is `presetId`; `AgentRoleBinding.roleId` is the UI projection.
             const roleId = typeof row.presetId === "string" ? row.presetId : "";
             const name =
                 typeof row.roleName === "string"
@@ -164,7 +164,7 @@ export const agentWorkspaceApi = {
                   ? row.atomSummary
                   : [];
             const atoms = rawAtoms.filter((atom): atom is string => typeof atom === "string");
-            // D5(b)：UI 只展示前 3 个 + 总数，不铺全集。
+            // UI 只展示前 3 个 + 总数，不铺全集。
             const atomSummary = atoms.slice(0, 3);
             const atomCount =
                 typeof row.atomCount === "number" && Number.isFinite(row.atomCount)
@@ -267,9 +267,9 @@ export const agentWorkspaceApi = {
                 ? (value as string[])
                 : null;
         /**
-         * task-91：`grantId → source` 的解析。**必须显式处置**——此前重建对象只带两个数组，
+         * `grantId → source` 的解析。**必须显式处置**——重建对象只带两个数组时，
          * CP 发来的 `grantSources` 会被**静默丢弃**（不抛错、不渲染、单测全绿），这是本卡第一优先缺陷。
-         * `undefined` ⇒ `{}`（旧 CP 容忍）；`null`/数组/值非 string ⇒ `null` ⇒ 走 malformed。
+         * `undefined` ⇒ `{}`（容忍缺字段）；`null`/数组/值非 string ⇒ `null` ⇒ 走 malformed。
          */
         const grantSourceMap = (value: unknown): Record<string, string> | null => {
             if (value === undefined) return {};

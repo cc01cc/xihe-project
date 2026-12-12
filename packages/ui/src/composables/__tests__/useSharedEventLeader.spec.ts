@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useSharedEventLeader, type SharedLeaderConnectionContext } from "../useSharedEventLeader";
 
 /**
- * PLAN-0676 T1.2：leader 层的单测。
+ * leader 层的单测。
  *
  * 这里不碰真实浏览器 API：`locks` / `storage` / `BroadcastChannel` / `delay` 全部注入，
  * 时钟用 Vitest 假定时器。目标是把 design §2/§3 的三条硬性质钉死：
@@ -331,7 +331,7 @@ describe("useSharedEventLeader", () => {
     });
 
     it("with Web Locks but no BroadcastChannel it still opens the upstream and warns", async () => {
-        // Lead 在 T2 复审时点名的组合：T1 曾被"无 BC 时预置 degraded-local"短路掉连接，
+        // 无 BC 时的组合：不能靠"预置 degraded-local"短路掉连接，
         // 这条用例把这个组合钉住（有锁 ⇒ 能当选；无通道 ⇒ 只能自己连 + 一条 warn）。
         const storage = new FakeStorage();
         const logger = fakeLogger();

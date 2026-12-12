@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 sessionRunTrace 段（逐字节搬运）。 */
+/* Session run trace API re-exported by composables/api.ts. */
 import type {
     ProviderRequestFingerprintDiffView,
     ProviderRequestFingerprintView,

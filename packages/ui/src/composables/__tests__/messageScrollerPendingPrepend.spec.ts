@@ -1,6 +1,6 @@
-// PLAN-0760 / R4 回归：pendingPrepend 标志「消费即清」。
-//
-// 缺陷（评审 R4）：标志只写不清 ⇒ 一次 prepend 之后，后续每次 childList 变化都被判为
+// pendingPrepend 标志「消费即清」。
+// 回归判据：标志不清时本用例红。
+// 缺陷形态：标志只写不清 ⇒ 一次 prepend 之后，后续每次 childList 变化都被判为
 // prepend ⇒ 走 restorePrependedAnchor() ⇒ 新消息到达时的贴底跟随被截断。
 // 关键：**走真实 controller**，不手工复位 —— 手工赋值等于把缺陷本身当断言。
 import { describe, expect, it } from "vitest";
@@ -39,8 +39,8 @@ function mountScrollerDom(messageCount: number) {
     return { content, spacer, prepend, append };
 }
 
-describe("pendingPrepend 消费即清（PLAN-0760 R4，走真实 controller）", () => {
-    it("prepend 之后的新消息（append）不再走 prepend 分支（R4 消费即清）", () => {
+describe("pendingPrepend 消费即清（走真实 controller）", () => {
+    it("prepend 之后的新消息（append）不再走 prepend 分支", () => {
         const { content, spacer, prepend, append } = mountScrollerDom(5);
         try {
             const controller = useMessageScrollerController({ autoScroll: true });
@@ -66,7 +66,7 @@ describe("pendingPrepend 消费即清（PLAN-0760 R4，走真实 controller）",
 
             // ② 新消息到达 = **append**（末尾插入）。旧首行仍在 items 里
             //    ⇒ previousFirstItemIndex > 0，不会误命中 prepend —— 这条路径
-            //    在 R4 未修时同样安全，用它确认「消费即清」没有破坏正常 append。
+            //    在标志不清时同样安全，用它确认「消费即清」没有破坏正常 append。
             append("new", 1);
             controller.context.handleContentChange();
             expect(controller.context.getPendingPrepend(), "append 后标志仍必须为 false").toBe(
@@ -77,9 +77,9 @@ describe("pendingPrepend 消费即清（PLAN-0760 R4，走真实 controller）",
         }
     });
 
-    it("R4 判据：未声明时窗口换页（prepend 语义）不得被误判为 prepend", () => {
+    it("未声明时窗口换页（prepend 语义）不得被误判为 prepend", () => {
         // 反向用例：确认标志是**唯一**判据 —— 旧首行被卸载（prevIdx=-1）时，
-        // 若标志已清则不得走 prepend 分支（这正是 R4 未修时会出的错）。
+        // 若标志已清则不得走 prepend 分支（标志不清时这里会误判）。
         const { content, spacer } = mountScrollerDom(5);
         try {
             const controller = useMessageScrollerController({ autoScroll: true });

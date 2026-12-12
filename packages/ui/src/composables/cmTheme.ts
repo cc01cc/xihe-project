@@ -1,13 +1,13 @@
 /**
- * PLAN-0755 M6 —— CodeMirror 6 主题层（POC task-182 验收① 的生产落地）。
+ * CodeMirror 6 主题层。
  *
- * 契约（硬验收 V1）：CM6 的所有样式**只写 `var(--token)`**，不出现任何十六进制色值
- * ⇒ 编辑器跟随 A03 的 `data-xh-color` 换色机制（`styles/main.css` :root / .dark /
+ * 契约：CM6 的所有样式**只写 `var(--token)`**，不出现任何十六进制色值
+ * ⇒ 编辑器跟随 `data-xh-color` 换色机制（`styles/main.css` :root / .dark /
  * `html[data-xh-color="c1|c3"]`）零 JS 监听。POC 实测三方案 `--primary` 逐值一致。
  *
- * 与 POC 的差异：POC 用 `@lezer/highlight` 的 `tags`；生产走 CM6 官方
- * `@codemirror/language` 的 `HighlightStyle` + `syntaxHighlighting`（同 API，
- * POC harness/src/theme.ts 已验证 `var(--token)` 产物）。
+ * 实现走 CM6 官方 `@codemirror/language` 的 `HighlightStyle` + `syntaxHighlighting`，
+ * 高亮规则直接引用 `var(--token)`，不引入十六进制色值；
+ * 主题随 `data-xh-color` 切换。
  */
 import { EditorView } from "@codemirror/view";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -68,13 +68,13 @@ export const cmHighlight = HighlightStyle.define([
     { tag: t.processingInstruction, color: "var(--muted-foreground)" },
     { tag: t.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
     { tag: t.keyword, color: "var(--primary)" },
-    // task-1433：撤销 `--chart-*` 图表色阶 —— 图表色是给数据可视化用的高饱和色，
+    // 不用 `--chart-*` 图表色阶 —— 图表色是给数据可视化用的高饱和色，
     // 放进代码编辑器会与产品灰阶界面割裂。代码高亮只保留语义 token（见 jsonFieldHighlight）。
     { tag: t.string, color: "var(--primary)" },
     { tag: t.quote, color: "var(--muted-foreground)" },
 ]);
 
-/** 供 jsdom 断言：这些选择器/属性必须出现在注入的 CSS 里（POC theme.dom.test 同款口径）。 */
+/** 供 jsdom 断言：这些选择器/属性必须出现在注入的 CSS 里。 */
 export const CM_THEME_CONTRACT: Array<[string, string]> = [
     ["cm-editor", "var(--background)"],
     ["cm-editor", "var(--foreground)"],
@@ -86,9 +86,9 @@ export const CM_THEME_CONTRACT: Array<[string, string]> = [
 export const cmExtensions = [cmTheme, cmFocus, syntaxHighlighting(cmHighlight)];
 
 /**
- * task-1433：按用户偏好返回编辑器主题扩展。
+ * 按用户偏好返回编辑器主题扩展。
  *
- * <p>`follow` 沿用 A03 的 `--token` 主题；命名主题走 `@uiw/codemirror-themes-all`
+ * <p>`follow` 沿用 `--token` 主题；命名主题走 `@uiw/codemirror-themes-all`
  * 的选择表（`codeThemes.ts`），焦点环仍用本仓 `cmFocus`。单测与既有契约仍消费静态的
  * `cmExtensions`；编辑器宿主走本函数。</p>
  */

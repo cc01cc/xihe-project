@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 sessionParticipant 段（逐字节搬运）。 */
+/* Session participant API re-exported by composables/api.ts. */
 import type {
     ParticipantReadCursor,
     ParticipantPermissionAtom,

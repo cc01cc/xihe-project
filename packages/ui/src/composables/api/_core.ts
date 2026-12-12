@@ -1,4 +1,4 @@
-/* task-1032：自 composables/api.ts 拆出的 _core 段（逐字节搬运）。 */
+/* Core request plumbing re-exported by composables/api.ts. */
 import { clearTabWorkspace, readActiveWorkspaceId } from "../../lib/workspaceContext";
 import { i18n } from "../../i18n";
 import { normalizeLocale } from "../../i18n/locale";
@@ -45,7 +45,7 @@ export function apiAuthHeaders(
     else Object.assign(result, headers ?? {});
     const token = localStorage.getItem("xihe-token");
     if (token) result.Authorization = `Bearer ${token}`;
-    // PLAN-0559: every workspace-scoped request carries the tab workspace. An
+    // Every workspace-scoped request carries the tab workspace. An
     // explicit caller header wins (case-insensitive) over this default.
     const hasWorkspaceHeader = Object.keys(result).some(
         (key) => key.toLowerCase() === "x-workspace-id",
@@ -73,7 +73,7 @@ export async function apiErrorFromResponse(res: Response): Promise<never> {
         retryAfterHeader && /^[0-9]+$/.test(retryAfterHeader)
             ? Number(retryAfterHeader)
             : undefined;
-    // PLAN-0622 D14：`retryAfterSeconds` / `resourceKind` 是 429 契约字段，必须穿过 ApiError
+    // `retryAfterSeconds` / `resourceKind` 是 429 契约字段，必须穿过 ApiError
     // 才能到 UI（否则 MessageItem 只能兜底成「资源」，用户不知道是连接不够还是模型不够）。
     // body 优先（header 只有秒数、没有 kind），header 只作为秒数的回退。
     const retryAfterSeconds = problem.retryAfterSeconds ?? retryAfterHeaderSeconds;
@@ -209,10 +209,10 @@ export async function checkedFetch(path: string, options?: XiheRequestInit): Pro
             path === "/auth/bootstrap-status" ||
             path === "/bootstrap/first-run-account" ||
             path === "/bootstrap/first-run-account/rewrite",
-        // PLAN-0498 T3.1: a wrong reveal step-up password is a 401 domain outcome,
+        // A wrong reveal step-up password is a 401 domain outcome,
         // not session expiry — it must stay inline in the reveal dialog.
         isStepUpEndpoint = /^\/credentials\/[^/]+\/reveal$/.test(path);
-    // task-427：预刷新。失败不在这里登出 —— 让下面的 401 路径按既有语义处理，
+    // 预刷新。失败不在这里登出 —— 让下面的 401 路径按既有语义处理，
     // 免得把「刷新暂时失败」升级成「会话已死」。
     if (
         !isAuthEndpoint &&
@@ -228,7 +228,7 @@ export async function checkedFetch(path: string, options?: XiheRequestInit): Pro
         headers: apiAuthHeaders(options?.headers, includeContentType, includeTabWorkspace),
     });
     if (res.status === 401 && !isAuthEndpoint && !isStepUpEndpoint) {
-        // PLAN-0546: silent refresh with single-flight, then one replay. Logout only when
+        // Silent refresh with single-flight, then one replay. Logout only when
         // the refresh itself fails or the replayed request is still 401 (no second refresh).
         const refreshed = await ensureRefreshed();
         if (refreshed) {
@@ -261,7 +261,7 @@ export async function checkedFetch(path: string, options?: XiheRequestInit): Pro
         !options?.suppressWorkspaceContextRecovery &&
         (await readProblemCode(res)) === "WORKSPACE_CONTEXT_REQUIRED"
     ) {
-        // BL-181: recoverable — hand off to the picker; never the 401 logout path.
+        // Recoverable — hand off to the picker; never the 401 logout path.
         workspaceContextRequiredImpl?.();
     }
     if (!res.ok) return apiErrorFromResponse(res);
