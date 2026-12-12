@@ -1,4 +1,4 @@
-"""CP-owned multi-notebook Scratchpad tools (task-2205).
+"""CP-owned multi-notebook Scratchpad tools.
 
 The Agent never chooses an owner or container id: CP derives the effective data subject from the
 verified run. Every notebook-scoped verb names a notebookId obtained from overview/create.

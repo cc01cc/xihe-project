@@ -1,10 +1,10 @@
-"""task-40 §3 batch 2 (D-1884 / D-1885): agent-initiated dispatch by DISPLAY NAME.
+"""Agent-initiated dispatch by DISPLAY NAME.
 
 Two tools, deliberately separate:
 
 * ``list_session_participants`` reads the roster from CP. The model may only name somebody it has
   actually READ — a roster snapshot pasted into the prompt would move name resolution out of CP and
-  rot the day the model or the copy changes (Lead 2026-11-19: 名字来源必须是它自己读到的).
+  rot the day the model or the copy changes (the model must read the name itself).
 * ``dispatch_agent_task`` is TO: the named participant starts its own run and answers.
 
 CC (notify-only, "just telling somebody") is deliberately NOT a field of the dispatch tool. One tool
@@ -16,7 +16,7 @@ display name happens in CP (the same roster ``MentionParser`` resolves against),
 name comes back as
 ``reason=mention_unresolved`` — the parser's existing vocabulary, never a new code invented here.
 
-Gray-release seam, copied from the team-task board (task-188 MVP⑤): the client is injected as
+Gray-release seam shared with the team-task board: the client is injected as
 ``context.metadata[HANDOFF_CLIENT_KEY]``. Absent (CP not configured, or assembly failed) ⇒ both tools
 answer ``HANDOFF_CLIENT_UNAVAILABLE``, which is exactly the pre-batch behavior.
 """

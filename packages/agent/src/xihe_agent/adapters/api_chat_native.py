@@ -1,7 +1,7 @@
-"""Support module split out of `api_chat_model.py` (task-1335).
+"""Native wire helpers for `api_chat_model.py`: tools, messages, history, carrier.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`api_chat_model.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations

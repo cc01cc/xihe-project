@@ -1,7 +1,7 @@
-"""Support module split out of `approval_tool.py` (task-1335).
+"""Approval protocol primitives: terminal errors, id/hash validation, envelopes.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`approval_tool.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ class ApprovalProtocolError(ApprovalTerminalError):
     """Terminal: the CP gate approval signal violated the frozen contract.
 
     Fail-closed companion for malformed/mismatched 409 APPROVAL_REQUIRED
-    extensions (PLAN-0328 T1.9): no waiter may be registered from them and the
+    extensions: no waiter may be registered from them and the
     call must not be retried.
     """
 
@@ -59,7 +59,7 @@ class ApprovalRetryFailedError(ApprovalTerminalError):
     """Terminal: the single post-grant retry did not succeed (fail closed).
 
     A second 409/403 or any other retry-side MCP failure ends the approval flow
-    for this call; the Agent never retries a third time.
+    applies to this call; the Agent never retries a third time.
     """
 
     code = "APPROVAL_FAILED"
@@ -103,7 +103,7 @@ REQUEST_APPROVAL_CHECKPOINT_SAFE_SCHEMA = CheckpointSafeToolSchema(
                 "enum": ["approved", "rejected", "expired", "error"],
             },
             # Rejection feedback is capped at APPROVAL_FEEDBACK_LIMIT (512) before
-            # it reaches the coordinator; 2048 is the draft baseline with headroom.
+            # it reaches the coordinator; 2048 leaves headroom for the extra text.
             # Only meaningful for status=rejected; "" otherwise.
             "feedback": {"type": "string", "maxLength": 2048},
         },
@@ -152,14 +152,14 @@ _SECRET_PATTERNS = (
 def redact_approval_details(details: str | None) -> tuple[str, str]:
     """Redact approval details to a bounded preview plus canonical hash.
 
-    PLAN-271 P0: full MCP arguments must never enter the approval row, SSE
+    Full MCP arguments must never enter the approval row, SSE
     replay, or ordinary logs. Returns (preview, arguments_hash).
 
-    PLAN-292 M1: the hash is always taken over the canonical form — parse
+    The hash is always taken over the canonical form — parse
     then json.dumps(ensure_ascii=False, sort_keys=True, separators=(",", ":")).
     CP rebuilds the same canonical bytes with Jackson (ORDER_MAP_ENTRIES_BY_KEYS,
     compact) to match the grant by hash, so a >500-char preview truncation can
-    no longer fail an approved call. String inputs must NOT be hashed raw.
+    cannot fail an approved call. String inputs must NOT be hashed raw.
     """
     raw = details or ""
     try:
@@ -189,7 +189,7 @@ def _configured_timeout_seconds() -> float:
 
 
 def is_valid_approval_request_id(request_id: Any) -> TypeGuard[str]:
-    """PLAN-0328 T1.9: the CP gate provides the request id; validate before keying state.
+    """The CP gate provides the request id; validate before keying state.
 
     Returns True only for a `str` matching the id pattern, so callers can rely
     on the narrowed `str` type after the guard.
@@ -280,7 +280,7 @@ class ApprovalCoordinatorResumeMixin:
 
         Returns None for unrecognized states so the caller falls through to a
         fresh request. Terminal outcomes re-raise exactly what the normal wait
-        path raises (PLAN-0381 T3.2 unchanged); the completed tables are primed so
+        path raises; the completed tables are primed so
         a retried decision push resolves idempotently instead of not_found.
         """
         request_id = row["requestId"]
@@ -305,8 +305,8 @@ class ApprovalCoordinatorResumeMixin:
             raise ApprovalExpiredError(f"Approval request expired: {request_id}")
         if state == APPROVAL_RESUME_STATE_PENDING:
             # Reuse the proven CP-gate wait: it registers the waiter under the CP
-            # requestId, never publishes (the durable row already exists — 判据 7
-            # forbids a second request), clamps to the local ceiling and raises
+            # requestId, never publishes (the durable row already exists, so a second
+            # request must not be published), clamps to the local ceiling and raises
             # the same terminal errors on rejection/expiry.
             # L-8 conservative choice: the remaining durable window owns the wait;
             # a missing/malformed expiresAt is a protocol violation, never an

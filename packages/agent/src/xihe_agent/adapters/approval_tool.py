@@ -43,21 +43,20 @@ from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 # Fail-closed ceiling for a pushed approval wait: a bogus far-future expiresAt
 # must not produce an unbounded waiter.
 # ---------------------------------------------------------------------------
-# G3-a checkpoint-safe envelope (task-208 acceptance draft 判据 1/3/7)
+# Checkpoint-safe envelope: a pending wait must survive a resume boundary
 # ---------------------------------------------------------------------------
-#
-# Symmetric to user_question_tool.py. Terminal semantics are UNCHANGED (PLAN-0381
-# T3.2 / decision #23): a rejected or expired approval still raises
+# Symmetric to user_question_tool.py. Terminal semantics:
+# a rejected or expired approval still raises
 # ApprovalRejectedError / ApprovalExpiredError — those paths end the run by design
 # and never produce a ToolMessage, so there is nothing to checkpoint-latch. The
 # envelope is produced for the approved path (and carries the full status enum so a
-# future ruling can envelope the terminal outcomes without a schema change; the
-# enum/fields are the draft baseline, 只减不增).
+# future extension can envelope the terminal outcomes without a schema change; the
+# enum/fields are additive-only).
 
 # Same bound rationale as ask_user: schema bounds must accept every live arg the
 # coordinator handles so validation stays in code and outcomes stay envelopes
 # instead of dispatch-time projection failures. 65536 is the validator ceiling.
-# Agent-side client shape for the CP C4 read-only endpoint (draft §2-C4, approval
+# Agent-side client shape for the CP C4 read-only endpoint (approval
 # symmetric; implemented by the cp lane). Given a runId, return the durable
 # approval row, or None when the run has none:
 #   {"requestId": str, "state": "pending"|"approved"|"rejected"|"expired",
@@ -70,7 +69,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
         self.pending_requests: dict[str, asyncio.Event] = {}
         self.pending_payloads: dict[str, dict[str, Any]] = {}
         self.approval_results: dict[str, bool] = {}
-        # PLAN-0328 M1: rejection feedback travels CP → Agent and is surfaced to the
+        # Rejection feedback travels CP → Agent and is surfaced to the
         # model/terminal error; it is never persisted here beyond the pending window.
         self.approval_feedback: dict[str, str] = {}
         self.completed_payloads: dict[str, dict[str, Any]] = {}
@@ -87,7 +86,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
         tool: str = "request_approval",
     ) -> dict[str, Any]:
         metadata = context.metadata
-        # G3-a resume 认领: on replay after a restart the CP durable approval row
+        # Resume 认领: on replay after a restart the CP durable approval row
         # (keyed by runId, CP C4 read-only endpoint via the registered lookup)
         # settles the outcome BEFORE a new request is generated or published —
         # approved rows are consumed directly, pending rows re-arm the wait keyed
@@ -138,7 +137,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
             self._complete(request_id, payload, "expired", None)
             raise ApprovalExpiredError(f"Approval request expired: {request_id}")
         except asyncio.CancelledError:
-            # PLAN-0323 A-1: task cancellation (BaseException) must not leave
+            # Task cancellation (BaseException) must not leave
             # the request pending, otherwise get_pending() keeps replaying an
             # approval from a cancelled run.
             logger.warning("Approval request cancelled: requestId={}", request_id)
@@ -158,13 +157,13 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
         self.pending_payloads.pop(request_id, None)
         self._complete(request_id, payload, "approved" if approved else "rejected", approved)
         if not approved:
-            # PLAN-0328 M1 (decision #23): rejection may carry user feedback; it travels with
+            # Rejection may carry user feedback; it travels with
             # the terminal error so the model/user sees why the action was refused.
             message = f"Approval request rejected: {request_id}"
             if feedback:
                 message = f"{message}. User feedback: {feedback}"
             raise ApprovalRejectedError(message)
-        # G3-a: the approved result is the request-approval envelope; feedback is
+        # The approved result is the request-approval envelope; feedback is
         # empty on approval (it only travels with a rejection, which is terminal).
         return _approval_envelope_result(request_id=request_id, status="approved")
 
@@ -181,7 +180,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
     ) -> bool:
         """Wait for a CP-gate approval decision pushed through the respond route.
 
-        PLAN-0328 T1.9 (post-gate): CP owns the durable approval row created when
+        CP owns the durable approval row created when
         the MCP gate answered the first call with 409 APPROVAL_REQUIRED; the Agent
         only registers a local waiter keyed by the CP-provided request id. The
         waiter is registered before any other check or await, so a decision that
@@ -250,7 +249,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
         self.pending_payloads.pop(request_id, None)
         self.approval_feedback.pop(request_id, None)
 
-    # -- resume 认领 (G3-a A3: replay after restart claims the CP durable row) --
+    # -- resume 认领 (replay after restart claims the CP durable row) ----------
     @staticmethod
     def _resume_expires_at(row: dict[str, Any], request_id: str) -> datetime:
         raw = row.get("expiresAt")
@@ -265,7 +264,7 @@ class ApprovalCoordinator(ApprovalCoordinatorResumeMixin):
         return parsed
 
     def resolve_status(self, request_id: str, approved: bool, feedback: str | None = None) -> tuple[str, bool | None]:
-        """Resolve one pending request; PLAN-0328 M1 adds optional rejection feedback."""
+        """Resolve one pending request, optionally with rejection feedback."""
         self._purge_completed()
         event = self.pending_requests.get(request_id)
         if event is not None:
@@ -356,9 +355,9 @@ class ApprovalAgentTool(BaseAgentTool):
                 },
                 "required": ["action"],
             },
-            # G3-a 判据 1/7: a waiting approval run must checkpoint — the pending AI
+            # A waiting approval run must checkpoint — the pending AI
             # message args project through this schema and the approved result
-            # projects through the output envelope (判据 3).
+            # projects through the output envelope.
             checkpoint_safe_schema=REQUEST_APPROVAL_CHECKPOINT_SAFE_SCHEMA,
         )
 
@@ -380,7 +379,7 @@ class ApprovalAgentTool(BaseAgentTool):
         expires_at: datetime,
         context: AgentContext | None = None,
     ) -> bool:
-        """PLAN-0328 T1.9: wait for a CP-gate decision pushed through the respond route."""
+        """Wait for a CP-gate decision pushed through the respond route."""
         return await self.coordinator.await_external(request_id, tool, expires_at, context)
 
     def get_pending(self) -> list[dict[str, Any]]:

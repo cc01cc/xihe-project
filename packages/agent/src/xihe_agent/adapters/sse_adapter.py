@@ -39,7 +39,7 @@ class LangGraphEventAdapter(EventAdapter):
 
     def __init__(self, local_tool_names: set[str] | None = None) -> None:
         self._streamed_runs: set[str] = set()
-        # PLAN-0326 决策 #9：通道事实判别——工具事件带 origin，CP 中继按通道归属
+        # 通道事实判别——工具事件带 origin，CP 中继按通道归属
         # 记账（Agent 侧事实 vs 网关派发事实）。非本地工具名一律视为 mcp 路由。
         self._local_tool_names = {n for n in (local_tool_names or set()) if n}
 
@@ -77,7 +77,7 @@ class LangGraphEventAdapter(EventAdapter):
             output = data.get("output")
             events: list[AgentEvent] = []
             if isinstance(output, BaseMessage) and getattr(output, "usage_metadata", None):
-                # PLAN-294 decisions #13/#14: provider-reported counts are the
+                # Provider-reported counts are the
                 # calibration ground truth ("real" source). Emitted on every
                 # model end so multi-turn tool loops aggregate; the runner's
                 # RunUsage sums the deltas.
@@ -88,7 +88,7 @@ class LangGraphEventAdapter(EventAdapter):
                     "totalTokens": meta.get("total_tokens", 0),
                     "source": "real",
                 }
-                # task-101 (B): the cached-prefix counter rides along PER CALL so
+                # The cached-prefix counter rides along PER CALL so
                 # run-level accounting stays recomputable. LangChain surfaces it
                 # under input_token_details.cache_read; when the provider does not
                 # report it the key stays absent (absent -> fail-open full charge),
@@ -121,10 +121,10 @@ class LangGraphEventAdapter(EventAdapter):
         if event_type == "on_tool_start":
             if name in SUPPRESSED_HUMAN_WAIT_TOOLS:
                 # The matching tool publishes a canonical human-wait event before it blocks;
-                # do not emit a second legacy tool_call frame here.
+                # do not emit a second tool_call frame here.
                 return None
             tool_input = data.get("input", "")
-            # PLAN-0407 T2.10: LangChain's callback run_id is shared with
+            # LangChain's callback run_id is shared with
             # LCToolAdapter.run_manager and is the CP MCP tool-call correlation key.
             tool_call_id = run_id or data.get("tool_call_id")
             return AgentEvent(
@@ -141,14 +141,14 @@ class LangGraphEventAdapter(EventAdapter):
 
         if event_type == "on_tool_end":
             if name in SUPPRESSED_HUMAN_WAIT_TOOLS:
-                # PLAN-0326：审批原语的 tool_result 由审批项承载（spec §0.6/§1.2
-                # 排除清单），抑制孤儿事件，避免 CP 中继 unmatched 噪声。PLAN-0660 M5-C
+                # 审批原语的 tool_result 由审批项承载（spec §0.6/§1.2
+                # 排除清单），抑制孤儿事件，避免 CP 中继 unmatched 噪声。ask_user 同口径：
                 # 的 ask_user 同口径：问题/回答正文不得进入会话事件流。
                 return None
             tool_output = data.get("output")
-            # PLAN-0649 M1 (spec §1): the tool adapter publishes the authoritative
+            # The tool adapter publishes the authoritative
             # status/refusal code on the ToolMessage metadata. Re-validate it here
-            # (fail-closed) and publish it verbatim, so a withheld result no longer
+            # (fail-closed) and publish it verbatim, so a withheld result does not
             # implies "completed".
             tool_metadata: dict[str, Any] = {}
             entity_refs: list[dict[str, str]] = []
@@ -177,7 +177,7 @@ class LangGraphEventAdapter(EventAdapter):
                 tool_call_id = run_id
                 body = tool_output
 
-            # task-988: the model-wire payload is wrapped in the untrusted-data
+            # The model-wire payload is wrapped in the untrusted-data
             # envelope (and may carry a model-only tail). Neither belongs on the
             # presentation surface, so present the envelope body when there is one.
             unwrapped = unwrap_checkpoint_safe_tool_output(body)
@@ -190,7 +190,7 @@ class LangGraphEventAdapter(EventAdapter):
                 else normalize_entity_refs(body, tool_name=name),
             )
 
-            # task-988: the public presentation surface carries a bounded, redacted
+            # The public presentation surface carries a bounded, redacted
             # preview. The raw value never rides the SSE frame, and credentials keep
             # their fixed placeholder (their value lives only in the Run's memory).
             presentation: dict[str, Any] = {}

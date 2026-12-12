@@ -64,23 +64,23 @@ class ApiChatModel(BaseChatModel):
     _current_suffix: list[dict[str, Any]] = PrivateAttr(default_factory=list)
     _credential_handoff: RunScopedCredentialHandoff | None = PrivateAttr(default=None)
     _include_initial_messages: bool = PrivateAttr(default=False)
-    # PLAN-0416 T2.3: budget estimation over the final serialized native body,
+    # Budget estimation over the final serialized native body,
     # taken once per dispatched provider step, plus the provider counters each
     # step actually returned (absent counters stay unknown, never 0).
     _token_estimator: Callable[[dict[str, Any]], int] | None = PrivateAttr(default=None)
     _step_estimates: list[int] = PrivateAttr(default_factory=list)
     _provider_usage: dict[str, int] = PrivateAttr(default_factory=dict)
     _provider_reported: set[str] = PrivateAttr(default_factory=set)
-    # PLAN-0523 decisions #9/#12: per-model sampling overrides resolved from the
+    # Per-model sampling overrides resolved from the
     # layer `modelParams` map, applied onto every rendered step body.
     _sampling_overrides: dict[str, Any] | None = PrivateAttr(default=None)
     _image_data_urls: list[str] = PrivateAttr(default_factory=list)
-    # PLAN-0679 D2: provider-layer request fingerprint, computed per dispatched step and
+    # Provider-layer request fingerprint, computed per dispatched step and
     # emitted through the same transport sink only for the first step of this Run model.
     _fingerprint_enabled: bool = PrivateAttr(default=True)
     _fingerprint_sink: TransportEventSink | None = PrivateAttr(default=None)
     _provider_step: int = PrivateAttr(default=0)
-    # task-103: providerAudit tier (full | metadata | off) and the step frozen at
+    # providerAudit tier (full | metadata | off) and the step frozen at
     # dispatch, emitted with its verbatim bytes once the attempt ends.
     _audit_tier: str = PrivateAttr(default=DEFAULT_AUDIT_TIER)
     _pending_step: dict[str, Any] | None = PrivateAttr(default=None)
@@ -106,14 +106,14 @@ class ApiChatModel(BaseChatModel):
         run_id: str | None = None,
     ):
         super().__init__(cache=False)
-        # PLAN-0605 decision B: renderer post-transform payload. Data URLs live in
+        # Renderer post-transform payload. Data URLs live in
         # memory only for this Run and are never logged or persisted.
         self._image_data_urls = list(image_data_urls or [])
         self._api_type = api_type
-        # PLAN-0508: the per-Run collector sequences transport attempts; the
+        # The per-Run collector sequences transport attempts; the
         # sink is the runner-provided relay into the existing event stream.
         collector = TransportMetricsCollector(transport_sink) if transport_sink is not None else None
-        # task-1202 / D-1956: chat egress is CP-mediated. The chat route always passes
+        # Chat egress is CP-mediated. The chat route always passes
         # all three; a partial set is a wiring bug, never a silent fall back to the
         # provider-direct credential path.
         dispatch = None
@@ -129,7 +129,7 @@ class ApiChatModel(BaseChatModel):
         self._sender = ApiSender(
             api_type, grant, request_id, timeout, collector=collector, dispatch=dispatch
         )
-        # PLAN-0679 B-1: independent workspace-level switch, resolved by the caller
+        # Independent workspace-level switch, resolved by the caller
         # (default true during development); the sink is reused, not re-created.
         self._fingerprint_sink = transport_sink
         self._fingerprint_enabled = bool(fingerprint_enabled)
@@ -156,7 +156,7 @@ class ApiChatModel(BaseChatModel):
 
     @property
     def estimated_input_tokens(self) -> int:
-        """Run aggregate of the per-step native body estimate (PLAN-0416 T2.3)."""
+        """Run aggregate of the per-step native body estimate."""
         return sum(self._step_estimates)
 
     @property
@@ -194,7 +194,7 @@ class ApiChatModel(BaseChatModel):
         self._credential_handoff = handoff
 
     def _body(self, messages: list[BaseMessage], *, injected_count: int = 0) -> dict[str, Any]:
-        # task-52 (D-1901): a wrapper may append transient messages to this call (the
+        # A wrapper may append transient messages to this call (the
         # guidance envelope). They are provider-visible but are not durable baseline, so
         # the frozen baseline must exclude them. Counting them in made the first request
         # treat the envelope as baseline (consumed on CP, never sent) and pushed every
@@ -231,24 +231,24 @@ class ApiChatModel(BaseChatModel):
             record for message in provider_suffix for record in native_message(message, self._api_type)
         ]
         body[self._api_type.input_field].extend(copy.deepcopy(provider_records))
-        # PLAN-0523 decisions #9/#12: model-level sampling wins over template
+        # Model-level sampling wins over template
         # literals; unset keys keep whatever the template/provider defaults to.
         if self._sampling_overrides:
             body.update(self._sampling_overrides)
-        # PLAN-0605: template renders text; the apiType renderer injects image parts
-        # for the current turn (no-op unless images were dispatched for this run).
+        # Template renders text; the apiType renderer injects image parts
+        # in the current turn (no-op unless images were dispatched for this run).
         return apply_image_parts(body, self._api_type.id, self._image_data_urls)
 
     def _dispatch_body(self, messages: list[BaseMessage], *, injected_count: int = 0) -> dict[str, Any]:
         """Final native body for this provider step, estimated before dispatch.
 
-        PLAN-0416 T2.3: the estimate covers the complete serialized body the
+        The estimate covers the complete serialized body the
         provider receives (tools/history/RAG/instructions/current input). It is
         an observation only — no threshold is invented and no request is
         replayed from the result.
 
-        PLAN-0679 D2: this is also the only point that sees the complete
-        provider body, so the request fingerprint is taken here. task-103 moved
+        This is also the only point that sees the complete
+        provider body, so the request fingerprint is taken here. The emission runs
         the emission after the attempt (every step, with its verbatim bytes),
         so this method only freezes the document. Neither the returned body nor
         the estimation behaviour changes.
@@ -271,7 +271,7 @@ class ApiChatModel(BaseChatModel):
     def _stage_provider_step(self, body: dict[str, Any]) -> None:
         """Freeze this step's fingerprint document and request facts until the attempt ends.
 
-        task-103: the provider event is emitted once per step after the response returns, so
+        The provider event is emitted once per step after the response returns, so
         it can carry the verbatim bytes and attempt timings in the same payload as the
         fingerprint. The document is still built here - the only place that sees the complete
         rendered body - and is never re-derived later.
@@ -301,7 +301,7 @@ class ApiChatModel(BaseChatModel):
         }
 
     def _emit_provider_audit(self, response: NativeResponse | None) -> None:
-        """Publish one event per dispatched step: fingerprint + verbatim audit (task-103).
+        """Publish one event per dispatched step: fingerprint + verbatim audit.
 
         Fail-open by construction: telemetry is a side channel, so a missing sink, a disabled
         switch or a failing sink never disturbs the dispatch. A step the capability gate
@@ -378,7 +378,7 @@ class ApiChatModel(BaseChatModel):
         injected_count: int = 0,
         **kwargs: Any,
     ) -> ChatResult:
-        # PLAN-0761 (BL-555): this non-streaming path deliberately does NOT emit reasoning.
+        # This non-streaming path deliberately does NOT emit reasoning.
         # The stream yields (text, reasoning, final) but only the final NativeResponse is
         # assembled here, so a reasoning-aware caller would silently lose the thinking text
         # (the Chat main line uses `_astream`, which is the collection point; see
@@ -392,7 +392,7 @@ class ApiChatModel(BaseChatModel):
                 if final is not None:
                     result = final
         finally:
-            # task-103: emit after the attempt ends (success or failure) so the record
+            # Emit after the attempt ends (success or failure) so the record
             # carries the bytes the wire actually saw.
             self._emit_provider_audit(result)
         if result is None:
@@ -422,7 +422,7 @@ class ApiChatModel(BaseChatModel):
         secrets = self._credential_handoff.secrets_for_stream_filter() if self._credential_handoff else ()
         text_redactor = StreamingSecretRedactor(secrets)
         reasoning_redactor = StreamingSecretRedactor(secrets)
-        # task-103: the audit event is emitted once the attempt ends (success, provider
+        # The audit event is emitted once the attempt ends (success, provider
         # error or cancellation), so the record carries the bytes the wire actually saw.
         result: NativeResponse | None = None
         try:

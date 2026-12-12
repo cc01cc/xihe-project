@@ -1,7 +1,7 @@
-"""Support module split out of `mcp_client.py` (task-1335).
+"""MCP wait policy: timeout resolution, per-call headers, refusal classification.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`mcp_client.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -46,14 +46,14 @@ def _internal_httpx_client_factory(
 ) -> httpx2.AsyncClient:
     """Build the MCP transport's HTTP client without env-proxy discovery.
 
-    PLAN-0539: fastmcp's default factory creates ``httpx2.AsyncClient`` with
+    fastmcp's default factory creates ``httpx2.AsyncClient`` with
     ``trust_env=True``, which parses ``NO_PROXY`` while constructing and aborts
     on a bracketed IPv6 entry (``InvalidURL: Invalid port: ':1]'``). The logical
     MCP endpoint is always reached over CP on localhost, so env proxies are never
     wanted on this hop. Provider traffic is unaffected — it has its own clients.
 
     ``**kwargs`` carries what fastmcp adds on top of the protocol signature
-    (today ``follow_redirects``); the timeout default mirrors the MCP transport's
+    (for example ``follow_redirects``); the timeout default mirrors the MCP transport's
     own (30s connect / 300s read) because fastmcp omits ``timeout`` when unset.
     """
     if timeout is None:
@@ -62,7 +62,7 @@ def _internal_httpx_client_factory(
 
 
 def _parse_timeout_s(raw: str | None, default: float) -> float:
-    """PLAN-301 M1 (decision #4): fail-closed timeout parsing.
+    """Fail-closed timeout parsing.
 
     Invalid or non-positive values degrade to the default with a warning —
     a misconfigured timeout must never produce an unbounded wait.
@@ -139,7 +139,7 @@ def _env_override() -> float | None:
 
 
 class ToolWait(NamedTuple):
-    """一次工具调用的生效等待值 + 署名（字段口径 = PLAN-0308 spec S5）。"""
+    """一次工具调用的生效等待值 + 署名（字段口径 = spec S5）。"""
 
     seconds: float
     source: str  # env | cp | default
@@ -244,16 +244,15 @@ def _context_headers(
             ):
                 raise ValueError("originating tool call identity is invalid")
             headers["X-Originating-Tool-Call-Id"] = originating_tool_call_id
-    # PLAN-0465（0463 gap 4 生产方收口）：job-scoped dispatch 携带 X-Job-Id——
+    # job-scoped dispatch 携带 X-Job-Id——
     # 工具实参已知 jobId（get/cancel_background_process）时发送该 Runtime handle，
     # CP 转发后 Runtime 侧 `Correlation.job_id` 才能对上日志时间线；值 = Agent
-    # 持有的 Runtime handle（0465 不改 Agent 侧 jobId 语义，见
-    # plans/PLAN-0465-xh-workspace-job-store/evidence/m0-baseline.md T0.2 表 #8）。
+    # 持有的 Runtime handle（jobId 语义仍归 Runtime）。
     if tool_name in _JOB_SCOPED_TOOLS and isinstance(arguments, dict):
         job_id = arguments.get("jobId")
         if isinstance(job_id, str) and job_id.strip():
             headers["X-Job-Id"] = job_id.strip()
-    # T1.9：per-call 值随工具调用单独携带（CP 校验后采纳为最高优先输入）。
+    # per-call 值随工具调用单独携带（CP 校验后采纳为最高优先输入）。
     headers.update(_per_call_timeout_header(context, tool_name))
     return headers
 
@@ -386,9 +385,9 @@ def _result_text(result: Any) -> str:
 
 
 def _result_refusal_code(result: Any) -> str | None:
-    """PLAN-0649 M1: CP's structured short-circuit code — never parsed from text.
+    """CP's structured short-circuit code — never parsed from text.
 
-    CP answers a refusal as ``Tool error: <CODE>`` text **and** (PLAN-0649 M2) as
+    CP answers a refusal as ``Tool error: <CODE>`` text **and** as
     the same code under ``structuredContent.code``. Only the structured field is
     authoritative here: the text path is shared with this module's own exception
     messages, so guessing a code from it could promote an unrelated error to a
@@ -415,7 +414,7 @@ class MCPAgentToolWaitMixin:
         context: AgentContext,
         wait: ToolWait,
     ) -> Any:
-        """执行一次 MCP 调用，并在 CP 闸门 409 时进入 post-gate 等待（T1.9）。
+        """执行一次 MCP 调用，并在 CP 闸门 409 时进入 post-gate 等待。
 
         正常路径与既有行为完全一致（单次调用 + 授权等待值界）；仅当异常被识别为
         CP 闸门批准信号时才转为「等待推送决定 → 恰好重试一次」。
@@ -442,7 +441,7 @@ class MCPAgentToolWaitMixin:
     ) -> Any:
         """等待 CP 推送的用户决定，然后携 grant 头重试同一次 MCP 调用（仅一次）。
 
-        - PLAN-0337 M2：本模块不再有本地前置审批，故不存在"重复申请本地 grant"；
+        - 本模块没有本地前置审批，故不存在"重复申请本地 grant"；
         - 拒绝/过期按既有终态错误上抛；
         - 重试侧任何失败（第二次 409/403、grant 不匹配、传输错误）一律 fail-closed，
           绝不成环。

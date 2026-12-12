@@ -1,20 +1,20 @@
-"""task-188 MVP⑤ S2 (D-1821): the four CP-owned team-task board tools — agent-side adapters.
+"""The four CP-owned team-task board tools — agent-side adapters.
 
 Symmetric to :mod:`xihe_agent.adapters.user_question_tool`: the tools are pure
 read/write (no waiter, no waiting semantics), so they deliberately do NOT carry a
 `CheckpointSafeToolSchema` — nothing here blocks a run, so there is nothing for a
-checkpoint to latch (G3-a 判据 1 applies to waiting tools only).
+checkpoint to latch (only waiting tools need one).
 
 Wire authority: the four tool faces are registered in CP's `ToolFaceRegistry`
 (`team_task_create` / `team_task_list` / `team_task_get` / `team_task_update`,
 all mapping to the single `TEAM_TASK_MANAGE` atom, STRUCTURED shape) and executed by
 CP's `TeamTaskService` (advisory CAS: every mutation carries `expectedRevision`;
 the row is the referee). The read-only HTTP GETs on TeamTaskController are the HUMAN
-Lead's board mouth — agents do not use them. The agent reaches the four faces through
+operator's board mouth — agents do not use them. The agent reaches the four faces through
 the CP logical MCP channel (same pattern as `spawn_agent` / `acquire_credential`);
-that CP dispatch is wired by the cp lane (task-188 S2 follow-up). Until then the
+that CP dispatch is a follow-up wiring step. Until then the
 client callable is simply not registered and every call answers a readable error
-envelope — pure gain, no behavior change (G3-a 灰度模式).
+envelope — pure gain, no behavior change (gray-release mode).
 
 Client contract (the agent-side shape of the CP mouth, injected per run):
     callable(tool: str, arguments: dict) -> dict
@@ -56,7 +56,7 @@ from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 
 # The per-run injected client (same metadata-injection pattern as
-# `_approval_event_sink` / the G3-a resume lookups).
+# `_approval_event_sink` / the resume lookups).
 TEAM_TASK_CLIENT_KEY = "_team_task_client"
 TeamTaskClient = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 
@@ -122,8 +122,8 @@ def _unwrap_call_result(result: dict[str, Any]) -> dict[str, Any] | None:
 def _problem_code(exc: BaseException) -> tuple[str, str] | None:
     """Extract `(code, detail)` from a CP-shaped failure, else `None`.
 
-    Recognised shapes, duck-typed on purpose (the adapter keeps no CP-client
-    import): an exception exposing a non-empty string `code`, and an
+    Recognised shapes, duck-typed on purpose (the adapter imports no CP-client
+    module): an exception exposing a non-empty string `code`, and an
     `httpx.HTTPStatusError`-shaped error whose response body is a problem
     object with a `code`. A CP failure is never reclassified and never
     fabricated: unrecognised exceptions are reported as TEAM_TASK_TRANSPORT.
@@ -338,7 +338,7 @@ class _BaseTeamTaskTool(BaseAgentTool):
 
 
 class TeamTaskCreateTool(_BaseTeamTaskTool):
-    """Create one card on the tree's shared board (unclaimed, pending)."""
+    """Creates one card on the tree's shared board (unclaimed, pending)."""
 
     @property
     def spec(self) -> ToolSpec:

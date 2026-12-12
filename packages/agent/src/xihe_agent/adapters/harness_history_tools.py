@@ -1,4 +1,4 @@
-"""task-1840: Agent faces for imported harness history.
+"""Agent faces for imported harness history.
 
 Search is metadata-only and never context eligible by default. Read is the
 explicit injection point: CP returns the body only when the model calls it, and

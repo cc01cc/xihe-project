@@ -54,51 +54,51 @@ from xihe_agent.interfaces.tool_entity_refs import (
     normalize_entity_refs,
 )
 
-# PLAN-0308 M1: the effective default is resolved in the module that owns the
+# The effective default is resolved in the module that owns the
 # wait policy (`mcp_wait`); the name is re-materialised here because
 # `tests/unit/test_mcp_timeout_parse.py` reloads THIS module and expects the
 # default to follow the environment at reload time.
 DEFAULT_MCP_TOOL_TIMEOUT_S: float = _refresh_default_timeout()
 
-# PLAN-0308 M2（决策 #34）：客户端栈迁移到 `langchain[mcp]`（fastmcp 4.x + mcp 2.x）。
-# `langchain.mcp` 处于 beta（导入时发一次 LangChainBetaWarning），本模块按路线 C
+# 客户端栈构建在 `langchain[mcp]` 之上（fastmcp 4.x + mcp 2.x）。
+# `langchain.mcp` 处于 beta（导入时发一次 LangChainBetaWarning），本模块
 # 有意采用该命名空间，导入期抑制该警告。
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", LangChainBetaWarning)
     from langchain.mcp import as_langchain_tool
 
-# 目标协议世代：2026-07-28（无会话/每请求独立信封）。CP 出站已固定声明该版本
-# （决策 #34），Runtime rmcp 全版本支持；客户端以版本串直接采纳、免 server/discover 探测。
+# 目标协议世代：2026-07-28（无会话/每请求独立信封）。CP 出站已固定声明该版本；
+# Runtime rmcp 全版本支持；客户端以版本串直接采纳、免 server/discover 探测。
 # Local MCP (CP→Runtime) must return in seconds; a stuck POST is a bug, and the
 # authoritative per-call bound is `asyncio.wait_for` in MCPAgentTool (see spec S2).
-# PLAN-0308 M1（spec S1/S2）：本模块只做三条判断，不做任何计算——
+# 本模块只做三条判断，不做任何计算——
 # 下发值性质为 per-call → 用下发值（压过本模块 ENV）；
 # 否则本模块 ENV 显式 → 用 ENV；
 # 否则用下发值；都没有 → 代码默认。
 # 权威等待界由 `asyncio.wait_for` 承担；传输层读超时显式设为挂死兜底
 # （3600s，位于所有逻辑授权值之外），避免 SDK 默认值抢先于授权值
-# （T3.1：fastmcp 不传 timeout 时 SDK 默认 read=300s，会被误当"无限"）。
+# （fastmcp 不传 timeout 时 SDK 默认 read=300s，会被误当"无限"）。
 # 发现/初始化路径不经 wait_for 包裹（持锁、非逐调用），单独用短界，
 # 避免兜底把发现挂死窗口从 300s 放大到 3600s（评审修复）。
 # The fake remote MCP fixture exposes this deliberately tiny result only in
-# the isolated PLAN-0510 checkpoint-resume Host lane. It is not a production
+# the isolated checkpoint-resume Host lane. It is not a production
 # tool registration and must never make arbitrary MCP output checkpointable.
-# PLAN-0308 M1 T1.9（决策 #27/#28）：调用方 → CP 的 per-call 入站头。
+# 调用方 → CP 的 per-call 入站头。
 # CP 下发原始 per-call 值（run payload 的 `toolTimeouts`），Agent 随对应工具调用携带；
 # 值只由 CP 计算/校验，本模块不改写。CP 校验后以出站头 X-Xihe-Tool-Timeout-S/-Origin 转发 Runtime。
-# PLAN-0337 M2：审批触发权归 CP。本模块**不再持有**需审批工具的本地清单，也不做任何
+# 审批触发权归 CP。本模块**不持有**需审批工具的本地清单，也不做任何
 # 前置判定——工具分类与「是否需要人工确认」的唯一权威是 CP（`ToolFaceRegistry` + 闸门）。
 # 首个调用直达 CP 闸门；闸门以 409 APPROVAL_REQUIRED 返回时由 `_retry_after_gate` 处理。
 
 
-# PLAN-0328 T1.9（post-gate）：CP MCP 闸门对无有效 grant 的 ASK 返回 HTTP 409，
+# post-gate：CP MCP 闸门对无有效 grant 的 ASK 返回 HTTP 409，
 # 其 RFC 9457 扩展必须以 JSON-RPC error.data 形态到达本模块（fastmcp 4.x/mcp 2.x
 # 传输层会丢弃非 JSON-RPC 错误体并合成为通用 -32603；这不是本模块可调整的）。
 # 本模块只消费安全扩展（requestId/tool/expiresAt），永不记录错误体或工具参数原文。
 class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
     """A discovered MCP tool; executes through a per-call fastmcp `Client`.
 
-    PLAN-0308 决策 #34：`langchain.mcp` 不提供逐调用头通道（transport 头仅在
+    `langchain.mcp` 不提供逐调用头通道（transport 头仅在
     构造期静态注入），而审批 grant / per-call 超时 / 运行上下文头必须随调用变化，
     因此执行路径改用「逐调用构造短生命周期 Client（携带当期头集合）」；发现期
     的 LangChain 工具仅保留给 registry/supervisor 直连路径（`base_tool`）。
@@ -123,10 +123,10 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
                 if isinstance(val, str) and val.startswith("/") and not val.startswith("//") and ".." not in val:
                     payload[key] = val[1:]
             headers = _context_headers(context, self._tool.name, payload)
-            # PLAN-0337 M2：单一派发路径。是否弹窗由 CP 闸门判定；本模块不预判、不预取 grant，
+            # 单一派发路径。是否弹窗由 CP 闸门判定；本模块不预判、不预取 grant，
             # 仅在闸门返回 409 APPROVAL_REQUIRED 时等待决定并携 grant 重试一次（_retry_after_gate）。
-            # PLAN-0308 M1：等待值由 CP 计算（含余量与冷启动增量），本模块只执行；
-            # T1.8：toolCallId 与 CP/Runtime 共用，超时可跨三层串时间线（spec S5.1）。
+            # 等待值由 CP 计算（含余量与冷启动增量），本模块只执行；
+            # toolCallId 与 CP/Runtime 共用，超时可跨三层串时间线。
             wait = _resolve_tool_wait(self._tool.name, context)
             logger.info(
                 "[LIFECYCLE] service=agent event=mcp_tool_wait tool={} toolCallId={}"
@@ -167,7 +167,7 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
                 "error" if downstream_error else "ok",
                 "downstream" if downstream_error else "-",
             )
-            # PLAN-0649 M1 (spec §1): `is_error` is the protocol field, not a text
+            # `is_error` is the protocol field, not a text
             # heuristic — the adapter turns it into the authoritative card status;
             # `refusal_code` is the shape-checked CP verdict. Both are additive
             # keys; `content` (the withheld/withheld-plus-text wire form) is
@@ -196,7 +196,7 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
                     f"Tool error: MCP tool '{self._tool.name}' timed out after "
                     f"{timed_out.seconds:.0f}s ({timed_out.timeout_signature()})."
                 ),
-                # PLAN-0649 M1: a local failure is still a failed call, but it is
+                # A local failure is still a failed call, but it is
                 # never a CP refusal — no `refusal_code` (spec §2 I2).
                 "is_error": True,
             }
@@ -248,7 +248,7 @@ class MCPClientManager:
         self.approval_tool = approval_tool
         self.retry_interval = retry_interval
         self.max_retries = max_retries
-        # PLAN-0588 §3.4: the shard registry touches `last_used` on every tool
+        # The shard registry touches `last_used` on every tool
         # call so a hot shard is never reclaimed by the idle TTL mid-run.
         self._on_use = on_use
         self._discovery_client: Client | None = None
@@ -296,11 +296,11 @@ class MCPClientManager:
         """逐调用执行 tools/call：短生命周期 Client + 当期头集合（静态头在此合并）。
 
         `raise_on_error=False` 保留 `isError` 结果供上层归因（downstream 分类），
-        与迁移前 langchain-mcp-adapters 的处置口径一致（spec S5.1）。
+        与 langchain-mcp-adapters 的处置口径一致。
         """
         merged = self.request_headers(headers)
         if self._on_use is not None:
-            # PLAN-0588 §3.4: tool calls keep the shard's `last_used` fresh.
+            # Tool calls keep the shard's `last_used` fresh.
             self._on_use()
         async with self.new_client(merged) as client:
             return await client.call_tool(name, arguments, raise_on_error=False)

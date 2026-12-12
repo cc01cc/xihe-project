@@ -1,7 +1,7 @@
-"""Support module split out of `user_question_tool.py` (task-1335).
+"""User-question protocol primitives: statuses, bounds, envelopes, validation.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`user_question_tool.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -130,7 +130,7 @@ SUBAGENT_QUESTION_REFUSED_CONTENT = (
 class UserQuestionRefusedError(Exception):
     """CP refused the question (a problem ``code`` such as ``SUBAGENT_QUESTION_REFUSED``).
 
-    Explicit carrier for :func:`_refused_code`: whoever learns CP said no (today the tests, and
+    Explicit carrier for :func:`_refused_code`: whoever learns CP said no (the tests, and
     any future relay-refusal channel) raises this so :meth:`UserQuestionCoordinator.ask` turns
     the refusal into a readable result instead of waiting for an answer that never comes.
     """
@@ -168,12 +168,12 @@ def _ask_user_envelope(
 ) -> dict[str, Any]:
     # Always emit the full field set (answer/code as "" when not applicable) so the
     # canonical form is stable across paths; the schema whitelist is exactly these
-    # four fields — the question body never appears here (draft 判据 4).
+    # four fields — the question body never appears here.
     return {"questionId": question_id, "status": status, "answer": answer, "code": code}
 
 
 def _error_result(code: str, message: str) -> dict[str, Any]:
-    """Local validation failure → status=error envelope (draft 判据 3 mapping:
+    """Local validation failure → status=error envelope (mapping:
     INVALID_QUESTION / INVALID_TIMEOUT are error; refusals are refused)."""
     return _envelope_result(
         _ask_user_envelope(question_id="", status=STATUS_ERROR, code=code),
@@ -212,7 +212,7 @@ def _refused_code(exc: BaseException) -> str | None:
 def _refusal_result(
     code: str, question_id: str = "", message: str | None = None
 ) -> dict[str, Any]:
-    """CP/local refusal → status=refused envelope (draft 判据 3 mapping: the 子会话门,
+    """CP/local refusal → status=refused envelope (mapping: the 子会话门,
     QUESTION_ALREADY_PENDING and every CP 409 problem code are refused, never error
     and never a fabricated no_answer)."""
     if message is None:
@@ -329,11 +329,11 @@ class UserQuestionResumeMixin:
         """Re-arm the local wait for a CP row that is still pending.
 
         The question is deliberately NOT re-published: the user already sees the
-        durable row (draft 判据 6 — a restarted run must never show a second
+        durable row (a restarted run must never show a second
         question). The waiter keeps the ordinary runId keying; the answer push
         resolves it exactly like a fresh wait.
 
-        L-8 (draft §4, conservative choice recorded): a timed row waits out only its
+        A timed row waits out only its
         REMAINING durable window and is never extended by the restart; a row without
         a usable expiresAt falls back to the local fail-closed ceiling.
         """

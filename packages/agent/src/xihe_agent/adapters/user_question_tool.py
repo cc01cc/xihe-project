@@ -1,4 +1,4 @@
-"""PLAN-0660 M5-C (T5.14/T5.15): the ``ask_user`` tool — Agent asks its human a question.
+"""The ``ask_user`` tool — Agent asks its human a question.
 
 Symmetric to :mod:`xihe_agent.adapters.approval_tool`, deliberately without sharing its
 waiter or branching on "is this an approval?":
@@ -13,7 +13,7 @@ Wire shape (CP relay consumer, ``ChatController.relayUserQuestion``): the publis
 carries only ``question`` and, for a timed ask, ``expiresAt``; ``askedByParticipantId`` is
 optional. The question body never enters a log line — only its length does.
 
-T5.16 + task-1880 (refusal mapping): the Agent no longer decides which run may ask. CP admits an
+Refusal mapping: the Agent does not decide which run may ask. CP admits an
 ask when the run's Session has a human interaction surface and the caller may speak for its run,
 so a spawned child asks directly instead of being refused on ``parent_run_id``. When the delivery
 path still surfaces a refusal — an explicit
@@ -23,26 +23,26 @@ and the model gets a readable ``status=error`` result with the CP code. It is ne
 ``no_answer`` and never a fabricated success. Unknown delivery failures still raise: a refusal
 is a decision, a transport bug is a bug.
 
-G3-a「checkpoint_safe_schema」(task-208 acceptance draft): every return path of this tool —
+Checkpoint-safe schema: every return path of this tool —
 answered / no_answer / refused (子会话门, QUESTION_ALREADY_PENDING, CP 409 codes) / error
-(INVALID_QUESTION, INVALID_TIMEOUT) — now produces the ask-user-envelope.v1 JSON envelope
+(INVALID_QUESTION, INVALID_TIMEOUT) — produces the ask-user-envelope.v1 JSON envelope
 as its result content, and the ToolSpec carries a CheckpointSafeToolSchema so a waiting
-run's checkpoints persist instead of tripping the checkpoint-saver unsafe latch (draft §0-3).
+run's checkpoints persist instead of tripping the checkpoint-saver unsafe latch.
 
-Privacy registration (draft §0-2 / 判据 4, 登记不隐瞒): the checkpoint *input* projection of a
+Privacy registration: the checkpoint *input* projection of a
 pending AI tool call necessarily contains the question body verbatim — the projection
 mechanism (interfaces/tool.py) copies declared fields losslessly, and the body is already
-durable in CP's user_questions.prompt (same DB trust domain, V128). The correct boundary is
+durable in CP's user_questions.prompt (same DB trust domain). The correct boundary is
 the *output* envelope: it carries only questionId + status + answer + code — never the
 question body — and the body never leaves the DB trust domain.
 
-Resume 认领 (draft A2, 判据 5/6 agent 腿): when the run metadata carries a
+Resume 认领: when the run metadata carries a
 _user_question_resume_lookup callable, a (replayed) ask first looks up the CP durable
 waiting row by runId — answered → answered envelope without re-asking; pending → re-arm
 the local wait WITHOUT re-publishing (the user must never see a second question); expired /
 cancelled → no_answer envelope. The callable is the agent-side client shape for the CP C4
-read-only endpoint (cp lane, 后做); until CP ships it nothing registers the key and behavior
-is exactly today's fresh ask.
+read-only endpoint; when no callable is registered every ask takes the fresh-ask
+path.
 """
 
 import asyncio
@@ -89,39 +89,39 @@ from xihe_agent.adapters.user_question_protocol import (
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 
-# CP dispatch marks a spawned run with its parent's run id (PLAN-0660 T5.16, LD-16=A). Absent or
-# blank means a root run — the pre-T5.16 CP never sends this key, so the read stays additive.
+# CP dispatch marks a spawned run with its parent's run id. Absent or
+# blank means a root run — CP may omit the key, so the read stays additive.
 # CP's writer rule (UserQuestionService.MAX_PROMPT_LENGTH) mirrored at the tool edge so an
 # oversize prompt is a model-readable validation error instead of a refused relay.
 # Fail-closed local ceiling: a plain ``ask`` has no CP deadline (expires_at NULL owns the
 # semantics), so an unbounded wait must still end. Same order as the approval external wait.
 # ``timeoutSeconds`` is clamped to this ceiling (a bogus far-future value cannot pin a run).
-# How long a delivered question id stays queryable for idempotent replays (T5.16 route).
-# CP durable-row states (V128 CHECK constraint) used by the resume lookup (G3-a A2).
+# How long a delivered question id stays queryable for idempotent replays.
+# CP durable-row states (DB CHECK constraint) used by the resume lookup.
 # ---------------------------------------------------------------------------
-# G3-a checkpoint-safe envelope (task-208 acceptance draft 判据 1/3/4)
+# Checkpoint-safe envelope: every return path must stay serializable
 # ---------------------------------------------------------------------------
 
-# G3-a 判据 3 note — the draft baseline suggests maxLength 2000 for the checkpoint
-# input schema, but 判据 2/3 force a wider bound: the checkpointed *pending AI
-# message* carries the model's raw args, and a question of 2001..N chars is a live
-# arg that execute() maps to an INVALID_QUESTION *envelope* — if the schema bound
-# were 2000, the adapter's dispatch-time project_input would reject it first and the
-# run would die (or latch) instead of producing the envelope. The semantic bound
-# (MAX_QUESTION_LENGTH) stays in execute(); this bound only caps the checkpoint
-# payload. 65536 is the validator ceiling (interfaces/tool.py).
-# G3-a 判据 3 note — no minimum/maximum on timeoutSeconds on purpose: _resolve_timeout
+# The checkpoint schema bound must be wider than the semantic bound: the
+# checkpointed *pending AI message* carries the model's raw args, and a question
+# of 2001..N chars is a live arg that execute() maps to an INVALID_QUESTION
+# *envelope*. A 2000 schema bound would make the adapter's dispatch-time
+# project_input reject it first, and the run would die (or latch) instead of
+# producing the envelope. The semantic bound (MAX_QUESTION_LENGTH) stays in
+# execute(); this bound only caps the checkpoint payload. 65536 is the validator
+# ceiling (interfaces/tool.py).
+# No minimum/maximum on timeoutSeconds on purpose: _resolve_timeout
 # validates ("must be positive") and clamps (> MAX_TIMEOUT_SECONDS) live values, and
 # both outcomes must stay reachable as envelopes rather than becoming dispatch-time
 # projection failures. The number projection already rejects non-finite values.
-# Agent-side client shape for the CP C4 read-only endpoint (draft §2-C4, implemented
-# by the cp lane): given a runId, return the durable waiting row, or None when the
+# Agent-side client shape for the CP C4 read-only endpoint (implemented on
+# the CP side): given a runId, return the durable waiting row, or None when the
 # run has none:
 #   {"questionId": str, "state": "pending"|"answered"|"expired"|"cancelled",
 #    "answer": str | None, "expiresAt": str | None}   # ISO-8601, timed rows only
 # The lookup must not carry the question body — the read face follows the existing
 # addressee/session visibility rules and never discloses the prompt (C4 contract).
-# CP's refusal code for a child run's ask (PLAN-0660 T5.16; the gate lives in
+# CP's refusal code for a child run's ask (the gate lives in
 # UserQuestionService.recordPending). The tool maps it to a model-readable error result so a
 # spawned run hands the question back instead of blocking on an answer that cannot arrive.
 class UserQuestionCoordinator(UserQuestionResumeMixin):
@@ -134,7 +134,7 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
         # One pending human interaction per run is a CP invariant; the Agent keeps the same
         # shape locally so a second ask fails closed before publishing anything.
         self.pending_by_run: dict[str, PendingQuestion] = {}
-        # Replay/idempotency tables for the T5.16 respond route: questionId → run, run → qid.
+        # Replay/idempotency tables for the respond route: questionId → run, run → qid.
         self.question_runs: dict[str, str] = {}
         self.delivered_at: dict[str, datetime] = {}
 
@@ -149,8 +149,8 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
         metadata = context.metadata
         run_id = str(metadata.get("runId") or context.aggregate_id)
         session_id = str(metadata.get("sessionId", context.aggregate_id))
-        # task-1880: whether a run may ask is CP's call. A spawned child is a first-class
-        # conversation member, so ``parentRunId`` no longer short-circuits the ask locally; CP
+        # Whether a run may ask is CP's call. A spawned child is a first-class
+        # conversation member, so ``parentRunId`` does not short-circuit the ask locally; CP
         # admits it when the Session has a human interaction surface and the caller may speak
         # for its run, and any refusal comes back through the normal refusal mapping below.
         self._purge_completed()
@@ -160,7 +160,7 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
                 "QUESTION_ALREADY_PENDING",
                 message="A question is already pending for this run; wait for its answer first.",
             )
-        # G3-a resume 认领: on replay after a restart the CP durable waiting row
+        # Resume 认领: on replay after a restart the CP durable waiting row
         # (keyed by runId, CP C4 read-only endpoint via the registered lookup)
         # decides the outcome BEFORE anything new is published — answered rows are
         # consumed directly, pending rows re-arm the wait, expired/cancelled rows
@@ -252,7 +252,7 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
             )
         )
 
-    # -- resolve (CP → Agent answer push, T5.16 route) -----------------------
+    # -- resolve (CP → Agent answer push) --------------------------------------
     def resolve(
         self, question_id: str, session_id: str, run_id: str, answer: str
     ) -> tuple[str, dict[str, Any] | None]:
@@ -297,7 +297,7 @@ class UserQuestionCoordinator(UserQuestionResumeMixin):
                 self.delivered_at.pop(question_id, None)
                 self.question_runs.pop(question_id, None)
 
-    # -- resume 认领 (G3-a A2: replay after restart claims the CP durable row) ----
+    # -- resume 认领 (replay after restart claims the CP durable row) ------------
 # Keys the checkpoint-saver/tool-adapter never persist: the message and reason
 # extras are dict-only diagnostics for tests/debugging; only content reaches the
 # model and the durable ToolMessage, and content is exactly the canonical JSON
@@ -335,9 +335,9 @@ class UserQuestionTool(BaseAgentTool):
                 },
                 "required": ["question"],
             },
-            # G3-a 判据 1: waiting runs must checkpoint — the pending AI message args
+            # Waiting runs must checkpoint — the pending AI message args
             # project through this schema and every result below projects through
-            # the output envelope (判据 3).
+            # the output envelope.
             checkpoint_safe_schema=ASK_USER_CHECKPOINT_SAFE_SCHEMA,
         )
 

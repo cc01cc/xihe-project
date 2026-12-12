@@ -1,4 +1,4 @@
-"""task-2235: report tool bridge search/call facts into the CP operation record.
+"""Report tool bridge search/call facts into the CP operation record.
 
 The bridge still executes through the ordinary MCP tool path; this reporter only adds the
 search/load/refuse facts the session audit view otherwise cannot see. It is deliberately
