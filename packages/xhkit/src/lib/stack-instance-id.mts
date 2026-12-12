@@ -14,11 +14,6 @@ import { dirname, resolve } from 'node:path';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/**
- * The dev-stack instance identity is a UUID, not the lease's human-readable
- * `host@checkout` string. One file per stack means restart and parallel-stack
- * isolation are both facts on disk, not a value invented at each process start.
- */
 export function stackInstanceIdPath(projectRoot, stackId) {
   const index = String(stackId ?? '').replace(/^stack-/, '');
   if (!/^\d+$/.test(index)) {
@@ -57,15 +52,6 @@ function writeIdentityAtomic(file, instanceId) {
   }
 }
 
-/**
- * Resolve the UUID for one stack.
- *
- * Priority is deliberately file-first: an existing file is the stack identity
- * and an environment value that disagrees with it is an error, never an
- * implicit override. If neither exists, an explicit valid environment value is
- * persisted; otherwise a UUID is generated and persisted before the child
- * environment is built.
- */
 export function resolveStackInstanceId({ projectRoot, stackId, env = process.env } = {}) {
   const file = stackInstanceIdPath(projectRoot, stackId);
   const configured = env.XIHE_INSTANCE_ID;
@@ -92,8 +78,6 @@ export function resolveStackInstanceId({ projectRoot, stackId, env = process.env
     writeIdentityAtomic(file, instanceId);
     return instanceId;
   } catch (error) {
-    // Two first-start processes can race. The file, once present, is the winner;
-    // a different generated value is not silently adopted.
     if (existsSync(file)) {
       const winner = readIdentity(file);
       if (winner === instanceId) return winner;

@@ -1,12 +1,3 @@
-/**
- * Unit tests: per-stack build dir derivation, `.current` pointer and retention.
- *
- * The two properties worth pinning: (1) `XIHE_CP_TARGET_DIR` always wins (rollback channel must
- * never be weakened by the derivation), and (2) retention can only ever see
- * `<root>/<stack-N>/<sha12>[-dirty]` — legacy dirs (`dev-host`, `bl240-cp`, `stack-2-<sha>`,
- * E2E `e2e/`, rust targets) live outside this root and outside this pattern, so a wrong `--keep`
- * cannot delete them.
- */
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,13 +31,11 @@ function tempRoot(t) {
   return directory;
 }
 
-/** Create `<root>/<stack>/<slot>` dirs with explicit mtimes (dir mtime = creation order is flaky). */
 function makeSlot(root, stackId, slot, mtimeMs) {
   const dir = join(root, stackId, slot);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'marker'), 'x');
   const stamp = new Date(mtimeMs);
-  // Explicit mtimes keep the retention sort deterministic across filesystems.
   utimesSync(dir, stamp, stamp);
   return dir;
 }
@@ -55,7 +44,6 @@ test('cpBuildRoot: XIHE_CP_BUILD_ROOT wins, otherwise platform default', () => {
   assert.equal(cpBuildRoot({ env: { XIHE_CP_BUILD_ROOT: 'G:/zeotmp/cp' }, platform: 'win32' }), resolve('G:/zeotmp/cp'));
   assert.equal(cpBuildRoot({ env: {}, platform: 'win32' }), resolve('C:/xihe-build/cp'));
   assert.ok(cpBuildRoot({ env: {}, platform: 'linux' }).endsWith('xihe-cp-build'));
-  // Relative override resolves against cwd (documented as "use an absolute root").
   assert.equal(cpBuildRoot({ env: { XIHE_CP_BUILD_ROOT: '   ' }, platform: 'win32' }), resolve('C:/xihe-build/cp'));
 });
 
@@ -177,7 +165,6 @@ test('selectPrunable keeps N newest + the pointer target, never legacy names', (
   assert.deepEqual(plan.pruned, ['cccccccccccc', 'dddddddddddd', 'eeeeeeeeeeee']);
   assert.deepEqual(plan.prunedPaths, ['/r/s/cccccccccccc', '/r/s/dddddddddddd', '/r/s/eeeeeeeeeeee']);
 
-  // The pointer target is pinned even when it is the oldest dir.
   const pinned = selectPrunable({ entries, keep: 2, keepPath: '/r/s/eeeeeeeeeeee' });
   assert.deepEqual(pinned.kept, ['aaaaaaaaaaaa', 'bbbbbbbbbbbb']);
   assert.equal(pinned.pruned.includes('eeeeeeeeeeee'), false, 'pointer target is never pruned');
@@ -208,18 +195,15 @@ test('resolveBuildTargetForStack: pointer → newest → env → derived', (t) =
   const root = tempRoot(t);
   const stackId = 'stack-1';
 
-  // 1) nothing on disk, no env ⇒ derived from HEAD.
   const derived = resolveBuildTargetForStack({ root, stackId, env: {}, commit: SHA_A, platform: 'win32' });
   assert.equal(derived.source, 'derived');
   assert.equal(derived.targetDir, join(root, stackId, '0123456789ab'));
 
-  // 2) a build slot exists but no pointer ⇒ newest.
   const newestDir = makeSlot(root, stackId, '0123456789ab', Date.parse('2026-11-04T20:00:00Z'));
   const newest = resolveBuildTargetForStack({ root, stackId, env: {}, commit: SHA_A, platform: 'win32' });
   assert.equal(newest.source, 'newest');
   assert.equal(newest.targetDir, newestDir);
 
-  // 3) the launcher's last-start record wins over the newest slot.
   const pointedDir = makeSlot(root, stackId, 'fedcba987654-dirty', Date.parse('2026-11-04T19:00:00Z'));
   writePointer({ root, stackId, pointer: { targetDir: pointedDir, commit: SHA_B, dirty: true, verdict: 'fresh' } });
   const pointed = resolveBuildTargetForStack({ root, stackId, env: {}, commit: SHA_A, platform: 'win32' });
@@ -227,7 +211,6 @@ test('resolveBuildTargetForStack: pointer → newest → env → derived', (t) =
   assert.equal(pointed.targetDir, pointedDir);
   assert.equal(pointed.pointer.commit, SHA_B);
 
-  // 4) explicit XIHE_CP_TARGET_DIR wins when there is no record at all.
   const stackId2 = 'stack-2';
   const envTarget = resolveBuildTargetForStack({
     root,

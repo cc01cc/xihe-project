@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * Scan log-like files for plaintext secrets.
- *
- * 2026-11-17 — scan face narrowed to git-TRACKED files:
- * the gate used to scan logs/ unconditionally, which made it fire on gitignored
- * runtime logs (HIT bare-secret-field logs/cp.out.log:125 on 2026-11-17) and
- * kept \`mise run lint\` permanently red — a standing false signal that drowns
- * real ones (the gate was scanning objects it does not own).
- * Boundary: runtime logs are NOT the secrets surface. If a secret is printed
- * into a runtime log, that is a defect of the PRINTER (redaction discipline,
- * DEV-004 / RedactingWriter), never something a log-file scanner should patch.
- * The remaining face is repo hygiene: a plaintext secret in a TRACKED
- * .log/.jsonl/.txt file must still be caught (reverse control, --selftest).
- *
- * Usage:
- *   node packages/xhkit/src/gates/scan-log-secrets.mts [path ...]   # default root: logs/
- *   node packages/xhkit/src/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
- *
- * Exit codes:
- *   0  clean (all scanned files are tracked and pattern-free; untracked files
- *      are skipped and the skip count is printed)
- *   1  hit found in a tracked file, unreadable file (fail-closed), or selftest
- *      failure
- *   2  cannot answer: git is unavailable or the cwd is not inside a git
- *      repository — a gate that cannot run must never look green
- */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,8 +10,6 @@ const PATTERNS = [
   { name: 'bearer-token', re: /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { name: 'jwt', re: /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g },
   { name: 'private-key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
-  // XH Channel: envelope payloads must never carry secrets; catch
-  // Authorization/pwd-style keys inside channel/LogRecord JSON fields.
   {
     name: 'quoted-secret-field',
     re: new RegExp(
@@ -78,7 +50,6 @@ function collectFiles(path, out) {
   if (LOG_FILE_RE.test(path)) out.push(path)
 }
 
-/** Files under roots that git tracks; null = git could not answer (exit 2). */
 function trackedFilesUnder(roots, cwd) {
   const result = spawnSync('git', ['ls-files', '-z', '--', ...roots], {
     cwd,
@@ -148,7 +119,6 @@ function scan(roots, cwd = process.cwd()) {
 
 const SECRET_LINE = 'service_token: super-secret-value-12345'
 
-/** Built-in fixtures: the reverse control lives here, not in e2e. */
 function selftest() {
   const root = mkdtempSync(join(tmpdir(), 'scan-log-secrets-selftest-'))
   const repo = join(root, 'repo')

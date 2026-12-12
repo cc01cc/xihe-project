@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// 检查 Runtime target 占用与 workspace 缓存归属（DEV-002 §6 水位线只适用于 in-tree runtime target）。
-// 输出：默认人类可读（首行保持 target=/debug=/release=/h_free=/verdict= 兼容既有调用）；--json 输出结构化 JSON。
-// 退出码：0 = 正常/观察，1 = 越过强制线（in-tree >=20G 或 H 余量 <5G），2 = 检查不完整（无法读取 H 余量/扫描失败）。
-// 零依赖，Node 24+；只读 fs 统计，不枚举删除、不调用 cargo。
 import { existsSync, readdirSync, readFileSync, statSync, statfsSync } from 'node:fs';
 import { dirname, join, isAbsolute, relative, resolve, sep } from 'node:path';
 import { A03_ROOT } from "../paths.mts";
@@ -15,15 +11,10 @@ const WARN_BYTES = 15 * GB;
 const FORCE_BYTES = 20 * GB;
 const FREE_FORCE_BYTES = 5 * GB;
 const JSON_MODE = process.argv.includes('--json');
-// The per-stack cargo target family may live on another volume. This check must
-// look at THAT root — a check that measures a directory nobody builds into reports green
-// about nothing. Unset => the pre-080 `<one>/.tmp/cargo-target` derivation, unchanged.
 const CARGO_TARGET_ROOT_ENV = 'XH_CARGO_TARGET_ROOT';
 
-// Runtime 自身 crate 与 XS（xingshu）独有 crate：作为归属的一级证据（fingerprint 目录名去 hash）。
 const XH_CRATE_PREFIXES = ['xihe-runtime', 'xihe-container-runtime', 'xihe-stdio-fixture'];
 const XS_CRATE_PREFIXES = ['xingshu-cli', 'xingshu-core', 'xingshu-server'];
-// dep-info 源路径前缀（二级证据）：workspace 下的仓库目录名。
 const SOURCE_OWNER = { 'A03-xihe': 'XH', 'A08-xingshu': 'XS' };
 
 function fmt(bytes) {
@@ -77,7 +68,6 @@ function fingerprintOwner(profileDir) {
   return null;
 }
 
-// 二级证据：target 根只有 bin 的 *.d（deps/*.d 只含 registry 源，不用于归属）。
 function depInfoOwner(profileDir) {
   let entries;
   try {
@@ -104,7 +94,6 @@ function depInfoOwner(profileDir) {
     }
   }
   if (found.size === 0) {
-    // 有源路径但不属于已知项目（如 PLAN 探针 crate）：保留线索，owner 仍为 unknown。
     if (roots.size > 0) return { owner: 'unknown', evidence: `depinfo:${[...roots].sort().join(',')}` };
     return null;
   }
@@ -125,10 +114,6 @@ function detectOwner(dir) {
   return { owner: 'unknown', evidence: 'no-fingerprint-or-depinfo-evidence' };
 }
 
-// one/.tmp/cargo-target：从当前仓库根向上找到包含 .tmp/cargo-target 的 workspace 根（2026-11-01 起构建输出统一落 .tmp）。
-// `XH_CARGO_TARGET_ROOT` wins over the walk-up derivation. A set-but-unusable
-// value is a hard failure: reporting on a directory nobody builds into is the exact
-// "green about nothing" failure this script exists to prevent.
 function configuredExternalRoot() {
   const raw = typeof process.env[CARGO_TARGET_ROOT_ENV] === 'string' ? process.env[CARGO_TARGET_ROOT_ENV].trim() : '';
   if (raw === '') return null;
@@ -149,10 +134,6 @@ function configuredExternalRoot() {
 function deriveExternalRoot() {
   const override = process.env.CARGO_TARGET_DIR;
   if (override) {
-    // Pre-080 this used the regex `\.[\\/]tmp[\\/]cargo-target…`, which expects ".<sep>tmp"
-    // while real paths are "<sep>.tmp" — it never matched, so a CARGO_TARGET_DIR pointing
-    // outside the walk-up tree was silently ignored. Fixed while adding the root variable
-    // while adding the root variable; behavior only changes when CARGO_TARGET_DIR really points at such a root.
     const resolved = resolve(override);
     const matched = /[\\/]\.tmp[\\/]cargo-target(?:[\\/][^\\/]+)?$/.test(resolved);
     if (matched) return /[\\/]\.tmp[\\/]cargo-target$/.test(resolved) ? resolved : join(resolved, '..');
@@ -163,7 +144,6 @@ function deriveExternalRoot() {
     try {
       if (statSync(candidate).isDirectory()) return candidate;
     } catch {
-      // 继续向上找
     }
     const parent = dirname(current);
     if (parent === current) break;
@@ -176,14 +156,8 @@ function findExternalRoot() {
   return configuredExternalRoot() ?? deriveExternalRoot();
 }
 
-// After the target family moved volumes the stacks keep running from an already
-// deleted image, and `<root>/main/debug/xihe-runtime.exe` only reappears on the next build
-// or restart. That absence is EXPECTED, so it must never read as FAIL/gate-block. Classify
-// explicitly (present / migrated-away / unverifiable) and never let it touch `verdict`.
 function probeRuntimeBinary() {
   const raw = typeof process.env[CARGO_TARGET_ROOT_ENV] === 'string' ? process.env[CARGO_TARGET_ROOT_ENV].trim() : '';
-  // A linked worktree namespaces its keys under <root>/<worktree-dir>/ (see
-  // stack-cargo-target.mjs), so probe that layout too when this checkout is one.
   let laneName = null;
   try {
     if (statSync(join(root, '.git')).isFile()) laneName = root.split(/[\\/]/).pop();
@@ -238,8 +212,6 @@ function probeRuntimeBinary() {
   };
 }
 
-// 2026-11-01 用户裁定：构建输出统一落 one/.tmp（cargo-target / venvs），.local 只放运行产物与证据。
-// 这里检测历史遗留的 `.local/cargo-target`，只报告不删除。
 function legacyLocalRoot(externalRoot) {
   const base = externalRoot ? dirname(dirname(externalRoot)) : root;
   const candidate = join(base, '.local', 'cargo-target');
@@ -277,7 +249,6 @@ function scanExternalRoot() {
       item.owner = owner.owner;
       item.evidence = owner.evidence;
     } catch (error) {
-      // 并发构建可能瞬时拒绝访问：保留该目录项并标注，而不是让整个检查失败。
       item.evidence = `scan-error:${error.code ?? error.message}`;
     }
     totalBytes += item.bytes;
@@ -303,8 +274,6 @@ function scanCargoTargetDir(externalRoot) {
   const stats = dirStats(resolved, true);
   const debug = profileStats(join(resolved, 'debug'));
   const release = profileStats(join(resolved, 'release'));
-  // Prefix check instead of a `.tmp/cargo-target` regex: with XH_CARGO_TARGET_ROOT the
-  // root can be any absolute path, but "is this inside the shared root?" stays answerable.
   const normalizedRoot = externalRoot ? resolve(externalRoot) : null;
   const insideExternalRoot = Boolean(normalizedRoot) && (resolved === normalizedRoot || resolved.startsWith(normalizedRoot + sep));
   return {
@@ -340,7 +309,6 @@ try {
   const fsStat = statfsSync(root.slice(0, 3));
   free = Number(fsStat.bavail) * Number(fsStat.bsize);
 } catch (error) {
-  // An unknown free-space measurement cannot be reported as a successful check.
   freeError = error.message;
 }
 

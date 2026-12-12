@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# CP-Agent-PostgreSQL real-process suite.
-# Teardown is mandatory on PASS / FAIL / interruption: the EXIT/INT/TERM trap
-# always runs `docker compose down`, so a failed pytest or a Ctrl+C can no
-# longer leave the partial stack running (previously `set -e` exited before
-# the unconditional `docker compose down` at the bottom of the script).
-# Toolchain resolution: the task shell does not always carry the mise tool
-# PATH (observed 2026-09-25: `uv`/`cargo: command not found` inside the
-# runner), so uv/cargo fall back to `mise x -- <tool>` and the preflight
-# prints where each tool resolved from.
 set -uo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_DIR"
@@ -18,9 +9,6 @@ AGENT_PORT="${XIHE_AGENT_PORT:-12632}"
 export XIHE_CP_PORT="${CP_PORT}"
 export XIHE_AGENT_PORT="${AGENT_PORT}"
 
-# Compose requires four distinct stack secrets. Generate
-# ephemeral values for a standalone run; an explicit operator-provided value
-# still wins. The retired XIHE_CP_API_TOKEN is never exported.
 stack_secret() {
   node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
 }
@@ -39,7 +27,6 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 tool_or_mise() {
-  # $1 = tool name; prints either the bare tool or the mise delegation prefix.
   if command -v "$1" >/dev/null 2>&1; then
     command -v "$1"
   else

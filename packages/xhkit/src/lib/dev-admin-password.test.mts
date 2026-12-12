@@ -26,13 +26,9 @@ import {
     writeDevAdminPasswordFile,
 } from "./dev-admin-password.mts";
 
-// 乙案最小版 + B′：钉住「四层优先级（OS env > 文件 > .env 链 > 生成）+ 不 materialize + 不打印密码值」。
-// 全部在 os.tmpdir() 的临时 checkout 里跑，不读开发者机器上真实的 .env / .local。
-
 const SECRET = "s3cret-from-env-chain-9f2a";
 const FILE_SECRET = "s3cret-from-persisted-file-7b1c";
 
-/** 造一个假 checkout：有 `.git` 目录（`.env` 链靠它找根），可选写 `.env`。 */
 function fakeRoot(t, { envLines = "" } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "dev-admin-pw-"));
     mkdirSync(join(dir, ".git"), { recursive: true });
@@ -70,7 +66,6 @@ describe("resolveDevAdminPassword 优先级（B′：OS env > 持久文件 > .en
         assert.equal(result.length, "explicit-env-pw".length);
         assert.equal(result.file, null, "env 来源不落盘");
         assert.equal(result.persisted, "none");
-        // 只读：已有文件一个字节都不动
         assert.equal(readFileSync(file, "utf8").trim(), FILE_SECRET);
     });
 
@@ -96,7 +91,6 @@ describe("resolveDevAdminPassword 优先级（B′：OS env > 持久文件 > .en
         const result = resolveDevAdminPassword({ projectRoot: root, env: {} });
         assert.equal(result.source, "file");
         assert.equal(result.password, FILE_SECRET, "文件即真相：.env 链不得覆盖已持久的值");
-        // 也**不**把链值写进文件（无 materialize）
         assert.equal(readDevAdminPasswordFile(devAdminPasswordFile(root)), FILE_SECRET);
     });
 
@@ -130,7 +124,6 @@ describe("resolveDevAdminPassword 优先级（B′：OS env > 持久文件 > .en
         assert.equal(result.file, join(root, ".local", "dev", "admin-password"));
         assert.ok(existsSync(result.file), "the generated password must be persisted");
         assert.equal(readFileSync(result.file, "utf8").trim(), result.password);
-        // 目录 0700 / 文件 0600（Windows 上 mode 位是建议值，真正的控制在 ACL，故只在 POSIX 断言）
         if (process.platform !== "win32") {
             assert.equal(statSync(result.file).mode & 0o777, 0o600);
             assert.equal(statSync(join(root, ".local", "dev")).mode & 0o777, 0o700);
@@ -161,7 +154,6 @@ describe("formatDevAdminPassword（只打非密元数据）", () => {
         const result = resolveDevAdminPassword({ projectRoot: root, env: { [ADMIN_PASSWORD_ENV]: SECRET } });
         const line = formatDevAdminPassword(result);
         assert.match(line, /source=env\b/);
-        // D4：长度是派生量（可用于缩小暴力面）⇒ 元数据行里不许出现。
         assert.ok(!/length=/.test(line), `log line must not leak the length: ${line}`);
         assert.ok(!line.includes(SECRET), `log line leaked the password: ${line}`);
         assert.ok(!line.includes(SECRET.slice(0, 8)), "not even a prefix may leak");
@@ -197,7 +189,6 @@ describe("buildResetAdminCommand（复用既有入口、密码完全不进命令
         assert.equal(env[RESET_ADMIN_PASSWORD_ENV], SECRET);
         assert.equal(env.XIHE_STACK_ID, "stack-2");
         assert.equal(env.PATH, "x");
-        // 独立函数：不传 env 时以 process.env 为底仍是新对象，不会写坏 process.env
         const fresh = resetAdminEnv({ password: SECRET });
         assert.equal(fresh[RESET_ADMIN_PASSWORD_ENV], SECRET);
         assert.notEqual(fresh, process.env);
@@ -252,7 +243,6 @@ describe("resolveDevAdminPasswordSafe（解析/落盘失败降级，不炸起栈
         assert.equal(safe.source, "generated");
         assert.equal(safe.persisted, "created");
         assert.equal(safe.length, 32);
-        // 第二次调用（同 root）走持久文件：值稳定、来源翻成 file/reused。
         const direct = resolveDevAdminPassword({ projectRoot: root, env: {} });
         assert.equal(safe.password, direct.password);
         assert.equal(direct.source, "file");
@@ -260,11 +250,6 @@ describe("resolveDevAdminPasswordSafe（解析/落盘失败降级，不炸起栈
     });
 });
 
-// 护栏：`resetAdminEnv()` / `devAdminPasswordFrom()` 出口只许 string。
-// 事故（2026-11-09）：dev-stack 把 `resolveDevAdminPasswordSafe()` 的**结果对象**当密码传下来，
-// Node 强转成 `"[object Object]"`（15 字符，绕开 ResetAdmin 的 <12 位告警）写进库 ⇒ 任何真实
-// 密码都 401，而日志仍是 `ok … length=36`（打的是元数据的 length 字段）。这组测试钉住：
-// 非 string 必须**抛错**，不允许静默强转。
 describe("护栏：密码值必须是 string（禁止对象被强转进子进程 env）", () => {
     test("正常路径：resetAdminEnv() 的值是 string，且与传入密码逐字节相同", () => {
         const env = resetAdminEnv({ env: { PATH: "/usr/bin" }, password: SECRET });
@@ -277,11 +262,9 @@ describe("护栏：密码值必须是 string（禁止对象被强转进子进程
         const root = fakeRoot(t);
         const safe = resolveDevAdminPasswordSafe({ projectRoot: root, env: {} });
         assert.equal(safe.ok, true);
-        // 事故原样：把整个结果对象传进来
         assert.throws(() => resetAdminEnv({ password: safe }), /必须是 string/);
         assert.throws(() => resetAdminEnv({ password: undefined }), /必须是 string/);
         assert.throws(() => resetAdminEnv({ password: null }), /必须是 string/);
-        // 已经被别处 String() 过的对象串同样拒收
         assert.throws(() => resetAdminEnv({ password: String(safe) }), /\[object /);
         assert.throws(() => resetAdminEnv({ password: "   " }), /不能为空/);
         assert.throws(() => assertPasswordString(42), /必须是 string/);
@@ -289,18 +272,15 @@ describe("护栏：密码值必须是 string（禁止对象被强转进子进程
 
     test("ok=false ⇒ devAdminPasswordFrom() 返回 null（env 里不会出现该键）", (t) => {
         const root = fakeRoot(t);
-        // 失败契约（真实失败原因见 resolveDevAdminPasswordSafe 的用例）：只要 ok!==true 就必须 null
         assert.equal(devAdminPasswordFrom({ ok: false, reason: "EACCES: permission denied" }), null);
         assert.equal(devAdminPasswordFrom(null), null);
         assert.equal(devAdminPasswordFrom(undefined), null);
-        // 正向：成功结果取出的是字符串本身，不是对象
         const ok = resolveDevAdminPasswordSafe({ projectRoot: root, env: {} });
         assert.equal(typeof devAdminPasswordFrom(ok), "string");
         assert.equal(devAdminPasswordFrom(ok), ok.password);
     });
 });
 
-// 来源可观测的契约（只读 / 非密 / 单一链条）+ 不物化。
 describe("describeDevAdminSource（只读、非密、单一链条）", () => {
     test("文件命中 ⇒ source=file，且带出持久路径与 hasFile", (t) => {
         const root = fakeRoot(t);
@@ -323,7 +303,6 @@ describe("describeDevAdminSource（只读、非密、单一链条）", () => {
         const root = fakeRoot(t, { envLines: `${ADMIN_PASSWORD_ENV}=${SECRET}\n` });
         const info = describeDevAdminSource({ checkoutRoot: root, env: {} });
         assert.equal(info.source, "env-file");
-        // 来源文件必须由链加载器自己给出（第二份链条 = 同一事实多处写）。
         assert.ok(info.envFile && info.envFile.endsWith(".env"), `expected the .env file, got ${info.envFile}`);
     });
 
@@ -366,10 +345,6 @@ describe("resolveDevAdminPassword({persist:false})（只读解析）", () => {
     });
 });
 
-// ①：upsert **结论行**的常驻守卫。落地时「每条 ok/FAILED/skipped
-// 都带 source=/persisted=」只有一次性 harness 验证（随 .tmp 清掉）；这里把逐字节 golden、
-// 可答性字段必在、值/长度零外泄三件事钉成常驻测试。golden 与抽取前的内联模板串逐字节等值
-// （2026-11-17 八路对照实测），改文案必须同批改这里 —— 单边漂移即红。
 describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
     const OK_LINE = "[dev-stack] dev admin upsert: ok stack=stack-2 source=env persisted=none (value not logged, 1234ms)";
     const FAILED_EXIT3 = "[dev-stack] dev admin upsert: FAILED source=generated persisted=created (exit 3, 500ms) — "
@@ -421,7 +396,6 @@ describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
     test("值卫生：任何结论行不含密码值、不含 length=（长度也是派生量）", () => {
         const SENTINEL = "sentinel-pw-3f9a2b7c4d5e6f80";
         for (const info of ALL_CASES) {
-            // 哨兵值从任何字段都不该被回显 —— 格式化器只认元数据字段，多余的键一律忽略。
             const line = formatDevAdminUpsertLine({ ...info, password: SENTINEL, value: SENTINEL });
             assert.ok(!line.includes(SENTINEL), `结论行泄露了值: ${line}`);
             assert.ok(!line.includes(SENTINEL.slice(0, 8)), "前缀也不行");
@@ -441,9 +415,6 @@ describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
     });
 });
 
-// 接线守卫：dev-stack.mjs 的六处结论行必须**经由**这个纯函数，而不是回退成内联模板串
-// （回退 = golden 还在但测不到真实输出，正是旧 harness 消失后的原缺陷形态）。
-// 静态读源码的先例：stack-run.test.mjs 对 childEnv 的接线断言（CLI 无调用 seam）。
 describe("dev-stack.mts 结论行接线（防回退内联串）", () => {
     const source = readFileSync(new URL("../dev-stack.mts", import.meta.url), "utf8");
 

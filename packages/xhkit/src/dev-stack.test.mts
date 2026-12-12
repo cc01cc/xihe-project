@@ -1,12 +1,3 @@
-/**
- * `dev-stack gc --stacks` / `gc --orphans` 的判据测试。
- *
- * 为什么走 CLI 而不是 import：`dev-stack.mjs` 是「import 即执行」的脚本（顶层就 parseArgs +
- * 落 `process.argv`），import 它会直接跑 `status`。所以这里用 `spawnSync` 打 CLI，夹具全部
- * 落在**临时 projectRoot** 的 `.xihe-stacks/<n>/lease.json` 上——真实仓库的租约与端口一律不碰。
- *
- * 只读：`gc --stacks` 在 dry-run 下只读 `docker ps/inspect` 与文件 mtime，不 stop/rm 任何东西。
- */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -18,11 +9,6 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./dev-stack.mts', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'dev-stack-gc-'));
 
-/**
- * `dev-stack.mjs` 在启动时校验 cwd 是 A03 checkout（`packages/*` + `packages/xhkit/src/stack-run.mts`）。
- * 夹具根必须长成那个形状，否则测的就不是分级逻辑而是入口守卫。只建空目录/空文件，
- * 不放任何可执行内容 —— `gc --stacks` 不会去读它们。
- */
 function prepareFixtureRoot() {
   for (const dir of ['packages/control-plane', 'packages/runtime', 'packages/agent', 'packages/ui', 'packages/xhkit/src']) {
     mkdirSync(join(root, dir), { recursive: true });
@@ -31,7 +17,6 @@ function prepareFixtureRoot() {
 }
 prepareFixtureRoot();
 
-/** 写一份租约夹具：`heartbeatAgoMs` 决定它的「最后活动时刻」。 */
 function writeLease(slot, { heartbeatAgoMs, who = null, phase = 'started' } = {}) {
   const dir = join(root, '.xihe-stacks', String(slot));
   mkdirSync(dir, { recursive: true });
@@ -49,12 +34,8 @@ function writeLease(slot, { heartbeatAgoMs, who = null, phase = 'started' } = {}
     startedAt: at,
     heartbeatAt: at,
   }, null, 2)}\n`, 'utf8');
-  /* 租约文件自己的 mtime 也是「活动时刻」的来源之一；夹具必须把它也调到同一时刻，
-   * 否则刚写的文件会让 idle=0（那在真实场景里是对的，在夹具里会掩盖分级逻辑）。 */
   const atSeconds = Date.now() / 1000 - heartbeatAgoMs / 1000;
   utimesSync(join(dir, 'lease.json'), atSeconds, atSeconds);
-  /* 槽位目录的 mtime 同样是活动来源之一（它会在租约之外被日志/状态写入刷新）。
-   * 夹具里最后再调一次，保证「最新 mtime」就是心跳那一刻。 */
   utimesSync(dir, atSeconds, atSeconds);
 }
 
@@ -64,7 +45,6 @@ function clearLeases() {
 
 function runGc(args, extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
-  /* 夹具要测「默认保护名单」，所以清掉可能由外层 lane 设置的 env 覆盖（除非本测显式给定）。 */
   if (!('XIHE_JANITOR_PROTECTED_STACKS' in extraEnv)) delete env.XIHE_JANITOR_PROTECTED_STACKS;
   const res = spawnSync(process.execPath, [
     script, 'gc', ...args, '--cwd', root, '--docker-check', 'off', '--listener-check', 'off',
@@ -81,7 +61,6 @@ function readJson(out) {
   const start = out.indexOf('{');
   const end = out.lastIndexOf('}');
   assert.ok(start >= 0 && end > start, `没有 JSON 输出：${out.slice(0, 400)}`);
-  /* stderr（如 --protect-none 的 WARN）会被拼在 stdout(JSON) 之后，截到最后一个 } 再解析。 */
   return JSON.parse(out.slice(start, end + 1));
 }
 
@@ -157,8 +136,6 @@ test('取不到任何活动时刻 ⇒ unknown，绝不按「很旧」回收', ()
   for (const entry of empty) {
     assert.equal(entry.tier, 'unknown', got.out);
     assert.equal(entry.reclaimable, false, `${entry.stackId} 无活动时刻却可回收：${got.out}`);
-    /* skipReason 先命中更硬的保留规则（protected-slot / 保留前缀）才轮到 activity-unknown；
-     * 只要它不是 null 且不是 stale，就说明这条被正确挡住了。 */
     assert.ok(['activity-unknown', 'protected-slot'].includes(entry.skipReason), got.out);
   }
 });
@@ -235,8 +212,6 @@ test('--protect-none 反证恢复 reclaimable（stack-2 变可回收）+ WARN', 
 test('protected 栈 --apply 零动作（不 spawn stop、applied 为空）', () => {
   clearLeases();
   writeLease(2, { heartbeatAgoMs: 30 * 86400000 });
-  /* 只针对 protected 的 stack-2 跑 --apply：reclaimPlan 为空 ⇒ 不 spawn stop（不碰真实端口）。
-   * 这正是「protected 的容器不会被回收」的机制：apply 只对 reclaimable 的栈动作。 */
   const got = runGc(['--stack', '2', '--stacks', '--json', '--apply']);
   assert.equal(got.code, 0, got.out);
   const json = readJson(got.out);
@@ -256,9 +231,6 @@ test('纯判据自测（分级边界 / 保留前缀 / in-use 父链）：selftes
 
 test('默认 gc（不带新 flag）行为不变：仍是只读 sweep 且 killed=0', () => {
   clearLeases();
-  /* 默认 gc 走**真实端口探测**（`--listener-check off` 只作用于 `--stacks`），
-   * 所以这台机器上别的 lane 在跑的栈会成为 ghost 候选 ⇒ exit 1 是合法读数。
-   * 这里只钉「没杀任何东西 + 不带新 mode 字段」这两条契约，不把别人的活栈当断言对象。 */
   const got = runGc(['--dry-run', '--json', '--listener-check', 'on']);
   const json = readJson(got.out);
   assert.equal(json.mode, undefined, `默认 gc 不应带上 mode 字段：${got.out}`);

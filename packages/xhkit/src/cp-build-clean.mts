@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * Per-stack CP build retention (`xhkit dev cp-clean`).
- *
- * Retention is **explicit only** — the start path never prunes (a build dir that a running stack
- * is still serving from must not vanish because someone restarted a sibling). Default is a
- * dry-run list; `--apply` removes the listed directories, one by one, and skips anything that
- * cannot be removed (locked file, no permission) with a warning instead of aborting.
- *
- * Rules (see `lib/cp-build-dir.mjs` §selectPrunable):
- * - only `<root>/<stack-N>/<sha12>[-dirty]` directories are candidates;
- * - keep the newest `--keep N` (default 3) **plus** the stack's `.current` pointer target;
- * - directories modified in the last 2 minutes are skipped (a build may be writing).
- *
- * Usage:
- *   node packages/xhkit/src/cp-build-clean.mts [--stack N | --all] [--keep N] [--apply] [--json]
- *   (dry-run is the default; `--apply` performs the removals)
- */
 import { rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,7 +11,6 @@ import {
   selectPrunable,
 } from './lib/cp-build-dir.mts';
 
-/** A dir touched this recently may be under an active `mvn` write. */
 const RECENT_WRITE_MS = 2 * 60 * 1000;
 
 function usage(exitCode = 2) {

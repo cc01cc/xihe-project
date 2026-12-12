@@ -1,12 +1,3 @@
-/**
- * Unit tests: the build stamp and the freshness verdict the launcher acts on.
- *
- * Why these matter: the gate's whole value is the `stale → rebuild` decision. If the verdict is
- * wrong in the safe direction it only costs a compile; if it is wrong in the unsafe direction the
- * resident stack silently serves pre-fix classes again. So the decision is a pure
- * function and every branch — fresh / stale / missing stamp / unknown HEAD / short sha — is
- * pinned here.
- */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,7 +67,6 @@ test('cpTargetDir follows XIHE_CP_TARGET_DIR and falls back to the pom default',
     cpTargetDir({ projectRoot, env: { XIHE_CP_TARGET_DIR: 'C:/xihe-build/dev-host' } }),
     resolve('C:/xihe-build/dev-host'),
   );
-  // Relative override resolves against the checkout, never the cwd.
   assert.equal(
     cpTargetDir({ projectRoot, env: { XIHE_CP_TARGET_DIR: 'out/cp-target' } }),
     resolve(projectRoot, 'out/cp-target'),
@@ -183,7 +173,6 @@ test('writeBuildInfo creates classes/META-INF and stamps HEAD', (t) => {
   assert.equal(file, buildInfoPath(targetDir));
   const { info } = readBuildInfo(targetDir);
   assert.deepEqual(info, { commit: HEAD_A, builtAt: '2026-11-04T21:30:00.000Z', dirty: true });
-  // A dirty stamp must NOT be read back as fresh — the same file round-trips to `dirty`.
   assert.equal(evaluateCpFreshness({ targetDir, headCommit: HEAD_A }).status, 'dirty');
 });
 
@@ -199,8 +188,6 @@ test('gitHead yields a full 40-char sha for this checkout', () => {
   assert.match(head.commit, /^[0-9a-f]{40}$/u);
   assert.equal(typeof head.dirty, 'boolean');
 });
-
-/* ------------------------------------------- L4 status row / L5 runner assertion */
 
 const fakeRun = (stdout, status = 0) => () => ({ status, stdout, stderr: status === 0 ? '' : 'boom' });
 

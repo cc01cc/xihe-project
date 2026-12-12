@@ -3,10 +3,6 @@ import { test } from 'node:test';
 
 import { classifyListener, SERVICE_OWNER, serviceForPort } from './stack-orphan.mts';
 
-// the ownership decision must be pure and testable without PowerShell.
-// Ownership = listens on a stack port AND matches the service identity profile;
-// anything else is foreign (reported, never killed).
-
 const PORTS = { cp: 12631, runtime: 12633, agent: 12632, ui: 12630, postgres: 12634 };
 
 test('a runtime listener on the runtime port is killable', () => {

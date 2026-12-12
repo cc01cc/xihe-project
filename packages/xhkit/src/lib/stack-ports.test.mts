@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * 回归：内置端口表必须与约定表逐项一致。
- *
- * 这份期望值是**冻结契约**（对应 one 侧端口分配文档与 `spec/stack-contract.md §2`）：
- * - 8 个 stack × 5 个端口（ui/cp/agent/runtime/postgres），逐段显式登记；
- * - 派生值（compose project / 库名 / host root / 日志目录 / 运行时状态目录）；
- * - `.env.dev` 的 stack-1 基线必须与内置表一致（改端口时两侧同批更新）。
- *
- * 跑法：`node --test packages/xhkit/src/lib/stack-ports.test.mts`
- */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -134,7 +124,6 @@ test("applyDatabaseOverride：只改库名与三个消费键，端口/compose �
   assert.equal(overridden.env.XIHE_CP_DATASOURCE_URL, "jdbc:postgresql://localhost:12644/xihe_accept");
   assert.equal(overridden.env.XIHE_PG_DSN, "postgresql+psycopg://xihe:@localhost:12644/xihe_accept");
   assert.equal(overridden.env.POSTGRES_DB, "xihe_accept");
-  // 原对象不被就地修改：覆盖是纯函数。
   assert.equal(derived.database, "xihe_2");
   assert.equal(derived.env.POSTGRES_DB, "xihe_2");
 });

@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Maven `-Dtest` zero-match guard.
- *
- * `mvn test -Dtest=<typo>` can print BUILD SUCCESS while executing **zero** tests and
- * writing **no** surefire reports. This script reads the reports Maven just wrote and
- * fails when there is nothing to prove execution:
- *   - reports dir missing / no TEST-*.xml        ⇒ exit 1 (zero-execution false green)
- *   - total tests= is 0                          ⇒ exit 1
- *   - total tests > 0                            ⇒ exit 0
- *   - malformed args / unreadable XML            ⇒ exit 2
- *
- * Usage: node packages/xhkit/src/gates/check-test-executed.mts [--reports <dir>] [--json]
- * Default reports dir: <cwd>/target/surefire-reports (run from packages/control-plane,
- * or pass an explicit --reports when -Dxihe.target.dir is used).
- */
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,7 +11,6 @@ export function summarizeReports(reportsDir, { since = null } = {}) {
     for (const name of fs.readdirSync(reportsDir)) {
         if (!name.startsWith("TEST-") || !name.endsWith(".xml")) continue;
         const fullPath = path.join(reportsDir, name);
-        // 只统计本次运行写出的报告；否则旧的 surefire 报告会让 0 执行也"绿".
         if (since !== null && fs.statSync(fullPath).mtimeMs < since) continue;
         const text = fs.readFileSync(fullPath, "utf8");
         const tests = /\btests="(\d+)"/.exec(text);

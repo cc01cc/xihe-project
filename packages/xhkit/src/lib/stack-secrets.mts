@@ -26,13 +26,11 @@ function stackDirectoryIndex(stackId) {
   return index;
 }
 
-/** `<projectRoot>/.xihe-stacks/<index>/secrets.env`, the same index as instance-id. */
 export function stackSecretsPath(projectRoot, stackId) {
   return resolve(projectRoot, '.xihe-stacks', stackDirectoryIndex(stackId), SECRETS_FILE_NAME);
 }
 
 function randomSecret() {
-  // 32 bytes of entropy. Hex keeps the file format boring (no quotes/escapes).
   return randomBytes(32).toString('hex');
 }
 
@@ -98,8 +96,6 @@ function envOverrideValues(env) {
     }
   }
   if (provided === 0) return null;
-  // Partial overrides are ambiguous: the caller asked for a different secret but
-  // did not supply the whole bundle, so fall back to the file instead of mixing.
   return provided === STACK_SECRET_KEYS.length ? values : null;
 }
 
@@ -117,8 +113,6 @@ function writeSecretFileAtomic(file, props) {
     try {
       chmodSync(tmp, 0o600);
     } catch (error) {
-      // Windows has no POSIX mode. The file still lives inside the checkout's
-      // ignored stack directory; record the limitation without widening scope.
       if (process.platform !== 'win32') throw error;
     }
     renameSync(tmp, file);
@@ -133,19 +127,6 @@ function writeSecretFileAtomic(file, props) {
   }
 }
 
-/**
- * Load one stack's directional service tokens plus the credential-rotation
- * operator token.
- *
- * Precedence:
- * 1. all four keys in `env` (an explicit operator override, persisted so the
- *    next restart sees the same bundle);
- * 2. the existing `secrets.env`, supplementing only missing keys;
- * 3. generate all four.
- *
- * Existing values are never overwritten by the supplement path. A file with
- * duplicate or public dev values is a refusal, not a repair.
- */
 export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.env } = {}) {
   const file = stackSecretsPath(projectRoot, stackId);
   const override = envOverrideValues(env);
@@ -189,7 +170,6 @@ export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.e
   });
 }
 
-/** Metadata only: key name, length and source. Never the value. */
 export function describeStackSecrets(bundle) {
   const described = {};
   for (const key of STACK_SECRET_KEYS) {
@@ -201,7 +181,6 @@ export function describeStackSecrets(bundle) {
   return Object.freeze(described);
 }
 
-/** The exact token env one spawned target may receive. */
 export function stackSecretEnvForTarget(target, bundle) {
   const env = {};
   if (target === 'cp') {
@@ -217,11 +196,6 @@ export function stackSecretEnvForTarget(target, bundle) {
   return Object.freeze(env);
 }
 
-/**
- * All stack secrets, used only for `docker compose` interpolation while the
- * compose file still requires the keys to be present. The services themselves
- * receive only the per-target subset above.
- */
 export function stackSecretEnvAll(bundle) {
   return Object.freeze(Object.fromEntries(
     STACK_SECRET_KEYS.map((key) => [key, bundle.values[key]]),

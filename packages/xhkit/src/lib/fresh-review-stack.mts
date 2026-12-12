@@ -1,17 +1,3 @@
-/**
- * Fresh WebUI review stack: pure planning rules for `dev-stack start --fresh-review`.
- *
- * The review stack must be reproducible: one exclusive stack slot, this stack's own
- * database, this stack's own data root, and a journal-free seed. The rules live here
- * (no IO, no docker) so they can be unit tested; `dev-stack.mts` only executes them.
- *
- * Two hard boundaries:
- * - Protected stacks (default stack-1/2/5) are never reset. stack-2 is the acceptance
- *   anchor, so a review command must not be able to clear it by accident.
- * - An environment override that points the workspace root / runtime state outside the
- *   derived stack directory makes "quarantine this stack's data" a lie. Refuse instead of
- *   moving or, worse, deleting another checkout's data.
- */
 import { isAbsolute, relative, resolve } from 'node:path';
 
 export const FRESH_REVIEW_PROTECTED_STACKS = Object.freeze(['stack-1', 'stack-2', 'stack-5']);
@@ -24,14 +10,6 @@ export class FreshReviewError extends Error {
   }
 }
 
-/**
- * A service fact is alive when either its recorded process or its port is present.
- * `dev-stack start` already owns the process/port facts; this function only judges.
- *
- * @param {{stackId: string, serviceFacts?: Array<{service: string, alive?: boolean, listening?: boolean}>,
- *          protectedStacks?: readonly string[]}} input
- * @returns {{ok: true} | {ok: false, code: string, reason: string}}
- */
 export function validateFreshReviewTarget({
   stackId,
   serviceFacts = [],
@@ -63,16 +41,6 @@ function insideRoot(projectRoot, candidate) {
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
-/**
- * Plan the recoverable move of this stack's data root and runtime state.
- *
- * The destination is `<projectRoot>/.xihe-stacks/<n>/quarantine/<stamp>/...`; the caller
- * performs `renameSync` only. A failed move must abort the start before any service spawns,
- * because a half-moved data root is exactly the stale-state trap this command exists to remove.
- *
- * @param {{projectRoot: string, stackIndex: number, hostRoot: string, runtimeStateDir: string,
- *          env?: Record<string, string | undefined>, stamp?: string}} input
- */
 export function planFreshReviewQuarantine({
   projectRoot,
   stackIndex,
@@ -119,10 +87,6 @@ export function planFreshReviewQuarantine({
   };
 }
 
-/**
- * Machine verdict for the seeded defaults. `seedStatus` may be null when CP has not
- * answered yet; the counts are the authoritative reading (the status journal is not).
- */
 export const FRESH_REVIEW_MINIMUMS = Object.freeze({
   adminUsers: 1,
   seededSkills: 3,
@@ -131,11 +95,6 @@ export const FRESH_REVIEW_MINIMUMS = Object.freeze({
   workspaces: 1,
 });
 
-/**
- * A fresh review stack is checked before any UI action, so the default roster is
- * exact, not "at least". `credentialedConnections` is the reverse assertion for
- * the empty-connection stage: any bound credential is red.
- */
 export const FRESH_REVIEW_EXACT_COUNTS = Object.freeze({
   agentPrincipals: 7,
   seededAgents: 3,
@@ -185,7 +144,6 @@ export function judgeFreshReviewSeed({ seedStatus = null, counts = null } = {}) 
   return { ok: reasons.length === 0, reasons };
 }
 
-/** The SQL must stay one statement: `psql -tAc` prints exactly one JSON line. */
 export const FRESH_REVIEW_COUNTS_SQL = [
   'select json_build_object(',
   "  'adminUsers', (select count(*) from users where email = 'admin@xihe.local'),",

@@ -40,9 +40,6 @@ test("missing executor files are rejected", () => {
 });
 
 test("snapshot layout: A03-root can also serve as workspaceRoot", () => {
-    // `round3-preflight --snapshot-root` passes an A03 checkout whose parent is not
-    // the `one/` workspace. Registry paths still start with `A03-xihe/`; both
-    // layouts must resolve to the same file.
     const file = "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts";
     const standard = resolveExecutorPath(workspaceRoot, file);
     const snapshot = resolveExecutorPath(path.resolve(workspaceRoot, "A03-xihe"), file);

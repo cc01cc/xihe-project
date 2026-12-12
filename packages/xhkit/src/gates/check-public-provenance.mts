@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Public provenance gate: the tracked tree must not leak workspace-private
- * planning identifiers or paths.
- *
- * Why: this repository is published to a public remote, while decision,
- * card and plan ledgers live outside it. A private identifier in a comment
- * or document is unreadable to every external reader and exposes internal
- * process structure. Durable rationale belongs in `spec/`; a comment links to
- * the spec section or to the code/test that enforces the rule.
- *
- * Scope: `git ls-files` only, so untracked build output and logs cannot
- * pollute the result. Generated files are scanned as-is; fix the source and
- * regenerate rather than editing generated output.
- *
- * Baseline: shrink-only per (rule, path). New identifiers, new files and
- * count growth fail; decreases are reported and can be written back. Delete
- * the baseline once every rule reaches zero.
- *
- * Usage:
- *   node packages/xhkit/src/gates/check-public-provenance.mts [--root DIR]
- *   node ... --json
- *   node ... --write-baseline [--allow-new|--allow-grow --reason TEXT]
- *
- * Exit: 0 = within baseline; 1 = new/grown violation; 2 = structural error.
- */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";

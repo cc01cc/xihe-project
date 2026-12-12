@@ -76,11 +76,6 @@ export function validateExecutorFiles(registry: GateRegistry, workspaceRoot: str
     return problems;
 }
 
-/**
- * registry 的 `executor.file` 以 `A03-xihe/` 开头（相对 one 工作区）。
- * 当 `--root` 直接指向 A03 checkout 时，`workspaceRoot` 实际是 A03 根；
- * 先试「workspaceRoot 下含 A03-xihe」的标准布局，再试「A03 checkout 本身」。
- */
 export function resolveExecutorPath(workspaceRoot: string, file: string): string {
     const standard = path.resolve(workspaceRoot, file);
     if (fs.existsSync(standard)) return standard;

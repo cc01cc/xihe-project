@@ -16,7 +16,6 @@ import { resolveBuildTargetForStack } from './cp-build-dir.mts';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 
-/** 在临时目录造一个 targetDir，可选写入 build-info 文本。 */
 function withTargetDir(info, run) {
     const root = mkdtempSync(join(tmpdir(), 'g12-commit-'));
     try {
@@ -87,7 +86,6 @@ test('⑤targetDir 缺失或 read 抛错 ⇒ unknown，且 buildCommitEnv 恒有
     assert.deepEqual(buildCommitEnv(null), { [BUILD_COMMIT_ENV]: '' });
 });
 
-// 注入值必须回答「**这次要跑的**构建是哪个」，而不是「上一次那个目录里躺着的是哪个」。
 const STALE_SHA = 'be2cd4e97554ed9a3d5f5554485574ca81904c89';
 
 test('⑥verdict=fresh ⇒ 注入指针里的 sha（fresh ⇒ 不会重建 ⇒ 必等于将要运行的构建）', () => {
@@ -100,7 +98,6 @@ test('⑥verdict=fresh ⇒ 注入指针里的 sha（fresh ⇒ 不会重建 ⇒ �
 });
 
 test('⑦verdict≠fresh ⇒ 注入空串且**绝不**读旧 targetDir 的 sha（核心回归）', () => {
-    // 旧 targetDir 里**确实躺着**一个合法 sha —— 正是真实事故形态（指针指向上一构建）。
     withTargetDir('commit=' + STALE_SHA + '\nbuiltAt=2026-11-11T13:13:00Z\ndirty=false\n', (targetDir) => {
         for (const verdict of ['stale', 'dirty', 'missing', 'unverified']) {
             const state = buildCommitForBoot({ cpBuild: { verdict, targetDir } });
@@ -128,20 +125,10 @@ test('⑧fresh 才允许调用 read：verdict≠fresh 时 resolve 一次都不�
     assert.equal(ok.value, STALE_SHA);
     assert.equal(calls, 1);
 
-    // 缺省 verdict（cpBuild 为空）按 unverified 处理 —— 不知道就不报值。
     assert.equal(buildCommitForBoot({}).reason, 'cp-build-unverified');
 });
 
-/**
- * 判据③：**同一个问题只有一个实现**。
- *
- * 这两条守的是「路径 B 不许重新长出自己的一套解析」：`cpBuildForStack` 必须把
- * 「找构建目录 → 读戳 → 判新鲜度」整段委托给 `resolveBuildTargetForStack` + `cpBuildStatus`，
- * 且**不得**自己解析 build-info 文本或自带 sha 校验。任何一处重新实现都会造出
- * 「两个来源两个值」——那正是本模块禁止的形态。
- */
 test('⑨cpBuildForStack 委托同一个解析链：targetDir/verdict 与分步调用逐字段相等', () => {
-    // 有指针 ⇒ resolveBuildTargetForStack 走 pointer 分支；用显式 root 隔离，不碰真构建根。
     const root = mkdtempSync(join(tmpdir(), 'g12-stack-'));
     try {
         const stackId = 'stack-9';
@@ -167,7 +154,6 @@ test('⑨cpBuildForStack 委托同一个解析链：targetDir/verdict 与分步�
             env: { XIHE_CP_TARGET_DIR: '' },
             root,
         });
-        // 与分步调用逐字段对照：同一份 lib 实现 ⇒ 必须完全一致（不是「大致相同」）。
         const target = resolveBuildTargetForStack({ root, stackId, env: {}, commit: SHA, dirty: false });
         const expected = cpBuildStatus({
             targetDir: target.targetDir,
@@ -183,19 +169,11 @@ test('⑨cpBuildForStack 委托同一个解析链：targetDir/verdict 与分步�
     }
 });
 
-/**
- * 判据②（负例保护）：**修根不许修成「两条路径一起报错值」**。
- *
- * 非 fresh 时 `cpBuildForStack` + `buildCommitForBoot` 的组合必须仍然给空串 —— 空串是
- * 「不敢报」，不是「没有答案」。若哪天有人为了「让 commit 总能显示」而在这里退回猜测 sha，
- * 这条会红。
- */
 test('⑩非 fresh 的栈 ⇒ cpBuildForStack 拿到的 verdict 让注入为空串（不是猜一个 sha）', () => {
     const root = mkdtempSync(join(tmpdir(), 'g12-stack-'));
     try {
         const stackId = 'stack-9';
         const targetDir = join(root, stackId, 'deadbeefdead');
-        // 指针存在但**没有** build-info 戳 ⇒ verdict=missing，绝不可当 fresh。
         mkdirSync(join(root, stackId), { recursive: true });
         writeFileSync(
             join(root, stackId, '.current'),
@@ -215,4 +193,3 @@ test('⑩非 fresh 的栈 ⇒ cpBuildForStack 拿到的 verdict 让注入为空�
         rmSync(root, { recursive: true, force: true });
     }
 });
-

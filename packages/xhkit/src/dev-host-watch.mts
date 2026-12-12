@@ -4,7 +4,6 @@ import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const projectRoot = process.cwd();
-// stack-run.mjs injects the derived env; defaults keep stack-1 unchanged.
 const logsDir = path.resolve(projectRoot, process.env.XIHE_LOG_DIR || "logs");
 const hostLogFile = path.join(logsDir, "host.log");
 const pollIntervalMs = 15_000;
@@ -69,9 +68,6 @@ function startStack() {
     cwd: projectRoot,
     env: process.env,
     stdio: ["ignore", "pipe", "pipe"],
-    // Windows: avoid spawning a terminal window when the watcher itself runs
-    // without a console (agent runner / detached). Opt back in with
-    // XIHE_DEV_SHOW_CONSOLE=1.
     windowsHide: process.env.XIHE_DEV_SHOW_CONSOLE !== "1",
   });
 
@@ -202,9 +198,6 @@ function stopPostgres() {
 }
 
 function stopWorkspaceContainers() {
-  // only this stack's containers, matched by name prefix + xihe.stack-id
-  // (missing label = legacy stack-1). The previous code referenced an undefined
-  // `command` binding, so shutdown threw before postgres was stopped.
   const prefix = process.env.XIHE_SANDBOX_CONTAINER_PREFIX || "xihe-workspace-ws_";
   const currentStack = process.env.XIHE_SANDBOX_STACK_ID || "stack-1";
   const listed = spawnSync("docker", ["ps", "-a", "--format", "{{.ID}}|{{.Names}}|{{.Label \"xihe.stack-id\"}}"], {

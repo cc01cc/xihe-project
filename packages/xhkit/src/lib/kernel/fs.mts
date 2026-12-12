@@ -1,9 +1,3 @@
-/**
- * Filesystem and path primitives.
- *
- * JSON writing is deterministic: UTF-8 without BOM, LF endings, one trailing
- * newline. Path containment is checked after `resolve`, so `..` cannot escape.
- */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,10 +33,6 @@ function stripBom(text: string): string {
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
-/**
- * @param {string} file
- * @returns {unknown}
- */
 export function readJson(file: string): unknown {
     return JSON.parse(stripBom(fs.readFileSync(file, 'utf8')));
 }
@@ -52,12 +42,6 @@ export interface WriteJsonOptions {
     trailingNewline?: boolean;
 }
 
-/**
- * @param {string} file
- * @param {unknown} value
- * @param {{indent?: number, trailingNewline?: boolean}} [options]
- * @returns {string} the exact text written
- */
 export function writeJson(file: string, value: unknown, options: WriteJsonOptions = {}): string {
     const indent = options.indent ?? 2;
     const trailingNewline = options.trailingNewline ?? true;
@@ -67,11 +51,6 @@ export function writeJson(file: string, value: unknown, options: WriteJsonOption
     return text;
 }
 
-/**
- * @param {string} root
- * @param {string} target
- * @returns {boolean}
- */
 export function isWithin(root: string, target: string): boolean {
     const rootAbs = path.resolve(root);
     const targetAbs = path.resolve(rootAbs, target);
@@ -80,11 +59,6 @@ export function isWithin(root: string, target: string): boolean {
     return !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
-/**
- * @param {string} root
- * @param {string} target
- * @returns {string} absolute target path
- */
 export function assertWithin(root: string, target: string): string {
     const rootAbs = path.resolve(root);
     const targetAbs = path.resolve(rootAbs, target);

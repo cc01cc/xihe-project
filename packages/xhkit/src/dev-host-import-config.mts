@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Internal helper for the explicit `xihe config import` command.
-// It is not part of the default `mise run dev` startup chain.
-// Credentials are passed through environment variables only and never printed.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -13,18 +10,12 @@ const importPath = path.resolve(
 const cpPort = process.env.XIHE_CP_PORT ?? "12631";
 const cpBase = `http://127.0.0.1:${cpPort}`;
 
-// fills missing keys from the .env chain before XIHE_DEV_ADMIN_PASSWORD is
-// read. OS env wins (fill-gaps only). Invoked inside main() — the credential constants
-// below are evaluated at top level, so the chain load must happen before any read;
-// runImportHelper-style tests inject their own env and never hit this path.
 import { loadEnvFileChain } from "./lib/env-file.mts";
 loadEnvFileChain();
 const adminEmail = process.env.XIHE_DEV_ADMIN_EMAIL ?? "admin@xihe.local";
 const adminPassword = process.env.XIHE_DEV_ADMIN_PASSWORD ?? "";
 
 function stripJsonc(text) {
-  // 状态机：只处理字符串之外的内容——剥离 // 行注释与 /* */ 块注释、
-  // 丢弃尾逗号（标准 JSONC 行为）。字符串内容（含 URL、中文标点）原样保留。
   let out = "";
   let i = 0;
   let inStr = false;

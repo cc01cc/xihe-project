@@ -1,19 +1,3 @@
-/**
- * launcher tests (node --test, zero dependencies, no services required).
- *
- * The two contracts the Lead called out:
- *   1. **No CP => the Agent is never started.** The Agent's startup config sync costs 58.46 s
- *      of retry ladder against a missing CP (measured 2026-11-02), which the user experiences
- *      as "the app is hung". The supervisor must fail at the CP step instead.
- *   2. **CP ready => the start order is exactly pg -> cp -> agent -> runtime -> ui.**
- *
- * Plus the two environment/packaging traps that only reproduce in an installed build:
- *   - NO_PROXY containing `[::1]` kills the Agent at import (`Invalid port ':1]'`),
- *   - PostgreSQL readiness cannot rely on psql/pg_isready (the zonky payload is server-only),
- *     so pg's gate is a plain TCP accept.
- *
- * Run: node --test packages/xhkit/src/lib/service-supervisor.test.mts
- */
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -42,7 +26,6 @@ function fakeServices(ports = derived.ports) {
   };
 }
 
-/** Virtual clock: sleeps advance time instead of waiting, so a 240 s budget costs 0 ms. */
 function virtualClock() {
   let clock = 0;
   return {
@@ -97,15 +80,12 @@ test('no CP -> the Agent is never spawned (fail-fast at the CP gate)', async () 
   assert.equal(result.failed.reason, 'readiness timeout');
   assert.deepEqual(rec.spawnOrder, ['pg', 'cp'], 'nothing after the failed CP phase may be spawned');
   assert.ok(!rec.spawnOrder.includes('agent'), 'THE contract: the Agent must not start without a ready CP');
-  // Every probe is persisted (post-mortem support), and the wait never exceeded the budget.
   const cpProbes = rec.probes.filter((entry) => entry.phase === 'cp');
   assert.ok(cpProbes.length >= 2, `every probe must be logged, got ${cpProbes.length}`);
   assert.ok(result.failed.elapsedMs <= 3_000, 'the gate must respect its own timeout');
   assert.ok(clock.elapsed >= 2_000, 'the gate must actually poll until the deadline, not give up early');
-  // The CP hint is wired from the launcher manifest (diagnosability, not a generic message).
   assert.match(result.failed.hint, /CP/);
   assert.match(result.failed.hint, /actuator\/health/);
-  // formatFailure is what the user actually sees.
   const report = formatFailure({ failed: result.failed, started: result.started, logDir: 'C:/logs' });
   assert.match(report, /FAILED at step=cp/);
   assert.match(report, /next:/);
@@ -153,11 +133,9 @@ test('CP ready -> order is pg, cp, agent, runtime, ui', async () => {
       'ready:ui',
     ],
   );
-  // A 503 counts as not ready and costs exactly one poll interval (no fixed sleep).
   const cpReady = result.events.find((entry) => entry.event === 'ready' && entry.phase === 'cp');
   assert.equal(cpReady.attempts, 2);
   assert.equal(cpReady.elapsedMs, DEFAULT_TIMEOUTS.pollMs);
-  // Per-step timing is available for the launcher's summary table.
   assert.ok(result.events.every((entry) => entry.event !== 'ready' || typeof entry.elapsedMs === 'number'));
 });
 
@@ -214,7 +192,6 @@ test('a service that crashes on boot fails in seconds, not after the whole budge
         ? { ready: true, state: 'tcp accept', listening: true }
         : { ready: false, state: 'http ECONNREFUSED', listening: false, url: services[name].url },
   });
-  // The CP process dies right after spawn; every other service stays alive.
   const deps = { ...rec.deps, isServiceRunning: (name) => name !== 'cp' };
   const phases = planPhases({ services, timeouts: { pg: 1_000, cp: 240_000 } });
 

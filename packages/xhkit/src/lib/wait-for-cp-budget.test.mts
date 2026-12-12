@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * Unit tests for the path-layered `dev:wait-cp` budget.
- *
- * Every case here is a **decision**, not I/O: which build path the pre-start verdict selects,
- * which override wins, and what happens to typos (the old code turned them into NaN and reported
- * CP not-ready after one poll tick).
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -29,10 +22,7 @@ test("fresh classes select the reuse path; a not-from-HEAD stamp selects rebuild
 });
 
 test("an unprovable verdict falls back to the safe side", () => {
-    // stack-run boots as-is (with a WARN) when git cannot prove freshness → no clean compile.
     assert.equal(classifyBuildPath(verdict("unverified")), "reuse");
-    // A failed probe is different: it proves nothing, so assume the rebuild (a too-long wait
-    // is recoverable, a too-short one aborts `mise run dev` like a first start).
     assert.equal(classifyBuildPath(null), "rebuild");
     assert.equal(classifyBuildPath({}), "rebuild");
 });
@@ -61,7 +51,6 @@ test("XIHE_WAIT_FOR_CP_TIMEOUT overrides BOTH paths (existing semantics unchange
     const rebuild = selectWaitBudget({ env: { [WAIT_TIMEOUT_ENV]: "300" }, freshness: verdict("stale") });
     assert.equal(rebuild.seconds, 300);
     assert.equal(rebuild.path, "rebuild");
-    // ... and beats the rebuild-only override when both are present.
     const both = selectWaitBudget({
         env: { [WAIT_TIMEOUT_ENV]: "300", [REBUILD_TIMEOUT_ENV]: "999" },
         freshness: verdict("stale"),
@@ -98,7 +87,6 @@ test("invalid or empty override values are explicit errors / treated as unset", 
         () => selectWaitBudget({ env: { [REBUILD_TIMEOUT_ENV]: "abc" }, freshness: verdict("stale") }),
         new RegExp(REBUILD_TIMEOUT_ENV),
     );
-    // Empty / whitespace means "unset" (mise often forwards an empty var).
     const empty = selectWaitBudget({ env: { [WAIT_TIMEOUT_ENV]: "   ", [REBUILD_TIMEOUT_ENV]: "" }, freshness: verdict("stale") });
     assert.equal(empty.seconds, DEFAULT_REBUILD_BUDGET_SECONDS);
 });

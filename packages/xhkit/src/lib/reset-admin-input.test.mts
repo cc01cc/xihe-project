@@ -1,10 +1,3 @@
-// ResetAdmin 的输入优先级与「只改密码」契约。
-//
-// 两层验证：
-//   ①  Java 侧（需要 JDK + spring-security-crypto jar）：用 `--dry-run` 真跑三种输入通道，
-//       断言「stdin > env > --password」与「都缺失 ⇒ 生成」；缺 JDK/jar 时 skip（不假绿）。
-//   ② 静态契约：INSERT 分支必须已删除（V89 删了 users.role），且 fail-explicit 的退出码与
-//       指导文案在位 —— 这条不需要任何运行时依赖，任何环境都应通过。
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,7 +11,6 @@ const SOURCE = join(REPO_ROOT, "packages", "control-plane", "scripts", "ResetAdm
 const PASSWORD_ENV = "XIHE_RESET_ADMIN_PASSWORD";
 const SECRET = "pw-from-test-1234567890";
 
-/** 在 `~/.m2` 里找 spring-security-crypto 的最高版本 jar；找不到返回 null（测试转 skip）。 */
 function findCryptoJar() {
     const base = join(homedir(), ".m2", "repository", "org", "springframework", "security", "spring-security-crypto");
     if (!existsSync(base)) return null;
@@ -35,10 +27,6 @@ const SKIP_REASON = CAN_RUN_JAVA
     ? false
     : "需要 JDK + spring-security-crypto jar（~/.m2）；本机缺失时跳过 Java 侧用例";
 
-/**
- * 跑一次 `--dry-run`：只解析来源、不连库、不回显密码值。
- * @param {{env?: Record<string, string|undefined>, input?: string, args?: string[]}} options
- */
 function dryRun({ env = {}, input, args = [] } = {}) {
     const childEnv = { ...process.env, ...env };
     if (!(PASSWORD_ENV in env)) delete childEnv[PASSWORD_ENV];
@@ -84,8 +72,6 @@ describe("ResetAdmin 输入优先级（stdin > env > --password）", { skip: SKI
         const r = dryRun({});
         assert.equal(r.status, 0, r.stderr);
         assert.match(r.stdout, /password-source = not-provided/);
-        // dry-run 若报 generated，会被读成"这次要随机生成一个新密码"，
-        // 而经 wrapper 调用时真实来源是单源链（B′）—— 实测已误导过一次。
         assert.ok(!/password-source = generated/.test(r.stdout), "dry-run 不得把'没传值'报成'将随机生成'");
     });
 });
@@ -110,7 +96,6 @@ describe("ResetAdmin 只改密码（静态契约，无运行时依赖）", () =>
         assert.match(source, new RegExp(`XIHE_RESET_ADMIN_PASSWORD`));
         assert.match(source, /--password-stdin/);
         assert.match(source, /warnDeprecatedArgv\(\)/);
-        // dry-run 只报来源与长度，绝不打印值
         assert.ok(!/password-source = " \+ password/.test(source));
     });
 });
@@ -120,15 +105,9 @@ describe("reset-admin.ps1 包装层（-Password 不再进 argv）", () => {
 
     test("java 参数里没有 --password；wrapper 的 -Password 入口整条删除", () => {
         assert.ok(!wrapper.includes('"--password"'), "no --password may reach java argv any more");
-        // 不是「接受后悄悄转 env」，而是**参数绑定就拒绝** —— 只要
-        // param 块还声明 -Password，明文就仍然会进 shell 历史，转 env 也救不回来。
         assert.ok(!/\[string\]\$Password/.test(wrapper), "param 块不得再声明 -Password");
         assert.ok(!/\$Password\b/.test(wrapper), "脚本体内不得再引用 $Password");
-        // 单一注入点不变：解析出来的值仍然只在末尾一处进 env。
         assert.match(wrapper, /\$env:XIHE_RESET_ADMIN_PASSWORD = \$resolvedPassword/);
-        assert.match(wrapper, /参数绑定即报错/);
-        // 拒绝靠的是 CmdletBinding：简单脚本会把未知命名参数静默塞进 $args（实测 exit 0），
-        // 删掉这一行 = 把「显式拒绝」换回「静默忽略」，所以它必须被钉住。
         assert.match(wrapper, /\[CmdletBinding\(\)\]/);
     });
 
@@ -137,10 +116,6 @@ describe("reset-admin.ps1 包装层（-Password 不再进 argv）", () => {
         assert.match(wrapper, /\$javaArgs \+= "--dry-run"/);
     });
 
-    // （2026-11-12）：java 侧早已改成 `password-source = not-provided`，
-    // wrapper 的括号文案却还写「上面 java 的 generated 只表示未传值」——**指着一个并不存在的词**，
-    // 照它去读输出会找不到（「读命令自报错源」那个坑的指代版）。
-    // 静态文本断言是唯一能钉住"两处用同一个词"的方式：谁单边改词，这条就红。
     test("dry-run 文案与 java 侧同词：wrapper 不出现 generated，且指向 not-provided", () => {
         assert.ok(!/\bgenerated\b/u.test(wrapper), "wrapper 不得再提 java 侧已不存在的 generated（要指就指 not-provided）");
         assert.match(wrapper, /上面 java 的 not-provided 只表示未传值/u);
@@ -150,8 +125,6 @@ describe("reset-admin.ps1 包装层（-Password 不再进 argv）", () => {
     });
 });
 
-// 静态断言只能证明「源码里没有」，这条证明**真进程**会拒绝 ——
-// 参数绑定失败必须发生在任何副作用之前（不导出 maven classpath、不调 java、不回显值）。
 const HAS_PWSH = spawnSync("pwsh", ["-NoProfile", "-Command", "exit 0"], { encoding: "utf8" }).status === 0;
 
 describe("reset-admin.ps1 真进程：-Password 已被拒绝", { skip: HAS_PWSH ? false : "需要 pwsh" }, () => {

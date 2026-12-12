@@ -1,10 +1,3 @@
-/**
- * Declarative `--flag` parser.
- *
- * Covers the shapes hand-written parsers repeat across the repo:
- * `--flag`, `--key value`, `--key=value`, `-k value`, `--no-flag`, `--`
- * terminator, and repeated flags collected into an array.
- */
 
 export interface ArgvErrorDetails {
     code?: string;
@@ -43,11 +36,6 @@ export interface ArgvResult {
     rest: string[];
 }
 
-/**
- * @param {string[]} argv
- * @param {{strings?: string[], booleans?: string[], repeat?: string[], aliases?: Record<string,string>, defaults?: object}} [spec]
- * @returns {{values: Record<string, unknown>, positionals: string[], rest: string[]}}
- */
 export function parse(argv: readonly string[], spec: ArgvSpec = {}): ArgvResult {
     if (!Array.isArray(argv)) throw new TypeError('parse(argv): argv must be an array');
     const strings = asSet(spec.strings, 'strings');

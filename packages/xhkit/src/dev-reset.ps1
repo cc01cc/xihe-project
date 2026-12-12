@@ -17,7 +17,6 @@
   Perform the destructive dev reset after the backup step.
 .PARAMETER DryRun
   Only print the current state. This is the default when -Reset is omitted.
-#>
 param(
   [switch]$Reset,
   [switch]$DryRun
@@ -31,7 +30,6 @@ if ($Reset -and $DryRun) {
 }
 
 $ProjectRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
-# stack-scoped compose project / database / ports / container prefix.
 $StackJson = & node "$PSScriptRoot/stack-run.mts" env-json
 if ($LASTEXITCODE -ne 0 -or -not $StackJson) {
   throw "Cannot resolve XIHE_STACK_ID; see the error above."

@@ -1,9 +1,3 @@
-/**
- * 门禁结论契约的用例。
- *
- * <p>解析器全部用**真实抓下来的输出**做夹具（不是编的），否则「解析器能跑」和
- * 「解析器能读真输出」是两件事。</p>
- */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -25,8 +19,6 @@ import {
     validateReceipt,
 } from "./gate-receipt.mts";
 
-/* ── 真实输出夹具（2026-11-16 实跑抓取） ── */
-
 const OUT_OXFMT_OK = "\nAll matched files use the correct format.\nFinished in 45ms on 8 files using 32 threads.\n";
 const OUT_OXLINT = "Found 0 warnings and 0 errors.\nFinished in 150ms on 1 file with 220 rules using 32 threads.\n";
 const OUT_VITEST = " Test Files  2 passed (2)\n      Tests  19 passed (19)\n   Duration  1.2s\n";
@@ -44,7 +36,6 @@ const OUT_I18N = JSON.stringify({
     counts: { sourceFiles: 618, keyLiterals: 3711, uniqueKeys: 3258 },
     findings: [{ kind: "unresolved-t" }, { kind: "unresolved-key" }],
 });
-/** 拍图前置门的真实输出形状（stdout = 自己的 receipt JSON）。 */
 const OUT_PREFLIGHT_RECEIPT = JSON.stringify({
     schemaVersion: 1,
     gate: "screenshot-preflight",
@@ -85,8 +76,6 @@ test("vitest：pass 与 fail 都能读出计数（且 tests 含 failed 才叫执
 
     const bad = parseVitest(OUT_VITEST_FAIL);
     assert.equal(bad.numbers.testsFailed, 1);
-    // 执行量 = passed + failed + skipped，不是「只数通过的」——
-    // 只数通过的话，全失败的一次运行会得出 executed=0，反被当成假绿。
     assert.equal(bad.executed.tests, 19);
 });
 
@@ -124,8 +113,6 @@ test("i18n-scan：坏 JSON ⇒ 不可解析", () => {
     assert.equal(parseI18nScan("not json").parsed, false);
 });
 
-/* ── 参数形态的检查点在被调用方 ── */
-
 test("assertBareCommand：环境变量前缀必须被拒，并给可判码", () => {
     const bad = assertBareCommand("FOO=1 pnpm exec vitest run");
     assert.equal(bad.ok, false);
@@ -149,8 +136,6 @@ test("assertBareCommand：裸命令放行", () => {
 test("assertBareCommand：空串属用法错，不是「非裸」", () => {
     assert.equal(assertBareCommand("").code, CODES.E_USAGE);
 });
-
-/* ── 假绿：本契约的核心防线 ── */
 
 test("假绿：executed.tests=0 而 verdict=pass ⇒ 必须被判出来", () => {
     const r = createReceipt({
@@ -200,8 +185,6 @@ test("fail 态不是假绿（红就是红，不需要 executed 自证）", () =>
     });
     assert.equal(isFakeGreen(r), false);
 });
-
-/* ── receipt 结构与四态 ── */
 
 test("四态齐全，且 receipt 带 schemaVersion", () => {
     assert.deepEqual([...VERDICTS], ["pass", "fail", "error", "skipped"]);
@@ -274,7 +257,6 @@ test("门表里每条门都声明了 counter，且 counter 在该门 executed �
         vitest: OUT_VITEST,
         mutate: OUT_MUTATE,
         "i18n-scan": OUT_I18N,
-        // 本门 stdout 就是自己的 receipt ⇒ 夹具用**真跑出来的 receipt**（2026-11-16 抓取形状）。
         "screenshot-preflight": OUT_PREFLIGHT_RECEIPT,
     };
     for (const [gate, spec] of Object.entries(GATES)) {

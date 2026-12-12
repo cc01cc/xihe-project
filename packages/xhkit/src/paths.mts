@@ -6,11 +6,6 @@ export const XHKIT_ROOT = path.resolve(SRC_ROOT, "..");
 export const PACKAGES_ROOT = path.resolve(XHKIT_ROOT, "..");
 export const MODULE_A03_ROOT = path.resolve(PACKAGES_ROOT, "..");
 
-/**
- * 门默认从模块位置推导 A03 根；`process.cwd()` 是当前 checkout 的唯一可信信号。
- * `round3-preflight --snapshot-root` 会在隔离检出里以该检出的绝对路径作为 cwd，
- * 并设置 `XIHE_A03_ROOT`；两者都不成立时才回退模块位置。
- */
 export function resolveA03Root(start = process.cwd()): string {
     const explicit = process.env.XIHE_A03_ROOT;
     if (explicit !== undefined && explicit.trim() !== "") return path.resolve(explicit);

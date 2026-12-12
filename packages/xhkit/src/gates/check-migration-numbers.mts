@@ -1,65 +1,4 @@
 #!/usr/bin/env node
-/**
- * Migration-number gate — turns "read the occupancy announcement before you take a number"
- * from a habit into a check.
- *
- * WHY
- *   On 2026-11-13 two cards computed the same Flyway number minutes apart. The announcement
- *   (a prior plan's tasks.md:19) had ALREADY written that exact failure down: "parallel
- *   lanes may both compute V162 => Flyway duplicate version, the whole stack refuses to start".
- *   It did not help, because reading an announcement is voluntary and the only reader went
- *   back to it afterwards. What actually stopped the collision was a mechanism ("a gap is not
- *   executable": with outOfOrder disabled, applying V163 and later adding V162 makes every
- *   existing database fail at startup).
- *   => The judgement must not depend on somebody remembering to look. This script is that
- *   mechanism for the mechanical half: duplicates, registry parity, unregistered numbers.
- *
- * CHECKS
- *   1. DUPLICATE  two migration files with the same numeric version
- *                 => E_DUPLICATE_MIGRATION_NUMBER (Flyway: duplicate version, stack down).
- *   2. PARITY     the registry's three headline values must equal the measured ones:
- *                 section 1 "mainline upper bound" == measured max,
- *                 section 1 "migration file count" == measured file count,
- *                 section 1 "next free number"     == measured max + 1
- *                 => E_REGISTRY_STALE, printing "registry vs measured" per item.
- *   3. UNREGISTERED  a measured number with no registry row anywhere in the document
- *                 => E_MIGRATION_NOT_REGISTERED (only NEW numbers; the historical rows are not
- *                 required to be rewritten).
- *
- * SCOPE OF CHECK 3 IS A KNAPSACK, NOT A DESIGN (Lead ruling 2026-11-13)
- *   "Anywhere in the document" depends on the registry CURRENTLY splitting "already used" across
- *   three sections (2 = V1-V147, 2.1 = V135+, 2.2 = V148-V159). Narrowing it to section 2.1 would
- *   report ~150 false positives on a clean tree, i.e. the gate would be born red and therefore
- *   get bypassed (a gate nobody can keep green is no gate).
- *   ==> If the registry is ever reorganised into ONE table of used numbers, NARROW THIS BACK to
- *   that table. The criterion ("a new number must be registered") has not changed and must not;
- *   only the range where it is read is provisional, and this comment is the only place that says
- *   so — a range widening that nobody remembers is indistinguishable from a range that was always
- *   wrong.
- *
- * NUMERIC, NEVER LEXICOGRAPHIC
- *   Versions are compared as integers. "V19" > "V100" and "V16" < "V160" under string order;
- *   a lexicographic max is a wrong max, and a wrong max makes the "next free number" wrong in
- *   the most expensive direction (it hands out a number that is already taken).
- *   Fixture 2 pins this: with V16/V19/V100/V160 present, max must be 160 and next 161 — a
- *   string-compare implementation reports max=19.
- *
- * EXIT CODES
- *   0  clean (no findings)
- *   1  at least one finding (each finding prints its code + the file/row that produced it)
- *   2  the script itself could not answer: migration dir missing, registry missing, or the
- *      registry's three headline values could not be parsed. "Could not check" is NOT "clean" —
- *      a gate that silently passes when its input is unreadable is worse than no gate.
- *
- * USAGE
- *   node packages/xhkit/src/gates/check-migration-numbers.mts                # real tree
- *   node packages/xhkit/src/gates/check-migration-numbers.mts --json         # machine-readable
- *   node packages/xhkit/src/gates/check-migration-numbers.mts --selftest     # 5 fixtures, each must fire
- *   node packages/xhkit/src/gates/check-migration-numbers.mts --dir <migration dir> --registry <registry.md>
- *
- * WIRING: not wired into mise/validate on purpose ("prove the judgement fires before
- * hanging it on the pipeline"). Wiring is a separate card.
- */
 
 import {
   readFileSync,
@@ -79,20 +18,8 @@ export const DEFAULT_MIGRATION_DIR = join(
   DEFAULT_REPO_ROOT,
   'packages/control-plane/src/main/resources/db/migration',
 );
-/** The registry lives in the workspace repo (one/), one level above the project repo. */
 export const DEFAULT_REGISTRY = resolve(DEFAULT_REPO_ROOT, '../internal/A03-xihe/docs/migration-numbers.md');
 
-/**
- * 跨仓登记册定位。判据顺序：`--registry` > 本仓兄弟目录 > **主检出**（worktree 场景）。
- *
- * 为什么需要第三步：lane 在 `.worktrees/<slot>` 里跑，`<repoRoot>/../internal/…` 落在
- * `.worktrees/internal/…` ⇒ 每一步都 exit 2。**exit 2 本身是对的**（判不了不是绿），但门在 lane 里
- * 永远绿不了 ⇒ 训练出「这条红是正常的」⇒ 必然被绕过（开不了的门等于没有门）。
- * 第三步不猜路径：`git rev-parse --git-common-dir` 给出**主检出**的 `.git`，其父目录就是主检出根，
- * 登记册在主检出根的同级 `internal/` 下。找不到 ⇒ **保留 exit 2**，并把两条修法打印出来（不静默回落）。
- *
- * @returns {{path:string, via:'explicit'|'repo-sibling'|'main-checkout'|'missing', note:string|null}}
- */
 export function pickRegistry({ explicit, repoRoot, mainCheckoutRoot, exists }) {
   const seen = typeof exists === 'function' ? exists : existsSync;
   if (explicit) return { path: resolve(explicit), via: 'explicit', note: null };
@@ -114,7 +41,6 @@ export function pickRegistry({ explicit, repoRoot, mainCheckoutRoot, exists }) {
   return { path: local, via: 'missing', note: null };
 }
 
-/** 主检出根：`git rev-parse --path-format=absolute --git-common-dir` 的父目录。读不到 ⇒ null（保持 exit 2）。 */
 export function detectMainCheckoutRoot(repoRoot) {
   try {
     const out = execFileSync(
@@ -135,14 +61,12 @@ export const CODES = {
   UNREGISTERED: 'E_MIGRATION_NOT_REGISTERED',
 };
 
-/** Filename -> numeric version. Returns null for anything that is not a V<number>__*.sql file. */
 export function parseMigrationVersion(name) {
   const match = /^V(\d+)__.*\.sql$/.exec(name);
   if (!match) return null;
   return Number.parseInt(match[1], 10);
 }
 
-/** Read the migration directory, compare versions as integers. */
 export function collectMigrations(dir) {
   const names = readdirSync(dir).filter((name) => name.endsWith('.sql'));
   const byVersion = new Map();
@@ -174,16 +98,6 @@ function splitRow(line) {
   return cells.map((cell) => cell.trim());
 }
 
-/**
- * Parse the registry document.
- *
- * Headline values come from the section-1 table (label in cell 0, value in cell 1).
- * Registered numbers are collected from every "| V<n> |" row in the document rather than from
- * section 2.1 alone: the real registry splits "already used" across sections 2 (V1-V147), 2.1
- * (V135+) and 2.2 (V148-V159), so a 2.1-only membership test would report ~150 false positives
- * on a clean tree. See the evidence package for that reading, and the file header ("SCOPE OF
- * CHECK 3 IS A KNAPSACK") for when this widening must be undone.
- */
 export function parseRegistry(text) {
   const upper = { bounds: null, fileCount: null, next: null };
   const registered = new Set();
@@ -200,7 +114,6 @@ export function parseRegistry(text) {
       if (match) upper.bounds = Number.parseInt(match[1], 10);
     }
     if (upper.fileCount === null && label.includes('迁移文件数')) {
-      // Avoid swallowing the upper bound inside "V1–V162": only plain integers count.
       const match = /(?<!V)(\d+)(?!\d)/.exec(value);
       if (match) upper.fileCount = Number.parseInt(match[1], 10);
     }
@@ -220,7 +133,6 @@ export function parseRegistry(text) {
   return { upper, registered, rowVersions };
 }
 
-/** Pure judgement: measured migrations + parsed registry => findings. */
 export function checkNumbers({ migrations, registry }) {
   const findings = [];
   const readings = {
@@ -287,7 +199,6 @@ function main(argv) {
     const index = argv.indexOf(flag);
     return index >= 0 ? argv[index + 1] : undefined;
   };
-  // 登记册定位（跨仓/前置）在 load() 之前定，缺登记册时的提示也在这里拼。
   const explicitRegistry = argOf('--registry');
   const repoRoot = argOf('--repo-root') ?? DEFAULT_REPO_ROOT;
   const picked = pickRegistry({
@@ -309,7 +220,6 @@ function main(argv) {
     if (json) console.log(JSON.stringify({ ok: false, code: 'E_UNREADABLE_INPUT', message, registryVia: picked.via }));
     else {
       console.log('[migration-numbers] E_UNREADABLE_INPUT ' + message);
-      // exit 2 = **判不了**，不是通过。把两条修法写在同一屏（读者不必回查脚本注释）。
       if (picked.via === 'explicit') {
         console.log(
           '[migration-numbers] HINT 传的 --registry 读不到：路径写错，或该文件还没生成（登记册在 workspace 的 one/internal/A03-xihe/docs/）',
@@ -366,11 +276,6 @@ function main(argv) {
   return findings.length === 0 ? 0 : 1;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Self-test: every fixture must (a) fire the code it is about and (b) not fire the others.
-// A fixture that only proves "clean input is clean" proves nothing about the judgement.
-// ---------------------------------------------------------------------------------------------
-
 function renderRegistry({ bounds, fileCount, next, rows }) {
   const lines = [
     '# fixture registry',
@@ -394,7 +299,6 @@ function renderRegistry({ bounds, fileCount, next, rows }) {
 const FIXTURES = [
   {
     name: 'duplicate version (V170 twice)',
-    // A duplicate is the failure mode that takes the whole stack down at startup.
     files: [170, 170, 171],
     registry: { bounds: 171, fileCount: 3, next: 172, rows: [170, 171] },
     expect: [CODES.DUPLICATE],
@@ -402,8 +306,6 @@ const FIXTURES = [
   },
   {
     name: 'numeric order: V16 < V19 < V100 < V160 (string order would answer 19)',
-    // Guards the whole judgement: with a lexicographic max the parity check would ask for a
-    // "next free number" of V20, i.e. hand out a number that is already used.
     files: [16, 19, 100, 160],
     registry: { bounds: 160, fileCount: 4, next: 161, rows: [16, 19, 100, 160] },
     expect: [],
@@ -451,8 +353,6 @@ function selftest() {
     try {
       const migrationDir = join(root, 'db/migration');
       mkdirSync(migrationDir, { recursive: true });
-      // Distinct file names on purpose: a duplicate is two FILES with the same version, so
-      // writing the same name twice would only overwrite and the fixture would prove nothing.
       fixture.files.forEach((version, index) => {
         writeFileSync(
           join(migrationDir, 'V' + version + '__fixture' + index + '.sql'),
@@ -497,8 +397,6 @@ function selftest() {
       rmSync(root, { recursive: true, force: true });
     }
   }
-  /* 登记册定位的判据也要自测 —— 否则「跨仓能找到」只是本次实测的结论，
-   * 下一个人改路径时不会有人发现它退化了。全部用注入的 exists，不碰真盘。 */
   const pickCases = [
     {
       name: 'explicit 优先',
@@ -509,7 +407,6 @@ function selftest() {
     {
       name: '本仓兄弟目录存在 ⇒ repo-sibling（不提示跨仓）',
       input: { explicit: undefined, repoRoot: 'R:/repo', mainCheckoutRoot: null },
-      // 本仓兄弟目录存在（注入的 exists 只认不带 .worktrees 的路径 = 本仓自己的 ../internal）
       exists: (p) => !String(p).includes('.worktrees'),
       expect: (p) => p.via === 'repo-sibling' && p.note === null,
     },

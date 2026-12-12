@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-/** zero-execution guard fixtures (no Maven needed). */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";

@@ -3,10 +3,6 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$PROJECT_DIR"
 
-# Toolchain resolution: the mise task shell does not always carry the tool
-# PATH (documented in integration-test-t3.sh header; observed again during the
-# L2 run on 2026-10-02: `uv: command not found` at this line), so
-# uv/cargo fall back to `mise x -- <tool>`.
 tool_or_mise() {
   if command -v "$1" >/dev/null 2>&1; then
     command -v "$1"

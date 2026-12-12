@@ -1,47 +1,4 @@
 #!/usr/bin/env node
-/**
- * Explicit CP known-baseline gate (2026-11-06).
- *
- * CP's full suite is red on two *known* baseline items while a larger refactor is pending. `validate`
- * must still be a binary answer, so this script compares the latest surefire reports against
- * `scripts/cp-known-baseline.json`:
- *   - every failure/error is in the baseline  ⇒ exit 0 (known red, still a usable gate)
- *   - any failure/error is NOT in the baseline ⇒ exit 1, listing the new ones
- *   - a baseline entry that is now green      ⇒ WARN (delete it; the baseline only shrinks)
- *   - a `reviewBy` date in the past           ⇒ exit 1 (a baseline may not live forever)
- *
- * This is deliberately **not** wired into `mvn test` (that would swallow Maven output). The workflow
- * is: run `mvn -o test` (it fails on the known items), then run the independent `test:cp:baseline`
- * task, which reads the reports Maven just wrote.
- *
- * Strict rules (also enforced by review, not just by this script):
- *   1. the baseline may only shrink; adding an entry requires a reason in the commit message;
- *   2. once an entry turns green it must be deleted (this script WARNs);
- *   3. `reviewBy` is mandatory; an expired entry fails the gate.
- *
- * Usage:
- *   node packages/xhkit/src/gates/check-cp-baseline.mts                       # read default reports + baseline
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --reports <dir>       # alternate surefire-reports dir
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --baseline <file>     # alternate baseline JSON
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --json                # {ok, baseline, reportHealth, ...}
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --health-file <file>  # alternate report-health state
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --allow-stale-reports # bypass the freshness gate (see below)
- *   node packages/xhkit/src/gates/check-cp-baseline.mts --head-time <unix>    # override HEAD time (tests / replay)
- *
- * Report freshness (2026-11-06) **does** change the exit code: the newest surefire report mtime is
- * compared with the HEAD commit time, and **reports older than HEAD ⇒ exit 2** (the verdict would
- * describe the wrong tree — this produced a false "1 new failure" right after a baseline shrink).
- * `--allow-stale-reports` bypasses it explicitly.
- *
- * Report health (2026-11-06) is **observational only and never changes the exit code**:
- *   - any `Tests run: 0` report        ⇒ WARN "zero-test class: <class>" (the invisible failure mode);
- *   - report count dropped vs the last run (≥1) ⇒ WARN;
- *   - Skipped total jumped vs the last run (≥3) ⇒ WARN.
- * The last snapshot is a small gitignored file next to the reports
- * (`packages/control-plane/target/cp-report-health.json`); on the first run it is only recorded,
- * with no WARNs. Exit codes stay: 0 = covered; 1 = new failure / expired baseline;
- * 2 = usage or missing evidence (report health is never a reason to fail).
- */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,7 +29,6 @@ function parseArgs(argv) {
   return out;
 }
 
-/** Newest mtime (seconds) among surefire reports, or null when the directory has none. */
 export function newestReportTime(reportsDir) {
   if (!fs.existsSync(reportsDir)) return null;
   let newest = null;
@@ -84,11 +40,6 @@ export function newestReportTime(reportsDir) {
   return newest === null ? null : Math.floor(newest / 1000);
 }
 
-/**
- * Reports produced *before* the current HEAD cannot describe it: a stale run would report failures the
- * working tree no longer has (or miss ones it now has), and the verdict would be about the wrong tree.
- * 2026-11-06: this exact case produced a false "1 new failure" verdict right after a baseline shrink.
- */
 export function reportsAreStale({ reportsDir, headTime }) {
   if (!headTime) return { stale: false };
   const newest = newestReportTime(reportsDir);
@@ -102,7 +53,6 @@ export function reportsAreStale({ reportsDir, headTime }) {
   };
 }
 
-/** Surefire .txt shape: one `Test set:` header, then `<test id> -- Time elapsed: ... <<< FAILURE!`. */
 export function parseSurefireFailures(reportsDir) {
   if (!fs.existsSync(reportsDir)) return null;
   const failures = [];
@@ -119,12 +69,9 @@ export function parseSurefireFailures(reportsDir) {
 }
 
 function todayIso() {
-  // Local calendar date, not UTC: `reviewBy` is an operator-facing date and a +08 evening run must
-  // not look like yesterday (the UTC slice would expire a baseline up to 8h early).
   return new Date().toLocaleDateString('sv-SE');
 }
 
-/** Per-file summary: `Tests run: N, Failures: F, Errors: E, Skipped: S`. */
 export function parseReportHealth(reportsDir) {
   if (!fs.existsSync(reportsDir)) return null;
   const zeroTestClasses = [];
@@ -142,10 +89,6 @@ export function parseReportHealth(reportsDir) {
   return { reportCount, skipped, zeroTestClasses: zeroTestClasses.sort() };
 }
 
-/**
- * Report health is observational (never changes exit code). A zero-test
- * class, a shrinking report set, or a skipped jump is exactly how a suite silently stops running.
- */
 export function checkReportHealth({ reportsDir, healthFile }) {
   const current = parseReportHealth(reportsDir);
   if (current === null) return null;

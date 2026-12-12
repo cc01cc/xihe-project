@@ -1,57 +1,18 @@
-/**
- * CP build identity (`build-info.properties`) + the dev-stack freshness verdict.
- *
- * Why this module exists: the resident dev stack had no way to say **which commit** its classes
- * came from. `health UP` says nothing about code version, so on 2026-11-04 a walkthrough read a
- * 20:01 build as `develop` and blamed code that had already been fixed 11 merges ago.
- *
- * The stamp is written by the launcher (`packages/xhkit/src/stack-run.mts`) right after it has compiled the
- * tree, not by the Spring build: no new Maven plugin, no placeholder plumbing for a git sha, and
- * `git diff --stat` therefore stays inside pom/scripts/docs.
- *
- * Hash discipline (V1): `commit` is stored as the **full 40-char** `git rev-parse HEAD` value and
- * compared against HEAD; `shortSha()` (12 chars) is display-only. A stamp carrying a historical
- * short sha still verifies by prefix, so an old marker is not silently read as "different commit".
- */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 
-/** Relative to the Maven build directory (`target/` or `-Dxihe.target.dir`). */
 export const BUILD_INFO_RELATIVE_PATH = join('classes', 'META-INF', 'build-info.properties');
 
-/** The three fields the gate reads; anything else in the file is preserved as-is on rewrite. */
 export const BUILD_INFO_KEYS = Object.freeze(['commit', 'builtAt', 'dirty']);
 
-/** Control (Cc) or private-use (Co) code points; matches the guard's original explicit ranges. */
 const CONTROL_OR_PRIVATE_USE = new RegExp('[\\p{Cc}\\p{Co}]', 'u');
 
-/**
- * Resolve CP's Maven build directory exactly like the pom does: `XIHE_CP_TARGET_DIR` wins (the
- * launcher forwards it as `-Dxihe.target.dir`), otherwise `packages/control-plane/target`.
- *
- * @param {{projectRoot: string, env?: Record<string, string|undefined>}} input
- * @returns {string} absolute directory
- */
 export function cpTargetDir({ projectRoot, env = process.env }) {
   const raw = typeof env.XIHE_CP_TARGET_DIR === 'string' ? env.XIHE_CP_TARGET_DIR.trim() : '';
   return raw ? resolve(projectRoot, raw) : join(projectRoot, 'packages', 'control-plane', 'target');
 }
 
-/**
- * Maven sees `-Dxihe.target.dir` as a relative path when it contains a Windows backslash or a
- * shell-escaped drive colon; the pom's validate guard then rejects it, but stack
- * launchers must hand Maven the one form it accepts. Keep this conversion at the argument
- * boundary so every consumer cannot drift back to `path.join()` output.
- *
- * The accepted grammar is the pom's single regex (one owner, no second parser):
- * forward-slash absolute directories, or one relative segment that does not start with `.`.
- * Backslashes are converted for Windows callers; everything else the guard rejects is rejected
- * here before Maven can create a repository-local tree.
- *
- * @param {string} value absolute or single-segment relative target directory
- * @returns {string} forward-slash form accepted by the pom guard
- */
 export function mavenTargetDirArg(value) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) throw new Error('xihe.target.dir cannot be empty');
@@ -65,28 +26,15 @@ export function mavenTargetDirArg(value) {
   return normalized;
 }
 
-/**
- * Same grammar as `packages/control-plane/pom.xml`'s `xihe-target-dir-explicit` regex.
- * It is built with `new RegExp` rather than a literal because Node's TypeScript stripper misreads
- * `\p{C}` inside a regex literal; the string form keeps the same character class.
- */
 const MAVEN_TARGET_DIR_PATTERN = new RegExp(
   '^(?:(?:[A-Za-z]:/|/)(?:[^\\p{C}:\\\\/]+(?:/|$))+?|(?![.])[^\\p{C}:\\\\/]+)$',
   'u',
 );
 
-/** @param {string} targetDir @returns {string} absolute path of the stamp file */
 export function buildInfoPath(targetDir) {
   return join(targetDir, BUILD_INFO_RELATIVE_PATH);
 }
 
-/**
- * Minimal Java-properties reader: `key=value` lines, `#`/`!` comments, blank lines ignored.
- * Only `commit` is required; a file without it is not a stamp (returns null).
- *
- * @param {string} text
- * @returns {{commit: string, builtAt: string, dirty: boolean}|null}
- */
 export function parseBuildInfo(text) {
   const values = new Map();
   for (const rawLine of String(text ?? '').split(/\r?\n/)) {
@@ -105,7 +53,6 @@ export function parseBuildInfo(text) {
   };
 }
 
-/** @param {{commit: string, builtAt: string, dirty: boolean}} input @returns {string} */
 export function formatBuildInfo({ commit, builtAt, dirty }) {
   return (
     [
@@ -117,28 +64,15 @@ export function formatBuildInfo({ commit, builtAt, dirty }) {
   );
 }
 
-/**
- * @param {string} targetDir
- * @param {(file: string, encoding: 'utf8') => string} [read]
- * @returns {{file: string, info: ReturnType<typeof parseBuildInfo>}}
- */
 export function readBuildInfo(targetDir, read = readFileSync) {
   const file = buildInfoPath(targetDir);
   try {
     return { file, info: parseBuildInfo(read(file, 'utf8')) };
   } catch {
-    // No stamp yet (first start) or unreadable file — both mean "cannot prove freshness".
     return { file, info: null };
   }
 }
 
-/**
- * Stamp the build. Called only after a successful compile, so a failed build leaves the old
- * stamp in place (the next start still sees stale classes instead of a false "fresh").
- *
- * @param {{targetDir: string, commit: string, builtAt?: string, dirty?: boolean}} input
- * @returns {string} the written file
- */
 export function writeBuildInfo({ targetDir, commit, builtAt = new Date().toISOString(), dirty = false }) {
   const file = buildInfoPath(targetDir);
   mkdirSync(dirname(file), { recursive: true });
@@ -146,19 +80,11 @@ export function writeBuildInfo({ targetDir, commit, builtAt = new Date().toISOSt
   return file;
 }
 
-/** Display form of a sha (full hashes stay full in the stamp; logs are shortened). */
 export function shortSha(sha, length = 12) {
   const text = typeof sha === 'string' ? sha.trim() : '';
   return text.length > length ? text.slice(0, length) : text;
 }
 
-/**
- * HEAD as the gate sees it. `dirty` is scoped to the CP sources: an edit under `packages/ui`
- * does not change what CP compiles, so it must not force a CP rebuild.
- *
- * @param {{cwd: string, run?: typeof spawnSync}} input
- * @returns {{commit: string|null, dirty: boolean, error: string|null}}
- */
 export function gitHead({ cwd, run = spawnSync }) {
   const rev = run('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
   const commit = rev.status === 0 ? String(rev.stdout ?? '').trim() : '';
@@ -172,14 +98,6 @@ export function gitHead({ cwd, run = spawnSync }) {
   return { commit, dirty: status.status === 0 && String(status.stdout ?? '').trim() !== '', error: null };
 }
 
-/**
- * A stored stamp may be full (current writer) or a historical short sha. Prefix-compare both
- * ways so a short marker is not misread as a different commit.
- *
- * @param {string|null} head
- * @param {string|null} recorded
- * @returns {boolean}
- */
 export function sameCommit(head, recorded) {
   const left = typeof head === 'string' ? head.trim().toLowerCase() : '';
   const right = typeof recorded === 'string' ? recorded.trim().toLowerCase() : '';
@@ -190,27 +108,6 @@ export function sameCommit(head, recorded) {
   return shorter.length >= 7 && longer.startsWith(shorter);
 }
 
-/**
- * The gate's whole decision, as a pure function (the launcher only logs and acts on it).
- *
- * `fresh` is the "may boot without rebuilding" answer: only an exact commit match **and a clean
- * build stamp** is fresh; a missing stamp and an unresolvable HEAD both default to **rebuild**
- * (fail-safe — the cost of one compile is far below the cost of debugging pre-fix code, which is
- * what that failure looked like). A stamp whose commit matches HEAD but whose `dirty=true` gets its own
- * verdict (`dirty`) instead of `fresh`, because "commit right, tree dirty" is a real state that
- * must be nameable in the monitor rather than hidden behind `fresh`.
- *
- * @param {{targetDir: string, headCommit: string|null, read?: typeof readFileSync}} input
- * @returns {{
- *   status: 'fresh'|'stale'|'dirty'|'missing'|'unverified',
- *   fresh: boolean,
- *   file: string,
- *   fileCommit: string|null,
- *   builtAt: string|null,
- *   dirty: boolean|null,
- *   reason: string,
- * }}
- */
 export function evaluateCpFreshness({ targetDir, headCommit, read = readFileSync }) {
   const { file, info } = readBuildInfo(targetDir, read);
   const head = typeof headCommit === 'string' && headCommit.trim() ? headCommit.trim() : null;
@@ -239,9 +136,6 @@ export function evaluateCpFreshness({ targetDir, headCommit, read = readFileSync
   const commitMatch = sameCommit(head, info.commit);
   const dirty = info.dirty === true;
   const fresh = commitMatch && !dirty;
-  // `dirty` is deliberately a separate verdict, not folded into `stale` — a dirty build is
-  // from the right commit but not provably from the committed tree, and callers that only know
-  // fresh/stale treat anything other than `fresh` as "not fresh".
   const status = !commitMatch ? 'stale' : dirty ? 'dirty' : 'fresh';
   return {
     status,
@@ -258,14 +152,6 @@ export function evaluateCpFreshness({ targetDir, headCommit, read = readFileSync
   };
 }
 
-/**
- * Commits between `from` and `to` (`git rev-list --count from..to`).
- * Null when either side is unknown or `from` is not a commit in this clone (e.g. a stamp
- * written on another checkout) — a number would be a guess, and status is read by scripts.
- *
- * @param {{cwd: string, from: string|null, to: string|null, run?: typeof spawnSync}} input
- * @returns {number|null}
- */
 export function commitDistance({ cwd, from, to, run = spawnSync }) {
   const base = typeof from === 'string' ? from.trim() : '';
   const head = typeof to === 'string' ? to.trim() : '';
@@ -277,30 +163,6 @@ export function commitDistance({ cwd, from, to, run = spawnSync }) {
   return Number.isInteger(count) && count >= 0 ? count : null;
 }
 
-/**
- * The per-stack build-freshness row.
- *
- * **Field names are a contract** (`mise run dev:status -- --json` / `ports.mjs status --json`);
- * lane scripts assert on them, so renaming is a breaking change:
- *
- * - `runningCommit` stamped commit of the classes the stack's CP uses (`null` = no stamp)
- * - `headCommit`    `git rev-parse HEAD` of this checkout (`null` = git unavailable)
- * - `behind`        `git rev-list --count runningCommit..headCommit` (`null` when unknown)
- * - `stale`         provably not from HEAD (`verdict` is `stale` or `missing`)
- * - `verdict`       `fresh` | `stale` | `dirty` | `missing` | `unverified` (same vocabulary as the
- *   start gate; `dirty` means the stamped commit matches HEAD but the stamp says the tree
- *   was dirty at build time, and it is never reported as `fresh`)
- * - `targetDirSource` **additive**: `pointer` | `newest` | `env` | `derived` — where
- *   `targetDir` came from. Existing fields keep their meaning unchanged.
- *
- * @param {{
- *   targetDir: string,
- *   headCommit: string|null,
- *   cwd: string,
- *   run?: typeof spawnSync,
- *   targetDirSource?: 'pointer'|'newest'|'env'|'derived',
- * }} input
- */
 export function cpBuildStatus({ targetDir, headCommit, cwd, run = spawnSync, targetDirSource = 'derived' }) {
   const verdict = evaluateCpFreshness({ targetDir, headCommit });
   const head = typeof headCommit === 'string' && headCommit.trim() ? headCommit.trim() : null;
@@ -311,9 +173,6 @@ export function cpBuildStatus({ targetDir, headCommit, cwd, run = spawnSync, tar
     runningCommit: verdict.fileCommit,
     headCommit: head,
     behind: commitDistance({ cwd, from: verdict.fileCommit, to: head, run }),
-    // `stale` keeps its narrow documented meaning ("provably not from HEAD"); a `dirty` verdict
-    // means "from the right commit, dirty tree" and is reported via `verdict`. Consumers
-    // that gate on freshness must require `verdict === 'fresh'`, never `!stale`.
     stale: verdict.status === 'stale' || verdict.status === 'missing',
     verdict: verdict.status,
     builtAt: verdict.builtAt,
@@ -321,18 +180,6 @@ export function cpBuildStatus({ targetDir, headCommit, cwd, run = spawnSync, tar
   };
 }
 
-/**
- * The external-server E2E gate. Running specs against a CP whose classes
- * predate the commit under test produces "product bugs" that are really stale-build
- * artefacts, so the runner refuses to start instead of failing mysteriously later.
- *
- * Expected commit: `XIHE_E2E_EXPECT_CP_COMMIT` when the caller declares one, else HEAD.
- * A **missing stamp is a failure**, not a pass: an old CP without build-info would
- * otherwise slip through exactly the gate this plan adds.
- *
- * @param {{targetDir: string, expectedCommit?: string|null, headCommit?: string|null}} input
- * @returns {{ok: boolean, verdict: string, expectedCommit: string|null, runningCommit: string|null, message: string}}
- */
 export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) {
   const declared = typeof expectedCommit === 'string' ? expectedCommit.trim().toLowerCase() : '';
   const head = typeof headCommit === 'string' && headCommit.trim() ? headCommit.trim().toLowerCase() : '';
@@ -360,9 +207,6 @@ export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) 
         + ' Rebuild and restart CP first: `mise run dev:cp` (or `node packages/xhkit/src/stack-run.mts cp`)',
     };
   }
-  // The E2E gate is a *verification* gate, so it must require fresh (clean tree), not just
-  // a matching commit — a dirty build can contain uncommitted product code that is not the commit
-  // under test. Dirty therefore fails with its own verdict/message.
   const commitMatch = sameCommit(expected, info.commit);
   const dirty = info.dirty === true;
   const ok = commitMatch && !dirty;
@@ -385,4 +229,3 @@ export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) 
           + ` — stamp: ${file}`,
   };
 }
-

@@ -1,21 +1,3 @@
-// Contract gate for spec/protocol/http/openapi.yaml.
-//
-// Wiring: `xhkit gate run check:openapi`; the same gate is part of `validate`, so a
-// contract drift fails the CP test wave instead of relying on someone remembering to run this by hand
-// (that was the earlier state: zero references from mise.toml / pom.xml / scripts/).
-//
-// Scope — deliberately narrow, see .local/evidence/bl-162-openapi-gate.md §blind spots:
-//   * text-level structure only: 3.1 header, unique paths, path-parameter declarations, Problem Details;
-//   * a few hand-written *frozen contract slices* (checkpoint revert, session read projection);
-//   * it does NOT parse YAML, resolve $ref, validate against the OpenAPI 3.1 schema, or diff Spring
-//     routes against the documented paths — "implemented route missing from the contract" is NOT
-//     caught here (RouteContractParityTest covers the HTTP side).
-//   * it does NOT catch YAML *duplicate keys* either: oxfmt is a formatter, and duplicate keys are
-//     last-key-wins rather than a syntax error (measured — two such keys shipped here).
-//     Do not add a hand-rolled key scan; that coverage lives in
-//     packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiDuplicateKeyTest.java
-//     (SnakeYAML compose walk, key path + line, shrink-only baseline), because the repo declares no
-//     YAML parser for Node and this gate must stay dependency-free and offline.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -26,19 +8,15 @@ const CONTRACT = 'spec/protocol/http/openapi.yaml'
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 const DEFAULT_CONTRACT_FILE = path.join(REPO_ROOT, CONTRACT)
 const SRC_CONTRACT_FILE = path.join(REPO_ROOT, 'spec/protocol/http/src/openapi.yaml')
-// Test seam: tests point at a temporary copy; production always uses spec/protocol/http/openapi.yaml.
 const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
   : DEFAULT_CONTRACT_FILE
 
-// Reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
-// dependency or hand-writing a parser. oxfmt parses YAML and reports source line:column.
 const OXFMT_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/oxfmt/bin/oxfmt')
 const REDOCLY_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/@redocly/cli/bin/cli.js')
 const REDOCLY_CONFIG = path.join(REPO_ROOT, '.redocly.yaml')
 const FIX_COMMAND = '`xhkit gate run check:openapi`'
 
-/** A gate failure a reader can act on: what broke, where the first break is, and how to fix it. */
 class ContractError extends Error {
   constructor(code, message, hint) {
     super(message)
@@ -51,7 +29,6 @@ function fail(code, message, hint) {
   throw new ContractError(code, message, hint)
 }
 
-/** Reject raw control bytes (0x00–0x08, 0x0B–0x1F) before any parser sees them. */
 function checkBytes(buffer) {
   let line = 1
   let column = 1
@@ -73,7 +50,6 @@ function checkBytes(buffer) {
   }
 }
 
-/** Parse YAML with oxfmt; syntax errors are fatal and carry source line:column. */
 function checkYamlSyntax(buffer) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xh-openapi-'))
   const file = path.join(dir, 'openapi.yaml')
@@ -153,9 +129,6 @@ function checkPaths(text) {
       text.indexOf('\n  /', text.indexOf(`  ${path}:`) + 4),
     )
     for (const name of path.matchAll(/\{([^}]+)\}/g)) {
-      // Boundary-aware on purpose: a plain substring test lets `name: itemIdX` satisfy `name: itemId`
-      // (observed while refuting the assumption — the check reported green while the declaration no
-      // longer named the path parameter). The delimiter keeps the claim "this parameter is declared".
       const literal = name[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       if (!new RegExp(`name: ${literal}(?=[,\\s])`).test(block)) {
         fail(
@@ -178,9 +151,6 @@ function checkProblemDetails(text) {
   }
 }
 
-// The checkpoint-revert risk grading is a cross-layer contract — the wire fields and
-// the 409 gate codes must stay declared on the document, not only in prose. Scoped slices keep the
-// assertions honest: a name that appears elsewhere cannot satisfy them.
 function checkCheckpointRevert(text) {
   const revertRequest = sliceBetween(
     text,
@@ -226,8 +196,6 @@ function checkCheckpointRevert(text) {
     '\n  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/revert:',
     '\n  /',
   )
-  // The legacy-slice boundary is decided CP-side, so only the public operation names
-  // CROSS_ROOT_LEGACY_SLICE and the legacyRoots body; the Runtime pair keeps the M3 codes.
   for (const code of ['NESTED_REPO_DIRTY', 'NESTED_REPO_UNCONFIRMED', 'CROSS_ROOT_LEGACY_SLICE']) {
     if (!publicExecute.includes(code)) {
       fail(
@@ -261,9 +229,6 @@ function hasRequiredField(block, field) {
   return matches.some((m) => new RegExp(`^\\s+-\\s+['"]?${field}['"]?\\s*$`, 'm').test(m[1]))
 }
 
-// The session read projection is a cross-layer contract. Lineage must be declared on
-// `Session` (detail view) and required on `SessionSummary` (list view); `archived` stays required on
-// `Session`. Assertions are schema-scoped so a same-named field elsewhere cannot satisfy them.
 function checkSessionReadProjection(text) {
   const sessionBlock = sliceBetween(text, '\n    Session:', '\n    SessionForkResponse:')
   for (const field of ['kind:', 'spawnedFromSessionId:', 'spawnedFromRunId:', 'spawnedAt:']) {

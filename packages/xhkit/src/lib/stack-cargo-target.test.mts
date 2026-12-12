@@ -12,10 +12,6 @@ import {
 } from './stack-cargo-target.mts';
 import { DEFAULT_STACK_ID } from './stack-ports.mts';
 
-// The default stack must keep the ambient config target, every other
-// stack must get its own directory anchored to the SAME `.cargo/config.toml` base,
-// and a pre-set CARGO_TARGET_DIR is never rewritten.
-
 test('the default stack keeps the ambient target (returns undefined)', () => {
   assert.equal(cargoTargetForStack({ stackId: DEFAULT_STACK_ID, projectRoot: resolve('A03-xihe') }), undefined);
   assert.equal(cargoTargetForStack({ stackId: undefined, projectRoot: resolve('A03-xihe') }), undefined);
@@ -58,10 +54,6 @@ test('an existing CARGO_TARGET_DIR always wins (worktree-env / manual override)'
   assert.equal(cargoTargetForStack({ stackId: 'stack-2', projectRoot, env: { CARGO_TARGET_DIR: '  ' } }).endsWith('stack-2'), true);
 });
 
-// `XH_CARGO_TARGET_ROOT` relocates the whole key family off the workspace
-// volume. Two properties matter more than the move itself:
-//   1. UNSET is byte-identical to the pre-080 derivation (the regression guard).
-//   2. SET but unusable THROWS instead of falling back to the old volume.
 const ROOT = resolve('G:/zeotmp/xh-cargo-target');
 const rootEnv = (root = ROOT) => ({ [CARGO_TARGET_ROOT_ENV]: root });
 const rootExists = (root = ROOT) => (p) => p === resolve(root);
@@ -69,7 +61,6 @@ const rootExists = (root = ROOT) => (p) => p === resolve(root);
 test('unset root keeps the pre-080 contract: default stack undefined, others on .tmp base', () => {
   const projectRoot = resolve('A03-xihe');
   const anchor = (p) => p === join(projectRoot, '.cargo', 'config.toml');
-  // Blank/whitespace counts as unset — an empty env entry must not relocate anything.
   for (const env of [{}, { [CARGO_TARGET_ROOT_ENV]: '' }, { [CARGO_TARGET_ROOT_ENV]: '   ' }]) {
     assert.equal(cargoTargetForStack({ stackId: DEFAULT_STACK_ID, projectRoot, env, exists: anchor }), undefined);
     assert.equal(
@@ -89,8 +80,6 @@ test('a set root relocates base, default stack (main) and stack-N keys', () => {
   assert.equal(cargoTargetForStack({ stackId: undefined, projectRoot, env, exists: rootExists() }), join(ROOT, 'main'));
   assert.equal(cargoTargetForStack({ stackId: 'stack-2', projectRoot, env, exists: rootExists() }), join(ROOT, 'stack-2'));
   assert.equal(cargoTargetForStack({ stackId: 'e2e', projectRoot, env, exists: rootExists() }), join(ROOT, 'e2e'));
-  // The anchor walk is irrelevant once the root is configured (no config.toml needed):
-  // `rootExists()` only vouches for the root itself, never for a `.cargo/config.toml`.
   assert.equal(cargoTargetBase(projectRoot, rootExists(), env), ROOT);
 });
 
@@ -149,10 +138,6 @@ test('a relative root is rejected instead of being resolved against the cwd', ()
   }
 });
 
-// Two lanes both running `dev:stack --stack 2` must not compile over each other on the
-// shared root — that is the same failure relocated to another volume. Linked worktrees
-// therefore namespace their keys under <root>/<worktree-dir>/; the primary checkout keeps
-// the flat layout the volume move created (main / stack-N / e2e).
 test('linked worktrees namespace their keys; the primary checkout stays flat', () => {
   const primary = resolve('A03-xihe');
   const lane = resolve('A03-xihe/.worktrees/plan-0631-t32');

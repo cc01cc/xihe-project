@@ -1,17 +1,3 @@
-/**
- * Shrink-only ratchet summaries shared by provenance and comment gates.
- *
- * A baseline stores per-rule totals plus a digest of the full (rule, path,
- * count) table. Totals make growth cheap to review and keep the public tree
- * free of a large offender list; the digest makes any redistribution visible
- * and forces an explicit `--write-baseline` when the table changes.
- *
- * Writing rules:
- *   - a new rule or a growing total is rejected unless the caller passes
- *     `--allow-new` / `--allow-grow` with a reason;
- *   - shrink-only rewrites are allowed and update the digest;
- *   - once every total reaches zero the baseline file is deleted.
- */
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

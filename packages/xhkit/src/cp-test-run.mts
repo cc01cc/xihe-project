@@ -1,48 +1,4 @@
 #!/usr/bin/env node
-/**
- * 跑 CP Maven 套件，然后证明「用例真的执行过」。
- *
- * `mise run test:cp -- -Dtest=<typo>` 曾打印 BUILD SUCCESS 却零报告。本包装器保持 Maven 命令不变，
- * 只在成功路径上加零执行守卫（真失败时保留原退出码）。
- *
- * 债①（infra-1, 2026-11-11）：同一位置再加一道「本轮残留」报告/门。
- * 背景（实测，非推断）：`test:cp` 曾两次（VW-20261111-08/-09）**exit 0 却留下
- * `xihe-workspace-ws_*` 沙箱容器**；而 `packages/xhkit/src/e2e-preflight.mts:412-414` 对**未打标**的
- * 沙箱只打 INFO「do not remove blindly」⇒「用例全绿、环境未复原」在门里看不见。
- * 这里用**既有 by-label 过滤**（与 `packages/xhkit/src/e2e-host.mts:1979/2384` 同一手法）把残留摆上台面：
- *   - 默认 report-only：打印清单，**exit code 不受影响**（门禁纪律：新增门必须参数化、默认不阻断）；
- *   - `--enforce-residue`：有残留 ⇒ exit 2（且参数**不再透传给 maven**，见下方过滤）。
- * **归属安全清理**：默认只删除带本轮精确 run-id 标签的容器；删除后按同一标签复核。
- *   `--no-clean-residue` 保留现场，`--enforce-residue` 把残留或不可判归为 exit 2。
- *
- * **单树互斥 + fork 假红分类**（rule-1, 2026-11-21）。
- * 背景（实测）：13:00 `mise run test:cp` exit 1，`Tests run: 317, Failures: 0, Errors: 20`，
- * 全是 `NoClassDefFoundError` + `SurefireBooterForkException`；同刻另一条裸 `mvn -B -o clean`
- * 在同一棵树里跑，两个 mvn 共用 `target/{classes,test-classes}`（一读一写）⇒ fork 出来的
- * surefire JVM 拿到半成品目录。`target/surefire-reports/2026-11-21T13-04-37_523.dumpstream` 留证：
- * `Boot Manifest-JAR contains absolute paths in classpath '…\target\test-classes'` +
- * `'other' has different root`；而 `ApprovalHistoryIntegrationTest.class` 就在盘上（不是真缺类）。
- * 对策（Lead 裁定，2026-11-21；历史设计已归档，现行判据见本文件与 `packages/xhkit/src/cp-test-run.test.mts`）：
- *   ① **A 前置互斥（fail-fast）**：`<targetDir>/.cp-test.lock`（`wx` 独占，元数据带 targetDir/pid/
- *      startedAt/argv0）+ **外来 mvn 探测**（只锁走包装器的自己人不够，事故另一路就是裸 mvn）。
- *      目标目录由 `-Dxihe.target.dir` > `-Dxihe.build.suffix` > `<pkg>/target` 决定；
- *      **targetDir 不等 ⇒ 一律放行**（stack lane 用 per-sha 目录，锁住它就是「起栈失败」这种无头案）。
- *   ② **B′ 事后分类（不重跑）**：mvn 非 0 后扫本轮 dumpstream / surefire txt；命中「fork 期
- *      classpath 不同根」或「缺类但 .class 在盘」⇒ exit 4，把噪声翻译成人话。自动重跑会把
- *      「环境冲突」变成「偶发绿」，正好掩盖要看见的事（Lead 否决重跑）。
- * 退出码：0 通过 / 1 mvn 失败 / 2 包装器自身错 / **3 并发拒绝** / **4 环境冲突（fork 期）**。
- * 自检：`--selftest`（注入 runner 与进程表，**不起真 mvn**；真 mvn 只在手工验收里跑）。
- *
- * **基线 / 新红自动分类接进包装器**（audit-1, 2026-11-22）。
- * 旧口径的注释说「不接进 test:cp，否则会吞掉 mvn 输出」——实测不成立：mvn 以
- * `stdio: 'inherit'` 跑完，分类器在它**之后**以子进程跑（stdout 走管道解析、stderr 原样转述），
- * mvn 的输出一个字不少。现在无论 mvn 成败都多打一行「N 条失败中 基线 a / 新红 b」，
- * **只加读数、不改退出码**（`check-cp-baseline.mjs` 自己的 exit code 永不覆盖 mvn 的）。
- * **exit 4 与用例红分开记账，但两者都出读数**：exit 4 回答的是「本轮证据是否可信」，
- * 「基线 / 新红」回答的是「用例账」。实测（2026-11-22）默认树**每轮**都会落一个 fork
- * classpath dumpstream（2026-11-21 一天 13 个，含全绿轮），若在 exit 4 分支跳过分类，
- * 这一行就永远不会被打出来，本卡的目标也就落空。
- */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -60,15 +16,10 @@ import { pidIsAlive } from '../../xihe-cli/token-store.mts';
 import { parse } from './lib/kernel/index.mts';
 import { mavenTargetDirArg } from './lib/cp-build-info.mts';
 
-/** Resolve the A03 checkout from this module, not the caller's cwd: `src/` and `dist/` are both two
- * directories below the package, and tests may be launched from `packages/xhkit`. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 export const PACKAGE_DIR = path.join(ROOT, 'packages', 'control-plane');
-/** 单树锁：放在解析出的 target 目录里 ⇒ 被 .gitignore 的 target/ 与 target-<suffix>/ 规则覆盖。 */
 export const LOCK_FILENAME = '.cp-test.lock';
-/** 绝对上限：活 pid 但锁超过 12h 仍判过期（覆盖 pid 复用与宿主睡眠导致的 mtime 漂移）。 */
 export const DEFAULT_LOCK_STALE_MS = 12 * 60 * 60 * 1000;
-/** 本开关属于包装器自身，必须从透传参数里剔除（参数没到达它该到的地方这一类）。 */
 const ENFORCE_RESIDUE = '--enforce-residue';
 const NO_CLEAN_RESIDUE = '--no-clean-residue';
 const NO_LOCK = '--no-lock';
@@ -77,16 +28,6 @@ const SELFTEST = '--selftest';
 
 const defaultLog = (...args) => console.log(...args);
 
-/* ------------------------------------------------------------ 目标目录解析 */
-
-/**
- * 解析 Maven 实际会写的 target 目录（与 `packages/control-plane/pom.xml:53-62` 的
- * `<xihe.target.dir>${project.basedir}/target${xihe.build.suffix}</xihe.target.dir>` 同口径）。
- * 显式 `-Dxihe.target.dir` 优先；其次 `-Dxihe.build.suffix`；否则默认 `<pkg>/target`。
- * @param {string[]} args 透传给 maven 的参数
- * @param {string} packageDir
- * @returns {{targetDir:string, source:'target-dir'|'suffix'|'default'}}
- */
 export function resolveTargetDir(args, packageDir = PACKAGE_DIR) {
   const explicit = flagValue(args, '-Dxihe.target.dir=');
   if (explicit) {
@@ -116,15 +57,6 @@ export function lockPathFor(targetDir) {
   return path.join(targetDir, LOCK_FILENAME);
 }
 
-/* ------------------------------------------------------------ 单树锁（fail-fast） */
-
-/**
- * 取单树锁。语义：**fail-fast**（不排队 —— 两轮并发本来就该拒绝，等它只是浪费时间）。
- * 锁元数据必须能自证「锁的是哪棵树」：targetDir / pid / startedAt / argv0（Lead 硬要求）。
- * @returns {{kind:'acquired', path:string, release:()=>boolean}
- *   | {kind:'held', path:string, holder:object}
- *   | {kind:'unusable', path:string, reason:string}}
- */
 export function acquireTestLock({
   targetDir,
   argv0 = process.argv[1] ?? 'cp-test-run',
@@ -164,9 +96,6 @@ export function acquireTestLock({
   return { kind: 'held', path: lockAbs, holder: readLockHolder(lockAbs, { fsImpl, now }) };
 }
 
-/* ------------------------------------------------------------ 外来 mvn 探测 */
-
-/** 路径比较口径：Windows 不分大小写、分隔符统一、去尾部分隔符。 */
 export function normalizePath(value) {
   return String(value ?? '')
     .replace(/[\\/]+/g, '/')
@@ -174,7 +103,6 @@ export function normalizePath(value) {
     .toLowerCase();
 }
 
-/** 这条命令行像不像「会写 target 的 maven 侧进程」（mvn 本身、surefire fork、plexus 启动器）。 */
 export function looksLikeMaven(commandLine) {
   const cmd = String(commandLine ?? '');
   if (!cmd) return false;
@@ -185,12 +113,6 @@ export function looksLikeMaven(commandLine) {
   );
 }
 
-/**
- * 从命令行还原该进程写的是哪个 target 目录。
- * ① 显式 `-Dxihe.target.dir=<v>`（stack 的 `spring-boot:run`、dev-hot 都走这条）；
- * ② 命令行里出现的 `…/packages/control-plane/target<suffix>/…` 类路径（surefire fork）。
- * 无法判定时返回 null —— 调用方据此决定「保守拦截」还是「只告警」，绝不猜。
- */
 export function declaredTargetDir(commandLine, packageDir = PACKAGE_DIR) {
   const cmd = String(commandLine ?? '');
   const explicit = cmd.match(/-Dxihe\.target\.dir=(?:"([^"]+)"|([^\s"';]+))/);
@@ -198,8 +120,6 @@ export function declaredTargetDir(commandLine, packageDir = PACKAGE_DIR) {
     try {
       return path.resolve(packageDir, mavenTargetDirArg(explicit[1] ?? explicit[2]));
     } catch {
-      // An invalid value cannot be the tree Maven is writing (Maven rejects it before building),
-      // so this process's target is unknown rather than fatal to the probe.
       return null;
     }
   }
@@ -208,12 +128,6 @@ export function declaredTargetDir(commandLine, packageDir = PACKAGE_DIR) {
   return null;
 }
 
-/**
- * 在进程全表里找「正在写同一棵 target 的外来 maven」。
- * **只拦同一 targetDir**：`-Dxihe.target.dir` 不同的一律放行（stack lane 的 per-sha 目录，
- * 误拦的症状是「起栈失败」，没人会想到是测试锁）。
- * @param {{pid:number, parentPid?:number, commandLine:string}[]} entries
- */
 export function findForeignMaven(
   entries,
   { targetDir, packageDir = PACKAGE_DIR, selfPids = new Set() } = {},
@@ -230,16 +144,11 @@ export function findForeignMaven(
     const normalizedCmd = normalizePath(commandLine);
     const declared = declaredTargetDir(commandLine, packageDir);
     if (declared) {
-      // 能判定它写哪棵树：只拦**同一棵**（stack 的 per-sha 目录一律放行，误拦症状是「起栈失败」）。
       if (normalizePath(declared) === wanted) {
         hits.push({ pid, commandLine, targetDir: declared, reason: 'explicit' });
       }
       continue;
     }
-    // 判定不了 target：裸 `mvn`（本次事故那一路，cwd 就在 packages/control-plane，命令行里没有路径），
-    // 或只提到 control-plane 包的 mvn。这里必须**保守**：
-    //   - 本树就是默认 `<pkg>/target` ⇒ 拦（默认树是全仓唯一共用目标，宁可拒绝也不制造假红）；
-    //   - 本树是隔离目录 ⇒ 只告警（别把 dev-hot/stack 的正常构建变成红）。
     const mentionsThisPackage =
       normalizedCmd.includes(inPackage) || normalizedCmd.includes('packages/control-plane');
     const mentionsOtherModule = /packages\/(?!control-plane)/.test(normalizedCmd);
@@ -260,7 +169,6 @@ export function findForeignMaven(
   return hits;
 }
 
-/** 自己 + 祖先链：探测时豁免，避免「自己那条 mvn 把自己拦住」。 */
 export function selfProcessIds(table, pid = process.pid, maxDepth = 8) {
   const ids = new Set([Number(pid)]);
   let current = Number(pid);
@@ -274,13 +182,6 @@ export function selfProcessIds(table, pid = process.pid, maxDepth = 8) {
   return ids;
 }
 
-/* ------------------------------------------------------------ fork 假红分类 */
-
-/**
- * mvn 非 0 之后判断「是不是并发构建把 target 换掉了」。
- * 只看**本轮**（mtime >= since）的报告，避免拿上一轮 dumpstream 当证据。
- * @returns {{conflict:boolean, evidence:{file:string,reason:string,detail:string}[], note:string|null}}
- */
 export function classifyForkConflict({
   targetDir,
   since,
@@ -293,7 +194,6 @@ export function classifyForkConflict({
   try {
     names = fsImpl.readdirSync(reports);
   } catch {
-    // 目录还不存在（第一次构建就失败）时无需分类：没有本轮报告就没有并发证据。
     return {
       conflict: false,
       evidence,
@@ -356,32 +256,11 @@ export function classifyForkConflict({
   return { conflict: evidence.length > 0, evidence, note: null };
 }
 
-/* ------------------------------------------------------------ 主流程 */
-
-/* ------------------------------------------------------------ 基线 / 新红分类 */
-
-/** 分类器脚本名（与包装器同目录）。 */
 export const BASELINE_SCRIPT = 'check-cp-baseline.mts';
 
-/**
- * 把「本轮 surefire 里的红」机械分成**已知基线**与**新红**，只打一行读数。
- *
- * 纪律（四条，全部由被调用方 `check-cp-baseline.mjs` 自己判定，本函数一律不放宽）：
- *   1. 基线只许缩小 —— 本函数**从不写** `cp-known-baseline.json`，只读；
- *   2. 条目转绿必须删 —— 由分类器的 `greenEntries` WARN 负责，这里原样转述；
- *   3. `reviewBy` 过期即失败 —— 分类器 exit 1 / `expired`，这里不改判；
- *   4. 报告早于 HEAD ⇒ exit 2 要求重跑 —— **不传 `--allow-stale-reports`**，
- *      拿不到可判定的 JSON 时如实报「不可判定」，绝不把旧树的失败当成新树的读数。
- *
- * 退出码不参与：返回值只用于打印，`main()` 的 return 与它无关（卡面要求 2）。
- *
- * @returns {{state:'ok'|'indeterminate'|'error', failures?:number, baseline?:number, fresh?:number, code?:number} | null}
- */
 export function classifyBaseline({
   root = ROOT,
   targetDir,
-  // 这两个只用于 `--selftest` 的三情形判据（在临时目录造红/造绿）。**生产路径保持 null**
-  // ⇒ 分类器读真实的 `packages/xhkit/src/gates/cp-known-baseline.json` 与真实 HEAD 时刻，判据不被放宽。
   baselineFile = null,
   headTime = null,
   execPath = process.execPath,
@@ -397,8 +276,6 @@ export function classifyBaseline({
   try {
     result = spawn(execPath, argv, {
       cwd: root,
-      // stdout 走管道解析，stderr **原样 inherit**：过期条目 / 新红点名 / report-health WARN
-      // 一条都不许被这个包装器吞掉。
       stdio: ['ignore', 'pipe', 'inherit'],
       encoding: 'utf8',
     });
@@ -414,8 +291,6 @@ export function classifyBaseline({
     payload = null;
   }
   if (code !== 0 && code !== 1) {
-    // exit 2 = 缺报告 / 基线文件读不出 / **报告早于 HEAD**；null = 分类器自身崩了。
-    // 这一档不是「没有红」，是「本轮判不了」——措辞必须区分，否则又造出一个假绿。
     log(
       `[cp-baseline] 分类**不可判定**（exit ${code ?? 'n/a'}）：surefire 报告缺失或早于 HEAD ⇒` +
         ' 先确认 `mise run test:cp` 真跑了本轮，勿拿旧树判新树（不影响退出码）',
@@ -439,10 +314,6 @@ export function classifyBaseline({
   return { state: 'ok', failures, baseline, fresh };
 }
 
-/**
- * @param {{argv?:string[], deps?:object}} [options]
- * @returns {number} 退出码（0/1/2/3/4）
- */
 export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
   const {
     fsImpl = fs,
@@ -458,8 +329,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     root = ROOT,
   } = deps;
 
-  /* 本脚本的 CLI = runner 自有 flag（devkit 解析）+ 透传给 maven 的原始参数。
-   * 先把自有 flag 挑出来交给 kernel/argv.mts，其余**一个字节不改**地透传。 */
   const runnerFlags = argv.filter((arg) =>
     arg === ENFORCE_RESIDUE ||
     arg === NO_CLEAN_RESIDUE ||
@@ -467,7 +336,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     arg === DRY_RUN ||
     arg === SELFTEST);
   const runner = parse(runnerFlags, {
-    // `--no-lock` 由 devkit 的 `no-` 前缀归一到同名 Boolean（false），故声明正名 `lock`。
     booleans: ['enforce-residue', 'clean-residue', 'lock', 'dry-run', 'selftest'],
   }).values;
   if (runner.selftest === true) return runSelftest({ deps: { ...deps, log } });
@@ -576,7 +444,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
       cwd: packageDir,
       stdio: 'inherit',
       shell: platform === 'win32',
-      // 显式传 env：被测进程（含其拉起的 runtime）据此给容器打 xihe.e2e.run-id 标签。
       env: { ...env, XIHE_E2E_RUN_ID: runId },
     });
     if (maven.error) {
@@ -595,17 +462,11 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
         for (const item of verdict.evidence)
           log(`  证据 ${item.file}\n         ${item.reason}：${item.detail}`);
         log('[cp-test-run] ⇒ exit 4（按裁定不自动重跑；确认无并发后原样重跑即可）');
-        // 卡面要求 1「跑完 mvn 后**无论成败**都调一次」⇒ 这一档也要出读数，但**分开记账**：
-        // exit 4 是包装器对「本轮证据是否可信」的判定，不是用例红；真正的用例账由下面这行的
-        // 「基线 a / 新红 b」回答。实测（2026-11-22）dumpstream 在默认树里**每轮都在**
-        // （2026-11-21 一天 13 个 dumpstream，含全绿轮），若在 exit 4 分支跳过分类，
-        // 「基线 / 新红」就永远不会被打出来——正是本卡要消灭的「红点被当存量长期放过」。
         log('[cp-baseline] 注：本轮已被判 exit 4（fork 期 target 漂移）——该判定与下面这行的用例账**分开记**');
         classifyBaseline({ root, targetDir, execPath, spawn, log });
         return finish(4);
       }
       if (verdict.note) log(`[cp-test-run] 分类：${verdict.note}`);
-      // mvn 因**用例**红而失败：先出分类读数（打印在 mvn 输出之后），退出码仍按 mvn 定。
       classifyBaseline({ root, targetDir, execPath, spawn, log });
       return finish(maven.status ?? 1);
     }
@@ -616,8 +477,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
         path.join(root, 'packages/xhkit/src/gates/check-test-executed.mts'),
         '--since',
         String(startedAt),
-        // 隔离树（-Dxihe.target.dir / -Dxihe.build.suffix）下报告不在默认 target；
-        // 不传 --reports 会把真跑成 0 的隔离运行误判成「零执行假绿」。
         '--reports',
         path.join(targetDir, 'surefire-reports'),
       ],
@@ -628,8 +487,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     );
     const guardStatus = guard.status ?? 1;
 
-    // 成功路径同样分类一次：全绿时应读出「0 条失败中 基线 0 / 新红 0」，
-    // 这也是「基线没被悄悄扩容」的正面证据（entries 仍为空 ⇒ 任何红都会判新红）。
     classifyBaseline({ root, targetDir, execPath, spawn, log });
     return finish(guardStatus !== 0 ? guardStatus : 0);
   } finally {
@@ -637,7 +494,6 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
   }
 }
 
-/** 探测失败（非 Windows / PowerShell 不可用）⇒ 明确告警，不静默当成「没有」。 */
 function probeForeignMaven({ targetDir, packageDir, table, log, fsImpl }) {
   void fsImpl;
   let entries = [];
@@ -661,20 +517,6 @@ function probeForeignMaven({ targetDir, packageDir, table, log, fsImpl }) {
   return findForeignMaven(entries, { targetDir, packageDir, selfPids: selfProcessIds(entries) });
 }
 
-/* ------------------------------------------------------------ 残留报告（债①） */
-
-/**
- * 本轮（run-id 相同）还留着的容器，按两个标签族分别查——**两个族是不同的东西**，
- * 混在一起会让人以为「已打标」就是全部：
- *   ① `xihe.cp.test.run-id`：Testcontainers 容器（`TestContainerLabels`，由本轮写入）；
- *   ② `xihe.e2e.run-id`：Runtime 的 workspace 沙箱容器（`workspace.rs:248-251`），
- *      即 VW-08/-09 真正漏收的那一族。
- * 只查容器，**不断言卷/网络**（Testcontainers 默认不建命名卷/网络；越界断言会误红）。
- *
- * 语义边界（别把它读成「残留检测」）：查询是 `label=<key>=<value>` 的**精确匹配** ⇒ 标签值必须与被查
- * run id 相等；所以本门只保证「**本轮没漏**」，**跨轮残留不归它**（归窗口收尾那一类）。
- * 默认清理同一条精确查询返回的容器；任何无法解析或无法删除的名字都 fail-closed 报告，不做模糊匹配。
- */
 export function reportResidue(
   runId,
   enforce,
@@ -767,8 +609,6 @@ export function reportResidue(
     log(`[cp-test-run] 本轮标签容器：清理后仍剩 ${total} 个（已清 ${cleaned} 个）`);
   }
   if (unverifiable || cleanupFailure) {
-    // fail-closed 只在 enforce 模式生效：report-only 下「查不到」不改变退出码，
-    // enforce 下「查不到」不能当「干净」用（那是把未知读成通过）。
     if (enforce) {
       log('[cp-test-run] --enforce-residue：残留**无法验证或清理失败** ⇒ exit 2（未知≠干净）');
     }
@@ -829,12 +669,6 @@ function isSafeContainerName(name) {
   return typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name);
 }
 
-/* ------------------------------------------------------------ 自检（不起真 mvn） */
-
-/**
- * 全部用注入替身跑完所有分支（Lead 硬要求：`--selftest` 不起真 mvn）。
- * 覆盖：目录解析 4 例 / 锁 5 例（含**不同 targetDir 放行**）/ 探测 5 例 / 分类 3 例 / 主流程 2 例。
- */
 export function runSelftest({ deps = {} } = {}) {
   const log = deps.log ?? ((...args) => console.log(...args));
   const fsImpl = deps.fsImpl ?? fs;
@@ -856,7 +690,6 @@ export function runSelftest({ deps = {} } = {}) {
   };
   const silent = () => {};
 
-  // ① 目录解析
   check('resolveTargetDir: 默认 -> <pkg>/target', () => {
     const got = resolveTargetDir([], pkg);
     assert(
@@ -881,7 +714,6 @@ export function runSelftest({ deps = {} } = {}) {
     assert(got.targetDir === path.join(pkg, 'target-lane'), JSON.stringify(got));
   });
 
-  // ② 锁：元数据 / 释放 / 活持有者拒绝 / 死持有者清扫 / 不同树放行
   const dirA = path.join(tmpRoot, 'tree-a');
   const dirB = path.join(tmpRoot, 'tree-b');
   fsImpl.mkdirSync(dirA, { recursive: true });
@@ -976,7 +808,6 @@ export function runSelftest({ deps = {} } = {}) {
     assert(fsImpl.existsSync(p), 'foreign lock still there');
   });
 
-  // ③ 外来 mvn 探测
   const baseCmd = 'mvn.cmd test -Dxihe.target.dir=';
   check('探测：同显式 targetDir ⇒ 拦', () => {
     const entries = [
@@ -1056,7 +887,6 @@ export function runSelftest({ deps = {} } = {}) {
     assert(hits.length === 0, JSON.stringify(hits));
   });
 
-  // ④ fork 假红分类
   const raceDir = path.join(tmpRoot, 'tree-race');
   const reports = path.join(raceDir, 'surefire-reports');
   fsImpl.mkdirSync(path.join(raceDir, 'test-classes', 'com', 'x'), { recursive: true });
@@ -1076,7 +906,6 @@ export function runSelftest({ deps = {} } = {}) {
     assert(verdict.evidence[0].reason.includes('dumpstream'), verdict.evidence[0].reason);
   });
   check('分类：上一轮 dumpstream（mtime 早于 since）不算本轮证据', () => {
-    // since 必须取**真实**现在的未来值：假 now(2023) 与文件真实 mtime(2026) 不可比。
     const verdict = classifyForkConflict({
       targetDir: raceDir,
       since: Date.now() + 3_600_000,
@@ -1106,7 +935,6 @@ export function runSelftest({ deps = {} } = {}) {
     assert(!reasons.includes('MissingT'), reasons);
   });
 
-  // ⑤ 主流程：--no-lock / --dry-run 不得启动 mvn
   const spawnCalls = [];
   const fakeSpawn = (command, args) => {
     spawnCalls.push([command, ...(args ?? [])]);
@@ -1163,7 +991,6 @@ export function runSelftest({ deps = {} } = {}) {
     );
     assert(!fsImpl.existsSync(lockPathFor(tree)), 'no-lock must not leave a lock');
   });
-  // 卡面要求 2：分类**不得改退出码**；要求 1：**无论成败**都要分类。
   const blTree = path.join(tmpRoot, 'tree-exitcode');
   fsImpl.mkdirSync(path.join(blTree, 'surefire-reports'), { recursive: true });
   const blTreeArg = `-Dxihe.target.dir=${blTree}`;
@@ -1173,7 +1000,6 @@ export function runSelftest({ deps = {} } = {}) {
       ...mainDeps,
       spawn: (cmd, args) => {
         spawnCalls.push([cmd, ...(args ?? [])].join(' '));
-        // mvn 红，且本轮报告里**没有**并发证据 ⇒ 不走 exit 4。
         return cmd === 'mvn' || /mvn(\.cmd)?$/i.test(cmd)
           ? { status: 1, stdout: '', stderr: '' }
           : { status: 0, stdout: '', stderr: '' };
@@ -1190,7 +1016,6 @@ export function runSelftest({ deps = {} } = {}) {
     const raceTree = path.join(tmpRoot, 'tree-exit4');
     const raceReports = path.join(raceTree, 'surefire-reports');
     fsImpl.mkdirSync(raceReports, { recursive: true });
-    // 本轮 dumpstream（mtime 新于注入的 now=2023）⇒ classifyForkConflict 命中。
     fsImpl.writeFileSync(
       path.join(raceReports, '2026-11-22T00-46-51_042.dumpstream'),
       "Boot Manifest-JAR contains absolute paths in classpath 'H:\\p\\target\\test-classes'\n'other' has different root\n",
@@ -1211,14 +1036,10 @@ export function runSelftest({ deps = {} } = {}) {
     );
   });
 
-  // ⑥ 基线 / 新红分类：三种情形各给原文读数。
-  // 这里**真跑** `check-cp-baseline.mjs` 子进程（不起 mvn），所以读数就是分类器的真实判定；
-  // 临时目录里的 baseline 与生产 `cp-known-baseline.json` 无关，生产文件全程只读、不写。
   const blPkg = path.join(tmpRoot, 'bl-tree');
   const blReports = path.join(blPkg, 'surefire-reports');
   fsImpl.mkdirSync(blReports, { recursive: true });
   const blBaseline = path.join(tmpRoot, 'bl-baseline.json');
-  /** head-time 取 1：临时报告永远「不比 HEAD 旧」，新鲜度门由 check-cp-baseline.test.mjs 单独覆盖。 */
   const blOpts = { root: ROOT, targetDir: blPkg, baselineFile: blBaseline, headTime: 1, fsImpl, log: silent };
   const writeBlReport = (lines) => {
     fsImpl.writeFileSync(
@@ -1285,7 +1106,6 @@ export function runSelftest({ deps = {} } = {}) {
   try {
     fsImpl.rmSync(tmpRoot, { recursive: true, force: true });
   } catch {
-    // 临时目录清理失败不影响判定（os.tmpdir 由系统回收）。
   }
   if (failed.length > 0) {
     log('[selftest] FAIL：上面标 FAIL 的判据必须修；不许靠放宽断言变绿');

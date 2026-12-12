@@ -12,7 +12,6 @@
 
 .PARAMETER Check  Preflight only
 .PARAMETER Stop   Tear down this stack's postgres + native services + sandbox containers
-#>
 param(
   [switch]$Check,
   [switch]$Stop
@@ -23,8 +22,6 @@ $ErrorActionPreference = "Stop"
 
 $ProjectRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
 
-# Single source of derived values: packages/xhkit/src/lib/stack-ports.mts via stack-run.mts.
-# Fail-fast on unregistered XIHE_STACK_ID (spec I4) happens inside stack-run.
 $StackJson = & node "$PSScriptRoot/stack-run.mts" env-json
 if ($LASTEXITCODE -ne 0 -or -not $StackJson) {
   Write-Host "dev host: cannot resolve XIHE_STACK_ID (see error above)" -ForegroundColor Red
@@ -62,8 +59,6 @@ function Test-PortFree {
   } catch { return $false }
 }
 
-# Docker Desktop proxies published ports through a path that Get-NetTCPConnection
-# does not always see (observed on 12634), so a bind probe alone under-reports.
 function Test-PortReachable {
   param([int]$Port)
   $client = [System.Net.Sockets.TcpClient]::new()
@@ -95,8 +90,6 @@ function Send-ToRecycleBin {
     [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin)
 }
 
-# This stack's sandbox containers only: name prefix AND xihe.stack-id label
-# (a missing label is legacy stack-1, B3).
 function Get-StackContainers {
   $rows = @(docker ps -a --format '{{.ID}}|{{.Names}}|{{.Label "xihe.stack-id"}}')
   $matched = @()
@@ -162,7 +155,6 @@ function Do-Check {
   Write-DevHostEvent -Event "devhost_run_started" -Fields @{ mode = "check"; hostRootRef = "XIHE_WORKSPACE_HOST_ROOT"; hostRoot = $HostRoot }
 
   $ok = $true
-  # Docker
   try {
     $dv = docker version --format '{{.Server.Version}}' 2>&1
     Write-Host "Docker: $dv" -ForegroundColor Green
@@ -174,7 +166,6 @@ function Do-Check {
   $npipe = "\\.\pipe\docker_engine"
   if (Test-Path $npipe) { Write-Host "npipe: $npipe exists" -ForegroundColor Green } else { Write-Host "npipe: $npipe NOT found (Docker Desktop may be off)" -ForegroundColor Yellow }
 
-  # Host root
   try {
     $testFile = Join-Path $HostRoot ".devhost-probe"
     Set-Content -Path $testFile -Value "probe" -Encoding utf8 -Force
@@ -187,13 +178,11 @@ function Do-Check {
     Write-DevHostEvent -Event "process_failed" -Fields @{ service = "host_root"; errorCode = "STORAGE_UNAVAILABLE"; detail = "$_" }
   }
 
-  # Ports (bind probe + TCP reachability: see Test-PortReachable note)
   foreach ($p in $AllPorts) {
     if (-not (Test-PortInUse -Port $p)) { Write-Host "port $p free" -ForegroundColor Green }
     else { Write-Host "port $p IN USE" -ForegroundColor Yellow; $ok = $false; Write-DevHostEvent -Event "process_failed" -Fields @{ service = "port"; port = $p; errorCode = "PORT_IN_USE" } }
   }
 
-  # Tools
   Write-Host (Test-Tool -Name "mise" -Cmd "mise --version")
   Write-Host (Test-Tool -Name "java" -Cmd "java --version")
   Write-Host (Test-Tool -Name "node" -Cmd "node --version")
@@ -218,11 +207,9 @@ function Do-Stop {
     $env:XIHE_COMPOSE_PROJECT = $ComposeProject
     docker compose -p $ComposeProject stop postgres 2>$null
     Remove-WorkspaceContainers
-    # Do NOT down volumes or remove host directories
     Write-Host "Postgres stopped (volume kept, hostRoot kept: $HostRoot)" -ForegroundColor Green
   } finally { Pop-Location }
 
-  # Kill any pid files if we ever background native services (v1: none, placeholder)
   if (Test-Path $PidDir) {
     Get-ChildItem $PidDir -Filter "*.pid" -ErrorAction SilentlyContinue | ForEach-Object {
       try {
@@ -242,5 +229,4 @@ function Do-Stop {
 if ($Check) { Do-Check; exit 0 }
 if ($Stop)  { Do-Stop; exit 0 }
 
-# default: check
 Do-Check

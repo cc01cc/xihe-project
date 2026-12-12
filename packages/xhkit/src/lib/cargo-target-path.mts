@@ -2,16 +2,6 @@ import { posix } from 'node:path';
 
 const WINDOWS_DRIVE_PATH = /^([A-Za-z]):[\\/](.*)$/;
 
-/**
- * Convert an absolute Windows drive path to the WSL mount path.
- *
- * This is deliberately syntactic: it does not check whether the drive is mounted.
- * Cargo only needs a Linux-absolute path, and WSL exposes every mounted Windows
- * drive under `/mnt/<drive>`.
- *
- * Returns `null` for relative paths, drive-relative paths (`H:foo`), and UNC paths.
- * Already-absolute POSIX paths are normalized and returned unchanged.
- */
 export function windowsDrivePathToWsl(value: string): string | null {
   const raw = value.trim();
   if (raw === '') return null;
@@ -25,10 +15,6 @@ export function windowsDrivePathToWsl(value: string): string | null {
   return posix.normalize(rest === '' ? `/mnt/${drive}` : `/mnt/${drive}/${rest}`);
 }
 
-/**
- * WSL sets both variables for processes launched by `wsl.exe`. Requiring at least
- * one avoids treating a native Linux host as WSL and rewriting valid Linux paths.
- */
 export function isWslRuntime({
   platform = process.platform,
   env = process.env,
@@ -40,14 +26,6 @@ export function isWslRuntime({
   return Boolean(env.WSL_DISTRO_NAME?.trim() || env.WSL_INTEROP?.trim());
 }
 
-/**
- * Normalize the two Cargo roots the repository owns before they reach Cargo.
- *
- * Windows drive paths inherited from a Windows shell are the pollution source:
- * Linux Cargo treats `H:/...` as relative and creates `A03-xihe/H:/...`. Only
- * drive paths are rewritten; relative `CARGO_TARGET_DIR` values keep Cargo's
- * existing cwd-relative semantics.
- */
 export function normalizeCargoTargetEnv({
   env = process.env,
   platform = process.platform,

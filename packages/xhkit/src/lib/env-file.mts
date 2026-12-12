@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-// Zero-dependency .env chain loader for XH Node tooling.
-//
-// Semantics mirror the CP-side DotenvLoader exactly (G1):
-//   chain: .env → .env.$XIHE_ENV (default dev) → .env.local, resolved from the
-//   A03-xihe repo root (found by walking up from cwd to the nearest .git);
-//   first occurrence wins inside the chain; OS env and existing keys are never
-//   overwritten (fill-gaps only); missing files are skipped silently.
-//
-// Usage in scripts:
-//   import { loadEnvFileChain } from "./lib/env-file.mts";
-//   loadEnvFileChain();                          // fills process.env gaps, returns count
-//   const { values } = loadEnvFileChain({ env: new Map(...) });  // custom target
-//
-// CLI (for bash consumers like the reset-admin wrapper):
-//   node packages/xhkit/src/lib/env-file.mts --print XIHE_DEV_ADMIN_PASSWORD
-//   Prints exactly the resolved value (empty line when unset); never logs the value
-//   with any other text, so `$(...)` capture stays clean.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -31,8 +14,6 @@ function findRepoRoot(startDir) {
 }
 
 function parseEnvFile(text, lookup, origins, file) {
-    // KEY=VALUE lines; '#' comments; optional surrounding quotes are stripped.
-    // Interpolation (${VAR}) is NOT supported — keep parity with DotenvLoader's parser.
     const out = new Map();
     for (const rawLine of text.split(/\r?\n/)) {
         const line = rawLine.trim();
@@ -48,19 +29,11 @@ function parseEnvFile(text, lookup, origins, file) {
         }
         out.set(key, value);
         lookup.set(key, value);
-        // 记录"这个键是哪个文件给的" —— 只记路径，不记值。
-        // 来源可观测必须问**同一个加载器**，不能让调用方自己再解释一遍链顺序（第二份链条）。
         if (origins) origins.set(key, file);
     }
     return out;
 }
 
-/**
- * Loads the .env chain and fills gaps in `env` (an object-like bag; defaults to
- * process.env). Returns { count, files, origins } — count of newly filled keys, never values.
- * `origins` maps key → the file that supplied it, so callers can report
- * "这个值来自 `.env.local`" without re-implementing the chain order.
- */
 export function loadEnvFileChain({ env = process.env, cwd = process.cwd() } = {}) {
     const root = findRepoRoot(cwd);
     if (!root) return { count: 0, files: [], origins: new Map() };
@@ -70,7 +43,6 @@ export function loadEnvFileChain({ env = process.env, cwd = process.cwd() } = {}
         path.join(root, `.env.${envName}`),
         path.join(root, ".env.local"),
     ];
-    // First-wins lookup seeded with existing env (OS env + already-set keys are sticky).
     const lookup = new Map();
     for (const [k, v] of Object.entries(env)) {
         if (v !== undefined && v !== "") lookup.set(k, v);
@@ -106,7 +78,6 @@ function main() {
 }
 
 function isMainModule() {
-    // Normalize both sides: file URL -> decoded OS path, case-insensitive on Windows.
     try {
         const self = path.resolve(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1"));
         const invoked = path.resolve(process.argv[1] ?? "");

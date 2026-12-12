@@ -1,8 +1,3 @@
-// 自测（node --test packages/xhkit/src/lib/stack-adopt.test.mts）：
-//   T1 与 start 同形：acquire 落盘的 pid 记录必须是 status 认得的那一种格式；
-//   T2 重复 acquire 幂等：同 listeners + 同 previous ⇒ 深相等，不产生重复/漂移条目；
-//   T3 死条目被丢弃、活条目被保留（否则 factsOk 永远 false）；
-//   T4 deadRecordedServices 能把「记录里写着但进程已死」点出来（status 文案依赖它）。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -32,7 +27,6 @@ test('T1 acquire 合成的记录与 start 写出的结构同形', () => {
     assert.deepEqual(Object.keys(entry).sort(), ['pid', 'port', 'startedAt'], service);
     assert.equal(entry.port, PORTS[service]);
     assert.equal(entry.pid, LISTENERS.find((l) => l.service === service).pid);
-    // startedAt 用进程真实启动时刻，不是认领时刻
     assert.equal(entry.startedAt, LISTENERS.find((l) => l.service === service).startedAt);
   }
 });
