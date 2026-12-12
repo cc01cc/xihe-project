@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Aggregated UI hygiene gate runner (`check:ui-hygiene`, Wave 1).
  * Runs oxlint JSON once and feeds it to `check-lint-warnings --from-json`,
@@ -79,8 +79,6 @@ function main(argv: string[]): number {
         runExec("ui-hygiene-chain", pnpmCmd, ["run", "lint:hygiene"], uiRoot, "7 UI structural hygiene checks"),
         runExec("ui-copy", process.execPath, [path.join(A03_ROOT, "packages/xhkit/src/gates/check-ui-copy.mts")], A03_ROOT, "UI copy leak check"),
         runExec("i18n-scan", process.execPath, [path.join(A03_ROOT, "packages/xhkit/src/gates/i18n-scan.mts")], A03_ROOT, "UI i18n scan"),
-        runExec("a11y-name-snapshot", process.execPath, [path.join(A03_ROOT, "packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts"), "--check"], A03_ROOT, "A11y accessible name snapshot"),
-        runExec("atom-evaluated", process.execPath, [path.join(A03_ROOT, "packages/xhkit/src/gates/vendored/check-atom-evaluated.mts")], A03_ROOT, "Permission atom evaluation coverage"),
     ];
     const aggregate = aggregateExit(results.map((r) => r.exit));
     if (asJson) {

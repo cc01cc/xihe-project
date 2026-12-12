@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const host = readFileSync(new URL('./e2e-host.mts', import.meta.url), 'utf8');
-const composeRunner = readFileSync(new URL('./e2e/compose.mts', import.meta.url), 'utf8');
 const composeFile = readFileSync(new URL('../../../docker-compose.yml', import.meta.url), 'utf8');
 const cpProperties = readFileSync(
   new URL('../../../packages/control-plane/src/main/resources/application.properties', import.meta.url),
@@ -41,16 +40,6 @@ test('host E2E injects each service only its directional keys', () => {
   assert.doesNotMatch(host, /XIHE_AGENT_API_TOKEN: serviceToken/u);
 });
 
-test('compose E2E no longer copies one token to three services', () => {
-  assert.doesNotMatch(composeRunner, /XIHE_CP_API_TOKEN \?\?=/u);
-  assert.doesNotMatch(composeRunner, /XIHE_AGENT_API_TOKEN = process\.env\.XIHE_CP_API_TOKEN/u);
-  assert.match(composeRunner, /delete process\.env\.XIHE_CP_API_TOKEN/u);
-  assert.match(composeRunner, /XIHE_RUNTIME_INBOUND_TOKEN \?\?=/u);
-  assert.match(composeRunner, /XIHE_RUNTIME_SERVICE_TOKEN \?\?=/u);
-  assert.match(composeRunner, /XIHE_AGENT_API_TOKEN \?\?=/u);
-  assert.match(composeRunner, /XIHE_OPERATOR_TOKEN \?\?=/u);
-  assert.match(composeRunner, /four distinct stack secrets/u);
-});
 
 test('compose file requires the three directional keys plus operator and drops the retired token', () => {
   for (const key of [

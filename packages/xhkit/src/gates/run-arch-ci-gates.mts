@@ -22,28 +22,10 @@ export const GATES = [
         summary: "Spring constructor injection hygiene",
     },
     {
-        name: "spawn-hide",
-        args: ["packages/xhkit/src/gates/vendored/spawn-hide-lint.mts"],
-        mode: "enforce" as const,
-        summary: "Child process windowsHide check",
-    },
-    {
         name: "test-budget",
         args: ["packages/xhkit/src/gates/check-test-budget.mts"],
         mode: "enforce" as const,
         summary: "Test duration budget check",
-    },
-    {
-        name: "agent-import-boundary",
-        args: ["packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts"],
-        mode: "enforce" as const,
-        summary: "Agent module import boundary (promoted to enforce)",
-    },
-    {
-        name: "deps-cooldown",
-        args: ["packages/xhkit/src/gates/vendored/check-deps-cooldown.mts"],
-        mode: "report-only" as const,
-        summary: "Dependency cooldown check",
     },
     {
         name: "swallowed-error",

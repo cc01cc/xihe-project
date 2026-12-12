@@ -21,7 +21,6 @@
     "src/l2.mts",
     "src/l2/stages.mts",
     "src/l2/stages-run.mts",
-    "src/lib/cp-egress-env.mts",
     "src/registry.mts",
     "src/runner.mts",
     "src/tool.mts"

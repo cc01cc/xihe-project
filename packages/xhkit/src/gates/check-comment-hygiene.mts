@@ -320,7 +320,6 @@ function isBinary(buffer: Buffer): boolean {
 function isGeneratedPath(file: string): boolean {
     return (
         file.includes("/types/generated/") ||
-        file.includes("/gates/vendored/") ||
         file.includes("/src/main/resources/db/migration/") ||
         file.endsWith(".generated.md") ||
         file.endsWith(".gen.go")

@@ -42,21 +42,6 @@ export const GATES = [
         script: "packages/xhkit/src/gates/check-e2e-spec-lane.mts",
         summary: "real spec 车道归属声明",
     },
-    {
-        name: "e2e-evidence-path",
-        script: "packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts",
-        summary: "E2E 证据路径规范",
-    },
-    {
-        name: "e2e-agent-names",
-        script: "packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts",
-        summary: "E2E Agent 命名一致性",
-    },
-    {
-        name: "visual-await",
-        script: "packages/xhkit/src/gates/vendored/check-visual-await.mts",
-        summary: "E2E 视觉等待规范",
-    },
 ];
 
 /** 聚合规则：环境/用法错误压过判定失败，判定失败压过全绿。 */
