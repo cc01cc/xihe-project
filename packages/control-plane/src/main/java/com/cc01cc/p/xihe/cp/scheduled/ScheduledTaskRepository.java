@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0489 T1.2：{@code scheduled_tasks} 的 CAS 条件更新面（0486 §3）。
+ * {@code scheduled_tasks} 的 CAS 条件更新面。
  *
  * <p>所有状态转移都是条件更新（认领带 {@code status='scheduled' + next_fire_at}
  * 双前置；回写带 {@code status='firing'} 前置），CAS 失败返回 0 由调用方放弃，
@@ -23,37 +23,37 @@ import java.util.UUID;
  */
 public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UUID> {
 
-    /** PLAN-0624 M2: system wake projections, looked up per participant at sync points. */
+    /** System wake projections, looked up per participant at sync points. */
     java.util.List<ScheduledTask> findByTargetKindAndOrigin(String targetKind, String origin);
 
     List<ScheduledTask> findByStatusAndNextFireAtBeforeOrderByNextFireAtAsc(
             String status, Instant before);
 
-    /** D-2002: lifecycle disable cancels time sources created by this Agent. */
+    /** Lifecycle disable cancels time sources created by this Agent. */
     @Query("select t from ScheduledTask t where t.agentPrincipalId = :principalId "
             + "and t.status in :statuses")
     List<ScheduledTask> findByAgentPrincipalIdAndStatusIn(
             @Param("principalId") UUID principalId,
             @Param("statuses") Collection<String> statuses);
 
-    /** task-1712: the only due discovery query; disabled and non-scheduled rows are invisible. */
+    /** The only due discovery query; disabled and non-scheduled rows are invisible. */
     @Query("select t from ScheduledTask t where t.status = 'scheduled' and t.enabled = true "
             + "and t.nextFireAt < :now order by t.nextFireAt asc")
     List<ScheduledTask> findDueEnabled(@Param("now") Instant now);
 
-    /** T1.4 列表页：workspace 倒序分页（idx_scheduled_tasks_workspace_created_at）。 */
+    /** 列表页：workspace 倒序分页（idx_scheduled_tasks_workspace_created_at）。 */
     List<ScheduledTask> findByWorkspaceIdOrderByCreatedAtDesc(UUID workspaceId, Pageable pageable);
 
-    /** T1.4 配额：workspace 总上限计数（活跃态 = scheduled/firing/missed，同 user 部分索引词汇）。 */
+    /** 配额：workspace 总上限计数（活跃态 = scheduled/firing/missed，同 user 部分索引词汇）。 */
     long countByWorkspaceIdAndStatusIn(UUID workspaceId, Collection<String> statuses);
 
-    /** T1.4 配额：principal 二级配额（0486 #9，按 user_id 计，活跃态）。 */
+    /** 配额：principal 二级配额（按 user_id 计，活跃态）。 */
     long countByWorkspaceIdAndUserIdAndStatusIn(UUID workspaceId, UUID userId,
             Collection<String> statuses);
 
     /*
-     * task-163 (DSD-1518 A+C): the quota counts above are origin-blind, so a system projection row
-     * (participant wake, V94 `origin='system'`) silently consumes a user slot. The two queries below
+     * The quota counts above are origin-blind, so a system projection row
+     * (participant wake, `origin='system'`) silently consumes a user slot. The two queries below
      * are the quota predicates the API actually uses: only rows a human/agent CREATED
      * (`origin='user'`) count. The two methods above stay untouched — ScheduledTaskNullabilityTest
      * pins their status-based semantics against the real JPQL, and other readers still use them.
@@ -65,18 +65,18 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
             Collection<String> statuses, String origin);
 
     /*
-     * task-163 read faces. Both lists are keyset pages ordered by (created_at DESC, id DESC): the
+     * The automation read faces. Both lists are keyset pages ordered by (created_at DESC, id DESC): the
      * instant alone is not unique (a batch of tasks can be created inside one millisecond), so the id
      * is the tiebreaker the cursor carries. The "*Before" twins exist because a nullable comparison
      * parameter would make the WHERE clause UNKNOWN on the first page (SQL three-valued logic) —
      * the same reason ScheduledTaskNullabilityTest documents for the claim CAS.
      */
 
-    /** task-163 workspace list face: user-created rows of one workspace, first page. */
+    /** Workspace list face: user-created rows of one workspace, first page. */
     List<ScheduledTask> findByWorkspaceIdAndOriginOrderByCreatedAtDescIdDesc(
             UUID workspaceId, String origin, Pageable pageable);
 
-    /** task-163 workspace list face: rows strictly after the cursor. */
+    /** Workspace list face: rows strictly after the cursor. */
     @Query("select t from ScheduledTask t where t.workspaceId = :workspaceId "
             + "and t.origin = :origin and (t.createdAt < :lastCreatedAt "
             + "or (t.createdAt = :lastCreatedAt and t.id < :lastId)) "
@@ -87,11 +87,11 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
             @Param("lastId") UUID lastId,
             Pageable pageable);
 
-    /** task-163 aggregate face: user-created rows of the caller's member workspaces, first page. */
+    /** Aggregate face: user-created rows of the caller's member workspaces, first page. */
     List<ScheduledTask> findByWorkspaceIdInAndOriginOrderByCreatedAtDescIdDesc(
             Collection<UUID> workspaceIds, String origin, Pageable pageable);
 
-    /** task-163 aggregate face: rows strictly after the cursor. */
+    /** Aggregate face: rows strictly after the cursor. */
     @Query("select t from ScheduledTask t where t.workspaceId in :workspaceIds "
             + "and t.origin = :origin and (t.createdAt < :lastCreatedAt "
             + "or (t.createdAt = :lastCreatedAt and t.id < :lastId)) "
@@ -103,14 +103,14 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
             Pageable pageable);
 
     /**
-     * task-163 session face: rows whose {@code target_session_id} is this session, in BOTH origins —
-     * the session view is where a system wake projection belongs (it is not listable to the UI's
-     * automation tab, which is origin='user' only, V94:13-14).
+     * Session face: rows whose {@code target_session_id} is this session, in BOTH origins — the
+     * session view is where a system wake projection belongs (it is not listable to the UI's
+     * automation tab, which is origin='user' only).
      */
     List<ScheduledTask> findByTargetSessionIdOrderByCreatedAtDescIdDesc(UUID targetSessionId,
             Pageable pageable);
 
-    /** task-163 session face: rows strictly after the cursor (any origin, see above). */
+    /** Session face: rows strictly after the cursor (any origin, see above). */
     @Query("select t from ScheduledTask t where t.targetSessionId = :targetSessionId "
             + "and (t.createdAt < :lastCreatedAt "
             + "or (t.createdAt = :lastCreatedAt and t.id < :lastId)) "
@@ -121,7 +121,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
             Pageable pageable);
 
     /**
-     * PLAN-0489 T1.5 事件面：与 {@link #expireDueOnceTasks} 同谓词的受影响
+     * 事件面：与 {@link #expireDueOnceTasks} 同谓词的受影响
      * distinct workspace_id 收集——update 前查询（同参数同一谓词，行只可能离开
      * 集合不可能进入，查询集恒为实际更新行的超集，粗粒度失效事件多发无害）。
      */
@@ -130,8 +130,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     List<UUID> findExpiringWorkspaceIds(@Param("now") Instant now);
 
     /**
-     * PLAN-0489 §过期扫描：delay_once 超过 expires_at（同轮扫描先于 missed 判定，
-     * 0486 §2 优先级）。
+     * 过期扫描：delay_once 超过 expires_at（同轮扫描先于 missed 判定）。
      */
     @Modifying
     @Transactional
@@ -142,7 +141,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     int expireDueOnceTasks(@Param("now") Instant now);
 
     /**
-     * task-1712 due CAS: update the row's timestamp while it still has the scanned
+     * Due CAS: update the row's timestamp while it still has the scanned
      * {@code next_fire_at}. The row lock is held until the occurrence/event transaction commits;
      * no action state is written.
      */
@@ -155,7 +154,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
                              @Param("expectedNextFire") Instant expectedNextFire);
 
     /**
-     * task-1712: advance a claimed time source. The status set admits the scanner's
+     * Advance a claimed time source. The status set admits the scanner's
      * {@code scheduled} row and the API rerun's within-transaction {@code firing} claim.
      */
     @Modifying
@@ -169,7 +168,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
                       @Param("expectedNextFire") Instant expectedNextFire,
                       @Param("nextFireAt") Instant nextFireAt);
 
-    /** task-1712: a one-shot time source reaches its terminal state after the event is written. */
+    /** A one-shot time source reaches its terminal state after the event is written. */
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'completed', t.enabled = false, "
@@ -180,7 +179,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
                     @Param("expectedStatuses") Collection<String> expectedStatuses,
                     @Param("expectedNextFire") Instant expectedNextFire);
 
-    /** task-1712: a cron expression with no future occurrence terminalizes the time source. */
+    /** A cron expression with no future occurrence terminalizes the time source. */
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'cancelled', t.cancelReason = :reason, "
@@ -193,8 +192,8 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
                   @Param("reason") String reason);
 
     /**
-     * 用户处置补跑（rerun）：missed/expired→firing 认领（T1.4 API 使用）。
-     * missed 计数随处置清零（0486 E1：missed_count=连续 missed 轮次，处置清零）。
+     * 用户处置补跑（rerun）：missed/expired→firing 认领（API 使用）。
+     * missed 计数随处置清零（missed_count=连续 missed 轮次）。
      */
     @Modifying
     @Transactional
@@ -204,7 +203,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     int claimForRerun(@Param("id") UUID id,
                       @Param("expectedStatuses") Collection<String> expectedStatuses);
 
-    /** 用户处置推迟（postpone）：missed/expired/scheduled→scheduled，missed 计数清零（0486 §2）。 */
+    /** 用户处置推迟（postpone）：missed/expired/scheduled→scheduled，missed 计数清零。 */
     @Modifying
     @Transactional
     @Query("update ScheduledTask t set t.status = 'scheduled', t.nextFireAt = :at, "
@@ -216,7 +215,7 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
 
     /**
      * 用户处置移除/删除：→ cancelled；missed_count 随行清零
-     * （0486 §2 remove 语义；missed_reason/last_missed_at 保留为历史痕迹）。
+     * （remove 语义；missed_reason/last_missed_at 保留为处置痕迹）。
      */
     @Modifying
     @Transactional

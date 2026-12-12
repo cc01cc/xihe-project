@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1712 / D-1980 §7: turns a due {@code scheduled_tasks} time source into exactly one
+ * Turns a due {@code scheduled_tasks} time source into exactly one
  * {@code trigger_schedule_occurrences} row and one {@code schedule.due} event.
  *
  * <p>The caller's transaction owns the whole sequence: CAS the time source, insert the occurrence,

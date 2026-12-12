@@ -79,7 +79,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             cancel(occurrence.id(), "calendar_not_active");
             return;
         }
-        // task-2022: the creator Agent is disabled. A calendar event written before the disable can
+        // The creator Agent is disabled. A calendar event written before the disable can
         // still be re-armed by a reschedule/accept path, so admission is enforced at the projection
         // entry, not only in the lifecycle cleanup loop. Human events carry no creator and skip it.
         UUID creatorAgent = occurrence.createdByAgentPrincipalId();
@@ -122,7 +122,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     }
 
     /**
-     * task-2022 (LEAD ruling A, 2026-12-07): disable-time cleanup stops future reminder delivery
+     * Disable-time cleanup stops future reminder delivery
      * but must not rewrite an occurrence that already fired.
      *
      * <p>The existing {@link #cancel} is the <b>user event cancellation</b> path: it cancels every
@@ -146,7 +146,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     /**
      * Re-arms future reminders after a reschedule and cancels the old delivery/occurrence.
      *
-     * <p>An already published reminder uses the exact frozen event key from D-1980. Because event
+     * <p>An already published reminder uses the exact frozen event key. Because event
      * facts are immutable, that old occurrence cannot be mutated into a new fact; it is cancelled
      * and the projection is stopped rather than reporting a false re-arm.</p>
      */
@@ -298,7 +298,7 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     }
 
     /**
-     * task-2022: the single Agent admission predicate ({@code AgentAvailabilityGuard}) decides
+     * The single Agent admission predicate ({@code AgentAvailabilityGuard}) decides
      * whether an Agent-created event may still be armed. The guard throws when the principal is
      * disabled, which is exactly the reject path here; a missing principal is fail-closed too.
      */

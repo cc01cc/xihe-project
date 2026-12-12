@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1712 / D-1980 §7: the scanner is a time-source adapter only.
+ * The scanner is a time-source adapter only.
  *
  * <p>Each due row is handed to {@link TriggerScheduleOccurrenceService} or
  * {@link CalendarReminderDueService} in its own transaction. The service writes the shared

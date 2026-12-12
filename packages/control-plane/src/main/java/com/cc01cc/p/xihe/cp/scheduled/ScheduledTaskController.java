@@ -17,8 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * PLAN-0489 T1.4（contract: PLAN-0486 spec/scheduled-task.md v3.3 §4 API 面）：
- * workspace-scoped scheduled-tasks 公开端点——Bearer + workspace 可达 +
+ * Workspace-scoped scheduled-tasks 公开端点——Bearer + workspace 可达 +
  * RFC 9457 Problem Details（code/requestId），与 CP 既有 Job API 同构。
  *
  * <p>DELETE 只负责 scheduled→cancelled；missed/expired 的处置走
@@ -34,7 +33,7 @@ public class ScheduledTaskController {
     }
 
     /**
-     * task-163 (DSD-1518 A): the caller-wide automation list. Deliberately <b>not</b> the list above —
+     * The caller-wide automation list. Deliberately <b>not</b> the list above —
      * that one answers "rows of this workspace", this one answers "rows of every workspace I belong
      * to", so it takes no {@code workspaceId} and cannot reuse {@code ListPage} (whose shell carries a
      * workspace and whose rows carry none).
@@ -56,7 +55,7 @@ public class ScheduledTaskController {
     }
 
     /**
-     * task-163: the session-scoped automation face, shaped like
+     * The session-scoped automation face, shaped like
      * {@code GET /api/v1/sessions/{sessionId}/team-tasks}. It answers both origins: a system wake
      * projection targets a session and only shows up here.
      */

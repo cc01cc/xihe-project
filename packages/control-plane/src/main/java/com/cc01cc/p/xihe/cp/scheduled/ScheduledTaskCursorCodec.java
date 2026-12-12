@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-163 (DSD-1518 A): opaque keyset cursor for the two automation read faces.
+ * Opaque keyset cursor for the two automation read faces.
  *
  * <p>Why a cursor at all: the aggregate face merges rows across every workspace the caller belongs
  * to, so offset pagination would drift as rows land between pages. Position is

@@ -10,7 +10,7 @@ public interface CalendarReminderOccurrenceLookup {
     Optional<CalendarReminderOccurrence> find(UUID calendarEventId);
 
     /**
-     * task-2022: the calendar-side extension of this read port. {@code disable} lists the events
+     * The calendar-side extension of this read port. {@code disable} lists the events
      * the Agent created so the cleanup loop does not have to read {@code calendar_events} from the
      * scheduled package, and {@code arm} resolves the creator of the event it is about to arm.
      *

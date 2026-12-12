@@ -43,19 +43,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0489 T1.4（contract: PLAN-0486 spec/scheduled-task.md v3.4 §1/§4）：
  * scheduled-tasks 公开 API 的创建/读取/处置编排——校验、权限、配额、审计与
  * 读 DTO 投影；状态推进全部复用 repository CAS。rerun 只发布一条新的
  * {@code schedule.due} occurrence，不直接调用领域动作。
  *
- * <p>权限（0486 #9/#10）接入既有 grant 授权门：action class
+ * <p>权限接入既有 grant 授权门：action class
  * {@code CREATE_SCHEDULED_TASK}/{@code MANAGE_SCHEDULED_TASK} 入
  * {@link ToolFaceRegistry} builtin 词表，human 走 user grants、agent 走
  * agent_principal grants（同 {@code AgentTemplateService} 的
  * {@code requireUserAction} 语义，默认 deny fail-closed）。创建者对自己的任务
  * 全权处置；非创建者需 {@code MANAGE_SCHEDULED_TASK}，否则 403。</p>
  *
- * <p>配额（0486 #9）：workspace 总上限 50、principal 二级上限 10（按 {@code user_id}
+ * <p>配额：workspace 总上限 50、principal 二级上限 10（按 {@code user_id}
  * 计），只计活跃态（scheduled/firing/missed）。delay_once TTL 7d：{@code expires_at}
  * = created_at + TTL，排期超 TTL 创建即 400。</p>
  */
@@ -68,7 +67,7 @@ public class ScheduledTaskApiService {
     public static final int LIST_PROMPT_MAX = 120;
     public static final int LIST_DEFAULT_SIZE = 100;
     public static final int LIST_MAX_SIZE = 200;
-    /** task-163: the aggregate/session read faces summarise a prompt to this many characters. */
+    /** The aggregate/session read faces summarise a prompt to this many characters. */
     public static final int PROMPT_SUMMARY_MAX = 80;
 
     private static final Logger logger = LoggerFactory.getLogger(ScheduledTaskApiService.class);
@@ -99,13 +98,13 @@ public class ScheduledTaskApiService {
     private final AuditLogger auditLogger;
     private final WorkspaceEventManager workspaceEventManager;
     private final SessionParticipantRepository sessionParticipants;
-    /** PLAN-0773 M2-8b: org-unit governance grants join the scheduled-task action gate. */
+    /** Org-unit governance grants join the scheduled-task action gate. */
     private final com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants;
-    /** D-1706 stage one: the trigger+action contract table (one row per accepted kind). */
+    /** The trigger+action contract table (one row per accepted kind). */
     private final ScheduledTaskContracts contracts;
-    /** task-163: opaque keyset cursors for the two automation read faces. */
+    /** Opaque keyset cursors for the two automation read faces. */
     private final ScheduledTaskCursorCodec cursorCodec;
-    /** task-163: the aggregate face's visible set is exactly this subject's workspace bindings. */
+    /** The aggregate face's visible set is exactly this subject's workspace bindings. */
     private final WorkspaceMembershipService workspaceMembershipService;
 
     @Autowired
@@ -166,11 +165,11 @@ public class ScheduledTaskApiService {
         this.workspaceMembershipService = workspaceMembershipService;
     }
 
-    /** 读 DTO createdBy（0486 #9：principal 名 + 类型 human/agent）。 */
+    /** 读 DTO createdBy（principal 名 + 类型 human/agent）。 */
     public record CreatedBy(String name, String type) {}
 
     /**
-     * 17 字段读 DTO（0486 §4）：camelCase、wire 不透传内部字段
+     * 17 字段读 DTO：camelCase、wire 不透传内部字段
      * （payload/cancel_reason 不在读面）；列表项 prompt 截断 120、detail 全文。
      */
     public record TaskView(String id, String triggerKind, String cronExpr, String timezone,
@@ -182,27 +181,27 @@ public class ScheduledTaskApiService {
     public record ListPage(String workspaceId, int page, int size, List<TaskView> tasks) {}
 
     /**
-     * task-163 aggregate row. It carries the two facts the flat list needs and the workspace list
+     * Aggregate row. It carries the two facts the flat list needs and the workspace list
      * does not: which workspace the row belongs to (the page merges several) and its origin (a client
      * can tell a user-created row from a system projection even on the session face).
      */
     public record AutomationRow(String workspaceId, String origin, TaskView task) {
     }
 
-    /** task-163 aggregate page: caller-wide, keyset-paged, {@code tasks} summarise the prompt. */
+    /** Aggregate page: caller-wide, keyset-paged, {@code tasks} summarise the prompt. */
     public record AggregatePage(int size, boolean hasMore, String nextCursor,
             List<AutomationRow> tasks) {
     }
 
-    /** task-163 session page: rows targeting one session, both origins, keyset-paged. */
+    /** Session page: rows targeting one session, both origins, keyset-paged. */
     public record SessionPage(String sessionId, int size, boolean hasMore, String nextCursor,
             List<AutomationRow> tasks) {}
 
     public record DisposeResult(String taskId, String status, boolean changed, TaskView task) {}
 
     /**
-     * 创建请求（human/agent 同一 API，0486 #9；agentPrincipalId 缺省 = human 创建）。
-     * {@code intervalSeconds} 是 D-1706 ② 转正的 interval 触发器参数（与 {@link
+     * 创建请求（human/agent 同一 API；agentPrincipalId 缺省 = human 创建）。
+     * {@code intervalSeconds} 是 interval 触发器参数（与 {@link
      * ScheduledTaskContracts} 的 interval 行一一对应；其它 triggerKind 不得携带）。
      */
     public record CreateRequest(String triggerKind, String cronExpr, String timezone,
@@ -210,7 +209,7 @@ public class ScheduledTaskApiService {
                                 tools.jackson.databind.JsonNode payload, String at, String agentPrincipalId,
                                 Integer intervalSeconds) {}
 
-    /** 处置请求：agentPrincipalId 可选——agent 执行的处置显式标记进 audit（0486 #10）。 */
+    /** 处置请求：agentPrincipalId 可选——agent 执行的处置显式标记进 audit。 */
     public record DisposeRequest(String agentPrincipalId) {}
 
     public record PostponeRequest(String at, String agentPrincipalId) {}
@@ -224,9 +223,9 @@ public class ScheduledTaskApiService {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), LIST_MAX_SIZE);
-        // task-163: this route is the UI's automation tab, and V94:13-14 fixes its vocabulary to
-        // origin='user' — system wake projections target a session and belong to the session face.
-        // The offset paging stays (this route's contract has page/size); only the predicate changed.
+        // This route is the UI's automation tab: its vocabulary is origin='user', so system wake
+        // projections (which target a session) belong to the session face. Offset paging stays
+        // because this route's contract has page/size.
         List<ScheduledTask> tasks =
                 scheduledTaskRepository.findByWorkspaceIdAndOriginOrderByCreatedAtDescIdDesc(
                         UUID.fromString(workspaceId), ScheduledTask.ORIGIN_USER,
@@ -242,15 +241,15 @@ public class ScheduledTaskApiService {
         return toView(requireTask(workspaceId, taskId), false);
     }
 
-    // ── task-163 聚合读面 / 会话读面 ────────────────────────────────────────
+    // ── 聚合读面 / 会话读面 ────────────────────────────────────────────────
 
     /**
-     * task-163 (DSD-1518 A): the automation tab's flat list across every workspace the caller
+     * The automation tab's flat list across every workspace the caller
      * belongs to. The visible set is <b>exactly</b> {@link WorkspaceMembershipService#workspaceRolesOf}
-     * — membership bindings are the only membership fact since V89, and an instance administrator is
+     * — membership bindings are the only membership fact, and an instance administrator is
      * not an exception (nothing in this path branches on an instance role).
      *
-     * <p>Rows are {@code origin='user'} only: V94:13-14 states the UI tab lists user-created rows, so
+     * <p>Rows are {@code origin='user'} only: the UI tab lists user-created rows, so
      * the system participant-wake projections belong to the session face below, not here. An empty
      * visible set is an empty page — never a widened read and never a 500.
      */
@@ -273,7 +272,7 @@ public class ScheduledTaskApiService {
     }
 
     /**
-     * task-163: the session-scoped face. The predicate is {@code target_session_id = this session} in
+     * The session-scoped face. The predicate is {@code target_session_id = this session} in
      * <b>both</b> origins — a system wake projection is exactly what a session view should show, even
      * though it never appears in the user-facing automation tab above.
      *
@@ -362,14 +361,14 @@ public class ScheduledTaskApiService {
     // ── 创建 ──────────────────────────────────────────────────────────────
 
     /**
-     * D-1706 stage one: creation runs <b>one</b> generic path over the contract table
+     * Creation runs <b>one</b> generic path over the contract table
      * ({@link ScheduledTaskContracts}). Nothing below branches on the concrete kind — the trigger row
      * resolves the schedule, the action row resolves the target, and both are looked up by name from
      * the table. Adding a trigger or an action is one row there, not an edit here.
      *
      * <p>Cross-cutting steps stay stepwise: workspace reachability, creator/permission, timezone,
      * quota, event, audit. They apply identically to every kind, so putting them in the table would
-     * reintroduce the per-kind branching this refactor exists to remove.</p>
+     * reintroduce the per-kind branching the table replaces.</p>
      */
     public TaskView create(String workspaceId, String userId, CreateRequest request) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
@@ -511,7 +510,7 @@ public class ScheduledTaskApiService {
         return toView(fresh, false);
     }
 
-    /** Stable wire key logged by the legacy rerun seam; the occurrence key remains schedule+time. */
+    /** Stable wire key logged by the rerun seam; the occurrence key remains schedule+time. */
     static String rerunIdempotencyKey(UUID taskId, Instant fireAt) {
         return "sched:" + taskId + ":" + fireAt.toEpochMilli() + ":retry:" + UUID.randomUUID();
     }
@@ -570,15 +569,15 @@ public class ScheduledTaskApiService {
     }
 
     /**
-     * PLAN-0610 W1c (round-3 P0-1): the subject's permission set is the <b>scoped</b> union for the
+     * The subject's permission set is the <b>scoped</b> union for the
      * request workspace — not every grant row the subject owns.
      *
-     * <p>The previous unscoped read let a user who is {@code WS_OWNER} in workspace A pass this gate
-     * for workspace B, where they hold only {@code WS_VIEWER} (the scheduled-task atoms are
+     * <p>An unscoped read would let a user who is {@code WS_OWNER} in workspace A pass this gate for
+     * workspace B, where they hold only {@code WS_VIEWER} (the scheduled-task atoms are
      * {@code scope_class=both}, so a workspace-A binding materializes them). {@code findScopedGrants}
      * mirrors the evaluation kernel's predicate: instance rows always participate, workspace rows
-     * only for the request workspace, and the retired {@code default}/{@code direct} sources are
-     * excluded through {@link GrantSources#EVALUATION_SOURCES}.</p>
+     * only for the request workspace, and {@code default}/{@code direct} sources are excluded through
+     * {@link GrantSources#EVALUATION_SOURCES}.</p>
      */
     private void requireActionPermission(Creator creator, String policyTool, String actionClass,
                                          UUID workspaceId, String userId) {
@@ -607,7 +606,7 @@ public class ScheduledTaskApiService {
         }
     }
 
-    /** 处置权（0486 #10）：创建者全权；非创建者需 MANAGE_SCHEDULED_TASK。 */
+    /** 处置权：创建者全权；非创建者需 MANAGE_SCHEDULED_TASK。 */
     private void requireDisposePermission(ScheduledTask task, String userId, String workspaceId,
                                           String agentPrincipalId) {
         if (task.getUserId() != null && task.getUserId().toString().equals(userId)) {
@@ -630,8 +629,8 @@ public class ScheduledTaskApiService {
     // ── 校验与仓储助手 ─────────────────────────────────────────────────────
 
     private void requireQuota(UUID workspaceUuid, UUID userUuid) {
-        // task-163: only rows someone CREATED consume quota — a system participant-wake projection
-        // (origin='system', V94) must never eat a user slot. See ScheduledTaskRepository.
+        // Only rows someone CREATED consume quota — a system participant-wake projection
+        // (origin='system') must never eat a user slot. See ScheduledTaskRepository.
         long workspaceCount = scheduledTaskRepository.countByWorkspaceIdAndStatusInAndOrigin(
                 workspaceUuid, ACTIVE_STATUSES, ScheduledTask.ORIGIN_USER);
         if (workspaceCount >= WORKSPACE_LIMIT) {
@@ -650,7 +649,7 @@ public class ScheduledTaskApiService {
 
     /**
      * Wire presence for the contract table's declaration checks. Text fields count as absent when
-     * blank (unchanged pre-D-1706 behaviour); {@code payload} and {@code intervalSeconds} are checked
+     * blank; {@code payload} and {@code intervalSeconds} are checked
      * by shape, so a non-object payload still answers the declared parameter code rather than a DB
      * CHECK failure.
      */
@@ -679,7 +678,7 @@ public class ScheduledTaskApiService {
 
     /**
      * The behaviour a {@code session_wakeup} row needs from the service: resolve the target session
-     * in this Workspace, and (PLAN-0689 A2c) require an agent-created wakeup target to be a Session
+     * in this Workspace, and require an agent-created wakeup target to be a Session
      * of the creating principal, read off the target's default-TO participant row. An empty default TO
      * matches no creator and therefore rejects (fail-closed, never a column fallback). Human
      * creators carry no principal, so the check — and the read — stays skipped for them.
@@ -767,7 +766,7 @@ public class ScheduledTaskApiService {
     }
 
     /**
-     * task-163: the same 17-field DTO with a caller-chosen prompt cap. {@code promptMax <= 0} keeps
+     * The same 17-field DTO with a caller-chosen prompt cap. {@code promptMax <= 0} keeps
      * the full text (detail route); the workspace list caps at 120 and the automation read faces cap
      * at {@link #PROMPT_SUMMARY_MAX} (80) — a flat list spanning workspaces is narrower than one
      * workspace's table.
@@ -798,7 +797,7 @@ public class ScheduledTaskApiService {
     }
 
     /**
-     * createdBy 投影（0486 #9，V60 列）：{@code agent_principal_id} 非空 → agent，
+     * createdBy 投影（{@code agent_principal_id} 列）：{@code agent_principal_id} 非空 → agent，
      * name 取 {@code agent_principals.name}；否则回退 human——name 沿用既有
      * users name → email 优先级。principal 删除由 FK SET NULL 清列（降级 human）；
      * 行缺失（防御分支）同样降级到 human 回退，不抛错。

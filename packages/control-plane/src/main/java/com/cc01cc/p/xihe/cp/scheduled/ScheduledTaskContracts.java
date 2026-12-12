@@ -16,15 +16,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * D-1706 stage one: the explicit <b>trigger + action contract table</b>.
+ * The explicit <b>trigger + action contract table</b>.
  *
- * <p>Before this class the per-kind requirements lived in if-chains inside
- * {@link ScheduledTaskApiService#create}: one chain decided the trigger schedule, another decided
- * the action target, and several distinct missing parameters collapsed into one shared message.
- * Adding a kind therefore meant editing validation control flow — the shape that would have forced
- * stage two (event triggers) back into ifs.</p>
+ * <p>The per-kind requirements are declared in the table, not in if-chains inside
+ * {@link ScheduledTaskApiService#create}: one row decides the trigger schedule, another decides the
+ * action target, and each missing parameter has its own message. Adding a kind is one row, never an
+ * edit to validation control flow.</p>
  *
- * <p>Each row now <b>declares</b> its contract: which wire parameters it requires (each with its own
+ * <p>Each row <b>declares</b> its contract: which wire parameters it requires (each with its own
  * problem {@code code}, so a caller can tell a missing {@code cronExpr} from a missing {@code at}),
  * which it forbids, and how to resolve that row's schedule/target.
  * {@link ScheduledTaskApiService#create} runs one generic declaration loop and then calls the row's
@@ -36,7 +35,7 @@ import java.util.UUID;
  * parameters are present (they unbox/parse without re-checking), so deleting a {@code RequiredParam}
  * from a row turns the corresponding test red instead of silently passing.</p>
  *
- * <p>Why two tables instead of one row per (trigger, action) combination: the card's rules are
+ * <p>Why two tables instead of one row per (trigger, action) combination: the requirements are
  * naturally two axes (a trigger needs its schedule parameters, an action needs its target
  * parameters), and the axes compose. One table keyed by the pair would need 3×2 = 6 rows today and
  * would multiply with every new trigger, while saying nothing about a trigger on its own. The
@@ -47,18 +46,17 @@ import java.util.UUID;
  * effect by adding one row only" is then <i>provable</i> — a test constructs a registry holding an
  * extra {@code _probe} row and drives a real {@code create} through it.</p>
  *
- * <p><b>Row shape reserved for stage two</b> (event triggers, see
- * {@code internal/A03-xihe/docs/xh-automation-event-trigger-design.md} §1.3.3): every trigger row
- * carries {@link TriggerRow#branchBy() branchBy} + {@link TriggerRow#branches() branches}. An event
+ * <p><b>Branch fields are present but not evaluated.</b> Every trigger row carries
+ * {@link TriggerRow#branchBy() branchBy} + {@link TriggerRow#branches() branches}. An event
  * trigger's required keys depend on {@code trigger_spec.source}, so a flat list cannot express it;
- * the fields exist now so stage two adds branch <i>rows</i> instead of reshaping every row. Branch
- * <b>evaluation</b> is deliberately not implemented in stage one: there is no {@code trigger_spec}
- * column to branch on, and a second validation path with no input would be untested machinery.
- * Default rows leave the branch fields empty, and a test asserts that.</p>
+ * the fields exist so adding a branch does not reshape every row. Branch <b>evaluation</b> is
+ * deliberately not implemented: there is no {@code trigger_spec} column to branch on, and a second
+ * validation path with no input would be untested machinery. Default rows leave the branch fields
+ * empty, and a test asserts that.</p>
  *
  * <p>Cross-cutting steps stay shared rather than per-row — ownership/authorization, the Workspace
  * quota, the timezone check and the audit — because a per-kind if there would reintroduce the chain
- * this class removes. Blank {@code timezone} still defaults to {@code UTC} (pre-D-1706 behaviour).</p>
+ * the table replaces. Blank {@code timezone} defaults to {@code UTC}.</p>
  */
 @Component
 public class ScheduledTaskContracts {
@@ -71,7 +69,7 @@ public class ScheduledTaskContracts {
     public static final List<TargetRow> DEFAULT_TARGETS = List.of(
             sessionWakeupRow(), jobDispatchRow());
 
-    /** Sub-minute periods are rejected (D24-09; {@code ck_scheduled_tasks_interval} holds the same bound). */
+    /** Sub-minute periods are rejected ({@code ck_scheduled_tasks_interval} holds the same bound). */
     public static final int MIN_INTERVAL_SECONDS = 60;
 
     /** Per-parameter problem codes: "which parameter is missing" is machine-readable, not prose. */
@@ -187,10 +185,9 @@ public class ScheduledTaskContracts {
     }
 
     /**
-     * D-1706 ②: {@code interval} promoted from a system-only constant to a first-class trigger.
-     * The schedule is exact ({@code now + intervalSeconds}); the D24-08 jitter spread belongs to the
-     * wake projection (it exists to spread system load) and stays off user-created rows, whose UI
-     * promise is literally "every N minutes".
+     * The {@code interval} trigger. The schedule is exact ({@code now + intervalSeconds}); the jitter
+     * spread belongs to the wake projection (it exists to spread system load) and stays off
+     * user-created rows, whose UI promise is literally "every N minutes".
      */
     private static TriggerRow intervalRow() {
         return TriggerRow.of(ScheduledTask.TRIGGER_INTERVAL,
@@ -222,7 +219,7 @@ public class ScheduledTaskContracts {
     }
 
     private static TargetRow jobDispatchRow() {
-        // The one forbidden parameter the API already rejects (V58/V94 CK would refuse the row too;
+        // The one forbidden parameter the API rejects (a DB CHECK would refuse the row too;
         // the API answers 400 instead of a DB error). Trigger rows forbid nothing: extra wire fields
         // have always been ignored, and rejecting them now would be a behaviour change.
         return TargetRow.of(ScheduledTask.TARGET_JOB_DISPATCH,
@@ -232,7 +229,7 @@ public class ScheduledTaskContracts {
                         "job_dispatch must not reference a target session")),
                 ctx -> {
                     // Presence already guarantees payload is a JSON object, so a non-object payload
-                    // answers CODE_PAYLOAD_REQUIRED (the pre-D-1706 message) instead of a DB CHECK error.
+                    // answers CODE_PAYLOAD_REQUIRED instead of a DB CHECK error.
                     JsonNode payload = ctx.payload();
                     JsonNode command = payload.get("command");
                     if (command == null || !command.isTextual() || command.asText().isBlank()) {
@@ -251,7 +248,7 @@ public class ScheduledTaskContracts {
     /** One declared prohibition: the wire field and the detail when it is present. */
     public record ForbiddenParam(String field, String detail) {}
 
-    /** Stage-two placeholder: a nested branch of required parameters (not evaluated in stage one). */
+    /** A nested branch of required parameters; not evaluated. */
     public record Branch(String value, List<RequiredParam> requiredParams) {
         public Branch {
             requiredParams = List.copyOf(requiredParams);
@@ -294,9 +291,8 @@ public class ScheduledTaskContracts {
     }
 
     /**
-     * A trigger contract row. {@code branchBy}/{@code branches} are reserved for stage two: once
-     * {@code trigger_spec.source} exists, a required-key set depends on the source, and reshaping the
-     * row then would touch every row.
+     * A trigger contract row. {@code branchBy}/{@code branches} exist because a required-key set may
+     * depend on {@code trigger_spec.source}; reshaping the row then would touch every row.
      */
     public record TriggerRow(String kind, List<RequiredParam> requiredParams,
                              List<ForbiddenParam> forbiddenParams, String branchBy,

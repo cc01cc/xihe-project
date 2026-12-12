@@ -14,15 +14,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0489 T1.2（contract: PLAN-0486 spec/scheduled-task.md v3.4 §1）：
  * user/agent 可见的定时触发器（delay_once + cron）。
  *
- * <p>task-1712 / D-1980 §7: this row is a <b>time source only</b>. A due scan claims it,
- * writes one {@code trigger_schedule_occurrences} row and one {@code schedule.due} event, then
- * advances {@code next_fire_at} (or completes the one-shot). Action retries and failures belong to
- * {@code trigger_deliveries}; legacy {@code firing}/{@code missed} values are not produced by the
- * new path. {@code timezone} is a creation-time snapshot (D3-A), and {@code agentPrincipalId}
- * records the creating principal (V60, non-null = agent-created, FK ON DELETE SET NULL).</p>
+ * <p>This row is a <b>time source only</b>. A due scan claims it, writes one
+ * {@code trigger_schedule_occurrences} row and one {@code schedule.due} event, then advances
+ * {@code next_fire_at} (or completes the one-shot). Action retries and failures belong to
+ * {@code trigger_deliveries}; {@code firing}/{@code missed} are read/disposition vocabulary only.
+ * {@code timezone} is a creation-time snapshot, and {@code agentPrincipalId} records the creating
+ * principal (non-null = agent-created, FK ON DELETE SET NULL).</p>
  */
 @Entity
 @Table(name = "scheduled_tasks")
@@ -41,7 +40,7 @@ public class ScheduledTask {
     public static final String REASON_TARGET_GONE = "target_gone";
     public static final String REASON_DISPATCH_FAILED = "dispatch_failed";
     public static final String REASON_OVERDUE_GRACE = "overdue_grace";
-    // PLAN-0624 M2 (D24-05..11): the wake-schedule projection vocabulary.
+    // The wake-schedule projection vocabulary.
     public static final String TRIGGER_INTERVAL = "interval";
     public static final String TARGET_PARTICIPANT_WAKE = "participant_wake";
     public static final String TARGET_CALENDAR_REMINDER = "calendar_reminder";
@@ -93,15 +92,15 @@ public class ScheduledTask {
     private String status = STATUS_SCHEDULED;
 
     /**
-     * task-1712: the time-source enable flag. Disabled rows are never discovered by the due scan;
-     * status remains the legacy read/disposition vocabulary while the scanner only consumes
+     * The time-source enable flag. Disabled rows are never discovered by the due scan;
+     * status is the read/disposition vocabulary; the scanner only consumes
      * {@code status='scheduled' AND enabled=true}.
      */
     @Column(nullable = false)
     private boolean enabled = true;
 
     /**
-     * D-1706 ③ / stage-two prerequisite: nullable. A time-triggered row always carries a fire
+     * Nullable. A time-triggered row always carries a fire
      * instant; an <b>event-triggered</b> row has none (the event decides when it fires), and a
      * {@code NULL} here is the honest representation rather than a placeholder instant that would
      * look schedulable. Two consequences are load-bearing, and both are pinned by tests rather than
@@ -114,7 +113,7 @@ public class ScheduledTask {
      *       is "quietly never fires" for the claim path ({@code
      *       ScheduledTaskRepository#claimToFiring}), not an error — so
      *       {@code ScheduledTaskNullabilityTest} asserts the claim returns 0 rows instead of letting
-     *       stage two discover it.</li>
+     *       an event-trigger scan discover it.</li>
      *   <li>Quota counting is status-based ({@code countByWorkspaceIdAnd…StatusIn}), so null rows
      *       still occupy an active slot — asserted by the same test class so a future rewrite to a
      *       fire-time-based count cannot silently hand out extra rows.</li>

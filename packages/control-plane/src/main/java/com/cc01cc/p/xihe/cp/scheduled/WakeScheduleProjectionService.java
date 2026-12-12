@@ -16,16 +16,16 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * PLAN-0624 M2: the projection between {@code session_participants.wake_config} (the CONFIG
+ * The projection between {@code session_participants.wake_config} (the CONFIG
  * truth) and the {@code scheduled_tasks} system row (the DISPATCH truth scanned by
  * {@code ScheduledTaskScanService}).
  *
- * <p>Sync points (D24-06): participant added with {@code wake_policy=SCHEDULE}, its policy
+ * <p>Sync points: participant added with {@code wake_policy=SCHEDULE}, its policy
  * patched, or it is soft-disabled/removed — each rewrites or cancels the projection row.
- * task-1712 leaves the scanner as a time-source adapter: wake rows produce
- * {@code schedule.due} occurrences and the V229 subscription owns the wake action.</p>
+ * The scanner is a time-source adapter: wake rows produce {@code schedule.due} occurrences and
+ * the event subscription owns the wake action.</p>
  *
- * <p>Catch-up-once (D24-08): {@link #nextFireAfter} always bases on the moment it is called;
+ * <p>Catch-up-once: {@link #nextFireAfter} always bases on the moment it is called;
  * a long outage therefore produces exactly one wake, never a make-up storm.</p>
  */
 @Service
@@ -33,7 +33,7 @@ public class WakeScheduleProjectionService {
 
     private static final Logger logger = LoggerFactory.getLogger(WakeScheduleProjectionService.class);
 
-    /** D24-09 default when wake_config.maxConcurrent is absent. */
+    /** Default when {@code wake_config.maxConcurrent} is absent. */
     public static final int DEFAULT_MAX_CONCURRENT = 4;
     /** Sub-minute wake intervals are rejected (a 30s scan tick cannot honour them honestly). */
     public static final int MIN_INTERVAL_SECONDS = 60;
@@ -105,7 +105,7 @@ public class WakeScheduleProjectionService {
                 ((ObjectNode) row.getPayload()).remove("jitterSeconds");
             }
             if (intervalChanged || reactivated) {
-                // task-74: an interval change re-arms the next fire (catch-up-once: base =
+                // An interval change re-arms the next fire (catch-up-once: base =
                 // now, never prev+interval — a shortened period must not fire immediately).
                 row.setNextFireAt(nextFireAfter(interval, jitter, Instant.now()));
             }
@@ -116,7 +116,7 @@ public class WakeScheduleProjectionService {
         }
     }
 
-    /** Soft-disable/remove: the projection must stop firing (D24-11). */
+    /** Soft-disable/remove: the projection must stop firing. */
     @Transactional
     public void cancelProjection(SessionParticipant participant) {
         scheduledTaskRepository.findByTargetKindAndOrigin(
@@ -139,13 +139,13 @@ public class WakeScheduleProjectionService {
                 + "participantId={}", row.getId(), row.getPayload().path("participantId").asText());
     }
 
-    /** The participant's wake_config (V93); absent means the M2 defaults. */
+    /** The participant's {@code wake_config}; absent means the defaults. */
     static JsonNode participantWakeConfig(SessionParticipant participant) {
         JsonNode config = participant.getWakeConfig();
         return config == null || config.isNull()
                 ? tools.jackson.databind.node.MissingNode.getInstance() : config;
     }
-    /** D24-08: base + interval + jitter, jitter defaulting to [0, interval*0.1). */
+    /** Base + interval + jitter, jitter defaulting to [0, interval*0.1). */
     public static Instant nextFireAfter(int intervalSeconds, Integer jitterSeconds, Instant base) {
         long jitterBound = jitterSeconds != null
                 ? Math.max(0, jitterSeconds)

@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1712: the time-occurrence projection shared by scheduled tasks and calendar reminders.
+ * The time-occurrence projection shared by scheduled tasks and calendar reminders.
  *
  * <p>One row is one concrete chance to fire. {@code occurrence_key} is stable from
  * {@code scheduleId + scheduledFor}; the unique pair is the concurrency boundary. The row starts as

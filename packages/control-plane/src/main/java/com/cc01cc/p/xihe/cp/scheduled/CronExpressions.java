@@ -8,15 +8,15 @@ import java.time.ZonedDateTime;
 import java.time.zone.ZoneRulesException;
 
 /**
- * PLAN-0489 T1.2（design 决策 #3）：cron 求值 = Spring {@code CronExpression} +
+ * Cron 求值 = Spring {@code CronExpression} +
  * 5 段（分 时 日 月 周）→ 6 段映射（前缀 {@code "0 "} 秒字段），ZoneId 按任务 timezone
- * 快照（0486 D3-A）。段数口径只认 5 段（task-96，用户 18:56 裁案 5）。
+ * 快照。段数口径只认 5 段。
  *
  * <p>零新依赖（否决 cron-utils）；非法表达式/时区抛
- * {@link IllegalArgumentException} 供 API 层转 400（T1.4 {@code INVALID_CRON_EXPR}/
+ * {@link IllegalArgumentException} 供 API 层转 400（{@code INVALID_CRON_EXPR}/
  * {@code INVALID_TIMEZONE}）。求值语义按 Spring：{@code next} 返回给定时刻之后的
  * 下一次匹配（严格大于），无未来匹配返回 null；DST 行为见
- * {@code CronExpressionsTest}（Europe/Berlin 2026 实测）。</p>
+ * {@code CronExpressionsTest}（Europe/Berlin DST）。</p>
  */
 public final class CronExpressions {
 
@@ -24,7 +24,7 @@ public final class CronExpressions {
 
     /**
      * 5 段（分 时 日 月 周）→ Spring 6 段（前缀秒字段 "0 "）。其余段数（含 Spring 原生 6 段）一律拒绝：
-     * 平台 cron 只有分钟粒度，秒字段恒为 "0 "（task-96 收紧，原 6 段「原样通过」分支已删）。
+     * 平台 cron 只有分钟粒度，秒字段恒为 "0 "。
      */
     public static String toSpringCron(String cronExpr) {
         if (cronExpr == null || cronExpr.isBlank()) {

@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Calendar-specific due publication. It consumes task-1712's shared occurrence table and writes the
+ * Calendar-specific due publication. It consumes the shared occurrence table and writes the
  * one frozen {@code calendar.event.starting_soon} fact for a reminder projection.
  */
 @Service
