@@ -37,7 +37,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1723 (D-1982): the CP owner of the root + access result.
+ * The CP owner of the root + access result.
  *
  * <p>There are two consumers: the execution spec (Runtime hydrate / MXC) and the Run permission
  * snapshot (what this Run was admitted with). Both read the same resolved list here, so a root
@@ -116,7 +116,7 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
     /**
      * The declared roots of one workspace, in display order.
      *
-     * <p>task-2088: every root is an entity row; the Workspace host path no longer synthesizes a
+     * <p>Every root is an entity row; the Workspace host path does not synthesize a
      * phantom primary. Each root may add a derived {@code <rootId>:git} metadata root when the
      * directory exists. A relative/non-absolute row is fail-closed and skipped here; admission
      * cannot use it as a working root.</p>

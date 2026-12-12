@@ -9,11 +9,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Authentication produced by a per-run credential (task-1231).
+ * Authentication produced by a per-run credential.
  *
  * <p>It carries {@code cap:internal_service}, which admits the transport:
- * {@code /internal/v1/**} and the ten internal endpoints judge
- * {@code hasAuthority('cap:internal_service')} (task-1255 W1).
+ * {@code /internal/v1/**} and the internal endpoints judge
+ * {@code hasAuthority('cap:internal_service')}.
  * What matters for narrowing is that the principal is no longer
  * anonymous: {@link #runContext()} narrows it to exactly one run, and
  * {@code McpProxyController.authorize()} asks {@link RunTokenContext#covers} whether the request's

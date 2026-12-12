@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * PLAN-0641 T2.3/T2.4: nested-repos read face. Unknown or inaccessible
+ * Nested-repos read face. Unknown or inaccessible
  * workspace → 404/403 from {@link WorkspaceService#requireAccessibleWorkspace}
  * before the Runtime is touched; probe answers are TTL-cached CP-side; the
  * capture warm and declare evict keep the cache honest.
@@ -36,7 +36,7 @@ public class WorkspaceNestedReposService {
         this.cache = cache;
     }
 
-    /** Public read face (contract F2): items plus when this answer was produced. */
+    /** The public read face (contract F2): items plus when this answer was produced. */
     public WorkspaceNestedReposView listNestedRepos(String workspaceId, String userId) {
         workspaces.requireAccessibleWorkspace(workspaceId, userId);
         return cache.getFresh(workspaceId)
@@ -45,7 +45,7 @@ public class WorkspaceNestedReposService {
                     List<RuntimeCheckpointClient.NestedRepoItem> items = runtime.nestedReposProbe(workspaceId)
                             .orElse(null);
                     if (items == null) {
-                        // PLAN-0641 T7.5 (BL-260) 懒重试：direct_attach 工作区若注册缺失（Runtime
+                        // 懒重试：direct_attach 工作区若注册缺失（Runtime
                         // 不认识该 id），补推一次注册后**只重试一次**；managed 形态不触发。
                         items = reRegisterAndRetryOnce(workspaceId);
                     }
@@ -59,7 +59,7 @@ public class WorkspaceNestedReposService {
                 });
     }
 
-    /** PLAN-0641 T7.5：有界懒重试（一次注册 + 一次探针）；null = 仍失败或不应重试。 */
+    /** 有界懒重试（一次注册 + 一次探针）；null = 仍失败或不应重试。 */
     private List<RuntimeCheckpointClient.NestedRepoItem> reRegisterAndRetryOnce(String workspaceId) {
         boolean reRegistered;
         try {

@@ -59,9 +59,9 @@ public class WorkspaceExecutionSpec {
     private Instant createdAt;
 
     /**
-     * PLAN-0639 M1: ordered root list {@code [{rootId, hostPath}]} as a JSON string.  Runtime
-     * hydrate reads this to register per-root canonical paths.  {@code hostPath} (legacy) ==
-     * {@code roots[0].hostPath}.
+     * Ordered root list {@code [{rootId, hostPath}]} as a JSON string.  Runtime
+     * hydrate reads this to register per-root canonical paths.  The Workspace's flat
+     * {@code hostPath} mirrors {@code roots[0].hostPath}.
      */
     @Column(name = "roots", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)

@@ -15,20 +15,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * PLAN-0612 M4: static switch for the (frozen) workspace docker execution backend.
+ * The static switch for the (frozen) workspace docker execution backend.
  *
- * <p>2026-10-31 用户裁定：工作区 Docker 执行后端**按冻结/不可用对待**；产品面必须在动作前
- * 显式提示不可用，不得让用户走到容器创建才收到原始错误。实现是一个**静态 env 开关**
- * （不做能力探测——探测会让行为随机器漂移，见 PLAN-0612 design 决策 #4）：
+ * <p>The Docker execution backend is treated as <b>frozen / unavailable</b>; the product surface
+ * must say so before an action, not let a user reach container creation and then get a raw error.
+ * The implementation is a <b>static env switch</b> (no capability probing — probing would make
+ * behaviour drift per machine):
  * <ul>
- *   <li>{@code XIHE_WORKSPACE_DOCKER_BACKEND=enabled|disabled}，**默认 disabled**；</li>
- *   <li>创建 {@code managed_import}（docker）工作区 → 409 {@code BACKEND_DISABLED}；</li>
- *   <li>已存在的 docker 工作区的执行/文件/环境操作 → 503 {@code BACKEND_DISABLED}（fail-closed，
- *       不静默回退宿主）；</li>
- *   <li>{@code test:e2e:host} 显式注入 enabled（唯一豁免，DEV-020）。</li>
+ *   <li>{@code XIHE_WORKSPACE_DOCKER_BACKEND=enabled|disabled}, <b>default disabled</b>;</li>
+ *   <li>creating a {@code managed_import} (docker) workspace → 409 {@code BACKEND_DISABLED};</li>
+ *   <li>execution/file/environment operations on an existing docker workspace → 503
+ *       {@code BACKEND_DISABLED} (fail-closed, never a silent host fallback);</li>
+ *   <li>{@code test:e2e:host} injects enabled explicitly (the only exemption).</li>
  * </ul>
  *
- * <p>非法值在启动时 fail-fast（先例：{@code RegistrationPolicy}）。
+ * <p>An illegal value fails fast at startup (same precedent as {@code RegistrationPolicy}).
  */
 @Service
 public class WorkspaceBackendPolicy {
@@ -49,7 +50,7 @@ public class WorkspaceBackendPolicy {
                     + "(docs/i18n/zh-Hans/DEV-031-sandbox-backend-contract.md)";
 
     /**
-     * task-958/task-979 (R50/R54/R55): execution modes whose Runtime file layer addresses
+     * Execution modes whose Runtime file layer addresses
      * every declared root — {@code windows-host} resolves each root against its own host
      * path, and {@code windows-mxc} grants every root in the MXC policy and routes the
      * file worker by {@code rootId}. CP must refuse to declare a second root on any other
@@ -58,7 +59,7 @@ public class WorkspaceBackendPolicy {
      */
     public static final Set<String> MULTI_ROOT_EXECUTION_MODES = Set.of("windows-host", "windows-mxc");
 
-    /** task-958 (R55): managed MXC install switch; MVP ships the policy + switch, not the download. */
+    /** Managed MXC install switch; the MVP ships the policy + switch, not the download. */
     public static final String MXC_MANAGED_INSTALL_KEY = "XIHE_WORKSPACE_MXC_MANAGED_INSTALL";
 
     /** Product-owned install directory. Never a system-wide location (that needs user approval). */
@@ -72,7 +73,7 @@ public class WorkspaceBackendPolicy {
     public static final String MXC_HOST_RESOURCE_EXHAUSTED = "MXC_HOST_RESOURCE_EXHAUSTED";
 
     /**
-     * D-1961 D1 (乙档): {@code windows-host} runs with no sandbox by design
+     * {@code windows-host} runs with no sandbox by design
      * ({@code job_host_adapter.rs:3} "no sandbox, no policy"). It is never reached implicitly —
      * {@code WorkspaceService.normalizeExecutionMode} falls back to {@code windows-mxc} for
      * direct_attach and {@code docker} otherwise — so the only thing that was missing is a durable
@@ -117,14 +118,14 @@ public class WorkspaceBackendPolicy {
         return "enabled".equals(normalize(rawValue));
     }
 
-    /** task-958: a mode can serve every declared root only when its file layer maps each root. */
+    /** A mode can serve every declared root only when its file layer maps each root. */
     public static boolean supportsMultipleRoots(String executionMode) {
         return executionMode != null
                 && MULTI_ROOT_EXECUTION_MODES.contains(executionMode.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     /**
-     * task-958 (R50/R54/R55): declaration-time gate. Extra roots on a mode that cannot
+     * Declaration-time gate. Extra roots on a mode that cannot
      * address them would produce "can select but cannot use", so they are refused here.
      */
     public static void requireRootCountSupported(String executionMode, int rootCount) {
@@ -140,7 +141,7 @@ public class WorkspaceBackendPolicy {
     }
 
     /**
-     * task-958 (R51/R52) MVP: MXC install state as seen by the execution-mode selector.
+     * MXC install state as seen by the execution-mode selector.
      *
      * <ul>
      *   <li>{@code managed} — a wxc-exec exists under the Xihe-owned install dir;</li>
@@ -191,7 +192,7 @@ public class WorkspaceBackendPolicy {
     }
 
     static String detectMxcInstallState(Map<String, String> env, String installDir) {
-        // task-992: "managed" now means "manifest present, executable present, sha256 matches".
+        // "Managed" means "manifest present, executable present, sha256 matches".
         // A bare wxc-exec.exe dropped into the directory is no longer enough — a tampered
         // build must not be advertised as managed (the Runtime refuses it as well).
         if (managedInstallHealthy(Path.of(installDir))) {
@@ -258,7 +259,7 @@ public class WorkspaceBackendPolicy {
     }
 
     /**
-     * D-1961 D1: declaration-time gate for {@code windows-host}. Other execution modes (including
+     * Declaration-time gate for {@code windows-host}. Other execution modes (including
      * ones that do not exist yet) ignore the acknowledgement silently; the match is exact on a
      * trimmed, case-insensitive {@code windows-host} so a future mode never inherits this by accident.
      */

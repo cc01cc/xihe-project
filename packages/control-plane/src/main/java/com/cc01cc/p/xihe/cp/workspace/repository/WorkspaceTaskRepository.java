@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1649: workspace task reads and revision-guarded writes.
+ * Workspace task reads and revision-guarded writes.
  *
  * <p>No read-modify-save mutation path is exposed: details and lifecycle changes both compare the
  * stored revision in the UPDATE itself, so a stale client view cannot overwrite a newer row.</p>

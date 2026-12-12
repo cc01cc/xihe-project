@@ -16,18 +16,17 @@ public interface WorkspaceRepository extends JpaRepository<Workspace, UUID> {
     Optional<Workspace> findByIdAndDeletedAtIsNull(UUID id);
 
     /**
-     * PLAN-0610 W4b: the create-idempotency lookup is keyed by the key only; the caller checks that
-     * the caller still owns the workspace (the {@code WS_OWNER} binding) — {@code workspaces.owner_id}
-     * no longer exists.
+     * The create-idempotency lookup is keyed by the key only; the caller checks that
+     * the caller still owns the workspace (the {@code WS_OWNER} binding) — there is no
+     * {@code workspaces.owner_id} column.
      */
     Optional<Workspace> findByCreateIdempotencyKeyAndDeletedAtIsNull(String createIdempotencyKey);
 
     /**
-     * PLAN-0610 W3-3: the membership fact is the workspace-scope role binding now, so the
-     * "workspaces I belong to" list reads {@code grant_preset_bindings} instead of the legacy
-     * {@code workspace_users} join. A membership granted through {@code PUT /api/v1/bindings}
-     * therefore shows up immediately; through the old join it would only appear after the
-     * transitional mirror ran (and {@code workspace_users} is dropped in V89).
+     * The membership fact is the workspace-scope role binding, so the
+     * "workspaces I belong to" list reads {@code grant_preset_bindings}. A membership granted
+     * through {@code PUT /api/v1/bindings} therefore shows up immediately, with no mirror table
+     * to wait for.
      */
     @Query("select w from Workspace w where w.deletedAt is null and exists ("
             + "select 1 from GrantPresetBinding b where b.subjectType = 'user'"

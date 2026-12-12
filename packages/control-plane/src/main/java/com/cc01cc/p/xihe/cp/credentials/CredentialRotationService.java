@@ -20,11 +20,10 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * PLAN-0495 M3 (contract: 0494 #8/#18 + 0495 §方案 3) two-phase key rotation,
- * extended by PLAN-0576 M3 into the credential crypto migration job.
+ * Two-phase credential crypto migration job: key rotation, AAD v2 and fingerprint upgrade.
  *
  * <p>One {@link #rotateBatch(int)} call loops an id cursor until the scan is
- * exhausted (PLAN-0576 决策 #10): each active row whose key version, AAD version
+ * exhausted: each active row whose key version, AAD version
  * or fingerprint version is not current is decrypted through
  * {@link CredentialEnvelope}, re-encrypted under the current key version with
  * AAD v2, re-fingerprinted with the keyed HMAC, and written back by

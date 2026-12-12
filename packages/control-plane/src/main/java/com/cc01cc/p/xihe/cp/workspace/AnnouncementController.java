@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1651: the announcements face. `GET /api/v1/announcements` is the global message-center
+ * The announcements face. `GET /api/v1/announcements` is the global message-center
  * feed (the page has no workspace context), while publishing is workspace-scoped unless the
  * announcement is instance-visible. `system` is never a human publish target.
  *

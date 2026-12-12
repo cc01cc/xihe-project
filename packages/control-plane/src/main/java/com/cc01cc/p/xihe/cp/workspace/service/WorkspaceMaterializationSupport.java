@@ -7,10 +7,11 @@ import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
 /**
- * WorkspaceMaterializationSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceMaterializationSupport — the default-agent materialization face of
+ * {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 class WorkspaceMaterializationSupport {
     private final WorkspaceService s;
@@ -76,14 +77,14 @@ class WorkspaceMaterializationSupport {
             try {
                 Boolean written = s.defaultBindingTransaction.execute(status -> {
                     // "exists and not disabled" — the same second validation the resolution chain
-                    // applies, now moved to the WRITE side (D-1922 revision of D-1438).
+                    // applies, moved to the WRITE side.
                     if (!principalService.isSessionAgentUsable(null, principalId)) {
                         WorkspaceService.logger.warn("[LIFECYCLE] service=cp event=workspace_default_agent_skipped"
                                 + " workspaceId={} principalId={} reason=PRINCIPAL_MISSING_OR_DISABLED",
                                 workspaceId, principalId);
                         return false;
                     }
-                    // task-1015: default materialization is a SYSTEM write, not a human bind.
+                    // Default materialization is a SYSTEM write, not a human bind.
                     // It still validates existence/visibility, but never reuses the owner-only
                     // binding rule (which silently dropped every default for non-owner creators).
                     com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent materialized =

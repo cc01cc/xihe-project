@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0391 (decision #27): a durable, idempotent "release execution resources"
+ * A durable, idempotent "release execution resources"
  * operation for one Workspace.
  *
  * <p>Not a Workspace Job — it carries its own status machine

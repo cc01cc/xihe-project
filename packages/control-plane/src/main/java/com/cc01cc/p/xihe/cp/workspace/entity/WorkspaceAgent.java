@@ -25,18 +25,18 @@ public class WorkspaceAgent {
     private JsonNode permissionsSnapshot;
 
     /**
-     * D-1109 (46A + 47A): provenance of {@link #permissionsSnapshot} — {@code explicit} when the
+     * Provenance of {@link #permissionsSnapshot} — {@code explicit} when the
      * caller supplied the permission array ({@code []} = explicit zero cap), {@code baseline} when
      * it omitted the field and the cap was derived from the role baseline. Kept on the row so
-     * "the field was forgotten" stays auditable apart from "inherit on purpose"; V161 owns the
-     * column and its CHECK constraint.
+     * "the field was forgotten" stays auditable apart from "inherit on purpose"; a CHECK
+     * constraint admits only these two values.
      */
     @Column(name = "cap_source", nullable = false, length = 16)
     private String capSource = CAP_SOURCE_EXPLICIT;
 
-    /** D-1109: the caller pinned the cap with an explicit array. */
+    /** The caller pinned the cap with an explicit array. */
     public static final String CAP_SOURCE_EXPLICIT = "explicit";
-    /** D-1109: the cap was derived from the principal's role baseline in this workspace. */
+    /** The cap was derived from the principal's role baseline in this workspace. */
     public static final String CAP_SOURCE_BASELINE = "baseline";
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -44,7 +44,7 @@ public class WorkspaceAgent {
 
     public WorkspaceAgent() {}
 
-    /** Legacy shape: a caller-supplied array, i.e. {@code cap_source='explicit'}. */
+    /** Convenience form: a caller-supplied array, i.e. {@code cap_source='explicit'}. */
     public WorkspaceAgent(String principalId, String workspaceId, JsonNode permissionsSnapshot) {
         this(principalId, workspaceId, permissionsSnapshot, CAP_SOURCE_EXPLICIT);
     }
@@ -67,7 +67,7 @@ public class WorkspaceAgent {
     public void setId(WorkspaceAgentId id) { this.id = id; }
 
     /**
-     * task-875: the column holds either the legacy atom array or, when the content-hash store is
+     * The column holds either a plain atom array or, when the content-hash store is
      * active, a {@code {"$permSet":"<sha256>"}} reference. Resolving here (and interning in the
      * setter) is what lets every existing writer stay untouched while the storage deduplicates.
      */

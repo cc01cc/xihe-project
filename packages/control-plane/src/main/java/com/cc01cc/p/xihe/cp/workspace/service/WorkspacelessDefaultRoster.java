@@ -25,40 +25,29 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * D-1438 (task-48), task-1477: the <b>workspace-less</b> creation path for the default session
- * roster.
+ * The <b>workspace-less</b> creation path for the default session roster.
  *
  * <p>The backing key, {@code agent-config.defaultParticipants}, is shared by both session creation
  * paths. This class handles only the independent-session half: it seeds the config chain directly.
- * A workspace-bound session is handled by {@code WorkspaceSessionDefaultRoster}, which resolves the
- * same key with that workspace and intersects the configured principals with the workspace admission
- * set before snapshotting. Workspace membership is therefore an <b>admission filter</b>, never the
- * source of the default roster.</p>
+ * A workspace-bound session is handled by {@code WorkspaceSessionDefaultRoster}, which intersects
+ * the configured principals with the workspace admission set before snapshotting; membership is an
+ * <b>admission filter</b>, never the source of the default roster. An independent session has no
+ * workspace, so the chain degrades to {@code user > instance}.</p>
  *
- * <p>The user's ruling (2026-11-15): an independent session is isomorphic to a normal one — several
- * members, humans included, targetable and cc-able — the only difference is that it cannot invoke
- * tools. It has no workspace, so it has no membership table to derive people from; the default
- * roster therefore comes from the config fallback chain
- * {@code workspace-default > user > instance} (the workspace layer is skipped for a session that has
- * no workspace, which degrades the chain to exactly those three layers).</p>
- *
- * <p>The key is {@code agent-config.defaultParticipants} (shape in
- * {@code config-schemas/agent-config.json}, write-side rules in {@link ConfigService}). <b>Rows are
- * snapshotted at creation</b> and are the single source of truth afterwards: sending a message never
- * re-reads the chain, so editing the config cannot retroactively rewrite an existing roster
- * ({@code V92:13-16} removed {@code cap_snapshot} for exactly that reason — no second source of
- * truth).</p>
+ * <p>The key's shape lives in {@code config-schemas/agent-config.json} and its write rules in
+ * {@link ConfigService}. <b>Rows are snapshotted at creation</b> and are the single source of truth
+ * afterwards: sending a message never re-reads the chain, so editing the config cannot rewrite an
+ * existing roster.</p>
  *
  * <p><b>A default must never block creating a session.</b> A stale or disabled principal, a
- * malformed entry, a reserved display name or a duplicated principal is skipped with a WARN; the
- * create still succeeds. That is the difference between this path and
- * {@code SessionParticipantService.add}, which answers 4xx because a user explicitly asked for the
- * row.</p>
+ * malformed entry, a reserved display name or a duplicated principal is skipped with a WARN, and
+ * the session still gets created. {@code SessionParticipantService.add} answers 4xx instead because
+ * a user explicitly asked for that row.</p>
  */
 @Service
 public class WorkspacelessDefaultRoster {
 
-    /** The config domain/key pair that owns the default roster (D-1438). */
+    /** The config domain/key pair that owns the default roster. */
     public static final String DOMAIN = "agent-config";
     public static final String KEY = "defaultParticipants";
 
@@ -125,7 +114,7 @@ public class WorkspacelessDefaultRoster {
                     continue;
                 }
                 SessionParticipant saved = participantRepository.save(row);
-                // R7: every participant gets a cursor; a brand-new session has no events yet.
+                // Every participant gets a cursor; a brand-new session has no events yet.
                 cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
                 created.add(saved.getId());
                 orderIndex += ORDER_STEP;
@@ -179,7 +168,7 @@ public class WorkspacelessDefaultRoster {
         return row;
     }
 
-    /** Stale / disabled principals are a WARN, never a failed session create (D-1438 ruling 2). */
+    /** Stale / disabled principals are a WARN, never a failed session create. */
     private void requirePrincipalUsable(String kind, UUID principalId) {
         if (SessionParticipant.KIND_HUMAN.equals(kind)) {
             if (!userRepository.existsById(principalId)) {

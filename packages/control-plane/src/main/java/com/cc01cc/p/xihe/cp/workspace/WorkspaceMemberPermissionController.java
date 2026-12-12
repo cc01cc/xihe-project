@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * task-1689: one member's new-session permission default.
+ * One member's new-session permission default.
  *
  * <p>This is a workspace-management face, not a runtime authorization endpoint. The service
  * validates that the configured atoms are a subset of the member's live base.</p>

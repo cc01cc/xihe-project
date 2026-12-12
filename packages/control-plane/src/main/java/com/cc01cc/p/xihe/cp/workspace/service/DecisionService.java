@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1652: product decision records. A new row is always proposed; only a human workspace
+ * Product decision records. A new row is always proposed; only a human workspace
  * administrator may make it effective or void it. `superseded` is derived from an effective
  * row's `replaces[]`; the replaced row is never modified.
  */

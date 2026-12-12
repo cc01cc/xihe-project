@@ -19,17 +19,16 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0495 T2.1/T2.2/T2.3 (contract: 0494 I1/I2, #1/#8/#18 + 0495 §方案 4/5):
- * credential lifecycle — create, replace-secret (id preserved, revision +1),
- * soft delete and the existsForOwner dangling-check seam consumed by 0496.
+ * Credential lifecycle — create, replace-secret (id preserved, revision +1),
+ * soft delete and the existsForOwner dangling-check seam consumed by the policy layer.
  *
  * <p>The whole secret payload is serialized to one JSON document and encrypted
- * as a single envelope through {@link CredentialEnvelope}. New writes use
- * PLAN-0576 AAD v2 ({@code v2|id|ownerType|ownerId|kind|revision|keyVersion})
- * and the keyed HMAC fingerprint; legacy v1 rows stay readable until rotation
- * migrates them. Every mutation writes a credential_events row (never a value)
+ * as a single envelope through {@link CredentialEnvelope}. Writes use AAD v2
+ * ({@code v2|id|ownerType|ownerId|kind|revision|keyVersion}) and the keyed HMAC
+ * fingerprint. Every mutation writes a credential_events row (never a value)
  * plus the AuditLogger stream. Deletion is soft; the reference report is
- * assembled by 0496 from grant data on top of {@link #delete}.
+ * assembled from grant data on top of {@link #delete}.
+ * Contract: {@code spec/security/credential-management.md} §2/§4.
  */
 @Service
 public class CredentialService {
@@ -58,7 +57,7 @@ public class CredentialService {
         this.auditLogger = auditLogger;
     }
 
-    /** v1 secret forms (0494 #6): one token or an access/secret pair. */
+    /** Secret forms: one token or an access/secret pair. */
     public record SecretPayload(String token, String accessKey, String secretKey) {
         public static SecretPayload ofToken(String token) {
             return new SecretPayload(token, null, null);
@@ -92,7 +91,7 @@ public class CredentialService {
         credential.setLabel(label);
         credential.setKind(kind);
         credential.setDeliveryTier(deliveryTier);
-        // PLAN-0576 T1.5: AAD uses the values written by this operation — the
+        // AAD uses the values written by this operation — the
         // first revision and the current key version are set before encryption.
         credential.setRevision(1);
         credential.setKeyVersion(credentialEncryption.currentVersion());
@@ -107,13 +106,13 @@ public class CredentialService {
         return credential;
     }
 
-    /** Replaces the secret value in place: same credential id, revision +1 (0495 #7/#18). */
+    /** Replaces the secret value in place: same credential id, revision +1. */
     @Transactional
     public Credential replaceSecret(UUID credentialId, SecretPayload secret, String actorUserId) {
         Credential credential = requireActive(credentialId);
         SecretPayload checked = requireSecret(credential.getKind(), secret);
 
-        // PLAN-0576 T1.5: freeze the AAD inputs on the post-write values —
+        // Freeze the AAD inputs on the post-write values —
         // revision+1 and the current key version. The managed entity is not
         // mutated before the CAS (Hibernate would flush the bump and defeat the
         // revision fence), so encryption takes the explicit written values.
@@ -125,7 +124,7 @@ public class CredentialService {
         String fingerprint = fingerprint(credential.getKind(), checked);
         Instant now = Instant.now();
 
-        // Conditional write (round-4 fix): never clobber a concurrent delete
+        // Conditional writes: never clobber a concurrent soft delete
         // (deletedAt fence) or another replace (revision fence), and only touch
         // replace-owned columns so concurrent rotation writes survive.
         int updated = credentialRepository.replaceSecretIfRevisionMatches(credentialId,
@@ -149,11 +148,11 @@ public class CredentialService {
     }
 
     /**
-     * Soft-deletes the credential (0495 #5/#8). The reference report is a 0496
+     * Soft-deletes the credential. The reference report is a policy-layer
      * concern (grant reverse lookup); this seam only marks the row and records
-     * the event. Conditional write (round-4 fix): only fills deleted_at on a
-     * still-active row and never rewrites the business snapshot, so a stale
-     * entity can neither revive a delete nor roll back a rotation.
+     * the event. Conditional write: only fills deleted_at on a still-active row
+     * and never rewrites the business snapshot, so a stale entity can neither
+     * revive a delete nor roll back a rotation.
      */
     @Transactional
     public Credential delete(UUID credentialId, String actorUserId) {
@@ -171,9 +170,9 @@ public class CredentialService {
     }
 
     /**
-     * PLAN-0496 T3.1: active rows for one owner (management-API list); newest first.
+     * Active rows for one owner (management-API list); newest first.
      *
-     * <p>D-1009 (task-166): an INSTANCE owner has no id, so the query must switch to
+     * <p>An INSTANCE owner has no id, so the query must switch to
      * {@code owner_id IS NULL} — passing null into the two-argument derived query would match
      * nothing and turn "instance admin sees the instance credentials" into a silent empty list.
      */
@@ -189,7 +188,7 @@ public class CredentialService {
     }
 
     /**
-     * PLAN-0495 T2.3 dangling-check contract for 0496 (frozen in the spec
+     * Dangling-check contract for the policy layer (frozen in the spec
      * draft): true only when the credential exists, is not soft-deleted and
      * belongs to the given owner. Malformed input returns false — callers map
      * a false result to their own validation error.
@@ -199,7 +198,7 @@ public class CredentialService {
         if (id == null || ownerType == null) {
             return false;
         }
-        // D-1009: an INSTANCE owner has no id, so "belongs to this owner" means "owner_id is null"
+        // An INSTANCE owner has no id, so "belongs to this owner" means "owner_id is null"
         // rather than "the id matches". A non-INSTANCE owner still requires an id.
         boolean instance = Credential.OWNER_INSTANCE.equalsIgnoreCase(safeTrim(ownerType));
         if (!instance && ownerId == null) {
@@ -266,7 +265,7 @@ public class CredentialService {
         if (Credential.OWNER_WORKSPACE.equalsIgnoreCase(safeTrim(ownerType))) {
             return Credential.OWNER_WORKSPACE;
         }
-        // D-1007: INSTANCE is the third owner type. Whether the caller may create one is an
+        // INSTANCE is the third owner type. Whether the caller may create one is an
         // authorization question (CredentialAdminService), not a vocabulary question.
         if (Credential.OWNER_INSTANCE.equalsIgnoreCase(safeTrim(ownerType))) {
             return Credential.OWNER_INSTANCE;
@@ -275,7 +274,7 @@ public class CredentialService {
     }
 
     /**
-     * D-1009 (task-166): the owner id is required for USER/WORKSPACE and <b>must be absent</b> for
+     * The owner id is required for USER/WORKSPACE and <b>must be absent</b> for
      * INSTANCE. Rejecting a supplied id instead of silently dropping it keeps a caller from
      * believing it scoped the row to a subject that the stored row does not carry.
      */

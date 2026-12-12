@@ -31,7 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1651: announcements, per-user channel subscriptions, read receipts and the user-channel
+ * Announcements, per-user channel subscriptions, read receipts and the user-channel
  * hint fan-out.
  *
  * <p>The body is always read from this table. The SSE port receives identifiers only

@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-2182: read model for the instance operation record.
+ * Read model for the instance operation record.
  *
  * <p>It reads exactly {@code audit_logs} rows explicitly marked with instance scope and
  * {@code config_audit} rows at {@code layer='instance'}, never the four-domain
@@ -44,7 +44,7 @@ public class AuditInstanceReadService {
 
     /**
      * The operation record is one relation over both sources; the exact filters stay on the view columns.
-     * Config rows derive their filterable action/resourceType in the view (V291), so a query need
+     * Config rows derive their filterable action/resourceType in the view, so a query need
      * not special-case entry_type.
      */
     private static final String FROM = " FROM v_instance_audit_entries";

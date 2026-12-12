@@ -6,7 +6,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * D-935 / PLAN-0767 M1 / D-2001: seeds the instance identity after the context (and therefore
+ * Seeds the instance identity after the context (and therefore
  * Flyway) is ready, but before the application is considered started. Deliberately an
  * {@link ApplicationRunner} instead of {@code @PostConstruct}: bean init order could run before the
  * migration that creates {@code instance_identity}, while a runner failure makes

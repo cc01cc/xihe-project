@@ -8,11 +8,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 /**
- * PLAN-0580: the instance-level mutex.
+ * The instance-level mutex.
  *
  * <p>{@link #lockSingleton()} takes {@code SELECT … FOR UPDATE} on the single
  * row, which is the fixed first lock of every instance-level write
- * (spec §8 锁序: {@code instance_owner} → target {@code users} row). The
+ * ({@code instance_owner} → target {@code users} row). The
  * caller must have applied {@code DbLockTimeout.apply()} first so the wait is
  * bounded and surfaces as 503 {@code OPERATION_LOCK_TIMEOUT}.
  */

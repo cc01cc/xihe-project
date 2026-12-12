@@ -20,10 +20,10 @@ import java.util.UUID;
 import java.util.Optional;
 
 /**
- * WorkspaceCreationSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceCreationSupport — the create/normalize face of {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 class WorkspaceCreationSupport {
     private final WorkspaceService s;
@@ -62,7 +62,7 @@ class WorkspaceCreationSupport {
     }
 
     /**
-     * task-2088: the explicit default-root surface. A multi-root workspace must name the default by
+     * The explicit default-root surface. A multi-root workspace must name the default by
      * path; the array position is never treated as the default.
      */
     public Workspace createWorkspace(String name, String description, String ownerId,
@@ -75,7 +75,7 @@ class WorkspaceCreationSupport {
         WorkspaceEnvDeclaration normalizedEnv = runtimeEnv == null
                 ? null : s.envPolicy.normalizeDeclaration(runtimeEnv);
 
-        // PLAN-0639 M1: roots[] and hostPath are mutually exclusive.
+        // roots[] and hostPath are mutually exclusive.
         boolean hasRoots = roots != null && !roots.isEmpty();
         boolean hasHostPath = hostPath != null && !hostPath.isBlank();
         if (hasRoots && hasHostPath) {
@@ -88,7 +88,7 @@ class WorkspaceCreationSupport {
         List<WorkspaceRoot> validatedRoots;
         String normalizedHostPath;
         if (hasRoots) {
-            // task-958 (R50/R54/R55): only windows-host can address every declared root.
+            // Only a multi-root-capable execution mode can address every declared root.
             WorkspaceBackendPolicy.requireRootCountSupported(normalizedExecutionMode, roots.size());
             validatedRoots = normalizeRoots(roots, normalizedStorageMode);
             normalizedHostPath = null;
@@ -147,7 +147,7 @@ class WorkspaceCreationSupport {
     }
 
     /**
-     * Select the default root by explicit path. A single root is unambiguous; a multi-root create
+     * Chooses the default root by explicit path. A single root is unambiguous; a multi-root create
      * without a selection fails instead of falling back to position 0.
      */
     String selectDefaultRootPath(List<WorkspaceRoot> roots, String requestedDefaultRootPath) {
@@ -229,7 +229,7 @@ class WorkspaceCreationSupport {
     String normalizeHostPath(String hostPath, String storageMode) {
         if ("direct_attach".equals(storageMode)) {
             s.lifecycle.requireNonBlank(hostPath, "hostPath");
-            // task-517: store the LEXICAL canonical form on the way in (\ -> /, no trailing slash,
+            // Store the LEXICAL canonical form on the way in (\ -> /, no trailing slash,
             // lowercase); . / .. / UNC / \\?\ are rejected fail-closed, not normalised.
             String lexical = PathKey.lexical(hostPath);
             if (lexical == null || lexical.isEmpty()) {
@@ -273,7 +273,7 @@ class WorkspaceCreationSupport {
             Map<String, String> entry = roots.get(i);
             String path = entry.get("path");
             s.lifecycle.requireNonBlank(path, "roots[" + i + "].path");
-            // task-517: store the LEXICAL canonical form; \ -> /, trailing slash, lowercase.
+            // Store the LEXICAL canonical form; \ -> /, trailing slash, lowercase.
             String canonical = PathKey.lexical(path);
             if (canonical == null || canonical.isEmpty()) {
                 throw new CpApiException(
@@ -347,7 +347,7 @@ class WorkspaceCreationSupport {
     }
 
     static String comparablePath(String value) {
-        // task-505: the single lexical normalisation (was a fourth hand-written variant).
+        // The single lexical normalisation.
         String normalized = PathKey.lexical(value);
         return normalized == null ? "" : normalized;
     }

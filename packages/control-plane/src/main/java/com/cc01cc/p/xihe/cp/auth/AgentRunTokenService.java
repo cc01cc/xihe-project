@@ -222,7 +222,7 @@ public class AgentRunTokenService {
         if (sessionId != null && !sessionId.equals(durableSession)) {
             throw new IllegalArgumentException("run lease session contradicts the run: " + runId);
         }
-        // A durable value wins; only a legacy run with no stamped column falls back to the
+        // A durable value wins; only a run with no stamped column falls back to the
         // caller. Anything else would mint claims/facts verify() must reject, or widen scope.
         if (durableWorkspace != null && workspaceId != null && !workspaceId.equals(durableWorkspace)) {
             logger.warn("[RUN_LEASE] service=cp event=binding_drift field=workspace runId={}", runId);

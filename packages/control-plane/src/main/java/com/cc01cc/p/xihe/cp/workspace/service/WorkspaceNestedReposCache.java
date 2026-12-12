@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0641 T2.3 (contract §3): CP-side TTL cache for the nested-repos discovery
+ * CP-side TTL cache for the nested-repos discovery
  * read face. Warmed by the classify-only path after primary-root captures (F1
  * warm) and by cold probes; evicted when a workspace root is declared /
  * patched / deleted so {@code declared} labels re-project immediately. No

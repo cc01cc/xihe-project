@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0558: resolves the client IP used for login throttling.
+ * Resolves the client IP used for login throttling.
  *
  * <p>X-Forwarded-For is ignored unless the socket remote address is in the
  * configured trusted proxy list. A trusted proxy's XFF chain is read right to
@@ -45,7 +45,7 @@ public class ClientIpResolver {
     }
 
     /**
-     * PLAN-0571: the raw client literal (before IPv6 /64 aggregation) paired
+     * The raw client literal (before IPv6 /64 aggregation) paired
      * with its bucket key. Register throttling must exempt loopback by the
      * raw address: masking ::1 into the unspecified :: hides its loopback
      * nature and defeats the register.exempt-loopback knob.

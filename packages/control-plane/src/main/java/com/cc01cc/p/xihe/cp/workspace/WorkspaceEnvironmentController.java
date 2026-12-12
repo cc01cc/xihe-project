@@ -87,7 +87,7 @@ public class WorkspaceEnvironmentController {
         }
 
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // PLAN-0651 M3 T3.5 (A3): "may use this workspace's runtime" is the N7 atom, evaluated at
+        // "May use this workspace's runtime" is the use-runtime atom, evaluated at
         // workspace scope (instance rows always participate, so the instance-admin bypass is kept).
         boolean canUseRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME, parseUuid(workspaceId));
@@ -114,14 +114,14 @@ public class WorkspaceEnvironmentController {
         response.put("storageBackend", valueOrDefault(workspace.getStorageBackend(), "host_directory"));
         response.put("storageRef", valueOrDefault(workspace.getStorageRef(), workspaceId));
         response.put("storageMode", valueOrDefault(workspace.getStorageMode(), "direct_attach"));
-        // task-859: host-path visibility is `action:MANAGE_WORKSPACE_RUNTIME` on the workspace's
+        // Host-path visibility is `action:MANAGE_WORKSPACE_RUNTIME` on the workspace's
         // `fs:<id>` resource (default seeds: instance ADMIN + workspace WS_OWNER), never
-        // `userId.equals(ownerId)` and never a capability-atom-only shortcut.
+        // an owner comparison and never a capability-atom-only shortcut.
         boolean canSeeHostPath = canSeeHostPath(workspaceId, userId);
         response.put("hostPath", visibleHostPath(workspace, canSeeHostPath));
         response.put("executionMode", valueOrDefault(workspace.getExecutionMode(), "docker"));
         response.put("capability", workspaceService.capabilitySnapshot(workspace));
-        // PLAN-0396：Job 可用性来自 Runtime capabilities（单一事实源），
+        // Job 可用性来自 Runtime capabilities（单一事实源），
         // 探测失败只降级本块，不影响 environment 其余字段。
         response.put("jobCapability", jobCapabilityView(
                 valueOrDefault(workspace.getExecutionMode(), "docker"),
@@ -143,9 +143,9 @@ public class WorkspaceEnvironmentController {
         if (workspaceRuntime.containsKey("lastError")) {
             runtimeView.put("lastError", workspaceRuntime.get("lastError"));
         }
-        // PLAN-0391: additive release projection (decision #31). These keys are
+        // Additive release projection. These keys are
         // whitelisted here on purpose — the runtime sub-object is rebuilt key by
-        // key, so an unlisted field would be silently dropped (PLAN-0346 lesson).
+        // key, so an unlisted field would be silently dropped.
         runtimeView.put("activeJobCount", jobStateService.activeJobCount(workspaceId));
         java.util.UUID wsUuid = parseUuid(workspaceId);
         WorkspaceLifecycleOperation latestRelease = wsUuid == null ? null
@@ -169,8 +169,8 @@ public class WorkspaceEnvironmentController {
             @RequestBody(required = false) ExecutionModeRequest request,
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // PLAN-0651 M3 T3.5 (A4): "may switch this workspace's execution mode" is the N8 atom
-        // (owner semantics; the service-side owner branch is untouched, D51-28).
+        // "May switch this workspace's execution mode" is the manage-runtime atom
+        // (owner semantics; the service-side owner branch is untouched).
         boolean canManageRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_RUNTIME, parseUuid(workspaceId));
         try {
@@ -190,7 +190,7 @@ public class WorkspaceEnvironmentController {
     }
 
     /**
-     * PLAN-0384 T1.3/V2: public capability preflight so the create/import UI can
+     * Public capability preflight so the create/import UI can
      * show the real execution backend before a Workspace is persisted. A
      * reachable Runtime reporting {@code available:false} is a 200 with its
      * {@code reason}; only an unreachable Runtime or invalid JSON is 502
@@ -217,7 +217,7 @@ public class WorkspaceEnvironmentController {
     }
 
     /**
-     * PLAN-0396 决策 #3/#6：能力块三态映射。能力字段只从 Runtime 回包白名单
+     * 能力块三态映射。能力字段只从 Runtime 回包白名单
      * 透传，禁止键（pid/policyPath/tier 等）不进入 CP 响应。
      */
     static Map<String, Object> jobCapabilityView(
@@ -255,7 +255,7 @@ public class WorkspaceEnvironmentController {
             String reason = node.path("unavailableReason").asText(null);
             view.put("unavailableReason", reason == null || reason.isBlank() ? null : reason);
             if (node.has("fileOperations")) {
-                // PLAN-0633 C1-1 (D33-09): fileOperations is a nested document from the Runtime
+                // fileOperations is a nested document from the Runtime
                 // capability. Lower it to Map/List/scalars before putting it in the response map;
                 // JacksonNodeExit keeps that wire shape explicit across mapper changes.
                 view.put("fileOperations", JacksonNodeExit.toDocument(node.get("fileOperations")));
@@ -294,9 +294,9 @@ public class WorkspaceEnvironmentController {
     }
 
     /**
-     * task-859: the host-path read decision is an atom + resource check, not an owner comparison.
+     * The host-path read decision is an atom + resource check, not an owner comparison.
      * See {@code WorkspaceController#canSeeHostPaths} for why MANAGE_WORKSPACE_RUNTIME is the atom
-     * whose default population equals the old "instance admin or workspace owner" rule.
+     * whose default population equals the "instance admin or workspace owner" rule.
      */
     private boolean canSeeHostPath(String workspaceId, String userId) {
         if (workspaceId == null || userId == null) {
@@ -317,7 +317,7 @@ public class WorkspaceEnvironmentController {
     }
 
     private Map<String, Object> readWorkspaceRuntimeStatus(String workspaceId) {
-        // PLAN-0470: Runtime HTTP mechanics live in RuntimeWorkspaceClient; the
+        // Runtime HTTP mechanics live in RuntimeWorkspaceClient; the
         // adapter only maps the outcome into the environment projection.
         RuntimeWorkspaceClient.RuntimeStatusResult result =
                 runtimeWorkspaceClient.fetchStatusDetailed(workspaceId);
@@ -334,7 +334,7 @@ public class WorkspaceEnvironmentController {
     }
 
     /**
-     * PLAN-0379 T3.7: the projection a Workspace keeps when the Runtime cannot
+     * The projection a Workspace keeps when the Runtime cannot
      * report status — the Workspace row is never deleted by a Runtime failure,
      * so the view stays readable and explicitly says why.
      */
@@ -344,9 +344,8 @@ public class WorkspaceEnvironmentController {
 
     static String mapRuntimeState(Object rawState) {
         String state = rawState == null ? "" : rawState.toString().toLowerCase();
-        // PLAN-0345 (decision #17/F4): 6-state mapping. `creating/paused/
-        // stopped/destroying` must surface as themselves — never fall into
-        // `degraded` (V7 assertion).
+        // 6-state mapping. `creating/paused/stopped/destroying` must surface as themselves —
+        // never fall into `degraded`.
         return switch (state) {
             case "ready" -> "ready";
             case "creating", "materializing" -> "materializing";
@@ -376,14 +375,14 @@ public class WorkspaceEnvironmentController {
 
     public record ExecutionModeRequest(String executionMode) {}
 
-    /** PLAN-0384 T1.3: preflight body; {@code storageMode} defaults to {@code direct_attach}. */
+    /** Preflight body; {@code storageMode} defaults to {@code direct_attach}. */
     public record WorkspaceCapabilityPreflightRequest(
             String storageMode,
             String hostPath,
             String executionMode) {}
 
     /**
-     * PLAN-262 M4 (decision 12): explicit async materialization trigger.
+     * Explicit async materialization trigger.
      * Proxies to the Runtime materialize endpoint and returns 202 immediately;
      * the UI polls GET .../environment for progress. Membership is enforced
      * via requireAccessibleWorkspace (404 on unknown or foreign workspace).
@@ -396,7 +395,7 @@ public class WorkspaceEnvironmentController {
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
         try {
-            // PLAN-0612 M4: materialization executes against the Runtime; docker workspaces
+            // Materialization executes against the Runtime; docker workspaces
             // fail closed (503 BACKEND_DISABLED) while the backend is frozen.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             backendPolicy.requireOperationAllowed(workspace);
@@ -413,7 +412,7 @@ public class WorkspaceEnvironmentController {
                     HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE", result.problemDetail());
         }
         if (result.problemCode() != null) {
-            // PLAN-0345 (decision #11): pass Runtime Problem status/code/detail
+            // Pass Runtime Problem status/code/detail
             // through unchanged — destroying-conflict (409 WORKSPACE_DESTROYING)
             // must never collapse into 502 RUNTIME_UNAVAILABLE.
             return ProblemDetailsHandler.problemResponse(

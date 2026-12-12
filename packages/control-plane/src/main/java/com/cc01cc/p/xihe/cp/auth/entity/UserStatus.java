@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.auth.entity;
 
 /**
- * PLAN-0581: account lifecycle state (spec {@code api-users-contract.md} §3/§4).
+ * Account lifecycle state.
  *
  * <p>Only two values exist by design: {@code ACTIVE} can log in and refresh,
  * {@code DISABLED} can do neither even with a valid password. Soft deletion is

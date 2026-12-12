@@ -10,13 +10,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0660 M5-B / T5.8 (V128): one durable "the agent is waiting for an answer" row.
+ * One durable "the agent is waiting for an answer" row.
  *
- * <p>Frozen shape: PLAN-0648 design.md §6 (merged into PLAN-0660 by D66-12) and the checklist
- * rebuilt in {@code spec/session/user-channel.md} §6. The table is the only durable fact about a
+ * <p>Frozen shape: the user-channel contract in {@code spec/session/user-channel.md} §6 and the
+ * checklist rebuilt there. The table is the only durable fact about a
  * question; the Agent owns the wait deadline and CP owns the state.</p>
  *
- * <p>State machine (implemented in T5.9, not here): {@code pending -> answered} (only the
+ * <p>State machine: {@code pending -> answered} (only the
  * addressee, CAS) / {@code pending -> expired} (deadline or terminal run) / {@code pending ->
  * cancelled} (run cancelled, session deleted). Terminal states never roll back.</p>
  *
@@ -25,7 +25,7 @@ import java.util.UUID;
  * only the question id and the length may leave CP. The columns are also deliberately unindexed so
  * the body can never become a searchable surface.</p>
  *
- * <p>Deliberately absent: {@code workspace_id} (a session may have none since PLAN-0647; the
+ * <p>Deliberately absent: {@code workspace_id} (a session may have none; the
  * workspace is one join away) and any stored {@code pendingCount} (the projection count and the
  * unread badge are derived values, never a second source of truth).</p>
  */

@@ -6,7 +6,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0576 T1.4 (decision #5): the single encrypt/decrypt entry point for the
+ * The single encrypt/decrypt entry point for the
  * credential domain. Only AAD version 2 is accepted; other values fail explicitly.
  *
  * <p>{@link #encryptV2} stamps {@code aad_version=2} on the row (new writes must

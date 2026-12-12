@@ -1,9 +1,8 @@
 package com.cc01cc.p.xihe.cp.workspace.entity;
 
 /**
- * PLAN-0559: workspace access roles. {@code ADMIN}/{@code MEMBER} are legacy
- * stored values and canonicalize to EDITOR so existing rows keep working; the
- * member-management plan (BL-114) will own their migration/renaming.
+ * Workspace access roles. {@code ADMIN}/{@code MEMBER} are stored values that
+ * canonicalize to EDITOR so an existing row keeps working.
  */
 public enum WorkspaceRole {
     OWNER,

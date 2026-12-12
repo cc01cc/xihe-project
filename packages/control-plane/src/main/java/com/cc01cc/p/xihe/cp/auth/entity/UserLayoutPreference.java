@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1867: durable layout preferences for one user at global or workspace scope.
+ * Durable layout preferences for one user at global or workspace scope.
  *
  * <p>Only widths, ordering, pinned panel views, and the one-time layout hint live here.
  * Browser-tab view state (open tabs, active tab, collapsed state) stays in sessionStorage

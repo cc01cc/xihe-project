@@ -5,20 +5,19 @@ import com.cc01cc.p.xihe.cp.auth.entity.User;
 import java.time.Instant;
 
 /**
- * PLAN-0610 W3-2b (decision #22): the user object of {@code /auth/me} and the auth responses carries
- * a {@link CapabilitiesView} instead of the retired {@code role} string. The legacy
- * {@code users.role} column is not exposed anywhere on the wire.
+ * The user object of {@code /auth/me} and the auth responses carries a {@link CapabilitiesView};
+ * no role string is exposed anywhere on the wire.
  */
 public class UserResponse {
 
     private String id;
     private String email;
-    /** PLAN-0581 decision #12: stable handle for the admin surface and future UI. */
+    /** Stable handle for the admin surface and future UI. */
     private String username;
     private String name;
     private String avatar;
     private CapabilitiesView capabilities;
-    /** PLAN-0581 decision #12: ACTIVE|DISABLED, so clients can react without an extra call. */
+    /** ACTIVE|DISABLED, so clients can react without an extra call. */
     private String status;
     private Instant createdAt;
 

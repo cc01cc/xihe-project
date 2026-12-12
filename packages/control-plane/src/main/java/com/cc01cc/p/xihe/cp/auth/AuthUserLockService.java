@@ -9,9 +9,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0470 (T3.2): the auth-domain User row-lock seam. Holds the User row
+ * The auth-domain User row-lock seam. Holds the User row
  * lock inside the caller's transaction (Policy default-grant idempotency)
- * and returns the locked row so the caller can read its role.
+ * and returns the locked row so the caller can work against it.
  *
  * <p>Purpose-built leaf so {@code GrantDefaultService} can serialize concurrent
  * default-grant creation for the same User without injecting {@code UserRepository}
@@ -30,7 +30,7 @@ public class AuthUserLockService {
 
     /**
      * Acquire {@code SELECT ... FOR UPDATE} on the User row and return it so the
-     * caller can read the role within the same transaction. Empty when absent.
+     * caller can use it within the same transaction. Empty when absent.
      */
     @Transactional
     public Optional<User> lockAndFind(UUID userId) {

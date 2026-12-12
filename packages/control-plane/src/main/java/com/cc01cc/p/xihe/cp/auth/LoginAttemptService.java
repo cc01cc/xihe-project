@@ -26,7 +26,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * PLAN-0558: login brute-force protection.
+ * Login brute-force protection.
  *
  * <p>Account and source-IP failures are counted in fixed windows. A lock blocks
  * new login attempts (but never revokes existing tokens). Counters live in a
@@ -211,7 +211,7 @@ public class LoginAttemptService {
             return;
         }
         String key = ipKey(bucketKeyIp);
-        // PLAN-0571: loopback is judged on the raw client address. The /64
+        // Loopback is judged on the raw client address. The /64
         // aggregation bucket of ::1 is the unspecified ::, which is not a
         // loopback address, so judging on the bucket key defeated the
         // register.exempt-loopback knob for IPv6 localhost.

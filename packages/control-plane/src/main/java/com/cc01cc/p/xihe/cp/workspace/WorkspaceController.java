@@ -47,7 +47,7 @@ public class WorkspaceController {
     private final WorkspaceEnvPolicy envPolicy;
 
     /**
-     * task-992: optional so existing constructor-based tests keep working; production
+     * Optional so constructor-based tests need not build it; production
      * wiring always provides it. A missing bean degrades to 503, never to a fake "managed" state.
      */
     @Autowired(required = false)
@@ -83,7 +83,7 @@ public class WorkspaceController {
         return mxcManagedInstallService;
     }
 
-    /** task-992: install state for the execution-mode selector (managed|system|missing + version/size). */
+    /** Install state for the execution-mode selector (managed|system|missing + version/size). */
     @GetMapping("/mxc-install")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -96,7 +96,7 @@ public class WorkspaceController {
     }
 
     /**
-     * task-992: one-click managed install. Instance-owner write face; the archive is
+     * One-click managed install. Instance-owner write face; the archive is
      * checksum-pinned, extracted only from {@code x64/**}, and lands atomically under the
      * product-owned directory. A failure never blocks workspace creation (host mode remains).
      */
@@ -111,7 +111,7 @@ public class WorkspaceController {
         }
     }
 
-    /** task-992: instance-owner override to an already installed executable (file-based, no DB channel). */
+    /** Instance-owner override to an already installed executable (file-based, no DB channel). */
     @org.springframework.web.bind.annotation.PutMapping("/mxc-install/override")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")
@@ -135,7 +135,7 @@ public class WorkspaceController {
     }
 
     /**
-     * task-980: host roots for the workspace import wizard. It exposes root names only
+     * Host roots for the workspace import wizard. It exposes root names only
      * (Windows drive letters / POSIX root), never directory contents; per-directory reads
      * stay on the Runtime-backed {@code /workspaces/import-sources} face. Reuses the
      * existing workspace read atom instead of inventing a new permission.
@@ -205,7 +205,7 @@ public class WorkspaceController {
     }
 
     /**
-     * PLAN-0641 T2.3: nested-repository discovery read face (TTL-cached CP-side;
+     * Nested-repository discovery read face (TTL-cached CP-side;
      * contract F2). Unknown/inaccessible workspace → the same 404/403 problem as
      * {@link #get}, decided before the Runtime is touched.
      */
@@ -233,9 +233,9 @@ public class WorkspaceController {
                     HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authentication required");
         }
         try {
-            // PLAN-0612 M4: the frozen docker backend is refused at creation time with a
-            // stable 409 before any row/spec is written. A blank storageMode is the
-            // historical default (managed_import → docker), so it is gated too.
+            // The frozen docker backend is refused at creation time with a
+            // stable 409 before any row/spec is written. A blank storageMode would take the
+            // implicit default (managed_import → docker), so it is gated too.
             String requestedStorageMode = request == null ? null : request.storageMode();
             if (requestedStorageMode == null || requestedStorageMode.isBlank()) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -255,7 +255,7 @@ public class WorkspaceController {
             List<Map<String, String>> roots = request == null ? null : request.roots();
             String defaultRootPath = request == null ? null : request.defaultRootPath();
             String executionMode = request == null ? null : request.executionMode();
-            // D-1961 D1: the ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
+            // The ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
             WorkspaceBackendPolicy.requireNoIsolationAck(executionMode,
                     request != null && request.isNoIsolationAcknowledged());
             Workspace workspace = defaultRootPath == null
@@ -270,7 +270,7 @@ public class WorkspaceController {
             // toView already returns a ResponseEntity. Nesting it as the body
             // serializes `{body, headers, statusCode}` and hides workspace.id
             // from the UI response.
-            // PLAN-0610 W4b: the creator is the owner through the WS_OWNER binding written by the service.
+            // The creator is the owner through the WS_OWNER binding written by the service.
         return ResponseEntity.status(HttpStatus.CREATED).body(toMap(workspace,
                 workspaceService.ownerIdOf(workspace.getId()), userId, canSeeHostPaths(workspace),
                 "OWNER",
@@ -316,7 +316,7 @@ public class WorkspaceController {
         }
     }
 
-    // ---------------------------------------------------------------- PLAN-0639 M1: root CRUD
+    // ---------------------------------------------------------------- root CRUD
 
     @PostMapping("/{workspaceId}/roots")
     @PreAuthorize("isAuthenticated()")
@@ -374,10 +374,10 @@ public class WorkspaceController {
     }
 
     /**
-     * task-859: host-path visibility is an <b>atom + resource</b> decision, never
+     * Host-path visibility is an <b>atom + resource</b> decision, never
      * {@code userId.equals(ownerId)}. The atom is {@code action:MANAGE_WORKSPACE_RUNTIME}
      * (the workspace's runtime root is what a host path describes) and the resource is that
-     * workspace's {@code fs:<id>} tree. Default seeds keep today's population exactly: instance
+     * workspace's {@code fs:<id>} tree. Default seeds keep the same population: instance
      * ADMIN and workspace WS_OWNER hold it; WS_EDITOR/WS_VIEWER do not.
      */
     private boolean canSeeHostPaths(Workspace workspace) {
@@ -419,7 +419,7 @@ public class WorkspaceController {
     }
 
     /**
-     * task-859: {@code canSeeHostPaths} is supplied by the caller after an atom + resource decision
+     * {@code canSeeHostPaths} is supplied by the caller after an atom + resource decision
      * ({@link #canSeeHostPaths(Workspace)}); {@code ownerId} stays in the signature for the view's
      * {@code ownerId} field and is no longer a visibility input.
      */
@@ -430,9 +430,9 @@ public class WorkspaceController {
                 roots, envPolicy, includeRuntimeEnvValues);
     }
 
-    // task-859 supersedes the D51-06 "keep admin-or-owner, do not atomize" residue: host-path
-    // visibility is now the MANAGE_WORKSPACE_RUNTIME atom on the workspace fs: resource, which the
-    // default seeds populate with exactly the old population (instance ADMIN + workspace WS_OWNER).
+    // Host-path visibility is the MANAGE_WORKSPACE_RUNTIME atom on the workspace fs: resource,
+    // which the default seeds populate with exactly the same population as the old
+    // "instance admin or workspace owner" rule.
 
     public record CreateWorkspaceRequest(
             String name,
@@ -446,7 +446,7 @@ public class WorkspaceController {
             Boolean acknowledgeNoIsolation,
             WorkspaceEnvDeclaration runtimeEnv,
             String defaultRootPath) {
-        /** D-1961 D1: absent means false. Name differs from the component: a record cannot override
+        /** Absent means false. Name differs from the component: a record cannot override
          *  an accessor with a different return type ({@code Boolean} vs {@code boolean}). */
         public boolean isNoIsolationAcknowledged() {
             return Boolean.TRUE.equals(acknowledgeNoIsolation);

@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1651: a durable collaboration announcement. The row is a content object, never an
+ * A durable collaboration announcement. The row is a content object, never an
  * {@code inbox} notice: inbox rows are derived session-terminal pointers, while an announcement is
  * addressed by {@code GET /api/v1/announcements} and carries its body in the database.
  *

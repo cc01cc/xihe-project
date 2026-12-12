@@ -9,18 +9,17 @@ import org.springframework.stereotype.Service;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 
 /**
- * PLAN-0581 §6 / decision #8/#15: the single point that decides whether public
- * self-registration is open.
+ * The single point that decides whether public self-registration is open.
+ * Contract: {@code spec/security/authentication.md}.
  *
  * <p>{@code XIHE_AUTH_REGISTRATION_POLICY} is a <b>bootstrap env</b> switch, not
- * a ConfigService key (v1 has no admin UI for it; BL-73 upgrades this to an
- * invite model later). Default {@code open} keeps already-deployed instances
+ * a ConfigService key: there is no admin UI for it, and an invite model is not part
+ * of this surface. Default {@code open} keeps already-deployed instances
  * working — a surprising 403 on the register endpoint would be worse than the
- * status quo.
+ * status quo.</p>
  *
- * <p>PLAN-0758: the retired local-mode exemption is gone — a fresh instance now
- * always has the seeded admin (see {@code DataSeeder}), so a closed policy never
- * strands an empty instance.
+ * <p>A fresh instance always has the seeded admin (see {@code DataSeeder}), so a closed policy
+ * never strands an empty instance.</p>
  */
 @Service
 public class RegistrationPolicy {
@@ -62,10 +61,10 @@ public class RegistrationPolicy {
     }
 
     /**
-     * Closed means: public registration is refused with a stable 403 §5 code, and
+     * Closed means: public registration is refused with a stable 403 code, and
      * the only way to add an account is the ADMIN route {@code POST /api/v1/users}.
-     * The caller is responsible for placing this check <b>after</b> the 0558 IP
-     * throttle and before any user row is created (§6).
+     * The caller is responsible for placing this check <b>after</b> the IP
+     * throttle and before any user row is created.
      */
     public void requireOpen() {
         if (!isOpen()) {

@@ -6,12 +6,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * PLAN-0576 T2.2 (decision #9): the single canonical-string implementation used
+ * The single canonical-string implementation used
  * by create/replace ({@link CredentialService.SecretPayload}) and by rotation
  * (the decrypted JSON payload), so one credential can never have two fingerprints.
  *
  * <p>Canonical form: {@code token} for {@code kind=token}; {@code accessKey +
- * "\n" + secretKey} for {@code kind=key_pair} — identical to PLAN-0495.
+ * "\n" + secretKey} for {@code kind=key_pair}.
  */
 public final class CredentialSecretCodec {
 

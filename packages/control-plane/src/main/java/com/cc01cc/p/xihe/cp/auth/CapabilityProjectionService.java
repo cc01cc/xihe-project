@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0610 W3-2b: the single capability projection used by {@code /auth/me}, the auth responses and
+ * The single capability projection used by {@code /auth/me}, the auth responses and
  * the admin user views, plus the self-service effective-permission summary of
  * {@code GET /api/v1/me/permissions}.
  *
@@ -30,7 +30,7 @@ import java.util.UUID;
  * <ul>
  *   <li>{@link AuthzContext} — capability atoms ({@code instance:super}/{@code instance:admin}/
  *       {@code workspace:admin}) resolved from role bindings, including the instance-admin
- *       "every workspace" implication of decision #15;</li>
+ *       "every workspace" implication of the capability model;</li>
  *   <li>materialized {@code grants} rows restricted to {@link GrantSources#EVALUATION_SOURCES},
  *       exactly the set the authorization gate reads.</li>
  * </ul>
@@ -56,15 +56,15 @@ public class CapabilityProjectionService {
     /**
      * One effective atom as exposed to the caller (resource {@code "*"} when wildcard).
      *
-     * <p>task-415 (RBAC P1-1): {@code sources} is the hit-source audit — every materialized grant row
-     * that yields this atom. Atoms are grouped by {@code (actionClass, resource)}; before task-415 the
-     * projection emitted one entry per row, so the same atom could be listed twice.</p>
+     * <p>{@code sources} is the hit-source audit — every materialized grant row that yields this
+     * atom. Atoms are grouped by {@code (actionClass, resource)}, so the same atom granted by two
+     * rows is one entry with two sources.</p>
      */
     public record AtomView(String actionClass, String resource, List<AtomSource> sources) {
     }
 
     /**
-     * task-415: where one effective atom came from. {@code source} is the grant provenance
+     * Where one effective atom came from. {@code source} is the grant provenance
      * ({@code role} / {@code spawn} / {@code template} / {@code credential_binding} /
      * {@code agent_default}), {@code roleName} the bound role for {@code source=role}, and
      * {@code grantId} addresses the durable row so an audit can follow it.
@@ -84,20 +84,19 @@ public class CapabilityProjectionService {
                                   List<WorkspacePermissions> workspaces) {
     }
 
-    /** Capability summary for a subject (the wire replacement of the legacy {@code role}). */
+    /** Capability summary for a subject (the wire replacement for a role string). */
     public CapabilitiesView capabilitiesFor(UUID userId) {
         if (userId == null) {
             return CapabilitiesView.NONE;
         }
         AuthzContext.Capabilities capabilities = authzContext.capabilitiesFor(userId);
         Set<UUID> adminWorkspaces = new LinkedHashSet<>();
-        // PLAN-0651 T4.2 / C1 (Lead ruling 2026-11-05): the instance-admin fallback is gone; "admin of
-        // every workspace" is now exactly the instance-bound `workspace:admin` capability
-        // (workspaceAdminAll). The V114 seeds give ADMIN/SUPER_ADMIN that capability, so the built-in
-        // matrix is unchanged; a custom role holding `instance:admin` without `workspace:admin` is
-        // deliberately not covered (R9-5, pending D51-11).
+        // "Admin of every workspace" is exactly the instance-bound `workspace:admin` capability
+        // (workspaceAdminAll); there is no instance-admin fallback. The seeded ADMIN/SUPER_ADMIN
+        // roles carry that capability, but a custom role holding `instance:admin` without
+        // `workspace:admin` is deliberately not treated as a workspace admin.
         if (capabilities.workspaceAdminAll()) {
-            // PLAN-0610 W4b: memberships are role bindings now (workspace_users is gone).
+            // Memberships are role bindings; there is no workspace_users table.
             for (WorkspaceMembershipService.WorkspaceRoleRef ref
                     : memberships.workspaceRolesOf(userId)) {
                 adminWorkspaces.add(ref.workspaceId());
@@ -131,7 +130,7 @@ public class CapabilityProjectionService {
      *
      * <p>Workspaces come from the caller's memberships (active, not deleted). An instance-admin /
      * instance-scoped {@code workspace:admin} holder is reported as {@code workspaceAdmin} for every
-     * membership (decision #15 semantics: they administer every workspace).</p>
+     * membership (they administer every workspace).</p>
      */
     @Transactional(readOnly = true)
     public SelfPermissions permissionsFor(UUID userId) {
@@ -166,10 +165,9 @@ public class CapabilityProjectionService {
     }
 
     private static List<AtomView> atoms(List<AuthorizationGrant> rows) {
-        // task-415: group by (actionClass, resource) and keep every contributing grant as a source.
+        // Group by (actionClass, resource) and keep every contributing grant as a source.
         // The grouping is what makes the audit readable ("this atom comes from WS_OWNER and from a
-        // credential binding"), and it also removes the duplicate entries the per-row projection
-        // produced when two sources granted the same atom.
+        // credential binding"), and it also keeps one entry per atom when two sources grant it.
         Map<String, AtomView> grouped = new LinkedHashMap<>();
         for (AuthorizationGrant row : rows) {
             JsonNode permissions = row.getPermissions();

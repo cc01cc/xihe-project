@@ -12,19 +12,17 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Q-h 档 2 + Q-i 冻（task-542）：<b>决策快照冻结那一刻</b>记一条会话级授权审计，一次会话一条。
+ * <b>决策快照冻结那一刻</b>记一条会话级授权审计，一次会话一条。
  *
  * <p><b>范围摘要只给元数据</b>：授权根数量 + 主体 + {@code enforcement=none} + {@code executionMode}。
  * <b>路径级范围摘要待路径资源进入授权面后才有内容</b> —— 今天 {@code grants} 是 {@code *} 横配一切，
  * 路径资源为 0 条，摘要里给不出路径样本。看到范围摘要为空是<b>正常</b>，不是坏了。</p>
  *
- * <p><b>为什么 fail-open（写失败不阻断会话）</b>：①runtime-1 实测 {@code git grep authoriz
- * packages/runtime/src} 命中 23 处、逐类归因后<b>无一处消费授权结果</b> ⇒ 本条记录是<b>纯记录</b>，
- * 不参与任何安全决策；②{@code AuditLogger.recordDurableChange} 是同步 INSERT 且跑在业务事务内、
- * 无 try-catch ⇒ 照那个形状挂在会话启动路径上，一次 DB 抖动就变成「起不了会话」；③先例
- * {@code AuditLogger.recordAuthEvent} 的注释「Auth audit must never turn a login attempt into an
- * outage」——本条同族：快照审计不能把一次会话启动变成故障。所以：<b>不在业务事务内</b>
- * （有活跃事务时挂 afterCommit）、<b>失败不抛</b>、<b>WARN + 失败计数</b>留痕（否则就是静默丢记录）。</p>
+ * <p><b>为什么 fail-open（写失败不阻断会话）</b>：runtime 不消费授权结果，本条记录是<b>纯记录</b>，
+ * 不参与任何安全决策；而 {@code AuditLogger.recordDurableChange} 是同步 INSERT 且跑在业务事务内、
+ * 无 try-catch ⇒ 挂在会话启动路径上，一次 DB 抖动就变成「起不了会话」。所以：<b>不在业务事务内</b>
+ * （独立 {@code REQUIRES_NEW} 事务）、<b>失败不抛</b>、<b>WARN + 失败计数</b>留痕，否则就是静默丢记录。
+ * 契约见 {@code spec/security/audit.md}。</p>
  */
 @Component
 public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
@@ -57,10 +55,9 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
     /**
      * 审计写<b>独立事务</b>：{@code REQUIRES_NEW} 挂起调用方事务。
      *
-     * <p>这是判据「证明自己不参与外层事务」的落点：不是靠静态读「调用链没有 @Transactional」，
-     * 而是让写入<b>必然</b>跑在另一个事务里 —— 外层有没有、叫什么、是不是跨 bean 调用，都不改变
-     * 这一点。同时它避开了 {@code afterCommit} 那个坑：Spring 的 afterCommit 回调里做 DB 写仍绑在
-     * <b>已提交</b>的旧事务上，行可能静默丢失。</p>
+     * <p>这不是靠静态阅读调用链来判断有没有外层事务，而是让写入<b>必然</b>跑在另一个事务里 ——
+     * 外层有没有、叫什么、是不是跨 bean 调用，都不改变这一点。同时避开 {@code afterCommit}
+     * 的坑：Spring 的 afterCommit 回调里做 DB 写仍绑在<b>已提交</b>的旧事务上，行可能静默丢失。</p>
      */
     static TransactionTemplate independentTransaction(PlatformTransactionManager transactions) {
         TransactionTemplate template = new TransactionTemplate(transactions);
@@ -68,7 +65,7 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
         return template;
     }
 
-    /** 供判据断言：写入所用的传播行为。 */
+    /** 写入所用的传播行为（供测试断言）。 */
     public int auditPropagation() {
         return auditTransaction.getPropagationBehavior();
     }
@@ -84,7 +81,7 @@ public class SessionSnapshotAudit implements AuditFailOpenMetricSource {
     /**
      * 纯函数：元数据摘要（不含任何路径样本、不含文件内容、不含凭据）。
      *
-     * <p>{@code subject} 取会话所属用户：Session 自 V133/A7 起不再有 agent principal 列，
+     * <p>{@code subject} 取会话所属用户：Session 没有 agent principal 列，
      * 主体维度只能给到人 + 工作区，这一点也写进记录，不假装有更细的主体。</p>
      */
     public static String summary(String executionMode, int rootCount, String principalId) {

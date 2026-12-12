@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0466 T1.1: one row of the {@code v_audit_entries} read view.
+ * One row of the {@code v_audit_entries} read view.
  *
  * <p>The record carries both projection tiers (user + internal extension); which keys
  * reach the wire is decided exclusively by {@link AuditViews} whitelist methods, never

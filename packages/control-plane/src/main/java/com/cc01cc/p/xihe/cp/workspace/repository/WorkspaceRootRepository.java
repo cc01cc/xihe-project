@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** PLAN-0639 M1: root persistence for multi-root workspaces. */
+/** Root persistence for multi-root workspaces. */
 public interface WorkspaceRootRepository extends JpaRepository<WorkspaceRoot, UUID> {
 
     /** Active roots of a workspace, in position order. */

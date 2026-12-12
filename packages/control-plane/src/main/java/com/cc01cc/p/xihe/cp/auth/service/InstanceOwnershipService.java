@@ -21,14 +21,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * PLAN-0580: the instance-ownership decision point (spec
- * {@code api-instance-ownership-contract.md} §3/§4/§8/§9).
+ * The instance-ownership decision point.
  *
  * <p>Ownership is a single-row pointer ({@code instance_owner.id = 1}) that only
- * this service moves. Invariants: the owner is always an ADMIN (I1), the owner
- * cannot be demoted (I3), a transfer is initiated by the current owner only and
- * is re-authenticated by password (I5), and every instance-level write takes the
- * singleton row lock first (I2 / lock order {@code instance_owner → users}).
+ * this service moves. Invariants: the owner is always an ADMIN, the owner
+ * cannot be demoted, a transfer is initiated by the current owner only and
+ * is re-authenticated by password, and every instance-level write takes the
+ * singleton row lock first (lock order {@code instance_owner → users}).
+ * Contract: {@code spec/security/authorization.md} §5.</p>
  */
 @Service
 public class InstanceOwnershipService {
@@ -83,13 +83,13 @@ public class InstanceOwnershipService {
     }
 
     /**
-     * PUT /api/v1/instance/owner (contract §4): the current owner hands the
+     * PUT /api/v1/instance/owner: the current owner hands the
      * pointer to another ADMIN after re-authenticating with their password.
      *
      * <p>Order is frozen: instance lock → caller-is-owner → target exists and is
      * ADMIN → password step-up → single-row UPDATE → durable audit. The previous
      * owner stays ADMIN (only the pointer moves). A wrong password counts as a
-     * 0558 credential failure and changes neither the owner nor the audit trail.
+     * credential failure and changes neither the owner nor the audit trail.</p>
      */
     @Transactional
     public OwnerState transfer(String actorUserId, UUID targetUserId, String rawPassword, String clientIp) {
@@ -97,12 +97,12 @@ public class InstanceOwnershipService {
     }
 
     /**
-     * PUT /api/v1/instance/owner (contract §4, PLAN-0767 M1-5 spec §6 door 2). Two faces share one
+     * PUT /api/v1/instance/owner — two doors share one
      * transaction and one target-validation/password block:
      *
      * <ol>
      *   <li><b>normal face</b> — a usable owner pointer exists: only that owner may transfer, and
-     *       {@code reason} is ignored (the frozen PLAN-0580 semantics, including the idempotent
+     *       {@code reason} is ignored (the frozen semantics, including the idempotent
      *       {@code from == to} replay);</li>
      *   <li><b>emergency face</b> — the pointer is empty (fresh/restored DB) or points at an account
      *       that is no longer usable (manually disabled or soft-deleted; the guarded lifecycle cannot
@@ -138,8 +138,8 @@ public class InstanceOwnershipService {
         User target = users.findByIdForUpdate(targetUserId)
                 .orElseThrow(() -> new CpApiException(
                         HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
-        // T4.3: a target that can never log in must not become the owner — the handover would
-        // leave the instance without a usable SUPER_ADMIN (I5).
+        // A target that can never log in must not become the owner — the handover would
+        // leave the instance without a usable SUPER_ADMIN.
         if (target.getDeletedAt() != null) {
             throw new CpApiException(HttpStatus.CONFLICT, "USER_DELETED",
                     "A soft-deleted account cannot become the instance owner");
@@ -148,9 +148,9 @@ public class InstanceOwnershipService {
             throw new CpApiException(HttpStatus.CONFLICT, "OWNER_TARGET_UNAVAILABLE",
                     "The instance owner must be an active account");
         }
-        // T4.3: capability judgement replaces the legacy `users.role == ADMIN` read (design §3.6).
-        // "ADMIN" now means "holds an instance-tier ADMIN/SUPER_ADMIN binding": the transfer then
-        // upgrades the incoming owner to SUPER_ADMIN and leaves the outgoing owner on ADMIN.
+        // Capability judgement, never a role column: "ADMIN" means "holds an instance-tier
+        // ADMIN/SUPER_ADMIN binding". The transfer then upgrades the incoming owner to SUPER_ADMIN
+        // and leaves the outgoing owner on ADMIN.
         if (!grantDefaultService.holdsInstanceAdminCapability(target.getId())) {
             throw new CpApiException(HttpStatus.CONFLICT, "OWNER_TARGET_NOT_ADMIN",
                     "The instance owner must be an ADMIN");
@@ -159,7 +159,7 @@ public class InstanceOwnershipService {
         reauthenticateOwner(actorUserId, rawPassword, clientIp);
 
         UUID actorId = UUID.fromString(actorUserId);
-        // I5: binding handover + pointer + audit are one transaction. If any step fails
+        // Binding handover + pointer + audit are one transaction. If any step fails
         // (LAST_SUPER_ADMIN guard, lock timeout, audit failure) none of the writes survive.
         if (emergency) {
             if (previousOwner == null) {
@@ -196,7 +196,7 @@ public class InstanceOwnershipService {
     }
 
     /**
-     * Bootstrap assignment (decision #10, spec §3 "无 ADMIN/空库"): the seeder
+     * Bootstrap assignment (spec §3 "无 ADMIN/空库"): the seeder
      * makes sure a fresh instance has an owner.
      * Idempotent: an existing pointer is never overwritten, so a manual transfer
      * survives restarts.
@@ -220,7 +220,7 @@ public class InstanceOwnershipService {
     }
 
     /**
-     * The singleton row always exists on PostgreSQL (V85 inserts it). A missing
+     * The singleton row always exists on PostgreSQL (the migration inserts it). A missing
      * row can only happen on the H2 profile, which builds the schema from the
      * entities and never runs Flyway; there the instance-level mutex degrades to
      * "no row to lock" and the caller proceeds in its own transaction — H2 is
@@ -237,7 +237,7 @@ public class InstanceOwnershipService {
     }
 
     /**
-     * Password step-up reusing the 0558 primitives (decision #9): the failure is
+     * Password step-up reusing the login-throttle primitives: the failure is
      * counted against the owner's account lockout and consumes the shared BCrypt
      * concurrency slot, so the transfer endpoint cannot be used as an unmetered
      * password oracle. No new counter is introduced.

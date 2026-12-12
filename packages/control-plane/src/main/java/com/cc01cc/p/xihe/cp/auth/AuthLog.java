@@ -1,9 +1,8 @@
 package com.cc01cc.p.xihe.cp.auth;
 
 /**
- * PLAN-0558: keeps auth log/audit fields free of raw emails and client-supplied
- * separators. Package-private until PLAN-0581 needed the same masking for the
- * admin-create audit row in {@code service/UserAdminService}.
+ * Keeps auth log/audit fields free of raw emails and client-supplied separators.
+ * Also used for the admin-create audit row in {@code service/UserAdminService}.
  */
 public final class AuthLog {
 

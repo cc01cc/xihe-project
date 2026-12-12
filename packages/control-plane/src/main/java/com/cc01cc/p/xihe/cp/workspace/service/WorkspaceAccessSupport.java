@@ -10,10 +10,10 @@ import java.util.UUID;
 import java.util.Optional;
 
 /**
- * WorkspaceAccessSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceAccessSupport — the read/authorization face of {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 class WorkspaceAccessSupport {
     private final WorkspaceService s;
@@ -29,7 +29,7 @@ class WorkspaceAccessSupport {
         try {
             return memberWorkspaces(UUID.fromString(userId)).stream().findFirst();
         } catch (IllegalArgumentException e) {
-            // Non-UUID subjects (legacy service token / tests) have no membership by definition.
+            // A non-UUID subject (service token / tests) has no membership by definition.
             return Optional.empty();
         }
     }
@@ -53,7 +53,7 @@ class WorkspaceAccessSupport {
         try {
             return memberWorkspaces(UUID.fromString(userId)).size();
         } catch (IllegalArgumentException e) {
-            // Non-UUID subject (legacy service token / tests): treat as no workspace.
+            // A non-UUID subject (service token / tests): treat as no workspace.
             return 0;
         }
     }

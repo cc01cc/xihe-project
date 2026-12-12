@@ -24,19 +24,19 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0466 T1.1/T1.2: read model for the audit query surface.
+ * Read model for the audit query surface.
  *
  * <p>The list is a single paged SELECT against the {@code v_audit_entries} view (one
- * SQL page, no application-side merge — design 关键设计 #1/#3); the detail is the VIEW
+ * SQL page, no application-side merge); the detail is the VIEW
  * row for the entry (same ACL predicate as the list, so a foreign or missing id is
- * indistinguishable) plus that domain's append-only history timeline (decision #8).</p>
+ * indistinguishable) plus that domain's append-only history timeline.</p>
  *
  * <p>ACL: the caller's user id is part of the WHERE clause — never a post-filter — so
  * a wrong-owner id returns the same 404 as an unknown id (no existence leak).</p>
  *
- * <p>task-1238 (B5): the principal axis ({@code chat_runs.agent_principal_id}) is read here too, as
- * a <b>pure read model over existing columns</b>. It is scoped by user id first and principal
- * second (D-1785 attribution), so a shared agent yields each caller only their own rows.</p>
+ * <p>The principal axis ({@code chat_runs.agent_principal_id}) is read here too, as a <b>pure read
+ * model over existing columns</b>. It is scoped by user id first and principal second, so a shared
+ * agent yields each caller only their own rows.</p>
  */
 @Service
 public class AuditReadService {
@@ -70,14 +70,14 @@ public class AuditReadService {
                               List<Map<String, Object>> timeline,
                               List<Map<String, Object>> attempts) {}
 
-    /** task-1238: one principal's window aggregate — runs from chat_runs, tools via run_id. */
+    /** One principal's window aggregate — runs from chat_runs, tools via run_id. */
     public record PrincipalAuditRow(UUID principalId, String principalName, String origin,
                                     long runCount, long toolCallCount,
                                     Map<String, Long> runOutcomes,
                                     Map<String, Long> toolOutcomes,
                                     Instant firstEventAt, Instant lastEventAt) {}
 
-    /** task-1238: principalId is null for the list form. */
+    /** principalId is null for the list form. */
     public record PrincipalAuditSummary(UUID principalId, Instant from, Instant to,
                                         List<PrincipalAuditRow> principals) {}
 
@@ -97,7 +97,7 @@ public class AuditReadService {
     }
 
     /**
-     * task-1238: the owner-scoped list plus the principal axis. The filter is a SQL predicate ANDed
+     * The owner-scoped list plus the principal axis. The filter is a SQL predicate ANDed
      * with {@code user_id = ?}, so it can never widen or bypass the owner scope.
      */
     @Transactional(readOnly = true)
@@ -128,7 +128,7 @@ public class AuditReadService {
         return new AuditPage(entries, page, size, totalElements, totalPages);
     }
 
-    /** task-1238: WHERE builder — package-private so the test can assert the predicate text. */
+    /** WHERE builder — package-private so the test can assert the predicate text. */
     static ListFilter listWhere(String userId, String sessionId, UUID workspaceId,
                                 UUID principalId, String type, String status) {
         List<String> clauses = new ArrayList<>();
@@ -144,10 +144,9 @@ public class AuditReadService {
             params.add(workspaceId);
         }
         if (principalId != null) {
-            /* The view does not repeat agent_principal_id (V55 is frozen and this card may not alter
-             * schema), so attribution is read through the run the entry belongs to. For a chat_run
-             * row run_id IS entry_id, so the predicate is idempotent there; for tool calls and
-             * approvals it is their run's responder. */
+            /* The view does not repeat agent_principal_id, so attribution is read through the run
+             * the entry belongs to. For a chat_run row run_id IS entry_id, so the predicate is
+             * idempotent there; for tool calls and approvals it is their run's responder. */
             clauses.add("EXISTS (SELECT 1 FROM chat_runs cr WHERE cr.id = v.run_id"
                     + " AND cr.agent_principal_id = ?)");
             params.add(principalId);
@@ -164,7 +163,7 @@ public class AuditReadService {
     }
 
     /**
-     * task-1238 (B5): per-principal aggregate over the caller's own runs. Three grouped SELECTs
+     * Per-principal aggregate over the caller's own runs. Three grouped SELECTs
      * merged in memory; each carries {@code r.user_id = ?}, so the axis only narrows. Pure read.
      * {@code from} is inclusive, {@code to} exclusive, {@code limit} clamps to 1..200.
      */
@@ -244,7 +243,7 @@ public class AuditReadService {
         return new PrincipalAuditSummary(principalId, from, to, out);
     }
 
-    /** task-1238: single-principal read; no attributable activity ⇒ the same 403 as "missing". */
+    /** Single-principal read; no attributable activity ⇒ the same 403 as "missing". */
     @Transactional(readOnly = true)
     public PrincipalAuditSummary principalSummaryForCaller(String userId, UUID principalId,
                                                            Instant from, Instant to) {
@@ -369,7 +368,7 @@ public class AuditReadService {
                 history.attachApproval(entry, id);
             }
             case "tool_bridge" -> {
-                // task-2235: a bridge event has no MCP attempt/dispatch history. The row
+                // A bridge event has no MCP attempt/dispatch history. The row
                 // itself is the fact; the UI joins it to later calls by run/session.
             }
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -389,7 +388,7 @@ public class AuditReadService {
 
     private static CpApiException notFound() {
         // Same code and message for "does not exist" and "not yours": a wrong-owner id
-        // must not confirm existence (PLAN-0466 T1.2 / spec/security/audit.md §2).
+        // must not confirm existence (spec/security/audit.md §2).
         return new CpApiException(HttpStatus.NOT_FOUND, "AUDIT_ENTRY_NOT_FOUND",
                 "Audit entry not found");
     }

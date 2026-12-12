@@ -13,10 +13,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1652: a product decision record. It is deliberately not {@code judge_decisions}: that table
+ * A product decision record. It is deliberately not {@code judge_decisions}: that table
  * is a per-judge-call audit row, while this row is a reusable, project-level fact.
  *
- * <p>Stored status is only {@code proposed/effective/voided}. {@code superseded} is derived on
+ * <p>Stored status is only {@code proposed/effective/voided}. A `superseded` state is derived on
  * read from an <em>effective</em> row whose {@code replaces[]} names this id; the old row is never
  * mutated. A superseding decision is written as a new row that declares whom it replaces.</p>
  */

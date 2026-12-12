@@ -13,8 +13,8 @@ public interface WorkspaceAgentRepository extends JpaRepository<WorkspaceAgent, 
     List<WorkspaceAgent> findByIdPrincipalId(UUID principalId);
 
     /**
-     * task-1373: the per-workspace default-agent flag and its partial unique index are gone (dropped
-     * by V193). A workspace no longer answers "which one agent" with a single row — the session
-     * default chain reads participants, not a binding flag.
+     * There is no per-workspace default-agent flag and no partial unique index on one: a
+     * workspace does not answer "which one agent" with a single row — the session default chain
+     * reads participants, not a binding flag.
      */
 }

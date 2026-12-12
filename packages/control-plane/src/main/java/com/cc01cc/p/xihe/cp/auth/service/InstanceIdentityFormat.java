@@ -4,8 +4,8 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Normalization shared by the env three-state check and the runtime owner comparisons
- * (PLAN-0767 M1-3 spec §3): a deployment identity may be written as a canonical UUID or as the
+ * Normalization shared by the env three-state check and the runtime owner comparisons: a
+ * deployment identity may be written as a canonical UUID or as the
  * 32-hex deployment-id file form; comparisons are case-insensitive and dash-insensitive.
  */
 public final class InstanceIdentityFormat {

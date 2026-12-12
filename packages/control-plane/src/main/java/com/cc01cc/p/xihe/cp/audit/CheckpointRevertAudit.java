@@ -10,19 +10,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * task-548：可逆操作（工作区回滚）进 {@code audit_logs}。
+ * 可逆操作（工作区回滚）进 {@code audit_logs}。
  *
- * <p><b>失败语义 = fail-open + WARN + 计数，但理由与 task-542 不同</b>：回滚的写效果在 Runtime
- * <b>已经发生且不可撤销</b>（{@code RunCheckpointService} 全文无 {@code @Transactional}，文件和
- * 沙箱状态都在外部），因此<b>不存在 both-or-neither 这个选项</b>。审计写失败时若把回滚报成失败，
- * 就是「假失败 + 真无审计」；若报成功又不写记录，就是静默丢记录。两者只能取其一 —— 取「回滚成功
- * + 留痕」，并让缺口可观测（WARN + {@link #failureCount()}）。542 是「不该让会话启动变成故障」，
- * 这里是「效果已经发生，记录是唯一证据」。</p>
+ * <p><b>失败语义 = fail-open + WARN + 计数</b>：回滚的写效果在 Runtime 已经发生且不可撤销
+ * （{@code RunCheckpointService} 全文无 {@code @Transactional}，文件和沙箱状态都在外部），
+ * 因此不存在 both-or-neither 这个选项。审计写失败时若把回滚报成失败，就是「假失败 + 真无审计」；
+ * 若报成功又不写记录，就是静默丢记录。两者只能取其一 —— 取「回滚成功 + 留痕」，并让缺口可观测
+ * （WARN + {@link #failureCount()}）。
  *
  * <p>写入时机在 <b>记账成功之后</b>（{@code updated > 0}）：状态被并发改过而记账跳过的那些回滚
- * <b>不写</b>这条审计 —— 不能为没生效的回滚造假记录。</p>
+ * <b>不写</b>这条审计 —— 不能为没生效的回滚造假记录。
  *
- * <p>审计行可按可逆操作类型筛：{@link #ACTION}。</p>
+ * <p>审计行可按可逆操作类型筛：{@link #ACTION}。
  */
 @Component
 public class CheckpointRevertAudit implements AuditFailOpenMetricSource {

@@ -13,11 +13,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0497 T1.1: generic credential lease — single-use + TTL + bindings
+ * Generic credential lease — single-use + TTL + bindings
  * (credential/principal/session/run/workspace, all mandatory) and the
- * expected_revision snapshot taken at issue time (aligned with the 0495
- * credentials.revision column). The token itself is never stored (I2: only
- * its SHA-256 in {@code leaseHash}).
+ * expected_revision snapshot taken at issue time, aligned with the
+ * credentials.revision column. The token itself is never stored — only
+ * its SHA-256 in {@code leaseHash}.
  */
 @Entity
 @Table(name = "credential_leases")

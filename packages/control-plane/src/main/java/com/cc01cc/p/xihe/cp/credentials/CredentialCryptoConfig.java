@@ -18,14 +18,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * PLAN-0495 T1.2/T1.3 (0494 #8): independent credential encryption domain.
+ * Independent credential encryption domain.
  *
  * <p>Two configuration forms — a single base64 AES-256 key
  * ({@code cp.credentials.encryption-key}, registered under
  * {@code cp.credentials.current-version}, default {@code v1}) or a multi-version
  * key ring ({@code cp.credentials.key-ring}, JSON {@code {version: base64 key}}).
  * The ring must contain the current version; a missing current version refuses
- * startup (0495 V5). Dev fallback derives a public key and WARNs unless
+ * startup. Dev fallback derives a public key and WARNs unless
  * {@code cp.credentials.allow-dev-key} is disabled (prod gate).
  */
 @Configuration
@@ -72,7 +72,7 @@ public class CredentialCryptoConfig {
     }
 
     /**
-     * PLAN-0576 T2.1 (decision #2): independent HMAC key for credential
+     * Independent HMAC key for credential
      * fingerprints. Production must provide {@code XIHE_CP_CREDENTIALS_FINGERPRINT_KEY}
      * (enforced by {@code SecurityDefaultsValidator}); dev falls back to a fixed
      * public constant and WARNs. Never reuse the encryption key ring.
@@ -103,7 +103,7 @@ public class CredentialCryptoConfig {
     }
 
     private static EnvelopeEncryptionService devFallback(String currentVersion) {
-        // PLAN-0495 V5: the derived dev key is public and must never protect real
+        // The derived dev key is public and must never protect real
         // credentials — prod is gated by SecurityDefaultsValidator; warn everywhere else.
         log.warn("[CONFIG] credential dev key active - cp.credentials.encryption-key is unset; "
                 + "do not store real credentials with this key");
@@ -129,7 +129,7 @@ public class CredentialCryptoConfig {
         try {
             raw = MAPPER.readValue(configuredRing, new TypeReference<Map<String, String>>() {});
         } catch (JacksonException e) {
-            // Round-4 fix: the cause is intentionally dropped — Jackson embeds a
+            // The cause is intentionally dropped — Jackson embeds a
             // source excerpt that could quote key material from a malformed ring.
             throw new IllegalStateException(
                     KEY_RING_SOURCE + " must be a JSON object of {version: base64 key}");

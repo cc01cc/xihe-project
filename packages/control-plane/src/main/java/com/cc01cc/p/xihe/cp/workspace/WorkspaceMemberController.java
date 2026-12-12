@@ -22,10 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * PLAN-0565: workspace membership API (spec/api-members-contract.md §1).
+ * Workspace membership API (spec/api-members-contract.md §1).
  * Authorization lives entirely in {@link WorkspaceMemberService}; this
  * controller only forwards the path identity and the caller context
- * ({@code TenantContext} user id + instance role, ruling #3).
+ * ({@code TenantContext} user id).
  */
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}")
@@ -44,7 +44,7 @@ public class WorkspaceMemberController {
     }
 
     /**
-     * task-1562: non-ADMIN member candidates for the add-member live search.
+     * Non-admin member candidates for the add-member live search.
      * Authorization lives in {@link WorkspaceMemberService}; the controller only bounds
      * the needle length and forwards the caller context.
      */
@@ -78,7 +78,7 @@ public class WorkspaceMemberController {
     }
 
     /**
-     * task-52: one member's effective capabilities — the same projection
+     * One member's effective capabilities — the same projection
      * ({@code CapabilityProjectionService.permissionsFor}) that backs {@code GET /api/v1/me/permissions},
      * so the two faces cannot drift. Authorization lives in the service.
      */

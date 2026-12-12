@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1689: one member's initial permission template for future sessions.
+ * One member's initial permission template for future sessions.
  *
  * <p>This row is never consulted by the runtime authorization path. A Session copies the
  * intersection with the member's live base into {@code session_participants.session_permission};

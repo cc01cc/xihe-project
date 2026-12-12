@@ -10,10 +10,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0580: the single-row instance owner pointer ({@code id = 1}).
+ * The single-row instance owner pointer ({@code id = 1}).
  *
  * <p>Ownership is a single-instance fact, so the row count is constrained in
- * the database ({@code ck_instance_owner_singleton CHECK (id = 1)} in V85)
+ * the database ({@code ck_instance_owner_singleton CHECK (id = 1)})
  * rather than modelled as a role. {@code ownerUserId} is null only on a fresh
  * instance with no ADMIN yet; {@code assignedAt} shares that nullability
  * ({@code ck_instance_owner_consistency}).
@@ -52,7 +52,7 @@ public class InstanceOwner {
     public InstanceOwner() {}
 
     /**
-     * PLAN-0580: pointer move. {@code assignedAt} and {@code ownerUserId} are
+     * Pointer move. {@code assignedAt} and {@code ownerUserId} are
      * always written together so {@code ck_instance_owner_consistency} holds.
      */
     public void assignTo(UUID newOwnerUserId, UUID assignerUserId) {

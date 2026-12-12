@@ -4,8 +4,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0565: public member view (spec §2). {@code role} is the canonical
- * OWNER/EDITOR/VIEWER value; legacy ADMIN/MEMBER rows project as EDITOR.
+ * The public member view (spec §2). {@code role} is the canonical
+ * OWNER/EDITOR/VIEWER value; stored ADMIN/MEMBER values project as EDITOR.
  */
 public record MemberView(
         UUID userId,

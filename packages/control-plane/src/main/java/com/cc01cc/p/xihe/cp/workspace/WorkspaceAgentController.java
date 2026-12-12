@@ -55,7 +55,7 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-930 (user ruling 2026-11-24): a workspace may only <b>bind</b> an existing principal,
+     * A workspace may only <b>bind</b> an existing principal,
      * never create one ("an agent created inside a workspace escapes organisation management").
      *
      * <p>{@code includeBindable=true} adds {@code bindableCandidates} to the envelope: the principals
@@ -66,11 +66,11 @@ public class WorkspaceAgentController {
      *
      * <p>Reading candidates demands the {@code MANAGE_WORKSPACE_AGENTS} atom in this workspace (the
      * same gate the bind write face uses); a member without it answers 403 with no principal name in
-     * the body. Plain listing stays membership-gated, exactly as before.</p>
+     * the body. Plain listing stays membership-gated.</p>
      *
      * <p>Binding is <b>not</b> a move: it makes the principal usable in this workspace and never
      * changes its organisation membership — that stays owned by the organisation-members page
-     * (the user's "created members are outside organisation management" concern is answered by
+     * (the "created members are outside organisation management" concern is answered by
      * not creating anything here at all).</p>
      */
     @PreAuthorize("isAuthenticated()")
@@ -86,10 +86,10 @@ public class WorkspaceAgentController {
             List<Map<String, Object>> views = agentPrincipalService.listWorkspaceAgents(
                     actor, workspace).stream()
                     .map(view -> toView(view, defaultPrincipalId)).toList();
-            // PLAN-0622 M1.2 frozen envelope: `{agents:[…]}` (was a bare array before).
+            // Frozen envelope: `{agents:[…]}`.
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("agents", views);
-            // task-930: the second key exists only when the caller asked for it, so the frozen
+            // The second key exists only when the caller asked for it, so the frozen
             // single-key envelope above keeps its exact shape for every unflagged call.
             if (Boolean.TRUE.equals(includeBindable)) {
                 response.put("bindableCandidates", agentPrincipalService
@@ -103,7 +103,7 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-1669: the default is a config value, not a per-binding flag. The route remains the
+     * The default is a config value, not a per-binding flag. The route remains the
      * workspace-agent face so the caller still passes the same two-tier authorization that the
      * panel already uses; the stored source is exactly {@code agent-config.defaultAgentPrincipalId}.
      */
@@ -143,9 +143,9 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-448 (D-1286 / ui-2 417 P1-6): the live-cap public read face. Returns the LIVE
+     * The live-cap public read face. Returns the LIVE
      * resolveCapFor evaluation (not the stored snapshot) plus its hit source and grant provenance,
-     * so the UI can read the true effective cap. Additive (D-206 reversible); the gate is workspace
+     * so the UI can read the true effective cap. Additive; the gate is workspace
      * membership — the same sensitivity class as the snapshot list above, no privilege escalation.
      */
     @PreAuthorize("isAuthenticated()")
@@ -165,7 +165,7 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-134 (D-1785): the workspace-level read face for "how many child sessions has this Agent
+     * The workspace-level read face for "how many child sessions has this Agent
      * been delegated".
      *
      * <p>Why a new route instead of filtering the session list: {@code GET /api/v1/sessions} is the
@@ -173,12 +173,12 @@ public class WorkspaceAgentController {
      * a client-side filter under-report silently. This face counts server-side by
      * (workspace, default-TO agent principal) and is therefore the only honest source for the number.</p>
      *
-     * <p>Two invariants that must stay independent (Lead ruling 2026-11-17):</p>
+     * <p>Two invariants that must stay independent:</p>
      * <ol>
      *   <li><b>count face</b> — the whole delegated cone in this workspace, no read-visibility
      *       filter; {@code counts.all}/{@code counts.direct} are honest;</li>
      *   <li><b>content face</b> — {@code title} only for a session the caller may read
-     *       (PLAN-0668 D1b keeps managers out of content read); an unreadable row answers
+     *       (managers are kept out of content read); an unreadable row answers
      *       {@code title:null, readable:false} and is still counted.</li>
      * </ol>
      *
@@ -207,7 +207,7 @@ public class WorkspaceAgentController {
     @PutMapping("/{principalId}")
     public ResponseEntity<?> update(@PathVariable String workspaceId, @PathVariable String principalId,
                                     @RequestBody(required = false) Map<String, Object> body) {
-        // D-1109 (46A): `permissions` is optional — an empty body means "inherit the role baseline".
+        // `permissions` is optional — an empty body means "inherit the role baseline".
         // The shape check stays first and stays strict: any other key, or a non-array
         // `permissions`, is 400 INVALID_REQUEST (the atoms-level 400 INVALID_PERMISSION_ATOMS is only
         // reachable from the DB-side empty-snapshot read path, not from HTTP).
@@ -251,7 +251,7 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-134: the frozen envelope. Explicit projection (not a record dump) so a future field added
+     * The frozen envelope. Explicit projection (not a record dump) so a future field added
      * to the service record cannot leak onto the wire without a contract change.
      */
     private Map<String, Object> toSpawnSessionsView(AgentSpawnSessionReadService.Response result) {
@@ -286,7 +286,7 @@ public class WorkspaceAgentController {
         return view;
     }
 
-    /** task-448: serialize the live-cap read face. effectiveCap is a Jackson-2 node => JacksonNodeExit. */
+    /** Serialize the live-cap read face. effectiveCap is a Jackson node => JacksonNodeExit. */
     private Map<String, Object> toEffectiveCapView(AgentPrincipalService.EffectiveCapResult result) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("principalId", result.principalId().toString());
@@ -296,20 +296,19 @@ public class WorkspaceAgentController {
         Map<String, Object> capSource = new LinkedHashMap<>();
         capSource.put("binding", result.bindingSource());
         view.put("capSource", capSource);
-        // P1-1 provenance: the grant-row ids behind the evaluation (audit already holds the full chain).
+        // Provenance: the grant-row ids behind the evaluation (audit already holds the full chain).
         Map<String, Object> provenance = new LinkedHashMap<>();
         provenance.put("principalGrantIds", result.principalGrantIds().stream().map(UUID::toString).toList());
         provenance.put("bindingGrantIds", result.bindingGrantIds().stream().map(UUID::toString).toList());
-        // task-87: grant id → source label for the SAME ids (union of both lists). Always emitted,
+        // Grant id → source label for the SAME ids (union of both lists). Always emitted,
         // empty object when neither list has a row — a caller must be able to iterate it without a
         // null check, and an absent key would read as "this face has no labels" instead of "none yet".
         provenance.put("grantSources", new LinkedHashMap<>(result.grantSources()));
         view.put("provenance", provenance);
-        // P1-2 defaultGrants: the read-face authorization default grant set (workspace members; the
+        // defaultGrants: the read-face authorization default grant set (workspace members; the
         // gate is membership, evaluated at the atom layer — no role-name special-case).
-        // task-481: the value is the membership marker token, NOT a role-name list. Emitting
-        // [OWNER,EDITOR,VIEWER] here contradicted both this comment and the OpenAPI description,
-        // and nothing consumed it, so the wrong value stayed invisible until a field-level check.
+        // The value is the membership marker token, NOT a role-name list: [OWNER,EDITOR,VIEWER] here
+        // would contradict both this rule and the OpenAPI description.
         view.put("defaultGrants", Map.of("readFace", List.of("workspace-member")));
         view.put("bound", result.bound());
         return view;
@@ -324,36 +323,34 @@ public class WorkspaceAgentController {
         result.put("templateName", view.templateName());
         result.put("createdAt", view.createdAt().toString());
         result.put("origin", view.origin());
-        // PLAN-0622 M1.2: `permissions` -> `permissionsSnapshot`, plus the mandatory `source`.
+        // `permissions` -> `permissionsSnapshot`, plus the mandatory `source`.
         result.put("permissionsSnapshot", toValue(view.permissions()));
-        // D-1109: null = no cap binding row (bound=false); the UI reads "baseline" as the
+        // null = no cap binding row (bound=false); the UI reads "baseline" as the
         // inherited state instead of pretending the stored atoms were pinned by a caller.
         result.put("capSource", view.capSource());
-        // D26: whether this row is bound to the workspace (visible-without-binding rows are false).
+        // Whether this row is bound to the workspace (visible-without-binding rows are false).
         result.put("bound", view.bound());
-        // task-83 Gap D: hook subscriptions — the subscription row must light up on the wire.
-        // PLAN-0625 Gap I: hooks are an *object* document ({advisors:[…]}), not the permissions
-        // array — the array projection below silently answered `[]` for every row, so the UI could
+        // Hook subscriptions — the subscription row must light up on the wire.
+        // Hooks are an *object* document ({advisors:[…]}), not the permissions
+        // array: an array projection would answer `[]` for every row, so the UI could
         // never render the subscription.
         result.put("hooks", JacksonNodeExit.toDocument(objectMapper, view.hooks()));
-        // PLAN-0629 M1 (Lead ruling 2026-11-02): the workspace agent list carries the subject's memory
+        // The workspace agent list carries the subject's memory
         // policy too, or the UI cannot show/manage it.
         result.put("contextPolicy", JacksonNodeExit.toDocument(objectMapper, view.contextPolicy()));
-        // D27: `disabledAt` is projected as a boolean — the UI gates badges/buttons on it.
+        // `disabledAt` is projected as a boolean — the UI gates badges/buttons on it.
         result.put("disabled", view.disabled());
-        // task-1669: one server-side default read face. The value is the resolved config chain,
+        // One server-side default read face. The value is the resolved config chain,
         // not a local guess and not a resurrected workspace_agents flag.
         result.put("isDefault", view.principalId().toString().equals(defaultPrincipalId));
-        // task-1854: the first-run wizard verifies the seeded Lead's model through this list;
+        // The first-run wizard verifies the seeded Lead's model through this list;
         // omitting the pair made a bound principal read as "unbound". Nulls stay null so the
         // wizard still fails closed when no model intent exists.
         result.put("defaultModelProvider", view.defaultModelProvider());
         result.put("defaultModelName", view.defaultModelName());
-        // BL-326 / BL-320 L2 (2026-11-05): `presetIds` is `required` in the published WorkspaceAgentView
-        // and the service record computes it (PLAN-0629: "the workspace-scoped presets that authorize
-        // this row"), but this hand-written serializer never emitted it — `git log -S'roleIds'` on this
-        // file shows no commit, i.e. the field was silently dropped since it was introduced. The UI's
-        // AgentRoleBindingsSection is designed against it.
+        // `presetIds` is `required` in the published WorkspaceAgentView and the service record
+        // computes it ("the workspace-scoped presets that authorize this row"), so the serializer
+        // must emit it: the UI's AgentRoleBindingsSection is designed against it.
         result.put("presetIds", view.roleIds());
         return result;
     }
@@ -363,7 +360,7 @@ public class WorkspaceAgentController {
     }
 
     /**
-     * task-930: explicit projection of a bindable candidate (same reason as {@link #toView} — a field
+     * Explicit projection of a bindable candidate (same reason as {@link #toView} — a field
      * added to the service record must never leak onto the wire without a contract change).
      */
     private Map<String, Object> toBindableCandidateView(AgentPrincipalService.BindableCandidate candidate) {
@@ -378,7 +375,7 @@ public class WorkspaceAgentController {
         return result;
     }
 
-    // PLAN-0625 Gap I/J / PLAN-0633 C1: Jackson-2 nodes leave through JacksonNodeExit only — the rule
+    // Jackson nodes leave through JacksonNodeExit only — the rule
     // and its rationale live there (single source), and two mechanical gates enforce it.
 
     private static List<Map<String, String>> toValue(JsonNode permissions) {

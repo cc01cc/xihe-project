@@ -44,14 +44,14 @@ public class Workspace {
     private String hostPath;
 
     /**
-     * task-2088: the Workspace default working root. It must reference an active
+     * The Workspace default working root. It must reference an active
      * {@code workspace_roots} row of this workspace. {@link #hostPath}/{@link #access} below are
-     * the legacy projection of that default root until V287 drops them.
+     * the flat projection of that default root.
      */
     @Column(name = "default_working_root_id", columnDefinition = "uuid")
     private UUID defaultWorkingRootId;
 
-    /** task-2088: legacy projection of {@link #defaultWorkingRootId}; never the root identity. */
+    /** Flat projection of {@link #defaultWorkingRootId}; never the root identity. */
     @Column(name = "access", nullable = false, length = 8)
     private String access = ACCESS_WRITE;
 
@@ -85,7 +85,7 @@ public class Workspace {
 
     public Workspace() {}
 
-    /** V89: the owner is the {@code WS_OWNER} role binding, not a column. */
+    /** The owner is the {@code WS_OWNER} role binding, not a column. */
     public Workspace(String name) {
         this.name = name;
     }

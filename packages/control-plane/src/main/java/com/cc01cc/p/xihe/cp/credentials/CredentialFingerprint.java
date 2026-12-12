@@ -9,7 +9,7 @@ import java.security.GeneralSecurityException;
 import java.util.HexFormat;
 
 /**
- * PLAN-0576 T2.2 (decision #2): keyed fingerprint for credential display/dedup.
+ * Keyed fingerprint for credential display/dedup.
  *
  * <p>New fingerprints are {@code HMAC-SHA256(fingerprintKey, canonical)} rendered
  * as 64 lowercase hex characters, written with
@@ -17,7 +17,6 @@ import java.util.HexFormat;
  * credential-domain secret ({@code cp.credentials.fingerprint-key}) — never the
  * encryption key — so a DB dump alone cannot be used to verify guessed
  * low-entropy tokens offline.
- *
  */
 public final class CredentialFingerprint {
 

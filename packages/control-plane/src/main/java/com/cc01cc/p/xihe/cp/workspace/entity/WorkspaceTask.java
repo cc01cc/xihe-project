@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1649: a workspace-level authoritative task.
+ * A workspace-level authoritative task.
  *
  * <p>This entity is deliberately separate from {@link TeamTask}. TeamTask remains the session-tree
  * advisory board; this row is the durable workspace task record. Its lifecycle is CAS-guarded by

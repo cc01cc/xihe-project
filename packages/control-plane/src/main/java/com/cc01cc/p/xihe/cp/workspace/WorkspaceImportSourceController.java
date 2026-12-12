@@ -25,7 +25,7 @@ public class WorkspaceImportSourceController {
         this.importSourceService = importSourceService;
     }
 
-    /** task-2198 / WUI-028: create one host directory before a workspace exists. */
+    /** Create one host directory before a workspace exists. */
     @PostMapping("/import-sources")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")

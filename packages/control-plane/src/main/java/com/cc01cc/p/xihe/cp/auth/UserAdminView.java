@@ -5,16 +5,16 @@ import com.cc01cc.p.xihe.cp.auth.entity.User;
 import java.time.Instant;
 
 /**
- * PLAN-0581 §3: the admin view of an account, shared by list rows and the detail
- * endpoint (same shape in both).
+ * The admin view of an account, shared by list rows and the detail endpoint
+ * (same shape in both).
  *
- * <p>Deliberately absent: {@code passwordHash}, {@code tokenVersion},
- * {@code sessionVersion} (contract §2 "数据隔离"): the epoch columns are internal
- * revocation machinery, and exposing them would let an operator compute when a
- * session dies. {@code deletedAt} is only non-null on a soft-deleted row.
+ * <p>Deliberately absent: {@code passwordHash}, {@code tokenVersion} and
+ * {@code sessionVersion}: the epoch columns are internal revocation machinery, and
+ * exposing them would let an operator compute when a session dies. {@code deletedAt}
+ * is only non-null on a soft-deleted row.</p>
  *
- * <p>PLAN-0610 W3-2b (decision #22): the legacy {@code role} string is gone from this view; the
- * admin surface shows the binding-backed {@link CapabilitiesView} instead.
+ * <p>The admin surface shows the binding-backed {@link CapabilitiesView}; there is no
+ * role string on the wire.</p>
  */
 public class UserAdminView {
 

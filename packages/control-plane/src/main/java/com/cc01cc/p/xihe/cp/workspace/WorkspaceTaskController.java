@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1649: workspace task panel and session execution slice.
+ * Workspace task panel and session execution slice.
  *
  * <p>The workspace read face is membership-gated; writes use the existing workspace-content atom
  * until the dedicated workspace-task atom is registered. The session face resolves the session

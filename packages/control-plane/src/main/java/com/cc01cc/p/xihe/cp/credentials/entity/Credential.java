@@ -14,10 +14,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0495 T1.1: credential manager object — metadata + one encrypted JSON
- * payload ({@code token} or {@code access/secret} pair, 0494 #6), lifecycle
- * fields (status/revision/soft-delete, 0495 #7/#8) and the envelope key version.
- * The ciphertext binds {@code credentialId|ownerType|ownerId} via AAD (0495 I2);
+ * Credential manager object — metadata + one encrypted JSON payload
+ * ({@code token} or {@code access/secret} pair), lifecycle fields
+ * (status/revision/soft-delete) and the envelope key version.
+ * The ciphertext binds {@code credentialId|ownerType|ownerId} via AAD;
  * neither ciphertext nor fingerprint ever carry the plaintext value.
  */
 @Entity
@@ -28,9 +28,9 @@ public class Credential {
     public static final String OWNER_WORKSPACE = "WORKSPACE";
 
     /**
-     * D-1007 / D-1009 (task-166): the instance itself owns the credential and there is no owner
+     * The instance itself owns the credential and there is no owner
      * subject — an INSTANCE row therefore carries {@code owner_id = NULL}. The pairing is enforced
-     * by the database (V155 {@code ck_credentials_owner_pairing}), not by this constant.
+     * by the database ({@code ck_credentials_owner_pairing}), not by this constant.
      */
     public static final String OWNER_INSTANCE = "INSTANCE";
 
@@ -43,12 +43,12 @@ public class Credential {
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_DISABLED = "disabled";
 
-    /** Historical AAD identifier used only in negative tests. */
+    /** AAD version 1: rejected on decrypt; kept only so negative tests can build such rows. */
     public static final short AAD_VERSION_LEGACY = 1;
     /** The only supported AAD format for credential rows. */
     public static final short AAD_VERSION_V2 = 2;
 
-    /** PLAN-0576: fingerprint algorithm/key version stored per row. */
+    /** Fingerprint algorithm/key version stored per row. */
     public static final String FINGERPRINT_VERSION_SHA256 = "sha256";
     public static final String FINGERPRINT_VERSION_HMAC_SHA256_V1 = "hmac-sha256-v1";
 
@@ -60,8 +60,8 @@ public class Credential {
     private String ownerType;
 
     /**
-     * D-1009: NULL for {@link #OWNER_INSTANCE} rows, NOT NULL for USER/WORKSPACE rows. The V155
-     * pairing constraint keeps the column from becoming "optional everywhere" — the only rows that
+     * NULL for {@link #OWNER_INSTANCE} rows, NOT NULL for USER/WORKSPACE rows. The pairing
+     * constraint keeps the column from becoming "optional everywhere" — the only rows that
      * may omit it are the ones whose owner type says they have no owner subject.
      */
     @Column(name = "owner_id", nullable = true, length = 36)

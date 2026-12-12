@@ -15,7 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0660 M5-B / T5.8 (V128) + T5.9: persistence face of {@code user_questions}.
+ * Persistence face of {@code user_questions}.
  *
  * <p>The read face is additive. Every state change is a <b>conditional single-statement update</b>
  * whose {@code WHERE} carries the expected state, so the database — not a read-then-write window in
@@ -37,24 +37,24 @@ public interface UserQuestionRepository extends JpaRepository<UserQuestion, UUID
     long countByAddresseeUserIdAndState(UUID addresseeUserId, String state);
 
     /**
-     * Addressee-scoped read: a non-addressee must never learn that the row exists (T5.10 returns a
-     * uniform 404 for "missing" and "not yours" alike).
+     * Addressee-scoped read: a non-addressee must never learn that the row exists (the read face
+     * returns a uniform 404 for "missing" and "not yours" alike).
      */
     Optional<UserQuestion> findByIdAndAddresseeUserId(UUID id, UUID addresseeUserId);
 
     /** Read face for session readers who may see the projection but not answer it. */
     List<UserQuestion> findBySessionIdOrderByCreatedAtDesc(UUID sessionId);
 
-    /** Unresolved rows of one run: the T5.9 precondition and terminal cleanup (expired/cancelled). */
+    /** Unresolved rows of one run: the answer precondition and terminal cleanup (expired/cancelled). */
     List<UserQuestion> findByRunIdAndStateIn(UUID runId, Collection<String> states);
 
     /** Cheap existence check for the same precondition. */
     boolean existsByRunIdAndState(UUID runId, String state);
 
-    /** G3-a C2: the newest answered row of one run — the durable fact a startup replay rebuilds from. */
+    /** The newest answered row of one run — the durable fact a startup replay rebuilds from. */
     Optional<UserQuestion> findFirstByRunIdAndStateOrderByCreatedAtDescIdDesc(UUID runId, String state);
 
-    /** G3-a C4: the newest waiting row of one run, whatever its state (agent resume claim read). */
+    /** The newest waiting row of one run, whatever its state (agent resume claim read). */
     Optional<UserQuestion> findFirstByRunIdOrderByCreatedAtDescIdDesc(UUID runId);
 
     /**
@@ -105,7 +105,7 @@ public interface UserQuestionRepository extends JpaRepository<UserQuestion, UUID
             @Param("at") Instant at);
 
     /**
-     * PLAN-0660 V13: read-time lazy expiry. There is no scheduler for {@code user_questions}; the
+     * Read-time lazy expiry. There is no scheduler for {@code user_questions}; the
      * deadline is turned into a durable {@code expired} row by the first reader of the addressee's
      * inbox (list or badge) instead of waiting for a late answer. The predicate is exactly the
      * complement of {@link #markAnswered}'s {@code expiresAt > :at}: a row that can no longer be

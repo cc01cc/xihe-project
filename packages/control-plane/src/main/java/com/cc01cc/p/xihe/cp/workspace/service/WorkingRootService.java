@@ -19,7 +19,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-2088: the CP owner of "which declared root is this Run's working root".
+ * The CP owner of "which declared root is this Run's working root".
  *
  * <p>The resolver is deliberately strict: a configured default/override is never replaced with
  * "the first active root" or the Workspace host path. A missing, cross-workspace, soft-deleted or

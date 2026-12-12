@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1689: workspace-member permission defaults.
+ * Workspace-member permission defaults.
  *
  * <p>The stored row is the member's <b>new-session default</b>, never a live runtime ceiling.
  * Existing SessionParticipant rows are not rewritten when this value changes.</p>

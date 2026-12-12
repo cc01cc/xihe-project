@@ -27,8 +27,6 @@ public class WorkspaceExecutionSpecService {
     private final WorkspaceExecutionSpecRepository specRepository;
     private final WorkspacePermissionRootsService permissionRoots;
 
-    /** PLAN-0641 T7.5/T7.2: the shared resolver owns executions-spec roots (primary + access). */
-
     @org.springframework.beans.factory.annotation.Autowired
     private tools.jackson.databind.ObjectMapper objectMapper;
 
@@ -71,8 +69,8 @@ public class WorkspaceExecutionSpecService {
         spec.setSandboxSpec(sandboxSpecJson);
         spec.setStorageBackend(nonBlankOrDefault(workspace.getStorageBackend(), "host_directory"));
         spec.setStorageRef(nonBlankOrDefault(workspace.getStorageRef(), workspaceId));
-        // PLAN-0641 T7.5：把有序 roots（绝对 hostPath）写进 spec，Runtime hydrate 以它为
-        // declared-root 真相；legacy hostPath 形态只有一个合成主根（rootId = workspaceId）。
+        // 把有序 roots（绝对 hostPath）写进 spec，Runtime hydrate 以它为
+        // declared-root 真相；扁平 hostPath 形态只有一个合成主根（rootId = workspaceId）。
         spec.setRoots(resolveRootsJson(workspace, workspaceId));
         spec.setActor(actor);
         spec.setReason(reason);
@@ -123,15 +121,9 @@ public class WorkspaceExecutionSpecService {
     /**
      * 相对声明根路径按主根 hostPath 解析为绝对路径（Runtime 要求绝对 hostPath）。
      *
-     * <p>task-1167：这里原来有一份 {@code WorkspaceService.absoluteRootPath} 的<b>复制品</b>，
-     * 两条同族缺陷（盘符根二级根出 {@code "d:"}、盘符根主根下相对根出 {@code "c:sub\\dir"}）
-     * 各存在两份。复制品已经删除，改为委托到唯一实现 —— 否则本卡的修法会只覆盖注册路由，
-     * spec 路由继续写错值（人肉记住"两处都要改"就是这类缺陷的复发机制）。</p>
-     *
-     * <p>委托之后仍套一次 {@code lexical}，因为本类的历史契约是返回 <b>存储形态</b>（小写、
-     * 正斜杠、去尾分隔符，与 root[0] 同形，task-517）——那是非盘符根路径上的既有差异，
-     * 本卡不动它。盘符根会因此退化回 {@code "d:"}，所以再补一次 {@code runtimeHostPath}。
-     * 两条残留（{@code "d:"} 与 {@code "c:sub\\dir"}）在两种主根下都由这一条链修好。</p>
+     * <p>唯一实现委托给 {@code WorkspaceService.absoluteRootPath}，本类只保留契约要求的
+     * <b>存储形态</b>（小写、正斜杠、去尾分隔符，与 root[0] 同形）；盘符根再补一次
+     * {@code runtimeHostPath}，避免退化成 drive-relative 的 {@code "d:"}。</p>
      */
     static String absoluteRootPath(String primaryPath, String rootPath) {
         String resolved = WorkspaceService.absoluteRootPath(primaryPath, rootPath);

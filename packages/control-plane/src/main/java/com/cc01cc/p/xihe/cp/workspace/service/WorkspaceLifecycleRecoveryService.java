@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0391 T1.5: recovery sweep for release operations left in-flight.
+ * Recovery sweep for release operations left in-flight.
  *
  * <p>Release is synchronous within one CP request: an operation reaches a
  * terminal state before the response returns. A CP restart or a hung dispatch

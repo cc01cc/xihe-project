@@ -20,9 +20,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0391: user-triggered "release execution resources" for one Workspace.
+ * User-triggered "release execution resources" for one Workspace.
  *
- * <p>Authorization (decision #29): any member with Workspace access
+ * <p>Authorization: any member with Workspace access
  * ({@code OWNER}/{@code MEMBER}); platform {@code ADMIN} reuses the environment
  * GET's admin bypass; a non-member gets 404 (indistinguishable from unknown).</p>
  */
@@ -59,7 +59,7 @@ public class WorkspaceRuntimeReleaseController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // PLAN-0651 M3 T3.5 (A5): "may use this workspace's runtime" is the N7 atom, evaluated at
+        // "May use this workspace's runtime" is the use-runtime atom, evaluated at
         // workspace scope (instance rows always participate, so the instance-admin bypass is kept).
         boolean canUseRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME, parseUuid(workspaceId));

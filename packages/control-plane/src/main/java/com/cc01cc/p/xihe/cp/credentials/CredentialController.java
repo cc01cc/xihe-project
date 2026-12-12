@@ -26,11 +26,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0496 M3 (T3.1; contract: 0496 §方案 6): the credential management API —
+ * The credential management API —
  * list / create / replace / delete (reference report) / precheck / bindings /
  * references. Writes are gated by credential_manage atoms (registering requires
  * the wildcard ceiling, operating on one credential requires the concrete id);
- * responses never carry ciphertext or suffixes.
+ * responses never carry ciphertext or suffixes. Contract:
+ * {@code spec/security/credential-management.md} §4/§6.
  */
 @RestController
 @RequestMapping("/api/v1/credentials")
@@ -167,7 +168,7 @@ public class CredentialController {
     }
 
     /**
-     * PLAN-0497 T3.1 (0497 design §方案 3): the human reveal — user-only
+     * The human reveal — user-only
      * credential_reveal intersection + step-up + failure throttle; the response
      * carries the plaintext once and is never cacheable (no-store).
      */
@@ -200,8 +201,8 @@ public class CredentialController {
     }
 
     /**
-     * PLAN-0497 T3.2 (0497 design §方案 6, decision #9): the credentials audit
-     * trail read surface consumed by 0498 — owner-visible events, never a value.
+     * The credentials audit
+     * trail read surface — owner-visible events, never a value.
      */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{id}/events")
@@ -300,8 +301,7 @@ public class CredentialController {
     }
 
     /**
-     * Round-4: every successful credential response is non-cacheable
-     * (0496 design §方案 6 — no-store).
+     * Every successful credential response is non-cacheable (no-store).
      */
     private static <T> ResponseEntity<T> noStore(ResponseEntity<T> response) {
         return ResponseEntity.status(response.getStatusCode())
@@ -332,7 +332,7 @@ public class CredentialController {
     }
 
     /**
-     * PLAN-0771 M3: the projection moved to {@link CredentialWireView} so the user/workspace surface
+     * The projection lives in {@link CredentialWireView} so the user/workspace surface
      * and the instance surface ({@code /api/v1/instance/credentials}) cannot drift apart.
      */
     private static Map<String, Object> credentialView(Credential credential) {

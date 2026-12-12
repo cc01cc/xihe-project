@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2182: one row of the instance operation record, projected from
+ * One row of the instance operation record, projected from
  * {@code v_instance_audit_entries}.
  *
  * <p>The view carries audit_logs and config_audit with the same column set so the list can be a

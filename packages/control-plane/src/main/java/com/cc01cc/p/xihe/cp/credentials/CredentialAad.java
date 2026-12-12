@@ -3,12 +3,12 @@ package com.cc01cc.p.xihe.cp.credentials;
 import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 
 /**
- * PLAN-0495 I2 / PLAN-0576 决策 #1: AAD binding contract for credential envelopes.
+ * AAD binding contract for credential envelopes.
  *
  * <p>v2 binds identity, owner, {@code kind|revision|keyVersion}, prefixed with {@code v2} for domain
  * separation: {@code v2|credentialId|ownerType|ownerId|kind|revision|keyVersion}.
  *
- * <p>Threat model (PLAN-0576 design #8): v2 rejects a ciphertext swapped into a
+ * <p>Threat model: v2 rejects a ciphertext swapped into a
  * row whose metadata is unchanged — old revision, other kind, other key version,
  * other owner. An attacker able to rewrite the metadata columns as well is not
  * covered; that needs whole-row signing, which is out of scope.
@@ -22,12 +22,12 @@ public final class CredentialAad {
 
     private CredentialAad() {}
 
-    /** Historical format used by migration and negative test fixtures. */
+    /** v1 AAD layout; kept so negative tests can prove a v1 row is rejected on decrypt. */
     public static String formatV1(String credentialId, String ownerType, String ownerId) {
         return credentialId + "|" + ownerType + "|" + ownerId;
     }
 
-    /** PLAN-0576 v2 format; revision/keyVersion must be the values written by this operation. */
+    /** v2 format; revision/keyVersion must be the values written by this operation. */
     public static String formatV2(String credentialId, String ownerType, String ownerId,
             String kind, int revision, String keyVersion) {
         if (revision < 1) {
@@ -42,7 +42,7 @@ public final class CredentialAad {
     }
 
     /**
-     * D-1009 (task-166): an INSTANCE row has no owner id, so its owner slot is the <b>empty</b>
+     * An INSTANCE row has no owner id, so its owner slot is the <b>empty</b>
      * field ({@code v2|id|INSTANCE||kind|...}). The field count is unchanged, and the slot cannot
      * be confused with a USER/WORKSPACE row because {@code ownerType} is a separate field — the
      * alternative (a sentinel such as {@code "instance"}) would put a value in a column the model

@@ -28,15 +28,12 @@ import java.util.Map;
 
 
 /**
- * PLAN-0470 #25: the auth entry orchestrates identity bootstrap. Since
- * PLAN-0614, register/login/refresh never create a Workspace; they resolve the
- * account's first active workspace and hand its id to
- * {@link AuthService#issueTokens} (null when there is none), so Auth itself no
- * longer depends on Workspace.
+ * The auth entry: identity bootstrap and the token doors.
  *
- * <p>PLAN-0758 (D-787) removes the retired single-user local-mode entry
- * ({@code local-login} / {@code local-password-reset}); {@code bootstrap-status}
- * stays as the onboarding signal and now reports {@code initialized} only.
+ * <p>Register/login/refresh never create a Workspace; they resolve the account's first active
+ * workspace and hand its id to {@link AuthService#issueTokens} (null when there is none), so the
+ * auth layer does not write workspace state. {@code bootstrap-status} is the onboarding signal
+ * and reports {@code initialized} only. Contract: {@code spec/security/authentication.md}.</p>
  */
 @RestController
     @RequestMapping("/api/v1/auth")
@@ -50,7 +47,7 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
     private final TransactionTemplate transactionTemplate;
     private final DataSeeder dataSeeder;
-    /** PLAN-0581 §6: bootstrap env switch for public self-registration (default open). */
+    /** Bootstrap env switch for public self-registration (default open). */
     private final RegistrationPolicy registrationPolicy;
 
     AuthController(AuthService authService, WorkspaceService workspaceService,
@@ -81,9 +78,8 @@ public class AuthController {
     /**
      * Onboarding signal; always 200, never gated, exposes one boolean only.
      *
-     * <p>PLAN-0758: the retired local-mode flag was removed with D-787. {@code initialized}
-     * remains the sole onboarding discriminator (the UI entry resolution reads it), so the
-     * endpoint keeps its shape minus the flag.
+     * <p>{@code initialized} is the sole onboarding discriminator — the UI entry resolution
+     * reads it.
      */
     @GetMapping("/bootstrap-status")
     public ResponseEntity<?> bootstrapStatus() {
@@ -102,12 +98,11 @@ public class AuthController {
         } catch (LoginThrottledException e) {
             return rateLimited(e);
         }
-        // PLAN-0581 §6: the registration policy is evaluated AFTER the 0558 IP
-        // throttle (a closed instance still throttles probes instead of handing out
-        // an unthrottled 403 oracle) and BEFORE any user row exists.
+        // The registration policy is evaluated AFTER the IP throttle (a closed instance still
+        // throttles probes instead of handing out an unthrottled 403 oracle) and BEFORE any user
+        // row exists.
         registrationPolicy.requireOpen();
-        // The password is mandatory on every registration path (PLAN-0758 removed
-        // the local-mode omission that used to generate a server-side password).
+        // The password is mandatory on every registration path.
         if (isBlank(request.getPassword())) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "password is required");
         }
@@ -134,7 +129,7 @@ public class AuthController {
         String ip = clientIpResolver.resolve(httpRequest);
         LoginAttemptService.Lease lease = null;
         try {
-            // PLAN-0565 ruling #7: the identifier (email or username) keys the lockout lease.
+            // The identifier (email or username) keys the lockout lease.
             lease = loginAttemptService.beginLogin(request.getIdentifier(), ip);
             if (!loginAttemptService.tryAcquireBcryptSlot()) {
                 throw new LoginThrottledException(1);
@@ -150,7 +145,7 @@ public class AuthController {
             return rateLimited(e);
         } catch (InvalidCredentialsException e) {
             loginAttemptService.recordCredentialFailure(lease);
-            // Usernames are public handles (ruling #7); only emails get masked.
+            // Usernames are public handles; only emails get masked.
             String identifier = request.getIdentifier();
             logger.warn("Login failed for {}: invalid credentials",
                     identifier != null && identifier.contains("@")
@@ -170,7 +165,7 @@ public class AuthController {
                                      @RequestHeader(value = "X-Workspace-Id", required = false) String workspaceHeader) {
         try {
             User user = authService.verifyRefresh(request.getRefreshToken());
-            // PLAN-0559: the access token is user-level; the optional header only
+            // The access token is user-level; the optional header only
             // backfills the response workspaceId for clients that still read it.
             String workspaceId = workspaceHeader == null || workspaceHeader.isBlank()
                     ? firstWorkspaceId(user.getId().toString())
@@ -197,7 +192,7 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
-    /** PLAN-0558: one 429 shape for account, IP, and concurrency throttles. */
+    /** One 429 shape for account, IP, and concurrency throttles. */
     private static ResponseEntity<Map<String, Object>> rateLimited(LoginThrottledException exception) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.TOO_MANY_REQUESTS,
                 "AUTH_RATE_LIMITED", "Too many login attempts; retry later",
@@ -207,12 +202,12 @@ public class AuthController {
     }
 
     /**
-     * PLAN-0614 (blank start, decision #2): the entry-level response carries the account's first
-     * active workspace, or {@code null} when the account has none yet.
+     * The entry-level response carries the account's first active workspace, or {@code null} when
+     * the account has none yet.
      *
      * <p>Register/login/refresh all go through here, so a fresh account can authenticate
-     * (201/200) while its first screen is empty; the user then creates the first workspace explicitly.
-     * Nothing is created on the auth path any more (that was the BL-171 default workspace).</p>
+     * (201/200) while its first screen is empty; the user then creates the first workspace
+     * explicitly. Nothing is created on the auth path.</p>
      */
     private AuthResponse withFirstWorkspace(User user) {
         return authService.issueTokens(user, firstWorkspaceId(user.getId().toString()));

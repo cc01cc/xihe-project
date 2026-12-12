@@ -16,10 +16,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * WorkspaceLifecycleSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceLifecycleSupport — the update/delete face of {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 public class WorkspaceLifecycleSupport {
     private final WorkspaceService s;
@@ -127,7 +127,7 @@ public class WorkspaceLifecycleSupport {
         // startup (cleanup_orphans).
         String storageRef = workspace.getStorageRef();
         Runnable cleanup = () -> {
-            // PLAN-0344 T1.3：Runtime 在 destroying 窗口内枚举存活 job；
+            // Runtime 在 destroying 窗口内枚举存活 job；
             // 枚举失败（null）→ CP 把该 workspace 全部 running 档案落 orphaned
             // （fail-closed），不留悬空 running。
             Set<String> aliveJobIds = notifyRuntimeDeleteBestEffort(workspaceId, storageRef);
@@ -264,7 +264,7 @@ public class WorkspaceLifecycleSupport {
     }
 
     boolean hasNonTerminalRuns(String workspaceId) {
-        // T7.2 实测修正：ambiguous/partial 也是终态（capture 已落切片），否则一次异常终态会让
+        // ambiguous/partial 也是终态（capture 已落切片），否则一次异常终态会让
         // “声明根”永久 409 ROOT_IN_USE。与 RunCheckpointService 的非终态白名单保持一致。
         String sql = "SELECT COUNT(*) FROM chat_runs WHERE workspace_id = :workspaceId "
                 + "AND status IN ('accepted','queued','running','streaming','awaiting_approval','dispatching','cancelling')";
@@ -283,7 +283,7 @@ public class WorkspaceLifecycleSupport {
         return result instanceof Number n && n.longValue() > 0;
     }
 
-    /** task-2088: a Session explicitly overriding its working root blocks root deletion. */
+    /** A Session explicitly overriding its working root blocks root deletion. */
     boolean hasUnarchivedSessionUsingWorkingRoot(String workspaceId, UUID rootId) {
         String sql = "SELECT COUNT(*) FROM sessions "
                 + "WHERE workspace_id = CAST(:workspaceId AS uuid) "
@@ -296,7 +296,7 @@ public class WorkspaceLifecycleSupport {
         return result instanceof Number n && n.longValue() > 0;
     }
 
-    /** task-2088: a non-terminal Run that froze this root blocks root deletion. */
+    /** A non-terminal Run that froze this root blocks root deletion. */
     boolean hasNonTerminalRunUsingWorkingRoot(String workspaceId, UUID rootId) {
         String sql = "SELECT COUNT(*) FROM chat_runs "
                 + "WHERE workspace_id = CAST(:workspaceId AS uuid) "

@@ -3,10 +3,10 @@ package com.cc01cc.p.xihe.cp.auth;
 import java.util.List;
 
 /**
- * PLAN-0610 W3-2b (decision #22): the capability projection that replaces every legacy
- * {@code role} string on the wire. {@code /api/v1/auth/me}, the login/register user object and the
- * admin user views all carry this shape; the UI derives {@code isAdmin} from
- * {@link #isInstanceAdmin()} instead of comparing against {@code "ADMIN"}.
+ * The capability projection carried on the wire in place of any role string.
+ * {@code /api/v1/auth/me}, the login/register user object and the admin user views all carry
+ * this shape; the UI derives {@code isAdmin} from {@link #isInstanceAdmin()} instead of
+ * comparing against {@code "ADMIN"}.
  *
  * @param isInstanceAdmin   {@code cap:instance:admin} (implies instance administration)
  * @param isInstanceSuper   {@code cap:instance:super} (the built-in SUPER_ADMIN binding)

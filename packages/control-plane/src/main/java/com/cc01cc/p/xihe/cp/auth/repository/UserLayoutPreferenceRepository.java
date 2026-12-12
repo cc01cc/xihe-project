@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1867: one preference row per user and scope, with a CAS guard on edits. */
+/** One preference row per user and scope, with a CAS guard on edits. */
 public interface UserLayoutPreferenceRepository extends JpaRepository<UserLayoutPreference, UUID> {
 
     @Query("SELECT p FROM UserLayoutPreference p "

@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PLAN-0495 M3: operations surface for credential key rotation
+ * Operations surface for credential key rotation
  * ({@code /internal/v1/**} → role INTERNAL_SERVICE, service Bearer). Consumed
  * by the {@code xihe-cli} {@code credential rotate} sub-command; never exposed
  * on the user API plane.

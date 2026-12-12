@@ -34,13 +34,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * MULTIUSER-001: the single writer of human account lifecycle state.
+ * The single writer of human account lifecycle state.
  *
- * <p>Every "disable or soft-delete the account" path must come through this service. Before this
- * seam there were two: {@code UserAdminService} (self → instance owner → last admin) and
- * {@code OrgUnitMemberService.remove} (deactivate the subject without any of those checks). The
- * org-tree door could therefore disable the instance owner or the last administrator, and a
- * soft-deleted account could keep a {@code WS_OWNER} binding. The guards live here once; the
+ * <p>Every "disable or soft-delete the account" path must come through this service: the admin
+ * surface and {@code OrgUnitMemberService.remove} both call it, so the guards (self → instance
+ * owner → last admin, plus the workspace-owner and owned-agent checks) live here once and the
  * surfaces only decide who may call.</p>
  */
 @Service
@@ -91,7 +89,7 @@ public class UserLifecycleService {
     }
 
     /**
-     * A990/PLAN-0581's lifecycle write: disable or soft-delete one human.
+     * The lifecycle write: soft-delete one human.
      *
      * <p>Frozen order: instance lock → target row lock → guards → owned-agent disable → column
      * write → dual-channel revocation → bindings removal (delete only) → durable audit.</p>
@@ -162,7 +160,7 @@ public class UserLifecycleService {
      * The single entry used by {@code OrgUnitMemberService.remove}: same guards, same transaction,
      * same audit event as the org door has always written.
      *
-     * @return true when the subject was already deactivated (legacy row whose membership outlived
+     * @return true when the subject was already deactivated (a row whose membership outlived
      *     the account), false when this call performed the transition
      */
     @Transactional
@@ -254,10 +252,10 @@ public class UserLifecycleService {
     }
 
     /**
-     * 1853: personal Agents are the ones this account created and that are not bound to a
+     * Personal Agents are the ones this account created and that are not bound to a
      * workspace; workspace-scoped and system-preset Agents keep their workspace ownership and are
      * only covered by the owner-transfer guard above. The owner is re-pointed before the disable
-     * because V247's trigger requires an ACTIVE human owner on every agent_principals write.
+     * because a database trigger requires an ACTIVE human owner on every agent_principals write.
      *
      * <p>Every disable goes through {@link AgentLifecycleService#disableForAccountCascade} so the
      * account door cannot bypass the single Agent lifecycle writer: run tokens are revoked,

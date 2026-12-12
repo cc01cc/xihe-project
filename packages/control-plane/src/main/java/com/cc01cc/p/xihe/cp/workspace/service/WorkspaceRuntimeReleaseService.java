@@ -23,14 +23,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0391 (decision #27/#30): orchestrates the user-triggered "release
+ * Orchestrates the user-triggered "release
  * execution resources" command for one Workspace.
  *
  * <p>Order: idempotent replay → active-Job / in-flight gate → durable
  * accepted operation → Runtime dispatch → settle. Authorization is done by the
- * controller entry (PLAN-0470 style); this service never re-checks membership,
- * but the Runtime re-checks active-Job/Destroying under its operation lock
- * (decision #30).</p>
+ * controller entry; this service never re-checks membership,
+ * but the Runtime re-checks active-Job/Destroying under its operation lock.</p>
  */
 @Service
 public class WorkspaceRuntimeReleaseService {
@@ -70,7 +69,7 @@ public class WorkspaceRuntimeReleaseService {
     }
 
     /**
-     * PLAN-0615 (BL-179 B1–B3): the workspace's most recent lifecycle operation, for the environment
+     * The workspace's most recent lifecycle operation, for the environment
      * projection. Lives here because this service owns {@code workspace_lifecycle_operations};
      * controllers must not reach for the repository themselves.
      */
@@ -143,7 +142,7 @@ public class WorkspaceRuntimeReleaseService {
         }
         if (result.problemCode() != null) {
             markTerminalProjectionUnknown(workspaceUuid, "RUNTIME_RELEASE_REJECTED");
-            // PLAN-0345 #11: pass Runtime Problem status/code through unchanged
+            // Pass Runtime Problem status/code through unchanged
             // (409 WORKSPACE_BUSY / WORKSPACE_DESTROYING must not collapse).
             String code = result.problemCode();
             if (isRetryableConflict(code)) {
@@ -243,7 +242,7 @@ public class WorkspaceRuntimeReleaseService {
         });
     }
 
-    /** PLAN-0391: transient Runtime rejections that must not consume the idempotency key. */
+    /** Transient Runtime rejections that must not consume the idempotency key. */
     private static boolean isRetryableConflict(String code) {
         return "WORKSPACE_BUSY".equals(code) || "WORKSPACE_DESTROYING".equals(code);
     }

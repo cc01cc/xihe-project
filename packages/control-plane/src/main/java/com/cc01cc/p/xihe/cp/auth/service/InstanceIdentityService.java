@@ -12,10 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * D-935 / PLAN-0767 M1 / D-2001: the instance identity decision point.
+ * The instance identity decision point.
  *
  * <p>The row is immutable after the first boot, so once {@link #ensureSeeded} has committed the
- * UUID is cached in memory; the eleven former sentinel consumer sites read
+ * UUID is cached in memory; consumer sites read
  * {@link #ownerId()} / {@link #isInstanceOwnerId(String)} instead of a literal sentinel. Seeding is
  * one transaction: env three-state check, idempotent insert, sentinel backfill, residual assertion
  * and the init/backfill audit row either all commit or all roll back.</p>
@@ -63,8 +63,8 @@ public class InstanceIdentityService {
     }
 
     /**
-     * True when {@code candidate} denotes this instance: dashes and case are ignored so a legacy
-     * 32-hex form and a canonical UUID compare equal.
+     * True when {@code candidate} denotes this instance: dashes and case are ignored, so the
+     * 32-hex deployment-id form and a canonical UUID compare equal.
      */
     public boolean isInstanceOwnerId(String candidate) {
         UUID value = cachedInstanceId;
@@ -73,7 +73,7 @@ public class InstanceIdentityService {
 
     /**
      * First-boot seeding, idempotent and run on every start (also the repair path for sentinel rows
-     * left by an older build). The packaged CP takes the canonical UUID from
+     * left by a pre-identity build). The packaged CP takes the canonical UUID from
      * {@code XIHE_INSTANCE_ID}; the method argument is a test-only fallback. Fail-fast in prod on an
      * invalid or conflicting instance id:
      * the fixed log line carries no UUID value, and the thrown exception makes the process exit

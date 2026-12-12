@@ -16,10 +16,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * WorkspaceRootSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceRootSupport — the root-declaration face of {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 class WorkspaceRootSupport {
     private final WorkspaceService s;
@@ -36,9 +36,9 @@ class WorkspaceRootSupport {
                                  String access) {
         Workspace workspace = s.access.requireActiveWorkspace(workspaceId);
         s.access.requireOwnerOrAdmin(workspace, actorId);
-        // PLAN-0641 M2 T3.2 (conservative ruling): declaring a root changes the root set
+        // Declaring a root changes the root set
         // of every later capture, so an in-flight run's rollback target would be
-        // incomplete at declaration time. The B1 two-step confirm lets the user wait.
+        // incomplete at declaration time. The two-step confirm lets the user wait.
         if (s.lifecycle.hasNonTerminalRuns(workspaceId)) {
             throw new CpApiException(
                     org.springframework.http.HttpStatus.CONFLICT,
@@ -48,7 +48,7 @@ class WorkspaceRootSupport {
 
         List<WorkspaceRoot> existing = s.workspaceRootRepository
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId));
-        // task-958 (R50/R54/R55): declaring a second root is allowed only where the
+        // Declaring a second root is allowed only where the
         // runtime file layer can address it; "selectable" must mean "manageable".
         WorkspaceBackendPolicy.requireRootCountSupported(
                 workspace.getExecutionMode(), existing.size() + 1);
@@ -64,7 +64,7 @@ class WorkspaceRootSupport {
         WorkspaceRoot root = validated.get(0);
         requireUsableRootPath(root.getHostPath());
 
-        // PLAN-0639 M1: pre-check against active roots to map DB unique-key violations to 409.
+        // Pre-check against active roots to map DB unique-key violations to 409.
         String canonical = root.getHostPath();
         boolean duplicatePath = existing.stream()
                 .anyMatch(r -> r.getHostPath() != null
@@ -76,7 +76,7 @@ class WorkspaceRootSupport {
                     "An active root already exists at path: " + canonical);
         }
 
-        // PLAN-0639 D39-3 (task-17): POST /roots must honour the same "no partial overlap"
+        // POST /roots must honour the same "no partial overlap"
         // rule as creation. normalizeRoots only sees this one entry, so compare it against the
         // active set here (fully-nested still allowed, partial overlap → 400 INVALID_ROOT_OVERLAP).
         for (WorkspaceRoot existingRoot : existing) {
@@ -92,14 +92,14 @@ class WorkspaceRootSupport {
 
         // Bump execution spec so Runtime picks up the new root.
         s.executionSpecService.createExecutionSpec(workspaceId, "{}", actorId, "root_added");
-        // PLAN-0641 T2.4: the new root must re-project into the discovery face immediately.
+        // The new root must re-project into the discovery face immediately.
         s.nestedReposCache.evict(workspaceId);
-        // PLAN-0641 M2 T3.3: declaration is a durable change (actor, rootId, relative path).
+        // Declaration is a durable change (actor, rootId, relative path).
         s.auditLogger.recordDurableChange(actorId, workspaceId, "workspace_root_declared",
                 "workspace_root", root.getId().toString(),
                 "position=" + root.getPosition()
                         + " path=" + auditRootPath(workspace, root));
-        // PLAN-0641 T7.5 (BL-260)：声明后推全量 roots（覆盖语义，天然幂等）。
+        // 声明后推全量 roots（覆盖语义，天然幂等）。
         List<WorkspaceRoot> allRoots = new java.util.ArrayList<>(existing);
         allRoots.add(root);
         Workspace currentWorkspace = workspace;
@@ -148,13 +148,13 @@ class WorkspaceRootSupport {
         root.setDeletedAt(Instant.now());
         s.workspaceRootRepository.save(root);
         s.executionSpecService.createExecutionSpec(workspaceId, "{}", actorId, "root_deleted");
-        // PLAN-0641 T2.4: undeleted roots must re-enter the discovery face.
+        // The remaining roots must re-enter the discovery face.
         s.nestedReposCache.evict(workspaceId);
-        // PLAN-0641 M2 T3.3: undeclaration is a durable change (actor, rootId, relative path).
+        // Undeclaration is a durable change (actor, rootId, relative path).
         s.auditLogger.recordDurableChange(actorId, workspaceId, "workspace_root_deleted",
                 "workspace_root", rootId,
                 "position=" + root.getPosition() + " path=" + auditRootPath(workspace, root));
-        // PLAN-0641 T7.5 (BL-260)：删除后重推剩余 roots，避免 Runtime 保留已删根。
+        // 删除后重推剩余 roots，避免 Runtime 保留已删根。
         List<WorkspaceRoot> remainingRoots = s.workspaceRootRepository
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId));
         Workspace currentWorkspace = workspace;
@@ -162,7 +162,7 @@ class WorkspaceRootSupport {
     }
 
     /**
-     * task-2088: rebind the Workspace default root. The change is audited and only future Run
+     * Rebind the Workspace default root. The change is audited and only future Run
      * admissions observe it; existing Run snapshots and Session overrides are untouched.
      */
     public WorkspaceRoot setDefaultRoot(String workspaceId, String rootId, String actorId) {
@@ -252,7 +252,7 @@ class WorkspaceRootSupport {
             workspace.setAccess(root.getAccess());
             s.workspaceRepository.save(workspace);
         }
-        // PLAN-0641 T2.4: alias/position changes must not keep stale discovery answers.
+        // Alias/position changes must not keep stale discovery answers.
         s.nestedReposCache.evict(workspaceId);
         return root;
     }

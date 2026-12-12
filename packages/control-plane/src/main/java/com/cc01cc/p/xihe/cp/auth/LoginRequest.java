@@ -6,9 +6,7 @@ import jakarta.validation.constraints.Size;
 public class LoginRequest {
 
     /**
-     * PLAN-0565 ruling #7: dual identifier — an email (contains '@') or a
-     * username. Field renamed from {@code email}; the wire contract changes in
-     * the same release as the CP (no cross-release compatibility burden).
+     * Dual identifier — an email (contains '@') or a username.
      */
     @NotBlank
     @Size(max = 255)

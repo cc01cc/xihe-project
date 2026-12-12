@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0391 (decision #27): `workspace_lifecycle_operations` repository.
+ * `workspace_lifecycle_operations` repository.
  *
  * <p>Read-modify-write of a release operation goes through a
  * {@code ...ForUpdate} probe so an accept/settle race serializes on the row

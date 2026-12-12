@@ -13,9 +13,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0495 T1.1 / PLAN-0497 M0: domain audit store for credential lifecycle
- * and delivery events (the 0497 M3 read-surface source). Rows never carry a
- * value — only type/actor/owner/time (0494 I1, 0495 §方案 5).
+ * Domain audit store for credential lifecycle and delivery events; the source
+ * of the credential events read surface. Rows never carry a value — only
+ * type/actor/owner/time.
  */
 @Entity
 @Table(name = "credential_events")

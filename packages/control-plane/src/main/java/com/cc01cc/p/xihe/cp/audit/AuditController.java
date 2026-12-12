@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0466 T1.2: the user-facing audit read surface.
+ * The user-facing audit read surface.
  *
  * <pre>
  * GET /api/v1/audit/entries?sessionId&amp;workspaceId&amp;principalId&amp;type&amp;status&amp;page&amp;size
@@ -35,16 +35,14 @@ import java.util.UUID;
  * session/workspace/type/status filters; a wrong-owner detail id answers the same
  * 404 as a missing one.</p>
  *
- * <p>task-1238 (B5): the principal views are read-only aggregations of the same owner scope. There
+ * <p>The principal views are read-only aggregations of the same owner scope. There
  * is no role/instance-admin branch anywhere on this surface: the answer is decided by the owner
  * predicate in SQL, and a principal with no attributable activity for the caller is refused with a
  * single indistinguishable 403 (existence included) that is written to the audit sink.</p>
  *
- * <p>task-1261: those two routes no longer sit on bare {@code isAuthenticated()}. They declare the
- * atom they actually enforce ({@code action:read} — the same verb the SQL owner predicate is built
- * on) and gate on it, so the L2 route-coverage gate can see the decision and a caller without the
- * read face is refused before any aggregate query runs. The decision stays an atom, never a role
- * name.</p>
+ * <p>The principal routes declare the atom they enforce ({@code action:read} — the same verb the SQL
+ * owner predicate is built on) and gate on it, so a caller without the read face is refused before
+ * any aggregate query runs. The decision stays an atom, never a role name.</p>
  */
 @RestController
 @RequestMapping("/api/v1/audit/entries")
@@ -172,7 +170,7 @@ public class AuditController {
     }
 
     /**
-     * task-1238: a refused principal probe is an audit event like any other refused action. It uses
+     * A refused principal probe is an audit event like any other refused action. It uses
      * the existing {@link AuditLogger} sink (JSONL + bounded in-memory view) — no new write path, no
      * new table; the detail carries the principal id and the actor, never a row of data.
      */

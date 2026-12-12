@@ -25,15 +25,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0497 M1 (T1.2; contract: 0497 design §方案 1/2, decisions #2/#7/#10, I1-I6):
- * the generic credential lease — issue (tier gate + status gate + expected_revision
+ * The generic credential lease — issue (tier gate + status gate + expected_revision
  * snapshot + hash-only token), redeem (bindings + revision + single-use TTL in one
  * compare-and-set) and one-step delivery (decrypt under the credential AAD).
  *
  * <p>Authorization ({@code credential_use} evaluation) and approval stay on the
- * tool-call boundary (M2); this service is the fail-closed delivery body. Every
+ * tool-call boundary; this service is the fail-closed delivery body. Every
  * mutation writes the credential_events rows (lease_issued / lease_redeemed, actor
- * {@code agent:<principalId>}) plus the AuditLogger stream — never a value.</p>
+ * {@code agent:<principalId>}) plus the AuditLogger stream — never a value.
+ * Contract: {@code spec/security/credential-management.md} §4/§7.</p>
  */
 @Service
 public class CredentialLeaseService {
@@ -73,9 +73,9 @@ public class CredentialLeaseService {
     public record ResolvedVariable(String credentialId, int revision, String secretValue) {}
 
     /**
-     * One-step delivery (M1 final: issue and delivery run inside one handler step,
-     * consistent with the spawn_agent precedent). Returns the plaintext to the tool
-     * result path — M2 filters it out of model history / UI projection / audit.
+     * One-step delivery: issue and delivery run inside one handler step,
+     * consistent with the spawn_agent precedent. Returns the plaintext to the tool
+     * result path, which filters it out of model history / UI projection / audit.
      */
     @Transactional
     public AcquiredCredential acquire(String credentialId, String principalId, String sessionId,
@@ -91,8 +91,8 @@ public class CredentialLeaseService {
 
     /**
      * Issue a lease for an active lease-tier credential: fail-closed tier/status
-     * gates, binding snapshot, expected_revision snapshot (0495) and a hash-only
-     * token (I1/I2). Writes the lease_issued audit event.
+     * gates, binding snapshot, expected_revision snapshot and a hash-only
+     * token. Writes the lease_issued audit event.
      */
     @Transactional
     public IssuedLease issueLease(String credentialId, String principalId, String sessionId,
@@ -192,7 +192,7 @@ public class CredentialLeaseService {
     }
 
     /**
-     * Redeem body for the single-use + TTL + binding + revision constraints (I1):
+     * Redeem body for the single-use + TTL + binding + revision constraints:
      * bindings must match the issuing context, the credential revision must still
      * equal the issued snapshot, and consumption is one compare-and-set update —
      * already-redeemed (409) and expired (410) leases fail closed. Writes the

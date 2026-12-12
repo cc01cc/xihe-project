@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0466 service-Bearer audit read surface replacing the retired operation trace route.
+ * Service-Bearer audit read surface.
  *
  * <pre>
  * GET /internal/v1/audit/entries/{type}/{id}

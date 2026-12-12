@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.auth;
 
 /**
- * PLAN-0558: credential-only failure (unknown account or wrong password).
+ * Credential-only failure (unknown account, wrong password, or an account that cannot log in).
  * Callers may count this for login lockout; workspace/token failures are not
  * credentials and must not be counted.
  */

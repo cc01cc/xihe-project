@@ -60,7 +60,7 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0559: workspace-scoped callers may pass the workspace explicitly.
+     * Workspace-scoped callers may pass the workspace explicitly.
      */
     public void record(String sessionId, String toolName, String action, String detail,
                        String workspaceId) {
@@ -68,7 +68,7 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0559: keep the workspace and actor dimensions on the JSONL
+     * Keep the workspace and actor dimensions on the JSONL
      * tool/policy audit trail. The durable audit_logs rows already carry
      * workspace_id/user_id; this overload covers the file appender without
      * changing the DB schema.
@@ -129,7 +129,7 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0307 T2.25: management-plane config export audit. Records actor,
+     * Management-plane config export audit. Records actor,
      * time (logger timestamp), whether secrets were included and how many
      * connections were carried — never the response body or key material.
      */
@@ -153,9 +153,8 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0495 T2.2 (contract: 0494 I1 + 0495 §方案 5): credential manage
-     * actions (credential_created / _replaced / _deleted / _rotated). Detail
-     * carries id, owner, kind, tier and fingerprint only — the plaintext value
+     * Credential management audit: credential_created / _replaced / _deleted / _rotated.
+     * Detail carries id, owner, kind, tier and fingerprint only — the plaintext value
      * and its suffix never enter any audit sink.
      */
     public void recordCredentialEvent(String actor, String action, String credentialId,
@@ -187,8 +186,7 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0495 M3 (0495 §方案 3): credential rotation batch audit — counts and
-     * results only, never a value or ciphertext.
+     * Credential rotation batch audit — counts and results only, never a value or ciphertext.
      */
     public void recordCredentialRotation(String actor, int migrated, int conflicts, int failures,
             long remaining, String targetVersion) {
@@ -215,7 +213,7 @@ public class AuditLogger {
     }
 
     /**
-     * PLAN-0558: authentication audit. Every counted failure is written to the
+     * Authentication audit. Every counted failure is written to the
      * AUDIT JSONL stream; only lock/unlock transitions are persisted to
      * audit_logs so an unauthenticated attacker cannot fill the DB pool.
      * Callers must pass already-masked email/IP; no credential material is allowed.
@@ -262,7 +260,7 @@ public class AuditLogger {
      * ({@code ;}), a key boundary ({@code =}), a wildcard ({@code %}) or a line break — anywhere, not
      * just when an attacker is involved: {@code restored=0} already contains {@code 0}, and a naive
      * {@code LIKE '%failed%'} filter matched a successful {@code result=rolled_back} row on the real
-     * stack (task-548 / task-575 share this one rule).
+     * stack.
      */
     public static String escapeField(String value) {
         if (value == null || value.isBlank()) {

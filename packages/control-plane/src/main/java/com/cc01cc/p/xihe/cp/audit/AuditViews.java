@@ -6,9 +6,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0466 whitelist projections for the four-domain audit read model.
+ * Whitelist projections for the four-domain audit read model.
  *
- * <p>Field boundary (spec/security/audit.md §3, PLAN-0466 T2.2): no prompt, no
+ * <p>Field boundary (spec/security/audit.md §3): no prompt, no
  * credential, no raw arguments in either tier. The user tier never emits
  * {@code userId} / {@code idempotencyKey} / {@code requestId} / {@code runtimeJobId}
  * / {@code resultRef} / {@code httpStatus}; the internal tier adds exactly those
@@ -55,7 +55,7 @@ public final class AuditViews {
     }
 
     /**
-     * task-2235: the tool_bridge row stores bounded key=value tokens. The wire gets the
+     * The tool_bridge row stores bounded key=value tokens. The wire gets the
      * whitelisted subset only; the raw detail never leaves CP.
      */
     static Map<String, String> parseBridgeDetail(String detail) {
@@ -93,7 +93,7 @@ public final class AuditViews {
     }
 
     // ---------------------------------------------------------------------
-    // task-1238 (B5): principal aggregate projections
+    // Principal aggregate projections
     // ---------------------------------------------------------------------
 
     /**

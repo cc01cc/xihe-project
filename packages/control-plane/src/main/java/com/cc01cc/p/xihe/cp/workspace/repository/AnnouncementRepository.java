@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1651: visibility is evaluated in one SQL predicate so the global search cannot drift from
+ * Visibility is evaluated in one SQL predicate so the global search cannot drift from
  * the single-announcement read. A private row is visible to its author or a mentioned user; a
  * workspace row requires a {@code user} binding on that workspace; an instance row is visible to
  * every authenticated subject. Non-visible rows are indistinguishable from missing rows.

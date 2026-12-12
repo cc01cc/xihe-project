@@ -10,14 +10,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * D-935 / PLAN-0767 M1: the immutable deployment identity singleton ({@code id = 1}).
+ * The immutable deployment identity singleton ({@code id = 1}).
  *
  * <p>This row is the authority for {@code instanceId}; {@code XIHE_DEPLOYMENT_ID} only seeds the
  * first boot and a conflicting value makes the process fail-fast (it never rewrites the row). The
- * table is created by V154 <b>without</b> a row: {@code InstanceIdentityService.ensureSeeded} owns
+ * table is created <b>without</b> a row: {@code InstanceIdentityService.ensureSeeded} owns
  * the single-row insert, the {@code provider_connections} sentinel backfill and the init audit, all
- * in one transaction. The row is never updated after creation (V154 keeps {@code updated_at} only
- * for schema consistency).
+ * in one transaction. The row is never updated after creation (the table keeps {@code updated_at}
+ * only for schema consistency).
  */
 @Entity
 @Table(name = "instance_identity")

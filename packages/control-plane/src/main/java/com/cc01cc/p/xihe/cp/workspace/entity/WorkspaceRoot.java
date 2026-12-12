@@ -9,11 +9,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0639 M1: one root of a multi-root workspace.
+ * One root of a multi-root workspace.
  *
- * <p>task-2088: every declared root is an independent entity. {@code id} is the stable identity;
- * {@code position} is display order only. A historical row may still use the workspace id as its
- * id, but no consumer may derive primary-root semantics from that equality.</p>
+ * <p>Every declared root is an independent entity. {@code id} is the stable identity;
+ * {@code position} is display order only. A row created before the multi-root model may still use
+ * the workspace id as its id, but no consumer may derive primary-root semantics from that
+ * equality.</p>
  */
 @Entity
 @Table(name = "workspace_roots")
@@ -38,7 +39,7 @@ public class WorkspaceRoot {
     @Column(name = "host_path", nullable = false, columnDefinition = "TEXT")
     private String hostPath;
 
-    /** D-1982 (V232): the read/write axis of this declared root. */
+    /** The read/write axis of this declared root. */
     @Column(name = "access", nullable = false, length = 8)
     private String access = ACCESS_WRITE;
 

@@ -4,18 +4,16 @@ import java.util.UUID;
 import java.time.Instant;
 
 /**
- * The identity a per-run credential stands for (task-1231, D-1953).
+ * The identity a per-run credential stands for.
  *
- * <p>Before this existed the only agent-to-CP credential was one instance-wide secret whose
- * request principal was the anonymous string {@code internal-service}: every authenticated
- * request was authorised as "some internal caller" and the acting workspace / session came from
- * the request body. This record is what replaces that: a token now carries the run it was minted
- * for, and the filter can therefore hand the controller a caller that cannot be widened by the
- * body.</p>
+ * <p>A token carries the run it was minted for, so the filter hands the controller a caller that
+ * cannot be widened by the request body: the acting workspace and session come from the signed
+ * context, never from what the caller declares. A single instance-wide secret would make every
+ * request "some internal caller" and force the scope to be read from the body.</p>
  *
  * <p>{@code workspaceId} and {@code agentPrincipalId} are nullable on purpose: they mirror
- * {@code chat_runs}, where a workspaceless session and a principal-less run are both legal
- * (V145 / V92). {@code null} means "the run genuinely has no such context", never "unknown".</p>
+ * {@code chat_runs}, where a workspaceless session and a principal-less run are both legal.
+ * {@code null} means "the run genuinely has no such context", never "unknown".</p>
  */
 public record RunTokenContext(
         UUID tokenId,
@@ -44,8 +42,7 @@ public record RunTokenContext(
      *
      * <p>Absent declarations are covered by definition — a caller that names nothing acts inside
      * the token's scope. A declaration that contradicts the token is not: that is the caller
-     * claiming to be somebody else, which is exactly the hole task-1231 removes (before it, the
-     * MCP face took the acting workspace and session straight from the request).</p>
+     * claiming to be somebody else, which the run context exists to prevent.</p>
      */
     public boolean covers(String declaredWorkspaceId, String declaredSessionId) {
         if (declaredSessionId != null && !declaredSessionId.equals(sessionId.toString())) {

@@ -35,7 +35,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * task-992: product-managed MXC installation (R51/R52 installer body).
+ * Product-managed MXC installation.
  *
  * <p>MXC ships as a green zip — no installer, no registry, no service. Xihe therefore
  * owns a directory in the user profile, pins the version and the archive hash, and
@@ -91,7 +91,7 @@ public class MxcManagedInstallService {
     private final ReentrantLock installLock = new ReentrantLock();
 
     /**
-     * task-997: the class has three constructors (this Spring one plus two package-private
+     * The class has three constructors (this Spring one plus two package-private
      * test seams), so Spring cannot guess the injection point. Without this annotation it
      * falls back to a default constructor that does not exist and every full-context test
      * fails at startup with {@code NoSuchMethodException: ...<init>()}.

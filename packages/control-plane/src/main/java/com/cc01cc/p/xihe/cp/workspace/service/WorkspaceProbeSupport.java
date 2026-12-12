@@ -17,10 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * WorkspaceProbeSupport — split out of {@link WorkspaceService} (task-1266 第 1 波 1b).
+ * WorkspaceProbeSupport — the Runtime-probe/preflight face of {@link WorkspaceService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
+ * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
+ * support class reaches them through {@code s}.</p>
  */
 public class WorkspaceProbeSupport {
     private final WorkspaceService s;
@@ -73,7 +73,7 @@ public class WorkspaceProbeSupport {
             snapshot = probeDirectAttachSnapshotWithRetry(normalizedStorageMode,
                     normalizedHostPath, normalizedExecutionMode);
         } catch (CpApiException e) {
-            // task-1575: a Runtime 4xx is a PATH verdict, not a service outage. Keep its
+            // A Runtime 4xx is a PATH verdict, not a service outage. Keep its
             // 400 INVALID_HOST_PATH (which names the offending hostPath) instead of folding it
             // into 502 RUNTIME_UNAVAILABLE, so the UI never tells the user to restart a healthy
             // Runtime after they picked a directory that does not exist / is not a directory /
@@ -134,7 +134,7 @@ public class WorkspaceProbeSupport {
             com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(headers, s.runtimeInboundToken);
             Map<String, String> body = Map.of(
                     "storageMode", storageMode,
-                    // task-1164: the Runtime's path grammar rejects the canonical drive root `c:`
+                    // The Runtime's path grammar rejects the canonical drive root `c:`
                     // (Rust `is_absolute()` is false there) with 400, which used to surface as
                     // 502 RUNTIME_UNAVAILABLE. Restore the root separator ONLY on this outbound
                     // hop; comparisons and stored values stay on PathKey.lexical.
@@ -169,7 +169,7 @@ public class WorkspaceProbeSupport {
         } catch (CpApiException e) {
             throw e;
         } catch (HttpClientErrorException e) {
-            // task-1575: the Runtime probe rejects a bad hostPath with 4xx (INVALID_REQUEST today);
+            // The Runtime probe rejects a bad hostPath with 4xx (INVALID_REQUEST today);
             // that is a path verdict. Preserve the class as 400 INVALID_HOST_PATH and name the
             // hostPath so the caller can attribute it to the exact root, instead of shipping 502.
             throw probePathRejected(hostPath, executionMode, e);

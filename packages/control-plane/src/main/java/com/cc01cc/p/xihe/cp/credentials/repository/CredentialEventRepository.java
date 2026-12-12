@@ -11,6 +11,6 @@ public interface CredentialEventRepository extends JpaRepository<CredentialEvent
 
     List<CredentialEvent> findByCredentialIdOrderByCreatedAtDesc(String credentialId);
 
-    /** Bounded variant for the read face (PLAN-0497 T3.2 wave review). */
+    /** Bounded variant for the read face. */
     List<CredentialEvent> findByCredentialIdOrderByCreatedAtDesc(String credentialId, Pageable pageable);
 }

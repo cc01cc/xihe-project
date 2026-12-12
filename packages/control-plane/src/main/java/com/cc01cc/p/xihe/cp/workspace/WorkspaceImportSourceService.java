@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * task-980: enumerates the host roots the workspace import wizard may start from.
+ * Enumerates the host roots the workspace import wizard may start from.
  *
  * <p>Only real, readable roots are returned: {@link File#listRoots()} already skips
  * unmounted/nonexistent drive letters, and the readability probe drops roots the CP process

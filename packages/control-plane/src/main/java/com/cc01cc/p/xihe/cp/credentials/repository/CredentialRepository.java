@@ -21,7 +21,7 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
             String ownerType, String ownerId);
 
     /**
-     * D-1009 (task-166): INSTANCE rows have no owner id, so their read path needs an
+     * INSTANCE rows have no owner id, so their read path needs an
      * {@code owner_id IS NULL} predicate. A derived query called with a null argument compiles to
      * {@code owner_id = null} (never true), which is exactly the silent-empty-list trap this method
      * exists to avoid.
@@ -29,14 +29,14 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
     List<Credential> findByOwnerTypeAndOwnerIdIsNullAndDeletedAtIsNullOrderByCreatedAtDesc(
             String ownerType);
 
-    /** PLAN-0495 M3 rotation scan: rows not yet at the current key version. */
+    /** Rotation scan: rows not yet at the current key version. */
     List<Credential> findByKeyVersionNot(String keyVersion, Pageable pageable);
 
-    /** PLAN-0495 M3 retirement check: number of rows still sealed under {@code keyVersion}. */
+    /** Retirement check: number of rows still sealed under {@code keyVersion}. */
     long countByKeyVersionNot(String keyVersion);
 
     /**
-     * PLAN-0576 T3.1: id-cursor scan for the migration job — active rows whose
+     * Id-cursor scan for the migration job — active rows whose
      * key version, AAD version or fingerprint version is not the current target.
      * Ordered by id so the caller can resume after the last id and cross failed
      * rows instead of retrying them at the head of the queue.
@@ -48,7 +48,7 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
             @Param("currentVersion") String currentVersion, Pageable pageable);
 
     /**
-     * PLAN-0576 T3.1/T3.3: remaining migration backlog (active rows not at the
+     * Remaining migration backlog (active rows not at the
      * current key/AAD/fingerprint versions). Internal evidence only — the
      * rotation status wire keeps its key-version-only {@code pendingTotal}.
      */
@@ -57,12 +57,12 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
             + "or c.fingerprintVersion <> 'hmac-sha256-v1')")
     long countPendingMigration(@Param("currentVersion") String currentVersion);
 
-    /** PLAN-0495 M3: per-version distribution for the rotation status report. */
+    /** Per-version distribution for the rotation status report. */
     @Query("select c.keyVersion as keyVersion, count(c) as total from Credential c group by c.keyVersion")
     List<KeyVersionCount> countGroupedByKeyVersion();
 
     /**
-     * PLAN-0495 M3 compare-and-set write-back, extended by PLAN-0576 T3.1: only
+     * Compare-and-set write-back: only
      * rewrites the row when the ciphertext the rotation read is still the stored
      * one and the row is still active (a concurrent replaceSecret/delete must
      * never be overwritten or revived). Writes the migration target versions
@@ -82,11 +82,11 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
             @Param("fingerprintVersion") String fingerprintVersion, @Param("now") Instant now);
 
     /**
-     * PLAN-0495 review round-4 fix: conditional replace — writes only the
+     * Conditional replace — writes only the
      * replace-owned columns (never rotatedAt/deletedAt/business snapshot) and
      * only when the revision the caller read is still current. A concurrent
      * replace, delete or rotation can therefore never be clobbered by a stale
-     * full-row snapshot write. PLAN-0576: the AAD/fingerprint versions are
+     * full-row snapshot write. The AAD/fingerprint versions are
      * written in the same statement so a v2 caller never relies on column
      * defaults. Returns 0 on fence mismatch.
      */
@@ -103,7 +103,7 @@ public interface CredentialRepository extends JpaRepository<Credential, UUID> {
             @Param("fingerprintVersion") String fingerprintVersion, @Param("now") Instant now);
 
     /**
-     * PLAN-0495 review round-4 fix: conditional soft delete — only marks the
+     * Conditional soft delete — only marks the
      * row when it is still active (guards against reviving a delete and
      * against overwriting concurrent rotation/replace writes). Returns 0 when
      * the row is already soft-deleted.

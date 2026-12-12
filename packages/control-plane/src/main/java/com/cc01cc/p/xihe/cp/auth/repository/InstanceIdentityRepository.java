@@ -7,8 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * D-935 / PLAN-0767 M1: the singleton row. There is deliberately no delete/save API: the row is
- * immutable after the first boot (V154 + {@code InstanceIdentityService.ensureSeeded}).
+ * The singleton row. There is deliberately no delete/save API: the row is
+ * immutable after the first boot.
  */
 public interface InstanceIdentityRepository extends JpaRepository<InstanceIdentity, Short> {
 
@@ -25,7 +25,7 @@ public interface InstanceIdentityRepository extends JpaRepository<InstanceIdenti
     int insertIfAbsent(@Param("instanceId") String instanceId);
 
     /**
-     * Backfill for the pre-M1 sentinel rows: INSTANCE connections used to carry
+     * Backfill for the pre-identity sentinel rows: INSTANCE connections used to carry
      * {@code owner_id = 'instance'}; they must point at the deployment identity instead. Idempotent
      * and safe on every boot (only sentinel rows are touched).
      */

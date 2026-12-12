@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1652: workspace decision API.
+ * Workspace decision API.
  *
  * <p>Create is always `proposed`; effective/voided are separate human-only commands. The reverse
  * ref and export faces use the same visibility predicate as the list, so a private decision cannot
