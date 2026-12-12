@@ -66,7 +66,7 @@ runner 的断言消息包含 `case id`、`memory alias` 与 fixture 生成的稳
 
 ## 当前已知差集
 
-- 本轮无已知差集。`update.same-slot-new-value` 已由 V281 的显式槽键写链覆盖：
+- 当前无已知差集。`update.same-slot-new-value` 由显式槽键写链覆盖：
   同槽新值把旧行置 `superseded` 并写 `supersedes_memory_id`，冲突保留双方 active。
 
 后续若出现实现缺口，仍在 `manifest.json` 的 `knownGaps` 与对应 case 的 `gap` 中登记；

@@ -1,10 +1,10 @@
-# 导入历史浏览与 Agent 读取面（契约草稿）
+# 导入历史浏览与 Agent 读取面
 
-> 契约状态：`draft`
+> 契约状态：`proposed`
 > 实现状态：`partial`
-> Owner：CP harness /
-> 契约集成：OpenAPI 与 generated types 归 ``，本文件只交草稿
-> 更新：2026-12-07
+> Owner：CP harness
+> 消费者：历史浏览 UI、Agent 历史检索工具面、CP harness API
+> 更新日期：2026-12-12
 
 本文件定义的最小纵向切片：人类只读浏览与 Agent
 `harness_history_search` / `harness_history_read`。它不改变导入协议
@@ -137,8 +137,8 @@ GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}
 
 ### 2.1 能力原子
 
-两个独立 action atom 已进入 `ToolFaceRegistry`、`PermissionAtomCatalog`
-`PermissionAtomLabels` 与 `V285__task1840_harness_history_atoms.sql`：
+两个独立 action atom 定义在 `ToolFaceRegistry`、`PermissionAtomCatalog`
+与 `PermissionAtomLabels`：
 
 - `action:harness_history.search`
 - `action:harness_history.read`
@@ -175,10 +175,8 @@ UI 功能目录是 `packages/ui/src/features/harness`：
 - `HarnessCompletenessBadges`：`formatVersion`/`adapterVersion`/完整度/未验证。
 
 独立入口语义：该页面不读取 `sessions` / `messages`，也不混入“我的会话”。
-路由记录由 feature 导出为 `harnessHistoryRoute`；本 lane 不修改
-`main.ts` 或 `router/index.ts`。共享 router 的精确注册片段写在
- 卡面 `## 读数`，由 LEAD 单写手合并。
-共享导航与资源 IA 位置仍归后续集成，本卡不新增导航项。
+路由记录由 feature 导出为 `harnessHistoryRoute`；`main.ts` 与 `router/index.ts` 保持应用级注册。
+共享导航与资源 IA 由应用 shell 统一维护。
 
 ## 5. 当前差距
 

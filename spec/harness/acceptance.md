@@ -62,4 +62,4 @@ Testcontainers + Flyway 迁移后的数据库，不得用内存 store 冒充。
   store 只有 `harness_dsh_v4_*`。v5 探测按契约 fail closed，但“新版本域与旧版本域
   并存且旧域只读”需要先有 v5 域，不能由 v4 测试替代。
 - 未显式 search/read 的 Agent 上下文注入无法在 CP 内做端到端断言，因为当前没有
-  自动注入 consumer；本卡只证明搜索面无正文、读取必须显式。
+  自动注入 consumer；本验收只证明搜索面无正文、读取必须显式。

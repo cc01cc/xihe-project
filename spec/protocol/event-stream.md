@@ -48,7 +48,7 @@
 |---|---|---|---|
 | ChatRun/Agent event | Agent | CP | UI、durable ChatRun/context projection |
 | approval event | CP gate 或 Agent relay | CP | UI、Agent decision path |
-| user question event | Agent（内部流 `session_question_asked`） | CP：`user_questions`（V128）是唯一事实源；公开面只有用户通道 hint | CP relay、UI 投影（**不进**会话 SSE） |
+| user question event | Agent（内部流 `session_question_asked`） | CP：`user_questions` 是唯一事实源；公开面只有用户通道 hint | CP relay、UI 投影（**不进**会话 SSE） |
 | user channel hint | CP（`UserChannelPort`） | 无 durable 副本；推送失败只记日志 | UI（refresh hint，重读投影） |
 | derived_state_changed | CP ChatRunTerminalService（child terminal commit 后 best-effort） | Inbox 是 durable source；CP SSE 仅提示 | 父 Session UI → refetch derived-state |
 | Workspace file hint | Runtime watcher | CP Workspace event manager | UI |

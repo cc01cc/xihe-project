@@ -66,7 +66,7 @@ MXC 的两档能力不得混写：
 - 每 workspace 默认同时 8 个 sandbox（`XIHE_TERMINAL_WORKSPACE_LIMIT` 可调）
   达上限显式拒绝或 deferred，不静默排队/串行；能力声明同时报告生效上限。
 - 路径冲突/写冲突检测归 agent/CP 编排层，不归沙箱。
-- CP 在 `terminal_sandboxes`（V233）记录 `terminal_start` / `terminal_close` 观察到的
+- CP 在 `terminal_sandboxes` 记录 `terminal_start` / `terminal_close` 观察到的
   `run`、`sandboxId`、`ephemeralWorkspacePath` 与 `active/released`；
   该表是投影，不是第二套授权源，OS agent user 只作事实记录，不与 XH 成员关联。
 - `scoped` run 的根集由 CP 在 admission 时冻结；Runtime 通过 MCP 请求头
