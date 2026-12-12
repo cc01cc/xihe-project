@@ -24,7 +24,8 @@
  *
  * Only full-line comments and block interiors are inspected. Trailing
  * comments after code are not measured yet; keep the rule in review until a
- * language-aware scanner is justified.
+ * language-aware scanner is justified. Generated files and applied Flyway
+ * migrations are skipped: their comments are not ours to rewrite.
  *
  * The gate is report-only in the registry while the existing backlog burns
  * down. The baseline is shrink-only: new or grown counts fail, decreases are
@@ -316,6 +317,16 @@ function isBinary(buffer: Buffer): boolean {
     return buffer.subarray(0, 8000).includes(0);
 }
 
+function isGeneratedPath(file: string): boolean {
+    return (
+        file.includes("/types/generated/") ||
+        file.includes("/gates/vendored/") ||
+        file.includes("/src/main/resources/db/migration/") ||
+        file.endsWith(".generated.md") ||
+        file.endsWith(".gen.go")
+    );
+}
+
 function trackedFiles(root: string): string[] {
     const result = spawnSync("git", ["-C", root, "ls-files", "-z"], {
         encoding: "buffer",
@@ -351,6 +362,10 @@ export function scanTrackedTree(
     let scannedFiles = 0;
     let skippedFiles = 0;
     for (const file of files) {
+        if (isGeneratedPath(file)) {
+            skippedFiles += 1;
+            continue;
+        }
         const extension = file.slice(file.lastIndexOf(".")).toLowerCase();
         if (!TEXT_EXTENSIONS.has(extension)) {
             skippedFiles += 1;

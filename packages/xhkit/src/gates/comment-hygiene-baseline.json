@@ -2,15 +2,15 @@
   "schema": "comment-hygiene-baseline-v1",
   "generatedAt": "2026-12-12",
   "totals": {
-    "commented-code": 200,
-    "empty": 3152,
-    "ledger": 17469,
-    "private-path": 116,
-    "history": 673,
-    "design-code": 715,
-    "block": 14,
-    "width": 926,
-    "todo": 10
+    "commented-code": 113,
+    "empty": 323,
+    "ledger": 11752,
+    "private-path": 104,
+    "history": 384,
+    "design-code": 322,
+    "todo": 5,
+    "width": 99,
+    "block": 8
   },
-  "digest": "sha256:92d5897716e9aef9ba0b5d2aa0ed162dc068febb20cae8087508939a20d0c3a8"
+  "digest": "sha256:7d31aeae7dc407704d2253a79e3718654a29eb01f890ff397a9d994fa6720062"
 }
