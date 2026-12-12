@@ -135,18 +135,6 @@ dir = "packages/agent"
 run = "node ../../packages/xhkit/src/cp-test-run.mts"
 dir = "packages/control-plane"
 
-[tasks."test:cp:executed"]
-run = "node packages/xhkit/src/cli.mts gate run check:cp-test-executed"
-
-[tasks."test:cp:baseline"]
-run = "node packages/xhkit/src/cli.mts gate run check:cp-baseline"
-
-[tasks."test:budget"]
-run = "node packages/xhkit/src/cli.mts gate run check:test-budget"
-
-[tasks."test:budget:require"]
-run = "node packages/xhkit/src/cli.mts gate run check:test-budget-require"
-
 [tasks."test:cp:migration"]
 run = "node packages/xhkit/src/run-migration-tests.mts"
 
@@ -192,15 +180,6 @@ run = "node packages/xhkit/src/cli.mts gate run check:ci"
 
 [tasks."validate:full"]
 depends = ["validate", "validate:ci", "test:runtime", "test:integration"]
-
-[tasks."check:docs"]
-run = "node packages/xhkit/src/cli.mts gate run check:docs"
-
-[tasks."check:ui-hygiene"]
-run = "node packages/xhkit/src/cli.mts gate run check:ui-hygiene"
-
-[tasks."check:arch-ci"]
-run = "node packages/xhkit/src/cli.mts gate run check:arch-ci"
 
 [tasks."check:openapi"]
 run = "node packages/xhkit/src/cli.mts gate run check:openapi"

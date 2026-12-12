@@ -6,6 +6,8 @@ lang: en
 sidebar_group: "Developer Guide"
 ---
 
+> 2026-12-13 slim refactor: xhkit's e2e lanes were removed; `xhkit e2e ...` commands below are historical — use `mise run test:e2e:host:real` for real-stack acceptance.
+
 # DEV-020: E2E Test Strategy and Screenshot Plan
 
 > Persistent documentation for xihe project E2E test architecture design, Playwright configuration, screenshot strategy, and directory standards.

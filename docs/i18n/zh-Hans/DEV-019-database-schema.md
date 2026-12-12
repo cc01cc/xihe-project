@@ -134,7 +134,7 @@ Workspace 成员身份来自 `grant_preset_bindings` 的 `WS_OWNER`/`WS_EDITOR`/
 注释、格式、重命名与删除都算破坏。Flyway checksum 一旦变化，所有已执行迁移的库都会在启动时拒绝起来。
 
 ```powershell
-node packages/xhkit/src/cli.mts gate run check:migration-immutability
+node packages/xhkit/src/cli.mts gate run check:migrations
 ```
 
 本门默认阻断。逃生口只有成对的 `--allow-published-edit <V> --reason <text>` 与 `--report-only`；命令行与输出双留痕。

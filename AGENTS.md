@@ -37,7 +37,7 @@
 - 门清单唯一源 `packages/xhkit/gates.registry.json`；门数、聚合关系、档位与 report-only 名单用 `xhkit gate list --json` 现查，**不在规则文件里抄写**。
 - `validate` 是 keep-going 聚合器；门段并行、test 串行。
 - `check:openapi` 已集成 Redocly lint（errors-only、基线 0）、模块化源 `spec/protocol/http/src/` bundle 一致性校验与 SSE schema 同步校验。
-- `config-schema` 与 `migration-immutability` 默认阻断；后者只能成对关门。
+- `check:migrations`（迁移编号）与 `check:ports`（端口事实源）默认阻断。
 - 其余阻断门与运维判据见 `DEV-002 §5`。
 - 新增门必须同批接线；只交本体不接线即假绿。
 

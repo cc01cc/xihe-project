@@ -128,7 +128,7 @@ doc_type: standard
 执行入口：
 
 - 组件门：`pnpm exec vitest run <spec>`，cwd `packages/ui`。
-- 真栈基线：`node packages/xhkit/src/e2e-host.mts`。
+- 真栈基线：xhkit e2e 车道在 2026-12-13 精简中移除；真实栈验收改走 `mise run test:e2e:host:real`。
 - 文案泄露门：`node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce`。
 
 ## 11. UI 审阅维度（截图审阅）

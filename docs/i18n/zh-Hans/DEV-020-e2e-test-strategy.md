@@ -10,6 +10,8 @@ updated: 2026-11-30
 doc_type: standard
 ---
 
+> 2026-12-13 slim 重构：xhkit 的 e2e 车道已整体移除；本文的 `xhkit e2e ...` 命令仅作历史记录，真实栈验收改走 `mise run test:e2e:host:real`。
+
 # DEV-020: E2E 测试策略
 
 E2E 证明的是“真实进程、真实浏览器、真实传输”里至少有一条链路能走通。
