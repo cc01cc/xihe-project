@@ -29,14 +29,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0496 M3 (T3.1; contract: 0496 §方案 6): the management-API orchestration layer —
+ * The management-API orchestration layer —
  * list/replace/delete/references/precheck over the credential domain plus the
  * credential_manage authorization gates. Registering a new credential requires the
  * wide {@code credential_manage@credential:*} ceiling; replacing/deleting a concrete
  * credential requires {@code credential_manage@credential:<id>}. Reads are not uniform and
  * must not be made uniform by accident: the list face answers ownership visibility only, while
  * the two per-credential read faces (references, events) require the atom gate <b>and</b> the
- * ownership gate (DSD-1519 ①, task-142) — see {@link CredentialOwnerGate}.
+ * ownership gate — see {@link CredentialOwnerGate}.
  * Responses never carry ciphertext or suffixes.
  */
 @Service
@@ -44,7 +44,7 @@ public class CredentialAdminService {
 
     private static final Logger log = LoggerFactory.getLogger(CredentialAdminService.class);
 
-    /** PLAN-0497 T3.2 read face bound (wave review): newest-first, max 500 per request. */
+    /** Read-face bound: newest-first, at most 500 events per request. */
     static final int MAX_EVENT_LIMIT = 500;
 
     private final CredentialService credentialService;
@@ -56,7 +56,7 @@ public class CredentialAdminService {
     private final CredentialEventRepository credentialEventRepository;
     private final ProviderConnectionRepository providerConnectionRepository;
 
-    /** DSD-1519 ① (task-142): owner visibility shared by every credential read face. */
+    /** Owner visibility shared by every credential read face. */
     private final CredentialOwnerGate ownerGate;
 
     public CredentialAdminService(CredentialService credentialService,
@@ -148,7 +148,7 @@ public class CredentialAdminService {
     }
 
     /**
-     * Management-API references view (DSD-1519 ①, task-142): both gates. The ownership gate answers
+     * Management-API references view: both gates. The ownership gate answers
      * first, so a caller that may not even see the row learns nothing about who holds atoms on it;
      * the management atom is then required on top.
      */
@@ -160,9 +160,8 @@ public class CredentialAdminService {
     }
 
     /**
-     * PLAN-0497 T3.2 (0497 design §方案 6, decision #9): the credentials audit
-     * trail read surface consumed by 0498 — owner-visible events, newest first,
-     * never a value or suffix.
+     * The credentials audit-trail read surface: owner-visible events, newest first, never a value or
+     * suffix.
      */
     @Transactional(readOnly = true)
     public List<CredentialEventView> eventsForActor(String actorUserId, UUID credentialId, int limit) {
@@ -292,12 +291,12 @@ public class CredentialAdminService {
         }
     }
 
-    /** DSD-1519 ①: the ownership gate lives in one place, {@link CredentialOwnerGate}. */
+    /** The ownership gate lives in one place, {@link CredentialOwnerGate}. */
     private void requireOwnerVisible(UUID actorId, String ownerType, String ownerId) {
         ownerGate.requireVisible(actorId, ownerType, ownerId);
     }
 
-    /** DSD-1519 ①: both gates, ownership first — shared by the two per-credential read faces. */
+    /** Both gates, ownership first — shared by the two per-credential read faces. */
     private void requireManageAndOwnerVisible(UUID actorId, Credential credential) {
         ownerGate.requireVisible(actorId, credential);
         requireManageConcrete(actorId, credential.getId());
@@ -345,7 +344,7 @@ public class CredentialAdminService {
     }
 
     /**
-     * D-1009 (task-166): INSTANCE has no owner id — the stored row carries NULL. A supplied id is
+     * INSTANCE has no owner id — the stored row carries NULL. A supplied id is
      * rejected rather than ignored: silently dropping it would let a caller believe the row is
      * scoped to a subject it does not have.
      */

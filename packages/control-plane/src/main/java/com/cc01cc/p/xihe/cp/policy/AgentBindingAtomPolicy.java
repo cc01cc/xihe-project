@@ -20,7 +20,7 @@ import java.util.UUID;
  * The gates that decide whether a <b>set of role atoms</b> may be written, evaluated from the
  * catalog rather than from a hand-maintained list.
  *
- * <p>PLAN-0673 M1 (privilege escalation): two write paths must agree on the same rules —</p>
+ * <p>Privilege escalation is why two write paths must agree on the same rules:</p>
  *
  * <ol>
  *   <li><b>role definition update</b> ({@code GrantPresetAdminService}) — a shared role bound in several
@@ -33,8 +33,6 @@ import java.util.UUID;
  * definition that an agent may never carry is rejected even for a caller holding
  * {@code GRANT_ANY_ATOM} (that bypass only skips the subset judgement, see
  * {@link GrantabilityGuard#assertGrantable}).</p>
- *
- * @author PLAN-0673 M1
  */
 @Component
 public class AgentBindingAtomPolicy {

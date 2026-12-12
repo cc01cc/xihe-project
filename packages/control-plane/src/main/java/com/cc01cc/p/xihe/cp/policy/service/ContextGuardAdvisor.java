@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * task-1912: context assembly advice. Never compresses or rewrites a run.
+ * Context assembly advice. Never compresses or rewrites a run.
  *
  * <p>The fact is the run's context surface after assembly: budget use, compression flag and the
  * source list. Budget pressure produces {@code compress}; a compressed surface inside its window

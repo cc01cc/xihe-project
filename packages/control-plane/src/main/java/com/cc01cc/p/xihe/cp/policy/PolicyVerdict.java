@@ -3,14 +3,14 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.List;
 
 /**
- * Approval decision produced by {@link PolicyEngine} (PLAN-0407 T2.8: the ask list decides, not
+ * Approval decision produced by {@link PolicyEngine} (the ask list decides, not
  * rule layers). Carries the source layer and reason so audits and the UI can answer "why was
- * this allowed / asked" (PLAN-0328 spec §4.2 step 7); {@code matchedRule} stays null since rule
+ * this allowed / asked"; {@code matchedRule} stays null since rule
  * adjudication retired.
  *
  * @param allowedBy non-null when the outcome came from an `auto` mode rather than the ask list
  *                  (audit field `allowed_by`), e.g. {@code auto@SESSION}.
- * @param resources task-859: the request's concrete resource axis, so an ASK is bound to
+ * @param resources the request's concrete resource axis, so an ASK is bound to
  *                  {@code (action, resource)} rather than the action class alone. Empty for an
  *                  ALLOW/DENY verdict produced outside the ask path.
  */
@@ -33,7 +33,7 @@ public record PolicyVerdict(
     }
 
     /**
-     * task-859: an APPROVAL verdict must carry the request's resource axis — the approval authority
+     * An APPROVAL verdict must carry the request's resource axis — the approval authority
      * is {@code (action:approve, that resource)}, so a verdict that only names the action class
      * cannot express the decision it is asking for.
      */

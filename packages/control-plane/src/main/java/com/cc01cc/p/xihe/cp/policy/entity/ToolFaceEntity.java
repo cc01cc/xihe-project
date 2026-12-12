@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Persisted tool face: tool → actionClass + shape (PLAN-0328 M1, decision #38 / spec §8).
+ * Persisted tool face: tool → actionClass + shape.
  *
  * <p>{@code scope} ∈ instance | workspace；{@code shape} ∈ structured | interpreter | opaque。
  * 用户/管理员显式指派后，第三方 MCP 工具才从 {@code unclassified} 变为可被规则表达。</p>

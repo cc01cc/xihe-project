@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0630 M1: shape validation for the agent subject's delegation budget document stored in
- * {@code agent_principals.delegation_policy} (V100; NULL = code defaults).
+ * Shape validation for the agent subject's delegation budget document stored in
+ * {@code agent_principals.delegation_policy}. NULL means "use the code defaults".
  *
- * <p>Frozen shape (PLAN-0630 README ruling #2 — {@code limits = {maxCount, maxDepth}}):</p>
+ * <p>Frozen shape — {@code limits = {maxCount, maxDepth}}:</p>
  * <pre>{@code
  * { "maxCount": 8, "maxDepth": 3 }
  * }</pre>
@@ -24,7 +24,7 @@ import java.util.Set;
  *       (a tree must be allowed at least one hop or the key is nonsense). For {@code maxCount}
  *       the floor is 0: <b>{@code 0} means "delegation disabled"</b> — the budget gate refuses
  *       every {@code spawn_agent} under this principal with reason {@code delegation_disabled}
- *       (PLAN-0648, user ruling A1). {@code 0} is <b>not</b> "unlimited", unlike the
+ *       {@code 0} is <b>not</b> "unlimited", unlike the
  *       {@code runMaxTurns} family;</li>
  *   <li>unknown keys are rejected ({@code additionalProperties:false}) so a typo cannot silently
  *       become a no-op setting;</li>
@@ -143,9 +143,9 @@ public final class DelegationPolicyValidator {
 
     private static int readInt(JsonNode policy, String key, int fallback) {
         JsonNode value = policy == null ? null : policy.get(key);
-        // parse() above has already applied the hard rail (and refused above-rail values on BOTH exits):
-        // the write face answers 400, the read gate answers 409. V100 ships with no backfill, so an
-        // above-rail document can never legitimately exist - refusing beats a silent clamp.
+        // parse() above has already applied the hard rail (and refused above-rail values on BOTH
+        // exits): the write face answers 400, the read gate answers 409. No writer can store an
+        // above-rail value, so refusing beats a silent clamp.
         return value == null || value.isNull() ? fallback : value.asInt();
     }
 

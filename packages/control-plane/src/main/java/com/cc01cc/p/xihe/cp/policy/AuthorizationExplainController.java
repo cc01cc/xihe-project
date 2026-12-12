@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * DSD-1497 mechanism 1 (task-125): the read-only "why was this allowed / denied?" endpoint.
+ * The read-only "why was this allowed / denied?" endpoint.
  *
  * <p>{@code POST /api/v1/authorization/explain} answers one question about <b>the caller themselves</b>:
  * given an action class and a resource, would my grants authorize it, and if not, at which level and
@@ -31,9 +31,10 @@ import java.util.UUID;
  * <p><b>It is not a second decision engine.</b> The verdict comes from
  * {@link RequesterAuthority#explainForUser} which is also what
  * {@link RequesterAuthority#allowsForUser} returns its boolean from, and both run the same
- * {@link GrantIntersectionEvaluator} kernel that authorizes real calls (DSD-1497: one path, one
- * copy of the judgement). Nothing here writes, caches or persists (§6.3 of the task-110 design: no
- * evaluation-side cache), and the response body is not copied into the audit record.</p>
+ * {@link GrantIntersectionEvaluator} kernel that authorizes real calls (one path, one
+ * copy of the judgement). Nothing here writes, caches or persists: evaluation keeps no side
+ * cache, so a refusal cannot be explained differently from the original decision, and the response
+ * body is not copied into the audit record.</p>
  */
 @RestController
 @RequestMapping("/api/v1/authorization")
@@ -111,7 +112,7 @@ public class AuthorizationExplainController {
             row.put("resource", match.resource());
             row.put("grantId", match.grantId());
             row.put("grantSource", match.grantSource());
-            // task-933 / R39: an `assigned` row cites the read-only template its atom was
+            // An `assigned` row cites the read-only template its atom was
             // imported from — provenance for display and compare/realign ONLY. The preset did
             // not authorize this atom (the row does); a preset content change never moves this
             // field (the row keeps the origin id), so the explanation cannot claim otherwise.

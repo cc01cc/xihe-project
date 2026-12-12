@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One authorization request. See PLAN-0328 spec/approval.md §2.
+ * One authorization request. See {@code spec/approval.md} for the approval model.
  *
  * <p>{@code actionClasses} carries every domain the call touches (e.g. a move touches delete and
  * write); multi-domain verdicts combine as "any DENY wins, else any ASK, else ALLOW"
@@ -18,7 +18,7 @@ public record PolicyRequest(
         String userId,
         String workspaceId,
         String sessionId,
-        // task-1591: the principal that actually answers this Run. Null for user-only paths; a
+        // The principal that actually answers this Run. Null for user-only paths; a
         // tool call must carry it so authorization follows the responder, never the default TO.
         String responderPrincipalId,
         String responderParticipantId) {
@@ -29,12 +29,12 @@ public record PolicyRequest(
                 ? List.of(PolicyLayer.UNCLASSIFIED_ACTION)
                 : actionClasses);
         resources = List.copyOf(resources == null ? List.of("*") : resources);
-        // PLAN-0496 #4 (I2): credential evaluation requests must carry a concrete
+        // Credential evaluation requests must carry a concrete
         // credential:<uuid> resource; `credential:*` and bare `*` fail fast (fail-closed).
         if (actionClasses.stream().anyMatch(ToolFaceRegistry::isCredentialActionClass)) {
             for (String resource : resources) {
                 if (!ToolFaceRegistry.isConcreteCredentialResource(resource)) {
-                    // task-870: an MCP gateway call adds `mcp:<serverId>` to the same list as the
+                    // An MCP gateway call adds `mcp:<serverId>` to the same list as the
                     // concrete credential. Other registered namespaces are identities, not a
                     // credential wildcard, so they do not weaken the concrete-uuid rule.
                     String namespace = ResourceNamespaces.namespaceOf(resource);

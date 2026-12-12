@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * PLAN-0622 M1.5: the limits configured for one resource. Every field is nullable and
+ * The limits configured for one resource. Every field is nullable and
  * {@code null} means "not configured" — the governor then never refuses on that dimension
  * (backwards compatible: an unconfigured connection behaves exactly as before).
  *

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * PLAN-0651 D51-37 / task-2200: bilingual descriptions for the permission-atom vocabulary.
+ * Bilingual descriptions for the permission-atom vocabulary.
  *
  * <p>The label table names an atom; this table explains what granting it means. Both strings are
  * resolved server-side from the explicit request locale, so the UI never grows a second atom

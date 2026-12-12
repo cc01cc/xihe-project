@@ -5,7 +5,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 /**
- * task-505 (D-1320/D-1357): the single path-normalisation implementation, with the
+ * The single path-normalisation implementation, with the
  * <b>lexical</b> and <b>real</b> levels kept strictly apart.
  *
  * <p>Two sites disagreed before this class: the workspace-root containment check folded case and
@@ -36,7 +36,7 @@ public final class PathKey {
     /** LEXICAL normalisation (config-time): dotted separators to {@code /}, no trailing slash,
      *  lowercase; {@code null} when the value is null, dot-segmented, UNC/extended or invalid.
      *
-     *  <p><b>D-1556 seam — {@code scheme:value} is not a path.</b> Authorization resources are not all
+     *  <p><b>{@code scheme:value} is not a path.</b> Authorization resources are not all
      *  filesystem paths: {@code credential:<id>}, {@code skill:<id>}, {@code workspace:<id>},
      *  {@code session:<id>} are resource identities. Routing them through {@link Path#of} failed them
      *  <b>ON WINDOWS ONLY</b> ({@code InvalidPathException: Illegal char <:>}) ⇒ {@code null} ⇒ the
@@ -47,9 +47,9 @@ public final class PathKey {
      *  segments, UNC and extended-length prefixes stay rejected, and a real path (incl. a Windows
      *  drive-letter path) still goes through {@link Path#normalize()}.
      *
-     *  <p>Lesson carried by D-1556: <b>a change to the normaliser must run a cross-atom-family shape
-     *  matrix</b> (path / {@code scheme:} / glob / wildcard). The change that broke this
-     *  ({@code 32d704526}) ran only the path cases and looked green.</p> */
+     *  <p><b>A change to the normaliser must run a cross-atom-family shape matrix</b> (path /
+     *  {@code scheme:} / glob / wildcard). Running only the path cases looks green and still breaks
+     *  the other families.</p> */
     public static String lexical(String raw) {
         if (raw == null) {
             return null;
@@ -85,7 +85,7 @@ public final class PathKey {
     }
 
     /**
-     * task-1164: OUTBOUND adapter for a host path handed to the Runtime. Never use it as a
+     * OUTBOUND adapter for a host path handed to the Runtime. Never use it as a
      * comparison key — comparisons stay on {@link #lexical}.
      *
      * <p>{@link #lexical(String)} deliberately produces a canonical form that never ends in a
@@ -103,7 +103,7 @@ public final class PathKey {
      * {@code /}, {@code c:/ws}, {@code ws/a} and a {@code null} from a fail-closed input — is
      * returned unchanged.</p>
      *
-     * <p>Known trade-off, recorded in the task-1164 evidence: after lexical normalisation the root
+     * <p>Known trade-off: after lexical normalisation the root
      * {@code C:\} and the drive-relative {@code C:} are the same canonical value {@code c:}, so both
      * leave as the drive root {@code c:/}.</p>
      */
@@ -133,7 +133,7 @@ public final class PathKey {
     }
 
     /**
-     * D-1556: is this value a {@code scheme:value} resource identity rather than an OS path?
+     * Is this value a {@code scheme:value} resource identity rather than an OS path?
      *
      * <p>A drive-letter path ({@code C:\ws}, {@code C:/ws}) has the colon at index 1 after a letter
      * and stays a path; anything whose first colon comes before any separator is a scheme

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * PLAN-0585: the administrator-only principal-grant surface.
+ * The administrator-only principal-grant surface.
  *
  * <pre>
  * GET   /api/v1/principal-grants/{username}  readable CREATE_ACCOUNT / MANAGE_WORKSPACE_AGENTS atoms

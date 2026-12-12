@@ -10,12 +10,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 /**
- * Session-scoped policy state: the in-session rule set (PLAN-0328 spec §4.1 L4 / §7 模式) and the
- * T1.7 exact-invocation reuse grants.
+ * Session-scoped policy state: the in-session rule set and the
+ * exact-invocation reuse grants.
  *
- * <p>The session <em>mode</em> is not here: since PLAN-0337 it is persisted on the session row and
- * owned by {@link SessionApprovalMode}, so a CP restart no longer drops it (supersedes the earlier
- * memory-only decision #28/#29 for mode only — rules and grants stay memory-only).</p>
+ * <p>The session <em>mode</em> is not here: it is persisted on the session row and
+ * owned by {@link SessionApprovalMode}, so a CP restart does not drop it. Rules and grants stay
+ * memory-only.</p>
  *
  * <p>Remaining invariants:</p>
  * <ul>
@@ -42,7 +42,7 @@ public class SessionPolicyState {
     /** Opportunistic sweep cadence: every Nth lookup expired entries are dropped. */
     private static final long SWEEP_INTERVAL = 64;
 
-    /** One exact-invocation session grant (T1.7): tool + canonical arguments hash, plus the
+    /** One exact-invocation session grant: tool + canonical arguments hash, plus the
      * decision-time mode/revision/generation that must still hold when it is reused. */
     public record Grant(String argumentsHash, String tool, String modeAtGrant, long policyRevision,
                         int sandboxGeneration, Instant grantedAt) {}
@@ -92,7 +92,7 @@ public class SessionPolicyState {
         });
     }
 
-    /** Records one exact-invocation reuse grant for the session tier (T1.7). */
+    /** Records one exact-invocation reuse grant for the session tier. */
     public void addGrant(String sessionId, Grant grant) {
         if (sessionId == null || sessionId.isBlank() || grant == null
                 || grant.argumentsHash() == null || grant.argumentsHash().isBlank()

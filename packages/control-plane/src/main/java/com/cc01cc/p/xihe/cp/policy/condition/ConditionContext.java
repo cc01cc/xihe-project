@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.policy.condition;
 import java.util.Map;
 
 /**
- * task-863: the context fields a condition may read (spec/security/authorization.md §2.4).
+ * The context fields a condition may read.
  *
  * <p>Context is <b>not</b> a matching axis: it never widens or narrows which
  * {@code (actionClass, resource)} pairs a grant covers. It is only the data source the baseline

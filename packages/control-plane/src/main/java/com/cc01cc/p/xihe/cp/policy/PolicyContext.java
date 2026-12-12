@@ -5,8 +5,8 @@ import java.util.Map;
 
 /**
  * Per-request policy context: the approval-policy ask list plus tool faces declared outside the
- * code built-ins (PLAN-0328 M1 decision #38; PLAN-0407 T2.8 removed the persisted rule layers —
- * adjudication retired, design #18/#21).
+ * code built-ins. Policy rules are not part of it — they store approval decisions, not
+ * adjudication inputs.
  *
  * <p><b>askActionClasses</b> (design #19): the approval-policy "ask list" that drives the approval
  * trigger. {@code null} means "not configured" and resolves to
@@ -27,15 +27,14 @@ public record PolicyContext(Map<String, ToolFaceRegistry.Face> extraFaces,
                             PolicyLayer askLayer) {
 
     /**
-     * Approval-policy ask-list default (PLAN-0407 T2.8 ①, evidence
-     * `policy-rules-retired-export.md` §6.2): preserves the pre-retirement ask set — the builtin
-     * ask tool faces plus the in-vocabulary domains that previously fell through to the
-     * "no rule → ask" default — and adds `delete` (HardGuard companion, T0.5 §2).
+     * Approval-policy ask-list default. It preserves the builtin ask set — the builtin ask tool
+     * faces plus the in-vocabulary domains that would otherwise fall through to the "no rule → ask"
+     * default — and adds `delete` (the hard guard's companion).
      * A missing/unreadable config falls back here, never to an empty list.
      */
     public static final List<String> DEFAULT_ASK_ACTION_CLASSES = List.of(
             "write", "exec", "delete",
-            // task-1736: web_fetch is outbound I/O, not a local read. The default
+            // web_fetch is outbound I/O, not a local read. The default
             // ask list must therefore include network instead of auto-allowing it.
             ToolFaceRegistry.ACTION_NETWORK,
             "CREATE_ACCOUNT", "CREATE_TEMPLATE", "MANAGE_WORKSPACE_AGENTS", "SPAWN_AGENT");

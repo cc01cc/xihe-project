@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * task-1857: pure descriptor/three-layer resolution.
+ * Pure descriptor/three-layer resolution.
  *
  * <p>No Spring, repository, policy authorization or MCP dependency lives here. The service
  * supplies the stored rows and validates the caller's scope; this model answers only:</p>
@@ -341,12 +341,12 @@ public final class ToolDescriptorModel {
         return node.toString();
     }
 
-    /** Public for the service; the parsers stay in this one model. */
+    /** Public for the service — the parsers stay in this one model. */
     public static Map<String, Object> values(JsonNode node) {
         return node == null || node.isNull() ? Map.of() : objectMap(node);
     }
 
-    /** Public for the service; the parsers stay in this one model. */
+    /** Public for the service — the parsers stay in this one model. */
     public static Map<String, Bound> bounds(JsonNode node) {
         return node == null || node.isNull() ? Map.of() : boundsFrom(node);
     }

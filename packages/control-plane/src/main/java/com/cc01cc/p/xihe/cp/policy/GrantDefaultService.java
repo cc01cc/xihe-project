@@ -36,25 +36,20 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * PLAN-0610 T1.5: replaces the hard-coded default permission sets with role materialization.
- *
- * <p>Before this wave the class owned two literal action lists ({@code USER_ACTIONS} /
- * {@code ADMIN_ACTIONS}) and wrote one {@code source='default'} row. Now:</p>
+ * Materializes the default permission sets from role bindings instead of hard-coded action lists.
  *
  * <ul>
  *   <li>{@link #ensureUserDefault(User)} binds a freshly created account to the {@code USER}
  *       instance tier and lets {@link PresetGrantMaterializer} write the atom rows; an existing tier
- *       binding is never rewritten here — since PLAN-0610 W4a a tier change is a binding write
+ *       binding is never rewritten here — a tier change is a binding write
  *       ({@code PUT /api/v1/bindings}) or an ownership transfer, never a column update;</li>
- *   <li>{@link #ensureAgentSessionDefault(Session)} keeps its frozen-snapshot semantics
- *       (PLAN-0580 #13: a Session's permission snapshot does not follow later role changes) and
- *       uses {@code source='agent_default'} — the materializer never touches that source
- *       (round-2 P1-1).</li>
+ *   <li>{@link #ensureAgentSessionDefault(Session)} keeps its frozen-snapshot semantics (a Session's
+ *       permission snapshot does not follow later role changes) and uses
+ *       {@code source='agent_default'} — the materializer never touches that source.</li>
  * </ul>
  *
- * <p>PLAN-0610 W4a removed the last {@code users.role} bridge: the column is not mapped any more,
- * so the instance tier is read from {@code grant_preset_bindings} only (V88 backfilled it, V89 drops the
- * column).</p>
+ * <p>The instance tier is read from {@code grant_preset_bindings} only: {@code users.role} is not
+ * mapped and is not consulted anywhere.</p>
  */
 @Service
 public class GrantDefaultService {
@@ -65,7 +60,7 @@ public class GrantDefaultService {
     public static final String SOURCE_AGENT_DEFAULT = "agent_default";
 
     /**
-     * D-1912: the audit action for the first account's bootstrap administrator grant. It is
+     * The audit action for the first account's bootstrap administrator grant. It is
      * separate from {@code authorization_super_admin_binding_seeded} on purpose: the latter is
      * the restart/seed-admin repair path, while this row says "the first registration created the
      * instance administrator".
@@ -126,11 +121,10 @@ public class GrantDefaultService {
     /**
      * Ensures a persisted account has exactly one instance tier binding, defaulting to {@code USER}.
      *
-     * <p>PLAN-0610 W4a: the {@code users.role} bridge is gone, so this method <b>never moves</b> an
-     * existing tier — the binding is the truth (V88 backfilled it; W3-2a made it writable). It only
-     * fills the gap left by an account created before the binding existed, and collapses duplicate
-     * tiers left by earlier runs. Elevation/demotion stays a binding write or an ownership transfer,
-     * both of which own their audit/epoch semantics (W3-2a, I4/#29).</p>
+     * <p>This method <b>never moves</b> an existing tier — the binding is the truth. It fills the gap
+     * left by an account that has no tier binding at all, and collapses duplicate tiers into one.
+     * Elevation and demotion stay a binding write or an ownership transfer, both of which own their
+     * audit and epoch semantics.</p>
      */
     @Transactional
     public void ensureInstanceTierBinding(User user) {
@@ -156,15 +150,15 @@ public class GrantDefaultService {
     }
 
     /**
-     * PLAN-0610 T1.9 / invariant I1: seed the instance-level {@code SUPER_ADMIN} binding so a fresh
-     * database starts with a super administrator instead of a plain ADMIN.
+     * Seed the instance-level {@code SUPER_ADMIN} binding so a fresh database starts with a super
+     * administrator instead of a plain ADMIN.
      *
      * <p>Idempotent: an existing SUPER_ADMIN binding is left untouched. Otherwise the lower tier
      * binding (ADMIN/USER) is replaced, so a subject never accumulates two instance tiers. The
-     * materialization in the same transaction keeps «绑定并集 == 物化行集» (T1.10) true.</p>
+     * materialization in the same transaction keeps «绑定并集 == 物化行集» true.</p>
      *
-     * <p><b>PLAN-0610 W1c (round-3 P1-3) — no privilege resurrection.</b> Seeding is a
-     * <em>bootstrap</em> action, so it now runs only when all of the following hold:</p>
+     * <p><b>No privilege resurrection.</b> Seeding is a <em>bootstrap</em> action, so it runs only
+     * when all of the following hold:</p>
      *
      * <ol>
      *   <li>the target account is usable ({@code ACTIVE}, not soft-deleted) — a DISABLED or deleted
@@ -174,15 +168,14 @@ public class GrantDefaultService {
      *       second super administrator is never minted by a restart (this also stops the old
      *       "downgraded admin is re-promoted on every boot" behaviour when another holder exists);</li>
      *   <li>the target still is (or the pointer is empty so it is about to become) the instance
-     *       owner — the pre-V88 bridge keeps «owner MUST hold SUPER_ADMIN» (I5) and stops seeding a
-     *       second account after ownership moved elsewhere.</li>
+     *       owner — «owner MUST hold SUPER_ADMIN» is the invariant, and ownership moving elsewhere
+     *       stops the seeding.</li>
      * </ol>
      *
      * <p>Residual case, deliberate: if the only usable super administrator is moved to a lower tier,
-     * the next bootstrap re-seeds it. That is I1 repair, not escalation — the write path that may
-     * produce such a state must refuse it ({@code 409 LAST_SUPER_ADMIN}, W3); a downgrade that
-     * reached the database therefore came from a bypass, and restoring the invariant is the safer
-     * end state.</p>
+     * the next bootstrap re-seeds it. That is invariant repair, not escalation — the write path that
+     * could produce such a state refuses it ({@code 409 LAST_SUPER_ADMIN}), so a downgrade that
+     * reached the database came from a bypass and restoring the invariant is the safer end state.</p>
      */
     @Transactional
     public void ensureInstanceSuperAdmin(User user) {
@@ -191,7 +184,7 @@ public class GrantDefaultService {
     }
 
     /**
-     * D-1912: the first account created by {@code POST /api/v1/auth/register} on a fresh instance
+     * The first account created by {@code POST /api/v1/auth/register} on a fresh instance
      * becomes the instance administrator. The grant core is the same one the seed-admin path uses
      * ({@link #ensureInstanceSuperAdmin(User, String, String)}), so the two paths cannot drift into
      * different capability sets; only the audit action/detail differ.
@@ -264,13 +257,12 @@ public class GrantDefaultService {
     }
 
     /**
-     * T4.3: true when the subject holds an instance-scope {@code ADMIN} or {@code SUPER_ADMIN}
-     * binding.
+     * True when the subject holds an instance-scope {@code ADMIN} or {@code SUPER_ADMIN} binding.
      *
-     * <p>This is the capability judgement that replaces the legacy {@code users.role == ADMIN}
-     * read in {@code InstanceOwnershipService#transfer} (design §3.6, W3 "users.role 读点清零").
+     * <p>This is the capability judgement {@code InstanceOwnershipService#transfer} uses instead of
+     * reading a role column.
      * It reads the <b>binding rows</b> instead of {@link AuthzContext} on purpose: capability atoms
-     * are never materialized into {@code grants} (decision #23), so a binding is the only authority
+     * are never materialized into {@code grants}, so a binding is the only authority
      * fact, and this path must not depend on a cache that another transaction may have filled
      * before the current (uncommitted) state.</p>
      */
@@ -291,9 +283,8 @@ public class GrantDefaultService {
     }
 
     /**
-     * T4.3 (I5): move the instance {@code SUPER_ADMIN} binding from the outgoing owner to the
-     * incoming one and leave the outgoing owner on the {@code ADMIN} tier, in the caller's
-     * transaction (design §3.6, contract §4 「the previous owner stays ADMIN」).
+     * Move the instance {@code SUPER_ADMIN} binding from the outgoing owner to the incoming one and
+     * leave the outgoing owner on the {@code ADMIN} tier, in the caller's transaction.
      *
      * <p>Why this lives here: {@code instance_owner} + {@code users} + {@code grant_preset_bindings} +
      * {@code grants} must move together, and this service already owns every write of the
@@ -301,12 +292,10 @@ public class GrantDefaultService {
      * {@link #ensureInstanceTierBinding(User)}). The caller
      * ({@code InstanceOwnershipService#transfer}) holds the {@code instance_owner} singleton lock
      * first, so the frozen lock order {@code instance_owner → users} is preserved: this method only
-     * takes the two user row locks, in ascending id order (round-4 P1-1 ABBA rule), and then writes
-     * bindings, reconciles {@code source='assigned'} atoms (the current import value since
-     * V186/task-933; the older {@code source='preset'} is a historical value only) and bumps both
-     * epochs.</p>
+     * takes the two user row locks in ascending id order (the ABBA rule), and then writes bindings,
+     * reconciles {@code source='assigned'} atoms and bumps both epochs.</p>
      *
-     * <p>Guard: the post-state must still hold at least one ACTIVE super administrator (I5). The
+     * <p>Guard: the post-state must still hold at least one ACTIVE super administrator. The
      * incoming owner is ACTIVE (checked by the caller) so the count is 1 by construction; the
      * assertion only fires on a corrupt pre-state and rolls the whole transfer back instead of
      * committing a zero-super-admin instance.</p>
@@ -320,9 +309,9 @@ public class GrantDefaultService {
     }
 
     /**
-     * Emergency variant of {@link #transferInstanceSuperAdmin} (PLAN-0767 M1-5, spec §6 door 2):
-     * the {@code instance_owner} pointer is empty, so there is no outgoing owner to demote, lock or
-     * rematerialize. Everything else runs through the same core — ascending user locks, the
+     * Emergency variant of {@link #transferInstanceSuperAdmin}: the {@code instance_owner} pointer is
+     * empty, so there is no outgoing owner to demote, lock or rematerialize. Everything else runs
+     * through the same core — ascending user locks, the
      * write-then-count {@code LAST_SUPER_ADMIN} guard and the durable authorization audit — so the
      * two public faces cannot drift apart. The caller ({@code InstanceOwnershipService}) owns the
      * pointer write and the {@code instance_owner_emergency_transferred} audit row.
@@ -387,7 +376,7 @@ public class GrantDefaultService {
                             + " to=" + toUserId);
         }
 
-        // task-1557: the same threshold the binding PUT applies, read from the same query. The
+        // The same threshold the binding PUT applies, read from the same query. The
         // handover writes first and checks after, so this is the post-state question — exactly what
         // ScopeOwnerGuard's count answers.
         long activeSuperAdmins = bindingRepository.countActiveUserBindingsForRole(
@@ -448,9 +437,8 @@ public class GrantDefaultService {
     }
 
     /**
-     * PLAN-0580 #13: the Session-level snapshot stays frozen after a later role change (V5.1
-     * asserts exactly this). {@code source='agent_default'} keeps it out of the materializer's
-     * reconciliation scope (round-2 P1-1).
+     * The Session-level snapshot stays frozen after a later role change. {@code source='agent_default'}
+     * keeps it out of the materializer's reconciliation scope.
      */
     @Transactional
     public void ensureAgentSessionDefault(Session session) {
@@ -494,8 +482,8 @@ public class GrantDefaultService {
     }
 
     /**
-     * PLAN-0470 (decision #15): session-scoped agent grants cleanup owned by Policy; participates in
-     * the caller's Session deletion transaction.
+     * Session-scoped agent grant cleanup owned by Policy; participates in the caller's Session
+     * deletion transaction.
      */
     @Transactional
     public void deleteSessionAgentGrants(UUID sessionId) {
@@ -503,11 +491,10 @@ public class GrantDefaultService {
     }
 
     /**
-     * PLAN-0470 (decision #22): the agent-principal spawn/template grant write is owned by Policy;
-     * the Principal service computes the covered permission set and hands it over. Joins the
-     * caller's transaction. A legacy {@code source="default"} request from the minting path is
-     * stored as the frozen {@code agent_default} snapshot (round-2 P1-1): the materializer must
-     * never own it.
+     * The agent-principal spawn/template grant write is owned by Policy; the Principal service
+     * computes the covered permission set and hands it over. Joins the caller's transaction. A
+     * {@code source="default"} request from the minting path is stored as the frozen
+     * {@code agent_default} snapshot: the materializer must never own it.
      */
     @Transactional
     public void createAgentPrincipalGrant(UUID principalId, UUID granterId, String source,
@@ -532,8 +519,7 @@ public class GrantDefaultService {
 
     /**
      * Union of the user's instance-scope {@code source='assigned'} atoms, frozen into one array.
-     * task-933 / R39: the import rows are {@code assigned} now (V186 converted the historical
-     * {@code preset} rows); reading the retired {@code preset} value would freeze nothing.
+     * Rows are imported as {@code assigned}; reading {@code preset} would freeze nothing.
      */
     private ArrayNode instancePresetAtoms(UUID userId) {
         ArrayNode permissions = objectMapper.createArrayNode();
@@ -563,10 +549,9 @@ public class GrantDefaultService {
     }
 
     /**
-     * PLAN-0610 W4a: number of ACTIVE, non-deleted accounts holding an instance {@code ADMIN} or
+     * Number of ACTIVE, non-deleted accounts holding an instance {@code ADMIN} or
      * {@code SUPER_ADMIN} tier binding. This is the "usable administrator" count the last-admin
-     * guard needs now that {@code users.role} is gone (R2-9: a capability/binding fact, never a
-     * column).
+     * guard needs: a capability/binding fact, never a column.
      */
     @Transactional(readOnly = true)
     public long countActiveInstanceAdmins() {

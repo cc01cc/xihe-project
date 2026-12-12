@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0585: the closed set of user-level action classes the administrator grant surface may write.
+ * The closed set of user-level action classes the administrator grant surface may write.
  *
  * <p>The surface is deliberately narrow (design decision #4): only {@code CREATE_ACCOUNT} and
  * {@code MANAGE_WORKSPACE_AGENTS}. {@code CREATE_TEMPLATE} keeps its own (missing) write path and

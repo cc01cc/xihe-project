@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * PLAN-0773 M2-8b: where {@link OrgUnitGrants} gets its {@link OrgUnitGrantExpander.Rows} from.
+ * Where {@link OrgUnitGrants} gets its {@link OrgUnitGrantExpander.Rows} from.
  *
  * <p>This is a port, not an implementation: the evaluation path asks it for one member's rows and
  * does not care whether they come from three JDBC reads (production), from a fixture (tests), or

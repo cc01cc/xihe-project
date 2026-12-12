@@ -26,19 +26,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0496 M2 (T2.1; contract: 0494 #12/#13 + 0496 §方案 5 / decisions #3/#6/#8):
- * the Policy-owned direct-grant write path for credential bindings. Binding an
+ * The Policy-owned direct-grant write path for credential bindings. Binding an
  * existing Agent principal to credentials adds {@code credential_use@credential:<id>}
  * to both the principal's direct grant and the Workspace cap in one transaction
  * (all-or-nothing), under the credential_manage@credential:&lt;id&gt; action gate,
  * the operator ceiling (only the newly added atoms must be covered by the actor)
- * and the reference-existence check (0496 I4). Unbinding removes the same atoms.
+ * and the reference-existence check. Unbinding removes the same atoms.
  *
- * <p>Scope (0494 #13, updated by task-1373): the binding updates the live principal grant and
- * Workspace cap; with the session permission snapshot column retired, existing sessions follow the
- * live cap as well.</p>
+ * <p>Scope: the binding updates the live principal grant and Workspace cap. A session holds no
+ * permission snapshot of its own, so an existing session follows the live cap too — the next tool
+ * call sees the change without re-authenticating.</p>
  *
- * <p>task-1659: this write path accepts only exact {@code credential:<uuid>} resources; a
+ * <p>This write path accepts only exact {@code credential:<uuid>} resources; a
  * wildcard, a partial glob or a non-credential resource is refused with
  * {@code 400 INVALID_CREDENTIAL_RESOURCE}. The exact atom is what an agent principal may hold;
  * {@code credential:*} remains a human/admin ceiling and never authorizes an agent use.</p>
@@ -46,10 +45,10 @@ import java.util.UUID;
 @Service
 public class CredentialBindingService {
 
-    // PLAN-0610 T1.6/T1.13: the credential binding owns its own grant source. `direct` is being
-    // retired and is no longer part of the evaluation union, so the writer and the reader move to
-    // `credential_binding` together. V87 keeps both values valid for the migration window, and
-    // uq_grants_credential_binding_subject preserves V65's one-row-per-subject fence.
+    // The credential binding owns its own grant source: `direct` is not part of the evaluation
+    // union, so a row written under `direct` never authorizes a credential use. Writer and reader
+    // therefore share `credential_binding`, and its unique key keeps one row per subject so an
+    // unbind cannot leave the atom behind in a second row.
     private static final String SOURCE_CREDENTIAL_BINDING = GrantSources.CREDENTIAL_BINDING;
     private static final String ACTION_BINDING_ADDED = "credential_binding_added";
     private static final String ACTION_BINDING_REMOVED = "credential_binding_removed";
@@ -63,7 +62,7 @@ public class CredentialBindingService {
     private final AuthService authService;
     private final WorkspaceService workspaceService;
     private final CredentialRepository credentialRepository;
-    /** DSD-1519 ① (task-142): the ownership gate every credential face now shares. */
+    /** The ownership gate every credential face shares. */
     private final CredentialOwnerGate ownerGate;
 
     public CredentialBindingService(AuthorizationGrantRepository grantRepository,
@@ -133,7 +132,7 @@ public class CredentialBindingService {
                 ACTION_BINDING_REMOVED);
     }
 
-    /** PLAN-0496 T3.1: batch bind across principals — all-or-nothing (single transaction). */
+    /** Batch bind across principals — all-or-nothing in a single transaction. */
     @Transactional
     public void bindToPrincipals(String actorUserId, UUID workspaceId, List<UUID> principalIds,
             List<String> credentialResources) {
@@ -145,7 +144,7 @@ public class CredentialBindingService {
         }
     }
 
-    /** PLAN-0496 T3.1: batch unbind across principals — all-or-nothing (single transaction). */
+    /** Batch unbind across principals — all-or-nothing in a single transaction. */
     @Transactional
     public void unbindFromPrincipals(String actorUserId, UUID workspaceId, List<UUID> principalIds,
             List<String> credentialResources) {
@@ -180,7 +179,7 @@ public class CredentialBindingService {
             requireCredentialManage(actorId, resource);
             if (requireCredentialExists) {
                 Credential credential = requireCredentialRow(resource);
-                // DSD-1519 ①: the atom above says "may I manage this class of row"; the ownership
+                // The atom above says "may I manage this class of row"; the ownership
                 // gate says "does this row belong to you". Both must pass, and the gate keeps no
                 // admin bypass, so holding credential_manage@credential:<id> never reveals whose
                 // row it is through a different refusal reason.
@@ -231,8 +230,8 @@ public class CredentialBindingService {
     }
 
     /**
-     * PLAN-0496 I4, now fed by the loaded row (task-142): the referenced credential must still exist
-     * for the operator or for the workspace the binding lives in.
+     * The referenced credential must still exist for the operator or for the workspace the binding
+     * lives in.
      */
     private void requireCredentialExists(UUID actorId, UUID workspaceId, Credential credential) {
         String credentialId = credential.getId().toString();
@@ -245,9 +244,9 @@ public class CredentialBindingService {
     }
 
     /**
-     * Loads the row named by {@code credential:<uuid>}. A row that is gone keeps the face answer it
-     * always had on the bind path (422 CREDENTIAL_NOT_FOUND, PLAN-0496 I4); only a row that exists and
-     * belongs to somebody else is answered by the ownership gate with 403 (DSD-1519 ①).
+     * Loads the row named by {@code credential:<uuid>}. A row that is gone answers 422
+     * {@code CREDENTIAL_NOT_FOUND} — absence is not an ownership question; only a row that exists and
+     * belongs to somebody else is answered by the ownership gate with 403.
      */
     private Credential requireCredentialRow(String resource) {
         String credentialId = resource.substring(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX.length());
@@ -310,10 +309,9 @@ public class CredentialBindingService {
         try {
             grantRepository.saveAndFlush(bindingGrant);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            // V65 fence (now uq_grants_credential_binding_subject): a concurrent first-time bind
-            // raced. Fail loud with an idempotent retry path instead of leaving two rows behind
-            // (a duplicate would make findFirst non-deterministic and an unbind could leave the
-            // atom in the other row).
+            // The unique key caught a concurrent first-time bind. Fail loud with an idempotent retry
+            // path instead of leaving two rows behind (a duplicate would make findFirst
+            // non-deterministic and an unbind could leave the atom in the other row).
             throw new CpApiException(HttpStatus.CONFLICT, "DIRECT_GRANT_CONFLICT",
                     "The credential binding grant changed concurrently; retry the binding", e);
         }

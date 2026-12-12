@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0691 T1.3 (M1): the policy-side authorization entry for the plugin binding face.
+ * The policy-side authorization entry for the plugin binding face.
  *
  * <p>Four atoms, one per verb, all named in the UPPER_SNAKE style of the rest of the catalog
  * (the spec's {@code plugin:manage} / {@code plugin:bind} / {@code plugin:invoke} /
@@ -112,7 +112,7 @@ public final class PluginBindingAuthorization {
             // A programming error, not a user error: the caller must ask for a plugin atom.
             throw new IllegalArgumentException("Unknown plugin atom: " + requiredAtom);
         }
-        // task-835: grant rows carry the canonical `action:` spelling while this class's constants
+        // Grant rows carry the canonical `action:` spelling while this class's constants
         // stay bare (they are the face-side verb). Compare canonically, never by string equality of
         // two different layers — a mismatch here would deny every plugin verb.
         String canonicalRequired = AtomNames.action(requiredAtom);

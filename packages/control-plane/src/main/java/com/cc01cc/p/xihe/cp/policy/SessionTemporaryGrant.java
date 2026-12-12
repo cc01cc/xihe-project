@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * One row of {@code session_temporary_grants} (V180 / task-124 / DSD-1509).
+ * One row of {@code session_temporary_grants}.
  *
  * <p>A live row ({@code revokedAt == null && expiresAt.isAfter(now)}) is a capability token for
  * exactly one session and one agent principal. {@link GrantIntersectionEvaluator} consumes it as an

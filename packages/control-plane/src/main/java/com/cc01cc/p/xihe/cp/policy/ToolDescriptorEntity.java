@@ -12,7 +12,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 
 /**
- * task-1857: one tool's configuration descriptor.
+ * One tool's configuration descriptor.
  *
  * <p>Rows are materialized from a real source (Runtime handler / CP-owned tool / MCP alias).
  * {@code parameterSchema} is the JSON Schema of the configurable parameter object, not of the

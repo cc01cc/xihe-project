@@ -15,8 +15,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Tier-1 / Tier-2 query kernel (PLAN-0407 T3.1, spec §5, design #2/#5 [d2] evaluation-kernel
- * uniqueness — PLAN-0408 tools reuse this API instead of building a second one).
+ * Tier-1 / Tier-2 query kernel. The evaluation kernel stays unique: other faces reuse this API
+ * instead of building a second one.
  *
  * <p><b>Tier-1</b> — status metadata {@code {sessionId, runId, state, at}} with no content fields:
  * reachable strictly <b>downward</b> along the provenance chain (the requester session is the
@@ -40,7 +40,7 @@ public class TieredQueryService {
 
     private static final String TOOL_SESSION_CONTENT = "session_content_read";
 
-    // PLAN-0470 (decision #18): chain/status judgments read through the Session and
+    // Chain/status judgments read through the Session and
     // ChatRun owner read services (bounded views) — no cross-domain repositories.
     private final SessionReadService sessionReadService;
     private final ChatRunStatusReadService chatRunStatusReadService;

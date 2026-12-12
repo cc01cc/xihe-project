@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-8a: expands <b>one</b> org-unit member into the governance grants that member
+ * Expands <b>one</b> org-unit member into the governance grants that member
  * holds through its own unit <i>and every ancestor unit</i> — as in-memory
  * {@link AuthorizationGrant} rows that are <b>never persisted</b>.
  *
@@ -39,7 +39,7 @@ import java.util.UUID;
  * <p><b>The judgement is not re-implemented here.</b> Non-governance roles are handled with
  * {@link OrgUnitGovernancePolicy#filterGovernanceRoles} (evaluation side) and
  * {@link OrgUnitGovernancePolicy#requireGovernanceRole} (strict side) — the same single definition
- * {@code M2-8c} wires into the write side ({@code D-1118}: atoms must be a subset of
+ * {@code GrantPresetAdminService} wires into the write side: atoms must be a subset of
  * {@code MANAGE_ORG_UNITS} / {@code MANAGE_ORG_UNIT_MEMBERS} / {@code READ_ORG_UNIT_MEMBERS}).
  * A second copy of that whitelist here would be a copy that nobody updates and that therefore
  * <i>lets things through</i> — the failure direction this whole plan exists to avoid.</p>
@@ -47,7 +47,7 @@ import java.util.UUID;
  * <p><b>Ancestor direction (ltree semantics, measured not guessed).</b> {@code path} is a
  * materialised ltree ({@code V163}); in ltree {@code B <@ A} means "B is a descendant-or-self of
  * A", so {@code 'a.b' <@ 'a.b.c'} is <b>false</b> and {@code 'a.b.c' <@ 'a.b'} is true. The chain
- * for a member of {@code a.b.c} is therefore {@code {a, a.b, a.b.c}} — the <b>prefixes</b> of its
+ * of a member of {@code a.b.c} is therefore {@code {a, a.b, a.b.c}} — the <b>prefixes</b> of its
  * own path, which is what {@link #ancestorPaths} returns. Writing this the other way round
  * ("include descendants") would hand a member of {@code a.b} the bindings of {@code a.b.c}.</p>
  *
@@ -57,7 +57,6 @@ import java.util.UUID;
  * {@code GrantIntersectionEvaluator.union} at the four read points — is {@code M2-8b}; the write
  * side plus the {@code 409} on the endpoint is {@code M2-8c}.</p>
  *
- * @author PLAN-0773 M2-8a
  */
 @Component
 public final class OrgUnitGrantExpander {
@@ -93,10 +92,10 @@ public final class OrgUnitGrantExpander {
 
     /**
      * The {@code org_units} columns this expander needs: identity, the materialised path, and the
-     * node kind (task-1909).
+     * node kind.
      *
      * <p>{@code kind} is nullable on purpose. Rows reach this class from two places: the JDBC
-     * source, which always carries the column, and fixtures that predate task-1909 and describe
+     * source, which always carries the column, and fixtures that describe
      * only a tree shape. Treating {@code null} as "unknown" rather than as {@code team} is what
      * keeps the stop rule from silently depending on a field a caller did not provide: a null
      * kind simply means "no central node on this chain", which is exactly the pre-1909 behaviour.
@@ -202,7 +201,7 @@ public final class OrgUnitGrantExpander {
                     throw new IllegalStateException("org_units.path is not fully materialised: missing row '"
                             + ancestorPath + "' while expanding '" + own.path() + "'");
                 }
-                // task-1909 requirement 3: the walk is ROOT-FIRST, so "stop at central" cannot be
+                // The walk is ROOT-FIRST, so "stop at central" cannot be
                 // a `break` — by the time central is reached the rows above it are already in the
                 // set, and a break would keep exactly what the rule excludes. Instead the set is
                 // discarded at the moment a central row is seen and central is re-added: what
@@ -287,7 +286,7 @@ public final class OrgUnitGrantExpander {
     }
 
     /**
-     * Whether this unit ends ancestor grant inheritance (task-1909).
+     * Whether this unit ends ancestor grant inheritance.
      *
      * <p>{@code null} kind means "the caller did not describe kinds" (the pre-1909 fixture shape)
      * and therefore "no stop" — see {@link UnitRow}. A non-null value is parsed strictly so a row

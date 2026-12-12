@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * PLAN-0622 M1.5 (design §3.1): one resource identity for the unified governor.
+ * One resource identity for the unified governor.
  *
  * <p>{@code kind} is the resource class; {@code scope} is the concrete key inside that class
  * (for example {@code connection:<uuid>} or {@code connection:<uuid>/<provider>/<model>}).
@@ -11,7 +11,7 @@ package com.cc01cc.p.xihe.cp.policy;
 public record ResourceKey(Kind kind, String scope) {
 
     /**
-     * The resource classes of the unified governor (design §3.1). {@code RUN} (task-1200) is the
+     * The resource classes of the unified governor. {@code RUN} is the
      * per-workspace chat-run admission class: a run is not a durable job ({@code JOB} is the job
      * scope ceiling), and it must be counted before the run row exists.
      */
@@ -41,7 +41,7 @@ public record ResourceKey(Kind kind, String scope) {
         return new ResourceKey(Kind.CONNECTION, "connection:" + connectionId);
     }
 
-    /** PLAN-0624 M2: JOB-class concurrency ceiling (BL-184 first production call site). */
+    /** JOB-class concurrency ceiling (the job scope's production call site). */
     public static ResourceKey job(String scope) {
         return new ResourceKey(Kind.JOB, "job:" + scope);
     }
@@ -51,7 +51,7 @@ public record ResourceKey(Kind kind, String scope) {
     }
 
     /**
-     * task-1200: the chat-run admission slot is scoped to the workspace, because the ceiling exists
+     * The chat-run admission slot is scoped to the workspace, because the ceiling exists
      * to bound how many provider streams one tenant's CP is driving. A workspace-less (pure chat)
      * session has no tenant to share the ceiling with, so it uses the instance-wide bucket instead of
      * silently skipping admission.
@@ -62,7 +62,7 @@ public record ResourceKey(Kind kind, String scope) {
     }
 
     /**
-     * task-1239: the <b>principal</b>-scoped chat-run admission slot — a second, inner layer under
+     * The <b>principal</b>-scoped chat-run admission slot — a second, inner layer under
      * {@link #run(String)}, not a replacement for it. The workspace ceiling bounds how many provider
      * streams one tenant's CP drives; this one bounds how many concurrent runs one subject drives,
      * so a single principal cannot take the whole workspace budget.
@@ -83,7 +83,7 @@ public record ResourceKey(Kind kind, String scope) {
     }
 
     /**
-     * task-1239: composes the principal reference for {@link #runPrincipal(String)} out of the run's
+     * Composes the principal reference for {@link #runPrincipal(String)} out of the run's
      * answering identity, so the caller passes what it already has instead of hand-building a key.
      *
      * <p>{@code principalKind} is the participant kind string whose authoritative constants live in

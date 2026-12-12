@@ -9,14 +9,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Q-d 声明键生产者（task-533）：把真实路径变成 {@code fs:<workspaceId>/<rel>}。
+ * 声明键生产者：把真实路径变成 {@code fs:<workspaceId>/<rel>}。
  *
- * <p>根一律来自<b>已存</b>的 workspace 行（501 §10.3 第 2 条），不由请求方传入；声明键里
- * <b>不含宿主绝对路径</b>（§10.4 第 2 条），相对路径由 {@link PathKey#lexical} 归一后再切。</p>
+ * <p>根一律来自<b>已存</b>的 workspace 行，不由请求方传入；声明键里
+ * <b>不含宿主绝对路径</b>，相对路径由 {@link PathKey#lexical} 归一后再切。</p>
  *
  * <p><b>已知边界（不自行扩权）</b>：①声明键形态只编码<b>一个</b>根，二级根路径今天无法表达 ⇒
  * fail-closed 返回 null；②实例级作用域缺锚点（没有实例根这一行）⇒ {@link #scopeFor} 返回 null，
- * 实例级声明键在求交时按拒绝处理（与 521 的 fail-closed 一致）。两处都需单独裁定后再扩。</p>
+ * 实例级声明键在求交时按拒绝处理（fail-closed）。两处都需单独裁定后再扩。</p>
  */
 @Component
 public class FsResourceKeys {
@@ -51,11 +51,11 @@ public class FsResourceKeys {
         return relative.isEmpty() ? key : key + "/" + relative;
     }
 
-    /** task-81/G-2：相对路径形态的长度上限（提取器本身限 2048，这里更紧）。 */
+    /** 相对路径形态的长度上限（提取器本身限 2048，这里更紧）。 */
     private static final int MAX_RELATIVE_LENGTH = 1024;
 
     /**
-     * 纯函数（task-81 / G-2）：把<b>工作区相对路径</b>换算成声明键。
+     * 纯函数：把<b>工作区相对路径</b>换算成声明键。
      *
      * <p>{@link #declarationKey} 要求候选人已是宿主绝对路径且落在根内，但工具实际收到的是相对路径
      * （{@code read_file {"path":"src/a.ts"}}）。这里只做保守形状校验（{@link #plainRelative}），

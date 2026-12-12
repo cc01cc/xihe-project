@@ -30,27 +30,26 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0610 W3-2a: access-role definitions (design §3.5 {@code /api/v1/presets*}).
+ * Access-role definitions behind {@code /api/v1/presets*}.
  *
  * <p>Responsibilities and boundaries:</p>
  *
  * <ul>
  *   <li><b>Catalog</b> is a projection of {@link PermissionAtomCatalog} — the design's single
- *       source of truth (R2-10). This class never carries its own atom table; adding an atom to the
+ *       source of truth. This class never carries its own atom table; adding an atom to the
  *       catalog automatically appears in the API and in the write-time scope validator.</li>
  *   <li><b>System roles are immutable</b> except their display name ({@code 409
  *       SYSTEM_ROLE_IMMUTABLE}); a role that still has bindings cannot be deleted ({@code 409
  *       ROLE_IN_USE}).</li>
  *   <li><b>Atom changes are materialized in the same transaction</b> through {@link
- *       PresetGrantMaterializer#materializePreset}</b> — an <b>explicit governance replay</b>
- *       face only (the 「重新对齐」 button), NOT an edit hook: task-933 / R39 retired the old
- *       automatic per-edit reconcile, because a preset is a READ-ONLY template (「改预设内容 ⇒
- *       已导入主体权限不变」). Editing a preset's atoms therefore reconciles NOTHING here; a
- *       holder's own rows (imported once via {@code source='assigned'} + {@code origin_preset_id})
- *       are untouched by this call.</li>
+ *       PresetGrantMaterializer#materializePreset} — an <b>explicit governance replay</b> face only
+ *       (the 「重新对齐」 action), NOT an edit hook: a preset is a READ-ONLY template (「改预设内容 ⇒
+ *       已导入主体权限不变」). Editing a preset's atoms therefore reconciles NOTHING here; a holder's
+ *       own rows (imported once via {@code source='assigned'} + {@code origin_preset_id}) are
+ *       untouched by this call.</li>
  *   <li><b>Authorization is not decided here</b>: the endpoint carries
  *       {@code @PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_ROLES')")} — an action
- *       atom, so it is answered from the grant rows rather than from an authority (decision #23).</li>
+ *       atom, so it is answered from the grant rows rather than from an authority.</li>
  * </ul>
  *
  * <p>Lock order: {@code instance_owner} (the instance write mutex, same first lock as the user/admin
@@ -62,12 +61,10 @@ public class GrantPresetAdminService {
     private static final Logger logger = LoggerFactory.getLogger(GrantPresetAdminService.class);
 
     /**
-     * BL-394: the database check constraint is the authority — V87
-     * ({@code db/migration/V87__dynamic_access_roles.sql},
-     * {@code CONSTRAINT ck_roles_name_format CHECK (name ~ '^[A-Z][A-Z0-9_]{1,63}$')}). This
-     * pattern must stay byte-identical to it: the previous looser pattern accepted lowercase,
-     * dot and hyphen names, so the INSERT violated the constraint and the API answered
-     * 500 INTERNAL_ERROR instead of a field-level 400.
+     * The database check constraint is the authority — {@code ck_roles_name_format CHECK (name ~
+     * '^[A-Z][A-Z0-9_]{1,63}$')}. This pattern must stay byte-identical to it: a looser pattern
+     * accepts lowercase, dot and hyphen names, the INSERT then violates the constraint, and the API
+     * answers 500 INTERNAL_ERROR instead of a field-level 400.
      */
     private static final Pattern ROLE_NAME = Pattern.compile("^[A-Z][A-Z0-9_]{1,63}$");
     private static final String RESOURCE_TYPE = "role";
@@ -125,9 +122,9 @@ public class GrantPresetAdminService {
         for (String name : PermissionAtomCatalog.capabilityAtoms()) {
             atoms.add(GrantPresetAdminViews.AtomView.of(PermissionAtomCatalog.atom(name), locale));
         }
-        // task-415 (RBAC P1-2): expose the seeded default grant sets next to the vocabulary, so the
-        // page can show which built-in role a new atom lands in by default (and that instance:admin
-        // is part of the fixed administrator set) instead of leaving that fact in the Java source.
+        // Expose the seeded default grant sets next to the vocabulary, so the page can show which
+        // built-in role a new atom lands in by default (and that instance:admin is part of the fixed
+        // administrator set) instead of leaving that fact in the Java source.
         List<GrantPresetAdminViews.DefaultGrantView> defaultGrants = new ArrayList<>();
         for (SystemGrantPresetCatalog.PresetSeed seed : SystemGrantPresetCatalog.presetSeeds()) {
             defaultGrants.add(new GrantPresetAdminViews.DefaultGrantView(seed.name(), seed.displayName(),
@@ -157,8 +154,7 @@ public class GrantPresetAdminService {
     }
 
     /**
-     * PLAN-0667 addendum (Lead ruling 2026-11-05, real-stack gap 1): the role candidates a caller
-     * who may manage an agent's bindings is allowed to see.
+     * The role candidates a caller who may manage an agent's bindings is allowed to see.
      *
      * <p>Role <em>definitions</em> are instance-wide (see {@link com.cc01cc.p.xihe.cp.policy.entity.GrantPreset}:
      * scope lives on the binding, not on the role), so "workspace roles" cannot be filtered by an
@@ -197,9 +193,9 @@ public class GrantPresetAdminService {
                     "A role with this name already exists");
         }
         List<AtomSpec> atoms = requireAtoms(request.atoms());
-        // PLAN-0673 M1 T1.2 (闸门②): a role definition may only contain atoms the caller holds in
-        // ANY scope (binding re-checks at the concrete target scope). 403 PRIVILEGE_ESCALATION names
-        // the offending atoms; the cap gate (BL-287) stays a separate 409.
+        // A role definition may only contain atoms the caller holds in ANY scope (the binding path
+        // re-checks at the concrete target scope). 403 PRIVILEGE_ESCALATION names the offending
+        // atoms; the cap gate stays a separate 409.
         grantability.assertGrantable(new LinkedHashSet<>(actionClasses(atoms)), null);
         String displayName = requireDisplayName(request.displayName(), name);
         GrantPreset role = new GrantPreset(UUID.randomUUID(), name, displayName,
@@ -218,7 +214,7 @@ public class GrantPresetAdminService {
 
     /**
      * {@code PATCH /api/v1/presets/{presetId}}: custom roles may change name/description/atoms; a system
-     * role accepts <b>only</b> a display-name change (design §3.5), everything else is
+     * role accepts <b>only</b> a display-name change, everything else is
      * {@code 409 SYSTEM_ROLE_IMMUTABLE}.
      */
     @Transactional
@@ -274,11 +270,11 @@ public class GrantPresetAdminService {
                 added.remove(atom.key());
             }
             List<GrantPresetBinding> roleBindings = bindings.findByRoleId(roleId);
-            // PLAN-0673 M1: the subset gate runs over EVERY binding scope of the role, not only
-            // agent bindings — materializePreset() re-materialises every holder (users included), so
-            // an atom the author holds only in workspace A must not land in workspace B or in the
-            // instance through a user binding either. The agent-only filter below applies to the
-            // forbidden/cap recheck, which is agent-specific.
+            // The subset gate runs over EVERY binding scope of the role, not only agent bindings —
+            // materializePreset() re-materialises every holder (users included), so an atom the author
+            // holds only in workspace A must not land in workspace B or in the instance through a
+            // user binding either. The agent-only filter below applies to the forbidden/cap recheck,
+            // which is agent-specific.
             List<AccessScope> targetScopes = roleBindings.stream()
                     .map(binding -> AccessScope.WORKSPACE.equals(binding.getScopeType())
                             ? AccessScope.workspace(binding.getScopeId()) : AccessScope.instance())
@@ -316,10 +312,10 @@ public class GrantPresetAdminService {
             roles.save(role);
         }
         GrantPreset saved = role;
-        // task-933 / R39: the preset is a read-only template — an edit reconciles NOTHING (no
-        // automatic materializePreset pass over the holders; the governance-replay face is the
-        // 「重新对齐」 button's own call). The audit/measure line keeps counting HOLDERS, which is
-        // now purely descriptive (how many subjects imported this template), not a side effect.
+        // The preset is a read-only template — an edit reconciles NOTHING (no automatic
+        // materializePreset pass over the holders; the governance-replay face is the 「重新对齐」
+        // action's own call). The audit/measure line keeps counting HOLDERS, which is purely
+        // descriptive (how many subjects imported this template), not a side effect.
         long holders = bindings.countByRoleId(saved.getId());
         audit.recordInstanceDurableChange(actorId(), "access_role_updated", RESOURCE_TYPE,
                 saved.getId().toString(), "name=" + saved.getName() + " atoms="
@@ -367,9 +363,9 @@ public class GrantPresetAdminService {
     /**
      * One atom of a role, with the resource pattern it is stored under.
      *
-     * <p>task-81: the pair has to travel together from the request to {@code grant_preset_atoms}. A
-     * name-only carrier would silently write the canonical {@code *} and turn every narrowed atom
-     * back into a wildcard — the exact state the C1 card exists to end.</p>
+     * <p>The pair has to travel together from the request to {@code grant_preset_atoms}. A name-only
+     * carrier would silently write the canonical {@code *} and turn every narrowed atom back into a
+     * wildcard.</p>
      */
     private record AtomSpec(String actionClass, String resourcePattern) {
 
@@ -431,7 +427,7 @@ public class GrantPresetAdminService {
     private static String requireName(String raw) {
         String name = raw == null ? null : raw.trim();
         if (name == null || !ROLE_NAME.matcher(name).matches()) {
-            // The detail names the offending field and prints the single source of truth (the V87
+            // The detail names the offending field and prints the single source of truth (the DB
             // constraint), so a client can render a field-level error without parsing prose.
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ROLE_NAME",
                     "name must match " + ROLE_NAME.pattern()
@@ -453,12 +449,12 @@ public class GrantPresetAdminService {
      * Validates existence, resolves each atom's resource pattern and deduplicates; an empty set is
      * rejected (a role with no atoms is not a role).
      *
-     * <p>task-81 (DSD-1485): an atom without a resource keeps the canonical pattern, so the old
-     * {@code atoms:["read"]} contract is byte-identical; an atom <b>with</b> a resource is resolved by
-     * {@link GrantResourcePattern} (400 {@code INVALID_GRANT_RESOURCE} on any unsupported form, 403
-     * when the caller may not administer the target workspace's bindings). One role holds one pattern
-     * per atom — {@code grant_preset_atoms}' primary key allows several rows, but two patterns for one
-     * atom would make the editor's "what does this atom cover" answer ambiguous.</p>
+     * <p>An atom without a resource keeps the canonical pattern, so {@code atoms:["read"]} stores the
+     * canonical {@code *}; an atom <b>with</b> a resource is resolved by {@link GrantResourcePattern}
+     * (400 {@code INVALID_GRANT_RESOURCE} on any unsupported form, 403 when the caller may not
+     * administer the target workspace's bindings). One role holds one pattern per atom —
+     * {@code grant_preset_atoms}' primary key allows several rows, but two patterns for one atom would
+     * make the editor's "what does this atom cover" answer ambiguous.</p>
      */
     private List<AtomSpec> requireAtoms(List<GrantPresetAdminViews.AtomInput> raw) {
         if (raw == null || raw.isEmpty()) {

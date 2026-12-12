@@ -46,7 +46,7 @@ public final class SafePolicySummary {
     }
 
     /**
-     * Same snapshot with the T1.7 reuse annotation: {@code true} when the dispatch reused an exact
+     * Same snapshot with the reuse annotation: {@code true} when the dispatch reused an exact
      * session grant, {@code null} when reuse is not applicable (never fabricated).
      */
     public static Optional<String> buildSnapshot(PolicyVerdict verdict, ToolFaceRegistry.Face face,
@@ -76,7 +76,7 @@ public final class SafePolicySummary {
 
     /**
      * Parses a stored snapshot into the exact safe policy projection.
-     * Absent, legacy (null) and malformed snapshots are omitted, never guessed.
+     * Absent and malformed snapshots are omitted, never guessed.
      */
     public static Optional<Map<String, Object>> parse(String serialized) {
         if (serialized == null || serialized.isBlank()) {

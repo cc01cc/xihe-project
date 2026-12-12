@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-124 / DSD-1509: issues, lists and revokes <b>session-level temporary capability tokens</b>.
+ * Issues, lists and revokes <b>session-level temporary capability tokens</b>.
  *
  * <p>R2 of DSD-1500 removed {@code exec} from the agent defaults, so a running conversation has no
  * execution path unless a human hands it one for a bounded time. This service is that hand: a row in
@@ -31,7 +31,7 @@ import java.util.UUID;
  * <ul>
  *   <li><b>G1</b> — issuing needs the session <em>creator</em> and the
  *       {@code session:permission:configure} atom in the addressed workspace: the same pair the tier
- *       face requires to <em>widen</em> a session (D-1908 rev3), because both loosen what the agent
+ *       face requires to <em>widen</em> a session, because both loosen what the agent
  *       may do inside a conversation.</li>
  *   <li><b>G2</b> — the issued atoms must be a subset of what the caller itself holds in that
  *       workspace, resource prefixes included ({@code fs:<ws>} covers {@code fs:<ws>/src}, nothing
@@ -44,7 +44,7 @@ import java.util.UUID;
  * </ul>
  *
  * <p><b>Revocation needs no atom</b>: any participant who can read the session may revoke, mirroring
- * the tier rule that tightening is always allowed (D-1908 rev3). Revoking is a conditional UPDATE
+ * the tier rule that tightening is always allowed. Revoking is a conditional UPDATE
  * ({@link SessionTemporaryGrantStore#revoke}); the next decision re-reads the table, so the
  * capability is gone on the next call rather than after {@code cp.capability-cache-ttl-ms}.</p>
  *
@@ -62,7 +62,7 @@ public class SessionTemporaryGrantService {
     /** One request may carry at most this many atoms; keeps the token reviewable by a human. */
     public static final int MAX_ATOMS = 20;
 
-    /** Audit action names; task-125 reads the same trail, so they are constants, not literals. */
+    /** Audit action names; the explanation face reads the same trail, so they are constants. */
     public static final String AUDIT_GRANTED = "session.temporary_grant.granted";
     public static final String AUDIT_REVOKED = "session.temporary_grant.revoked";
     /** The tool name both audit rows carry; it is not a tool the agent can call. */

@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Storage access for {@code session_temporary_grants} (V180 / task-124 / DSD-1509).
+ * Storage access for {@code session_temporary_grants}.
  *
  * <p>Plain JDBC rather than a JPA entity, following {@code plugin.kv.PluginKvRepository}: the row's
  * whole meaning is decided by SQL predicates ({@code expires_at > ?} plus {@code revoked_at IS NULL})
@@ -140,7 +140,7 @@ public class SessionTemporaryGrantStore {
             String grantId = row.id() == null ? null : row.id().toString();
             for (GrantIntersectionEvaluator.PermissionAtom atom : row.atoms()) {
                 atoms.add(new GrantIntersectionEvaluator.GrantAtom(
-                        // task-933: a session token has no preset template — the origin stays null
+                        // A session token has no preset template — the origin stays null
                         atom.actionClass(), atom.resource(), grantId, GrantSources.SESSION_TEMP,
                         null));
             }

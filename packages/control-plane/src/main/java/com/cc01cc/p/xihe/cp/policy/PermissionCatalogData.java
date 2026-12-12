@@ -19,7 +19,7 @@ final class PermissionCatalogData {
      * workspace management. Workspace-domain atoms such as runtime use and policy management stay
      * outside it.
      *
-     * <p>{@code credential_use} is deliberately absent: task-1659 allows an agent principal to
+     * <p>{@code credential_use} is deliberately absent: an agent principal may
      * hold it, but only as an exact {@code credential:<uuid>} atom. The exact-resource rule is
      * enforced where the cap is consumed ({@link CredentialUseCap}) and where the binding is
      * written ({@link CredentialBindingService#normalizeResources}); a wildcard grant remains a
@@ -180,8 +180,8 @@ final class PermissionCatalogData {
     }
 
     /**
-     * D-1935: the atoms an ordinary agent holds by baseline but a human preset never carries.
-     * The owner-subset rule (D-160) must skip these, otherwise no human owner could ever raise
+     * The atoms an ordinary agent holds by baseline but a human preset never carries.
+     * The owner-subset rule must skip these, otherwise no human owner could ever raise
      * an inherited workspace cap for an agent.
      */
     static List<SystemGrantPresetCatalog.AtomRef> agentBaseAtoms() {
@@ -234,7 +234,7 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
-                // task-1840: browsing imported history is a workspace-filtered read face, so it
+                // Browsing imported history is a workspace-filtered read face, so it
                 // belongs to the ordinary account/agent default rather than a separate grant.
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
@@ -255,7 +255,7 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
-                // task-1840: search/read are split atoms, but both are ordinary agent read faces;
+                // Search/read are split atoms, but both are ordinary agent read faces;
                 // the CP catalog still applies workspace + owner visibility before returning rows.
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));

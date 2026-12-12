@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Tool face administration (PLAN-0328 M1, decision #38 / #56): tools stay
+ * Tool face administration: tools stay
  * {@code unclassified ⇒ ask + no reuse} until an owner/admin classifies them.
  */
 @Service
@@ -35,7 +35,7 @@ public class ToolFaceService {
     private static final int MAX_ACTION_CLASS = 64;
 
     /**
-     * task-1235（A8-P0-3）：固定偏序表。**数字越大 = 越宽（越不严）**，方向判据只读这张表，
+     * 固定偏序表。**数字越大 = 越宽（越不严）**，方向判据只读这张表，
      * 不做字符串比较、也不按调用顺序临时推断。
      *
      * <p>口径：{@code read} 最宽（只读副作用最小，落在这档最省审批）；{@code exec}/{@code network}
@@ -118,7 +118,7 @@ public class ToolFaceService {
     }
 
     /**
-     * task-1235 要求 3：instance 覆盖**内置**面必须显式确认（{@code forceBuiltinOverride}，
+     * instance 覆盖**内置**面必须显式确认（{@code forceBuiltinOverride}，
      * 默认 false，仅 hotfix 使用），并把 {@code forced=true} 记进审计。非内置工具不受影响。
      */
     @Transactional
@@ -170,7 +170,7 @@ public class ToolFaceService {
     }
 
     /**
-     * task-1235 要求 1/2：放宽式变更一律 403；收窄放行；表里没有的组合 400 点名（不静默放行）。
+     * 放宽式变更一律 403；收窄放行；表里没有的组合 400 点名（不静默放行）。
      * 只对「已存在的行」判方向 —— 新建面没有 before，也就没有方向。
      */
     private static void requireNotWidening(String previousActionClass, String previousShape,
@@ -251,14 +251,14 @@ public class ToolFaceService {
     }
 
     /**
-     * PLAN-0651 M3 T3.3 (A14 → N9 {@code MANAGE_WORKSPACE_POLICY}).
+     * The workspace-policy face ({@code MANAGE_WORKSPACE_POLICY}).
      *
-     * <p>D51-28: the {@code WorkspaceRole.canManage(role)} check is a <b>retained role judgement</b>
-     * (today's A14 is OWNER-only; N9 defaults also include WS_EDITOR, so replacing the role check
-     * with the atom would widen A14 — a B-class change pending a ruling). Only the old instance
-     * bypass is migrated, and it is evaluated at <b>instance scope</b> so a workspace-scoped N9 row
-     * (WS_OWNER/WS_EDITOR) cannot silently become the bypass. ADMIN/SUPER_ADMIN hold N9 at instance
-     * scope, so matrix cell S1 is unchanged; the 403 message/shape stays the same.</p>
+     * <p>The {@code WorkspaceRole.canManage(role)} check is a <b>retained role judgement</b>: the
+     * face is OWNER-only, while the atom's default set also includes WS_EDITOR, so replacing the
+     * role check with the atom would widen the face — a pending ruling. Only the old instance
+     * bypass is migrated, and it is evaluated at <b>instance scope</b> so a workspace-scoped row
+     * (WS_OWNER/WS_EDITOR) cannot silently become the bypass. ADMIN/SUPER_ADMIN hold the atom at
+     * instance scope, so the instance cell is unchanged; the 403 message/shape stays the same.</p>
      */
     private boolean workspaceManager() {
         String role = TenantContext.getWorkspaceRole();

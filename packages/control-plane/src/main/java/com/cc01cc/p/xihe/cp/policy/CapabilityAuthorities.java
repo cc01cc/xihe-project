@@ -9,13 +9,13 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * PLAN-0610 W1b (design §12 R2-5): the single {@code cap:<atom>} authority vocabulary.
+ * The single {@code cap:<atom>} authority vocabulary.
  *
  * <p>Authorities are the only place a "role" name is allowed to survive: the authentication chain
  * turns the subject's capability bindings into {@code cap:...} authorities
  * ({@link AuthzContext}), and every method-body decision reads a capability, never
- * {@code ROLE_ADMIN} or {@code TenantContext.getUserRole()}. No {@code ROLE_<role>}
- * compatibility authority is granted or judged on here:</p>
+ * {@code ROLE_ADMIN} or {@code TenantContext.getUserRole()}. No {@code ROLE_<role>} authority is
+ * minted or judged here:</p>
  *
  * <ul>
  *   <li>{@code /internal/v1/**} and the internal annotations read

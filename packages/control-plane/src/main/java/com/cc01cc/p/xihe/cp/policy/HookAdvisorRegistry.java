@@ -13,10 +13,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0625 M2 (D25-10/12/14): the hook registry — the seam the gate asks for advice.
+ * The hook registry — the seam the gate asks for advice.
  *
  * <p>Spring injects every {@link HookAdvisor} bean; implementing the interface is the whole
- * plugin contract (no loading mechanism, per the YAGNI ruling). The registry filters advisors
+ * plugin contract (no loading mechanism: a bean on the classpath is the plugin). The registry
+ * filters advisors
  * by the subscribing principal's {@code hooks} row (the runtime single-read surface; templates
  * remain the declaration source).
  *
@@ -38,8 +39,8 @@ public class HookAdvisorRegistry {
     /**
      * The frozen action-class vocabulary. Exact match only — globs are rejected by ruling.
      *
-     * <p>task-1924: the four context/tool/skill/decision guard inputs are actual trigger events
-     * (V272 established the closed event catalog). A template may subscribe only to those four
+     * <p>The four context/tool/skill/decision guard inputs are actual trigger events (the event
+     * catalog is closed). A template may subscribe only to those four
      * plus the approval fact; any other event remains an ordinary automation target and never a
      * hook source.</p>
      */
@@ -51,9 +52,9 @@ public class HookAdvisorRegistry {
             "skill.surface.assembled");
 
     /**
-     * task-1912: the optional per-advisor opt-in. Absent means "disabled" for every guard event
-     * and "enabled" for the historical approval fact (the pre-existing behaviour must not
-     * regress); an explicit {@code false} always disables. This field only drives the durable
+     * The optional per-advisor opt-in. Absent means "disabled" for every guard event and
+     * "enabled" for the approval fact (existing configurations must not regress); an explicit
+     * {@code false} always disables. This field only drives the durable
      * subscription projection — it never changes which advisor kinds are registered.
      */
     public static final String ENABLED_FIELD = "enabled";
@@ -61,7 +62,7 @@ public class HookAdvisorRegistry {
     private final List<HookAdvisor> advisors;
 
     /**
-     * task-53: dedup key for the unregistered-kind warning. Open kind set means an unknown kind is
+     * Dedup key for the unregistered-kind warning. The kind set is open, so an unknown kind is
      * legal at write time (the plugin may not be installed yet); the warning is per process, per
      * action class and kind, so one misconfigured row cannot flood the log on every approval.
      */
@@ -99,8 +100,8 @@ public class HookAdvisorRegistry {
     }
 
     /**
-     * task-53: subscribed kinds that no registered {@link HookAdvisor} answers. Because the kind
-     * set is open (D25-10: implementing the interface is the plugin contract), a non-empty result
+     * Subscribed kinds that no registered {@link HookAdvisor} answers. Because the kind set is open
+     * (implementing the interface is the plugin contract), a non-empty result
      * is not an error — it is the "configured but currently inert" case the write face deliberately
      * accepts. The parse face makes it observable instead of silently dropping it.
      */
@@ -156,7 +157,7 @@ public class HookAdvisorRegistry {
     }
 
     /**
-     * Validates a {@code hooks} document for the write paths (D25-12). {@code null} means "no
+     * Validates a {@code hooks} document for the write paths. {@code null} means "no
      * subscriptions" and is valid. Anything else must be an object whose {@code advisors} array
      * carries entries with a non-blank {@code kind} and a non-empty {@code on} list whose values
      * all hit the frozen whitelist — otherwise the subscription would silently never fire.
@@ -204,8 +205,8 @@ public class HookAdvisorRegistry {
     /**
      * Whether one advisor declaration opts this event in.
      *
-     * <p>Approval keeps its historical auto-enable when the field is absent; the three assembled
-     * guard events are opt-in (task-1924) and need an explicit {@code "enabled": true}. An explicit
+     * <p>Approval keeps its auto-enable when the field is absent; the three assembled guard events
+     * are opt-in and need an explicit {@code "enabled": true}. An explicit
      * {@code false} always wins, so a single declaration can carry one enabled and one disabled
      * action.</p>
      */
@@ -241,7 +242,7 @@ public class HookAdvisorRegistry {
     }
 
     /**
-     * task-2075: whether this hooks document contains a guard advisor that the task-1912
+     * Whether this hooks document contains a guard advisor that the
      * projection would enable for at least one declared event. This is a read-only predicate on
      * the same declaration that drives {@code trigger_subscriptions.enabled}; it is not a second
      * subscription registry.

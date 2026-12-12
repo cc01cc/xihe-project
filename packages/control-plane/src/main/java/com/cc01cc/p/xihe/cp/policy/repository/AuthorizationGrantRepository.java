@@ -22,7 +22,7 @@ public interface AuthorizationGrantRepository extends JpaRepository<Authorizatio
     void deleteBySubjectTypeAndSubjectId(String subjectType, UUID subjectId);
 
     /**
-     * PLAN-0610 T1.6: the evaluation read. Only the union sources participate, and the scope
+     * The evaluation read. Only the union sources participate, and the scope
      * filter is applied in SQL so a workspace request can never see another workspace's
      * materialized rows:
      *
@@ -46,7 +46,7 @@ public interface AuthorizationGrantRepository extends JpaRepository<Authorizatio
                                               @Param("workspaceId") UUID workspaceId);
 
     /**
-     * PLAN-0610 materializer read: every row of one source for one subject, regardless of scope.
+     * The materializer read: every row of one source for one subject, regardless of scope.
      * Used to reconcile the materialized atom set (the scope columns are part of the comparison).
      */
     List<AuthorizationGrant> findBySubjectTypeAndSubjectIdAndSource(String subjectType, UUID subjectId,

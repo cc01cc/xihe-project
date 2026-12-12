@@ -20,7 +20,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (task-246): replace an org unit's role bindings as one set.
+ * Replace an org unit's role bindings as one set.
  *
  * <p><b>Order of refusals, again.</b> Scope/atom come from {@link OrgUnitAccess} (a non-member is a
  * 404, not a 403); then every requested role passes {@link OrgUnitGovernancePolicy} <b>before the
@@ -86,7 +86,7 @@ public class OrgUnitPresetBindingService {
             }
             requested.add(roleId);
         }
-        // The judgement itself is the pre-existing static policy (D-1118, landed by the M1-9
+        // The judgement itself is the static policy (landed with the governance whitelist),
         // lane): whitelist over the role's atom names, single definition, evaluation side
         // re-applies it on every read. This service only resolves role -> atoms and refuses
         // unknown roles on the same 409 path (unknown is not empty).

@@ -23,7 +23,7 @@ import java.util.UUID;
 import jakarta.annotation.PostConstruct;
 
 /**
- * task-1857: materializes real tool descriptors, resolves the three configuration layers and
+ * Materializes real tool descriptors, resolves the three configuration layers and
  * enforces the direction rule (workspace may only narrow, session may only set a concrete value).
  */
 @Service

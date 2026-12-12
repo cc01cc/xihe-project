@@ -16,7 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0622 M1.5 (design §3.1): one governor for every finite resource, instead of a per-feature
+ * One governor for every finite resource, instead of a per-feature
  * limiter per resource class.
  *
  * <p><b>In-memory by design.</b> The counters are a runtime admission decision, not durable state:
@@ -72,10 +72,10 @@ public class ResourceGovernor {
 
     private final Map<ResourceKey, Slot> slots = new ConcurrentHashMap<>();
 
-    /** task-1200: the run ceiling and slot TTL; both are configuration, not constants. */
+    /** The run ceiling and slot TTL; both are configuration, not constants. */
     private final LimitSpec runLimit;
     /**
-     * task-1239: the per-principal run ceiling. Deliberately a <b>second</b> LimitSpec rather than a
+     * The per-principal run ceiling. Deliberately a <b>second</b> LimitSpec rather than a
      * tightening of {@link #runLimit}: the workspace and principal layers answer different questions
      * ("how many streams is this tenant driving" vs "how many is this subject driving") and both must
      * hold. {@link LimitSpec#UNLIMITED} is used here only by the test seam — see
@@ -85,7 +85,7 @@ public class ResourceGovernor {
     private final Duration runLeaseTtl;
 
     /**
-     * PLAN-0622 D28: run-scoped bookkeeping for chat admission. Slots are borrowed on the request
+     * Run-scoped bookkeeping for chat admission. Slots are borrowed on the request
      * thread (before the 202) but released by whichever thread commits the terminal state (stream
      * end, cancellation, reconciliation, restart recovery), so the lease objects cannot travel with
      * the work — they are indexed by run id instead. Nothing here is durable: a restart drops the
@@ -102,7 +102,7 @@ public class ResourceGovernor {
     /** Defaults used by tests and by any non-Spring construction: 16 runs per workspace, 6 h TTL. */
     static final int DEFAULT_RUN_MAX_INFLIGHT = 16;
     /**
-     * task-1239: the default per-principal run ceiling.
+     * The default per-principal run ceiling.
      *
      * <p>Derivation (not a guess, and not user-owned like {@code maxConcurrentRunsPerSession}):
      * {@link #DEFAULT_RUN_MAX_INFLIGHT} is 16 and {@code SessionRunConcurrencyGate}
@@ -113,7 +113,7 @@ public class ResourceGovernor {
      * principal may use at most half of a workspace's runs, so a second subject always has room.</p>
      *
      * <p>Configuration cannot disable this layer: an absent / non-positive value falls back to this
-     * number (task-1239 requirement 5 — {@code null} must not mean "never refuse"). The workspace
+     * number — {@code null} must not mean "never refuse". The workspace
      * layer keeps its pre-existing {@code <=0 ⇒ no ceiling} escape hatch untouched.</p>
      */
     static final int DEFAULT_PRINCIPAL_RUN_MAX_INFLIGHT = 8;
@@ -125,7 +125,7 @@ public class ResourceGovernor {
     }
 
     /**
-     * Spring wiring (task-1200): the run ceiling is configurable so the deployment (and the HTTP
+     * Spring wiring: the run ceiling is configurable so the deployment (and the HTTP
      * admission test) can tighten it without a code change. {@code <= 0} means "no ceiling", which is
      * the documented escape hatch; the default is deliberately finite.
      */
@@ -187,7 +187,7 @@ public class ResourceGovernor {
     }
 
     /**
-     * task-1200: the <b>workspace layer alone</b>. Package-private on purpose (task-1239): production
+     * The <b>workspace layer alone</b>. Package-private on purpose: production
      * admission must go through {@link #acquireRun(String, String)} so the principal layer cannot be
      * bypassed; only the workspace-layer unit tests (same package) call this.
      */
@@ -196,7 +196,7 @@ public class ResourceGovernor {
     }
 
     /**
-     * task-1239: admit one chat run of {@code workspaceId} driven by {@code principalRef}, judging
+     * Admit one chat run of {@code workspaceId} driven by {@code principalRef}, judging
      * <b>both</b> layers with a fixed order: <b>workspace first, then principal</b>. A refusal from
      * either layer is a {@code 429 RESOURCE_EXHAUSTED} whose {@code scope} names the layer
      * ({@code run:<workspaceId>} / {@code run:principal:<ref>}).

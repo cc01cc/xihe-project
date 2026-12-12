@@ -18,14 +18,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.3: the producer of {@code source='plugin_binding'} grant rows — the missing half of
+ * The producer of {@code source='plugin_binding'} grant rows — the other half of
  * {@link PluginBindingAuthorization}.
  *
- * <p>Before this class the gate was installed but nothing ever issued the hold it asks for: every
- * {@code PLUGIN_BIND} row in {@code grants} came from a role ({@code source='assigned'}, the current
- * value since V186/task-933; the older {@code source='preset'} is a historical value only), so a
- * binding-scoped authority had no origin and the "who holds the key to this binding" chain ended at
- * the role. Three write paths now share one lifecycle, all inside the caller's transaction:</p>
+ * <p>Without this writer the gate would exist but nothing would ever issue the hold it asks for:
+ * every {@code PLUGIN_BIND} row in {@code grants} would come from a role
+ * ({@code source='assigned'}), so a binding-scoped authority would have no origin and the "who
+ * holds the key to this binding" chain would end at the role. Three write paths share one
+ * lifecycle, all inside the caller's transaction:</p>
  * <ul>
  *   <li><b>create</b> → {@link #materialize} issues one row (idempotent: a second call with the same
  *       binding updates that row instead of adding a second one);</li>
@@ -36,7 +36,7 @@ import java.util.UUID;
  * </ul>
  *
  * <h2>Where each column comes from, and why</h2>
- * <p>The lead's ruling for T1.3 fixes the split, and each half is load-bearing:</p>
+ * <p>The split below is fixed, and each half is load-bearing:</p>
  * <ul>
  *   <li>{@code permissions} carries the atom ({@code PLUGIN_BIND}) and {@code scope_type='workspace'}
  *       + {@code scope_id} carry the <b>authorization surface</b> — that is literally all the gate

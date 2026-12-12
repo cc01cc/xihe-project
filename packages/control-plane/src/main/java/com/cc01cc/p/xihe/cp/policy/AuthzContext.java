@@ -21,20 +21,19 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0610 T1.15: resolves <b>capability atoms</b> from role bindings into authorities at
+ * Resolves <b>capability atoms</b> from role bindings into authorities at
  * authentication time.
  *
  * <p>Capability atoms ({@code instance:super}, {@code instance:admin}, {@code workspace:admin})
  * are never materialized into {@code grants} — {@code GrantIntersectionEvaluator.PermissionAtom}
  * rejects any actionClass outside {@link ToolFaceRegistry#builtinActionClasses()}, so a
- * capability atom inside a grant would fail every evaluation closed (M0 D6, design #23). They are
+ * capability atom inside a grant would fail every evaluation closed. They are
  * answered here instead:</p>
  *
  * <ul>
- *   <li>instance-scope binding → {@code cap:instance:super} / {@code cap:instance:admin}
- *       (round-2 P1-4 authority contract);</li>
+ *   <li>instance-scope binding → {@code cap:instance:super} / {@code cap:instance:admin};</li>
  *   <li>{@code workspace:admin} bound at instance scope → "admin of every workspace"
- *       (decision #15: {@code workspace:admin} is {@code scope_class=both});</li>
+ *       ({@code workspace:admin} is {@code scope_class=both});</li>
  *   <li>{@code workspace:admin} bound at workspace scope → admin of that workspace only; a
  *       workspace-scoped capability never becomes a global authority.</li>
  * </ul>
@@ -74,7 +73,7 @@ public class AuthzContext {
         }
 
         /**
-         * PLAN-0651 T1.2 (D51-30): capability-atom holding, scope-aware. This is the single place a
+         * Capability-atom holding, scope-aware. This is the single place a
          * capability question is answered for the "may I grant this?" check, so
          * {@code RequesterAuthority} no longer reads the instance-administrator flag directly.
          */
@@ -142,14 +141,13 @@ public class AuthzContext {
     }
 
     /**
-     * Round-2 P1-4 / decision #15: workspace administration is a service-level question.
+     * Workspace administration is a service-level question, not a flag on the subject.
      *
-     * <p>PLAN-0651 T1.2 (D51-30): the {@code instance:admin} bypass is gone — "an instance
-     * administrator administers every workspace" is now a <b>default grant</b>
-     * ({@code workspace:admin} at instance scope, seeded by V111), not a code branch. A custom role
-     * that carries {@code instance:admin} without {@code workspace:admin} therefore does <b>not</b>
-     * imply workspace administration; that is the accepted trade-off of D51-30 (its holders are
-     * detected by the zero-gap query in the V111 header).</p>
+     * <p>There is no {@code instance:admin} bypass: "an instance administrator administers every
+     * workspace" is a <b>default grant</b> ({@code workspace:admin} at instance scope), not a code
+     * branch. A custom role that carries {@code instance:admin} without {@code workspace:admin}
+     * therefore does <b>not</b> imply workspace administration. The trade-off is deliberate: the
+     * alternative is a role-name test that silently outranks the grant table.</p>
      */
     public boolean canWorkspaceAdmin(UUID subjectId, UUID workspaceId) {
         Capabilities capabilities = capabilitiesFor(subjectId);

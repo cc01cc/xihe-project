@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** task-1857: one tool's value at one layer (instance / workspace / session). */
+/** One tool's value at one layer (instance / workspace / session). */
 @Entity
 @Table(name = "tool_settings")
 public class ToolSettingEntity {

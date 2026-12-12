@@ -16,13 +16,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1912: answers whether a guard holds an explicit {@code configure} grant scoped to
+ * Answers whether a guard holds an explicit {@code configure} grant scoped to
  * {@code org_unit:<中枢组>}, and whether the central group exists on its org path.
  *
  * <p><b>Where the grant is read from, and why not from the org-unit expander.</b> The card says
  * "只有显式 grant 到 {@code org_unit:<中枢组>} 的 {@code configure} 类 atom 才允许 apply".
- * {@code OrgUnitGovernancePolicy} (task-1909) deliberately restricts org-unit role bindings to
- * three governance atoms, and task-1909's card forbids making the central group a "超级部门"
+ * {@code OrgUnitGovernancePolicy} deliberately restricts org-unit role bindings to
+ * three governance atoms, and the central group must not become a "超级部门"
  * (no automatic management authority). So a configure atom cannot arrive through an org-unit
  * role binding; it must be an <b>explicit grant row</b> whose subject is the guard principal and
  * whose permission resource names the central unit. This reader therefore reads the same grant
@@ -120,7 +120,7 @@ public class GuardConfigureGrantReader {
     /**
      * The central unit on the guard's own org path. A guard is a member of one unit
      * ({@code org_unit_members} primary key), so this is the stored {@code kind} of that unit or of
-     * an ancestor — {@code central} only, exactly the classification task-1909 introduced.
+     * an ancestor — {@code central} only, exactly the classification this class uses.
      */
     private UUID centralGroupOnChain(UUID guardPrincipalId) {
         List<OrgUnitGrantRowsRepository.UnitRow> chain =

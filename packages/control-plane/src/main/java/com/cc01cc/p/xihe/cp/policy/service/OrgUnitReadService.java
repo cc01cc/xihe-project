@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch A): who may see which org-unit nodes and members.
+ * Who may see which org-unit nodes and members.
  *
  * <p>The two gates and their <b>order</b> are the whole content of this class (design §4.1/§4.3,
  * `tasks.md` M2-11 判据③):</p>

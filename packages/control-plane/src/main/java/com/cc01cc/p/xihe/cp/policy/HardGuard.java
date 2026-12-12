@@ -7,7 +7,6 @@ import java.util.regex.Pattern;
 
 /**
  * L0 hard guard: code-built protections that no mode or rule may override
- * (PLAN-0328 spec §13.1 / decision #17, #35, #55).
  *
  * <p>Each check declares whether it can be enforced <em>here</em> (gate side) or only by the
  * sandbox. Gate-side checks reject dispatch; sandbox-side checks are recorded so the caller can
@@ -45,7 +44,7 @@ public class HardGuard {
      * Critical path segments whose irreversible deletion is never allowed, regardless of mode.
      * Deliberately code-built and non-configurable.
      *
-     * <p>DSD-1500 R1 (task-115): compared segment by segment after normalisation, not as a
+     * <p>Compared segment by segment after normalisation, not as a
      * substring that carries a leading separator. The old {@code "/.git"} form could only match a
      * path whose text contained {@code "/.git"} -- so a workspace-relative root-level
      * {@code .git/...} (or bare {@code .git}) never matched, although those are exactly the paths
@@ -74,7 +73,7 @@ public class HardGuard {
             "delete_directory", "move_file", "copy_file", "mkdir", "apply_patch");
 
     /**
-     * task-81/G-2: the same workspace-file-tool list, so the request-side declaration-key conversion
+     * The same workspace-file-tool list, so the request-side declaration-key conversion
      * cannot drift from the guard that enforces relative resources.
      */
     static Set<String> workspaceFileTools() {
@@ -96,7 +95,7 @@ public class HardGuard {
                 }
                 continue;
             }
-            // task-870: `mcp:`/`credential:`/`skill:` are identities, not paths. Treating
+            // `mcp:`/`credential:`/`skill:` are identities, not paths. Treating
             // `mcp:server` as a file resource would either reject it as an absolute path or run
             // `..`/segment checks that have no meaning on a server id.
             if (!ResourceNamespaces.isPathResource(resource)) {
@@ -126,7 +125,7 @@ public class HardGuard {
                 continue;
             }
             String normalized = resource.replace('\\', '/').toLowerCase();
-            // task-870 consumer audit: the path-shaped checks below only apply to file
+            // The path-shaped checks below only apply to file
             // namespaces. `mcp:` is not a drive letter or a path prefix; a server id that happens
             // to contain `..` or `.git` must not be refused as a path escape / critical deletion.
             boolean pathShaped = ResourceNamespaces.isPathResource(resource);

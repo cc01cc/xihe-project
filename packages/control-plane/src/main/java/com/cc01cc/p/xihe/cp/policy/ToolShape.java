@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * Tool shape. See PLAN-0328 spec/approval.md §8.1.
+ * Tool shape. See spec/approval.md for the approval contract.
  *
  * <ul>
  *   <li>STRUCTURED — bounded effect (file/CRUD style tools); approval binding may include the

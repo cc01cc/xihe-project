@@ -5,10 +5,10 @@ import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
 /**
- * PLAN-0625 M2: one hook evaluation context. Records are immutable so advisors cannot smuggle
+ * One hook evaluation context. Records are immutable so advisors cannot smuggle
  * mutable request state between the gate and the (async) evaluation.
  *
- * @param actionClass the frozen action-class vocabulary value (D25-12, exact match — no globs)
+ * @param actionClass the frozen action-class vocabulary value (exact match — no globs)
  * @param payload     action-specific canonical JSON (e.g. {@code requestId}/{@code tool}/
  *                    {@code action} for {@code approval.ask}); never carries secrets
  * @param sessionId   the session the action belongs to

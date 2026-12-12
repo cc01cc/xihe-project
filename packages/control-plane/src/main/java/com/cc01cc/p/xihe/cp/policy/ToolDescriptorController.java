@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-1857: descriptor read/write faces for the three configuration layers.
+ * Descriptor read/write faces for the three configuration layers.
  *
  * <p>These routes are not a "unified tool config center". Each descriptor declares its own
  * parameter schema; the JSON body carries typed values and, at instance/workspace level, the
@@ -143,7 +143,7 @@ public class ToolDescriptorController {
     }
 
     /**
-     * task-2234: the resource page reads the same catalog fields that {@code tools/list}
+     * The resource page reads the same catalog fields that {@code tools/list}
      * publishes. Built-in Runtime descriptors come from the {@code __system__} server; a live MCP
      * alias has no server id on this descriptor row, so its issued prefix is the namespace name.
      */

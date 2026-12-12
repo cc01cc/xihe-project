@@ -12,9 +12,9 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * PLAN-0610 T1.4: resolves the request scope for grant evaluation and binding writes.
+ * Resolves the request scope for grant evaluation and binding writes.
  *
- * <p><b>Trusted inputs only</b> (design #8, "不信任请求参数"):</p>
+ * <p><b>Trusted inputs only</b> — a request parameter never decides scope:</p>
  *
  * <ul>
  *   <li>the effective workspace that {@code TenantContextInterceptor} already resolved and
@@ -24,12 +24,11 @@ import java.util.UUID;
  *       foreign workspace id in the path, a query parameter or a header.</li>
  * </ul>
  *
- * <p>W3-2a (round-4 P2, 口径统一): the membership check now has the administrator fallback
- * {@link AuthzContext#canWorkspaceAdmin(UUID, UUID)}. Without it the resolver and the two P0-1 call
- * sites disagreed about instance administrators: an {@code instance:admin} holder administers every
- * workspace by capability (decision #15) but was rejected here before its atoms were evaluated. The
- * fallback grants nothing by itself — the caller still has to pass the atom evaluation that
- * follows.</p>
+ * <p>The membership check admits the administrator fallback
+ * {@link AuthzContext#canWorkspaceAdmin(UUID, UUID)}. Without it this resolver and its call sites
+ * disagree about instance administrators: an {@code instance:admin} holder administers every
+ * workspace by capability but would be rejected here before its atoms were evaluated. The fallback
+ * grants nothing by itself — the caller still has to pass the atom evaluation that follows.</p>
  *
  * <p>A client-supplied {@code scope}/{@code scopeId} value is never used as a source; if it
  * contradicts the resolved scope the request is rejected ({@code 400 INVALID_SCOPE}) instead of

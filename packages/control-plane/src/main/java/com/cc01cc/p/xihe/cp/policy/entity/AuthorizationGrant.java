@@ -12,7 +12,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-/** permissions stores the canonical PLAN-0407 permission atom array. */
+/** permissions stores the canonical permission atom array. */
 @Entity
 @Table(name = "grants")
 public class AuthorizationGrant {
@@ -44,7 +44,7 @@ public class AuthorizationGrant {
     private String roleName;
 
     /**
-     * task-933 / R39 (V186): the preset this row was imported from. Display and
+     * The preset this row was imported from. Display and
      * &quot;compare / realign&quot; only — it never participates in a decision. Rows whose
      * {@code source} is not {@code assigned} keep it NULL (V186 backfills it only for a
      * unique preset match); {@code originPresetId} carries no constraint on purpose, an
@@ -58,7 +58,7 @@ public class AuthorizationGrant {
     private String templateName;
 
     /**
-     * PLAN-0610 (V87): the scope this materialized atom belongs to. {@code instance} rows always
+     * The scope this materialized atom belongs to. {@code instance} rows always
      * participate in evaluation; {@code workspace} rows only when the request resolves to that
      * workspace. Defaults to {@code instance} so every pre-V87 row keeps its (instance-wide)
      * meaning.

@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * PLAN-0610 T1.2/T1.15: the permission vocabulary of the access-role model.
+ * The permission vocabulary of the access-role model.
  *
  * <p>Two kinds of atom exist and they are <b>not</b> interchangeable:</p>
  *
@@ -23,11 +23,11 @@ import java.util.Set;
  *       {@code workspace:admin}. They answer "is this subject an administrator", not "may this
  *       subject perform action X on resource Y". They are resolved from the bindings at
  *       authentication time by {@link AuthzContext} and are <b>never</b> written to
- *       {@code grants} (decision #23).</li>
+ *       {@code grants}.</li>
  * </ul>
  *
- * <p>{@code scope_class} is the SSOT of this class (a {@code grant_preset_atoms} row stores the
- * atom name only, round-2 P1). Decision #27 collapses the vocabulary to exactly two classes:</p>
+ * <p>{@code scope_class} is the SSOT of this class: a {@code grant_preset_atoms} row stores the atom
+ * name only. The vocabulary has exactly two classes:</p>
  *
  * <ul>
  *   <li>{@link #SCOPE_CLASS_INSTANCE} — bindable in the instance scope only: the instance
@@ -38,20 +38,20 @@ import java.util.Set;
  *       {@code CREATE_SCHEDULED_TASK}, {@code MANAGE_SCHEDULED_TASK}),
  *       {@code SPAWN_AGENT} and {@code workspace:admin}: an instance-scope binding of them means
  *       "in every workspace", which is the same shape as {@code workspace:admin(both)}.</li>
- *   <li><b>SPAWN_AGENT is workspace-executable, not instance-only</b> (2026-11-04 ruling, task-25):
- *       its effect is "create a child Session/Run inside the same workspace" and the authorization
- *       path resolves the <b>session's agent principal</b> grants, not the human's. Keeping it in
- *       {@code INSTANCE_ONLY_ATOMS} blocked both the workspace binding
+ *   <li><b>SPAWN_AGENT is workspace-executable, not instance-only</b>: its effect is "create a child
+ *       Session/Run inside the same workspace" and the authorization path resolves the
+ *       <b>session's agent principal</b> grants, not the human's. Putting it in
+ *       {@code INSTANCE_ONLY_ATOMS} would block both the workspace binding
  *       ({@code 400 ROLE_SCOPE_MISMATCH}) and every agent principal
-     *       ({@link #agentPrincipalForbiddenAtoms()} includes the instance-only set except
-     *       {@code credential_use} since task-1659) — i.e. it made agent delegation impossible
-     *       regardless of role. Instance-only stays for actions that act on the whole instance
-     *       (accounts, roles, templates, credentials).</li>
+ *       ({@link #agentPrincipalForbiddenAtoms()} includes the instance-only set except
+ *       {@code credential_use}) — making agent delegation impossible regardless of role.
+ *       Instance-only stays for actions that act on the whole instance (accounts, roles, templates,
+ *       credentials).</li>
  * </ul>
  *
  * <p>The remaining risk — an instance-level capability leaking down to one workspace — is guarded
  * by the {@code instance} class: a workspace binding that carries one is rejected at write time
- * with {@code 400 ROLE_SCOPE_MISMATCH}, never silently dropped (decision #12).</p>
+ * with {@code 400 ROLE_SCOPE_MISMATCH}, never silently dropped.</p>
  */
 public final class PermissionAtomCatalog {
 
@@ -86,9 +86,9 @@ public final class PermissionAtomCatalog {
     private static final Map<String, Atom> ATOMS = buildAtoms();
 
     /**
-     * PLAN-0651 D51-30: the <b>only</b> implication chain, and it is used <b>solely</b> by
+     * The <b>only</b> implication chain, and it is used <b>solely</b> by
      * {@code RequesterAuthority.mayGrantCapability} (the escalation check). It is deliberately NOT
-     * applied to default sets: a built-in role receives N1–N10 through explicit seeds (greppable,
+     * applied to default sets: a built-in role receives its atoms through explicit seeds (greppable,
      * auditable), and a custom role never inherits anything implicitly.
      */
     private static final Map<String, Set<String>> IMPLIES = Map.of(
@@ -135,7 +135,7 @@ public final class PermissionAtomCatalog {
                 : SCOPE_CLASS_BOTH;
     }
 
-    /** task-830: canonical resources are derived by {@link ResourceNamespaces}, not here. */
+    /** Canonical resources are derived by {@link ResourceNamespaces}, not here. */
     private static String actionResource(String actionClass) {
         return ResourceNamespaces.canonicalResourceFor(actionClass);
     }
@@ -159,8 +159,8 @@ public final class PermissionAtomCatalog {
     }
 
     /**
-     * D-1935: atoms an ordinary agent holds by baseline while no human preset carries them.
-     * Owners must be able to raise an inherited agent cap, so the caller-subset rule (D-160)
+     * Atoms an ordinary agent holds by baseline while no human preset carries them.
+     * Owners must be able to raise an inherited agent cap, so the caller-subset rule
      * has to skip this set instead of hard-coding individual action names.
      */
     public static Set<String> agentBaselineAtoms() {
@@ -169,7 +169,7 @@ public final class PermissionAtomCatalog {
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
-    /** The instance-only atom set of decision #27 (the write-time scope guard). */
+    /** The instance-only atom set (the write-time scope guard). */
     public static Set<String> instanceOnlyAtoms() {
         return PermissionCatalogData.INSTANCE_ONLY_ATOMS.stream().map(name -> {
             String canonical = AtomNames.action(name);
@@ -178,13 +178,13 @@ public final class PermissionAtomCatalog {
     }
 
     /**
-     * PLAN-0629 (user ruling 2026-11-04): action classes an <b>agent principal</b> may never be
+     * Action classes an <b>agent principal</b> may never be
      * granted, because the agent is a grantee and not an administrator. The rule is atom-based, not
      * role-name based, so it keeps holding when a new role is invented from those atoms.
      *
      * <p>Derived from the vocabulary, never from a role list: every capability atom (they answer
      * "is this subject an administrator"), every instance-only atom except {@code credential_use}
-     * (task-1659: an agent may hold that one with an exact credential resource), plus the
+     * (an agent may hold that one with an exact credential resource), plus the
      * workspace-administration atoms — an agent may be managed by a workspace owner, it must not
      * manage the workspace or other subjects.</p>
      */

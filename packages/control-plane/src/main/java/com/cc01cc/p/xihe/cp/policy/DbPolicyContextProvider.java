@@ -16,19 +16,19 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Loads persisted tool faces and the approval-policy inputs for one request (PLAN-0328 M1,
- * spec §8; PLAN-0407 T2.8 removed rule-layer loading — adjudication retired, design #18/#21).
+ * Loads persisted tool faces and the approval-policy inputs for one request. Policy rules are not
+ * loaded: {@code policy_rules} rows store approval decisions, not adjudication inputs.
  *
  * <p>Face order is instance → workspace; workspace faces override instance faces for the same
  * tool.</p>
  *
- * <p><b>Cache</b> (spec §4.3): tool faces are cached per {@code (userId|workspaceId)} key together
+ * <p><b>Cache</b>: tool faces are cached per {@code (userId|workspaceId)} key together
  * with the per-process {@link PolicyVersion}; writers bump the version to invalidate. The session
  * approval mode and ask list are always read fresh, so they are never cached with the face
  * snapshot.</p>
  *
  * <p><b>Fail-closed</b>: any load failure is logged and yields {@link PolicyContext#failedClosed()}
- * (every builtin action class on the ask list), never allow (spec §4.3); failures are never cached.</p>
+ * (every builtin action class on the ask list), never allow; failures are never cached.</p>
  */
 @Component
 @Primary
@@ -39,10 +39,10 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
     private static final String SCOPE_INSTANCE = "instance";
     private static final String SCOPE_WORKSPACE = "workspace";
 
-    /** PLAN-0337: workspace-level approval mode lives in its own config domain. */
+    /** Workspace-level approval mode lives in its own config domain. */
     static final String APPROVAL_POLICY_DOMAIN = "approval-policy";
     static final String APPROVAL_MODE_KEY = "mode";
-    /** PLAN-0407 T2.8: the approval-policy ask list (design #19) lives in the same domain. */
+    /** The approval-policy ask list lives in the same domain. */
     static final String APPROVAL_ASK_KEY = "askActionClasses";
 
     private static final tools.jackson.databind.ObjectMapper ASK_MAPPER =
@@ -102,7 +102,7 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
                 modeLayer = null;
             }
 
-            // Ask list (PLAN-0407 T2.8): config value > code default; never session-overridden.
+            // Ask list: config value > code default; never session-overridden.
             List<String> ask = config == null ? null : config.askActionClasses();
             PolicyLayer askLayer = config == null || config.askActionClasses() == null
                     ? PolicyLayer.BUILTIN : config.layer();
@@ -208,7 +208,7 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         }
         return switch (source) {
             case "workspace" -> PolicyLayer.WORKSPACE;
-            // PLAN-0766: the shared default layer reports its own layer between user/workspace.
+            // The shared default layer reports its own layer between user and workspace.
             case "workspace-default" -> PolicyLayer.WORKSPACE_DEFAULT;
             case "user" -> PolicyLayer.USER;
             case "instance", "env" -> PolicyLayer.INSTANCE;

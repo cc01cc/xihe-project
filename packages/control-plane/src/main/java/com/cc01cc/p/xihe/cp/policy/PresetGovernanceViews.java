@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-996 / task-948: wire views of the preset governance face (compare / realign).
+ * Wire views of the preset governance face (compare / realign).
  *
  * <p>The four buckets are the <b>same</b> classification the reconciliation kernel acts on
  * ({@link PresetGovernanceService#classifyDiff}), so a caller never sees a difference the replay

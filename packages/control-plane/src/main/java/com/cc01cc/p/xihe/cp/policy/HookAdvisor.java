@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 /**
- * PLAN-0625 M2 (D25-10/15): a hook advisor — the seam every advice source implements.
+ * A hook advisor — the seam every advice source implements.
  *
  * <p>The gate asks the {@link HookAdvisorRegistry} for the advisors subscribed to an action class;
  * the registry returns beans implementing this interface. The built-in guard is the first
@@ -16,7 +16,7 @@ public interface HookAdvisor {
 
     /**
      * Evaluate one invocation. Implementations must be fail-closed: any uncertainty (timeout,
-     * unwired dependency, unparseable output) is reported as {@code ask} (D25-08), never as
+     * unwired dependency, unparseable output) is reported as {@code ask}, never as
      * {@code allow}.
      */
     HookVerdict advise(HookInvocation invocation);

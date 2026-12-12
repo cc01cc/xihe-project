@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.Objects;
 
 /**
- * One rule row: {actionClass, resource, effect}. See PLAN-0328 spec/approval.md §8.
+ * One rule row: {actionClass, resource, effect}. See {@code spec/approval.md}.
  *
- * <p>PLAN-0407 T2.8 retired rule adjudication: rows remain as approval storage (saved/reject
+ * <p>Rows are approval storage only (saved/reject
  * tiers, session state) and as dictionary inputs, but no longer select allow/ask/deny — the
  * grant lookup and the approval ask list do (design #18/#21).</p>
  *

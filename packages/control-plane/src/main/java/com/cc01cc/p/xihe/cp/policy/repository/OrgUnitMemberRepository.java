@@ -8,8 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch C) + M2-10b (G1): the `org_unit_members` row, and the one question G1
- * asks about a member — which workspaces it owns.
+ * The {@code org_unit_members} row, and the one question it asks about a member — which
+ * workspaces it owns.
  *
  * <p>`org_unit_members` is unique on `(member_kind, member_id)` (V164), so a subject sits in at most
  * one unit: adding a member to a second unit is a <b>move</b>, expressed here as an upsert on that
@@ -26,7 +26,7 @@ public class OrgUnitMemberRepository {
     public static final String KIND_AGENT_PRINCIPAL = "agent_principal";
 
     /**
-     * R25/R29 (task-960): one row of the "add a member" candidate read face. {@code memberKind} is
+     * One row of the "add a member" candidate read face. {@code memberKind} is
      * carried so a caller can merge the two subject tables into one picker without having to know
      * which table a row came from.
      *
@@ -68,7 +68,7 @@ public class OrgUnitMemberRepository {
     }
 
     /**
-     * R25/R29 (task-960): the only subjects that may be offered for the "add a member" action --
+     * The only subjects that may be offered for the "add a member" action --
      * <b>those that belong to no unit at all</b>.
      *
      * <p>The invariant is {@code candidates ∩ members(whole tree) == ∅}: the query filters with
@@ -84,7 +84,7 @@ public class OrgUnitMemberRepository {
      * a candidate row is meant to be a row {@code move} will accept. {@code query} is a
      * case-insensitive display-name search, nullable; it only narrows the set, never widens it.</p>
      *
-     * <p>The MVP has no free-floating member (R27, task-956), so a subject that is deactivated is
+     * <p>There is no free-floating member, so a subject that is deactivated is
      * also not a candidate: it has no unit to return to and cannot be re-added while disabled.</p>
      */
     public List<CandidateRow> findUnassignedCandidates(String memberKind, String query) {

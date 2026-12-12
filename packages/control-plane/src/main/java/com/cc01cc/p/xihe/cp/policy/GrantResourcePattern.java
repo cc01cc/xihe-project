@@ -8,15 +8,13 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * task-81 / DSD-1485: the <b>write face</b> of a grant resource pattern.
+ * The <b>write face</b> of a grant resource pattern.
  *
- * <p>Until this class existed the intersection kernel could already compare a declaration key
- * ({@code fs:<workspaceId>/<rel>}) against a request ({@link ResourceIdentity#matchesDeclaration}),
- * but <b>no API could produce such a value</b>: {@code POST/PATCH /api/v1/presets} always stored
- * {@link PermissionAtomCatalog.Atom#canonicalResource()} ({@code *} or {@code credential:*}), so the
- * only reachable branch in production was the wildcard. The gap was on the writer, not on the
- * evaluator — see the C1/C2 pair in
- * {@code internal/A03-xihe/evidence/2026-11-20-permission-system-design/README.md} §5.</p>
+ * <p>The intersection kernel can compare a declaration key ({@code fs:<workspaceId>/<rel>}) against a
+ * request ({@link ResourceIdentity#matchesDeclaration}); this class is what lets an API produce such
+ * a value. Without it {@code POST/PATCH /api/v1/presets} only stores
+ * {@link PermissionAtomCatalog.Atom#canonicalResource()} ({@code *} or {@code credential:*}), and the
+ * only reachable branch is the wildcard. The gap is on the writer, not on the evaluator.</p>
  *
  * <p>Rules (fail-closed, one place so create/update cannot drift):</p>
  *
@@ -36,7 +34,7 @@ import java.util.UUID;
  * <b>existing</b> workspace, the relative part must be a plain path (no dot segments, no
  * backslashes, no wildcard, no drive letter, no empty segment — {@link ResourceIdentity#parseDeclaration}
  * plus the segment loop below), the whole key must fit {@code grant_preset_atoms.resource_pattern}
- * ({@code VARCHAR(255)}, V87), and the caller must be allowed to administer bindings <b>in that
+ * ({@code VARCHAR(255)}), and the caller must be allowed to administer bindings <b>in that
  * workspace</b>. That last gate is deliberately separate from {@link GrantabilityGuard}: its
  * {@code heldCovers} asks "does the caller hold {@code read} at some resource", and a caller holding
  * {@code read@*} covers any narrow pattern, so it can never answer "may this caller hand out write
@@ -48,7 +46,7 @@ public class GrantResourcePattern {
     /** RFC 9457 {@code code} for a rejected pattern (400). */
     public static final String CODE_INVALID = "INVALID_GRANT_RESOURCE";
 
-    /** V87: {@code grant_preset_atoms.resource_pattern VARCHAR(255) NOT NULL}. */
+    /** {@code grant_preset_atoms.resource_pattern} is {@code VARCHAR(255) NOT NULL}. */
     static final int MAX_LENGTH = 255;
 
     private final WorkspaceRepository workspaces;
@@ -67,7 +65,7 @@ public class GrantResourcePattern {
         String canonical = atom.canonicalResource();
         String raw = requested == null ? null : requested.trim();
         if (ResourceNamespaces.isRequestResource(canonical)) {
-            // task-835: approve is always about THIS request's resource. Neither a blank pattern
+            // Approve is always about THIS request's resource. Neither a blank pattern
             // (which would become the canonical default) nor `*` may be stored: either one turns a
             // single approval grant into "approve anything".
             if (raw == null || raw.isEmpty() || PermissionAtomCatalog.WILDCARD.equals(raw)
@@ -108,8 +106,8 @@ public class GrantResourcePattern {
     }
 
     /**
-     * task-870 / D-1921: {@code mcp:*} and {@code mcp:<canonicalId>} are the only writable MCP
-     * shapes. A non-canonical id is refused with the canonical suggestion instead of being stored
+     * {@code mcp:*} and {@code mcp:<canonicalId>} are the only writable MCP shapes. A non-canonical
+     * id is refused with the canonical suggestion instead of being stored
      * inert: a grant that never matches because of a casing/spacing difference is indistinguishable
      * from a typo, and silently accepting it would hide the mistake.
      */
@@ -137,7 +135,7 @@ public class GrantResourcePattern {
     }
 
     /**
-     * task-830: the registry decides which namespaces may appear in a stored grant. The three
+     * The registry decides which namespaces may appear in a stored grant. The three
      * refusals are distinct on purpose — they are different mistakes, and the message says which:
      *
      * <ul>

@@ -6,7 +6,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Tiered query internal API (PLAN-0407 T3.1, spec §5). Service Bearer only
+ * Tiered query internal API. Service Bearer only
  * ({@code /internal/v1/**} → role INTERNAL_SERVICE); errors surface through the global
  * RFC 9457 handler as problem+json.
  */

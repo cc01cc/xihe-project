@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0610 角色绑定（V87 {@code grant_preset_bindings}）：role × subject × scope。
+ * 角色绑定（{@code grant_preset_bindings}）：role × subject × scope。
  *
  * <p>Scopes are <b>explicit and non-inheriting</b> (design #11): an instance-scope binding does
  * not produce workspace-scoped atoms and a workspace binding does not reach the instance. The

@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.policy;
 
 /**
  * Built-in-only context: no persisted layers or faces. Used where identity is unavailable
- * (legacy callers) and as the default in unit tests (PLAN-0328 M1).
+ * and as the default in unit tests.
  */
 public class BuiltinPolicyContextProvider implements PolicyContextProvider {
 

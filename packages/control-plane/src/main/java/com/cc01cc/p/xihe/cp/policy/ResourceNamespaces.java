@@ -9,23 +9,22 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * task-830 / DEV-037: the <b>one</b> registry of grant-resource namespaces.
+ * The <b>one</b> registry of grant-resource namespaces (DEV-037).
  *
  * <p>A grant resource is a <b>namespace + value</b> canonical string ({@code fs:<workspaceId>/<rel>},
- * {@code credential:<uuid>}, {@code skill:<uuid>}). Before this class every prefix was a literal in
- * its consumer ({@code ResourceIdentity}, {@code ToolFaceRegistry}), so a new family meant touching
- * several parsers and nothing forced an unknown namespace to fail closed. The registry declares,
- * per namespace, the matcher that decides coverage and whether the namespace may be written to a
- * grant at all:</p>
+ * {@code credential:<uuid>}, {@code skill:<uuid>}). Keeping every prefix as a literal in its consumer
+ * ({@code ResourceIdentity}, {@code ToolFaceRegistry}) means a new family touches several parsers and
+ * nothing forces an unknown namespace to fail closed. This registry declares, per namespace, the
+ * matcher that decides coverage and whether the namespace may be written to a grant at all:</p>
  *
  * <ul>
  *   <li>{@link Matcher#EXACT} — equal values, plus a {@code ns:*} ceiling. {@code credential} keeps
  *       its own stricter rule in {@link ToolFaceRegistry#isCanonicalCredentialResource}.</li>
  *   <li>{@link Matcher#PREFIX} — equal value or a slash-segment prefix ({@code fs:ws/a} covers
- *       {@code fs:ws/a/b}). This is why the legacy single-segment {@code fs:<workspaceId>} covers the
+ *       {@code fs:ws/a/b}). This is why a single-segment {@code fs:<workspaceId>} covers the
  *       whole workspace.</li>
- *   <li>{@link Matcher#TREE} — hierarchical coverage. {@code agent-unit:} was registered by
- *       task-935 for the spawn hierarchy: it is the <b>agent's own unit subtree</b>, never the
+ *   <li>{@link Matcher#TREE} — hierarchical coverage. {@code agent-unit:} is registered for the
+ *       spawn hierarchy: it is the <b>agent's own unit subtree</b>, never the
  *       visibility scope. The visibility namespace {@code org:} stays unregistered (DEV-037 §2):
  *       "which units may I see" is conditions, "which unit may this spawn target" is the resource
  *       axis. Registering {@code agent-unit} instead of {@code org} keeps those two questions
@@ -62,7 +61,7 @@ public final class ResourceNamespaces {
     public static final String CREDENTIAL = "credential";
     public static final String SKILL = "skill";
     /**
-     * task-870 / D-1921: an external MCP server as a resource. {@code mcp:<serverId>} is appended
+     * An external MCP server as a resource. {@code mcp:<serverId>} is appended
      * to every gateway tool call's resources and ANDed with the object resource(s) the tool
      * arguments produce. It is a <b>gate</b> (the channel), never a replacement for the object: a
      * principal holding {@code write @ mcp:server} but not {@code write @ fs:ws/a} must still be
@@ -79,7 +78,7 @@ public final class ResourceNamespaces {
     public static final String ORG_TREE = "org";
 
     /**
-     * task-935: the spawn-hierarchy namespace. Value is an org-unit ltree path written with
+     * The spawn-hierarchy namespace. Value is an org-unit ltree path written with
      * {@code /} separators (the {@link Matcher#TREE} boundary), e.g. {@code agent-unit:root/team}.
      * The pattern is the caller's own unit subtree; a target under a sibling is outside it.
      * Evaluation-only: it is derived from {@code org_unit_members} at request time and never
@@ -87,7 +86,7 @@ public final class ResourceNamespaces {
      */
     public static final String AGENT_UNIT = "agent-unit";
     /**
-     * D-2002: a concrete Agent principal as a governance resource ({@code agent:<principalId>}).
+     * A concrete Agent principal as a governance resource ({@code agent:<principalId>}).
      * The namespace is evaluation-only — the owner relation lives on
      * {@code agent_principals.agent_owner_user_id}, never in a persisted role grant.
      */
@@ -95,7 +94,7 @@ public final class ResourceNamespaces {
 
     public static final String WILDCARD = "*";
     /**
-     * task-835: the canonical resource of {@code action:approve}. Approving is always about
+     * The canonical resource of {@code action:approve}. Approving is always about
      * <b>this</b> request's object, so the atom must never default to {@link #WILDCARD} (one
      * approve grant would then approve every resource). The sentinel is the marker the evaluator
      * reads as "match the request's own resource"; the write face refuses it from an API.
@@ -115,7 +114,7 @@ public final class ResourceNamespaces {
      * The CP-owned gateway ids. They are not MCP servers a user can grant: they address the
      * built-in tool surface ({@code write_file}, {@code spawn_agent}, …). Appending them as
      * {@code mcp:__system__} would make every agent preset fail the AND gate, because agent
-     * presets hold no wildcard (task-870 hard condition).
+     * presets hold no wildcard.
      */
     public static final Set<String> BUILTIN_MCP_SERVER_IDS = Set.of("__system__", "__cp__");
 
@@ -190,7 +189,7 @@ public final class ResourceNamespaces {
         }
         String namespace = namespaceOf(value);
         if (namespace == null) {
-            // Legacy bare path resource (e.g. `notes/today.md`): legal, matched as a path.
+            // Bare path resource (e.g. `notes/today.md`): legal, matched as a path.
             return Grantability.GRANTABLE;
         }
         Optional<Namespace> registered = find(namespace);
@@ -244,7 +243,7 @@ public final class ResourceNamespaces {
     }
 
     /**
-     * task-935: the spawn hierarchy resource for one org-unit ltree path. The stored ltree uses
+     * The spawn hierarchy resource for one org-unit ltree path. The stored ltree uses
      * {@code .} as its separator; the resource axis uses {@code /} so {@link Matcher#TREE} can
      * cover descendants on segment boundaries. A blank path yields {@code null} (nothing to append).
      */
@@ -271,7 +270,7 @@ public final class ResourceNamespaces {
     }
 
     /**
-     * task-870 / D-1921: the stable canonical id for an MCP server.
+     * The stable canonical id for an MCP server.
      *
      * <p>Two shapes exist in the mapping: a UUID (remote server rows and sticky aliases) and the
      * stdio server name. A UUID is already stable and is
@@ -313,8 +312,9 @@ public final class ResourceNamespaces {
 
     /**
      * The canonical resource of a gateway tool call ({@code mcp:<canonicalId>}), or {@code null}
-     * for a built-in gateway id / an unusable id. {@code null} means "nothing to append"; the MCP
-     * gateway treats an unusable non-builtin id as fail-closed before it reaches this method.
+     * when the id is a built-in gateway id or unusable. A {@code null} answer means "nothing to
+     * append"; the MCP gateway treats an unusable non-builtin id as fail-closed before it reaches
+     * this method.
      */
     public static String mcpServerResource(String rawServerId) {
         if (isBuiltinMcpServerId(rawServerId)) {
@@ -327,7 +327,7 @@ public final class ResourceNamespaces {
     /**
      * True when the resource is a filesystem-shaped value. Only these participate in path
      * containment / protected-file checks; {@code mcp:}, {@code credential:} and {@code skill:} are
-     * identities, not paths (task-870 consumer audit).
+     * identities, not paths.
      */
     public static boolean isPathResource(String resource) {
         String namespace = namespaceOf(resource);

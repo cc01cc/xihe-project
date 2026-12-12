@@ -12,11 +12,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0771 M3 (contract {@code 37e7ddd8}, D-932 contract-first): the thin orchestration behind
+ * The thin orchestration behind
  * {@code /api/v1/instance/credentials}.
  *
- * <p>The owner model was already settled by task-166: an instance credential is
- * {@code owner_type=INSTANCE} with an empty {@code owner_id} (D-1009), stored under a database
+ * <p>The owner model is fixed: an instance credential is
+ * {@code owner_type=INSTANCE} with an empty {@code owner_id}, stored under a database
  * pairing constraint (V155). This service therefore adds no owner logic of its own; it only:
  * </p>
  * <ol>
@@ -52,9 +52,9 @@ public class InstanceCredentialService {
 
     @Transactional(readOnly = true)
     public List<CredentialAdminService.CredentialSummary> list(String actorUserId) {
-        // "INSTANCE" + null owner id: the row set the owner model defines (D-1009). Passing a null
+        // "INSTANCE" + null owner id: the row set the owner model defines. Passing a null
         // owner id into the ordinary two-argument lookup would compile to "owner_id = null" and
-        // silently return nothing (task-166), which is why CredentialAdminService normalizes first.
+        // silently return nothing, which is why CredentialAdminService normalizes first.
         return adminService.list(actorUserId, Credential.OWNER_INSTANCE, null);
     }
 

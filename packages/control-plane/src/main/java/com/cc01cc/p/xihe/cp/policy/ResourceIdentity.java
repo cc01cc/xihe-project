@@ -4,7 +4,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * Q-d 双键资源标识（task-521）。
+ * 双键资源标识。
  *
  * <p><b>声明键</b> {@code fs:<rootScopeId>/<rel>}：可审计、可落 grant 行；不含宿主绝对路径。
  * <b>求交键</b> {@code phys:<归一化绝对路径>}：只在求值期构造，<b>不写回 grant 行</b> ——
@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  */
 public final class ResourceIdentity {
 
-    /** task-830: the prefixes come from {@link ResourceNamespaces} (the one namespace registry). */
+    /** The prefixes come from {@link ResourceNamespaces} (the one namespace registry). */
     public static final String DECLARATION_PREFIX = ResourceNamespaces.FS_PREFIX;
     public static final String PHYSICAL_PREFIX = ResourceNamespaces.PHYS_PREFIX;
 

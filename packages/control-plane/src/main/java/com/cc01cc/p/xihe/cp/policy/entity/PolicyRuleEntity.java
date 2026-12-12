@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A persisted authorization rule (PLAN-0328 M1, spec §5/§7).
+ * A persisted authorization rule.
  *
  * <p>{@code layer} ∈ instance | user | workspace；{@code ownerId} 为 userId / workspaceId，
  * instance 层为 NULL。{@code locked} 规则只允许 deny/ask（V15 有 CHECK 约束）。</p>

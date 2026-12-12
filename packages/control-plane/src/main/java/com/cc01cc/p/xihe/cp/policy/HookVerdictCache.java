@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0625 M2 (D25-13): in-memory verdict cache — fingerprint {@code SHA-256(kind ‖ actionClass ‖
+ * In-memory verdict cache — fingerprint {@code SHA-256(kind ‖ actionClass ‖
  * sorted(resources) ‖ canonical whitelist key)} with a 300s TTL. Wrong-cache loss is one extra
  * model call, which is exactly what the budget ruling accepts; the durable, auditable record of
  * advice remains the approval's {@code policySummary.hooks} section.
@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class HookVerdictCache {
 
-    /** D25-13 ruling: 300 seconds. */
+    /** Verdict TTL: 300 seconds. */
     public static final long TTL_MILLIS = 300_000;
 
     private record Entry(HookVerdict verdict, long expiresAt) {
@@ -52,7 +52,7 @@ public class HookVerdictCache {
     }
 
     /**
-     * The D25-13 fingerprint. Resources are sorted so set-order never changes the key; the
+     * The fingerprint. Resources are sorted so set-order never changes the key; the
      * whitelist key is normalized (trim + lowercase) like the 0612 path normalization precedent.
      */
     public static String fingerprint(String kind, String actionClass,

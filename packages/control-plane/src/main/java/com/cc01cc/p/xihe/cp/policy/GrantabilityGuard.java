@@ -19,12 +19,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0673 M1: the <b>single</b> grant-side guard ("闸门②"). Every write path that grants access
- * roles or role bindings must call {@link #assertGrantable(Set, AccessScope)} from its service
- * layer; controllers keep only the authentication/atom gate ({@code MANAGE_ROLES}) and never decide
- * subset questions themselves.
+ * The <b>single</b> grant-side guard. Every write path that grants access roles or role bindings
+ * must call {@link #assertGrantable(Set, AccessScope)} from its service layer; controllers keep only
+ * the authentication/atom gate ({@code MANAGE_ROLES}) and never decide subset questions themselves.
  *
- * <p>Two-layer judgement (design §6):</p>
+ * <p>Two-layer judgement:</p>
  * <ul>
  *   <li><b>Role definition</b> ({@code scope == null}): the role's atoms must be a subset of what
  *       the caller holds in <b>any</b> scope. A definition is inert until bound; the binding path
@@ -34,20 +33,20 @@ import java.util.UUID;
  *       addressed workspace (instance ⊇ workspace, never the reverse).</li>
  * </ul>
  *
- * <p><b>Agent templates are the one documented exception</b> (task-971): materializing an agent
- * preset is not "granting" in the human sense — the caller instantiates a platform-managed template
- * whose atoms the platform, not the caller, decides (a human deliberately does not hold
- * {@code action:clone}; an agent preset does, per D-1935). That path uses the named
+ * <p><b>Agent templates are the one documented exception</b>: materializing an agent preset is not
+ * "granting" in the human sense — the caller instantiates a platform-managed template whose atoms
+ * the platform, not the caller, decides (a human deliberately does not hold {@code action:clone}; an
+ * agent preset does). That path uses the named
  * {@link #assertAgentTemplateGrantable(Set, AccessScope)} instead of the subset question: the atom
  * must be one an agent may hold at all, and the caller must hold the agent-tier authority for the
  * target scope. Human-to-human grants and role definitions keep {@link #assertGrantable} verbatim.</p>
  *
  * <p>Refusal shape: <b>403 {@code PRIVILEGE_ESCALATION}</b> with the offending atoms named. The
- * {@code cap} gate (BL-287) stays a separate <b>409</b> — this guard never answers 409.</p>
+ * {@code cap} gate stays a separate <b>409</b> — this guard never answers 409.</p>
  *
- * <p><b>M2 hook (D-166, do not implement here):</b> a caller holding {@code GRANT_ANY_ATOM} at
- * instance scope bypasses the subset check, and every bypass use must be audited. The TODO below is
- * the reserved seam so M2 only fills the branch.</p>
+ * <p><b>Bypass:</b> a caller holding {@code GRANT_ANY_ATOM} at instance scope skips the subset check,
+ * and every use is audited with the exact atoms it skipped — the bypass must stay visible in the
+ * audit trail.</p>
  */
 @Service
 public class GrantabilityGuard {
@@ -115,16 +114,15 @@ public class GrantabilityGuard {
      * The resource a name-path request really carries: the catalog's canonical resource for that
      * atom ({@code *} for ordinary actions, {@code credential:*} for the credential family).
      *
-     * <p>PLAN-0673: the name path used a literal {@code "*"}, which made every credential atom
-     * request <b>wider</b> than the rows materialised from {@code grant_preset_atoms} — a legitimate
-     * holder of {@code (credential_use, credential:*)} was then denied by the very
-     * "concrete-does-not-cover-wildcard" rule this fix introduced (the {@code *} here was a
-     * conversion artefact, not a real wildcard request). Unknown names keep the wildcard shape so
-     * they still fail the subset judgement with 403 instead of turning into a 400.</p>
+     * <p>The name path must not use a literal {@code "*"}: that makes every credential atom request
+     * <b>wider</b> than the rows materialised from {@code grant_preset_atoms}, so a legitimate holder
+     * of {@code (credential_use, credential:*)} is denied by the "concrete-does-not-cover-wildcard"
+     * rule. The canonical resource is a catalog fact, not a wildcard request. Unknown names keep the
+     * wildcard shape so they fail the subset judgement with 403 instead of turning into a 400.</p>
      */
     private static String canonicalResourceOf(String name) {
         try {
-            // task-830: canonical resources (including `credential:*`) come from the atom catalog,
+            // Canonical resources (including `credential:*`) come from the atom catalog,
             // which derives them through ResourceNamespaces — one registry, not a second copy here.
             return PermissionAtomCatalog.atom(name).canonicalResource();
         } catch (RuntimeException unknownAtom) {
@@ -141,7 +139,7 @@ public class GrantabilityGuard {
         }
         Set<GrantIntersectionEvaluator.PermissionAtom> requested = requestedRows == null
                 ? Set.of() : new LinkedHashSet<>(requestedRows);
-        // PLAN-0673 M2 / D-166: the single bypass. It is an ATOM, never a role-name check; every use
+        // The single bypass. It is an ATOM, never a role-name check; every use
         // is audited with the exact list of atoms the caller does not hold ("bypassed what").
         if (requester.holdsActionAtom(subjectId, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM, null)) {
             List<String> skipped = exceedingRows(subjectId, requested, scope);
@@ -158,15 +156,15 @@ public class GrantabilityGuard {
     }
 
     /**
-     * task-971: the <b>agent-template</b> write judgement — the deliberate counterpart of
+     * The <b>agent-template</b> write judgement — the deliberate counterpart of
      * {@link #assertGrantable} for one specific write shape.
      *
      * <p>Why the subset rule does not belong here: when a human creates an agent, it is not handing
      * itself (or another human) any atom; it is instantiating a managed template. The platform
-     * decides which atoms an agent may carry (D-1935: agents clone by default, humans do not), so
+     * decides which atoms an agent may carry (agents clone by default, humans do not), so
      * "the caller does not hold {@code action:clone}" is not an escalation signal — it is the design.
      * Asking the subset question there refused the whole "member creates their own agent" flow
-     * (task-971: {@code 403 PRIVILEGE_ESCALATION action:clone@*}).</p>
+     * ({@code 403 PRIVILEGE_ESCALATION action:clone@*}).</p>
      *
      * <p>The two questions that <b>do</b> govern this write, in order:</p>
      * <ol>
@@ -245,7 +243,7 @@ public class GrantabilityGuard {
             // Definition judgement: "held anywhere" = instance ∪ every workspace the caller is bound
             // in — but compared as action+RESOURCE rows, not names. A caller holding only
             // `read@file1` must not be able to define a role carrying the catalog's `read@*` row,
-            // otherwise the definition itself is the escalation (PLAN-0673 resource granularity).
+            // otherwise the definition itself is the escalation: the comparison is at resource granularity.
             // Capability atoms keep the capability-projection branch.
             AuthzContext.Capabilities capabilities = authzContext.capabilitiesFor(subjectId);
             List<UUID> scopes = new ArrayList<>();
@@ -281,8 +279,9 @@ public class GrantabilityGuard {
      *
      * <p>{@code held} is the caller's row set at exactly {@code workspaceId} ({@code null} =
      * instance). Coverage is directional: a held <b>wildcard</b> covers a concrete request, a held
-     * <b>concrete</b> resource never covers {@code *} — that direction is the whole point of the
-     * PLAN-0673 fix. Capability atoms are answered from the capability projection instead of rows.
+     * <b>concrete</b> resource never covers {@code *} — that direction is the whole point of
+     * comparing at resource granularity. Capability atoms are answered from the capability projection
+     * instead of rows.
      */
     private boolean heldCovers(Set<GrantIntersectionEvaluator.PermissionAtom> held,
             AuthzContext.Capabilities capabilities, UUID workspaceId,
@@ -357,7 +356,7 @@ public class GrantabilityGuard {
         if (capabilities.holdsCapability(atom, workspaceId)) {
             return true;
         }
-        // PLAN-0651 D51-30: the single implication chain is honoured on the grant path only.
+        // The single implication chain is honoured on the grant path only.
         for (String holder : PermissionAtomCatalog.impliedHolders(atom)) {
             if (capabilities.holdsCapability(holder, workspaceId)) {
                 return true;

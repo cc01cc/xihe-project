@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0610 授权预设（grant preset，V87 {@code roles}，V182 {@code grant_presets}）。
+ * 授权预设（grant preset，{@code grant_presets}）。
  *
  * <p>Preset definitions are instance-wide; the <em>scope</em> of a preset lives on the binding
  * ({@link GrantPresetBinding}) and on the materialized {@link AuthorizationGrant} row. A role

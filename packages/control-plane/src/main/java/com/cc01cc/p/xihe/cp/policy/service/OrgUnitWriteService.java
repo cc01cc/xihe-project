@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch B): create / rename / move, the three write endpoints.
+ * Create / rename / move, the three write endpoints.
  *
  * <p><b>Refusals come from the database where the database can judge</b>, and are translated here
  * rather than re-decided:</p>
@@ -35,7 +35,7 @@ import java.util.UUID;
  *       for the constraint, and the trigger still catches anything it misses.</li>
  *   <li><b>Sibling name</b> — `uq_org_units_sibling_name` is `UNIQUE NULLS NOT DISTINCT
  *       (parent_id, name)` (V163), so two roots cannot share a name. A duplicate is `409`, never a
- *       second row: D-1116 says a UI hint cannot repair two units with one name — it can only say
+ *       second row: a UI hint cannot repair two units with one name — it can only say
  *       "exists", and the user wants "only one".</li>
  * </ul>
  *
@@ -117,7 +117,7 @@ public class OrgUnitWriteService {
     public OrgUnitWireView.Node move(String unitIdValue, String parentIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
         OrgUnitReadRepository.UnitRow unit = require(unitIdValue, scope);
-        // task-1909 requirement 5: the central group is the one node whose position decides where
+        // The central group is the one node whose position decides where
         // grant inheritance stops. A move is a structural change to that decision, so it is refused
         // here as an operator error rather than allowed to silently reshape the authorization tree.
         // Renaming stays allowed: the card keeps the name editable and only freezes the kind.
@@ -150,7 +150,7 @@ public class OrgUnitWriteService {
     }
 
     /**
-     * R32: delete an <b>empty</b> org unit (task-956).
+     * Delete an <b>empty</b> org unit.
      *
      * <p><b>Cascade contract, stated rather than implied.</b> A unit is deletable only when it has
      * no direct children and no members; both answers are counted and returned to the caller in the
@@ -239,7 +239,7 @@ public class OrgUnitWriteService {
     }
 
     /**
-     * Refuse a structural write against a central group (task-1909).
+     * Refuse a structural write against a central group.
      *
      * <p>The kind is frozen by the card: an operator may rename the central group but may not move
      * or delete it. Enforced here rather than in a database constraint because the refusal has to
@@ -266,7 +266,7 @@ public class OrgUnitWriteService {
         return trimmed;
     }
 
-    /** ltree labels are UUIDs without hyphens (D-1116; the V163 CHECK enforces one spelling). */
+    /** ltree labels are UUIDs without hyphens; the CHECK enforces one spelling. */
     private static String label(UUID id) {
         return id.toString().replace("-", "");
     }

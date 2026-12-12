@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * PLAN-0773 M1-9 (D-1118): the <b>one</b> place that answers "may this role be bound inside an
+ * The <b>one</b> place that answers "may this role be bound inside an
  * org unit".
  *
  * <p>The rule is a <b>whitelist over role atoms</b>: a role may be bound to an org unit only when
@@ -19,7 +19,7 @@ import java.util.function.Function;
  * {@link #ATOM_READ_ORG_UNIT_MEMBERS}). Anything else — most importantly any atom whose
  * {@link PermissionAtomCatalog} scope class is not {@code instance} — is refused.</p>
  *
- * <p>Why a whitelist and not a blacklist (D-1117 was reversed by D-1118):</p>
+ * <p>Why a whitelist and not a blacklist:</p>
  *
  * <ol>
  *   <li>a blacklist only excludes the scope classes its author thought of; a fourth class added
@@ -54,7 +54,6 @@ import java.util.function.Function;
  * a membership row is the instance-level holder and sees the whole tree (design §4.2). That order
  * lives in {@code OrgUnitAccess}, the single scope resolver both faces share.</p>
  *
- * @author PLAN-0773 M1-9
  */
 public final class OrgUnitGovernancePolicy {
 

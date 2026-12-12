@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0610 W3-2a: the access-role definition surface (design §3.5).
+ * The access-role definition surface.
  *
  * <pre>
  * GET    /api/v1/presets/catalog      67 atoms (64 action + 3 capability) with scope_class
@@ -26,21 +26,19 @@ import java.util.UUID;
  * POST   /api/v1/presets              create a custom preset
  * PATCH  /api/v1/presets/{presetId}     rename / re-describe / re-atom a custom preset; system presets:
  *                                   display name only (409 SYSTEM_ROLE_IMMUTABLE)
- * DELETE /api/v1/presets/{presetId}     204; system preset or still-bound preset → 409
+ * {@code DELETE /api/v1/presets/{presetId}}     204; system preset or still-bound preset → 409
  * </pre>
  *
  * <p>The admin gate is {@code MANAGE_ROLES}. It is an <b>action atom</b>, so it cannot be an authority
- * (decision #23 / R2-5: only capability atoms become {@code cap:*} authorities); the expression
- * therefore asks {@link RequesterAuthority} to evaluate the grant rows with the same scoped read
- * the kernel uses. Adding a fourth capability atom for this gate would break the vocabulary the rest
- * of the plan relies on.</p>
+ * (only capability atoms become {@code cap:*} authorities); the expression therefore asks
+ * {@link RequesterAuthority} to evaluate the grant rows with the same scoped read the kernel uses.
+ * A dedicated capability atom for this gate would split the vocabulary in two.</p>
  *
- * <p>PLAN-0667 addendum (Lead ruling 2026-11-05, real-stack gap 1): a caller who may <b>bind agents</b>
- * ({@code MANAGE_WORKSPACE_AGENTS} in the {@code workspaceId} context, or the instance-tier
- * {@code MANAGE_AGENT_PRINCIPALS}) can also {@code GET /presets} — but only the agent-bindable
- * subset ({@link GrantPresetAdminService#listAgentBindable()}). Otherwise the 0667 binding picker had no
- * candidates for a workspace OWNER (the old gate answered 403). Callers holding {@code MANAGE_ROLES}
- * keep the full admin list, so the role settings panel is unchanged.</p>
+ * <p>A caller who may <b>bind agents</b> ({@code MANAGE_WORKSPACE_AGENTS} in the {@code workspaceId}
+ * context, or the instance-tier {@code MANAGE_AGENT_PRINCIPALS}) can also {@code GET /presets} — but
+ * only the agent-bindable subset ({@link GrantPresetAdminService#listAgentBindable()}). Without that
+ * arm the binding picker has no candidates for a workspace OWNER. Callers holding
+ * {@code MANAGE_ROLES} keep the full admin list.</p>
  *
  * <p>The controller only translates HTTP; validation, locking, materialization, cache invalidation
  * and auditing live in {@link GrantPresetAdminService}.</p>
@@ -61,7 +59,7 @@ public class GrantPresetController {
     }
 
     /**
-     * The atom vocabulary with server-resolved display labels (D51-37). {@code locale} is explicit
+     * The atom vocabulary with server-resolved display labels. {@code locale} is explicit
      * ({@code zh-CN} default, {@code en-US} supported) so the UI never carries a label table of its
      * own; an unknown value falls back to {@code zh-CN}.
      */

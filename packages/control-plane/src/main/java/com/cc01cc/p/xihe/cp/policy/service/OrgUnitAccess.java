@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11: the one place that answers "may this caller see/touch this org unit", shared by
+ * The one place that answers "may this caller see/touch this org unit", shared by
  * the read endpoints (batch A) and the write endpoints (batch B).
  *
  * <p><b>The order is the judgement</b>, and it is the same on both faces:</p>

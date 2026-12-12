@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * task-1857: the real built-in tool census and its configurable parameter schema.
+ * The real built-in tool census and its configurable parameter schema.
  *
  * <p>Tool names come from {@link ToolFaceRegistry#knownTools()}, the same registry that classifies
  * real Runtime/CP tool calls. This class does not invent tools. Parameter schemas list only knobs

@@ -3,11 +3,9 @@ package com.cc01cc.p.xihe.cp.policy;
 /**
  * Shape-aware resource matcher and approval mode constants.
  *
- * <p>PLAN-0407 T2.8 (design #18/#21/#27) retired the layered rule adjudication that used to live
- * here ({@code resolve} → layer selection → allow/ask/deny): authorization is now the grant
- * lookup and the approval trigger is the approval-policy ask list. What remains is the shared
- * matcher consumed by {@link GrantIntersectionEvaluator} (design #27: keep the shared
- * implementation, drop the rule verdict machinery) plus the {@code manual}/{@code auto} approval
+ * <p>There is no layered rule adjudication here: authorization is the grant lookup and the
+ * approval trigger is the approval-policy ask list. What remains is the shared matcher consumed by
+ * {@link GrantIntersectionEvaluator}, plus the {@code manual}/{@code auto} approval
  * mode constants that belong to the approval system.</p>
  */
 public class LayeredPolicyResolver {
@@ -38,7 +36,7 @@ public class LayeredPolicyResolver {
         String normalizedPattern;
         String normalizedValue;
         if (pathSemantics) {
-            // task-505: the single LEXICAL normalisation, shared with the containment check. It
+            // The single LEXICAL normalisation, shared with the containment check. It
             // returns null for dot segments / UNC / invalid values (fail-closed); auth must never
             // match a literal `ws/src/../secrets` the runtime would canonicalise outside.
             normalizedPattern = PathKey.lexicalPattern(pattern);

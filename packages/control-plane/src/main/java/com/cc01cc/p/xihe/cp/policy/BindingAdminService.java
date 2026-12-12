@@ -33,7 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0610 W3-2a: {@code GET/PUT /api/v1/bindings} (design §3.5).
+ * {@code GET/PUT /api/v1/bindings}: the scope's complete user binding set.
  *
  * <p>The PUT is a <b>full replacement of one scope's user bindings</b>: the body is the complete
  * desired set; rows that are absent get deleted, new pairs get inserted. It is computed as a diff,
@@ -51,19 +51,19 @@ import java.util.UUID;
  *       {@code MANAGE_WORKSPACE_AGENTS} in that workspace ({@code 403 FORBIDDEN});</li>
  *   <li>subject existence ({@code 404 USER_NOT_FOUND}) and terminal state
  *       ({@code 409 USER_DELETED}), role existence ({@code 404 ROLE_NOT_FOUND});</li>
- *   <li>atom/scope compatibility ({@code 400 ROLE_SCOPE_MISMATCH}, decision #12 / #27);</li>
+ *   <li>atom/scope compatibility ({@code 400 ROLE_SCOPE_MISMATCH}): an atom may only be bound in a
+ *       scope its role declares;</li>
  *   <li>escalation: the caller must already hold every atom it hands out
  *       ({@code 403 PRIVILEGE_ESCALATION}).</li>
  * </ol>
  *
  * <p>Every affected subject is re-materialized in the same transaction: {@code source='assigned'}
- * atoms (the current value since V186/task-933; the older {@code source='preset'} is a historical
- * value only) are reconciled and the capability cache is invalidated immediately and after
- * completion (R2-20).
+ * atoms (the only source this path writes) are reconciled, and the capability cache is invalidated
+ * immediately and again after completion, so a concurrent read never sees the old answer.
  * An instance-tier change additionally moves the subject's epoch once through
- * {@link PresetGrantMaterializer#materializeSubjectWithEpochBump} (I4 — the access token carries the
- * instance role claim); a workspace-tier change only materializes, because the token carries no
- * workspace role and bumping would log the subject out for a claim the token never had (W3-3).</p>
+ * {@link PresetGrantMaterializer#materializeSubjectWithEpochBump} — the access token carries the
+ * instance role claim; a workspace-tier change only materializes, because the token carries no
+ * workspace role and bumping would log the subject out for a claim the token never had.</p>
  *
  * <p>Lock order: {@code instance_owner} (instance mutex, the same first lock as the user/role admin
  * paths) → {@code users} rows (materializer, ascending id order). No {@code roles} row lock is
@@ -174,11 +174,10 @@ public class BindingAdminService {
         }
         lockInstanceMutex();
 
-        // task-1525: validation is request-scoped. A row already in the table is reconciled by the
-        // full-set diff below (deleted when absent from the request), never re-validated as if the
-        // caller had asked to grant it. Soft delete (UserAdminService#softDelete) plus V200 keep
-        // orphan subjects out of the table entirely, so there is no second "tolerate stored
-        // orphans"口径 to maintain.
+        // Validation is request-scoped. A row already in the table is reconciled by the full-set
+        // diff below (deleted when absent from the request), never re-validated as if the caller had
+        // asked to grant it. Soft delete (UserAdminService#softDelete) keeps orphan subjects out of
+        // the table entirely, so there is no second "tolerate stored orphans" rule to maintain.
         Map<BindingKey, UUID> desired = validateAndCollect(requested);
 
         List<GrantPresetBinding> existing = bindingsInScope(scope);
@@ -222,7 +221,7 @@ public class BindingAdminService {
         bindings.flush();
         requireScopeKeepsItsOwner(scope);
         for (UUID subjectId : orderedAffected) {
-            // PLAN-0610 W3-3: one epoch contract only — the materializer owns the bump. The bump is
+            // One epoch contract only — the materializer owns the bump. The bump is
             // scoped to instance-tier changes (I4): an access token carries no workspace role, so a
             // workspace binding is read per request from the materialized rows and only the capability
             // cache has to be invalidated. Bumping there would log the subject (or the actor granting
@@ -285,13 +284,13 @@ public class BindingAdminService {
     }
 
     /**
-     * PLAN-0773 M2-8c: the org-unit role-binding write gate — the write side's call into the
+     * The org-unit role-binding write gate — the write side's call into the
      * governance whitelist.
      *
      * <p>An org-unit binding hands a role to the unit's whole subtree, and its atoms are
      * projected as {@code instance} rows (§4.1.1) — a role carrying a workspace-content atom
      * would therefore spread that atom to every workspace its members can reach. The whitelist
-     * that forbids this ({@code D-1118}: atoms ⊆ MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS /
+     * that forbids this (atoms ⊆ MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS /
      * READ_ORG_UNIT_MEMBERS) lives in {@link OrgUnitGovernancePolicy} and nowhere else; this
      * method is the write-side entry into it, {@code OrgUnitGrantExpander} is the
      * evaluation-side entry (same class, same predicate). Each entry must work on its own: a row
@@ -394,9 +393,9 @@ public class BindingAdminService {
         for (String atom : atoms) {
             PermissionAtomCatalog.requireScopeCompatible(atom, scope.type());
         }
-        // PLAN-0673 M1 T1.3 (闸门②): binding atoms must be a subset of what the caller holds in the
+        // Binding atoms must be a subset of what the caller holds in the
         // TARGET scope (instance rows always participate; workspace rows only for that workspace).
-        // 403 PRIVILEGE_ESCALATION names the offending atoms; the target-cap gate stays 409 (BL-287).
+        // 403 PRIVILEGE_ESCALATION names the offending atoms; the target-cap gate stays a 409.
         grantability.assertGrantable(atoms, scope);
     }
 
@@ -414,7 +413,7 @@ public class BindingAdminService {
     }
 
     /**
-     * task-1557: the row view plus the guard's own answer per row.
+     * The row view plus the guard's own answer per row.
      *
      * <p>{@code guard} is resolved <b>once per set</b>, not once per row — the count is a property of
      * the scope, and re-reading it per row would let a long set disagree with itself mid-render. It is

@@ -11,8 +11,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Extracts candidate resources from an MCP tool-call body ({@code params.arguments}) so that
- * resource-scoped rules and the hard guard can see what a call actually touches (PLAN-0328
- * spec §8.1 binding scope).
+ * resource-scoped rules and the hard guard can see what a call actually touches
+ * (see the binding-scope rules in {@code spec/approval.md}).
  *
  * <p>Best effort and conservative: keys outside the known set (and nested objects) are ignored, and
  * when nothing is recognized the wildcard {@code "*"} is returned so evaluation keeps its previous
@@ -46,7 +46,7 @@ public final class PolicyResourceExtractor {
             return FALLBACK;
         }
         LinkedHashSet<String> resources = new LinkedHashSet<>();
-        // PLAN-0497 T2.1: acquire_credential carries the credential id — normalize it
+        // acquire_credential carries the credential id — normalize it
         // into the credential:<uuid> namespace so the PolicyRequest concrete-id rule
         // (0496 I2) and the credential_use evaluation both see the canonical form.
         JsonNode credentialId = arguments.get("credentialId");
@@ -59,7 +59,7 @@ public final class PolicyResourceExtractor {
                 add(resources, MAPPER.valueToTree(canonical));
             }
         }
-        // PLAN-0628 M2b 收尾 A: skill_read carries the skill id. Only the canonical uuid
+        // skill_read carries the skill id. Only the canonical uuid
         // spelling is accepted at the tool boundary, so a qualified/bare name must not
         // fabricate a skill:<garbage> scope. A non-uuid produces no resource at all (the
         // same best-effort fallback as an unknown key), which keeps the wildcard semantics

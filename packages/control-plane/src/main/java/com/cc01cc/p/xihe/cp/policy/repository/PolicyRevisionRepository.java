@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Single-row durable policy revision counter (PLAN-0328 T1.7).
+ * Single-row durable policy revision counter.
  *
  * <p>{@link #currentSeq(Short)} is a scalar JPQL query on purpose: unlike {@code findById} it
  * always reads the database, so a preceding {@link #bump(Short, Instant)} is visible even inside

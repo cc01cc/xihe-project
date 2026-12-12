@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-8b: the one place the evaluation path turns "who is this subject" into
+ * The one place the evaluation path turns "who is this subject" into
  * "the governance grants this subject holds through its org units".
  *
  * <p>Four read points in {@link RequesterAuthority} used to answer from materialized

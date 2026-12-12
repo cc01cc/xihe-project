@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0610 W3-2a: the wire views of the access-role administration API.
+ * The wire views of the access-role administration API.
  *
  * <p>They live next to the policy services (not in {@code auth/}) because the role model is owned by
  * this package; the controllers only translate HTTP. Every view is an explicit projection — the
@@ -29,12 +29,12 @@ public final class GrantPresetAdminViews {
     /**
      * One permission atom as the catalog exposes it (SSOT: {@link PermissionAtomCatalog}).
      *
-     * <p>{@code displayName} is resolved server-side from the explicit {@code ?locale} (D51-37): the
+     * <p>{@code displayName} is resolved server-side from the explicit {@code ?locale}: the
      * wire carries one string, never a {@code {zh, en}} pair, so the UI keeps no vocabulary.</p>
      *
      * <p>{@code resource} is the <b>pattern actually stored for this subject</b>: the catalog itself
      * reports {@link PermissionAtomCatalog.Atom#canonicalResource()} while a role row reports its
-     * own {@code grant_preset_atoms.resource_pattern}. Since task-81 that column may hold a declaration
+     * own {@code grant_preset_atoms.resource_pattern}. That column may hold a declaration
      * key ({@code fs:<workspaceId>/<rel>}), so a projection that always printed the canonical value
      * would hide the narrowing from the editor that has to display and diff it.</p>
      */
@@ -51,23 +51,23 @@ public final class GrantPresetAdminViews {
                     resource == null || resource.isBlank() ? atom.canonicalResource() : resource,
                     PermissionAtomLabels.label(atom.name(), locale),
                     PermissionAtomDescriptions.description(atom.name(), locale),
-                    // task-415 (RBAC P0-1): the catalog already computed this flag; the view used to
-                    // drop it, so a binding UI could offer a role the CP would refuse. Projecting it
-                    // lets the UI pre-disable instead of walking into AGENT_PRINCIPAL_FORBIDDEN.
+                    // The catalog already computed this flag. A view that drops it lets a binding UI
+                    // offer a role the CP would refuse; projecting it lets the UI pre-disable instead
+                    // of walking into AGENT_PRINCIPAL_FORBIDDEN.
                     atom.agentPrincipalForbidden());
         }
     }
 
     /**
      * {@code GET /api/v1/presets/catalog}: the atom vocabulary, the bindable scope types and the
-     * built-in default grant sets (task-415 / RBAC P1-2).
+     * built-in default grant sets.
      */
     public record CatalogView(List<AtomView> atoms, List<String> scopes,
                               List<DefaultGrantView> defaultGrants) {
     }
 
     /**
-     * task-415 (RBAC P1-2): one built-in role's seeded default grant set, from
+     * One built-in role's seeded default grant set, from
      * {@link SystemGrantPresetCatalog#presetSeeds()} — the code-level default, not the live DB rows
      * ({@code GET /presets} lists the rows). This is what answers "who gets a new atom by default"
      * without reading code, the default-grant half of the permission-face rule.
@@ -83,10 +83,10 @@ public final class GrantPresetAdminViews {
 
     /**
      * One binding row as the API shows it (preset name resolved, subject type pinned to user).
-     * The wire name is {@code presetId}; the Java component keeps its historical name so the
-     * binding service (outside this rename's write scope) still compiles.
+     * The wire name is {@code presetId}; the Java component is {@code roleId}, matching the entity
+     * it references.
      *
-     * <p>task-1557 adds the guard's own answer to the row: {@code removable} is whether dropping
+     * <p>The guard's own answer travels with the row: {@code removable} is whether dropping
      * <b>this row alone</b> would leave the scope without a usable owner, and
      * {@code removableReasonCode} names the problem code the write side would answer with
      * ({@link ScopeOwnerGuard#LAST_SUPER_ADMIN} at instance scope,
@@ -113,19 +113,18 @@ public final class GrantPresetAdminViews {
     /**
      * {@code POST /api/v1/presets} body (controller-side record keeps the parsing trivial).
      *
-     * <p>task-81 / DSD-1485: {@code atoms} accepts two forms per entry — the historical
-     * {@code "read"} and {@code {"actionClass":"read","resource":"fs:<workspaceId>/src"}}. The
-     * string form is exactly the old contract (resource omitted ⇒ the atom's canonical pattern), so
-     * no existing client changes behaviour; see {@link GrantResourcePattern} for what the object
-     * form may carry.</p>
+     * <p>{@code atoms} accepts two forms per entry — the plain {@code "read"} and
+     * {@code {"actionClass":"read","resource":"fs:<workspaceId>/src"}}. The string form omits the
+     * resource, so it resolves to the atom's canonical pattern and every existing client keeps its
+     * behaviour; see {@link GrantResourcePattern} for what the object form may carry.</p>
      */
     public record RoleCreate(String name, String displayName, String description,
                              List<AtomInput> atoms) {
 
         /**
-         * Text-only convenience constructor: the atom-name list shape of every caller written before
-         * task-81 (and of the tests that exercise the gates). Kept so a narrow-resource change does
-         * not force unrelated call sites to learn a new type.
+         * Text-only convenience constructor: the atom-name list shape used by call sites that never
+         * narrow a resource (and by the tests that exercise the gates). Kept so a narrow-resource
+         * change does not force unrelated call sites to learn a new type.
          */
         public RoleCreate(String name, String displayName, String description,
                           Collection<? extends CharSequence> atoms) {

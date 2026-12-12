@@ -8,7 +8,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Single-row durable policy revision counter (PLAN-0328 T1.7): {@code seq} is bumped by every
+ * Single-row durable policy revision counter: {@code seq} is bumped by every
  * {@code policy_rules} / {@code tool_faces} mutation — including deletes, which the previous
  * {@code max(updated_at)} derivation could not observe.
  *

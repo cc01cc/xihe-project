@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * task-1912: tool-surface advice. Never narrows, installs or invokes a tool.
+ * Tool-surface advice. Never narrows, installs or invokes a tool.
  *
  * <p>A workspace surface that exposes tools outside the declared allow-list recommends
  * {@code narrow}; a repeated call history recommends {@code reorder}; an empty surface remains

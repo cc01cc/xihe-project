@@ -21,10 +21,10 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * task-875: content-hash shared storage for the permission snapshots.
+ * Content-hash shared storage for the permission snapshots.
  *
- * <p>Carriers today: grants rows and the binding's {@code permissions_snapshot}. (task-1373 dropped
- * the per-session carrier column in V193, so only two carriers remain.) Only the <b>bytes</b>
+ * <p>Two carriers: grants rows and the binding's {@code permissions_snapshot}. There is no
+ * per-session carrier column. Only the <b>bytes</b>
  * change: an identical canonical atom set is stored once in {@code permission_sets}, and the
  * carrier column holds {@code {"$permSet":"<sha256>"}} instead of a second copy.</p>
  *
@@ -34,7 +34,7 @@ import java.util.TreeSet;
  * is no JPQL or native projection of the raw column. One place therefore owns "what shape is this
  * column in".</p>
  *
- * <p><b>Fail-open to the legacy shape, never silently.</b> The table only exists under Flyway; the H2
+ * <p><b>Fail-open to the plain-array shape, never silently.</b> The table only exists under Flyway; the H2
  * lane disables Flyway and has no such table. Availability is therefore probed once on a dedicated
  * connection — <i>not</i> through the shared {@link JdbcTemplate}, because a failing statement inside
  * an ambient transaction poisons it and would turn an optimisation into a test-wide rollback. When the
@@ -51,7 +51,7 @@ public class PermissionSetStore {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /** Static handle so JPA entities (no Spring wiring) reach the single store instance. */
+    /** Static handle so JPA entities, which have no Spring wiring, reach the single store instance. */
     private static volatile PermissionSetStore instance;
 
     private final JdbcTemplate jdbc;
@@ -217,8 +217,8 @@ public class PermissionSetStore {
     /**
      * Resolve a carrier column value back to its atom array.
      *
-     * <p>A legacy value (plain array) is returned as-is, so pre-V192 rows keep working with no
-     * backfill (D-215). A reference whose hash has no row returns {@code null}: the evaluator already
+     * <p>A plain array is returned as-is, so rows written before the table existed keep working
+     * with no backfill. A reference whose hash has no row returns {@code null}: the evaluator already
      * treats an absent snapshot as "this level confers nothing" (fail-closed), and inventing atoms
      * here would be strictly worse than denying.</p>
      */
@@ -270,7 +270,7 @@ public class PermissionSetStore {
             Integer bindings = jdbc.queryForObject(
                     "SELECT count(*) FROM workspace_agents WHERE permissions_snapshot->>'" + REF_KEY + "' = ?",
                     Integer.class, hash);
-            // task-1373: the session carrier is gone (V193), so the count covers bindings only.
+            // There is no session carrier, so the count covers bindings only.
             return bindings == null ? 0 : bindings;
         } catch (RuntimeException e) {
             disable(e);

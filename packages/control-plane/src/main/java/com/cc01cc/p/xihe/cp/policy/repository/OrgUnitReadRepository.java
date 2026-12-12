@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch A): the read side of the org-unit tables, as plain JDBC.
+ * The read side of the org-unit tables, as plain JDBC.
  *
  * <p>Why JDBC and not JPA: {@code org_units.path} is an <b>ltree</b> ({@code V163}) and the only
  * queries this card needs are {@code path <@ ?::ltree} subtree tests plus a parent/child hop. A
@@ -27,7 +27,7 @@ import java.util.UUID;
 public class OrgUnitReadRepository {
 
     /**
-     * One unit row; {@code path} is the de-hyphenated ltree text (D-1116), and {@code nameKey} is the
+     * One unit row; {@code path} is the de-hyphenated ltree text, and {@code nameKey} is the
      * nullable i18n key a SEEDED unit carries (V181 / DSD-1520 D3c). The row keeps the stored
      * {@code name} because that is the fallback for every unit without a key -- a user-created or
      * user-renamed unit has {@code nameKey == null} and must render exactly its stored name. The
@@ -37,7 +37,7 @@ public class OrgUnitReadRepository {
     /**
      * One unit row.
      *
-     * <p>{@code kind} (task-1909) is the stored {@code org_units.kind} as raw text; the service
+     * <p>{@code kind} is the stored {@code org_units.kind} as raw text; the service
      * parses it with the closed vocabulary ({@link OrgUnitKind}) before it reaches the wire, so this
      * row stays a storage record rather than a second validation site.</p>
      */

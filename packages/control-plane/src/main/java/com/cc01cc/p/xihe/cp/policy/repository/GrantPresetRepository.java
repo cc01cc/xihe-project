@@ -21,7 +21,7 @@ public interface GrantPresetRepository extends JpaRepository<GrantPreset, UUID> 
     boolean existsByName(String name);
 
     /**
-     * PLAN-0610 W3-2a: serializes two edits of the same role definition. Follows the instance
+     * Serializes two edits of the same role definition. Follows the instance
      * mutex lock ({@code instance_owner}) in the role write path, and precedes the materializer's
      * {@code users} row locks.
      */

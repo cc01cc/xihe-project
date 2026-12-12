@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (task-246): the stored set behind `PUT …/role-bindings`.
+ * The stored set behind `PUT …/role-bindings`.
  *
  * <p>Replace is `DELETE + INSERT` in the caller's transaction: the contract is a whole-set write
  * precisely because a delta cannot express "remove everything", so the stored rows are rebuilt

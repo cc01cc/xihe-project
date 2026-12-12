@@ -3,11 +3,11 @@ package com.cc01cc.p.xihe.cp.policy.condition;
 import java.util.Set;
 
 /**
- * task-863 / DEV-037 §4.1, spec/security/authorization.md §2.2: the <b>one</b> registry of
+ * The <b>one</b> registry of
  * condition keys.
  *
  * <p>A condition key names the request-context field the condition reads (spec §2.4: workspace /
- * org unit / session are context, not a matching axis). Before task-863 every key was free text
+ * org unit / session are context, not a matching axis). Without this registry every key was free
  * and an unknown key could be ignored — which is fail-<i>open</i>. The registry makes the set
  * closed: a key that is not listed here is {@code unregistered}, and the baseline gate denies the
  * carrying grant row instead of skipping the condition.</p>

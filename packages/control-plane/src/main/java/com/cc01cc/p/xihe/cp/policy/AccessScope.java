@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.UUID;
 
 /**
- * PLAN-0610 作用域引用：{@code instance} 或 {@code workspace:<uuid>}。
+ * 作用域引用：{@code instance} 或 {@code workspace:<uuid>}。
  *
- * <p>Scopes are explicit and do not inherit (design #11). The same record is used for the
+ * <p>Scopes are explicit and do not inherit. The same record is used for the
  * <em>request</em> scope, for a <em>binding</em> scope and for a materialized grant row, so the
  * "does this row participate in this request" question has one implementation
  * ({@link #includes(AccessScope)}) instead of a string comparison per call site.</p>

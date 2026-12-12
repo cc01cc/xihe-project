@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-996 / task-948 (R39 治理面): the HTTP face of 「与模板对比」 and 「重新对齐」.
+ * The HTTP face of 「与模板对比」 and 「重新对齐」.
  *
  * <p>This service deliberately contains <b>no</b> reconciliation logic. The comparison is the
  * read-side projection of {@link PresetGrantMaterializer#desiredByScopeAndOrigin} (the exact set a

@@ -21,8 +21,8 @@ import java.util.UUID;
 
 /**
  * Rule-row administration: dictionary view plus the approval storage write path
- * (PLAN-0328 M1; PLAN-0407 T2.8 retired the authorization CRUD — list/conflicts/delete routes
- * and rule adjudication are gone, design #18/#21; {@code create} remains only so the approval
+ * (the authorization CRUD, list/conflicts/delete, and rule adjudication are gone;
+ * {@code create} remains only so the approval system keeps materializing its saved/reject rows
  * system keeps materializing its saved/reject rows and advancing {@code policy_revision}).
  *
  * <p>Guardrails on {@code create}:</p>
@@ -121,14 +121,14 @@ public class PolicyRuleService {
     }
 
     /**
-     * A15 — workspace-layer policy rules are <b>OWNER-only</b> (D-1955, 2026-11-27). Matrix cell S2
-     * is narrowed from {@code canWrite} (a workspace EDITOR used to write workspace-layer rules) to
-     * {@code canManage} (only a workspace OWNER); the user ruling is「有读写权限的编辑者不能改工作区配置/策略」.
+     * Workspace-layer policy rules are <b>OWNER-only</b>: the gate is {@code canManage}, not
+     * {@code canWrite} (a workspace EDITOR may edit content but not policy); the rule is
+     * 「有读写权限的编辑者不能改工作区配置/策略」.
      *
-     * <p>The instance-admin bypass is the N9 atom {@code MANAGE_WORKSPACE_POLICY} evaluated at
-     * <b>instance scope</b> ({@code workspaceId = null}), so a workspace-scoped N9 row cannot act as a
-     * global bypass; ADMIN/SUPER_ADMIN hold N9 at instance scope ⇒ matrix S1 stays "pass". Refusal
-     * shape (403 {@code FORBIDDEN}) is unchanged; only the message now names OWNER.</p>
+     * <p>The instance-admin bypass is {@code MANAGE_WORKSPACE_POLICY} evaluated at <b>instance
+     * scope</b> ({@code workspaceId = null}), so a workspace-scoped row cannot act as a global
+     * bypass; ADMIN/SUPER_ADMIN hold the atom at instance scope ⇒ the instance cell stays "pass".
+     * Refusal shape (403 {@code FORBIDDEN}) is unchanged; the message names OWNER.</p>
      */
     private void requireWorkspaceAdmin(String layer, String userId) {
         if (!LAYER_WORKSPACE.equals(layer)) {

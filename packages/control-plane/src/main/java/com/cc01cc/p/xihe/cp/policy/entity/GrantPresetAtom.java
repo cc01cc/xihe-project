@@ -7,7 +7,7 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 /**
- * PLAN-0610 角色权限原子（V87 {@code grant_preset_atoms}）。
+ * 角色权限原子（{@code grant_preset_atoms}）。
  *
  * <p>Only the atom <em>name</em> is stored. The {@code scope_class} of an atom
  * ({@code instance} / {@code workspace} / {@code both}) lives in

@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-124 / DSD-1509: the session temporary grant face — {@code POST}/{@code GET}
+ * The session temporary grant face — {@code POST}/{@code GET}
  * {@code /api/v1/sessions/{sessionId}/temporary-grants} and {@code DELETE}
  * {@code .../temporary-grants/{grantId}}.
  *
@@ -40,7 +40,7 @@ import java.util.Map;
  * {@code SESSION_NOT_FOUND} / {@code TEMPORARY_GRANT_NOT_FOUND} (revocation never distinguishes
  * "absent" from "another session's").</p>
  *
- * <p><b>Wire binding (task-200).</b> The body is bound as a plain {@code Map<String, Object>}, not as
+ * <p><b>Wire binding.</b> The body is bound as a plain {@code Map<String, Object>}, not as
  * a raw node, so the service keeps its single write-side shape gate. The map is the wire shape only;
  * the {@code atoms} array is tree-ified inside the handler (the CP's JSON tree) and
  * {@code ttlSeconds} is validated here, so every rule downstream — including "unknown atom field"
@@ -157,7 +157,7 @@ public class SessionTemporaryGrantController {
             return longValue.intValue();
         }
         // JSON has one number type; the mapper picks Integer/Long/BigInteger/Double. Anything that is
-        // not an integral value in int range is refused with the same message as before task-200.
+        // not an integral value in int range is refused with the same message.
         throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "ttlSeconds must be an integer number of seconds");
     }

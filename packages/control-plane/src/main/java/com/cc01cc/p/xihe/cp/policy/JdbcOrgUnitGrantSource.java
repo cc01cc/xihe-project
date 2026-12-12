@@ -16,9 +16,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-8b follow-up (task-33): the <b>real</b> {@link OrgUnitGrantSource} — reads
- * {@code org_units} + {@code org_unit_members} + {@code org_unit_preset_bindings} instead of
- * answering "nothing" on the placeholder's behalf.
+ * The <b>real</b> {@link OrgUnitGrantSource} — reads
+ * {@code org_units} + {@code org_unit_members} + {@code org_unit_preset_bindings}.
  *
  * <p>The port and every caller stay unchanged: {@code OrgUnitGrants.forPrincipal} asks for one
  * member's rows on every evaluation and still does not know whether they come from a database or a
@@ -124,7 +123,7 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
                 continue;
             }
             if (AtomNames.isCapabilityFamily(row.actionClass())) {
-                // task-895: capability atoms are never action authority (design #23). A built-in
+                // Capability atoms are never action authority. A built-in
                 // governance preset such as SUPER_ADMIN carries them, so an org-unit binding of one
                 // must not feed them into the evaluator — same predicate as the materializer.
                 continue;

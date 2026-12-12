@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * PLAN-0610 W3-2a: the binding surface (design §3.5).
+ * The scope-level user binding surface.
  *
  * <pre>
  * GET /api/v1/bindings?scope=instance|workspace&scopeId=…   the scope's complete user binding set

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-8b follow-up (task-33): the <b>two bounded reads</b> behind the real
+ * The <b>two bounded reads</b> behind the real
  * {@link com.cc01cc.p.xihe.cp.policy.JdbcOrgUnitGrantSource}.
  *
  * <p>Shape of the answer is {@code OrgUnitGrantExpander.Rows}: the member's membership row, the
@@ -22,7 +22,7 @@ import java.util.UUID;
  * bindings on it. Neither query loops over its own result in the client, and the server walks only
  * the handful of ancestors.</p>
  *
- * <p><b>Why not ltree ({@code chain.path @> own.path}).</b> task-911: this read now runs on the
+ * <p><b>Why not ltree ({@code chain.path @> own.path}).</b> This read runs on the
  * workspace create path, and the crossmodule HTTP lane is H2 (no {@code ltree}, and the table
  * family has no JPA entity). A {@code WITH RECURSIVE} walk over {@code parent_id} is the same
  * relation in one statement on both PostgreSQL and H2, so the authorization read is exercised
@@ -51,7 +51,7 @@ public class OrgUnitGrantRowsRepository {
     /**
      * One {@code org_units} row of the member's chain; {@code depth} keeps the chain root-first.
      *
-     * <p>{@code kind} (task-1909) is the stored {@code org_units.kind}: the recursive walk stops
+     * <p>{@code kind} is the stored {@code org_units.kind}: the recursive walk stops
      * AT a {@code central} row, so this read has to carry the value the stop is decided on. It is
      * the raw column text rather than an enum because the repository's job is to load rows; the
      * closed vocabulary is parsed at the policy edge ({@link OrgUnitKind}).</p>
@@ -85,7 +85,7 @@ public class OrgUnitGrantRowsRepository {
      * recursive chain has the same rows as the ltree ancestor test, root last in the recursion and
      * root first in the final ordering.
      *
-     * <p><b>Where the walk stops (task-1909 requirement 3).</b> A {@code central} row is
+     * <p><b>Where the walk stops.</b> A {@code central} row is
      * <b>included</b> and recursion ends after it: the member still receives the central group's
      * own bindings (explicit authority on the central group is allowed), but nothing above the
      * central group is added to the chain. The stop is expressed inside the recursive step rather

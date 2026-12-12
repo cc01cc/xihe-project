@@ -29,8 +29,8 @@ public class GrantPrincipalPathResolver {
 
     private static final Logger logger = LoggerFactory.getLogger(GrantPrincipalPathResolver.class);
 
-    // PLAN-0470 (decision #18): authorization reads go through the Session/Chat/MCP
-    // owner read services (bounded views) — no cross-domain repositories here.
+    // Authorization reads go through the Session/Chat/MCP owner read services (bounded views);
+    // no cross-domain repository is touched here.
     private final SessionReadService sessionReadService;
     private final ChatRunStatusReadService chatRunStatusReadService;
     private final McpInvocationService mcpInvocationService;
@@ -48,18 +48,18 @@ public class GrantPrincipalPathResolver {
      * Session's own default-TO participant) plus the <b>ordered Session chain</b> whose frozen caps
      * bound that identity.
      *
-     * <h2>D-1865 (task-23): the chain is a scope + lineage check, not an identity check</h2>
+     * <h2>The chain is a scope + lineage check, not an identity check</h2>
      * Every node must (a) belong to the same user and Workspace, (b) resolve to a real principal,
      * and (c) have complete, acyclic {@code spawned_from} lineage. It must <b>not</b> be the same
      * principal on every hop: a cross-principal chain is a normal product shape, not malformed data.
-     * Human delegation (PLAN-0655 {@code POST /sessions/{id}/delegation-spawn}) stamps the child
+     * Human delegation ({@code POST /sessions/{id}/delegation-spawn}) stamps the child
      * Session's default TO with the delegated-to principal while the parent keeps its own
      * ({@code ChatSubmissionService.createDelegation}); an Agent may likewise hand work to another
-     * Agent, whose sub-conversation inherits the provenance chain but not the identity.
-     * Whole-chain equality made every such child fail closed here with
-     * {@link IllegalArgumentException}, which {@code ChatSubmissionService.bindOrValidateAgentSession}
-     * masks as 403 {@code AGENT_PRINCIPAL_MISSING} - a code that contradicts the fact on disk (the
-     * child does have a default-TO participant and an active Workspace binding).
+     * Agent, whose sub-conversation inherits the provenance chain but not the identity. Requiring
+     * whole-chain equality would fail every such child closed with {@link IllegalArgumentException},
+     * which {@code ChatSubmissionService.bindOrValidateAgentSession} masks as 403
+     * {@code AGENT_PRINCIPAL_MISSING} — a code that contradicts the fact on disk (the child does have
+     * a default-TO participant and an active Workspace binding).
      *
      * <h2>Why relaxing equality cannot escalate</h2>
      * The returned identity is still the <b>leaf's own</b> principal, so nothing here lets a caller
@@ -70,20 +70,19 @@ public class GrantPrincipalPathResolver {
      * two tenant clauses (user, Workspace) still fail closed - as do a missing node principal, a
      * broken lineage row and a cycle.
      *
-     * <p>Every existing producer still writes single-principal chains (spawn copies the parent
-     * Run's principal, fork copies the source default TO, create is a root), so for those chains the
-     * accepted set is identical before and after: "equals the leaf" and "is present" are the same
-     * predicate when the chain carries exactly one principal.</p>
+     * <p>Every current producer writes single-principal chains (spawn copies the parent Run's
+     * principal, fork copies the source default TO, create is a root), so for those chains "equals
+     * the leaf" and "is present" are the same predicate.</p>
      */
     public AgentPath resolveAgent(String userId, String workspaceId, String sessionId) {
         return resolveAgent(userId, workspaceId, sessionId, null, null);
     }
 
     /**
-     * task-1591 first cut: responder-aware overload. The responder identity is not consumed yet —
-     * this skeleton only carries the two extra arguments so {@link PolicyRequest} can flow through
-     * unchanged in behaviour. The actual "effective identity = responder" switch and the default-TO
-     * ceiling land in the next cut.
+     * Responder-aware overload: when the run carries a responder principal, that principal is the
+     * execution identity; the Session's default-TO participant remains the fallback for runs without
+     * one. An unparsable responder id fails closed instead of silently widening the decision back to
+     * the Session anchor.
      */
     public AgentPath resolveAgent(String userId, String workspaceId, String sessionId,
                                   String responderPrincipalId, String responderParticipantId) {
@@ -91,7 +90,7 @@ public class GrantPrincipalPathResolver {
         UUID workspaceUuid = parseUuid(workspaceId);
         SessionReadService.SessionPathView current = sessionReadService.findById(parseUuid(sessionId))
                 .orElseThrow(() -> invalidPath("session-missing", sessionId));
-        // task-1591: the run's own stamp is the execution identity when the caller resolved one.
+        // The run's own stamp is the execution identity when the caller resolved one.
         // Fail closed on an unparsable value rather than silently keeping the default TO — a broken
         // responder must never widen the decision back to the Session anchor.
         UUID responderUuid = responderPrincipalId == null || responderPrincipalId.isBlank()
@@ -112,7 +111,7 @@ public class GrantPrincipalPathResolver {
                     || !workspaceUuid.equals(parseUuid(current.workspaceId()))) {
                 throw invalidPath("chain-scope-mismatch", sessionId);
             }
-            // D-1865: an ancestor must still HAVE a resolved identity (a roster without a default TO is
+            // An ancestor must still HAVE a resolved identity (a roster without a default TO is
             // malformed), but it must no longer EQUAL the leaf's identity.
             if (!hasResolvedPrincipal(current)) {
                 throw invalidPath("chain-node-principal-missing", sessionId, "node=" + currentId);
@@ -179,13 +178,12 @@ public class GrantPrincipalPathResolver {
     }
 
     /**
-     * PLAN-0463 T1.3 → PLAN-0464 T2.2 (sole path): validate one Agent tool call
-     * against the MCP execution domain — {@code ChatRun lease + invocation
-     * active + scope}. Empty means no invocation row governs this
-     * {@code (runId, toolCallId)} yet and the caller fails closed; when an
-     * invocation <em>does</em> exist its verdict is final.
+     * Validate one Agent tool call against the MCP execution domain — {@code ChatRun lease +
+     * invocation active + scope}. Empty means no invocation row governs this
+     * {@code (runId, toolCallId)} yet and the caller fails closed; when an invocation <em>does</em>
+     * exist its verdict is final.
      *
-     * <p>D-1865: the path clause here is the <b>same</b> {@link #resolveAgent} the submission gate
+     * <p>The path clause here is the <b>same</b> {@link #resolveAgent} the submission gate
      * calls, so the tool boundary admits a cross-principal delegated child for exactly the same
      * reason the create gate does. Relaxing only the submission side would leave every tool call
      * inside such a child Session denied here.</p>
@@ -232,7 +230,7 @@ public class GrantPrincipalPathResolver {
     }
 
     /**
-     * D-1865: a chain node's identity must resolve, but it is no longer compared with any other
+     * A chain node's identity must resolve, but it is not compared with any other
      * node's. {@code null} (a roster without a default TO) or an unparsable value is malformed, so false.
      */
     private static boolean hasResolvedPrincipal(SessionReadService.SessionPathView node) {
@@ -264,12 +262,10 @@ public class GrantPrincipalPathResolver {
     }
 
     /**
-     * D-1865: this class used to fail closed with a bare {@link IllegalArgumentException} and no log
-     * at all, so every caller that masks it - the submission 403 {@code AGENT_PRINCIPAL_MISSING},
-     * the tool-boundary deny - hid which clause actually broke. That silence is why the
-     * cross-principal defect could not be localised from the outside. Every fail-closed decision now
-     * names its clause here, the single point they all pass through. The exception message stays
-     * byte-identical: callers key their own WARN on it.
+     * Fail-closed decisions name their clause here, the single point they all pass through. Without
+     * the clause, every caller that masks the exception — the submission 403
+     * {@code AGENT_PRINCIPAL_MISSING}, the tool-boundary deny — hides which check actually broke.
+     * The exception message stays byte-identical: callers key their own WARN on it.
      */
     private static IllegalArgumentException invalidPath(String reason) {
         return invalidPath(reason, null, null);

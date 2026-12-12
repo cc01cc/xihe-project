@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-863: conditions attached <b>per grant row</b>, kept separate from the grant's permission
+ * Conditions attached <b>per grant row</b>, kept separate from the grant's permission
  * atoms (spec/security/authorization.md §2.2: conditions and grants are two data sets; changing a
  * condition never requires re-issuing a grant).
  *
@@ -15,7 +15,7 @@ import java.util.Map;
  * (bare atom sets built by tests carry no row identity).</p>
  *
  * <p>{@link #none()} is the inert gate: an empty map means no condition is consulted, so callers
- * that do not have conditions behave exactly as before task-863.</p>
+ * that carry no condition behave exactly as a plain grant.</p>
  */
 public record ConditionGate(ConditionContext context, Map<String, List<Condition>> byGrantId) {
 

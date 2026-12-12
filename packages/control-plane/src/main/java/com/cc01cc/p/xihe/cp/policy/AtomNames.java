@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.Locale;
 
 /**
- * task-835: the canonical spelling of a permission atom.
+ * The canonical spelling of a permission atom.
  *
  * <p>Two prefixes, one per atom family (DEV-037 / DEV-038):</p>
  *
@@ -77,7 +77,7 @@ public final class AtomNames {
     }
 
     /**
-     * task-895: true when the atom belongs to the <b>capability family</b> ({@code cap:}), whether
+     * True when the atom belongs to the <b>capability family</b> ({@code cap:}), whether
      * or not that exact atom is registered.
      *
      * <p>This is the <b>one</b> predicate every stored-row reader uses to keep capability atoms out
@@ -87,7 +87,7 @@ public final class AtomNames {
      * them starts letting a capability through.</p>
      *
      * <p>Prefix-based, not catalog-membership-based, on purpose. A grant row is persisted data; a
-     * malformed or legacy {@code cap:...} value must be <b>inert</b> (it grants nothing) instead of
+     * malformed {@code cap:...} value already stored must be <b>inert</b> (it grants nothing) instead of
      * being read as an unknown <i>action</i> class and turning every request into a 500. Capability
      * authority is resolved exclusively by {@code AuthzContext}; nothing in the grant table can
      * confer it.</p>
@@ -100,8 +100,8 @@ public final class AtomNames {
     }
 
     /**
-     * Shapes an atom for a scope comparison: lowercase, family prefix kept. Only used for
-     * diagnostic/legacy spellings; the vocabulary itself is case-sensitive.
+     * Shapes an atom for a scope comparison: lowercase, family prefix kept. A bare action name is
+     * prefixed first; only a comparison normalises this way, the vocabulary stays case-sensitive.
      */
     public static String normalize(String atom) {
         String value = isPrefixed(atom) ? atom.trim() : action(atom);

@@ -5,7 +5,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * task-863 / spec/security/authorization.md §2.2: the <b>MVP fail-closed baseline</b> for
+ * The <b>MVP fail-closed baseline</b> for
  * conditions.
  *
  * <p>Exactly two rules are implemented here, in this precedence:</p>

@@ -21,8 +21,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * PLAN-0497 T3.1 (contract: 0497 design §方案 3, decisions #3/#7/#10, I3/I5/I6):
- * the human reveal channel — user-only {@code credential_reveal} intersection
+ * The human reveal path: user-only {@code credential_reveal} intersection
+ * ({@link GrantAuthorizationService#allowsUserOnly}), step-up re-verification of
  * ({@link GrantAuthorizationService#allowsUserOnly}), step-up re-verification of
  * the login password with an in-process failure throttle (5 failures / 15
  * minutes per user, EW parity), reveal-tier gate, decrypt under the credential
@@ -43,7 +43,7 @@ public class CredentialRevealService {
     private final GrantAuthorizationService grantAuthorizationService;
     private final AuthService authService;
     private final AuditLogger auditLogger;
-    /** DSD-1519 ① (task-142): both gates on every credential face — reveal included. */
+    /** Both gates on every credential face — reveal included. */
     private final CredentialOwnerGate ownerGate;
     private final Map<UUID, Deque<Instant>> stepUpFailures = new ConcurrentHashMap<>();
 
@@ -85,7 +85,7 @@ public class CredentialRevealService {
     }
 
     /**
-     * PLAN-0771 M3 (contract {@code 37e7ddd8}, D-1009): the instance reveal channel.
+     * The instance reveal channel.
      *
      * <p>There is no <em>owner intersection</em> to apply here — the instance has no owner row — so
      * the gate is the {@code credential_reveal@credential:<id>} atom evaluated at <b>instance
@@ -113,8 +113,8 @@ public class CredentialRevealService {
     }
 
     /**
-     * The shared tail of both reveal channels (task-166 left the step-up/throttle/audit rules alone;
-     * PLAN-0771 M3 adds the instance gate in front of them, not a second implementation of them).
+     * The shared tail of both reveal channels (the step-up/throttle/audit rules are common;
+     * the instance gate sits in front of them, not a second implementation of them).
      */
     private RevealedCredential revealAfterAuthorization(Credential credential, UUID actorId,
             String password) {

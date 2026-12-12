@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy.condition;
 
 /**
- * task-863: the <b>MVP baseline shape</b> of a condition — a registered key naming the
+ * The <b>MVP baseline shape</b> of a condition — a registered key naming the
  * request-context field it reads.
  *
  * <p>Operators ({@code eq} / {@code neq} / {@code in} / {@code exists} / time window) are

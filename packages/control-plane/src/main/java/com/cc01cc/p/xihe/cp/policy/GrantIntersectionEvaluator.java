@@ -18,7 +18,7 @@ public class GrantIntersectionEvaluator {
 
     private static final Set<String> ACTION_CLASSES = ToolFaceRegistry.builtinActionClasses();
 
-    /** task-835: the canonical approval atom (its grant resource is the request-scoped sentinel). */
+    /** The canonical approval atom (its grant resource is the request-scoped sentinel). */
     private static final String APPROVE_ACTION = AtomNames.action(ToolFaceRegistry.ACTION_APPROVE);
 
     /** Reason tokens on {@link MissingLevel}; a closed vocabulary, safe to surface to a requester. */
@@ -31,18 +31,18 @@ public class GrantIntersectionEvaluator {
     public static final String REASON_NO_MATCHING_ATOM = "no-matching-atom";
 
     /**
-     * task-863: the carrying grant row has a condition key outside {@code ConditionKeys}. The row
+     * The carrying grant row has a condition key outside {@code ConditionKeys}. The row
      * cannot hold the atom, so the pair is missing at that level. Spelled identically to
      * {@link ConditionBaseline#CODE_KEY_UNREGISTERED} (one vocabulary, two readers).
      */
     public static final String REASON_CONDITION_KEY_UNREGISTERED = ConditionBaseline.CODE_KEY_UNREGISTERED;
 
-    /** task-863: a registered condition's field is absent from the request context ⇒ not satisfied. */
+    /** A registered condition's field is absent from the request context ⇒ not satisfied. */
     public static final String REASON_CONDITION_FIELD_MISSING = ConditionBaseline.CODE_FIELD_MISSING;
 
     /**
-     * task-124 / DSD-1509: the label an explanation uses for a pair that a live session temporary
-     * grant covered. Such a {@link MatchedGrant} has {@code level == -1} because the token satisfied
+     * The label an explanation uses for a pair that a live session temporary grant covered. Such a
+     * {@link MatchedGrant} has {@code level == -1} because the token satisfied
      * the pair <b>instead of</b> any level; it is not a sixth level and not a "refused before
      * evaluation" marker (those only appear on {@link MissingLevel}).
      */
@@ -54,14 +54,14 @@ public class GrantIntersectionEvaluator {
             if (!ACTION_CLASSES.contains(bare)) {
                 throw new IllegalArgumentException("Unknown actionClass: " + actionClass);
             }
-            // task-835: stores/return the canonical `action:` spelling; legacy callers that pass the
-            // bare action class keep working because both sides are normalized here.
+            // Store and return the canonical `action:` spelling. A bare action class is normalized
+            // here too, so both spellings compare equal at every call site.
             actionClass = AtomNames.action(bare);
             if (resource == null || resource.isBlank()) {
                 resource = "*";
             }
-            // PLAN-0496 #2 (I1): credential atoms carry only the canonical resource forms —
-            // credential:<uuid> or credential:*; the bare '*' / partial globs are not allowed.
+            // Credential atoms carry only the canonical resource forms — credential:<uuid> or
+            // credential:*; the bare '*' and partial globs are rejected.
             if (ToolFaceRegistry.isCredentialActionClass(actionClass)
                     && !ToolFaceRegistry.isCanonicalCredentialResource(resource)) {
                 throw new IllegalArgumentException(
@@ -71,12 +71,12 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * DSD-1497 (task-125): one grant row's atom <b>with its row identity</b>. {@link PermissionAtom}
+     * One grant row's atom <b>with its row identity</b>. {@link PermissionAtom}
      * deliberately drops the row (the decision only needs the atom); an explanation must be able to
      * cite which grant authorized, so the attributed twin carries {@code grantId}/{@code grantSource}.
      * Levels built from a bare atom set carry {@code null} identities and simply cite nothing.
      *
-     * <p>task-933 / R39: an {@code assigned} row additionally carries the preset it was imported
+     * <p>An {@code assigned} row additionally carries the preset it was imported
      * from ({@code originPresetId}) — display/compare/realign provenance only. It says where the
      * row came from, never that the preset authorized anything: the <b>row</b> holds the atom,
      * the preset is a read-only template. Every other source keeps it {@code null}.</p>
@@ -119,7 +119,7 @@ public class GrantIntersectionEvaluator {
     /**
      * One grant row that carried a requested atom on a level.
      *
-     * <p>task-933 / R39: an {@code assigned} row additionally cites the preset it was imported
+     * <p>An {@code assigned} row additionally cites the preset it was imported
      * from ({@code originPresetId}) — display/compare/realign provenance only. It never says the
      * preset authorized the atom: the <b>row</b> holds it, the preset is a read-only template.
      * Every other source (and a session token) keeps it {@code null}.</p>
@@ -131,7 +131,7 @@ public class GrantIntersectionEvaluator {
     public record EvaluatedLevel(int level, String label, int atomCount, boolean matched) {}
 
     /**
-     * DSD-1497: the answer of the shared kernel, with the trail that produced it.
+     * The answer of the shared kernel, with the trail that produced it.
      *
      * <p>{@code allowed} is the same boolean {@link #allows} returns for the same inputs — it is the
      * kernel's own verdict, not a re-derivation. {@code deepestMissingLevel} is the highest missing
@@ -167,16 +167,16 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * task-895: the <b>stored-row</b> entry point. Identical to {@link #parse(JsonNode)} except
-     * that capability-family atoms ({@link AtomNames#isCapabilityFamily(String)}) are skipped.
+     * The <b>stored-row</b> entry point. Identical to {@link #parse(JsonNode)} except that
+     * capability-family atoms ({@link AtomNames#isCapabilityFamily(String)}) are skipped.
      *
-     * <p>Why: a {@code grants.permissions} row is persisted data written by several paths (the
-     * materializer, raw SQL fixtures, legacy backfills). A capability atom in such a row is not an
-     * action and can never authorize one — {@code PresetGrantMaterializer} already refuses to write
-     * it, and {@code V88} asserts the table stays clear. If one shows up anyway, reading it as an
-     * unknown <i>action</i> class threw {@code Unknown actionClass: cap:...} and turned every
-     * evaluation on that subject into a 500. Skipping it is the fail-closed answer: the row confers
-     * nothing, and every other row still decides exactly as before.</p>
+     * <p>A {@code grants.permissions} row is persisted data written by several paths (the
+     * materializer, SQL fixtures, admin repair). A capability atom in such a row is not an action and
+     * can never authorize one — {@code PresetGrantMaterializer} refuses to write it, and the DB
+     * constraint keeps the table clear. If one shows up anyway, reading it as an unknown <i>action</i>
+     * name would throw {@code Unknown actionClass: cap:...} and turn every evaluation on that
+     * subject into a 500. Skipping it is the fail-closed answer: the row confers nothing, and every
+     * other row still decides normally.</p>
      */
     public Set<PermissionAtom> parseStored(JsonNode permissions) {
         return parse(permissions, true);
@@ -220,7 +220,7 @@ public class GrantIntersectionEvaluator {
             if (grant == null) {
                 throw new IllegalArgumentException("grant must not be null");
             }
-            // task-895: stored rows may carry a capability-family atom; it is inert here.
+            // A stored row may carry a capability-family atom; it is inert here.
             result.addAll(parseStored(grant.getPermissions()));
         }
         return Set.copyOf(result);
@@ -242,8 +242,8 @@ public class GrantIntersectionEvaluator {
             }
             String grantId = grant.getId() == null ? null : grant.getId().toString();
             String grantSource = grant.getSource();
-            // task-933: the origin id cites the template the row was imported from; every other
-            // source (and a manual/legacy NULL-origin row) cites nothing extra.
+            // The origin id cites the template the row was imported from; every other source (and a
+            // row with no origin) cites nothing extra.
             String originPresetId = GrantSources.ASSIGNED.equals(grantSource)
                     && grant.getOriginPresetId() != null
                             ? grant.getOriginPresetId().toString() : null;
@@ -255,10 +255,10 @@ public class GrantIntersectionEvaluator {
         return List.copyOf(result);
     }
 
-    /** task-521 seam: id -> root scope. Default null => fs: keys fall back (test wiring only). */
+    /** Test seam: id -> root scope. A null answer makes {@code fs:} keys fall back. */
     private java.util.function.Function<String, ResourceIdentity.RootScope> scopeResolver = id -> null;
 
-    /** task-521: inject the root-scope resolver (pure-function tests / future wiring). */
+    /** Inject the root-scope resolver (pure-function tests / future wiring). */
     public void useScopeResolver(java.util.function.Function<String, ResourceIdentity.RootScope> resolver) {
         this.scopeResolver = resolver == null ? id -> null : resolver;
     }
@@ -268,7 +268,7 @@ public class GrantIntersectionEvaluator {
      * compare THERE (never as strings, 501 §10.4 #7). Anything else uses the shared matcher.
      */
     public boolean matchesResource(String grantResource, String requestResource, ToolShape shape) {
-        // task-870: the MCP channel is granted explicitly; `*` never covers it.
+        // The MCP channel is granted explicitly; `*` never covers it.
         if (ResourceNamespaces.mcpChannelRequiresExplicitGrant(grantResource, requestResource)) {
             return false;
         }
@@ -276,10 +276,10 @@ public class GrantIntersectionEvaluator {
         if (physical != null) {
             return physical;
         }
-        // task-935 / D-1935: a registered namespace's declared matcher is the rule (same contract
-        // ToolFaceRegistry.resourceCovers already states). Without this line the evaluator would
-        // fall through to literal glob matching, so a TREE grant (`agent-unit:root/team`) would not
-        // cover its descendants and the spawn hierarchy would only ever match itself.
+        // A registered namespace's declared matcher is the rule — the same contract
+        // ToolFaceRegistry.resourceCovers states. Without it the evaluator falls through to literal
+        // glob matching, so a TREE grant (`agent-unit:root/team`) would not cover its descendants and
+        // the spawn hierarchy would only ever match itself.
         ResourceNamespaces.Matcher matcher = ResourceNamespaces.matcherOf(grantResource);
         if (matcher != null && java.util.Objects.equals(
                 ResourceNamespaces.namespaceOf(grantResource),
@@ -295,19 +295,19 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * task-124 / DSD-1509 ②: the same intersection, with a live session temporary grant as the
-     * <b>one explicit exception</b> to "every level holds the atom".
+     * The same intersection, with a live session temporary grant as the <b>one explicit exception</b>
+     * to "every level holds the atom".
      *
-     * <p>For a requested {@code (actionClass, resource)} pair that a token atom covers — same action
-     * class and a resource match through {@link #matchesResource(String, String, ToolShape)}, so the
-     * {@code fs:} declaration-key rules still apply — the per-level scan is skipped: the token
+     * <p>For a requested {@code (actionClass, resource)} pair that a token atom covers — the same
+     * action class plus a resource match through {@link #matchesResource(String, String, ToolShape)},
+     * so the {@code fs:} declaration-key rules still apply — the per-level scan is skipped: the token
      * <i>replaces</i> the holding test instead of adding a level. Pairs it does not cover are
-     * intersected across every level exactly as before, so a token can never widen an atom beyond the
-     * pairs it lists and can never relax resource matching.</p>
+     * intersected across every level, so a token can never widen an atom beyond the pairs it lists and
+     * can never relax resource matching.</p>
      *
      * <p>The token list must already be restricted to the request's own session and the resolved leaf
-     * principal (DSD-1509 G3, done by {@link SessionTemporaryGrantStore#tokenAtoms}); this method
-     * trusts its inputs and only compares atoms.</p>
+     * principal (done by {@link SessionTemporaryGrantStore#tokenAtoms}); this method trusts its
+     * inputs and only compares atoms.</p>
      */
     public boolean allows(PolicyRequest request, List<Set<PermissionAtom>> principalPath,
                           List<GrantAtom> sessionTokens) {
@@ -315,7 +315,7 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * task-863: the same intersection with per-grant conditions consulted as a narrowing gate.
+     * The same intersection with per-grant conditions consulted as a narrowing gate.
      *
      * <p>A candidate atom is skipped when its row's condition set fails the MVP baseline
      * (unregistered key, or missing context field); the row simply does not hold the pair. The
@@ -334,7 +334,7 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * DSD-1497: the <b>same</b> kernel as {@link #allows}, with the trail recorded. The boolean in the
+     * The <b>same</b> kernel as {@link #allows}, with the trail recorded. The boolean in the
      * result is produced by the identical guard clauses and the identical action/resource/level scan,
      * so an explanation can never disagree with the decision it explains.
      */
@@ -346,7 +346,7 @@ public class GrantIntersectionEvaluator {
      * The attributed twin of {@link #allows(PolicyRequest, List, List)}: identical kernel, plus the
      * trail. A pair covered by a token appears in {@code matchedGrantRefs} as a
      * {@link #SESSION_TOKEN_LABEL} entry carrying the temporary row's id and
-     * {@link GrantSources#SESSION_TEMP}, so task-125's explanation can say "allowed by a session
+     * {@link GrantSources#SESSION_TEMP}, so an explanation can say "allowed by a session
      * token" instead of naming a level that does not hold the atom.
      */
     public GrantExplanation explain(PolicyRequest request, List<PrincipalLevel> principalPath,
@@ -354,7 +354,7 @@ public class GrantIntersectionEvaluator {
         return explain(request, principalPath, sessionTokens, ConditionGate.none());
     }
 
-    /** The same kernel with the task-863 per-grant condition gate applied. */
+    /** The same kernel with the per-grant condition gate applied. */
     public GrantExplanation explain(PolicyRequest request, List<PrincipalLevel> principalPath,
                                     List<GrantAtom> sessionTokens, ConditionGate conditions) {
         return decide(request, principalPath, sessionTokens, conditions, true);
@@ -411,7 +411,7 @@ public class GrantIntersectionEvaluator {
                     }
                     continue;
                 }
-                // DSD-1509 ②: a live session temporary grant covers this pair, so the levels do not
+                // A live session temporary grant covers this pair, so the levels do not
                 // have to hold it. Scoped to exactly this pair — nothing else is relaxed.
                 GrantAtom sessionToken = matchingSessionToken(
                         sessionTokens, canonicalAction, resource, request.shape());
@@ -441,7 +441,7 @@ public class GrantIntersectionEvaluator {
                                 request.shape())) {
                             continue;
                         }
-                        // task-863: conditions narrow a row, they never widen one. A failing row
+                        // Conditions narrow a row, they never widen one. A failing row
                         // does not hold this pair; another row holding the same atom still can.
                         ConditionBaseline.Result gateResult = gate.check(atom.grantId());
                         if (!gateResult.satisfied()) {
@@ -485,7 +485,7 @@ public class GrantIntersectionEvaluator {
         if (!record) {
             return new GrantExplanation(allowed, -1, null, List.of(), List.of(), List.of());
         }
-        // DSD-1497: a pair refused by the vocabulary pre-check never reaches a level, so no level was
+        // A pair refused by the vocabulary pre-check never reaches a level, so no level was
         // evaluated -- reporting them as evaluated (matched=false) reads as "we looked and found
         // nothing", which is the opposite of what happened.
         List<EvaluatedLevel> evaluated = new ArrayList<>(evaluatedAnyPair ? levelCount : 0);
@@ -530,7 +530,7 @@ public class GrantIntersectionEvaluator {
     }
 
     /**
-     * task-835: a grant row for {@code action:approve} carries the request-scoped sentinel
+     * A grant row for {@code action:approve} carries the request-scoped sentinel
      * ({@link ResourceNamespaces#REQUEST_RESOURCE}) instead of {@code *}. It covers exactly the
      * resource of the request being decided — nothing wider — and only for the approve action, so a
      * stray sentinel on any other atom keeps the ordinary (fail-closed) matcher.

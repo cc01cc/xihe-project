@@ -10,11 +10,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0629 M1 (D29-21): shape validation for the agent subject's memory policy document stored in
- * {@code agent_principals.context_policy} (V92 created the nullable {@code jsonb} column; D23-20 keeps
- * it on the subject instead of the {@code model-config} config domain).
+ * Shape validation for the agent subject's memory policy document stored in
+ * {@code agent_principals.context_policy}: a nullable {@code jsonb} column that stays on the subject
+ * instead of in the {@code model-config} config domain.
  *
- * <p>Frozen shape (user ruling 2026-11-02, D29-25; extended by M1-6 / D29-26):</p>
+ * <p>Frozen shape:</p>
  * <pre>{@code
  * { "memory": { "enabled": false, "writeMode": "off", "passive": "off",
  *               "types": ["profile", "fact"] } }
@@ -23,17 +23,17 @@ import java.util.Set;
  * <ul>
  *   <li>{@code enabled} — boolean, default {@code false}: a new subject has no memory until the user
  *       switches it on;</li>
- *   <li>{@code writeMode} — {@code off | tool} only. {@code judge} is a <b>v1-reserved</b> value: it is
- *       rejected with an explicit detail instead of being stored, because the adjudication path is
- *       planned for M2 (it will reuse the 0624 {@code JudgeDecisionService});</li>
- *   <li>{@code passive} — {@code off | summary | judge}, default {@code off} (M1-6 / D29-26). It enables
+ *   <li>{@code writeMode} — {@code off | tool} only. {@code judge} is a <b>reserved</b> value: it is
+ *       rejected with an explicit detail instead of being stored, because no adjudication path exists
+ *       yet;</li>
+ *   <li>{@code passive} — {@code off | summary | judge}, default {@code off}. It enables
  *       the <b>system-side</b> write path rather than naming a channel: {@code summary} derives one
  *       memory from the compaction summary that already exists, {@code judge} additionally asks the
  *       existing judge seam whether that segment is worth remembering. Both land as
  *       {@code status=candidate} and are invisible until an explicit channel promotes them, which is why
  *       the value is a policy and not an {@code origin}: the writers set
  *       {@code origin=passive.summary|passive.judge} and the database pairs {@code origin LIKE
- *       'passive.%'} with {@code status='candidate'} (V99, D29-31);</li>
+ *       'passive.%'} with {@code status='candidate'};</li>
  *   <li>{@code types} — subset of {@code profile|fact}; an empty array means "no type", i.e. memory is
  *       effectively off. The passive writer additionally requires the type it produces ({@code fact}) to
  *       be listed: {@code types} is fail-closed, never "every type by default";</li>
@@ -43,11 +43,11 @@ import java.util.Set;
  * </ul>
  *
  * <p>Deliberately absent from this document: any {@code origin} field. The channel is not a setting —
- * the code path that writes decides it. D29-27 keeps the mechanical guard by pairing the durable
- * {@code origin} enum with the row status: no value goes straight to {@code active} except the three
- * explicit channels, and {@code passive.%} is a candidate by DB CHECK. D29-24's rejection of "silently
- * effective auto writes" therefore still holds: a candidate may now appear without a human asking for
- * it, but it never becomes visible without one.</p>
+ * the code path that writes decides it. The guard is mechanical: the durable {@code origin} enum is
+ * paired with the row status, no value goes straight to {@code active} except the three explicit
+ * channels, and {@code passive.%} is a candidate by DB CHECK. "Silently effective auto write" is
+ * therefore impossible: a candidate may appear without a human asking for it, but it never becomes
+ * visible without one.</p>
  *
  * <p>One validation seam, mirroring {@link HookAdvisorRegistry#validateSubscriptions(JsonNode)}: the
  * create/update write paths call only this method, so the wire and the stored document can never
@@ -63,7 +63,7 @@ public final class ContextPolicyValidator {
     public static final String WRITE_MODE_JUDGE_RESERVED = "judge";
 
     /**
-     * Passive (system-side) write modes, PLAN-0629 M1-6 / D29-26. {@link #PASSIVE_OFF} is the default:
+     * Passive (system-side) write modes. {@link #PASSIVE_OFF} is the default:
      * nothing is written unless the user turns a mode on. Neither {@code summary} nor {@code judge} can
      * ever produce an {@code active} row — the DDL pairs {@code origin LIKE 'passive.%'} with
      * {@code status='candidate'} and the service refuses anything else.
@@ -73,10 +73,10 @@ public final class ContextPolicyValidator {
     public static final String PASSIVE_JUDGE = "judge";
 
     /**
-     * task-16: the top-level key that decides the tool surface a <b>delegation-derived</b> run gets
-     * (task-86 / D-1869). Before this key was writable, the only way to set it was a direct SQL
-     * UPDATE on {@code agent_principals.context_policy}; the product face answered 400 because this
-     * gate knew only the memory section.
+     * The top-level key that decides the tool surface a <b>delegation-derived</b> run gets. It is
+     * accepted on the product face, so the surface is never set by writing the column directly; an
+     * unknown value is a 400 at the write gate instead of a stored setting the resolver would later
+     * have to reject.
      *
      * <p>The enumeration is the resolver's, not a second copy: {@link #DERIVED_RUN_TOOL_MODES} is
      * what {@code DerivedRunToolSurfaceResolver} hands over verbatim, so a value accepted here can
@@ -116,7 +116,7 @@ public final class ContextPolicyValidator {
         rejectUnknownKeys(policy, ALLOWED_TOP_LEVEL_KEYS,
                 "contextPolicy accepts only the memory section and " + DERIVED_RUN_TOOL_MODE_KEY);
 
-        // task-16: shape-checked here so an illegal value is a 400 at the write gate, never a stored
+        // Shape-checked here so an illegal value is a 400 at the write gate, never a stored
         // document the resolver later reports as a wiring fault (invalid_value). Both sides trim the
         // wire value identically, so a padded value is granted exactly as it was validated.
         JsonNode derivedToolMode = policy.get(DERIVED_RUN_TOOL_MODE_KEY);
@@ -188,7 +188,7 @@ public final class ContextPolicyValidator {
         JsonNode passive = memory.get("passive");
         if (passive != null) {
             if (!passive.isTextual() || !ALLOWED_PASSIVE_MODES.contains(passive.asText())) {
-                // D29-26: exactly three values, no "auto"/"always" alias — an unlisted word must not
+                // Exactly three values, no "auto"/"always" alias — an unlisted word must not
                 // silently degrade into a mode nobody implemented.
                 throw invalid("contextPolicy.memory.passive must be \"off\", \"summary\" or \"judge\"");
             }

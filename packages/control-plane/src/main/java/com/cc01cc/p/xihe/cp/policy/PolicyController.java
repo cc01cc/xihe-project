@@ -53,9 +53,9 @@ public class PolicyController {
         return ResponseEntity.ok(ruleService.domains(userId, workspaceId));
     }
 
-    // PLAN-0407 T2.8 (design #18/#21): the /policy/rules CRUD routes are retired with the rule
+    // The /policy/rules CRUD routes are gone with the rule
     // adjudication engine — authorization is the grant lookup and the approval trigger is the
-    // approval-policy ask list. The permission-rules UI page retires with PLAN-0374 T3.4.
+    // approval-policy ask list. No permission-rules UI page consumes them.
 
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/tool-faces")
@@ -91,7 +91,7 @@ public class PolicyController {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
         try {
-            // BL-299: GET /policy/mode is the UI's read of the session approval mode + rule
+            // GET /policy/mode is the UI's read of the session approval mode + rule
             // count — a session read face (owner or invited enabled HUMAN). The POST below keeps
             // requireCurrent (owner-only): a read widening must never widen this write face.
             sessionService.requireReadable(sessionId, userId, workspaceId);
@@ -126,7 +126,7 @@ public class PolicyController {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
         if (userId == null || userId.isBlank() || workspaceId == null || workspaceId.isBlank()) {
-            // BL-181: missing workspace context is a conflict with the account state (409).
+            // Missing workspace context is a conflict with the account state (409).
             return problem(CpApiException.workspaceContextRequired());
         }
         try {
@@ -155,21 +155,19 @@ public class PolicyController {
     }
 
     /**
-     * PLAN-0651 M3 T3.3 (A13 → N9 {@code MANAGE_WORKSPACE_POLICY}) + D-165 (Lead ruling
-     * 2026-11-05: reuse N9, no new atom, no migration).
+     * The workspace-policy face is gated by {@code MANAGE_WORKSPACE_POLICY}. Its
+     * {@code scope_class=both} lets the same atom answer the instance face and the workspace face at
+     * their own scope.
      *
-     * <p>N9 is the only existing atom whose contract text names the tool face
-     * ({@code atom-contract.md}: "workspace 层策略规则 / 工具面"), and its {@code scope_class=both}
-     * lets the same atom answer both faces at their own scope. A13 is the <b>instance</b> face, so
-     * the evaluation is instance-scope ({@code workspaceId = null}): only ADMIN/SUPER_ADMIN's
-     * instance N9 rows participate. A WS_OWNER's workspace-scoped N9 row is deliberately invisible
-     * here — otherwise A14's workspace permission would leak into the instance face (pinned by
-     * {@code ToolFaceAdminAtomScopeIntegrationTest}).</p>
+     * <p>This predicate is the <b>instance</b> face, so the evaluation is instance-scope
+     * ({@code workspaceId = null}): only instance rows participate. A workspace-scoped row is
+     * deliberately invisible here — otherwise the workspace permission would leak into the instance
+     * face (pinned by {@code ToolFaceAdminAtomScopeIntegrationTest}).</p>
      *
-     * <p>Why not the role-administration atom (the original target): it is a shared atom that also gates
-     * {@code /api/v1/presets} and {@code /api/v1/bindings}; granting it to ADMIN would hand role
-     * administration to ADMIN, which the user ruling (D-161) did not approve (D-165 supersedes).
-     * Refusal shape (403 {@code FORBIDDEN} from the service) is unchanged.</p>
+     * <p>The role-administration atom is deliberately not used: it is shared with
+     * {@code /api/v1/presets} and {@code /api/v1/bindings}, so granting it here would hand role
+     * administration to ADMIN. Refusal shape (403 {@code FORBIDDEN} from the service) is the
+     * contract.</p>
      */
     private boolean isAdmin() {
         return requesterAuthority.holdsActionAtom(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY);

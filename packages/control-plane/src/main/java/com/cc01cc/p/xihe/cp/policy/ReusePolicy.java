@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Pure reuse rules for the T1.7 grant core: which reuse tiers a tool shape may receive, and the
+ * Pure reuse rules for the grant core: which reuse tiers a tool shape may receive, and the
  * mode precedence that invalidates grants across mode switches (spec §9 R4 / §10, decisions
  * #20/#27/#29). No persistence, no Spring, no chat-package dependency.
  */

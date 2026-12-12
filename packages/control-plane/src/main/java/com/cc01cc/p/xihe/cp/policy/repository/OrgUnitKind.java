@@ -3,14 +3,14 @@ package com.cc01cc.p.xihe.cp.policy.repository;
 import java.util.Locale;
 
 /**
- * task-1909: the closed node-kind vocabulary for {@code org_units.kind}.
+ * The closed node-kind vocabulary for {@code org_units.kind}.
  *
  * <p>The three values are structural, not decorative:</p>
  *
  * <ul>
  *   <li>{@code root} — the tree root; a root row must carry this kind.</li>
  *   <li>{@code central} — the central group below the root. Its bindings are explicit authority
- *       for the central group itself; they do not inherit upward, and a member below it does not
+ * that the central group itself does not inherit upward, and a member below it does not
  *       inherit the central group's grants. Grant expansion stops <b>at</b> this node.</li>
  *   <li>{@code team} — every ordinary business/guard group below a central group. The existing
  *       ancestor union applies unchanged here.</li>

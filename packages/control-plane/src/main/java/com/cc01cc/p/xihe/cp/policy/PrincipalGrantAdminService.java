@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * PLAN-0585 surface, retired by PLAN-0610 W2 (decision #28).
+ * The administrator-only catalog write surface.
  *
  * <p>The audited {@code /api/v1/principal-grants/*} write surface stored the two opt-in atoms
  * ({@code CREATE_ACCOUNT}, {@code MANAGE_WORKSPACE_AGENTS}) in a {@code grants.source='direct'} row.
@@ -57,7 +57,7 @@ public class PrincipalGrantAdminService {
 
     /**
      * True when a persistence failure mentions the V65 direct-grant fence. Now only a pure helper
-     * for the catalog assertions; the retired surface never reaches a constraint.
+     * used by the catalog assertions; the surface never reaches a constraint.
      */
     public static boolean mentionsConstraint(Throwable error) {
         return mentionsConstraint(error, "uq_grants_direct_subject");

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch C) + M2-10b (**G1**): add/move/remove one human or agent in a unit.
+ * Add/move/remove one human or agent in a unit.
  *
  * <p><b>Why the response has to carry {@code affectedWorkspaceIds}.</b> A subject's org-unit
  * membership decides which <i>atoms</i> it holds (design §4.1.1), while its {@code WS_OWNER} bindings
@@ -53,7 +53,7 @@ public class OrgUnitMemberService {
     public static final String AUDIT_EVENT = "org_membership_moved";
 
     /**
-     * R31 (task-956): removing a member now means <b>deactivating the subject</b>, so the durable
+     * Removing a member means <b>deactivating the subject</b>, so the durable
      * row is named for that action. "Removed from the unit" and "deactivated" are the same call on
      * purpose — the MVP has no free-floating member, so there is no honest way to remove a subject
      * from its only unit and leave the account active.
@@ -91,7 +91,7 @@ public class OrgUnitMemberService {
         OrgUnitReadRepository.UnitRow unit = requireUnit(unitIdValue, scope);
         String memberKind = requireKind(memberKindValue);
         UUID memberId = requireMemberId(memberIdValue);
-        // task-1909 requirement 4: a guard is a system-preset agent and may only sit under the
+        // A guard is a system-preset agent and may only sit under the
         // central group. It is never a team's parent (a guard is an org_unit_members row, not an
         // org_units row, so it cannot be a parent at all) and it never enters reports_to: this
         // refusal is the first half of that promise, because "someone can drag the guard into a
@@ -125,7 +125,7 @@ public class OrgUnitMemberService {
     }
 
     /**
-     * task-985: the HTTP face of {@link OrgUnitMemberRepository#findUnassignedCandidates}. It is
+     * The HTTP face of {@link OrgUnitMemberRepository#findUnassignedCandidates}. It is
      * gated exactly like {@link #move}: scope first (404 for a non-member, any unit id), then
      * {@code MANAGE_ORG_UNIT_MEMBERS} (403), then the unit must be inside the caller's scope (403).
      *
@@ -150,7 +150,7 @@ public class OrgUnitMemberService {
     }
 
     /**
-     * R31: "remove" is <b>deactivation</b>, not a bare membership delete (task-956; MVP ruling:
+     * "Remove" is <b>deactivation</b>, not a bare membership delete (the MVP ruling:
      * every member is inside the org, so the only exits are "move to another unit" — which is
      * {@link #move} — and "delete the subject").
      *
@@ -199,11 +199,11 @@ public class OrgUnitMemberService {
      * mean "deactivate the account", so it must share the same self/owner/last-admin/workspace-owner
      * guards as the admin face instead of writing the columns directly.
      *
-     * @return true when the subject was already deactivated (a legacy row whose membership outlived
+     * @return true when the subject was already deactivated (a row whose membership outlived
      *     the account), false when this call performed the transition.
      */
     /**
-     * task-1909 requirement 4: a guard belongs under the central group and nowhere else.
+     * A guard belongs under the central group and nowhere else.
      *
      * <p>The judgement is "is this subject a system preset?" and "is the target the central
      * group?" — both are facts of the data, not of the display name. A human member is never a

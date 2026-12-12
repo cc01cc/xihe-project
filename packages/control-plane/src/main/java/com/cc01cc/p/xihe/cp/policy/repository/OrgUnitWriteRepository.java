@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0773 M2-11 (batch B): the write side of the org-unit tree.
+ * The write side of the org-unit tree.
  *
  * <p><b>`path` and `depth` are maintained by the writer, in the same transaction as
  * `parent_id`</b> (design §3.1): the table stores all three, and the database enforces only the
@@ -32,11 +32,11 @@ public class OrgUnitWriteRepository {
 
     /**
      * Insert one unit. The id is the caller's, not generated here: the caller builds the path from
-     * it (D-1116 labels are the unit's own UUID), so a second id generated in this method would
+     * it (the labels are the unit's own UUID), so a second id generated in this method would
      * produce a row whose path label belongs to a different id than its primary key.
      */
     public void insert(UUID id, UUID parentId, String name, String path, int depth) {
-        // task-1909: an INSERT cannot lean on the column DEFAULT here. ck_org_units_kind_root
+        // An INSERT cannot lean on the column DEFAULT here. ck_org_units_kind_root
         // makes "parent_id IS NULL" and "kind = 'root'" the same statement, so a root created
         // through this writer would be refused as 'team' the moment the constraint exists. The
         // kind is derived from the one fact that decides it (does this unit have a parent?) rather
@@ -79,7 +79,7 @@ public class OrgUnitWriteRepository {
                 + "     depth = depth + ?, updated_at = now()"
                 + " WHERE path <@ ?::ltree AND id <> ?",
                 newSelfPath, oldSelfPath, depthDelta, oldSelfPath, id);
-        // task-1909: the same invariant insert() obeys has to hold on a move too. Promoting a unit
+        // The same invariant insert() obeys has to hold on a move too. Promoting a unit
         // to the root or demoting a root below a parent changes the answer to "does this unit have
         // a parent?", and ck_org_units_kind_root makes that answer and the kind one statement. The
         // kind is set together with parent_id for that reason; a move into a parent is always
@@ -112,7 +112,7 @@ public class OrgUnitWriteRepository {
     /**
      * Delete one unit. The database still carries the judgement: V163's `ON DELETE RESTRICT` on
      * `parent_id` and V164's `ON DELETE RESTRICT` on `org_unit_members` refuse a non-empty unit even
-     * if a future caller skips the service checks; only `org_unit_preset_bindings` cascades (V166),
+     * were a future caller to skip the service checks; only `org_unit_preset_bindings` cascades,
      * which the service states in the contract and records in the audit row.
      */
     public void delete(UUID id) {

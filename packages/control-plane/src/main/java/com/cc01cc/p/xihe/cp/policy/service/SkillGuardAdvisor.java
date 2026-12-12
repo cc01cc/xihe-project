@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * task-1912: skill-surface advice. Never binds, hides or recommends a skill for execution.
+ * Skill-surface advice. Never binds, hides or recommends a skill for execution.
  *
  * <p>A skill already used in the run recommends {@code reorder}; an empty binding surface
  * recommends {@code recommend}; otherwise the set is {@code retain}. Invalid facts and foreign

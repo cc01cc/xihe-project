@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1557: the single evaluation point for "does this scope still keep a usable owner".
+ * The single evaluation point for "does this scope still keep a usable owner".
  *
  * <p>Three places ask this question. Two are writes that already refuse the change:
  * {@code BindingAdminService#requireScopeKeepsItsOwner} (the full-set {@code PUT} post-state check —
@@ -17,7 +17,7 @@ import java.util.UUID;
  * {@code GrantDefaultService} (the instance-tier handover post-state check). The third is new: the
  * read side has to answer it <b>per binding row</b> so the member detail can disable the checkbox
  * instead of letting the user click and then fail. Three inline copies of one rule drift (the same
- * reasoning as task-1521), so all three call <b>here</b>: one role handle, one count query, one
+ * reasoning as the binding write), so all three call <b>here</b>: one role handle, one count query, one
  * threshold, one problem code per scope.</p>
  *
  * <p>"Usable" is the repository's own query — instance scope (or the given workspace), subject type

@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0610: the <b>single membership seam</b> of a workspace.
+ * The <b>single membership seam</b> of a workspace.
  *
  * <p>Before this class every surface asked {@code workspace_users} directly (member API, tenant
  * interceptor, D9 context access, grant evaluation, attachment access, agent templates) and the
@@ -43,7 +43,7 @@ import java.util.UUID;
  *       {@code WS_VIEWER} (V87 seeds, V88 backfilled from {@code workspace_users.role}).</li>
  *   <li><b>Writes</b> go to the binding only, then materialize the subject in the same transaction
  *       ({@link PresetGrantMaterializer#materializeSubject}: {@code source='assigned'} rows reconciled,
- *       the current import value since V186/task-933; the older {@code source='preset'} is a
+ *       the current import value; the older {@code source='preset'} is a
  *       historical value only; capability cache invalidated immediately and after completion).
  *       <b>No epoch bump</b>: a workspace role is not carried by the access token (only instance
  *       tier bindings need the I4 epoch, because the token used to carry the instance role claim),
@@ -51,8 +51,8 @@ import java.util.UUID;
  *       including the workspace they just created.</li>
  * </ul>
  *
- * <p>PLAN-0610 W4b (V89): the transitional {@code workspace_users} mirror and read fallback are
- * gone — the table was dropped with the legacy {@code workspaces.owner_id} column, so the binding is
+ * <p>There is no {@code workspace_users} mirror and no read fallback: the binding is
+ * the single source of a workspace role.
  * the <b>only</b> membership fact. Anything that used to read "the owner of a workspace" now derives
  * it from the {@code WS_OWNER} binding ({@link #ownerOf}).</p>
  *
@@ -99,7 +99,7 @@ public class WorkspaceMembershipService {
     public record WorkspaceRoleRef(UUID workspaceId, WorkspaceRole role) {
     }
 
-    /** The caller's workspace role, from the binding only (V89 dropped the legacy table). */
+    /** The caller's workspace role, from the binding only. */
     @Transactional(readOnly = true)
     public Optional<WorkspaceRole> roleOf(UUID workspaceId, UUID userId) {
         if (workspaceId == null || userId == null) {

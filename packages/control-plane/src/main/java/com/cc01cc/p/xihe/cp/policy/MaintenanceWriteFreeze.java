@@ -9,15 +9,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * PLAN-0610 T2.2: maintenance-window write freeze for the V88 data copy.
+ * Maintenance-window write freeze, so a data copy cannot run against writes.
  *
  * <p>The one-shot migration window must not interleave with member/role writes: a membership row
  * added after the copy would be missing from the bindings ("member resurrection" risk, design
  * #19). While the switch is on, the member and role write paths answer
- * {@code 503 MIGRATION_IN_PROGRESS} instead of mutating the legacy facts.</p>
+ * {@code 503 MIGRATION_IN_PROGRESS} instead of mutating facts mid-copy.</p>
  *
  * <p>Operational contract: a static bootstrap env, default <b>off</b> (daily development and the
- * normal test suites are unaffected). The window sequence is: stop writes → run V88 → deploy the
+ * normal test suites are unaffected). The window sequence is: stop writes → run the copy → deploy the
  * switching code (W1b) → clear the flag. Read paths are never blocked.</p>
  */
 @Service

@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Component;
 
 /**
- * Durable policy revision (PLAN-0328 T1.7): the {@code seq} of the single-row
+ * Durable policy revision: the {@code seq} of the single-row
  * {@code policy_revision} counter, bumped atomically by every rule/face mutation — including
  * deletes. The previous {@code max(updated_at)} derivation missed non-newest deletions, so a
  * tightening delete did not invalidate session fingerprints or once grants.

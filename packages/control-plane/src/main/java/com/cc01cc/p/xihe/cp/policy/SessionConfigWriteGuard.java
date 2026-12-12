@@ -11,13 +11,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * task-1541 (DEV-017 第五步): who may rewrite one session's frozen configuration snapshot.
+ * Who may rewrite one session's frozen configuration snapshot.
  *
  * <p>One rule, one atom, no role-name branch:</p>
  *
  * <ul>
  *   <li><b>The session's creator needs no atom.</b> {@code role=OWNER} on the participant row is
- *       the owner predicate (task-1528); the write face first asks {@link SessionReadAccess}
+ *       the owner predicate; the write face first asks {@link SessionReadAccess}
  *       and, when the caller owns the session, proceeds. Introducing a second "owner switch"
  *       would let the two disagree.</li>
  *   <li><b>Everyone else needs {@code MANAGE_SESSION_CONFIG} in the addressed scope</b> — the

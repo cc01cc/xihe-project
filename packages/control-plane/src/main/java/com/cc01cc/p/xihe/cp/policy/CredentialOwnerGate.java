@@ -9,20 +9,17 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * DSD-1519 ① (task-142): the single ownership authority for the credential read faces.
+ * The single ownership authority for the credential read faces.
  *
- * <p>Before this class the four read faces answered two different questions with two different
- * gates — {@code references} asked for the management atom only, {@code events} asked for owner
- * visibility only, {@code reveal} asked for the reveal atom only and {@code bindings} asked for
- * target-workspace membership only. The same UI page therefore saw one face answer 200 and its
- * neighbour answer 403 for one and the same credential row.</p>
+ * <p>Each read face asks a different question, and a per-face gate is how one UI page ends up with
+ * one face returning 200 and its neighbour 403 for the same credential row. The rule is therefore:
+ * every credential face requires <b>both</b> gates — the face's own atom gate and this ownership
+ * gate — and the stricter one wins.</p>
  *
- * <p>The ruling is: every credential face requires <b>both</b> gates, and the stricter one wins.
- * The ownership gate is the one implemented here and it is deliberately <b>not</b> bypassable by
- * {@code cap:instance:admin} — an instance administrator may read INSTANCE-owned rows (that is
- * what the INSTANCE branch is for), but no administrator may read another user's USER-owned row
- * or a workspace row it is not a member of. Retired bypasses are exactly how "one 200, one 403"
- * happens.</p>
+ * <p>The ownership gate is deliberately <b>not</b> bypassable by {@code cap:instance:admin}: an
+ * instance administrator may read INSTANCE-owned rows (that is what the INSTANCE branch is for), but
+ * no administrator may read another user's USER-owned row or a workspace row it is not a member of.
+ * Any bypass is exactly how "one 200, one 403" comes back.</p>
  *
  * <p>The atom gate stays where it was (each caller keeps its own action class: {@code
  * credential_manage@credential:<id>} for references/events/bindings, {@code
@@ -45,9 +42,8 @@ public class CredentialOwnerGate {
     }
 
     /**
-     * Three branches, unchanged in substance from the historical USER/INSTANCE/WORKSPACE rule
-     * (D-1009 kept INSTANCE on the capability atom so a custom role carrying the atom works and a
-     * role <em>named</em> admin does not).
+     * Three branches, USER / INSTANCE / WORKSPACE. INSTANCE authority comes from the capability atom,
+     * so a custom role carrying the atom works and a role <em>named</em> admin does not.
      */
     public void requireVisible(UUID actorId, String ownerType, String ownerId) {
         if ("USER".equals(ownerType)) {

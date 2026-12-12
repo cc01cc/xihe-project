@@ -45,7 +45,7 @@ public class GrantAuthorizationService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final SessionTemporaryGrantStore temporaryGrants;
-    /** task-1591: default-TO ceiling resolution by participant kind (breaks the existing bean cycle). */
+    /** Default-TO ceiling resolution by participant kind (breaks the existing bean cycle). */
     private final com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipants;
     private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
     private final AgentActingUserContextResolver actingUserContextResolver;
@@ -98,10 +98,8 @@ public class GrantAuthorizationService {
     /**
      * Checks that an Agent MCP call belongs to the current durable Session/Run/ToolCall tuple.
      *
-     * <p>PLAN-0464 T2.2 (supersedes the PLAN-0463 transition semantics in
-     * wire-contract.md §6): the verdict is exclusively
-     * {@code ChatRun lease + mcp_invocations active + scope}. The legacy
-     * legacy operation/item tuple check is gone; with no invocation row the call fails closed.</p>
+     * <p>The verdict is exclusively {@code ChatRun lease + mcp_invocations active + scope}. No
+     * operation/item tuple is consulted; with no invocation row the call fails closed.</p>
      */
     public boolean hasCurrentAgentToolCall(String userId, String workspaceId, String sessionId,
                                            String runId, String toolCallId, String toolName) {
@@ -125,13 +123,13 @@ public class GrantAuthorizationService {
     }
 
     /**
-     * task-1688: a Run-bound decision reads the member's {@code sessionPermission} from the Run's
+     * A Run-bound decision reads the member's {@code sessionPermission} from the Run's
      * admission snapshot, not the live row. A permission change that lands while the Run is in
      * flight therefore cannot widen (or narrow) that Run; the next Run freezes the new value.
      *
      * <p>The base levels above stay live on purpose: revoking a role/binding tightens immediately,
-     * while the frozen member permission can only subtract from that live base. Legacy Run
-     * snapshots without a {@code members} array fall back to the live participant row.</p>
+     * while the frozen member permission can only subtract from that live base. A Run snapshot
+     * without a {@code members} array falls back to the live participant row.</p>
      */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, propagation = Propagation.REQUIRES_NEW)
     public boolean allows(PolicyRequest request, String runId) {
@@ -190,13 +188,13 @@ public class GrantAuthorizationService {
                         GrantSources.EVALUATION_SOURCES, workspaceId);
                 permissionPath.add(evaluator.union(actingUserGrants));
             }
-            // task-1591 / D-1971: a responder that is not the Session default TO may only use a SUBSET of
+            // A responder that is not the Session default TO may only use a SUBSET of
             // the default TO's binding cap. The leaf hop was skipped below because "the leaf's own binding
             // cap is the layer above" — true only while the leaf identity IS the default TO. Once the
             // identity follows the responder, the default-TO cap must be added explicitly as a ceiling or
             // a MEMBER could mint a second trust source.
             if (request.responderPrincipalId() != null && !request.responderPrincipalId().isBlank()) {
-                // task-1591: resolve the default TO as a participant (kind included), never its raw
+                // Resolve the default TO as a participant (kind included), never its raw
                 // principal id — a HUMAN default responder's id is a users.id with no workspace_agents row.
                 // responderFor(sessionId, null) IS the default-TO row (kind included) — one resolver,
                 // no parallel lookup method.
@@ -217,17 +215,15 @@ public class GrantAuthorizationService {
                 }
                 permissionPath.add(primaryCeiling);
             }
-            // task-1373: the per-session cap copy is gone (V193), so each hop's ceiling is read from
-            // the hop's default-TO participant (session_participants) + that principal's CURRENT
-            // workspace binding cap — never from a per-session copy. Same reason as D-1865: attaching
-            // Session under a foreign ancestor may only ADD a ceiling, never remove one.
-            //
-            // Two deliberate differences from the old frozen copy (both fail-closed):
-            //   * a hop whose principal has no binding row now denies outright (the old NULL snapshot
-            //     made `evaluator.parse(null)` throw, which the catch below turned into a refusal);
+            // Each hop's ceiling is read from the hop's default-TO participant
+            // (session_participants) plus that principal's CURRENT workspace binding cap — never from
+            // a per-session copy. Attaching a Session under a foreign ancestor may only ADD a ceiling,
+            // never remove one.
+            // Both consequences are deliberate and fail-closed:
+            //   * a hop whose principal has no binding row denies outright (a NULL snapshot would
+            //     make `evaluator.parse(null)` throw, which the catch below turns into a refusal);
             //   * the ceiling follows the binding as it is NOW, so narrowing an ancestor binding takes
-            //     effect immediately for its descendants (a widening of an ancestor binding also
-            //     applies immediately — recorded as Task-1373 behaviour change, not a silent one).
+            //     effect immediately for its descendants, and widening one applies immediately too.
             for (SessionReadService.SessionPathView hop : path.sessionPath()) {
                 if (hop.id().toString().equals(request.sessionId())) {
                     continue; // the leaf's own binding cap is already the layer above
@@ -243,7 +239,7 @@ public class GrantAuthorizationService {
                 }
                 permissionPath.add(evaluator.parse(hopBinding.getPermissionsSnapshot()));
             }
-            // task-1688: the member may narrow the principal's live base for this Session.
+            // The member may narrow the principal's live base for this Session.
             // NULL = inherit (no extra level); [] = explicit deny-all. The base itself stays live
             // in the levels above, so revoking a role/binding tightens on the next decision while
             // sessionPermission can only subtract.
@@ -252,9 +248,9 @@ public class GrantAuthorizationService {
             if (sessionCeiling != null) {
                 permissionPath.add(sessionCeiling);
             }
-            // DSD-1509 ②: a live session temporary grant is the one explicit exception to "every
-            // level holds the atom". Leaf-only by construction (G3): we read the request's own
-            // session and the principal the resolver just walked to, never an ancestor's row.
+            // A live session temporary grant is the one explicit exception to "every level holds the
+            // atom". Leaf-only by construction: the request's own session and the principal the
+            // resolver just walked to, never an ancestor's row.
             return evaluator.allows(request, permissionPath,
                     liveSessionTokens(request, workspaceId, principal.getId()));
         } catch (IllegalArgumentException e) {
@@ -265,12 +261,12 @@ public class GrantAuthorizationService {
     }
 
     /**
-     * task-1688: resolve the member-scoped ceiling for this decision.
+     * Resolve the member-scoped ceiling for this decision.
      *
      * <ul>
      *   <li>Run-bound + new-format snapshot: the frozen member entry is authoritative.
      *       {@code null} means inherit base; an empty array denies everything.</li>
-     *   <li>Run-bound + legacy snapshot (no {@code members}): fall back to the live row.</li>
+     *   <li>Run-bound + snapshot without {@code members}: fall back to the live row.</li>
      *   <li>No Run: fall back to the live row, as before.</li>
      * </ul>
      *
@@ -337,15 +333,7 @@ public class GrantAuthorizationService {
     }
 
     /**
-     * The live tokens that may override the per-level holding test for this very session.
-     *
-     * <p>Read on every decision (the row is cheap and indexed, and nothing caches it), so a revocation
-     * takes effect on the next call instead of after {@code cp.capability-cache-ttl-ms}. A missing or
-     * malformed session id yields no tokens: an agent tool call always has a session, so "absent" means
-     * the request did not come from one and must not inherit a token from somewhere else.</p>
-     */
-    /**
-     * task-1591: the default-TO ceiling by participant kind. AGENT → its workspace binding snapshot;
+     * The default-TO ceiling by participant kind. AGENT → its workspace binding snapshot;
      * HUMAN → the same permission projection {@code GET /me/permissions} uses, filtered to this
      * workspace. {@code null} means unresolved and the caller denies (fail closed).
      */
@@ -374,6 +362,14 @@ public class GrantAuthorizationService {
         return ceiling;
     }
 
+    /**
+     * The live tokens that may override the per-level holding test for this very session.
+     *
+     * <p>Read on every decision (the row is cheap and indexed, and nothing caches it), so a revocation
+     * takes effect on the next call instead of after {@code cp.capability-cache-ttl-ms}. A missing or
+     * malformed session id yields no tokens: an agent tool call always has a session, so "absent" means
+     * the request did not come from one and must not inherit a token from somewhere else.</p>
+     */
     private List<GrantIntersectionEvaluator.GrantAtom> liveSessionTokens(PolicyRequest request,
                                                                          UUID workspaceId,
                                                                          UUID principalId) {
@@ -401,8 +397,8 @@ public class GrantAuthorizationService {
             }
             return evaluateUserPath(request);
         } catch (IllegalArgumentException | NullPointerException e) {
-            // PLAN-0651: fail closed *and* say so. A missing/blank scope used to escape as a 500
-            // (canManage's instance-scope probe passes a null workspace); refusing with a WARN is
+            // Fail closed *and* say so. A missing or blank scope must not escape as a 500:
+            // canManage's instance-scope probe passes a null workspace, and refusing with a WARN is
             // strictly safer than an unhandled runtime exception on a read path.
             logger.warn("[POLICY] event=grant_user_evaluation_fail_closed exceptionType={} workspaceId={}",
                     e.getClass().getSimpleName(), request.workspaceId());
@@ -411,11 +407,11 @@ public class GrantAuthorizationService {
     }
 
     /**
-     * PLAN-0651 (D51-26): {@code null} workspace means <b>instance-scope evaluation</b>, not an
-     * error — the instance-only atoms (N1/N10) are asked exactly this way, and a workspace
-     * membership precondition does not apply to them. Previously the {@code UUID.fromString(null)}
-     * here threw an NPE that escaped {@code allowsUserOnly}'s {@code IllegalArgumentException}
-     * handler and surfaced as a 500 on the participant-list read path.
+     * {@code null} workspace means <b>instance-scope evaluation</b>, not an error — the instance-only
+     * atoms are asked exactly this way, and a workspace membership precondition does not apply to
+     * them. Parsing it with {@code UUID.fromString(null)} would throw an NPE that escapes
+     * {@code allowsUserOnly}'s {@code IllegalArgumentException} handler and surfaces as a 500 on the
+     * participant-list read path.
      */
     private boolean isWorkspaceMember(PolicyRequest request) {
         if (request.workspaceId() == null) {
@@ -428,15 +424,14 @@ public class GrantAuthorizationService {
     }
 
     /**
-     * PLAN-0610 T1.6: the user path reads the scoped union of the role/spawn/template/
-     * credential-binding/agent-default sources. Instance-scope rows always participate; a
-     * workspace-scope row participates only when it belongs to the request workspace, so a
-     * binding in workspace A can never authorize workspace B (P0-1). The retired
-     * {@code default}/{@code direct} branches are gone.
+     * The user path reads the scoped union of the role/spawn/template/credential-binding/
+     * agent-default sources. Instance-scope rows always participate; a workspace-scope row
+     * participates only when it belongs to the request workspace, so a binding in workspace A can
+     * never authorize workspace B. {@code default}/{@code direct} are never read.
      */
     private boolean evaluateUserPath(PolicyRequest request) {
         UUID userId = UUID.fromString(request.userId());
-        // PLAN-0651: null workspace = instance-scope evaluation; findScopedGrants then selects
+        // null workspace = instance-scope evaluation; findScopedGrants then selects
         // only the instance rows (its JPQL keeps the workspace branch unsatisfiable).
         UUID workspaceId = request.workspaceId() == null ? null : UUID.fromString(request.workspaceId());
         Set<GrantIntersectionEvaluator.PermissionAtom> userGrants = evaluator.union(

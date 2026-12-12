@@ -18,15 +18,15 @@ public interface GrantPresetBindingRepository extends JpaRepository<GrantPresetB
     List<GrantPresetBinding> findBySubjectTypeAndSubjectIdAndScopeType(String subjectType, UUID subjectId,
                                                                      String scopeType);
 
-    /** PLAN-0610 W3-2a: the instance-scope binding set of the admin API. */
+    /** The instance-scope binding set of the admin API. */
     List<GrantPresetBinding> findBySubjectTypeAndScopeType(String subjectType, String scopeType);
 
-    /** PLAN-0610 W3-2a: the workspace-scope binding set of one workspace. */
+    /** The workspace-scope binding set of one workspace. */
     List<GrantPresetBinding> findBySubjectTypeAndScopeTypeAndScopeId(String subjectType,
                                                                    String scopeType, UUID scopeId);
 
     /**
-     * task-58: single-row existence probe of one subject's binding inside one scope.
+     * Single-row existence probe of one subject's binding inside one scope.
      *
      * <p>Replaces the "load every binding of this workspace, then {@code contains(principalId)}"
      * pattern at the workspace-reach gate: that form materialised every
@@ -47,7 +47,7 @@ public interface GrantPresetBindingRepository extends JpaRepository<GrantPresetB
     List<GrantPresetBinding> findByRoleIdIn(Collection<UUID> roleIds);
 
     /**
-     * PLAN-0610 W1c (round-3 P1-3): how many <b>usable</b> user subjects hold this role at instance
+     * How many <b>usable</b> user subjects hold this role at instance scope.
      * scope.
      *
      * <p>The bootstrap seeder may only mint a {@code SUPER_ADMIN} binding while this count is zero.
@@ -63,8 +63,8 @@ public interface GrantPresetBindingRepository extends JpaRepository<GrantPresetB
                                         @Param("status") UserStatus status);
 
     /**
-     * PLAN-0610 W4a: how many usable accounts hold one of these instance roles. Replaces the
-     * {@code users.role} counter the last-admin guard used before the column stopped being mapped.
+     * How many usable accounts hold one of these instance roles.
+     * The last-admin guard reads this count; no role column is consulted.
      */
     @Query("select count(distinct b.subjectId) from GrantPresetBinding b join User u "
             + "on u.id = b.subjectId where b.subjectType = 'user' and b.scopeType = 'instance' "
@@ -73,7 +73,7 @@ public interface GrantPresetBindingRepository extends JpaRepository<GrantPresetB
                                            @Param("status") UserStatus status);
 
     /**
-     * PLAN-0610 W3-3: how many usable user subjects hold this role in <b>one workspace</b>. The
+     * How many usable user subjects hold this role in <b>one workspace</b>. The
      * workspace-scope full-set replacement uses it for the {@code 409 LAST_OWNER} guard, so the
      * binding API cannot leave a workspace without an owner (the member API already refuses to
      * remove or downgrade the last owner through {@code WorkspaceMemberService}).
