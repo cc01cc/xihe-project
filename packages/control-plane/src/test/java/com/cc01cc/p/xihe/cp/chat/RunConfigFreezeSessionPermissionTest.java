@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** task-1688: a Run records every member's sessionPermission at admission. */
+/** A Run records every member's sessionPermission at admission. */
 class RunConfigFreezeSessionPermissionTest {
 
     @Test

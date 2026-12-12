@@ -6,8 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * PLAN-0608 C′ (M1): the ownership resolution matrix. Pure unit test so the
- * "three sources + conflict + B-narrow three states" contract is pinned without
+ * The ownership resolution matrix. Pure unit test so the
+ * "three sources + conflict + three narrowing states" contract is pinned without
  * a Spring context.
  */
 class SessionWorkspaceResolverTest {

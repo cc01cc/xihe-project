@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0635 M3 (D35-02 ruling A): registry availability is decided on the server, reusing the
+ * Registry availability is decided on the server, reusing the
  * ordinary policy engine through an existing tool face as a carrier.
  *
  * <p>Two availability states are pinned here (available / not available) for both built-in
@@ -62,7 +62,7 @@ class SessionCommandCatalogTest {
 
     @Test
     void offersAskingExportButMarksItUnavailableWithAReason() {
-        // Ruling A: an ask is never hidden — the user must learn the command exists.
+        // An ask is never hidden — the user must learn the command exists.
         verdictIs(PolicyEffect.ASK);
         when(activeRuns.hasActive(SESSION)).thenReturn(false);
         SessionCommandCatalog.CommandView export = view(catalog.list(SESSION, USER, WORKSPACE).commands(), "/export");
@@ -108,7 +108,7 @@ class SessionCommandCatalogTest {
 
     @Test
     void registryRowsExposeOnlyTheFourAgreedScalars() {
-        // Ruling A: the availability carrier (a borrowed tool-face name) must never travel.
+        // The availability carrier (a borrowed tool-face name) must never travel.
         // Pinning the record shape makes an accidental extra field a visible contract change.
         List<String> components = Arrays.stream(SessionCommandCatalog.CommandView.class.getRecordComponents())
                 .map(RecordComponent::getName)
@@ -128,7 +128,7 @@ class SessionCommandCatalogTest {
 
     @Test
     void compactAvailabilitySharesTheEndpointsSingleSource() {
-        // D35-10: /compact carries no policy gate; its availability must mirror the existing
+        // /compact carries no policy gate; its availability must mirror the existing
         // endpoint preconditions exactly. The compact endpoint (SessionController#compact,
         // POST /api/v1/sessions/{id}/compact) returns 409 BRANCH_LOCK when
         // `activeRunRegistry.hasActive(sessionId)`; the registry therefore has to read

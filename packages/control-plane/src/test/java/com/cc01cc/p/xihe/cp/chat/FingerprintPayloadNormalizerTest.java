@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-285 follow-up (2026-11-05): the audit table's executable half. A layer payload may only contain
+ * The audit table's executable half. A layer payload may only contain
  * context <b>state</b>; anything that changes merely because a later dispatch happened must be
  * normalized away, and the {@code memory} layer must not absorb component sources that already have
  * their own layer (skills).

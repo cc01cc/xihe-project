@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2197: creating a Session with an Agent seeds one ordinary MEMBER row carrying the {@code to}
+ * Creating a Session with an Agent seeds one ordinary MEMBER row carrying the {@code to}
  * delivery flag, plus its cursor. The human owner is derived from {@code sessions.user_id}; no OWNER
  * or PRIMARY participant row is persisted.
  */

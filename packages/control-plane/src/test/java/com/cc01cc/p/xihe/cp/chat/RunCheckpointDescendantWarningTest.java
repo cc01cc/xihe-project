@@ -47,8 +47,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0640 T1: revert preview/execution surfaces descendant-session impact
- * (BFS over the durable V37 spawn edge) without blocking the restore.
+ * Revert preview/execution surfaces descendant-session impact
+ * (BFS over the durable spawn edge) without blocking the restore.
  */
 class RunCheckpointDescendantWarningTest extends AbstractH2Test {
 

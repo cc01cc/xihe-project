@@ -27,7 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-19: the principal-scoped read face must count <b>every</b> participant role (PRIMARY/MEMBER/
+ * The principal-scoped read face must count <b>every</b> participant role (PRIMARY/MEMBER/
  * GUARD) from the participant table, never cap counts by the page limit, and redact content per row
  * without removing the row from the count.
  */

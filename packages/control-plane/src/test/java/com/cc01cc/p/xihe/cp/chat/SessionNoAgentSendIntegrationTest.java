@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1365 反证（真 DB）：没有 TO 的会话发消息只落消息、不建 run；后加入的代理从游标 0 读到全部历史。
+ * 反证（真 DB）：没有 TO 的会话发消息只落消息、不建 run；后加入的代理从游标 0 读到全部历史。
  */
 class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
 

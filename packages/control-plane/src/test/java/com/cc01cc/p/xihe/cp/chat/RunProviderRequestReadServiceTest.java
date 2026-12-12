@@ -14,7 +14,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-103 (D-1869①) read side: every captured step reaches the envelope in provider order, so
+ * Read side: every captured step reaches the envelope in provider order, so
  * attempts = steps count and retries = steps count - 1 without a second round trip.
  */
 class RunProviderRequestReadServiceTest {

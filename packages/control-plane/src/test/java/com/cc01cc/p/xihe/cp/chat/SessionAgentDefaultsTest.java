@@ -24,13 +24,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-106（用户裁定 2026-11-20 00:28，方案 A）：建会话不带 {@code agentPrincipalId} 时的默认智能体解析链。
+ * 建会话不带 {@code agentPrincipalId} 时的默认智能体解析链。
  *
- * <p>契约（D-928 同序）：env &gt; 管理员锁 &gt; workspace &gt; workspace-default &gt; user &gt;
- * instance（task-1373 删掉了「工作区默认绑定」那层）；每个候选都要过
+ * <p>契约：env &gt; 管理员锁 &gt; workspace &gt; workspace-default &gt; user &gt;
+ * instance；每个候选都要过
  * {@link AgentPrincipalService#isSessionAgentUsable} 复验，不可用则 WARN 跳过继续往下找；
  * 全链为空才 400 {@code INVALID_REQUEST}，且文案要给出可操作出口（不再是一句裸的
- * "agentPrincipalId is required"）。workspaceless 会话跳过三层工作区来源（D-687）。</p>
+ * "agentPrincipalId is required"）。workspaceless 会话跳过三层工作区来源。</p>
  */
 @ExtendWith(MockitoExtension.class)
 class SessionAgentDefaultsTest {
@@ -83,9 +83,9 @@ class SessionAgentDefaultsTest {
         verify(configService, never()).layerEntries(any(), any(), any(), any());
     }
 
-    // task-1373: `workspaceDefaultBindingOutranksWorkspaceConfigRow` is deleted with the binding flag it
-    // asserted (workspace_agents.is_default + V193). A workspace no longer nominates one default agent,
-    // so the chain starts at the workspace config layer — covered by the two tests below.
+    // A workspace does not nominate a default agent: there is no workspace_agents.is_default
+    // flag and no PUT .../default face, so the chain starts at the workspace config
+    // layer — the two tests below pin that order.
 
     @Test
     void fallsBackToWorkspaceDefaultRowWhenWorkspaceRowMissing() {
@@ -144,8 +144,8 @@ class SessionAgentDefaultsTest {
         assertEquals("INVALID_REQUEST", failure.getCode());
         assertTrue(failure.getMessage().contains("no usable default agent"),
                 () -> "文案要点明没有可用的默认智能体：" + failure.getMessage());
-        // task-1373: the PUT .../default product face is gone with the binding flag, so the actionable
-        // exit the text must name is the config key, not the removed endpoint.
+        // There is no PUT .../default product face, so the actionable
+        // exit the text must name is the config key, not an endpoint.
         assertTrue(failure.getMessage().contains("agent-config.defaultAgentPrincipalId"),
                 () -> "文案要给出可操作出口：" + failure.getMessage());
     }

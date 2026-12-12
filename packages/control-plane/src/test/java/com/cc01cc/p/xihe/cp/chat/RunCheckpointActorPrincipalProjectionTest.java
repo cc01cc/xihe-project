@@ -36,9 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0640 T2: the public checkpoint slice projection exposes the run's
- * actor principal (chat_runs.agent_principal_id, PLAN-0623 V92) as a
- * nullable field — legacy rows keep null, no migration.
+ * The public checkpoint slice projection exposes the run's
+ * actor principal (chat_runs.agent_principal_id) as a
+ * nullable field — a row without a stamp keeps null, no migration needed.
  */
 class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
 

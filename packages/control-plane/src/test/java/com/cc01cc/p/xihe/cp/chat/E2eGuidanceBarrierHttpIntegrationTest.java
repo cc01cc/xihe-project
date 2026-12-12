@@ -35,10 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0536 wire-level acceptance for the E2E-only Guidance barrier, in the
+ * Wire-level acceptance for the E2E-only Guidance barrier, in the
  * {@code e2e} profile (the only place the routes exist).
  *
- * <p>The last case is the whole point of the plan: a real Guidance POST is held
+ * <p>The last case is the whole point: a real Guidance POST is held
  * inside the barrier, the real cancel endpoint moves the Run to
  * {@code cancelling}, the barrier releases, and the unchanged production
  * validation answers {@code 409 GUIDANCE_RUN_NOT_ACTIVE}.
@@ -82,7 +82,7 @@ class E2eGuidanceBarrierHttpIntegrationTest extends AbstractIntegrationTest {
         assertTrue(registration.getStatusCode().is2xxSuccessful());
         User user = users.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
+        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
         Session session = new Session(workspaceId, userId, "Barrier Session");
         session.setId(UUID.randomUUID());

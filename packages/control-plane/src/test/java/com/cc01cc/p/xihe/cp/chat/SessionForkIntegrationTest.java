@@ -200,7 +200,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principalId,
                 sessionParticipantRepository.defaultToPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the fork child's identity is its PRIMARY participant");
-        // task-1373: no per-Session cap column any more — a fork's cap is resolved live from its own
+        // There is no per-Session cap column — a fork's cap is resolved live from its own
         // principal + binding, so there is no frozen copy to compare here.
         assertEquals(source.session().getId(), child.getSpawnedFromSessionId());
         assertEquals(UUID.fromString(source.runId()), child.getSpawnedFromRunId());
@@ -598,7 +598,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertTrue(forkRequestRepository
                 .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), "fork-key-deleting").isEmpty());
 
-        // The mutation guard surfaces the same barrier (PLAN-0409 design #22).
+        // The mutation guard surfaces the same barrier.
         CpApiException mutation = assertThrows(CpApiException.class,
                 () -> sessionService.lockCurrentForMutation(sessionId, userId, workspaceId));
         assertEquals("SESSION_DELETING", mutation.getCode());
@@ -716,7 +716,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
         String otherToken = registered.getBody().getAccessToken();
-        // PLAN-0614: a workspace context is required before the ownership 404 under test.
+        // A workspace context is required before the ownership 404 under test.
         workspaceFixture.ensureOwnedWorkspace(
                 UUID.fromString(registered.getBody().getUser().getId()), "Fork non-owner workspace");
 
@@ -1076,7 +1076,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         return jdbcTemplate.queryForObject(sql, Integer.class, sessionId);
     }
 
-    /** messages has no {@code sequence} column (V1/V43): order the snapshot by created_at + id. */
+    /** messages has no {@code sequence} column: order the snapshot by created_at + id. */
     private List<Map<String, Object>> rootPathSnapshot(String sessionId, String branchId) {
         return jdbcTemplate.queryForList(
                 "select id, content, created_at, run_id, role, branch_id from messages "

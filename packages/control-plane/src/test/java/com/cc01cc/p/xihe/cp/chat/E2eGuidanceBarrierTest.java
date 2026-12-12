@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0536 barrier semantics that do not need a running server: arming
+ * Barrier semantics that do not need a running server: arming
  * isolation, release idempotency, timeout cleanup and pass-through behaviour.
  */
 class E2eGuidanceBarrierTest {

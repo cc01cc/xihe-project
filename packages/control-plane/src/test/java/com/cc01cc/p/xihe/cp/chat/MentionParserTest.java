@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0624 M4 (D24-12/13): the mention parser against the 0623 UI wire format
+ * The mention parser against the UI wire format
  * ({@code @displayName } — bare name + trailing space, produced by InputArea.insertMention).
  */
 class MentionParserTest {
@@ -117,7 +117,7 @@ class MentionParserTest {
         assertTrue(result.mentions().isEmpty(), "no boundary after the name → literal text");
     }
 
-    // ── task-21: an '@' inside markdown code is neither a mention nor an unresolved token ──
+    // ── an '@' inside markdown code is neither a mention nor an unresolved token ──
 
     @Test
     void atSignInsideAFencedCodeBlockIsNotAMention() {

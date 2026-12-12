@@ -35,19 +35,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-295: export is a <b>bounded artifact</b>, never an error face. These tests pin the four
+ * Export is a <b>bounded artifact</b>, never an error face. These tests pin the four
  * required behaviours at the controller boundary:
  * <ol>
  *   <li>a large session (more visible messages than {@link SessionExportService#MAX_MESSAGES})
- *       answers 200 with {@code messagesTruncated: true} — the removed 413 must not come back;</li>
+ *       answers 200 with {@code messagesTruncated: true} — a 413 must not come back;</li>
  *   <li>a session under the cap answers 200 with {@code messagesTruncated: false};</li>
  *   <li>a small branch of a large session exports only the branch-visible messages, with no
- *       truncation disclosure (the exact case the old session-wide count refused);</li>
- *   <li>the streamed bytes are exactly the renderer's Markdown bytes (the 413 removal changes no
+ *       truncation disclosure (the case a session-wide count would refuse);</li>
+ *   <li>the streamed bytes are exactly the renderer's Markdown bytes (dropping 413 changes no
  *       successful export payload).</li>
  * </ol>
  *
- * <p>PLAN-0670 M2c/B: the success face is a {@link StreamingResponseBody} (declared return type is
+ * <p>The success face is a {@link StreamingResponseBody} (declared return type is
  * required by Spring MVC to dispatch it, so error faces throw {@link CpApiException}). These tests
  * drive the real body into a {@link MockHttpServletResponse}; the truncation decisions themselves are
  * covered by the real-DB renderer tests ({@code SessionExportServiceTest},

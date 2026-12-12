@@ -19,10 +19,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-21 / F1：spawn 时刻 refresh hint 的发送语义。
+ * spawn 时刻 refresh hint 的发送语义。
  *
  * <p>三条判据都来自真栈实测暴露过的风险：① hint 必须在 spawn 后**立即**能发（否则父页面要刷新
- * 才看到 running anchor，F1）；② 事务内必须**等提交**后才发（提示不能指向未提交事实）；
+ * 才看到 running anchor）；② 事务内必须**等提交**后才发（提示不能指向未提交事实）；
  * ③ 无活动事务时**不能静默不发**（{@link TransactionSynchronization} 只在事务内注册，直接跳过会让
  * 某些调用路径永久丢 hint —— 这比 bug 本身更难查）。
  */

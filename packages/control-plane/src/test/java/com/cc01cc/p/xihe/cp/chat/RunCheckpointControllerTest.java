@@ -62,7 +62,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     private static final String SLICE_REF = "refs/xihe/slices/1757980000000-ab12cd";
     private static final String RAW_REQUEST_MARKER = "secret-revert-request-marker";
 
-    /** PLAN-0641 M4 T5.2: a child root declared after the seeded slice was captured. */
+    /** A child root declared after the seeded slice is captured. */
     private static final String CHILD_ROOT_ID = "66666666-6666-4666-8666-666666666666";
 
     @Autowired
@@ -230,7 +230,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     }
 
     private RunCheckpoint seedCheckpoint(String state, String sliceRef, String sourceRunId) {
-        // task-2088: the row must point at the real default root, not at the workspace id.
+        // The row must point at the real default root, not at the workspace id.
         String rootId = workspaceRootRepository
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId))
                 .getFirst().getId().toString();
@@ -351,7 +351,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
 
     @Test
     void revertRefusesDirtyUndeclaredNestedRepoWithForceHint() {
-        // PLAN-0641 M3 T4.2: the Runtime answers 409 NESTED_REPO_DIRTY with the repo roots;
+        // The Runtime answers 409 NESTED_REPO_DIRTY with the repo roots;
         // the CP passes code + nestedRepos through so the UI can offer force=true.
         seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
         RESPONSES.put("revert", new AtomicReference<>(json(409,
@@ -371,7 +371,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
 
     @Test
     void revertRefusesUnacknowledgedHeadDriftWithNestedRepos() {
-        // Ruling (a): every head-drifted repo must be listed in acknowledgeNestedRepos.
+        // Every head-drifted repo must be listed in acknowledgeNestedRepos.
         seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
         RESPONSES.put("revert", new AtomicReference<>(json(409,
                 "{\"code\":\"NESTED_REPO_UNCONFIRMED\",\"nestedRepos\":[\"vendor/lib\"]}")));
@@ -388,7 +388,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
 
     @Test
     void forcedRevertOverDirtyNestedRepoPassesAndWritesTheForceAuditRow() {
-        // T4.2: force overrides the dirty gate; the cross-root impact travels in the body and
+        // Force overrides the dirty gate; the cross-root impact travels in the body and
         // the forced decision is durably audited with the repo roots (never file content).
         seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
         RESPONSES.put("revert", new AtomicReference<>(json(200,
@@ -429,7 +429,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
 
     @Test
     void revertRefusesALegacySliceCapturedBeforeAChildRootWasDeclared() {
-        // PLAN-0641 M4 T5.2 / B4=(a): the slice predates the child declaration, so this root's
+        // The slice predates the child declaration, so this root's
         // shadow slice still carries the child path flat; a restore would write into the child
         // root's host directory. The gate answers before any Runtime call and lists the roots.
         seedCheckpoint(RunCheckpoint.STATE_CAPTURED);

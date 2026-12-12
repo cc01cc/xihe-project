@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0536 V1 negative proof: outside the {@code e2e} profile the control
+ * Negative proof: outside the {@code e2e} profile the control
  * routes must not exist at all, so neither a user JWT nor the service token can
  * reach them. This runs on the plain {@code test} profile — the same absence
  * applies to {@code dev} and {@code prod}, which also never activate {@code e2e}.

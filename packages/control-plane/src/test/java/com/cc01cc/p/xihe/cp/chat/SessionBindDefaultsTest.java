@@ -39,11 +39,11 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1412：{@code POST /api/v1/sessions/{id}/bind-defaults} 在「没有 PRIMARY 参与者」的会话上
+ * {@code POST /api/v1/sessions/{id}/bind-defaults} 在「没有 PRIMARY 参与者」的会话上
  * 必须答 400，不得答 500。
  *
- * <p>背景（卡面 F1–F3）：{@code SessionProviderDefaults.resolve} 过去只判 {@code workspaceId == null}，
- * 于是「有 workspace、无 agent 主体」的组合把 null 送进 {@code defaultModel} → {@code requireActivePrincipal}
+ * <p>背景：{@code SessionProviderDefaults.resolve} 只判 {@code workspaceId == null} 时，
+ * 「有 workspace、无 agent 主体」的组合会把 null 送进 {@code defaultModel} → {@code requireActivePrincipal}
  * → JPA {@code findById(null)}；Spring Data 的断言异常不是 {@code CpApiException}，控制器接不住，
  * 最终由兜底 handler 变成 500 {@code INTERNAL_ERROR}。而该端点是裸会话唯一的自救路径，UI 的
  * {@code ensureProviderBinding} 也把未知码一律当 {@code onBlocked}/{@code BIND_FAILED}，所以 500
@@ -51,8 +51,8 @@ import static org.mockito.Mockito.when;
  *
  * <p>本类钉两件事：① 402/无 PRIMARY 形态的响应码落在
  * {@code 200 / 400 PROVIDER_REQUIRED / 400 PROVIDER_CONNECTION_AMBIGUOUS / 409 LLM_PROFILE_CONFLICT}
- * 四者之内，且**明确不是 5xx**（反证锚点：把 resolve 的 principal 守卫删回旧三元，本类首例立刻变红）；
- * ② 修好之后链确实继续向下走 —— 有唯一可用连接时补绑成功 200，profile 不可解析时答 409，
+ * 四者之内，且**明确不是 5xx**（反证锚点：删掉 resolve 的 principal 守卫，本类首例立刻变红）；
+ * ② 链确实继续向下走 —— 有唯一可用连接时补绑成功 200，profile 不可解析时答 409，
  * 而不是被提前压成 400。</p>
  *
  * <p>为何在 PostgreSQL 真库跑：500 的来源是 Spring Data 仓储代理的 id 断言，只有真实 JPA 链路
@@ -98,9 +98,9 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
     }
 
     /**
-     * 反证锚点（卡面要求 4）：无 PRIMARY + 无 agent 默认 + 无 profile + 无可用连接。
-     * 旧实现在此走 {@code defaultModel(null, ws)} → 500 {@code INTERNAL_ERROR}；
-     * 修复后必须 400 {@code PROVIDER_REQUIRED}。
+     * 反证锚点：无 PRIMARY + 无 agent 默认 + 无 profile + 无可用连接。
+     * 缺 principal 守卫时走 {@code defaultModel(null, ws)} → 500 {@code INTERNAL_ERROR}；
+     * 有守卫时必须 400 {@code PROVIDER_REQUIRED}。
      */
     @Test
     void bindDefaultsWithoutPrimaryAnswersProviderRequiredInsteadOfFiveHundred() throws Exception {
@@ -274,7 +274,7 @@ class SessionBindDefaultsTest extends AbstractIntegrationTest {
         assertNotNull(created.body(), created.body().toString());
         String principalId = created.body().path("principalId").asText();
         assertFalse(principalId.isBlank(), "principal create failed: " + created.body());
-        // defaultModel() requires an ACTIVE workspace binding (D-49), so bind it with an empty cap:
+        // defaultModel() requires an ACTIVE workspace binding, so bind it with an empty cap:
         // the session only needs the binding, not any capability atom.
         assertEquals(200, send(fixture, "PUT",
                 "/api/v1/workspaces/" + fixture.workspaceId() + "/agents/" + principalId,

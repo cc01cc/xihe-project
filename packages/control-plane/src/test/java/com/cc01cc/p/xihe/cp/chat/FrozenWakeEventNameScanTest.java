@@ -18,24 +18,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 V12 (design §7, D30-12): <b>零新事件名</b> as a static gate.
+ * <b>零新事件名</b> as a static gate.
  *
- * <p>The verification finding was that M3/M5b emitted eight brand-new event names, each of which
- * would have to be synced into {@code spec/protocol/event-stream.md} and every consumer/alert rule.
- * The fix collapsed them into the pre-existing {@code [LIFECYCLE] service=cp event=…} envelope plus
- * a {@code reason}/{@code outcome} field, so the observable name set is the one that existed before
- * the PLAN.</p>
+ * <p>Eight brand-new event names would each have to be synced into
+ * {@code spec/protocol/event-stream.md} and every consumer/alert rule, so the
+ * gate pins the sibling form: the existing {@code [LIFECYCLE] service=cp event=…} envelope
+ * plus a {@code reason}/{@code outcome} field. That keeps the observable name set
+ * unchanged.</p>
  *
  * <p>This gate scans the three source files that own the wake surface and pins the exact set of
  * {@code event=} tokens. Anything new fails here, which is the point: a new event name is a contract
- * change and must be argued in {@code design.md} first, then added to this list with that
+ * change and must be argued first, then added to this list with that
  * justification. Runtime call-site assertions cannot catch this (log lines are not mockable
  * contracts); the durable append name is independently pinned by
  * {@link WakeChainServiceTest#onlyExistingEventNamesAreAppended()}.</p>
  *
- * <p>{@code wake_roster_unreadable} predates the M3/M5b work in this PLAN (PLAN-0630 M1-B, the
- * swallowed-roster-read diagnostic required by the exception-audit rule), so it is part of the
- * frozen baseline rather than a retired name.</p>
+ * <p>{@code wake_roster_unreadable} is the swallowed-roster-read diagnostic required by
+ * the exception-audit rule, so it belongs to the frozen baseline rather than to the
+ * rejected-name list.</p>
  */
 class FrozenWakeEventNameScanTest {
 
@@ -50,13 +50,13 @@ class FrozenWakeEventNameScanTest {
     /**
      * The frozen observable event-name surface.
      *
-     * <p>Baseline = the eleven names that existed before PLAN-0630 M3/M5b. PLAN-0660 M1/M2
-     * (wake handoff / deferred delivery / user-channel push diagnostics, 2026-11-04) deliberately
-     * added the {@code wake_handoff_*} / {@code to_target_*} / {@code wake_to_handoff} /
+     * <p>The baseline covers every name the wake surface may emit today, including the
+     * diagnostics for wake handoff, deferred delivery and user-channel push:
+     * {@code wake_handoff_*} / {@code to_target_*} / {@code wake_to_handoff} /
      * {@code user_channel_push_failed} / {@code wake_observe_failed} /
-     * {@code wake_await_*_terminal} names; they are <b>registered here explicitly</b> — the gate's
-     * purpose is that a new name is a contract change which has to be argued and recorded, not that
-     * the set can never grow. The same change renamed {@code wake_recipient_failed} to
+     * {@code wake_await_*_terminal}. They are <b>registered here explicitly</b> — the gate's
+     * purpose is that a new name is a contract change which has to be argued and recorded,
+     * not that the set can never grow. {@code wake_recipient_failed} is emitted as
      * {@code to_target_dispatch_failed}.</p>
      */
     private static final Set<String> FROZEN_EVENT_NAMES = Set.of(
@@ -83,14 +83,14 @@ class FrozenWakeEventNameScanTest {
             "wake_observe_failed",
             "wake_roster_unreadable",
             "wake_to_handoff",
-            // D-1571 (task-190) registrations: these two split "not a failure" out of failedTargets[]
-            // (task-60 suppression / task-53 HUMAN notify). Collapsing them back into
-            // to_target_dispatch_failed would reintroduce the exact defect those cards fixed — an
-            // ERROR-level "failed" line for a target that deliberately was not woken / was reached by
-            // a notification — so the names are registered here with this justification instead.
+            // These two split "not a failure" out of failedTargets[]
+            // (suppression / HUMAN notify). Collapsing them back into
+            // to_target_dispatch_failed would reintroduce the defect they exist to prevent: an
+            // ERROR-level "failed" line for a target that deliberately is not woken, or is reached by
+            // a notification. The names are registered here with this justification instead.
             "to_target_notified",
             "to_target_suppressed",
-            // task-2232: a duplicate hand-off is a delivered fact, not a failure or suppression.
+            // A duplicate hand-off is a delivered fact, not a failure or suppression.
             // WakeFanOutService keeps it in its own alreadyTargeted bucket so the model cannot say
             // "WorkerA did not start" when WorkerA's run already exists. Fold it back only with a
             // design change that restores that lost visibility.
@@ -99,9 +99,9 @@ class FrozenWakeEventNameScanTest {
     /**
      * Names that must never come back.
      *
-     * <p>The first eight are the ones the implementation invented; V12 collapsed every one of them.
-     * {@code notify_undeliverable} is the D-1571 (task-190) fold-back: task-65's intent was visibility
-     * (warn -&gt; error), not a rename, and spec/session/chat-session.md:43 requires new semantics to
+     * <p>The first eight are invented names the gate exists to reject.
+     * {@code notify_undeliverable} is a fold-back: the point is visibility
+     * (warn -&gt; error), not a rename, and the session wire contract requires new semantics to
      * reuse the existing envelope's outcome/reason fields — so that line is the frozen
      * {@code user_channel_push_failed} token at ERROR level with {@code reason=user_channel_absent |
      * principal_missing}, and the invented name must not return.</p>

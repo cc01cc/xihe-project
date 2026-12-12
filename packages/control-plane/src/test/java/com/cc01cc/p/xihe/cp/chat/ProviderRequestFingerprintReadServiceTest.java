@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PLAN-0679 T2.3: read-side projection and diff semantics (design 4.4 + two-level model D5).
+ * Read-side projection and diff semantics (two-level model).
  *
  * <p>Pure unit tests (no Spring, no repository): the service is where the wire verdicts are decided,
  * so the assertions are about the document shapes a UI can actually receive — in particular that an

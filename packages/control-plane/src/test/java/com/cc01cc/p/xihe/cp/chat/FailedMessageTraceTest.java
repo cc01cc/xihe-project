@@ -37,11 +37,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-931 (D-1934 / R65): a failed send must leave a trace instead of disappearing.
+ * A failed send must leave a trace instead of disappearing.
  *
  * <p>The user Message commits in its own transaction before admission; a downstream
- * {@code LLM_NOT_CONFIGURED} then becomes a terminal failed Run linked to that Message. The
- * public read path must still return the Message (and its failure code), while an internal wake
+ * {@code LLM_NOT_CONFIGURED} then becomes a terminal failed Run linked to that Message.
+ * The public read path must still return the Message (and its failure code), while an internal wake
  * instruction stays hidden. A retry of the same turn reuses the Message row — it never inserts a
  * second copy.</p>
  */

@@ -22,7 +22,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** D-2019: a continuation Run inherits its parent's frozen proxy instead of resolving again. */
+/** A continuation Run inherits its parent's frozen proxy instead of resolving again. */
 class RunConfigFreezeProxyTest {
 
     @Test

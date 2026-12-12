@@ -34,14 +34,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-295: the export cap is expressed by the renderer's bounded artifact, not by a session-wide
+ * The export cap is expressed by the renderer's bounded artifact, not by a session-wide
  * count refusal. These are real controller + renderer + database tests (H2 lane; PostgreSQL schema
  * gate for the migration itself is covered by the regular PG tests):
  *
  * <ul>
  *   <li>a session with 20k visible messages ⇒ HTTP 200, 2000 exported, {@code messagesTruncated:true};</li>
  *   <li>a session with 20k messages where the exported branch has only 50 visible ⇒ HTTP 200,
- *       50 exported, no truncation — the exact case the removed session-wide 413 refused.</li>
+ *       50 exported, no truncation — the case a session-wide 413 would refuse.</li>
  * </ul>
  */
 class SessionExportSemanticsIntegrationTest extends AbstractH2Test {

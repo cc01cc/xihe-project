@@ -23,14 +23,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1365（用户裁定 2026-11-27）：没有智能体的会话也能发消息；不存在「主智能体」，
+ * 没有智能体的会话也能发消息；不存在「主智能体」，
  * 只有默认 TO（可多选）。
  *
- * <p>本类钉两件事：① 会话没有快照/绑定身份时 {@code SubmissionAdmission} 不再抛 403；
+ * <p>本类钉两件事：① 会话没有快照/绑定身份时 {@code SubmissionAdmission} 不抛 403；
  * ② {@code respondersFor} 按 respond_policy 求值，能返回 0 个、1 个或多个 TO。</p>
  *
- * <p>只新增本文件：{@code McpProxyTest}/{@code SessionParticipantServiceTest} 等既有测试不动
- * （task-1267 分区）。</p>
+ * <p>本文件只覆盖发送面：{@code McpProxyTest}/{@code SessionParticipantServiceTest} 等
+ * 各自的分区不变。</p>
  */
 class SessionNoAgentSendTest {
 

@@ -13,7 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * BL-354: the diagnostic is log-only and scoped to <b>derived</b> origins. A main submission answered
+ * The diagnostic is log-only and scoped to <b>derived</b> origins. A main submission answered
  * by a HUMAN is deliberately NULL and must stay quiet (otherwise every human reply logs a warning).
  */
 class RunPrincipalStampDiagnosticsTest {

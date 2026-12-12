@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 T5.8 (design D30-10): timeout does NOT propagate along the spawn edge.
+ * Timeout does NOT propagate along the spawn edge.
  *
  * <p>Cancellation propagates along spawn (no fork); a parent run reaching its timeout terminal
  * state must leave every spawned child session's run untouched. Two things are pinned here on
@@ -99,7 +99,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created. {@code cleanFixtures} hands them to the cleanup
+     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
      * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
      * non-terminal run outside this list still fails the gate loudly.
      */
@@ -138,7 +138,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
         principalId = null;
     }
 
-    // ------------------------------------------------------------------ T5.8a
+    // ------------------------------------------------------------------ timeout
 
     @Test
     void parentRunTimeoutLeavesSpawnedChildRunInFlight() {
@@ -155,7 +155,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
 
         // The real relay-timeout terminal: AGENT_TIMEOUT → ambiguous (ChatController's
         // HttpTimeoutException path). This is a plain terminal write on the parent run row —
-        // design D30-10 says it must NOT fan a cancellation into the spawn subtree.
+        // the contract says it must NOT fan a cancellation into the spawn subtree.
         ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
                 new ChatRunTerminalService.TerminalRequest(
                         parent.parentRunId(),
@@ -177,7 +177,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
                 "timeout never deletes or disturbs the child session");
     }
 
-    // ------------------------------------------------------------------ T5.8b
+    // ------------------------------------------------------------------ cancel
 
     /**
      * The contrast pin: the identical fixture, cancelled explicitly, still chain-cancels the
@@ -237,7 +237,7 @@ class DelegationTimeoutPropagationIntegrationTest extends AbstractIntegrationTes
         ChatSubmissionService.SpawnResult created = submissionService.createSpawnFromParent(
                 parent.parentRunId(), parent.toolCallId,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
-        // task-97: the spawned child run is a fixture product too — the suite drives it by hand, so
+        // The spawned child run is a fixture product too — the suite drives it by hand, so
         // its non-terminal status is declared here instead of being read as a leak.
         fixtureRunIds.add(created.runId());
         return created;

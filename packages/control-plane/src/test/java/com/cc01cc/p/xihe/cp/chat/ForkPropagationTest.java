@@ -53,21 +53,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0407 T2.9 / V10：kind 传播差集成（真实 PostgreSQL），联测 PLAN-0409。
+ * kind 传播差集成（真实 PostgreSQL）。
  *
- * <p><b>今天就能断言的</b>：sessions.kind CHECK 语义（V40）、停 spawn 链式停子 /
+ * <p><b>本类断言的</b>：sessions.kind CHECK 语义、停 spawn 链式停子 /
  * 停 fork 不停 fork 侧（本类经公开 cancel 端点路径）、fork child 终态不聚合父运行记录
  * （{@code ChatRunTerminalService.lockParentLink} 的 kind 门）、权限祖先路径只沿
- * kind=spawn / fork 为新 root（{@code GrantPrincipalPathResolver} 直连断言，spec §3.2）。
+ * kind=spawn / fork 为新 root（{@code GrantPrincipalPathResolver} 直连断言）。
  *
- * <p><b>PLAN-0409 fork 生产路径（已落地，本类不重复断言）</b>：
+ * <p><b>fork 生产路径（本类不重复断言）</b>：
  * <ul>
  *   <li>fork Session 的生产创建路径为 {@code SessionForkService.fork} →
  *       {@code SessionService.createForkSession}（写入 {@code kind='fork'}），
  *       端到端行为由 {@code SessionForkIntegrationTest} 覆盖；</li>
- *   <li>{@code fork run_id → SET NULL 降级}已由
+ *   <li>{@code fork run_id → SET NULL 降级}由
  *       {@code SessionForkIntegrationTest#forkEndpointCopiesIndependentRowsReplaysAndSurvivesParentDeletion}
- *       覆盖（V4）。</li>
+ *       覆盖。</li>
  * </ul>
  */
 class ForkPropagationTest extends AbstractIntegrationTest {
@@ -146,7 +146,7 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created. {@code cleanFixtures} hands them to the cleanup
+     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
      * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
      * non-terminal run outside this list still fails the gate loudly.
      */
@@ -181,9 +181,9 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * kind 传播差的 schema 基础（V40 / spec §3.2）：{@code ck_sessions_kind} 拒绝
+     * kind 传播差的 schema 基础：{@code ck_sessions_kind} 拒绝
      * 枚举外 kind，{@code ck_sessions_provenance_shape} 拒绝"有 kind 无 provenance"。
-     * 正例（合法 spawn/fork/root 行可写入）由 {@code DomainSchemaMigrationTest} 的 V41 升级夹具与
+     * 正例（合法 spawn/fork/root 行可写入）由 {@code DomainSchemaMigrationTest} 的升级夹具与
      * {@code SpawnCancelSerializationTest} 的 fork fixture 覆盖；本类补直接写库时的反例缺口。
      */
     @Test
@@ -211,7 +211,7 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V10 kind 传播差（公开 cancel 端点路径）：停 spawn root → 活跃 spawn child
+     * kind 传播差（公开 cancel 端点路径）：停 spawn root → 活跃 spawn child
      * 链式取消；同一父 Session 下的 fork-side run 不受影响。fork 不跟随是既有
      * 服务级断言（{@code SpawnCancelSerializationTest} :197）在端点链路
      * （ChatController.cancelRun → cancelSerialized → 传播）上的复验 + 组合场景。
@@ -240,7 +240,7 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V10/spec §4 kind 门在终态事务侧的传播差：fork child 的 terminal 不走
+     * kind 门在终态事务侧的传播差：fork child 的 terminal 不走
      * parent aggregate 路径——即使 live parent 在场且其 item 没有指向该 run 的
      * waiting link（fork 不是 spawn 工具子项，本就不会有），fork 终态照常提交
      * {@code terminal_at}，且不触碰 parent run / parent item。
@@ -271,7 +271,7 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * spec §3.2 / G3 权限祖先路径差异：spawn child 的 principal path 沿
+     * 权限祖先路径差异：spawn child 的 principal path 沿
      * spawned_from 链上溯到 root；fork 的 path 只含自身（fork 是新 root，
      * 不从父链追加权限）。end-to-end allows() 差异已由
      * {@code GrantAuthorizationServiceIntegrationTest}（fork 不继承 :277-281、
@@ -324,7 +324,7 @@ class ForkPropagationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V7 缺失子句：删除 fork child 侧不得改动 source——本类既有用例只覆盖反向
+     * 删除 fork child 侧不得改动 source：本类既有用例只覆盖反向
      * （删 source 后 fork 存活），这里断言 sessions / messages / chat_runs 三表
      * 逐项计数与删除前相等，且 source 的 messages 读取照常返回全部可见行。
      */

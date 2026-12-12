@@ -63,10 +63,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0348 M1 negative tests (verification, not new implementation): a
+ * Negative tests: a
  * Session's Workspace binding is immutable, and a client-supplied
  * {@code workspaceId} is always ignored — the effective Workspace is derived
- * from the tenant token. See {@code spec/session/chat-session.md} clauses 1–2.
+ * from the tenant token.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
@@ -253,7 +253,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         assertEquals(workspaceA, currentSessionWorkspace(sessionA));
     }
 
-    /** V2: ChatRun Workspace comes from the Session, never the request body. */
+    /** ChatRun Workspace comes from the Session, never the request body. */
     @Test
     void chatRun_workspaceIsDerivedFromSessionNotRequestBody() {
         HttpHeaders headers = bearer(tokenA);

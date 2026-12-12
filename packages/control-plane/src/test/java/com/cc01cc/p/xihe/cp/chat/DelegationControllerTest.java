@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0655: the human delegation route's gate shape — 400 preconditions, 403 capability refusal,
+ * The human delegation route's gate shape — 400 preconditions, 403 capability refusal,
  * 202 approval hand-off with the frozen body keys, 201 with the approved response body.
  */
 class DelegationControllerTest {

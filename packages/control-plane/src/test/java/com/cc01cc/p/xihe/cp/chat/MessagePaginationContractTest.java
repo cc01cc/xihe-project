@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0670 M2 (T2.2): cursor pagination of {@code GET /sessions/{id}/messages}.
+ * Cursor pagination of {@code GET /sessions/{id}/messages}.
  *
  * <p>Covers the six acceptance points: default page size, the 200 boundary, above-200 truncation,
  * walking the cursor to the end, cursor stability while new messages arrive, and the branch-path
@@ -265,9 +265,9 @@ class MessagePaginationContractTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * PLAN-0670 M2b: the legacy full-read path (no {@code limit}/{@code before}) keeps its contract
+     * The full-read path (no {@code limit}/{@code before}) keeps its contract
      * for normal sessions but refuses long ones with an actionable 413 <b>before</b> reading a row —
-     * same "count first" pattern and the same 2000 cap as the BL-279 A1 export guard.
+     * same "count first" pattern and the same 2000 cap as the export guard.
      */
     @Test
     void legacyFullReadKeepsCompatibilityAtTheCeilingAndRefusesAboveIt() {

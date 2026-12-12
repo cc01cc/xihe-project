@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0670 M2b (T2b.4): the heap watermark is <b>off by default</b>, emits only at/over its
+ * The heap watermark is <b>off by default</b>, emits only at/over its
  * threshold when enabled, and its payload never carries message content.
  */
 class SessionReadMemoryGuardTest {

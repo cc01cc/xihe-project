@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0630 M5b / D3: a wake instruction is persisted as the Run's user Message so the model sees
- * it, but it is not a user turn. {@link Message#VISIBILITY_INTERNAL} keeps it out of the single
- * public read entry ({@code listVisibleMessages}) while dispatch still reads its content.
+ * A wake instruction is persisted as the Run's user Message so the model sees
+ * it, but it is not a user turn. {@link Message#VISIBILITY_INTERNAL} keeps it out of the
+ * single public read entry ({@code listVisibleMessages}) while dispatch still reads its content.
  */
 class MessageReadServiceVisibilityTest {
 
@@ -78,8 +78,8 @@ class MessageReadServiceVisibilityTest {
     }
 
     /**
-     * PLAN-0761 (BL-555): the reasoning field projects onto the public message view and is
-     * omitted (not null) for Messages written before V150 — the same "absent ⇒ no thinking
+     * The reasoning field projects onto the public message view and is
+     * omitted (not null) when the Message carries no reasoning — the same "absent ⇒ no thinking
      * block" contract the UI already has for toolCalls.
      */
     @Test
@@ -103,9 +103,9 @@ class MessageReadServiceVisibilityTest {
     }
 
     /**
-     * task-988: the durable snapshot stores a bounded preview string, so the read side exposes
+     * The durable snapshot stores a bounded preview string, so the read side exposes
      * {@code resultTruncated} instead of forcing every client to sniff the marker, and normalizes
-     * the older CP JSON bound marker into the same readable text.
+     * a CP JSON bound marker into the same readable text.
      */
     @Test
     void tool_result_truncation_is_exposed_and_legacy_marker_is_normalized() {

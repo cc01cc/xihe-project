@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 M2 (T2.8 + T2.9): the shared chain walk on the real paths — real PostgreSQL.
+ * The shared chain walk on the real paths — real PostgreSQL.
  *
  * <p>Two things can only be proven here:</p>
  * <ol>
@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       the orphan as a depth-0 root.</li>
  *   <li><b>Concurrent hops from one parent run serialize.</b> Two threads firing the same chain hop
  *       meet at a {@link CyclicBarrier}; the parent run row lock makes one admit exactly one child
- *       run and the other refuse with {@code chain_refused} — the design §2.2 scenario-3 regression
+ *       run and the other refuse with {@code chain_refused} — the concurrent-hop regression
  *       (two concurrent hops both passing the gate).</li>
  * </ol>
  */
@@ -131,14 +131,14 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created. {@code cleanFixtures} hands them to the cleanup
+     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
      * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
      * non-terminal run outside this list still fails the gate loudly.
      */
     private final java.util.List<String> fixtureRunIds = new java.util.ArrayList<>();
     /** A second agent principal so a woken participant never collides with the session PRIMARY. */
     private UUID wokenPrincipalId;
-    /** A third principal: a mention target that never appears on the walked path (T3.6). */
+    /** A third principal: a mention target that never appears on the walked path. */
     private UUID restartTargetPrincipalId;
 
     @AfterEach
@@ -195,7 +195,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         wokenPrincipalId = null;
     }
 
-    // ------------------------------------------------------------------ T2.8
+    // ------------------------------------------------------------------ ancestor_missing
 
     @Test
     void deletingTheRootSessionRefusesSpawnAndWakeEachWithOneAncestorMissingAudit() {
@@ -260,7 +260,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         assertTrue(wakeAudit.contains("ancestor_missing"), "the same refusal reason as the spawn path: " + wakeAudit);
     }
 
-    // ------------------------------------------------------------------ T2.9
+    // ------------------------------------------------------------------ concurrent hops
 
     @Test
     void concurrentHopsFromTheSameParentRunAdmitExactlyOneChild() throws Exception {
@@ -326,14 +326,14 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
         });
     }
 
-    // ------------------------------------------------------------------ T3.6
+    // ------------------------------------------------------------------ restart
 
     /**
-     * T3.6 (design §2.2 scenario 1): restart equivalence. The deleted {@code WakeChainRegistry} was
-     * the ONLY instance state, so a brand-new {@link WakeChainService} over the same beans and the
-     * same database is exactly what a fresh {@code ApplicationContext} wires after a CP restart.
-     * The durable depth walk means the new instance refuses the hop the old chain would have
-     * refused — the depth never resets to "unknown run = depth 1".
+     * Restart equivalence: restarting CP must not change any chain decision. With no
+     * instance state left, a brand-new {@link WakeChainService} over the same beans and the
+     * same database is exactly what a fresh {@code ApplicationContext} wires after a restart.
+     * The durable depth walk means the new instance refuses the same hop, so the depth
+     * never resets to "unknown run = depth 1".
      */
     @Test
     void aFreshServiceInstanceContinuesTheChainWithoutResettingDepth() {
@@ -383,11 +383,11 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
     /**
      * Marks a fixture principal as one that may receive delegation-derived runs.
      *
-     * <p>task-86: a derived run's tool surface is resolved from the WOKEN principal's own
+     * <p>A derived run's tool surface is resolved from the WOKEN principal's own
      * {@code context_policy->>'derivedRunToolMode'}. The absence of the key is a refusal
      * ({@code derived_tool_surface_no_key}), never a default, so a fixture that expects a dispatch
      * must carry the grant — the same grant a real principal receives through the model-config
-     * write face (task-16). Keeping it in the fixture leaves the product rule untouched (task-203 J1).
+     * write face. Keeping it in the fixture leaves the product rule untouched.
      */
     private AgentPrincipal withDerivedRunSurface(AgentPrincipal principal) {
         var policy = objectMapper.createObjectNode();
@@ -399,7 +399,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
     /**
      * Renders a wake result for assertion messages: a refused hop then reads with its reason
      * ({@code refused|derived_tool_surface_no_key}, {@code chain_refused|ancestor_missing}, …) instead
-     * of a bare {@code expected: <true> but was: <false>} (task-203 J2).
+     * of a bare {@code expected: <true> but was: <false>}.
      */
     private static String describe(WakeDispatchService.WakeFireResult result) {
         return result == null ? "null"

@@ -23,13 +23,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0645 D45-01: the per-Session run cap is a config-driven resource valve with a strict
+ * The per-Session run cap is a config-driven resource valve with a strict
  * fallback ladder (default 2, valid 1–4) and a Session-locked, count-based admission gate.
  *
- * <p>task-161 / D-1786 面 A rewrote what the count counts: waiting-for-human Runs (pending user
+ * <p>The count distinguishes: waiting-for-human Runs (pending user
  * question or live approval) hold no execution slot, while parked (queued-for-resume) Runs do
- * count as virtual slots so a queued resume cannot be jumped. See evidence
- * {@code 2026-11-17-candidate-a-admission-cost/README.md §7} for the formal model.</p>
+ * count as virtual slots so a queued resume cannot be jumped. The formal model:
+ * {@code E + Q} ≤ cap, where E is execution slots and Q is parked entries.</p>
  */
 class SessionRunConcurrencyGateTest {
 
@@ -74,7 +74,7 @@ class SessionRunConcurrencyGateTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // The cap NUMBER is untouched by this card (D-1798).
+    // The cap NUMBER is untouched.
     // ---------------------------------------------------------------------------------------
 
     @Test

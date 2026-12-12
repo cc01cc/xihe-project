@@ -25,10 +25,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
 
 /**
- * PLAN-0679 T2.2 + task-103 (D-1869①): the per-step recorder is fail-open by contract (design D4/D5)
- * and, since the 2026-11-19 ruling (DEV-004 6.5b), stores the provider body bytes verbatim.
+ * The per-step recorder is fail-open by contract
+ * and stores the provider body bytes verbatim (DEV-004 6.5b).
  *
- * <p>The three counter-examples from the card are pinned here: (1) a body carrying an
+ * <p>Three counter-examples are pinned here: (1) a body carrying an
  * {@code Authorization: Bearer}/{@code sk-} credential is stored byte-identical with a matching
  * sha256 and no {@code ***} rewriting; (2) {@code providerAudit=off} leaves the body columns NULL
  * (never 0, never empty); (3) a re-dispatched step lands on its own {@code provider_step} row instead

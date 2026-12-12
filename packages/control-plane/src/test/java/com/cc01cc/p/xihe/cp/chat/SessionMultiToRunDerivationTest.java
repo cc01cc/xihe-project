@@ -64,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-1380：多 TO 端到端 run 派生。
+ * 多 TO 端到端 run 派生。
  *
  * <p>会话挂两个 AGENT participant：A {@code respond_policy=ALWAYS}（同时是 PRIMARY）、
  * B {@code respond_policy=WHEN_MENTIONED}。判据不是「接口 2xx」，而是落库事实：</p>
@@ -270,7 +270,7 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
         System.out.println("[task-1380] all runs for session = " + allRuns());
         System.out.println("[task-1380] all messages for session = " + allMessages());
 
-        // 判据②：两条 run 落库、runId 不同、归属正确（Lead 2026-11-28 裁 A 的持久契约）。
+        // 判据②：两条 run 落库、runId 不同、归属正确。
         assertEquals(2, runIds.size(),
                 "A(ALWAYS) + B(@mentioned) must derive two runs: " + body(response));
         assertNotEquals(runIds.get(0), runIds.get(1), "two derived runs must carry different runIds");
@@ -303,7 +303,7 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
                 "both derived runs must emit their own SSE events: " + streamRunIds);
     }
 
-    /** 卡面反证：B 改成 MUTED 后，同一条 @B 消息只派生 1 个 run（A）。 */
+    /** 反证：B 改成 MUTED 后，同一条 @B 消息只派生 1 个 run（A）。 */
     @Test
     void mutedParticipantIsNeverWokenSoTheSameMentionDerivesOneRun() throws Exception {
         String participantB = sessionParticipantService.list(userId, workspaceId, sessionId)
@@ -484,7 +484,7 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
         request.put("sessionId", sessionId);
         request.put("branchId", branchPathService.ensureRootBranchId(sessionId));
         request.put("content", content);
-        // task-1673: an omitted TO is an ordinary message and creates no Run. This lane is about
+        // An omitted TO is an ordinary message and creates no Run. This lane is about
         // multi-TO derivation, so address the ALWAYS and the mentionable participant explicitly.
         request.put("toParticipantIds", List.of(
                 sessionParticipantService.participantIdForPrincipal(

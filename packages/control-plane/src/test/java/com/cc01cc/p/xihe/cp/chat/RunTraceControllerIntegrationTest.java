@@ -167,8 +167,8 @@ class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String token(User user, Workspace tokenWorkspace) {
-        // PLAN-0610 W4a: no users.role to copy into the claim; the claim is a compatibility
-        // carrier only (W1b) and no decision reads it.
+        // No users.role to copy into the claim; the claim is a compatibility
+        // carrier only and no decision reads it.
         return jwtTokenProvider.createAccessToken(user.getId().toString(), user.getEmail(),
                 "USER", tokenWorkspace.getId().toString(), 0);
     }

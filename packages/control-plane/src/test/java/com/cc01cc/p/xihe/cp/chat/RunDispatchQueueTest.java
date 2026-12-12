@@ -11,10 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-161 / D-1786 面 B：恢复投放队列的机制用例（FIFO、位置、摘除、回队首）。
+ * 恢复投放队列的机制用例（FIFO、位置、摘除、回队首）。
  *
- * <p>这些断言钉的是 D-1801 的三条用户裁定：③ 队头纯 FIFO、② 可取消不可插队、
- * D-1785 位置可见。队列是内存纯函数，无需 Spring 上下文。</p>
+ * <p>这些断言钉的是三条判据：③ 队头纯 FIFO、② 可取消不可插队、
+ * 位置可见。队列是内存纯函数，无需 Spring 上下文。</p>
  */
 class RunDispatchQueueTest {
 
@@ -44,7 +44,7 @@ class RunDispatchQueueTest {
         queue.park(entry("b"));
         queue.park(entry("c"));
 
-        // 「前面还有 N 个」= position（D-1785 最低形态的读数来源）。
+        // 「前面还有 N 个」= position。
         assertEquals(0, queue.position(SESSION, "a"));
         assertEquals(1, queue.position(SESSION, "b"));
         assertEquals(2, queue.position(SESSION, "c"));
@@ -79,7 +79,7 @@ class RunDispatchQueueTest {
         List.of("a", "b").forEach(id -> queue.park(entry(id)));
         RunDispatchQueue.Entry head = queue.pollFirst(SESSION);
 
-        // 排水恢复失败 ⇒ 回队首（不能回队尾：那会让它被后来的项插队，破坏 FIFO）。
+        // 排水恢复失败 ⇒ 回队首（不能回队尾：回队尾会被后到的项插队，破坏 FIFO）。
         queue.reparkFirst(head);
 
         assertEquals(0, queue.position(SESSION, "a"), "the failed run keeps its head position");

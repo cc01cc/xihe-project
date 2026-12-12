@@ -23,8 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * BL-370 S1 follow-up: the S1 refactor moved the 404-vs-403 decision out of this controller, and
- * there was **no HTTP-level test** for the route at all. These tests pin the wire contract, not just
+ * The 404-vs-403 decision lives outside this controller, and
+ * the route needs an HTTP-level test. These tests pin the wire contract, not just
  * the service: status code *and* Problem Details {@code code} (a matching status with the wrong code
  * is indistinguishable from unfixed for a client).
  */

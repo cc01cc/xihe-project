@@ -20,7 +20,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-2279: the wakeup must park childResults only after every child is terminal. */
+/** The wakeup must park childResults only after every child is terminal. */
 class RunWakeupServiceSpawnJoinTest {
 
     private static final UUID PARENT_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");

@@ -31,11 +31,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1880: the durable inter-session message plane.
+ * The durable inter-session message plane.
  *
  * <p>This is a unit test of the service contract: one directed row, {@code context_eligible=false}
  * by default, tree/workspace/run provenance refusals, and the explicit injection marker being the
- * only path that records a run. {@link InterSessionMessageIntegrationTest} pins the V254/V260
+ * only path that records a run. {@link InterSessionMessageIntegrationTest} pins the
  * PostgreSQL rows, FK deletion behaviour and durable audit writes.</p>
  */
 class InterSessionMessageServiceTest {

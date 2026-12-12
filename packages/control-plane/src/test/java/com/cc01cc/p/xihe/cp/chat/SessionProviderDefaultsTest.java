@@ -18,7 +18,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 2026-11-04 P0（task-24）：会话默认 provider 绑定的解析顺序。
+ * 会话默认 provider 绑定的解析顺序。
  *
  * <p>契约：agent 主体默认模型优先；缺失时用生效 model-config profile（并带上它解析出的
  * connectionId）；两者都没有 ⇒ {@code resolveOrNull} 返回 null，{@code resolve} 仍给显式补绑

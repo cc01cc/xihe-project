@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0328 M1 T1.16/T1.20 — route ↔ OpenAPI contract for the cross-session pending indicator
+ * Route ↔ OpenAPI contract for the cross-session pending indicator
  * and the extended decision body. The route annotation is pinned here and the documented path
- * must stay in lockstep (spec/testing §2 "新端点 OpenAPI 同步").
+ * must stay in lockstep (a new endpoint ships with its OpenAPI entry).
  */
 class PendingApprovalsContractTest {
 

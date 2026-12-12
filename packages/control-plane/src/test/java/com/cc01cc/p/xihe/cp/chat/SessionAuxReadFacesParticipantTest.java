@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-299: the three auxiliary session read faces opened to an invited enabled HUMAN participant,
+ * The three auxiliary session read faces opened to an invited enabled HUMAN participant,
  * and the write face that deliberately stayed owner-only.
  *
  * <p>Per face the four mandatory states are exercised over real HTTP + real {@code SessionReadAccess}:
@@ -34,10 +34,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * POST {@code /policy/mode} still refuses the participant (read widening must never widen a write).
  *
  * <p>{@code follow-ups}, {@code monitor} and {@code /events} are deliberately NOT opened; the
- * reasons are recorded in {@code DEV-014} (BL-299).
+ * reasons live in the session read-face contract.
  *
- * <p>task-1697: the retired permission-tier guard no longer answers this write. The explicit
- * approval mode is owner-only again ({@code requireCurrent}), so an EDITOR non-owner sees the
+ * <p>The explicit approval mode is owner-only ({@code requireCurrent}); no
+ * permission-tier guard answers this write, so an EDITOR non-owner sees the
  * not-区分 404 while a VIEWER is still stopped by the workspace write gate.
  */
 class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
@@ -84,7 +84,7 @@ class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
         // NOT invited to the session and therefore must stay 404.
         addWorkspaceMember(ownerToken, participant.getUser().getUsername(), "EDITOR");
         addWorkspaceMember(ownerToken, member.getUser().getUsername(), "EDITOR");
-        // BL-309: a VIEWER workspace member exercises the workspace write gate, which rejects a
+        // A VIEWER workspace member exercises the workspace write gate, which rejects a
         // write verb with 403 WORKSPACE_READ_ONLY before the session owner-only guard can answer
         // 404. The two denial codes are intentionally different (see the write test below).
         addWorkspaceMember(ownerToken, viewer.getUser().getUsername(), "VIEWER");
@@ -141,7 +141,7 @@ class SessionAuxReadFacesParticipantTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1697: the write face is owner-only. An EDITOR non-owner gets the not-区分 404, while a
+     * The write face is owner-only. An EDITOR non-owner gets the not-区分 404, while a
      * VIEWER is stopped earlier by the workspace write gate.
      */
     @Test

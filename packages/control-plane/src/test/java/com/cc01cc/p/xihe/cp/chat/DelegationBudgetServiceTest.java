@@ -30,10 +30,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0630 M1: the delegation budget gate's decision table.
+ * The delegation budget gate's decision table.
  *
  * <p>These cases are the ones a later "optimisation" is most likely to break, so each one names the
- * invariant it protects: the fork edge must not be walked through (§0.3-2), {@code >=} rather than
+ * invariant it protects: the fork edge must not be walked through, {@code >=} rather than
  * {@code >} on the count, only non-terminal runs occupying a slot, per-root (not per-workspace)
  * accounting, and fail-closed on a broken tree or an unreadable stored policy.</p>
  */
@@ -53,7 +53,7 @@ class DelegationBudgetServiceTest {
     /** session id → session; spawn children are registered in {@link #childrenOf}. */
     private final Map<UUID, Session> byId = new HashMap<>();
     private final Map<UUID, List<Session>> childrenOf = new HashMap<>();
-    /** session id → PRIMARY participant principal (PLAN-0689 A7: no Session column any more). */
+    /** session id → PRIMARY participant principal (no Session column holds it). */
     private final Map<UUID, UUID> principalOf = new HashMap<>();
     /** session id → has a non-terminal run. */
     private final Map<UUID, Boolean> inFlight = new HashMap<>();
@@ -290,7 +290,7 @@ class DelegationBudgetServiceTest {
         DelegationRefusedException refused = assertThrows(DelegationRefusedException.class,
                 () -> budget.requireWithinBudget(root, run(), "tc"));
         assertEquals("DELEGATION_LIMIT_EXCEEDED", refused.getCode());
-        // PLAN-0708 / BL-516: the wire message is the stable code (the UI localizes it); the policy
+        // The wire message is the stable code (the UI localizes it); the policy
         // facts stay in the durable audit detail instead of an English sentence.
         assertEquals("DELEGATION_LIMIT_EXCEEDED", refused.getMessage(),
                 "the wire message must be the stable code: " + refused.getMessage());
@@ -306,7 +306,7 @@ class DelegationBudgetServiceTest {
         DelegationLimits limits = budget.requireWithinBudget(root, run(), "tc");
         assertEquals(1, limits.maxCount(), "a single-child policy is unchanged");
     }
-    // ---------------------------------------------------------- PLAN-0655 read view
+    // ---------------------------------------------------------- read view
 
     @Test
     void usageForAnswersCodeDefaultsWhenNoPolicyIsStored() throws Exception {
@@ -381,7 +381,7 @@ class DelegationBudgetServiceTest {
         assertEquals("DELEGATION_POLICY_INVALID", refused.getCode());
     }
 
-    // ------------------------------------------------- PLAN-0663 pre-approval precheck
+    // ------------------------------------------------- pre-approval precheck
 
     /** Root session + its parent run, wired so the id-based precheck can load both. */
     private ChatRun rootRun(ChatRun parentRun) {

@@ -13,15 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0635 M3: {@code /export} must produce a real Markdown artifact from the existing message
- * read surface — not "send a fixed English prompt to the model" (the M1 stub behaviour).
+ * {@code /export} must produce a real Markdown artifact from the existing message
+ * read surface — not "send a fixed English prompt to the model".
  *
  * <p>Assertions are on <b>document content</b>: header facts, ordinal + role + timestamp, and the
- * message bodies, because the defect being replaced was exactly "no artifact, only a message".
+ * message bodies, because the contract is "an artifact, not just a message".
  *
- * <p>PLAN-0670 M2c/B: the renderer now consumes an {@link Iterator} (streaming export). The
+ * <p>The renderer consumes an {@link Iterator} (streaming export). The
  * regression contract is "byte-for-byte identical output"; {@link #differentialGolden} keeps a copy
- * of the <b>pre-streaming algorithm</b> and compares it with the shipped renderer over representative
+ * of an independent reference algorithm and compares it with the shipped renderer over representative
  * fixtures (empty / blanks / huge rows / over-cap / document-cap). If someone changes the format,
  * that test fails with a full-string diff instead of letting a silent drift reach the UI download.
  */

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1866 / task-24: the pure rule. No Spring, no DB, no provider — if this class ever needs a
+ * The pure rule. No Spring, no DB, no provider — if this class ever needs a
  * context the "zero model calls" guarantee has already been broken.
  */
 class SessionTitleRuleTest {

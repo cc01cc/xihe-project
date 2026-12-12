@@ -22,8 +22,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0630 M2 (T2.7): the extracted chain walk's decision table — hops/spawnHops/principalPath
- * for every edge shape, and the shared ancestor-missing determination (T2.8) both gates consume.
+ * The extracted chain walk's decision table — hops/spawnHops/principalPath
+ * for every edge shape, and the shared ancestor-missing determination both gates consume.
  */
 class DelegationChainWalkerTest {
 
@@ -32,14 +32,14 @@ class DelegationChainWalkerTest {
     private SessionParticipantRepository participants;
     private DelegationChainWalker walker;
 
-    // PLAN-0689 A3b: identity fixtures must be real UUID strings — the Run's stamp is a UUID
+    // Identity fixtures must be real UUID strings — the Run's stamp is a UUID
     // column, so a readable placeholder like P1 can no longer be mirrored onto it.
     private static final String P1 = "00000000-0000-0000-0000-0000000000a1";
     private static final String P2 = "00000000-0000-0000-0000-0000000000a2";
 
     private final Map<UUID, Session> sessionById = new HashMap<>();
     private final Map<UUID, ChatRun> runById = new HashMap<>();
-    /** PLAN-0689 A7: the session-edge walk reads the PRIMARY participant, never a Session column. */
+    /** The session-edge walk reads the PRIMARY participant, never a Session column. */
     private final Map<UUID, UUID> principalOf = new HashMap<>();
 
     @BeforeEach
@@ -77,7 +77,7 @@ class DelegationChainWalkerTest {
         run.setOrigin(origin);
         run.setWaitingOnRunId(waitingOnRunId);
         run.setParentRunId(parentRunId);
-        // PLAN-0689 A3b: the run-edge walk reads only the Run's own stamp. These fixtures carry the
+        // The run-edge walk reads only the Run's own stamp. These fixtures carry the
         // identity on the session edge, so mirror it onto the Run to keep principalPath unchanged.
         UUID owning = principalOf.get(sessionId);
         if (owning != null) {
@@ -149,7 +149,7 @@ class DelegationChainWalkerTest {
 
     @Test
     void spawnRowNeverUsesTheWakeEdge() {
-        // D30-01: the same fact in two columns would be a second source of truth — a spawn row whose
+        // The same fact in two columns would be a second source of truth — a spawn row whose
         // session provenance exists must cross through waiting_on_run_id even if a parent_run_id
         // were (wrongly) present. Here the walk simply prefers the waiting link first.
         UUID s1 = UUID.randomUUID();
@@ -314,10 +314,10 @@ class DelegationChainWalkerTest {
                 "a parent_run_id cycle is a broken tree, capped without unbounded recursion");
     }
 
-    // ------------------------------------------------------------------ T3.3 the principal cycle key
+    // ------------------------------------------------------------------ the principal cycle key
 
     /**
-     * T3.3: the cycle key is the principal of the agent that RAN each hop — the responder stamp on
+     * The cycle key is the principal of the agent that RAN each hop — the responder stamp on
      * {@code chat_runs.agent_principal_id}, not the session PRIMARY. A session keeps its PRIMARY
      * while its wake runs carry each responder's stamp, so the session reading alone would let two
      * non-primary participants ping-pong forever (A→B→C→B is invisible when every hop reads the
@@ -345,7 +345,7 @@ class DelegationChainWalkerTest {
     }
 
     /**
-     * T3.3: the case the participantId key could never see (design §3.2) — the SAME principal on two
+     * The case the participantId key could never see — the SAME principal on two
      * sessions of the path. A spawn child inherits the parent's principal, so a wake run inside the
      * child session reads the parent's principal again: the walk surfaces the duplicate, and the
      * wake-chain consumer refuses it.
@@ -358,7 +358,7 @@ class DelegationChainWalkerTest {
         UUID r2 = UUID.randomUUID();
         UUID sharedPrincipal = UUID.randomUUID();
         session(s1, null, null, null, sharedPrincipal.toString());
-        // The spawn child session inherits the parent's principal (design §5.1: same subject).
+        // The spawn child session inherits the parent's principal (same subject).
         session(s2, Session.KIND_SPAWN, s1, r1, sharedPrincipal.toString());
         ChatRun rootRun = run(r1, s1, ChatRun.ORIGIN_USER_SUBMISSION, null, null);
         rootRun.setAgentPrincipalId(sharedPrincipal);
@@ -373,9 +373,9 @@ class DelegationChainWalkerTest {
     }
 
     /**
-     * PLAN-0689 A3b (design §2): attribution falls back run → NULL and never guesses the Session's
+     * Attribution falls back run → NULL and never guesses the Session's
      * PRIMARY row. An unstamped run therefore stays unattributed even when its Session still
-     * carries a binding — the old M2 "responder fallback" reading is exactly what §2 forbids.
+     * carries a binding — a "responder fallback" reading is exactly what this forbids.
      */
     @Test
     void runWithoutResponderPrincipalStaysUnattributed() {

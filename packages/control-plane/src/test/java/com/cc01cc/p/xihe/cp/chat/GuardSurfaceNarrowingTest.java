@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-1912 requirement 5: an apply may only narrow, never add a tool, skill or budget. */
+/** An apply may only narrow, never add a tool, skill or budget. */
 class GuardSurfaceNarrowingTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

@@ -39,15 +39,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 M1: the delegation budget gate on the real spawn path (real PostgreSQL).
+ * The delegation budget gate on the real spawn path (real PostgreSQL).
  *
  * <p>Three things can only be proven here, not in a unit test:</p>
  * <ol>
- *   <li><b>INV-8</b> — a replay of the same {@code toolCallId} returns the existing child <em>even
+ *   <li><b>Idempotent replay</b> — a replay of the same {@code toolCallId} returns the existing child <em>even
  *       when the budget is full</em>. This is the pin for the gate's position: moving it before the
  *       idempotency replay would refuse retries, and the analysis that put it there would be worth
  *       nothing without an assertion.</li>
- *   <li><b>INV-1/INV-7</b> — a refusal writes no Session, no ChatRun and no participant row, and the
+ *   <li><b>No side effects</b> — a refusal writes no Session, no ChatRun and no participant row, and the
  *       single {@code agent_spawn_refused} audit row survives the rolled-back business transaction
  *       (it is written outside it). The second half is exactly what a restored
  *       {@code @Transactional(readOnly = true)} on the reader would silently break.</li>
@@ -116,7 +116,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created (parents inserted as {@code running} on purpose and
+     * The chat runs this fixture creates (parents inserted as {@code running} on purpose and
      * the spawned children it leaves in flight). {@code cleanFixtures} hands them to the cleanup gate
      * as the explicitly declared wait scope; a non-terminal run outside this list still fails loud.
      */
@@ -169,10 +169,10 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         assertEquals(first.sessionId(), replay.sessionId(), "and the existing child session");
     }
 
-    // ------------------------------------------- V3: a refusal never burns a grant
+    // ------------------------------------------- a refusal never burns a grant
 
     /**
-     * PLAN-0630 verify V3 (顺序不变式, second half): the budget gate sits <b>before</b>
+     * 顺序不变式（后半条）：the budget gate sits <b>before</b>
      * {@code consumeApprovedGrant}, so a refusal must not burn the user's one-shot approval. The test
      * is built so it goes red if {@code requireWithinBudget} is moved after the consume call: the
      * grant is a genuinely consumable manual-mode one-shot for exactly this invocation (proven at the
@@ -288,15 +288,15 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         assertEquals(grandChild.parentRunId(), committed.getWaitingOnRunId());
     }
 
-    // ------------------------------------------------- task-97 wait-scope pin
+    // ------------------------------------------------- wait-scope pin
 
     /**
-     * task-97: the wait scope is narrowed, the judgement is not.
+     * The wait scope is narrowed, the judgement is not.
      *
      * <p>A run the fixture did <em>not</em> declare (here: a plain {@code running} row this test never
      * terminalises and never registers) must still make the cleanup gate fail loudly and name that
      * run id. Without this pin the scoped wait could degenerate into "wait for nothing" and the whole
-     * workspace-wide protection introduced by task-27 would be gone.
+     * workspace-wide protection would be gone.
      */
     @Test
     void anUndeclaredNonTerminalRunStillFailsLoudBeforeCleanup() {
@@ -374,10 +374,10 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V3 fixture: a live manual-mode one-shot SPAWN_AGENT grant for exactly one invocation. Mirrors the
+     * Fixture: a live manual-mode one-shot SPAWN_AGENT grant for exactly one invocation. Mirrors the
      * row the CP gate writes — {@code details} is the {@code {tool, arguments}} preview
      * {@code consumeApprovedGrant} matches against — and stamps the decision-time columns
-     * (policy revision, sandbox generation, mode, reuse scope) so the grant passes every T1.7 check.
+     * (policy revision, sandbox generation, mode, reuse scope) so the grant passes every consume check.
      */
     private UUID oneShotSpawnGrant(ParentFixture parent, String authorizationBody) {
         UUID grantId = UUID.randomUUID();
@@ -404,7 +404,7 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         return grantId;
     }
 
-    /** Null = the one-shot approval was never consumed (the V3 assertion). */
+    /** Null = the one-shot approval was never consumed. */
     private Timestamp grantConsumedAt(UUID grantId) {
         return jdbcTemplate.queryForObject(
                 "SELECT grant_consumed_at FROM approval_requests WHERE request_id = ?",

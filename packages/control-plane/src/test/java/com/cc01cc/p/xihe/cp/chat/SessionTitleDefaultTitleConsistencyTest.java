@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The register for {@link SessionTitleRule#DEFAULT_TITLES} (D-1866 / task-24).
+ * The register for {@link SessionTitleRule#DEFAULT_TITLES}.
  *
  * <p>Why this test exists: the UI sends its <b>localised</b> {@code workspace.sessionDefaultTitle}
  * as the title when it creates a Session
@@ -33,17 +33,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * CP side. {@link #addingANewLocaleDefaultTitleTurnsThisTestRed()} feeds a synthetic new locale
  * through the same check, so a broken extractor cannot make the guard vacuous.
  *
- * <p><b>Which files it reads (task-1047):</b> task-1027 split the single {@code src/i18n/index.ts}
- * into per-domain files under {@code src/i18n/messages/}, and task-1031 splits those further into
- * subdirectories. A guard pinned to {@code index.ts} ends up reading an aggregate that holds no copy
- * literals at all (measured: 2 leaf lines left, against 6,802 under {@code messages/**}): this
- * extractor returned an empty list, and only the {@code size >= 2} assertion is what made that
- * visible. So this test walks <b>every</b> {@code .ts} under {@code src/i18n/messages/} at any depth
- * (recursion, not a file-name list, is what survives the next split), plus {@code index.ts} for the
- * pre-split shape. When nothing can be read it throws instead of passing: a guard that skips itself
- * is worse than no guard. {@code internal/A03-xihe/scripts/check-i18n-consumers.mjs} is the gate
- * that fails when a domain file appears without being registered, or when a registered consumer's
- * declared read face no longer carries the key it depends on.
+ * <p><b>Which files it reads:</b> the UI locale texts live in per-domain files under
+ * {@code src/i18n/messages/}, not in a single aggregate. A guard pinned to {@code index.ts}
+ * reads a file that holds no copy literals at all: the extractor returns an empty list,
+ * and only the {@code size >= 2} assertion makes that visible. So this test walks
+ * <b>every</b> {@code .ts} under {@code src/i18n/messages/} at any depth (recursion, not
+ * a file-name list, survives the next split), plus {@code index.ts} for the aggregate
+ * shape. When nothing can be read it throws instead of passing: a guard that skips
+ * itself is worse than no guard.
+ * The workspace i18n consumer gate fails when a domain file appears without being
+ * registered, or when a registered consumer's declared read face does not carry the
+ * key it depends on.
  */
 class SessionTitleDefaultTitleConsistencyTest {
 
@@ -104,11 +104,11 @@ class SessionTitleDefaultTitleConsistencyTest {
     }
 
     /**
-     * Structural guard for the task-1027 regression shape: the locale face must still be reachable,
+     * Structural guard: the locale face must stay reachable,
      * and <b>every</b> locale root found in it must still carry at least one {@code sessionDefaultTitle}.
      *
-     * <p>Deliberately structural rather than a copy assertion: task-1051 / task-1053 edit exactly
-     * this wording, and a guard pinned to literal strings would go red for reasons that have nothing
+     * <p>Deliberately structural rather than a copy assertion: the wording is edited in place, and a
+     * guard pinned to literal strings would go red for reasons that have nothing
      * to do with the registration it protects. The locale set is derived from the files, so adding a
      * third locale widens this check on its own - and if the extraction ever reads a face that no
      * longer holds the keys, some locale comes back empty instead of the whole check passing.

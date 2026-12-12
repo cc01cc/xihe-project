@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0623 M1a HTTP contract: the participant routes and the {@code asParticipantId} gate.
+ * HTTP contract: the participant routes and the {@code asParticipantId} gate.
  *
  * <p>Service-level tests already cover the invariants; these assert the wire behaviour the UI and
  * CLI consume: a non-member is refused with a problem document (not an empty list), a DELETE is a
@@ -85,9 +85,9 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0651 regression (0660's only failing shape): the participant view capability is computed
-     * for <b>every</b> reader, so a workspace member who is not the session owner used to enter the
-     * instance-scope authorization probe with a {@code null} workspace and die with an NPE ⇒ 500.
+     * The participant view capability is computed for <b>every</b> reader, so a workspace
+     * member who is not the session owner enters the instance-scope authorization probe
+     * with a {@code null} workspace; it must not NPE into a 500.
      *
      * <p>Both directions are asserted on purpose: the member must get 200 with
      * {@code capabilities.manage=false}, and the owner must still get 200 with
@@ -149,7 +149,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
         String participantId = added.body().path("participantId").asText();
 
         assertEquals(204, send(ownerToken, "DELETE", participantsPath() + "/" + participantId, null).status());
-        // D23-26: the row survives as a tombstone with disabledAt set — the UI renders it greyed.
+        // The row survives as a tombstone with disabledAt set — the UI renders it greyed.
         assertEquals(204, send(ownerToken, "DELETE", participantsPath() + "/" + participantId, null).status(),
                 "a second DELETE stays an idempotent 204");
 
@@ -174,7 +174,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // D23-27 / PLAN-0684 (D-183) displayName: a group chat shows the username — "who", never a UUID.
+    // displayName: a group chat shows the username — "who", never a UUID.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -196,7 +196,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Test
     void anUnresolvableHumanIsNullInsteadOfAFakedName() throws Exception {
-        // The polymorphic participant has no FK (by design, R2): a row can outlive its user. Seed
+        // The polymorphic participant has no FK (by design): a row can outlive its user. Seed
         // such a row directly; the projection must answer null so the UI shows "unknown user".
         java.util.UUID ghost = java.util.UUID.randomUUID();
         var row = new com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant(java.util.UUID.fromString(sessionId),
@@ -215,7 +215,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Test
     void speakAsIsTrueForTheOwnerAndFalseForEveryoneElse() throws Exception {
-        // D23-27: the owner is derived from the Session row and has no persisted HUMAN participant.
+        // The owner is derived from the Session row and has no persisted HUMAN participant.
         // speakAs is therefore false until a legal speak-as target exists; advertising true with no
         // row would be a click-then-403. Add the fixture's own AGENT row as the legal target, then
         // prove the reverse direction: another account, even a workspace OWNER, stays false.

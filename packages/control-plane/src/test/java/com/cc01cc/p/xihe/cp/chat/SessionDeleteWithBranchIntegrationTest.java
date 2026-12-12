@@ -35,12 +35,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * PLAN-0409 browser-journey regression (2026-09-30): Session DELETE failed with
- * 500 INTERNAL_ERROR as soon as the session owned a non-root branch, because
- * messages were deleted while child branches still referenced them through the
- * ON DELETE RESTRICT anchor FK (V43 {@code fk_session_branches_anchor_message}).
- * Root-only sessions never hit it (root anchor columns are NULL), which is why
- * the existing suites stayed green.
+ * Session DELETE must succeed once the session owns a non-root branch:
+ * messages are deleted only after no child branch references them through the
+ * ON DELETE RESTRICT anchor FK ({@code fk_session_branches_anchor_message}).
+ * Root-only sessions never hit that ordering (root anchor columns are NULL), so
+ * the branch-owned session is the case that exercises it: delete the parent
+ * session and read the branch rows back.
  */
 class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegrationTest {
 

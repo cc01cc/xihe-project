@@ -38,8 +38,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0489 T1.3：session_wakeup 适配——target_gone（404 归并）、busy→follow-up
- * 既有入队路径、空闲会话（决策 #7）创建 origin=scheduled 载体并触发 headless
+ * session_wakeup 适配——target_gone（404 归并）、busy→follow-up
+ * 既有入队路径、空闲会话创建 origin=scheduled 载体并触发 headless
  * 分派事件、enqueue 冲突原样传播。
  */
 class SessionWakeupServiceTest {
@@ -149,7 +149,7 @@ class SessionWakeupServiceTest {
 
     @Test
     void free_session_cap_reached_defers_into_the_follow_up_queue() {
-        // PLAN-0645 D45-06: a full per-Session run cap keeps the frozen "deferred = 顺延入队"
+        // A full per-Session run cap keeps the frozen "deferred = 顺延入队"
         // semantics — the wake itself must never fail because the Session is busy.
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
         when(sessionService.requireCurrent(SESSION_ID, USER_ID, WORKSPACE_ID)).thenReturn(session);
@@ -169,7 +169,7 @@ class SessionWakeupServiceTest {
         assertNull(TenantContext.getUserId(), "tenant context must be cleared after enqueue");
     }
 
-    /** BL-283: only CHAT_IN_PROGRESS is turned into a value — real failures still propagate. */
+    /** Only CHAT_IN_PROGRESS is turned into a value — real failures still propagate. */
     @Test
     void a_real_admission_failure_still_propagates_and_is_not_deferred() {
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
@@ -190,9 +190,9 @@ class SessionWakeupServiceTest {
 
     @Test
     void a_run_in_flight_no_longer_defers_the_wake() {
-        // PLAN-0645 D45-06: the old "busy" precheck called existsBySessionIdAndStatusIn and deferred
-        // every wake of a Session whose root run was still streaming (PLAN-0630 T5b.4 step 3). The
-        // cap is now enforced inside admission, so the wake starts and never probes that read model.
+        // No "busy" precheck calls existsBySessionIdAndStatusIn or defers
+        // every wake of a Session whose root run is still streaming: the cap is
+        // enforced inside admission, so the wake starts and never probes that read model.
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
         when(sessionService.requireCurrent(SESSION_ID, USER_ID, WORKSPACE_ID)).thenReturn(session);
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);

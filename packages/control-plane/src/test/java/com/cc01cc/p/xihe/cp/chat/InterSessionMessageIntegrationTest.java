@@ -38,9 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1880: the inter-session message plane against real PostgreSQL.
+ * The inter-session message plane against real PostgreSQL.
  *
- * <p>The unit test pins the wire/service contract; this test pins the V254 transaction and the
+ * <p>The unit test pins the wire/service contract; this test pins the transaction and the
  * durable row transitions. It deliberately exercises the tree walk, owner check, the default
  * {@code context_eligible=false}, explicit injection, and the audit records through the real
  * repositories and JDBC.</p>
@@ -195,7 +195,7 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-2132: the run-scoped credential is admitted for its own run and rejected for a sibling
+     * The run-scoped credential is admitted for its own run and rejected for a sibling
      * run on the real filter chain. The standalone controller test already pins the branch; this
      * proves the security filter produced an {@code AgentRunTokenAuthentication} with the
      * {@code cap:internal_service} authority and that the rejection happens before any service

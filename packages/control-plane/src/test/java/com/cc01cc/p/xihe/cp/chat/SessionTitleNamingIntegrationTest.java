@@ -60,7 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1866 / task-24 acceptance on a real stack: real CP (real HTTP + real JWT), real PostgreSQL
+ * Acceptance on a real stack: real CP (real HTTP + real JWT), real PostgreSQL
  * (Testcontainers template database), real admission transaction and row lock. Only the Agent hop
  * is a stub, and it records every request so "naming cost no model call" is checkable.
  *
@@ -316,7 +316,7 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
         body.put("sessionId", sessionId);
         body.put("branchId", branchPathService.ensureRootBranchId(sessionId));
         body.put("content", content);
-        // task-1673: name the primary Agent explicitly so the send creates a Run and dispatches.
+        // Name the primary Agent explicitly so the send creates a Run and dispatches.
         body.put("toParticipantIds", List.of(sessionParticipantService
                 .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
                 .orElseThrow().toString()));

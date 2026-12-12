@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1860: a Session document is reusable until an effective bound changes; only then does
+ * A Session document is reusable until an effective bound changes; only then does
  * admission recompute it. This test drives the real {@code admissionSnapshot} seam, not a
  * reimplementation of the check.
  */

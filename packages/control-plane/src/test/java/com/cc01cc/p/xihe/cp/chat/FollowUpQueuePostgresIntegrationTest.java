@@ -881,11 +881,11 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         chatRunRepository.saveAndFlush(childOne);
         queueService.settleTerminal(fixture.sessionId(), childOneId.toString(), "succeeded");
 
-        // PLAN-0645: the former trigger ("the Session still has an in-flight run, so the child
-        // cannot own the dispatch slot") no longer exists — a Session may now run several Runs, so
-        // the tail is dispatched instead of being failed. The contract under test is unchanged
-        // ("child commit 后、Agent dispatch 前失败 ⇒ 收敛 ambiguous、queue 暂停、不重放"); it is now
-        // driven by an unreadable attachment reference, which fails BEFORE the dispatch starts.
+        // No trigger says "the Session still has an in-flight run, so the child
+        // cannot own the dispatch slot": a Session may run several Runs, so
+        // the tail is dispatched instead of being failed. The contract under test:
+        // "child commit 后、Agent dispatch 前失败 ⇒ 收敛 ambiguous、queue 暂停、不重放"; it is
+        // driven by an unreadable attachment reference, which fails BEFORE dispatch starts.
         UUID childTwoId = UUID.randomUUID();
         var second = queueService.admitHead(fixture.sessionId(), context -> {
             FollowUpQueueService.ChildAdmission admission = childAdmission(fixture, childTwoId, context);
@@ -929,16 +929,16 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
 
-        // PLAN-0689 A7: the conversation identity is the PRIMARY participant row; revoking the
+        // The conversation identity is the PRIMARY participant row; revoking the
         // binding means removing that row, not clearing a Session column.
         sessionParticipantRepository
                 .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(fixture.sessionId()))
                 .forEach(sessionParticipantRepository::delete);
 
         UUID childId = UUID.randomUUID();
-        // task-1365 (2026-11-27) retired the send-time no-agent refusal: an unbound Session may
+        // There is no send-time no-agent refusal: an unbound Session may
         // still submit. The child is admitted with a NULL principal and then fails at dispatch,
-        // which is the fail-closed boundary now (no agent ever runs).
+        // which is the fail-closed boundary (no agent ever runs).
         assertTrue(queueService.admitHead(
                 fixture.sessionId(), context -> childAdmission(fixture, childId, context)).admitted());
 

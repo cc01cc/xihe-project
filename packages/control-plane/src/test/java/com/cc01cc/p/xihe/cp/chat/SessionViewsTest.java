@@ -13,13 +13,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0668 M2: the single-session detail view must carry the same delegation lineage as the list
+ * The single-session detail view must carry the same delegation lineage as the list
  * projection (SessionSummary). The contract declares the fields on Session as optional; this pins
  * that the detail does not silently drop them again.
  *
- * <p>PLAN-0689 A2c: the view's {@code agentPrincipalId} is the PRIMARY participant principal handed
- * in by the caller, not the {@code sessions.agent_principal_id} column (the column is dropped in
- * A7). A Session without a PRIMARY renders the field as null — display class, no exception.</p>
+ * <p>The view's {@code agentPrincipalId} is the PRIMARY participant principal handed
+ * in by the caller, not a {@code sessions} column;
+ * a Session without a PRIMARY renders the field as null — display class, no exception.</p>
  */
 class SessionViewsTest {
 

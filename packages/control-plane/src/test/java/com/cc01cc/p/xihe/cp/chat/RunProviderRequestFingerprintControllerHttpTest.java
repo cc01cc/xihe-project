@@ -29,13 +29,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * PLAN-0679 T2.3 HTTP contract for {@code GET /api/v1/chat/runs/{runId}/provider-request-fingerprint}.
+ * HTTP contract for {@code GET /api/v1/chat/runs/{runId}/provider-request-fingerprint}.
  *
  * <p>Pins the wire behaviour, not just the service: the same run-trace authorization gate as the
- * 0666 context-fingerprint route (404 unknown / 403 foreign owner / 404 foreign session), the
+ * context-fingerprint route (404 unknown / 403 foreign owner / 404 foreign session), the
  * {@code not_captured} absence envelope, the cross-session {@code 409 DIFF_SESSION_MISMATCH}, and
  * that the fingerprint reaches the client as a real document (never a Jackson-2 node echo —
- * PLAN-0633 C1).</p>
+ * per the diagnostics contract).</p>
  */
 class RunProviderRequestFingerprintControllerHttpTest {
 
@@ -48,8 +48,8 @@ class RunProviderRequestFingerprintControllerHttpTest {
     private final ChatRunReadService readService = mock(ChatRunReadService.class);
     private final ChatRunProviderRequestRepository repository =
             mock(ChatRunProviderRequestRepository.class);
-    // PLAN-0679 T2.3 architecture fix: the controller no longer holds the repository — the row
-    // lookup moved into RunProviderRequestReadService. This seam keeps the exact same stub surface
+    // The controller does not hold the repository — the row
+    // lookup lives in RunProviderRequestReadService. This seam keeps the same stub surface
     // (findById), so every wire assertion below is unchanged.
     private final RunProviderRequestReadService providerRequestReadService =
             new RunProviderRequestReadService(repository);
@@ -97,7 +97,7 @@ class RunProviderRequestFingerprintControllerHttpTest {
         row.setRoleHistogram(histogram);
         row.setSystemSources(objectMapper.createObjectNode());
         row.setFingerprint(document);
-        // task-103: the step row also carries the attempt facts; bodies stay in the row, only
+        // The step row also carries the attempt facts; bodies stay in the row, only
         // sha256/byte counts are echoed by the read view.
         row.setTier("full");
         row.setHttpStatus(200);

@@ -24,8 +24,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0666 M1b: the recorder's contract at the seams (D3 dispatch-time collection, D5 workspace
- * switch, fail-open). The pure hashing is covered by {@link ContextFingerprintCalculatorTest}; here
+ * The recorder's contract at the seams: dispatch-time collection, workspace
+ * switching and fail-open. The pure hashing is covered by {@link ContextFingerprintCalculatorTest}; here
  * we pin what gets collected, that volatile per-dispatch values are excluded, and that nothing can
  * throw into the dispatch path.
  */
@@ -208,10 +208,10 @@ class ContextFingerprintRecorderTest {
     }
 
     /**
-     * task-1972: the run snapshot is the input, so the switch itself cannot be re-resolved live.
+     * The run snapshot is the input, so the switch itself cannot be re-resolved live.
      * The test below only varies timestamps and must still hash identically.
      *
-     * <p>BL-285 follow-up: the long-term guard for the whole class of "volatile field in a layer" bugs.
+     * <p>The long-term guard for the whole class of "volatile field in a layer" bugs.
      * Two dispatches over the SAME context state — only timestamps differ — must produce identical
      * layer hashes; any future payload field that changes per dispatch fails here instead of silently
      * turning a layer into "always changed".
@@ -261,7 +261,7 @@ class ContextFingerprintRecorderTest {
         }
     }
 
-    /** BL-285 follow-up (F1): a skills change belongs to the skills layer only. */
+    /** A skills change belongs to the skills layer only. */
     @Test
     void skillsChangeDoesNotPolluteTheMemoryLayer() throws Exception {
         ObjectNode template = mapper().createObjectNode();

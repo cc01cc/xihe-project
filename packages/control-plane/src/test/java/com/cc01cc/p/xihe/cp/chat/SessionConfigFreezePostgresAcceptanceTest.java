@@ -37,11 +37,11 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1882: the Session bounded value, the frozen Run copy and the continuation child on one
+ * The Session bounded value, the frozen Run copy and the continuation child on one
  * real PostgreSQL database.
  *
  * <p>The existing clamp tests use mocks. This acceptance fixture proves the persisted path:
- * instance max 500000 ∩ workspace max 800000 clamps a previously stored Session desired value of
+ * instance max 500000 ∩ workspace max 800000 clamps a stored Session desired value of
  * 1000000; raising the layers restores 800000, then 1000000; the HTTP write face keeps its
  * 400/409 contracts; and a Run/continuation keeps the value frozen at its admission point.</p>
  */
@@ -92,7 +92,7 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
                 "task-1882 config freeze", user.getId().toString());
         instanceBound = upsertBound("instance", "-", 500_000);
         workspaceBound = upsertBound("workspace", workspace.getId().toString(), 800_000);
-        // task-2088: createOwnedWorkspace already materializes the default root (position 0,
+        // createOwnedWorkspace already materializes the default root (position 0,
         // same host path). Inserting a second one violates uq_workspace_roots_active_path.
         workspaceRoot = workspaceRoots.findById(workspace.getDefaultWorkingRootId())
                 .orElseThrow(() -> new IllegalStateException(

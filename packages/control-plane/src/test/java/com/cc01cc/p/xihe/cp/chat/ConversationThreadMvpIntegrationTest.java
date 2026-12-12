@@ -35,11 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0646 MVP (D-671): thread shape + user/agent visibility + attach semantics on the real HTTP face.
+ * Thread shape + user/agent visibility + attach semantics on the real HTTP face.
  *
- * <p>Deliberate MVP cuts asserted here: workspace scope fails closed ({@code THREAD_SCOPE_UNRESOLVED}),
+ * <p>Deliberate scope cuts asserted here: workspace scope fails closed ({@code THREAD_SCOPE_UNRESOLVED}),
  * attach is owner-only and idempotent for the same thread, re-attach overwrites without cascading,
- * and existing Sessions keep {@code conversation_thread_id = NULL} (V1/V6).</p>
+ * and existing Sessions keep {@code conversation_thread_id = NULL}.</p>
  */
 class ConversationThreadMvpIntegrationTest extends AbstractIntegrationTest {
 

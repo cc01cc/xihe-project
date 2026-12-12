@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Acceptance ⑤ (D-1866 / task-24): naming a Session must not call any model or provider.
+ * Naming a Session must not call any model or provider.
  *
  * <p>Behavioural tests can only show that no call happened <i>this time</i>. These two assertions
  * pin the shape instead: the deriver holds no collaborator to call, and neither class imports
