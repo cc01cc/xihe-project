@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { captureEvidence } from "../helpers/evidence";
+import { captureEvidence } from "../helpers/visual";
 import {
     CP_URL,
     ensureUserDefaultConnection,

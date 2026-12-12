@@ -7,7 +7,7 @@
 // timeout-exempt: 一次登录后串行测 3 视口 × 2 主题（6 屏）逐屏读数，需跨多次页面装载
 // 本文件只保留 Playwright 测试声明与入口。流程实现分在同目录 `ui-baseline/`：
 //   - contracts.ts           判据常量、读数类型、路径与格式化
-//   - session-setup.ts       登录、会话发现 / 打开、SSE 横幅清零、主题读数落盘
+//   - runner.ts 内的准备段    登录、会话发现 / 打开、SSE 横幅清零、主题读数落盘
 //   - layout-reader.ts       帧门 + 顶带 / composer / 主列布局读数
 //   - sidebar-reader.ts      ⑥E2' 锚点与 ⑥E4① 会话计数同帧取样
 //   - focus-reader.ts        ④ 键盘焦点链读数
