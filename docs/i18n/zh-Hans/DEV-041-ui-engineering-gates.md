@@ -113,4 +113,4 @@ node packages/ui/scripts/check-lint-rule-registry.mjs --json
 node packages/xhkit/src/cli.mts gate list
 ```
 
-一次性扫描读数与例外登记放 `evidence/`；正文只留规则与执行入口。
+一次性扫描读数与例外登记单独归档；正文只留规则与执行入口。

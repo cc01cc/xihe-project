@@ -94,4 +94,4 @@ dataset 与 report 必须记录契约版本。不兼容变化提升契约版本�
 
 - `packages/agent/AGENTS.md`
 - `spec/agent/`
-- 评测证据落 `evidence/`
+- 评测证据放独立目录，不混入源码。

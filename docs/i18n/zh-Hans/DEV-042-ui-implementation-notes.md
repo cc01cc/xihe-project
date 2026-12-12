@@ -86,10 +86,10 @@ doc_type: standard
 同一批比对用同一 lease 与同一 HEAD。
 跨时间窗口的读数不能直接比较。
 
-证据目录：
+证据目录按 `<日期>-<批次>/` 命名：
 
 ```text
-evidence/<日期>-<批次>/
+<日期>-<批次>/
   README.md
   shots/
   readings.json

@@ -83,7 +83,7 @@ Native runtime 限制：测试所用 GraalVM native executable 不支持 Tomcat 
 | Native 编译前置 | Visual Studio 18 Community、MSVC 14.51.36231、Windows SDK 10.0.26100.0；`cl.exe`、`link.exe`、Windows headers 与 UCRT libraries 存在，且较早代码版本曾成功生成 full CP executable。|
 | NativeTest 组件探针 | 选择性 Native Image probe 四项通过：JWT round-trip、AuthResponse JSON、ConfigDomainSchema、PDFBox。|
 | Full CP host lane | **已验收（2026-10-31）**：隔离栈上 `--jar-mode=native --batch=native-compat` 为 2 passed / 1 skipped / 0 failed（`journey-a` + `-native-config-schema`）；覆盖 provider connection、CP→Agent chat、`write_file` 审批、SSE 终态、消息读回、checkpoint capture、Runtime MCP 与 channel handshake（`channel_connected` + `heartbeat: suppressed`），teardown 后容器/卷/网络/Sandbox 反查为 0。|
-| Native metadata 来源 | `NativeAotRuntimeHints` 的 record hint 来自 GraalVM tracing agent 在 JVM host lane 的实测采集（`evidence/agent-metadata-r5`），只注册 `INVOKE_PUBLIC_METHODS` + `INVOKE_PUBLIC_CONSTRUCTORS`，无包级放行；其中请求侧 record 属防御性注册，后续 host run 证明冗余即可裁剪。|
+| Native metadata 来源 | `NativeAotRuntimeHints` 的 record hint 来自 GraalVM tracing agent 在 JVM host lane 的实测采集，只注册 `INVOKE_PUBLIC_METHODS` + `INVOKE_PUBLIC_CONSTRUCTORS`，无包级放行；其中请求侧 record 属防御性注册，后续 host run 证明冗余即可裁剪。|
 | Native 专属限制 | `native-aot` 禁用 Tomcat platform-MBean metrics；普通 JVM 行为不变。`/ready` 需鉴权（匿名访问返回 401）；Linux/macOS 未验证。|
 | 构建 envelope | builder heap 8 GiB、单 worker、Maven heap 512 MiB、deadline 2700 秒、H: 空闲至少 20 GiB；supervisor 强制磁盘保留线。|
 
