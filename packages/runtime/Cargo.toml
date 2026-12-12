@@ -15,15 +15,15 @@ path = "src/container_runtime.rs"
 name = "xihe-stdio-fixture"
 path = "src/stdio_fixture.rs"
 
-# T2.4a 工艺样本（不是产品插件）：只给 tests/plugin_runner_test.rs 用。
+# Test-only process fixture for tests/plugin_runner_test.rs; not a product plugin.
 [[bin]]
 name = "xihe-plugin-fixture"
 path = "src/plugin_fixture.rs"
 
 [dependencies]
 rmcp = { version = "3.11.0", features = ["server", "transport-streamable-http-server", "schemars", "request-state"] }
-# PLAN-0657 M1: explicit tokio feature set (was "full"). Usage audit of src/+tests/: fs/time/sync/io/net/process/signal/select/spawn all present,
-# so this is contract hygiene, not a behaviour cut; "full" would silently enable unused subsystems.
+# Explicit tokio features, not "full": every listed subsystem is used by src/ and tests/,
+# so naming them is contract hygiene; "full" would silently enable unused subsystems.
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "io-util", "io-std", "fs", "time", "sync", "net", "process", "signal"] }
 tokio-util = "0.7.20"
 axum = "0.8.9"
@@ -65,7 +65,7 @@ dotenvy = "0.15"
 # === NEW: Docker sandbox (MVP) ===
 bollard = "0.21.1"
 
-# === NEW: Disk space probing (M1b) ===
+# === NEW: Disk space probing ===
 fs2 = "0.4"
 
 # === NEW: Unix sandbox (optional, for future) ===
@@ -77,10 +77,10 @@ pdf-extract = "0.12.1"
 # === NEW: Base64 encoding ===
 base64 = "0.23.1"
 
-# === NEW: SHA-256 content hashing (PLAN-275 snapshot/patch) ===
+# === SHA-256 content hashing (snapshot/patch) ===
 sha2 = "0.11.1"
 
-# === NEW: checkpoint store blob codec (PLAN-0653 M1/T1.1; direct dep approved D53-17) ===
+# === Checkpoint store blob codec ===
 flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 
 # === NEW: URL percent-encoding support (REST API write path) ===
@@ -88,7 +88,7 @@ percent-encoding = "2"
 url = "2"
 bytes = "1"
 
-# === NEW: openat2 helper (PLAN-235) ===
+# === openat2 helper ===
 rustix = { version = "1.1.6", features = ["fs"] }
 
 # === NEW: HTTP client & HTML parsing (web_fetch) ===
@@ -96,15 +96,15 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls", 
 scraper = "0.29.0"
 html2md = "0.2.17"
 
-# === NEW: browser tool face (task-993, verdict-989 option B) ===
+# === Browser tool face ===
 # Mature async CDP client; system Edge/Chrome is reused, no browser engine is bundled.
 chromiumoxide = "0.9.1"
 
-# === NEW: XH Channel over WebSocket (PLAN-245; optional control plane) ===
+# === XH Channel over WebSocket (optional control plane) ===
 tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 futures-util = "0.3"
 
-# === NEW: Windows Process Job engine (PLAN-0393) ===
+# === Windows Process Job engine ===
 [target.'cfg(windows)'.dependencies]
 mxc-sdk = { version = "1.1.0", default-features = false }
 windows-sys = { version = "0.61.2", features = [
@@ -121,7 +121,7 @@ features = ["util"]
 
 [features]
 default = []
-# D-1985: opt-in only; absent means the SDK reports MXC_SDK_UNAVAILABLE.
+# Opt-in only; absent means the SDK reports MXC_SDK_UNAVAILABLE.
 mxc-sdk-isolation-session = ["mxc-sdk/isolation_session"]
 
 [lints.rust]
@@ -136,16 +136,14 @@ dead_code = "deny"
 all = { level = "warn", priority = -1 }
 correctness = { level = "deny", priority = -1 }
 suspicious = { level = "deny", priority = -1 }
-# task-46（D-1667）：测试域/产品域分口径。dbg_macro 属 T-O（调试残留），
-# 产品域基线 0 命中 ⇒ 可以安全打开；测试域由 clippy.toml 的 allow-dbg-in-tests 豁免。
-# unwrap_used / expect_used / print_* 同样是 T-O，但产品域存量 88 条（见本卡报告），
-# 打开会让 `-D warnings` 门变红 ⇒ 本卡不动产品代码，故暂不打开；开关已在
-# clippy.toml 就位，产品清理完成后加一行即可生效（不需要在各 cfg(test) 块抄 allow）。
+# 测试域/产品域分口径。dbg_macro 属调试残留，产品域基线 0 命中 ⇒ 可以安全打开；
+# 测试域由 clippy.toml 的 allow-dbg-in-tests 豁免。
+# unwrap_used / expect_used / print_* 同类规则，但产品域存量 88 条，打开会让 `-D warnings` 门变红 ⇒
+# 暂不打开；开关已在 clippy.toml 就位，产品清理完成后加一行即可生效（不需要在各 cfg(test) 块抄 allow）。
 dbg_macro = "deny"
-# task-1043: function-length ratchet. `too_many_lines` lives in the restriction
+# Function-length ratchet. `too_many_lines` lives in the restriction
 # family, which `all` does not cover. The threshold is in clippy.toml; existing
-# functions above it are registered with per-file `#[allow]` in a follow-up card
-# once the first clippy reading is known (see evidence README). Under lint:runtime
+# functions above it are registered with per-file `#[allow]` and split over time.
 # `-D warnings` this is blocking for new code.
 too_many_lines = "warn"
 
@@ -169,7 +167,7 @@ path = "tests/escape_test.rs"
 name = "mcp_session_test"
 path = "tests/mcp_session_test.rs"
 
-# T2.4a：本地 stdio 插件 runner 的真进程验证（对端 = xihe-plugin-fixture）。
+# Real-process check of the local stdio plugin runner (peer = xihe-plugin-fixture).
 [[test]]
 name = "plugin_runner_test"
 path = "tests/plugin_runner_test.rs"
@@ -206,8 +204,7 @@ path = "tests/checkpoint_shadow_git_test.rs"
 name = "checkpoint_api_flow_test"
 path = "tests/checkpoint_api_flow_test.rs"
 
-# PLAN-0596 M3（2026-10-31 采纳，体积 -24.7%）：只关闭第三方依赖的 debuginfo，
-# Runtime 自身 crate 保留完整调试信息（实测回溯含文件/行号）。
+# 只关闭第三方依赖的 debuginfo，Runtime 自身 crate 保留完整调试信息（回溯含文件/行号）。
 [profile.dev]
 debug = "line-tables-only"
 
@@ -217,8 +214,7 @@ debug = 0
 [profile.test.package."*"]
 debug = 0
 
-# D-46（2026-11-04 采纳，release 体积 -24%）：`opt-level = "s"` 按体积优化。
-# 实测（六配置对照）：构建 103.4→92.6s（−10%）、产物 24.13→18.34MB（−24%）、
+# `opt-level = "s"` 按体积优化。实测（六配置对照）：构建 103.4→92.6s（−10%）、产物 24.13→18.34MB（−24%）、
 # 冷启动无差（19.1 vs 19.6ms）、热 relink 33.0→26.6s（−19%）；`z` 不采纳
 # （只再省 6.9%、构建无改善、启动略差）。dev/test profile 不受影响。
 [profile.release]

@@ -1,4 +1,4 @@
-//! PLAN-0358 M0 — checkpoint performance baseline harness (slice model).
+//! Checkpoint performance baseline harness (slice model).
 //!
 //! Reproducible S0/S1/S2 matrix on real host git. Primary mouth: `--release`.
 //!
@@ -505,7 +505,7 @@ async fn m0_s2_code_repo_5k() {
         &format!("changed={}", large.changed_files.len()),
     );
 
-    // Restore 100-file mixed: M70 / A15 / D10 / conflict-skip 5
+    // Restore 100-file mixed: 70 modified / 15 added / 10 deleted / 5 conflict-skip
     // Conflict-skip simulation: external write after planning is covered by
     // suspects path; for baseline we plant 5 files that differ, then restore
     // without ack (they are normal M, not type-conflict). True external-skip

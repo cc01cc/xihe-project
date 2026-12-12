@@ -1,10 +1,8 @@
 //! Safe-coding-loop patch application.
-//!
-//! task-1269: moved verbatim out of `container_runtime.rs` (pure split, no behaviour change).
 
 use super::*;
 
-// ── Patch (PLAN-275 M2) ────────────────────────────────────────────────
+// ── Patch ──────────────────────────────────────────────────────────────
 
 pub(super) const PATCH_DIFF_MAX_BYTES: usize = 256 * 1024;
 

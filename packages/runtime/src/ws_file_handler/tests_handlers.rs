@@ -114,7 +114,7 @@
             ExecutionSpecClient::new(&format!("http://{address}"), "test-token"),
             Some(dir.path().to_path_buf()),
         ));
-        // Read/list/stat now go through the executor router,
+        // Read/list/stat go through the executor router,
         // which runs inside a real Sandbox container. Create the container bound
         // to the workspace tempdir so the exec-based handlers can serve ops
         // (these tests want real-container evidence, not host-direct shortcuts).
@@ -255,7 +255,7 @@
         }
     }
 
-    /// Card criterion ③, over real HTTP: a file that EXISTS on disk but sits
+    /// Over real HTTP: a file that EXISTS on disk but sits
     /// inside a `.gitignore`d area is not returned, and the response names the
     /// rule responsible — so "not found" is explainable rather than data loss.
     #[tokio::test]
@@ -297,7 +297,7 @@
         );
     }
 
-    /// Card criterion ④, over real HTTP: the limit must surface `truncated`.
+    /// Over real HTTP: the limit must surface `truncated`.
     #[tokio::test]
     async fn test_files_search_truncation_over_http() {
         let (app, ws_id, _dir, _cp) = setup_ws().await;
@@ -322,7 +322,7 @@
         );
     }
 
-    /// Card criterion ⑥: the endpoint must reject an empty query instead of
+    /// The endpoint must reject an empty query instead of
     /// returning the entire tree (which would look like a working search).
     #[tokio::test]
     async fn test_files_search_rejects_non_directory_start() {

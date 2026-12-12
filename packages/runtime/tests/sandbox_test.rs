@@ -25,7 +25,7 @@ fn test_command_result_serializes_public_fields() {
     assert_eq!(json["stdout"], "hello");
     assert_eq!(json["exit_code"], 0);
     assert_eq!(json["success"], true);
-    // PLAN-0381 T2.1：缺省 false 不序列化（旧读者按缺省读）；true 必须出现。
+    // The default false flag is not serialized (absent reads as false); true must appear.
     assert!(
         json.get("stdout_truncated").is_none(),
         "false flags must stay additive-absent: {json}"

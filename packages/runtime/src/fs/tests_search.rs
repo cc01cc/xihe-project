@@ -134,8 +134,8 @@
     }
 
     /// A file inside an ignored area exists on disk but must NOT be returned —
-    /// and the response must say which rule hid it. This is the exact scenario
-    /// from the card: "file is there, search does not find it".
+    /// and the response must say which rule hid it, so "file is there, search
+    /// does not find it" is explainable rather than data loss.
     #[test]
     fn test_search_files_skips_gitignored_area_and_names_the_rule() {
         let dir = search_fixture();

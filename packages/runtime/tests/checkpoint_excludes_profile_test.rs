@@ -1,4 +1,4 @@
-//! task-2089 — one static safety exclusion table for every declared root.
+//! One static safety exclusion table for every declared root.
 //!
 //! Judges:
 //! * every root keeps the safety class (credentials / shadow infrastructure never enter a slice);
@@ -111,8 +111,8 @@ fn assert_present(paths: &[String], expected: &str) {
     );
 }
 
-/// A legacy root id is not a privilege class: safety applies and the root's own
-/// `.gitignore` decides build output.
+/// A root id taken from workspace identity is not a privilege class: safety applies
+/// and the root's own `.gitignore` decides build output.
 #[tokio::test]
 async fn legacy_root_uses_safety_table_and_its_own_gitignore() {
     let fixture = Fixture::new().await;

@@ -1,7 +1,7 @@
-//! PLAN-0338 T1.4 — checkpoint storage / capture / restore / cleanup budget on real host git.
+//! Checkpoint storage / capture / restore / cleanup budget against real host git.
 //!
 //! Prints a measurement table (`cargo test --test checkpoint_budget_test -- --nocapture`) and
-//! gates the two `spec/capture-scope-and-limits.md` §4 rules:
+//! gates the two capture-scope and limit rules:
 //!   1. the untracked size cap applies only to NEW files (an excluded new file neither enters
 //!      the change set nor grows the shadow repository);
 //!   2. an already-indexed path stays included even when it grows past the cap.
@@ -229,7 +229,7 @@ async fn budget_capture_restore_cleanup_and_size_rules() {
     assert!(cleanup.removed);
     assert_eq!(fixture.shadow_size(), 0);
 
-    // ── Measurement table (spec §4 budget evidence) ───────────────────────────
+    // ── Measurement table (budget evidence) ────────────────────────────────────
     eprintln!(
         "[budget] capture_500x1KiB={capture_small_ms}ms \
          capture_grow5to20MiB={capture_grown_ms}ms capture_nochange_20MiB={capture_excluded_ms}ms \

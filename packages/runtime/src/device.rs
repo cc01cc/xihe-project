@@ -6,13 +6,13 @@ use crate::error::{Result, RuntimeError};
 
 /// Env var for native Runtime state dir (device_id, runtime_id, etc.)
 const STATE_DIR_ENV: &str = "XIHE_RUNTIME_STATE_DIR";
-/// Default state dir relative to A03-xihe when env not set (Windows dev stack)
+/// Default state dir relative to the repo root when env is not set (Windows dev stack)
 const DEFAULT_STATE_DIR: &str = ".xihe-state";
 
 /// Resolve state dir: env `XIHE_RUNTIME_STATE_DIR` or default.
 /// A relative env value resolves against the current dir (`packages/runtime` under
-/// `cargo run`, `A03-xihe` under `mise`); `packages/runtime/.xihe-state` is still
-/// accepted as-is and the file is created there.
+/// `cargo run`, the repo root under `mise`); `packages/runtime/.xihe-state` is also
+/// accepted and the file is created there.
 pub fn resolve_state_dir() -> PathBuf {
     if let Ok(dir) = std::env::var(STATE_DIR_ENV) {
         if dir.trim().is_empty() {

@@ -1,4 +1,4 @@
-//! PLAN-0338 T1.0 — slice-model checkpoint service integration flow (real host git).
+//! Slice-model checkpoint service integration flow against real host git.
 //!
 //! One end-to-end host flow at the service boundary the HTTP handlers call:
 //! capture C1 → workspace write → capture C2 reports the changed files; an

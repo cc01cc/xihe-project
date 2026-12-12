@@ -1,11 +1,14 @@
-//! T2.4a 的 L0 真进程验证。
+//! Real-process verification of the plugin runner.
 //!
-//! `cargo test --lib plugin` 只覆盖纯逻辑（规格校验、环境白名单、状态标签、协议帧配对）；
-//! **进程托管必须在真进程上验**，所以这里另起 `xihe-plugin-fixture` 二进制当对端，
-//! 断言独立 PID、握手、请求/超时、崩溃退出码、stderr 尾巴、环境白名单、限并发与回收。
+//! `cargo test --lib plugin` only covers pure logic (spec validation, env allowlist,
+//! state labels, protocol frame pairing); **process hosting must be verified on a real
+//! process**, so this file starts the `xihe-plugin-fixture` binary as the peer and
+//! asserts independent PID, handshake, request/timeout, crash exit code, stderr tail,
+//! env allowlist, concurrency limit, and reaping.
 //!
-//! 样本是 `xihe-plugin-fixture`（**工艺样本，不是产品样本**）：B-6 的 `official.doc-index`
-//! 真实插件包属 T2.4b，本卡没有它，所以本文件的绿不覆盖"真实插件能被加载并工作"。
+//! The peer is `xihe-plugin-fixture` (a craft sample, not a product sample): the real
+//! `official.doc-index` plugin package is out of scope here, so a green run of this
+//! file does not claim that a real plugin can be loaded and work.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

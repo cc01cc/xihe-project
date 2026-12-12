@@ -1,10 +1,10 @@
-//! MCP restart policy split out of `mcp_session.rs`.
+//! MCP restart policy.
 
 use std::time::{Duration, Instant};
 
 use super::{BACKOFF_SECS, FAILURE_COOLDOWN, RESTART_BUDGET};
 
-/// 纯重启策略：预算 / 退避 / 冷却（决策 #8），可单测。
+/// 纯重启策略：预算 / 退避 / 冷却，可单测。
 #[derive(Debug, Default, Clone)]
 pub struct RestartPolicy {
     attempt: u32,

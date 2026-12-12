@@ -45,7 +45,7 @@
 
     #[test]
     fn retain_sync_output_aligns_stderr_to_the_same_threshold() {
-        // T2.2：stderr 现状不截断，M2 与 stdout 对齐同一阈值并显式标记。
+        // stderr is truncated at the same threshold as stdout and flagged explicitly.
         let tmp = TempDir::new().unwrap();
         let big_err = vec![b'e'; 4096 + 10];
         let (stdout, stderr, artifact, stdout_cut, stderr_cut) =
@@ -150,7 +150,7 @@
 
     #[test]
     fn read_command_output_page_rejects_workspace_id_missing_bundle() {
-        // legacy/手工目录缺 workspace_id → fail-closed（m2-contract.md §2）。
+        // A bundle directory missing workspace_id fails closed.
         let tmp = TempDir::new().unwrap();
         let dir = tmp.path().join("orphan-1");
         std::fs::create_dir_all(&dir).unwrap();

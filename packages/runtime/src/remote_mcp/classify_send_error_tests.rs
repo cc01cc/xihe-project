@@ -34,8 +34,8 @@ async fn closed_port_classifies_into_the_transport_vocabulary() {
 
 #[tokio::test]
 async fn unknown_error_form_stays_in_the_transport_vocabulary() {
-    // A builder error (illegal header) is neither connect nor timeout; per the
-    // conservative-classification ruling it must land in the transport bucket
+    // A builder error (illegal header) is neither connect nor timeout; the
+    // conservative classification puts it in the transport bucket
     // (wire code REMOTE_MCP_TRANSPORT_FAILED), never in a caller-error class.
     let error = reqwest::Client::new()
         .get("http://127.0.0.1:1/")

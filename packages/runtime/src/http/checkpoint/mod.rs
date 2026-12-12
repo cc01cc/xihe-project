@@ -764,7 +764,7 @@ pub(crate) async fn classify_nested_repos_handler(
 
 /// Workspace facts = git half (owned by the checkpoint engine) + execution env
 /// half composed here per the value-source table in
-/// `spec/workspace/working-root-model.md` (WR-12). `null` env fields mean
+/// `spec/workspace/working-root-model.md`. `null` env fields mean
 /// "unknown, do not guess": host/mxc modes never report a host-absolute `cwd` or
 /// a shell layer that does not exist; an unknown mode (never materialized in
 /// this Runtime lifetime) reports all three as unknown. `observedAt` is

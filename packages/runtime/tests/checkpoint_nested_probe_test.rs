@@ -1,9 +1,9 @@
-//! PLAN-0641 M3 T4.1 — undeclared nested-repo probe used by preview/execute.
+//! Undeclared nested-repo probe used by preview/execute.
 //!
-//! Judges (tasks T4.1): dirty / clean / HEAD-drifted fixtures each assert their
-//! probe result; a plan with no nested ancestor spends **zero** git processes
-//! (`git_calls == 0`, the zero-cost short circuit); a submodule-shaped repo is
-//! classified as `submodule` (T4.4: marked, never declared).
+//! Dirty / clean / HEAD-drifted fixtures each assert their probe result; a plan
+//! with no nested ancestor spends **zero** git processes (`git_calls == 0`, the
+//! zero-cost short circuit); a submodule-shaped repo is classified as `submodule`
+//! (marked, never declared).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

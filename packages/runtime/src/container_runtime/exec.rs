@@ -1,6 +1,4 @@
 //! Synchronous shell execution.
-//!
-//! task-1269: moved verbatim out of `container_runtime.rs` (pure split, no behaviour change).
 
 use super::*;
 use crate::sync_output::{ExecResult, retain_sync_output};
@@ -22,14 +20,16 @@ pub(super) async fn exec_shell_command(
     }
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
-    // PLAN-0317 T2.2 修正：显式让命令成为新进程组的组长——否则它继承 oneshot
-    // 会话的 PGID，`kill -- -pid` 打空（还会误杀容器内服务），子进程变孤儿。
+    // Put the command in its own process group so the whole group can be signalled.
+    // Otherwise it inherits the oneshot session's PGID, `kill -- -pid` misses it
+    // (and can hit container services), and children are orphaned.
     #[cfg(unix)]
     cmd.process_group(0);
     let mut child = cmd
         .spawn()
         .map_err(|e| RuntimeError::Command(format!("spawn failed: {e}")))?;
-    // PLAN-0317 T2.2: 登记进程组供中止信号使用；若中止已到达则立即终止。
+    // Register the process group for abort signalling; if an abort already arrived,
+    // terminate the group now instead of running a command nobody waits for.
     let pgid = child.id().map(|id| id as i32);
     register_oneshot_pgid(pgid);
     if abort_requested() {
@@ -50,10 +50,11 @@ pub(super) async fn exec_shell_command(
                 match pipe.read(&mut tmp).await {
                     Ok(0) => break,
                     Ok(n) => {
-                        // PLAN-0381 T2.1：捕获预算 = 既有 JOB_CAP（1 MiB/stream，
-                        // Frozen #2）——超过阈值的完整输出要落 retained bundle，
-                        // 但载体本身按 JOB_CAP 封顶；超出部分继续排空、不入内存。
-                        // 按剩余容量截读（review P2-5：整块 extend 会超封顶一个读块）。
+                        // Capture budget = JOB_CAP (1 MiB per stream). Output past the
+                        // threshold still goes to the retained bundle, while the in-memory
+                        // carrier stays capped at JOB_CAP; the rest is drained, not buffered.
+                        // Read by remaining capacity so one extend cannot overshoot the cap
+                        // by a whole read block.
                         if buf.len() < JOB_CAP {
                             let take = n.min(JOB_CAP - buf.len());
                             buf.extend_from_slice(&tmp[..take]);
@@ -76,10 +77,7 @@ pub(super) async fn exec_shell_command(
                 match pipe.read(&mut tmp).await {
                     Ok(0) => break,
                     Ok(n) => {
-                        // PLAN-0381 T2.1：捕获预算 = 既有 JOB_CAP（1 MiB/stream，
-                        // Frozen #2）——超过阈值的完整输出要落 retained bundle，
-                        // 但载体本身按 JOB_CAP 封顶；超出部分继续排空、不入内存。
-                        // 按剩余容量截读（review P2-5：整块 extend 会超封顶一个读块）。
+                        // Same capture budget and remaining-capacity rule as stdout above.
                         if buf.len() < JOB_CAP {
                             let take = n.min(JOB_CAP - buf.len());
                             buf.extend_from_slice(&tmp[..take]);
@@ -125,8 +123,9 @@ pub(super) async fn exec_shell_command(
             if abort_requested() {
                 return Err(cancelled_error());
             }
-            // PLAN-0308 T3.4（决策 #31①）：守卫值来自授权（host 派生后下发）；
-            // 沙盒只报它能确知的：层名 + 机制 + 守卫秒数。
+            // The guard value comes from the authorization (derived and sent by the
+            // host); the sandbox reports only what it can know: layer name, mechanism,
+            // and guard seconds.
             return Err(RuntimeError::guard_timeout(timeout_dur.as_secs()));
         }
     };
@@ -141,8 +140,8 @@ pub(super) async fn exec_shell_command(
     let stderr_bytes = stderr_handle
         .await
         .map_err(|e| RuntimeError::Command(e.to_string()))?;
-    // PLAN-0381 T2.1/T2.2：wire 预览（stderr 对齐同一阈值）+ 超限时完整输出
-    // 落 retained bundle 并回传 artifact_id（B3 修复点，m2-contract.md §1）。
+    // Wire preview (stderr uses the same threshold); output past the limit is
+    // written in full to the retained bundle and returned as artifact_id.
     let (stdout_final, stderr_final, artifact_id, stdout_truncated, stderr_truncated) =
         retain_sync_output(
             Path::new(JOB_DIR),

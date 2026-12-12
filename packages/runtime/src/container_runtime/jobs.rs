@@ -1,13 +1,11 @@
 //! Background job management via /tmp/xihe-jobs.
-//!
-//! task-1269: moved verbatim out of `container_runtime.rs` (pure split, no behaviour change).
 
 use super::*;
 
 // ── Job management via /tmp/xihe-jobs ────────────────────────────────────
-// PLAN-0344 T1.2：序列化契约对齐 `sandbox::BackgroundProcess`（camelCase）。
-// 此前 field 名混用 snake/camel（`workspace_id` vs `workspaceId`），导致 MCP
-// `get/list_background_process` 解析必然缺字段报错——以本测试钉死契约。
+// Serialization contract: camelCase field names must match `sandbox::BackgroundProcess`;
+// MCP `get/list_background_process` reads these keys, and a casing mismatch makes
+// every field lookup fail.
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct JobInfo {
@@ -21,7 +19,7 @@ pub(crate) struct JobInfo {
     pub(crate) updated_at: Option<String>,
     pub(crate) stdout_preview: Option<String>,
     pub(crate) stderr_preview: Option<String>,
-    /// PLAN-0344：CP 档案的 `timeoutSecs`（0/缺省 = 不限）。
+    /// CP profile's `timeoutSecs` (0 or absent = no limit).
     pub(crate) timeout_secs: Option<u64>,
 }
 
@@ -44,8 +42,8 @@ pub(crate) async fn start_background_job(
 // Keep the wrapper script fixed and pass all user-controlled values as
 // positional arguments. This preserves the explicit shell-command contract
 // without interpolating command text, arguments, or paths into shell syntax.
-/// 后台任务默认运行时限（PLAN-0317 T3.3 / 决策 #3：60 分钟、可覆盖）。
-/// 调用方显式传 0 表示不设时限（opt-out）。
+/// Default background-job run limit: 60 minutes, overridable per request.
+/// A caller passing 0 opts out of the limit.
 pub(crate) const DEFAULT_JOB_TIMEOUT_SECS: u64 = 60 * 60;
 
 pub(crate) fn resolve_job_timeout(requested: Option<u64>) -> u64 {
@@ -90,9 +88,10 @@ pub(crate) fn build_background_command(
     stdout: std::fs::File,
     stderr: std::fs::File,
 ) -> Command {
-    // 作业必须用 `setsid` 建立**独立会话**：否则它是 docker exec 会话的成员，
-    // 随 oneshot 进程退出被一并杀掉（实测作业秒死）。会话首领的 PGID = `pid`
-    // 文件里的 `$$`，`/bin/kill -- -<pid>` 可整组终止（见 T2.2/T3.3）。
+    // The job must run in its own session via `setsid`: otherwise it belongs to the
+    // docker exec session and is killed when the oneshot process exits (measured).
+    // The session leader's PGID equals the `$$` written to the `pid` file, so
+    // `/bin/kill -- -<pid>` terminates the whole group.
     let mut cmd = Command::new("setsid");
     cmd.args(background_wrapper_args(job_dir, command, args))
         .stdin(Stdio::null())
@@ -111,8 +110,9 @@ pub(crate) async fn start_background_job_at(
     timeout_secs: u64,
 ) -> Result<String, RuntimeError> {
     std::fs::create_dir_all(job_dir).map_err(RuntimeError::Io)?;
-    // PLAN-0381 T2.1：预算只数含 `command` 的目录——同步输出 bundle 走独立
-    // 100 槽（JOB_DIR_SLOTS），不挤占后台 job 槽位（m2-contract.md §1.1）。
+    // The slot budget counts only directories that hold a `command` file:
+    // sync-output bundles use their own 100 slots (JOB_DIR_SLOTS) and do not
+    // consume background-job slots.
     let jobs = count_background_jobs(job_dir);
     if jobs >= JOB_DIR_SLOTS {
         return Err(RuntimeError::InvalidPath(format!(
@@ -158,8 +158,8 @@ pub(crate) fn list_jobs_at(job_dir: &Path) -> Result<Vec<JobInfo>, RuntimeError>
     if !job_dir.exists() {
         return Ok(jobs);
     }
-    // PLAN-0381 T2.1：无 `command` 文件的目录是同步输出 bundle，不是后台
-    // 进程——不得经 `list_background_processes` 冒充 job（m2-contract.md §1.3）。
+    // A directory without a `command` file is a sync-output bundle, not a background
+    // process; it must not masquerade as a job through `list_background_processes`.
     let job_ids: Vec<String> = std::fs::read_dir(job_dir)
         .map_err(RuntimeError::Io)?
         .filter_map(Result::ok)
@@ -202,8 +202,8 @@ pub(crate) fn get_job_at(job_dir: &Path, job_id: &str) -> Result<JobInfo, Runtim
             "job not found: {job_id}"
         )));
     }
-    // PLAN-0381 T2.1（review P2-1）：无 `command` 文件的目录是同步输出
-    // bundle——按后台 job 直读会返回「空命令伪 job」，显式拒绝（§1.3 判别物）。
+    // A directory without a `command` file is a sync-output bundle; reading it as a
+    // background job would return an empty-command pseudo job, so reject it here.
     if !job_path.join("command").exists() {
         return Err(RuntimeError::InvalidPath(format!(
             "not a background job: {job_id}"
@@ -355,7 +355,7 @@ pub(crate) fn cancel_job(job_id: &str) -> Result<String, RuntimeError> {
     Ok(status.to_string())
 }
 
-/// PLAN-0344 T1.2：结构化 job 输出分页（CP 续看端点的 Runtime 单一修点）。
+/// Structured job-output paging: the single Runtime point read by CP's continue endpoint.
 ///
 /// * `stream` = `stdout`（缺省）或 `stderr`；
 /// * `limit` 按字节，缺省读到文件末尾；
@@ -426,7 +426,7 @@ pub(crate) fn cleanup_expired_jobs() -> Result<usize, RuntimeError> {
 
 /// Reclaims finished jobs whose last file activity is older than `ttl_secs`.
 ///
-/// Guards (PLAN-0317 decision #15):
+/// Guards:
 ///   * running jobs are never touched — liveness is decided by the job's
 ///     `meta` state plus a `kill -0` probe on the process group, never by a
 ///     directory mtime (long-running jobs do not update it);
@@ -517,8 +517,9 @@ pub(crate) fn job_last_file_activity(job_path: &Path) -> Option<std::time::Syste
     latest
 }
 
-/// PLAN-0317 T3.3（决策 #3）：对超过运行时限的 job 执行终止并落 `timeout` 终态。
-/// 由宿主的清理通道（`cleanup_jobs` op）周期驱动——不在容器内留常驻看门狗进程。
+/// Terminate jobs past their run limit and record the `timeout` terminal state.
+/// Driven periodically by the host's cleanup channel (`cleanup_jobs` op), so no
+/// watchdog process stays resident inside the container.
 pub(crate) fn enforce_job_timeouts() -> Result<Vec<String>, RuntimeError> {
     enforce_job_timeouts_with(
         Path::new(JOB_DIR),
@@ -578,8 +579,8 @@ pub(crate) fn enforce_job_timeouts_with(
             .map(|parsed| parsed.with_timezone(&chrono::Utc));
         let Some(started) = started else { continue };
         let elapsed = (now - started).num_seconds().max(0) as u64;
-        // PLAN-0344 T1.3（决策 #3）：运行时限按**累计运行时间**判定——
-        // 容器暂停（docker pause / 空闲回收）期间冻结的时长从 elapsed 扣除。
+        // The run limit is judged on accumulated running time: time frozen while the
+        // container was paused (docker pause / idle reclaim) is subtracted from elapsed.
         let paused_total = std::fs::read_to_string(job_path.join("paused_total_secs"))
             .ok()
             .and_then(|raw| raw.trim().parse::<u64>().ok())
@@ -603,8 +604,8 @@ pub(crate) fn enforce_job_timeouts_with(
     Ok(enforced)
 }
 
-/// PLAN-0344 T1.3（决策 #3）：容器暂停前给运行中 job 打 `paused_at` 标记。
-/// 由宿主在 `pause_container` 之前调用（容器尚可 exec）。
+/// Mark running jobs with `paused_at` before the container is paused.
+/// The host calls this before `pause_container`, while the container can still exec.
 pub(crate) fn mark_jobs_paused_at(
     job_dir: &Path,
     now: chrono::DateTime<chrono::Utc>,

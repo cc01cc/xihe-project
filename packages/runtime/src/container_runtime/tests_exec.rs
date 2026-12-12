@@ -89,7 +89,7 @@
         );
     }
 
-    // ── PLAN-0366 T1.3：僵尸不得被判定为存活（真实取消恒 failed 的根因） ──
+    // ── Zombies must not count as alive (root cause of real cancels failing) ─
 
     #[cfg(unix)]
     #[test]
@@ -120,7 +120,7 @@
         let _ = child.wait();
     }
 
-    // ── T3.4（决策 #31②）：字节上限截断必须 UTF-8 安全 ──────────────────────
+    // ── Byte-limit truncation must stay UTF-8 safe ───────────────────────────
 
     #[test]
     fn truncate_keeps_short_output_verbatim() {
@@ -151,7 +151,7 @@
         assert!(text.ends_with("[truncated to 3 bytes]"), "got {text:?}");
     }
 
-    // ── T1.1（决策 #15）：清理不得误伤运行中的 job，且不得用目录 mtime ──────
+    // ── Cleanup must not touch running jobs and must not use directory mtime ─
 
     fn write_fake_job(
         dir: &Path,
@@ -182,7 +182,7 @@
         job
     }
 
-    // ── T1.2（PLAN-0344）：续看游标与 UTF-8 边界 ──────────────────────────
+    // ── Continue cursor and UTF-8 boundaries ─────────────────────────────────
 
     #[test]
     fn utf8_safe_chunk_rolls_back_to_rune_boundary() {
@@ -265,4 +265,4 @@
         assert_eq!(missing["reason"], "job_missing");
     }
 
-    // ── PLAN-0381 M2（T2.1/T2.2/T2.4）：同步输出 retained bundle 与分页读 ────
+    // ── Sync output: retained bundle and paged reads ─────────────────────────

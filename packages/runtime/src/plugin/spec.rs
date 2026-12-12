@@ -29,7 +29,7 @@ pub const MAX_MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
 /// 父进程环境里允许透传给插件子进程的键。
 ///
 /// 子进程一律 `env_clear()` 之后只加这些 + [`PluginRunnerSpec::env`]：插件需要的 secret 由 CP
-/// 注入（manifest 不携带 secret，B-5），而父进程环境里可能有 CP token / 宿主凭据，
+/// 注入（manifest 不携带 secret），而父进程环境里可能有 CP token / 宿主凭据，
 /// 顺手继承就是把攻击面白送出去。
 pub const INHERITED_ENV_KEYS: &[&str] = &[
     "PATH",

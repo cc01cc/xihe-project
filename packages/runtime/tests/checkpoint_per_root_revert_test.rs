@@ -1,9 +1,9 @@
-//! PLAN-0639 M8 — revert routed by declared root.
+//! Revert routed by declared root.
 //!
-//! The capture side was already per-root (M7: `capture_for_root`). M8 makes the
-//! restore side symmetric: a slice that belongs to root B is restored from root B's
-//! own shadow repo and work tree. Without it, `run_checkpoints.root_id` would be a
-//! label that revert ignores — restoring root B would rewrite the primary root.
+//! Restore is symmetric with capture: a slice that belongs to root B is restored
+//! from root B's own shadow repo and work tree. Without this routing
+//! `run_checkpoints.root_id` would be a label that revert ignores — restoring
+//! root B would rewrite the primary root.
 
 use std::path::{Path, PathBuf};
 
@@ -70,9 +70,8 @@ impl Fixture {
     }
 }
 
-/// The regression this milestone exists for: reverting root B's slice must restore
-/// **root B only**. Pre-M8 the resolver always used the primary workspace path and
-/// shadow repo, so the same call would have rewritten the primary root instead.
+/// Reverting root B's slice must restore **root B only**. Resolving through the
+/// primary workspace path and shadow repo would rewrite the primary root instead.
 #[tokio::test]
 async fn revert_of_a_secondary_root_restores_only_that_root() {
     let fixture = Fixture::new().await;

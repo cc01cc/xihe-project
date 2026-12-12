@@ -489,7 +489,7 @@ fn preflight_file_operation(workspace: &str, operation: &str, payload: &Value) -
 
 /// The file operations that only read. The
 /// split below (`RootAccess`) is the read/write axis of the declared-root
-/// support matrix; it is no longer an "only these may be routed" allowlist.
+/// support matrix; it is not an "only these may be routed" allowlist.
 pub const ROOT_READ_ONLY_OPERATIONS: &[&str] = &[
     "read_file",
     "read_file_range",

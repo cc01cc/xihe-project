@@ -1,6 +1,4 @@
 //! Oneshot stdin protocol and operation dispatch.
-//!
-//! task-1269: moved verbatim out of `container_runtime.rs` (pure split, no behaviour change).
 
 use super::*;
 use crate::exec::exec_shell_command;
@@ -25,8 +23,8 @@ pub(super) async fn dispatch_operation(
             let content = fs::read_file(path, WORKSPACE).await?;
             Ok(serde_json::json!({"content": content}))
         }
-        // PLAN-292 T6: binary-safe read for image previews — fs::read_file_range
-        // detects binary content and returns base64 with is_binary=true.
+        // Binary-safe read for image previews: fs::read_file_range detects binary
+        // content and returns base64 with is_binary=true.
         "read_file_range" => {
             let path = req
                 .payload
@@ -260,7 +258,8 @@ pub(super) async fn dispatch_operation(
             Ok(serde_json::json!({"content": text}))
         }
         "execute_command" => {
-            // PLAN-0381 T2.1：workspaceId 随请求落到 bundle 归属（读侧校验用）。
+            // workspaceId travels with the request into the bundle ownership record,
+            // which the read side validates against.
             let workspace_id = req
                 .payload
                 .get("workspaceId")
@@ -312,7 +311,8 @@ pub(super) async fn dispatch_operation(
                         .collect()
                 })
                 .unwrap_or_default();
-            // PLAN-0317 T3.3（决策 #3）：timeout 落实为任务运行时限（None→60 分钟默认，0→不限）。
+            // `timeoutSecs` becomes the task run limit: None means the 60-minute
+            // default, 0 means no limit.
             let timeout_secs =
                 resolve_job_timeout(req.payload.get("timeoutSecs").and_then(|v| v.as_u64()));
             let job_id = start_background_job(&workspace_id, &command, args, timeout_secs).await?;
@@ -341,8 +341,8 @@ pub(super) async fn dispatch_operation(
             Ok(serde_json::json!({"status": res}))
         }
         "read_command_output" => {
-            // PLAN-0381 T2.2（m2-contract.md §2）：stream 选择 + workspace 归属
-            // 校验 + 结构化分页直出（offset/nextOffset/sizeBytes/truncated/…）。
+            // Stream selection plus workspace ownership check, returned as structured
+            // paging fields (offset/nextOffset/sizeBytes/truncated/...).
             let artifact_id = req
                 .payload
                 .get("artifact_id")
@@ -377,7 +377,7 @@ pub(super) async fn dispatch_operation(
                 workspace_id,
             )
         }
-        // PLAN-0344 T1.2：CP 续看端点的结构化分页读（字节游标 + UTF-8 边界）。
+        // Structured paging read for CP's continue endpoint (byte cursor + UTF-8 boundary).
         "read_job_output" => {
             let job_id = req
                 .payload
@@ -403,11 +403,12 @@ pub(super) async fn dispatch_operation(
         }
         "cleanup_jobs" => {
             let cleaned = cleanup_expired_jobs()?;
-            // PLAN-0317 T3.3：同一通道顺带落实运行时限（宿主每 5 分钟驱动一次）。
+            // The same cleanup channel also enforces run limits; the host drives it
+            // every 5 minutes.
             let timed_out = enforce_job_timeouts()?;
             Ok(serde_json::json!({"cleaned": cleaned, "timedOut": timed_out}))
         }
-        // PLAN-0344 T1.3（决策 #3）：暂停/恢复时的 job 计时记账。
+        // Pause/resume bookkeeping for job run-time accounting.
         "mark_jobs_paused" => {
             let marked =
                 mark_jobs_paused_at(Path::new(JOB_DIR), chrono::Utc::now(), process_group_alive)?;

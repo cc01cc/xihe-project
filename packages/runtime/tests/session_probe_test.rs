@@ -1,7 +1,5 @@
-//! PLAN-0347 M0 探针 v2（一次性，M0 后并入 T1.3 测试或删除）。
-//! 目的：在 native Windows 宿主上实测长驻 `exec attach` 会话语义。
-//! 运行：cargo test --test session_probe_test -- --ignored --nocapture
-//! 证据：plans/PLAN-0347-XH-backend-seam-bridge/evidence/session-probe.md
+//! Probe for long-lived `exec attach` session semantics on a native Windows host.
+//! Run: cargo test --test session_probe_test -- --ignored --nocapture
 
 use std::collections::VecDeque;
 use std::pin::Pin;
@@ -389,7 +387,8 @@ async fn session_probe() {
             "PROBE: pid-namespace inspect_pid={inspect_pid} container_ps_pids={echo_pids:?} matches={pid_in_container_ns}"
         );
 
-        // 5) kill 机制（决策 #16 修订）：先验证 inspect pid（宿主命名空间）不可用，再验证容器内 ps 精确匹配 kill
+        // 5) Kill mechanism: first verify inspect pid (host namespace) is unusable,
+        // then verify an exact in-container ps match kills it.
         exec_detached(
             &docker,
             &name,

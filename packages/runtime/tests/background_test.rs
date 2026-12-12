@@ -1,6 +1,5 @@
-//! PLAN-235: background jobs are now container-local state files (/tmp/xihe-jobs/<jobId>/)
-//! The old in-memory pseudo map (register_background_process) has been removed.
-//! This test verifies the new file convention: job dir lifecycle, bounded output, and TTL.
+//! Background jobs are container-local state files (/tmp/xihe-jobs/<jobId>/).
+//! This test verifies the file convention: job dir lifecycle, bounded output, and TTL.
 
 use tempfile::TempDir;
 

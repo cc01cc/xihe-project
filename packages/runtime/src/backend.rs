@@ -70,7 +70,8 @@ impl Capability {
     }
 }
 
-/// Docker 后端 v1 能力表（决策 #10：仅 `session` 做真实探针，其余按实现事实声明）。
+/// Docker backend v1 capability table: only `session` is really probed; the rest
+/// are declared from implementation facts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Capabilities {
     pub ensure: Capability,
@@ -159,7 +160,8 @@ pub trait SandboxBackend: Send + Sync {
     ) -> BoxFuture<'a, Result<Value>>;
 }
 
-/// Docker 实现：唯一后端（决策 #2）；内部复用既有 ensure / execute / destroy 路径。
+/// Docker implementation: the only backend; internally reuses the existing
+/// ensure / execute / destroy paths.
 pub struct DockerBackend {
     ensurer: Arc<WorkspaceEnsurer>,
     manager: Arc<Mutex<WorkspaceManager>>,

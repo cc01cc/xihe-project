@@ -618,9 +618,9 @@ mod tests {
     }
 
     /// The probe gate and the launch resolver must agree on the same env.
-    /// Regression: a bare `wxc-exec.exe` used to look available to the probe (OS/PATH)
-    /// while `resolve_from` rejected it (literal `is_file`), so pinning the probe result
-    /// made job start 501 with `MXC_EXECUTABLE_MISSING`.
+    /// A bare `wxc-exec.exe` must look unavailable to both the probe (OS/PATH
+    /// lookup) and `resolve_from` (literal `is_file`), so pinning the probe result
+    /// cannot make job start 501 with `MXC_EXECUTABLE_MISSING`.
     #[test]
     fn probe_gate_agrees_with_launch_resolver() {
         let bare = |key: &str| match key {

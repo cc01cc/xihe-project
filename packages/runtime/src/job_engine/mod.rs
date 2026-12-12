@@ -4,7 +4,7 @@
 //! Object (kill-on-close), output is captured into bounded files under the
 //! Runtime state dir, and timeout / cancel / cleanup report explicit results.
 //!
-//! Contract: `spec/workspace/sandbox-backend.md` (process containment, W1–W6b)
+//! Contract: `spec/workspace/sandbox-backend.md` (process containment)
 //! and `spec/workspace/execution-job.md` (job lifecycle). The engine returns the
 //! shared engine types from [`types`] directly and never invents synonyms.
 //!

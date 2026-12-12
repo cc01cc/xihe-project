@@ -255,8 +255,9 @@ fn background_request_tolerates_historical_truncate_limit_argument() {
     assert_eq!(parsed.timeout, Some(5));
 }
 
-/// 反向（卡面要求的「不传」那一半）：收窄之后**唯一**合法形态是只传 `command`——`args`
-/// 缺省为空 vec、`timeout` 缺省为 `None`。与上一条合起来覆盖「传 / 不传」两种行为。
+/// The reverse half (the "omit" case): after narrowing, the only legal wire form
+/// sends `command` alone — `args` defaults to an empty vec and `timeout` to `None`.
+/// Together with the previous test this covers both the "send" and "omit" shapes.
 #[test]
 fn background_request_accepts_the_minimal_wire_form() {
     let parsed: StartBackgroundProcessRequest =

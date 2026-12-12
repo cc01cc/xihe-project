@@ -1,10 +1,10 @@
-//! PLAN-0400 real MXC file-worker boundary matrix.
+//! Real MXC file-worker boundary matrix.
 //!
 //! Run explicitly on a Windows host with the verified MXC binary:
 //!
 //! ```text
 //! $env:XIHE_JOB_MXC='1'
-//! $env:XIHE_MXC_EXEC='C:\\Users\\zeoneo\\AppData\\Local\\Temp\\kilo\\mxc\\x64\\wxc-exec.exe'
+//! $env:XIHE_MXC_EXEC='C:\\path\\to\\wxc-exec.exe'
 //! $env:XIHE_MXC_EXECUTABLE=$env:XIHE_MXC_EXEC
 //! cargo test --test file_worker_mxc -- --ignored --nocapture
 //! ```
@@ -124,9 +124,9 @@ fn mxc_file_worker_real_boundary_matrix() {
         "set XIHE_JOB_MXC=1"
     );
 
-    // PLAN-0612: no machine-specific drive path. The ignored MXC matrix takes an explicit
-    // isolated root (must stay on the same volume as the workspace) and falls back to the
-    // OS temp dir so a fresh clone can run it without editing the file.
+    // No machine-specific drive path: the ignored MXC matrix takes an explicit
+    // isolated root (must stay on the same volume as the workspace) and falls back to
+    // the OS temp dir so a fresh clone can run it without editing the file.
     let isolated_root = std::env::var_os("XIHE_MXC_ISOLATED_ROOT")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);

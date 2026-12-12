@@ -71,7 +71,7 @@ pub fn is_browser_tool(name: &str) -> bool {
 }
 
 /// Stable error rendering: `CODE: message`. The code is the first token, so callers
-/// (UI card, audit, tests) can match on it without parsing prose.
+/// (UI, audit, tests) can match on it without parsing prose.
 #[derive(Debug)]
 pub struct BrowserError {
     pub code: &'static str,

@@ -90,21 +90,22 @@ fn initialize_negotiation_cannot_name_the_stateless_generation() {
 }
 
 // ---------------------------------------------------------------------------
-// task-1088 / D-1948：rmcp 3.11「默认拒绝未声明能力」的反证（真链路，零协议 mock）
-//
-// 拓扑（Lead 裁定 2026-11-25，禁止给测试加 rmcp 的 `client` feature）：
-//   * `env!("CARGO_BIN_EXE_xihe-runtime")` — 真产品二进制、真进程。用 `env!` 而不是
-//     硬编码 target 目录：D-1947 那个坑本轮实测复现了一次（硬编码到
-//     `packages/runtime/target/debug/` 起的是 11-03 的旧产物，rmcp 3.7.0 ⇒
-//     `prompts/list` 返回 200 空列表；本包真实 target 是 `one/.tmp/cargo-target/main`）。
-//   * axum 假 CP — 只出 targeted ExecutionSpec，`storageMode=direct_attach` +
-//     `executionMode=windows-host`，走 hydrate.rs:616-634 那条不碰 Docker 的物化分支。
-//   * reqwest — 在真 streamable-HTTP 端点上发**原始 JSON-RPC 2.0**。
-//
-// 所有断言对象都是 wire 上的 JSON-RPC envelope，不是内部函数返回值。
+// Proof that rmcp 3.11 rejects undeclared capabilities by default (real path,
+// zero protocol mocks).
+// Topology (tests must not enable rmcp's `client` feature):
+//   * `env!("CARGO_BIN_EXE_xihe-runtime")` — the real product binary, a real process.
+//     `env!` is used instead of a hard-coded target dir: a hard-coded
+//     `packages/runtime/target/debug/` starts a stale artifact whose older rmcp
+//     returns an empty 200 list for `prompts/list`; the real target lives outside
+//     the package directory.
+//   * axum fake CP — serves only a targeted ExecutionSpec with
+//     `storageMode=direct_attach` + `executionMode=windows-host`, taking the
+//     materialization branch that never touches Docker.
+//   * reqwest — sends raw JSON-RPC 2.0 to the real streamable-HTTP endpoint.
+// Every assertion is on the JSON-RPC envelope on the wire, not on internal returns.
 // ---------------------------------------------------------------------------
 
-/// #1446「reject unadvertised capability methods by default」落在 rmcp 3.11.0。
+/// rmcp 3.11.0 rejects unadvertised capability methods by default.
 const GATE_MIN_RMCP_VERSION: (u32, u32, u32) = (3, 11, 0);
 /// JSON-RPC 的 -32601 Method not found（`rmcp::model::ErrorCode::METHOD_NOT_FOUND`）。
 const METHOD_NOT_FOUND: i64 = -32601;
@@ -535,7 +536,7 @@ async fn undeclared_capabilities_are_rejected_while_declared_tools_stay_usable()
     let harness = CapabilityGateHarness::start().await;
     let (session, result) = harness.wait_until_ready().await;
 
-    // 要求 4（D-1947 口径）：实装版本自证在 wire 上，而不是只看命令 exit。
+    // The installed version must prove itself on the wire, not just via command exit.
     let advertised = result["serverInfo"]["version"].as_str().unwrap_or_default();
     let parsed = dotted_triple(advertised).unwrap_or((0, 0, 0));
     assert!(
@@ -578,7 +579,7 @@ async fn undeclared_capabilities_are_rejected_while_declared_tools_stay_usable()
         .await;
     assert_tools_call_usable(&call, harness.probe_file_on_host().as_str());
 
-    // 反证一：四个未声明方法（D-1948 清点的就是这四个调用面）全部 -32601。
+    // Negative proof: all four undeclared methods return -32601.
     let negatives: [(u64, &str, Value); 4] = [
         (4, "prompts/list", json!({})),
         (5, "resources/list", json!({})),

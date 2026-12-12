@@ -1,6 +1,6 @@
-//! PLAN-0393 真实进程集成验收（Windows 宿主，无需 Docker）。
+//! Real-process acceptance for the Windows host (no Docker required).
 //!
-//! 覆盖 `spec/test-design.md` §2：
+//! Covers four boundaries:
 //!   1. 父子/孙进程树：cancel 后按 PID 逐个确认退出（不只查父进程）；
 //!   2. 话痨命令输出被截断，不撑爆内存；
 //!   3. Runtime 进程被杀（模拟崩溃）：job 句柄随进程关闭，子进程无残留；
@@ -31,7 +31,7 @@ fn temp_root(label: &str) -> PathBuf {
 }
 
 fn host_plan(root: &Path, program: &str, args: &[&str], timeout_ms: u64) -> LaunchPlan {
-    // task-204: windows-host plans must carry a policy artifact.
+    // windows-host plans must carry a policy artifact.
     let policy_artifact = xihe_runtime::job_policy::write_artifact(
         &xihe_runtime::job_policy::HostJobPolicy {
             read_write_roots: vec![root.to_path_buf()],
@@ -799,8 +799,8 @@ fn runtime_crash_leaves_no_residue() {
     }
 }
 
-/// PLAN-0379 T3.5: a mode switch terminates every execution the previous mode
-/// left behind, while jobs of other Workspaces keep running.
+/// A mode switch terminates every execution the previous mode left behind, while
+/// jobs of other Workspaces keep running.
 #[test]
 fn mode_switch_terminates_previous_workspace_executions() {
     let root = temp_root("mode-switch");

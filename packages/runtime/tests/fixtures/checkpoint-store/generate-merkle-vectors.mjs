@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Regenerate merkle-vectors.json for PLAN-0653 checkpoint store v1.
-//
+// Regenerate merkle-vectors.json for the checkpoint store v1 format.
+
 // Usage (Node 24+; no dependencies):
 //   node tests/fixtures/checkpoint-store/generate-merkle-vectors.mjs
-//
-// Formula is the frozen one from src/checkpoint_store/FORMAT.md §4:
+
+// Formula (see src/checkpoint_store/FORMAT.md):
 //   leaf     = SHA-256(0x00 || path || 0x00 || mode || 0x00 || decimal(size) || 0x00 || blob_hash_hex)
 //   internal = SHA-256(0x01 || left32 || right32)
 //   odd node promoted; empty root = 64 zero chars.

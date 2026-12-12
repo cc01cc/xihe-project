@@ -321,9 +321,9 @@ async fn unlisted_origin_is_rejected_before_any_browser_launch() {
     server.abort();
 }
 
-/// task-1008 regression: the page must survive **across handles**, because CP opens a new
-/// MCP protocol session per tool call. Two handles for the same `(workspace, session)` key
-/// behave like one page; a different session (or a different workspace) must not see it.
+/// A page must survive **across handles** because CP opens a new MCP protocol session
+/// per tool call. Two handles for the same `(workspace, session)` key behave like one
+/// page; a different session (or a different workspace) must not see it.
 #[tokio::test]
 async fn registry_shares_one_page_per_session_and_isolates_others() {
     let _serial = BROWSER_TEST_LOCK.lock().await;
@@ -354,7 +354,7 @@ async fn registry_shares_one_page_per_session_and_isolates_others() {
         .expect("navigate through handle A");
     assert_eq!(nav.title, "task-993 browser probe");
 
-    // The old failure: this handle never navigated, yet must see the same page.
+    // A handle that never navigated must still see the same page.
     let snap = second
         .snapshot()
         .await
@@ -421,7 +421,7 @@ fn registry_returns_the_same_slot_for_the_same_key_only() {
     assert_eq!(registry.len(), 2);
 }
 
-/// task-1008 lifecycle: an evicted (capacity or idle-TTL) entry drops its page; the next
+/// Lifecycle: an evicted (capacity or idle-TTL) entry drops its page; the next
 /// navigate for that key launches a fresh browser and works again. Handles are used
 /// per-call (like `XiheRuntime`, which dies with each MCP protocol session).
 #[tokio::test]

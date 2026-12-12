@@ -31,8 +31,8 @@
 
     #[test]
     fn concurrent_read_during_rewrite_and_cleanup_never_yields_partial_page() {
-        // PLAN-0381 T3.5 / m3-contract §3：读侧只见「完整旧页 / 完整新页 /
-        // 显式 unavailable」三态，竞态不产生静默半页（V19）。
+        // The read side sees only three states: complete old page, complete new page,
+        // or explicit unavailable. A race never yields a silent half page.
         use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::{Arc, Mutex, mpsc};
 
@@ -96,7 +96,8 @@
         }
         let removed = cleanup_expired_jobs_with(&root, 900, |_pid| false).unwrap();
 
-        // review P2-4：先停读线程再断言——任一断言失败都不遗留自旋线程。
+        // Stop the reader thread before asserting so a failed assertion cannot
+        // leave a spinning thread behind.
         stop.store(true, Ordering::Relaxed);
         reader.join().unwrap();
 
@@ -179,7 +180,7 @@
         assert!(!job.exists());
     }
 
-    // ── T2.2（决策 #13）：中止信号必须闩锁，且无进程组时安全 ────────────────
+    // ── Abort signal: must latch, and stay safe with no process group ────────
 
     #[test]
     fn oneshot_abort_signal_is_latched_and_safe_without_pgid() {
@@ -192,7 +193,7 @@
         assert!(abort_requested());
     }
 
-    // ── T3.3（决策 #3）：后台任务运行时限 ────────────────────────────────
+    // ── Background-job run limit ─────────────────────────────────────────────
 
     #[test]
     fn job_timeout_defaults_to_sixty_minutes_and_zero_opts_out() {
@@ -271,7 +272,7 @@
         );
     }
 
-    // ── T1.3（PLAN-0344 决策 #3）：paused 期间不计入运行时限 ──────────────
+    // ── Paused time does not count toward the run limit ──────────────────────
 
     #[test]
     fn paused_seconds_are_subtracted_from_runtime_budget() {

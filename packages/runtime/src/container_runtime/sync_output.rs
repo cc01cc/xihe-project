@@ -1,6 +1,4 @@
 //! Synchronous command output: wire preview and retained bundles.
-//!
-//! task-1269: moved verbatim out of `container_runtime.rs` (pure split, no behaviour change).
 
 use super::*;
 use crate::jobs::{cleanup_expired_jobs_with, read_job_output_json_at};
@@ -13,22 +11,25 @@ pub(super) struct ExecResult {
     pub(super) success: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) artifact_id: Option<String>,
-    /// PLAN-0381 T2.1：该 stream 的 wire 预览是否被截断（缺省 false 不序列化，
-    /// 旧读者按缺省读）。`stdout_truncated||stderr_truncated` ≡ 超过预览阈值
-    /// ≡ retained bundle 同一触发条件（m2-contract.md §1）。
+    /// Whether this stream's wire preview was truncated. The flag is omitted when
+    /// false, so an absent field reads as false. `stdout_truncated || stderr_truncated`
+    /// is true exactly when a stream passed the preview threshold, which is also the
+    /// condition that writes a retained bundle.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) stdout_truncated: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) stderr_truncated: bool,
 }
 
-/// PLAN-0381 T2.1（m2-contract.md §1）：wire 预览 + retained bundle 落盘。
+/// Wire preview plus retained-bundle write.
 ///
-/// 两 stream 均未超预览阈值 → 原文直出、无 bundle；任一超限 → 两 stream 的
-/// 完整捕获字节写入既有 TTL 载体（`JOB_DIR/<uuid>`，无 `command` 文件的
-/// 判别物），超限 stream 按 `truncate_limit` 字节 UTF-8 安全截断进 wire，
-/// 并回传 `*_truncated` 标志。bundle 写失败（预算满/IO）→ `artifact_id=None`
-/// 但标志仍为 true——调用方必须能看到「被截断且无引用」的显式状态。
+/// When neither stream exceeds the preview threshold the text is returned as is
+/// with no bundle. If either stream exceeds it, both streams' full captured bytes
+/// go to the existing TTL carrier (`JOB_DIR/<uuid>`, distinguished by having no
+/// `command` file), the over-limit stream is truncated to `truncate_limit` bytes on
+/// a UTF-8 boundary for the wire, and `*_truncated` is set. A failed bundle write
+/// (budget full / IO) leaves `artifact_id=None` while the flags stay true, so the
+/// caller still sees the explicit "truncated with no reference" state.
 pub(super) fn retain_sync_output(
     job_root: &Path,
     workspace_id: &str,
@@ -64,13 +65,14 @@ pub(super) fn retain_sync_output(
     )
 }
 
-/// 既有 100 目录上限的具名化：后台 job 与同步 bundle **各自独立**计数到
-/// 100（同一注册数值，两个计数器，m2-contract.md §4）。
-/// PLAN-0381 T2.1：把同步命令的完整（有捕获上限）输出写进既有 job 载体。
+/// Named form of the existing 100-directory cap: background jobs and sync bundles
+/// each count independently up to 100 (same registered value, two counters).
+/// Writes a sync command's full (capture-capped) output into the existing job carrier.
 ///
-/// 先跑一次 TTL 回收腾槽；无 `command` 文件的目录即 bundle（§1.3 判别物），
-/// 与后台 job 预算互不挤占。任何写失败清理半成品并返回 None——不得把
-/// 不完整 bundle 当作可读引用。
+/// Expired entries are reclaimed first to free a slot. A directory without a
+/// `command` file is a bundle, so the two budgets never compete. Any failed write
+/// removes the partial bundle and returns None: an incomplete bundle must never
+/// become a readable reference.
 pub(super) fn write_sync_artifact(
     job_root: &Path,
     workspace_id: &str,
@@ -112,7 +114,7 @@ pub(super) fn write_sync_artifact(
     Some(artifact_id)
 }
 
-/// PLAN-0381 T2.2（m2-contract.md §2）：带 workspace 归属校验的分页读。
+/// Paged read with workspace-ownership validation.
 ///
 /// 目录存在 → `workspace_id` 文件必须等于调用方 workspace（缺失/不等 =
 /// fail-closed 拒绝）；目录不存在 → 交给 `read_job_output_json_at` 返回

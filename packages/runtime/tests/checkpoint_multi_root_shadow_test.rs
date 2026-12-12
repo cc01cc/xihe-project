@@ -1,5 +1,5 @@
-//! PLAN-0639 M1: per-root shadow repo (D-1) — two roots each get an independent shadow
-//! repo and slice chain; the legacy single-root path is byte-for-byte unchanged.
+//! Per-root shadow repo: two roots each get an independent shadow repo and slice
+//! chain; the single-root path is byte-for-byte unchanged.
 
 use std::path::Path;
 use std::process::Command;
@@ -15,7 +15,7 @@ fn primary_root_shadow_path_is_unchanged() {
     let tmp = tempfile::tempdir().expect("temp host root");
     let shadow = make_shadow(tmp.path());
 
-    // Primary root: root_id == workspace_id → legacy path shape.
+    // Primary root: root_id == workspace_id → single-root path shape.
     let primary = shadow
         .shadow_git_dir("ws-alpha")
         .expect("primary root shadow path");

@@ -1,10 +1,9 @@
-//! PLAN-0639 M7 (VM11/VM13) — per-root capture routing against real host git.
+//! Per-root capture routing against real host git.
 //!
-//! VM11: `capture_for_root` routes to one explicitly declared root's own shadow
-//! repo and work tree; there is no workspaceId primary-root fallback.
-//! VM13: a declared root nested inside the captured root is excluded from that
-//! root's slice (it is captured by its own chain), so the parent never flattens or
-//! overwrites the child.
+//! `capture_for_root` routes to one explicitly declared root's own shadow repo and
+//! work tree; there is no workspaceId primary-root fallback. A declared root nested
+//! inside the captured root is excluded from that root's slice (it is captured by
+//! its own chain), so the parent never flattens or overwrites the child.
 //!
 //! Change sets are only reported against a previous slice (the first capture of a
 //! chain has no predecessor), so every assertion below compares a second capture.
@@ -99,7 +98,7 @@ fn shadow_refs(shadow_dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The explicitly declared working root keeps its stable rootId and legacy shadow name.
+/// The explicitly declared working root keeps its stable rootId and shadow name.
 #[tokio::test]
 async fn explicit_workspace_root_capture_uses_the_legacy_shadow() {
     let fixture = Fixture::new().await;
@@ -129,9 +128,8 @@ async fn explicit_workspace_root_capture_uses_the_legacy_shadow() {
     assert_eq!(shadow_refs(&legacy_shadow).len(), 1);
 }
 
-/// VM11 (the actual gap): before M7 a second declared root was a silent no-op —
-/// `capture` only ever looked at the workspace path. Now the same run captures the
-/// secondary root into its own shadow repo with its own slice chain.
+/// A second declared root is captured into its own shadow repo with its own slice
+/// chain by the same run; capture never silently falls back to the workspace path.
 #[tokio::test]
 async fn secondary_root_capture_uses_its_own_shadow_and_chain() {
     let fixture = Fixture::new().await;

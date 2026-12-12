@@ -1,6 +1,7 @@
-//! task-1726: opt-in real MXC SDK probe.
+//! Opt-in real MXC SDK probe.
 //!
-//! `cargo test --locked --features mxc-sdk-isolation-session --test mxc_sdk_probe -- --ignored --nocapture --test-threads=1`
+//! Run with `--locked`, the `mxc-sdk-isolation-session` feature, the `mxc_sdk_probe`
+//! test target, and `--ignored --nocapture --test-threads=1`.
 //!
 //! The test is ignored by default because creating a Windows IsolationSession
 //! requires an interactive login session and host support. It never silently
@@ -334,9 +335,9 @@ fn read_until_marker(terminal: &xihe_runtime::mxc_sdk::MxcTerminal, marker: &[u8
     false
 }
 
-/// task-1746: real ProcessContainer path-axis probe, independent of
-/// `wxc-exec.exe`. A read-only parent plus a writable child must let the
-/// child write its own subtree and deny the parent write with `EPERM`.
+/// Real ProcessContainer path-axis probe, independent of `wxc-exec.exe`. A read-only
+/// parent plus a writable child must let the child write its own subtree and deny the
+/// parent write with `EPERM`.
 #[cfg(windows)]
 #[test]
 #[ignore = "requires host MXC ProcessContainer support"]

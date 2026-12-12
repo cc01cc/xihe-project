@@ -476,7 +476,7 @@ pub(crate) async fn mcp_session_stop_handler(
     Ok(AxumJson(serde_json::json!({"status": "ok"})))
 }
 
-/// 惰性补齐 spec：缓存未命中时单次拉取 CP 配置（≤30s 轮询窗口内首次调用不再失败）。
+/// 惰性补齐 spec：缓存未命中时单次拉取 CP 配置（≤30s 轮询窗口内的首次调用也成功）。
 pub(crate) async fn stdio_spec_for(
     app: &Arc<AppState>,
     ws_id: &str,

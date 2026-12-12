@@ -175,7 +175,7 @@ fn sanitize_git_log_field(value: &str) -> String {
         .collect()
 }
 
-/// Validate a workspace id against the storage-ref contract (W2 API surface).
+/// Validate a workspace id against the storage-ref contract.
 pub fn validate_workspace_id(workspace_id: &str) -> Result<()> {
     if storage::is_valid_storage_ref(workspace_id) {
         Ok(())
@@ -190,7 +190,7 @@ pub fn validate_workspace_id(workspace_id: &str) -> Result<()> {
     }
 }
 
-/// Validate a run id as a safe single ref/file component (W2 API surface).
+/// Validate a run id as a safe single ref/file component.
 ///
 /// The reserved C0 capture id `"c0"` (workspace materialization baseline) is a
 /// plain 2-character id and passes this validation unchanged.

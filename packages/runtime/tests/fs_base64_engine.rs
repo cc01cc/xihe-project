@@ -1,5 +1,4 @@
-//! Tests moved out of `src/fs.rs` by task-1112 (file-size ratchet).
-//! Assertions are unchanged; only the mount point moved from `mod tests` to `tests/`.
+//! Integration tests for the base64 engine and directory watching.
 
 use base64::Engine;
 use xihe_runtime::{BASE64_STANDARD_ENGINE, fs::watch_directory};

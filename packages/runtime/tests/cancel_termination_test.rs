@@ -1,8 +1,8 @@
-//! PLAN-0317 T2.2b / T3.3 真实容器证据：
-//!   1. oneshot 中止帧 → 进程组被杀 + `CANCELLED` 回帧；
-//!   2. 后台任务到点（运行时限）→ 进程组被杀 + `timeout` 终态。
+//! Real-container evidence:
+//!   1. oneshot abort frame → process group killed + `CANCELLED` reply frame;
+//!   2. background job reaches its run limit → process group killed + `timeout` terminal state.
 //!
-//! 与 m1b/m1c 同层：需要 Docker（`mise run test:runtime` 环境）。
+//! Same layer as the other Docker-backed tests: needs Docker (`mise run test:runtime` env).
 
 use std::time::Duration;
 
@@ -135,7 +135,7 @@ async fn run_oneshot(docker: &Docker, container: &str, op: serde_json::Value) ->
     String::from_utf8_lossy(&buf).to_string()
 }
 
-/// PLAN-0326 T3.1：正常 list_directory 必须在 attached Bollard 流上返回一帧。
+/// A normal list_directory must return one frame on the attached Bollard stream.
 #[tokio::test]
 async fn oneshot_list_directory_returns_success_frame() {
     let (_mgr, _dir, _ws_id, container) = materialize_coding_workspace().await;
@@ -157,7 +157,8 @@ async fn oneshot_list_directory_returns_success_frame() {
     );
 }
 
-/// T2.2b：宿主中止帧 → 容器两阶段终止进程组并回 `CANCELLED`。
+/// Host abort frame → the container terminates the process group in two phases
+/// and replies `CANCELLED`.
 #[tokio::test]
 async fn oneshot_abort_frame_kills_process_group_and_reports_cancelled() {
     let (mut mgr, _dir, ws_id, container) = materialize_coding_workspace().await;
@@ -205,7 +206,7 @@ async fn oneshot_abort_frame_kills_process_group_and_reports_cancelled() {
         "payload": {
             // exec_shell_command 直接用 `sh -c <command>`，marker 写在注释里仅用于可读性；
             // 唯一性由 sleep 的秒数承担（pgrep 按整串匹配）。
-            // PLAN-0381 T2.1：workspaceId 必填（retained bundle 归属记录，m2-contract §1）。
+            // workspaceId is required: it is the retained bundle's ownership record.
             "workspaceId": "ws-cancel-test",
             "command": format!("sleep 987654 # {marker}"),
             "args": [],
@@ -272,7 +273,8 @@ async fn oneshot_abort_frame_kills_process_group_and_reports_cancelled() {
     mgr.delete_workspace(&ws_id).await.expect("cleanup sandbox");
 }
 
-/// T3.3：后台任务到点 → 由清理通道落实运行时限：进程组被杀 + `timeout` 终态。
+/// A background job reaching its limit → the cleanup channel enforces it: process
+/// group killed + `timeout` terminal state.
 #[tokio::test]
 async fn background_job_timeout_kills_group_and_records_terminal_state() {
     let (mut mgr, _dir, ws_id, container) = materialize_coding_workspace().await;

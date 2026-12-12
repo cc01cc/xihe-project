@@ -1,5 +1,5 @@
 //! stdio MCP 会话承载：windows-host / windows-mxc 都走宿主长驻子进程。
-//! Docker MCP 冻结，不提供 host fallback，也不保留容器执行分支。
+//! Docker MCP 不受支持：没有 host fallback，也没有容器执行分支。
 //!
 //! 规范：`spec/session/mcp-session.md`。
 //! 要点：`(workspace, serverId)` 一条会话；非 TTY；换行分隔 JSON-RPC；v1 FIFO 单飞；
@@ -28,11 +28,11 @@ pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
 pub const CONFIG_POLL_INTERVAL: Duration = Duration::from_secs(30);
 /// 会话层读超时兜底；调用方（CP/Agent）工具等待值优先。
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
-/// 同一故障周期最多重启次数（决策 #8）。
+/// 同一故障周期最多重启次数。
 pub const RESTART_BUDGET: u32 = 3;
-/// 退避阶梯（决策 #8）。
+/// 退避阶梯。
 pub const BACKOFF_SECS: [u64; 3] = [1, 5, 15];
-/// 预算耗尽后的冷却窗口（决策 #8）。
+/// 预算耗尽后的冷却窗口。
 pub const FAILURE_COOLDOWN: Duration = Duration::from_secs(300);
 
 mod fetch;
@@ -127,7 +127,7 @@ async fn wait_done(handle: &SessionHandle) {
     }
 }
 
-/// 宿主侧会话管理器：`(workspace, serverId)` 一条会话，多调用者共享（决策 #20）。
+/// 宿主侧会话管理器：`(workspace, serverId)` 一条会话，多调用者共享。
 pub struct McpSessionManager {
     sessions: RwLock<HashMap<(String, String), SessionHandle>>,
     /// CP 期望配置（reconcile 写入；调用路径在缓存未命中时惰性补齐）。

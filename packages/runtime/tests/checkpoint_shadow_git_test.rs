@@ -1,9 +1,9 @@
-//! PLAN-0338 (T2.0) — shadow-git slice engine against real host git.
+//! Shadow-git slice engine against real host git.
 //!
-//! Every scenario uses the real host `git` binary and a real temporary workspace
-//! (spec/testing §3 mock boundary). Assertion (a) is the hard gate: if the shadow
-//! snapshot picks up `.git` noise, the failure message dumps the exact shadow refs and
-//! trees and the test stops there.
+//! Every scenario uses the real host `git` binary and a real temporary workspace,
+//! so the process itself is the mock boundary. Assertion (a) is the hard gate: if
+//! the shadow snapshot picks up `.git` noise, the failure message dumps the exact
+//! shadow refs and trees and the test stops there.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -285,7 +285,7 @@ async fn spike_a2_nested_repository_files_are_flattened_into_the_parent_slice() 
         first.changed_files
     );
 
-    // L1 surfaces uncommitted nested edits per file, unlike the legacy gitlink.
+    // The slice surfaces uncommitted nested edits per file, unlike a gitlink.
     fixture.write("sub/nested/README.md", "nested changed but uncommitted\n");
     let second = fixture.capture("run-n2").await;
     assert_eq!(
@@ -573,7 +573,7 @@ async fn spike_f_retention_counts_slices_oldest_first_including_abnormal() {
     assert!(fixture.slices().await.is_empty());
 }
 
-/// Case 14 (spec §3): when more than 4096 untracked files exceed the size cap,
+/// Case 14: when more than 4096 untracked files exceed the size cap,
 /// the dynamic excludes stop at the cap and the remaining oversized files stay
 /// included — the overflow is explicit, never silent.
 #[tokio::test]
@@ -622,7 +622,7 @@ async fn spike_g_symlinked_path_behavior_is_recorded() {
     );
 }
 
-/// V13: a workspace `.gitignore` tightening must not drop already-captured paths —
+/// A workspace `.gitignore` tightening must not drop already-captured paths —
 /// the temp index is seeded from the chain tail, so no automatic `rm --cached`
 /// compensation happens and the shadow tree stays unchanged.
 #[tokio::test]
@@ -650,7 +650,7 @@ async fn spike_k_gitignore_tightening_keeps_captured_paths() {
     assert_eq!(fixture.slices().await.len(), 2);
 }
 
-/// V18: a workspace `.gitignore` negation can re-include a statically excluded path.
+/// A workspace `.gitignore` negation can re-include a statically excluded path.
 /// The system does not veto, audit, or block the user's choice — the static list is
 /// only a default.
 #[tokio::test]

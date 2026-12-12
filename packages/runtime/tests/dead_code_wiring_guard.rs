@@ -1,14 +1,13 @@
-//! task-559 wiring tripwire: `process_guard::execute` (and its host / cwd
-//! helpers) must not gain a caller outside `process_guard.rs`.
+//! Wiring tripwire: `process_guard::execute` (and its host / cwd helpers) must not
+//! gain a caller outside `process_guard.rs`.
 //!
-//! Why: those functions stopped being production code at `a844f5737`
-//! (PLAN-0397 M1), which routed one-shot execution through `job_engine`. The
-//! production cwd check is `job_engine::validate_cwd`, called by
-//! `start_windows` for BOTH execution modes. Re-wiring the old path would
+//! Those functions are not production code: one-shot execution belongs to
+//! `job_engine`. The production cwd check is `job_engine::validate_cwd`, called by
+//! `start_windows` for BOTH execution modes. Re-wiring the guarded path would
 //! bypass that check while looking like reuse of an existing strong check.
 //!
-//! Comments erode over time, a red test does not (same shape as the task-562
-//! tripwire). Mutation check: add a call in another module files => this fails.
+//! A red test holds where comments erode. Mutation check: add a call in another
+//! module file => this fails.
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};

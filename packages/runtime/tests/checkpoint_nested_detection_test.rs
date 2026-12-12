@@ -1,11 +1,11 @@
-//! PLAN-0641 T2.1 — capture discovers nested repositories (D41-24, contract F1).
+//! Capture discovers nested repositories.
 //!
-//! Judge (tasks T2.1): a parent root holding 2 nested repos lists both in the
-//! outcome's `nestedRepos`, depth-ascending (parents before children, independent
-//! of creation order), while the flatten policy stays untouched — 0361 semantics
-//! (contents become ordinary blobs, `opaqueNestedRepos` stays empty) and the
-//! discovery field is internal wire only: absent from the JSON when nothing is
-//! found, and ignored by readers that predate it.
+//! A parent root holding 2 nested repos lists both in the outcome's `nestedRepos`,
+//! depth-ascending (parents before children, independent of creation order), while
+//! the flatten policy stays untouched (contents become ordinary blobs,
+//! `opaqueNestedRepos` stays empty). The discovery field is internal wire only:
+//! absent from the JSON when nothing is found, and ignored by readers that do not
+//! know it.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -154,13 +154,13 @@ async fn capture_reports_nested_repos_depth_ascending_and_still_flattens() {
         "no .git ever enters the shadow store: {tree}"
     );
 
-    // MECHANISM (measured, T2.1): the list reports what THIS staging pass
-    // detected. Under the flatten policy the first capture converted the repos
-    // into ordinary blobs, so a later pass — whose index is seeded from the tail
-    // — sees no new gitlink (160000) entry. The authoritative per-workspace list
-    // for the首屏 screen is therefore the on-demand probe (T2.3, re-stages the
-    // worktree); capture warms the cache whenever detection fires (first run,
-    // newly added repos). Persisting it instead would violate "不落 durable".
+    // MECHANISM (measured): the list reports what THIS staging pass detected.
+    // Under the flatten policy the first capture converts the repos into ordinary
+    // blobs, so a later pass — whose index is seeded from the tail — sees no new
+    // gitlink (160000) entry. The authoritative per-workspace list for the first
+    // screen is therefore the on-demand probe (re-stages the worktree); capture
+    // warms the cache whenever detection fires (first run, newly added repos).
+    // Persisting it instead would make the cache durable state, which it must not be.
     let again = fixture.capture("run-t21-b").await;
     assert!(again.no_change, "second capture has no changes");
     assert!(
@@ -227,7 +227,7 @@ async fn detect_endpoint_lists_undeclared_and_flags_declared_roots() {
     let fixture = Fixture::new().await;
     fixture.make_nested_repo("vendor/lib", "README.md");
     // A bare repo is invisible to gitlink detection — caught by the one-level
-    // readdir heuristic (design §6.1 / D41-7: never a recursive walk).
+    // readdir heuristic (never a recursive walk).
     let bare = fixture.ws().join("mirror.git");
     std::fs::create_dir_all(bare.join("objects")).expect("bare objects");
     std::fs::create_dir_all(bare.join("refs")).expect("bare refs");
@@ -258,7 +258,7 @@ async fn detect_endpoint_lists_undeclared_and_flags_declared_roots() {
         ],
         "depth-ascending discovery with five-kind types: {summary:?}",
     );
-    // Wire shape: F4 renames the Rust keyword to `type`.
+    // Wire shape: the Rust keyword is renamed to `type`.
     let first = serde_json::to_value(&items[0]).expect("serialize item");
     assert_eq!(first["type"], "bare", "F4 wire name: {first}");
     assert!(
@@ -321,9 +321,8 @@ async fn detect_endpoint_lists_undeclared_and_flags_declared_roots() {
 }
 
 /**
- * PLAN-0641 M2 T3.5 (B10 / D41-25, the M2 acceptance gate): a repository nested
- * INSIDE an already declared root must surface too — the probe recurses into each
- * declared root once, and its inner paths stay workspace-relative.
+ * A repository nested INSIDE an already declared root must surface too — the probe
+ * recurses into each declared root once, and its inner paths stay workspace-relative.
  */
 #[tokio::test]
 async fn detect_recurses_into_declared_roots_for_b10() {
@@ -370,7 +369,7 @@ async fn detect_recurses_into_declared_roots_for_b10() {
         summary.contains(&"vendor/lib=nested declared=true".to_string()),
         "{summary:?}"
     );
-    // B10: the repository nested inside the declared root is discovered again.
+    // The repository nested inside the declared root is discovered again.
     assert!(
         summary.contains(&"vendor/lib/inner=nested declared=false".to_string()),
         "nested-inside-declared must surface with a workspace-relative path: {summary:?}"

@@ -83,10 +83,10 @@ fn real_worker_process_echoes_json_request_id() {
     assert_eq!(response["result"]["content"], "hello");
 }
 
-/// task-979 follow-up: an explicit `rootId` must route the write to that
-/// declared root, not to the primary `--workspace` root. This is a real
-/// subprocess assertion on the encoded header field, so dropping the
-/// `rootId` from the frame turns this test red (file lands elsewhere).
+/// An explicit `rootId` must route the write to that declared root, not to the
+/// primary `--workspace` root. This is a real subprocess assertion on the encoded
+/// header field, so dropping `rootId` from the frame turns this test red (file
+/// lands elsewhere).
 #[test]
 fn real_worker_process_routes_binary_write_to_declared_root() {
     let workspace = TempDir::new().expect("workspace");
@@ -105,8 +105,8 @@ fn real_worker_process_routes_binary_write_to_declared_root() {
     );
 }
 
-/// task-979 follow-up: an unknown `rootId` must fail closed instead of
-/// silently writing into the primary root.
+/// An unknown `rootId` must fail closed instead of silently writing into the
+/// primary root.
 #[test]
 fn real_worker_process_rejects_unknown_root_id() {
     let workspace = TempDir::new().expect("workspace");
