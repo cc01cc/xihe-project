@@ -1,15 +1,14 @@
-"""Inbound size governance for ``agentContext.messages`` (PLAN-0670 T2c.1 / T2c.4).
+"""Inbound size governance for ``agentContext.messages``.
 
 Why this module exists
 ----------------------
-CP sends the session history as ``agentContext.messages``; the Python side used to materialise the
-whole list first and only then let ``context/builder._take_newest`` trim it by token budget — i.e. the
-process could be pushed into OOM *before* the diet started. This module is the second line of defence
-(the first one is CP sending a window at all, PLAN-0651; the third one stays the token budget in
-``_take_newest``). The three lines deliberately do different jobs and none of them duplicates another.
+CP sends the session history as ``agentContext.messages``; materialising the whole list first
+risks pushing the process into OOM *before* any trim runs. This cap is the second line
+of defence (the first is CP sending a window at all; the third stays the token budget in
+``_take_newest``). The three lines deliberately do different jobs and none duplicates another.
 
-Where it is wired (BL-289, 2026-11-05)
---------------------------------------
+Where it is wired
+-----------------
 The production call site is ``api/chat.py``, **after** ``prune_history_tool_results`` (prune shrinks
 tool-result bytes first; capping before prune would drop messages by their pre-prune size) and
 **before** ``native_history(...)`` / ``LangGraphRunner.stream``. The `Truncation` returned there is
@@ -20,7 +19,7 @@ WARN line and the wire object can never drift apart.
 Relationship to ``ASSEMBLY_FUSE_LIMIT`` (``agent_runner/langgraph_runner.py``)
 ------------------------------------------------------------------------------
 That constant (20, renamed from ``HISTORY_TRUNCATION_LIMIT``) is an **assembly fuse**
-(PLAN-0341 T1.2), not a second governance cap: it only bounds the LangGraph message list the runner
+not a second governance cap: it only bounds the LangGraph message list the runner
 assembles and exists so the graph never assembles an unbounded history (and never orphans a tool
 result). It is intentionally *tighter* than the inbound cap, so for the runner's own history it is
 the binding limit; the inbound cap is the governance layer that bounds what the process materialises
@@ -28,7 +27,7 @@ the binding limit; the inbound cap is the governance layer that bounds what the 
 runner). Order: prune → inbound cap → fuse → token budget. Neither constant may be merged into the
 other: they govern different layers.
 
-Contract (frozen with the Lead, PLAN-0670 M2c):
+Contract:
 - defaults: **2000 messages** and **8 MiB** of serialised JSON, both overridable by env;
 - overflow is never silent: a :class:`Truncation` marker is returned *and* logged by the caller, and the
   marker travels back with the run result so CP can see it;
@@ -152,10 +151,10 @@ def apply_inbound_limits(messages: Iterable[Any], *, max_messages: int | None = 
 def truncate_for_run(messages: Iterable[Any]) -> tuple[list[Any], Truncation | None]:
     """Production entry: cap, WARN once, self-check the arithmetic, return the wire-ready marker.
 
-    BL-289: this is the **single** function both the real chat path (``api/chat.py``) and the
+    This is the **single** function both the real chat path (``api/chat.py``) and the
     component builder call, so the WARN line and the ``agentContextTruncation`` payload come from the
-    same :class:`Truncation` object. The previous implementation lived only in ``context/builder.py``,
-    which has no production caller — the caps therefore never ran on a real run.
+    same :class:`Truncation` object. Keeping one call site is what makes those two outputs
+    consistent.
     """
     materialised = list(messages)
     kept, truncation = apply_inbound_limits(materialised)

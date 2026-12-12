@@ -1,18 +1,18 @@
-"""PLAN-0628 M1: the skills listing block — the *budget* half (CP owns the *subset* half).
+"""The skills listing block — the *budget* half (CP owns the *subset* half).
 
-Division of labour (D28-19): CP resolves which skills a run may see and renders one line per skill
+Division of labour: CP resolves which skills a run may see and renders one line per skill
 (``<qualified name> — <description>``, because the wire contract is ``items: list[str]``); the Agent
 only decides how much of that listing fits the prompt.
 
 Budget rules are **not** re-derived here: the numbers live in
-:mod:`xihe_agent.context.injection_budget` (D27-22) and this module calls :func:`charge_assembly`,
-so skills are charged before memory on the *same* run-scoped budget pool PLAN-0627's nested injection
+:mod:`xihe_agent.context.injection_budget` and this module calls :func:`charge_assembly`,
+so skills are charged before memory on the *same* run-scoped budget pool the nested injection
 uses. Adding a second percentage or a second budget pool is the thing this module exists to prevent.
 
-Where the listing sits in the frozen budget (D27-22「三 PLAN 合并预算」)
+Where the listing sits in the frozen budget
 ----------------------------------------------------------------------
 * **This source**: floor ``512`` tokens, cap ``max(512, 1% * window)`` (``2000`` when the window is
-  unknown). The 1% figure is PLAN-0628's frozen wording (「注入池 ≈ 窗口 1%」, D28-16), not re-derived
+  unknown). The 1% figure is frozen wording (「注入池 ≈ 窗口 1%」), not re-derived
   here; the numbers themselves stay in ``injection_budget.py``.
 * **Shared pool**: ``min(15% of the headroom below the 70% compaction trigger, 8% of the window)``,
   never below the sum of the guaranteed floors (skills 512 + memory 2%). Assembly charges skills
@@ -24,7 +24,7 @@ Where the listing sits in the frozen budget (D27-22「三 PLAN 合并预算」)
   discovery, so it is the last source evicted and only ever above its floor. Inside this block the
   **tail** goes first, because CP's order is the priority order (AGENT before USER, workspace before
   instance, then name) — "keep the head" == "keep the highest-priority skills".
-* **Truncation budget (D28-41)**: this module is the final renderer, so *it* pays for
+* **Truncation budget**: this module is the final renderer, so *it* pays for
   ``TRUNCATION_NOTE`` **before** the lines. Charging the sentence afterwards drops it exactly when
   the cap is already full — i.e. exactly when the model needs to be told. The reservation is
   computed against the same room the budget pool will grant (min of the skills cap and the shared pool,
@@ -110,7 +110,7 @@ def render_skill_catalog(
             uses (``nested_injection.log_for_context``), tests may create one directly.
         max_tokens: the component's own ``maxTokens``; it can only *tighten* the budget-pool cap.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.
-        cp_truncated: PLAN-0628 M2a (D28-39): CP reported the listing as cut by its own count bound
+        cp_truncated: CP reported the listing as cut by its own count bound
             (``maxSkills``) *before* it reached us. The budget below may be perfectly happy with what
             it received — which is precisely the danger: the model would read a partial listing as the
             complete set. So a CP-side cut must also produce the in-band sentence, through the same
@@ -155,11 +155,10 @@ def render_skill_catalog(
     #    when it is most needed (the cap is already full because the listing was cut). Reserving it
     #    up front means the model always learns that the list is partial. The reservation is
     #    arithmetic on the budget pool's own limits — not a second budget computation.
-    #
     #    `room` must be the room `charge_assembly` will actually grant, not just the skills cap: a
     #    listing can fit the 1% cap and still be cut by the shared pool (memory already holds its
     #    floor). Computing this from `caps["skills"]` alone let that cut through without the
-    #    sentence — "cut but not told", the exact state D28-41 forbids.
+    #    sentence — "cut but not told", the state the contract forbids.
     note_tokens = count_tokens(TRUNCATION_NOTE + "\n")
     cap_room = injection_log.limits.caps["skills"] - injection_log.by_source["skills"]
     floor_room = max(0, injection_log.limits.floors["skills"] - injection_log.by_source["skills"])
@@ -204,7 +203,7 @@ def render_skill_catalog(
 
     content = HEADER if not kept_lines else HEADER + "\n" + "\n".join(kept_lines)
 
-    # 6) Truncation must be VISIBLE TO THE MODEL, not only in `diagnostics` (D28-31 follow-up).
+    # 6) Truncation must be VISIBLE TO THE MODEL, not only in `diagnostics`.
     #    A structured diagnostic is read by operators; the model only sees this text. Without an
     #    in-band sentence a cut listing reads as "the complete set of skills" and the model will
     #    confidently deny that a skill it cannot see exists — the exact failure this line removes.
@@ -229,12 +228,12 @@ def render_from_component_sources(
 ) -> tuple[str, dict[str, Any]]:
     """Produce the ``${xh.skill_catalog}`` slot value from CP's component sources.
 
-    This is the only place the slot is filled (G-0's single producer seam,
+    This is the only place the slot is filled (the single producer seam,
     ``api/chat.py#xh_context_slots``). Returns ``(content, diagnostics)``; ``content`` is ``""``
     when the run has no listing, which is what keeps the slot from becoming ``MISSING_VARIABLE``.
 
     The budget pool is the run-scoped one (``log_for_context``), so the listing shares its budget with
-    PLAN-0627's nested injection and PLAN-0629's memory instead of getting a second budget.
+    the nested injection and the memory source instead of getting a second budget.
     """
     sources = component_sources if isinstance(component_sources, Mapping) else {}
     matched: list[dict[str, Any]] = []

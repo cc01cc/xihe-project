@@ -1,13 +1,12 @@
-"""task-110: hybrid context compaction — budget trigger + fact fidelity.
+"""Hybrid context compaction — budget trigger + fact fidelity.
 
-Card: internal/A03-xihe/handoff/open-cards-2026-11-19.md section task-110 (scheme
-C, minimal set). Two things live here and nothing else:
+Two things live here and nothing else:
 
 1. **When** tool-result bodies are cleared. contextCompaction is the rollback
    switch: 'off' never compacts, 'budget' waits until the assembled history
    reaches 0.8 x maxInputTokens and only then clears the oldest bodies
-   (pruneWindowChars ordering, unchanged), and 'overflow' keeps today's
-   behaviour (prune every run). The trigger only decides *when* to compact; it
+   (pruneWindowChars ordering, unchanged), and 'overflow' keeps the
+   prune-every-run behaviour. The trigger only decides *when* to compact; it
    never widens the inbound cap (truncate_for_run) nor the CONTEXT_OVERFLOW
    terminal state.
 2. **What must survive** it. The tool-call list, approval request ids and file
@@ -57,7 +56,7 @@ Pruner = Callable[..., Any]
 
 @dataclass(frozen=True)
 class CompactionFacts:
-    """The fact triple a compaction must not move (card: tool calls / approvals / paths)."""
+    """The fact triple a compaction must not move (tool calls / approvals / paths)."""
 
     tool_call_ids: tuple[str, ...] = ()
     approval_ids: tuple[str, ...] = ()
@@ -105,7 +104,7 @@ class CompactionOutcome:
         """Wire shape for the compaction sub-object of 'context.prune'.
 
         The event type stays 'context.prune' on purpose: the CP taxonomy is
-        outside this card's write scope, and an additive sub-object is replay-safe
+        outside this module's write scope, and an additive sub-object is replay-safe
         (applyPrune in the CP ignores unknown keys).
         """
         return {
@@ -123,7 +122,7 @@ class CompactionOutcome:
 
 
 def normalize_mode(mode: str | None) -> str:
-    """Resolve the switch value; an unknown value warns and falls back to today."""
+    """Resolve the switch value; an unknown value warns and falls back to the default mode."""
     value = (mode or "").strip().lower()
     if not value:
         return DEFAULT_COMPACTION_MODE
@@ -203,7 +202,7 @@ def facts_diff(before: CompactionFacts, after: CompactionFacts) -> dict[str, lis
 
 
 def render_fact_stub(message: Any) -> str | None:
-    """One-line stub carrying the facts a masked tool result used to hold.
+    """One-line stub carrying the facts of a masked tool result.
 
     Returns None when the body held no fact — then the mask stays exactly the bare
     placeholder (no shape change for ordinary tool output).
@@ -284,7 +283,7 @@ def apply_compaction(
     try:
         pruner_fn = pruner if pruner is not None else _default_pruner
         result = pruner_fn(base, prune_window_chars=prune_window_chars, fact_stub=render_fact_stub)
-    except Exception as exc:  # R4: the run continues uncompressed; never die inside compaction
+    except Exception as exc:  # The run continues uncompressed; never die inside compaction
         logger.error(
             "[LIFECYCLE] service=agent event=context_compaction_reverted reason=pruner_error error={}",
             f"{type(exc).__name__}: {exc}",

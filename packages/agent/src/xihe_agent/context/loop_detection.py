@@ -1,10 +1,10 @@
-"""PLAN-0493 observation window: semantic-repeat / no-progress detection.
+"""Observation window: semantic-repeat / no-progress detection.
 
 A per-Run, in-process, bounded **observation window** (never authoritative —
 the DiagnosticsLog convention applies verbatim: a restart or an eviction
 only loses detection state, never correctness).
 
-Frozen I/O contract (design §方案 1-6, tasks T1.1-T1.3):
+Frozen I/O contract:
 
 * ``pre_check(tool_name, args) -> LoopVerdict`` — before execution; evaluates
   the *repeat* signal only (warn @2 / refuse @3 / escalate @5 consecutive
@@ -18,17 +18,17 @@ Frozen I/O contract (design §方案 1-6, tasks T1.1-T1.3):
   (warn @2 / escalate @5 consecutive identical results for idempotent tools).
 * ``mark_boundary()`` — approval/interrupt boundary: resets the consecutive
   counters while keeping the window, so an authorized/approved silent retry
-  never counts as a repeat (verify V3, T1.4 assertion 3).
+  never counts as a repeat.
 
 Levels: ``ok`` / ``warn`` (tier-1 hint, Run continues) / ``refuse`` (tier-1,
 this call is rejected, Run continues — I1) / ``escalate`` (tier-2; the wiring
-reports the ``no_progress`` trigger through the PLAN-0492 {stop, interrupt}
-contract in M2 — this module never terminates a Run).
+reports the ``no_progress`` trigger through the {stop, interrupt}
+contract — this module never terminates a Run).
 
 Signature = ``sha256(tool_name + canonical_json(args))`` where canonical JSON
 reuses the approval-gate serialization shape (``ensure_ascii=False,
 sort_keys=True, separators=(",", ":")`` — ``adapters/approval_tool.py``
-PLAN-292) on top of loop-specific normalization:
+on top of loop-specific normalization:
 
 * deep key sort with **keys lowercased** (field-name case is cosmetic);
 * string values are **trimmed but case-preserved** (paths/commands are
@@ -54,8 +54,8 @@ from typing import Any, Literal
 Level = Literal["ok", "warn", "refuse", "escalate"]
 Signal = Literal["none", "repeat", "error", "stale"]
 
-# design §方案 3 配置键表（T2.2 会把 8 值键 + 4 ceiling 接到此处；
-# 默认值 = 用户 2026-10-12 裁定的 2/3/5 与窗口 20）。
+# 配置键表（8 值键 + 4 ceiling）；
+# 默认值 = 2/3/5 与窗口 20。
 DEFAULT_REPEAT_WARN = 2
 DEFAULT_REPEAT_REFUSE = 3
 DEFAULT_REPEAT_ESCALATE = 5
@@ -65,7 +65,7 @@ DEFAULT_STALE_WARN = 2
 DEFAULT_STALE_ESCALATE = 5
 DEFAULT_WINDOW_SIZE = 20
 
-# PLAN-0493 T2.1 wiring contract (AgentContext.metadata keys):
+# Wiring contract (AgentContext.metadata keys):
 #   LOOP_WINDOW_KEY          -> LoopObservationWindow owned by the runner, one
 #                               per Run; the tool adapter reads it for
 #                               pre_check/record_result.
@@ -75,7 +75,7 @@ DEFAULT_WINDOW_SIZE = 20
 LOOP_WINDOW_KEY = "loop_observation_window"
 NO_PROGRESS_SIGNAL_KEY = "loop_no_progress_signal"
 
-# 易变字段剔除清单（design 方案 1；M4 时同步进 SPEC）。
+# 易变字段剔除清单（design 方案 1）。
 # 匹配按 casefold 后的键名；只剔除“每次调用都会变”的标识字段。
 VOLATILE_ARG_FIELDS: frozenset[str] = frozenset(
     {
@@ -89,8 +89,8 @@ VOLATILE_ARG_FIELDS: frozenset[str] = frozenset(
     }
 )
 
-# 内置豁免清单（T0.3 evidence/m0-exclusion-list.md §1；轮询/探活语义）。
-# 合并语义 = 本集合恒并集 + 配置只追加（decision #12）。
+# 内置豁免清单（轮询/探活语义）。
+# 合并语义 = 本集合恒并集 + 配置只追加。
 BUILTIN_EXEMPT_TOOLS: frozenset[str] = frozenset(
     {
         "get_background_process",
@@ -101,8 +101,8 @@ BUILTIN_EXEMPT_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-# 幂等/只读工具集（T0.3 §2；第二类信号的启用范围 = ToolFaceRegistry.READ_TOOLS，
-# readOnlyHint 注解通道当前不存在，见 T0.3 §0）。
+# 幂等/只读工具集（第二类信号的启用范围 = ToolFaceRegistry.READ_TOOLS，
+# readOnlyHint 注解通道当前不存在）。
 IDEMPOTENT_TOOLS: frozenset[str] = frozenset(
     {
         "read_file",
@@ -139,7 +139,7 @@ class LoopVerdict:
     """Outcome of one observation phase.
 
     ``message`` is model-facing tier-1 text (empty for ``ok``/``escalate``;
-    M2 wiring supplies the escalate-facing copy). Counts are observational.
+    wiring supplies the escalate-facing copy). Counts are observational.
     """
 
     level: Level
@@ -207,7 +207,7 @@ def canonicalize_args(args: Any) -> str:
 
 
 def compute_signature(tool_name: str, args: Any) -> str:
-    """``sha256(tool_name + canonical_json(args))`` (T1.1)."""
+    """``sha256(tool_name + canonical_json(args))``."""
     payload = f"{tool_name}{canonicalize_args(args)}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -298,7 +298,7 @@ class LoopObservationWindow:
     # -- phases ------------------------------------------------------------
 
     def pre_check(self, tool_name: str, args: Any) -> LoopVerdict:
-        """Pre-execution repeat judgment (T1.3 tier-1 admission)."""
+        """Pre-execution repeat judgment (tier-1 admission)."""
         if not tool_name:
             return LoopVerdict(level="ok", signal="none")
         signature = compute_signature(tool_name, args)

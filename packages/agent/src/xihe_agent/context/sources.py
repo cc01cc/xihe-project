@@ -1,6 +1,6 @@
 """Refreshable context source abstraction.
 
-In PLAN-035 the actual source observation and change detection runs in CP.
+The actual source observation and change detection runs in CP.
 This module contains lightweight client-side wrappers and the `Refreshable`
 primitive for local use (e.g. tests or future client-side observers).
 """

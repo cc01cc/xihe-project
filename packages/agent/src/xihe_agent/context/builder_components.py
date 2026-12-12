@@ -55,9 +55,9 @@ def _render(  # noqa: C901, PLR0915
     items: tuple[Any, ...] = ()
     source: Any = {"kind": "context_projection"}
     diagnostics: tuple[str, ...] = ()
-    # PLAN-0670 M2c / BL-289: the inbound cap marker (wire shape) of THIS component, or None when the
+    # The inbound cap marker (wire shape) of THIS component, or None when the
     # component did not truncate. `conversation_history` wins when both history components truncate
-    # (same inbound object today; the comment is the upgrade rule for future stages).
+    # (same inbound object in both branches; this comment is the upgrade rule for future stages).
     truncation: dict[str, Any] | None = None
     status = "ready"
     cut = False
@@ -126,9 +126,9 @@ def _render(  # noqa: C901, PLR0915
         else:
             raise ContextBuildError("root AGENTS.md source status is invalid")
     elif kind == "agent_memory":
-        # PLAN-0629 M1-4 (B): CP has already chosen and ordered the entries (pinned -> profile ->
+        # CP has already chosen and ordered the entries (pinned -> profile ->
         # freshest, maxEntries/maxTokens). This side only renders them into the SYSTEM slot and pays for
-        # them out of the run's single injection budget pool (0627 D27-22). There is deliberately no second
+        # them out of the run's single injection budget pool. There is deliberately no second
         # budget here: `charge_assembly` owns the 2% floor / 4% cap and the shared pool.
         cfg = _config(component, ("maxEntries", "maxTokens"))
         source = next(
@@ -167,7 +167,7 @@ def _render(  # noqa: C901, PLR0915
         source = {"kind": "agent_memory", "entries": len(items)}
     elif kind == "conversation_history":
         cfg = _config(component, ("selection", "maxTokens", "includeCompaction"), {"selection": {"recent", "all_within_budget"}})
-        # PLAN-0670 T2c.1 (second line of defence): trim the inbound history BEFORE it is grouped and
+        # Second line of defence: trim the inbound history BEFORE it is grouped and
         # handed to ``_take_newest``. The three lines deliberately differ: CP sends a window (first),
         # this count/byte cap bounds what the process ever materialises (second), and the token budget
         # in ``_take_newest`` stays the third line for what the model can actually read.
@@ -203,7 +203,7 @@ def _render(  # noqa: C901, PLR0915
         )
         groups = []
         artifact_diagnostics: list[str] = []
-        # PLAN-0670 T2c.1: the tool-history branch gets the same inbound caps as the conversation
+        # The tool-history branch gets the same inbound caps as the conversation
         # branch — two branches with different limits would be a new silent difference.
         history, inbound_truncation = _limit_inbound_history(run.agent_context.messages)
         if inbound_truncation is not None and truncation is None:
@@ -347,7 +347,7 @@ def _render(  # noqa: C901, PLR0915
                     roots[rid] = {key: values[key] for key in allowed if key in values}
                 facts = {"workingRootId": root_id or "unknown", "roots": roots}
             else:
-                # Legacy event shape: label the only projection explicitly instead of
+                # Shape without per-root facts: label the only projection explicitly instead of
                 # implying the workspace owns every non-working root as well.
                 values = {
                     "cwd": epoch.env_cwd,
@@ -416,7 +416,7 @@ def _render(  # noqa: C901, PLR0915
 def _injection_log(run: ChatRunContext) -> InjectionLog:
     """Return the run's single injection budget pool, creating it once when the runner did not seed one.
 
-    0627 D27-22: exactly one budget pool per ChatRun, shared by every injection source. The builder must not
+    Exactly one budget pool per ChatRun, shared by every injection source. The builder must not
     keep a private budget — it only asks this budget pool whether memory may be charged.
     """
     injection_log = getattr(run, "injection_log", None)

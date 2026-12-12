@@ -1,7 +1,7 @@
-"""PLAN-0342 M1: L0 diagnostic extraction, dedup record and budget helpers.
+"""L0 diagnostic extraction, dedup record and budget helpers.
 
 The Agent is the single place where raw command output turns into structured
-diagnostics (decision #13: language knowledge never moves into the Runtime).
+diagnostics (language knowledge never moves into the Runtime).
 This module stays pure:
 
 - :func:`extract_command_result` tolerantly reads the Runtime ``CommandResult``
@@ -29,7 +29,7 @@ Severity = Literal["error", "warning", "note"]
 DiagnosticKind = Literal["compile", "test", "lint", "runtime"]
 Confidence = Literal["high", "low"]
 
-# Plan-level budget package (PLAN-0342 decision #6).
+# Plan-level budget package.
 TOP_N = 20
 MESSAGE_LIMIT = 1000
 OUTPUT_LIMIT = 48_000
@@ -37,7 +37,7 @@ OUTPUT_LIMIT = 48_000
 # Bounded record growth (round-15 P2-4): oldest session evicted beyond the cap.
 _MAX_SESSIONS = 512
 
-# L0 shape (T0.4 freeze): anchored ``path:line[:col]: message``. The path
+# L0 shape: anchored ``path:line[:col]: message``. The path
 # segment excludes ``:`` and whitespace so timestamps / URLs / prefixed log
 # lines cannot masquerade as a location.
 _L0_PATTERN = re.compile(r"^(?P<path>[^:\s]+):(?P<line>[1-9]\d{0,8})(?::(?P<col>[1-9]\d{0,8}))?:\s?(?P<message>.*)$")
@@ -51,7 +51,7 @@ _KIND_PATTERNS: tuple[tuple[DiagnosticKind, re.Pattern[str]], ...] = (
 
 _SEVERITY_ORDER: dict[str, int] = {"error": 0, "warning": 1, "note": 2}
 
-# Tolerant CommandResult envelopes seen in practice (PLAN-0308 M1 smoke:
+# Tolerant CommandResult envelopes seen in practice:
 # ``{"ok": true, "result": {...}}``; CPEventStore relays may add ``data``).
 _NESTED_RESULT_KEYS = ("result", "data", "tool_result")
 _MAX_NESTING_DEPTH = 4
@@ -118,7 +118,7 @@ def _locate_command_payload(payload: Any, depth: int = 0) -> dict[str, Any] | No
 
 
 def locate_command_payload(payload: Any) -> dict[str, Any] | None:
-    """PLAN-0381 T2.3：公开定位命令载荷（结构化 preview 就地改写用）。"""
+    """公开定位命令载荷（结构化 preview 就地改写用）。"""
     return _locate_command_payload(payload)
 
 
@@ -155,7 +155,7 @@ def extract_command_result(content: str) -> tuple[str, str, int] | None:
 
 
 def _is_path_like(path: str) -> bool:
-    """T0.4 freeze: contains ``/`` (after ``\\`` normalization) or ``name.ext``."""
+    """Contains ``/`` (after ``\\`` normalization) or ``name.ext``."""
     if not path:
         return False
     if "/" in path:
@@ -227,7 +227,7 @@ def extract_diagnostics(
 ) -> list[Diagnostic]:
     """L0 extraction for a failed command; ``[]`` (L2) when nothing matches.
 
-    Only non-zero exits trigger parsing (PLAN-0342 spec §2); the callers keep
+    Only non-zero exits trigger parsing; the callers keep
     the original output untouched either way.
     """
     if exit_code == 0:

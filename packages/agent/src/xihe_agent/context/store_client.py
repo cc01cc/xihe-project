@@ -17,7 +17,7 @@ class CPContextServiceClient:
     def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip("/")
         self._run_lease: str | None = None
-        # Internal CP only: never read env proxies (PLAN-0539) — `trust_env`
+        # Internal CP only: never read env proxies — `trust_env`
         # parses NO_PROXY entries and a malformed one aborts construction.
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
 
@@ -43,11 +43,11 @@ class CPContextServiceClient:
     ) -> dict[str, Any]:
         """Fetch the projected `AgentContext` snapshot for a session.
 
-        PLAN-0410 T2.3: the branch selector rides as `runId` (CP derives the
+        The branch selector rides as `runId` (CP derives the
         durable branch) and/or the CP-given `branchId`; CP validates both and
         fails closed (404/409) instead of degrading to the full Session.
 
-        PLAN-0416 T2.4: `afterSequence` is a cursor/cache hint. CP always
+        `afterSequence` is a cursor/cache hint. CP always
         replays the full visible branch state, so a resumed read is
         recover-equivalent to a live one — it is never a read filter.
         """
@@ -73,7 +73,7 @@ class CPContextServiceClient:
         root_id: str | None = None,
         run_id: str | None = None,
     ) -> dict[str, Any]:
-        """PLAN-0627 M1 (D27-06): resolve the ancestor AGENTS.md chain for a path.
+        """Resolve the ancestor AGENTS.md chain for a path.
 
         CP owns the walk (workspace-root upper bound, root file excluded because
         the eager L1 source already carries it, per-file read policy), so the
@@ -105,7 +105,7 @@ class CPEventStoreClient(EventStore):
     def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip("/")
         self._run_lease: str | None = None
-        # Internal CP only: never read env proxies (PLAN-0539).
+        # Internal CP only: never read env proxies.
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
 
     def with_run_lease(self, run_lease: str) -> "CPEventStoreClient":

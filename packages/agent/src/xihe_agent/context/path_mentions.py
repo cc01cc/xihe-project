@@ -1,4 +1,4 @@
-"""PLAN-0635 M2 (D35-01/D35-03): inline ``@文件`` content under the PLAN-0627 budget.
+"""Inline ``@文件`` content under the run's injection budget.
 
 Frozen constraints (do **not** "simplify" these away):
 
@@ -6,15 +6,15 @@ Frozen constraints (do **not** "simplify" these away):
   workspace-relative path as the key. This is not a shortcut, it is the *only* legal path:
   ``InjectionLog.try_charge`` raises ``ValueError`` for any source outside ``SOURCES``
   (``skills`` / ``memory`` / ``nested``) and the caps/floors live in ``plan_limits``, so adding
-  a fourth source would mean editing the budget itself (forbidden by PLAN-0635).
-  Sharing the source **and the key space** has a second, deliberate effect: PLAN-0627's nested
+  a fourth source would mean editing the budget itself.
+  Sharing the source **and the key space** has a second, deliberate effect: the nested
   ``AGENTS.md`` injection and a ``@docs/AGENTS.md`` mention deduplicate each other, because
   ``charge_nested_for_touch`` reads ``injection_log.charged_keys("nested")`` too — the same file is
   never injected twice in one run.
-* **CP does not estimate tokens**; counting happens here (same split as 0627 nested / 0629
-  memory): CP only reports ``truncated``.
+* **CP does not estimate tokens**; counting happens here (same split as the nested and
+  memory sources): CP only reports ``truncated``.
 * **``<= INLINE_TOKEN_LIMIT`` is inlined, larger mentions render path-only** so the model reads
-  the file itself with ``read_file`` instead of silently receiving a truncated body (D35-01).
+  the file itself with ``read_file`` instead of silently receiving a truncated body.
 
 Rendering reuses ``nested_injection.render_nested_blocks`` (one untrusted envelope per file,
 escaping + provenance) — file content is repo content, so the same envelope applies.
@@ -29,7 +29,7 @@ from typing import Any
 from .injection_budget import InjectionLog, conservative_token_count
 from .nested_injection import log_for_context, neutralize_reserved_tags, render_nested_blocks
 
-#: D35-01: bodies at or below this many tokens are inlined; larger ones become path-only.
+#: Bodies at or below this many tokens are inlined; larger ones become path-only.
 INLINE_TOKEN_LIMIT = 2000
 
 #: Told to the model when CP cut the body at its own 64 KiB read bound. Without this the model
@@ -180,7 +180,7 @@ def render_for_context(
     * ``denied``     — charge rejected because the run budget is exhausted;
     * ``truncated``  — CP cut the body; the model was told so in-band.
 
-    The budget pool is the *same* run-scoped instance PLAN-0627 uses, so nested ``AGENTS.md`` and a
+    The budget pool is the *same* run-scoped instance, so nested ``AGENTS.md`` and a
     ``@docs/AGENTS.md`` mention cannot both inject the same file.
     """
     diagnostics: dict[str, Any] = {
@@ -206,7 +206,7 @@ def render_for_context(
 def append_to_user_input(content: str, block: str) -> str:
     """Append the rendered block to the template ``user_input`` slot.
 
-    PLAN-0635 M2: the block goes into ``user_input`` and **not** into ``messages`` — in template
+    The block goes into ``user_input`` and **not** into ``messages`` — in template
     mode only ``user_input`` reaches the provider body, so appending to ``messages`` would both
     miss the model and double-count context tokens.
     """

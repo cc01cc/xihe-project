@@ -1,6 +1,6 @@
-"""Pure sizing helpers extracted from context/builder.py (task-1335).
+"""Pure sizing helpers for context assembly.
 
-Moved verbatim; builder re-exports them so existing imports keep resolving.
+builder re-exports them so existing imports keep resolving.
 """
 
 from __future__ import annotations
@@ -39,10 +39,10 @@ def _tokens(messages: list[TextMessage], counter: Any) -> int:
 def _limit_inbound_history(messages: Any) -> tuple[list[Any], Any]:
     """Component-layer entry for the inbound caps (delegates to the one production helper).
 
-    BL-289: the WARN and the ``Truncation`` object are produced by
+    The WARN and the ``Truncation`` object are produced by
     ``inbound_limits.truncate_for_run`` — the same call the real chat path uses — so a component
-    build and a real run can never report different numbers. This builder has no production caller
-    today; the **real truncation point is ``api/chat.py``** (``context.messages``), so do not read a
+    build and a real run can never report different numbers. This builder has no production caller:
+    the **real truncation point is ``api/chat.py``** (``context.messages``), so do not read a
     component's ``truncation`` as evidence that a real run was capped. The function is kept because
     the component contract still needs to be tested.
     """

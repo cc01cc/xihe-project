@@ -1,24 +1,24 @@
-"""PLAN-0629 M1-5: fill the ``${xh.agent_memory}`` slot from CP's per-run memory snapshot.
+"""Fill the ``${xh.agent_memory}`` slot from CP's per-run memory snapshot.
 
-This module is the memory twin of :mod:`xihe_agent.context.skill_catalog` (PLAN-0628 M2a). Both
+This module is the memory twin of :mod:`xihe_agent.context.skill_catalog`. Both
 follow the same shape on purpose, because two different seams for two sibling slots is how the
 third one gets invented:
 
 * **CP owns selection.** ``AgentMemoryInjectionService`` has already filtered to exactly one
   **agent subject** (``principal_id``). The workspace is **not** a data key: it arrives only as the
-  request's **authorization context** and never partitions the memory set (V107). CP has dropped
+  request's **authorization context** and never partitions the memory set. CP has dropped
   ``candidate``/soft-deleted rows and ordered the rest (pinned -> profile -> freshest). Nothing here
   re-filters or re-orders: a second ordering rule would drift from the one the operator sees in the
   UI.
 * **The Agent owns the budget.** Entries are charged against the run's single injection budget pool
   (``context/injection_budget.py``: 2% floor / 4% cap, shared pool, eviction order
   ``nested -> memory -> skills``), never against a private budget.
-* **The renderer is the one in this file.** ``context/builder.py``'s legacy ``agent_memory``
-  component branch (kept unwired per PLAN-0629 M1-4 B) imports ``render_memory_block`` from here,
-  so the SYSTEM-slot path and the template-slot path cannot disagree about the text.
+* **The renderer is the one in this file.** The unwired ``agent_memory`` component
+  branch in ``context/builder.py`` imports ``render_memory_block`` from here, so the
+  SYSTEM-slot path and the template-slot path cannot disagree about the text.
 
 The slot goes into the template's variable map, never into ``messages``: in template mode only the
-slots reach the provider body (same finding as PLAN-0635 M2 and PLAN-0628 M1).
+slots reach the provider body.
 """
 
 from __future__ import annotations
@@ -101,17 +101,17 @@ def _entry_key(entry: Mapping[str, Any]) -> str:
     """Stable budget-pool key of one memory entry: the content hash, not its position.
 
     CP dedupes writes per ``(principal, content_sha256)`` (``AgentMemoryRepository``), so the full
-    content is unique within one subject's memory. Since task-1931 the wire carries a bounded
+    content is unique within one subject's memory. The wire carries a bounded
     *summary* (``contentTruncated`` / ``contentLength``), and two long rows can share their first
     512 characters, so hashing the truncated text alone would merge two distinct rows into one
     charge key. When CP says the text was cut, the stored row identity (``memoryId`` plus the
-    original code-point length) joins the hash. Rows without that marker keep the historical
-    content-hash key byte for byte.
+    original code-point length) joins the hash. Rows without that marker keep the
+    content-hash key.
 
     A positional key (``agent_memory:{index}``) drifts whenever CP's ordering changes between
     renders — same text, new key, charged twice. ``try_charge`` is not idempotent
     (``InjectionLog`` doc), so the key must be stable *and* already-booked keys must be skipped
-    by the caller (the 805dc9fd skills twin does both; this module now does too).
+    by the caller (the skills twin does both; this module does too).
     """
     content = entry.get("content")
     text = content.strip() if isinstance(content, str) else ""
@@ -171,7 +171,7 @@ def render_agent_memory(
     here is how the two sides start disagreeing about what "fits".
 
     Args:
-        entries: CP's ordered entries (``pinned``/``content``/``tokens``; task-1931 adds the
+        entries: CP's ordered entries (``pinned``/``content``/``tokens``, plus the
             ``contentTruncated``/``contentLength`` disclosure on summarized rows).
         injection_log: the run-scoped budget pool; production passes the same instance skills and nested
             injection charge against.
@@ -183,7 +183,7 @@ def render_agent_memory(
             band instead of rendering an empty block.
     """
     diagnostics: list[str] = []
-    # 2026-11-04（PLAN-0629 收尾，镜像 805dc9fd skills 计费模式）：同一个 run 内二次渲染
+    # 同一个 run 内二次渲染
     # （retry / 中断后重放）不得重复扣池。预算池只在 run 内存在（``injection_budget`` 明确
     # never persisted），跨进程重放不属于本修复范围。幂等两条：
     #   1) 每条的预算池键是内容哈希（``_entry_key``），与 CP 的顺序无关；
@@ -221,8 +221,8 @@ def render_agent_memory(
         for index, entry in enumerate(entries)
     ]
 
-    # Reserve the truncation sentence BEFORE the entries are charged (D28-41: whoever renders the
-    # final text reserves the budget for it). Charging it afterwards would drop it exactly when the
+    # Reserve the truncation sentence BEFORE the entries are charged (whoever renders the
+    # text reserves the budget for it). Charging it afterwards would drop it exactly when the
     # cap is already full — i.e. exactly when it is needed. An already-booked note is not charged
     # again; it stays payable for the text below.
     note_tokens = count_tokens(MEMORY_TRUNCATION_NOTE + "\n")
@@ -315,7 +315,7 @@ def render_from_component_sources(
 ) -> tuple[str, dict[str, Any]]:
     """Produce the ``${xh.agent_memory}`` slot value from CP's component sources.
 
-    This is the only place the slot is filled (G-0's single producer seam,
+    This is the only place the slot is filled (the single producer seam,
     ``api/chat.py#xh_context_slots``). Returns ``(content, diagnostics)``; ``content`` is ``""``
     when the run's template has no enabled ``agent_memory`` component, which is what keeps the slot
     from becoming ``MISSING_VARIABLE`` without pretending memory was loaded.

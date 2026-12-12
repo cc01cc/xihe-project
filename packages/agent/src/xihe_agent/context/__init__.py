@@ -1,6 +1,6 @@
 """Context providers for the agent module.
 
-This module adapts PLAN-035's Event Sourcing context management into the
+This module adapts Event Sourcing context management into the
 agent runtime. The provider talks to the CP Context Service via HTTP.
 """
 

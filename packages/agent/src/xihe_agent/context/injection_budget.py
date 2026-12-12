@@ -1,16 +1,16 @@
-"""PLAN-0627 D27-21/D27-22: the single run-scoped injection budget pool.
+"""The single run-scoped injection budget pool.
 
-Three plans inject non-conversation text that shares one context window:
+Three sources inject non-conversation text that shares one context window:
 
-* PLAN-0628 skills listing  — eager, assembly time (name + description).
-* PLAN-0629 agent memory    — eager, assembly time (system slot).
-* PLAN-0627 nested AGENTS.md — JIT, appended to a tool result tail.
+* Skills listing — eager, assembly time (name + description).
+* Agent memory — eager, assembly time (system slot).
+* Nested AGENTS.md — JIT, appended to a tool result tail.
 
-D27-22 freezes **one** module for all three: every source asks the budget pool
+**One** module serves all three: every source asks the budget pool
 "may I charge N tokens for source S?" and the budget pool answers with the frozen
 allocation and eviction rule. Consumers must not keep a second private budget.
 
-Allocation (denominator = context window, D27-21; window = ``usage.windowTokens``
+Allocation (denominator = context window, taken from ``usage.windowTokens``
 which resolves ``model-config.maxInputTokens`` before any model metadata table)::
 
     headroom = max(0, 0.70 * window - baseline)   # baseline = assembled payload
@@ -18,9 +18,9 @@ which resolves ``model-config.maxInputTokens`` before any model metadata table):
                (4_000 tokens when the window is unknown, and never below the
                 guaranteed assembly floors so ``used <= total`` always holds)
 
-    skills : floor  512 tok,  cap 1%  * window          (0628 frozen wording)
-    memory : floor 2%   * window, cap 4% * window       (0629)
-    nested : floor 0,      cap min(4% * window, 4_000 tok)  (0627, + 16 KiB chars)
+    skills : floor  512 tok,  cap 1%  * window
+    memory : floor 2%   * window, cap 4% * window
+    nested : floor 0,      cap min(4% * window, 4_000 tok)  (+ 16 KiB chars)
 
 Eviction order is frozen as ``nested -> memory(above floor) -> skills(above
 floor)``: nested is the only source whose absence loses no capability, so it is
@@ -32,7 +32,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-# --- D27-21 frozen numbers (code constants; M1 adds no config keys) ----------
+# --- Frozen numbers (code constants; no config keys) ------------------------
 WINDOW_SOFT_PCT = 0.70  # == ContextService.SOFT_THRESHOLD_PCT (compaction trigger)
 POOL_OF_HEADROOM = 0.15
 POOL_CAP_OF_WINDOW = 0.08
@@ -57,7 +57,7 @@ NESTED_CHARS_PER_CALL = 8 * 1024
 NESTED_CHARS_PER_RUN = 16 * 1024
 
 SOURCES = ("skills", "memory", "nested")
-#: Frozen degradation order (D27-22). The budget pool only ever denies in this order.
+#: Frozen degradation order. The budget pool only ever denies in this order.
 EVICTION_ORDER = ("nested", "memory", "skills")
 
 TRUNCATION_MARKER = "\n…[truncated]"
@@ -90,7 +90,7 @@ class InjectionLimits:
 
 
 def plan_limits(window_tokens: int, baseline_tokens: int = 0) -> InjectionLimits:
-    """Apply D27-21: pool of the headroom below the compaction trigger."""
+    """Pool of the headroom below the compaction trigger."""
     window = max(0, int(window_tokens))
     baseline = max(0, int(baseline_tokens))
     headroom = max(0, int(WINDOW_SOFT_PCT * window) - baseline)
@@ -213,7 +213,7 @@ def charge_assembly(
     skills: Iterable[tuple[str, int]] = (),
     memory: Iterable[tuple[str, int, float]] = (),
 ) -> AssemblyCharge:
-    """Charge 0628 skills first, then 0629 memory (D27-22 assembly phase).
+    """Charge skills first, then memory (assembly phase).
 
     ``skills``: ``(key, tokens)`` pairs in the caller's display order.
     ``memory``: ``(key, tokens, salience)``; higher salience is served first.
@@ -269,10 +269,10 @@ class NestedEntry:
 
 @dataclass(frozen=True)
 class NestedInjection:
-    """Admitted ancestor blocks, ordered root -> nearest (D27-02).
+    """Admitted ancestor blocks, ordered root -> nearest.
 
     Formatting is **not** done here: ``context/nested_injection.py`` renders the
-    admitted pairs with the D27-19 B′ ``<untrusted-repo-instructions>`` envelope
+    admitted pairs with the ``<untrusted-repo-instructions>`` envelope
     (escaping + provenance). This module only owns the allocation rule.
     """
 
@@ -302,7 +302,7 @@ def charge_nested_for_touch(
     root_path: str = "AGENTS.md",
     count_tokens: Callable[[str], int] = conservative_token_count,
 ) -> NestedInjection:
-    """Charge the JIT ancestor chain for one touched path (PLAN-0627).
+    """Charge the JIT ancestor chain for one touched path.
 
     * Admission runs **nearest -> root** so a tight budget keeps the closest
       ancestor (frozen #3 "超限保留最近祖先").

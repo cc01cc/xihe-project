@@ -23,7 +23,7 @@ class CrashRecovery:
     async def recover(self, session_id: str, after_sequence: int = 0) -> AgentContext:
         """Rebuild the context from the session's full durable history.
 
-        PLAN-0416 T2.4: recovery is never a suffix replay. ``after_sequence``
+        Recovery is never a suffix replay. ``after_sequence``
         is the caller's cursor (the last sequence it had already seen); the
         rebuild always starts at 0 so a resumed Run sees exactly the projection
         a live read returns — never an empty state built from an empty suffix,
