@@ -35,11 +35,11 @@ public final class AgentPrincipalWireView {
         result.put("defaultModelName", principal.getDefaultModelName());
         result.put("allowedModels", JacksonNodeExit.toDocument(objectMapper, principal.getAllowedModels()));
         result.put("hooks", JacksonNodeExit.toDocument(objectMapper, principal.getHooks()));
-        // PLAN-0629 M1 (Lead ruling 2026-11-02): a create always answers with the memory policy too
+        // A create always answers with the memory policy too
         // (null = off), so the caller learns immediately whether memory is on for the new subject.
         result.put("contextPolicy",
                 JacksonNodeExit.toDocument(objectMapper, principal.getContextPolicy()));
-        // task-974 / R35: the persisted persona of the frozen snapshot (null = unset/cleared).
+        // The persisted persona of the frozen snapshot (null = unset/cleared).
         result.put("systemPrompt", principal.getTemplateSnapshot().path("systemPrompt").isTextual()
                 ? principal.getTemplateSnapshot().path("systemPrompt").asText() : null);
         result.put("presetIds", presetIds);
@@ -61,12 +61,12 @@ public final class AgentPrincipalWireView {
         result.put("allowedModels", JacksonNodeExit.toDocument(objectMapper, view.allowedModels()));
         result.put("disabledAt", view.disabledAt() == null ? null : view.disabledAt().toString());
         result.put("hooks", JacksonNodeExit.toDocument(objectMapper, view.hooks()));
-        // PLAN-0629 M1 (D29-21): the subject's memory policy is part of the principal view.
+        // The subject's memory policy is part of the principal view.
         result.put("contextPolicy", JacksonNodeExit.toDocument(objectMapper, view.contextPolicy()));
-        // task-974 / R35: only the persona key is projected; the rest of the frozen snapshot stays
+        // Only the persona key is projected; the rest of the frozen snapshot stays
         // CP-owned and is deliberately not exposed.
         result.put("systemPrompt", view.systemPrompt());
-        // task-1889: target-side consent is part of the governance read, not a workspace setting.
+        // Target-side consent is part of the governance read, not a workspace setting.
         result.put("acceptsDelegation", view.acceptsDelegation());
         result.put("dataPartition", view.dataPartition());
         result.put("contentVisibilityPolicy", view.contentVisibilityPolicy());
@@ -81,7 +81,7 @@ public final class AgentPrincipalWireView {
         result.put("hooks", JacksonNodeExit.toDocument(objectMapper, stored.hooks()));
         result.put("contextPolicy", JacksonNodeExit.toDocument(objectMapper, stored.contextPolicy()));
         result.put("delegationPolicy", JacksonNodeExit.toDocument(objectMapper, stored.delegationPolicy()));
-        // task-413: the model-intent triple is echoed from the row too, so the edit face can render
+        // The model-intent triple is echoed from the row too, so the edit face can render
         // persisted state (including a merge that kept one half) without a second read.
         result.put("defaultModelProvider", stored.defaultModelProvider());
         result.put("defaultModelName", stored.defaultModelName());

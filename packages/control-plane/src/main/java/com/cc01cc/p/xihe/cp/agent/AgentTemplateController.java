@@ -92,7 +92,7 @@ public class AgentTemplateController {
     }
 
     /**
-     * task-1926: the read-only diff a caller must inspect before confirming a sync. The response
+     * The read-only diff a caller must inspect before confirming a sync. The response
      * carries no write side effect and names every protected field (permissions) explicitly.
      */
     @PreAuthorize("isAuthenticated()")
@@ -115,7 +115,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1926: the explicit confirmation write; the token comes from the preview response. */
+    /** The explicit confirmation write; the token comes from the preview response. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/sync")
     public ResponseEntity<?> sync(@PathVariable String templateId,
@@ -148,7 +148,7 @@ public class AgentTemplateController {
     }
 
     /**
-     * task-1926: version history of one template. Reads only; the previous versions stay visible
+     * Version history of one template. Reads only; the previous versions stay visible
      * after {@code bump-version}, so a caller can compare what changed and when.
      */
     @PreAuthorize("isAuthenticated()")
@@ -168,7 +168,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1926: principals that reference this template (ids + count, no principal content). */
+    /** Principals that reference this template (ids + count, no principal content). */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}/references")
     public ResponseEntity<?> references(@PathVariable String templateId) {
@@ -203,7 +203,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1914: create one template row; the scope is authorised server-side. */
+    /** Creates one template row; the scope is authorised server-side. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody AgentTemplateCreateRequest request) {
@@ -222,7 +222,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1914: field-wise edit; scope and preset stay immutable. */
+    /** Field-wise edit; scope and preset stay immutable. */
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{templateId}")
     public ResponseEntity<?> update(@PathVariable String templateId,
@@ -242,7 +242,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1914: new registered version; the previous active row is archived, not rewritten. */
+    /** New registered version; the previous active row is archived, not rewritten. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/bump-version")
     public ResponseEntity<?> bumpVersion(@PathVariable String templateId) {
@@ -260,7 +260,7 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1914: archive is the terminal template action; no hard delete exists. */
+    /** Archive is the terminal template action; no hard delete exists. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/archive")
     public ResponseEntity<?> archive(@PathVariable String templateId) {

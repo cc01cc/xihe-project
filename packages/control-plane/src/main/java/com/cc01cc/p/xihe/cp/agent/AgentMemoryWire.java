@@ -16,17 +16,17 @@ import java.util.Set;
  * The memory wire shapes and the {@code status} vocabulary for the subject-level endpoints
  * ({@link AgentPrincipalMemoryController}).
  *
- * <p>task-1864 removed the workspace-nested aliases; one definition keeps every remaining read and
- * write face on the same {@code archived}/{@code origin} semantics.</p>
+ * <p>One definition keeps every read and write face on the same {@code archived}/{@code origin}
+ * semantics.</p>
  *
- * <p>No workspace field (V107 / Lead ruling 2026-11-04): memory is subject-scoped, so a wire view that
+ * <p>No workspace field: memory is subject-scoped, so a wire view that
  * carried {@code workspaceId} would claim a partition that no longer exists.</p>
  */
 public final class AgentMemoryWire {
 
     /**
-     * task-1917: the only legal POST keys. `slotKey`/`conflict` are optional; a body without them
-     * keeps the pre-1917 content-only dedupe, so the two faces cannot drift in the migration window.
+     * The only legal POST keys. `slotKey`/`conflict` are optional; a body without them
+     * keeps content-only dedupe, so the two faces cannot drift.
      */
     public static final Set<String> CREATE_KEYS =
             Set.of("content", "pinned", "slotKey", "conflict");
@@ -37,7 +37,7 @@ public final class AgentMemoryWire {
     public record CreateBody(String content, boolean pinned, String slotKey, boolean conflict) {}
 
     /**
-     * task-1917: parse the POST body once for the subject-level route. `conflict` without a slot
+     * Parse the POST body once for the subject-level route. `conflict` without a slot
      * is a 400: a conflict group only exists
      * inside one slot, and silently ignoring the flag would report success for a write that
      * cannot mean what the caller asked.
@@ -82,7 +82,7 @@ public final class AgentMemoryWire {
         view.put("pinned", memory.isPinned());
         view.put("createdAt", memory.getCreatedAt() == null ? null : memory.getCreatedAt().toString());
         view.put("updatedAt", memory.getUpdatedAt() == null ? null : memory.getUpdatedAt().toString());
-        // Lead ruling 2026-11-03: "deleted" is an archive. Both keys are always present so the UI does
+        // "deleted" is an archive. Both keys are always present so the UI does
         // not have to guess from absence; a live row reports archived=false / deletedAt=null.
         view.put("archived", memory.getDeletedAt() != null);
         view.put("deletedAt", memory.getDeletedAt() == null ? null : memory.getDeletedAt().toString());
@@ -91,7 +91,7 @@ public final class AgentMemoryWire {
     }
 
     /**
-     * task-2001 single-resource projection: the body is present only after the disclosure
+     * Single-resource projection: the body is present only after the disclosure
      * decision ran. A masked row keeps its identity/timestamps but carries no body and names the
      * stable reason, so a restricted row cannot look like an empty memory or silently disappear.
      */
@@ -107,7 +107,7 @@ public final class AgentMemoryWire {
     }
 
     /**
-     * UI vocabulary for "where did this memory come from" (Lead ruling 2026-11-03): the stored
+     * UI vocabulary for "where did this memory come from": the stored
      * {@code origin} stays the durable channel list ({@code tool|ui|cli|passive.*}); the wire exposes
      * the two buckets the UI can explain — {@code manual} (a person wrote it: {@code ui}/{@code cli})
      * and {@code run} (an agent run produced it: {@code tool}/{@code passive.*}).

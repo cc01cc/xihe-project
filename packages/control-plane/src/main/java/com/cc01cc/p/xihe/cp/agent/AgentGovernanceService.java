@@ -265,7 +265,7 @@ public class AgentGovernanceService {
     }
 
     /**
-     * task-1913: the delegated-decision record for this Agent, newest first. This is a governance
+     * The delegated-decision record for this Agent, newest first. This is a governance
      * read: every caller who reached {@link #read} already passed the same owner/atom gate, and
      * the record stores audit-level identifiers only (no ask body, no prompt, no tool payload).
      */

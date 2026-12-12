@@ -23,15 +23,15 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0667 M2: agent-principal <b>skill binding</b> API.
+ * Agent-principal <b>skill binding</b> API.
  *
  * <pre>
  * GET    /api/v1/agent-principals/{principalId}/skills
  * POST   /api/v1/agent-principals/{principalId}/skills        body {"skillId": "uuid"}
- * DELETE /api/v1/agent-principals/{principalId}/skills/{bindingId}
+ * [DELETE] /api/v1/agent-principals/{principalId}/skills/{bindingId}
  * </pre>
  *
- * <p>PLAN-0680: the body still carries <b>only</b> {@code skillId}; the binding scope is derived
+ * <p>The body carries <b>only</b> {@code skillId}; the binding scope is derived
  * server-side from the authorization context ({@code workspaceId} present ⇒ workspace row, absent
  * ⇒ instance row). A caller cannot choose or smuggle a scope, so it cannot widen the atom surface.</p>
  */

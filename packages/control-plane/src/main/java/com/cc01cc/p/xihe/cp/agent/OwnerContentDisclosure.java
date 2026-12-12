@@ -12,7 +12,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * D-2007/task-2001: the one answer to "may this viewer receive this row?"
+ * The one answer to "may this viewer receive this row?"
  *
  * <p>Visibility and disclosure are two decisions. A resource row may be visible to an Owner,
  * a member or a subscriber while its body still belongs to another data subject. This service

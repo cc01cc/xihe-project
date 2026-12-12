@@ -26,10 +26,10 @@ import java.util.Map;
 @RestController
 public class AgentPrincipalController {
 
-    // PLAN-0625 Gap J / PLAN-0633 C1: Jackson-2 nodes leave through JacksonNodeExit only — the rule
-    // and its rationale live there (single source), and two mechanical gates enforce it.
-    // task-179: the wire body/response projections live in AgentPrincipalWireBody /
-    // AgentPrincipalWireView, so every operation emits one shared shape.
+    // Jackson-2 nodes leave through JacksonNodeExit only — the rule and its rationale live there
+    // (single source), and two mechanical gates enforce it. The wire body/response projections
+    // live in AgentPrincipalWireBody / AgentPrincipalWireView, so every operation emits one
+    // shared shape.
 
     private static UUID parseUuid(String value) {
         try {
@@ -74,7 +74,7 @@ public class AgentPrincipalController {
     }
 
     /**
-     * task-195: `GET /api/v1/agent-principals/{principalId}` — one organization-member row.
+     * `GET /api/v1/agent-principals/{principalId}` — one organization-member row.
      *
      * <p>The body is the <b>same flat projection the list emits per row</b>
      * ({@link AgentPrincipalWireView#principalView}): there is no second wire shape for a single row,
@@ -100,7 +100,7 @@ public class AgentPrincipalController {
         }
     }
 
-    /** PLAN-0622 M1.2: `POST /api/v1/agent-principals/{id}/disable` → `204` (idempotent). */
+    /** `POST /api/v1/agent-principals/{id}/disable` → `204` (idempotent). */
     @PostMapping("/api/v1/agent-principals/{principalId}/disable")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> disable(@PathVariable String principalId) {
@@ -118,7 +118,7 @@ public class AgentPrincipalController {
     }
 
     /**
-     * task-1855 / D-2002: the symmetric lifecycle door. Enable clears {@code disabled_at} and the
+     * The symmetric lifecycle door. Enable clears {@code disabled_at} and the
      * participant projection only; runs and run tokens that were stopped by disable stay dead and
      * must be minted again by a new run.
      */
@@ -139,7 +139,7 @@ public class AgentPrincipalController {
     }
 
     /**
-     * task-1855: {@code POST /api/v1/agent-principals/{principalId}/owner} → 204.
+     * {@code POST /api/v1/agent-principals/{principalId}/owner} → 204.
      *
      * <p>Only an instance {@code SUPER_ADMIN} may transfer the Agent Owner. The service owns
      * the authority check, the ACTIVE-human target check and the durable audit; this method
@@ -165,7 +165,7 @@ public class AgentPrincipalController {
     }
 
     /**
-     * PLAN-0625 M2 (D25-14, Gap K): the subscription update surface. Ruling: no separate
+     * The subscription update surface. Ruling: no separate
      * {@code /hooks} or {@code /model-config} sub-resource — the principal's own update face accepts
      * the documents, so the existing tier authority (and the {@code GUARD_HOOKS_IMMUTABLE} refusal) is
      * reused verbatim.
@@ -201,7 +201,7 @@ public class AgentPrincipalController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
         try {
-            // PLAN-0625 M2: shape validation lives in the service (single write-side gate);
+            // Shape validation lives in the service (single write-side gate);
             // here we only tree-ify the wire value.
             AgentPrincipalWireBody.CreateBody parsed = AgentPrincipalWireBody.parseCreate(body, objectMapper);
             String actorUserId = TenantContext.getUserId();

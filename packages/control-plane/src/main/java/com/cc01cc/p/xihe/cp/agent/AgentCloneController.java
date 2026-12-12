@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/** task-1914: clone and save-as-template are Agent-adjacent entry points, not template CRUD. */
+/** Clone and save-as-template are Agent-adjacent entry points, not template CRUD. */
 @RestController
 public class AgentCloneController {
 

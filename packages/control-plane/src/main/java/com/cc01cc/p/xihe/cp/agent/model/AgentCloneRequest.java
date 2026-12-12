@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1914: {@code mode=runtime} copies the live principal, {@code mode=template} only derives a
+ * {@code mode=runtime} copies the live principal, {@code mode=template} only derives a
  * new template from it. Both modes take a name and optional role bindings; neither copies memory,
  * calendar, notebook, token, run, session, audit or credential rows.
  */

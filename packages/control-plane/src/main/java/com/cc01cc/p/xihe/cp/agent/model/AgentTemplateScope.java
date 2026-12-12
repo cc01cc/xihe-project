@@ -6,8 +6,8 @@ import org.springframework.http.HttpStatus;
 import java.util.UUID;
 
 /**
- * task-1914: the four scopes a template row can live in. The name is the config layer name so the
- * migration and the read path use one vocabulary; no fifth "effective" scope exists.
+ * The four scopes a template row can live in. The name is the config layer name so every
+ * layer uses one vocabulary; no fifth "effective" scope exists.
  */
 public record AgentTemplateScope(String name, UUID id) {
 

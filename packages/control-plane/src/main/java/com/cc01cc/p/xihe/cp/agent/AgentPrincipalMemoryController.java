@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The <b>subject-level</b> agent memory API (user ruling 2026-11-04, V107): memory follows the agent
+ * The <b>subject-level</b> agent memory API: memory follows the agent
  * principal, not the workspace, so the canonical paths hang off {@code /agent-principals/{principalId}}
  * and the workspace travels as a <b>query parameter</b> that only authorizes the call.
  *
@@ -36,7 +36,7 @@ import java.util.UUID;
  * ({@code MEMORY_WRITE}) is evaluated <b>in a workspace</b> by {@link RequesterAuthority} — that is the
  * existing, tested authorization surface, and moving it would touch the role-binding lane. So the
  * parameter means "evaluate my grants in this workspace", never "which memory set" — the same agent in
- * two workspaces reads the very same rows, which is the whole point of the ruling.</p>
+ * two workspaces reads the very same rows, which is the point of subject scoping.</p>
  *
  * <p>Consequences enforced here:</p>
  * <ul>
@@ -44,13 +44,13 @@ import java.util.UUID;
  *       nothing about which principals exist (no existence oracle), and a caller with it still gets the
  *       same 404 as before for a principal that is not bound to the authorizing workspace.</li>
  *   <li>Channel and provenance are injected, never taken from the body: {@code origin=ui} and
- *       {@code sourceRef=<actor>} are the UI channel's frozen values (D29-19), which is also what makes
+ *       {@code sourceRef=<actor>} are the UI channel's frozen values, which is also what makes
  *       {@code pinned} legal (only {@code ui}/{@code cli} may pin).</li>
  *   <li>The response view has no workspace field ({@link AgentMemoryWire}): a row is not "owned" by the
  *       workspace that authorized the request.</li>
  * </ul>
  *
- * <p>task-1864 removed the old workspace-nested forwarders; this is the only agent-memory face.</p>
+ * <p>This is the only agent-memory face.</p>
  */
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}/memories")
@@ -150,7 +150,7 @@ public class AgentPrincipalMemoryController {
     }
 
     /**
-     * task-2001: the single-memory body read. The path names the Agent whose partition authored
+     * The single-memory body read. The path names the Agent whose partition authored
      * the row; the data subject is loaded from the persisted row, never from the request. The
      * body is returned only after {@link OwnerContentDisclosure} evaluates the four-tier policy.
      */
@@ -177,9 +177,9 @@ public class AgentPrincipalMemoryController {
     }
 
     /**
-     * Archive one assertion ("归档", Lead ruling 2026-11-03 — <b>not</b> a hard delete).
+     * Archive one assertion ("归档" — <b>not</b> a hard delete).
      *
-     * <p>V99 already models this as a soft delete ({@code deleted_at}), which is why no new status value
+     * <p>The row models this as a soft delete ({@code deleted_at}), so no new status value
      * is invented: the row keeps its identity, its audit trail and its dedupe history, while injection
      * and the default listing stop returning it and the dedupe key is freed. Reading it back is an
      * explicit opt-in ({@code GET …?status=retired|all}), so "归档" stays recoverable and
@@ -204,12 +204,11 @@ public class AgentPrincipalMemoryController {
     }
 
     /**
-     * task-2008 draft: export the authenticated user's own memories ({@code user} + {@code agent_user}).
+     * Exports the authenticated user's own memories ({@code user} + {@code agent_user}).
      *
      * <p>The path carries a principal id only because this controller is the existing memory face.
      * That id is <b>not</b> the target: export is user-scoped, so a caller cannot ask for someone
-     * else's data by naming their principal. The endpoint stays a draft until task-2009 freezes the
-     * wire and generated client.</p>
+     * else's data by naming their principal. The wire and generated client are not frozen yet.</p>
      *
      * <p>No request body is accepted. A body that tries to name {@code userId}/{@code subjectUserId}
      * is rejected rather than silently ignored, which makes the "target only from the authenticated
@@ -232,7 +231,7 @@ public class AgentPrincipalMemoryController {
     }
 
     /**
-     * task-2008 draft: delete one memory owned by the authenticated user.
+     * Delete one memory owned by the authenticated user.
      *
      * <p>Unlike the archive endpoint above, this route is <b>user</b>-owned: it is reachable for a
      * {@code user}/{@code agent_user} row only, not for an Agent-private row. The principal path
@@ -256,7 +255,7 @@ public class AgentPrincipalMemoryController {
      * face has always used (404 for a principal outside the authorizing workspace).
      */
     private void requireMemoryWrite(UUID workspace, UUID principal) {
-        // BL-345: MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator.
+        // MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator.
         memoryWriteAuthorizer.require(workspace, principal);
     }
 

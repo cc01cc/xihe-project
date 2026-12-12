@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1914: the wire view of one template row. It intentionally exposes identifiers and
+ * The wire view of one template row. It intentionally exposes identifiers and
  * configuration fields only — no memory, calendar, token, run or session state can be expressed
  * here, so "a template carries configuration only" is true on the read face as well.
  */

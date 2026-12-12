@@ -25,17 +25,17 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0667 M1: agent-principal <b>preset binding</b> API.
+ * Agent-principal <b>preset binding</b> API.
  *
  * <pre>
  * GET    /api/v1/agent-principals/{principalId}/presets
  * POST   /api/v1/agent-principals/{principalId}/presets
- * DELETE /api/v1/agent-principals/{principalId}/presets/{bindingId}
+ * [DELETE] /api/v1/agent-principals/{principalId}/presets/{bindingId}
  * </pre>
  *
- * <p>Deliberately a separate controller: the user binding surface ({@code BindingController},
- * PLAN-0610) keeps its user-only contract and its full-replacement semantics, so an agent binding can
- * never be written through a user path (design D1(b)). The two-tier gate lives in
+ * <p>Deliberately a separate controller: the user binding surface ({@code BindingController})
+ * keeps its user-only contract and its full-replacement semantics, so an agent binding can never
+ * be written through a user path. The two-tier gate lives in
  * {@link AgentPrincipalBindingAuthority} because the skill surface uses exactly the same rule.</p>
  *
  * <p>{@code atoms} in the response are <b>localized short labels</b> (never machine names): the
@@ -122,7 +122,7 @@ public class AgentPrincipalPresetBindingController {
     }
 
     /**
-     * PLAN-0667 addendum (Lead ruling 2026-11-05, real-stack gap 2): the scope is server-derived —
+     * The scope is server-derived —
      * a {@code workspaceId} authorization context means workspace scope, no context means the
      * instance scope (which needs {@code MANAGE_AGENT_PRINCIPALS}). Nothing here trusts a
      * client-supplied scope, so this method deliberately has no scope branch to audit.
@@ -143,7 +143,7 @@ public class AgentPrincipalPresetBindingController {
         result.put("scopeType", view.scopeType());
         result.put("scopeId", view.scopeId());
         result.put("scopeName", view.scopeName());
-        // Lead ruling 2026-11-05: the public `isSystem` flag now means "seed binding" (default
+        // The public `isSystem` flag means "seed binding" (default
         // grant, immutable), NOT "the role is a system role". A user-created binding of a system
         // role is deletable and therefore reports false (the UI enables the unbind button).
         result.put("isSystem", view.isSeed());

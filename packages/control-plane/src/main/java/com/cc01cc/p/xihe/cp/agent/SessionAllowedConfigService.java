@@ -25,7 +25,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * DEV-017 §5 / task-1522: the sub-agent's frozen configuration boundary.
+ * The sub-agent's frozen configuration boundary.
  *
  * <p>At spawn the child gets one {@code session_allowed_config} row per key, inside the same
  * transaction that creates the child Session. The row holds the narrowed constraint:
@@ -39,7 +39,7 @@ import java.util.UUID;
  * spawn rather than leaving a silently incomplete boundary.</p>
  *
  * <p>Only the configuration boundary lives here. Permissions are not copied into this table
- * (DEV-017 §5.3); the child keeps the existing fail-closed binding gate and its own per-run
+ * the child keeps the existing fail-closed binding gate and its own per-run
  * permission snapshot.</p>
  */
 @Service
@@ -138,7 +138,7 @@ public class SessionAllowedConfigService {
 
     /**
      * Validates one configuration change against the child's frozen rows. A child that carries no
-     * rows at all fails closed: "no rows" is not "no restriction", it is a missing V211 boundary
+     * rows at all fails closed: "no rows" is not "no restriction", it is a missing boundary row
      * and must never fall back to the declaration-only path. A child outside its boundary is
      * refused with the key, the source layer and the stored {@code constraint_json}, so the
      * refusal is attributable rather than a bare 400.

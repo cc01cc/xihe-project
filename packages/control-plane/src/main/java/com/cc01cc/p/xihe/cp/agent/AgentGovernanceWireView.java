@@ -37,7 +37,7 @@ public final class AgentGovernanceWireView {
     }
 
     /**
-     * task-1913: the read projection of one delegated decision. The decision record's {@code reason}
+     * The read projection of one delegated decision. The decision record's {@code reason}
      * and {@code basisRefs} are audit-level identifiers; the ask body never enters the record,
      * so nothing here can leak prompt/tool content.
      */

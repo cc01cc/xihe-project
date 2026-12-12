@@ -30,13 +30,13 @@ public final class AgentPrincipalWireBody {
     /**
      * {@code AgentPrincipalUpdateRequest.additionalProperties:false} key set.
      *
-     * <p>task-413 (G1 edit half): the model-intent triple joins the documents here.</p>
+     * <p>The model-intent triple joins the documents here.</p>
      */
     private static final Set<String> DOCUMENT_KEYS = Set.of("hooks", "contextPolicy", "delegationPolicy",
             "defaultModelProvider", "defaultModelName", "allowedModels",
-            // task-974 / R35 (user ruling 2026-11-24): the persona becomes writable after creation.
+            // The persona becomes writable after creation.
             "systemPrompt",
-            // task-1889: target-side consent is a governance boolean, not one of the documents.
+            // Target-side consent is a governance boolean, not one of the documents.
             "acceptsDelegation");
 
     private static final String CREATE_SHAPE_DETAIL = "Body must contain name plus optional templateId, "
@@ -80,7 +80,7 @@ public final class AgentPrincipalWireBody {
             }
         }
         // Shape validation of the documents themselves lives in the service (single write-side gate);
-        // here we only tree-ify the wire value (same split as the pre-task-179 controller).
+        // here only the wire value is tree-ified.
         JsonNode hooks = body.get("hooks") == null ? null : objectMapper.valueToTree(body.get("hooks"));
         return new CreateBody(name, templateId, defaultModelProvider, defaultModelName, allowedModels,
                 hooks, presetIds);
@@ -88,7 +88,7 @@ public final class AgentPrincipalWireBody {
 
     public static AgentPrincipalService.PrincipalSettingsPatch parseDocuments(Map<String, Object> body,
             ObjectMapper objectMapper) {
-        // task-1889: a boolean field must not accept "false" (string) and silently become absent.
+        // A boolean field must not accept "false" (string) and silently become absent.
         boolean invalidDelegationConsent = body != null
                 && body.containsKey("acceptsDelegation") && body.get("acceptsDelegation") != null
                 && !(body.get("acceptsDelegation") instanceof Boolean);
@@ -105,7 +105,7 @@ public final class AgentPrincipalWireBody {
         if (invalidDelegationConsent) {
             throw invalidRequest(DOCUMENT_SHAPE_DETAIL);
         }
-        // task-413: same split as create — the wire edge only tree-ifies, the model-intent rule
+        // Same split as create — the wire edge only tree-ifies, the model-intent rule
         // (both-or-neither on the merged pair, allow-list shape) stays in the service's single
         // normalizeModelIntent so there is no second copy of the rule.
         JsonNode allowedModels = null;
@@ -130,7 +130,7 @@ public final class AgentPrincipalWireBody {
                 body.containsKey("defaultModelName"),
                 allowedModels,
                 body.containsKey("allowedModels"),
-                // task-974: shape only here; the bounded length and the preset-guard refusal live in
+                // Shape only here; the bounded length and the preset-guard refusal live in
                 // the service's single write-side gate.
                 body.get("systemPrompt") instanceof String systemPrompt ? systemPrompt : null,
                 body.containsKey("systemPrompt"),
@@ -139,7 +139,7 @@ public final class AgentPrincipalWireBody {
     }
 
     /**
-     * task-1855: the owner-transfer body is exactly {@code {newOwnerUserId}} — an extra key is a
+     * The owner-transfer body is exactly {@code {newOwnerUserId}} — an extra key is a
      * 400 at the wire edge, before any authorization or lookup, so a malformed caller cannot learn
      * whether the target principal exists.
      */
