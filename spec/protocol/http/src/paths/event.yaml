@@ -79,12 +79,12 @@
           type: string
           format: uuid
         description: |
-          B-3 (D23-28): optional participant view. Declared => the stream is
+          Optional participant view. Declared => the stream is
           filtered by producer — only events produced by that participant row plus
           producer-less system events. Undeclared => the full stream (observer semantics,
           which is what existing consumers keep using. Filtering is by producer, never by
           visibility; @mention targeting ("sent to whom") is 0624 scope. The caller must be
-          authorised to act for the participant (D23-08 gate) — otherwise 403
+          authorised to act for the participant — otherwise 403
           `PARTICIPANT_CAP_DENIED`. A workspace-less (independent) session supports a declared
           participant view too: the gate is the participant gate above, not a workspace context
           so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter

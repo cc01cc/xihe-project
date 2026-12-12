@@ -208,7 +208,7 @@
     operationId: explainAuthorization
     summary: Explain a would-be authorization decision
     description: |
-      DSD-1497 mechanism 1 : the read-only twin of the decision itself. The request is
+      Mechanism 1: the read-only twin of the decision itself. The request is
       the shape the kernel already consumes -- one action class plus the resource string, with an
       optional sessionId -- and the response carries the verdict together with the trail:
       deepestMissingLevel (-1 when allowed, and also when the request was refused before any
@@ -711,7 +711,7 @@
       "200":
         description: "Resolved configuration. Without includeMeta the body is a flat key -> string map of the selected/merged
           view; with includeMeta=true it is GetConfigWithMeta ({domain, entries, envOverridden}), where envOverridden
-          lists env-effective locked values . / : the merged read (no layer) is the
+          lists env-effective locked values. / : the merged read (no layer) is the
           authority of the user-preference default chain - read it for the effective default and use layer=user to
           detect whether the user has an override. : non-admin layer=instance is 403 except explicit-only
           template domains; non-admin effective reads omit INSTANCE_ONLY_KEYS and instance-only domains, and filter
@@ -912,8 +912,7 @@
       Connection owner; every other model-config key, embedding and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. All
       writes go through the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability evaluation, no role-name check;
       default grant set is the instance admin role and can be extended by explicit grants). The `templates` read returns
-      only rows stored at this layer; built-in request templates stay projected from the instance layer (
-      ruling), so there is no second copy here. Same body, unit-value and whole-unit clear rules as putInstanceConfig
+      only rows stored at this layer; built-in request templates stay projected from the instance layer, so there is no second copy here. Same body, unit-value and whole-unit clear rules as putInstanceConfig
       (empty body clears an EXPLICIT_ONLY whole unit; blank model-config unit values clear that layer row). Omitted keys
       are untouched."
     security:
@@ -1252,7 +1251,7 @@
       - config
     operationId: lockConfigKey
     summary: Lock one config key and pin its instance value
-    description: "ADMIN only. Writes the enforced value to the instance layer and the lock row in one transaction (A2).
+    description: "ADMIN only. Writes the enforced value to the instance layer and the lock row in one transaction.
       Body: {mode?, reason, value?, revision}. reason is mandatory (max 200 chars, shown to users); value is required
       unless the instance row already has one. revision is the row revision from the catalog (0 for a new lock); a stale
       value returns 409 CONFIG_LOCK_CONFLICT. Only enforce_value is accepted in v1 (UNSUPPORTED_MODE otherwise).
@@ -1461,7 +1460,7 @@
       - config
     operationId: exportConfigBundle
     summary: Export the instance config as a zip bundle
-    description: " (DSD-1480). Management plane, instance layer only, same authority as /api/v1/config/export
+    description: ". Management plane, instance layer only, same authority as /api/v1/config/export
       (cap:instance:admin). Returns a zip archive holding manifest.json (formatVersion, layer, generator,
       files[path,sha256,bytes]) and config/instance.jsonc. The JSONC entry is byte-identical to what
       /api/v1/config/export serves for the same includeSecrets value; the manifest records its sha256 and byte count.
@@ -1503,7 +1502,7 @@
       - config
     operationId: importConfigBundle
     summary: Import a zip bundle of the instance config
-    description: " (DSD-1480). Management plane, instance layer only, requires WRITE_INSTANCE_CONTENT. The archive is
+    description: ". Management plane, instance layer only, requires WRITE_INSTANCE_CONTENT. The archive is
       verified end to end before anything is written: manifest.json must exist with formatVersion 1 and layer instance;
       every declared file must match its sha256 and byte count; unknown, missing, absolute, traversal and symlink
       entries are rejected; the config section must be config/instance.jsonc. Any mismatch answers 400
@@ -1562,7 +1561,7 @@
     operationId: listInstanceTools
     summary: List tool descriptors with instance defaults and hard bounds
     description: |
-      / . Returns every materialized tool descriptor (Runtime built-ins plus
+      /. Returns every materialized tool descriptor (Runtime built-ins plus
       live MCP aliases) with its parameter JSON Schema, instance defaults, hard bounds,
       configurable levels, capability atom and effective values. The instance defaults are
       the lowest layer; a workspace or session may only narrow or override inside them.

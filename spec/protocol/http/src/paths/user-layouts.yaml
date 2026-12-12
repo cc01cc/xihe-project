@@ -8,7 +8,7 @@
       config keys. A user with no stored row receives the default view (`revision=0`, null widths, empty arrays,
       `mainFloorHintShown=false`); the endpoint never answers 404. The user id is derived from the authenticated
       principal and cannot be chosen by the caller. Open tabs, active tabs, collapsed state and other per-browser view
-      state are not stored here; they are tab-private sessionStorage ."
+      state are not stored here; they are tab-private sessionStorage."
     security:
       - bearerAuth: []
     responses:

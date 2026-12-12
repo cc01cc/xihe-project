@@ -245,7 +245,7 @@ McpBudgetCapExceededProblem:
             - run
         scopeId:
           type: string
-          description: "instance: the server name; workspace/session/run: the scope UUID."
+          description: "Instance: the server name; workspace/session/run: the scope UUID."
         metric:
           type: string
           enum:
@@ -507,7 +507,7 @@ McpApprovalRequiredError:
   type: object
   additionalProperties: false
   description: JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session
-    fingerprint exists . The safe extension travels as `error.data` because MCP transports discard
+    fingerprint exists. The safe extension travels as `error.data` because MCP transports discard
     non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused
     (same session + tool + canonical arguments hash) before this response is emitted.
   required:

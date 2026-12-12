@@ -419,7 +419,7 @@
     summary: Install a plugin package
     description: "Resolves `packagePath` under the plugin package root (`cp.plugin.package-root`, default `plugins`; the
       path must stay inside it), validates `manifest.json` and stores the version row. The installed version becomes
-      current but stays `disabled` — install never auto-enables in . Conflicts: the same digest again is 409
+      current but stays `disabled` — install never auto-enables in. Conflicts: the same digest again is 409
       PLUGIN_DIGEST_EXISTS; installing a second version of an already installed plugin is 409 PLUGIN_CONFLICT, because
       install must not replace a version (upgrade is the only replacement path). A blank packagePath is 400
       INVALID_REQUEST; a path outside the root, a missing directory or manifest, an unreadable manifest and every

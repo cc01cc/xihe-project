@@ -431,7 +431,7 @@
       - mcp
     operationId: listInstanceMcpServers
     summary: Read the instance MCP registry
-    description: " (tool-and-mcp-design §7): the instance-level registry — the deployment-level catalog every
+    description: "The instance-level registry — the deployment-level catalog every
       workspace inherits. Response is a flat list `{servers, count}` because a registry row carries `transport`,
       `enabled`, `toolAllowlist`, `credentialId` and `credentialScope`, which the workspace `mcpServers` document cannot
       express; `url` is the database `endpoint` column and matches the workspace MCP wire name. No secret material is
@@ -918,7 +918,7 @@
     operationId: addInstanceMcpCatalogEntry
     summary: Add one curated catalog entry to the instance registry (instance admin only)
     description: "Availability=ready and availability=oauth_required entries can be added. remote HTTP entries
-      create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until . Credential-required
+      create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until. Credential-required
       entries are created disabled; enabling one with a required credential answers 409 MCP_CREDENTIAL_REQUIRED."
     security:
       - bearerAuth: []

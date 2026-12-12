@@ -284,7 +284,7 @@
       - admin
     operationId: getInstanceIdentity
     summary: Read the deployment instance identity
-    description: ' contract-first: the deployment identity card, gated by the READ_INSTANCE_CONTENT
+    description: 'Contract-first: the deployment identity card, gated by the READ_INSTANCE_CONTENT
       action atom (an authenticated caller without it gets 403 FORBIDDEN; a missing/invalid credential gets 401 from the
       JWT filter — no new error code). Response is exactly {instanceId, createdAt, schemaVersion}. instanceId is the
       immutable UUID anchor of instance-layer resources (the database row is the authority; XIHE_DEPLOYMENT_ID only
@@ -717,7 +717,7 @@
       reason: Direct grants are retired; capability comes from access-role bindings.
     summary: "'[RETIRED — 410 tombstone] 管理员直授写面 的只读入口'"
     description: |
-      ** 批 2（2026-11-05 Lead 批准）：保留为 410 tombstone，不是可用接口。**
+      **保留为 410 tombstone，不是可用接口。**
       / V88 已退役该面：V88 把 `ck_grants_source` 收窄为五值后 `source='direct'`
       不再合法，`PrincipalGrantAdminService` 两个入口统一返回 `410 PRINCIPAL_GRANTS_RETIRED`（先于目标解析与校验，
       不写 grant/audit 行）；能力改由访问角色绑定授予 —— `/api/v1/presets/**` 与 `/api/v1/bindings`。
@@ -798,14 +798,14 @@
     operationId: getRoleCatalog
     summary: Access-role atom catalog (labels )
     description: "The permission vocabulary of the access-role model: 67 atoms = 64 action atoms + 3 capability atoms
-      ( adds N1–N10; adds GRANT_ANY_ATOM, instance-only; adds action:clone;
+      (adds GRANT_ANY_ATOM, instance-only; adds action:clone;
       adds the five collaboration faces; adds AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE; adds
       SCRATCHPAD_SELF_MANAGE and SCRATCHPAD_ADMIN_READ; adds HARNESS_HISTORY_SEARCH and HARNESS_HISTORY_READ;
       the org-unit and workspace-task faces complete the current 64). scope_class (instance|both) is the SSOT of
       PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the
       three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never
-      materialized into grants . Each atom carries displayName resolved server-side from the explicit
-      locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37).
+      materialized into grants. Each atom carries displayName resolved server-side from the explicit
+      locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own .
       Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities
       (R2-5). Since migration V125 the built-in ADMIN role holds MANAGE_ROLES as well."
     parameters:
@@ -844,7 +844,7 @@
       (`MANAGE_WORKSPACE_AGENTS` in the `workspaceId` context, or the instance-tier
       `MANAGE_AGENT_PRINCIPALS`) gets the **agent-bindable subset**: presets carrying any
       `agentPrincipalForbidden` atom are omitted, because binding them would always answer 409
-      (Lead ruling 2026-11-05, real-stack gap 1: the OWNER previously received 403 and the
+      (decision 2026-11-05, real-stack finding: the OWNER previously received 403 and the
       binding picker had no candidates). Role definitions are instance-wide — scope lives on the
       binding — so no workspace-owned role can leak through this filter. Rows keep the same
       RoleView shape (built-in presets first, then by name, atoms + bindingCount included).
@@ -858,7 +858,7 @@
           type: string
           format: uuid
         description: "Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace.
-          Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it ."
+          Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it."
     responses:
       "200":
         description: Role definitions
@@ -1166,7 +1166,7 @@
       compared against the caller capabilities). GRANT_ANY_ATOM (instance-only, SUPER_ADMIN default) bypasses the subset
       check and is audited with the skipped atom list. 409 on this endpoint is NOT the target-cap gate: it is
       USER_DELETED / LAST_SUPER_ADMIN / LAST_OWNER / CONCURRENT_MODIFICATION. The agent-cap 409 ROLE_BINDING_EXCEEDS_CAP
-      belongs to the agent-principal binding endpoint . Removing the last usable SUPER_ADMIN instance binding
+      belongs to the agent-principal binding endpoint. Removing the last usable SUPER_ADMIN instance binding
       answers 409 LAST_SUPER_ADMIN and removing the last usable WS_OWNER binding of a workspace answers 409 LAST_OWNER
       (both change nothing). Every affected subject is re-materialized in the same transaction; an instance-tier change
       also bumps the subject token_version, a workspace-tier change only invalidates the capability cache (W3-3: the
@@ -1236,7 +1236,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch A). Org units are a single-parent tree on the **subject
+      Org units are a single-parent tree on the **subject
       side** (`org_units.path`, ltree). They are **not** a scope and carry **no** workspace:
       org and workspace are parallel containers (design §4.5 Q1), so nothing here filters a
       workspace and no `org_unit_id` column is consulted on the workspace side.
@@ -1250,7 +1250,7 @@
          instance-level reader and sees the whole tree (design §4.2: the instance admin default
          grant is instance-scope). A caller with **neither** gets `404 ORG_UNIT_NOT_FOUND` —
          deliberately not 403: a non-member must not learn whether a unit exists (design §4.3,
-         `tasks.md` M2-11 判据③).
+         `tasks.md` 判据③).
       2. **Atom.** `READ_ORG_UNIT_MEMBERS` (design §4.2). A member without the atom gets
          `403 FORBIDDEN`. The atom gate runs **after** scope resolution precisely so the 404
          above stays a 404 instead of collapsing into a 403 for everybody.
@@ -1263,7 +1263,7 @@
       `q` filters by name inside the visible subtree and **ignores `parentId`** (it searches
       the subtree, not one level) — a lazy tree cannot answer a name search one node at a time.
 
-      Names are translated at the read face only (DSD-1520 D3(c), `name_key` column added by V181):
+      Names are translated at the read face only (c), `name_key` column added by V181):
       the seeded units carry an i18n key, a locale that has a label for that key answers the
       translated string, and everything else — a key with no label for this locale, or a unit a
       user created or renamed (its `name_key` is NULL) — answers the **stored** name. The wire
@@ -1293,7 +1293,7 @@
         required: false
         schema:
           type: string
-        description: Read-face language for seeded unit names (DSD-1520 D3(c)). Blank/absent falls back to Accept-Language, then
+        description: Read-face language for seeded unit names (c)). Blank/absent falls back to Accept-Language, then
           to the default zh-CN; a locale without a label answers the stored name. Affects names only, never the tree
           shape.
     responses:
@@ -1327,7 +1327,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch B). The writer maintains `path` and `depth` in the
+      The writer maintains `path` and `depth` in the
       same transaction as `parent_id` (design §3.1: `path` is a materialized index,
       `parent_id` is the truth). Each path label is a UUID **with the hyphens removed**
        — on this PG major the database would accept the hyphenated form, so the V163
@@ -1390,7 +1390,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch A). Same two gates and same order as
+      Same two gates and same order as
       `GET /api/v1/org-units`: scope (member subtree / instance-level reader), then the atom
       `READ_ORG_UNIT_MEMBERS`. A **non-member** gets `404 ORG_UNIT_NOT_FOUND` for any unit
       id, existing or not (design §4.3 — no existence leak); a **member** reading outside their
@@ -1528,7 +1528,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch B). Rename only — a rename does not touch `path`
+      Rename only — a rename does not touch `path`
       (labels are UUIDs, not names, so the tree shape is untouched by construction). Gates:
       scope + `MANAGE_ORG_UNITS`; sibling-name uniqueness as on create ⇒ `409`.
     parameters:
@@ -1634,7 +1634,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch B). The move rewrites `parent_id`, `path` (every
+      The move rewrites `parent_id`, `path` (every
       descendant's prefix) and `depth` (every descendant's depth) in one transaction: `path`
       is a materialized index, so a move that forgets the subtree leaves a tree whose queries
       and its own rows disagree.
@@ -1694,24 +1694,24 @@
     tags:
       - admin
     operationId: moveOrgUnitMember
-    summary: "Add or move one human/agent into an org unit (G1: affected workspaces + audit + confirmation)"
+    summary: "Add or move one human/agent into an org unit (affected workspaces + audit + confirmation)"
     security:
       - bearerAuth: []
     description: |
-      -11 batch C + M2-10b G1. One row moves; nothing else is
+      One row moves; nothing else is
       written. Because "the permission follows the person" is an accepted consequence
       (design §4.6), a move can silently change what atoms the subject holds — and every
       `WS_OWNER` workspace it owns stays byte-identical, so the drift is invisible unless the
       response says so.
 
-      Therefore **G1**: the response always carries `affectedWorkspaceIds` (the workspaces
+      Therefore, the response always carries `affectedWorkspaceIds` (the workspaces
       where that subject is `WS_OWNER`); the field **must appear even when the array is empty**
       (a missing field and an empty array are indistinguishable to a client that JSON-decodes
       structurally, and "no affected workspaces" is a real answer, not an absence). When the
       array is **non-empty**, the call requires `confirmAffected: true`; without it the
       endpoint answers `409 ORG_UNIT_MOVE_CONFIRMATION_REQUIRED` and **nothing changed** —
       the `org_unit_members` row is untouched and the `audit_logs` row count is unchanged
-      (`verify.md` V2-11 ③). The audit row (`org_membership_moved`, fields `memberId` /
+      The audit row (`org_membership_moved`, fields `memberId` /
       `fromOrgUnitId` / `toOrgUnitId` / `affectedWorkspaceIds`) is written **in the same
       transaction** as the move: a move that is not audited cannot happen.
     parameters:
@@ -1776,7 +1776,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch C) **revised by R31 **: the MVP has no
+      **revised**: the MVP has no
       free-floating member, so this endpoint is **deactivation**, not a bare membership delete.
       The subject is soft-deleted/disabled (`users.deleted_at` + `users.status = DISABLED` for a
       human, both credential epochs bumped in the same transaction; `agent_principals.disabled_at`
@@ -1832,7 +1832,7 @@
     security:
       - bearerAuth: []
     description: |
-      -11 (batch C; ). Whole-set write (`org_unit_role_bindings`):
+      Whole-set write (`org_unit_role_bindings`):
       the body is the complete role set of that unit, not a delta — a delta cannot express
       "remove everything", and two clients sending deltas would each see the other's rows.
 

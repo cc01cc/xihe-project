@@ -12383,7 +12383,7 @@ type AgentChatRequest struct {
 	Instructions *string `json:"instructions,omitempty"`
 	Model        string  `json:"model"`
 
-	// ParentRunId  (LD-16=A), additive and OPTIONAL: present only when CP dispatches a **spawned** run, carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a pre- reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything.
+	// ParentRunId Additive and OPTIONAL: present only when CP dispatches a **spawned** run, carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a pre- reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything.
 	ParentRunId *openapi_types.UUID `json:"parentRunId"`
 
 	// PathMentions Additive and OPTIONAL — absent when the user message `@`-mentions no
@@ -12420,10 +12420,10 @@ type AgentChatRequest struct {
 	// ToolTimeouts Raw per-call values (already validated by CP). The Agent attaches them per tool call as the inbound header X-Xihe-Tool-Timeout-Per-Call; CP validates again and forwards with valueOrigin=per-call.
 	ToolTimeouts *map[string]int `json:"toolTimeouts,omitempty"`
 
-	// ToolWaitOrigins Value nature per tool. `per-call` makes the Agent use the delivered wait even when its own XIHE_MCP_TOOL_TIMEOUT_S env is set .
+	// ToolWaitOrigins Value nature per tool. `per-call` makes the Agent use the delivered wait even when its own XIHE_MCP_TOOL_TIMEOUT_S env is set.
 	ToolWaitOrigins *map[string]AgentChatRequestToolWaitOrigins `json:"toolWaitOrigins,omitempty"`
 
-	// ToolWaits  (spec S2.1): CP-computed final Agent wait per tool (budget + 4s margin). The Agent only consumes it; it never computes.
+	// ToolWaits CP-computed final Agent wait per tool (budget + 4s margin). The Agent only consumes it; it never computes.
 	ToolWaits *map[string]int `json:"toolWaits,omitempty"`
 
 	// UserOverrides Run-scoped user-layer entries resolved by CP for Agent-consumed domains (model-config, agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side effects. Layer concepts never cross this boundary.
@@ -12475,7 +12475,7 @@ type AgentCheckpointLineageView struct {
 	WorkspaceId     *openapi_types.UUID `json:"workspaceId"`
 }
 
-// AgentCheckpointOwnerRequest  批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle).
+// AgentCheckpointOwnerRequest 批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle).
 type AgentCheckpointOwnerRequest struct {
 	SessionId   openapi_types.UUID `json:"sessionId"`
 	UserId      openapi_types.UUID `json:"userId"`
@@ -12513,7 +12513,7 @@ type AgentCheckpointPutWritesRequest struct {
 	Writes       []AgentCheckpointWriteValue `json:"writes"`
 }
 
-// AgentCheckpointView  批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph state; `pendingWrites` are the un-consumed writes attached to it.
+// AgentCheckpointView 批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph state; `pendingWrites` are the un-consumed writes attached to it.
 type AgentCheckpointView struct {
 	BranchId           *openapi_types.UUID          `json:"branchId"`
 	CheckpointId       openapi_types.UUID           `json:"checkpointId"`
@@ -12651,7 +12651,7 @@ type AgentHandoffRequest struct {
 	// Content The line announced as an assistant message under the calling run (same ceiling as run guidance).
 	Content string `json:"content"`
 
-	// ToDisplayNames  S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch row reason=mention_unresolved (the parser vocabulary, no new code).
+	// ToDisplayNames Targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch row reason=mention_unresolved (the parser vocabulary, no new code).
 	ToDisplayNames *[]string `json:"toDisplayNames,omitempty"`
 
 	// ToParticipantIds Selected participants get the same treatment as a composer TO: an AGENT answers with its own run, a HUMAN is notified.
@@ -12707,7 +12707,7 @@ type AgentHandoffView struct {
 		SuppressedTargets []AgentHandoffFailure `json:"suppressedTargets"`
 	} `json:"to"`
 
-	// UnresolvedNames  S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.
+	// UnresolvedNames Display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.
 	UnresolvedNames *[]string `json:"unresolvedNames,omitempty"`
 }
 
@@ -12741,7 +12741,7 @@ type AgentJudgeDecideResponse struct {
 // AgentJudgeDecideResponseStatus defines model for AgentJudgeDecideResponse.Status.
 type AgentJudgeDecideResponseStatus string
 
-// AgentMemoryComponentEntry One memory row inside a component source document . Selection/ordering is CP-owned; the Agent only renders and charges it.
+// AgentMemoryComponentEntry One memory row inside a component source document. Selection/ordering is CP-owned; the Agent only renders and charges it.
 type AgentMemoryComponentEntry struct {
 	// Content Normalized stored text (<= 8000 chars by DB CHECK); rendering/truncation is the Agent renderer's job.
 	Content string `json:"content"`
@@ -12908,13 +12908,13 @@ type AgentPrincipalCreateRequest struct {
 	// DefaultModelProvider Model intent only; the principal never holds a provider connection.
 	DefaultModelProvider *string `json:"defaultModelProvider"`
 
-	// Hooks  (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE.
+	// Hooks Hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE.
 	Hooks *map[string]any `json:"hooks"`
 
-	// Name Agent subject name. 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
+	// Name Agent subject name. 2026-11-03 name-format rule: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
 	Name string `json:"name"`
 
-	// PresetIds  + /V127: the presets the new principal is bound to. Absent or null means the defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation atom was removed by , 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated once before the row is written: an unknown id, an instance-administrator preset (any atom in PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The built-in delegation preset for agent principals is AGENT_DELEGATOR (workspace scope, single atom SPAWN_AGENT, V109); WS_OWNER/WS_EDITOR deliberately do not carry SPAWN_AGENT.
+	// PresetIds The presets the new principal is bound to. Absent or null means the defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation atom was removed by , 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated once before the row is written: an unknown id, an instance-administrator preset (any atom in PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The built-in delegation preset for agent principals is AGENT_DELEGATOR (workspace scope, single atom SPAWN_AGENT, V109); WS_OWNER/WS_EDITOR deliberately do not carry SPAWN_AGENT.
 	PresetIds  *[]openapi_types.UUID `json:"presetIds"`
 	TemplateId *openapi_types.UUID   `json:"templateId"`
 }
@@ -12965,7 +12965,7 @@ type AgentPrincipalListResponse struct {
 	Principals []AgentPrincipalView `json:"principals"`
 }
 
-// AgentPrincipalRoleBindRequest  (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is an authorization decision, not a client choice.
+// AgentPrincipalRoleBindRequest The body carries only presetId. The binding scope is server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is an authorization decision, not a client choice.
 type AgentPrincipalRoleBindRequest struct {
 	PresetId openapi_types.UUID `json:"presetId"`
 }
@@ -12988,7 +12988,7 @@ type AgentPrincipalRoleBindingView struct {
 	GrantedAt   time.Time           `json:"grantedAt"`
 	GrantedBy   *openapi_types.UUID `json:"grantedBy"`
 
-	// IsSystem  (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable .
+	// IsSystem True only for a **seed binding** — a default grant written by the seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable .
 	IsSystem bool `json:"isSystem"`
 
 	// Name grant_presets.name, e.g. WS_EDITOR
@@ -13015,7 +13015,7 @@ type AgentPrincipalSkillBindingListResponse struct {
 	Items []AgentPrincipalSkillBindingView `json:"items"`
 }
 
-// AgentPrincipalSkillBindingView  (dual axis; supersedes the instance-only sentence): one skill binding of an agent principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a caller can never choose a scope. `sourceType`/`sourceName` is the skill definition home (workspace-private definition vs instance library), independent of the binding scope. A workspace-scope row is only usable inside its workspace; an instance-scope row is usable everywhere. tokenEstimate mirrors skills.body_tokens_est.
+// AgentPrincipalSkillBindingView One skill binding of an agent principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a caller can never choose a scope. `sourceType`/`sourceName` is the skill definition home (workspace-private definition vs instance library), independent of the binding scope. A workspace-scope row is only usable inside its workspace; an instance-scope row is usable everywhere. tokenEstimate mirrors skills.body_tokens_est.
 type AgentPrincipalSkillBindingView struct {
 	BindingId   openapi_types.UUID  `json:"bindingId"`
 	CreatedAt   time.Time           `json:"createdAt"`
@@ -13048,7 +13048,7 @@ type AgentPrincipalSkillBindingViewScopeType string
 // AgentPrincipalSkillBindingViewSourceType Definition home: `workspace` = a workspace-private definition, `instance` = the shared instance library. Never the V156 user/personal layer: this face answers a user-scope definition with 404 SKILL_NOT_FOUND, so `user` cannot appear here. Renamed from the old literal `personal` (which always meant the instance library) on 2026-11-12 — see the schema-level x-breaking-note.
 type AgentPrincipalSkillBindingViewSourceType string
 
-// AgentPrincipalUpdateRequest  (D25-14) + (D29-21) + : the subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. : acceptsDelegation is the target-side consent boolean; absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does not replace CLONE. No new authority: the write gate is unchanged.
+// AgentPrincipalUpdateRequest The subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. (edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. : acceptsDelegation is the target-side consent boolean; absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does not replace CLONE. No new authority: the write gate is unchanged.
 type AgentPrincipalUpdateRequest struct {
 	// AcceptsDelegation Target-side spawn consent. true (default) allows others to select this Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop. Only the Agent Owner, instance administrator, or a workspace OWNER with MANAGE_WORKSPACE_AGENTS may write it; the Agent itself and ordinary members cannot. It is governance on the target, never a caller grant and never CLONE.
 	AcceptsDelegation *bool `json:"acceptsDelegation,omitempty"`
@@ -13059,7 +13059,7 @@ type AgentPrincipalUpdateRequest struct {
 		Provider string `json:"provider"`
 	} `json:"allowedModels"`
 
-	// ContextPolicy /D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. The same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).
+	// ContextPolicy Memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: auto-summarising is deliberately not supported writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. The same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).
 	ContextPolicy *map[string]any `json:"contextPolicy"`
 
 	// DefaultModelName Model intent model half; both-or-neither with defaultModelProvider on the merged result. null clears (only legal together with defaultModelProvider null).
@@ -13071,14 +13071,14 @@ type AgentPrincipalUpdateRequest struct {
 	// DelegationPolicy The delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a delegation tree is ever read; a sub-agent own limits are inert as a subagent.
 	DelegationPolicy *map[string]any `json:"delegationPolicy"`
 
-	// Hooks D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire.
+	// Hooks {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire.
 	Hooks *map[string]any `json:"hooks"`
 
-	// SystemPrompt  / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
+	// SystemPrompt / R35 (decision 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
 	SystemPrompt *string `json:"systemPrompt"`
 }
 
-// AgentPrincipalUpdateView  + + + + : every persisted document, the model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.
+// AgentPrincipalUpdateView Every persisted document, the model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.
 type AgentPrincipalUpdateView struct {
 	// AcceptsDelegation The stored target-side spawn consent. true by default; false refuses a spawn with TARGET_REFUSED before any approval stop.
 	AcceptsDelegation bool `json:"acceptsDelegation"`
@@ -13105,7 +13105,7 @@ type AgentPrincipalUpdateView struct {
 	Hooks       *map[string]any    `json:"hooks"`
 	PrincipalId openapi_types.UUID `json:"principalId"`
 
-	// SystemPrompt  / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
+	// SystemPrompt / R35 (decision 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
 	SystemPrompt *string `json:"systemPrompt"`
 }
 
@@ -13202,7 +13202,7 @@ type AgentSpawnResponse struct {
 	WorkspaceId openapi_types.UUID `json:"workspaceId"`
 }
 
-// AgentSummarizeRequest  spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to min(config.maxTokens, 2048). maxOutputTokens is not a request field.
+// AgentSummarizeRequest Spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to min(config.maxTokens, 2048). maxOutputTokens is not a request field.
 type AgentSummarizeRequest struct {
 	ConnectionRevision *int    `json:"connectionRevision,omitempty"`
 	CredentialLease    *string `json:"credentialLease,omitempty"`
@@ -13217,7 +13217,7 @@ type AgentSummarizeRequest struct {
 	RunId     *string `json:"runId,omitempty"`
 	SessionId *string `json:"sessionId,omitempty"`
 
-	// Text role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an explicit omitted marker).
+	// Text Role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an explicit omitted marker).
 	Text string `json:"text"`
 
 	// UserId Run user identity for the request-scoped config snapshot. Optional.
@@ -13563,7 +13563,7 @@ type ApiInputType struct {
 	Path         string                `json:"path"`
 	RequestShape string                `json:"requestShape"`
 
-	// RequiredBaseSuffix Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the operation sender tests (/0485).
+	// RequiredBaseSuffix Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the operation sender tests.
 	RequiredBaseSuffix string `json:"requiredBaseSuffix"`
 	ResponseShape      string `json:"responseShape"`
 	StreamShape        string `json:"streamShape"`
@@ -13586,7 +13586,7 @@ type ApiRequestTemplate struct {
 	ApiTypeId      string `json:"apiTypeId"`
 	ApiTypeVersion int    `json:"apiTypeVersion"`
 
-	// BodySource Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.
+	// BodySource Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. Slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.
 	BodySource string `json:"bodySource"`
 
 	// Components Optional context-component manifest carried by the same immutable request-template revision.
@@ -13801,7 +13801,7 @@ type AuditEntryListResponse struct {
 	TotalPages int `json:"totalPages"`
 }
 
-// AuditInstanceEntry  instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType: audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and bounded on the server; config before/after values are never present.
+// AuditInstanceEntry Instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType: audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and bounded on the server; config before/after values are never present.
 type AuditInstanceEntry struct {
 	// Action Original audit_logs.action; config rows use config_updated.
 	Action string `json:"action"`
@@ -13926,14 +13926,14 @@ type AuthResponse struct {
 
 // AuthUser defines model for AuthUser.
 type AuthUser struct {
-	// Capabilities Binding-backed capability projection that replaces the retired role string .
+	// Capabilities Binding-backed capability projection that replaces the retired role string.
 	Capabilities *UserCapabilities  `json:"capabilities,omitempty"`
 	Email        string             `json:"email"`
 	Id           openapi_types.UUID `json:"id"`
 	Name         *string            `json:"name"`
 	Username     *string            `json:"username,omitempty"`
 
-	// WorkspaceId First active workspace of the account, or null while it has none .
+	// WorkspaceId First active workspace of the account, or null while it has none.
 	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
 }
 
@@ -13956,7 +13956,7 @@ type AuthorizationExplainMatchedGrant struct {
 	Level       int    `json:"level"`
 	LevelLabel  string `json:"levelLabel"`
 
-	// OriginPresetId  / R39 : for an assigned row, the preset it was imported from. Display and compare/realign provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the decision. Every other source keeps it null.
+	// OriginPresetId / R39 : for an assigned row, the preset it was imported from. Display and compare/realign provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the decision. Every other source keeps it null.
 	OriginPresetId *openapi_types.UUID `json:"originPresetId"`
 	Resource       string              `json:"resource"`
 }
@@ -14653,7 +14653,7 @@ type ChatRequest struct {
 	// BranchId Required selected branch; included in Chat idempotency request hash.
 	BranchId openapi_types.UUID `json:"branchId"`
 
-	// Cc B (D30-14): notify-only observer participant ids. CC never creates a run
+	// Cc Notify-only observer participant ids. CC never creates a run
 	// and is not part of the idempotency request hash.
 	Cc      *[]openapi_types.UUID `json:"cc,omitempty"`
 	Content string                `json:"content"`
@@ -14703,11 +14703,11 @@ type ChatRunContinuationResponseMode string
 
 // ChatRunResponse One execution (machine-readable run). UI terminology calls it a turn (回合); a turn may span several runs on continuation / wake / follow-up / retry.
 type ChatRunResponse struct {
-	// AgentPrincipalId  R1: the agent principal that responded in this run; null on runs admitted before V92
+	// AgentPrincipalId R1: the agent principal that responded in this run; null on runs admitted before V92
 	AgentPrincipalId   *string `json:"agentPrincipalId"`
 	ConnectionRevision *int    `json:"connectionRevision"`
 
-	// DeferredTargets  (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full indistinguishable from a real dispatch error.
+	// DeferredTargets TO targets that were QUEUED instead of started because the Session hit maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full indistinguishable from a real dispatch error.
 	DeferredTargets *[]struct {
 		// Detail Optional machine token narrowing the cause ; absent for deferred targets today.
 		Detail        *string `json:"detail,omitempty"`
@@ -14718,7 +14718,7 @@ type ChatRunResponse struct {
 	} `json:"deferredTargets,omitempty"`
 	ErrorCode *string `json:"errorCode,omitempty"`
 
-	// FailedTargets  (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0 ( split queued out of failed; added notified; added suppressed). Pre-validation failures (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead.
+	// FailedTargets TO targets that could NOT be dispatched at runtime because of a real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0 ( split queued out of failed; added notified; added suppressed). Pre-validation failures (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead.
 	FailedTargets *[]struct {
 		// Detail Optional machine token narrowing the cause , e.g. participant_gone / participant_disabled / session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>. Machine token, never English prose: the UI maps tokens to localized copy.
 		Detail        *string `json:"detail,omitempty"`
@@ -14729,7 +14729,7 @@ type ChatRunResponse struct {
 	} `json:"failedTargets,omitempty"`
 	MessageId *string `json:"messageId,omitempty"`
 
-	// NotifiedTargets  ( precondition): TO targets that were NOTIFIED instead of started — the wake outcome is notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). ( 兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed.
+	// NotifiedTargets TO targets that were NOTIFIED instead of started — the wake outcome is notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). A later change opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed.
 	NotifiedTargets *[]struct {
 		// Detail Optional machine token narrowing the cause ; absent for notify targets today.
 		Detail        *string `json:"detail,omitempty"`
@@ -14745,10 +14745,10 @@ type ChatRunResponse struct {
 	ProviderConnectionId *string                 `json:"providerConnectionId"`
 	Reason               *string                 `json:"reason,omitempty"`
 
-	// RunId  Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged.
+	// RunId The FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged.
 	RunId string `json:"runId"`
 
-	// RunIds  Q1: every run created by this submission, in selection order (first element equals runId). Present only for toParticipantIds requests; absent on the legacy single-responder path.
+	// RunIds Every run created by this submission, in selection order (first element equals runId). Present only for toParticipantIds requests; absent on the legacy single-responder path.
 	RunIds    *[]string             `json:"runIds,omitempty"`
 	SessionId string                `json:"sessionId"`
 	Status    ChatRunResponseStatus `json:"status"`
@@ -14763,7 +14763,7 @@ type ChatRunResponse struct {
 		Reason string `json:"reason"`
 	} `json:"suppressedTargets,omitempty"`
 
-	// TriggerSource  G-24: who triggered this run; runs admitted before V93 read as user
+	// TriggerSource Who triggered this run; rows admitted before V93 read as user
 	TriggerSource *ChatRunResponseTriggerSource `json:"triggerSource,omitempty"`
 }
 
@@ -14776,7 +14776,7 @@ type ChatRunResponseOutcome string
 // ChatRunResponseStatus defines model for ChatRunResponse.Status.
 type ChatRunResponseStatus string
 
-// ChatRunResponseTriggerSource  G-24: who triggered this run; runs admitted before V93 read as user
+// ChatRunResponseTriggerSource Who triggered this run; rows admitted before V93 read as user
 type ChatRunResponseTriggerSource string
 
 // ChatRunResumePendingRequest defines model for ChatRunResumePendingRequest.
@@ -14787,7 +14787,7 @@ type ChatRunResumePendingRequest struct {
 // ChatRunResumePendingRequestMode defines model for ChatRunResumePendingRequest.Mode.
 type ChatRunResumePendingRequestMode string
 
-// ChatRunSkillsSnapshot A-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
+// ChatRunSkillsSnapshot The skills listing a Run was admitted with, replayed read-only.
 // It stores the listing itself — display names, descriptions, versions, content hashes — and
 // never a skill body: bodies are read on demand by the Agent, so freezing them would inflate
 // the row by ~100× without adding replayable truth. Storing the listing (rather than a
@@ -14810,7 +14810,7 @@ type ChatRunSkillsSnapshot struct {
 	MaxSkills int `json:"maxSkills"`
 
 	// SnapshotSource `frozen` = computed at this Run's admission; `inherited` = copied verbatim from the
-	// parent Run of a continuation (D28-39 ②), so a binding added while the parent ran is
+	// parent Run of a continuation, so a binding added while the parent ran is
 	// absent from both.
 	SnapshotSource ChatRunSkillsSnapshotSnapshotSource `json:"snapshotSource"`
 
@@ -14832,7 +14832,7 @@ type ChatRunSkillsSnapshot struct {
 }
 
 // ChatRunSkillsSnapshotSnapshotSource `frozen` = computed at this Run's admission; `inherited` = copied verbatim from the
-// parent Run of a continuation (D28-39 ②), so a binding added while the parent ran is
+// parent Run of a continuation, so a binding added while the parent ran is
 // absent from both.
 type ChatRunSkillsSnapshotSnapshotSource string
 
@@ -14844,10 +14844,10 @@ type ChatRunSkillsSnapshotItem struct {
 	Description *string `json:"description"`
 	Name        string  `json:"name"`
 
-	// Oversize The skill's own body exceeded its size bound at import time (D28-15).
+	// Oversize The skill's own body exceeded its size bound at import time.
 	Oversize bool `json:"oversize"`
 
-	// QualifiedName The three-segment `<subject>:<scope>:<definitionScope>:<name>` address (D28-31); it is
+	// QualifiedName The three-segment `<subject>:<scope>:<definitionScope>:<name>` address; it is
 	// always the full form even when the rendered listing line used the bare name. A personal
 	// row renders `user` in that segment, and only the session owner's own user rows can appear
 	// in one run's listing, so the address stays unambiguous.
@@ -14857,7 +14857,7 @@ type ChatRunSkillsSnapshotItem struct {
 	Version       int                        `json:"version"`
 }
 
-// ChatRunSkillsSnapshotTier Which binding axis put this entry in the listing (D28-14's two axes). `definitionScopeType` is which library the definition itself lives in (instance | workspace | user); the axes are independent, so a personal definition can appear in a run's listing while the binding that put it there is instance- or workspace-scoped.
+// ChatRunSkillsSnapshotTier Which binding axis put this entry in the listing (one of the two binding axes). `definitionScopeType` is which library the definition itself lives in (instance | workspace | user); the axes are independent, so a personal definition can appear in a run's listing while the binding that put it there is instance- or workspace-scoped.
 type ChatRunSkillsSnapshotTier struct {
 	DefinitionScopeType ChatRunSkillsSnapshotTierDefinitionScopeType `json:"definitionScopeType"`
 	ScopeType           ChatRunSkillsSnapshotTierScopeType           `json:"scopeType"`
@@ -14918,22 +14918,22 @@ type ChatRunStatusResponse struct {
 	RunMaxTokensCeiling *int               `json:"runMaxTokensCeiling"`
 	SessionId           openapi_types.UUID `json:"sessionId"`
 
-	// SkillsSnapshot A-③ (D28-42): the skills listing this Run was admitted with, frozen into
+	// SkillsSnapshot The skills listing this Run was admitted with, frozen into
 	// `chat_runs.skills_snapshot` in the same transaction as `contextTemplateSnapshot`.
-	// **Source of the listing** (skill-wiring ruling 2026-11-04): `skill_bindings` — resolved for
+	// **Source of the listing**: `skill_bindings` — resolved for
 	// the Session's main Agent principal (and its owner), with `maxSkills`/`includeDescriptions`/
 	// `sort` taken from the template's `skill_catalog` component when it has one and from the
 	// frozen defaults otherwise. A template without that component (the built-in api-request
 	// template) is therefore the *normal* case, not "no listing".
 	// **Replay only**: the value participates in no decision, and the listing the model
-	// sees is rendered from this same document at dispatch (D28-39) — so this is what the
+	// sees is rendered from this same document at dispatch — so this is what the
 	// model was shown, not a re-resolution against today's bindings. A binding added after
 	// admission is therefore absent here *by design*, and a continuation Run reports the
 	// parent's listing with `snapshotSource: inherited`.
 	// `null` means the Run captured nothing: a Run admitted before M2a, a Run without a
 	// resolvable subject, or a Run whose subject had no live binding at admission (the column
 	// keeps its `{}` default rather than forging an "empty capture"). Its listing is resolved
-	// live from the current bindings (D28-40), and that resolution is not replayable. `null`
+	// live from the current bindings, and that resolution is not replayable. `null`
 	// never means "this Run had no skills" — that is `status: empty` inside the object.
 	SkillsSnapshot  *ChatRunSkillsSnapshot                `json:"skillsSnapshot"`
 	Status          ChatRunStatusResponseStatus           `json:"status"`
@@ -15191,7 +15191,7 @@ type CheckpointRevertPreviewResponse struct {
 
 // CheckpointRevertRequest defines model for CheckpointRevertRequest.
 type CheckpointRevertRequest struct {
-	// AcknowledgeNestedRepos Every head-drifted repo root listed by the preview `nestedRepoAffected[]` (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the acknowledgement is explicit, never assumed).
+	// AcknowledgeNestedRepos Every head-drifted repo root listed by the preview `nestedRepoAffected[]` (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED; the acknowledgement is explicit, never assumed.
 	AcknowledgeNestedRepos *[]string `json:"acknowledgeNestedRepos,omitempty"`
 
 	// AcknowledgeTypeChanges Type-change paths confirmed from the preview
@@ -15330,10 +15330,10 @@ type ConfigWriteResult struct {
 	// Keys Number of top-level keys written.
 	Keys int `json:"keys"`
 
-	// RemovedCount agent-config only: how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.
+	// RemovedCount Agent-config only: how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.
 	RemovedCount *int `json:"removedCount,omitempty"`
 
-	// RemovedIds agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt text is never returned. Absent for other domains.
+	// RemovedIds Agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt text is never returned. Absent for other domains.
 	RemovedIds *[]string               `json:"removedIds,omitempty"`
 	Status     ConfigWriteResultStatus `json:"status"`
 }
@@ -15969,7 +15969,7 @@ type DelegationUsageView struct {
 	// CurrentDepth Deepest live chain depth under this root.
 	CurrentDepth int `json:"currentDepth"`
 
-	// Disabled maxCount == 0 — every spawn under this principal is refused ( ruling A1).
+	// Disabled maxCount == 0 — every spawn under this principal is refused.
 	Disabled bool `json:"disabled"`
 	MaxCount int  `json:"maxCount"`
 	MaxDepth int  `json:"maxDepth"`
@@ -16142,7 +16142,7 @@ type FirstRunAccountDisclosure struct {
 		Username string `json:"username"`
 	} `json:"account"`
 
-	// Secret null for operator-provided: an operator secret is never echoed ( ②).
+	// Secret Null for operator-provided: an operator secret is never echoed ( ②).
 	Secret *struct {
 		// IssuedAt When this value was minted (process start).
 		IssuedAt *time.Time `json:"issuedAt,omitempty"`
@@ -16257,13 +16257,13 @@ type FollowUpItem struct {
 	QueueItemId   openapi_types.UUID  `json:"queueItemId"`
 	QueueSequence int64               `json:"queueSequence"`
 
-	// SourceKind S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
+	// SourceKind Steer attribution — null means NO attribution (ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
 	SourceKind *FollowUpItemSourceKind `json:"sourceKind"`
 	Status     FollowUpItemStatus      `json:"status"`
 	UpdatedAt  time.Time               `json:"updatedAt"`
 }
 
-// FollowUpItemSourceKind S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
+// FollowUpItemSourceKind Steer attribution — null means NO attribution (ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
 type FollowUpItemSourceKind string
 
 // FollowUpItemStatus defines model for FollowUpItem.Status.
@@ -16373,7 +16373,7 @@ type GuidanceConsumeResultStatus string
 
 // GuidanceCreateRequest defines model for GuidanceCreateRequest.
 type GuidanceCreateRequest struct {
-	// Content Guidance body markdown. Never carries sourceKind; the server pins `user` (ruling 1A).
+	// Content Guidance body markdown. Never carries sourceKind; the server pins `user`.
 	Content string `json:"content"`
 }
 
@@ -17375,7 +17375,7 @@ type InstanceOwnerTransferRequest struct {
 	TargetUserId openapi_types.UUID `json:"targetUserId"`
 }
 
-// InstanceOwnerView  owner pointer. Deliberately carries no account identifiers (no username/email/name): the users surface is ADMIN-only.
+// InstanceOwnerView Owner pointer. Deliberately carries no account identifiers (no username/email/name): the users surface is ADMIN-only.
 type InstanceOwnerView struct {
 	// AssignedAt ISO-8601 instant; null together with ownerUserId
 	AssignedAt *time.Time `json:"assignedAt"`
@@ -17465,7 +17465,7 @@ type InternalAuditAttempt struct {
 // InternalAuditAttemptStatus defines model for InternalAuditAttempt.Status.
 type InternalAuditAttemptStatus string
 
-// InternalAuditEntry  internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
+// InternalAuditEntry Internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
 type InternalAuditEntry struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 
@@ -17521,7 +17521,7 @@ type InternalAuditEntryType string
 type InternalAuditEntryDetailResponse struct {
 	Attempts []InternalAuditAttempt `json:"attempts"`
 
-	// Entry  internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
+	// Entry Internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
 	Entry    InternalAuditEntry   `json:"entry"`
 	Timeline []AuditTimelineEvent `json:"timeline"`
 }
@@ -17597,7 +17597,7 @@ type LegacyProviderModelProviderStatus string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
-	// Identifier  ruling #7: email (contains @) or username; renamed from the former email field.
+	// Identifier Ruling #7: email (contains @) or username; renamed from the former email field.
 	Identifier string `json:"identifier"`
 	Password   string `json:"password"`
 }
@@ -17628,7 +17628,7 @@ type McpApprovalRequiredDataRetryHeader string
 // McpApprovalRequiredDataStatus defines model for McpApprovalRequiredData.Status.
 type McpApprovalRequiredDataStatus int
 
-// McpApprovalRequiredError JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session fingerprint exists . The safe extension travels as `error.data` because MCP transports discard non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused (same session + tool + canonical arguments hash) before this response is emitted.
+// McpApprovalRequiredError JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session fingerprint exists. The safe extension travels as `error.data` because MCP transports discard non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused (same session + tool + canonical arguments hash) before this response is emitted.
 type McpApprovalRequiredError struct {
 	Error struct {
 		Code McpApprovalRequiredErrorErrorCode `json:"code"`
@@ -17682,7 +17682,7 @@ type McpBudgetCapExceededProblem struct {
 	Retryable *bool   `json:"retryable,omitempty"`
 	RunId     *string `json:"runId,omitempty"`
 
-	// ScopeId instance: the server name; workspace/session/run: the scope UUID.
+	// ScopeId Instance: the server name; workspace/session/run: the scope UUID.
 	ScopeId    string `json:"scopeId"`
 	ServerName string `json:"serverName"`
 	Status     int    `json:"status"`
@@ -17866,7 +17866,7 @@ type MePermissions struct {
 	Workspaces           *[]MePermissionsWorkspace `json:"workspaces,omitempty"`
 }
 
-// MePermissionsAtom  (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before the projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is listed in sources (the hit-source audit the permission-face rule asks for).
+// MePermissionsAtom : one effective atom, grouped by (actionClass, resource) — before the projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is listed in sources (the hit-source audit the permission-face rule asks for).
 type MePermissionsAtom struct {
 	ActionClass *string `json:"actionClass,omitempty"`
 
@@ -17902,7 +17902,7 @@ type MemberAddRequest struct {
 	// Role Defaults to EDITOR when omitted.
 	Role *MemberAddRequestRole `json:"role,omitempty"`
 
-	// Username Unique account username ( ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
+	// Username Unique account username ( rule). 2026-11-03 name-format rule: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
 	Username string `json:"username"`
 }
 
@@ -18019,7 +18019,7 @@ type MxcInstallSnapshot struct {
 	IsolationDisclaimer *string `json:"isolationDisclaimer,omitempty"`
 	ManagedVersion      *string `json:"managedVersion"`
 
-	// Maturity experimental: MXC is an early preview and not a security boundary.
+	// Maturity Experimental: MXC is an early preview and not a security boundary.
 	Maturity           *string `json:"maturity,omitempty"`
 	OverrideExecutable *string `json:"overrideExecutable"`
 	OverridePresent    bool    `json:"overridePresent"`
@@ -18086,7 +18086,7 @@ type OrgUnitCreateRequest struct {
 type OrgUnitCreatedResponse struct {
 	Id openapi_types.UUID `json:"id"`
 
-	// Path The de-hyphenated ltree path . A materialized index, not a second source of truth: parent_id decides the shape and the writer keeps them agreeing.
+	// Path The de-hyphenated ltree path. A materialized index, not a second source of truth: parent_id decides the shape and the writer keeps them agreeing.
 	Path string `json:"path"`
 }
 
@@ -18127,7 +18127,7 @@ type OrgUnitMemberMoveRequest struct {
 
 // OrgUnitMemberMoveResponse defines model for OrgUnitMemberMoveResponse.
 type OrgUnitMemberMoveResponse struct {
-	// AffectedWorkspaceIds G1: workspaces where this subject holds WS_OWNER. **Always present, empty array included** — an empty array is an answer ("no workspace is affected"), a missing field is a contract break.
+	// AffectedWorkspaceIds Workspaces where this subject holds WS_OWNER. **Always present, empty array included** — an empty array is an answer ("no workspace is affected"), a missing field is a contract break.
 	AffectedWorkspaceIds []openapi_types.UUID `json:"affectedWorkspaceIds"`
 
 	// AuditEvent The audit action written in the same transaction as the move.
@@ -18248,11 +18248,11 @@ type PluginActionView struct {
 type PluginAtomGrant struct {
 	Atom string `json:"atom"`
 
-	// Source S5 grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on this binding
+	// Source Grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on this binding
 	Source PluginAtomGrantSource `json:"source"`
 }
 
-// PluginAtomGrantSource S5 grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on this binding
+// PluginAtomGrantSource Grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on this binding
 type PluginAtomGrantSource string
 
 // PluginAttachRequest The client sends only the binding; the snapshot is taken server-side.
@@ -18287,7 +18287,7 @@ type PluginAuthorizationSummary struct {
 
 // PluginBindingCreateRequest Bind an installed plugin version to the calling workspace. `grantedAtoms` omitted keeps the builtin workspace default set (grant source `default`); a third-party plugin requires it explicitly (403 PLUGIN_GRANT_DENIED otherwise) and every atom must appear in the manifest's `requestedAtoms` (422 PLUGIN_MANIFEST_INVALID).
 type PluginBindingCreateRequest struct {
-	// GrantedAtoms Atoms to grant on this binding (S5 vocabulary)
+	// GrantedAtoms Atoms to grant on this binding
 	GrantedAtoms *[]string `json:"grantedAtoms,omitempty"`
 
 	// PluginId Registry id; the current version row is resolved server-side
@@ -18479,7 +18479,7 @@ type PolicyModeUpdateResponse struct {
 // PolicyModeUpdateResponseScope defines model for PolicyModeUpdateResponse.Scope.
 type PolicyModeUpdateResponseScope string
 
-// PresetGovernanceAtomView  R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted.
+// PresetGovernanceAtomView R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted.
 type PresetGovernanceAtomView struct {
 	// ActionClass Canonical atom name, e.g. action:read or WRITE_INSTANCE_CONTENT.
 	ActionClass string `json:"actionClass"`
@@ -18756,7 +18756,7 @@ type ProviderConnection struct {
 	// MaskedKey Always null; ordinary reads never derive a credential suffix.
 	MaskedKey *string `json:"maskedKey"`
 
-	// MaxInflight  resource governor: concurrent lease ceiling; null = unlimited.
+	// MaxInflight Resource governor: concurrent lease ceiling; null = unlimited.
 	MaxInflight *int `json:"maxInflight"`
 
 	// MaxQueue Reserved queue depth for this connection; admission never blocks, over-limit is refused with 429 RESOURCE_EXHAUSTED.
@@ -18896,7 +18896,7 @@ type ProviderConnectionUpdateRequest struct {
 	// ModelDiscoveryUrlCrossOrigin Response-only echo of the cross-origin warning; requests cannot set it.
 	ModelDiscoveryUrlCrossOrigin *bool `json:"modelDiscoveryUrlCrossOrigin,omitempty"`
 
-	// ModelLimits  per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows untouched, an empty array clears every model-level override, and a model entry that omits one of maxInflight/windowTokenBudget/windowSeconds inherits the connection-level value (null on the connection level = unlimited). Sending the field replaces the whole set, it never merges per key.
+	// ModelLimits Per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows untouched, an empty array clears every model-level override, and a model entry that omits one of maxInflight/windowTokenBudget/windowSeconds inherits the connection-level value (null on the connection level = unlimited). Sending the field replaces the whole set, it never merges per key.
 	ModelLimits *[]ModelLimit `json:"modelLimits,omitempty"`
 
 	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
@@ -18943,13 +18943,13 @@ type ProviderCredentialLeaseGrant struct {
 	Provider           string                                      `json:"provider"`
 	RouteProvider      string                                      `json:"routeProvider"`
 
-	// ToolsSupported /: effective per-connection tool capability after the catalog decision and any evidence-bearing connection override; absent means unsupported (Agent fails closed).
+	// ToolsSupported Effective per-connection tool capability after the catalog decision and any evidence-bearing connection override; absent means unsupported (Agent fails closed).
 	ToolsSupported *bool `json:"toolsSupported,omitempty"`
 
 	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
 	TransportHeaders *ProviderTransportHeaders `json:"transportHeaders,omitempty"`
 
-	// VisionSupported /: effective per-connection vision capability after the catalog decision and any evidence-bearing connection override; absent means unsupported.
+	// VisionSupported Effective per-connection vision capability after the catalog decision and any evidence-bearing connection override; absent means unsupported.
 	VisionSupported *bool `json:"visionSupported,omitempty"`
 }
 
@@ -18999,20 +18999,20 @@ type ProviderDefinitionModelDiscovery string
 type ProviderModel struct {
 	Capabilities ProviderModelCapabilities `json:"capabilities"`
 
-	// ContextWindowTokens  additive: max input tokens from the litellm cost map; absent when unknown
+	// ContextWindowTokens Additive: max input tokens from the litellm cost map; absent when unknown
 	ContextWindowTokens *int `json:"contextWindowTokens,omitempty"`
 
-	// InputModalities  additive: e.g. [text, image]; absent when unknown
+	// InputModalities Additive: e.g. [text, image]; absent when unknown
 	InputModalities *[]string `json:"inputModalities,omitempty"`
 
-	// MaxOutputTokens  additive: max output tokens; absent when unknown
+	// MaxOutputTokens Additive: max output tokens; absent when unknown
 	MaxOutputTokens *int   `json:"maxOutputTokens,omitempty"`
 	Name            string `json:"name"`
 
-	// OutputModalities  additive: e.g. [text] or [image]; absent when unknown
+	// OutputModalities Additive: e.g. [text] or [image]; absent when unknown
 	OutputModalities *[]string `json:"outputModalities,omitempty"`
 
-	// Pricing  additive: per-1M-token pricing from the litellm cost map; absent when unknown
+	// Pricing Additive: per-1M-token pricing from the litellm cost map; absent when unknown
 	Pricing    *ProviderModelPricing `json:"pricing,omitempty"`
 	Source     *ProviderModelSource  `json:"source"`
 	VerifiedAt *time.Time            `json:"verifiedAt"`
@@ -19026,7 +19026,7 @@ type ProviderModelCapabilities struct {
 	Audio *bool `json:"audio"`
 	Chat  bool  `json:"chat"`
 
-	// Image  additive: image-generation capability (litellm mode=image_generation or conservative name fallback)
+	// Image Additive: image-generation capability (litellm mode=image_generation or conservative name fallback)
 	Image  *bool `json:"image,omitempty"`
 	Pdf    *bool `json:"pdf"`
 	Tools  bool  `json:"tools"`
@@ -19041,7 +19041,7 @@ type ProviderModelCatalog struct {
 	Providers      map[string]ProviderModelProvider `json:"providers"`
 }
 
-// ProviderModelPricing  additive: per-1M-token pricing from the litellm cost map; absent when unknown
+// ProviderModelPricing Additive: per-1M-token pricing from the litellm cost map; absent when unknown
 type ProviderModelPricing struct {
 	// Currency Example: USD
 	Currency string  `json:"currency"`
@@ -19223,7 +19223,7 @@ type ProviderRequestFingerprintMetadata struct {
 }
 
 // ProviderRequestFingerprintStep One provider step record. The durable row keeps the request/response/error bytes
-// VERBATIM (user ruling 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
+// VERBATIM (decision 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
 // exposes the sha256 + byte count of those bytes, never the bytes themselves.
 type ProviderRequestFingerprintStep struct {
 	// Audit Attempt facts measured by the Agent for this step. Every nullable field is null when the
@@ -19322,7 +19322,7 @@ type RegisterRequest struct {
 	// Password Required; removed the server-generated local-mode password.
 	Password *string `json:"password,omitempty"`
 
-	// Username  ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN.
+	// Username Ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN.
 	Username *string `json:"username,omitempty"`
 }
 
@@ -19367,7 +19367,7 @@ type ResourceExhaustedProblemOutcome string
 // ResourceExhaustedProblemResourceKind Which resource class refused admission.
 type ResourceExhaustedProblemResourceKind string
 
-// RoleAtomInput  (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to narrow a workspace-domain atom to a path prefix.
+// RoleAtomInput : one atom on the role write face. A bare string ("read") keeps the historical meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to narrow a workspace-domain atom to a path prefix.
 type RoleAtomInput struct {
 	// ActionClass Atom name from GET /api/v1/presets/catalog
 	ActionClass string `json:"actionClass"`
@@ -19379,12 +19379,12 @@ type RoleAtomInput struct {
 	Resource *string `json:"resource"`
 }
 
-// RoleAtomView One permission atom of the access-role vocabulary, projected from PermissionAtomCatalog (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in either scope .
+// RoleAtomView One permission atom of the access-role vocabulary, projected from PermissionAtomCatalog (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in either scope.
 type RoleAtomView struct {
-	// AgentPrincipalForbidden  (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before the view dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into the refusal.
+	// AgentPrincipalForbidden : true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before the view dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into the refusal.
 	AgentPrincipalForbidden *bool `json:"agentPrincipalForbidden,omitempty"`
 
-	// Capability true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never materialized
+	// Capability True for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never materialized
 	Capability *bool `json:"capability,omitempty"`
 
 	// Description Human explanation of what granting this atom permits, resolved server-side from the same ?locale as displayName. Always non-empty for catalog atoms.
@@ -19394,7 +19394,7 @@ type RoleAtomView struct {
 	DisplayName *string `json:"displayName,omitempty"`
 	Name        *string `json:"name,omitempty"`
 
-	// Resource Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts.
+	// Resource Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); lets the write face narrow a workspace-domain atom to a path prefix, spelled fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts.
 	Resource   *string                 `json:"resource,omitempty"`
 	ScopeClass *RoleAtomViewScopeClass `json:"scopeClass,omitempty"`
 }
@@ -19402,7 +19402,7 @@ type RoleAtomView struct {
 // RoleAtomViewScopeClass defines model for RoleAtomView.ScopeClass.
 type RoleAtomViewScopeClass string
 
-// RoleCatalogView  + (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without reading code.
+// RoleCatalogView The atom vocabulary, the bindable scopes, and the built-in default grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without reading code.
 type RoleCatalogView struct {
 	Atoms []RoleAtomView `json:"atoms"`
 
@@ -19764,7 +19764,7 @@ type ScheduledTask struct {
 	// CronExpr cron only (5 fields, minute grain); always null for delay_once and interval.
 	CronExpr *string `json:"cronExpr"`
 
-	// ExpiresAt delay_once only: created_at + 7d TTL; cron and interval are always null.
+	// ExpiresAt Delay_once only: created_at + 7d TTL; cron and interval are always null.
 	ExpiresAt    *time.Time         `json:"expiresAt"`
 	Id           openapi_types.UUID `json:"id"`
 	LastMissedAt *time.Time         `json:"lastMissedAt"`
@@ -19849,7 +19849,7 @@ type ScheduledTaskCreateRequest struct {
 	// CronExpr Required for cron; exactly 5 fields (minute grain, no seconds).
 	CronExpr *string `json:"cronExpr,omitempty"`
 
-	// IntervalSeconds Required for interval: period in seconds, at least 60 (D24-09; the DB CHECK holds the same bound). The first fire is now + intervalSeconds; forbidden for other trigger kinds.
+	// IntervalSeconds Required for interval: period in seconds, at least 60 (the DB CHECK holds the same bound). The first fire is now + intervalSeconds; forbidden for other trigger kinds.
 	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
 
 	// Payload Required for job_dispatch: {command, args?, cwd?, timeoutSecs?}; dispatched with scope=workspace and source=scheduled.
@@ -20414,7 +20414,7 @@ type SessionConfigEffectiveBounds struct {
 	Sources  *[]string `json:"sources,omitempty"`
 }
 
-// SessionConfigSnapshot The frozen `sessions.config_snapshot` document ( / DEV-017 §3). Its shape is the
+// SessionConfigSnapshot The frozen `sessions.config_snapshot` document (DEV-017 §3). Its shape is the
 // snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
 // on a child session, updatedBy after a write) are optional rather than always present.
 // CP does not re-resolve the upper layers to produce it: values are what this session holds.
@@ -20725,7 +20725,7 @@ type SessionMessage struct {
 	Content     string           `json:"content"`
 	CreatedAt   time.Time        `json:"createdAt"`
 
-	// Delivery  (V120): durable delivery audience of a Message — the composer TO / CC selection survives refreshes (ends ). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions are NOT stored there (they are rebuilt from the body + roster) with ONE exception: ① records, in `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal messages without a miss, and whenever nothing was missed (no empty marker is ever synthesized).
+	// Delivery Durable delivery audience of a Message — the composer TO / CC selection survives refreshes (ends ). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions are NOT stored there (they are rebuilt from the body + roster) with ONE exception: ① records, in `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal messages without a miss, and whenever nothing was missed (no empty marker is ever synthesized).
 	Delivery *struct {
 		Cc *[]openapi_types.UUID `json:"cc,omitempty"`
 		To *[]openapi_types.UUID `json:"to,omitempty"`
@@ -20739,7 +20739,7 @@ type SessionMessage struct {
 	JobSummary  *[]map[string]any  `json:"jobSummary,omitempty"`
 	Partial     *bool              `json:"partial,omitempty"`
 
-	// ParticipantId  (V121): durable actor attribution — the session participant that produced this Message (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032).
+	// ParticipantId Durable actor attribution — the session participant that produced this Message (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032).
 	ParticipantId *openapi_types.UUID `json:"participantId,omitempty"`
 
 	// Reasoning Reasoning text persisted with this assistant Message — the same text the live Run rendered as a thinking block. Absent for Messages written before V150 (no backfill: reasoning accumulates from the implementation date on).
@@ -20897,7 +20897,7 @@ type SessionMonitorSession struct {
 	UpdatedAt            *time.Time          `json:"updatedAt"`
 }
 
-// SessionParticipantCapabilities What the caller may do in this conversation, computed at read time and never cached . manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
+// SessionParticipantCapabilities What the caller may do in this conversation, computed at read time and never cached. manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
 type SessionParticipantCapabilities struct {
 	Manage  bool `json:"manage"`
 	Mention bool `json:"mention"`
@@ -20942,7 +20942,7 @@ type SessionParticipantCreateRequestWakePolicy string
 
 // SessionParticipantListResponse defines model for SessionParticipantListResponse.
 type SessionParticipantListResponse struct {
-	// Capabilities What the caller may do in this conversation, computed at read time and never cached . manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
+	// Capabilities What the caller may do in this conversation, computed at read time and never cached. manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
 	Capabilities SessionParticipantCapabilities `json:"capabilities"`
 	Participants []SessionParticipantView       `json:"participants"`
 }
@@ -20959,7 +20959,7 @@ type SessionParticipantUpdateRequest struct {
 	// SessionPermission Omitted keeps the current value; null returns to base inheritance; [] explicitly grants nothing. Any atom outside base is rejected with PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE.
 	SessionPermission *[]SessionPermissionAtom `json:"sessionPermission"`
 
-	// WakeConfig  Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
+	// WakeConfig Per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
 	WakeConfig *struct {
 		IntervalSeconds *int `json:"intervalSeconds,omitempty"`
 		JitterSeconds   *int `json:"jitterSeconds,omitempty"`
@@ -20988,7 +20988,7 @@ type SessionParticipantView struct {
 	// DefaultModelProvider AGENT participants only: the participant agent model intent; null for HUMAN.
 	DefaultModelProvider *string `json:"defaultModelProvider"`
 
-	// DeliveryDefaults  (V134): roster-level default delivery targets consumed by the composer prefill; null = not configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}.
+	// DeliveryDefaults Roster-level default delivery targets consumed by the composer prefill; null = not configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}.
 	DeliveryDefaults *[]SessionParticipantViewDeliveryDefaults `json:"deliveryDefaults"`
 	DisabledAt       *time.Time                                `json:"disabledAt"`
 
@@ -21015,7 +21015,7 @@ type SessionParticipantView struct {
 	RespondPolicy SessionParticipantViewRespondPolicy `json:"respondPolicy"`
 	Role          SessionParticipantViewRole          `json:"role"`
 
-	// SelfOwned  + : the caller may send as this row (mirrors the asParticipantId gate), so the UI can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`), or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the conversation.
+	// SelfOwned The caller may send as this row (mirrors the asParticipantId gate), so the UI can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`), or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the conversation.
 	SelfOwned bool `json:"selfOwned"`
 
 	// SessionPermission Member-scoped subset; null = inherit base, [] = explicit no permission.
@@ -21024,7 +21024,7 @@ type SessionParticipantView struct {
 	// Source AGENT participants report organization; they are organization members, not personal or workspace-owned resources. HUMAN participants keep their existing source values.
 	Source SessionParticipantViewSource `json:"source"`
 
-	// WakeConfig  Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
+	// WakeConfig Per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
 	WakeConfig *struct {
 		IntervalSeconds *int `json:"intervalSeconds,omitempty"`
 		JitterSeconds   *int `json:"jitterSeconds,omitempty"`
@@ -21119,7 +21119,7 @@ type SessionRunsResponse struct {
 	Size      int                 `json:"size"`
 }
 
-// SessionSummary  (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.
+// SessionSummary One row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.
 type SessionSummary struct {
 	// AgentPrincipalId The first enabled Agent in the Session default TO set; null when that set is empty.
 	AgentPrincipalId       *openapi_types.UUID                 `json:"agentPrincipalId"`
@@ -21131,7 +21131,7 @@ type SessionSummary struct {
 	// Isolation The mode the NEXT run will freeze. Existing rows default to workspace.
 	Isolation SessionSummaryIsolation `json:"isolation"`
 
-	// Kind `SPAWN` = delegated child session .
+	// Kind `SPAWN` = delegated child session.
 	Kind          *string `json:"kind"`
 	ModelName     *string `json:"modelName"`
 	ModelProvider *string `json:"modelProvider"`
@@ -21164,7 +21164,7 @@ type SessionTemporaryGrantAtom struct {
 	Resource *string `json:"resource,omitempty"`
 }
 
-// SessionTemporaryGrantRequest The write face of / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
+// SessionTemporaryGrantRequest The write face of / : {atoms, ttlSeconds?}. Every atom must be covered by
 // one the caller already holds in this workspace (resource prefixes for fs: keys are compared as
 // prefixes inside the same root); capability atoms are refused.
 type SessionTemporaryGrantRequest struct {
@@ -21237,7 +21237,7 @@ type SkillBindingCreateRequest struct {
 	ScopeType SkillBindingCreateRequestScopeType `json:"scopeType"`
 	SkillId   openapi_types.UUID                 `json:"skillId"`
 
-	// SubjectId Always required: v1 has no instance-wide shared tier (D28-14)
+	// SubjectId Always required: v1 has no instance-wide shared tier
 	SubjectId   openapi_types.UUID                   `json:"subjectId"`
 	SubjectType SkillBindingCreateRequestSubjectType `json:"subjectType"`
 }
@@ -21299,7 +21299,7 @@ type SkillImportItem struct {
 	// SourcePath Workspace-relative path of the source file, compared against the definition directory name
 	SourcePath string `json:"sourcePath"`
 
-	// Trusted D28-09 rule 1: only an instance administrator may set this to true. Not accepted at all when the request targets the personal layer: a type=user item carrying the key is 400 INVALID_REQUEST (whole request, nothing written) and personal rows are always stored trusted=false (P-189-1).
+	// Trusted Only an instance administrator may set this to true. Not accepted at all when the request targets the personal layer: a type=user item carrying the key is 400 INVALID_REQUEST (whole request, nothing written) and personal rows are always stored trusted=false.
 	Trusted *bool `json:"trusted,omitempty"`
 }
 
@@ -21333,7 +21333,7 @@ type SkillImportResult struct {
 	BodyTokensEst int                     `json:"bodyTokensEst"`
 	Name          string                  `json:"name"`
 
-	// Oversize D28-15: marked only — the definition stays available
+	// Oversize Marked only — the definition stays available
 	Oversize bool               `json:"oversize"`
 	SkillId  openapi_types.UUID `json:"skillId"`
 	Version  int                `json:"version"`
@@ -21414,7 +21414,7 @@ type TeamTaskBoard struct {
 	SessionId openapi_types.UUID `json:"sessionId"`
 	Tasks     []TeamTaskRow      `json:"tasks"`
 
-	// TeamRootSessionId the board key — the tree root; the UI filters out rows whose teamRootSessionId does not match (N4)
+	// TeamRootSessionId the board key — the tree root; the UI filters out rows whose teamRootSessionId does not match
 	TeamRootSessionId openapi_types.UUID `json:"teamRootSessionId"`
 }
 
@@ -21662,7 +21662,7 @@ type UserAdminPage struct {
 
 // UserAdminView Admin view of an account (list rows and detail share the shape). Deliberately carries no password_hash, token_version or session_version.
 type UserAdminView struct {
-	// Capabilities Binding-backed capability projection that replaces the retired role string .
+	// Capabilities Binding-backed capability projection that replaces the retired role string.
 	Capabilities *UserCapabilities `json:"capabilities,omitempty"`
 	CreatedAt    *time.Time        `json:"createdAt,omitempty"`
 
@@ -21680,7 +21680,7 @@ type UserAdminView struct {
 // UserAdminViewStatus defines model for UserAdminView.Status.
 type UserAdminViewStatus string
 
-// UserCapabilities Binding-backed capability projection that replaces the retired role string .
+// UserCapabilities Binding-backed capability projection that replaces the retired role string.
 type UserCapabilities struct {
 	IsInstanceAdmin  *bool                 `json:"isInstanceAdmin,omitempty"`
 	IsInstanceSuper  *bool                 `json:"isInstanceSuper,omitempty"`
@@ -21695,7 +21695,7 @@ type UserCreateRequest struct {
 	// Password optional; when absent the server generates a one-time password
 	Password *string `json:"password,omitempty"`
 
-	// Username optional; v29 (2026-11-04) name rule shared with agent subject names: letters any case / Chinese characters / digits, must not start with a digit, no spaces or symbols, 1-32 chars; derived from the email when absent; invalid shape is 400 USERNAME_INVALID
+	// Username Optional; v29 (2026-11-04) name rule shared with agent subject names: letters any case / Chinese characters / digits, must not start with a digit, no spaces or symbols, 1-32 chars; derived from the email when absent; invalid shape is 400 USERNAME_INVALID
 	Username *string `json:"username,omitempty"`
 }
 
@@ -21926,14 +21926,14 @@ type WorkspaceAgentBindableCandidateViewOrigin string
 
 // WorkspaceAgentCapView defines model for WorkspaceAgentCapView.
 type WorkspaceAgentCapView struct {
-	// CapSource  guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
+	// CapSource Guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
 	CapSource   WorkspaceAgentCapViewCapSource `json:"capSource"`
 	Permissions []WorkspaceAgentPermission     `json:"permissions"`
 	PrincipalId openapi_types.UUID             `json:"principalId"`
 	WorkspaceId openapi_types.UUID             `json:"workspaceId"`
 }
 
-// WorkspaceAgentCapViewCapSource  guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
+// WorkspaceAgentCapViewCapSource Guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
 type WorkspaceAgentCapViewCapSource string
 
 // WorkspaceAgentDefaultView defines model for WorkspaceAgentDefaultView.
@@ -21974,7 +21974,7 @@ type WorkspaceAgentView struct {
 	// CapSource How the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).
 	CapSource *string `json:"capSource"`
 
-	// ContextPolicy  (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since , the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.
+	// ContextPolicy The subject memory policy {memory:{enabled,writeMode,types}} plus, since , the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.
 	ContextPolicy *map[string]any `json:"contextPolicy"`
 	CreatedAt     time.Time       `json:"createdAt"`
 
@@ -21987,10 +21987,10 @@ type WorkspaceAgentView struct {
 	// Disabled D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.
 	Disabled bool `json:"disabled"`
 
-	// Hooks  V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).
+	// Hooks The subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).
 	Hooks *map[string]any `json:"hooks"`
 
-	// IsDefault  (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.
+	// IsDefault This row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.
 	IsDefault *bool  `json:"isDefault,omitempty"`
 	Name      string `json:"name"`
 
@@ -22000,7 +22000,7 @@ type WorkspaceAgentView struct {
 	// PermissionsSnapshot Frozen cap stored on the Workspace binding (always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.
 	PermissionsSnapshot []WorkspaceAgentPermission `json:"permissionsSnapshot"`
 
-	// PresetIds  (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.
+	// PresetIds The workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.
 	PresetIds    []openapi_types.UUID `json:"presetIds"`
 	PrincipalId  openapi_types.UUID   `json:"principalId"`
 	TemplateId   *string              `json:"templateId"`
@@ -22010,7 +22010,7 @@ type WorkspaceAgentView struct {
 // WorkspaceAgentViewOrigin Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.
 type WorkspaceAgentViewOrigin string
 
-// WorkspaceAuditEntry  workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side; `requestId` is deliberately exposed for governance correlation.
+// WorkspaceAuditEntry Workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side; `requestId` is deliberately exposed for governance correlation.
 type WorkspaceAuditEntry struct {
 	// Action Original audit_logs.action.
 	Action string `json:"action"`
@@ -22070,7 +22070,7 @@ type WorkspaceCapabilityPreflightRequestStorageMode string
 
 // WorkspaceCreateRequest defines model for WorkspaceCreateRequest.
 type WorkspaceCreateRequest struct {
-	// DefaultRootPath  creation-time selector for the Workspace default root. Required for multiple roots; may be omitted for one root. It is not stored as a second identity: the selected declared root id becomes defaultWorkingRootId. Errors: DEFAULT_WORKING_ROOT_REQUIRED / DEFAULT_WORKING_ROOT_INVALID.
+	// DefaultRootPath Creation-time selector for the Workspace default root. Required for multiple roots; may be omitted for one root. It is not stored as a second identity: the selected declared root id becomes defaultWorkingRootId. Errors: DEFAULT_WORKING_ROOT_REQUIRED / DEFAULT_WORKING_ROOT_INVALID.
 	DefaultRootPath *string                              `json:"defaultRootPath,omitempty"`
 	Description     *string                              `json:"description"`
 	ExecutionMode   *WorkspaceCreateRequestExecutionMode `json:"executionMode,omitempty"`
@@ -22115,7 +22115,7 @@ type WorkspaceCreateRequestRootsAccess string
 // WorkspaceCreateRequestStorageMode Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.
 type WorkspaceCreateRequestStorageMode string
 
-// WorkspaceEnvironment  naming note: this route/schema describes the execution environment (storage, backend capability, materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on Workspace.runtimeEnv.
+// WorkspaceEnvironment Naming note: this route/schema describes the execution environment (storage, backend capability, materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on Workspace.runtimeEnv.
 type WorkspaceEnvironment struct {
 	Capability    BackendCapabilitySnapshot         `json:"capability"`
 	ExecutionMode WorkspaceEnvironmentExecutionMode `json:"executionMode"`
@@ -22406,7 +22406,7 @@ type WorkspaceRoot struct {
 	// Id Stable declared-root identity. It is independent of Workspace id and array position.
 	Id openapi_types.UUID `json:"id"`
 
-	// Path  B12: workspace-relative POSIX path (nullable). Null for the default root itself, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.
+	// Path Workspace-relative POSIX path (nullable). Null for the default root itself, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.
 	Path *string `json:"path"`
 
 	// Position Display order only. It has no authorization or default-root meaning.
@@ -23174,12 +23174,12 @@ type ChatEventsParams struct {
 	// SessionId Session to subscribe to (must belong to current workspace/user)
 	SessionId string `form:"sessionId" json:"sessionId"`
 
-	// AsParticipantId B-3 (D23-28): optional participant view. Declared => the stream is
+	// AsParticipantId Optional participant view. Declared => the stream is
 	// filtered by producer — only events produced by that participant row plus
 	// producer-less system events. Undeclared => the full stream (observer semantics,
 	// which is what existing consumers keep using. Filtering is by producer, never by
 	// visibility; @mention targeting ("sent to whom") is 0624 scope. The caller must be
-	// authorised to act for the participant (D23-08 gate) — otherwise 403
+	// authorised to act for the participant — otherwise 403
 	// `PARTICIPANT_CAP_DENIED`. A workspace-less (independent) session supports a declared
 	// participant view too: the gate is the participant gate above, not a workspace context
 	// so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
@@ -23307,7 +23307,7 @@ type ListOrgUnitsParams struct {
 	// Q Case-insensitive name search (ILIKE %q%) inside the visible subtree; ignores parentId. Matches the stored name, not the translated one.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Locale Read-face language for seeded unit names (DSD-1520 D3(c)). Blank/absent falls back to Accept-Language, then to the default zh-CN; a locale without a label answers the stored name. Affects names only, never the tree shape.
+	// Locale Read-face language for seeded unit names (c)). Blank/absent falls back to Accept-Language, then to the default zh-CN; a locale without a label answers the stored name. Affects names only, never the tree shape.
 	Locale *string `form:"locale,omitempty" json:"locale,omitempty"`
 }
 
@@ -23392,7 +23392,7 @@ type ListPolicyToolFacesParamsScope string
 
 // ListRolesParams defines parameters for ListRoles.
 type ListRolesParams struct {
-	// WorkspaceId Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace. Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it .
+	// WorkspaceId Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace. Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it.
 	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
 }
 
@@ -23475,7 +23475,7 @@ type ReadScratchpadNotebookRange200JSONResponseBody struct {
 
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
-	// Scope Optional read-face selector . The only accepted value is workspaceless; omit it for the workspace-scoped list.
+	// Scope Optional read-face selector. The only accepted value is workspaceless; omit it for the workspace-scoped list.
 	Scope        *ListSessionsParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
 	XWorkspaceId *openapi_types.UUID      `json:"X-Workspace-Id,omitempty"`
 }
@@ -23546,7 +23546,7 @@ type ListMessagesParams struct {
 	// BranchId Returns only messages visible on this server-resolved branch path.
 	BranchId openapi_types.UUID `form:"branchId" json:"branchId"`
 
-	// Limit  page size. Only meaningful together with pagination: an absent `limit` with `before` present defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in the response. Negative/zero ⇒ 400 INVALID_REQUEST.
+	// Limit Page size. Only meaningful together with pagination: an absent `limit` with `before` present defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in the response. Negative/zero ⇒ 400 INVALID_REQUEST.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Before Opaque cursor returned as `nextCursor`; asks for the page strictly OLDER than that boundary. Clients must not parse it. An invalid cursor ⇒ 400 INVALID_CURSOR.
@@ -23720,7 +23720,7 @@ type ListWorkspaceAgentsParams struct {
 
 // SetWorkspaceAgentCapJSONBody defines body for SetWorkspaceAgentCap for application/json ContentType.
 type SetWorkspaceAgentCapJSONBody struct {
-	// Permissions Optional . Absent = inherit the role baseline; present (including []) = this exact cap, frozen as `capSource='explicit'`.
+	// Permissions Optional. Absent = inherit the role baseline; present (including []) = this exact cap, frozen as `capSource='explicit'`.
 	Permissions *[]WorkspaceAgentPermission `json:"permissions,omitempty"`
 }
 
@@ -24041,7 +24041,7 @@ type ReadContextEventsParams struct {
 
 // AppendContextEventJSONBody defines body for AppendContextEvent for application/json ContentType.
 type AppendContextEventJSONBody struct {
-	// CorrelationId Run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body branch_id is rejected .
+	// CorrelationId Run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body branch_id is rejected.
 	CorrelationId *string         `json:"correlation_id,omitempty"`
 	Payload       *map[string]any `json:"payload,omitempty"`
 	Type          *string         `json:"type,omitempty"`
@@ -24068,10 +24068,10 @@ type ReplayContext200JSONResponseBody struct {
 type ContextSnapshotParams struct {
 	AfterSequence *int64 `form:"afterSequence,omitempty" json:"afterSequence,omitempty"`
 
-	// BranchId CP-validated branch selector; unknown/foreign branch fails closed .
+	// BranchId CP-validated branch selector; unknown/foreign branch fails closed.
 	BranchId *string `form:"branchId,omitempty" json:"branchId,omitempty"`
 
-	// RunId Resolves the durable Run branch; must agree with branchId when both are given .
+	// RunId Resolves the durable Run branch; must agree with branchId when both are given.
 	RunId *string `form:"runId,omitempty" json:"runId,omitempty"`
 }
 
@@ -27504,7 +27504,7 @@ type ServerInterface interface {
 	// RemoveOrgUnitMember Deactivate one human/agent and remove it from its org unit
 	// (DELETE /api/v1/org-units/{unitId}/members/{memberId})
 	RemoveOrgUnitMember(w http.ResponseWriter, r *http.Request, unitId openapi_types.UUID, memberId openapi_types.UUID, params RemoveOrgUnitMemberParams)
-	// MoveOrgUnitMember Add or move one human/agent into an org unit (G1: affected workspaces + audit + confirmation)
+	// MoveOrgUnitMember Add or move one human/agent into an org unit (affected workspaces + audit + confirmation)
 	// (PUT /api/v1/org-units/{unitId}/members/{memberId})
 	MoveOrgUnitMember(w http.ResponseWriter, r *http.Request, unitId openapi_types.UUID, memberId openapi_types.UUID, params MoveOrgUnitMemberParams)
 	// MoveOrgUnit Move an org unit under a new parent (rejects rings with 422)
@@ -27679,7 +27679,7 @@ type ServerInterface interface {
 	// CreateSession Create a new chat session
 	// (POST /api/v1/sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request, params CreateSessionParams)
-	// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
+	// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue
 	// (POST /api/v1/sessions/{childSessionId}/steers)
 	SteerChildSession(w http.ResponseWriter, r *http.Request, childSessionId openapi_types.UUID, params SteerChildSessionParams)
 	// DeleteSession Delete one session
@@ -27718,10 +27718,10 @@ type ServerInterface interface {
 	// CompactSessionContext Compact the context of one session
 	// (POST /api/v1/sessions/{sessionId}/compact)
 	CompactSessionContext(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// GetSessionConfig Read a session's frozen configuration snapshot ( / DEV-017 §3)
+	// GetSessionConfig Read a session's frozen configuration snapshot (DEV-017 §3)
 	// (GET /api/v1/sessions/{sessionId}/config)
 	GetSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// PatchSessionConfig Change a session's frozen configuration ( / DEV-017 §3)
+	// PatchSessionConfig Change a session's frozen configuration (DEV-017 §3)
 	// (PATCH /api/v1/sessions/{sessionId}/config)
 	PatchSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// ResetSessionConfigKey Restore one config key to its inherited value
@@ -27799,13 +27799,13 @@ type ServerInterface interface {
 	// ListSessionScheduledTasks List scheduled tasks targeting one Session
 	// (GET /api/v1/sessions/{sessionId}/scheduled-tasks)
 	ListSessionScheduledTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListSessionScheduledTasksParams)
-	// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
+	// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session
 	// (GET /api/v1/sessions/{sessionId}/team-tasks)
 	GetSessionTeamTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// GetSessionTeamTask One board card (same wire shape as a board row; the UI consumes the list row's expansion instead)
 	// (GET /api/v1/sessions/{sessionId}/team-tasks/{taskId})
 	GetSessionTeamTask(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, taskId openapi_types.UUID)
-	// ListSessionTemporaryGrants Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
+	// ListSessionTemporaryGrants Session-scoped temporary capability tokens ; live rows only
 	// (GET /api/v1/sessions/{sessionId}/temporary-grants)
 	ListSessionTemporaryGrants(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// IssueSessionTemporaryGrant Issue a session-scoped temporary capability token
@@ -29661,7 +29661,7 @@ func (_ Unimplemented) RemoveOrgUnitMember(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// MoveOrgUnitMember Add or move one human/agent into an org unit (G1: affected workspaces + audit + confirmation)
+// MoveOrgUnitMember Add or move one human/agent into an org unit (affected workspaces + audit + confirmation)
 // (PUT /api/v1/org-units/{unitId}/members/{memberId})
 func (_ Unimplemented) MoveOrgUnitMember(w http.ResponseWriter, r *http.Request, unitId openapi_types.UUID, memberId openapi_types.UUID, params MoveOrgUnitMemberParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -30007,7 +30007,7 @@ func (_ Unimplemented) CreateSession(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
+// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue
 // (POST /api/v1/sessions/{childSessionId}/steers)
 func (_ Unimplemented) SteerChildSession(w http.ResponseWriter, r *http.Request, childSessionId openapi_types.UUID, params SteerChildSessionParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -30085,13 +30085,13 @@ func (_ Unimplemented) CompactSessionContext(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionConfig Read a session's frozen configuration snapshot ( / DEV-017 §3)
+// GetSessionConfig Read a session's frozen configuration snapshot (DEV-017 §3)
 // (GET /api/v1/sessions/{sessionId}/config)
 func (_ Unimplemented) GetSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PatchSessionConfig Change a session's frozen configuration ( / DEV-017 §3)
+// PatchSessionConfig Change a session's frozen configuration (DEV-017 §3)
 // (PATCH /api/v1/sessions/{sessionId}/config)
 func (_ Unimplemented) PatchSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -30247,7 +30247,7 @@ func (_ Unimplemented) ListSessionScheduledTasks(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
+// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session
 // (GET /api/v1/sessions/{sessionId}/team-tasks)
 func (_ Unimplemented) GetSessionTeamTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -30259,7 +30259,7 @@ func (_ Unimplemented) GetSessionTeamTask(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSessionTemporaryGrants Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
+// ListSessionTemporaryGrants Session-scoped temporary capability tokens ; live rows only
 // (GET /api/v1/sessions/{sessionId}/temporary-grants)
 func (_ Unimplemented) ListSessionTemporaryGrants(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)

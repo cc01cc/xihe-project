@@ -125,7 +125,7 @@
     summary: Get the output of one workspace job
     security:
       - bearerAuth: []
-    description: " canonical durable job output resume (path key = domain `jobId`). Byte-cursor
+    description: "Canonical durable job output resume (path key = domain `jobId`). Byte-cursor
       pagination over the container-side job output file; UTF-8 boundaries are guaranteed by the Runtime. Access =
       Workspace membership; ownership is (jobId, workspaceId) double-keyed (foreign/missing collapse to 404 without
       leaking existence)."

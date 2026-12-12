@@ -79,7 +79,7 @@
     summary: Effective capabilities of the caller
     description: "Instance-scope materialized atoms plus one entry per active workspace membership. Read-only self service:
       the data source is the caller's role bindings plus the materialized grants union (users.role is never read).
-      (RBAC P1-1): atoms are grouped by (actionClass, resource) and each carries sources — the hit-source audit
+      : atoms are grouped by (actionClass, resource) and each carries sources — the hit-source audit
       (which grant / role / scope produced it), so a permission face can explain itself instead of only listing names."
     security:
       - bearerAuth: []
@@ -103,7 +103,7 @@
       source keys have an empty symmetric difference against that workspace entry in /me/permissions. Self is always
       readable; another subject requires the instance MANAGE_WORKSPACE_MEMBERS atom or the workspace member-management
       atom (an OWNER passes through the workspace atom). A missing atom and an unknown userId answer identically (same
-      status, code and detail) so existence is never leaked . This endpoint never answers 403: the refusal is
+      status, code and detail) so existence is never leaked. This endpoint never answers 403: the refusal is
       404 MEMBER_NOT_FOUND and nothing else."
     security:
       - bearerAuth: []
@@ -134,7 +134,7 @@
         $ref: ../components/common.yaml#/responses/Problem
         description: "The refusal, and the ONLY refusal this endpoint emits: MEMBER_NOT_FOUND, whether the caller lacks the
           member-management atom, the subject is not a member, or the userId does not exist — all three are
-          indistinguishable on purpose . Reason this is a single shape rather than 403 + 404: the two native
+          indistinguishable on purpose. Reason this is a single shape rather than 403 + 404: the two native
           gates disagree in form (authorize answers 403 WORKSPACE_FORBIDDEN, the membership lookup answers 404
           MEMBER_NOT_FOUND), so exposing each in its own shape would let a caller test whether an account is a member of
           this workspace."
@@ -146,7 +146,7 @@
     summary: Get the current authenticated user
     description: "Returns the account view plus the coarse capability projection. The authoritative per-atom projection is
       GET /api/v1/me/permissions; this object only carries isInstanceAdmin / isInstanceSuper / workspaceAdminOf. The
-      retired role string is never returned ."
+      retired role string is never returned."
     security:
       - bearerAuth: []
     responses:
@@ -212,7 +212,7 @@
     security: []
     responses:
       "200":
-        description: "generated-secret carries {value, issuedAt} exactly once; operator-provided carries secret: null and
+        description: "Generated-secret carries {value, issuedAt} exactly once; operator-provided carries secret: null and
           source: env"
         content:
           application/json:
@@ -480,7 +480,7 @@
       OWNER_TARGET_UNAVAILABLE: a disabled account could never use the ownership and would leave the instance without a
       usable super admin), not be soft-deleted (409 USER_DELETED) and hold the instance ADMIN capability — an
       instance-scope ADMIN/SUPER_ADMIN role binding, never the legacy users.role column — else 409
-      OWNER_TARGET_NOT_ADMIN . One transaction (lock order instance_owner -> users -> role_bindings):
+      OWNER_TARGET_NOT_ADMIN. One transaction (lock order instance_owner -> users -> role_bindings):
       instance lock -> owner/emergency gate -> target checks -> password -> binding handover (the incoming owner gets
       SUPER_ADMIN, the outgoing owner is left on ADMIN) -> materialized atom reconciliation -> token_version bump ->
       single-row UPDATE -> durable audit. Normal face audits instance_owner_transferred (detail from/to, never the

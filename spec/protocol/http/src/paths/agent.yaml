@@ -91,7 +91,7 @@
                 type: array
                 items:
                   $ref: ../schemas/agent.yaml#/WorkspaceAgentPermission
-                description: Optional . Absent = inherit the role baseline; present (including []) = this exact cap, frozen as
+                description: Optional. Absent = inherit the role baseline; present (including []) = this exact cap, frozen as
                   `capSource='explicit'`.
           examples:
             explicitCap:
@@ -161,7 +161,7 @@
       - agent
     operationId: setWorkspaceAgentDefault
     summary: Make one bound Workspace Agent the default for new sessions
-    description: " (user ruling 2026-11-20 00:28, option A). Requires MANAGE_WORKSPACE_AGENTS in this Workspace. At
+    description: "This endpoint requires MANAGE_WORKSPACE_AGENTS in this Workspace. At
       most one Agent per Workspace is the default (partial unique index ux_workspace_agents_default), so the call clears
       the previous flag before setting this one; the switch is journaled as the durable audit action
       workspace_agent_default_changed with principalId/from/to — ids only, never display names. Only a principal that
@@ -298,7 +298,7 @@
       Workspace; this face counts server-side by (workspace, default-TO agent principal) and is
       therefore the only honest source for the number.
 
-      Two invariants that must stay independent (Lead ruling 2026-11-17): the COUNT never applies
+      Two invariants that must stay independent (decision 2026-11-17): the COUNT never applies
       read visibility (so it cannot under-report), and CONTENT (title) is projected only for a row
       the caller may read (b keeps managers out of content read) — an unreadable row
       answers title:null, readable:false and is still counted.
@@ -401,7 +401,7 @@
     operationId: listAgentMemories
     summary: List one agent's memory (subject-level, V107)
     description: |
-      V107 (user ruling 2026-11-04): memory belongs to the **agent principal**, not to a workspace, so
+      V107 (decision 2026-11-04): memory belongs to the **agent principal**, not to a workspace, so
       the same principal reads one memory set in every workspace it is bound to. `workspaceId` is a
       **required** query parameter and is used only as the authorization context: the workspace agent
       visibility gate is evaluated there and the read returns identical rows for any workspace the
@@ -723,7 +723,7 @@
     operationId: exportAgentMemoriesOwn
     summary: Export every live memory the authenticated subject owns
     description: |
-      The data subject's own portability face . The target user comes ONLY from the
+      The data subject's own portability face. The target user comes ONLY from the
       authenticated call subject; the `principalId` path segment is shape-checked for a stable
       400 and can never select another user. Ownership is exactly `owner_kind=user` with
       `user_id=actor`, or `owner_kind=agent_user` with `subject_user_id=actor`;
@@ -821,7 +821,7 @@
       The agent-principal role binding surface. It reads the `role_bindings` rows whose
       `subject_type='agent_principal'` and `subject_id={principalId}`; user bindings keep using
       `GET /api/v1/bindings` (that surface stays user-only and unchanged).
-      Gate: `MANAGE_AGENT_PRINCIPALS` (N1, instance tier) **or** `MANAGE_WORKSPACE_AGENTS` evaluated
+      Gate: `MANAGE_AGENT_PRINCIPALS` (instance tier) **or** `MANAGE_WORKSPACE_AGENTS` evaluated
       in the optional `workspaceId` authorization context; without either the answer is 403. A
       principal the caller cannot see answers 404 `AGENT_PRINCIPAL_NOT_FOUND` (same body as a
       missing id — no existence oracle).
@@ -893,7 +893,7 @@
       already sees the new capability (no cache warm-up, no background job).
       Gates: `MANAGE_AGENT_PRINCIPALS` (instance tier) or `MANAGE_WORKSPACE_AGENTS` in `workspaceId`;
       the actor can never be the subject itself (an agent cannot bind itself).
-      Scope is **server-derived** (Lead ruling 2026-11-05, real-stack gap 2): the body carries
+      Scope is **server-derived** (decision 2026-11-05, real-stack finding): the body carries
       only `presetId`; a `workspaceId` authorization context derives workspace scope, no context
       derives the instance scope (which requires `MANAGE_AGENT_PRINCIPALS`). The caller can never
       choose a scope it cannot authorize, so `scopeType`/`scopeId` in the body are rejected.
@@ -984,7 +984,7 @@
       transaction (the capability disappears for the agent's next session). Only a **seed
       binding** (`is_seed=true`, written by the seeding/creation defaults) is immutable ⇒
       **409 `ROLE_BINDING_IMMUTABLE`**; a user-created binding of a system role is deletable.
-      Before the Lead ruling of 2026-11-05 the check read the legacy `is_system` column, so binding
+      Before the decision of 2026-11-05 the check read the legacy `is_system` column, so binding
       the most useful presets (WS_EDITOR etc.) to an agent principal could never be undone.
       An id that does not exist, or belongs to another subject, answers 404 `ROLE_BINDING_NOT_FOUND`
       (no cross-subject probe).
@@ -1427,7 +1427,7 @@
       - agent
     operationId: enableAgentPrincipal
     summary: Re-enable a disabled Agent principal
-    description: " / : the symmetric lifecycle door. Idempotent 204; clears disabled_at and the participant
+    description: "/ : the symmetric lifecycle door. Idempotent 204; clears disabled_at and the participant
       projection so new sessions can address the Agent. Runs and run tokens that disable stopped are NOT revived; a new
       run must mint a new token. Authority is the same as disable: AGENT_LIFECYCLE_MANAGE, MANAGE_AGENT_PRINCIPALS,
       AGENT_OWNER_STOP on the agent resource, or instance SUPER_ADMIN."
@@ -1648,7 +1648,7 @@
               $ref: ../schemas/agent.yaml#/AgentPrincipalUpdateView
       "400":
         description: INVALID_REQUEST — body carries a key outside hooks/contextPolicy, names neither document, or a document
-          fails its shape validation (hooks D25-12 whitelist; contextPolicy D29-25 shape/`writeMode` values;
+          fails its shape validation (hooks whitelist; contextPolicy shape/`writeMode` values;
           `derivedRunToolMode` must be the string `none` or `workspace` and is never stored otherwise)
         content:
           application/problem+json:
@@ -1732,7 +1732,7 @@
       `chat_runs.agent_principal_id` is deliberately **not** used: it only exists once the subject
       actually ran, so a member/guard that never spoke would disappear.
 
-      **Two independent invariants** (same ruling as `spawn-sessions` / ): counts are taken
+      **Two independent invariants** (same rule as `spawn-sessions` / ): counts are taken
       over the FULL cohort, never filtered by read visibility and never capped by `limit`; `title`
       is projected only for a Session the caller may read (owner, or an enabled HUMAN participant;
       B keeps managers out of content read) — an unreadable row answers

@@ -5,7 +5,7 @@ AgentCheckpointOwnerRequest:
     - sessionId
     - userId
     - workspaceId
-  description: " 批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a
+  description: "批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a
     checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle)."
   properties:
     sessionId:
@@ -240,7 +240,7 @@ AgentCheckpointView:
     - sessionId
     - schemaVersion
     - createdAt
-  description: " 批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph
+  description: "批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph
     state; `pendingWrites` are the un-consumed writes attached to it."
   properties:
     threadId:
@@ -573,7 +573,7 @@ AgentChatRequest:
         - string
         - "null"
       format: uuid
-      description: " (LD-16=A), additive and OPTIONAL: present only when CP dispatches a **spawned** run,
+      description: "Additive and OPTIONAL: present only when CP dispatches a **spawned** run,
         carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a
         pre- reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the
         door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything."
@@ -667,7 +667,7 @@ AgentChatRequest:
       additionalProperties:
         type: integer
         minimum: 1
-      description: " (spec S2.1): CP-computed final Agent wait per tool (budget + 4s margin). The Agent only
+      description: "CP-computed final Agent wait per tool (budget + 4s margin). The Agent only
         consumes it; it never computes."
     toolWaitOrigins:
       type: object
@@ -677,7 +677,7 @@ AgentChatRequest:
           - per-call
           - config
       description: "Value nature per tool. `per-call` makes the Agent use the delivered wait even when its own
-        XIHE_MCP_TOOL_TIMEOUT_S env is set ."
+        XIHE_MCP_TOOL_TIMEOUT_S env is set."
     systemToolWait:
       type: number
       description: "The single Agent wait covering all system tools (from the agent-config.systemToolTimeoutS
@@ -876,7 +876,7 @@ AgentMemoryComponentEntry:
     - updatedAt
     - content
     - tokens
-  description: One memory row inside a component source document . Selection/ordering is CP-owned; the Agent
+  description: One memory row inside a component source document. Selection/ordering is CP-owned; the Agent
     only renders and charges it.
   properties:
     type:
@@ -902,7 +902,7 @@ AgentSummarizeRequest:
   required:
     - credentialLease
     - text
-  description: " spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and
+  description: "Spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and
     strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to
     min(config.maxTokens, 2048). maxOutputTokens is not a request field."
   properties:
@@ -926,7 +926,7 @@ AgentSummarizeRequest:
       minimum: 1
     text:
       type: string
-      description: "role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an
+      description: "Role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an
         explicit omitted marker)."
     priorSummary:
       type: string

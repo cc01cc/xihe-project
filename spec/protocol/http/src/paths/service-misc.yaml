@@ -38,7 +38,7 @@
       - service-misc
     operationId: internalAttachmentContent
     summary: Stream one attachment's stored bytes to the Agent (internal, run-bound)
-    description: " — the byte channel the Agent uses to render image content parts ( 批
+    description: "— the byte channel the Agent uses to render image content parts ( 批
       1：此前缺失）。Service-authenticated (`/internal/v1/**`, Bearer) and **run-bound**: `runId` must own the attachment (an
       unrelated/unknown run answers 404, never a 403 oracle). The response body is the stored bytes only — no metadata
       beyond `Content-Type`/`Content-Length`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`; never
@@ -234,7 +234,7 @@
       forwarded byte-for-byte: CP never injects or rewrites a field, so the sha256 the Agent rendered equals the sha256
       CP sends. The provider stream is relayed unchanged with no buffering; CP scans usage on the side and records an
       llm.usage event plus a metadata-tier chat_run_provider_requests row. Credential headers are attached in memory and
-      never stored, audited or logged ."
+      never stored, audited or logged."
     security:
       - bearerAuth: []
     requestBody:
@@ -620,7 +620,7 @@
     operationId: agentHandoffRunTo
     summary: Agent-initiated TO - hand the session to participants of the same session
     description: |
-      S3 : the agent-side twin of the composer TO. The actor is the RUN in
+      The agent-side twin of the composer TO. The actor is the RUN in
       the path - session, workspace, owner and responder principal are read off the chat_runs row
       and the body carries no actor field, so naming another participant never speaks as that
       participant (Q2: no new capability atom; the face stays inside the existing CP<->Agent
@@ -651,7 +651,7 @@
       Idempotency: Idempotency-Key is required. The duplicate-run protection the fan-out offers is
       the durable wake edge (parentRunId, responder principal) - see refuseBrokenChain - so a replay
       cannot wake the same participant twice for this calling run; it re-announces the line, because
-      this face does not store the request hash (N8 open item).
+      this face does not store the request hash (open item).
     security:
       - bearerAuth: []
     parameters:
@@ -700,7 +700,7 @@
     operationId: agentHandoffRunParticipants
     summary: Session roster as the calling run sees it (display names for the hand-off face)
     description: |
-      S3 batch 2: the read side that makes name-based hand-off honest. The hand-off face takes
+      The read side that makes name-based hand-off honest. The hand-off face takes
       display names, and the caller may only use names it actually read - so this face returns the
       same roster MentionParser resolves against (SessionParticipantService.list), keyed by the calling
       run in the path (session, workspace and owner all come off the chat_runs row; the request carries
@@ -923,7 +923,7 @@
               correlation_id:
                 type: string
                 description: "Run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body
-                  branch_id is rejected ."
+                  branch_id is rejected."
     responses:
       "201":
         description: Appended
@@ -954,12 +954,12 @@
         name: branchId
         schema:
           type: string
-        description: "CP-validated branch selector; unknown/foreign branch fails closed ."
+        description: "CP-validated branch selector; unknown/foreign branch fails closed."
       - in: query
         name: runId
         schema:
           type: string
-        description: "Resolves the durable Run branch; must agree with branchId when both are given ."
+        description: "Resolves the durable Run branch; must agree with branchId when both are given."
     responses:
       "200":
         description: Branch-scoped snapshot
@@ -1034,7 +1034,7 @@
           type: string
     responses:
       "200":
-        description: "status: created|updated|unchanged|failed"
+        description: "Status: created|updated|unchanged|failed"
 /internal/v1/context/{sessionId}/agents-md/resolve:
   post:
     tags:
@@ -1044,9 +1044,9 @@
       Internal (Agent-only) resolution of the ancestor AGENTS.md chain for one
       touched path. The chain starts at the touched path's directory, walks up to the workspace
       root and stops there (never the git root); the workspace-root AGENTS.md is excluded because
-      the eager `root_agents_md` source already injects it (D27-21). Each candidate file passes
+      the eager `root_agents_md` source already injects it. Each candidate file passes
       the ordinary `read_file` policy: a grant denial / ASK / DENY only skips that file and never
-      raises an approval prompt (injection is system-initiated, D27-10). A Runtime transport or
+      raises an approval prompt (injection is system-initiated). A Runtime transport or
       contract failure fails the whole resolution closed with no entries. No body content is
       exposed on any public surface.
     security:

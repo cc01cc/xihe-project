@@ -293,7 +293,7 @@
       "401":
         $ref: ../components/common.yaml#/responses/Problem
       "404":
-        description: Four causes, four readings — disambiguate with the `branch` field . `CHECKPOINT_SCOPE_MISMATCH`
+        description: Four causes, four readings — disambiguate with the `branch` field. `CHECKPOINT_SCOPE_MISMATCH`
           `SESSION_OWNER_TRIPLE_UNMATCHED` (no Session matches the triple, archived included);
           `CHECKPOINT_TARGET_NOT_FOUND` `SOURCE_RUN_UNAVAILABLE` (the named source Run is absent from this scope or
           carries no branch); `CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION` (the target branch row is
@@ -454,7 +454,7 @@
       "401":
         $ref: ../components/common.yaml#/responses/Problem
       "404":
-        description: "Distinguish with `branch` . Owner-scope family, identical to `GET /lineages/{threadId}`:
+        description: "Distinguish with `branch`. Owner-scope family, identical to `GET /lineages/{threadId}`:
           `CHECKPOINT_LINEAGE_NOT_FOUND` `THREAD_NOT_BOUND_TO_OWNER`, `CHECKPOINT_SCOPE_MISMATCH`
           `SESSION_OWNER_TRIPLE_UNMATCHED`, `CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION`. Storage family:
           `CHECKPOINT_TARGET_NOT_FOUND` `CONFLICTED_CHECKPOINT_ROW_MISSING` — the upsert reports the saver key as taken
@@ -825,7 +825,7 @@
       - service-agent
     operationId: agentJudgeDecide
     summary: One judge completion for one CP-assembled prompt
-    description: " (D24-01 path A) / : service-to-service only. CP assembles the Q1 input window and
+    description: "Service-to-service only. CP assembles the Q1 input window and
       mints a one-use credential lease for this hop; the provider credential itself never travels in the body. 200
       carries the raw verdict text plus provider usage; CP owns verdict parsing, cost accounting, fallbacks and the
       judge_decisions audit row. Implemented by packages/agent/src/xihe_agent/api/judge.py:190; caller is CP

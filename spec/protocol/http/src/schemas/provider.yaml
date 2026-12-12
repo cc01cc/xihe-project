@@ -219,7 +219,7 @@ ProviderConnection:
         - integer
         - "null"
       minimum: 1
-      description: " resource governor: concurrent lease ceiling; null = unlimited."
+      description: "Resource governor: concurrent lease ceiling; null = unlimited."
     maxQueue:
       type:
         - integer
@@ -576,7 +576,7 @@ ProviderConnectionUpdateRequest:
       type: array
       items:
         $ref: "#/ModelLimit"
-      description: " per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows
+      description: "Per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows
         untouched, an empty array clears every model-level override, and a model entry that omits one of
         maxInflight/windowTokenBudget/windowSeconds inherits the connection-level value (null on the connection level =
         unlimited). Sending the field replaces the whole set, it never merges per key."

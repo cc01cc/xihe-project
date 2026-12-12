@@ -58,7 +58,7 @@
     responses:
       "200":
         description: >
-          Workspace facts (historical path name git-facts). git half: isRepository/branch/head . env half
+          Workspace facts (historical path name git-facts). git half: isRepository/branch/head. env half
           (additive): cwd/platform/shell/observedAt; null cwd/shell mean unknown (host/mxc modes never report
           a host-absolute path) and CP maps missing/null keys to env_status=unknown. observedAt is report-time only and
           never an idempotency key.
@@ -883,7 +883,7 @@
     tags:
       - service-runtime
     operationId: runtimeWorkspaceGitDiff
-    description: " G8: read-only unified diff of uncommitted changes in the workspace user repository. The patch is
+    description: "G8: read-only unified diff of uncommitted changes in the workspace user repository. The patch is
       bounded at 256 KiB and cut on a UTF-8 boundary; truncated=true means it was cut, never that the diff is complete.
       isRepository=false for non-Git workspaces; 503 when git is missing/below minimum."
     security:
@@ -934,7 +934,7 @@
     tags:
       - service-runtime
     operationId: runtimeWorkspaceGitLog
-    description: " G8: read-only commit log of the workspace user repository, newest first. limit is the Runtime
+    description: "G8: read-only commit log of the workspace user repository, newest first. limit is the Runtime
       window (1..=200, default 20); range is an optional two-dot range; path filters may repeat. truncated=true only
       means more commits matched than limit. isRepository=false for non-Git workspaces; 503 when git is missing/below
       minimum."

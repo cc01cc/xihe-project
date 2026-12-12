@@ -109,7 +109,7 @@ ConversationThreadAttachResult:
 SessionSummary:
   type: object
   additionalProperties: true
-  description: " (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding
+  description: "One row of `GET /api/v1/sessions`. The list projection carries the chat binding
     (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view,
     so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI
     provider guard reads them and a missing field makes every send re-run `POST bind-defaults`."
@@ -141,7 +141,7 @@ SessionSummary:
       type:
         - string
         - "null"
-      description: "`SPAWN` = delegated child session ."
+      description: "`SPAWN` = delegated child session."
     spawnedFromSessionId:
       type:
         - string
@@ -658,7 +658,7 @@ FollowUpItem:
         - human
         - agent_steer
         - null
-      description: S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary
+      description: Steer attribution — null means NO attribution (ordinary
         human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for
         null.
     fromSessionId:
@@ -792,7 +792,7 @@ SessionMessage:
     participantId:
       type: string
       format: uuid
-      description: " (V121): durable actor attribution — the session participant that produced this Message
+      description: "Durable actor attribution — the session participant that produced this Message
         (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user
         Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032)."
     jobSummary:
@@ -871,7 +871,7 @@ SessionMessage:
       description: Total cards before the cap; only present with toolCallsTruncated.
     delivery:
       type: object
-      description: " (V120): durable delivery audience of a Message — the composer TO / CC selection survives
+      description: "Durable delivery audience of a Message — the composer TO / CC selection survives
         refreshes (ends ). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions
         are NOT stored there (they are rebuilt from the body + roster) with ONE exception: ① records, in
         `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or
@@ -1067,7 +1067,7 @@ TeamTaskBoard:
     teamRootSessionId:
       type: string
       format: uuid
-      description: the board key — the tree root; the UI filters out rows whose teamRootSessionId does not match (N4)
+      description: the board key — the tree root; the UI filters out rows whose teamRootSessionId does not match
     tasks:
       type: array
       items:
@@ -1284,7 +1284,7 @@ DelegationUsageView:
       description: subject = agent_principals.delegation_policy (V100); code-defaults = the built-in 8/3.
     disabled:
       type: boolean
-      description: maxCount == 0 — every spawn under this principal is refused ( ruling A1).
+      description: maxCount == 0 — every spawn under this principal is refused.
 SessionDerivedActiveChild:
   type: object
   additionalProperties: false
@@ -1391,7 +1391,7 @@ SessionParticipantView:
       type:
         - object
         - "null"
-      description: " Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+      description: "Per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
         defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
       properties:
         intervalSeconds:
@@ -1411,7 +1411,7 @@ SessionParticipantView:
       type:
         - array
         - "null"
-      description: " (V134): roster-level default delivery targets consumed by the composer prefill; null = not
+      description: "Roster-level default delivery targets consumed by the composer prefill; null = not
         configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}."
       items:
         type: string
@@ -1470,7 +1470,7 @@ SessionParticipantView:
       description: "Base ∩ sessionPermission, recomputed on every read."
     selfOwned:
       type: boolean
-      description: " + : the caller may send as this row (mirrors the asParticipantId gate), so the UI
+      description: "The caller may send as this row (mirrors the asParticipantId gate), so the UI
         can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`),
         or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the
         conversation."
@@ -1508,7 +1508,7 @@ SessionParticipantCapabilities:
     - manage
     - mention
     - speakAs
-  description: What the caller may do in this conversation, computed at read time and never cached . manage =
+  description: What the caller may do in this conversation, computed at read time and never cached. manage =
     Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may
     not read the list gets 403 instead of an empty list with false flags.
   properties:
@@ -1593,7 +1593,7 @@ SessionParticipantUpdateRequest:
       type:
         - object
         - "null"
-      description: " Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+      description: "Per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
         defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
       properties:
         intervalSeconds:
@@ -1818,7 +1818,7 @@ SessionGrantUpdateRequest:
 SessionConfigSnapshot:
   type: object
   description: |
-    The frozen `sessions.config_snapshot` document ( / DEV-017 §3). Its shape is the
+    The frozen `sessions.config_snapshot` document (DEV-017 §3). Its shape is the
     snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
     on a child session, updatedBy after a write) are optional rather than always present.
     CP does not re-resolve the upper layers to produce it: values are what this session holds.
@@ -1994,7 +1994,7 @@ SessionTemporaryGrantRequest:
   type: object
   additionalProperties: false
   description: |
-    The write face of / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
+    The write face of / : {atoms, ttlSeconds?}. Every atom must be covered by
     one the caller already holds in this workspace (resource prefixes for fs: keys are compared as
     prefixes inside the same root); capability atoms are refused.
   required:

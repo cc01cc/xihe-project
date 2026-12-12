@@ -184,7 +184,7 @@ OrgUnitCreatedResponse:
       format: uuid
     path:
       type: string
-      description: "The de-hyphenated ltree path . A materialized index, not a second source of truth: parent_id
+      description: "The de-hyphenated ltree path. A materialized index, not a second source of truth: parent_id
         decides the shape and the writer keeps them agreeing."
 OrgUnitRenameRequest:
   type: object
@@ -245,7 +245,7 @@ OrgUnitMemberMoveResponse:
       items:
         type: string
         format: uuid
-      description: 'G1: workspaces where this subject holds WS_OWNER. **Always present, empty array included** — an empty
+      description: 'Workspaces where this subject holds WS_OWNER. **Always present, empty array included** — an empty
         array is an answer ("no workspace is affected"), a missing field is a contract break.'
     auditEvent:
       type: string
@@ -338,7 +338,7 @@ UserCreateRequest:
       minLength: 1
       maxLength: 32
       pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
-      description: "optional; v29 (2026-11-04) name rule shared with agent subject names: letters any case / Chinese
+      description: "Optional; v29 (2026-11-04) name rule shared with agent subject names: letters any case / Chinese
         characters / digits, must not start with a digit, no spaces or symbols, 1-32 chars; derived from the email when
         absent; invalid shape is 400 USERNAME_INVALID"
     password:
@@ -631,7 +631,7 @@ RoleAtomView:
   type: object
   description: "One permission atom of the access-role vocabulary, projected from PermissionAtomCatalog
     (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in
-    either scope ."
+    either scope."
   properties:
     name:
       type: string
@@ -642,12 +642,12 @@ RoleAtomView:
         - both
     capability:
       type: boolean
-      description: "true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never
+      description: "True for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never
         materialized "
     resource:
       type: string
       description: "Resource pattern stored for the atom. Historically always the canonical form (* or credential:*);
-        (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled
+         lets the write face narrow a workspace-domain atom to a path prefix, spelled
         fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection
         kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts."
     displayName:
@@ -660,7 +660,7 @@ RoleAtomView:
         ?locale as displayName. Always non-empty for catalog atoms."
     agentPrincipalForbidden:
       type: boolean
-      description: " (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an
+      description: ": true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an
         agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before the view
         dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into
         the refusal."
@@ -670,7 +670,7 @@ RoleCatalogView:
     - atoms
     - scopes
     - defaultGrants
-  description: ' + (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default
+  description: 'The atom vocabulary, the bindable scopes, and the built-in default
     grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without
     reading code.'
   properties:
@@ -738,7 +738,7 @@ RoleView:
       minimum: 0
 RoleAtomInput:
   type: object
-  description: ' (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical
+  description: ': one atom on the role write face. A bare string ("read") keeps the historical
     meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to
     narrow a workspace-domain atom to a path prefix.'
   required:
@@ -811,7 +811,7 @@ PresetGovernanceAtomView:
   required:
     - actionClass
     - resource
-  description: " R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted."
+  description: "R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted."
   properties:
     actionClass:
       type: string
@@ -1223,7 +1223,7 @@ AuditInstanceEntry:
     - actorUserId
     - createdAt
     - requestId
-  description: " instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType:
+  description: "Instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType:
     audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and
     bounded on the server; config before/after values are never present."
   properties:
@@ -1335,7 +1335,7 @@ WorkspaceAuditEntry:
     - requestId
     - createdAt
     - detail
-  description: " workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain
+  description: "Workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain
     AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side;
     `requestId` is deliberately exposed for governance correlation."
   properties:

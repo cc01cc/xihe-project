@@ -39,7 +39,7 @@ PrincipalUsageView:
       $ref: ./common.yaml#/UsageLimits
 MePermissionsAtom:
   type: object
-  description: " (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before the
+  description: ": one effective atom, grouped by (actionClass, resource) — before the
     projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is
     listed in sources (the hit-source audit the permission-face rule asks for)."
   properties:
@@ -135,12 +135,12 @@ AuthUser:
         - string
         - "null"
       format: uuid
-      description: "First active workspace of the account, or null while it has none ."
+      description: "First active workspace of the account, or null while it has none."
     capabilities:
       $ref: ./common.yaml#/UserCapabilities
 InstanceOwnerView:
   type: object
-  description: " owner pointer. Deliberately carries no account identifiers (no username/email/name): the users
+  description: "Owner pointer. Deliberately carries no account identifiers (no username/email/name): the users
     surface is ADMIN-only."
   properties:
     ownerUserId:
@@ -195,7 +195,7 @@ RegisterRequest:
       type: string
       maxLength: 32
       pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
-      description: " ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local
+      description: "Ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local
         part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading
         digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN."
 FirstRunAccountDisclosure:
@@ -238,7 +238,7 @@ FirstRunAccountDisclosure:
           type: string
           format: date-time
           description: When this value was minted (process start).
-      description: "null for operator-provided: an operator secret is never echoed ( ②)."
+      description: "Null for operator-provided: an operator secret is never echoed ( ②)."
     source:
       type:
         - string
@@ -347,7 +347,7 @@ LoginRequest:
   properties:
     identifier:
       type: string
-      description: " ruling #7: email (contains @) or username; renamed from the former email field."
+      description: "Ruling #7: email (contains @) or username; renamed from the former email field."
     password:
       type: string
 AuthResponse:

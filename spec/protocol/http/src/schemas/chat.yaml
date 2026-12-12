@@ -349,7 +349,7 @@ ProviderRequestFingerprintStep:
   type: object
   description: |
     One provider step record. The durable row keeps the request/response/error bytes
-    VERBATIM (user ruling 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
+    VERBATIM (decision 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
     exposes the sha256 + byte count of those bytes, never the bytes themselves.
   required:
     - providerStep
@@ -574,7 +574,7 @@ GuidanceCreateRequest:
       type: string
       minLength: 1
       maxLength: 8000
-      description: Guidance body markdown. Never carries sourceKind; the server pins `user` (ruling 1A).
+      description: Guidance body markdown. Never carries sourceKind; the server pins `user`.
 GuidanceSubmitCreated:
   type: object
   additionalProperties: false
@@ -729,7 +729,7 @@ ChatRequest:
         type: string
         format: uuid
       description: |
-        B (D30-14): notify-only observer participant ids. CC never creates a run
+        Notify-only observer participant ids. CC never creates a run
         and is not part of the idempotency request hash.
     provider:
       type: string
@@ -812,7 +812,7 @@ ChatRunResponse:
         - string
         - "null"
       readOnly: true
-      description: " R1: the agent principal that responded in this run; null on runs admitted before V92"
+      description: "R1: the agent principal that responded in this run; null on runs admitted before V92"
     triggerSource:
       type: string
       readOnly: true
@@ -824,7 +824,7 @@ ChatRunResponse:
         - guard
         - chain
       default: user
-      description: " G-24: who triggered this run; runs admitted before V93 read as user"
+      description: "Who triggered this run; rows admitted before V93 read as user"
     status:
       type: string
       enum:
@@ -852,12 +852,12 @@ ChatRunResponse:
       type: string
     runId:
       type: string
-      description: " Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged."
+      description: "The FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged."
     runIds:
       type: array
       items:
         type: string
-      description: " Q1: every run created by this submission, in selection order (first element equals runId).
+      description: "Every run created by this submission, in selection order (first element equals runId).
         Present only for toParticipantIds requests; absent on the legacy single-responder path."
     failedTargets:
       type: array
@@ -879,7 +879,7 @@ ChatRunResponse:
             description: "Optional machine token narrowing the cause , e.g. participant_gone / participant_disabled /
               session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>.
               Machine token, never English prose: the UI maps tokens to localized copy."
-      description: " (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a
+      description: "TO targets that could NOT be dispatched at runtime because of a
         real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length
         + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0
         ( split queued out of failed; added notified; added suppressed). Pre-validation failures
@@ -900,7 +900,7 @@ ChatRunResponse:
           detail:
             type: string
             description: Optional machine token narrowing the cause ; absent for deferred targets today.
-      description: " (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit
+      description: "TO targets that were QUEUED instead of started because the Session hit
         maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits
         for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full
         indistinguishable from a real dispatch error."
@@ -921,11 +921,11 @@ ChatRunResponse:
           detail:
             type: string
             description: Optional machine token narrowing the cause ; absent for notify targets today.
-      description: " ( precondition): TO targets that were NOTIFIED instead of started — the wake outcome is
+      description: "TO targets that were NOTIFIED instead of started — the wake outcome is
         notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets
         never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when
-        non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). (
-        兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN
+        non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity).
+        A later change opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN
         target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry
         carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable
         wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed."
@@ -2090,22 +2090,22 @@ ChatRunStatusResponse:
         value reports the Agent's default, `growth`.
     skillsSnapshot:
       description: |
-        A-③ (D28-42): the skills listing this Run was admitted with, frozen into
+        The skills listing this Run was admitted with, frozen into
         `chat_runs.skills_snapshot` in the same transaction as `contextTemplateSnapshot`.
-        **Source of the listing** (skill-wiring ruling 2026-11-04): `skill_bindings` — resolved for
+        **Source of the listing**: `skill_bindings` — resolved for
         the Session's main Agent principal (and its owner), with `maxSkills`/`includeDescriptions`/
         `sort` taken from the template's `skill_catalog` component when it has one and from the
         frozen defaults otherwise. A template without that component (the built-in api-request
         template) is therefore the *normal* case, not "no listing".
         **Replay only**: the value participates in no decision, and the listing the model
-        sees is rendered from this same document at dispatch (D28-39) — so this is what the
+        sees is rendered from this same document at dispatch — so this is what the
         model was shown, not a re-resolution against today's bindings. A binding added after
         admission is therefore absent here *by design*, and a continuation Run reports the
         parent's listing with `snapshotSource: inherited`.
         `null` means the Run captured nothing: a Run admitted before M2a, a Run without a
         resolvable subject, or a Run whose subject had no live binding at admission (the column
         keeps its `{}` default rather than forging an "empty capture"). Its listing is resolved
-        live from the current bindings (D28-40), and that resolution is not replayable. `null`
+        live from the current bindings, and that resolution is not replayable. `null`
         never means "this Run had no skills" — that is `status: empty` inside the object.
       oneOf:
         - $ref: "#/ChatRunSkillsSnapshot"
@@ -2153,7 +2153,7 @@ ChatRunSkillsSnapshot:
   type: object
   additionalProperties: false
   description: |
-    A-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
+    The skills listing a Run was admitted with, replayed read-only.
     It stores the listing itself — display names, descriptions, versions, content hashes — and
     never a skill body: bodies are read on demand by the Agent, so freezing them would inflate
     the row by ~100× without adding replayable truth. Storing the listing (rather than a
@@ -2199,7 +2199,7 @@ ChatRunSkillsSnapshot:
         - inherited
       description: |
         `frozen` = computed at this Run's admission; `inherited` = copied verbatim from the
-        parent Run of a continuation (D28-39 ②), so a binding added while the parent ran is
+        parent Run of a continuation, so a binding added while the parent ran is
         absent from both.
     maxSkills:
       type: integer
@@ -2244,7 +2244,7 @@ ChatRunSkillsSnapshotItem:
         - string
         - "null"
       description: |
-        The three-segment `<subject>:<scope>:<definitionScope>:<name>` address (D28-31); it is
+        The three-segment `<subject>:<scope>:<definitionScope>:<name>` address; it is
         always the full form even when the rendered listing line used the bare name. A personal
         row renders `user` in that segment, and only the session owner's own user rows can appear
         in one run's listing, so the address stays unambiguous.
@@ -2263,7 +2263,7 @@ ChatRunSkillsSnapshotItem:
         - "null"
     oversize:
       type: boolean
-      description: The skill's own body exceeded its size bound at import time (D28-15).
+      description: The skill's own body exceeded its size bound at import time.
     tier:
       oneOf:
         - $ref: "#/ChatRunSkillsSnapshotTier"
@@ -2271,7 +2271,7 @@ ChatRunSkillsSnapshotItem:
 ChatRunSkillsSnapshotTier:
   type: object
   additionalProperties: false
-  description: Which binding axis put this entry in the listing (D28-14's two axes). `definitionScopeType` is which
+  description: Which binding axis put this entry in the listing (one of the two binding axes). `definitionScopeType` is which
     library the definition itself lives in (instance | workspace | user); the axes are independent, so a personal
     definition can appear in a run's listing while the binding that put it there is instance- or workspace-scoped.
   required:

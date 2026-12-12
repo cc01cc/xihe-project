@@ -31,7 +31,7 @@ UsageLimits:
       minimum: 0
 UserCapabilities:
   type: object
-  description: "Binding-backed capability projection that replaces the retired role string ."
+  description: "Binding-backed capability projection that replaces the retired role string."
   properties:
     isInstanceAdmin:
       type: boolean
@@ -153,8 +153,8 @@ CheckpointRevertRequest:
       items:
         type: string
       description: "Every head-drifted repo root listed by the preview `nestedRepoAffected[]`
-        (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the
-        acknowledgement is explicit, never assumed)."
+        (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED; the acknowledgement is
+        explicit, never assumed."
 CheckpointRevertPreviewEntry:
   type: object
   additionalProperties: false
@@ -704,7 +704,7 @@ ApiRequestTemplate:
     bodySource:
       type: string
       description: "Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal;
-        substitution is single-pass and $${...} emits a literal. Gate G-0 slots: user_input,
+        substitution is single-pass and $${...} emits a literal. Slots: user_input,
         agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions
         only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish
         and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides
@@ -900,20 +900,20 @@ ProviderModel:
       type: array
       items:
         type: string
-      description: " additive: e.g. [text, image]; absent when unknown"
+      description: "Additive: e.g. [text, image]; absent when unknown"
     outputModalities:
       type: array
       items:
         type: string
-      description: " additive: e.g. [text] or [image]; absent when unknown"
+      description: "Additive: e.g. [text] or [image]; absent when unknown"
     contextWindowTokens:
       type: integer
       minimum: 1
-      description: " additive: max input tokens from the litellm cost map; absent when unknown"
+      description: "Additive: max input tokens from the litellm cost map; absent when unknown"
     maxOutputTokens:
       type: integer
       minimum: 1
-      description: " additive: max output tokens; absent when unknown"
+      description: "Additive: max output tokens; absent when unknown"
     pricing:
       $ref: "#/ProviderModelPricing"
 ProviderModelPricing:
@@ -923,7 +923,7 @@ ProviderModelPricing:
     - unit
     - input
     - output
-  description: " additive: per-1M-token pricing from the litellm cost map; absent when unknown"
+  description: "Additive: per-1M-token pricing from the litellm cost map; absent when unknown"
   properties:
     currency:
       type: string
@@ -962,7 +962,7 @@ ProviderModelCapabilities:
         - "null"
     image:
       type: boolean
-      description: " additive: image-generation capability (litellm mode=image_generation or conservative name fallback)"
+      description: "Additive: image-generation capability (litellm mode=image_generation or conservative name fallback)"
 StatusResponse:
   type: object
   required:

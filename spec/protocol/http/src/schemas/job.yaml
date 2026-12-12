@@ -278,7 +278,7 @@ ScheduledTask:
         - string
         - "null"
       format: date-time
-      description: "delay_once only: created_at + 7d TTL; cron and interval are always null."
+      description: "Delay_once only: created_at + 7d TTL; cron and interval are always null."
     missedCount:
       type: integer
       minimum: 0
@@ -355,7 +355,7 @@ ScheduledTaskCreateRequest:
     intervalSeconds:
       type: integer
       minimum: 60
-      description: "Required for interval: period in seconds, at least 60 (D24-09; the DB CHECK holds the same bound). The
+      description: "Required for interval: period in seconds, at least 60 (the DB CHECK holds the same bound). The
         first fire is now + intervalSeconds; forbidden for other trigger kinds."
     agentPrincipalId:
       type: string

@@ -191,7 +191,7 @@
       (file access, authorization, watcher). Shadow repo is created lazily on
       first checkpoint capture. Nested roots (fully contained) are allowed;
       partial overlap → 400 INVALID_ROOT_OVERLAP. Requires workspace owner
-      or cap:workspace:admin. (conservative ruling): while any
+      or cap:workspace:admin. (conservative rule): while any
       run of the workspace is still non-terminal the declaration is refused with
       409 ROOT_IN_USE — the new root changes the root set of every later capture,
       so the in-flight run's rollback target would be incomplete.
@@ -221,7 +221,7 @@
         description: "Three causes, three codes (P-189 structure): a batch larger than 64 items fails the whole request with
           SKILL_IMPORT_TOO_LARGE (nothing is written, no item is processed — this is the live implementation,
           SkillImportValidator:105); a personal-layer (type=user) item whose object carries the trusted member fails the
-          whole request with INVALID_REQUEST before any item is processed (P-189-1); any other malformed body answers
+          whole request with INVALID_REQUEST before any item is processed; any other malformed body answers
           INVALID_REQUEST."
         content:
           application/problem+json:
@@ -392,11 +392,10 @@
     operationId: listWorkspaceMembers
     summary: List workspace members
     description: |
-      (contract plans/ spec §3): member list for
-      OWNER/EDITOR (ruling #2: EDITOR read-only view, VIEWER 403). Items are
-      `MemberView` (canonical role; legacy ADMIN/MEMBER project as EDITOR).
-      Instance ADMIN (ruling #3) may read the list even without membership;
-      non-members get 403 WORKSPACE_FORBIDDEN.
+      Member list for OWNER/EDITOR (EDITOR has a read-only view, VIEWER gets
+      403). Items are `MemberView`, whose role is the canonical workspace role.
+      An instance ADMIN may read the list without membership; non-members get
+      403 WORKSPACE_FORBIDDEN.
     security:
       - bearerAuth: []
     parameters:
@@ -435,8 +434,8 @@
     operationId: addWorkspaceMember
     summary: Add an existing account as a workspace member
     description: |
-      (spec §3/§4): workspace OWNER only; instance ADMIN cannot add
-      (ruling #3). Looks up the account by unique username (ruling #7); insert-only
+      Workspace OWNER only; an instance ADMIN cannot add members. Looks up the
+      account by unique username; insert-only
       (role changes go through PATCH). Duplicate add → 409 MEMBER_ALREADY_EXISTS;
       unknown username → 404 USER_NOT_FOUND. Audited (`workspace_member_added`).
     security:
@@ -494,8 +493,8 @@
     operationId: updateWorkspaceMemberRole
     summary: Change one member's role
     description: |
-      (spec §3/§4): workspace OWNER only; instance ADMIN cannot change
-      membership tiers (ruling #3). The new tier is limited to EDITOR|VIEWER. Removing/downgrading
+      Workspace OWNER only; an instance ADMIN cannot change membership tiers.
+      The new tier is limited to EDITOR|VIEWER. Removing/downgrading
       the unique OWNER is rejected with 409 LAST_OWNER (server-authoritative, no
       role exception). Audited (`workspace_member_role_changed`).
     security:
@@ -558,8 +557,8 @@
     operationId: removeWorkspaceMember
     summary: Remove one member
     description: |
-      (spec §3/§4): workspace OWNER, or instance-ADMIN emergency
-      removal (ruling #3). Removing the unique OWNER is rejected with 409
+      Workspace OWNER, or an instance ADMIN for emergency removal. Removing the
+      unique OWNER is rejected with 409
       LAST_OWNER. Audited (`workspace_member_removed`).
     security:
       - bearerAuth: []
@@ -792,9 +791,9 @@
     operationId: listWorkspaceMemberCandidates
     summary: List not-yet-member accounts for the add-member live search
     description: |
-      (route 甲): the non-ADMIN candidate face for "add member".
-      Workspace OWNER only; instance administrators without the workspace OWNER
-      role are refused, matching addMember ( ruling #3).
+      Candidate accounts for the add-member live search. Workspace OWNER only;
+      an instance administrator without the workspace OWNER role is refused, the
+      same rule as addMember.
       `q` is a case-insensitive substring over username/email/name; absent or
       blank returns all candidates. Candidates are ACTIVE, non-soft-deleted
       accounts that are not current members of this workspace. Ordered by

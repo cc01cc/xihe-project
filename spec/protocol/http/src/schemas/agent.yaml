@@ -26,7 +26,7 @@ WorkspaceAgentView:
       items:
         type: string
         format: uuid
-      description: " (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed
+      description: "The workspace-scoped presets that authorize this row; empty = listed
         because of a legacy binding cap only."
     principalId:
       type: string
@@ -63,14 +63,14 @@ WorkspaceAgentView:
       type:
         - object
         - "null"
-      description: " V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the
+      description: "The subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the
         template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions
         (never an array — Gap I)."
     contextPolicy:
       type:
         - object
         - "null"
-      description: " (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since ,
+      description: "The subject memory policy {memory:{enabled,writeMode,types}} plus, since ,
         the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no
         derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool
         surface."
@@ -90,7 +90,7 @@ WorkspaceAgentView:
         row has no cap binding (`bound=false`)."
     isDefault:
       type: boolean
-      description: " (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions
+      description: "This row is the Workspace default Agent for new sessions
         (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row
         (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId
         is omitted."
@@ -902,7 +902,7 @@ AgentPrincipalRoleBindingView:
       description: workspace name when scopeType=workspace, else null
     isSystem:
       type: boolean
-      description: ' (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the
+      description: 'True only for a **seed binding** — a default grant written by the
         seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a
         system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable .'
     atomCount:
@@ -937,7 +937,7 @@ AgentPrincipalRoleBindRequest:
   additionalProperties: false
   required:
     - presetId
-  description: " (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is
+  description: "The body carries only presetId. The binding scope is
     server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope
     (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is
     an authorization decision, not a client choice."
@@ -956,11 +956,11 @@ AgentPrincipalSkillBindingView:
     - scopeType
     - tokenEstimate
     - createdAt
-  x-breaking-note: "2026-11-12 ( / A2): BREAKING for clients that switch on the literal. `sourceType` used
+  x-breaking-note: "2026-11-12 : BREAKING for clients that switch on the literal. `sourceType` used
     to be enum [workspace, personal] where `personal` meant THE INSTANCE LIBRARY, never the V156 user/personal skill
     layer (this face answers a user-scope definition with 404 SKILL_NOT_FOUND). The value is renamed to `instance`;
     `workspace` is unchanged. Old `personal` -> new `instance` is a 1:1 rename, not a new meaning."
-  description: " (dual axis; supersedes the instance-only sentence): one skill binding of an agent
+  description: "One skill binding of an agent
     principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived
     from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and
     `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a
@@ -1077,7 +1077,7 @@ AgentPrincipalCreateRequest:
       minLength: 1
       maxLength: 64
       pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
-      description: "Agent subject name. 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits
+      description: "Agent subject name. 2026-11-03 name-format rule: letters / Chinese characters (U+4E00-U+9FFF) / digits
         only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400
         INVALID_NAME_FORMAT (not the generic INVALID_REQUEST)."
     templateId:
@@ -1092,7 +1092,7 @@ AgentPrincipalCreateRequest:
       items:
         type: string
         format: uuid
-      description: " + /V127: the presets the new principal is bound to. Absent or null means the
+      description: "The presets the new principal is bound to. Absent or null means the
         defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation
         atom was removed by , 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated
         once before the row is written: an unknown id, an instance-administrator preset (any atom in
@@ -1120,7 +1120,7 @@ AgentPrincipalCreateRequest:
       type:
         - object
         - "null"
-      description: " (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be
+      description: "Hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be
         approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription
         changes with 403 GUARD_HOOKS_IMMUTABLE."
 AgentPrincipalCreateView:
@@ -1549,9 +1549,9 @@ AgentPrincipalUpdateRequest:
   type: object
   additionalProperties: false
   minProperties: 1
-  description: " (D25-14) + (D29-21) + : the subject-document update body. Every key
+  description: "The subject-document update body. Every key
     is optional, at least one is required, and an explicit null clears that document while an absent key leaves it
-    untouched. (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and
+    untouched. (edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and
     defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value,
     explicit null clears), so changing only the model name is legal while clearing one half alone answers 400
     INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty
@@ -1564,7 +1564,7 @@ AgentPrincipalUpdateRequest:
       type:
         - string
         - "null"
-      description: " / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
+      description: "/ R35 (decision 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
         PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project
         only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per
         dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE."
@@ -1601,7 +1601,7 @@ AgentPrincipalUpdateRequest:
       type:
         - object
         - "null"
-      description: "D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is
+      description: "{advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is
         a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be
         approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that
         can never fire."
@@ -1609,14 +1609,14 @@ AgentPrincipalUpdateRequest:
       type:
         - object
         - "null"
-      description: "/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the
+      description: "Memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the
         column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge
         is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the
         system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks
         the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until
         an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory
         effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400
-        (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising
+        (additionalProperties:false). There is no auto write channel that takes effect: auto-summarising is deliberately not supported
         writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge.
         The same document carries the second top-level key `derivedRunToolMode`, the tool surface of a
         delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any
@@ -1648,7 +1648,7 @@ AgentPrincipalUpdateView:
     - allowedModels
     - systemPrompt
     - acceptsDelegation
-  description: " + + + + : every persisted document, the
+  description: "Every persisted document, the
     model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input.
     An untouched field reports its stored value, not a stale null."
   properties:
@@ -1659,7 +1659,7 @@ AgentPrincipalUpdateView:
       type:
         - string
         - "null"
-      description: " / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
+      description: "/ R35 (decision 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
         PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project
         only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per
         dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE."
@@ -1727,7 +1727,7 @@ WorkspaceAgentCapView:
       enum:
         - baseline
         - explicit
-      description: " guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty
+      description: "Guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty
         array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role
         baseline in this Workspace. Persisted on workspace_agents.cap_source so \"the field was forgotten\" stays
         distinguishable from \"inherit on purpose\"."

@@ -148,14 +148,14 @@ ConfigWriteResult:
     removedCount:
       type: integer
       minimum: 0
-      description: "agent-config only: how many whole-list items (`presets`/`templates` ids) this write
+      description: "Agent-config only: how many whole-list items (`presets`/`templates` ids) this write
         erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for
         other domains."
     removedIds:
       type: array
       items:
         type: string
-      description: "agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt
+      description: "Agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt
         text is never returned. Absent for other domains."
 ConfigImportReport:
   type: object
@@ -313,7 +313,7 @@ AuthorizationExplainMatchedGrant:
         - string
         - "null"
       format: uuid
-      description: " / R39 : for an assigned row, the preset it was imported from. Display and compare/realign
+      description: "/ R39 : for an assigned row, the preset it was imported from. Display and compare/realign
         provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the
         decision. Every other source keeps it null."
 AuthorizationExplainLevel:
@@ -526,7 +526,7 @@ ApiInputType:
       type: string
       pattern: ^/
       description: Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the
-        operation sender tests (/0485).
+        operation sender tests.
     requestShape:
       type: string
     responseShape:

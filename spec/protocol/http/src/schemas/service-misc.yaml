@@ -111,7 +111,7 @@ AgentHandoffRequest:
       maxItems: 20
       items:
         type: string
-      description: " S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match
+      description: "Targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match
         against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or
         matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch
         row reason=mention_unresolved (the parser vocabulary, no new code)."
@@ -230,7 +230,7 @@ AgentHandoffView:
       type: array
       items:
         type: string
-      description: " S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also
+      description: "Display names that resolved to no single participant. Absent when empty. Each one also
         wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a
         reader that only reads the audit trail see the same facts."
     to:
@@ -584,11 +584,11 @@ ProviderCredentialLeaseGrant:
         - embedding
     toolsSupported:
       type: boolean
-      description: "/: effective per-connection tool capability after the catalog decision and any
+      description: "Effective per-connection tool capability after the catalog decision and any
         evidence-bearing connection override; absent means unsupported (Agent fails closed)."
     visionSupported:
       type: boolean
-      description: "/: effective per-connection vision capability after the catalog decision and any
+      description: "Effective per-connection vision capability after the catalog decision and any
         evidence-bearing connection override; absent means unsupported."
     transportHeaders:
       $ref: ./common.yaml#/ProviderTransportHeaders
@@ -667,7 +667,7 @@ OAuthTokenRequest:
     scope:
       type: string
 InternalAuditEntry:
-  description: " internal tier: the user tier plus identity/correlation references
+  description: "Internal tier: the user tier plus identity/correlation references
     (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this
     tier as well."
   allOf:

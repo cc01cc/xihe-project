@@ -56,7 +56,7 @@
 | `DELETE /api/v1/org-units/{unitId}` | `deleteOrgUnit` | `bearerAuth` | Delete an empty org unit (refused when it has children or members) | 公开 |
 | `GET /api/v1/org-units/{unitId}/member-candidates` | `listOrgUnitMemberCandidates` | `bearerAuth` | List subjects that may be added to an org unit (unassigned only) | 公开 |
 | `GET /api/v1/org-units/{unitId}/members` | `listOrgUnitMembers` | `bearerAuth` | List the humans and agent principals attached to one org unit | 公开 |
-| `PUT /api/v1/org-units/{unitId}/members/{memberId}` | `moveOrgUnitMember` | `bearerAuth` | Add or move one human/agent into an org unit (G1: affected workspaces + audit + confirmation) | 公开 |
+| `PUT /api/v1/org-units/{unitId}/members/{memberId}` | `moveOrgUnitMember` | `bearerAuth` | Add or move one human/agent into an org unit (affected workspaces + audit + confirmation) | 公开 |
 | `DELETE /api/v1/org-units/{unitId}/members/{memberId}` | `removeOrgUnitMember` | `bearerAuth` | Deactivate one human/agent and remove it from its org unit | 公开 |
 | `PUT /api/v1/org-units/{unitId}/parent` | `moveOrgUnit` | `bearerAuth` | Move an org unit under a new parent (rejects rings with 422) | 公开 |
 | `PUT /api/v1/org-units/{unitId}/preset-bindings` | `replaceOrgUnitRoleBindings` | `bearerAuth` | Replace an org unit's role bindings as one set | 公开 |
@@ -220,7 +220,7 @@
 | `POST /api/v1/conversation-threads/{threadId}/sessions` | `attachConversationThreadSession` | `bearerAuth` | Attach a session to a conversation thread | 公开 |
 | `GET /api/v1/sessions` | `listSessions` | `bearerAuth` | List chat sessions | 公开 |
 | `POST /api/v1/sessions` | `createSession` | `bearerAuth` | Create a new chat session | 公开 |
-| `POST /api/v1/sessions/{childSessionId}/steers` | `steerChildSession` | `bearerAuth` | Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3) | 公开 |
+| `POST /api/v1/sessions/{childSessionId}/steers` | `steerChildSession` | `bearerAuth` | Lead mid-run command interjection into a child Session's follow-up queue | 公开 |
 | `GET /api/v1/sessions/{sessionId}` | `getSession` | `bearerAuth` | Get one session by id | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}` | `updateSession` | `bearerAuth` | Update session metadata | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}` | `deleteSession` | `bearerAuth` | Delete one session | 公开 |
@@ -230,8 +230,8 @@
 | `POST /api/v1/sessions/{sessionId}/branches` | `createSessionBranch` | `bearerAuth` | Create a new session branch | 公开 |
 | `GET /api/v1/sessions/{sessionId}/commands` | `listSessionCommands` | `bearerAuth` | List commands recorded in one session | 公开 |
 | `POST /api/v1/sessions/{sessionId}/compact` | `compactSessionContext` | `bearerAuth` | Compact the context of one session | 公开 |
-| `GET /api/v1/sessions/{sessionId}/config` | `getSessionConfig` | `bearerAuth` | Read a session's frozen configuration snapshot ( / DEV-017 §3) | 公开 |
-| `PATCH /api/v1/sessions/{sessionId}/config` | `patchSessionConfig` | `bearerAuth` | Change a session's frozen configuration ( / DEV-017 §3) | 公开 |
+| `GET /api/v1/sessions/{sessionId}/config` | `getSessionConfig` | `bearerAuth` | Read a session's frozen configuration snapshot (DEV-017 §3) | 公开 |
+| `PATCH /api/v1/sessions/{sessionId}/config` | `patchSessionConfig` | `bearerAuth` | Change a session's frozen configuration (DEV-017 §3) | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/config/{key}` | `resetSessionConfigKey` | `bearerAuth` | Restore one config key to its inherited value | 公开 |
 | `POST /api/v1/sessions/{sessionId}/delegation-spawn` | `delegateSpawn` | `bearerAuth` | Human delegation — create a budgeted child Session owned by an agent principal | 公开 |
 | `GET /api/v1/sessions/{sessionId}/delegation-usage` | `getSessionDelegationUsage` | `bearerAuth` | Read-only delegation budget view for the Session's delegation root ; the SAME evaluation point as t… | 公开 |
@@ -253,9 +253,9 @@
 | `PATCH /api/v1/sessions/{sessionId}/participants/{participantId}` | `updateSessionParticipant` | `bearerAuth` | Change a participant's wake/respond policy or disable it | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/participants/{participantId}` | `removeSessionParticipant` | `bearerAuth` | Remove a member or guard participant | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/participants/{participantId}/cursor` | `advanceParticipantCursor` | `bearerAuth` | Advance the caller's own read cursor for this session | 公开 |
-| `GET /api/v1/sessions/{sessionId}/team-tasks` | `getSessionTeamTasks` | `bearerAuth` | Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2) | 公开 |
+| `GET /api/v1/sessions/{sessionId}/team-tasks` | `getSessionTeamTasks` | `bearerAuth` | Read-only team-task board projection of the tree that owns this session | 公开 |
 | `GET /api/v1/sessions/{sessionId}/team-tasks/{taskId}` | `getSessionTeamTask` | `bearerAuth` | One board card (same wire shape as a board row; the UI consumes the list row's expansion instead) | 公开 |
-| `GET /api/v1/sessions/{sessionId}/temporary-grants` | `listSessionTemporaryGrants` | `bearerAuth` | Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only | 公开 |
+| `GET /api/v1/sessions/{sessionId}/temporary-grants` | `listSessionTemporaryGrants` | `bearerAuth` | Session-scoped temporary capability tokens ; live rows only | 公开 |
 | `POST /api/v1/sessions/{sessionId}/temporary-grants` | `issueSessionTemporaryGrant` | `bearerAuth` | Issue a session-scoped temporary capability token | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/temporary-grants/{grantId}` | `revokeSessionTemporaryGrant` | `bearerAuth` | Revoke one temporary capability token of this session | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/sessions` | `createWorkspaceSession` | `bearerAuth` | Create a session under an explicit workspace | 公开 |

@@ -14,7 +14,7 @@ PluginBindingCreateRequest:
       type: array
       items:
         type: string
-      description: Atoms to grant on this binding (S5 vocabulary)
+      description: Atoms to grant on this binding
 PluginBindingUpdateRequest:
   type: object
   description: At least one field is required (400 INVALID_REQUEST otherwise). Only the operator half of the state machine
@@ -162,7 +162,7 @@ PluginAtomGrant:
       enum:
         - default
         - plugin_binding
-      description: S5 grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on
+      description: Grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on
         this binding
 SessionPluginView:
   type: object

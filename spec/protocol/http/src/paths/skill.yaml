@@ -6,7 +6,7 @@
     summary: Import skill definitions
     description: "Manual import, the only writer of skill definitions. Every bookkeeping field is server-computed and never
       read from the body: contentHash (sha256 over name/description/body/canonical attachments), bodyTokensEst
-      (codePointCount//2, mirrored by the Agent), oversize (D28-15: above 5000 tokens is MARKED, never rejected and
+      (codePointCount//2, mirrored by the Agent), oversize (above 5000 tokens is MARKED, never rejected and
       never truncated) and version (bumped only when the content changes). Idempotent by the qualified identity (name +
       definitionScope): re-importing identical content answers action=unchanged with no write and no version bump, which
       is what makes \"re-import the whole directory\" cheap. Item-level problems appear in rejected[] with a stable code
@@ -20,9 +20,9 @@
       default — it is a revocable capability grant, not a role test — so personal import works out of the box and a
       revocation turns it into 403 SKILL_IMPORT_FORBIDDEN. A caller missing it fails the whole request with 403
       SKILL_IMPORT_FORBIDDEN and nothing is written, exactly like a non-writer on the other two layers. trusted=true may
-      only be imported by an instance administrator (D28-09 rule 1) and is otherwise reported as
+      only be imported by an instance administrator and is otherwise reported as
       SKILL_TRUSTED_FORBIDDEN, item-level, so the rest of the batch still applies — that holds on the instance and
-      workspace layers. The personal layer is stricter (ruling P-189-1, 2026-11-12): a type=user import does not accept
+      workspace layers. The personal layer is stricter: a type=user import does not accept
       the `trusted` member at all — any item whose object carries that key, even false, fails the whole request with 400
       INVALID_REQUEST before any item is processed and nothing is written, and a personal row is always stored with
       trusted=false, so SKILL_TRUSTED_FORBIDDEN never appears for type=user. Rationale: trusted feeds the trust-gated

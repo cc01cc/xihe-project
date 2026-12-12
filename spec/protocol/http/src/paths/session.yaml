@@ -20,7 +20,7 @@
       - in: query
         name: scope
         required: false
-        description: Optional read-face selector . The only accepted value is workspaceless; omit it for the
+        description: Optional read-face selector. The only accepted value is workspaceless; omit it for the
           workspace-scoped list.
         schema:
           type: string
@@ -236,7 +236,7 @@
     tags:
       - session
     operationId: steerChildSession
-    summary: Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
+    summary: Lead mid-run command interjection into a child Session's follow-up queue
     description: |
       A steer REUSES the durable Follow-up FIFO ( default-3, V49) rather than adding a second
       queue: it becomes an ordinary item on the CHILD Session tagged sourceKind=agent_steer with
@@ -601,7 +601,7 @@
       user-equality half is unchanged). Such a session may only bind a USER or INSTANCE connection: a WORKSPACE
       connection is refused with 400 WORKSPACE_CONNECTION_FORBIDDEN, because a workspace-scoped resource must not travel
       inside a user-owned session (it would outlive the membership and dangle). USER / INSTANCE bindings resolve the
-      template chain user -> instance ."
+      template chain user -> instance."
     security:
       - bearerAuth: []
     parameters:
@@ -761,7 +761,7 @@
     operationId: listSessionCommands
     summary: List commands recorded in one session
     description: |
-      (D35-02 ruling A): the session command registry. Availability is decided on
+      The session command registry. Availability is decided on
       the server by reusing the ordinary policy engine through an existing tool face; the
       carrier name is never exposed on the wire. Each row is name/source/available/reason.
       reason is null when available, otherwise one of approval_required, denied,
@@ -905,12 +905,12 @@
     tags:
       - session
     operationId: getSessionTeamTasks
-    summary: Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
+    summary: Read-only team-task board projection of the tree that owns this session
     description: |
-      Panel-read ruling: this route is GET-only — zero write routes. The board belongs to
+      This route is GET-only; there are no write routes. The board belongs to
       the TREE (board key = the root session, recomputed by DelegationChainWalker on every read);
       the readable human is the ROOT session's owner only (tree members are agent principals and
-      use the tool faces instead). Envelope carries teamRootSessionId (the UI's N4 not-my-team
+      use the tool faces instead). Envelope carries teamRootSessionId (the UI's not-my-team
       filter key). Deleted tombstone rows RIDE ALONG — the UI layers its own filter on top
       (layer-filter discipline). Rows are the 15-field ApiTeamTask contract; ready and
       writeScopeWarnings are server-derived; promptless (no question/approval body ever, spec §5.2).
@@ -995,7 +995,7 @@
     tags:
       - session
     operationId: getSessionConfig
-    summary: Read a session's frozen configuration snapshot ( / DEV-017 §3)
+    summary: Read a session's frozen configuration snapshot (DEV-017 §3)
     description: |
       Returns the `sessions.config_snapshot` column verbatim: values keyed by the fully qualified
       config key, each entry carrying v (the value as stored text), src (the layer the value came
@@ -1046,11 +1046,11 @@
     tags:
       - session
     operationId: patchSessionConfig
-    summary: Change a session's frozen configuration ( / DEV-017 §3)
+    summary: Change a session's frozen configuration (DEV-017 §3)
     description: |
       Body {values: {"<domain>.<key>": value}} — the same key spelling GET returns, so a client
       round-trips one entry. Scalars may be sent as strings; objects/arrays are serialized by CP
-      before the declaration parser sees them . A nested leaf (`model-config.
+      before the declaration parser sees them. A nested leaf (`model-config.
       defaults.softThresholdPct`) updates its parent object in place and re-stamps both the leaf
       and the whole-unit entry. The response is the new snapshot document, so a caller learns the
       resulting digest, src and clamped flags without a second read.
@@ -1405,7 +1405,7 @@
     tags:
       - session
     operationId: listSessionTemporaryGrants
-    summary: Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
+    summary: Session-scoped temporary capability tokens ; live rows only
     description: |
       The one explicit exception to "every level of the permission intersection must hold the
       atom": a live row of this table makes (actionClass, resource) reachable inside THIS session
@@ -1735,7 +1735,7 @@
       role, order_index, wake/respond policies and read cursor. Cursors are read-only in 0623
       (R7): the server advances them off the event stream, client reporting lands in 0624.
       A participant view deliberately carries **no** cap snapshot — the cap is resolved live via
-      `resolveCapFor(principalId, workspaceId)` (Lead ruling 2026-11-02, D23-20 follow-up).
+      `resolveCapFor(principalId, workspaceId)` (2026-11-02 decision).
       A workspace-less session (workspace_id null) is roster-readable by its owner
       or an enabled HUMAN participant regardless of the caller workspace context; the manager tier
       does not apply to it (there is no workspace to manage). Workspace-bound rows keep the shipped
@@ -1925,7 +1925,7 @@
           type: string
     responses:
       "204":
-        description: "Participant soft-disabled (D23-26): the row, its order_index and its cursor are kept, GET keeps returning
+        description: "Participant soft-disabled: the row, its order_index and its cursor are kept, GET keeps returning
           it with disabledAt set, and a second DELETE is an idempotent 204."
       "403":
         $ref: ../components/common.yaml#/responses/Problem
@@ -1965,7 +1965,7 @@
         schema:
           type: integer
           minimum: 1
-        description: " page size. Only meaningful together with pagination: an absent `limit` with `before` present
+        description: "Page size. Only meaningful together with pagination: an absent `limit` with `before` present
           defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in
           the response. Negative/zero ⇒ 400 INVALID_REQUEST."
       - in: query
@@ -2047,7 +2047,7 @@
     summary: Create a conversation thread
     security:
       - bearerAuth: []
-    description: " MVP: create a conversation thread. scopeType is user|agent|workspace; workspace passes
+    description: "MVP: create a conversation thread. scopeType is user|agent|workspace; workspace passes
       the DB CHECK but fails closed in the MVP (V4 deferred)."
     parameters:
       - in: header

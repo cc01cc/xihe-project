@@ -84,9 +84,9 @@ SkillImportItem:
     trusted:
       type: boolean
       default: false
-      description: "D28-09 rule 1: only an instance administrator may set this to true. Not accepted at all when the request
+      description: "Only an instance administrator may set this to true. Not accepted at all when the request
         targets the personal layer: a type=user item carrying the key is 400 INVALID_REQUEST (whole request, nothing
-        written) and personal rows are always stored trusted=false (P-189-1)."
+        written) and personal rows are always stored trusted=false."
   additionalProperties: false
 SkillImportRequest:
   type: object
@@ -131,7 +131,7 @@ SkillImportResult:
       minimum: 0
     oversize:
       type: boolean
-      description: "D28-15: marked only — the definition stays available"
+      description: "Marked only — the definition stays available"
 SkillImportRejection:
   type: object
   required:
@@ -279,7 +279,7 @@ SkillBindingCreateRequest:
     subjectId:
       type: string
       format: uuid
-      description: "Always required: v1 has no instance-wide shared tier (D28-14)"
+      description: "Always required: v1 has no instance-wide shared tier"
     scopeType:
       type: string
       enum:

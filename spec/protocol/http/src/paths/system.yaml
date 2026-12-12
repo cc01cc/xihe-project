@@ -146,7 +146,7 @@
     security:
       - bearerAuth: []
     description: >
-      Client telemetry ingress . The batch is validated against server-side caps and written to the local
+      Client telemetry ingress. The batch is validated against server-side caps and written to the local
       {XIHE_LOG_DIR}/telemetry.log sink; 200 {"status":"ok"} acknowledges only that local sink. Entries carrying an
       explicit structured eventId/eventType are additionally relayed best-effort to the shared TLM service when the
       instance logging.centralTelemetryEnabled gate is "true" and XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN are configured;
