@@ -76,11 +76,11 @@ sidebar_order: 0
 - `spec/README.md`：XH 项目级契约入口（仓库根目录，不进入文档站）
 - `spec/writing-guide.md`：中文 SPEC 写作、profile、Mermaid/ASCII 和验证规则
 
-## / 合同入口
+## API 与实现证据
 
 - [API OpenAPI](../../../spec/protocol/http/openapi.yaml) 与 [API inventory](../../api/inventory.md) 是当前公共/内部路由和 JSON 字段的 canonical contract。
-- 的审批、checkpoint、revert 证据见 M3 证据（私有归档，未随仓库发布）；本索引不复制设计细节。
-- DEV-031 沙盒后端契约、DEV-032 术语规范见「规范」小节；PLAN 叙述用词以 DEV-032 为准。
+- 审批、checkpoint 与 revert 的实现证据由对应测试与 `spec/` 契约承载；本索引不复制设计细节。
+- DEV-031 沙盒后端契约、DEV-032 术语规范见「规范」小节；过程叙述用词以 DEV-032 为准。
 
 ## 用户手册
 

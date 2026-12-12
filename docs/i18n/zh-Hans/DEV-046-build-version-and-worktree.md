@@ -29,10 +29,10 @@ doc_type: runbook
 
 1. `CARGO_TARGET_DIR`
 2. `XH_CARGO_TARGET_ROOT`
-3. 工作区 `.tmp` 下的旧推导
+3. 工作区 `.tmp` 下的默认推导
 
-变量都没设时保持旧行为。
-相对路径或不存在根目录会 fail-fast，不会悄悄在旧盘构建。
+变量都没设时使用默认推导。
+相对路径或不存在根目录会 fail-fast，不会悄悄在默认盘构建。
 在 shell 里 export 不能压过 `mise` 自己的环境；改 `mise.local.toml` 或重跑环境脚本。
 
 `.cargo/config.toml` 是生成物，不入库。
@@ -127,9 +127,8 @@ node packages/xhkit/src/gates/check-commit-msg.mts --range develop..<branch> --e
 ### worktree 池
 
 A03 的隔离实施复用固定池槽位。
-“常驻模块分支槽”与“任务槽”的先后顺序由 `worktree-lifecycle` skill 所有。
-只有池内全忙且用户明确授权时才新建，并且必须同批登记池表
-`.local/xh-d28/worktree-pool.md`。
+“常驻模块分支槽”与“任务槽”的先后顺序由 worktree 生命周期规范定义。
+只有池内全忙且明确授权时才新建，并且必须同批登记本地池表（`.local/` 下，不入库）。
 不要用 Kilo 或 Agent Manager 的 worktree 模式替代，那是另一套机制。
 
 ### 开发期数据

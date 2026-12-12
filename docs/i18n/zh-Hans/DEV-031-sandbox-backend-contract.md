@@ -123,7 +123,7 @@ capabilities() -> { available, reason, diagnostics? }
    工作区声明和 Job 覆盖解析后显式下发；执行后端不得读取宿主环境来补全。
    - host 路径延续 `env_clear` + `INHERITED_ENV_KEYS` + allowlist；未授权键在 spawn 前失败。
    - MXC 的 `process.env` 是替换语义；必须补齐 `SANDBOX_ENV_ALLOWLIST` 的启动键，不能倒入整个宿主环境。
-   - Docker 后端已冻结，当前路径忽略 Job `env`；本契约不把它当作已支持。
+   - Docker 后端当前不可用；该路径不接受 Job `env`。
    - `secretRefs` 不进入 Runtime；CP 只在 Job 启动前解析。
    - v1 只有能把值保持在进程内存的 host 路径可解析 secretRefs。
    - MXC 的 `policy.json` 是落盘 JSON，非空 `secretRefs` 在该路径 fail-closed，直到有安全的传递与清理路径。
@@ -160,13 +160,13 @@ MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
 | `endpoint(port)` | 无端口发布（原 39001 发布方案已退役） | 「vestigial（残留、已无消费者）」 |
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
 | 快照/回滚 | 不在沙盒层（属工作区文件变更层，不在本契约范围） | 与执行实体解耦 |
-| 运行时 env | 契约已定；host 与 MXC 的声明/注入已分别接线 | Docker 冻结路径忽略 env |
+| 运行时 env | 契约已定；host 与 MXC 的声明/注入已分别接线 | Docker 路径忽略 env |
 
 | 后端 | 当前状态 | 能力边界 |
 |---|---|---|
 | `windows-mxc` | 可用，优先 | MXC `ProcessContainer` 路径前缀 + `root`/`access`；Rust SDK 一次性执行与 IsolationSession PTY 已接线 |
 | `windows-host` | 可用，需用户显式选择 | 只做路径守卫；path scope 仅 advisory，不是进程级隔离 |
-| `docker` | 完全冻结 | `managed_import` 保留 identity，产品与测试面一起冻 |
+| `docker` | 当前不可用 | `managed_import` 保留 identity；产品与测试面关闭 |
 
 当前 backend 方向：`windows-mxc` 是主力承接后端，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
 
@@ -180,10 +180,10 @@ MXC 两档能力不得混写：
   因此 per-sandbox OS 边界不是 per-XH-member 文件边界。
 - 路径冲突/写冲突检测属 agent/CP 编排层，不属沙箱。
 
-`docker` 没有退役，但**当前不可用**：它仍是 `managed_import` 的唯一执行后端（backend identity 保留、代码不删），按 2026-11-01 的用户裁定**完全冻结**——产品面（新建/执行/聊天）+ 测试面 + 默认值一起冻，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。解冻后行为恢复（改 `XIHE_WORKSPACE_DOCKER_BACKEND` + 恢复冻结测试组，见 [DEV-018](DEV-018-known-issues.md)「docker 后端冻结范围」）。用户侧入口（新建 direct-attach、挂载已有目录、MXC 与宿主的能力/风险差异、受管工作区不可转换）见 USER-001 §2.6。
+`docker` 仍是 `managed_import` 的唯一执行后端 identity，但**当前不可用**：产品面（新建、执行、聊天）、测试面与默认值都关闭，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。用户侧入口（direct-attach、挂载已有目录、MXC 与宿主的能力差异、受管工作区不可转换）见 USER-001 §2.6。
 
 ## 8. 变更规则
 
-- 契约向「能力扩展」演进，不回退为后端名分支；冻结后修改须留下 supersede 记录。
+- 契约向「能力扩展」演进，不回退为后端名分支；修改该边界必须同批更新 CP 默认值与测试组。
 - 新增后端只实现契约 + `capabilities()`；消费方按能力分支，缺失能力显式 `UNSUPPORTED`。
 

@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 14
 status: active
 created: 2026-09-03
-updated: 2026-12-01
+updated: 2026-12-12
 doc_type: architecture
 ---
 
@@ -41,7 +41,7 @@ CP 对外暴露五个入口。它们的共同点是：先认证，再校验上�
 
 **Follow-up Queue** 是 per-Session 的 durable FIFO，每个 Session 最多 5 条 outstanding。它要求同一时间只有一个活跃 CP 实例；多实例唤醒与恢复需要独立设计后才能启用。
 
-**Run Guidance** 是 run-scoped durable 记录，与 Message、Follow-up、EventStore 分离。它只允许活跃 run 提交，同键幂等回放，终态收敛为 `terminal_expired`，不会迁移到续跑 run。
+**Run Guidance** 是 run-scoped durable 记录，与 Message、Follow-up、EventStore 分离。它只允许活跃 run 提交，同键幂等回放，终态收敛为 `terminal_expired`，不进入续跑 run。
 
 ## 2. 认证与用户
 
@@ -125,7 +125,7 @@ direct-attach 落库前必须先经 Runtime probe；probe 失败不落库。创�
 
 ### 5.2 Agent principal
 
-创建分两道门：用户级创建看 `CREATE_OWN_AGENT`；工作区档创建看 `MANAGE_WORKSPACE_AGENTS`。两门独立，不合并；旧 `scope` 字段返回 400，没有兼容分支。
+创建分两道门：用户级创建看 `CREATE_OWN_AGENT`；工作区档创建看 `MANAGE_WORKSPACE_AGENTS`。两门独立，不合并；请求携带 `scope` 字段返回 400。
 
 正确顺序是：
 
@@ -154,7 +154,7 @@ direct-attach 落库前必须先经 Runtime probe；probe 失败不落库。创�
 - Job start：有效 env = 实例默认值 + 工作区 `vars` + 允许的请求覆盖。
 - 请求只能覆盖已声明的非敏感键；未声明键返回 400，不能放大实例 allowlist。
 - `secretRefs` 在 spawn 前解析；授权缺失或凭证不可用则 fail-closed，不回退宿主环境。
-- 幂等：Job 输入摘要覆盖 env 键名与值指纹；同键不同 env 返回 409，不得重放旧 Job。
+- 幂等：Job 输入摘要覆盖 env 键名与值指纹；同键不同 env 返回 409，不得重放既有 Job。
 - 审计与日志只记键名、来源层、值指纹或长度；异常文本也不带值。
 
 会话 v1 不新增独立 env map，执行 Job 时按引用继承工作区声明。
