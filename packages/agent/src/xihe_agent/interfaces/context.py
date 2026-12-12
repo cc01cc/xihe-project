@@ -38,9 +38,8 @@ from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.message import TextMessage
 
 
-# PLAN-0381 T1.1/T1.5 (frozen cross-language contract: evidence/m1-contract.md
-# §3–§4). CP's ContextProjectionService mirrors these helpers — markers and
-# limits must stay byte-identical for the same input.
+# Frozen cross-language contract: CP's ContextProjectionService mirrors these
+# helpers — markers and limits must stay byte-identical for the same input.
 @dataclass
 class AgentContext(AgentContextApplyMixin):
     """Snapshot of a session context, projected from domain events."""
@@ -58,7 +57,7 @@ class AgentContext(AgentContextApplyMixin):
     _native_replaced_hashes: dict[int, set[str]] = field(default_factory=dict, repr=False)
     _native_replaced_occurrences: dict[int, set[tuple[int, str]]] = field(default_factory=dict, repr=False)
     _blocked_native_runs: set[str] = field(default_factory=set, repr=False)
-    # PLAN-0410 T2.3: the branch CP resolved for this snapshot ("" when the
+    # The branch CP resolved for this snapshot ("" when the
     # snapshot predates branch awareness). The Agent never fills this itself.
     branch_id: str = ""
 
@@ -114,7 +113,7 @@ class ContextProvider(ABC):
     ) -> AgentContext:
         """Load the projected context for the aggregate.
 
-        PLAN-0410 T2.3: when `run_id` is given, CP scopes the snapshot to that
+        When `run_id` is given, CP scopes the snapshot to that
         Run's branch; the returned context is the ONLY history the runner may
         consume (never a Session-wide reread).
         """

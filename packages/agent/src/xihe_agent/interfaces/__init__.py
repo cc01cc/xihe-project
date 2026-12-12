@@ -1,6 +1,6 @@
 """Agent module public interfaces.
 
-This package defines the abstraction layer introduced by PLAN-033 and PLAN-035.
+This package defines the abstraction layer shared by the agent core.
 All concrete LangChain / LangGraph types should stay behind these interfaces.
 """
 

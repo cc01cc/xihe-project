@@ -1,7 +1,7 @@
-"""Support module split out of `context.py` (task-1335).
+"""Context event application: fold CP events into the run's context state.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`context.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -77,7 +77,7 @@ class AgentContextApplyMixin:
             content = raw_message.get("content")
             if role not in {"human", "ai", "tool"} or not isinstance(content, str):
                 raise ValueError("session.forked summary_seed message has invalid role/content")
-            # Contract §9: seeds only carry role/content today — tool messages
+            # Contract §9: seeds carry only role/content — tool messages
             # degrade explicitly (no id) instead of fabricating a pair.
             messages.append(message_from_dict(raw_message))
 
@@ -144,7 +144,7 @@ class AgentContextApplyMixin:
         """Contract §3/§5: pairing fields + shape-based content, always appended.
 
         Unlike `_add_message_from_payload`, an EMPTY result is still a real
-        result (V12) — it must not be silently dropped.
+        result — it must not be silently dropped.
         """
         call_id = _pairing_field(payload, "toolCallId", "call_id")
         parsed = parse_tool_result(payload.get("result"))
@@ -249,14 +249,14 @@ class AgentContextApplyMixin:
 
     def _apply_source_changed(self, payload: dict[str, Any]) -> None:
         status = payload.get("status", "updated")
-        # PLAN-0382 (spec §3/§5): canonical l1_status — new key wins, legacy
-        # events derive (created/updated→ok, failed/missing/unavailable direct).
+        # Canonical l1_status — the explicit key wins; unmarked
+        # # events derive (created/updated→ok, failed/missing/unavailable direct).
         l1_status = _derive_l1_status(payload, status)
         prev = self.epoch or ContextEpoch(epoch_id="", baseline_hash="", system_messages=[])
         if l1_status in ("failed", "missing", "unavailable"):
-            # Q2=A fail-closed family: clear the slot WITH its state mark and
-            # drop the legacy `sources` array too — replay must never fall back
-            # to it unmarked (BL-48). Env facts survive the clear.
+            # Fail-closed family: clear the slot WITH its state mark and
+            # drop the ``sources`` array too — replay must never fall back
+            # to it unmarked. Env facts survive the clear.
             self.epoch = ContextEpoch(
                 epoch_id=prev.epoch_id,
                 baseline_hash="",
@@ -343,7 +343,7 @@ class AgentContextApplyMixin:
         elif event_type == "llm.token":
             self._add_message_from_payload(payload, "ai")
         elif event_type == "assistant.responded":
-            # PLAN-294 M1: durable assistant reply (decision #2/#6). Applied
+            # Durable assistant reply. Applied
             # identically to llm.token so snapshots reconstruct the same
             # conversation either way.
             raw_message = payload.get("message")
@@ -385,11 +385,11 @@ class AgentContextApplyMixin:
             else:
                 self._add_message_from_payload(payload, "ai")
         elif event_type == "tool.result":
-            # PLAN-0381 T1.1/T1.5: pairing fields + shape-based result read.
+            # Pairing fields + shape-based result read.
             self._add_tool_result_message(payload)
         elif event_type == "tool.called":
-            # PLAN-0381 T1.1: assistant tool-call declaration joins history
-            # (contract §6 merge rule) — runtime_state keeps its legacy shape.
+            # Assistant tool-call declaration joins history
+            # (contract §6 merge rule) — runtime_state keeps its existing shape.
             self.runtime_state.setdefault("tool_calls", []).append(
                 {
                     "call_id": _pairing_field(payload, "toolCallId", "call_id") or None,
@@ -399,10 +399,10 @@ class AgentContextApplyMixin:
             )
             self._apply_tool_called(payload)
         elif event_type == "context.source_changed":
-            # PLAN-0340: replace L1 half of epoch; never append into messages.
+            # Replace the L1 half of the epoch; never append into messages.
             self._apply_source_changed(payload)
         elif event_type in ("epoch.started", "epoch.replaced"):
-            # PLAN-0382 T2.1: a new epoch keeps the observed env/source state
+            # A new epoch keeps the observed env/source state
             # (CP setEpoch passthrough honors payload keys, else previous).
             prev_epoch = self.epoch
             self.epoch = ContextEpoch(
@@ -456,10 +456,10 @@ class AgentContextApplyMixin:
             if "summary_seed" in payload:
                 self._apply_fork_seed(payload)
         elif event_type in ("compaction.applied", "compaction.manual_applied"):
-            # PLAN-0341 T1.4 (V4): summary lives only in epoch.system_messages
+            # Summary lives only in epoch.system_messages
             # (SUM). messages is truncated to the keep-recent tail — never
             # receives the summary (no double-write).
-            # PLAN-0410 D7-B1=C: manual compaction writes the branch-targeted
+            # Manual compaction writes the branch-targeted
             # type but applies identically — both types carry the same payload.
             keep_from = max(0, len(self.messages) - 10)
             self._blocked_native_runs.update(
@@ -480,7 +480,7 @@ class AgentContextApplyMixin:
                 source_hash=prev.source_hash,
                 summary_hash=payload.get("summaryHash", ""),
                 l1_rendered=prev.l1_rendered,
-                # PLAN-0382 T2.1: compaction must not drop env/source state
+                # Compaction must not drop env/source state
                 # (mirrors CP applyCompaction — replay parity, current-state §2).
                 l1_status=prev.l1_status,
                 l1_root_id=prev.l1_root_id,
@@ -495,7 +495,7 @@ class AgentContextApplyMixin:
                 env_roots=prev.env_roots,
             )
         elif event_type == "context.prune":
-            # PLAN-0341 T1.2: anti-resurrection — replace matching tool results
+            # Anti-resurrection — replace matching tool results
             # with the placeholder so replay cannot restore pruned content.
             self._apply_prune_tombstones(payload)
         elif event_type == "context.env_updated":
@@ -526,8 +526,8 @@ class AgentContextApplyMixin:
                 if working_projection else prev.env_head,
                 env_is_repository=bool(payload.get("is_repository", prev.env_is_repository))
                 if working_projection else prev.env_is_repository,
-                # PLAN-0382: new keys copy-on-present (mirror CP applyEnvUpdated);
-                # legacy events preserve the previous state/fact values.
+                # New keys copy-on-present (mirror CP applyEnvUpdated);
+                # unmarked events preserve the previous state/fact values.
                 l1_status=prev.l1_status,
                 l1_root_id=prev.l1_root_id,
                 env_status=payload.get("env_status", prev.env_status)
@@ -636,7 +636,7 @@ class AgentContextApplyMixin:
         for raw in snapshot.get("messages", []):
             ctx.messages.append(message_from_dict(raw))
         epoch_raw = snapshot.get("epoch")
-        # PLAN-0416 D2: see _epoch_has_content — an all-empty epoch object is
+        # See _epoch_has_content — an all-empty epoch object is
         # CP's placeholder, not a baseline, and must not become a ContextEpoch.
         if epoch_raw and _epoch_has_content(epoch_raw):
             raw_env_roots = epoch_raw.get("env_roots")
@@ -666,10 +666,10 @@ class AgentContextApplyMixin:
                 source_hash=epoch_raw.get("source_hash", ""),
                 summary_hash=epoch_raw.get("summary_hash", ""),
                 l1_rendered=epoch_raw.get("l1_rendered", ""),
-                # PLAN-0382: env/source state + Runtime facts round-trip
-                # (absent keys keep the ""/None defaults → legacy inference).
-                # The three legacy env fields finally round-trip too — they
-                # were dropped on both codec ends before (current-state §2).
+                # Env/source state + Runtime facts round-trip
+                # (absent keys keep the ""/None defaults → inference from absence).
+                # The three env fields round-trip too: both codec ends read and write
+                # them (current-state §2).
                 env_branch=epoch_raw.get("env_branch", ""),
                 env_head=epoch_raw.get("env_head", ""),
                 env_is_repository=bool(epoch_raw.get("env_is_repository", False)),
@@ -715,8 +715,8 @@ class AgentContextApplyMixin:
                 for s in epoch.sources
             ],
         }
-        # PLAN-0382: emit only non-default state/fact keys so an absent key
-        # round-trips as absent (spec §5 legacy inference depends on absence).
+        # Emit only non-default state/fact keys so an absent key
+        # round-trips as absent (inference from absence depends on it).
         if epoch.env_branch:
             out["env_branch"] = epoch.env_branch
         if epoch.env_head:

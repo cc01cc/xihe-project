@@ -1,4 +1,4 @@
-"""Provider-neutral per-dispatch context types (PLAN-0415 M1)."""
+"""Provider-neutral per-dispatch context types."""
 
 from dataclasses import dataclass, field
 from typing import Any
@@ -23,11 +23,11 @@ class ComponentResult:
     estimated_tokens: int = 0
     truncated: bool = False
     diagnostics: tuple[str, ...] = ()
-    #: PLAN-0670 M2c / BL-289 — **component-layer contract only.** This is the inbound-cap marker for
+    #: **component-layer contract only.** This is the inbound-cap marker for
     #: this component in its approved wire shape (``Truncation.to_wire()``), or ``None`` when nothing
     #: was dropped. The **real truncation point is ``api/chat.py``** (``context.messages``, applied
     #: after prune and before ``native_history``/runner); ``context/builder.py`` has no production
-    #: caller today (BL-289), so a non-None value here proves the component contract, NOT that a real
+    #: caller, so a non-None value here proves the component contract, NOT that a real
     #: run was capped. A run's terminal payload carries at most one object
     #: (``agentContextTruncation``); when future stages add more, this becomes ``truncations[] + stage``
     #: and the wire name is versioned then.
@@ -57,7 +57,7 @@ class ChatRunContext:
     template_snapshot: dict[str, Any]
     agent_context: AgentContext
     component_sources: dict[str, Any] = field(default_factory=dict)
-    #: PLAN-0629 M1-4 / 0627 D27-22: the run-scoped injection budget pool. One per ChatRun; the chat runner
+    #: The run-scoped injection budget pool. One per ChatRun; the chat runner
     #: may seed it with the real context window, otherwise `context/builder.py` creates it on demand so
     #: every eager source (memory; skills next) and the JIT nested source charge the SAME pool.
     injection_log: Any = None

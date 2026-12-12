@@ -4,7 +4,7 @@ Replaces direct usage of LangChain `BaseMessage` subtypes in the agent core.
 Implementations may be dataclasses or Pydantic models; the protocol only requires
 `role` and `content` so that it can be used by `AgentRunner.stream()`.
 
-PLAN-0381 T1.1: history messages may additionally carry provider-neutral
+History messages may additionally carry provider-neutral
 tool-call metadata (assistant tool-call declarations + tool-result pairing
 fields). Plain-text messages keep the exact two-key snapshot shape.
 """
@@ -33,14 +33,14 @@ class Message(Protocol):
 class TextMessage:
     """Concrete immutable message implementation.
 
-    Tool-history fields are optional; defaults keep legacy plain-text
-    messages byte-compatible with the pre-0381 snapshot shape
+    Tool-history fields are optional; defaults keep plain-text
+    messages byte-compatible with the minimal snapshot shape
     (``{"role", "content"}`` only when serialized by ``to_snapshot``).
     """
 
     role: MessageRole
     content: str
-    # PLAN-0381 T1.1 — tool-result side (role == "tool")
+    # Tool-result side (role == "tool")
     tool_call_id: str = ""
     tool_name: str = ""
     status: str = ""
@@ -49,15 +49,15 @@ class TextMessage:
     artifact_status: str = ""
     size_bytes: int | None = None
     error_code: str = ""
-    # PLAN-0416 T2.2 — origin context_events sequence (0 = unknown);
+    # Origin context_events sequence (0 = unknown);
     # prune tombstones target it so equal content in a different event
     # stays independently addressable.
     origin_sequence: int = 0
     pruned: bool = False
-    # PLAN-0381 T1.1 — pairing/degradation markers (both sides)
+    # Pairing/degradation markers (both sides)
     degraded: bool = False
     legacy_normalized: bool = False
-    # PLAN-0381 T1.1 — assistant tool-call side (role == "ai")
+    # Assistant tool-call side (role == "ai")
     tool_calls: tuple["ToolCallRef", ...] = ()
     api_type_id: str = ""
     api_type_version: int | None = None

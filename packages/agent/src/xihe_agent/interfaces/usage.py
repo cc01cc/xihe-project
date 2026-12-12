@@ -21,17 +21,17 @@ class RunUsage:
     cost: float | None = None
     cost_currency: str = "USD"
     cost_note: str = ""
-    # PLAN-294 decisions #13/#14: local estimation of the input size (the
+    # Local estimation of the input size (the
     # compression signal) kept NEXT TO the provider-reported value so audits
     # can diff estimator vs truth per run. `source` is real (provider usage
     # chunk) / estimated (local tokenizer) / fallback (no counters at all).
     estimated_input_tokens: int = 0
     source: str = "fallback"
-    # task-101 (B): two numbers side by side. total_tokens stays the REAL
+    # Two numbers side by side. total_tokens stays the REAL
     # consumption (provider-reported input+output, semantics unchanged);
     # budget_consumed is the budget-charged amount under budget_accounting:
     #   growth     -> (input - cache_read) + output  (a cached prefix is not re-charged)
-    #   cumulative -> input + output                 (today rule, rollback switch)
+    # cumulative -> input + output (full charge; rollback switch)
     # cache_read_tokens is None when the provider reports no such counter at all
     # -> fail-open: charge the full input. A reported 0 is NOT missing: 0 is a
     # legitimate no-hit and must be honoured (B-1 section 4.2).

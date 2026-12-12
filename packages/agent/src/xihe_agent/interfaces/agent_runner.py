@@ -28,15 +28,15 @@ class AgentEvent:
     """
 
     # "token" | "tool_call" | "tool_result" | "approval_request" | "status" | "error" | "done"
-    # | "transport_progress" | "transport_attempt" (PLAN-0508 bounded transport telemetry)
-    # | "provider_request_fingerprint" (PLAN-0679 first-step provider body fingerprint)
+    # | "transport_progress" | "transport_attempt" (bounded transport telemetry)
+    # | "provider_request_fingerprint" (first-step provider body fingerprint)
     type: str
     data: dict[str, Any]
 
 
 @dataclass(frozen=True)
 class RunBudget:
-    """PLAN-0492: effective cumulative budget for one ChatRun.
+    """Effective cumulative budget for one ChatRun.
 
     Resolved from the CP ``agent-config`` config (merged effective + run
     overrides) and clamped by the instance-only ceilings at consumption time
@@ -49,10 +49,10 @@ class RunBudget:
     - ``max_elapsed_seconds``: wall-clock of the run, excluding approval /
       human waits (waiting for a person is not "running away").
     - ``max_tokens``: cumulative budget charge, i.e. ``RunUsage.budget_consumed``
-      under ``budget_accounting`` (task-101/B). With ``cumulative`` it is exactly
-      ``RunUsage.total_tokens`` (the pre-B rule); with ``growth`` a cached input
+      under ``budget_accounting``. With ``cumulative`` it is exactly
+      ``RunUsage.total_tokens``; with ``growth`` a cached input
       prefix is not re-charged, and a provider that reports no cache counter is
-      charged in full (fail-open: the worst case equals the old rule).
+      charged in full (fail-open: the worst case is a full charge).
     """
 
     max_turns: int = 0
@@ -70,43 +70,43 @@ class RunnerConfig:
     tools: list["BaseAgentTool"]
     context: "AgentContext | None" = None
     metadata: dict[str, Any] = field(default_factory=dict)
-    # PLAN-0492: CP-resolved run budget; None = no budget (legacy behavior).
+    # CP-resolved run budget; None = no budget (no enforcement).
     budget: RunBudget | None = None
-    # PLAN-0493: CP-resolved loop/no-progress thresholds; None = code defaults.
+    # CP-resolved loop/no-progress thresholds; None = code defaults.
     # ``loop_exempt_tools`` is the effective exempt set (builtin ∪ configured).
     loop: "LoopThresholds | None" = None
     loop_exempt_tools: frozenset[str] | None = None
-    # PLAN-290 M0.3: when set, stream() must observe it and terminate the
+    # When set, stream() must observe it and terminate the
     # LangGraph run, emitting error(code=cancelled) before usage.
     cancel_event: asyncio.Event | None = None
-    # PLAN-0341 T1.6: fixed cumulative chars of tool results to keep before prune.
+    # Fixed cumulative chars of tool results to keep before prune.
     prune_window_chars: int = 80_000
-    # task-110: hybrid compaction switch (model-config.contextCompaction).
+    # Hybrid compaction switch (model-config.contextCompaction).
     # 'off' also disables this runner's assembly-fuse prune; 'budget' and
     # 'overflow' both prune here — the fuse already bounds this list, so the token
     # trigger belongs to api/chat.py (the production truncation point).
     compaction_mode: str = "overflow"
-    # PLAN-0410 T2.3: the CP-given branch of this run's context; the prompt is
+    # The CP-given branch of this run's context; the prompt is
     # assembled from that branch's snapshot and a mismatch with the loaded
     # AgentContext fails closed instead of silently re-reading the Session.
     branch_id: str = ""
-    # PLAN-0415: messages already contain the ordered per-dispatch projection.
+    # Messages already contain the ordered per-dispatch projection.
     template_context: bool = False
     # Current user prompt only; template-context messages may also contain prior
     # history, which must not be re-appended as fresh prompt.admitted events.
     admitted_prompt: str | None = None
-    # PLAN-0508: queue carrying the model's provider transport telemetry events
+    # Queue carrying the model's provider transport telemetry events
     # (populated by the transport_sink bound at model construction). The runner
     # fans these into the same SSE event stream; None keeps the run untouched.
     transport_events: asyncio.Queue[AgentEvent] | None = None
-    # PLAN-0510: an internally admitted continuation carries CP-owned lineage,
+    # An internally admitted continuation carries CP-owned lineage,
     # checkpoint and side-effect IDs. These fields are never public client input.
     continuation: dict[str, Any] | None = None
     checkpoint_saver: Any | None = None
-    # PLAN-0529: optional Guidance consumer (agent_runner.guidance.GuidanceConsumer).
+    # Optional Guidance consumer (agent_runner.guidance.GuidanceConsumer).
     # Typed as Any to keep interfaces/ free of agent_runner/langchain imports.
     guidance: Any | None = None
-    # PLAN-0670 M2c / BL-289: the run's inbound-cap marker in wire shape
+    # The run's inbound-cap marker in wire shape
     # (``Truncation.to_wire()``), or None when nothing was dropped. The runner merges it into the
     # terminal ``done`` payload (``agentContextTruncation``) — the value must come from the same
     # truncation that was applied to ``context.messages``, never be recomputed here.

@@ -200,7 +200,7 @@ def _validate_checkpoint_value_schema(schema: Any) -> None:
             raise ValueError("checkpoint-safe numeric bound is invalid")
 
 
-# Task-1737 (context-tool rule 5 / 0497 I5): the CP-owned credential tool
+# The CP-owned credential tool
 # returns a run-bound variable token only — durable previews and streamed
 # projections carry this fixed placeholder instead.
 # Lives in the neutral interfaces layer so both the tool adapter and the SSE
@@ -214,8 +214,7 @@ UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER = (
 )
 CREDENTIAL_HANDOFF_REQUIRED_KEY = "xiheCredentialHandoffRequired"
 
-# PLAN-0649 M1 (spec: plans/PLAN-0649-XH-tool-result-observability/spec/
-# tool-refusal-observability.md §1/§2): `status` and `refusalCode` are the only
+# `status` and `refusalCode` are the only
 # tool-result metadata allowed to cross the run boundary besides the fixed
 # placeholders above. A refusal code is CP's own short-circuit verdict, never
 # tool output, so it crosses as a shape-checked enum token and never as free
@@ -244,13 +243,12 @@ def normalize_tool_result_status(value: Any) -> str | None:
     return value
 
 
-# task-988: bounded, redacted presentation projection for tool results.
-#
+# Bounded, redacted presentation projection for tool results.
 # The model/checkpoint boundary is untouched: unregistered tools still send only
 # their bounded preview into the current Run and never a ToolMessage into graph
 # state. What crosses the *presentation* boundary (SSE + durable tool.result +
 # UI card) is this object: an explicit marker (so CP can tell an intentional
-# projection from legacy raw text), a bounded preview, and its truncation facts.
+# projection from raw text), a bounded preview, and its truncation facts.
 # CP accepts the marker only; everything else stays withheld at the durable layer.
 TOOL_RESULT_PRESENTATION_MARKER = "xiheToolResultPresentation"
 TOOL_RESULT_PRESENTATION_VERSION = 1
@@ -412,8 +410,8 @@ class BaseAgentTool(ABC):
     async def execute(self, input: dict[str, Any], context: "AgentContext") -> dict[str, Any]:
         """Execute the tool with the given input and request context.
 
-        The `context` parameter is typed as `AgentContext` in PLAN-035; during
-        PLAN-033 M1 it is kept as a forward reference to avoid a circular import.
+        The `context` parameter is typed as `AgentContext`; it stays a
+        forward reference to avoid a circular import.
         """
         ...
 

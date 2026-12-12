@@ -4,7 +4,7 @@ Translates framework-specific raw events (e.g. LangGraph `astream_events`)
 into the uniform SSE `AgentEvent` protocol used by the UI.
 
 Note: this is **not** the Event Sourcing domain event. Domain events are
-introduced by PLAN-035 and are persisted in the CP Event Store.
+shared with CP and are persisted in the CP Event Store.
 """
 
 from abc import ABC, abstractmethod

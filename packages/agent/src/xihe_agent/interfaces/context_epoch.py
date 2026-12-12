@@ -1,7 +1,7 @@
-"""Support module split out of `context.py` (task-1335).
+"""Versioned context epoch: serialization, tool-result parsing, message mapping.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`context.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def _fit_marker_payload(payload: dict[str, Any], text_key: str, limit: int = ARG
 
 
 def bound_tool_arguments(arguments: Any) -> dict[str, Any]:
-    """D4 (accepted 2026-09-30): complete raw arguments, bounded by the
+    """Complete raw arguments, bounded by the
     frozen 4096-char limit. Truncation replaces the object with an explicit
     marker — never silent, never in-place value rewriting.
     """
@@ -120,7 +120,7 @@ def parse_tool_result(result: Any) -> ParsedToolResult:
     """B1 fix: object/array results must never collapse to an empty string.
 
     Shape-based reading (contract §3): string, object-with-content,
-    object-with-preview (M2 reader-first), else bounded JSON + marker.
+    object-with-preview (reader-first), else bounded JSON + marker.
     """
     if result is None:
         return ParsedToolResult(content="")
@@ -132,7 +132,7 @@ def parse_tool_result(result: Any) -> ParsedToolResult:
             return ParsedToolResult(content=content, **_result_whitelist(result))
         preview = result.get("preview")
         if isinstance(preview, str):
-            # reader-first for the M2 bounded-preview payload shape.
+            # reader-first for the bounded-preview payload shape.
             return ParsedToolResult(content=preview, **_result_whitelist(result))
         serialized, cut = _bounded_json_preview(result)
         return ParsedToolResult(content=serialized, truncated=cut, legacy_normalized=True)
@@ -141,7 +141,7 @@ def parse_tool_result(result: Any) -> ParsedToolResult:
 
 
 def _pairing_field(payload: dict[str, Any], v2_key: str, legacy_key: str, default: str = "") -> str:
-    """Contract §3 dual-read: v2 camelCase payload keys fall back to legacy."""
+    """Contract §3 dual-read: v2 camelCase payload keys fall back to snake_case."""
     value = payload.get(v2_key)
     if value is None or value == "":
         value = payload.get(legacy_key)
@@ -150,7 +150,7 @@ def _pairing_field(payload: dict[str, Any], v2_key: str, legacy_key: str, defaul
 
 def _snapshot_message(message: Message) -> dict[str, Any]:
     """Contract §5 snapshot shape: plain messages stay two-key; tool-history
-    fields are emitted only when set (backward-compatible with old readers)."""
+    fields are emitted only when set (readers tolerate their absence)."""
     data: dict[str, Any] = {"role": message.role, "content": message.content}
     if isinstance(message, TextMessage):
         if message.origin_sequence:
@@ -243,7 +243,7 @@ def message_from_dict(raw: dict[str, Any]) -> TextMessage:
         api_type_version=raw.get("apiTypeVersion"),
         native_records=tuple(copy.deepcopy(raw["nativeRecords"])) if carrier else None,
     )
-    # Contract §5/V3: legacy snapshots and fork seeds carry tool messages
+    # Contract §5: snapshots and fork seeds may carry tool messages
     # without a pairing id — record the degraded state at read time.
     if message.role == "tool" and not message.tool_call_id:
         return replace(message, degraded=True)
@@ -269,7 +269,7 @@ class ContextSource:
 
 
 def _derive_l1_status(payload: dict[str, Any], legacy_status: str) -> str:
-    """PLAN-0382 spec §5: new key wins; legacy created/updated→ok, else direct."""
+    """Spec §5: the explicit key wins; created/updated→ok, else direct."""
     explicit = payload.get("l1_status")
     if isinstance(explicit, str) and explicit:
         return explicit
@@ -302,7 +302,7 @@ _EPOCH_LIST_KEYS = ("system_messages", "sources", "l1_sources")
 
 
 def _epoch_has_content(raw: Any) -> bool:
-    """True when a serialized epoch carries an actual baseline (PLAN-0416 D2).
+    """True when a serialized epoch carries an actual baseline.
 
     CP's projection seeds an epoch object unconditionally, so a branch that
     never established one still arrives as `{"epoch_id": "", ...}`. Restoring
@@ -327,7 +327,7 @@ def _epoch_has_content(raw: Any) -> bool:
 
 @dataclass(frozen=True)
 class ContextEpoch:
-    """Versioned system-context baseline with L1/SUM slot separation (PLAN-0340)."""
+    """Versioned system-context baseline with L1/SUM slot separation."""
 
     epoch_id: str
     baseline_hash: str
@@ -336,22 +336,22 @@ class ContextEpoch:
     source_hash: str = ""
     summary_hash: str = ""
     l1_rendered: str = ""
-    # PLAN-0382 (spec §2/§5): "" = key absent → readers infer per the legacy
-    # table (source_hash non-empty → ok, else unknown). Clearing statuses
+    # (spec §2/§5): "" = key absent → readers infer from the
+    # fallback table (source_hash non-empty → ok, else unknown). Clearing statuses
     # (failed/unavailable/missing) are fail-closed markers.
     l1_status: str = ""
-    #: task-2090: the declared root that supplied the frozen root AGENTS.md.
+    #: The declared root that supplied the frozen root AGENTS.md.
     l1_root_id: str = ""
     env_branch: str = ""
     env_head: str = ""
     env_is_repository: bool = False
-    # PLAN-0382: Runtime-reported facts (spec §2.1 value-source table).
+    # Runtime-reported facts (spec §2.1 value-source table).
     # None = unknown (never host-filled — §4 model-visible boundary).
     env_status: str = ""
     env_observed_at: str = ""
     env_cwd: str | None = None
     env_platform: str | None = None
     env_shell: str | None = None
-    #: task-2090: rootId -> root-scoped Runtime facts. The legacy env_* fields above are only the
+    #: rootId -> root-scoped Runtime facts. The env_* fields above are only the
     #: working-root projection; they must never be interpreted as facts shared by every root.
     env_roots: dict[str, dict[str, Any]] = field(default_factory=dict)

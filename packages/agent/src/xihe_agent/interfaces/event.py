@@ -46,7 +46,7 @@ class Event:
     created_at: datetime
     correlation_id: str | None = None
     causation_id: str | None = None
-    # PLAN-0416 T2.1: caller-stable identity, allocated once at construction
+    # Caller-stable identity, allocated once at construction
     # and reused verbatim by bounded unknown-commit retries so the CP can
     # replay the original row instead of inserting a duplicate.
     event_id: str = field(default_factory=lambda: str(uuid.uuid4()))
