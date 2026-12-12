@@ -1,6 +1,6 @@
 # MoonBit PostgreSQL probe
 
-Research-only probe for task-1766. It is not part of the production control
+Research-only probe. It is not part of the production control
 plane, is not wired into the default package build, and does not alter the
 main `moon.mod`.
 

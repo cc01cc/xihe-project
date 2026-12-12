@@ -1,15 +1,14 @@
 # XH control-plane MoonBit research slice
 
-MoonBit implementation for task-1765/task-1767/task-1768. It is not wired into
+MoonBit implementation of the control plane. It is not wired into
 Java, Agent, Runtime, UI, installer or workspace gates yet, but it is **retained
-as an implementation track for a post-MVP CP version** (user ruling
-2026-12-09: keep the whole package; the Go and MoonBit versions are to be
-implemented after MVP). Compatibility and cost are recorded in
-`docs/research/moonbit-cp-compatibility-cost.md`.
+as an implementation track for a post-MVP CP version** (the whole package stays;
+the Go and MoonBit versions are to be implemented after MVP). Compatibility and
+cost are recorded in `docs/research/moonbit-cp-compatibility-cost.md`.
 
 ## Toolchain
 
-- `moon 0.1.20261126` (`ccd306a`, 2026-11-26)
+- `moon 0.1.20261126` (`ccd306a`)
 - `moonc v1.0.0-rc1+3c0520448`
 - `moonrun 0.1.20261126`
 - `moonbitlang/async@0.22.11`
@@ -29,8 +28,8 @@ $env:XH_MOONBIT_HOME = "$HOME\.moon"
 ./scripts/build.ps1
 ```
 
-Current MoonBit uses `moon.mod` and `moon.pkg`. The task wording
-`moon.mod.json`/`moon.pkg.json` is treated as the manifest pair; the toolchain
+Current MoonBit uses `moon.mod` and `moon.pkg`. The older
+`moon.mod.json`/`moon.pkg.json` names are treated as the manifest pair; the toolchain
 does not consume JSON manifests.
 
 ## What is real
