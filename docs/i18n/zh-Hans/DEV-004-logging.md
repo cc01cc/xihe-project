@@ -6,15 +6,19 @@ sidebar_group: "开发指南"
 sidebar_order: 4
 created: 2026-06-03
 status: active
-updated: 2026-11-30
+updated: 2026-12-12
 doc_type: standard
 ---
 
 # DEV-004: 日志系统
 
-日志同时服务三个目的：排障、安全审计和运行观测。三种用途对字段、保留和脱敏的要求不同，因此羲和把运行日志、AUDIT JSONL 和数据库审计分开存放。排障时先定位文件，再按字段追链路，最后检查脱敏与扫描门。
+日志同时服务三个目的：排障、安全审计和运行观测。三者对字段、保留与脱敏的要求不同，因此羲和把运行日志、AUDIT JSONL 与数据库审计分开存放。
+
+排障时先定位文件，再按字段追链路，最后检查脱敏与扫描门。
 
 ## 1. 各模块写到哪里
+
+四个模块各有独立的日志实现，落点不同，先按下表定位文件。
 
 ```text
 XIHE_LOG_LEVEL
@@ -31,9 +35,11 @@ XIHE_LOG_LEVEL
 | Runtime | 控制台加文件 | `logs/runtime.log` |
 | UI | console 加 IndexedDB | 浏览器本地 |
 
-日志目录按栈隔离。`.xihe-stacks/<n>/logs/` 是 detached 栈的位置；前台 `mise run dev` 的日志位置以启动输出为准。
+日志目录按栈隔离：detached 栈写在 `.xihe-stacks/<n>/logs/`，前台 `mise run dev` 的位置以启动输出为准。
 
 ## 2. 级别配置
+
+级别由环境变量给出，分模块变量优先，未设置时回落到 `XIHE_LOG_LEVEL`。
 
 | 变量 | 作用 |
 |---|---|
@@ -43,7 +49,9 @@ XIHE_LOG_LEVEL
 | `XIHE_LOG_LEVEL_AGENT` | Agent 级别 |
 | `XIHE_LOG_LEVEL_RUNTIME` | Runtime 级别 |
 
-生产默认 INFO。排障可以临时调 DEBUG，但不得把 TRACE 常开。日志级别变更不需要重启 UI；CP、Agent、Runtime 是否支持热更新，按各自实现决定。
+生产默认 INFO。排障可以临时调 DEBUG，但不得把 TRACE 常开。
+
+日志级别变更不需要重启 UI；CP、Agent、Runtime 是否支持热更新，按各自实现决定。
 
 ## 3. 字段规范
 
@@ -61,6 +69,8 @@ XIHE_LOG_LEVEL
 
 自由文本只作补充，不能替代 `event` 与 `errorCode`。排障时先按稳定字段检索，再读补充描述。
 
+每条日志怎么写见 §7。
+
 ## 4. 安全红线
 
 - token、密码、API key、Authorization 头、cookie 一律不进日志。
@@ -71,7 +81,7 @@ XIHE_LOG_LEVEL
 
 ## 5. 运行日志与审计
 
-审计日志和运行日志是两个不同产品面：
+审计日志和运行日志是两个不同的产品面：
 
 | 面 | 存储 | 用途 |
 |---|---|---|
@@ -83,21 +93,32 @@ XIHE_LOG_LEVEL
 
 ## 6. Telemetry
 
-UI telemetry 中继默认关闭。启用时必须满足四条：有明确的 sink 与保留策略；不采集正文与凭据；有采样与关闭开关；关闭时行为与未接入一致。
+UI telemetry 中继默认关闭。启用时必须同时满足四条：
+
+- 有明确的 sink 与保留策略；
+- 不采集正文与凭据；
+- 有采样与关闭开关；
+- 关闭时行为与未接入一致。
 
 ## 7. 写日志的规则
 
-1. 先定 `event` 名，再写消息。
-2. 一条日志只表达一件事。
-3. 错误日志必须带 `errorCode` 和可操作的下一步。
-4. 高频路径用采样或降级，不在循环里打 INFO。
-5. 不把异常堆栈当唯一信息；补一行能让人读懂结论的说明。
+- 先定 `event` 名，再写消息。
+- 一条日志只表达一件事。
+- 错误日志必须带 `errorCode` 和可操作的下一步。
+- 高频路径用采样或降级，不在循环里打 INFO。
+- 不把异常堆栈当唯一信息；补一行能让人读懂结论的说明。
 
 ## 8. 采集与指标
 
-外部采集器只读文件或 stdout，不改应用行为。Prometheus 指标只暴露聚合值，不用用户可控字符串做 label。高基数 label 必须审查，必要时改用固定桶。`/actuator/prometheus` 与 `/metrics` 的归属以各模块配置为准。
+采集与指标遵守三条边界：
+
+- 外部采集器只读文件或 stdout，不改应用行为。
+- Prometheus 只暴露聚合值，不用用户可控字符串做 label；高基数 label 必须审查，必要时改用固定桶。
+- `/actuator/prometheus` 与 `/metrics` 的归属以各模块配置为准。
 
 ## 9. 排障入口
+
+按现象定位到第一个该看的日志面。
 
 | 场景 | 先看 |
 |---|---|
