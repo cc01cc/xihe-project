@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 M1-4 cross-language pin: the memory token estimate must be the <b>same rule</b> in CP and
+ * Cross-language pin: the memory token estimate must be the <b>same rule</b> in CP and
  * in the Agent runtime.
  *
  * <p>CP uses the estimate to decide how many memory entries fit into a component's {@code maxTokens};

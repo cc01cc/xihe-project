@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2007 on a real PostgreSQL: a source resource disappearing must invalidate the memories that
+ * On a real PostgreSQL: a source resource disappearing must invalidate the memories that
  * referenced it, keep both the memory and its ref rows, and never inject the invalidated text.
  *
  * <p>The three coordinate modes are exercised separately because they use different columns:
@@ -491,7 +491,7 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         session.setId(UUID.randomUUID());
         // This fixture Session is only a memory_refs foreign-key target, not a config-depth subject.
         // Build the minimal legal snapshot locally so the test does not depend on another lane's
-        // un-merged test helper; V208 only requires a non-null JSON object here.
+        // un-merged test helper; the column only requires a non-null JSON object here.
         session.setConfigSnapshot(JsonNodeFactory.instance.objectNode());
         return sessionRepository.saveAndFlush(session).getId();
     }

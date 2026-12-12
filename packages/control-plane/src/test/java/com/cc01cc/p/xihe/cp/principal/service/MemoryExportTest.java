@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * task-2008 on a real PostgreSQL: a user's export never crosses into Agent-private or another
+ * On a real PostgreSQL: a user's export never crosses into Agent-private or another
  * subject's rows, and a delete is a soft delete whose refs stop carrying a raw locator.
  */
 class MemoryExportTest extends AbstractReusableIntegrationTest {

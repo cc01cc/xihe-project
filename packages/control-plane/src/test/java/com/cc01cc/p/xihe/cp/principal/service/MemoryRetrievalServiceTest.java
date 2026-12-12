@@ -16,9 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1917 phase A: the pure ordering/budget rule, no Spring context.
+ * Phase A: the pure ordering/budget rule, no Spring context.
  *
- * <p>The tests are deliberately identical in shape to the card's proposed phase-A cases so a later
+ * <p>The tests are deliberately identical in shape to the phase-A cases so a later
  * wiring change can keep them as the contract. They also pin the two properties that would be easy to
  * lose in a refactor: pinned never falls behind a higher score, and equal scores have a stable id
  * tiebreak.</p>

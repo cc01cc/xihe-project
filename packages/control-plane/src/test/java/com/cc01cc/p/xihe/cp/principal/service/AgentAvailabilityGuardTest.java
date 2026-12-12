@@ -26,7 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** D-2002: the one admission predicate — principal state plus optional workspace reach. */
+/** The one admission predicate — principal state plus optional workspace reach. */
 class AgentAvailabilityGuardTest {
 
     private static final UUID WORKSPACE = UUID.randomUUID();

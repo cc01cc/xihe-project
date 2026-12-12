@@ -41,11 +41,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0622 M1.2 red-first contract test: visibility of the three tiers, the {@code source}
- * projection of {@code GET /workspaces/{ws}/agents}, and the disable route.
+ * The visibility contract: the three tiers, the {@code source} projection of
+ * {@code GET /workspaces/{ws}/agents}, and the disable route.
  *
  * <p>Written before the implementation on purpose (checklist G2): every assertion below fails on the
- * M1.1 baseline because the route, the {@code source} field or the disable authorization do not
+ * baseline because the route, the {@code source} field or the disable authorization do not
  * exist yet.</p>
  */
 class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
@@ -109,9 +109,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // D-174 (no tiers) as amended by PLAN-0750 M2 (G13=(a)): GET /agent-principals without
-    // workspaceId — N1 holders see everything, everyone else the rows THEY CREATED
-    // (created_by_user_id = self). V247 additionally resolves an Agent Owner for every row;
+    // GET /agent-principals without workspaceId: N1 holders see everything, everyone else only the
+    // rows THEY CREATED (created_by_user_id = self). Every row also resolves an Agent Owner;
     // created_by stays provenance and never substitutes for the owner column.
     // -----------------------------------------------------------------------------------------
 
@@ -139,8 +138,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // M1.2 (D-174): GET /workspaces/{ws}/agents merges bound rows and no longer labels rows with
-    // a tier `source` — the frozen envelope keeps permissionsSnapshot/bound/disabled/hooks.
+    // GET /workspaces/{ws}/agents merges bound rows and does not label rows with a tier `source` —
+    // the frozen envelope keeps permissionsSnapshot/bound/disabled/hooks.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -173,7 +172,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1854: the first-run wizard verifies the seeded Lead through this list. A bound principal
+     * The first-run wizard verifies the seeded Lead through this list. A bound principal
      * with a model intent must project it; a principal without one must keep the keys present and
      * null so the wizard still fails closed instead of treating absence as a model.
      */
@@ -214,7 +213,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // M1.2: disable answers 204 and leaves an `agent_principal_disabled` audit trail.
+    // disable answers 204 and leaves an `agent_principal_disabled` audit trail.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -233,7 +232,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // D27: the list must carry `disabled`, or a successful disable is invisible in the UI (S3).
+    // The list must carry `disabled`, or a successful disable is invisible in the UI.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -292,15 +291,15 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
                 shared.getId());
         assertEquals(HttpStatus.FORBIDDEN, wsAdminDenied.getStatusCode(),
                 String.valueOf(wsAdminDenied.getBody()));
-        // task-1855 moved lifecycle writes behind AgentLifecycleService, which owns the single
-        // authority answer for every door. The 403 semantic is unchanged; only the code string is
-        // the lifecycle service's (AGENT_PRINCIPAL_MANAGE_FORBIDDEN stays on the legacy read face).
+        // Lifecycle writes go through AgentLifecycleService, which owns the single authority answer
+        // covering every door. The 403 semantic is unchanged; the code string is the lifecycle service's
+        // (AGENT_PRINCIPAL_MANAGE_FORBIDDEN stays on the read face).
         assertEquals("AGENT_LIFECYCLE_FORBIDDEN", wsAdminDenied.getBody().get("code"));
         assertNull(principalRepository.findById(ordinary).orElseThrow().getDisabledAt());
     }
 
     // -----------------------------------------------------------------------------------------
-    // V15: disabling takes effect on the NEXT submission of an EXISTING session, not only for new
+    // Disabling takes effect on the NEXT submission of an EXISTING session, not only for new
     // sessions. The chat path resolves the cap through `resolveSessionCap`, which is the same gate
     // `ChatSubmissionService` uses for every submission, so asserting it here proves the second
     // submission fails without rebuilding the whole run fixture.
@@ -334,10 +333,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     // -----------------------------------------------------------------------------------------
 
     // -----------------------------------------------------------------------------------------
-    // 2026-11-04 裁定（PLAN-0629「角色绑定替代 scope」）：workspace agent 列表 = 「绑定了这里」∪
-    // 「在这里持有 workspace 角色绑定」。legacy scope 查询已删除，所以**未绑定、也没有角色绑定**的
-    // PERSONAL/INSTANCE 主体不再出现（原断言"union of three sources / unbound 也可见"是旧契约）。
-    // 规则断言：未绑定 ⇒ 不出现；绑定后 ⇒ 以它自己的 source 出现且 bound=true。
+    // Role bindings replace scope: the workspace agent list = bound here ∪ holding a workspace role
+    // binding here. The scope query is gone, so an unbound subject with no role binding does not
+    // appear. The rule asserted: unbound ⇒ absent; bound ⇒ appears with its own source and bound=true.
     // -----------------------------------------------------------------------------------------
 
     @Test
@@ -420,9 +418,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // PLAN-0750 M2 (G13=(a)): the personal view filters on created_by_user_id = self. Before
-    // this change the lists filtered on an owner column user-level rows did not set, so every
-    // freshly created agent was hidden. Visibility only — no owner write, no binding, no atom
+    // The personal view filters on created_by_user_id = self: an owner-column filter would hide
+    // every freshly created user-level row. Visibility only — no owner write, no binding, no atom
     // change (the management arm still sees everything; A/B = flipping the filter back to
     // owner-only turns these tests red).
     // -----------------------------------------------------------------------------------------
@@ -433,7 +430,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         User bob = newUser("m2-bob");
         grantDefaultService.ensureUserDefault(alice);
         grantDefaultService.ensureUserDefault(bob);
-        // The real user-level door: no workspace header → CREATE_OWN_AGENT → 201. V247 freezes
+        // The real user-level door: no workspace header → CREATE_OWN_AGENT → 201. The schema freezes
         // the creator as Agent Owner; created_by_user_id alone also keeps it in the creator's list.
         ResponseEntity<Map> created = exchange(HttpMethod.POST,
                 "/api/v1/agent-principals", globalToken(alice), Map.of("name", "AliceUserLevel"));
@@ -466,9 +463,9 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
 
         // Regression: the pre-existing union arms (cap bindings) keep their bound=true rows.
         assertTrue(listed(agents, boundRow) && boundOf(agents, boundRow), agents.toString());
-        // PLAN-0629 reach contract is NOT relaxed by M2: the workspace union stays
-        // reach-gated (bindings ∪ role reach ∪ legacy owner rows) — an unbound user-level row
-        // is discoverable through the personal view (listPrincipals, G13=(a)), not through a
+        // The reach contract is NOT relaxed: the workspace union stays reach-gated
+        // (bindings ∪ role reach ∪ snapshot owner rows) — an unbound user-level row
+        // is discoverable through the personal view, not through a
         // workspace it holds no reach in. Unbind-revocation
         // (RoleBindingIntegrationTest#unbindRevokesImmediately) depends on this: a removed
         // binding must take the row off the workspace list again.
@@ -496,7 +493,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     // -----------------------------------------------------------------------------------------
-    // task-195: GET /api/v1/agent-principals/{principalId} — one row of the personal view. The
+    // GET /api/v1/agent-principals/{principalId} — one row of the personal view. The
     // contract is "the list's visibility, on one row", so every assertion below is anchored to the
     // list: same projection, same 404 for unreadable AND unknown, and the N1 holder reading someone
     // else's row is the *same* arm that widens the list.
@@ -523,8 +520,8 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         // One projection, one wire shape: the whole row is identical, so a consumer that renders a
         // list row cannot drift from the single read.
         assertEquals(listRow, read.getBody(), "task-195: the single read is the list projection");
-        // task-1002 (follow-up of task-974 / R35): the persona key joined the projection, so the
-        // field set is pinned BY NAME (a bare `size() == 14` would let any key swap pass unnoticed).
+        // The persona key is part of the projection, so the field set is pinned BY NAME (a bare
+        // `size() == 14` would let any key swap pass unnoticed).
         java.util.Set<String> expectedKeys = java.util.Set.of("principalId", "name", "templateId",
                 "templateName", "createdAt", "origin", "defaultModelProvider", "defaultModelName",
                 "allowedModels", "disabledAt", "hooks", "contextPolicy", "systemPrompt",
@@ -614,7 +611,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-195: authentication is judged before the id is, so an anonymous caller cannot turn the
+     * Authentication is judged before the id is, so an anonymous caller cannot turn the
      * status code into an existence probe either — a real row and a random UUID both answer 401
      * (and neither answers 404).
      */
@@ -656,7 +653,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         seededRoleBindingIds.add(binding.getId());
         // Without these two lines the fixture would assert a door it never opened: the management
         // atom (MANAGE_AGENT_PRINCIPALS) is evaluated on the materialized grants of the caller, so a
-        // bare binding row plus a warm capability cache answers "nobody" (task-195 needed a real N1
+        // bare binding row plus a warm capability cache answers "nobody" (a real N1
         // holder, not a decorative binding).
         roleMaterializer.materializeSubject(AuthzContext.SUBJECT_USER, user.getId(), user.getId(), null);
         authzContext.invalidate(user.getId());
@@ -699,7 +696,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         principal.setName(name);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principal.setCreatedByUserId(creator.getId().toString());
-        // V247 makes the owner a NOT NULL, ACTIVE-human column: this fixture row must carry the
+        // The owner is a NOT NULL, ACTIVE-human column: this fixture row must carry the
         // same resolver default the production create path would freeze (creator is ACTIVE here).
         principal.setAgentOwnerUserId(creator.getId());
         UUID principalId = principalRepository.saveAndFlush(principal).getId();
@@ -729,7 +726,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * M2 (G13=(a)) fixture shape: a user-level row. V247 makes the owner a NOT NULL, ACTIVE-human
+     * User-level row shape. The owner is a NOT NULL, ACTIVE-human
      * column, so the fixture freezes the creator exactly as the real door's resolver does.
      */
     private UUID createUserLevelPrincipal(User creator, String name) {
@@ -786,7 +783,7 @@ class AgentPrincipalVisibilityContractTest extends AbstractIntegrationTest {
         return exchange(method, path, token, body, null);
     }
 
-    /** Same, with an explicit {@code X-Workspace-Id} — required by workspace-scoped subjects (D-196). */
+    /** Same, with an explicit {@code X-Workspace-Id} — required by workspace-scoped subjects. */
     private ResponseEntity<Map> exchange(HttpMethod method, String path, String token, Object body,
                                          UUID workspaceContext) {
         HttpHeaders headers = new HttpHeaders();

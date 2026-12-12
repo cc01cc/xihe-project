@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1919: replay the JSON memory fixtures against the real memory services and a disposable PG.
+ * Replay the JSON memory fixtures against the real memory services and a disposable PG.
  *
  * <p>The fixture is the input; this runner only maps the bounded JSON vocabulary onto the existing
  * {@code memories}/{@code memory_refs} fields. Cases marked {@code match} assert what the current

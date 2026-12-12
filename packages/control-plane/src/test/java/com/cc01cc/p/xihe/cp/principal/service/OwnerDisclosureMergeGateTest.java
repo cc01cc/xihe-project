@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2001 negative gate: the disclosure service is the one place that answers whether a
+ * Negative gate: the disclosure service is the one place that answers whether a
  * protected row's body may cross a partition, and it must fail closed on every missing fact.
  *
  * <p>The gate is deliberately about the merge point, not about a single controller. A future

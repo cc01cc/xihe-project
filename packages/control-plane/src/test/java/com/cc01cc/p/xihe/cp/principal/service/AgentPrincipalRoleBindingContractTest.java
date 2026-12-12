@@ -46,13 +46,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0667 M1/T1.6: the agent-principal role binding API over real HTTP + PostgreSQL.
+ * The agent-principal role binding API over real HTTP + PostgreSQL.
  *
  * <p>The property that matters most is not "the row is written" but "the agent's capability changed
  * in the same transaction". That is why every write case also asserts the materialized
  * {@code grants(source='assigned')} rows: a later or async materialization would pass a row-count test
- * and still leave the agent unauthorized for its next session (the failure mode PLAN-0660 hit from
- * the other side).</p>
+ * and still leave the agent unauthorized for its next session — the failure mode this API exists
+ * to prevent.</p>
  */
 class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationTest {
 
@@ -165,12 +165,12 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * Lead ruling 2026-11-05: a binding the user creates for a **system role** is a user choice and
-     * must be deletable. Before the fix the immutability check read `roles.is_system`, so binding
-     * AGENT_DELEGATOR/WS_EDITOR to an agent was a one-way door (DELETE 409 forever).
+     * A binding the user creates for a **system role** is a user choice and must be deletable. An
+     * immutability check on `roles.is_system` would make binding AGENT_DELEGATOR/WS_EDITOR to an
+     * agent a one-way door (DELETE 409 forever), so the check reads the binding's own origin.
      */
     /**
-     * BL-287 (Lead ruling 2026-11-05): binding a role whose atoms exceed the agent's workspace cap
+     * Binding a role whose atoms exceed the agent's workspace cap
      * answers {@code 409 ROLE_BINDING_EXCEEDS_CAP} and names the offending atoms — never a silent
      * "binding succeeded but has no effect" (the authorization intersection would deny it later).
      */
@@ -289,9 +289,9 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * PLAN-0667 gap 1 (real-stack): the binding picker needs candidates for a workspace OWNER.
-     * Before the fix this call was 403 because {@code GET /api/v1/presets} was hard-gated on
-     * {@code MANAGE_ROLES}; now a workspace agent manager gets the agent-bindable subset.
+     * The binding picker needs candidates for a workspace OWNER. A hard gate on
+     * {@code MANAGE_ROLES} answers 403 to that caller, so a workspace agent manager gets the
+     * agent-bindable subset instead.
      */
     @Test
     void roleCandidatesAreReadableByWorkspaceOwnerAndFilteredToBindableRoles() {
@@ -397,7 +397,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
         grantDefaultService.ensureUserDefault(owner);
         ownerToken = TestDataFactory.createGlobalToken(owner.getId().toString(), owner.getEmail(), "USER", 0);
         // The binding API's instance tier: a test-only role with the N1 atom, materialized the
-        // post-V88 way (role binding + materializer), never a direct grant row.
+        // way (role binding + materializer), never a direct grant row.
         UUID authorityRole = UUID.randomUUID();
         roleRepository.save(new GrantPreset(authorityRole, "TEST_RB_AUTH_" + shortId(),
                 "Binding authority", "test-only", false));
@@ -500,9 +500,9 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * BL-351: the bind endpoint must accept the workspace from {@code X-Workspace-Id} alone (the
-     * sibling endpoints' conventions). Before the fix the query parameter was the only source, so a
-     * header-only caller silently fell back to the instance tier and failed with 403.
+     * The bind endpoint must accept the workspace from {@code X-Workspace-Id} alone, following the
+     * sibling endpoints' convention. A query-parameter-only source makes a header-only caller fall
+     * back to the instance tier and fail with 403.
      */
     @Test
     void bindWithOnlyTheWorkspaceHeaderSucceeds() {
@@ -521,7 +521,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * BL-351: header and query naming different workspaces is a 400 — silently honoring one could
+     * Header and query naming different workspaces is a 400 — silently honoring one could
      * broaden the authorization scope (header resolved to workspace A, query asked for B).
      */
     @Test

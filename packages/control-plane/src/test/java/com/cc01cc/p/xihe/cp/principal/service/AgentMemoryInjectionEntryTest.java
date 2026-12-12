@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1931 requirement 4: the system slot carries a bounded summary, and the wire keys stay
+ * The system slot carries a bounded summary, and the wire keys stay
  * compatible with the Agent renderer.
  *
  * <p>{@code packages/agent/src/xihe_agent/context/agent_memory.py} reads {@code content} and

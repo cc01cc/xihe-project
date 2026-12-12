@@ -55,23 +55,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1237 (Lead ruling A, 2026-11-27): the agent-principal lifecycle is <b>two-way</b>.
+ * The agent-principal lifecycle is <b>two-way</b>: disable and enable.
  *
- * <p>Before this card the only writer was {@code disable*} — {@code git grep 'setDisabledAt(null)'}
- * over {@code src/main} returned zero hits, so a disabled principal could only be revived by
- * touching the database. {@code disabled_at} stays the single source of truth (NULL = active),
- * and no {@code status} column is introduced: a second column for the same fact is the
- * "two sources of truth" shape the neighbouring migrations explicitly refuse
- * (V100 header / D30-01, V170 header / D-1540 §2).</p>
+ * <p>{@code disabled_at} stays the single source of truth (NULL = active), and no {@code status}
+ * column exists: a second column for the same fact is the "two sources of truth" shape this
+ * schema refuses. Both directions write through the one lifecycle service, so a disabled principal
+ * is revived without touching the database by hand.</p>
  *
- * <p>What this class pins, in the order of the card's four counter-proofs:</p>
+ * <p>What this class pins, in the order of its four counter-proofs:</p>
  * <ol>
  *   <li>disable → one durable audit row, idempotent (no second row);</li>
  *   <li><b>enable</b> → clears the timestamp, writes the symmetric {@code agent_principal_enabled}
  *       audit row, idempotent;</li>
  *   <li>the admission entry that run submission uses
  *       ({@code requireActiveWorkspaceBinding}) refuses a disabled principal and <b>admits it again
- *       after enable</b> — the card's core new reading (counter-proof 4);</li>
+ *       after enable</b> — the core new reading (counter-proof 4);</li>
  *   <li>disabling principal A leaves its sibling B in the same workspace untouched
  *       (counter-proof 3, the half the existing candidate test does not assert);</li>
  *   <li>enable reuses the disable/PATCH authority union — an outsider is refused, so
@@ -362,7 +360,7 @@ class AgentPrincipalServiceTest {
         return principal;
     }
 
-    /** D-2002: lifecycle is mandatory; fixtures drive it with the actor as the frozen owner. */
+    /** Lifecycle is mandatory; fixtures drive it with the actor as the frozen owner. */
     private com.cc01cc.p.xihe.cp.principal.service.AgentLifecycleService lifecycleFor(
             AgentPrincipalService ownerService) {
         com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository runs =
@@ -392,7 +390,7 @@ class AgentPrincipalServiceTest {
         when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
         when(calendarEvents.liveEventIdsCreatedByAgent(any())).thenReturn(List.of());
-        // D-2002 lifecycle authority is a real guard now. The default deny above is intentional:
+        // Lifecycle authority is a real guard. The default deny above is intentional:
         // fixtures that prove a lifecycle side effect must grant the exact channel they exercise
         // (the frozen owner, the lifecycle manager, or the instance manager), so the outsider
         // counter-proof cannot inherit a blanket allow.

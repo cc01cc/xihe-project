@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-1917 / V281: same-slot supersede and conflict on a real PostgreSQL.
+ * Same-slot supersede and conflict on a real PostgreSQL.
  *
  * <p>A slot is one semantic position in one owner tuple. UPDATE supersedes the old row and points
  * the new one at it; CONFLICT keeps both active in one group; a different owner's same slot is not

@@ -38,11 +38,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1931: the CP injection read face must never widen past the run's own agent partition.
+ * The CP injection read face must never widen past the run's own agent partition.
  *
  * <p>The current selection rule is {@code owner_kind=agent} plus the run principal. These cases
  * construct the already-allowed {@code user} / {@code agent_user} shapes directly against
- * PostgreSQL, so they prove the read boundary before task-2006/2007 finish their write channels.
+ * PostgreSQL, so they prove the read boundary independently of the remaining write channels.
  * This is a negative suite: the only admitted entry is the caller's own agent memory.</p>
  */
 class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
@@ -329,8 +329,8 @@ class MemoryInjectionPrivacyTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * The user/agent_user shapes have no production writer yet (task-2006/2007). Insert the row
-     * with the exact V267 columns so the negative case exercises the read predicate, not a service
+     * The user/agent_user shapes have no production writer. Insert the row
+     * with the exact memory columns so the negative case exercises the read predicate, not a service
      * shortcut.
      */
     private void insertMemory(String ownerKind, UUID ownerUserId, UUID subjectUserId, String content) {

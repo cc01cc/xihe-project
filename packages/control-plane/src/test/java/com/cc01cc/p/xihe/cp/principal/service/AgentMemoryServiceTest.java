@@ -37,10 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 M1 (V99): the memory service contract on a real PostgreSQL.
+ * The memory service contract on a real PostgreSQL.
  *
  * <p>The rules exercised here are the ones that would silently rot if only reviewed: dedupe keeps one
- * row and the <b>original</b> provenance (Lead ruling: a hit refreshes {@code updated_at} only), soft
+ * row and the <b>original</b> provenance (a hit refreshes {@code updated_at} only), soft
  * delete frees the dedupe key, isolation is by the owner tuple, a tool write without refs is a candidate
  * while one with refs may be active, refs are bounded and written in the same transaction, and the v1
  * write surface refuses passive origins / oversized or blank content. Audit assertions double as the
@@ -141,7 +141,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         AgentMemory first = memoryService.remember(
                 write("Deploys happen on Fridays", AgentMemory.ORIGIN_UI, "user-1", false));
 
-        // V107 (user ruling 2026-11-04): the workspace authorizes a write, it does not partition one.
+        // The workspace authorizes a write; it does not partition one.
         // The very same sentence written from another workspace is a dedupe hit, not a second row.
         AgentMemory fromOtherWorkspace = memoryService.remember(new AgentMemoryService.MemoryWrite(
                 principalId, otherWorkspaceId, "Deploys happen on Fridays",
@@ -203,9 +203,9 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         AgentMemory stored = memoryService.remember(write("Scoped row",
                 AgentMemory.ORIGIN_UI, "user-1", false));
 
-        // V107: the subject is the boundary, so "foreign" now means another principal — a
+        // The subject is the boundary, so "foreign" means another principal — a
         // cross-workspace call of the same principal is legal (see the sharing test above) and must
-        // not be turned into a 404, otherwise the ruling would be invisible on the wire.
+        // not be turned into a 404, otherwise the boundary would be invisible on the wire.
         UUID foreignPrincipal = savePrincipal("Foreign principal", userId);
         CpApiException error = assertThrows(CpApiException.class, () -> memoryService.forget(
                 foreignPrincipal, workspaceId, stored.getId(), userId.toString()));
@@ -242,7 +242,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // PLAN-0629 M1-6: the passive path can only produce candidates (D29-26/27)
+    // The passive path can only produce candidates
     // ---------------------------------------------------------------------------------------
 
     @Test
@@ -270,7 +270,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     void theDatabaseItselfRefusesAPassiveRowThatIsNotACandidate() {
         fixture();
         // Proof that "passive ⇒ candidate" is a database invariant, not service discipline: this insert
-        // bypasses the service entirely and must be rejected by V99's CHECK pair.
+        // bypasses the service entirely and must be rejected by the database CHECK pair.
         assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbcTemplate.update(
                 "INSERT INTO memories (owner_kind, principal_id, content, content_sha256,"
                         + " origin, source_ref, lifecycle_state) VALUES ('agent', CAST(? AS UUID),"
@@ -329,7 +329,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // PLAN-0629 M1-5: the in-place edit (PATCH) and the archive read face
+    // The in-place edit (PATCH) and the archive read face
     // ---------------------------------------------------------------------------------------
 
     @Test
@@ -409,7 +409,7 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // task-2006: structured refs and the tool provenance rule
+    // structured refs and the tool provenance rule
     // ---------------------------------------------------------------------------------------
 
     @Test

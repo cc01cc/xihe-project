@@ -49,7 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1926: the explicit template-to-Agent sync contract against the real tables and HTTP stack.
+ * The explicit template-to-Agent sync contract against the real tables and HTTP stack.
  *
  * <p>The diff is read-only; apply requires the preview token; permissions are never copied from
  * the template; tool/skill/model widening is refused; a running ChatRun keeps its frozen snapshot.

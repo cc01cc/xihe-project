@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2001: the pure service/policy coverage for {@link OwnerContentDisclosure}.
+ * The pure service/policy coverage for {@link OwnerContentDisclosure}.
  *
  * <p>The merge gate covers the full projection path with persisted Agent facts. This class
  * isolates the request-shape rules: only the three consent resource types are accepted, the

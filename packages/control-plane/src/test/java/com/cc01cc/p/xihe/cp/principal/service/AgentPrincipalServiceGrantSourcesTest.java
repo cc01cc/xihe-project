@@ -20,12 +20,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-104（task-87 测试轮，判据 1/2）：{@code AgentPrincipalService.grantSources(rows, expanded)}
- * —— the wire {@code provenance.grantSources} map.
+ * {@code AgentPrincipalService.grantSources(rows, expanded)} — the wire
+ * {@code provenance.grantSources} map.
  *
  * <p>Why a plain JUnit test on this seam: {@code grantSources} is package-private on purpose (the
  * javadoc says so) because the wire cannot produce a null-id row without an org-unit binding, so
- * "skip the synthetic row" is only observable at the seam. Same reason the task-57 regression lives
+ * "skip the synthetic row" is only observable at the seam. Same reason the synthetic-row regression lives
  * on this class: a 200 with a NPE-free body proves nothing about which ids were dropped.</p>
  *
  * <p>Three assertions carry the contract and are deliberately mechanical:</p>
@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AgentPrincipalServiceGrantSourcesTest {
 
-    /** 每一条 {@code EVALUATION_SOURCES}（V139 {@code ck_grants_source} 的六个持久化取值）逐一对齐。 */
+    /** Each {@code EVALUATION_SOURCES} value (the six values {@code ck_grants_source} allows) is aligned. */
     static Stream<String> persistedSources() {
         return GrantSources.EVALUATION_SOURCES.stream();
     }
@@ -95,8 +95,9 @@ class AgentPrincipalServiceGrantSourcesTest {
     }
 
     /**
-     * null-id 跳过（与 task-57 互相印证）：org-unit 合成行 id 恒 null（{@code @PrePersist} 才填），
-     * 不能作为 map 的键 ⇒ 整行缺席；同批里 id 非空的兄弟行必须照常出现（否则「跳过」可能是「全丢」）。
+     * The null-id skip: an org-unit synthetic row's id is always null (only {@code @PrePersist} fills
+     * it), so it cannot be a map key and the whole row is absent. A sibling row with an id in the same
+     * batch must still appear, otherwise "skip" could mean "drop everything".
      */
     @Test
     void nullIdRowIsSkippedWhileSiblingsSurvive() {

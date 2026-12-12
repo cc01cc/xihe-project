@@ -26,11 +26,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /**
- * BL-352：workspace 级绑定的**可见性**三态（bound / creator / 其他）。
+ * The three visibility states of a workspace-level binding: bound / creator / other.
  *
- * <p>缺陷：新建的 agent principal 既没有 ownerUserId（D-174：create 不自动归属）也没有工作区
- * 绑定，而绑定端点要求"主体已在工作区可见"，可见性又由绑定产生 ⇒ 死锁。修复只放宽可见性
- * （创建者首绑权），**原子门仍在前面**：创建者身份不能替代 MANAGE_WORKSPACE_AGENTS。</p>
+ * <p>A newly created agent principal has no ownerUserId (create does not auto-assign one) and no
+ * workspace binding, while the bind endpoint requires the subject to be visible in the workspace —
+ * and visibility is produced by the binding itself. The deadlock is resolved by widening visibility
+ * (the creator may bind first) only; the atom gate still comes first, so being the creator never
+ * substitutes for MANAGE_WORKSPACE_AGENTS.</p>
  */
 class AgentPrincipalBindingAuthorityTest {
 

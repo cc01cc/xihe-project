@@ -12,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0625 F (D25-02/D25-08): a preset guard's cap is fixed at the input side — the WRITE
+ * A preset guard's cap is fixed at the input side — the WRITE
  * side refuses. resolveCapFor stays the single entry, untouched (no parse-side special case).
  *
- * <p>Dependency graphs come from {@link AgentPrincipalTestSupport} (task-86) — the four-layer
- * mock stack this test originally hand-built one gate at a time now lives in one place.</p>
+ * <p>Dependency graphs come from {@link AgentPrincipalTestSupport} — the four-layer mock stack
+ * lives in one place instead of being hand-built gate by gate.</p>
  */
 class AgentPrincipalPresetGuardTest {
 

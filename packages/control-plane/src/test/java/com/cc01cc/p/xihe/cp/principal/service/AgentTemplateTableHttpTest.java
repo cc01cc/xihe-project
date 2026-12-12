@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1914: the three creation paths against the real tables.
+ * The three creation paths against the real tables.
  *
  * <ul>
  *   <li>create from a template id;</li>
@@ -199,7 +199,7 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1926: the reference count is the number of principals whose {@code template_id} names
+     * The reference count is the number of principals whose {@code template_id} names
      * this template, not the number of template rows. A count that read {@code countById} would
      * always answer 1 here and would silently pass while the real list is empty.
      */

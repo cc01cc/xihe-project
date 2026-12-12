@@ -89,8 +89,8 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         fixture();
         int principalCount = principalRepository.findAll().size();
 
-        // Layer 1 of 2 (PLAN-0750 M1, G1): the old context precondition is gone — a contextless
-        // create is now the user-level door authorized by CREATE_OWN_AGENT. The equivalent
+        // Layer 1 of 2: there is no context precondition — a contextless create is the user-level
+        // door authorized by CREATE_OWN_AGENT. The equivalent
         // fail-closed proof is the atom gate itself: an actor holding no grants gets 403.
         ResponseEntity<Map> denied = mutate(HttpMethod.POST, "/api/v1/agent-principals",
                 Map.of("name", "NoGrant"), contextlessToken());
@@ -104,9 +104,9 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals(0, auditCount());
 
         addGrant("MANAGE_WORKSPACE_AGENTS", "*");
-        // B 类（BL-326，2026-11-05）：PLAN-0651 D-174 / 51d3fa95 已经**从 create 体里删掉 `scope`**
-        // （tier 移除；`AgentPrincipalCreateRequest` 是 additionalProperties:false，未知字段 400），
-        // 旧的 `{"scope":"INSTANCE"}` 现在会被判 INVALID_REQUEST。契约里 scope 也不再是视图字段。
+        // `scope` is not part of the create body: the tier field is gone, and
+        // `AgentPrincipalCreateRequest` is additionalProperties:false, so an unknown field answers 400
+        // INVALID_REQUEST. `scope` is not a view field either.
         ResponseEntity<Map> created = create(Map.of("name", "BareDefaultAgent"), workspaceId);
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         Map<String, Object> body = created.getBody();
@@ -122,7 +122,7 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals("owner_metadata_only", body.get("contentVisibilityPolicy"));
         assertFalse(body.containsKey("ownerUserId"));
         assertFalse(body.containsKey("ownership"));
-        // task-1002 (follow-up of task-974 / R35): the persona key is part of the create echo.
+        // The persona key is part of the create echo.
         // Fixture appends no persona, so the value must be the *built-in default template* persona
         // (non-null, non-blank) — the wire may not omit the key, and may not synthesize a different
         // string than what the frozen snapshot holds.
@@ -137,13 +137,14 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         assertEquals("BareDefaultAgent", principal.getName());
         assertEquals(userId.toString(), principal.getCreatedByUserId());
         assertTrue(principal.getTemplateSnapshot().path("templateName").isNull());
-        // task-1002: the echo is the persisted value, not a re-derived default — same key, same text.
+        // The echo is the persisted value, not a re-derived default — same key, same text.
         assertEquals(principal.getTemplateSnapshot().path("systemPrompt").asText(),
                 body.get("systemPrompt"),
                 "the create echo projects template_snapshot.systemPrompt verbatim: " + body);
-        // 默认模板快照 = 调用者物化原子集（instance USER 默认集 ∪ workspace 环 ∪ 本次授予的管理原子），
-        // 集合全部从角色目录派生，不写字面量。注意：夹具把被测用户绑成 MEMBER，而 PLAN-0559 起
-        // MEMBER/ADMIN 规范化为 **EDITOR**，所以工作区环是 WS_EDITOR 的原子集。
+        // The default template snapshot is the caller's materialized atom set (instance USER default
+        // set ∪ workspace ring ∪ the management atom granted here), derived from the role catalog
+        // rather than written as literals. The fixture binds the caller as MEMBER, which normalizes
+        // to EDITOR, so the workspace ring is the WS_EDITOR atom set.
         java.util.Set<String> expectedDefaultAtoms = new java.util.HashSet<>(
                 com.cc01cc.p.xihe.cp.policy.PresetAtomExpectations.materializedAtoms(
                         SystemGrantPresetCatalog.USER));
@@ -155,9 +156,9 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
                 new java.util.HashSet<>(actionClasses(principal.getTemplateSnapshot().path("permissions"))),
                 "the default template snapshot is the caller's materialized atom set");
         assertTrue(bindingRepository.findByIdPrincipalId(principalId).isEmpty());
-        // 2026-11-04 裁定（PLAN-0629「role 行是唯一权威源」）：creation 会物化默认实例角色，
-        // 一原子一行（uq_grants_role_atom）。B 类（BL-326）：V127/D-174 之后 agent 的默认 instance
-        // 角色是 **AGENT_USER**（不是 USER），期望从角色目录单一来源派生，不写字面量。
+        // Creation materializes the default instance role, one atom per row (uq_grants_role_atom).
+        // The agent's default instance role is AGENT_USER (not USER); the expectation is derived from
+        // the role catalog as the single source, never written as literals.
         java.util.Set<String> expectedAtoms =
                 com.cc01cc.p.xihe.cp.policy.PresetAtomExpectations.declaredAtoms(SystemGrantPresetCatalog.AGENT_USER);
         java.util.Set<String> actualAtoms = new java.util.HashSet<>(jdbcTemplate.queryForList(
@@ -280,8 +281,9 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
         User user = userRepository.saveAndFlush(new User("principal-create-" + UUID.randomUUID() + "@test.com", "hash", "Principal create test"));
         userId = user.getId();
         token = TestDataFactory.createGlobalToken(userId.toString(), user.getEmail(), "USER", 0);
-        // B 类根因（BL-326）：create 会给新 agent 默认 AGENT_USER 原子，GrantabilityGuard 要求调用者
-        // 自己持有 ⇒ 走生产注册路径申领 instance USER 默认集（与 AuthService 同一句），不手写原子名。
+        // Create gives a new agent the default AGENT_USER atoms, and GrantabilityGuard requires the
+        // caller to hold them, so the fixture claims the instance USER default set through the
+        // production registration path (the same call AuthService makes) instead of naming atoms.
         grantDefaultService.ensureUserDefault(user);
         // agent-principal 创建有两层门，两层都要能测到 ——
         // (1) 无上下文时走 CREATE_OWN_AGENT，无默认授权 ⇒ 403；
@@ -297,12 +299,12 @@ class AgentPrincipalControllerContractTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * W1c: the caller ceiling is seeded the post-W1 way — a test-only role bound at instance scope
+     * The caller ceiling is seeded through a role: a test-only role bound at instance scope
      * and materialized into {@code grants(source='assigned')}.
      *
      * <p>The previous helper wrote a {@code source='direct'} row, which the authorization gates no
      * longer read ({@code GrantSources.EVALUATION_SOURCES} excludes the retired sources). Keeping the
-     * helper on {@code role} is also what the product does after V88: direct is not an authorization
+     * helper on {@code role} is also what the product does: a direct row is not an authorization
      * input any more.</p>
      */
     private void addGrant(String actionClass, String resource) {

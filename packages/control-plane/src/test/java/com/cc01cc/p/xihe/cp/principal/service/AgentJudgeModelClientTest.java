@@ -38,7 +38,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0690 T1.2b CP-1 / spec §1 §3 §5: the real judge transport. A local HTTP server stands in
+ * The real judge transport. A local HTTP server stands in
  * for the Agent endpoint, so the test covers the wire contract — lease reuse, camelCase payload,
  * 200-envelope validation, timeout vs failed mapping — without a real stack.
  */

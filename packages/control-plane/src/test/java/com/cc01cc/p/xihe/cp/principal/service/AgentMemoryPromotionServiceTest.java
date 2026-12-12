@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1927: the three legal promotion paths, the rejection/merge transitions, and the "no
+ * The three legal promotion paths, the rejection/merge transitions, and the "no
  * automatic promotion by confidence alone" rule.
  */
 class AgentMemoryPromotionServiceTest extends AbstractReusableIntegrationTest {

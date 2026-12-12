@@ -420,8 +420,8 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertSnapshotFields(firstAfter, USER_PROMPT);
         assertSnapshotFields(secondAfter, USER_PROMPT);
 
-        // task-1373: sessions.agent_permissions_snapshot is gone, so "the session cap is frozen at
-        // creation" no longer exists to assert — the cap now follows the principal's live binding.
+        // There is no sessions.agent_permissions_snapshot, so "the session cap is frozen at
+        // creation" is not a fact to assert — the cap follows the principal's live binding.
         assertNotNull(sessionRepository.findById(firstSession.getId()).orElseThrow());
         assertNotNull(sessionRepository.findById(secondSession.getId()).orElseThrow());
     }
@@ -547,9 +547,8 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * PLAN-0610 W4a (round-3 P1-4): the instance template layer is gated by the
-     * {@code cap:instance:admin} capability, which comes from a role binding — the retired
-     * {@code users.role} column no longer authorizes anything.
+     * The instance template layer is gated by the {@code cap:instance:admin} capability, which
+     * comes from a role binding; no {@code users.role} column authorizes anything.
      */
     private void grantInstanceAdmin(UUID userId) {
         GrantPreset adminRole = accessRoleRepository.findByName(SystemGrantPresetCatalog.ADMIN)
@@ -568,9 +567,9 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         User member = userRepository.saveAndFlush(new User("tpl-snapshot-member-" + UUID.randomUUID() + "@test.com",
                 "hash", "Template read member"));
         memberUserId = member.getId();
-        // B 类根因（BL-326）：member 是这里创建 agent principal 的人，必须持有 instance USER 默认集，
-        // 否则给新 agent 的默认 AGENT_USER 原子会触发 GrantabilityGuard（read/write/… 超出调用者持有）。
-        // 单一来源：与 AuthService/UserAdminService 相同的 ensureUserDefault。
+        // The member is the one creating the agent principal here, so it must hold the instance USER
+        // default set; otherwise the default AGENT_USER atoms would trip GrantabilityGuard. Single
+        // source: the same ensureUserDefault call AuthService/UserAdminService use.
         grantDefaultService.ensureUserDefault(member);
         User admin = userRepository.saveAndFlush(new User("tpl-snapshot-admin-" + UUID.randomUUID() + "@test.com",
                 "hash", "Template read admin"));
@@ -583,13 +582,13 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         Workspace workspace = workspaceRepository.saveAndFlush(
                 TestDataFactory.directAttachWorkspace("Template read workspace"));
         workspaceId = workspace.getId();
-        // PLAN-0610 W4b: the member is a plain EDITOR. WS_OWNER materializes
+        // The member is a plain EDITOR. WS_OWNER materializes
         // MANAGE_WORKSPACE_AGENTS/workspace:admin by design, which would mask the gate under test.
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), memberUserId.toString(), WorkspaceRole.EDITOR);
 
-        // PLAN-0625 V97: the instance layer now ships builtin agent-config seeds
-        // (the guard preset). This fixture predates them and assumes an empty instance
-        // layer — make that assumption explicit instead of colliding on uq_config_instance_scope.
+        // The instance layer ships builtin agent-config seeds (the guard preset). This fixture needs
+        // an empty instance layer, so it clears them explicitly instead of colliding on
+        // uq_config_instance_scope.
         for (ConfigEntity seeded : configJpaRepository.findByLayerAndDomain("instance", "agent-config")) {
             configJpaRepository.delete(seeded);
         }
@@ -687,8 +686,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * One hand-written {@code source='assigned'} atom for the subject. PLAN-0610 W4a / task-933:
-     * the fixture's admin
+     * One hand-written {@code source='assigned'} atom for the subject. The fixture's admin
      * now holds a real ADMIN binding whose materialization already writes the same atoms, and
      * {@code uq_grants_role_atom} is (subject, scope, atom) — so an atom that is already materialized is
      * left alone instead of failing with a duplicate key.

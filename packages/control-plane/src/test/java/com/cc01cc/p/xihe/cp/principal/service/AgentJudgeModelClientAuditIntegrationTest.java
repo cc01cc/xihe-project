@@ -40,21 +40,24 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0690 T1.2b（Lead 补充洞，2026-11-07）：真实 {@link AgentJudgeModelClient} 的失败映射
- * 必须真的落到 {@code judge_decisions} 行，而不只是单测里的异常类型。
+ * The real {@link AgentJudgeModelClient} failure mapping must land in a {@code judge_decisions}
+ * row, not merely as an exception type in a unit test.
  *
- * <p>单测（{@code AgentJudgeModelClientTest}）断的是客户端异常类型/消息，{@code JudgeDecisionServiceTest}
- * 用的是 mock 桩 —— 两者都证明不了「lease 拒绝 / 超时 / 信封非 JSON」会跨过真实事务边界写成
- * {@code outcome=failed|timeout} 的行。本类补的就是这一段：{@link JudgeDecisionService}
- * 是真实 Bean、{@link AgentJudgeModelClient} 是真实 Bean 且真的走 HTTP，只有两个外部边界被替换
- * （{@link ProviderCredentialLeaseService} mock + 本机 {@link HttpServer} 桩传输）。</p>
+ * <p>{@code AgentJudgeModelClientTest} asserts the client exception type and message, and
+ * {@code JudgeDecisionServiceTest} uses a mock; neither proves that a lease refusal, a timeout or a
+ * non-JSON envelope crosses a real transaction boundary as an {@code outcome=failed|timeout} row.
+ * This class closes that gap: {@link JudgeDecisionService} and {@link AgentJudgeModelClient} are real
+ * beans and the client really speaks HTTP — only the two external edges are replaced
+ * ({@link ProviderCredentialLeaseService} mock plus a local {@link HttpServer} transport stub).</p>
  *
- * <p>同时锁定 spec §5 与 Lead 裁定：客户端失败的 {@code error} 文本尾部带
- * {@code requestId=...}，把 {@code judge_decisions} 行与 {@code run_judge_client_failed} 日志接起来
- * （schema 无 request_id 列，故走 error 文本）。四种失败都断言 {@code chat_runs} 零增量——
- * 判定失败不产生 run（T1.2 口径：JUDGE 判定不写 durable run 源）。</p>
+ * <p>A client failure's {@code error} text ends with {@code requestId=...}, which links the
+ * {@code judge_decisions} row to the {@code run_judge_client_failed} log line (the schema has no
+ * request_id column, so the text carries it). Each of the four failures asserts zero
+ * {@code chat_runs} growth: a failed verdict never creates a run, and a JUDGE verdict writes no
+ * durable run source.</p>
  *
- * <p>测试方法**故意不加 {@code @Transactional}**：Spring 测试默认回滚会藏掉 REQUIRES_NEW 的提交结果。</p>
+ * <p>These test methods deliberately avoid {@code @Transactional}: Spring's default rollback would
+ * hide the REQUIRES_NEW commits.</p>
  */
 class AgentJudgeModelClientAuditIntegrationTest extends AbstractH2Test {
 
@@ -181,7 +184,7 @@ class AgentJudgeModelClientAuditIntegrationTest extends AbstractH2Test {
 
     @Test
     void nonJsonVerdictPersistsStrictReasonCode() {
-        // The transport succeeded; the strict-verdict gate (spec §1) is what rejects the answer,
+        // The transport succeeded; the strict-verdict gate is what rejects the answer,
         // so the row carries the reason code, not a client requestId (no client failure was logged).
         RESPONSE_BODY.set("{\"status\":\"ok\",\"verdictText\":\"speak: yes\","
                 + "\"promptTokens\":9,\"completionTokens\":2,\"latencyMs\":15}");

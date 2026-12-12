@@ -55,19 +55,19 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 M1 (D29-21): wiring of {@code agent_principals.context_policy} — the memory policy
- * document of V92's column, which had no entity field, no writer and no reader before this batch.
+ * Wiring of {@code agent_principals.context_policy}: the memory policy document stored in that
+ * column, with one entity field, one writer and one reader.
  *
  * <p>Everything is asserted at the HTTP boundary against a real PostgreSQL (Testcontainers), because
  * the previous batches taught the lesson twice: a mock can hold a document that the JPA mapping or the
- * Jackson-3 wire cannot. The shape being pinned is the D29-25 ruling, extended by M1-6 / D29-26:</p>
+ * Jackson-3 wire cannot. The pinned shape is the memory policy document:</p>
  * <pre>{@code
  * { "memory": { "enabled": false, "writeMode": "off", "passive": "off",
  *               "types": ["profile", "fact"] } }
  * }</pre>
  *
- * <p>Deliberately not asserted here: any automatic write that <i>takes effect</i> — D29-24 rejected it,
- * and the M1-6 passive path can only produce {@code candidate} rows, whose assertions belong to the
+ * <p>Deliberately not asserted here: any automatic write that <i>takes effect</i>. The passive path
+ * can only produce {@code candidate} rows, whose assertions belong to the
  * memory-write tests rather than to the policy wire test.
  * The hooks document has its own class ({@link AgentPrincipalHooksHttpTest}); this one owns the
  * model-config document and the interplay of the two on the shared PATCH.</p>
@@ -170,7 +170,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 java.util.List.of(row.get("dataPartition"), row.get("contentVisibilityPolicy")));
     }
 
-    // LIST shares AgentPrincipalWireView with the instance face (D-932).
+    // LIST shares AgentPrincipalWireView with the instance face.
 
     @Test
     void patchStoresAllowedModelsAndTheListSurfaceProjectsIt() {
@@ -194,7 +194,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "GET /agent-principals projects the allow-list for the edit comparison: " + row);
     }
 
-    // --- task-974 / R35: the persona becomes writable after creation ---------------------------
+    // --- the persona becomes writable after creation -------------------------------------------
 
     @Test
     void patchStoresThePersonaAndPreservesEveryOtherSnapshotKey() {
@@ -411,12 +411,12 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 Integer.class, principalId.toString()));
     }
 
-    // ---- task-16: the derived-run tool surface lives on the same document, and the product face owns it
+    // ---- the derived-run tool surface lives on the same document, owned by the product face ------
 
     /**
-     * Task-16's acceptance core: before this change the only producer of
-     * {@code context_policy->>'derivedRunToolMode'} was a direct SQL UPDATE, because the top-level
-     * whitelist knew only {@code memory} (PATCH answered 400). The assertions here walk the whole loop
+     * The derived-run tool surface must be writable through PATCH: a top-level whitelist that knows
+     * only {@code memory} answers 400 and leaves a direct SQL UPDATE as the only producer. The
+     * assertions here walk the whole loop
      * — absent key means no grant, PATCH means a stored value, and the resolver that actually decides a
      * derived run's surface reads the same column back and grants it — so "the product face can set it"
      * cannot be satisfied by a document that merely echo-round-trips.
@@ -427,7 +427,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         UUID principalId = createPrincipal("DerivedSurfaceAgent");
         String document = "{\"derivedRunToolMode\":\"workspace\"}";
 
-        // 1) no key yet = refusal, which is the documented pre-task-16 behaviour (not "default none")
+        // 1) no key yet = refusal (this is "no grant", not "default none")
         DerivedRunToolSurfaceResolver.Resolution before = derivedRunToolSurfaceResolver.resolve(principalId);
         assertFalse(before.granted(), "an absent key must not read as a grant: " + before);
         assertEquals("no_key", before.reason());
@@ -561,7 +561,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         UUID principalId = createPrincipal("InvalidPolicyAgent");
 
         // The memory section and each of its values is validated by ContextPolicyValidator (single
-        // write-side gate); this table is the user-facing contract of D29-25.
+        // write-side gate); this table is the user-facing contract.
         List<String> invalidDocuments = List.of(
                 "{\"unknown\":1}",                                  // unknown top-level key
                 "{\"memory\":\"nope\"}",                            // memory not an object
@@ -606,7 +606,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "a stranger must not write somebody else's memory policy");
     }
 
-    // ---- Guard lock (Lead ruling 2026-11-02) + the two projections the UI needs
+    // ---- Guard lock plus the two projections the UI needs
 
     @Test
     void patchRefusesToWriteAPresetGuardsMemoryPolicy() {
@@ -678,8 +678,9 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "memory-http-stranger-" + UUID.randomUUID() + "@test.com", "hash", "Memory stranger"));
         strangerUserId = stranger.getId();
         grantDefaultService.ensureUserDefault(stranger);
-        // D22（2026-11-05 Lead 裁定）：agent-principal 写面改为"上下文最先"。stranger 仍需能证明
-        // "上下文合法但不是 owner" ⇒ 必须真的是本 workspace 成员，否则会先在租户层被 403 拦下。
+        // The write face resolves context first. The stranger must still prove "valid context but not
+        // the owner", so it has to be a real member of this workspace — otherwise the tenant layer
+        // answers 403 first.
         workspaceFixture.bindWorkspaceRole(workspaceId, strangerUserId,
                 com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
     }
@@ -690,7 +691,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
     private Map<String, Object> createPrincipalResponse(String name) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
-        // D-174: no tier field; the single creation path is workspace-authorized.
+        // No tier field: the single creation path is workspace-authorized.
         ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
                 workspaceToken(), body);
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -712,7 +713,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         principalIds.add(guard.getId());
         return guard.getId();
     }
-    /** PLAN-0629: the list contains bound rows plus rows holding a role binding here. */
+    /** The list contains bound rows plus rows holding a role binding here. */
     private void bindToWorkspace(UUID principalId) {
         ResponseEntity<Map> response = exchange(HttpMethod.PUT,
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,

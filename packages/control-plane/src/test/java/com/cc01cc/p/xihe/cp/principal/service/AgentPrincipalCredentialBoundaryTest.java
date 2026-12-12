@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0496 M1 (T1.2): the credential naming rule at the two write boundaries —
+ * The credential naming rule at the two write boundaries —
  * principal minting reports uncovered credential atoms explicitly (422 listing the
  * ids) while other atoms keep silent narrowing; the workspace cap uses the same
  * rule ({@code credential:*} ceiling covers any id, exact ids are equal-only, 403).
@@ -203,8 +203,9 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
                         [{"actionClass":"credential_use","resource":"%s"}]
                         """.formatted(credentialId)));
         principalIds.add(principal.getId());
-        // 2026-11-04 裁定（role 行是唯一权威源）：cap 的 ceiling 读 role 行，而 template 派生行已降级为
-        // legacy-only，所以这里把 credential 原子写进一条 role 行（与"先绑角色再设 cap"等价的最小形态）。
+        // The cap ceiling reads role rows, and template-derived rows are not the authority, so the
+        // credential atom is written into a role row (the minimal equivalent of "bind a role, then
+        // set the cap").
         grantPresetAtom(principal.getId(), """
                 [{"actionClass":"credential_use","resource":"%s"}]
                 """.formatted(credentialId));
@@ -266,12 +267,12 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * W1c: the creator's ceiling is seeded the post-W1 way — a test-only role bound at instance scope
+     * The creator's ceiling is seeded through a role: a test-only role bound at instance scope
      * and materialized into {@code grants(source='assigned')}.
      *
      * <p>The helper used to merge into a single {@code source='direct'} row. The authorization gates
      * no longer read that source ({@code GrantSources.EVALUATION_SOURCES} excludes the retired rows),
-     * which is the intended end state: after V88 direct is not an authorization input. Successive
+     * which is the intended end state: a direct row is not an authorization input. Successive
      * calls accumulate atoms on the same role, exactly like the old merge.</p>
      */
     private void grantCreator(String permissionsJson) {
@@ -292,9 +293,9 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * 2026-11-04 裁定（PLAN-0629「role 行是唯一权威源」）：creation 不再写 template/agent_default
-     * 快照行（`createAgentPrincipalGrant` 已删除），所以"模板原子被 creator grants 收窄"只能从
-     * **role 行**观察：主体拿到的就是它绑定的角色原子。
+     * Creation writes no template/agent_default snapshot row, so "the template atoms are narrowed by
+     * the creator's grants" is observable only through role rows: the subject gets exactly the atoms
+     * of the role it is bound to.
      */
     private JsonNode principalGrant(UUID principalId) {
         tools.jackson.databind.node.ArrayNode merged = objectMapper.createArrayNode();
@@ -314,9 +315,9 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
     }
 
     /**
-     * 直接写一条 source='assigned' 的授权行：这是求值唯一认的权威源（legacy-only 行不算）。
-     * task-933 / R39：{@code preset} 已退出求值集（V186 把历史行全部转成 {@code assigned}），
-     * 所以这里写的是 {@code assigned} —— 写 {@code preset} 现在会被 ck_grants_source 拒。
+     * Write one source='assigned' grant row: this is the only authority evaluation reads (a
+     * row outside the evaluation sources does not count). {@code preset} is not an evaluation value —
+     * ck_grants_source} rejects it — so the row is written as {@code assigned}.
      */
     private void grantPresetAtom(UUID principalId, String permissionsJson) {
         com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant grant =

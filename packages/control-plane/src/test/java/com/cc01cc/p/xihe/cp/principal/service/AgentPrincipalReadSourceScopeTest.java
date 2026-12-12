@@ -38,19 +38,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-946: the principal read face must stay <b>narrow</b> once a subject carries materialized
+ * The principal read face must stay <b>narrow</b> once a subject carries materialized
  * rows — assigned rows plus active credential bindings, and nothing else.
  *
- * <p>The defect this class pins: {@code principalEffectiveAtomsWithProvenance} read
- * {@code List.of(GrantSources.PRESET, GrantSources.CREDENTIAL_BINDING)}. After V186 no persisted
+ * <p>The rule this class pins: {@code principalEffectiveAtomsWithProvenance} reads
+ * {@code List.of(GrantSources.PRESET, GrantSources.CREDENTIAL_BINDING)}. No persisted
  * row may carry {@code preset} (all historical rows were converted and the CHECK rejects the
  * value), so the narrow branch could never fire and every subject silently fell through to the
- * full {@link GrantSources#EVALUATION_SOURCES} arm. The legacy {@code agent_default}/{@code spawn}
- * snapshot atoms therefore stayed effective for subjects that should see only their own rows —
- * a widening of the read face that never 403s and never logs.</p>
+ * full {@link GrantSources#EVALUATION_SOURCES} arm. {@code agent_default}/{@code spawn} snapshot
+ * atoms would then stay effective for subjects that should see only their own rows — a widening of
+ * the read face that never 403s and never logs.</p>
  *
  * <p><b>Red-on-regression:</b> changing the source list in {@code AgentPrincipalService} back to
- * {@code PRESET} makes {@link #legacySnapshotAtomsDoNotWidenAMaterializedSubject()} fail: the
+ * {@code PRESET} makes the snapshot-atom regression case fail: the
  * subject's only rows are {@code assigned}/{@code agent_default}, the PRESET read answers empty,
  * the code falls back to the full evaluation set and the snapshot atom reaches the cap.</p>
  *

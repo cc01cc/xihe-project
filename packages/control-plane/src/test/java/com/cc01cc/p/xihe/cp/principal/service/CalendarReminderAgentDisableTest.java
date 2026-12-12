@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2022 5b: arm is the second admission line behind the disable cleanup. A human event has no
+ * Arm is the second admission line behind the disable cleanup. A human event has no
  * creator Agent and must never be rejected; an Agent-created event is checked through the single
  * {@code AgentAvailabilityGuard} predicate.
  */

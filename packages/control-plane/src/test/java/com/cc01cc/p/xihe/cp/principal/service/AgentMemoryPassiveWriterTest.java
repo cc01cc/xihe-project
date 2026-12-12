@@ -33,7 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0629 M1-6 (D29-26/27): the passive writer's decision matrix, pinned without Spring.
+ * The passive writer's decision matrix, pinned without Spring.
  *
  * <p>The durable half (a candidate really lands, promotion, the DB CHECK) is asserted against a real
  * PostgreSQL in {@link AgentMemoryServiceTest}; this class owns the part a database cannot show: what the
@@ -76,7 +76,7 @@ class AgentMemoryPassiveWriterTest {
         Session session = mock(Session.class);
         when(session.getUserId()).thenReturn(SESSION_OWNER_ID);
         when(sessions.findById(UUID.fromString(SESSION_ID))).thenReturn(Optional.of(session));
-        // PLAN-0689 A6: the passive writer's subject is the Session's PRIMARY participant (a
+        // The passive writer's subject is the Session's PRIMARY participant (a
         // session-view identity), not the Session column.
         when(sessionParticipantService.responderPrincipalIdFor(UUID.fromString(SESSION_ID), null))
                 .thenReturn(PRINCIPAL_ID);
@@ -270,7 +270,7 @@ class AgentMemoryPassiveWriterTest {
 
     @Test
     void judgeModeDoesNotDegradeToTheSummaryWhenTheJudgeIsUnavailable() {
-        // D29-26: "no model ⇒ no write" — the rule summary must NOT be written instead, or a subject with
+        // "no model ⇒ no write" — the rule summary must NOT be written instead, or a subject with
         // passive=judge would silently get the very writes the judge was supposed to veto.
         policy("{\"memory\":{\"enabled\":true,\"passive\":\"judge\",\"types\":[\"fact\"]}}");
         when(judge.judge(any(), anyString(), anyString()))

@@ -47,8 +47,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * BL-331 / D-206 (方案 A, 2026-11-05 user ruling): who may change a <b>workspace-bound</b> agent
- * principal — the 2×3 authority matrix, plus the two refutations that prove each cell rides a real gate.
+ * Who may change a <b>workspace-bound</b> agent principal — the 2×3 authority matrix, plus the two
+ * refutations that prove each cell rides a real gate.
  *
  * <p>Ratified semantics: the instance atom ({@code MANAGE_AGENT_PRINCIPALS}) is an <b>override
  * channel</b>, the <b>creator</b> ({@code created_by_user_id}) authorizes its own creation, and an
@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * exactly like {@code setWorkspaceCap} / {@code unbindWorkspace}. A stranger with none of the four
  * channels is still refused (the paired negative is row ④ of the matrix).</p>
  *
- * <p>Gate order stays the D22 one: context {@code 409} → existence {@code 404} → authority {@code 403}.</p>
+ * <p>Gate order: context {@code 409} → existence {@code 404} → authority {@code 403}.</p>
  */
 class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegrationTest {
 
@@ -212,7 +212,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         ResponseEntity<Map> response = operation == Operation.DISABLE
                 ? call(actor, HttpMethod.POST, "/api/v1/agent-principals/" + principalId + "/disable", null)
                 : call(actor, HttpMethod.PATCH, "/api/v1/agent-principals/" + principalId,
-                        // D29-25 shape: memory policy document (a hooks PATCH needs a non-empty
+                        // Memory policy document (a hooks PATCH needs a non-empty
                         // advisors array, which is not what this matrix is about).
                         Map.of("contextPolicy", Map.of("memory", Map.of("enabled", true))));
         assertEquals(expected, response.getStatusCode(), why + " — body=" + response.getBody());
@@ -228,7 +228,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 actor.actorUserId().toString(),
                 userRepository.findById(actor.actorUserId()).orElseThrow().getEmail(), "USER", 0));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // D22: the write face requires an explicit workspace context; D-206 authority is evaluated
+        // The write face requires an explicit workspace context; authority is evaluated
         // against the workspaces that bind the principal, not against this header alone.
         headers.set("X-Workspace-Id", workspaceId.toString());
         return patchClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1917 phase B rule tests that do not need a Spring context.
+ * Phase B rule tests that do not need a Spring context.
  *
  * <p>The real-PostgreSQL sweeper test exists separately; this class keeps the expiry predicate and
  * the policy vocabulary verifiable while a parallel lane's unfinished bean blocks application startup.

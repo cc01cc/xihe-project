@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1917: the TTL sweeper on a real PostgreSQL, including the V269 "stale stays in the dedupe
+ * The TTL sweeper on a real PostgreSQL, including the "stale stays in the dedupe
  * key" boundary.
  */
 class MemoryDecaySweeperTest extends AbstractReusableIntegrationTest {

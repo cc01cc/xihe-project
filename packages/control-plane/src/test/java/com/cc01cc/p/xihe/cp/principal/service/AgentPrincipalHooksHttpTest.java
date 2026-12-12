@@ -59,8 +59,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0625 V10 walkthrough, Gaps I: the hook-subscription document has to survive the HTTP
- * boundary as the {@code {advisors:[{kind,on}]}} object the UI reads.
+ * The hook-subscription document has to survive the HTTP boundary as the
+ * {@code {advisors:[{kind,on}]}} object the UI reads.
  *
  * <p>Why this class exists (the lesson of this batch): {@code GuardTemplatePropagationTest} mocks
  * {@code AgentTemplateService} and hands the service a snapshot that already contains {@code hooks},
@@ -242,8 +242,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
      * {@code agent_principals.hooks}.
      *
      * <p>Boundary, stated on purpose so nobody later reads it as a missing migration: this fixes the
-     * create path only. A {@code SYSTEM_PRESET} row created <b>before</b> the fix keeps
-     * {@code hooks = NULL}; no V99 backfill is written because XH has no deployment surface and the
+     * fix applies to the create path only. A {@code SYSTEM_PRESET} row written earlier keeps
+     * {@code hooks = NULL}; no backfill is written because XH has no deployment surface and the
      * only affected rows are local stack artefacts of the walkthrough.</p>
      */
     @Test
@@ -329,7 +329,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * D25-14: a preset guard's subscriptions come from the template, so the API refuses with its own
+     * A preset guard's subscriptions come from the template, so the API refuses with its own
      * code. The row is seeded through the production write path (origin + preset_id are what
      * {@code createPrincipalFromTemplate} writes for the builtin template); only the HTTP client is
      * the boundary under test.
@@ -390,7 +390,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1924: a template may now declare the four guard events. Their durable projection must
+     * A template may declare the four guard events. Their durable projection must
      * start disabled (opt-in only); the historical approval fact keeps its auto-enable so existing
      * approval-guard traffic does not regress.
      */
@@ -426,7 +426,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1912: the opt-in is the declaration's own {@code enabled}, not a second API. Setting
+     * The opt-in is the declaration's own {@code enabled}, not a second API. Setting
      * it on the assembled guard entry must flip the durable row; clearing it must cancel pending
      * deliveries without touching the approval fact.
      */
@@ -484,7 +484,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 "hooks-http-stranger-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP stranger"));
         strangerUserId = stranger.getId();
         grantDefaultService.ensureUserDefault(stranger);
-        // D22：stranger 必须是本 workspace 成员，才能"上下文合法但无管理权" ⇒ 403。
+        // The stranger must be a workspace member to be "valid context without management rights" ⇒ 403.
         workspaceFixture.bindWorkspaceRole(workspaceId, strangerUserId,
                 com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
     }
@@ -493,7 +493,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         return createPrincipal(name, hooksJson, null);
     }
 
-    /** Seeds the exact provenance a builtin-template create writes (V95 CHECK + V170 cross-axis CHECK). */
+    /** Seeds the exact provenance a builtin-template create writes (the provenance CHECK pair guards it). */
     private UUID seedPresetGuard(String name) {
         ObjectNode snapshot = objectMapper.createObjectNode();
         snapshot.putNull("templateId");
@@ -579,7 +579,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         if (hooksJson != null) {
             body.put("hooks", plainJson(hooksJson));
         }
-        // D-174: the tier field is gone and creation runs the workspace-authorized path.
+        // No tier field: creation runs the workspace-authorized path.
         ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
                 workspaceToken(), body);
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -588,7 +588,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         return principalId;
     }
 
-    /** 2026-11-04 裁定（PLAN-0629）：列表只含「绑定了这里 ∪ 在这里持有角色绑定」的主体。 */
+    /** The list contains only subjects bound here ∪ subjects holding a role binding here. */
     private void bindToWorkspace(UUID principalId) {
         ResponseEntity<Map> response = exchange(HttpMethod.PUT,
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,

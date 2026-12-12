@@ -316,7 +316,7 @@ class AgentLifecycleServiceTest {
     }
 
     /**
-     * task-2022 acceptance: disable cancels each live Agent-created event's reminder exactly once,
+     * Disable cancels each live Agent-created event's reminder exactly once,
      * and enable restores admission only — it must never re-arm a cancelled reminder.
      */
     @Test

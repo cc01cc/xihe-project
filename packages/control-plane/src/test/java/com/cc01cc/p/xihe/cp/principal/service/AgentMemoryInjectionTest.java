@@ -30,11 +30,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 M1-4 (A②/④): the per-run memory snapshot CP hands to the Agent's system slot.
+ * The per-run memory snapshot CP hands to the Agent's system slot.
  *
  * <p>Eight frozen cases: empty / candidate-only / pinned first / profile before fact / maxEntries /
  * maxTokens / same principal in another workspace / soft-deleted. The snapshot is asserted as plain
- * JSON (no Jackson-2 node reaches it — 0633 C1).</p>
+ * JSON (no Jackson-2 node reaches it).</p>
  */
 class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
 
@@ -91,7 +91,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
 
     @Test
     void viewIsSelfDescribingForTheAgentSlot() {
-        // PLAN-0629 M1-5: the Agent fills ${xh.agent_memory} by matching this tag, exactly like
+        // The Agent fills ${xh.agent_memory} by matching this tag, exactly like
         // ${xh.skill_catalog} matches SkillCatalogSourceService.SOURCE. Losing it would make the
         // slot silently empty while CP thinks it handed memory over.
         fixture();
@@ -104,7 +104,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     @Test
     void candidateRowsAreNeverInjected() {
         fixture();
-        // A passive write may only land as a candidate (V99 CHECK); v1 must not inject it.
+        // A passive write may only land as a candidate (database CHECK); v1 must not inject it.
         saveMemory("candidate assertion", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
                 AgentMemory.STATE_CANDIDATE, false, 1, null);
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
@@ -156,7 +156,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     void anotherWorkspaceOfTheSamePrincipalIsInjectedToo() {
         fixture();
         saveMemoryIn("written while working in the other workspace", otherWorkspaceId, 1);
-        // V107 (user ruling 2026-11-04): memory belongs to the agent subject, so the same row is
+        // Memory belongs to the agent subject, so the same row is
         // injected no matter which workspace the caller is currently working in.
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(AgentMemoryInjectionService.STATUS_READY, view.get("status"),

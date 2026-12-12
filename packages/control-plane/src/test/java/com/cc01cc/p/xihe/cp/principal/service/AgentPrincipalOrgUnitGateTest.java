@@ -40,12 +40,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * `task-197`: the <b>behavioural</b> half of the two gates `task-182` wired into
- * {@code AgentPrincipalService} but could not prove offline.
+ * The <b>behavioural</b> half of the two org-unit gates in {@code AgentPrincipalService}, which an
+ * offline test cannot prove.
  *
- * <p>Why this class exists at all ({@code task-197} card, Lead ruling 2026-11-13): "the same
- * function was proven" does <i>not</i> prove "these two call sites were proven" — the parameter
- * origin, the short-circuit order and the cap/role path differ between them. `RequesterAuthority`'s
+ * <p>Why this class exists at all: "the same function was proven" does <i>not</i> prove "these two
+ * call sites were proven" — the parameter origin, the short-circuit order and the cap/role path
+ * differ between them. `RequesterAuthority`'s
  * four read points are covered by a DB-free unit test; these two need the real chain.</p>
  *
  * <p><b>The shapes this class deliberately creates</b> (both branches the two gates live on):</p>
@@ -63,7 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code RequesterAuthority} org-unit test uses, so the two paths cross-check each other instead of
  * each proving a different atom.</p>
  *
- * <p>Negative control discipline (`task-182` §6): the assertion that must be true is paired with
+ * <p>Negative control discipline: the assertion that must be true is paired with
  * one that must be false — the second case keeps the whole fixture identical and only removes the
  * org-unit rows, so "widened" cannot be explained by the fixture itself.</p>
  */
@@ -183,13 +183,13 @@ class AgentPrincipalOrgUnitGateTest extends AbstractIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // task-57：org_unit 合成行贡献原子，但绝不贡献 grant 行 id
+    // An org_unit synthetic row contributes atoms but never a grant-row id
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * task-57（判据包 {@code CRITERIA-A-filter-null.md} V1）：组织单元展开出来的是<b>内存行</b>，
-     * {@code id} 由 {@code @PrePersist} 才填，所以 {@code OrgUnitGrantExpander.toGrant} 故意留 null。
-     * 那个 null 一旦进了 {@code CapEvaluation} 的 id 列表，读面做 {@code UUID::toString} 就 500。
+     * Org-unit expansion produces <b>in-memory rows</b> whose {@code id} is filled only by
+     * {@code @PrePersist}, so {@code OrgUnitGrantExpander.toGrant} deliberately leaves it null. A null
+     * in {@code CapEvaluation}'s id list makes the read face throw on {@code UUID::toString} (a 500).
      *
      * <p><b>为什么断言写成三件事而不是只查「不含 null」</b>：只查 null 在「整个丢权」时也会绿。
      * 所以此处同时钉：①两个 id 列表都为空（不是「有 1 条非 null」）；②{@code effectiveCap} 恰好 1 条
@@ -205,7 +205,7 @@ class AgentPrincipalOrgUnitGateTest extends AbstractIntegrationTest {
                 fixture.principal().getId().toString(),
                 fixture.workspace().getId().toString());
 
-        // ① 内存行的 id 不得出现在任何一个 provenance 列表里（task-57 修前此处是 [null]）。
+        // ① an in-memory row's id must never appear in any provenance list: a null breaks the read face.
         assertEquals(List.of(), result.principalGrantIds(),
                 "an org-unit row carries no grant-row id: this list held [null] before task-57");
         assertEquals(List.of(), result.bindingGrantIds(),
@@ -227,7 +227,7 @@ class AgentPrincipalOrgUnitGateTest extends AbstractIntegrationTest {
 
     /**
      * One principal reachable in one workspace <b>without</b> a {@code workspace_agents} row and
-     * <b>without</b> any {@code grants} row — the two shapes `task-197` has to create on purpose.
+     * <b>without</b> any {@code grants} row — the two shapes this class creates on purpose.
      */
     private Fixture fixture(String label) {
         User owner = userRepository.saveAndFlush(new User(

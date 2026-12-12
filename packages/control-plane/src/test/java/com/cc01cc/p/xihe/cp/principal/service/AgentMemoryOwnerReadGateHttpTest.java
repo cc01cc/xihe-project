@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2001: the memory single-resource owner read on a real PostgreSQL/HTTP stack.
+ * The memory single-resource owner read on a real PostgreSQL/HTTP stack.
  *
  * <p>The only target identity in the request is the persisted memory row. The test proves the
  * four-tier path for allow (consent), metadata-only refusal, and cross-user isolation, and reads

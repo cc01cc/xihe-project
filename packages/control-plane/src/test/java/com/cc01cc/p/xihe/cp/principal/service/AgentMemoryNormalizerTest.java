@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /**
- * PLAN-0629 M1 (D29-33): the dedupe contract — "the same assertion" is defined by this normalizer, so
+ * The dedupe contract — "the same assertion" is defined by this normalizer, so
  * its rules are pinned here rather than inferred from a passing service test.
  */
 class AgentMemoryNormalizerTest {

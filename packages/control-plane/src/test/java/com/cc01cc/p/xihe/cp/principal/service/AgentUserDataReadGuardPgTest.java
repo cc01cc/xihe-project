@@ -235,7 +235,7 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1920/task-2001: the calendar projector asks the same facts without a body supplier.
+     * The calendar projector asks the same facts without a body supplier.
      * `authorize` must refuse exactly where `read` refuses and must never write the audit row or
      * the security-access notice when it allows; list reads rely on that.
      */

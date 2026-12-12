@@ -32,9 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1927: extraction is candidate-only, provenance-bound and partition-bound.
+ * Extraction is candidate-only, provenance-bound and partition-bound.
  *
- * <p>These assertions run against a migrated PostgreSQL so the V269 passive-origin CHECK is part of
+ * <p>These assertions run against a migrated PostgreSQL so the passive-origin CHECK is part of
  * the evidence, not a mock's opinion. The decision matrix itself (cross-user refusal, dry-run, batch
  * idempotency) is exercised through the same service entry the product path uses.</p>
  */

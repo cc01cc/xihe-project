@@ -24,11 +24,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Template-hook propagation after the approval-guard retirement (task-1907).
+ * Template-hook propagation without the approval-guard preset.
  *
  * <p>The create path still treats a template's hooks document as the default subscription, but a
  * template no longer confers {@code SYSTEM_PRESET} provenance by itself. The retired guard preset
- * is gone (V271); the generic advice channel stays and is checked here.</p>
+ * is gone; the generic advice channel stays and is checked here.</p>
  *
  * <p>This class hands the service a given snapshot ({@code resolveForCreation} is mocked), so it
  * covers the consumer side only. The real resolver chain is asserted in
@@ -71,30 +71,30 @@ class GuardTemplatePropagationTest {
                 mock(com.cc01cc.p.xihe.cp.audit.AuditLogger.class),
                 new ObjectMapper(), templates,
                 mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class),
-                // PLAN-0629: role bindings are the permission source, not the scope field.
+                // Role bindings are the permission source, not a scope field.
                 mock(com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository.class),
                 roles,
                     mock(com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository.class),
                 mock(com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer.class),
-                // PLAN-0651 T1.5-A1：建 principal 走共享内核 `RequesterAuthority.allowsForUser`
-                // （不是旧的 service 内联 evaluator 路径）。创建门自 T5.1 起只认
-                // MANAGE_WORKSPACE_AGENTS；BL-312（2026-11-09）移除 CREATE_OWN_AGENT 后声明集
-                // 收缩为单原子。真实 atom 路径仍由四个真上下文契约测试覆盖。
+                // Creating a principal goes through the shared `RequesterAuthority.allowsForUser`
+                // kernel, not a service-inline evaluator. The creation gate declares
+                // MANAGE_WORKSPACE_AGENTS only, and the real atom path stays covered by the four
+                // real-context contract tests.
                 new com.cc01cc.p.xihe.cp.policy.DeclaredAtomAuthority(
                         "MANAGE_WORKSPACE_AGENTS", "MANAGE_AGENT_PRINCIPALS"),
-                // D-180: the subset guard is a Spring bean; unit envs pass a permissive mock (the
+                // The subset guard is a Spring bean; unit envs pass a permissive mock (the
                 // guard's own decisions are covered by Spring/integration tests).
                 mock(com.cc01cc.p.xihe.cp.policy.GrantabilityGuard.class),
-                // D-180 锁序：unit envs pass a permissive instance-mutex mock.
+                // Lock order: unit envs pass a permissive instance-mutex mock.
                 mock(com.cc01cc.p.xihe.cp.auth.repository.InstanceOwnerRepository.class),
-                // PLAN-0773 M2-8b: no org-unit rows ⇒ the read points behave as before.
+                // No org-unit rows: the read points answer exactly as without org-unit grants.
                 com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
                 com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalTestSupport.ownerResolver(),
                 com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalTestSupport.availabilityGuard(),
                 mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
-        // PLAN-0629（2026-11-04 裁定）：建 principal 现在总会解析默认实例角色并写角色绑定，
-        // 所以纯 Mockito 测试必须提供角色目录桩——这不是放宽校验，而是补齐新依赖。
-        // D-180: the default role is validated (name → id) before the write, so BOTH catalog lookups
+        // Creating a principal always resolves the default instance role and writes the role binding,
+        // so a pure Mockito test must stub the role catalog — a new dependency, not a relaxation.
+        // The default role is validated (name → id) before the write, so BOTH catalog lookups
         // must resolve the same fixture row.
         com.cc01cc.p.xihe.cp.policy.entity.GrantPreset defaultFixtureRole =
                 new com.cc01cc.p.xihe.cp.policy.entity.GrantPreset(
@@ -203,7 +203,7 @@ class GuardTemplatePropagationTest {
 
     @Test
     void givenAStoredRowTheServiceListViewCarriesTheGenericSubscription() throws Exception {
-        // Read surface (task-92 item 3): the UI subscription row lights up only if the list projection
+        // The UI subscription row lights up only if the list projection
         // carries the subscription, so the projection is asserted on a real principal row.
         UUID workspaceId = UUID.randomUUID();
         AgentPrincipal principal = TestAgentPrincipals.newPresetGuardPrincipal(

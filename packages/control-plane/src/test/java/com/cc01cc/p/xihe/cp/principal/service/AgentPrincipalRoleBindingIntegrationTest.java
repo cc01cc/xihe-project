@@ -49,8 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0629 task-12 (user ruling 2026-11-04 option A): an agent principal's permission is a
- * <b>role binding</b>. The ruling is only worth anything if binding actually changes behaviour
+ * An agent principal's permission is a <b>role binding</b>. The contract is only worth anything
+ * if binding actually changes behaviour
  * immediately, so this class asserts the two states plus the guard rails around them:
  *
  * <ol>
@@ -58,8 +58,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>unbind &rarr; gone <b>now</b> (and the row disappears from the workspace list);</li>
  *   <li>an instance-administrator role cannot be bound to an agent principal at all;</li>
  *   <li>an unknown role id is refused with the same stable code (no existence leak);</li>
- *   <li>a principal with <b>no</b> role rows still works through the legacy ceiling — the rollback
- *       promise of the retirement.</li>
+ *   <li>a principal with <b>no</b> role rows still works through the snapshot ceiling — the
+ *       rollback path stays open.</li>
  * </ol>
  */
 class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrationTest {
@@ -117,8 +117,8 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         bindToWorkspace(principal.getId());
 
         List<String> atoms = roleAtomNames(principal.getId());
-        // DSD-1500 (Q-93) R2 / V179: exec left the editor default, so the expected set is the
-        // workspace read/write/delete triangle — asserting exec here would pin the retired atom.
+        // Exec left the editor default, so the expected set is the workspace read/write/delete
+        // triangle — asserting exec here would pin an atom the role no longer carries.
         assertTrue(atoms.containsAll(List.of("action:read", "action:write", "action:delete")),
                 "WS_EDITOR atoms must be materialized right away: " + atoms);
         assertFalse(atoms.contains("action:exec"),
@@ -131,10 +131,10 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * BL-349 (P0 regression guard): BL-345 put MEMORY_WRITE_SELF on WS_* roles, which turned every
-     * "bind an agent to a workspace with a default workspace role" call into 403 ROLE_NOT_GRANTABLE
-     * (the atom is agent-forbidden). This test binds the editor role and asserts both halves of the
-     * fix: the binding succeeds, and the materialized agent atoms never contain SELF.
+     * P0 regression guard: putting MEMORY_WRITE_SELF on WS_* roles turns every "bind an agent to a
+     * workspace with a default workspace role" call into 403 ROLE_NOT_GRANTABLE (the atom is
+     * agent-forbidden). This test binds the editor role and asserts both halves: the binding
+     * succeeds, and the materialized agent atoms never contain SELF.
      */
     @Test
     void defaultWorkspaceRoleBindsToAgentAndCarriesNoAgentForbiddenAtom() {
@@ -142,8 +142,8 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         bindToWorkspace(principal.getId());
 
         List<String> atoms = roleAtomNames(principal.getId());
-        // DSD-1500 (Q-93) R2 / V179: the retired exec atom is not part of the editor default any
-        // more; the triangle it must still carry is read/write/delete.
+        // The exec atom is not part of the editor default; the triangle it must still carry is
+        // read/write/delete.
         assertTrue(atoms.containsAll(List.of("action:read", "action:write", "action:delete")),
                 "the editor binding must take effect: " + atoms);
         assertFalse(atoms.contains("action:exec"),
@@ -156,9 +156,9 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * BL-349 end-to-end at the HTTP boundary (the exact call e2e made):
+     * End-to-end at the HTTP boundary:
      * {@code PUT /api/v1/workspaces/{ws}/agents/{principal}} with the default workspace role must
-     * return 200 — before the fix it was 403 ROLE_NOT_GRANTABLE because WS_EDITOR (the default agent
+     * return 200 — a 403 ROLE_NOT_GRANTABLE here means WS_EDITOR (the default agent
      * workspace role) carried the agent-forbidden MEMORY_WRITE_SELF. Also asserts the materialized
      * atoms of the agent no longer contain that atom.
      */
@@ -221,16 +221,16 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * PLAN-0673 V3.2 缺口闭合（audit-1 §5.2）：创建路径的**默认角色**（{@code AGENT_USER}）也是一次
-     * 授予，creator 不持有它的原子时必须被拒 —— 且在任何 principal 行写入之前。
+     * The creation path's <b>default role</b> ({@code AGENT_USER}) is also a grant, so a creator that
+     * does not hold its atoms must be refused — before any principal row is written.
      *
-     * <p>为什么单列：{@code SetWorkspaceCapGate#grantorWithoutDefaultPresetAtomsIsRefusedWithZeroWrites}
-     * 只覆盖 workspace 侧的结构性默认绑定，覆盖不到"创建路径的实例级默认角色"；而默认授予集恰好是
-     * 最容易悄悄放水的地方（creator 被收窄后仍能造出带默认权限的 agent）。</p>
+     * <p>This case is separate because the workspace-side structural default binding does not cover
+     * the creation path's instance-level default role, and the default grant set is the easiest place
+     * to leak silently: a narrowed creator could still mint an agent with default permissions.</p>
      *
-     * <p>零写入按三类行取数：{@code agent_principals} / {@code grant_preset_bindings} /
-     * {@code authorization_grants}。只数 principal 不够 —— 若实现先写绑定行再校验，绑定/授权行仍会
-     * 留下孤儿行（PLAN-0673 V3.2 整改要求"断言无 role/binding 行落库"）。</p>
+     * <p>"Zero writes" counts three kinds of rows: {@code agent_principals} /
+     * {@code grant_preset_bindings} / {@code authorization_grants}. Counting principals alone is not
+     * enough — an implementation that writes the binding before validating leaves orphan rows.</p>
      */
     @Test
     void creatingAPrincipalWhoseDefaultPresetAtomsTheCreatorLacksIsRefused() {
@@ -264,7 +264,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     void principalWithoutRoleRowsStillWorksThroughTheLegacyCeiling() {
         AgentPrincipal principal = createPlainPrincipal("legacyFallback");
         bindToWorkspace(principal.getId());
-        // Simulate a pre-ruling row: drop the role side entirely, leave a legacy snapshot behind.
+        // Simulate a snapshot-era row: drop the role side entirely, leave the snapshot behind.
         roleBindingRepository.deleteAll(roleBindingRepository
                 .findBySubjectTypeAndScopeTypeAndScopeId(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, "workspace", workspaceId));
@@ -289,11 +289,11 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-58: {@code requireActiveWorkspaceBinding} has an {@code OR} because a principal may reach
-     * a workspace through a <b>workspace-scoped role binding alone</b> — the legacy
-     * {@code workspace_agents} row is optional narrowing, not the reach itself. That second arm is
-     * exactly what the "list every binding of the workspace, then contains()" code answered, so the
-     * existence probe must keep answering it: with a role binding and <b>no</b> legacy row the cap
+     * {@code requireActiveWorkspaceBinding} has an {@code OR} because a principal may reach a
+     * workspace through a <b>workspace-scoped role binding alone</b> — the {@code workspace_agents}
+     * row is optional narrowing, not the reach itself. That second arm is exactly what a
+     * "list every binding of the workspace, then contains()" implementation misses, so the existence
+     * probe must keep answering it: with a role binding and <b>no</b> workspace_agents row the cap
      * still resolves (no 403 FORBIDDEN "holds no role binding").
      */
     @Test
@@ -331,8 +331,10 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * BL-352：**首绑的正确入口是 PUT**（结构化默认绑定，不受 cap 门约束），roles 端点只在有 cap 后可用。
-     * 这条闭环同时证明：①纯 API 自举可行 ②严格路径（会话/派发前置）未被放宽 ③cap 不变量仍然生效。
+     * The correct first-bind entry is PUT (the structured default binding, which no cap gate guards);
+     * the roles endpoint is usable only once a cap exists. The closed loop also proves that a pure-API
+     * bootstrap works, that the strict path (session/dispatch precondition) is not relaxed, and that
+     * the cap invariant still holds.
      */
     @Test
     void workspaceOwnerBootstrapsWithPutThenRolesBindAndStrictPathStaysIntact() {
@@ -354,7 +356,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         assertEquals("ROLE_BINDING_EXCEEDS_CAP", roles.getBody().get("code"));
     }
 
-    /** BL-352 负例 1：**非创建者 + 有原子但未绑定** ⇒ 404（不放宽成"同工作区管理员想绑谁绑谁"）。 */
+    /** Negative 1: a non-creator with the atom but no binding ⇒ 404 (a workspace admin cannot bind anyone). */
     @Test
     void nonCreatorWithAtomButUnboundIsStillNotFound() {
         AgentPrincipal principal = createPlainPrincipal("bl352notcreator");
@@ -366,7 +368,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         assertEquals("AGENT_PRINCIPAL_NOT_FOUND", response.getBody().get("code"));
     }
 
-    /** BL-352 负例 2：**创建者本人但没有 MANAGE_WORKSPACE_AGENTS** ⇒ 403（创建者身份不能替代原子）。 */
+    /** Negative 2: the creator itself without MANAGE_WORKSPACE_AGENTS ⇒ 403 (creator is not the atom). */
     @Test
     void creatorWithoutManagementAtomIsForbidden() {
         Bl352Caller viewer = registerWithRole("bl352-viewercreator", WorkspaceRole.VIEWER);
@@ -380,7 +382,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         assertEquals("FORBIDDEN", response.getBody().get("code"));
     }
 
-    /** BL-352 负例 3：**非创建者且无原子** ⇒ 403（原子门先拦，不是"看不见"）。 */
+    /** Negative 3: a non-creator without the atom ⇒ 403 (the atom gate answers first, not "invisible"). */
     @Test
     void nonCreatorWithoutAtomIsForbidden() {
         AgentPrincipal principal = createPlainPrincipal("bl352noatom");
@@ -392,12 +394,15 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-166 T1：**instance 级管理员 + 带 workspace 上下文 + 既非创建者也未绑定** ⇒ 走可见性门 404。
+     * An instance administrator with a workspace context, neither creator nor bound ⇒ the
+     * visibility gate answers 404.
      *
-     * <p>这条补的正是既有四例都缺的那一格：原子够了（instance 级 {@code MANAGE_AGENT_PRINCIPALS}），
-     * 但 {@code requireVisible} 的 workspace 分支只认「已绑定」或「创建者」，instanceTier 在该分支不参与
-     * 判定 ⇒ 404 {@code AGENT_PRINCIPAL_NOT_FOUND}，而不是 403（原子不足）或 409（cap 门，更晚）。
-     * 它同时是「instance 级只免授权门、不免可见性门」的代码级证据（DEV-014 §14b 校正条）。</p>
+     * <p>This fills the cell the other four cases miss: the atom is present (instance-level
+     * {@code MANAGE_AGENT_PRINCIPALS}), but the workspace branch of {@code requireVisible} recognises
+     * only "bound" or "creator", and instanceTier does not participate there ⇒ 404
+     * {@code AGENT_PRINCIPAL_NOT_FOUND}, not 403 (atom missing) and not 409 (the later cap gate). It
+     * is also the code-level proof that an instance tier passes the authorization gate but not the
+     * visibility gate.</p>
      */
     @Test
     void instanceAdminNeitherCreatorNorBoundGetsTheVisibilityNotFound() {
@@ -418,11 +423,13 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
     }
 
     /**
-     * task-166 T2：**创建者首绑永不机械 404**，而且必须真的走 PUT 自举（不是只断言 roles 200）。
+     * The creator's first bind never mechanically answers 404, and it must really go through the PUT
+     * bootstrap (asserting roles 200 alone is not enough).
      *
-     * <p>BL-352 的设计是：roles 端点不是首绑入口（没 cap ⇒ 409 ROLE_BINDING_EXCEEDS_CAP），
-     * 首绑走 {@code PUT /workspaces/{workspaceId}/agents/{principalId}}；创建者可见性例外（createdByUserId）
-     * 保证这条路上第一步不会掉进「绑定要求可见、可见由绑定产生」的死锁。</p>
+     * <p>The roles endpoint is not the first-bind entry (no cap ⇒ 409 ROLE_BINDING_EXCEEDS_CAP); the
+     * first bind goes through {@code PUT /workspaces/{workspaceId}/agents/{principalId}}, and the
+     * creator visibility exception (createdByUserId) keeps the first step out of the "binding needs
+     * visibility, visibility comes from the binding" deadlock.</p>
      */
     @Test
     void creatorFirstBindViaPutIsNeverMechanically404() {
@@ -441,7 +448,7 @@ class AgentPrincipalRoleBindingIntegrationTest extends AbstractReusableIntegrati
         ResponseEntity<Map> put = putWorkspaceAgent(principal.getId(), token, List.of());
         assertEquals(HttpStatus.OK, put.getStatusCode(), String.valueOf(put.getBody()));
 
-        // ③ 首绑后主体进入该工作区可见集 —— 可见性由绑定产生（BL-352 未放宽这条不变式）。
+        // ③ after the first bind the subject joins that workspace's visible set — visibility comes from the binding.
         assertTrue(agentPrincipalService.listWorkspaceAgents(userId, workspaceId).stream()
                         .anyMatch(view -> principal.getId().equals(view.principalId())),
                 "the PUT bootstrap must make the principal visible in the workspace");

@@ -35,11 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0622 M1.3 (checklist C1–C6): the capability of a principal in a workspace has exactly one
+ * The capability of a principal in a workspace has exactly one
  * computation entry — {@code AgentPrincipalService.resolveCapFor(principalId, workspaceId)}.
  *
- * <p>Written before the implementation (G2): {@code resolveCapFor} does not exist on the M1.2
- * baseline, so every case below fails to compile / fails on the first call.</p>
+ * <p>Every case routes through that one entry, so a second computation path would surface here as a
+ * divergence instead of a silently different answer.</p>
  */
 class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
 
@@ -131,7 +131,7 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // V16: no cache — a binding change is visible on the very next call.
+    // No cache: a binding change is visible on the very next call.
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -168,7 +168,7 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // A disabled principal is a 409 state conflict on the entry itself (V15 semantics).
+    // A disabled principal is a 409 state conflict on the entry itself.
     // ---------------------------------------------------------------------------------------------
 
     @Test

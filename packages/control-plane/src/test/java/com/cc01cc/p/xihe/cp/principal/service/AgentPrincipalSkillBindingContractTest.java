@@ -48,9 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0667 M2/T2.4: the agent-principal skill binding API over real HTTP + PostgreSQL.
+ * The agent-principal skill binding API over real HTTP + PostgreSQL.
  *
- * <p>PLAN-0680 makes the surface dual-axis. The tests pin the two properties the plan cares
+ * <p>The surface is dual-axis. The tests pin the two properties that matter
  * about:</p>
  * <ul>
  *   <li>the server, not the caller, decides the scope: a workspace authorization context writes
@@ -155,8 +155,8 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
         Map<String, Object> body = created.getBody();
         assertNotNull(body);
         assertEquals("skill-a", body.get("name"));
-        // 2026-11-12 (task-234): the value is the instance library; the old literal `personal` was
-        // renamed to `instance` (openapi AgentPrincipalSkillBindingView x-breaking-note).
+        // The value is the instance library: `instance`, not the former `personal` literal
+        // (openapi AgentPrincipalSkillBindingView).
         assertEquals("instance", body.get("sourceType"));
         assertEquals("instance", body.get("scopeType"));
         assertEquals(null, body.get("scopeId"));
@@ -225,7 +225,7 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
         // The host E2E appends the binding id after the query string
         // (`.../skills?workspaceId=X/<id>`), which addresses the collection route: DELETE there is
         // 405 by HTTP, not a missing CP handler. The contract's 404 SKILL_BINDING_NOT_FOUND answer
-        // belongs to the item route below. task-771 pins both shapes so the adjudication stays
+        // belongs to the item route below. Both shapes are pinned so the adjudication stays
         // verifiable without loosening the product.
         String collectionWithQuery = url(pathFor("/skills") + "?workspaceId=" + workspace.getId());
         ResponseEntity<String> malformed = restClient.exchange(
@@ -473,7 +473,7 @@ class AgentPrincipalSkillBindingContractTest extends AbstractReusableIntegration
     private void fixture() {
         owner = userRepository.saveAndFlush(new User(
                 "sk-owner-" + UUID.randomUUID() + "@test.com", "hash", "Skill owner"));
-        // B 类根因（BL-326）：`createPrincipal` 会给新 agent 默认 AGENT_USER（read/write/delete/exec/
+        // `createPrincipal` gives a new agent the default AGENT_USER atoms (read/write/delete/exec/
         // network @ *），GrantabilityGuard 要求调用者自己也持有这些原子 ⇒ 直接用 userRepository 造
         // 账号会让 creator 缺 instance USER 默认集。走生产同一条路径（AuthService/UserAdminService
         // 也是这一句），不手写原子名。

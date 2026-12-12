@@ -36,9 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-1658 organization-member contract over real HTTP.
+ * The organization-member contract over real HTTP.
  *
- * <p>The old instance door is gone; ordinary creation through
+ * <p>Ordinary creation through
  * {@code POST /api/v1/agent-principals} is the single create face. {@code origin} distinguishes the
  * builtin system preset from an ordinary member, and {@code created_by_user_id} is provenance (not
  * a second ownership axis).</p>

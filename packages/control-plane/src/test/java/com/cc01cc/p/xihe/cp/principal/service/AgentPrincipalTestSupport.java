@@ -19,10 +19,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0625 task-86: one-shot dependency-graph fixtures for {@link AgentPrincipalService} tests.
+ * One-shot dependency-graph fixtures for {@link AgentPrincipalService} tests.
  *
- * <p>Background: the preset-guard refusal test (task-83/F) hand-stacked a four-layer mock graph
- * (userExists → workspaceMember → MANAGE atom → empty grants) discovered one gate at a time.
+ * <p>A four-layer mock graph
+ * (userExists → workspaceMember → MANAGE atom → empty grants) had to be discovered one gate at a time.
  * That graph is identical for every test that must drive the service past its authorization
  * gates, so it lives here once.</p>
  *
@@ -35,7 +35,7 @@ public final class AgentPrincipalTestSupport {
     }
 
     /**
-     * D-2002: pure unit fixtures still need a real resolver, because the production constructor
+     * Pure unit fixtures still need a real resolver, because the production constructor
      * refuses a null owner source. This keeps only the creator-active path; every other link
      * falls through to AGENT_OWNER_UNRESOLVED exactly as production does.
      */
@@ -71,8 +71,8 @@ public final class AgentPrincipalTestSupport {
             com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard availabilityGuard) {
 
         public AgentPrincipalService service() {
-            // PLAN-0629（2026-11-04 裁定）：建 principal 总会解析默认实例角色并写角色绑定，
-            // 纯 Mockito 测试必须提供角色目录桩（补齐新依赖，不是放宽校验）。
+            // Creating a principal always resolves the default instance role and writes the role
+            // binding, so a pure Mockito test must stub the role catalog (a new dependency, not a relaxation).
             com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository roles =
                     mock(com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository.class);
             com.cc01cc.p.xihe.cp.policy.entity.GrantPreset fixtureRole =
@@ -80,7 +80,7 @@ public final class AgentPrincipalTestSupport {
                             "test fixture role", true);
             when(roles.findByName(any())).thenReturn(java.util.Optional.of(fixtureRole));
             when(roles.findById(any())).thenReturn(java.util.Optional.of(fixtureRole));
-            // D-180 锁序：默认角色改走 findByIdForUpdate 行锁（mock 直通同一夹具行）。
+            // Lock order: the default role is read through findByIdForUpdate; the mock returns the same fixture row.
             when(roles.findByIdForUpdate(any())).thenReturn(java.util.Optional.of(fixtureRole));
             return new AgentPrincipalService(principals, grants, authService, workspaceService,
                     mock(com.cc01cc.p.xihe.cp.policy.GrantDefaultService.class),
@@ -88,20 +88,20 @@ public final class AgentPrincipalTestSupport {
                     mock(com.cc01cc.p.xihe.cp.audit.AuditLogger.class),
                     new ObjectMapper(), mock(AgentTemplateService.class),
                     mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class),
-                    // PLAN-0629: role bindings are the permission source, not the scope field.
+                    // Role bindings are the permission source, not a scope field.
                     mock(com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository.class),
                     roles,
                     mock(com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository.class),
                     mock(com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer.class),
-                    // PLAN-0651 T1.4: default-deny fake — a test that needs the management atom
-                    // must declare it (see DeclaredAtomAuthority's coverage contract).
+                    // Default-deny fake — a test that needs the management atom must declare it
+                    // (see DeclaredAtomAuthority's coverage contract).
                     new com.cc01cc.p.xihe.cp.policy.DeclaredAtomAuthority(),
-                    // D-180: unit envs pass a permissive guard mock; the guard's decisions are
-                    // covered by the Spring/integration contract tests.
+                    // Unit envs pass a permissive guard mock; the guard's decisions are covered
+                    // by the Spring/integration contract tests.
                     mock(com.cc01cc.p.xihe.cp.policy.GrantabilityGuard.class),
-                    // D-180 锁序：unit envs pass a permissive instance-mutex mock.
+                    // Lock order: unit envs pass a permissive instance-mutex mock.
                     mock(com.cc01cc.p.xihe.cp.auth.repository.InstanceOwnerRepository.class),
-                    // PLAN-0773 M2-8b: no org-unit rows ⇒ the read points behave as before.
+                    // No org-unit rows: the read points answer exactly as without org-unit grants.
                     com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
                     ownerResolver(), availabilityGuard,
                     mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
@@ -143,7 +143,7 @@ public final class AgentPrincipalTestSupport {
     }
 
     /**
-     * A user-created principal — every write path stays open. V247 requires an ACTIVE human
+     * A user-created principal — every write path stays open. The schema requires an ACTIVE human
      * owner; a caller that needs the no-owner/disabled-owner negative case must construct the
      * entity explicitly instead of using this default.
      */

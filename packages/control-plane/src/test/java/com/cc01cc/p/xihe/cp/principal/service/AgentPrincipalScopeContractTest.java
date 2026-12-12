@@ -50,10 +50,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0622 M1.1 — the three-tier creation/binding invariants (design §1, audit checklist O1–O7).
+ * The three-tier creation/binding invariants.
  *
- * <p>Every assertion goes through the real HTTP surface on purpose (checklist O2/O4: "真实 HTTP 断言，
- * 不是直接调 service"). The four cases the Lead froze are:</p>
+ * <p>Every assertion goes through the real HTTP surface on purpose (real HTTP, never a direct
+ * service call). The four frozen cases are:</p>
  *
  * <ol>
  *   <li>a plain USER creates a PERSONAL principal → 201;</li>
@@ -122,7 +122,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // O2 + D8: a plain USER may create PERSONAL principals, and only PERSONAL ones.
+    // A plain USER may create PERSONAL principals, and only PERSONAL ones.
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -130,7 +130,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         User owner = newUser("plain-user");
         grantDefaultService.ensureUserDefault(owner);
 
-        // D-174: the scope field left the wire. Any value is rejected before authorization.
+        // No scope field on the wire: any value is rejected before authorization.
         ResponseEntity<Map> tierField = create(globalToken(owner),
                 Map.of("name", "MyOwnAgent", "scope", "PERSONAL"));
         assertEquals(HttpStatus.BAD_REQUEST, tierField.getStatusCode(),
@@ -143,7 +143,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         Map<String, Object> body = created.getBody();
         assertNotNull(body);
         assertNull(body.get("scope"), "the tier no longer exists on the wire");
-        // Lead ruling: creation never auto-owns (no new tier, no guessed owner).
+        // Creation never auto-owns: no new tier, no guessed owner.
         assertNull(body.get("ownerUserId"), "ownership left the wire");
         assertNull(body.get("ownership"), "the old ownership projection is gone");
         assertEquals(AgentPrincipal.ORIGIN_USER, body.get("origin"));
@@ -161,7 +161,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
 
         int principalCount = principalRepository.findAll().size();
 
-        // PLAN-0750 M1 (G1/G2, user ruling 2026-11-10): a contextless create is the *user-level*
+        // A contextless create is the *user-level*
         // door, authorized by the instance-scope CREATE_OWN_AGENT atom of the human default set —
         // the ordinary account needs no workspace and no administration right. The audit has to
         // name that atom, not the workspace administration action.
@@ -191,8 +191,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // PLAN-0750 M1: the user-level door is an atom check, not a context check and never a
-    // role-name special case (G1). The row is an ordinary organization member with no owner.
+    // The user-level door is an atom check, not a context check and never a role-name special
+    // case. The row is an ordinary organization member with no owner.
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -236,7 +236,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // D8/D9: WORKSPACE creation is gated by MANAGE_WORKSPACE_AGENTS + a workspace context;
+    // WORKSPACE creation is gated by MANAGE_WORKSPACE_AGENTS + a workspace context;
     // INSTANCE creation is gated by CREATE_ACCOUNT (never alias-merged).
     // ---------------------------------------------------------------------------------------------
 
@@ -248,8 +248,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("M1.1 scope ws", owner.getId().toString());
         workspaces.add(workspace.getId());
 
-        // PLAN-0750 M1 (G1): the "no context" request is no longer a 409 — it is the user-level
-        // door. The workspace tier is the *explicit-context* path below and keeps its own atom.
+        // The "no context" request is not a 409 — it is the user-level door. The workspace tier is
+        // the *explicit-context* path below and keeps its own atom.
         ResponseEntity<Map> userLevel = create(globalToken(owner), Map.of("name", "NoContext"));
         assertEquals(HttpStatus.CREATED, userLevel.getStatusCode(),
                 "no workspace context = user-level create, not a conflict: "
@@ -271,7 +271,7 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
 
         int rowsBeforeTierBodies = principalRepository.findAll().size();
 
-        // D-174: every legacy tier value is rejected at the wire edge (no compat branch).
+        // Every historic tier value is rejected at the wire edge: there is no compatibility branch.
         for (String tier : new String[] {"WORKSPACE", "PERSONAL", "INSTANCE"}) {
             ResponseEntity<Map> rejected = create(workspaceToken(owner, workspace.getId(),
                     WorkspaceRole.OWNER), java.util.Map.of("name", "Tiered" + tier, "scope", tier));
@@ -408,8 +408,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
 
 
     // ---------------------------------------------------------------------------------------------
-    // D21 (Lead ruling, 2026-11-02): an omitted `scope` is the WORKSPACE tier and is authorized
-    // EXACTLY like an explicit `scope=WORKSPACE` — no second, legacy authorization path.
+    // An omitted `scope` is the WORKSPACE tier and is authorized EXACTLY like an explicit
+    // `scope=WORKSPACE` — there is no second authorization path.
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -418,8 +418,8 @@ class AgentPrincipalScopeContractTest extends AbstractReusableIntegrationTest {
         grantDefaultService.ensureUserDefault(plain);
         int principalCount = principalRepository.findAll().size();
 
-        // PLAN-0750 M1 (G1): a contextless create is the user-level door and succeeds on the
-        // instance-scope CREATE_OWN_AGENT atom — never on a legacy scope/tier path.
+        // A contextless create is the user-level door and succeeds on the instance-scope
+        // CREATE_OWN_AGENT atom — never on a scope/tier field.
         // REFACTOR-GUARD(null-workspace): this authorization is produced by
         // AgentPrincipalService#requireUserAction, which builds a PolicyRequest with a null workspace
         // and evaluates it with evaluator.allows(...) directly (no UUID parsing). If that method is
