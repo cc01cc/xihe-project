@@ -2,7 +2,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { CP_URL, registerAndCreateGuidanceSession } from "./helpers/guidance-session";
+import { CP_URL, registerAndCreateGuidanceSession } from "./helpers/guidance";
 import {
     ACTION_TIMEOUT_MS,
     EXPECT_TIMEOUT_MS,
@@ -23,7 +23,7 @@ async function captureEvidence(page: Page, name: string) {
 
 test.describe.configure({ mode: "serial", retries: 0 });
 
-/** Fixture shared with the guidance race journey via `helpers/guidance-session.ts`. */
+/** Fixture shared with the guidance race journey via `helpers/guidance.ts`. */
 async function registerAndCreateSession(page: Page, request: APIRequestContext) {
     const fixture = await registerAndCreateGuidanceSession(page, request);
     return { authHeaders: fixture.authHeaders, sessionId: fixture.sessionId, runId: fixture.runId };
