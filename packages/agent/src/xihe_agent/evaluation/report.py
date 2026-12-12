@@ -1,4 +1,4 @@
-"""Machine-readable evaluation report models and assembly (PLAN-0511).
+"""Machine-readable evaluation report models and assembly.
 
 The report is content-free: it never carries raw prompt/response bodies, tool
 arguments/results, credentials, or trace bodies. Raw output stays under the

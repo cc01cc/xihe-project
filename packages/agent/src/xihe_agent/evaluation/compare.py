@@ -1,4 +1,4 @@
-"""Baseline/candidate comparison for evaluation reports (PLAN-0511 M3)."""
+"""Baseline/candidate comparison for evaluation reports."""
 
 from __future__ import annotations
 

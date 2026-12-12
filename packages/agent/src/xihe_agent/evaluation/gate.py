@@ -1,4 +1,4 @@
-"""PLAN-0512 local quality-regression gate over PLAN-0511 reports.
+"""Local quality-regression gate over evaluation reports.
 
 Read-only: the gate never rewrites the report, baseline, dataset or thresholds.
 States and exit codes are frozen by spec/gate-contract.md:
@@ -33,7 +33,7 @@ EXIT_CODES = {STATE_PASS: 0, STATE_FAIL: 1, STATE_NOT_EVALUATED: 2, STATE_GATE_E
 GATE_SCHEMA_VERSION = 1
 SUPPORTED_REPORT_SCHEMA = 1
 
-# Statuses in the PLAN-0511 report that are not a definite evaluated outcome.
+# Statuses in the report that are not a definite evaluated outcome.
 NON_DEFINITE_STATUSES = {"not_evaluated", "unknown"}
 
 _DURATION_RE = re.compile(r"^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?)?$")
@@ -335,7 +335,7 @@ def evaluate_gate(
                     GateFailure(taskId="*", metricId=threshold.metric_id, errorCode="coverage_shrunk")
                 )
         elif threshold.type == "behavior_rate_min":
-            # PLAN-0540 v2-only threshold; a v1 report has no behavior_stats.
+            # v2-only threshold; a v1 report has no behavior_stats.
             return gate_error("threshold_type_requires_report_schema_2")
         else:
             return gate_error(f"unknown_threshold_type:{threshold.type}")

@@ -1,4 +1,4 @@
-"""CLI for the offline evaluation suite (PLAN-0511/0540).
+"""CLI for the offline evaluation suite.
 
 `validate`, `run` (one lane per invocation), `compare` and `gate`.
 """

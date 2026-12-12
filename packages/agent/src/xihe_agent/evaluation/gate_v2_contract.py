@@ -1,9 +1,9 @@
-"""PLAN-0540 gate v2 wire contract: schema models, constants, identity checks.
+"""Gate v2 wire contract: schema models, constants, identity checks.
 
-Split out of `gate_v2.py` (task-1268) so the evaluation engine and the
+Lives apart from `gate_v2.py` so the evaluation engine and the
 operator-facing CLI (`__main__`) can share one contract module without
 pulling in the whole evaluator. Behavior moved verbatim; wire shapes stay
-byte-identical. `gate_v2` re-exports every public name below so existing
+pulling in the whole evaluator. Wire shapes stay
 imports keep working.
 """
 

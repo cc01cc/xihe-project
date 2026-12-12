@@ -1,4 +1,4 @@
-"""PLAN-0509 Trace read models and fact derivation for the runner (PLAN-0511).
+"""Trace read models and fact derivation for the runner.
 
 The CP trace response is a content-free projection (see `RunTraceReadService`).
 These models mirror that wire shape; `derive_facts` turns a terminal Run plus its
@@ -69,7 +69,7 @@ def _count_invocations(events: list[TraceEvent]) -> int:
 
 
 def _count_invocations_per_tool(events: list[TraceEvent]) -> dict[str, int]:
-    """Per-tool invocation counts (named invocation events only; PLAN-0630 M4)."""
+    """Per-tool invocation counts (named invocation events only)."""
     counts: dict[str, int] = {}
     for e in events:
         if (

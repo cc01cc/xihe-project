@@ -1,9 +1,9 @@
-"""Offline Agent evaluation suite (PLAN-0511).
+"""Offline Agent evaluation suite.
 
-Implemented: versioned dataset schema + loader, deterministic hard-assertion
-evaluators, content-free report models and a report comparator.
-Pending (later milestones): the `cp-real` runner (needs a live local CP and
-Provider credentials) and the quality gate (PLAN-0512).
+The suite provides a versioned dataset schema + loader, deterministic hard-assertion
+evaluators, content-free report models and a report comparator. The `cp-real`
+runner additionally needs a live local CP and provider credentials; the quality
+gate runs offline.
 """
 
 from __future__ import annotations

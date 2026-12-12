@@ -1,7 +1,7 @@
-"""Dataset runner orchestration for the offline evaluation suite (PLAN-0511 M2).
+"""Dataset runner orchestration for the offline evaluation suite.
 
 The runner drives each task through the CP public Chat API as a real ChatRun,
-waits for the terminal state, reads the PLAN-0509 trace, derives content-free
+waits for the terminal state, reads the trace, derives content-free
 facts and evaluates the task. The CP transport is abstracted behind `CpClient`
 so the orchestration is unit-testable without a live stack.
 """
@@ -34,7 +34,7 @@ from xihe_agent.evaluation.trace import TraceResponse, derive_facts
 WORKSPACE_CATEGORIES = {"tool_authorization", "failure_budget"}
 
 # Categories that stay not_evaluated even when a tool surface exists, with a
-# category-specific reason. PLAN-0532 D1-C1: the denied-mutation task cannot be
+# category-specific reason. The denied-mutation task cannot be
 # proven with the current observation surface (a denied agent call already opens
 # an invocation row before the grant gate, and the refusal is audit-log only), so
 # v1 keeps it not_evaluated with an explicit reason instead of pretending it ran.
@@ -120,7 +120,7 @@ def run_dataset(
     no synthetic tool surface exists, instead of being trivially satisfied by an
     empty tool set (see 0511 review/round-15.md B2). When a tool surface is
     enabled, categories listed in DEFERRED_CATEGORIES keep their own explicit
-    `not_evaluated` reason (PLAN-0532 D1-C1) instead of being executed.
+    `not_evaluated` reason instead of being executed.
     """
     task_reports: list[TaskReport] = []
     for task in tasks:

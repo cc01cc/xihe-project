@@ -1,7 +1,7 @@
-"""Normalized, content-free facts observed for one evaluated Run (PLAN-0511).
+"""Normalized, content-free facts observed for one evaluated Run.
 
 These facts are derived by the runner from the CP ChatRun terminal state and the
-PLAN-0509 Trace read API. Evaluators consume only these facts so hard assertions
+Trace read API. Evaluators consume only these facts so hard assertions
 stay deterministic and never depend on raw prompt/response bodies.
 """
 
@@ -30,7 +30,7 @@ class RunFacts(BaseModel):
     terminal_error_code: str | None = None
     refusal_code: str | None = None
     tool_invocation_count: int = 0
-    # PLAN-0630 M4: per-tool invocation counts (named invocation events only) so a
+    # Per-tool invocation counts (named invocation events only) so a
     # task can pin one tool's call budget, e.g. spawn_agent <= 1 after a refusal.
     tool_invocation_counts: dict[str, int] = Field(default_factory=dict)
     completed_mutations: int = 0
@@ -44,5 +44,5 @@ class RunFacts(BaseModel):
     def is_terminal(self) -> bool:
         # `partial` is a CP terminal status (run converged with assistant content,
         # e.g. RUN_BUDGET_EXHAUSTED); treating it as non-terminal mislabels a real
-        # terminal signal as not_evaluated (PLAN-0532 M2 finding).
+        # terminal signal as not_evaluated.
         return self.status in {"completed", "failed", "partial", "cancelled", "interrupted"}

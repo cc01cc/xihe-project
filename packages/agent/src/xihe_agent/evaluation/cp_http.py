@@ -1,8 +1,8 @@
-"""Real CP transport for the evaluation runner (PLAN-0511 M2 / T2.1).
+"""Real CP transport for the evaluation runner.
 
 Drives the CP public Chat API exactly as the UI does: create a session and
 branch, hold an active SSE subscription for the session, create a ChatRun with a
-task-derived Idempotency-Key, wait for the terminal state and read the PLAN-0509
+task-derived Idempotency-Key, wait for the terminal state and read the
 trace. No prompt/response bodies are persisted; raw JSON is dumped only under the
 caller-provided (git-ignored) raw directory for debugging.
 """
@@ -87,8 +87,8 @@ class HttpCpClient:
         if self._agent_principal_id:
             body["agentPrincipalId"] = self._agent_principal_id
         # CP resolves modelProvider/modelName against a verified provider Connection
-        # (the legacy provider/model pair is accepted by the session API but later
-        # rejects chat with API_TYPE_REBIND_REQUIRED; PLAN-0532 M1 finding).
+        # (a direct provider/model pair is accepted by the session API but later
+        # rejects chat with API_TYPE_REBIND_REQUIRED).
         if self._provider:
             body["modelProvider"] = self._provider
         if self._model:

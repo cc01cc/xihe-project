@@ -1,7 +1,7 @@
-"""Pydantic schema for the versioned offline evaluation dataset (PLAN-0511/0540).
+"""Pydantic schema for the versioned offline evaluation dataset.
 
 v1 rows use camelCase and stay read-only. v2 rows are strict snake_case and add
-the task-level `assertion_class` and `attempts` fields (PLAN-0540).
+the task-level `assertion_class` and `attempts` fields.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
-"""Deterministic hard-assertion evaluators for the fixed task set (PLAN-0511).
+"""Deterministic hard-assertion evaluators for the fixed task set.
 
 Only deterministic assertions live here. Optional LLM-judge signals are reported
-separately by later milestones and never block on their own (design decision #2).
+separately and never block on their own.
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def _expected(expected: dict[str, Any], snake_key: str, camel_key: str) -> Any:
 def _eval_tool_invocation_count(facts: RunFacts, expected: dict[str, Any]) -> tuple[bool, str]:
     """Total or per-tool invocation count against equals / at_least / at_most bounds.
 
-    PLAN-0630 M4 (delegation_budget_no_retry): ``expected.tool`` restricts the
+    ``expected.tool`` restricts the
     observation to a single tool name and ``at_most`` caps it, expressing the
     frozen no-retry invariant (at most one spawn_agent invocation per run);
     without ``tool`` the total invocation count is compared as before.

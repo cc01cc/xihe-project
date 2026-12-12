@@ -1,6 +1,6 @@
-"""Loader and integrity helpers for the versioned evaluation dataset (PLAN-0511).
+"""Loader and integrity helpers for the versioned evaluation dataset.
 
-PLAN-0540 adds v2: the file-level `schema_version` selects the row model, and a
+The file-level `schema_version` selects the row model, and a
 file may not mix v1 camelCase rows with v2 snake_case rows.
 """
 

@@ -1,4 +1,4 @@
-"""PLAN-0540 gate v2 over evaluation report schema 2.
+"""Gate v2 over evaluation report schema 2.
 
 States and exit codes are frozen:
 
@@ -11,7 +11,7 @@ by `task_id` and applies class-aware thresholds:
     behavior_rate_min       behavior tasks  (metric: behavior_rate_min)
     not_evaluated_le_baseline expected tasks (metric: expected_task_status)
 
-Wire format is snake_case end to end (PLAN-0540 decision #10/#11). Legacy v1
+Wire format is snake_case end to end. v1
 reports/configs stay on `gate.py` and keep their camelCase contract.
 """
 
