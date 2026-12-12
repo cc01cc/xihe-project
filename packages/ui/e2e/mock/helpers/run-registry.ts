@@ -1,9 +1,9 @@
 /**
- * task-149 B：chat run 的**登记表**（`GET /api/v1/chat/runs/{runId}` 与 `POST …/cancel` 的桩数据源）。
+ * chat run 的**登记表**（`GET /api/v1/chat/runs/{runId}` 与 `POST …/cancel` 的桩数据源）。
  *
  * <p>**为什么不能写一个「任何 runId 都返回同一个 run」的通用桩**：`api.ts:5259-5265` 对响应做硬校验
  * （缺 `sessionId` / `origin` 直接抛），而 run 是**每条用例自己造出来的** —— 通用桩只能编一个现实中
- * 不存在的 run，于是「查到了」和「查到了一个假的」在断言上长得一模一样（`D-1500` 那类空转绿）。</p>
+ * 不存在的 run，于是「查到了」和「查到了一个假的」在断言上长得一模一样（空转绿）。</p>
  *
  * <p>**为什么是登记表而不是第二份清单**：run 记录**只从 `POST /api/v1/chat` 的 202 响应产生** —— 也就是
  * 产品真实拿到 runId 的那唯一一条路径（`helpers/auth.ts` 的 chat 桩）。登记时 `sessionId` 直接取请求体里
@@ -37,7 +37,7 @@ export interface MockRunRegistry {
     /** 取消：把状态推到 `cancelled`；未登记返回 `undefined`（调用方回 404）。 */
     cancel(runId: string): MockRunRecord | undefined;
     /**
-     * task-180：**终结**一条 run（SSE 已发出终态事件时调用）。
+     * **终结**一条 run（SSE 已发出终态事件时调用）。
      * 不终结的话 `GET /chat/runs/{id}` 会一直答 `running` ⇒ 客户端 `refreshRunRecovery`
      * 把会话推回 `thinking`（`SSEStream.vue` 的 recovery 分支），composer 卡在排队态。
      */
@@ -160,7 +160,7 @@ export function mockRunsFor(page: object): MockRunRegistry {
 const registryByPage = new WeakMap<object, MockRunRegistry>();
 
 /**
- * task-162：登记表的**第二个生产者** —— 网络层观察 `POST /api/v1/chat` 的 202 响应。
+ * 登记表的**第二个生产者** —— 网络层观察 `POST /api/v1/chat` 的 202 响应。
  *
  * <p>**为什么需要**：有些 spec 自己注册 api/v1/chat 的 202 桩（glob 后注册优先，盖住本 helper 的那条），
  * runId 在那条桩里产生 ⇒ 登记表看不到 ⇒ 后续 GET api/v1/chat/runs/{id} 回 404。实测
@@ -196,7 +196,7 @@ export function installRunRegistryObservers(
 }
 
 /**
- * task-162：显式登记一条 run（**SSE 里出现过的 runId** 走这条）。
+ * 显式登记一条 run（**SSE 里出现过的 runId** 走这条）。
  *
  * <p>审批/运行事件是 spec 在**页面内**推的，网络层看不到 ⇒ 这类 run 只能由"谁推谁登记"声明，
  * 与 `approval-registry.ts` 的 `pushMockApproval` 同一取舍：登记点必须紧贴产生点。</p>

@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 
 /**
- * task-402 / D-1243 G2：智能体技能绑定。
+ * 智能体技能绑定。
  *
  * <p>入口已从独立实例智能体页迁到统一 `/members`：成员行 → 详情 → 智能体能力区 →
  * 技能绑定。接口仍是主体级 `/agent-principals/{id}/skills`，实例档不带 workspaceId。</p>

@@ -3,13 +3,13 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1023：两件事同批钉行为。
+ * 两件事同批钉行为。
  *
  * 1. **设置侧栏每条链接的第一次点击必须导航**（冻结构建 c2823c9c 实测：第一次只获焦、
- *    URL/AX 不变，第二次才落地；且无二级菜单打开 —— 与 task-1012 的 modal 菜单是两回事）。
+ * URL/AX 不变，第二次才落地；且无二级菜单打开 —— 与 modal 菜单是两回事）。
  *    判据只锁 URL（不锁像素）：每点一次就断言目标 URL。
  * 2. **侧栏区头 `+` 一次点击直接开「新建工作区」弹窗**（用户 2026-11-24 裁定，取代
- *    task-89 的「+ → 菜单 → 添加 Workspace」两步）。
+ * 「+ → 菜单 → 添加 Workspace」是两步）。
  *
  * 本 spec 只验收「点击 → 落地」；设置页自身的数据面不在判据里，因此放行几个未桩端点的 404
  * （不是容忍错误：该页数据面由 settings 专项 spec 覆盖）。

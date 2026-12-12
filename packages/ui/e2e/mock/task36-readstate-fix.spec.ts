@@ -107,7 +107,7 @@ test.describe("task-36 RSI read-state fix (mock lane)", () => {
         expect(probe.filePanelReadfaceBlocks).toBe(0);
         expect(probe.changesPendingCount).toContain("2");
 
-        // 截图稳定门（task-924）：挂载后导航/右栏有 300ms 布局过渡
+        // 截图稳定门：挂载后导航/右栏有 300ms 布局过渡
         // （`components/sidebar/Sidebar.vue:275` 的 `transition-[flex-grow] duration-300`）。
         // 断言常在过渡结束前完成，直接截图会把中间帧写进证据（实测与稳定帧差 1.68%，
         // 欢迎块横向偏 29px），同代码连续两次跑也可能不同。等所有**有限次**动画结束再截；

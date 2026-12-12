@@ -2,7 +2,7 @@
  * PLAN-0659 T1.3：消息头投递语义的**真浏览器证据**（mock 车道，无后端）。
  *
  * 覆盖 V3 判据三态：`发送→(A)` / `@被@者`（高亮 chip）/ `抄送→(B,C)`，并断言 @ 不重复
- * 计入抄送名单。**限制（BL-239）**：TO/CC 没有持久载体，会话重载后三态丢失；@ 可从正文 +
+ * 计入抄送名单。**限制**：TO/CC 没有持久载体，会话重载后三态丢失；@ 可从正文 +
  * 花名册重建。本 spec 只证明「发送后本地视图」的渲染与去重，不证明重载后仍在。
  *
  * 截图落 `XIHE_EVIDENCE_DIR`（见 `helpers/evidence.ts`）。
@@ -144,7 +144,7 @@ test.describe("PLAN-0659 T1.3 — 投递语义", () => {
         expect(mentionClass).toContain("text-foreground");
         expect(mentionClass).toContain("border-border");
 
-        // task-2094：投递行现在按 `抄送 → Viewer Three` 排版（箭头两侧留空格）。
+        // 投递行现在按 `抄送 → Viewer Three` 排版（箭头两侧留空格）。
         // 只放宽空白，不弱化「抄送」与名单本身。
         await expect(page.getByTestId("message-delivery-cc")).toContainText(/抄送\s*→/);
         await expect(page.getByTestId("message-delivery-cc")).toContainText("Viewer Three");

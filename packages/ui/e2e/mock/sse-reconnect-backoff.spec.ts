@@ -3,10 +3,10 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 
 /**
- * task-101 ②：工作区 SSE 重连必须**退避**，不是恒速重连。
+ * 工作区 SSE 重连必须**退避**，不是恒速重连。
  *
  * 背景：旧实现 `chatTransport` 的 `onopen` 无条件把 `reconnectAttempt` 归零 ⇒ 服务端每次
- * 正常关流后都以 250 ms 档重连。task-98 在旧桩上实测 **101 次 / 30 s**（规范值应远小于此）。
+ * 正常关流后都以 250 ms 档重连；恒速重连实测 **101 次 / 30 s**（规范值应远小于此）。
  *
  * 判据为什么用「第 1→5 次连接的跨度」而不是「连接次数」：
  * - 恒速重连（每次归零）：1→5 次约 **1.0 s**（0.25×4）；

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
@@ -7,11 +7,11 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
-// BL-318：本文件验的就是 MCP 侧错误码（503 运行时不可用 / 400 未知工具），逐条放行 `/api/v1/mcp`。
+// 本文件验的就是 MCP 侧错误码（503 运行时不可用 / 400 未知工具），逐条放行 `/api/v1/mcp`。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/api/v1/mcp`] });
 
 /**
- * PLAN-0557/BL-109 browser evidence: the workspace file panel must distinguish
+ * Browser evidence: the workspace file panel must distinguish
  * "dependency unavailable" from "unknown tool" in the visible error copy.
  *
  * This is a mock E2E for the UI mapping; CP-side classification is covered by

@@ -1,5 +1,5 @@
 /**
- * PLAN-0659 T1.4：**委派 DAG 面板**的真浏览器证据（mock 车道，无后端）。
+ * **委派 DAG 面板**的真浏览器证据（mock 车道，无后端）。
  *
  * 覆盖 V4 判据的运行态：
  *  - 右栏 dock 有「委派」tab，工具栏按钮能打开它；
@@ -19,7 +19,7 @@ import { closeMonitorDockTab, openMockSession } from "./helpers/plan0659";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { collapseDock, dockToggle, openDockPanel } from "../helpers/dock";
 
-// BL-318：本文件自建的 `sessions/{id}/delegation-usage` 桩是 **fail-closed** 的（只回答根会话，
+// 本文件自建的 `sessions/{id}/delegation-usage` 桩是 **fail-closed** 的（只回答根会话，
 // 子会话故意 404 —— 子会话没有独立预算投影），逐条放行这两个子会话的 404。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/delegation-usage`] });
 
@@ -142,7 +142,7 @@ test.describe("PLAN-0659 T1.4 — 委派 DAG", () => {
         await openMockSession(page, SESSION_ID);
         await closeMonitorDockTab(page);
 
-        // task-137：入口收敛为「行尾开合图标 → 右栏 + → 选类型」；先收起保证起点是折叠态。
+        // 入口收敛为「行尾开合图标 → 右栏 + → 选类型」；先收起保证起点是折叠态。
         await collapseDock(page);
         await expect(dockToggle(page)).toHaveAttribute("aria-pressed", "false");
         await openDockPanel(page, "delegation");

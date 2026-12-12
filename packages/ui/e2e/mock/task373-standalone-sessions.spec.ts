@@ -8,7 +8,7 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeou
  * task-373 / `D-1228` + `D-1236` 的硬判据：**一个无工作区的会话能在界面上被找到并打开**。
  *
  * <p>这里全部用真组件 + mock 数据（夹具 `workspacelessSessions` 走 `GET /sessions?scope=workspaceless`，
- * 与工作区作用域是两份数据）。判据覆盖：分组在最上（D-1754 ③，D-1221 ① 作废）、为 0 隐藏、行可点开独立会话页、新建入口两项菜单、
+ * 与工作区作用域是两份数据）。判据覆盖：分组在最上、为 0 隐藏、行可点开独立会话页、新建入口两项菜单、
  * 零工作区用户不落「还没有工作区」空态，以及代表性移动 viewport。</p>
  */
 const WS_ID = "11111111-1111-4111-8111-111111111111";
@@ -74,7 +74,7 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
     });
 
     /**
-     * task-585：审计里「ws-less 会话创建后 GET /api/v1/sessions/<id> 404」的**口径判据**。
+     * 审计里「ws-less 会话创建后 GET /api/v1/sessions/<id> 404」的**口径判据**。
      *
      * 404 的成因二选一：① 租户上下文残留（请求仍带 X-Workspace-Id，CP 的
      * `SessionReadAccess#resolve` 按 workspace 相等过滤 ⇒ workspace_id IS NULL 的会话必然 404，
@@ -217,7 +217,7 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         });
         await page.goto("/workbench");
 
-        // task-2225：没有工作区的账号落在工作台 picker；独立会话同时出现在
+        // 没有工作区的账号落在工作台 picker；独立会话同时出现在
         // `workspace-picker-standalone` 与左栏分组里，两条入口都可直接打开。
         // 工作区列表自身的空态（`workspace-picker-empty`）仍会出现，但它是 section 级
         // 引导，不是页面级死路 —— 独立会话块在它上方且可点击，这就是本用例的判据。

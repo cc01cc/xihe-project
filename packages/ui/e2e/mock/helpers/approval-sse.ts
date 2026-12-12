@@ -1,5 +1,5 @@
 /**
- * task-185 / F4：审批长连接 SSE 桩安装器 —— **从 approval.spec.ts 逐字平移**（唯一调用点改 import 此 helper）。
+ * 审批长连接 SSE 桩安装器 —— **从 approval.spec.ts 逐字平移**（唯一调用点改 import 此 helper）。
  *
  * 为什么提取：它是原 spec 的局部函数，任何想写审批用例的剧本（如 RSI 七步 S6）都得抄一份
  * ⇒ 第二套实现 = 违反 mock 车道「单一实现」纪律。提取后 approval.spec 与 RSI 剧本共用一份。

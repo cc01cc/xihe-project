@@ -10,7 +10,7 @@ test.describe("Session switch between chat and workspace", () => {
     const workspaceId = "11111111-1111-4111-8111-111111111111";
 
     test.beforeEach(async ({ page }) => {
-        // task-100：下面要断言「两个 workspace 的事件流都被请求过」（`page.on("request")`），
+        // 下面要断言「两个 workspace 的事件流都被请求过」（`page.on("request")`），
         // 而默认的 in-page 长连接桩不走网络层 ⇒ 显式退回网络层桩形态。
         await setupMockAuth(page, { workspaceEvents: "off" });
         // task-352（`D-1206`）后左栏是「工作区分组 + 会话项」：会话行只在分组里渲染，
@@ -73,7 +73,7 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);
-        // task-2225：工作区概览与具体会话页共用同一份左栏会话入口。
+        // 工作区概览与具体会话页共用同一份左栏会话入口。
         const recentEntry = page.getByTestId(`recent-sessions-item-${sessionId}`);
         await expect(page.getByTestId("sidebar-session-search")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -101,7 +101,7 @@ test.describe("Session switch between chat and workspace", () => {
             ],
         });
 
-        // task-2225：会话切换器在概览与会话页共用；从具体会话开始，再验证它能切到另一条会话。
+        // 会话切换器在概览与会话页共用；从具体会话开始，再验证它能切到另一条会话。
         await page.goto(`/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.getByTestId("sidebar-panel")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,

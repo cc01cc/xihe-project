@@ -125,7 +125,7 @@ function copyOf(key: string): string {
 }
 
 /**
- * 审批模式的 **API 读回**（task-134）：摘要行不再渲染「审批模式 …」（DSD-1507 ③），
+ * 审批模式的 **API 读回**：摘要行不再渲染「审批模式 …」（DSD-1507 ③），
  * 模式改由「横幅 + API 真值」钉住。直接问页面自己的 mock 路由，断言具体值而不是「非空」。
  */
 async function readModeFromApi(page: Page): Promise<string> {
@@ -181,10 +181,10 @@ test.describe("Chat approval flow", () => {
             ],
             workspaceId: WORKSPACE_ID,
         });
-        // task-75：本 spec 的工作区 id 是**合成 id**（`cccccccc-…`，见 `:21`），而
+        // 本 spec 的工作区 id 是**合成 id**（`cccccccc-…`，见 `:21`），而
         // `setupMockAuth` 已把 `GET /api/v1/workspaces/{id}` 接到单一来源
         // `helpers/workspace-fixture.ts#fulfillWorkspaceDetail`，那张表的语义是「只有
-        // `KNOWN_WORKSPACE_IDS` 里的 id 算存在，其余一律 404」（D-1178）—— 本 spec 的 id 不在表里
+        // `KNOWN_WORKSPACE_IDS` 里的 id 算存在，其余一律 404」—— 本 spec 的 id 不在表里
         // ⇒ 恒 404 ⇒ `stores/auth.ts:544-550` 的 catch 分支清掉页签上下文 ⇒ 工作区为 null
         // ⇒ `/workspace/<id>/session/<sid>` 渲染不出 `chat-input`，23 条用例连锁全红（每条还带
         // 2 条 `404 @ /api/v1/workspaces/cccccccc-…` 的 console error）。
@@ -315,7 +315,7 @@ test.describe("Chat approval flow", () => {
 
         const dialog = page.locator('[data-testid="modal-content"]');
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        // task-897：断言从**同一 i18n key** 求值（copyOf → copyForKey），不再钉死英文子串。
+        // 断言从**同一 i18n key** 求值（copyOf → copyForKey），不再钉死英文子串。
         // mock 面默认跑 zh-CN，而同型单测在 `ApprovalModal.spec.ts` 里显式 pin 到 en（见 README）。
         const retryWarning = dialog.locator('[data-testid="approval-retry-warning"]');
         await expect(retryWarning).toHaveAttribute("role", "alert");
@@ -384,7 +384,7 @@ test.describe("Chat approval flow", () => {
         expect(calls).toEqual([{ requestId: REQUEST_ID, body: { decision: "session" } }]);
     });
 
-    // PLAN-0707：BaseModal 内 reka Select 的 option 提交事件序列待查（点击被 focus trap 先关闭 popup；
+    // BaseModal 内 reka Select 的 option 提交事件序列待查（点击被 focus trap 先关闭 popup；
     // 键盘/force/DOM click 均未提交值）⇒ 暂 fixme，单独排查；不计入 0707 V2。
     test("saved approval requires an in-modal confirmation and sends the selected rule scope", async ({
         page,
@@ -654,7 +654,7 @@ test.describe("Chat approval flow", () => {
             (await pill.getAttribute("aria-label")) ?? (await pill.textContent()) ?? "";
         expect(pillName.trim().length).toBeGreaterThan(0);
 
-        // BL-328：判据用 `document.activeElement`，不是"卡可见"。
+        // 判据用 `document.activeElement`，不是"卡可见"。
         // ① Escape 关闭后焦点必须**回到触发控件**（重开 pill），不能掉到 <body>。
         await expect
             .poll(

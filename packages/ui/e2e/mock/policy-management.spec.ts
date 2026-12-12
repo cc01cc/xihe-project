@@ -186,7 +186,7 @@ function installPolicyApi(page: Page) {
             state.faces.push(created);
             return json(200, created);
         }
-        // BL-318：审批卡挂载会读 `GET /policy/mode?sessionId=…`（真实响应
+        // 审批卡挂载会读 `GET /policy/mode?sessionId=…`（真实响应
         // `{sessionId, mode:"manual", sessionRules:0}`）。本夹具此前只桩 domains/rules/faces，
         // 落到下面的 fail-closed 404 默认分支 ⇒ 门禁接上后变成噪声红。
         if (url.pathname.endsWith("/policy/mode") && method === "GET") {
@@ -305,7 +305,7 @@ function unclassifiedApprovalEvent() {
 }
 
 /**
- * task-161：走 `pushMockApproval` 而不是裸 page.evaluate —— 它同时登记待决摘要，
+ * 走 `pushMockApproval` 而不是裸 page.evaluate —— 它同时登记待决摘要，
  * 否则 `GET /approvals/pending` 回空、客户端撤卡（`src/stores/agent.ts:306-323`）。
  */
 async function pushApproval(page: Page, payload: Record<string, unknown>) {
@@ -341,17 +341,17 @@ test.describe("Policy management (desktop)", () => {
 
     // The policy-rule editor is retired from the product: `router/index.ts` redirects
     // `/settings/policy` to the default instance domain, no route imports the editor page, and no nav
-    // links `/settings/policy`. task-74 B4 also recycled the dead editor page and the two unused
-    // legacy shell/nav components, so those files no longer exist at all. The four cases below
+    // links `/settings/policy`. The dead editor page and the two unused
+    // shell/nav components, so those files no longer exist at all. The four cases below
     // keep their original intent — where a user who asks for policy management ends up, and who may
     // see the admin-only layer — but assert the current behaviour instead of the removed editor.
-    // PLAN-0752 M1 之后 /settings/policy 的落点从「整页配置」变成「实例层第一个域页」，
+    // /settings/policy 的落点不是「整页配置」，而是「实例层第一个域页」，
     // 且普通账号在实例层域页看到的是 403 视图（入口分层，不是把用户踢回用户层）。
     test("the retired /settings/policy route redirects to the default instance domain and issues no policy reads", async ({
         page,
     }) => {
         const state = installPolicyApi(page);
-        // task-76（2026-11-15 实测）：本用例自称「普通账号在实例层域页看到 403」，但它的夹具身份是
+        // 本用例自称「普通账号在实例层域页看到 403」，但它的夹具身份是
         // **实例管理员**（`setupMockAuth` 默认 `/auth/me` = `isInstanceAdmin:true` + `workspaceAdminOf:[本区]`）。
         // 它此前一直是绿的，原因是夹具原子词表里**没有** `READ_INSTANCE_CONTENT`；该原子补进词表后
         // `SettingsDomainView`（`src/views/settings/SettingsDomainView.vue:86-92`）按 CP 语义放行 ⇒ 本用例显形为红。
@@ -394,7 +394,7 @@ test.describe("Policy management (desktop)", () => {
         page,
     }) => {
         installPolicyApi(page);
-        // task-163：本用例的语义是「没有管理员能力」，而夹具默认 capabilities 是 { isInstanceAdmin: true }、
+        // 本用例的语义是「没有管理员能力」，而夹具默认 capabilities 是 { isInstanceAdmin: true }、
         // 原子面又是全量 ⇒ 不显式清空的话它测的其实是管理员（实测组数 2 vs 期望 1）。
         await setupMockAuth(page, { capabilities: {}, permissionAtoms: [] });
         await page.goto("/settings/policy");
@@ -417,10 +417,10 @@ test.describe("Policy management (desktop)", () => {
     test("an instance admin landing on the retired URL keeps the admin-only config surfaces", async ({
         page,
     }) => {
-        // task-220 ④：能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
-        // 旧写法种 `localStorage["xihe-user"].capabilities` 已非权威来源（PLAN-0610 W3-2b #22）——
+        // 能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
+        // `localStorage["xihe-user"].capabilities` 不是权威来源 ——
         // 它在「夹具默认能力恰好是 admin」时**看起来有效**，一旦默认变窄就会红，而那条红会被误记成
-        // 产品回归（`D-1599` 的同类形态：按错误归因写的断言/门）。
+        // 产品回归（同类形态：按错误归因写的断言/门）。
         await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         installPolicyApi(page);
         await page.goto("/settings/policy");
@@ -431,26 +431,26 @@ test.describe("Policy management (desktop)", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("settings-nav-group-primary")).toHaveCount(2);
-        // 「管理员才有的实例级导出入口」现在在数据页（T4.4 把配置导入导出并入数据面）。
+        // 「管理员才有的实例级导出入口」现在在数据页（配置导入导出并入数据面）。
         await page.goto("/settings/data", { waitUntil: "load" });
         await expect(page.locator('button:has-text("导出设置")')).toBeVisible();
     });
 
-    // PLAN-0752 T3.3：工具分类并入**实例层** approval-policy 域的「工具分类」页签，
+    // 工具分类并入**实例层** approval-policy 域的「工具分类」页签，
     // 而实例层域页要 cap:instance:admin（M1 入口分层）⇒ 夹具必须给实例管理员能力。
     // 被验语义没变：分类请求仍是 scope=workspace（见下方 payload 断言）。
     test("lists tool faces, highlights unclassified tools, and classifies workspace-scope tools", async ({
         page,
     }) => {
-        // task-220 ④：能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
-        // 旧写法种 `localStorage["xihe-user"].capabilities` 已非权威来源（PLAN-0610 W3-2b #22）——
+        // 能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
+        // `localStorage["xihe-user"].capabilities` 不是权威来源 ——
         // 它在「夹具默认能力恰好是 admin」时**看起来有效**，一旦默认变窄就会红，而那条红会被误记成
-        // 产品回归（`D-1599` 的同类形态：按错误归因写的断言/门）。
+        // 产品回归（同类形态：按错误归因写的断言/门）。
         await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         const state = installPolicyApi(page);
         await page.goto("/settings/tool-faces");
 
-        // task-1686：旧书签 `/settings/tool-faces` 与 approval-policy 的 `?tab=tool-faces`
+        // 旧书签 `/settings/tool-faces` 与 approval-policy 的 `?tab=tool-faces`
         // 都 302 到资源区「工具 > 工具分类与审批形状」；同一条工具表不再保留双活页签。
         await expect(page).toHaveURL(/\/resources\/tool-faces$/);
         await expect(page.getByTestId("resources-breadcrumb")).toContainText("工具分类与审批形状");
@@ -501,26 +501,26 @@ test.describe("Policy management (desktop)", () => {
         ).toHaveCount(0);
     });
 
-    // (a) 删 —— G9 / task-153「工作区 OWNER 从工作区 approval-policy 域页打开工具分类」：
-    // task-253 删掉工作区域段页（路由 + 域页 + 域内页签），该入口与断言的 testid
+    // (a) 删 —— G9 / 「工作区 OWNER 从工作区 approval-policy 域页打开工具分类」：
+    // 工作区域段页（路由 + 域页 + 域内页签）已删除，该入口与断言的 testid
     // （ws-settings-domain-tabs / settings-domain-tab-tool-faces）都不存在了；
     // 且 Lead 已裁定认下这次削减（工作区块配置层退役后该入口无独立存在理由，
     // 登记进 BL；ToolFacesView 组件与 spec 保留、仅在实例层可达）。
     // 分类能力本身仍由上方「lists tool faces …」用例覆盖（instance 页签 + scope=workspace 载荷）。
 
-    // PLAN-0707：同一 BaseModal 内 reka Select 阻塞；待事件序列排查（见 evidence/reka-dialog-select.md）。
+    // 同一 BaseModal 内 reka Select 阻塞；待事件序列排查（见 evidence/reka-dialog-select.md）。
     test("approval classify-and-allow classifies first and hands back a once decision", async ({
         page,
     }) => {
-        // 夹具缺能力：`canClassifyTools = isAdmin || canManageWorkspace`（PLAN-0328 #56 /
-        // task-414 起改走能力原子），而 `setupMockAuth` 的默认夹具**零能力**且本用例没有
+        // 夹具缺能力：`canClassifyTools = isAdmin || canManageWorkspace`（
+        // 现走能力原子），而 `setupMockAuth` 的默认夹具**零能力**且本用例没有
         // `page.route("**/api/v1/me/permissions")` ⇒ 分类入口 `approval-classify-entry` 根本不渲染。
         // 这是**夹具缺口**不是产品缺陷（modal 里 `允许一次`/`拒绝` 在，状态条也写着「仅 OWNER/ADMIN 可分类」）。
         // 同文件其它用例（工具分类页、移动端）都用同一手法给实例管理员能力 ⇒ 这里保持一致。
-        // task-220 ④：能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
-        // 旧写法种 `localStorage["xihe-user"].capabilities` 已非权威来源（PLAN-0610 W3-2b #22）——
+        // 能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
+        // `localStorage["xihe-user"].capabilities` 不是权威来源 ——
         // 它在「夹具默认能力恰好是 admin」时**看起来有效**，一旦默认变窄就会红，而那条红会被误记成
-        // 产品回归（`D-1599` 的同类形态：按错误归因写的断言/门）。
+        // 产品回归（同类形态：按错误归因写的断言/门）。
         await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         const state = installPolicyApi(page);
         await installApprovalSSE(page);
@@ -576,10 +576,10 @@ test.describe("Policy management (mobile)", () => {
         page,
     }) => {
         // 工具分类页签在实例层（需 cap:instance:admin）——与桌面用例同一条夹具口径。
-        // task-220 ④：能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
-        // 旧写法种 `localStorage["xihe-user"].capabilities` 已非权威来源（PLAN-0610 W3-2b #22）——
+        // 能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
+        // `localStorage["xihe-user"].capabilities` 不是权威来源 ——
         // 它在「夹具默认能力恰好是 admin」时**看起来有效**，一旦默认变窄就会红，而那条红会被误记成
-        // 产品回归（`D-1599` 的同类形态：按错误归因写的断言/门）。
+        // 产品回归（同类形态：按错误归因写的断言/门）。
         await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         installPolicyApi(page);
         await page.goto("/settings/policy");
@@ -604,10 +604,10 @@ test.describe("Policy management (mobile)", () => {
 
     test("classify-and-allow works in the mobile approval sheet", async ({ page }) => {
         // 夹具缺能力（同桌面用例）：默认零能力 ⇒ `canClassifyTools` 为 false ⇒ 分类入口不渲染。
-        // task-220 ④：能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
-        // 旧写法种 `localStorage["xihe-user"].capabilities` 已非权威来源（PLAN-0610 W3-2b #22）——
+        // 能力必须来自**权威源**（`/me/permissions` 投影，走 `capabilitiesPreset`）。
+        // `localStorage["xihe-user"].capabilities` 不是权威来源 ——
         // 它在「夹具默认能力恰好是 admin」时**看起来有效**，一旦默认变窄就会红，而那条红会被误记成
-        // 产品回归（`D-1599` 的同类形态：按错误归因写的断言/门）。
+        // 产品回归（同类形态：按错误归因写的断言/门）。
         await setupMockAuth(page, { capabilitiesPreset: "instanceAdmin" });
         const state = installPolicyApi(page);
         await installApprovalSSE(page);
@@ -642,7 +642,7 @@ test.describe("Policy management (mobile)", () => {
 });
 
 /**
- * task-220 ④ 自检：本 spec **不许**再用非权威种子种能力位。
+ * 自检：本 spec **不许**再用非权威种子种能力位。
  *
  * <p>为什么用「读自己的源码」这种写法：这条规则的作用域就是这个文件（别的 spec 的同类种子归各自卡），
  * 而全局 lint 规则做不到「只许走 capabilitiesPreset」。源码断言可在**没有浏览器**的情况下跑，

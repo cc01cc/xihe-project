@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { expect, test } from "./helpers/mock-test";
 
 /**
- * task-431：智能体详情模型意图的 dirty-check。
+ * 智能体详情模型意图的 dirty-check。
  *
  * <p>原卡的“允许模型白名单”已退役。当前抽屉只保留 provider + model 意图；
  * 本节保留原卡真正的防白写判据：预填即基线，原样保存不能发 PATCH；改了模型才发，

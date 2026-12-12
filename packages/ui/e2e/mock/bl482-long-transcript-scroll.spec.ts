@@ -223,7 +223,6 @@ test.describe("PLAN-0753 M4：千条级长会话窗口化滚动留证", () => {
         await shot("top");
 
         // —— 中段：分步下滚，采样两侧占位与窗口几何（读数进证据 JSON，不作为断言） ——
-        //
         // 说明：这一段只做**测量**不做断言。原因是"下占位 > 0"是窗口与 provider 跟随状态机
         // 的瞬时关系（库里总高含未渲染行 ⇒ 测量到中间态下占位会接近 0），把它写成硬断言
         // 会让用例把**测试采样相位**当成产品缺陷（实测 4 连跑 1 次抖动）。真实契约（窗口有界 /
@@ -264,8 +263,8 @@ test.describe("PLAN-0753 M4：千条级长会话窗口化滚动留证", () => {
                 { timeout: EXPECT_TIMEOUT_MS },
             )
             .toBeLessThanOrEqual(8);
-        // task-118：窗口 bottomPadding = totalHeight − prefix[end]，重算在下一帧才发生；
-        // 先 poll 等到归零再读数断言 —— 否则「产品未重算」与「测试先采样一步」不可分（D-861）。
+        // 窗口 bottomPadding = totalHeight − prefix[end]，重算在下一帧才发生；
+        // 先 poll 等到归零再读数断言 —— 否则「产品未重算」与「测试先采样一步」不可分。
         await expect
             .poll(async () => (await readSample(page)).bottomSpacer, { timeout: EXPECT_TIMEOUT_MS })
             .toBeLessThan(2);

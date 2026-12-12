@@ -4,14 +4,14 @@ import { workspaceSessionPath } from "../../src/lib/routes";
 import { MOCK_SESSION_WORKSPACE_ID, mockSessions } from "../../src/preview/mock/data/sessions";
 
 /**
- * task-249（2026-11-15，D-1625）：**默认 mock 车道不跑本 spec**，因为它是 preview 链路 spec。
+ * **默认 mock 车道不跑本 spec**，因为它是 preview 链路 spec。
  * 实测三态（同一 spec、同一棵树、唯一变量是条件）：
  *   ① 默认车道 ⇒ 11 failed（失败页快照 = 登录页 / 按钮 disabled）
  *   ② preview 链路 + vite deps 冷缓存 ⇒ 1 passed / 10 failed（net::ERR_CONNECTION_REFUSED，门自报 env(stale-deps)×7）
  *   ③ preview 链路 + deps 已预热 ⇒ 11 passed（19.8 s）
  * ⇒ 结论：红来自**跑法条件**，不是夹具缺失（一条桩都不用补）。
  *
- * skip 的原因串必须能复现（D-1625②）：写明 env 名与取值，不写「需要预览环境」这种话。
+ * skip 的原因串必须能复现：写明 env 名与取值，不写「需要预览环境」这种话。
  * 车道命令（复制即可跑；首跑若撞 stale-deps 再跑一次即可，第二次是预热后的稳态）：
  *   $env:XIHE_E2E_PROFILE="mock"; $env:XIHE_E2E_BROWSER_CHANNEL="chrome-beta";
  *   $env:XIHE_UI_PORT="28640"; $env:XIHE_E2E_EXPECT_CHAIN="preview"
@@ -36,7 +36,7 @@ test.skip(
  * `XIHE_E2E_PROFILE=mock XIHE_UI_PORT=12736 XIHE_E2E_BROWSER_CHANNEL=chrome-beta XIHE_E2E_EXPECT_CHAIN=preview`
  * `pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock/task25-preview-sessions.spec.ts --workers=1`</p>
  */
-/** task-35：直接取夹具常量，别再手抄一份 —— 抄的那份会和夹具静默漂移。 */
+/**直接取夹具常量，别再手抄一份 —— 抄的那份会和夹具静默漂移。 */
 const WS_ID = MOCK_SESSION_WORKSPACE_ID;
 const SESSION_TITLE = "流水线失败日志排查";
 const WORKSPACELESS_TITLE = "独立会话：契约核对";

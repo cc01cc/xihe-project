@@ -3,7 +3,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1450 / task-1471：智能体主体统一为组织成员。
+ * 智能体主体统一为组织成员。
  *
  * <p>`/settings/instance/agent-principals` 及其独立面板已删除；实例主体的创建、模型、
  * 技能与详情都在组织成员页 `/members`。本 spec 保留旧用例的防回流意图：独立主体面板

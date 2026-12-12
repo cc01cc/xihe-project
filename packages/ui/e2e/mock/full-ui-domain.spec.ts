@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * PLAN-269 全域验收（原 full-ui-acceptance.spec.ts）按域拆分后的 canonical 文件。
+ * 全域验收按域拆分后的 canonical 文件。
  *
  * 原文件 14 条混合路由矩阵、设置/Provider、Workspace、移动端；这里按域分组保留
  * 断言本体，避免「拆到既有 spec」时把唯一组合断言散落丢失。
@@ -25,7 +25,7 @@ import {
 import { dockTab, openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
 
-// BL-318：`invalid login keeps the form and renders a user-safe error` 故意桩 401 登录（验错误文案），
+// `invalid login keeps the form and renders a user-safe error` 故意桩 401 登录（验错误文案），
 // 逐条放行登录端点与该行 logger 输出；其它通道不放行。
 test.use({
     mockAllow: [
@@ -161,8 +161,8 @@ async function mockSettingsApis(page: Page) {
 
 test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
     test("protected route matrix reaches each current page", async ({ page }) => {
-        // 设置区在 PLAN-0752 M1 换成层进 URL，但这两个旧地址的**处置不一样**：
-        // `/settings/config` **仍 redirect** 到实例层第一个域页（`plan-0560-settings.spec.ts:99-101` 钉住），
+        // 这两个旧地址的**处置不一样**：
+        // `/settings/config` **仍 redirect** 到实例层第一个域页（同目录 spec 钉住），
         // `/settings/knowledge` 则在决策 10 下**直接删除、不留 redirect** ⇒ 渲染 404（`resources-ia.spec.ts:384`）。
         // 矩阵按「当前真实可达的页面」列（矩阵本身就是可达性断言），实例层域页需要 cap:instance:admin。
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
@@ -180,8 +180,8 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             },
             {
                 // 知识库是 **G3 后端缺口**：`/resources/knowledge` 是缺口页（不是 404、也不是可管理面）。
-                // task-209（D-1019）把工作区设置的「知识库」tab 撤了 ⇒ 本行原先指向
-                // `/workspace/.../settings?tab=knowledge` 的落点已不存在，改指资源区缺口页。
+                // 工作区设置没有「知识库」tab ⇒ 本行原先指向
+                // `/workspace/.../settings?tab=knowledge` 的落点不存在，改指资源区缺口页。
                 path: "/resources/knowledge?layer=WORKSPACE",
                 marker: page.getByTestId("resources-knowledge-gap"),
             },
@@ -216,7 +216,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await mockSettingsApis(page);
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
-        // D-1229：栏头不再是工作区名按钮 ⇒ 导航走 rail 的「工作台」模块（激活态也钉在它上面）。
+        // 栏头不是工作区名按钮 ⇒ 导航走 rail 的「工作台」模块（激活态也钉在它上面）。
         // 全局「工作台」的现行语义是回到 picker；选中工作区后才进入该工作区根页（概览）。
         await page.getByTestId("global-rail-module-workbench").click();
         await expect(page).toHaveURL(/\/workbench$/);
@@ -234,13 +234,13 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await expect(page.getByTestId("workspace-secondary-nav").getByRole("tab")).toHaveCount(8);
 
         // 选择器用 testid 而不是 `getByRole(name)`。
-        // **这段注释在 task-30 后已过期并改写**（改前：折叠态下模块标签的 `<span>` 被
+        // 折叠态下模块标签的 `<span>` 被
         // `group-data-[collapsible=icon]:hidden` 隐藏 ⇒ 按钮没有可读的 a11y 名，
         // `getByRole("button", { name: "设置" })` 实测命中 0）。
-        // 现状：五个 icon-only 按钮都有了 `aria-label`（`d9c2edaa8`），按名字在**两态都命中 1**。
+        // 现状：五个 icon-only 按钮都有 `aria-label`，按名字在**两态都命中 1**。
         // 仍用 testid 的理由换成了**稳定性**：testid 与"哪个模块"一一对应，不随文案语言（zh/en）
         // 与 i18n 改词而漂移 ⇒ 比按名字更强；按名字的断言留在单测里
-        // （`src/components/__tests__/GlobalRail.spec.ts` 的 task-30 用例）。
+        // （`src/components/__tests__/GlobalRail.spec.ts` 的同名用例）。
         await page.getByTestId("global-rail-module-settings").click();
         await expect(page).toHaveURL(/\/settings\/instance\/model-config$/);
         await expect(page.getByTestId("settings-domain-view")).toBeVisible();
@@ -309,7 +309,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
         await expect(result).toBeVisible();
         await result.scrollIntoViewIfNeeded();
         await expect(result).toBeInViewport();
-        // task-2094 / 260f350bb：搜索入口已有独立的 `message-search-toolbar`（`h-9`），
+        // 搜索入口是独立的 `message-search-toolbar`（`h-9`），
         // scroller 不再用 `pt-12` 给浮层让位 ⇒ 当前口径是 padding-top 0。判据保留
         // 「搜索条在、结果在视口内」，只把过期的 48px 锚点改成真实结构。
         await expect(page.getByTestId("message-search-toolbar")).toBeVisible();
@@ -322,8 +322,8 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
             .screenshot({ path: testInfo.outputPath("plan-269-message-search-result.png") });
         await page.screenshot({ path: testInfo.outputPath("plan-269-message-search-full.png") });
         await expect(page.getByText("hide this message")).not.toBeVisible();
-        // The chat header now carries the policy-mode controls (uncommitted T1.13 UI), so
-        // `plan-269-message-search.png` (old message-list height) is stale: refresh it in
+        // The chat header carries the policy-mode controls, so
+        // the `message-search` baseline (old message-list height) is stale: refresh it in
         // the baseline follow-up (snapshots are not updated here). The functional
         // assertions above and the outputPath evidence screenshots carry the coverage.
         await page.screenshot({ path: testInfo.outputPath("plan-269-message-search-after.png") });
@@ -331,7 +331,7 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
 });
 
 test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
-    // task-174：原用例是「建连接→截图→验证→删除→取消→删除→确认」，截图夹在中间 ⇒ 非 linux 的
+    // 截图夹在中间时非 linux 的 skip 会截断后续步骤：
     // skip 会截断后段（验证/删除/取消三条断言全丢）。建连接这一段抽成**共用前置**，视觉用例与
     // 行为用例各跑一次；**不把两张合并**，合起来又会夹一次截图。
     async function setupProviderHubWithConnection(page: Page) {
@@ -379,7 +379,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
             }
             await route.fallback();
         });
-        // task-146（DSD-1512）：连接弹窗的密钥来源已改成「凭据引用」，打开即读候选凭据列表。
+        // 连接弹窗的密钥来源是「凭据引用」，打开即读候选凭据列表。
         // 本用例只走内联新建，给一条空集即可；不桩就会命中「未桩端点」404 并按失败门禁判红。
         // 用正则而不是 glob：`**/api/v1/credentials**` 会顺带吃掉 /credentials/{id}/references。
         await page.route(/\/api\/v1\/credentials(\?|$)/, (route) =>
@@ -412,7 +412,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 body: JSON.stringify({ connection, models: [{ name: "gpt-test" }] }),
             });
         });
-        // PLAN-0505: delete flows through the impact preview before DELETE.
+        // Delete flows through the impact preview before DELETE.
         await page.route("**/api/v1/provider-connections/*/delete-impact", async (route) => {
             await route.fulfill({
                 status: 200,
@@ -445,10 +445,10 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         const form = page.getByTestId("provider-connection-modal");
         await expect(form).toBeVisible();
         await form.getByTestId("provider-connection-form-label").fill("Test OpenAI");
-        // task-146：默认「绑定已有凭据」态没有 key 输入框 ⇒ 先切「内联新建」。
+        // 默认「绑定已有凭据」态没有 key 输入框 ⇒ 先切「内联新建」。
         await form.getByTestId("provider-credential-mode-inline").click();
         await form.getByTestId("provider-credential-api-key").fill("sk-test-key");
-        // task-1404：弹窗拆成「验证」（只读已保存凭据）与「保存」（保存成功后自动验证一次）。
+        // 弹窗拆成「验证」（只读已保存凭据）与「保存」（保存成功后自动验证一次）。
         // 本夹具走保存路径；自动验证由产品在保存成功后发起。
         await form.getByTestId("provider-connection-submit").click();
         await expect(form).toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
@@ -458,7 +458,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         await expect(connectionCard.getByText("Test OpenAI")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        // task-1404：保存后自动验证是异步的，夹具返回的初始状态仍是 UNVERIFIED。
+        // 保存后自动验证是异步的，夹具返回的初始状态仍是 UNVERIFIED。
         // 「已连接」由各用例按自己的路径（显式验证）断言，不在 setup 里抢跑。
         return { hub, connectionCard };
     }
@@ -467,10 +467,10 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         const { hub } = await setupProviderHubWithConnection(page);
         const detail = page.getByTestId("provider-connection-detail");
 
-        // task-1404 后「验证 / 管理」收进连接详情面板；卡片只负责选中连接。
+        // 「验证 / 管理」在连接详情面板；卡片只负责选中连接。
         await detail.getByTestId("provider-connection-detail-verify").click();
         await expect(hub.getByText("刚刚验证")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        // PLAN-0505: the delete button opens the impact confirm dialog instead
+        // The delete button opens the impact confirm dialog instead
         // of the old window.confirm; cancel first (zero mutations), then confirm.
         await page.getByTestId("provider-connection-detail-actions").click();
         await page.getByTestId("provider-connection-detail-delete").click();
@@ -488,7 +488,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
     test("renders the connected provider card (visual baseline)", async ({ page }) => {
         // 读就绪断言留在截图之前：它在 Windows 上照样执行，只有截图本身被 skip。
         const { connectionCard } = await setupProviderHubWithConnection(page);
-        // task-1404 的保存后自动验证在 mock 夹具里不保证已完成（state 仍 UNVERIFIED）⇒
+        // 保存后自动验证在 mock 夹具里不保证已完成（state 仍 UNVERIFIED）⇒
         // 本用例的目标是「已连接卡片」的视觉基线，显式点一次验证把状态推到 READY。
         await page.getByTestId("provider-connection-detail-verify").click();
         await expect(connectionCard.getByText("已连接")).toBeVisible({
@@ -499,10 +499,10 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
     });
 
     test("MCP JSON validation and Data import preview are recoverable", async ({ page }) => {
-        // PLAN-0752 M4：`/settings/data` 是「有 atom」页 —— 零能力夹具只会看到 403 卡片，
+        // `/settings/data` 是「有 atom」页 —— 零能力夹具只会看到 403 卡片，
         // 导入预览无从进入；本用例验的是导入预览可恢复，所以显式授予实例管理员能力。
-        // task-223（2026-11-15）：工作区写原子已并进夹具原子词表 ⇒ 本用例回到
-        // **单一词表**，不再局部补 `permissionAtoms`（task-141 时期的那段局部补丁已删）。
+        // 工作区写原子已并进夹具原子词表 ⇒ 本用例回到
+        // **单一词表**，不再局部补 `permissionAtoms`。
         // 判据：删掉局部补丁后本用例仍绿 = 夹具确实在给这条原子（可红构造见卡面判据 4）。
         // instanceAdmin 预设经夹具展开后会同时带 workspaceAdminOf（MCP 写面要它），
         // 且只授实例管理员需要的三件套，避免手写半套 capabilities 造成投影缺口。
@@ -510,7 +510,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
         await mockSettingsApis(page);
 
-        // task-141（2026-11-15）：`WorkspaceMcpPanel` 挂载即读两条**工作区 MCP 面**端点
+        // `WorkspaceMcpPanel` 挂载即读两条**工作区 MCP 面**端点
         // （`composables/api.ts:4534` `/workspaces/{id}/stdio-servers`、`:4548` `/workspaces/{id}/mcp/servers`），
         // 而 `mockSettingsApis` 只覆盖设置区 ⇒ 旧路径下这两条 404 从不发生（面板没挂），改向到设置页后它们成为
         // 本用例的**新前置**。给合法信封（形状照 `src/preview/mock/data/resourceReadFaces.ts:118-160`：
@@ -530,7 +530,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 body: JSON.stringify({ servers: [], count: 0 }),
             }),
         );
-        // task-1505：工作区 MCP 面板已改为「实例注册表开关清单」，挂载即读
+        // 工作区 MCP 面板是「实例注册表开关清单」，挂载即读
         // mcp-effective（成员可见列表）与 mcp-settings（关闭清单）。
         await page.route("**/api/v1/workspaces/*/mcp-effective", (route) =>
             route.fulfill({
@@ -569,8 +569,8 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
             });
         });
 
-        // PLAN-0560 → task-209 → D-1432 / task-41：MCP 工作区层回到设置页 `mcp` tab。
-        // task-1505 起面板不再编辑 JSON，而是维护实例注册表的关闭清单；可恢复性判据随之
+        // MCP 工作区层在设置页 `mcp` tab。
+        // 面板不编辑 JSON，而是维护实例注册表的关闭清单；可恢复性判据随之
         // 迁移为「写失败只回滚当前行并给行内提示，用户可在同一位置重试成功」。
         // 断言意图不变：非法/失败的配置写入必须就地报错且不污染已保存状态。
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=mcp");
@@ -629,12 +629,12 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
-        // W4 (PLAN-0328 T3.7) chat-first layout: the file tree stays expanded, but the
-        // editor now lives in the right dock's code panel; task-137 后入口 = 行尾开合图标 →
+        // Chat-first layout: the file tree stays expanded, but the
+        // editor lives in the right dock's code panel; entry = 行尾开合图标 →
         // 右栏「+」→ 选「代码」（旧工具栏六图标已下线）。
-        // D-1777/D-1778 把树搬进右栏 `files` 页签后，树与编辑器**不再并存**（页签切换 =
+        // 树在右栏 `files` 页签，树与编辑器**不并存**（页签切换 =
         // 面板体挂载/卸载，非 sticky）。所以顺序必须是：先选 files 页签 → 点文件 →
-        // workbench 的 `activeFilePath` watcher 自动打开并激活 `code` 页签（PLAN-0365 root cause B）。
+        // workbench 的 `activeFilePath` watcher 自动打开并激活 `code` 页签。
         await openDockPanel(page, "files");
         await expect(page.getByTestId("workspace-file-tree")).toBeVisible();
 
@@ -659,12 +659,12 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         await page.getByRole("button", { name: "保存", exact: true }).click();
         await expect(page.getByRole("button", { name: "已保存", exact: true })).toBeVisible();
         expect(writes).toBe(1);
-        // Baseline `plan-269-workspace-editor-saved.png` still captures the pre-W4
+        // The `workspace-editor-saved` baseline still captures the old
         // editor-first layout: refresh it in the baseline follow-up (snapshots are not
         // updated in this change). The functional assertions above carry the coverage.
     });
 
-    // task-174：原用例「开 files sheet→截图→关→开 chat sheet→溢出测量」，截图夹在中间 ⇒
+    // 截图夹在中间时非 linux 的 skip 会截断后续步骤：
     // 非 linux 的 skip 会让 chat sheet 可见性与溢出测量两条断言一起消失。前置抽成 helper，
     // 行为用例保留全部断言（不含截图），视觉用例只截图。
     async function openMobileFilesSheet(page: Page) {
@@ -704,8 +704,8 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         });
         expect(overflow).toBeLessThanOrEqual(2);
         await expect(page.getByTestId("chat-input")).toBeVisible();
-        // `plan-269-mobile-chat-sheet.png` is stale: the chat sheet now carries the
-        // policy-mode controls (uncommitted T1.13 UI). Refresh it in the baseline
+        // the `mobile-chat-sheet` baseline is stale: the chat sheet carries the
+        // policy-mode controls. Refresh it in the baseline
         // follow-up (snapshots are not updated here); the sheet/overflow assertions
         // above carry the coverage.
     });
@@ -740,7 +740,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             const name = body.params?.name;
             let result: { content: Array<{ type: string; text: string }> };
             if (name === "read_file_range") {
-                // PLAN-0699 M2：PDF 走 binary-safe 预览；预览循环按 offset 递增，
+                // PDF 走 binary-safe 预览；预览循环按 offset 递增，
                 // 首段返回 base64、后续返回空串让其收敛（文本预览路径，不置 is_binary）。
                 const offset = body.params?.arguments?.offset ?? 1;
                 result = {
@@ -770,7 +770,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
-        // W4 (PLAN-0328 T3.7): the PDF preview renders inside the code panel.
+        // The PDF preview renders inside the code panel.
         // 树在 `files` 页签里；先选它再点文件，点完 workbench 自动激活 `code` 页签。
         await openDockPanel(page, "files");
         await page.getByRole("button", { name: "sample.pdf", exact: true }).click();
@@ -783,7 +783,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
                 `${cause instanceof Error ? cause.message : String(cause)}; pageErrors=${JSON.stringify(pageErrors)}; consoleErrors=${JSON.stringify(consoleErrors)}`,
             );
         }
-        // Baseline `plan-269-workspace-pdf.png` still captures the pre-W4 layout:
+        // The `workspace-pdf` baseline still captures the old layout:
         // refresh it in the baseline follow-up (snapshots are not updated here).
     });
 
@@ -840,7 +840,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
-        // W4 (PLAN-0328 T3.7): every FileEditor branch renders inside the code panel.
+        // Every FileEditor branch renders inside the code panel.
         // 每切一个文件都要先回到 `files` 页签：`code` 激活时树面板体是卸载的（非 sticky）。
         await openDockPanel(page, "files");
         await page.getByRole("button", { name: "main.ts", exact: true }).click();
@@ -870,7 +870,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         await openDockPanel(page, "files");
         await page.getByRole("button", { name: "unknown.bin", exact: true }).click();
         await expect(page.getByTestId("workspace-unknown-file")).toBeVisible();
-        // Baseline `plan-269-workspace-editor-branches.png` still captures the pre-W4
+        // The `workspace-editor-branches` baseline still captures the old
         // editor-first layout: refresh it in the baseline follow-up (snapshots are not
         // updated here). The branch assertions above carry the coverage.
     });

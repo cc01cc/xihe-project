@@ -1,7 +1,7 @@
 /**
- * task-497：工作台**右栏（dock）宽度有约束** + 主列拿回余量（mock lane，L0 单 spec）。
+ * 工作台**右栏（dock）宽度有约束** + 主列拿回余量（mock lane，L0 单 spec）。
  *
- * ── 迁移（2026-11-17 · task-65 收尾段 · D-1777 / D-1778）────────────────────────────────
+ * ── 迁移 ──────────────────────────────────────────────────────────────
  * 原文件断的是 **dockview 实例里的三栏几何**（`data-dockview-panel="tree"/"main"/"monitor"`）：
  * 树在 dockview 里是**独立 group**，所以「树宽 200–320」「dock 宽 320–480」是两条独立的量。
  * 用户 2026-11-17 裁定（`D-1777`）把树搬进右栏 `files` 面板 ⇒ **树宽 = 右栏 dock 宽**，
@@ -97,7 +97,7 @@ async function openWorkbench(page: Page, viewport = { width: 1920, height: 1080 
         state: "attached",
         timeout: EXPECT_TIMEOUT_MS,
     });
-    // 右栏按会话作用域渲染；files 是会话级面板（D-1777），不是工作区根的固定树。
+    // 右栏按会话作用域渲染；files 是会话级面板，不是工作区根的固定树。
     await openDockPanel(page, "files");
     await page.waitForSelector('[data-testid="workspace-aux-panel"]', {
         state: "visible",

@@ -128,7 +128,7 @@ async function fingerprint(page: Page, label: string): Promise<void> {
 }
 
 /**
- * task-89：触控目标测量（**唯一一份**，移动态与桌面态共用）。
+ * 触控目标测量（**唯一一份**，移动态与桌面态共用）。
  *
  * 为什么提到模块级：Lead 2026-11-16 裁定「不许第二套测量」。卡面那 4 条 spacing 是在
  * **390×844 侧栏收起态**量的；要在桌面展开态复核，若另写一份 collect，两套算式迟早分叉。
@@ -265,7 +265,7 @@ async function measureTargets(page: Page, min: number) {
  * mock 车道全桩、无外部进程，本 spec 全部用例整测 ≤6.9 s（含 8 页循环），settle 实际亚秒级；
  * 姊妹 spec task90-members-tablist-name.spec.ts:32 同一 settle 用 EXPECT_TIMEOUT_MS 常绿。
  * ⇒ 引用 SSOT 常量（默认 10 s，E2E_EXPECT_TIMEOUT_MS 可覆盖），与预算文档「值动态可配」一致。
- * 证据：one/internal/A03-xihe/evidence/2026-11-17-task83-timeout-triage/README.md。
+ * 证据：私有证据区的超时分诊 README。
  */
 async function settle(page: Page): Promise<void> {
     await page.waitForSelector("main", { state: "visible", timeout: EXPECT_TIMEOUT_MS });
@@ -403,8 +403,8 @@ async function stubWorkspace(page: Page): Promise<void> {
     // `WorkspaceMcpPanel` 挂载即读两条新端点（composables/api.ts getStdioServers /
     // getMcpServerStatus），旧 mcp-config 桩覆盖不到 ⇒ 两 404 被公共门禁判红
     // （vendor Tabs 方向键用例的业务断言本身全过；task-37 基线同红，见
-    // one/internal/A03-xihe/evidence/2026-11-17-task83-timeout-triage/README.md §5）。
-    // 标准空集形状照 full-ui-domain.spec.ts 的 MCP 可恢复性用例（task-141）：
+    // 私有证据区的超时分诊 README §5）。
+    // 标准空集形状照 full-ui-domain.spec.ts 的 MCP 可恢复性用例：
     // stdio = {generation, hash, servers}、status = {servers, count}；不放宽 console/404 门。
     await page.route(`**/api/v1/workspaces/${WS}/stdio-servers`, (route) =>
         route.fulfill({
@@ -559,7 +559,6 @@ test.describe("task-83 ② 移动端 390×844", () => {
         //   WCAG 2.2 SC 2.5.8 Target Size (Minimum) = **24×24 CSS px**（AA 合规线）
         //   Apple HIG / Material              = **44×44**（手感线，不是合规线）
         // 合成一句会把「20.8 < 24 的 AA 违例」说成「只是不到 44」⇒ 两种结论，前者不能拖。
-        //
         // <24 也**不必然**违例：SC 2.5.8 的 Spacing 例外 = 以目标中心为圆心、24px 直径的圆
         // 不与**任何其它目标的矩形**相交，且不与**另一个 undersized 目标的圆**相交。
         // ⇒ 必须实测圆心到邻居矩形的最近距离（>=12 才不相交）与圆心距（>=24 才不交叠），
@@ -876,7 +875,6 @@ test.describe("task-83 ④ 键盘可达", () => {
         //   contentId = rootContext.contentIds.has(value) ? makeContentId(baseId, value) : undefined
         // 只有注册了对应的 `<TabsContent>` 才会有 id ⇒ 才有 aria-controls。
         // 本页四个面板是各自按 activeTab 条件挂载的（没有 TabsContent 容器）⇒ 必然为 null。
-        //
         // 这不是缺陷，是**vendor 的行为边界**：aria-controls 需要 TabsContent 参与。
         // 所以本卡的判据改成「有 TabsContent 时必须有 id、无 TabsContent 时为 null 且不冒领」。
         // 顺带纠正 task-81 的过度声明 —— 那条写「vendor 自带 aria-controls」，在本页不成立。
@@ -1027,7 +1025,6 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
         expect(violate, "桌面展开态不得有 spacing 违例").toHaveLength(0);
         // 这几个目标必须在**被判定**的集合里（而不是被过滤掉的），
         // 否则上面那句「0 违例」可能只是「一个都没量」。
-        //
         // task-49（2026-11-21）：原清单首项是「导入工作区目录」，该断言在 HEAD 上恒红。
         // 根因是**测试面缺陷，不是产品缺陷**：44d2e7e14（task-365 B，D-1220 ②）把导入源从
         // 区头常驻图标降为 sidebar-new-workspace 下拉里的 DropdownMenuItem

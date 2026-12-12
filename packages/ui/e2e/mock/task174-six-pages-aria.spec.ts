@@ -17,7 +17,7 @@ import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "task174-six";
 /**
- * 证据目录落在 **`one` 仓** 的 `internal/A03-xihe/evidence/` 下（`internal/` 属 one 仓）。
+ * 证据目录在私有证据区（工作区仓的 `internal/` 下）。
  * 从 `packages/ui` 往上三层才是 `one`：`packages/ui` → `A03-xihe` → `one`。
  *
  * ⚠️ 这里曾经写成 `../..` ⇒ 产物落进 `A03-xihe/internal/...`（项目仓里的假 internal 目录，
@@ -35,14 +35,14 @@ if (REPO_EVIDENCE_DIR.includes(`A03-xihe${sep}internal`)) {
 
 /**
  * task-244（2026-11-15）：**常规测试跑不得写仓库**。
- * 此前本 spec 无条件把 6 张 PNG + readings.json 写进 `one` 仓的 `internal/A03-xihe/evidence/**`，
+ * 此前本 spec 无条件把 6 张 PNG + readings.json 写进仓库证据目录，
  * 后果是「跑一次测试 ⇒ 工作树变脏」：19:50 的窗口段甲 s1 步（以及 20:31 的 task-149 C 步全量跑）
  * 都把 6 个已跟踪文件重写了一遍，git status 里出现 6 个 M 却没有 owner（D-1608 家族：谁写的不清楚）。
  *
  * 现行口径：
  * · 默认 ⇒ 写 Playwright 的 `testInfo.outputDir`（lane 产物目录，已被 .gitignore 覆盖）；
  * · 显式证据生成 ⇒ `XH_EVIDENCE_WRITE=1`（可配 `XH_EVIDENCE_DIR` 指定落点）才写仓库证据目录。
- * 判据（卡面 ③）：默认跑前后 `git status --short internal/A03-xihe/evidence` 必须为空；
+ * 判据：默认跑前后 `git status --short internal/` 必须为空；
  * 显式跑仍产出 6 张；把落点改回仓库而不带开关时，默认跑就会污染 git status（反向可红）。
  */
 function resolveWriteDir(outputDir: string): string {
@@ -81,7 +81,7 @@ test.describe("task-174 判据②：六页面容器行与 aria-current", () => {
     test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, "workspaces/[^/]+/environment"] });
 
     test("六页面：每页 1 行/容器 + 分层 aria-current + 截图", async ({ page }, testInfo) => {
-        // 整测预算 = 每页预算 × 页数（task-236）。原先是一个写死的 180 秒字面量：一是硬编码，
+        // 整测预算 = 每页预算 × 页数。原先是一个写死的 180 秒字面量：一是硬编码，
         // 二是 `mise run lint:e2e` 的 timeout-budget 门只认 `e2e/timeouts.ts` 的共享常量（豁免硬上限 60 s，
         // 加 `timeout-exempt` 标记也过不去）⇒ 改成「6 页 × LONG_TIMEOUT_MS」，数值来源自解释，
         // 同时保持原有的 180 s 总量（6 × 30 s），单跑行为不变。

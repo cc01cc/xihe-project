@@ -3,7 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubSessionProjections } from "./helpers/session-projections";
 
-// PLAN-0560：工作区设置页 IA（B#6 不做兼容、VIEWER 只读、移动端入口）。
+// 工作区设置页 IA（B#6 不做兼容、VIEWER 只读、移动端入口）。
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 async function assertNoHorizontalOverflow(page: Page) {
@@ -31,7 +31,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         await page.route("**/api/v1/**", (route) =>
             route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
         );
-        // BL-318：上面的兜底把 `/sessions` 也答成 `{}`，会话列表解析报
+        // 上面的兜底把 `/sessions` 也答成 `{}`，会话列表解析报
         // `Invalid sessions response: missing sessions`（真产品错误日志）并让工作区加载失败。
         // 这条桩必须**注册在兜底之后**（后注册优先），给列表一个合法信封。
         await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
@@ -72,7 +72,7 @@ test.describe("PLAN-0560 workspace settings", () => {
                     body: JSON.stringify({ servers: [], count: 0 }),
                 }),
         );
-        // task-1505：工作区 MCP 面板挂载即读 `mcp-effective`（实例注册表的成员可见清单）。
+        // 工作区 MCP 面板挂载即读 `mcp-effective`（实例注册表的成员可见清单）。
         await page.route(
             "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
             (route) =>
@@ -214,7 +214,7 @@ test.describe("PLAN-0560 workspace settings", () => {
         // 工作区配置面的只读判定不再有产品对象（实例/用户两层的锁定语义由 config-settings 覆盖）。
 
         // MCP 区块（**工作区设置 · mcp tab**）：JSON textarea 禁用、保存按钮不渲染。
-        // task-1505：面板已从 JSON 编辑改为「实例注册表的开关清单」，只维护关闭清单，
+        // 面板已从 JSON 编辑改为「实例注册表的开关清单」，只维护关闭清单，
         // 不渲染保存按钮。VIEWER 仍看到读面（行与状态），但没有可操作开关。
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=mcp`, { waitUntil: "load" });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();

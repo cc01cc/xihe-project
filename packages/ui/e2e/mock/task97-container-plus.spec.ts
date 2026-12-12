@@ -1,28 +1,23 @@
 // task-97（D-1754 ②）：容器页签行「+」新建/重开 —— 三条判据的读数骨架。
-//
 // **本文件在实现落地前必然红**：每条用例的第一条断言就是「+ 存在」，而产品路径今天两行都没有 +
 // （组件 `WorkspaceContainerTabs.vue` 的 `#actions` 槽存在、但 main 行未传、right 行传的是
 //  overflow/pin/focus/close 四件）。红 = 实现还没落地，不是回归；写窗开启后按 testid 填充即转绿。
-//
 // 判据原文（D-1754 ②，用户：「参考浏览器设计，就在标签页最右侧，但是不会被溢出挤掉或者消失」）：
 //   a. 位置 = 页签行**最右端**（浏览器 tab strip 的 + 语义），不是页签流末尾
 //   b. 溢出时 + **固定、不随滚动移动**（不与滚动容器同一滚动轴）
 //   c. e2e 覆盖 1 / 多 / 溢出页签下 + **恒可见**，不得被 flex 挤压成 0 宽
-//
 // 两处口径已由 Lead 裁（2026-11-17）：
 //   ① a 的「最右端」= **紧贴页签右侧、窗口控件（pin/focus/close）之前** —— 落在 close 右边是
 //      落进窗口控制区，那是另一个语义区。right 行因此断言 `plus.right <= mode-toggle.x`。
 //   ② b 改成「**溢出时 + 的 rect 不被页签覆盖、宽 > 0**」用 elementFromPoint 判：
 //      今天两行都**没有滚动容器**（组件无 overflow-x；右栏溢出 = 固定上限 maxVisibleTabs:3 + 下拉），
 //      「scrollLeft 变化后 + 不动」这条**取不到数**，不是判据不成立而是没有轴可测。
-//
 // 第三处口径（Lead 2026-11-17 更正；D-1792 同族）：`D-1754 ④` 判据 3 =「右栏是正常列，不得是浮窗/overlay」
 // **成立，且正在落实**——task-94 S1 把 `deriveDockMode` 改成恒 pinned、删掉 pin/浮窗切换按钮，就是在执行它。
 // 先前「判据 3 已被推翻」的转述是错的（方向说反了），后果会是把人引去做相反方向的改动。
-// 纪律（D-1792）：**引用判据必须带「它在要求什么」**，不能只带编号加一句评价。
+// 纪律：**引用判据必须带「它在要求什么」**，不能只带编号加一句评价。
 // 与本文件的关系：判据 a 只要求「+ 在窗口控件之前」，**不依赖 pin 按钮是否存在** ⇒ 断言取「控件族
 // 存在者最小 x」，pin 退场当天不会假红（写死 `dock-mode-toggle` 会在退场当天变成找不到元素的假红）。
-//
 // 0 页签态已从 e2e 退役：工作区根页现在是会话索引，不再渲染旧容器行；
 // allowEmpty 由 WorkspaceContainerTabs.spec.ts 的组件级判据继续守护。
 import { expect, test, type Page } from "@playwright/test";
@@ -130,7 +125,7 @@ async function openDockPanels(page: Page, ids: readonly DockPanelId[]): Promise<
         // 键盘是同样合法的用户路径，且不受 hover 布局漂移影响（判据 b 的 + 命中测试仍在用例里单独跑）。
         await dockPlus(page).focus();
         await page.keyboard.press("Enter");
-        // task-1719: the right "+" now creates a blank tab and opens the DockPanelPicker;
+        // the right "+" now creates a blank tab and opens the DockPanelPicker;
         // the old dock-reopen-item-* menu is retired.
         const picker = page.getByTestId("dock-panel-picker");
         await expect(picker, "右栏「+」应打开空白页签的面板选择器").toBeVisible({
@@ -406,7 +401,7 @@ test.describe("task-97 容器页签行「+」（D-1754 ②）", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
 
-        // task-1738：主栏页签属于当前会话；多页签必须在本会话内用面板构造。
+        // 主栏页签属于当前会话；多页签必须在本会话内用面板构造。
         await openMainPanel(page, "code");
         await openMainPanel(page, "changes");
         await expect

@@ -1,5 +1,5 @@
 /**
- * task-185 / F1：文件树播种 + Runtime MCP 工具桩 —— **复用产品既有机制，不自造第二套树数据面**。
+ * 文件树播种 + Runtime MCP 工具桩 —— **复用产品既有机制，不自造第二套树数据面**。
  *
  * 播种钩子（产品侧既有）：`src/features/workspace/stores/workspace.ts:461-473` 的 `loadTree`
  * 读 `localStorage["xihe-mock-filetree"]`（mock profile only 的 E2E seeding hook，注释原文
@@ -10,8 +10,8 @@
  * 请求 `{jsonrpc, method:"tools/call", params:{name, arguments}}`（`src/composables/api.ts:2914-2919`），
  * 响应包 `{jsonrpc:"2.0", id, result:{content:[{type:"text",text}]}}` —— 消费端取 `body.result.content[0].text`。
  *
- * 既有内联同款 3 处（plan0639-multi-root-tree.spec.ts:24-38 / full-ui-domain.spec.ts /
- * plan-0641-t44-nested-declare.spec.ts:38）；本 helper 是收敛入口，**不回改**既有 spec（避免 churn）。
+ * 既有内联同款 3 处（`full-ui-domain.spec.ts` 等）；
+ * 本 helper 是收敛入口，**不回改**既有 spec（避免 churn）。
  *
  * 调用纪律：必须在 `page.goto` 之前（addInitScript / route 注册），且在 `setupMockAuth` 之后
  * 注册 route（Playwright 后注册优先，盖过夹具兜底）。

@@ -88,7 +88,7 @@ export function buildConfigMetaKeys(entries: Record<string, string>): ConfigKeyM
     }));
 }
 
-/* ────────────────────────── B 族夹具（task-149） ────────────────────────── */
+/* ────────────────────────── B 族夹具 ────────────────────────── */
 
 /**
  * `GET /api/v1/provider-catalog` —— **逐字**取自预览 mock 的 CP 镜像

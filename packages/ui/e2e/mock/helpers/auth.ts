@@ -1,18 +1,16 @@
 // Mock 车道的**唯一入口**（每条用例都会调 `setupMockAuth`）。两处顺序/口径陷阱先看这里：
-//
 // 1. **Playwright route 是 LIFO —— 后注册优先。** 所以本文件把兜底 `**/api/v1/**` 放在前部、
 //    显式桩放在后面；spec 里自己 `page.route(...)` 的桩一定赢过 `setupMockAuth` 的桩。反过来写
 //    （先显式、后兜底）会让兜底吞掉显式桩，症状是「我明明桩了却拿到兜底数据」。
-// 2. **没桩不再等于 `200 {}`**（task-64）：兜底对未被认领的 `/api/v1/*` 回 `404` +
+// 2. **没桩不等于 `200 {}`**：兜底对未被认领的 `/api/v1/*` 回 `404` +
 //    `application/problem+json { code: "NO_MOCK_FOR_ROUTE", method, path }`，并打一条带 spec 文件名的
 //    `[mock-fixture]` warn。
-// 3. **本夹具不提供「容忍未桩端点」的逃生阀**：`task-64` 曾设计过一个页面级 `permissive` 开关
-//    （开了就退回 `200 {}`），落地时**否决**了 —— task-144 补完 24 个端点后它零消费者，
-//    按「0 引用 = 不在链上」不引入；留着一个没人用的逃生阀，下一个人只会顺手打开它。
-//    若将来某条 spec 确需容忍未桩端点，**必须同批给出一条使用它的用例**，否则不许加。
-//
+// 3. **本夹具不提供「容忍未桩端点」的逃生阀**：一个页面级 `permissive` 开关
+//    （开了就退回 `200 {}`）会让「没桩」重新变成静默通过，所以不引入；没人用的逃生阀，
+//    下一个人只会顺手打开它。
+//    若某条 spec 确需容忍未桩端点，**必须同批给出一条使用它的用例**，否则不许加。
 // 注：本注释**刻意用行注释**而不是块注释 —— `**/api/v1/**` 里的 `*` 紧跟 `/` 会提前闭合块注释
-// （`lint:e2e` 的 block-comment 门就是查这类事故，task-66）。
+// （`lint:e2e` 的 block-comment 门就是查这类事故）。
 import { test, type Page, type Route } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
@@ -62,23 +60,23 @@ export interface MockSSEStream {
     };
     retryTokens?: string[];
     /**
-     * PLAN-0659 T1.2：给本流的每个事件盖 `participantId`（多主体线程证据用）。wire 契约里
-     * 每条事件都带产出主体（openapi.yaml 的 M1b-3）；夹具不盖这个字段时 UI **正确地**不渲染
+     * 给本流的每个事件盖 `participantId`（多主体线程证据用）。wire 契约里
+     * 每条事件都带产出主体（openapi.yaml 的 event envelope）；夹具不盖这个字段时 UI **正确地**不渲染
      * 身份行 —— 所以「谁产出的」必须由夹具显式给，UI 不猜。
      *
-     * task-1148：也接受 `string[]`，按「第 N 次 `POST /api/v1/chat`」轮换取用。
-     * 「代发身份」入口已随 task-55 / D-1882③ 退役，混主体线程只能由服务端按 TO 目标归因；
+     * 也接受 `string[]`，按「第 N 次 `POST /api/v1/chat`」轮换取用。
+     * 「代发身份」入口不存在，混主体线程只能由服务端按 TO 目标归因；
      * 单值形态会让「第二轮换成另一个主体」在多主体证据里不可能成立（这不是产品缺陷）。
      * 给数组时最后一轮之后保持末值。
      */
     participantId?: string | string[];
-    /** PLAN-0659 T1.2：token 之后补一个 `tool_call`（过程行/工具卡的 actor 徽标证据）。 */
+    /**token 之后补一个 `tool_call`（过程行/工具卡的 actor 徽标证据）。 */
     toolCall?: { tool: string; toolCallId?: string; arguments?: unknown };
     errorAfterTokens?: {
         code: string;
         detail: string;
         retryable?: boolean;
-        /** PLAN-0492: exhausted run-budget dimension relayed by the CP. */
+        /**Exhausted run-budget dimension relayed by the CP. */
         dimension?: "turns" | "elapsed" | "tokens";
         outcome?: string;
     };
@@ -88,13 +86,13 @@ export interface MockSSEStream {
 
 export interface MockAuthOptions {
     /**
-     * 聊天流（`GET /api/v1/events?sessionId=…`）的桩形态（task-62）：
+     * 聊天流（`GET /api/v1/events?sessionId=…`）的桩形态：
      * - **省略（默认）**：装**永不关闭**的空流（`installChatSessionEventStream`）。真实 CP 这条流
-     *   就是长连接；旧默认是有限体 ⇒ 客户端 `isConnected` 恒 false ⇒ `SSEStream.handleSend`
+     * 就是长连接；有限体桩会让客户端 `isConnected` 恒 false ⇒ `SSEStream.handleSend`
      *   只 `console.warn` 就 return ⇒ **`POST /api/v1/chat` 一次都不发**，而"忘了传 sse"的
      *   发送用例会静默变成一个空测试（点发送、界面无反应、只要不断言 wire 就照样绿）。
      * - 对象：装可按 token/usage/error 驱动的轮次流（既有行为，一字未改）。
-     * - `false`：**退回旧口径**（一次性 `retry: 5000` 有限体）。需要「连接不建立」或靠
+     * `false`：**一次性 `retry: 5000` 有限体**。需要「连接不建立」或靠
      *   `page.on("request")` 观察这条 URL 的 spec 必须显式选它 —— in-page `fetch` 覆盖
      *   不会在网络上留下 request 事件。
      *
@@ -102,79 +100,79 @@ export interface MockAuthOptions {
      */
     sse?: MockSSEStream | false;
     /**
-     * PLAN-0639 M2: extra workspace fields merged into both workspace seeds
+     * Extra workspace fields merged into both workspace seeds
      * (localStorage + sessionStorage), e.g. `roots` for the grouped file tree.
      * Fields the caller does not set keep the existing fixture values.
      */
     workspace?: Record<string, unknown>;
     /**
-     * task-59：`true` ⇒ **seed 不再注入 `roots`**，工作区 roots 必须从 wire 来
+     * `true` ⇒ **seed 不注入 `roots`**，工作区 roots 必须从 wire 来
      * （需要固定多根数据的 spec 自己 `page.route` 给 `GET /api/v1/workspaces/{id}`）。
      *
-     * 默认 `false`，保留既有的「合并进两个 seed」语义（96 个 spec 不动）。
+     * 默认 `false`，即「合并进两个 seed」的语义。
      * 这个开关存在的唯一理由：roots 从 seed 来的时候，`normalizeWorkspaceRoots` 那条映射
      * **根本没被走到** —— 把它整行注释掉，多根用例照样绿（判别力 = 0）。
      */
     rootsFromWire?: boolean;
     /**
-     * task-140：`GET /api/v1/workspaces`（**列表**）的响应体，默认 = 与 seed 同源的单工作区。
+     * `GET /api/v1/workspaces`（**列表**）的响应体，默认 = 与 seed 同源的单工作区。
      *
-     * <p>为什么必须有它：左栏自 task-352 / D-1206 起按**工作区分组**，页面要的是列表；本夹具原先只桩了
-     * 详情 `GET /api/v1/workspaces/{id}`（见上面 `rootsFromWire` 的注释），列表请求就落到通配
+     * <p>为什么必须有它：左栏按**工作区分组**，页面要的是列表；只桩详情不够：
+     * 列表请求会落到通配
      * `/api/v1/**` 那条兜底 ⇒ 拿到 `200 {}` ⇒ 左栏渲染成「还没有工作区」⇒ 会话列与正文永不挂载。</p>
      *
-     * <p><b>不要把它写成「修复了 N 条红」</b>：它与那批红的因果关系**尚未确认** —— `ui-1` 在含 `task-64`
-     * 404 兜底的树上看到「无列表桩 ⇒ 11 条红」，`ui-2` 在撤掉 404 后测同一批 spec 为全绿，两读冲突。
-     * 本夹具的证据只有一条：**列表端点此前没有桩**（`git grep` 可核）。因果裁定见后续 2×2 探针。</p>
+     * <p><b>不要把它写成「修复了 N 条红」</b>：因果链必须逐条验证 —— 同一条 spec 在不同兜底上
+     * 会给出不同读数（有 404 兜底时红、撤掉后全绿），两读不可直接归因。
+     * 本夹具只断言一条事实：**列表端点没有桩**（`git grep` 可核）。</p>
      *
      * <p>多工作区用例传数组（条数 = 期望的分组数）；**不要**写成「数组或 `{items:[]}` 都收」的宽松桩 ——
      * 生产返回的就是裸数组（`ApiWorkspace[]`，`src/composables/api.ts` 的 `listWorkspaces()`）。</p>
      */
     workspaceList?: Array<Record<string, unknown>>;
     /**
-     * BL-318：四类会话投影默认挂（形状照抄真实 CP 响应）。传 `false` 关掉，用于极少数要断言
+     * 四类会话投影默认挂（形状照抄真实 CP 响应）。传 `false` 关掉，用于极少数要断言
      * "投影不可用"降级路径的用例；传对象可覆盖参与者花名册 / capabilities。
      */
     projections?: SessionProjectionOptions | false;
     /**
-     * PLAN-0752 M4：`/settings/data`、凭据面板这类**有 atom** 的页现在按能力投影决定是否挂载主体
+     * `/settings/data`、凭据面板这类**有 atom** 的页按能力投影决定是否挂载主体
      * （`SettingsPermissionGate` 的 `atom-denied` 只留 403 卡片，不渲染控件）。夹具用户默认**零能力**，
      * 所以「导出/导入按钮在」「保留期清理控件在」这类用例必须显式授予能力，否则看到的是 403 视图
      * ——那是另一条用例（权限门）该断言的东西，不该让功能用例替它红。
      */
     capabilities?: Record<string, boolean>;
     /**
-     * task-163：`GET /api/v1/me/permissions` 的**原子面覆盖**（默认 = 本文件的 `PERMISSION_ATOMS` 全量）。
+     * `GET /api/v1/me/permissions` 的**原子面覆盖**（默认 = 本文件的 `PERMISSION_ATOMS` 全量）。
      *
-     * 不传 ⇒ 行为与改动前逐字节相同（既有 100+ spec 不受影响）。要验「缺某个原子 ⇒ 入口应隐藏/置灰」的
+     * 不传 ⇒ 全量原子，既有 spec 不受影响。要验「缺某个原子 ⇒ 入口应隐藏/置灰」的
      * 用例必须显式传 `permissionAtomsWithout("MANAGE_ROLES")` 这样的清单，否则那句话在夹具层是假的。
      */
     permissionAtoms?: ReadonlyArray<{ actionClass: string; resource: string }>;
     /**
-     * task-163：工作区角色与 `workspaceAdmin`（默认 `WS_OWNER` / `true`，即既有的所有权限主体）。
+     * 工作区角色与 `workspaceAdmin`（默认 `WS_OWNER` / `true`，即全权限主体）。
      * 角色名用 CP 的 canonical 值（`SystemGrantPresetCatalog.WS_OWNER|WS_EDITOR|WS_VIEWER`），不自造别名。
      */
     workspaceRole?: "WS_OWNER" | "WS_EDITOR" | "WS_VIEWER";
     /**
-     * task-176：成组的能力/角色预设 —— 让「缺能力」用例有一个自洽的起点（见 `CAPABILITY_PRESETS`）。
+     * 成组的能力/角色预设 —— 让「缺能力」用例有一个自洽的起点（见 `CAPABILITY_PRESETS`）。
      * 传了它之后，显式的 `capabilities` / `permissionAtoms` / `workspaceRole` / `workspaceAdmin`
      * 仍按字段覆盖预设值；不传则一切照旧。
      */
     capabilitiesPreset?: "instanceAdmin" | "owner" | "editor" | "viewer" | "none";
     workspaceAdmin?: boolean;
     /**
-     * task-100：工作区事件流（`GET /api/v1/workspaces/{id}/events`）的桩形态。
+     * 工作区事件流（`GET /api/v1/workspaces/{id}/events`）的桩形态。
      * - `"stream"`（默认）：in-page `window.fetch` 覆盖返回**永不关闭**的流
      *   （`installWorkspaceEventStream`）。真实 CP 就是长连接，有限体会让客户端恒速重连
-     *   —— task-98 实测 101 次 / 30 s。
+     * —— 实测恒速重连可达 101 次 / 30 s。
      * - `"off"`：不装 in-page 桩，请求照旧走 `page.route`（网络层）。**只有两类 spec 需要**：
      *   ① 自己用 `page.route` 给这条 URL 回非 200（如 429 上限提示）—— in-page 桩会抢在前面把
-     *   它盖掉；② 靠 `page.on("request")` 观察这条 URL 是否被请求。这类 spec 里会保留旧口径的
-     *   有限体（含它的重连 churn），属**已知代价**，不是回退。
+     * 它盖掉；② 靠 `page.on("request")` 观察这条 URL 是否被请求。这类 spec 里会保留一次性
+     * 有限体（含它的重连 churn），属**已知代价**。
      */
     workspaceEvents?: "stream" | "off";
     /**
-     * task-101：显式指定工作区事件流的**关流场景**（见 `WorkspaceStreamScenario`）。
+     * 显式指定工作区事件流的**关流场景**（见 `WorkspaceStreamScenario`）。
      *
      * 为什么要能显式传：环境变量 `XH_FIXTURE_SSE_SCENARIO` 只在测量时设，忘了设的用例会
      * 悄悄跑在 `hold`（永不关流）上 —— 那种绿不携带信息。重连退避用例必须把场景**写进代码**。
@@ -187,8 +185,8 @@ export interface MockSessionRecord {
     title: string;
     agentPrincipalId?: string | null;
     /**
-     * task-590：会话投影里的 provider 绑定。**发送路径的前提** ——
-     * `ChatPanel.guardProviderBinding` 先看会话行的 `providerConnectionId`（BL-270），
+     * 会话投影里的 provider 绑定。**发送路径的前提** ——
+     * `ChatPanel.guardProviderBinding` 先看会话行的 `providerConnectionId`，
      * 没有就回落 `POST /sessions/{id}/bind-defaults`，而 mock 车道**不会重放**被拦下的消息
      * （实测：只有 toast，没有 `POST /chat`、没有气泡）。
      * ⇒ 夹具要让"能发送"这件事**不需要时序**：直接让投影自带绑定，而不是桩 bind-defaults 再等重放。
@@ -198,9 +196,9 @@ export interface MockSessionRecord {
     updatedAt?: string;
     /**
      * 会话的**归属工作区**。多工作区夹具（左栏按工作区分组、A→B 切换）必须逐会话写死：
-     * 不写就会被 `MOCK_DEFAULT_WORKSPACE_ID` 静默归到 A（`D-1582` 的 `headBParamA` 就是这么造出来的
+     * 不写就会被 `MOCK_DEFAULT_WORKSPACE_ID` 静默归到 A（跨工作台切会话的假绿就是这么造出来的
      * —— 「B 组的会话」其实是 A 的会话，点开就是真实 CP 不会有的 `/workspace/B/session/<A 的会话>`，
-     * 生产里那是 404，见 `D-1583`）。
+     * 生产里那是 404）。
      */
     workspaceId?: string;
 }
@@ -208,7 +206,7 @@ export interface MockSessionRecord {
 export interface MockSessionOptions {
     sessions?: MockSessionRecord[];
     /**
-     * task-373 / `D-1228`：独立会话（`workspace_id IS NULL`）。它们走
+     * 独立会话（`workspace_id IS NULL`）。它们走
      * `GET /sessions?scope=workspaceless`，与 `sessions`（工作区作用域）是**两份**数据，
      * 不是一份里挑 null —— 后者会让「不带 scope 逐字节不变」这条契约在夹具里就破掉。
      */
@@ -216,15 +214,15 @@ export interface MockSessionOptions {
     /** 未逐会话声明时给所有 `sessions` 用的工作区（等价于整体声明）。 */
     workspaceId?: string;
     /**
-     * `D-1582`：**混合形态**（既有声明了 `workspaceId` 的会话、又有没声明的）在默认口径下会
-     * 被静默归到 A。默认只 `console.warn` 点名（存量 83 个 spec 靠隐式默认，不能一刀切）；
+     * **混合形态**（既有声明了 `workspaceId` 的会话、又有没声明的）在默认口径下会
+     * 被静默归到 A。默认只 `console.warn` 点名（大量既有 spec 靠隐式默认，不能一刀切）；
      * 传 `true` 则**直接抛** —— 新写的多工作区夹具应当用它，让「忘了写 workspaceId」当场红。
      */
     strictSessionWorkspaces?: boolean;
     messages?: Record<string, Array<Record<string, unknown>>>;
     createSession?: boolean;
     /**
-     * BL-318：四类会话投影（derived-state / follow-ups / commands / participants）**默认挂**，
+     * 四类会话投影（derived-state / follow-ups / commands / participants）**默认挂**，
      * 因为它们不桩就是真 404 + console error（夹具缺口，会让 "0 console error" 门禁假红）。
      * - 传对象 = 覆盖参与者花名册 / capabilities；
      * - 传 `false` = 不挂（极少数要断言"投影不可用"降级路径的用例）；
@@ -233,13 +231,13 @@ export interface MockSessionOptions {
     projections?: SessionProjectionOptions | false;
 }
 
-/** task-100：`XH_FIXTURE_WORKSPACE_EVENTS=off` 只在首次生效时喊一次，避免刷屏。 */
+/**`XH_FIXTURE_WORKSPACE_EVENTS=off` 只在首次生效时喊一次，避免刷屏。 */
 let warnedLegacyWorkspaceEvents = false;
-/** task-100：`XH_FIXTURE_MONITOR=sse` 同样只喊一次。 */
+/**`XH_FIXTURE_MONITOR=sse` 同样只喊一次。 */
 let warnedLegacyMonitor = false;
 
 /**
- * task-590：构造一条**能走完发送路径**的会话记录（投影自带 provider 绑定）。
+ * 构造一条**能走完发送路径**的会话记录（投影自带 provider 绑定）。
  *
  * <p>用法：`setupMockSessions(page, { sessions: [sendableSession({ id, title })] })` ——
  * 之后按 Enter 就会真发 `POST /api/v1/chat`、乐观气泡上屏、输入框被清空；**不需要**
@@ -247,14 +245,14 @@ let warnedLegacyMonitor = false;
  *
  * <p>反向控制：同一条会话去掉 `providerConnectionId`（默认值就是 null）⇒ 发送被
  * `guardProviderBinding` 拦下，不会出现 `POST /chat`。判据见
- * `e2e/mock/task590-sendable-fixture.spec.ts`。</p>
+ * 同目录的「可发送会话夹具」用例。</p>
  */
 export function sendableSession(session: MockSessionRecord): MockSessionRecord {
     return { providerConnectionId: MOCK_PROVIDER_CONNECTION_ID, ...session };
 }
 
 const MOCK_ROOT_BRANCH_ID = "00000000-0000-4000-8000-000000000001";
-/** task-590：夹具默认 provider 连接 id（只用于"看起来已绑定"的投影，不对应真实连接）。 */
+/**夹具默认 provider 连接 id（只用于"看起来已绑定"的投影，不对应真实连接）。 */
 const MOCK_PROVIDER_CONNECTION_ID = "conn-mock-sendable";
 /** Default bound Agent principal for fixture Sessions (see `setupMockSessions`). */
 const MOCK_BOUND_PRINCIPAL_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -302,29 +300,29 @@ function sessionMonitorResponse(): Record<string, unknown> {
     };
 }
 
-/** task-546：mock 工作区的固定 id（形状合法 UUID，不是随机值）。 */
+/**mock 工作区的固定 id（形状合法 UUID，不是随机值）。 */
 export const MOCK_WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * task-144：实例配置域夹具（`GET /api/v1/config/{domain}` 的 string map）。
+ * 实例配置域夹具（`GET /api/v1/config/{domain}` 的 string map）。
  *
- * <p>**为什么需要**：这 10 个域在 mock 车道此前一个都没有 ⇒ 页面壳一挂载就吃 404 ⇒ 整条用例红在
+ * <p>**为什么需要**：缺桩时页面壳一挂载就吃 404 ⇒ 整条用例红在
  * `mock-test.ts:70` 的「无意外浏览器侧失败」上（实测 22 条新红里 21 条的**正文断言全过**）。</p>
  *
  * <p>**形状来源**：键规则照 `src/preview/mock/api-server.ts` 的 `entriesFor()`（非字符串值序列化成
  * JSON 字符串）；值取自 `src/preview/mock/data/mockValues.ts` 的同名域（该表对过真实 CP）。
  * 这里只搬**面板首屏会读**的键，未搬的键语义等价于「该键未配置」。</p>
  *
- * <p>task-1411 C 并域后域集固定为 9 个（`stores/config.ts` 的 `INSTANCE_DOMAINS`）：旧的
- * `llm-provider` / `context-policy` / `api-request-templates` / `agent-runtime` / `agent-templates`
- * 不再是独立域，已并入 `model-config` / `agent-config`。`model-config.templates` 仍是 **JSON 字符串**，
+ * <p>域集固定为 9 个（`stores/config.ts` 的 `INSTANCE_DOMAINS`）：`llm-provider` / `context-policy` /
+ * `api-request-templates` / `agent-runtime` 都并入 `model-config`，`agent-templates` 并入 `agent-config`。
+ * `model-config.templates` 仍是 **JSON 字符串**，
  * 这里给 `"[]"` = 未发布任何模板（合法空集），**不虚构模板对象**。</p>
  */
 export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> = {
-    // task-1411 C 并域：model-config = 旧 llm-provider + context-policy + api-request-templates；
-    // agent-config = 旧 agent-runtime + agent-templates。内容直接取预览 mock 的并域真值表
+    // model-config = llm-provider + context-policy + api-request-templates 三域的并集；
+    // agent-config = agent-runtime + agent-templates。内容直接取预览 mock 的真值表
     // （`src/preview/mock/data/mockValues.ts`，1411 已按并域 schema 更新），不在 e2e 侧再写一份字面量，
-    // 避免同一份域数据两处漂移。`templates` 仍给空串 "[]"，与合并前 e2e 夹具的模板空态预期一致。
+    // 避免同一份域数据两处漂移。`templates` 给空串 "[]"，即模板空态。
     "model-config": { ...MOCK_VALUES["model-config"], templates: "[]" },
     "agent-config": MOCK_VALUES["agent-config"],
     "agent-profile": { userName: "xihe-operator" },
@@ -352,7 +350,7 @@ export const INSTANCE_CONFIG_FIXTURES: Record<string, Record<string, unknown>> =
 };
 
 /**
- * task-144：`GET /api/v1/me/permissions` 的权限原子投影。
+ * `GET /api/v1/me/permissions` 的权限原子投影。
  *
  * <p>形状照 `src/preview/mock/data/previewPermissions.ts` 的 `mockPermissionProjection()`：
  * `userId` / `instanceCapabilities` / `instancePermissions` / `workspaces` 四字段。原子取
@@ -378,31 +376,31 @@ export const PERMISSION_ATOMS = [
      */
     { actionClass: "MANAGE_WORKSPACE_POLICY", resource: "*" },
     /**
-     * task-76（2026-11-15）：实例层**读面**原子。此前词表缺它 ⇒ 夹具层任何用户都没有
+     * 实例层**读面**原子。缺它时夹具层任何用户都没有
      * `READ_INSTANCE_CONTENT` ⇒ `SettingsDomainView` 的实例层域页在 mock 车道**恒 403**
      * （判据见 `src/views/settings/SettingsDomainView.vue:86-92`：`selfPermissionsStatus==="ready" &&
-     * !canReadInstanceContent` ⇒ `SettingsForbiddenView`）。后果不只是红：`plan-0560-settings.spec.ts:102`
-     * 的「非管理员看到 403」一直是**因为缺原子而绿**，与该用例自称的语义不一致（假绿）。
+     * !canReadInstanceContent` ⇒ `SettingsForbiddenView`）。缺原子时，「非管理员看到 403」这类用例
+     * 会**因为缺原子而绿**，与该用例自称的语义不一致（假绿）。
      *
      * 词表口径「产品真的会判的那几条」：这条就是。**它是实例作用域**，所以不进 owner/editor/viewer 预设。
      */
     { actionClass: "READ_INSTANCE_CONTENT", resource: "*" },
     /**
-     * task-216（2026-11-15）：实例层**写面**原子。与上一条 READ 是同一类缺口 —— D-1521 M-2=B 起
-     * 实例层的写面判据是动作原子 `WRITE_INSTANCE_CONTENT`（不是能力位 `isInstanceAdmin`）：
+     * 实例层**写面**原子。与上一条 READ 同族：实例层的写面判据是动作原子 `WRITE_INSTANCE_CONTENT`
+     * （不是能力位 `isInstanceAdmin`）：
      * `src/views/settings/SettingsDomainView.vue:66/354-357`（缺它 ⇒ 页面只读 + 点名该原子）、
      * `src/views/settings/DataControlsView.vue:46`（`canImport` 同原子）、`ConfigDomainPanel.vue:760`
      * （`!readonly && field.type==='select'` 才渲染 `config-select-*`）。
      *
-     * 缺它的后果就是任务卡上的三条红：实例层域页字段退化成只读、`config-select-*` 整块不存在、
-     * 数据页 403 连「导入」按钮都没有。task-213/task-215 先在单个 spec 局部补过前提；这里收口到词表，
+     * 缺它的后果：实例层域页字段退化成只读、`config-select-*` 整块不存在、
+     * 数据页 403 连「导入」按钮都没有。个别 spec 曾局部补过前提，这里收口到词表，
      * 让「用共享夹具 ⇒ 实例管理员真的能写」这条前提**显式且唯一**。
      *
      * **它是实例作用域**（同 READ）⇒ 进 `INSTANCE_SCOPE_ATOMS`，不进 owner/editor/viewer 预设。
      */
     { actionClass: "WRITE_INSTANCE_CONTENT", resource: "*" },
     /**
-     * task-223（2026-11-15）：**工作区**写面原子。task-216 补的是实例写原子，工作区那份一直缺 ——
+     * **工作区**写面原子。实例写原子（上一条）不覆盖它，缺它是另一类缺口 ——
      * 后果同族但对象不同：投影可用时 `canWriteWorkspace` **只看这一条通配原子**
      * （`src/stores/auth.ts:256-258`；`:205` 常量、`:212-221` 的「只认通配资源」注释），
      * 于是「用共享夹具 ⇒ 工作区写面可写」这条前提在夹具层**从来不成立**：
@@ -410,12 +408,12 @@ export const PERMISSION_ATOMS = [
      * 同源判据还牵动 `WorkspaceView.vue:519/524`（`data-can-write`）、`ScheduledTasksView.vue:304/394`、
      * `FileTreePanel.vue:244`、`SessionPolicyControls.vue:33`、`SessionParticipantsPanel.vue:76`。
      *
-     * 与 task-216 的**分层差异**（别抄错）：这条是**工作区作用域**，所以
+     * 与实例写原子的**分层差异**（别抄错）：这条是**工作区作用域**，所以
      * ① 不进 `INSTANCE_SCOPE_ATOMS`（那组的语义是「不属于工作区的实例原子」，owner 预设要排它）；
      * ② owner 预设（`CAPABILITY_PRESETS.owner`）**应当**带上它 —— 工作区属主本来就能写本工作区内容；
      * ③ editor 预设早就显式给了它，两处必须同形（否则预设名与内容不符）。
      *
-     * 找不到「写能力」时**不要**靠「夹具默认不给」来表达：那正是 `D-1590` 的显影源 ——
+     * 找不到「写能力」时**不要**靠「夹具默认不给」来表达 —— 那会把只读态伪装成缺配置：
      * 要只读态请显式 `permissionAtomsWithout("WRITE_WORKSPACE_CONTENT")`。
      */
     { actionClass: "WRITE_WORKSPACE_CONTENT", resource: "*" },
@@ -424,14 +422,13 @@ export const PERMISSION_ATOMS = [
 export const INSTANCE_SCOPE_ATOMS = ["READ_INSTANCE_CONTENT", "WRITE_INSTANCE_CONTENT"] as const;
 
 /**
- * task-163：按用例裁剪原子面。默认（不调用它）保持 PERMISSION_ATOMS 全量 ⇒ 既有 spec 行为不变。
+ * 按用例裁剪原子面。默认（不调用它）保持 PERMISSION_ATOMS 全量 ⇒ 既有 spec 行为不变。
  *
  * 为什么要有：PERMISSION_ATOMS 是常量，/me/permissions 此前无条件整份塞进 instancePermissions ——
  * 于是「只给 isInstanceAdmin 能力位、不给 MANAGE_ROLES」这种用例在夹具层根本不成立：页面照样拿到
- * MANAGE_ROLES ⇒「缺能力应置灰/应隐藏」永远测不到（实测 resources-ia.spec.ts:36 计数 14 vs 期望 13、
- * policy-management.spec.ts:357 组数 2 vs 1）。
+ * MANAGE_ROLES ⇒「缺能力应置灰/应隐藏」永远测不到（实测 resources-ia / policy-management 的计数断言差 1）。
  *
- * 用法是显式点名**缺哪个原子**，而不是另给一份全量清单 —— 夹具里仍然只有一份原子词表（D-1485）。
+ * 用法是显式点名**缺哪个原子**，而不是另给一份全量清单 —— 夹具里仍然只有一份原子词表。
  */
 export function permissionAtomsWithout(
     ...deny: ReadonlyArray<string>
@@ -440,10 +437,10 @@ export function permissionAtomsWithout(
 }
 
 /**
- * task-176：**能力预设**（viewer / editor / owner）—— 让「缺能力」能被真实表达。
+ * **能力预设**（viewer / editor / owner）—— 让「缺能力」能被真实表达。
  *
  * 为什么需要：夹具默认 `isInstanceAdmin: true` + 原子全量 ⇒ 「无权限」类用例一直在测管理员
- * （同族第 2 例，D-1536）。单点覆盖（`permissionAtoms` / `workspaceRole` / `workspaceAdmin`）能改一项，
+ * 单点覆盖（`permissionAtoms` / `workspaceRole` / `workspaceAdmin`）只能改一项，
  * 但门的判据是**组合**：`canManageWorkspace = isAdmin || projection.workspaceAdmin`、
  * `canViewMembers = canWrite(原子) || canManage`（`src/stores/auth.ts:234-295`）⇒ 必须成组自洽。
  *
@@ -493,14 +490,14 @@ export const CAPABILITY_PRESETS = {
     },
 } as const;
 
-/** task-144：与 preview mock 的 CAPABILITIES 同值（isInstanceAdmin 等三位）。 */
+/**与 preview mock 的 CAPABILITIES 同值（isInstanceAdmin 等三位）。 */
 const DEFAULT_CAPABILITIES = {
     isInstanceAdmin: true,
     isInstanceSuper: true,
     canCreateWorkspace: true,
 };
 
-/** task-180：`exposeFunction` 每页只能注册一次，用 WeakSet 记住已暴露的 page。 */
+/**`exposeFunction` 每页只能注册一次，用 WeakSet 记住已暴露的 page。 */
 const settleBridgeExposed = new WeakSet<object>();
 
 type MockUserLayoutView = {
@@ -690,8 +687,7 @@ async function installMockUserLayouts(page: Page) {
 
 export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     /**
-     * task-2091 compatibility for legacy one-off workspace stubs: some specs still answer
-     * `GET /workspaces/{id}` with `roots` but without `defaultWorkingRootId`. The product
+     * Some `GET /workspaces/{id}` stubs answer `roots` without `defaultWorkingRootId`. The product
      * deliberately has no `roots[0]` fallback, and the CP always sends the explicit id. Fill
      * only the absent field (never overwrite an explicit `null`) so a stub that models a
      * blocked workspace keeps doing so.
@@ -744,7 +740,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                     return response;
                 }
                 /**
-                 * Legacy config stubs predate the validated `GetConfigWithMeta` schema
+                 * Config stubs must satisfy the validated `GetConfigWithMeta` schema
                  * (`domain` + `entries` + `envOverridden`). The CP always sends the third
                  * map; fill only the absent field so template binding specs exercise the
                  * real component instead of a validation-failure branch.
@@ -778,7 +774,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             return response;
         };
     });
-    // task-1719: the global rail is collapsed by default (`globalRailState`), and collapsing it
+    // The global rail is collapsed by default (`globalRailState`), and collapsing it
     // also hides the workspace nav panel. Almost every mock spec drives the session list / rail
     // header, so seed the expanded state unless a spec explicitly measures the collapsed rail.
     // `global-rail-dual-state.spec.ts` seeds its own `{ open: false }` after this entry and wins
@@ -788,13 +784,13 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 192 }));
         }
     });
-    // task-163/176：能力与角色面按用例覆盖，`capabilitiesPreset` 是**成组**的起点。
-    // 优先级：显式字段 > 预设 > 既有默认（⇒ 不传 preset 时与 task-144 逐字节相同）。
+    // 能力与角色面按用例覆盖，`capabilitiesPreset` 是**成组**的起点。
+    // 优先级：显式字段 > 预设 > 默认。
     const preset = options.capabilitiesPreset
         ? CAPABILITY_PRESETS[options.capabilitiesPreset]
         : undefined;
     /**
-     * BL-317 / task-2094: a caller that only sets `workspace.workspaceRole` on the seeded
+     * A caller that only sets `workspace.workspaceRole` on the seeded
      * workspace still gets the default full atom set, so a VIEWER can read a projection that
      * says "read only" while `canWriteWorkspace` remains true (the projection-known branch
      * checks `WRITE_WORKSPACE_CONTENT`, never the role name). Derive the same coherent
@@ -825,11 +821,11 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     const workspaceAdmin =
         options.workspaceAdmin ?? preset?.workspaceAdmin ?? derivedPreset?.workspaceAdmin ?? true;
     // 能力位**必须成套**给：`workspaceAdminOf` 缺失会让 `src/stores/auth.ts:237` 抛
-    // `Cannot read properties of undefined (reading 'includes')`（产品对投影缺字段不健壮，`D-1536` 缺陷候选）。
+    // `Cannot read properties of undefined (reading 'includes')`（产品对投影缺字段不健壮）。
     // **替换语义，不是合并**：`options.capabilities` 显式给出时**整份替换**默认三件套
-    // （task-144 以来的既有语义 —— `{ capabilities: {} }` 就是「什么能力都没有」）。
-    // 早期写成 `{...defaults, ...options.capabilities}` 合并，`{}` 就无法清空 `isInstanceAdmin`，
-    // 实测让 `policy-management:363`（「无管理员能力」用例）从绿回落成红。
+    // （`{ capabilities: {} }` 就是「什么能力都没有」）。
+    // 若写成 `{...defaults, ...options.capabilities}` 合并，`{}` 就无法清空 `isInstanceAdmin`，
+    // 「无管理员能力」用例会因此从绿回落成红。
     const resolvedCapabilities = {
         workspaceAdminOf: workspaceAdmin ? [MOCK_WORKSPACE_ID] : [],
         ...(options.capabilities ??
@@ -837,8 +833,8 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             derivedPreset?.capabilities ??
             DEFAULT_CAPABILITIES),
     };
-    // task-100：工作区事件流必须是**长连接**。旧桩用 `route.fulfill` 给有限体，响应立刻结束 ⇒
-    // 客户端 clean_close + 恒速重连（task-98 实测 101 次 / 30 s）。Playwright 没有流式 fulfill，
+    // 工作区事件流必须是**长连接**。`route.fulfill` 只能给有限体，响应立刻结束 ⇒
+    // 客户端 clean_close + 恒速重连（实测 101 次 / 30 s）。Playwright 没有流式 fulfill，
     // 所以这条流由 in-page `window.fetch` 覆盖提供（见 `installWorkspaceEventStream`）。
     if (process.env.XH_FIXTURE_WORKSPACE_EVENTS === "off" && !warnedLegacyWorkspaceEvents) {
         // 显式喊一声：不喊的话，shell 里残留的这个变量会让整批 spec 悄悄跑在**旧夹具**上，
@@ -849,8 +845,8 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 "（仅 before/after 对照测量用；产品行为不变）",
         );
     }
-    // `XH_FIXTURE_WORKSPACE_EVENTS=off` 是**测量用的对照开关**（task-100）：它把这条流退回
-    // task-100 之前的有限体口径，从而可以在**同一次窗口、同一条命令、同一棵树**上跑出 before
+    // `XH_FIXTURE_WORKSPACE_EVENTS=off` 是**测量用的对照开关**：它把这条流退回
+    // 一次性有限体口径，从而可以在**同一次窗口、同一条命令、同一棵树**上跑出 before
     // 读数。没有它，before 只能用另一棵树/另一把尺量，前后不可比。产品代码不读这个变量。
     const workspaceEvents =
         options.workspaceEvents ??
@@ -866,14 +862,13 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             response: { branchId: string; parentBranchId: string; forkPointMessageId: string };
         }
     >();
-    // task-59：`rootsFromWire` 还必须**让 store 真的去取**。`selectWorkspace`（stores/auth.ts:504）
+    // `rootsFromWire` 还必须**让 store 真的去取**。`selectWorkspace`（stores/auth.ts:504）
     // 的短路条件是「id 命中 且已有 name 或 workspaceRole」—— seed 一旦带 name，它就直接返回内存里的
     // 对象，`GET /workspaces/{id}` 连发都不发。那时无论 wire 返回什么，多根都到不了 UI。
     // 所以这个开关同时把 seed 收窄成「只知道 id」，逼出那次请求。
-    // task-546：mock 工作区 id 必须是**形状合法的 UUID**（固定值，不随机）。
-    //
+    // mock 工作区 id 必须是**形状合法的 UUID**（固定值，不随机）。
     // 生产侧 CP 强制 `X-Workspace-Id` 是 UUID，而 mock 一直用 `workspace-1` 这种假 id ——
-    // 它自己看不出问题，直到 task-537 的守卫（router/index.ts 的 `isUuid`）按生产形态先验形状：
+    // 假 id 自己看不出问题，直到 router 守卫（`isUuid`）按生产形态先验形状：
     // 非 UUID 的深链一律回落到工作区列表（整条 mock 车道 `6 failed`）。
     // 改夹具而不是松守卫：假 id 才是保真度缺陷，把守卫改松等于让产品迁就夹具。
     // 固定值而非随机：spec 里的 URL / route 匹配 / 断言都直接写这个常量，随机值会让它们不可复算。
@@ -903,7 +898,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
               roots: [seededRoot],
               ...workspaceOverrides,
           };
-    // task-180：SSE 发出终态事件时，页面侧要把「这条 run 已终结」告诉 Node 侧的 run 注册表
+    // SSE 发出终态事件时，页面侧要把「这条 run 已终结」告诉 Node 侧的 run 注册表
     // （`GET /chat/runs/{id}` 的桩读的就是它）。不这么做，桩会一直答 `running` ⇒ 客户端
     // `refreshRunRecovery` 把会话推回 `thinking`（`SSEStream.vue` 的 recovery 分支）⇒
     // composer 永远停在「排队发送」。暴露一次即可（重复 exposeFunction 会抛）。
@@ -936,9 +931,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 }),
             );
             localStorage.setItem("xihe-workspace", JSON.stringify(seededWorkspace));
-            // PLAN-0559 per-tab context is authoritative; migrateLegacyWorkspace drops
+            // Per-tab context is authoritative; the workspace migration drops
             // role fields, so seed sessionStorage directly with the post-login shape
-            // (PLAN-0560 workspace settings rely on workspaceRole).
+            // (workspace settings rely on workspaceRole).
             sessionStorage.setItem("xihe-workspace", JSON.stringify(seededTabWorkspace));
         },
         {
@@ -971,7 +966,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 /** `runId` of the latest `202 ChatRunResponse`, used to correlate SSE events. */
                 let currentRunId: string | undefined;
                 /**
-                 * task-1148：`participantId` 为数组时按「第 N 次 chat POST」取第 N 项
+                 * `participantId` 为数组时按「第 N 次 chat POST」取第 N 项
                  * （1-based），超出后保持末值 —— 让多主体线程仍能由服务端归因证明。
                  */
                 let streamTurn = 0;
@@ -986,9 +981,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 const event = (name: string, data: unknown) =>
                     `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
                 /**
-                 * PLAN-0659 T1.2：装配可选的事件信封字段 —— `runId`（CP 的每条事件都带，UI 用它
+                 * 装配可选的事件信封字段 —— `runId`（CP 的每条事件都带，UI 用它
                  * 把 token 与 tool_call 归到同一个 run 的同一个气泡）与 `participantId`（产出主体，
-                 * wire 契约 M1b-3）。夹具不带 `runId` 时 tool_call 会另起一个气泡（假失败）。
+                 * wire 契约的 event envelope）。夹具不带 `runId` 时 tool_call 会另起一个气泡（假失败）。
                  */
                 const withParticipant = (data: Record<string, unknown>) => ({
                     ...(currentRunId ? { runId: currentRunId } : {}),
@@ -1040,11 +1035,11 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                                     }),
                                 ),
                             );
-                            // task-178：**CP 在 `error` 之后还会发终结事件**，夹具原来不发 ⇒ 客户端
+                            // **CP 在 `error` 之后还会发终结事件**。缺这条终结事件时客户端
                             // `useSSE` 的 `done` 分支（`:714`）永不触发，composer 停在「排队发送 / 停止生成」
                             // 态（实测快照里 textarea 仍留草稿 + `chat-queue-button` 在）。于是「接续发送」
                             // 走的是 follow-up 队列而不是直接开新 run —— 这条 spec 声称要验的行为
-                            // 在旧夹具下**根本不可能发生**。补 `done`（带 runId 收尾本 run），流仍保持打开。
+                            // 缺 `done` 时**根本不可能发生**。补 `done`（带 runId 收尾本 run），流仍保持打开。
                             streamController.enqueue(
                                 encode(
                                     event("done", {
@@ -1065,7 +1060,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                                     }),
                                 ),
                             );
-                            // task-180：告诉 Node 侧注册表「这条 run 已终结」，否则 `/chat/runs/{id}`
+                            // 告诉 Node 侧注册表「这条 run 已终结」，否则 `/chat/runs/{id}`
                             // 仍答 running ⇒ 客户端恢复分支把会话推回 thinking ⇒ composer 卡在排队态。
                             void (
                                 globalThis as unknown as {
@@ -1169,18 +1164,18 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
         });
     } else if (!options.sse) {
-        // task-62 默认：聊天流长连接（真实 CP 的形态）。忘了传 sse 不再是「静默发不出去」。
+        // 默认：聊天流长连接（真实 CP 的形态）。忘了传 sse 不再等于「静默发不出去」。
         await installChatSessionEventStream(page);
     }
 
-    // task-149 B：run 登记表 —— 唯一生产者就是下面这条 `POST /api/v1/chat`（产品真实拿到 runId 的
+    // run 登记表 —— 唯一生产者就是下面这条 `POST /api/v1/chat`（产品真实拿到 runId 的
     // 那一条路径），所以登记表**不是第二份清单**，它记的 sessionId 就是本次请求体里的那个。
     // 未登记的 runId 一律 404（真实 CP 对未知 run 的行为），不做「任何 id 都回同一个 run」的兜底。
     const runs = mockRunsFor(page);
-    // task-162：登记表的第二个生产者 —— 观察**任何** `POST /api/v1/chat` 的 202（含 spec 自建的
+    // 登记表的第二个生产者 —— 观察**任何** `POST /api/v1/chat` 的 202（含 spec 自建的
     // 202 桩，如 `follow-up-queue.spec`），否则那些 runId 在 `GET /chat/runs/{id}` 上会 404。
     installRunRegistryObservers(page, runs);
-    // task-161：审批待决摘要的派生表（每页一张；决定成功后才从摘要里消失）。
+    // 审批待决摘要的派生表（每页一张；决定成功后才从摘要里消失）。
     const approvals = mockApprovalsFor(page);
     await installApprovalRegistry(page);
     await page.route("**/api/v1/chat", async (route) => {
@@ -1225,7 +1220,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-64：未桩端点的 warn **按 (method, path) 去重** —— 同一端点会被轮询几百次，
+    // 未桩端点的 warn **按 (method, path) 去重** —— 同一端点会被轮询几百次，
     // 逐次打会把真正的红点淹掉；但「哪个 spec 发起」必须每处都点名（见下面 warn 里的 spec 字段）。
     const warnedUnstubbed = new Set<string>();
     await page.route("**/api/v1/**", async (route) => {
@@ -1233,7 +1228,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         if (url.includes("/api/v1/workspaces/") && url.includes("/events")) {
             if (workspaceEvents === "off") {
                 // 该 spec 明确要自己在网络层处理这条 URL（自有 429 桩 / 观察 request 事件）。
-                // 保留 task-100 之前的有限体口径 —— 代价是这个 spec 内仍有重连 churn。
+                // 退回一次性有限体口径 —— 代价是这个 spec 内仍有重连 churn。
                 await route.fulfill({
                     status: 200,
                     headers: { "Content-Type": "text/event-stream" },
@@ -1243,7 +1238,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             }
             // 正常情况下**到不了这里** —— `installWorkspaceEventStream`（setupMockAuth 开头挂的
             // in-page fetch 覆盖）已经把这条 URL 截住并返回永不关闭的流。
-            // 这里刻意返回 501 而不是任何有限体：finite body 会立刻结束响应，把 task-98 的
+            // 这里刻意返回 501 而不是任何有限体：finite body 会立刻结束响应，把
             // 101 次/30 s 重连风暴原样复活；而**静默**返回一个"看起来能用"的东西，会让
             // 又一次夹具回归无人发现。狼狈一点，可查一点。
             await route.fulfill({
@@ -1259,12 +1254,12 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         // `GET /chat/sessions/{id}/monitor` 是 **JSON** 聚合读（`openapi.yaml:2152-2156`，
         // `SessionMonitorResponse`），不是 SSE。旧桩按 `text/event-stream` 服务它，产品的
         // `api.getSessionMonitor` 按 JSON 读 ⇒ `session monitor fetch failed: Unexpected token
-        // 'r', "retry: 1000 "`（task-98/§12）。契约站产品这边，所以修的是桩。
-        // 保留 stub 的理由照旧（PLAN-0577）：不桩就逃到 dev proxy，真 CP 回 401，产品会把
+        // 'r', "retry: 1000 "`。契约站产品这边，所以修的是桩。
+        // 保留 stub 的理由：不桩就逃到 dev proxy，真 CP 回 401，产品会把
         // mock 会话登出。
         if (url.includes("/api/v1/chat/sessions/") && url.includes("/monitor")) {
             if (process.env.XH_FIXTURE_MONITOR === "sse") {
-                // 测量用对照（task-100）：把 monitor 退回 task-100 之前的 `text/event-stream` 口径，
+                // 测量用对照：把 monitor 退回一次性 `text/event-stream` 口径，
                 // 用来量 `session monitor fetch failed` 的 before 值。产品代码不读这个变量。
                 if (!warnedLegacyMonitor) {
                     warnedLegacyMonitor = true;
@@ -1405,11 +1400,11 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             workspaceMatch[1] !== "current" &&
             route.request().method() === "GET"
         ) {
-            // task-59（B 案）：工作区详情改由**单一来源** `helpers/workspace-fixture.ts` 供给，
+            // 工作区详情由**单一来源** `helpers/workspace-fixture.ts` 供给，
             // 不再在本文件里自编 `{ id, name, status }`。该响应带 14 个 wire 字段 + roots 投影，
-            // 所以 `normalizeWorkspaceRoots` 这条映射**第一次真正被执行到**（此前恒 undefined）。
+            // 所以 `normalizeWorkspaceRoots` 这条映射**真正被执行到**（否则恒 undefined）。
             // 不用 `route.fallback()`：mock 车道 `XIHE_UI_MOCK_API=0`，插件中间件没挂，
-            // 放行只会掉到真 CP（实测 401）。要改这条 lane 的数据面是 task-339 的事。
+            // 放行只会掉到真 CP（实测 401）。这条 lane 的数据面归 `helpers/workspace-fixture.ts`。
             await fulfillWorkspaceDetail(route, workspaceMatch[1], {
                 workspace: options.workspace ?? {},
             });
@@ -1443,13 +1438,13 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
             return;
         }
-        // task-475（Lead 裁 C，2026-11-14）：**只给这两种形态，不补 `/workspaces/{id}/sessions`**。
-        // 依据是实测而不是偏好 —— 12 条 mock 录制 trace 聚合（r17 + workspace-members，12 passed /
+        // **只给这两种形态，不补 `/workspaces/{id}/sessions`**。
+        // 依据是实测而不是偏好 —— mock 录制 trace 聚合（r17 + workspace-members，12 passed /
         // 0 failed / flaky 0）：`GET /api/v1/sessions` 18 次（带 `X-Workspace-Id` 选工作区，
         // `composables/api.ts:3254-3261`）、`GET /api/v1/sessions?scope=workspaceless` 6 次
         // （`:3270-3276`）、`GET /api/v1/workspaces/{id}/sessions` **0 次**。该路径在 CP 只有 POST
-        // （`docs/api/openapi.yaml:1194-1195`；`api.ts:3248-3250` 原文即「只有 POST」）⇒ 卡面
-        // 「兜底缺工作区形态」的前提在产品上不成立，补它是空转防御（膨胀门：被否决的更简方案 = 这段注释）。
+        // （`docs/api/openapi.yaml:1194-1195`；`api.ts:3248-3250` 原文即「只有 POST」）⇒ 该前提
+        // 在产品上不成立，补工作区形态是空转防御。
         // 顺带记住为什么本地桩看起来"是必需的"：本 handler 之后的 `**/api/v1/**` blanket 桩（LIFO
         // 后注册者胜）会盖掉这里，所以 spec 里那 13 处两形态桩是对 POST 路径形态的防御性外推（真受害面
         // 5 处），不是缺口的证据；要退役它们只能**主动删除**，不能靠"这里已经有了"。
@@ -1470,22 +1465,20 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
             return;
         }
-        // task-64：**没桩 = 一次显式失败**（不再 `200 {}`）。
-        //
-        // 旧行为：凡未被上面任何分支认领的 `/api/v1/*`（**任意 method**，含 POST/PUT/DELETE）
-        // 都得到 `200 + {}`。它把「没有夹具」伪装成「数据恰好为空」，而「空」在列表页里是
-        // **合法状态** ⇒ 红点落在离根因很远的 DOM 断言上（task-33 实测：`GET /api/v1/org-units`
+        // **没桩 = 一次显式失败**（不是 `200 {}`）。
+        // 任何落到这里的 `/api/v1/*`（**任意 method**，含 POST/PUT/DELETE）都回 404，不给 `200 + {}`：
+        // `200 + {}` 把「没有夹具」伪装成「数据恰好为空」，而「空」在列表页里是
+        // **合法状态** ⇒ 红点落在离根因很远的 DOM 断言上（`GET /api/v1/org-units`
         // 拿到 `{}` ⇒ 组织树空 ⇒ `waitForSelector` 等 30 s 超时），把人引去改产品代码。
         // 本文件里已有三处「为它打补丁」的既成证据（`workspaces/*/agents`、`/version`、run 列表
         // 与委派预算投影的默认桩）—— 一个逼人反复写补丁桩的兜底，本身就说明它选错了失败层。
-        //
         const path_ = new URL(url).pathname;
         const method_ = route.request().method();
         const unstubbedKey = `${method_} ${path_}`;
         if (!warnedUnstubbed.has(unstubbedKey)) {
             warnedUnstubbed.add(unstubbedKey);
-            // spec 文件名：39 条红的时候必须能直接指到「哪条用例发起的这条请求」，
-            // 否则这条 warn 只是又一条噪声（Lead 2026-11-15 口径）。`test.info()` 在用例上下文
+            // spec 文件名：必须能直接指到「哪条用例发起的这条请求」，
+            // 否则这条 warn 只是又一条噪声。`test.info()` 在用例上下文
             // 内可用，在 worker 级钩子里会抛 ⇒ 兜住。
             let specFile = "<unknown-spec>";
             try {
@@ -1513,12 +1506,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     });
 
     // ─────────────────────────────────────────────────────────────────────────────
-    // task-144：页面壳一挂载就会发起、此前**完全没有夹具**的 23 个 (method, path)。
-    //
+    // 页面壳一挂载就会发起、此前**完全没有夹具**的 23 个 (method, path)。
     // 它们是**固定开销**不是被测行为（身份投影 / 配置域 / 后台流 / 工作区面板 / MCP 工具网关）。
-    // 缺它们的症状在 task-64（兜底改 404）之后是「整条用例红在 mock-test.ts:70 的『无意外浏览器侧
+    // 缺它们的症状在兜底改 404 之后是「整条用例红在 mock-test.ts:70 的『无意外浏览器侧
     // 失败』上」—— 实测 22 条新红里 21 条的**正文断言全过**：红来自严格门，不是产品故障。
-    //
     // 纪律：只处理对应 method（其余 route.fallback()）；每族写形状来源；**禁止 `{}`**、
     // 禁止「数组或包装对象都收」。注册位置在兜底之后 ⇒ LIFO 优先。
     // ─────────────────────────────────────────────────────────────────────────────
@@ -1534,11 +1525,11 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 id: "user-1",
                 name: "Test User",
                 email: "test@xihe.local",
-                // task-163：**`workspaceAdminOf` 必须存在**。真实 CP 的 `CapabilitiesView` 恒带这一位
-                // （工件佐证：`src/views/settings/__tests__/ToolFacesView.spec.ts:92-94` 记着「旧夹具只写
-                // `ownerId`、`workspaceAdminOf: []`，那是现实中不存在的属主」）。缺了它，`auth.ts:237`
+                // **`workspaceAdminOf` 必须存在**。真实 CP 的 `CapabilitiesView` 恒带这一位
+                // （工件佐证：`src/views/settings/__tests__/ToolFacesView.spec.ts:92-94` 记着「只写
+                // `ownerId` 而不写 `workspaceAdminOf`，那是现实中不存在的属主」）。缺了它，`auth.ts:237`
                 // 的 `capabilities.value.workspaceAdminOf.includes(id)` 会在**非实例管理员**路径上抛
-                // `Cannot read properties of undefined (reading 'includes')` —— 实测于本轮覆盖口首版。
+                // `Cannot read properties of undefined (reading 'includes')`。
                 capabilities: resolvedCapabilities,
             }),
         });
@@ -1622,7 +1613,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-1863: workspace-scoped config is a separate path from the instance/user config
+    // Workspace-scoped config is a separate path from the instance/user config
     // routes above. The neutral fixture mirrors the same domain entries for both the layer
     // view and its provenance request; otherwise every workspace settings mount leaves two
     // 404s per configured domain in the strict browser-failure gate.
@@ -1663,7 +1654,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         },
     );
 
-    // task-1866: the MCP budget panel is mounted from both workspace settings and the
+    // The MCP budget panel is mounted from both workspace settings and the
     // instance resources page. An empty cap list is a legal neutral state.
     await page.route(/\/api\/v1\/instance\/mcp\/budget-caps(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -1674,7 +1665,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-1990: the managed-Node panel reads the effective download proxy on mount.
+    // The managed-Node panel reads the effective download proxy on mount.
     // A direct/no-credential view is the neutral state and never invents a host.
     await page.route(/\/api\/v1\/instance\/mcp\/runtimes\/node\/proxy(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -1702,7 +1693,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // ②c 其余读面族（task-149 B）：形状全部照产品侧消费点/预览 mock 的真实实现，
+    // ②c 其余读面族：形状全部照产品侧消费点/预览 mock 的真实实现，
     //     不是「最小桩」—— 每个端点的语义约束写在 helpers/stub-families.ts 的夹具注释里。
     await page.route("**/api/v1/provider-catalog", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -1809,7 +1800,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
     // `api.getAgentTemplates()` uses the merged config-domain alias rather than the
-    // legacy `/agent-templates` path. An empty template set is the valid default.
+    // dedicated `/agent-templates` path. An empty template set is the valid default.
     await page.route("**/api/v1/agent-config*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
@@ -1826,10 +1817,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-163：`GET /api/v1/presets/catalog?locale=` **补桩**（Lead 2026-11-15 裁定翻转 task-149 的「刻意不桩」）。
-    // 依据：该路由真实存在（`docs/api/openapi.yaml:5438-5454`，operationId `getRoleCatalog`），页面请求它是对的，
-    // 之前的 404 是**夹具缺桩**；把 404 放进 spec 的 `mockAllow` 等于把错误行为固化成契约。
-    // 词表「不私抄」的原判据仍然成立 ⇒ 夹具只列本 helper 身份投影里真的会判的原子（子集不是全集），
+    // `GET /api/v1/presets/catalog?locale=` **补桩**：该路由真实存在（`docs/api/openapi.yaml:5438-5454`，
+    // operationId `getRoleCatalog`），页面请求它是对的，
+    // 缺桩的 404 是**夹具缺口**；把 404 放进 spec 的 `mockAllow` 等于把错误行为固化成契约。
+    // 词表「不私抄」的判据成立 ⇒ 夹具只列本 helper 身份投影里真的会判的原子（子集不是全集），
     // 来源与边界写在 `helpers/stub-families.ts` 的 `ROLE_CATALOG_FIXTURE` 头注释里。
     await page.route("**/api/v1/presets/catalog*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -1852,7 +1843,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     }
     /**
-     * task-1858 / task-1995: the Session config shell now reads the workspace's MCP
+     * The Session config shell reads the workspace's MCP
      * effective list on mount, and the merged members table reads one principal plus its
      * governance summary when a row expands. These are valid empty/single-row projections,
      * not "unknown route" fallbacks: return the CP's real wire shapes so the page-failure
@@ -1964,7 +1955,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
     /**
-     * task-1864: the expanded agent row reads subject-scoped memories from the principal
+     * The expanded agent row reads subject-scoped memories from the principal
      * route. One canonical read-only row is the mock lane's non-empty fixture; a spec that
      * needs empty/archived variants registers its own later route.
      */
@@ -1988,7 +1979,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     });
     // The merged members table lazily expands each agent row and reads its principal-level
     // skills / preset bindings. Both are valid empty sets on this lane; without stubs the
-    // expansion turns every members-page spec into a 404 (task-1719).
+    // expansion turns every members-page spec into a 404.
     await page.route(/\/api\/v1\/agent-principals\/[^/]+\/skills(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await route.fulfill({
@@ -2037,7 +2028,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // ②d 工作区读面（task-149 B）：`/jobs` 直接复用预览夹具的**纯工厂**
+    // ②d 工作区读面：`/jobs` 直接复用预览夹具的**纯工厂**
     //     （`src/preview/mock/data/workspaceEnvironment.ts:88` `mockWorkspaceJobs`，每次调用造新对象 ⇒
     //     没有跨用例的可变状态）。为什么不手抄一份：那份夹具覆盖「状态矩阵 + 7 个取消原因 + 清理进度」
     //     三列，手抄必然漂移，而环境页的三列断言正是按它写的。
@@ -2052,9 +2043,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // ②e 工作区环境投影（task-149 B）：`GET /api/v1/workspaces/{id}/environment` → `WorkspaceEnvironment`。
+    // ②e 工作区环境投影：`GET /api/v1/workspaces/{id}/environment` → `WorkspaceEnvironment`。
     //     `composables/api.ts:5086` 的 `getWorkspaceEnvironment` 会发这条（环境页 / 状态栏壳），
-    //     此前没有桩 ⇒ 落 404 兜底 warn（实测 task264-s2a-statusbar-connection.spec.ts 每次命中）。
+    // 缺桩会落 404 兜底 warn（状态栏/环境页每次挂载都会命中）。
     //     形状复用预览 mock 的同一工厂（`src/preview/mock/data/workspaceEnvironment.ts:149`
     //     `mockWorkspaceEnvironment`）：与上面 `/jobs` 同源，**不手抄一份**，否则两处形状必然漂移。
     await page.route("**/api/v1/workspaces/*/environment", async (route) => {
@@ -2068,17 +2059,16 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-65 A 段（`D-1777`/`D-1778`）：文件树从「容器级特例」变成**右栏 `files` 面板**；
+    // 文件树是**右栏 `files` 面板**；
     // 打开「变更」面板的「待提交」tab 时，`WorkspaceChangesPanel.vue` 会打这条路
     // （→ `api.getWorkspaceGitStatus`）。
     // 没有桩就落 `**/api/v1/**` 的 404 兜底 ⇒ `page-failures` 三通道门把整条用例判红：
-    // 实测 task174/task184/task2/bl576/task353/task369/task497 共 20+ 条**正文断言全过**、
+    // 实测 20+ 条**正文断言全过**、
     // 红只来自这一条 404（红点落点与根因相距最远的那类假红）。
     // 形状照 `docs/api/openapi.yaml` 的 `GET /workspaces/{workspaceId}/git-status`
     // （required `isRepository` / `entries`，entry `{status, path}`）：**非 Git 工作区**的
     // 合法读数就是 `isRepository:false` + 空 entries —— 不虚构脏文件（脏文件数会改文件树徽标，
     // 那属于各 spec 自己的夹具面；spec 内后注册的 `page.route` 照旧覆盖本桩）。
-    //
     // ⚠️ **新增工作台 spec 的硬规矩**：任何 `goto("/workspace/**")` 且会打开「变更」面板
     // 「待提交」tab 的用例都必须经 `setupMockAuth()`（本桩在这里）；自己拼 `page.route` 的，
     // 同批补一条 `git-status` 桩。缺桩 = 正文断言全过却被三通道门判红（假红），排查入口见
@@ -2092,7 +2082,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-174 定向读数：`GET /workspaces/{id}/scheduled-tasks?size=200` 之前没有桩 ⇒ 落到真
+    // 定向读数：`GET /workspaces/{id}/scheduled-tasks?size=200` 缺桩时会落到真
     // 服务端 404，而 mock 测试的严格控制台断言（`page-failures.ts`）把 404 记为失败 ⇒ 读数用例
     // 明明拿到了数却永远红。这里补**只读列表**桩：正则限定路径以 `/scheduled-tasks` **结尾**
     // （故不会吞掉 `/scheduled-tasks/{id}` 的详情/重跑/删除路由）。
@@ -2168,10 +2158,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-149 B（C 复跑修正）：run 读面**必须注册在兜底 `**/api/v1/**` 之后**。
-    // 原来写在上方 chat 202 桩的旁边（兜底之前）⇒ LIFO 下被兜底盖住，run 表在真跑里一次都没生效
-    // （实测：C 全量 6× `GET /chat/runs/{id}` + 1× `POST …/cancel` 全部落到「未桩端点」warn）。
-    // run 读面（task-149 B）：只服务**登记过**的 run。
+    // run 读面**必须注册在兜底 `**/api/v1/**` 之后**：
+    // LIFO 下注册在兜底之前会被兜底盖住，run 表一次都不会生效
+    // （实测：`GET /chat/runs/{id}` 与 `POST …/cancel` 全部落到「未桩端点」warn）。
+    // run 读面：只服务**登记过**的 run。
     await page.route("**/api/v1/chat/runs/*", async (route) => {
         const request = route.request();
         if (request.method() !== "GET") return route.fallback();
@@ -2186,7 +2176,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
             return;
         }
-        // task-1719：审批事件是页面内推的，网络层看不到；重连那一帧会被 epoch 校验丢掉，
+        // 审批事件是页面内推的，网络层看不到；重连那一帧会被 epoch 校验丢掉，
         // 客户端只能靠 run 读面（`pendingApprovals`，见 openapi `getChatRunStatus`）补读。
         // 这里按同一张 approval registry 派生待决信封，保证「补读」与「推送」是同一份事实。
         await route.fulfill({
@@ -2228,7 +2218,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     //      否则客户端会立刻重连、把日志刷满）。
     //    - `telemetry/logs` 是 POST（api-server.ts:1109 回 `{status:"ok"}`；产品不读返回）。
     //    - `approvals/pending` 是**裸数组**（api-server.ts:523），**内容不能恒空** ——
-    //      task-161：它由 helpers/approval-registry.ts 的派生表给出（见下方 handler 注释）。
+    // 它由 helpers/approval-registry.ts 的派生表给出（见下方 handler 注释）。
     //    - `provider-connections` 是 `{ connections: [] }`（既有 spec 同形：provider-protocol-groups）。
     await page.route("**/api/v1/user-events", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
@@ -2248,10 +2238,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-161：approvals/pending **不得恒空**。裸 `[]` 不是"空数据"，是一句断言：
+    // approvals/pending **不得恒空**。裸 `[]` 不是"空数据"，是一句断言：
     // "CP 认为没有任何待决审批"。客户端拿它对账（src/stores/agent.ts:306-323
     // reconcilePendingApprovals）⇒ SSE 刚推进来的卡会被撤掉，后续点击撞
-    // `element is not detached from the DOM`（task-151 的 trace 证据）。
+    // `element is not detached from the DOM`（trace 证据）。
     // 派生表在 helpers/approval-registry.ts：生产者在 pushMockApproval()（推 SSE 的那一刻登记），
     // 消费者就是这条 handler —— 不另起第二份清单。
     await page.route("**/api/v1/approvals/pending", async (route) => {
@@ -2266,7 +2256,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // ⑥ `user-questions`：待处理提问的轮询面（`?state=pending`）。
     //    URL 带 `?state=pending` ⇒ glob **必须带尾部 `*`**（Playwright 的 `*` 不吃 `/`，但吃 query）。
     //    形状来自 preview api-server.ts:527：`{ items: [], pendingCount: 0 }`（**包装对象**，不是裸数组）。
-    //    这条是补完 ②③ 之后才浮出来的（配置域一有值，页面壳才会启动这个轮询）—— 记在 task-144 卡面。
+    // 这条轮询只在配置域有值后才启动（页面壳依赖它），所以最容易被漏桩。
     await page.route("**/api/v1/user-questions*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await route.fulfill({
@@ -2412,15 +2402,14 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             }),
         });
     });
-    // BL-318：`setupMockAuth` 是**每条 mock 用例都会调**的入口，所以会话侧投影与工作区智能体清单
+    // `setupMockAuth` 是**每条 mock 用例都会调**的入口，所以会话侧投影与工作区智能体清单
     // 必须在这里也有默认值 —— 只在 `setupMockSessions` 挂的话，只调 `setupMockAuth` 的 spec
     // （如 `chat.spec.ts` 的 beforeeach）仍会拿到兜底的 `200 {}`，UI 解析 `activeChildren.map` /
     // `agents.map` 直接 TypeError，被判成"夹具噪声红"。
-    //
     // 形状来源同 `session-projections.ts` 头注释（2026-11-05 对 stack-1 真实 CP 记录）：
     //   GET /api/v1/workspaces/{id}/agents → { agents: [{ principalId, name, templateId,
     //        templateName, createdAt, permissionsSnapshot[], bound, hooks, contextPolicy, disabled }] }
-    // task-140：`GET /api/v1/workspaces`（列表）。注册位置在兜底 `**/api/v1/**` **之后** ——
+    // `GET /api/v1/workspaces`（列表）。注册位置在兜底 `**/api/v1/**` **之后** ——
     // Playwright route 是 LIFO，后注册优先（本文件头注释第 1 条），所以这条赢兜底。
     // 默认体与 seed 同源（同一 id/name/角色），保证「列表里点进工作区」与「tab 上下文」是同一个工作区；
     // 多工作区由 `options.workspaceList` 覆盖。
@@ -2448,7 +2437,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // D-2005 / task-2070：受保护页面挂载时，占位账户区会读取调用者的 security-access 收件箱。
+    // 受保护页面挂载时，占位账户区会读取调用者的 security-access 收件箱。
     // 空收件箱是合法状态；形状按 openapi.yaml 的 SecurityAccessNotificationList 三字段
     // （items / unreadCount / nextCursor）。页面级桩后注册仍可覆盖本默认值。
     await page.route(/\/api\/v1\/user-notifications\/security-access(?:\?.*)?$/, async (route) => {
@@ -2471,12 +2460,12 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-1867：durable layout preferences are their own resource; the shell reads and writes
+    // Durable layout preferences are their own resource; the shell reads and writes
     // both scopes. The mock keeps one state machine per scope so expectedRevision, CAS conflicts
     // and the returned view follow the CP contract instead of letting PATCH fall through to 404.
     await installMockUserLayouts(page);
-    // task-1429：原来用 glob，`…/agents?includeBindable=true` 匹配不上（glob 要匹配整条 URL），
-    // 于是残差里这条被记 47 次未桩。改用带可选查询串的 regex。
+    // 用 regex 而不是 glob：`…/agents?includeBindable=true` 匹配不上 glob（glob 要匹配整条 URL），
+    // 这条会被记成未桩。带可选查询串的 regex 才能匹配。
     // 形状：`WorkspaceAgentListResponse.agents`（openapi.yaml:8545 / controller listWorkspaceAgents）；
     // 空数组是合法空集（mock 车道没有 agent 行），不是 `{}`。
     await page.route(/\/api\/v1\/workspaces\/[^/]+\/agents(?:\?.*)?$/, async (route) => {
@@ -2499,9 +2488,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
             });
         },
     );
-    // task-1724: the session context panel reads the isolation projection on mount.
-    // "workspace" is the pre-D-1982 default, so it is the neutral fixture state.
-    // task-1719: `/workspaces/mxc-install` looks like a workspace detail URL, so the
+    // The session context panel reads the isolation projection on mount.
+    // "workspace" is the default isolation scope, so it is the neutral fixture state.
+    // `/workspaces/mxc-install` looks like a workspace detail URL, so the
     // workspace fixture would otherwise answer 404 WORKSPACE_NOT_FOUND. The create dialog
     // probes it whenever it mounts; a "system MXC" snapshot is the neutral fixture state
     // (the card is usable, no managed download CTA is invented).
@@ -2539,9 +2528,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-1429：task-1426 残差聚类里的其余读面（壳一挂载就会打，缺桩即 404 NO_MOCK_FOR_ROUTE）。
+    // 其余读面（壳一挂载就会打，缺桩即 404 NO_MOCK_FOR_ROUTE）。
     // 语义：空集/中性值是**合法空数据**（mock 车道没有这些行），不是「不知道」；页面级桩后注册优先。
-    // 每条形状出处写在 evidence README（openapi + CP controller），这里只留关键契约字段。
+    // 形状出处是 openapi + CP controller，这里只留关键契约字段。
 
     // GET /api/v1/workspaces/{id}/mcp-config → `{ mcpServers }`（openapi.yaml:4615-4649；
     // ConfigController#getMcpConfig）。`canonicalIds` 是可选只读映射，空对象即可。
@@ -2614,7 +2603,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // GET /api/v1/health → `{ status }`（task-1516 起 `src/stores/cpConnection.ts` 每页启动探一次；
+    // GET /api/v1/health → `{ status }`（`src/stores/cpConnection.ts` 每页启动探一次；
     // openapi 的契约只要求 200 + `{status}`）。mock 车道没有真实 CP，未桩时请求会漏到 Vite proxy
     // 变成 502/404，被 `mock-test.ts` 的 page-failures fixture 记成 console-error ⇒ 与断言无关的连带红。
     // 这里只回最小可达性形状；**不放宽兜底**：`page-failures.ts` 的「未桩端点必须报错」原样保留，
@@ -2684,7 +2673,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // BL-318：`/settings/monitoring` 读 `versionInfo.modules.cp.version`，不桩就是 `200 {}` ⇒
+    // `/settings/monitoring` 读 `versionInfo.modules.cp.version`，不桩就是 `200 {}` ⇒
     // `Cannot read properties of undefined (reading 'cp')` 未捕获 pageerror（`full-ui-domain`
     // 的保护路由矩阵实测）。形状照抄真实 CP（2026-11-05 stack-1 `GET /api/v1/version`）。
     await page.route("**/api/v1/version", async (route) => {
@@ -2712,8 +2701,8 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     }
 
-    // BL-318：会话 run 列表与委派预算投影的默认桩（不桩就是 `**/api/v1/**` 的 `200 {}`，
-    // UI 侧 `runs.runs` 不是可迭代对象直接 TypeError：`plan0659-delegation-dag` 实测
+    // 会话 run 列表与委派预算投影的默认桩（不桩就是 `**/api/v1/**` 的 `200 {}`，
+    // UI 侧 `runs.runs` 不是可迭代对象直接 TypeError（delegation-dag 用例实测
     // `Failed to load durable child wait links {runs.runs is not iterable}`）。
     // 形状照抄真实 CP（2026-11-05 stack-1）：
     //   GET /api/v1/chat/sessions/{id}/runs → { sessionId, page, size, runs[] }
@@ -2731,7 +2720,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
                 sessionId,
                 page: Number(url.searchParams.get("page") ?? 0),
                 size: Number(url.searchParams.get("size") ?? 20),
-                // task-1719：本会话登记过的 run 必须出现在摘要里 —— 审批恢复读面
+                // 本会话登记过的 run 必须出现在摘要里 —— 审批恢复读面
                 // 是「会话 run 列表 → `GET /chat/runs/{id}` 的 pendingApprovals」。
                 // 回空数组等于断言「本会话没有在途 run」，重连补读就永远没有入口。
                 runs: runs.runsForSession(sessionId).map((record) => ({
@@ -2777,14 +2766,14 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
  * <p>为什么保留隐式默认：存量 **83 个 spec / 130 处调用**都没逐会话声明，改成 `null` 会让它们的
  * 会话从工作区列表里消失（[实测] 扫 `e2e` 下全部 `.ts` 的 `setupMockSessions(` 调用：87 文件 / 154 处）。
  * 所以默认值不动，但**把代价显式化**：① 起个名字；② 混合形态点名；③ 新夹具可用
- * `strictSessionWorkspaces: true` 换成抛错（`D-1582`）。</p>
+ * `strictSessionWorkspaces: true` 换成抛错。</p>
  */
 export const MOCK_DEFAULT_WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * `D-1582`：混合形态（部分会话声明了 `workspaceId`、部分没有）是**夹具缺陷的形状** ——
+ * 混合形态（部分会话声明了 `workspaceId`、部分没有）是**夹具缺陷的形状** ——
  * 没声明的那些会被静默归到 `MOCK_DEFAULT_WORKSPACE_ID`，于是「B 组的会话」其实是 A 的会话；
- * 点开后路由是 `/workspace/B/session/<A 的会话>`，真实 CP 在这里回 404（`D-1583` 的三层防线），
+ * 点开后路由是 `/workspace/B/session/<A 的会话>`，真实 CP 在这里回 404（三层防线），
  * 而 mock 会一路放行 ⇒ 用例读到的是「夹具造出来的混态」，不是产品行为。
  *
  * <p>存量靠隐式默认的 83 个 spec **不会**命中这条（它们一处 declaration 都没有）；只有真在写
@@ -2809,8 +2798,8 @@ function diagnoseUndeclaredSessionWorkspaces(options: MockSessionOptions): void 
 }
 
 /**
- * task-189 对接（ui-40）：会话投影 wire 构造器导出 —— 分组侧栏扇出桩
- * （helpers/grouped-sessions.ts）必须产**同一条 wire**，不能自造第二份形状（G4）。
+ * 会话投影 wire 构造器导出 —— 分组侧栏扇出桩
+ * （helpers/grouped-sessions.ts）必须产**同一条 wire**，不能自造第二份形状。
  */
 export function mockSessionWire(session: MockSessionRecord, workspaceId: string | null) {
     const now = new Date().toISOString();
@@ -2822,25 +2811,15 @@ export function mockSessionWire(session: MockSessionRecord, workspaceId: string 
         workspaceId,
         modelProvider: null,
         modelName: null,
-        // task-590：投影自带 provider 绑定 ⇒ guard 不拦、不需要 bind-defaults 重放。
+        // 投影自带 provider 绑定 ⇒ guard 不拦、不需要 bind-defaults 重放。
         providerConnectionId:
             "providerConnectionId" in session ? (session.providerConnectionId ?? null) : null,
         archived: false,
-        // `MockSessionRecord.agentPrincipalId` used to be dropped here, so a fixture could
-        // not model a Session that already has a bound Agent — the UI then detoured every
-        // send into the principal-binding dialog (removed by PLAN-0689 B3) and no `/chat`
-        // POST was ever made (2026-11-03 mock-lane: approval `switching away…` could never
-        // see the stop button). A bound principal is the normal state: `POST /sessions`
-        // requires it.
-        //
-        // Default (not just pass-through): a Session that already has a bound Agent is the
-        // *normal* server state — `POST /sessions` rejects a principal-null Session. The old
-        // pre-first-send placeholder that opened the binding dialog (ChatPanel.handleSend →
-        // `workspace-agent-principal-select`) was removed by PLAN-0689 B3; the field is still
-        // carried by the current session view. A fixture that omitted it therefore never
-        // reached the send path it was testing: no `/chat` POST, no user bubble, no stop
-        // button. Callers that wanted the old placeholder (binding-dialog flows) passed
-        // `agentPrincipalId: null` explicitly.
+        // `MockSessionRecord.agentPrincipalId` 必须带进 wire：漏掉它就建模不了「已绑定 Agent 的会话」——
+        // UI 会把每次发送绕进主体绑定弹窗，`/chat` 一条 POST 都不会发（审批用例永远看不到停止键）。
+        // 已绑定的主体才是常态：`POST /sessions` 要求它。
+        // 默认值而不只是透传：主体为 null 的会话不是合法服务端状态 —— `POST /sessions` 会拒绝它；
+        // 需要「未绑定」形态的调用方显式传 `agentPrincipalId: null`。
         agentPrincipalId:
             "agentPrincipalId" in session
                 ? (session.agentPrincipalId ?? null)
@@ -2850,17 +2829,16 @@ export function mockSessionWire(session: MockSessionRecord, workspaceId: string 
 
 export async function setupMockSessions(page: Page, options: MockSessionOptions = {}) {
     const now = new Date().toISOString();
-    // task-373：两种作用域共用同一条映射（含 agentPrincipalId 的默认值口径），差别只有
+    // 两种作用域共用同一条映射（含 agentPrincipalId 的默认值口径），差别只有
     // workspaceId —— 独立会话是显式 null，不是缺字段。
-    //
-    // D-1582：隐式归属是**有代价的** —— 见 diagnoseUndeclaredSessionWorkspaces 的注释。
+    // 隐式归属是**有代价的** —— 见 diagnoseUndeclaredSessionWorkspaces 的注释。
     const defaultWorkspaceId = options.workspaceId ?? MOCK_DEFAULT_WORKSPACE_ID;
     diagnoseUndeclaredSessionWorkspaces(options);
     /**
-     * task-373: "no workspace sessions fixture" is how the ws-less account cases declare
+     * "no workspace sessions fixture" is how the ws-less account cases declare
      * themselves. `setupMockAuth` seeds a tab workspace; without clearing it, `/workbench`
-     * redirects into that workspace and the standalone group can never render (task-38
-     * works around the same seed explicitly). Clear only when the caller omitted `sessions`
+     * redirects into that workspace and the standalone group can never render (the
+     * workspace-overview cases clear the same seed explicitly). Clear only when the caller omitted `sessions`
      * entirely; an explicit `sessions: []` keeps the workspace context (overview/picker
      * cases). The init script is registered after setupMockAuth's seed, so it wins.
      */
@@ -2890,9 +2868,9 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
         [...sessions, ...workspaceless].map((session) => [session.id, createRootBranch(now)]),
     );
 
-    // PLAN-0608 C′: the UI now creates sessions on the workspace-addressed path
+    // The UI creates sessions on the workspace-addressed path
     // (`POST /api/v1/workspaces/{workspaceId}/sessions`). Registering only the
-    // legacy glob made every `createSession: true` stub silently fall through to
+    // A glob limited to `/sessions` lets every `createSession: true` stub silently fall through to
     // the `**/api/v1/**` catch-all, which answers `200 {}` — a *silent* failure
     // that reads as success to the spec. Match both write surfaces by regex instead,
     // but never answer a workspace-addressed GET with the list.
@@ -2917,7 +2895,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 });
                 return;
             }
-            // task-373 / `D-1236` 甲案：不带 scope 逐字节不变；带 workspaceless 回独立会话；
+            // 不带 scope 逐字节不变；带 workspaceless 回独立会话；
             // 未知值 fail-closed 400（与 CP 同口径，夹具不替契约放宽）。
             const scope = new URL(route.request().url()).searchParams.get("scope");
             if (scope !== null && scope !== "workspaceless") {
@@ -2942,11 +2920,11 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 title?: string;
                 agentPrincipalId?: string;
             } | null;
-            // task-373：`POST /sessions`（无工作区段）= 独立会话；工作区路径仍落工作区。
+            // `POST /sessions`（无工作区段）= 独立会话；工作区路径仍落工作区。
             const isWorkspaceless = pathname === "/api/v1/sessions";
             const created = {
                 id: `mock-session-${Date.now()}`,
-                // task-52 / batch-02 ②：默认标题已本地化（`workspace.sessionDefaultTitle`）。
+                // 默认标题已本地化（`workspace.sessionDefaultTitle`）。
                 // mock 侧沿用同一句中文文案：客户端现在**总是**显式传 title，这个 fallback 只在
                 // 别处直接 POST 而没有 title 时兜底（与 CP 的 `"Untitled"` 同为后端兜底角色）。
                 title: body?.title ?? "未命名会话",
@@ -2956,7 +2934,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 workspaceId: isWorkspaceless ? null : "11111111-1111-4111-8111-111111111111",
                 modelProvider: null,
                 modelName: null,
-                // task-590：新建设会话与既有会话同形（投影字段集必须一致，否则 typecheck:e2e 记账）。
+                // 新建会话与既有会话同形（投影字段集必须一致，否则 typecheck:e2e 记账）。
                 providerConnectionId: null,
                 archived: false,
             };
@@ -2977,7 +2955,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
         });
     });
 
-    // C1（2026-11-04 合入）：composer 发送前会先 `POST /sessions/{id}/bind-defaults`，
+    // composer 发送前会先 `POST /sessions/{id}/bind-defaults`，
     // 只有端点回带 `providerConnectionId` 才会真正发送；否则弹「绑定引导」并把消息挂起
     // （ChatPanel.handleSend → guardProviderBinding）。统一在此补齐夹具，否则所有
     // 「发送后断言」的 mock 用例都会在发送前被拦下（mock lane 基线红）。
@@ -3015,9 +2993,9 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
             await route.fallback();
             return;
         }
-        // task-136：team_tasks 只读投影（D-1821 / task-188 S2，`api.ts:3477` 已调）。缺桩时
+        // team_tasks 只读投影（`api.ts:3477` 已调）。缺桩时
         // 落到下面「sessionId = team-tasks ⇒ 404」分支，page-failures 把它算成真失败
-        // （task-174 两 spec 6 红）。空列表是合法读面（面板空态），不伪造任务行。
+        // （两个 spec 共 6 条红）。空列表是合法读面（面板空态），不伪造任务行。
         if (parts.at(-1) === "team-tasks" && route.request().method() === "GET") {
             await route.fulfill({
                 status: 200,
@@ -3128,10 +3106,10 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
         });
     });
 
-    // BL-318：四类会话投影默认桩。注册在本函数**最后**——Playwright 后注册者优先，所以它们会
+    // 四类会话投影默认桩。注册在本函数**最后**——Playwright 后注册者优先，所以它们会
     // 盖过上面的 `**/api/v1/sessions/**` 兜底；未知后缀仍按上面的规则落 404（本段只匹配这四条
     // 固定后缀，不做通配 200）。
-    // BL-318 取证用临时开关：默认 true。跑"先红"对照时置 false（关掉公共投影桩，露出真 404 噪声）。
+    // 取证用临时开关：默认 true。跑"先红"对照时置 false（关掉公共投影桩，露出真 404 噪声）。
     if (options.projections !== false && process.env.XIHE_MOCK_PROJECTIONS !== "0") {
         await stubSessionProjectionsForAllSessions(page, {
             participants: participantRoster({ agentPrincipalId: MOCK_BOUND_PRINCIPAL_ID }),

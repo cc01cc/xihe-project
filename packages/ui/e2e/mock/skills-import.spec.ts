@@ -131,7 +131,7 @@ test.describe("实例层技能导入（task-167）", () => {
             });
         });
 
-        // PLAN-0772 M2：技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
+        // 技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
         await page.goto("/resources/skills?layer=INSTANCE");
 
         const entry = page.getByTestId("skills-import");
@@ -170,7 +170,7 @@ test.describe("实例层技能导入（task-167）", () => {
             }),
         );
 
-        // PLAN-0772 M2：技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
+        // 技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
         await page.goto("/resources/skills?layer=INSTANCE");
 
         const entry = page.getByTestId("skills-import");

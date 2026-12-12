@@ -42,9 +42,9 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
     });
 
     test("VIEWER：成员页不渲染成员列表，管理动作区不出现", async ({ page }) => {
-        // task-163：`workspace` 是 seed 字段，管不到 /me/permissions（那里此前恒 WS_OWNER）
+        // `workspace` 是 seed 字段，管不到 /me/permissions（那里此前恒 WS_OWNER）
         // ⇒ 必须同时给 workspaceRole/workspaceAdmin，否则 VIEWER 用例拿到的仍是 OWNER。
-        // task-176：VIEWER 必须**成组**表达 —— 单点压 `workspaceRole`/`workspaceAdmin` 挡不住
+        // VIEWER 必须**成组**表达 —— 单点压 `workspaceRole`/`workspaceAdmin` 挡不住
         // `canWorkspaceAdmin` 的第一条短路（`isAdmin` = `capabilities.isInstanceAdmin`，夹具默认 true），
         // 而清空 caps 又会踩 `workspaceAdminOf` 缺失。`viewer` 预设三处同时自洽。
         await setupMockAuth(page, {
@@ -70,9 +70,9 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
     });
 
     test("VIEWER 仍能进入 chat 面（角色门不误伤只读用户）", async ({ page }) => {
-        // task-163：`workspace` 是 seed 字段，管不到 /me/permissions（那里此前恒 WS_OWNER）
+        // `workspace` 是 seed 字段，管不到 /me/permissions（那里此前恒 WS_OWNER）
         // ⇒ 必须同时给 workspaceRole/workspaceAdmin，否则 VIEWER 用例拿到的仍是 OWNER。
-        // task-176：VIEWER 必须**成组**表达 —— 单点压 `workspaceRole`/`workspaceAdmin` 挡不住
+        // VIEWER 必须**成组**表达 —— 单点压 `workspaceRole`/`workspaceAdmin` 挡不住
         // `canWorkspaceAdmin` 的第一条短路（`isAdmin` = `capabilities.isInstanceAdmin`，夹具默认 true），
         // 而清空 caps 又会踩 `workspaceAdminOf` 缺失。`viewer` 预设三处同时自洽。
         await setupMockAuth(page, {
@@ -121,7 +121,7 @@ test.describe("会话矩阵 M3 — TO 收件人候选", () => {
         );
     });
 
-    // task-897：原「默认预选 PRIMARY，单选取而代之」随「代发身份」入口整块退役
+    // 原「默认预选 PRIMARY，单选取而代之」随「代发身份」入口整块退役
     // （`InputArea.vue:586-587` 说明 D-1882③ / task-55；`:280` `toTargetIds` 空初值）。
     // 按 D-1930 删除该用例，不改成「初始为空」的同名异义壳。
 

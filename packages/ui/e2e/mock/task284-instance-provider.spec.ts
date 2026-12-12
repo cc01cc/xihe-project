@@ -72,7 +72,7 @@ async function createConnection(page: Page, input: NewConnection) {
     await expect(modal).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     await modal.getByTestId("provider-connection-form-label").fill(input.label);
     await modal.getByTestId("provider-connection-form-key").fill(input.key);
-    // task-146：新建连接默认是「绑定已有凭据」态，没有 key 输入框 ⇒ 先切「内联新建」再填。
+    // 新建连接默认是「绑定已有凭据」态，没有 key 输入框 ⇒ 先切「内联新建」再填。
     await modal
         .getByTestId("provider-credential-mode-inline")
         .click({ timeout: ACTION_TIMEOUT_MS });
@@ -95,13 +95,11 @@ async function createConnection(page: Page, input: NewConnection) {
 }
 
 // ---------------------------------------------------------------------------
-// task-135 · 链路档位守卫（2026-11-15）
-//
+// 链路档位守卫
 // 本文件是 **preview 链路专属**：页面要 vite 挂 mock 中间件（`XIHE_UI_MOCK_API=1`）才有数据，
 // 而且文件头注释明写「不调 setupMockAuth」（它的 `**/api/v1/**` 兜底会盖掉真写面 ⇒ 假绿）。
 // 在 index 链路的 mock 车道里这些用例只会落到登录页 ⇒ 必须**显式跳过并写明原因**，
 // 不许静默跳过（静默 = 把「没测」伪装成「没有这条」）。
-//
 // 链路推导：`resolveExpectedChain()`（`e2e/helpers/chain.ts:61-75`）—— 显式 `XIHE_E2E_EXPECT_CHAIN`
 // 优先，否则按 `XIHE_UI_MOCK_API` 推导（未设 ⇒ "index"）。所以默认 `test:mock` 跳过；
 // 想真跑本文件：`XIHE_E2E_EXPECT_CHAIN=preview` + 文件头那条跑法。

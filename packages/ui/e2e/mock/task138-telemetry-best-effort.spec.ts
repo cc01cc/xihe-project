@@ -1,4 +1,4 @@
-// timeout-exempt: 等一次 telemetry flush（FLUSH_INTERVAL = 5 s）+ 页面首屏，预算按 20 s 记（task-138）
+// timeout-exempt: 等一次 telemetry flush（FLUSH_INTERVAL = 5 s）+ 页面首屏，预算按 20 s 记
 /**
  * task-138（源 `task-64` 的「遥测失败静默」无判据）：`POST /api/v1/telemetry/logs` 的三条最小判据。
  *
@@ -24,7 +24,7 @@
  * ②`recordEvent`（`ui.unhandled_error` / `ui.unhandled_rejection`）⇒ 条目带 `eventId`/`eventType`/`errorCode`
  * 与粗化维度，由 `installGlobalErrorTelemetry()`（`src/lib/logger.ts:523`）挂 `error`/`unhandledrejection`，
  * **且它确实在生产入口接线**（`src/main.ts:8` import、`:49` 调用）—— 本 spec 只走 ①，因为本 spec 的触发面
- * 是「产品错误路径打日志」；②的形状断言属 `task-139`（触发 `Promise.reject` ⇒ 断言批次里出现 `ui.unhandled_rejection`）。</p>
+ * 是「产品错误路径打日志」；②的形状断言归另一条用例（触发 `Promise.reject`）。</p>
  */
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";

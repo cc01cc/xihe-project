@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0659 T1.2：actor 徽标的**真浏览器证据**（mock 车道，无后端）。
  *
@@ -9,7 +9,7 @@
  *    **没有「代发身份」入口**，谁作答由 TO 决定）⇒ 服务端把该轮归因到第二个主体，
  *    混主体成立后过程行才挂 actor 徽标（单主体线程不重复刷身份）。
  *
- * 注意：历史消息没有归因（BL-197），所以本 spec 必须走**真实发送 + SSE 事件**，
+ * 注意：历史消息没有归因，所以本 spec 必须走**真实发送 + SSE 事件**，
  * 不能用 `/messages` 历史桩造多主体——那是夹具假装，不是产品行为。
  *
  * 截图落 `XIHE_EVIDENCE_DIR`（见 `helpers/evidence.ts`）。
@@ -41,7 +41,7 @@ test.describe("PLAN-0659 T1.2 — actor 徽标", () => {
         await setupMockAuth(page, {
             sse: {
                 tokens: ["静态检查已跑完：", "2 个文件中 0 error。"],
-                // task-1148：第一轮 alpha、第二轮 beta —— 混主体证据靠「服务端按 TO 归因」，
+                // 第一轮 alpha、第二轮 beta —— 混主体证据靠「服务端按 TO 归因」，
                 // 不再有「代发身份」入口可以把作者改写成某个 agent。
                 participantId: ["part-agent-alpha", "part-agent-beta"],
                 toolCall: { tool: "read_file", toolCallId: "tc-alpha", arguments: {} },

@@ -10,10 +10,10 @@
  *
  * | 页 | 写面 | 只读时的形态 | 出处 |
  * | --- | --- | --- | --- |
- * | `/resources/mcp` | JSON 配置 textarea（+ 保存按钮、远程 OAuth 授权按钮） | textarea **在 DOM 且 disabled**；保存/授权按钮 **不渲染** | `McpResourceView.vue:42` 传 `:readonly`；`WorkspaceMcpPanel.vue:240` `disabled`、`:245`/`:279` `v-if="!readonly"` |
- * | `/resources/credentials` | 新建 / 删除凭据 | 没有原子 `credential_manage` ⇒ 403 说明卡**在 DOM**、新建按钮**不渲染** | `CredentialsPanel.vue:43` `canManage`、`:185`/`:196` |
- * | 工作区设置 › 技能 | **本层没有写面**（未接线，与角色无关） | 「写面未接线」提示在 DOM，无任何写控件 | `WorkspaceSkillsPanel.vue` |
- * | `/resources/knowledge` | **没有实体**（后端缺口 G3，D-1019） | 缺口说明在 DOM，写入口已撤 | `KnowledgeResourceView.vue:26/35` |
+ * | `/resources/mcp` | JSON textarea（+ 保存、OAuth 授权） | textarea **在 DOM 且 disabled**；保存/授权 **不渲染** |
+ * | `/resources/credentials` | 新建 / 删除凭据 | 无原子 `credential_manage` ⇒ 403 说明**在 DOM**、新建按钮**不渲染** |
+ * | 工作区设置 › 技能 | **本层没有写面** | 「写面未接线」提示在 DOM，无写控件 |
+ * | `/resources/knowledge` | **没有实体**（后端缺口） | 缺口说明在 DOM，写入口已撤 |
  *
  * ⇒ 判据必须**逐页取本页的真形态**。硬套「控件 disabled 且在 DOM」会得到两种假绿：
  * ① 在「本来就没有写面」的两页上恒真（空转断言）；② 在「按产品口径不渲染」的两页上必红，
@@ -110,7 +110,7 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
             }),
         }),
     );
-    // task-1505：WorkspaceMcpPanel 已改为「实例注册表的开关清单」，挂载即读 mcp-effective；
+    // WorkspaceMcpPanel 已改为「实例注册表的开关清单」，挂载即读 mcp-effective；
     // mcp-config 不再是本面板读源。没有明文桩时面板落错误态、行与开关都不渲染。
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-effective`, (route) =>
         route.fulfill({
@@ -131,7 +131,7 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
             body: JSON.stringify({ disabled: [] }),
         }),
     );
-    // task-1505：凭据资源表把 USER / WORKSPACE / INSTANCE 三路合并成一个「归属」列，
+    // 凭据资源表把 USER / WORKSPACE / INSTANCE 三路合并成一个「归属」列，
     // 三条列表读面都要求 `credentials[]` 信封；兜底 `{}` 会让凭据面板在 loadAll 中抛
     // "Cannot read properties of undefined (reading 'map')"，刷新按钮也不会从 disabled 恢复。
     await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, (route) =>
@@ -204,7 +204,7 @@ async function bootResourcePage(page: Page, options: BootOptions): Promise<void>
         );
     }
 
-    // task-1505：工作区 MCP 开关的写权限是 `workspaceAdminOf`，不是 `canWriteWorkspace`。
+    // 工作区 MCP 开关的写权限是 `workspaceAdminOf`，不是 `canWriteWorkspace`。
     // 阳性对照需要显式给「本工作区 admin」；`canWrite: true` 只说明内容可写。
     if (options.canWrite === true) {
         // The positive control has to carry the workspace in BOTH projections:
@@ -309,7 +309,7 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         // 资源区只剩指路卡 ⇒ 必须落在 `ws-settings-mcp`，而不是 `resources-header`）。
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
 
-        // task-1505：写面已从 JSON textarea 改为「实例注册表的开关清单」。
+        // 写面已从 JSON textarea 改为「实例注册表的开关清单」。
         // ① 写面**在 DOM**（不是"整块没渲染"）——这是「没权限」与「没渲染」的分水岭。
         await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
         // ② 而且它带着读面内容（配置真被渲染了，不是空壳占位）。
@@ -376,7 +376,7 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await bootResourcePage(page, { role: "VIEWER" });
         await page.goto(`/workbench/${WORKSPACE_ID}/settings?tab=skills`, { waitUntil: "load" });
 
-        // 新宿主（D-1432/task-41）：设置页 skills tab 挂的就是同一个面板组件。
+        // 新宿主：设置页 skills tab 挂的就是同一个面板组件。
         await expect(page.getByTestId("ws-settings-skills")).toBeVisible();
         await expect(page.getByTestId("workspace-skills-panel")).toBeVisible();
         // **本层写面不存在是设计态，不是权限态** —— 断言它必须写在页面上（否则读者会以为是自己没权限）。
@@ -392,7 +392,7 @@ test.describe("R17 VIEWER 只读 · 资源页写面", () => {
         await page.goto("/resources/knowledge", { waitUntil: "load" });
 
         await expect(page.getByTestId("resources-knowledge-gap")).toBeVisible();
-        // D-1019：撤掉的是入口不是能力；这句必须还在，否则读者会来问"哪里能建库"。
+        // 撤掉的是入口不是能力；这句必须还在，否则读者会来问"哪里能建库"。
         await expect(page.getByTestId("resources-knowledge-write-gone")).toBeVisible();
         // 一层都不存在 ⇒ 不画层 tab（画了就是编造能力）。
         await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);

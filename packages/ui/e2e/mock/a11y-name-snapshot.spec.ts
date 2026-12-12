@@ -42,7 +42,7 @@ const RUN_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const REQUEST_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * Runtime locale SSOT is `zh-Hans` / `en` (task-1440). Snapshot files keep the historical
+ * Runtime locale SSOT is `zh-Hans` / `en` . Snapshot files keep the historical
  * `zh-CN` / `en-US` keys so existing baselines still parse; the mapping happens at serialization.
  */
 const LOCALES = ["zh-Hans", "en"] as const;
@@ -192,7 +192,7 @@ async function serveApprovalDeps(page: Page): Promise<void> {
 const FACES: Face[] = [
     {
         id: "01-session-list",
-        // task-2225: the workspace overview keeps the same sidebar session list/search as a
+        // the workspace overview keeps the same sidebar session list/search as a
         // concrete Session, so this face covers both the overview shell and that shared entry.
         label: "① 工作区概览 / 工作区外壳",
         url: `/workbench/${WORKSPACE_ID}`,
@@ -307,7 +307,7 @@ type ExpectedFaceDeltas = Partial<
 >;
 
 /**
- * 2026-12-08 (task-1900): the 2026-11-22 baseline is immutable evidence, so route-scope and
+ * 2026-12-08 : the 2026-11-22 baseline is immutable evidence, so route-scope and
  * accessible-name evolution is accounted for here instead of being papered over with a baseline
  * rewrite. Every entry is exact (role + full name) and counted; a stale `from` throws, and a stale
  * `to` makes the normal diff fail. Anything not listed still fails as drift.

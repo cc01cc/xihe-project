@@ -4,7 +4,7 @@ import { MATRIX_AGENT_ALPHA, MATRIX_OWNER, setupMockParticipants } from "./helpe
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1741 / D-1995: model binding is not a Session property.
+ * model binding is not a Session property.
  *
  * - no TO/CC: the message is posted even when no model/connection exists;
  * - TO an Agent with no default model: fail before `/chat` and say the Agent configuration is wrong;

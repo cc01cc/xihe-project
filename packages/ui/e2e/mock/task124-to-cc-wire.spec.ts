@@ -1,6 +1,6 @@
-// timeout-exempt: 走完整发送路径（202 + 乐观插入），含 CC/TO chip 交互（task-124）
+// timeout-exempt: 走完整发送路径（202 + 乐观插入），含 CC/TO chip 交互
 /**
- * task-124（源 `cp-1` 的 `task-121` 缺的那条前提）：**清空 TO chip 但保留 CC 时，UI 到底发了什么**。
+ * **清空 TO chip 但保留 CC 时，UI 到底发了什么**。
  *
  * <p>结论口径（本卡只钉 UI 侧 wire，**不断言 CP 行为**）：请求体同时带两个键 ——
  * `toParticipantIds: []`（显式空，不是省略）与 `cc: [<participantId>]`（非空）。
@@ -10,7 +10,7 @@
  * 零覆盖；单测只到 `emit`/`body` 两层，中间还隔着 `ChatPanel.handleSend` → `submitMessage` →
  * `useSSE` 三跳（任一跳把 `[]` 当 falsy 掉，单测都发现不了）。</p>
  *
- * <p>只观察 `POST /api/v1/chat` 的请求体：不 mock 业务行为、不改 CP、不改 `D-1273` 语义。</p>
+ * <p>只观察 `POST /api/v1/chat` 的请求体：不 mock 业务行为、不改 CP、不改 TO/CC 语义。</p>
  */
 import { randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/mock-test";

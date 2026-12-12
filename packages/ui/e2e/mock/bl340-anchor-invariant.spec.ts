@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-340 —— 上滚时窗口换页**不得**把滚动位置往下拽（闭环自激回归判据）。
  *
@@ -25,7 +25,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 const SESSION_ID = "bl340-anchor-session";
 const TOTAL = 240;
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-// task-37：End 跳到底的阈值取自 **1200 条消息**的读数（`.tmp/xh/task31b/jump1200-summary.json`，187 样本），
+// End 跳到底的阈值取自 **1200 条消息**的读数（`.tmp/xh/task31b/jump1200-summary.json`，187 样本），
 // 因此必须跑在同规模夹具上。240 条夹具上同一协议实测库写尾部到 21 次（36 样本，`.tmp/xh/task31b/quiet12.log`）
 // 且在 20 次上限上直接假红 —— 规模不同，读数不可互换。
 const JUMP_SESSION_ID = "bl340-anchor-jump";
@@ -33,7 +33,7 @@ const JUMP_TOTAL = 1200;
 /** 容差：锚定/亚像素抖动允许 8px，超过即视为"被拽回底部"。 */
 const TOLERANCE_PX = 8;
 
-/** task-37 / D-1689：「End 跳到底」的三项判据阈值（来源见对应测试注释）。 */
+/**「End 跳到底」的三项判据阈值（来源见对应测试注释）。 */
 const JUMP_SETTLE_MAX_MS = 300;
 const JUMP_LIBRARY_WRITES_MAX = 30;
 const JUMP_SAMPLES = 3;
@@ -491,7 +491,7 @@ test.describe("BL-340：上滚时窗口换页不得回跳", () => {
      * **首跳（单步最大回跳 px）中位 ≤ 600px**。
      *
      * 为什么是 fixme（task-116 审计改写，原措辞「修复中」已过期）：
-     *  - `internal/A03-xihe/docs/backlog/registry.md` 对 BL-340 的登记是
+     * - 台账对这条判据的登记是
      *    「【P1｜已定位未修】…**验收判据已重定义（判 3 不可用）**」，台账并记
      *    「判 3 与**首跳**两项判据实测不可用」——即**这条判据本身被判为不可用**。
      *  - 依据（证据 §17/§18）：首跳是唯一对"抖动"敏感的指标，但**跨会话不可比** ——

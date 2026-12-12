@@ -6,7 +6,7 @@ import { installContextEventStream } from "./context-events";
 import { mockRunsFor } from "./run-registry";
 
 /**
- * task-590：mock 车道的「能走完发送路径」夹具。
+ * mock 车道的「能走完发送路径」夹具。
  *
  * <p>为什么需要它：单靠 `setupMockSessions` 拿不到 `POST /api/v1/chat` —— 发送路径上有四道前提，
  * 少一道就静默停在中途（实测：点发送后既无 `POST /chat`、也无气泡、输入框内容仍在，且**没有**

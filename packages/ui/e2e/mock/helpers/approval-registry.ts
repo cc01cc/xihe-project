@@ -1,14 +1,14 @@
 import type { Page } from "@playwright/test";
 
 /**
- * task-161：审批「待决摘要」的**派生表**。
+ * 审批「待决摘要」的**派生表**。
  *
  * ## 为什么需要它（根因，不是补一个空数组）
  * 客户端 `GET /api/v1/approvals/pending` 的返回值是**对账依据**：`src/stores/agent.ts:306-323`
  * `reconcilePendingApprovals` 会把「本会话不在摘要里 / count=0」的本地审批卡**直接撤掉**
  * （`removeApprovalRequest(..., "dispatch_unknown")`）。所以这个端点恒回 `[]` 不是"空数据"，
  * 而是一句**断言**：「CP 认为没有任何待决审批」—— 于是 SSE 刚推进来的卡在一个轮询周期内就被撤掉，
- * 后续点击必然撞上 `element is not detached from the DOM`。实测症状与证据见 `task-151`。
+ * 后续点击必然撞上 `element is not detached from the DOM`（实测症状与证据见审批恢复用例）。
  *
  * ## 派生源（唯一）：`pushMockApproval` 推进 SSE 的那一刻
  * 审批事件是 spec 在**页面内**用自建 `ReadableStream` 推的（`addInitScript` 覆盖 `window.fetch`），
@@ -167,7 +167,7 @@ export async function pushMockApproval(
     page: Page,
     event: Record<string, unknown> & MockApprovalEvent,
 ): Promise<void> {
-    // task-1719：审批事件带 runId ⇒ 必须同时把 run 登记进 run 表。真实 CP 在该 run 有 pending
+    // 审批事件带 runId ⇒ 必须同时把 run 登记进 run 表。真实 CP 在该 run 有 pending
     // approval 时一定存在 run 行（`GET /chat/runs/{id}` 是 openapi 指定的恢复读面），
     // 登记表缺这一行会让「重连补读」变成 404 —— 是夹具缺口，不是产品行为。
     if (typeof event.runId === "string" && event.runId.length > 0) {

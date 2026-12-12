@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0678 · UI 配置面与"注入实证"的对应关系（只覆盖**当前已存在**的 UI 面）。
  *
@@ -61,7 +61,7 @@ test.describe("PLAN-0678 UI 配置面", () => {
 
     test("#1 模板名来自 API 响应：A ⇒ 显示 A；改响应 + reload ⇒ 显示 B", async ({ page }) => {
         await stubTemplates(page, "A 模板");
-        // task-2085/WUI-004：请求模板管理已迁到资源区，设置页只留迁移说明。
+        // 请求模板管理已迁到资源区，设置页只留迁移说明。
         await page.goto("/resources/model-templates?layer=USER");
 
         await expect(page.getByTestId("model-templates-view")).toBeVisible({

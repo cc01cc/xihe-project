@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-348 段 2（**已入库的 90s 长跑探针**）：90 秒连续滚动下的 heap 时间序列。
  *

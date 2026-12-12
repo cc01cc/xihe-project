@@ -5,7 +5,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0635 M3: `/export` is a **real download** (`Response.blob()` → `URL.createObjectURL` →
+ * `/export` is a **real download** (`Response.blob()` → `URL.createObjectURL` →
  * `<a download>` click). jsdom cannot observe any of that, so the unit lane can at best assert that
  * the fetch happened; only a real browser can prove that Chromium opened a download, honoured the
  * filename and wrote the bytes. That is the whole reason this spec exists.

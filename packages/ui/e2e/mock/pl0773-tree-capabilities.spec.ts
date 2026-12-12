@@ -2,7 +2,7 @@ import { expect, test } from "./helpers/mock-test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * PLAN-0773 M0-4（task-144）第 4 条能力：**虚拟化**必须在真浏览器里验。
+ * 第 4 条能力：**虚拟化**必须在真浏览器里验。
  *
  * 为什么不进单测：`jsdom` 没有布局（`offsetHeight`/`getBoundingClientRect()` 恒 0）⇒ 虚拟化窗口会算出
  * 「0 项可见」，而这个 0 **假红与假绿不可分辨**。本 spec 读的是预览页从 **DOM 实测量出来的读数**。

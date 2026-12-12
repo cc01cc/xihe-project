@@ -137,7 +137,7 @@ test.describe("PLAN-269 viewport matrix: desktop-720p", () => {
     test("workspace toolbar and composer remain usable at 720p", async ({ page }) => {
         await setupViewportFixtures(page);
         await page.goto(SESSION_PATH);
-        // Session pages carry the container tab row, not workspace-nav-* (task-118).
+        // Session pages carry the container tab row, not workspace-nav-* .
         await expect(page.getByTestId("workspace-conversation")).toBeVisible();
         await expect(page.getByTestId("chat-input")).toBeVisible();
         await expectNoHorizontalOverflow(page);
@@ -151,7 +151,7 @@ test.describe("PLAN-269 viewport matrix: mobile", () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 
     /**
-     * D-01：390 下用户偏好设置页曾整页横向溢出，右侧配色/预格式块被裁。
+     * 390 下用户偏好设置页曾整页横向溢出，右侧配色/预格式块被裁。
      * `main` 的 `min-w-0` 与层序徽标换行修复后，文档根必须收进视口。
      */
     test("settings user-preference stays bounded at 390", async ({ page }) => {
@@ -163,7 +163,7 @@ test.describe("PLAN-269 viewport matrix: mobile", () => {
         await expectNoHorizontalOverflow(page);
     });
 
-    // task-174：原用例「开 files sheet→两断言→截图→关→开 chat sheet→溢出/可见性两断言」，
+    // 原用例「开 files sheet→两断言→截图→关→开 chat sheet→溢出/可见性两断言」，
     // 截图夹在中间 ⇒ 非 linux 的 skip 会让后段三条断言消失。前置抽成 helper：
     // 行为用例保留全部断言（不含截图），视觉用例只截图。
     async function openMobileSheets(page: Page) {

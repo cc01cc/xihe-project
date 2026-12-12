@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-329 · 长会话窗口化预算（把"人工测量过的数字"变成可回归的门）。
  *
@@ -37,7 +37,7 @@ const BUDGET = {
     domNodesHardFail: 5_000,
     heapMb: 80,
     heapMbHardFail: 120,
-    // PLAN-0722：long task 是 FPS 的粗代理，4s 内计数会把宿主 GC/光栅也算进去。
+    // long task 是 FPS 的粗代理，4s 内计数会把宿主 GC/光栅也算进去。
     // 5 次串行实测 0/0/0/0/4；4-worker 全量实测 3/7。阈值 2 在并行 lane 不可判定，
     // 放宽到 8（仍能抓住 >8 的持续卡顿），代价：失去细粒度性能回归，仅保留灾难线。
     longTasksPer4s: 8,
@@ -173,7 +173,7 @@ test.describe("BL-329 长会话窗口化预算", () => {
      * - 初始到底（app 的 `defaultScrollPosition`）、滚到中部、往返到顶/到底：只关心**几何**（窗口换页后行数/DOM 是否回收），
      *   不关心 `mode`；脚本设 `scrollTop` 不置用户意图（`messageScrollerViewport.vue` 的 wheel/touchmove/键盘白名单才会置位）。
      * - **潜在坑（不是当前缺陷）**：若将来在此用例里加"流式内容到达时是否保持跟随"这类断言，
-     *   **必须先 `dispatchEvent(new WheelEvent("wheel", { deltaY: -120 }))`** 再改位置，否则测到的是程序化滚动语义（会被跟随逻辑拽回）。
+     * **必须先发一条 `WheelEvent`（`deltaY: -120`）** 再改位置，否则测到的是程序化滚动（会被跟随逻辑拽回）。
      * - long-task 采集用的是脚本滚动循环，**不含 wheel 事件处理成本**，因此是真实滚动的**下界**（结论偏乐观，勿当上限引用）。
      */
     test("2k 消息：渲染行 / DOM / heap / long task 都在预算内，往返后回收", async ({ page }) => {

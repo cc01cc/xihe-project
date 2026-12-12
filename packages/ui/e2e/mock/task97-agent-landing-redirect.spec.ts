@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-96 / task-97：资源区的「智能体」页已摘除（用户裁定「智能体是组织成员，不是资源」），
+ * 资源区的「智能体」页已摘除（用户裁定「智能体是组织成员，不是资源」），
  * 旧 URL 一律 **302 到新家**，不是 404。本 spec 是这条分流的**唯一** e2e 契约：
  *
  * <ul>
@@ -14,12 +14,12 @@ import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
  *   <li>详情深链 `/resources/agents/<pk>` 同样 302 到**列表级**落点（不 404）。</li>
  * </ul>
  *
- * <p><b>判据必须两层</b>（cp-1 口径）：① URL 终态 `toHaveURL` —— 只钉状态码等于没证明分流到哪
+ * <p><b>判据必须两层</b>：① URL 终态 `toHaveURL` —— 只钉状态码等于没证明分流到哪
  * （六条旧 URL 里四条分流不同，只钉状态码等于六条用例测同一件事）；② 宿主页标识可见 +
  * `settings-not-found` 计数 0 —— 证明「跳进能用的页面」而不是「跳进另一条死路」。
  * 三个目标字符串是**跨面契约**，逐字写死；不写 `toContain("members")` 这类宽断言。</p>
  *
- * <p><b>旧 query 必须被剥掉</b>（task-97 裁定 A，2026-11-15）：vue-router 4 的 `handleRedirectRecord` 是
+ * <p><b>旧 query 必须被剥掉</b>：vue-router 4 的 `handleRedirectRecord` 是
  * `assign({ query: to.query, … }, newTargetLocation)` ⇒ 返回值不带 `query` 键时旧 query 会被继承，落地 URL 变成
  * `/members?layer=USER` 这类**过期参数**（落地页可能自行解读 `?layer`）。src 侧 `agentResourceLocation()`
  * 三条出口已显式 `query: {}`；本 spec 因此钉**不带 query** 的终态 —— 期望里一旦出现 `?layer=` 就是回归。</p>

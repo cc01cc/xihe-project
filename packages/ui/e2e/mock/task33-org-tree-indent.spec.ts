@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { setupMockAuth } from "./helpers/auth";
-// 走 mock 车道的公共失败门禁（BL-318）：console error / pageerror / 非预期 >=400 自动断言。
+// 走 mock 车道的公共失败门禁：console error / pageerror / 非预期 >=400 自动断言。
 import { expect, test } from "./helpers/mock-test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
@@ -86,7 +86,7 @@ async function expandThreeLevels(page: Page) {
 }
 
 /**
- * task-135：行读数加两样 —— 引导线的**条数**与每条相对盒左缘的 x。
+ * 行读数加两样 —— 引导线的**条数**与每条相对盒左缘的 x。
  * 引导线是绝对定位在 label 内的 1px 竖线（`[data-guide-line]`），因此它的位置也只有在
  * 真浏览器里才量得出来；jsdom 里 `getBoundingClientRect` 恒为 0，量了也是假绿。
  */

@@ -1,9 +1,7 @@
-// task-155：主栏页签行上限与溢出策略。
-//
+// 主栏页签行上限与溢出策略。
 // task-1738 起主栏页签按会话隔离：打开多个会话不再累积成 workspace-global 页签。
 // 溢出态必须在同一会话内构造，本文件用「合法面板 + 会话主区迁移夹具」把主栏铺满，
 // 再通过行尾「+」创建一个空白页签制造第 9 个页签。
-//
 // 判据保持不变：
 //   ① 上限生效（8 个可见页签，第 9 个进溢出）；
 //   ② 溢出触发器显示计数并能列出溢出页签；
@@ -53,7 +51,7 @@ async function boot(page: Page): Promise<void> {
     await setupMockSessions(page, {
         sessions: SESSIONS.map((id) => ({ id, title: id })),
     });
-    // task-1867: the workbench withholds its default geometry until the CP layout GET
+    // the workbench withholds its default geometry until the CP layout GET
     // resolves. Without this stub the request would reach the catch-all 404 and the
     // shell would stay on its loading surface.
     await page.route(/\/api\/v1\/user-layouts(?:\/.*)?$/, async (route) => {

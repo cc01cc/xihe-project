@@ -1,10 +1,9 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 
-// PLAN-0753 M1 (F2, task-167 render matrix): code blocks must follow the document scheme —
+// Code blocks must follow the document scheme —
 // the shiki singleton emits BOTH palettes as CSS custom properties (defaultColor: false) and
 // styles/main.css picks one by the Tailwind dark class on <html>. Nothing may pin a theme.
-//
 // The component pipeline (dual-var emission + DOMPurify survival) is covered by unit tests
 // (CodeBlockToken.spec / CodeBlock.spec); this probe proves the stylesheet half in a REAL
 // browser: inject shiki-shaped output (the exact shape CodeBlock renders via v-html), toggle

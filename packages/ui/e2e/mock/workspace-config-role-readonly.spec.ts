@@ -68,7 +68,7 @@ interface ConfigCall {
 async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCall[] }> {
     const calls: ConfigCall[] = [];
 
-    // task-133 / task-414：面板的只读判据是 `!auth.canManageWorkspace`（`WorkspaceConfigPanel.vue:36`），
+    // 面板的只读判据是 `!auth.canManageWorkspace`（`WorkspaceConfigPanel.vue:36`），
     // 而管理面是**能力位** `workspaceAdminOf`（`stores/auth.ts:234-238`），不再按角色名判 ⇒
     // 只 seed `workspaceRole: "OWNER"` 等于造了个现实中不存在的属主，写面会整块消失，
     // 「扫描器自证」那条阳性对照因此恒红（同型先例：`views/settings/__tests__/ToolFacesView.spec.ts:93`）。
@@ -262,7 +262,6 @@ function expectReadOnlyTraffic(calls: ConfigCall[]): void {
     // ②-a 至少一次**显式 per-workspace 层**读：这是本页存在的理由（读本工作区自己的行）。
     expect(reads.filter((call) => call.layer === EXPECTED_LAYER).length).toBeGreaterThan(0);
     // ②-b 除它之外不得出现**别的显式层** —— 串到 instance / user 层就是把别人的数据当自己的。
-    //
     // 允许 `layer === null`：那是**resolved 读**（`GET /config/<domain>` 不带 layer = 合并后的
     // 有效值），由专用面板（`agent-config`）自己发，语义上不属于「本页在写哪一层」。
     // 实测本次请求集合 = ["workspace", null]（2026-11-13，本 spec 首跑）。

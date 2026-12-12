@@ -12,7 +12,7 @@ const SESSION_ID = "33333333-3333-4333-8333-333333333333";
 interface ReachableDestination {
     name: string;
     linkTestId: string;
-    /** The href rendered on the link; legacy aliases may differ from the canonical landing path. */
+    /**The href rendered on the link; aliases may differ from the canonical landing path. */
     href?: string;
     /** Canonical pathname after router redirects. */
     path: string;

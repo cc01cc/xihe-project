@@ -1,23 +1,22 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import type { Page, Route } from "@playwright/test";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { expectTriggerLabel, selectByTestId } from "../helpers/select";
-// task-204：域集合唯一来源是 SSOT（`stores/config.ts#LAYER_DOMAINS`），spec 里不另抄一份清单。
+// 域集合唯一来源是 SSOT（`stores/config.ts#LAYER_DOMAINS`），spec 里不另抄一份清单。
 import { LAYER_DOMAINS } from "../../src/stores/config";
 import { PERMISSION_ATOMS } from "./helpers/auth";
 
 /**
  * 断言前置：确保域卡处于**展开**态 —— 只在「字段还不在 DOM 里」时点标题按钮。
  *
- * 为什么不能照旧「点一次标题按钮就是展开」：`ConfigDomainPanel` 的 `expanded` 自 task-225
- * （`9e63df3d2`，用户 2026-11-13「默认都是合拢的，用户还得多次点击」）起默认 **true**，
+ * 为什么不能「点一次标题按钮就当作展开」：`ConfigDomainPanel` 的 `expanded` 默认 **true**，
  * 那一次点击于是反过来变成**收起**，断言前 `config-field-<domain>-*` 一个都取不到
  * （实测：失败时卡片是 `▸` +「N 项 展开查看全部设置」）。
  *
  * 判据用「字段是否已在 DOM 里」，不依赖 `aria-expanded` —— 展开与否的**结果**才是断言要用的东西。
- * 与 BL-621（`6c5e9640f`）单测侧的 `ensureDomainExpanded` 同一判据，这里是 e2e 侧的同形修法。
+ * 与单测侧的 `ensureDomainExpanded` 同一判据，这里是 e2e 侧的同形修法。
  * 断言本身一行未放宽。
  */
 async function ensureDomainExpanded(page: Page, domain: string): Promise<void> {
@@ -26,17 +25,16 @@ async function ensureDomainExpanded(page: Page, domain: string): Promise<void> {
 }
 
 /**
- * task-213（2026-11-15）：本 spec 的桩是「catch-all（`**` 前缀 + `/api/v1/**`）→ `{}`」起手，于是
- * `GET /me/permissions` 拿到**空投影**。而自 D-1521（`f66d091d3`，11:37）起实例层域页的读面判据是
- * **动作原子** `READ_INSTANCE_CONTENT`（不是能力位 `isInstanceAdmin`）——
+ * 本 spec 的桩是「catch-all（`**` 前缀 + `/api/v1/**`）→ `{}`」起手，于是 `GET /me/permissions`
+ * 拿到**空投影**。实例层域页的读面判据是动作原子 `READ_INSTANCE_CONTENT`（不是能力位 `isInstanceAdmin`）——
  * 判据见 `src/views/settings/SettingsDomainView.vue:86-92`：
  * `selfPermissionsStatus==="ready" && !auth.canReadInstanceContent` ⇒ 渲染 403 视图、**不挂域面板**。
  * 本 spec 的 beforeEach 已种能力位（:51-78 的 `localStorage["xihe-user"].capabilities`），缺的正是这份原子投影
  * ⇒ 八条用例红在 `settings-domain-title` / `config-domain-*` 上（element not found）。
  *
- * <p>修法与同族先例一致（`plan-0752-settings-ia.spec.ts:94-118`、`screenshots.spec.ts:147-170`）：
- * **只补这一条投影**，原子表复用夹具导出 `PERMISSION_ATOMS`（task-76 / `48f92ac91` 起已含
- * `READ_INSTANCE_CONTENT`），不在这里手写第二份词表。**必须注册在兜底之后**（Playwright LIFO ⇒ 后注册优先），
+ * <p>修法与同族先例一致（`screenshots.spec.ts` 等既有 spec）：
+ * **只补这一条投影**，原子表复用夹具导出 `PERMISSION_ATOMS`（已含 `READ_INSTANCE_CONTENT`），
+ * 不在这里手写第二份词表。**必须注册在兜底之后**（Playwright LIFO ⇒ 后注册优先），
  * 否则被 `{}` 兜底吃掉。</p>
  */
 async function mockSelfPermissions(page: Page): Promise<void> {
@@ -48,9 +46,9 @@ async function mockSelfPermissions(page: Page): Promise<void> {
             body: JSON.stringify({
                 userId: "u1",
                 instanceCapabilities: ["isInstanceAdmin", "isInstanceSuper", "canCreateWorkspace"],
-                // task-216（2026-11-15）：写面原子已收口进夹具词表（`helpers/auth.ts` 的 `PERMISSION_ATOMS`，
-                // 判据 D-1521 M-2=B：实例层写面 = `WRITE_INSTANCE_CONTENT`，不再看能力位 `isInstanceAdmin`）。
-                // task-215 曾在这里局部补过一次，现回归单一词表 —— **本文件不再自己拼原子**。
+                // 写面原子已收口进夹具词表（`helpers/auth.ts` 的 `PERMISSION_ATOMS`，判据：
+                // 实例层写面 = `WRITE_INSTANCE_CONTENT`，不看能力位 `isInstanceAdmin`）。
+                // **本文件不再自己拼原子**，只引用夹具词表。
                 instancePermissions: PERMISSION_ATOMS,
                 workspaces: [
                     {
@@ -65,7 +63,7 @@ async function mockSelfPermissions(page: Page): Promise<void> {
     });
 }
 
-// BL-318：`shows an error banner when layer config cannot be loaded` 用
+// `shows an error banner when layer config cannot be loaded` 用
 // `route.abort("connectionrefused")` **故意**制造网络失败（验"保存失败"横幅），逐条放行该信号。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`net::ERR_CONNECTION_REFUSED`] });
 
@@ -98,10 +96,10 @@ test.describe("Config Settings (three layers)", () => {
                 JSON.stringify({
                     id: "u1",
                     email: "admin@xihe.local",
-                    // PLAN-0610 W3-2b decision #22: `authStore.isAdmin` reads the capability
-                    // projection (`user.capabilities.isInstanceAdmin`), not the retired `role`
-                    // string. Without it the page renders as a plain user — no instance tab, no
-                    // import/export block — which is what every assertion below depends on.
+                    // `authStore.isAdmin` reads the capability projection
+                    // (`user.capabilities.isInstanceAdmin`), not the role string. Without it the page
+                    // renders as a plain user — no instance tab, no import/export block — which is what
+                    // every assertion below depends on.
                     capabilities: {
                         isInstanceAdmin: true,
                         isInstanceSuper: true,
@@ -130,27 +128,25 @@ test.describe("Config Settings (three layers)", () => {
                 body: JSON.stringify({}),
             });
         });
-        // task-461（D-1311）：上面的兜底把页面**合法调用**的会话列表也答成 `{}`，而
+        // 上面的兜底把页面**合法调用**的会话列表也答成 `{}`，而
         // `api.ts:3107-3114 normalizeSessionListPayload` 要求 `sessions` 数组 ⇒ throw ⇒ logger[ERROR]
         // ⇒ `helpers/page-failures.ts:44` 的共享 console 门「no unexpected console errors」红。
         // 这不是产品缺陷，是**桩给了非法形状**：`WorkspaceSessionGroups` 首屏要读独立会话与
-        // 工作区会话，两条都被兜底吞掉。修法照**仓内既有先例** `plan-0560-settings.spec.ts:33-43`
-        // （BL-318 同因同修）：注册在兜底**之后**（Playwright LIFO ⇒ 后注册优先），只给集合面
+        // 工作区会话，两条都被兜底吞掉。修法照**同目录既有 spec** 的先例
+        // ：注册在兜底**之后**（Playwright LIFO ⇒ 后注册优先），只给集合面
         // 一个合法信封，非 GET 仍 `route.fallback()` 交回上层桩。
-        //
         // **为什么不 passthrough 给 mock server**：本 spec 跑 index 链路，`helpers/chain.ts:79
         // mockApiEnvFor("index") = "0"` ⇒ `vite.config.ts:136/155` 不挂 mock 中间件 ⇒ `route.continue()`
         // 会落到 vite 的 SPA 回落（200 HTML），JSON 解析炸得更响。index 链路只能按契约给形状。
-        //
-        // **读数机制（runtime-1 核实，更正 4cb22713 body 的措辞）**：含视觉基线的用例修前**不是「没走到 skip」**——
+        // **读数机制**：含视觉基线的用例修前**不是「没走到 skip」**——
         // `e2e/helpers/visual.ts:28 test.skip(true)` 在非 linux 平台执行了，红来自**之后的 auto fixture teardown**
         // （`helpers/mock-test.ts:79 expectNoPageFailures`，`{auto:true}`）⇒ skip 已触发 + 门红 = failed；门绿 = skipped。
         // ⇒ **这套套件里 skipped 不是免检区**（teardown 门仍能把 skip 的用例判红），且这些用例在 Windows 上
         // **视觉断言零执行**（仪器覆盖边界，别读成「它在保护视觉回归」）。两种说法排查方向不同：前者查渲染/取数，
         // 后者查桩形状。
-        //        // **边界（runtime-1 复核意见，别照抄到别处）**：`{sessions: []}` 是**合法空集**，在这里成立
-        // 只因为本 spec 不断言会话内容。要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言
-        // （D-1281 同族）。**不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿，D-1303）。
+        // **边界（别照抄到别处）**：`{sessions: []}` 是**合法空集**，只因为本 spec 不断言会话内容。
+        // 要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言。
+        // **不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿）。
         await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
             if (route.request().method() !== "GET") return route.fallback();
             return route.fulfill({
@@ -159,7 +155,7 @@ test.describe("Config Settings (three layers)", () => {
                 body: JSON.stringify({ sessions: [] }),
             });
         });
-        // PLAN-0560: workspace settings page resolves the workspace context first.
+        // The workspace settings page resolves the workspace context first.
         await page.route(
             "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111",
             (route: any) =>
@@ -231,7 +227,7 @@ test.describe("Config Settings (three layers)", () => {
                 body: "retry: 5000\n\n",
             }),
         );
-        // task-1505：WorkspaceMcpPanel 已从 JSON 编辑改为「实例注册表开关清单」，挂载即读
+        // WorkspaceMcpPanel 是「实例注册表开关清单」，挂载即读
         // `mcp-effective` / `mcp-disabled`。兜底 `{}` 会让面板落 `loadError`，行与 switch 都不渲染。
         await page.route(
             "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
@@ -261,16 +257,16 @@ test.describe("Config Settings (three layers)", () => {
                     body: JSON.stringify({ disabled: [] }),
                 }),
         );
-        // task-213：必须在本函数的兜底**之后**注册（LIFO），否则空投影 ⇒ 实例层域页 403。
+        // 必须在本函数的兜底**之后**注册（LIFO），否则空投影 ⇒ 实例层域页 403。
         await mockSelfPermissions(page);
     }
 
-    // PLAN-0752 M1 换掉了「层 = 页内页签」的交互：层现在是左栏的两个分组，域是二级链接
+    // 层不是页内页签，而是左栏的两个分组，域是二级链接
     // （`SettingsSidebar`）。所以本用例证明的同一件事换了承载物：
-    //   旧 config-tab-instance / config-tab-user    → settings-nav-group-primary 的两段（实例配置 / 用户配置）
-    //   旧 config-tab-workspace 不存在              → 所有域链接都是 /settings/(instance|user)/<domain>，无 workspace 段
-    //   旧 config-domain-logging / -agent-runtime   → 域页 `/settings/instance/<domain>` 里的同名面板
-    // 旧用例里的「admin 才看得到导入导出入口」移到导出用例（数据页）继续断言，不在这里重复。
+    //   实例/用户配置 = `settings-nav-group-primary` 的两段；
+    //   域链接一律 `/settings/(instance|user)/<domain>`，没有 workspace 段；
+    //   域面板落在 `/settings/instance/<domain>` 页内（`config-domain-<domain>`）。
+    // 「admin 才看得到导入导出入口」由导出用例（数据页）继续断言，不在这里重复。
     test("settings sidebar exposes both layers to admins, domain pages render their panels", async ({
         page,
     }) => {
@@ -288,8 +284,8 @@ test.describe("Config Settings (three layers)", () => {
         await page.goto("/settings/instance/agent-config", { waitUntil: "load" });
         await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
 
-        // PLAN-0560：工作区层不在全局设置区（只在 /workspace/:id/settings）——层进 URL 里没有 workspace 段。
-        // task-172：域链接 id 变成层限定 per-domain（`settings-nav-domain-<layer>-<domain>`），
+        // 工作区层不在全局设置区（只在 /workspace/:id/settings）——层进 URL 里没有 workspace 段。
+        // 域链接 id 是层限定的 per-domain（`settings-nav-domain-<layer>-<domain>`），
         // 「全部域链接」语义用前缀选择器取。
         const hrefs = await page
             .locator('[data-testid^="settings-nav-domain-"]')
@@ -311,19 +307,11 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("config-field-agent-config-instructions")).toBeVisible();
     });
 
-    // task-112 原用例是「工作区设置页的『配置』标签里按域铺面板」；task-253（用户 2026-11-10 裁定，
-    // 提交 51c1d2a40）移除了该标签与域段，本条因此被翻成**正面守卫**（断言「配置 tab 不存在 +
-    // 没有任何域面板」）。
-    //
-    // **task-204（Lead 2026-11-13）：契约又翻回来了** —— PLAN-0773 M4-1（`d0864b59e`）有意把
-    // per-workspace 层加回来（`ConfigLayer` 加 `workspace`、`LAYER_DOMAINS.workspace` = 同一张矩阵、
-    // 工作区设置页长出「配置」tab + 域面板）⇒ 原断言会红，而它红得**对**：契约变了，判据必须跟。
-    // D-1122 49A / PLAN-0766 T2.4（2026-11-13）：那张矩阵已从 8 域缩到 **4 域**（模型 4 域退出
-    // 工作区层）—— 本条不写死数（`expectedDomains` 从 SSOT 取），所以自动跟着变。
-    //
-    // 翻面**不删**：删断言只能证明「这一刻没写」，将来有人再把 tab 拿掉时不会有任何东西变红。
-    // 反过来写之后，被持续验证的契约是「恰好两个 tab（general/config）+ 域面板集合等于 SSOT」。
-    // task-236（M4-3）：成员提升为一级页 /workspace/:id/members —— 成员 tab 已撤（下方正面守卫）。
+    // 工作区设置页的「配置」tab 按域铺面板（`?tab=config`）；域集从 SSOT 取（`LAYER_DOMAINS.workspace`），
+    // 不写死数量 —— 矩阵增删自动跟随。被持续验证的契约是「恰好两个 tab（general/config）
+    // + 域面板集合等于 SSOT」。
+    // 正面守卫比删断言强：删了只能证明「这一刻没写」，将来有人把 tab 拿掉不会有东西变红。
+    // 成员 tab 不在此页：成员是一级页 /workspace/:id/members（下方正向守卫）。
     test("workspace settings page: 四 tab + 配置域面板集合由 SSOT 派生（task-204 翻面）", async ({
         page,
     }) => {
@@ -337,11 +325,11 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("ws-settings-tab-general")).toBeVisible();
         await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible();
         // 计数**写死 4**（不是 ≥4）：tab 增删都必须在这里显式改判据，不能静默长出新 tab。
-        // D-1432 / task-41（用户 2026-11-15 裁定）：mcp 与 skills 搬回本页 ⇒ 2 → 4。
+        // mcp 与 skills 在本页 ⇒ 2 + 2 = 4（计数写死，增删必须显式改判据）。
         await expect(page.locator('[data-testid^="ws-settings-tab-"]')).toHaveCount(4);
-        // task-236（M4-3）正面守卫：成员 tab 已提升为一级页，不得复活成设置页 tab。
+        // 正面守卫：成员 tab 是一级页，不得复活成设置页 tab。
         await expect(page.getByTestId("ws-settings-tab-members")).toHaveCount(0);
-        // D-1432：mcp / skills 的「本工作区」层搬回来了；credentials / knowledge 仍在资源区（用户没点）。
+        // mcp / skills 有「本工作区」层；credentials / knowledge 仍在资源区，不是本页 tab。
         await expect(page.getByTestId("ws-settings-tab-mcp")).toHaveCount(1);
         await expect(page.getByTestId("ws-settings-tab-skills")).toHaveCount(1);
         await expect(page.getByTestId("ws-settings-tab-credentials")).toHaveCount(0);
@@ -351,10 +339,9 @@ test.describe("Config Settings (three layers)", () => {
         // 把激活态样式挂在 `data-active:` 变体上 ⇒ 该变体由 `src/styles/shadcn-vue-tailwind.css:72-76`
         // 定义成 `:where([data-state="active"])` 或 `[data-active]` ⇒ 而 reka-ui 2.11.0
         // `dist/Tabs/TabsTrigger.js:53` 只发 `data-state` / `aria-selected`，**从不发 `data-active`**。
-        // 原断言 `/border-primary/` 把「某一时期的实现细节」当契约：该 class 在
-        // `ffe0a362d`（2026-11-16 工作区设置页签无 nav/aria）里从视图侧移除后，这条自 11-16 起恒红
-        // （task-145 的 mock lane 唯一红点，git blame 断言侧 = `1dc6a0240` 2026-11-13）。
-        // 现在钉状态并反向钉一个非选中页签，避免「全部 tab 都 active」这种假绿。
+        // `/border-primary/` 是「某一时期的实现细节」，不是契约：视图侧已经不写这个 class，
+        // 钉它必然恒红。判据改成状态属性（`data-state` / `aria-selected`），
+        // 并反向钉一个非选中页签，避免「全部 tab 都 active」这种假绿。
         await expect(page.getByTestId("ws-settings-tab-config")).toHaveAttribute(
             "data-state",
             "active",
@@ -406,21 +393,20 @@ test.describe("Config Settings (three layers)", () => {
             ),
         ).toEqual([]);
 
-        // D-1432 / task-41（用户 2026-11-15 裁定）：MCP 的「本工作区」层**搬回工作区设置**
-        // （`?tab=mcp`）；资源区的对应层改成指路卡。**行为断言不变**：进得去、文本框在 ——
-        // 只是落点从 `/resources/mcp?layer=WORKSPACE` 换回 `?tab=mcp`。
+        // MCP 的「本工作区」层在**工作区设置**（`?tab=mcp`）；资源区的对应层改成指路卡。
+        // **行为断言不变**：进得去、面板在 —— 落点是 `?tab=mcp`，不是 `/resources/mcp?layer=WORKSPACE`。
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=mcp", {
             waitUntil: "load",
         });
         await expect(page.getByTestId("ws-settings-mcp")).toBeVisible();
-        // task-1505：工作区 MCP 不再由 JSON textarea 编辑，而是实例注册表的开关清单。
+        // 工作区 MCP 是实例注册表的开关清单，不是 JSON textarea。
         await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
         await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
         await expect(page.getByTestId("workspace-mcp-row")).toContainText("mock-mcp");
         await expect(page.locator('[role="switch"]')).toHaveCount(1);
 
-        // 反向：资源区的这一层**既没有面板、也没有指路卡**（task-145 / DSD-1511：指路卡按
-        // 「MVP 前不留请到别处的空壳」删除）⇒ 已迁层深链静默回落到实例层，页面上反查 0 个退役节点。
+        // 反向：资源区的这一层**既没有面板、也没有指路卡**（指路卡按
+        // 「不留请到别处的空壳」）⇒ 已迁层深链静默回落到实例层，页面上反查 0 个退役节点。
         await page.goto("/resources/mcp?layer=WORKSPACE", { waitUntil: "load" });
         await expect(page.getByTestId("resources-header")).toBeVisible();
         await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
@@ -429,7 +415,7 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("workspace-layer-moved-action")).toHaveCount(0);
     });
 
-    // task-174：原用例是「断言…→截图→goto MCP→断言…→截图」，截图夹在中间 ⇒ 非 linux 的 skip
+    // 视觉用例只拍一张图：截图夹在中间时，非 linux 的 skip
     // 会把后半段一起截断。两张基线各归一条视觉用例，**断言全留在行为用例**；本条只留
     // 「页面挂载了」这一条读就绪断言（它在截图之前执行，Windows 上照样跑）。
     // 每条视觉用例**只拍一张**：`expectPlatformScreenshot` 在非 linux 会 skip，
@@ -448,17 +434,15 @@ test.describe("Config Settings (three layers)", () => {
         await page.goto("/resources/mcp?layer=WORKSPACE", { waitUntil: "load" });
         await expect(page.getByTestId("resources-header")).toBeVisible();
 
-        // task-56：这条用例的**证据主体是下面这组行为断言，不是那张视觉基线**。
-        //
+        // 这条用例的**证据主体是下面这组行为断言，不是那张视觉基线**。
         // 为什么这里只有行为断言（不是偷懒）：`config-workspace-mcp-tab.png` 的视觉比较在本机
         // **结构性不可得** —— ①`e2e/helpers/visual.ts:16-35` 只在 linux 比较，非 linux 走
         // `test.skip(true, …)`，且 **skip 发生在 matcher 之前** ⇒ `--update-snapshots` 是 no-op；
         // ②这张基线在仓库里**从未生成过**（snapshot 目录只有 config-*-tab-linux/win32 若干，
         // 没有 mcp-tab 任何一份），且所有 `*-snapshots/*.png` 都被 `.gitignore:76` 忽略 ⇒
         // 它不是可提交物，「贴 git status 证明没动别的 snapshot」也就不成立。
-        // 缺口的补法是 linux runner（D-1441 已登记），不是在 Windows 上凑一张图。
-        //
-        // 断言内容 = D-1432 / task-41 的落点变化 + task-145 / DSD-1511 的清理：MCP 的「本工作区」
+        // 缺口的补法是 linux runner，不是在 Windows 上凑一张图。
+        // 断言内容 = 落点变化 + 清理：MCP 的「本工作区」
         // 层从资源区**搬到**工作区设置 `?tab=mcp`；资源区这边**既无面板也无指路卡**，深链回落到
         // 实例层。变异：把指路卡加回来（或把 WORKSPACE 分支接回面板）⇒ 本条红。
         await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
@@ -474,39 +458,34 @@ test.describe("Config Settings (three layers)", () => {
         // 旧：/settings/config 的 instance 层签；新：instance 层的 approval-policy 域页。
         await page.goto("/settings/instance/approval-policy", { waitUntil: "load" });
 
-        // PLAN-0364 决策 #9（supersede PLAN-0337 选项①）：instance 层可写默认。
+        // instance 层可写默认。
         const instanceDomain = page.getByTestId("config-domain-approval-policy");
         await expect(instanceDomain).toBeVisible();
         await ensureDomainExpanded(page, "approval-policy");
         await expectTriggerLabel(page, "config-select-approval-policy-mode", "manual");
 
-        // task-468（D-1330 改向）：**原断言「工作区页不得出现 approval-policy」是过期判据**。
-        // 它引的是 task-253（用户 2026-11-10 裁定，51c1d2a40）退役**全局**工作区配置层；而
-        // `d0864b59e`（PLAN-0773 M4-1 / task-190，**Lead 2026-11-13 裁定形态 B2**）把配置 tab 按
-        // **按工作区**的层接回了同一 URL 树（`?tab=config`），同批 `lib/settingsIa.ts` 收窄为
-        // `Exclude<ConfigLayer, "workspace">` ⇒ **全局设置仍三层，退役事实在全局面继续成立**。
-        // M4-1 后有两笔规格跟随（`76bc895a3` / `99355bc4e`）**漏了本处**；它长期被上面那条
-        // trigger 断言的红遮住，task-464 修好草稿同步后才露出来。同文件「三 tab + 域集由 SSOT
-        // 派生」那条与本处曾**互相矛盾**（同一 URL 一边断言域集等于 SSOT、一边断言该域 count=0），
-        // 套件自身绿灯即反证本处过期 ⇒ **翻面而不是删断言**（删了将来有人把 tab 拿掉也不会红，task-112）。
+        // 工作区页**可见** approval-policy：per-workspace 配置层接回同一 URL 树（`?tab=config`），
+        // 域集由 `LAYER_DOMAINS.workspace` 派生。全局设置仍是三层（instance/user），
+        // `lib/settingsIa.ts` 把 workspace 从全局层联合里排除 —— 两处不是同一个面。
+        // 别把这条再写成「工作区页不得出现该域」：那与「域集等于 SSOT」互相矛盾。
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=config", {
             waitUntil: "load",
         });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible();
         await expect(page.getByTestId("ws-settings-tab-config")).toBeVisible();
-        // **判据判别力（Lead 补充要求 / runtime-1 复核点）**：不是把 count=0 翻成「存在」就完事 ——
+        // **判据判别力**：不是把 count=0 翻成「存在」就完事 ——
         // 期望集**从 SSOT 取**、落点**从 DOM 取**，两侧对撞（与「三 tab + 域集由 SSOT 派生」那条同源，
         // spec 不另抄域名清单）；再加**反向层守卫**：实例独占域不得出现在工作区面。
-        // 两者合起来才能区分「per-workspace 面按本层矩阵渲染」与「随便渲染了一堆卡」（D-1281 空断言）。
+        // 两者合起来才能区分「per-workspace 面按本层矩阵渲染」与「随便渲染了一堆卡」（空断言）。
         const expectedDomains = [...LAYER_DOMAINS.workspace];
         expect(expectedDomains.length).toBeGreaterThan(0);
         expect(expectedDomains).toContain("approval-policy");
-        // **取样范围收进本层配置面板容器**（runtime-1 加固建议二，task-468 后续）：原先在全 document
-        // 取 testid ⇒ 页面别处（如导航）出现含域名的 testid 就能满足正向断言，而反向仍 0，理论上可同绿。
+        // **取样范围收进本层配置面板容器**：在全 document
+        // 取 testid 时，页面别处（如导航）出现含域名的 testid 就能满足正向断言，而反向仍 0，可同绿。
         // 收进容器后两侧同口径。**不收敛到 `config-domain-` 前缀**：工作区 3 域里
         // `approval-policy` / `job-policy` 走专用分区 + `config-source-summary-<domain>`
-        // （见「三 tab」那条注释），只认通用前缀会**假红**。task-485 把 `agent-templates` 撤下工作区层
-        // 后，本条注释点名的特例跟着换人（域集仍从 SSOT 取，断言本身不写域名）。
+        // （见「三 tab」那条注释），只认通用前缀会**假红**。`agent-templates` 不在工作区层后，
+        // 本条点名的特例跟着换人（域集仍从 SSOT 取，断言本身不写域名）。
         const configPanel = page.getByTestId("ws-settings-config");
         await expect(configPanel).toBeVisible();
         const renderedTestIds = await configPanel.evaluate((panel) =>
@@ -521,7 +500,7 @@ test.describe("Config Settings (three layers)", () => {
         );
         expect(missingDomains).toEqual([]);
         // 反向：从 SSOT 派生**全部**实例独占域（在 instance 矩阵、不在 workspace 矩阵），逐个断言不在。
-        // runtime-1 加固建议一：原 `.find` 只守第一个（他实算 1/8），改 `.filter` ⇒ **同成本守 8/8**。
+        // 用 `.filter` 而不是 `.find`：**同成本守全部**，`.find` 只守第一个。
         // 不写死域名 ⇒ 矩阵变了自动跟着变；**显式挡空集**（空集会让这条退化成空断言）。
         const instanceOnlyDomains = LAYER_DOMAINS.instance.filter(
             (domain) => !LAYER_DOMAINS.workspace.includes(domain),
@@ -532,26 +511,21 @@ test.describe("Config Settings (three layers)", () => {
         }
         await expect(page.getByTestId("config-domain-approval-policy")).toBeVisible();
         // **写面（原标题里的 workspace-overridable）本轮不钉**：`PUT /api/v1/config/workspace/{domain}`
-        // 在契约里仍 `deprecated: true`（`openapi.yaml:3276`），UI 已消费但契约收口在 **BL-571** 另卡
-        // ⇒ 现在钉成判据等于用测试锁死一条待收口的路径（Lead 裁定：本轮只翻读面）。标题已随之改名，
+        // 在契约里仍 `deprecated: true`（`openapi.yaml:3276`）；UI 已消费，但契约未收口
+        // ⇒ 现在钉成判据等于用测试锁死一条待收口的路径（本轮只翻读面）。标题已随之改名，
         // 不留「名字承诺了覆盖、实际没断言」的缺口。
 
         // user 层仍不可写（显式例外）：层×域矩阵里 user 层没有 approval-policy，
-        // 直链落「该组合不存在」的 404 视图（V3/V25），而不是渲染一块点不动的面板。
+        // 直链落「该组合不存在」的 404 视图，而不是渲染一块点不动的面板。
         await page.goto("/settings/user/approval-policy", { waitUntil: "load" });
         await expect(page.getByTestId("settings-not-found")).toBeVisible();
         await expect(page.getByTestId("config-domain-approval-policy")).toHaveCount(0);
     });
 
-    // 已删除：「saving the approval mode goes through the workspace endpoint」（task-112）。
-    // 当时理由：task-253 退役工作区配置层后，产品侧没有入口能触发
-    // `PUT /api/v1/config/workspace/approval-policy`，保留它等于要求产品把废弃路径加回来
-    // （拿测试反向绑架产品）。
-    // **task-468 更新（D-1330）**：该前提已被 M4-1 / B2 取代 —— per-workspace 配置面接回后
-    // 这条写路径**又有入口了**（`WorkspaceConfigPanel` → `ConfigLayerPanels layer="workspace"`）。
-    // 但契约仍标 deprecated（`openapi.yaml:3276`，BL-571 收口另卡）⇒ **写面判据等 BL-571 收口后
-    // 再钉**，本轮不恢复；「工作区层不再发任何 /config/workspace 请求」这条旧撤销事实**已不成立**，
-    // 不再由任何断言承重（别把它当现状引用）。同层端点仍在服务的部分由实例层/用户层保存用例覆盖：
+    // 工作区写面（`PUT /api/v1/config/workspace/<domain>`）本条不钉：
+    // 契约仍标 `deprecated: true`（`openapi.yaml:3276`），UI 已有入口（`WorkspaceConfigPanel`
+    // → `ConfigLayerPanels layer="workspace"`），但写面判据等契约收口后再钉。
+    // 同层端点由实例层/用户层保存用例覆盖：
     //   · 「saving a value goes through the layer endpoint」（本文件，instance/logging）
     //   · approval-policy 的层语义由上面那条（instance 可写 / per-workspace 可见 / user 层 404）覆盖
 
@@ -559,9 +533,8 @@ test.describe("Config Settings (three layers)", () => {
         await mockConfigAPIs(page);
 
         // 用户层的域各占一页；旧用例在同一个「用户层签」里一次看全，现在按域逐个验同一批事实。
-        //
-        // task-485 / task-226 D4（用户 2026-11-14 ④「智能体个人属于成员管理，并不是在设置域里面」）：
-        // `agent-profile` 已撤出设置区 ⇒ 旧 URL **302 到成员管理**，不渲染域页、也不进 404。
+        // 「智能体个人属于成员管理，不在设置域里」：
+        // `agent-profile` 不在设置区 ⇒ 该 URL **302 到成员管理**，不渲染域页、也不进 404。
         await page.goto("/settings/user/agent-profile", { waitUntil: "load" });
         await expect(page).toHaveURL(/\/members$/);
         await expect(page.getByTestId("config-domain-agent-profile")).toHaveCount(0);
@@ -573,8 +546,8 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("settings-not-found")).toBeVisible();
         await expect(page.getByTestId("config-domain-logging")).toHaveCount(0);
 
-        // 实例专属字段：「用户层看不到」这条旧口径被 PLAN-0752 T3.2 / design §5.1 取代 ——
-        // 不再静默隐藏（隐藏会让人以为没这项），而是渲染成只读行 + 「仅实例层」徽标。
+        // 实例专属字段：用户层不静默隐藏（隐藏会让人以为没这项），
+        // 而是渲染成只读行 + 「仅实例层」徽标。
         await page.goto("/settings/user/agent-config", { waitUntil: "load" });
         await expect(page.getByTestId("config-domain-agent-config")).toBeVisible();
         await ensureDomainExpanded(page, "agent-config");
@@ -590,12 +563,10 @@ test.describe("Config Settings (three layers)", () => {
         page,
     }) => {
         await mockConfigAPIs(page);
-        // The embedding domain is now a CP profile unit (`EmbeddingSettingsPanel`) on
-        // the instance layer, not the retired generic `model`/`dimensions` fields.
-        // The generic field testids therefore must be absent; the page-level
-        // `embedding-settings` panel plus its pinned contract model ARE the
-        // replacement contract. The old assertions preserved the pre-cutover
-        // `config-field-embedding-model` surface, which no longer exists.
+        // The embedding domain is a CP profile unit (`EmbeddingSettingsPanel`) on
+        // the instance layer, not generic `model`/`dimensions` fields. The generic field
+        // testids must be absent; the page-level `embedding-settings` panel plus its
+        // pinned contract model are the contract.
         await page.goto("/settings/instance/embedding", { waitUntil: "load" });
 
         await expect(page.getByTestId("embedding-settings")).toBeVisible();
@@ -626,11 +597,10 @@ test.describe("Config Settings (three layers)", () => {
         expect(JSON.parse(request.postData() ?? "{}").levelCp).toBe("ERROR");
     });
 
-    // PLAN-0752 M1 把配置页换成域页后，旧的「配置导入/导出」区块随死页一起没了入口；
-    // 现存的导出/导入入口在「数据」页（/settings/data，T4.4：数据面是有 atom 的页）。
-    // 旧断言还验过 URL 上的 layer=instance 与 includeSecrets=true —— 这两个值自 0752 起不再由 UI 传参，
+    // 配置页按域分页；「配置导入/导出」入口在「数据」页（/settings/data，有 atom 的页）。
+    // URL 上的 layer=instance 与 includeSecrets=true 不由 UI 传参，
     // 而是 CP 的默认值（ConfigController.java:492-505：layer 服务端写死 instance、includeSecrets 默认 true）；
-    // 该不变量由 CP 侧测试守（task-111/dev-1 补），UI 侧只证明「导出按钮确实打到实例导出端点」。
+    // 该不变量由 CP 侧测试守，UI 侧只证明「导出按钮确实打到实例导出端点」。
     test("export triggers the instance export request", async ({ page }) => {
         await mockConfigAPIs(page);
         await page.goto("/settings/data", { waitUntil: "load" });
@@ -642,11 +612,9 @@ test.describe("Config Settings (three layers)", () => {
         expect(request.url()).toContain("/api/v1/config/export");
     });
 
-    // 旧：/settings/config 死页 ConfigSettings 上传后渲染 config-import-warnings。
-    // 新：导入/导出入口在「数据」页（T4.4）；M1 换页时把 warnings 面丢了（只显示
-    // Imported/Skipped），task-111 补回 —— warnings[] 由 CP 返回后**逐条渲染**。
-    // 这条断言要分辨两件事：①CP 给 N 条 ⇒ 列表恰 N 条且内容是 CP 原文（不是空容器、不是
-    // [object Object]）②CP 没给 ⇒ **容器不渲染**（空容器与不渲染必须能区分）。
+    // 导入/导出入口在「数据」页；只显示 Imported/Skipped 不够 —— warnings[] 必须
+    // 由 CP 返回后**逐条渲染**。这条断言要分辨两件事：①CP 给 N 条 ⇒ 列表恰 N 条且内容是
+    // CP 原文（不是空容器、不是 [object Object]）②CP 没给 ⇒ **容器不渲染**（两者必须能区分）。
     test("import posts the file and renders skip warnings", async ({ page }) => {
         await mockConfigAPIs(page);
         let warnings: string[] = [
@@ -697,13 +665,12 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("config-import-warnings")).toHaveCount(0);
     });
 
-    // 旧：死页 ConfigSettings 的整页 `showInitialLoading` →「加载中…」。
-    // 新（task-112 + task-121）：域页在数据回来前渲染 `common.loading`
+    // 域页在数据回来前渲染 `common.loading`
     // （`data-testid="settings-domain-loading"`），且**不渲染**「本域 N 项配置」；
-    // 面板树用 `v-show` **常挂但不可见**（task-121：`v-if` 卸载窗口会和任何回写
+    // 面板树用 `v-show` **常挂但不可见**（`v-if` 卸载窗口会和任何回写
     // `layerLoading` 的子组件组成「挂载→取数→卸载→重挂」自持循环，实测 63 轮/秒）。
     // 断言四件事：①pending 面出现 ②「0 项配置」不出现（不能把「还没回来」画成「没有配置」）
-    // ③面板**不可见**（判据是「没假装已加载」，不是「DOM 里没有」—— 常挂是 task-121 的设计）
+    // ③面板**不可见**（判据是「没假装已加载」，不是「DOM 里没有」—— 面板常挂）
     // ④取数落定后三者反转（证明上面是**状态**，不是永远不渲染）。
     test("shows a pending state instead of an empty domain while layer config loads", async ({
         page,
@@ -715,7 +682,7 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("settings-domain-loading")).toBeVisible();
         // ② 不得把 unknown 折成结论：此时不能出现「本域 N 项配置」
         await expect(page.getByTestId("settings-domain-summary")).toHaveCount(0);
-        // ③ 面板不可见（task-121：v-show 常挂，所以判据从「DOM 里没有」改为「不可见」）
+        // ③ 面板不可见（`v-show` 常挂，所以判据从「DOM 里没有」改为「不可见」）
         await expect(page.getByTestId("config-domain-logging")).toBeHidden();
 
         // ④ 取数落定后三者反转
@@ -726,11 +693,10 @@ test.describe("Config Settings (three layers)", () => {
         await expect(page.getByTestId("config-domain-logging")).toBeVisible();
     });
 
-    // task-121 / VW-31：pending 期间面板容器是 `v-show` 隐藏 + `inert` + `aria-busy`。
-    // dev-1 的诚实边界：jsdom 里 `display:none` 的元素仍可被脚本 `focus()`，**真实 Tab 顺序只能 e2e 验**。
-    // 选 llm-provider 用户层域页：它是唯一在面板树里挂 ProviderHub 的页，也是 task-121 的循环现场。
-    //
-    // 这条断言的**判别力边界**（四组 A/B 实测，别当它对 inert 本身有判别力）：
+    // pending 期间面板容器是 `v-show` 隐藏 + `inert` + `aria-busy`。
+    // 诚实边界：jsdom 里 `display:none` 的元素仍可被脚本 `focus()`，**真实 Tab 顺序只能 e2e 验**。
+    // 选 model-config 用户层域页：它把 ProviderHub 挂进面板树，是自持循环的现场。
+    // 这条断言的**判别力边界**（A/B 实测，别当它对 inert 本身有判别力）：
     //  - 面板隐藏 + 无 inert ⇒ **绿**（`display:none` 已把子树移出 tab 序，inert 在此无增量）；
     //  - 面板可见 + 有 inert ⇒ **绿**（inert 生效，Tab 跳过面板）；
     //  - 面板可见 + 无 inert ⇒ **红**（Tab #35/41 落进面板）⇒ 断言有判别力，且 inert 在
@@ -785,8 +751,8 @@ test.describe("Config Settings (three layers)", () => {
         }
     });
 
-    // PLAN-0752 V12（移动端 375×812）：旧口径要证明的是「窄视口下设置区仍可用、不塌」，
-    // 新壳里用三件事证明同样的事：
+    // 移动端 375×812：窄视口下用三件事证明「设置区仍可用、不塌」：
+    //  ①左栏退化为抽屉（桌面 `aside` 在窄屏不渲染）且可开合；
     //  ①左栏退化为抽屉（桌面 `aside` 在窄屏不渲染）且可开合；
     //  ②设置区**不出现横向滚动** —— 几何事实（`scrollWidth <= clientWidth`），不是截图观感；
     //  ③域页内容可见且标题非空（窄屏不是"只画了壳"）。
@@ -821,7 +787,7 @@ test.describe("Config Settings (three layers)", () => {
         await expect(drawer).toBeVisible();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
         await expect(drawer.locator('[data-testid^="settings-nav-domain-"]').first()).toBeVisible();
-        // task-510：抽屉是真 Sheet ⇒ 打开时焦点必须在抽屉内（修前是手搓 div，没有焦点陷阱，
+        // 抽屉是真 Sheet ⇒ 打开时焦点必须在抽屉内（手搓 div 没有焦点陷阱，
         // Tab 会跑到背后正文，读屏用户没有出口）。这里只钉"焦点在里面"这一事实，不钉实现。
         const focusInsideDrawer = await page.evaluate(() => {
             const el = document.querySelector('[data-testid="settings-drawer"]');
@@ -848,7 +814,7 @@ test.describe("Config Settings (three layers)", () => {
         await expect(drawer).toBeVisible();
         await assertNoHorizontalScroll("抽屉打开态");
 
-        // ③ Esc 关抽屉（task-510）：修前 Esc 无反应，键盘用户只有"点遮罩"一条路。
+        // ③ Esc 关抽屉：键盘用户不能只有"点遮罩"一条路。
         // 与上面「点关闭按钮」是两条独立路径，两条都钉。
         await page.keyboard.press("Escape");
         await expect(page.getByTestId("settings-drawer")).toHaveCount(0, {
@@ -865,30 +831,28 @@ test.describe("Config Settings (three layers)", () => {
                 body: JSON.stringify({}),
             }),
         );
-        // task-213：本用例自带兜底（不调 mockConfigAPIs），同样要在它之后补权限投影，否则域页先 403、
+        // 本用例自带兜底（不调 mockConfigAPIs），同样要在它之后补权限投影，否则域页先 403、
         // 断言到的是 SettingsForbiddenView 而不是「层配置读取失败」的错误横幅。
         await mockSelfPermissions(page);
-        // task-461（D-1311）：上面的兜底把页面**合法调用**的会话列表也答成 `{}`，而
+        // 上面的兜底把页面**合法调用**的会话列表也答成 `{}`，而
         // `api.ts:3107-3114 normalizeSessionListPayload` 要求 `sessions` 数组 ⇒ throw ⇒ logger[ERROR]
         // ⇒ `helpers/page-failures.ts:44` 的共享 console 门「no unexpected console errors」红。
         // 这不是产品缺陷，是**桩给了非法形状**：`WorkspaceSessionGroups` 首屏要读独立会话与
-        // 工作区会话，两条都被兜底吞掉。修法照**仓内既有先例** `plan-0560-settings.spec.ts:33-43`
-        // （BL-318 同因同修）：注册在兜底**之后**（Playwright LIFO ⇒ 后注册优先），只给集合面
+        // 工作区会话，两条都被兜底吞掉。修法照**同目录既有 spec** 的先例
+        // ：注册在兜底**之后**（Playwright LIFO ⇒ 后注册优先），只给集合面
         // 一个合法信封，非 GET 仍 `route.fallback()` 交回上层桩。
-        //
         // **为什么不 passthrough 给 mock server**：本 spec 跑 index 链路，`helpers/chain.ts:79
         // mockApiEnvFor("index") = "0"` ⇒ `vite.config.ts:136/155` 不挂 mock 中间件 ⇒ `route.continue()`
         // 会落到 vite 的 SPA 回落（200 HTML），JSON 解析炸得更响。index 链路只能按契约给形状。
-        //
-        // **读数机制（runtime-1 核实，更正 4cb22713 body 的措辞）**：含视觉基线的用例修前**不是「没走到 skip」**——
+        // **读数机制**：含视觉基线的用例修前**不是「没走到 skip」**——
         // `e2e/helpers/visual.ts:28 test.skip(true)` 在非 linux 平台执行了，红来自**之后的 auto fixture teardown**
         // （`helpers/mock-test.ts:79 expectNoPageFailures`，`{auto:true}`）⇒ skip 已触发 + 门红 = failed；门绿 = skipped。
         // ⇒ **这套套件里 skipped 不是免检区**（teardown 门仍能把 skip 的用例判红），且这些用例在 Windows 上
         // **视觉断言零执行**（仪器覆盖边界，别读成「它在保护视觉回归」）。两种说法排查方向不同：前者查渲染/取数，
         // 后者查桩形状。
-        //        // **边界（runtime-1 复核意见，别照抄到别处）**：`{sessions: []}` 是**合法空集**，在这里成立
-        // 只因为本 spec 不断言会话内容。要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言
-        // （D-1281 同族）。**不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿，D-1303）。
+        // **边界（别照抄到别处）**：`{sessions: []}` 是**合法空集**，只因为本 spec 不断言会话内容。
+        // 要验会话内容的 spec 必须给真行 —— 空集会让断言变成空断言。
+        // **不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿）。
         await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
             if (route.request().method() !== "GET") return route.fallback();
             return route.fulfill({
@@ -897,7 +861,7 @@ test.describe("Config Settings (three layers)", () => {
                 body: JSON.stringify({ sessions: [] }),
             });
         });
-        // task-509（E-03）：读数留着给下面的「重试不是装饰按钮」用（在 route 里数，不在
+        // 读数留着给下面的「重试不是装饰按钮」用（在 route 里数，不在
         // 请求事件里数 —— 被 route 拦掉的请求，请求事件与劫持的先后顺序不是契约）。
         let configReads = 0;
         await page.route("**/api/v1/config/**", (route: any) => {
@@ -911,12 +875,12 @@ test.describe("Config Settings (three layers)", () => {
                 body: "retry: 5000\n\n",
             }),
         );
-        // 旧：/settings/config 里层的整块加载失败；新：域页拉层配置失败（SettingsDomainView 的 fetchError 分支）。
+        // 域页拉层配置失败（SettingsDomainView 的 fetchError 分支）。
         await page.goto("/settings/instance/logging", { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toBeVisible();
 
-        // task-509（E-03）：修前这里断言的是「保存失败」—— 域页读配置失败却报"保存失败"，
-        // 用户会以为自己的修改丢了（于是重复保存，而实际一个 PUT 都没发）。
+        // 域页读配置失败不能报"保存失败" —— 用户会以为自己的修改丢了
+        // （于是重复保存，而实际一个 PUT 都没发）。
         // 判据现在**反过来钉**：① 失败态存在；② 文案说「加载失败」；③ 明写不许出现「保存失败」；
         // ④ 重试不是装饰按钮 —— 点一次必须再打一次层配置读面。
         const failed = page.getByTestId("settings-domain-load-failed");
@@ -932,8 +896,8 @@ test.describe("Config Settings (three layers)", () => {
     });
 
     /**
-     * task-39（源 task-227 ⑨ 类 H-04 残余 / H-05 残余）：域页这条「本域只在实例层」提示条
-     * 一直是手搓容器 + 裸 button 关闭键，现改走 vendor Alert 族（Alert / AlertDescription /
+     *  * 域页这条「本域只在实例层」提示条走 vendor Alert 族（Alert / AlertDescription /
+     *  * AlertAction + vendor Button），不是手搓容器 + 裸 button。
      * AlertAction + vendor Button）。单测（SettingsDomainView.spec.ts）已钉 data-slot / role /
      * 关闭行为；**这里补的是单测测不出来的那一半** —— Alert 基类是
      * `grid has-[>svg]:grid-cols-[auto_1fr] has-data-[slot=alert-action]:pr-18`，图标列宽与
@@ -996,8 +960,8 @@ test.describe("Config Settings (three layers)", () => {
             "关闭键与正文盒子重叠（AlertAction 的 pr-18 没兜住）",
         ).toBe(false);
 
-        // 证据图（私有证据区；产品仓不提交截图工件）。path 相对 cwd=packages/ui ⇒
-        // 三级上跳才是 one 根（ui → packages → A03-xihe → one）；Playwright 会自动建父目录。
+        // 证据图（私有证据区）。path 相对 cwd=packages/ui ⇒
+        // 三级上跳才是工作区根；Playwright 会自动建父目录。
         const OUT =
             "../../../internal/A03-xihe/evidence/2026-11-15-226-next-batch-candidates/task-4-batch1";
         await notice.screenshot({ path: OUT + "/task39-layer-block-notice.png" });

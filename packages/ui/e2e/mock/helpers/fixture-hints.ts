@@ -1,10 +1,10 @@
 /**
- * 夹具侧「这条 404 到底为什么」的登记簿（task-118 ②）。
+ * 夹具侧「这条 404 到底为什么」的登记簿。
  *
  * <p><b>为什么需要它</b>：浏览器 console 里那条
  * `Failed to load resource: the server responded with a status of 404 (Not Found)` 是 <b>Chrome 生成</b>的，
  * 拿不到响应体；而 `page-failures.ts` 的 `>=400` 通道原本只记 `status + url`。两者都不带「为什么 404」，
- * 于是红点落在离真因很远的地方 —— `task-75` 的 23 条红就是红在 `chat-input` 找不到，而真因是
+ * 于是红点落在离真因很远的地方 —— 23 条红就是红在 `chat-input` 找不到，而真因是
  * 「这个 workspace id 不在 `KNOWN_WORKSPACE_IDS` 里」。</p>
  *
  * <p><b>为什么不用 `response.body()`</b>：读 body 是异步的，而门禁在 fixture teardown 里<b>同步</b>断言

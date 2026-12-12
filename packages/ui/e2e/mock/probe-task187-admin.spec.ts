@@ -2,7 +2,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
-/** `task-187` 探针 4（只读分诊）：实例管理员落退役 `/settings/policy` 后**到底渲染了什么**。 */
+/**探针 4（只读分诊）：实例管理员访问 `/settings/policy` 后**到底渲染了什么**。 */
 test("探针 4：policy-management:406 实例管理员落退役 URL —— 渲染了什么", async ({ page }) => {
     await page.addInitScript(() => {
         localStorage.setItem(

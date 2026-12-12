@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-317b · 移动端成员面板改版（IM 调研 §1/§3/§4 的落地验收）。
  *
@@ -227,7 +227,7 @@ test.describe("BL-317b 移动端成员面板", () => {
         expect(await scrollOf()).toBe(before);
         // 回原聊天：输入框仍在（sheet 是覆盖层，不卸载聊天）。
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible();
-        // 旧入口仍可用（BL-317 兜底）：内联会话不再有聊天 sheet 遮挡工具栏。
+        // 兜底入口仍可用：内联会话不再有聊天 sheet 遮挡工具栏。
         await page.locator('[data-testid="workspace-toolbar-more-mobile"]').click();
         await page.locator('[data-testid="workspace-toolbar-more-members"]').click();
         await expect(page.locator('[data-testid="mobile-changes-sheet"]')).toBeVisible();

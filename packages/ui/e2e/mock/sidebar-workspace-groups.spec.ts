@@ -95,7 +95,6 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
         await capture(page, "sidebar-workspace-groups");
 
         // ② 首屏请求：**判据是「有没有按组扇出」，不是总数**。
-        //
         // [实测] 首屏总数 = 2，两条的 `X-Workspace-Id` 都是 `11111111-1111-4111-8111-111111111111` —— 一条来自
         // `App.vue:58`、一条来自 `WorkspaceView.vue:225`，是「拉当前工作区会话」的既有启动路径
         // （与本卡无关，改前就是 2；不带参数时 `api.ts` 用 tab 上下文补这个头）。

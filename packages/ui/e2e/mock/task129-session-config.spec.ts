@@ -1,5 +1,5 @@
 /**
- * task-129（D-1907 rev9/rev10）：**会话配置 = 容器组件**。
+ * **会话配置 = 容器组件**。
  *
  * <p>本 spec 钉三件事（卡面验收「开→关→再开」+ rev2 的「点一次只多一个页签」）：
  * ① 聊天列 32px 摘要行是**快捷开关**：点一次在右栏容器开 `pane:right:session-config:<sid>`，
@@ -47,7 +47,7 @@ interface BootOptions {
     sessionOwner?: boolean;
 }
 
-/** 显式桩：与本卡无关的页面依赖一律给最小合法响应（口径同 task-118/task-125 的 mock spec）。 */
+/**显式桩：与本用例无关的页面依赖一律给最小合法响应（口径同其他 mock spec）。 */
 async function boot(page: Page, options: BootOptions = {}): Promise<void> {
     await setupMockAuth(page, {});
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "task-129" }] });

@@ -15,7 +15,7 @@ import { isUuid } from "../../src/lib/uuid";
  */
 
 // task-239（2026-11-15）：这里**必须**是形状非法的值 —— 守卫 `router/index.ts:610` 只在 `!isUuid(id)` 时
-// 才清上下文回列表页。此前 `0cc0faeb9`（task-546）机械替换 249 处 `workspace-1` → `11111111-1111-4111-8111-111111111111`，
+// 才清上下文回列表页。此前 `0cc0faeb9`机械替换 249 处 `workspace-1` → `11111111-1111-4111-8111-111111111111`，
 // 把本行也换成了**形状合法的固定 UUID**（那个值是 mock 夹具的正常工作区 id）⇒ 守卫不触发 ⇒ 渲染工作区壳
 // ⇒ 负向对照自我失效（测试红，但产品是对的）。形状判定只看 `UUID_PATTERN`、不验版本位，所以"看起来像 v4"也是合法。
 const INVALID_WORKSPACE_ID = "workspace-1"; // 非 UUID：真栈上撞 400 的那类 slug
@@ -47,7 +47,7 @@ async function stubWorkspaceApis(page: Page): Promise<string[]> {
 test("task-537 非 UUID 工作区路径：回列表页 + 明确错误态 + 不把非法 id 发出去", async ({
     page,
 }) => {
-    // 自检（task-239）：**负向对照的输入必须真的形状非法**。这条断言存在的理由就是防重犯 ——
+    // 自检：**负向对照的输入必须真的形状非法**。这条断言存在的理由就是防重犯 ——
     // `0cc0faeb9` 的机械替换曾把这个常量换成合法 UUID，用例于是从"验证守卫"退化成"验证正常路径"，
     // 红得看起来像产品坏了。形状判定与产品同一个函数（`lib/uuid.ts#isUuid`），避免两处口径漂移。
     expect(isUuid(INVALID_WORKSPACE_ID), "INVALID_WORKSPACE_ID 必须是非 UUID").toBe(false);

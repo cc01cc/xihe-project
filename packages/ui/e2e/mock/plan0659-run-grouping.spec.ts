@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0659 T1.1：run 分组渲染的**真浏览器证据**（mock lane：无后端，Playwright 自起 Vite
  * dev server，路由拦截见 `helpers/auth.ts` / `helpers/session-matrix.ts`）。

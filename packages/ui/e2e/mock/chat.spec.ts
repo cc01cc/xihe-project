@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { contextPanel, openContextPanel } from "../helpers/context-panel";
@@ -124,7 +124,7 @@ test.describe("Chat", () => {
             (url) => url.pathname === "/workbench/11111111-1111-4111-8111-111111111111",
         );
 
-        // task-1441：概览页主 CTA 是「新建会话」，落到本工作区的会话面。
+        // 概览页主 CTA 是「新建会话」，落到本工作区的会话面。
         await page.getByTestId("workspace-overview-open-sessions").click();
         const agentlessCreate = page.getByTestId("workspace-create-agentless-session");
         // 没有默认 Agent 时，产品先打开选择对话框；`isVisible()` 会在对话框挂载前抢先返回 false。

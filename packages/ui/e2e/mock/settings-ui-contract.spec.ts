@@ -5,7 +5,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-2166 `prune-host-ui-only`: host assertions that only prove browser UI
+ * `prune-host-ui-only`: host assertions that only prove browser UI
  * state (i18n persistence, keyboard focus, unsaved-leave policy and mobile
  * layout) now run on the mock lane. The real lane keeps `ui-health.spec.ts`
  * as the stack health smoke.

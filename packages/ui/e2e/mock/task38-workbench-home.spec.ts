@@ -4,7 +4,7 @@ import { setupMockAuth, setupMockSessions, type MockSessionOptions } from "./hel
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-38：`/workbench` 是**工作台详情页**（用户 2026-11-20 11:32 裁定 —— 「这个页面也能选择已有的
+ * `/workbench` 是**工作台详情页**（用户 2026-11-20 11:32 裁定 —— 「这个页面也能选择已有的
  * 工作区之类的，就是一个工作台的详情页，然后能做一些简单的操作或者跳转索引」）。
  *
  * 覆盖卡面 ①–⑤：页头 + 主操作两枚、既有工作区面（搜索 / 列表，**既有 testid 一个都不许少**）、

@@ -1,5 +1,5 @@
 /**
- * task-524：workbench **首帧闪窄** —— 错误布局可见时长判据（mock lane，L0 单 spec）。
+ * workbench **首帧闪窄** —— 错误布局可见时长判据（mock lane，L0 单 spec）。
  *
  * 现象（task-497 复采时发现）：刷新后有一段窗口里树宽停在最小宽 200，随后跳到持久值。
  * 根因方向：布局模型在首帧还没追上真实宿主宽度（宿主有 `transition-[flex-grow]
@@ -47,7 +47,7 @@ async function measureFirstFrame(page: Page, target: number): Promise<Reading> {
             main: rect('[data-testid="workspace-main"]'),
             center: rect('[data-testid="workspace-center"]'),
             host: rect('[data-testid="workspace-workbench"]'),
-            // task-1867: the workbench covers its default geometry with this loading
+            // the workbench covers its default geometry with this loading
             // surface until the CP layout row resolves, so pre-ready frames are not
             // visible to the user and must not count as a "wrong layout".
             ready: !document.querySelector('[data-testid="workspace-layout-loading"]'),

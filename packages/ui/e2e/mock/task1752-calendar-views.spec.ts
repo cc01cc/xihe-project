@@ -4,7 +4,7 @@ import { MOCK_WORKSPACE_ID, setupMockAuth } from "./helpers/auth";
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 
 /**
- * task-1752：日历安排视图的周/月读模型。
+ * 日历安排视图的周/月读模型。
  *
  * 固定锚点 `2026-12-02` 落在周三；月格以周一为起点 ⇒ 12 月 2 日始终在第二行第三列。
  * 事件按本地墙上日历日裁切，跨日事件必须在两天各出现一段，且带延续标记。

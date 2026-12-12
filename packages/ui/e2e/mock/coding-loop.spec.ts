@@ -2,7 +2,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
-// BL-318：`cancel mock returns 409 for terminal run` 故意桩 409（验取消终态 run 的降级路径），
+// `cancel mock returns 409 for terminal run` 故意桩 409（验取消终态 run 的降级路径），
 // 逐条放行 cancel 端点。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/chat/runs/[^/]+/cancel`] });
 
@@ -134,7 +134,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
     });
 
     test.describe("DiffViewer", () => {
-        // task-134：旧体用 page.evaluate 自己造一段 `data-testid="diff-viewer"/"diff-file"` 的 HTML
+        // 旧体用 page.evaluate 自己造一段 `data-testid="diff-viewer"/"diff-file"` 的 HTML
         // 再断言它可见 —— 断言对象是测试自己造的东西，产品改名（DiffViewer.vue:113 现为
         // `workspace-diff-viewer`）后它仍"绿"，属于假覆盖。真实覆盖见
         // e2e/mock/full-ui-domain.spec.ts 的 FileEditor 分支（编辑文件 → 「差异」→ workspace-diff-viewer 可见）。

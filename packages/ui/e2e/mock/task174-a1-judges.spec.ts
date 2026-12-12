@@ -17,7 +17,7 @@ test.describe("task-174 A1", () => {
         await page
             .locator('[data-testid="workspace-main"]')
             .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
-        // task-137（D-1907 图标簇收敛）：六颗桌面面板图标已整体退役，入口收敛为
+        // 桌面面板没有图标簇：入口收敛为
         // 「主列行尾开合图标 → 右栏 + → 选类型」。判据从「旧图标存在」翻为「零残留」：
         // 先数旧簇（期望 0），再为正数新入口（否则 0 == 0 是空断言、真空绿）。
         const toggles = await page
@@ -47,7 +47,7 @@ test.describe("task-174 A1", () => {
             .locator('[data-testid="members-tab-members"], [data-testid="members-tab-agents"]')
             .count();
         log("a1-members", { tabs: tabCount });
-        // task-1410 N1：一套真相 —— 两个 tab 都为 0，合并列表与智能体面板同时在。
+        // 一套真相 —— 两个 tab 都为 0，合并列表与智能体面板同时在。
         expect(tabCount, "合并后不再有「成员 / 智能体」导航").toBe(0);
         await expect(page.getByTestId("ws-members-panel")).toHaveCount(1);
         await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(1);

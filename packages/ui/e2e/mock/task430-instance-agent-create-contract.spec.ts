@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 
 /**
- * task-430：智能体创建面照契约收紧。
+ * 智能体创建面照契约收紧。
  *
  * <p>当前入口是组织成员表的表内创建行。名称文法与 CP 同为字母 / 汉字 / 数字，
  * 不得以数字开头；创建请求不携带已退役的 description，也不携带模型白名单。</p>

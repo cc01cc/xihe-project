@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-316 —— 窗口化渲染（PLAN-0670 M2d.2）**在产品浏览器里真的生效**。
  *
@@ -143,8 +143,7 @@ test.describe("BL-316：长会话只渲染窗口内的行", () => {
      * `max(0, 0-2000)=0` ⇒ 序列全 0 ⇒「单调不增 + 能到顶」**平凡成立**（假绿，D-1634）；
      * task-255 修好落点后本条转真红，暴露的是既有缺陷。task-255 收口时临时 fixme，由本卡解除。
      *
-     * **修法（两处，缺一不可；机制与逐腿读数见
-     * internal/A03-xihe/evidence/2026-11-15-task259-upscroll-compensation/README.md）**：
+     * **修法（两处，缺一不可）：
      *   ① `MessageList.vue` 给视口加 `[overflow-anchor:none]` —— 关掉**浏览器原生滚动锚定**。
      *      实测：把库的 428 次补偿判定全部否掉后 scrollTop 仍自己涨回去（无 JS 写入）⇒ 主写者是浏览器。
      *   ② `useVirtualMessageWindow` 用库公开钩子 `shouldAdjustScrollPositionOnItemSizeChange`

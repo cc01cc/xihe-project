@@ -115,12 +115,12 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
             }),
         });
     });
-    // task-466（D-1322 统一口径，照 task-461 / BL-318 先例）：兜底 `200 {}` 会吞掉页面合法调用的
+    // 兜底 `200 {}` 会吞掉页面合法调用的
     // 会话集合面（`/sessions?scope=workspaceless` 与 `/workspaces/{id}/sessions`），`api.ts` 的
     // `normalizeSessionListPayload` 要求 `sessions` 数组 ⇒ `{}` 必 throw ⇒ logger[ERROR] ⇒ 共享 console 门红。
     // **后注册者优先（LIFO）**，所以这条必须在兜底之后。非 GET 仍 `fallback()` 交回上层。
     // **边界**：`{sessions: []}` 是合法空集，在这里成立只因为本 spec **不断言会话内容**；
-    // 要验会话内容的 spec 必须给真行，空集会让断言变成空断言（D-1281 同族）⇒ 不许照抄到需要内容的场景。
+    // 要验会话内容的 spec 必须给真行，空集会让断言变成空断言 ⇒ 不许照抄到需要内容的场景。
     await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         return route.fulfill({
@@ -129,7 +129,7 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
             body: JSON.stringify({ sessions: [] }),
         });
     });
-    // PLAN-0560: workspace settings page resolves the workspace context first.
+    // workspace settings page resolves the workspace context first.
     await page.route("**/api/v1/workspaces/11111111-1111-4111-8111-111111111111", (route) =>
         route.fulfill({
             status: 200,
@@ -235,7 +235,7 @@ async function mockConfig(page: Page, role: "ADMIN" | "USER") {
 }
 
 /**
- * 展开 rag 域卡，**只展开、不切换**（task-474）。
+ * 展开 rag 域卡，**只展开、不切换**。
  *
  * <p>旧写法 `domain.locator("button").first().click()` 是**盲点第一个按钮**：`ConfigDomainPanel.vue`
  * 的头部按钮 `config-domain-toggle-${domain}` 就排第一，而域卡自 `9e63df3d2 feat(ui): 配置域卡默认展开`
@@ -265,7 +265,7 @@ test.describe("PLAN-0554 config provenance", () => {
         await page.goto("/settings/instance/rag", { waitUntil: "load" });
         await openRag(page);
 
-        // task-1453：生效行只说「本层 / 继承自 <具体层> / 默认值」三态；
+        // 生效行只说「本层 / 继承自 <具体层> / 默认值」三态；
         // 实例层自己生效时不再重复层名。`个人覆盖` 是「用户层对本键有显式行」的旁证。
         await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("本层");
         await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("个人覆盖");
@@ -284,7 +284,7 @@ test.describe("PLAN-0554 config provenance", () => {
         await openRag(page);
 
         await expect(page.getByTestId("config-source-rag-chunkSize")).toContainText("本层");
-        // task-1453：继承行 = 「继承自 <具体层>」+ 可覆盖说明；旧「实例默认」来源短语已退场。
+        // 继承行 = 「继承自 <具体层>」+ 可覆盖说明；旧「实例默认」来源短语已退场。
         const inherited = page.getByTestId("config-source-rag-chunkOverlap");
         await expect(inherited).toContainText("继承自 实例层");
         await expect(inherited).toContainText("可被覆盖");
@@ -308,7 +308,7 @@ test.describe("PLAN-0554 config provenance", () => {
 
         // ③ 无整页刷新的判据：SPA 内跳转会保留 window 上的标记，整页刷新会把它抹掉。
         //    （不用 framenavigated —— 同文档 pushState 也会触发它，判不出「刷新」）
-        //    偏离卡面：卡里给的备选是 performance.navigation 判据，但它已废弃（Navigation
+        // 偏离：卡里给的备选是 performance.navigation 判据，但它不适用（Navigation
         //    Timing L1），且"某事件没触发"是**负向证据**（监听器漏挂也会绿）；这里换成**正向
         //    证据**——整页刷新必然重建 window，标记必然消失。Lead 已于 VW-35 批准该偏离。
         await page.evaluate(() => {
@@ -337,7 +337,7 @@ test.describe("PLAN-0554 config provenance", () => {
         page,
     }) => {
         await mockConfig(page, "ADMIN");
-        // task-112：原用例验「工作区覆盖 + 继承自 instance」，宿在已废弃的工作区「配置」标签上
+        // 用例验「工作区覆盖 + 继承自 instance」，原先宿在工作区「配置」标签上
         // （task-253 用户 2026-11-10 裁定，提交 51c1d2a40）。工作区层整体移除后，覆盖语义只剩
         // instance → user 两层 ⇒ 改到用户层 rag 域页，并把「不再是 workspace 来源」写成正面断言。
         await page.goto("/settings/user/rag", { waitUntil: "load" });
@@ -390,7 +390,7 @@ test.describe("PLAN-0554 config provenance", () => {
         expect(renderedEntries.length).toBeGreaterThan(0);
         expect(Number.isNaN(badgeNumber) ? -1 : badgeNumber).toBe(renderedEntries.length);
         // 域链接必须全是用户层 URL —— 既没有 instance 段，也没有退役的 Policy 入口。
-        // task-172：域链接 id 变成层限定 per-domain，「全部域链接」语义用前缀选择器取。
+        // 域链接 id 变成层限定 per-domain，「全部域链接」语义用前缀选择器取。
         const hrefs = await page
             .locator('[data-testid^="settings-nav-domain-"]')
             .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
@@ -413,7 +413,7 @@ test.describe("PLAN-0554 config provenance", () => {
         await expect(page.getByTestId("provider-hub")).toBeVisible();
         await expect(page.getByTestId("provider-hub-connect")).toBeVisible();
         await expect(page.getByTestId("provider-connection-search")).toBeVisible();
-        // task-1453：ProviderHub 的域级远程来源汇总已删除，连接详情与 API 请求模板各自承载
+        // ProviderHub 的域级远程来源汇总已删除，连接详情与 API 请求模板各自承载
         // 本层职责；技术键 `model-config.profile` 不得借已删除的摘要复活到连接分区。
         const providerPartition = page.getByTestId("provider-partition");
         await expect(

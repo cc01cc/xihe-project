@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0631 M2：视觉语言（**默认 = B 密集**；A 克制 / C 现状+ 只是 opt-in 覆盖）的
  * **真实截图 + 质量门**。
@@ -14,14 +14,14 @@
  *   $env:XIHE_E2E_BROWSER_CHANNEL = "chrome-beta"   # 本机 Playwright 浏览器缓存不含对应
  *                                                  # revision 时用它（Chrome Beta 专供 Playwright）
  *   $env:XIHE_UI_PORT = "12650"                     # 可选：避免和别的车道抢 12630
- *   $env:XH_0631_SHOT_DIR = "H:/zeogit/one/.local/xh-d28/shots/0631"   # 可选
+ * $env:XH_0631_SHOT_DIR = "<证据目录>/0631"   # 可选
  *   pnpm exec playwright test --config e2e/playwright.config.ts `
  *       e2e/mock/plan-0631-variants.spec.ts --reporter=list
  *
  * 这个 spec 同时是**质量门**，不是"截图完事"：
  * - 0 console error / 0 pageerror（默认态 + A/C × 两个页面，各自断言）；
  * - **默认 = B**：无 `?variant=` 时断言无属性，且关键 token 等于 B —— 正文 14px/行高 1.55、
- *   圆角主档 10px、`--spacing` = 0.875 步进（0.21875rem）、强调色 = 官方 neutral 的 `--primary`（C2′ 的 `#3b5bd0` 已随 task-48 M2 下线）。
+ * 圆角主档 10px、`--spacing` = 0.875 步进（0.21875rem）、强调色 = 官方 neutral 的 `--primary`。
  *   数值依据 **2026-11-06 用户裁定 A″ 整体固化**（正文 14px·1.55 + 圆角 10px + 中性冷白/蓝拆分）。
  *   **用 `getComputedStyle` 断言，不做截图比对**（Windows 上截图断言会被跳过，
  *   截图只作为报告产物）；
@@ -221,7 +221,7 @@ async function mockSessionProjections(page: Page, sessionId: string): Promise<vo
         });
     });
     // Keep the default (sendable) participant roster: an empty roster disables
-    // the composer's send action (task-1528), which is not the density/colour
+    // the composer's send action , which is not the density/colour
     // contract these variants measure. `setupMockSessions` already installs the
     // wire-shaped projection for this session.
     await page.route(`**/api/v1/sessions/${sessionId}/commands`, async (route) => {
@@ -798,7 +798,7 @@ test.describe("PLAN-0631 M2 visual variants", () => {
                 // 域卡**默认展开**（`src/components/settings/ConfigDomainPanel.vue:91` 的 `const expanded = ref(true)`；
                 // `:600` 的 `:aria-expanded`、`:605` 的 ▾/▸、`:634` 的 `v-if="expanded"` 都在说这件事）⇒
                 // 原来这里「点卡里第一个 button 展开」，实际是把已展开的卡**折叠**，字段随 `v-if` 消失，
-                // 于是下一条断言在 30 s（`LONG_TIMEOUT_MS`）后报 `config-field-…` not found（task-133 F 簇定性）。
+                // 于是下一条断言在 30 s（`LONG_TIMEOUT_MS`）后报 `config-field-…` not found。
                 // 现在不点：字段本来就在。要展开/折叠的用例应显式判 `aria-expanded`，别再用「点一下」当保险。
                 await expect(page.getByTestId(fields[domain])).toBeVisible({
                     timeout: LONG_TIMEOUT_MS,
@@ -979,7 +979,7 @@ test.describe("PLAN-0631 M2 visual variants", () => {
             // 域卡**默认展开**（`src/components/settings/ConfigDomainPanel.vue:91` 的 `const expanded = ref(true)`；
             // `:600` 的 `:aria-expanded`、`:605` 的 ▾/▸、`:634` 的 `v-if="expanded"` 都在说这件事）⇒
             // 原来这里「点卡里第一个 button 展开」，实际是把已展开的卡**折叠**，字段随 `v-if` 消失，
-            // 于是下一条断言在 30 s（`LONG_TIMEOUT_MS`）后报 `config-field-…` not found（task-133 F 簇定性）。
+            // 于是下一条断言在 30 s（`LONG_TIMEOUT_MS`）后报 `config-field-…` not found。
             // 现在不点：字段本来就在。要展开/折叠的用例应显式判 `aria-expanded`，别再用「点一下」当保险。
             await expect(page.getByTestId(fields[domain])).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,

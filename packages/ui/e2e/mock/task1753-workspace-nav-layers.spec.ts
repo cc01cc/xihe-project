@@ -1,6 +1,6 @@
 // timeout-exempt: mock lane boot + workspace switch re-reads two workspace projections
 /**
- * task-1753：工作台（全局模块）→ 当前工作区 → 页面 的**三层**必须在屏幕上读得出来。
+ * 工作台（全局模块）→ 当前工作区 → 页面 的**三层**必须在屏幕上读得出来。
  *
  * <p>本 spec 只钉四条，且每条都能被「改回同名 / 面包屑丢名字 / 导航溢出」判红：</p>
  * <ol>
@@ -12,7 +12,7 @@
  *
  * <p><b>为什么会话页只测「无二级导航带」</b>：导航带与面包屑是两个读数，不能合并成一条。
  * 本 spec 只用会话页证明第二层（工作区名）仍在、第三层导航带退场；会话页顶栏几何仍由
- * `workspace-chat-chrome.spec.ts`（task-118）守着。</p>
+ * `workspace-chat-chrome.spec.ts`守着。</p>
  */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";

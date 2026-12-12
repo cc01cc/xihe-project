@@ -5,8 +5,7 @@ import { resolve } from "node:path";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 
 /**
- * PLAN-0626 M3 (D26-05): Agent management moved from a modal into the dock's `agents`
- * tab. This spec pins the three things the move could silently break:
+ * Agent management lives in the dock's `agents` tab. This spec pins the three things that could silently break:
  *
  * 1. **Single mount** — the panel body exists exactly once. A stray second host (the old
  *    modal kept alongside the dock, or a `v-show`-hidden copy) makes every testid resolve
@@ -184,32 +183,31 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
     test("opens the tab, mounts the panel once, keeps the read-only memory block, and logs no errors", async ({
         page,
     }) => {
-        // BL-318：三条"失败信号"通道的收集与断言已收敛到公共门禁（`helpers/mock-test.ts` 的
+        // 三条"失败信号"通道的收集与断言已收敛到公共门禁（`helpers/mock-test.ts` 的
         // auto fixture，带逐条 allow 清单）。这里不再自建第二份收集器 —— 之前每个 spec 抄一遍，
         // 一旦夹具补桩就要逐份改，且 allow 清单会各自漂移。
         await setupAgentsLane(page);
         // task-206（Lead 裁定 A，2026-11-15）：入口已随 **ab564bad0 / D-1538** 从「工具栏 Bot 按钮 + dock 浮层」
         // 迁到「成员页 → 智能体页签」——`WorkspaceMembersView.vue:87-90` 渲染**同一个** WorkspaceAgentsPanel
         //（「同一组件、同一逻辑：不复制智能体状态」）。所以这里是**入口替换**，面板内断言原样保留。
-        //
         // 两条断言**删掉并写明理由**（不换壳留着）：
         //   ① `dock-tab-agents` aria-selected —— 断言目标已不存在（WorkspaceDock.vue 的 tab 集合里没有 agents）；
         //   ② `modal-backdrop` count=0 —— 成员页是**路由页**、不是浮层，该断言在此**恒真**（D-1281 要消灭的
         //      正是「看着还在、其实什么都没验」的绿）。页签选中态由 `task174-a1-judges.spec.ts:52-57` 承担。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`);
-        // task-1410：成员页是一份合并列表，`WorkspaceAgentsPanel` 恒挂载 ⇒ 不再有「智能体」页签要点。
+        // 成员页是一份合并列表，`WorkspaceAgentsPanel` 恒挂载 ⇒ 不再有「智能体」页签要点。
 
         const panel = page.getByTestId("workspace-agent-management-dialog");
         await expect(panel).toBeVisible();
         // ── the normalisation gate: exactly one panel, one create entry, one row ──────
         await expect(panel).toHaveCount(1);
-        // task-91：智能体主体创建已迁到实例设置 `/settings/instance/agent-principals`，
+        // 智能体主体创建已迁到实例设置 `/settings/instance/agent-principals`，
         // 本面板只留入口链接（不再内嵌创建表单）。
         await expect(page.getByTestId("agent-principals-page-link")).toHaveCount(1);
         await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
 
         // ── PLAN-0629 C: the read-only memory section survived the migration ─────────
-        // task-1561：智能体行现在与人类成员共用一张表，记忆区在行内展开后挂载。
+        // 智能体行现在与人类成员共用一张表，记忆区在行内展开后挂载。
         await page.getByTestId(`workspace-agent-expand-${AGENT_ID}`).click();
         await expect(page.getByTestId("agent-memory-section")).toHaveCount(1);
         await page.getByTestId(`agent-memory-toggle-${AGENT_ID}`).click();
@@ -219,7 +217,7 @@ test.describe("PLAN-0626 M3: workspace Agent management in the dock `agents` tab
             "偏好中文回答",
         );
 
-        // ── **意图消失（task-206，不静默删）**：原 D26-01 断言「`agents` 必须落进既有的
+        // ── **意图消失（不静默删）**：旧断言「`agents` 必须落进既有的
         //    `xihe-layout-ws:<id>.dockTabs` / `activeDockTab`，不许另起第二份 store」。
         //    该意图的前提是「agents 是 dock 的一个 tab」，而 A1（ab564bad0 / D-1538）把入口退役、
         //    面板搬到成员页 ⇒ **dock 里不再有 agents tab，也没有任何东西需要持久化**（成员页的
@@ -256,7 +254,7 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
      */
     const DEEP_SESSION_ID = "deep-session-77";
 
-    // task-206：标题里原来的「…and the agents tab opens there」已随 A1 失效（打开面板必然离开会话页，
+    // 标题里原来的「…and the agents tab opens there」已随 A1 失效（打开面板必然离开会话页，
     // 详见用例末尾注释）⇒ 标题同步收窄到**仍然成立**的那半句，避免标题承诺一个不存在的断言。
     test("a direct /workbench/:id/session/:sessionId load still renders that session", async ({
         page,
@@ -283,7 +281,7 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
             });
         });
 
-        // Direct entry (no in-app navigation) — the deep-link contract from D26-05.
+        // Direct entry (no in-app navigation) — the deep-link contract.
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${DEEP_SESSION_ID}`);
 
         await expect(page.getByTestId("workspace-conversation")).toBeVisible();
@@ -295,7 +293,6 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
         );
 
         // task-206（Lead 裁定 A，2026-11-15）：**意图二在这里消失，且不是删掉了事**。
-        //
         // 原意图：「**不离开会话页**的前提下，浮层打开 agents 面板」——dock tab 选中、无 backdrop、
         // conversation 仍在挂载、URL 不变。该语义由 A1（ab564bad0 / D-1538）在产品层**取消**：
         // 入口迁到「成员页路由页」后，打开面板必然离开会话页 ⇒ 这四条断言在新面上**没有对应物**。

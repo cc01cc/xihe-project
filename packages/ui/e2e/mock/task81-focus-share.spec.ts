@@ -208,7 +208,7 @@ test("task-81：focus 时中栏把份额交给右栏（比值式判据，1920）
 
     const detail = detailOf(baseline, focus);
 
-    // ① 机制：中栏退场（不是被压缩），且不是 v-if 卸载 —— D26-04 要求 ChatPanel 保持挂载。
+    // ① 机制：中栏退场（不是被压缩），且不是 v-if 卸载 —— ChatPanel 必须保持挂载。
     expect
         .soft(
             focus.center !== null && (focus.center.width === 0 || focus.center.display === "none"),

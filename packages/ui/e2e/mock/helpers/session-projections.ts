@@ -1,5 +1,5 @@
 /**
- * mock 车道的"会话侧投影"公共夹具（BL-318）。
+ * mock 车道的"会话侧投影"公共夹具。
  *
  * 为什么默认挂：`setupMockAuth` 的 `**\/api/v1/**` 兜底对未桩端点回 `200 {}`，而
  * `setupMockSessions` 对 `/sessions/{id}/{未知后缀}` 回 404 —— 聊天列一挂载就会请求
@@ -243,7 +243,7 @@ export async function stubSessionProjectionsForAllSessions(
     // SessionContextPanel mounts on every chat surface and reads the frozen config
     // snapshot. Empty values are a legal "no pinned entries" projection; without this
     // route the generic `/sessions/**` fallback answers 404 and the page-failure gate
-    // turns unrelated chat assertions red (task-1719).
+    // turns unrelated chat assertions red .
     await page.route("**/api/v1/sessions/*/config", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await route.fulfill({
@@ -256,7 +256,7 @@ export async function stubSessionProjectionsForAllSessions(
             }),
         });
     });
-    // task-1724: the isolation card is mounted in the same context panel. Keep a
+    // the isolation card is mounted in the same context panel. Keep a
     // per-session in-memory projection so PATCH read-back is truthful, while the
     // neutral default remains the pre-D-1982 `workspace` grant.
     const isolationModes = new Map<string, "scoped" | "workspace">();

@@ -3,9 +3,9 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 
 /**
- * task-1021：全局导航「点击被吞」的**常驻**回归（task-1012 一次性脚本的固化）。
+ * 全局导航「点击被吞」的**常驻**回归（一次性脚本的固化）。
  *
- * task-1443 后 rail 不再有二级菜单，模块行本身就是导航目标。本 spec 保留三条点击可靠性判据：
+ * rail 不再有二级菜单，模块行本身就是导航目标。本 spec 保留三条点击可靠性判据：
  * 一次点击直达、行右缘仍命中整行按钮、同 tick 连点时最后一次目标获胜。
  *
  * <p>为什么必须在真浏览器：modal 的指针屏蔽、popup 命中区、同 tick 的双次点击都是浏览器合成行为，

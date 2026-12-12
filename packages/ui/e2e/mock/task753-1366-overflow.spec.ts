@@ -1,6 +1,6 @@
 // timeout-exempt: 8 个核心面 × 2 档视口，逐面 boot（LONG_TIMEOUT_MS 25 s 预算）。
 /**
- * task-753（W2 / P0-1）：合同 §3「1366×768 与 1920×1080 无横向滚动」的机械断言。
+ * 合同 §3「1366×768 与 1920×1080 无横向滚动」的机械断言。
  *
  * 判据：`document.scrollingElement.scrollWidth <= clientWidth + 1`（见 helpers/overflow-guard.ts）。
  * 覆盖合同列出的 8 个核心面：
@@ -146,7 +146,7 @@ for (const size of VIEWPORTS) {
             await bootWorkspaceShell(page);
             await setupMockParticipants(page, SESSION_ID);
             await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
-            // task-9（DSD-1458）：原「代发身份」speak-as 栏已并入收件人行，TO 多选在
+            // 「代发身份」speak-as 栏已并入收件人行，TO 多选在
             // `to-targets-bar`（RecipientField），外层行恒为 `composer-recipient-row`。
             await expect(page.getByTestId("to-targets-bar")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,

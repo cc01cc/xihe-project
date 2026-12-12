@@ -1,6 +1,6 @@
 // timeout-exempt: 独立会话首帧要等 SSE/分支/参与者多个读面，发送后再等 202（task-62 判据）
 /**
- * task-62：mock 车道里**独立会话（workspaceless）发不出消息**。
+ * mock 车道里**独立会话（workspaceless）发不出消息**。
  *
  * <p><b>真凶不是缺路由</b>（`bind-defaults` 早就有桩、实测 200）。实测 wire 是：</p>
  * ```

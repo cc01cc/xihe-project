@@ -3,7 +3,7 @@
  *
  * Why not keep another color table in each spec: the default scheme is a single product
  * constant (`DEFAULT_COLOR_SCHEME`) and the palette is a CSS source file. A spec-local
- * copy silently drifts whenever the default flips (task-1462 / `ecd2dd406`), and the
+ * copy silently drifts whenever the default flips, and the
  * resulting failure is indistinguishable from a real color regression. Parse the same
  * source the browser consumes, and only expand the local `var(--token)` form.
  */

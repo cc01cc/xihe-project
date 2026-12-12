@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { expect, test } from "./helpers/mock-test";
 
 /**
- * task-401 / D-1248：智能体创建时的模型意图真指针链路。
+ * 智能体创建时的模型意图真指针链路。
  *
  * <p>当前 IA 已把智能体创建并入组织成员表的表内创建行。模型仍是
  * provider → 连接 → 模型 三段，但 wire 只保留 provider + model；允许模型白名单

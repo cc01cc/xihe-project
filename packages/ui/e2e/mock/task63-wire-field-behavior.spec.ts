@@ -1,5 +1,5 @@
 /**
- * task-63：**字段在 wire 上有 ≠ 行为对** —— 两条真链路用例，各带判别力对照。
+ * **字段在 wire 上有 ≠ 行为对** —— 两条真链路用例，各带判别力对照。
  *
  * 来源：task-49 矩阵里「丢字段有副作用」的唯二两处，此前**都没有实测**。
  *
@@ -24,7 +24,7 @@
  *
  * - **映射层是好的**：wire 的 `description` / `canWrite` 都完整进了 store 与页签上下文（第 1、4–6 条）。
  * - **但设置页的编辑态初始化与加载是脱钩的**：`WorkspaceSettingsView.vue:270-273` 的
- *   `onMounted(() => { startEdit(); void loadWorkspace(); })` 先跑 `startEdit()`、再**不等**它地拉工作区;
+ * `onMounted` 里先跑 `startEdit()`、再**不等**它地拉工作区;
  *   `startEdit()`（`:206-210`）把 `editDescription` 初值取自 `auth.workspace?.description ?? ""`，
  *   之后**没有任何 watch 重新初始化**。于是在「挂载时 store 里的 workspace 还不带 description」的态下，
  *   输入框停在空串，而 `handleSave()`（`:218-221`）**无条件**发送 `description: editDescription.value.trim()`
@@ -72,7 +72,7 @@ async function bootFreshTab(
     wire: WireShape,
     options: { manage?: boolean } = {},
 ): Promise<Probes> {
-    // task-414 / task-133：管理面（`canManageWorkspace`）是**能力位** `workspaceAdminOf`，不再按角色名判
+    // 管理面（`canManageWorkspace`）是**能力位** `workspaceAdminOf`，不再按角色名判
     // （`stores/auth.ts:261-265`）。夹具只写 `workspaceRole: "OWNER"` 等于造了一个现实中不存在的属主
     // ⇒ 常规 tab 的编辑表单不渲染（同型先例：`views/settings/__tests__/ToolFacesView.spec.ts:93`）。
     await setupMockAuth(
@@ -160,7 +160,7 @@ async function bootFreshTab(
             body: JSON.stringify(MCP_CONFIG),
         }),
     );
-    // task-1505：WorkspaceMcpPanel 改为「实例注册表的开关清单」，挂载即读 mcp-effective；
+    // WorkspaceMcpPanel 改为「实例注册表的开关清单」，挂载即读 mcp-effective；
     // JSON 配置面（mcp-config）已不再是本面板的读源。没有明文桩时面板落错误态。
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-effective`, (route) =>
         route.fulfill({
@@ -280,7 +280,7 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
         // 线路自查：`canWrite` 只能来自 wire（seed 里没有它）。
         expect(probes.detailHits.count).toBeGreaterThan(0);
 
-        // task-1505：写面已变成实例注册表的开关清单（只维护关闭清单），不再有 JSON textarea。
+        // 写面已变成实例注册表的开关清单（只维护关闭清单），不再有 JSON textarea。
         // 只读 ≠ 空：行仍在 DOM、仍显示读面内容。
         await expect(page.getByTestId("workspace-mcp-panel")).toBeVisible();
         await expect(page.getByTestId("workspace-mcp-row")).toHaveCount(1);
@@ -321,7 +321,6 @@ test.describe("task-63 · wire 字段 → 行为（description / canWrite）", (
         // task-341 ② 的回执。修前这条的读数是「`detailHits` = 0 且写面可写」（`task-63` 实测）。
         // 判据③（卡面）：本条**不 seed `workspaceRole`** —— 角色只能从 wire 来。
         // 靠 seed 补答案正是 `task-40` 当初漏掉这个缺口的形态（D-1199）。
-        //
         // task-133（D-1432/task-41）：WORKSPACE 层 MCP 的落地页从资源区搬到了设置页 mcp tab ⇒
         // 「直接落地」现在打的是设置页深链，而不是 `/resources/mcp?layer=WORKSPACE`（后者只剩指路卡）。
         const probes = await bootFreshTab(page, { workspaceRole: "VIEWER", canWrite: false });

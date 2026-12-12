@@ -1,5 +1,5 @@
 /**
- * PLAN-0658 transport 组：并发排队（M5）、失败终态（M6）与思考过程（M7）共用
+ * transport 组：并发排队、失败终态与思考过程共用
  * 同一会话壳与夹具，合并为一个 spec 以消除三份重复的 setup。
  *
  * 覆盖清单：
@@ -123,7 +123,7 @@ test.describe("会话矩阵 M6 — 失败终态", () => {
         const banner = page.getByTestId("message-error");
         await expect(banner, "error banner renders").toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(banner, "error code visible").toContainText("PROVIDER_TEMPORARY");
-        // 重试入口存在即通过；「点击后恢复」的断言与 chat.spec:223 同源红（BL-234 已挂账，
+        // 重试入口存在即通过；「点击后恢复」的断言与 chat.spec:223 同源红（已挂账，
         // 属 mock 侧 retry 链路问题，非本矩阵引入）——恢复路径由 real-lane R7 覆盖。
         await expect(
             page.getByTestId("message-retry-button"),

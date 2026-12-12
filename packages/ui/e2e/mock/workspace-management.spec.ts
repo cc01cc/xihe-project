@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
@@ -8,7 +8,7 @@ let createPayload: Record<string, unknown> | null = null;
 /**
  * 创建桩返回的工作区 id **必须是 UUID**：`router/index.ts:610` 的守卫先验形状（task-537：
  * 非 UUID 的 `/workspace/<id>` 会被清上下文并重定向到 `/workspace?invalidWorkspace=1`）。
- * 历史上这里用人类可读的 `ws-new` ⇒「创建成功后跳转」这条断言永远过不了（2026-11-15 实测
+ * `ws-new` 这类人类可读 id ⇒「创建成功后跳转」这条断言永远过不了（实测
  * 导航序列：`/workspace` → `/workspace?invalidWorkspace=1` → `/workspace`）。
  */
 const WS_NEW_ID = "33333333-3333-4333-8333-333333333333";
@@ -79,7 +79,7 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
     }) => {
         // PLAN-0608 C′: `/workspace` with no tab context renders `WorkspacePicker` (not the old
         // 「暂无工作区」panel), and its empty branch is the current creation entry (PLAN-0614 T2.1).
-        // setupMockAuth seeds the per-tab context too (PLAN-0560), so clear both storages.
+        // setupMockAuth seeds the per-tab context too , so clear both storages.
         await page.addInitScript(() => {
             localStorage.removeItem("xihe-workspace");
             sessionStorage.removeItem("xihe-workspace");
@@ -219,7 +219,7 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
         page,
     }) => {
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111");
-        // PLAN-0560: workspace settings entry routes to the workspace settings page.
+        // workspace settings entry routes to the workspace settings page.
         // C3: the entry now lives in the secondary nav (tab bar is session-only).
         await page.getByTestId("workspace-nav-settings").click();
         await expect(page).toHaveURL(/\/workbench\/11111111-1111-4111-8111-111111111111\/settings/);
@@ -234,7 +234,7 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
         const confirm = page.getByTestId("workspace-delete-confirm");
         await expect(confirm).toBeVisible();
         await confirm.locator("#ws-delete-confirm-input").fill("Wrong Name");
-        // task-1719: the destructive button is disabled until the name matches, so the
+        // the destructive button is disabled until the name matches, so the
         // guard is asserted from the control state rather than by clicking a dead button.
         await expect(confirm.getByTestId("ws-delete-confirm-btn")).toBeDisabled();
         await confirm.locator("#ws-delete-confirm-input").fill("Renamed Workspace");
@@ -277,7 +277,7 @@ test.describe("Workspace chrome entries live in the rail section header (task-36
         await expect(page.getByTestId("workspace-toolbar-add")).toHaveCount(0);
         await expect(page.getByTestId("workspace-toolbar-more-add-workspace")).toHaveCount(0);
 
-        // task-1023：区头 `+` 一步直达创建弹窗。
+        // 区头 `+` 一步直达创建弹窗。
         await page.getByTestId("sidebar-new-workspace").click();
         await expect(page.getByTestId("workspace-create-dialog")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,

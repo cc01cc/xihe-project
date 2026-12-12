@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-335 · SSE 订阅上限（429）的 UI 提示：**先红**用例。
+ * SSE 订阅上限（429）的 UI 提示：**先红**用例。
  *
  * 背景：CP 在 `WorkspaceEventManager` 达到上限时返回
  * `429 WORKSPACE_EVENT_SUBSCRIBERS_LIMIT`（detail: "Workspace event subscriber limit reached"，
@@ -27,7 +27,7 @@ test.use({
 const SESSION_ID = "bl335-session";
 
 async function openWorkspace(page: Page) {
-    // task-100：本 spec 要在**网络层**给这条 URL 回 429（订阅上限），而默认的 in-page 长连接桩
+    // 本 spec 要在**网络层**给这条 URL 回 429（订阅上限），而默认的 in-page 长连接桩
     // 会抢在网络层之前把它盖掉 ⇒ 显式退回网络层桩形态。
     await setupMockAuth(page, { workspaceEvents: "off" });
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "BL-335" }] });

@@ -1,5 +1,5 @@
 /**
- * task-184（`BL-561` 扩展 / `D-1600`）：容器页签行的键盘契约 —— **效果面**读数。
+ * 容器页签行的键盘契约 —— **效果面**读数。
  *
  * 逻辑面（顺序、单行不吞键、移动被 blocked 的理由）在
  * `src/features/workspace/lib/__tests__/containerTabNav.spec.ts` 里用纯函数钉住；这里只证明
@@ -62,7 +62,7 @@ test.describe("task-184 容器页签行键盘契约（BL-561 扩展）", () => {
 
         await page.keyboard.press("F6");
         const afterForward = await focusOf();
-        // task-65 A 段（`D-1777`/`D-1778`）：容器值域 = {main, right}，文件树**不再是容器行**
+        // 容器值域 = {main, right}，文件树**不再是容器行**
         // （它是右栏的 `files` 面板）。所以 F6 的第二站是**右栏行**，落点 = 该行激活页签，
         // 而右栏行页签沿用既有 `dock-tab-*` 契约（66+ 消费点不得改名）。
         expect(afterForward.container, "F6 应把焦点移到右栏行").toBe("right");

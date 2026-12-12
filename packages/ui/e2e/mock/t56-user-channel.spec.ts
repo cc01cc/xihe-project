@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0660 T5.6 —— user-channel（`GET /api/v1/user-events`）+ 已读游标推进的**产品 UI 路径**
  * （mock lane：无栈、无 CP、无 docker、无真实后端）。
@@ -46,7 +46,7 @@ import { FONT_ORIGIN_FAILURE, stubSessionProjections } from "./helpers/session-p
 import { closeDockPanel, dockToggle, openDockPanel } from "../helpers/dock";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
-// BL-318：用例 5 故意桩 `403 CURSOR_SELF_ONLY`（验"别人的游标不能推进"的本地化文案），
+// 用例 5 故意桩 `403 CURSOR_SELF_ONLY`（验"别人的游标不能推进"的本地化文案），
 // 逐条放行游标端点；本文件已有自己的 `expectNoPageFailures` 断言，公共门禁的 allow 也要同步。
 test.use({
     mockAllow: [...DEFAULT_MOCK_ALLOW, "participants/[^/]+/cursor"],
@@ -484,7 +484,7 @@ test.describe("PLAN-0660 T5.6 — user-channel 与已读游标的产品 UI 路�
             .toBe(1);
 
         // 关掉再打开成员面板不新建连接（订阅属于壳，不属于面板）。
-        // task-137：关 = 该页签自己的关闭按钮，开 = 行尾开合图标 → 「+」→ 选类型。
+        // 关 = 该页签自己的关闭按钮，开 = 行尾开合图标 → 「+」→ 选类型。
         await closeDockPanel(page, "members");
         await expect(page.getByTestId("session-participants-panel")).toBeHidden({
             timeout: LONG_TIMEOUT_MS,

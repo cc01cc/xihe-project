@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
@@ -6,7 +6,7 @@ import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * PLAN-0639 M2 (design §5 candidate ①): the file tree renders one group per declared
+ * The file tree renders one group per declared
  * root of a multi-root workspace. Group header = alias; selecting a root group
  * expands it and reveals its files. Single-root workspaces keep the flat rendering.
  *
@@ -40,7 +40,7 @@ function seedRootTrees(page: Page) {
 }
 
 /**
- * task-59：多根数据必须**从 wire 来**。
+ * 多根数据必须**从 wire 来**。
  *
  * 之前 roots 是经 `setupMockAuth` 的 `workspace` 选项写进 localStorage / sessionStorage 的，
  * store 在首帧之前就已经有多根 ⇒ 把 `normalizeWorkspaceRoots` 整行注释掉，这三条用例照样绿。
@@ -83,7 +83,7 @@ test.describe("PLAN-0639 M2 multi-root file tree groups (mock)", () => {
         await expect(page.getByRole("button", { name: ALPHA_FILE, exact: true })).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        // No grouping chrome for the legacy single-root shape…
+        // No grouping chrome for the single-root shape…
         await expect(page.getByTestId("workspace-tree-root-header")).toHaveCount(0);
         await expect(page.getByTestId("workspace-tree-grouped")).toHaveCount(0);
         // …and the seeded secondary tree stays unreachable (nothing selects it).

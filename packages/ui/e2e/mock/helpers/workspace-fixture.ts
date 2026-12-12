@@ -2,7 +2,7 @@ import type { Route } from "@playwright/test";
 import { recordFixtureHint } from "./fixture-hints";
 
 /**
- * task-59：`GET /api/v1/workspaces/{id}` 的**唯一来源**。
+ * `GET /api/v1/workspaces/{id}` 的**唯一来源**。
  *
  * ## 为什么要有这个文件
  * 旧夹具在 `auth.ts` 里自编 `{ id, name, status: "ready" }` —— 没有信封、没有 `roots`，
@@ -14,7 +14,7 @@ import { recordFixtureHint } from "./fixture-hints";
  * ⇒ `src/preview/mock/api-server.ts` 的中间件**根本没挂**，`route.fallback()` 只会掉到 dev proxy
  * 的真 CP 上（实测 401）。要放行到插件，得换整条车道的数据面 —— 那是 `task-339`，不在本卡。
  *
- * ## 这个来源能证明什么、不能证明什么（D-1185）
+ * ## 这个来源能证明什么、不能证明什么
  * 能：UI 能从一份**形状完整**的信封里正确读出 `roots` 并归一化。
  * 不能：真实 CP 返回的信封就是这 14 个字段 —— 后者归真栈窗口与 PLAN-0763 A+ 生成腿。
  *
@@ -27,7 +27,7 @@ import { recordFixtureHint } from "./fixture-hints";
  * 每条另带 2 条 console 404）。**自补桩的最小形态**（形状仍由本文件的 `workspaceWire()` 单点供给）：
  *
  * ```ts
- * const pattern = "**" + "/api/v1/workspaces/" + CUSTOM_ID;   // glob 故意拆写，理由见下方 ⚠️
+ * 兜底 glob 必须**故意拆写**（`"**" + "/api/v1/workspaces/"`），理由见下方 ⚠️
  * await page.route(pattern, (route) =>
  *     route.fulfill({
  *         status: 200,
@@ -67,7 +67,7 @@ export interface WorkspaceWire {
 }
 
 /**
- * task-2091: every workspace now carries an explicit default working root. The mock lane
+ * every workspace now carries an explicit default working root. The mock lane
  * already seeds one tree (`xihe-mock-filetree`), so the default workspace must declare the
  * matching root instead of relying on a positional `roots[0]` fallback (which product code
  * deliberately removed). Tests that need multiple roots override `roots` through
@@ -79,7 +79,7 @@ export function defaultWorkingRoot(id: string, hostPath: string | null = null) {
 
 /**
  * 默认工作区（单根 ⇒ 文件树保持扁平，与改造前的画面一致）。
- * The default root id equals the workspace id, matching the CP's legacy single-root
+ * The default root id equals the workspace id, matching the CP's single-root
  * projection (and plan0639's primary root fixture). Callers that pass `roots` still get
  * `defaultWorkingRootId = roots[0].id` unless they override it explicitly.
  */
@@ -113,7 +113,7 @@ export function workspaceWire(overrides: Partial<WorkspaceWire> = {}): Workspace
 
 /**
  * 只有这些 id 算"我们有这个工作区"，其余一律 404 ——
- * 泛化匹配会让 mock 车道永远无法验"访问不存在的工作区应当 404"（D-1178）。
+ * 泛化匹配会让 mock 车道永远无法验"访问不存在的工作区应当 404"。
  */
 export const KNOWN_WORKSPACE_IDS = [
     "11111111-1111-4111-8111-111111111111",

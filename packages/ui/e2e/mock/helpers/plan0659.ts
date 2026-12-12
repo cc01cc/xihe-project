@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { expect, type Page } from "@playwright/test";
 import { closeDockPanel, dockTab, openDockPanel } from "../../helpers/dock";
 import { LONG_TIMEOUT_MS } from "../../timeouts";

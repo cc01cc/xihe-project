@@ -13,7 +13,7 @@ const SESSION_ID = "task264-session";
  * <p><b>为什么选 environment 而不是 scheduled-tasks</b>：连接态「正确与否」取决于该页是否订阅
  * workspace SSE。实测（本 spec 首跑）scheduled-tasks 也调 useWorkspaceSSE（ScheduledTasksView.vue:182）
  * ⇒ 它上面 connected 才是对的；而 environment **不订阅** SSE（WorkspaceEnvironmentView 无
- * useWorkspaceSSE）⇒ 它上面应当是 unsubscribed（task-81：未订阅是独立中性态）。选非订阅页才能把「连接态随页面生命周期归零」
+ * useWorkspaceSSE）⇒ 它上面应当是 unsubscribed（未订阅是独立中性态）。选非订阅页才能把「连接态随页面生命周期归零」
  * （useWorkspaceSSE onBeforeUnmount → connectionStore.reset）这条咬出来。</p>
  *
  * <p>两条用例各咬一个回归方向：</p>

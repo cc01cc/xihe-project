@@ -136,7 +136,7 @@ test.describe.skip("PLAN-0756 dockview 集成（用户 2026-11-10 裁定停用�
         expectNoPageFailures(collectPageFailures(page));
     });
 
-    // task-179：原 V5「断点派生 + 手选优先」整条随 floating 退场而失效——它测的
+    // 原 V5「断点派生 + 手选优先」整条随 floating 退场而失效——它测的
     // dockModeManual / dock-mode-toggle / floating 派生都已在 task-94 S1 + task-162 删除
     // （D-1754 ④：右栏恒为正常列）。翻旗重启用时如需覆盖「组间比例」语义，按 BL-561
     // 的 dockSashA11y 契约另写，不要复活本条。

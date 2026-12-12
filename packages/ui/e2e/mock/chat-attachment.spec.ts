@@ -11,7 +11,7 @@ test.describe("Chat attachment persistence", () => {
         await setupMockSessions(page, {
             sessions: [{ id: sessionId, title: "Attachment session" }],
         });
-        // PLAN-0699 M2：发送走 POST /api/v1/chat（不是 /messages）；不桩则 catch-all 回 {}，
+        // 发送走 POST /api/v1/chat（不是 /messages）；不桩则 catch-all 回 {}，
         // 无 runId 的 202 体让乐观用户消息/流式回复都无法落位。补最小 202 契约。
         await page.route("**/api/v1/chat", async (route) => {
             await route.fulfill({

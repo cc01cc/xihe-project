@@ -1,6 +1,6 @@
-// timeout-exempt: 首条发送路径要等 202 + 乐观插入，并含反向控制（task-590）
+// timeout-exempt: 首条发送路径要等 202 + 乐观插入，并含反向控制
 /**
- * task-590：mock 车道「能走完发送路径」的夹具 —— 自证 spec（四条验收逐条对应）。
+ * mock 车道「能走完发送路径」的夹具 —— 自证 spec（四条验收逐条对应）。
  *
  * 1. helpers 提供能走完整发送路径的能力 —— `setupMockSendable()`（helpers/sendable.ts）；
  * 2. 自证：装夹具后拿到 1 条 `POST /api/v1/chat` + 1 个 user 气泡 + 输入框清空；
@@ -62,7 +62,7 @@ test.describe("task-590 mock 发送路径夹具", () => {
 
     test("不装夹具 ⇒ 0 条 POST /chat、无气泡、输入框内容仍在（反向控制）", async ({ page }) => {
         const reads = watchPosts(page);
-        // 显式选「旧有限体口径」（task-62）：本用例的判据就是**连接不建立 ⇒ 发送静默不发生**，
+        // 显式选「旧有限体口径」：本用例的判据就是**连接不建立 ⇒ 发送静默不发生**，
         // 默认值已改为真实长连接（chat 流永不关闭），「不装夹具」不再等于「发不出去」。
         // 这里不放松任何断言，只是把「要靠超时证明的否定」重新钉回它原本的前提。
         await setupMockAuth(page, { sse: false });

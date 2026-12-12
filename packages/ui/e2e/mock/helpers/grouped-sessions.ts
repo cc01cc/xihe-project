@@ -1,10 +1,10 @@
 /**
- * task-189 对接（ui-40）：工作区分组侧栏的按组取数桩 —— 从 sidebar-workspace-groups.spec.ts
+ * 工作区分组侧栏的按组取数桩 —— 从 sidebar-workspace-groups.spec.ts
  * 的局部 helper（stubTwoWorkspaces）提取成导出（G4 单一实现：原 spec 已改 import 本文件）。
  *
  * 能力：左栏「工作区分组」要渲染 session-item，单靠 setupMockSessions 的默认桩不够——
  * 分组列表按 x-workspace-id 头扇出 GET /api/v1/sessions（pathname 精确），每个 workspace
- * 只拿自己那份（「按组取数」的产品替身，task-352 / D-1206）。
+ * 只拿自己那份（「按组取数」的产品替身）。
  *
  * 注册顺序：必须在 `setupMockAuth(page)` / `setupMockSessions(page, …)` **之后**
  * 调用（Playwright 后注册优先，盖过夹具默认的 GET /sessions）。

@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
@@ -6,7 +6,7 @@ import { copyForKey } from "../helpers/select";
 import { openDockPanel } from "../helpers/dock";
 
 /**
- * PLAN-0641 T4.4（design §6.3 row 4，B6=(a)，contract F4）—— **task-945 按 task-939 的新 IA 重写**。
+ * design §6.3 row 4（B6=(a)，contract F4）—— **按现行 IA 重写**。
  *
  * 旧实现把未声明嵌套仓渲染成面板顶部的五张全宽卡片（`nested-repos-panel` / `nested-repo-row`）；
  * R76 判定它属于「块挂在错误的容器里」⇒ 现在是**树行内的一次性动作**：目录行带类型徽标，

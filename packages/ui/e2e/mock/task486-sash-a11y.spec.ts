@@ -31,7 +31,7 @@ import {
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "session-1";
-// D-1978：右栏属于当前会话；工作台首页没有会话身份，不能作为本 spec 的右栏入口。
+// 右栏属于当前会话；工作台首页没有会话身份，不能作为本 spec 的右栏入口。
 const WORKSPACE_PATH = `/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`;
 const SASH_LABEL = "调整面板宽度";
 

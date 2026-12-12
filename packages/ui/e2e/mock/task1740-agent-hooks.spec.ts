@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { expect, test } from "./helpers/mock-test";
 
 /**
- * task-1740：智能体详情的 hooks 主路径只呈现平台固定组合
+ * 智能体详情的 hooks 主路径只呈现平台固定组合
  * 「审批请求 → 生成建议」。notify_human 属于另一条 automation 通道，
  * 当前 hooks 文档不能写入它；未知 kind/on 只能回退为未知文案。
  */

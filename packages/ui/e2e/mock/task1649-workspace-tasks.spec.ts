@@ -4,7 +4,7 @@ import { MOCK_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./helpers/a
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1649：工作区任务页的四态互斥。
+ * 工作区任务页的四态互斥。
  *
  * <p>根因不是 CP 缺路由（`WorkspaceTaskController` 已有），而是 mock 车道没有
  * `GET /workspaces/{id}/tasks`，页面兜底 404；同时面板把错误 Alert 与空态写成两条

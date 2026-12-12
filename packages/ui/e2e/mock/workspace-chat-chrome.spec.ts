@@ -123,7 +123,7 @@ test.describe("task-118：会话页不挂工作区级导航带", () => {
         await expect(
             page.locator('[data-container="right"] [data-testid="workspace-dock-toggle"]'),
         ).toHaveCount(0);
-        // 六面板图标簇已整体退役（task-137）：负向判据 = 零残留，强度不降。
+        // 六面板图标簇已整体退役：负向判据 = 零残留，强度不降。
         await expect(page.getByTestId("workspace-panel-actions")).toHaveCount(0);
 
         // ③ 会话设置入口 teleport 进顶栏：右栏折叠/不在时它仍可读，且不在右栏子树里。

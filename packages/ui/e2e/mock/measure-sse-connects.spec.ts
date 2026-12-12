@@ -1,6 +1,6 @@
 // timeout-exempt: 量测工具：每个场景固定 30 s 观测窗（量测口径本身），故单测需 60 s
 /**
- * 工作区 SSE 连接数**量测工具**（task-101）。
+ * 工作区 SSE 连接数**量测工具**。
  *
  * ## 这不是用例
  * 它**不承担任何行为判据**：唯一的断言是「量到至少一次连接」= 量具自检（量具坏了要立刻知道），
@@ -21,7 +21,7 @@
  * 裸跑不设 `XIHE_E2E_BROWSER_CHANNEL` 会用 Playwright bundled Chromium，与历史基线**不是同一个引擎**。
  * ```
  * $env:XH_MEASURE_SSE='1'; $env:XIHE_UI_PORT='12795'; $env:XIHE_E2E_BROWSER_CHANNEL='chrome-beta';
- * pnpm exec playwright test --config e2e/playwright.config.ts --workers=1 --retries=0 --reporter=line e2e/mock/measure-sse-connects.spec.ts;
+ * pnpm exec playwright test --workers=1 --retries=0 --reporter=line e2e/mock/measure-sse-connects.spec.ts;
  * Remove-Item Env:XH_MEASURE_SSE, Env:XIHE_E2E_BROWSER_CHANNEL
  * ```
  * 终端里会出现三行 `MEASURE_WINDOW={...}`，字段与 2026-11-11 那几批**逐字同格式**，可直接对账：
@@ -36,7 +36,7 @@
  * 全是在 bundled Chromium 上跑的**（当时未设 `XIHE_E2E_BROWSER_CHANNEL`，见 `e2e/playwright.config.ts:8,42`）。
  * 换引擎（例如钉 `chrome-beta`，与 `mise run test:mock` 一致）后，这些数**只能算「大致能复现」而不是「能复现」** ——
  * 谁拿 Chrome Beta 的数去对 Chromium 的基线，就会得出错误的回归结论。
- * 另注：「Chrome Beta 进程数 = 0」这条判据**只覆盖有头 Beta 一种形态**，它证明不了 bundled Chromium 跑量测时 CPU 上没有别人。
+ * 另注：「Chrome Beta 进程数 = 0」**只覆盖有头 Beta 一种形态**，证明不了 bundled Chromium 跑量测时 CPU 上没有别人。
  *
  * ## 场景为什么写死在代码里
  * 靠环境变量（`XH_FIXTURE_SSE_SCENARIO`）会让「忘设 env」跑成 `hold` 却照样"有数"，

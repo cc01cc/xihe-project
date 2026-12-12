@@ -104,7 +104,7 @@ test.describe("SSE liveness timer (S-1)", () => {
         const banner = messageError(page);
         await expect(banner).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         await expect(banner).toContainText("AGENT_TIMEOUT");
-        // BL-328 家族（toast 竞争）：同一时刻可能还有**另一条不同来源**的 toast（provider 自动绑定
+        // toast 竞争：同一时刻可能还有**另一条不同来源**的 toast（provider 自动绑定
         // 成功，`chat.providerAutoBound`）。两条语义不同、共用同一个 sonner 容器且没有去重键 ⇒
         // 正确做法是**按类型/文案锁定目标 toast**，而不是让 strict 模式去猜（判据：error 类型只有 1 条）。
         const timeoutToast = page
@@ -129,13 +129,13 @@ test.describe("SSE liveness timer (S-1)", () => {
         await page.clock.fastForward(31_000);
 
         // No assistant message exists yet, so the user-visible surface is the toast.
-        // BL-328 家族：按 `data-type="error"` 锁定（见上一条用例的说明）。
+        // 按 `data-type="error"` 锁定（见上一条用例的说明）。
         const toast = page.locator("[data-sonner-toast]").filter({ hasText: "AGENT_TIMEOUT" });
         await expect(toast).toHaveCount(1);
         await expect(toast).toContainText("AGENT_TIMEOUT", { timeout: EXPECT_TIMEOUT_MS });
         // Let enter animations settle under the fake clock before capturing evidence.
         await page.clock.fastForward(500);
-        // PLAN-0325: the toast must be actually visible inside the viewport
+        // the toast must be actually visible inside the viewport
         // (the pre-fix defect placed it below the fold: rect.y == viewport height).
         await expect(toast).toBeInViewport();
         await page.screenshot({ path: resolve(evidenceDir, "s1-liveness-pre-content.png") });

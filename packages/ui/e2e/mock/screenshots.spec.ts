@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 import { expect, test } from "./helpers/mock-test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { LONG_TIMEOUT_MS } from "../timeouts";
@@ -8,7 +8,7 @@ interface Route {
     name: string;
     requiresAuth: boolean;
     /**
-     * task-171：该路由的**产品页**在真栈上要求实例管理员能力（设置区实例层门
+     * 该路由的**产品页**在真栈上要求实例管理员能力（设置区实例层门
      * `cap:instance:admin` → `authStore.hasInstanceAdminCapability` ← `user.capabilities.isInstanceAdmin`）。
      * 截图夹具此前只塞了 token、没有 user ⇒ 页面正确地渲染成「需要实例管理员能力」的警示卡，
      * 于是 `settings-domain-title` 永不出现、用例 30 s 超时。**产品行为是对的，夹具缺能力位。**
@@ -50,7 +50,7 @@ const allRoutes: Route[] = [
 ];
 
 /**
- * task-4 / BL-601：**截图前的就绪门**（不是固定 sleep，也不是「两次截图相同」）。
+ * **截图前的就绪门**（不是固定 sleep，也不是「两次截图相同」）。
  *
  * <p>只等 `#app` 可见不够：页面在壳层可见后还有异步数据落地，期间内容区是白的。
  * `[实测] 2026-11-13`（**同容器、同 commit、只改 `--update-snapshots` 模式**）：8 513 B 纯白
@@ -441,7 +441,7 @@ for (const route of allRoutes) {
         // 字体落地再拍：字体没到时文本度量未定（显式事件等待，不是等时间）。
         await page.evaluate(() => document.fonts.ready.then(() => true));
 
-        // task-174：console 断言必须在截图**之前** —— 截图在非 linux 平台会 `test.skip()`，
+        // console 断言必须在截图**之前** —— 截图在非 linux 平台会 `test.skip()`，
         // skip 会中止用例体，放在后面等于「Windows 上这条断言永远不跑」（原顺序就是这样）。
         // 语义也更强：截图前已确认这一页零 console error。
         expect(errors).toEqual([]);

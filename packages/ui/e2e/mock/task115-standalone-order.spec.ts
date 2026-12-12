@@ -174,7 +174,7 @@ test.describe("独立会话可排序（task-152 / D-1221 ④）", () => {
         expect(afterDrag).toHaveLength(3);
         expect(new Set(afterDrag)).toEqual(new Set([A, B, C]));
 
-        // task-1867：顺序落 CP 的 global user-layout，不再写浏览器本地布局键。
+        // 顺序落 CP 的 global user-layout，不再写浏览器本地布局键。
         const patch = (await patchPromise).postDataJSON() as {
             sessionOrder?: string[];
         };

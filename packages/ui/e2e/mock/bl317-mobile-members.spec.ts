@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * BL-317 / D-198 —— 移动端成员面板（最小版）：390×844 从**溢出菜单**进 `members`、
  * 入口徽标 = 服务端未读和、三处命中区域 ≥44×44、写能力投影正确。

@@ -1,5 +1,5 @@
 /**
- * PLAN-0702 / BL-327 — 390px mobile safe-area + on-screen keyboard.
+ * 390px mobile safe-area + on-screen keyboard.
  *
  * Judged mechanically (no screenshots-as-assertions):
  * 1. 390x844: every bottom control (composer + input) ends inside 844.5 and the document has no
@@ -98,7 +98,7 @@ test("dark theme evidence screenshots at 1920x1080@2x", async ({ page }) => {
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Dark evidence" }] });
 
     // 运行时截图不得写进仓库（曾导致 A03 dirty / promote E_DIRTY_CHECKOUT）。
-    // 默认落系统临时目录；正式副本在 one/plans/archive/PLAN-0702-XH-ux-dark-safearea/evidence/screenshots。
+    // 默认落系统临时目录；正式副本在计划的证据目录里。
     // 需要固定落点时可注入 XIHE_0702_SHOT_DIR（仓库外路径）。
     const outDir = process.env.XIHE_0702_SHOT_DIR ?? join(tmpdir(), "xihe-0702-shots");
     mkdirSync(outDir, { recursive: true });

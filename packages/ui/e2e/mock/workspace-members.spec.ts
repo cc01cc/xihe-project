@@ -3,11 +3,11 @@ import { setupMockAuth } from "./helpers/auth";
 import type { Page } from "@playwright/test";
 import { formatWarmUp, warmUpViteDeps } from "./helpers/vite-deps";
 
-// BL-318：本文件有两条**故意**制造成员写失败（409 已存在 / 404 未知用户名）以验裁定 #6 文案，
+// 本文件有两条**故意**制造成员写失败（409 已存在 / 404 未知用户名）以验裁定 #6 文案，
 // 逐条放行成员端点的失败信号。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/workspaces/[^/]+/members`] });
 
-// PLAN-0565：工作区设置页「成员」tab（裁定 #2/#3/#6/#7 的 UI 侧验收）。
+// 工作区设置页「成员」tab（裁定 #2/#3/#6/#7 的 UI 侧验收）。
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const AGENT_ID = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 
@@ -24,7 +24,7 @@ let members: MockMember[];
 let seq = 0;
 
 /**
- * task-470：把 `/me/permissions` 投影**挂上**，并逐用例只翻 `workspaceAdmin` 这一个布尔。
+ * 把 `/me/permissions` 投影**挂上**，并逐用例只翻 `workspaceAdmin` 这一个布尔。
  *
  * <p>为什么必须挂：task-414 把管理面判据迁到能力原子后，`stores/auth.ts` 的
  * `canManageWorkspace = canWorkspaceAdmin(id) || workspaceProjection?.workspaceAdmin === true`
@@ -37,11 +37,11 @@ let seq = 0;
  */
 
 /**
- * task-222：起跑前热身 Vite 依赖（**按需显式调用**，不接成全局）。
+ * 起跑前热身 Vite 依赖（**按需显式调用**，不接成全局）。
  *
  * <p>为什么不在夹具里自动预热：那会把 **291 个 mock spec** 的首屏时序一起改掉，去修个位数 spec 的
  * 幻影红；而「时序变了」正是过去假红的来源（`D-1588`）。归因是全局的（`page-failures` 对所有 spec
- * 生效），预热只给历史上真的出现过动导/504 的这两处。判据：reload 之后仍命中陈旧依赖 ⇒ **按环境失败
+ * 生效），预热只给真的出现过动态导入/504 的这两处。判据：reload 之后仍命中陈旧依赖 ⇒ **按环境失败
  * 报出来**（可执行提示），绝不退化成「业务断言红」。</p>
  */
 async function warmUpDepsOrFail(page: Page, url: string): Promise<void> {
@@ -86,7 +86,7 @@ async function serveProjection(
 }
 
 /**
- * task-76：只覆盖 **身份投影** `GET /auth/me`，用于「非实例管理员」用例。
+ * 只覆盖 **身份投影** `GET /auth/me`，用于「非实例管理员」用例。
  *
  * <p>为什么不能靠 `sessionStorage.xihe-workspace.workspaceRole`：管理面判据自 task-414 起读
  * `canManageWorkspace = canWorkspaceAdmin(id) || workspaceProjection?.workspaceAdmin`
@@ -154,7 +154,7 @@ test.describe("PLAN-0565 workspace members page", () => {
             makeMember("editor", "EDITOR", "u-editor"),
         ];
         await setupMockAuth(page);
-        // task-470：默认投影 = OWNER + workspaceAdmin:true（后注册的路由优先，个别用例可再覆盖）。
+        // 默认投影 = OWNER + workspaceAdmin:true（后注册的路由优先，个别用例可再覆盖）。
         await serveProjection(page, { role: "OWNER", workspaceAdmin: true });
         await page.route(
             new RegExp(`/api/v1/workspaces/${WORKSPACE_ID}/agents(?:\\?.*)?$`),
@@ -315,7 +315,7 @@ test.describe("PLAN-0565 workspace members page", () => {
                 body: "retry: 5000\n\n",
             }),
         );
-        // task-222：热身就在**本 spec 自己的落点页**上做（不是随便挑一页）——要预热的正是它接下来要加载的模块图。
+        // 热身就在**本 spec 自己的落点页**上做（不是随便挑一页）——要预热的正是它接下来要加载的模块图。
         await warmUpDepsOrFail(page, `/workbench/${WORKSPACE_ID}/members`);
     });
 
@@ -332,7 +332,7 @@ test.describe("PLAN-0565 workspace members page", () => {
 
         // Add by username (ruling #7) — the list reloads with the new row.
         await page.getByTestId("ws-members-add-input").fill("newmember");
-        // task-2258: the role chooser was removed; the server assigns the default role.
+        // the role chooser was removed; the server assigns the default role.
         await page.getByTestId("ws-members-add-btn").click();
         await expect(page.getByTestId("ws-members-row")).toHaveCount(3);
         await expect(page.getByTestId("workspace-members-list")).toContainText("newmember");
@@ -381,14 +381,14 @@ test.describe("PLAN-0565 workspace members page", () => {
                 }),
             );
         });
-        // task-470：投影 present 但 workspaceAdmin=false —— 「隐藏」这才可归因于本角色无该能力。
+        // 投影 present 但 workspaceAdmin=false —— 「隐藏」这才可归因于本角色无该能力。
         await serveProjection(page, { role: "EDITOR", workspaceAdmin: false });
         // task-236（M4-3）：EDITOR 直达一级成员页（旧 ?tab=members 会重定向到这里）。
         await page.goto(`/workbench/${WORKSPACE_ID}/members`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-members-page")).toBeVisible();
         await expect(page.getByTestId("workspace-members-table")).toBeVisible();
         await expect(page.getByTestId(`workspace-agent-${AGENT_ID}`)).toHaveCount(1);
-        // BL-344：加人表单**常驻挂载**（无 v-if），只读时用 hidden 类隐藏；断言可见性而非
+        // 加人表单**常驻挂载**（无 v-if），只读时用 hidden 类隐藏；断言可见性而非
         // DOM 数量（节点存在是设计，不是回归）。
         await expect(page.getByTestId("ws-members-add")).toBeHidden();
         await expect(page.locator('[data-testid^="ws-members-remove-"]')).toHaveCount(0);
@@ -396,7 +396,7 @@ test.describe("PLAN-0565 workspace members page", () => {
     });
 
     test("VIEWER：成员页不渲染列表；旧 ?tab=members 深链重定向到成员页", async ({ page }) => {
-        // task-76：同上 —— VIEWER 的「列表不渲染」也必须先摘掉实例管理员能力位，否则
+        // 同上 —— VIEWER 的「列表不渲染」也必须先摘掉实例管理员能力位，否则
         // `canManageWorkspace` 的第一个析取项恒真 ⇒ `canViewMembers` 恒 true（实测 count 1 vs 0）。
         await serveIdentity(page, { isInstanceAdmin: false, canCreateWorkspace: false });
         await page.addInitScript(() => {
@@ -410,7 +410,7 @@ test.describe("PLAN-0565 workspace members page", () => {
                 }),
             );
         });
-        // task-470：同上，VIEWER 也是「投影在、能力位为 false」，不是「投影没来」。
+        // 同上，VIEWER 也是「投影在、能力位为 false」，不是「投影没来」。
         await serveProjection(page, { role: "VIEWER", workspaceAdmin: false });
         await page.goto(`/workbench/${WORKSPACE_ID}/settings`, { waitUntil: "load" });
         // 设置页不再有成员 tab（单入口）。
@@ -426,7 +426,7 @@ test.describe("PLAN-0565 workspace members page", () => {
     });
 
     /**
-     * task-470：钉「**谁负责加载投影**」。管理面判据读 `/me/permissions`，而启动只加载 capabilities；
+     * 钉「**谁负责加载投影**」。管理面判据读 `/me/permissions`，而启动只加载 capabilities；
      * 成员页若不再自己请求它，直连/刷新本页的真实 OWNER 会拿到只读面板。删掉 onMounted 这条就红。
      */
     test("成员页挂载即请求原子投影（防回归：删 onMounted 就红）", async ({ page }) => {

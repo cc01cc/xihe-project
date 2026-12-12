@@ -3,7 +3,7 @@ import { setupMockAuth, setupMockSessions, MOCK_DEFAULT_WORKSPACE_ID } from "./h
 import type { Page } from "@playwright/test";
 
 /**
- * task-1942 P1-01 + task-1939 P1-02 的真实布局回归。
+ * 真实布局回归（两个 P1 项）。
  *
  * <p>组件测试只能钉 DOM 归属；这里在真实浏览器布局下量首屏：成员页空输入态的输入/添加/
  * 原因必须在 390×844 内，provider-required 通知必须在 1440×900 与 390×844 内与新建会话

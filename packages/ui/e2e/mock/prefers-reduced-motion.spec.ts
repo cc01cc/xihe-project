@@ -4,7 +4,7 @@ import { setupMockAuth } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 
 /**
- * task-1804: reduced motion is a computed-style contract, not a DOM-presence check.
+ * reduced motion is a computed-style contract, not a DOM-presence check.
  *
  * The old spec called `page.evaluate` and never asserted its return value, so it stayed
  * green even if every animation kept running. These probes use the exact production class

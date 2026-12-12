@@ -8,14 +8,14 @@ import {
 } from "../../src/preview/mock/data/workspaceAgents";
 
 /**
- * task-249（2026-11-15，D-1625）：**默认 mock 车道不跑本 spec**，因为它是 preview 链路 spec。
+ * **默认 mock 车道不跑本 spec**，因为它是 preview 链路 spec。
  * 实测三态（同一 spec、同一棵树、唯一变量是条件）：
  *   ① 默认车道 ⇒ 11 failed（失败页快照 = 登录页 / 按钮 disabled）
  *   ② preview 链路 + vite deps 冷缓存 ⇒ 1 passed / 10 failed（net::ERR_CONNECTION_REFUSED，门自报 env(stale-deps)×7）
  *   ③ preview 链路 + deps 已预热 ⇒ 11 passed（19.8 s）
  * ⇒ 结论：红来自**跑法条件**，不是夹具缺失（一条桩都不用补）。
  *
- * skip 的原因串必须能复现（D-1625②）：写明 env 名与取值，不写「需要预览环境」这种话。
+ * skip 的原因串必须能复现：写明 env 名与取值，不写「需要预览环境」这种话。
  * 车道命令（复制即可跑；首跑若撞 stale-deps 再跑一次即可，第二次是预热后的稳态）：
  *   $env:XIHE_E2E_PROFILE="mock"; $env:XIHE_E2E_BROWSER_CHANNEL="chrome-beta";
  *   $env:XIHE_UI_PORT="28640"; $env:XIHE_E2E_EXPECT_CHAIN="preview"
@@ -173,7 +173,7 @@ test.describe("preview mock workspace agents (task-449 / 417 证据)", () => {
 
     // task-469（417 P1-6）：**live 生效权限面**的浏览器判据。核心是「live 与快照分得开」：
     // 快照里有的原子 live 里没有（超出主体生效上限），继承态反过来 live 比快照多。
-    // 只断言「live 面存在」的话，把快照换个字段喂进来也能绿（D-1281）。
+    // 只断言「live 面存在」的话，把快照换个字段喂进来也能绿。
     test("task-469：打开详情读一次 live，命中来源/bound/provenance 渲染，且 live ≠ snapshot", async ({
         page,
     }) => {

@@ -1,6 +1,6 @@
 // timeout-exempt: 4 个高风险面 × axe 两次稳定采样（LONG_TIMEOUT_MS 30 s 预算）。
 /**
- * task-2083: test-only axe gate for four high-risk UI surfaces.
+ * test-only axe gate for four high-risk UI surfaces.
  *
  * This is deliberately a mock E2E gate, not a product dependency:
  *   - `@axe-core/playwright` is imported only from `e2e/mock` and never from `src`.

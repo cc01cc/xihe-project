@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * X 展示级截图（PLAN-0659 / task-15）：TO/CC 多主体能力。
+ * X 展示级截图：TO/CC 多主体能力。
  *
  * 口径（Lead 2026-11-04 插单）：
  *  - Chrome Beta 有头单窗口、**1440×900**、亮色、画面干净；产物目录 `XIHE_E2E_DEMO_DIR`。
@@ -100,7 +100,7 @@ async function installDemoRuntime(
                 "xihe-layout-global",
                 JSON.stringify({ navOpen: true, navWidth: 240 }),
             );
-            // task-1868：页签/折叠是浏览器标签页私有状态，产品读 sessionStorage 的
+            // 页签/折叠是浏览器标签页私有状态，产品读 sessionStorage 的
             // `xihe:tab-view:v1:<encoded user>:<encoded workspace>`；旧的
             // `localStorage["xihe-layout-ws:<id>"]` 已退役，写了也不会被消费。
             sessionStorage.setItem(
@@ -189,7 +189,7 @@ async function installDemoRuntime(
                         toParticipantIds?: string[];
                     };
                     const runId = runIds[Math.min(roundIndex, runIds.length - 1)];
-                    // task-55：composer 的「代发身份」已退役，`asParticipantId` 恒省略。
+                    // composer 的「代发身份」已退役，`asParticipantId` 恒省略。
                     // 真实 CP 的 run 归属由 TO 派生（第一个可作答智能体）；演示夹具按同一语义，
                     // 用第一个 TO 目标作为 SSE 事件的 participantId，才能出现多主体 actor 徽标。
                     const participantId =

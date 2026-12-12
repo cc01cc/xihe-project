@@ -1,5 +1,5 @@
 /**
- * task-125：D-1907 红线在现行 `/workbench` 双容器模型上的回归组。
+ * 红线回归组：现行 `/workbench` 双容器模型。
  *
  * 原文件按旧 `/workspace` 深链和 dockview 重开菜编写，已经与现行产品脱节。
  * 这里保留七条红线语义，但所有定位改为真实的 `WorkspaceView` / `WorkspaceWorkbench`：

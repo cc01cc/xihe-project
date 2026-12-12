@@ -5,7 +5,7 @@ import { waitForStableFrames } from "../helpers/frame-gate";
 
 test.describe("ConfirmModal", () => {
     test.beforeEach(async ({ page }) => {
-        // BL-318：同上（`base-modal.spec.ts`）—— 只塞 token 不桩接口会让首屏打真实请求吃 401。
+        // 同上（`base-modal.spec.ts`）—— 只塞 token 不桩接口会让首屏打真实请求吃 401。
         await setupMockAuth(page);
     });
 

@@ -1,8 +1,8 @@
 // task-442（F-14 / D-1276 C1）：浮动辅助面板不得压住主操作区（发送键）。
-// 红线来自真栈实测（internal/A03-xihe/evidence/2026-11-14-instance-flow-audit/aux-obstruction.json
+// 红线来自真栈实测（私有证据区的 aux-obstruction.json
 // + 图 105）：1600×1000 浮动面板覆盖发送键，elementFromPoint 返回面板 div，Playwright 19 次重试超时。
 // 修后同口径复测：dock 底边 = composer 顶（793.16），命中测试落在发送键内（图 129）。
-// 2026-11-20（task-147）：浮动态已随 e88bfd492「两容器单栏、右栏恒 pinned」退场 ⇒ 本 spec 的模式
+// 2026-11-20：浮动态已随 e88bfd492「两容器单栏、右栏恒 pinned」退场 ⇒ 本 spec 的模式
 // 断言翻成 `pinned`；「不压 composer」改由「矩形不相交 + 命中测试」承载（并排布局下原 floating 的
 // 下边界判据不适用），未删除任何判据。
 // 两个真 bug 的防回归（D-1289「代码改了≠行为变了」）：

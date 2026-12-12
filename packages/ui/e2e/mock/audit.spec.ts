@@ -3,11 +3,11 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { selectByTestId } from "../helpers/select";
 
-// BL-318：本文件有**故意**桩 503 的用例（`renders a recoverable API error` 验审计后端不可用时的降级
+// 本文件有**故意**桩 503 的用例（`renders a recoverable API error` 验审计后端不可用时的降级
 // 横幅），逐条放行该端点的失败信号；其它端点不放行（allow 按来源加，不整体跳过判据）。
 test.use({ mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/audit/entries`] });
 
-// Audit entries mirror the four-domain `v_audit_entries` user tier (PLAN-0466):
+// Audit entries mirror the four-domain `v_audit_entries` user tier :
 // type tag + native status/summary/source, no internal fields.
 const chatEntry = {
     type: "chat_run",
@@ -458,7 +458,7 @@ test.describe("Audit read view (PLAN-0466)", () => {
         );
 
         // T1.7: only the reused=true entry carries the reuse marker (icon + text); the null rows
-        // and the legacy row must not have reuse invented for them.
+        // and the null rows must not have reuse invented for them.
         const reuseResponse = page.waitForResponse(detailResponse("inv-reuse"));
         await page.getByTestId("settings-audit-entry-inv-reuse").click();
         await reuseResponse;
@@ -493,7 +493,7 @@ test.describe("Audit read view (PLAN-0466)", () => {
         await installAuditRoutes(page, "error");
         await page.goto("/settings/audit");
 
-        // task-168：统一错误面只渲染本地化文案，**绝不**渲染 problem.detail 原文
+        // 统一错误面只渲染本地化文案，**绝不**渲染 problem.detail 原文
         //（`SettingsErrorSurface.vue:24` 注释即判据）。
         const errorPanel = page.getByTestId("settings-error-panel");
         await expect(errorPanel).toBeVisible();

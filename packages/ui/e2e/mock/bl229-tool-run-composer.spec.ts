@@ -1,6 +1,6 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
- * BL-229：带工具的 run 结束后 composer 必须回到发送键（mock lane，无栈）。
+ * 带工具的 run 结束后 composer 必须回到发送键（mock lane，无栈）。
  *
  * 真实 wire 形状：`tool_call`/`tool_result` 同时带 Agent 的 snake_case `run_id`（LangChain
  * 回调 id）与 CP 盖章的 camelCase `runId`（ChatRun id），而 `token`/`done`/`error` 只用后者。
@@ -96,7 +96,7 @@ test.describe("BL-229 带工具 run 的 composer 解锁", () => {
 
         await pushContextEvent(page, "done", { outcome: "success", runId: RUN_ID });
 
-        // ① composer 解锁（BL-229 的主症状：孤儿活 scope ⇒ 停在停止键）
+        // ① composer 解锁（主症状：孤儿活 scope ⇒ 停在停止键）
         await expect(page.getByTestId("chat-send-button"), "send button is back").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

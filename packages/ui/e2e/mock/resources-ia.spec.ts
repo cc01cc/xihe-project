@@ -1,11 +1,11 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { PERMISSION_ATOMS, permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 
-// 旧资源路径清单的**唯一单源**（`task-315`）：本文件与 `src/router/__tests__/legacy-paths.spec.ts`
+// 资源路径清单的**唯一单源**：本文件与 `src/router/__tests__/` 下的用例
 // 共用同一份数据，不再各自手抄。`e2e → src/lib` 是既有惯例（同目录 `plan-0752-settings-ia.spec.ts`
 // 就引 `src/lib/settingsIaRequests`），不是本卡新开的依赖方向。
 import { LEGACY_RESOURCE_PATHS } from "../../src/lib/legacyRoutes";
-// task-68：模块条数的期望从 SSOT 取，不再写死字面量（同 `session-management.spec.ts:189`、
+// 模块条数的期望从 SSOT 取，不再写死字面量（同 `session-management.spec.ts:189`、
 // `global-rail-dual-state.spec.ts:120` 的既有范式）。
 import { GLOBAL_MODULES } from "../../src/lib/globalModules";
 
@@ -17,7 +17,7 @@ import { GLOBAL_MODULES } from "../../src/lib/globalModules";
  * <ul>
  *   <li>全局条**五个**实例级入口（`workbench` / `org-members` / `resources` / `settings` / `scheduled-tasks`），
  *       `/resources` 上「资源」是当前项；设置区左栏**一个资源条目都没有**
- *       （负数判据：两个入口 = 双入口）。**为什么是四个而不是三个（task-350）**：本 spec 写于
+ * （负数判据：两个入口 = 双入口）。**为什么是四个而不是三个**：本 spec 写于
  *       `08cae77b9`（task-188 资源区搬家），当时 `GLOBAL_MODULES` 只有三项；`dc3603db6`
  *       （`task-240` / PLAN-0773 M3，Lead 裁 (a)「实例级面进全局模块」）加了第 2 位的
  *       `org-members`，产品侧单测 `src/lib/__tests__/globalModules.spec.ts` 同批改成「四个模块」，
@@ -40,7 +40,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
     test("全局条第三入口 + 设置区左栏不再有资源条目（计数变 5 / 17）", async ({ page }) => {
-        // task-163：显式点名「不给 MANAGE_ROLES」——此前夹具无条件给全量原子，本用例算术里那步
+        // 显式点名「不给 MANAGE_ROLES」——此前夹具无条件给全量原子，本用例算术里那步
         // 「−1 按权限过滤（roles 要 MANAGE_ROLES）」在夹具层根本不成立（实测 14 vs 期望 13）。
         await setupMockAuth(page, {
             capabilities: { isInstanceAdmin: true },
@@ -52,7 +52,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(rail).toBeVisible();
         // 计数口径（`task-11` 起 5，此前 4）：rail 把 `GLOBAL_MODULES` 劈成主区（除 `settings`
         // 的其余项）+ footer（`settings` 一项），两处共用 `global-rail-module-*` 前缀。
-        // **期望值从 SSOT 现算**（task-68）：写死字面量会被产品演进甩下 —— 本文件的 3→4→5 已经连踩两次。
+        // **期望值从 SSOT 现算**：写死字面量会被产品演进甩下 —— 本文件的 3→4→5 已经连踩两次。
         // 「哪五个」仍逐个钉住下面的 id 清单（带名基线），所以派生计数不会把判据变弱。
         await expect(page.locator('[data-testid^="global-rail-module-"]')).toHaveCount(
             GLOBAL_MODULES.length,
@@ -212,7 +212,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
                 }),
             });
         });
-        // task-1505：实例 MCP 面板挂载即读 managed Node runtime 与 MCP catalog；
+        // 实例 MCP 面板挂载即读 managed Node runtime 与 MCP catalog；
         // 兜底 `{}` 不认这两个端点，页面会发 404 并在控制台留错。给合法形状。
         await page.route("**/api/v1/instance/mcp/runtimes/node", (route) =>
             route.fulfill({
@@ -257,7 +257,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         // （SSOT：`src/lib/settingsIa.ts:498-502` `visibleLayersForResource`）。
         // 默认层随可见层回落：INSTANCE（`settingsIa.ts:504-517` `defaultLayerForResource`）。
         await expect(page.getByTestId("instance-mcp-panel")).toBeVisible();
-        // task-162：页签条只在 `layers.length > 1` 时渲染 ⇒ 单层可见时计数 0 是**预期**，不是缺页签。
+        // 页签条只在 `layers.length > 1` 时渲染 ⇒ 单层可见时计数 0 是**预期**，不是缺页签。
         await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
         // 层的正面证据只剩读面：页面必须真的打到 `/api/v1/instance/mcp`（INSTANCE 分支）——
         // 实测「不带 `?layer=` 的列表 URL 不会被改写」，所以地址栏不能当层证据（详见本卡证据 README）。
@@ -265,7 +265,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     });
 
     test("实例层门槛是能力位：没有 instance:admin 时凭据页只给 403 说明", async ({ page }) => {
-        // task-176：用例语义是「没有 instance:admin」，而夹具默认 caps = isInstanceAdmin:true
+        // 用例语义是「没有 instance:admin」，而夹具默认 caps = isInstanceAdmin:true
         // ⇒ 必须用预设表达「非实例管理员」（owner：本工作区属主，但无实例级能力）。
         await setupMockAuth(page, { capabilitiesPreset: "owner" });
         await page.goto("/resources/credentials");
@@ -366,7 +366,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         );
 
         await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/settings?tab=skills`);
-        // D-1432/task-41：WORKSPACE 层技能面板的宿主是**工作区设置的 skills tab**（资源区只剩指路卡）。
+        // WORKSPACE 层技能面板的宿主是**工作区设置的 skills tab**（资源区只剩指路卡）。
         await expect(page.getByTestId("ws-settings-skills")).toBeVisible();
         await expect(page.getByTestId("workspace-skills-panel")).toBeVisible();
         // 写面未接线必须**写在页面上**：入口不隐藏、也不假装可用。
@@ -478,7 +478,7 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(page.locator('[data-skill-scope="INSTANCE"]')).toHaveCount(1);
     });
     /*
-     * task-96/task-97：这里原有三条「智能体在资源区」的用例 —— 三层 tab、工作区层诚实态、
+     * 这里原有三条「智能体在资源区」的用例 —— 三层 tab、工作区层诚实态、
      * 实例层能力位置灰。**它们测的是已被摘除的页面**（资源区 `/resources/agents` 现在 302 到新家），
      * 因此连同断言一起删除，不是被放松；
      *

@@ -4,12 +4,12 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { i18n } from "../../src/i18n";
 
 /**
- * task-94：**零连接时漂移线索必须仍在**（ProviderHub 空态短路修复的浏览器证据）。
+ * **零连接时漂移线索必须仍在**（ProviderHub 空态短路修复的浏览器证据）。
  *
  * <p>缺陷形态：`ProviderHub.vue:1339-1345` 原来是 `v-if="connections.length === 0"` 空态 + `<div v-else>`，
- * 漂移条目（PLAN-0523 T3.2 的「已失效 · 保留中」）住在 v-else 枝里 ⇒ **一条连接都没有时整枝被跳过**，
+ * 漂移条目（「已失效 · 保留中」）住在 v-else 枝里 ⇒ **一条连接都没有时整枝被跳过**，
  * 用户看不到「我的默认连接已经不可见」这条唯一线索。修法：v-else 换成
- * `v-if="connections.length > 0 || driftedProfile"`，并把「无匹配」提示挪到漂移条目之后、加 `connections.length > 0` 条件。</p>
+ * `v-if="connections.length > 0 || driftedProfile"`，并把「无匹配」提示挪到漂移条目之后。</p>
  *
  * <p>本文件只测**渲染可见性**（不碰漂移判定 `:150 driftedProfile`、不碰保存期 inline 警示 `:317/:322 profileWarning`）。
  * 三态各一条，全部走 index 链路的 page.route 桩（不依赖 vite mock 中间件 ⇒ 无链路守卫、不 skip）：

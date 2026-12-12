@@ -4,9 +4,9 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { selectByIndex } from "../helpers/select";
 
-// BL-318：`a failed agent list resets the loading state…` 故意桩 500（验失败态 + 重试恢复），
+// `a failed agent list resets the loading state…` 故意桩 500（验失败态 + 重试恢复），
 // 逐条放行 `/workspaces/*/agents` 的失败信号。
-// task-1134：无默认智能体时 CP 用 400 `agentPrincipalId is required` 表示「回退到选择框」，
+// 无默认智能体时 CP 用 400 `agentPrincipalId is required` 表示「回退到选择框」，
 // 本文件第一条用例就是验这条回退 ⇒ 该 400 是**预期信号**，不是夹具故障。
 test.use({
     mockAllow: [
@@ -75,8 +75,8 @@ async function mockMissingDefaultAgent(page: Page): Promise<void> {
  */
 async function openAgentsPanel(page: Page): Promise<void> {
     await page.goto("/workbench/11111111-1111-4111-8111-111111111111/members");
-    // task-1719: the "bound agents" section heading was retired with the merged member
-    // table (task-1561); the panel host testid is the stable readiness gate.
+    // the "bound agents" section heading was retired with the merged member
+    // table ; the panel host testid is the stable readiness gate.
     await expect(page.getByTestId("workspace-agent-management-dialog")).toBeVisible({
         timeout: ACTION_TIMEOUT_MS,
     });
@@ -124,7 +124,7 @@ test("new Workspace Session is created only after selecting a bound Agent", asyn
     await selectByIndex(selector, 1);
     const createRequestPromise = page.waitForRequest(
         // PLAN-0608 C′: UI now posts to /api/v1/workspaces/{id}/sessions, so match
-        // both surfaces by pathname instead of a legacy suffix.
+        // both surfaces by pathname instead of a suffix.
         (request) =>
             request.method() === "POST" &&
             /^\/api\/v1\/(workspaces\/[^/]+\/)?sessions$/.test(new URL(request.url()).pathname),
@@ -368,7 +368,7 @@ test("binds an existing candidate and confirms unbinding", async ({ page }) => {
 });
 
 /**
- * task-1134：缺 `MANAGE_WORKSPACE_AGENTS` 时，候选读面本身就是 403（`agent-candidates-forbidden`），
+ * 缺 `MANAGE_WORKSPACE_AGENTS` 时，候选读面本身就是 403（`agent-candidates-forbidden`），
  * 页面不会渲染任何绑定按钮，也不会发出 PUT。旧的 `agent-principal-name` 创建表单已随
  * task-928 移除，判据改落在「候选读面 + 零写请求」上。
  */
@@ -547,7 +547,7 @@ test("a failed agent list resets the loading state, names the failure, and retry
     // Failure is a terminal state: the spinner must not survive it, and the reason must be visible
     // (a stuck "正在加载智能体…" is exactly what hid this outcome before).
     await expect(page.getByTestId("agent-error")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-    // task-846：用户面不再直出 CP 的英文 detail；稳定码随本地化文案一起上屏。
+    // 用户面不再直出 CP 的英文 detail；稳定码随本地化文案一起上屏。
     await expect(page.getByTestId("agent-error")).toContainText("加载工作区智能体失败");
     await expect(page.getByTestId("agent-error")).toContainText("INTERNAL_ERROR");
     await expect(page.getByText("正在加载智能体…")).toHaveCount(0);
@@ -586,7 +586,7 @@ test("one contract-violating row degrades instead of freezing the whole list", a
     const row = page.getByTestId("workspace-agent-agent-1");
     await expect(row).toContainText("ResearchAgent");
     // The capability snapshot lives in the row's expanded section since the merged
-    // members table (task-1561). DataTable renders that section as its own <tr>,
+    // members table . DataTable renders that section as its own <tr>,
     // so assert against the expanded host rather than the original row.
     await row.getByTestId("workspace-agent-expand-toggle-agent-1").click();
     const expanded = page.getByTestId("workspace-agent-expanded-agent-1");

@@ -1,16 +1,16 @@
 /**
- * task-585 只读余项仪器：**ws-less 上下文里，每个请求带的 X-Workspace-Id 是什么**。
+ * ws-less 上下文里的请求头仪器：**每个请求带的 X-Workspace-Id 是什么**。
  *
  * 判据不是「看起来没问题」，而是四列读数（页面 / 调用点 / 是否带旧头 / 依据）里的第三列：
- * 在 /chat/<standaloneId> 上，任何请求若携带**非空** X-Workspace-Id，就可能重演 585 的 404
+ * 在 /chat/<standaloneId> 上，任何请求若携带**非空** X-Workspace-Id，就可能重演独立会话 404
  * （CP 按 workspace 相等过滤，见 SessionReadAccess.resolve）。空/缺头 = 无工作区上下文。
  *
  * 本 spec 只做取证，断言极窄：打印 JSON 供 evidence 归档；同时钉住一条底线 ——
  * 独立会话页上**不得**出现「带非空 X-Workspace-Id 的 /api/v1/sessions/<id> 读」。
  *
- * `task-621 / task-3`（2026-11-15）在本文件追加**第二族**：工作区 **A → B** 跨上下文。
+ * 本文件还有**第二族**：工作区 **A → B** 跨上下文。
  * 两族同仪器（request 钩子 + 边界索引 + 有界轮询窗），但**边界不同**：ws-less 是「上下文变空」，
- * A→B 是「上下文从 A 变成 B」—— 后者全程都有上下文，所以 601/602 那两道「按有没有上下文开关」的门
+ * A→B 是「上下文从 A 变成 B」—— 后者全程都有上下文，所以那两道「按有没有上下文开关」的门
  * 在 A→B 路径上**结构上不成立**（见文件尾部长注释）。
  */
 import fs from "node:fs";
@@ -28,8 +28,8 @@ const WS_SESSION = "11111111-1111-4111-8111-111111111111";
 const STANDALONE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 /** 覆盖 AppLayout 的 10s 轮询周期，留 2s 余量。 */
 const POLL_WINDOW_MS = 12_000;
-// task-1429：默认落仓内 `packages/ui/test-results/`（gitignored），不再指向 `H:/zeotmp`
-// 临时目录 —— 那个目录不存在时 writeFileSync 直接 ENOENT，把取证写成一条假红。
+// 默认落仓内 `packages/ui/test-results/`（gitignored），不指向机器外部的临时目录 ——
+// 那类目录不存在时 writeFileSync 直接 ENOENT，把取证写成一条假红。
 // 显式设 XIHE_WSLESS_HEADER_OUT / XIHE_AB_OUT 仍可覆盖（归档到外部路径）。
 const OUT =
     process.env.XIHE_WSLESS_HEADER_OUT ??
@@ -49,11 +49,11 @@ type Row = {
 };
 
 /**
- * task-222：起跑前热身 Vite 依赖（**按需显式调用**，不接成全局）。
+ * 起跑前热身 Vite 依赖（**按需显式调用**，不接成全局）。
  *
  * <p>为什么不在夹具里自动预热：那会把 **291 个 mock spec** 的首屏时序一起改掉，去修个位数 spec 的
- * 幻影红；而「时序变了」正是过去假红的来源（`D-1588`）。归因是全局的（`page-failures` 对所有 spec
- * 生效），预热只给历史上真的出现过动导/504 的两处。判据：reload 之后仍命中陈旧依赖 ⇒ **按环境失败
+ * 幻影红；而「时序变了」正是假红的来源。归因是全局的（`page-failures` 对所有 spec
+ * 生效），预热只给真的出现过动态导入/504 的两处。判据：reload 之后仍命中陈旧依赖 ⇒ **按环境失败
  * 报出来**（可执行提示），绝不退化成「业务断言红」。</p>
  *
  * <p>本文件额外一条：预热必须发生在 `page.on("request")` **之前**，否则预热自身那次导航拉起的
@@ -91,7 +91,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
         workspacelessSessions: [{ id: STANDALONE, title: "独立会话甲" }],
     });
 
-    // task-222：预热在本 spec 的落点页上做（要预热的正是它接下来要加载的模块图）；
+    // 预热在本 spec 的落点页上做（要预热的正是它接下来要加载的模块图）；
     // 必须在 `page.on("request")` 之前，否则预热那次导航会被审计记录污染 boundary。
     await warmUpDepsOrFail(page, "/workbench/" + WS_ID + "/session/" + WS_SESSION);
 
@@ -108,7 +108,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
         });
     });
 
-    // 从工作区会话页进入（上下文里有工作区），再点开独立会话 —— 与 task-585 的真实路径一致。
+    // 从工作区会话页进入（上下文里有工作区），再点开独立会话 —— 与真实用户路径一致。
     await page.goto("/workbench/" + WS_ID + "/session/" + WS_SESSION);
     await expect(
         page.getByTestId("sidebar-standalone-group"),
@@ -162,7 +162,7 @@ test("ws-less 上下文请求头审计（task-585 余项）", async ({ page }) =
 });
 
 /**
- * task-585 余项 ②：**页面级轮询**的头注入面（唯一没被主判据咬住的一类）。
+ * **页面级轮询**的头注入面（唯一没被主判据咬住的一类）。
  *
  * 主判据只覆盖「会话专有读面」；而 `GET /api/v1/approvals/pending` 与 `POST /api/v1/mcp`
  * 是壳层轮询，不走会话路径 —— 它们带什么头，之前没有任何判据。
@@ -203,7 +203,7 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
         await setupMockSessions(page, {
             sessions: [{ id: WS_SESSION, title: "工作区会话", workspaceId: WS_ID }],
         });
-        // task-192 ②：会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
+        // 会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
         // Playwright 后注册优先，先注册会被列表桩的宽匹配吃掉 ⇒ 详情 404 重复出现。
         await stubSessionDetail(page, { id: SESSION_B, workspaceId: WS_B, title: "B 会话" });
         await page.goto("/workbench/" + WS_ID + "/session/" + WS_SESSION);
@@ -220,11 +220,11 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
     });
 
     /**
-     * task-601 / task-602 修完转常态断言（原 `test.fixme`，红读数 `H:/zeotmp/ui1-pw/t585c.txt`）。
+     * ws-less 页上的轮询不许带工作区头：常态断言，不是 fixme。
      *
-     * <p>原红的两条：ws-less 页上的 `GET /approvals/pending` 与 `POST /api/v1/mcp` 仍带上一个工作区的 id。
-     * approvals 由 task-601 修（轮询跟随路由/上下文起停 + await 后复核写回）；mcp 由 task-602 修
-     * （store 侧 `closeTreeContext()` 关掉树加载面 + 监控面板按路由门控）。判据从未放宽：
+     * 两条面：ws-less 页上的 `GET /approvals/pending` 与 `POST /api/v1/mcp` 都必须带空头。
+     * approvals 的判据是「轮询跟随路由/上下文起停 + await 后复核写回」；mcp 的判据是
+     * 「store 侧 `closeTreeContext()` 关掉树加载面 + 监控面板按路由门控」。判据：
      * ws-less 上下文里不许出现任何工作区 id。</p>
      */
     test("ws-less 上下文里的 /api/* 必须带空头（task-601/602）", async ({ page }) => {
@@ -247,9 +247,8 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
         });
 
         // 边界之后（覆盖一个轮询周期）不得带非空工作区头。
-        //
-        // 修前这里写的是「先等到边界后至少一行，再断言都不带头」—— 那是个**装置假设**：
-        // 它假定「总会有新请求」，而 task-601/602 修完之后边界后本就该**一条都没有**，
+        // 别写「先等到边界后至少一行，再断言都不带头」—— 那是个**装置假设**：
+        // 它假定「总会有新请求」，而正确行为下边界后本就该**一条都没有**，
         // 于是前置条件永远不满足（实测：poll 到 30s 超时，Received 0）。
         // 现在改为「等满一个轮询周期（有界等待，不是固定 sleep），再断言不存在带头的行」：
         // 断言强度不变（反而更严：连「一条请求都没有」也算通过），且不依赖产品一定要发请求。
@@ -261,18 +260,18 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
 });
 
 /* ==========================================================================================
- * task-621 / task-3（Lead 2026-11-15 10:5x 建卡；同日裁定「先只做取证 + 变异证明，不碰产品代码」）
- * 工作区 **A → B** 跨上下文：换边界，同一套仪器。
+ * 工作区 A → B 跨上下文的取证与变异证明（只读仪器，不改产品代码）
+ * 换边界，同一套仪器：边界从「上下文变空」换成「A 变成 B」。
  *
- * ── 为什么这不是 601/602 的同类项（必须先写清，否则下一个人会以为老修法已覆盖）──────────────
- * · 601 修「进入 ws-less 上下文」：`AppLayout.vue:240` 按 `route.name === "standalone-chat"` 停表 +
- *   `closeTreeContext()`；602 补 store 侧 `workspace.ts:364/862` 的 `treeContextClosed` 早退。
+ * ── 为什么这不是「进入 ws-less 上下文」的同类项（必须先写清）────────────────────────
+ * · 「进入 ws-less 上下文」的机制：`AppLayout.vue:240` 按 `route.name === "standalone-chat"` 停表 +
+ * `closeTreeContext()`；store 侧 `workspace.ts:364/862` 另有 `treeContextClosed` 早退。
  *   **两道门都以「有没有树上下文」为开关。**
  * · A→B **全程都有上下文** ⇒ 路由门恒走 `openTreeContext()`（`AppLayout.vue:248`），
  *   `treeContextClosed` 永远是 false ⇒ **这两道门在 A→B 路径上不起作用**。
  * · A→B 仅有的实际门槛是 **id 比对**那两处：`stores/workspace.ts:386`（首载落盘前）与
  *   `:417`（排队重载落盘前）—— 变异证明就打这两个点 + 守卫写上下文那一处，不打门
- *   （`D-1504`：变异点必须在被测路径上）。
+ * （变异点必须在被测路径上）。
  *
  * ── 头与参数是两个源（本文件第一处「参数/头」专项断言）─────────────────────────────────────
  * · 头：`composables/api.ts:2498-2525` 的缺省 `X-Workspace-Id` = `readTabWorkspaceId()`
@@ -292,7 +291,7 @@ test.describe("ws-less 上下文 · 页面级轮询的头", () => {
  * ========================================================================================== */
 const WS_A = WS_ID; // 1111…（与文件顶部同一份）
 const WS_B = "22222222-2222-4222-8222-222222222222";
-/** `D-1582`：B 组自己的会话（id 与 A 无任何公共子串，`headBParamA` 的 path 判据不会误命中）。 */
+/**B 组自己的会话（id 与 A 无任何公共子串，`headBParamA` 的 path 判据不会误命中）。 */
 const P1_SESSION_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const P1_SESSION_B_TITLE = "B 组会话";
 const SESSION_B = "22222222-2222-4222-8222-222222222222";
@@ -303,7 +302,7 @@ const AB_OUT =
 const AB_DELAY_MS = 5000;
 const AB_PROBE_PATH = "/api/v1/__ab_instrument_probe";
 
-/** JSON-RPC 请求体的**白名单摘要**（task-196 ①：绝不整包落盘）。 */
+/**JSON-RPC 请求体的**白名单摘要**（绝不整包落盘）。 */
 type AbBodySummary = {
     /** JSON-RPC 方法（`initialize` / `tools/call` / `notifications/initialized` …）。 */
     rpcMethod?: string;
@@ -331,7 +330,7 @@ type AbRowAnnotated = AbRow & {
     msSinceBoundary: number;
     phase: "pre-nav" | "post-nav";
     /**
-     * 距 `writeTabWorkspace(目标工作区)` **落盘时刻**的有符号毫秒数（task-197）。
+     * 距 `writeTabWorkspace(目标工作区)` **落盘时刻**的有符号毫秒数。
      *
      * <p>判读口径（与 `phase` **是两个问题**）：**负数 = 请求发出时 tab 上下文还没写成目标**
      * ⇒ 合法前置窗口（点击链里先发请求、后写 ctx 的顺序本来就可能）；**正数 = 已写成目标之后
@@ -345,7 +344,7 @@ type AbRowAnnotated = AbRow & {
 /**
  * 记录**所有** `/api/*` 请求的「头 + 显式 workspaceId 参数 + 请求体白名单摘要 + 绝对时间」。
  *
- * <p>task-196 ①：`body` 只留 `rpcMethod` / `toolName` / `argWorkspaceId` 三样白名单字段。
+ * <p>`body` 只留 `rpcMethod` / `toolName` / `argWorkspaceId` 三样白名单字段。
  * **为什么不能整包落盘**：`tools/call` 的 `params.arguments` 里可能有路径、文件内容甚至凭据，
  * artifact 会进证据包并被贴进报告 ⇒ 整包等于把工具参数一起泄出去。归因只需要「哪个工具、哪个
  * 工作区」，不需要参数值。</p>
@@ -370,7 +369,7 @@ function recordAb(page: Page): AbRow[] {
 }
 
 /**
- * 只取 JSON-RPC 请求体里的**白名单字段**（task-196 ①）。
+ * 只取 JSON-RPC 请求体里的**白名单字段**。
  *
  * <p>三样：`method`（JSON-RPC 方法）、`params.name`（`tools/call` 的工具名）、
  * `params.arguments.workspaceId` / `workspace_id`。**其余一律不读、不落**。
@@ -404,14 +403,13 @@ function summarizeBody(request: { postData(): string | null }): AbBodySummary | 
 }
 
 /**
- * 给每行补 `msSinceBoundary` 与 `phase`（task-196 ②）。
+ * 给每行补 `msSinceBoundary` 与 `phase`。
  *
  * <p>判读口径：**负数 = 边界前**（可能是「在途」请求，边界后被复用上下文发出），**正数 = 边界后新发**。
  * 只有后者才配叫「边界后带 A 头的请求」；把两者混在一起看，会把在途误判成新发（或反之）。</p>
  */
 /**
  * 在页面里挂钩 `sessionStorage.setItem/removeItem`，记录 `xihe-workspace` **真正落盘的时刻**
- * （task-197）。
  *
  * <p>为什么不埋点产品代码：`writeTabWorkspace()` 的落盘点就是 `sessionStorage`（`src/lib/workspaceContext.ts:62-69`
  * 是唯一 writer），在浏览器侧挂钩即可观测，**不必改产品**，也不会引入「埋点改变了时序」的嫌疑。
@@ -499,7 +497,7 @@ async function stubWorkspaceDetail(page: Page, id: string, name: string): Promis
  * 探针**自身的注入端点**（不是产品路由）：页面内 `fetch` 用它自证「相机看得见边界后的 A 头」。
  *
  * <p>mock server 没有这条路由 ⇒ 走 Vite proxy 得到 `404`，浏览器侧失败守卫会判红，**把 A 头断言
- * 的结论盖住**（task-192 ①：三条红点全被这条 404 的重复条目淹没）。它属于仪器资产，补它不违反
+ * 的结论盖住**（重复 404 会淹没红点）。它属于仪器资产，补它不违反
  * 「不补产品桩把真缺陷盖绿」—— 它既不模拟产品行为，也不影响产品请求集合。</p>
  */
 async function stubInstrumentProbe(page: Page): Promise<void> {
@@ -517,7 +515,7 @@ async function stubInstrumentProbe(page: Page): Promise<void> {
  *
  * <p>`setupMockSessions` 只桩列表；深链 `/workspace/B/session/<SESSION_B>` 时子组件要读详情，
  * 未桩 ⇒ 默认夹具 404（`helpers/workspace-fixture.ts` 的「静默 404」同族）。同一条 URL 重复 404
- * 会污染失败守卫的输出（task-192 ② 的**夹具缺口**，补桩）。</p>
+ * 会污染失败守卫的输出（**夹具缺口**，补桩）。</p>
  */
 async function stubSessionDetail(
     page: Page,
@@ -561,10 +559,10 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         await setupMockSessions(page, {
             sessions: [{ id: WS_SESSION, title: "工作区会话", workspaceId: WS_A }],
         });
-        // task-192 ②：会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
+        // 会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
         // Playwright 后注册优先，先注册会被列表桩的宽匹配吃掉 ⇒ 详情 404 重复出现。
         await stubSessionDetail(page, { id: SESSION_B, workspaceId: WS_B, title: "B 会话" });
-        // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
+        // 探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
         await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
@@ -590,7 +588,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
      * ② **同 tab 深链边界**（可执行）：这里的 `page.goto` 是**产品支持的深链路径**，不是冒充点击 ——
      * 产品面同 tab 换工作区只有这一条路，守卫 `router/index.ts:619-622` 就是为它写的。
      * 延迟注入 `/api/v1/mcp` 5 s 把「A 的树请求还在途」这个窗口放大。
-     * **注意本态的能力边界（D-1516）**：整页导航会卸载页面 ⇒ A 的在途请求被浏览器丢弃，
+     * **注意本态的能力边界**：整页导航会卸载页面 ⇒ A 的在途请求被浏览器丢弃，
      * 所以「A 的在途请求在边界后落地」这类泄漏**在深链态里根本不存在**（拿它当真证据就是假绿）。
      * 本态只验**守卫写入时序**（`router/index.ts:619-622` 在子组件首个请求前写 tab 上下文）——
      * 不是因为整页导航不经守卫（**经**，初始导航同样被拦截），而是因为它没有在途窗口。
@@ -605,7 +603,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         await stubWorkspaceDetail(page, WS_A, "Workspace A");
         await stubWorkspaceDetail(page, WS_B, "Workspace B");
         // 仪器：/api/v1/mcp 延迟 5 s（卡面指定）。后注册的 route 赢过 helpers 的桩。
-        // ⚠️ task-192 ②：原来这里 `route.continue()` ⇒ 请求穿到 Vite proxy，而 mock 车道**没有**
+        // ⚠️ 别用 `route.continue()`：请求会穿到 Vite proxy，而 mock 车道**没有**
         // `/api/v1/mcp` 后端 ⇒ 每次都是 `502`。它不是产品行为，是「夹具缺口」：延迟本身才是仪器的
         // 目的（把在途窗口放大），响应体给一个合法的 JSON-RPC 200 即可，不必让 proxy 插手。
         await page.route("**/api/v1/mcp", async (route) => {
@@ -619,11 +617,11 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
         await setupMockSessions(page, {
             sessions: [{ id: WS_SESSION, title: "工作区会话", workspaceId: WS_A }],
         });
-        // task-192 ②：会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
+        // 会话**详情**桩必须排在 `setupMockSessions`（列表桩）**之后** ——
         // Playwright 后注册优先，先注册会被列表桩的宽匹配吃掉 ⇒ 详情 404 重复出现。
         await stubSessionDetail(page, { id: SESSION_B, workspaceId: WS_B, title: "B 会话" });
 
-        // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
+        // 探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
         await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
@@ -725,12 +723,12 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
     }) => {
         // 用默认 fixture 的 page；不另建 context：helpers 的 seed 面挂在 fixture 上，自建
         // context 会把 seed 落空。
-        // ⚠️ 但「sessionStorage 天然为空」这个前提**自 PLAN-0560 起已不成立**：`setupMockAuth`
+        // ⚠️ 但「sessionStorage 天然为空」这个前提**不成立**：`setupMockAuth`
         // 会按 tab 上下文播种（`xihe-workspace`），于是 `/workspace` 直接进工作区视图、
         // picker 永不渲染（2026-11-15 实测：30s 内 `workspace-picker` 找不到）。
         // 所以这里显式清掉两种存储 —— 与 `workspace-management.spec.ts` 的空 picker 用例同一手法。
         const rows = recordAb(page);
-        // task-192 ①：探针自身端点必须先桩，否则 404 会进失败守卫、盖住 A 头结论。
+        // 探针自身端点必须先桩，否则 404 会进失败守卫、盖住 A 头结论。
         await stubInstrumentProbe(page);
         await setupMockAuth(page, {
             workspaceEvents: "off",
@@ -750,12 +748,12 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
             sessionStorage.removeItem("xihe-workspace");
         });
 
-        // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
+        // 探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
-        /* task-204：本用例原来**没装** ctx 写入探针，`annotateBoundary` 第三参缺省 null ⇒
+        /* 本用例必须装 ctx 写入探针：`annotateBoundary` 第三参缺省 null ⇒
          * 那一行 `msSinceCtxWrite` 恒为 null / `ctxPhase="unknown"`。unknown 是**测量缺口**，
-         * 不是「时间轴证明它合法」，所以先把探针装上，让 `D-1567` 的不等式可判。 */
+         * 不是「时间轴证明它合法」，所以先装探针，让不等式可判。 */ */
         await installCtxWriteProbe(page);
         await page.goto("/workbench");
         await expect(
@@ -775,10 +773,10 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
             (row) => row.workspaceHeader === WS_A || row.workspaceParam === WS_A,
         );
         const withB = product.filter((row) => row.workspaceHeader === WS_B);
-        // task-204：B 的 tab 上下文落盘时刻（+ = 写入后仍带旧头 ⇒ 泄漏；- = 写入前发出 ⇒ 在途）。
+        // B 的 tab 上下文落盘时刻（+ = 写入后仍带旧头 ⇒ 泄漏；- = 写入前发出 ⇒ 在途）。
         const ctxWrites = await readCtxWrites(page);
         const ctxWrittenAtAbs = ctxWrites.find((entry) => entry.id === WS_B)?.at ?? null;
-        // task-208：`withA` 是**原始**行（无时间轴），判据要的是 `msSinceCtxWrite` ⇒ 先注解再用。
+        // `withA` 是**原始**行（无时间轴），判据要的是 `msSinceCtxWrite` ⇒ 先注解再用。
         const withAVerdicts = annotateBoundary(withA, boundaryAt, ctxWrittenAtAbs);
 
         const out = {
@@ -793,9 +791,9 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
             ctxWrites,
             ctxWrittenAtAbs,
             withA: withAVerdicts,
-            // task-3：`sample` 原本没传第三参 ⇒ 产物里每行都 `msSinceCtxWrite=null` /
+            // `sample` 必须传第三参，否则产物里每行都 `msSinceCtxWrite=null` /
             // `ctxPhase="unknown"`。unknown 是**测量缺口**（探针装了却没喂给它），不是「时间轴证明它合法」，
-            // 所以这里补上 `ctxWrittenAtAbs`，让 sample 与判据用同一份时间轴（D-1567）。
+            // 所以传 `ctxWrittenAtAbs`，让 sample 与判据用同一份时间轴。
             sample: annotateBoundary(product.slice(0, 20), boundaryAt, ctxWrittenAtAbs),
             sampledAt: new Date().toISOString(),
         };
@@ -803,9 +801,9 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
 
         expect(product.length, "边界后至少要有一条请求（否则「0 条」是假绿）").toBeGreaterThan(0);
         expect(withB.length, "边界后必须出现带 B 头的请求（正面控制）").toBeGreaterThan(0);
-        /* task-208（`D-1567`）：判据从「带 A 头的行一条都没有」升级成**不等式** ——
-         * `isLeakRow` = `msSinceCtxWrite === null || > 0`。理由：`task-204` 实测那条在途请求是
-         * `-384 ms`（ctx 写入前发出），旧口径会把它判成缺陷、让断言长期红；而 `null`（测量缺口）
+        /* 判据是**不等式**，不是「带 A 头的行一条都没有」——
+         * `isLeakRow` = `msSinceCtxWrite === null || > 0`。理由：在途请求实测是
+         * `-384 ms`（ctx 写入前发出），把它判成缺陷会让断言长期红；而 `null`（测量缺口）
          * 仍然算泄漏（fail-closed），所以放宽的是**假阳性**，不是真阳性。三态由
          * `e2e/fixtures/__tests__/header-audit-verdict.test.mjs` 钉住（含变异控制）。 */
         expect(
@@ -816,39 +814,40 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
 });
 
 /* ── 变异证明（不是本文件的一部分，按顺序人工执行；每点单独一轮、各自恢复并核 sha256）──────────
- * 目标：证明上面对「边界后带 A 头/参数」的断言**真的咬得住**（Lead 裁定②：变异点必须落在被测路径上）。
+ * 目标：证明「边界后带 A 头/参数」的断言**真的咬得住**（变异点必须落在被测路径上）。
  * 变异点（都在 A→B 的实际门槛上，**不在** ws-less 的那两道门上）：
- *   M1  `stores/workspace.ts` **首载**落盘前的陈旧丢弃 —— 锚点 = `loadTree` 里
+ * 变异「首载」  `stores/workspace.ts` **首载**落盘前的陈旧丢弃 —— 锚点 = `loadTree` 里
  *       `const nodes = await fetchDirectoryTree("");` 之后紧跟的
  *       `if (workspaceId.value !== currentWorkspaceId) return;` ⇒ 注释掉该行
- *   M2  `stores/workspace.ts` **排队重载**落盘前的陈旧丢弃 —— 锚点 = `while (loadTreePending > 0)`
+ * 变异「排队重载」  `stores/workspace.ts` **排队重载**落盘前的陈旧丢弃 —— 锚点 = `while (loadTreePending > 0)`
  *       排空循环里紧跟 `await fetchDirectoryTree("")` 的
  *       `if (workspaceId.value !== targetId) continue;` ⇒ 注释掉该行
- *       **行号会漂，故用锚点**：2026-11-15 `task-188` 只在上方 `workspaceId` 来源处 +6 行，
- *       就把原先记的 `:386` / `:417` 顶到了 `:392` / `:423`（旧 `:417` 甚至已指向注释、不再是守卫）
+ * **行号会漂，故用锚点**：上游 `workspaceId` 来源处一改，
+ * 记下的行号就会整体平移（甚至指向注释、不再是守卫）
  *       —— 照数字做变异会改错地方，按上面两段代码文本定位才不会错。
- *   M3  `router/index.ts:619-622`  守卫里的 `writeTabWorkspaceId(routeWorkspaceId)` ⇒ 注释掉（头会停在 A）
- * 判据（按 `D-1516` 定矩阵，别混跑）：
- *   M1 / M2 ⇒ **本 spec 判不了，别在这里判**（`task-252` 2026-11-15 首次实测：两点各自单跑都是**绿**）。
- *       两条同向原因（`D-1629`）：① **观测面不匹配** —— 本 spec 只读请求头/参数，而 M1/M2 改的是
+
+ * 变异「守卫写入」  `router/index.ts:619-622`  守卫里的 `writeTabWorkspaceId(routeWorkspaceId)` ⇒ 注释掉（头会停在 A）
+ * 判据（按态定矩阵，别混跑）：
+ * 首载 / 排队重载 ⇒ **本 spec 判不了，别在这里判**（两点各自单跑都是**绿**）。
+ * 两条同向原因：① **观测面不匹配** —— 本 spec 只读请求头/参数，而这两处改的是
  *       「旧树会不会覆盖新树」，覆盖本身不发请求 ⇒ 这台仪器天生看不见；② **用例构造没有触发窗口** ——
  *       P1 点击时 A 的树加载早已落地（实测边界后两次 `mcp list_directory` 在 +98/+102 ms 且都带 B 头）。
- *       ⇒ 正确仪器是 **store 级单测**：`src/features/workspace/__tests__/task253StaleTreeRace.spec.ts`
- *       （直接控制 promise 完成顺序，让旧树在新树之后 resolve；M1/M2 任一变异下对应用例必红，已实测）。
- *   M3       ⇒ 在 **② 深链态**上跑（整页导航时守卫是 tab 上下文的**唯一**写入者；
+ * ⇒ 正确仪器是 **store 级单测**（直接控制 promise 完成顺序，让旧树在新树之后 resolve）。
+ * 两处任一变异下对应用例必红（已实测）。
+ * 守卫写入 ⇒ 在 **② 深链态**上跑（整页导航时守卫是 tab 上下文的**唯一**写入者；
  *               `sessionStorage` 跨整页导航存活 ⇒ 移除后头停在 A）—— 必须红。
- *   M3 的「必须红」已实测成立（`task-252`）：变异后 `:663` 断言失败，7 行 A 头在 +910…+913 ms。
+ * 守卫写入的「必须红」已实测成立：变异后断言失败，7 行 A 头在 +910…+913 ms。
  *   **③ picker 不承担变异证明**：`WorkspacePicker.vue:77` 在 push 前自己写了上下文，
- *   守卫不是唯一写入者 ⇒ 那里移除 M3「仍绿」是**正确的绿**。
- * **「变异后仍绿」有两种含义**（`D-1516`）：①该点不在被测路径上；②**该点不是该路径的唯一写入者**。
+ * 守卫不是唯一写入者 ⇒ 那里移除该变异「仍绿」是**正确的绿**。
+ * **「变异后仍绿」有两种含义**：①该点不在被测路径上；②**该点不是该路径的唯一写入者**。
  * 前者是证据不足，后者是正确结论 —— 不要为了凑红去换点，也不要把它误报成「判据没咬住」。
  * 恢复后必须绿且 `sha256` 与变异前一致；每点单独一轮、各自恢复，不许一次全改。
  * ────────────────────────────────────────────────────────────────────────────────────── */
 
 /* ==========================================================================================
- * task-621 / task-3 —— **P1 主用例**：同 tab、无重载的 A→B（侧栏「别组会话」点击）
+ * **P1 主用例**：同 tab、无重载的 A→B（侧栏「别组会话」点击）
  *
- * 为什么它必须是主用例（`D-1516`）：深链整页导航会把 A 的在途请求随页面卸载丢掉，
+ * 为什么它必须是主用例：深链整页导航会把 A 的在途请求随页面卸载丢掉，
  * 于是「在途落地」永绿；而 P1 是 **SPA 内切换**，窗口真实存在，且**确定性存在**：
  *   `WorkspaceSessionGroups.vue:205-213 openForeignSession()` 的执行顺序是
  *     `writeTabWorkspace(B)` → `router.push(workspaceSessionPath(B, sessionId))`
@@ -867,7 +866,7 @@ test.describe("工作区 A → B 跨上下文（task-621 / task-3）", () => {
  * 「头=B ∧ 参数=A」的时间窗；随后的 `WorkspaceView.vue:128-130 router.push` 只是导航。
  * 风险形态与 P1 同族但窗口不成立 ⇒ 按「不加永远绿的用例」处理，只在此记录理由。
  *
- * ── 「头=B ∧ 路由/参数=A」这条主断言的**空集风险**与处置（`D-1500`：否定的结论只有一个空集）──
+ * ── 「头=B ∧ 路由/参数=A」这条主断言的**空集风险**与处置（否定的结论只有一个空集）──
  * 导航落地后 UI 全在 B 面，边界后**可能本来就没有 A 路径请求** ⇒ 该断言会空集绿。处置 = **方案 (a) 补对照**：
  * 断言「边界**前**带 A 头的请求 > 0」且「边界前路径含 A / `workspaceId=A` 的请求 > 0」，
  * 先证明 A 面真的在发请求、且 A 路径形态真的存在，再断言边界后 = 0。
@@ -879,9 +878,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         page,
     }, testInfo) => {
         const rows = recordAb(page);
-        // task-197：先装「tab 上下文落盘时刻」探针，再让页面发第一个请求。
+        // 先装「tab 上下文落盘时刻」探针，再让页面发第一个请求。
         await installCtxWriteProbe(page);
-        // task-192 ①：探针自身端点必须先桩，否则 404 会进失败守卫、盖住 A 头结论。
+        // 探针自身端点必须先桩，否则 404 会进失败守卫、盖住 A 头结论。
         await stubInstrumentProbe(page);
         await setupMockAuth(page, {
             workspaceEvents: "off",
@@ -894,9 +893,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         await stubWorkspaceDetail(page, WS_B, "Workspace B");
         // 别组的会话列表来自 getSessions(B) ⇒ `GET /api/v1/sessions` + **显式 X-Workspace-Id: B**
         // （`composables/api.ts:3254-3260`）；`setupMockSessions` 已桩该路径，两组拿到同一份列表即够用。
-        /* D-1582：逐会话声明归属 —— A 的会话归 A、另加一条**属于 B** 的会话给 B 组。
-         * 以前这里只有 `{ id: WS_SESSION }`，`mapSession` 把它静默归到 WS_A，于是「B 组的会话」
-         * 其实是 A 的会话，点开就造出 `/workspace/B/session/<A 的会话>`（生产 404，D-1583），
+        /* 逐会话声明归属 —— A 的会话归 A、另加一条**属于 B** 的会话给 B 组。
+         * 只写 `{ id: WS_SESSION }` 时 `mapSession` 会把它静默归到 WS_A，于是「B 组的会话」
+         * 其实是 A 的会话，点开就造出 `/workspace/B/session/<A 的会话>`（生产 404），
          * `headBParamA` 读到的就是这个夹具混态而不是产品行为。 */
         await setupMockSessions(page, {
             strictSessionWorkspaces: true,
@@ -906,7 +905,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
             ],
         });
 
-        // task-192 ①：探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
+        // 探针端点桩**放在最后一次注册**（Playwright 后注册优先）—— helpers 里存在
         // 兜底/兜底 404 的宽匹配路由，早注册会被它吃掉 ⇒ 页面内自证 fetch 拿 404、失败守卫变红。
         await stubInstrumentProbe(page);
         await page.goto("/workbench/" + WS_A + "/session/" + WS_SESSION);
@@ -918,7 +917,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         const toggleB = page.getByTestId("sidebar-workspace-group-toggle-" + WS_B);
         await expect(toggleB, "左栏出现 B 组").toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
-        /* 边界**前**对照（D-1500 空集守卫）：证明 A 面确实在发请求、且「A 路径」这条形态真实存在。
+        /* 边界**前**对照（空集守卫）：证明 A 面确实在发请求、且「A 路径」这条形态真实存在。
          * 少了这两条，「边界后 0 条」只是「本来就没有」。 */
         const preAHeadCount = rows.filter((row) => row.workspaceHeader === WS_A).length;
         const preAPathRows = rows.filter(
@@ -936,9 +935,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         await toggleB.click();
         const bodyB = page.getByTestId("sidebar-workspace-group-body-" + WS_B);
         await expect(bodyB, "B 组展开").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        /* D-1582：不能点 `.first()`。列表桩对所有工作区返回同一份数组（本文件 795-796 的老注释已说明），
-         * 所以「B 组的第一个」取决于种子顺序 —— 以前种子里只有 A 的会话，点下去就是
-         * `/workspace/B/session/<A 的会话>`，那个混态是**夹具造的**，真实 CP 在这里回 404（D-1583）。
+        /* 不能点 `.first()`：列表桩对所有工作区返回同一份数组，
+         * 所以「B 组的第一个」取决于种子顺序 —— 若种子里只有 A 的会话，点下去就是
+         * `/workspace/B/session/<A 的会话>`，那个混态是**夹具造的**，真实 CP 在这里回 404。
          * 现在按标题显式取 B 的会话，点击路径与生产一致：B 的会话在 B 的路由下。 */
         const foreignItem = bodyB
             .getByTestId("session-item")
@@ -978,7 +977,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
 
         const product = rows.slice(boundary).filter((row) => !row.path.startsWith(AB_PROBE_PATH));
         /*
-         * task-197：**必须在任何用到 `msSinceCtxWrite` 的计算之前**读探针（本文件踩过 TDZ：声明写在
+         * **必须在任何用到 `msSinceCtxWrite` 的计算之前**读探针（否则 TDZ：声明写在
          * `monitorVerdicts` 之后 ⇒ 只有 monitor 族非空的那一轮才抛 `Cannot access before initialization`，
          * 空族的两轮静默通过 —— 「空集合让 bug 不触发」正是最该警惕的那种假绿）。
          */
@@ -993,9 +992,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         );
         const withBHead = product.filter((row) => row.workspaceHeader === WS_B);
 
-        /* task-196 ①/④：把两条「新族」直接归因，报告里不必再翻 JSON。
+        /* 把两条「新族」直接归因，报告里不必再翻 JSON。
          * ① `mcpCalls`：每条 `POST /mcp` 都带 `body.toolName`（若有）——`list_directory`/`read_file` 类
-         *    ⇒ 树路径（task-188 已改面，出现即回归）；其它 name ⇒ 另一条腿（当场开卡）。
+         * ⇒ 树路径（该面已改，出现即回归）；其它 name ⇒ 另一条腿（当场开卡）。
          * ② `eventsStream`：`GET /workspaces/{id}/events` 是上下文事件流（SSE）——记「几次、带哪个头、
          *    路径里是哪个 id」，用来判它由 A 还是 B 的上下文开启。 */
         const mcpCalls = product.filter((row) => row.path.startsWith("/api/v1/mcp"));
@@ -1004,9 +1003,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         );
         const eventsStreamWithA = eventsStreamRows.filter((row) => row.workspaceHeader === WS_A);
 
-        /* task-197 ②：`monitor` 族单列归因。
+        /* `monitor` 族单列归因。
          *
-         * <p>静态已知（`ui-2`）：唯一调用者是 `features/workspace/monitor/SessionMonitorPanel.vue:103`，
+         * <p>静态已知：唯一调用者是 `features/workspace/monitor/SessionMonitorPanel.vue:103`，
          * header 走 `apiAuthHeaders()` **逐次读 tab 上下文、无缓存** ⇒ 带 A 头只可能是「那一刻 ctx 还是 A」。
          * 所以定性完全取决于时间轴：**`msSinceCtxWrite < 0` ⇒ 合法前置窗口**（判据边界，不判红）；
          * **`> 0` ⇒ ctx 已写 B 仍发 A ⇒ 真泄漏**。`null`（没观测到写盘）⇒ unknown，不许猜。</p> */
@@ -1067,13 +1066,13 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
                     eventsStreamPathIds.join(",") +
                     " ⇒ 开流方用的是 A 的上下文（与 mcp 归同一批归因）";
 
-        /* task-197：读 `writeTabWorkspace(B)` 的真实落盘时刻（`msSinceCtxWrite` 的正负分界就是它）。 */
+        /* 读 `writeTabWorkspace(B)` 的真实落盘时刻（`msSinceCtxWrite` 的正负分界就是它）。 */
         const out = {
             card: "task-621 / task-3",
             case: "p1-foreign-session-click",
             boundaryIndex: boundary,
             boundaryTotalRows: rows.length,
-            // task-197：`ctxWrittenAtMs` 的绝对值在这里，`msSinceCtxWrite` 的正负由它判。
+            // `ctxWrittenAtMs` 的绝对值在这里，`msSinceCtxWrite` 的正负由它判。
             ctxWrite: {
                 targetId: WS_B,
                 writtenAtAbs: ctxWrittenAtAbs,
@@ -1097,22 +1096,22 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
             withAHead: annotateBoundary(withAHead, boundaryAt, ctxWrittenAtAbs),
             headBParamA: annotateBoundary(headBParamA, boundaryAt, ctxWrittenAtAbs),
             withBHeadCount: withBHead.length,
-            // task-196 ①：`POST /mcp` 每条都带 `body` 白名单摘要（`toolName` 是归因关键字段）。
+            // `POST /mcp` 每条都带 `body` 白名单摘要（`toolName` 是归因关键字段）。
             mcpCalls: annotateBoundary(mcpCalls, boundaryAt, ctxWrittenAtAbs),
-            // task-196 ④：新族单独给归因结论，不只列 URL。
+            // 新族单独给归因结论，不只列 URL。
             eventsStream: {
                 rows: annotateBoundary(eventsStreamRows, boundaryAt, ctxWrittenAtAbs),
                 withAHead: annotateBoundary(eventsStreamWithA, boundaryAt, ctxWrittenAtAbs),
                 pathIds: eventsStreamPathIds,
                 conclusion: eventsStreamConclusion,
             },
-            // task-197 ②：`monitor` 族单列归因结论（合法前置窗口 / 真泄漏 / unknown）。
+            // `monitor` 族单列归因结论（合法前置窗口 / 真泄漏 / unknown）。
             monitor: {
                 rows: annotateBoundary(monitorFamily, boundaryAt, ctxWrittenAtAbs),
                 verdicts: monitorVerdicts,
                 conclusion: monitorConclusion,
             },
-            // task-197：把 `events/<A>` 那一条按**同一时间轴**重判（负数 ⇒ 合法前置窗口；正数 ⇒ 真泄漏）。
+            // 把 `events/<A>` 那一条按**同一时间轴**重判（负数 ⇒ 合法前置窗口；正数 ⇒ 真泄漏）。
             eventsStreamRejudge: eventsStreamWithA.map((row) => {
                 const msSinceCtxWrite =
                     ctxWrittenAtAbs === null ? null : row.atAbs - ctxWrittenAtAbs;
@@ -1132,7 +1131,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
             sample: annotateBoundary(product.slice(0, 20), boundaryAt, ctxWrittenAtAbs),
             sampledAt: new Date().toISOString(),
         };
-        // task-209：`--repeat-each=N` 会重复跑本条用例，同名文件会互相覆盖（只剩最后一份，
+        // `--repeat-each=N` 会重复跑本条用例，同名文件会互相覆盖（只剩最后一份，
         // 看起来却像「N 轮读数一致」）⇒ 文件名带 repeatEachIndex。只改写文件路径，断言不变。
         writeJson(
             AB_OUT.replace(/\.json$/, "-p1-click-r" + testInfo.repeatEachIndex + ".json"),
@@ -1149,7 +1148,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
         expect(product.length, "边界后至少一条请求").toBeGreaterThan(0);
         expect(withBHead.length, "边界后必须出现带 B 头的请求（正面控制）").toBeGreaterThan(0);
         // 主证据两条（下面第一条 + 上面的正面控制）
-        /* task-208：这条**也必须**过 `D-1567` 不等式 —— 本卡前提写「P1 已在用不等式口径」，实测是
+        /* 这条**也必须**过不等式 —— 约定是「P1 已在用不等式口径」，而
          * **归因输出**在用（`monitor` / `eventsStreamRejudge` 都带时间轴），而**断言仍是「一条都不许有」**。
          * 实测两轮各 1 条 `GET …/monitor`、`msSinceCtxWrite=-74`（`pre-ctx-write`，合法在途）⇒ 旧口径会红。
          * 判据仍取严：`null`（测量缺口）照样算泄漏。 */
@@ -1169,9 +1168,9 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
                     },
                     post: product.length,
                     withAHead: withAHead.length,
-                    // task-196 ③：三次连跑要能只靠 stdout 汇总分布 ⇒ 正面控制计数必须出现在这一行。
+                    // 连跑要能只靠 stdout 汇总分布 ⇒ 正面控制计数必须出现在这一行。
                     withBHeadCount: withBHead.length,
-                    // task-196 ①：A 头里每条 mcp 调用带工具名；无工具名显式写 `<no-tool-name>`。
+                    // A 头里每条 mcp 调用带工具名；无工具名显式写 `<no-tool-name>`。
                     mcpCalls: mcpCalls.map((row) => ({
                         path: row.path,
                         header: row.workspaceHeader,
@@ -1186,7 +1185,7 @@ test.describe("工作区 A → B 同 tab 点击切换（P1：别组会话）（t
                         withAHead: eventsStreamWithA.length,
                     },
                     headBParamA: headBParamA.length,
-                    // task-197：`ctxWrittenAtMs` 与「A 头距 ctx 生效」的符号 —— 负数 = 合法前置窗口，正数 = 真泄漏。
+                    // `ctxWrittenAtMs` 与「A 头距 ctx 生效」的符号 —— 负数 = 合法前置窗口，正数 = 真泄漏。
                     ctxWrite: {
                         writtenAtAbs: ctxWrittenAtAbs,
                         msAfterBoundary:

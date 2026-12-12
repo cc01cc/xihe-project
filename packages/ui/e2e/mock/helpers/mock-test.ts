@@ -1,11 +1,11 @@
 /**
- * mock 车道的**公共失败门禁**（BL-318）：把"0 console error / 0 pageerror / 0 非预期 >=400"
+ * mock 车道的**公共失败门禁**：把"0 console error / 0 pageerror / 0 非预期 >=400"
  * 从"每条 spec 自己抄一遍"变成**一条公共 afterEach**。
  *
  * 用法（spec 只改一行 import）：
  *
  * ```ts
- * import { test, expect } from "./helpers/mock-test";
+ * 从本 helper 导入 `test` / `expect`（不要在 spec 里直接引 @playwright/test）。
  * ```
  *
  * 门禁是 `auto` fixture：用例体结束后自动断言，失败信息里带上**全部三条通道**的原文。

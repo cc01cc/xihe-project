@@ -1,5 +1,5 @@
 /**
- * task-185 / F2：mock 工作区建成 git 仓库 —— `GET /git-status` 单一共享 GET 的桩。
+ * mock 工作区建成 git 仓库 —— `GET /git-status` 单一共享 GET 的桩。
  *
  * 为什么是「一个桩点亮一处」：`GET /api/v1/workspaces/{id}/git-status` 的唯一产品消费者是
  * `WorkspaceChangesPanel.vue:159` 的待提交 tab（`api.getWorkspaceGitStatus`，

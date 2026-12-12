@@ -3,14 +3,14 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 
 /**
- * task-472（D-1367 健壮性/潜在缺陷）：工作区设置页必须**自己确保** `/me/permissions` 投影被加载。
+ * 工作区设置页必须**自己确保** `/me/permissions` 投影被加载。
  *
- * <p><b>为什么单独一份 spec 而不是加进 plan-0560-settings</b>：那是运行时判定集的一员，不在本卡
+ * <p><b>为什么单独一份 spec</b>：那是运行时判定集的一员，
  * 的可动面内（Lead 约束）。</p>
  *
  * <p><b>为什么必须自注册投影桩</b>：`setupMockAuth` 与下面的通用兜底都会把 `/me/permissions`
  * 答成 `200 {}`（无 `workspaces`）⇒ 投影为 null ⇒ 角色回落 ⇒ `canManageWorkspace` 恒 false
- * ⇒ **修前修后都只读，用例是空的**（D-1281）。所以本条按需给一份**带该工作区 admin 的投影**，
+ * ⇒ **修前修后都只读，用例是空的**。所以本条按需给一份**带该工作区 admin 的投影**，
  * 注册在兜底**之后**（Playwright LIFO ⇒ 后注册优先）覆盖它。</p>
  *
  * <p><b>注意形状</b>：本 spec 的专用桩**就是要** present 且 `workspaceAdmin: true`（那是被测

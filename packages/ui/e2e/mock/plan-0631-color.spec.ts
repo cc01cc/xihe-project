@@ -1,4 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+// timeout-exempt: long E2E step(s) use LONG_TIMEOUT_MS (default 30 s)
 /**
  * PLAN-0631 色彩方案质量门。**默认 = C2′（C2 弱化描边版，用户 2026-11-03 圈选定案）**，
  * C1/C3 仅 `?color=c1|c3` opt-in 对比用。用户三条反馈（本次需求）：
@@ -22,7 +22,7 @@
  *   $env:XIHE_E2E_PROFILE = "mock"
  *   $env:XIHE_E2E_BROWSER_CHANNEL = "chrome-beta"
  *   $env:XIHE_UI_PORT = "12650"                      # 可选：避开别的车道
- *   $env:XH_0631_COLOR_SHOT_DIR = "H:/zeogit/one/.local/xh-d28/shots/0631-color"
+ * $env:XH_0631_COLOR_SHOT_DIR = "<证据目录>/0631-color"
  *   pnpm exec playwright test --config e2e/playwright.config.ts `
  *       e2e/mock/plan-0631-color.spec.ts --reporter=list
  *
@@ -712,7 +712,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
             expect(badgeContrast, "徽标文字 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
             expect(createContrast, "主按钮文字 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
             // B 的表格行：`tr { height: 32px }` 是下限，13px 正文 + py-1 + 1px 边实际落 36px。
-            // task-187：行高构成 = td `py-1`（4+4）+ 行内最高的 vendor `Button size="icon"`
+            // 行高构成 = td `py-1`（4+4）+ 行内最高的 vendor `Button size="icon"`
             // （`size-8` = 32px）+ `border-t` 1px = 41px（实测，见本卡证据）。原上限 40 是迁移前
             // 按「13px 正文 + py-1 + 1px 边 ≈ 36px」推算的，不是实测值 ⇒ 新语义 = 「仍是一屏多行的
             // 密集档：行高 ≤ 42px（≈2.1× 正文行高 20px）」，咬住的是改成 44+ 的松弛档。
@@ -1013,7 +1013,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         expect(badgeContrast, "徽标文字 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
         expect(createContrast, "主按钮文字 ≥ 4.5:1").toBeGreaterThanOrEqual(4.5);
         // B 的表格行：`tr { height: 32px }` 是下限，13px 正文 + py-1 + 1px 边实际落 36px。
-        // task-187：行高 41px = td `py-1`(8) + vendor `Button size="icon"` `size-8`(32) + `border-t`(1)；
+        // 行高 41px = td `py-1`(8) + vendor `Button size="icon"` `size-8`(32) + `border-t`(1)；
         // 新语义 = 「仍是一屏多行的密集档：≤ 42px」，咬住的是改成 44+ 的松弛档。
         expect(row.rect.height, "B 表格行高（≥32 下限）").toBeGreaterThanOrEqual(31);
         expect(row.rect.height, "B 表格行高仍是一屏多行的密集档（≤42）").toBeLessThanOrEqual(42);
@@ -1036,7 +1036,7 @@ test.describe("PLAN-0631 colour schemes（C1/C3 opt-in 对比）", () => {
         const { errors, http } = collectErrors(page);
         await prepareAuth(page);
         // 选择面只在"无 tab 上下文"时渲染：清掉 setupMockAuth 种下的工作区——
-        // 两处都要清：sessionStorage 是当前 SSOT，localStorage 是 legacy 迁移源，
+        // 两处都要清：sessionStorage 是当前 SSOT，localStorage 是迁移源，
         // 不清 localStorage 的话启动迁移会把它又拷回 sessionStorage。
         await page.addInitScript(() => {
             sessionStorage.removeItem("xihe-workspace");

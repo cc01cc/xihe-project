@@ -109,7 +109,7 @@ test.describe("task-174 S2b 容器页签行", () => {
                 container + " 行内 aria-current ≤1",
             ).toBeLessThanOrEqual(1);
         }
-        // task-1796：会话页按「工作台 › 工作区名 › 会话」三段展示，末段 BreadcrumbPage
+        // 会话页按「工作台 › 工作区名 › 会话」三段展示，末段 BreadcrumbPage
         // 是唯一的当前页；根段与中间段不得再挂 aria-current。
         expect(statusBarAriaCurrent, "判据3：会话页面包屑只保留一个当前项").toBe(1);
     });
@@ -200,10 +200,10 @@ test.describe("task-174 S2b 容器页签行", () => {
         };
         log("judge6", {
             pageEntries,
-            // task-134：退役入口零残留由负向断言兜住（见下），日志不再复制一份读数。
+            // 退役入口零残留由负向断言兜住（见下），日志不再复制一份读数。
             containerRowsMobile: containerRows,
             narrowShell,
-            // task-137：六颗桌面面板图标已退役 ⇒ 这一格从「A1 后 = 5」改成现场读数（期望 0）。
+            // 六颗桌面面板图标已退役 ⇒ 这一格从「A1 后 = 5」改成现场读数（期望 0）。
             panelIconResidue: await page
                 .locator('#workspace-nav-actions [data-testid^="workspace-toolbar-"]')
                 .count(),

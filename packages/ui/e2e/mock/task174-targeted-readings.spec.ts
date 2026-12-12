@@ -2,7 +2,7 @@
  * 说明（Lead 2026-11-15 裁定）：本 spec 访问 `scheduled-tasks` 页只为「有面包屑的页面」这一读数，
  * 其列表接口 `GET /workspaces/{id}/scheduled-tasks` 的桩加在 `helpers/auth.ts`（**读数所需**，
  * 不是产品面新增）。此前缺桩 ⇒ 404 ⇒ 严格控制台断言失败 ⇒ 读数有效但 spec 恒红，
- * 那会让后来人分不清「真回归」与「已知红」。
+ * 那会让人分不清「真回归」与「已知红」。
  */
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
@@ -11,9 +11,9 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 
 /**
- * task-174 两条**定向**读数（Lead 2026-11-15 要求：两个读数冲突时不许选一个信）。
+ * 两条**定向**读数（两个读数冲突时不许选一个信）。
  *
- * ① 状态栏 `aria-current`：旧口径在 chat 页读到 0，但 task-1796 收口后会话页也有
+ * ① 状态栏 `aria-current`：chat 页读到 0，但收口后会话页也有
  *    「工作台 › 工作区 › 会话」三段，末段是唯一当前页。这里同时报属性计数、`page` 计数、
  *    节点明细与状态栏实例数，避免把 `aria-current="false"` 或重复挂载误读成「两个当前页」。
  *
@@ -98,7 +98,7 @@ test.describe("task-174 定向读数", () => {
             .waitFor({ state: "visible", timeout: EXPECT_TIMEOUT_MS });
 
         const state = await page.evaluate(() => {
-            // task-1868：页签视图已从 `localStorage["xihe-layout-ws:<id>"]` 迁到
+            // 页签视图已从 `localStorage["xihe-layout-ws:<id>"]` 迁到
             // `sessionStorage["xihe:tab-view:v1:<userId>:<workspaceId>"]` 的
             // `sessions[sessionId].mainTabs`。这里扫描前缀而不是猜 userId，避免测试复制仓储键。
             const key = Object.keys(sessionStorage).find((k) => k.startsWith("xihe:tab-view:v1:"));
