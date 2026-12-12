@@ -27,60 +27,160 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 
 ## 规范条款
 
-1. Agent MUST 只使用 CP 下发的 `sessionId`、`runId`、`workspaceId`、`toolCallId` 和 Context snapshot；MCP invocation/attempt 身份由 CP MCP execution domain 持有。
-2. Agent MUST 通过 `AgentRunner.stream` 产生统一事件；框架原始事件 MUST 经过 `EventAdapter` 翻译。
-3. Agent MUST 将 `toolCallId` 同时用于对应的 tool call/result 事件；缺少稳定调用键时 MUST fail-closed 或沿用既有 adapter fallback，不得生成第二套跨层键。
-4. Agent MUST 将取消、审批等待、provider failure 和 partial/ambiguous 结果交给 CP 的终态路径；Agent 本地 `done` 不得单独宣称 durable ChatRun 已完成。
-5. `toolMode=none` MUST 不初始化 Workspace MCP；`toolMode` 由 CP 按会话最终授予推导并随 Run 冻结，Agent MUST NOT 采信客户端字段。
-   Workspace 工具模式 MUST 使用 CP 下发并冻结的 Workspace/工具授予，禁止复用其他 Workspace 的已发现工具。
+- Agent 只使用 CP 下发的 `sessionId`、`runId`、`workspaceId`、`toolCallId` 和 Context snapshot。
+- MCP invocation / attempt 身份由 CP MCP execution domain 持有。
+- Agent 通过 `AgentRunner.stream` 产生统一事件；框架原始事件必须经过 `EventAdapter` 翻译。
+- `toolCallId` 同时用于对应的 tool call 与 tool result 事件。
+- 缺少稳定调用键时必须 fail-closed，或沿用既有 adapter fallback；不得生成第二套跨层键。
+- 取消、审批等待、provider failure 与 partial / ambiguous 结果交给 CP 的终态路径。
+- Agent 本地 `done` 不得单独宣称 durable ChatRun 已完成。
+- `toolMode=none` 时不初始化 Workspace MCP。
+- `toolMode` 由 CP 按会话最终授予推导并随 Run 冻结；Agent 不采信客户端字段。
+- Workspace 工具模式必须使用 CP 下发并冻结的 Workspace / 工具授予，禁止复用其他 Workspace 的已发现工具。
 
 ## 输入预算与 provider usage
 
-每次 provider step 前，Agent MUST 按现有 tokenizer/policy 估算序列化后的最终 API-native request body，覆盖 tools、history、RAG、instructions、当前输入及本 Run 的 continuation。不得只估算中立 history 或首个 step。超预算不得自动重放 provider 请求。
+每次 provider step 前，Agent 按现有 tokenizer / policy 估算序列化后的最终 API-native request body。
 
-本地估算与 provider usage MUST 分开。provider 未返回的 input/output/cache/window 字段记为 unknown，不伪造为零；只累计实际报告的计数，不把本地估算冒充 provider truth。
+估算范围覆盖 tools、history、RAG、instructions、当前输入及本 Run 的 continuation。不得只估算中立 history 或首个 step；超预算不得自动重放 provider 请求。
+
+本地估算与 provider usage 分开。provider 未返回的 input / output / cache / window 字段记为 unknown，不伪造为零。
+
+只累计实际报告的计数，不把本地估算冒充 provider truth。
 
 ## MCP 关联键与迟到终止
 
-1. Agent MUST 为同一次 MCP 工具调用在 `AgentEvent.tool_call` 与 `AgentEvent.tool_result` 使用相同的 `toolCallId`；不得按阶段重新派生另一关联键。
-2. Agent→CP 请求 MUST 发送唯一关联头 `X-Tool-Call-Id`，值为事件 `toolCallId`；不得发送 Ledger operation/item headers。
-3. Agent MUST NOT 创建或选择 `mcpInvocationId`。CP 在 MCP gate 创建并拥有 invocation；CP→Runtime 发送 `X-Mcp-Invocation-Id`。Runtime in-flight cancel key 仍使用 canonical `toolCallId`；Runtime late-termination 经 MCP invocation route 报告 `mcpInvocationId`，不保留 itemId fallback。
-4. 每次调用最多一个 canonical `toolCallId` 与一个 CP-owned invocation；header 缺失、冲突或 scope 不匹配时由 CP fail-closed，Agent MUST 不绕过 CP 自行执行或补造身份。
+- 同一次 MCP 工具调用在 `AgentEvent.tool_call` 与 `AgentEvent.tool_result` 使用相同的 `toolCallId`。
+- 不得按阶段重新派生另一关联键。
+- Agent→CP 请求只发送唯一关联头 `X-Tool-Call-Id`，值为事件 `toolCallId`。
+- 不得发送 Ledger operation / item headers。
+- Agent 不创建、不选择 `mcpInvocationId`；CP 在 MCP gate 创建并拥有 invocation。
+- CP→Runtime 发送 `X-Mcp-Invocation-Id`。
+- Runtime in-flight cancel key 仍使用 canonical `toolCallId`。
+- Runtime late-termination 经 MCP invocation route 报告 `mcpInvocationId`，不保留 itemId fallback。
+- 每次调用最多一个 canonical `toolCallId` 与一个 CP-owned invocation。
+- header 缺失、冲突或 scope 不匹配时由 CP fail-closed。
+- Agent 不得绕过 CP 自行执行或补造身份。
 
-验证映射：Agent `tests/unit/test_mcp_client.py`；CP `McpInvocationIntegrationTest` / `GrantPrincipalPathResolverTest`；Runtime `tool_timeout.rs` 与 late-termination integration tests；HTTP route 以 `spec/protocol/http/openapi.yaml` 和 `docs/api/inventory.md` 为准。已移除 Ledger compatibility headers 与 itemId late route。
+验证映射：Agent `tests/unit/test_mcp_client.py`；CP `McpInvocationIntegrationTest` / `GrantPrincipalPathResolverTest`；Runtime `tool_timeout.rs` 与 late-termination integration tests；HTTP route 以 `spec/protocol/http/openapi.yaml` 和 `docs/api/inventory.md` 为准。
 
 ## Agent Run 累计预算
 
- 实现。预算只约束「本次 Run 的累计消耗」，与输入窗口预算、per-tool 超时/输出上限相互独立（分类见 [Agent Run 护栏总览](./run-guardrails.md)）。
+预算只约束本次 Run 的累计消耗。它与输入窗口预算、per-tool 超时和输出上限相互独立，分类见 [Agent Run 护栏总览](./run-guardrails.md)。
 
-1. **维度与配置键**：`turns`（`agent-runtime.runMaxTurns`，一轮 = 一次完成的 LLM 调用）、`elapsed`（`runMaxElapsedSeconds`，累计墙钟，审批/人工等待暂停计时）、`tokens`（`runMaxTokens`，**比较对象是记账值**：`growth` 口径下每次调用记 `(input − cache_read) + output` 的累计，见下「记账口径」）。值键在 user/workspace 层可写；硬上限键 `runMaxTurnsCeiling` / `runMaxElapsedSecondsCeiling` / `runMaxTokensCeiling` 仅 instance 层可写（`0` = 不钳制），生效值 = `ceiling > 0? min(值, ceiling) : 值`，钳制时记 `run_budget_clamp` 日志。任一维度值 `0` = 该维度不启用（仍计数与上报，不停止 Run）。
-2. **计算与执行归属**：Agent 从 CP 配置（合并链 + 随 run 的层覆盖）解析生效预算并在消费时执行；CP 拥有配置面与 durable 终态，不重复计算。
-3. **触发与上报**：任一维度超限时 Agent MUST 停止执行并发出结构化 `error` 事件 `code=RUN_BUDGET_EXHAUSTED` + `dimension`（`turns` / `elapsed` / `tokens`），不得静默停止或本地宣称成功。
-4. **终态与可读性**：CP relay MUST 将 `dimension` 记入 durable 终态（`errorDetail=budgetDimension=<dim>`、run history payload），Run 收敛为 `failed`（若已有助手内容则 `partial`）；UI 以本地化原因呈现耗尽维度，接管走普通发送/Follow-up Queue，不恢复旧 Run 图状态、不新增接管机制。
-5. **不变式**：预算耗尽 MUST NOT 替代授权/审批/沙盒门禁；预算上限 MUST NOT 被非 instance 层扩大（键级锁 + 钳制）。
+### 维度与配置键
+
+- `turns`：对应 `agent-runtime.runMaxTurns`；一轮 = 一次完成的 LLM 调用。
+- `elapsed`：对应 `runMaxElapsedSeconds`；累计墙钟，审批与人工等待暂停计时。
+- `tokens`：对应 `runMaxTokens`；比较对象是记账值，见下节「记账口径与两个数」。
+- 值键在 user / workspace 层可写。
+- `runMaxTurnsCeiling`、`runMaxElapsedSecondsCeiling`、`runMaxTokensCeiling` 仅在 instance 层可写；`0` 表示不钳制。
+- 生效值 = `ceiling > 0 ? min(值, ceiling) : 值`；发生钳制时记 `run_budget_clamp`。
+- 任一维度值为 `0` 表示该维度不启用；仍计数与上报，但不停止 Run。
+
+### 计算与执行归属
+
+- Agent 从 CP 配置解析生效预算，来源是合并链加随 run 的层覆盖。
+- Agent 在消费时执行预算。
+- CP 拥有配置面与 durable 终态，不重复计算。
+
+### 触发与上报
+
+- 任一维度超限时，Agent 必须停止执行。
+- Agent 发出结构化 `error` 事件：`code=RUN_BUDGET_EXHAUSTED`，并带 `dimension`（`turns` / `elapsed` / `tokens`）。
+- 不得静默停止，也不得在本地宣称成功。
+
+### 终态与可读性
+
+- CP relay 把 `dimension` 记入 durable 终态：`errorDetail=budgetDimension=<dim>` 与 run history payload。
+- Run 收敛为 `failed`；若已有助手内容则记为 `partial`。
+- UI 用本地化原因呈现耗尽维度。
+- 接管走普通发送或 Follow-up Queue；不恢复旧 Run 图状态，也不新增接管机制。
+
+### 不变式
+
+- 预算耗尽不得替代授权、审批或沙盒门禁。
+- 预算上限不得被非 instance 层扩大；键级锁与钳制同时生效。
 
 ## 记账口径与两个数
 
-1. **两个数并存**：`totalTokens` 是 provider 报的**真实消费**（语义不变），`budgetConsumed` 是**口径内记账**。预算判定只用后者；两者同批写入，缺一不可。
-2. **`budgetAccounting` 配置键**（`growth` 默认 / `cumulative` 回滚开关）：`growth` = 每次 `(input − cache_read) + output`（缓存命中的前缀不重复计费）；`cumulative` = `input + output`（旧口径，逐字节保持）。
-3. **字段缺失 fail-open**：provider 不报 cache 计数（字段 `absent`）⇒ 按 `input + output` 全额计，**绝不当 0 计**；上报 `0` 是真实未命中，同样全额计但记 `0` 的 cache。判据是「字段在不在」，不是「值是不是 0」。**禁止自算 tokenizer**。
-4. **与单次闸分工**：预算闸管**累计**，`CONTEXT_OVERFLOW` 单次闸管**峰值**，互不替代、阈值不改。缓存全命中的 900k 上下文可能只记账 2k，此时只有单次闸能拦下。
-5. **可复算恒等式**：`Σ(cumulative 口径 − growth 口径) = Σ cache_read`（按 run 逐次调用对齐）；durable 面为 `context_events` 的 `llm.usage`（带 `inputTokens` / `cacheReadInputTokens` / `outputTokens` / `budgetConsumed`）与 `chat_runs.budget_consumed`（可空；NULL 表示未记录，**不是 0**）。
+`totalTokens` 是 provider 报告的真实消费；`budgetConsumed` 是口径内记账。预算判定只用后者，两者同批写入。
 
-验证映射：Agent `tests/unit/test_run_budget_accounting.py`、`tests/unit/test_langgraph_runner_budget.py`、`tests/unit/test_run_budget_resolution.py`、`tests/unit/test_chat_budget_error_sse.py`；CP `ConfigServiceTest`（预算键/越权/默认）、`ChatIntegrationTest#budgetExhaustedConvergesToFailedWithDurableDimension`；host E2E `packages/ui/e2e/real/run-budget-exhaustion.spec.ts`（`--batch=run-budget`）。
+### 记账模式
+
+- `budgetAccounting` 配置键有两个值：`growth`（默认）与 `cumulative`（回滚开关）。
+- `growth`：每次记 `(input − cache_read) + output`；缓存命中的前缀不重复计费。
+- `cumulative`：每次记 `input + output`，与旧口径逐字节一致。
+
+### 字段缺失
+
+- provider 不报 cache 计数（字段 `absent`）时，按 `input + output` 全额计，绝不当 0 计。
+- provider 上报 `0` 表示真实未命中：同样全额计，但 cache 记 `0`。
+- 判据是字段在不在，不是值是不是 `0`；禁止自算 tokenizer。
+
+### 与单次闸分工
+
+- 预算闸管累计消耗；`CONTEXT_OVERFLOW` 单次闸管峰值。
+- 两者互不替代，阈值也不改。
+- 缓存全命中的 900k 上下文可能只记账 2k；此时只有单次闸能拦下。
+
+### 可复算恒等式
+
+- `Σ(cumulative 口径 − growth 口径) = Σ cache_read`，按 run 逐次调用对齐。
+- durable 面是 `context_events` 的 `llm.usage`，字段包括 `inputTokens`、`cacheReadInputTokens`、`outputTokens`、`budgetConsumed`。
+- 另一个字段是 `chat_runs.budget_consumed`；可空，NULL 表示未记录，不是 `0`。
+
+验证映射：
+
+- Agent：`tests/unit/test_run_budget_accounting.py`、`tests/unit/test_langgraph_runner_budget.py`、`tests/unit/test_run_budget_resolution.py`、`tests/unit/test_chat_budget_error_sse.py`。
+- CP：`ConfigServiceTest`（预算键 / 越权 / 默认）、`ChatIntegrationTest#budgetExhaustedConvergesToFailedWithDurableDimension`。
+- host E2E：`packages/ui/e2e/real/run-budget-exhaustion.spec.ts`（`--batch=run-budget`）。
 
 ## 上下文压缩开关与保真断言
 
-上下文压缩 = 把**陈旧工具结果正文**换成占位符（既有 prune 语义，I5 tombstones 不变）；本节只新增「何时压」的开关与「压完必须还在」的断言，MUST NOT 改变占位符之外的裁切规则。
+上下文压缩把陈旧工具结果正文换成占位符，沿用既有 prune 语义，I5 tombstones 不变。
 
-1. **`contextCompaction` 配置键**（`context-policy` 域，默认 `overflow`）：`overflow` = 每次 Run 都压（既有 prune 行为，逐字节一致）；`budget` = 仅当组装后历史达到 `0.8 × maxInputTokens` 才压（阈值随模型窗口解析，未解析时按代码默认窗口 128k）；`off` = 回滚开关，生产截断点与 runner 侧装配保险丝都不压。非法值记日志后回落 `overflow`，不静默改成别的模式。
-2. **触发点与顺序**：生产截断点（`api/chat.py`）在 `truncate_for_run` 之前求值——先压工具正文、再量 inbound cap，顺序仍是 prune → inbound cap（.1）。触发估算复用同一套本地估值器（不引入第二套 tokenizer），且只决定**是否**压，不改 inbound cap、不改 `CONTEXT_OVERFLOW` 单次闸阈值。
-3. **保真三元组**：压缩前后逐项比较**工具调用清单**（`tool_call_id` / `tool_calls[].id`）、**审批 id**（`approvalRequestId`）、**文件路径**；三者是事实位，MUST NOT 被摘要或占位符吞掉。被替换的正文若含事实，占位符后追加一行 `[preserved facts] approvalRequestId=… path=…`，使 markdown 级读取仍能看见事实；不含事实的正文保持裸占位符（形状不变）。
-4. **失败不静默降级**：压完三元组不等 ⇒ 丢弃压缩结果、按**未压缩**历史继续，并记 `context_compaction_reverted reason=fidelity_mismatch`；压缩路径抛错 ⇒ 同样回退并记 `pruner_error`（含 stacktrace）。两种情形都在既有 `context.prune` 事件的 `compaction` 子对象里写 `reverted/reason/error/applied/mode/estimatedInputTokens/thresholdTokens`——不新增事件类型（CP 事件分类不在本节写范围），空 tombstones 的 `context.prune` 对投影是 no-op，故回退事件不会污染重建。
-5. **读数口径**：`budget` 模式未达阈值时节省 MUST 为 0（不得有 tombstone、不得改 messages）；达阈值时节省 = 压缩前后历史字符差（可算，不靠估计）。验收读数由 `test_context_compaction.py` 记录。
-6. **不变式**：本节 MUST NOT 放宽 `CONTEXT_OVERFLOW` 终态、MUST NOT 用摘要替代事实位、MUST NOT 在压缩失败时宣称已压缩。
+本节只定义“何时压”的开关与“压完必须还在”的断言，不改变占位符之外的裁切规则。
 
-验证映射：Agent `tests/unit/test_context_compaction.py`（三模式 + 保真红/绿 + 抛错回退 + 节省可算）、`tests/unit/test_context_policy.py`（`contextCompaction` 解析与回落）、`tests/unit/test_tool_result_masking.py`（裸占位符形状不变）。
+### 配置键
+
+- `contextCompaction` 位于 `context-policy` 域，默认 `overflow`。
+- `overflow`：每次 Run 都压，保持既有 prune 行为，逐字节一致。
+- `budget`：仅当组装后历史达到 `0.8 × maxInputTokens` 才压。阈值随模型窗口解析；未解析时用代码默认窗口 128k。
+- `off`：回滚开关；生产截断点与 runner 侧装配保险丝都不压。
+- 非法值记日志后回落 `overflow`，不静默改成其他模式。
+
+### 触发点与顺序
+
+- 生产截断点位于 `api/chat.py`，在 `truncate_for_run` 之前求值。
+- 顺序是先压工具正文，再量 inbound cap；整体仍是 prune → inbound cap。
+- 触发估算复用同一套本地估值器，不引入第二套 tokenizer。
+- 估算只决定是否压；不改 inbound cap，也不改 `CONTEXT_OVERFLOW` 单次闸阈值。
+
+### 保真三元组
+
+- 压缩前后逐项比较工具调用清单（`tool_call_id` / `tool_calls[].id`）、审批 id（`approvalRequestId`）与文件路径。
+- 三者是事实位，不得被摘要或占位符吞掉。
+- 被替换的正文若含事实，占位符后追加一行 `[preserved facts] approvalRequestId=… path=…`，让 Markdown 级读取仍能看到事实。
+- 不含事实的正文保持裸占位符，形状不变。
+
+### 失败与读数
+
+- 压完三元组不一致：丢弃压缩结果，按未压缩历史继续，并记 `context_compaction_reverted reason=fidelity_mismatch`。
+- 压缩路径抛错：同样回退，并记 `pruner_error`，含 stacktrace。
+- 两种情形都写既有 `context.prune` 事件的 `compaction` 子对象：`reverted`、`reason`、`error`、`applied`、`mode`、`estimatedInputTokens`、`thresholdTokens`。
+- 不新增事件类型。空 tombstones 的 `context.prune` 对投影是 no-op，因此回退事件不会污染重建。
+- `budget` 模式未达阈值时，节省必须为 0：不得有 tombstone，也不得改 messages。
+- 达阈值时，节省 = 压缩前后历史字符差，可计算，不靠估计。
+- 验收读数由 `test_context_compaction.py` 记录。
+
+### 不变式
+
+- 不得放宽 `CONTEXT_OVERFLOW` 终态。
+- 不得用摘要替代事实位。
+- 压缩失败时不得宣称已压缩。
+
+验证映射：Agent `tests/unit/test_context_compaction.py`（三模式、保真红绿、抛错回退、节省可算）、`tests/unit/test_context_policy.py`（`contextCompaction` 解析与回落）、`tests/unit/test_tool_result_masking.py`（裸占位符形状不变）。
 
 ## provider 失败分类与 CONTEXT_OVERFLOW / LLM_OUTPUT_TRUNCATED 的可达性
 
@@ -131,30 +231,117 @@ provider 失败到错误码的映射只有一处：`packages/agent/src/xihe_agen
 
 ## Agent Run 语义重复与无进展检测
 
-无进展检测在 Agent Runner 内实现，与累计预算相互独立、可同时生效。
+无进展检测在 Agent Runner 内实现，与累计预算相互独立，可同时生效。
 
-预算约束「消耗总量」，本节约束「动作重复性与进展」。两类触发各自上报、各自终态归因（`RUN_BUDGET_EXHAUSTED` / `RUN_NO_PROGRESS`）。
+预算约束消耗总量；本节约束动作重复性与进展。两类触发各自上报、各自终态归因：`RUN_BUDGET_EXHAUSTED` 与 `RUN_NO_PROGRESS`。
 
-判定窗口是 Agent 进程内的 per-Run 观察窗口：最近 `loopWindowSize` 次工具调用，默认 20。窗口有界淘汰最旧记录，不是权威状态；重启只损失检测状态（`DiagnosticsLog`）。
+### 判定窗口
 
-三类连续信号：同签名的重复调用；同类连续失败（同 error name/code/HTTP status）；幂等或只读工具的同签名同结果。
+- 判定窗口是 Agent 进程内的 per-Run 观察窗口：最近 `loopWindowSize` 次工具调用，默认 20。
+- 窗口有界，淘汰最旧记录，不是权威状态。
+- 重启只损失检测状态（`DiagnosticsLog`）。
 
-签名 = `sha256(tool_name + canonical_json(args))`。规范化包含 deep key sort、键大小写归一、字符串 trim、空参归一与易变字段剔除；签名不含 `toolCallId`。
-2. **配置键**：值键 `loopRepeatWarn/Refuse/Escalate`（2/3/5）、`loopErrorRunWarn/Escalate`（3/5）、`loopStaleResultWarn/Escalate`（2/5）、`loopWindowSize`（20）在 user/workspace 层可写；`loopRepeatEscalateCeiling` / `loopErrorRunEscalateCeiling` / `loopStaleResultEscalateCeiling` / `loopWindowSizeCeiling`（10/10/10/50，`0` = 不钳制）仅 instance 层可写，钳制式同预算节并记 `loop_guard_clamp`。`loopExemptTools`（JSON 文本数组、禁通配符、≤64 项、items 1–128）只**追加**内置豁免清单（轮询/探活类），内置项恒并集不可移除；非法/缺失回落内置并记日志。默认值经真实观测校准（ `evidence/m0-observed-repeats.md`，全部维持）。
-3. **两级动作**：tier-1——达 warn 阈值（默认 2）随工具结果追加提示、调用照常执行；达 refuse 阈值（默认 3）**拒绝该次调用**并返回提示，**Run 继续**（拒绝不产生执行副作用，durable 事件对以失败状态闭合）。tier-2——达升级阈值（默认均 5）Agent MUST 停止执行并发结构化 `error` 事件 `code=RUN_NO_PROGRESS` + `signal`（`repeat | error | stale`），经 `{stop, interrupt}` 同一管道收敛，不新增动作/终态。
-4. **边界与终态**：审批等待点重置连续计数（经授权/审批的静默重试不计入重复）；排除表只豁免检测、不豁免累计预算；触发事实仅 `errorCode` 跨 wire，窗口内部结构与签名原文不出进程。CP 收敛 Run 为 `failed`（已有助手内容时 `partial`）；UI 呈现本地化原因——有助手内容经消息错误框，零内容停止经恢复横幅（`failed` 态：原因 + 接续提示），接管复用普通发送/Follow-up Queue，不恢复旧 Run 图状态。
-5. **已知边界（登记说明）**：工具参数 schema 校验失败发生在适配器观测点之前，模型若反复发送非法参数（如缺必填字段）将由 turns 预算兜底而非本节检测；属检测盲区，候选台账见收尾报告。
-6. **不变式**：本节检测 MUST NOT 替代或绕过授权/审批/沙盒/预算门禁；MUST NOT 新增 wire 状态；tier-1 拒绝 MUST NOT 终止 Run；上限 MUST NOT 被非 instance 层扩大。
+### 三类信号
 
-验证映射：Agent `tests/unit/test_loop_progress_detection.py`、`tests/unit/test_loop_guard_resolution.py`；CP `ConfigServiceTest`（循环键/越权/默认/零值与通配符拒绝）、`ChatIntegrationTest#noProgressConvergesToFailedAndAllowsResume`；host E2E `packages/ui/e2e/real/loop-guard.spec.ts`（`--batch=loop-guard`，含 390×844 复验与执行计数断言）。
+- 同签名的重复调用。
+- 同类连续失败：同 error name、code 或 HTTP status。
+- 幂等或只读工具的同签名同结果。
+
+### 签名
+
+- 签名 = `sha256(tool_name + canonical_json(args))`。
+- 规范化包含 deep key sort、键大小写归一、字符串 trim、空参归一与易变字段剔除。
+- 签名不含 `toolCallId`。
+
+### 配置键
+
+值键在 user / workspace 层可写：
+
+- `loopRepeatWarn/Refuse/Escalate`：2 / 3 / 5。
+- `loopErrorRunWarn/Escalate`：3 / 5。
+- `loopStaleResultWarn/Escalate`：2 / 5。
+- `loopWindowSize`：20。
+
+上限键仅在 instance 层可写，默认 10 / 10 / 10 / 50，`0` 表示不钳制：
+
+- `loopRepeatEscalateCeiling`
+- `loopErrorRunEscalateCeiling`
+- `loopStaleResultEscalateCeiling`
+- `loopWindowSizeCeiling`
+
+钳制式同预算节；发生钳制时记 `loop_guard_clamp`。
+
+`loopExemptTools` 的规则：
+
+- JSON 文本数组，禁止通配符，最多 64 项，每项 1–128 字符。
+- 只追加到内置豁免清单（轮询、探活类）；内置项恒为并集，不可移除。
+- 非法或缺失时回落内置清单，并记日志。
+
+默认值经真实观测校准；当前全部维持。
+
+### 两级动作
+
+tier-1 处理警告与拒绝：
+
+- 达 warn 阈值（默认 2）时，随工具结果追加提示，调用照常执行。
+- 达 refuse 阈值（默认 3）时，拒绝该次调用并返回提示，Run 继续。
+- 拒绝不产生执行副作用；durable 事件对以失败状态闭合。
+
+tier-2 处理升级：
+
+- 达升级阈值（默认均 5）时，Agent 必须停止执行。
+- 发出结构化 `error` 事件：`code=RUN_NO_PROGRESS`，并带 `signal`（`repeat` / `error` / `stale`）。
+- 事件经 `{stop, interrupt}` 同一管道收敛，不新增动作或终态。
+
+### 边界与终态
+
+- 审批等待点重置连续计数；经授权或审批的静默重试不计入重复。
+- 排除表只豁免检测，不豁免累计预算。
+- 触发事实只有 `errorCode` 跨 wire；窗口内部结构与签名原文不出进程。
+- CP 把 Run 收敛为 `failed`；已有助手内容时记为 `partial`。
+- UI 呈现本地化原因：有助手内容时经消息错误框；零内容停止时经恢复横幅，`failed` 态显示原因与接续提示。
+- 接管复用普通发送或 Follow-up Queue，不恢复旧 Run 图状态。
+
+### 已知边界与不变式
+
+- 工具参数 schema 校验失败发生在适配器观测点之前。
+- 模型若反复发送非法参数（如缺必填字段），由 turns 预算兜底，而非本节检测。
+- 这是检测盲区，当前没有替代机制。
+- 检测不得替代或绕过授权、审批、沙盒或预算门禁。
+- 不得新增 wire 状态。
+- tier-1 拒绝不得终止 Run。
+- 上限不得被非 instance 层扩大。
+
+验证映射：Agent `tests/unit/test_loop_progress_detection.py`、`tests/unit/test_loop_guard_resolution.py`；CP `ConfigServiceTest`（循环键 / 越权 / 默认 / 零值与通配符拒绝）、`ChatIntegrationTest#noProgressConvergesToFailedAndAllowsResume`；host E2E `packages/ui/e2e/real/loop-guard.spec.ts`（`--batch=loop-guard`，含 390×844 复验与执行计数断言）。
 
 ## 运行中 Guidance 消费
 
-- **消费点**：模型调用前置。一次 LLM 调用开始即「上一批已派发工具全部完成、本轮规划尚未发生」，是该 Run 的安全消费边界；不 interrupt、不改图拓扑、不写 graph state。
-- **注入**：每条 CP `pending` Guidance 作为一条**带来源信封的 HumanMessage**（`[guidance] (source=user, seq=<n>)`）按 `sequence` 升序追加进该次调用的 messages 副本；**瞬态**（不入 graph `messages`、checkpoint、EventStore），故不会经 checkpoint 进入续跑上下文；不得提升为 system/developer 策略，不得作为授权材料。
-- **确认与去重**：注入后调用 CP consume（幂等键 `guidance-<id>`）；stream 内 `injected_ids` + CP 幂等 + `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED` 停止信号构成三级去重。consume 瞬时失败不记入 → 下一边界重读，绝不重放已完成工具副作用。
-- **失败与禁用**：CP 读取失败 fail-open（零注入、Run 继续，Guidance 无授权语义）；无 runId/consumer 时整体禁用、零行为变化。不新增 AgentEvent 类型；CP durable Guidance 记录归 CP owner（`spec/session/chat-run-operation.md`），本 SPEC 只写 Agent 绑定/消费。
-- 协议冻结件：`plans/archive/-xh-guidance-agent-consume/spec/agent-guidance-consume-protocol.md`（归档 PLAN 工作包，workspace 根）与本仓库实现对应的 DEV 说明见 DEV-013。
+### 消费点
+
+- 模型调用前置。
+- 一次 LLM 调用开始即“上一批已派发工具全部完成、本轮规划尚未发生”，是该 Run 的安全消费边界。
+- 不 interrupt、不改图拓扑、不写 graph state。
+
+### 注入
+
+- 每条 CP `pending` Guidance 作为一条带来源信封的 HumanMessage：`[guidance] (source=user, seq=<n>)`。
+- 按 `sequence` 升序追加进该次调用的 messages 副本。
+- 注入是瞬态的：不入 graph `messages`、checkpoint 或 EventStore，因此不会经 checkpoint 进入续跑上下文。
+- 不得提升为 system 或 developer 策略，也不得作为授权材料。
+
+### 确认与去重
+
+- 注入后调用 CP consume，幂等键为 `guidance-<id>`。
+- 去重有三层：stream 内 `injected_ids`、CP 幂等、`409 GUIDANCE_ALREADY_TERMINAL_EXPIRED` 停止信号。
+- consume 瞬时失败不记入，下一边界重读。
+- 绝不重放已完成的工具副作用。
+
+### 失败与禁用
+
+- CP 读取失败时 fail-open：零注入，Run 继续；Guidance 没有授权语义。
+- 无 runId 或 consumer 时整体禁用，零行为变化。
+- 不新增 AgentEvent 类型。
+- CP durable Guidance 记录归 CP owner，见 `spec/session/chat-run-operation.md`；本文件只写 Agent 绑定与消费。
 
 ## 执行边界
 

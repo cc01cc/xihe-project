@@ -31,12 +31,21 @@ Go 与 MoonBit 的 control-plane 目录是消费同一契约的部分研究轨
 
 ## 实验性 Native Image（仅 Windows x64）
 
-当前原生镜像兼容性工作只针对 Windows x64，工具链选择 GraalVM Community Edition 25.4.4.1.1（JDK 25.0.4.1.1）。`native-compat` host lane 已在隔离栈上验收通过（`journey-a` + `-native-config-schema`，2 passed / 1 skipped / 0 failed），但该 executable 仍为实验产物，不作为受支持的发布产物。日常 `dev:cp` / `spring-boot:run` 仍使用普通 JVM。
+当前原生镜像兼容性工作只针对 Windows x64，工具链选择 GraalVM Community Edition 25.4.4.1.1（JDK 25.0.4.1.1）。`native-compat` host lane 已在隔离栈上验收通过（`journey-a` 与 `-native-config-schema`），但该 executable 仍是实验产物，不作为受支持的发布产物。日常 `dev:cp` / `spring-boot:run` 仍使用普通 JVM。
 
-在 PowerShell 当前进程中设置 portable GraalVM 的 `JAVA_HOME` 并将其 `bin` 加入 `PATH`。AOT 会启动 CP 应用上下文，因此使用每轮独立的临时 PostgreSQL 与 Runtime channel；不要连接日常开发数据库。
+在 PowerShell 当前进程中设置 portable GraalVM 的 `JAVA_HOME`，并把其 `bin` 加入 `PATH`。AOT 会启动 CP 应用上下文，因此使用每轮独立的临时 PostgreSQL 与 Runtime channel；不要连接日常开发数据库。
 
-Maven `native-aot` profile 会激活对应的 Spring `native-aot` profile。`application-native-aot.properties` 禁用 AOT 的 `.env` 文件加载，只允许每轮独立的 `XIHE_CP_DATASOURCE_URL` 或本轮 PG port。profile-only `NativeAotDataSourceConfiguration` 根据显式 URL 创建 primary Hikari DataSource；URL 缺失时只使用本轮端口上的隔离 bootstrap DB `xihe`，URL 和端口都缺失即失败，避免嵌入式 H2 或日常端口 fallback。它还启用 `spring.aot.jpa.repositories.use-entitymanager=true` 让 Spring Data JPA 使用真实 `EntityManagerFactory`。数据库密码只经当前进程环境传递；native host runner 会激活同一 Spring profile，普通 JVM/H2 tests 不受影响。
-Boot `process-aot` 绑定在 `prepare-package` 阶段；Native Build Tools 的 `native:compile` 会 fork package lifecycle。为保留 AOT profile 配置，在 `packages/control-plane` 同一 Maven session 先跑该阶段再执行 no-fork goal：
+Maven `native-aot` profile 会激活对应的 Spring `native-aot` profile：
+
+- `application-native-aot.properties` 禁用 AOT 的 `.env` 文件加载，只允许每轮独立的 `XIHE_CP_DATASOURCE_URL` 或本轮 PG port。
+- profile-only `NativeAotDataSourceConfiguration` 根据显式 URL 创建 primary Hikari DataSource。
+- URL 缺失时只使用本轮端口上的隔离 bootstrap DB `xihe`；URL 和端口都缺失即失败。
+- 这样避免嵌入式 H2 或日常端口 fallback。
+- 它还启用 `spring.aot.jpa.repositories.use-entitymanager=true`，让 Spring Data JPA 使用真实 `EntityManagerFactory`。
+- 数据库密码只经当前进程环境传递。
+- native host runner 会激活同一 Spring profile；普通 JVM / H2 tests 不受影响。
+
+Boot `process-aot` 绑定在 `prepare-package` 阶段；Native Build Tools 的 `native:compile` 会 fork package lifecycle。为保留 AOT profile 配置，在 `packages/control-plane` 同一 Maven session 先跑该阶段，再执行 no-fork goal：
 
 ```powershell
 $env:JAVA_HOME = '<portable GraalVM root>'

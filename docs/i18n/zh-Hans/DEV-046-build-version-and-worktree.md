@@ -76,14 +76,17 @@ Go/MoonBit 研究实现使用各自 manifest，不进入主线 release version�
 ### Bump 清单
 
 1. 选模块与 semver：0.x 下 breaking 或 feature 走 minor，修复与内部改动走 patch。
-2. 只改该模块 manifest 的 version。
-   不要手改 `uv.lock`、`Cargo.lock` 或 `pnpm-lock.yaml` 里的模块条目。
-3. 需要时让工具刷新锁：`uv lock`、`cargo check`（或
-   `cargo update -p xihe-runtime`）、`pnpm install --lockfile-only`。
+
+2. 只改该模块 manifest 的 version。不要手改 `uv.lock`、`Cargo.lock` 或 `pnpm-lock.yaml` 里的模块条目。
+
+3. 需要时让工具刷新锁：`uv lock`、`cargo check`（或 `cargo update -p xihe-runtime`）、`pnpm install --lockfile-only`。
+
 4. 在根 `CHANGELOG.md` 的 `[Unreleased]` 增条目；发布时移到版本标题下。
+
 5. 跑 `node packages/xhkit/src/gates/check-versions.mts`。
-6. 重启该模块，核对 Agent health、Runtime `/ready`、`GET /api/v1/version` 与
-   Settings → Monitoring 一致。
+
+6. 重启该模块，核对 Agent health、Runtime `/ready`、`GET /api/v1/version` 与 Settings → Monitoring 一致。
+
 7. 同批更新受影响的文档引用；不要把会漂的版本号抄进 README。
 
 ### 部署身份

@@ -12,9 +12,16 @@ doc_type: standard
 
 # DEV-031: 沙盒后端契约
 
-> 面向 Runtime 开发者与换后端评估者：定义 `SandboxBackend` 的必备接口（动词 + 能力查询）、能力声明与跨后端语义约束（§1–5）、长驻 stdio MCP 的三档映射（§6），以及 Docker 后端的现状对照（§7）。能力快照还必须区分稳定 backend identity、成熟度、Runtime/执行平台和 provider 版本。设计原则见 `sandbox-backend-abstraction` skill。
->
-> Workspace/Sandbox proposed SPEC 只引用本契约的 capability/fail-closed 语义，不把当前 Docker 实现当作 Windows MXC/host evidence。
+面向 Runtime 开发者与换后端评估者。本契约定义：
+
+- `SandboxBackend` 的必备接口：动词与能力查询。
+- 能力声明与跨后端语义约束（§1–5）。
+- 长驻 stdio MCP 的三档映射（§6）。
+- Docker 后端的现状对照（§7）。
+
+能力快照还必须区分稳定 backend identity、成熟度、Runtime / 执行平台和 provider 版本。设计原则见 `sandbox-backend-abstraction` skill。
+
+Workspace / Sandbox proposed SPEC 只引用本契约的 capability / fail-closed 语义，不把当前 Docker 实现当作 Windows MXC 或 host evidence。
 
 ## Runtime ExecutionRoot 与 backend policy
 
@@ -28,26 +35,49 @@ Runtime 的统一执行抽象使用 `ExecutionRoot`/`ExecutionRoots`/`ExecutionS
 
 ## 1. 定位与边界
 
-- 契约描述「上层如何请求执行环境」；**Docker / 端口发布 / 容器内 HTTP 一律不进入本层**。
-- 现状边界：`execute` 接缝（seam：可以替换实现而不改动调用方的接口边界）已收敛在 `WorkspaceExecutionRouter`（per-request exec，即「每次操作单独执行」）；`ensure/destroy` 接缝当前位于 `WorkspaceManager`/`WorkspaceRegistry` 双路径，收敛由工作区生命周期专项承接——**本契约描述目标态**。
-- 六条不变式（invariant，指任何后端实现都必须始终满足的约束）：
-  1. 必备接口在所有后端都有非空实现；
-  2. 缺能力时显式返回 `UNSUPPORTED`（不支持），不做静默降级（详见 §3）；用户显式选择的不受限宿主执行是独立模式，不是 fallback；
-  3. 接缝上不出现 Docker 概念；
-  4. 公共能力结果必须给出最终 `available/reason`；backend 内部可以保留声明/实测分层，但不得形成第二个对外状态源（详见 §3）；`profile` 是 backend-scoped，Docker profile 不自动适用于 Windows backend；
-  5. 连接可断开，客户端必须能重连（详见 §5）；
-  6. 销毁执行实体不得删除工作区数据（详见 §5）。
+- 契约描述上层如何请求执行环境。
+- Docker、端口发布与容器内 HTTP 不进入本层。
+- `execute` 接缝已收敛在 `WorkspaceExecutionRouter`，按 per-request exec 执行。
+- `ensure` / `destroy` 接缝当前位于 `WorkspaceManager` / `WorkspaceRegistry` 双路径，收敛由工作区生命周期专项承接。
+- 本契约描述目标态。
+
+六条不变式：
+
+- 必备接口在所有后端都有非空实现。
+- 缺能力时显式返回 `UNSUPPORTED`，不做静默降级，详见 §3。用户显式选择的不受限宿主执行是独立模式，不是 fallback。
+- 接缝上不出现 Docker 概念。
+- 公共能力结果必须给出最终 `available` / `reason`；backend 内部可以保留声明与实测分层，但不得形成第二个对外状态源，详见 §3。`profile` 是 backend-scoped；Docker profile 不自动适用于 Windows backend。
+- 连接可断开，客户端必须能重连，详见 §5。
+- 销毁执行实体不得删除工作区数据，详见 §5。
 
 ## 2. 必备接口
 
-| 接口 | 语义 | 边界 |
-|---|---|---|
-| `ensure(spec) -> handle` | 确保执行环境存在并返回句柄（provision：创建或激活执行环境；幂等：重复调用结果一致） | 可重建；**重建/销毁不得删除 WorkspaceStorage**；spec 不满足时按拒绝处理（fail-closed），不得以本地默认替换 |
-| `destroy(handle)` | 销毁执行实体（容器/VM/进程树） | 可重复调用；失败可区分（`cleanup_failed`），不得以退出 0 掩盖残留 |
-| `execute(op) -> result` | 操作粒度执行：argv/cwd/env 显式；流式输出；可取消；带超时与 exit code | 有界、可取消；不提供隐式 shell 状态 |
-| `capabilities() -> map` | 能力查询：返回各能力的声明与实测结果（定义见 §3） | 必备；所有后端都要实现；调用未声明能力返回 `UNSUPPORTED` |
+### `ensure(spec) -> handle`
 
-判定标准：**某接口若某后端只能抛「不支持」，它就不能进必备集**，应降为该后端的能力声明。
+- 确保执行环境存在并返回句柄。
+- provision：创建或激活执行环境；幂等：重复调用结果一致。
+- 可重建；重建或销毁不得删除 WorkspaceStorage。
+- spec 不满足时 fail-closed，不得以本地默认替换。
+
+### `destroy(handle)`
+
+- 销毁执行实体：容器、VM 或进程树。
+- 可重复调用。
+- 失败可区分（`cleanup_failed`），不得以退出 0 掩盖残留。
+
+### `execute(op) -> result`
+
+- 操作粒度执行：argv、cwd、env 显式。
+- 支持流式输出、取消、超时与 exit code。
+- 执行有界、可取消；不提供隐式 shell 状态。
+
+### `capabilities() -> map`
+
+- 能力查询：返回各能力的声明与实测结果，定义见 §3。
+- 必备接口；所有后端都要实现。
+- 调用未声明能力返回 `UNSUPPORTED`。
+
+判定标准：某接口若某后端只能抛「不支持」，它就不能进必备集，应降为该后端的能力声明。
 
 ## 3. 能力声明与 `UNSUPPORTED`
 
@@ -74,13 +104,23 @@ capabilities() -> { available, reason, diagnostics? }
 }
 ```
 
-`backendKind` 是稳定身份，不写 `beta`/`preview`；`maturity` 表示成熟度。`backendRevision`、platform 和 `engineVersion` 只作为可选 diagnostics，不参与 v1 公共可用性判断。Windows Docker Linux 容器与 Linux Docker 都是 `backendKind: "docker"`，未来需要时再通过 diagnostics 区分拓扑。
+`backendKind` 是稳定身份，不写 `beta` / `preview`；`maturity` 表示成熟度。
 
-`profile` 只在 backend 需要时存在：Docker 使用 `strict/coding/isolated`；Windows MXC/宿主首版使用 Workspace `executionMode`，不要求 image/profile。公共 UI/CP 不把 `profile` 当成跨 backend 的安全语义。
+`backendRevision`、platform 与 `engineVersion` 只作可选 diagnostics，不参与 v1 公共可用性判断。
 
-- Runtime 内部可以记录 `declared`（声明支持）和 `probed`（启动或调用前的实测结果），但公共调用方只读取最终 `available`（当前是否可用）与 `reason`（不可用/降级原因）。
-- 探测失败或未实现 → 显式降级或拒绝；禁止静默降级（实证：Claude 默认 fail-open，即失败时放行而不拦截；Landlock `BestEffort` 静默过滤；Codex Windows 未启用沙盒时 `workspace-write` 静默降级 read-only）。
-- 调用未声明能力 → 返回 `UNSUPPORTED` 并附 `reason`；调用方**按能力分支，不按后端名分支**。
+Windows Docker Linux 容器与 Linux Docker 都是 `backendKind: "docker"`；未来需要时再通过 diagnostics 区分拓扑。
+
+`profile` 只在 backend 需要时存在：
+
+- Docker 使用 `strict/coding/isolated`。
+- Windows MXC 与宿主首版使用 Workspace `executionMode`，不要求 image 或 profile。
+- 公共 UI / CP 不把 `profile` 当成跨 backend 的安全语义。
+
+Runtime 内部可以记录 `declared`（声明支持）与 `probed`（启动或调用前的实测结果）。公共调用方只读取最终 `available` 与 `reason`。
+
+探测失败或未实现时，显式降级或拒绝，禁止静默降级。
+
+调用未声明能力时，返回 `UNSUPPORTED` 并附 `reason`；调用方按能力分支，不按后端名分支。
 
 ## 4. 可选能力
 
@@ -99,35 +139,73 @@ capabilities() -> { available, reason, diagnostics? }
 
 ## 5. 跨后端语义约束
 
-> 本节列出从 Docker 换到其他后端（microVM / 远程执行）时上层必须知道的七条语义约束；术语在首次出现处解释。
+> 本节列出从 Docker 换到 microVM 或远程执行时，上层必须知道的七条语义约束。
 
-1. **工作区数据与执行实体分离**：工作区数据（代码、文件）存放在 WorkspaceStorage 根目录（XH 管理目录或用户明确挂接且校验通过的 `host_directory`）；沙盒只是可替换的执行实体。容器、MXC 或宿主执行实体被删除或重建不影响工作区数据——`destroy` 只销毁执行实体，不得删除工作区目录。
-2. **连接会失效，必须支持重连**：快照、暂停恢复、实体重建都会使既有连接失效，且由后端机制决定，不是故障：E2B 快照会中断所有 WebSocket/PTY/命令流；Firecracker 恢复快照后重置 vsock（虚拟 socket）；gVisor 恢复后对端收到 `ECONNRESET`（连接被重置的错误码）。因此长连接（MCP 通道、事件流）必须实现断线重连与会话恢复；`session` 能力把 `reconnect` 作为定义的一部分，不假设连接持久。
-3. **快照按维度声明**：快照（snapshot）必须说明恢复范围，不能假设为全量：
-   - fs 快照（文件系统）：文件保留、进程丢失（相当于重启）；
-   - 内存快照：进程继续运行，但连接仍会失效（按第 2 条重连）；
-   - 模板快照（boot template）：只定义启动起点，不含运行时状态。
-   各后端支持维度不同（如 Runloop 仅磁盘、E2B 含内存），调用方按声明维度预期。
-4. **网络策略按表达力声明**：「能联网」不是布尔值，粒度因后端而异：
-   - 网络命名空间（network namespace，Linux 的网络隔离单元）：仅通/断；
-   - HTTP 代理：可做域名级白名单（XH 当前的 audit-proxy 属此档）；
-   - microVM：出网经隧道（宿主侧转发通道），粒度单独定义。
-   契约声明表达力档位，调用方按需选择。
-5. **工作区文件接入方式**：文件如何进入沙盒由后端决定；契约只承诺「沙盒内可见工作区数据，且数据不因沙盒生命周期而丢失」，三种形态的语义需按声明预期：
-   - 挂载（mount，如 bind mount、virtiofs）：宿主与沙盒共享同一份文件，修改立即可见（XH 现状）；
-   - 同步（sync）：向沙盒推送副本并把改动同步回工作区存储，存在延迟与冲突处理问题；
-    - 复制（copy）：进出各一次，最简单、最慢。
-沙盒内文件与工作区存储不一致时，一律以工作区存储为准。`windows-host/unrestricted` 是显式宿主执行模式，不得伪装成受限 sandbox；它仍使用同一 WorkspaceStorage 根目录，但不提供 workspace 外写范围保护。
-6. **实现字段不外泄**：Runtime 实现字段（`pid`、`wrapperPid`、`policyPath`、`mxcTier` 等）只在 runtime 内部与本地日志可见，**不得透传到 API**；CP/API view 必须显式过滤内部与敏感字段（走白名单，不靠「记得删」）。
-7. **运行时 env 由上层解析，执行面只接收显式键值**：Job 的有效 env 由 CP 按实例允许键、
-   工作区声明和 Job 覆盖解析后显式下发；执行后端不得读取宿主环境来补全。
-   - host 路径延续 `env_clear` + `INHERITED_ENV_KEYS` + allowlist；未授权键在 spawn 前失败。
-   - MXC 的 `process.env` 是替换语义；必须补齐 `SANDBOX_ENV_ALLOWLIST` 的启动键，不能倒入整个宿主环境。
-   - Docker 后端当前不可用；该路径不接受 Job `env`。
-   - `secretRefs` 不进入 Runtime；CP 只在 Job 启动前解析。
-   - v1 只有能把值保持在进程内存的 host 路径可解析 secretRefs。
-   - MXC 的 `policy.json` 是落盘 JSON，非空 `secretRefs` 在该路径 fail-closed，直到有安全的传递与清理路径。
-   - 任何 backend 都不得把 secret 明文写入 `sandboxSpec`、`policy.json`、日志、API 响应或审计。
+### 工作区数据与执行实体分离
+
+- 工作区数据（代码、文件）存放在 WorkspaceStorage 根目录：XH 管理目录，或用户明确挂接且校验通过的 `host_directory`。
+- 沙盒只是可替换的执行实体。
+- 容器、MXC 或宿主执行实体被删除或重建，不影响工作区数据。
+- `destroy` 只销毁执行实体，不得删除工作区目录。
+
+### 连接会失效，必须支持重连
+
+- 快照、暂停恢复、实体重建都会使既有连接失效；这是后端机制，不是故障。
+- E2B 快照会中断所有 WebSocket、PTY 与命令流。
+- Firecracker 恢复快照后重置 vsock。
+- gVisor 恢复后对端收到 `ECONNRESET`。
+- 长连接（MCP 通道、事件流）必须实现断线重连与会话恢复。
+- `session` 能力把 `reconnect` 作为定义的一部分，不假设连接持久。
+
+### 快照按维度声明
+
+快照必须说明恢复范围，不能假设为全量：
+
+- fs 快照：文件保留，进程丢失，相当于重启。
+- 内存快照：进程继续运行，但连接仍会失效，按上一条重连。
+- 模板快照：只定义启动起点，不含运行时状态。
+
+各后端支持维度不同（如 Runloop 仅磁盘、E2B 含内存）；调用方按声明维度预期。
+
+### 网络策略按表达力声明
+
+「能联网」不是布尔值，粒度因后端而异：
+
+- 网络命名空间：仅通或断。
+- HTTP 代理：可做域名级白名单，XH 的 audit-proxy 属此档。
+- microVM：出网经隧道，粒度单独定义。
+
+契约声明表达力档位，调用方按需选择。
+
+### 工作区文件接入方式
+
+文件如何进入沙盒由后端决定。契约只承诺：沙盒内可见工作区数据，且数据不因沙盒生命周期而丢失。
+
+- 挂载（mount）：宿主与沙盒共享同一份文件，修改立即可见；XH 当前使用这种方式。
+- 同步（sync）：向沙盒推送副本，并把改动同步回工作区存储；存在延迟与冲突处理问题。
+- 复制（copy）：进出各一次，最简单、最慢。
+
+沙盒内文件与工作区存储不一致时，一律以工作区存储为准。
+
+`windows-host/unrestricted` 是显式宿主执行模式，不得伪装成受限 sandbox。它仍使用同一 WorkspaceStorage 根目录，但不提供 workspace 外写范围保护。
+
+### 实现字段不外泄
+
+- Runtime 实现字段（`pid`、`wrapperPid`、`policyPath`、`mxcTier` 等）只在 runtime 内部与本地日志可见。
+- 不得透传到 API。
+- CP / API view 必须显式过滤内部与敏感字段，走白名单，不靠「记得删」。
+
+### 运行时 env 由上层解析
+
+- Job 的有效 env 由 CP 按实例允许键、工作区声明和 Job 覆盖解析后显式下发。
+- 执行后端不得读取宿主环境来补全。
+- host 路径延续 `env_clear` + `INHERITED_ENV_KEYS` + allowlist；未授权键在 spawn 前失败。
+- MXC 的 `process.env` 是替换语义；必须补齐 `SANDBOX_ENV_ALLOWLIST` 的启动键，不能倒入整个宿主环境。
+- Docker 后端当前不可用；该路径不接受 Job `env`。
+- `secretRefs` 不进入 Runtime；CP 只在 Job 启动前解析。
+- v1 只有能把值保持在进程内存的 host 路径可解析 secretRefs。
+- MXC 的 `policy.json` 是落盘 JSON，非空 `secretRefs` 在该路径 fail-closed，直到有安全的传递与清理路径。
+- 任何 backend 都不得把 secret 明文写入 `sandboxSpec`、`policy.json`、日志、API 响应或审计。
 
 ## 6. 长驻 stdio MCP 三档映射
 

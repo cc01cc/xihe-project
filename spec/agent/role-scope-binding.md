@@ -70,47 +70,72 @@ flowchart LR
 
 ## Agent 主体角色/技能绑定配置面
 
-> 本节只定义"**谁来给 agent 主体绑定角色/技能**"的配置面；agent 的授权判定仍归
-> `spec/security/authorization.md`（角色 → grants → 原子），本节不新增权限模型。
+> 本节只定义谁给 agent 主体绑定角色或技能。
+> Agent 的授权判定仍归 `spec/security/authorization.md`，本节不新增权限模型。
 > 当前实现以 CP 代码与 `spec/protocol/http/openapi.yaml` 为准。
 
-1. **端点归属**：绑定面挂在主体子资源下，与既有记忆面同一路径风格：
-   `GET/POST /api/v1/agent-principals/{principalId}/presets`、`DELETE …/presets/{bindingId}`；
-   `GET/POST /api/v1/agent-principals/{principalId}/skills`、`DELETE …/skills/{bindingId}`。
-   **既有 user-only 的 `/api/v1/bindings` 保持不变**（不放开 `subjectType`），避免把 agent 语义混进用户绑定面。
-2. **谁能绑 + 绑定 scope 由服务端定**：`MANAGE_AGENT_PRINCIPALS`（instance 层原子）**或**
-   `MANAGE_WORKSPACE_AGENTS`（在 `?workspaceId=` 授权上下文中求值）。工作区层的求值沿用记忆面的同一模式：
-   `workspaceId` 只作**授权上下文**，不是绑定的存储键。
-   **角色绑定 POST body 只收 `{roleId}`**：`scope_type/scope_id` 由服务端从授权上下文推导
-   （有 `workspaceId` ⇒ workspace 作用域；无 ⇒ instance 作用域且需 `MANAGE_AGENT_PRINCIPALS`），**调用方不得自报 scope**。
-   角色定义是 instance 级、本身不带 scope，故不存在"从角色行复制 scope"。
-   **actor ≠ subject**：agent 不得给自己绑定（由 `MANAGE_*` 原子与"仅真人 principal 可作 actor"共同保证，禁止新增旁路）。
-2a. **候选读面**：能管理 agent 绑定的人 MUST 能读候选角色，但**候选仅含可绑定角色**——
-   含任一禁授原子的角色**不出现在候选中**（UI 零策略复制），复用既有 `GET /api/v1/presets`
-   （不新增候选端点、不加 `bindable`/`reason` 字段）；持 `MANAGE_ROLES` 的管理员视图保持返回全量。
-   **绑定 409 仍是兜底**：绕过 UI 直接调 API 绑定时，`AGENT_PRINCIPAL_FORBIDDEN_ATOMS` 照常拒绝。
-   无授权上下文时 workspace 层调用者 403。
-3. **禁授原子（不可变）**：角色若含 `PermissionAtomCatalog.agentPrincipalForbiddenAtoms` 中任一原子
-   ⇒ **409 `AGENT_PRINCIPAL_FORBIDDEN_ATOMS`**；`detail` **只列原子名，不列资源**（不泄露实例资源面）。
-   该集合由词汇表派生（instance-only 全集 + 全部 capability 原子 + `MANAGE_WORKSPACE_AGENTS` /
-   `MANAGE_ROLES` / `MANAGE_WORKSPACE_MEMBERS`），**不得**在绑定入口被放宽；绑定入口拦截 + 物化后二次校验双保险。
-4. **绑定生命周期**：绑定的 `isSystem` **只表示 seed 绑定**（由 seeding/创建默认值写入的默认授予），
-   其 **不可删** ⇒ 409 `ROLE_BINDING_IMMUTABLE`；**用户通过 API 绑定系统角色**（角色行
-   `is_system=true`，如 `WS_EDITOR`/`AGENT_DELEGATOR`）⇒ 绑定行 `isSystem=false`、**可解绑（204）**。
-   不得把 `isSystem` 解释为"角色是系统角色"；`role_bindings.is_seed` 列区分两者。
-   同一 `(roleId, subject)` 重复绑定 ⇒ 409 `ROLE_BINDING_EXISTS`；不可见角色/技能/主体 ⇒ **404**（不泄露存在性）。
-5. **即时生效**：绑定/解绑 MUST 在**同一事务内**重物化该主体的 grants（复用 `RoleGrantMaterializer.materializeSubject` 路径），
-   使该 agent **新会话**的能力判定立即按新绑定生效；不得依赖缓存过期或后台任务。
-   **cap 是硬上限**：agent 的工作区 cap（`WorkspaceAgent.permissionsSnapshot`）是授权交集的一环；
-   会话级天花板由该会话 default TO 主体及每个祖先 hop 的当前 workspace binding cap 派生，
-   成员级 `sessionPermission` 只能再收窄。
-   绑定角色若含**超出该 cap**的原子，该原子实际不会被允许。因此绑定入口 MUST **fail-closed**：
-   含超限原子 ⇒ **409 `ROLE_BINDING_EXCEEDS_CAP`**，`detail` 只列超限原子名；**不得**先返回 201 再静默无效。
-   "即时生效"仅指 cap 内的原子；让 cap 随绑定扩展是产品语义变更，不在本面内做。
-6. **技能绑定**：复用 `skill_bindings`（`subject_type='agent_principal'`，嵌套端点写入
-   `scope_type='instance'`、`scope_id=null`，即"该 agent 全局可用"）；技能定义不可见 ⇒ 404，重复 ⇒ 409。
-7. **审计**：每次绑定/解绑落 durable audit：`agent_principal_role_bind|agent_principal_role_unbind`
-   `agent_principal_skill_bind|agent_principal_skill_unbind`，字段 `roleId|skillId / actorId / workspaceId / result`。
+### 端点归属
+
+- 角色绑定：`GET/POST /api/v1/agent-principals/{principalId}/presets`，`DELETE …/presets/{bindingId}`。
+- 技能绑定：`GET/POST /api/v1/agent-principals/{principalId}/skills`，`DELETE …/skills/{bindingId}`。
+- 路径风格与既有记忆面一致。
+- 既有 `/api/v1/bindings` 保持 user-only，不放开 `subjectType`，也不把 agent 语义混入用户绑定面。
+
+### 授权与绑定作用域
+
+- 写绑定需要 `MANAGE_AGENT_PRINCIPALS`（instance 层）或 `MANAGE_WORKSPACE_AGENTS`（在 `?workspaceId=` 授权上下文求值）。
+- `workspaceId` 只作授权上下文，不是绑定的存储键。
+- 角色绑定 POST body 只收 `{roleId}`；`scope_type/scope_id` 由服务端从授权上下文推导。
+- 有 `workspaceId` ⇒ workspace 作用域；无 ⇒ instance 作用域，且需要 `MANAGE_AGENT_PRINCIPALS`。
+- 调用方不得自报 scope。
+- 角色定义是 instance 级，本身不带 scope，因此不存在“从角色行复制 scope”。
+- actor 必须与 subject 分离：agent 不得给自己绑定。
+- 该约束由 `MANAGE_*` 原子与“仅真人 principal 可作 actor”共同保证，不得新增旁路。
+
+### 候选角色读面
+
+- 能管理 agent 绑定的人必须能读候选角色。
+- 候选只含可绑定角色：含任一禁授原子的角色不出现在候选中，UI 不复制策略。
+- 候选复用 `GET /api/v1/presets`，不新增端点，也不加 `bindable` / `reason` 字段。
+- 持有 `MANAGE_ROLES` 的管理员视图仍返回全量角色。
+- 绑定 409 仍是兜底：绕过 UI 直接调用 API 时，`AGENT_PRINCIPAL_FORBIDDEN_ATOMS` 照常拒绝。
+- 无授权上下文时，workspace 层调用者得到 403。
+
+### 禁授原子
+
+- 角色含 `PermissionAtomCatalog.agentPrincipalForbiddenAtoms` 中任一原子 ⇒ 409 `AGENT_PRINCIPAL_FORBIDDEN_ATOMS`。
+- `detail` 只列原子名，不列资源，避免泄露实例资源面。
+- 集合由词汇表派生：instance-only 全集、全部 capability 原子，以及 `MANAGE_WORKSPACE_AGENTS`、`MANAGE_ROLES`、`MANAGE_WORKSPACE_MEMBERS`。
+- 绑定入口不得放宽该集合；入口拦截与物化后二次校验形成双保险。
+
+### 绑定生命周期
+
+- 绑定行的 `isSystem` 只表示 seed 绑定，即由 seeding 或创建默认值写入的默认授予。
+- seed 绑定不可删除；删除返回 409 `ROLE_BINDING_IMMUTABLE`。
+- 用户通过 API 绑定系统角色（角色行 `is_system=true`，如 `WS_EDITOR` / `AGENT_DELEGATOR`）时，绑定行 `isSystem=false`，可解绑并返回 204。
+- `isSystem` 不表示“角色是系统角色”；`role_bindings.is_seed` 列用于区分两者。
+- 同一 `(roleId, subject)` 重复绑定 ⇒ 409 `ROLE_BINDING_EXISTS`。
+- 不可见角色、技能或主体 ⇒ 404，不泄露存在性。
+
+### 即时生效与 cap
+
+- 绑定或解绑必须在同一事务内重新物化该主体的 grants，复用 `RoleGrantMaterializer.materializeSubject`。
+- 重物化后，该 agent 新会话的能力判定立即按新绑定生效；不得依赖缓存过期或后台任务。
+- cap 是硬上限。agent 的工作区 cap（`WorkspaceAgent.permissionsSnapshot`）是授权交集的一环。
+- 会话级天花板由该会话 default TO 主体及每个祖先 hop 的当前 workspace binding cap 派生。
+- 成员级 `sessionPermission` 只能再收窄。
+- 绑定角色若含超出 cap 的原子，该原子实际不会被允许。
+- 因此绑定入口必须 fail-closed：含超限原子 ⇒ 409 `ROLE_BINDING_EXCEEDS_CAP`，`detail` 只列超限原子名。
+- 不得先返回 201 再静默无效。
+- “即时生效”只覆盖 cap 内的原子；让 cap 随绑定扩展属于产品语义变更，不在本面内实现。
+
+### 技能绑定与审计
+
+- 技能绑定复用 `skill_bindings`，`subject_type='agent_principal'`。
+- 嵌套端点写入 `scope_type='instance'`、`scope_id=null`，表示该 agent 全局可用。
+- 技能定义不可见 ⇒ 404；重复绑定 ⇒ 409。
+- 每次绑定或解绑都落 durable audit，事件名为 `agent_principal_role_bind`、`agent_principal_role_unbind`、`agent_principal_skill_bind`、`agent_principal_skill_unbind`。
+- 审计字段：`roleId` 或 `skillId`、`actorId`、`workspaceId`、`result`。
 
 ## 当前边界
 
