@@ -1,9 +1,9 @@
 # control-plane-go contract research slice
 
-This package (`A03-xihe/packages/control-plane-go`) is the task-1760 Go CP slice
+This package (`packages/control-plane-go`) is the Go CP slice
 for validating the OpenAPI 3.1 to Go server path. It is **retained as an
-implementation track for a post-MVP CP version** (user ruling 2026-12-09: keep
-the whole package; the Go and MoonBit versions are to be implemented after MVP).
+implementation track for a post-MVP CP version** (the whole package stays; the Go
+and MoonBit versions are to be implemented after MVP).
 It is not wired into the Java, Agent, Runtime, UI, installer, or workspace gates
 yet. The only PostgreSQL code is an explicitly isolated research probe that
 creates and drops its own disposable database.
@@ -118,7 +118,7 @@ replacement, research-only status, explicit 501 and unknown-route 404.
 
 ## RAG data-plane probe
 
-`internal/ragprobe` is the GO-CP-003 research probe. It never writes a stack
+`internal/ragprobe` is a research probe. It never writes a stack
 database or the production migration directory. With no DSN it returns one
 explicit `SKIP`; with a DSN it creates a uniquely named disposable database,
 applies a probe-local copy of the V235 `document_chunks` shape, creates
@@ -266,7 +266,7 @@ no-DSN `SKIP`.
 
 ## Trigger outbox database probe
 
-`internal/triggerdb` is the GO-CP-004 database probe. It mirrors the V224/V231
+`internal/triggerdb` is the database probe. It mirrors the V224/V231
 `trigger_events`, `trigger_subscriptions`, `trigger_deliveries` and
 `human_notifications` shape in a uniquely named disposable database. It never
 writes a stack database or the production migration directory.
@@ -294,7 +294,7 @@ also does not prove Java/Go runtime parity; those remain `UNVERIFIED`.
 
 ## Trigger runtime slice
 
-`internal/triggerruntime` is the executable producer/consumer slice for GO-CP-004.
+`internal/triggerruntime` is the executable producer/consumer slice for the trigger contract.
 It reuses the triggerdb connection and role pattern, but adds a real worker loop:
 
 - `Producer.Publish` writes `trigger_events`, subscriptions and matching

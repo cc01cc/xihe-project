@@ -1,5 +1,5 @@
 # Go-only naming override. The canonical OpenAPI document stays untouched.
-#
+
 # Session.isolation is an inline enum whose generated name is SessionIsolation.
 # components.schemas.SessionIsolation is a response struct with the same name.
 # Without this override oapi-codegen rejects the document as a duplicate type.

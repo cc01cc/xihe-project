@@ -14,7 +14,6 @@ import (
 )
 
 // Load reads the shared auth/policy fixtures and validates the cross-file contract.
-//
 // The loader deliberately rejects duplicate JSON keys and unknown fields. A fixture
 // typo must fail here instead of silently becoming a different test.
 func Load(dir string) (*Bundle, error) {

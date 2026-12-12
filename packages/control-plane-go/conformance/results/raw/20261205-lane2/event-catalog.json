@@ -150,7 +150,7 @@
         "expected": "reject",
         "actual": "reject",
         "status": "PASS",
-        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/event.schema.json#/$defs/calendarStartingSoon'"
+        "detail": "jsonschema validation failed with 'spec/events/schemas/event.schema.json#/$defs/calendarStartingSoon'"
       },
       {
         "id": "event.schema.invalid.invalid-approval-with-secret-json",
@@ -158,7 +158,7 @@
         "expected": "reject",
         "actual": "reject",
         "status": "PASS",
-        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/event.schema.json#/$defs/approvalRequested'"
+        "detail": "jsonschema validation failed with 'spec/events/schemas/event.schema.json#/$defs/approvalRequested'"
       },
       {
         "id": "event.schema.invalid.invalid-subscription-advice-in-automation-json",
@@ -166,7 +166,7 @@
         "expected": "reject",
         "actual": "reject",
         "status": "PASS",
-        "detail": "jsonschema validation failed with 'file://H:/zeogit/one/A03-xihe/spec/events/schemas/subscription.schema.json#'"
+        "detail": "jsonschema validation failed with 'spec/events/schemas/subscription.schema.json#'"
       },
       {
         "id": "event.schema.invalid.invalid-workspace-task-revision-mismatch-json",
