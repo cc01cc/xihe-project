@@ -11,7 +11,7 @@ import { withErrorCode } from "../../../lib/errorMessages";
 import type { AgentsPanelState } from "./agentsPanelState";
 
 /**
- * PLAN-0667 M3：角色区块（task-1098 tranche2 外移）。
+ * 角色区块。
  * 技能绑定只读展示在成员卡；唯一写入入口是组织成员详情。
  */
 export function useAgentsPanelRbac(opts: {
@@ -77,7 +77,7 @@ export function useAgentsPanelRbac(opts: {
                     return [];
                 });
             if (generation !== rbacGeneration) return;
-            // task-471（436 切片 A）：只留原子可授予智能体主体的授权预设（过滤在消费侧做）。
+            // 只留原子可授予智能体主体的授权预设（过滤在消费侧做）。
             roleCandidates.value = presetsCatalog.filter(
                 (role) => !role.atoms.some((atom) => atom.agentPrincipalForbidden),
             );

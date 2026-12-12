@@ -18,7 +18,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { presetErrorMessage } from "../../../components/settings/roleErrorMessages";
 
 /**
- * task-1517：账号的自身权限包段（原「访问角色绑定」）。
+ * 账号的自身权限包段。
  *
  * <p>词表只出现「权限包」：`roleName` 仍随绑定的内部标识存在，但本组件不渲染它。
  * 每个包就地列出包含的能力原子，用户看到的是「这个包能做什么」而不是内部角色名。</p>
@@ -181,7 +181,7 @@ watch(
                 {{ t("orgMembers.detailPackWritable") }}
             </p>
             <!--
-                task-1554：固定高度无边界 ⇒ 用户读不出「这里还能滚」，5 项时底部被切半行。
+                固定高度无边界 ⇒ 用户读不出「这里还能滚」，5 项时底部被切半行。
                 改为带边框的滚动区（栈内 ScrollArea，不自造滚动样式）。
 
                 高度口径：条目节距 = `min-h-16`（4rem）+ `gap-1`（0.25rem）= 4.25rem。

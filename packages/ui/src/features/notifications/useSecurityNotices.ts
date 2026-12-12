@@ -3,7 +3,7 @@ import { ApiError, request } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 
 /**
- * D-2005 用户分区访问通知的**用户级读模型**（task-2070）。
+ * 用户分区访问通知的**用户级读模型**。
  *
  * <p>收件人由 CP 从 Bearer 派生：这里不收 recipient 参数、不传 `X-Workspace-Id`。
  * 通知正文只有访问元数据，页面行组件不得把 `reason` 当受保护内容展开。</p>
@@ -13,12 +13,12 @@ import { useAuthStore } from "../../stores/auth";
  */
 
 /**
- * 分区通知文案 key（中英同批，见 `task-1999`）；`""` = 有行可渲染时显示分区说明。
+ * 分区通知文案 key（中英同批）；`""` = 有行可渲染时显示分区说明。
  *
  * <p>放在读模型而非页面，是为了让 403（页面既有 `notifications-forbidden` 块）
- * 之外的三种状态在 `task-2070` 与 `task-1999` 之间只有一处定义。</p>
+ * 之外的三种状态只有一处定义。</p>
  */
-/** 分区通知分区标题；未读时把服务端计数拼在标题后（中英同批，见 `task-1999`）。 */
+/** 分区通知分区标题；未读时把服务端计数拼在标题后（中英同批）。 */
 export const SECURITY_NOTICE_TEXT_KEYS = {
     loading: "userQuestions.securityAccess.loading",
     error: "userQuestions.securityAccess.loadFailed",
@@ -29,7 +29,7 @@ export const SECURITY_NOTICE_TEXT_KEYS = {
 export interface SecurityAccessNotice {
     id: string;
     /**
-     * 服务端字符串，**不闭合 union**：`task-2010` 会把 resourceType 从
+     * 服务端字符串，**不闭合 union**：服务端会把 resourceType 从
      * `scratchpad_note` 切到 `scratchpad_notebook`，UI 必须能显示未知值。
      */
     notificationType: string;

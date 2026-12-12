@@ -129,7 +129,7 @@ beforeEach(() => {
     vi.mocked(putMcpBudgetCap).mockReset();
 });
 
-describe("McpBudgetPanel (task-1858)", () => {
+describe("McpBudgetPanel", () => {
     it("instance layer reads existing limits and explains token usage", async () => {
         vi.mocked(listMcpBudgetCaps).mockResolvedValue([]);
         const wrapper = mountPanel("instance");

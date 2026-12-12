@@ -45,10 +45,10 @@ export type { WorkspaceSSEOptions, WorkspaceSseNoticeState } from "./workspaceSs
 /**
  * Workspace-scoped SSE subscription.
  *
- * <p>PLAN-0676 T2：本 composable 不再自己建连接，而是把"谁持有连接"交给
+ * <p>本 composable 把"谁持有连接"交给
  * `useSharedEventLeader`（同一 workspace 的多个标签页共享一条上游 SSE，其余标签页经
- * `BroadcastChannel` 收同一份事件）。这样 CP 侧的"每 workspace 8 条订阅"重新变成"用户数"
- * 而不是"标签页数"，复制标签页不再把自己挤出额度（BL-332）。</p>
+ * `BroadcastChannel` 收同一份事件）。这样 CP 侧的"每 workspace 8 条订阅"按"用户数"
+ * 计数，而不是按"标签页数"，复制标签页不会把自己挤出额度。</p>
  *
  * <p>语义保持：事件仍是归一化后的 `WorkspaceEvent`，`snapshot_required` 仍然只表示"拉全量"
  * （`stores/workspace.ts` 与 `stores/scheduledTasks.ts` 已按此消费）；序列缺口同样合成一条
@@ -59,7 +59,7 @@ function useLocalWorkspaceSSE(
     options: WorkspaceSSEOptions = {},
 ) {
     const connectionError = ref<string | null>(null),
-        /** BL-335：`connectionError` 的 problem code（例如 `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT`）。 */
+        /** `connectionError` 的 problem code（例如 `WORKSPACE_EVENT_SUBSCRIBERS_LIMIT`）。 */
         connectionErrorCode = ref<string | null>(null);
 
     const limitChannel = computed(() => {
@@ -70,12 +70,12 @@ function useLocalWorkspaceSSE(
     let activeWorkspaceId: string | null = null;
 
     /**
-     * PLAN-0691 T1.6-C1：最近一条 `plugin_binding` 事件的序列号（`null` = 还没收到过）。
+     * 最近一条 `plugin_binding` 事件的序列号（`null` = 还没收到过）。
      *
      * <p>它是"绑定目录变了"的单调事实源：消费方（会话插件面板）看到它前进就重新拉
      * `GET /api/v1/sessions/{sessionId}/plugins`，**不解析事件体**——binding 细分字段
      * （`bindingId`/`action`/`revision`/`catalogVersion`）尚未进 `WorkspaceEvent` 信封
-     * （T1.6 持久化那步裁定，B 类），这里不猜字段形状。</p>
+     * 这里不猜字段形状。</p>
      */
     const pluginBindingRevision = ref<number | null>(null);
 
@@ -122,7 +122,7 @@ function useLocalWorkspaceSSE(
                 headers,
                 onopen: async (response) => {
                     if (!response.ok) {
-                        // BL-335：非 2xx 是在 `onopen` 里抛出的，**不会**落到 `sendMessages` 的
+                        // 非 2xx 是在 `onopen` 里抛出的，**不会**落到 `sendMessages` 的
                         // `.catch`（异步 onopen 的 throw 会被 transport 吞掉）。就地记录 code 并
                         // 上报横幅，再按原语义抛给 transport。
                         try {
@@ -140,7 +140,7 @@ function useLocalWorkspaceSSE(
                     context.setConnected(true);
                     connectionError.value = null;
                     connectionErrorCode.value = null;
-                    // BL-335：重新连上 ⇒ 之前的订阅上限提示作废（否则横幅会一直挂着）。
+                    // 重新连上 ⇒ 之前的订阅上限提示作废（否则横幅会一直挂着）。
                     clearSseSubscriberLimit(undefined, key);
                 },
                 onmessage: async (message) => {
@@ -186,7 +186,7 @@ function useLocalWorkspaceSSE(
                 if (activeWorkspaceId !== id) return;
                 context.setConnected(false);
                 connectionError.value = error instanceof Error ? error.message : String(error);
-                // BL-335：把 problem code 留住（原来只存 message，429 的具体码被丢掉）。
+                // 把 problem code 留住（否则 429 的具体码会被丢掉）。
                 if (error instanceof ApiError) {
                     connectionErrorCode.value = error.problem.code ?? null;
                     reportSseSubscriberLimit(error.problem.code, key);
@@ -218,7 +218,7 @@ function useLocalWorkspaceSSE(
     );
 
     /**
-     * task-160 / `D-1527` ①：把**连接读数**发布给壳层（底部状态栏在 `WorkspaceShell`，
+     * 把**连接读数**发布给壳层（底部状态栏在 `WorkspaceShell`，
      * 拿不到页面实例）。这里发布的是只读读数，连接生命周期仍在本 composable 里。
      *
      * <p>`getActivePinia()` 守卫：本 composable 在 `useWorkspaceSSE.spec.ts` 里是**脱离组件**
@@ -276,13 +276,13 @@ function useLocalWorkspaceSSE(
             if (activeWorkspaceId) {
                 clearSseSubscriberLimit(undefined, workspaceSseChannel(activeWorkspaceId));
             }
-            // task-160：页面卸载后壳层状态栏必须读成「未连接」，不能留着上一页的旧读数。
+            // 页面卸载后壳层状态栏必须读成「未连接」，不能留着上一页的旧读数。
             connectionStore?.reset();
         });
     }
 
     /**
-     * task-1516：壳层横幅的「重试」通过 store 回调进来 —— 连接的 owner 仍是本 composable，
+     * 壳层横幅的「重试」通过 store 回调进来 —— 连接的 owner 仍是本 composable，
      * AppLayout 不直接碰 leader。卸载时清掉，避免调到一个已销毁页面的闭包。
      */
     if (connectionStore) {
@@ -302,7 +302,7 @@ function useLocalWorkspaceSSE(
         connectionError,
         connectionErrorCode,
         lastSequence: leader.lastSeq,
-        /** PLAN-0691 T1.6-C1：最近一条 `plugin_binding` 事件的序列号（`null` = 未收到过）。 */
+        /** 最近一条 `plugin_binding` 事件的序列号（`null` = 未收到过）。 */
         pluginBindingRevision,
         role: leader.role,
         noticeState,

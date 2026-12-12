@@ -1,5 +1,5 @@
 /**
- * Wire parser for the workspace-scoped human subject summary (task-1888).
+ * Wire parser for the workspace-scoped human subject summary.
  *
  * The server has already applied per-session read authorization: an unreadable row has
  * `readable=false` and `title=null`. This parser preserves that decision and never derives a

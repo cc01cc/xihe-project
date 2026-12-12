@@ -5,10 +5,10 @@ import type { ApiOrgUnitNode } from "../../../composables/api";
 import type { OrgWriteMode } from "../composables/useOrgUnitWrites";
 
 /**
- * 组织成员页的写操作工具条（task-1133 从 `OrgUnitWritePanel.vue` 外移）。
+ * 组织成员页的写操作工具条。
  *
- * <p>外移的直接原因：宿主文件已 972 行（error 阈值 900），file-size ratchet **拒绝任何增长**；
- * 而 F5 要求「未选单元时常驻可见的禁用原因 + `aria-describedby`」必然要加行。
+ * <p>独立成文件的原因：宿主文件的 file-size ratchet **拒绝任何增长**，
+ * 而「未选单元时常驻可见的禁用原因 + `aria-describedby`」必然要加行。
  * 把工具条整体搬出是真正的减行，不是放宽判据。</p>
  */
 defineProps<{
@@ -53,7 +53,7 @@ const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: Org
                 {{ t(action.labelKey) }}
             </Button>
         </span>
-        <!-- task-1133 要求 4（F5）：禁用原因常驻可读，不能只靠 `title`（940 B 段 persistentHint=false）。 -->
+        <!-- 禁用原因常驻可读，不能只靠 `title`（`persistentHint=false`）。 -->
         <p
             v-if="!unit"
             id="org-write-needs-selection"

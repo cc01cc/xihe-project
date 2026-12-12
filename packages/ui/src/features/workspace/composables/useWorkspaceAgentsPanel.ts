@@ -9,10 +9,10 @@ import { useAgentsPanelDetail } from "./useAgentsPanelDetail";
 import { useWorkspaceAgentLabels } from "../components/workspaceAgentLabels";
 
 /**
- * WorkspaceAgentsPanel 组合根（task-1098 tranche2）。
+ * WorkspaceAgentsPanel 组合根。
  *
  * <p>状态在 `agentsPanelState`（ref 身份稳定），动作按域拆分；本函数只做接线、
- * 首次加载与深链展开（task-44 / D-1440）。</p>
+ * 首次加载与深链展开。</p>
  */
 export function useWorkspaceAgentsPanel(
     props: {
@@ -68,12 +68,12 @@ export function useWorkspaceAgentsPanel(
         memory.resetMemoryPanel();
         void list.refreshAgentsAndCandidates();
         void list.loadCapabilityProjection();
-        // task-959：MCP 可见集是工作区级读面，与 agent 列表并行加载。
+        // MCP 可见集是工作区级读面，与 agent 列表并行加载。
         void capability.loadMcpServers();
     });
 
     /**
-     * task-44（D-1440 / A 方案）：把「深链带进来的主体」展开成用户点一下会得到的样子。
+     * 把「深链带进来的主体」展开成用户点一下会得到的样子。
      * ① 只展开一次；② 列表还没到 / 主体不在本工作区 ⇒ 什么都不做；③ 展开后滚到该行。
      */
     async function applyExpandRequest() {

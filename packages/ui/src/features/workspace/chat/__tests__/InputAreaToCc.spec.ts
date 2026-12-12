@@ -147,7 +147,7 @@ beforeEach(() => {
 
 describe("InputArea to/cc", () => {
     // 2026-11-04 用户裁定：「发送 / 抄送」都是「输入 + 候选浮层」，空格结束一个名字。
-    it("不再有代发默认选中：speak-as 面全缺，发送不带 as（ / ③）", async () => {
+    it("不再有代发默认选中：speak-as 面全缺，发送不带 as", async () => {
         // 改前这条钉的是「代发栏自动默认选中默认 TO」；入口移除后判据换轴 —— **没有任何代发面**，
         // 且发送的第 3 位恒 undefined（CP 靠会话默认 TO 成员行 + TO 决定归属）。
         storeState.canSpeakAs = true;
@@ -368,7 +368,7 @@ describe("InputArea to/cc", () => {
     });
 });
 
-describe("composer 打磨（2026-11-04 用户裁定）", () => {
+describe("composer 打磨", () => {
     it("抄送三态：默认收起 → 手动展开 → 手动收起（chips 清空后）", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();

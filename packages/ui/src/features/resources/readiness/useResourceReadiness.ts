@@ -3,7 +3,7 @@ import { ApiError, api, request } from "../../../composables/api";
 import { listInstanceMcpServers } from "../../../services/instanceResources";
 
 /**
- * task-2134/task-2135: read-only projection of the resources a fresh instance actually has.
+ * Read-only projection of the resources a fresh instance actually has.
  *
  * <p>Every section is sourced from an existing read face — no new catalog or seed model:</p>
  * <ul>

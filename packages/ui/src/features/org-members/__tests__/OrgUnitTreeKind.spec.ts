@@ -6,7 +6,7 @@ import type { ApiOrgUnitNode } from "../../../composables/api";
 import { ORG_TREE_EXPANDED_KEY } from "../composables/useOrgUnitTree";
 
 /**
- * task-1909 ⑤：组织树区分 `central` 与 `team`。
+ * 组织树区分 `central` 与 `team`。
  *
  * 判据落在 `kind` 这一条服务端事实上：默认名称与类型标签相同时不重复挂徽标，
  * 重命名后的中枢组才显示类型徽标；普通业务组不带；
@@ -75,7 +75,7 @@ beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
     localStorage.setItem("xihe-token", "test-token");
-    // task-1684 首访默认展开根 + 第 1 层；显式固定下来，免得用例依赖那条默认。
+    // 首访默认展开根 + 第 1 层；显式固定下来，免得用例依赖那条默认。
     localStorage.setItem(ORG_TREE_EXPANDED_KEY, JSON.stringify(["u-central"]));
     CENTRAL.name = "中枢组";
     vi.restoreAllMocks();
@@ -87,7 +87,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("OrgUnitTreePanel — 中枢组标识（task-1909 ⑤）", () => {
+describe("OrgUnitTreePanel — 中枢组标识", () => {
     it.each([
         ["zh-Hans", "中枢组"],
         ["en", "Central group"],

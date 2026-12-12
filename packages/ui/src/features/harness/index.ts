@@ -1,8 +1,8 @@
 import type { RouteRecordRaw } from "vue-router";
 
 /**
- * task-1840: the feature owns its route record; the shared router/resource IA
- * is intentionally outside this card's write scope. A later integration step
+ * The feature owns its route record; the shared router and resource IA
+ * stay outside this file. A later integration step
  * mounts this record (or a workspace resource entry) without copying the view.
  */
 export const harnessHistoryRoute: RouteRecordRaw = {

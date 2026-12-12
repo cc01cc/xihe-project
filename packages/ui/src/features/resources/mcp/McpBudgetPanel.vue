@@ -19,10 +19,10 @@ import { presentCauseError } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
 
 /**
- * task-1858 / D-2003: one budget surface, mounted at three layers.
+ * One budget surface, mounted at three layers.
  *
  * <p>The layer is an explicit prop instead of a second local state. Instance, workspace and
- * session are writable through their layer-specific guards; D-2003 forbids run as a user-editable
+ * session are writable through their layer-specific guards; run is never a user-editable
  * layer, so run is shown as derived-only and never gets a write control.</p>
  *
  * <p>`maxTokens` is deliberately absent from the form. The contract refuses it because MCP

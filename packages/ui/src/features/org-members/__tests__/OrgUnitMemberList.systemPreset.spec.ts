@@ -5,7 +5,7 @@ import { i18n } from "../../../i18n";
 import type { ApiOrgUnitNode, ApiOrgUnitMember } from "../../../composables/api";
 
 /**
- * task-1909 ⑥：组织成员页对守卫（`origin=SYSTEM_PRESET` 的内建智能体）增加「系统预置」
+ * 组织成员页对守卫（`origin=SYSTEM_PRESET` 的内建智能体）增加「系统预置」
  * 标识；普通智能体（`origin=USER`）不出现该标识，避免把用户自建智能体误标成系统预置。
  *
  * 判据只落在「服务端 `origin` 投影」这一条事实：夹具里两种智能体的 `memberKind` 相同、
@@ -91,7 +91,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("OrgUnitMemberList — 守卫系统预置标识（task-1909 ⑥）", () => {
+describe("OrgUnitMemberList — 守卫系统预置标识", () => {
     it.each([
         ["zh-Hans", "系统预置"],
         ["en", "System preset"],

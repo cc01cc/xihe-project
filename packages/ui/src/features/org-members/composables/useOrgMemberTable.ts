@@ -35,9 +35,9 @@ export interface UseOrgMemberTableOptions {
     members: Ref<OrgMemberRow[]>;
     unit: Ref<ApiOrgUnitNode | null>;
     onReload: () => Promise<void> | void;
-    /** task-1474：身份 + 权限护栏；返回空串表示可执行，否则为可读原因。 */
+    /** 身份 + 权限护栏；返回空串表示可执行，否则为可读原因。 */
     guard?: (member: OrgMemberRow) => { move: string; remove: string };
-    /** task-1474：自己那行不允许进入批量写集合。 */
+    /** 自己那行不允许进入批量写集合。 */
     selectable?: (member: OrgMemberRow) => boolean;
 }
 

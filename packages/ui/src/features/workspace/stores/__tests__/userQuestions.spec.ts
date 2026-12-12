@@ -55,7 +55,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe("useUserQuestionsStore（PLAN-0660 T5.19 投影 store）", () => {
+describe("useUserQuestionsStore 投影 store", () => {
     it("拉取 addressee 投影，pendingCount 取服务端值而不本地累加", async () => {
         const pending = question();
         listQuestions.mockResolvedValue(listResponse([pending], 1));
@@ -99,7 +99,7 @@ describe("useUserQuestionsStore（PLAN-0660 T5.19 投影 store）", () => {
         expect(store.error).toContain("network down");
     });
 
-    it("同一 hint 重复到达只触发一次重拉，且不重复追加条目（T5.19 判据）", async () => {
+    it("同一 hint 重复到达只触发一次重拉，且不重复追加条目", async () => {
         vi.useFakeTimers();
         listQuestions.mockResolvedValue(listResponse([question()]));
         const store = useUserQuestionsStore();

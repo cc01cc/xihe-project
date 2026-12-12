@@ -13,7 +13,7 @@ import { causeErrorToastText, presentCauseError, withErrorCode } from "../../../
 import type { AgentsPanelState, WorkspaceAgentBindableCandidate } from "./agentsPanelState";
 
 /**
- * 智能体列表 / 候选 / 能力投影 / 默认主体 / 绑定解绑禁用（task-1098 tranche2 外移）。
+ * 智能体列表 / 候选 / 能力投影 / 默认主体 / 绑定解绑禁用。
  */
 export function useAgentsPanelList(opts: {
     workspaceId: () => string;
@@ -87,7 +87,7 @@ export function useAgentsPanelList(opts: {
     }
 
     /**
-     * task-928 / task-930：可绑定候选读面（与列表分开调用；带标志时缺原子是**整请求 403**）。
+     * 可绑定候选读面（与列表分开调用；带标志时缺原子是**整请求 403**）。
      * `forbidden` = 缺权限、`ready + 空数组` = 状态、`failed` = 读取失败，三者必须分开。
      */
     async function loadCandidates() {
@@ -176,7 +176,7 @@ export function useAgentsPanelList(opts: {
     }
 
     /**
-     * PLAN-0585 M2 / F-02：缺权限读成可操作提示；task-855：本地化文案 + 稳定码，detail 只进日志。
+     * 缺权限读成可操作提示；本地化文案 + 稳定码，detail 只进日志。
      */
     function agentErrorMessage(cause: unknown, forbiddenKey: string, fallbackKey: string): string {
         if (cause instanceof ApiError && cause.problem.code === "FORBIDDEN") {
@@ -187,7 +187,7 @@ export function useAgentsPanelList(opts: {
         return withErrorCode(t(fallbackKey), code);
     }
 
-    /** task-116（方案 A）：默认智能体写入，不做乐观更新（成功后重读列表）。 */
+    /** 默认智能体写入，不做乐观更新（成功后重读列表）。 */
     async function setDefaultAgent(agent: WorkspaceAgentBinding): Promise<void> {
         if (saving.value || canManageWorkspaceAgents.value !== true) return;
         defaultAgentError.value = "";
@@ -226,7 +226,7 @@ export function useAgentsPanelList(opts: {
         }
     }
 
-    /** PLAN-0622：禁用是两步确认（第一步只换文案），并要求调用方先看清后果。 */
+    /** 禁用是两步确认（第一步只换文案），并要求调用方先看清后果。 */
     async function disableAgent(agent: WorkspaceAgentBinding) {
         if (!canDisable() || saving.value) return;
         if (disableConfirmationId.value !== agent.principalId) {
@@ -254,7 +254,7 @@ export function useAgentsPanelList(opts: {
 
     /**
      * 绑定一个主体到本工作区 —— **幂等** `setWorkspaceCap` 且**省略** `permissions`
-     * （47A / D-1109：CP 记 `capSource=baseline`）。
+     * （CP 记 `capSource=baseline`）。
      */
     async function bindPrincipal(principalId: string) {
         if (saving.value || canManageWorkspaceAgents.value !== true) return;
@@ -279,7 +279,7 @@ export function useAgentsPanelList(opts: {
         return bindPrincipal(agent.principalId);
     }
 
-    /** task-928：候选行绑定。`bindable=false` 时**不可点**，原因直接显示在行上。 */
+    /** 候选行绑定。`bindable=false` 时**不可点**，原因直接显示在行上。 */
     function bindCandidate(candidate: WorkspaceAgentBindableCandidate) {
         if (!candidate.bindable) return;
         return bindPrincipal(candidate.principalId);

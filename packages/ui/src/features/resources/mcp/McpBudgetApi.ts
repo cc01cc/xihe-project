@@ -1,7 +1,7 @@
 import { request } from "../../../composables/api";
 
 /**
- * task-1858 / D-2003: this adapter consumes the existing cap and snapshot faces. Both are backed
+ * This adapter consumes the existing cap and snapshot faces. Both are backed
  * by the same mcp_budget_* ledger; MCP calls have no token usage.
  */
 export type McpBudgetScopeKind = "instance" | "workspace" | "session" | "run";

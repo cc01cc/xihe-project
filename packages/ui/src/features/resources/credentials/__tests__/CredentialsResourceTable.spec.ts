@@ -63,7 +63,7 @@ afterEach(() => {
     wrappers = [];
 });
 
-describe("CredentialsResourceTable 空态（task-1953）", () => {
+describe("CredentialsResourceTable 空态", () => {
     it("有管理权限时显示唯一新建入口与下一步说明", async () => {
         const { api } = await import("../../../../composables/api");
         vi.mocked(api.getSelfPermissions).mockResolvedValue(

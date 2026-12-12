@@ -34,7 +34,7 @@ beforeEach(() => {
     useAuthStore().$patch({ user: { id: "11111111-1111-4111-8111-111111111111" } as never });
 });
 
-describe("SecurityNoticeRow（task-1999 行渲染）", () => {
+describe("SecurityNoticeRow 行渲染", () => {
     it("只显示访问元数据，不出现受保护正文或 secret", () => {
         const wrapper = mountRow(notice());
 

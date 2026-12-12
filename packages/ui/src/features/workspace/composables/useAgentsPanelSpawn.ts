@@ -6,7 +6,7 @@ import { presentCauseError } from "../../../lib/errorMessages";
 import type { AgentsPanelState } from "./agentsPanelState";
 
 /**
- * task-134（D-1785）：委派的子会话（只读）（task-1098 tranche2 外移）。
+ * 委派的子会话（只读）。
  *
  * <p>计数面不看可读性（否则少报）；内容面只给可读行 title。403 显式说「无权查看」，
  * 失败说「取不到」——都不许回落成 0。</p>

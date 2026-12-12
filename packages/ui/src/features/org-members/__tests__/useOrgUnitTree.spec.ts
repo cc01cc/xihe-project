@@ -7,7 +7,7 @@ import {
 } from "../composables/useOrgUnitTree";
 
 /**
- * PLAN-0773 M3-1/3（task-240）状态机的机器判据。卡面 ① 的语义本体是**请求计数**
+ * 状态机的机器判据。语义本体是**请求计数**
  * （不看 DOM）：首屏恰好 1 个 GET /org-units，展开一个 hasChildren 节点才出现第 2 个；
  * hasChildren=false / 重复展开 / 已拉取节点都不许再发请求。
  */
@@ -65,7 +65,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("useOrgUnitTree：懒加载（卡面 ① = 请求计数，不看 DOM）", () => {
+describe("useOrgUnitTree：懒加载（判据是请求计数，不看 DOM）", () => {
     it("首屏只发 1 个 GET /org-units；展开 hasChildren 节点才有第 2 个", async () => {
         mockFetch(orgUnitsHandler);
         const tree = useOrgUnitTree();
@@ -106,7 +106,7 @@ describe("useOrgUnitTree：懒加载（卡面 ① = 请求计数，不看 DOM）
         expect(tree.searchResults.value).toBeNull();
     });
 
-    it("展开集写进 localStorage（M3-1 记住展开），新实例读回", async () => {
+    it("展开集写进 localStorage（记住展开），新实例读回", async () => {
         mockFetch(orgUnitsHandler);
         const first = useOrgUnitTree();
         first.rememberExpanded(["u-root", "u-other"]);
@@ -120,7 +120,7 @@ describe("useOrgUnitTree：懒加载（卡面 ① = 请求计数，不看 DOM）
     });
 });
 
-describe("classifyOrgTreeError：404 与 403 不许混（卡面 ⑤ 的纯函数判据）", () => {
+describe("classifyOrgTreeError：404 与 403 不许混（纯函数判据）", () => {
     it("404 ORG_UNIT_NOT_FOUND ⇒ not-found（非成员/不存在，不许说成「没权限」）", () => {
         expect(
             classifyOrgTreeError(

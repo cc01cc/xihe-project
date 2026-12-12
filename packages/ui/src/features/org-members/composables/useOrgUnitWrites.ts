@@ -2,11 +2,10 @@ import { ref } from "vue";
 import { api, ApiError, type ApiOrgUnitMember, type ApiWorkspace } from "../../../composables/api";
 
 /**
- * task-136（用户原话「组织也没法配置」）：组织成员页**写面**状态机。
+ * 组织成员页**写面**状态机。
  *
  * <p>与 {@link useOrgUnitTree} 一样按「能被单测直接驱动」划分：这里不碰 DOM，只把契约的
- * 两条实测性质如实搬上来（G1 真栈取证，
- * `internal/A03-xihe/evidence/2026-11-20-org-members-write/README.md`）：</p>
+ * 两条真栈实测性质如实搬上来：</p>
  * <ol>
  *   <li><b>确认门是「先撞 409 再确认」，不是「先查再发」</b>：`PUT /org-units/{u}/members/{m}`
  *       不带 `confirmAffected` 且这次移动会影响该主体 OWNED 的工作区时，服务端回
@@ -14,13 +13,13 @@ import { api, ApiError, type ApiOrgUnitMember, type ApiWorkspace } from "../../.
  *       （<b>409 响应体没有 `affectedWorkspaceIds`</b>；那个字段只在 200 体里）。所以 UI 想先摆出
  *       受影响清单，唯一诚实的路径是：发一次不带 confirm 的请求 → 把 409 摊开 → 用户确认 →
  *       带 `confirmAffected:true` 原样重发。</li>
- *   <li><b>受影响集合服务端精确、UI 只能少报</b>：G1 实测 200 体给 11 个 id，而 UI 可见工作区只有
- *       5 个（CP `WorkspaceMemberService.java:282-290` 把不可见工作区也计入）。Lead 2026-11-21
- *       裁 C 方案：显示 409 `detail` 原文计数 + 本地派生名称，界面必须标注「可能不全」——
+ *   <li><b>受影响集合服务端精确、UI 只能少报</b>：200 体给 11 个 id，而 UI 可见工作区只有
+ *       5 个（CP `WorkspaceMemberService.java:282-290` 把不可见工作区也计入）。
+ *       显示 409 `detail` 原文计数 + 本地派生名称，界面必须标注「可能不全」——
  *       <b>UI 不许假装精确</b>。</li>
  * </ol>
  *
- * <p>另两条已进卡面的实测硬事实：把自己移出当前单元后**立刻**失去该子树读面，再 PUT 回原单元会
+ * <p>另两条实测硬事实：把自己移出当前单元后**立刻**失去该子树读面，再 PUT 回原单元会
  * 403 `org unit is outside the caller's governance scope` ⇒ 确认框必须点名这个后果；角色绑定域
  * **只有 PUT 没有 GET**（`OrgUnitController` 映射）⇒ 基线不可知，面板不许做「勾完整集再保存」
  * 的形态，逐条新增/解绑且每次都以服务端响应为新基线。</p>
@@ -70,7 +69,7 @@ export function toOrgWriteProblem(cause: unknown): OrgWriteProblemView {
 }
 
 /**
- * 从 409 `detail` 原文取服务端计数。G1 实测句式逐字：
+ * 从 409 `detail` 原文取服务端计数。服务端实测句式逐字：
  * `this move affects 11 workspace(s) owned by the subject; resend with confirmAffected=true`。
  * 取不到返回 null —— 界面这时说「服务端没有给出数量」，<b>不许猜一个数</b>。
  */
@@ -106,7 +105,7 @@ export type OrgWriteKind =
     | "remove-member"
     | "preset-bindings";
 
-/** 写操作弹窗的形态（task-1133 从 `OrgUnitWritePanel.vue` 提为共享类型）。 */
+/** 写操作弹窗的形态（共享类型）。 */
 export type OrgWriteMode = "create" | "rename" | "move" | "add-member" | "remove-member" | "roles";
 
 /** 撞开确认门后暂存的移动请求；用户确认即原样带 `confirmAffected:true` 重发。 */
@@ -163,8 +162,8 @@ export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
         problem.value = null;
         try {
             const value = await fn();
-            // J5：写后重取 —— depth/hasChildren/orgUnitId 都是服务端算的，本地改副本会
-            // 与懒加载缓存打架（task-43 已裁：不乐观插入）。
+            // 写后重取 —— depth/hasChildren/orgUnitId 都是服务端算的，本地改副本会
+            // 与懒加载缓存打架（不乐观插入）。
             options.onWritten(kind);
             return { ok: true, value };
         } catch (cause) {
@@ -188,9 +187,9 @@ export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
     }
 
     /**
-     * J3 第一步：不带 `confirmAffected` 发移动。撞到
+     * 第一步：不带 `confirmAffected` 发移动。撞到
      * `409 ORG_UNIT_MOVE_CONFIRMATION_REQUIRED` **不算失败**，而是摊成确认态；
-     * 其余错误照旧留原文（J2）。
+     * 其余错误照旧留原文。
      */
     async function requestMemberMove(input: {
         unitId: string;

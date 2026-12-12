@@ -5,7 +5,7 @@ import { Button } from "../../../components/ui/button";
 import OrgMemberAtomsSection from "./OrgMemberAtomsSection.vue";
 
 /**
- * task-1517：工作区段里的一行「已加入工作区」。
+ * 工作区段里的一行「已加入工作区」。
  *
  * <p>行内容固定为：工作区 / 权限包 / 三段式权限 / 打开 / 移除。跳转是这一行的按钮，
  * 不再有抽屉顶部单独的「在目标工作区打开」块。</p>

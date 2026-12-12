@@ -154,7 +154,7 @@ describe("TeamBoardPanel", () => {
         );
     });
 
-    it("loading renders skeletons exclusively（⑨ 类 H-06：禁灰字加载）", () => {
+    it("loading renders skeletons exclusively（禁灰字加载）", () => {
         const wrapper = mountPanel({ tasks: [], loading: true });
         expect(wrapper.find('[data-testid="team-board-loading"]').exists()).toBe(true);
         expect(rowTestids(wrapper)).toHaveLength(0);

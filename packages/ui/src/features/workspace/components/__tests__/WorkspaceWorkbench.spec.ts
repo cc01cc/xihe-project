@@ -1245,7 +1245,7 @@ describe("WorkspaceWorkbench 破 640 底线", () => {
      * ① 收起后不白屏且右栏确实不渲染；② <b>用户的栏偏好不被抹掉</b>（`activeColumn` 仍是 right，
      * 上一版 `collapseDock` 会把它写成 main ⇒ 这两条就是那个回归的哨兵）。</p>
      */
-    it("收起右栏后不白屏，且用户的栏偏好不被抹掉（Lead 20:10 评审）", async () => {
+    it("收起右栏后不白屏，且用户的栏偏好不被抹掉", async () => {
         setViewport(900);
         seedWideLayout({
             dockTabs: ["files"],
@@ -1283,7 +1283,7 @@ describe("WorkspaceWorkbench 破 640 底线", () => {
         expect(wrapper.findAll('[data-testid="workspace-file-tree"]')).toHaveLength(1);
     });
 
-    it("关掉最后一个页签也不白屏、也不改写偏好（Lead 点的第二处绕过）", async () => {
+    it("关掉最后一个页签也不白屏、也不改写偏好（第二处绕过）", async () => {
         setViewport(900);
         seedWideLayout({
             dockTabs: ["files"],

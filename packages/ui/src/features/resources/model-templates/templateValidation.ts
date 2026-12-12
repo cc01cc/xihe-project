@@ -10,7 +10,7 @@ export interface TemplateValidationResult {
 }
 
 /**
- * task-2199 / WUI-014: the CP validate endpoint is still chat-only. A published non-chat
+ * The CP validate endpoint only checks the chat shape. A published non-chat
  * template must not be dead just because the chat shape does not apply. Until CP grows an
  * operation-specific validator, a non-chat body only needs to be one strict JSON object;
  * CP repeats the same check before persisting a published revision.

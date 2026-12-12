@@ -16,13 +16,13 @@ const FALLBACK_CAPABILITIES: SessionParticipantCapabilities = {
 };
 
 /**
- * PLAN-0623：会话参与者**单一数据源**。
+ * 会话参与者**单一数据源**。
  *
  * dock 的「成员」面板与 composer 的「代发」下拉都需要同一份 `participants + capabilities`；
  * 若各自 `GET` 一次，两份数据会各自过期（典型症状：面板已显示某行，下拉里没有它）。
  * ⇒ 统一走这里，`ensureLoaded()` 幂等复用同一次响应。
  *
- * 状态语义与面板一致（N3）：
+ * 状态语义与面板一致：
  * - `participants === null` = **还没加载**（不是"空列表"）；
  * - `forbidden` = 403 / `view === false`；
  * - `error` = 其它失败（可重试）。
@@ -38,7 +38,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
     let inflight: Promise<void> | null = null;
 
     /**
-     * D23-27：代发候选 = 我拥有的、且未停用的参与者。
+     * 代发候选 = 我拥有的、且未停用的参与者。
      *
      * `selfOwned` 在 CP 侧已经排除了停用行（HUMAN 被停用 agent 也一样），这里再判一次
      * `disabledAt` 是**双保险**：即使 CP 的归约将来变了，UI 也不会替一个停用参与者发言
@@ -54,7 +54,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
     );
 
     /**
-     * task-1528：名册现在恒含人类 owner，所以「有没有参与者」不再能判断能否发送。
+     * 名册恒含人类 owner，所以「有没有参与者」不再能判断能否发送。
      * 能作答的只有未停用的 AGENT 行；`participants === null` 仍是「未加载」，不当成空。
      */
     const hasAgentRecipient = computed(() =>
@@ -63,7 +63,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         ),
     );
 
-    /** task-2197: default TO targets are enabled AGENT rows carrying the `to` delivery flag. */
+    /** Default TO targets are enabled AGENT rows carrying the `to` delivery flag. */
     const hasDefaultToAgent = computed(() =>
         (participants.value ?? []).some(
             (item) =>
@@ -93,7 +93,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         } catch (cause) {
             participants.value = null;
             capabilities.value = { ...FALLBACK_CAPABILITIES };
-            // T3.7：403 是"没有权限"，与"空列表"和"加载失败"分开呈现。
+            // 403 是"没有权限"，与"空列表"和"加载失败"分开呈现。
             forbidden.value = cause instanceof ApiError && cause.problem.status === 403;
             if (!forbidden.value)
                 error.value = cause instanceof ApiError ? cause.message : String(cause);
@@ -116,7 +116,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         await load(sessionId.value);
     }
 
-    /** PLAN-0660 T5.6: coalesces user-channel hints into one roster reload per window. */
+    /** Coalesces user-channel hints into one roster reload per window. */
     const hintCoalescer = createHintCoalescer(() => sessionId.value, {
         onFlush: () => {
             void reload();
@@ -129,7 +129,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
     }
 
     /**
-     * PLAN-0660 T5.6: a `user-events` hint arrived. The channel only says "something changed for
+     * A `user-events` hint arrived. The channel only says "something changed for
      * this participant" — the badge keeps rendering the CP-derived `readCursor.mentionCount`, so the
      * only thing to do here is re-read the roster, coalesced so a burst of hints costs ONE reload.
      *
@@ -140,7 +140,7 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
     }
 
     /**
-     * PLAN-0660 T5.6: adopt the cursor `PATCH …/cursor` returned for a row already on screen. The
+     * Adopt the cursor `PATCH …/cursor` returned for a row already on screen. The
      * number is the **server-clamped** one (`advance-only` + ceiling = session max sequence), so this
      * never computes unread itself — it replaces the row's `readCursor` and lets the badge derive
      * from it again.

@@ -188,7 +188,7 @@ describe("文件树可见性", () => {
     });
 
     // ---- D 例外：空 logs 仍隐藏 ----
-    it("D: 空 logs 目录仍隐藏（Lead 裁定的合法例外）", async () => {
+    it("空 logs 目录仍隐藏（合法例外）", async () => {
         mockListing([
             { name: "logs", type: "directory" },
             { name: "empty-dir", type: "directory" },

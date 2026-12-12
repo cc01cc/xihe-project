@@ -12,10 +12,10 @@ import type {
 import type { MyMemoryExport, MyMemoryRow } from "../components/agentMemoryPartitions";
 
 /**
- * WorkspaceAgentsPanel 的**状态容器**（task-1098 tranche2）。
+ * WorkspaceAgentsPanel 的**状态容器**。
  *
- * <p>面板原本是 1570 行 `<script setup>`；拆成「状态容器 + 按域 action composable」后，
- * 每个 action 文件用同一组 ref（ref 身份稳定，可安全解构），行为与原实现逐行对应。</p>
+ * <p>面板拆成「状态容器 + 按域 action composable」：每个 action 文件用同一组 ref
+ * （ref 身份稳定，可安全解构）。</p>
  */
 export interface WorkspaceAgentBindableCandidate {
     principalId: string;
@@ -69,7 +69,7 @@ export function createAgentsPanelState() {
         memoryToggleError: ref(""),
         showArchivedMemories: ref(false),
         /**
-         * task-1918: the "mine" partition comes from the subject export face. It is current-user
+         * The "mine" partition comes from the subject export face. It is current-user
          * scoped and may contain rows of several agents, so it is never merged into `memories`.
          */
         myMemories: ref<MyMemoryRow[]>([]),

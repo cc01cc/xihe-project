@@ -47,7 +47,7 @@ function summary() {
     };
 }
 
-describe("parseHumanSubjectSummary（task-1888）", () => {
+describe("parseHumanSubjectSummary", () => {
     it("accepts the nested sessions page used by CP", () => {
         const parsed = parseHumanSubjectSummary(summary());
 

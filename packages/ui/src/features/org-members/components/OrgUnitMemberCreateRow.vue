@@ -26,7 +26,7 @@ import {
 } from "../../../components/settings/instance-agents/binding";
 
 /**
- * task-1449：成员表里的「新建成员」内联行。
+ * 成员表里的「新建成员」内联行。
  *
  * <p>取代 `OrgUnitMemberCreateDialog` 的弹窗形态：点「＋ 新建成员」就在表里长出一行，
  * 类型是同一行的字段，保存即创建并放进当前单元。人类 `POST /users` 的一次性密码

@@ -21,7 +21,7 @@ import {
 } from "../components/agentMemoryPartitions";
 
 /**
- * PLAN-0629：记忆区（只读 + M1-5 写入面）与「启用记忆」开关（task-1098 tranche2 外移）。
+ * 记忆区（只读 + 写入面）与「启用记忆」开关。
  */
 export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: AgentsPanelState }) {
     const { t } = useI18n();
@@ -99,7 +99,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
     }
 
     /**
-     * task-1918: `GET /agent-principals/{principalId}/memories/export` is subject-scoped, not
+     * `GET /agent-principals/{principalId}/memories/export` is subject-scoped, not
      * principal-scoped. CP deliberately does not partition that export by `principalId`, so the
      * panel shows the returned owner metadata and never re-labels rows as this agent's memory.
      */
@@ -249,7 +249,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         try {
             const merged = mergeMemoryEnabled(agent.contextPolicy ?? null, next);
             await api.updateAgentPrincipalContextPolicy(agent.principalId, merged);
-            // BL-364/365：不可变更新（不就地改写 store / 测试夹具交来的对象）。
+            // 不可变更新（不就地改写 store / 测试夹具交来的对象）。
             const index = agents.value.findIndex(
                 (entry) => entry.principalId === agent.principalId,
             );

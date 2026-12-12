@@ -44,10 +44,10 @@ export {
     type RootTreeState,
 } from "./workspaceTreeModel";
 
-// task-59（D-1708 缺陷 B）：文件级/树级故障的判据与文案键在 `../lib/fileOpError` —— 纯函数、
+// 文件级/树级故障的判据与文案键在 `../lib/fileOpError` —— 纯函数、
 // 可被组件与单测直接使用，不依赖 store 是否被测试替身（`nestedRepos.spec.ts` 等会把整个 store
 // 模块换成桩，组件若仍然从 store 取新符号就会拿到 undefined）。这里 re-export 一次，
-// 保持既有导入路径（`workspace.spec.ts` 与面板用例都从 store 取这些符号）。
+// 让 `workspace.spec.ts` 与面板用例继续从 store 取这些符号）。
 export {
     classifyFileOpReason,
     classifyTreeErrorCode,
@@ -71,11 +71,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         sessionAttachments = computed(() => sessionStore.currentSessionAttachments),
         sessionFileContext = computed(() => sessionStore.currentSessionFileContext),
         sessionAgents = computed(() => sessionStore.currentAgentIds),
-        // task-188：工作区来源与请求头同源 —— **已提交路由优先**（`lib/workspaceContext.ts`），
+        // 工作区来源与请求头同源 —— **已提交路由优先**（`lib/workspaceContext.ts`），
         // 只有没有工作区路由时才回落到 tab id / 登录态。导航目标先写 tab id 时，旧工作区页面
         // 在过渡期仍应继续用旧路由身份发请求；否则树请求会出现「头=B ∧ 路由/参数=A」。
-        //
-        // **`tabWorkspaceRevisionRef()` 这行不是装饰**（`D-1565`）：`readTabWorkspaceId()` 读的是
+        // **`tabWorkspaceRevisionRef()` 这行不是装饰**：`readTabWorkspaceId()` 读的是
         // `sessionStorage`，**不是响应式依赖** ⇒ 没有它，本 computed 只在 `authStore` 变化时才重算，
         // 于是「写 ctx=B」不触发重算 ⇒ 树请求仍带 A 头、切工作区不重载、两处陈旧丢弃守卫退化成空操作。
         // 计数器只做**失效信号**，值仍然逐次从 storage 读（镜像会与直接写 storage 的调用方分叉）。
@@ -96,10 +95,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         return workspaceId.value;
     }
 
-    /** PLAN-0559: VIEWER is read-only; CP remains authoritative. */
+    /** VIEWER is read-only; CP remains authoritative. */
     function ensureWritable(): boolean {
         if (authStore.canWriteWorkspace) return true;
-        // task-59：只读拒绝是**文件级**语义（没有对象、也不是「树加载」）⇒ 走文件通道，
+        // 只读拒绝是**文件级**语义（没有对象、也不是「树加载」）⇒ 走文件通道，
         // 面板不再把「这个工作区不能改」渲染成「文件树加载失败」。
         setFileOpError(
             { kind: "readonly", path: null, reason: "other", code: null },
@@ -114,13 +113,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         treeError = ref<string | null>(null),
         treeErrorKind = ref<TreeErrorKind>("other"),
         /**
-         * task-59：**这次故障属于谁**。横幅只认 `tree`，文件级走独立的行内提示。
-         * 兼容口径：旧夹具没有这个字段（undefined）⇒ 照 `tree` 渲染，与修前一致。
+         * **这次故障属于谁**。横幅只认 `tree`，文件级走独立的行内提示。
+         * 缺省（`undefined`）时按 `tree` 渲染。
          */
         errorScope = ref<ErrorScope | null>(null),
         fileOpError = ref<FileOpError | null>(null),
         /**
-         * task-78（Q-1116-21）：**这次打开到底给了用户什么**。
+         * **这次打开到底给了用户什么**。
          *
          * <p>与 `fileOpError` 是两个问题：那个回答「哪一次动作失败了」，这个回答
          * 「打开之后有东西可看吗、给了多少」。三分流（不可解析 / 太大 / 读不到）的
@@ -132,7 +131,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         openOutcomes = ref<Map<string, OpenOutcome>>(new Map()),
         /**
          * 文件树快照的取数时刻（毫秒）。元信息面板靠它标「X 秒前」，
-         * 把「不是我读的」与「就是这个值」区分开（P1-1 假断线同族）。
+         * 把「不是我读的」与「就是这个值」区分开（假断线同族）。
          * null = 还没加载过树。
          */
         treeLoadedAt = ref<number | null>(null),
@@ -140,20 +139,20 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         loadedRootId = ref<string | null>(null);
 
     /**
-     * task-498：身份代次与「被挡代次」。
+     * 身份代次与「被挡代次」。
      *
      * `workspaceId` 每变化一次算一代（null→id、A→B 都算）；`resumeGen` 记录 `loadTree`
      * 因身份缺失被挡住时所在的代次。重入只在「被挡的那一代正是上一代」时发生，于是：
      * ① 迟到的旧代次登记不会被用来替一个无关的新身份发请求；
      * ② 同一 tick 内连跳多次身份时 Vue 会把 watcher 合并到当代，只会发一次请求。
      * 这里刻意不用共享布尔 —— 布尔只能表达「有人被挡过」，无法表达「是谁的那一代」，
-     * 也无法在旧代次作废时自我失效（同族教训见 task-497 的 timer 句柄串台）。
+     * 也无法在旧代次作废时自我失效（同族风险：timer 句柄串台）。
      */
     let identityGen = 0,
         resumeGen: number | null = null;
 
     /**
-     * task-2091: multi-root grouping state. `expandedRootIds` holds root groups the
+     * Multi-root grouping state. `expandedRootIds` holds root groups the
      * user selected (selection gates expansion); `collapsedRootIds` records an explicit
      * collapse of the auto-expanded default group. `rootTrees` carries the lazily
      * loaded non-default root trees keyed by rootId.
@@ -185,7 +184,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }),
         rootSelectionBlocked = computed(() => rootBlockReason.value !== null),
         /**
-         * Owner-only disclosed host path of the default root (legacy label fallback).
+         * Owner-only disclosed host path of the default root.
          * CP already nulls `hostPath` for ordinary members; the client repeats the gate
          * so a stale or misprojected payload cannot leak a host path into a label.
          */
@@ -202,7 +201,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     /**
      * Single writer for `treeError` so the visible category can never drift from the
-     * message (PLAN-0557/BL-109). Defaults to `other`, which renders the generic copy
+     * message. Defaults to `other`, which renders the generic copy
      * plus the detail line; load failures pass the classified kind.
      */
     function setTreeError(message: string | null, kind: TreeErrorKind = "other") {
@@ -222,7 +221,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * 文件级故障的唯一写入口（task-59）。**仍然写 `treeError`** —— 那是 `FileNodeMenu`
+     * 文件级故障的唯一写入口。**仍然写 `treeError`** —— 那是 `FileNodeMenu`
      * 行内错误与既有用例沿用的「最后一次失败的可读消息」通道；本卡拆的是**显示位**，
      * 不是消息面（否则菜单里的报错会退化成英文兜底句）。
      */
@@ -243,17 +242,17 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             errorScope.value = null;
         }
     }
-    // PLAN-0365 (root cause C): bumped by refresh requests that arrive while a
+    // Bumped by refresh requests that arrive while a
     // load is in flight; the in-flight load re-runs itself instead of the
     // refresh being swallowed by the `loading` early-return.
     let loadTreePending = 0;
 
     /**
-     * task-602：树加载的**上下文代号**（布尔向），进入 ws-less（独立会话）上下文时关闭。
+     * 树加载的**上下文代号**（布尔向），进入 ws-less（独立会话）上下文时关闭。
      *
      * <p>为什么需要它：`loadTree` 只在 `!currentWorkspaceId` 时早退，而切到 ws-less 路由时
      * `auth.workspace` 要到新视图 setup 里才清 ⇒ 中间这一拍仍有旧 id。实测（mock 车道，
-     * `task602-stacks.json`）导航后 +48~81ms 仍有一条 `list_directory` 发出，栈是
+     * 栈追踪里导航后 +48~81ms 仍有一条 `list_directory` 发出，栈是
      * `useWorkspaceAgentSync.handleToolResult → refreshAfterMutation → loadTree → fetchDirectoryTree`，
      * 头带的还是旧工作区。所以判据不能只看 auth ref 的更新时机，要由路由侧显式关闭这个面。</p>
      */
@@ -277,7 +276,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         activeFileRootId = ref<string | null>(null),
         activeFilePath = ref<string | null>(null),
         /**
-         * task-76：目录的「当前定位」路径。
+         * 目录的「当前定位」路径。
          *
          * <p>与 `activeFilePath` **并列而不是合并**：合并成一个 `activePath` 会让
          * `FileEditor.vue` 等处读 `activeFilePath` 的语义变模糊（它明确指「有内容的打开文件」），
@@ -292,7 +291,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     const activeFile = computed(() => {
         if (activeFileKey.value) return openFiles.value.get(activeFileKey.value) ?? null;
-        // Legacy/test state may seed `activeFilePath` directly; resolve by path without
+        // Test state may seed `activeFilePath` directly; resolve by path without
         // inventing a second root identity.
         if (!activeFilePath.value) return null;
         return (
@@ -308,7 +307,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     const IMAGE_PREVIEW_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
 
-    /** task-2091: `rootId` scopes the recursive listing to one declared root. */
+    /** `rootId` scopes the recursive listing to one declared root. */
     async function fetchDirectoryTree(dirPath: string, rootId?: string): Promise<FileNode[]> {
         return fetchWorkspaceDirectoryTree({
             dirPath,
@@ -322,13 +321,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         const currentWorkspaceId = workspaceId.value,
             currentRootId = defaultWorkingRootId.value;
         if (!currentWorkspaceId) {
-            // task-498：深链/刷新时组件先挂载、auth.workspace 尚未 hydrate ⇒ 这一次必然被挡。
+            // 深链/刷新时组件先挂载、auth.workspace 尚未 hydrate ⇒ 这一次必然被挡。
             // 记下被挡的代次，等身份到位（见下方 watch）再重入，否则树会永久为空
-            // （实测：修前 0 次 list_directory，见 task-498 证据包）。
+            // （实测：被挡时 0 次 list_directory。）
             resumeGen = identityGen;
             return;
         }
-        // S3a audit P1-2: a workspace switch can arrive while the previous load is in
+        // A workspace switch can arrive while the previous load is in
         // flight. Queue it instead of dropping it, otherwise the new workspace keeps
         // an empty tree and nothing retries it.
         if (loading.value) {
@@ -342,9 +341,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
         if (loadedWorkspaceId.value === currentWorkspaceId && loadedRootId.value === currentRootId)
             return;
-        // task-602：ws-less 上下文里不发树请求（旧 id 会被显式带进 POST /mcp）。
+        // ws-less 上下文里不发树请求（旧 id 会被显式带进 POST /mcp）。
         if (treeContextClosed) return;
-        // task-2091: no explicit default root, or a default that no longer names a
+        // No explicit default root, or a default that no longer names a
         // declared root, means no tree and no selection. This is a blocked state,
         // never a "pick the first root" state.
         if (!currentRootId || !defaultRoot.value) {
@@ -379,7 +378,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 workspaceRoots.value,
             );
             if (treeContextClosed) return;
-            // S3a audit P1-2: the workspace may have changed while awaiting; a stale
+            // The workspace may have changed while awaiting; a stale
             // result must be dropped instead of painting workspace A's tree under B.
             if (workspaceId.value !== currentWorkspaceId) return;
             fileTree.value = nodes;
@@ -390,7 +389,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             // 路由已离开文件树上下文：这次请求的失败属于已卸载的树，不得把不可见的
             // 503 写回全局 store，更不能在任务/概览页伪装成页面级故障。
             if (treeContextClosed) return;
-            // PLAN-0557/BL-109: route load failures through the stable-code mapping so a
+            // Route load failures through the stable-code mapping so a
             // dependency outage is not rendered as the raw upstream detail, and keep the
             // category so the panel can show cause-specific visible copy.
             setTreeError(
@@ -398,7 +397,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 classifyTreeErrorCode(e instanceof ApiError ? e.problem.code : null),
             );
         } finally {
-            // PLAN-0365 (root cause C): refresh requests that arrive while a load is
+            // Refresh requests that arrive while a load is
             // in flight are counted by refreshAfterMutation; drain them here instead
             // of letting the `loading` early-return swallow the refresh permanently.
             loading.value = false;
@@ -407,11 +406,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 if (treeContextClosed) break;
                 const targetId: string = workspaceId.value;
                 if (!targetId) break;
-                // task-532：排队者若**目标层已经加载完**就不该整轮重跑。
-                //
+                // 排队者若**目标层已经加载完**就不该整轮重跑。
                 // 修前这里只判 targetId ⇒ 首载期间来第二次调用（面板 onMounted 与 Workbench 的
                 // workspaceId watch 是两个触发点）时，第二轮必然把同一份树再拉一遍：实测
-                // list_directory 14 次 = 7 path × 2 轮，首行 5.9–6.1 s（task-531 证据包）。
+                // list_directory 14 次 = 7 path × 2 轮，首行 5.9–6.1 s（真栈读数的典型量级）。
                 // 跳过条件只认「已加载的同 id」—— 切工作区时 loadedWorkspaceId 不同，照常重拉。
                 if (loadedWorkspaceId.value === targetId) continue;
                 loading.value = true;
@@ -441,14 +439,14 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * task-498：身份到位后自我重入一次加载。
+     * 身份到位后自我重入一次加载。
      *
      * `workspaceId` 派生自 `authStore.currentWorkspaceId`，而 `auth.workspace` 要等
      * `GET /workspaces/{id}` 回来才有值。深链/刷新进工作区时**组件先挂载**：`FileTreePanel`
      * 的 onMounted 立刻调 loadTree，此刻 workspaceId 仍是 null ⇒ 命中上面的
      * `if (!currentWorkspaceId) return;`；而 `WorkspaceWorkbench` 的 watch 只盯路由派生的
      * `props.workspaceId`（深链首帧即为路由值，不随 hydrate 变化）⇒ 身份到位后没有任何
-     * 重入点，树永久为空、0 次 `list_directory`（实测见 task-498 证据包）。
+     * 重入点，树永久为空、0 次 `list_directory`。
      *
      * 这里放**唯一**一处「身份跃迁 ⇒ 加载」监听，同时覆盖 null→id（深链/刷新）与
      * A→B（切工作区，reset 在 Workbench 侧先跑）两种跃迁。重复调用不会多发请求：
@@ -464,7 +462,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     });
 
     /**
-     * task-2091: rebinding the Workspace default root invalidates the main tree only.
+     * Rebinding the Workspace default root invalidates the main tree only.
      * Existing Run snapshots are not represented by this tree state and are never
      * recalculated here.
      */
@@ -500,7 +498,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0639 M2: per-root grouping (design §5 candidate ①)
+    // per-root grouping (design §5 candidate ①)
     // ------------------------------------------------------------------
 
     /** The Workspace default root group auto-expands; an explicit user collapse wins. */
@@ -629,13 +627,13 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * task-2091: `rootId` is the stable scope. Omitted uses the Workspace default
+     * `rootId` is the stable scope. Omitted uses the Workspace default
      * root, never a positional root or a path-derived guess.
      */
     async function openFile(path: string, rootId?: string) {
-        // task-76：**用户手动开文件必须定位到树里**。
-        // 此前只有 Agent 读文件（`useWorkspaceAgentSync.ts:30`）会调 `highlightFile`，
-        // 用户点树 / 点 tab 走的是本函数、从不展开祖先 ⇒ 打开深层文件时看不到自己在树里的位置。
+        // **用户手动开文件必须定位到树里**。
+        // Agent 读文件与用户点树 / 点 tab 都走本函数：打开深层文件必须展开祖先，
+        // 否则用户在树里看不到自己的位置。
         // 放在**最前面**：连「已经打开、只切 active」这条早退路径也要定位（切 tab 同样需要）。
         const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined,
             key = fileKey(owningRootId, path);
@@ -648,20 +646,20 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
         // 新的打开尝试开始 ⇒ 上一条文件级红条是陈旧的，先收掉（成功时更不该留着）。
         clearFileOpError();
-        // task-78：打开尝试开始 ⇒ 该 path 上一条结论也陈旧了（旧结论会带着「读不到」标到
+        // 打开尝试开始 ⇒ 该 path 上一条结论也陈旧了（带着「读不到」的结论会标到
         // 新一次尝试上，用户会看到「没权限」而其实这次读到了）。
         openOutcomes.value.delete(key);
         const preview = (size: number | undefined) =>
             owningRootId
                 ? readFilePreview(path, size, requireWorkspaceId(), owningRootId)
                 : readFilePreview(path, size, requireWorkspaceId());
-        // task-78：`size` 提到 try 之外 —— catch 里的三态判定（①/③ 的分叉）需要它。
+        // `size` 提到 try 之外 —— catch 里的三态判定（①/③ 的分叉）需要它。
         // 它只是 `findFileSize` 在树里的读数（可能 undefined），不是权威。
         const size = findFileSize(path, owningRootId);
         try {
             const name = path.split("/").pop() || path,
                 ext = name.split(".").pop()?.toLowerCase() || "";
-            // PLAN-292 T6: images land as data URLs so FileEditor's ImagePreview
+            // images land as data URLs so FileEditor's ImagePreview
             // branch is reachable. svg is text — read via the guarded text path and
             // wrap as a utf8 data URL; raster images use the binary-safe tool.
             if (ext === "svg") {
@@ -732,26 +730,26 @@ export const useWorkspaceStore = defineStore("workspace", () => {
             activeFileKey.value = key;
             activeFilePath.value = path;
             activeFileRootId.value = owningRootId ?? null;
-            // task-78：三态判据的唯一落点。`res.truncated` 是**实际给了多少**的证据，
+            // 三态判据的唯一落点。`res.truncated` 是**实际给了多少**的证据，
             // 比用 size 猜区间权威（小文件也可能被预算截住）。
             openOutcomes.value.set(key, classifyOpenOutcome(size, null, res.truncated));
         } catch (e) {
-            // task-59：打开**单个**文件失败不是「文件树加载失败」—— 树还在，别的文件照常能开。
+            // 打开**单个**文件失败不是「文件树加载失败」—— 树还在，别的文件照常能开。
             // 点名对象（文件名）+ 原因，走文件级通道。
             const { reason, code } = classifyFileOpReason(e);
-            // task-78（Q-1116-21）：**先判这次打开给了用户什么**，再决定怎么呈现。
+            // **先判这次打开给了用户什么**，再决定怎么呈现。
             // ① 不可解析 ⇒ 元信息页 + 「此格式不能预览」（不是错误）；
             // ② 太大 ⇒ 元信息 + 前 N 字节（不是错误）；
             // ③ 读不到 ⇒ **保持错误态**，元信息标「不可信」。
             // 这里是 ①/③ 的分叉点：`classifyFileOpReason` 已把二进制判成 `binary`，
-            // 所以 ① 不是「分类缺失」而是「此前一律渲染成红条」——本卡改的是呈现。
+            // 所以 ① 不是「分类缺失」，只是呈现方式不同。
             const outcome = classifyOpenOutcome(size, { reason, code });
             openOutcomes.value.set(key, outcome);
             if (outcome.state === "unparsable") {
                 // ① 不可解析：**真的把它打开**，只是正文为空。
-                // 此前这里直接落到 catch 的红条（`Failed to open`）⇒ 用户读到的是「打不开」，
+                // 不走 catch 的红条（`Failed to open`）⇒ 用户读到的会是「打不开」，
                 // 而事实是「文件在那儿，只是不能按文本预览」。开一个空壳条目，编辑器才能把
-                // 元信息页渲染出来（这正是本卡①要改的「呈现错，不是分类缺失」）。
+                // 元信息页渲染出来（这是呈现问题，不是分类缺失）。
                 const stub: OpenFile = {
                     path,
                     ...(owningRootId ? { rootId: owningRootId } : {}),
@@ -887,8 +885,8 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         }
         const slash = event.path.lastIndexOf("/"),
             parentDir = slash >= 0 ? event.path.substring(0, slash) : "";
-        // task-2091: the event envelope's rootId is the refresh key. No positional
-        // fallback; an event without rootId is a legacy event for the default root.
+        // the event envelope's rootId is the refresh key. No positional
+        // fallback; an event without rootId belongs to the default root.
         if (event.rootId && event.rootId !== defaultWorkingRootId.value) {
             expandPathDirs(parentDir);
             await refreshRootTree(event.rootId);
@@ -957,9 +955,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     /**
      * 把 `path` 的祖先链逐级加入展开集合（O(路径深度)，不需要任何索引或后端支持）。
      *
-     * <p><b>task-76：本函数是这个能力的**唯一**实现。</b>此前 `expandPathDirs`（本函数前身）
-     * 与 `highlightFile` 各自抄了一遍同一算法、只差「含不含自身最后一段」—— 两份同形逻辑
-     * 必然漂（本仓 `task-484` 已经吃过一次同样的亏）。合并成一个带 `includeSelf` 的实现。</p>
+     * <p><b>本函数是这个能力的**唯一**实现。</b>展开祖先链只保留这一处：
+     * 另一份同形逻辑只差「含不含自身最后一段」，两处并存必然漂。
+     * 因此用带 `includeSelf` 的实现同时覆盖两种调用。</p>
      *
      * <p><b>幂等</b>：只往 Set 里**加**，不重置、不删 —— 重复调用结果不变，也不覆盖用户已经
      * 手动展开的其它分支（这是与 `refreshTree` 那种「清空重建」的关键区别）。</p>
@@ -991,14 +989,14 @@ export const useWorkspaceStore = defineStore("workspace", () => {
      * only its own lazy group.
      */
     async function refreshAfterMutation(keepExpandedDir?: string, rootId?: string) {
-        // task-602：上下文已关闭（ws-less）时不得借口「mutation 落地」再发一轮树请求。
+        // 上下文已关闭（ws-less）时不得借口「mutation 落地」再发一轮树请求。
         if (treeContextClosed) return;
         expandPathDirs(keepExpandedDir ?? "");
         if (rootId && rootId !== defaultWorkingRootId.value) {
             await loadRootTree(rootId);
             return;
         }
-        // PLAN-0365 (root cause C): if a load is already running, its result is
+        // If a load is already running, its result is
         // stale by definition (the mutation just landed). Register a pending
         // reload so the in-flight loadTree re-runs instead of the refresh being
         // swallowed by the `loading` early-return.
@@ -1014,7 +1012,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     async function renameNode(oldPath: string, newName: string, rootId?: string): Promise<boolean> {
         const trimmed = newName.trim();
         if (!trimmed || trimmed.includes("/")) {
-            // task-59：校验拒绝也是「文件级」的（树没事），而且原文是英文硬编码 ⇒ 只给原因枚举。
+            // 校验拒绝也是「文件级」的（树没事），而且原文是英文硬编码 ⇒ 只给原因枚举。
             setFileOpError(
                 { kind: "rename", path: oldPath, reason: "invalidName", code: null },
                 "Invalid name: must be non-empty and contain no path separators",
@@ -1145,10 +1143,10 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     /**
      * 定位到 `path`（文件）：展开它的**祖先目录链**并（若已打开）设为当前文件。
      *
-     * <p>task-76 收口：此前这里把**文件路径本身**也加进 `expandedPaths`，而 `expandedPaths`
-     * 名义上是「展开的目录集合」。文件永远没有子项（`TreeNodeList.vue:150` 要求 `node.children`
-     * 存在才渲染子级）⇒ 那条写入对渲染零影响、但错误语义会误导后来人（以为文件也可展开）。
-     * 改为 `includeSelf: false`：只加祖先目录。</p>
+     * <p>定位到文件时只展开**祖先目录**：`expandedPaths` 名义上是「展开的目录集合」，
+     * 文件永远没有子项（`TreeNodeList.vue:150` 要求 `node.children`
+     * 存在才渲染子级）⇒ 把文件路径本身加进去对渲染零影响，却会让人以为文件也可展开。
+     * 因此用 `includeSelf: false`：只加祖先目录。</p>
      */
     function highlightFile(path: string) {
         expandPathChain(path, false);
@@ -1163,7 +1161,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * task-76 裁定 A：**打开目录** = 定位到该目录（展开它自己 + 标记它）。
+     **打开目录** = 定位到该目录（展开它自己 + 标记它）。
      *
      * <p>产品上原本没有「打开目录」这个动作（`TreeNodeList.vue` 的 `handleSelect` 对目录
      * 直接 return，只走 reka 的展开/收起），于是目录在树上永远不高亮。用户原话是「打开了某个
@@ -1268,7 +1266,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     async function splitPdf(path: string) {
-        // B-4 (PLAN-262 decision 17): the CP /api/v1/files/split-pdf route does not
+        // the CP /api/v1/files/split-pdf route does not
         // exist (openapi drift). Fail closed instead of letting the request 404.
         setFileOpError(
             { kind: "splitPdf", path, reason: "unavailable", code: null },
@@ -1302,7 +1300,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     }
 
     /**
-     * PLAN-0582 S3a (S2 audit P0-1): `openFiles` / `activeFilePath` are global
+     * `openFiles` / `activeFilePath` are global
      * singletons. Without this reset, switching to workspace B keeps workspace
      * A's editor buffer and active path reachable, and `saveFile` would then
      * write A's content to B's same-named file. Called on every workspace change.
@@ -1319,7 +1317,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
         openOutcomes.value = new Map();
         loadedWorkspaceId.value = null;
         loadedRootId.value = null;
-        // PLAN-0639 M2: root grouping is workspace-scoped too — a stale secondary root
+        // root grouping is workspace-scoped too — a stale secondary root
         // tree must not leak into the next workspace's groups.
         expandedRootIds.value = new Set();
         collapsedRootIds.value = new Set();

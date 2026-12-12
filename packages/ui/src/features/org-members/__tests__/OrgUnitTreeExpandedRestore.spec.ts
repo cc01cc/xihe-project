@@ -4,13 +4,13 @@ import { i18n } from "../../../i18n";
 import { ORG_TREE_EXPANDED_KEY } from "../composables/useOrgUnitTree";
 
 /**
- * task-1418 行为反证：**展开集恢复与 id 顺序无关**。
+ * 行为反证：**展开集恢复与 id 顺序无关**。
  *
  * <p>缺陷形态（用户 2026-11-28 截图）：localStorage 里 `[子, 父]` 时，子 id 在其父被加载前
  * 不在树里 ⇒ `ensureChildren` 的 `findItem` 落空 ⇒ 静默 return ⇒ 父随后加载，但子的子层
  * 再没人拉 ⇒ chevron 向下、内容为空。</p>
  *
- * <p>因此判据**不能**是「源码里写了 ensureChildren」（task-1400 M6 的静态正则就是这么降级的），
+ * <p>因此判据**不能**是「源码里写了 ensureChildren」（静态正则断言就是这么降级的），
  * 必须是：预置 `[子, 父]` ⇒ 挂载后**不点任何 chevron** ⇒ 孙节点已经渲染出来。
  * 同一用例在修前必红（红读数留在证据目录）。</p>
  */
@@ -73,7 +73,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("组织树展开集恢复（task-1418：与 id 顺序无关）", () => {
+describe("组织树展开集恢复：与 id 顺序无关", () => {
     it("展开集是 [子, 父] 顺序 ⇒ 不点 chevron 也要把孙节点拉出来", async () => {
         localStorage.setItem(ORG_TREE_EXPANDED_KEY, JSON.stringify(["o-child", "o-root"]));
         mockFetch(deepHandler);

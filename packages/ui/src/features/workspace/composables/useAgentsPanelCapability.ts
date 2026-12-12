@@ -8,7 +8,7 @@ import { presentCauseError } from "../../../lib/errorMessages";
 import type { AgentsPanelState, McpServerOption } from "./agentsPanelState";
 
 /**
- * 权限上限编辑 / live 生效权限 / 访问预设 / MCP 网关授权（task-1098 tranche2 外移）。
+ * 权限上限编辑 / live 生效权限 / 访问预设 / MCP 网关授权。
  */
 export function useAgentsPanelCapability(opts: {
     workspaceId: () => string;
@@ -60,7 +60,7 @@ export function useAgentsPanelCapability(opts: {
         unknown: effectiveCapProvenanceChips.value.filter((chip) => !chip.labelled).length,
     }));
 
-    /** task-928 / 卡面要求 2：显式勾选权限**提交前**本地预判（CP 仍是最终授权方）。 */
+    /** 显式勾选权限**提交前**本地预判（CP 仍是最终授权方）。 */
     const explicitCapExceedsActor = computed<string[]>(() => {
         if (capMode.value !== "explicit") return [];
         const held = new Set([...workspaceAtoms.value, ...instanceAtoms.value]);
@@ -93,7 +93,7 @@ export function useAgentsPanelCapability(opts: {
 
     /**
      * 「允许该主体经此 MCP server」= 给操作者自己持有的网关动作各补一条 `mcp:<serverId>` 通道授权。
-     * 操作者没持有的动作不会替它授出去（D-1921 的 AND 门）。
+     * 操作者没持有的动作不会替它授出去（AND 门）。
      */
     function toggleMcpGrant(server: McpServerOption, checked: boolean): void {
         const resource = mcpResource(server);
@@ -207,19 +207,19 @@ export function useAgentsPanelCapability(opts: {
     function startEditing(agent: WorkspaceAgentBinding) {
         if (opts.canManageWorkspaceAgents() !== true) return;
         editingPrincipalId.value = agent.principalId;
-        // task-904: CP stores/returns canonical `action:` names; the editor compares bare names.
+        // CP stores/returns canonical `action:` names; the editor compares bare names.
         permissions.value = agent.permissionsSnapshot.flatMap((permission) => {
             const actionClass = bareAtom(permission.actionClass);
             return actionClass === null ? [] : [{ ...permission, actionClass }];
         });
-        // 47A：回显以 CP 记的 `capSource` 为准（`baseline` ⇒ 继承态）。
+        // 回显以 CP 记的 `capSource` 为准（`baseline` ⇒ 继承态）。
         capMode.value = agent.capSource === "baseline" ? "inherit" : "explicit";
         error.value = "";
         selectedPresetId.value = "";
         presetImportMessage.value = "";
-        // task-469：打开编辑区时读**一次** live 生效权限（不是每行一次请求）。
+        // 打开编辑区时读**一次** live 生效权限（不是每行一次请求）。
         void loadEffectiveCap(agent.principalId);
-        // task-959：访问预设候选按需补齐（与 RBAC 区共用 `/presets` 读面）。
+        // 访问预设候选按需补齐（与 RBAC 区共用 `/presets` 读面）。
         void loadPresetCandidates();
     }
 
@@ -237,7 +237,7 @@ export function useAgentsPanelCapability(opts: {
     }
 
     /**
-     * task-469：**当前生效权限（LIVE）**，与列表的冻结上限快照**并存且各自标注**。
+     * **当前生效权限（LIVE）**，与列表的冻结上限快照**并存且各自标注**。
      * 失败显式呈现，不静默回落到快照。
      */
     async function loadEffectiveCap(principalId: string) {
@@ -273,7 +273,7 @@ export function useAgentsPanelCapability(opts: {
         saving.value = true;
         error.value = "";
         try {
-            // 47A：三态 → 三种请求体。继承 = **不传**该字段；显式（含 `[]`）= 传数组。
+            // 三态 → 三种请求体。继承 = **不传**该字段；显式（含 `[]`）= 传数组。
             await api.updateWorkspaceAgentCap(
                 opts.workspaceId(),
                 agent.principalId,

@@ -1,12 +1,12 @@
 /**
- * task-1534：空白页签选择器的**快捷键注册表**。
+ * 空白页签选择器的**快捷键注册表**。
  *
  * <p>三条硬规则：</p>
  * <ol>
  *   <li>**一个键位只能属于一个面板**。注册时撞车 ⇒ 直接抛错（`PanelShortcutConflictError`），
  *       不做「后者覆盖前者」的静默合并 —— 静默覆盖的症状是「标注写着 F，按下开的是另一个面板」，
  *       用户没有任何线索可循（与 `containerTabNav` 那次「静默 no-op 与未实现不可区分」同源）。</li>
- *   <li>**已被别处占用的键位算冲突**。页签行的 `Ctrl+Alt+Arrow*`（`D-1600`）与编辑器的
+ *   <li>**已被别处占用的键位算冲突**。页签行的 `Ctrl+Alt+Arrow*` 与编辑器的
  *       `Ctrl+Alt+ArrowUp/Down`（CodeMirror `addCursorAbove/Below`）在 `RESERVED_ACCELERATORS` 里登记，
  *       面板再去抢会在注册期就红。</li>
  *   <li>**标注即事实**。展示的字符串与匹配用的键位由同一个条目派生
@@ -36,7 +36,7 @@ export class PanelShortcutConflictError extends Error {
  * 这里宁可显式登记，也不要「两条路径抢同一个键、后注册者赢」。
  */
 export const RESERVED_ACCELERATORS: readonly string[] = [
-    // 容器页签行的跨组移动键（`lib/containerTabNav.ts` / `D-1600`）。
+    // 容器页签行的跨组移动键（`lib/containerTabNav.ts`）。
     "Ctrl+Alt+ArrowLeft",
     "Ctrl+Alt+ArrowRight",
     "Ctrl+Alt+ArrowDown",

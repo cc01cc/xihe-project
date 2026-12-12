@@ -2,7 +2,7 @@ import { ref } from "vue";
 import type { ContainerId } from "../lib/containers";
 
 /**
- * task-1527：中栏 ↔ 右栏**两个页签行之间**的 HTML5 拖拽桥。
+ * 中栏 ↔ 右栏**两个页签行之间**的 HTML5 拖拽桥。
  *
  * <p>两个 `WorkspaceContainerTabs` 是同一文档里的兄弟实例，`dataTransfer` 在 `dragover`
  * 阶段只能读到类型、读不到载荷 ⇒ 「源容器是谁」用这份模块级响应式状态共享。拖拽结束/落下

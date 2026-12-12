@@ -108,7 +108,7 @@ beforeEach(() => {
     storeState.ensureLoaded.mockResolvedValue(undefined);
 });
 
-describe("InputArea · 代发身份入口已移除（ ③）", () => {
+describe("InputArea · 代发身份入口已移除", () => {
     function mountWithCandidates() {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = [

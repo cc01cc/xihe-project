@@ -52,7 +52,7 @@ beforeEach(() => {
     resetSharedState();
 });
 
-describe("useSecurityNotices（task-2070 读模型）", () => {
+describe("useSecurityNotices 读模型", () => {
     it("默认 limit=20，不带 recipient；unreadCount 取服务端值", async () => {
         requestMock.mockResolvedValueOnce(page([notice()], 3));
 

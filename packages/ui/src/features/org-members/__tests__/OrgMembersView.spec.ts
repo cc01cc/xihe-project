@@ -7,7 +7,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { ORG_TREE_EXPANDED_KEY, orgUnitNames } from "../composables/useOrgUnitTree";
 
 /**
- * PLAN-0773 M3（task-240）页面的机器判据：
+ * 页面的机器判据：
  * ② 非成员 404 与缺原子 403 两条文案**不同**且各有单测（不许把 404 说成"没权限"）；
  * ③ 写面按钮 disabled 且点击**无请求**（不造可点入口）；
  * ⑥ 成员的 orgUnitId 显示**成员实际所在单元**（fixture 按真实语义造，不照抄父单元 id）。
@@ -46,7 +46,7 @@ const MEMBERS = [
 
 type FetchHandler = (url: URL, method: string) => { status: number; body: unknown };
 let calls: string[] = [];
-/** 与 calls 并行：task-136 起「开窗口」与「提交」要分开断言，光看路径分不出读/写。 */
+/** 与 calls 并行：「开窗口」与「提交」要分开断言，光看路径分不出读/写。 */
 let methods: string[] = [];
 
 function mockFetch(handler: FetchHandler) {
@@ -69,7 +69,7 @@ function mockFetch(handler: FetchHandler) {
 }
 
 function happyHandler(url: URL) {
-    // task-1407：抽屉动作现在会真的打开「改角色」写窗口 ⇒ 该窗口按真实路径读预设目录。
+    // 抽屉动作会真的打开「改角色」写窗口 ⇒ 该窗口按真实路径读预设目录。
     // 夹具给空目录（不是 `{}`），否则 `roleCatalog.value.filter` 会在渲染期抛错。
     if (url.pathname.endsWith("/presets")) {
         return { status: 200, body: [] };
@@ -101,7 +101,7 @@ function grantOrgWrites() {
 }
 
 /**
- * task-1010：本页不再挂实例智能体面板，只留一个 `RouterLink` 去实例设置
+ * 本页不挂实例智能体面板，只留一个 `RouterLink` 去实例设置
  * 「平台智能体」页。jsdom 里没有 router 注入 ⇒ 用透传属性的 `<a>` 替身，
  * 断言落在目标 route、可见文案与 href 三件事上，而不是替身自己的实现。
  */
@@ -143,12 +143,12 @@ beforeEach(() => {
     sessionStorage.clear();
     vi.restoreAllMocks();
     localStorage.setItem("xihe-token", "test-token");
-    // task-922 A：单元名注册表是模块级单例（跨路由复用是有意的）；单测之间必须清空，
+    // 单元名注册表是模块级单例（跨路由复用是有意的）；单测之间必须清空，
     // 否则前一个用例展开过的子单元会让"按需补名"的用例假绿（请求一次都没发也显示名字）。
     orgUnitNames.value = new Map();
 });
 
-describe("OrgMembersView — 智能体主体区块移除、只留设置入口（task-1010）", () => {
+describe("OrgMembersView — 智能体主体区块移除、只留设置入口", () => {
     it("负断言：页面不再渲染独立的「智能体主体」标题、列表与面板", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
@@ -171,8 +171,8 @@ describe("OrgMembersView — 智能体主体区块移除、只留设置入口（
     });
 });
 
-describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
-    it("选中单元 → 成员列表：tag 区分 + orgUnitId 显示成员实际所在单元（卡面 ⑥）", async () => {
+describe("OrgMembersView 主链路", () => {
+    it("选中单元 → 成员列表：tag 区分 + orgUnitId 显示成员实际所在单元", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         await selectRoot(wrapper);
@@ -191,7 +191,7 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     it("行点击只选中、不收起子树（reka 行默认 select+toggle 的坑，已在组件里拦掉）", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
-        // 展开根单元 ⇒ 子节点行出现。task-1684 首访可能已经展开，先判态再点。
+        // 展开根单元 ⇒ 子节点行出现。首访可能已经展开，先判态再点。
         if (!wrapper.find('[data-testid="org-tree-label-u-child"]').exists()) {
             await wrapper.get('[data-testid="org-tree-toggle-u-root"]').trigger("click");
             await flushPromises();
@@ -220,7 +220,7 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
         // reka Switch 的 click 翻转属交互行为，jsdom 合成事件覆盖不到（同 MenuItem，见包
         // AGENTS「Reka UI 交互陷阱」）⇒ 在组件边界直接发 update:modelValue，断言的是本页契约：
         // 开关翻转 ⇒ 重新请求且 URL 参数随之变化。
-        // task-922 A：reka 的 SwitchRoot 只认 modelValue/update:modelValue；此前绑
+        // reka 的 SwitchRoot 只认 modelValue/update:modelValue；绑
         // `checked`/`update:checked` 落在 $attrs，真实浏览器里开关只翻自己的内部态、模型不动
         // ⇒ 列值永远停在初始请求的结果。这里的事件名就是防该回归的契约。
         const switchComp = wrapper.findComponent(
@@ -239,12 +239,12 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     });
 
     /**
-     * task-922 A：成员行只带 `orgUnitId`，而树是懒加载的 —— 子单元没展开过就不在
+     * 成员行只带 `orgUnitId`，而树是懒加载的 —— 子单元没展开过就不在
      * `orgUnitNames` 里，列里会退回 UUID。判据：**不展开树**也要显示子单元名称，且为名字
      * 补发的是 `parentId` 查询（不是猜 id、不是把 UUID 截短）。
      */
-    it("未展开的子单元也显示名称：所在单元列不出现 UUID（task-922 A）", async () => {
-        // task-1684 起首访默认展开根 + 第 1 层；本用例专门守「树没展开时」的名字解析，
+    it("未展开的子单元也显示名称：所在单元列不出现 UUID", async () => {
+        // 首访默认展开根 + 第 1 层；本用例专门守「树没展开时」的名字解析，
         // 用显式空展开集模拟用户已把树收起。
         localStorage.setItem(ORG_TREE_EXPANDED_KEY, "[]");
         mockFetch(happyHandler);
@@ -272,7 +272,7 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     });
 
     /**
-     * task-33 第二段：标签措辞与"这是否会被记住"两件事的机器判据。
+     * 标签措辞与"这是否会被记住"两件事的机器判据。
      *
      * <p>① 「含下级」改「含子单元成员」后，光看视觉会以为「层级」含混 —— 标签要带 `title` 把
      * 语义讲全（嵌套任意层级都算进来，不只是直接子级）。② 开关**刻意不持久化**（见
@@ -309,7 +309,7 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     });
 
     /**
-     * task-1449 后写入口已下沉到树行与成员表 footer；打开行内编辑器仍是纯本地状态，
+     * 写入口已下沉到树行与成员表 footer；打开行内编辑器仍是纯本地状态，
      * 写请求只在提交时发。
      */
     it("行内写入口都可点，且打开编辑器不发任何请求", async () => {
@@ -366,10 +366,10 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     /**
      * 揭示路径（真栈 2026-11-21 实测的坑）：新单元挂在选中单元下，若该单元在树上是收起的，
      * 重取之后新节点仍然不出现 —— 用户只看到「已提交」却找不到东西。页面在 create 成功后
-     * 让树展开父单元，节点本身仍然来自服务端读面（J5：不往本地塞节点）。
+     * 让树展开父单元，节点本身仍然来自服务端读面（不往本地塞节点）。
      */
     it("新建子单元后自动展开父单元：新节点来自重取的读面，不是本地插入", async () => {
-        // task-1684 首访默认展开；本用例要守的是「原本收起时」写后揭示，显式模拟收起态。
+        // 首访默认展开；本用例要守的是「原本收起时」写后揭示，显式模拟收起态。
         localStorage.setItem(ORG_TREE_EXPANDED_KEY, "[]");
         const created = {
             id: "u-new",
@@ -411,7 +411,7 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     });
 });
 
-describe("OrgMembersView 404 ⇔ 403 双文案（卡面 ②：不许混用）", () => {
+describe("OrgMembersView 404 ⇔ 403 双文案：不许混用", () => {
     it("404 ORG_UNIT_NOT_FOUND（非成员）⇒ 「无法查看组织单元」，不出现「缺权限」文案", async () => {
         mockFetch((url) => {
             if (url.pathname.endsWith("/org-units") && !url.searchParams.get("parentId")) {
@@ -465,7 +465,7 @@ describe("OrgMembersView 404 ⇔ 403 双文案（卡面 ②：不许混用）", 
 });
 
 /**
- * task-33（用户截图报障）：层级缩进 + 层级语义。
+ * 层级缩进 + 层级语义。
  *
  * <p>症状：研发部 / 数据部 / 分析组 三行左对齐无差别。根因不是数据（`分析组` 的 parentId 确实是
  * `数据部`）而是渲染：本页**只有 loading / error 占位行**做缩进，正常行一处都没有。</p>
@@ -476,7 +476,7 @@ describe("OrgMembersView 404 ⇔ 403 双文案（卡面 ②：不许混用）", 
  * 不是我们绑的 —— 这里断言它是**防回归**：①`v-bind="fi.bind"` 必须继续把 `level` 传下去
  * （漏传 ⇒ 属性消失）；②将来若有人想在页面上覆盖它，会立刻红。</p>
  */
-describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
+describe("OrgMembersView 层级缩进与 aria-level", () => {
     const D_ROOT = { id: "d-root", name: "研发部", parentId: null, depth: 0, hasChildren: true };
     const D_CHILD = {
         id: "d-child",
@@ -515,9 +515,9 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
         }
     }
 
-    // task-135 J3：步长 16 → 24。真实数据只有深度 0/1 两档（默认组织 + task42probe），
+    // 步长 24。真实数据只有深度 0/1 两档（默认组织 + 一个探针单元），
     // 16px 的位移被行容器 px-2 与 28px chevron 列稀释掉，肉眼看不出缩进（用户截图报障）。
-    // task-922 B：缩进从 label 改挂整行 —— 否则折叠箭头（层级最显眼的标志）逐行对齐。
+    // 缩进挂整行 —— 挂 label 会让折叠箭头（层级最显眼的标志）逐行对齐。
     it("缩进随层级递增：行 padding-left 8 / 32 / 56 px，label 不再二次缩进", async () => {
         mockFetch(deepHandler);
         const wrapper = await mountView();
@@ -538,7 +538,7 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
         wrapper.unmount();
     });
 
-    // task-135 J3 后半：层级光靠文字起点差不够（同色同重的文字在窄树里仍然糊），
+    // 层级光靠文字起点差不够（同色同重的文字在窄树里仍然糊），
     // 每层再加一条 1px 引导线，落在**祖先缩进带的中点**：8 + i*24 + 12 ⇒ 20 / 44。
     // 数值必须与 INDENT_STEP/INDENT_BASE 同源——这条断言就是防"改步长忘了改线"。
     it("每层一条引导线：8 + i*24 + 12 ⇒ 20 / 44，根层没有线", async () => {
@@ -587,17 +587,17 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
             wrapper.get(`[data-testid="org-tree-node-${key}"]`).attributes("aria-level");
 
         // 注：`org-tree-node-*` 这条 testid 的**权威断言在浏览器侧**
-        // （`e2e/mock/task33-org-tree-indent.spec.ts`）。这里只在 `levelOf` 里顺带用到它 ——
+        // 这里只在 `levelOf` 里顺带用到它 —— 同一事实不在 jsdom 再断言一次（浏览器侧 e2e 是权威）。
         // 同一事实不在 jsdom 再断言一次，否则"谁是权威"会变模糊（Lead 裁定）。
         expect(levelOf("d-root")).toBe("1");
         expect(levelOf("d-child")).toBe("2");
         expect(levelOf("d-grand")).toBe("3");
 
-        // task-10 / batch-2 ④（触控）：展开 chevron 的命中区必须 ≥24×24（SC 2.5.8）。
+        // 触控：展开 chevron 的命中区必须 ≥24×24（SC 2.5.8）。
         // `--spacing` = Tailwind 默认 4px 步进（`@theme` 默认值；main.css:290 密度说明、
-        // :367-381 记 D-1842 删掉了此前的 0.21875rem=3.5px 覆盖）⇒ `min-h-7` = 7 步 = 28px，
+        // 密度说明）⇒ `min-h-7` = 7 步 = 28px，
         // 比下限多出的 4px 是余量；`h-6`/`size-6` = 24px 恰好压在下限上（零余量），故仍禁。
-        // jsdom 不求值 Tailwind ⇒ 钉类名，真实 rect 由浏览器侧 rect 导出（task-51）复核。
+        // jsdom 不求值 Tailwind ⇒ 钉类名，真实 rect 由浏览器侧 rect 导出复核。
         const toggles = wrapper.findAll('[data-testid^="org-tree-toggle-"]');
         expect(toggles.length).toBeGreaterThan(0);
         for (const toggle of toggles) {
@@ -609,7 +609,7 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
         wrapper.unmount();
     });
 
-    // task-84：/members 自渲染 main，skip-link 的目标就钉在这里。
+    // /members 自渲染 main，skip-link 的目标就钉在这里。
     // 断言落在**标签名 + 全局 id + 可编程聚焦**上，不测 class —— class 变了不影响无障碍，
     // 而这三件里任何一件掉出来，跳过链接就退化成「只滚动」。
     it("页面根是 main 地标，且是 skip-link 的可聚焦目标", async () => {
@@ -631,13 +631,13 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
 });
 
 /**
- * task-135：本页是**直挂 ModuleStage 的顶层路由页**（router/index.ts 的 /members 记录无 layout），
+ * 本页是**直挂 ModuleStage 的顶层路由页**（router/index.ts 的 /members 记录无 layout），
  * 而 ModuleStage 是 overflow-hidden 的裁剪盒 ⇒ 页面根不声明滚动就永远滚不动（用户报障 ①）。
  * 两条判据都是**结构契约**；jsdom 不求值 Tailwind，故这里钉类名，真实几何（scrollTop 可动、
  * scrollHeight > clientHeight、两栏 rect 等高）由 evidence/2026-11-20-org-members-layout 的真机读数
  * 与 e2e 复核——在 jsdom 里假造 scrollHeight 只会得到一条永远绿的假断言。
  */
-describe("OrgMembersView — 自持滚动与两栏等高（task-135）", () => {
+describe("OrgMembersView — 自持滚动与两栏等高", () => {
     it("页面根是固定工作台，滚动交给成员表内部容器", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
@@ -671,11 +671,11 @@ describe("OrgMembersView — 自持滚动与两栏等高（task-135）", () => {
 });
 
 /**
- * task-1400 M2 / M3 / M6：三条都是「状态没接到渲染」的同一族缺陷 —— 选中态是死变量、
+ * 三条都是「状态没接到渲染」的同一族缺陷 —— 选中态是死变量、
  * 进页不选单元、展开集只恢复 id 不补拉数据。断言落在用户可见/可读的属性上。
  */
-describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400）", () => {
-    it("M2：进页自动选中的行同时带 data-selected 与 aria-selected（不再是死变量）", async () => {
+describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复", () => {
+    it("进页自动选中的行同时带 data-selected 与 aria-selected（不再是死变量）", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         const row = wrapper.get('[data-testid="org-tree-node-u-root"]');
@@ -686,7 +686,7 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
         wrapper.unmount();
     });
 
-    it("M3：进页默认选中根单元 ⇒ 首屏直接出成员表，不再停在「请选择单元」空态", async () => {
+    it("进页默认选中根单元 ⇒ 首屏直接出成员表，不再停在「请选择单元」空态", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         expect(wrapper.find('[data-testid="org-member-hint"]').exists()).toBe(false);
@@ -695,7 +695,7 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
         wrapper.unmount();
     });
 
-    it("M6：localStorage 里已有展开集 ⇒ 不点 chevron 也会补拉并渲染子节点", async () => {
+    it("localStorage 里已有展开集 ⇒ 不点 chevron 也会补拉并渲染子节点", async () => {
         localStorage.setItem(ORG_TREE_EXPANDED_KEY, JSON.stringify(["u-root"]));
         mockFetch(happyHandler);
         const wrapper = await mountView();
@@ -706,7 +706,7 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
     });
 });
 
-describe("OrgMembersView — WUI-013 member semantics", () => {
+describe("OrgMembersView — member semantics", () => {
     it("removes role controls and opens workspace scope from the scope column", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();

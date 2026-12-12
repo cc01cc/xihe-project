@@ -19,14 +19,14 @@ const { t } = useI18n();
 const tree = useOrgUnitTree();
 const query = ref("");
 /**
- * task-1400 M2：选中态此前是**死变量** —— `selectedKey` 只被赋值、模板里没有读取点，
- * 而 reka 的 `selectedKeys` 只从 `modelValue` 派生 ⇒ `data-[selected]` 永不出现。
+ * 选中态必须同时驱动 `<Tree>` 与左侧指示条：reka 的 `selectedKeys` 只从 `modelValue` 派生，
+ * `data-[selected]` 只在 `modelValue` 接上时才出现。
  * reka 的 `modelValue` 收的是**条目对象**（`TreeRoot.js:109` 用 `getKey` 换算），
  * 所以这里存条目本身，既驱动 `<Tree>`（浅底/加粗）也给左侧指示条用。
  */
 const selectedItem = ref<OrgTreeItem | null>(null);
 /**
- * task-1684：动作按钮的显示规则（二选一里选「仅选中行常显」）：
+ * 动作按钮的显示规则（仅选中行常显）：
  * - 选中行：常显，且已有浅底 + 加粗 + 左侧指示条；
  * - 其他行：hover / focus 只做**预览**，进入行内即显示，离开即收起；
  * - 触屏：点行标签会先选中该行，动作按钮随后常显 —— 不依赖 hover。
@@ -144,44 +144,36 @@ async function submitNodeAction(): Promise<void> {
 }
 
 /**
- * 层级缩进：**步长 16 + 基准 8**，与工作区文件树同一套（\`TreeNodeList.vue\` 的
- * \`level * 16 + 8\`）。
+ * 层级缩进：**步长 24 + 基准 8**，与工作区文件树同一套（\`TreeNodeList.vue\` 的
+ * \`level * 16 + 8\` 是同一套公式的对照基准）。
  *
- * <p>task-76：此前这里还并列写着 \`FileTreeNode.vue:41\` 的 \`depth * 16 + 8\` ——
- * 那个组件是死代码（全仓 0 个 import，自 \`abccd7004\` 起被 \`TreeNodeList\` 取代），已随本卡删除。
- * 出处改指真实产品路径，否则注释成了悬空引用。</p>
+ * <p>缩进作用于**整行**（\`TreeItem\` 的 paddingLeft），chevron 与文字一起右移；只缩 label 会让
+ * 折叠箭头逐行对齐，用户读不出层级。行背景仍铺满整行。正常行与 loading / error 占位行共用
+ * 同一套基准，模板里不出现 16/8 字面量。</p>
  *
- * <p>task-33（用户截图报障）：本页此前**只有 loading / error 两种占位行**做了缩进
- * （且写的是 \`level * 16\`，缺基准 8），正常行一处都没有 ⇒ depth 0/1/2 的行首 x 完全相同，
- * 用户看到的"分析组在数据部下面却没有缩进"就是这个。占位态与正常态用不同基准是**同一个 bug
- * 的第二次出现**，所以两处一起收。常量只在本页定义、三处共用，模板里不出现 16/8 字面量。</p>
+ * <p><b>抽 helper 的人请先看这里</b>：缩进常量在文件树与本页各有一份副本，
+ * 统一抽走要另立任务，写面只到 org-members，别只改一处。</p>
  *
- * <p><b>抽 helper 的人请先看这里</b>：\`16/8\` 目前有**三个副本**（上述两个文件 + 本页），
- * 统一抽走要另立卡（本卡写面只到 org-members），别只改一处。</p>
- *
- * <p>task-135（用户截图报障「组织树列表也没有缩进」）：16px 步长在**真实数据**下只有一档
- * （默认组织 + task42probe，深度 0/1），而行容器自带 px-2、左侧又固定让出 28px chevron 列，
- * 16px 的位移被这两样稀释掉，肉眼看等于没有缩进。两件事一起改：</p>
+ * <p>16px 步长在**真实数据**下只有一档（默认组织 + 一个探针单元，深度 0/1），而行容器自带
+ * px-2、左侧又固定让出 28px chevron 列，16px 的位移被这两样稀释掉，肉眼看等于没有缩进。
+ * 因此：</p>
  * <ul>
- *   <li>步长 16 → <b>24</b>（判据 ≥20；三层读数是 8 / 32 / 56）；</li>
+ *   <li>步长取 <b>24</b>（判据 ≥20；三层读数是 8 / 32 / 56）；</li>
  *   <li>每层补 <b>1px 引导线</b>（--border），落在**祖先缩进带的中点**
  *       （8 + i*24 + 12 ⇒ 20 / 44 / …），让「谁是谁的子节点」不再只靠文字起点差。</li>
  * </ul>
  * <p>引导线绝对定位在行内、pointer-events-none，行首底色不受影响。</p>
- *
- * <p>task-922 B（用户截图）：缩进改挂在**整行**（`TreeItem` 的 paddingLeft），chevron 与文字
- * 一起右移 —— task-33 只缩 label 时折叠箭头逐行对齐，用户读不出层级。行背景仍铺满整行。</p>
  */
 const INDENT_STEP = 24;
 const INDENT_BASE = 8;
 /**
- * reka 的 `flattenItems` 给的是 **1 基** `level`（根节点 = 1，实测：根行按 `level * 16` 得到
- * 24px）⇒ 这里减 1 换成 0 基深度，最上层才是基准 8px，与文件树的 `depth * 16 + 8`（depth 0 起）对齐。
+ * reka 的 `flattenItems` 给的是 **1 基** `level`（根节点 = 1）⇒ 这里减 1 换成 0 基深度，
+ * 最上层才是基准 8px，与文件树的 `depth * 16 + 8`（depth 0 起）对齐。
  * 写成 `level - 1` 而不是改模板里的调用点：调用点三处都只说"第几层"，换算只在这里做。
  */
 const indentOf = (level: number) => INDENT_BASE + (level - 1) * INDENT_STEP;
 /**
- * 引导线偏移（task-135）：第 level 层有 level - 1 条线，第 i 条（0 基）落在**第 i 层缩进带的中点**。
+ * 引导线偏移：第 level 层有 level - 1 条线，第 i 条（0 基）落在**第 i 层缩进带的中点**。
  * 8 + i*24 + 12 ⇒ level 2 = [20]，level 3 = [20, 44]，与行 padding-left（8 / 32 / 56）同源同常量，
  * 模板里不出现 20/44 字面量（单测钉的就是这个同源关系）。
  */
@@ -236,7 +228,7 @@ function childrenOf(item: OrgTreeItem): OrgTreeItem[] | undefined {
     if (item.childrenLoading) return [placeholderOf(item, LOADING_SUFFIX)];
     if (item.childrenError) return [placeholderOf(item, ERROR_SUFFIX)];
     /**
-     * task-1418：reka 的 `hasChildren` 是 `!!getChildren(item)`（`TreeRoot.js:118`），
+     * reka 的 `hasChildren` 是 `!!getChildren(item)`（`TreeRoot.js:118`），
      * 空数组也是**真值** ⇒ 无子层的行照样长出 chevron，点开是空的（同形死箭头）。两处收掉：
      * - **搜索态**：命中结果是扁平列表，没有子列表可展开 ⇒ 不给 `children`；
      * - **叶子**：`hasChildren=false` ⇒ 不给 `children`（与下方模板「叶子行没有 chevron」一致）。
@@ -283,14 +275,14 @@ watch(query, (q) => {
 });
 
 /**
- * task-1400 M3 / M6：
- * - M3：进页默认选中（并广播）第一个根单元 —— 首屏右栏直接出成员表，而不是先让用户
+ * 进页初始化：
+ * - 默认选中（并广播）第一个根单元 —— 首屏右栏直接出成员表，而不是先让用户
  *   在左栏点一下才知道要看谁；`selectedKey` 同时是树 `model-value` 的来源，选中态因此可见。
- * - M6：展开集是从 localStorage 恢复的（`useOrgUnitTree:149`），但恢复的只是 id 集合；
- *   子节点要靠 `ensureChildren` 拉。此前只有用户点 chevron 才会触发，刷新后「记得展开」
- *   却显示成收起 —— 这里按恢复的展开集补拉，复用写后重取（下面 watch）的同一段逻辑。
+ * - 展开集从 localStorage 恢复（`useOrgUnitTree:149`），但恢复的只是 id 集合；
+ *   子节点要靠 `ensureChildren` 拉。这里按恢复的展开集补拉，复用写后重取（下面 watch）
+ *   的同一段逻辑。
  *
- * <p><b>task-1418：M6 的补拉原先写成 `for (…) await ensureChildren(id)`，是顺序相关的</b> ——
+ * <p><b>补拉必须与顺序无关</b>：写成 `for (…) await ensureChildren(id)` 时，
  * `loadRoots` 只建可见树顶，嵌套 id 此刻不在树里，`ensureChildren` 的 `findItem` 落空后
  * 静默 return。localStorage 里是 `[子, 父]` 时子的子层再没人拉 ⇒ chevron 向下、内容为空。
  * reka 的 `expanded` 数组顺序不由本仓控制，所以这条时好时坏。现在统一交给
@@ -318,7 +310,7 @@ async function refreshTree(): Promise<void> {
     const selectedKey = selectedItem.value?.key ?? null;
     tree.invalidateChildren();
     await tree.loadRoots();
-    // task-1418：与 onMounted 同一份补拉逻辑（顺序无关），别再写第二个 for 循环。
+    // 与 onMounted 同一份补拉逻辑（顺序无关），别再写第二个 for 循环。
     await tree.restoreExpanded();
     if (!selectedKey) return;
     const next =
@@ -338,8 +330,8 @@ watch(
  * 写入后揭示结果：把某单元标记为展开并拉它的子层。
  *
  * <p>新建子单元落在当前选中单元下；若那个单元在树上是收起的，重取之后新节点依然不出现 ——
- * 用户只看到「已提交」却找不到东西（task-136 真栈实测 2026-11-21）。这里只做「展开 + 拉子层」，
- * 不往本地塞任何节点：节点永远来自服务端读面（J5）。</p>
+ * 用户只看到「已提交」却找不到东西。这里只做「展开 + 拉子层」，
+ * 不往本地塞任何节点：节点永远来自服务端读面。</p>
  */
 async function expandUnit(id: string): Promise<void> {
     if (!findItem(tree.roots.value, id) && !findItem(tree.searchResults.value ?? [], id)) return;
@@ -435,7 +427,7 @@ function retryChildren(item: OrgTreeItem) {
             >
                 {{ nodeNotice }}
             </p>
-            <!-- task-1684：大组织首访只展开根时，说明默认态与下一步入口。 -->
+            <!-- 大组织首访只展开根时，说明默认态与下一步入口。 -->
             <p
                 v-if="tree.firstVisitLimited.value"
                 data-testid="org-tree-first-visit-hint"
@@ -510,11 +502,9 @@ function retryChildren(item: OrgTreeItem) {
                         @focusout="onRowFocusOut($event, fi.value)"
                     >
                         <!--
-                            task-1400 M2：选中态此前**根本没生效** —— `<Tree>` 没接
-                            `model-value`（reka 的 `selectedKeys` 只从它派生），所以
-                            `data-[selected]` 永远不出现，左边浅底与加粗都是死样式。
-                            这里补一条 2px 的左侧指示条（不占布局：绝对定位铺在行内），
-                            与浅底 + 加粗一起构成「当前单元」的三重提示。
+                            选中行补一条 2px 的左侧指示条（不占布局：绝对定位铺在行内），
+                            与浅底 + 加粗一起构成「当前单元」的三重提示。`<Tree>` 的
+                            `model-value` 必须接上：reka 的 `selectedKeys` 只从它派生。
                         -->
                         <span
                             v-if="fi.value.key === selectedItem?.key"
@@ -523,8 +513,7 @@ function retryChildren(item: OrgTreeItem) {
                             class="pointer-events-none absolute inset-y-0 start-0 w-0.5 rounded-full bg-selected-indicator"
                         />
                         <!--
-                            task-922 B（用户截图：`默认组织` / `负责人组` / `执行组` 的箭头左缘同一 x）：
-                            缩进必须作用在**整行内容起点**（chevron 与文字一起右移）。task-33 只缩
+                            缩进必须作用在**整行内容起点**（chevron 与文字一起右移）：只缩
                             label、chevron 钉死在行首 ⇒ 最显眼的折叠箭头仍然逐行对齐，层级看不出来。
                             内联 paddingLeft 覆盖 `px-2` 的左内距、保留右内距；背景仍铺满整行，
                             hover/选中底色边界不动。公式：8 + (level - 1) * 24px。
@@ -562,16 +551,13 @@ function retryChildren(item: OrgTreeItem) {
                         </span>
                         <template v-else>
                             <!--
-                                task-10 / batch-2 ④（触控）：WCAG 2.2 SC 2.5.8 要求 24×24 CSS px。
-                                原先 `p-0.5` + `size-4` 图标，3.5px 栅格下是 1.75×2 + 14 = **17.5px**，
-                                低于门槛（4px 栅格同一组类是 2×2 + 16 = **20px**，同样低于 24）。
-                                改为 `min-h-7 min-w-7`：**本仓 `--spacing` = 4px**（`styles/main.css:290`
-                                的 `@theme` 默认；D-1842 删掉了此前的 3.5px 覆盖）⇒ 7 步 = **28px**
-                                才是带余量的 24 档；`h-6`/`size-6` 今天是 24px，恰好压在下限上
-                                （零余量），别当富余档用。
+                                WCAG 2.2 SC 2.5.8 要求 24×24 CSS px 的命中区。
+                                `p-0.5` + `size-4` 图标在 4px 栅格下只有 2×2 + 16 = **20px**，低于门槛。
+                                用 `min-h-7 min-w-7`：**本仓 `--spacing` = 4px**（`styles/main.css:290`
+                                的 `@theme` 默认）⇒ 7 步 = **28px**，才是带余量的 24 档；
+                                `h-6`/`size-6` 是 24px，恰好压在下限上（零余量），别当富余档用。
                                 图标不上放大（仍 size-4），只把命中区顶到门槛以上；叶子行占位同步宽到 w-7，
-                                否则父行与叶子行的 label 会错开（定格宽差：3.5px 栅格 24.5 − 14 = 10.5px；
-                                4px 栅格 28 − 16 = 12px）。
+                                否则父行与叶子行的 label 会错开（定格宽差：28 − 16 = 12px）。
                             -->
                             <button
                                 v-if="fi.hasChildren"
@@ -604,9 +590,9 @@ function retryChildren(item: OrgTreeItem) {
                                 {{ fi.value.label }}
                             </button>
                             <!--
-                                task-1909 ⑤：中枢组与业务组在树上有可辨标识。只做显示，
+                                中枢组与业务组在树上有可辨标识。只做显示，
                                 kind 本身不可改（重命名照旧走 dblclick/F2）。
-                                未知/缺省的 kind 不渲染任何标识，保持 1909 之前的外观。
+                                未知/缺省的 kind 不渲染任何标识。
                             -->
                             <span
                                 v-if="showCentralKindBadge(fi.value)"

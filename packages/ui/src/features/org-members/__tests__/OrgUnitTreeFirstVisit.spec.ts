@@ -79,7 +79,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("组织树首访展开与动作显示（task-1684）", () => {
+describe("组织树首访展开与动作显示", () => {
     it("首访展开根 + 第 1 层，不继续预取第 2 层，也不写 localStorage", async () => {
         mockFetch(defaultHandler);
         const wrapper = await mountPanel();

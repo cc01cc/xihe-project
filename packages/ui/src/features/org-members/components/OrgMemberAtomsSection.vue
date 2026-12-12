@@ -4,7 +4,7 @@ import { Badge } from "../../../components/ui/badge";
 import { formatPermissionAtom } from "../../../lib/permissionAtomLabels";
 
 /**
- * task-1517：工作区行里的**三段式权限小表**。
+ * 工作区行里的**三段式权限小表**。
  *
  * <p>三段是三份**服务端数据**，本组件只排版、不求交集：</p>
  * <ol>
@@ -14,7 +14,7 @@ import { formatPermissionAtom } from "../../../lib/permissionAtomLabels";
  * </ol>
  *
  * <p>智能体只保留「有效权限」一列：它的上限由工作区绑定与主体授予在服务端求值，
- * 本页不替它拆两段（task-1517 裁定 1：智能体不再出现权限原子段）。</p>
+ * 本页不替它拆两段（智能体不出现权限原子段）。</p>
  */
 type PermissionAtomRow = {
     actionClass: string;
@@ -37,7 +37,7 @@ const { t } = useI18n();
 /**
  * 展示名 + 原始码：`check-atom-display` 只认 `atomDisplayLabel(` 这个本地化入口。
  *
- * <p>task-1554：未登记词表的原子本地化结果就是原始码本身，再拼一次括号就成了
+ * <p>未登记词表的原子本地化结果就是原始码本身，再拼一次括号就成了
  * `instance:admin (instance:admin)` 这种双写。显示名与技术名相同 ⇒ 只印一次。</p>
  */
 function atomDisplayLabel(code: string): string {

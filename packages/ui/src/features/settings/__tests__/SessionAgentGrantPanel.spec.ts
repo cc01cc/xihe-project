@@ -151,7 +151,7 @@ beforeEach(() => {
     installRequestMock();
 });
 
-describe("task-2210 SessionAgentGrantPanel", () => {
+describe("SessionAgentGrantPanel", () => {
     it("renders effective values, source layer, narrowing and the derived toolMode", async () => {
         const wrapper = mountPanel();
         await flushPromises();

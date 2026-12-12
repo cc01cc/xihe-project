@@ -18,7 +18,7 @@ import OrgMemberWorkspaceRow from "./OrgMemberWorkspaceRow.vue";
 import OrgMemberWorkspacePicker from "./OrgMemberWorkspacePicker.vue";
 
 /**
- * task-1517：抽屉里唯一的「工作区」段（账号与智能体共用）。
+ * 抽屉里唯一的「工作区」段（账号与智能体共用）。
  *
  * <p>所有工作区相关动作集中在这里：滚动列表多选加入、已加入行、三段式权限、跳转与移除。
  * 不在抽屉里再开第二个工作区入口。</p>
@@ -140,7 +140,7 @@ async function loadAtomCatalog(): Promise<void> {
 }
 
 /**
- * task-2200: effective-cap rows carry only the canonical atom code. Reuse the
+ * Effective-cap rows carry only the canonical atom code. Reuse the
  * server-localized names and descriptions from the permission catalog instead
  * of printing the machine code; an atom outside the catalog still falls back.
  */

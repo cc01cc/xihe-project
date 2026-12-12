@@ -1,7 +1,7 @@
 import { decideReadMode } from "../../../lib/fileSize";
 import { api, apiAuthHeaders, apiErrorFromResponse } from "../../../composables/api";
 
-/** PLAN-0683 B-1: one preview may read at most 8 MiB; the same number bounds a ranged
+/** One preview may read at most 8 MiB; the same number bounds a ranged
  * attachment response (CP clamps server-side too, see `ATTACHMENT_PREVIEW_BUDGET_BYTES`). */
 export const PREVIEW_BYTE_BUDGET = 8 * 1024 * 1024;
 const PREVIEW_LINES_PER_RANGE = 256;
@@ -80,7 +80,7 @@ async function runtimeReadFilePreview(
     return { content: parts.join(""), truncated };
 }
 
-/** PLAN-0639 M2: `rootId` scopes the read to one declared root of a multi-root workspace. */
+/** `rootId` scopes the read to one declared root of a multi-root workspace. */
 export async function readFilePreview(
     path: string,
     size: number | undefined,
@@ -100,7 +100,7 @@ export async function readFilePreview(
 }
 
 /**
- * PLAN-0683 M2 / BL-381: attachment previews only ever fetch a bounded prefix of the
+ * Attachment previews only ever fetch a bounded prefix of the
  * attachment through one HTTP range request. The preview flow never hands the whole
  * file URL to the browser: full open and download stay explicit user actions.
  *

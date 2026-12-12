@@ -10,9 +10,9 @@ import {
 } from "../composables/useOrgUnitWrites";
 
 /**
- * task-136 写面状态机的机器判据（DSD-1476：每个操作至少一条错误路径，且原文不许改写）。
+ * 写面状态机的机器判据（每个操作至少一条错误路径，且原文不许改写）。
  *
- * 六条错误码逐条对应 CP 的真实返回（G1 真栈取证，readings-g1.json / readings-g1-agent.json）：
+ * 六条错误码逐条对应 CP 的真实返回（真栈取证）：
  * 409 ORG_UNIT_NAME_CONFLICT、422 ORG_UNIT_CYCLE、409 ORG_UNIT_MOVE_CONFIRMATION_REQUIRED、
  * 409 ORG_SCOPE_ROLE_FORBIDDEN、403 FORBIDDEN、404 ORG_UNIT_NOT_FOUND。
  * 这里只驱动状态机（不发真请求），DOM 由 OrgMembersView.spec 钉。
@@ -241,7 +241,7 @@ describe("加成员：先撞 409 再确认（J3）", () => {
             isSelf: true,
             requestId: "req-move",
         });
-        // 409 原文逐字保留（J2：可以显示，但不许改写）。
+        // 409 原文逐字保留（可以显示，但不许改写）。
         expect(writes.pendingMove.value?.detail).toContain("affects 11 workspace(s)");
         expect(writes.pendingMove.value?.derived).toEqual([{ id: "w-1", name: "研发工作区" }]);
         // 确认门不是失败：不置 problem，也不算写过。

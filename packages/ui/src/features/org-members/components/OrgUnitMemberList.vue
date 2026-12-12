@@ -432,7 +432,7 @@ const errorDesc = computed(() =>
                                 {{ t("orgMembers.superAdminBadge") }}
                             </Badge>
                             <!--
-                                task-1909 ⑥：守卫是内建系统预置，不是普通智能体成员。
+                                守卫是内建系统预置，不是普通智能体成员。
                                 徽标只认服务端 `origin`（`SYSTEM_PRESET`），与超管徽标正交：
                                 一名成员可以既是实例超管又是系统预置，两枚徽标同时成立。
                             -->

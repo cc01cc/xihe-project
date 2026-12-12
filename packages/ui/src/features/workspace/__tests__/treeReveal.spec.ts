@@ -75,7 +75,7 @@ describe("定位展开锚定 + 高亮", () => {
     });
 
     // ---- ⓐ 用户手动开文件走 openFile（真实入口，不是直接调 highlightFile） ----
-    it("ⓐ openFile 会定位展开祖先（这是卡面真正缺的那个调用点）", async () => {
+    it("ⓐ openFile 会定位展开祖先（补上缺失的调用点）", async () => {
         const store = useWorkspaceStore();
         vi.mocked(readFilePreview).mockResolvedValue({
             content: "x",

@@ -2,10 +2,10 @@ import { onBeforeUnmount, ref, watch, type Ref } from "vue";
 import { useUserLayoutState } from "../../../composables/useUserLayout";
 
 /**
- * task-1511：成员页左树的宽度状态（拖拽 / 键盘 / 双击复位 / 本地记忆）。
+ * 成员页左树的宽度状态（拖拽 / 键盘 / 双击复位 / 记忆）。
  *
- * 持久面：task-1867 起走 CP `user_layout_preferences.orgTreeWidth`；旧浏览器键
- * 只在登出时清除，不再读回。
+ * 持久面：CP `user_layout_preferences.orgTreeWidth`；
+ * 浏览器键不参与读回，只在登出时清除。
  *
  * 边界：像素区间 [240, 520]，且不超过容器宽 40%。两条同时生效，
  * 取更紧的一条；`<1024` 走上下堆叠，不渲染分隔条，也不应用该宽度。

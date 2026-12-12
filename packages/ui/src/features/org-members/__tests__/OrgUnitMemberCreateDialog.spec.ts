@@ -5,7 +5,7 @@ import { i18n } from "../../../i18n";
 import OrgUnitMemberCreateDialog from "../components/OrgUnitMemberCreateDialog.vue";
 
 /**
- * task-1400 M5（用户 2026-11-28 裁定）：创建成员 = **一个对话框、同一个表单**。
+ * 创建成员 = **一个对话框、同一个表单**。
  * 钉三件事：类型是表单里的字段（切换只换字段、没有下一步）；人类走 `POST /users`
  * 且一次性临时密码页内展示一次；智能体走 principal 创建契约。两者都同批加入当前单元。
  */
@@ -93,7 +93,7 @@ beforeEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("task-1400 M5：单表单创建成员", () => {
+describe("单表单创建成员", () => {
     it("类型是同一个表单里的字段：切换只换字段，没有「下一步」", async () => {
         mockApi(defaultHandler);
         const { wrapper } = await mountDialog();

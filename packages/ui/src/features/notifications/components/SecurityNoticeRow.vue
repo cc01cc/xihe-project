@@ -30,8 +30,8 @@ const actorLabel = computed(() =>
 );
 
 /**
- * 服务端枚举按字符串映射，未知值落中性兜底（task-2070/1999）：
- * `task-2010` 会把 resourceType 从 `scratchpad_note` 切到 `scratchpad_notebook`，
+ * 服务端枚举按字符串映射，未知值落中性兜底：
+ * 服务端会把 resourceType 从 `scratchpad_note` 切到 `scratchpad_notebook`，
  * 写死封闭 union 会让上游切换时整行消失。
  */
 const notificationTypeLabel = computed(() => {

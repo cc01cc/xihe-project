@@ -66,7 +66,7 @@ describe("WorkspaceContainerTabs", () => {
         expect(item.attributes("class") ?? "").not.toMatch(/bg-(primary\/10|muted\/60)/);
     });
 
-    it("渲染一行页签，且带上容器锚点（判据①的 DOM 读数靠 data-container）", () => {
+    it("渲染一行页签，且带上容器锚点（DOM 读数靠 data-container）", () => {
         const wrapper = mountRow({ containerId: "main", tabs: TABS, activeId: "session:s1" });
         const row = wrapper.get('[data-testid="workspace-container-tabs"]');
         expect(row.attributes("data-container")).toBe("main");

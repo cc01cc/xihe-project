@@ -1,8 +1,8 @@
 /**
- * task-1133 要求 4（F5）：未选单元时 6 个写操作按钮的禁用原因必须**可感知**。
+ * 未选单元时 6 个写操作按钮的禁用原因必须**可感知**。
  *
- * <p>修前读数（940 B 段真机 + `probe-baseline.mjs`）：`disabled=6 withHoverCarrier=6
- * persistentHint=false` —— 只有 `title`，不悬停读不到。修后判据：</p>
+ * <p>禁用按钮只有 `title`，不悬停读不到：`disabled=6 withHoverCarrier=6
+ * persistentHint=false`。判据：</p>
  * ① 常驻可见提示存在且文案点明「才能…」；
  * ② 6 个禁用按钮都通过 `aria-describedby` 指向该提示（读屏可读）；
  * ③ 选中单元后提示与关联消失（不制造过期说明）。
@@ -48,7 +48,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("task-1133 F5 禁用原因可感知", () => {
+describe("禁用原因可感知", () => {
     it("未选单元：常驻提示在屏 + 6 个禁用按钮均 aria-describedby 关联", async () => {
         const wrapper = await mountPanel(null);
         const hint = wrapper.get('[data-testid="org-write-needs-selection"]');

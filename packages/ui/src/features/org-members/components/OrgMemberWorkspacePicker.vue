@@ -6,7 +6,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 
 /**
- * task-1517：工作区段的「添加到工作区」选择器。
+ * 工作区段的「添加到工作区」选择器。
  *
  * <p>滚动列表 + 搜索，已加入项置灰且不可重复选择。成员关系由父组件的服务端探测结果决定，
  * 本组件只渲染与收集选择，不发请求。</p>

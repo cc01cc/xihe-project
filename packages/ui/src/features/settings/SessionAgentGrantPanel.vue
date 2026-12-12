@@ -46,7 +46,7 @@ interface GrantSummaryRow {
     effective: string;
     source: string;
     narrowed: string;
-    /** task-2229: the upper-layer boundary this field was checked against. */
+    /** The upper-layer boundary this field is checked against. */
     boundary: string;
 }
 
@@ -299,7 +299,7 @@ function narrowedText(field: GrantField): string {
 }
 
 /**
- * task-2229: name the boundary the session selection was validated against. `available` is the
+ * Names the boundary the session selection was validated against. `available` is the
  * already-intersected pool CP exposes (workspace pool ∩ Agent template baseline for Skills),
  * so the UI never recomputes the intersection itself.
  */

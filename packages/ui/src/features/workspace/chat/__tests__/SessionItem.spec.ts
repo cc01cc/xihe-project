@@ -112,7 +112,7 @@ describe("SessionItem", () => {
  * ③ / WUI-039：行内次级动作静息隐藏，hover/focus 显示；键盘可聚焦，
  * 触摸设备用媒体查询兜底；右键菜单仍是等价入口。h-7 w-7 命中区不变。
  */
-describe("SessionItem 行内 ⋯（ ③ / WUI-039）", () => {
+describe("SessionItem 行内 ⋯", () => {
     it("静息隐藏 ⋯，hover/focus/触屏显示，菜单提供重命名/删除/工作区设置", async () => {
         const session = {
             id: "s1",

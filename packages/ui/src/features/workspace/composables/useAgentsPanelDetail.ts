@@ -4,7 +4,7 @@ import type { AgentPrincipalDetail } from "../../../components/settings/AgentPri
 import type { AgentsPanelState } from "./agentsPanelState";
 
 /**
- * 主体详情抽屉（task-191 / task-972）（task-1098 tranche2 外移）。
+ * 主体详情抽屉。
  *
  * <p>组织成员投影直接携带 `origin`；详情抽屉不再探测第二个列表，也不按来源切换写门。</p>
  */

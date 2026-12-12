@@ -11,10 +11,10 @@ import { ORG_TREE_MIN_WIDTH, useOrgTreeWidth } from "../composables/useOrgTreeWi
 const { t } = useI18n();
 
 /**
- * PLAN-0773 M3（task-240，Lead 2026-11-13 裁 (a)）：组织成员 = **全局模块**（实例级面）。
+ * 组织成员 = **全局模块**（实例级面）。
  * org-units 契约明写「org 与 workspace 平行、不过滤工作区」（openapi.yaml listOrgUnits）
- * ⇒ 本页不挂任何工作区上下文；与工作区容器页 /workspace/:id/members（成员**资格**面，
- * task-236）是两个面，入口也不共享（全局 rail 第 4 项 vs 工作区二级导航）。
+ * ⇒ 本页不挂任何工作区上下文；与工作区容器页 /workspace/:id/members（成员**资格**面）
+ * 是两个面，入口也不共享（全局 rail 第 4 项 vs 工作区二级导航）。
  */
 const selectedUnit = ref<ApiOrgUnitNode | null>(null);
 const treePanel = ref<InstanceType<typeof OrgUnitTreePanel> | null>(null);
@@ -70,7 +70,7 @@ watch(
 );
 const stacked = useMediaQuery("(max-width: 1023px)");
 
-/** task-1511：左树可拖拽，宽度 [240, 520] 且 ≤ 容器 40%，双击复位，localStorage 记忆。 */
+/** 左树可拖拽，宽度 [240, 520] 且 ≤ 容器 40%，双击复位，记忆宽度。 */
 const workspaceRef = ref<HTMLElement | null>(null);
 const {
     width: treeWidthPx,
@@ -90,9 +90,9 @@ function onSelect(unit: ApiOrgUnitNode) {
 }
 
 /**
- * task-1449：写操作全部下沉到树节点与成员表行内。
+ * 写操作全部下沉到树节点与成员表行内。
  * 写成功后只 bump 成员表令牌，让服务端读面重新算 name/depth/hasChildren/orgUnitId；
- * 树自己的写后重取由 `OrgUnitTreePanel` 内部完成（J5，禁乐观更新）。
+ * 树自己的写后重取由 `OrgUnitTreePanel` 内部完成（禁乐观更新）。
  */
 const memberRefresh = ref(0);
 
@@ -102,19 +102,17 @@ function onTreeWritten(): void {
 </script>
 
 <template>
-    <!-- task-22（task-34 改白残项）：页面底与设置区同形态；task-1481 起卡片单独承担白底。
-         task-81：本页直挂 ModuleStage（上方没有 layout 给 main），故页面根由 section 改为 **main**，
+    <!-- 页面底与设置区同形态；卡片单独承担白底。
+         本页直挂 ModuleStage（上方没有 layout 给 main），故页面根用 **main**，
          给出顶层 landmark（W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
-         class 与 data-testid 一字未动 ⇒ 盒子与既有选择器不变；旧注释那句「本页没有 <main>」已随本次改动过期，
-         留着会让下一个人照着它再判一次缺。
+         class 与 data-testid 不动 ⇒ 盒子与既有选择器不变。
 
-         task-135（用户截图报障「组织成员页都没法滚动」）：本页是**直挂 ModuleStage 的顶层路由页**
-         （router/index.ts 的 /members 记录无 layout），而 ModuleStage 是 overflow-hidden 的裁剪盒
-         ⇒ 页面根不声明滚动就永远滚不动（改前实测 1920×1080：main 高 1080 / 内容 4123 /
-         overflowY=visible，滚的是外层 module-stage）。故本 main 自己当滚动容器：
-         flex-1 拿满舞台高度、min-h-0 允许收缩、overflow-y-auto 承担滚动。
-         结构门 internal/A03-xihe/scripts/check-ui-route-scroll.mjs 钉的就是这条判据。 -->
-    <!-- task-1488：工作台式双列，页头固定，树与主表各自吃满剩余高度并内部滚动。 -->
+         本页是**直挂 ModuleStage 的顶层路由页**（router/index.ts 的 /members 记录无 layout），
+         而 ModuleStage 是 overflow-hidden 的裁剪盒 ⇒ 页面根不声明滚动就永远滚不动
+         （1920×1080：main 高 1080 / 内容 4123 / overflowY=visible，滚的是外层 module-stage）。
+         故本 main 自己当滚动容器：flex-1 拿满舞台高度、min-h-0 允许收缩、overflow-y-auto 承担滚动。
+         结构门 check-ui-route-scroll 钉的就是这条判据。 -->
+    <!-- 工作台式双列，页头固定，树与主表各自吃满剩余高度并内部滚动。 -->
     <main
         id="main-content"
         tabindex="-1"
@@ -135,8 +133,8 @@ function onTreeWritten(): void {
             </div>
         </header>
         <!--
-            task-1488：结构借鉴 AppLayout「左 panel + 主列」。
-            task-1511：左树宽度可拖拽（240–520px 且 ≤ 容器 40%，双击复位，本地记忆）；
+            结构借鉴 AppLayout「左 panel + 主列」。
+            左树宽度可拖拽（240–520px 且 ≤ 容器 40%，双击复位，记忆宽度）；
             组织树不折叠，宽度只由分隔条决定；<1024 退化为上下堆叠且不渲染分隔条。
         -->
         <div

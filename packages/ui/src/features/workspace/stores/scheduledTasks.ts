@@ -34,11 +34,11 @@ const OVERVIEW_PAGE_SIZE = 200;
 const OVERVIEW_MAX_PAGES = 25;
 
 /**
- * task-67：列表加载失败是**诊断面**（持久在屏的错误卡），所以要留住整份呈现
+ * 列表加载失败是**诊断面**（持久在屏的错误卡），所以要留住整份呈现
  * （`{ copy, code, technicalDetail }`）而不只是 `copy`。
  *
  * <p>为什么不能只存文案：本页兜底文案是 `errors.unknownCode`（"…联系管理员并**提供错误码**"），
- * 而只存 `copy` 时界面拿不到 `code` ⇒ 文案要求用户做一件界面没提供的事（task-67 实测
+ * 而只存 `copy` 时界面拿不到 `code` ⇒ 文案要求用户做一件界面没提供的事（真栈实测
  * `main.innerText` 里 `hasCode=false`，同一横幅自相矛盾）。原始 detail 仍由调用点的
  * `logger.warn` cause 留痕；这里多存的 `code`/`technicalDetail` 只用于诊断面渲染。</p>
  */
@@ -49,7 +49,7 @@ function errorPresentation(cause: unknown, fallback: string): ErrorPresentation 
 /**
  * RFC 9457 `code` → i18n key（openapi scheduled-tasks 错误表）。
  *
- * D-1706: CP declares one code per trigger/action parameter, so each missing parameter has its own
+ * CP declares one code per trigger/action parameter, so each missing parameter has its own
  * sentence instead of the shared "triggerKind and targetKind are required". An unmapped code still
  * degrades to `code: detail` (below), so a brand-new server code is visible rather than silent.
  */
@@ -73,17 +73,17 @@ export function scheduledTaskErrorText(t: (key: string) => string, cause: unknow
     const code = cause instanceof ApiError ? cause.problem.code : undefined;
     const key = code === undefined ? undefined : SCHEDULED_TASK_ERROR_KEYS[code];
     if (key) return t(`workspace.scheduledTasks.${key}`);
-    // task-45：码表之外的码不再拼 `CODE: english detail`，统一走可读文案入口。
+    // 码表之外的码不拼 `CODE: english detail`，统一走可读文案入口。
     return presentCauseError(t, cause, t("workspace.scheduledTasks.actionFailed")).copy;
 }
 
 /**
- * 处置权（0486 #10）的客户端近似：读 DTO `createdBy` 只投影 principal 名 + 类型，
+ * 处置权的客户端近似：读 DTO `createdBy` 只投影 principal 名 + 类型，
  * 不含 user/principal id，UI 无法核验 `MANAGE_SCHEDULED_TASK` grant。fail-closed：
  * 仅 human 创建者（createdBy.name 命中当前用户 name/email）启用处置，其余禁用并
  * 提示所需授权；CP 仍是权威（无权时 403 可见）。
  *
- * <p>task-1414：入参的 `email` 随契约一起放宽为可空（1413 把 CP 的 email 改成可空，
+ * <p>入参的 `email` 随契约一起放宽为可空（CP 的 email 可空，
  * UI 侧 `User.email` 已同步）。函数体只把它当**比较对象**用，`null` 不会命中任何
  * `createdBy.name`，所以放宽后判定语义一字不变。</p>
  */
@@ -100,7 +100,7 @@ export function canManageScheduledTask(
 export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
     const tasks = ref<ScheduledTask[]>([]),
         loading = ref(false),
-        /** task-67：诊断面需要 `code`/`technicalDetail`，故存整份呈现（不是单个字符串）。 */
+        /** 诊断面需要 `code`/`technicalDetail`，故存整份呈现（不是单个字符串）。 */
         error = ref<ErrorPresentation | null>(null),
         loadedWorkspaceId = ref<string | null>(null),
         mutatingTaskId = ref<string | null>(null),

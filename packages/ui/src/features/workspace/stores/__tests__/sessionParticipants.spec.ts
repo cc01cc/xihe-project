@@ -51,7 +51,7 @@ beforeEach(() => {
     setActivePinia(createPinia());
 });
 
-describe("useSessionParticipantsStore (PLAN-0623)", () => {
+describe("useSessionParticipantsStore", () => {
     it("loads participants and capabilities for the session", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [participant({ participantId: "p-1" })],
@@ -85,7 +85,7 @@ describe("useSessionParticipantsStore (PLAN-0623)", () => {
         expect(store.participants).toBeNull();
     });
 
-    // D23-27：候选 = 我拥有的、且未停用。selfOwned 在 CP 已排除停用，这里再判 disabledAt 是双保险。
+    // 候选 = 我拥有的、且未停用。CP 已排除停用，这里再判 disabledAt 是双保险。
     it("only offers self-owned, enabled participants as speak-as candidates", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [
@@ -155,14 +155,14 @@ describe("useSessionParticipantsStore (PLAN-0623)", () => {
 });
 
 /**
- * PLAN-0660 T5.6 —— user-channel hint 与已读游标。
+ * user-channel hint 与已读游标。
  *
  * 两条不变式（也是"接线没接上就会红"的地方）：
  * 1. hint **不是数据**，它只能触发一次名单重读；未读数永远由 CP 的 `readCursor.mentionCount` 派生。
  *    所以这里不 mock 任何"计数"，只验证 "hint 到达 ⇒ 重读 ⇒ 派生值跟着服务端走"。
  * 2. `applyCursor` 只采用服务端返回的游标（advance-only + clamp 都在 CP），本地不做加减。
  */
-describe("user-channel hints and read cursor (PLAN-0660 T5.6)", () => {
+describe("user-channel hints and read cursor", () => {
     function cursor(mentionCount: number, lastReadEventSeq = 4) {
         return { lastReadEventSeq, mentionCount, updatedAt: "2026-11-05T00:00:00Z" };
     }

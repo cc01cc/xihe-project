@@ -7,19 +7,19 @@ import type { UserQuestionView } from "../../../types/userQuestion";
 const HINT_COALESCE_MS = 300;
 
 /**
- * PLAN-0660 T5.19（M5-D）：当前**用户**的问答投影。
+ * 当前**用户**的问答投影。
  *
  * 与 `sessionParticipants` 的差别**只在作用域**：用户通道是用户级的
  * （`spec/session/user-channel.md` §1/§4 —— 只按 Bearer 认证、不要求 `X-Workspace-Id`、切
  * workspace 不重建连接），所以这里**不按 session 过滤** hint：任何 `user_question` 帧都只说明
  * 「某条 addressed 给我的问题变了」，一律合并成一次投影重拉。
  *
- * 状态语义照 `sessionParticipants`（N3）：
+ * 状态语义照 `sessionParticipants`：
  * - `items === null` = **还没加载**（不是「空列表」）；
  * - `forbidden` = 403；
  * - `error` = 其它失败（可重试）。
  *
- * 三条刻意的性质（对应 T5.19 的「同一 hint 重复到达不重复追加条目」）：
+ * 三条刻意的性质（「同一 hint 重复到达不重复追加条目」）：
  * 1. **hint 只做失效提示**：不追加条目、不猜正文，条目只来自 `GET /user-questions`；
  * 2. 因此重复帧天然幂等 —— 合并窗内的 N 个 hint 只发 1 次请求，且 `items` 是**整体替换**，
  *    不存在「追加两次」的路径；

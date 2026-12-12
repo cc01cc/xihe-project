@@ -101,7 +101,7 @@ export function subscriptionsFromCalendars(
     );
 }
 
-/** The calendar API exposes the persisted subject-bearing name; legacy generic names use the ID. */
+/** The calendar API exposes the persisted subject-bearing name; generic names fall back to the ID. */
 function calendarSubscriptionName(calendar: CalendarListEntry): string {
     const name = calendar.name?.trim() ?? "";
     if (name && name !== "human calendar" && name !== "agent calendar") return name;

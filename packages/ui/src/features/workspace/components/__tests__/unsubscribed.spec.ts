@@ -148,7 +148,7 @@ describe("P1-1 未订阅态", () => {
         expect(store.connected).toBe(false);
     });
 
-    it("⑥ 四态顺序是**显式裁定**：subscribed 判在 connected/connecting 之前", async () => {
+    it("⑥ 四态顺序固定：subscribed 判在 connected/connecting 之前", async () => {
         // 为什么需要这条：在生产不变式下（`reset()` 同时清四个字段、`publishConnection`
         // 先置 subscribed=true），`!subscribed ⇒ connecting/connected 均为 false`，
         // 于是把 `!subscribed` 挪到最后**不改变任何可观测行为** —— 那是等价变异。

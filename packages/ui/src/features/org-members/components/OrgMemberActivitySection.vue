@@ -19,7 +19,7 @@ import {
 import { parseHumanSubjectSummary, type HumanSubjectSummary } from "../subjectSummary";
 
 /**
- * task-1888: the human half of the unified subject-detail shell.
+ * The human half of the unified subject-detail shell.
  *
  * <p>The server reads exactly one workspace at a time. This component never fans out over
  * sessions or workspaces to reconstruct a run list; the workspace selector only changes which

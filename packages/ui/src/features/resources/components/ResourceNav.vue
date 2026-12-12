@@ -26,7 +26,7 @@ import {
 } from "../../../lib/settingsIa";
 
 /**
- * task-2165 / WUI-007: the resource-area navigation must not render available
+ * The resource-area navigation must not render available
  * entries with the same disabled-looking treatment as backend gaps.
  *
  * <p>The available entry keeps the normal foreground contrast and hover

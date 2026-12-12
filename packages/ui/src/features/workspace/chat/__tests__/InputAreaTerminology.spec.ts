@@ -189,7 +189,7 @@ beforeEach(() => {
 });
 
 describe("composer 两词制（发送 / 抄送）", () => {
-    it("① 栏位定义：发送 = 收件人（多选），抄送 = 抄送；代发身份栏已移除（ / ③）", async () => {
+    it("① 栏位定义：发送 = 收件人（多选），抄送 = 抄送；代发身份栏已移除", async () => {
         const wrapper = mountInputArea();
         await flushPromises();
 
@@ -278,7 +278,7 @@ describe("composer 两词制（发送 / 抄送）", () => {
         expect(wrapper.text()).not.toContain("账号发出");
     });
 
-    it("③ 抄送候选里有人类参与者（改前/改后都成立，防线不是本次新增）", async () => {
+    it("③ 抄送候选里有人类参与者", async () => {
         const wrapper = mountInputArea();
         await flushPromises();
         await wrapper.get('[data-testid="cc-expand"]').trigger("click");
@@ -297,7 +297,7 @@ describe("composer 两词制（发送 / 抄送）", () => {
         wrapper.unmount();
     });
 
-    it("④ 发送候选含真人（ 放开；改前读数 humans=0 / agents=2）", async () => {
+    it("④ 发送候选含真人", async () => {
         // 起 CP 接受人类 TO（真人只收通知、不作答），UI 的 kind 过滤是能力缺失。
         // 读数：花名册 2 AGENT + 2 HUMAN，两者都进候选 ⇒ total 4。
         const wrapper = mountInputArea();

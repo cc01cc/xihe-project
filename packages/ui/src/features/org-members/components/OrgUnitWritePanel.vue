@@ -39,19 +39,19 @@ import {
 import OrgUnitWriteActions from "./OrgUnitWriteActions.vue";
 
 /**
- * task-136：组织成员页的写面（六个操作的真实入口）。
+ * 组织成员页的写面（六个操作的真实入口）。
  *
  * <p>分工：本组件只管「采集输入 + 渲染服务端原文」；契约调用、确认门（409
  * `ORG_UNIT_MOVE_CONFIRMATION_REQUIRED`）、错误原文的留存都在
  * `useOrgUnitWrites`。写成功后**不**在本地改树/改列表 —— 由父页 bump 刷新令牌重取
- * 读面（J5，task-43 已裁：不乐观插入）。</p>
+ * 读面（不乐观插入）。</p>
  *
  * <p>三个刻意的「不做」：</p>
  * <ul>
  * <li><b>不预检环/重名</b>：本地树只是可见子集，预检等于替服务端判定，还会让
- * 422 `ORG_UNIT_CYCLE` / 409 `ORG_UNIT_NAME_CONFLICT` 变成死分支（J2 要求这些原文可见）。</li>
+ * 422 `ORG_UNIT_CYCLE` / 409 `ORG_UNIT_NAME_CONFLICT` 变成死分支（这些原文必须可见）。</li>
  * <li><b>不做整集角色勾选</b>：契约没有 GET preset-bindings 读面，整集提交会静默清掉既有绑定
- * （Lead 2026-11-21 裁定：只做逐条新增 + 单条解绑，先以空集建立基线）。</li>
+ * （只做逐条新增 + 单条解绑，先以空集建立基线）。</li>
  * <li><b>不把 409 里的计数当精确清单</b>：原文只有数字（无数组），本地派生会少报（服务端把 UI
  * 看不见的工作区也算进去）⇒ 界面上必须写「可能不全」。</li>
  * </ul>
@@ -72,9 +72,9 @@ const mode = ref<WriteMode | null>(null),
     subjectLabels = ref<Record<string, string>>({}),
     subjectLoading = ref(false),
     subjectError = ref(""),
-    /** R23（task-954）：成员可多选 —— 复选框绑定该数组，提交时逐个落位。 */
+    /** 成员可多选 —— 复选框绑定该数组，提交时逐个落位。 */
     subjectIds = ref<string[]>([]),
-    /** R28（task-954）：写入前先显式确认一次，文案承诺的「需要你确认」必须真的发生。 */
+    /** 写入前先显式确认一次，文案承诺的「需要你确认」必须真的发生。 */
     addConfirmPending = ref(false),
     /** 409 确认门期间暂存的剩余待放置主体；确认成功后接着逐个写入。 */
     addQueueRest = ref<string[]>([]),
@@ -150,7 +150,7 @@ function resetTransient(): void {
 
 async function open(target: WriteMode): Promise<void> {
     resetTransient();
-    // R22（task-954）：toolbar 入口在没有选中单元时一律禁用；这里只防程序化调用。
+    // toolbar 入口在没有选中单元时一律禁用；这里只防程序化调用。
     // `create` 例外是为了让「父单元：顶层」这一态可见（提交仍被 `!unit` 挡住，不发必然 403 的请求）。
     if (target !== "create" && !props.unit) {
         noticeOk.value = false;
@@ -211,7 +211,7 @@ async function loadSubjects(): Promise<void> {
     try {
         const unit = props.unit;
         if (!unit) return;
-        // task-985：候选判断在服务端（全树未归属 + 未停用），UI 不再取全集后本地过滤。
+        // 候选判断在服务端（全树未归属 + 未停用），UI 不取全集后本地过滤。
         // 已归属主体从候选面消失是本端点的判据，而不是客户端的过滤结果。
         const rows = await api.listOrgUnitMemberCandidates(unit.id, {
             memberKind: memberKind.value,
@@ -373,7 +373,7 @@ async function unbindRole(roleId: string): Promise<void> {
 }
 
 function finish(): void {
-    // 成功才关窗：失败必须把原文留在屏幕上（J2），所以关窗与否由各 submit 决定。
+    // 成功才关窗：失败必须把原文留在屏幕上，所以关窗与否由各 submit 决定。
     mode.value = null;
     writes.clearProblem();
     noticeOk.value = true;
@@ -821,7 +821,7 @@ defineExpose({ open, openForMember });
                         </p>
                     </template>
 
-                    <!-- 服务端原文：六条错误逐条可见（J2），不改写、不合并 -->
+                    <!-- 服务端原文：六条错误逐条可见，不改写、不合并 -->
                     <Alert v-if="problem" variant="destructive" data-testid="org-write-problem">
                         <AlertTitle>{{ t("orgMembers.writeProblemTitle") }}</AlertTitle>
                         <AlertDescription>

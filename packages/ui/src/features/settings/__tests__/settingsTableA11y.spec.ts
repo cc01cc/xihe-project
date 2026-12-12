@@ -8,9 +8,9 @@ import type * as apiModule from "../../../composables/api";
 import RolesView from "../../../views/settings/RolesView.vue";
 
 /**
- * task-1016 —— 设置区表格行操作按钮的**可访问名称**抽象断言。
+ * 设置区表格行操作按钮的**可访问名称**抽象断言。
  *
- * <p>事故（task-940 走查 / settings 预设表）：每行「操作」列的编辑按钮只有
+ * <p>事故（settings 预设表走查）：每行「操作」列的编辑按钮只有
  * `<Pencil aria-hidden>`，既无 `aria-label` 也无 `title` ⇒ AX 树里是 12 个无名「按钮」；
  * 删除按钮只有 `disabled` + `title`。这类缺陷人眼看不出来，必须由断言兜住。</p>
  *
@@ -220,7 +220,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("task-1016 · 设置区表格控件的可访问名称", () => {
+describe("设置区表格控件的可访问名称", () => {
     it("全量覆盖面：settings 下每个 <table> 里的图标按钮都必须声明名称", () => {
         const tableFiles = Object.entries(SETTINGS_TABLE_SOURCES)
             .filter(([, source]) => tableRegions(source).length > 0)

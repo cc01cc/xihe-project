@@ -6,9 +6,9 @@ import { setOnlySelectValue } from "../../../test-utils/select";
 import OrgUnitWritePanel from "../components/OrgUnitWritePanel.vue";
 
 /**
- * task-954：组织单元弹窗族的语义正确性（R20/R22/R23/R28）。
+ * 组织单元弹窗族的语义正确性。
  *
- * <p>本 spec 刻意不测视觉形态（组织页将由 task-934 的树内就地编辑重做），只钉四件
+ * <p>本 spec 刻意不测视觉形态（视觉由树内就地编辑承担），只钉四件
  * 用户可观察的事实：新建时父单元可见、未选中不发必然 403 的请求、加成员可搜可多选、
  * 文案承诺的「需要你确认」真的先发生再写入。</p>
  */
@@ -91,7 +91,7 @@ beforeEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("task-954 R20/R22：新建子单元的父单元与禁用门", () => {
+describe("新建子单元的父单元与禁用门", () => {
     it("未选中单元 ⇒ 「新建子单元」禁用、tooltip 说明原因、点击不发请求", async () => {
         mockApi(() => ({ status: 200, body: { nodes: [] } }));
         const wrapper = await mountPanel(null);
@@ -108,7 +108,7 @@ describe("task-954 R20/R22：新建子单元的父单元与禁用门", () => {
         wrapper.unmount();
     });
 
-    it("选中单元 ⇒ 新建表单只读显示父单元名称（R20）", async () => {
+    it("选中单元 ⇒ 新建表单只读显示父单元名称", async () => {
         mockApi(() => ({ status: 200, body: { nodes: [] } }));
         const wrapper = await mountPanel(UNIT);
 
@@ -119,7 +119,7 @@ describe("task-954 R20/R22：新建子单元的父单元与禁用门", () => {
         wrapper.unmount();
     });
 
-    it("程序化打开 create 且无选中 ⇒ 父单元显示「顶层」，提交按钮禁用（R20+R22）", async () => {
+    it("程序化打开 create 且无选中 ⇒ 父单元显示「顶层」，提交按钮禁用", async () => {
         mockApi(() => ({ status: 200, body: { nodes: [] } }));
         const wrapper = await mountPanel(null);
 
@@ -135,8 +135,8 @@ describe("task-954 R20/R22：新建子单元的父单元与禁用门", () => {
     });
 });
 
-describe("task-954 R28/R23：加成员先确认、可多选", () => {
-    it("人工多选：首击只落确认态（零写请求），确认后 N 条 PUT（R23+R28）", async () => {
+describe("加成员先确认、可多选", () => {
+    it("人工多选：首击只落确认态（零写请求），确认后 N 条 PUT", async () => {
         mockApi((url) => {
             if (url.pathname.endsWith("/member-candidates")) {
                 return {
@@ -167,7 +167,7 @@ describe("task-954 R28/R23：加成员先确认、可多选", () => {
         await wrapper.get('[data-testid="org-write-add-member"]').trigger("click");
         await vi.waitFor(() => expect(dialog("org-write-subject-m-1")).toBeTruthy());
 
-        // task-985：请求必须打到 candidate 端点，且不再调全集目录面。
+        // 请求必须打到 candidate 端点，且不调全集目录面。
         expect(candidateCalls().length, "加成员候选必须走 /member-candidates").toBe(1);
         expect(dialog("org-write-subject-m-1")).toBeTruthy();
         expect(
@@ -242,7 +242,7 @@ describe("task-954 R28/R23：加成员先确认、可多选", () => {
         await setOnlySelectValue(wrapper, "agent_principal");
         await vi.waitFor(() => expect(dialog("org-write-subject-p-1")).toBeTruthy());
 
-        // task-985：智能体模式同样走 candidate 端点，不再调 /agent-principals 全集。
+        // 智能体模式同样走 candidate 端点，不调 /agent-principals 全集。
         expect(
             calls.filter((call) => call.path.startsWith("/api/v1/agent-principals")),
             "不得再取全量 agent principal 后本地过滤",

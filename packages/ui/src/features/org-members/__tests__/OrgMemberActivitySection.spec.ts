@@ -79,7 +79,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe("OrgMemberActivitySection（task-1888）", () => {
+describe("OrgMemberActivitySection", () => {
     it("reads one workspace aggregate and never renders an unreadable title", async () => {
         const wrapper = mountSection(summary());
         await flushPromises();

@@ -43,7 +43,7 @@ function mountNav() {
     });
 }
 
-describe("ResourceNav (task-2165 / WUI-007)", () => {
+describe("ResourceNav", () => {
     it("renders available entries with full-foreground contrast and no unavailable badge", () => {
         const wrapper = mountNav();
         for (const id of ["model-templates", "agent-templates"]) {

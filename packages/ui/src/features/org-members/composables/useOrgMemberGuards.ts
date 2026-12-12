@@ -11,7 +11,7 @@ export interface UseOrgMemberGuardsOptions {
 }
 
 /**
- * task-1474：成员写操作护栏。
+ * 成员写操作护栏。
  *
  * <p>身份只看登录账号与实例能力/原子；超管只看实例角色绑定里的 `SUPER_ADMIN` 角色身份，
  * 不按显示名或成员名特判。绑定读不到时 fail-closed：移出统一禁止并给出可读原因，
@@ -63,7 +63,7 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
     }
 
     /**
-     * task-1909 ⑥：守卫是内建系统预置（`origin=SYSTEM_PRESET`），不是普通用户账号。
+     * 守卫是内建系统预置（`origin=SYSTEM_PRESET`），不是普通用户账号。
      * 只认服务端 `origin` 投影，不按 `memberKind`、显示名或 id 前缀推断 —— 人类成员永远
      * 没有 `origin`，普通智能体是 `USER`，两者都不该被标成系统预置。
      */
@@ -92,7 +92,7 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         const permission = permissionGuardReason();
         if (permission) return permission;
         if (!canManageMembers.value) return t("orgMembers.guardManageMembers");
-        // task-1558：更具体的原因优先。超管自锁是比「不能改自己」更强的约束，
+        // 更具体的原因优先。超管自锁是比「不能改自己」更强的约束，
         // 必须排在 isSelf 之前，否则超管账号永远只看到 self 文案。
         if (isSelfSuperAdmin(member)) return t("orgMembers.guardSelfSuperAdmin");
         if (isSelf(member)) return t("orgMembers.guardSelf");

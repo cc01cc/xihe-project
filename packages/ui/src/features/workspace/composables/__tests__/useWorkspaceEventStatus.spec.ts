@@ -7,7 +7,7 @@ import { useWorkspaceConnectionStore } from "../../../../stores/workspaceConnect
 import { useWorkspaceEventStatus } from "../useWorkspaceEventStatus";
 
 /**
- * 文件事件连接态四态派生（task-10 item 3 / batch-2 #3）。
+ * 文件事件连接态四态派生。
  *
  * <p><b>为什么单独测这个 composable</b>：它是状态栏与聊天页徽标的**唯一派生链**。
  * 收敛之前两处各写一套（状态栏四态、页面二态），同一屏会同时说「未订阅」和「重连中」。

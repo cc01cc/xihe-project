@@ -2,8 +2,8 @@ import { ref } from "vue";
 import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
 
 /**
- * PLAN-0773 M3-1（task-240）：组织单元树的状态机。与渲染（reka-ui Tree）分离 ——
- * 懒加载的判据（卡面 ①）是**请求计数**，只有状态机能被单测直接驱动，DOM 断言证明不了
+ * 组织单元树的状态机。与渲染（reka-ui Tree）分离 ——
+ * 懒加载的判据是**请求计数**，只有状态机能被单测直接驱动，DOM 断言证明不了
  * 「首屏只发一个请求」。
  *
  * <p>懒加载语义（openapi.yaml listOrgUnits）：无参 = 可见树顶；`parentId` = 直接子级；
@@ -12,10 +12,10 @@ import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
  */
 export const ORG_TREE_EXPANDED_KEY = "xihe-org-tree-expanded";
 /**
- * task-1684：首访默认展开的节点预算。首屏只展开「根 + 第 1 层」，超过预算时退回
+ * 首访默认展开的节点预算。首屏只展开「根 + 第 1 层」，超过预算时退回
  * 只展示根（不展开任何根），并把 `firstVisitLimited` 交给面板提示。
  *
- * <p>取 40 落在卡面 30–50 的区间内；预算按**已加载节点**计（根自身 + 第 1 层子级），
+ * <p>取 40 落在 30–50 的合理区间内；预算按**已加载节点**计（根自身 + 第 1 层子级），
  * 不是按请求数计。</p>
  */
 export const ORG_TREE_FIRST_VISIT_NODE_LIMIT = 40;
@@ -50,7 +50,7 @@ function fetchChildren(parentId: string): Promise<ApiOrgUnitNode[]> {
 }
 
 /**
- * task-922 A：把成员行引用的单元名补进注册表。
+ * 把成员行引用的单元名补进注册表。
  *
  * <p>读面契约（openapi `OrgUnitMemberView`）只给 `orgUnitId`，不带单元名；而树是**懒加载**的，
  * 未展开的单元从来没进过 `orgUnitNames` ⇒ 「所在单元」列会退回 UUID。这里只在**确有缺失**时，
@@ -201,7 +201,7 @@ export function useOrgUnitTree() {
     }
 
     /**
-     * task-1684：首访展开策略。
+     * 首访展开策略。
      *
      * <p>只有**从未写过**展开键时才生效；用户手动操作过（哪怕存的是空数组）就完全按
      * 用户状态恢复。默认展开根 + 第 1 层，预算 `ORG_TREE_FIRST_VISIT_NODE_LIMIT`：
@@ -264,12 +264,12 @@ export function useOrgUnitTree() {
     }
 
     /**
-     * task-1418：按展开集补拉子层，**与 id 的顺序无关**。
+     * 按展开集补拉子层，**与 id 的顺序无关**。
      *
      * <p><b>为什么不能直接遍历 `expandedIds` 逐个 `ensureChildren`</b>：`loadRoots` 只建
      * **可见树顶**，每个 item 的 `children` 还是空数组 ⇒ 嵌套 id 在这一刻根本不在树里，
      * `ensureChildren` 的 `findItem` 落空后**静默 return**。于是 `[父, 子]` 正常、
-     * `[子, 父]` 时子的子层再没人拉 —— chevron 向下、内容为空（用户 2026-11-28 截图）。
+     * `[子, 父]` 时子的子层再没人拉 —— chevron 向下、内容为空。
      * reka 的 `expanded` 数组顺序不由本仓控制，所以这条时好时坏，静态正则发现不了。</p>
      *
      * <p><b>做法</b>：fixed-point 反复扫描。每轮只对「已在树中、且真的需要拉」的 id 发请求；
@@ -310,7 +310,7 @@ export function useOrgUnitTree() {
      *
      * <p>只调 `loadRoots()` 刷新不到子层 —— `ensureChildren` 对 `childrenLoaded` 的节点
      * 直接 return（懒加载的本意）。而写操作会改 `name` / `depth` / `hasChildren` / 成员归属，
-     * 这些都在子层里 ⇒ 必须先作废再按展开态重拉（task-136 J5，禁乐观更新）。</p>
+     * 这些都在子层里 ⇒ 必须先作废再按展开态重拉（禁乐观更新）。</p>
      */
     function invalidateChildren(): void {
         const walk = (items: OrgTreeItem[]): void => {

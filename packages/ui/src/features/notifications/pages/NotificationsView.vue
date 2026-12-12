@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1579 / D-1964（A1+A2）：全局「消息」页。
+ * 全局「消息」页。
  *
  * 只做两件事，且都复用既有按人读面：
  * - 待答问题：`useUserQuestionsStore`（`GET /api/v1/user-questions`，按人、仅 pending）；
@@ -199,7 +199,7 @@ const pageEmpty = computed(
 const questionsForbidden = computed(() => forbidden.value);
 const securityForbidden = computed(() => securityNotices.forbidden.value);
 
-/** 分区通知状态由 task-2070 读模型派生；403 归页面既有的 forbidden 块。 */
+/** 分区通知状态由读模型派生；403 归页面既有的 forbidden 块。 */
 const securityNoticeText = computed(() => t(SECURITY_NOTICE_TEXT_KEYS[securityNotices.kind.value]));
 
 async function reloadQuestions(): Promise<void> {

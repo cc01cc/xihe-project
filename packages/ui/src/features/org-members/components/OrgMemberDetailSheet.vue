@@ -17,12 +17,12 @@ import OrgMemberInstanceAgentSection from "./OrgMemberInstanceAgentSection.vue";
 import OrgMemberWorkspaceSection from "./OrgMemberWorkspaceSection.vue";
 import ShortIdText from "../../../components/ShortIdText.vue";
 
-/** task-1517 按成员类型分支；task-1556 容器改为居中 Dialog（`workbench` 宽档、`max-h-[80vh]` 可滚）。
+/** 按成员类型分支；容器是居中 Dialog（`workbench` 宽档、`max-h-[80vh]` 可滚）。
  * 权限只有一份服务端求值结果，本页不交集运算。 */
 const props = defineProps<{
     member: ApiOrgUnitMember | null;
     open: boolean;
-    /** 成员直接挂载单元的名字；task-1474 写操作护栏，false 隐藏按钮，原因常驻显示。 */
+    /** 成员直接挂载单元的名字；写操作护栏为 false 时隐藏按钮，原因常驻显示。 */
     unitName: string;
     canRemove?: boolean;
     blockedReason?: string;
@@ -63,7 +63,7 @@ const kindLabel = computed(() =>
                 data-testid="org-member-detail"
             >
                 <!--
-                    基本信息 + 所属单元 = 同一族（task-182 J1 合并）：归属由成员视图自带的
+                    基本信息 + 所属单元 = 同一族：归属由成员视图自带的
                     orgUnitId 派生，0 次额外请求，因此它不是独立语义组，而是身份组内的子块。
                 -->
                 <section data-testid="org-member-detail-identity">
@@ -78,7 +78,7 @@ const kindLabel = computed(() =>
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
                         {{ t("orgMembers.detailIdLabel") }}:
-                        <!-- task-1533：原先直接印 36 字符全量 UUID，是本卡点名的两套截断口径之一。 -->
+                        <!-- 成员 id 统一用短码截断，不直接印 36 字符全量 UUID。 -->
                         <span data-testid="org-member-detail-id">
                             <ShortIdText :uuid="member.memberId" />
                         </span>
@@ -104,15 +104,15 @@ const kindLabel = computed(() =>
                     @changed="forwardChanged"
                 />
 
-                <!-- 账号专属：实例级权限包（task-1517 词表，不再出现「角色」）。 -->
+                <!-- 账号专属：实例级权限包（词表只出现「权限包」）。 -->
                 <OrgMemberAccessSection v-if="member.memberKind === 'human'" :member="member" />
 
                 <!-- 工作区：账号与智能体共用；加入、权限、跳转、移除都在这里。 -->
                 <OrgMemberWorkspaceSection :member="member" @close="emit('update:open', false)" />
 
                 <!--
-                    动作：task-136 起两个入口都接真实契约（写窗口是唯一实现点）。
-                    task-1407 F3：点击**不再关抽屉**；task-1407 F4：移除类必须有危险态。
+                    动作：两个入口都接真实契约（写窗口是唯一实现点）。
+                    点击动作**不关抽屉**；移除类必须有危险态。
                 -->
                 <section
                     class="mt-4 space-y-2 border-t pt-4"

@@ -1,7 +1,7 @@
 import { ApiError } from "../../../composables/api";
 
 /**
- * PLAN-0660 T5.20：把「提交答案失败」映射成本地化文案的 **i18n key**。
+ * 把「提交答案失败」映射成本地化文案的 **i18n key**。
  *
  * 为什么不直显 CP 的 `detail`：那是服务端英文诊断串（`docs/api/inventory.md` 的
  * `POST /user-questions/{id}/answer` 一节），既是内部措辞、也会随实现变；用户需要的是

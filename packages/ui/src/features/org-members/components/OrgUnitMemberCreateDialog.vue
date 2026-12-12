@@ -18,7 +18,7 @@ import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
 import { validateField } from "../../../lib/formValidation";
 
 /**
- * task-1400 M5（用户 2026-11-28 裁定）：**创建成员就发生在当前选中单元的成员表里**。
+ * **创建成员就发生在当前选中单元的成员表里**。
  *
  * <p>「表内/表底 ＋」→ 一个对话框、**同一个表单**：顶部选「类型 = 人类 / 智能体」，
  * 选中哪个类型就展开该类型的字段，**一个提交按钮**。不做下一步向导、不开第二个窗口。</p>
@@ -26,7 +26,7 @@ import { validateField } from "../../../lib/formValidation";
  * <p>两条创建链路的差别只在「先建主体、再放进单元」的前半步：
  * 人类 `POST /users`（不给密码 ⇒ 服务端生成一次性 `temporaryPassword`，页内展示 + 一键复制，
  * 不发邮件）；智能体 `POST /agent-principals`。后半步都走 `PUT .../members/{id}`，
- * 成功后只回调父级重取读面（J5：不在这里改本地副本）。</p>
+ * 成功后只回调父级重取读面（不在这里改本地副本）。</p>
  */
 const props = defineProps<{
     unit: ApiOrgUnitNode | null;

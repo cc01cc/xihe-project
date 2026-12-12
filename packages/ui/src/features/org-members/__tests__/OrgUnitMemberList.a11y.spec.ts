@@ -75,7 +75,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("OrgUnitMemberList — 含子单元成员开关可访问名（task-1849）", () => {
+describe("OrgUnitMemberList — 含子单元成员开关可访问名", () => {
     it.each([
         ["zh-Hans", "含子单元成员"],
         ["en", "Include sub-unit members"],

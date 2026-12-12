@@ -66,7 +66,7 @@ beforeEach(() => {
     vi.mocked(request).mockImplementation(async () => session());
 });
 
-describe("templateLabel (DS ③)", () => {
+describe("templateLabel", () => {
     it("does not append a second version when the name already ends with it", () => {
         expect(templateLabel("openai-chat-completions default v2", 2)).toBe(
             "openai-chat-completions default v2",
@@ -91,7 +91,7 @@ describe("templateLabel (DS ③)", () => {
     });
 });
 
-describe("SessionContextTemplate labels and width (DS ③)", () => {
+describe("SessionContextTemplate labels and width", () => {
     it("renders the current label once, without a duplicated version", async () => {
         const wrapper = mount(Panel, {
             props: { sessionId: "a" },

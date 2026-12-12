@@ -110,7 +110,7 @@ describe("WorkspaceSessionGroups standalone group", () => {
      * 两条顺序断言**同时**成立才算绿（的护栏；下面 A、B 各自还有一条专属用例，
      * 因为「两条同时绿」是验收，而「各自能单独变红」是判别力）。
      */
-    it("A+B: standalone 在最上，且当前工作区仍在工作区组里第一个（ ③ / ）", async () => {
+    it("A+B: standalone 在最上，且当前工作区仍在工作区组里第一个", async () => {
         vi.spyOn(api, "listWorkspaces").mockResolvedValue([
             workspaceRow(WS_ID, "Ws"),
             workspaceRow(OTHER_WS_ID, "Other"),
@@ -251,7 +251,7 @@ describe("WorkspaceSessionGroups standalone group", () => {
  * ③：工作区组行同样不能只靠 hover。⋯ 常驻 + 菜单三项
  * （工作区设置 / 成员 / 导入源），且 ⋯ 的 testid 带工作区 id（一栏多组时不串号）。
  */
-describe("工作区行 ⋯（ ③）", () => {
+describe("工作区行 ⋯", () => {
     it("每个工作区组行都有常驻 ⋯，菜单含 设置/成员/导入源", async () => {
         useSessionStore();
         const wrapper = await mountGroups();

@@ -234,7 +234,7 @@ describe("ChatPanel empty-state recipient truth", () => {
     });
 });
 
-describe("ChatPanel session history state (WUI-055)", () => {
+describe("ChatPanel session history state", () => {
     it("shows a loading state instead of the new-session empty state while history is in flight", async () => {
         let releaseHistory!: (messages: never[]) => void;
         vi.mocked(api.getMessages).mockImplementationOnce(
