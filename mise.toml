@@ -158,9 +158,6 @@ dir = "packages/runtime"
 run = "node ../../packages/xhkit/src/gates/cargo-run.mts test --lib"
 dir = "packages/runtime"
 
-[tasks."test:e2e:host"]
-run = "node packages/xhkit/src/cli.mts e2e host"
-
 [tasks."test:e2e:host:real"]
 run = "node packages/xihe-cli/bin.mjs test real"
 
