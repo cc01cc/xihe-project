@@ -98,7 +98,7 @@ HarnessImportReport:
   type: object
   additionalProperties: false
   description: |
-    task-1819: the completed import report. `dryRun` reports WOULD_IMPORT/WOULD_SKIP
+    The completed import report. `dryRun` reports WOULD_IMPORT/WOULD_SKIP
     instead of writing. Counts and outcomes cover only the sessions actually scanned
     before the run budget; issues carry per-session or per-event failures.
   required:

@@ -181,6 +181,81 @@ func (e AgentChatRequestToolWaitOrigins) Valid() bool {
 	}
 }
 
+// Defines values for AgentCloneRequestMode.
+const (
+	AgentCloneRequestModeRuntime  AgentCloneRequestMode = "runtime"
+	AgentCloneRequestModeTemplate AgentCloneRequestMode = "template"
+)
+
+// Valid indicates whether the value is a known member of the AgentCloneRequestMode enum.
+func (e AgentCloneRequestMode) Valid() bool {
+	switch e {
+	case AgentCloneRequestModeRuntime:
+		return true
+	case AgentCloneRequestModeTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentGovernanceDecisionSummaryOutcome.
+const (
+	AgentGovernanceDecisionSummaryOutcomeAllow AgentGovernanceDecisionSummaryOutcome = "allow"
+	AgentGovernanceDecisionSummaryOutcomeDefer AgentGovernanceDecisionSummaryOutcome = "defer"
+	AgentGovernanceDecisionSummaryOutcomeDeny  AgentGovernanceDecisionSummaryOutcome = "deny"
+)
+
+// Valid indicates whether the value is a known member of the AgentGovernanceDecisionSummaryOutcome enum.
+func (e AgentGovernanceDecisionSummaryOutcome) Valid() bool {
+	switch e {
+	case AgentGovernanceDecisionSummaryOutcomeAllow:
+		return true
+	case AgentGovernanceDecisionSummaryOutcomeDefer:
+		return true
+	case AgentGovernanceDecisionSummaryOutcomeDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentGovernanceDecisionSummarySubjectKind.
+const (
+	AgentGovernanceDecisionSummarySubjectKindApproval     AgentGovernanceDecisionSummarySubjectKind = "approval"
+	AgentGovernanceDecisionSummarySubjectKindUserQuestion AgentGovernanceDecisionSummarySubjectKind = "user_question"
+)
+
+// Valid indicates whether the value is a known member of the AgentGovernanceDecisionSummarySubjectKind enum.
+func (e AgentGovernanceDecisionSummarySubjectKind) Valid() bool {
+	switch e {
+	case AgentGovernanceDecisionSummarySubjectKindApproval:
+		return true
+	case AgentGovernanceDecisionSummarySubjectKindUserQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentGovernanceViewOrigin.
+const (
+	AgentGovernanceViewOriginSYSTEMPRESET AgentGovernanceViewOrigin = "SYSTEM_PRESET"
+	AgentGovernanceViewOriginUSER         AgentGovernanceViewOrigin = "USER"
+)
+
+// Valid indicates whether the value is a known member of the AgentGovernanceViewOrigin enum.
+func (e AgentGovernanceViewOrigin) Valid() bool {
+	switch e {
+	case AgentGovernanceViewOriginSYSTEMPRESET:
+		return true
+	case AgentGovernanceViewOriginUSER:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentHandoffRosterPeerPrincipalKind.
 const (
 	AgentHandoffRosterPeerPrincipalKindAGENT AgentHandoffRosterPeerPrincipalKind = "AGENT"
@@ -232,6 +307,84 @@ func (e AgentMemoryComponentEntryType) Valid() bool {
 	}
 }
 
+// Defines values for AgentMemoryDisclosureViewMaskedReason.
+const (
+	AgentMemoryDisclosureViewMaskedReasonBreakGlassOnly          AgentMemoryDisclosureViewMaskedReason = "break_glass_only"
+	AgentMemoryDisclosureViewMaskedReasonLessThannil             AgentMemoryDisclosureViewMaskedReason = "<nil>"
+	AgentMemoryDisclosureViewMaskedReasonOwnerContentForbidden   AgentMemoryDisclosureViewMaskedReason = "owner_content_forbidden"
+	AgentMemoryDisclosureViewMaskedReasonOwnerContentWithConsent AgentMemoryDisclosureViewMaskedReason = "owner_content_with_consent"
+	AgentMemoryDisclosureViewMaskedReasonOwnerMetadataOnly       AgentMemoryDisclosureViewMaskedReason = "owner_metadata_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentMemoryDisclosureViewMaskedReason enum.
+func (e AgentMemoryDisclosureViewMaskedReason) Valid() bool {
+	switch e {
+	case AgentMemoryDisclosureViewMaskedReasonBreakGlassOnly:
+		return true
+	case AgentMemoryDisclosureViewMaskedReasonLessThannil:
+		return true
+	case AgentMemoryDisclosureViewMaskedReasonOwnerContentForbidden:
+		return true
+	case AgentMemoryDisclosureViewMaskedReasonOwnerContentWithConsent:
+		return true
+	case AgentMemoryDisclosureViewMaskedReasonOwnerMetadataOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMemoryDisclosureViewOrigin.
+const (
+	AgentMemoryDisclosureViewOriginManual AgentMemoryDisclosureViewOrigin = "manual"
+	AgentMemoryDisclosureViewOriginRun    AgentMemoryDisclosureViewOrigin = "run"
+)
+
+// Valid indicates whether the value is a known member of the AgentMemoryDisclosureViewOrigin enum.
+func (e AgentMemoryDisclosureViewOrigin) Valid() bool {
+	switch e {
+	case AgentMemoryDisclosureViewOriginManual:
+		return true
+	case AgentMemoryDisclosureViewOriginRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMemoryExportFormat.
+const (
+	Json AgentMemoryExportFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the AgentMemoryExportFormat enum.
+func (e AgentMemoryExportFormat) Valid() bool {
+	switch e {
+	case Json:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentMemoryExportRowOwnerKind.
+const (
+	AgentMemoryExportRowOwnerKindAgentUser AgentMemoryExportRowOwnerKind = "agent_user"
+	AgentMemoryExportRowOwnerKindUser      AgentMemoryExportRowOwnerKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the AgentMemoryExportRowOwnerKind enum.
+func (e AgentMemoryExportRowOwnerKind) Valid() bool {
+	switch e {
+	case AgentMemoryExportRowOwnerKindAgentUser:
+		return true
+	case AgentMemoryExportRowOwnerKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentMemoryViewOrigin.
 const (
 	AgentMemoryViewOriginManual AgentMemoryViewOrigin = "manual"
@@ -244,6 +397,51 @@ func (e AgentMemoryViewOrigin) Valid() bool {
 	case AgentMemoryViewOriginManual:
 		return true
 	case AgentMemoryViewOriginRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPrincipalCreateViewContentVisibilityPolicy.
+const (
+	AgentPrincipalCreateViewContentVisibilityPolicyBreakGlassOnly          AgentPrincipalCreateViewContentVisibilityPolicy = "break_glass_only"
+	AgentPrincipalCreateViewContentVisibilityPolicyOwnerContentAlways      AgentPrincipalCreateViewContentVisibilityPolicy = "owner_content_always"
+	AgentPrincipalCreateViewContentVisibilityPolicyOwnerContentWithConsent AgentPrincipalCreateViewContentVisibilityPolicy = "owner_content_with_consent"
+	AgentPrincipalCreateViewContentVisibilityPolicyOwnerMetadataOnly       AgentPrincipalCreateViewContentVisibilityPolicy = "owner_metadata_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentPrincipalCreateViewContentVisibilityPolicy enum.
+func (e AgentPrincipalCreateViewContentVisibilityPolicy) Valid() bool {
+	switch e {
+	case AgentPrincipalCreateViewContentVisibilityPolicyBreakGlassOnly:
+		return true
+	case AgentPrincipalCreateViewContentVisibilityPolicyOwnerContentAlways:
+		return true
+	case AgentPrincipalCreateViewContentVisibilityPolicyOwnerContentWithConsent:
+		return true
+	case AgentPrincipalCreateViewContentVisibilityPolicyOwnerMetadataOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPrincipalCreateViewDataPartition.
+const (
+	AgentPrincipalCreateViewDataPartitionActingUser AgentPrincipalCreateViewDataPartition = "acting_user"
+	AgentPrincipalCreateViewDataPartitionPrincipal  AgentPrincipalCreateViewDataPartition = "principal"
+	AgentPrincipalCreateViewDataPartitionWorkspace  AgentPrincipalCreateViewDataPartition = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the AgentPrincipalCreateViewDataPartition enum.
+func (e AgentPrincipalCreateViewDataPartition) Valid() bool {
+	switch e {
+	case AgentPrincipalCreateViewDataPartitionActingUser:
+		return true
+	case AgentPrincipalCreateViewDataPartitionPrincipal:
+		return true
+	case AgentPrincipalCreateViewDataPartitionWorkspace:
 		return true
 	default:
 		return false
@@ -322,6 +520,51 @@ func (e AgentPrincipalSkillBindingViewSourceType) Valid() bool {
 	}
 }
 
+// Defines values for AgentPrincipalViewContentVisibilityPolicy.
+const (
+	AgentPrincipalViewContentVisibilityPolicyBreakGlassOnly          AgentPrincipalViewContentVisibilityPolicy = "break_glass_only"
+	AgentPrincipalViewContentVisibilityPolicyOwnerContentAlways      AgentPrincipalViewContentVisibilityPolicy = "owner_content_always"
+	AgentPrincipalViewContentVisibilityPolicyOwnerContentWithConsent AgentPrincipalViewContentVisibilityPolicy = "owner_content_with_consent"
+	AgentPrincipalViewContentVisibilityPolicyOwnerMetadataOnly       AgentPrincipalViewContentVisibilityPolicy = "owner_metadata_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentPrincipalViewContentVisibilityPolicy enum.
+func (e AgentPrincipalViewContentVisibilityPolicy) Valid() bool {
+	switch e {
+	case AgentPrincipalViewContentVisibilityPolicyBreakGlassOnly:
+		return true
+	case AgentPrincipalViewContentVisibilityPolicyOwnerContentAlways:
+		return true
+	case AgentPrincipalViewContentVisibilityPolicyOwnerContentWithConsent:
+		return true
+	case AgentPrincipalViewContentVisibilityPolicyOwnerMetadataOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentPrincipalViewDataPartition.
+const (
+	AgentPrincipalViewDataPartitionActingUser AgentPrincipalViewDataPartition = "acting_user"
+	AgentPrincipalViewDataPartitionPrincipal  AgentPrincipalViewDataPartition = "principal"
+	AgentPrincipalViewDataPartitionWorkspace  AgentPrincipalViewDataPartition = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the AgentPrincipalViewDataPartition enum.
+func (e AgentPrincipalViewDataPartition) Valid() bool {
+	switch e {
+	case AgentPrincipalViewDataPartitionActingUser:
+		return true
+	case AgentPrincipalViewDataPartitionPrincipal:
+		return true
+	case AgentPrincipalViewDataPartitionWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentPrincipalViewOrigin.
 const (
 	AgentPrincipalViewOriginSYSTEMPRESET AgentPrincipalViewOrigin = "SYSTEM_PRESET"
@@ -361,6 +604,99 @@ func (e AgentRunCancelResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for AgentSaveAsTemplateRequestScope.
+const (
+	AgentSaveAsTemplateRequestScopeInstance         AgentSaveAsTemplateRequestScope = "instance"
+	AgentSaveAsTemplateRequestScopeLessThannil      AgentSaveAsTemplateRequestScope = "<nil>"
+	AgentSaveAsTemplateRequestScopeUser             AgentSaveAsTemplateRequestScope = "user"
+	AgentSaveAsTemplateRequestScopeWorkspace        AgentSaveAsTemplateRequestScope = "workspace"
+	AgentSaveAsTemplateRequestScopeWorkspaceDefault AgentSaveAsTemplateRequestScope = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the AgentSaveAsTemplateRequestScope enum.
+func (e AgentSaveAsTemplateRequestScope) Valid() bool {
+	switch e {
+	case AgentSaveAsTemplateRequestScopeInstance:
+		return true
+	case AgentSaveAsTemplateRequestScopeLessThannil:
+		return true
+	case AgentSaveAsTemplateRequestScopeUser:
+		return true
+	case AgentSaveAsTemplateRequestScopeWorkspace:
+		return true
+	case AgentSaveAsTemplateRequestScopeWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateCreateRequestScope.
+const (
+	AgentTemplateCreateRequestScopeInstance         AgentTemplateCreateRequestScope = "instance"
+	AgentTemplateCreateRequestScopeUser             AgentTemplateCreateRequestScope = "user"
+	AgentTemplateCreateRequestScopeWorkspace        AgentTemplateCreateRequestScope = "workspace"
+	AgentTemplateCreateRequestScopeWorkspaceDefault AgentTemplateCreateRequestScope = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateCreateRequestScope enum.
+func (e AgentTemplateCreateRequestScope) Valid() bool {
+	switch e {
+	case AgentTemplateCreateRequestScopeInstance:
+		return true
+	case AgentTemplateCreateRequestScopeUser:
+		return true
+	case AgentTemplateCreateRequestScopeWorkspace:
+		return true
+	case AgentTemplateCreateRequestScopeWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateListRowScope.
+const (
+	AgentTemplateListRowScopeInstance         AgentTemplateListRowScope = "instance"
+	AgentTemplateListRowScopeUser             AgentTemplateListRowScope = "user"
+	AgentTemplateListRowScopeWorkspace        AgentTemplateListRowScope = "workspace"
+	AgentTemplateListRowScopeWorkspaceDefault AgentTemplateListRowScope = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateListRowScope enum.
+func (e AgentTemplateListRowScope) Valid() bool {
+	switch e {
+	case AgentTemplateListRowScopeInstance:
+		return true
+	case AgentTemplateListRowScopeUser:
+		return true
+	case AgentTemplateListRowScopeWorkspace:
+		return true
+	case AgentTemplateListRowScopeWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateListRowStatus.
+const (
+	AgentTemplateListRowStatusActive   AgentTemplateListRowStatus = "active"
+	AgentTemplateListRowStatusArchived AgentTemplateListRowStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateListRowStatus enum.
+func (e AgentTemplateListRowStatus) Valid() bool {
+	switch e {
+	case AgentTemplateListRowStatusActive:
+		return true
+	case AgentTemplateListRowStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentTemplateListViewLayer.
 const (
 	AgentTemplateListViewLayerInstance         AgentTemplateListViewLayer = "instance"
@@ -385,18 +721,237 @@ func (e AgentTemplateListViewLayer) Valid() bool {
 	}
 }
 
-// Defines values for AgentTemplateListViewTemplatesToolMode.
+// Defines values for AgentTemplateSyncFieldName.
 const (
-	AgentTemplateListViewTemplatesToolModeNone      AgentTemplateListViewTemplatesToolMode = "none"
-	AgentTemplateListViewTemplatesToolModeWorkspace AgentTemplateListViewTemplatesToolMode = "workspace"
+	AgentTemplateSyncFieldNameAllowedSkills    AgentTemplateSyncFieldName = "allowedSkills"
+	AgentTemplateSyncFieldNameAllowedTools     AgentTemplateSyncFieldName = "allowedTools"
+	AgentTemplateSyncFieldNameContextPolicy    AgentTemplateSyncFieldName = "contextPolicy"
+	AgentTemplateSyncFieldNameDelegationPolicy AgentTemplateSyncFieldName = "delegationPolicy"
+	AgentTemplateSyncFieldNameDescription      AgentTemplateSyncFieldName = "description"
+	AgentTemplateSyncFieldNameHooks            AgentTemplateSyncFieldName = "hooks"
+	AgentTemplateSyncFieldNameModelName        AgentTemplateSyncFieldName = "modelName"
+	AgentTemplateSyncFieldNameModelProvider    AgentTemplateSyncFieldName = "modelProvider"
+	AgentTemplateSyncFieldNamePermissions      AgentTemplateSyncFieldName = "permissions"
+	AgentTemplateSyncFieldNamePersona          AgentTemplateSyncFieldName = "persona"
+	AgentTemplateSyncFieldNameSystemPrompt     AgentTemplateSyncFieldName = "systemPrompt"
+	AgentTemplateSyncFieldNameTemplateId       AgentTemplateSyncFieldName = "templateId"
+	AgentTemplateSyncFieldNameTemplateName     AgentTemplateSyncFieldName = "templateName"
+	AgentTemplateSyncFieldNameTemplateVersion  AgentTemplateSyncFieldName = "templateVersion"
 )
 
-// Valid indicates whether the value is a known member of the AgentTemplateListViewTemplatesToolMode enum.
-func (e AgentTemplateListViewTemplatesToolMode) Valid() bool {
+// Valid indicates whether the value is a known member of the AgentTemplateSyncFieldName enum.
+func (e AgentTemplateSyncFieldName) Valid() bool {
 	switch e {
-	case AgentTemplateListViewTemplatesToolModeNone:
+	case AgentTemplateSyncFieldNameAllowedSkills:
 		return true
-	case AgentTemplateListViewTemplatesToolModeWorkspace:
+	case AgentTemplateSyncFieldNameAllowedTools:
+		return true
+	case AgentTemplateSyncFieldNameContextPolicy:
+		return true
+	case AgentTemplateSyncFieldNameDelegationPolicy:
+		return true
+	case AgentTemplateSyncFieldNameDescription:
+		return true
+	case AgentTemplateSyncFieldNameHooks:
+		return true
+	case AgentTemplateSyncFieldNameModelName:
+		return true
+	case AgentTemplateSyncFieldNameModelProvider:
+		return true
+	case AgentTemplateSyncFieldNamePermissions:
+		return true
+	case AgentTemplateSyncFieldNamePersona:
+		return true
+	case AgentTemplateSyncFieldNameSystemPrompt:
+		return true
+	case AgentTemplateSyncFieldNameTemplateId:
+		return true
+	case AgentTemplateSyncFieldNameTemplateName:
+		return true
+	case AgentTemplateSyncFieldNameTemplateVersion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateTriggerSubscriptionActionKind.
+const (
+	AgentTemplateTriggerSubscriptionActionKindAdvise            AgentTemplateTriggerSubscriptionActionKind = "advise"
+	AgentTemplateTriggerSubscriptionActionKindDecideOnBehalf    AgentTemplateTriggerSubscriptionActionKind = "decide_on_behalf"
+	AgentTemplateTriggerSubscriptionActionKindNotifyHuman       AgentTemplateTriggerSubscriptionActionKind = "notify_human"
+	AgentTemplateTriggerSubscriptionActionKindStartAgentRun     AgentTemplateTriggerSubscriptionActionKind = "start_agent_run"
+	AgentTemplateTriggerSubscriptionActionKindStartWorkspaceJob AgentTemplateTriggerSubscriptionActionKind = "start_workspace_job"
+	AgentTemplateTriggerSubscriptionActionKindWakeAgent         AgentTemplateTriggerSubscriptionActionKind = "wake_agent"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateTriggerSubscriptionActionKind enum.
+func (e AgentTemplateTriggerSubscriptionActionKind) Valid() bool {
+	switch e {
+	case AgentTemplateTriggerSubscriptionActionKindAdvise:
+		return true
+	case AgentTemplateTriggerSubscriptionActionKindDecideOnBehalf:
+		return true
+	case AgentTemplateTriggerSubscriptionActionKindNotifyHuman:
+		return true
+	case AgentTemplateTriggerSubscriptionActionKindStartAgentRun:
+		return true
+	case AgentTemplateTriggerSubscriptionActionKindStartWorkspaceJob:
+		return true
+	case AgentTemplateTriggerSubscriptionActionKindWakeAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateTriggerSubscriptionEventType.
+const (
+	AgentTemplateTriggerSubscriptionEventTypeApprovalRequested         AgentTemplateTriggerSubscriptionEventType = "approval.requested"
+	AgentTemplateTriggerSubscriptionEventTypeCalendarEventStartingSoon AgentTemplateTriggerSubscriptionEventType = "calendar.event.starting_soon"
+	AgentTemplateTriggerSubscriptionEventTypeChatRunTerminal           AgentTemplateTriggerSubscriptionEventType = "chat.run.terminal"
+	AgentTemplateTriggerSubscriptionEventTypeJobTerminal               AgentTemplateTriggerSubscriptionEventType = "job.terminal"
+	AgentTemplateTriggerSubscriptionEventTypeRunContextAssembled       AgentTemplateTriggerSubscriptionEventType = "run.context.assembled"
+	AgentTemplateTriggerSubscriptionEventTypeScheduleDue               AgentTemplateTriggerSubscriptionEventType = "schedule.due"
+	AgentTemplateTriggerSubscriptionEventTypeSkillSurfaceAssembled     AgentTemplateTriggerSubscriptionEventType = "skill.surface.assembled"
+	AgentTemplateTriggerSubscriptionEventTypeToolSurfaceAssembled      AgentTemplateTriggerSubscriptionEventType = "tool.surface.assembled"
+	AgentTemplateTriggerSubscriptionEventTypeUserQuestionAsked         AgentTemplateTriggerSubscriptionEventType = "user.question.asked"
+	AgentTemplateTriggerSubscriptionEventTypeWebhookReceived           AgentTemplateTriggerSubscriptionEventType = "webhook.received"
+	AgentTemplateTriggerSubscriptionEventTypeWorkspaceFileChanged      AgentTemplateTriggerSubscriptionEventType = "workspace.file.changed"
+	AgentTemplateTriggerSubscriptionEventTypeWorkspaceTaskCompleted    AgentTemplateTriggerSubscriptionEventType = "workspace_task.completed"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateTriggerSubscriptionEventType enum.
+func (e AgentTemplateTriggerSubscriptionEventType) Valid() bool {
+	switch e {
+	case AgentTemplateTriggerSubscriptionEventTypeApprovalRequested:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeCalendarEventStartingSoon:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeChatRunTerminal:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeJobTerminal:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeRunContextAssembled:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeScheduleDue:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeSkillSurfaceAssembled:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeToolSurfaceAssembled:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeUserQuestionAsked:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeWebhookReceived:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeWorkspaceFileChanged:
+		return true
+	case AgentTemplateTriggerSubscriptionEventTypeWorkspaceTaskCompleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateTriggerSubscriptionHandlerKind.
+const (
+	AgentTemplateTriggerSubscriptionHandlerKindAdvice     AgentTemplateTriggerSubscriptionHandlerKind = "advice"
+	AgentTemplateTriggerSubscriptionHandlerKindAutomation AgentTemplateTriggerSubscriptionHandlerKind = "automation"
+	AgentTemplateTriggerSubscriptionHandlerKindDecision   AgentTemplateTriggerSubscriptionHandlerKind = "decision"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateTriggerSubscriptionHandlerKind enum.
+func (e AgentTemplateTriggerSubscriptionHandlerKind) Valid() bool {
+	switch e {
+	case AgentTemplateTriggerSubscriptionHandlerKindAdvice:
+		return true
+	case AgentTemplateTriggerSubscriptionHandlerKindAutomation:
+		return true
+	case AgentTemplateTriggerSubscriptionHandlerKindDecision:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateViewScope.
+const (
+	AgentTemplateViewScopeInstance         AgentTemplateViewScope = "instance"
+	AgentTemplateViewScopeUser             AgentTemplateViewScope = "user"
+	AgentTemplateViewScopeWorkspace        AgentTemplateViewScope = "workspace"
+	AgentTemplateViewScopeWorkspaceDefault AgentTemplateViewScope = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateViewScope enum.
+func (e AgentTemplateViewScope) Valid() bool {
+	switch e {
+	case AgentTemplateViewScopeInstance:
+		return true
+	case AgentTemplateViewScopeUser:
+		return true
+	case AgentTemplateViewScopeWorkspace:
+		return true
+	case AgentTemplateViewScopeWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateViewStatus.
+const (
+	AgentTemplateViewStatusActive   AgentTemplateViewStatus = "active"
+	AgentTemplateViewStatusArchived AgentTemplateViewStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateViewStatus enum.
+func (e AgentTemplateViewStatus) Valid() bool {
+	switch e {
+	case AgentTemplateViewStatusActive:
+		return true
+	case AgentTemplateViewStatusArchived:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentUserDataConsentRequestResourceType.
+const (
+	AgentUserDataConsentRequestResourceTypeCalendarEvent      AgentUserDataConsentRequestResourceType = "calendar_event"
+	AgentUserDataConsentRequestResourceTypeMemory             AgentUserDataConsentRequestResourceType = "memory"
+	AgentUserDataConsentRequestResourceTypeScratchpadNotebook AgentUserDataConsentRequestResourceType = "scratchpad_notebook"
+)
+
+// Valid indicates whether the value is a known member of the AgentUserDataConsentRequestResourceType enum.
+func (e AgentUserDataConsentRequestResourceType) Valid() bool {
+	switch e {
+	case AgentUserDataConsentRequestResourceTypeCalendarEvent:
+		return true
+	case AgentUserDataConsentRequestResourceTypeMemory:
+		return true
+	case AgentUserDataConsentRequestResourceTypeScratchpadNotebook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentUserDataConsentViewResourceType.
+const (
+	AgentUserDataConsentViewResourceTypeCalendarEvent      AgentUserDataConsentViewResourceType = "calendar_event"
+	AgentUserDataConsentViewResourceTypeMemory             AgentUserDataConsentViewResourceType = "memory"
+	AgentUserDataConsentViewResourceTypeScratchpadNotebook AgentUserDataConsentViewResourceType = "scratchpad_notebook"
+)
+
+// Valid indicates whether the value is a known member of the AgentUserDataConsentViewResourceType enum.
+func (e AgentUserDataConsentViewResourceType) Valid() bool {
+	switch e {
+	case AgentUserDataConsentViewResourceTypeCalendarEvent:
+		return true
+	case AgentUserDataConsentViewResourceTypeMemory:
+		return true
+	case AgentUserDataConsentViewResourceTypeScratchpadNotebook:
 		return true
 	default:
 		return false
@@ -597,16 +1152,16 @@ func (e ApiInputTypeOperation) Valid() bool {
 
 // Defines values for ApiRequestTemplateStatus.
 const (
-	Draft     ApiRequestTemplateStatus = "draft"
-	Published ApiRequestTemplateStatus = "published"
+	ApiRequestTemplateStatusDraft     ApiRequestTemplateStatus = "draft"
+	ApiRequestTemplateStatusPublished ApiRequestTemplateStatus = "published"
 )
 
 // Valid indicates whether the value is a known member of the ApiRequestTemplateStatus enum.
 func (e ApiRequestTemplateStatus) Valid() bool {
 	switch e {
-	case Draft:
+	case ApiRequestTemplateStatusDraft:
 		return true
-	case Published:
+	case ApiRequestTemplateStatusPublished:
 		return true
 	default:
 		return false
@@ -661,8 +1216,27 @@ func (e ApiRequestTemplateRefLayer) Valid() bool {
 	}
 }
 
+// Defines values for ApiRequestTemplateWriteRequestStatus.
+const (
+	ApiRequestTemplateWriteRequestStatusDraft     ApiRequestTemplateWriteRequestStatus = "draft"
+	ApiRequestTemplateWriteRequestStatusPublished ApiRequestTemplateWriteRequestStatus = "published"
+)
+
+// Valid indicates whether the value is a known member of the ApiRequestTemplateWriteRequestStatus enum.
+func (e ApiRequestTemplateWriteRequestStatus) Valid() bool {
+	switch e {
+	case ApiRequestTemplateWriteRequestStatusDraft:
+		return true
+	case ApiRequestTemplateWriteRequestStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApiTypePairModelDiscovery.
 const (
+	ApiTypePairModelDiscoveryAuto         ApiTypePairModelDiscovery = "auto"
 	ApiTypePairModelDiscoveryCurated      ApiTypePairModelDiscovery = "curated"
 	ApiTypePairModelDiscoveryManual       ApiTypePairModelDiscovery = "manual"
 	ApiTypePairModelDiscoveryRemoteModels ApiTypePairModelDiscovery = "remote-models"
@@ -671,6 +1245,8 @@ const (
 // Valid indicates whether the value is a known member of the ApiTypePairModelDiscovery enum.
 func (e ApiTypePairModelDiscovery) Valid() bool {
 	switch e {
+	case ApiTypePairModelDiscoveryAuto:
+		return true
 	case ApiTypePairModelDiscoveryCurated:
 		return true
 	case ApiTypePairModelDiscoveryManual:
@@ -813,6 +1389,7 @@ const (
 	AuditEntryTypeApproval      AuditEntryType = "approval"
 	AuditEntryTypeChatRun       AuditEntryType = "chat_run"
 	AuditEntryTypeMcpInvocation AuditEntryType = "mcp_invocation"
+	AuditEntryTypeToolBridge    AuditEntryType = "tool_bridge"
 	AuditEntryTypeWorkspaceJob  AuditEntryType = "workspace_job"
 )
 
@@ -825,7 +1402,45 @@ func (e AuditEntryType) Valid() bool {
 		return true
 	case AuditEntryTypeMcpInvocation:
 		return true
+	case AuditEntryTypeToolBridge:
+		return true
 	case AuditEntryTypeWorkspaceJob:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditInstanceEntryEntryType.
+const (
+	AuditInstanceEntryEntryTypeAuditLog    AuditInstanceEntryEntryType = "audit_log"
+	AuditInstanceEntryEntryTypeConfigAudit AuditInstanceEntryEntryType = "config_audit"
+)
+
+// Valid indicates whether the value is a known member of the AuditInstanceEntryEntryType enum.
+func (e AuditInstanceEntryEntryType) Valid() bool {
+	switch e {
+	case AuditInstanceEntryEntryTypeAuditLog:
+		return true
+	case AuditInstanceEntryEntryTypeConfigAudit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditInstanceEntrySource.
+const (
+	AuditInstanceEntrySourceAuditLogs   AuditInstanceEntrySource = "audit_logs"
+	AuditInstanceEntrySourceConfigAudit AuditInstanceEntrySource = "config_audit"
+)
+
+// Valid indicates whether the value is a known member of the AuditInstanceEntrySource enum.
+func (e AuditInstanceEntrySource) Valid() bool {
+	switch e {
+	case AuditInstanceEntrySourceAuditLogs:
+		return true
+	case AuditInstanceEntrySourceConfigAudit:
 		return true
 	default:
 		return false
@@ -1327,6 +1942,36 @@ func (e CalendarAgentQuestionPolicy) Valid() bool {
 	}
 }
 
+// Defines values for CalendarAudience.
+const (
+	CalendarAudienceExplicit      CalendarAudience = "explicit"
+	CalendarAudienceInstanceAdmin CalendarAudience = "instance_admin"
+	CalendarAudienceOrgAncestors  CalendarAudience = "org_ancestors"
+	CalendarAudienceOrgSubtree    CalendarAudience = "org_subtree"
+	CalendarAudienceOwner         CalendarAudience = "owner"
+	CalendarAudienceWorkspace     CalendarAudience = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the CalendarAudience enum.
+func (e CalendarAudience) Valid() bool {
+	switch e {
+	case CalendarAudienceExplicit:
+		return true
+	case CalendarAudienceInstanceAdmin:
+		return true
+	case CalendarAudienceOrgAncestors:
+		return true
+	case CalendarAudienceOrgSubtree:
+		return true
+	case CalendarAudienceOwner:
+		return true
+	case CalendarAudienceWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarAvailability.
 const (
 	Busy      CalendarAvailability = "busy"
@@ -1389,19 +2034,25 @@ func (e CalendarDisturbance) Valid() bool {
 
 // Defines values for CalendarEventViewActualSource.
 const (
-	AgentReported  CalendarEventViewActualSource = "agent_reported"
-	HumanConfirmed CalendarEventViewActualSource = "human_confirmed"
-	LinkedRun      CalendarEventViewActualSource = "linked_run"
+	CalendarEventViewActualSourceAgentReported  CalendarEventViewActualSource = "agent_reported"
+	CalendarEventViewActualSourceHumanConfirmed CalendarEventViewActualSource = "human_confirmed"
+	CalendarEventViewActualSourceLessThannil    CalendarEventViewActualSource = "<nil>"
+	CalendarEventViewActualSourceLinkedRun      CalendarEventViewActualSource = "linked_run"
+	CalendarEventViewActualSourceSystemObserved CalendarEventViewActualSource = "system_observed"
 )
 
 // Valid indicates whether the value is a known member of the CalendarEventViewActualSource enum.
 func (e CalendarEventViewActualSource) Valid() bool {
 	switch e {
-	case AgentReported:
+	case CalendarEventViewActualSourceAgentReported:
 		return true
-	case HumanConfirmed:
+	case CalendarEventViewActualSourceHumanConfirmed:
 		return true
-	case LinkedRun:
+	case CalendarEventViewActualSourceLessThannil:
+		return true
+	case CalendarEventViewActualSourceLinkedRun:
+		return true
+	case CalendarEventViewActualSourceSystemObserved:
 		return true
 	default:
 		return false
@@ -1420,6 +2071,39 @@ func (e CalendarEventViewCreatorType) Valid() bool {
 	case CalendarEventViewCreatorTypeAgent:
 		return true
 	case CalendarEventViewCreatorTypeHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarEventViewMaskedReason.
+const (
+	CalendarEventViewMaskedReasonBreakGlassOnly          CalendarEventViewMaskedReason = "break_glass_only"
+	CalendarEventViewMaskedReasonLessThannil             CalendarEventViewMaskedReason = "<nil>"
+	CalendarEventViewMaskedReasonOwnerContentForbidden   CalendarEventViewMaskedReason = "owner_content_forbidden"
+	CalendarEventViewMaskedReasonOwnerContentWithConsent CalendarEventViewMaskedReason = "owner_content_with_consent"
+	CalendarEventViewMaskedReasonOwnerMetadataOnly       CalendarEventViewMaskedReason = "owner_metadata_only"
+	CalendarEventViewMaskedReasonSubjectPartitionMasked  CalendarEventViewMaskedReason = "subject_partition_masked"
+	CalendarEventViewMaskedReasonVisibilityMasked        CalendarEventViewMaskedReason = "visibility_masked"
+)
+
+// Valid indicates whether the value is a known member of the CalendarEventViewMaskedReason enum.
+func (e CalendarEventViewMaskedReason) Valid() bool {
+	switch e {
+	case CalendarEventViewMaskedReasonBreakGlassOnly:
+		return true
+	case CalendarEventViewMaskedReasonLessThannil:
+		return true
+	case CalendarEventViewMaskedReasonOwnerContentForbidden:
+		return true
+	case CalendarEventViewMaskedReasonOwnerContentWithConsent:
+		return true
+	case CalendarEventViewMaskedReasonOwnerMetadataOnly:
+		return true
+	case CalendarEventViewMaskedReasonSubjectPartitionMasked:
+		return true
+	case CalendarEventViewMaskedReasonVisibilityMasked:
 		return true
 	default:
 		return false
@@ -1489,6 +2173,105 @@ func (e CalendarPatchRequestAction) Valid() bool {
 	case Decline:
 		return true
 	case Reschedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarSubjectCreateRequestOwnerPrincipalKind.
+const (
+	CalendarSubjectCreateRequestOwnerPrincipalKindAgent CalendarSubjectCreateRequestOwnerPrincipalKind = "agent"
+	CalendarSubjectCreateRequestOwnerPrincipalKindHuman CalendarSubjectCreateRequestOwnerPrincipalKind = "human"
+)
+
+// Valid indicates whether the value is a known member of the CalendarSubjectCreateRequestOwnerPrincipalKind enum.
+func (e CalendarSubjectCreateRequestOwnerPrincipalKind) Valid() bool {
+	switch e {
+	case CalendarSubjectCreateRequestOwnerPrincipalKindAgent:
+		return true
+	case CalendarSubjectCreateRequestOwnerPrincipalKindHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarTimeVisibility.
+const (
+	CalendarTimeVisibilityBusyOnly    CalendarTimeVisibility = "busy_only"
+	CalendarTimeVisibilityFullDetails CalendarTimeVisibility = "full_details"
+	CalendarTimeVisibilityNone        CalendarTimeVisibility = "none"
+	CalendarTimeVisibilityTimeTitle   CalendarTimeVisibility = "time_title"
+)
+
+// Valid indicates whether the value is a known member of the CalendarTimeVisibility enum.
+func (e CalendarTimeVisibility) Valid() bool {
+	switch e {
+	case CalendarTimeVisibilityBusyOnly:
+		return true
+	case CalendarTimeVisibilityFullDetails:
+		return true
+	case CalendarTimeVisibilityNone:
+		return true
+	case CalendarTimeVisibilityTimeTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarViewAccessGroup.
+const (
+	CalendarViewAccessGroupAgent  CalendarViewAccessGroup = "agent"
+	CalendarViewAccessGroupMember CalendarViewAccessGroup = "member"
+	CalendarViewAccessGroupMine   CalendarViewAccessGroup = "mine"
+)
+
+// Valid indicates whether the value is a known member of the CalendarViewAccessGroup enum.
+func (e CalendarViewAccessGroup) Valid() bool {
+	switch e {
+	case CalendarViewAccessGroupAgent:
+		return true
+	case CalendarViewAccessGroupMember:
+		return true
+	case CalendarViewAccessGroupMine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarViewOwnerPrincipalKind.
+const (
+	CalendarViewOwnerPrincipalKindAgent CalendarViewOwnerPrincipalKind = "agent"
+	CalendarViewOwnerPrincipalKindHuman CalendarViewOwnerPrincipalKind = "human"
+)
+
+// Valid indicates whether the value is a known member of the CalendarViewOwnerPrincipalKind enum.
+func (e CalendarViewOwnerPrincipalKind) Valid() bool {
+	switch e {
+	case CalendarViewOwnerPrincipalKindAgent:
+		return true
+	case CalendarViewOwnerPrincipalKindHuman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarViewStatus.
+const (
+	CalendarViewStatusActive   CalendarViewStatus = "active"
+	CalendarViewStatusArchived CalendarViewStatus = "archived"
+)
+
+// Valid indicates whether the value is a known member of the CalendarViewStatus enum.
+func (e CalendarViewStatus) Valid() bool {
+	switch e {
+	case CalendarViewStatusActive:
+		return true
+	case CalendarViewStatusArchived:
 		return true
 	default:
 		return false
@@ -1702,24 +2485,6 @@ func (e ChatApprovalRequestState) Valid() bool {
 	case ChatApprovalRequestStatePending:
 		return true
 	case ChatApprovalRequestStateRejected:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ChatRequestToolMode.
-const (
-	ChatRequestToolModeNone      ChatRequestToolMode = "none"
-	ChatRequestToolModeWorkspace ChatRequestToolMode = "workspace"
-)
-
-// Valid indicates whether the value is a known member of the ChatRequestToolMode enum.
-func (e ChatRequestToolMode) Valid() bool {
-	switch e {
-	case ChatRequestToolModeNone:
-		return true
-	case ChatRequestToolModeWorkspace:
 		return true
 	default:
 		return false
@@ -2119,6 +2884,30 @@ func (e ChatRunWaitingQuestionViewItemsState) Valid() bool {
 	}
 }
 
+// Defines values for ChatRunWorkingRootSource.
+const (
+	ChatRunWorkingRootSourceContinuation     ChatRunWorkingRootSource = "continuation"
+	ChatRunWorkingRootSourceLessThannil      ChatRunWorkingRootSource = "<nil>"
+	ChatRunWorkingRootSourceSessionOverride  ChatRunWorkingRootSource = "session_override"
+	ChatRunWorkingRootSourceWorkspaceDefault ChatRunWorkingRootSource = "workspace_default"
+)
+
+// Valid indicates whether the value is a known member of the ChatRunWorkingRootSource enum.
+func (e ChatRunWorkingRootSource) Valid() bool {
+	switch e {
+	case ChatRunWorkingRootSourceContinuation:
+		return true
+	case ChatRunWorkingRootSourceLessThannil:
+		return true
+	case ChatRunWorkingRootSourceSessionOverride:
+		return true
+	case ChatRunWorkingRootSourceWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChatTransportAttemptLastProgressStage.
 const (
 	ChatTransportAttemptLastProgressStageAttemptFinished ChatTransportAttemptLastProgressStage = "attempt_finished"
@@ -2441,7 +3230,6 @@ func (e ConfigKeyMetaReason) Valid() bool {
 const (
 	ConfigMetaViewLayerInstance         ConfigMetaViewLayer = "instance"
 	ConfigMetaViewLayerUser             ConfigMetaViewLayer = "user"
-	ConfigMetaViewLayerWorkspace        ConfigMetaViewLayer = "workspace"
 	ConfigMetaViewLayerWorkspaceDefault ConfigMetaViewLayer = "workspace-default"
 )
 
@@ -2451,8 +3239,6 @@ func (e ConfigMetaViewLayer) Valid() bool {
 	case ConfigMetaViewLayerInstance:
 		return true
 	case ConfigMetaViewLayerUser:
-		return true
-	case ConfigMetaViewLayerWorkspace:
 		return true
 	case ConfigMetaViewLayerWorkspaceDefault:
 		return true
@@ -2701,6 +3487,48 @@ func (e ContextFingerprintViewReason) Valid() bool {
 	case NotDispatched:
 		return true
 	case PrePlan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContextTemplateComponentType.
+const (
+	ContextTemplateComponentTypeAgentMemory         ContextTemplateComponentType = "agent_memory"
+	ContextTemplateComponentTypeAgentsMdTree        ContextTemplateComponentType = "agents_md_tree"
+	ContextTemplateComponentTypeConversationHistory ContextTemplateComponentType = "conversation_history"
+	ContextTemplateComponentTypeRootAgentsMd        ContextTemplateComponentType = "root_agents_md"
+	ContextTemplateComponentTypeRuntimeEnvironment  ContextTemplateComponentType = "runtime_environment"
+	ContextTemplateComponentTypeSkillCatalog        ContextTemplateComponentType = "skill_catalog"
+	ContextTemplateComponentTypeSystemPrompt        ContextTemplateComponentType = "system_prompt"
+	ContextTemplateComponentTypeText                ContextTemplateComponentType = "text"
+	ContextTemplateComponentTypeToolHistory         ContextTemplateComponentType = "tool_history"
+	ContextTemplateComponentTypeWorkspaceTree       ContextTemplateComponentType = "workspace_tree"
+)
+
+// Valid indicates whether the value is a known member of the ContextTemplateComponentType enum.
+func (e ContextTemplateComponentType) Valid() bool {
+	switch e {
+	case ContextTemplateComponentTypeAgentMemory:
+		return true
+	case ContextTemplateComponentTypeAgentsMdTree:
+		return true
+	case ContextTemplateComponentTypeConversationHistory:
+		return true
+	case ContextTemplateComponentTypeRootAgentsMd:
+		return true
+	case ContextTemplateComponentTypeRuntimeEnvironment:
+		return true
+	case ContextTemplateComponentTypeSkillCatalog:
+		return true
+	case ContextTemplateComponentTypeSystemPrompt:
+		return true
+	case ContextTemplateComponentTypeText:
+		return true
+	case ContextTemplateComponentTypeToolHistory:
+		return true
+	case ContextTemplateComponentTypeWorkspaceTree:
 		return true
 	default:
 		return false
@@ -3247,6 +4075,7 @@ func (e EffectiveCapViewCapSourceBinding) Valid() bool {
 // Defines values for EffectiveCapViewProvenanceGrantSources.
 const (
 	EffectiveCapViewProvenanceGrantSourcesAgentDefault      EffectiveCapViewProvenanceGrantSources = "agent_default"
+	EffectiveCapViewProvenanceGrantSourcesAgentOwnership    EffectiveCapViewProvenanceGrantSources = "agent_ownership"
 	EffectiveCapViewProvenanceGrantSourcesAssigned          EffectiveCapViewProvenanceGrantSources = "assigned"
 	EffectiveCapViewProvenanceGrantSourcesCredentialBinding EffectiveCapViewProvenanceGrantSources = "credential_binding"
 	EffectiveCapViewProvenanceGrantSourcesOrgUnit           EffectiveCapViewProvenanceGrantSources = "org_unit"
@@ -3261,6 +4090,8 @@ const (
 func (e EffectiveCapViewProvenanceGrantSources) Valid() bool {
 	switch e {
 	case EffectiveCapViewProvenanceGrantSourcesAgentDefault:
+		return true
+	case EffectiveCapViewProvenanceGrantSourcesAgentOwnership:
 		return true
 	case EffectiveCapViewProvenanceGrantSourcesAssigned:
 		return true
@@ -3412,24 +4243,6 @@ func (e FirstRunAccountDisclosureState) Valid() bool {
 	}
 }
 
-// Defines values for FollowUpCreateRequestToolMode.
-const (
-	FollowUpCreateRequestToolModeNone      FollowUpCreateRequestToolMode = "none"
-	FollowUpCreateRequestToolModeWorkspace FollowUpCreateRequestToolMode = "workspace"
-)
-
-// Valid indicates whether the value is a known member of the FollowUpCreateRequestToolMode enum.
-func (e FollowUpCreateRequestToolMode) Valid() bool {
-	switch e {
-	case FollowUpCreateRequestToolModeNone:
-		return true
-	case FollowUpCreateRequestToolModeWorkspace:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for FollowUpItemSourceKind.
 const (
 	FollowUpItemSourceKindAgentSteer  FollowUpItemSourceKind = "agent_steer"
@@ -3508,6 +4321,66 @@ func (e FollowUpQueueSnapshotQueueState) Valid() bool {
 	case FollowUpQueueSnapshotQueueStatePaused:
 		return true
 	case FollowUpQueueSnapshotQueueStateQueued:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuardSurfaceApplicationEventType.
+const (
+	GuardSurfaceApplicationEventTypeRunContextAssembled   GuardSurfaceApplicationEventType = "run.context.assembled"
+	GuardSurfaceApplicationEventTypeSkillSurfaceAssembled GuardSurfaceApplicationEventType = "skill.surface.assembled"
+	GuardSurfaceApplicationEventTypeToolSurfaceAssembled  GuardSurfaceApplicationEventType = "tool.surface.assembled"
+)
+
+// Valid indicates whether the value is a known member of the GuardSurfaceApplicationEventType enum.
+func (e GuardSurfaceApplicationEventType) Valid() bool {
+	switch e {
+	case GuardSurfaceApplicationEventTypeRunContextAssembled:
+		return true
+	case GuardSurfaceApplicationEventTypeSkillSurfaceAssembled:
+		return true
+	case GuardSurfaceApplicationEventTypeToolSurfaceAssembled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuardSurfaceApplicationStatus.
+const (
+	Applied  GuardSurfaceApplicationStatus = "applied"
+	Reverted GuardSurfaceApplicationStatus = "reverted"
+)
+
+// Valid indicates whether the value is a known member of the GuardSurfaceApplicationStatus enum.
+func (e GuardSurfaceApplicationStatus) Valid() bool {
+	switch e {
+	case Applied:
+		return true
+	case Reverted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GuardSurfaceApplicationSurface.
+const (
+	Context GuardSurfaceApplicationSurface = "context"
+	Skill   GuardSurfaceApplicationSurface = "skill"
+	Tool    GuardSurfaceApplicationSurface = "tool"
+)
+
+// Valid indicates whether the value is a known member of the GuardSurfaceApplicationSurface enum.
+func (e GuardSurfaceApplicationSurface) Valid() bool {
+	switch e {
+	case Context:
+		return true
+	case Skill:
+		return true
+	case Tool:
 		return true
 	default:
 		return false
@@ -3616,6 +4489,216 @@ func (e GuidanceSubmitReplayStatus) Valid() bool {
 	}
 }
 
+// Defines values for HarnessHistoryDshDetailCompleteness.
+const (
+	HarnessHistoryDshDetailCompletenessFull         HarnessHistoryDshDetailCompleteness = "full"
+	HarnessHistoryDshDetailCompletenessMetadataOnly HarnessHistoryDshDetailCompleteness = "metadata_only"
+	HarnessHistoryDshDetailCompletenessPartial      HarnessHistoryDshDetailCompleteness = "partial"
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistoryDshDetailCompleteness enum.
+func (e HarnessHistoryDshDetailCompleteness) Valid() bool {
+	switch e {
+	case HarnessHistoryDshDetailCompletenessFull:
+		return true
+	case HarnessHistoryDshDetailCompletenessMetadataOnly:
+		return true
+	case HarnessHistoryDshDetailCompletenessPartial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistoryDshSubagentKind.
+const (
+	Catalog    HarnessHistoryDshSubagentKind = "catalog"
+	Descriptor HarnessHistoryDshSubagentKind = "descriptor"
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistoryDshSubagentKind enum.
+func (e HarnessHistoryDshSubagentKind) Valid() bool {
+	switch e {
+	case Catalog:
+		return true
+	case Descriptor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistoryInternalReadResponseContextEligible.
+const (
+	HarnessHistoryInternalReadResponseContextEligibleTrue HarnessHistoryInternalReadResponseContextEligible = true
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistoryInternalReadResponseContextEligible enum.
+func (e HarnessHistoryInternalReadResponseContextEligible) Valid() bool {
+	switch e {
+	case HarnessHistoryInternalReadResponseContextEligibleTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistoryInternalReadResponseIsInjected.
+const (
+	HarnessHistoryInternalReadResponseIsInjectedTrue HarnessHistoryInternalReadResponseIsInjected = true
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistoryInternalReadResponseIsInjected enum.
+func (e HarnessHistoryInternalReadResponseIsInjected) Valid() bool {
+	switch e {
+	case HarnessHistoryInternalReadResponseIsInjectedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySearchHitContextEligible.
+const (
+	HarnessHistorySearchHitContextEligibleFalse HarnessHistorySearchHitContextEligible = false
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySearchHitContextEligible enum.
+func (e HarnessHistorySearchHitContextEligible) Valid() bool {
+	switch e {
+	case HarnessHistorySearchHitContextEligibleFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySearchResponseContextEligible.
+const (
+	HarnessHistorySearchResponseContextEligibleFalse HarnessHistorySearchResponseContextEligible = false
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySearchResponseContextEligible enum.
+func (e HarnessHistorySearchResponseContextEligible) Valid() bool {
+	switch e {
+	case HarnessHistorySearchResponseContextEligibleFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySearchResponseIsInjected.
+const (
+	HarnessHistorySearchResponseIsInjectedFalse HarnessHistorySearchResponseIsInjected = false
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySearchResponseIsInjected enum.
+func (e HarnessHistorySearchResponseIsInjected) Valid() bool {
+	switch e {
+	case HarnessHistorySearchResponseIsInjectedFalse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySessionCompleteness.
+const (
+	HarnessHistorySessionCompletenessFull         HarnessHistorySessionCompleteness = "full"
+	HarnessHistorySessionCompletenessLessThannil  HarnessHistorySessionCompleteness = "<nil>"
+	HarnessHistorySessionCompletenessMetadataOnly HarnessHistorySessionCompleteness = "metadata_only"
+	HarnessHistorySessionCompletenessPartial      HarnessHistorySessionCompleteness = "partial"
+	HarnessHistorySessionCompletenessUnknown      HarnessHistorySessionCompleteness = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySessionCompleteness enum.
+func (e HarnessHistorySessionCompleteness) Valid() bool {
+	switch e {
+	case HarnessHistorySessionCompletenessFull:
+		return true
+	case HarnessHistorySessionCompletenessLessThannil:
+		return true
+	case HarnessHistorySessionCompletenessMetadataOnly:
+		return true
+	case HarnessHistorySessionCompletenessPartial:
+		return true
+	case HarnessHistorySessionCompletenessUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySessionVisibility.
+const (
+	HarnessHistorySessionVisibilityLessThannil     HarnessHistorySessionVisibility = "<nil>"
+	HarnessHistorySessionVisibilityPrivate         HarnessHistorySessionVisibility = "private"
+	HarnessHistorySessionVisibilityWorkspaceShared HarnessHistorySessionVisibility = "workspace_shared"
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySessionVisibility enum.
+func (e HarnessHistorySessionVisibility) Valid() bool {
+	switch e {
+	case HarnessHistorySessionVisibilityLessThannil:
+		return true
+	case HarnessHistorySessionVisibilityPrivate:
+		return true
+	case HarnessHistorySessionVisibilityWorkspaceShared:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessHistorySessionDetailDshUnavailableReason.
+const (
+	HarnessHistorySessionDetailDshUnavailableReasonDSHPROJECTIONMISSING HarnessHistorySessionDetailDshUnavailableReason = "DSH_PROJECTION_MISSING"
+	HarnessHistorySessionDetailDshUnavailableReasonLessThannil          HarnessHistorySessionDetailDshUnavailableReason = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the HarnessHistorySessionDetailDshUnavailableReason enum.
+func (e HarnessHistorySessionDetailDshUnavailableReason) Valid() bool {
+	switch e {
+	case HarnessHistorySessionDetailDshUnavailableReasonDSHPROJECTIONMISSING:
+		return true
+	case HarnessHistorySessionDetailDshUnavailableReasonLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HarnessImportSessionStatus.
+const (
+	FAILED       HarnessImportSessionStatus = "FAILED"
+	IMPORTED     HarnessImportSessionStatus = "IMPORTED"
+	METADATAONLY HarnessImportSessionStatus = "METADATA_ONLY"
+	SKIPPED      HarnessImportSessionStatus = "SKIPPED"
+	WOULDIMPORT  HarnessImportSessionStatus = "WOULD_IMPORT"
+	WOULDSKIP    HarnessImportSessionStatus = "WOULD_SKIP"
+)
+
+// Valid indicates whether the value is a known member of the HarnessImportSessionStatus enum.
+func (e HarnessImportSessionStatus) Valid() bool {
+	switch e {
+	case FAILED:
+		return true
+	case IMPORTED:
+		return true
+	case METADATAONLY:
+		return true
+	case SKIPPED:
+		return true
+	case WOULDIMPORT:
+		return true
+	case WOULDSKIP:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstanceMcpCatalogAddResultAvailability.
 const (
 	InstanceMcpCatalogAddResultAvailabilityOauthRequired   InstanceMcpCatalogAddResultAvailability = "oauth_required"
@@ -3666,19 +4749,19 @@ func (e InstanceMcpCatalogEntryAvailability) Valid() bool {
 
 // Defines values for InstanceMcpCatalogEntryRisk.
 const (
-	High   InstanceMcpCatalogEntryRisk = "high"
-	Low    InstanceMcpCatalogEntryRisk = "low"
-	Medium InstanceMcpCatalogEntryRisk = "medium"
+	InstanceMcpCatalogEntryRiskHigh   InstanceMcpCatalogEntryRisk = "high"
+	InstanceMcpCatalogEntryRiskLow    InstanceMcpCatalogEntryRisk = "low"
+	InstanceMcpCatalogEntryRiskMedium InstanceMcpCatalogEntryRisk = "medium"
 )
 
 // Valid indicates whether the value is a known member of the InstanceMcpCatalogEntryRisk enum.
 func (e InstanceMcpCatalogEntryRisk) Valid() bool {
 	switch e {
-	case High:
+	case InstanceMcpCatalogEntryRiskHigh:
 		return true
-	case Low:
+	case InstanceMcpCatalogEntryRiskLow:
 		return true
-	case Medium:
+	case InstanceMcpCatalogEntryRiskMedium:
 		return true
 	default:
 		return false
@@ -3742,6 +4825,105 @@ func (e InstanceMcpInstallRequestSourceType) Valid() bool {
 	case InstanceMcpInstallRequestSourceTypeDirectory:
 		return true
 	case InstanceMcpInstallRequestSourceTypeUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMcpNodeDownloadProxyEntryRequestProtocol.
+const (
+	InstanceMcpNodeDownloadProxyEntryRequestProtocolHttp InstanceMcpNodeDownloadProxyEntryRequestProtocol = "http"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMcpNodeDownloadProxyEntryRequestProtocol enum.
+func (e InstanceMcpNodeDownloadProxyEntryRequestProtocol) Valid() bool {
+	switch e {
+	case InstanceMcpNodeDownloadProxyEntryRequestProtocolHttp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMcpNodeDownloadProxyTestRequestProtocol.
+const (
+	InstanceMcpNodeDownloadProxyTestRequestProtocolHttp        InstanceMcpNodeDownloadProxyTestRequestProtocol = "http"
+	InstanceMcpNodeDownloadProxyTestRequestProtocolLessThannil InstanceMcpNodeDownloadProxyTestRequestProtocol = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMcpNodeDownloadProxyTestRequestProtocol enum.
+func (e InstanceMcpNodeDownloadProxyTestRequestProtocol) Valid() bool {
+	switch e {
+	case InstanceMcpNodeDownloadProxyTestRequestProtocolHttp:
+		return true
+	case InstanceMcpNodeDownloadProxyTestRequestProtocolLessThannil:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMcpNodeDownloadProxyTestResultResult.
+const (
+	InstanceMcpNodeDownloadProxyTestResultResultDirect    InstanceMcpNodeDownloadProxyTestResultResult = "direct"
+	InstanceMcpNodeDownloadProxyTestResultResultReachable InstanceMcpNodeDownloadProxyTestResultResult = "reachable"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMcpNodeDownloadProxyTestResultResult enum.
+func (e InstanceMcpNodeDownloadProxyTestResultResult) Valid() bool {
+	switch e {
+	case InstanceMcpNodeDownloadProxyTestResultResultDirect:
+		return true
+	case InstanceMcpNodeDownloadProxyTestResultResultReachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMcpNodeDownloadProxyViewProtocol.
+const (
+	InstanceMcpNodeDownloadProxyViewProtocolConnect     InstanceMcpNodeDownloadProxyViewProtocol = "connect"
+	InstanceMcpNodeDownloadProxyViewProtocolHttp        InstanceMcpNodeDownloadProxyViewProtocol = "http"
+	InstanceMcpNodeDownloadProxyViewProtocolHttps       InstanceMcpNodeDownloadProxyViewProtocol = "https"
+	InstanceMcpNodeDownloadProxyViewProtocolLessThannil InstanceMcpNodeDownloadProxyViewProtocol = "<nil>"
+	InstanceMcpNodeDownloadProxyViewProtocolSocks5      InstanceMcpNodeDownloadProxyViewProtocol = "socks5"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMcpNodeDownloadProxyViewProtocol enum.
+func (e InstanceMcpNodeDownloadProxyViewProtocol) Valid() bool {
+	switch e {
+	case InstanceMcpNodeDownloadProxyViewProtocolConnect:
+		return true
+	case InstanceMcpNodeDownloadProxyViewProtocolHttp:
+		return true
+	case InstanceMcpNodeDownloadProxyViewProtocolHttps:
+		return true
+	case InstanceMcpNodeDownloadProxyViewProtocolLessThannil:
+		return true
+	case InstanceMcpNodeDownloadProxyViewProtocolSocks5:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMcpNodeDownloadProxyViewSource.
+const (
+	InstanceMcpNodeDownloadProxyViewSourceDirect      InstanceMcpNodeDownloadProxyViewSource = "direct"
+	InstanceMcpNodeDownloadProxyViewSourceEnvironment InstanceMcpNodeDownloadProxyViewSource = "environment"
+	InstanceMcpNodeDownloadProxyViewSourceInstance    InstanceMcpNodeDownloadProxyViewSource = "instance"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMcpNodeDownloadProxyViewSource enum.
+func (e InstanceMcpNodeDownloadProxyViewSource) Valid() bool {
+	switch e {
+	case InstanceMcpNodeDownloadProxyViewSourceDirect:
+		return true
+	case InstanceMcpNodeDownloadProxyViewSourceEnvironment:
+		return true
+	case InstanceMcpNodeDownloadProxyViewSourceInstance:
 		return true
 	default:
 		return false
@@ -3985,6 +5167,36 @@ func (e InstanceMcpServerUpsertTransport) Valid() bool {
 	}
 }
 
+// Defines values for InstanceUsageViewSource.
+const (
+	InstanceUsageViewSourceAuthoritative InstanceUsageViewSource = "authoritative"
+)
+
+// Valid indicates whether the value is a known member of the InstanceUsageViewSource enum.
+func (e InstanceUsageViewSource) Valid() bool {
+	switch e {
+	case InstanceUsageViewSourceAuthoritative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InterSessionMessageContextEligible.
+const (
+	InterSessionMessageContextEligibleFalse InterSessionMessageContextEligible = false
+)
+
+// Valid indicates whether the value is a known member of the InterSessionMessageContextEligible enum.
+func (e InterSessionMessageContextEligible) Valid() bool {
+	switch e {
+	case InterSessionMessageContextEligibleFalse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InternalAuditAttemptStatus.
 const (
 	InternalAuditAttemptStatusCancelled     InternalAuditAttemptStatus = "cancelled"
@@ -4023,6 +5235,7 @@ const (
 	InternalAuditEntryTypeApproval      InternalAuditEntryType = "approval"
 	InternalAuditEntryTypeChatRun       InternalAuditEntryType = "chat_run"
 	InternalAuditEntryTypeMcpInvocation InternalAuditEntryType = "mcp_invocation"
+	InternalAuditEntryTypeToolBridge    InternalAuditEntryType = "tool_bridge"
 	InternalAuditEntryTypeWorkspaceJob  InternalAuditEntryType = "workspace_job"
 )
 
@@ -4034,6 +5247,8 @@ func (e InternalAuditEntryType) Valid() bool {
 	case InternalAuditEntryTypeChatRun:
 		return true
 	case InternalAuditEntryTypeMcpInvocation:
+		return true
+	case InternalAuditEntryTypeToolBridge:
 		return true
 	case InternalAuditEntryTypeWorkspaceJob:
 		return true
@@ -4081,6 +5296,45 @@ func (e JobOutputChunkStream) Valid() bool {
 	case JobOutputChunkStreamStderr:
 		return true
 	case JobOutputChunkStreamStdout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LayoutRevisionConflictProblemCode.
+const (
+	LAYOUTREVISIONCONFLICT LayoutRevisionConflictProblemCode = "LAYOUT_REVISION_CONFLICT"
+)
+
+// Valid indicates whether the value is a known member of the LayoutRevisionConflictProblemCode enum.
+func (e LayoutRevisionConflictProblemCode) Valid() bool {
+	switch e {
+	case LAYOUTREVISIONCONFLICT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LayoutRevisionConflictProblemOutcome.
+const (
+	LayoutRevisionConflictProblemOutcomeAmbiguous LayoutRevisionConflictProblemOutcome = "ambiguous"
+	LayoutRevisionConflictProblemOutcomeError     LayoutRevisionConflictProblemOutcome = "error"
+	LayoutRevisionConflictProblemOutcomePartial   LayoutRevisionConflictProblemOutcome = "partial"
+	LayoutRevisionConflictProblemOutcomeSuccess   LayoutRevisionConflictProblemOutcome = "success"
+)
+
+// Valid indicates whether the value is a known member of the LayoutRevisionConflictProblemOutcome enum.
+func (e LayoutRevisionConflictProblemOutcome) Valid() bool {
+	switch e {
+	case LayoutRevisionConflictProblemOutcomeAmbiguous:
+		return true
+	case LayoutRevisionConflictProblemOutcomeError:
+		return true
+	case LayoutRevisionConflictProblemOutcomePartial:
+		return true
+	case LayoutRevisionConflictProblemOutcomeSuccess:
 		return true
 	default:
 		return false
@@ -4288,8 +5542,30 @@ func (e McpBudgetCapExceededProblemOutcome) Valid() bool {
 	}
 }
 
+// Defines values for McpBudgetCapInputPeriod.
+const (
+	McpBudgetCapInputPeriodDay         McpBudgetCapInputPeriod = "day"
+	McpBudgetCapInputPeriodLessThannil McpBudgetCapInputPeriod = "<nil>"
+	McpBudgetCapInputPeriodMonth       McpBudgetCapInputPeriod = "month"
+)
+
+// Valid indicates whether the value is a known member of the McpBudgetCapInputPeriod enum.
+func (e McpBudgetCapInputPeriod) Valid() bool {
+	switch e {
+	case McpBudgetCapInputPeriodDay:
+		return true
+	case McpBudgetCapInputPeriodLessThannil:
+		return true
+	case McpBudgetCapInputPeriodMonth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for McpBudgetCapInputScopeKind.
 const (
+	McpBudgetCapInputScopeKindInstance  McpBudgetCapInputScopeKind = "instance"
 	McpBudgetCapInputScopeKindRun       McpBudgetCapInputScopeKind = "run"
 	McpBudgetCapInputScopeKindSession   McpBudgetCapInputScopeKind = "session"
 	McpBudgetCapInputScopeKindWorkspace McpBudgetCapInputScopeKind = "workspace"
@@ -4298,6 +5574,8 @@ const (
 // Valid indicates whether the value is a known member of the McpBudgetCapInputScopeKind enum.
 func (e McpBudgetCapInputScopeKind) Valid() bool {
 	switch e {
+	case McpBudgetCapInputScopeKindInstance:
+		return true
 	case McpBudgetCapInputScopeKindRun:
 		return true
 	case McpBudgetCapInputScopeKindSession:
@@ -4311,6 +5589,7 @@ func (e McpBudgetCapInputScopeKind) Valid() bool {
 
 // Defines values for McpBudgetCapViewScopeKind.
 const (
+	McpBudgetCapViewScopeKindInstance  McpBudgetCapViewScopeKind = "instance"
 	McpBudgetCapViewScopeKindRun       McpBudgetCapViewScopeKind = "run"
 	McpBudgetCapViewScopeKindSession   McpBudgetCapViewScopeKind = "session"
 	McpBudgetCapViewScopeKindWorkspace McpBudgetCapViewScopeKind = "workspace"
@@ -4319,11 +5598,118 @@ const (
 // Valid indicates whether the value is a known member of the McpBudgetCapViewScopeKind enum.
 func (e McpBudgetCapViewScopeKind) Valid() bool {
 	switch e {
+	case McpBudgetCapViewScopeKindInstance:
+		return true
 	case McpBudgetCapViewScopeKindRun:
 		return true
 	case McpBudgetCapViewScopeKindSession:
 		return true
 	case McpBudgetCapViewScopeKindWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for McpBudgetSnapshotPeriod.
+const (
+	McpBudgetSnapshotPeriodDay   McpBudgetSnapshotPeriod = "day"
+	McpBudgetSnapshotPeriodMonth McpBudgetSnapshotPeriod = "month"
+)
+
+// Valid indicates whether the value is a known member of the McpBudgetSnapshotPeriod enum.
+func (e McpBudgetSnapshotPeriod) Valid() bool {
+	switch e {
+	case McpBudgetSnapshotPeriodDay:
+		return true
+	case McpBudgetSnapshotPeriodMonth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for McpBudgetSnapshotLayerKind.
+const (
+	McpBudgetSnapshotLayerKindInstance  McpBudgetSnapshotLayerKind = "instance"
+	McpBudgetSnapshotLayerKindRun       McpBudgetSnapshotLayerKind = "run"
+	McpBudgetSnapshotLayerKindSession   McpBudgetSnapshotLayerKind = "session"
+	McpBudgetSnapshotLayerKindWorkspace McpBudgetSnapshotLayerKind = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the McpBudgetSnapshotLayerKind enum.
+func (e McpBudgetSnapshotLayerKind) Valid() bool {
+	switch e {
+	case McpBudgetSnapshotLayerKindInstance:
+		return true
+	case McpBudgetSnapshotLayerKindRun:
+		return true
+	case McpBudgetSnapshotLayerKindSession:
+		return true
+	case McpBudgetSnapshotLayerKindWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for McpBudgetSnapshotLayerPeriod.
+const (
+	McpBudgetSnapshotLayerPeriodDay   McpBudgetSnapshotLayerPeriod = "day"
+	McpBudgetSnapshotLayerPeriodMonth McpBudgetSnapshotLayerPeriod = "month"
+)
+
+// Valid indicates whether the value is a known member of the McpBudgetSnapshotLayerPeriod enum.
+func (e McpBudgetSnapshotLayerPeriod) Valid() bool {
+	switch e {
+	case McpBudgetSnapshotLayerPeriodDay:
+		return true
+	case McpBudgetSnapshotLayerPeriodMonth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for McpServerStatusListExecutionMode.
+const (
+	McpServerStatusListExecutionModeDocker      McpServerStatusListExecutionMode = "docker"
+	McpServerStatusListExecutionModeWindowsHost McpServerStatusListExecutionMode = "windows-host"
+	McpServerStatusListExecutionModeWindowsMxc  McpServerStatusListExecutionMode = "windows-mxc"
+)
+
+// Valid indicates whether the value is a known member of the McpServerStatusListExecutionMode enum.
+func (e McpServerStatusListExecutionMode) Valid() bool {
+	switch e {
+	case McpServerStatusListExecutionModeDocker:
+		return true
+	case McpServerStatusListExecutionModeWindowsHost:
+		return true
+	case McpServerStatusListExecutionModeWindowsMxc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for McpServerStatusListHostLaneLane.
+const (
+	DockerFrozen McpServerStatusListHostLaneLane = "docker-frozen"
+	Host         McpServerStatusListHostLaneLane = "host"
+	Mxc          McpServerStatusListHostLaneLane = "mxc"
+	Unsupported  McpServerStatusListHostLaneLane = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the McpServerStatusListHostLaneLane enum.
+func (e McpServerStatusListHostLaneLane) Valid() bool {
+	switch e {
+	case DockerFrozen:
+		return true
+	case Host:
+		return true
+	case Mxc:
+		return true
+	case Unsupported:
 		return true
 	default:
 		return false
@@ -4405,6 +5791,27 @@ func (e MemberPresetUpdateRequestRole) Valid() bool {
 	case MemberPresetUpdateRequestRoleEDITOR:
 		return true
 	case MemberPresetUpdateRequestRoleVIEWER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MemberSubjectSummaryViewSessionsSessionsRole.
+const (
+	MemberSubjectSummaryViewSessionsSessionsRoleGUARD  MemberSubjectSummaryViewSessionsSessionsRole = "GUARD"
+	MemberSubjectSummaryViewSessionsSessionsRoleMEMBER MemberSubjectSummaryViewSessionsSessionsRole = "MEMBER"
+	MemberSubjectSummaryViewSessionsSessionsRoleOWNER  MemberSubjectSummaryViewSessionsSessionsRole = "OWNER"
+)
+
+// Valid indicates whether the value is a known member of the MemberSubjectSummaryViewSessionsSessionsRole enum.
+func (e MemberSubjectSummaryViewSessionsSessionsRole) Valid() bool {
+	switch e {
+	case MemberSubjectSummaryViewSessionsSessionsRoleGUARD:
+		return true
+	case MemberSubjectSummaryViewSessionsSessionsRoleMEMBER:
+		return true
+	case MemberSubjectSummaryViewSessionsSessionsRoleOWNER:
 		return true
 	default:
 		return false
@@ -4594,6 +6001,27 @@ func (e OrgUnitMemberViewOrigin) Valid() bool {
 	case OrgUnitMemberViewOriginSYSTEMPRESET:
 		return true
 	case OrgUnitMemberViewOriginUSER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgUnitNodeKind.
+const (
+	OrgUnitNodeKindCentral OrgUnitNodeKind = "central"
+	OrgUnitNodeKindRoot    OrgUnitNodeKind = "root"
+	OrgUnitNodeKindTeam    OrgUnitNodeKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the OrgUnitNodeKind enum.
+func (e OrgUnitNodeKind) Valid() bool {
+	switch e {
+	case OrgUnitNodeKindCentral:
+		return true
+	case OrgUnitNodeKindRoot:
+		return true
+	case OrgUnitNodeKindTeam:
 		return true
 	default:
 		return false
@@ -4902,9 +6330,9 @@ func (e PrincipalSessionRowKind) Valid() bool {
 
 // Defines values for PrincipalSessionRowRole.
 const (
-	PrincipalSessionRowRoleGUARD   PrincipalSessionRowRole = "GUARD"
-	PrincipalSessionRowRoleMEMBER  PrincipalSessionRowRole = "MEMBER"
-	PrincipalSessionRowRolePRIMARY PrincipalSessionRowRole = "PRIMARY"
+	PrincipalSessionRowRoleGUARD  PrincipalSessionRowRole = "GUARD"
+	PrincipalSessionRowRoleMEMBER PrincipalSessionRowRole = "MEMBER"
+	PrincipalSessionRowRoleOWNER  PrincipalSessionRowRole = "OWNER"
 )
 
 // Valid indicates whether the value is a known member of the PrincipalSessionRowRole enum.
@@ -4914,7 +6342,22 @@ func (e PrincipalSessionRowRole) Valid() bool {
 		return true
 	case PrincipalSessionRowRoleMEMBER:
 		return true
-	case PrincipalSessionRowRolePRIMARY:
+	case PrincipalSessionRowRoleOWNER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrincipalUsageViewSource.
+const (
+	PrincipalUsageViewSourceAuthoritative PrincipalUsageViewSource = "authoritative"
+)
+
+// Valid indicates whether the value is a known member of the PrincipalUsageViewSource enum.
+func (e PrincipalUsageViewSource) Valid() bool {
+	switch e {
+	case PrincipalUsageViewSourceAuthoritative:
 		return true
 	default:
 		return false
@@ -4968,6 +6411,7 @@ func (e ProviderCatalogResponseCatalogRevision) Valid() bool {
 
 // Defines values for ProviderConnectionModelDiscovery.
 const (
+	ProviderConnectionModelDiscoveryAuto         ProviderConnectionModelDiscovery = "auto"
 	ProviderConnectionModelDiscoveryCurated      ProviderConnectionModelDiscovery = "curated"
 	ProviderConnectionModelDiscoveryManual       ProviderConnectionModelDiscovery = "manual"
 	ProviderConnectionModelDiscoveryRemoteModels ProviderConnectionModelDiscovery = "remote-models"
@@ -4976,6 +6420,8 @@ const (
 // Valid indicates whether the value is a known member of the ProviderConnectionModelDiscovery enum.
 func (e ProviderConnectionModelDiscovery) Valid() bool {
 	switch e {
+	case ProviderConnectionModelDiscoveryAuto:
+		return true
 	case ProviderConnectionModelDiscoveryCurated:
 		return true
 	case ProviderConnectionModelDiscoveryManual:
@@ -5061,6 +6507,7 @@ func (e ProviderConnectionStatus) Valid() bool {
 
 // Defines values for ProviderConnectionCreateRequestModelDiscovery.
 const (
+	ProviderConnectionCreateRequestModelDiscoveryAuto         ProviderConnectionCreateRequestModelDiscovery = "auto"
 	ProviderConnectionCreateRequestModelDiscoveryCurated      ProviderConnectionCreateRequestModelDiscovery = "curated"
 	ProviderConnectionCreateRequestModelDiscoveryManual       ProviderConnectionCreateRequestModelDiscovery = "manual"
 	ProviderConnectionCreateRequestModelDiscoveryRemoteModels ProviderConnectionCreateRequestModelDiscovery = "remote-models"
@@ -5069,6 +6516,8 @@ const (
 // Valid indicates whether the value is a known member of the ProviderConnectionCreateRequestModelDiscovery enum.
 func (e ProviderConnectionCreateRequestModelDiscovery) Valid() bool {
 	switch e {
+	case ProviderConnectionCreateRequestModelDiscoveryAuto:
+		return true
 	case ProviderConnectionCreateRequestModelDiscoveryCurated:
 		return true
 	case ProviderConnectionCreateRequestModelDiscoveryManual:
@@ -5103,6 +6552,7 @@ func (e ProviderConnectionCreateRequestScope) Valid() bool {
 
 // Defines values for ProviderConnectionUpdateRequestModelDiscovery.
 const (
+	ProviderConnectionUpdateRequestModelDiscoveryAuto         ProviderConnectionUpdateRequestModelDiscovery = "auto"
 	ProviderConnectionUpdateRequestModelDiscoveryCurated      ProviderConnectionUpdateRequestModelDiscovery = "curated"
 	ProviderConnectionUpdateRequestModelDiscoveryManual       ProviderConnectionUpdateRequestModelDiscovery = "manual"
 	ProviderConnectionUpdateRequestModelDiscoveryRemoteModels ProviderConnectionUpdateRequestModelDiscovery = "remote-models"
@@ -5111,6 +6561,8 @@ const (
 // Valid indicates whether the value is a known member of the ProviderConnectionUpdateRequestModelDiscovery enum.
 func (e ProviderConnectionUpdateRequestModelDiscovery) Valid() bool {
 	switch e {
+	case ProviderConnectionUpdateRequestModelDiscoveryAuto:
+		return true
 	case ProviderConnectionUpdateRequestModelDiscoveryCurated:
 		return true
 	case ProviderConnectionUpdateRequestModelDiscoveryManual:
@@ -5142,6 +6594,7 @@ func (e ProviderCredentialDefinitionType) Valid() bool {
 
 // Defines values for ProviderCredentialLeaseGrantModelDiscovery.
 const (
+	ProviderCredentialLeaseGrantModelDiscoveryAuto         ProviderCredentialLeaseGrantModelDiscovery = "auto"
 	ProviderCredentialLeaseGrantModelDiscoveryCurated      ProviderCredentialLeaseGrantModelDiscovery = "curated"
 	ProviderCredentialLeaseGrantModelDiscoveryManual       ProviderCredentialLeaseGrantModelDiscovery = "manual"
 	ProviderCredentialLeaseGrantModelDiscoveryRemoteModels ProviderCredentialLeaseGrantModelDiscovery = "remote-models"
@@ -5150,6 +6603,8 @@ const (
 // Valid indicates whether the value is a known member of the ProviderCredentialLeaseGrantModelDiscovery enum.
 func (e ProviderCredentialLeaseGrantModelDiscovery) Valid() bool {
 	switch e {
+	case ProviderCredentialLeaseGrantModelDiscoveryAuto:
+		return true
 	case ProviderCredentialLeaseGrantModelDiscoveryCurated:
 		return true
 	case ProviderCredentialLeaseGrantModelDiscoveryManual:
@@ -5223,6 +6678,7 @@ func (e ProviderDefinitionCategory) Valid() bool {
 
 // Defines values for ProviderDefinitionModelDiscovery.
 const (
+	ProviderDefinitionModelDiscoveryAuto         ProviderDefinitionModelDiscovery = "auto"
 	ProviderDefinitionModelDiscoveryCurated      ProviderDefinitionModelDiscovery = "curated"
 	ProviderDefinitionModelDiscoveryManual       ProviderDefinitionModelDiscovery = "manual"
 	ProviderDefinitionModelDiscoveryRemoteModels ProviderDefinitionModelDiscovery = "remote-models"
@@ -5231,6 +6687,8 @@ const (
 // Valid indicates whether the value is a known member of the ProviderDefinitionModelDiscovery enum.
 func (e ProviderDefinitionModelDiscovery) Valid() bool {
 	switch e {
+	case ProviderDefinitionModelDiscoveryAuto:
+		return true
 	case ProviderDefinitionModelDiscoveryCurated:
 		return true
 	case ProviderDefinitionModelDiscoveryManual:
@@ -5476,21 +6934,6 @@ func (e PublishWorkspaceEventRequestSource) Valid() bool {
 	}
 }
 
-// Defines values for RemoteMcpServerEntryType.
-const (
-	RemoteMcpServerEntryTypeHttp RemoteMcpServerEntryType = "http"
-)
-
-// Valid indicates whether the value is a known member of the RemoteMcpServerEntryType enum.
-func (e RemoteMcpServerEntryType) Valid() bool {
-	switch e {
-	case RemoteMcpServerEntryTypeHttp:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ResourceExhaustedProblemCode.
 const (
 	RESOURCEEXHAUSTED ResourceExhaustedProblemCode = "RESOURCE_EXHAUSTED"
@@ -5532,28 +6975,28 @@ func (e ResourceExhaustedProblemOutcome) Valid() bool {
 
 // Defines values for ResourceExhaustedProblemResourceKind.
 const (
-	CONNECTION ResourceExhaustedProblemResourceKind = "CONNECTION"
-	FILEWRITE  ResourceExhaustedProblemResourceKind = "FILE_WRITE"
-	JOB        ResourceExhaustedProblemResourceKind = "JOB"
-	MCP        ResourceExhaustedProblemResourceKind = "MCP"
-	MODEL      ResourceExhaustedProblemResourceKind = "MODEL"
-	PROCESS    ResourceExhaustedProblemResourceKind = "PROCESS"
+	ResourceExhaustedProblemResourceKindCONNECTION ResourceExhaustedProblemResourceKind = "CONNECTION"
+	ResourceExhaustedProblemResourceKindFILEWRITE  ResourceExhaustedProblemResourceKind = "FILE_WRITE"
+	ResourceExhaustedProblemResourceKindJOB        ResourceExhaustedProblemResourceKind = "JOB"
+	ResourceExhaustedProblemResourceKindMCP        ResourceExhaustedProblemResourceKind = "MCP"
+	ResourceExhaustedProblemResourceKindMODEL      ResourceExhaustedProblemResourceKind = "MODEL"
+	ResourceExhaustedProblemResourceKindPROCESS    ResourceExhaustedProblemResourceKind = "PROCESS"
 )
 
 // Valid indicates whether the value is a known member of the ResourceExhaustedProblemResourceKind enum.
 func (e ResourceExhaustedProblemResourceKind) Valid() bool {
 	switch e {
-	case CONNECTION:
+	case ResourceExhaustedProblemResourceKindCONNECTION:
 		return true
-	case FILEWRITE:
+	case ResourceExhaustedProblemResourceKindFILEWRITE:
 		return true
-	case JOB:
+	case ResourceExhaustedProblemResourceKindJOB:
 		return true
-	case MCP:
+	case ResourceExhaustedProblemResourceKindMCP:
 		return true
-	case MODEL:
+	case ResourceExhaustedProblemResourceKindMODEL:
 		return true
-	case PROCESS:
+	case ResourceExhaustedProblemResourceKindPROCESS:
 		return true
 	default:
 		return false
@@ -6328,6 +7771,567 @@ func (e ScopedProviderModelProviderStatus) Valid() bool {
 	}
 }
 
+// Defines values for ScratchpadNotebookAppendRequestTtlDays.
+const (
+	ScratchpadNotebookAppendRequestTtlDaysN14 ScratchpadNotebookAppendRequestTtlDays = 14
+	ScratchpadNotebookAppendRequestTtlDaysN3  ScratchpadNotebookAppendRequestTtlDays = 3
+	ScratchpadNotebookAppendRequestTtlDaysN7  ScratchpadNotebookAppendRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookAppendRequestTtlDays enum.
+func (e ScratchpadNotebookAppendRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookAppendRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookAppendRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookAppendRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookClearRequestTtlDays.
+const (
+	ScratchpadNotebookClearRequestTtlDaysN14 ScratchpadNotebookClearRequestTtlDays = 14
+	ScratchpadNotebookClearRequestTtlDaysN3  ScratchpadNotebookClearRequestTtlDays = 3
+	ScratchpadNotebookClearRequestTtlDaysN7  ScratchpadNotebookClearRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookClearRequestTtlDays enum.
+func (e ScratchpadNotebookClearRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookClearRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookClearRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookClearRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookCreateRequestTtlDays.
+const (
+	ScratchpadNotebookCreateRequestTtlDaysN14 ScratchpadNotebookCreateRequestTtlDays = 14
+	ScratchpadNotebookCreateRequestTtlDaysN3  ScratchpadNotebookCreateRequestTtlDays = 3
+	ScratchpadNotebookCreateRequestTtlDaysN7  ScratchpadNotebookCreateRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookCreateRequestTtlDays enum.
+func (e ScratchpadNotebookCreateRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookCreateRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookCreateRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookCreateRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookDisclosureViewHomeScope.
+const (
+	ScratchpadNotebookDisclosureViewHomeScopeInstance ScratchpadNotebookDisclosureViewHomeScope = "instance"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookDisclosureViewHomeScope enum.
+func (e ScratchpadNotebookDisclosureViewHomeScope) Valid() bool {
+	switch e {
+	case ScratchpadNotebookDisclosureViewHomeScopeInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookDisclosureViewMaskedReason.
+const (
+	ScratchpadNotebookDisclosureViewMaskedReasonBreakGlassOnly          ScratchpadNotebookDisclosureViewMaskedReason = "break_glass_only"
+	ScratchpadNotebookDisclosureViewMaskedReasonLessThannil             ScratchpadNotebookDisclosureViewMaskedReason = "<nil>"
+	ScratchpadNotebookDisclosureViewMaskedReasonOwnerContentForbidden   ScratchpadNotebookDisclosureViewMaskedReason = "owner_content_forbidden"
+	ScratchpadNotebookDisclosureViewMaskedReasonOwnerContentWithConsent ScratchpadNotebookDisclosureViewMaskedReason = "owner_content_with_consent"
+	ScratchpadNotebookDisclosureViewMaskedReasonOwnerMetadataOnly       ScratchpadNotebookDisclosureViewMaskedReason = "owner_metadata_only"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookDisclosureViewMaskedReason enum.
+func (e ScratchpadNotebookDisclosureViewMaskedReason) Valid() bool {
+	switch e {
+	case ScratchpadNotebookDisclosureViewMaskedReasonBreakGlassOnly:
+		return true
+	case ScratchpadNotebookDisclosureViewMaskedReasonLessThannil:
+		return true
+	case ScratchpadNotebookDisclosureViewMaskedReasonOwnerContentForbidden:
+		return true
+	case ScratchpadNotebookDisclosureViewMaskedReasonOwnerContentWithConsent:
+		return true
+	case ScratchpadNotebookDisclosureViewMaskedReasonOwnerMetadataOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookDisclosureViewOwnerPrincipalType.
+const (
+	ScratchpadNotebookDisclosureViewOwnerPrincipalTypeAgentPrincipal ScratchpadNotebookDisclosureViewOwnerPrincipalType = "agent_principal"
+	ScratchpadNotebookDisclosureViewOwnerPrincipalTypeUser           ScratchpadNotebookDisclosureViewOwnerPrincipalType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookDisclosureViewOwnerPrincipalType enum.
+func (e ScratchpadNotebookDisclosureViewOwnerPrincipalType) Valid() bool {
+	switch e {
+	case ScratchpadNotebookDisclosureViewOwnerPrincipalTypeAgentPrincipal:
+		return true
+	case ScratchpadNotebookDisclosureViewOwnerPrincipalTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookDisclosureViewSource.
+const (
+	ScratchpadNotebookDisclosureViewSourceLessThannil    ScratchpadNotebookDisclosureViewSource = "<nil>"
+	ScratchpadNotebookDisclosureViewSourceNotebookExport ScratchpadNotebookDisclosureViewSource = "notebook.export"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookDisclosureViewSource enum.
+func (e ScratchpadNotebookDisclosureViewSource) Valid() bool {
+	switch e {
+	case ScratchpadNotebookDisclosureViewSourceLessThannil:
+		return true
+	case ScratchpadNotebookDisclosureViewSourceNotebookExport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookDisclosureViewTtlDays.
+const (
+	ScratchpadNotebookDisclosureViewTtlDaysN14 ScratchpadNotebookDisclosureViewTtlDays = 14
+	ScratchpadNotebookDisclosureViewTtlDaysN3  ScratchpadNotebookDisclosureViewTtlDays = 3
+	ScratchpadNotebookDisclosureViewTtlDaysN7  ScratchpadNotebookDisclosureViewTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookDisclosureViewTtlDays enum.
+func (e ScratchpadNotebookDisclosureViewTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookDisclosureViewTtlDaysN14:
+		return true
+	case ScratchpadNotebookDisclosureViewTtlDaysN3:
+		return true
+	case ScratchpadNotebookDisclosureViewTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookExportHomeScope.
+const (
+	ScratchpadNotebookExportHomeScopeInstance ScratchpadNotebookExportHomeScope = "instance"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookExportHomeScope enum.
+func (e ScratchpadNotebookExportHomeScope) Valid() bool {
+	switch e {
+	case ScratchpadNotebookExportHomeScopeInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookExportOwnerPrincipalType.
+const (
+	ScratchpadNotebookExportOwnerPrincipalTypeAgentPrincipal ScratchpadNotebookExportOwnerPrincipalType = "agent_principal"
+	ScratchpadNotebookExportOwnerPrincipalTypeUser           ScratchpadNotebookExportOwnerPrincipalType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookExportOwnerPrincipalType enum.
+func (e ScratchpadNotebookExportOwnerPrincipalType) Valid() bool {
+	switch e {
+	case ScratchpadNotebookExportOwnerPrincipalTypeAgentPrincipal:
+		return true
+	case ScratchpadNotebookExportOwnerPrincipalTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookExportSource.
+const (
+	ScratchpadNotebookExportSourceNotebookAdminRead ScratchpadNotebookExportSource = "notebook.admin_read"
+	ScratchpadNotebookExportSourceNotebookExport    ScratchpadNotebookExportSource = "notebook.export"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookExportSource enum.
+func (e ScratchpadNotebookExportSource) Valid() bool {
+	switch e {
+	case ScratchpadNotebookExportSourceNotebookAdminRead:
+		return true
+	case ScratchpadNotebookExportSourceNotebookExport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookExportTtlDays.
+const (
+	ScratchpadNotebookExportTtlDaysN14 ScratchpadNotebookExportTtlDays = 14
+	ScratchpadNotebookExportTtlDaysN3  ScratchpadNotebookExportTtlDays = 3
+	ScratchpadNotebookExportTtlDaysN7  ScratchpadNotebookExportTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookExportTtlDays enum.
+func (e ScratchpadNotebookExportTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookExportTtlDaysN14:
+		return true
+	case ScratchpadNotebookExportTtlDaysN3:
+		return true
+	case ScratchpadNotebookExportTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookImportRequestTtlDays.
+const (
+	ScratchpadNotebookImportRequestTtlDaysN14 ScratchpadNotebookImportRequestTtlDays = 14
+	ScratchpadNotebookImportRequestTtlDaysN3  ScratchpadNotebookImportRequestTtlDays = 3
+	ScratchpadNotebookImportRequestTtlDaysN7  ScratchpadNotebookImportRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookImportRequestTtlDays enum.
+func (e ScratchpadNotebookImportRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookImportRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookImportRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookImportRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookListHomeScope.
+const (
+	ScratchpadNotebookListHomeScopeInstance ScratchpadNotebookListHomeScope = "instance"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookListHomeScope enum.
+func (e ScratchpadNotebookListHomeScope) Valid() bool {
+	switch e {
+	case ScratchpadNotebookListHomeScopeInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookListOwnerPrincipalType.
+const (
+	ScratchpadNotebookListOwnerPrincipalTypeAgentPrincipal ScratchpadNotebookListOwnerPrincipalType = "agent_principal"
+	ScratchpadNotebookListOwnerPrincipalTypeLessThannil    ScratchpadNotebookListOwnerPrincipalType = "<nil>"
+	ScratchpadNotebookListOwnerPrincipalTypeUser           ScratchpadNotebookListOwnerPrincipalType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookListOwnerPrincipalType enum.
+func (e ScratchpadNotebookListOwnerPrincipalType) Valid() bool {
+	switch e {
+	case ScratchpadNotebookListOwnerPrincipalTypeAgentPrincipal:
+		return true
+	case ScratchpadNotebookListOwnerPrincipalTypeLessThannil:
+		return true
+	case ScratchpadNotebookListOwnerPrincipalTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReadHomeScope.
+const (
+	ScratchpadNotebookReadHomeScopeInstance ScratchpadNotebookReadHomeScope = "instance"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReadHomeScope enum.
+func (e ScratchpadNotebookReadHomeScope) Valid() bool {
+	switch e {
+	case ScratchpadNotebookReadHomeScopeInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReadMode.
+const (
+	ScratchpadNotebookReadModeLines      ScratchpadNotebookReadMode = "lines"
+	ScratchpadNotebookReadModeParagraphs ScratchpadNotebookReadMode = "paragraphs"
+	ScratchpadNotebookReadModeSampled    ScratchpadNotebookReadMode = "sampled"
+	ScratchpadNotebookReadModeSearch     ScratchpadNotebookReadMode = "search"
+	ScratchpadNotebookReadModeSkipEmpty  ScratchpadNotebookReadMode = "skip_empty"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReadMode enum.
+func (e ScratchpadNotebookReadMode) Valid() bool {
+	switch e {
+	case ScratchpadNotebookReadModeLines:
+		return true
+	case ScratchpadNotebookReadModeParagraphs:
+		return true
+	case ScratchpadNotebookReadModeSampled:
+		return true
+	case ScratchpadNotebookReadModeSearch:
+		return true
+	case ScratchpadNotebookReadModeSkipEmpty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReadOwnerPrincipalType.
+const (
+	ScratchpadNotebookReadOwnerPrincipalTypeAgentPrincipal ScratchpadNotebookReadOwnerPrincipalType = "agent_principal"
+	ScratchpadNotebookReadOwnerPrincipalTypeUser           ScratchpadNotebookReadOwnerPrincipalType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReadOwnerPrincipalType enum.
+func (e ScratchpadNotebookReadOwnerPrincipalType) Valid() bool {
+	switch e {
+	case ScratchpadNotebookReadOwnerPrincipalTypeAgentPrincipal:
+		return true
+	case ScratchpadNotebookReadOwnerPrincipalTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReadSource.
+const (
+	NotebookRead   ScratchpadNotebookReadSource = "notebook.read"
+	NotebookSearch ScratchpadNotebookReadSource = "notebook.search"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReadSource enum.
+func (e ScratchpadNotebookReadSource) Valid() bool {
+	switch e {
+	case NotebookRead:
+		return true
+	case NotebookSearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReadTtlDays.
+const (
+	ScratchpadNotebookReadTtlDaysN14 ScratchpadNotebookReadTtlDays = 14
+	ScratchpadNotebookReadTtlDaysN3  ScratchpadNotebookReadTtlDays = 3
+	ScratchpadNotebookReadTtlDaysN7  ScratchpadNotebookReadTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReadTtlDays enum.
+func (e ScratchpadNotebookReadTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookReadTtlDaysN14:
+		return true
+	case ScratchpadNotebookReadTtlDaysN3:
+		return true
+	case ScratchpadNotebookReadTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookReplaceRangeRequestTtlDays.
+const (
+	ScratchpadNotebookReplaceRangeRequestTtlDaysN14 ScratchpadNotebookReplaceRangeRequestTtlDays = 14
+	ScratchpadNotebookReplaceRangeRequestTtlDaysN3  ScratchpadNotebookReplaceRangeRequestTtlDays = 3
+	ScratchpadNotebookReplaceRangeRequestTtlDaysN7  ScratchpadNotebookReplaceRangeRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookReplaceRangeRequestTtlDays enum.
+func (e ScratchpadNotebookReplaceRangeRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookReplaceRangeRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookReplaceRangeRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookReplaceRangeRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookRestoreRequestTtlDays.
+const (
+	ScratchpadNotebookRestoreRequestTtlDaysN14 ScratchpadNotebookRestoreRequestTtlDays = 14
+	ScratchpadNotebookRestoreRequestTtlDaysN3  ScratchpadNotebookRestoreRequestTtlDays = 3
+	ScratchpadNotebookRestoreRequestTtlDaysN7  ScratchpadNotebookRestoreRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookRestoreRequestTtlDays enum.
+func (e ScratchpadNotebookRestoreRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookRestoreRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookRestoreRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookRestoreRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookSaveRequestTtlDays.
+const (
+	ScratchpadNotebookSaveRequestTtlDaysN14 ScratchpadNotebookSaveRequestTtlDays = 14
+	ScratchpadNotebookSaveRequestTtlDaysN3  ScratchpadNotebookSaveRequestTtlDays = 3
+	ScratchpadNotebookSaveRequestTtlDaysN7  ScratchpadNotebookSaveRequestTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookSaveRequestTtlDays enum.
+func (e ScratchpadNotebookSaveRequestTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookSaveRequestTtlDaysN14:
+		return true
+	case ScratchpadNotebookSaveRequestTtlDaysN3:
+		return true
+	case ScratchpadNotebookSaveRequestTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookViewHomeScope.
+const (
+	ScratchpadNotebookViewHomeScopeInstance ScratchpadNotebookViewHomeScope = "instance"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookViewHomeScope enum.
+func (e ScratchpadNotebookViewHomeScope) Valid() bool {
+	switch e {
+	case ScratchpadNotebookViewHomeScopeInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookViewOwnerPrincipalType.
+const (
+	ScratchpadNotebookViewOwnerPrincipalTypeAgentPrincipal ScratchpadNotebookViewOwnerPrincipalType = "agent_principal"
+	ScratchpadNotebookViewOwnerPrincipalTypeUser           ScratchpadNotebookViewOwnerPrincipalType = "user"
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookViewOwnerPrincipalType enum.
+func (e ScratchpadNotebookViewOwnerPrincipalType) Valid() bool {
+	switch e {
+	case ScratchpadNotebookViewOwnerPrincipalTypeAgentPrincipal:
+		return true
+	case ScratchpadNotebookViewOwnerPrincipalTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScratchpadNotebookViewTtlDays.
+const (
+	ScratchpadNotebookViewTtlDaysN14 ScratchpadNotebookViewTtlDays = 14
+	ScratchpadNotebookViewTtlDaysN3  ScratchpadNotebookViewTtlDays = 3
+	ScratchpadNotebookViewTtlDaysN7  ScratchpadNotebookViewTtlDays = 7
+)
+
+// Valid indicates whether the value is a known member of the ScratchpadNotebookViewTtlDays enum.
+func (e ScratchpadNotebookViewTtlDays) Valid() bool {
+	switch e {
+	case ScratchpadNotebookViewTtlDaysN14:
+		return true
+	case ScratchpadNotebookViewTtlDaysN3:
+		return true
+	case ScratchpadNotebookViewTtlDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityAccessNotificationNotificationType.
+const (
+	AgentOwnerAccess    SecurityAccessNotificationNotificationType = "agent_owner_access"
+	InstanceAdminAccess SecurityAccessNotificationNotificationType = "instance_admin_access"
+)
+
+// Valid indicates whether the value is a known member of the SecurityAccessNotificationNotificationType enum.
+func (e SecurityAccessNotificationNotificationType) Valid() bool {
+	switch e {
+	case AgentOwnerAccess:
+		return true
+	case InstanceAdminAccess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityAccessNotificationResourceType.
+const (
+	SecurityAccessNotificationResourceTypeCalendarEvent      SecurityAccessNotificationResourceType = "calendar_event"
+	SecurityAccessNotificationResourceTypeMemory             SecurityAccessNotificationResourceType = "memory"
+	SecurityAccessNotificationResourceTypeScratchpadNotebook SecurityAccessNotificationResourceType = "scratchpad_notebook"
+)
+
+// Valid indicates whether the value is a known member of the SecurityAccessNotificationResourceType enum.
+func (e SecurityAccessNotificationResourceType) Valid() bool {
+	switch e {
+	case SecurityAccessNotificationResourceTypeCalendarEvent:
+		return true
+	case SecurityAccessNotificationResourceTypeMemory:
+		return true
+	case SecurityAccessNotificationResourceTypeScratchpadNotebook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityAccessNotificationResult.
+const (
+	SecurityAccessNotificationResultAllowed SecurityAccessNotificationResult = "allowed"
+)
+
+// Valid indicates whether the value is a known member of the SecurityAccessNotificationResult enum.
+func (e SecurityAccessNotificationResult) Valid() bool {
+	switch e {
+	case SecurityAccessNotificationResultAllowed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SeedGroupStatusStatus.
 const (
 	SeedGroupStatusStatusComplete SeedGroupStatusStatus = "complete"
@@ -6409,6 +8413,27 @@ func (e SessionKind) Valid() bool {
 	case SessionKindLessThannil:
 		return true
 	case SessionKindSpawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionWorkingRootSource.
+const (
+	SessionWorkingRootSourceLessThannil      SessionWorkingRootSource = "<nil>"
+	SessionWorkingRootSourceSessionOverride  SessionWorkingRootSource = "session_override"
+	SessionWorkingRootSourceWorkspaceDefault SessionWorkingRootSource = "workspace_default"
+)
+
+// Valid indicates whether the value is a known member of the SessionWorkingRootSource enum.
+func (e SessionWorkingRootSource) Valid() bool {
+	switch e {
+	case SessionWorkingRootSourceLessThannil:
+		return true
+	case SessionWorkingRootSourceSessionOverride:
+		return true
+	case SessionWorkingRootSourceWorkspaceDefault:
 		return true
 	default:
 		return false
@@ -6562,6 +8587,135 @@ const (
 func (e SessionForkResponseKind) Valid() bool {
 	switch e {
 	case SessionForkResponseKindFork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionForkResponseWorkingRootSource.
+const (
+	SessionForkResponseWorkingRootSourceLessThannil      SessionForkResponseWorkingRootSource = "<nil>"
+	SessionForkResponseWorkingRootSourceSessionOverride  SessionForkResponseWorkingRootSource = "session_override"
+	SessionForkResponseWorkingRootSourceWorkspaceDefault SessionForkResponseWorkingRootSource = "workspace_default"
+)
+
+// Valid indicates whether the value is a known member of the SessionForkResponseWorkingRootSource enum.
+func (e SessionForkResponseWorkingRootSource) Valid() bool {
+	switch e {
+	case SessionForkResponseWorkingRootSourceLessThannil:
+		return true
+	case SessionForkResponseWorkingRootSourceSessionOverride:
+		return true
+	case SessionForkResponseWorkingRootSourceWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewFileRootSource.
+const (
+	SessionGrantViewFileRootSourceSession          SessionGrantViewFileRootSource = "session"
+	SessionGrantViewFileRootSourceWorkspaceDefault SessionGrantViewFileRootSource = "workspace_default"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewFileRootSource enum.
+func (e SessionGrantViewFileRootSource) Valid() bool {
+	switch e {
+	case SessionGrantViewFileRootSourceSession:
+		return true
+	case SessionGrantViewFileRootSourceWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewSourcesCredentialIds.
+const (
+	SessionGrantViewSourcesCredentialIdsPermission SessionGrantViewSourcesCredentialIds = "permission"
+	SessionGrantViewSourcesCredentialIdsSession    SessionGrantViewSourcesCredentialIds = "session"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewSourcesCredentialIds enum.
+func (e SessionGrantViewSourcesCredentialIds) Valid() bool {
+	switch e {
+	case SessionGrantViewSourcesCredentialIdsPermission:
+		return true
+	case SessionGrantViewSourcesCredentialIdsSession:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewSourcesMcpServers.
+const (
+	SessionGrantViewSourcesMcpServersSession   SessionGrantViewSourcesMcpServers = "session"
+	SessionGrantViewSourcesMcpServersWorkspace SessionGrantViewSourcesMcpServers = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewSourcesMcpServers enum.
+func (e SessionGrantViewSourcesMcpServers) Valid() bool {
+	switch e {
+	case SessionGrantViewSourcesMcpServersSession:
+		return true
+	case SessionGrantViewSourcesMcpServersWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewSourcesSkillIds.
+const (
+	SessionGrantViewSourcesSkillIdsBinding SessionGrantViewSourcesSkillIds = "binding"
+	SessionGrantViewSourcesSkillIdsSession SessionGrantViewSourcesSkillIds = "session"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewSourcesSkillIds enum.
+func (e SessionGrantViewSourcesSkillIds) Valid() bool {
+	switch e {
+	case SessionGrantViewSourcesSkillIdsBinding:
+		return true
+	case SessionGrantViewSourcesSkillIdsSession:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewSourcesToolNames.
+const (
+	SessionGrantViewSourcesToolNamesSession   SessionGrantViewSourcesToolNames = "session"
+	SessionGrantViewSourcesToolNamesWorkspace SessionGrantViewSourcesToolNames = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewSourcesToolNames enum.
+func (e SessionGrantViewSourcesToolNames) Valid() bool {
+	switch e {
+	case SessionGrantViewSourcesToolNamesSession:
+		return true
+	case SessionGrantViewSourcesToolNamesWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionGrantViewToolMode.
+const (
+	SessionGrantViewToolModeNone      SessionGrantViewToolMode = "none"
+	SessionGrantViewToolModeWorkspace SessionGrantViewToolMode = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the SessionGrantViewToolMode enum.
+func (e SessionGrantViewToolMode) Valid() bool {
+	switch e {
+	case SessionGrantViewToolModeNone:
+		return true
+	case SessionGrantViewToolModeWorkspace:
 		return true
 	default:
 		return false
@@ -6933,9 +9087,8 @@ func (e SessionParticipantViewRespondPolicy) Valid() bool {
 
 // Defines values for SessionParticipantViewRole.
 const (
-	SessionParticipantViewRoleGUARD   SessionParticipantViewRole = "GUARD"
-	SessionParticipantViewRoleMEMBER  SessionParticipantViewRole = "MEMBER"
-	SessionParticipantViewRolePRIMARY SessionParticipantViewRole = "PRIMARY"
+	SessionParticipantViewRoleGUARD  SessionParticipantViewRole = "GUARD"
+	SessionParticipantViewRoleMEMBER SessionParticipantViewRole = "MEMBER"
 )
 
 // Valid indicates whether the value is a known member of the SessionParticipantViewRole enum.
@@ -6944,8 +9097,6 @@ func (e SessionParticipantViewRole) Valid() bool {
 	case SessionParticipantViewRoleGUARD:
 		return true
 	case SessionParticipantViewRoleMEMBER:
-		return true
-	case SessionParticipantViewRolePRIMARY:
 		return true
 	default:
 		return false
@@ -7359,6 +9510,7 @@ func (e SkillImportResultAction) Valid() bool {
 
 // Defines values for SupportedApiTypeEntryModelDiscovery.
 const (
+	SupportedApiTypeEntryModelDiscoveryAuto         SupportedApiTypeEntryModelDiscovery = "auto"
 	SupportedApiTypeEntryModelDiscoveryCurated      SupportedApiTypeEntryModelDiscovery = "curated"
 	SupportedApiTypeEntryModelDiscoveryManual       SupportedApiTypeEntryModelDiscovery = "manual"
 	SupportedApiTypeEntryModelDiscoveryRemoteModels SupportedApiTypeEntryModelDiscovery = "remote-models"
@@ -7367,6 +9519,8 @@ const (
 // Valid indicates whether the value is a known member of the SupportedApiTypeEntryModelDiscovery enum.
 func (e SupportedApiTypeEntryModelDiscovery) Valid() bool {
 	switch e {
+	case SupportedApiTypeEntryModelDiscoveryAuto:
+		return true
 	case SupportedApiTypeEntryModelDiscoveryCurated:
 		return true
 	case SupportedApiTypeEntryModelDiscoveryManual:
@@ -7411,6 +9565,195 @@ const (
 func (e Tier2AccessAllowed) Valid() bool {
 	switch e {
 	case Tier2AccessAllowedTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolBridgeEventEvent.
+const (
+	ToolCall   ToolBridgeEventEvent = "tool_call"
+	ToolSearch ToolBridgeEventEvent = "tool_search"
+)
+
+// Valid indicates whether the value is a known member of the ToolBridgeEventEvent enum.
+func (e ToolBridgeEventEvent) Valid() bool {
+	switch e {
+	case ToolCall:
+		return true
+	case ToolSearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolBridgeEventResult.
+const (
+	ToolBridgeEventResultOk       ToolBridgeEventResult = "ok"
+	ToolBridgeEventResultRejected ToolBridgeEventResult = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ToolBridgeEventResult enum.
+func (e ToolBridgeEventResult) Valid() bool {
+	switch e {
+	case ToolBridgeEventResultOk:
+		return true
+	case ToolBridgeEventResultRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolDescriptorViewConfigurableLevels.
+const (
+	ToolDescriptorViewConfigurableLevelsInstance  ToolDescriptorViewConfigurableLevels = "instance"
+	ToolDescriptorViewConfigurableLevelsSession   ToolDescriptorViewConfigurableLevels = "session"
+	ToolDescriptorViewConfigurableLevelsWorkspace ToolDescriptorViewConfigurableLevels = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ToolDescriptorViewConfigurableLevels enum.
+func (e ToolDescriptorViewConfigurableLevels) Valid() bool {
+	switch e {
+	case ToolDescriptorViewConfigurableLevelsInstance:
+		return true
+	case ToolDescriptorViewConfigurableLevelsSession:
+		return true
+	case ToolDescriptorViewConfigurableLevelsWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolDescriptorViewLoading.
+const (
+	Deferred ToolDescriptorViewLoading = "deferred"
+	Eager    ToolDescriptorViewLoading = "eager"
+)
+
+// Valid indicates whether the value is a known member of the ToolDescriptorViewLoading enum.
+func (e ToolDescriptorViewLoading) Valid() bool {
+	switch e {
+	case Deferred:
+		return true
+	case Eager:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolDescriptorViewRisk.
+const (
+	ToolDescriptorViewRiskCritical ToolDescriptorViewRisk = "critical"
+	ToolDescriptorViewRiskHigh     ToolDescriptorViewRisk = "high"
+	ToolDescriptorViewRiskLow      ToolDescriptorViewRisk = "low"
+	ToolDescriptorViewRiskMedium   ToolDescriptorViewRisk = "medium"
+)
+
+// Valid indicates whether the value is a known member of the ToolDescriptorViewRisk enum.
+func (e ToolDescriptorViewRisk) Valid() bool {
+	switch e {
+	case ToolDescriptorViewRiskCritical:
+		return true
+	case ToolDescriptorViewRiskHigh:
+		return true
+	case ToolDescriptorViewRiskLow:
+		return true
+	case ToolDescriptorViewRiskMedium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolDescriptorViewSource.
+const (
+	ToolDescriptorViewSourceMCP     ToolDescriptorViewSource = "MCP"
+	ToolDescriptorViewSourceRUNTIME ToolDescriptorViewSource = "RUNTIME"
+)
+
+// Valid indicates whether the value is a known member of the ToolDescriptorViewSource enum.
+func (e ToolDescriptorViewSource) Valid() bool {
+	switch e {
+	case ToolDescriptorViewSourceMCP:
+		return true
+	case ToolDescriptorViewSourceRUNTIME:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolEffectiveValueSourceLayer.
+const (
+	ToolEffectiveValueSourceLayerInstance  ToolEffectiveValueSourceLayer = "instance"
+	ToolEffectiveValueSourceLayerSession   ToolEffectiveValueSourceLayer = "session"
+	ToolEffectiveValueSourceLayerWorkspace ToolEffectiveValueSourceLayer = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ToolEffectiveValueSourceLayer enum.
+func (e ToolEffectiveValueSourceLayer) Valid() bool {
+	switch e {
+	case ToolEffectiveValueSourceLayerInstance:
+		return true
+	case ToolEffectiveValueSourceLayerSession:
+		return true
+	case ToolEffectiveValueSourceLayerWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolEffectiveValueValueSource.
+const (
+	ToolEffectiveValueValueSourceInstanceDefault  ToolEffectiveValueValueSource = "instanceDefault"
+	ToolEffectiveValueValueSourceInstanceValue    ToolEffectiveValueValueSource = "instanceValue"
+	ToolEffectiveValueValueSourceSessionValue     ToolEffectiveValueValueSource = "sessionValue"
+	ToolEffectiveValueValueSourceWorkspaceDefault ToolEffectiveValueValueSource = "workspaceDefault"
+)
+
+// Valid indicates whether the value is a known member of the ToolEffectiveValueValueSource enum.
+func (e ToolEffectiveValueValueSource) Valid() bool {
+	switch e {
+	case ToolEffectiveValueValueSourceInstanceDefault:
+		return true
+	case ToolEffectiveValueValueSourceInstanceValue:
+		return true
+	case ToolEffectiveValueValueSourceSessionValue:
+		return true
+	case ToolEffectiveValueValueSourceWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolEntityRefKind.
+const (
+	ToolEntityRefKindCalendar ToolEntityRefKind = "calendar"
+	ToolEntityRefKindDecision ToolEntityRefKind = "decision"
+	ToolEntityRefKindRun      ToolEntityRefKind = "run"
+	ToolEntityRefKindSession  ToolEntityRefKind = "session"
+	ToolEntityRefKindTask     ToolEntityRefKind = "task"
+)
+
+// Valid indicates whether the value is a known member of the ToolEntityRefKind enum.
+func (e ToolEntityRefKind) Valid() bool {
+	switch e {
+	case ToolEntityRefKindCalendar:
+		return true
+	case ToolEntityRefKindDecision:
+		return true
+	case ToolEntityRefKindRun:
+		return true
+	case ToolEntityRefKindSession:
+		return true
+	case ToolEntityRefKindTask:
 		return true
 	default:
 		return false
@@ -7498,6 +9841,27 @@ func (e ToolFaceViewShape) Valid() bool {
 	}
 }
 
+// Defines values for ToolLayerStateLayer.
+const (
+	ToolLayerStateLayerInstance  ToolLayerStateLayer = "instance"
+	ToolLayerStateLayerSession   ToolLayerStateLayer = "session"
+	ToolLayerStateLayerWorkspace ToolLayerStateLayer = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ToolLayerStateLayer enum.
+func (e ToolLayerStateLayer) Valid() bool {
+	switch e {
+	case ToolLayerStateLayerInstance:
+		return true
+	case ToolLayerStateLayerSession:
+		return true
+	case ToolLayerStateLayerWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UserAdminViewStatus.
 const (
 	UserAdminViewStatusACTIVE   UserAdminViewStatus = "ACTIVE"
@@ -7510,6 +9874,24 @@ func (e UserAdminViewStatus) Valid() bool {
 	case UserAdminViewStatusACTIVE:
 		return true
 	case UserAdminViewStatusDISABLED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserLayoutPreferenceViewScope.
+const (
+	UserLayoutPreferenceViewScopeGlobal    UserLayoutPreferenceViewScope = "global"
+	UserLayoutPreferenceViewScopeWorkspace UserLayoutPreferenceViewScope = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the UserLayoutPreferenceViewScope enum.
+func (e UserLayoutPreferenceViewScope) Valid() bool {
+	switch e {
+	case UserLayoutPreferenceViewScopeGlobal:
+		return true
+	case UserLayoutPreferenceViewScopeWorkspace:
 		return true
 	default:
 		return false
@@ -7662,16 +10044,16 @@ func (e WorkspaceAgentBindableCandidateViewOrigin) Valid() bool {
 
 // Defines values for WorkspaceAgentCapViewCapSource.
 const (
-	Baseline WorkspaceAgentCapViewCapSource = "baseline"
-	Explicit WorkspaceAgentCapViewCapSource = "explicit"
+	WorkspaceAgentCapViewCapSourceBaseline WorkspaceAgentCapViewCapSource = "baseline"
+	WorkspaceAgentCapViewCapSourceExplicit WorkspaceAgentCapViewCapSource = "explicit"
 )
 
 // Valid indicates whether the value is a known member of the WorkspaceAgentCapViewCapSource enum.
 func (e WorkspaceAgentCapViewCapSource) Valid() bool {
 	switch e {
-	case Baseline:
+	case WorkspaceAgentCapViewCapSourceBaseline:
 		return true
-	case Explicit:
+	case WorkspaceAgentCapViewCapSourceExplicit:
 		return true
 	default:
 		return false
@@ -7705,6 +10087,24 @@ func (e WorkspaceAgentViewOrigin) Valid() bool {
 	case WorkspaceAgentViewOriginSYSTEMPRESET:
 		return true
 	case WorkspaceAgentViewOriginUSER:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceAuditEntryAuditScope.
+const (
+	WorkspaceAuditEntryAuditScopeUnattributed WorkspaceAuditEntryAuditScope = "unattributed"
+	WorkspaceAuditEntryAuditScopeWorkspace    WorkspaceAuditEntryAuditScope = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceAuditEntryAuditScope enum.
+func (e WorkspaceAuditEntryAuditScope) Valid() bool {
+	switch e {
+	case WorkspaceAuditEntryAuditScopeUnattributed:
+		return true
+	case WorkspaceAuditEntryAuditScopeWorkspace:
 		return true
 	default:
 		return false
@@ -7786,6 +10186,24 @@ func (e WorkspaceCreateRequestProfile) Valid() bool {
 	}
 }
 
+// Defines values for WorkspaceCreateRequestRootsAccess.
+const (
+	WorkspaceCreateRequestRootsAccessRead  WorkspaceCreateRequestRootsAccess = "read"
+	WorkspaceCreateRequestRootsAccessWrite WorkspaceCreateRequestRootsAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceCreateRequestRootsAccess enum.
+func (e WorkspaceCreateRequestRootsAccess) Valid() bool {
+	switch e {
+	case WorkspaceCreateRequestRootsAccessRead:
+		return true
+	case WorkspaceCreateRequestRootsAccessWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkspaceCreateRequestStorageMode.
 const (
 	WorkspaceCreateRequestStorageModeDirectAttach  WorkspaceCreateRequestStorageMode = "direct_attach"
@@ -7858,6 +10276,24 @@ func (e WorkspaceExecutionSpecExecutionMode) Valid() bool {
 	case WorkspaceExecutionSpecExecutionModeWindowsHost:
 		return true
 	case WorkspaceExecutionSpecExecutionModeWindowsMxc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkspaceExecutionSpecRootsAccess.
+const (
+	WorkspaceExecutionSpecRootsAccessRead  WorkspaceExecutionSpecRootsAccess = "read"
+	WorkspaceExecutionSpecRootsAccessWrite WorkspaceExecutionSpecRootsAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceExecutionSpecRootsAccess enum.
+func (e WorkspaceExecutionSpecRootsAccess) Valid() bool {
+	switch e {
+	case WorkspaceExecutionSpecRootsAccessRead:
+		return true
+	case WorkspaceExecutionSpecRootsAccessWrite:
 		return true
 	default:
 		return false
@@ -8608,11 +11044,81 @@ func (e ListAgentTemplatesParamsLayer) Valid() bool {
 	}
 }
 
+// Defines values for CreateApiRequestTemplateParamsLayer.
+const (
+	CreateApiRequestTemplateParamsLayerInstance         CreateApiRequestTemplateParamsLayer = "instance"
+	CreateApiRequestTemplateParamsLayerUser             CreateApiRequestTemplateParamsLayer = "user"
+	CreateApiRequestTemplateParamsLayerWorkspace        CreateApiRequestTemplateParamsLayer = "workspace"
+	CreateApiRequestTemplateParamsLayerWorkspaceDefault CreateApiRequestTemplateParamsLayer = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the CreateApiRequestTemplateParamsLayer enum.
+func (e CreateApiRequestTemplateParamsLayer) Valid() bool {
+	switch e {
+	case CreateApiRequestTemplateParamsLayerInstance:
+		return true
+	case CreateApiRequestTemplateParamsLayerUser:
+		return true
+	case CreateApiRequestTemplateParamsLayerWorkspace:
+		return true
+	case CreateApiRequestTemplateParamsLayerWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetApiRequestTemplateBindingParamsLayer.
+const (
+	SetApiRequestTemplateBindingParamsLayerInstance  SetApiRequestTemplateBindingParamsLayer = "instance"
+	SetApiRequestTemplateBindingParamsLayerUser      SetApiRequestTemplateBindingParamsLayer = "user"
+	SetApiRequestTemplateBindingParamsLayerWorkspace SetApiRequestTemplateBindingParamsLayer = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the SetApiRequestTemplateBindingParamsLayer enum.
+func (e SetApiRequestTemplateBindingParamsLayer) Valid() bool {
+	switch e {
+	case SetApiRequestTemplateBindingParamsLayerInstance:
+		return true
+	case SetApiRequestTemplateBindingParamsLayerUser:
+		return true
+	case SetApiRequestTemplateBindingParamsLayerWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppendApiRequestTemplateRevisionParamsLayer.
+const (
+	AppendApiRequestTemplateRevisionParamsLayerInstance         AppendApiRequestTemplateRevisionParamsLayer = "instance"
+	AppendApiRequestTemplateRevisionParamsLayerUser             AppendApiRequestTemplateRevisionParamsLayer = "user"
+	AppendApiRequestTemplateRevisionParamsLayerWorkspace        AppendApiRequestTemplateRevisionParamsLayer = "workspace"
+	AppendApiRequestTemplateRevisionParamsLayerWorkspaceDefault AppendApiRequestTemplateRevisionParamsLayer = "workspace-default"
+)
+
+// Valid indicates whether the value is a known member of the AppendApiRequestTemplateRevisionParamsLayer enum.
+func (e AppendApiRequestTemplateRevisionParamsLayer) Valid() bool {
+	switch e {
+	case AppendApiRequestTemplateRevisionParamsLayerInstance:
+		return true
+	case AppendApiRequestTemplateRevisionParamsLayerUser:
+		return true
+	case AppendApiRequestTemplateRevisionParamsLayerWorkspace:
+		return true
+	case AppendApiRequestTemplateRevisionParamsLayerWorkspaceDefault:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAuditEntriesParamsType.
 const (
 	ListAuditEntriesParamsTypeApproval      ListAuditEntriesParamsType = "approval"
 	ListAuditEntriesParamsTypeChatRun       ListAuditEntriesParamsType = "chat_run"
 	ListAuditEntriesParamsTypeMcpInvocation ListAuditEntriesParamsType = "mcp_invocation"
+	ListAuditEntriesParamsTypeToolBridge    ListAuditEntriesParamsType = "tool_bridge"
 	ListAuditEntriesParamsTypeWorkspaceJob  ListAuditEntriesParamsType = "workspace_job"
 )
 
@@ -8624,6 +11130,8 @@ func (e ListAuditEntriesParamsType) Valid() bool {
 	case ListAuditEntriesParamsTypeChatRun:
 		return true
 	case ListAuditEntriesParamsTypeMcpInvocation:
+		return true
+	case ListAuditEntriesParamsTypeToolBridge:
 		return true
 	case ListAuditEntriesParamsTypeWorkspaceJob:
 		return true
@@ -8637,6 +11145,7 @@ const (
 	GetAuditEntryDetailParamsTypeApproval      GetAuditEntryDetailParamsType = "approval"
 	GetAuditEntryDetailParamsTypeChatRun       GetAuditEntryDetailParamsType = "chat_run"
 	GetAuditEntryDetailParamsTypeMcpInvocation GetAuditEntryDetailParamsType = "mcp_invocation"
+	GetAuditEntryDetailParamsTypeToolBridge    GetAuditEntryDetailParamsType = "tool_bridge"
 	GetAuditEntryDetailParamsTypeWorkspaceJob  GetAuditEntryDetailParamsType = "workspace_job"
 )
 
@@ -8648,6 +11157,8 @@ func (e GetAuditEntryDetailParamsType) Valid() bool {
 	case GetAuditEntryDetailParamsTypeChatRun:
 		return true
 	case GetAuditEntryDetailParamsTypeMcpInvocation:
+		return true
+	case GetAuditEntryDetailParamsTypeToolBridge:
 		return true
 	case GetAuditEntryDetailParamsTypeWorkspaceJob:
 		return true
@@ -8792,7 +11303,6 @@ func (e ImportConfigParamsLayer) Valid() bool {
 const (
 	ListApiRequestTemplatesParamsLayerInstance         ListApiRequestTemplatesParamsLayer = "instance"
 	ListApiRequestTemplatesParamsLayerUser             ListApiRequestTemplatesParamsLayer = "user"
-	ListApiRequestTemplatesParamsLayerWorkspace        ListApiRequestTemplatesParamsLayer = "workspace"
 	ListApiRequestTemplatesParamsLayerWorkspaceDefault ListApiRequestTemplatesParamsLayer = "workspace-default"
 )
 
@@ -8802,8 +11312,6 @@ func (e ListApiRequestTemplatesParamsLayer) Valid() bool {
 	case ListApiRequestTemplatesParamsLayerInstance:
 		return true
 	case ListApiRequestTemplatesParamsLayerUser:
-		return true
-	case ListApiRequestTemplatesParamsLayerWorkspace:
 		return true
 	case ListApiRequestTemplatesParamsLayerWorkspaceDefault:
 		return true
@@ -8816,7 +11324,6 @@ func (e ListApiRequestTemplatesParamsLayer) Valid() bool {
 const (
 	GetConfigParamsLayerInstance         GetConfigParamsLayer = "instance"
 	GetConfigParamsLayerUser             GetConfigParamsLayer = "user"
-	GetConfigParamsLayerWorkspace        GetConfigParamsLayer = "workspace"
 	GetConfigParamsLayerWorkspaceDefault GetConfigParamsLayer = "workspace-default"
 )
 
@@ -8826,8 +11333,6 @@ func (e GetConfigParamsLayer) Valid() bool {
 	case GetConfigParamsLayerInstance:
 		return true
 	case GetConfigParamsLayerUser:
-		return true
-	case GetConfigParamsLayerWorkspace:
 		return true
 	case GetConfigParamsLayerWorkspaceDefault:
 		return true
@@ -8840,7 +11345,6 @@ func (e GetConfigParamsLayer) Valid() bool {
 const (
 	GetConfigMetaParamsLayerInstance         GetConfigMetaParamsLayer = "instance"
 	GetConfigMetaParamsLayerUser             GetConfigMetaParamsLayer = "user"
-	GetConfigMetaParamsLayerWorkspace        GetConfigMetaParamsLayer = "workspace"
 	GetConfigMetaParamsLayerWorkspaceDefault GetConfigMetaParamsLayer = "workspace-default"
 )
 
@@ -8850,8 +11354,6 @@ func (e GetConfigMetaParamsLayer) Valid() bool {
 	case GetConfigMetaParamsLayerInstance:
 		return true
 	case GetConfigMetaParamsLayerUser:
-		return true
-	case GetConfigMetaParamsLayerWorkspace:
 		return true
 	case GetConfigMetaParamsLayerWorkspaceDefault:
 		return true
@@ -8864,7 +11366,6 @@ func (e GetConfigMetaParamsLayer) Valid() bool {
 const (
 	SaveApiRequestTemplatesParamsLayerInstance         SaveApiRequestTemplatesParamsLayer = "instance"
 	SaveApiRequestTemplatesParamsLayerUser             SaveApiRequestTemplatesParamsLayer = "user"
-	SaveApiRequestTemplatesParamsLayerWorkspace        SaveApiRequestTemplatesParamsLayer = "workspace"
 	SaveApiRequestTemplatesParamsLayerWorkspaceDefault SaveApiRequestTemplatesParamsLayer = "workspace-default"
 )
 
@@ -8874,8 +11375,6 @@ func (e SaveApiRequestTemplatesParamsLayer) Valid() bool {
 	case SaveApiRequestTemplatesParamsLayerInstance:
 		return true
 	case SaveApiRequestTemplatesParamsLayerUser:
-		return true
-	case SaveApiRequestTemplatesParamsLayerWorkspace:
 		return true
 	case SaveApiRequestTemplatesParamsLayerWorkspaceDefault:
 		return true
@@ -8907,6 +11406,7 @@ func (e ListCredentialsParamsOwnerType) Valid() bool {
 
 // Defines values for ListMcpBudgetCapsParamsScopeKind.
 const (
+	ListMcpBudgetCapsParamsScopeKindInstance  ListMcpBudgetCapsParamsScopeKind = "instance"
 	ListMcpBudgetCapsParamsScopeKindRun       ListMcpBudgetCapsParamsScopeKind = "run"
 	ListMcpBudgetCapsParamsScopeKindSession   ListMcpBudgetCapsParamsScopeKind = "session"
 	ListMcpBudgetCapsParamsScopeKindWorkspace ListMcpBudgetCapsParamsScopeKind = "workspace"
@@ -8915,11 +11415,37 @@ const (
 // Valid indicates whether the value is a known member of the ListMcpBudgetCapsParamsScopeKind enum.
 func (e ListMcpBudgetCapsParamsScopeKind) Valid() bool {
 	switch e {
+	case ListMcpBudgetCapsParamsScopeKindInstance:
+		return true
 	case ListMcpBudgetCapsParamsScopeKindRun:
 		return true
 	case ListMcpBudgetCapsParamsScopeKindSession:
 		return true
 	case ListMcpBudgetCapsParamsScopeKindWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMcpBudgetSnapshotParamsScopeKind.
+const (
+	GetMcpBudgetSnapshotParamsScopeKindInstance  GetMcpBudgetSnapshotParamsScopeKind = "instance"
+	GetMcpBudgetSnapshotParamsScopeKindRun       GetMcpBudgetSnapshotParamsScopeKind = "run"
+	GetMcpBudgetSnapshotParamsScopeKindSession   GetMcpBudgetSnapshotParamsScopeKind = "session"
+	GetMcpBudgetSnapshotParamsScopeKindWorkspace GetMcpBudgetSnapshotParamsScopeKind = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the GetMcpBudgetSnapshotParamsScopeKind enum.
+func (e GetMcpBudgetSnapshotParamsScopeKind) Valid() bool {
+	switch e {
+	case GetMcpBudgetSnapshotParamsScopeKindInstance:
+		return true
+	case GetMcpBudgetSnapshotParamsScopeKindRun:
+		return true
+	case GetMcpBudgetSnapshotParamsScopeKindSession:
+		return true
+	case GetMcpBudgetSnapshotParamsScopeKindWorkspace:
 		return true
 	default:
 		return false
@@ -9091,6 +11617,33 @@ func (e ComparePresetGovernanceParamsSubjectType) Valid() bool {
 	case ComparePresetGovernanceParamsSubjectTypeAgentPrincipal:
 		return true
 	case ComparePresetGovernanceParamsSubjectTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadScratchpadNotebookRangeParamsMode.
+const (
+	ReadScratchpadNotebookRangeParamsModeLines      ReadScratchpadNotebookRangeParamsMode = "lines"
+	ReadScratchpadNotebookRangeParamsModeParagraphs ReadScratchpadNotebookRangeParamsMode = "paragraphs"
+	ReadScratchpadNotebookRangeParamsModeSampled    ReadScratchpadNotebookRangeParamsMode = "sampled"
+	ReadScratchpadNotebookRangeParamsModeSearch     ReadScratchpadNotebookRangeParamsMode = "search"
+	ReadScratchpadNotebookRangeParamsModeSkipEmpty  ReadScratchpadNotebookRangeParamsMode = "skip_empty"
+)
+
+// Valid indicates whether the value is a known member of the ReadScratchpadNotebookRangeParamsMode enum.
+func (e ReadScratchpadNotebookRangeParamsMode) Valid() bool {
+	switch e {
+	case ReadScratchpadNotebookRangeParamsModeLines:
+		return true
+	case ReadScratchpadNotebookRangeParamsModeParagraphs:
+		return true
+	case ReadScratchpadNotebookRangeParamsModeSampled:
+		return true
+	case ReadScratchpadNotebookRangeParamsModeSearch:
+		return true
+	case ReadScratchpadNotebookRangeParamsModeSkipEmpty:
 		return true
 	default:
 		return false
@@ -9405,37 +11958,16 @@ func (e PreflightWorkspaceCapability200JSONResponseBodyMaturity) Valid() bool {
 
 // Defines values for ListWorkspaceImportSourceRoots200JSONResponseBodyKind.
 const (
-	Drive ListWorkspaceImportSourceRoots200JSONResponseBodyKind = "drive"
-	Root  ListWorkspaceImportSourceRoots200JSONResponseBodyKind = "root"
+	ListWorkspaceImportSourceRoots200JSONResponseBodyKindDrive ListWorkspaceImportSourceRoots200JSONResponseBodyKind = "drive"
+	ListWorkspaceImportSourceRoots200JSONResponseBodyKindRoot  ListWorkspaceImportSourceRoots200JSONResponseBodyKind = "root"
 )
 
 // Valid indicates whether the value is a known member of the ListWorkspaceImportSourceRoots200JSONResponseBodyKind enum.
 func (e ListWorkspaceImportSourceRoots200JSONResponseBodyKind) Valid() bool {
 	switch e {
-	case Drive:
+	case ListWorkspaceImportSourceRoots200JSONResponseBodyKindDrive:
 		return true
-	case Root:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListWorkspaceAgentMemoriesParamsStatus.
-const (
-	ListWorkspaceAgentMemoriesParamsStatusActive  ListWorkspaceAgentMemoriesParamsStatus = "active"
-	ListWorkspaceAgentMemoriesParamsStatusAll     ListWorkspaceAgentMemoriesParamsStatus = "all"
-	ListWorkspaceAgentMemoriesParamsStatusRetired ListWorkspaceAgentMemoriesParamsStatus = "retired"
-)
-
-// Valid indicates whether the value is a known member of the ListWorkspaceAgentMemoriesParamsStatus enum.
-func (e ListWorkspaceAgentMemoriesParamsStatus) Valid() bool {
-	switch e {
-	case ListWorkspaceAgentMemoriesParamsStatusActive:
-		return true
-	case ListWorkspaceAgentMemoriesParamsStatusAll:
-		return true
-	case ListWorkspaceAgentMemoriesParamsStatusRetired:
+	case ListWorkspaceImportSourceRoots200JSONResponseBodyKindRoot:
 		return true
 	default:
 		return false
@@ -9454,6 +11986,39 @@ func (e ListWorkspaceAgentSpawnSessionsParamsDepth) Valid() bool {
 	case ListWorkspaceAgentSpawnSessionsParamsDepthAll:
 		return true
 	case ListWorkspaceAgentSpawnSessionsParamsDepthDirect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetWorkspaceConfigParamsLayer.
+const (
+	GetWorkspaceConfigParamsLayerMerged    GetWorkspaceConfigParamsLayer = "merged"
+	GetWorkspaceConfigParamsLayerWorkspace GetWorkspaceConfigParamsLayer = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the GetWorkspaceConfigParamsLayer enum.
+func (e GetWorkspaceConfigParamsLayer) Valid() bool {
+	switch e {
+	case GetWorkspaceConfigParamsLayerMerged:
+		return true
+	case GetWorkspaceConfigParamsLayerWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetWorkspaceConfigMetaParamsLayer.
+const (
+	GetWorkspaceConfigMetaParamsLayerWorkspace GetWorkspaceConfigMetaParamsLayer = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the GetWorkspaceConfigMetaParamsLayer enum.
+func (e GetWorkspaceConfigMetaParamsLayer) Valid() bool {
+	switch e {
+	case GetWorkspaceConfigMetaParamsLayerWorkspace:
 		return true
 	default:
 		return false
@@ -9576,22 +12141,22 @@ func (e UpdateWorkspaceMemberPermissionDefaultParamsPrincipalKind) Valid() bool 
 
 // Defines values for ResolveWorkspaceRefsJSONBodyRefsType.
 const (
-	Announcement ResolveWorkspaceRefsJSONBodyRefsType = "announcement"
-	Calendar     ResolveWorkspaceRefsJSONBodyRefsType = "calendar"
-	Decision     ResolveWorkspaceRefsJSONBodyRefsType = "decision"
-	Task         ResolveWorkspaceRefsJSONBodyRefsType = "task"
+	ResolveWorkspaceRefsJSONBodyRefsTypeAnnouncement ResolveWorkspaceRefsJSONBodyRefsType = "announcement"
+	ResolveWorkspaceRefsJSONBodyRefsTypeCalendar     ResolveWorkspaceRefsJSONBodyRefsType = "calendar"
+	ResolveWorkspaceRefsJSONBodyRefsTypeDecision     ResolveWorkspaceRefsJSONBodyRefsType = "decision"
+	ResolveWorkspaceRefsJSONBodyRefsTypeTask         ResolveWorkspaceRefsJSONBodyRefsType = "task"
 )
 
 // Valid indicates whether the value is a known member of the ResolveWorkspaceRefsJSONBodyRefsType enum.
 func (e ResolveWorkspaceRefsJSONBodyRefsType) Valid() bool {
 	switch e {
-	case Announcement:
+	case ResolveWorkspaceRefsJSONBodyRefsTypeAnnouncement:
 		return true
-	case Calendar:
+	case ResolveWorkspaceRefsJSONBodyRefsTypeCalendar:
 		return true
-	case Decision:
+	case ResolveWorkspaceRefsJSONBodyRefsTypeDecision:
 		return true
-	case Task:
+	case ResolveWorkspaceRefsJSONBodyRefsTypeTask:
 		return true
 	default:
 		return false
@@ -9645,6 +12210,7 @@ const (
 	GetInternalAuditEntryDetailParamsTypeApproval      GetInternalAuditEntryDetailParamsType = "approval"
 	GetInternalAuditEntryDetailParamsTypeChatRun       GetInternalAuditEntryDetailParamsType = "chat_run"
 	GetInternalAuditEntryDetailParamsTypeMcpInvocation GetInternalAuditEntryDetailParamsType = "mcp_invocation"
+	GetInternalAuditEntryDetailParamsTypeToolBridge    GetInternalAuditEntryDetailParamsType = "tool_bridge"
 	GetInternalAuditEntryDetailParamsTypeWorkspaceJob  GetInternalAuditEntryDetailParamsType = "workspace_job"
 )
 
@@ -9656,6 +12222,8 @@ func (e GetInternalAuditEntryDetailParamsType) Valid() bool {
 	case GetInternalAuditEntryDetailParamsTypeChatRun:
 		return true
 	case GetInternalAuditEntryDetailParamsTypeMcpInvocation:
+		return true
+	case GetInternalAuditEntryDetailParamsTypeToolBridge:
 		return true
 	case GetInternalAuditEntryDetailParamsTypeWorkspaceJob:
 		return true
@@ -9798,7 +12366,7 @@ type AgentChatContinuationMode string
 type AgentChatRequest struct {
 	Attachments *[]map[string]any `json:"attachments,omitempty"`
 
-	// BudgetCoverage PLAN-0308 M1 (decision #23): `partial` when the CP tool→server cache was cold at payload time, so some tools have no per-tool wait entry.
+	// BudgetCoverage `partial` when the CP tool→server cache was cold at payload time, so some tools have no per-tool wait entry.
 	BudgetCoverage     *AgentChatRequestBudgetCoverage    `json:"budgetCoverage,omitempty"`
 	ComponentSources   *map[string]ContextComponentSource `json:"componentSources,omitempty"`
 	ConnectionRevision int                                `json:"connectionRevision"`
@@ -9815,12 +12383,12 @@ type AgentChatRequest struct {
 	Instructions *string `json:"instructions,omitempty"`
 	Model        string  `json:"model"`
 
-	// ParentRunId PLAN-0660 T5.16 (LD-16=A), additive and OPTIONAL: present only when CP dispatches a **spawned** run, carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a pre-T5.16 reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything.
+	// ParentRunId  (LD-16=A), additive and OPTIONAL: present only when CP dispatches a **spawned** run, carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a pre- reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything.
 	ParentRunId *openapi_types.UUID `json:"parentRunId"`
 
-	// PathMentions PLAN-0635 M2: additive and OPTIONAL — absent when the user message `@`-mentions no
+	// PathMentions Additive and OPTIONAL — absent when the user message `@`-mentions no
 	// workspace path. CP resolves `@文件/目录` tokens (participant-first: a token the session
-	// roster already resolves is never a path; path rules reuse PLAN-0627's normalizer, and
+	// roster already resolves is never a path; path rules reuse 's normalizer, and
 	// reads reuse the ordinary read_file/list_directory policy) and hands the Agent the
 	// targets. The Agent owns token counting and the run-scoped injection ledger; CP only
 	// bounds each read at 64 KiB and flags `truncated` so the model is told the body is
@@ -9845,27 +12413,27 @@ type AgentChatRequest struct {
 	SessionId  string             `json:"sessionId"`
 	Stream     bool               `json:"stream"`
 
-	// SystemToolWait PLAN-0308 M1: the single Agent wait covering all system tools (from the agent-config.systemToolTimeoutS config key); delivered without the per-tool map so cold caches still get a value.
+	// SystemToolWait The single Agent wait covering all system tools (from the agent-config.systemToolTimeoutS config key); delivered without the per-tool map so cold caches still get a value.
 	SystemToolWait *float32                  `json:"systemToolWait,omitempty"`
 	ToolMode       *AgentChatRequestToolMode `json:"toolMode,omitempty"`
 
-	// ToolTimeouts PLAN-0308 T1.9: raw per-call values (already validated by CP). The Agent attaches them per tool call as the inbound header X-Xihe-Tool-Timeout-Per-Call; CP validates again and forwards with valueOrigin=per-call.
+	// ToolTimeouts Raw per-call values (already validated by CP). The Agent attaches them per tool call as the inbound header X-Xihe-Tool-Timeout-Per-Call; CP validates again and forwards with valueOrigin=per-call.
 	ToolTimeouts *map[string]int `json:"toolTimeouts,omitempty"`
 
-	// ToolWaitOrigins PLAN-0308 M1: value nature per tool. `per-call` makes the Agent use the delivered wait even when its own XIHE_MCP_TOOL_TIMEOUT_S env is set (decision #27).
+	// ToolWaitOrigins Value nature per tool. `per-call` makes the Agent use the delivered wait even when its own XIHE_MCP_TOOL_TIMEOUT_S env is set .
 	ToolWaitOrigins *map[string]AgentChatRequestToolWaitOrigins `json:"toolWaitOrigins,omitempty"`
 
-	// ToolWaits PLAN-0308 M1 (spec S2.1): CP-computed final Agent wait per tool (budget + 4s margin). The Agent only consumes it; it never computes.
+	// ToolWaits  (spec S2.1): CP-computed final Agent wait per tool (budget + 4s margin). The Agent only consumes it; it never computes.
 	ToolWaits *map[string]int `json:"toolWaits,omitempty"`
 
-	// UserOverrides PLAN-0307 T2.7: run-scoped user-layer entries resolved by CP for Agent-consumed domains (model-config, agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side effects. Layer concepts never cross this boundary.
+	// UserOverrides Run-scoped user-layer entries resolved by CP for Agent-consumed domains (model-config, agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side effects. Layer concepts never cross this boundary.
 	UserOverrides *map[string]map[string]string `json:"userOverrides,omitempty"`
 
-	// WorkspaceOverrides PLAN-0307 T2.7: run-scoped workspace-layer entries resolved by CP (same contract as userOverrides; workspace wins over user).
+	// WorkspaceOverrides Run-scoped workspace-layer entries resolved by CP (same contract as userOverrides; workspace wins over user).
 	WorkspaceOverrides *map[string]map[string]string `json:"workspaceOverrides,omitempty"`
 }
 
-// AgentChatRequestBudgetCoverage PLAN-0308 M1 (decision #23): `partial` when the CP tool→server cache was cold at payload time, so some tools have no per-tool wait entry.
+// AgentChatRequestBudgetCoverage `partial` when the CP tool→server cache was cold at payload time, so some tools have no per-tool wait entry.
 type AgentChatRequestBudgetCoverage string
 
 // AgentChatRequestPathMentionsKind defines model for AgentChatRequest.PathMentions.Kind.
@@ -9907,7 +12475,7 @@ type AgentCheckpointLineageView struct {
 	WorkspaceId     *openapi_types.UUID `json:"workspaceId"`
 }
 
-// AgentCheckpointOwnerRequest BL-320 批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle).
+// AgentCheckpointOwnerRequest  批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle).
 type AgentCheckpointOwnerRequest struct {
 	SessionId   openapi_types.UUID `json:"sessionId"`
 	UserId      openapi_types.UUID `json:"userId"`
@@ -9945,7 +12513,7 @@ type AgentCheckpointPutWritesRequest struct {
 	Writes       []AgentCheckpointWriteValue `json:"writes"`
 }
 
-// AgentCheckpointView BL-320 批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph state; `pendingWrites` are the un-consumed writes attached to it.
+// AgentCheckpointView  批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph state; `pendingWrites` are the un-consumed writes attached to it.
 type AgentCheckpointView struct {
 	BranchId           *openapi_types.UUID          `json:"branchId"`
 	CheckpointId       openapi_types.UUID           `json:"checkpointId"`
@@ -9983,13 +12551,92 @@ type AgentCheckpointWritesView struct {
 	WriteIndex    int    `json:"writeIndex"`
 }
 
+// AgentCloneRequest defines model for AgentCloneRequest.
+type AgentCloneRequest struct {
+	Mode      AgentCloneRequestMode `json:"mode"`
+	Name      *string               `json:"name"`
+	PresetIds *[]openapi_types.UUID `json:"presetIds"`
+}
+
+// AgentCloneRequestMode defines model for AgentCloneRequest.Mode.
+type AgentCloneRequestMode string
+
+// AgentDelegatedSessionCounts defines model for AgentDelegatedSessionCounts.
+type AgentDelegatedSessionCounts struct {
+	All    int `json:"all"`
+	Direct int `json:"direct"`
+}
+
+// AgentGovernanceBinding defines model for AgentGovernanceBinding.
+type AgentGovernanceBinding struct {
+	Bound       bool               `json:"bound"`
+	CapSource   *string            `json:"capSource"`
+	WorkspaceId openapi_types.UUID `json:"workspaceId"`
+}
+
+// AgentGovernanceDecisionSummary One append-only decision-ledger row projected into the Agent governance read. It carries audit-level identifiers only; the ask body, prompt and tool payload never enter this shape.
+type AgentGovernanceDecisionSummary struct {
+	BasisRefs        []string                                  `json:"basisRefs"`
+	Confidence       float32                                   `json:"confidence"`
+	CreatedAt        time.Time                                 `json:"createdAt"`
+	Id               openapi_types.UUID                        `json:"id"`
+	OnBehalfOfUserId openapi_types.UUID                        `json:"onBehalfOfUserId"`
+	Outcome          AgentGovernanceDecisionSummaryOutcome     `json:"outcome"`
+	PrincipalId      openapi_types.UUID                        `json:"principalId"`
+	Reason           *string                                   `json:"reason"`
+	Reversible       bool                                      `json:"reversible"`
+	SubjectId        string                                    `json:"subjectId"`
+	SubjectKind      AgentGovernanceDecisionSummarySubjectKind `json:"subjectKind"`
+}
+
+// AgentGovernanceDecisionSummaryOutcome defines model for AgentGovernanceDecisionSummary.Outcome.
+type AgentGovernanceDecisionSummaryOutcome string
+
+// AgentGovernanceDecisionSummarySubjectKind defines model for AgentGovernanceDecisionSummary.SubjectKind.
+type AgentGovernanceDecisionSummarySubjectKind string
+
+// AgentGovernanceRunSummary defines model for AgentGovernanceRunSummary.
+type AgentGovernanceRunSummary struct {
+	ErrorCode   *string             `json:"errorCode"`
+	FinishedAt  *time.Time          `json:"finishedAt"`
+	Origin      *string             `json:"origin"`
+	ParentRunId *openapi_types.UUID `json:"parentRunId"`
+	RunId       openapi_types.UUID  `json:"runId"`
+	SessionId   openapi_types.UUID  `json:"sessionId"`
+	StartedAt   *time.Time          `json:"startedAt"`
+	Status      string              `json:"status"`
+	Trigger     *string             `json:"trigger"`
+}
+
+// AgentGovernanceView defines model for AgentGovernanceView.
+type AgentGovernanceView struct {
+	AcceptsDelegation      bool                             `json:"acceptsDelegation"`
+	Binding                AgentGovernanceBinding           `json:"binding"`
+	Decisions              []AgentGovernanceDecisionSummary `json:"decisions"`
+	DefaultModelName       *string                          `json:"defaultModelName"`
+	DefaultModelProvider   *string                          `json:"defaultModelProvider"`
+	DelegatedSessionCounts AgentDelegatedSessionCounts      `json:"delegatedSessionCounts"`
+	Disabled               bool                             `json:"disabled"`
+	DisabledAt             *time.Time                       `json:"disabledAt"`
+	Name                   string                           `json:"name"`
+	Origin                 AgentGovernanceViewOrigin        `json:"origin"`
+	OwnerUserId            *openapi_types.UUID              `json:"ownerUserId"`
+	ParticipationCounts    PrincipalSessionCounts           `json:"participationCounts"`
+	PrincipalId            openapi_types.UUID               `json:"principalId"`
+	Runs                   []AgentGovernanceRunSummary      `json:"runs"`
+	Sessions               []PrincipalSessionRow            `json:"sessions"`
+}
+
+// AgentGovernanceViewOrigin defines model for AgentGovernanceView.Origin.
+type AgentGovernanceViewOrigin string
+
 // AgentHandoffFailure One target that did not get a run, with the reason the dispatch recorded.
 type AgentHandoffFailure struct {
-	// Detail Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session).
+	// Detail Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session, duplicate, delivery.to).
 	Detail        *string            `json:"detail"`
 	ParticipantId openapi_types.UUID `json:"participantId"`
 
-	// Reason Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / failed.
+	// Reason Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / chain_refused / already_targeted / failed.
 	Reason string `json:"reason"`
 }
 
@@ -10004,7 +12651,7 @@ type AgentHandoffRequest struct {
 	// Content The line announced as an assistant message under the calling run (same ceiling as run guidance).
 	Content string `json:"content"`
 
-	// ToDisplayNames task-40 S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch row reason=mention_unresolved (the parser vocabulary, no new code).
+	// ToDisplayNames  S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch row reason=mention_unresolved (the parser vocabulary, no new code).
 	ToDisplayNames *[]string `json:"toDisplayNames,omitempty"`
 
 	// ToParticipantIds Selected participants get the same treatment as a composer TO: an AGENT answers with its own run, a HUMAN is notified.
@@ -10033,7 +12680,7 @@ type AgentHandoffRosterView struct {
 	RunId        openapi_types.UUID       `json:"runId"`
 }
 
-// AgentHandoffView Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets == to.requested.
+// AgentHandoffView Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets + alreadyTargeted == to.requested.
 type AgentHandoffView struct {
 	Cc struct {
 		// Ignored Not in the session roster, or disabled; each drop is logged with the existing wake_dispatch reason vocabulary.
@@ -10050,6 +12697,8 @@ type AgentHandoffView struct {
 	// RunId The calling run.
 	RunId openapi_types.UUID `json:"runId"`
 	To    struct {
+		// AlreadyTargeted The platform already delivered this submission to these participants (durable messages.delivery.to on the calling run user message, or the parent already woke the same responder principal). This is a delivered fact, not a failure and not a mute. dispatched_runs may legitimately be 0 while the member still has a run. The Agent transport must answer already_targeted, never not_dispatched.
+		AlreadyTargeted   []AgentHandoffFailure `json:"alreadyTargeted"`
 		DeferredTargets   []AgentHandoffFailure `json:"deferredTargets"`
 		FailedTargets     []AgentHandoffFailure `json:"failedTargets"`
 		NotifiedTargets   []AgentHandoffFailure `json:"notifiedTargets"`
@@ -10058,7 +12707,7 @@ type AgentHandoffView struct {
 		SuppressedTargets []AgentHandoffFailure `json:"suppressedTargets"`
 	} `json:"to"`
 
-	// UnresolvedNames task-40 S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.
+	// UnresolvedNames  S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.
 	UnresolvedNames *[]string `json:"unresolvedNames,omitempty"`
 }
 
@@ -10092,7 +12741,7 @@ type AgentJudgeDecideResponse struct {
 // AgentJudgeDecideResponseStatus defines model for AgentJudgeDecideResponse.Status.
 type AgentJudgeDecideResponseStatus string
 
-// AgentMemoryComponentEntry One memory row inside a component source document (PLAN-0629). Selection/ordering is CP-owned; the Agent only renders and charges it.
+// AgentMemoryComponentEntry One memory row inside a component source document . Selection/ordering is CP-owned; the Agent only renders and charges it.
 type AgentMemoryComponentEntry struct {
 	// Content Normalized stored text (<= 8000 chars by DB CHECK); rendering/truncation is the Agent renderer's job.
 	Content string `json:"content"`
@@ -10118,6 +12767,84 @@ type AgentMemoryCreateRequest struct {
 	Pinned *bool `json:"pinned,omitempty"`
 }
 
+// AgentMemoryDisclosureView The single-memory read projection. `masked=true` means the row is
+// visible but `content` is forced to the empty string; `maskedReason` is one of
+// the stable owner-disclosure tokens. `masked=false` always pairs with a null
+// reason and the real body.
+type AgentMemoryDisclosureView struct {
+	// Archived -5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.
+	Archived bool `json:"archived"`
+
+	// Content Stored (normalized) content; the UI truncates for display. The empty string is returned when masked.
+	Content string `json:"content"`
+
+	// CreatedAt -5: when the assertion was first written; an edit keeps it.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeletedAt When it was archived; null while live.
+	DeletedAt    *time.Time                             `json:"deletedAt"`
+	Id           openapi_types.UUID                     `json:"id"`
+	Masked       bool                                   `json:"masked"`
+	MaskedReason *AgentMemoryDisclosureViewMaskedReason `json:"maskedReason"`
+
+	// Origin -5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
+	Origin AgentMemoryDisclosureViewOrigin `json:"origin"`
+
+	// Pinned Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.
+	Pinned    bool      `json:"pinned"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// AgentMemoryDisclosureViewMaskedReason defines model for AgentMemoryDisclosureView.MaskedReason.
+type AgentMemoryDisclosureViewMaskedReason string
+
+// AgentMemoryDisclosureViewOrigin -5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
+type AgentMemoryDisclosureViewOrigin string
+
+// AgentMemoryExport defines model for AgentMemoryExport.
+type AgentMemoryExport struct {
+	ExportedAt time.Time               `json:"exportedAt"`
+	Format     AgentMemoryExportFormat `json:"format"`
+	Memories   []AgentMemoryExportRow  `json:"memories"`
+	UserId     openapi_types.UUID      `json:"userId"`
+}
+
+// AgentMemoryExportFormat defines model for AgentMemoryExport.Format.
+type AgentMemoryExportFormat string
+
+// AgentMemoryExportRef Metadata only: no locator and no excerpt content.
+type AgentMemoryExportRef struct {
+	CreatedAt   time.Time           `json:"createdAt"`
+	RefId       string              `json:"refId"`
+	RefKind     string              `json:"refKind"`
+	RunId       *openapi_types.UUID `json:"runId"`
+	SessionId   *openapi_types.UUID `json:"sessionId"`
+	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
+}
+
+// AgentMemoryExportRow defines model for AgentMemoryExportRow.
+type AgentMemoryExportRow struct {
+	Confidence     *float32           `json:"confidence"`
+	Content        string             `json:"content"`
+	CreatedAt      time.Time          `json:"createdAt"`
+	Id             openapi_types.UUID `json:"id"`
+	Importance     *float32           `json:"importance"`
+	LifecycleState string             `json:"lifecycleState"`
+
+	// Origin Stored channel (ui/cli/tool/passive.*), unlike the UI bucket on AgentMemoryView.
+	Origin        string                        `json:"origin"`
+	OwnerKind     AgentMemoryExportRowOwnerKind `json:"ownerKind"`
+	Pinned        bool                          `json:"pinned"`
+	PrincipalId   *openapi_types.UUID           `json:"principalId"`
+	Refs          []AgentMemoryExportRef        `json:"refs"`
+	SourceRef     *string                       `json:"sourceRef"`
+	SubjectUserId *openapi_types.UUID           `json:"subjectUserId"`
+	UpdatedAt     time.Time                     `json:"updatedAt"`
+}
+
+// AgentMemoryExportRowOwnerKind defines model for AgentMemoryExportRow.OwnerKind.
+type AgentMemoryExportRowOwnerKind string
+
 // AgentMemoryListResponse defines model for AgentMemoryListResponse.
 type AgentMemoryListResponse struct {
 	Memories []AgentMemoryView `json:"memories"`
@@ -10136,20 +12863,20 @@ type AgentMemoryUpdateRequest struct {
 
 // AgentMemoryView defines model for AgentMemoryView.
 type AgentMemoryView struct {
-	// Archived PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.
+	// Archived -5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档 and reads it back with status=retired|all.
 	Archived bool `json:"archived"`
 
 	// Content Stored (normalized) content; the UI truncates for display.
 	Content string `json:"content"`
 
-	// CreatedAt PLAN-0629 M1-5: when the assertion was first written; an edit keeps it.
+	// CreatedAt -5: when the assertion was first written; an edit keeps it.
 	CreatedAt time.Time `json:"createdAt"`
 
 	// DeletedAt When it was archived; null while live.
 	DeletedAt *time.Time         `json:"deletedAt"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// Origin PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
+	// Origin -5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
 	Origin AgentMemoryViewOrigin `json:"origin"`
 
 	// Pinned Only the ui/cli channels can pin (V99 CHECK); pinned rows are injected first.
@@ -10157,13 +12884,19 @@ type AgentMemoryView struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// AgentMemoryViewOrigin PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
+// AgentMemoryViewOrigin -5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*).
 type AgentMemoryViewOrigin string
 
 // AgentModelRef defines model for AgentModelRef.
 type AgentModelRef struct {
 	Model    string `json:"model"`
 	Provider string `json:"provider"`
+}
+
+// AgentOwnerTransferInput defines model for AgentOwnerTransferInput.
+type AgentOwnerTransferInput struct {
+	// NewOwnerUserId Target Agent Owner; must be an ACTIVE human other than the acting principal.
+	NewOwnerUserId openapi_types.UUID `json:"newOwnerUserId"`
 }
 
 // AgentPrincipalCreateRequest defines model for AgentPrincipalCreateRequest.
@@ -10175,13 +12908,13 @@ type AgentPrincipalCreateRequest struct {
 	// DefaultModelProvider Model intent only; the principal never holds a provider connection.
 	DefaultModelProvider *string `json:"defaultModelProvider"`
 
-	// Hooks PLAN-0625 M2 (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE.
+	// Hooks  (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription changes with 403 GUARD_HOOKS_IMMUTABLE.
 	Hooks *map[string]any `json:"hooks"`
 
 	// Name Agent subject name. 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
 	Name string `json:"name"`
 
-	// PresetIds PLAN-0629 task-12 + D-174/V127: the presets the new principal is bound to. Absent or null means the defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation atom was removed by BL-312, 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated once before the row is written: an unknown id, an instance-administrator preset (any atom in PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The built-in delegation preset for agent principals is AGENT_DELEGATOR (workspace scope, single atom SPAWN_AGENT, V109); WS_OWNER/WS_EDITOR deliberately do not carry SPAWN_AGENT.
+	// PresetIds  + /V127: the presets the new principal is bound to. Absent or null means the defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation atom was removed by , 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated once before the row is written: an unknown id, an instance-administrator preset (any atom in PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The built-in delegation preset for agent principals is AGENT_DELEGATOR (workspace scope, single atom SPAWN_AGENT, V109); WS_OWNER/WS_EDITOR deliberately do not carry SPAWN_AGENT.
 	PresetIds  *[]openapi_types.UUID `json:"presetIds"`
 	TemplateId *openapi_types.UUID   `json:"templateId"`
 }
@@ -10190,11 +12923,17 @@ type AgentPrincipalCreateRequest struct {
 type AgentPrincipalCreateView struct {
 	AllowedModels *[]AgentModelRef `json:"allowedModels"`
 
+	// ContentVisibilityPolicy The stored content visibility policy. The create response reports the server default; clients cannot set this field here.
+	ContentVisibilityPolicy AgentPrincipalCreateViewContentVisibilityPolicy `json:"contentVisibilityPolicy"`
+
 	// ContextPolicy Stored memory policy; null = memory off.
-	ContextPolicy        *map[string]any `json:"contextPolicy"`
-	CreatedAt            time.Time       `json:"createdAt"`
-	DefaultModelName     *string         `json:"defaultModelName"`
-	DefaultModelProvider *string         `json:"defaultModelProvider"`
+	ContextPolicy *map[string]any `json:"contextPolicy"`
+	CreatedAt     time.Time       `json:"createdAt"`
+
+	// DataPartition The data owner partition for resources consumed by this Agent. The create response reports the stored server default; clients cannot set this field here.
+	DataPartition        AgentPrincipalCreateViewDataPartition `json:"dataPartition"`
+	DefaultModelName     *string                               `json:"defaultModelName"`
+	DefaultModelProvider *string                               `json:"defaultModelProvider"`
 
 	// Hooks Stored subscription document {advisors:[{kind,on:[actionClass]}]}; null = none.
 	Hooks *map[string]any `json:"hooks"`
@@ -10212,6 +12951,12 @@ type AgentPrincipalCreateView struct {
 	TemplateName *string             `json:"templateName"`
 }
 
+// AgentPrincipalCreateViewContentVisibilityPolicy The stored content visibility policy. The create response reports the server default; clients cannot set this field here.
+type AgentPrincipalCreateViewContentVisibilityPolicy string
+
+// AgentPrincipalCreateViewDataPartition The data owner partition for resources consumed by this Agent. The create response reports the stored server default; clients cannot set this field here.
+type AgentPrincipalCreateViewDataPartition string
+
 // AgentPrincipalCreateViewOrigin USER = an ordinary organization member created by a human. SYSTEM_PRESET = the builtin guard preset; its preset_id is set together with this provenance. This is the only system/user discriminator; there is no ownership column.
 type AgentPrincipalCreateViewOrigin string
 
@@ -10220,7 +12965,7 @@ type AgentPrincipalListResponse struct {
 	Principals []AgentPrincipalView `json:"principals"`
 }
 
-// AgentPrincipalRoleBindRequest PLAN-0667 (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is an authorization decision, not a client choice.
+// AgentPrincipalRoleBindRequest  (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is an authorization decision, not a client choice.
 type AgentPrincipalRoleBindRequest struct {
 	PresetId openapi_types.UUID `json:"presetId"`
 }
@@ -10230,7 +12975,7 @@ type AgentPrincipalRoleBindingListResponse struct {
 	Items []AgentPrincipalRoleBindingView `json:"items"`
 }
 
-// AgentPrincipalRoleBindingView PLAN-0667: one preset binding of an agent principal. `name`/`displayName` identify the preset, `scopeName` carries the workspace name for workspace-scope rows; `atoms` are localized short labels (PermissionAtomLabels, at most 12) and `atomCount` is the real distinct atom count, so the UI can show the first three plus 共 N 个 without exposing the whole permission set (D5). Labels follow `?locale=` (zh-CN default, en-US supported) or the Accept-Language header; machine atom names never leave the server.
+// AgentPrincipalRoleBindingView One preset binding of an agent principal. `name`/`displayName` identify the preset, `scopeName` carries the workspace name for workspace-scope rows; `atoms` are localized short labels (PermissionAtomLabels, at most 12) and `atomCount` is the real distinct atom count, so the UI can show the first three plus 共 N 个 without exposing the whole permission set (D5). Labels follow `?locale=` (zh-CN default, en-US supported) or the Accept-Language header; machine atom names never leave the server.
 type AgentPrincipalRoleBindingView struct {
 	// AtomCount distinct derived atom count of the preset
 	AtomCount int `json:"atomCount"`
@@ -10243,7 +12988,7 @@ type AgentPrincipalRoleBindingView struct {
 	GrantedAt   time.Time           `json:"grantedAt"`
 	GrantedBy   *openapi_types.UUID `json:"grantedBy"`
 
-	// IsSystem PLAN-0667 (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable (204).
+	// IsSystem  (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable .
 	IsSystem bool `json:"isSystem"`
 
 	// Name grant_presets.name, e.g. WS_EDITOR
@@ -10270,7 +13015,7 @@ type AgentPrincipalSkillBindingListResponse struct {
 	Items []AgentPrincipalSkillBindingView `json:"items"`
 }
 
-// AgentPrincipalSkillBindingView PLAN-0680 (dual axis; supersedes the PLAN-0667 instance-only sentence): one skill binding of an agent principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a caller can never choose a scope. `sourceType`/`sourceName` is the skill definition home (workspace-private definition vs instance library), independent of the binding scope. A workspace-scope row is only usable inside its workspace; an instance-scope row is usable everywhere. tokenEstimate mirrors skills.body_tokens_est.
+// AgentPrincipalSkillBindingView  (dual axis; supersedes the instance-only sentence): one skill binding of an agent principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a caller can never choose a scope. `sourceType`/`sourceName` is the skill definition home (workspace-private definition vs instance library), independent of the binding scope. A workspace-scope row is only usable inside its workspace; an instance-scope row is usable everywhere. tokenEstimate mirrors skills.body_tokens_est.
 type AgentPrincipalSkillBindingView struct {
 	BindingId   openapi_types.UUID  `json:"bindingId"`
 	CreatedAt   time.Time           `json:"createdAt"`
@@ -10285,7 +13030,7 @@ type AgentPrincipalSkillBindingView struct {
 	// ScopeName workspace name when scopeType=workspace, else null
 	ScopeName *string `json:"scopeName"`
 
-	// ScopeType binding scope axis (PLAN-0680); required, never null
+	// ScopeType binding scope axis ; required, never null
 	ScopeType AgentPrincipalSkillBindingViewScopeType `json:"scopeType"`
 	SkillId   openapi_types.UUID                      `json:"skillId"`
 
@@ -10297,41 +13042,47 @@ type AgentPrincipalSkillBindingView struct {
 	TokenEstimate int                                       `json:"tokenEstimate"`
 }
 
-// AgentPrincipalSkillBindingViewScopeType binding scope axis (PLAN-0680); required, never null
+// AgentPrincipalSkillBindingViewScopeType binding scope axis ; required, never null
 type AgentPrincipalSkillBindingViewScopeType string
 
 // AgentPrincipalSkillBindingViewSourceType Definition home: `workspace` = a workspace-private definition, `instance` = the shared instance library. Never the V156 user/personal layer: this face answers a user-scope definition with 404 SKILL_NOT_FOUND, so `user` cannot appear here. Renamed from the old literal `personal` (which always meant the instance library) on 2026-11-12 — see the schema-level x-breaking-note.
 type AgentPrincipalSkillBindingViewSourceType string
 
-// AgentPrincipalUpdateRequest PLAN-0625 M2 (D25-14) + PLAN-0629 M1 (D29-21) + PLAN-0630 M1: the subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. task-413 (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. No new authority: the write gate is unchanged.
+// AgentPrincipalUpdateRequest  (D25-14) + (D29-21) + : the subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. : acceptsDelegation is the target-side consent boolean; absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does not replace CLONE. No new authority: the write gate is unchanged.
 type AgentPrincipalUpdateRequest struct {
-	// AllowedModels task-413: optional allow-list of {provider, model}; every entry needs both halves, an empty array or null clears the column. The principal declares intent only and never holds a connection (PLAN-0622 §2).
+	// AcceptsDelegation Target-side spawn consent. true (default) allows others to select this Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop. Only the Agent Owner, instance administrator, or a workspace OWNER with MANAGE_WORKSPACE_AGENTS may write it; the Agent itself and ordinary members cannot. It is governance on the target, never a caller grant and never CLONE.
+	AcceptsDelegation *bool `json:"acceptsDelegation,omitempty"`
+
+	// AllowedModels Optional allow-list of {provider, model}; every entry needs both halves, an empty array or null clears the column. The principal declares intent only and never holds a connection ( §2).
 	AllowedModels *[]struct {
 		Model    string `json:"model"`
 		Provider string `json:"provider"`
 	} `json:"allowedModels"`
 
-	// ContextPolicy PLAN-0629 D29-25/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. task-16: the same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).
+	// ContextPolicy /D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. The same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).
 	ContextPolicy *map[string]any `json:"contextPolicy"`
 
-	// DefaultModelName task-413: model intent model half; both-or-neither with defaultModelProvider on the merged result. null clears (only legal together with defaultModelProvider null).
+	// DefaultModelName Model intent model half; both-or-neither with defaultModelProvider on the merged result. null clears (only legal together with defaultModelProvider null).
 	DefaultModelName *string `json:"defaultModelName"`
 
-	// DefaultModelProvider task-413: model intent provider half; both-or-neither with defaultModelName on the merged result. null clears (only legal together with defaultModelName null).
+	// DefaultModelProvider Model intent provider half; both-or-neither with defaultModelName on the merged result. null clears (only legal together with defaultModelName null).
 	DefaultModelProvider *string `json:"defaultModelProvider"`
 
-	// DelegationPolicy PLAN-0630 M1: the delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a delegation tree is ever read; a sub-agent own limits are inert as a subagent.
+	// DelegationPolicy The delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a delegation tree is ever read; a sub-agent own limits are inert as a subagent.
 	DelegationPolicy *map[string]any `json:"delegationPolicy"`
 
 	// Hooks D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire.
 	Hooks *map[string]any `json:"hooks"`
 
-	// SystemPrompt task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
+	// SystemPrompt  / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
 	SystemPrompt *string `json:"systemPrompt"`
 }
 
-// AgentPrincipalUpdateView PLAN-0625 M2 + PLAN-0629 M1 + PLAN-0630 M1 + task-413: every persisted document and the model-intent triple are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.
+// AgentPrincipalUpdateView  + + + + : every persisted document, the model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.
 type AgentPrincipalUpdateView struct {
+	// AcceptsDelegation The stored target-side spawn consent. true by default; false refuses a spawn with TARGET_REFUSED before any approval stop.
+	AcceptsDelegation bool `json:"acceptsDelegation"`
+
 	// AllowedModels The stored allow-list, normalized (trimmed, empty list stored as null).
 	AllowedModels *[]struct {
 		Model    *string `json:"model,omitempty"`
@@ -10354,19 +13105,27 @@ type AgentPrincipalUpdateView struct {
 	Hooks       *map[string]any    `json:"hooks"`
 	PrincipalId openapi_types.UUID `json:"principalId"`
 
-	// SystemPrompt task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
+	// SystemPrompt  / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.
 	SystemPrompt *string `json:"systemPrompt"`
 }
 
 // AgentPrincipalView defines model for AgentPrincipalView.
 type AgentPrincipalView struct {
-	AllowedModels *[]AgentModelRef `json:"allowedModels"`
+	// AcceptsDelegation Target-side consent. true (the default) means another caller may select this Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop. This is governance on the target, never a caller grant and never CLONE.
+	AcceptsDelegation bool             `json:"acceptsDelegation"`
+	AllowedModels     *[]AgentModelRef `json:"allowedModels"`
+
+	// ContentVisibilityPolicy The policy governing Agent Owner visibility into user-partition content.
+	ContentVisibilityPolicy AgentPrincipalViewContentVisibilityPolicy `json:"contentVisibilityPolicy"`
 
 	// ContextPolicy Stored memory policy; null = no policy.
-	ContextPolicy        *map[string]any `json:"contextPolicy"`
-	CreatedAt            time.Time       `json:"createdAt"`
-	DefaultModelName     *string         `json:"defaultModelName"`
-	DefaultModelProvider *string         `json:"defaultModelProvider"`
+	ContextPolicy *map[string]any `json:"contextPolicy"`
+	CreatedAt     time.Time       `json:"createdAt"`
+
+	// DataPartition The resource data-owner partition; this is server-owned governance state.
+	DataPartition        AgentPrincipalViewDataPartition `json:"dataPartition"`
+	DefaultModelName     *string                         `json:"defaultModelName"`
+	DefaultModelProvider *string                         `json:"defaultModelProvider"`
 
 	// DelegationPolicy Stored delegation budget; null = code defaults.
 	DelegationPolicy *map[string]any `json:"delegationPolicy"`
@@ -10385,6 +13144,12 @@ type AgentPrincipalView struct {
 	TemplateId   *openapi_types.UUID `json:"templateId"`
 	TemplateName *string             `json:"templateName"`
 }
+
+// AgentPrincipalViewContentVisibilityPolicy The policy governing Agent Owner visibility into user-partition content.
+type AgentPrincipalViewContentVisibilityPolicy string
+
+// AgentPrincipalViewDataPartition The resource data-owner partition; this is server-owned governance state.
+type AgentPrincipalViewDataPartition string
 
 // AgentPrincipalViewOrigin USER = ordinary organization member. SYSTEM_PRESET = builtin guard preset. Both are organization members; origin is provenance only.
 type AgentPrincipalViewOrigin string
@@ -10409,6 +13174,17 @@ type AgentRunCancelResponse struct {
 // AgentRunCancelResponseStatus defines model for AgentRunCancelResponse.Status.
 type AgentRunCancelResponseStatus string
 
+// AgentSaveAsTemplateRequest defines model for AgentSaveAsTemplateRequest.
+type AgentSaveAsTemplateRequest struct {
+	Description *string                          `json:"description"`
+	Name        *string                          `json:"name"`
+	Scope       *AgentSaveAsTemplateRequestScope `json:"scope"`
+	ScopeId     *openapi_types.UUID              `json:"scopeId"`
+}
+
+// AgentSaveAsTemplateRequestScope defines model for AgentSaveAsTemplateRequest.Scope.
+type AgentSaveAsTemplateRequestScope string
+
 // AgentSpawnRequest defines model for AgentSpawnRequest.
 type AgentSpawnRequest struct {
 	ParentRunId openapi_types.UUID `json:"parentRunId"`
@@ -10426,7 +13202,7 @@ type AgentSpawnResponse struct {
 	WorkspaceId openapi_types.UUID `json:"workspaceId"`
 }
 
-// AgentSummarizeRequest PLAN-0354 spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to min(config.maxTokens, 2048). maxOutputTokens is not a request field.
+// AgentSummarizeRequest  spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to min(config.maxTokens, 2048). maxOutputTokens is not a request field.
 type AgentSummarizeRequest struct {
 	ConnectionRevision *int    `json:"connectionRevision,omitempty"`
 	CredentialLease    *string `json:"credentialLease,omitempty"`
@@ -10444,10 +13220,10 @@ type AgentSummarizeRequest struct {
 	// Text role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an explicit omitted marker).
 	Text string `json:"text"`
 
-	// UserId PLAN-0590: run user identity for the request-scoped config snapshot. Optional.
+	// UserId Run user identity for the request-scoped config snapshot. Optional.
 	UserId *openapi_types.UUID `json:"userId,omitempty"`
 
-	// WorkspaceId PLAN-0590: run workspace identity; the Agent uses it (with userId) to resolve the request-scoped config snapshot. Optional — absent identity degrades to code defaults.
+	// WorkspaceId Run workspace identity; the Agent uses it (with userId) to resolve the request-scoped config snapshot. Optional — absent identity degrades to code defaults.
 	WorkspaceId *openapi_types.UUID `json:"workspaceId,omitempty"`
 }
 
@@ -10456,25 +13232,74 @@ type AgentSummarizeResponse struct {
 	// Summary Six sectioned summary ([Goal]/[Work State]/[Next Move]/[Files&Artifacts]/[Errors]/[Recent]); never carries [Constraints] (CP appends the code-extracted section).
 	Summary string `json:"summary"`
 
-	// Usage 0343-named usage: inputTokens/outputTokens/totalTokens/estimatedInputTokens/source (real|estimated|fallback)/model (provider/model). Chat additionally carries cacheReadInputTokens and providerUnknownFields (PLAN-0416: estimatedInputTokens is the serialized native request body of the dispatched steps; a provider counter that was never returned is omitted and listed in providerUnknownFields instead of being reported as 0).
+	// Usage 0343-named usage: inputTokens/outputTokens/totalTokens/estimatedInputTokens/source (real|estimated|fallback)/model (provider/model). Chat additionally carries cacheReadInputTokens and providerUnknownFields (estimatedInputTokens is the serialized native request body of the dispatched steps; a provider counter that was never returned is omitted and listed in providerUnknownFields instead of being reported as 0).
 	Usage map[string]any `json:"usage"`
 }
+
+// AgentTemplateCreateRequest defines model for AgentTemplateCreateRequest.
+type AgentTemplateCreateRequest struct {
+	AllowedSkills    any                         `json:"allowedSkills"`
+	AllowedTools     any                         `json:"allowedTools"`
+	ContextPolicy    *map[string]any             `json:"contextPolicy"`
+	DefaultGrants    *[]WorkspaceAgentPermission `json:"defaultGrants,omitempty"`
+	DelegationPolicy *map[string]any             `json:"delegationPolicy"`
+	Description      *string                     `json:"description"`
+
+	// Hooks Hook subscriptions validated by HookAdvisorRegistry; the closed guard event vocabulary applies.
+	Hooks       *map[string]any                         `json:"hooks"`
+	ModelIntent *AgentTemplateCreateRequest_ModelIntent `json:"modelIntent"`
+	Name        string                                  `json:"name"`
+	Persona     *string                                 `json:"persona"`
+	PresetId    openapi_types.UUID                      `json:"presetId"`
+	Scope       AgentTemplateCreateRequestScope         `json:"scope"`
+
+	// ScopeId Required for user/workspace scopes; forbidden for instance/workspace-default.
+	ScopeId      *openapi_types.UUID `json:"scopeId"`
+	SystemPrompt string              `json:"systemPrompt"`
+}
+
+// AgentTemplateCreateRequest_ModelIntent defines model for AgentTemplateCreateRequest.ModelIntent.
+type AgentTemplateCreateRequest_ModelIntent struct {
+	Model                *string        `json:"model,omitempty"`
+	Provider             *string        `json:"provider,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AgentTemplateCreateRequestScope defines model for AgentTemplateCreateRequest.Scope.
+type AgentTemplateCreateRequestScope string
+
+// AgentTemplateListRow The list projection implemented by AgentTemplateService.toListView. It keeps the historical template fields, adds the independent-table fields, and exposes the system-only guard projection. The single-row CRUD face uses AgentTemplateView instead.
+type AgentTemplateListRow struct {
+	Category             *string                             `json:"category,omitempty"`
+	DefaultGrants        *[]WorkspaceAgentPermission         `json:"default_grants,omitempty"`
+	Description          string                              `json:"description"`
+	Enabled              *bool                               `json:"enabled,omitempty"`
+	Hooks                *map[string]any                     `json:"hooks,omitempty"`
+	Id                   openapi_types.UUID                  `json:"id"`
+	Model                *string                             `json:"model,omitempty"`
+	Name                 string                              `json:"name"`
+	PresetId             openapi_types.UUID                  `json:"presetId"`
+	Provider             *string                             `json:"provider,omitempty"`
+	Scope                AgentTemplateListRowScope           `json:"scope"`
+	Status               AgentTemplateListRowStatus          `json:"status"`
+	SystemPrompt         string                              `json:"systemPrompt"`
+	TemplateKind         *string                             `json:"template_kind,omitempty"`
+	TriggerSubscriptions *[]AgentTemplateTriggerSubscription `json:"trigger_subscriptions,omitempty"`
+	Version              int                                 `json:"version"`
+}
+
+// AgentTemplateListRowScope defines model for AgentTemplateListRow.Scope.
+type AgentTemplateListRowScope string
+
+// AgentTemplateListRowStatus defines model for AgentTemplateListRow.Status.
+type AgentTemplateListRowStatus string
 
 // AgentTemplateListView defines model for AgentTemplateListView.
 type AgentTemplateListView struct {
 	Layer AgentTemplateListViewLayer `json:"layer"`
 
-	// Templates Raw agent-config.templates[] entries of exactly one layer, returned as stored. Presets and secret-like fields are never part of this response.
-	Templates []struct {
-		Description  string                                 `json:"description"`
-		Id           openapi_types.UUID                     `json:"id"`
-		Model        *string                                `json:"model,omitempty"`
-		Name         string                                 `json:"name"`
-		PresetId     openapi_types.UUID                     `json:"presetId"`
-		Provider     *string                                `json:"provider,omitempty"`
-		SystemPrompt string                                 `json:"systemPrompt"`
-		ToolMode     AgentTemplateListViewTemplatesToolMode `json:"toolMode"`
-	} `json:"templates"`
+	// Templates Agent template rows of exactly one layer, ordered by creation time.
+	Templates []AgentTemplateListRow `json:"templates"`
 
 	// WorkspaceId Present only for the workspace layer; null for instance/user/workspace-default layers.
 	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
@@ -10483,8 +13308,182 @@ type AgentTemplateListView struct {
 // AgentTemplateListViewLayer defines model for AgentTemplateListView.Layer.
 type AgentTemplateListViewLayer string
 
-// AgentTemplateListViewTemplatesToolMode defines model for AgentTemplateListView.Templates.ToolMode.
-type AgentTemplateListViewTemplatesToolMode string
+// AgentTemplateReferencesView defines model for AgentTemplateReferencesView.
+type AgentTemplateReferencesView struct {
+	Count        int                  `json:"count"`
+	PrincipalIds []openapi_types.UUID `json:"principalIds"`
+	TemplateId   openapi_types.UUID   `json:"templateId"`
+}
+
+// AgentTemplateSyncDiff The read-only sync preview. confirmToken binds a later apply to exactly this template version and Agent snapshot; permissions is always present in fields with applies=false, so the Agent's frozen permission snapshot is visibly protected.
+type AgentTemplateSyncDiff struct {
+	BlockedFields []AgentTemplateSyncFieldName `json:"blockedFields"`
+
+	// CanApply false when blockedFields is non-empty.
+	CanApply           bool                     `json:"canApply"`
+	ConfirmToken       string                   `json:"confirmToken"`
+	Fields             []AgentTemplateSyncField `json:"fields"`
+	PrincipalId        openapi_types.UUID       `json:"principalId"`
+	TemplateId         openapi_types.UUID       `json:"templateId"`
+	TemplateVersion    int                      `json:"templateVersion"`
+	TouchesModel       bool                     `json:"touchesModel"`
+	TouchesPermissions bool                     `json:"touchesPermissions"`
+	TouchesSkills      bool                     `json:"touchesSkills"`
+	TouchesTools       bool                     `json:"touchesTools"`
+}
+
+// AgentTemplateSyncField One field-level before/after row in a template-to-Agent sync preview.
+type AgentTemplateSyncField struct {
+	// After One JSON value in a sync diff: string, number, boolean, object, array or null.
+	After   *AgentTemplateSyncValue `json:"after"`
+	Applies bool                    `json:"applies"`
+
+	// Before One JSON value in a sync diff: string, number, boolean, object, array or null.
+	Before  *AgentTemplateSyncValue    `json:"before"`
+	Changed bool                       `json:"changed"`
+	Field   AgentTemplateSyncFieldName `json:"field"`
+	Note    string                     `json:"note"`
+}
+
+// AgentTemplateSyncFieldName defines model for AgentTemplateSyncFieldName.
+type AgentTemplateSyncFieldName string
+
+// AgentTemplateSyncRequest defines model for AgentTemplateSyncRequest.
+type AgentTemplateSyncRequest struct {
+	ConfirmToken string             `json:"confirmToken"`
+	PrincipalId  openapi_types.UUID `json:"principalId"`
+}
+
+// AgentTemplateSyncResult defines model for AgentTemplateSyncResult.
+type AgentTemplateSyncResult struct {
+	AppliedAt       time.Time                    `json:"appliedAt"`
+	AppliedFields   []AgentTemplateSyncFieldName `json:"appliedFields"`
+	PreservedFields []AgentTemplateSyncFieldName `json:"preservedFields"`
+	PrincipalId     openapi_types.UUID           `json:"principalId"`
+	TemplateId      openapi_types.UUID           `json:"templateId"`
+	TemplateVersion int                          `json:"templateVersion"`
+}
+
+// AgentTemplateSyncValue One JSON value in a sync diff: string, number, boolean, object, array or null.
+type AgentTemplateSyncValue struct {
+	union json.RawMessage
+}
+
+// AgentTemplateSyncValue0 defines model for AgentTemplateSyncValue.0.
+type AgentTemplateSyncValue0 = string
+
+// AgentTemplateSyncValue1 defines model for AgentTemplateSyncValue.1.
+type AgentTemplateSyncValue1 = float32
+
+// AgentTemplateSyncValue2 defines model for AgentTemplateSyncValue.2.
+type AgentTemplateSyncValue2 = bool
+
+// AgentTemplateSyncValue3 defines model for AgentTemplateSyncValue.3.
+type AgentTemplateSyncValue3 map[string]any
+
+// AgentTemplateSyncValue4 defines model for AgentTemplateSyncValue.4.
+type AgentTemplateSyncValue4 = []any
+
+// AgentTemplateTriggerSubscription The read projection of a guard template trigger subscription.
+type AgentTemplateTriggerSubscription struct {
+	ActionKind  AgentTemplateTriggerSubscriptionActionKind  `json:"actionKind"`
+	AdvisorKind string                                      `json:"advisorKind"`
+	EventType   AgentTemplateTriggerSubscriptionEventType   `json:"eventType"`
+	HandlerKind AgentTemplateTriggerSubscriptionHandlerKind `json:"handlerKind"`
+}
+
+// AgentTemplateTriggerSubscriptionActionKind defines model for AgentTemplateTriggerSubscription.ActionKind.
+type AgentTemplateTriggerSubscriptionActionKind string
+
+// AgentTemplateTriggerSubscriptionEventType defines model for AgentTemplateTriggerSubscription.EventType.
+type AgentTemplateTriggerSubscriptionEventType string
+
+// AgentTemplateTriggerSubscriptionHandlerKind defines model for AgentTemplateTriggerSubscription.HandlerKind.
+type AgentTemplateTriggerSubscriptionHandlerKind string
+
+// AgentTemplateUpdateRequest Field-wise change set that publishes a new active version and archives the previous row. Absent and null fields stay as stored; an all-unchanged body returns the current row without a version bump. Scope, preset, name, category and templateKind are immutable on this route; archived rows are read-only.
+type AgentTemplateUpdateRequest struct {
+	AllowedSkills    any                         `json:"allowedSkills"`
+	AllowedTools     any                         `json:"allowedTools"`
+	ContextPolicy    *map[string]any             `json:"contextPolicy"`
+	DefaultGrants    *[]WorkspaceAgentPermission `json:"defaultGrants"`
+	DelegationPolicy *map[string]any             `json:"delegationPolicy"`
+	Description      *string                     `json:"description"`
+	Hooks            *map[string]any             `json:"hooks"`
+	ModelIntent      *map[string]any             `json:"modelIntent"`
+	Persona          *string                     `json:"persona"`
+	SystemPrompt     *string                     `json:"systemPrompt"`
+}
+
+// AgentTemplateView The full wire view of one agent_templates row. It carries configuration only; memory, calendar, notebook, token, run, session, audit and credential rows have no field here.
+type AgentTemplateView struct {
+	AllowedSkills     any                            `json:"allowedSkills"`
+	AllowedTools      any                            `json:"allowedTools"`
+	Category          *string                        `json:"category"`
+	ContextPolicy     *map[string]any                `json:"contextPolicy"`
+	CreatedAt         time.Time                      `json:"createdAt"`
+	CreatedBy         *openapi_types.UUID            `json:"createdBy"`
+	CreatedFrom       string                         `json:"createdFrom"`
+	DefaultGrants     []WorkspaceAgentPermission     `json:"defaultGrants"`
+	DelegationPolicy  *map[string]any                `json:"delegationPolicy"`
+	Description       string                         `json:"description"`
+	Hooks             *map[string]any                `json:"hooks"`
+	Id                openapi_types.UUID             `json:"id"`
+	ModelIntent       *AgentTemplateView_ModelIntent `json:"modelIntent"`
+	Name              string                         `json:"name"`
+	Persona           *string                        `json:"persona"`
+	PresetId          openapi_types.UUID             `json:"presetId"`
+	Scope             AgentTemplateViewScope         `json:"scope"`
+	ScopeId           *openapi_types.UUID            `json:"scopeId"`
+	SourcePrincipalId *openapi_types.UUID            `json:"sourcePrincipalId"`
+	Status            AgentTemplateViewStatus        `json:"status"`
+	SystemPrompt      string                         `json:"systemPrompt"`
+	TemplateKind      *string                        `json:"templateKind"`
+	UpdatedAt         time.Time                      `json:"updatedAt"`
+	Version           int                            `json:"version"`
+}
+
+// AgentTemplateView_ModelIntent defines model for AgentTemplateView.ModelIntent.
+type AgentTemplateView_ModelIntent struct {
+	Model                *string        `json:"model,omitempty"`
+	Provider             *string        `json:"provider,omitempty"`
+	AdditionalProperties map[string]any `json:"-"`
+}
+
+// AgentTemplateViewScope defines model for AgentTemplateView.Scope.
+type AgentTemplateViewScope string
+
+// AgentTemplateViewStatus defines model for AgentTemplateView.Status.
+type AgentTemplateViewStatus string
+
+// AgentUserDataConsentListResponse defines model for AgentUserDataConsentListResponse.
+type AgentUserDataConsentListResponse struct {
+	Items []AgentUserDataConsentView `json:"items"`
+}
+
+// AgentUserDataConsentRequest defines model for AgentUserDataConsentRequest.
+type AgentUserDataConsentRequest struct {
+	ExpiresAt    time.Time                               `json:"expiresAt"`
+	ResourceId   string                                  `json:"resourceId"`
+	ResourceType AgentUserDataConsentRequestResourceType `json:"resourceType"`
+}
+
+// AgentUserDataConsentRequestResourceType defines model for AgentUserDataConsentRequest.ResourceType.
+type AgentUserDataConsentRequestResourceType string
+
+// AgentUserDataConsentView defines model for AgentUserDataConsentView.
+type AgentUserDataConsentView struct {
+	AgentPrincipalId openapi_types.UUID                   `json:"agentPrincipalId"`
+	ConsentId        openapi_types.UUID                   `json:"consentId"`
+	ExpiresAt        time.Time                            `json:"expiresAt"`
+	GrantedAt        time.Time                            `json:"grantedAt"`
+	ResourceId       string                               `json:"resourceId"`
+	ResourceType     AgentUserDataConsentViewResourceType `json:"resourceType"`
+	RevokedAt        *time.Time                           `json:"revokedAt"`
+}
+
+// AgentUserDataConsentViewResourceType defines model for AgentUserDataConsentView.ResourceType.
+type AgentUserDataConsentViewResourceType string
 
 // AnnouncementPublishRequest defines model for AnnouncementPublishRequest.
 type AnnouncementPublishRequest struct {
@@ -10564,7 +13563,7 @@ type ApiInputType struct {
 	Path         string                `json:"path"`
 	RequestShape string                `json:"requestShape"`
 
-	// RequiredBaseSuffix Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the operation sender tests (PLAN-0439/0485).
+	// RequiredBaseSuffix Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the operation sender tests (/0485).
 	RequiredBaseSuffix string `json:"requiredBaseSuffix"`
 	ResponseShape      string `json:"responseShape"`
 	StreamShape        string `json:"streamShape"`
@@ -10587,13 +13586,16 @@ type ApiRequestTemplate struct {
 	ApiTypeId      string `json:"apiTypeId"`
 	ApiTypeVersion int    `json:"apiTypeVersion"`
 
-	// BodySource Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.
-	BodySource  string                   `json:"bodySource"`
-	Description *string                  `json:"description,omitempty"`
-	Id          openapi_types.UUID       `json:"id"`
-	Name        string                   `json:"name"`
-	Status      ApiRequestTemplateStatus `json:"status"`
-	Version     int                      `json:"version"`
+	// BodySource Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.
+	BodySource string `json:"bodySource"`
+
+	// Components Optional context-component manifest carried by the same immutable request-template revision.
+	Components  *[]ContextTemplateComponent `json:"components,omitempty"`
+	Description *string                     `json:"description,omitempty"`
+	Id          openapi_types.UUID          `json:"id"`
+	Name        string                      `json:"name"`
+	Status      ApiRequestTemplateStatus    `json:"status"`
+	Version     int                         `json:"version"`
 }
 
 // ApiRequestTemplateStatus defines model for ApiRequestTemplate.Status.
@@ -10611,6 +13613,15 @@ type ApiRequestTemplateBindingRequest struct {
 
 // ApiRequestTemplateBindingRequestLayer defines model for ApiRequestTemplateBindingRequest.Layer.
 type ApiRequestTemplateBindingRequestLayer string
+
+// ApiRequestTemplateBindingWriteRequest defines model for ApiRequestTemplateBindingWriteRequest.
+type ApiRequestTemplateBindingWriteRequest struct {
+	// Model null or omitted writes the connection default; a non-blank model writes providerModelBindings[connectionId][model].
+	Model *string `json:"model"`
+
+	// TemplateRef Required; null clears the selected binding.
+	TemplateRef *ApiRequestTemplateRef `json:"templateRef"`
+}
 
 // ApiRequestTemplateRef defines model for ApiRequestTemplateRef.
 type ApiRequestTemplateRef struct {
@@ -10631,6 +13642,24 @@ type ApiRequestTemplateValidation struct {
 	} `json:"diagnostics"`
 	Valid bool `json:"valid"`
 }
+
+// ApiRequestTemplateWriteRequest defines model for ApiRequestTemplateWriteRequest.
+type ApiRequestTemplateWriteRequest struct {
+	ApiTypeId      string `json:"apiTypeId"`
+	ApiTypeVersion int    `json:"apiTypeVersion"`
+
+	// BodySource Raw provider body. status=draft preserves invalid source; status=published must pass the API-Type validator declared in spec/fixtures/xh-variables.json.
+	BodySource string `json:"bodySource"`
+
+	// Components Optional context-component manifest carried by the same immutable request-template revision. There is no separate context-template default axis.
+	Components  *[]ContextTemplateComponent          `json:"components,omitempty"`
+	Description *string                              `json:"description"`
+	Name        string                               `json:"name"`
+	Status      ApiRequestTemplateWriteRequestStatus `json:"status"`
+}
+
+// ApiRequestTemplateWriteRequestStatus defines model for ApiRequestTemplateWriteRequest.Status.
+type ApiRequestTemplateWriteRequestStatus string
 
 // ApiTypeChangeImpact defines model for ApiTypeChangeImpact.
 type ApiTypeChangeImpact struct {
@@ -10703,7 +13732,7 @@ type AuditAttempt struct {
 // AuditAttemptStatus defines model for AuditAttempt.Status.
 type AuditAttemptStatus string
 
-// AuditEntry PLAN-0466 T1.1/T2.2 user-tier audit entry — one row of the `v_audit_entries` view. The user projection never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never carries prompt content or credentials.
+// AuditEntry / user-tier audit entry — one row of the `v_audit_entries` view. The user projection never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never carries prompt content or credentials.
 type AuditEntry struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 
@@ -10725,17 +13754,20 @@ type AuditEntry struct {
 	RunId  *openapi_types.UUID `json:"runId"`
 
 	// Scope workspace_job scope (run/session/workspace)
-	Scope     *string             `json:"scope"`
-	SessionId *openapi_types.UUID `json:"sessionId"`
+	Scope *string `json:"scope"`
 
-	// Source Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin
+	// SearchQueryHash Tool_bridge search digest only; the raw query never leaves CP.
+	SearchQueryHash *string             `json:"searchQueryHash"`
+	SessionId       *openapi_types.UUID `json:"sessionId"`
+
+	// Source Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin / tool_bridge constant
 	Source    *string    `json:"source"`
 	StartedAt *time.Time `json:"startedAt"`
 
 	// Status Native domain status/state vocabulary (unknown values are displayed as recorded)
 	Status string `json:"status"`
 
-	// Summary Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null
+	// Summary Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null, tool_bridge → tool_search / tool_call / tool_call_rejected
 	Summary *string `json:"summary"`
 
 	// TerminalOutcome chat_run terminal outcome; null for other types
@@ -10753,7 +13785,7 @@ type AuditEntryDetailResponse struct {
 	// Attempts Only mcp_invocation entries carry attempts; empty for the other types.
 	Attempts []AuditAttempt `json:"attempts"`
 
-	// Entry PLAN-0466 T1.1/T2.2 user-tier audit entry — one row of the `v_audit_entries` view. The user projection never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never carries prompt content or credentials.
+	// Entry / user-tier audit entry — one row of the `v_audit_entries` view. The user projection never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never carries prompt content or credentials.
 	Entry    AuditEntry           `json:"entry"`
 	Timeline []AuditTimelineEvent `json:"timeline"`
 }
@@ -10764,6 +13796,62 @@ type AuditEntryListResponse struct {
 	Page          int          `json:"page"`
 	Size          int          `json:"size"`
 	TotalElements int64        `json:"totalElements"`
+
+	// TotalPages 0 when the filtered set is empty
+	TotalPages int `json:"totalPages"`
+}
+
+// AuditInstanceEntry  instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType: audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and bounded on the server; config before/after values are never present.
+type AuditInstanceEntry struct {
+	// Action Original audit_logs.action; config rows use config_updated.
+	Action string `json:"action"`
+
+	// ActorUserId Original user_id; nullable by design (audit_logs.user_id is nullable).
+	ActorUserId *openapi_types.UUID `json:"actorUserId"`
+
+	// ConfigKey config_audit only.
+	ConfigKey *string    `json:"configKey"`
+	CreatedAt *time.Time `json:"createdAt"`
+
+	// Detail audit_logs only; sanitized and bounded, never a config old/new value.
+	Detail *string `json:"detail"`
+
+	// Domain config_audit only.
+	Domain    *string                     `json:"domain"`
+	EntryType AuditInstanceEntryEntryType `json:"entryType"`
+
+	// Environment config_audit only.
+	Environment *string            `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Layer config_audit only; instance rows are layer=instance.
+	Layer *string `json:"layer"`
+
+	// RequestId Persisted request correlation ID when the write path had a validated request context; otherwise null.
+	RequestId *string `json:"requestId"`
+
+	// ResourceId Original resource_id; config rows carry the config row id.
+	ResourceId *string `json:"resourceId"`
+
+	// ResourceType Original resource_type; config rows use config.
+	ResourceType string `json:"resourceType"`
+
+	// Source Persisted source relation; never inferred from entryType.
+	Source AuditInstanceEntrySource `json:"source"`
+}
+
+// AuditInstanceEntryEntryType defines model for AuditInstanceEntry.EntryType.
+type AuditInstanceEntryEntryType string
+
+// AuditInstanceEntrySource Persisted source relation; never inferred from entryType.
+type AuditInstanceEntrySource string
+
+// AuditInstanceListResponse One page of the instance audit ledger; newest first (created_at DESC, id DESC).
+type AuditInstanceListResponse struct {
+	Entries       []AuditInstanceEntry `json:"entries"`
+	Page          int                  `json:"page"`
+	Size          int                  `json:"size"`
+	TotalElements int64                `json:"totalElements"`
 
 	// TotalPages 0 when the filtered set is empty
 	TotalPages int `json:"totalPages"`
@@ -10790,7 +13878,7 @@ type AuditPrincipalRow struct {
 	ToolOutcomes map[string]int64 `json:"toolOutcomes"`
 }
 
-// AuditPrincipalSummaryResponse task-1238 aggregate envelope. The list form echoes principalId=null; the single form echoes the requested UUID. from/to echo the effective window and are null when that bound was omitted.
+// AuditPrincipalSummaryResponse Aggregate envelope. The list form echoes principalId=null; the single form echoes the requested UUID. from/to echo the effective window and are null when that bound was omitted.
 type AuditPrincipalSummaryResponse struct {
 	From        *time.Time          `json:"from"`
 	PrincipalId *openapi_types.UUID `json:"principalId"`
@@ -10832,20 +13920,20 @@ type AuthResponse struct {
 	RefreshToken *string         `json:"refreshToken,omitempty"`
 	User         *map[string]any `json:"user,omitempty"`
 
-	// WorkspaceId The account first active workspace, or null when it has none yet (PLAN-0614 blank start: register/login/refresh never create a workspace; the user creates the first one explicitly).
+	// WorkspaceId The account first active workspace, or null when it has none yet ( blank start: register/login/refresh never create a workspace; the user creates the first one explicitly).
 	WorkspaceId *string `json:"workspaceId"`
 }
 
 // AuthUser defines model for AuthUser.
 type AuthUser struct {
-	// Capabilities PLAN-0610 W3-2b: binding-backed capability projection that replaces the retired role string (decision #22).
+	// Capabilities Binding-backed capability projection that replaces the retired role string .
 	Capabilities *UserCapabilities  `json:"capabilities,omitempty"`
 	Email        string             `json:"email"`
 	Id           openapi_types.UUID `json:"id"`
 	Name         *string            `json:"name"`
 	Username     *string            `json:"username,omitempty"`
 
-	// WorkspaceId First active workspace of the account, or null while it has none (PLAN-0614 decision #2).
+	// WorkspaceId First active workspace of the account, or null while it has none .
 	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
 }
 
@@ -10868,7 +13956,7 @@ type AuthorizationExplainMatchedGrant struct {
 	Level       int    `json:"level"`
 	LevelLabel  string `json:"levelLabel"`
 
-	// OriginPresetId task-933 / R39 (D-1926): for an assigned row, the preset it was imported from. Display and compare/realign provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the decision. Every other source keeps it null.
+	// OriginPresetId  / R39 : for an assigned row, the preset it was imported from. Display and compare/realign provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the decision. Every other source keeps it null.
 	OriginPresetId *openapi_types.UUID `json:"originPresetId"`
 	Resource       string              `json:"resource"`
 }
@@ -10958,7 +14046,7 @@ type AutomationStartWorkspaceJobSpec struct {
 // AutomationStartWorkspaceJobSpecScope defines model for AutomationStartWorkspaceJobSpec.Scope.
 type AutomationStartWorkspaceJobSpecScope string
 
-// AutomationSubscription defines model for AutomationSubscription.
+// AutomationSubscription The automation subscription list projection; guard advice/decision subscriptions are template projections, not rows returned here.
 type AutomationSubscription struct {
 	ActionKind             AutomationSubscriptionActionKind             `json:"actionKind"`
 	ActionSpec             AutomationActionSpec                         `json:"actionSpec"`
@@ -10993,8 +14081,9 @@ type AutomationSubscriptionHandlerKind string
 // AutomationSubscriptionOwnerPrincipalKind defines model for AutomationSubscription.OwnerPrincipalKind.
 type AutomationSubscriptionOwnerPrincipalKind string
 
-// AutomationSubscriptionCreateRequest defines model for AutomationSubscriptionCreateRequest.
+// AutomationSubscriptionCreateRequest Public automation creation is deliberately narrower than the trigger vocabulary: `ADVISE` and `DECIDE_ON_BEHALF` are projected from guard hooks/templates and are rejected here, and the five guard input events are not automation events. The closed sets below are the actual create face.
 type AutomationSubscriptionCreateRequest struct {
+	// ActionKind Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
 	ActionKind AutomationSubscriptionCreateRequestActionKind `json:"actionKind"`
 	ActionSpec AutomationActionSpec                          `json:"actionSpec"`
 	EventType  AutomationSubscriptionCreateRequestEventType  `json:"eventType"`
@@ -11007,7 +14096,7 @@ type AutomationSubscriptionCreateRequest struct {
 	OwnerPrincipalKind *AutomationSubscriptionCreateRequestOwnerPrincipalKind `json:"ownerPrincipalKind,omitempty"`
 }
 
-// AutomationSubscriptionCreateRequestActionKind defines model for AutomationSubscriptionCreateRequest.ActionKind.
+// AutomationSubscriptionCreateRequestActionKind Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
 type AutomationSubscriptionCreateRequestActionKind string
 
 // AutomationSubscriptionCreateRequestEventType defines model for AutomationSubscriptionCreateRequest.EventType.
@@ -11036,8 +14125,9 @@ type AutomationSubscriptionList struct {
 	Subscriptions []AutomationSubscription `json:"subscriptions"`
 }
 
-// AutomationSubscriptionUpdateRequest defines model for AutomationSubscriptionUpdateRequest.
+// AutomationSubscriptionUpdateRequest The update face keeps the automation-only action set; advice/decision subscriptions are projected from guard templates and are not editable as automation.
 type AutomationSubscriptionUpdateRequest struct {
+	// ActionKind Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
 	ActionKind         *AutomationSubscriptionUpdateRequestActionKind         `json:"actionKind"`
 	ActionSpec         *AutomationActionSpec                                  `json:"actionSpec"`
 	Enabled            *bool                                                  `json:"enabled"`
@@ -11048,7 +14138,7 @@ type AutomationSubscriptionUpdateRequest struct {
 	OwnerPrincipalKind *AutomationSubscriptionUpdateRequestOwnerPrincipalKind `json:"ownerPrincipalKind"`
 }
 
-// AutomationSubscriptionUpdateRequestActionKind defines model for AutomationSubscriptionUpdateRequest.ActionKind.
+// AutomationSubscriptionUpdateRequestActionKind Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
 type AutomationSubscriptionUpdateRequestActionKind string
 
 // AutomationSubscriptionUpdateRequestEventType defines model for AutomationSubscriptionUpdateRequest.EventType.
@@ -11106,24 +14196,24 @@ type BindingSetView struct {
 // BindingSetViewScopeType defines model for BindingSetView.ScopeType.
 type BindingSetViewScopeType string
 
-// BindingView PLAN-0610 W3-2a: one preset binding row with the preset name resolved. task-1557 adds the guard answer per row: `removable` is whether dropping THIS row alone would still leave the scope with a usable owner, and `removableReasonCode` names the problem code the write side would answer with (`LAST_SUPER_ADMIN` at instance scope, `LAST_OWNER` at workspace scope) when it is not removable, else null. Both come from the same evaluation `PUT /api/v1/bindings` runs before it accepts the set (`ScopeOwnerGuard`), so a client disables the control instead of letting the user click and then fail. Client rule: read these two fields — never re-derive the rule from a role or preset name. When the scope's system preset is absent from the schema (the Flyway-disabled H2 test lane) the read side carries no guard facts and every row reports `removable: true`; the write side still fails closed on that missing row.
+// BindingView One preset binding row with the preset name resolved. adds the guard answer per row: `removable` is whether dropping THIS row alone would still leave the scope with a usable owner, and `removableReasonCode` names the problem code the write side would answer with (`LAST_SUPER_ADMIN` at instance scope, `LAST_OWNER` at workspace scope) when it is not removable, else null. Both come from the same evaluation `PUT /api/v1/bindings` runs before it accepts the set (`ScopeOwnerGuard`), so a client disables the control instead of letting the user click and then fail. Client rule: read these two fields — never re-derive the rule from a role or preset name. When the scope's system preset is absent from the schema (the Flyway-disabled H2 test lane) the read side carries no guard facts and every row reports `removable: true`; the write side still fails closed on that missing row.
 type BindingView struct {
 	GrantedAt *time.Time          `json:"grantedAt,omitempty"`
 	GrantedBy *openapi_types.UUID `json:"grantedBy"`
 	Id        *openapi_types.UUID `json:"id,omitempty"`
 	PresetId  *openapi_types.UUID `json:"presetId,omitempty"`
 
-	// Removable task-1557: false only for the row whose removal would leave the scope without a usable owner. Computed server-side from the binding table (instance scope: usable SUPER_ADMIN holders; workspace scope: usable WS_OWNER holders in that workspace); nothing is cached and no role-name test is pushed to the client.
+	// Removable False only for the row whose removal would leave the scope without a usable owner. Computed server-side from the binding table (instance scope: usable SUPER_ADMIN holders; workspace scope: usable WS_OWNER holders in that workspace); nothing is cached and no role-name test is pushed to the client.
 	Removable *bool `json:"removable,omitempty"`
 
-	// RemovableReasonCode task-1557: the problem code the write side would answer with if this row were dropped, i.e. the 409 the client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description.
+	// RemovableReasonCode The problem code the write side would answer with if this row were dropped, i.e. the 409 the client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description.
 	RemovableReasonCode *BindingViewRemovableReasonCode `json:"removableReasonCode"`
 	RoleName            *string                         `json:"roleName,omitempty"`
 	SubjectId           *openapi_types.UUID             `json:"subjectId,omitempty"`
 	SubjectType         *BindingViewSubjectType         `json:"subjectType,omitempty"`
 }
 
-// BindingViewRemovableReasonCode task-1557: the problem code the write side would answer with if this row were dropped, i.e. the 409 the client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description.
+// BindingViewRemovableReasonCode The problem code the write side would answer with if this row were dropped, i.e. the 409 the client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description.
 type BindingViewRemovableReasonCode string
 
 // BindingViewSubjectType defines model for BindingView.SubjectType.
@@ -11131,6 +14221,9 @@ type BindingViewSubjectType string
 
 // CalendarAgentQuestionPolicy defines model for CalendarAgentQuestionPolicy.
 type CalendarAgentQuestionPolicy string
+
+// CalendarAudience defines model for CalendarAudience.
+type CalendarAudience string
 
 // CalendarAvailability defines model for CalendarAvailability.
 type CalendarAvailability string
@@ -11156,22 +14249,31 @@ type CalendarBusyViewBlocksMasked bool
 type CalendarCreateRequest struct {
 	AgentQuestionPolicy CalendarAgentQuestionPolicy `json:"agentQuestionPolicy"`
 	Availability        CalendarAvailability        `json:"availability"`
-	Conclusion          *string                     `json:"conclusion,omitempty"`
-	Description         *string                     `json:"description,omitempty"`
-	Disturbance         CalendarDisturbance         `json:"disturbance"`
-	EndsAt              time.Time                   `json:"endsAt"`
-	LinkedRunId         *openapi_types.UUID         `json:"linkedRunId,omitempty"`
-	OccurrenceKey       *string                     `json:"occurrenceKey,omitempty"`
-	Participants        *[]CalendarParticipant      `json:"participants,omitempty"`
-	PreparationEnabled  *bool                       `json:"preparationEnabled,omitempty"`
-	Refs                *[]CalendarRef              `json:"refs,omitempty"`
-	ScheduledTaskId     *openapi_types.UUID         `json:"scheduledTaskId,omitempty"`
-	StartsAt            time.Time                   `json:"startsAt"`
-	Timezone            *string                     `json:"timezone,omitempty"`
-	Title               string                      `json:"title"`
-	View                CalendarViewKind            `json:"view"`
-	Visibility          CalendarVisibility          `json:"visibility"`
-	WorkspaceId         *openapi_types.UUID         `json:"workspaceId,omitempty"`
+
+	// CalendarId Write the occurrence to this identity-bearing calendar. Omitted means the
+	// caller's default calendar. A human may only write to the caller's human calendar; an
+	// Agent may only write to its own Agent calendar.
+	CalendarId         *openapi_types.UUID    `json:"calendarId"`
+	Conclusion         *string                `json:"conclusion"`
+	Description        *string                `json:"description"`
+	Disturbance        CalendarDisturbance    `json:"disturbance"`
+	EndsAt             time.Time              `json:"endsAt"`
+	LinkedRunId        *openapi_types.UUID    `json:"linkedRunId"`
+	OccurrenceKey      *string                `json:"occurrenceKey"`
+	Participants       *[]CalendarParticipant `json:"participants,omitempty"`
+	PreparationEnabled *bool                  `json:"preparationEnabled,omitempty"`
+	Refs               *[]CalendarRef         `json:"refs,omitempty"`
+	ScheduledTaskId    *openapi_types.UUID    `json:"scheduledTaskId"`
+	StartsAt           time.Time              `json:"startsAt"`
+	Timezone           *string                `json:"timezone,omitempty"`
+	Title              string                 `json:"title"`
+	View               CalendarViewKind       `json:"view"`
+	Visibility         CalendarVisibility     `json:"visibility"`
+
+	// VisibilityOverride Event-level visibility. Null fields inherit the calendar default; the resolved
+	// value may only narrow that default, never widen it.
+	VisibilityOverride *CalendarVisibilityOverride `json:"visibilityOverride"`
+	WorkspaceId        *openapi_types.UUID         `json:"workspaceId"`
 }
 
 // CalendarDisturbance defines model for CalendarDisturbance.
@@ -11179,43 +14281,79 @@ type CalendarDisturbance string
 
 // CalendarEventView defines model for CalendarEventView.
 type CalendarEventView struct {
-	ActualSource              *CalendarEventViewActualSource `json:"actualSource,omitempty"`
-	AgentQuestionPolicy       CalendarAgentQuestionPolicy    `json:"agentQuestionPolicy"`
-	Availability              CalendarAvailability           `json:"availability"`
-	Conclusion                *string                        `json:"conclusion,omitempty"`
-	ConfirmedAt               *time.Time                     `json:"confirmedAt,omitempty"`
-	ConfirmedByUserId         *openapi_types.UUID            `json:"confirmedByUserId,omitempty"`
-	CreatedAt                 *time.Time                     `json:"createdAt,omitempty"`
-	CreatedByAgentPrincipalId *openapi_types.UUID            `json:"createdByAgentPrincipalId,omitempty"`
-	CreatedByUserId           *openapi_types.UUID            `json:"createdByUserId,omitempty"`
-	CreatorType               *CalendarEventViewCreatorType  `json:"creatorType,omitempty"`
-	Description               *string                        `json:"description,omitempty"`
-	Disturbance               CalendarDisturbance            `json:"disturbance"`
-	EndsAt                    time.Time                      `json:"endsAt"`
-	Id                        openapi_types.UUID             `json:"id"`
-	LinkedRunId               *openapi_types.UUID            `json:"linkedRunId,omitempty"`
-	OccurrenceKey             string                         `json:"occurrenceKey"`
-	OwnerUserId               openapi_types.UUID             `json:"ownerUserId"`
-	Participants              []CalendarParticipant          `json:"participants"`
-	PreparationEnabled        bool                           `json:"preparationEnabled"`
-	Refs                      []CalendarRef                  `json:"refs"`
-	Revision                  int64                          `json:"revision"`
-	ScheduledTaskId           *openapi_types.UUID            `json:"scheduledTaskId,omitempty"`
-	StartsAt                  time.Time                      `json:"startsAt"`
-	Status                    CalendarEventViewStatus        `json:"status"`
-	Timezone                  string                         `json:"timezone"`
-	Title                     string                         `json:"title"`
-	UpdatedAt                 *time.Time                     `json:"updatedAt,omitempty"`
-	View                      CalendarViewKind               `json:"view"`
-	Visibility                CalendarVisibility             `json:"visibility"`
-	WorkspaceId               *openapi_types.UUID            `json:"workspaceId,omitempty"`
+	// ActualSource Provenance of an actual occurrence, never its admission rule. All four values are
+	// readable in the actual view. A `linkedRunId` always yields `linked_run`, regardless
+	// of who authored the row. `human_confirmed` means the owner authored an unlinked
+	// record and is the only source with `confirmedByUserId`/`confirmedAt`;
+	// `agent_reported` means an Agent observed an unlinked record; `linked_run` is
+	// materialized from a Run; `system_observed` is recorded by a CP-owned system path.
+	// None of the non-human sources claims human presence.
+	ActualSource        *CalendarEventViewActualSource `json:"actualSource"`
+	AgentQuestionPolicy CalendarAgentQuestionPolicy    `json:"agentQuestionPolicy"`
+	Availability        CalendarAvailability           `json:"availability"`
+
+	// CalendarId Identity-bearing calendar this occurrence belongs to.
+	CalendarId                openapi_types.UUID            `json:"calendarId"`
+	Conclusion                *string                       `json:"conclusion"`
+	ConfirmedAt               *time.Time                    `json:"confirmedAt"`
+	ConfirmedByUserId         *openapi_types.UUID           `json:"confirmedByUserId"`
+	CreatedAt                 *time.Time                    `json:"createdAt,omitempty"`
+	CreatedByAgentPrincipalId *openapi_types.UUID           `json:"createdByAgentPrincipalId"`
+	CreatedByUserId           *openapi_types.UUID           `json:"createdByUserId"`
+	CreatorType               *CalendarEventViewCreatorType `json:"creatorType,omitempty"`
+	Description               *string                       `json:"description"`
+	Disturbance               CalendarDisturbance           `json:"disturbance"`
+
+	// EffectiveVisibility The resolved three-axis visibility of one calendar or occurrence: time visibility,
+	// detail-field visibility, and management rights. `audiences` names the groups the
+	// calendar is shared with; `explicitPrincipals` names individual principals.
+	EffectiveVisibility CalendarVisibilitySettings `json:"effectiveVisibility"`
+	EndsAt              time.Time                  `json:"endsAt"`
+	Id                  openapi_types.UUID         `json:"id"`
+	LinkedRunId         *openapi_types.UUID        `json:"linkedRunId"`
+
+	// Masked True when the effective visibility exposes only the time block. In that case title,
+	// description, participants, refs, conclusion, scheduledTaskId and linkedRunId are
+	// null/empty, and `maskedReason` explains why.
+	Masked bool `json:"masked"`
+
+	// MaskedReason Null unless `masked`. `visibility_masked` is the ordinary calendar visibility
+	// projection; the other values are the subject partition/disclosure
+	// reasons and are stable tokens a client may branch on.
+	MaskedReason       *CalendarEventViewMaskedReason `json:"maskedReason"`
+	OccurrenceKey      string                         `json:"occurrenceKey"`
+	OwnerUserId        openapi_types.UUID             `json:"ownerUserId"`
+	Participants       []CalendarParticipant          `json:"participants"`
+	PreparationEnabled bool                           `json:"preparationEnabled"`
+	Refs               []CalendarRef                  `json:"refs"`
+	Revision           int64                          `json:"revision"`
+	ScheduledTaskId    *openapi_types.UUID            `json:"scheduledTaskId"`
+	StartsAt           time.Time                      `json:"startsAt"`
+	Status             CalendarEventViewStatus        `json:"status"`
+	Timezone           string                         `json:"timezone"`
+	Title              string                         `json:"title"`
+	UpdatedAt          *time.Time                     `json:"updatedAt,omitempty"`
+	View               CalendarViewKind               `json:"view"`
+	Visibility         CalendarVisibility             `json:"visibility"`
+	WorkspaceId        *openapi_types.UUID            `json:"workspaceId"`
 }
 
-// CalendarEventViewActualSource defines model for CalendarEventView.ActualSource.
+// CalendarEventViewActualSource Provenance of an actual occurrence, never its admission rule. All four values are
+// readable in the actual view. A `linkedRunId` always yields `linked_run`, regardless
+// of who authored the row. `human_confirmed` means the owner authored an unlinked
+// record and is the only source with `confirmedByUserId`/`confirmedAt`;
+// `agent_reported` means an Agent observed an unlinked record; `linked_run` is
+// materialized from a Run; `system_observed` is recorded by a CP-owned system path.
+// None of the non-human sources claims human presence.
 type CalendarEventViewActualSource string
 
 // CalendarEventViewCreatorType defines model for CalendarEventView.CreatorType.
 type CalendarEventViewCreatorType string
+
+// CalendarEventViewMaskedReason Null unless `masked`. `visibility_masked` is the ordinary calendar visibility
+// projection; the other values are the subject partition/disclosure
+// reasons and are stable tokens a client may branch on.
+type CalendarEventViewMaskedReason string
 
 // CalendarEventViewStatus defines model for CalendarEventView.Status.
 type CalendarEventViewStatus string
@@ -11223,7 +14361,7 @@ type CalendarEventViewStatus string
 // CalendarParticipant defines model for CalendarParticipant.
 type CalendarParticipant struct {
 	Id    string                  `json:"id"`
-	Label *string                 `json:"label,omitempty"`
+	Label *string                 `json:"label"`
 	Type  CalendarParticipantType `json:"type"`
 }
 
@@ -11248,20 +14386,156 @@ type CalendarRef struct {
 	Type string `json:"type"`
 }
 
+// CalendarSubjectCreateRequest Create one identity-bearing calendar. A human may only create its own
+// calendar; only the Agent owner may create an Agent calendar. The first calendar
+// for a principal becomes its default.
+type CalendarSubjectCreateRequest struct {
+	Name               string                                         `json:"name"`
+	OwnerPrincipalId   openapi_types.UUID                             `json:"ownerPrincipalId"`
+	OwnerPrincipalKind CalendarSubjectCreateRequestOwnerPrincipalKind `json:"ownerPrincipalKind"`
+
+	// Timezone IANA zone; blank or null means UTC.
+	Timezone *string `json:"timezone"`
+
+	// Visibility A calendar-visibility write body. Omitted or null fields are normalized
+	// server-side; `details` and `management` are explicit booleans rather than a single
+	// all-or-nothing flag. An explicit empty `audiences` removes all sharing.
+	Visibility CalendarVisibilityRequest `json:"visibility"`
+
+	// WorkspaceId Optional sharing/filter scope; must be readable by the caller.
+	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
+}
+
+// CalendarSubjectCreateRequestOwnerPrincipalKind defines model for CalendarSubjectCreateRequest.OwnerPrincipalKind.
+type CalendarSubjectCreateRequestOwnerPrincipalKind string
+
+// CalendarSubjectPatchRequest Only a calendar manager may update these fields. Omitted or null
+// fields keep their current value, so an empty object is a no-op accepted by the
+// server. Owner identity is immutable.
+type CalendarSubjectPatchRequest struct {
+	Name       *string                    `json:"name"`
+	Timezone   *string                    `json:"timezone"`
+	Visibility *CalendarVisibilityRequest `json:"visibility"`
+}
+
+// CalendarTimeVisibility The time axis of calendar visibility. `none` hides the block entirely; `busy_only`
+// exposes only the busy/free interval; `time_title` adds the title; `full_details` allows
+// the detail-field flags to decide field by field.
+type CalendarTimeVisibility string
+
+// CalendarView One identity-bearing calendar. The owner principal is a human or an Agent;
+// `workspaceId` is a sharing/filter scope only, never the owner. `accessGroup` is the
+// caller's relationship (`mine` / `agent` / `member`) and drives the left-side grouping.
+type CalendarView struct {
+	AccessGroup     CalendarViewAccessGroup `json:"accessGroup"`
+	CancelEvents    bool                    `json:"cancelEvents"`
+	CreatedAt       time.Time               `json:"createdAt"`
+	DefaultCalendar bool                    `json:"defaultCalendar"`
+	DetailsVisible  bool                    `json:"detailsVisible"`
+
+	// EffectiveVisibility The resolved three-axis visibility of one calendar or occurrence: time visibility,
+	// detail-field visibility, and management rights. `audiences` names the groups the
+	// calendar is shared with; `explicitPrincipals` names individual principals.
+	EffectiveVisibility CalendarVisibilitySettings     `json:"effectiveVisibility"`
+	Id                  openapi_types.UUID             `json:"id"`
+	ManageCalendar      bool                           `json:"manageCalendar"`
+	Name                string                         `json:"name"`
+	OwnerPrincipalId    openapi_types.UUID             `json:"ownerPrincipalId"`
+	OwnerPrincipalKind  CalendarViewOwnerPrincipalKind `json:"ownerPrincipalKind"`
+	Status              CalendarViewStatus             `json:"status"`
+	Timezone            string                         `json:"timezone"`
+	UpdatedAt           time.Time                      `json:"updatedAt"`
+
+	// VisibilityDefault The resolved three-axis visibility of one calendar or occurrence: time visibility,
+	// detail-field visibility, and management rights. `audiences` names the groups the
+	// calendar is shared with; `explicitPrincipals` names individual principals.
+	VisibilityDefault CalendarVisibilitySettings `json:"visibilityDefault"`
+
+	// WorkspaceId Sharing/filter scope only; the owner is always a principal.
+	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
+	WriteEvents bool                `json:"writeEvents"`
+}
+
+// CalendarViewAccessGroup defines model for CalendarView.AccessGroup.
+type CalendarViewAccessGroup string
+
+// CalendarViewOwnerPrincipalKind defines model for CalendarView.OwnerPrincipalKind.
+type CalendarViewOwnerPrincipalKind string
+
+// CalendarViewStatus defines model for CalendarView.Status.
+type CalendarViewStatus string
+
 // CalendarViewKind defines model for CalendarViewKind.
 type CalendarViewKind string
 
 // CalendarVisibility defines model for CalendarVisibility.
 type CalendarVisibility string
 
-// ChatApprovalDecisionRequest PLAN-0328 M1 approval decision. `decision` selects the grant tier (`once` | `session` |
-// `saved`) or a rejection (`reject` | `reject_always`); the legacy `approved` boolean is
-// still accepted and maps to once/reject. When both fields are supplied, `decision` takes
-// precedence. `feedback` is reject-only; `layer`/`rule` apply to rule-granting decisions.
+// CalendarVisibilityDetails Field-level detail visibility; a false field is projected as null/empty.
+type CalendarVisibilityDetails struct {
+	Conclusion   *bool `json:"conclusion,omitempty"`
+	Description  *bool `json:"description,omitempty"`
+	Participants *bool `json:"participants,omitempty"`
+	Refs         *bool `json:"refs,omitempty"`
+	Title        *bool `json:"title,omitempty"`
+}
+
+// CalendarVisibilityManagement defines model for CalendarVisibilityManagement.
+type CalendarVisibilityManagement struct {
+	Cancel      *bool `json:"cancel,omitempty"`
+	Manage      *bool `json:"manage,omitempty"`
+	ReadDetails *bool `json:"readDetails,omitempty"`
+	WriteEvents *bool `json:"writeEvents,omitempty"`
+}
+
+// CalendarVisibilityOverride Event-level override. Every field is optional; null inherits the calendar default and an
+// explicitly empty `audiences` removes all sharing. The resolved value may only narrow the
+// calendar default. Management rights have no event-level override.
+type CalendarVisibilityOverride struct {
+	Audiences *[]CalendarAudience `json:"audiences,omitempty"`
+
+	// Details Field-level detail visibility; a false field is projected as null/empty.
+	Details *CalendarVisibilityDetails `json:"details,omitempty"`
+
+	// TimeVisibility The time axis of calendar visibility. `none` hides the block entirely; `busy_only`
+	// exposes only the busy/free interval; `time_title` adds the title; `full_details` allows
+	// the detail-field flags to decide field by field.
+	TimeVisibility *CalendarTimeVisibility `json:"timeVisibility,omitempty"`
+}
+
+// CalendarVisibilityRequest A calendar-visibility write body. Omitted or null fields are normalized
+// server-side; `details` and `management` are explicit booleans rather than a single
+// all-or-nothing flag. An explicit empty `audiences` removes all sharing.
+type CalendarVisibilityRequest struct {
+	Audiences          *[]CalendarAudience           `json:"audiences"`
+	Details            *CalendarVisibilityDetails    `json:"details"`
+	ExplicitPrincipals *[]openapi_types.UUID         `json:"explicitPrincipals"`
+	Management         *CalendarVisibilityManagement `json:"management"`
+	TimeVisibility     *CalendarTimeVisibility       `json:"timeVisibility"`
+}
+
+// CalendarVisibilitySettings The resolved three-axis visibility of one calendar or occurrence: time visibility,
+// detail-field visibility, and management rights. `audiences` names the groups the
+// calendar is shared with; `explicitPrincipals` names individual principals.
+type CalendarVisibilitySettings struct {
+	Audiences []CalendarAudience `json:"audiences"`
+
+	// Details Field-level detail visibility; a false field is projected as null/empty.
+	Details            CalendarVisibilityDetails    `json:"details"`
+	ExplicitPrincipals []openapi_types.UUID         `json:"explicitPrincipals"`
+	Management         CalendarVisibilityManagement `json:"management"`
+
+	// TimeVisibility The time axis of calendar visibility. `none` hides the block entirely; `busy_only`
+	// exposes only the busy/free interval; `time_title` adds the title; `full_details` allows
+	// the detail-field flags to decide field by field.
+	TimeVisibility CalendarTimeVisibility `json:"timeVisibility"`
+}
+
+// ChatApprovalDecisionRequest Approval decision. `decision` selects the grant tier (`once` | `session` |
+// `saved`) or a rejection (`reject` | `reject_always`). `feedback` is reject-only;
+// `layer`/`rule` apply to rule-granting decisions.
 type ChatApprovalDecisionRequest struct {
-	// Approved Legacy boolean decision (maps to once/reject)
-	Approved *bool                                `json:"approved,omitempty"`
-	Decision *ChatApprovalDecisionRequestDecision `json:"decision,omitempty"`
+	Decision ChatApprovalDecisionRequestDecision `json:"decision"`
 
 	// Feedback Rejection feedback carried to the model
 	Feedback *string `json:"feedback,omitempty"`
@@ -11270,8 +14544,7 @@ type ChatApprovalDecisionRequest struct {
 	Layer *ChatApprovalDecisionRequestLayer `json:"layer,omitempty"`
 
 	// Rule Optional narrowing of the granted rule; actionClass must equal the registry value (classification authority stays with the classification workflow).
-	Rule  *ChatApprovalRuleSpec `json:"rule,omitempty"`
-	union json.RawMessage
+	Rule *ChatApprovalRuleSpec `json:"rule,omitempty"`
 }
 
 // ChatApprovalDecisionRequestDecision defines model for ChatApprovalDecisionRequest.Decision.
@@ -11280,18 +14553,12 @@ type ChatApprovalDecisionRequestDecision string
 // ChatApprovalDecisionRequestLayer Target layer for saved/reject_always; default workspace
 type ChatApprovalDecisionRequestLayer string
 
-// ChatApprovalDecisionRequest0 defines model for ChatApprovalDecisionRequest.0.
-type ChatApprovalDecisionRequest0 = any
-
-// ChatApprovalDecisionRequest1 defines model for ChatApprovalDecisionRequest.1.
-type ChatApprovalDecisionRequest1 = any
-
-// ChatApprovalDecisionResponse PLAN-0328 M1 result of a Chat approval decision. Mirrors what
+// ChatApprovalDecisionResponse Result of a Chat approval decision. Mirrors what
 // `ApprovalService.decisionResponse` actually returns: the CP-only decision metadata is
 // added here (Agent's own response carries none of it). A repeated identical decision is
 // idempotent and still answers `accepted` with `propagated: 0`, while a repeat with a
 // *different* kind fails with 409 `APPROVAL_DECISION_CONFLICT` and no body of this shape.
-// task-161: `status` is `accepted` when the decision executed inline (the Agent was
+// `status` is `accepted` when the decision executed inline (the Agent was
 // woken and the rule, if any, was materialized), and `queued` when the Session was at
 // its execution cap: the decision is durably claimed (`dispatching`) but waits in the
 // deferred-resume queue for a free slot, so `propagated` is 0 and no `rule` is
@@ -11339,6 +14606,12 @@ type ChatApprovalGrantedRuleLayer string
 type ChatApprovalRequest struct {
 	Action string `json:"action"`
 
+	// Applicant The human whose Run parked this Ask. `principalId` is the durable link; `displayName` is a read-side label and is null when the account can no longer be resolved.
+	Applicant struct {
+		DisplayName *string            `json:"displayName"`
+		PrincipalId openapi_types.UUID `json:"principalId"`
+	} `json:"applicant"`
+
 	// ArgumentsHash Hash of the canonical arguments; the arguments themselves are not included.
 	ArgumentsHash *string   `json:"argumentsHash"`
 	Details       string    `json:"details"`
@@ -11347,7 +14620,7 @@ type ChatApprovalRequest struct {
 	// ModeAtGrant Fallback top-level placement used only when no policy summary is available.
 	ModeAtGrant *PolicyMode `json:"modeAtGrant,omitempty"`
 
-	// Origin Durable creation provenance (PLAN-0371); null for rows predating V25. Display metadata only — clients must not infer an origin when absent or null.
+	// Origin Durable creation provenance ; null for rows predating V25. Display metadata only — clients must not infer an origin when absent or null.
 	Origin *ChatApprovalRequestOrigin `json:"origin"`
 
 	// Policy Safe, display-only policy metadata. Raw tool arguments are never included.
@@ -11361,7 +14634,7 @@ type ChatApprovalRequest struct {
 	WorkspaceId openapi_types.UUID        `json:"workspaceId"`
 }
 
-// ChatApprovalRequestOrigin Durable creation provenance (PLAN-0371); null for rows predating V25. Display metadata only — clients must not infer an origin when absent or null.
+// ChatApprovalRequestOrigin Durable creation provenance ; null for rows predating V25. Display metadata only — clients must not infer an origin when absent or null.
 type ChatApprovalRequestOrigin string
 
 // ChatApprovalRequestState defines model for ChatApprovalRequest.State.
@@ -11375,14 +14648,13 @@ type ChatApprovalRuleSpec struct {
 
 // ChatRequest defines model for ChatRequest.
 type ChatRequest struct {
-	// AsParticipantId PLAN-0623 D23-08: speak as an added participant — the Run and its messages answer under that identity. Adding a member never grants this; the caller must own the conversation and may only speak as themselves (HUMAN) or as an AGENT they own. Unauthorized use answers 403 PARTICIPANT_CAP_DENIED. Dimension note (corrected against the code, 2026-11-19): this field says WHO IS SPEAKING (identity); `toParticipantIds` is an audience set that ALSO owns attribution — the first AGENT target takes the submission run, so the two are not two spellings of one parameter but they are no longer disjoint either. Status: deprecated-not-removed — the composer no longer offers the control (PLAN-0689 A2 entry removal), the wire field and its authorization still apply for legacy callers during the BL-444 window, and a value that contradicts `toParticipantIds[0]` is rejected with 400. Workspace-less (independent) sessions support it too (D-1438).
-	AsParticipantId *openapi_types.UUID `json:"asParticipantId"`
-	Attachments     *[]string           `json:"attachments,omitempty"`
+	Attachments *[]string `json:"attachments,omitempty"`
 
 	// BranchId Required selected branch; included in Chat idempotency request hash.
 	BranchId openapi_types.UUID `json:"branchId"`
 
-	// Cc PLAN-0630 M5b (D30-14): optional composer cc observer list — session participantIds. Semantics = 旁听名单: each observer gets a notify signal (wake_dispatch outcome=notify, which is the only source of the derived readCursor.mentionCount; the mention_count column was dropped by V112) but never a Run of their own; an agent observer still answers when actually @-mentioned (WHEN_MENTIONED equivalent). Non-UUID entries are rejected with 400 INVALID_REQUEST; ids that are not enabled session participants are ignored (fail-closed, same as mentions). Notify-only: cc is NOT part of the idempotency request hash. Workspace-less (independent) sessions accept cc too — an observer there is notified exactly as in a workspace, with no workspace context needed (D-1438).
+	// Cc B (D30-14): notify-only observer participant ids. CC never creates a run
+	// and is not part of the idempotency request hash.
 	Cc      *[]openapi_types.UUID `json:"cc,omitempty"`
 	Content string                `json:"content"`
 
@@ -11393,18 +14665,21 @@ type ChatRequest struct {
 	Provider  *string `json:"provider,omitempty"`
 	SessionId string  `json:"sessionId"`
 
-	// ToParticipantIds PLAN-0665 M1: explicit TO selection — 1..N session participants. An AGENT target answers with its own run; a HUMAN target is notified instead (task-65 / D-1438 兑现②): it lands in notifiedTargets[] with reason=notify and NO run is created, and it is not affected by respondPolicy=muted (TO is the important @, CC is the ordinary notification). A target is judged on deliverability (must belong to this Session and be enabled), not on speak-as. The FIRST AGENT target owns this submission's user_submission run (runId = runIds[0]) — a leading HUMAN target does not take it, because it cannot answer and would turn the same target set into 403 vs 202 by ordering alone (task-87); the remaining targets are created as derived runs whose wake audit carries triggerSource="to" (their origin is the wake carrier's own classification — real stack 2026-11-05: scheduled — and parent_run_id stays NULL; read sides MUST NOT group messages by origin; group by runId/delivery/trigger_source). Omitted keeps the legacy single-responder path (the primary answers). An EXPLICIT empty array (task-443 / D-1273) means the caller cleared every TO chip: notify nobody — the primary is suppressed with terminalOutcome=suppressed_no_responder and the user message stays in the conversation (observable, not a silent loss); no fan-out runs. Not AGENT-only since task-65 (D-1438 兑现②): a HUMAN target is delivered as a notification and reported in notifiedTargets[] with zero runs, so TO is judged on deliverability rather than on speak-as (BL-238 itself was closed by PLAN-0660 M4). Workspace-less (independent) sessions accept this field exactly the same way. The sorted set and asParticipantId are part of the Idempotency-Key request hash (PLAN-0665 D6).
+	// ToParticipantIds Explicit TO selection — 1..N session participants. An AGENT target
+	// answers with its own run; a HUMAN target is notified and lands in `notifiedTargets[]`
+	// with no run. The FIRST AGENT target owns this submission's `user_submission` run;
+	// remaining targets produce derived runs. An explicit empty array suppresses the primary
+	// (`terminalOutcome=suppressed_no_responder`). The sorted target set is part of the
+	// Idempotency-Key request hash.
 	ToParticipantIds *[]openapi_types.UUID `json:"toParticipantIds,omitempty"`
-	ToolMode         *ChatRequestToolMode  `json:"toolMode,omitempty"`
 
-	// ToolTimeouts PLAN-0308 T1.9/T3.1: optional per-tool timeout request (per-call), the highest-priority input to the CP-computed tool budget. Values are positive integer seconds, max 30 (code constant MAX_BUDGET_SECONDS, shared with the DB config ceiling); invalid or oversized values are rejected with 400 INVALID_REQUEST (never silently clamped); sync waits >30s belong to async jobs.
+	// ToolTimeouts /: optional per-tool timeout request. Values are positive integer
+	// seconds, max 30; invalid or oversized values are rejected with 400 INVALID_REQUEST.
+	//
 	//
 	// Example: {"execute_command":20}
 	ToolTimeouts *map[string]int `json:"toolTimeouts,omitempty"`
 }
-
-// ChatRequestToolMode defines model for ChatRequest.ToolMode.
-type ChatRequestToolMode string
 
 // ChatRunAppendUserTurnRequest One user turn appended to the checkpoint; continuation creates a child run (a turn may span runs).
 type ChatRunAppendUserTurnRequest struct {
@@ -11428,13 +14703,13 @@ type ChatRunContinuationResponseMode string
 
 // ChatRunResponse One execution (machine-readable run). UI terminology calls it a turn (回合); a turn may span several runs on continuation / wake / follow-up / retry.
 type ChatRunResponse struct {
-	// AgentPrincipalId PLAN-0623 R1: the agent principal that responded in this run; null on runs admitted before V92
+	// AgentPrincipalId  R1: the agent principal that responded in this run; null on runs admitted before V92
 	AgentPrincipalId   *string `json:"agentPrincipalId"`
 	ConnectionRevision *int    `json:"connectionRevision"`
 
-	// DeferredTargets BL-283 (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full indistinguishable from a real dispatch error.
+	// DeferredTargets  (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full indistinguishable from a real dispatch error.
 	DeferredTargets *[]struct {
-		// Detail Optional machine token narrowing the cause (task-60); absent for deferred targets today.
+		// Detail Optional machine token narrowing the cause ; absent for deferred targets today.
 		Detail        *string `json:"detail,omitempty"`
 		ParticipantId string  `json:"participantId"`
 
@@ -11443,20 +14718,20 @@ type ChatRunResponse struct {
 	} `json:"deferredTargets,omitempty"`
 	ErrorCode *string `json:"errorCode,omitempty"`
 
-	// FailedTargets PLAN-0665 (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0 (BL-283 split queued out of failed; task-53 added notified; task-60 added suppressed). Pre-validation failures (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead.
+	// FailedTargets  (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0 ( split queued out of failed; added notified; added suppressed). Pre-validation failures (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead.
 	FailedTargets *[]struct {
-		// Detail Optional machine token narrowing the cause (task-60), e.g. participant_gone / participant_disabled / session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>. Machine token, never English prose: the UI maps tokens to localized copy.
+		// Detail Optional machine token narrowing the cause , e.g. participant_gone / participant_disabled / session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>. Machine token, never English prose: the UI maps tokens to localized copy.
 		Detail        *string `json:"detail,omitempty"`
 		ParticipantId string  `json:"participantId"`
 
-		// Reason Failure reason, e.g. IllegalStateException / ConstraintViolationException / refused. Deferred targets are NOT failures (BL-283) and neither are suppressed ones (task-60) — they are reported in deferredTargets / suppressedTargets.
+		// Reason Failure reason, e.g. IllegalStateException / ConstraintViolationException / refused. Deferred targets are NOT failures and neither are suppressed ones — they are reported in deferredTargets / suppressedTargets.
 		Reason string `json:"reason"`
 	} `json:"failedTargets,omitempty"`
 	MessageId *string `json:"messageId,omitempty"`
 
-	// NotifiedTargets task-53 (D-1438 precondition): TO targets that were NOTIFIED instead of started — the wake outcome is notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). task-65 (D-1438 兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed.
+	// NotifiedTargets  ( precondition): TO targets that were NOTIFIED instead of started — the wake outcome is notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). ( 兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed.
 	NotifiedTargets *[]struct {
-		// Detail Optional machine token narrowing the cause (task-60); absent for notify targets today.
+		// Detail Optional machine token narrowing the cause ; absent for notify targets today.
 		Detail        *string `json:"detail,omitempty"`
 		ParticipantId string  `json:"participantId"`
 
@@ -11470,15 +14745,15 @@ type ChatRunResponse struct {
 	ProviderConnectionId *string                 `json:"providerConnectionId"`
 	Reason               *string                 `json:"reason,omitempty"`
 
-	// RunId PLAN-0665 Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged.
+	// RunId  Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged.
 	RunId string `json:"runId"`
 
-	// RunIds PLAN-0665 Q1: every run created by this submission, in selection order (first element equals runId). Present only for toParticipantIds requests; absent on the legacy single-responder path.
+	// RunIds  Q1: every run created by this submission, in selection order (first element equals runId). Present only for toParticipantIds requests; absent on the legacy single-responder path.
 	RunIds    *[]string             `json:"runIds,omitempty"`
 	SessionId string                `json:"sessionId"`
 	Status    ChatRunResponseStatus `json:"status"`
 
-	// SuppressedTargets task-60: TO targets that were deliberately NOT woken although nothing went wrong. They used to be reported as failures at ERROR, which was a fake alarm: a muted participant, a judge that decided not to speak and a policy refusal are outcomes, not malfunctions — INFO, not ERROR. Present only when non-empty, exactly like the other buckets. reason keeps its existing meaning (the coarse wake outcome, unchanged by task-53/task-60); detail is the new optional machine token. The split is by (reason, detail) on purpose: refused also covers targets that are gone / disabled / cross-session, and judged_no also covers an unanswered judge or a judge call that threw — those stay in failedTargets, not here.
+	// SuppressedTargets TO targets that were deliberately NOT woken although nothing went wrong. They used to be reported as failures at ERROR, which was a fake alarm: a muted participant, a judge that decided not to speak and a policy refusal are outcomes, not malfunctions — INFO, not ERROR. Present only when non-empty, exactly like the other buckets. reason keeps its existing meaning (the coarse wake outcome, unchanged by /); detail is the new optional machine token. The split is by (reason, detail) on purpose: refused also covers targets that are gone / disabled / cross-session, and judged_no also covers an unanswered judge or a judge call that threw — those stay in failedTargets, not here.
 	SuppressedTargets *[]struct {
 		// Detail Machine token naming the cause; together with reason it is what makes the classes distinguishable — the pairing is required, not decorative, because both labels are mixed. Suppressed tokens: authorization:<CODE> (user-actionable: lift the policy), respond_policy_muted (config state: change the respond policy), judge_declined (the judge decided not to speak). Leftover failure tokens stay in failedTargets instead — participant_gone / participant_disabled / session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName> — because a target that is gone and a judge that never answered or threw are not suppressions.
 		Detail        *string `json:"detail,omitempty"`
@@ -11488,7 +14763,7 @@ type ChatRunResponse struct {
 		Reason string `json:"reason"`
 	} `json:"suppressedTargets,omitempty"`
 
-	// TriggerSource PLAN-0624 G-24: who triggered this run; runs admitted before V93 read as user
+	// TriggerSource  G-24: who triggered this run; runs admitted before V93 read as user
 	TriggerSource *ChatRunResponseTriggerSource `json:"triggerSource,omitempty"`
 }
 
@@ -11501,7 +14776,7 @@ type ChatRunResponseOutcome string
 // ChatRunResponseStatus defines model for ChatRunResponse.Status.
 type ChatRunResponseStatus string
 
-// ChatRunResponseTriggerSource PLAN-0624 G-24: who triggered this run; runs admitted before V93 read as user
+// ChatRunResponseTriggerSource  G-24: who triggered this run; runs admitted before V93 read as user
 type ChatRunResponseTriggerSource string
 
 // ChatRunResumePendingRequest defines model for ChatRunResumePendingRequest.
@@ -11512,7 +14787,7 @@ type ChatRunResumePendingRequest struct {
 // ChatRunResumePendingRequestMode defines model for ChatRunResumePendingRequest.Mode.
 type ChatRunResumePendingRequestMode string
 
-// ChatRunSkillsSnapshot PLAN-0628 M2a-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
+// ChatRunSkillsSnapshot A-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
 // It stores the listing itself — display names, descriptions, versions, content hashes — and
 // never a skill body: bodies are read on demand by the Agent, so freezing them would inflate
 // the row by ~100× without adding replayable truth. Storing the listing (rather than a
@@ -11600,7 +14875,7 @@ type ChatRunSkillsSnapshotTierSubjectType string
 
 // ChatRunStatusResponse defines model for ChatRunStatusResponse.
 type ChatRunStatusResponse struct {
-	// BudgetAccounting task-105: which accounting basis this Run's charges follow —
+	// BudgetAccounting Which accounting basis this Run's charges follow —
 	// `agent-config.budgetAccounting` (code default `growth`), read together with the two
 	// limits above so "visible and adjustable" is one view. `growth` = run-progress charge
 	// `(input - cacheRead) + output`; `cumulative` = `input + output` (the rollback switch
@@ -11608,8 +14883,8 @@ type ChatRunStatusResponse struct {
 	// value reports the Agent's default, `growth`.
 	BudgetAccounting ChatRunStatusResponseBudgetAccounting `json:"budgetAccounting"`
 
-	// BudgetConsumed task-105 (D-1869 ①): the accounting value of this Run, projected from
-	// `chat_runs.budget_consumed` (V174, task-101/B) — the stored charge, never recomputed.
+	// BudgetConsumed ( ①): the accounting value of this Run, projected from
+	// `chat_runs.budget_consumed` (V174, /B) — the stored charge, never recomputed.
 	// What it covers depends on `budgetAccounting`: `growth` charges
 	// `(input - cacheRead) + output`, `cumulative` charges `input + output`.
 	// **`null` means not recorded, never 0**: the Run predates accounting, reported no
@@ -11623,7 +14898,7 @@ type ChatRunStatusResponse struct {
 	PendingApprovals []ChatApprovalRequest        `json:"pendingApprovals"`
 	RunId            openapi_types.UUID           `json:"runId"`
 
-	// RunMaxTokens task-105: the token cap in force for this Run's `(workspace, user)` scope, resolved
+	// RunMaxTokens The token cap in force for this Run's `(workspace, user)` scope, resolved
 	// from `agent-config.runMaxTokens` (code default 500000) at read time; `0` = the
 	// dimension is disabled. The cap actually applied is
 	// `runMaxTokensCeiling > 0 ? min(runMaxTokens, runMaxTokensCeiling) : runMaxTokens`, and
@@ -11631,19 +14906,19 @@ type ChatRunStatusResponse struct {
 	// of exposing them (the user must be able to see what limits them without a second config
 	// call).
 	// Provenance is **read-time, not admission-time**: `chat_runs` stores no per-run config
-	// snapshot (PLAN-0590's per-run snapshot exists only in the dispatch payload), so a config
+	// snapshot ('s per-run snapshot exists only in the dispatch payload), so a config
 	// edit after admission is reflected here. `null` = the key could not be resolved or
 	// parsed — again not 0.
 	RunMaxTokens *int `json:"runMaxTokens"`
 
-	// RunMaxTokensCeiling task-105: `agent-config.runMaxTokensCeiling` for the same scope, read the same way
+	// RunMaxTokensCeiling `agent-config.runMaxTokensCeiling` for the same scope, read the same way
 	// (instance-only key, code default 1000000); `0` = no ceiling. Returned next to
 	// `runMaxTokens` so the pair states both the configured value and the bound it cannot
 	// exceed.
 	RunMaxTokensCeiling *int               `json:"runMaxTokensCeiling"`
 	SessionId           openapi_types.UUID `json:"sessionId"`
 
-	// SkillsSnapshot PLAN-0628 M2a-③ (D28-42): the skills listing this Run was admitted with, frozen into
+	// SkillsSnapshot A-③ (D28-42): the skills listing this Run was admitted with, frozen into
 	// `chat_runs.skills_snapshot` in the same transaction as `contextTemplateSnapshot`.
 	// **Source of the listing** (skill-wiring ruling 2026-11-04): `skill_bindings` — resolved for
 	// the Session's main Agent principal (and its owner), with `maxSkills`/`includeDescriptions`/
@@ -11664,16 +14939,21 @@ type ChatRunStatusResponse struct {
 	Status          ChatRunStatusResponseStatus           `json:"status"`
 	TerminalOutcome *ChatRunStatusResponseTerminalOutcome `json:"terminalOutcome"`
 
-	// TokenCount task-105: the provider's real cumulative token total of this Run, projected from
+	// TokenCount The provider's real cumulative token total of this Run, projected from
 	// `chat_runs.token_count` (NOT NULL) and never recomputed on the read path.
 	// It stays the real number even when it disagrees with `budgetConsumed`: a provider that
 	// counts cache reads, or a Run charged fail-open because its cache counter was missing,
 	// makes the two numbers diverge on purpose. Reading either one alone answers half the
 	// question, so both are always returned together.
 	TokenCount int `json:"tokenCount"`
+
+	// WorkingRoot The working root frozen on this Run. The CP-private host path and the
+	// full permission snapshot are never exposed. Historical Runs without a snapshot
+	// return `null` (not a synthesized root).
+	WorkingRoot *ChatRunWorkingRoot `json:"workingRoot"`
 }
 
-// ChatRunStatusResponseBudgetAccounting task-105: which accounting basis this Run's charges follow —
+// ChatRunStatusResponseBudgetAccounting Which accounting basis this Run's charges follow —
 // `agent-config.budgetAccounting` (code default `growth`), read together with the two
 // limits above so "visible and adjustable" is one view. `growth` = run-progress charge
 // `(input - cacheRead) + output`; `cumulative` = `input + output` (the rollback switch
@@ -11732,14 +15012,25 @@ type ChatRunWaitingQuestionView struct {
 // ChatRunWaitingQuestionViewItemsState defines model for ChatRunWaitingQuestionView.Items.State.
 type ChatRunWaitingQuestionViewItemsState string
 
-// ChatTransportAggregate PLAN-0508 attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
+// ChatRunWorkingRoot Public projection of `chat_runs.working_root_*`. It contains no host path and no
+// permission snapshot; consumers must treat a null `workingRoot` as unavailable.
+type ChatRunWorkingRoot struct {
+	ResolvedAt *time.Time                `json:"resolvedAt"`
+	RootId     *openapi_types.UUID       `json:"rootId,omitempty"`
+	Source     *ChatRunWorkingRootSource `json:"source"`
+}
+
+// ChatRunWorkingRootSource defines model for ChatRunWorkingRoot.Source.
+type ChatRunWorkingRootSource string
+
+// ChatTransportAggregate Attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
 type ChatTransportAggregate struct {
 	AttemptCount int `json:"attemptCount"`
 	FailedCount  int `json:"failedCount"`
 	PartialCount int `json:"partialCount"`
 }
 
-// ChatTransportAttempt PLAN-0508 durable transport attempt (V68 row projection); provider/model/connection
+// ChatTransportAttempt Durable transport attempt (V68 row projection); provider/model/connection
 // identity is projected from the immutable ChatRun snapshot. Terminal metrics come from
 // the Agent summary only (null when absent); `lastProgressStage` / `lastProgressElapsedMs`
 // are the last accepted bounded stage sample (static, never extrapolated); wire bytes are
@@ -11826,14 +15117,14 @@ type CheckpointNestedRepoAffected struct {
 	// HeadMoved Clean repo whose restored content would differ from its current HEAD tree: the repo root must be listed in acknowledgeNestedRepos, otherwise execute-revert answers 409 NESTED_REPO_UNCONFIRMED.
 	HeadMoved bool `json:"headMoved"`
 
-	// Kind PLAN-0641 T2.2 five-kind classification of the affected repo.
+	// Kind Five-kind classification of the affected repo.
 	Kind CheckpointNestedRepoAffectedKind `json:"kind"`
 
 	// RepoPath Workspace-relative POSIX path of the undeclared nested repository root.
 	RepoPath string `json:"repoPath"`
 }
 
-// CheckpointNestedRepoAffectedKind PLAN-0641 T2.2 five-kind classification of the affected repo.
+// CheckpointNestedRepoAffectedKind Five-kind classification of the affected repo.
 type CheckpointNestedRepoAffectedKind string
 
 // CheckpointRevertBookkeeping defines model for CheckpointRevertBookkeeping.
@@ -11891,7 +15182,7 @@ type CheckpointRevertPreviewResponse struct {
 	DescendantsAffected []CheckpointDescendantImpact   `json:"descendantsAffected"`
 	Entries             []CheckpointRevertPreviewEntry `json:"entries"`
 
-	// NestedRepoAffected PLAN-0641 M3 (T4.3): undeclared nested repositories this plan touches, with the two gates each one triggers. Informational on the preview face; the execute face enforces them.
+	// NestedRepoAffected Undeclared nested repositories this plan touches, with the two gates each one triggers. Informational on the preview face; the execute face enforces them.
 	NestedRepoAffected []CheckpointNestedRepoAffected `json:"nestedRepoAffected"`
 	OpaqueNestedRepos  []string                       `json:"opaqueNestedRepos"`
 	SliceRef           string                         `json:"sliceRef"`
@@ -11900,13 +15191,13 @@ type CheckpointRevertPreviewResponse struct {
 
 // CheckpointRevertRequest defines model for CheckpointRevertRequest.
 type CheckpointRevertRequest struct {
-	// AcknowledgeNestedRepos PLAN-0641 M3: every head-drifted repo root listed by the preview `nestedRepoAffected[]` (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the acknowledgement is explicit, never assumed).
+	// AcknowledgeNestedRepos Every head-drifted repo root listed by the preview `nestedRepoAffected[]` (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the acknowledgement is explicit, never assumed).
 	AcknowledgeNestedRepos *[]string `json:"acknowledgeNestedRepos,omitempty"`
 
 	// AcknowledgeTypeChanges Type-change paths confirmed from the preview
 	AcknowledgeTypeChanges []string `json:"acknowledgeTypeChanges"`
 
-	// Force PLAN-0641 M3: overwrite undeclared nested repositories that carry uncommitted changes. Without it those repos answer 409 NESTED_REPO_DIRTY. A forced revert that actually covers dirty repos writes one `nested_repo_force_revert` audit row.
+	// Force Overwrite undeclared nested repositories that carry uncommitted changes. Without it those repos answer 409 NESTED_REPO_DIRTY. A forced revert that actually covers dirty repos writes one `nested_repo_force_revert` audit row.
 	Force    *bool  `json:"force,omitempty"`
 	SliceRef string `json:"sliceRef"`
 }
@@ -11924,7 +15215,7 @@ type CheckpointRevertResponse struct {
 	DurationMs          int                          `json:"durationMs"`
 	Entries             []CheckpointRevertEntry      `json:"entries"`
 
-	// NestedRepoAffected PLAN-0641 M3 (T4.3): undeclared nested repositories this revert covered, echoed so the client can see which gates were explicitly overridden.
+	// NestedRepoAffected Undeclared nested repositories this revert covered, echoed so the client can see which gates were explicitly overridden.
 	NestedRepoAffected []CheckpointNestedRepoAffected `json:"nestedRepoAffected"`
 	SliceRef           string                         `json:"sliceRef"`
 	Suspects           []string                       `json:"suspects"`
@@ -11973,7 +15264,7 @@ type ConfigImportReport struct {
 // ConfigImportReportStatus defines model for ConfigImportReport.Status.
 type ConfigImportReportStatus string
 
-// ConfigKeyBounds task-1541 (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
+// ConfigKeyBounds (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
 // A client renders these values and never infers a range or a unit: the write path validates
 // the same declared constraint, so a value inside a displayed range cannot be refused for
 // bounds. `leaf` is the declaration key without its domain prefix — the spelling the meta row
@@ -11997,10 +15288,10 @@ type ConfigKeyBounds struct {
 
 // ConfigKeyMeta defines model for ConfigKeyMeta.
 type ConfigKeyMeta struct {
-	// AdminLocked PLAN-0556 administrator lock.
+	// AdminLocked Administrator lock.
 	AdminLocked bool `json:"adminLocked"`
 
-	// Bounds task-1541: the declared bounds carried by this storage row. A whole-unit row (model-config.defaults) carries one entry per nested declaration, which is how a leaf field such as `defaults.softThresholdPct` gets the range CP enforces; a scalar row carries exactly one entry whose `leaf` equals the row key. An empty array means the row declares no constraint, not that bounds are unavailable.
+	// Bounds The declared bounds carried by this storage row. A whole-unit row (model-config.defaults) carries one entry per nested declaration, which is how a leaf field such as `defaults.softThresholdPct` gets the range CP enforces; a scalar row carries exactly one entry whose `leaf` equals the row key. An empty array means the row declares no constraint, not that bounds are unavailable.
 	Bounds         []ConfigKeyBounds `json:"bounds"`
 	DefaultPresent bool              `json:"defaultPresent"`
 
@@ -12039,7 +15330,7 @@ type ConfigWriteResult struct {
 	// Keys Number of top-level keys written.
 	Keys int `json:"keys"`
 
-	// RemovedCount agent-config only (task-207 / D-1587): how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.
+	// RemovedCount agent-config only: how many whole-list items (`presets`/`templates` ids) this write erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for other domains.
 	RemovedCount *int `json:"removedCount,omitempty"`
 
 	// RemovedIds agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt text is never returned. Absent for other domains.
@@ -12052,19 +15343,19 @@ type ConfigWriteResultStatus string
 
 // ConnectionInUseProblem defines model for ConnectionInUseProblem.
 type ConnectionInUseProblem struct {
-	// Branch task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
+	// Branch Which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
 	Branch       *string                    `json:"branch,omitempty"`
 	Code         ConnectionInUseProblemCode `json:"code"`
 	ConnectionId openapi_types.UUID         `json:"connectionId"`
 
-	// Dependency PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures.
+	// Dependency Unavailable dependency (runtime|agent) on MCP/models proxy failures.
 	Dependency *string                        `json:"dependency,omitempty"`
 	Detail     *string                        `json:"detail,omitempty"`
 	Model      *string                        `json:"model,omitempty"`
 	Outcome    *ConnectionInUseProblemOutcome `json:"outcome,omitempty"`
 	Provider   *string                        `json:"provider,omitempty"`
 
-	// Reason PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
+	// Reason Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
 	Reason       *string `json:"reason,omitempty"`
 	RequestId    string  `json:"requestId"`
 	Retryable    *bool   `json:"retryable,omitempty"`
@@ -12081,7 +15372,7 @@ type ConnectionInUseProblemCode string
 // ConnectionInUseProblemOutcome defines model for ConnectionInUseProblem.Outcome.
 type ConnectionInUseProblemOutcome string
 
-// ContextComponentSource One per-run component source document, keyed by template instanceId. Two shapes share this schema, discriminated by `source`: the listing variant (runtime_workspace / agents_md_tree / skill_bindings) carries `items`; the memory variant (agent_memory, PLAN-0629 M1-4/M1-5) carries `entries` plus the bounds CP applied. The Agent renders `${xh.skill_catalog}` from the first and `${xh.agent_memory}` from the second.
+// ContextComponentSource One per-run component source document, keyed by template instanceId. Two shapes share this schema, discriminated by `source`: the listing variant (runtime_workspace / agents_md_tree / skill_bindings) carries `items`; the memory variant (agent_memory, -4/M1-5) carries `entries` plus the bounds CP applied. The Agent renders `${xh.skill_catalog}` from the first and `${xh.agent_memory}` from the second.
 type ContextComponentSource struct {
 	Diagnostics []string `json:"diagnostics"`
 
@@ -12222,7 +15513,7 @@ type ContextFingerprintUnavailableLayer struct {
 	Unavailable string `json:"unavailable"`
 }
 
-// ContextFingerprintView PLAN-0666 read-side envelope (assertion A1). `available=false` means no stored document
+// ContextFingerprintView Read-side envelope (assertion A1). `available=false` means no stored document
 // exists — it is never re-encoded as `disabled`/`error`.
 type ContextFingerprintView struct {
 	Available   bool                `json:"available"`
@@ -12235,6 +15526,18 @@ type ContextFingerprintView struct {
 
 // ContextFingerprintViewReason Present iff `available=false`. `not_dispatched` is read-side only.
 type ContextFingerprintViewReason string
+
+// ContextTemplateComponent defines model for ContextTemplateComponent.
+type ContextTemplateComponent struct {
+	// Config Type-specific shape validated by config-schemas/context-templates.json at write time.
+	Config     map[string]any               `json:"config"`
+	Enabled    bool                         `json:"enabled"`
+	InstanceId openapi_types.UUID           `json:"instanceId"`
+	Type       ContextTemplateComponentType `json:"type"`
+}
+
+// ContextTemplateComponentType defines model for ContextTemplateComponent.Type.
+type ContextTemplateComponentType string
 
 // ContextTemplateSnapshot Exact admission snapshot; the historical carrier field name is retained, but legacy Markdown snapshots are audit-only.
 type ContextTemplateSnapshot struct {
@@ -12455,7 +15758,7 @@ type CredentialSummary struct {
 	Kind         CredentialSummaryKind         `json:"kind"`
 	Label        string                        `json:"label"`
 
-	// OwnerId The owner row id; null for INSTANCE-owned rows (D-1009: an instance credential has no owner id). Present-but-null, never omitted.
+	// OwnerId The owner row id; null for INSTANCE-owned rows (an instance credential has no owner id). Present-but-null, never omitted.
 	OwnerId        *string                    `json:"ownerId"`
 	OwnerType      CredentialSummaryOwnerType `json:"ownerType"`
 	ReferenceCount int                        `json:"referenceCount"`
@@ -12485,7 +15788,7 @@ type CredentialView struct {
 	Kind         CredentialViewKind         `json:"kind"`
 	Label        string                     `json:"label"`
 
-	// OwnerId The owner row id; null for INSTANCE-owned rows (D-1009: an instance credential has no owner id). Present-but-null, never omitted.
+	// OwnerId The owner row id; null for INSTANCE-owned rows (an instance credential has no owner id). Present-but-null, never omitted.
 	OwnerId    *string                 `json:"ownerId"`
 	OwnerType  CredentialViewOwnerType `json:"ownerType"`
 	ReplacedAt *string                 `json:"replacedAt"`
@@ -12574,58 +15877,58 @@ type DecisionVoidRequest struct {
 
 // DelegateSpawnSession defines model for DelegateSpawnSession.
 type DelegateSpawnSession struct {
-	// Active task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.
+	// Active RunStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.
 	Active   bool `json:"active"`
 	Archived bool `json:"archived"`
 
-	// Depth task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).
+	// Depth Spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).
 	Depth int `json:"depth"`
 
-	// Direct task-134: projection of depth == 1.
+	// Direct Projection of depth == 1.
 	Direct bool               `json:"direct"`
 	Id     openapi_types.UUID `json:"id"`
 
-	// ParentSessionId task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).
+	// ParentSessionId Sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).
 	ParentSessionId *openapi_types.UUID `json:"parentSessionId"`
 
-	// Readable task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.
+	// Readable Whether the CALLER may read this session (owner, or an enabled HUMAN participant; b keeps managers out). Independent of the count — an unreadable row is still counted.
 	Readable bool `json:"readable"`
 
-	// RunStatus task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.
+	// RunStatus Status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.
 	RunStatus *string    `json:"runStatus"`
 	SpawnedAt *time.Time `json:"spawnedAt"`
 
-	// Title task-134: the session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).
+	// Title The session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).
 	Title *string `json:"title"`
 }
 
 // DelegateSpawnSessionsResponse defines model for DelegateSpawnSessionsResponse.
 type DelegateSpawnSessionsResponse struct {
 	Counts struct {
-		// All task-134: every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized cohort in ONE traversal — never capped by limit.
+		// All Every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized cohort in ONE traversal — never capped by limit.
 		All int `json:"all"`
 
-		// Direct task-134: the depth=1 subset of all, from the same traversal (so direct can never exceed all).
+		// Direct The depth=1 subset of all, from the same traversal (so direct can never exceed all).
 		Direct int `json:"direct"`
 	} `json:"counts"`
 
-	// Depth task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).
+	// Depth Echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).
 	Depth DelegateSpawnSessionsResponseDepth `json:"depth"`
 
-	// IncludeArchived task-134: echo of the applied archived opt-in; rows and counts share this one switch.
+	// IncludeArchived Echo of the applied archived opt-in; rows and counts share this one switch.
 	IncludeArchived bool `json:"includeArchived"`
 
-	// Limit task-134: the effective row cap.
+	// Limit The effective row cap.
 	Limit       int                    `json:"limit"`
 	PrincipalId openapi_types.UUID     `json:"principalId"`
 	Sessions    []DelegateSpawnSession `json:"sessions"`
 
-	// Truncated task-134: true when the cohort exceeded limit; the counts stay complete.
+	// Truncated True when the cohort exceeded limit; the counts stay complete.
 	Truncated   bool               `json:"truncated"`
 	WorkspaceId openapi_types.UUID `json:"workspaceId"`
 }
 
-// DelegateSpawnSessionsResponseDepth task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).
+// DelegateSpawnSessionsResponseDepth Echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).
 type DelegateSpawnSessionsResponseDepth string
 
 // DelegationSpawnAccepted defines model for DelegationSpawnAccepted.
@@ -12643,7 +15946,7 @@ type DelegationSpawnAcceptedRetryHeader string
 
 // DelegationSpawnRequest defines model for DelegationSpawnRequest.
 type DelegationSpawnRequest struct {
-	// AgentPrincipalId The agent principal that owns the child Session PRIMARY participant; must be visible to the caller in this workspace.
+	// AgentPrincipalId The agent principal added to the child Session default TO set; must be visible to the caller in this workspace.
 	AgentPrincipalId openapi_types.UUID `json:"agentPrincipalId"`
 
 	// Task Human-authored task description; becomes the child Session's first user Message.
@@ -12666,7 +15969,7 @@ type DelegationUsageView struct {
 	// CurrentDepth Deepest live chain depth under this root.
 	CurrentDepth int `json:"currentDepth"`
 
-	// Disabled maxCount == 0 — every spawn under this principal is refused (PLAN-0648 ruling A1).
+	// Disabled maxCount == 0 — every spawn under this principal is refused ( ruling A1).
 	Disabled bool `json:"disabled"`
 	MaxCount int  `json:"maxCount"`
 	MaxDepth int  `json:"maxDepth"`
@@ -12736,18 +16039,18 @@ type EffectiveCapView struct {
 		Binding EffectiveCapViewCapSourceBinding `json:"binding"`
 	} `json:"capSource"`
 	DefaultGrants struct {
-		// ReadFace P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the atom layer, no role special-case). task-481: the item value is the membership marker token (`workspace-member`), NOT a role-name list.
+		// ReadFace P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the atom layer, no role special-case). : the item value is the membership marker token (`workspace-member`), NOT a role-name list.
 		ReadFace []string `json:"readFace"`
 	} `json:"defaultGrants"`
 
-	// EffectiveCap task-448 (D-1286): the LIVE resolveCapFor evaluation (binding atoms retained to the principal effective ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot.
+	// EffectiveCap The LIVE resolveCapFor evaluation (binding atoms retained to the principal effective ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot.
 	EffectiveCap []WorkspaceAgentPermission `json:"effectiveCap"`
 	PrincipalId  openapi_types.UUID         `json:"principalId"`
 	Provenance   struct {
 		// BindingGrantIds P1-1: grant-row ids behind the binding atoms (role-binding case; empty for binding-snapshot).
 		BindingGrantIds []openapi_types.UUID `json:"bindingGrantIds"`
 
-		// GrantSources task-87: grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty, and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row, extra key = contract drift). Vocabulary: the six persisted ck_grants_source values (assigned/spawn/template/credential_binding/agent_default/plugin_binding; task-933/V186 replaced preset with assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary) and two labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with :252-262), and this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label is kept so a future persisted org-unit row is not mislabelled. unknown is DEFENSIVE ONLY: V38 source NOT NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears only if a mapping-layer/regression hands an out-of-vocabulary string to the read face, and it never falls back to a default such as preset.
+		// GrantSources Grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty, and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row, extra key = contract drift). Vocabulary: the six persisted ck_grants_source values (assigned/spawn/template/credential_binding/agent_default/plugin_binding; /V186 replaced preset with assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary) and three labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with:252-262), and this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label is kept so a future persisted org-unit row is not mislabelled. agent_ownership is field-derived: the AGENT_OWNER_* atoms come from agent_principal.agent_owner_user_id at read time, never from a stored grant row, so this label exists only in the provenance vocabulary. unknown is DEFENSIVE ONLY: V38 source NOT NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears only if a mapping-layer/regression hands an out-of-vocabulary string to the read face, and it never falls back to a default such as preset.
 		GrantSources map[string]EffectiveCapViewProvenanceGrantSources `json:"grantSources"`
 
 		// PrincipalGrantIds P1-1: grant-row ids behind the principal effective atoms.
@@ -12832,14 +16135,14 @@ type FirstRunAccountAcknowledgeResponse struct {
 // FirstRunAccountDisclosure defines model for FirstRunAccountDisclosure.
 type FirstRunAccountDisclosure struct {
 	Account struct {
-		// Email The seeded account email. A placeholder never becomes editable on the rewrite face (D-1535 ④).
+		// Email The seeded account email. A placeholder never becomes editable on the rewrite face ( ④).
 		Email string `json:"email"`
 
 		// Username The seeded account handle; rewritable through POST /api/v1/bootstrap/first-run-account/rewrite.
 		Username string `json:"username"`
 	} `json:"account"`
 
-	// Secret null for operator-provided: an operator secret is never echoed (D-1535 ②).
+	// Secret null for operator-provided: an operator secret is never echoed ( ②).
 	Secret *struct {
 		// IssuedAt When this value was minted (process start).
 		IssuedAt *time.Time `json:"issuedAt,omitempty"`
@@ -12851,19 +16154,19 @@ type FirstRunAccountDisclosure struct {
 	// Source Where an operator-provided password came from; null for generated-secret.
 	Source *FirstRunAccountDisclosureSource `json:"source"`
 
-	// State generated-secret = this boot minted the password and the body carries it once; operator-provided = the password came from deployment configuration and the body never carries it (D-1535 ②).
+	// State generated-secret = this boot minted the password and the body carries it once; operator-provided = the password came from deployment configuration and the body never carries it ( ②).
 	State FirstRunAccountDisclosureState `json:"state"`
 }
 
 // FirstRunAccountDisclosureSource Where an operator-provided password came from; null for generated-secret.
 type FirstRunAccountDisclosureSource string
 
-// FirstRunAccountDisclosureState generated-secret = this boot minted the password and the body carries it once; operator-provided = the password came from deployment configuration and the body never carries it (D-1535 ②).
+// FirstRunAccountDisclosureState generated-secret = this boot minted the password and the body carries it once; operator-provided = the password came from deployment configuration and the body never carries it ( ②).
 type FirstRunAccountDisclosureState string
 
 // FirstRunAccountRewriteRequest defines model for FirstRunAccountRewriteRequest.
 type FirstRunAccountRewriteRequest struct {
-	// Password New password, stored as a hash only; both token epochs are bumped so the previous credential and its tokens stop working. email is deliberately absent (D-1535 ④) — sending it is 400 INVALID_REQUEST.
+	// Password New password, stored as a hash only; both token epochs are bumped so the previous credential and its tokens stop working. email is deliberately absent ( ④) — sending it is 400 INVALID_REQUEST.
 	Password string `json:"password"`
 
 	// Username Optional replacement handle; the shared v29 name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars). Invalid shape is 400 INVALID_NAME_FORMAT, taken is 409 USERNAME_TAKEN.
@@ -12872,13 +16175,30 @@ type FirstRunAccountRewriteRequest struct {
 
 // FirstRunAccountRewriteResponse defines model for FirstRunAccountRewriteResponse.
 type FirstRunAccountRewriteResponse struct {
-	Account struct {
+	// AccessToken Same access token POST /auth/login returns; minted after the rewrite bumps both token epochs.
+	AccessToken string `json:"accessToken"`
+	Account     struct {
 		Email    string `json:"email"`
 		Username string `json:"username"`
 	} `json:"account"`
 
+	// ExpiresIn Access-token lifetime in seconds , identical to POST /auth/login.
+	ExpiresIn *int64 `json:"expiresIn,omitempty"`
+
+	// RefreshToken Same refresh token POST /auth/login returns; the rewrite response is a complete sign-in.
+	RefreshToken string `json:"refreshToken"`
+
 	// SecretRevoked Always true: the one-time disclosure window is closed after a successful rewrite.
 	SecretRevoked bool `json:"secretRevoked"`
+
+	// TokenType Always Bearer, identical to POST /auth/login.
+	TokenType *string `json:"tokenType,omitempty"`
+
+	// User The same user projection POST /auth/login returns (id, email, username, name, capabilities).
+	User map[string]any `json:"user"`
+
+	// WorkspaceId The account first active workspace (the same resolver login uses), or null when it has none yet.
+	WorkspaceId *string `json:"workspaceId"`
 }
 
 // FirstRunAccountStatus defines model for FirstRunAccountStatus.
@@ -12904,17 +16224,13 @@ type FirstRunProviderBindingResponse struct {
 
 // FollowUpCreateRequest defines model for FollowUpCreateRequest.
 type FollowUpCreateRequest struct {
-	Attachments  *[]openapi_types.UUID          `json:"attachments,omitempty"`
-	BranchId     openapi_types.UUID             `json:"branchId"`
-	Content      string                         `json:"content"`
-	Model        *string                        `json:"model,omitempty"`
-	Provider     *string                        `json:"provider,omitempty"`
-	ToolMode     *FollowUpCreateRequestToolMode `json:"toolMode,omitempty"`
-	ToolTimeouts *map[string]int                `json:"toolTimeouts,omitempty"`
+	Attachments  *[]openapi_types.UUID `json:"attachments,omitempty"`
+	BranchId     openapi_types.UUID    `json:"branchId"`
+	Content      string                `json:"content"`
+	Model        *string               `json:"model,omitempty"`
+	Provider     *string               `json:"provider,omitempty"`
+	ToolTimeouts *map[string]int       `json:"toolTimeouts,omitempty"`
 }
-
-// FollowUpCreateRequestToolMode defines model for FollowUpCreateRequest.ToolMode.
-type FollowUpCreateRequestToolMode string
 
 // FollowUpItem defines model for FollowUpItem.
 type FollowUpItem struct {
@@ -12932,7 +16248,7 @@ type FollowUpItem struct {
 	Content        *string             `json:"content"`
 	CreatedAt      time.Time           `json:"createdAt"`
 
-	// ExpectedRevision ADVISORY-ONLY echo (D-1830): the board revision the steering Lead assumed. Persisted and returned so a reader can see what the interjection was written against; NOTHING gates on it.
+	// ExpectedRevision ADVISORY-ONLY echo: the board revision the steering Lead assumed. Persisted and returned so a reader can see what the interjection was written against; NOTHING gates on it.
 	ExpectedRevision *int `json:"expectedRevision"`
 
 	// FromSessionId the steering (tree root) Session for agent_steer rows; null otherwise
@@ -12941,13 +16257,13 @@ type FollowUpItem struct {
 	QueueItemId   openapi_types.UUID  `json:"queueItemId"`
 	QueueSequence int64               `json:"queueSequence"`
 
-	// SourceKind task-188 S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
+	// SourceKind S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
 	SourceKind *FollowUpItemSourceKind `json:"sourceKind"`
 	Status     FollowUpItemStatus      `json:"status"`
 	UpdatedAt  time.Time               `json:"updatedAt"`
 }
 
-// FollowUpItemSourceKind task-188 S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
+// FollowUpItemSourceKind S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for null.
 type FollowUpItemSourceKind string
 
 // FollowUpItemStatus defines model for FollowUpItem.Status.
@@ -12978,6 +16294,64 @@ type GetConfigWithMeta struct {
 
 	// EnvOverridden Key -> env-effective value for keys an env overlay wins.
 	EnvOverridden map[string]string `json:"envOverridden"`
+}
+
+// GuardSurfaceApplication The read projection of one applied guard-surface narrowing. The
+// before/after documents stay durable but are reduced to sorted field names here;
+// user content is never handed to a governance reader.
+type GuardSurfaceApplication struct {
+	// AdvisorKind The advisor implementation kind, for example `tool-guard` or `skill-guard`.
+	AdvisorKind string `json:"advisorKind"`
+
+	// AfterFields Sorted field names of the narrowed surface document.
+	AfterFields []string  `json:"afterFields"`
+	AppliedAt   time.Time `json:"appliedAt"`
+
+	// BeforeFields Sorted field names of the surface document before the narrowing.
+	BeforeFields []string                         `json:"beforeFields"`
+	EventType    GuardSurfaceApplicationEventType `json:"eventType"`
+
+	// GrantRefs Bounded identifiers of the org-unit bindings that supplied the grant.
+	GrantRefs   []string                       `json:"grantRefs"`
+	Id          openapi_types.UUID             `json:"id"`
+	Reason      *string                        `json:"reason"`
+	RevertedAt  *time.Time                     `json:"revertedAt"`
+	RunId       openapi_types.UUID             `json:"runId"`
+	SessionId   openapi_types.UUID             `json:"sessionId"`
+	Status      GuardSurfaceApplicationStatus  `json:"status"`
+	Surface     GuardSurfaceApplicationSurface `json:"surface"`
+	WorkspaceId openapi_types.UUID             `json:"workspaceId"`
+}
+
+// GuardSurfaceApplicationEventType defines model for GuardSurfaceApplication.EventType.
+type GuardSurfaceApplicationEventType string
+
+// GuardSurfaceApplicationStatus defines model for GuardSurfaceApplication.Status.
+type GuardSurfaceApplicationStatus string
+
+// GuardSurfaceApplicationSurface defines model for GuardSurfaceApplication.Surface.
+type GuardSurfaceApplicationSurface string
+
+// GuardSurfaceApplicationList defines model for GuardSurfaceApplicationList.
+type GuardSurfaceApplicationList struct {
+	Applications []GuardSurfaceApplication `json:"applications"`
+}
+
+// GuardSurfaceApplicationRevertRequest defines model for GuardSurfaceApplicationRevertRequest.
+type GuardSurfaceApplicationRevertRequest struct {
+	// Reason Optional audit reason for the revert.
+	Reason *string `json:"reason"`
+}
+
+// GuardSurfaceApplicationRevertResult defines model for GuardSurfaceApplicationRevertResult.
+type GuardSurfaceApplicationRevertResult struct {
+	// Application The read projection of one applied guard-surface narrowing. The
+	// before/after documents stay durable but are reduced to sorted field names here;
+	// user content is never handed to a governance reader.
+	Application GuardSurfaceApplication `json:"application"`
+
+	// AuditId Durable audit row id for this exact revert.
+	AuditId openapi_types.UUID `json:"auditId"`
 }
 
 // GuidanceConsumeRequest defines model for GuidanceConsumeRequest.
@@ -13070,7 +16444,381 @@ type GuidanceSubmitReplay struct {
 // GuidanceSubmitReplayStatus Stored status of the original record; terminal states are never reverted.
 type GuidanceSubmitReplayStatus string
 
-// InstanceIdentityView PLAN-0767 M1 (D-935): the immutable deployment identity. instanceId is the anchor for instance-layer resources, createdAt is its first-boot instant, schemaVersion is the nullable Flyway schema version (null during M1, filled from M2). Module versions come from GET /api/v1/version; ownerPrincipalId and the boot-time env override state are deliberately absent (spec §5 / §8.3).
+// HarnessHistoryAttachment defines model for HarnessHistoryAttachment.
+type HarnessHistoryAttachment struct {
+	FileId *openapi_types.UUID `json:"fileId"`
+
+	// Href CP file download href; null until the attachment is materialized.
+	Href         *string            `json:"href"`
+	LinkId       openapi_types.UUID `json:"linkId"`
+	MimeType     *string            `json:"mimeType"`
+	OriginalName *string            `json:"originalName"`
+	SizeBytes    int64              `json:"sizeBytes"`
+
+	// SourceKind Lower-cased attachment source kind.
+	SourceKind string `json:"sourceKind"`
+	SourceRef  string `json:"sourceRef"`
+
+	// Status Lower-cased AttachmentStatus wire value.
+	Status string `json:"status"`
+}
+
+// HarnessHistoryCatalog defines model for HarnessHistoryCatalog.
+type HarnessHistoryCatalog struct {
+	Detections  []HarnessHistoryDetection `json:"detections"`
+	GeneratedAt time.Time                 `json:"generatedAt"`
+	Sessions    []HarnessHistorySession   `json:"sessions"`
+	Sources     []HarnessHistorySource    `json:"sources"`
+	Stats       HarnessHistoryStats       `json:"stats"`
+}
+
+// HarnessHistoryDetection defines model for HarnessHistoryDetection.
+type HarnessHistoryDetection struct {
+	AdapterVersion          *string    `json:"adapterVersion"`
+	AttachmentCount         int        `json:"attachmentCount"`
+	ChunkCount              int        `json:"chunkCount"`
+	Completeness            *string    `json:"completeness"`
+	DetectionConfidence     *string    `json:"detectionConfidence"`
+	DetectionEvidence       *string    `json:"detectionEvidence"`
+	ErrorCode               *string    `json:"errorCode"`
+	ErrorDetail             *string    `json:"errorDetail"`
+	EventCount              int        `json:"eventCount"`
+	FinishedAt              *time.Time `json:"finishedAt"`
+	FormatFamily            *string    `json:"formatFamily"`
+	FormatVersion           *int       `json:"formatVersion"`
+	MetadataOnly            bool       `json:"metadataOnly"`
+	NormalizedSchemaVersion *string    `json:"normalizedSchemaVersion"`
+	ProjectionDomain        *string    `json:"projectionDomain"`
+	SourceKind              *string    `json:"sourceKind"`
+	SourceSessionId         *string    `json:"sourceSessionId"`
+	StartedAt               *time.Time `json:"startedAt"`
+	Status                  *string    `json:"status"`
+	Unverified              bool       `json:"unverified"`
+}
+
+// HarnessHistoryDetectionPage defines model for HarnessHistoryDetectionPage.
+type HarnessHistoryDetectionPage struct {
+	Detections []HarnessHistoryDetection `json:"detections"`
+}
+
+// HarnessHistoryDshApprovalPair defines model for HarnessHistoryDshApprovalPair.
+type HarnessHistoryDshApprovalPair struct {
+	ApprovalId *string                    `json:"approvalId"`
+	Asked      *HarnessHistoryDshEventRef `json:"asked"`
+	Decided    *HarnessHistoryDshEventRef `json:"decided"`
+	Paired     bool                       `json:"paired"`
+}
+
+// HarnessHistoryDshDetail The normalized DSH v4 projection carried by the single-session detail
+// when `sourceKind=dsh` and `includeDsh=true`. This is imported history, not a live
+// Runtime object.
+type HarnessHistoryDshDetail struct {
+	AdapterVersion          string                              `json:"adapterVersion"`
+	AgentPreset             *string                             `json:"agentPreset"`
+	Approvals               []HarnessHistoryDshApprovalPair     `json:"approvals"`
+	Completeness            HarnessHistoryDshDetailCompleteness `json:"completeness"`
+	CwdLabel                *string                             `json:"cwdLabel"`
+	DelegationDepth         int                                 `json:"delegationDepth"`
+	Diffs                   []HarnessHistoryDshDiffRef          `json:"diffs"`
+	Edges                   []HarnessHistoryDshEdge             `json:"edges"`
+	EndedAt                 *time.Time                          `json:"endedAt"`
+	FormatVersion           int                                 `json:"formatVersion"`
+	Jobs                    []HarnessHistoryDshJobPair          `json:"jobs"`
+	NormalizedSchemaVersion string                              `json:"normalizedSchemaVersion"`
+	Origin                  *string                             `json:"origin"`
+	ParentSessionId         *string                             `json:"parentSessionId"`
+	SourceSessionId         string                              `json:"sourceSessionId"`
+	StartedAt               *time.Time                          `json:"startedAt"`
+	Subagents               []HarnessHistoryDshSubagent         `json:"subagents"`
+	Tasks                   []HarnessHistoryDshTask             `json:"tasks"`
+	Title                   *string                             `json:"title"`
+	Todos                   []HarnessHistoryDshTodo             `json:"todos"`
+}
+
+// HarnessHistoryDshDetailCompleteness defines model for HarnessHistoryDshDetail.Completeness.
+type HarnessHistoryDshDetailCompleteness string
+
+// HarnessHistoryDshDiffRef defines model for HarnessHistoryDshDiffRef.
+type HarnessHistoryDshDiffRef struct {
+	EventType        string     `json:"eventType"`
+	OccurredAt       *time.Time `json:"occurredAt"`
+	PayloadTruncated bool       `json:"payloadTruncated"`
+	Ref              string     `json:"ref"`
+	SourceSeq        int64      `json:"sourceSeq"`
+	Summary          string     `json:"summary"`
+	ToolName         *string    `json:"toolName"`
+}
+
+// HarnessHistoryDshEdge defines model for HarnessHistoryDshEdge.
+type HarnessHistoryDshEdge struct {
+	ChildSessionId  string `json:"childSessionId"`
+	Depth           int    `json:"depth"`
+	ParentSessionId string `json:"parentSessionId"`
+	RelationType    string `json:"relationType"`
+	SourceSeq       int64  `json:"sourceSeq"`
+}
+
+// HarnessHistoryDshEventRef defines model for HarnessHistoryDshEventRef.
+type HarnessHistoryDshEventRef struct {
+	DataJson         string     `json:"dataJson"`
+	EventType        string     `json:"eventType"`
+	OccurredAt       *time.Time `json:"occurredAt"`
+	PayloadTruncated bool       `json:"payloadTruncated"`
+	SourceSeq        int64      `json:"sourceSeq"`
+	Summary          string     `json:"summary"`
+	ToolName         *string    `json:"toolName"`
+}
+
+// HarnessHistoryDshJobPair defines model for HarnessHistoryDshJobPair.
+type HarnessHistoryDshJobPair struct {
+	JobId      *string                    `json:"jobId"`
+	Paired     bool                       `json:"paired"`
+	Registered *HarnessHistoryDshEventRef `json:"registered"`
+	Settled    *HarnessHistoryDshEventRef `json:"settled"`
+}
+
+// HarnessHistoryDshSubagent defines model for HarnessHistoryDshSubagent.
+type HarnessHistoryDshSubagent struct {
+	ChildSessionId *string                       `json:"childSessionId"`
+	EdgeMatched    bool                          `json:"edgeMatched"`
+	Kind           HarnessHistoryDshSubagentKind `json:"kind"`
+	Label          *string                       `json:"label"`
+	Mode           *string                       `json:"mode"`
+	SourceSeq      int64                         `json:"sourceSeq"`
+}
+
+// HarnessHistoryDshSubagentKind defines model for HarnessHistoryDshSubagent.Kind.
+type HarnessHistoryDshSubagentKind string
+
+// HarnessHistoryDshTask defines model for HarnessHistoryDshTask.
+type HarnessHistoryDshTask struct {
+	// BlockedBy JSONB rendered as text by the read projection.
+	BlockedBy      string  `json:"blockedBy"`
+	Deleted        bool    `json:"deleted"`
+	Description    string  `json:"description"`
+	OwnerId        *string `json:"ownerId"`
+	OwnerName      *string `json:"ownerName"`
+	Revision       int64   `json:"revision"`
+	SourceSeqFirst int64   `json:"sourceSeqFirst"`
+	SourceSeqLast  int64   `json:"sourceSeqLast"`
+	Status         string  `json:"status"`
+	Subject        string  `json:"subject"`
+	TaskId         string  `json:"taskId"`
+	TeamId         string  `json:"teamId"`
+
+	// WriteScopes JSONB rendered as text by the read projection.
+	WriteScopes string `json:"writeScopes"`
+}
+
+// HarnessHistoryDshTodo defines model for HarnessHistoryDshTodo.
+type HarnessHistoryDshTodo struct {
+	Content     string `json:"content"`
+	Position    int    `json:"position"`
+	SnapshotSeq int64  `json:"snapshotSeq"`
+	Status      string `json:"status"`
+}
+
+// HarnessHistoryEvent defines model for HarnessHistoryEvent.
+type HarnessHistoryEvent struct {
+	Attachments []HarnessHistoryAttachment `json:"attachments"`
+	ChunkCount  int                        `json:"chunkCount"`
+	ContentHash string                     `json:"contentHash"`
+	ContentText string                     `json:"contentText"`
+	EventId     openapi_types.UUID         `json:"eventId"`
+	EventType   *string                    `json:"eventType"`
+	OccurredAt  *time.Time                 `json:"occurredAt"`
+	RawFileId   *openapi_types.UUID        `json:"rawFileId"`
+	Role        *string                    `json:"role"`
+	Sequence    int64                      `json:"sequence"`
+	ToolName    *string                    `json:"toolName"`
+}
+
+// HarnessHistoryInternalReadResponse defines model for HarnessHistoryInternalReadResponse.
+type HarnessHistoryInternalReadResponse struct {
+	ContextEligible HarnessHistoryInternalReadResponseContextEligible `json:"contextEligible"`
+	Detail          HarnessHistorySessionDetail                       `json:"detail"`
+	IsInjected      HarnessHistoryInternalReadResponseIsInjected      `json:"isInjected"`
+}
+
+// HarnessHistoryInternalReadResponseContextEligible defines model for HarnessHistoryInternalReadResponse.ContextEligible.
+type HarnessHistoryInternalReadResponseContextEligible bool
+
+// HarnessHistoryInternalReadResponseIsInjected defines model for HarnessHistoryInternalReadResponse.IsInjected.
+type HarnessHistoryInternalReadResponseIsInjected bool
+
+// HarnessHistorySearchHit defines model for HarnessHistorySearchHit.
+type HarnessHistorySearchHit struct {
+	AdapterVersion *string `json:"adapterVersion"`
+	Completeness   *string `json:"completeness"`
+
+	// ContextEligible Always false: search never returns a model-injectable body.
+	ContextEligible   HarnessHistorySearchHitContextEligible `json:"contextEligible"`
+	CwdLabel          *string                                `json:"cwdLabel"`
+	EndedAt           *time.Time                             `json:"endedAt"`
+	EventBodyMatched  bool                                   `json:"eventBodyMatched"`
+	FormatFamily      *string                                `json:"formatFamily"`
+	FormatVersion     *int                                   `json:"formatVersion"`
+	MatchedEventCount int                                    `json:"matchedEventCount"`
+	MetadataOnly      bool                                   `json:"metadataOnly"`
+	SessionId         openapi_types.UUID                     `json:"sessionId"`
+	SourceKind        *string                                `json:"sourceKind"`
+	SourceSessionId   *string                                `json:"sourceSessionId"`
+	StartedAt         *time.Time                             `json:"startedAt"`
+	Title             *string                                `json:"title"`
+	Unverified        bool                                   `json:"unverified"`
+}
+
+// HarnessHistorySearchHitContextEligible Always false: search never returns a model-injectable body.
+type HarnessHistorySearchHitContextEligible bool
+
+// HarnessHistorySearchResponse defines model for HarnessHistorySearchResponse.
+type HarnessHistorySearchResponse struct {
+	ContextEligible HarnessHistorySearchResponseContextEligible `json:"contextEligible"`
+	Hits            []HarnessHistorySearchHit                   `json:"hits"`
+	IsInjected      HarnessHistorySearchResponseIsInjected      `json:"isInjected"`
+}
+
+// HarnessHistorySearchResponseContextEligible defines model for HarnessHistorySearchResponse.ContextEligible.
+type HarnessHistorySearchResponseContextEligible bool
+
+// HarnessHistorySearchResponseIsInjected defines model for HarnessHistorySearchResponse.IsInjected.
+type HarnessHistorySearchResponseIsInjected bool
+
+// HarnessHistorySession One imported session. Format/detection fields are nullable because a
+// fallback metadata row may predate the V255 format projection; `metadataOnly` and
+// `unverified` are the server's fail-closed interpretation of that row.
+type HarnessHistorySession struct {
+	AdapterVersion          *string                            `json:"adapterVersion"`
+	Completeness            *HarnessHistorySessionCompleteness `json:"completeness"`
+	CwdLabel                *string                            `json:"cwdLabel"`
+	DetectionConfidence     *string                            `json:"detectionConfidence"`
+	DetectionEvidence       *string                            `json:"detectionEvidence"`
+	EndedAt                 *time.Time                         `json:"endedAt"`
+	FormatFamily            *string                            `json:"formatFamily"`
+	FormatVersion           *int                               `json:"formatVersion"`
+	LastImportedAt          *time.Time                         `json:"lastImportedAt"`
+	MetadataOnly            bool                               `json:"metadataOnly"`
+	NormalizedSchemaVersion *string                            `json:"normalizedSchemaVersion"`
+	OwnerPrincipalId        *openapi_types.UUID                `json:"ownerPrincipalId"`
+	ProjectionDomain        *string                            `json:"projectionDomain"`
+	SessionId               openapi_types.UUID                 `json:"sessionId"`
+	SourceId                *string                            `json:"sourceId"`
+	SourceKind              *string                            `json:"sourceKind"`
+	SourceLabel             *string                            `json:"sourceLabel"`
+	SourceSessionId         *string                            `json:"sourceSessionId"`
+	StartedAt               *time.Time                         `json:"startedAt"`
+	Title                   *string                            `json:"title"`
+	Unverified              bool                               `json:"unverified"`
+	Visibility              *HarnessHistorySessionVisibility   `json:"visibility"`
+}
+
+// HarnessHistorySessionCompleteness defines model for HarnessHistorySession.Completeness.
+type HarnessHistorySessionCompleteness string
+
+// HarnessHistorySessionVisibility defines model for HarnessHistorySession.Visibility.
+type HarnessHistorySessionVisibility string
+
+// HarnessHistorySessionDetail defines model for HarnessHistorySessionDetail.
+type HarnessHistorySessionDetail struct {
+	Dsh                  *HarnessHistoryDshDetail                         `json:"dsh"`
+	DshUnavailableReason *HarnessHistorySessionDetailDshUnavailableReason `json:"dshUnavailableReason"`
+	Events               []HarnessHistoryEvent                            `json:"events"`
+
+	// Session One imported session. Format/detection fields are nullable because a
+	// fallback metadata row may predate the V255 format projection; `metadataOnly` and
+	// `unverified` are the server's fail-closed interpretation of that row.
+	Session HarnessHistorySession `json:"session"`
+}
+
+// HarnessHistorySessionDetailDshUnavailableReason defines model for HarnessHistorySessionDetail.DshUnavailableReason.
+type HarnessHistorySessionDetailDshUnavailableReason string
+
+// HarnessHistorySource defines model for HarnessHistorySource.
+type HarnessHistorySource struct {
+	AdapterVersion      *string            `json:"adapterVersion"`
+	CreatedAt           time.Time          `json:"createdAt"`
+	DetectionConfidence *string            `json:"detectionConfidence"`
+	DetectionEvidence   *string            `json:"detectionEvidence"`
+	FormatFamily        *string            `json:"formatFamily"`
+	FormatVersion       *int               `json:"formatVersion"`
+	Id                  openapi_types.UUID `json:"id"`
+	Label               string             `json:"label"`
+	LastImportAt        *time.Time         `json:"lastImportAt"`
+	SourceId            string             `json:"sourceId"`
+	SourceKind          string             `json:"sourceKind"`
+	Unverified          bool               `json:"unverified"`
+}
+
+// HarnessHistoryStats defines model for HarnessHistoryStats.
+type HarnessHistoryStats struct {
+	DetectionCount    int   `json:"detectionCount"`
+	MetadataOnlyCount int64 `json:"metadataOnlyCount"`
+	SessionCount      int   `json:"sessionCount"`
+	SourceCount       int   `json:"sourceCount"`
+	UnverifiedCount   int64 `json:"unverifiedCount"`
+}
+
+// HarnessImportIssue defines model for HarnessImportIssue.
+type HarnessImportIssue struct {
+	Code            string `json:"code"`
+	Detail          string `json:"detail"`
+	SourceEventId   string `json:"sourceEventId"`
+	SourceSessionId string `json:"sourceSessionId"`
+}
+
+// HarnessImportReport The completed import report. `dryRun` reports WOULD_IMPORT/WOULD_SKIP
+// instead of writing. Counts and outcomes cover only the sessions actually scanned
+// before the run budget; issues carry per-session or per-event failures.
+type HarnessImportReport struct {
+	AttachmentCount int                           `json:"attachmentCount"`
+	ChunkCount      int                           `json:"chunkCount"`
+	DryRun          bool                          `json:"dryRun"`
+	EventCount      int                           `json:"eventCount"`
+	Failed          int                           `json:"failed"`
+	Imported        int                           `json:"imported"`
+	Issues          []HarnessImportIssue          `json:"issues"`
+	Listed          int                           `json:"listed"`
+	Outcomes        []HarnessImportSessionOutcome `json:"outcomes"`
+	Skipped         int                           `json:"skipped"`
+	SourceKind      string                        `json:"sourceKind"`
+}
+
+// HarnessImportSessionOutcome defines model for HarnessImportSessionOutcome.
+type HarnessImportSessionOutcome struct {
+	AttachmentCount int                        `json:"attachmentCount"`
+	ChunkCount      int                        `json:"chunkCount"`
+	ErrorCode       *string                    `json:"errorCode"`
+	ErrorDetail     *string                    `json:"errorDetail"`
+	EventCount      int                        `json:"eventCount"`
+	SourceSessionId string                     `json:"sourceSessionId"`
+	Status          HarnessImportSessionStatus `json:"status"`
+}
+
+// HarnessImportSessionStatus defines model for HarnessImportSessionStatus.
+type HarnessImportSessionStatus string
+
+// HarnessReplayResult defines model for HarnessReplayResult.
+type HarnessReplayResult struct {
+	Edges  int `json:"edges"`
+	Events int `json:"events"`
+
+	// FormatFamily Example: dsh.session
+	FormatFamily string `json:"formatFamily"`
+
+	// FormatVersion Example: 4
+	FormatVersion int `json:"formatVersion"`
+	FrameCount    int `json:"frameCount"`
+
+	// ProjectionHash Deterministic hash of the rebuilt projection.
+	ProjectionHash  string `json:"projectionHash"`
+	Sessions        int    `json:"sessions"`
+	SourceSessionId string `json:"sourceSessionId"`
+	Subagents       int    `json:"subagents"`
+	Tasks           int    `json:"tasks"`
+	Todos           int    `json:"todos"`
+}
+
+// InstanceIdentityView The immutable deployment identity. instanceId is the anchor for instance-layer resources, createdAt is its first-boot instant, schemaVersion is the nullable Flyway schema version (null during M1, filled from M2). Module versions come from GET /api/v1/version; ownerPrincipalId and the boot-time env override state are deliberately absent (spec §5 / §8.3).
 type InstanceIdentityView struct {
 	// CreatedAt First-boot instant when the identity row was written
 	CreatedAt time.Time `json:"createdAt"`
@@ -13080,6 +16828,97 @@ type InstanceIdentityView struct {
 
 	// SchemaVersion Flyway schema version; null during M1 (not reported yet) and filled from M2 — null is not an error
 	SchemaVersion *string `json:"schemaVersion"`
+}
+
+// InstanceManifestNote defines model for InstanceManifestNote.
+type InstanceManifestNote struct {
+	Author    string    `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+	Path      *string   `json:"path"`
+	Text      string    `json:"text"`
+}
+
+// InstanceManifestNotePatch A note write. With `id`, edits the existing note text; without `id`,
+// creates a new note. Author and creation time are server-owned on create and are
+// preserved on edit. A new note requires non-empty text; an existing note may be
+// edited to an empty string.
+type InstanceManifestNotePatch struct {
+	Id   *string `json:"id"`
+	Text string  `json:"text"`
+}
+
+// InstanceManifestPatch The whitelisted mutable manifest fields. At least one mutation is
+// required, and either `If-Match` or `expectedRevision` / `expectedSha256` must be
+// supplied. `instanceId`, `dataRoot`, `versions` and `ports` are intentionally
+// absent because the launcher keeps them immutable.
+type InstanceManifestPatch struct {
+	Description          *string                             `json:"description"`
+	ExpectedRevision     *int64                              `json:"expectedRevision,omitempty"`
+	ExpectedSha256       *string                             `json:"expectedSha256,omitempty"`
+	Labels               *map[string]string                  `json:"labels,omitempty"`
+	Notes                *[]InstanceManifestNotePatch        `json:"notes,omitempty"`
+	Purpose              *string                             `json:"purpose"`
+	RemoveLabelKeys      *[]string                           `json:"removeLabelKeys,omitempty"`
+	RemoveNoteIds        *[]string                           `json:"removeNoteIds,omitempty"`
+	RemoveStorageRootIds *[]string                           `json:"removeStorageRootIds,omitempty"`
+	StorageRoots         *[]InstanceManifestStorageRootPatch `json:"storageRoots,omitempty"`
+}
+
+// InstanceManifestPorts defines model for InstanceManifestPorts.
+type InstanceManifestPorts struct {
+	Agent   int `json:"agent"`
+	Cp      int `json:"cp"`
+	Pg      int `json:"pg"`
+	Runtime int `json:"runtime"`
+	Ui      int `json:"ui"`
+}
+
+// InstanceManifestStorageRoot defines model for InstanceManifestStorageRoot.
+type InstanceManifestStorageRoot struct {
+	Enabled    bool   `json:"enabled"`
+	Kind       string `json:"kind"`
+	Path       string `json:"path"`
+	Priority   int    `json:"priority"`
+	QuotaBytes int64  `json:"quotaBytes"`
+	RootId     string `json:"rootId"`
+}
+
+// InstanceManifestStorageRootPatch An additive storage-root write. Only `rootId` and `path` reach the
+// launcher; existing metadata is preserved for an existing id. Sending an empty
+// `storageRoots` array is refused — roots are removed explicitly by id.
+type InstanceManifestStorageRootPatch struct {
+	Path   string `json:"path"`
+	RootId string `json:"rootId"`
+}
+
+// InstanceManifestVersions defines model for InstanceManifestVersions.
+type InstanceManifestVersions struct {
+	App  string `json:"app"`
+	Mxc  string `json:"mxc"`
+	Node string `json:"node"`
+	Pg   string `json:"pg"`
+}
+
+// InstanceManifestView The launcher-owned instance manifest projection. The launcher schema
+// and atomic writer remain authoritative; the CP does not invent a second schema
+// or parse instance.json itself. `revision` and `sha256` are the CAS expectation
+// for a later patch, also exposed as the response ETag.
+type InstanceManifestView struct {
+	CreatedAt     time.Time                     `json:"createdAt"`
+	DataRoot      string                        `json:"dataRoot"`
+	Description   string                        `json:"description"`
+	InstanceId    openapi_types.UUID            `json:"instanceId"`
+	Labels        map[string]string             `json:"labels"`
+	Notes         []InstanceManifestNote        `json:"notes"`
+	Ports         InstanceManifestPorts         `json:"ports"`
+	Purpose       string                        `json:"purpose"`
+	Revision      int64                         `json:"revision"`
+	SchemaVersion int                           `json:"schemaVersion"`
+	Sha256        string                        `json:"sha256"`
+	StorageRoots  []InstanceManifestStorageRoot `json:"storageRoots"`
+	UpdatedAt     time.Time                     `json:"updatedAt"`
+	Versions      InstanceManifestVersions      `json:"versions"`
 }
 
 // InstanceMcpBindRequest defines model for InstanceMcpBindRequest.
@@ -13098,7 +16937,7 @@ type InstanceMcpCatalogAddResult struct {
 	Availability       InstanceMcpCatalogAddResultAvailability `json:"availability"`
 	CredentialRequired bool                                    `json:"credentialRequired"`
 
-	// Server task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+	// Server / : one row of the instance MCP registry (`mcp_instance_servers`).
 	// `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
 	// shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
 	// currently receives absolute command/args). The row references an existing credential
@@ -13178,13 +17017,112 @@ type InstanceMcpInstallRequestSourceType string
 type InstanceMcpInstallResult struct {
 	PackageView InstanceMcpPackageView `json:"packageView"`
 
-	// Server task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+	// Server / : one row of the instance MCP registry (`mcp_instance_servers`).
 	// `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
 	// shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
 	// currently receives absolute command/args). The row references an existing credential
 	// (`credentialId`) instead of carrying secret material. `packageId`/`packageVersion`
 	// identify the installed package version when the row was created by the installer.
 	Server InstanceMcpServer `json:"server"`
+}
+
+// InstanceMcpNodeDownloadProxyEntryRequest One product form that upserts the `node_download` registry entry and
+// selects it as the instance default in the same transaction.
+type InstanceMcpNodeDownloadProxyEntryRequest struct {
+	// CredentialId Reference to an active credential; the secret is never accepted here.
+	CredentialId *openapi_types.UUID `json:"credentialId"`
+
+	// Host Bare hostname or IP literal; no scheme, path or userinfo.
+	Host string `json:"host"`
+
+	// Label Defaults to `proxyKey` when blank.
+	Label   *string   `json:"label"`
+	NoProxy *[]string `json:"noProxy"`
+	Port    int       `json:"port"`
+
+	// Protocol Managed Node downloads currently support only `http`.
+	Protocol InstanceMcpNodeDownloadProxyEntryRequestProtocol `json:"protocol"`
+
+	// ProxyKey Must not end with `.` or `-` (the registry validates the same shape).
+	ProxyKey string `json:"proxyKey"`
+}
+
+// InstanceMcpNodeDownloadProxyEntryRequestProtocol Managed Node downloads currently support only `http`.
+type InstanceMcpNodeDownloadProxyEntryRequestProtocol string
+
+// InstanceMcpNodeDownloadProxyTestRequest A test candidate used for this request only. Omit the body to test the currently
+// resolved decision. A candidate requires `host`; omitted `port` defaults to 80 and
+// omitted `protocol` defaults to `http`. Only `http` is testable in this version.
+type InstanceMcpNodeDownloadProxyTestRequest struct {
+	CredentialId *openapi_types.UUID                              `json:"credentialId"`
+	Host         *string                                          `json:"host"`
+	NoProxy      *[]string                                        `json:"noProxy"`
+	Port         *int                                             `json:"port"`
+	Protocol     *InstanceMcpNodeDownloadProxyTestRequestProtocol `json:"protocol"`
+}
+
+// InstanceMcpNodeDownloadProxyTestRequestProtocol defines model for InstanceMcpNodeDownloadProxyTestRequest.Protocol.
+type InstanceMcpNodeDownloadProxyTestRequestProtocol string
+
+// InstanceMcpNodeDownloadProxyTestResult defines model for InstanceMcpNodeDownloadProxyTestResult.
+type InstanceMcpNodeDownloadProxyTestResult struct {
+	ElapsedMs int64   `json:"elapsedMs"`
+	Endpoint  *string `json:"endpoint"`
+
+	// ErrorCode `NODE_PROXY_TEST_FAILED` is returned as a 502 problem, not a 200 result.
+	ErrorCode  *string                                      `json:"errorCode"`
+	HttpStatus *int                                         `json:"httpStatus"`
+	ProxyKey   *string                                      `json:"proxyKey"`
+	Result     InstanceMcpNodeDownloadProxyTestResultResult `json:"result"`
+
+	// Source `candidate`, the persisted source, or `direct`.
+	Source string `json:"source"`
+}
+
+// InstanceMcpNodeDownloadProxyTestResultResult defines model for InstanceMcpNodeDownloadProxyTestResult.Result.
+type InstanceMcpNodeDownloadProxyTestResultResult string
+
+// InstanceMcpNodeDownloadProxyView Effective managed-Node download proxy plus the instance boundary.
+// The response deliberately carries a `credentialId` reference,
+// never a credential username, password or decrypted value.
+type InstanceMcpNodeDownloadProxyView struct {
+	AllowDirect       *bool    `json:"allowDirect"`
+	ApprovedProxyKeys []string `json:"approvedProxyKeys"`
+
+	// ConfigError Present when the stored policy points at a broken entry; the page stays readable.
+	ConfigError              *string                                   `json:"configError"`
+	CredentialId             *openapi_types.UUID                       `json:"credentialId"`
+	Direct                   bool                                      `json:"direct"`
+	Environment              *string                                   `json:"environment"`
+	Host                     *string                                   `json:"host"`
+	InstanceDefaultSelection *string                                   `json:"instanceDefaultSelection"`
+	NoProxy                  []string                                  `json:"noProxy"`
+	Port                     *int                                      `json:"port"`
+	Protocol                 *InstanceMcpNodeDownloadProxyViewProtocol `json:"protocol"`
+	ProxyKey                 *string                                   `json:"proxyKey"`
+	Revision                 int64                                     `json:"revision"`
+
+	// Selection Persisted spelling: `direct` or `proxy:<key>`.
+	Selection *string                                `json:"selection"`
+	Source    InstanceMcpNodeDownloadProxyViewSource `json:"source"`
+}
+
+// InstanceMcpNodeDownloadProxyViewProtocol defines model for InstanceMcpNodeDownloadProxyView.Protocol.
+type InstanceMcpNodeDownloadProxyViewProtocol string
+
+// InstanceMcpNodeDownloadProxyViewSource defines model for InstanceMcpNodeDownloadProxyView.Source.
+type InstanceMcpNodeDownloadProxyViewSource string
+
+// InstanceMcpNodeDownloadProxyWriteRequest defines model for InstanceMcpNodeDownloadProxyWriteRequest.
+type InstanceMcpNodeDownloadProxyWriteRequest struct {
+	// AllowDirect Omitted inherits the existing boundary flag.
+	AllowDirect *bool `json:"allowDirect"`
+
+	// ApprovedProxyKeys Omitted inherits the existing approved set; an explicit list replaces it.
+	ApprovedProxyKeys *[]string `json:"approvedProxyKeys"`
+
+	// DefaultSelection `direct` or `proxy:<key>`; blank or null means direct.
+	DefaultSelection *string `json:"defaultSelection"`
 }
 
 // InstanceMcpNodeRuntimeInstallRequest defines model for InstanceMcpNodeRuntimeInstallRequest.
@@ -13209,12 +17147,21 @@ type InstanceMcpNodeRuntimeStatus struct {
 	InstalledBytes int64                            `json:"installedBytes"`
 	Kind           InstanceMcpNodeRuntimeStatusKind `json:"kind"`
 
+	// LastAttemptAt Last persisted download attempt; null when no partial exists.
+	LastAttemptAt *time.Time `json:"lastAttemptAt"`
+
+	// PartialBytes Bytes already retained for an interrupted download; 0 when none.
+	PartialBytes int64 `json:"partialBytes"`
+
 	// PathIsolated True means child env starts from the XH-managed runtime without inheriting a system Node directory.
 	PathIsolated bool                                 `json:"pathIsolated"`
 	Platform     InstanceMcpNodeRuntimeStatusPlatform `json:"platform"`
 
 	// ProbedVersion Output of the managed node --version probe.
 	ProbedVersion *string `json:"probedVersion"`
+
+	// Resumable True when a retained partial archive can be resumed with a Range request.
+	Resumable bool `json:"resumable"`
 
 	// Source Pinned archive URL or local archive path.
 	Source     string                                 `json:"source"`
@@ -13322,7 +17269,7 @@ type InstanceMcpProbeResult struct {
 // InstanceMcpProbeResultResult defines model for InstanceMcpProbeResult.Result.
 type InstanceMcpProbeResultResult string
 
-// InstanceMcpServer task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+// InstanceMcpServer / : one row of the instance MCP registry (`mcp_instance_servers`).
 // `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
 // shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
 // currently receives absolute command/args). The row references an existing credential
@@ -13385,7 +17332,7 @@ type InstanceMcpServerList struct {
 	Servers []InstanceMcpServer `json:"servers"`
 }
 
-// InstanceMcpServerUpsert task-1493 / task-1676 create/update body. `name` is required on create and immutable on
+// InstanceMcpServerUpsert / create/update body. `name` is required on create and immutable on
 // update; every other key is optional and, on update, absent keeps the stored value.
 // transport=stdio requires `command` and accepts `args`/`cwd`; a non-blank `url` is refused
 // with 400 STDIO_COMMAND_LINE_UNSUPPORTED. An `env` key is refused with 400
@@ -13423,12 +17370,12 @@ type InstanceOwnerTransferRequest struct {
 	// Password The current owner's login password (re-authentication, never stored or logged)
 	Password string `json:"password"`
 
-	// Reason PLAN-0767 M1-5: required only on the emergency face (unowned instance or unusable owner pointer); audited verbatim as part of instance_owner_emergency_transferred and ignored on the normal owner-to-owner transfer.
+	// Reason -5: required only on the emergency face (unowned instance or unusable owner pointer); audited verbatim as part of instance_owner_emergency_transferred and ignored on the normal owner-to-owner transfer.
 	Reason       *string            `json:"reason,omitempty"`
 	TargetUserId openapi_types.UUID `json:"targetUserId"`
 }
 
-// InstanceOwnerView PLAN-0580 owner pointer. Deliberately carries no account identifiers (no username/email/name): the users surface is ADMIN-only.
+// InstanceOwnerView  owner pointer. Deliberately carries no account identifiers (no username/email/name): the users surface is ADMIN-only.
 type InstanceOwnerView struct {
 	// AssignedAt ISO-8601 instant; null together with ownerUserId
 	AssignedAt *time.Time `json:"assignedAt"`
@@ -13438,6 +17385,63 @@ type InstanceOwnerView struct {
 
 	// OwnerUserId null when the instance has no ADMIN yet
 	OwnerUserId *openapi_types.UUID `json:"ownerUserId"`
+}
+
+// InstanceUsageView defines model for InstanceUsageView.
+type InstanceUsageView struct {
+	// Limits MULTIUSER-001 multiuser-policy values; 0 means unlimited.
+	Limits UsageLimits `json:"limits"`
+
+	// Source Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+	Source InstanceUsageViewSource `json:"source"`
+
+	// Users Active, non-deleted users.
+	Users int64 `json:"users"`
+}
+
+// InstanceUsageViewSource Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+type InstanceUsageViewSource string
+
+// InterSessionMessage defines model for InterSessionMessage.
+type InterSessionMessage struct {
+	// Body Untrusted text; render as plain text, never as executable content.
+	Body string `json:"body"`
+
+	// ContextEligible The message is never auto-injected; explicit pull records the injection pair.
+	ContextEligible InterSessionMessageContextEligible `json:"contextEligible"`
+	CreatedAt       time.Time                          `json:"createdAt"`
+
+	// FromRunId Present when the sender was a Run.
+	FromRunId     *openapi_types.UUID `json:"fromRunId,omitempty"`
+	FromSessionId openapi_types.UUID  `json:"fromSessionId"`
+	InjectedAt    *time.Time          `json:"injectedAt,omitempty"`
+	InjectedRunId *openapi_types.UUID `json:"injectedRunId,omitempty"`
+	MessageId     openapi_types.UUID  `json:"messageId"`
+	RootSessionId openapi_types.UUID  `json:"rootSessionId"`
+	ToSessionId   openapi_types.UUID  `json:"toSessionId"`
+}
+
+// InterSessionMessageContextEligible The message is never auto-injected; explicit pull records the injection pair.
+type InterSessionMessageContextEligible bool
+
+// InterSessionMessageInjectionResult defines model for InterSessionMessageInjectionResult.
+type InterSessionMessageInjectionResult struct {
+	// Injected True only for the first successful explicit pull.
+	Injected  bool               `json:"injected"`
+	MessageId openapi_types.UUID `json:"messageId"`
+	RunId     openapi_types.UUID `json:"runId"`
+}
+
+// InterSessionMessageList defines model for InterSessionMessageList.
+type InterSessionMessageList struct {
+	Items []InterSessionMessage `json:"items"`
+	RunId openapi_types.UUID    `json:"runId"`
+}
+
+// InterSessionMessageSendRequest No actor field by design; the calling run in the path supplies sender provenance.
+type InterSessionMessageSendRequest struct {
+	Body            string             `json:"body"`
+	TargetSessionId openapi_types.UUID `json:"targetSessionId"`
 }
 
 // InternalAuditAttempt Internal attempt projection: the user tier plus the transport/result references.
@@ -13461,7 +17465,7 @@ type InternalAuditAttempt struct {
 // InternalAuditAttemptStatus defines model for InternalAuditAttempt.Status.
 type InternalAuditAttemptStatus string
 
-// InternalAuditEntry PLAN-0466 internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
+// InternalAuditEntry  internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
 type InternalAuditEntry struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
 
@@ -13486,17 +17490,20 @@ type InternalAuditEntry struct {
 	RuntimeJobId *string             `json:"runtimeJobId"`
 
 	// Scope workspace_job scope (run/session/workspace)
-	Scope     *string             `json:"scope"`
-	SessionId *openapi_types.UUID `json:"sessionId"`
+	Scope *string `json:"scope"`
 
-	// Source Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin
+	// SearchQueryHash Tool_bridge search digest only; the raw query never leaves CP.
+	SearchQueryHash *string             `json:"searchQueryHash"`
+	SessionId       *openapi_types.UUID `json:"sessionId"`
+
+	// Source Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin / tool_bridge constant
 	Source    *string    `json:"source"`
 	StartedAt *time.Time `json:"startedAt"`
 
 	// Status Native domain status/state vocabulary (unknown values are displayed as recorded)
 	Status string `json:"status"`
 
-	// Summary Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null
+	// Summary Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null, tool_bridge → tool_search / tool_call / tool_call_rejected
 	Summary *string `json:"summary"`
 
 	// TerminalOutcome chat_run terminal outcome; null for other types
@@ -13514,7 +17521,7 @@ type InternalAuditEntryType string
 type InternalAuditEntryDetailResponse struct {
 	Attempts []InternalAuditAttempt `json:"attempts"`
 
-	// Entry PLAN-0466 internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
+	// Entry  internal tier: the user tier plus identity/correlation references (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this tier as well.
 	Entry    InternalAuditEntry   `json:"entry"`
 	Timeline []AuditTimelineEvent `json:"timeline"`
 }
@@ -13544,7 +17551,37 @@ type JobOutputChunkJobStatus string
 // JobOutputChunkStream defines model for JobOutputChunk.Stream.
 type JobOutputChunkStream string
 
-// LegacyProviderModelProvider Legacy instance-fallback catalog entry retained for old producers. The current producer is ProviderModelDescriptorService.
+// LayoutRevisionConflictProblem 409 LAYOUT_REVISION_CONFLICT: the patch carried a stale expectedRevision; currentRevision is the stored revision the client must read before retrying.
+type LayoutRevisionConflictProblem struct {
+	// Branch Which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
+	Branch          *string                           `json:"branch,omitempty"`
+	Code            LayoutRevisionConflictProblemCode `json:"code"`
+	CurrentRevision int64                             `json:"currentRevision"`
+
+	// Dependency Unavailable dependency (runtime|agent) on MCP/models proxy failures.
+	Dependency *string                               `json:"dependency,omitempty"`
+	Detail     *string                               `json:"detail,omitempty"`
+	Model      *string                               `json:"model,omitempty"`
+	Outcome    *LayoutRevisionConflictProblemOutcome `json:"outcome,omitempty"`
+	Provider   *string                               `json:"provider,omitempty"`
+
+	// Reason Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
+	Reason    *string `json:"reason,omitempty"`
+	RequestId string  `json:"requestId"`
+	Retryable *bool   `json:"retryable,omitempty"`
+	RunId     *string `json:"runId,omitempty"`
+	Status    int     `json:"status"`
+	Title     string  `json:"title"`
+	Type      string  `json:"type"`
+}
+
+// LayoutRevisionConflictProblemCode defines model for LayoutRevisionConflictProblem.Code.
+type LayoutRevisionConflictProblemCode string
+
+// LayoutRevisionConflictProblemOutcome defines model for LayoutRevisionConflictProblem.Outcome.
+type LayoutRevisionConflictProblemOutcome string
+
+// LegacyProviderModelProvider defines model for LegacyProviderModelProvider.
 type LegacyProviderModelProvider struct {
 	ConfigRevision string          `json:"configRevision"`
 	Models         []ProviderModel `json:"models"`
@@ -13560,7 +17597,7 @@ type LegacyProviderModelProviderStatus string
 
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
-	// Identifier PLAN-0565 ruling #7: email (contains @) or username; renamed from the former email field.
+	// Identifier  ruling #7: email (contains @) or username; renamed from the former email field.
 	Identifier string `json:"identifier"`
 	Password   string `json:"password"`
 }
@@ -13591,7 +17628,7 @@ type McpApprovalRequiredDataRetryHeader string
 // McpApprovalRequiredDataStatus defines model for McpApprovalRequiredData.Status.
 type McpApprovalRequiredDataStatus int
 
-// McpApprovalRequiredError JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session fingerprint exists (PLAN-0328 T1.7/T1.9). The safe extension travels as `error.data` because MCP transports discard non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused (same session + tool + canonical arguments hash) before this response is emitted.
+// McpApprovalRequiredError JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session fingerprint exists . The safe extension travels as `error.data` because MCP transports discard non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused (same session + tool + canonical arguments hash) before this response is emitted.
 type McpApprovalRequiredError struct {
 	Error struct {
 		Code McpApprovalRequiredErrorErrorCode `json:"code"`
@@ -13615,14 +17652,14 @@ type McpApprovalRequiredErrorErrorMessage string
 // McpApprovalRequiredErrorJsonrpc defines model for McpApprovalRequiredError.Jsonrpc.
 type McpApprovalRequiredErrorJsonrpc string
 
-// McpBudgetCapExceededProblem 429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.
+// McpBudgetCapExceededProblem 429 MCP_BUDGET_CAP_EXCEEDED (DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.
 type McpBudgetCapExceededProblem struct {
-	// Branch task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
+	// Branch Which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
 	Branch *string                         `json:"branch,omitempty"`
 	Cap    int64                           `json:"cap"`
 	Code   McpBudgetCapExceededProblemCode `json:"code"`
 
-	// Dependency PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures.
+	// Dependency Unavailable dependency (runtime|agent) on MCP/models proxy failures.
 	Dependency *string `json:"dependency,omitempty"`
 	Detail     *string `json:"detail,omitempty"`
 	Estimate   *struct {
@@ -13636,7 +17673,7 @@ type McpBudgetCapExceededProblem struct {
 	Outcome  *McpBudgetCapExceededProblemOutcome `json:"outcome,omitempty"`
 	Provider *string                             `json:"provider,omitempty"`
 
-	// Reason PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
+	// Reason Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
 	Reason *string `json:"reason,omitempty"`
 
 	// Remaining cap - used; negative when a cap was lowered under existing usage.
@@ -13674,28 +17711,50 @@ type McpBudgetCapExceededProblemOutcome string
 
 // McpBudgetCapInput defines model for McpBudgetCapInput.
 type McpBudgetCapInput struct {
-	MaxBytes   *int64                     `json:"maxBytes,omitempty"`
-	MaxCalls   *int64                     `json:"maxCalls,omitempty"`
-	MaxTokens  *int64                     `json:"maxTokens,omitempty"`
-	ScopeId    openapi_types.UUID         `json:"scopeId"`
+	// DepthLimit Instance scope only; defaults to the resolver limit.
+	DepthLimit *int   `json:"depthLimit"`
+	MaxBytes   *int64 `json:"maxBytes"`
+	MaxCalls   *int64 `json:"maxCalls"`
+
+	// MaxTokens Always refused: MCP calls expose no token usage. Use maxCalls or maxBytes.
+	MaxTokens *int64 `json:"maxTokens"`
+
+	// Period Instance scope only; defaults to month.
+	Period *McpBudgetCapInputPeriod `json:"period"`
+
+	// RunFanoutLimit Instance scope only; defaults to the resolver limit.
+	RunFanoutLimit *int `json:"runFanoutLimit"`
+
+	// ScopeId Omit for instance; required for workspace/session/run.
+	ScopeId    *openapi_types.UUID        `json:"scopeId"`
 	ScopeKind  McpBudgetCapInputScopeKind `json:"scopeKind"`
 	ServerName string                     `json:"serverName"`
 	SoftPct    *int                       `json:"softPct,omitempty"`
 }
+
+// McpBudgetCapInputPeriod Instance scope only; defaults to month.
+type McpBudgetCapInputPeriod string
 
 // McpBudgetCapInputScopeKind defines model for McpBudgetCapInput.ScopeKind.
 type McpBudgetCapInputScopeKind string
 
 // McpBudgetCapView defines model for McpBudgetCapView.
 type McpBudgetCapView struct {
-	MatchedLiveServer bool                      `json:"matchedLiveServer"`
-	MaxBytes          *int64                    `json:"maxBytes,omitempty"`
-	MaxCalls          *int64                    `json:"maxCalls,omitempty"`
-	MaxTokens         *int64                    `json:"maxTokens,omitempty"`
-	ScopeId           openapi_types.UUID        `json:"scopeId"`
-	ScopeKind         McpBudgetCapViewScopeKind `json:"scopeKind"`
-	ServerName        string                    `json:"serverName"`
-	SoftPct           int                       `json:"softPct"`
+	DepthLimit        *int   `json:"depthLimit"`
+	MatchedLiveServer bool   `json:"matchedLiveServer"`
+	MaxBytes          *int64 `json:"maxBytes"`
+	MaxCalls          *int64 `json:"maxCalls"`
+
+	// MaxTokens Always refused: MCP calls expose no token usage. Use maxCalls or maxBytes.
+	MaxTokens      *int64  `json:"maxTokens"`
+	Period         *string `json:"period"`
+	RunFanoutLimit *int    `json:"runFanoutLimit"`
+
+	// ScopeId Omit for instance; required for workspace/session/run.
+	ScopeId    *openapi_types.UUID       `json:"scopeId"`
+	ScopeKind  McpBudgetCapViewScopeKind `json:"scopeKind"`
+	ServerName string                    `json:"serverName"`
+	SoftPct    int                       `json:"softPct"`
 }
 
 // McpBudgetCapViewScopeKind defines model for McpBudgetCapView.ScopeKind.
@@ -13709,9 +17768,72 @@ type McpBudgetMetricUsage struct {
 	Used      int64  `json:"used"`
 }
 
-// McpServerStatusList PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, `sinceMs` is Unix milliseconds.
+// McpBudgetSnapshot defines model for McpBudgetSnapshot.
+type McpBudgetSnapshot struct {
+	DepthLimit     int                      `json:"depthLimit"`
+	Layers         []McpBudgetSnapshotLayer `json:"layers"`
+	Period         McpBudgetSnapshotPeriod  `json:"period"`
+	RunFanoutLimit int                      `json:"runFanoutLimit"`
+	ServerName     string                   `json:"serverName"`
+	WindowStart    time.Time                `json:"windowStart"`
+}
+
+// McpBudgetSnapshotPeriod defines model for McpBudgetSnapshot.Period.
+type McpBudgetSnapshotPeriod string
+
+// McpBudgetSnapshotLayer defines model for McpBudgetSnapshotLayer.
+type McpBudgetSnapshotLayer struct {
+	Bytes                  McpBudgetSnapshotMetric      `json:"bytes"`
+	Calls                  McpBudgetSnapshotMetric      `json:"calls"`
+	DepthLimit             int                          `json:"depthLimit"`
+	Kind                   McpBudgetSnapshotLayerKind   `json:"kind"`
+	Period                 McpBudgetSnapshotLayerPeriod `json:"period"`
+	RunFanoutLimit         int                          `json:"runFanoutLimit"`
+	ScopeId                string                       `json:"scopeId"`
+	ServerName             string                       `json:"serverName"`
+	SoftPct                int                          `json:"softPct"`
+	SoftThresholdTriggered bool                         `json:"softThresholdTriggered"`
+	WindowStart            time.Time                    `json:"windowStart"`
+}
+
+// McpBudgetSnapshotLayerKind defines model for McpBudgetSnapshotLayer.Kind.
+type McpBudgetSnapshotLayerKind string
+
+// McpBudgetSnapshotLayerPeriod defines model for McpBudgetSnapshotLayer.Period.
+type McpBudgetSnapshotLayerPeriod string
+
+// McpBudgetSnapshotMetric defines model for McpBudgetSnapshotMetric.
+type McpBudgetSnapshotMetric struct {
+	Configured *int64 `json:"configured"`
+	Effective  *int64 `json:"effective"`
+
+	// Remaining effective - used; null when no effective cap exists.
+	Remaining *int64 `json:"remaining"`
+
+	// SourceLayer The layer that produced the effective value.
+	SourceLayer *string `json:"sourceLayer"`
+	Used        int64   `json:"used"`
+}
+
+// McpServerStatusList Stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, and `sinceMs` is Unix milliseconds. `executionMode` and `hostLane` are the additive capability declaration. On `windows-host` / `windows-mxc` the stdio MCP process is a Windows host child and does not enter the MXC sandbox; `windows-host` path scope is advisory only. Docker stays frozen (`docker-frozen`, available false).
 type McpServerStatusList struct {
-	Count   int `json:"count"`
+	Count int `json:"count"`
+
+	// ExecutionMode Workspace execution mode that owns this MCP session registry.
+	ExecutionMode *McpServerStatusListExecutionMode `json:"executionMode,omitempty"`
+
+	// HostLane Read-only process-location declaration for the stdio MCP lane. `hostProcess=true` means the MCP server is a Windows host child; `entersMxcSandbox` must stay false even on `windows-mxc`. `pathScopeAdvisoryOnly` is true only for the unrestricted `windows-host` mode. Docker and unknown lanes report `available=false` with a reason.
+	HostLane *struct {
+		Available             bool                            `json:"available"`
+		EntersMxcSandbox      bool                            `json:"entersMxcSandbox"`
+		HostProcess           bool                            `json:"hostProcess"`
+		Lane                  McpServerStatusListHostLaneLane `json:"lane"`
+		PathScopeAdvisoryOnly bool                            `json:"pathScopeAdvisoryOnly"`
+
+		// ProcessHost Example: windows-host
+		ProcessHost string  `json:"processHost"`
+		Reason      *string `json:"reason"`
+	} `json:"hostLane,omitempty"`
 	Servers []struct {
 		Attempt int `json:"attempt"`
 
@@ -13726,6 +17848,12 @@ type McpServerStatusList struct {
 	} `json:"servers"`
 }
 
+// McpServerStatusListExecutionMode Workspace execution mode that owns this MCP session registry.
+type McpServerStatusListExecutionMode string
+
+// McpServerStatusListHostLaneLane defines model for McpServerStatusList.HostLane.Lane.
+type McpServerStatusListHostLaneLane string
+
 // McpServerStatusListServersState defines model for McpServerStatusList.Servers.State.
 type McpServerStatusListServersState string
 
@@ -13738,7 +17866,7 @@ type MePermissions struct {
 	Workspaces           *[]MePermissionsWorkspace `json:"workspaces,omitempty"`
 }
 
-// MePermissionsAtom task-415 (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before task-415 the projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is listed in sources (the hit-source audit the permission-face rule asks for).
+// MePermissionsAtom  (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before the projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is listed in sources (the hit-source audit the permission-face rule asks for).
 type MePermissionsAtom struct {
 	ActionClass *string `json:"actionClass,omitempty"`
 
@@ -13749,7 +17877,7 @@ type MePermissionsAtom struct {
 	Sources *[]MePermissionsAtomSource `json:"sources,omitempty"`
 }
 
-// MePermissionsAtomSource task-415: where one effective atom came from. source is the grant provenance (preset / spawn / template / credential_binding / agent_default); roleName is the bound preset for source=preset; grantId addresses the durable row for audit.
+// MePermissionsAtomSource Where one effective atom came from. source is the grant provenance (preset / spawn / template / credential_binding / agent_default); roleName is the bound preset for source=preset; grantId addresses the durable row for audit.
 type MePermissionsAtomSource struct {
 	GrantId   *openapi_types.UUID               `json:"grantId,omitempty"`
 	RoleName  *string                           `json:"roleName"`
@@ -13771,18 +17899,19 @@ type MePermissionsWorkspace struct {
 
 // MemberAddRequest defines model for MemberAddRequest.
 type MemberAddRequest struct {
-	Role MemberAddRequestRole `json:"role"`
+	// Role Defaults to EDITOR when omitted.
+	Role *MemberAddRequestRole `json:"role,omitempty"`
 
-	// Username Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
+	// Username Unique account username ( ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).
 	Username string `json:"username"`
 }
 
-// MemberAddRequestRole defines model for MemberAddRequest.Role.
+// MemberAddRequestRole Defaults to EDITOR when omitted.
 type MemberAddRequestRole string
 
 // MemberCandidateView defines model for MemberCandidateView.
 type MemberCandidateView struct {
-	// Email Optional account email (task-1413).
+	// Email Optional account email .
 	Email    *string            `json:"email"`
 	Name     *string            `json:"name"`
 	UserId   openapi_types.UUID `json:"userId"`
@@ -13797,22 +17926,73 @@ type MemberPresetUpdateRequest struct {
 // MemberPresetUpdateRequestRole defines model for MemberPresetUpdateRequest.Role.
 type MemberPresetUpdateRequestRole string
 
+// MemberSubjectSummaryView The exact CP response for one human member in one Workspace. Counts cover the full cohort; the nested sessions list is capped at limit and each row is independently redacted.
+type MemberSubjectSummaryView struct {
+	Approvals struct {
+		All      int64 `json:"all"`
+		Approved int64 `json:"approved"`
+		Expired  int64 `json:"expired"`
+		Pending  int64 `json:"pending"`
+		Rejected int64 `json:"rejected"`
+	} `json:"approvals"`
+	Decisions struct {
+		All   int64 `json:"all"`
+		Allow int64 `json:"allow"`
+		Defer int64 `json:"defer"`
+		Deny  int64 `json:"deny"`
+	} `json:"decisions"`
+	Sessions struct {
+		Counts struct {
+			All         int `json:"all"`
+			Owned       int `json:"owned"`
+			Participant int `json:"participant"`
+		} `json:"counts"`
+		Limit    int `json:"limit"`
+		Sessions []struct {
+			Archived             bool                                         `json:"archived"`
+			CreatedAt            *time.Time                                   `json:"createdAt"`
+			Id                   openapi_types.UUID                           `json:"id"`
+			Kind                 *string                                      `json:"kind"`
+			Readable             bool                                         `json:"readable"`
+			Role                 MemberSubjectSummaryViewSessionsSessionsRole `json:"role"`
+			SpawnedAt            *time.Time                                   `json:"spawnedAt"`
+			SpawnedFromSessionId *openapi_types.UUID                          `json:"spawnedFromSessionId"`
+
+			// Title Null whenever readable=false; also null for a readable Session without a title.
+			Title     *string    `json:"title"`
+			UpdatedAt *time.Time `json:"updatedAt"`
+		} `json:"sessions"`
+		Truncated bool `json:"truncated"`
+	} `json:"sessions"`
+	SubjectUserId openapi_types.UUID `json:"subjectUserId"`
+	Tasks         struct {
+		All        int64 `json:"all"`
+		Completed  int64 `json:"completed"`
+		InProgress int64 `json:"inProgress"`
+		Pending    int64 `json:"pending"`
+	} `json:"tasks"`
+	WorkspaceId openapi_types.UUID `json:"workspaceId"`
+}
+
+// MemberSubjectSummaryViewSessionsSessionsRole defines model for MemberSubjectSummaryView.Sessions.Sessions.Role.
+type MemberSubjectSummaryViewSessionsSessionsRole string
+
 // MemberView defines model for MemberView.
 type MemberView struct {
 	// CreatedAt Membership creation time (the joined-at value).
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Email Optional account email (task-1413); null for a member who registered without one. The field is always present, its value may be null.
+	// Email Optional account email ; null for a member who registered without one. The field is always present, its value may be null.
 	Email *string `json:"email"`
 	Name  *string `json:"name"`
 
-	// Role Canonical role; legacy ADMIN/MEMBER rows project as EDITOR (PLAN-0559).
+	// Role Canonical role; legacy ADMIN/MEMBER rows project as EDITOR .
 	Role     MemberViewRole     `json:"role"`
 	UserId   openapi_types.UUID `json:"userId"`
 	Username string             `json:"username"`
 }
 
-// MemberViewRole Canonical role; legacy ADMIN/MEMBER rows project as EDITOR (PLAN-0559).
+// MemberViewRole Canonical role; legacy ADMIN/MEMBER rows project as EDITOR .
 type MemberViewRole string
 
 // ModelLimit defines model for ModelLimit.
@@ -13906,7 +18086,7 @@ type OrgUnitCreateRequest struct {
 type OrgUnitCreatedResponse struct {
 	Id openapi_types.UUID `json:"id"`
 
-	// Path The de-hyphenated ltree path (D-1116). A materialized index, not a second source of truth: parent_id decides the shape and the writer keeps them agreeing.
+	// Path The de-hyphenated ltree path . A materialized index, not a second source of truth: parent_id decides the shape and the writer keeps them agreeing.
 	Path string `json:"path"`
 }
 
@@ -13998,11 +18178,17 @@ type OrgUnitNode struct {
 	// HasChildren true when at least one unit has parent_id = this id — lets a tree UI decide whether expanding is worth a request.
 	HasChildren bool               `json:"hasChildren"`
 	Id          openapi_types.UUID `json:"id"`
-	Name        string             `json:"name"`
+
+	// Kind The closed node-kind vocabulary (V275 / ). root parent_id is null; central stops ancestor grant inheritance; team is the ordinary business or guard group. Parsed from org_units.kind, never supplied on create.
+	Kind OrgUnitNodeKind `json:"kind"`
+	Name string          `json:"name"`
 
 	// ParentId null for a root unit.
 	ParentId *openapi_types.UUID `json:"parentId"`
 }
+
+// OrgUnitNodeKind The closed node-kind vocabulary (V275 / ). root parent_id is null; central stops ancestor grant inheritance; team is the ordinary business or guard group. Parsed from org_units.kind, never supplied on create.
+type OrgUnitNodeKind string
 
 // OrgUnitNodeListResponse defines model for OrgUnitNodeListResponse.
 type OrgUnitNodeListResponse struct {
@@ -14034,7 +18220,7 @@ type PendingApprovalSummary struct {
 	WorkspaceId       openapi_types.UUID `json:"workspaceId"`
 }
 
-// PersonaRevision task-1675: one append-only persona revision. `systemPrompt` may be null when the
+// PersonaRevision One append-only persona revision. `systemPrompt` may be null when the
 // persona was explicitly cleared (the clear is itself a revision). The current
 // revision is the highest `revision` value / first item of the list.
 type PersonaRevision struct {
@@ -14046,7 +18232,7 @@ type PersonaRevision struct {
 	SystemPrompt *string `json:"systemPrompt"`
 }
 
-// PluginActionView One action declared by the installed manifest, projected for the catalog. `actionClass` and `resourceType` are manifest vocabulary; T1.1 does not interpret them.
+// PluginActionView One action declared by the installed manifest, projected for the catalog. `actionClass` and `resourceType` are manifest vocabulary; does not interpret them.
 type PluginActionView struct {
 	ActionClass string `json:"actionClass"`
 	Name        string `json:"name"`
@@ -14074,7 +18260,7 @@ type PluginAttachRequest struct {
 	BindingId openapi_types.UUID `json:"bindingId"`
 }
 
-// PluginAttachResult Result of an attach. Idempotent for an already-active pair (revision unchanged); a detached pair is revived with revision+1. `catalogVersion` is the per-session revision high-water mark today (T1.6 replaces it with the catalog sequence).
+// PluginAttachResult Result of an attach. Idempotent for an already-active pair (revision unchanged); a detached pair is revived with revision+1. `catalogVersion` is the per-session revision high-water mark today ( replaces it with the catalog sequence).
 type PluginAttachResult struct {
 	BindingId      *openapi_types.UUID `json:"bindingId,omitempty"`
 	CatalogVersion *int                `json:"catalogVersion,omitempty"`
@@ -14084,7 +18270,7 @@ type PluginAttachResult struct {
 	Revision          *int  `json:"revision,omitempty"`
 }
 
-// PluginAuthorizationSummary Three sets — manifest-requested, binding-granted, and their intersection — plus the grant source of every effective atom. PLAN-0691 T1.3 delivered the `PLUGIN_BIND` authorization takeover on binding write paths; this projection stays the read-only explanation surface (`effectiveAtoms` is `grantedAtoms ∩ requestedAtoms`).
+// PluginAuthorizationSummary Three sets — manifest-requested, binding-granted, and their intersection — plus the grant source of every effective atom. delivered the `PLUGIN_BIND` authorization takeover on binding write paths; this projection stays the read-only explanation surface (`effectiveAtoms` is `grantedAtoms ∩ requestedAtoms`).
 type PluginAuthorizationSummary struct {
 	BindingId *openapi_types.UUID `json:"bindingId,omitempty"`
 
@@ -14256,7 +18442,7 @@ type PolicyDomainView struct {
 	ActionClass      string                             `json:"actionClass"`
 	ConfiguredLayers []PolicyDomainViewConfiguredLayers `json:"configuredLayers"`
 
-	// EffectiveLayer Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only: this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared default layer currently reaches runtime policy only through the config surface's `approval-policy` domain. Listing the value here does not promise the view emits it (PLAN-0766 follow-up, see listPolicyDomains).
+	// EffectiveLayer Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only: this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared default layer currently reaches runtime policy only through the config surface's `approval-policy` domain. Listing the value here does not promise the view emits it ( follow-up, see listPolicyDomains).
 	EffectiveLayer PolicyDomainViewEffectiveLayer `json:"effectiveLayer"`
 	RuleCounts     map[string]int                 `json:"ruleCounts"`
 }
@@ -14264,7 +18450,7 @@ type PolicyDomainView struct {
 // PolicyDomainViewConfiguredLayers defines model for PolicyDomainView.ConfiguredLayers.
 type PolicyDomainViewConfiguredLayers string
 
-// PolicyDomainViewEffectiveLayer Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only: this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared default layer currently reaches runtime policy only through the config surface's `approval-policy` domain. Listing the value here does not promise the view emits it (PLAN-0766 follow-up, see listPolicyDomains).
+// PolicyDomainViewEffectiveLayer Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only: this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared default layer currently reaches runtime policy only through the config surface's `approval-policy` domain. Listing the value here does not promise the view emits it ( follow-up, see listPolicyDomains).
 type PolicyDomainViewEffectiveLayer string
 
 // PolicyMode defines model for PolicyMode.
@@ -14293,7 +18479,7 @@ type PolicyModeUpdateResponse struct {
 // PolicyModeUpdateResponseScope defines model for PolicyModeUpdateResponse.Scope.
 type PolicyModeUpdateResponseScope string
 
-// PresetGovernanceAtomView task-948 R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted.
+// PresetGovernanceAtomView  R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted.
 type PresetGovernanceAtomView struct {
 	// ActionClass Canonical atom name, e.g. action:read or WRITE_INSTANCE_CONTENT.
 	ActionClass string `json:"actionClass"`
@@ -14392,31 +18578,37 @@ type PresetGovernanceSummaryView struct {
 	Overridden int  `json:"overridden"`
 }
 
+// PrincipalSessionCounts defines model for PrincipalSessionCounts.
+type PrincipalSessionCounts struct {
+	All    int `json:"all"`
+	Guard  int `json:"guard"`
+	Member int `json:"member"`
+}
+
 // PrincipalSessionListResponse defines model for PrincipalSessionListResponse.
 type PrincipalSessionListResponse struct {
-	// Counts task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.
+	// Counts Per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.
 	Counts struct {
-		// All task-19: every participating Session (PRIMARY + MEMBER + GUARD) in the cohort.
-		All     int `json:"all"`
-		Guard   int `json:"guard"`
-		Member  int `json:"member"`
-		Primary int `json:"primary"`
+		// All Every participating Session (MEMBER + GUARD) in the cohort.
+		All    int `json:"all"`
+		Guard  int `json:"guard"`
+		Member int `json:"member"`
 	} `json:"counts"`
 
-	// IncludeArchived task-19: echo of the applied archived opt-in; rows and counts share this one switch.
+	// IncludeArchived Echo of the applied archived opt-in; rows and counts share this one switch.
 	IncludeArchived bool `json:"includeArchived"`
 
-	// Limit task-19: the effective row cap.
+	// Limit The effective row cap.
 	Limit int `json:"limit"`
 
-	// PrincipalId task-19: the Agent principal whose participant rows were read.
+	// PrincipalId The Agent principal whose participant rows were read.
 	PrincipalId openapi_types.UUID    `json:"principalId"`
 	Sessions    []PrincipalSessionRow `json:"sessions"`
 
-	// Truncated task-19: true when the cohort exceeded limit; the counts stay complete.
+	// Truncated True when the cohort exceeded limit; the counts stay complete.
 	Truncated bool `json:"truncated"`
 
-	// WorkspaceId task-19: the authorizing Workspace echoed back; the cohort was filtered to it.
+	// WorkspaceId The authorizing Workspace echoed back; the cohort was filtered to it.
 	WorkspaceId openapi_types.UUID `json:"workspaceId"`
 }
 
@@ -14426,44 +18618,64 @@ type PrincipalSessionRow struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// Kind task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.
+	// Kind Sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.
 	Kind *PrincipalSessionRowKind `json:"kind"`
 
-	// Readable task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.
+	// Readable Whether the CALLER may read this Session (owner, or an enabled HUMAN participant; b keeps managers out). Independent of the count — an unreadable row is still counted.
 	Readable bool `json:"readable"`
 
-	// Role task-19: the subject's role in this Session (session_participants.role). This is the row that made the Session part of the cohort.
+	// Role OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD.
 	Role      PrincipalSessionRowRole `json:"role"`
 	SpawnedAt *time.Time              `json:"spawnedAt"`
 
-	// SpawnedFromSessionId task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.
+	// SpawnedFromSessionId Sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.
 	SpawnedFromSessionId *openapi_types.UUID `json:"spawnedFromSessionId"`
 
-	// Title task-19: the Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).
+	// Title The Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).
 	Title     *string   `json:"title"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
-// PrincipalSessionRowKind task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.
+// PrincipalSessionRowKind Sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.
 type PrincipalSessionRowKind string
 
-// PrincipalSessionRowRole task-19: the subject's role in this Session (session_participants.role). This is the row that made the Session part of the cohort.
+// PrincipalSessionRowRole OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD.
 type PrincipalSessionRowRole string
+
+// PrincipalUsageView defines model for PrincipalUsageView.
+type PrincipalUsageView struct {
+	ActiveSessions     int64 `json:"activeSessions"`
+	BlobBytes          int64 `json:"blobBytes"`
+	HarnessImportBytes int64 `json:"harnessImportBytes"`
+
+	// Limits MULTIUSER-001 multiuser-policy values; 0 means unlimited.
+	Limits UsageLimits `json:"limits"`
+
+	// PrincipalId Always the authenticated caller.
+	PrincipalId openapi_types.UUID `json:"principalId"`
+
+	// Source Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+	Source     PrincipalUsageViewSource `json:"source"`
+	Workspaces int64                    `json:"workspaces"`
+}
+
+// PrincipalUsageViewSource Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+type PrincipalUsageViewSource string
 
 // ProblemDetails defines model for ProblemDetails.
 type ProblemDetails struct {
-	// Branch task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
+	// Branch Which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
 	Branch *string `json:"branch,omitempty"`
 	Code   string  `json:"code"`
 
-	// Dependency PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures.
+	// Dependency Unavailable dependency (runtime|agent) on MCP/models proxy failures.
 	Dependency *string                `json:"dependency,omitempty"`
 	Detail     *string                `json:"detail,omitempty"`
 	Model      *string                `json:"model,omitempty"`
 	Outcome    *ProblemDetailsOutcome `json:"outcome,omitempty"`
 	Provider   *string                `json:"provider,omitempty"`
 
-	// Reason PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
+	// Reason Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
 	Reason    *string `json:"reason,omitempty"`
 	RequestId string  `json:"requestId"`
 	Retryable *bool   `json:"retryable,omitempty"`
@@ -14478,21 +18690,29 @@ type ProblemDetailsOutcome string
 
 // ProviderApiTypeCapability defines model for ProviderApiTypeCapability.
 type ProviderApiTypeCapability struct {
-	// Tools PLAN-0591 decision source per (providerId, apiTypeId, version); omitted is treated as unsupported (fail-closed) at runtime.
+	// Tools Decision source per (providerId, apiTypeId, version); omitted is treated as unsupported (fail-closed) at runtime.
 	Tools *bool `json:"tools,omitempty"`
 
-	// Vision PLAN-0605 decision source for image input per (providerId, apiTypeId, version); omitted is treated as unsupported (fail-closed) at runtime. Renderer support in the Agent build is a separate precondition.
+	// Vision Decision source for image input per (providerId, apiTypeId, version); omitted is treated as unsupported (fail-closed) at runtime. Renderer support in the Agent build is a separate precondition.
 	Vision *bool `json:"vision,omitempty"`
+}
+
+// ProviderCapabilityOverride Evidence-bearing per-connection capability override. Enabling tools on a non-chat wire shape is rejected; a present boolean requires evidence.
+type ProviderCapabilityOverride struct {
+	Evidence  *string `json:"evidence,omitempty"`
+	Streaming *bool   `json:"streaming,omitempty"`
+	Tools     *bool   `json:"tools,omitempty"`
+	Vision    *bool   `json:"vision,omitempty"`
 }
 
 // ProviderCatalogResponse defines model for ProviderCatalogResponse.
 type ProviderCatalogResponse struct {
-	// CatalogRevision PLAN-0591: v2 adds per-API-Type tool capability and provider supports.toolsPartial. PLAN-0605: v3 adds per-API-Type vision capability and provider supports.visionPartial.
+	// CatalogRevision V2 adds per-API-Type tool capability and provider supports.toolsPartial. : v3 adds per-API-Type vision capability and provider supports.visionPartial. keeps the catalog revision at v3 while adding the auto discovery intent to the projected enum.
 	CatalogRevision ProviderCatalogResponseCatalogRevision `json:"catalogRevision"`
 	Providers       []ProviderDefinition                   `json:"providers"`
 }
 
-// ProviderCatalogResponseCatalogRevision PLAN-0591: v2 adds per-API-Type tool capability and provider supports.toolsPartial. PLAN-0605: v3 adds per-API-Type vision capability and provider supports.visionPartial.
+// ProviderCatalogResponseCatalogRevision V2 adds per-API-Type tool capability and provider supports.toolsPartial. : v3 adds per-API-Type vision capability and provider supports.visionPartial. keeps the catalog revision at v3 while adding the auto discovery intent to the projected enum.
 type ProviderCatalogResponseCatalogRevision string
 
 // ProviderConnection One logical provider connection slot. The unique key is (scope, ownerId, providerId, connectionKey). USER is owned by the caller, WORKSPACE by the connection workspace and INSTANCE is a whole-deployment shared default owned by the deployment instance identifier (never a user or workspace id); SYSTEM is a legacy value that is read-only and can no longer be created. INSTANCE rows are managed only with cap:instance:admin (CAP_INSTANCE_ADMIN: create/update/verify/delete) and are listed only to instance admins; ordinary users never see them but runtime resolution still consumes them. Secrets never appear in this view: apiKey is write-only, credentialId is a vault reference and maskedKey is always null. An model-config profile (providerId, connectionKey) is resolved as one whole unit through the layer chain workspace profile -> workspace-default profile -> user profile -> instance profile (the first configured layer wins, no key-level merge). The connection belongs to the layer that supplied the profile (workspace and workspace-default profiles -> WORKSPACE, user profile -> the consuming user's USER connection, instance profile -> the consuming user's USER connection); a missing layer connection falls back to the INSTANCE connection as the last resort, and no other layer's connection is searched. The first enabled + READY match wins; none matches returns 409 LLM_PROFILE_CONFLICT, never a silent fallback.
@@ -14500,9 +18720,30 @@ type ProviderConnection struct {
 	ApiTypeId      *string `json:"apiTypeId,omitempty"`
 	ApiTypeVersion *int    `json:"apiTypeVersion,omitempty"`
 	BaseUrl        *string `json:"baseUrl"`
-	ConnectionKey  string  `json:"connectionKey"`
 
-	// CredentialId PLAN-0553: owner-neutral reference into the credential vault; null means no key. A USER/WORKSPACE connection links the credential of its owner; an INSTANCE connection links a USER lease-tier credential of the admin who created it, and every consumer resolves that secret server-side through short-lived leases (it is never returned). Credentials themselves stay USER/WORKSPACE-owned: there is no INSTANCE credential ownership.
+	// CapabilityChat Effective chat capability.
+	CapabilityChat *bool `json:"capabilityChat,omitempty"`
+
+	// CapabilityEmbedding Effective embedding capability.
+	CapabilityEmbedding *bool `json:"capabilityEmbedding,omitempty"`
+
+	// CapabilityEvidence Catalog evidence reference plus any explicit override evidence; never secret material.
+	CapabilityEvidence *string `json:"capabilityEvidence,omitempty"`
+
+	// CapabilityProfile Named effective capability profile after the catalog decision and optional connection override (for example openai-chat-tools or openai-embeddings; an override appends +connection-override).
+	CapabilityProfile *string `json:"capabilityProfile,omitempty"`
+
+	// CapabilityStreaming Effective streaming capability.
+	CapabilityStreaming *bool `json:"capabilityStreaming,omitempty"`
+
+	// CapabilityTools Effective tool-calling capability.
+	CapabilityTools *bool `json:"capabilityTools,omitempty"`
+
+	// CapabilityVision Effective image-input capability.
+	CapabilityVision *bool  `json:"capabilityVision,omitempty"`
+	ConnectionKey    string `json:"connectionKey"`
+
+	// CredentialId Owner-neutral reference into the credential vault; null means no key. A USER/WORKSPACE connection links the credential of its owner; an INSTANCE connection links a USER lease-tier credential of the admin who created it, and every consumer resolves that secret server-side through short-lived leases (it is never returned). Credentials themselves stay USER/WORKSPACE-owned: there is no INSTANCE credential ownership.
 	CredentialId   *openapi_types.UUID `json:"credentialId"`
 	Enabled        bool                `json:"enabled"`
 	HasKey         *bool               `json:"hasKey,omitempty"`
@@ -14515,20 +18756,20 @@ type ProviderConnection struct {
 	// MaskedKey Always null; ordinary reads never derive a credential suffix.
 	MaskedKey *string `json:"maskedKey"`
 
-	// MaxInflight PLAN-0622 resource governor: concurrent lease ceiling; null = unlimited.
+	// MaxInflight  resource governor: concurrent lease ceiling; null = unlimited.
 	MaxInflight *int `json:"maxInflight"`
 
 	// MaxQueue Reserved queue depth for this connection; admission never blocks, over-limit is refused with 429 RESOURCE_EXHAUSTED.
 	MaxQueue       *int                             `json:"maxQueue"`
 	ModelDiscovery ProviderConnectionModelDiscovery `json:"modelDiscovery"`
 
-	// ModelDiscoveryUrl R17: optional absolute http(s) model-list URL. Only consulted when modelDiscovery is remote-models; null/absent falls back to {baseUrl}/models. Non-http(s) values are rejected with 400 and field=modelDiscoveryUrl.
+	// ModelDiscoveryUrl R17/: optional absolute http(s) model-list URL. Consulted when modelDiscovery is auto or remote-models; null/absent falls back to {baseUrl}/models. Non-http(s) values are rejected with 400 and field=modelDiscoveryUrl.
 	ModelDiscoveryUrl *string `json:"modelDiscoveryUrl"`
 
-	// ModelDiscoveryUrlCrossOrigin R17: true when the stored modelDiscoveryUrl has a different origin than baseUrl (warning only, never a rejection). false when modelDiscoveryUrl is null or modelDiscovery is not remote-models.
+	// ModelDiscoveryUrlCrossOrigin R17/: true when the stored modelDiscoveryUrl has a different origin than baseUrl (warning only, never a rejection). false when modelDiscoveryUrl is null or modelDiscovery is curated/manual.
 	ModelDiscoveryUrlCrossOrigin *bool `json:"modelDiscoveryUrlCrossOrigin,omitempty"`
 
-	// ModelDiscoveryUrlIgnoredReason R17: set on a write where modelDiscoveryUrl cannot take effect because modelDiscovery is not remote-models; null otherwise.
+	// ModelDiscoveryUrlIgnoredReason R17/: set on a write where modelDiscoveryUrl cannot take effect because modelDiscovery is curated/manual; null otherwise.
 	ModelDiscoveryUrlIgnoredReason *string `json:"modelDiscoveryUrlIgnoredReason"`
 
 	// ModelLimits Per-model overrides; an entry inherits the omitted connection-level value.
@@ -14541,9 +18782,12 @@ type ProviderConnection struct {
 	Revision   *int    `json:"revision,omitempty"`
 
 	// Scope Owner scope. USER = the caller; WORKSPACE = the connection workspace; INSTANCE = a whole-deployment shared default owned by the deployment instance identifier; SYSTEM is legacy read-only and can no longer be created.
-	Scope         *ProviderConnectionScope `json:"scope,omitempty"`
-	Status        ProviderConnectionStatus `json:"status"`
-	WindowSeconds *int                     `json:"windowSeconds"`
+	Scope  *ProviderConnectionScope `json:"scope,omitempty"`
+	Status ProviderConnectionStatus `json:"status"`
+
+	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
+	TransportHeaders *ProviderTransportHeaders `json:"transportHeaders,omitempty"`
+	WindowSeconds    *int                      `json:"windowSeconds"`
 
 	// WindowTokenBudget Token budget per windowSeconds for this connection.
 	WindowTokenBudget *int64 `json:"windowTokenBudget"`
@@ -14570,15 +18814,20 @@ type ProviderConnectionCreateRequest struct {
 	ApiTypeId      *string `json:"apiTypeId,omitempty"`
 	ApiTypeVersion *int    `json:"apiTypeVersion,omitempty"`
 	BaseUrl        *string `json:"baseUrl"`
-	ConnectionKey  string  `json:"connectionKey"`
+
+	// CapabilityOverride Evidence-bearing per-connection capability override. Enabling tools on a non-chat wire shape is rejected; a present boolean requires evidence.
+	CapabilityOverride *ProviderCapabilityOverride `json:"capabilityOverride,omitempty"`
+	ConnectionKey      string                      `json:"connectionKey"`
 
 	// CredentialId Links an existing credential the caller may use; mutually exclusive with apiKey. For scope=INSTANCE it must be a credential the admin caller may use (their own USER lease-tier credential); the shared connection leases it server-side for every consumer and the credential row stays visible only to its owner.
-	CredentialId   *openapi_types.UUID                            `json:"credentialId"`
-	Label          string                                         `json:"label"`
-	ManualModels   *[]string                                      `json:"manualModels,omitempty"`
+	CredentialId *openapi_types.UUID `json:"credentialId"`
+	Label        string              `json:"label"`
+	ManualModels *[]string           `json:"manualModels,omitempty"`
+
+	// ModelDiscovery Discovery intent; omission selects the catalog pair/provider intent. auto probes the model catalogue first and may fall back to a non-empty manual list.
 	ModelDiscovery *ProviderConnectionCreateRequestModelDiscovery `json:"modelDiscovery"`
 
-	// ModelDiscoveryUrl R17: optional absolute http(s) model-list URL; ignored (with modelDiscoveryUrlIgnoredReason echoed) unless modelDiscovery is remote-models. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.
+	// ModelDiscoveryUrl R17/: optional absolute http(s) model-list URL; consulted for auto and remote-models, and ignored (with modelDiscoveryUrlIgnoredReason echoed) otherwise. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.
 	ModelDiscoveryUrl *string `json:"modelDiscoveryUrl"`
 
 	// ModelDiscoveryUrlCrossOrigin Response-only echo of the cross-origin warning; requests cannot set it.
@@ -14587,9 +18836,12 @@ type ProviderConnectionCreateRequest struct {
 
 	// Scope Owner scope of the new row. INSTANCE = whole-deployment shared default and requires cap:instance:admin (CAP_INSTANCE_ADMIN); WORKSPACE requires a writable workspace role or MANAGE_PROVIDER_CONNECTIONS. The server derives ownerId (the deployment instance identifier for INSTANCE rows); clients cannot create SYSTEM connections.
 	Scope *ProviderConnectionCreateRequestScope `json:"scope,omitempty"`
+
+	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
+	TransportHeaders *ProviderTransportHeaders `json:"transportHeaders,omitempty"`
 }
 
-// ProviderConnectionCreateRequestModelDiscovery defines model for ProviderConnectionCreateRequest.ModelDiscovery.
+// ProviderConnectionCreateRequestModelDiscovery Discovery intent; omission selects the catalog pair/provider intent. auto probes the model catalogue first and may fall back to a non-empty manual list.
 type ProviderConnectionCreateRequestModelDiscovery string
 
 // ProviderConnectionCreateRequestScope Owner scope of the new row. INSTANCE = whole-deployment shared default and requires cap:instance:admin (CAP_INSTANCE_ADMIN); WORKSPACE requires a writable workspace role or MANAGE_PROVIDER_CONNECTIONS. The server derives ownerId (the deployment instance identifier for INSTANCE rows); clients cannot create SYSTEM connections.
@@ -14610,6 +18862,9 @@ type ProviderConnectionUpdateRequest struct {
 	ApiTypeVersion *int    `json:"apiTypeVersion,omitempty"`
 	BaseUrl        *string `json:"baseUrl"`
 
+	// CapabilityOverride Evidence-bearing per-connection capability override. Enabling tools on a non-chat wire shape is rejected; a present boolean requires evidence.
+	CapabilityOverride *ProviderCapabilityOverride `json:"capabilityOverride,omitempty"`
+
 	// ConfirmedTypeChange Required true when changing the Type pair.
 	ConfirmedTypeChange          *bool                  `json:"confirmedTypeChange,omitempty"`
 	ConnectionDefaultTemplateRef *ApiRequestTemplateRef `json:"connectionDefaultTemplateRef,omitempty"`
@@ -14626,28 +18881,33 @@ type ProviderConnectionUpdateRequest struct {
 	Label            *string   `json:"label,omitempty"`
 	ManualModels     *[]string `json:"manualModels,omitempty"`
 
-	// MaxInflight PLAN-0622: concurrent lease ceiling; null clears the limit.
+	// MaxInflight Concurrent lease ceiling; null clears the limit.
 	MaxInflight *int `json:"maxInflight"`
 
-	// MaxQueue PLAN-0622: reserved queue depth; null clears it.
-	MaxQueue       *int                                           `json:"maxQueue"`
+	// MaxQueue Reserved queue depth; null clears it.
+	MaxQueue *int `json:"maxQueue"`
+
+	// ModelDiscovery Discovery intent. auto probes the model catalogue first and may fall back to a non-empty manual list.
 	ModelDiscovery *ProviderConnectionUpdateRequestModelDiscovery `json:"modelDiscovery"`
 
-	// ModelDiscoveryUrl R17: optional absolute http(s) model-list URL. Omitted preserves the stored value; empty string clears it in remote-models mode; ignored (with modelDiscoveryUrlIgnoredReason echoed) when modelDiscovery is not remote-models. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.
+	// ModelDiscoveryUrl R17/: optional absolute http(s) model-list URL. Omitted preserves the stored value; empty string clears it in auto/remote-models mode; ignored (with modelDiscoveryUrlIgnoredReason echoed) for curated/manual. Invalid scheme/host/length is 400 with field=modelDiscoveryUrl.
 	ModelDiscoveryUrl *string `json:"modelDiscoveryUrl"`
 
 	// ModelDiscoveryUrlCrossOrigin Response-only echo of the cross-origin warning; requests cannot set it.
 	ModelDiscoveryUrlCrossOrigin *bool `json:"modelDiscoveryUrlCrossOrigin,omitempty"`
 
-	// ModelLimits PLAN-0622 per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows untouched, an empty array clears every model-level override, and a model entry that omits one of maxInflight/windowTokenBudget/windowSeconds inherits the connection-level value (null on the connection level = unlimited). Sending the field replaces the whole set, it never merges per key.
-	ModelLimits   *[]ModelLimit `json:"modelLimits,omitempty"`
-	WindowSeconds *int          `json:"windowSeconds"`
+	// ModelLimits  per-model overrides with FULL-REPLACEMENT semantics: omitting the field keeps the stored rows untouched, an empty array clears every model-level override, and a model entry that omits one of maxInflight/windowTokenBudget/windowSeconds inherits the connection-level value (null on the connection level = unlimited). Sending the field replaces the whole set, it never merges per key.
+	ModelLimits *[]ModelLimit `json:"modelLimits,omitempty"`
 
-	// WindowTokenBudget PLAN-0622: token budget per windowSeconds; null clears it.
+	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
+	TransportHeaders *ProviderTransportHeaders `json:"transportHeaders,omitempty"`
+	WindowSeconds    *int                      `json:"windowSeconds"`
+
+	// WindowTokenBudget Token budget per windowSeconds; null clears it.
 	WindowTokenBudget *int64 `json:"windowTokenBudget"`
 }
 
-// ProviderConnectionUpdateRequestModelDiscovery defines model for ProviderConnectionUpdateRequest.ModelDiscovery.
+// ProviderConnectionUpdateRequestModelDiscovery Discovery intent. auto probes the model catalogue first and may fall back to a non-empty manual list.
 type ProviderConnectionUpdateRequestModelDiscovery string
 
 // ProviderConnectionVerifyResponse defines model for ProviderConnectionVerifyResponse.
@@ -14683,8 +18943,14 @@ type ProviderCredentialLeaseGrant struct {
 	Provider           string                                      `json:"provider"`
 	RouteProvider      string                                      `json:"routeProvider"`
 
-	// ToolsSupported PLAN-0591: per connection API Type capability; absent means unsupported (Agent fails closed).
+	// ToolsSupported /: effective per-connection tool capability after the catalog decision and any evidence-bearing connection override; absent means unsupported (Agent fails closed).
 	ToolsSupported *bool `json:"toolsSupported,omitempty"`
+
+	// TransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
+	TransportHeaders *ProviderTransportHeaders `json:"transportHeaders,omitempty"`
+
+	// VisionSupported /: effective per-connection vision capability after the catalog decision and any evidence-bearing connection override; absent means unsupported.
+	VisionSupported *bool `json:"visionSupported,omitempty"`
 }
 
 // ProviderCredentialLeaseGrantModelDiscovery defines model for ProviderCredentialLeaseGrant.ModelDiscovery.
@@ -14705,14 +18971,16 @@ type ProviderCredentialLeaseRedeemRequest struct {
 
 // ProviderDefinition defines model for ProviderDefinition.
 type ProviderDefinition struct {
-	Adapter           ProviderDefinitionAdapter        `json:"adapter"`
-	Category          *ProviderDefinitionCategory      `json:"category,omitempty"`
-	Credential        ProviderCredentialDefinition     `json:"credential"`
-	DefaultApiType    ApiTypePair                      `json:"defaultApiType"`
-	DefaultBaseUrl    *string                          `json:"defaultBaseUrl"`
-	DisplayName       string                           `json:"displayName"`
-	Id                string                           `json:"id"`
-	LitellmProvider   *string                          `json:"litellmProvider"`
+	Adapter         ProviderDefinitionAdapter    `json:"adapter"`
+	Category        *ProviderDefinitionCategory  `json:"category,omitempty"`
+	Credential      ProviderCredentialDefinition `json:"credential"`
+	DefaultApiType  ApiTypePair                  `json:"defaultApiType"`
+	DefaultBaseUrl  *string                      `json:"defaultBaseUrl"`
+	DisplayName     string                       `json:"displayName"`
+	Id              string                       `json:"id"`
+	LitellmProvider *string                      `json:"litellmProvider"`
+
+	// ModelDiscovery Discovery intent. auto probes the model catalogue first and falls back to the configured manual list when discovery is absent or invalid.
 	ModelDiscovery    ProviderDefinitionModelDiscovery `json:"modelDiscovery"`
 	SupportedApiTypes []SupportedApiTypeEntry          `json:"supportedApiTypes"`
 	Supports          ProviderSupports                 `json:"supports"`
@@ -14724,27 +18992,27 @@ type ProviderDefinitionAdapter string
 // ProviderDefinitionCategory defines model for ProviderDefinition.Category.
 type ProviderDefinitionCategory string
 
-// ProviderDefinitionModelDiscovery defines model for ProviderDefinition.ModelDiscovery.
+// ProviderDefinitionModelDiscovery Discovery intent. auto probes the model catalogue first and falls back to the configured manual list when discovery is absent or invalid.
 type ProviderDefinitionModelDiscovery string
 
 // ProviderModel defines model for ProviderModel.
 type ProviderModel struct {
 	Capabilities ProviderModelCapabilities `json:"capabilities"`
 
-	// ContextWindowTokens PLAN-0523 additive: max input tokens from the litellm cost map; absent when unknown
+	// ContextWindowTokens  additive: max input tokens from the litellm cost map; absent when unknown
 	ContextWindowTokens *int `json:"contextWindowTokens,omitempty"`
 
-	// InputModalities PLAN-0523 additive: e.g. [text, image]; absent when unknown
+	// InputModalities  additive: e.g. [text, image]; absent when unknown
 	InputModalities *[]string `json:"inputModalities,omitempty"`
 
-	// MaxOutputTokens PLAN-0523 additive: max output tokens; absent when unknown
+	// MaxOutputTokens  additive: max output tokens; absent when unknown
 	MaxOutputTokens *int   `json:"maxOutputTokens,omitempty"`
 	Name            string `json:"name"`
 
-	// OutputModalities PLAN-0523 additive: e.g. [text] or [image]; absent when unknown
+	// OutputModalities  additive: e.g. [text] or [image]; absent when unknown
 	OutputModalities *[]string `json:"outputModalities,omitempty"`
 
-	// Pricing PLAN-0523 additive: per-1M-token pricing from the litellm cost map; absent when unknown
+	// Pricing  additive: per-1M-token pricing from the litellm cost map; absent when unknown
 	Pricing    *ProviderModelPricing `json:"pricing,omitempty"`
 	Source     *ProviderModelSource  `json:"source"`
 	VerifiedAt *time.Time            `json:"verifiedAt"`
@@ -14758,7 +19026,7 @@ type ProviderModelCapabilities struct {
 	Audio *bool `json:"audio"`
 	Chat  bool  `json:"chat"`
 
-	// Image PLAN-0523 additive: image-generation capability (litellm mode=image_generation or conservative name fallback)
+	// Image  additive: image-generation capability (litellm mode=image_generation or conservative name fallback)
 	Image  *bool `json:"image,omitempty"`
 	Pdf    *bool `json:"pdf"`
 	Tools  bool  `json:"tools"`
@@ -14773,7 +19041,7 @@ type ProviderModelCatalog struct {
 	Providers      map[string]ProviderModelProvider `json:"providers"`
 }
 
-// ProviderModelPricing PLAN-0523 additive: per-1M-token pricing from the litellm cost map; absent when unknown
+// ProviderModelPricing  additive: per-1M-token pricing from the litellm cost map; absent when unknown
 type ProviderModelPricing struct {
 	// Currency Example: USD
 	Currency string  `json:"currency"`
@@ -14784,7 +19052,7 @@ type ProviderModelPricing struct {
 	Unit string `json:"unit"`
 }
 
-// ProviderModelProvider One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId; the legacy shape remains documented for old producers. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase).
+// ProviderModelProvider One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId. status is the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase).
 type ProviderModelProvider struct {
 	union json.RawMessage
 }
@@ -14954,7 +19222,7 @@ type ProviderRequestFingerprintMetadata struct {
 	ToolCount     int             `json:"toolCount"`
 }
 
-// ProviderRequestFingerprintStep task-103: one provider step record. The durable row keeps the request/response/error bytes
+// ProviderRequestFingerprintStep One provider step record. The durable row keeps the request/response/error bytes
 // VERBATIM (user ruling 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
 // exposes the sha256 + byte count of those bytes, never the bytes themselves.
 type ProviderRequestFingerprintStep struct {
@@ -14969,7 +19237,7 @@ type ProviderRequestFingerprintStep struct {
 	Request ProviderRequestFingerprintMetadata `json:"request"`
 }
 
-// ProviderRequestFingerprintView PLAN-0679 read-side envelope (design D5). `available=false` means no row was ever
+// ProviderRequestFingerprintView Read-side envelope (design D5). `available=false` means no row was ever
 // persisted — it is reported as `not_captured`, never re-encoded as `disabled`/`error`.
 type ProviderRequestFingerprintView struct {
 	Available   bool                                        `json:"available"`
@@ -14980,7 +19248,7 @@ type ProviderRequestFingerprintView struct {
 	Request *ProviderRequestFingerprintMetadata   `json:"request"`
 	RunId   openapi_types.UUID                    `json:"runId"`
 
-	// Steps task-103 (D-1869①): every captured provider step of this run, in provider order. The
+	// Steps (①): every captured provider step of this run, in provider order. The
 	// request block above stays the first step's (v1 shape); `steps` is what makes a retry
 	// countable — attempts = steps.length, retries = steps.length - 1. Absent when no row
 	// exists; body content itself is not echoed (the durable row keeps the verbatim bytes).
@@ -15000,18 +19268,21 @@ type ProviderSupports struct {
 	CustomBaseUrl bool `json:"customBaseUrl"`
 	Streaming     bool `json:"streaming"`
 
-	// Tools PLAN-0591: boolean any-route rollup (provider-level display only; decision source is supportedApiTypes[].capability.tools).
+	// Tools Boolean any-route rollup (provider-level display only; decision source is supportedApiTypes[].capability.tools).
 	Tools *bool `json:"tools,omitempty"`
 
-	// ToolsPartial PLAN-0591: true when at least one API Type supports tools and another does not.
+	// ToolsPartial True when at least one API Type supports tools and another does not.
 	ToolsPartial *bool `json:"toolsPartial,omitempty"`
 
-	// Vision PLAN-0605: vendor declaration only (any-route); the runtime decision source is supportedApiTypes[].capability.vision.
+	// Vision Vendor declaration only (any-route); the runtime decision source is supportedApiTypes[].capability.vision.
 	Vision *bool `json:"vision,omitempty"`
 
-	// VisionPartial PLAN-0605: true when at least one API Type is verified vision-capable and another is not (any && !all).
+	// VisionPartial True when at least one API Type is verified vision-capable and another is not (any && !all).
 	VisionPartial *bool `json:"visionPartial,omitempty"`
 }
+
+// ProviderTransportHeaders Static, non-sensitive connection-level provider transport headers. Authorization, proxy authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject control characters; values never contain provider credentials.
+type ProviderTransportHeaders map[string]string
 
 // PublishWorkspaceEventRequest defines model for PublishWorkspaceEventRequest.
 type PublishWorkspaceEventRequest struct {
@@ -15044,73 +19315,35 @@ type PublishWorkspaceEventRequestSource string
 
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
-	// Email Optional since task-1413 (1398 defect C); a blank value is normalized to null server-side and the account stays reachable by its unique username. A non-empty value must still be an email address shape.
+	// Email Optional since (1398 defect C); a blank value is normalized to null server-side and the account stays reachable by its unique username. A non-empty value must still be an email address shape.
 	Email *string `json:"email"`
 	Name  string  `json:"name"`
 
-	// Password Required; PLAN-0758 removed the server-generated local-mode password.
+	// Password Required; removed the server-generated local-mode password.
 	Password *string `json:"password,omitempty"`
 
-	// Username PLAN-0565 ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN.
+	// Username  ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN.
 	Username *string `json:"username,omitempty"`
-}
-
-// RemoteMcpServerEntry PLAN-0759 / BL-548: one entry of the mixed `mcpServers` map on
-// `/api/v1/workspaces/{workspaceId}/mcp-config`. Remote entries carry `url` +
-// optional `oauth`; stdio entries carry `command`/`args`. A single entry must not
-// mix both shapes (CP answers 400 INVALID_REQUEST).
-type RemoteMcpServerEntry struct {
-	Oauth *RemoteOauth `json:"oauth,omitempty"`
-
-	// Type Wire marker; CP keeps emitting "http" for remote entries
-	Type *RemoteMcpServerEntryType `json:"type,omitempty"`
-
-	// Url Remote MCP endpoint (http or https)
-	Url string `json:"url"`
-}
-
-// RemoteMcpServerEntryType Wire marker; CP keeps emitting "http" for remote entries
-type RemoteMcpServerEntryType string
-
-// RemoteOauth PLAN-0759 / BL-548: server-level OAuth client configuration for a remote MCP server.
-// Shared by every user of the workspace (unlike `oauth_credentials`, which holds the
-// per-user tokens). All fields optional; a remote entry without any of them is a plain
-// http endpoint. Field names match the UI's `RemoteMcpServer.oauth` shape verbatim.
-type RemoteOauth struct {
-	// AuthorizationEndpoint Authorization endpoint (where the user is redirected to consent)
-	AuthorizationEndpoint *string `json:"authorizationEndpoint,omitempty"`
-
-	// ClientId OAuth client_id registered with the authorization server
-	ClientId *string `json:"clientId,omitempty"`
-
-	// RedirectUri Redirect URI registered for the client; defaults to the app origin when omitted
-	RedirectUri *string `json:"redirectUri,omitempty"`
-
-	// Scope Space-separated scopes requested at authorization time
-	Scope *string `json:"scope,omitempty"`
-
-	// TokenEndpoint Token endpoint (where CP exchanges the code)
-	TokenEndpoint *string `json:"tokenEndpoint,omitempty"`
 }
 
 // ResourceExhaustedProblem defines model for ResourceExhaustedProblem.
 type ResourceExhaustedProblem struct {
-	// Branch task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
+	// Branch Which rejection branch produced this problem, as an upper-snake constant name. Published by faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values per operation). Absent when the face has nothing to disambiguate.
 	Branch *string                      `json:"branch,omitempty"`
 	Code   ResourceExhaustedProblemCode `json:"code"`
 
-	// Dependency PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures.
+	// Dependency Unavailable dependency (runtime|agent) on MCP/models proxy failures.
 	Dependency *string                          `json:"dependency,omitempty"`
 	Detail     *string                          `json:"detail,omitempty"`
 	Model      *string                          `json:"model,omitempty"`
 	Outcome    *ResourceExhaustedProblemOutcome `json:"outcome,omitempty"`
 	Provider   *string                          `json:"provider,omitempty"`
 
-	// Reason PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
+	// Reason Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error).
 	Reason    *string `json:"reason,omitempty"`
 	RequestId string  `json:"requestId"`
 
-	// ResourceKind PLAN-0622: which resource class refused admission.
+	// ResourceKind Which resource class refused admission.
 	ResourceKind *ResourceExhaustedProblemResourceKind `json:"resourceKind,omitempty"`
 
 	// RetryAfterSeconds Mirrors the Retry-After header.
@@ -15131,10 +19364,10 @@ type ResourceExhaustedProblemCode string
 // ResourceExhaustedProblemOutcome defines model for ResourceExhaustedProblem.Outcome.
 type ResourceExhaustedProblemOutcome string
 
-// ResourceExhaustedProblemResourceKind PLAN-0622: which resource class refused admission.
+// ResourceExhaustedProblemResourceKind Which resource class refused admission.
 type ResourceExhaustedProblemResourceKind string
 
-// RoleAtomInput task-81 (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to narrow a workspace-domain atom to a path prefix.
+// RoleAtomInput  (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to narrow a workspace-domain atom to a path prefix.
 type RoleAtomInput struct {
 	// ActionClass Atom name from GET /api/v1/presets/catalog
 	ActionClass string `json:"actionClass"`
@@ -15146,19 +19379,22 @@ type RoleAtomInput struct {
 	Resource *string `json:"resource"`
 }
 
-// RoleAtomView PLAN-0610 W3-2a: one permission atom of the access-role vocabulary, projected from PermissionAtomCatalog (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in either scope (decision #27).
+// RoleAtomView One permission atom of the access-role vocabulary, projected from PermissionAtomCatalog (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in either scope .
 type RoleAtomView struct {
-	// AgentPrincipalForbidden task-415 (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before task-415 the view dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into the refusal.
+	// AgentPrincipalForbidden  (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before the view dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into the refusal.
 	AgentPrincipalForbidden *bool `json:"agentPrincipalForbidden,omitempty"`
 
-	// Capability true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never materialized (decision #23)
+	// Capability true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never materialized
 	Capability *bool `json:"capability,omitempty"`
 
-	// DisplayName PLAN-0651 D51-37: human label resolved server-side from ?locale (zh-CN default, en-US supported). Always non-empty; the UI renders this instead of the wire name so it keeps no atom vocabulary of its own.
+	// Description Human explanation of what granting this atom permits, resolved server-side from the same ?locale as displayName. Always non-empty for catalog atoms.
+	Description *string `json:"description,omitempty"`
+
+	// DisplayName Human label resolved server-side from ?locale (zh-CN default, en-US supported). Always non-empty; the UI renders this instead of the wire name so it keeps no atom vocabulary of its own.
 	DisplayName *string `json:"displayName,omitempty"`
 	Name        *string `json:"name,omitempty"`
 
-	// Resource Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); task-81 (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts.
+	// Resource Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts.
 	Resource   *string                 `json:"resource,omitempty"`
 	ScopeClass *RoleAtomViewScopeClass `json:"scopeClass,omitempty"`
 }
@@ -15166,7 +19402,7 @@ type RoleAtomView struct {
 // RoleAtomViewScopeClass defines model for RoleAtomView.ScopeClass.
 type RoleAtomViewScopeClass string
 
-// RoleCatalogView PLAN-0610 W3-2a + task-415 (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without reading code.
+// RoleCatalogView  + (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without reading code.
 type RoleCatalogView struct {
 	Atoms []RoleAtomView `json:"atoms"`
 
@@ -15210,7 +19446,7 @@ type RoleDefaultGrantView struct {
 
 // RoleUpdateRequest Every field is optional; null/absent means unchanged. On a system role only displayName may be present.
 type RoleUpdateRequest struct {
-	// Atoms Replaces the whole atom set; items are atom names or RoleAtomInput objects (task-81).
+	// Atoms Replaces the whole atom set; items are atom names or RoleAtomInput objects .
 	Atoms       *[]RoleUpdateRequest_Atoms_Item `json:"atoms,omitempty"`
 	Description *string                         `json:"description"`
 	DisplayName *string                         `json:"displayName,omitempty"`
@@ -15225,7 +19461,7 @@ type RoleUpdateRequest_Atoms_Item struct {
 	union json.RawMessage
 }
 
-// RoleView PLAN-0610 W3-2a: a role definition with its atom set and how many bindings reference it.
+// RoleView A role definition with its atom set and how many bindings reference it.
 type RoleView struct {
 	Atoms        *[]RoleAtomView     `json:"atoms,omitempty"`
 	BindingCount *int                `json:"bindingCount,omitempty"`
@@ -15269,7 +19505,7 @@ type RunTraceEventSource string
 // RunTraceEventStatus defines model for RunTraceEvent.Status.
 type RunTraceEventStatus string
 
-// RunTraceProvenance PLAN-0509 allowlisted scalar provenance only. status is complete when all seven values are valid, partial when some are valid, and unknown when none are available. No template body, request template, credential, or connection secret is included.
+// RunTraceProvenance Allowlisted scalar provenance only. status is complete when all seven values are valid, partial when some are valid, and unknown when none are available. No template body, request template, credential, or connection secret is included.
 type RunTraceProvenance struct {
 	ApiTypeId              *string                                 `json:"apiTypeId"`
 	ApiTypeVersion         *int                                    `json:"apiTypeVersion"`
@@ -15287,14 +19523,14 @@ type RunTraceProvenanceContextTemplateLayer string
 // RunTraceProvenanceStatus defines model for RunTraceProvenance.Status.
 type RunTraceProvenanceStatus string
 
-// RunTraceResponse PLAN-0509 read-only, bounded projection of privacy-safe durable Run facts.
+// RunTraceResponse Read-only, bounded projection of privacy-safe durable Run facts.
 type RunTraceResponse struct {
 	AsOf         time.Time                    `json:"asOf"`
 	Completeness RunTraceResponseCompleteness `json:"completeness"`
 	Events       []RunTraceEvent              `json:"events"`
 	NextCursor   *string                      `json:"nextCursor"`
 
-	// Provenance PLAN-0509 allowlisted scalar provenance only. status is complete when all seven values are valid, partial when some are valid, and unknown when none are available. No template body, request template, credential, or connection secret is included.
+	// Provenance Allowlisted scalar provenance only. status is complete when all seven values are valid, partial when some are valid, and unknown when none are available. No template body, request template, credential, or connection secret is included.
 	Provenance RunTraceProvenance `json:"provenance"`
 	RunId      openapi_types.UUID `json:"runId"`
 	Sources    []RunTraceSource   `json:"sources"`
@@ -15322,9 +19558,9 @@ type RunTraceUsage struct {
 	TotalTokens  *int `json:"totalTokens"`
 }
 
-// RunTransportAttemptsResponse PLAN-0508 per-Run durable provider HTTP transport attempts in seq order.
+// RunTransportAttemptsResponse Per-Run durable provider HTTP transport attempts in seq order.
 type RunTransportAttemptsResponse struct {
-	// Aggregate PLAN-0508 attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
+	// Aggregate Attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
 	Aggregate ChatTransportAggregate `json:"aggregate"`
 	Attempts  []ChatTransportAttempt `json:"attempts"`
 	RunId     openapi_types.UUID     `json:"runId"`
@@ -15441,7 +19677,7 @@ type RuntimeJobStartRequest struct {
 	// Cwd Accepted but currently ignored by the Docker path.
 	Cwd *string `json:"cwd,omitempty"`
 
-	// Env task-1663: CP-resolved runtime env for this Job, produced only from the workspace declaration + instance policy/defaults (+ allowed request overrides). Secret values may be present in transit on this service-runtime route; they must never be logged, persisted, or echoed to ordinary users. The Docker path currently ignores this field.
+	// Env CP-resolved runtime env for this Job, produced only from the workspace declaration + instance policy/defaults (+ allowed request overrides). Secret values may be present in transit on this service-runtime route; they must never be logged, persisted, or echoed to ordinary users. The Docker path currently ignores this field.
 	Env *map[string]string `json:"env,omitempty"`
 
 	// JobId Canonical Workspace Job identity.
@@ -15486,7 +19722,7 @@ type RuntimeReadFileResult struct {
 	Truncated bool `json:"truncated"`
 }
 
-// SafePolicySummary Safe verdict snapshot attached to the MCP invocation: why the call was allowed or blocked. Raw tool arguments, MCP request bodies and free-form exception text are never included; legacy V19-absent rows omit the whole `policy` object. `reused` is the T1.7 reuse annotation: true when the dispatch reused an exact session grant, null when reuse is not applicable (legacy V19 snapshots parse as null).
+// SafePolicySummary Safe verdict snapshot attached to the MCP invocation: why the call was allowed or blocked. Raw tool arguments, MCP request bodies and free-form exception text are never included; legacy V19-absent rows omit the whole `policy` object. `reused` is the reuse annotation: true when the dispatch reused an exact session grant, null when reuse is not applicable (legacy V19 snapshots parse as null).
 type SafePolicySummary struct {
 	ActionClass string `json:"actionClass"`
 
@@ -15497,7 +19733,7 @@ type SafePolicySummary struct {
 	Mode        *SafePolicySummaryMode  `json:"mode"`
 	Reason      string                  `json:"reason"`
 
-	// Reused T1.7 reuse annotation — `true` only for an exact session-fingerprint dispatch; `null` when reuse is not applicable; never fabricated.
+	// Reused Reuse annotation — `true` only for an exact session-fingerprint dispatch; `null` when reuse is not applicable; never fabricated.
 	Reused      *bool                        `json:"reused"`
 	Shape       SafePolicySummaryShape       `json:"shape"`
 	SourceLayer SafePolicySummarySourceLayer `json:"sourceLayer"`
@@ -15515,7 +19751,7 @@ type SafePolicySummaryShape string
 // SafePolicySummarySourceLayer defines model for SafePolicySummary.SourceLayer.
 type SafePolicySummarySourceLayer string
 
-// ScheduledTask PLAN-0489 T1.4 read DTO (PLAN-0486 spec §1/§4): 17 camelCase fields; wire never
+// ScheduledTask Read DTO ( spec §1/§4): 17 camelCase fields; wire never
 // echoes snake_case or internal columns (`payload`, `cancel_reason` stay internal).
 // List items truncate `prompt` to 120 characters; the detail route returns the
 // full text. `createdBy` is projected from the creating principal
@@ -15540,7 +19776,7 @@ type ScheduledTask struct {
 	MissedCount  int                        `json:"missedCount"`
 	MissedReason *ScheduledTaskMissedReason `json:"missedReason"`
 
-	// NextFireAt Next scheduled fire instant (UTC). null = no scheduled instant (event-triggered rows, D-1706 ③); a null row is invisible to the due scan and unclaimable by claimToFiring.
+	// NextFireAt Next scheduled fire instant (UTC). null = no scheduled instant (event-triggered rows, ③); a null row is invisible to the due scan and unclaimable by claimToFiring.
 	NextFireAt *time.Time `json:"nextFireAt"`
 
 	// Prompt session_wakeup payload; truncated to 120 chars in list items.
@@ -15587,7 +19823,7 @@ type ScheduledTaskAutomationRow struct {
 	// Origin "user" = a principal created this row; "system" = a CP projection (participant wake) maintains it. V94:13-14 separates them.
 	Origin ScheduledTaskAutomationRowOrigin `json:"origin"`
 
-	// Task PLAN-0489 T1.4 read DTO (PLAN-0486 spec §1/§4): 17 camelCase fields; wire never
+	// Task Read DTO ( spec §1/§4): 17 camelCase fields; wire never
 	// echoes snake_case or internal columns (`payload`, `cancel_reason` stay internal).
 	// List items truncate `prompt` to 120 characters; the detail route returns the
 	// full text. `createdBy` is projected from the creating principal
@@ -15659,7 +19895,7 @@ type ScheduledTaskDisposeResult struct {
 	Changed bool                             `json:"changed"`
 	Status  ScheduledTaskDisposeResultStatus `json:"status"`
 
-	// Task PLAN-0489 T1.4 read DTO (PLAN-0486 spec §1/§4): 17 camelCase fields; wire never
+	// Task Read DTO ( spec §1/§4): 17 camelCase fields; wire never
 	// echoes snake_case or internal columns (`payload`, `cancel_reason` stay internal).
 	// List items truncate `prompt` to 120 characters; the detail route returns the
 	// full text. `createdBy` is projected from the creating principal
@@ -15699,7 +19935,7 @@ type ScheduledTaskSessionPage struct {
 	Tasks      []ScheduledTaskAutomationRow `json:"tasks"`
 }
 
-// ScopedProviderModelProvider Scoped catalog entry produced by CP ProviderModelDescriptorService. Keyed by connectionId. The field is named status (not probeStatus, D-1709 defers that rename); its vocabulary is the live probe result, which is a narrower set than the legacy shape.
+// ScopedProviderModelProvider Scoped catalog entry produced by CP ProviderModelDescriptorService. Keyed by connectionId. The field is named status (not probeStatus, defers that rename); its vocabulary is the live probe result.
 type ScopedProviderModelProvider struct {
 	ApiTypeId          string                               `json:"apiTypeId"`
 	ApiTypeVersion     int                                  `json:"apiTypeVersion"`
@@ -15728,6 +19964,307 @@ type ScopedProviderModelProviderScope string
 // ScopedProviderModelProviderStatus Live probe result of the CP-owned discovery request. Never the DB lifecycle state: CP only probes connections whose DB status is READY (ProviderModelDescriptorService).
 type ScopedProviderModelProviderStatus string
 
+// ScratchpadNotebookAppendRequest defines model for ScratchpadNotebookAppendRequest.
+type ScratchpadNotebookAppendRequest struct {
+	Body         string                                  `json:"body"`
+	OperationKey string                                  `json:"operationKey"`
+	Revision     int64                                   `json:"revision"`
+	TtlDays      *ScratchpadNotebookAppendRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookAppendRequestTtlDays defines model for ScratchpadNotebookAppendRequest.TtlDays.
+type ScratchpadNotebookAppendRequestTtlDays int
+
+// ScratchpadNotebookArchiveRequest defines model for ScratchpadNotebookArchiveRequest.
+type ScratchpadNotebookArchiveRequest struct {
+	OperationKey string `json:"operationKey"`
+	Revision     int64  `json:"revision"`
+}
+
+// ScratchpadNotebookClearRequest defines model for ScratchpadNotebookClearRequest.
+type ScratchpadNotebookClearRequest struct {
+	OperationKey string                                 `json:"operationKey"`
+	Revision     int64                                  `json:"revision"`
+	TtlDays      *ScratchpadNotebookClearRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookClearRequestTtlDays defines model for ScratchpadNotebookClearRequest.TtlDays.
+type ScratchpadNotebookClearRequestTtlDays int
+
+// ScratchpadNotebookCreateRequest defines model for ScratchpadNotebookCreateRequest.
+type ScratchpadNotebookCreateRequest struct {
+	Body         *string                                 `json:"body,omitempty"`
+	OperationKey string                                  `json:"operationKey"`
+	Title        string                                  `json:"title"`
+	TtlDays      *ScratchpadNotebookCreateRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookCreateRequestTtlDays defines model for ScratchpadNotebookCreateRequest.TtlDays.
+type ScratchpadNotebookCreateRequestTtlDays int
+
+// ScratchpadNotebookCursor defines model for ScratchpadNotebookCursor.
+type ScratchpadNotebookCursor struct {
+	NextLine int `json:"nextLine"`
+
+	// NextParagraph Present only for the paragraphs mode.
+	NextParagraph *int  `json:"nextParagraph,omitempty"`
+	Revision      int64 `json:"revision"`
+}
+
+// ScratchpadNotebookDisclosureView Disclosure-gated read of another user's notebook. A visible notebook carries the export
+// body; a masked notebook carries `bodyMarkdown=""`, zeroed stats and a stable reason.
+type ScratchpadNotebookDisclosureView struct {
+	ArchivedAt         *time.Time                                         `json:"archivedAt"`
+	BodyMarkdown       string                                             `json:"bodyMarkdown"`
+	ContainerId        openapi_types.UUID                                 `json:"containerId"`
+	CreatedAt          time.Time                                          `json:"createdAt"`
+	ExpiresAt          time.Time                                          `json:"expiresAt"`
+	HomeScope          ScratchpadNotebookDisclosureViewHomeScope          `json:"homeScope"`
+	Id                 openapi_types.UUID                                 `json:"id"`
+	Masked             bool                                               `json:"masked"`
+	MaskedReason       *ScratchpadNotebookDisclosureViewMaskedReason      `json:"maskedReason"`
+	OwnerPrincipalId   openapi_types.UUID                                 `json:"ownerPrincipalId"`
+	OwnerPrincipalType ScratchpadNotebookDisclosureViewOwnerPrincipalType `json:"ownerPrincipalType"`
+	Readable           bool                                               `json:"readable"`
+	Revision           int64                                              `json:"revision"`
+	Source             *ScratchpadNotebookDisclosureViewSource            `json:"source"`
+	Stats              ScratchpadNotebookStats                            `json:"stats"`
+
+	// Status Masked branch only; all counters are zero because they derive from the body.
+	Status    *ScratchpadNotebookStats                `json:"status,omitempty"`
+	Title     string                                  `json:"title"`
+	TtlDays   ScratchpadNotebookDisclosureViewTtlDays `json:"ttlDays"`
+	UpdatedAt time.Time                               `json:"updatedAt"`
+}
+
+// ScratchpadNotebookDisclosureViewHomeScope defines model for ScratchpadNotebookDisclosureView.HomeScope.
+type ScratchpadNotebookDisclosureViewHomeScope string
+
+// ScratchpadNotebookDisclosureViewMaskedReason defines model for ScratchpadNotebookDisclosureView.MaskedReason.
+type ScratchpadNotebookDisclosureViewMaskedReason string
+
+// ScratchpadNotebookDisclosureViewOwnerPrincipalType defines model for ScratchpadNotebookDisclosureView.OwnerPrincipalType.
+type ScratchpadNotebookDisclosureViewOwnerPrincipalType string
+
+// ScratchpadNotebookDisclosureViewSource defines model for ScratchpadNotebookDisclosureView.Source.
+type ScratchpadNotebookDisclosureViewSource string
+
+// ScratchpadNotebookDisclosureViewTtlDays defines model for ScratchpadNotebookDisclosureView.TtlDays.
+type ScratchpadNotebookDisclosureViewTtlDays int
+
+// ScratchpadNotebookExport defines model for ScratchpadNotebookExport.
+type ScratchpadNotebookExport struct {
+	ArchivedAt         *time.Time                                 `json:"archivedAt"`
+	BodyMarkdown       string                                     `json:"bodyMarkdown"`
+	ContainerId        openapi_types.UUID                         `json:"containerId"`
+	CreatedAt          time.Time                                  `json:"createdAt"`
+	ExpiresAt          time.Time                                  `json:"expiresAt"`
+	HomeScope          ScratchpadNotebookExportHomeScope          `json:"homeScope"`
+	Id                 openapi_types.UUID                         `json:"id"`
+	OwnerPrincipalId   openapi_types.UUID                         `json:"ownerPrincipalId"`
+	OwnerPrincipalType ScratchpadNotebookExportOwnerPrincipalType `json:"ownerPrincipalType"`
+	Readable           bool                                       `json:"readable"`
+	Revision           int64                                      `json:"revision"`
+	Source             ScratchpadNotebookExportSource             `json:"source"`
+	Stats              ScratchpadNotebookStats                    `json:"stats"`
+	Title              string                                     `json:"title"`
+	TtlDays            ScratchpadNotebookExportTtlDays            `json:"ttlDays"`
+	UpdatedAt          time.Time                                  `json:"updatedAt"`
+}
+
+// ScratchpadNotebookExportHomeScope defines model for ScratchpadNotebookExport.HomeScope.
+type ScratchpadNotebookExportHomeScope string
+
+// ScratchpadNotebookExportOwnerPrincipalType defines model for ScratchpadNotebookExport.OwnerPrincipalType.
+type ScratchpadNotebookExportOwnerPrincipalType string
+
+// ScratchpadNotebookExportSource defines model for ScratchpadNotebookExport.Source.
+type ScratchpadNotebookExportSource string
+
+// ScratchpadNotebookExportTtlDays defines model for ScratchpadNotebookExport.TtlDays.
+type ScratchpadNotebookExportTtlDays int
+
+// ScratchpadNotebookImportRequest defines model for ScratchpadNotebookImportRequest.
+type ScratchpadNotebookImportRequest struct {
+	FileId       string                                  `json:"fileId"`
+	OperationKey string                                  `json:"operationKey"`
+	Revision     int64                                   `json:"revision"`
+	TtlDays      *ScratchpadNotebookImportRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookImportRequestTtlDays defines model for ScratchpadNotebookImportRequest.TtlDays.
+type ScratchpadNotebookImportRequestTtlDays int
+
+// ScratchpadNotebookList One owner-private container and its notebooks.
+type ScratchpadNotebookList struct {
+	// ContainerId null before the owner has created any notebook.
+	ContainerId        *openapi_types.UUID                       `json:"containerId"`
+	HomeScope          ScratchpadNotebookListHomeScope           `json:"homeScope"`
+	Notebooks          []ScratchpadNotebookView                  `json:"notebooks"`
+	OwnerPrincipalId   *openapi_types.UUID                       `json:"ownerPrincipalId"`
+	OwnerPrincipalType *ScratchpadNotebookListOwnerPrincipalType `json:"ownerPrincipalType"`
+}
+
+// ScratchpadNotebookListHomeScope defines model for ScratchpadNotebookList.HomeScope.
+type ScratchpadNotebookListHomeScope string
+
+// ScratchpadNotebookListOwnerPrincipalType defines model for ScratchpadNotebookList.OwnerPrincipalType.
+type ScratchpadNotebookListOwnerPrincipalType string
+
+// ScratchpadNotebookRead defines model for ScratchpadNotebookRead.
+type ScratchpadNotebookRead struct {
+	ArchivedAt    *time.Time               `json:"archivedAt"`
+	ContainerId   openapi_types.UUID       `json:"containerId"`
+	CreatedAt     time.Time                `json:"createdAt"`
+	Cursor        ScratchpadNotebookCursor `json:"cursor"`
+	ExpiresAt     time.Time                `json:"expiresAt"`
+	FromLine      *int                     `json:"fromLine,omitempty"`
+	FromParagraph *int                     `json:"fromParagraph,omitempty"`
+
+	// Hits Present for search mode only.
+	Hits *[]struct {
+		Line int    `json:"line"`
+		Text string `json:"text"`
+	} `json:"hits,omitempty"`
+	HomeScope          ScratchpadNotebookReadHomeScope          `json:"homeScope"`
+	Id                 openapi_types.UUID                       `json:"id"`
+	Mode               ScratchpadNotebookReadMode               `json:"mode"`
+	OwnerPrincipalId   openapi_types.UUID                       `json:"ownerPrincipalId"`
+	OwnerPrincipalType ScratchpadNotebookReadOwnerPrincipalType `json:"ownerPrincipalType"`
+	Readable           bool                                     `json:"readable"`
+	Revision           int64                                    `json:"revision"`
+	Sampled            bool                                     `json:"sampled"`
+	Source             ScratchpadNotebookReadSource             `json:"source"`
+	Stats              ScratchpadNotebookStats                  `json:"stats"`
+
+	// Text Present for lines, paragraphs, skip_empty and sampled modes.
+	Text        *string                       `json:"text,omitempty"`
+	Title       string                        `json:"title"`
+	ToLine      *int                          `json:"toLine,omitempty"`
+	ToParagraph *int                          `json:"toParagraph,omitempty"`
+	Truncated   bool                          `json:"truncated"`
+	TtlDays     ScratchpadNotebookReadTtlDays `json:"ttlDays"`
+	UpdatedAt   time.Time                     `json:"updatedAt"`
+}
+
+// ScratchpadNotebookReadHomeScope defines model for ScratchpadNotebookRead.HomeScope.
+type ScratchpadNotebookReadHomeScope string
+
+// ScratchpadNotebookReadMode defines model for ScratchpadNotebookRead.Mode.
+type ScratchpadNotebookReadMode string
+
+// ScratchpadNotebookReadOwnerPrincipalType defines model for ScratchpadNotebookRead.OwnerPrincipalType.
+type ScratchpadNotebookReadOwnerPrincipalType string
+
+// ScratchpadNotebookReadSource defines model for ScratchpadNotebookRead.Source.
+type ScratchpadNotebookReadSource string
+
+// ScratchpadNotebookReadTtlDays defines model for ScratchpadNotebookRead.TtlDays.
+type ScratchpadNotebookReadTtlDays int
+
+// ScratchpadNotebookReplaceRangeRequest defines model for ScratchpadNotebookReplaceRangeRequest.
+type ScratchpadNotebookReplaceRangeRequest struct {
+	Body         *string                                       `json:"body,omitempty"`
+	EndLine      int                                           `json:"endLine"`
+	OperationKey string                                        `json:"operationKey"`
+	Revision     int64                                         `json:"revision"`
+	StartLine    int                                           `json:"startLine"`
+	TtlDays      *ScratchpadNotebookReplaceRangeRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookReplaceRangeRequestTtlDays defines model for ScratchpadNotebookReplaceRangeRequest.TtlDays.
+type ScratchpadNotebookReplaceRangeRequestTtlDays int
+
+// ScratchpadNotebookRestoreRequest defines model for ScratchpadNotebookRestoreRequest.
+type ScratchpadNotebookRestoreRequest struct {
+	OperationKey string                                   `json:"operationKey"`
+	Revision     int64                                    `json:"revision"`
+	TtlDays      *ScratchpadNotebookRestoreRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookRestoreRequestTtlDays defines model for ScratchpadNotebookRestoreRequest.TtlDays.
+type ScratchpadNotebookRestoreRequestTtlDays int
+
+// ScratchpadNotebookSaveRequest defines model for ScratchpadNotebookSaveRequest.
+type ScratchpadNotebookSaveRequest struct {
+	Body         *string                               `json:"body,omitempty"`
+	OperationKey string                                `json:"operationKey"`
+	Revision     int64                                 `json:"revision"`
+	Title        *string                               `json:"title,omitempty"`
+	TtlDays      *ScratchpadNotebookSaveRequestTtlDays `json:"ttlDays,omitempty"`
+}
+
+// ScratchpadNotebookSaveRequestTtlDays defines model for ScratchpadNotebookSaveRequest.TtlDays.
+type ScratchpadNotebookSaveRequestTtlDays int
+
+// ScratchpadNotebookStats defines model for ScratchpadNotebookStats.
+type ScratchpadNotebookStats struct {
+	CodePoints    int `json:"codePoints"`
+	Lines         int `json:"lines"`
+	NonEmptyLines int `json:"nonEmptyLines"`
+	Paragraphs    int `json:"paragraphs"`
+	Utf8Bytes     int `json:"utf8Bytes"`
+}
+
+// ScratchpadNotebookView One independent notebook's metadata and text statistics; the body lives on read/export.
+type ScratchpadNotebookView struct {
+	ArchivedAt         *time.Time                               `json:"archivedAt"`
+	ContainerId        openapi_types.UUID                       `json:"containerId"`
+	CreatedAt          time.Time                                `json:"createdAt"`
+	ExpiresAt          time.Time                                `json:"expiresAt"`
+	HomeScope          ScratchpadNotebookViewHomeScope          `json:"homeScope"`
+	Id                 openapi_types.UUID                       `json:"id"`
+	OwnerPrincipalId   openapi_types.UUID                       `json:"ownerPrincipalId"`
+	OwnerPrincipalType ScratchpadNotebookViewOwnerPrincipalType `json:"ownerPrincipalType"`
+
+	// Readable false when archived or past TTL.
+	Readable  bool                          `json:"readable"`
+	Revision  int64                         `json:"revision"`
+	Stats     ScratchpadNotebookStats       `json:"stats"`
+	Title     string                        `json:"title"`
+	TtlDays   ScratchpadNotebookViewTtlDays `json:"ttlDays"`
+	UpdatedAt time.Time                     `json:"updatedAt"`
+}
+
+// ScratchpadNotebookViewHomeScope defines model for ScratchpadNotebookView.HomeScope.
+type ScratchpadNotebookViewHomeScope string
+
+// ScratchpadNotebookViewOwnerPrincipalType defines model for ScratchpadNotebookView.OwnerPrincipalType.
+type ScratchpadNotebookViewOwnerPrincipalType string
+
+// ScratchpadNotebookViewTtlDays defines model for ScratchpadNotebookView.TtlDays.
+type ScratchpadNotebookViewTtlDays int
+
+// SecurityAccessNotification defines model for SecurityAccessNotification.
+type SecurityAccessNotification struct {
+	AccessedAt       time.Time                                  `json:"accessedAt"`
+	ActorUserId      openapi_types.UUID                         `json:"actorUserId"`
+	AgentPrincipalId *openapi_types.UUID                        `json:"agentPrincipalId"`
+	Id               openapi_types.UUID                         `json:"id"`
+	NotificationType SecurityAccessNotificationNotificationType `json:"notificationType"`
+	ReadAt           *time.Time                                 `json:"readAt"`
+	Reason           string                                     `json:"reason"`
+	ResourceId       string                                     `json:"resourceId"`
+	ResourceType     SecurityAccessNotificationResourceType     `json:"resourceType"`
+	Result           SecurityAccessNotificationResult           `json:"result"`
+}
+
+// SecurityAccessNotificationNotificationType defines model for SecurityAccessNotification.NotificationType.
+type SecurityAccessNotificationNotificationType string
+
+// SecurityAccessNotificationResourceType defines model for SecurityAccessNotification.ResourceType.
+type SecurityAccessNotificationResourceType string
+
+// SecurityAccessNotificationResult defines model for SecurityAccessNotification.Result.
+type SecurityAccessNotificationResult string
+
+// SecurityAccessNotificationList defines model for SecurityAccessNotificationList.
+type SecurityAccessNotificationList struct {
+	Items       []SecurityAccessNotification `json:"items"`
+	NextCursor  *string                      `json:"nextCursor"`
+	UnreadCount int                          `json:"unreadCount"`
+}
+
 // SeedGroupStatus defines model for SeedGroupStatus.
 type SeedGroupStatus struct {
 	FinishedAt *time.Time            `json:"finishedAt"`
@@ -15755,7 +20292,7 @@ type SeedStatusResponse struct {
 
 // Session defines model for Session.
 type Session struct {
-	// AgentPrincipalId Sourced from the Session PRIMARY participant.
+	// AgentPrincipalId The first enabled Agent in the Session default TO set; null when that set is empty.
 	AgentPrincipalId   *openapi_types.UUID `json:"agentPrincipalId"`
 	Archived           bool                `json:"archived"`
 	ConnectionRevision *int                `json:"connectionRevision"`
@@ -15765,32 +20302,45 @@ type Session struct {
 	ContextTemplateLayer   *SessionContextTemplateLayer `json:"contextTemplateLayer"`
 	ContextTemplateVersion *int                         `json:"contextTemplateVersion"`
 	CreatedAt              *time.Time                   `json:"createdAt"`
-	Id                     string                       `json:"id"`
 
-	// Isolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
+	// EffectiveWorkingRootId The current effective root for the next Run: the explicit override if present, otherwise the Workspace current default. This is a read projection, not a frozen Run value.
+	EffectiveWorkingRootId *openapi_types.UUID `json:"effectiveWorkingRootId"`
+	Id                     string              `json:"id"`
+
+	// Isolation The mode the NEXT run will freeze. Existing rows default to workspace.
 	Isolation SessionIsolation `json:"isolation"`
 
-	// Kind PLAN-0668 M2: detail projection aligned with SessionSummary lineage.
-	Kind                 *SessionKind        `json:"kind"`
-	ModelName            *string             `json:"modelName"`
-	ModelProvider        *string             `json:"modelProvider"`
+	// Kind Detail projection aligned with SessionSummary lineage.
+	Kind          *SessionKind `json:"kind"`
+	ModelName     *string      `json:"modelName"`
+	ModelProvider *string      `json:"modelProvider"`
+
+	// OwnerUserId The human Session owner, projected from sessions.user_id. The owner is not a participant row; this field is the UI authority for owner-only Session settings.
+	OwnerUserId          string              `json:"ownerUserId"`
 	ProviderConnectionId *string             `json:"providerConnectionId"`
 	SpawnedAt            *time.Time          `json:"spawnedAt"`
 	SpawnedFromRunId     *openapi_types.UUID `json:"spawnedFromRunId"`
 	SpawnedFromSessionId *openapi_types.UUID `json:"spawnedFromSessionId"`
 	Title                *string             `json:"title"`
 	UpdatedAt            *time.Time          `json:"updatedAt"`
-	WorkspaceId          string              `json:"workspaceId"`
+
+	// WorkingRootId The explicit Session override; null means inherit the Workspace current default.
+	WorkingRootId     *openapi_types.UUID       `json:"workingRootId"`
+	WorkingRootSource *SessionWorkingRootSource `json:"workingRootSource"`
+	WorkspaceId       string                    `json:"workspaceId"`
 }
 
 // SessionContextTemplateLayer All three pin fields are present together or null; null requires explicit rebind.
 type SessionContextTemplateLayer string
 
-// SessionIsolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
+// SessionIsolation The mode the NEXT run will freeze. Existing rows default to workspace.
 type SessionIsolation string
 
-// SessionKind PLAN-0668 M2: detail projection aligned with SessionSummary lineage.
+// SessionKind Detail projection aligned with SessionSummary lineage.
 type SessionKind string
+
+// SessionWorkingRootSource defines model for Session.WorkingRootSource.
+type SessionWorkingRootSource string
 
 // SessionBranch defines model for SessionBranch.
 type SessionBranch struct {
@@ -15840,19 +20390,56 @@ type SessionCompactResponse struct {
 // SessionCompactResponseEventType defines model for SessionCompactResponse.EventType.
 type SessionCompactResponseEventType string
 
-// SessionConfigSnapshot The frozen `sessions.config_snapshot` document (task-1541 / DEV-017 §3). Its shape is the
+// SessionConfigEffectiveBounds The effective bound for one Session-surface key — the intersection of the
+// declaration constraint with every applicable layer bound (instance ∩ user ∩
+// workspace-default ∩ workspace). Only narrowing is representable: min takes the larger,
+// max the smaller, enums/allowlists intersect, a pattern must be identical everywhere.
+// `sources` names what produced the bound (declaration, instance, user:&lt;id&gt;,
+// workspace-default, workspace:&lt;id&gt). `overridable=false` is an instance-only guardrail:
+// the Session may display it but cannot own a desired value.
+type SessionConfigEffectiveBounds struct {
+	Allowlist    *[]string `json:"allowlist,omitempty"`
+	EnumValues   *[]string `json:"enumValues,omitempty"`
+	InstanceOnly *bool     `json:"instanceOnly,omitempty"`
+	Max          *float32  `json:"max"`
+	Min          *float32  `json:"min"`
+
+	// Mode reject | clamp
+	Mode        *string `json:"mode,omitempty"`
+	Overridable *bool   `json:"overridable,omitempty"`
+	Pattern     *string `json:"pattern"`
+
+	// Revision content hash of this effective bound
+	Revision *string   `json:"revision,omitempty"`
+	Sources  *[]string `json:"sources,omitempty"`
+}
+
+// SessionConfigSnapshot The frozen `sessions.config_snapshot` document ( / DEV-017 §3). Its shape is the
 // snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
 // on a child session, updatedBy after a write) are optional rather than always present.
 // CP does not re-resolve the upper layers to produce it: values are what this session holds.
+// Only declared `session_surface` keys appear. Approval mode/ask list live in
+// `sessions.approval_mode` plus the upper-layer approval-policy domain; context-template
+// selection and the agent/model creation defaults are creation-time facts, not Session
+// configuration and never appear here.
 // Runtime env injection is not part of this document in v1: sessions inherit the workspace runtimeEnv
 // declaration by reference at job start. If a later version allows session overrides, they must be
 // restricted to the instance allowlist and frozen into this snapshot.
 type SessionConfigSnapshot struct {
+	// BoundsRevision Content hash over every key's effective-bounds revision; bumps when any layer bound changes without rewriting user/workspace rows.
+	BoundsRevision *string `json:"boundsRevision"`
+
+	// BoundsSignature Content hash over the per-key effective bounds and their overridable flag, so a client can tell two effective-bound documents apart.
+	BoundsSignature *string `json:"boundsSignature"`
+
 	// CapturedAt ISO-8601 instant of the merge or of the last write, whichever produced this document.
 	CapturedAt string `json:"capturedAt"`
 
 	// Digest sha256 over the canonical (key, value) pairs, so a client can tell two snapshots apart without diffing every key.
 	Digest string `json:"digest"`
+
+	// EffectiveBounds Effective (intersected) bounds per fully qualified config key; a client renders these and never infers a range from the declaration alone.
+	EffectiveBounds *map[string]SessionConfigEffectiveBounds `json:"effectiveBounds,omitempty"`
 
 	// InheritedFrom Parent session id when this snapshot was derived from another session rather than merged from the layers; absent for a directly merged session.
 	InheritedFrom *string `json:"inheritedFrom"`
@@ -15864,7 +20451,7 @@ type SessionConfigSnapshot struct {
 	Values map[string]SessionConfigValue `json:"values"`
 }
 
-// SessionConfigUpdateRequest The write face of task-1541: a subset of fully qualified keys and their new values. Keys not
+// SessionConfigUpdateRequest The write face of: a subset of fully qualified keys and their new values. Keys not
 // listed are left untouched, so a whole-document PUT is never implied. A value is a string, a
 // number, a boolean or a JSON container; CP serializes containers before the declaration
 // validator parses them.
@@ -15874,14 +20461,24 @@ type SessionConfigUpdateRequest struct {
 }
 
 // SessionConfigValue One snapshot entry. `v` is the stored text of the value (containers arrive as JSON text,
-// decision #24); `src` says which layer supplied it, which is what the UI renders as a
+// ); `src` says which layer supplied it, which is what the UI renders as a
 // provenance badge; `clamped` says a declared constraint narrowed it, and `clampedFrom` then
 // carries the pre-clamp value so the user can see what was asked for.
 type SessionConfigValue struct {
-	Clamped bool `json:"clamped"`
+	Bounds *SessionConfigEffectiveBounds `json:"bounds"`
+
+	// BoundsRevision Revision of this key's effective bounds at render time.
+	BoundsRevision *string `json:"boundsRevision"`
+	Clamped        bool    `json:"clamped"`
+
+	// ClampedBy The key whose bound narrowed this value; present only when clamped is true.
+	ClampedBy *string `json:"clampedBy"`
 
 	// ClampedFrom The value before the constraint narrowed it; present only when clamped is true.
 	ClampedFrom *string `json:"clampedFrom"`
+
+	// Desired The Session desired value when it differs from v because a bound narrowed it.
+	Desired *string `json:"desired"`
 
 	// Src Provenance layer of the value: instance | user | workspace-default | workspace | default | env | inherited | session.
 	Src string `json:"src"`
@@ -15890,7 +20487,7 @@ type SessionConfigValue struct {
 
 // SessionCreateRequest defines model for SessionCreateRequest.
 type SessionCreateRequest struct {
-	// AgentPrincipalId Required at creation; CP writes this principal as the Session PRIMARY participant.
+	// AgentPrincipalId Optional at creation; CP adds this principal as the first Agent in the Session default TO set. Creation never fails because a connection is missing.
 	AgentPrincipalId  openapi_types.UUID  `json:"agentPrincipalId"`
 	ContextTemplateId *openapi_types.UUID `json:"contextTemplateId,omitempty"`
 
@@ -15901,14 +20498,17 @@ type SessionCreateRequest struct {
 	// ModelName Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.
 	ModelName *string `json:"modelName"`
 
-	// ModelProvider Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.
+	// ModelProvider Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP attempts the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile). A missing or not-yet-usable default leaves the Session in an explicit unbound state; creation succeeds. An explicit value always wins, and the target Agent resolves/validates its own model connection when a message is actually sent to it.
 	ModelProvider *string `json:"modelProvider"`
 
-	// ProviderConnectionId Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.
+	// ProviderConnectionId Optional. When omitted, the Session remains creatable without a connection; the target Agent resolves its usable chat connection at send/run admission. An explicit id is still validated before the Session row is written.
 	ProviderConnectionId *string `json:"providerConnectionId"`
 	Title                *string `json:"title"`
 
-	// WorkspaceId PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.
+	// WorkingRootId Optional explicit working-root override. It must name an active root of the Workspace. Omit it to inherit the Workspace current default at each Run admission. A workspace-less Session cannot set it.
+	WorkingRootId *openapi_types.UUID `json:"workingRootId"`
+
+	// WorkspaceId Optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.
 	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
 }
 
@@ -15966,7 +20566,7 @@ type SessionForkRequest struct {
 
 // SessionForkResponse defines model for SessionForkResponse.
 type SessionForkResponse struct {
-	// AgentPrincipalId Sourced from the Session PRIMARY participant.
+	// AgentPrincipalId The first enabled Agent in the Session default TO set; null when that set is empty.
 	AgentPrincipalId   *openapi_types.UUID `json:"agentPrincipalId"`
 	Archived           bool                `json:"archived"`
 	ConnectionRevision *int                `json:"connectionRevision"`
@@ -15976,15 +20576,21 @@ type SessionForkResponse struct {
 	ContextTemplateLayer   *SessionForkResponseContextTemplateLayer `json:"contextTemplateLayer"`
 	ContextTemplateVersion *int                                     `json:"contextTemplateVersion"`
 	CreatedAt              *time.Time                               `json:"createdAt"`
-	Id                     string                                   `json:"id"`
 
-	// Isolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
-	Isolation            SessionForkResponseIsolation `json:"isolation"`
-	Kind                 SessionForkResponseKind      `json:"kind"`
-	ModelName            *string                      `json:"modelName"`
-	ModelProvider        *string                      `json:"modelProvider"`
-	ProviderConnectionId *string                      `json:"providerConnectionId"`
-	SpawnedAt            time.Time                    `json:"spawnedAt"`
+	// EffectiveWorkingRootId The current effective root for the next Run: the explicit override if present, otherwise the Workspace current default. This is a read projection, not a frozen Run value.
+	EffectiveWorkingRootId *openapi_types.UUID `json:"effectiveWorkingRootId"`
+	Id                     string              `json:"id"`
+
+	// Isolation The mode the NEXT run will freeze. Existing rows default to workspace.
+	Isolation     SessionForkResponseIsolation `json:"isolation"`
+	Kind          SessionForkResponseKind      `json:"kind"`
+	ModelName     *string                      `json:"modelName"`
+	ModelProvider *string                      `json:"modelProvider"`
+
+	// OwnerUserId The human Session owner, projected from sessions.user_id. The owner is not a participant row; this field is the UI authority for owner-only Session settings.
+	OwnerUserId          string    `json:"ownerUserId"`
+	ProviderConnectionId *string   `json:"providerConnectionId"`
+	SpawnedAt            time.Time `json:"spawnedAt"`
 
 	// SpawnedFromRunId Lineage only; not an authorization root.
 	SpawnedFromRunId openapi_types.UUID `json:"spawnedFromRunId"`
@@ -15993,26 +20599,115 @@ type SessionForkResponse struct {
 	SpawnedFromSessionId openapi_types.UUID `json:"spawnedFromSessionId"`
 	Title                *string            `json:"title"`
 	UpdatedAt            *time.Time         `json:"updatedAt"`
-	WorkspaceId          string             `json:"workspaceId"`
+
+	// WorkingRootId The explicit Session override; null means inherit the Workspace current default.
+	WorkingRootId     *openapi_types.UUID                   `json:"workingRootId"`
+	WorkingRootSource *SessionForkResponseWorkingRootSource `json:"workingRootSource"`
+	WorkspaceId       string                                `json:"workspaceId"`
 }
 
 // SessionForkResponseContextTemplateLayer All three pin fields are present together or null; null requires explicit rebind.
 type SessionForkResponseContextTemplateLayer string
 
-// SessionForkResponseIsolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
+// SessionForkResponseIsolation The mode the NEXT run will freeze. Existing rows default to workspace.
 type SessionForkResponseIsolation string
 
 // SessionForkResponseKind defines model for SessionForkResponse.Kind.
 type SessionForkResponseKind string
 
+// SessionForkResponseWorkingRootSource defines model for SessionForkResponse.WorkingRootSource.
+type SessionForkResponseWorkingRootSource string
+
+// SessionGrantUpdateRequest Full replacement. Every field must be present: `null` inherits the upper-layer
+// pool, `[]` explicitly grants none. `revision` is the same lost-update precondition as the
+// `If-Match` header (header wins when both are present).
+type SessionGrantUpdateRequest struct {
+	CredentialIds *[]openapi_types.UUID `json:"credentialIds"`
+	McpServers    *[]string             `json:"mcpServers"`
+	Revision      *int64                `json:"revision"`
+	SkillIds      *[]openapi_types.UUID `json:"skillIds"`
+	ToolNames     *[]string             `json:"toolNames"`
+}
+
+// SessionGrantView The effective Session grant plus the pools that bound it. Effective fields are
+// resolved values (never null); `sources` names the layer that supplied each one
+// (`session` when the Session stored a selection, otherwise the pool layer). The UI shows
+// these effective values, the source layer and the narrowing pools together.
+type SessionGrantView struct {
+	// Available The upper-layer pools a Session may choose from; the UI never offers a value outside these.
+	Available struct {
+		CredentialIds []openapi_types.UUID `json:"credentialIds"`
+		McpServers    []string             `json:"mcpServers"`
+		SkillIds      []openapi_types.UUID `json:"skillIds"`
+	} `json:"available"`
+
+	// CredentialIds Effective credential narrowing; null means the principal×workspace pool is used.
+	CredentialIds *[]openapi_types.UUID `json:"credentialIds"`
+
+	// Diagnostics Non-fatal narrowing notices, e.g. grant_inherits_workspace or skills_narrowed_to_empty.
+	Diagnostics []string `json:"diagnostics"`
+
+	// FileRoot MVP file-root scope: exactly one working root. source=session when the Session set workingRootId, workspace_default otherwise.
+	FileRoot struct {
+		// RootId Empty when the Session has no explicit working root.
+		RootId string                         `json:"rootId"`
+		Source SessionGrantViewFileRootSource `json:"source"`
+	} `json:"fileRoot"`
+
+	// McpServers Effective MCP server names; [] means none.
+	McpServers []string `json:"mcpServers"`
+
+	// Revision 0 when no Session row exists (pure inheritance).
+	Revision  int64              `json:"revision"`
+	SessionId openapi_types.UUID `json:"sessionId"`
+
+	// SkillIds Effective Skills, already intersected with the Agent template baseline; [] means none.
+	SkillIds []openapi_types.UUID `json:"skillIds"`
+	Sources  struct {
+		// CredentialIds permission = the principal×workspace credential pool.
+		CredentialIds SessionGrantViewSourcesCredentialIds `json:"credentialIds"`
+
+		// McpServers session = stored selection, workspace = workspace pool.
+		McpServers SessionGrantViewSourcesMcpServers `json:"mcpServers"`
+
+		// SkillIds binding = skills bound to the Agent/principal; session = stored selection.
+		SkillIds  SessionGrantViewSourcesSkillIds  `json:"skillIds"`
+		ToolNames SessionGrantViewSourcesToolNames `json:"toolNames"`
+	} `json:"sources"`
+
+	// ToolMode Derived, never accepted from the client. workspace = the workspace Session's built-in file/exec and CP-owned tool face, even when no external MCP server or Skill is granted; none = a workspace-less Session with no file/command face.
+	ToolMode SessionGrantViewToolMode `json:"toolMode"`
+
+	// ToolNames Effective tool-name narrowing; null means no tool-name narrowing.
+	ToolNames *[]string `json:"toolNames"`
+}
+
+// SessionGrantViewFileRootSource defines model for SessionGrantView.FileRoot.Source.
+type SessionGrantViewFileRootSource string
+
+// SessionGrantViewSourcesCredentialIds permission = the principal×workspace credential pool.
+type SessionGrantViewSourcesCredentialIds string
+
+// SessionGrantViewSourcesMcpServers session = stored selection, workspace = workspace pool.
+type SessionGrantViewSourcesMcpServers string
+
+// SessionGrantViewSourcesSkillIds binding = skills bound to the Agent/principal; session = stored selection.
+type SessionGrantViewSourcesSkillIds string
+
+// SessionGrantViewSourcesToolNames defines model for SessionGrantView.Sources.ToolNames.
+type SessionGrantViewSourcesToolNames string
+
+// SessionGrantViewToolMode Derived, never accepted from the client. workspace = the workspace Session's built-in file/exec and CP-owned tool face, even when no external MCP server or Skill is granted; none = a workspace-less Session with no file/command face.
+type SessionGrantViewToolMode string
+
 // SessionIsolationView defines model for SessionIsolation.
 type SessionIsolationView struct {
-	// Isolation D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root's declared read/write access.
+	// Isolation Workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root's declared read/write access.
 	Isolation SessionIsolationIsolation `json:"isolation"`
 	SessionId openapi_types.UUID        `json:"sessionId"`
 }
 
-// SessionIsolationIsolation D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root's declared read/write access.
+// SessionIsolationIsolation Workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root's declared read/write access.
 type SessionIsolationIsolation string
 
 // SessionIsolationUpdate defines model for SessionIsolationUpdate.
@@ -16030,12 +20725,12 @@ type SessionMessage struct {
 	Content     string           `json:"content"`
 	CreatedAt   time.Time        `json:"createdAt"`
 
-	// Delivery PLAN-0665 D3 (V120): durable delivery audience of a Message — the composer TO / CC selection survives refreshes (ends BL-239). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions are NOT stored there (they are rebuilt from the body + roster) with ONE exception: task-66① records, in `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal messages without a miss, and whenever nothing was missed (no empty marker is ever synthesized).
+	// Delivery  (V120): durable delivery audience of a Message — the composer TO / CC selection survives refreshes (ends ). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions are NOT stored there (they are rebuilt from the body + roster) with ONE exception: ① records, in `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal messages without a miss, and whenever nothing was missed (no empty marker is ever synthesized).
 	Delivery *struct {
 		Cc *[]openapi_types.UUID `json:"cc,omitempty"`
 		To *[]openapi_types.UUID `json:"to,omitempty"`
 
-		// Unresolved task-66①: raw @tokens the roster could not resolve, verbatim and capped; plain-text render only.
+		// Unresolved ①: raw @tokens the roster could not resolve, verbatim and capped; plain-text render only.
 		Unresolved *[]string `json:"unresolved,omitempty"`
 	} `json:"delivery,omitempty"`
 	ErrorCode   *string            `json:"errorCode,omitempty"`
@@ -16044,10 +20739,10 @@ type SessionMessage struct {
 	JobSummary  *[]map[string]any  `json:"jobSummary,omitempty"`
 	Partial     *bool              `json:"partial,omitempty"`
 
-	// ParticipantId PLAN-0669 M1 (V121): durable actor attribution — the session participant that produced this Message (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032).
+	// ParticipantId  (V121): durable actor attribution — the session participant that produced this Message (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032).
 	ParticipantId *openapi_types.UUID `json:"participantId,omitempty"`
 
-	// Reasoning PLAN-0761 (BL-555): reasoning text persisted with this assistant Message — the same text the live Run rendered as a thinking block. Absent for Messages written before V150 (no backfill: reasoning accumulates from the implementation date on).
+	// Reasoning Reasoning text persisted with this assistant Message — the same text the live Run rendered as a thinking block. Absent for Messages written before V150 (no backfill: reasoning accumulates from the implementation date on).
 	Reasoning       *string             `json:"reasoning,omitempty"`
 	Role            SessionMessageRole  `json:"role"`
 	RunId           *openapi_types.UUID `json:"runId,omitempty"`
@@ -16055,17 +20750,20 @@ type SessionMessage struct {
 	SessionId       openapi_types.UUID  `json:"sessionId"`
 	TerminalOutcome *string             `json:"terminalOutcome,omitempty"`
 
-	// ToolCalls PLAN-0572: bounded snapshot of the Run tool calls persisted with this assistant Message. Absent for Messages written before V83; result bodies are the same CP-sanitized placeholder shown during the Run.
+	// ToolCalls Bounded snapshot of the Run tool calls persisted with this assistant Message. Absent for Messages written before V83; result bodies are the same CP-sanitized placeholder shown during the Run.
 	ToolCalls *[]struct {
 		// Arguments Compact JSON string; bounded to 4096 chars with a self-describing truncation marker.
 		Arguments   string     `json:"arguments"`
 		CompletedAt *time.Time `json:"completedAt,omitempty"`
 
+		// EntityRefs Bounded navigation metadata from the tool result; not authorization truth and never a route or URL.
+		EntityRefs *[]ToolEntityRef `json:"entityRefs,omitempty"`
+
 		// Id Tool-call id; same value as the live SSE toolCallId.
 		Id   string `json:"id"`
 		Name string `json:"name"`
 
-		// RefusalCode PLAN-0649 M2: CP-decided refusal code, present only when the tool call was refused by CP (absent otherwise). Shape-checked metadata — never tool output. The pattern is the shape gate; the vocabulary is an open set of known codes owned by CP (`cp/chat/ToolRefusalCodes.java`), not a whitelist — currently `DELEGATION_LIMIT_EXCEEDED` | `DELEGATION_POLICY_INVALID` | `SPAWN_ARGUMENTS_INVALID` | `SPAWN_EXECUTION_FAILED` | `ACQUIRE_EXECUTION_FAILED` | `TOOL_GRANT_DENIED` | `TOOL_CONTEXT_MISMATCH`. The three pre-dispatch refusals all answer with this envelope instead of a bare 403 so the model gets a code instead of an opaque HTTP error: `TOOL_GRANT_DENIED` = no authorization or policy DENY (ask for the grant), `TOOL_CONTEXT_MISMATCH` = the Session/Run/Invocation/ToolCall context does not match anything durable (retrying is useless — fix the context first). Clients must render an unmapped code verbatim rather than hiding or dropping it.
+		// RefusalCode CP-decided refusal code, present only when the tool call was refused by CP (absent otherwise). Shape-checked metadata — never tool output. The pattern is the shape gate; the vocabulary is an open set of known codes owned by CP (`cp/chat/ToolRefusalCodes.java`), not a whitelist — currently `DELEGATION_LIMIT_EXCEEDED` | `DELEGATION_POLICY_INVALID` | `SPAWN_ARGUMENTS_INVALID` | `SPAWN_EXECUTION_FAILED` | `ACQUIRE_EXECUTION_FAILED` | `TOOL_GRANT_DENIED` | `TOOL_CONTEXT_MISMATCH`. The three pre-dispatch refusals all answer with this envelope instead of a bare 403 so the model gets a code instead of an opaque HTTP error: `TOOL_GRANT_DENIED` = no authorization or policy DENY (ask for the grant), `TOOL_CONTEXT_MISMATCH` = the Session/Run/Invocation/ToolCall context does not match anything durable (retrying is useless — fix the context first). Clients must render an unmapped code verbatim rather than hiding or dropping it.
 		RefusalCode *string `json:"refusalCode,omitempty"`
 
 		// Result CP-sanitized placeholder; raw tool output is never persisted.
@@ -16090,7 +20788,7 @@ type SessionMessageRole string
 // SessionMessageToolCallsStatus defines model for SessionMessage.ToolCalls.Status.
 type SessionMessageToolCallsStatus string
 
-// SessionMessagePage PLAN-0670 M2 pagination envelope (only returned when `limit` or `before` is present; otherwise the legacy bare array is returned). `messages` is ascending by (createdAt, id); `truncated=true` means older messages remain and `nextCursor` is then present. `nextCursor` is omitted (not an empty string) on the last page and is an opaque composite (createdAt, id) cursor.
+// SessionMessagePage Pagination envelope (only returned when `limit` or `before` is present; otherwise the legacy bare array is returned). `messages` is ascending by (createdAt, id); `truncated=true` means older messages remain and `nextCursor` is then present. `nextCursor` is omitted (not an empty string) on the last page and is an opaque composite (createdAt, id) cursor.
 type SessionMessagePage struct {
 	// Limit Effective page size (default 50, truncated to 200 when the request asks for more).
 	Limit    int              `json:"limit"`
@@ -16181,13 +20879,13 @@ type SessionMonitorResponse struct {
 	Readiness   SessionMonitorReadiness      `json:"readiness"`
 	Session     SessionMonitorSession        `json:"session"`
 
-	// Transport PLAN-0508 attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
+	// Transport Attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
 	Transport ChatTransportAggregate `json:"transport"`
 }
 
 // SessionMonitorSession defines model for SessionMonitorSession.
 type SessionMonitorSession struct {
-	// AgentPrincipalId Sourced from the Session PRIMARY participant.
+	// AgentPrincipalId The first enabled Agent in the Session default TO set; null when that set is empty.
 	AgentPrincipalId     *openapi_types.UUID `json:"agentPrincipalId"`
 	ConnectionRevision   *int                `json:"connectionRevision"`
 	CreatedAt            *time.Time          `json:"createdAt"`
@@ -16199,28 +20897,28 @@ type SessionMonitorSession struct {
 	UpdatedAt            *time.Time          `json:"updatedAt"`
 }
 
-// SessionParticipantCapabilities What the caller may do in this conversation, computed at read time and never cached (PLAN-0623). manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
+// SessionParticipantCapabilities What the caller may do in this conversation, computed at read time and never cached . manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
 type SessionParticipantCapabilities struct {
 	Manage  bool `json:"manage"`
 	Mention bool `json:"mention"`
 
-	// SpeakAs PLAN-0623 D23-27: true iff at least one row has selfOwned=true (same predicate, so the block and the rows can never disagree). false for non-owners and for an owner with no speakable participant.
+	// SpeakAs True iff at least one row has selfOwned=true (same predicate, so the block and the rows can never disagree). false for non-owners and for an owner with no speakable participant.
 	SpeakAs bool `json:"speakAs"`
 	View    bool `json:"view"`
 }
 
 // SessionParticipantCreateRequest defines model for SessionParticipantCreateRequest.
 type SessionParticipantCreateRequest struct {
-	// DeliveryDefaults PLAN-0690 T2.1: default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only} are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID
+	// DeliveryDefaults Default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only} are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID
 	DeliveryDefaults *[]SessionParticipantCreateRequestDeliveryDefaults `json:"deliveryDefaults"`
 	PrincipalId      openapi_types.UUID                                 `json:"principalId"`
 	PrincipalKind    SessionParticipantCreateRequestPrincipalKind       `json:"principalKind"`
 	RespondPolicy    *SessionParticipantCreateRequestRespondPolicy      `json:"respondPolicy,omitempty"`
 
-	// Role PRIMARY is created with the session (D23-13)
+	// Role A participant is a member or guard; the answering default is the separate 0..N default TO set.
 	Role *SessionParticipantCreateRequestRole `json:"role,omitempty"`
 
-	// SessionPermission task-1688: optional initial subset of base; null/omitted uses the workspace default when available, otherwise inherits base.
+	// SessionPermission Optional initial subset of base; null/omitted uses the workspace default when available, otherwise inherits base.
 	SessionPermission *[]SessionPermissionAtom `json:"sessionPermission"`
 
 	// WakePolicy SCHEDULE requires wakeConfig
@@ -16236,7 +20934,7 @@ type SessionParticipantCreateRequestPrincipalKind string
 // SessionParticipantCreateRequestRespondPolicy defines model for SessionParticipantCreateRequest.RespondPolicy.
 type SessionParticipantCreateRequestRespondPolicy string
 
-// SessionParticipantCreateRequestRole PRIMARY is created with the session (D23-13)
+// SessionParticipantCreateRequestRole A participant is a member or guard; the answering default is the separate 0..N default TO set.
 type SessionParticipantCreateRequestRole string
 
 // SessionParticipantCreateRequestWakePolicy SCHEDULE requires wakeConfig
@@ -16244,24 +20942,24 @@ type SessionParticipantCreateRequestWakePolicy string
 
 // SessionParticipantListResponse defines model for SessionParticipantListResponse.
 type SessionParticipantListResponse struct {
-	// Capabilities What the caller may do in this conversation, computed at read time and never cached (PLAN-0623). manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
+	// Capabilities What the caller may do in this conversation, computed at read time and never cached . manage = Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may not read the list gets 403 instead of an empty list with false flags.
 	Capabilities SessionParticipantCapabilities `json:"capabilities"`
 	Participants []SessionParticipantView       `json:"participants"`
 }
 
 // SessionParticipantUpdateRequest defines model for SessionParticipantUpdateRequest.
 type SessionParticipantUpdateRequest struct {
-	// DeliveryDefaults PLAN-0690 T2.1: omitted keeps the current value; [] clears it; duplicates are collapsed and out-of-vocabulary values are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID
+	// DeliveryDefaults Omitted keeps the current value; [] clears it; duplicates are collapsed and out-of-vocabulary values are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID
 	DeliveryDefaults *[]SessionParticipantUpdateRequestDeliveryDefaults `json:"deliveryDefaults"`
 
 	// Disabled Soft disable keeps the row and its cursor for audit/history
 	Disabled      *bool                                         `json:"disabled,omitempty"`
 	RespondPolicy *SessionParticipantUpdateRequestRespondPolicy `json:"respondPolicy,omitempty"`
 
-	// SessionPermission task-1688: omitted keeps the current value; null returns to base inheritance; [] explicitly grants nothing. Any atom outside base is rejected with PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE.
+	// SessionPermission Omitted keeps the current value; null returns to base inheritance; [] explicitly grants nothing. Any atom outside base is rejected with PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE.
 	SessionPermission *[]SessionPermissionAtom `json:"sessionPermission"`
 
-	// WakeConfig PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
+	// WakeConfig  Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
 	WakeConfig *struct {
 		IntervalSeconds *int `json:"intervalSeconds,omitempty"`
 		JitterSeconds   *int `json:"jitterSeconds,omitempty"`
@@ -16281,7 +20979,7 @@ type SessionParticipantUpdateRequestWakePolicy string
 
 // SessionParticipantView defines model for SessionParticipantView.
 type SessionParticipantView struct {
-	// BasePermission task-1688: the principal live base permission (workspace role/preset for HUMAN, existing agent binding/cap for AGENT).
+	// BasePermission The principal live base permission (workspace role/preset for HUMAN, existing agent binding/cap for AGENT).
 	BasePermission []SessionPermissionAtom `json:"basePermission"`
 
 	// DefaultModelName AGENT participants only: the participant agent model intent; null for HUMAN.
@@ -16290,14 +20988,14 @@ type SessionParticipantView struct {
 	// DefaultModelProvider AGENT participants only: the participant agent model intent; null for HUMAN.
 	DefaultModelProvider *string `json:"defaultModelProvider"`
 
-	// DeliveryDefaults PLAN-0690 T2.1 (V134): roster-level default delivery targets consumed by the composer prefill; null = not configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}.
+	// DeliveryDefaults  (V134): roster-level default delivery targets consumed by the composer prefill; null = not configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}.
 	DeliveryDefaults *[]SessionParticipantViewDeliveryDefaults `json:"deliveryDefaults"`
 	DisabledAt       *time.Time                                `json:"disabledAt"`
 
-	// DisplayName PLAN-0684 (D-183): AGENT → agent_principals.name; HUMAN → the account username (NOT NULL since V82; the legacy user name and the email are never projected); null only when the subject cannot be resolved — the UI then shows an unknown-user placeholder, never a UUID.
+	// DisplayName AGENT → agent_principals.name; HUMAN → the account username (NOT NULL since V82; the legacy user name and the email are never projected); null only when the subject cannot be resolved — the UI then shows an unknown-user placeholder, never a UUID.
 	DisplayName *string `json:"displayName,omitempty"`
 
-	// EffectivePermission task-1688: base ∩ sessionPermission, recomputed on every read.
+	// EffectivePermission Base ∩ sessionPermission, recomputed on every read.
 	EffectivePermission []SessionPermissionAtom `json:"effectivePermission"`
 
 	// OrderIndex R4: 10, 20, 30 …; deletes leave gaps and never renumber
@@ -16317,16 +21015,16 @@ type SessionParticipantView struct {
 	RespondPolicy SessionParticipantViewRespondPolicy `json:"respondPolicy"`
 	Role          SessionParticipantViewRole          `json:"role"`
 
-	// SelfOwned PLAN-0623 D23-27 + D-174: the caller may send as this row (mirrors the asParticipantId gate), so the UI can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`), or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the conversation.
+	// SelfOwned  + : the caller may send as this row (mirrors the asParticipantId gate), so the UI can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`), or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the conversation.
 	SelfOwned bool `json:"selfOwned"`
 
-	// SessionPermission task-1688: member-scoped subset; null = inherit base, [] = explicit no permission.
+	// SessionPermission Member-scoped subset; null = inherit base, [] = explicit no permission.
 	SessionPermission *[]SessionPermissionAtom `json:"sessionPermission"`
 
 	// Source AGENT participants report organization; they are organization members, not personal or workspace-owned resources. HUMAN participants keep their existing source values.
 	Source SessionParticipantViewSource `json:"source"`
 
-	// WakeConfig PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
+	// WakeConfig  Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling
 	WakeConfig *struct {
 		IntervalSeconds *int `json:"intervalSeconds,omitempty"`
 		JitterSeconds   *int `json:"jitterSeconds,omitempty"`
@@ -16355,7 +21053,7 @@ type SessionParticipantViewWakePolicy string
 
 // SessionPermissionAtom defines model for SessionPermissionAtom.
 type SessionPermissionAtom struct {
-	// ActionClass Canonical action atom
+	// ActionClass Canonical action atom, e.g. action:read
 	ActionClass string `json:"actionClass"`
 
 	// Resource Canonical resource; '*' is the wildcard
@@ -16385,16 +21083,19 @@ type SessionPluginViewState string
 
 // SessionRunSummary defines model for SessionRunSummary.
 type SessionRunSummary struct {
-	CreatedAt       *time.Time                        `json:"createdAt"`
-	ErrorCode       *string                           `json:"errorCode"`
-	Origin          *SessionRunSummaryOrigin          `json:"origin,omitempty"`
+	CreatedAt *time.Time               `json:"createdAt"`
+	ErrorCode *string                  `json:"errorCode"`
+	Origin    *SessionRunSummaryOrigin `json:"origin,omitempty"`
+
+	// ParentRunId Parent Run that spawned or woke this Run; null for root Runs
+	ParentRunId     *openapi_types.UUID               `json:"parentRunId"`
 	RunId           openapi_types.UUID                `json:"runId"`
 	SessionId       openapi_types.UUID                `json:"sessionId"`
 	Status          SessionRunSummaryStatus           `json:"status"`
 	TerminalAt      *time.Time                        `json:"terminalAt"`
 	TerminalOutcome *SessionRunSummaryTerminalOutcome `json:"terminalOutcome"`
 
-	// WaitingOnRunId Parent run this spawn child waits on (PLAN-0464 waiting link; null outside spawn or for pre-V50 rows)
+	// WaitingOnRunId Parent run this spawn child waits on ( waiting link; null outside spawn or for pre-V50 rows)
 	WaitingOnRunId *openapi_types.UUID `json:"waitingOnRunId"`
 
 	// WaitingToolCallId Parent `spawn_agent` tool call the wait belongs to
@@ -16418,26 +21119,32 @@ type SessionRunsResponse struct {
 	Size      int                 `json:"size"`
 }
 
-// SessionSummary BL-270 (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.
+// SessionSummary  (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view, so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI provider guard reads them and a missing field makes every send re-run `POST bind-defaults`.
 type SessionSummary struct {
-	// AgentPrincipalId Sourced from the Session PRIMARY participant.
+	// AgentPrincipalId The first enabled Agent in the Session default TO set; null when that set is empty.
 	AgentPrincipalId       *openapi_types.UUID                 `json:"agentPrincipalId"`
 	ContextTemplateId      *openapi_types.UUID                 `json:"contextTemplateId"`
 	ContextTemplateLayer   *SessionSummaryContextTemplateLayer `json:"contextTemplateLayer"`
 	ContextTemplateVersion *int                                `json:"contextTemplateVersion"`
 	Id                     string                              `json:"id"`
 
-	// Isolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
+	// Isolation The mode the NEXT run will freeze. Existing rows default to workspace.
 	Isolation SessionSummaryIsolation `json:"isolation"`
 
-	// Kind `SPAWN` = delegated child session (PLAN-0655).
-	Kind                 *string             `json:"kind"`
-	ModelName            *string             `json:"modelName"`
-	ModelProvider        *string             `json:"modelProvider"`
+	// Kind `SPAWN` = delegated child session .
+	Kind          *string `json:"kind"`
+	ModelName     *string `json:"modelName"`
+	ModelProvider *string `json:"modelProvider"`
+
+	// OwnerUserId The human Session owner, projected from sessions.user_id. The owner is not a participant row; this field is the UI authority for owner-only Session settings.
+	OwnerUserId          string              `json:"ownerUserId"`
 	ProviderConnectionId *openapi_types.UUID `json:"providerConnectionId"`
 	SpawnedAt            *time.Time          `json:"spawnedAt"`
 	SpawnedFromSessionId *openapi_types.UUID `json:"spawnedFromSessionId"`
 	Title                *string             `json:"title"`
+
+	// WorkingRootId The Session explicit working-root override; null means the next Run inherits the Workspace current default. The list does not project the effective root.
+	WorkingRootId        *openapi_types.UUID `json:"workingRootId"`
 	WorkspaceId          string              `json:"workspaceId"`
 	AdditionalProperties map[string]any      `json:"-"`
 }
@@ -16445,7 +21152,7 @@ type SessionSummary struct {
 // SessionSummaryContextTemplateLayer defines model for SessionSummary.ContextTemplateLayer.
 type SessionSummaryContextTemplateLayer string
 
-// SessionSummaryIsolation D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.
+// SessionSummaryIsolation The mode the NEXT run will freeze. Existing rows default to workspace.
 type SessionSummaryIsolation string
 
 // SessionTemporaryGrantAtom Same closed field set as grants.permissions; an unknown field is a client bug.
@@ -16457,7 +21164,7 @@ type SessionTemporaryGrantAtom struct {
 	Resource *string `json:"resource,omitempty"`
 }
 
-// SessionTemporaryGrantRequest The write face of task-124 / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
+// SessionTemporaryGrantRequest The write face of / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
 // one the caller already holds in this workspace (resource prefixes for fs: keys are compared as
 // prefixes inside the same root); capability atoms are refused.
 type SessionTemporaryGrantRequest struct {
@@ -16478,7 +21185,7 @@ type SessionTemporaryGrantView struct {
 	GrantedBy openapi_types.UUID `json:"grantedBy"`
 	Id        openapi_types.UUID `json:"id"`
 
-	// PrincipalId the session's own PRIMARY agent principal
+	// PrincipalId the session's first default-TO agent principal
 	PrincipalId openapi_types.UUID `json:"principalId"`
 
 	// RevokedAt null for every row the list face returns
@@ -16489,7 +21196,10 @@ type SessionTemporaryGrantView struct {
 // SessionUpdateRequest Metadata-only edits retain the pin. Binding edits require modelProvider/modelName/providerConnectionId/connectionRevision together; omitted template triple resolves the target default once; partial bindings fail. Cross-Type changes require confirmedTypeChange. clearModelBinding=true clears all four binding fields and the three template fields; combining it with any binding or template value returns 400 INVALID_REQUEST. Title may be updated in the same request.
 type SessionUpdateRequest struct {
 	// ClearModelBinding Omitted means false.
-	ClearModelBinding      *bool                                     `json:"clearModelBinding,omitempty"`
+	ClearModelBinding *bool `json:"clearModelBinding,omitempty"`
+
+	// ClearWorkingRoot Clear the explicit override so future Runs inherit the Workspace current default. Takes precedence over workingRootId. Omitted means false.
+	ClearWorkingRoot       *bool                                     `json:"clearWorkingRoot,omitempty"`
 	ConfirmedTypeChange    *bool                                     `json:"confirmedTypeChange,omitempty"`
 	ConnectionRevision     *int                                      `json:"connectionRevision,omitempty"`
 	ContextTemplateId      *openapi_types.UUID                       `json:"contextTemplateId,omitempty"`
@@ -16499,12 +21209,15 @@ type SessionUpdateRequest struct {
 	ModelProvider          *string                                   `json:"modelProvider,omitempty"`
 	ProviderConnectionId   *openapi_types.UUID                       `json:"providerConnectionId,omitempty"`
 	Title                  *string                                   `json:"title"`
+
+	// WorkingRootId Set this Session override; omitted or null keeps the current override. It must name an active root of the Session Workspace.
+	WorkingRootId *openapi_types.UUID `json:"workingRootId"`
 }
 
 // SessionUpdateRequestContextTemplateLayer defines model for SessionUpdateRequest.ContextTemplateLayer.
 type SessionUpdateRequestContextTemplateLayer string
 
-// SkillAttachment PLAN-0628 D28-21: a manifest entry only — bytes stay in the source tree.
+// SkillAttachment A manifest entry only — bytes stay in the source tree.
 type SkillAttachment struct {
 	Kind *SkillAttachmentKind `json:"kind,omitempty"`
 
@@ -16673,7 +21386,7 @@ type StatusResponse struct {
 
 // SteerCreateRequest defines model for SteerCreateRequest.
 type SteerCreateRequest struct {
-	// ExpectedRevision ADVISORY-ONLY (D-1830): persisted on the item and echoed back as item.expectedRevision, never a compare-and-set gate
+	// ExpectedRevision ADVISORY-ONLY: persisted on the item and echoed back as item.expectedRevision, never a compare-and-set gate
 	ExpectedRevision *int `json:"expectedRevision"`
 
 	// Text the instruction; it becomes the follow-up item content
@@ -16733,7 +21446,7 @@ type TeamTaskRow struct {
 // TeamTaskRowStatus defines model for TeamTaskRow.Status.
 type TeamTaskRowStatus string
 
-// Tier1ChainStatus PLAN-0407 T3.1 Tier-1 response — exactly the spec §5 field set; content fields are
+// Tier1ChainStatus Tier-1 response — exactly the spec §5 field set; content fields are
 // never present.
 type Tier1ChainStatus struct {
 	// At Timestamp of that run state
@@ -16745,13 +21458,146 @@ type Tier1ChainStatus struct {
 	State string `json:"state"`
 }
 
-// Tier2Access PLAN-0407 T3.1 Tier-2 decision (denial is an RFC 9457 403, not a body flag).
+// Tier2Access Tier-2 decision (denial is an RFC 9457 403, not a body flag).
 type Tier2Access struct {
 	Allowed Tier2AccessAllowed `json:"allowed"`
 }
 
 // Tier2AccessAllowed defines model for Tier2Access.Allowed.
 type Tier2AccessAllowed bool
+
+// ToolBound defines model for ToolBound.
+type ToolBound struct {
+	Allowed               *[]string `json:"allowed,omitempty"`
+	Max                   *int      `json:"max"`
+	Min                   *int      `json:"min"`
+	SessionConfigurable   *bool     `json:"sessionConfigurable,omitempty"`
+	Unit                  *string   `json:"unit"`
+	WorkspaceConfigurable *bool     `json:"workspaceConfigurable,omitempty"`
+}
+
+// ToolBridgeAuditResponse defines model for ToolBridgeAuditResponse.
+type ToolBridgeAuditResponse struct {
+	Id     openapi_types.UUID `json:"id"`
+	Status string             `json:"status"`
+}
+
+// ToolBridgeEvent defines model for ToolBridgeEvent.
+type ToolBridgeEvent struct {
+	CandidateCount    *int                  `json:"candidateCount"`
+	Event             ToolBridgeEventEvent  `json:"event"`
+	MatchCount        *int                  `json:"matchCount"`
+	Namespace         *string               `json:"namespace"`
+	QueryHash         *string               `json:"queryHash"`
+	QueryLength       *int                  `json:"queryLength"`
+	Reason            *string               `json:"reason"`
+	Result            ToolBridgeEventResult `json:"result"`
+	Risk              *string               `json:"risk"`
+	SchemaFingerprint *string               `json:"schemaFingerprint"`
+	ToolName          *string               `json:"toolName"`
+}
+
+// ToolBridgeEventEvent defines model for ToolBridgeEvent.Event.
+type ToolBridgeEventEvent string
+
+// ToolBridgeEventResult defines model for ToolBridgeEvent.Result.
+type ToolBridgeEventResult string
+
+// ToolDescriptorView defines model for ToolDescriptorView.
+type ToolDescriptorView struct {
+	// AlwaysLoad True when this tool is exempt from deferred loading; eager but not alwaysLoad stays false.
+	AlwaysLoad         *bool                                  `json:"alwaysLoad,omitempty"`
+	CapabilityAtom     string                                 `json:"capabilityAtom"`
+	ConfigurableLevels []ToolDescriptorViewConfigurableLevels `json:"configurableLevels"`
+	Description        string                                 `json:"description"`
+	DescriptionI18n    *struct {
+		En *string `json:"en,omitempty"`
+		Zh *string `json:"zh,omitempty"`
+	} `json:"descriptionI18n,omitempty"`
+	DisplayName     string `json:"displayName"`
+	DisplayNameI18n *struct {
+		En *string `json:"en,omitempty"`
+		Zh *string `json:"zh,omitempty"`
+	} `json:"displayNameI18n,omitempty"`
+	EffectiveValues map[string]ToolEffectiveValue `json:"effectiveValues"`
+	Enabled         bool                          `json:"enabled"`
+	HardBounds      map[string]ToolBound          `json:"hardBounds"`
+
+	// Id Tool instance id / built-in tool id
+	Id string `json:"id"`
+
+	// InstanceDefaults Instance-default values from the descriptor, before any layer override.
+	InstanceDefaults map[string]any   `json:"instanceDefaults"`
+	Layers           []ToolLayerState `json:"layers"`
+
+	// Loading The CP catalog loading policy, mirrored from the tools/list catalog metadata.
+	Loading *ToolDescriptorViewLoading `json:"loading,omitempty"`
+
+	// Namespace The CP catalog namespace, same value as `_meta["xihe/catalog"].namespace` on tools/list. Built-in Runtime tools are `core`; CP-owned tools are `cp`; MCP aliases keep their server namespace.
+	Namespace *string `json:"namespace,omitempty"`
+
+	// ParameterSchema JSON Schema of the configurable parameter object (not the tool call arguments).
+	ParameterSchema map[string]any `json:"parameterSchema"`
+	Revision        int            `json:"revision"`
+
+	// Risk Risk derived from the real ToolFaceRegistry action class; unknown faces fail high.
+	Risk *ToolDescriptorViewRisk `json:"risk,omitempty"`
+
+	// Source RUNTIME = real Runtime handler; MCP = live MCP alias
+	Source ToolDescriptorViewSource `json:"source"`
+}
+
+// ToolDescriptorViewConfigurableLevels defines model for ToolDescriptorView.ConfigurableLevels.
+type ToolDescriptorViewConfigurableLevels string
+
+// ToolDescriptorViewLoading The CP catalog loading policy, mirrored from the tools/list catalog metadata.
+type ToolDescriptorViewLoading string
+
+// ToolDescriptorViewRisk Risk derived from the real ToolFaceRegistry action class; unknown faces fail high.
+type ToolDescriptorViewRisk string
+
+// ToolDescriptorViewSource RUNTIME = real Runtime handler; MCP = live MCP alias
+type ToolDescriptorViewSource string
+
+// ToolDescriptorWriteRequest defines model for ToolDescriptorWriteRequest.
+type ToolDescriptorWriteRequest struct {
+	// Bounds Instance/workspace narrower bounds; session writes must omit it.
+	Bounds *map[string]ToolBound `json:"bounds,omitempty"`
+
+	// Values Concrete parameter values; unknown parameters are rejected.
+	Values *map[string]any `json:"values,omitempty"`
+}
+
+// ToolEffectiveValue defines model for ToolEffectiveValue.
+type ToolEffectiveValue struct {
+	Parameter   string                        `json:"parameter"`
+	SourceLayer ToolEffectiveValueSourceLayer `json:"sourceLayer"`
+	ToolId      string                        `json:"toolId"`
+	Value       any                           `json:"value"`
+	ValueSource ToolEffectiveValueValueSource `json:"valueSource"`
+}
+
+// ToolEffectiveValueSourceLayer defines model for ToolEffectiveValue.SourceLayer.
+type ToolEffectiveValueSourceLayer string
+
+// ToolEffectiveValueValueSource defines model for ToolEffectiveValue.ValueSource.
+type ToolEffectiveValueValueSource string
+
+// ToolEntityRef Bounded navigation metadata attached to a tool result. It is not authorization truth and never carries a path, URL or internal API route.
+type ToolEntityRef struct {
+	// Id Opaque stable entity id. The client derives the route from kind plus ids.
+	Id   string            `json:"id"`
+	Kind ToolEntityRefKind `json:"kind"`
+
+	// Label Display hint only. Never authorization or routing truth.
+	Label *string `json:"label,omitempty"`
+
+	// WorkspaceId Optional workspace context; required by the client for task and decision navigation.
+	WorkspaceId *string `json:"workspaceId,omitempty"`
+}
+
+// ToolEntityRefKind defines model for ToolEntityRef.Kind.
+type ToolEntityRefKind string
 
 // ToolFaceUpsertRequest defines model for ToolFaceUpsertRequest.
 type ToolFaceUpsertRequest struct {
@@ -16786,6 +21632,26 @@ type ToolFaceViewScope string
 // ToolFaceViewShape defines model for ToolFaceView.Shape.
 type ToolFaceViewShape string
 
+// ToolLayerState defines model for ToolLayerState.
+type ToolLayerState struct {
+	Bounds   map[string]ToolBound `json:"bounds"`
+	Layer    ToolLayerStateLayer  `json:"layer"`
+	Revision int                  `json:"revision"`
+	Values   map[string]any       `json:"values"`
+}
+
+// ToolLayerStateLayer defines model for ToolLayerState.Layer.
+type ToolLayerStateLayer string
+
+// UsageLimits MULTIUSER-001 multiuser-policy values; 0 means unlimited.
+type UsageLimits struct {
+	MaxActiveSessionsPerUser     int64 `json:"maxActiveSessionsPerUser"`
+	MaxBlobBytesPerUser          int64 `json:"maxBlobBytesPerUser"`
+	MaxHarnessImportBytesPerUser int64 `json:"maxHarnessImportBytesPerUser"`
+	MaxUsers                     int64 `json:"maxUsers"`
+	MaxWorkspacesPerUser         int64 `json:"maxWorkspacesPerUser"`
+}
+
 // UserAdminPage defines model for UserAdminPage.
 type UserAdminPage struct {
 	Items *[]UserAdminView `json:"items,omitempty"`
@@ -16794,16 +21660,16 @@ type UserAdminPage struct {
 	Total *int64           `json:"total,omitempty"`
 }
 
-// UserAdminView PLAN-0581 admin view of an account (list rows and detail share the shape). Deliberately carries no password_hash, token_version or session_version.
+// UserAdminView Admin view of an account (list rows and detail share the shape). Deliberately carries no password_hash, token_version or session_version.
 type UserAdminView struct {
-	// Capabilities PLAN-0610 W3-2b: binding-backed capability projection that replaces the retired role string (decision #22).
+	// Capabilities Binding-backed capability projection that replaces the retired role string .
 	Capabilities *UserCapabilities `json:"capabilities,omitempty"`
 	CreatedAt    *time.Time        `json:"createdAt,omitempty"`
 
 	// DeletedAt non-null only on a soft-deleted row
 	DeletedAt *time.Time `json:"deletedAt"`
 
-	// Email Optional account email (task-1413); null for an account that registered without one.
+	// Email Optional account email ; null for an account that registered without one.
 	Email    *string              `json:"email"`
 	Id       *openapi_types.UUID  `json:"id,omitempty"`
 	Name     *string              `json:"name"`
@@ -16814,7 +21680,7 @@ type UserAdminView struct {
 // UserAdminViewStatus defines model for UserAdminView.Status.
 type UserAdminViewStatus string
 
-// UserCapabilities PLAN-0610 W3-2b: binding-backed capability projection that replaces the retired role string (decision #22).
+// UserCapabilities Binding-backed capability projection that replaces the retired role string .
 type UserCapabilities struct {
 	IsInstanceAdmin  *bool                 `json:"isInstanceAdmin,omitempty"`
 	IsInstanceSuper  *bool                 `json:"isInstanceSuper,omitempty"`
@@ -16838,9 +21704,56 @@ type UserCreatedResponse struct {
 	// TemporaryPassword present exactly once, and only when the caller did not supply a password
 	TemporaryPassword *string `json:"temporaryPassword,omitempty"`
 
-	// User PLAN-0581 admin view of an account (list rows and detail share the shape). Deliberately carries no password_hash, token_version or session_version.
+	// User Admin view of an account (list rows and detail share the shape). Deliberately carries no password_hash, token_version or session_version.
 	User *UserAdminView `json:"user,omitempty"`
 }
+
+// UserLayoutPatch Partial update of one layout preference row. Only non-null fields are applied; null/absent fields keep their stored value. Arrays are deduplicated and must contain non-blank strings. `expectedRevision` is the revision the client read; 0 creates the first row. A stale value is refused with 409 LAYOUT_REVISION_CONFLICT.
+type UserLayoutPatch struct {
+	DockWidth          *int      `json:"dockWidth"`
+	ExpectedRevision   int64     `json:"expectedRevision"`
+	MainFloorHintShown *bool     `json:"mainFloorHintShown"`
+	NavWidth           *int      `json:"navWidth"`
+	OrgTreeWidth       *int      `json:"orgTreeWidth"`
+	PinnedPanelViews   *[]string `json:"pinnedPanelViews"`
+	SessionOrder       *[]string `json:"sessionOrder"`
+	TreeWidth          *int      `json:"treeWidth"`
+}
+
+// UserLayoutPreferenceView One durable layout preference for the authenticated user at global or workspace scope. Widths are pixels; null means "no stored preference" and the client uses its current layout default. Arrays are sanitized strings. This object never carries open/active tabs, collapsed state, focus, current column or file open target; those are per-browser-tab view state and belong to sessionStorage .
+type UserLayoutPreferenceView struct {
+	// DockWidth Right dock width in px.
+	DockWidth *int `json:"dockWidth"`
+
+	// MainFloorHintShown Whether the one-time main-column below-floor hint has been shown.
+	MainFloorHintShown bool `json:"mainFloorHintShown"`
+
+	// NavWidth Navigation panel width in px.
+	NavWidth *int `json:"navWidth"`
+
+	// OrgTreeWidth Organization member tree width in px.
+	OrgTreeWidth *int `json:"orgTreeWidth"`
+
+	// PinnedPanelViews Panel view ids the caller pinned in the panel picker.
+	PinnedPanelViews []string `json:"pinnedPanelViews"`
+
+	// Revision 0 when no row exists; incremented by one on every successful patch.
+	Revision      int64                         `json:"revision"`
+	SchemaVersion int                           `json:"schemaVersion"`
+	Scope         UserLayoutPreferenceViewScope `json:"scope"`
+
+	// SessionOrder Caller-defined order of standalone session ids.
+	SessionOrder []string `json:"sessionOrder"`
+
+	// TreeWidth Workbench file-tree width in px.
+	TreeWidth *int `json:"treeWidth"`
+
+	// WorkspaceId The workspace UUID for scope=workspace; null for scope=global.
+	WorkspaceId *openapi_types.UUID `json:"workspaceId"`
+}
+
+// UserLayoutPreferenceViewScope defines model for UserLayoutPreferenceView.Scope.
+type UserLayoutPreferenceViewScope string
 
 // UserPasswordResetResponse defines model for UserPasswordResetResponse.
 type UserPasswordResetResponse struct {
@@ -16862,7 +21775,7 @@ type UserQuestionListResponse struct {
 	PendingCount int `json:"pendingCount"`
 }
 
-// UserQuestionRespondRequest PLAN-0660 T5.12: CP → Agent delivery of one human answer to the blocked ask_user wait. Internal only (service Bearer); the browser never calls this route. A non-2xx or transport failure is fail-closed on the CP side: the durable question stays pending and no answer is recorded.
+// UserQuestionRespondRequest CP → Agent delivery of one human answer to the blocked ask_user wait. Internal only (service Bearer); the browser never calls this route. A non-2xx or transport failure is fail-closed on the CP side: the durable question stays pending and no answer is recorded.
 type UserQuestionRespondRequest struct {
 	// Answer The human answer. Untrusted text: CP keeps it out of logs, audit detail and problem detail.
 	Answer string `json:"answer"`
@@ -16875,7 +21788,7 @@ type UserQuestionRespondRequest struct {
 	SessionId openapi_types.UUID `json:"sessionId"`
 }
 
-// UserQuestionView PLAN-0660 T5.10: one question. The same shape for the addressee and for a session-visible reader; `answer` is only non-null for `answered` (spec/session/user-channel.md §6).
+// UserQuestionView One question. The same shape for the addressee and for a session-visible reader; `answer` is only non-null for `answered` (spec/session/user-channel.md §6).
 type UserQuestionView struct {
 	// Answer Only set by the pending → answered transition.
 	Answer    *string   `json:"answer"`
@@ -16884,7 +21797,7 @@ type UserQuestionView struct {
 	// ExpiresAt null = blocking ask; otherwise the askTimed deadline.
 	ExpiresAt *time.Time `json:"expiresAt"`
 
-	// FirstDeliveredAt Reserved: first time the pending hint reached the addressee. CURRENTLY ALWAYS null — the relay path has no write point yet (T5.25 reconciliation, tracked as drift); do not build UI logic on it.
+	// FirstDeliveredAt Reserved: first time the pending hint reached the addressee. CURRENTLY ALWAYS null — the relay path has no write point yet ( reconciliation, tracked as drift); do not build UI logic on it.
 	FirstDeliveredAt *time.Time         `json:"firstDeliveredAt"`
 	Id               openapi_types.UUID `json:"id"`
 
@@ -16949,32 +21862,35 @@ type WebhookReceiptAccepted struct {
 
 // Workspace defines model for Workspace.
 type Workspace struct {
-	// CanWrite PLAN-0559 UI hint; CP remains authoritative.
-	CanWrite      *bool                  `json:"canWrite,omitempty"`
-	CreatedAt     *time.Time             `json:"createdAt"`
-	Description   *string                `json:"description"`
-	ExecutionMode WorkspaceExecutionMode `json:"executionMode"`
-	Generation    int                    `json:"generation"`
+	// CanWrite UI hint; CP remains authoritative.
+	CanWrite  *bool      `json:"canWrite,omitempty"`
+	CreatedAt *time.Time `json:"createdAt"`
 
-	// HostPath Canonical host path only for the owner/admin; null for ordinary members. Never a display or authorization substitute.
+	// DefaultWorkingRootId The Workspace default working root. It is an explicit root identity, never root[0], workspaceId or a positional fallback; null means Runs fail closed with WORKING_ROOT_REQUIRED.
+	DefaultWorkingRootId *openapi_types.UUID    `json:"defaultWorkingRootId"`
+	Description          *string                `json:"description"`
+	ExecutionMode        WorkspaceExecutionMode `json:"executionMode"`
+	Generation           int                    `json:"generation"`
+
+	// HostPath Canonical host path of the current default working root, only for the owner/admin; null for ordinary members. Never a display or authorization substitute.
 	HostPath *string `json:"hostPath"`
 	Id       string  `json:"id"`
 	Name     string  `json:"name"`
 
-	// OwnerId PLAN-0610 W4b: derived from the workspace's earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.
+	// OwnerId B: derived from the workspace's earliest-granted WS_OWNER role binding (workspaces.owner_id was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding.
 	OwnerId string `json:"ownerId"`
 
-	// Roots PLAN-0639: ordered root projection [{id, alias, position}]. Root[0].id == workspace.id (primary root invariant).
-	Roots *[]any `json:"roots,omitempty"`
+	// Roots Declared roots in display order. position is display order only; id is the stable key; default marks the Workspace default.
+	Roots *[]WorkspaceRoot `json:"roots,omitempty"`
 
-	// RuntimeEnv task-1663 read-only metadata. It returns key names, provenance and credential reference ids only; secret plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and the caller is a workspace owner/admin.
+	// RuntimeEnv Read-only metadata. It returns key names, provenance and credential reference ids only; secret plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and the caller is a workspace owner/admin.
 	RuntimeEnv     WorkspaceRuntimeEnvView `json:"runtimeEnv"`
 	StorageBackend string                  `json:"storageBackend"`
 	StorageMode    WorkspaceStorageMode    `json:"storageMode"`
 	StorageRef     string                  `json:"storageRef"`
 	UpdatedAt      *time.Time              `json:"updatedAt"`
 
-	// WorkspaceRole PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.
+	// WorkspaceRole Canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.
 	WorkspaceRole *WorkspaceWorkspaceRole `json:"workspaceRole"`
 }
 
@@ -16984,7 +21900,7 @@ type WorkspaceExecutionMode string
 // WorkspaceStorageMode defines model for Workspace.StorageMode.
 type WorkspaceStorageMode string
 
-// WorkspaceWorkspaceRole PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.
+// WorkspaceWorkspaceRole Canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.
 type WorkspaceWorkspaceRole string
 
 // WorkspaceAgentBindableCandidateView One organization member the caller may explicitly bind into this workspace. Visibility is creator/management scoped; reach is produced by the explicit workspace binding itself. origin distinguishes the builtin system preset from an ordinary member.
@@ -17010,14 +21926,14 @@ type WorkspaceAgentBindableCandidateViewOrigin string
 
 // WorkspaceAgentCapView defines model for WorkspaceAgentCapView.
 type WorkspaceAgentCapView struct {
-	// CapSource D-1109 guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
+	// CapSource  guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
 	CapSource   WorkspaceAgentCapViewCapSource `json:"capSource"`
 	Permissions []WorkspaceAgentPermission     `json:"permissions"`
 	PrincipalId openapi_types.UUID             `json:"principalId"`
 	WorkspaceId openapi_types.UUID             `json:"workspaceId"`
 }
 
-// WorkspaceAgentCapViewCapSource D-1109 guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
+// WorkspaceAgentCapViewCapSource  guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".
 type WorkspaceAgentCapViewCapSource string
 
 // WorkspaceAgentDefaultView defines model for WorkspaceAgentDefaultView.
@@ -17025,10 +21941,10 @@ type WorkspaceAgentDefaultView struct {
 	// IsDefault Always true on success — the endpoint exists to set the flag; clearing it is the DELETE method on the same path.
 	IsDefault WorkspaceAgentDefaultViewIsDefault `json:"isDefault"`
 
-	// PreviousPrincipalId task-106: the Agent that was the default before this call; null when the Workspace had no default.
+	// PreviousPrincipalId The Agent that was the default before this call; null when the Workspace had no default.
 	PreviousPrincipalId *openapi_types.UUID `json:"previousPrincipalId"`
 
-	// PrincipalId task-106: the Agent that is the Workspace default after this call.
+	// PrincipalId The Agent that is the Workspace default after this call.
 	PrincipalId openapi_types.UUID `json:"principalId"`
 	WorkspaceId openapi_types.UUID `json:"workspaceId"`
 }
@@ -17040,7 +21956,7 @@ type WorkspaceAgentDefaultViewIsDefault bool
 type WorkspaceAgentListResponse struct {
 	Agents []WorkspaceAgentView `json:"agents"`
 
-	// BindableCandidates task-930: present ONLY when the request sets includeBindable=true; omitted otherwise, so the default envelope stays exactly {agents}.
+	// BindableCandidates Present ONLY when the request sets includeBindable=true; omitted otherwise, so the default envelope stays exactly {agents}.
 	BindableCandidates *[]WorkspaceAgentBindableCandidateView `json:"bindableCandidates,omitempty"`
 }
 
@@ -17052,33 +21968,39 @@ type WorkspaceAgentPermission struct {
 
 // WorkspaceAgentView defines model for WorkspaceAgentView.
 type WorkspaceAgentView struct {
-	// Bound D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller's own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.
+	// Bound D26 + : whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false = no cap binding yet (the caller's own owned rows merge in as discoverable) — a seeded workspace preset binding still provides reach, and effective rights are always preset ∩ cap.
 	Bound bool `json:"bound"`
 
-	// CapSource D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).
+	// CapSource How the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array = zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this row has no cap binding (`bound=false`).
 	CapSource *string `json:"capSource"`
 
-	// ContextPolicy PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16, the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.
+	// ContextPolicy  (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since , the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool surface.
 	ContextPolicy *map[string]any `json:"contextPolicy"`
 	CreatedAt     time.Time       `json:"createdAt"`
+
+	// DefaultModelName The principal model intent model half; always present on the wire and null when unset. Set together with defaultModelProvider.
+	DefaultModelName *string `json:"defaultModelName"`
+
+	// DefaultModelProvider The principal model intent provider, projected so the first-run wizard can verify the seeded Lead without opening the principal detail. Always present on the wire; null means no model intent (the wizard fails closed). The principal never holds a provider connection.
+	DefaultModelProvider *string `json:"defaultModelProvider"`
 
 	// Disabled D27: the principal is disabled (disabledAt set); the UI must block selection and show the disabled badge.
 	Disabled bool `json:"disabled"`
 
-	// Hooks PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).
+	// Hooks  V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions (never an array — Gap I).
 	Hooks *map[string]any `json:"hooks"`
 
-	// IsDefault task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.
+	// IsDefault  (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId is omitted.
 	IsDefault *bool  `json:"isDefault,omitempty"`
 	Name      string `json:"name"`
 
 	// Origin Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.
 	Origin WorkspaceAgentViewOrigin `json:"origin"`
 
-	// PermissionsSnapshot Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.
+	// PermissionsSnapshot Frozen cap stored on the Workspace binding (always read from the binding row); empty = the structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩ cap.
 	PermissionsSnapshot []WorkspaceAgentPermission `json:"permissionsSnapshot"`
 
-	// PresetIds PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.
+	// PresetIds  (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed because of a legacy binding cap only.
 	PresetIds    []openapi_types.UUID `json:"presetIds"`
 	PrincipalId  openapi_types.UUID   `json:"principalId"`
 	TemplateId   *string              `json:"templateId"`
@@ -17087,6 +22009,46 @@ type WorkspaceAgentView struct {
 
 // WorkspaceAgentViewOrigin Required principal provenance. USER = an ordinary organization member; SYSTEM_PRESET = the builtin guard preset. The UI must fail closed on any other value rather than infer identity from templateId.
 type WorkspaceAgentViewOrigin string
+
+// WorkspaceAuditEntry  workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side; `requestId` is deliberately exposed for governance correlation.
+type WorkspaceAuditEntry struct {
+	// Action Original audit_logs.action.
+	Action string `json:"action"`
+
+	// ActorUserId Original user_id; nullable by design.
+	ActorUserId *openapi_types.UUID `json:"actorUserId"`
+
+	// AuditScope Persisted scope; instance rows never appear in this response.
+	AuditScope WorkspaceAuditEntryAuditScope `json:"auditScope"`
+	CreatedAt  *time.Time                    `json:"createdAt,omitempty"`
+
+	// Detail Sanitized and bounded audit detail; null when blank.
+	Detail *string            `json:"detail"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// RequestId Persisted request correlation id when the write path had a valid request context.
+	RequestId *string `json:"requestId"`
+
+	// ResourceId Original resource_id.
+	ResourceId *string `json:"resourceId"`
+
+	// ResourceType Original resource_type.
+	ResourceType *string `json:"resourceType"`
+}
+
+// WorkspaceAuditEntryAuditScope Persisted scope; instance rows never appear in this response.
+type WorkspaceAuditEntryAuditScope string
+
+// WorkspaceAuditListResponse One page of the workspace governance log; newest first (created_at DESC, id DESC).
+type WorkspaceAuditListResponse struct {
+	Entries       []WorkspaceAuditEntry `json:"entries"`
+	Page          int                   `json:"page"`
+	Size          int                   `json:"size"`
+	TotalElements int64                 `json:"totalElements"`
+
+	// TotalPages 0 when the filtered set is empty
+	TotalPages int `json:"totalPages"`
+}
 
 // WorkspaceCapabilityPreflightRequest defines model for WorkspaceCapabilityPreflightRequest.
 type WorkspaceCapabilityPreflightRequest struct {
@@ -17108,8 +22070,10 @@ type WorkspaceCapabilityPreflightRequestStorageMode string
 
 // WorkspaceCreateRequest defines model for WorkspaceCreateRequest.
 type WorkspaceCreateRequest struct {
-	Description   *string                              `json:"description"`
-	ExecutionMode *WorkspaceCreateRequestExecutionMode `json:"executionMode,omitempty"`
+	// DefaultRootPath  creation-time selector for the Workspace default root. Required for multiple roots; may be omitted for one root. It is not stored as a second identity: the selected declared root id becomes defaultWorkingRootId. Errors: DEFAULT_WORKING_ROOT_REQUIRED / DEFAULT_WORKING_ROOT_INVALID.
+	DefaultRootPath *string                              `json:"defaultRootPath,omitempty"`
+	Description     *string                              `json:"description"`
+	ExecutionMode   *WorkspaceCreateRequestExecutionMode `json:"executionMode,omitempty"`
 
 	// HostPath Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates the absolute directory. This request field is never echoed to ordinary members.
 	HostPath *string `json:"hostPath,omitempty"`
@@ -17121,10 +22085,14 @@ type WorkspaceCreateRequest struct {
 	// Profile Docker-only sandbox profile (requires the frozen docker backend).
 	Profile *WorkspaceCreateRequestProfile `json:"profile,omitempty"`
 
-	// Roots PLAN-0639 multi-root: ordered root list. Mutually exclusive with hostPath. Each root.path is an absolute host directory (direct_attach). Root[0] is the primary root. Nested roots (fully-contained) are allowed; partial overlap is rejected 400 INVALID_ROOT_OVERLAP.
-	Roots *[]any `json:"roots,omitempty"`
+	// Roots Ordered declarations, mutually exclusive with hostPath. Every path is an absolute host directory. Nested roots are allowed; partial overlap is rejected with 400 INVALID_ROOT_OVERLAP. A single root is selected automatically; a multi-root request must also send defaultRootPath.
+	Roots *[]struct {
+		Access *WorkspaceCreateRequestRootsAccess `json:"access,omitempty"`
+		Alias  *string                            `json:"alias"`
+		Path   string                             `json:"path"`
+	} `json:"roots,omitempty"`
 
-	// RuntimeEnv task-1663: the workspace layer of runtime env injection. This is NOT the ConfigService
+	// RuntimeEnv The workspace layer of runtime env injection. This is NOT the ConfigService
 	// env overlay (source=env), Job env, stdio MCP env or plugin runner env. The declaration is
 	// projected into sandboxSpec.env (the single storage node) and covered by sandboxSpecHash.
 	// Keys are compared case-insensitively and must be in the instance allowlist. vars carry
@@ -17141,10 +22109,13 @@ type WorkspaceCreateRequestExecutionMode string
 // WorkspaceCreateRequestProfile Docker-only sandbox profile (requires the frozen docker backend).
 type WorkspaceCreateRequestProfile string
 
+// WorkspaceCreateRequestRootsAccess defines model for WorkspaceCreateRequest.Roots.Access.
+type WorkspaceCreateRequestRootsAccess string
+
 // WorkspaceCreateRequestStorageMode Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath + executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend stays frozen and is kept only for the future thaw.
 type WorkspaceCreateRequestStorageMode string
 
-// WorkspaceEnvironment task-1663 naming note: this route/schema describes the execution environment (storage, backend capability, materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on Workspace.runtimeEnv.
+// WorkspaceEnvironment  naming note: this route/schema describes the execution environment (storage, backend capability, materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on Workspace.runtimeEnv.
 type WorkspaceEnvironment struct {
 	Capability    BackendCapabilitySnapshot         `json:"capability"`
 	ExecutionMode WorkspaceEnvironmentExecutionMode `json:"executionMode"`
@@ -17153,12 +22124,12 @@ type WorkspaceEnvironment struct {
 	// HostPath Canonical host path only for the owner/admin; null for ordinary members.
 	HostPath *string `json:"hostPath"`
 
-	// JobCapability PLAN-0396: job availability for this workspace, proxied from the Runtime
+	// JobCapability Job availability for this workspace, proxied from the Runtime
 	// `jobs/capabilities` entry (single source of truth). Always additive to
 	// `executionMode`; a probe failure degrades this block only.
 	JobCapability WorkspaceJobCapability `json:"jobCapability"`
 
-	// Runtime Runtime view. PLAN-0391 additive keys: activeJobCount (integer), releaseOperationId (string|null), reason (USER_RELEASED|AUTO_EVICT|DESTROYED|CLEANUP_FAILED|RUNTIME_UNAVAILABLE|null).
+	// Runtime Runtime view. additive keys: activeJobCount (integer), releaseOperationId (string|null), reason (USER_RELEASED|AUTO_EVICT|DESTROYED|CLEANUP_FAILED|RUNTIME_UNAVAILABLE|null).
 	Runtime        map[string]any                  `json:"runtime"`
 	Status         string                          `json:"status"`
 	StorageBackend string                          `json:"storageBackend"`
@@ -17187,12 +22158,19 @@ type WorkspaceEventAccepted struct {
 type WorkspaceExecutionSpec struct {
 	ExecutionMode WorkspaceExecutionSpecExecutionMode `json:"executionMode"`
 	Generation    int                                 `json:"generation"`
-	HostPath      *string                             `json:"hostPath"`
 
-	// Roots PLAN-0639: ordered root list [{rootId, hostPath, access}]. Runtime hydrate reads this to register per-root canonical paths. hostPath == roots[0].hostPath (legacy compat). task-1723: access is read|write for every root; legacy rows without access default to read in Runtime (fail-closed), while CP writes explicit access.
-	Roots *[]any `json:"roots,omitempty"`
+	// HostPath The canonical host path of the Workspace default working root. It is not a positional alias for roots[0]; the default root may appear at any position.
+	HostPath *string `json:"hostPath"`
 
-	// SandboxSpec task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.
+	// Roots Declared roots in display order; each root keeps its stable id and declared read/write access.
+	Roots *[]struct {
+		// Access Legacy rows without access default to read in Runtime; CP writes explicit access.
+		Access   *WorkspaceExecutionSpecRootsAccess `json:"access,omitempty"`
+		HostPath string                             `json:"hostPath"`
+		RootId   string                             `json:"rootId"`
+	} `json:"roots,omitempty"`
+
+	// SandboxSpec SandboxSpec.env is the single storage node for the workspace runtime env declaration (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext never appears here. Any env change must change sandboxSpecHash.
 	SandboxSpec     map[string]any                    `json:"sandboxSpec"`
 	SandboxSpecHash string                            `json:"sandboxSpecHash"`
 	StorageBackend  string                            `json:"storageBackend"`
@@ -17203,6 +22181,9 @@ type WorkspaceExecutionSpec struct {
 
 // WorkspaceExecutionSpecExecutionMode defines model for WorkspaceExecutionSpec.ExecutionMode.
 type WorkspaceExecutionSpecExecutionMode string
+
+// WorkspaceExecutionSpecRootsAccess Legacy rows without access default to read in Runtime; CP writes explicit access.
+type WorkspaceExecutionSpecRootsAccess string
 
 // WorkspaceExecutionSpecStorageMode defines model for WorkspaceExecutionSpec.StorageMode.
 type WorkspaceExecutionSpecStorageMode string
@@ -17243,7 +22224,7 @@ type WorkspaceJob struct {
 	JobId openapi_types.UUID `json:"jobId"`
 	RunId *string            `json:"runId"`
 
-	// RuntimeJobId Opaque Runtime backend job handle (was `jobId` before PLAN-0465); CP-internal target for output/status/cancel and container output-dir operations.
+	// RuntimeJobId Opaque Runtime backend job handle (was `jobId` before ); CP-internal target for output/status/cancel and container output-dir operations.
 	RuntimeJobId *string             `json:"runtimeJobId"`
 	Scope        WorkspaceJobScope   `json:"scope"`
 	SessionId    *string             `json:"sessionId"`
@@ -17288,7 +22269,7 @@ type WorkspaceJobCancelResult struct {
 // WorkspaceJobCancelResultStatus defines model for WorkspaceJobCancelResult.Status.
 type WorkspaceJobCancelResultStatus string
 
-// WorkspaceJobCapability PLAN-0396: job availability for this workspace, proxied from the Runtime
+// WorkspaceJobCapability Job availability for this workspace, proxied from the Runtime
 // `jobs/capabilities` entry (single source of truth). Always additive to
 // `executionMode`; a probe failure degrades this block only.
 type WorkspaceJobCapability struct {
@@ -17324,7 +22305,7 @@ type WorkspaceJobStartRequest struct {
 	Command string    `json:"command"`
 	Cwd     *string   `json:"cwd,omitempty"`
 
-	// Env task-1663: per-request overrides for runtime env injection, not an injection source. Only keys already declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400 RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens the instance allowlist.
+	// Env Per-request overrides for runtime env injection, not an injection source. Only keys already declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400 RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens the instance allowlist.
 	Env       *map[string]string              `json:"env,omitempty"`
 	RunId     *string                         `json:"runId"`
 	Scope     *WorkspaceJobStartRequestScope  `json:"scope,omitempty"`
@@ -17347,7 +22328,7 @@ type WorkspaceMcpEffectiveList struct {
 	Servers []WorkspaceMcpEffectiveServer `json:"servers"`
 }
 
-// WorkspaceMcpEffectiveServer task-1504: member-visible MCP projection. Intentionally no credentialId,
+// WorkspaceMcpEffectiveServer Member-visible MCP projection. Intentionally no credentialId,
 // credentialScope, raw endpoint/url or toolAllowlist. `enabled` is always true here
 // because the list is exactly "instance enabled AND not closed by the workspace".
 // `label` falls back to the registry name (the MVP registry has no provider column).
@@ -17364,7 +22345,7 @@ type WorkspaceMcpEffectiveServer struct {
 // WorkspaceMcpEffectiveServerTransport defines model for WorkspaceMcpEffectiveServer.Transport.
 type WorkspaceMcpEffectiveServerTransport string
 
-// WorkspaceMcpSettings task-1504: one workspace's close-list over the default-on instance MCP registry.
+// WorkspaceMcpSettings One workspace's close-list over the default-on instance MCP registry.
 // Only "turned off" names are stored, so an empty list means every instance server is
 // effective for this workspace.
 type WorkspaceMcpSettings struct {
@@ -17390,7 +22371,7 @@ type WorkspaceMemberPermissionView struct {
 	// BasePermission The member's live base permission.
 	BasePermission []SessionPermissionAtom `json:"basePermission"`
 
-	// DefaultConfigured Whether workspaceDefault is present
+	// DefaultConfigured Whether workspaceDefault is present, including an explicit empty array.
 	DefaultConfigured bool                                       `json:"defaultConfigured"`
 	PrincipalId       openapi_types.UUID                         `json:"principalId"`
 	PrincipalKind     WorkspaceMemberPermissionViewPrincipalKind `json:"principalKind"`
@@ -17419,12 +22400,17 @@ type WorkspaceRoot struct {
 	Access *WorkspaceRootAccess `json:"access,omitempty"`
 	Alias  *string              `json:"alias"`
 
-	// Id Root key. root[0].id == workspace.id (primary root invariant).
+	// Default True for the Workspace default working root; at most one declared root is default.
+	Default bool `json:"default"`
+
+	// Id Stable declared-root identity. It is independent of Workspace id and array position.
 	Id openapi_types.UUID `json:"id"`
 
-	// Path PLAN-0641 B12: workspace-relative POSIX path (nullable). Null for the primary root, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.
-	Path     *string `json:"path"`
-	Position int     `json:"position"`
+	// Path  B12: workspace-relative POSIX path (nullable). Null for the default root itself, roots outside the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only — rootId stays the key.
+	Path *string `json:"path"`
+
+	// Position Display order only. It has no authorization or default-root meaning.
+	Position int `json:"position"`
 }
 
 // WorkspaceRootAccess defines model for WorkspaceRoot.Access.
@@ -17432,7 +22418,7 @@ type WorkspaceRootAccess string
 
 // WorkspaceRootCreateRequest defines model for WorkspaceRootCreateRequest.
 type WorkspaceRootCreateRequest struct {
-	// Access task-1723: the read|write axis for this root. Default write preserves pre-D-1982 behaviour.
+	// Access The read|write axis for this root. Default write preserves pre- behaviour.
 	Access *WorkspaceRootCreateRequestAccess `json:"access,omitempty"`
 
 	// Alias Optional display name; UI-only, not a path component.
@@ -17442,23 +22428,23 @@ type WorkspaceRootCreateRequest struct {
 	Path string `json:"path"`
 }
 
-// WorkspaceRootCreateRequestAccess task-1723: the read|write axis for this root. Default write preserves pre-D-1982 behaviour.
+// WorkspaceRootCreateRequestAccess The read|write axis for this root. Default write preserves pre- behaviour.
 type WorkspaceRootCreateRequestAccess string
 
 // WorkspaceRootPatchRequest defines model for WorkspaceRootPatchRequest.
 type WorkspaceRootPatchRequest struct {
-	// Access task-1723: change this root's read|write axis.
+	// Access Change this root's read|write axis.
 	Access *WorkspaceRootPatchRequestAccess `json:"access,omitempty"`
 	Alias  *string                          `json:"alias"`
 
-	// Position New position in the ordered root list; triggers sequential shift of siblings.
+	// Position New display position in the ordered root list; triggers a sequential sibling shift. Position does not select the Workspace default root.
 	Position *int `json:"position,omitempty"`
 }
 
-// WorkspaceRootPatchRequestAccess task-1723: change this root's read|write axis.
+// WorkspaceRootPatchRequestAccess Change this root's read|write axis.
 type WorkspaceRootPatchRequestAccess string
 
-// WorkspaceRuntimeEnvDeclaration task-1663: the workspace layer of runtime env injection. This is NOT the ConfigService
+// WorkspaceRuntimeEnvDeclaration The workspace layer of runtime env injection. This is NOT the ConfigService
 // env overlay (source=env), Job env, stdio MCP env or plugin runner env. The declaration is
 // projected into sandboxSpec.env (the single storage node) and covered by sandboxSpecHash.
 // Keys are compared case-insensitively and must be in the instance allowlist. vars carry
@@ -17547,7 +22533,7 @@ type WorkspaceRuntimeEnvVarView struct {
 // WorkspaceRuntimeEnvVarViewSource defines model for WorkspaceRuntimeEnvVarView.Source.
 type WorkspaceRuntimeEnvVarViewSource string
 
-// WorkspaceRuntimeEnvView task-1663 read-only metadata. It returns key names, provenance and credential reference ids only; secret plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and the caller is a workspace owner/admin.
+// WorkspaceRuntimeEnvView Read-only metadata. It returns key names, provenance and credential reference ids only; secret plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and the caller is a workspace owner/admin.
 type WorkspaceRuntimeEnvView struct {
 	// Effective Keys the next job receives after workspace declaration + instance defaults; keys and provenance only, never values.
 	Effective  []WorkspaceRuntimeEnvEffectiveKey  `json:"effective"`
@@ -17558,20 +22544,20 @@ type WorkspaceRuntimeEnvView struct {
 
 // WorkspaceTask defines model for WorkspaceTask.
 type WorkspaceTask struct {
-	AcceptanceCriteria string `json:"acceptanceCriteria"`
+	AcceptanceCriteria *string `json:"acceptanceCriteria"`
 
 	// Blocked Derived; true only while pending and at least one dependency is unfinished.
 	Blocked           bool                     `json:"blocked"`
 	BlockedBy         []openapi_types.UUID     `json:"blockedBy"`
-	CompletedAt       time.Time                `json:"completedAt"`
-	CompletedByUserId openapi_types.UUID       `json:"completedByUserId"`
+	CompletedAt       *time.Time               `json:"completedAt"`
+	CompletedByUserId *openapi_types.UUID      `json:"completedByUserId"`
 	CreatedAt         time.Time                `json:"createdAt"`
 	CreatedByUserId   openapi_types.UUID       `json:"createdByUserId"`
-	Description       string                   `json:"description"`
+	Description       *string                  `json:"description"`
 	Executions        []WorkspaceTaskExecution `json:"executions"`
-	OwnerKind         WorkspaceTaskOwnerKind   `json:"ownerKind"`
-	OwnerName         string                   `json:"ownerName"`
-	OwnerPrincipalId  openapi_types.UUID       `json:"ownerPrincipalId"`
+	OwnerKind         *WorkspaceTaskOwnerKind  `json:"ownerKind"`
+	OwnerName         *string                  `json:"ownerName"`
+	OwnerPrincipalId  *openapi_types.UUID      `json:"ownerPrincipalId"`
 	Refs              []WorkspaceTaskRef       `json:"refs"`
 	Revision          int64                    `json:"revision"`
 	Status            WorkspaceTaskStatus      `json:"status"`
@@ -17594,7 +22580,7 @@ type WorkspaceTaskCompletedEvent struct {
 	CompletedBy      openapi_types.UUID                   `json:"completedBy"`
 	EventKey         string                               `json:"eventKey"`
 	EventType        WorkspaceTaskCompletedEventEventType `json:"eventType"`
-	OwnerPrincipalId openapi_types.UUID                   `json:"ownerPrincipalId"`
+	OwnerPrincipalId *openapi_types.UUID                  `json:"ownerPrincipalId"`
 	Refs             []WorkspaceTaskRef                   `json:"refs"`
 	Revision         int64                                `json:"revision"`
 	TaskId           openapi_types.UUID                   `json:"taskId"`
@@ -17612,30 +22598,30 @@ type WorkspaceTaskCompletion struct {
 
 // WorkspaceTaskExecution defines model for WorkspaceTaskExecution.
 type WorkspaceTaskExecution struct {
-	AgentPrincipalId openapi_types.UUID `json:"agentPrincipalId"`
-	CreatedAt        time.Time          `json:"createdAt"`
-	LinkId           openapi_types.UUID `json:"linkId"`
-	Retired          bool               `json:"retired"`
-	RetiredAt        time.Time          `json:"retiredAt"`
-	RunId            openapi_types.UUID `json:"runId"`
-	SessionId        openapi_types.UUID `json:"sessionId"`
+	AgentPrincipalId *openapi_types.UUID `json:"agentPrincipalId"`
+	CreatedAt        time.Time           `json:"createdAt"`
+	LinkId           openapi_types.UUID  `json:"linkId"`
+	Retired          bool                `json:"retired"`
+	RetiredAt        *time.Time          `json:"retiredAt"`
+	RunId            *openapi_types.UUID `json:"runId"`
+	SessionId        *openapi_types.UUID `json:"sessionId"`
 }
 
 // WorkspaceTaskExecutionInput At least one of sessionId, runId, agentPrincipalId is required.
 type WorkspaceTaskExecutionInput struct {
-	AgentPrincipalId *openapi_types.UUID `json:"agentPrincipalId,omitempty"`
-	RunId            *openapi_types.UUID `json:"runId,omitempty"`
-	SessionId        *openapi_types.UUID `json:"sessionId,omitempty"`
+	AgentPrincipalId *openapi_types.UUID `json:"agentPrincipalId"`
+	RunId            *openapi_types.UUID `json:"runId"`
+	SessionId        *openapi_types.UUID `json:"sessionId"`
 }
 
 // WorkspaceTaskInput defines model for WorkspaceTaskInput.
 type WorkspaceTaskInput struct {
-	AcceptanceCriteria *string                      `json:"acceptanceCriteria,omitempty"`
+	AcceptanceCriteria *string                      `json:"acceptanceCriteria"`
 	BlockedBy          *[]openapi_types.UUID        `json:"blockedBy,omitempty"`
-	Description        *string                      `json:"description,omitempty"`
-	OwnerKind          *WorkspaceTaskInputOwnerKind `json:"ownerKind,omitempty"`
-	OwnerName          *string                      `json:"ownerName,omitempty"`
-	OwnerPrincipalId   *openapi_types.UUID          `json:"ownerPrincipalId,omitempty"`
+	Description        *string                      `json:"description"`
+	OwnerKind          *WorkspaceTaskInputOwnerKind `json:"ownerKind"`
+	OwnerName          *string                      `json:"ownerName"`
+	OwnerPrincipalId   *openapi_types.UUID          `json:"ownerPrincipalId"`
 	Refs               *[]WorkspaceTaskRef          `json:"refs,omitempty"`
 	Subject            string                       `json:"subject"`
 }
@@ -17666,10 +22652,12 @@ type WorkspaceTaskRef struct {
 
 // WorkspaceUpdateRequest defines model for WorkspaceUpdateRequest.
 type WorkspaceUpdateRequest struct {
-	Description *string `json:"description"`
-	Name        *string `json:"name,omitempty"`
+	// DefaultWorkingRootId Rebind the Workspace default root. The root must be an active root of this Workspace. The change affects only future Run admissions; Session overrides and existing Run snapshots are unchanged.
+	DefaultWorkingRootId *openapi_types.UUID `json:"defaultWorkingRootId,omitempty"`
+	Description          *string             `json:"description"`
+	Name                 *string             `json:"name,omitempty"`
 
-	// RuntimeEnv task-1663: the workspace layer of runtime env injection. This is NOT the ConfigService
+	// RuntimeEnv The workspace layer of runtime env injection. This is NOT the ConfigService
 	// env overlay (source=env), Job env, stdio MCP env or plugin runner env. The declaration is
 	// projected into sandboxSpec.env (the single storage node) and covered by sandboxSpecHash.
 	// Keys are compared case-insensitively and must be in the instance allowlist. vars carry
@@ -17700,6 +22688,16 @@ type ListAgentPrincipalsParams struct {
 	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
 }
 
+// CloneAgentPrincipal201JSONResponseBody defines the 201 response body for CloneAgentPrincipal for application/json ContentType.
+type CloneAgentPrincipal201JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// GetAgentPrincipalGovernanceParams defines parameters for GetAgentPrincipalGovernance.
+type GetAgentPrincipalGovernanceParams struct {
+	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
+}
+
 // ListAgentMemoriesParams defines parameters for ListAgentMemories.
 type ListAgentMemoriesParams struct {
 	// WorkspaceId Authorization context only (V107): the workspace in which the caller's visibility of this principal is evaluated. It is not part of the memory key.
@@ -17718,10 +22716,19 @@ type CreateAgentMemoryParams struct {
 	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
 }
 
+// ExportAgentMemoriesOwnJSONBody defines body for ExportAgentMemoriesOwn for application/json ContentType.
+type ExportAgentMemoriesOwnJSONBody = map[string]any
+
 // DeleteAgentMemoryParams defines parameters for DeleteAgentMemory.
 type DeleteAgentMemoryParams struct {
 	// WorkspaceId Authorization context only (V107).
 	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
+}
+
+// ReadAgentMemoryOwnerParams defines parameters for ReadAgentMemoryOwner.
+type ReadAgentMemoryOwnerParams struct {
+	// Reason Required by the break-glass-only policy; ignored by same-partition reads.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
 }
 
 // UpdateAgentMemoryParams defines parameters for UpdateAgentMemory.
@@ -17762,13 +22769,13 @@ type UnbindAgentPrincipalRoleParams struct {
 
 // ListAgentPrincipalSessionsParams defines parameters for ListAgentPrincipalSessions.
 type ListAgentPrincipalSessionsParams struct {
-	// WorkspaceId task-19: the authorizing Workspace — it both authorizes the call (roster gate) and filters the cohort. It never selects "which data set" (a subject has one participant roster).
+	// WorkspaceId The authorizing Workspace — it both authorizes the call (roster gate) and filters the cohort. It never selects "which data set" (a subject has one participant roster).
 	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
 
-	// IncludeArchived task-19: archived Sessions are excluded by default; true reads them back and each row then carries archived=true where it applies. Rows and counts share this one opt-in.
+	// IncludeArchived Archived Sessions are excluded by default; true reads them back and each row then carries archived=true where it applies. Rows and counts share this one opt-in.
 	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
 
-	// Limit task-19: row cap (newest createdAt first); out of range is 400 INVALID_REQUEST. The counts are always computed over the FULL cohort, never over the page; truncated reports whether the page was cut.
+	// Limit Row cap (newest createdAt first); out of range is 400 INVALID_REQUEST. The counts are always computed over the FULL cohort, never over the page; truncated reports whether the page was cut.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -17792,12 +22799,21 @@ type UnbindAgentPrincipalSkillParams struct {
 
 // ListAgentTemplatesParams defines parameters for ListAgentTemplates.
 type ListAgentTemplatesParams struct {
+	// Layer Agent templates keep their own per-workspace read face; this is not the generic config route (that one rejects layer=workspace and uses the path workspace id).
 	Layer       ListAgentTemplatesParamsLayer `form:"layer" json:"layer"`
 	WorkspaceId *openapi_types.UUID           `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+
+	// IncludeArchived false (default) returns active rows only; true includes archived versions.
+	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
 }
 
 // ListAgentTemplatesParamsLayer defines parameters for ListAgentTemplates.
 type ListAgentTemplatesParamsLayer string
+
+// PreviewAgentTemplateSyncParams defines parameters for PreviewAgentTemplateSync.
+type PreviewAgentTemplateSyncParams struct {
+	PrincipalId openapi_types.UUID `form:"principalId" json:"principalId"`
+}
 
 // ListAnnouncementsParams defines parameters for ListAnnouncements.
 type ListAnnouncementsParams struct {
@@ -17809,6 +22825,33 @@ type ListAnnouncementsParams struct {
 type ValidateApiRequestTemplateJSONBody struct {
 	BodySource string `json:"bodySource"`
 }
+
+// CreateApiRequestTemplateParams defines parameters for CreateApiRequestTemplate.
+type CreateApiRequestTemplateParams struct {
+	// WorkspaceId Required for layer=workspace when the request carries no workspace context; ignored for other layers.
+	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+}
+
+// CreateApiRequestTemplateParamsLayer defines parameters for CreateApiRequestTemplate.
+type CreateApiRequestTemplateParamsLayer string
+
+// SetApiRequestTemplateBindingParams defines parameters for SetApiRequestTemplateBinding.
+type SetApiRequestTemplateBindingParams struct {
+	// WorkspaceId Required for layer=workspace when the request carries no workspace context; ignored for other layers.
+	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+}
+
+// SetApiRequestTemplateBindingParamsLayer defines parameters for SetApiRequestTemplateBinding.
+type SetApiRequestTemplateBindingParamsLayer string
+
+// AppendApiRequestTemplateRevisionParams defines parameters for AppendApiRequestTemplateRevision.
+type AppendApiRequestTemplateRevisionParams struct {
+	// WorkspaceId Required for layer=workspace when the request carries no workspace context; ignored for other layers.
+	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+}
+
+// AppendApiRequestTemplateRevisionParamsLayer defines parameters for AppendApiRequestTemplateRevision.
+type AppendApiRequestTemplateRevisionParamsLayer string
 
 // ListAuditEntriesParams defines parameters for ListAuditEntries.
 type ListAuditEntriesParams struct {
@@ -17841,9 +22884,19 @@ type GetAuditPrincipalSummaryParams struct {
 // GetAuditEntryDetailParamsType defines parameters for GetAuditEntryDetail.
 type GetAuditEntryDetailParamsType string
 
+// ListAuditInstanceParams defines parameters for ListAuditInstance.
+type ListAuditInstanceParams struct {
+	Action       *string    `form:"action,omitempty" json:"action,omitempty"`
+	ResourceType *string    `form:"resourceType,omitempty" json:"resourceType,omitempty"`
+	From         *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To           *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	Page         *int       `form:"page,omitempty" json:"page,omitempty"`
+	Size         *int       `form:"size,omitempty" json:"size,omitempty"`
+}
+
 // RefreshParams defines parameters for Refresh.
 type RefreshParams struct {
-	// XWorkspaceId PLAN-0559: optional workspace to echo in workspaceId. Access tokens are user-level; this header never rebinds a token.
+	// XWorkspaceId Optional workspace to echo in workspaceId. Access tokens are user-level; this header never rebinds a token.
 	XWorkspaceId *openapi_types.UUID `json:"X-Workspace-Id,omitempty"`
 }
 
@@ -17876,12 +22929,45 @@ type PutBrowserToolsAllowlistJSONBody struct {
 // PutBrowserToolsAllowlist200JSONResponseBodySource defines model for PutBrowserToolsAllowlist200JSONResponseBody.Source.
 type PutBrowserToolsAllowlist200JSONResponseBodySource string
 
+// ListCalendarsParams defines parameters for ListCalendars.
+type ListCalendarsParams struct {
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
+}
+
+// BreakGlassCalendarParams defines parameters for BreakGlassCalendar.
+type BreakGlassCalendarParams struct {
+	View   *CalendarViewKind `form:"view,omitempty" json:"view,omitempty"`
+	From   *time.Time        `form:"from,omitempty" json:"from,omitempty"`
+	To     *time.Time        `form:"to,omitempty" json:"to,omitempty"`
+	Reason string            `form:"reason" json:"reason"`
+}
+
+// ListCalendarEventsParams defines parameters for ListCalendarEvents.
+type ListCalendarEventsParams struct {
+	View   *CalendarViewKind `form:"view,omitempty" json:"view,omitempty"`
+	From   *time.Time        `form:"from,omitempty" json:"from,omitempty"`
+	To     *time.Time        `form:"to,omitempty" json:"to,omitempty"`
+	Reason *string           `form:"reason,omitempty" json:"reason,omitempty"`
+}
+
 // GetApiV1CalendarEventsParams defines parameters for GetApiV1CalendarEvents.
 type GetApiV1CalendarEventsParams struct {
 	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
-	View        *CalendarViewKind   `form:"view,omitempty" json:"view,omitempty"`
-	From        *time.Time          `form:"from,omitempty" json:"from,omitempty"`
-	To          *time.Time          `form:"to,omitempty" json:"to,omitempty"`
+
+	// CalendarIds Read the caller's subscriptions instead of only the caller's own occurrences.
+	// Repeat the parameter or pass a comma-separated list. A calendar the caller cannot
+	// read is absent from the result; a malformed or unknown id answers 404.
+	CalendarIds *[]openapi_types.UUID `form:"calendarIds,omitempty" json:"calendarIds,omitempty"`
+	Reason      *string               `form:"reason,omitempty" json:"reason,omitempty"`
+	View        *CalendarViewKind     `form:"view,omitempty" json:"view,omitempty"`
+	From        *time.Time            `form:"from,omitempty" json:"from,omitempty"`
+	To          *time.Time            `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ReadCalendarEventParams defines parameters for ReadCalendarEvent.
+type ReadCalendarEventParams struct {
+	// Reason Break-glass reason; required by the break-glass-only policy.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
 }
 
 // ChatParams defines parameters for Chat.
@@ -18002,7 +23088,7 @@ type PutInstanceConfigJSONBody map[string]string
 
 // ListApiRequestTemplatesParams defines parameters for ListApiRequestTemplates.
 type ListApiRequestTemplatesParams struct {
-	// Layer DEPRECATED value: workspace is retired from the target contract (2026-11-10 user ruling, PLAN-0763 task-250 / D-800); CP still accepts it until the UI stops calling it (task-253).
+	// Layer The per-workspace value reads through GET /api/v1/workspaces/{workspaceId}/config/{domain}; this generic face keeps instance/user/workspace-default and answers 400 INVALID_LAYER for workspace.
 	Layer       ListApiRequestTemplatesParamsLayer `form:"layer" json:"layer"`
 	WorkspaceId *openapi_types.UUID                `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
 	IncludeMeta *bool                              `form:"includeMeta,omitempty" json:"includeMeta,omitempty"`
@@ -18017,15 +23103,9 @@ type PutUserConfigJSONBody map[string]string
 // PutWorkspaceDefaultConfigJSONBody defines body for PutWorkspaceDefaultConfig for application/json ContentType.
 type PutWorkspaceDefaultConfigJSONBody map[string]string
 
-// PutWorkspaceConfigParams defines parameters for PutWorkspaceConfig.
-type PutWorkspaceConfigParams struct {
-	// WorkspaceId Required while the deprecated workspace layer is still served; the instance and user layers ignore it.
-	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
-}
-
 // GetConfigParams defines parameters for GetConfig.
 type GetConfigParams struct {
-	// Layer Omit to read the merged effective view (env > workspace > workspace-default > user > instance > code defaults); set it to read one raw layer. workspace-default is the shared workspace default layer (PLAN-0766 / D-928): one deployment-wide row set per key that applies to every workspace without an explicit value, readable by any authenticated caller. Raw-layer reads keep a layer×domain gate: a domain outside the readable set of that layer answers 403 FORBIDDEN on GET. task-1408 makes workspace-default/model-config readable because its `templates` key is writable there; non-admin callers still receive only the template keys. embedding and rag stay non-writable and non-readable as raw layers at both workspace-scoped layers (D-1122 49A); the merged effective read without layer is unaffected. DEPRECATED value: workspace is retired from the target contract (2026-11-10 user ruling, PLAN-0763 task-250 / D-800); CP still accepts it until the UI stops calling it (task-253).
+	// Layer Omit to read the merged effective view (env > workspace > workspace-default > user > instance > code defaults); set it to read one raw layer. The per-workspace raw layer is no longer available here: use GET /api/v1/workspaces/{workspaceId}/config/{domain}?layer=workspace. workspace-default is the shared workspace default layer: one deployment-wide row set per key that applies to every workspace without an explicit value, readable by any authenticated caller. Raw-layer reads keep a layer×domain gate: a domain outside the readable set of that layer answers 403 FORBIDDEN on GET. makes workspace-default/model-config readable because its `templates` key is writable there; non-admin callers still receive only the template keys. embedding and rag stay non-writable and non-readable as raw layers ( 49A); the merged effective read without layer is unaffected.
 	Layer       *GetConfigParamsLayer `form:"layer,omitempty" json:"layer,omitempty"`
 	IncludeMeta *bool                 `form:"includeMeta,omitempty" json:"includeMeta,omitempty"`
 	WorkspaceId *openapi_types.UUID   `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
@@ -18044,7 +23124,7 @@ type GetConfig200JSONResponseBody struct {
 
 // GetConfigMetaParams defines parameters for GetConfigMeta.
 type GetConfigMetaParams struct {
-	// Layer DEPRECATED value: workspace is retired from the target contract (2026-11-10 user ruling, PLAN-0763 task-250 / D-800); CP still accepts it until the UI stops calling it (task-253).
+	// Layer The per-workspace raw layer is read through GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta?layer=workspace.
 	Layer       GetConfigMetaParamsLayer `form:"layer" json:"layer"`
 	WorkspaceId *openapi_types.UUID      `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
 }
@@ -18060,7 +23140,7 @@ type SaveApiRequestTemplatesParamsLayer string
 
 // CreateConversationThreadParams defines parameters for CreateConversationThread.
 type CreateConversationThreadParams struct {
-	// XWorkspaceId PLAN-0559: workspace context of the request.
+	// XWorkspaceId Workspace context of the request.
 	XWorkspaceId *openapi_types.UUID `json:"X-Workspace-Id,omitempty"`
 }
 
@@ -18094,7 +23174,7 @@ type ChatEventsParams struct {
 	// SessionId Session to subscribe to (must belong to current workspace/user)
 	SessionId string `form:"sessionId" json:"sessionId"`
 
-	// AsParticipantId PLAN-0623 M1b-3 (D23-28): optional participant view. Declared => the stream is
+	// AsParticipantId B-3 (D23-28): optional participant view. Declared => the stream is
 	// filtered by producer — only events produced by that participant row plus
 	// producer-less system events. Undeclared => the full stream (observer semantics,
 	// which is what existing consumers keep using. Filtering is by producer, never by
@@ -18102,12 +23182,12 @@ type ChatEventsParams struct {
 	// authorised to act for the participant (D23-08 gate) — otherwise 403
 	// `PARTICIPANT_CAP_DENIED`. A workspace-less (independent) session supports a declared
 	// participant view too: the gate is the participant gate above, not a workspace context
-	// (D-1438), so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
+	// so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
 	// is gone.
 	AsParticipantId *openapi_types.UUID `form:"asParticipantId,omitempty" json:"asParticipantId,omitempty"`
 
-	// XXHSSEConnectionId BL-306: the client's per-tab connection instance id. Generate one per browser tab
-	// in memory (e.g. `crypto.randomUUID()`); do NOT persist it in sessionStorage — a
+	// XXHSSEConnectionId The client's per-tab connection instance id. Generate one per browser tab
+	// in memory (e.g. `crypto.randomUUID`); do NOT persist it in sessionStorage — a
 	// duplicated tab would copy the value and the two tabs would replace each other.
 	// Reconnecting with the same id replaces only that connection; different ids coexist
 	// up to the per-session limit. Accepted shape: 1–64 chars of `[A-Za-z0-9._-]`.
@@ -18121,16 +23201,97 @@ type ChatEventsParams struct {
 type GetFileParams struct {
 	// Range Single byte range, e.g. `bytes=0-8388607`; multi-range (`bytes=0-9,20-29`) and non-bytes units are rejected with 400.
 	Range *string `json:"Range,omitempty"`
+
+	// IfNoneMatch RFC 9110 conditional GET. `*`, comma-separated validators, strong validators, and weak `W/` validators are compared with the current quoted SHA-256 ETag. A match returns 304 before Range processing and without reading blob bytes.
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// BrowseHarnessHistoryParams defines parameters for BrowseHarnessHistory.
+type BrowseHarnessHistoryParams struct {
+	SourceKind *string    `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+	Project    *string    `form:"project,omitempty" json:"project,omitempty"`
+	From       *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To         *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	Role       *string    `form:"role,omitempty" json:"role,omitempty"`
+	Q          *string    `form:"q,omitempty" json:"q,omitempty"`
+
+	// Limit Values <=0 use 100; values above 500 are capped.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListHarnessHistoryDetectionsParams defines parameters for ListHarnessHistoryDetections.
+type ListHarnessHistoryDetectionsParams struct {
+	SourceKind *string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+
+	// Limit Values <=0 use 20; values above 100 are capped.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SearchHarnessHistoryParams defines parameters for SearchHarnessHistory.
+type SearchHarnessHistoryParams struct {
+	Q          string  `form:"q" json:"q"`
+	SourceKind *string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+
+	// Limit Values <=0 use 20; values above 100 are capped.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ReadHarnessHistorySessionParams defines parameters for ReadHarnessHistorySession.
+type ReadHarnessHistorySessionParams struct {
+	IncludeDsh *bool `form:"includeDsh,omitempty" json:"includeDsh,omitempty"`
+}
+
+// RunHarnessImportParams defines parameters for RunHarnessImport.
+type RunHarnessImportParams struct {
+	// SourceKind Configured adapter kind (for example `codex`, `opencode`, `kilo`, `dsh` or
+	// `pi`). Omit only when exactly one adapter is available.
+	SourceKind *string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+	DryRun     *bool   `form:"dryRun,omitempty" json:"dryRun,omitempty"`
+}
+
+// PatchInstanceManifestParams defines parameters for PatchInstanceManifest.
+type PatchInstanceManifestParams struct {
+	// Reason Optional audit reason; recorded escape-field-safe, never as a manifest value.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty"`
+
+	// IfMatch Quoted or bare manifest SHA-256; overrides the body expectation.
+	IfMatch *string `json:"If-Match,omitempty"`
 }
 
 // ListMcpBudgetCapsParams defines parameters for ListMcpBudgetCaps.
 type ListMcpBudgetCapsParams struct {
 	ScopeKind ListMcpBudgetCapsParamsScopeKind `form:"scopeKind" json:"scopeKind"`
-	ScopeId   openapi_types.UUID               `form:"scopeId" json:"scopeId"`
+
+	// ScopeId Omit only for the instance scope; required for workspace/session/run.
+	ScopeId *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
 // ListMcpBudgetCapsParamsScopeKind defines parameters for ListMcpBudgetCaps.
 type ListMcpBudgetCapsParamsScopeKind string
+
+// GetMcpBudgetSnapshotParams defines parameters for GetMcpBudgetSnapshot.
+type GetMcpBudgetSnapshotParams struct {
+	ScopeKind GetMcpBudgetSnapshotParamsScopeKind `form:"scopeKind" json:"scopeKind"`
+
+	// ScopeId Omit only for the instance scope; required for workspace/session/run.
+	ScopeId    *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	ServerName string              `form:"serverName" json:"serverName"`
+}
+
+// GetMcpBudgetSnapshotParamsScopeKind defines parameters for GetMcpBudgetSnapshot.
+type GetMcpBudgetSnapshotParamsScopeKind string
+
+// ListInstanceToolsParams defines parameters for ListInstanceTools.
+type ListInstanceToolsParams struct {
+	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+	SessionId   *openapi_types.UUID `form:"sessionId,omitempty" json:"sessionId,omitempty"`
+}
+
+// ReadMemberSubjectSummaryParams defines parameters for ReadMemberSubjectSummary.
+type ReadMemberSubjectSummaryParams struct {
+	// WorkspaceId Every row and count is scoped to this one Workspace; cross-workspace fan-out is not provided.
+	WorkspaceId openapi_types.UUID `form:"workspaceId" json:"workspaceId"`
+}
 
 // OauthCallbackParams defines parameters for OauthCallback.
 type OauthCallbackParams struct {
@@ -18231,7 +23392,7 @@ type ListPolicyToolFacesParamsScope string
 
 // ListRolesParams defines parameters for ListRoles.
 type ListRolesParams struct {
-	// WorkspaceId Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace. Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it (403).
+	// WorkspaceId Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace. Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it .
 	WorkspaceId *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
 }
 
@@ -18278,9 +23439,43 @@ type ListAggregatedScheduledTasksParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListScratchpadNotebooksParams defines parameters for ListScratchpadNotebooks.
+type ListScratchpadNotebooksParams struct {
+	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
+}
+
+// AdminReadScratchpadNotebookParams defines parameters for AdminReadScratchpadNotebook.
+type AdminReadScratchpadNotebookParams struct {
+	Reason string `form:"reason" json:"reason"`
+}
+
+// ReadScratchpadNotebookRangeParams defines parameters for ReadScratchpadNotebookRange.
+type ReadScratchpadNotebookRangeParams struct {
+	AgentPrincipalId *openapi_types.UUID                    `form:"agentPrincipalId,omitempty" json:"agentPrincipalId,omitempty"`
+	Reason           *string                                `form:"reason,omitempty" json:"reason,omitempty"`
+	Mode             *ReadScratchpadNotebookRangeParamsMode `form:"mode,omitempty" json:"mode,omitempty"`
+	FromLine         *int                                   `form:"fromLine,omitempty" json:"fromLine,omitempty"`
+	FromParagraph    *int                                   `form:"fromParagraph,omitempty" json:"fromParagraph,omitempty"`
+	MaxLines         *int                                   `form:"maxLines,omitempty" json:"maxLines,omitempty"`
+	MaxParagraphs    *int                                   `form:"maxParagraphs,omitempty" json:"maxParagraphs,omitempty"`
+	EveryN           *int                                   `form:"everyN,omitempty" json:"everyN,omitempty"`
+	Query            *string                                `form:"query,omitempty" json:"query,omitempty"`
+	CursorRevision   *int64                                 `form:"cursorRevision,omitempty" json:"cursorRevision,omitempty"`
+	CursorLine       *int                                   `form:"cursorLine,omitempty" json:"cursorLine,omitempty"`
+	CursorParagraph  *int                                   `form:"cursorParagraph,omitempty" json:"cursorParagraph,omitempty"`
+}
+
+// ReadScratchpadNotebookRangeParamsMode defines parameters for ReadScratchpadNotebookRange.
+type ReadScratchpadNotebookRangeParamsMode string
+
+// ReadScratchpadNotebookRange200JSONResponseBody defines the 200 response body for ReadScratchpadNotebookRange for application/json ContentType.
+type ReadScratchpadNotebookRange200JSONResponseBody struct {
+	union json.RawMessage
+}
+
 // ListSessionsParams defines parameters for ListSessions.
 type ListSessionsParams struct {
-	// Scope Optional read-face selector (D-1236). The only accepted value is workspaceless; omit it for the workspace-scoped list.
+	// Scope Optional read-face selector . The only accepted value is workspaceless; omit it for the workspace-scoped list.
 	Scope        *ListSessionsParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
 	XWorkspaceId *openapi_types.UUID      `json:"X-Workspace-Id,omitempty"`
 }
@@ -18298,6 +23493,11 @@ type SteerChildSessionParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// UploadAttachmentsMultipartBody defines body for UploadAttachments for multipart/form-data ContentType.
+type UploadAttachmentsMultipartBody struct {
+	Files []openapi_types.File `json:"files"`
+}
+
 // CreateSessionBranchParams defines parameters for CreateSessionBranch.
 type CreateSessionBranchParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
@@ -18308,6 +23508,12 @@ type ListSessionCommands200JSONResponseBodyCommandsReason string
 
 // ListSessionCommands200JSONResponseBodyCommandsSource defines model for ListSessionCommands200JSONResponseBody.Commands.Source.
 type ListSessionCommands200JSONResponseBodyCommandsSource string
+
+// ResetSessionConfigKeyParams defines parameters for ResetSessionConfigKey.
+type ResetSessionConfigKeyParams struct {
+	// IfMatch Current snapshot digest (quoted ETag form accepted).
+	IfMatch string `json:"If-Match"`
+}
 
 // DelegateSpawnParams defines parameters for DelegateSpawn.
 type DelegateSpawnParams struct {
@@ -18329,15 +23535,21 @@ type ForkSessionParams struct {
 	IdempotencyKey string `json:"Idempotency-Key"`
 }
 
+// PutSessionGrantParams defines parameters for PutSessionGrant.
+type PutSessionGrantParams struct {
+	// IfMatch Current grant revision; body.revision is accepted as the same precondition.
+	IfMatch *string `json:"If-Match,omitempty"`
+}
+
 // ListMessagesParams defines parameters for ListMessages.
 type ListMessagesParams struct {
 	// BranchId Returns only messages visible on this server-resolved branch path.
 	BranchId openapi_types.UUID `form:"branchId" json:"branchId"`
 
-	// Limit PLAN-0670 M2 page size. Only meaningful together with pagination: an absent `limit` with `before` present defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in the response. Negative/zero ⇒ 400 INVALID_REQUEST.
+	// Limit  page size. Only meaningful together with pagination: an absent `limit` with `before` present defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in the response. Negative/zero ⇒ 400 INVALID_REQUEST.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Before PLAN-0670 M2 opaque cursor returned as `nextCursor`; asks for the page strictly OLDER than that boundary. Clients must not parse it. An invalid cursor ⇒ 400 INVALID_CURSOR.
+	// Before Opaque cursor returned as `nextCursor`; asks for the page strictly OLDER than that boundary. Clients must not parse it. An invalid cursor ⇒ 400 INVALID_CURSOR.
 	Before *string `form:"before,omitempty" json:"before,omitempty"`
 }
 
@@ -18420,6 +23632,13 @@ type IngestTelemetryJSONBodyEntriesReleaseChannel string
 // IngestTelemetryJSONBodyEntriesScreenBucket defines model for IngestTelemetryJSONBody.Entries.ScreenBucket.
 type IngestTelemetryJSONBodyEntriesScreenBucket string
 
+// ListSecurityAccessNotificationsParams defines parameters for ListSecurityAccessNotifications.
+type ListSecurityAccessNotificationsParams struct {
+	Limit      *int    `form:"limit,omitempty" json:"limit,omitempty"`
+	UnreadOnly *bool   `form:"unreadOnly,omitempty" json:"unreadOnly,omitempty"`
+	Cursor     *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListUserQuestionsParams defines parameters for ListUserQuestions.
 type ListUserQuestionsParams struct {
 	State *ListUserQuestionsParamsState `form:"state,omitempty" json:"state,omitempty"`
@@ -18450,7 +23669,7 @@ type ReceiveWebhookParams struct {
 	XXHWebhookTimestamp string `json:"X-XH-Webhook-Timestamp"`
 	XXHWebhookNonce     string `json:"X-XH-Webhook-Nonce"`
 
-	// XXHWebhookEventId At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR(200).
+	// XXHWebhookEventId At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR.
 	XXHWebhookEventId string `json:"X-XH-Webhook-Event-Id"`
 
 	// XXHWebhookSignature Hex HMAC-SHA256; optional sha256= prefix is accepted.
@@ -18476,6 +23695,12 @@ type ListWorkspaceImportSourcesParams struct {
 	Path string `form:"path" json:"path"`
 }
 
+// CreateWorkspaceImportSourceDirectoryJSONBody defines body for CreateWorkspaceImportSourceDirectory for application/json ContentType.
+type CreateWorkspaceImportSourceDirectoryJSONBody struct {
+	Name       string `json:"name"`
+	ParentPath string `json:"parentPath"`
+}
+
 // SetMxcInstanceOverrideJSONBody defines body for SetMxcInstanceOverride for application/json ContentType.
 type SetMxcInstanceOverrideJSONBody struct {
 	ExecutablePath string `json:"executablePath"`
@@ -18483,45 +23708,46 @@ type SetMxcInstanceOverrideJSONBody struct {
 
 // GetWorkspaceParams defines parameters for GetWorkspace.
 type GetWorkspaceParams struct {
-	// IncludeRuntimeEnvValues task-1663: include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret values are never returned. The default metadata view carries key names, provenance and credential reference ids only.
+	// IncludeRuntimeEnvValues Include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret values are never returned. The default metadata view carries key names, provenance and credential reference ids only.
 	IncludeRuntimeEnvValues *bool `form:"includeRuntimeEnvValues,omitempty" json:"includeRuntimeEnvValues,omitempty"`
 }
 
 // ListWorkspaceAgentsParams defines parameters for ListWorkspaceAgents.
 type ListWorkspaceAgentsParams struct {
-	// IncludeBindable task-930: opt in to the `bindableCandidates` list. Absent/false leaves the response exactly `{agents}` (the frozen envelope every existing consumer reads); true adds the second key or answers 403 when the caller does not hold MANAGE_WORKSPACE_AGENTS in this Workspace.
+	// IncludeBindable Opt in to the `bindableCandidates` list. Absent/false leaves the response exactly `{agents}` (the frozen envelope every existing consumer reads); true adds the second key or answers 403 when the caller does not hold MANAGE_WORKSPACE_AGENTS in this Workspace.
 	IncludeBindable *bool `form:"includeBindable,omitempty" json:"includeBindable,omitempty"`
 }
 
 // SetWorkspaceAgentCapJSONBody defines body for SetWorkspaceAgentCap for application/json ContentType.
 type SetWorkspaceAgentCapJSONBody struct {
-	// Permissions Optional (D-1109). Absent = inherit the role baseline; present (including []) = this exact cap, frozen as `capSource='explicit'`.
+	// Permissions Optional . Absent = inherit the role baseline; present (including []) = this exact cap, frozen as `capSource='explicit'`.
 	Permissions *[]WorkspaceAgentPermission `json:"permissions,omitempty"`
 }
 
-// ListWorkspaceAgentMemoriesParams defines parameters for ListWorkspaceAgentMemories.
-type ListWorkspaceAgentMemoriesParams struct {
-	// Status PLAN-0629 M1-5 (Lead 2026-11-03): active = in effect (default), retired = archived (soft-deleted) only, all = both. Unknown values are rejected with 400 INVALID_REQUEST.
-	Status *ListWorkspaceAgentMemoriesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
-}
-
-// ListWorkspaceAgentMemoriesParamsStatus defines parameters for ListWorkspaceAgentMemories.
-type ListWorkspaceAgentMemoriesParamsStatus string
-
 // ListWorkspaceAgentSpawnSessionsParams defines parameters for ListWorkspaceAgentSpawnSessions.
 type ListWorkspaceAgentSpawnSessionsParams struct {
-	// Depth task-134: all (default) = the whole descendant cone flattened; direct = only depth=1 rows. counts always carries both. An unknown value is 400 INVALID_REQUEST (never a silent fallback).
+	// Depth All (default) = the whole descendant cone flattened; direct = only depth=1 rows. counts always carries both. An unknown value is 400 INVALID_REQUEST (never a silent fallback).
 	Depth *ListWorkspaceAgentSpawnSessionsParamsDepth `form:"depth,omitempty" json:"depth,omitempty"`
 
-	// IncludeArchived task-134: archived children are excluded by default (they are not part of "what is running now"); true reads them back and each row then carries archived=true where it applies. Rows and counts share this one opt-in.
+	// IncludeArchived Archived children are excluded by default (they are not part of "what is running now"); true reads them back and each row then carries archived=true where it applies. Rows and counts share this one opt-in.
 	IncludeArchived *bool `form:"includeArchived,omitempty" json:"includeArchived,omitempty"`
 
-	// Limit task-134: row cap (newest spawnedAt first); out of range is 400 INVALID_REQUEST. The counts are always computed over the FULL cohort, never over the page.
+	// Limit Row cap (newest spawnedAt first); out of range is 400 INVALID_REQUEST. The counts are always computed over the FULL cohort, never over the page.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListWorkspaceAgentSpawnSessionsParamsDepth defines parameters for ListWorkspaceAgentSpawnSessions.
 type ListWorkspaceAgentSpawnSessionsParamsDepth string
+
+// ListWorkspaceAuditLogsParams defines parameters for ListWorkspaceAuditLogs.
+type ListWorkspaceAuditLogsParams struct {
+	Action  *string             `form:"action,omitempty" json:"action,omitempty"`
+	ActorId *openapi_types.UUID `form:"actorId,omitempty" json:"actorId,omitempty"`
+	From    *time.Time          `form:"from,omitempty" json:"from,omitempty"`
+	To      *time.Time          `form:"to,omitempty" json:"to,omitempty"`
+	Page    *int                `form:"page,omitempty" json:"page,omitempty"`
+	Size    *int                `form:"size,omitempty" json:"size,omitempty"`
+}
 
 // DisableAutomationSubscriptionParams defines parameters for DisableAutomationSubscription.
 type DisableAutomationSubscriptionParams struct {
@@ -18548,6 +23774,34 @@ type RunWorkspaceCheckpointGc200JSONResponseBody struct {
 	Counts               *map[string]any `json:"counts,omitempty"`
 	AdditionalProperties map[string]any  `json:"-"`
 }
+
+// GetWorkspaceConfigParams defines parameters for GetWorkspaceConfig.
+type GetWorkspaceConfigParams struct {
+	Layer       *GetWorkspaceConfigParamsLayer `form:"layer,omitempty" json:"layer,omitempty"`
+	IncludeMeta *bool                          `form:"includeMeta,omitempty" json:"includeMeta,omitempty"`
+}
+
+// GetWorkspaceConfigParamsLayer defines parameters for GetWorkspaceConfig.
+type GetWorkspaceConfigParamsLayer string
+
+// GetWorkspaceConfig200JSONResponseBody0 defines model for GetWorkspaceConfig200JSONResponseBody.0.
+type GetWorkspaceConfig200JSONResponseBody0 map[string]string
+
+// GetWorkspaceConfig200JSONResponseBody defines the 200 response body for GetWorkspaceConfig for application/json ContentType.
+type GetWorkspaceConfig200JSONResponseBody struct {
+	union json.RawMessage
+}
+
+// PutWorkspaceConfigJSONBody defines body for PutWorkspaceConfig for application/json ContentType.
+type PutWorkspaceConfigJSONBody map[string]string
+
+// GetWorkspaceConfigMetaParams defines parameters for GetWorkspaceConfigMeta.
+type GetWorkspaceConfigMetaParams struct {
+	Layer *GetWorkspaceConfigMetaParamsLayer `form:"layer,omitempty" json:"layer,omitempty"`
+}
+
+// GetWorkspaceConfigMetaParamsLayer defines parameters for GetWorkspaceConfigMeta.
+type GetWorkspaceConfigMetaParamsLayer string
 
 // ListDecisionsParams defines parameters for ListDecisions.
 type ListDecisionsParams struct {
@@ -18577,6 +23831,19 @@ type UpdateWorkspaceExecutionModeJSONBody struct {
 // UpdateWorkspaceExecutionModeJSONBodyExecutionMode defines model for UpdateWorkspaceExecutionModeJSONBody.ExecutionMode.
 type UpdateWorkspaceExecutionModeJSONBodyExecutionMode string
 
+// UploadWorkspaceFileMultipartBody defines body for UploadWorkspaceFile for multipart/form-data ContentType.
+type UploadWorkspaceFileMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// ListGuardSurfaceApplicationsParams defines parameters for ListGuardSurfaceApplications.
+type ListGuardSurfaceApplicationsParams struct {
+	RunId *openapi_types.UUID `form:"runId,omitempty" json:"runId,omitempty"`
+
+	// Limit Values below 1 use the default 50; values above 200 are capped.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // CreateWorkspaceImportJSONBody defines body for CreateWorkspaceImport for application/json ContentType.
 type CreateWorkspaceImportJSONBody struct {
 	ExcludeRules   *[]string `json:"excludeRules,omitempty"`
@@ -18599,27 +23866,6 @@ type GetWorkspaceJobOutputParams struct {
 
 // GetWorkspaceJobOutputParamsStream defines parameters for GetWorkspaceJobOutput.
 type GetWorkspaceJobOutputParamsStream string
-
-// GetMcpConfig200JSONResponseBodyMcpServers1 defines model for GetMcpConfig200JSONResponseBody.McpServers.1.
-type GetMcpConfig200JSONResponseBodyMcpServers1 = map[string]any
-
-// GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties defines model for GetMcpConfig200JSONResponseBody.mcpServers.AdditionalProperties.
-type GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties struct {
-	union json.RawMessage
-}
-
-// PutMcpConfigJSONBody defines body for PutMcpConfig for application/json ContentType.
-type PutMcpConfigJSONBody struct {
-	McpServers map[string]PutMcpConfigJSONBody_McpServers_AdditionalProperties `json:"mcpServers"`
-}
-
-// PutMcpConfigJSONBodyMcpServers1 defines model for PutMcpConfigJSONBody.McpServers.1.
-type PutMcpConfigJSONBodyMcpServers1 = map[string]any
-
-// PutMcpConfigJSONBody_McpServers_AdditionalProperties defines model for PutMcpConfigJSONBody.mcpServers.AdditionalProperties.
-type PutMcpConfigJSONBody_McpServers_AdditionalProperties struct {
-	union json.RawMessage
-}
 
 // ListWorkspaceMemberCandidatesParams defines parameters for ListWorkspaceMemberCandidates.
 type ListWorkspaceMemberCandidatesParams struct {
@@ -18679,6 +23925,11 @@ type PatchApiV1WorkspacesWorkspaceIdTasksTaskId200JSONResponseBody struct {
 	union json.RawMessage
 }
 
+// ListWorkspaceToolsParams defines parameters for ListWorkspaceTools.
+type ListWorkspaceToolsParams struct {
+	SessionId *openapi_types.UUID `form:"sessionId,omitempty" json:"sessionId,omitempty"`
+}
+
 // GetAgentCheckpointLineageParams defines parameters for GetAgentCheckpointLineage.
 type GetAgentCheckpointLineageParams struct {
 	SessionId   openapi_types.UUID  `form:"sessionId" json:"sessionId"`
@@ -18713,7 +23964,7 @@ type AgentHealth200JSONResponseBodyConfigState string
 
 // AgentHealth200JSONResponseBody defines the 200 response body for AgentHealth for application/json ContentType.
 type AgentHealth200JSONResponseBody struct {
-	// ConfigState PLAN-0632 D32-27: process config readiness. Only `ready` means process config is usable; pending/loading/failed make chat fail closed with CONFIG_UNAVAILABLE. A probe never triggers a load.
+	// ConfigState Process config readiness. Only `ready` means process config is usable; pending/loading/failed make chat fail closed with CONFIG_UNAVAILABLE. A probe never triggers a load.
 	ConfigState          AgentHealth200JSONResponseBodyConfigState `json:"configState"`
 	McpInitialized       *bool                                     `json:"mcpInitialized,omitempty"`
 	Status               string                                    `json:"status"`
@@ -18725,6 +23976,12 @@ type AgentHealth200JSONResponseBody struct {
 type AgentJudgeDecideParams struct {
 	// XRequestId Correlation id; echoed back in the 200 envelope and in problem+json bodies.
 	XRequestId *string `json:"X-Request-Id,omitempty"`
+}
+
+// RecordToolBridgeAuditParams defines parameters for RecordToolBridgeAudit.
+type RecordToolBridgeAuditParams struct {
+	XChatRunId *openapi_types.UUID `json:"X-Chat-Run-Id,omitempty"`
+	XSessionId *openapi_types.UUID `json:"X-Session-Id,omitempty"`
 }
 
 // AgentUserQuestionRespond200JSONResponseBodyStatus defines model for AgentUserQuestionRespond200JSONResponseBody.Status.
@@ -18741,6 +23998,11 @@ type InternalAttachmentContentParams struct {
 
 // GetInternalAuditEntryDetailParamsType defines parameters for GetInternalAuditEntryDetail.
 type GetInternalAuditEntryDetailParamsType string
+
+// ListInterSessionMessagesParams defines parameters for ListInterSessionMessages.
+type ListInterSessionMessagesParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // AgentHandoffRunToParams defines parameters for AgentHandoffRunTo.
 type AgentHandoffRunToParams struct {
@@ -18767,7 +24029,7 @@ type ResolveNestedAgentsMd200JSONResponseBodyStatus string
 
 // CompactContextJSONBody defines body for CompactContext for application/json ContentType.
 type CompactContextJSONBody struct {
-	// BranchId PLAN-0410: CP-validated branch path; read-model input, prior summary, recovery band and written events all stay on it (404 when unknown/foreign).
+	// BranchId CP-validated branch path; read-model input, prior summary, recovery band and written events all stay on it (404 when unknown/foreign).
 	BranchId     *string `json:"branchId,omitempty"`
 	UpToSequence *int64  `json:"upToSequence,omitempty"`
 }
@@ -18779,7 +24041,7 @@ type ReadContextEventsParams struct {
 
 // AppendContextEventJSONBody defines body for AppendContextEvent for application/json ContentType.
 type AppendContextEventJSONBody struct {
-	// CorrelationId PLAN-0410: run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body branch_id is rejected (400).
+	// CorrelationId Run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body branch_id is rejected .
 	CorrelationId *string         `json:"correlation_id,omitempty"`
 	Payload       *map[string]any `json:"payload,omitempty"`
 	Type          *string         `json:"type,omitempty"`
@@ -18787,7 +24049,7 @@ type AppendContextEventJSONBody struct {
 
 // AppendContextEventsJSONBody defines body for AppendContextEvents for application/json ContentType.
 type AppendContextEventsJSONBody = []struct {
-	// CorrelationId PLAN-0410: run-scoped; validated per item, batch aborts whole on failure.
+	// CorrelationId Run-scoped; validated per item, batch aborts whole on failure.
 	CorrelationId *string         `json:"correlation_id,omitempty"`
 	Payload       *map[string]any `json:"payload,omitempty"`
 	Type          *string         `json:"type,omitempty"`
@@ -18806,11 +24068,25 @@ type ReplayContext200JSONResponseBody struct {
 type ContextSnapshotParams struct {
 	AfterSequence *int64 `form:"afterSequence,omitempty" json:"afterSequence,omitempty"`
 
-	// BranchId PLAN-0410: CP-validated branch selector; unknown/foreign branch fails closed (404).
+	// BranchId CP-validated branch selector; unknown/foreign branch fails closed .
 	BranchId *string `form:"branchId,omitempty" json:"branchId,omitempty"`
 
-	// RunId PLAN-0410: resolves the durable Run branch; must agree with branchId when both are given (409).
+	// RunId Resolves the durable Run branch; must agree with branchId when both are given .
 	RunId *string `form:"runId,omitempty" json:"runId,omitempty"`
+}
+
+// SearchHarnessHistoryForRunParams defines parameters for SearchHarnessHistoryForRun.
+type SearchHarnessHistoryForRunParams struct {
+	Q          string  `form:"q" json:"q"`
+	SourceKind *string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+
+	// Limit Values <=0 use 20; values above 100 are capped.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ReadHarnessHistorySessionForRunParams defines parameters for ReadHarnessHistorySessionForRun.
+type ReadHarnessHistorySessionForRunParams struct {
+	IncludeDsh *bool `form:"includeDsh,omitempty" json:"includeDsh,omitempty"`
 }
 
 // DispatchLlmRequestJSONBody defines body for DispatchLlmRequest for application/json ContentType.
@@ -18942,17 +24218,41 @@ type CreateAgentPrincipalJSONRequestBody = AgentPrincipalCreateRequest
 // UpdateAgentPrincipalDocumentsJSONRequestBody defines body for UpdateAgentPrincipalDocuments for application/json ContentType.
 type UpdateAgentPrincipalDocumentsJSONRequestBody = AgentPrincipalUpdateRequest
 
+// CloneAgentPrincipalJSONRequestBody defines body for CloneAgentPrincipal for application/json ContentType.
+type CloneAgentPrincipalJSONRequestBody = AgentCloneRequest
+
 // CreateAgentMemoryJSONRequestBody defines body for CreateAgentMemory for application/json ContentType.
 type CreateAgentMemoryJSONRequestBody = AgentMemoryCreateRequest
+
+// ExportAgentMemoriesOwnJSONRequestBody defines body for ExportAgentMemoriesOwn for application/json ContentType.
+type ExportAgentMemoriesOwnJSONRequestBody = ExportAgentMemoriesOwnJSONBody
 
 // UpdateAgentMemoryJSONRequestBody defines body for UpdateAgentMemory for application/json ContentType.
 type UpdateAgentMemoryJSONRequestBody = AgentMemoryUpdateRequest
 
+// TransferAgentPrincipalOwnerJSONRequestBody defines body for TransferAgentPrincipalOwner for application/json ContentType.
+type TransferAgentPrincipalOwnerJSONRequestBody = AgentOwnerTransferInput
+
 // BindAgentPrincipalRoleJSONRequestBody defines body for BindAgentPrincipalRole for application/json ContentType.
 type BindAgentPrincipalRoleJSONRequestBody = AgentPrincipalRoleBindRequest
 
+// SaveAgentPrincipalAsTemplateJSONRequestBody defines body for SaveAgentPrincipalAsTemplate for application/json ContentType.
+type SaveAgentPrincipalAsTemplateJSONRequestBody = AgentSaveAsTemplateRequest
+
 // BindAgentPrincipalSkillJSONRequestBody defines body for BindAgentPrincipalSkill for application/json ContentType.
 type BindAgentPrincipalSkillJSONRequestBody = AgentPrincipalSkillBindRequest
+
+// GrantAgentUserDataConsentJSONRequestBody defines body for GrantAgentUserDataConsent for application/json ContentType.
+type GrantAgentUserDataConsentJSONRequestBody = AgentUserDataConsentRequest
+
+// CreateAgentTemplateJSONRequestBody defines body for CreateAgentTemplate for application/json ContentType.
+type CreateAgentTemplateJSONRequestBody = AgentTemplateCreateRequest
+
+// UpdateAgentTemplateJSONRequestBody defines body for UpdateAgentTemplate for application/json ContentType.
+type UpdateAgentTemplateJSONRequestBody = AgentTemplateUpdateRequest
+
+// ApplyAgentTemplateSyncJSONRequestBody defines body for ApplyAgentTemplateSync for application/json ContentType.
+type ApplyAgentTemplateSyncJSONRequestBody = AgentTemplateSyncRequest
 
 // PublishInstanceAnnouncementJSONRequestBody defines body for PublishInstanceAnnouncement for application/json ContentType.
 type PublishInstanceAnnouncementJSONRequestBody = AnnouncementPublishRequest
@@ -18962,6 +24262,15 @@ type UpdateAnnouncementSubscriptionJSONRequestBody = AnnouncementSubscriptionUpd
 
 // ValidateApiRequestTemplateJSONRequestBody defines body for ValidateApiRequestTemplate for application/json ContentType.
 type ValidateApiRequestTemplateJSONRequestBody ValidateApiRequestTemplateJSONBody
+
+// CreateApiRequestTemplateJSONRequestBody defines body for CreateApiRequestTemplate for application/json ContentType.
+type CreateApiRequestTemplateJSONRequestBody = ApiRequestTemplateWriteRequest
+
+// SetApiRequestTemplateBindingJSONRequestBody defines body for SetApiRequestTemplateBinding for application/json ContentType.
+type SetApiRequestTemplateBindingJSONRequestBody = ApiRequestTemplateBindingWriteRequest
+
+// AppendApiRequestTemplateRevisionJSONRequestBody defines body for AppendApiRequestTemplateRevision for application/json ContentType.
+type AppendApiRequestTemplateRevisionJSONRequestBody = ApiRequestTemplateWriteRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -18983,6 +24292,12 @@ type BindFirstRunProviderAgentsJSONRequestBody = FirstRunProviderBindingRequest
 
 // PutBrowserToolsAllowlistJSONRequestBody defines body for PutBrowserToolsAllowlist for application/json ContentType.
 type PutBrowserToolsAllowlistJSONRequestBody PutBrowserToolsAllowlistJSONBody
+
+// CreateCalendarJSONRequestBody defines body for CreateCalendar for application/json ContentType.
+type CreateCalendarJSONRequestBody = CalendarSubjectCreateRequest
+
+// UpdateCalendarJSONRequestBody defines body for UpdateCalendar for application/json ContentType.
+type UpdateCalendarJSONRequestBody = CalendarSubjectPatchRequest
 
 // PostApiV1CalendarEventsJSONRequestBody defines body for PostApiV1CalendarEvents for application/json ContentType.
 type PostApiV1CalendarEventsJSONRequestBody = CalendarCreateRequest
@@ -19061,6 +24376,9 @@ type CreateInstanceCredentialJSONRequestBody = CredentialCreateRequest
 // RevealInstanceCredentialJSONRequestBody defines body for RevealInstanceCredential for application/json ContentType.
 type RevealInstanceCredentialJSONRequestBody = CredentialRevealRequest
 
+// PatchInstanceManifestJSONRequestBody defines body for PatchInstanceManifest for application/json ContentType.
+type PatchInstanceManifestJSONRequestBody = InstanceManifestPatch
+
 // CreateInstanceMcpServerJSONRequestBody defines body for CreateInstanceMcpServer for application/json ContentType.
 type CreateInstanceMcpServerJSONRequestBody = InstanceMcpServerUpsert
 
@@ -19082,11 +24400,23 @@ type BindInstanceMcpPackageJSONRequestBody = InstanceMcpBindRequest
 // InstallInstanceMcpNodeRuntimeJSONRequestBody defines body for InstallInstanceMcpNodeRuntime for application/json ContentType.
 type InstallInstanceMcpNodeRuntimeJSONRequestBody = InstanceMcpNodeRuntimeInstallRequest
 
+// PutNodeDownloadProxyJSONRequestBody defines body for PutNodeDownloadProxy for application/json ContentType.
+type PutNodeDownloadProxyJSONRequestBody = InstanceMcpNodeDownloadProxyWriteRequest
+
+// PutNodeDownloadProxyEntryJSONRequestBody defines body for PutNodeDownloadProxyEntry for application/json ContentType.
+type PutNodeDownloadProxyEntryJSONRequestBody = InstanceMcpNodeDownloadProxyEntryRequest
+
+// TestNodeDownloadProxyJSONRequestBody defines body for TestNodeDownloadProxy for application/json ContentType.
+type TestNodeDownloadProxyJSONRequestBody = InstanceMcpNodeDownloadProxyTestRequest
+
 // UpdateInstanceMcpServerJSONRequestBody defines body for UpdateInstanceMcpServer for application/json ContentType.
 type UpdateInstanceMcpServerJSONRequestBody = InstanceMcpServerUpsert
 
 // TransferInstanceOwnerJSONRequestBody defines body for TransferInstanceOwner for application/json ContentType.
 type TransferInstanceOwnerJSONRequestBody = InstanceOwnerTransferRequest
+
+// PutInstanceToolJSONRequestBody defines body for PutInstanceTool for application/json ContentType.
+type PutInstanceToolJSONRequestBody = ToolDescriptorWriteRequest
 
 // RevokeOAuthSessionJSONRequestBody defines body for RevokeOAuthSession for application/json ContentType.
 type RevokeOAuthSessionJSONRequestBody = OAuthBindingRequest
@@ -19152,6 +24482,30 @@ type CreateProviderConnectionJSONRequestBody = ProviderConnectionCreateRequest
 // UpdateProviderConnectionJSONRequestBody defines body for UpdateProviderConnection for application/json ContentType.
 type UpdateProviderConnectionJSONRequestBody = ProviderConnectionUpdateRequest
 
+// CreateScratchpadNotebookJSONRequestBody defines body for CreateScratchpadNotebook for application/json ContentType.
+type CreateScratchpadNotebookJSONRequestBody = ScratchpadNotebookCreateRequest
+
+// SaveScratchpadNotebookJSONRequestBody defines body for SaveScratchpadNotebook for application/json ContentType.
+type SaveScratchpadNotebookJSONRequestBody = ScratchpadNotebookSaveRequest
+
+// AppendScratchpadNotebookJSONRequestBody defines body for AppendScratchpadNotebook for application/json ContentType.
+type AppendScratchpadNotebookJSONRequestBody = ScratchpadNotebookAppendRequest
+
+// ArchiveScratchpadNotebookJSONRequestBody defines body for ArchiveScratchpadNotebook for application/json ContentType.
+type ArchiveScratchpadNotebookJSONRequestBody = ScratchpadNotebookArchiveRequest
+
+// ClearScratchpadNotebookJSONRequestBody defines body for ClearScratchpadNotebook for application/json ContentType.
+type ClearScratchpadNotebookJSONRequestBody = ScratchpadNotebookClearRequest
+
+// ImportScratchpadNotebookFileJSONRequestBody defines body for ImportScratchpadNotebookFile for application/json ContentType.
+type ImportScratchpadNotebookFileJSONRequestBody = ScratchpadNotebookImportRequest
+
+// ReplaceScratchpadNotebookRangeJSONRequestBody defines body for ReplaceScratchpadNotebookRange for application/json ContentType.
+type ReplaceScratchpadNotebookRangeJSONRequestBody = ScratchpadNotebookReplaceRangeRequest
+
+// RestoreScratchpadNotebookJSONRequestBody defines body for RestoreScratchpadNotebook for application/json ContentType.
+type RestoreScratchpadNotebookJSONRequestBody = ScratchpadNotebookRestoreRequest
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreateRequest
 
@@ -19163,6 +24517,9 @@ type UpdateSessionJSONRequestBody = SessionUpdateRequest
 
 // UpdateSessionApiRequestTemplateJSONRequestBody defines body for UpdateSessionApiRequestTemplate for application/json ContentType.
 type UpdateSessionApiRequestTemplateJSONRequestBody = ApiRequestTemplateBindingRequest
+
+// UploadAttachmentsMultipartRequestBody defines body for UploadAttachments for multipart/form-data ContentType.
+type UploadAttachmentsMultipartRequestBody UploadAttachmentsMultipartBody
 
 // CreateSessionBranchJSONRequestBody defines body for CreateSessionBranch for application/json ContentType.
 type CreateSessionBranchJSONRequestBody = SessionBranchCreateRequest
@@ -19182,6 +24539,9 @@ type EnqueueFollowUpJSONRequestBody = FollowUpCreateRequest
 // ForkSessionJSONRequestBody defines body for ForkSession for application/json ContentType.
 type ForkSessionJSONRequestBody = SessionForkRequest
 
+// PutSessionGrantJSONRequestBody defines body for PutSessionGrant for application/json ContentType.
+type PutSessionGrantJSONRequestBody = SessionGrantUpdateRequest
+
 // PatchSessionIsolationJSONRequestBody defines body for PatchSessionIsolation for application/json ContentType.
 type PatchSessionIsolationJSONRequestBody = SessionIsolationUpdate
 
@@ -19200,6 +24560,9 @@ type AttachSessionPluginJSONRequestBody = PluginAttachRequest
 // IssueSessionTemporaryGrantJSONRequestBody defines body for IssueSessionTemporaryGrant for application/json ContentType.
 type IssueSessionTemporaryGrantJSONRequestBody = SessionTemporaryGrantRequest
 
+// PutSessionToolJSONRequestBody defines body for PutSessionTool for application/json ContentType.
+type PutSessionToolJSONRequestBody = ToolDescriptorWriteRequest
+
 // CreateSkillBindingJSONRequestBody defines body for CreateSkillBinding for application/json ContentType.
 type CreateSkillBindingJSONRequestBody = SkillBindingCreateRequest
 
@@ -19208,6 +24571,12 @@ type ImportSkillsJSONRequestBody = SkillImportRequest
 
 // IngestTelemetryJSONRequestBody defines body for IngestTelemetry for application/json ContentType.
 type IngestTelemetryJSONRequestBody IngestTelemetryJSONBody
+
+// PatchUserLayoutGlobalJSONRequestBody defines body for PatchUserLayoutGlobal for application/json ContentType.
+type PatchUserLayoutGlobalJSONRequestBody = UserLayoutPatch
+
+// PatchUserLayoutWorkspaceJSONRequestBody defines body for PatchUserLayoutWorkspace for application/json ContentType.
+type PatchUserLayoutWorkspaceJSONRequestBody = UserLayoutPatch
 
 // AnswerUserQuestionJSONRequestBody defines body for AnswerUserQuestion for application/json ContentType.
 type AnswerUserQuestionJSONRequestBody = UserQuestionAnswerRequest
@@ -19224,6 +24593,9 @@ type CreateWorkspaceJSONRequestBody = WorkspaceCreateRequest
 // PreflightWorkspaceCapabilityJSONRequestBody defines body for PreflightWorkspaceCapability for application/json ContentType.
 type PreflightWorkspaceCapabilityJSONRequestBody = WorkspaceCapabilityPreflightRequest
 
+// CreateWorkspaceImportSourceDirectoryJSONRequestBody defines body for CreateWorkspaceImportSourceDirectory for application/json ContentType.
+type CreateWorkspaceImportSourceDirectoryJSONRequestBody CreateWorkspaceImportSourceDirectoryJSONBody
+
 // SetMxcInstanceOverrideJSONRequestBody defines body for SetMxcInstanceOverride for application/json ContentType.
 type SetMxcInstanceOverrideJSONRequestBody SetMxcInstanceOverrideJSONBody
 
@@ -19232,16 +24604,6 @@ type UpdateWorkspaceJSONRequestBody = WorkspaceUpdateRequest
 
 // SetWorkspaceAgentCapJSONRequestBody defines body for SetWorkspaceAgentCap for application/json ContentType.
 type SetWorkspaceAgentCapJSONRequestBody SetWorkspaceAgentCapJSONBody
-
-// CreateWorkspaceAgentMemoryJSONRequestBody defines body for CreateWorkspaceAgentMemory for application/json ContentType.
-//
-// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-type CreateWorkspaceAgentMemoryJSONRequestBody = AgentMemoryCreateRequest
-
-// UpdateWorkspaceAgentMemoryJSONRequestBody defines body for UpdateWorkspaceAgentMemory for application/json ContentType.
-//
-// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-type UpdateWorkspaceAgentMemoryJSONRequestBody = AgentMemoryUpdateRequest
 
 // PublishWorkspaceAnnouncementJSONRequestBody defines body for PublishWorkspaceAnnouncement for application/json ContentType.
 type PublishWorkspaceAnnouncementJSONRequestBody = AnnouncementPublishRequest
@@ -19264,6 +24626,9 @@ type ExecuteWorkspaceCheckpointRevertJSONRequestBody = CheckpointRevertRequest
 // PreviewWorkspaceCheckpointRevertJSONRequestBody defines body for PreviewWorkspaceCheckpointRevert for application/json ContentType.
 type PreviewWorkspaceCheckpointRevertJSONRequestBody = CheckpointRevertPreviewRequest
 
+// PutWorkspaceConfigJSONRequestBody defines body for PutWorkspaceConfig for application/json ContentType.
+type PutWorkspaceConfigJSONRequestBody PutWorkspaceConfigJSONBody
+
 // ProposeDecisionJSONRequestBody defines body for ProposeDecision for application/json ContentType.
 type ProposeDecisionJSONRequestBody = DecisionRecordCreateRequest
 
@@ -19273,14 +24638,17 @@ type VoidDecisionJSONRequestBody = DecisionVoidRequest
 // UpdateWorkspaceExecutionModeJSONRequestBody defines body for UpdateWorkspaceExecutionMode for application/json ContentType.
 type UpdateWorkspaceExecutionModeJSONRequestBody UpdateWorkspaceExecutionModeJSONBody
 
+// UploadWorkspaceFileMultipartRequestBody defines body for UploadWorkspaceFile for multipart/form-data ContentType.
+type UploadWorkspaceFileMultipartRequestBody UploadWorkspaceFileMultipartBody
+
+// RevertGuardSurfaceApplicationJSONRequestBody defines body for RevertGuardSurfaceApplication for application/json ContentType.
+type RevertGuardSurfaceApplicationJSONRequestBody = GuardSurfaceApplicationRevertRequest
+
 // CreateWorkspaceImportJSONRequestBody defines body for CreateWorkspaceImport for application/json ContentType.
 type CreateWorkspaceImportJSONRequestBody CreateWorkspaceImportJSONBody
 
 // StartWorkspaceJobJSONRequestBody defines body for StartWorkspaceJob for application/json ContentType.
 type StartWorkspaceJobJSONRequestBody = WorkspaceJobStartRequest
-
-// PutMcpConfigJSONRequestBody defines body for PutMcpConfig for application/json ContentType.
-type PutMcpConfigJSONRequestBody PutMcpConfigJSONBody
 
 // PutWorkspaceMcpSettingsJSONRequestBody defines body for PutWorkspaceMcpSettings for application/json ContentType.
 type PutWorkspaceMcpSettingsJSONRequestBody = WorkspaceMcpSettingsUpdate
@@ -19330,6 +24698,9 @@ type PatchApiV1WorkspacesWorkspaceIdTasksTaskIdJSONRequestBody = WorkspaceTaskPa
 // PostApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsJSONRequestBody defines body for PostApiV1WorkspacesWorkspaceIdTasksTaskIdExecutions for application/json ContentType.
 type PostApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsJSONRequestBody = WorkspaceTaskExecutionInput
 
+// PutWorkspaceToolJSONRequestBody defines body for PutWorkspaceTool for application/json ContentType.
+type PutWorkspaceToolJSONRequestBody = ToolDescriptorWriteRequest
+
 // RespondApprovalJSONRequestBody defines body for RespondApproval for application/json ContentType.
 type RespondApprovalJSONRequestBody = AgentApprovalDecisionRequest
 
@@ -19357,6 +24728,9 @@ type AgentCancelRunJSONRequestBody = AgentRunCancelRequest
 // AgentSummarizeJSONRequestBody defines body for AgentSummarize for application/json ContentType.
 type AgentSummarizeJSONRequestBody = AgentSummarizeRequest
 
+// RecordToolBridgeAuditJSONRequestBody defines body for RecordToolBridgeAudit for application/json ContentType.
+type RecordToolBridgeAuditJSONRequestBody = ToolBridgeEvent
+
 // AgentUserQuestionRespondJSONRequestBody defines body for AgentUserQuestionRespond for application/json ContentType.
 type AgentUserQuestionRespondJSONRequestBody = UserQuestionRespondRequest
 
@@ -19365,6 +24739,9 @@ type SpawnAgentSessionJSONRequestBody = AgentSpawnRequest
 
 // ConsumeChatRunGuidanceJSONRequestBody defines body for ConsumeChatRunGuidance for application/json ContentType.
 type ConsumeChatRunGuidanceJSONRequestBody = GuidanceConsumeRequest
+
+// SendInterSessionMessageJSONRequestBody defines body for SendInterSessionMessage for application/json ContentType.
+type SendInterSessionMessageJSONRequestBody = InterSessionMessageSendRequest
 
 // AgentHandoffRunToJSONRequestBody defines body for AgentHandoffRunTo for application/json ContentType.
 type AgentHandoffRunToJSONRequestBody = AgentHandoffRequest
@@ -19446,6 +24823,172 @@ type StatusRuntimeWorkspaceJobJSONRequestBody = RuntimeJobHandleRequest
 
 // ReleaseRuntimeWorkspaceJSONRequestBody defines body for ReleaseRuntimeWorkspace for application/json ContentType.
 type ReleaseRuntimeWorkspaceJSONRequestBody ReleaseRuntimeWorkspaceJSONBody
+
+// Getter for additional properties for AgentTemplateCreateRequest_ModelIntent. Returns the specified
+// element and whether it was found
+func (a AgentTemplateCreateRequest_ModelIntent) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AgentTemplateCreateRequest_ModelIntent
+func (a *AgentTemplateCreateRequest_ModelIntent) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AgentTemplateCreateRequest_ModelIntent to handle AdditionalProperties
+func (a *AgentTemplateCreateRequest_ModelIntent) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["model"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Model)
+		if err != nil {
+			return fmt.Errorf("error reading 'model': %w", err)
+		}
+		delete(object, "model")
+	}
+
+	if raw, found := object["provider"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Provider)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider': %w", err)
+		}
+		delete(object, "provider")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AgentTemplateCreateRequest_ModelIntent to handle AdditionalProperties
+func (a AgentTemplateCreateRequest_ModelIntent) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Model != nil {
+		object["model"], err = runtime.JSONMarshal(a.Model)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'model': %w", err)
+		}
+	}
+
+	if a.Provider != nil {
+		object["provider"], err = runtime.JSONMarshal(a.Provider)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'provider': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
+
+// Getter for additional properties for AgentTemplateView_ModelIntent. Returns the specified
+// element and whether it was found
+func (a AgentTemplateView_ModelIntent) Get(fieldName string) (value any, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for AgentTemplateView_ModelIntent
+func (a *AgentTemplateView_ModelIntent) Set(fieldName string, value any) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]any)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for AgentTemplateView_ModelIntent to handle AdditionalProperties
+func (a *AgentTemplateView_ModelIntent) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["model"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Model)
+		if err != nil {
+			return fmt.Errorf("error reading 'model': %w", err)
+		}
+		delete(object, "model")
+	}
+
+	if raw, found := object["provider"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Provider)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider': %w", err)
+		}
+		delete(object, "provider")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]any)
+		for fieldName, fieldBuf := range object {
+			var fieldVal any
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for AgentTemplateView_ModelIntent to handle AdditionalProperties
+func (a AgentTemplateView_ModelIntent) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Model != nil {
+		object["model"], err = runtime.JSONMarshal(a.Model)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'model': %w", err)
+		}
+	}
+
+	if a.Provider != nil {
+		object["provider"], err = runtime.JSONMarshal(a.Provider)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'provider': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // Getter for additional properties for SessionSummary. Returns the specified
 // element and whether it was found
@@ -19544,6 +25087,14 @@ func (a *SessionSummary) UnmarshalJSON(b []byte) error {
 		delete(object, "modelProvider")
 	}
 
+	if raw, found := object["ownerUserId"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.OwnerUserId)
+		if err != nil {
+			return fmt.Errorf("error reading 'ownerUserId': %w", err)
+		}
+		delete(object, "ownerUserId")
+	}
+
 	if raw, found := object["providerConnectionId"]; found {
 		err = runtime.JSONUnmarshal(raw, &a.ProviderConnectionId)
 		if err != nil {
@@ -19574,6 +25125,14 @@ func (a *SessionSummary) UnmarshalJSON(b []byte) error {
 			return fmt.Errorf("error reading 'title': %w", err)
 		}
 		delete(object, "title")
+	}
+
+	if raw, found := object["workingRootId"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.WorkingRootId)
+		if err != nil {
+			return fmt.Errorf("error reading 'workingRootId': %w", err)
+		}
+		delete(object, "workingRootId")
 	}
 
 	if raw, found := object["workspaceId"]; found {
@@ -19648,6 +25207,11 @@ func (a SessionSummary) MarshalJSON() ([]byte, error) {
 		return nil, fmt.Errorf("error marshaling 'modelProvider': %w", err)
 	}
 
+	object["ownerUserId"], err = runtime.JSONMarshal(a.OwnerUserId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'ownerUserId': %w", err)
+	}
+
 	object["providerConnectionId"], err = runtime.JSONMarshal(a.ProviderConnectionId)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'providerConnectionId': %w", err)
@@ -19666,6 +25230,11 @@ func (a SessionSummary) MarshalJSON() ([]byte, error) {
 	object["title"], err = runtime.JSONMarshal(a.Title)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'title': %w", err)
+	}
+
+	object["workingRootId"], err = runtime.JSONMarshal(a.WorkingRootId)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'workingRootId': %w", err)
 	}
 
 	object["workspaceId"], err = runtime.JSONMarshal(a.WorkspaceId)
@@ -20089,6 +25658,146 @@ func (a ReplayContext200JSONResponseBody) MarshalJSON() ([]byte, error) {
 	return runtime.JSONMarshal(object)
 }
 
+// AsAgentTemplateSyncValue0 returns the union data inside the AgentTemplateSyncValue as a AgentTemplateSyncValue0
+func (t AgentTemplateSyncValue) AsAgentTemplateSyncValue0() (AgentTemplateSyncValue0, error) {
+	var body AgentTemplateSyncValue0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateSyncValue0 overwrites any union data inside the AgentTemplateSyncValue as the provided AgentTemplateSyncValue0
+func (t *AgentTemplateSyncValue) FromAgentTemplateSyncValue0(v AgentTemplateSyncValue0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateSyncValue0 performs a merge with any union data inside the AgentTemplateSyncValue, using the provided AgentTemplateSyncValue0
+func (t *AgentTemplateSyncValue) MergeAgentTemplateSyncValue0(v AgentTemplateSyncValue0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentTemplateSyncValue1 returns the union data inside the AgentTemplateSyncValue as a AgentTemplateSyncValue1
+func (t AgentTemplateSyncValue) AsAgentTemplateSyncValue1() (AgentTemplateSyncValue1, error) {
+	var body AgentTemplateSyncValue1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateSyncValue1 overwrites any union data inside the AgentTemplateSyncValue as the provided AgentTemplateSyncValue1
+func (t *AgentTemplateSyncValue) FromAgentTemplateSyncValue1(v AgentTemplateSyncValue1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateSyncValue1 performs a merge with any union data inside the AgentTemplateSyncValue, using the provided AgentTemplateSyncValue1
+func (t *AgentTemplateSyncValue) MergeAgentTemplateSyncValue1(v AgentTemplateSyncValue1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentTemplateSyncValue2 returns the union data inside the AgentTemplateSyncValue as a AgentTemplateSyncValue2
+func (t AgentTemplateSyncValue) AsAgentTemplateSyncValue2() (AgentTemplateSyncValue2, error) {
+	var body AgentTemplateSyncValue2
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateSyncValue2 overwrites any union data inside the AgentTemplateSyncValue as the provided AgentTemplateSyncValue2
+func (t *AgentTemplateSyncValue) FromAgentTemplateSyncValue2(v AgentTemplateSyncValue2) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateSyncValue2 performs a merge with any union data inside the AgentTemplateSyncValue, using the provided AgentTemplateSyncValue2
+func (t *AgentTemplateSyncValue) MergeAgentTemplateSyncValue2(v AgentTemplateSyncValue2) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentTemplateSyncValue3 returns the union data inside the AgentTemplateSyncValue as a AgentTemplateSyncValue3
+func (t AgentTemplateSyncValue) AsAgentTemplateSyncValue3() (AgentTemplateSyncValue3, error) {
+	var body AgentTemplateSyncValue3
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateSyncValue3 overwrites any union data inside the AgentTemplateSyncValue as the provided AgentTemplateSyncValue3
+func (t *AgentTemplateSyncValue) FromAgentTemplateSyncValue3(v AgentTemplateSyncValue3) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateSyncValue3 performs a merge with any union data inside the AgentTemplateSyncValue, using the provided AgentTemplateSyncValue3
+func (t *AgentTemplateSyncValue) MergeAgentTemplateSyncValue3(v AgentTemplateSyncValue3) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentTemplateSyncValue4 returns the union data inside the AgentTemplateSyncValue as a AgentTemplateSyncValue4
+func (t AgentTemplateSyncValue) AsAgentTemplateSyncValue4() (AgentTemplateSyncValue4, error) {
+	var body AgentTemplateSyncValue4
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateSyncValue4 overwrites any union data inside the AgentTemplateSyncValue as the provided AgentTemplateSyncValue4
+func (t *AgentTemplateSyncValue) FromAgentTemplateSyncValue4(v AgentTemplateSyncValue4) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateSyncValue4 performs a merge with any union data inside the AgentTemplateSyncValue, using the provided AgentTemplateSyncValue4
+func (t *AgentTemplateSyncValue) MergeAgentTemplateSyncValue4(v AgentTemplateSyncValue4) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AgentTemplateSyncValue) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AgentTemplateSyncValue) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsAutomationNotifyHumanSpec returns the union data inside the AutomationActionSpec as a AutomationNotifyHumanSpec
 func (t AutomationActionSpec) AsAutomationNotifyHumanSpec() (AutomationNotifyHumanSpec, error) {
 	var body AutomationNotifyHumanSpec
@@ -20200,158 +25909,6 @@ func (t AutomationActionSpec) MarshalJSON() ([]byte, error) {
 
 func (t *AutomationActionSpec) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsChatApprovalDecisionRequest0 returns the union data inside the ChatApprovalDecisionRequest as a ChatApprovalDecisionRequest0
-func (t ChatApprovalDecisionRequest) AsChatApprovalDecisionRequest0() (ChatApprovalDecisionRequest0, error) {
-	var body ChatApprovalDecisionRequest0
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromChatApprovalDecisionRequest0 overwrites any union data inside the ChatApprovalDecisionRequest as the provided ChatApprovalDecisionRequest0
-func (t *ChatApprovalDecisionRequest) FromChatApprovalDecisionRequest0(v ChatApprovalDecisionRequest0) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeChatApprovalDecisionRequest0 performs a merge with any union data inside the ChatApprovalDecisionRequest, using the provided ChatApprovalDecisionRequest0
-func (t *ChatApprovalDecisionRequest) MergeChatApprovalDecisionRequest0(v ChatApprovalDecisionRequest0) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsChatApprovalDecisionRequest1 returns the union data inside the ChatApprovalDecisionRequest as a ChatApprovalDecisionRequest1
-func (t ChatApprovalDecisionRequest) AsChatApprovalDecisionRequest1() (ChatApprovalDecisionRequest1, error) {
-	var body ChatApprovalDecisionRequest1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromChatApprovalDecisionRequest1 overwrites any union data inside the ChatApprovalDecisionRequest as the provided ChatApprovalDecisionRequest1
-func (t *ChatApprovalDecisionRequest) FromChatApprovalDecisionRequest1(v ChatApprovalDecisionRequest1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeChatApprovalDecisionRequest1 performs a merge with any union data inside the ChatApprovalDecisionRequest, using the provided ChatApprovalDecisionRequest1
-func (t *ChatApprovalDecisionRequest) MergeChatApprovalDecisionRequest1(v ChatApprovalDecisionRequest1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t ChatApprovalDecisionRequest) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	object := make(map[string]json.RawMessage)
-	if t.union != nil {
-		err = runtime.JSONUnmarshal(b, &object)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if t.Approved != nil {
-		object["approved"], err = runtime.JSONMarshal(t.Approved)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'approved': %w", err)
-		}
-	}
-
-	if t.Decision != nil {
-		object["decision"], err = runtime.JSONMarshal(t.Decision)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'decision': %w", err)
-		}
-	}
-
-	if t.Feedback != nil {
-		object["feedback"], err = runtime.JSONMarshal(t.Feedback)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'feedback': %w", err)
-		}
-	}
-
-	if t.Layer != nil {
-		object["layer"], err = runtime.JSONMarshal(t.Layer)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'layer': %w", err)
-		}
-	}
-
-	if t.Rule != nil {
-		object["rule"], err = runtime.JSONMarshal(t.Rule)
-		if err != nil {
-			return nil, fmt.Errorf("error marshaling 'rule': %w", err)
-		}
-	}
-	b, err = runtime.JSONMarshal(object)
-	return b, err
-}
-
-func (t *ChatApprovalDecisionRequest) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	if err != nil {
-		return err
-	}
-	object := make(map[string]json.RawMessage)
-	err = runtime.JSONUnmarshal(b, &object)
-	if err != nil {
-		return err
-	}
-
-	if raw, found := object["approved"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Approved)
-		if err != nil {
-			return fmt.Errorf("error reading 'approved': %w", err)
-		}
-	}
-
-	if raw, found := object["decision"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Decision)
-		if err != nil {
-			return fmt.Errorf("error reading 'decision': %w", err)
-		}
-	}
-
-	if raw, found := object["feedback"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Feedback)
-		if err != nil {
-			return fmt.Errorf("error reading 'feedback': %w", err)
-		}
-	}
-
-	if raw, found := object["layer"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Layer)
-		if err != nil {
-			return fmt.Errorf("error reading 'layer': %w", err)
-		}
-	}
-
-	if raw, found := object["rule"]; found {
-		err = runtime.JSONUnmarshal(raw, &t.Rule)
-		if err != nil {
-			return fmt.Errorf("error reading 'rule': %w", err)
-		}
-	}
-
 	return err
 }
 
@@ -20817,6 +26374,68 @@ func (t *RoleUpdateRequest_Atoms_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsAgentPrincipalCreateView returns the union data inside the CloneAgentPrincipal201JSONResponseBody as a AgentPrincipalCreateView
+func (t CloneAgentPrincipal201JSONResponseBody) AsAgentPrincipalCreateView() (AgentPrincipalCreateView, error) {
+	var body AgentPrincipalCreateView
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentPrincipalCreateView overwrites any union data inside the CloneAgentPrincipal201JSONResponseBody as the provided AgentPrincipalCreateView
+func (t *CloneAgentPrincipal201JSONResponseBody) FromAgentPrincipalCreateView(v AgentPrincipalCreateView) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentPrincipalCreateView performs a merge with any union data inside the CloneAgentPrincipal201JSONResponseBody, using the provided AgentPrincipalCreateView
+func (t *CloneAgentPrincipal201JSONResponseBody) MergeAgentPrincipalCreateView(v AgentPrincipalCreateView) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentTemplateView returns the union data inside the CloneAgentPrincipal201JSONResponseBody as a AgentTemplateView
+func (t CloneAgentPrincipal201JSONResponseBody) AsAgentTemplateView() (AgentTemplateView, error) {
+	var body AgentTemplateView
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentTemplateView overwrites any union data inside the CloneAgentPrincipal201JSONResponseBody as the provided AgentTemplateView
+func (t *CloneAgentPrincipal201JSONResponseBody) FromAgentTemplateView(v AgentTemplateView) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAgentTemplateView performs a merge with any union data inside the CloneAgentPrincipal201JSONResponseBody, using the provided AgentTemplateView
+func (t *CloneAgentPrincipal201JSONResponseBody) MergeAgentTemplateView(v AgentTemplateView) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t CloneAgentPrincipal201JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *CloneAgentPrincipal201JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsContextFingerprintView returns the union data inside the GetChatRunContextFingerprint200JSONResponseBody as a ContextFingerprintView
 func (t GetChatRunContextFingerprint200JSONResponseBody) AsContextFingerprintView() (ContextFingerprintView, error) {
 	var body ContextFingerprintView
@@ -21065,6 +26684,68 @@ func (t *GetConfig200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsScratchpadNotebookRead returns the union data inside the ReadScratchpadNotebookRange200JSONResponseBody as a ScratchpadNotebookRead
+func (t ReadScratchpadNotebookRange200JSONResponseBody) AsScratchpadNotebookRead() (ScratchpadNotebookRead, error) {
+	var body ScratchpadNotebookRead
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromScratchpadNotebookRead overwrites any union data inside the ReadScratchpadNotebookRange200JSONResponseBody as the provided ScratchpadNotebookRead
+func (t *ReadScratchpadNotebookRange200JSONResponseBody) FromScratchpadNotebookRead(v ScratchpadNotebookRead) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeScratchpadNotebookRead performs a merge with any union data inside the ReadScratchpadNotebookRange200JSONResponseBody, using the provided ScratchpadNotebookRead
+func (t *ReadScratchpadNotebookRange200JSONResponseBody) MergeScratchpadNotebookRead(v ScratchpadNotebookRead) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsScratchpadNotebookDisclosureView returns the union data inside the ReadScratchpadNotebookRange200JSONResponseBody as a ScratchpadNotebookDisclosureView
+func (t ReadScratchpadNotebookRange200JSONResponseBody) AsScratchpadNotebookDisclosureView() (ScratchpadNotebookDisclosureView, error) {
+	var body ScratchpadNotebookDisclosureView
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromScratchpadNotebookDisclosureView overwrites any union data inside the ReadScratchpadNotebookRange200JSONResponseBody as the provided ScratchpadNotebookDisclosureView
+func (t *ReadScratchpadNotebookRange200JSONResponseBody) FromScratchpadNotebookDisclosureView(v ScratchpadNotebookDisclosureView) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeScratchpadNotebookDisclosureView performs a merge with any union data inside the ReadScratchpadNotebookRange200JSONResponseBody, using the provided ScratchpadNotebookDisclosureView
+func (t *ReadScratchpadNotebookRange200JSONResponseBody) MergeScratchpadNotebookDisclosureView(v ScratchpadNotebookDisclosureView) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t ReadScratchpadNotebookRange200JSONResponseBody) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *ReadScratchpadNotebookRange200JSONResponseBody) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsListMessages200JSONResponseBody0 returns the union data inside the ListMessages200JSONResponseBody as a ListMessages200JSONResponseBody0
 func (t ListMessages200JSONResponseBody) AsListMessages200JSONResponseBody0() (ListMessages200JSONResponseBody0, error) {
 	var body ListMessages200JSONResponseBody0
@@ -21127,22 +26808,22 @@ func (t *ListMessages200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsRemoteMcpServerEntry returns the union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties as a RemoteMcpServerEntry
-func (t GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) AsRemoteMcpServerEntry() (RemoteMcpServerEntry, error) {
-	var body RemoteMcpServerEntry
+// AsGetWorkspaceConfig200JSONResponseBody0 returns the union data inside the GetWorkspaceConfig200JSONResponseBody as a GetWorkspaceConfig200JSONResponseBody0
+func (t GetWorkspaceConfig200JSONResponseBody) AsGetWorkspaceConfig200JSONResponseBody0() (GetWorkspaceConfig200JSONResponseBody0, error) {
+	var body GetWorkspaceConfig200JSONResponseBody0
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromRemoteMcpServerEntry overwrites any union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties as the provided RemoteMcpServerEntry
-func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) FromRemoteMcpServerEntry(v RemoteMcpServerEntry) error {
+// FromGetWorkspaceConfig200JSONResponseBody0 overwrites any union data inside the GetWorkspaceConfig200JSONResponseBody as the provided GetWorkspaceConfig200JSONResponseBody0
+func (t *GetWorkspaceConfig200JSONResponseBody) FromGetWorkspaceConfig200JSONResponseBody0(v GetWorkspaceConfig200JSONResponseBody0) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeRemoteMcpServerEntry performs a merge with any union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties, using the provided RemoteMcpServerEntry
-func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) MergeRemoteMcpServerEntry(v RemoteMcpServerEntry) error {
+// MergeGetWorkspaceConfig200JSONResponseBody0 performs a merge with any union data inside the GetWorkspaceConfig200JSONResponseBody, using the provided GetWorkspaceConfig200JSONResponseBody0
+func (t *GetWorkspaceConfig200JSONResponseBody) MergeGetWorkspaceConfig200JSONResponseBody0(v GetWorkspaceConfig200JSONResponseBody0) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -21153,22 +26834,22 @@ func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) MergeR
 	return err
 }
 
-// AsGetMcpConfig200JSONResponseBodyMcpServers1 returns the union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties as a GetMcpConfig200JSONResponseBodyMcpServers1
-func (t GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) AsGetMcpConfig200JSONResponseBodyMcpServers1() (GetMcpConfig200JSONResponseBodyMcpServers1, error) {
-	var body GetMcpConfig200JSONResponseBodyMcpServers1
+// AsGetConfigWithMeta returns the union data inside the GetWorkspaceConfig200JSONResponseBody as a GetConfigWithMeta
+func (t GetWorkspaceConfig200JSONResponseBody) AsGetConfigWithMeta() (GetConfigWithMeta, error) {
+	var body GetConfigWithMeta
 	err := runtime.JSONUnmarshal(t.union, &body)
 	return body, err
 }
 
-// FromGetMcpConfig200JSONResponseBodyMcpServers1 overwrites any union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties as the provided GetMcpConfig200JSONResponseBodyMcpServers1
-func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) FromGetMcpConfig200JSONResponseBodyMcpServers1(v GetMcpConfig200JSONResponseBodyMcpServers1) error {
+// FromGetConfigWithMeta overwrites any union data inside the GetWorkspaceConfig200JSONResponseBody as the provided GetConfigWithMeta
+func (t *GetWorkspaceConfig200JSONResponseBody) FromGetConfigWithMeta(v GetConfigWithMeta) error {
 	b, err := runtime.JSONMarshal(v)
 	t.union = b
 	return err
 }
 
-// MergeGetMcpConfig200JSONResponseBodyMcpServers1 performs a merge with any union data inside the GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties, using the provided GetMcpConfig200JSONResponseBodyMcpServers1
-func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) MergeGetMcpConfig200JSONResponseBodyMcpServers1(v GetMcpConfig200JSONResponseBodyMcpServers1) error {
+// MergeGetConfigWithMeta performs a merge with any union data inside the GetWorkspaceConfig200JSONResponseBody, using the provided GetConfigWithMeta
+func (t *GetWorkspaceConfig200JSONResponseBody) MergeGetConfigWithMeta(v GetConfigWithMeta) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
@@ -21179,74 +26860,12 @@ func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) MergeG
 	return err
 }
 
-func (t GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) MarshalJSON() ([]byte, error) {
+func (t GetWorkspaceConfig200JSONResponseBody) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *GetMcpConfig200JSONResponseBody_McpServers_AdditionalProperties) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsRemoteMcpServerEntry returns the union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties as a RemoteMcpServerEntry
-func (t PutMcpConfigJSONBody_McpServers_AdditionalProperties) AsRemoteMcpServerEntry() (RemoteMcpServerEntry, error) {
-	var body RemoteMcpServerEntry
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromRemoteMcpServerEntry overwrites any union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties as the provided RemoteMcpServerEntry
-func (t *PutMcpConfigJSONBody_McpServers_AdditionalProperties) FromRemoteMcpServerEntry(v RemoteMcpServerEntry) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergeRemoteMcpServerEntry performs a merge with any union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties, using the provided RemoteMcpServerEntry
-func (t *PutMcpConfigJSONBody_McpServers_AdditionalProperties) MergeRemoteMcpServerEntry(v RemoteMcpServerEntry) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsPutMcpConfigJSONBodyMcpServers1 returns the union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties as a PutMcpConfigJSONBodyMcpServers1
-func (t PutMcpConfigJSONBody_McpServers_AdditionalProperties) AsPutMcpConfigJSONBodyMcpServers1() (PutMcpConfigJSONBodyMcpServers1, error) {
-	var body PutMcpConfigJSONBodyMcpServers1
-	err := runtime.JSONUnmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPutMcpConfigJSONBodyMcpServers1 overwrites any union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties as the provided PutMcpConfigJSONBodyMcpServers1
-func (t *PutMcpConfigJSONBody_McpServers_AdditionalProperties) FromPutMcpConfigJSONBodyMcpServers1(v PutMcpConfigJSONBodyMcpServers1) error {
-	b, err := runtime.JSONMarshal(v)
-	t.union = b
-	return err
-}
-
-// MergePutMcpConfigJSONBodyMcpServers1 performs a merge with any union data inside the PutMcpConfigJSONBody_McpServers_AdditionalProperties, using the provided PutMcpConfigJSONBodyMcpServers1
-func (t *PutMcpConfigJSONBody_McpServers_AdditionalProperties) MergePutMcpConfigJSONBodyMcpServers1(v PutMcpConfigJSONBodyMcpServers1) error {
-	b, err := runtime.JSONMarshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t PutMcpConfigJSONBody_McpServers_AdditionalProperties) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *PutMcpConfigJSONBody_McpServers_AdditionalProperties) UnmarshalJSON(b []byte) error {
+func (t *GetWorkspaceConfig200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -21327,51 +26946,111 @@ type ServerInterface interface {
 	// UpdateAgentPrincipalDocuments Replace an Agent principal's hook subscriptions and/or memory policy
 	// (PATCH /api/v1/agent-principals/{principalId})
 	UpdateAgentPrincipalDocuments(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// CloneAgentPrincipal Clone an Agent principal or derive a template from it
+	// (POST /api/v1/agent-principals/{principalId}/clone)
+	CloneAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
 	// DisableAgentPrincipal Disable an Agent principal (bodies are never hard-deleted)
 	// (POST /api/v1/agent-principals/{principalId}/disable)
 	DisableAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// EnableAgentPrincipal Re-enable a disabled Agent principal
+	// (POST /api/v1/agent-principals/{principalId}/enable)
+	EnableAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// GetAgentPrincipalGovernance Read Agent governance and privacy-safe participation summaries
+	// (GET /api/v1/agent-principals/{principalId}/governance)
+	GetAgentPrincipalGovernance(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params GetAgentPrincipalGovernanceParams)
 	// ListAgentMemories List one agent's memory (subject-level, V107)
 	// (GET /api/v1/agent-principals/{principalId}/memories)
 	ListAgentMemories(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentMemoriesParams)
 	// CreateAgentMemory Write one agent memory assertion (subject-level, V107)
 	// (POST /api/v1/agent-principals/{principalId}/memories)
 	CreateAgentMemory(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params CreateAgentMemoryParams)
+	// ExportAgentMemoriesOwn Export every live memory the authenticated subject owns
+	// (GET /api/v1/agent-principals/{principalId}/memories/export)
+	ExportAgentMemoriesOwn(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// DeleteAgentMemoryOwn Soft-delete one memory owned by the authenticated subject
+	// (DELETE /api/v1/agent-principals/{principalId}/memories/own/{memoryId})
+	DeleteAgentMemoryOwn(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID)
 	// DeleteAgentMemory Archive (soft-delete) one agent memory assertion (subject-level, V107)
 	// (DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId})
 	DeleteAgentMemory(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params DeleteAgentMemoryParams)
+	// ReadAgentMemoryOwner Read one agent memory assertion under the owner-disclosure gate
+	// (GET /api/v1/agent-principals/{principalId}/memories/{memoryId})
+	ReadAgentMemoryOwner(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params ReadAgentMemoryOwnerParams)
 	// UpdateAgentMemory Edit one agent memory assertion (subject-level, V107)
 	// (PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId})
 	UpdateAgentMemory(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params UpdateAgentMemoryParams)
+	// TransferAgentPrincipalOwner Transfer the Agent Owner of one principal
+	// (POST /api/v1/agent-principals/{principalId}/owner)
+	TransferAgentPrincipalOwner(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
 	// ListAgentPrincipalPersonaRevisions List readable persona revisions (newest first)
 	// (GET /api/v1/agent-principals/{principalId}/persona/revisions)
 	ListAgentPrincipalPersonaRevisions(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
 	// RestoreAgentPrincipalPersonaRevision Restore a persona revision as current
 	// (POST /api/v1/agent-principals/{principalId}/persona/revisions/{revision}/restore)
 	RestoreAgentPrincipalPersonaRevision(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, revision int)
-	// ListAgentPrincipalRoles List one agent principal's role bindings (PLAN-0667)
+	// ListAgentPrincipalRoles List one agent principal's role bindings
 	// (GET /api/v1/agent-principals/{principalId}/presets)
 	ListAgentPrincipalRoles(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentPrincipalRolesParams)
-	// BindAgentPrincipalRole Bind one role to an agent principal (PLAN-0667)
+	// BindAgentPrincipalRole Bind one role to an agent principal
 	// (POST /api/v1/agent-principals/{principalId}/presets)
 	BindAgentPrincipalRole(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params BindAgentPrincipalRoleParams)
-	// UnbindAgentPrincipalRole Remove one role binding from an agent principal (PLAN-0667)
+	// UnbindAgentPrincipalRole Remove one role binding from an agent principal
 	// (DELETE /api/v1/agent-principals/{principalId}/presets/{bindingId})
 	UnbindAgentPrincipalRole(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, bindingId openapi_types.UUID, params UnbindAgentPrincipalRoleParams)
+	// SaveAgentPrincipalAsTemplate Save an Agent principal as a template (configuration only)
+	// (POST /api/v1/agent-principals/{principalId}/save-as-template)
+	SaveAgentPrincipalAsTemplate(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
 	// ListAgentPrincipalSessions List every Session this Agent principal participates in (any participant role, honest counts)
 	// (GET /api/v1/agent-principals/{principalId}/sessions)
 	ListAgentPrincipalSessions(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentPrincipalSessionsParams)
-	// ListAgentPrincipalSkills List one agent principal's skill bindings (PLAN-0667)
+	// ListAgentPrincipalSkills List one agent principal's skill bindings
 	// (GET /api/v1/agent-principals/{principalId}/skills)
 	ListAgentPrincipalSkills(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentPrincipalSkillsParams)
-	// BindAgentPrincipalSkill Bind one skill to an agent principal (PLAN-0667)
+	// BindAgentPrincipalSkill Bind one skill to an agent principal
 	// (POST /api/v1/agent-principals/{principalId}/skills)
 	BindAgentPrincipalSkill(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params BindAgentPrincipalSkillParams)
-	// UnbindAgentPrincipalSkill Remove one skill binding from an agent principal (PLAN-0667)
+	// UnbindAgentPrincipalSkill Remove one skill binding from an agent principal
 	// (DELETE /api/v1/agent-principals/{principalId}/skills/{bindingId})
 	UnbindAgentPrincipalSkill(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, bindingId openapi_types.UUID, params UnbindAgentPrincipalSkillParams)
+	// ListAgentUserDataConsents List the caller's own per-resource data consents for one Agent
+	// (GET /api/v1/agent-principals/{principalId}/user-data-consents)
+	ListAgentUserDataConsents(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// GrantAgentUserDataConsent Grant or renew one per-resource consent
+	// (PUT /api/v1/agent-principals/{principalId}/user-data-consents)
+	GrantAgentUserDataConsent(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID)
+	// RevokeAgentUserDataConsent Revoke one of the caller's own per-resource consents
+	// (DELETE /api/v1/agent-principals/{principalId}/user-data-consents/{consentId})
+	RevokeAgentUserDataConsent(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, consentId openapi_types.UUID)
 	// ListAgentTemplates Read one caller-readable Agent template config layer
 	// (GET /api/v1/agent-templates)
 	ListAgentTemplates(w http.ResponseWriter, r *http.Request, params ListAgentTemplatesParams)
+	// CreateAgentTemplate Create one Agent template row
+	// (POST /api/v1/agent-templates)
+	CreateAgentTemplate(w http.ResponseWriter, r *http.Request)
+	// GetAgentTemplate Read one Agent template row
+	// (GET /api/v1/agent-templates/{templateId})
+	GetAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// UpdateAgentTemplate Publish one new Agent template version from field-wise changes
+	// (PATCH /api/v1/agent-templates/{templateId})
+	UpdateAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// ArchiveAgentTemplate Archive one Agent template
+	// (POST /api/v1/agent-templates/{templateId}/archive)
+	ArchiveAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// BumpAgentTemplateVersion Create the next registered version of one Agent template
+	// (POST /api/v1/agent-templates/{templateId}/bump-version)
+	BumpAgentTemplateVersion(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// ListAgentTemplateReferences List principals whose template_id names one Agent template
+	// (GET /api/v1/agent-templates/{templateId}/references)
+	ListAgentTemplateReferences(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// ApplyAgentTemplateSync Confirm and apply a previewed Agent template sync
+	// (POST /api/v1/agent-templates/{templateId}/sync)
+	ApplyAgentTemplateSync(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
+	// PreviewAgentTemplateSync Preview the field-level diff before syncing one template to an Agent
+	// (GET /api/v1/agent-templates/{templateId}/sync-diff)
+	PreviewAgentTemplateSync(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID, params PreviewAgentTemplateSyncParams)
+	// ListAgentTemplateVersions List every registered version of one Agent template
+	// (GET /api/v1/agent-templates/{templateId}/versions)
+	ListAgentTemplateVersions(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID)
 	// ListAnnouncements List the visible announcement feed
 	// (GET /api/v1/announcements)
 	ListAnnouncements(w http.ResponseWriter, r *http.Request, params ListAnnouncementsParams)
@@ -21396,6 +27075,15 @@ type ServerInterface interface {
 	// ValidateApiRequestTemplate Validate an API request template
 	// (POST /api/v1/api-input-types/{apiTypeId}/versions/{version}/validate)
 	ValidateApiRequestTemplate(w http.ResponseWriter, r *http.Request, apiTypeId string, version int)
+	// CreateApiRequestTemplate Create one custom API request-template family at revision 1
+	// (POST /api/v1/api-request-templates/{layer})
+	CreateApiRequestTemplate(w http.ResponseWriter, r *http.Request, layer CreateApiRequestTemplateParamsLayer, params CreateApiRequestTemplateParams)
+	// SetApiRequestTemplateBinding Set or clear one connection default or one per-model request-template binding
+	// (PUT /api/v1/api-request-templates/{layer}/connections/{connectionId}/binding)
+	SetApiRequestTemplateBinding(w http.ResponseWriter, r *http.Request, layer SetApiRequestTemplateBindingParamsLayer, connectionId openapi_types.UUID, params SetApiRequestTemplateBindingParams)
+	// AppendApiRequestTemplateRevision Append the next immutable revision of one API request-template family
+	// (POST /api/v1/api-request-templates/{layer}/{templateId}/revisions)
+	AppendApiRequestTemplateRevision(w http.ResponseWriter, r *http.Request, layer AppendApiRequestTemplateRevisionParamsLayer, templateId openapi_types.UUID, params AppendApiRequestTemplateRevisionParams)
 	// ListPendingApprovals Cross-session live actionable approval/retry indicator (counts only)
 	// (GET /api/v1/approvals/pending)
 	ListPendingApprovals(w http.ResponseWriter, r *http.Request)
@@ -21411,6 +27099,9 @@ type ServerInterface interface {
 	// GetAuditEntryDetail Get one audit entry by type and id
 	// (GET /api/v1/audit/entries/{type}/{id})
 	GetAuditEntryDetail(w http.ResponseWriter, r *http.Request, pType GetAuditEntryDetailParamsType, id openapi_types.UUID)
+	// ListAuditInstance List instance-level audit records
+	// (GET /api/v1/audit/instance)
+	ListAuditInstance(w http.ResponseWriter, r *http.Request, params ListAuditInstanceParams)
 	// AuthBootstrapStatus Check whether the instance still needs bootstrap
 	// (GET /api/v1/auth/bootstrap-status)
 	AuthBootstrapStatus(w http.ResponseWriter, r *http.Request)
@@ -21432,10 +27123,10 @@ type ServerInterface interface {
 	// ExplainAuthorization Explain a would-be authorization decision
 	// (POST /api/v1/authorization/explain)
 	ExplainAuthorization(w http.ResponseWriter, r *http.Request)
-	// ListRoleBindings Read the binding set of one scope (PLAN-0610 W3-2a)
+	// ListRoleBindings Read the binding set of one scope
 	// (GET /api/v1/bindings)
 	ListRoleBindings(w http.ResponseWriter, r *http.Request, params ListRoleBindingsParams)
-	// ReplaceRoleBindings Replace the binding set of one scope (PLAN-0610 W3-2a)
+	// ReplaceRoleBindings Replace the binding set of one scope
 	// (PUT /api/v1/bindings)
 	ReplaceRoleBindings(w http.ResponseWriter, r *http.Request, params ReplaceRoleBindingsParams)
 	// DiscloseFirstRunAccount Disclose the first-run administrator credential exactly once
@@ -21459,12 +27150,30 @@ type ServerInterface interface {
 	// PutBrowserToolsAllowlist Replace the browser origin allowlist
 	// (PUT /api/v1/browser-tools/allowlist)
 	PutBrowserToolsAllowlist(w http.ResponseWriter, r *http.Request)
+	// ListCalendars List the calendars the caller may read
+	// (GET /api/v1/calendar/calendars)
+	ListCalendars(w http.ResponseWriter, r *http.Request, params ListCalendarsParams)
+	// CreateCalendar Create a human or Agent calendar
+	// (POST /api/v1/calendar/calendars)
+	CreateCalendar(w http.ResponseWriter, r *http.Request)
+	// UpdateCalendar Update a calendar's name, timezone or default visibility
+	// (PATCH /api/v1/calendar/calendars/{calendarId})
+	UpdateCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID)
+	// BreakGlassCalendar Read one calendar under an explicit break-glass reason
+	// (GET /api/v1/calendar/calendars/{calendarId}/break-glass)
+	BreakGlassCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params BreakGlassCalendarParams)
+	// ListCalendarEvents List occurrences visible in one calendar
+	// (GET /api/v1/calendar/calendars/{calendarId}/events)
+	ListCalendarEvents(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params ListCalendarEventsParams)
 	// GetApiV1CalendarEvents List the caller's schedule or actual calendar occurrences
 	// (GET /api/v1/calendar/events)
 	GetApiV1CalendarEvents(w http.ResponseWriter, r *http.Request, params GetApiV1CalendarEventsParams)
-	// PostApiV1CalendarEvents Create a human schedule occurrence or confirm a human actual
+	// PostApiV1CalendarEvents Create a human schedule occurrence or record an actual occurrence
 	// (POST /api/v1/calendar/events)
 	PostApiV1CalendarEvents(w http.ResponseWriter, r *http.Request)
+	// ReadCalendarEvent Read one occurrence under the subject-disclosure gate
+	// (GET /api/v1/calendar/events/{eventId})
+	ReadCalendarEvent(w http.ResponseWriter, r *http.Request, eventId openapi_types.UUID, params ReadCalendarEventParams)
 	// PatchApiV1CalendarEventsEventId Accept, decline, reschedule, or cancel an owned schedule occurrence
 	// (PATCH /api/v1/calendar/events/{eventId})
 	PatchApiV1CalendarEventsEventId(w http.ResponseWriter, r *http.Request, eventId openapi_types.UUID)
@@ -21480,7 +27189,7 @@ type ServerInterface interface {
 	// GetChatRunAttempts List a ChatRun's durable provider HTTP transport attempts
 	// (GET /api/v1/chat/runs/{runId}/attempts)
 	GetChatRunAttempts(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
-	// CancelChatRun Cancel a ChatRun (PLAN-275 M1 T1.3)
+	// CancelChatRun Cancel a ChatRun
 	// (POST /api/v1/chat/runs/{runId}/cancel)
 	CancelChatRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// GetChatRunContextFingerprint Read a run's context fingerprint, optionally diffed against another run
@@ -21510,13 +27219,13 @@ type ServerInterface interface {
 	// ListSessionChatRuns List a Session's ChatRuns with status and spawn waiting link
 	// (GET /api/v1/chat/sessions/{sessionId}/runs)
 	ListSessionChatRuns(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListSessionChatRunsParams)
-	// ListConfigLocks Read the admin config-lock catalog (PLAN-0556)
+	// ListConfigLocks Read the admin config-lock catalog
 	// (GET /api/v1/config-locks)
 	ListConfigLocks(w http.ResponseWriter, r *http.Request, params ListConfigLocksParams)
-	// UnlockConfigKey Unlock one config key (PLAN-0556)
+	// UnlockConfigKey Unlock one config key
 	// (DELETE /api/v1/config-locks/{domain}/{key})
 	UnlockConfigKey(w http.ResponseWriter, r *http.Request, domain string, key string, params UnlockConfigKeyParams)
-	// LockConfigKey Lock one config key and pin its instance value (PLAN-0556)
+	// LockConfigKey Lock one config key and pin its instance value
 	// (PUT /api/v1/config-locks/{domain}/{key})
 	LockConfigKey(w http.ResponseWriter, r *http.Request, domain string, key string)
 	// ExportConfigBundle Export the instance config as a zip bundle
@@ -21540,7 +27249,7 @@ type ServerInterface interface {
 	// PutInstanceConfig Write instance-layer config of one domain
 	// (PUT /api/v1/config/instance/{domain})
 	PutInstanceConfig(w http.ResponseWriter, r *http.Request, domain string)
-	// DeleteInstanceConfig Clear one instance-layer default (PLAN-0554)
+	// DeleteInstanceConfig Clear one instance-layer default
 	// (DELETE /api/v1/config/instance/{domain}/{key})
 	DeleteInstanceConfig(w http.ResponseWriter, r *http.Request, domain string, key string)
 	// ListApiRequestTemplates List API request templates of the caller's scope
@@ -21555,15 +27264,10 @@ type ServerInterface interface {
 	// DeleteWorkspaceDefaultConfig Clear one workspace-default-layer row so the chain inherits again
 	// (DELETE /api/v1/config/workspace-default/{domain}/{key})
 	DeleteWorkspaceDefaultConfig(w http.ResponseWriter, r *http.Request, domain string, key string)
-	// PutWorkspaceConfig (deprecated) Write one workspace-layer config domain
-	// (PUT /api/v1/config/workspace/{domain})
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	PutWorkspaceConfig(w http.ResponseWriter, r *http.Request, domain string, params PutWorkspaceConfigParams)
 	// GetConfig Get config of one domain (merged effective, or one explicit layer)
 	// (GET /api/v1/config/{domain})
 	GetConfig(w http.ResponseWriter, r *http.Request, domain string, params GetConfigParams)
-	// GetConfigMeta Read per-key config provenance for one layer (PLAN-0554)
+	// GetConfigMeta Read per-key config provenance for one layer
 	// (GET /api/v1/config/{domain}/meta)
 	GetConfigMeta(w http.ResponseWriter, r *http.Request, domain string, params GetConfigMetaParams)
 	// SaveApiRequestTemplates Save API request templates for one layer
@@ -21614,12 +27318,27 @@ type ServerInterface interface {
 	// ChatEvents Subscribe to session-scoped persistent SSE
 	// (GET /api/v1/events)
 	ChatEvents(w http.ResponseWriter, r *http.Request, params ChatEventsParams)
-	// UploadFile Upload a workspace file
-	// (POST /api/v1/files/upload)
-	UploadFile(w http.ResponseWriter, r *http.Request)
-	// GetFile Get one workspace file
+	// GetFile Get one CP-hosted file
 	// (GET /api/v1/files/{fileId})
-	GetFile(w http.ResponseWriter, r *http.Request, fileId string, params GetFileParams)
+	GetFile(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID, params GetFileParams)
+	// BrowseHarnessHistory Browse imported harness sources, sessions and detections
+	// (GET /api/v1/harness/history)
+	BrowseHarnessHistory(w http.ResponseWriter, r *http.Request, params BrowseHarnessHistoryParams)
+	// ListHarnessHistoryDetections List recent harness format detections
+	// (GET /api/v1/harness/history/detections)
+	ListHarnessHistoryDetections(w http.ResponseWriter, r *http.Request, params ListHarnessHistoryDetectionsParams)
+	// SearchHarnessHistory Search imported harness history without returning event bodies
+	// (GET /api/v1/harness/history/search)
+	SearchHarnessHistory(w http.ResponseWriter, r *http.Request, params SearchHarnessHistoryParams)
+	// ReadHarnessHistorySession Read one imported session, its events and optional DSH projection
+	// (GET /api/v1/harness/history/sessions/{sessionId})
+	ReadHarnessHistorySession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ReadHarnessHistorySessionParams)
+	// RunHarnessImport Import configured harness history into the current workspace
+	// (POST /api/v1/harness/imports)
+	RunHarnessImport(w http.ResponseWriter, r *http.Request, params RunHarnessImportParams)
+	// ReplayHarnessSession Replay one imported harness session from its CP raw snapshot
+	// (POST /api/v1/harness/sessions/{sourceSessionId}/replay)
+	ReplayHarnessSession(w http.ResponseWriter, r *http.Request, sourceSessionId string)
 	// Health Liveness probe
 	// (GET /api/v1/health)
 	Health(w http.ResponseWriter, r *http.Request)
@@ -21638,9 +27357,15 @@ type ServerInterface interface {
 	// RevealInstanceCredential 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_reveal + step-up)'
 	// (POST /api/v1/instance/credentials/{id}/reveal)
 	RevealInstanceCredential(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// GetInstanceIdentity Read the deployment instance identity (PLAN-0767 M1)
+	// GetInstanceIdentity Read the deployment instance identity
 	// (GET /api/v1/instance/identity)
 	GetInstanceIdentity(w http.ResponseWriter, r *http.Request)
+	// ReadInstanceManifest Read the launcher-owned instance manifest
+	// (GET /api/v1/instance/manifest)
+	ReadInstanceManifest(w http.ResponseWriter, r *http.Request)
+	// PatchInstanceManifest Apply one typed, audited instance-manifest patch
+	// (PATCH /api/v1/instance/manifest)
+	PatchInstanceManifest(w http.ResponseWriter, r *http.Request, params PatchInstanceManifestParams)
 	// ListInstanceMcpServers Read the instance MCP registry
 	// (GET /api/v1/instance/mcp)
 	ListInstanceMcpServers(w http.ResponseWriter, r *http.Request)
@@ -21653,6 +27378,9 @@ type ServerInterface interface {
 	// PutMcpBudgetCap Set an MCP budget cap for a scope
 	// (PUT /api/v1/instance/mcp/budget-caps)
 	PutMcpBudgetCap(w http.ResponseWriter, r *http.Request)
+	// GetMcpBudgetSnapshot Read configured, effective, used and remaining MCP budget values
+	// (GET /api/v1/instance/mcp/budget-caps/snapshot)
+	GetMcpBudgetSnapshot(w http.ResponseWriter, r *http.Request, params GetMcpBudgetSnapshotParams)
 	// ListInstanceMcpCatalog Read the curated MCP catalog (instance admin only)
 	// (GET /api/v1/instance/mcp/catalog)
 	ListInstanceMcpCatalog(w http.ResponseWriter, r *http.Request)
@@ -21686,6 +27414,18 @@ type ServerInterface interface {
 	// InstallInstanceMcpNodeRuntime Install the pinned Node runtime after explicit confirmation (instance admin only)
 	// (POST /api/v1/instance/mcp/runtimes/node/install)
 	InstallInstanceMcpNodeRuntime(w http.ResponseWriter, r *http.Request)
+	// GetNodeDownloadProxy Read the effective managed-Node download proxy
+	// (GET /api/v1/instance/mcp/runtimes/node/proxy)
+	GetNodeDownloadProxy(w http.ResponseWriter, r *http.Request)
+	// PutNodeDownloadProxy Replace the instance Node download default and boundary
+	// (PUT /api/v1/instance/mcp/runtimes/node/proxy)
+	PutNodeDownloadProxy(w http.ResponseWriter, r *http.Request)
+	// PutNodeDownloadProxyEntry Upsert one Node download proxy entry and select it
+	// (PUT /api/v1/instance/mcp/runtimes/node/proxy/entry)
+	PutNodeDownloadProxyEntry(w http.ResponseWriter, r *http.Request)
+	// TestNodeDownloadProxy Test the saved or candidate Node download proxy
+	// (POST /api/v1/instance/mcp/runtimes/node/proxy/test)
+	TestNodeDownloadProxy(w http.ResponseWriter, r *http.Request)
 	// DeleteInstanceMcpServer Remove one instance MCP server from the registry (instance admin only)
 	// (DELETE /api/v1/instance/mcp/{name})
 	DeleteInstanceMcpServer(w http.ResponseWriter, r *http.Request, name string)
@@ -21695,27 +27435,42 @@ type ServerInterface interface {
 	// ProbeInstanceMcpServer Probe one instance MCP server's connectivity (instance admin only)
 	// (POST /api/v1/instance/mcp/{name}/probe)
 	ProbeInstanceMcpServer(w http.ResponseWriter, r *http.Request, name string)
-	// GetInstanceOwner Read the instance owner pointer (PLAN-0580)
+	// GetInstanceOwner Read the instance owner pointer
 	// (GET /api/v1/instance/owner)
 	GetInstanceOwner(w http.ResponseWriter, r *http.Request)
-	// TransferInstanceOwner Transfer instance ownership (PLAN-0580)
+	// TransferInstanceOwner Transfer instance ownership
 	// (PUT /api/v1/instance/owner)
 	TransferInstanceOwner(w http.ResponseWriter, r *http.Request)
+	// ListInstanceTools List tool descriptors with instance defaults and hard bounds
+	// (GET /api/v1/instance/tools)
+	ListInstanceTools(w http.ResponseWriter, r *http.Request, params ListInstanceToolsParams)
+	// PutInstanceTool Write instance defaults and hard bounds for one tool
+	// (PUT /api/v1/instance/tools/{toolId})
+	PutInstanceTool(w http.ResponseWriter, r *http.Request, toolId string)
+	// GetInstanceUserUsage Read the instance multiuser usage overview (MULTIUSER-001)
+	// (GET /api/v1/instance/user-usage)
+	GetInstanceUserUsage(w http.ResponseWriter, r *http.Request)
 	// IngestLogs Ingest a client-side log bundle
 	// (POST /api/v1/logs)
 	IngestLogs(w http.ResponseWriter, r *http.Request)
-	// McpDisconnect Disconnect the MCP stream
+	// McpDisconnect Stateless MCP endpoint rejects disconnect requests
 	// (DELETE /api/v1/mcp)
 	McpDisconnect(w http.ResponseWriter, r *http.Request)
-	// McpStream Open the MCP event stream
+	// McpStream Stateless MCP endpoint rejects stream requests
 	// (GET /api/v1/mcp)
 	McpStream(w http.ResponseWriter, r *http.Request)
 	// McpPost MCP JSON-RPC endpoint (tools/list, tools/call, discovery)
 	// (POST /api/v1/mcp)
 	McpPost(w http.ResponseWriter, r *http.Request)
-	// MyPermissions Effective capabilities of the caller (PLAN-0610 W3-2b)
+	// MyPermissions Effective capabilities of the caller
 	// (GET /api/v1/me/permissions)
 	MyPermissions(w http.ResponseWriter, r *http.Request)
+	// GetMyUsage Read the caller's authoritative multiuser usage (MULTIUSER-001)
+	// (GET /api/v1/me/usage)
+	GetMyUsage(w http.ResponseWriter, r *http.Request)
+	// ReadMemberSubjectSummary Read one human member's workspace-scoped subject summary
+	// (GET /api/v1/members/{userId}/subject-summary)
+	ReadMemberSubjectSummary(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, params ReadMemberSubjectSummaryParams)
 	// ListModels List verified provider models for Chat
 	// (GET /api/v1/models)
 	ListModels(w http.ResponseWriter, r *http.Request)
@@ -21758,43 +27513,43 @@ type ServerInterface interface {
 	// ReplaceOrgUnitRoleBindings Replace an org unit's role bindings as one set
 	// (PUT /api/v1/org-units/{unitId}/preset-bindings)
 	ReplaceOrgUnitRoleBindings(w http.ResponseWriter, r *http.Request, unitId openapi_types.UUID)
-	// ListPluginBindings List the plugin bindings of the current workspace (PLAN-0691 T1.2)
+	// ListPluginBindings List the plugin bindings of the current workspace
 	// (GET /api/v1/plugin-bindings)
 	ListPluginBindings(w http.ResponseWriter, r *http.Request, params ListPluginBindingsParams)
-	// CreatePluginBinding Bind an installed plugin to the current workspace (PLAN-0691 T1.2)
+	// CreatePluginBinding Bind an installed plugin to the current workspace
 	// (POST /api/v1/plugin-bindings)
 	CreatePluginBinding(w http.ResponseWriter, r *http.Request)
-	// DeletePluginBinding Remove a binding from the workspace (PLAN-0691 T1.2)
+	// DeletePluginBinding Remove a binding from the workspace
 	// (DELETE /api/v1/plugin-bindings/{bindingId})
 	DeletePluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID)
-	// GetPluginBinding Read one binding of the current workspace (PLAN-0691 T1.2)
+	// GetPluginBinding Read one binding of the current workspace
 	// (GET /api/v1/plugin-bindings/{bindingId})
 	GetPluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID)
-	// UpdatePluginBinding Change a binding''s state or granted atoms (PLAN-0691 T1.2)
+	// UpdatePluginBinding Change a binding''s state or granted atoms
 	// (PATCH /api/v1/plugin-bindings/{bindingId})
 	UpdatePluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID)
-	// GetPluginBindingAuthorization Explain what a binding currently grants (PLAN-0691 T1.2)
+	// GetPluginBindingAuthorization Explain what a binding currently grants
 	// (GET /api/v1/plugin-bindings/{bindingId}/authorization)
 	GetPluginBindingAuthorization(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID)
-	// ListPlugins List installed plugins (PLAN-0691 T1.1)
+	// ListPlugins List installed plugins
 	// (GET /api/v1/plugins)
 	ListPlugins(w http.ResponseWriter, r *http.Request, params ListPluginsParams)
-	// InstallPlugin Install a plugin package (PLAN-0691 T1.1)
+	// InstallPlugin Install a plugin package
 	// (POST /api/v1/plugins/install)
 	InstallPlugin(w http.ResponseWriter, r *http.Request)
-	// UninstallPlugin Uninstall a plugin (PLAN-0691 T1.1)
+	// UninstallPlugin Uninstall a plugin
 	// (DELETE /api/v1/plugins/{pluginId})
 	UninstallPlugin(w http.ResponseWriter, r *http.Request, pluginId string)
-	// GetPlugin Get one installed plugin (PLAN-0691 T1.1)
+	// GetPlugin Get one installed plugin
 	// (GET /api/v1/plugins/{pluginId})
 	GetPlugin(w http.ResponseWriter, r *http.Request, pluginId string)
-	// DisablePlugin Disable a plugin (PLAN-0691 T1.1)
+	// DisablePlugin Disable a plugin
 	// (POST /api/v1/plugins/{pluginId}/disable)
 	DisablePlugin(w http.ResponseWriter, r *http.Request, pluginId string)
-	// EnablePlugin Enable a plugin (PLAN-0691 T1.1)
+	// EnablePlugin Enable a plugin
 	// (POST /api/v1/plugins/{pluginId}/enable)
 	EnablePlugin(w http.ResponseWriter, r *http.Request, pluginId string)
-	// UpgradePlugin Upgrade a plugin to a newer version (PLAN-0691 T1.1)
+	// UpgradePlugin Upgrade a plugin to a newer version
 	// (POST /api/v1/plugins/{pluginId}/upgrade)
 	UpgradePlugin(w http.ResponseWriter, r *http.Request, pluginId string)
 	// ListPolicyDomains List action-class domains with their effective layer
@@ -21812,33 +27567,33 @@ type ServerInterface interface {
 	// UpsertPolicyToolFace Classify a tool face
 	// (POST /api/v1/policy/tool-faces)
 	UpsertPolicyToolFace(w http.ResponseWriter, r *http.Request)
-	// ListRoles List access-role definitions (PLAN-0610 W3-2a; PLAN-0667 gap-1 read path)
+	// ListRoles List access-role definitions (gap-1 read path)
 	// (GET /api/v1/presets)
 	ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams)
-	// CreateRole Create a custom access role (PLAN-0610 W3-2a)
+	// CreateRole Create a custom access role
 	// (POST /api/v1/presets)
 	CreateRole(w http.ResponseWriter, r *http.Request)
-	// GetRoleCatalog Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
+	// GetRoleCatalog Access-role atom catalog (labels )
 	// (GET /api/v1/presets/catalog)
 	GetRoleCatalog(w http.ResponseWriter, r *http.Request, params GetRoleCatalogParams)
-	// ComparePresetGovernance Compare a subject's bound templates with its assigned rows (task-948 R39)
+	// ComparePresetGovernance Compare a subject's bound templates with its assigned rows ( R39)
 	// (GET /api/v1/presets/governance/compare)
 	ComparePresetGovernance(w http.ResponseWriter, r *http.Request, params ComparePresetGovernanceParams)
-	// RealignPresetGovernance Replay a subject's bound templates into their import groups (task-948 R39)
+	// RealignPresetGovernance Replay a subject's bound templates into their import groups ( R39)
 	// (POST /api/v1/presets/governance/realign)
 	RealignPresetGovernance(w http.ResponseWriter, r *http.Request)
-	// DeleteRole Delete a custom access role (PLAN-0610 W3-2a)
+	// DeleteRole Delete a custom access role
 	// (DELETE /api/v1/presets/{presetId})
 	DeleteRole(w http.ResponseWriter, r *http.Request, presetId openapi_types.UUID)
-	// UpdateRole Update an access role (PLAN-0610 W3-2a)
+	// UpdateRole Update an access role
 	// (PATCH /api/v1/presets/{presetId})
 	UpdateRole(w http.ResponseWriter, r *http.Request, presetId openapi_types.UUID)
-	// ReadPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的只读入口'
+	// ReadPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 的只读入口'
 	// (GET /api/v1/principal-grants/{username})
 	//
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ReadPrincipalGrants(w http.ResponseWriter, r *http.Request, username string)
-	// PatchPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的写入入口'
+	// PatchPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 的写入入口'
 	// (PATCH /api/v1/principal-grants/{username})
 	//
 	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -21879,16 +27634,52 @@ type ServerInterface interface {
 	// RagStats Get RAG index statistics
 	// (GET /api/v1/rag/stats)
 	RagStats(w http.ResponseWriter, r *http.Request)
-	// ListAggregatedScheduledTasks List scheduled tasks across the caller's Workspaces (task-163)
+	// ListAggregatedScheduledTasks List scheduled tasks across the caller's Workspaces
 	// (GET /api/v1/scheduled-tasks)
 	ListAggregatedScheduledTasks(w http.ResponseWriter, r *http.Request, params ListAggregatedScheduledTasksParams)
+	// ListScratchpadNotebooks List the caller's notebooks inside their private container
+	// (GET /api/v1/scratchpad/notebooks)
+	ListScratchpadNotebooks(w http.ResponseWriter, r *http.Request, params ListScratchpadNotebooksParams)
+	// CreateScratchpadNotebook Create one independent notebook
+	// (POST /api/v1/scratchpad/notebooks)
+	CreateScratchpadNotebook(w http.ResponseWriter, r *http.Request)
+	// ReadScratchpadNotebook Read one notebook with its full body
+	// (GET /api/v1/scratchpad/notebooks/{notebookId})
+	ReadScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// SaveScratchpadNotebook Save a full body and/or rename one notebook
+	// (PATCH /api/v1/scratchpad/notebooks/{notebookId})
+	SaveScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// AdminReadScratchpadNotebook Break-glass read of one notebook with a reason and a durable notice
+	// (GET /api/v1/scratchpad/notebooks/{notebookId}/admin-read)
+	AdminReadScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID, params AdminReadScratchpadNotebookParams)
+	// AppendScratchpadNotebook Append one block to one notebook
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/append)
+	AppendScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// ArchiveScratchpadNotebook Archive one notebook (recoverable soft delete)
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/archive)
+	ArchiveScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// ClearScratchpadNotebook Clear one notebook body without archiving it
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/clear)
+	ClearScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// ImportScratchpadNotebookFile Append a text workspace file to one notebook
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/import)
+	ImportScratchpadNotebookFile(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// ReadScratchpadNotebookRange Read a bounded window, or read another user's notebook under disclosure
+	// (GET /api/v1/scratchpad/notebooks/{notebookId}/read)
+	ReadScratchpadNotebookRange(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID, params ReadScratchpadNotebookRangeParams)
+	// ReplaceScratchpadNotebookRange Replace one inclusive line range of one notebook (Agent surface)
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/replace-range)
+	ReplaceScratchpadNotebookRange(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
+	// RestoreScratchpadNotebook Restore one archived notebook and reset its TTL
+	// (POST /api/v1/scratchpad/notebooks/{notebookId}/restore)
+	RestoreScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID)
 	// ListSessions List chat sessions
 	// (GET /api/v1/sessions)
 	ListSessions(w http.ResponseWriter, r *http.Request, params ListSessionsParams)
 	// CreateSession Create a new chat session
 	// (POST /api/v1/sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request, params CreateSessionParams)
-	// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue (task-188 MVP⑤ S3)
+	// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
 	// (POST /api/v1/sessions/{childSessionId}/steers)
 	SteerChildSession(w http.ResponseWriter, r *http.Request, childSessionId openapi_types.UUID, params SteerChildSessionParams)
 	// DeleteSession Delete one session
@@ -21908,11 +27699,11 @@ type ServerInterface interface {
 	UploadAttachments(w http.ResponseWriter, r *http.Request, sessionId string)
 	// DeleteAttachment Delete one session attachment
 	// (DELETE /api/v1/sessions/{sessionId}/attachments/{fileId})
-	DeleteAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId string)
+	DeleteAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId openapi_types.UUID)
 	// GetAttachment Get one session attachment
 	// (GET /api/v1/sessions/{sessionId}/attachments/{fileId})
-	GetAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId string)
-	// BindSessionDefaults Rebind a legacy bare Session to the default provider binding (2026-11-04 P0)
+	GetAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId openapi_types.UUID)
+	// BindSessionDefaults Rebind a bare Session to the default provider binding
 	// (POST /api/v1/sessions/{sessionId}/bind-defaults)
 	BindSessionDefaults(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// ListSessionBranches List branches of one session
@@ -21927,16 +27718,19 @@ type ServerInterface interface {
 	// CompactSessionContext Compact the context of one session
 	// (POST /api/v1/sessions/{sessionId}/compact)
 	CompactSessionContext(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// GetSessionConfig Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3)
+	// GetSessionConfig Read a session's frozen configuration snapshot ( / DEV-017 §3)
 	// (GET /api/v1/sessions/{sessionId}/config)
 	GetSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// PatchSessionConfig Change a session's frozen configuration (task-1541 / DEV-017 §3)
+	// PatchSessionConfig Change a session's frozen configuration ( / DEV-017 §3)
 	// (PATCH /api/v1/sessions/{sessionId}/config)
 	PatchSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// DelegateSpawn Human delegation — create a budgeted child Session owned by an agent principal (PLAN-0655)
+	// ResetSessionConfigKey Restore one config key to its inherited value
+	// (DELETE /api/v1/sessions/{sessionId}/config/{key})
+	ResetSessionConfigKey(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, key string, params ResetSessionConfigKeyParams)
+	// DelegateSpawn Human delegation — create a budgeted child Session owned by an agent principal
 	// (POST /api/v1/sessions/{sessionId}/delegation-spawn)
 	DelegateSpawn(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params DelegateSpawnParams)
-	// GetSessionDelegationUsage Read-only delegation budget view for the Session's delegation root (PLAN-0655); the SAME evaluation point as the budget gate — never a second reader.
+	// GetSessionDelegationUsage Read-only delegation budget view for the Session's delegation root ; the SAME evaluation point as the budget gate — never a second reader.
 	// (GET /api/v1/sessions/{sessionId}/delegation-usage)
 	GetSessionDelegationUsage(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// GetSessionDerivedState Get derived state of one session
@@ -21960,10 +27754,16 @@ type ServerInterface interface {
 	// ForkSession Create an independent child Session from a terminal branch anchor
 	// (POST /api/v1/sessions/{sessionId}/fork)
 	ForkSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ForkSessionParams)
-	// GetSessionIsolation Read a session's MXC isolation mode (task-1723 / D-1982)
+	// GetSessionGrant Read the Session grant and the pools it is bounded by
+	// (GET /api/v1/sessions/{sessionId}/grant)
+	GetSessionGrant(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
+	// PutSessionGrant Replace the Session grant ( — the only write path)
+	// (PUT /api/v1/sessions/{sessionId}/grant)
+	PutSessionGrant(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params PutSessionGrantParams)
+	// GetSessionIsolation Read a session's MXC isolation mode
 	// (GET /api/v1/sessions/{sessionId}/isolation)
 	GetSessionIsolation(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// PatchSessionIsolation Switch a session's MXC isolation mode (task-1723 / D-1982)
+	// PatchSessionIsolation Switch a session's MXC isolation mode
 	// (PATCH /api/v1/sessions/{sessionId}/isolation)
 	PatchSessionIsolation(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// ListMessages List messages of one session
@@ -21972,13 +27772,13 @@ type ServerInterface interface {
 	// DeleteMessage Delete one message
 	// (DELETE /api/v1/sessions/{sessionId}/messages/{messageId})
 	DeleteMessage(w http.ResponseWriter, r *http.Request, sessionId string, messageId string)
-	// ListSessionParticipants List the session participants (PLAN-0623 M0 contract; wired in M1)
+	// ListSessionParticipants List the session participants ( contract; wired in M1)
 	// (GET /api/v1/sessions/{sessionId}/participants)
 	ListSessionParticipants(w http.ResponseWriter, r *http.Request, sessionId string)
-	// AddSessionParticipant Add a member or guard participant (PRIMARY is created with the session, never here)
+	// AddSessionParticipant Add a member or guard participant
 	// (POST /api/v1/sessions/{sessionId}/participants)
 	AddSessionParticipant(w http.ResponseWriter, r *http.Request, sessionId string)
-	// RemoveSessionParticipant Remove a member/guard participant (the PRIMARY is not removable)
+	// RemoveSessionParticipant Remove a member or guard participant
 	// (DELETE /api/v1/sessions/{sessionId}/participants/{participantId})
 	RemoveSessionParticipant(w http.ResponseWriter, r *http.Request, sessionId string, participantId string)
 	// UpdateSessionParticipant Change a participant's wake/respond policy or disable it
@@ -21987,25 +27787,25 @@ type ServerInterface interface {
 	// AdvanceParticipantCursor Advance the caller's own read cursor for this session
 	// (PATCH /api/v1/sessions/{sessionId}/participants/{participantId}/cursor)
 	AdvanceParticipantCursor(w http.ResponseWriter, r *http.Request, sessionId string, participantId string)
-	// ListSessionPlugins List the plugin bindings attached to a session (PLAN-0691 T1.2)
+	// ListSessionPlugins List the plugin bindings attached to a session
 	// (GET /api/v1/sessions/{sessionId}/plugins)
 	ListSessionPlugins(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// AttachSessionPlugin Attach a binding to a session (PLAN-0691 T1.2)
+	// AttachSessionPlugin Attach a binding to a session
 	// (POST /api/v1/sessions/{sessionId}/plugins)
 	AttachSessionPlugin(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// DetachSessionPlugin Detach a binding from a session (PLAN-0691 T1.2)
+	// DetachSessionPlugin Detach a binding from a session
 	// (DELETE /api/v1/sessions/{sessionId}/plugins/{bindingId})
 	DetachSessionPlugin(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, bindingId openapi_types.UUID)
-	// ListSessionScheduledTasks List scheduled tasks targeting one Session (task-163)
+	// ListSessionScheduledTasks List scheduled tasks targeting one Session
 	// (GET /api/v1/sessions/{sessionId}/scheduled-tasks)
 	ListSessionScheduledTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListSessionScheduledTasksParams)
-	// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session (task-188 MVP⑤ S2)
+	// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
 	// (GET /api/v1/sessions/{sessionId}/team-tasks)
 	GetSessionTeamTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// GetSessionTeamTask One board card (same wire shape as a board row; the UI consumes the list row's expansion instead)
 	// (GET /api/v1/sessions/{sessionId}/team-tasks/{taskId})
 	GetSessionTeamTask(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, taskId openapi_types.UUID)
-	// ListSessionTemporaryGrants Session-scoped temporary capability tokens (task-124 / DSD-1509 ②); live rows only
+	// ListSessionTemporaryGrants Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
 	// (GET /api/v1/sessions/{sessionId}/temporary-grants)
 	ListSessionTemporaryGrants(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// IssueSessionTemporaryGrant Issue a session-scoped temporary capability token
@@ -22014,28 +27814,34 @@ type ServerInterface interface {
 	// RevokeSessionTemporaryGrant Revoke one temporary capability token of this session
 	// (DELETE /api/v1/sessions/{sessionId}/temporary-grants/{grantId})
 	RevokeSessionTemporaryGrant(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, grantId openapi_types.UUID)
+	// ListSessionTools List tool descriptors with session actual values
+	// (GET /api/v1/sessions/{sessionId}/tools)
+	ListSessionTools(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
+	// PutSessionTool Set session actual values for one tool
+	// (PUT /api/v1/sessions/{sessionId}/tools/{toolId})
+	PutSessionTool(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, toolId string)
 	// GetApiV1SessionsSessionIdWorkspaceTasks List tasks whose active execution links include this session
 	// (GET /api/v1/sessions/{sessionId}/workspace-tasks)
 	GetApiV1SessionsSessionIdWorkspaceTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
-	// CreateSkillBinding Bind a skill to a subject at a scope (PLAN-0628 D28-14)
+	// CreateSkillBinding Bind a skill to a subject at a scope
 	// (POST /api/v1/skill-bindings)
 	CreateSkillBinding(w http.ResponseWriter, r *http.Request)
-	// DeleteSkillBinding Remove one binding (PLAN-0628)
+	// DeleteSkillBinding Remove one binding
 	// (DELETE /api/v1/skill-bindings/{bindingId})
 	DeleteSkillBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID)
-	// ListSkills List the skill definitions the caller may see (PLAN-0628)
+	// ListSkills List the skill definitions the caller may see
 	// (GET /api/v1/skills)
 	ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams)
-	// ImportSkills Import skill definitions (PLAN-0628 D28-17)
+	// ImportSkills Import skill definitions
 	// (POST /api/v1/skills/import)
 	ImportSkills(w http.ResponseWriter, r *http.Request)
-	// DeleteSkill Delete a skill definition and its bindings (PLAN-0628)
+	// DeleteSkill Delete a skill definition and its bindings
 	// (DELETE /api/v1/skills/{skillId})
 	DeleteSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID)
-	// GetSkill Read one skill definition (PLAN-0628)
+	// GetSkill Read one skill definition
 	// (GET /api/v1/skills/{skillId})
 	GetSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID, params GetSkillParams)
-	// ListSkillBindings List the bindings of one skill (PLAN-0628)
+	// ListSkillBindings List the bindings of one skill
 	// (GET /api/v1/skills/{skillId}/bindings)
 	ListSkillBindings(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID)
 	// ServiceStatus Service status
@@ -22047,6 +27853,24 @@ type ServerInterface interface {
 	// UserEvents Subscribe to the user-level persistent SSE channel
 	// (GET /api/v1/user-events)
 	UserEvents(w http.ResponseWriter, r *http.Request)
+	// GetUserLayoutGlobal Read the caller's durable global layout preference
+	// (GET /api/v1/user-layouts/global)
+	GetUserLayoutGlobal(w http.ResponseWriter, r *http.Request)
+	// PatchUserLayoutGlobal Patch the caller's durable global layout preference with revision CAS
+	// (PATCH /api/v1/user-layouts/global)
+	PatchUserLayoutGlobal(w http.ResponseWriter, r *http.Request)
+	// GetUserLayoutWorkspace Read the caller's durable layout preference for one workspace
+	// (GET /api/v1/user-layouts/workspaces/{workspaceId})
+	GetUserLayoutWorkspace(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// PatchUserLayoutWorkspace Patch workspace-scoped layout preference with revision CAS
+	// (PATCH /api/v1/user-layouts/workspaces/{workspaceId})
+	PatchUserLayoutWorkspace(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListSecurityAccessNotifications Read the caller's security-access notices
+	// (GET /api/v1/user-notifications/security-access)
+	ListSecurityAccessNotifications(w http.ResponseWriter, r *http.Request, params ListSecurityAccessNotificationsParams)
+	// MarkSecurityAccessNotificationRead Mark one security-access notice as read
+	// (PUT /api/v1/user-notifications/security-access/{notificationId}/read)
+	MarkSecurityAccessNotificationRead(w http.ResponseWriter, r *http.Request, notificationId openapi_types.UUID)
 	// ListUserQuestions The caller's own inbound questions (the asker's inbox)
 	// (GET /api/v1/user-questions)
 	ListUserQuestions(w http.ResponseWriter, r *http.Request, params ListUserQuestionsParams)
@@ -22056,22 +27880,22 @@ type ServerInterface interface {
 	// AnswerUserQuestion Answer a pending question (addressee only)
 	// (POST /api/v1/user-questions/{id}/answer)
 	AnswerUserQuestion(w http.ResponseWriter, r *http.Request, id string)
-	// ListUsers Admin user list (PLAN-0581)
+	// ListUsers Admin user list
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
-	// CreateUser Admin account creation (PLAN-0581)
+	// CreateUser Admin account creation
 	// (POST /api/v1/users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
-	// SoftDeleteUser Soft-delete an account (PLAN-0581)
+	// SoftDeleteUser Soft-delete an account
 	// (DELETE /api/v1/users/{userId})
 	SoftDeleteUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
-	// GetUser Admin user detail (PLAN-0581)
+	// GetUser Admin user detail
 	// (GET /api/v1/users/{userId})
 	GetUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
-	// ResetUserPassword Admin password reset (PLAN-0581)
+	// ResetUserPassword Admin password reset
 	// (POST /api/v1/users/{userId}/password-reset)
 	ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
-	// ChangeUserStatus Enable or disable an account (PLAN-0581)
+	// ChangeUserStatus Enable or disable an account
 	// (PATCH /api/v1/users/{userId}/status)
 	ChangeUserStatus(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// DeploymentVersion Deployment identity and module versions
@@ -22104,6 +27928,9 @@ type ServerInterface interface {
 	// ListWorkspaceImportSources List available workspace import sources
 	// (GET /api/v1/workspaces/import-sources)
 	ListWorkspaceImportSources(w http.ResponseWriter, r *http.Request, params ListWorkspaceImportSourcesParams)
+	// CreateWorkspaceImportSourceDirectory Create one directory below an import source parent
+	// (POST /api/v1/workspaces/import-sources)
+	CreateWorkspaceImportSourceDirectory(w http.ResponseWriter, r *http.Request)
 	// GetMxcInstallSnapshot MXC install state for the execution-mode selector
 	// (GET /api/v1/workspaces/mxc-install)
 	GetMxcInstallSnapshot(w http.ResponseWriter, r *http.Request)
@@ -22143,32 +27970,15 @@ type ServerInterface interface {
 	// GetWorkspaceAgentEffectiveCap Read the live effective cap of one Workspace Agent
 	// (GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/effective-cap)
 	GetWorkspaceAgentEffectiveCap(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID)
-	// ListWorkspaceAgentMemories [DEPRECATED] List one agent's memory (subject-level route preferred)
-	// (GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories)
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	ListWorkspaceAgentMemories(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, params ListWorkspaceAgentMemoriesParams)
-	// CreateWorkspaceAgentMemory [DEPRECATED] Write one agent memory assertion (subject-level route preferred)
-	// (POST /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories)
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	CreateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID)
-	// DeleteWorkspaceAgentMemory [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred)
-	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId})
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	DeleteWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, memoryId openapi_types.UUID)
-	// UpdateWorkspaceAgentMemory [DEPRECATED] Edit one agent memory assertion (subject-level route preferred)
-	// (PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId})
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	UpdateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, memoryId openapi_types.UUID)
-	// ListWorkspaceAgentSpawnSessions List the child sessions this Workspace Agent has been delegated (workspace-level honest count)
+	// ListWorkspaceAgentSpawnSessions List sessions delegated to this Workspace Agent
 	// (GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions)
 	ListWorkspaceAgentSpawnSessions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, params ListWorkspaceAgentSpawnSessionsParams)
 	// PublishWorkspaceAnnouncement Publish a private or workspace announcement
 	// (POST /api/v1/workspaces/{workspaceId}/announcements)
 	PublishWorkspaceAnnouncement(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
+	// ListWorkspaceAuditLogs List workspace governance-log rows
+	// (GET /api/v1/workspaces/{workspaceId}/audit-logs)
+	ListWorkspaceAuditLogs(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceAuditLogsParams)
 	// ListAutomationSubscriptions List caller-visible automation subscriptions
 	// (GET /api/v1/workspaces/{workspaceId}/automation/subscriptions)
 	ListAutomationSubscriptions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -22211,6 +28021,18 @@ type ServerInterface interface {
 	// PreviewWorkspaceCheckpointRevert Preview restoring a workspace to a slice
 	// (POST /api/v1/workspaces/{workspaceId}/checkpoints/revert/preview)
 	PreviewWorkspaceCheckpointRevert(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// GetWorkspaceConfig Read this workspace's config layer or its merged effective view
+	// (GET /api/v1/workspaces/{workspaceId}/config/{domain})
+	GetWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, params GetWorkspaceConfigParams)
+	// PutWorkspaceConfig Write one workspace-layer config domain
+	// (PUT /api/v1/workspaces/{workspaceId}/config/{domain})
+	PutWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string)
+	// GetWorkspaceConfigMeta Read per-key provenance for this workspace's config layer
+	// (GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta)
+	GetWorkspaceConfigMeta(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, params GetWorkspaceConfigMetaParams)
+	// DeleteWorkspaceConfig Clear one workspace-layer row so the chain inherits again
+	// (DELETE /api/v1/workspaces/{workspaceId}/config/{domain}/{key})
+	DeleteWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, key string)
 	// ListDecisions List decisions visible in one workspace
 	// (GET /api/v1/workspaces/{workspaceId}/decisions)
 	ListDecisions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListDecisionsParams)
@@ -22241,9 +28063,18 @@ type ServerInterface interface {
 	// UpdateWorkspaceExecutionMode Update the execution mode of one workspace
 	// (PATCH /api/v1/workspaces/{workspaceId}/execution-mode)
 	UpdateWorkspaceExecutionMode(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// UploadWorkspaceFile Upload a file to a workspace
+	// (POST /api/v1/workspaces/{workspaceId}/files/upload)
+	UploadWorkspaceFile(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// GetWorkspaceGitStatus User-repository git status (dual-diff "待提交" side)
 	// (GET /api/v1/workspaces/{workspaceId}/git-status)
 	GetWorkspaceGitStatus(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// ListGuardSurfaceApplications List applied guard-surface narrowings for a workspace
+	// (GET /api/v1/workspaces/{workspaceId}/guards/applications)
+	ListGuardSurfaceApplications(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListGuardSurfaceApplicationsParams)
+	// RevertGuardSurfaceApplication Mark one applied guard-surface narrowing reverted
+	// (POST /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert)
+	RevertGuardSurfaceApplication(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, id openapi_types.UUID)
 	// ListWorkspaceImports List imports of one workspace
 	// (GET /api/v1/workspaces/{workspaceId}/imports)
 	ListWorkspaceImports(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -22265,12 +28096,6 @@ type ServerInterface interface {
 	// MaterializeWorkspace Materialize one workspace
 	// (POST /api/v1/workspaces/{workspaceId}/materialize)
 	MaterializeWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// GetMcpConfig Get the MCP config of one workspace
-	// (GET /api/v1/workspaces/{workspaceId}/mcp-config)
-	GetMcpConfig(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// PutMcpConfig Replace the MCP config of one workspace
-	// (PUT /api/v1/workspaces/{workspaceId}/mcp-config)
-	PutMcpConfig(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// GetWorkspaceMcpEffective Read the effective MCP servers of one workspace (any member)
 	// (GET /api/v1/workspaces/{workspaceId}/mcp-effective)
 	GetWorkspaceMcpEffective(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -22283,13 +28108,13 @@ type ServerInterface interface {
 	// GetWorkspaceMcpServers List resolved MCP servers of one workspace
 	// (GET /api/v1/workspaces/{workspaceId}/mcp/servers)
 	GetWorkspaceMcpServers(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// ListWorkspaceMemberCandidates List not-yet-member accounts for the add-member live search (task-1562)
+	// ListWorkspaceMemberCandidates List not-yet-member accounts for the add-member live search
 	// (GET /api/v1/workspaces/{workspaceId}/member-candidates)
 	ListWorkspaceMemberCandidates(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceMemberCandidatesParams)
-	// ListWorkspaceMembers List workspace members (PLAN-0565)
+	// ListWorkspaceMembers List workspace members
 	// (GET /api/v1/workspaces/{workspaceId}/members)
 	ListWorkspaceMembers(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
-	// AddWorkspaceMember Add an existing account as a workspace member (PLAN-0565)
+	// AddWorkspaceMember Add an existing account as a workspace member
 	// (POST /api/v1/workspaces/{workspaceId}/members)
 	AddWorkspaceMember(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ClearWorkspaceMemberPermissionDefault Clear permission default
@@ -22301,16 +28126,16 @@ type ServerInterface interface {
 	// UpdateWorkspaceMemberPermissionDefault Set permission default
 	// (PUT /api/v1/workspaces/{workspaceId}/members/{principalKind}/{principalId}/permission-default)
 	UpdateWorkspaceMemberPermissionDefault(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalKind UpdateWorkspaceMemberPermissionDefaultParamsPrincipalKind, principalId openapi_types.UUID)
-	// RemoveWorkspaceMember Remove one member (PLAN-0565)
+	// RemoveWorkspaceMember Remove one member
 	// (DELETE /api/v1/workspaces/{workspaceId}/members/{userId})
 	RemoveWorkspaceMember(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID)
-	// UpdateWorkspaceMemberRole Change one member's role (PLAN-0565)
+	// UpdateWorkspaceMemberRole Change one member's role
 	// (PATCH /api/v1/workspaces/{workspaceId}/members/{userId})
 	UpdateWorkspaceMemberRole(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID)
-	// WorkspaceMemberEffectivePermissions Effective capabilities of one workspace member (task-52)
+	// WorkspaceMemberEffectivePermissions Effective capabilities of one workspace member
 	// (GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions)
 	WorkspaceMemberEffectivePermissions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID)
-	// ListWorkspaceNestedRepos Nested git repositories discovered in a workspace (PLAN-0641 T2.3, TTL-cached)
+	// ListWorkspaceNestedRepos Nested git repositories discovered in a workspace (TTL-cached)
 	// (GET /api/v1/workspaces/{workspaceId}/nested-repos)
 	ListWorkspaceNestedRepos(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
 	// ReadDecisionContext Read effective decisions relevant to one workspace project line
@@ -22319,48 +28144,42 @@ type ServerInterface interface {
 	// ResolveWorkspaceRefs Resolve task, calendar, announcement, and decision references
 	// (POST /api/v1/workspaces/{workspaceId}/refs/resolve)
 	ResolveWorkspaceRefs(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
-	// AddWorkspaceRoot Add a root to a multi-root workspace (PLAN-0639 D39-3)
+	// AddWorkspaceRoot Add a root to a multi-root workspace
 	// (POST /api/v1/workspaces/{workspaceId}/roots)
 	AddWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
-	// DeleteWorkspaceRoot Soft-delete a root (PLAN-0639 D39-3)
+	// DeleteWorkspaceRoot Soft-delete a root
 	// (DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId})
 	DeleteWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, rootId openapi_types.UUID)
-	// UpdateWorkspaceRoot Update root alias or position (PLAN-0639 D39-3)
+	// UpdateWorkspaceRoot Update root alias or position
 	// (PATCH /api/v1/workspaces/{workspaceId}/roots/{rootId})
 	UpdateWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, rootId openapi_types.UUID)
 	// ReleaseWorkspaceRuntime Release workspace execution resources (any accessible member)
 	// (POST /api/v1/workspaces/{workspaceId}/runtime/release)
 	ReleaseWorkspaceRuntime(w http.ResponseWriter, r *http.Request, workspaceId string, params ReleaseWorkspaceRuntimeParams)
-	// ListScheduledTasks List workspace scheduled tasks (PLAN-0489 T1.4)
+	// ListScheduledTasks List workspace scheduled tasks
 	// (GET /api/v1/workspaces/{workspaceId}/scheduled-tasks)
 	ListScheduledTasks(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListScheduledTasksParams)
-	// CreateScheduledTask Create a scheduled task (human or agent principal, PLAN-0489 T1.4)
+	// CreateScheduledTask Create a scheduled task (human or agent principal)
 	// (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks)
 	CreateScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
-	// DeleteScheduledTask Cancel a scheduled task (scheduled only; PLAN-0489 T1.4)
+	// DeleteScheduledTask Cancel a scheduled task (scheduled only)
 	// (DELETE /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId})
 	DeleteScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID)
-	// GetScheduledTask Read one scheduled task (PLAN-0489 T1.4)
+	// GetScheduledTask Read one scheduled task
 	// (GET /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId})
 	GetScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID)
-	// PostponeScheduledTask Postpone a scheduled task to a future instant (PLAN-0489 T1.4)
+	// PostponeScheduledTask Postpone a scheduled task to a future instant
 	// (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/postpone)
 	PostponeScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID)
-	// RemoveScheduledTask Remove a missed/expired scheduled task (idempotent, PLAN-0489 T1.4)
+	// RemoveScheduledTask Remove a missed/expired scheduled task (idempotent)
 	// (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/remove)
 	RemoveScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID)
-	// RerunScheduledTask Rerun a missed/expired scheduled task once (PLAN-0489 T1.4)
+	// RerunScheduledTask Rerun a missed/expired scheduled task once
 	// (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/rerun)
 	RerunScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID)
-	// CreateWorkspaceSession Create a session under an explicit workspace (PLAN-0608)
+	// CreateWorkspaceSession Create a session under an explicit workspace
 	// (POST /api/v1/workspaces/{workspaceId}/sessions)
 	CreateWorkspaceSession(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params CreateWorkspaceSessionParams)
-	// GetWorkspaceStdioServers Get stdio server definitions of one workspace
-	// (GET /api/v1/workspaces/{workspaceId}/stdio-servers)
-	GetWorkspaceStdioServers(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// PutWorkspaceStdioServers Replace stdio server definitions of one workspace
-	// (PUT /api/v1/workspaces/{workspaceId}/stdio-servers)
-	PutWorkspaceStdioServers(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// GetApiV1WorkspacesWorkspaceIdTasks List workspace-level collaboration tasks
 	// (GET /api/v1/workspaces/{workspaceId}/tasks)
 	GetApiV1WorkspacesWorkspaceIdTasks(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID)
@@ -22382,6 +28201,12 @@ type ServerInterface interface {
 	// DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId Retire one execution link without deleting the task
 	// (DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId})
 	DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID, linkId openapi_types.UUID)
+	// ListWorkspaceTools List tool descriptors with workspace defaults and narrower bounds
+	// (GET /api/v1/workspaces/{workspaceId}/tools)
+	ListWorkspaceTools(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceToolsParams)
+	// PutWorkspaceTool Write a workspace default and/or narrower bounds for one tool
+	// (PUT /api/v1/workspaces/{workspaceId}/tools/{toolId})
+	PutWorkspaceTool(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, toolId string)
 
 	// (GET /internal/v1/agent/approval/pending)
 	PendingApprovals(w http.ResponseWriter, r *http.Request)
@@ -22439,6 +28264,9 @@ type ServerInterface interface {
 
 	// (POST /internal/v1/agent/summarize)
 	AgentSummarize(w http.ResponseWriter, r *http.Request)
+	// RecordToolBridgeAudit Record a bounded Agent tool-bridge search or invocation audit event
+	// (POST /internal/v1/agent/tool-audit)
+	RecordToolBridgeAudit(w http.ResponseWriter, r *http.Request, params RecordToolBridgeAuditParams)
 
 	// (GET /internal/v1/agent/tools)
 	AgentTools(w http.ResponseWriter, r *http.Request)
@@ -22463,6 +28291,15 @@ type ServerInterface interface {
 	// ConsumeChatRunGuidance Acknowledge Guidance as injected into the next planning step
 	// (POST /internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume)
 	ConsumeChatRunGuidance(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, guidanceId openapi_types.UUID)
+	// ListInterSessionMessages Explicitly list directed messages for the calling run's session
+	// (GET /internal/v1/chat/runs/{runId}/inter-session-messages)
+	ListInterSessionMessages(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ListInterSessionMessagesParams)
+	// SendInterSessionMessage Send one directed inter-session message from the calling run
+	// (POST /internal/v1/chat/runs/{runId}/inter-session-messages)
+	SendInterSessionMessage(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// InjectInterSessionMessage Mark one directed message as explicitly pulled into the calling run
+	// (POST /internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject)
+	InjectInterSessionMessage(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, messageId openapi_types.UUID)
 	// AgentHandoffRunParticipants Session roster as the calling run sees it (display names for the hand-off face)
 	// (GET /internal/v1/chat/runs/{runId}/participants)
 	AgentHandoffRunParticipants(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
@@ -22511,6 +28348,12 @@ type ServerInterface interface {
 	// GetCredentialRotationStatus Credential key-ring rotation status
 	// (GET /internal/v1/credentials/rotation/status)
 	GetCredentialRotationStatus(w http.ResponseWriter, r *http.Request)
+	// SearchHarnessHistoryForRun Run-scoped Agent search over imported harness history
+	// (GET /internal/v1/harness/runs/{runId}/history/search)
+	SearchHarnessHistoryForRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params SearchHarnessHistoryForRunParams)
+	// ReadHarnessHistorySessionForRun Run-scoped Agent read of one imported harness session
+	// (GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId})
+	ReadHarnessHistorySessionForRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, sessionId openapi_types.UUID, params ReadHarnessHistorySessionForRunParams)
 	// DispatchLlmRequest Forward a rendered LLM request to its provider (CP passthrough)
 	// (POST /internal/v1/llm/dispatch)
 	DispatchLlmRequest(w http.ResponseWriter, r *http.Request)
@@ -22523,31 +28366,31 @@ type ServerInterface interface {
 
 	// (POST /internal/v1/oauth/token)
 	BrokerOAuthToken(w http.ResponseWriter, r *http.Request)
-	// ListPluginKv List a plugin KV namespace (PLAN-0691 T1.5 API-4)
+	// ListPluginKv List a plugin KV namespace ( API-4)
 	// (GET /internal/v1/plugin-bindings/{bindingId}/kv/{namespace})
 	ListPluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, params ListPluginKvParams)
-	// DeletePluginKv Delete one plugin KV key (PLAN-0691 T1.5 API-3/API-9)
+	// DeletePluginKv Delete one plugin KV key ( API-3/API-9)
 	// (DELETE /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 	DeletePluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string, params DeletePluginKvParams)
-	// ReadPluginKv Read one plugin KV key (PLAN-0691 T1.5 API-1)
+	// ReadPluginKv Read one plugin KV key ( API-1)
 	// (GET /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 	ReadPluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string)
-	// WritePluginKv Write one plugin KV key with CAS (PLAN-0691 T1.5 API-2/API-9)
+	// WritePluginKv Write one plugin KV key with CAS ( API-2/API-9)
 	// (PUT /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 	WritePluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string, params WritePluginKvParams)
-	// ListPluginRecords Query one plugin records collection (PLAN-0691 T1.5 API-6/API-12)
+	// ListPluginRecords Query one plugin records collection ( API-6/API-12)
 	// (GET /internal/v1/plugin-bindings/{bindingId}/records/{collection})
 	ListPluginRecords(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, params ListPluginRecordsParams)
-	// CreatePluginRecord Create one plugin record (PLAN-0691 T1.5 API-5)
+	// CreatePluginRecord Create one plugin record ( API-5)
 	// (POST /internal/v1/plugin-bindings/{bindingId}/records/{collection})
 	CreatePluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string)
-	// DeletePluginRecord Delete one plugin record (PLAN-0691 T1.5 API-7)
+	// DeletePluginRecord Delete one plugin record ( API-7)
 	// (DELETE /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 	DeletePluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string)
-	// ReadPluginRecord Read one plugin record (PLAN-0691 T1.5 API-6)
+	// ReadPluginRecord Read one plugin record ( API-6)
 	// (GET /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 	ReadPluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string)
-	// UpsertPluginRecord Upsert one plugin record (PLAN-0691 T1.5 API-5/API-10)
+	// UpsertPluginRecord Upsert one plugin record ( API-5/API-10)
 	// (PUT /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 	UpsertPluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string)
 	// RedeemProviderCredentialLease Redeem a short-lived provider credential lease
@@ -22662,11 +28505,6 @@ type ServerInterface interface {
 	// (DELETE /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId})
 	StopMcpSession(w http.ResponseWriter, r *http.Request, workspaceId string, serverId string)
 
-	// (POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn)
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	SpawnMcpSessionRetired(w http.ResponseWriter, r *http.Request, workspaceId string)
-
 	// (POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId})
 	StdioMcp(w http.ResponseWriter, r *http.Request, workspaceId string, serverId string)
 
@@ -22707,9 +28545,27 @@ func (_ Unimplemented) UpdateAgentPrincipalDocuments(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CloneAgentPrincipal Clone an Agent principal or derive a template from it
+// (POST /api/v1/agent-principals/{principalId}/clone)
+func (_ Unimplemented) CloneAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DisableAgentPrincipal Disable an Agent principal (bodies are never hard-deleted)
 // (POST /api/v1/agent-principals/{principalId}/disable)
 func (_ Unimplemented) DisableAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EnableAgentPrincipal Re-enable a disabled Agent principal
+// (POST /api/v1/agent-principals/{principalId}/enable)
+func (_ Unimplemented) EnableAgentPrincipal(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAgentPrincipalGovernance Read Agent governance and privacy-safe participation summaries
+// (GET /api/v1/agent-principals/{principalId}/governance)
+func (_ Unimplemented) GetAgentPrincipalGovernance(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params GetAgentPrincipalGovernanceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22725,15 +28581,39 @@ func (_ Unimplemented) CreateAgentMemory(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportAgentMemoriesOwn Export every live memory the authenticated subject owns
+// (GET /api/v1/agent-principals/{principalId}/memories/export)
+func (_ Unimplemented) ExportAgentMemoriesOwn(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAgentMemoryOwn Soft-delete one memory owned by the authenticated subject
+// (DELETE /api/v1/agent-principals/{principalId}/memories/own/{memoryId})
+func (_ Unimplemented) DeleteAgentMemoryOwn(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteAgentMemory Archive (soft-delete) one agent memory assertion (subject-level, V107)
 // (DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId})
 func (_ Unimplemented) DeleteAgentMemory(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params DeleteAgentMemoryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ReadAgentMemoryOwner Read one agent memory assertion under the owner-disclosure gate
+// (GET /api/v1/agent-principals/{principalId}/memories/{memoryId})
+func (_ Unimplemented) ReadAgentMemoryOwner(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params ReadAgentMemoryOwnerParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // UpdateAgentMemory Edit one agent memory assertion (subject-level, V107)
 // (PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId})
 func (_ Unimplemented) UpdateAgentMemory(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, memoryId openapi_types.UUID, params UpdateAgentMemoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TransferAgentPrincipalOwner Transfer the Agent Owner of one principal
+// (POST /api/v1/agent-principals/{principalId}/owner)
+func (_ Unimplemented) TransferAgentPrincipalOwner(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22749,21 +28629,27 @@ func (_ Unimplemented) RestoreAgentPrincipalPersonaRevision(w http.ResponseWrite
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListAgentPrincipalRoles List one agent principal's role bindings (PLAN-0667)
+// ListAgentPrincipalRoles List one agent principal's role bindings
 // (GET /api/v1/agent-principals/{principalId}/presets)
 func (_ Unimplemented) ListAgentPrincipalRoles(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentPrincipalRolesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// BindAgentPrincipalRole Bind one role to an agent principal (PLAN-0667)
+// BindAgentPrincipalRole Bind one role to an agent principal
 // (POST /api/v1/agent-principals/{principalId}/presets)
 func (_ Unimplemented) BindAgentPrincipalRole(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params BindAgentPrincipalRoleParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UnbindAgentPrincipalRole Remove one role binding from an agent principal (PLAN-0667)
+// UnbindAgentPrincipalRole Remove one role binding from an agent principal
 // (DELETE /api/v1/agent-principals/{principalId}/presets/{bindingId})
 func (_ Unimplemented) UnbindAgentPrincipalRole(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, bindingId openapi_types.UUID, params UnbindAgentPrincipalRoleParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveAgentPrincipalAsTemplate Save an Agent principal as a template (configuration only)
+// (POST /api/v1/agent-principals/{principalId}/save-as-template)
+func (_ Unimplemented) SaveAgentPrincipalAsTemplate(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22773,27 +28659,99 @@ func (_ Unimplemented) ListAgentPrincipalSessions(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListAgentPrincipalSkills List one agent principal's skill bindings (PLAN-0667)
+// ListAgentPrincipalSkills List one agent principal's skill bindings
 // (GET /api/v1/agent-principals/{principalId}/skills)
 func (_ Unimplemented) ListAgentPrincipalSkills(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params ListAgentPrincipalSkillsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// BindAgentPrincipalSkill Bind one skill to an agent principal (PLAN-0667)
+// BindAgentPrincipalSkill Bind one skill to an agent principal
 // (POST /api/v1/agent-principals/{principalId}/skills)
 func (_ Unimplemented) BindAgentPrincipalSkill(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, params BindAgentPrincipalSkillParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UnbindAgentPrincipalSkill Remove one skill binding from an agent principal (PLAN-0667)
+// UnbindAgentPrincipalSkill Remove one skill binding from an agent principal
 // (DELETE /api/v1/agent-principals/{principalId}/skills/{bindingId})
 func (_ Unimplemented) UnbindAgentPrincipalSkill(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, bindingId openapi_types.UUID, params UnbindAgentPrincipalSkillParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentUserDataConsents List the caller's own per-resource data consents for one Agent
+// (GET /api/v1/agent-principals/{principalId}/user-data-consents)
+func (_ Unimplemented) ListAgentUserDataConsents(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GrantAgentUserDataConsent Grant or renew one per-resource consent
+// (PUT /api/v1/agent-principals/{principalId}/user-data-consents)
+func (_ Unimplemented) GrantAgentUserDataConsent(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeAgentUserDataConsent Revoke one of the caller's own per-resource consents
+// (DELETE /api/v1/agent-principals/{principalId}/user-data-consents/{consentId})
+func (_ Unimplemented) RevokeAgentUserDataConsent(w http.ResponseWriter, r *http.Request, principalId openapi_types.UUID, consentId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // ListAgentTemplates Read one caller-readable Agent template config layer
 // (GET /api/v1/agent-templates)
 func (_ Unimplemented) ListAgentTemplates(w http.ResponseWriter, r *http.Request, params ListAgentTemplatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAgentTemplate Create one Agent template row
+// (POST /api/v1/agent-templates)
+func (_ Unimplemented) CreateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAgentTemplate Read one Agent template row
+// (GET /api/v1/agent-templates/{templateId})
+func (_ Unimplemented) GetAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAgentTemplate Publish one new Agent template version from field-wise changes
+// (PATCH /api/v1/agent-templates/{templateId})
+func (_ Unimplemented) UpdateAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ArchiveAgentTemplate Archive one Agent template
+// (POST /api/v1/agent-templates/{templateId}/archive)
+func (_ Unimplemented) ArchiveAgentTemplate(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BumpAgentTemplateVersion Create the next registered version of one Agent template
+// (POST /api/v1/agent-templates/{templateId}/bump-version)
+func (_ Unimplemented) BumpAgentTemplateVersion(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentTemplateReferences List principals whose template_id names one Agent template
+// (GET /api/v1/agent-templates/{templateId}/references)
+func (_ Unimplemented) ListAgentTemplateReferences(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyAgentTemplateSync Confirm and apply a previewed Agent template sync
+// (POST /api/v1/agent-templates/{templateId}/sync)
+func (_ Unimplemented) ApplyAgentTemplateSync(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewAgentTemplateSync Preview the field-level diff before syncing one template to an Agent
+// (GET /api/v1/agent-templates/{templateId}/sync-diff)
+func (_ Unimplemented) PreviewAgentTemplateSync(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID, params PreviewAgentTemplateSyncParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentTemplateVersions List every registered version of one Agent template
+// (GET /api/v1/agent-templates/{templateId}/versions)
+func (_ Unimplemented) ListAgentTemplateVersions(w http.ResponseWriter, r *http.Request, templateId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22845,6 +28803,24 @@ func (_ Unimplemented) ValidateApiRequestTemplate(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateApiRequestTemplate Create one custom API request-template family at revision 1
+// (POST /api/v1/api-request-templates/{layer})
+func (_ Unimplemented) CreateApiRequestTemplate(w http.ResponseWriter, r *http.Request, layer CreateApiRequestTemplateParamsLayer, params CreateApiRequestTemplateParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetApiRequestTemplateBinding Set or clear one connection default or one per-model request-template binding
+// (PUT /api/v1/api-request-templates/{layer}/connections/{connectionId}/binding)
+func (_ Unimplemented) SetApiRequestTemplateBinding(w http.ResponseWriter, r *http.Request, layer SetApiRequestTemplateBindingParamsLayer, connectionId openapi_types.UUID, params SetApiRequestTemplateBindingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AppendApiRequestTemplateRevision Append the next immutable revision of one API request-template family
+// (POST /api/v1/api-request-templates/{layer}/{templateId}/revisions)
+func (_ Unimplemented) AppendApiRequestTemplateRevision(w http.ResponseWriter, r *http.Request, layer AppendApiRequestTemplateRevisionParamsLayer, templateId openapi_types.UUID, params AppendApiRequestTemplateRevisionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPendingApprovals Cross-session live actionable approval/retry indicator (counts only)
 // (GET /api/v1/approvals/pending)
 func (_ Unimplemented) ListPendingApprovals(w http.ResponseWriter, r *http.Request) {
@@ -22872,6 +28848,12 @@ func (_ Unimplemented) GetAuditPrincipalSummary(w http.ResponseWriter, r *http.R
 // GetAuditEntryDetail Get one audit entry by type and id
 // (GET /api/v1/audit/entries/{type}/{id})
 func (_ Unimplemented) GetAuditEntryDetail(w http.ResponseWriter, r *http.Request, pType GetAuditEntryDetailParamsType, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAuditInstance List instance-level audit records
+// (GET /api/v1/audit/instance)
+func (_ Unimplemented) ListAuditInstance(w http.ResponseWriter, r *http.Request, params ListAuditInstanceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22917,13 +28899,13 @@ func (_ Unimplemented) ExplainAuthorization(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListRoleBindings Read the binding set of one scope (PLAN-0610 W3-2a)
+// ListRoleBindings Read the binding set of one scope
 // (GET /api/v1/bindings)
 func (_ Unimplemented) ListRoleBindings(w http.ResponseWriter, r *http.Request, params ListRoleBindingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ReplaceRoleBindings Replace the binding set of one scope (PLAN-0610 W3-2a)
+// ReplaceRoleBindings Replace the binding set of one scope
 // (PUT /api/v1/bindings)
 func (_ Unimplemented) ReplaceRoleBindings(w http.ResponseWriter, r *http.Request, params ReplaceRoleBindingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -22971,15 +28953,51 @@ func (_ Unimplemented) PutBrowserToolsAllowlist(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCalendars List the calendars the caller may read
+// (GET /api/v1/calendar/calendars)
+func (_ Unimplemented) ListCalendars(w http.ResponseWriter, r *http.Request, params ListCalendarsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCalendar Create a human or Agent calendar
+// (POST /api/v1/calendar/calendars)
+func (_ Unimplemented) CreateCalendar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCalendar Update a calendar's name, timezone or default visibility
+// (PATCH /api/v1/calendar/calendars/{calendarId})
+func (_ Unimplemented) UpdateCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BreakGlassCalendar Read one calendar under an explicit break-glass reason
+// (GET /api/v1/calendar/calendars/{calendarId}/break-glass)
+func (_ Unimplemented) BreakGlassCalendar(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params BreakGlassCalendarParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCalendarEvents List occurrences visible in one calendar
+// (GET /api/v1/calendar/calendars/{calendarId}/events)
+func (_ Unimplemented) ListCalendarEvents(w http.ResponseWriter, r *http.Request, calendarId openapi_types.UUID, params ListCalendarEventsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetApiV1CalendarEvents List the caller's schedule or actual calendar occurrences
 // (GET /api/v1/calendar/events)
 func (_ Unimplemented) GetApiV1CalendarEvents(w http.ResponseWriter, r *http.Request, params GetApiV1CalendarEventsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PostApiV1CalendarEvents Create a human schedule occurrence or confirm a human actual
+// PostApiV1CalendarEvents Create a human schedule occurrence or record an actual occurrence
 // (POST /api/v1/calendar/events)
 func (_ Unimplemented) PostApiV1CalendarEvents(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadCalendarEvent Read one occurrence under the subject-disclosure gate
+// (GET /api/v1/calendar/events/{eventId})
+func (_ Unimplemented) ReadCalendarEvent(w http.ResponseWriter, r *http.Request, eventId openapi_types.UUID, params ReadCalendarEventParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23013,7 +29031,7 @@ func (_ Unimplemented) GetChatRunAttempts(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CancelChatRun Cancel a ChatRun (PLAN-275 M1 T1.3)
+// CancelChatRun Cancel a ChatRun
 // (POST /api/v1/chat/runs/{runId}/cancel)
 func (_ Unimplemented) CancelChatRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23073,19 +29091,19 @@ func (_ Unimplemented) ListSessionChatRuns(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListConfigLocks Read the admin config-lock catalog (PLAN-0556)
+// ListConfigLocks Read the admin config-lock catalog
 // (GET /api/v1/config-locks)
 func (_ Unimplemented) ListConfigLocks(w http.ResponseWriter, r *http.Request, params ListConfigLocksParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UnlockConfigKey Unlock one config key (PLAN-0556)
+// UnlockConfigKey Unlock one config key
 // (DELETE /api/v1/config-locks/{domain}/{key})
 func (_ Unimplemented) UnlockConfigKey(w http.ResponseWriter, r *http.Request, domain string, key string, params UnlockConfigKeyParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// LockConfigKey Lock one config key and pin its instance value (PLAN-0556)
+// LockConfigKey Lock one config key and pin its instance value
 // (PUT /api/v1/config-locks/{domain}/{key})
 func (_ Unimplemented) LockConfigKey(w http.ResponseWriter, r *http.Request, domain string, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23133,7 +29151,7 @@ func (_ Unimplemented) PutInstanceConfig(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteInstanceConfig Clear one instance-layer default (PLAN-0554)
+// DeleteInstanceConfig Clear one instance-layer default
 // (DELETE /api/v1/config/instance/{domain}/{key})
 func (_ Unimplemented) DeleteInstanceConfig(w http.ResponseWriter, r *http.Request, domain string, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23163,21 +29181,13 @@ func (_ Unimplemented) DeleteWorkspaceDefaultConfig(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PutWorkspaceConfig (deprecated) Write one workspace-layer config domain
-// (PUT /api/v1/config/workspace/{domain})
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) PutWorkspaceConfig(w http.ResponseWriter, r *http.Request, domain string, params PutWorkspaceConfigParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // GetConfig Get config of one domain (merged effective, or one explicit layer)
 // (GET /api/v1/config/{domain})
 func (_ Unimplemented) GetConfig(w http.ResponseWriter, r *http.Request, domain string, params GetConfigParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetConfigMeta Read per-key config provenance for one layer (PLAN-0554)
+// GetConfigMeta Read per-key config provenance for one layer
 // (GET /api/v1/config/{domain}/meta)
 func (_ Unimplemented) GetConfigMeta(w http.ResponseWriter, r *http.Request, domain string, params GetConfigMetaParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23279,15 +29289,45 @@ func (_ Unimplemented) ChatEvents(w http.ResponseWriter, r *http.Request, params
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UploadFile Upload a workspace file
-// (POST /api/v1/files/upload)
-func (_ Unimplemented) UploadFile(w http.ResponseWriter, r *http.Request) {
+// GetFile Get one CP-hosted file
+// (GET /api/v1/files/{fileId})
+func (_ Unimplemented) GetFile(w http.ResponseWriter, r *http.Request, fileId openapi_types.UUID, params GetFileParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetFile Get one workspace file
-// (GET /api/v1/files/{fileId})
-func (_ Unimplemented) GetFile(w http.ResponseWriter, r *http.Request, fileId string, params GetFileParams) {
+// BrowseHarnessHistory Browse imported harness sources, sessions and detections
+// (GET /api/v1/harness/history)
+func (_ Unimplemented) BrowseHarnessHistory(w http.ResponseWriter, r *http.Request, params BrowseHarnessHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListHarnessHistoryDetections List recent harness format detections
+// (GET /api/v1/harness/history/detections)
+func (_ Unimplemented) ListHarnessHistoryDetections(w http.ResponseWriter, r *http.Request, params ListHarnessHistoryDetectionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchHarnessHistory Search imported harness history without returning event bodies
+// (GET /api/v1/harness/history/search)
+func (_ Unimplemented) SearchHarnessHistory(w http.ResponseWriter, r *http.Request, params SearchHarnessHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadHarnessHistorySession Read one imported session, its events and optional DSH projection
+// (GET /api/v1/harness/history/sessions/{sessionId})
+func (_ Unimplemented) ReadHarnessHistorySession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ReadHarnessHistorySessionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunHarnessImport Import configured harness history into the current workspace
+// (POST /api/v1/harness/imports)
+func (_ Unimplemented) RunHarnessImport(w http.ResponseWriter, r *http.Request, params RunHarnessImportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplayHarnessSession Replay one imported harness session from its CP raw snapshot
+// (POST /api/v1/harness/sessions/{sourceSessionId}/replay)
+func (_ Unimplemented) ReplayHarnessSession(w http.ResponseWriter, r *http.Request, sourceSessionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23327,9 +29367,21 @@ func (_ Unimplemented) RevealInstanceCredential(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetInstanceIdentity Read the deployment instance identity (PLAN-0767 M1)
+// GetInstanceIdentity Read the deployment instance identity
 // (GET /api/v1/instance/identity)
 func (_ Unimplemented) GetInstanceIdentity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadInstanceManifest Read the launcher-owned instance manifest
+// (GET /api/v1/instance/manifest)
+func (_ Unimplemented) ReadInstanceManifest(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PatchInstanceManifest Apply one typed, audited instance-manifest patch
+// (PATCH /api/v1/instance/manifest)
+func (_ Unimplemented) PatchInstanceManifest(w http.ResponseWriter, r *http.Request, params PatchInstanceManifestParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23354,6 +29406,12 @@ func (_ Unimplemented) ListMcpBudgetCaps(w http.ResponseWriter, r *http.Request,
 // PutMcpBudgetCap Set an MCP budget cap for a scope
 // (PUT /api/v1/instance/mcp/budget-caps)
 func (_ Unimplemented) PutMcpBudgetCap(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMcpBudgetSnapshot Read configured, effective, used and remaining MCP budget values
+// (GET /api/v1/instance/mcp/budget-caps/snapshot)
+func (_ Unimplemented) GetMcpBudgetSnapshot(w http.ResponseWriter, r *http.Request, params GetMcpBudgetSnapshotParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23423,6 +29481,30 @@ func (_ Unimplemented) InstallInstanceMcpNodeRuntime(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetNodeDownloadProxy Read the effective managed-Node download proxy
+// (GET /api/v1/instance/mcp/runtimes/node/proxy)
+func (_ Unimplemented) GetNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutNodeDownloadProxy Replace the instance Node download default and boundary
+// (PUT /api/v1/instance/mcp/runtimes/node/proxy)
+func (_ Unimplemented) PutNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutNodeDownloadProxyEntry Upsert one Node download proxy entry and select it
+// (PUT /api/v1/instance/mcp/runtimes/node/proxy/entry)
+func (_ Unimplemented) PutNodeDownloadProxyEntry(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestNodeDownloadProxy Test the saved or candidate Node download proxy
+// (POST /api/v1/instance/mcp/runtimes/node/proxy/test)
+func (_ Unimplemented) TestNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteInstanceMcpServer Remove one instance MCP server from the registry (instance admin only)
 // (DELETE /api/v1/instance/mcp/{name})
 func (_ Unimplemented) DeleteInstanceMcpServer(w http.ResponseWriter, r *http.Request, name string) {
@@ -23441,15 +29523,33 @@ func (_ Unimplemented) ProbeInstanceMcpServer(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetInstanceOwner Read the instance owner pointer (PLAN-0580)
+// GetInstanceOwner Read the instance owner pointer
 // (GET /api/v1/instance/owner)
 func (_ Unimplemented) GetInstanceOwner(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TransferInstanceOwner Transfer instance ownership (PLAN-0580)
+// TransferInstanceOwner Transfer instance ownership
 // (PUT /api/v1/instance/owner)
 func (_ Unimplemented) TransferInstanceOwner(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInstanceTools List tool descriptors with instance defaults and hard bounds
+// (GET /api/v1/instance/tools)
+func (_ Unimplemented) ListInstanceTools(w http.ResponseWriter, r *http.Request, params ListInstanceToolsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutInstanceTool Write instance defaults and hard bounds for one tool
+// (PUT /api/v1/instance/tools/{toolId})
+func (_ Unimplemented) PutInstanceTool(w http.ResponseWriter, r *http.Request, toolId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInstanceUserUsage Read the instance multiuser usage overview (MULTIUSER-001)
+// (GET /api/v1/instance/user-usage)
+func (_ Unimplemented) GetInstanceUserUsage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23459,13 +29559,13 @@ func (_ Unimplemented) IngestLogs(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// McpDisconnect Disconnect the MCP stream
+// McpDisconnect Stateless MCP endpoint rejects disconnect requests
 // (DELETE /api/v1/mcp)
 func (_ Unimplemented) McpDisconnect(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// McpStream Open the MCP event stream
+// McpStream Stateless MCP endpoint rejects stream requests
 // (GET /api/v1/mcp)
 func (_ Unimplemented) McpStream(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23477,9 +29577,21 @@ func (_ Unimplemented) McpPost(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// MyPermissions Effective capabilities of the caller (PLAN-0610 W3-2b)
+// MyPermissions Effective capabilities of the caller
 // (GET /api/v1/me/permissions)
 func (_ Unimplemented) MyPermissions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyUsage Read the caller's authoritative multiuser usage (MULTIUSER-001)
+// (GET /api/v1/me/usage)
+func (_ Unimplemented) GetMyUsage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadMemberSubjectSummary Read one human member's workspace-scoped subject summary
+// (GET /api/v1/members/{userId}/subject-summary)
+func (_ Unimplemented) ReadMemberSubjectSummary(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, params ReadMemberSubjectSummaryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23567,79 +29679,79 @@ func (_ Unimplemented) ReplaceOrgUnitRoleBindings(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPluginBindings List the plugin bindings of the current workspace (PLAN-0691 T1.2)
+// ListPluginBindings List the plugin bindings of the current workspace
 // (GET /api/v1/plugin-bindings)
 func (_ Unimplemented) ListPluginBindings(w http.ResponseWriter, r *http.Request, params ListPluginBindingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreatePluginBinding Bind an installed plugin to the current workspace (PLAN-0691 T1.2)
+// CreatePluginBinding Bind an installed plugin to the current workspace
 // (POST /api/v1/plugin-bindings)
 func (_ Unimplemented) CreatePluginBinding(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeletePluginBinding Remove a binding from the workspace (PLAN-0691 T1.2)
+// DeletePluginBinding Remove a binding from the workspace
 // (DELETE /api/v1/plugin-bindings/{bindingId})
 func (_ Unimplemented) DeletePluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPluginBinding Read one binding of the current workspace (PLAN-0691 T1.2)
+// GetPluginBinding Read one binding of the current workspace
 // (GET /api/v1/plugin-bindings/{bindingId})
 func (_ Unimplemented) GetPluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdatePluginBinding Change a binding”s state or granted atoms (PLAN-0691 T1.2)
+// UpdatePluginBinding Change a binding”s state or granted atoms
 // (PATCH /api/v1/plugin-bindings/{bindingId})
 func (_ Unimplemented) UpdatePluginBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPluginBindingAuthorization Explain what a binding currently grants (PLAN-0691 T1.2)
+// GetPluginBindingAuthorization Explain what a binding currently grants
 // (GET /api/v1/plugin-bindings/{bindingId}/authorization)
 func (_ Unimplemented) GetPluginBindingAuthorization(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPlugins List installed plugins (PLAN-0691 T1.1)
+// ListPlugins List installed plugins
 // (GET /api/v1/plugins)
 func (_ Unimplemented) ListPlugins(w http.ResponseWriter, r *http.Request, params ListPluginsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// InstallPlugin Install a plugin package (PLAN-0691 T1.1)
+// InstallPlugin Install a plugin package
 // (POST /api/v1/plugins/install)
 func (_ Unimplemented) InstallPlugin(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UninstallPlugin Uninstall a plugin (PLAN-0691 T1.1)
+// UninstallPlugin Uninstall a plugin
 // (DELETE /api/v1/plugins/{pluginId})
 func (_ Unimplemented) UninstallPlugin(w http.ResponseWriter, r *http.Request, pluginId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetPlugin Get one installed plugin (PLAN-0691 T1.1)
+// GetPlugin Get one installed plugin
 // (GET /api/v1/plugins/{pluginId})
 func (_ Unimplemented) GetPlugin(w http.ResponseWriter, r *http.Request, pluginId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DisablePlugin Disable a plugin (PLAN-0691 T1.1)
+// DisablePlugin Disable a plugin
 // (POST /api/v1/plugins/{pluginId}/disable)
 func (_ Unimplemented) DisablePlugin(w http.ResponseWriter, r *http.Request, pluginId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// EnablePlugin Enable a plugin (PLAN-0691 T1.1)
+// EnablePlugin Enable a plugin
 // (POST /api/v1/plugins/{pluginId}/enable)
 func (_ Unimplemented) EnablePlugin(w http.ResponseWriter, r *http.Request, pluginId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpgradePlugin Upgrade a plugin to a newer version (PLAN-0691 T1.1)
+// UpgradePlugin Upgrade a plugin to a newer version
 // (POST /api/v1/plugins/{pluginId}/upgrade)
 func (_ Unimplemented) UpgradePlugin(w http.ResponseWriter, r *http.Request, pluginId string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23675,49 +29787,49 @@ func (_ Unimplemented) UpsertPolicyToolFace(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListRoles List access-role definitions (PLAN-0610 W3-2a; PLAN-0667 gap-1 read path)
+// ListRoles List access-role definitions (gap-1 read path)
 // (GET /api/v1/presets)
 func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateRole Create a custom access role (PLAN-0610 W3-2a)
+// CreateRole Create a custom access role
 // (POST /api/v1/presets)
 func (_ Unimplemented) CreateRole(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetRoleCatalog Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
+// GetRoleCatalog Access-role atom catalog (labels )
 // (GET /api/v1/presets/catalog)
 func (_ Unimplemented) GetRoleCatalog(w http.ResponseWriter, r *http.Request, params GetRoleCatalogParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ComparePresetGovernance Compare a subject's bound templates with its assigned rows (task-948 R39)
+// ComparePresetGovernance Compare a subject's bound templates with its assigned rows ( R39)
 // (GET /api/v1/presets/governance/compare)
 func (_ Unimplemented) ComparePresetGovernance(w http.ResponseWriter, r *http.Request, params ComparePresetGovernanceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RealignPresetGovernance Replay a subject's bound templates into their import groups (task-948 R39)
+// RealignPresetGovernance Replay a subject's bound templates into their import groups ( R39)
 // (POST /api/v1/presets/governance/realign)
 func (_ Unimplemented) RealignPresetGovernance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteRole Delete a custom access role (PLAN-0610 W3-2a)
+// DeleteRole Delete a custom access role
 // (DELETE /api/v1/presets/{presetId})
 func (_ Unimplemented) DeleteRole(w http.ResponseWriter, r *http.Request, presetId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateRole Update an access role (PLAN-0610 W3-2a)
+// UpdateRole Update an access role
 // (PATCH /api/v1/presets/{presetId})
 func (_ Unimplemented) UpdateRole(w http.ResponseWriter, r *http.Request, presetId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ReadPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的只读入口'
+// ReadPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 的只读入口'
 // (GET /api/v1/principal-grants/{username})
 //
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -23725,7 +29837,7 @@ func (_ Unimplemented) ReadPrincipalGrants(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PatchPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的写入入口'
+// PatchPrincipalGrants '[RETIRED — 410 tombstone] 管理员直授写面 的写入入口'
 // (PATCH /api/v1/principal-grants/{username})
 //
 // Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -23805,9 +29917,81 @@ func (_ Unimplemented) RagStats(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListAggregatedScheduledTasks List scheduled tasks across the caller's Workspaces (task-163)
+// ListAggregatedScheduledTasks List scheduled tasks across the caller's Workspaces
 // (GET /api/v1/scheduled-tasks)
 func (_ Unimplemented) ListAggregatedScheduledTasks(w http.ResponseWriter, r *http.Request, params ListAggregatedScheduledTasksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListScratchpadNotebooks List the caller's notebooks inside their private container
+// (GET /api/v1/scratchpad/notebooks)
+func (_ Unimplemented) ListScratchpadNotebooks(w http.ResponseWriter, r *http.Request, params ListScratchpadNotebooksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateScratchpadNotebook Create one independent notebook
+// (POST /api/v1/scratchpad/notebooks)
+func (_ Unimplemented) CreateScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadScratchpadNotebook Read one notebook with its full body
+// (GET /api/v1/scratchpad/notebooks/{notebookId})
+func (_ Unimplemented) ReadScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveScratchpadNotebook Save a full body and/or rename one notebook
+// (PATCH /api/v1/scratchpad/notebooks/{notebookId})
+func (_ Unimplemented) SaveScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdminReadScratchpadNotebook Break-glass read of one notebook with a reason and a durable notice
+// (GET /api/v1/scratchpad/notebooks/{notebookId}/admin-read)
+func (_ Unimplemented) AdminReadScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID, params AdminReadScratchpadNotebookParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AppendScratchpadNotebook Append one block to one notebook
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/append)
+func (_ Unimplemented) AppendScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ArchiveScratchpadNotebook Archive one notebook (recoverable soft delete)
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/archive)
+func (_ Unimplemented) ArchiveScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearScratchpadNotebook Clear one notebook body without archiving it
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/clear)
+func (_ Unimplemented) ClearScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportScratchpadNotebookFile Append a text workspace file to one notebook
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/import)
+func (_ Unimplemented) ImportScratchpadNotebookFile(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadScratchpadNotebookRange Read a bounded window, or read another user's notebook under disclosure
+// (GET /api/v1/scratchpad/notebooks/{notebookId}/read)
+func (_ Unimplemented) ReadScratchpadNotebookRange(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID, params ReadScratchpadNotebookRangeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplaceScratchpadNotebookRange Replace one inclusive line range of one notebook (Agent surface)
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/replace-range)
+func (_ Unimplemented) ReplaceScratchpadNotebookRange(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreScratchpadNotebook Restore one archived notebook and reset its TTL
+// (POST /api/v1/scratchpad/notebooks/{notebookId}/restore)
+func (_ Unimplemented) RestoreScratchpadNotebook(w http.ResponseWriter, r *http.Request, notebookId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23823,7 +30007,7 @@ func (_ Unimplemented) CreateSession(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue (task-188 MVP⑤ S3)
+// SteerChildSession Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
 // (POST /api/v1/sessions/{childSessionId}/steers)
 func (_ Unimplemented) SteerChildSession(w http.ResponseWriter, r *http.Request, childSessionId openapi_types.UUID, params SteerChildSessionParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23861,17 +30045,17 @@ func (_ Unimplemented) UploadAttachments(w http.ResponseWriter, r *http.Request,
 
 // DeleteAttachment Delete one session attachment
 // (DELETE /api/v1/sessions/{sessionId}/attachments/{fileId})
-func (_ Unimplemented) DeleteAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId string) {
+func (_ Unimplemented) DeleteAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetAttachment Get one session attachment
 // (GET /api/v1/sessions/{sessionId}/attachments/{fileId})
-func (_ Unimplemented) GetAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId string) {
+func (_ Unimplemented) GetAttachment(w http.ResponseWriter, r *http.Request, sessionId string, fileId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// BindSessionDefaults Rebind a legacy bare Session to the default provider binding (2026-11-04 P0)
+// BindSessionDefaults Rebind a bare Session to the default provider binding
 // (POST /api/v1/sessions/{sessionId}/bind-defaults)
 func (_ Unimplemented) BindSessionDefaults(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23901,25 +30085,31 @@ func (_ Unimplemented) CompactSessionContext(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionConfig Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3)
+// GetSessionConfig Read a session's frozen configuration snapshot ( / DEV-017 §3)
 // (GET /api/v1/sessions/{sessionId}/config)
 func (_ Unimplemented) GetSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PatchSessionConfig Change a session's frozen configuration (task-1541 / DEV-017 §3)
+// PatchSessionConfig Change a session's frozen configuration ( / DEV-017 §3)
 // (PATCH /api/v1/sessions/{sessionId}/config)
 func (_ Unimplemented) PatchSessionConfig(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DelegateSpawn Human delegation — create a budgeted child Session owned by an agent principal (PLAN-0655)
+// ResetSessionConfigKey Restore one config key to its inherited value
+// (DELETE /api/v1/sessions/{sessionId}/config/{key})
+func (_ Unimplemented) ResetSessionConfigKey(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, key string, params ResetSessionConfigKeyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DelegateSpawn Human delegation — create a budgeted child Session owned by an agent principal
 // (POST /api/v1/sessions/{sessionId}/delegation-spawn)
 func (_ Unimplemented) DelegateSpawn(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params DelegateSpawnParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionDelegationUsage Read-only delegation budget view for the Session's delegation root (PLAN-0655); the SAME evaluation point as the budget gate — never a second reader.
+// GetSessionDelegationUsage Read-only delegation budget view for the Session's delegation root ; the SAME evaluation point as the budget gate — never a second reader.
 // (GET /api/v1/sessions/{sessionId}/delegation-usage)
 func (_ Unimplemented) GetSessionDelegationUsage(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23967,13 +30157,25 @@ func (_ Unimplemented) ForkSession(w http.ResponseWriter, r *http.Request, sessi
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionIsolation Read a session's MXC isolation mode (task-1723 / D-1982)
+// GetSessionGrant Read the Session grant and the pools it is bounded by
+// (GET /api/v1/sessions/{sessionId}/grant)
+func (_ Unimplemented) GetSessionGrant(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutSessionGrant Replace the Session grant ( — the only write path)
+// (PUT /api/v1/sessions/{sessionId}/grant)
+func (_ Unimplemented) PutSessionGrant(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params PutSessionGrantParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSessionIsolation Read a session's MXC isolation mode
 // (GET /api/v1/sessions/{sessionId}/isolation)
 func (_ Unimplemented) GetSessionIsolation(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PatchSessionIsolation Switch a session's MXC isolation mode (task-1723 / D-1982)
+// PatchSessionIsolation Switch a session's MXC isolation mode
 // (PATCH /api/v1/sessions/{sessionId}/isolation)
 func (_ Unimplemented) PatchSessionIsolation(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -23991,19 +30193,19 @@ func (_ Unimplemented) DeleteMessage(w http.ResponseWriter, r *http.Request, ses
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSessionParticipants List the session participants (PLAN-0623 M0 contract; wired in M1)
+// ListSessionParticipants List the session participants ( contract; wired in M1)
 // (GET /api/v1/sessions/{sessionId}/participants)
 func (_ Unimplemented) ListSessionParticipants(w http.ResponseWriter, r *http.Request, sessionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AddSessionParticipant Add a member or guard participant (PRIMARY is created with the session, never here)
+// AddSessionParticipant Add a member or guard participant
 // (POST /api/v1/sessions/{sessionId}/participants)
 func (_ Unimplemented) AddSessionParticipant(w http.ResponseWriter, r *http.Request, sessionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RemoveSessionParticipant Remove a member/guard participant (the PRIMARY is not removable)
+// RemoveSessionParticipant Remove a member or guard participant
 // (DELETE /api/v1/sessions/{sessionId}/participants/{participantId})
 func (_ Unimplemented) RemoveSessionParticipant(w http.ResponseWriter, r *http.Request, sessionId string, participantId string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24021,31 +30223,31 @@ func (_ Unimplemented) AdvanceParticipantCursor(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSessionPlugins List the plugin bindings attached to a session (PLAN-0691 T1.2)
+// ListSessionPlugins List the plugin bindings attached to a session
 // (GET /api/v1/sessions/{sessionId}/plugins)
 func (_ Unimplemented) ListSessionPlugins(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AttachSessionPlugin Attach a binding to a session (PLAN-0691 T1.2)
+// AttachSessionPlugin Attach a binding to a session
 // (POST /api/v1/sessions/{sessionId}/plugins)
 func (_ Unimplemented) AttachSessionPlugin(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DetachSessionPlugin Detach a binding from a session (PLAN-0691 T1.2)
+// DetachSessionPlugin Detach a binding from a session
 // (DELETE /api/v1/sessions/{sessionId}/plugins/{bindingId})
 func (_ Unimplemented) DetachSessionPlugin(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSessionScheduledTasks List scheduled tasks targeting one Session (task-163)
+// ListSessionScheduledTasks List scheduled tasks targeting one Session
 // (GET /api/v1/sessions/{sessionId}/scheduled-tasks)
 func (_ Unimplemented) ListSessionScheduledTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListSessionScheduledTasksParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session (task-188 MVP⑤ S2)
+// GetSessionTeamTasks Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
 // (GET /api/v1/sessions/{sessionId}/team-tasks)
 func (_ Unimplemented) GetSessionTeamTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24057,7 +30259,7 @@ func (_ Unimplemented) GetSessionTeamTask(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSessionTemporaryGrants Session-scoped temporary capability tokens (task-124 / DSD-1509 ②); live rows only
+// ListSessionTemporaryGrants Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
 // (GET /api/v1/sessions/{sessionId}/temporary-grants)
 func (_ Unimplemented) ListSessionTemporaryGrants(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24075,49 +30277,61 @@ func (_ Unimplemented) RevokeSessionTemporaryGrant(w http.ResponseWriter, r *htt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListSessionTools List tool descriptors with session actual values
+// (GET /api/v1/sessions/{sessionId}/tools)
+func (_ Unimplemented) ListSessionTools(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutSessionTool Set session actual values for one tool
+// (PUT /api/v1/sessions/{sessionId}/tools/{toolId})
+func (_ Unimplemented) PutSessionTool(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, toolId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetApiV1SessionsSessionIdWorkspaceTasks List tasks whose active execution links include this session
 // (GET /api/v1/sessions/{sessionId}/workspace-tasks)
 func (_ Unimplemented) GetApiV1SessionsSessionIdWorkspaceTasks(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateSkillBinding Bind a skill to a subject at a scope (PLAN-0628 D28-14)
+// CreateSkillBinding Bind a skill to a subject at a scope
 // (POST /api/v1/skill-bindings)
 func (_ Unimplemented) CreateSkillBinding(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteSkillBinding Remove one binding (PLAN-0628)
+// DeleteSkillBinding Remove one binding
 // (DELETE /api/v1/skill-bindings/{bindingId})
 func (_ Unimplemented) DeleteSkillBinding(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSkills List the skill definitions the caller may see (PLAN-0628)
+// ListSkills List the skill definitions the caller may see
 // (GET /api/v1/skills)
 func (_ Unimplemented) ListSkills(w http.ResponseWriter, r *http.Request, params ListSkillsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ImportSkills Import skill definitions (PLAN-0628 D28-17)
+// ImportSkills Import skill definitions
 // (POST /api/v1/skills/import)
 func (_ Unimplemented) ImportSkills(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteSkill Delete a skill definition and its bindings (PLAN-0628)
+// DeleteSkill Delete a skill definition and its bindings
 // (DELETE /api/v1/skills/{skillId})
 func (_ Unimplemented) DeleteSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetSkill Read one skill definition (PLAN-0628)
+// GetSkill Read one skill definition
 // (GET /api/v1/skills/{skillId})
 func (_ Unimplemented) GetSkill(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID, params GetSkillParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSkillBindings List the bindings of one skill (PLAN-0628)
+// ListSkillBindings List the bindings of one skill
 // (GET /api/v1/skills/{skillId}/bindings)
 func (_ Unimplemented) ListSkillBindings(w http.ResponseWriter, r *http.Request, skillId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24141,6 +30355,42 @@ func (_ Unimplemented) UserEvents(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetUserLayoutGlobal Read the caller's durable global layout preference
+// (GET /api/v1/user-layouts/global)
+func (_ Unimplemented) GetUserLayoutGlobal(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PatchUserLayoutGlobal Patch the caller's durable global layout preference with revision CAS
+// (PATCH /api/v1/user-layouts/global)
+func (_ Unimplemented) PatchUserLayoutGlobal(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUserLayoutWorkspace Read the caller's durable layout preference for one workspace
+// (GET /api/v1/user-layouts/workspaces/{workspaceId})
+func (_ Unimplemented) GetUserLayoutWorkspace(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PatchUserLayoutWorkspace Patch workspace-scoped layout preference with revision CAS
+// (PATCH /api/v1/user-layouts/workspaces/{workspaceId})
+func (_ Unimplemented) PatchUserLayoutWorkspace(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSecurityAccessNotifications Read the caller's security-access notices
+// (GET /api/v1/user-notifications/security-access)
+func (_ Unimplemented) ListSecurityAccessNotifications(w http.ResponseWriter, r *http.Request, params ListSecurityAccessNotificationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkSecurityAccessNotificationRead Mark one security-access notice as read
+// (PUT /api/v1/user-notifications/security-access/{notificationId}/read)
+func (_ Unimplemented) MarkSecurityAccessNotificationRead(w http.ResponseWriter, r *http.Request, notificationId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUserQuestions The caller's own inbound questions (the asker's inbox)
 // (GET /api/v1/user-questions)
 func (_ Unimplemented) ListUserQuestions(w http.ResponseWriter, r *http.Request, params ListUserQuestionsParams) {
@@ -24159,37 +30409,37 @@ func (_ Unimplemented) AnswerUserQuestion(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListUsers Admin user list (PLAN-0581)
+// ListUsers Admin user list
 // (GET /api/v1/users)
 func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateUser Admin account creation (PLAN-0581)
+// CreateUser Admin account creation
 // (POST /api/v1/users)
 func (_ Unimplemented) CreateUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SoftDeleteUser Soft-delete an account (PLAN-0581)
+// SoftDeleteUser Soft-delete an account
 // (DELETE /api/v1/users/{userId})
 func (_ Unimplemented) SoftDeleteUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetUser Admin user detail (PLAN-0581)
+// GetUser Admin user detail
 // (GET /api/v1/users/{userId})
 func (_ Unimplemented) GetUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ResetUserPassword Admin password reset (PLAN-0581)
+// ResetUserPassword Admin password reset
 // (POST /api/v1/users/{userId}/password-reset)
 func (_ Unimplemented) ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ChangeUserStatus Enable or disable an account (PLAN-0581)
+// ChangeUserStatus Enable or disable an account
 // (PATCH /api/v1/users/{userId}/status)
 func (_ Unimplemented) ChangeUserStatus(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24252,6 +30502,12 @@ func (_ Unimplemented) ListWorkspaceImportSourceRoots(w http.ResponseWriter, r *
 // ListWorkspaceImportSources List available workspace import sources
 // (GET /api/v1/workspaces/import-sources)
 func (_ Unimplemented) ListWorkspaceImportSources(w http.ResponseWriter, r *http.Request, params ListWorkspaceImportSourcesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWorkspaceImportSourceDirectory Create one directory below an import source parent
+// (POST /api/v1/workspaces/import-sources)
+func (_ Unimplemented) CreateWorkspaceImportSourceDirectory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24333,39 +30589,7 @@ func (_ Unimplemented) GetWorkspaceAgentEffectiveCap(w http.ResponseWriter, r *h
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWorkspaceAgentMemories [DEPRECATED] List one agent's memory (subject-level route preferred)
-// (GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories)
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) ListWorkspaceAgentMemories(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, params ListWorkspaceAgentMemoriesParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// CreateWorkspaceAgentMemory [DEPRECATED] Write one agent memory assertion (subject-level route preferred)
-// (POST /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories)
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) CreateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// DeleteWorkspaceAgentMemory [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred)
-// (DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId})
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) DeleteWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, memoryId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// UpdateWorkspaceAgentMemory [DEPRECATED] Edit one agent memory assertion (subject-level route preferred)
-// (PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId})
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) UpdateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, memoryId openapi_types.UUID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListWorkspaceAgentSpawnSessions List the child sessions this Workspace Agent has been delegated (workspace-level honest count)
+// ListWorkspaceAgentSpawnSessions List sessions delegated to this Workspace Agent
 // (GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions)
 func (_ Unimplemented) ListWorkspaceAgentSpawnSessions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, principalId openapi_types.UUID, params ListWorkspaceAgentSpawnSessionsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24374,6 +30598,12 @@ func (_ Unimplemented) ListWorkspaceAgentSpawnSessions(w http.ResponseWriter, r 
 // PublishWorkspaceAnnouncement Publish a private or workspace announcement
 // (POST /api/v1/workspaces/{workspaceId}/announcements)
 func (_ Unimplemented) PublishWorkspaceAnnouncement(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaceAuditLogs List workspace governance-log rows
+// (GET /api/v1/workspaces/{workspaceId}/audit-logs)
+func (_ Unimplemented) ListWorkspaceAuditLogs(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceAuditLogsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24461,6 +30691,30 @@ func (_ Unimplemented) PreviewWorkspaceCheckpointRevert(w http.ResponseWriter, r
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetWorkspaceConfig Read this workspace's config layer or its merged effective view
+// (GET /api/v1/workspaces/{workspaceId}/config/{domain})
+func (_ Unimplemented) GetWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, params GetWorkspaceConfigParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutWorkspaceConfig Write one workspace-layer config domain
+// (PUT /api/v1/workspaces/{workspaceId}/config/{domain})
+func (_ Unimplemented) PutWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkspaceConfigMeta Read per-key provenance for this workspace's config layer
+// (GET /api/v1/workspaces/{workspaceId}/config/{domain}/meta)
+func (_ Unimplemented) GetWorkspaceConfigMeta(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, params GetWorkspaceConfigMetaParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteWorkspaceConfig Clear one workspace-layer row so the chain inherits again
+// (DELETE /api/v1/workspaces/{workspaceId}/config/{domain}/{key})
+func (_ Unimplemented) DeleteWorkspaceConfig(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, domain string, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListDecisions List decisions visible in one workspace
 // (GET /api/v1/workspaces/{workspaceId}/decisions)
 func (_ Unimplemented) ListDecisions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListDecisionsParams) {
@@ -24521,9 +30775,27 @@ func (_ Unimplemented) UpdateWorkspaceExecutionMode(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UploadWorkspaceFile Upload a file to a workspace
+// (POST /api/v1/workspaces/{workspaceId}/files/upload)
+func (_ Unimplemented) UploadWorkspaceFile(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetWorkspaceGitStatus User-repository git status (dual-diff "待提交" side)
 // (GET /api/v1/workspaces/{workspaceId}/git-status)
 func (_ Unimplemented) GetWorkspaceGitStatus(w http.ResponseWriter, r *http.Request, workspaceId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGuardSurfaceApplications List applied guard-surface narrowings for a workspace
+// (GET /api/v1/workspaces/{workspaceId}/guards/applications)
+func (_ Unimplemented) ListGuardSurfaceApplications(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListGuardSurfaceApplicationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevertGuardSurfaceApplication Mark one applied guard-surface narrowing reverted
+// (POST /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert)
+func (_ Unimplemented) RevertGuardSurfaceApplication(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24569,18 +30841,6 @@ func (_ Unimplemented) MaterializeWorkspace(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetMcpConfig Get the MCP config of one workspace
-// (GET /api/v1/workspaces/{workspaceId}/mcp-config)
-func (_ Unimplemented) GetMcpConfig(w http.ResponseWriter, r *http.Request, workspaceId string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// PutMcpConfig Replace the MCP config of one workspace
-// (PUT /api/v1/workspaces/{workspaceId}/mcp-config)
-func (_ Unimplemented) PutMcpConfig(w http.ResponseWriter, r *http.Request, workspaceId string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // GetWorkspaceMcpEffective Read the effective MCP servers of one workspace (any member)
 // (GET /api/v1/workspaces/{workspaceId}/mcp-effective)
 func (_ Unimplemented) GetWorkspaceMcpEffective(w http.ResponseWriter, r *http.Request, workspaceId string) {
@@ -24605,19 +30865,19 @@ func (_ Unimplemented) GetWorkspaceMcpServers(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWorkspaceMemberCandidates List not-yet-member accounts for the add-member live search (task-1562)
+// ListWorkspaceMemberCandidates List not-yet-member accounts for the add-member live search
 // (GET /api/v1/workspaces/{workspaceId}/member-candidates)
 func (_ Unimplemented) ListWorkspaceMemberCandidates(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceMemberCandidatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWorkspaceMembers List workspace members (PLAN-0565)
+// ListWorkspaceMembers List workspace members
 // (GET /api/v1/workspaces/{workspaceId}/members)
 func (_ Unimplemented) ListWorkspaceMembers(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AddWorkspaceMember Add an existing account as a workspace member (PLAN-0565)
+// AddWorkspaceMember Add an existing account as a workspace member
 // (POST /api/v1/workspaces/{workspaceId}/members)
 func (_ Unimplemented) AddWorkspaceMember(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24641,25 +30901,25 @@ func (_ Unimplemented) UpdateWorkspaceMemberPermissionDefault(w http.ResponseWri
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RemoveWorkspaceMember Remove one member (PLAN-0565)
+// RemoveWorkspaceMember Remove one member
 // (DELETE /api/v1/workspaces/{workspaceId}/members/{userId})
 func (_ Unimplemented) RemoveWorkspaceMember(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateWorkspaceMemberRole Change one member's role (PLAN-0565)
+// UpdateWorkspaceMemberRole Change one member's role
 // (PATCH /api/v1/workspaces/{workspaceId}/members/{userId})
 func (_ Unimplemented) UpdateWorkspaceMemberRole(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// WorkspaceMemberEffectivePermissions Effective capabilities of one workspace member (task-52)
+// WorkspaceMemberEffectivePermissions Effective capabilities of one workspace member
 // (GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions)
 func (_ Unimplemented) WorkspaceMemberEffectivePermissions(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWorkspaceNestedRepos Nested git repositories discovered in a workspace (PLAN-0641 T2.3, TTL-cached)
+// ListWorkspaceNestedRepos Nested git repositories discovered in a workspace (TTL-cached)
 // (GET /api/v1/workspaces/{workspaceId}/nested-repos)
 func (_ Unimplemented) ListWorkspaceNestedRepos(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24677,19 +30937,19 @@ func (_ Unimplemented) ResolveWorkspaceRefs(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// AddWorkspaceRoot Add a root to a multi-root workspace (PLAN-0639 D39-3)
+// AddWorkspaceRoot Add a root to a multi-root workspace
 // (POST /api/v1/workspaces/{workspaceId}/roots)
 func (_ Unimplemented) AddWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteWorkspaceRoot Soft-delete a root (PLAN-0639 D39-3)
+// DeleteWorkspaceRoot Soft-delete a root
 // (DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId})
 func (_ Unimplemented) DeleteWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, rootId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateWorkspaceRoot Update root alias or position (PLAN-0639 D39-3)
+// UpdateWorkspaceRoot Update root alias or position
 // (PATCH /api/v1/workspaces/{workspaceId}/roots/{rootId})
 func (_ Unimplemented) UpdateWorkspaceRoot(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, rootId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24701,63 +30961,51 @@ func (_ Unimplemented) ReleaseWorkspaceRuntime(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListScheduledTasks List workspace scheduled tasks (PLAN-0489 T1.4)
+// ListScheduledTasks List workspace scheduled tasks
 // (GET /api/v1/workspaces/{workspaceId}/scheduled-tasks)
 func (_ Unimplemented) ListScheduledTasks(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListScheduledTasksParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateScheduledTask Create a scheduled task (human or agent principal, PLAN-0489 T1.4)
+// CreateScheduledTask Create a scheduled task (human or agent principal)
 // (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks)
 func (_ Unimplemented) CreateScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteScheduledTask Cancel a scheduled task (scheduled only; PLAN-0489 T1.4)
+// DeleteScheduledTask Cancel a scheduled task (scheduled only)
 // (DELETE /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId})
 func (_ Unimplemented) DeleteScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetScheduledTask Read one scheduled task (PLAN-0489 T1.4)
+// GetScheduledTask Read one scheduled task
 // (GET /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId})
 func (_ Unimplemented) GetScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PostponeScheduledTask Postpone a scheduled task to a future instant (PLAN-0489 T1.4)
+// PostponeScheduledTask Postpone a scheduled task to a future instant
 // (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/postpone)
 func (_ Unimplemented) PostponeScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RemoveScheduledTask Remove a missed/expired scheduled task (idempotent, PLAN-0489 T1.4)
+// RemoveScheduledTask Remove a missed/expired scheduled task (idempotent)
 // (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/remove)
 func (_ Unimplemented) RemoveScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RerunScheduledTask Rerun a missed/expired scheduled task once (PLAN-0489 T1.4)
+// RerunScheduledTask Rerun a missed/expired scheduled task once
 // (POST /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/rerun)
 func (_ Unimplemented) RerunScheduledTask(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateWorkspaceSession Create a session under an explicit workspace (PLAN-0608)
+// CreateWorkspaceSession Create a session under an explicit workspace
 // (POST /api/v1/workspaces/{workspaceId}/sessions)
 func (_ Unimplemented) CreateWorkspaceSession(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params CreateWorkspaceSessionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// GetWorkspaceStdioServers Get stdio server definitions of one workspace
-// (GET /api/v1/workspaces/{workspaceId}/stdio-servers)
-func (_ Unimplemented) GetWorkspaceStdioServers(w http.ResponseWriter, r *http.Request, workspaceId string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// PutWorkspaceStdioServers Replace stdio server definitions of one workspace
-// (PUT /api/v1/workspaces/{workspaceId}/stdio-servers)
-func (_ Unimplemented) PutWorkspaceStdioServers(w http.ResponseWriter, r *http.Request, workspaceId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24800,6 +31048,18 @@ func (_ Unimplemented) PostApiV1WorkspacesWorkspaceIdTasksTaskIdExecutions(w htt
 // DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId Retire one execution link without deleting the task
 // (DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId})
 func (_ Unimplemented) DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, taskId openapi_types.UUID, linkId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaceTools List tool descriptors with workspace defaults and narrower bounds
+// (GET /api/v1/workspaces/{workspaceId}/tools)
+func (_ Unimplemented) ListWorkspaceTools(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, params ListWorkspaceToolsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutWorkspaceTool Write a workspace default and/or narrower bounds for one tool
+// (PUT /api/v1/workspaces/{workspaceId}/tools/{toolId})
+func (_ Unimplemented) PutWorkspaceTool(w http.ResponseWriter, r *http.Request, workspaceId openapi_types.UUID, toolId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24907,6 +31167,12 @@ func (_ Unimplemented) AgentSummarize(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RecordToolBridgeAudit Record a bounded Agent tool-bridge search or invocation audit event
+// (POST /internal/v1/agent/tool-audit)
+func (_ Unimplemented) RecordToolBridgeAudit(w http.ResponseWriter, r *http.Request, params RecordToolBridgeAuditParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // (GET /internal/v1/agent/tools)
 func (_ Unimplemented) AgentTools(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -24950,6 +31216,24 @@ func (_ Unimplemented) GetPendingChatRunGuidance(w http.ResponseWriter, r *http.
 // ConsumeChatRunGuidance Acknowledge Guidance as injected into the next planning step
 // (POST /internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume)
 func (_ Unimplemented) ConsumeChatRunGuidance(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, guidanceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInterSessionMessages Explicitly list directed messages for the calling run's session
+// (GET /internal/v1/chat/runs/{runId}/inter-session-messages)
+func (_ Unimplemented) ListInterSessionMessages(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ListInterSessionMessagesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendInterSessionMessage Send one directed inter-session message from the calling run
+// (POST /internal/v1/chat/runs/{runId}/inter-session-messages)
+func (_ Unimplemented) SendInterSessionMessage(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InjectInterSessionMessage Mark one directed message as explicitly pulled into the calling run
+// (POST /internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject)
+func (_ Unimplemented) InjectInterSessionMessage(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, messageId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25039,6 +31323,18 @@ func (_ Unimplemented) GetCredentialRotationStatus(w http.ResponseWriter, r *htt
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SearchHarnessHistoryForRun Run-scoped Agent search over imported harness history
+// (GET /internal/v1/harness/runs/{runId}/history/search)
+func (_ Unimplemented) SearchHarnessHistoryForRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params SearchHarnessHistoryForRunParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReadHarnessHistorySessionForRun Run-scoped Agent read of one imported harness session
+// (GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId})
+func (_ Unimplemented) ReadHarnessHistorySessionForRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, sessionId openapi_types.UUID, params ReadHarnessHistorySessionForRunParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DispatchLlmRequest Forward a rendered LLM request to its provider (CP passthrough)
 // (POST /internal/v1/llm/dispatch)
 func (_ Unimplemented) DispatchLlmRequest(w http.ResponseWriter, r *http.Request) {
@@ -25061,55 +31357,55 @@ func (_ Unimplemented) BrokerOAuthToken(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPluginKv List a plugin KV namespace (PLAN-0691 T1.5 API-4)
+// ListPluginKv List a plugin KV namespace ( API-4)
 // (GET /internal/v1/plugin-bindings/{bindingId}/kv/{namespace})
 func (_ Unimplemented) ListPluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, params ListPluginKvParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeletePluginKv Delete one plugin KV key (PLAN-0691 T1.5 API-3/API-9)
+// DeletePluginKv Delete one plugin KV key ( API-3/API-9)
 // (DELETE /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 func (_ Unimplemented) DeletePluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string, params DeletePluginKvParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ReadPluginKv Read one plugin KV key (PLAN-0691 T1.5 API-1)
+// ReadPluginKv Read one plugin KV key ( API-1)
 // (GET /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 func (_ Unimplemented) ReadPluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// WritePluginKv Write one plugin KV key with CAS (PLAN-0691 T1.5 API-2/API-9)
+// WritePluginKv Write one plugin KV key with CAS ( API-2/API-9)
 // (PUT /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key})
 func (_ Unimplemented) WritePluginKv(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, namespace string, key string, params WritePluginKvParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListPluginRecords Query one plugin records collection (PLAN-0691 T1.5 API-6/API-12)
+// ListPluginRecords Query one plugin records collection ( API-6/API-12)
 // (GET /internal/v1/plugin-bindings/{bindingId}/records/{collection})
 func (_ Unimplemented) ListPluginRecords(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, params ListPluginRecordsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreatePluginRecord Create one plugin record (PLAN-0691 T1.5 API-5)
+// CreatePluginRecord Create one plugin record ( API-5)
 // (POST /internal/v1/plugin-bindings/{bindingId}/records/{collection})
 func (_ Unimplemented) CreatePluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeletePluginRecord Delete one plugin record (PLAN-0691 T1.5 API-7)
+// DeletePluginRecord Delete one plugin record ( API-7)
 // (DELETE /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 func (_ Unimplemented) DeletePluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ReadPluginRecord Read one plugin record (PLAN-0691 T1.5 API-6)
+// ReadPluginRecord Read one plugin record ( API-6)
 // (GET /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 func (_ Unimplemented) ReadPluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpsertPluginRecord Upsert one plugin record (PLAN-0691 T1.5 API-5/API-10)
+// UpsertPluginRecord Upsert one plugin record ( API-5/API-10)
 // (PUT /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id})
 func (_ Unimplemented) UpsertPluginRecord(w http.ResponseWriter, r *http.Request, bindingId openapi_types.UUID, collection string, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -25303,13 +31599,6 @@ func (_ Unimplemented) StopMcpSession(w http.ResponseWriter, r *http.Request, wo
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// (POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn)
-//
-// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-func (_ Unimplemented) SpawnMcpSessionRetired(w http.ResponseWriter, r *http.Request, workspaceId string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // (POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId})
 func (_ Unimplemented) StdioMcp(w http.ResponseWriter, r *http.Request, workspaceId string, serverId string) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -25438,6 +31727,32 @@ func (siw *ServerInterfaceWrapper) UpdateAgentPrincipalDocuments(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// CloneAgentPrincipal operation middleware
+func (siw *ServerInterfaceWrapper) CloneAgentPrincipal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloneAgentPrincipal(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisableAgentPrincipal operation middleware
 func (siw *ServerInterfaceWrapper) DisableAgentPrincipal(w http.ResponseWriter, r *http.Request) {
 
@@ -25455,6 +31770,74 @@ func (siw *ServerInterfaceWrapper) DisableAgentPrincipal(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DisableAgentPrincipal(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableAgentPrincipal operation middleware
+func (siw *ServerInterfaceWrapper) EnableAgentPrincipal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableAgentPrincipal(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentPrincipalGovernance operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentPrincipalGovernance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAgentPrincipalGovernanceParams
+
+	// ------------- Required query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentPrincipalGovernance(w, r, principalId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25561,6 +31944,67 @@ func (siw *ServerInterfaceWrapper) CreateAgentMemory(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ExportAgentMemoriesOwn operation middleware
+func (siw *ServerInterfaceWrapper) ExportAgentMemoriesOwn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAgentMemoriesOwn(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgentMemoryOwn operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentMemoryOwn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memoryId" -------------
+	var memoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memoryId", chi.URLParam(r, "memoryId"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentMemoryOwn(w, r, principalId, memoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteAgentMemory operation middleware
 func (siw *ServerInterfaceWrapper) DeleteAgentMemory(w http.ResponseWriter, r *http.Request) {
 
@@ -25612,6 +32056,57 @@ func (siw *ServerInterfaceWrapper) DeleteAgentMemory(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ReadAgentMemoryOwner operation middleware
+func (siw *ServerInterfaceWrapper) ReadAgentMemoryOwner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memoryId" -------------
+	var memoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memoryId", chi.URLParam(r, "memoryId"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadAgentMemoryOwnerParams
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAgentMemoryOwner(w, r, principalId, memoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateAgentMemory operation middleware
 func (siw *ServerInterfaceWrapper) UpdateAgentMemory(w http.ResponseWriter, r *http.Request) {
 
@@ -25654,6 +32149,32 @@ func (siw *ServerInterfaceWrapper) UpdateAgentMemory(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAgentMemory(w, r, principalId, memoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TransferAgentPrincipalOwner operation middleware
+func (siw *ServerInterfaceWrapper) TransferAgentPrincipalOwner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TransferAgentPrincipalOwner(w, r, principalId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25885,6 +32406,32 @@ func (siw *ServerInterfaceWrapper) UnbindAgentPrincipalRole(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// SaveAgentPrincipalAsTemplate operation middleware
+func (siw *ServerInterfaceWrapper) SaveAgentPrincipalAsTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveAgentPrincipalAsTemplate(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAgentPrincipalSessions operation middleware
 func (siw *ServerInterfaceWrapper) ListAgentPrincipalSessions(w http.ResponseWriter, r *http.Request) {
 
@@ -26088,6 +32635,93 @@ func (siw *ServerInterfaceWrapper) UnbindAgentPrincipalSkill(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ListAgentUserDataConsents operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentUserDataConsents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentUserDataConsents(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantAgentUserDataConsent operation middleware
+func (siw *ServerInterfaceWrapper) GrantAgentUserDataConsent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantAgentUserDataConsent(w, r, principalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeAgentUserDataConsent operation middleware
+func (siw *ServerInterfaceWrapper) RevokeAgentUserDataConsent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "principalId" -------------
+	var principalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "consentId" -------------
+	var consentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "consentId", chi.URLParam(r, "consentId"), &consentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "consentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeAgentUserDataConsent(w, r, principalId, consentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAgentTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListAgentTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -26123,8 +32757,259 @@ func (siw *ServerInterfaceWrapper) ListAgentTemplates(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "includeArchived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeArchived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeArchived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeArchived", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAgentTemplates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgentTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveAgentTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BumpAgentTemplateVersion operation middleware
+func (siw *ServerInterfaceWrapper) BumpAgentTemplateVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BumpAgentTemplateVersion(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentTemplateReferences operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentTemplateReferences(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentTemplateReferences(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyAgentTemplateSync operation middleware
+func (siw *ServerInterfaceWrapper) ApplyAgentTemplateSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyAgentTemplateSync(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewAgentTemplateSync operation middleware
+func (siw *ServerInterfaceWrapper) PreviewAgentTemplateSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewAgentTemplateSyncParams
+
+	// ------------- Required query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "principalId", r.URL.Query(), &params.PrincipalId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewAgentTemplateSync(w, r, templateId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentTemplateVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentTemplateVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentTemplateVersions(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26326,6 +33211,150 @@ func (siw *ServerInterfaceWrapper) ValidateApiRequestTemplate(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ValidateApiRequestTemplate(w, r, apiTypeId, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateApiRequestTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateApiRequestTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "layer" -------------
+	var layer CreateApiRequestTemplateParamsLayer
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layer", chi.URLParam(r, "layer"), &layer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layer", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateApiRequestTemplateParams
+
+	// ------------- Optional query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateApiRequestTemplate(w, r, layer, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetApiRequestTemplateBinding operation middleware
+func (siw *ServerInterfaceWrapper) SetApiRequestTemplateBinding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "layer" -------------
+	var layer SetApiRequestTemplateBindingParamsLayer
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layer", chi.URLParam(r, "layer"), &layer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", chi.URLParam(r, "connectionId"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetApiRequestTemplateBindingParams
+
+	// ------------- Optional query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetApiRequestTemplateBinding(w, r, layer, connectionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AppendApiRequestTemplateRevision operation middleware
+func (siw *ServerInterfaceWrapper) AppendApiRequestTemplateRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "layer" -------------
+	var layer AppendApiRequestTemplateRevisionParamsLayer
+
+	err = runtime.BindStyledParameterWithOptions("simple", "layer", chi.URLParam(r, "layer"), &layer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", chi.URLParam(r, "templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AppendApiRequestTemplateRevisionParams
+
+	// ------------- Optional query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AppendApiRequestTemplateRevision(w, r, layer, templateId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26587,6 +33616,104 @@ func (siw *ServerInterfaceWrapper) GetAuditEntryDetail(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditEntryDetail(w, r, pType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAuditInstance operation middleware
+func (siw *ServerInterfaceWrapper) ListAuditInstance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAuditInstanceParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceType" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceType", r.URL.Query(), &params.ResourceType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceType"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceType", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAuditInstance(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26911,6 +34038,241 @@ func (siw *ServerInterfaceWrapper) PutBrowserToolsAllowlist(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListCalendars operation middleware
+func (siw *ServerInterfaceWrapper) ListCalendars(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCalendarsParams
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCalendars(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCalendar operation middleware
+func (siw *ServerInterfaceWrapper) CreateCalendar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCalendar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCalendar operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCalendar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "calendarId" -------------
+	var calendarId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "calendarId", chi.URLParam(r, "calendarId"), &calendarId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "calendarId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCalendar(w, r, calendarId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BreakGlassCalendar operation middleware
+func (siw *ServerInterfaceWrapper) BreakGlassCalendar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "calendarId" -------------
+	var calendarId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "calendarId", chi.URLParam(r, "calendarId"), &calendarId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "calendarId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BreakGlassCalendarParams
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BreakGlassCalendar(w, r, calendarId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCalendarEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListCalendarEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "calendarId" -------------
+	var calendarId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "calendarId", chi.URLParam(r, "calendarId"), &calendarId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "calendarId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCalendarEventsParams
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCalendarEvents(w, r, calendarId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetApiV1CalendarEvents operation middleware
 func (siw *ServerInterfaceWrapper) GetApiV1CalendarEvents(w http.ResponseWriter, r *http.Request) {
 
@@ -26929,6 +34291,32 @@ func (siw *ServerInterfaceWrapper) GetApiV1CalendarEvents(w http.ResponseWriter,
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "calendarIds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "calendarIds", r.URL.Query(), &params.CalendarIds, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "calendarIds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "calendarIds", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
 		}
 		return
 	}
@@ -26988,6 +34376,48 @@ func (siw *ServerInterfaceWrapper) PostApiV1CalendarEvents(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostApiV1CalendarEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadCalendarEvent operation middleware
+func (siw *ServerInterfaceWrapper) ReadCalendarEvent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "eventId" -------------
+	var eventId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "eventId", chi.URLParam(r, "eventId"), &eventId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadCalendarEventParams
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadCalendarEvent(w, r, eventId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28073,48 +35503,6 @@ func (siw *ServerInterfaceWrapper) DeleteWorkspaceDefaultConfig(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
-// PutWorkspaceConfig operation middleware
-func (siw *ServerInterfaceWrapper) PutWorkspaceConfig(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "domain" -------------
-	var domain string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "domain", chi.URLParam(r, "domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params PutWorkspaceConfigParams
-
-	// ------------- Required query parameter "workspaceId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutWorkspaceConfig(w, r, domain, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -28770,20 +36158,6 @@ func (siw *ServerInterfaceWrapper) ChatEvents(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// UploadFile operation middleware
-func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UploadFile(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetFile operation middleware
 func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Request) {
 
@@ -28791,9 +36165,9 @@ func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Reques
 	_ = err
 
 	// ------------- Path parameter "fileId" -------------
-	var fileId string
+	var fileId openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
@@ -28823,8 +36197,357 @@ func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Reques
 
 	}
 
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFile(w, r, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BrowseHarnessHistory operation middleware
+func (siw *ServerInterfaceWrapper) BrowseHarnessHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BrowseHarnessHistoryParams
+
+	// ------------- Optional query parameter "sourceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceKind", r.URL.Query(), &params.SourceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project", r.URL.Query(), &params.Project, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BrowseHarnessHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHarnessHistoryDetections operation middleware
+func (siw *ServerInterfaceWrapper) ListHarnessHistoryDetections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListHarnessHistoryDetectionsParams
+
+	// ------------- Optional query parameter "sourceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceKind", r.URL.Query(), &params.SourceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHarnessHistoryDetections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchHarnessHistory operation middleware
+func (siw *ServerInterfaceWrapper) SearchHarnessHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchHarnessHistoryParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sourceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceKind", r.URL.Query(), &params.SourceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchHarnessHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadHarnessHistorySession operation middleware
+func (siw *ServerInterfaceWrapper) ReadHarnessHistorySession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadHarnessHistorySessionParams
+
+	// ------------- Optional query parameter "includeDsh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeDsh", r.URL.Query(), &params.IncludeDsh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeDsh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeDsh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadHarnessHistorySession(w, r, sessionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunHarnessImport operation middleware
+func (siw *ServerInterfaceWrapper) RunHarnessImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RunHarnessImportParams
+
+	// ------------- Optional query parameter "sourceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceKind", r.URL.Query(), &params.SourceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "dryRun" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "dryRun", r.URL.Query(), &params.DryRun, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "dryRun"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dryRun", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunHarnessImport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayHarnessSession operation middleware
+func (siw *ServerInterfaceWrapper) ReplayHarnessSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sourceSessionId" -------------
+	var sourceSessionId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sourceSessionId", chi.URLParam(r, "sourceSessionId"), &sourceSessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceSessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayHarnessSession(w, r, sourceSessionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28968,6 +36691,74 @@ func (siw *ServerInterfaceWrapper) GetInstanceIdentity(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ReadInstanceManifest operation middleware
+func (siw *ServerInterfaceWrapper) ReadInstanceManifest(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadInstanceManifest(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchInstanceManifest operation middleware
+func (siw *ServerInterfaceWrapper) PatchInstanceManifest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PatchInstanceManifestParams
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchInstanceManifest(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInstanceMcpServers operation middleware
 func (siw *ServerInterfaceWrapper) ListInstanceMcpServers(w http.ResponseWriter, r *http.Request) {
 
@@ -29018,9 +36809,9 @@ func (siw *ServerInterfaceWrapper) ListMcpBudgetCaps(w http.ResponseWriter, r *h
 		return
 	}
 
-	// ------------- Required query parameter "scopeId" -------------
+	// ------------- Optional query parameter "scopeId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "scopeId", r.URL.Query(), &params.ScopeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
@@ -29047,6 +36838,65 @@ func (siw *ServerInterfaceWrapper) PutMcpBudgetCap(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutMcpBudgetCap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMcpBudgetSnapshot operation middleware
+func (siw *ServerInterfaceWrapper) GetMcpBudgetSnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMcpBudgetSnapshotParams
+
+	// ------------- Required query parameter "scopeKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scopeKind", r.URL.Query(), &params.ScopeKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "serverName" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "serverName", r.URL.Query(), &params.ServerName, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serverName"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverName", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMcpBudgetSnapshot(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29258,6 +37108,62 @@ func (siw *ServerInterfaceWrapper) InstallInstanceMcpNodeRuntime(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
+// GetNodeDownloadProxy operation middleware
+func (siw *ServerInterfaceWrapper) GetNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNodeDownloadProxy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutNodeDownloadProxy operation middleware
+func (siw *ServerInterfaceWrapper) PutNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutNodeDownloadProxy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutNodeDownloadProxyEntry operation middleware
+func (siw *ServerInterfaceWrapper) PutNodeDownloadProxyEntry(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutNodeDownloadProxyEntry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestNodeDownloadProxy operation middleware
+func (siw *ServerInterfaceWrapper) TestNodeDownloadProxy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestNodeDownloadProxy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteInstanceMcpServer operation middleware
 func (siw *ServerInterfaceWrapper) DeleteInstanceMcpServer(w http.ResponseWriter, r *http.Request) {
 
@@ -29364,6 +37270,92 @@ func (siw *ServerInterfaceWrapper) TransferInstanceOwner(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ListInstanceTools operation middleware
+func (siw *ServerInterfaceWrapper) ListInstanceTools(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstanceToolsParams
+
+	// ------------- Optional query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sessionId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sessionId", r.URL.Query(), &params.SessionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sessionId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstanceTools(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutInstanceTool operation middleware
+func (siw *ServerInterfaceWrapper) PutInstanceTool(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "toolId" -------------
+	var toolId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "toolId", chi.URLParam(r, "toolId"), &toolId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "toolId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutInstanceTool(w, r, toolId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstanceUserUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetInstanceUserUsage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstanceUserUsage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // IngestLogs operation middleware
 func (siw *ServerInterfaceWrapper) IngestLogs(w http.ResponseWriter, r *http.Request) {
 
@@ -29425,6 +37417,62 @@ func (siw *ServerInterfaceWrapper) MyPermissions(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MyPermissions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetMyUsage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyUsage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadMemberSubjectSummary operation middleware
+func (siw *ServerInterfaceWrapper) ReadMemberSubjectSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadMemberSubjectSummaryParams
+
+	// ------------- Required query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "workspaceId", r.URL.Query(), &params.WorkspaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadMemberSubjectSummary(w, r, userId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30938,6 +38986,488 @@ func (siw *ServerInterfaceWrapper) ListAggregatedScheduledTasks(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// ListScratchpadNotebooks operation middleware
+func (siw *ServerInterfaceWrapper) ListScratchpadNotebooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScratchpadNotebooksParams
+
+	// ------------- Optional query parameter "includeArchived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeArchived", r.URL.Query(), &params.IncludeArchived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeArchived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeArchived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScratchpadNotebooks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) CreateScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateScratchpadNotebook(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) ReadScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) SaveScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminReadScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) AdminReadScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminReadScratchpadNotebookParams
+
+	// ------------- Required query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminReadScratchpadNotebook(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AppendScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) AppendScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AppendScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) ClearScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportScratchpadNotebookFile operation middleware
+func (siw *ServerInterfaceWrapper) ImportScratchpadNotebookFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportScratchpadNotebookFile(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadScratchpadNotebookRange operation middleware
+func (siw *ServerInterfaceWrapper) ReadScratchpadNotebookRange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadScratchpadNotebookRangeParams
+
+	// ------------- Optional query parameter "agentPrincipalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentPrincipalId", r.URL.Query(), &params.AgentPrincipalId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentPrincipalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentPrincipalId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "reason" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "reason", r.URL.Query(), &params.Reason, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "reason"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reason", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fromLine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fromLine", r.URL.Query(), &params.FromLine, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fromLine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fromLine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fromParagraph" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fromParagraph", r.URL.Query(), &params.FromParagraph, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fromParagraph"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fromParagraph", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxLines" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxLines", r.URL.Query(), &params.MaxLines, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxLines"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxLines", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxParagraphs" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxParagraphs", r.URL.Query(), &params.MaxParagraphs, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxParagraphs"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxParagraphs", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "everyN" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "everyN", r.URL.Query(), &params.EveryN, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "everyN"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "everyN", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "query"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "query", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursorRevision" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursorRevision", r.URL.Query(), &params.CursorRevision, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursorRevision"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursorRevision", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursorLine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursorLine", r.URL.Query(), &params.CursorLine, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursorLine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursorLine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursorParagraph" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursorParagraph", r.URL.Query(), &params.CursorParagraph, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursorParagraph"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursorParagraph", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadScratchpadNotebookRange(w, r, notebookId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceScratchpadNotebookRange operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceScratchpadNotebookRange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceScratchpadNotebookRange(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreScratchpadNotebook operation middleware
+func (siw *ServerInterfaceWrapper) RestoreScratchpadNotebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notebookId" -------------
+	var notebookId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notebookId", chi.URLParam(r, "notebookId"), &notebookId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notebookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreScratchpadNotebook(w, r, notebookId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSessions operation middleware
 func (siw *ServerInterfaceWrapper) ListSessions(w http.ResponseWriter, r *http.Request) {
 
@@ -31233,9 +39763,9 @@ func (siw *ServerInterfaceWrapper) DeleteAttachment(w http.ResponseWriter, r *ht
 	}
 
 	// ------------- Path parameter "fileId" -------------
-	var fileId string
+	var fileId openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
@@ -31268,9 +39798,9 @@ func (siw *ServerInterfaceWrapper) GetAttachment(w http.ResponseWriter, r *http.
 	}
 
 	// ------------- Path parameter "fileId" -------------
-	var fileId string
+	var fileId openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
 		return
@@ -31488,6 +40018,69 @@ func (siw *ServerInterfaceWrapper) PatchSessionConfig(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PatchSessionConfig(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetSessionConfigKey operation middleware
+func (siw *ServerInterfaceWrapper) ResetSessionConfigKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ResetSessionConfigKeyParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetSessionConfigKey(w, r, sessionId, key, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31831,6 +40424,82 @@ func (siw *ServerInterfaceWrapper) ForkSession(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ForkSession(w, r, sessionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSessionGrant operation middleware
+func (siw *ServerInterfaceWrapper) GetSessionGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSessionGrant(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSessionGrant operation middleware
+func (siw *ServerInterfaceWrapper) PutSessionGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutSessionGrantParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSessionGrant(w, r, sessionId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32442,6 +41111,67 @@ func (siw *ServerInterfaceWrapper) RevokeSessionTemporaryGrant(w http.ResponseWr
 	handler.ServeHTTP(w, r)
 }
 
+// ListSessionTools operation middleware
+func (siw *ServerInterfaceWrapper) ListSessionTools(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSessionTools(w, r, sessionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSessionTool operation middleware
+func (siw *ServerInterfaceWrapper) PutSessionTool(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "toolId" -------------
+	var toolId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "toolId", chi.URLParam(r, "toolId"), &toolId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "toolId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSessionTool(w, r, sessionId, toolId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetApiV1SessionsSessionIdWorkspaceTasks operation middleware
 func (siw *ServerInterfaceWrapper) GetApiV1SessionsSessionIdWorkspaceTasks(w http.ResponseWriter, r *http.Request) {
 
@@ -32695,6 +41425,171 @@ func (siw *ServerInterfaceWrapper) UserEvents(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UserEvents(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserLayoutGlobal operation middleware
+func (siw *ServerInterfaceWrapper) GetUserLayoutGlobal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserLayoutGlobal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchUserLayoutGlobal operation middleware
+func (siw *ServerInterfaceWrapper) PatchUserLayoutGlobal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchUserLayoutGlobal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserLayoutWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) GetUserLayoutWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserLayoutWorkspace(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchUserLayoutWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) PatchUserLayoutWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchUserLayoutWorkspace(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSecurityAccessNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListSecurityAccessNotifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSecurityAccessNotificationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unreadOnly" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unreadOnly", r.URL.Query(), &params.UnreadOnly, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unreadOnly"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unreadOnly", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSecurityAccessNotifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkSecurityAccessNotificationRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkSecurityAccessNotificationRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notificationId" -------------
+	var notificationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notificationId", chi.URLParam(r, "notificationId"), &notificationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notificationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkSecurityAccessNotificationRead(w, r, notificationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33324,6 +42219,20 @@ func (siw *ServerInterfaceWrapper) ListWorkspaceImportSources(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// CreateWorkspaceImportSourceDirectory operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkspaceImportSourceDirectory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkspaceImportSourceDirectory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMxcInstallSnapshot operation middleware
 func (siw *ServerInterfaceWrapper) GetMxcInstallSnapshot(w http.ResponseWriter, r *http.Request) {
 
@@ -33691,180 +42600,6 @@ func (siw *ServerInterfaceWrapper) GetWorkspaceAgentEffectiveCap(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
-// ListWorkspaceAgentMemories operation middleware
-func (siw *ServerInterfaceWrapper) ListWorkspaceAgentMemories(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "principalId" -------------
-	var principalId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListWorkspaceAgentMemoriesParams
-
-	// ------------- Optional query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWorkspaceAgentMemories(w, r, workspaceId, principalId, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateWorkspaceAgentMemory operation middleware
-func (siw *ServerInterfaceWrapper) CreateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "principalId" -------------
-	var principalId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateWorkspaceAgentMemory(w, r, workspaceId, principalId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteWorkspaceAgentMemory operation middleware
-func (siw *ServerInterfaceWrapper) DeleteWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "principalId" -------------
-	var principalId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "memoryId" -------------
-	var memoryId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "memoryId", chi.URLParam(r, "memoryId"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memoryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteWorkspaceAgentMemory(w, r, workspaceId, principalId, memoryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateWorkspaceAgentMemory operation middleware
-func (siw *ServerInterfaceWrapper) UpdateWorkspaceAgentMemory(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "principalId" -------------
-	var principalId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "principalId", chi.URLParam(r, "principalId"), &principalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "memoryId" -------------
-	var memoryId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "memoryId", chi.URLParam(r, "memoryId"), &memoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memoryId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateWorkspaceAgentMemory(w, r, workspaceId, principalId, memoryId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListWorkspaceAgentSpawnSessions operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkspaceAgentSpawnSessions(w http.ResponseWriter, r *http.Request) {
 
@@ -33959,6 +42694,113 @@ func (siw *ServerInterfaceWrapper) PublishWorkspaceAnnouncement(w http.ResponseW
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishWorkspaceAnnouncement(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspaceAuditLogs operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaceAuditLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspaceAuditLogsParams
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actorId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actorId", r.URL.Query(), &params.ActorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actorId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actorId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "size", r.URL.Query(), &params.Size, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaceAuditLogs(w, r, workspaceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34433,6 +43275,200 @@ func (siw *ServerInterfaceWrapper) PreviewWorkspaceCheckpointRevert(w http.Respo
 	handler.ServeHTTP(w, r)
 }
 
+// GetWorkspaceConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", chi.URLParam(r, "domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkspaceConfigParams
+
+	// ------------- Optional query parameter "layer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "layer", r.URL.Query(), &params.Layer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "layer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layer", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeMeta" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeMeta", r.URL.Query(), &params.IncludeMeta, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeMeta"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeMeta", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkspaceConfig(w, r, workspaceId, domain, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutWorkspaceConfig operation middleware
+func (siw *ServerInterfaceWrapper) PutWorkspaceConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", chi.URLParam(r, "domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutWorkspaceConfig(w, r, workspaceId, domain)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkspaceConfigMeta operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceConfigMeta(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", chi.URLParam(r, "domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWorkspaceConfigMetaParams
+
+	// ------------- Optional query parameter "layer" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "layer", r.URL.Query(), &params.Layer, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "layer"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "layer", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkspaceConfigMeta(w, r, workspaceId, domain, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkspaceConfig operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspaceConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "domain" -------------
+	var domain string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "domain", chi.URLParam(r, "domain"), &domain, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "domain", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspaceConfig(w, r, workspaceId, domain, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListDecisions operation middleware
 func (siw *ServerInterfaceWrapper) ListDecisions(w http.ResponseWriter, r *http.Request) {
 
@@ -34789,6 +43825,32 @@ func (siw *ServerInterfaceWrapper) UpdateWorkspaceExecutionMode(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// UploadWorkspaceFile operation middleware
+func (siw *ServerInterfaceWrapper) UploadWorkspaceFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadWorkspaceFile(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetWorkspaceGitStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetWorkspaceGitStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -34806,6 +43868,96 @@ func (siw *ServerInterfaceWrapper) GetWorkspaceGitStatus(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetWorkspaceGitStatus(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGuardSurfaceApplications operation middleware
+func (siw *ServerInterfaceWrapper) ListGuardSurfaceApplications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGuardSurfaceApplicationsParams
+
+	// ------------- Optional query parameter "runId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "runId", r.URL.Query(), &params.RunId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "runId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGuardSurfaceApplications(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevertGuardSurfaceApplication operation middleware
+func (siw *ServerInterfaceWrapper) RevertGuardSurfaceApplication(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertGuardSurfaceApplication(w, r, workspaceId, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35076,58 +44228,6 @@ func (siw *ServerInterfaceWrapper) MaterializeWorkspace(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MaterializeWorkspace(w, r, workspaceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetMcpConfig operation middleware
-func (siw *ServerInterfaceWrapper) GetMcpConfig(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetMcpConfig(w, r, workspaceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PutMcpConfig operation middleware
-func (siw *ServerInterfaceWrapper) PutMcpConfig(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutMcpConfig(w, r, workspaceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36122,58 +45222,6 @@ func (siw *ServerInterfaceWrapper) CreateWorkspaceSession(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// GetWorkspaceStdioServers operation middleware
-func (siw *ServerInterfaceWrapper) GetWorkspaceStdioServers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetWorkspaceStdioServers(w, r, workspaceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PutWorkspaceStdioServers operation middleware
-func (siw *ServerInterfaceWrapper) PutWorkspaceStdioServers(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutWorkspaceStdioServers(w, r, workspaceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // GetApiV1WorkspacesWorkspaceIdTasks operation middleware
 func (siw *ServerInterfaceWrapper) GetApiV1WorkspacesWorkspaceIdTasks(w http.ResponseWriter, r *http.Request) {
 
@@ -36417,6 +45465,83 @@ func (siw *ServerInterfaceWrapper) DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdEx
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId(w, r, workspaceId, taskId, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspaceTools operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaceTools(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspaceToolsParams
+
+	// ------------- Optional query parameter "sessionId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sessionId", r.URL.Query(), &params.SessionId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sessionId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaceTools(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutWorkspaceTool operation middleware
+func (siw *ServerInterfaceWrapper) PutWorkspaceTool(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "toolId" -------------
+	var toolId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "toolId", chi.URLParam(r, "toolId"), &toolId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "toolId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutWorkspaceTool(w, r, workspaceId, toolId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37078,6 +46203,66 @@ func (siw *ServerInterfaceWrapper) AgentSummarize(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RecordToolBridgeAudit operation middleware
+func (siw *ServerInterfaceWrapper) RecordToolBridgeAudit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RecordToolBridgeAuditParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Chat-Run-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Chat-Run-Id")]; found {
+		var XChatRunId openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Chat-Run-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Chat-Run-Id", valueList[0], &XChatRunId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Chat-Run-Id", Err: err})
+			return
+		}
+
+		params.XChatRunId = &XChatRunId
+
+	}
+
+	// ------------- Optional header parameter "X-Session-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Session-Id")]; found {
+		var XSessionId openapi_types.UUID
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Session-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Session-Id", valueList[0], &XSessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Session-Id", Err: err})
+			return
+		}
+
+		params.XSessionId = &XSessionId
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordToolBridgeAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AgentTools operation middleware
 func (siw *ServerInterfaceWrapper) AgentTools(w http.ResponseWriter, r *http.Request) {
 
@@ -37296,6 +46481,109 @@ func (siw *ServerInterfaceWrapper) ConsumeChatRunGuidance(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConsumeChatRunGuidance(w, r, runId, guidanceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInterSessionMessages operation middleware
+func (siw *ServerInterfaceWrapper) ListInterSessionMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInterSessionMessagesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInterSessionMessages(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendInterSessionMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendInterSessionMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendInterSessionMessage(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InjectInterSessionMessage operation middleware
+func (siw *ServerInterfaceWrapper) InjectInterSessionMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", chi.URLParam(r, "messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InjectInterSessionMessage(w, r, runId, messageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37803,6 +47091,125 @@ func (siw *ServerInterfaceWrapper) GetCredentialRotationStatus(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCredentialRotationStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchHarnessHistoryForRun operation middleware
+func (siw *ServerInterfaceWrapper) SearchHarnessHistoryForRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchHarnessHistoryForRunParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sourceKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sourceKind", r.URL.Query(), &params.SourceKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sourceKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sourceKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchHarnessHistoryForRun(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadHarnessHistorySessionForRun operation middleware
+func (siw *ServerInterfaceWrapper) ReadHarnessHistorySessionForRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sessionId" -------------
+	var sessionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sessionId", chi.URLParam(r, "sessionId"), &sessionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sessionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadHarnessHistorySessionForRunParams
+
+	// ------------- Optional query parameter "includeDsh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeDsh", r.URL.Query(), &params.IncludeDsh, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeDsh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeDsh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadHarnessHistorySessionForRun(w, r, runId, sessionId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39459,32 +48866,6 @@ func (siw *ServerInterfaceWrapper) StopMcpSession(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// SpawnMcpSessionRetired operation middleware
-func (siw *ServerInterfaceWrapper) SpawnMcpSessionRetired(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "workspaceId" -------------
-	var workspaceId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", chi.URLParam(r, "workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SpawnMcpSessionRetired(w, r, workspaceId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // StdioMcp operation middleware
 func (siw *ServerInterfaceWrapper) StdioMcp(w http.ResponseWriter, r *http.Request) {
 
@@ -39725,7 +49106,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/agent-principals/{principalId}", wrapper.UpdateAgentPrincipalDocuments)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/clone", wrapper.CloneAgentPrincipal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/disable", wrapper.DisableAgentPrincipal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/enable", wrapper.EnableAgentPrincipal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/governance", wrapper.GetAgentPrincipalGovernance)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories", wrapper.ListAgentMemories)
@@ -39734,10 +49124,22 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories", wrapper.CreateAgentMemory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories/export", wrapper.ExportAgentMemoriesOwn)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories/own/{memoryId}", wrapper.DeleteAgentMemoryOwn)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories/{memoryId}", wrapper.DeleteAgentMemory)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories/{memoryId}", wrapper.ReadAgentMemoryOwner)
+	})
+	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/agent-principals/{principalId}/memories/{memoryId}", wrapper.UpdateAgentMemory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/owner", wrapper.TransferAgentPrincipalOwner)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/persona/revisions", wrapper.ListAgentPrincipalPersonaRevisions)
@@ -39755,6 +49157,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/agent-principals/{principalId}/presets/{bindingId}", wrapper.UnbindAgentPrincipalRole)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-principals/{principalId}/save-as-template", wrapper.SaveAgentPrincipalAsTemplate)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/sessions", wrapper.ListAgentPrincipalSessions)
 	})
 	r.Group(func(r chi.Router) {
@@ -39767,7 +49172,43 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/agent-principals/{principalId}/skills/{bindingId}", wrapper.UnbindAgentPrincipalSkill)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-principals/{principalId}/user-data-consents", wrapper.ListAgentUserDataConsents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/agent-principals/{principalId}/user-data-consents", wrapper.GrantAgentUserDataConsent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/agent-principals/{principalId}/user-data-consents/{consentId}", wrapper.RevokeAgentUserDataConsent)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/agent-templates", wrapper.ListAgentTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-templates", wrapper.CreateAgentTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-templates/{templateId}", wrapper.GetAgentTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/agent-templates/{templateId}", wrapper.UpdateAgentTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-templates/{templateId}/archive", wrapper.ArchiveAgentTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-templates/{templateId}/bump-version", wrapper.BumpAgentTemplateVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-templates/{templateId}/references", wrapper.ListAgentTemplateReferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/agent-templates/{templateId}/sync", wrapper.ApplyAgentTemplateSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-templates/{templateId}/sync-diff", wrapper.PreviewAgentTemplateSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/agent-templates/{templateId}/versions", wrapper.ListAgentTemplateVersions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/announcements", wrapper.ListAnnouncements)
@@ -39794,6 +49235,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/api-input-types/{apiTypeId}/versions/{version}/validate", wrapper.ValidateApiRequestTemplate)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/api-request-templates/{layer}", wrapper.CreateApiRequestTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/api-request-templates/{layer}/connections/{connectionId}/binding", wrapper.SetApiRequestTemplateBinding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/api-request-templates/{layer}/{templateId}/revisions", wrapper.AppendApiRequestTemplateRevision)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/approvals/pending", wrapper.ListPendingApprovals)
 	})
 	r.Group(func(r chi.Router) {
@@ -39807,6 +49257,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/audit/entries/{type}/{id}", wrapper.GetAuditEntryDetail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/audit/instance", wrapper.ListAuditInstance)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/auth/bootstrap-status", wrapper.AuthBootstrapStatus)
@@ -39857,10 +49310,28 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/browser-tools/allowlist", wrapper.PutBrowserToolsAllowlist)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/calendars", wrapper.ListCalendars)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/calendar/calendars", wrapper.CreateCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/calendar/calendars/{calendarId}", wrapper.UpdateCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/calendars/{calendarId}/break-glass", wrapper.BreakGlassCalendar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/calendars/{calendarId}/events", wrapper.ListCalendarEvents)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/calendar/events", wrapper.GetApiV1CalendarEvents)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/calendar/events", wrapper.PostApiV1CalendarEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/events/{eventId}", wrapper.ReadCalendarEvent)
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/calendar/events/{eventId}", wrapper.PatchApiV1CalendarEventsEventId)
@@ -39953,9 +49424,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/config/workspace-default/{domain}/{key}", wrapper.DeleteWorkspaceDefaultConfig)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/v1/config/workspace/{domain}", wrapper.PutWorkspaceConfig)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/config/{domain}", wrapper.GetConfig)
 	})
 	r.Group(func(r chi.Router) {
@@ -40010,10 +49478,25 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/events", wrapper.ChatEvents)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/files/upload", wrapper.UploadFile)
+		r.Get(options.BaseURL+"/api/v1/files/{fileId}", wrapper.GetFile)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/files/{fileId}", wrapper.GetFile)
+		r.Get(options.BaseURL+"/api/v1/harness/history", wrapper.BrowseHarnessHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/harness/history/detections", wrapper.ListHarnessHistoryDetections)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/harness/history/search", wrapper.SearchHarnessHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/harness/history/sessions/{sessionId}", wrapper.ReadHarnessHistorySession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/harness/imports", wrapper.RunHarnessImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/harness/sessions/{sourceSessionId}/replay", wrapper.ReplayHarnessSession)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/health", wrapper.Health)
@@ -40037,6 +49520,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/instance/identity", wrapper.GetInstanceIdentity)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/instance/manifest", wrapper.ReadInstanceManifest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/instance/manifest", wrapper.PatchInstanceManifest)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/instance/mcp", wrapper.ListInstanceMcpServers)
 	})
 	r.Group(func(r chi.Router) {
@@ -40047,6 +49536,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/instance/mcp/budget-caps", wrapper.PutMcpBudgetCap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/instance/mcp/budget-caps/snapshot", wrapper.GetMcpBudgetSnapshot)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/instance/mcp/catalog", wrapper.ListInstanceMcpCatalog)
@@ -40082,6 +49574,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/instance/mcp/runtimes/node/install", wrapper.InstallInstanceMcpNodeRuntime)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/instance/mcp/runtimes/node/proxy", wrapper.GetNodeDownloadProxy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/instance/mcp/runtimes/node/proxy", wrapper.PutNodeDownloadProxy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/instance/mcp/runtimes/node/proxy/entry", wrapper.PutNodeDownloadProxyEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/instance/mcp/runtimes/node/proxy/test", wrapper.TestNodeDownloadProxy)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/instance/mcp/{name}", wrapper.DeleteInstanceMcpServer)
 	})
 	r.Group(func(r chi.Router) {
@@ -40097,6 +49601,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/instance/owner", wrapper.TransferInstanceOwner)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/instance/tools", wrapper.ListInstanceTools)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/instance/tools/{toolId}", wrapper.PutInstanceTool)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/instance/user-usage", wrapper.GetInstanceUserUsage)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/logs", wrapper.IngestLogs)
 	})
 	r.Group(func(r chi.Router) {
@@ -40110,6 +49623,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/permissions", wrapper.MyPermissions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/usage", wrapper.GetMyUsage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/members/{userId}/subject-summary", wrapper.ReadMemberSubjectSummary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/models", wrapper.ListModels)
@@ -40274,6 +49793,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/scheduled-tasks", wrapper.ListAggregatedScheduledTasks)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scratchpad/notebooks", wrapper.ListScratchpadNotebooks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks", wrapper.CreateScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}", wrapper.ReadScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}", wrapper.SaveScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/admin-read", wrapper.AdminReadScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/append", wrapper.AppendScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/archive", wrapper.ArchiveScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/clear", wrapper.ClearScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/import", wrapper.ImportScratchpadNotebookFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/read", wrapper.ReadScratchpadNotebookRange)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/replace-range", wrapper.ReplaceScratchpadNotebookRange)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scratchpad/notebooks/{notebookId}/restore", wrapper.RestoreScratchpadNotebook)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sessions", wrapper.ListSessions)
 	})
 	r.Group(func(r chi.Router) {
@@ -40325,6 +49880,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/sessions/{sessionId}/config", wrapper.PatchSessionConfig)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/sessions/{sessionId}/config/{key}", wrapper.ResetSessionConfigKey)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sessions/{sessionId}/delegation-spawn", wrapper.DelegateSpawn)
 	})
 	r.Group(func(r chi.Router) {
@@ -40350,6 +49908,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sessions/{sessionId}/fork", wrapper.ForkSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sessions/{sessionId}/grant", wrapper.GetSessionGrant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/sessions/{sessionId}/grant", wrapper.PutSessionGrant)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sessions/{sessionId}/isolation", wrapper.GetSessionIsolation)
@@ -40406,6 +49970,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/sessions/{sessionId}/temporary-grants/{grantId}", wrapper.RevokeSessionTemporaryGrant)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sessions/{sessionId}/tools", wrapper.ListSessionTools)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/sessions/{sessionId}/tools/{toolId}", wrapper.PutSessionTool)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sessions/{sessionId}/workspace-tasks", wrapper.GetApiV1SessionsSessionIdWorkspaceTasks)
 	})
 	r.Group(func(r chi.Router) {
@@ -40437,6 +50007,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/user-events", wrapper.UserEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/user-layouts/global", wrapper.GetUserLayoutGlobal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/user-layouts/global", wrapper.PatchUserLayoutGlobal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/user-layouts/workspaces/{workspaceId}", wrapper.GetUserLayoutWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/user-layouts/workspaces/{workspaceId}", wrapper.PatchUserLayoutWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/user-notifications/security-access", wrapper.ListSecurityAccessNotifications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/user-notifications/security-access/{notificationId}/read", wrapper.MarkSecurityAccessNotificationRead)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/user-questions", wrapper.ListUserQuestions)
@@ -40496,6 +50084,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/workspaces/import-sources", wrapper.ListWorkspaceImportSources)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/import-sources", wrapper.CreateWorkspaceImportSourceDirectory)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/mxc-install", wrapper.GetMxcInstallSnapshot)
 	})
 	r.Group(func(r chi.Router) {
@@ -40535,22 +50126,13 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/effective-cap", wrapper.GetWorkspaceAgentEffectiveCap)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/memories", wrapper.ListWorkspaceAgentMemories)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/memories", wrapper.CreateWorkspaceAgentMemory)
-	})
-	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}", wrapper.DeleteWorkspaceAgentMemory)
-	})
-	r.Group(func(r chi.Router) {
-		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}", wrapper.UpdateWorkspaceAgentMemory)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions", wrapper.ListWorkspaceAgentSpawnSessions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/announcements", wrapper.PublishWorkspaceAnnouncement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/audit-logs", wrapper.ListWorkspaceAuditLogs)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/automation/subscriptions", wrapper.ListAutomationSubscriptions)
@@ -40595,6 +50177,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/checkpoints/revert/preview", wrapper.PreviewWorkspaceCheckpointRevert)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/config/{domain}", wrapper.GetWorkspaceConfig)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/workspaces/{workspaceId}/config/{domain}", wrapper.PutWorkspaceConfig)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/config/{domain}/meta", wrapper.GetWorkspaceConfigMeta)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/config/{domain}/{key}", wrapper.DeleteWorkspaceConfig)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/decisions", wrapper.ListDecisions)
 	})
 	r.Group(func(r chi.Router) {
@@ -40625,7 +50219,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/workspaces/{workspaceId}/execution-mode", wrapper.UpdateWorkspaceExecutionMode)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/files/upload", wrapper.UploadWorkspaceFile)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/git-status", wrapper.GetWorkspaceGitStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/guards/applications", wrapper.ListGuardSurfaceApplications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert", wrapper.RevertGuardSurfaceApplication)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/imports", wrapper.ListWorkspaceImports)
@@ -40647,12 +50250,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/materialize", wrapper.MaterializeWorkspace)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/mcp-config", wrapper.GetMcpConfig)
-	})
-	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/v1/workspaces/{workspaceId}/mcp-config", wrapper.PutMcpConfig)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/mcp-effective", wrapper.GetWorkspaceMcpEffective)
@@ -40739,12 +50336,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/workspaces/{workspaceId}/sessions", wrapper.CreateWorkspaceSession)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/stdio-servers", wrapper.GetWorkspaceStdioServers)
-	})
-	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/v1/workspaces/{workspaceId}/stdio-servers", wrapper.PutWorkspaceStdioServers)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tasks", wrapper.GetApiV1WorkspacesWorkspaceIdTasks)
 	})
 	r.Group(func(r chi.Router) {
@@ -40764,6 +50355,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}", wrapper.DeleteApiV1WorkspacesWorkspaceIdTasksTaskIdExecutionsLinkId)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tools", wrapper.ListWorkspaceTools)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/workspaces/{workspaceId}/tools/{toolId}", wrapper.PutWorkspaceTool)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/internal/v1/agent/approval/pending", wrapper.PendingApprovals)
@@ -40823,6 +50420,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/internal/v1/agent/summarize", wrapper.AgentSummarize)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/internal/v1/agent/tool-audit", wrapper.RecordToolBridgeAudit)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/internal/v1/agent/tools", wrapper.AgentTools)
 	})
 	r.Group(func(r chi.Router) {
@@ -40845,6 +50445,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume", wrapper.ConsumeChatRunGuidance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/internal/v1/chat/runs/{runId}/inter-session-messages", wrapper.ListInterSessionMessages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/internal/v1/chat/runs/{runId}/inter-session-messages", wrapper.SendInterSessionMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject", wrapper.InjectInterSessionMessage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/internal/v1/chat/runs/{runId}/participants", wrapper.AgentHandoffRunParticipants)
@@ -40893,6 +50502,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/internal/v1/credentials/rotation/status", wrapper.GetCredentialRotationStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/internal/v1/harness/runs/{runId}/history/search", wrapper.SearchHarnessHistoryForRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/internal/v1/harness/runs/{runId}/history/sessions/{sessionId}", wrapper.ReadHarnessHistorySessionForRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/internal/v1/llm/dispatch", wrapper.DispatchLlmRequest)
@@ -41043,9 +50658,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId}", wrapper.StopMcpSession)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn", wrapper.SpawnMcpSessionRetired)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}", wrapper.StdioMcp)

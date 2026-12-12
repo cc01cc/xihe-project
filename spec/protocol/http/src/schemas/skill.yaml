@@ -1,6 +1,6 @@
 SkillAttachment:
   type: object
-  description: "PLAN-0628 D28-21: a manifest entry only — bytes stay in the source tree."
+  description: "A manifest entry only — bytes stay in the source tree."
   required:
     - path
     - sizeBytes

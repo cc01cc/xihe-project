@@ -18,7 +18,7 @@ WorkspaceJob:
       type:
         - string
         - "null"
-      description: Opaque Runtime backend job handle (was `jobId` before PLAN-0465); CP-internal target for
+      description: Opaque Runtime backend job handle (was `jobId` before ); CP-internal target for
         output/status/cancel and container output-dir operations.
     workspaceId:
       type: string
@@ -184,7 +184,7 @@ WorkspaceJobStartRequest:
       type: object
       additionalProperties:
         type: string
-      description: "task-1663: per-request overrides for runtime env injection, not an injection source. Only keys already
+      description: "Per-request overrides for runtime env injection, not an injection source. Only keys already
         declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400
         RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens
         the instance allowlist."
@@ -207,7 +207,7 @@ ScheduledTaskCreatedBy:
 ScheduledTask:
   type: object
   description: |
-    PLAN-0489 T1.4 read DTO (PLAN-0486 spec §1/§4): 17 camelCase fields; wire never
+    Read DTO ( spec §1/§4): 17 camelCase fields; wire never
     echoes snake_case or internal columns (`payload`, `cancel_reason` stay internal).
     List items truncate `prompt` to 120 characters; the detail route returns the
     full text. `createdBy` is projected from the creating principal
@@ -271,7 +271,7 @@ ScheduledTask:
         - string
         - "null"
       format: date-time
-      description: Next scheduled fire instant (UTC). null = no scheduled instant (event-triggered rows, D-1706 ③); a null row
+      description: Next scheduled fire instant (UTC). null = no scheduled instant (event-triggered rows, ③); a null row
         is invisible to the due scan and unclaimable by claimToFiring.
     expiresAt:
       type:

@@ -3,7 +3,7 @@
     operationId: listCalendars
     summary: List the calendars the caller may read
     description: |
-      task-1856: a calendar is an identity-bearing first-class subject, not an event filter.
+      A calendar is an identity-bearing first-class subject, not an event filter.
       The result is the caller's own calendar, Agent calendars whose `agent_owner_user_id`
       resolves to the caller, and member calendars the visibility projection allows. A
       disabled Agent fails closed and contributes no calendar. `reason` is the break-glass
@@ -42,7 +42,7 @@
     operationId: createCalendar
     summary: Create a human or Agent calendar
     description: |
-      task-1856: a calendar is an identity-bearing subject, not a workspace filter.
+      A calendar is an identity-bearing subject, not a workspace filter.
       A human may create only its own calendar; an Agent calendar may be created only
       by the Agent owner. The first calendar for a principal becomes its default.
       `workspaceId` is an optional sharing/filter scope and must be readable by the caller.
@@ -74,7 +74,7 @@
     operationId: updateCalendar
     summary: Update a calendar's name, timezone or default visibility
     description: |
-      task-1856: only a calendar manager may change these fields. Omitted fields keep
+      Only a calendar manager may change these fields. Omitted fields keep
       their current value; `visibility` is normalized by the server and becomes the
       calendar default. `ownerPrincipalKind` and `ownerPrincipalId` are immutable.
     security:
@@ -112,7 +112,7 @@
     operationId: listCalendarEvents
     summary: List occurrences visible in one calendar
     description: |
-      task-2021: the per-calendar subscription read. A calendar the caller cannot read
+      The per-calendar subscription read. A calendar the caller cannot read
       contributes an empty list; an unknown calendar id is 404 `CALENDAR_NOT_FOUND`.
       Supplying `reason` turns this into the same explicit break-glass read as
       `/break-glass` and writes exactly one calendar audit row.
@@ -175,7 +175,7 @@
     operationId: breakGlassCalendar
     summary: Read one calendar under an explicit break-glass reason
     description: |
-      task-2021: the explicit instance-administrator read. `reason` is required; the
+      The explicit instance-administrator read. `reason` is required; the
       request is scoped to exactly one calendar and writes one audit row. A denied
       attempt writes no successful-read audit row.
     security:
@@ -318,7 +318,7 @@
     operationId: readCalendarEvent
     summary: Read one occurrence under the subject-disclosure gate
     description: |
-      task-2001: the single-occurrence body face. List/range reads stay metadata-only;
+      The single-occurrence body face. List/range reads stay metadata-only;
       this route is where the four-tier disclosure decision and its one audit/notice run.
       A same-partition row is visible. An Agent Owner reading another subject's partition
       gets the body only when the policy allows it; a refusal is still 200 with

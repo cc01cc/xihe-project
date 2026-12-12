@@ -13,10 +13,10 @@ UserLayoutPreferenceView:
     - mainFloorHintShown
     - schemaVersion
     - revision
-  description: 'task-1867: one durable layout preference for the authenticated user at global or workspace scope. Widths
+  description: 'One durable layout preference for the authenticated user at global or workspace scope. Widths
     are pixels; null means "no stored preference" and the client uses its current layout default. Arrays are sanitized
     strings. This object never carries open/active tabs, collapsed state, focus, current column or file open target;
-    those are per-browser-tab view state and belong to sessionStorage (task-1868).'
+    those are per-browser-tab view state and belong to sessionStorage .'
   properties:
     scope:
       type: string
@@ -79,7 +79,7 @@ UserLayoutPatch:
   additionalProperties: false
   required:
     - expectedRevision
-  description: "task-1867: partial update of one layout preference row. Only non-null fields are applied; null/absent
+  description: "Partial update of one layout preference row. Only non-null fields are applied; null/absent
     fields keep their stored value. Arrays are deduplicated and must contain non-blank strings. `expectedRevision` is
     the revision the client read; 0 creates the first row. A stale value is refused with 409 LAYOUT_REVISION_CONFLICT."
   properties:

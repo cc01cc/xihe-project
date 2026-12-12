@@ -55,7 +55,7 @@ OrgUnitNode:
         - root
         - central
         - team
-      description: The closed node-kind vocabulary (V275 / task-1909). root parent_id is null; central stops ancestor grant
+      description: The closed node-kind vocabulary (V275 / ). root parent_id is null; central stops ancestor grant
         inheritance; team is the ordinary business or guard group. Parsed from org_units.kind, never supplied on create.
 OrgUnitNodeListResponse:
   type: object
@@ -184,7 +184,7 @@ OrgUnitCreatedResponse:
       format: uuid
     path:
       type: string
-      description: "The de-hyphenated ltree path (D-1116). A materialized index, not a second source of truth: parent_id
+      description: "The de-hyphenated ltree path . A materialized index, not a second source of truth: parent_id
         decides the shape and the writer keeps them agreeing."
 OrgUnitRenameRequest:
   type: object
@@ -278,7 +278,7 @@ OrgUnitRoleBindingListResponse:
       description: The stored set, ordered by preset id so two reads of unchanged data are byte-identical.
 UserAdminView:
   type: object
-  description: PLAN-0581 admin view of an account (list rows and detail share the shape). Deliberately carries no
+  description: Admin view of an account (list rows and detail share the shape). Deliberately carries no
     password_hash, token_version or session_version.
   properties:
     id:
@@ -288,7 +288,7 @@ UserAdminView:
       type:
         - string
         - "null"
-      description: Optional account email (task-1413); null for an account that registered without one.
+      description: Optional account email ; null for an account that registered without one.
     username:
       type: string
     name:
@@ -376,7 +376,7 @@ InstanceIdentityView:
   required:
     - instanceId
     - createdAt
-  description: "PLAN-0767 M1 (D-935): the immutable deployment identity. instanceId is the anchor for instance-layer
+  description: "The immutable deployment identity. instanceId is the anchor for instance-layer
     resources, createdAt is its first-boot instant, schemaVersion is the nullable Flyway schema version (null during M1,
     filled from M2). Module versions come from GET /api/v1/version; ownerPrincipalId and the boot-time env override
     state are deliberately absent (spec §5 / §8.3)."
@@ -482,7 +482,7 @@ InstanceManifestView:
   type: object
   additionalProperties: false
   description: |
-    task-2031: the launcher-owned instance manifest projection. The launcher schema
+    The launcher-owned instance manifest projection. The launcher schema
     and atomic writer remain authoritative; the CP does not invent a second schema
     or parse instance.json itself. `revision` and `sha256` are the CAS expectation
     for a later patch, also exposed as the response ETag.
@@ -545,7 +545,7 @@ InstanceManifestStorageRootPatch:
   type: object
   additionalProperties: false
   description: |
-    task-2031: an additive storage-root write. Only `rootId` and `path` reach the
+    An additive storage-root write. Only `rootId` and `path` reach the
     launcher; existing metadata is preserved for an existing id. Sending an empty
     `storageRoots` array is refused — roots are removed explicitly by id.
   required:
@@ -562,7 +562,7 @@ InstanceManifestNotePatch:
   type: object
   additionalProperties: false
   description: |
-    task-2031: a note write. With `id`, edits the existing note text; without `id`,
+    A note write. With `id`, edits the existing note text; without `id`,
     creates a new note. Author and creation time are server-owned on create and are
     preserved on edit. A new note requires non-empty text; an existing note may be
     edited to an empty string.
@@ -580,7 +580,7 @@ InstanceManifestPatch:
   type: object
   additionalProperties: false
   description: |
-    task-2031: the whitelisted mutable manifest fields. At least one mutation is
+    The whitelisted mutable manifest fields. At least one mutation is
     required, and either `If-Match` or `expectedRevision` / `expectedSha256` must be
     supplied. `instanceId`, `dataRoot`, `versions` and `ports` are intentionally
     absent because the launcher keeps them immutable.
@@ -629,9 +629,9 @@ InstanceManifestPatch:
         type: string
 RoleAtomView:
   type: object
-  description: "PLAN-0610 W3-2a: one permission atom of the access-role vocabulary, projected from PermissionAtomCatalog
+  description: "One permission atom of the access-role vocabulary, projected from PermissionAtomCatalog
     (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in
-    either scope (decision #27)."
+    either scope ."
   properties:
     name:
       type: string
@@ -643,25 +643,25 @@ RoleAtomView:
     capability:
       type: boolean
       description: "true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never
-        materialized (decision #23)"
+        materialized "
     resource:
       type: string
-      description: "Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); task-81
+      description: "Resource pattern stored for the atom. Historically always the canonical form (* or credential:*);
         (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled
         fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection
         kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts."
     displayName:
       type: string
-      description: "PLAN-0651 D51-37: human label resolved server-side from ?locale (zh-CN default, en-US supported). Always
+      description: "Human label resolved server-side from ?locale (zh-CN default, en-US supported). Always
         non-empty; the UI renders this instead of the wire name so it keeps no atom vocabulary of its own."
     description:
       type: string
-      description: "task-2200: human explanation of what granting this atom permits, resolved server-side from the same
+      description: "Human explanation of what granting this atom permits, resolved server-side from the same
         ?locale as displayName. Always non-empty for catalog atoms."
     agentPrincipalForbidden:
       type: boolean
-      description: "task-415 (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an
-        agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before task-415 the view
+      description: " (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an
+        agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before the view
         dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into
         the refusal."
 RoleCatalogView:
@@ -670,7 +670,7 @@ RoleCatalogView:
     - atoms
     - scopes
     - defaultGrants
-  description: 'PLAN-0610 W3-2a + task-415 (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default
+  description: ' + (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default
     grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without
     reading code.'
   properties:
@@ -713,7 +713,7 @@ RoleDefaultGrantView:
       description: Atom names of the seed set (capability atoms included), in seed order.
 RoleView:
   type: object
-  description: "PLAN-0610 W3-2a: a role definition with its atom set and how many bindings reference it."
+  description: "A role definition with its atom set and how many bindings reference it."
   properties:
     id:
       type: string
@@ -738,7 +738,7 @@ RoleView:
       minimum: 0
 RoleAtomInput:
   type: object
-  description: 'task-81 (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical
+  description: ' (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical
     meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to
     narrow a workspace-domain atom to a path prefix.'
   required:
@@ -800,7 +800,7 @@ RoleUpdateRequest:
     atoms:
       type: array
       minItems: 1
-      description: Replaces the whole atom set; items are atom names or RoleAtomInput objects (task-81).
+      description: Replaces the whole atom set; items are atom names or RoleAtomInput objects .
       items:
         oneOf:
           - type: string
@@ -811,7 +811,7 @@ PresetGovernanceAtomView:
   required:
     - actionClass
     - resource
-  description: "task-948 R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted."
+  description: " R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted."
   properties:
     actionClass:
       type: string
@@ -998,7 +998,7 @@ PresetGovernanceRealignView:
       description: Provenance of every written row; a realign never rewrites it.
 BindingView:
   type: object
-  description: "PLAN-0610 W3-2a: one preset binding row with the preset name resolved. task-1557 adds the guard answer per
+  description: "One preset binding row with the preset name resolved. adds the guard answer per
     row: `removable` is whether dropping THIS row alone would still leave the scope with a usable owner, and
     `removableReasonCode` names the problem code the write side would answer with (`LAST_SUPER_ADMIN` at instance scope,
     `LAST_OWNER` at workspace scope) when it is not removable, else null. Both come from the same evaluation `PUT
@@ -1033,7 +1033,7 @@ BindingView:
       format: date-time
     removable:
       type: boolean
-      description: "task-1557: false only for the row whose removal would leave the scope without a usable owner. Computed
+      description: "False only for the row whose removal would leave the scope without a usable owner. Computed
         server-side from the binding table (instance scope: usable SUPER_ADMIN holders; workspace scope: usable WS_OWNER
         holders in that workspace); nothing is cached and no role-name test is pushed to the client."
     removableReasonCode:
@@ -1044,7 +1044,7 @@ BindingView:
         - LAST_SUPER_ADMIN
         - LAST_OWNER
         - null
-      description: "task-1557: the problem code the write side would answer with if this row were dropped, i.e. the 409 the
+      description: "The problem code the write side would answer with if this row were dropped, i.e. the 409 the
         client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description."
 BindingSetView:
   type: object
@@ -1162,7 +1162,7 @@ AuditPrincipalSummaryResponse:
     - from
     - to
     - principals
-  description: task-1238 aggregate envelope. The list form echoes principalId=null; the single form echoes the requested
+  description: Aggregate envelope. The list form echoes principalId=null; the single form echoes the requested
     UUID. from/to echo the effective window and are null when that bound was omitted.
   properties:
     principalId:
@@ -1223,7 +1223,7 @@ AuditInstanceEntry:
     - actorUserId
     - createdAt
     - requestId
-  description: "task-2248 instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType:
+  description: " instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType:
     audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and
     bounded on the server; config before/after values are never present."
   properties:
@@ -1335,7 +1335,7 @@ WorkspaceAuditEntry:
     - requestId
     - createdAt
     - detail
-  description: "task-2275 workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain
+  description: " workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain
     AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side;
     `requestId` is deliberately exposed for governance correlation."
   properties:

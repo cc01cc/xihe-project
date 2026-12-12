@@ -82,7 +82,7 @@ ConfigKeyMeta:
         user/workspace layer cannot override it."
     adminLocked:
       type: boolean
-      description: PLAN-0556 administrator lock.
+      description: Administrator lock.
     lockReason:
       type:
         - string
@@ -91,14 +91,14 @@ ConfigKeyMeta:
       type: array
       items:
         $ref: "#/ConfigKeyBounds"
-      description: "task-1541: the declared bounds carried by this storage row. A whole-unit row (model-config.defaults)
+      description: "The declared bounds carried by this storage row. A whole-unit row (model-config.defaults)
         carries one entry per nested declaration, which is how a leaf field such as `defaults.softThresholdPct` gets the
         range CP enforces; a scalar row carries exactly one entry whose `leaf` equals the row key. An empty array means
         the row declares no constraint, not that bounds are unavailable."
 ConfigKeyBounds:
   type: object
   description: |
-    task-1541 (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
+    (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
     A client renders these values and never infers a range or a unit: the write path validates
     the same declared constraint, so a value inside a displayed range cannot be refused for
     bounds. `leaf` is the declaration key without its domain prefix — the spelling the meta row
@@ -148,7 +148,7 @@ ConfigWriteResult:
     removedCount:
       type: integer
       minimum: 0
-      description: "agent-config only (task-207 / D-1587): how many whole-list items (`presets`/`templates` ids) this write
+      description: "agent-config only: how many whole-list items (`presets`/`templates` ids) this write
         erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for
         other domains."
     removedIds:
@@ -313,7 +313,7 @@ AuthorizationExplainMatchedGrant:
         - string
         - "null"
       format: uuid
-      description: "task-933 / R39 (D-1926): for an assigned row, the preset it was imported from. Display and compare/realign
+      description: " / R39 : for an assigned row, the preset it was imported from. Display and compare/realign
         provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the
         decision. Every other source keeps it null."
 AuthorizationExplainLevel:
@@ -392,7 +392,7 @@ PolicyDomainView:
       description: "Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only:
         this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared
         default layer currently reaches runtime policy only through the config surface's `approval-policy` domain.
-        Listing the value here does not promise the view emits it (PLAN-0766 follow-up, see listPolicyDomains)."
+        Listing the value here does not promise the view emits it ( follow-up, see listPolicyDomains)."
     configuredLayers:
       type: array
       items:
@@ -526,7 +526,7 @@ ApiInputType:
       type: string
       pattern: ^/
       description: Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the
-        operation sender tests (PLAN-0439/0485).
+        operation sender tests (/0485).
     requestShape:
       type: string
     responseShape:
@@ -545,8 +545,8 @@ ProviderCatalogResponse:
         - v1
         - v2
         - v3
-      description: "PLAN-0591: v2 adds per-API-Type tool capability and provider supports.toolsPartial. PLAN-0605: v3 adds
-        per-API-Type vision capability and provider supports.visionPartial. task-1833 keeps the catalog revision at v3
+      description: "V2 adds per-API-Type tool capability and provider supports.toolsPartial. : v3 adds
+        per-API-Type vision capability and provider supports.visionPartial. keeps the catalog revision at v3
         while adding the auto discovery intent to the projected enum."
     providers:
       type: array
@@ -642,11 +642,11 @@ ProviderApiTypeCapability:
   properties:
     tools:
       type: boolean
-      description: PLAN-0591 decision source per (providerId, apiTypeId, version); omitted is treated as unsupported
+      description: Decision source per (providerId, apiTypeId, version); omitted is treated as unsupported
         (fail-closed) at runtime.
     vision:
       type: boolean
-      description: PLAN-0605 decision source for image input per (providerId, apiTypeId, version); omitted is treated as
+      description: Decision source for image input per (providerId, apiTypeId, version); omitted is treated as
         unsupported (fail-closed) at runtime. Renderer support in the Agent build is a separate precondition.
 ProviderCredentialDefinition:
   type: object
@@ -677,18 +677,18 @@ ProviderSupports:
       type: boolean
     tools:
       type: boolean
-      description: "PLAN-0591: boolean any-route rollup (provider-level display only; decision source is
+      description: "Boolean any-route rollup (provider-level display only; decision source is
         supportedApiTypes[].capability.tools)."
     toolsPartial:
       type: boolean
-      description: "PLAN-0591: true when at least one API Type supports tools and another does not."
+      description: "True when at least one API Type supports tools and another does not."
     vision:
       type: boolean
-      description: "PLAN-0605: vendor declaration only (any-route); the runtime decision source is
+      description: "Vendor declaration only (any-route); the runtime decision source is
         supportedApiTypes[].capability.vision."
     visionPartial:
       type: boolean
-      description: "PLAN-0605: true when at least one API Type is verified vision-capable and another is not (any && !all)."
+      description: "True when at least one API Type is verified vision-capable and another is not (any && !all)."
 ApiRequestTemplateValidation:
   type: object
   required:
@@ -792,7 +792,7 @@ ProviderModelProvider:
     - $ref: "#/LegacyProviderModelProvider"
 ScopedProviderModelProvider:
   description: Scoped catalog entry produced by CP ProviderModelDescriptorService. Keyed by connectionId. The field is
-    named status (not probeStatus, D-1709 defers that rename); its vocabulary is the live probe result.
+    named status (not probeStatus, defers that rename); its vocabulary is the live probe result.
   type: object
   additionalProperties: false
   required:

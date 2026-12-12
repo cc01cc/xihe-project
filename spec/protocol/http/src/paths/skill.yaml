@@ -3,7 +3,7 @@
     tags:
       - skill
     operationId: importSkills
-    summary: Import skill definitions (PLAN-0628 D28-17)
+    summary: Import skill definitions
     description: "Manual import, the only writer of skill definitions. Every bookkeeping field is server-computed and never
       read from the body: contentHash (sha256 over name/description/body/canonical attachments), bodyTokensEst
       (codePointCount//2, mirrored by the Agent), oversize (D28-15: above 5000 tokens is MARKED, never rejected and
@@ -14,7 +14,7 @@
       personal-layer item carrying `trusted`, fails the whole request. Gates, one per definition scope: type=instance
       requires instance administration, type=workspace requires workspace manage rights or instance administration, and
       type=user requires MANAGE_PERSONAL_SKILLS — the only write atom of the personal layer: instance administration
-      (cap:instance:admin, or being ADMIN) deliberately does NOT cover it, D-1007 forbids a second discriminator, and
+      (cap:instance:admin, or being ADMIN) deliberately does NOT cover it, forbids a second discriminator, and
       the atom authorizes the caller's own rows only (definition_scope_id is written from the token, never from the
       body; there is no member to name another user). MANAGE_PERSONAL_SKILLS is granted to every authenticated user by
       default — it is a revocable capability grant, not a role test — so personal import works out of the box and a
@@ -66,7 +66,7 @@
     tags:
       - skill
     operationId: listSkills
-    summary: List the skill definitions the caller may see (PLAN-0628)
+    summary: List the skill definitions the caller may see
     description: "Instance-scope definitions are visible to every authenticated caller; a workspace-scope definition is
       visible only to callers who can see that workspace; a user-scope definition is visible only to its owner, and
       `definitionScope` selects exactly one layer, so this listing returns exactly the caller's own user rows for that
@@ -115,7 +115,7 @@
     tags:
       - skill
     operationId: getSkill
-    summary: Read one skill definition (PLAN-0628)
+    summary: Read one skill definition
     description: "The body is omitted by default because it is the largest column; ?includeBody=true returns it. Visibility
       is per definition scope: a workspace-scope definition is answered 404 SKILL_NOT_FOUND rather than 403 to a caller
       who cannot see that workspace, a user-scope definition answers 404 SKILL_NOT_FOUND to everyone but its owner, and
@@ -152,7 +152,7 @@
     tags:
       - skill
     operationId: deleteSkill
-    summary: Delete a skill definition and its bindings (PLAN-0628)
+    summary: Delete a skill definition and its bindings
     description: "Removes the definition; its bindings cascade (V101 ON DELETE CASCADE). Same write gate as importing into
       that definition scope — and for the user scope that gate is MANAGE_PERSONAL_SKILLS alone: instance administration
       does not substitute, because a personal row is never an instance resource. Another user's user-scope definition
@@ -182,7 +182,7 @@
     tags:
       - skill
     operationId: listSkillBindings
-    summary: List the bindings of one skill (PLAN-0628)
+    summary: List the bindings of one skill
     description: Returns the 2×2 rows (subjectType × scopeType) of one definition. Same visibility rule as reading the
       definition itself.
     security:
@@ -210,7 +210,7 @@
     tags:
       - skill
     operationId: createSkillBinding
-    summary: Bind a skill to a subject at a scope (PLAN-0628 D28-14)
+    summary: Bind a skill to a subject at a scope
     description: 'Two independent axes: subject (user | agent_principal) × scope (instance | workspace). subjectId is always
       required — v1 has no "shared with everyone" tier, because role_bindings has the same shape (V87 subject_id NOT
       NULL). Validation order is fixed and deliberate: existence (404 SKILL_NOT_FOUND) → shape (400
@@ -255,7 +255,7 @@
     tags:
       - skill
     operationId: deleteSkillBinding
-    summary: Remove one binding (PLAN-0628)
+    summary: Remove one binding
     description: Same gate as creating a binding at that row's scope. Missing rows answer 404 SKILL_BINDING_NOT_FOUND.
     security:
       - bearerAuth: []

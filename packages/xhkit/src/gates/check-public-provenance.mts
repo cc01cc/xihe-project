@@ -70,10 +70,11 @@ interface ContentRule {
 }
 
 export const CONTENT_RULES: ContentRule[] = [
-    { rule: "ledger:D", pattern: /\bD-\d{3,4}\b/g },
-    { rule: "ledger:task", pattern: /\btask[-_]?\d{3,4}\b/gi },
-    { rule: "ledger:PLAN", pattern: /\bPLAN[-_]?\d{2,4}\b/gi },
+    { rule: "ledger:D", pattern: /\bD-\d{1,4}\b/g },
+    { rule: "ledger:task", pattern: /\btask[-_]?\d{1,4}\b/gi },
+    { rule: "ledger:PLAN", pattern: /\bPLAN[-_]?\d{1,4}\b/gi },
     { rule: "ledger:CP", pattern: /\bCP-\d{1,3}\b/g },
+    { rule: "ledger:BL", pattern: /\bBL-\d{1,4}\b/g },
     { rule: "ledger:T", pattern: /\bT\d+\.\d+\b/g },
     {
         rule: "path:private",
@@ -83,7 +84,7 @@ export const CONTENT_RULES: ContentRule[] = [
 ];
 
 export const FILENAME_RULES: ContentRule[] = [
-    { rule: "filename:ledger", pattern: /(?:^|[/_.-])(?:task|plan)[-_]?\d{3,4}|PLAN[-_]?\d{2,4}/gi },
+    { rule: "filename:ledger", pattern: /(?:^|[/_.-])(?:task|plan)[-_]?\d{1,4}|PLAN[-_]?\d{2,4}/gi },
     { rule: "filename:decision", pattern: /(?:^|[/_.-])D[-_]?\d{3,4}(?:[^0-9]|$)/gi },
 ];
 

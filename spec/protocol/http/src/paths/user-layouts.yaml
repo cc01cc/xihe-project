@@ -4,11 +4,11 @@
       - user-layouts
     operationId: getUserLayoutGlobal
     summary: Read the caller's durable global layout preference
-    description: "task-1867: durable per-user layout preferences are their own resource, not generic `user-preference`
+    description: "Durable per-user layout preferences are their own resource, not generic `user-preference`
       config keys. A user with no stored row receives the default view (`revision=0`, null widths, empty arrays,
       `mainFloorHintShown=false`); the endpoint never answers 404. The user id is derived from the authenticated
       principal and cannot be chosen by the caller. Open tabs, active tabs, collapsed state and other per-browser view
-      state are not stored here; they are tab-private sessionStorage (task-1868)."
+      state are not stored here; they are tab-private sessionStorage ."
     security:
       - bearerAuth: []
     responses:
@@ -27,7 +27,7 @@
       - user-layouts
     operationId: patchUserLayoutGlobal
     summary: Patch the caller's durable global layout preference with revision CAS
-    description: "task-1867: only submitted fields change; absent/null fields keep their stored value. `expectedRevision` is
+    description: "Only submitted fields change; absent/null fields keep their stored value. `expectedRevision` is
       mandatory (`0` for the first row, the revision returned by the previous read/write afterwards). A stale revision
       answers `409 LAYOUT_REVISION_CONFLICT` with `currentRevision` in the Problem Details body. The array values are
       deduplicated; blank entries are refused. Widths are pixel values and must be >= 0. A successful write increments
@@ -76,7 +76,7 @@
       - user-layouts
     operationId: getUserLayoutWorkspace
     summary: Read the caller's durable layout preference for one workspace
-    description: "task-1867: the workspace id is authoritative; the caller must still be able to access that workspace,
+    description: "The workspace id is authoritative; the caller must still be able to access that workspace,
       otherwise the route answers 404 WORKSPACE_NOT_FOUND. A missing row returns the default view with `revision=0`; it
       is never created by a read. A workspace preference is independent from the global preference."
     security:
@@ -105,7 +105,7 @@
       - user-layouts
     operationId: patchUserLayoutWorkspace
     summary: Patch workspace-scoped layout preference with revision CAS
-    description: "task-1867: same partial-field and revision rules as the global route. The workspace must still be
+    description: "Same partial-field and revision rules as the global route. The workspace must still be
       accessible when the write is evaluated. A first write uses `expectedRevision=0` and creates one row; a later stale
       write answers `409 LAYOUT_REVISION_CONFLICT` with the current revision. Deleting a workspace cascades its layout
       rows."

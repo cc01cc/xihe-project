@@ -39,7 +39,7 @@ PrincipalUsageView:
       $ref: ./common.yaml#/UsageLimits
 MePermissionsAtom:
   type: object
-  description: "task-415 (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before task-415 the
+  description: " (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before the
     projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is
     listed in sources (the hit-source audit the permission-face rule asks for)."
   properties:
@@ -55,7 +55,7 @@ MePermissionsAtom:
       description: Every materialized grant row that yields this atom, in evaluation order. Never empty for a listed atom.
 MePermissionsAtomSource:
   type: object
-  description: "task-415: where one effective atom came from. source is the grant provenance (preset / spawn / template /
+  description: "Where one effective atom came from. source is the grant provenance (preset / spawn / template /
     credential_binding / agent_default); roleName is the bound preset for source=preset; grantId addresses the durable
     row for audit."
   properties:
@@ -135,12 +135,12 @@ AuthUser:
         - string
         - "null"
       format: uuid
-      description: "First active workspace of the account, or null while it has none (PLAN-0614 decision #2)."
+      description: "First active workspace of the account, or null while it has none ."
     capabilities:
       $ref: ./common.yaml#/UserCapabilities
 InstanceOwnerView:
   type: object
-  description: "PLAN-0580 owner pointer. Deliberately carries no account identifiers (no username/email/name): the users
+  description: " owner pointer. Deliberately carries no account identifiers (no username/email/name): the users
     surface is ADMIN-only."
   properties:
     ownerUserId:
@@ -173,7 +173,7 @@ InstanceOwnerTransferRequest:
     reason:
       type: string
       maxLength: 200
-      description: "PLAN-0767 M1-5: required only on the emergency face (unowned instance or unusable owner pointer); audited
+      description: "-5: required only on the emergency face (unowned instance or unusable owner pointer); audited
         verbatim as part of instance_owner_emergency_transferred and ignored on the normal owner-to-owner transfer."
 RegisterRequest:
   type: object
@@ -184,18 +184,18 @@ RegisterRequest:
       type:
         - string
         - "null"
-      description: Optional since task-1413 (1398 defect C); a blank value is normalized to null server-side and the account
+      description: Optional since (1398 defect C); a blank value is normalized to null server-side and the account
         stays reachable by its unique username. A non-empty value must still be an email address shape.
     password:
       type: string
-      description: Required; PLAN-0758 removed the server-generated local-mode password.
+      description: Required; removed the server-generated local-mode password.
     name:
       type: string
     username:
       type: string
       maxLength: 32
       pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
-      description: "PLAN-0565 ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local
+      description: " ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local
         part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading
         digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN."
 FirstRunAccountDisclosure:
@@ -211,7 +211,7 @@ FirstRunAccountDisclosure:
         - generated-secret
         - operator-provided
       description: generated-secret = this boot minted the password and the body carries it once; operator-provided = the
-        password came from deployment configuration and the body never carries it (D-1535 ②).
+        password came from deployment configuration and the body never carries it ( ②).
     account:
       type: object
       additionalProperties: false
@@ -221,7 +221,7 @@ FirstRunAccountDisclosure:
       properties:
         email:
           type: string
-          description: The seeded account email. A placeholder never becomes editable on the rewrite face (D-1535 ④).
+          description: The seeded account email. A placeholder never becomes editable on the rewrite face ( ④).
         username:
           type: string
           description: The seeded account handle; rewritable through POST /api/v1/bootstrap/first-run-account/rewrite.
@@ -238,7 +238,7 @@ FirstRunAccountDisclosure:
           type: string
           format: date-time
           description: When this value was minted (process start).
-      description: "null for operator-provided: an operator secret is never echoed (D-1535 ②)."
+      description: "null for operator-provided: an operator secret is never echoed ( ②)."
     source:
       type:
         - string
@@ -266,7 +266,7 @@ FirstRunAccountRewriteRequest:
       minLength: 8
       maxLength: 128
       description: New password, stored as a hash only; both token epochs are bumped so the previous credential and its tokens
-        stop working. email is deliberately absent (D-1535 ④) — sending it is 400 INVALID_REQUEST.
+        stop working. email is deliberately absent ( ④) — sending it is 400 INVALID_REQUEST.
 FirstRunAccountRewriteResponse:
   type: object
   additionalProperties: false
@@ -300,7 +300,7 @@ FirstRunAccountRewriteResponse:
     expiresIn:
       type: integer
       format: int64
-      description: Access-token lifetime in seconds (900), identical to POST /auth/login.
+      description: Access-token lifetime in seconds , identical to POST /auth/login.
     tokenType:
       type: string
       description: Always Bearer, identical to POST /auth/login.
@@ -311,7 +311,7 @@ FirstRunAccountRewriteResponse:
       type:
         - string
         - "null"
-      description: "PLAN-0614: the account first active workspace (the same resolver login uses), or null when it has none yet."
+      description: "The account first active workspace (the same resolver login uses), or null when it has none yet."
 FirstRunProviderBindingRequest:
   type: object
   additionalProperties: false
@@ -347,7 +347,7 @@ LoginRequest:
   properties:
     identifier:
       type: string
-      description: "PLAN-0565 ruling #7: email (contains @) or username; renamed from the former email field."
+      description: " ruling #7: email (contains @) or username; renamed from the former email field."
     password:
       type: string
 AuthResponse:
@@ -363,7 +363,7 @@ AuthResponse:
       type:
         - string
         - "null"
-      description: "The account first active workspace, or null when it has none yet (PLAN-0614 blank start:
+      description: "The account first active workspace, or null when it has none yet ( blank start:
         register/login/refresh never create a workspace; the user creates the first one explicitly)."
 OAuthBindingRequest:
   type: object

@@ -5,7 +5,7 @@
     operationId: getPolicyMode
     summary: Get the explicit session approval mode
     description: |
-      BL-299 read access: the session owner or an enabled invited HUMAN participant (managers are
+      Read access: the session owner or an enabled invited HUMAN participant (managers are
       excluded); everyone else gets 404 SESSION_NOT_FOUND. The response carries no permission
       tier: whole-session permission tiers are retired and member permissions are separate.
     security:
@@ -42,13 +42,13 @@
     description: |
       Persists the explicit `manual`/`auto` session override on `sessions.approval_mode`; it
       survives a CP restart. The retired `view/workspace/full` permission tier does not
-      participate. An unsupported mode is rejected with `400 INVALID_REQUEST`. BL-299: this is a
+      participate. An unsupported mode is rejected with `400 INVALID_REQUEST`. : this is a
       write face and stays owner-only (the GET sibling is the only widened read).
       This is the only Session approval-mode write path. `approval-policy.mode` is an
       upper-layer default/bound and is not session-overridable; `askActionClasses` likewise
       belongs to the approval-policy domain, never to the Session snapshot.
 
-      BL-309 — the refusal has **two intentionally different codes**, decided by the caller's
+      — the refusal has **two intentionally different codes**, decided by the caller's
       workspace write role (the codes answer different questions; unifying them would either leak
       session existence or hide the actionable reason):
       - **`403 WORKSPACE_READ_ONLY`**: the caller is a `VIEWER` of the workspace. The workspace
@@ -99,17 +99,17 @@
     operationId: listPolicyDomains
     summary: List action-class domains with their effective layer
     description: |
-      PLAN-0328 M1 (spec/ui-ux §3.3): per-domain (`actionClass`) view of the persisted policy
+      (spec/ui-ux §3.3): per-domain (`actionClass`) view of the persisted policy
       layers. `effectiveLayer` is the highest layer that configures the domain, or `builtin`
       when only built-in defaults apply. `ruleCounts` lists only layers that hold at least one
       rule. Domains are the built-in action classes plus every action class configured by
       persisted instance/user/workspace-default/workspace rules.
-      **Known gap (PLAN-0766, next phase)**: the shared `workspace-default` layer is enumerated
+      **Known gap (next phase)**: the shared `workspace-default` layer is enumerated
       here for forward compatibility, but this view (the legacy `policy_rules` table) has no
       producer for it yet — the default layer currently lands only through the config surface's
       `approval-policy` domain (`PUT /api/v1/config/workspace-default/approval-policy`), which
       CP's runtime policy context already honours. Wiring the rules-table view to that layer is a
-      PLAN-0766 follow-up item, not a promise of this response.
+      Follow-up item, not a promise of this response.
     security:
       - bearerAuth: []
     responses:
@@ -208,7 +208,7 @@
     operationId: explainAuthorization
     summary: Explain a would-be authorization decision
     description: |
-      DSD-1497 mechanism 1 (task-125): the read-only twin of the decision itself. The request is
+      DSD-1497 mechanism 1 : the read-only twin of the decision itself. The request is
       the shape the kernel already consumes -- one action class plus the resource string, with an
       optional sessionId -- and the response carries the verdict together with the trail:
       deepestMissingLevel (-1 when allowed, and also when the request was refused before any
@@ -217,7 +217,7 @@
       and every level that was consulted (evaluatedLevels).
 
       Why the verdict is the real one: explanation and enforcement share a single kernel --
-      allows is decide(record=false).allowed(), explain is decide(record=true) -- and
+      allows is decide(record=false).allowed, explain is decide(record=true) -- and
       ExplainMatchesGoldenBaselineTest replays all 49 intersection rows of
       authz-golden-baseline.json, asserting the two faces agree row by row. This face therefore
       cannot drift into a second, gentler opinion.
@@ -554,7 +554,7 @@
       - config
     operationId: listApiRequestTemplates
     summary: List API request templates of the caller's scope
-    description: BL-320 批 3（**有意保留 / kept-by-design**）：这不是单独注册的路由，而是 `GET /api/v1/config/{domain}` 在 `domain=model-config`
+    description: 批 3（**有意保留 / kept-by-design**）：这不是单独注册的路由，而是 `GET /api/v1/config/{domain}` 在 `domain=model-config`
       时的**具体示例写法**（带本域专属的 query 与响应说明）。控制器只注册 `/api/v1/config/{domain}`；保留本条目是为了让调用方不必去翻通用路由的 domain 表，**不属于实现缺口**。
     security:
       - bearerAuth: []
@@ -597,12 +597,12 @@
       - config
     operationId: saveApiRequestTemplates
     summary: Save API request templates for one layer
-    description: BL-320 批 3（**有意保留 / kept-by-design**）：`{layer}` ∈ `instance|user|workspace-default` 对应已注册的 `PUT
+    description: 批 3（**有意保留 / kept-by-design**）：`{layer}` ∈ `instance|user|workspace-default` 对应已注册的 `PUT
       /api/v1/config/{layer}/{domain}` 且 `domain=model-config` 的具体示例，不是独立路径；per-workspace 写面是 `PUT
-      /api/v1/workspaces/{workspaceId}/config/{domain}`。task-1408：`workspace-default` 只接受 `templates`
+      /api/v1/workspaces/{workspaceId}/config/{domain}`。：`workspace-default` 只接受 `templates`
       一个键（部署级自定义请求模板）；`connectionDefaultTemplates`、`providerModelBindings` 与其余 model-config 键在这一层仍答 400
       DOMAIN_NOT_WORKSPACE_WRITABLE（该层没有 Connection owner 可挂绑定）。**providerModelBindings 的存储层 = 绑定的「到」层**：消费方自己的 user 行，或
-      Connection owner 所在层（D-1140：实例层与用户层同构，实例 Connection 的按模型绑定写在实例层；workspace Connection 的写在 path 作用域的工作区层）。写别的 owner
+      Connection owner 所在层(实例层与用户层同构，实例 Connection 的按模型绑定写在实例层；workspace Connection 的写在 path 作用域的工作区层）。写别的 owner
       的连接 ⇒ 404 PROVIDER_CONNECTION_NOT_FOUND（该连接在本层作用域外，不是「模型绑定只能写在 user 层」）。解析顺序不变：显式选择 > user 行 > Connection owner 层
       > connection-default > built-in-default。
     security:
@@ -689,11 +689,11 @@
         description: "Omit to read the merged effective view (env > workspace > workspace-default > user > instance > code
           defaults); set it to read one raw layer. The per-workspace raw layer is no longer available here: use GET
           /api/v1/workspaces/{workspaceId}/config/{domain}?layer=workspace. workspace-default is the shared workspace
-          default layer (PLAN-0766 / D-928): one deployment-wide row set per key that applies to every workspace without
+          default layer: one deployment-wide row set per key that applies to every workspace without
           an explicit value, readable by any authenticated caller. Raw-layer reads keep a layer×domain gate: a domain
-          outside the readable set of that layer answers 403 FORBIDDEN on GET. task-1408 makes
+          outside the readable set of that layer answers 403 FORBIDDEN on GET. makes
           workspace-default/model-config readable because its `templates` key is writable there; non-admin callers still
-          receive only the template keys. embedding and rag stay non-writable and non-readable as raw layers (D-1122
+          receive only the template keys. embedding and rag stay non-writable and non-readable as raw layers (
           49A); the merged effective read without layer is unaffected."
       - in: query
         name: includeMeta
@@ -711,9 +711,9 @@
       "200":
         description: "Resolved configuration. Without includeMeta the body is a flat key -> string map of the selected/merged
           view; with includeMeta=true it is GetConfigWithMeta ({domain, entries, envOverridden}), where envOverridden
-          lists env-effective locked values (decision #22). D-919 / D-906 (1): the merged read (no layer) is the
+          lists env-effective locked values . / : the merged read (no layer) is the
           authority of the user-preference default chain - read it for the effective default and use layer=user to
-          detect whether the user has an override. PLAN-0554: non-admin layer=instance is 403 except explicit-only
+          detect whether the user has an override. : non-admin layer=instance is 403 except explicit-only
           template domains; non-admin effective reads omit INSTANCE_ONLY_KEYS and instance-only domains, and filter
           envOverridden."
         content:
@@ -739,21 +739,21 @@
     tags:
       - config
     operationId: getConfigMeta
-    summary: Read per-key config provenance for one layer (PLAN-0554)
+    summary: Read per-key config provenance for one layer
     description: >-
       Returns per-key provenance for one layer: key/source/locked/writable/reason/instanceEligible/
-      defaultPresent/overridable plus PLAN-0556 adminLocked/lockReason. No values are returned. locked means an env
+      defaultPresent/overridable plus adminLocked/lockReason. No values are returned. locked means an env
       overlay wins; adminLocked means an administrator pinned the instance value (env still outranks it) and reason
       becomes ADMIN_LOCKED.
 
-      Ceiling keys: the 12 instance-only agent-config keys (PLAN-0764 M0 guardrail gloss) are instructions,
+      Ceiling keys: the 12 instance-only agent-config keys ( guardrail gloss) are instructions,
       runMaxTurnsCeiling, runMaxElapsedSecondsCeiling, runMaxTokensCeiling, loopRepeatEscalateCeiling,
       loopErrorRunEscalateCeiling, loopStaleResultEscalateCeiling, loopWindowSizeCeiling, wakeChainMaxDepth,
       maxConcurrentRunsPerSession, delegationMaxCountCeiling and delegationMaxDepthCeiling. They appear only on the
       instance layer, with writable=true and overridable=false; the user/workspace layers omit them entirely (CP filters
       instance-only keys before assembling the per-layer list). Therefore overridable=false on the instance layer is the
       contracted signal for "instance-only ceiling: cannot be inherited by the user layer"; a client must use that flag
-      instead of maintaining its own ceiling key list. Per-key bounds and units ARE machine-readable: task-1541 (DEV-017
+      instead of maintaining its own ceiling key list. Per-key bounds and units ARE machine-readable: (DEV-017
       §2) projects the `config_keys` declaration table onto every meta row as a `bounds` array, so a client renders the
       range CP enforces and never infers or hard-codes one. Each entry names the declaration it came from by its
       storage-relative `leaf`, which is the spelling the meta row keys and the settings field keys use; a whole-unit row
@@ -763,9 +763,9 @@
       (maxItems), not a value range.
 
       layer=instance is ADMIN only; user/workspace/workspace-default are layer-filtered and exclude instance-only keys.
-      task-1862 extends the declaration matrix so workspace-default and workspace are writable for agent-config,
+      Extends the declaration matrix so workspace-default and workspace are writable for agent-config,
       approval-policy and job-policy. context-templates writes are retired; its generic metadata row is unavailable.
-      task-1408 adds one key-level exception: model-config accepts exactly `templates` at this layer, so that meta row
+      Adds one key-level exception: model-config accepts exactly `templates` at this layer, so that meta row
       reports writable=true while every other model-config key keeps LAYER_NOT_WRITABLE. embedding and rag stay
       non-writable at every workspace-scoped layer. Raw-layer reads for workspace-default/model-config are allowed
       (non-admin callers see the template keys only). This generic meta face answers 400 INVALID_LAYER for
@@ -859,7 +859,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
       "409":
-        description: CONFIG_ENV_LOCKED for env-mapped keys; CONFIG_KEY_LOCKED when an administrator locked the key (PLAN-0556) -
+        description: CONFIG_ENV_LOCKED for env-mapped keys; CONFIG_KEY_LOCKED when an administrator locked the key -
           locked values are writable only through /api/v1/config-locks.
         content:
           application/problem+json:
@@ -870,10 +870,10 @@
     tags:
       - config
     operationId: deleteInstanceConfig
-    summary: Clear one instance-layer default (PLAN-0554)
+    summary: Clear one instance-layer default
     description: ADMIN only. Deletes the instance row and falls back to the code default. Idempotent when the row does not
       exist. Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED
-      (unlock with clearValue instead, PLAN-0556).
+      (unlock with clearValue instead).
     security:
       - bearerAuth: []
     parameters:
@@ -902,17 +902,17 @@
       - config
     operationId: putWorkspaceDefaultConfig
     summary: Write the shared workspace-default layer of one domain
-    description: "PLAN-0766 (D-928 / D-931, extended by task-1862): one deployment-wide row set per key that applies to
+    description: "One deployment-wide row set per key that applies to
       every workspace without an explicit value; database precedence is workspace > workspace-default > user > instance,
       with env overlays and administrator lock pins still above every database layer and code defaults last. Writable on
-      the behavior domains job-policy, approval-policy and agent-config, plus one key-level exception from task-1408:
+      the behavior domains job-policy, approval-policy and agent-config, plus one key-level exception from:
       model-config accepts exactly `templates` — deployment-level custom request templates — and nothing else.
       context-templates writes return 410 CONTEXT_TEMPLATE_CONFIG_RETIRED; components belong to request-template
       revisions. `connectionDefaultTemplates` and `providerModelBindings` stay out of this layer because they need a
       Connection owner; every other model-config key, embedding and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. All
       writes go through the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability evaluation, no role-name check;
       default grant set is the instance admin role and can be extended by explicit grants). The `templates` read returns
-      only rows stored at this layer; built-in request templates stay projected from the instance layer (task-1408
+      only rows stored at this layer; built-in request templates stay projected from the instance layer (
       ruling), so there is no second copy here. Same body, unit-value and whole-unit clear rules as putInstanceConfig
       (empty body clears an EXPLICIT_ONLY whole unit; blank model-config unit values clear that layer row). Omitted keys
       are untouched."
@@ -953,7 +953,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
       "409":
-        description: CONFIG_ENV_LOCKED for env-mapped keys; CONFIG_KEY_LOCKED when an administrator locked the key (PLAN-0556).
+        description: CONFIG_ENV_LOCKED for env-mapped keys; CONFIG_KEY_LOCKED when an administrator locked the key .
         content:
           application/problem+json:
             schema:
@@ -996,7 +996,7 @@
       - config
     operationId: getWorkspaceConfig
     summary: Read this workspace's config layer or its merged effective view
-    description: "task-1863: the workspace id in the path is authoritative; X-Workspace-Id is not consulted for the rows.
+    description: "The workspace id in the path is authoritative; X-Workspace-Id is not consulted for the rows.
       `layer=workspace` returns only this workspace's own row set; omit layer (or pass `layer=merged`) for the merged
       effective view with this workspace in the chain. Membership is required. The generic GET /api/v1/config/{domain}
       no longer accepts layer=workspace."
@@ -1050,7 +1050,7 @@
       - config
     operationId: putWorkspaceConfig
     summary: Write one workspace-layer config domain
-    description: "task-1863: the workspace comes from the path. Same body, unit-value and whole-unit clear rules as
+    description: "The workspace comes from the path. Same body, unit-value and whole-unit clear rules as
       putInstanceConfig; omitted keys are untouched. Membership is checked first, then the WRITE_WORKSPACE_CONTENT
       action atom is evaluated for THIS path workspace. Domains outside the workspace-writable set answer 400
       DOMAIN_NOT_WORKSPACE_WRITABLE; a member without the atom answers 403 FORBIDDEN; env-locked and
@@ -1098,7 +1098,7 @@
       - config
     operationId: getWorkspaceConfigMeta
     summary: Read per-key provenance for this workspace's config layer
-    description: "task-1863: same ConfigKeyMeta rows as the generic meta face, resolved against the path workspace. No
+    description: "Same ConfigKeyMeta rows as the generic meta face, resolved against the path workspace. No
       values are returned."
     security:
       - bearerAuth: []
@@ -1140,7 +1140,7 @@
       - config
     operationId: deleteWorkspaceConfig
     summary: Clear one workspace-layer row so the chain inherits again
-    description: "task-1863: clears one key from the path workspace's row set. Idempotent when absent. Membership then
+    description: "Clears one key from the path workspace's row set. Idempotent when absent. Membership then
       WRITE_WORKSPACE_CONTENT are required. The workspace domain gate runs before the lock checks; env-locked keys
       return 409 CONFIG_ENV_LOCKED."
     security:
@@ -1181,11 +1181,11 @@
     summary: Write user-layer config of one domain
     description: >-
       Same body, unit-value and whole-unit clear rules as putInstanceConfig; the row is owned by the authenticated
-      caller. imageProfile is rejected on this layer (400 INVALID_REQUEST). Writes are per-key upserts (D-1587): keys
+      caller. imageProfile is rejected on this layer (400 INVALID_REQUEST). Writes are per-key upserts: keys
       absent from the body keep their stored value, and the same key written twice is last-write-wins with no revision
       token.
 
-      task-1867: layout preferences are no longer user-preference config keys. Widths, session ordering, pinned panel
+      Layout preferences are no longer user-preference config keys. Widths, session ordering, pinned panel
       views and the one-time main-floor hint live in the dedicated `user_layout_preferences` resource and its
       `/api/v1/user-layouts/*` routes. A write of the retired `layout.global` or `layout.ws.<uuid>` keys is refused as
       an undeclared key; there is no migration, no dual write and no compatibility alias.
@@ -1221,7 +1221,7 @@
     tags:
       - config
     operationId: listConfigLocks
-    summary: Read the admin config-lock catalog (PLAN-0556)
+    summary: Read the admin config-lock catalog
     description: ADMIN only. Without domain, returns existing locks only; with domain, returns every schema key with
       lockable/notLockableReason (INSTANCE_ONLY, ENV_LOCKED, WHOLE_UNIT, SECRET_KEY, NOT_OVERRIDABLE, NO_SCHEMA), lock
       state, reason, last actor/time and revision. No config values are returned. Non-admin requests are 403 without any
@@ -1251,12 +1251,12 @@
     tags:
       - config
     operationId: lockConfigKey
-    summary: Lock one config key and pin its instance value (PLAN-0556)
+    summary: Lock one config key and pin its instance value
     description: "ADMIN only. Writes the enforced value to the instance layer and the lock row in one transaction (A2).
       Body: {mode?, reason, value?, revision}. reason is mandatory (max 200 chars, shown to users); value is required
       unless the instance row already has one. revision is the row revision from the catalog (0 for a new lock); a stale
       value returns 409 CONFIG_LOCK_CONFLICT. Only enforce_value is accepted in v1 (UNSUPPORTED_MODE otherwise).
-      Not-lockable keys return 400 NOT_LOCKABLE. task-1867: user layout preferences are a dedicated resource, not config
+      Not-lockable keys return 400 NOT_LOCKABLE. : user layout preferences are a dedicated resource, not config
       keys, so they never appear in this lock catalog."
     security:
       - bearerAuth: []
@@ -1284,7 +1284,7 @@
     tags:
       - config
     operationId: unlockConfigKey
-    summary: Unlock one config key (PLAN-0556)
+    summary: Unlock one config key
     description: ADMIN only. Deletes the lock row; the pinned instance value stays as an ordinary default unless
       clearValue=true, which also removes it and restores inheritance. Idempotent when no lock exists. A stale revision
       returns 409 CONFIG_LOCK_CONFLICT.
@@ -1329,7 +1329,7 @@
       - config
     operationId: getEmbeddingEffectiveProfile
     summary: Read-only effective embedding profile for the settings surface
-    description: "PLAN-0485: CP serves the pinned V1 contract (modelId/dimension) instead of letting the client re-declare
+    description: "CP serves the pinned V1 contract (modelId/dimension) instead of letting the client re-declare
       it. profile/profileScope show the whole-unit layer profile; resolved is the non-secret owner view of the same-key
       READY embedding connection, or null with a stable conflict code. An embedding profile is resolved as one whole
       unit through the layer chain workspace profile -> workspace-default profile -> user profile -> instance profile
@@ -1367,7 +1367,7 @@
       - config
     operationId: testEmbeddingProfile
     summary: Probe the resolved embedding profile through CP
-    description: "PLAN-0485: resolves the authenticated caller profile, issues a one-use credential lease and dispatches the
+    description: "Resolves the authenticated caller profile, issues a one-use credential lease and dispatches the
       pinned embedding request through CP. The Agent is not in this path. Takes no request body (a non-empty body is
       rejected). The response is sanitized: no credential, provider payload or vector is returned."
     security:
@@ -1461,7 +1461,7 @@
       - config
     operationId: exportConfigBundle
     summary: Export the instance config as a zip bundle
-    description: "task-84 (DSD-1480). Management plane, instance layer only, same authority as /api/v1/config/export
+    description: " (DSD-1480). Management plane, instance layer only, same authority as /api/v1/config/export
       (cap:instance:admin). Returns a zip archive holding manifest.json (formatVersion, layer, generator,
       files[path,sha256,bytes]) and config/instance.jsonc. The JSONC entry is byte-identical to what
       /api/v1/config/export serves for the same includeSecrets value; the manifest records its sha256 and byte count.
@@ -1503,7 +1503,7 @@
       - config
     operationId: importConfigBundle
     summary: Import a zip bundle of the instance config
-    description: "task-84 (DSD-1480). Management plane, instance layer only, requires WRITE_INSTANCE_CONTENT. The archive is
+    description: " (DSD-1480). Management plane, instance layer only, requires WRITE_INSTANCE_CONTENT. The archive is
       verified end to end before anything is written: manifest.json must exist with formatVersion 1 and layer instance;
       every declared file must match its sha256 and byte count; unknown, missing, absolute, traversal and symlink
       entries are rejected; the config section must be config/instance.jsonc. Any mismatch answers 400
@@ -1562,7 +1562,7 @@
     operationId: listInstanceTools
     summary: List tool descriptors with instance defaults and hard bounds
     description: |
-      task-1857 / D-2003. Returns every materialized tool descriptor (Runtime built-ins plus
+      / . Returns every materialized tool descriptor (Runtime built-ins plus
       live MCP aliases) with its parameter JSON Schema, instance defaults, hard bounds,
       configurable levels, capability atom and effective values. The instance defaults are
       the lowest layer; a workspace or session may only narrow or override inside them.
@@ -1603,7 +1603,7 @@
     operationId: putInstanceTool
     summary: Write instance defaults and hard bounds for one tool
     description: |
-      task-1857. The instance administrator defines the hard bounds and defaults. A hard bound
+      . The instance administrator defines the hard bounds and defaults. A hard bound
       may be narrowed by a workspace but never widened; a value outside the bound is rejected
       with a 4xx and never silently truncated.
     security:
@@ -1644,7 +1644,7 @@
     operationId: listSessionTools
     summary: List tool descriptors with session actual values
     description: |
-      task-1857. The session layer only sets actual values; it never defines new bounds. Values
+      . The session layer only sets actual values; it never defines new bounds. Values
       outside the effective workspace/instance bound are rejected with a 4xx.
     security:
       - bearerAuth: []
@@ -1679,7 +1679,7 @@
     operationId: putSessionTool
     summary: Set session actual values for one tool
     description: |
-      task-1857. Only concrete values are accepted at the session layer; the body must not
+      . Only concrete values are accepted at the session layer; the body must not
       carry bounds. The session owner (or a caller holding MANAGE_SESSION_CONFIG) may write.
     security:
       - bearerAuth: []

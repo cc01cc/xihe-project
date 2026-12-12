@@ -4,8 +4,8 @@
       - job
     operationId: listWorkspaceJobs
     summary: List jobs of one workspace
-    description: "Workspace-scoped durable Job response (PLAN-0390 + PLAN-0465 T2.1); canonical identity is `jobId` (=
-      `workspace_jobs.id`, decision #7). Each item carries the full WorkspaceJob response view."
+    description: "Workspace-scoped durable Job response ( + ); canonical identity is `jobId` (=
+      `workspace_jobs.id`). Each item carries the full WorkspaceJob response view."
     security:
       - bearerAuth: []
     parameters:
@@ -125,7 +125,7 @@
     summary: Get the output of one workspace job
     security:
       - bearerAuth: []
-    description: "PLAN-0465 T2.1 canonical durable job output resume (decision #7: path key = domain `jobId`). Byte-cursor
+    description: " canonical durable job output resume (path key = domain `jobId`). Byte-cursor
       pagination over the container-side job output file; UTF-8 boundaries are guaranteed by the Runtime. Access =
       Workspace membership; ownership is (jobId, workspaceId) double-keyed (foreign/missing collapse to 404 without
       leaking existence)."
@@ -201,7 +201,7 @@
     security:
       - bearerAuth: []
     description: |
-      PLAN-0465 T2.1 canonical single-job cancel (decision #7: path key =
+      Canonical single-job cancel (path key =
       domain `jobId`). Access = Workspace membership (not owner-only);
       (jobId, workspaceId) double-keyed, foreign/missing collapse to 404.
       Cancelling a job never
@@ -249,9 +249,9 @@
     tags:
       - job
     operationId: listAggregatedScheduledTasks
-    summary: List scheduled tasks across the caller's Workspaces (task-163)
+    summary: List scheduled tasks across the caller's Workspaces
     description: |
-      task-163 (PLAN-0489 follow-up): read-only aggregate over `scheduled_tasks` for the
+      ( follow-up): read-only aggregate over `scheduled_tasks` for the
       automation tab of the global page. The visible set is **the caller's own Workspace
       membership bindings** (`WorkspaceMembershipService.workspaceRolesOf`), resolved
       server-side — the client cannot widen it by passing a scope, and `instance:admin` is
@@ -300,9 +300,9 @@
     tags:
       - job
     operationId: listSessionScheduledTasks
-    summary: List scheduled tasks targeting one Session (task-163)
+    summary: List scheduled tasks targeting one Session
     description: |
-      task-163 (PLAN-0489 follow-up): the automation rows whose `target_session_id` is this
+      ( follow-up): the automation rows whose `target_session_id` is this
       Session, newest-created first, keyset-paged like the aggregate face. **Both origins are
       listed here**: a user-created `session_wakeup` row and the system participant-wake
       projection that keeps an idle Session alive are both automations of this conversation,
@@ -360,9 +360,9 @@
     tags:
       - job
     operationId: listScheduledTasks
-    summary: List workspace scheduled tasks (PLAN-0489 T1.4)
+    summary: List workspace scheduled tasks
     description: |
-      PLAN-0489 T1.4 (contract PLAN-0486 spec §4): workspace-scoped read of
+      (contract spec §4): workspace-scoped read of
       `scheduled_tasks`, newest-created first. Items are the 17-field read DTO
       (`ScheduledTask`); `prompt` is truncated to 120 characters in list items
       (the detail route returns the full text). `createdBy` projects the
@@ -410,16 +410,16 @@
     tags:
       - job
     operationId: createScheduledTask
-    summary: Create a scheduled task (human or agent principal, PLAN-0489 T1.4)
+    summary: Create a scheduled task (human or agent principal)
     description: |
-      PLAN-0489 T1.4 (contract PLAN-0486 spec §4, decisions #9/#10): creates one
+      (contract spec §4, decisions #9/#10): creates one
       `delay_once`, `cron` or `interval` task. Requires the `CREATE_SCHEDULED_TASK` grant
       (user grants for humans; agent-principal grants when `agentPrincipalId`
       is supplied — agent `session_wakeup` targets are limited to Sessions of
       the creating principal). `delay_once` schedules beyond the 7d TTL
       (`expires_at = created_at + 7d`) are rejected at creation. Quotas: 50
       active tasks per Workspace, 10 per principal (counted by `user_id`).
-      Validation is declared per kind (D-1706 contract table,
+      Validation is declared per kind ( contract table,
       `ScheduledTaskContracts`): every required parameter answers its own problem
       code (`SCHEDULED_TASK_AT_REQUIRED` / `INVALID_INTERVAL` /
       `SCHEDULED_TASK_TARGET_SESSION_REQUIRED` / `SCHEDULED_TASK_PROMPT_REQUIRED` /
@@ -482,7 +482,7 @@
     tags:
       - job
     operationId: getScheduledTask
-    summary: Read one scheduled task (PLAN-0489 T1.4)
+    summary: Read one scheduled task
     description: Full-prompt 17-field read DTO; foreign/missing tasks collapse to 404 (CP convention).
     security:
       - bearerAuth: []
@@ -520,7 +520,7 @@
     tags:
       - job
     operationId: deleteScheduledTask
-    summary: Cancel a scheduled task (scheduled only; PLAN-0489 T1.4)
+    summary: Cancel a scheduled task (scheduled only)
     description: |
       Equivalent removal path for `scheduled` tasks (`scheduled → cancelled`).
       Missed/expired tasks must use `POST .../remove` (this route answers
@@ -583,7 +583,7 @@
     tags:
       - job
     operationId: rerunScheduledTask
-    summary: Rerun a missed/expired scheduled task once (PLAN-0489 T1.4)
+    summary: Rerun a missed/expired scheduled task once
     description: |
       One-shot manual rerun of a `missed`/`expired` task (`completed`/`cancelled`
       answer `409 SCHEDULED_TASK_STATE`). Double-click protection = the
@@ -645,7 +645,7 @@
     tags:
       - job
     operationId: removeScheduledTask
-    summary: Remove a missed/expired scheduled task (idempotent, PLAN-0489 T1.4)
+    summary: Remove a missed/expired scheduled task (idempotent)
     description: |
       `missed`/`expired → cancelled` disposition; `missed_count` is cleared
       with the row cancellation. Idempotent: an already `cancelled` task
@@ -705,7 +705,7 @@
     tags:
       - job
     operationId: postponeScheduledTask
-    summary: Postpone a scheduled task to a future instant (PLAN-0489 T1.4)
+    summary: Postpone a scheduled task to a future instant
     description: |
       `missed`/`expired`/`scheduled → scheduled` with a new `nextFireAt`
       (`at` must be a future ISO-8601 UTC instant; `delay_once` may not pass

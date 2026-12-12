@@ -18,25 +18,25 @@
       send and refuses to submit when it cannot resolve a branch; real-stack reading 2026-11-19: one branches call,
       every `POST /api/v1/chat` carried branchId).
 
-      A session admits up to `maxConcurrentRunsPerSession` (default 2) concurrent runs (PLAN-0645 M0/M1); only when that
+      A session admits up to `maxConcurrentRunsPerSession` (default 2) concurrent runs (/M1); only when that
       cap is already full is the next submission rejected with `409 CHAT_IN_PROGRESS`.
 
-      PLAN-0665 M1: an explicit `toParticipantIds` selection (1..N session participants) makes every selected AGENT
+      An explicit `toParticipantIds` selection (1..N session participants) makes every selected AGENT
       target answer with its own run, while a selected HUMAN target is notified instead (notifiedTargets[], no run —
-      task-65). The FIRST AGENT target owns this submission's `user_submission` run (`runId` = `runIds[0]`; a leading
-      HUMAN target does not take it — task-87); the remaining targets are created as derived runs whose wake audit
+      ). The FIRST AGENT target owns this submission's `user_submission` run (`runId` = `runIds[0]`; a leading
+      HUMAN target does not take it — ); the remaining targets are created as derived runs whose wake audit
       carries `triggerSource="to"`. Their `origin` is whatever the wake carrier classifies the run as (real stack
       2026-11-05: `scheduled`) and `parent_run_id` stays NULL on purpose, so **read sides must not infer "same message"
       from `origin`** — group by runId / the durable `SessionMessage.delivery` / `trigger_source`. Explicit TO outranks
       `@`-mention suppression: the run answers instead of being terminalized as `suppressed_no_responder`. Targets
       beyond the concurrency cap are dispatched as starts become available; a target that cannot start is audited rather
-      than silently dropped. task-65 closed the other half (D-1438 兑现②): a HUMAN TO target is ACCEPTED and delivered as
+      than silently dropped. closed the other half ( 兑现②): a HUMAN TO target is ACCEPTED and delivered as
       a notification (`notifyHuman`, zero runs, reported in `notifiedTargets[]`), so the TO gate now judges
-      DELIVERABILITY — it must belong to this Session and be enabled — instead of speak-as; task-53 had already added
-      the wire bucket, and PLAN-0660 M4 had closed BL-238. The sorted TO set is part of the Idempotency-Key hash.
+      DELIVERABILITY — it must belong to this Session and be enabled — instead of speak-as; had already added
+      the wire bucket, and had closed . The sorted TO set is part of the Idempotency-Key hash.
 
       Rollback: set `agent-config.maxConcurrentRunsPerSession` back to `1` to restore the frozen single-flight behaviour
-      (PLAN-0645 V3 equivalence) — no code change is needed.
+      ( V3 equivalence) — no code change is needed.
 
       The accepted run streams `token` events followed by a terminal `done` over the persistent session SSE —
 
@@ -45,16 +45,16 @@
       A new run is rejected with `403 AGENT_PRINCIPAL_MISSING` unless the persisted Session resolves to an active Agent
       principal
 
-      bound to the current Workspace (PLAN-0750 / G8 task-155: dedicated code, not a bare FORBIDDEN —
+      bound to the current Workspace ( / G8 : dedicated code, not a bare FORBIDDEN —
 
       the UI branches to "bind one in Workspace settings" guidance); the EXECUTING agent principal's identity is never
       inferred from the Session owner or request fields — it comes from the participant row's principal binding, and
       what the request decides is WHICH participant row answers.
 
-      The Chat request contract no longer defines `agentPrincipalId` (removed by PLAN-0689); a stray field is silently
-      ignored with 200 during the BL-444 deprecation window.
+      The Chat request contract no longer defines `agentPrincipalId` (removed by ); a stray field is silently
+      ignored with 200 during the deprecation window.
 
-      The Chat request contract also no longer defines `asParticipantId` (task-1864 removed the
+      The Chat request contract also no longer defines `asParticipantId` ( removed the
 
       speaker field and its attribution branches). The responder identity is resolved
 
@@ -93,7 +93,7 @@
       "400":
         description: |
           INVALID_REQUEST for a malformed or unsupported body. A HUMAN toParticipantIds target is
-          NOT a malformed body any more (task-65 / D-1438 兑现②): it is accepted and lands in
+          NOT a malformed body any more ( / 兑现②): it is accepted and lands in
           notifiedTargets[] with no run. On a workspace-less (independent)
           session one dedicated refusal remains: WORKSPACE_LESS_FEATURE_FORBIDDEN when the
           request carries attachments (files stay workspace-scoped on the service path).
@@ -101,7 +101,7 @@
           workspace-less Session is always `none` and a client-sent value is ignored. TO / CC
           are not refused on a workspace-less session.
           PARTICIPANT_SELF_TARGET when a `toParticipantIds` entry IS the caller's own participant
-          row, i.e. its `principalId` is the caller's user id (task-104). A notification addressed
+          row, i.e. its `principalId` is the caller's user id . A notification addressed
           to its own author carries no information, and a self-only target set can only end as
           `202 + terminalOutcome=suppressed_no_responder` ("accepted, nobody will ever answer"),
           so the whole request is refused rather than partially delivered. An AGENT
@@ -119,8 +119,8 @@
       "403":
         description: |
           Workspace access denied or Session lacks an active Workspace-bound Agent principal
-          (403 AGENT_PRINCIPAL_MISSING, PLAN-0750 / G8 task-155). A toParticipantIds target is
-          judged on DELIVERABILITY, not on speak-as (task-65): a target outside this Session is
+          (403 AGENT_PRINCIPAL_MISSING, / G8 ). A toParticipantIds target is
+          judged on DELIVERABILITY, not on speak-as: a target outside this Session is
           404 PARTICIPANT_NOT_FOUND and a disabled one is 403 PARTICIPANT_DISABLED.
         content:
           application/problem+json:
@@ -142,7 +142,7 @@
       "503":
         $ref: ../components/common.yaml#/responses/Problem
         description: BACKEND_DISABLED — the session belongs to a workspace on the frozen docker execution backend; the run is
-          refused before dispatch (PLAN-0618 / BL-178). Any other unavailability is reported as an RFC 9457 Problem
+          refused before dispatch . Any other unavailability is reported as an RFC 9457 Problem
           Details response (same shape as responses.Problem).
 /api/v1/chat/runs/{sourceRunId}/continue:
   post:
@@ -248,7 +248,7 @@
     tags:
       - chat
     operationId: cancelChatRun
-    summary: Cancel a ChatRun (PLAN-275 M1 T1.3)
+    summary: Cancel a ChatRun
     description: |
       Claims the Run for cancellation (conditional update, the same row-lock discipline as
       spawn), settles the root Run and stops `kind=spawn` propagation with a bounded wait.
@@ -316,7 +316,7 @@
     operationId: getChatRunAttempts
     summary: List a ChatRun's durable provider HTTP transport attempts
     description: |
-      PLAN-0508: per-Run durable transport attempt rows (`chat_run_transport_attempts`, V68)
+      Per-Run durable transport attempt rows (`chat_run_transport_attempts`, V68)
       in `seq` order, plus the same-count aggregate as the session monitor. Duration /
       first-chunk / chunk metrics come from the Agent terminal summary only; a running or
       reconciled-partial row without summary keeps them null (never derived from cross-process
@@ -355,7 +355,7 @@
     operationId: getChatRunTrace
     summary: Read a bounded, privacy-safe timeline of durable ChatRun facts
     description: |
-      PLAN-0509: projects only allowlisted durable facts from the ChatRun,
+      Projects only allowlisted durable facts from the ChatRun,
       ContextEvent, provider-attempt, MCP-invocation, and Runtime-job sources.
       The response never contains prompts, message bodies, tool arguments/results,
       credential values, template bodies, or raw payloads. Configuration provenance
@@ -415,7 +415,7 @@
     operationId: getChatRunContextFingerprint
     summary: Read a run's context fingerprint, optionally diffed against another run
     description: |
-      PLAN-0666 (BL-269): returns the layered fingerprint recorded when this run was
+      Returns the layered fingerprint recorded when this run was
       **first dispatched** (`dispatchAttempt: 1`). A context-overflow re-dispatch of the
       same run produces a second outbound document that is **not** recorded; attempt-level
       fingerprints are v2. `tools` is not observable from CP and is always
@@ -470,7 +470,7 @@
     operationId: getChatRunProviderRequestFingerprint
     summary: Read a run's provider-request fingerprint, optionally diffed against another run
     description: |
-      PLAN-0679 (design D6): returns the layered fingerprint of the **final provider request**
+      (design D6): returns the layered fingerprint of the **final provider request**
       for this run's first provider step (`providerStep: 1`), recorded by the Agent at dispatch
       time and persisted write-once per run (`chat_run_provider_requests`). A context-overflow
       re-dispatch cannot replace the first document (design D2); per-step rows are v2 (B-6).
@@ -529,7 +529,7 @@
     operationId: submitChatRunGuidance
     summary: Submit in-run Guidance (same-Run steering) for an active ChatRun
     description: |
-      PLAN-0528: Run-scoped user Guidance, separate from Message, Follow-up Queue and EventStore.
+      Run-scoped user Guidance, separate from Message, Follow-up Queue and EventStore.
       Author is derived from TenantContext (request body never carries sourceKind; server pins `user`).
       Requires `Idempotency-Key`. A same-key replay returns the original record with `200`, but only
       to the Run's owning user/workspace; any other caller gets `403` before a single record field is
@@ -621,11 +621,11 @@
     operationId: listSessionChatRuns
     summary: List a Session's ChatRuns with status and spawn waiting link
     description: |
-      PLAN-0464 T2.1: newest-first page of the Session's ChatRun rows with the
+      Newest-first page of the Session's ChatRun rows with the
       status/terminal fields plus `waitingOnRunId`/`waitingToolCallId` (the spawn
       waiting link owned by the child ChatRun). ChatPanel uses this endpoint as
       its refresh-recovery source.
-      BL-299 read access: the session owner or an enabled invited HUMAN participant (managers are
+      Read access: the session owner or an enabled invited HUMAN participant (managers are
       excluded); everyone else gets 404 SESSION_NOT_FOUND. Read-only metadata only.
     security:
       - bearerAuth: []
@@ -671,11 +671,11 @@
     operationId: getSessionDispatchQueue
     summary: Read the Session's deferred-resume queue positions
     description: |
-      task-161 (D-1786 面 B / D-1785): the deferred-resume queue is where a run whose
+      ( 面 B / ): the deferred-resume queue is where a run whose
       human answer or approval decision arrived while the Session was at its execution
       cap waits its turn. This read surface returns the queue entries in FIFO order with
       their 0-based `position`, which is exactly what the UI needs to say
-      "queued, N ahead" and to jump to the waiting card (D-1785 minimal form: a fact
+      "queued, N ahead" and to jump to the waiting card ( minimal form: a fact
       marker plus navigation — no real-time push).
       The queue is in-memory per Control Plane instance (no durable row, no Flyway
       migration); in a single-instance dev stack the read is the fact. An empty queue
@@ -713,7 +713,7 @@
     operationId: getSessionMonitor
     summary: Read-only Session monitor aggregate (activity, history window, readiness)
     description: |
-      PLAN-0507: derived read-only aggregate over existing durable facts — non-terminal
+      Derived read-only aggregate over existing durable facts — non-terminal
       runs (activity; effective status including the Control-Plane-synthesized
       `awaiting_approval`), the newest 20 terminal runs (history window, `terminalAt`
       desc, outcome counts) and readiness facts (explicit connection verify result,
@@ -799,7 +799,7 @@
       - chat
     operationId: listSecurityAccessNotifications
     summary: Read the caller's security-access notices
-    description: "D-2005: recipient is derived from the authenticated human principal; no recipient ID is accepted. Returns
+    description: "Recipient is derived from the authenticated human principal; no recipient ID is accepted. Returns
       access metadata only, never protected resource content or secrets. The cursor is opaque and stable for descending
       occurredAt/id order."
     security:
@@ -843,7 +843,7 @@
       - chat
     operationId: markSecurityAccessNotificationRead
     summary: Mark one security-access notice as read
-    description: "D-2005: only the authenticated recipient may mark the notice read. A missing or another user's identifier
+    description: "Only the authenticated recipient may mark the notice read. A missing or another user's identifier
       returns the same 404 and does not disclose existence."
     security:
       - bearerAuth: []
@@ -867,7 +867,7 @@
       - chat
     operationId: listUserQuestions
     summary: The caller's own inbound questions (the asker's inbox)
-    description: "PLAN-0660 T5.10. **Addressee-only list**: rows where `addressee_user_id` = the caller — not every question
+    description: ". **Addressee-only list**: rows where `addressee_user_id` = the caller — not every question
       in sessions the caller can see. `pendingCount` is computed with the *same* filter as `items` (badge and list can
       never disagree) and is derived from rows, never stored. No workspace context is required (the same shape as `GET
       /api/v1/user-events`). `state` currently accepts only `pending`: any other value is 400 rather than silently
@@ -908,8 +908,8 @@
       - chat
     operationId: getUserQuestion
     summary: One question — addressee, or a session-visible reader (read-only)
-    description: "PLAN-0660 T5.10. Readable by the addressee, and additionally by a session-visible reader (session owner /
-      invited enabled HUMAN participant — the frozen SessionReadAccess read rule, PLAN-0668 D1/D1b). Both get the **same
+    description: ". Readable by the addressee, and additionally by a session-visible reader (session owner /
+      invited enabled HUMAN participant — the frozen SessionReadAccess read rule, /D1b). Both get the **same
       projection**; the reader is never granted the answer right. Everybody else gets the *same* 404
       `QUESTION_NOT_FOUND` as a nonexistent id: there is no 403 branch, and a malformed (non-UUID) id is a 404 too,
       never a 400."
@@ -938,9 +938,9 @@
       - chat
     operationId: answerUserQuestion
     summary: Answer a pending question (addressee only)
-    description: "PLAN-0660 T5.10/T5.12. Addressee only: any other caller — including a session-visible reader — gets the
+    description: "/. Addressee only: any other caller — including a session-visible reader — gets the
       uniform 404 `QUESTION_NOT_FOUND`, and visibility is decided *before* body validation so the route cannot be used
-      as a validation oracle. task-1913: the same request/response shape is also the server-side on-behalf answer path
+      as a validation oracle. : the same request/response shape is also the server-side on-behalf answer path
       when a decision guard holds an explicit enabled `DECIDE_ON_BEHALF` grant for the question addressee; the
       represented user is server-derived from that grant and the authenticated guard principal, and the request body
       never accepts an `onBehalfOfUserId` override. On success the response is the **settled projection**
@@ -986,7 +986,7 @@
     operationId: listPendingApprovals
     summary: Cross-session live actionable approval/retry indicator (counts only)
     description: |
-      PLAN-0328 M1 T1.16 (spec/ui-ux §1.2): one entry per session with at least one of the
+      (spec/ui-ux §1.2): one entry per session with at least one of the
       live actionable approval/retry states (`pending` or `dispatch_unknown`) for the authenticated
       user in the current workspace. `dispatching` remains in-flight and is not counted.
       Counts and timestamps only — never tool arguments, approval details or rule text

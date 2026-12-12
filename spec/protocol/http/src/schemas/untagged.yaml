@@ -150,7 +150,7 @@ CalendarView:
   type: object
   additionalProperties: false
   description: |
-    task-1856: one identity-bearing calendar. The owner principal is a human or an Agent;
+    One identity-bearing calendar. The owner principal is a human or an Agent;
     `workspaceId` is a sharing/filter scope only, never the owner. `accessGroup` is the
     caller's relationship (`mine` / `agent` / `member`) and drives the left-side grouping.
   required:
@@ -247,7 +247,7 @@ CalendarCreateRequest:
         - "null"
       format: uuid
       description: |
-        task-1856: write the occurrence to this identity-bearing calendar. Omitted means the
+        Write the occurrence to this identity-bearing calendar. Omitted means the
         caller's default calendar. A human may only write to the caller's human calendar; an
         Agent may only write to its own Agent calendar.
     view:
@@ -344,7 +344,7 @@ CalendarVisibilityRequest:
   type: object
   additionalProperties: false
   description: |
-    task-1856: a calendar-visibility write body. Omitted or null fields are normalized
+    A calendar-visibility write body. Omitted or null fields are normalized
     server-side; `details` and `management` are explicit booleans rather than a single
     all-or-nothing flag. An explicit empty `audiences` removes all sharing.
   properties:
@@ -382,7 +382,7 @@ CalendarSubjectCreateRequest:
     - name
     - visibility
   description: |
-    task-1856: create one identity-bearing calendar. A human may only create its own
+    Create one identity-bearing calendar. A human may only create its own
     calendar; only the Agent owner may create an Agent calendar. The first calendar
     for a principal becomes its default.
   properties:
@@ -417,7 +417,7 @@ CalendarSubjectPatchRequest:
   type: object
   additionalProperties: false
   description: |
-    task-1856: only a calendar manager may update these fields. Omitted or null
+    Only a calendar manager may update these fields. Omitted or null
     fields keep their current value, so an empty object is a no-op accepted by the
     server. Owner identity is immutable.
   properties:
@@ -471,7 +471,7 @@ CalendarEventView:
     calendarId:
       type: string
       format: uuid
-      description: task-1856 identity-bearing calendar this occurrence belongs to.
+      description: Identity-bearing calendar this occurrence belongs to.
     ownerUserId:
       type: string
       format: uuid
@@ -605,7 +605,7 @@ CalendarEventView:
         - null
       description: |
         Null unless `masked`. `visibility_masked` is the ordinary calendar visibility
-        projection; the other values are the task-2001 subject partition/disclosure
+        projection; the other values are the subject partition/disclosure
         reasons and are stable tokens a client may branch on.
     effectiveVisibility:
       $ref: "#/CalendarVisibilitySettings"

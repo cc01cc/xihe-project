@@ -5,7 +5,7 @@
     operationId: userEvents
     summary: Subscribe to the user-level persistent SSE channel
     description: >
-      PLAN-0660 T5.4 — the **user-level** SSE channel (contract `spec/session/user-channel.md` §4). BL-320 批
+      — the **user-level** SSE channel (contract `spec/session/user-channel.md` §4). 批
       1：此前只在该文件的其他描述里被提到，没有 path 条目。
 
       * Authenticated by the user's Bearer token only: **no `X-Workspace-Id` is required** — the channel is per user and
@@ -49,7 +49,7 @@
     summary: Subscribe to session-scoped persistent SSE
     description: |
       Session-scoped **persistent** Server-Sent Events connection.
-      * **BL-306 (A′): multiple connections per session.** The registry key is `(sessionId, viewerKey, connectionInstance)`. `viewerKey` is derived server-side from the authenticated caller (`owner:<userId>`, or `participant:<callerUserId>:<asParticipantId>` for a declared view) — never from a client-supplied participant id alone. `connectionInstance` is the optional `X-XH-SSE-Connection-Id` header (see below). Connections with different keys coexist; every session event is fanned out to all live connections, and one broken connection only removes its own entry — it never aborts the broadcast to the others.
+      * ** (A′): multiple connections per session.** The registry key is `(sessionId, viewerKey, connectionInstance)`. `viewerKey` is derived server-side from the authenticated caller (`owner:<userId>`, or `participant:<callerUserId>:<asParticipantId>` for a declared view) — never from a client-supplied participant id alone. `connectionInstance` is the optional `X-XH-SSE-Connection-Id` header (see below). Connections with different keys coexist; every session event is fanned out to all live connections, and one broken connection only removes its own entry — it never aborts the broadcast to the others.
       * Reconnecting with the **same** connection key replaces only that entry; the old emitter's completion/timeout/error callbacks are identity-checked and must not delete the new entry (`stale_cleanup_ignored`). A missing or out-of-shape header gets a server-generated UUID instance per connection, so legacy clients still coexist across tabs; the cost is that a same-tab reconnect briefly leaves the old entry alive until heartbeat/disconnect cleanup.
       * Per-session live-connection cap: default **8** (`sse.multiConnection.maxPerSession`). A NEW connection beyond the cap is refused with `409 SSE_CONNECTION_LIMIT` — existing connections are never silently kicked; same-key replacement is exempt from the cap.
       * Server-side rollback: `sse.multiConnection.enabled=false` (default `true`) restores the legacy single-entry behaviour (one emitter per session, a new connection replaces the previous one). Stopping the client from sending the header does NOT roll back — the switch is server-side only.
@@ -58,11 +58,11 @@
       * The server sends a `heartbeat` comment/event every 15s to keep the connection observable. Heartbeat never enters the message bubble nor resets the run's token count.
       * Connection authorization is bounded by the access-token lifetime; v1 closes the SSE before token expiry and the UI enters a recoverable authenticated state (no silent credential leak).
       * `derived_state_changed` is sent on the parent Session channel after a child terminal commits. Its JSON is exactly `{sessionId,runId,state,at}`: `sessionId` and `runId` identify the child, `at` equals durable `chat_runs.terminal_at`; it is best-effort only and the parent page re-reads its own `GET /api/v1/sessions/{sessionId}/derived-state` for authoritative state.
-      * PLAN-0338/0339: the session channel also carries `run_checkpoint` — `{runId, sessionId, sliceRef?, capturedAt?, state, changedCount, unrollableReason?, revert?}` — after a slice capture, a degraded capture, or a completed restore (`revert` = `{state, at, counts, ref, attemptCount}`). The event only annotates lifecycle; the workspace slice list remains the durable source on reload.
-      * PLAN-0508: bounded provider transport telemetry rides this same session channel as `transport_progress` (`{requestId,runId,attemptId,seq,stage,startedAt,elapsedMs}`; at most four stage transitions per attempt: `attempt_started`/`first_chunk`/`streaming`/`attempt_finished`) and `transport_attempt` (`{requestId,runId,attemptId,seq,startedAt,endedAt,durationMs,outcome,errorCode,firstChunkMs,chunkCount,uploadBytes,downloadBytes}`; exactly once per attempt, `outcome` ∈ `success|error|timeout|aborted`). CP persists the durable attempt row before relaying; ordering between telemetry and other events is not guaranteed and `GET /api/v1/chat/runs/{runId}/attempts` is the authoritative source. The events are diagnostic side-channel state and never change run semantics.
-        * Event order per run is `connected` (once per SSE open) → `status`/`thinking` (optional) → `approval_request` (optional) → approval decision via the CP public route → `tool_result` (approval gate) → downstream `tool_call`/`tool_result` and `token` (only after approval) → `done` (exactly one, may carry `errorCode`/`synthetic`). Tool events carry `toolCallId` and `origin` (`local` or `mcp`) for canonical tool-call correlation and source attribution; `request_approval` itself is represented by the approval request and approval-history record and does not emit a duplicate tool event. Approval live/replay envelopes are built from the durable row only and include `state`, the durable creation `origin` (`cp_gate` for CP-gate rows, `agent_relay` for model-initiated `request_approval`, null for rows predating V25) plus `replayed=false/true`; at creation, the display-only `policy` summary is persisted when it can be captured: `effect`, `sourceLayer`, `matchedRule`, `reason`, `mode`, `actionClass`, and `shape`. The policy summary never contains raw tool arguments. After the atomic decision claim, `policy.modeAtGrant` records the effective session mode at that decision and is never rewritten by a retry; replay uses the stored snapshot, and descriptor failure omits only policy metadata without blocking delivery. On rejection/expiry, no downstream sensitive tool call is allowed and a terminal `error` + `done` is sent. The session SSE is retained unless the emitter itself is unwritable. PLAN-0510: tool result bodies and failure diagnostics do not cross the public SSE boundary; `tool_result.result` is a fixed CP-sanitized placeholder and no `diagnostics` field is sent. Structured diagnostics remain in the internal model/artifact channel only.
-      * PLAN-0623 M1b-3: every event payload carries `participantId` — the session participant row that produced this output (AGENT run → the run's responder participant; HUMAN echo → the speaker's row), or an explicit `null` for producer-less system events (never invented). Consumers must not render a multi-subject stream as a single subject. The `asParticipantId` query parameter selects a participant view (see above); undeclared observers receive everything and still see `participantId` on every event.
-      * **PLAN-0645 M2 T0.2 (run-level events must carry `runId`)**: the session connection can carry up to `maxConcurrentRunsPerSession` (default 2) runs at once, so every **run-level** event — `token`, `status`, `tool_call`, `tool_result`, `usage`, `done`, `error`, `approval_request`, `run_checkpoint`, `transport_progress`, `transport_attempt`, `context_overflow_retry`, `derived_state_changed` — carries its `runId`. CP stamps the field at the relay/dispatch boundary (`ChatController.dispatchRelayedEvent`) when the producer omits it; an explicit producer value is preserved. Clients **must** key live-stream state (bubble, parser, terminal surface) by `runId` and must not assume a single active bubble per session; a client that receives a run-level event without `runId` may treat it as the legacy/fallback scope only. Session-level events (`heartbeat`, `context_sources_changed`, `context_compaction_circuit`) are not run-scoped.
+      * /0339: the session channel also carries `run_checkpoint` — `{runId, sessionId, sliceRef?, capturedAt?, state, changedCount, unrollableReason?, revert?}` — after a slice capture, a degraded capture, or a completed restore (`revert` = `{state, at, counts, ref, attemptCount}`). The event only annotates lifecycle; the workspace slice list remains the durable source on reload.
+      * : bounded provider transport telemetry rides this same session channel as `transport_progress` (`{requestId,runId,attemptId,seq,stage,startedAt,elapsedMs}`; at most four stage transitions per attempt: `attempt_started`/`first_chunk`/`streaming`/`attempt_finished`) and `transport_attempt` (`{requestId,runId,attemptId,seq,startedAt,endedAt,durationMs,outcome,errorCode,firstChunkMs,chunkCount,uploadBytes,downloadBytes}`; exactly once per attempt, `outcome` ∈ `success|error|timeout|aborted`). CP persists the durable attempt row before relaying; ordering between telemetry and other events is not guaranteed and `GET /api/v1/chat/runs/{runId}/attempts` is the authoritative source. The events are diagnostic side-channel state and never change run semantics.
+        * Event order per run is `connected` (once per SSE open) → `status`/`thinking` (optional) → `approval_request` (optional) → approval decision via the CP public route → `tool_result` (approval gate) → downstream `tool_call`/`tool_result` and `token` (only after approval) → `done` (exactly one, may carry `errorCode`/`synthetic`). Tool events carry `toolCallId` and `origin` (`local` or `mcp`) for canonical tool-call correlation and source attribution; `request_approval` itself is represented by the approval request and approval-history record and does not emit a duplicate tool event. Approval live/replay envelopes are built from the durable row only and include `state`, the durable creation `origin` (`cp_gate` for CP-gate rows, `agent_relay` for model-initiated `request_approval`, null for rows predating V25) plus `replayed=false/true`; at creation, the display-only `policy` summary is persisted when it can be captured: `effect`, `sourceLayer`, `matchedRule`, `reason`, `mode`, `actionClass`, and `shape`. The policy summary never contains raw tool arguments. After the atomic decision claim, `policy.modeAtGrant` records the effective session mode at that decision and is never rewritten by a retry; replay uses the stored snapshot, and descriptor failure omits only policy metadata without blocking delivery. On rejection/expiry, no downstream sensitive tool call is allowed and a terminal `error` + `done` is sent. The session SSE is retained unless the emitter itself is unwritable. : tool result bodies and failure diagnostics do not cross the public SSE boundary; `tool_result.result` is a fixed CP-sanitized placeholder and no `diagnostics` field is sent. Structured diagnostics remain in the internal model/artifact channel only.
+      * b-3: every event payload carries `participantId` — the session participant row that produced this output (AGENT run → the run's responder participant; HUMAN echo → the speaker's row), or an explicit `null` for producer-less system events (never invented). Consumers must not render a multi-subject stream as a single subject. The `asParticipantId` query parameter selects a participant view (see above); undeclared observers receive everything and still see `participantId` on every event.
+      * ** (run-level events must carry `runId`)**: the session connection can carry up to `maxConcurrentRunsPerSession` (default 2) runs at once, so every **run-level** event — `token`, `status`, `tool_call`, `tool_result`, `usage`, `done`, `error`, `approval_request`, `run_checkpoint`, `transport_progress`, `transport_attempt`, `context_overflow_retry`, `derived_state_changed` — carries its `runId`. CP stamps the field at the relay/dispatch boundary (`ChatController.dispatchRelayedEvent`) when the producer omits it; an explicit producer value is preserved. Clients **must** key live-stream state (bubble, parser, terminal surface) by `runId` and must not assume a single active bubble per session; a client that receives a run-level event without `runId` may treat it as the legacy/fallback scope only. Session-level events (`heartbeat`, `context_sources_changed`, `context_compaction_circuit`) are not run-scoped.
     security:
       - bearerAuth: []
     parameters:
@@ -79,7 +79,7 @@
           type: string
           format: uuid
         description: |
-          PLAN-0623 M1b-3 (D23-28): optional participant view. Declared => the stream is
+          B-3 (D23-28): optional participant view. Declared => the stream is
           filtered by producer — only events produced by that participant row plus
           producer-less system events. Undeclared => the full stream (observer semantics,
           which is what existing consumers keep using. Filtering is by producer, never by
@@ -87,7 +87,7 @@
           authorised to act for the participant (D23-08 gate) — otherwise 403
           `PARTICIPANT_CAP_DENIED`. A workspace-less (independent) session supports a declared
           participant view too: the gate is the participant gate above, not a workspace context
-          (D-1438), so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
+          so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
           is gone.
       - in: header
         name: X-XH-SSE-Connection-Id
@@ -95,8 +95,8 @@
         schema:
           type: string
         description: |
-          BL-306: the client's per-tab connection instance id. Generate one per browser tab
-          in memory (e.g. `crypto.randomUUID()`); do NOT persist it in sessionStorage — a
+          The client's per-tab connection instance id. Generate one per browser tab
+          in memory (e.g. `crypto.randomUUID`); do NOT persist it in sessionStorage — a
           duplicated tab would copy the value and the two tabs would replace each other.
           Reconnecting with the same id replaces only that connection; different ids coexist
           up to the per-session limit. Accepted shape: 1–64 chars of `[A-Za-z0-9._-]`.
@@ -157,7 +157,7 @@
         $ref: ../components/common.yaml#/responses/Problem
       "409":
         description: |
-          BL-306: `SSE_CONNECTION_LIMIT` — the session already holds the maximum number of
+          `SSE_CONNECTION_LIMIT` — the session already holds the maximum number of
           live SSE connections (default 8, `sse.multiConnection.maxPerSession`) and this is a
           NEW connection instance. Existing connections are never kicked; close an unused tab
           or reconnect with the same `X-XH-SSE-Connection-Id` (same-key replacement is exempt).
@@ -182,7 +182,7 @@
       Workspace-scoped Server-Sent Events for users who can access the Workspace,
       including Workspaces without a Session. The stream carries compact `file_changed` hints;
       file contents and directory listings are always re-read through the existing Workspace HTTP/MCP APIs.
-      Scheduled-task state changes (PLAN-0489 T1.5) are broadcast on the same stream as a coarse
+      Scheduled-task state changes are broadcast on the same stream as a coarse
       `kind: scheduled_tasks_changed` invalidation hint with no per-row payload; on receipt the
       client refetches `GET /api/v1/workspaces/{workspaceId}/scheduled-tasks`.
       Each event has a Workspace-local sequence. v1 keeps no replay log: a gap or reconnect may require

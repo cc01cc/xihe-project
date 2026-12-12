@@ -5,7 +5,7 @@
     operationId: browseHarnessHistory
     summary: Browse imported harness sources, sessions and detections
     description: |
-      task-1840: the human read face for imported history. Requires the workspace-scoped
+      The human read face for imported history. Requires the workspace-scoped
       `harness_history.search` action atom. Visibility is private/workspace-shared on top
       of the workspace boundary. `limit` defaults to 100 and is capped at 500; values <=0
       use the default. `from`/`to` are ISO-8601 instants matched against `startedAt`;
@@ -81,7 +81,7 @@
     operationId: readHarnessHistorySession
     summary: Read one imported session, its events and optional DSH projection
     description: |
-      task-1840: the human detail face. Requires `harness_history.read`. Event bodies are
+      The human detail face. Requires `harness_history.read`. Event bodies are
       returned only here; search remains metadata-only. `includeDsh` defaults to true and
       adds the normalized DSH v4 projection when the session's source is `dsh`; if that
       projection is absent the response carries `dsh=null` plus
@@ -135,7 +135,7 @@
     operationId: searchHarnessHistory
     summary: Search imported harness history without returning event bodies
     description: |
-      task-1840: metadata-only search. A hit reports whether the query matched an event
+      Metadata-only search. A hit reports whether the query matched an event
       body and how many events matched, but never includes the body. Every hit carries
       `contextEligible=false`; this face is never injected into a model context. Requires
       `harness_history.search`. `limit` defaults to 20 and is capped at 100.
@@ -188,7 +188,7 @@
     operationId: listHarnessHistoryDetections
     summary: List recent harness format detections
     description: |
-      task-1840: recent ingress detection rows for the workspace. Requires
+      Recent ingress detection rows for the workspace. Requires
       `harness_history.search`. `limit` defaults to 50; values <=0 use 20 and values above
       100 are capped.
     security:
@@ -230,7 +230,7 @@
     operationId: runHarnessImport
     summary: Import configured harness history into the current workspace
     description: |
-      task-1819: the CP-owned harness importer. With no configured adapter the route
+      The CP-owned harness importer. With no configured adapter the route
       answers 501 `HARNESS_ADAPTER_UNAVAILABLE`; with several adapters `sourceKind` is
       required. The scan runs off the request thread and returns the completed import
       report as JSON. `dryRun=true` lists and classifies sessions without writing them.

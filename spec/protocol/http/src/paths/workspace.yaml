@@ -86,7 +86,7 @@
         schema:
           type: boolean
           default: false
-        description: "task-1663: include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret
+        description: "Include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret
           values are never returned. The default metadata view carries key names, provenance and credential reference
           ids only."
     responses:
@@ -149,9 +149,9 @@
     tags:
       - workspace
     operationId: listWorkspaceNestedRepos
-    summary: Nested git repositories discovered in a workspace (PLAN-0641 T2.3, TTL-cached)
+    summary: Nested git repositories discovered in a workspace (TTL-cached)
     description: |
-      PLAN-0641 M1 discovery read face (contract F2): `{path,type,declared}` items,
+      Discovery read face (contract F2): `{path,type,declared}` items,
       depth-ascending. CP keeps a 30 s TTL cache (contract §3) warmed by the
       classify-only path after primary-root captures; declaring a root evicts the
       cache so `declared` labels re-project immediately. `type` =
@@ -185,13 +185,13 @@
     tags:
       - workspace
     operationId: addWorkspaceRoot
-    summary: Add a root to a multi-root workspace (PLAN-0639 D39-3)
+    summary: Add a root to a multi-root workspace
     description: |
-      PLAN-0639 M1: runtime root CRUD. The new root is available immediately
+      Runtime root CRUD. The new root is available immediately
       (file access, authorization, watcher). Shadow repo is created lazily on
       first checkpoint capture. Nested roots (fully contained) are allowed;
       partial overlap → 400 INVALID_ROOT_OVERLAP. Requires workspace owner
-      or cap:workspace:admin. PLAN-0641 M2 T3.2 (conservative ruling): while any
+      or cap:workspace:admin. (conservative ruling): while any
       run of the workspace is still non-terminal the declaration is refused with
       409 ROOT_IN_USE — the new root changes the root set of every later capture,
       so the in-flight run's rollback target would be incomplete.
@@ -241,9 +241,9 @@
     tags:
       - workspace
     operationId: updateWorkspaceRoot
-    summary: Update root alias or position (PLAN-0639 D39-3)
+    summary: Update root alias or position
     description: |
-      PLAN-0639 M1: body {alias?, position?}. Position change triggers
+      Body {alias?, position?}. Position change triggers
       sequential shift of sibling roots (soft-deleted rows do not
       participate). Does not change root path or id.
     security:
@@ -288,9 +288,9 @@
     tags:
       - workspace
     operationId: deleteWorkspaceRoot
-    summary: Soft-delete a root (PLAN-0639 D39-3)
+    summary: Soft-delete a root
     description: |
-      PLAN-0639 M1: soft-delete (deleted_at set). Shadow repo is archived
+      Soft-delete (deleted_at set). Shadow repo is archived
       in-place (directory preserved, no longer written). Historical slices
       remain readable (diff/preview) but execute-revert → 409 ROOT_DELETED.
       Re-adding the same path creates a new rootId unconnected to old
@@ -333,7 +333,7 @@
     operationId: readMemberSubjectSummary
     summary: Read one human member's workspace-scoped subject summary
     description: |
-      task-1888: privacy-safe aggregate for one HUMAN subject in one Workspace. The response
+      Privacy-safe aggregate for one HUMAN subject in one Workspace. The response
       shape is the CP wire exactly: `sessions` is a nested object carrying `counts`,
       `sessions`, `truncated` and `limit`; it is not flattened at the top level.
 
@@ -390,9 +390,9 @@
     tags:
       - workspace
     operationId: listWorkspaceMembers
-    summary: List workspace members (PLAN-0565)
+    summary: List workspace members
     description: |
-      PLAN-0565 (contract plans/PLAN-0565 spec §3): member list for
+      (contract plans/ spec §3): member list for
       OWNER/EDITOR (ruling #2: EDITOR read-only view, VIEWER 403). Items are
       `MemberView` (canonical role; legacy ADMIN/MEMBER project as EDITOR).
       Instance ADMIN (ruling #3) may read the list even without membership;
@@ -433,9 +433,9 @@
     tags:
       - workspace
     operationId: addWorkspaceMember
-    summary: Add an existing account as a workspace member (PLAN-0565)
+    summary: Add an existing account as a workspace member
     description: |
-      PLAN-0565 (spec §3/§4): workspace OWNER only; instance ADMIN cannot add
+      (spec §3/§4): workspace OWNER only; instance ADMIN cannot add
       (ruling #3). Looks up the account by unique username (ruling #7); insert-only
       (role changes go through PATCH). Duplicate add → 409 MEMBER_ALREADY_EXISTS;
       unknown username → 404 USER_NOT_FOUND. Audited (`workspace_member_added`).
@@ -492,9 +492,9 @@
     tags:
       - workspace
     operationId: updateWorkspaceMemberRole
-    summary: Change one member's role (PLAN-0565)
+    summary: Change one member's role
     description: |
-      PLAN-0565 (spec §3/§4): workspace OWNER only; instance ADMIN cannot change
+      (spec §3/§4): workspace OWNER only; instance ADMIN cannot change
       membership tiers (ruling #3). The new tier is limited to EDITOR|VIEWER. Removing/downgrading
       the unique OWNER is rejected with 409 LAST_OWNER (server-authoritative, no
       role exception). Audited (`workspace_member_role_changed`).
@@ -556,9 +556,9 @@
     tags:
       - workspace
     operationId: removeWorkspaceMember
-    summary: Remove one member (PLAN-0565)
+    summary: Remove one member
     description: |
-      PLAN-0565 (spec §3/§4): workspace OWNER, or instance-ADMIN emergency
+      (spec §3/§4): workspace OWNER, or instance-ADMIN emergency
       removal (ruling #3). Removing the unique OWNER is rejected with 409
       LAST_OWNER. Audited (`workspace_member_removed`).
     security:
@@ -608,7 +608,7 @@
     operationId: getWorkspaceMemberPermissionDefault
     summary: Read permission default
     description: |
-      task-1689: returns the member's live base, the stored workspaceDefault (null when no
+      Returns the member's live base, the stored workspaceDefault (null when no
       default is configured), the resulting new-session sessionPermission, and whether a
       default is configured. The default is an initialization template, never a runtime
       ceiling. Callers must be able to read the workspace roster.
@@ -668,7 +668,7 @@
     operationId: updateWorkspaceMemberPermissionDefault
     summary: Set permission default
     description: |
-      task-1689: workspace OWNER only. Every atom must be covered by the member's live base;
+      Workspace OWNER only. Every atom must be covered by the member's live base;
       an over-reaching value is rejected with
       WORKSPACE_MEMBER_PERMISSION_EXCEEDS_BASE and `exceedingAtoms`. An empty array is an
       explicit default that grants no permission; it is distinct from deleting the row.
@@ -736,7 +736,7 @@
     operationId: clearWorkspaceMemberPermissionDefault
     summary: Clear permission default
     description: |
-      task-1689: workspace OWNER only. Deleting the row returns the member to "no default";
+      Workspace OWNER only. Deleting the row returns the member to "no default";
       future sessions then inherit the member's live base. Existing sessions are untouched.
       Audited as `workspace_member_permission_default_cleared`.
     security:
@@ -790,11 +790,11 @@
     tags:
       - workspace
     operationId: listWorkspaceMemberCandidates
-    summary: List not-yet-member accounts for the add-member live search (task-1562)
+    summary: List not-yet-member accounts for the add-member live search
     description: |
-      task-1562 (route 甲): the non-ADMIN candidate face for "add member".
+      (route 甲): the non-ADMIN candidate face for "add member".
       Workspace OWNER only; instance administrators without the workspace OWNER
-      role are refused, matching addMember (PLAN-0565 ruling #3).
+      role are refused, matching addMember ( ruling #3).
       `q` is a case-insensitive substring over username/email/name; absent or
       blank returns all candidates. Candidates are ACTIVE, non-soft-deleted
       accounts that are not current members of this workspace. Ordered by
@@ -1013,7 +1013,7 @@
     operationId: getMxcInstallSnapshot
     summary: MXC install state for the execution-mode selector
     description: |
-      task-992. `state` stays `managed|system|missing`; `reason` and `checksumState` carry the
+      . `state` stays `managed|system|missing`; `reason` and `checksumState` carry the
       detail, so an install whose executable no longer matches its pinned sha256 never renders as
       `managed`. `source` reports which resolution layer actually answers
       (`env(override)` > `instance(override)` > `managed` > `path` > `none`), matching the Runtime
@@ -1043,7 +1043,7 @@
     operationId: installManagedMxc
     summary: Download and install the pinned MXC release under the Xihe-owned directory
     description: |
-      task-992. Requires `WRITE_INSTANCE_CONTENT`. Flow: download to `.staging` → sha256 verify →
+      . Requires `WRITE_INSTANCE_CONTENT`. Flow: download to `.staging` → sha256 verify →
       extract only `x64/**` → atomic rename → write `install.json` → keep at most two versions.
       Refusals: `MXC_SOURCE_NOT_CONFIGURED` (no download source), `MXC_CHECKSUM_MISMATCH` (nothing
       installed, previous build untouched, **no PATH fallback**), `MXC_INSTALL_BUSY` (single-flight),
@@ -1083,7 +1083,7 @@
     operationId: setMxcInstanceOverride
     summary: Point the instance at an already installed MXC executable
     description: |
-      task-992. Instance-owner override, delivered as `<installDir>/override.json` (the Runtime cannot
+      . Instance-owner override, delivered as `<installDir>/override.json` (the Runtime cannot
       read CP's database). The path must be absolute and must already be a file; the override bypasses
       the pinned checksum by design and is reported as `source=instance(override)`.
     security:
@@ -1532,7 +1532,7 @@
         schema:
           type: string
           maxLength: 146
-        description: "At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR(200)."
+        description: "At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR."
       - in: header
         name: X-XH-Webhook-Signature
         required: true
@@ -1635,7 +1635,7 @@
       "404":
         $ref: ../components/common.yaml#/responses/Problem
       "409":
-        description: Conflict passed through from Runtime (e.g. WORKSPACE_DESTROYING during destroy window; PLAN-0345)
+        description: Conflict passed through from Runtime (e.g. WORKSPACE_DESTROYING during destroy window)
       "502":
         $ref: ../components/common.yaml#/responses/Problem
       "503":
@@ -1646,7 +1646,7 @@
       - workspace
     operationId: releaseWorkspaceRuntime
     summary: Release workspace execution resources (any accessible member)
-    description: "PLAN-0391: user-triggered release of the workspace runtime (watcher + in-memory instance + Job process
+    description: "User-triggered release of the workspace runtime (watcher + in-memory instance + Job process
       tree). Requires an Idempotency-Key; refused with 409 WORKSPACE_BUSY while a Job is active or another release is in
       flight. Distinct from materialize (reuse is automatic)."
     security:
@@ -1724,7 +1724,7 @@
       `409 RUN_ACTIVE` while a ChatRun is active in the workspace (checked before slice
       resolution), plus `CHECKPOINT_NOT_AVAILABLE` / `CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED` /
       `CHECKPOINT_RESTORE_LOCKED` as applicable.
-      The `nestedRepoAffected[]` block (PLAN-0641 M3) lists the undeclared nested repositories
+      The `nestedRepoAffected[]` block lists the undeclared nested repositories
       this plan touches, each with `repoPath` / `kind` / `dirty` / `headMoved`. It is
       informational on the preview face; the execute face enforces the matching gates.
     security:
@@ -1772,12 +1772,12 @@
       preview and may be discarded. The response reports each path and any concurrent-write suspects.
       Returns `409 RUN_ACTIVE` while a ChatRun is active in the workspace (checked before slice
       resolution).
-      PLAN-0641 M3 risk grading over undeclared nested repositories: a dirty repo answers
+      Risk grading over undeclared nested repositories: a dirty repo answers
       `409 NESTED_REPO_DIRTY` unless `force=true`; a head-drifted repo must be listed in
       `acknowledgeNestedRepos`, otherwise `409 NESTED_REPO_UNCONFIRMED`. Both nested-repo
       bodies carry `nestedRepos[]` (the affected workspace-relative repo roots), and a forced
       revert that actually covers dirty repos writes one `nested_repo_force_revert` audit row.
-      PLAN-0641 M4: `409 CROSS_ROOT_LEGACY_SLICE` refuses a slice captured before a child root
+      `409 CROSS_ROOT_LEGACY_SLICE` refuses a slice captured before a child root
       was declared — the slice still carries that child path flat, so restoring it would write
       into another root's directory. Its body adds `sliceCapturedAt` and
       `legacyRoots[{rootId, path, declaredAt}]` (path relative to the slice's root). The slice
@@ -2041,7 +2041,7 @@
     operationId: listWorkspaceTools
     summary: List tool descriptors with workspace defaults and narrower bounds
     description: |
-      task-1857. Workspace values and bounds may only narrow the instance hard bounds. The
+      . Workspace values and bounds may only narrow the instance hard bounds. The
       response carries each effective value with its source layer (`instance`, `workspace`,
       `session`) and whether it came from a value or a default.
     security:
@@ -2083,7 +2083,7 @@
     operationId: putWorkspaceTool
     summary: Write a workspace default and/or narrower bounds for one tool
     description: |
-      task-1857. A workspace writer must not widen an instance hard bound. The workspace layer
+      . A workspace writer must not widen an instance hard bound. The workspace layer
       may only tighten the min/max/allowed values supplied by the instance descriptor.
     security:
       - bearerAuth: []
@@ -3099,7 +3099,7 @@
     summary: List workspace governance-log rows
     security:
       - bearerAuth: []
-    description: "task-2275: read-only workspace governance log over `audit_logs`. A row belongs here when
+    description: "Read-only workspace governance log over `audit_logs`. A row belongs here when
       `workspace_id` equals the path workspace and the persisted `audit_scope` is `workspace` or historical
       `unattributed`; `instance` rows are excluded even if they carry a workspace id. Access is the same active
       workspace-membership gate as the other workspace read routes; missing, deleted and foreign workspaces all

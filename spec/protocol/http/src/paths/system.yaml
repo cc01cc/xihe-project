@@ -26,7 +26,7 @@
     operationId: deploymentVersion
     summary: Deployment identity and module versions
     description: |
-      PLAN-0534 identity surface. Reports the stack id, release channel, CP process
+      Identity surface. Reports the stack id, release channel, CP process
       start time, CP commit, and the cached cp/agent/runtime module versions.
       `modules.ui` is intentionally absent; the UI displays its own build version.
       An unreachable Agent or Runtime yields 200 with that module's version/commit null.
@@ -146,7 +146,7 @@
     security:
       - bearerAuth: []
     description: >
-      Client telemetry ingress (PLAN-0522). The batch is validated against server-side caps and written to the local
+      Client telemetry ingress . The batch is validated against server-side caps and written to the local
       {XIHE_LOG_DIR}/telemetry.log sink; 200 {"status":"ok"} acknowledges only that local sink. Entries carrying an
       explicit structured eventId/eventType are additionally relayed best-effort to the shared TLM service when the
       instance logging.centralTelemetryEnabled gate is "true" and XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN are configured;

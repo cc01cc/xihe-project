@@ -1,7 +1,7 @@
 ContextFingerprintView:
   type: object
   description: |
-    PLAN-0666 read-side envelope (assertion A1). `available=false` means no stored document
+    Read-side envelope (assertion A1). `available=false` means no stored document
     exists — it is never re-encoded as `disabled`/`error`.
   required:
     - runId
@@ -204,7 +204,7 @@ ContextFingerprintLayerDiff:
 ProviderRequestFingerprintView:
   type: object
   description: |
-    PLAN-0679 read-side envelope (design D5). `available=false` means no row was ever
+    Read-side envelope (design D5). `available=false` means no row was ever
     persisted — it is reported as `not_captured`, never re-encoded as `disabled`/`error`.
   required:
     - runId
@@ -234,7 +234,7 @@ ProviderRequestFingerprintView:
     steps:
       type: array
       description: |
-        task-103 (D-1869①): every captured provider step of this run, in provider order. The
+        (①): every captured provider step of this run, in provider order. The
         request block above stays the first step's (v1 shape); `steps` is what makes a retry
         countable — attempts = steps.length, retries = steps.length - 1. Absent when no row
         exists; body content itself is not echoed (the durable row keeps the verbatim bytes).
@@ -348,7 +348,7 @@ ProviderRequestFingerprintMetadata:
 ProviderRequestFingerprintStep:
   type: object
   description: |
-    task-103: one provider step record. The durable row keeps the request/response/error bytes
+    One provider step record. The durable row keeps the request/response/error bytes
     VERBATIM (user ruling 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
     exposes the sha256 + byte count of those bytes, never the bytes themselves.
   required:
@@ -717,7 +717,7 @@ ChatRequest:
         type: string
         format: uuid
       description: |
-        PLAN-0665 M1: explicit TO selection — 1..N session participants. An AGENT target
+        Explicit TO selection — 1..N session participants. An AGENT target
         answers with its own run; a HUMAN target is notified and lands in `notifiedTargets[]`
         with no run. The FIRST AGENT target owns this submission's `user_submission` run;
         remaining targets produce derived runs. An explicit empty array suppresses the primary
@@ -729,7 +729,7 @@ ChatRequest:
         type: string
         format: uuid
       description: |
-        PLAN-0630 M5b (D30-14): notify-only observer participant ids. CC never creates a run
+        B (D30-14): notify-only observer participant ids. CC never creates a run
         and is not part of the idempotency request hash.
     provider:
       type: string
@@ -744,7 +744,7 @@ ChatRequest:
     toolTimeouts:
       type: object
       description: |
-        PLAN-0308 T1.9/T3.1: optional per-tool timeout request. Values are positive integer
+        /: optional per-tool timeout request. Values are positive integer
         seconds, max 30; invalid or oversized values are rejected with 400 INVALID_REQUEST.
       additionalProperties:
         type: integer
@@ -812,7 +812,7 @@ ChatRunResponse:
         - string
         - "null"
       readOnly: true
-      description: "PLAN-0623 R1: the agent principal that responded in this run; null on runs admitted before V92"
+      description: " R1: the agent principal that responded in this run; null on runs admitted before V92"
     triggerSource:
       type: string
       readOnly: true
@@ -824,7 +824,7 @@ ChatRunResponse:
         - guard
         - chain
       default: user
-      description: "PLAN-0624 G-24: who triggered this run; runs admitted before V93 read as user"
+      description: " G-24: who triggered this run; runs admitted before V93 read as user"
     status:
       type: string
       enum:
@@ -852,12 +852,12 @@ ChatRunResponse:
       type: string
     runId:
       type: string
-      description: "PLAN-0665 Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged."
+      description: " Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged."
     runIds:
       type: array
       items:
         type: string
-      description: "PLAN-0665 Q1: every run created by this submission, in selection order (first element equals runId).
+      description: " Q1: every run created by this submission, in selection order (first element equals runId).
         Present only for toParticipantIds requests; absent on the legacy single-responder path."
     failedTargets:
       type: array
@@ -872,17 +872,17 @@ ChatRunResponse:
           reason:
             type: string
             description: Failure reason, e.g. IllegalStateException / ConstraintViolationException / refused. Deferred targets are
-              NOT failures (BL-283) and neither are suppressed ones (task-60) — they are reported in deferredTargets /
+              NOT failures and neither are suppressed ones — they are reported in deferredTargets /
               suppressedTargets.
           detail:
             type: string
-            description: "Optional machine token narrowing the cause (task-60), e.g. participant_gone / participant_disabled /
+            description: "Optional machine token narrowing the cause , e.g. participant_gone / participant_disabled /
               session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>.
               Machine token, never English prose: the UI maps tokens to localized copy."
-      description: "PLAN-0665 (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a
+      description: " (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a
         real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length
         + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0
-        (BL-283 split queued out of failed; task-53 added notified; task-60 added suppressed). Pre-validation failures
+        ( split queued out of failed; added notified; added suppressed). Pre-validation failures
         (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead."
     deferredTargets:
       type: array
@@ -899,8 +899,8 @@ ChatRunResponse:
             description: "Always deferred for now: the Session was at its run cap and the target was queued as a follow-up item."
           detail:
             type: string
-            description: Optional machine token narrowing the cause (task-60); absent for deferred targets today.
-      description: "BL-283 (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit
+            description: Optional machine token narrowing the cause ; absent for deferred targets today.
+      description: " (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit
         maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits
         for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full
         indistinguishable from a real dispatch error."
@@ -920,11 +920,11 @@ ChatRunResponse:
               wake_dispatch outcome=notify) and no run exists for it."
           detail:
             type: string
-            description: Optional machine token narrowing the cause (task-60); absent for notify targets today.
-      description: "task-53 (D-1438 precondition): TO targets that were NOTIFIED instead of started — the wake outcome is
+            description: Optional machine token narrowing the cause ; absent for notify targets today.
+      description: " ( precondition): TO targets that were NOTIFIED instead of started — the wake outcome is
         notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets
         never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when
-        non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). task-65 (D-1438
+        non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). (
         兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN
         target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry
         carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable
@@ -951,10 +951,10 @@ ChatRunResponse:
               failedTargets instead — participant_gone / participant_disabled / session_gone / cross_session /
               judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName> — because a target that is gone and
               a judge that never answered or threw are not suppressions."
-      description: "task-60: TO targets that were deliberately NOT woken although nothing went wrong. They used to be reported
+      description: "TO targets that were deliberately NOT woken although nothing went wrong. They used to be reported
         as failures at ERROR, which was a fake alarm: a muted participant, a judge that decided not to speak and a
         policy refusal are outcomes, not malfunctions — INFO, not ERROR. Present only when non-empty, exactly like the
-        other buckets. reason keeps its existing meaning (the coarse wake outcome, unchanged by task-53/task-60); detail
+        other buckets. reason keeps its existing meaning (the coarse wake outcome, unchanged by /); detail
         is the new optional machine token. The split is by (reason, detail) on purpose: refused also covers targets that
         are gone / disabled / cross-session, and judged_no also covers an unanswered judge or a judge call that threw —
         those stay in failedTargets, not here."
@@ -1051,7 +1051,7 @@ SessionRunSummary:
         - string
         - "null"
       format: uuid
-      description: Parent run this spawn child waits on (PLAN-0464 waiting link; null outside spawn or for pre-V50 rows)
+      description: Parent run this spawn child waits on ( waiting link; null outside spawn or for pre-V50 rows)
     waitingToolCallId:
       type:
         - string
@@ -1357,7 +1357,7 @@ SessionMonitorLastObservedRun:
 ChatTransportAggregate:
   type: object
   additionalProperties: false
-  description: PLAN-0508 attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
+  description: Attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
   required:
     - attemptCount
     - failedCount
@@ -1375,7 +1375,7 @@ ChatTransportAggregate:
 RunTransportAttemptsResponse:
   type: object
   additionalProperties: false
-  description: PLAN-0508 per-Run durable provider HTTP transport attempts in seq order.
+  description: Per-Run durable provider HTTP transport attempts in seq order.
   required:
     - runId
     - attempts
@@ -1393,7 +1393,7 @@ RunTransportAttemptsResponse:
 RunTraceResponse:
   type: object
   additionalProperties: false
-  description: PLAN-0509 read-only, bounded projection of privacy-safe durable Run facts.
+  description: Read-only, bounded projection of privacy-safe durable Run facts.
   required:
     - runId
     - asOf
@@ -1433,7 +1433,7 @@ RunTraceResponse:
 RunTraceProvenance:
   type: object
   additionalProperties: false
-  description: PLAN-0509 allowlisted scalar provenance only. status is complete when all seven values are valid, partial
+  description: Allowlisted scalar provenance only. status is complete when all seven values are valid, partial
     when some are valid, and unknown when none are available. No template body, request template, credential, or
     connection secret is included.
   required:
@@ -1695,7 +1695,7 @@ ChatTransportAttempt:
   type: object
   additionalProperties: false
   description: |
-    PLAN-0508 durable transport attempt (V68 row projection); provider/model/connection
+    Durable transport attempt (V68 row projection); provider/model/connection
     identity is projected from the immutable ChatRun snapshot. Terminal metrics come from
     the Agent summary only (null when absent); `lastProgressStage` / `lastProgressElapsedMs`
     are the last accepted bounded stage sample (static, never extrapolated); wire bytes are
@@ -1816,7 +1816,7 @@ ChatApprovalDecisionRequest:
     - decision
   additionalProperties: false
   description: |
-    PLAN-0328 M1 approval decision. `decision` selects the grant tier (`once` | `session` |
+    Approval decision. `decision` selects the grant tier (`once` | `session` |
     `saved`) or a rejection (`reject` | `reject_always`). `feedback` is reject-only;
     `layer`/`rule` apply to rule-granting decisions.
   properties:
@@ -1919,12 +1919,12 @@ ChatApprovalDecisionResponse:
   type: object
   additionalProperties: false
   description: |
-    PLAN-0328 M1 result of a Chat approval decision. Mirrors what
+    Result of a Chat approval decision. Mirrors what
     `ApprovalService.decisionResponse` actually returns: the CP-only decision metadata is
     added here (Agent's own response carries none of it). A repeated identical decision is
     idempotent and still answers `accepted` with `propagated: 0`, while a repeat with a
     *different* kind fails with 409 `APPROVAL_DECISION_CONFLICT` and no body of this shape.
-    task-161: `status` is `accepted` when the decision executed inline (the Agent was
+    `status` is `accepted` when the decision executed inline (the Agent was
     woken and the rule, if any, was materialized), and `queued` when the Session was at
     its execution cap: the decision is durably claimed (`dispatching`) but waits in the
     deferred-resume queue for a free slot, so `propagated` is 0 and no `rule` is
@@ -2031,7 +2031,7 @@ ChatRunStatusResponse:
     tokenCount:
       type: integer
       description: |
-        task-105: the provider's real cumulative token total of this Run, projected from
+        The provider's real cumulative token total of this Run, projected from
         `chat_runs.token_count` (NOT NULL) and never recomputed on the read path.
         It stays the real number even when it disagrees with `budgetConsumed`: a provider that
         counts cache reads, or a Run charged fail-open because its cache counter was missing,
@@ -2042,8 +2042,8 @@ ChatRunStatusResponse:
         - integer
         - "null"
       description: |
-        task-105 (D-1869 ①): the accounting value of this Run, projected from
-        `chat_runs.budget_consumed` (V174, task-101/B) — the stored charge, never recomputed.
+        ( ①): the accounting value of this Run, projected from
+        `chat_runs.budget_consumed` (V174, /B) — the stored charge, never recomputed.
         What it covers depends on `budgetAccounting`: `growth` charges
         `(input - cacheRead) + output`, `cumulative` charges `input + output`.
         **`null` means not recorded, never 0**: the Run predates accounting, reported no
@@ -2056,7 +2056,7 @@ ChatRunStatusResponse:
         - integer
         - "null"
       description: |
-        task-105: the token cap in force for this Run's `(workspace, user)` scope, resolved
+        The token cap in force for this Run's `(workspace, user)` scope, resolved
         from `agent-config.runMaxTokens` (code default 500000) at read time; `0` = the
         dimension is disabled. The cap actually applied is
         `runMaxTokensCeiling > 0 ? min(runMaxTokens, runMaxTokensCeiling) : runMaxTokens`, and
@@ -2064,7 +2064,7 @@ ChatRunStatusResponse:
         of exposing them (the user must be able to see what limits them without a second config
         call).
         Provenance is **read-time, not admission-time**: `chat_runs` stores no per-run config
-        snapshot (PLAN-0590's per-run snapshot exists only in the dispatch payload), so a config
+        snapshot ('s per-run snapshot exists only in the dispatch payload), so a config
         edit after admission is reflected here. `null` = the key could not be resolved or
         parsed — again not 0.
     runMaxTokensCeiling:
@@ -2072,7 +2072,7 @@ ChatRunStatusResponse:
         - integer
         - "null"
       description: |
-        task-105: `agent-config.runMaxTokensCeiling` for the same scope, read the same way
+        `agent-config.runMaxTokensCeiling` for the same scope, read the same way
         (instance-only key, code default 1000000); `0` = no ceiling. Returned next to
         `runMaxTokens` so the pair states both the configured value and the bound it cannot
         exceed.
@@ -2082,7 +2082,7 @@ ChatRunStatusResponse:
         - growth
         - cumulative
       description: |
-        task-105: which accounting basis this Run's charges follow —
+        Which accounting basis this Run's charges follow —
         `agent-config.budgetAccounting` (code default `growth`), read together with the two
         limits above so "visible and adjustable" is one view. `growth` = run-progress charge
         `(input - cacheRead) + output`; `cumulative` = `input + output` (the rollback switch
@@ -2090,7 +2090,7 @@ ChatRunStatusResponse:
         value reports the Agent's default, `growth`.
     skillsSnapshot:
       description: |
-        PLAN-0628 M2a-③ (D28-42): the skills listing this Run was admitted with, frozen into
+        A-③ (D28-42): the skills listing this Run was admitted with, frozen into
         `chat_runs.skills_snapshot` in the same transaction as `contextTemplateSnapshot`.
         **Source of the listing** (skill-wiring ruling 2026-11-04): `skill_bindings` — resolved for
         the Session's main Agent principal (and its owner), with `maxSkills`/`includeDescriptions`/
@@ -2112,7 +2112,7 @@ ChatRunStatusResponse:
         - type: "null"
     workingRoot:
       description: |
-        task-2088: the working root frozen on this Run. The CP-private host path and the
+        The working root frozen on this Run. The CP-private host path and the
         full permission snapshot are never exposed. Historical Runs without a snapshot
         return `null` (not a synthesized root).
       oneOf:
@@ -2153,7 +2153,7 @@ ChatRunSkillsSnapshot:
   type: object
   additionalProperties: false
   description: |
-    PLAN-0628 M2a-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
+    A-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
     It stores the listing itself — display names, descriptions, versions, content hashes — and
     never a skill body: bodies are read on demand by the Agent, so freezing them would inflate
     the row by ~100× without adding replayable truth. Storing the listing (rather than a
@@ -2392,7 +2392,7 @@ ChatApprovalRequest:
       enum:
         - cp_gate
         - agent_relay
-      description: Durable creation provenance (PLAN-0371); null for rows predating V25. Display metadata only — clients must
+      description: Durable creation provenance ; null for rows predating V25. Display metadata only — clients must
         not infer an origin when absent or null.
     replayed:
       type: boolean
@@ -2421,7 +2421,7 @@ UserQuestionView:
     - state
     - prompt
     - createdAt
-  description: "PLAN-0660 T5.10: one question. The same shape for the addressee and for a session-visible reader; `answer`
+  description: "One question. The same shape for the addressee and for a session-visible reader; `answer`
     is only non-null for `answered` (spec/session/user-channel.md §6)."
   properties:
     id:
@@ -2463,7 +2463,7 @@ UserQuestionView:
         - "null"
       format: date-time
       description: "Reserved: first time the pending hint reached the addressee. CURRENTLY ALWAYS null — the relay path has no
-        write point yet (T5.25 reconciliation, tracked as drift); do not build UI logic on it."
+        write point yet ( reconciliation, tracked as drift); do not build UI logic on it."
     settledAt:
       type:
         - string

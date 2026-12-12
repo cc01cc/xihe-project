@@ -26,7 +26,7 @@
       "403":
         $ref: ../components/common.yaml#/responses/Problem
       "503":
-        description: OAUTH_TOKEN_UNAVAILABLE (provider unreachable / timeout / 5xx) or OPERATION_LOCK_TIMEOUT (PLAN-0346 lock
+        description: OAUTH_TOKEN_UNAVAILABLE (provider unreachable / timeout / 5xx) or OPERATION_LOCK_TIMEOUT ( lock
           wait was bounded)
         content:
           application/problem+json:
@@ -38,7 +38,7 @@
       - service-misc
     operationId: internalAttachmentContent
     summary: Stream one attachment's stored bytes to the Agent (internal, run-bound)
-    description: "PLAN-0605 — the byte channel the Agent uses to render image content parts (BL-320 批
+    description: " — the byte channel the Agent uses to render image content parts ( 批
       1：此前缺失）。Service-authenticated (`/internal/v1/**`, Bearer) and **run-bound**: `runId` must own the attachment (an
       unrelated/unknown run answers 404, never a 403 oracle). The response body is the stored bytes only — no metadata
       beyond `Content-Type`/`Content-Length`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`; never
@@ -85,7 +85,7 @@
     operationId: getEffectiveConfig
     summary: Resolve effective config for a domain (env > lock > workspace > user > instance > defaults); no layer exposure
     description: |
-      PLAN-0590 (spec/run-config-snapshot.md): the Agent resolves one frozen
+      (spec/run-config-snapshot.md): the Agent resolves one frozen
       effective snapshot per `(workspaceId, userId)` run and reads its run
       config from that snapshot. Both identity query parameters are optional;
       when `workspaceId` is absent no workspace layer is read. The endpoint
@@ -126,7 +126,7 @@
     operationId: tier1ChainStatus
     summary: Tier-1 provenance-chain status metadata (grant-free, downward only)
     description: |
-      PLAN-0407 T3.1 (spec §5). Returns the target session's latest-run metadata as exactly
+      (spec §5). Returns the target session's latest-run metadata as exactly
       `{sessionId, runId, state, at}` with no content fields. Access requires the requester
       session to be the target itself or one of its provenance ancestors in the same
       workspace — the single downward direction along the reference edge, with no grant
@@ -170,7 +170,7 @@
     operationId: tier2ContentAccess
     summary: Tier-2 content access decision through the single grant kernel
     description: |
-      PLAN-0407 T3.1 (spec §5, evaluation-kernel uniqueness). After the same downward
+      (spec §5, evaluation-kernel uniqueness). After the same downward
       provenance chain rules as Tier-1, the decision runs through the shared authorization
       kernel (`GrantAuthorizationService.allows`: principal grants ∩ binding cap ∩ session
       caps) for a `read` on the target session. 200 `{allowed: true}` only with an explicit
@@ -234,7 +234,7 @@
       forwarded byte-for-byte: CP never injects or rewrites a field, so the sha256 the Agent rendered equals the sha256
       CP sends. The provider stream is relayed unchanged with no buffering; CP scans usage on the side and records an
       llm.usage event plus a metadata-tier chat_run_provider_requests row. Credential headers are attached in memory and
-      never stored, audited or logged (task-1201)."
+      never stored, audited or logged ."
     security:
       - bearerAuth: []
     requestBody:
@@ -248,7 +248,7 @@
               - apiTypeVersion
               - bodyBase64
             description: Identity is exactly one of runId (chat run) or lease (connection-scoped credential lease for the judge /
-              template probe, task-1284); supplying both or neither is 400 LLM_DISPATCH_IDENTITY_AMBIGUOUS /
+              template probe); supplying both or neither is 400 LLM_DISPATCH_IDENTITY_AMBIGUOUS /
               LLM_DISPATCH_IDENTITY_REQUIRED. On the lease path connectionRevision is optional (the lease carries the
               connection binding) and a run-scoped lease is refused with 409 LEASE_IDENTITY_MISMATCH.
             properties:
@@ -297,7 +297,7 @@
     operationId: dispatchLlmEmbedding
     summary: Forward a rendered embedding request to its provider (CP passthrough)
     description: "Service-to-service only (same /internal/v1/** Bearer), the embedding sibling of /internal/v1/llm/dispatch
-      (task-1252). Same carrier and same read-only rule: the rendered request travels as base64, CP decodes and forwards
+      . Same carrier and same read-only rule: the rendered request travels as base64, CP decodes and forwards
       those exact bytes unchanged (never re-serializing, never injecting a field), and the provider body is relayed
       byte-for-byte as a single JSON document rather than an event stream. The apiType must be declared
       operation=embedding in the API Type registry; a chat apiType is refused with 409 API_TYPE_OPERATION_MISMATCH, and
@@ -384,7 +384,7 @@
     operationId: redeemProviderCredentialLease
     summary: Redeem a short-lived provider credential lease
     description: Service-to-service only. The response contains an in-memory credential and must never be logged or returned
-      to a browser. PLAN-0622 — admission is gated by the resource governor (connection/model inflight, queue depth,
+      to a browser. — admission is gated by the resource governor (connection/model inflight, queue depth,
       window token budget); an over-limit request is refused fast with 429 RESOURCE_EXHAUSTED + Retry-After, and the
       lease is released on every terminal path.
     security:
@@ -418,7 +418,7 @@
       - service-misc
     operationId: getCredentialRotationStatus
     summary: Credential key-ring rotation status
-    description: "PLAN-0495 M3: service-to-service only. Reports ring versions, the current version and per-version row
+    description: "Service-to-service only. Reports ring versions, the current version and per-version row
       counts (retirement evidence); never a value or ciphertext."
     security:
       - bearerAuth: []
@@ -439,7 +439,7 @@
       - service-misc
     operationId: runCredentialRotationBatch
     summary: Re-encrypt one batch of credentials under the current key version
-    description: "PLAN-0495 M3: service-to-service only. Decrypt/encrypt with compare-and-set write-back; batches are
+    description: "Service-to-service only. Decrypt/encrypt with compare-and-set write-back; batches are
       resumable; a concurrent replace is never overwritten. Response carries counts only."
     security:
       - bearerAuth: []
@@ -469,7 +469,7 @@
     operationId: getPendingChatRunGuidance
     summary: Pending Guidance for the Agent runner at the tool-batch boundary
     description: |
-      PLAN-0528: service-to-service pending read for the consuming Agent (sequence order).
+      Service-to-service pending read for the consuming Agent (sequence order).
       Source Run isolation: a continuation (new ChatRun) never sees the source Run's guidance.
     security:
       - bearerAuth: []
@@ -498,7 +498,7 @@
     operationId: getChatRunWaitingQuestion
     summary: The Agent resume claim read mouth — the run's current waiting-question envelope
     description: |
-      G3-a C4 (task-188 地基批): after a restart the Agent must be able to re-arm or claim the
+      G3-a C4 ( 地基批): after a restart the Agent must be able to re-arm or claim the
       question it was waiting on, reading only durable facts. This is the ONLY mouth that carries
       the answer body, and it is the CP↔Agent trust domain (service Bearer): the question PROMPT
       never leaves the CP (spec/session/user-channel.md §5.2 — not in this payload, not in logs, not
@@ -532,11 +532,11 @@
     operationId: getChatRunWaitingApproval
     summary: The Agent approval resume claim read mouth — the run's current approval fact envelope
     description: |
-      G3-a C4-approval (task-188 D-1834): after a restart the Agent re-arms or claims the approval
+      G3-a C4-approval: after a restart the Agent re-arms or claims the approval
       it was waiting on, reading only durable facts. Wire shape mirrors the user-question mouth:
       {runId, items[]} with zero or one item of {requestId, state, expiresAt?} — keys are omitted,
       never filled with nulls.
-      DELIBERATE C5/D-1820 NON-SYMMETRY: this mouth reads the waiting fact and NEVER consumes it —
+      DELIBERATE C5/ NON-SYMMETRY: this mouth reads the waiting fact and NEVER consumes it —
       reading an approved/rejected row changes nothing on the row (no grant_consumed_at, no
       markConsumed semantics; the durable consume belongs to the C5 dispatch path only). The only
       write ever performed here is the lazy settlement of an overdue pending row to expired (in the
@@ -574,7 +574,7 @@
     operationId: consumeChatRunGuidance
     summary: Acknowledge Guidance as injected into the next planning step
     description: |
-      PLAN-0528: pending → consumed. Idempotent: repeat consume returns the same consumed record.
+      Pending → consumed. Idempotent: repeat consume returns the same consumed record.
       `firstConsumption` is `true` only for the transition winner and `false` on every later replay
       (the database row decides the winner, so concurrent consumers see exactly one `true`).
       Consuming a terminal-expired item returns `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED` — the agent
@@ -620,7 +620,7 @@
     operationId: agentHandoffRunTo
     summary: Agent-initiated TO - hand the session to participants of the same session
     description: |
-      task-40 S3 (D-1884 / D-1885): the agent-side twin of the composer TO. The actor is the RUN in
+      S3 : the agent-side twin of the composer TO. The actor is the RUN in
       the path - session, workspace, owner and responder principal are read off the chat_runs row
       and the body carries no actor field, so naming another participant never speaks as that
       participant (Q2: no new capability atom; the face stays inside the existing CP<->Agent
@@ -700,7 +700,7 @@
     operationId: agentHandoffRunParticipants
     summary: Session roster as the calling run sees it (display names for the hand-off face)
     description: |
-      task-40 S3 batch 2: the read side that makes name-based hand-off honest. The hand-off face takes
+      S3 batch 2: the read side that makes name-based hand-off honest. The hand-off face takes
       display names, and the caller may only use names it actually read - so this face returns the
       same roster MentionParser resolves against (SessionParticipantService.list), keyed by the calling
       run in the path (session, workspace and owner all come off the chat_runs row; the request carries
@@ -738,7 +738,7 @@
     operationId: listInterSessionMessages
     summary: Explicitly list directed messages for the calling run's session
     description: |
-      task-1880: the Agent read face for durable inter-session messages. The run in the path
+      The Agent read face for durable inter-session messages. The run in the path
       supplies session, workspace and owner; no request field can name a different source.
       The target Session must belong to the same root session tree, workspace and owner.
       Every row has `contextEligible=false`; listing does not inject. Use the explicit inject
@@ -783,7 +783,7 @@
     operationId: sendInterSessionMessage
     summary: Send one directed inter-session message from the calling run
     description: |
-      task-1880: the Agent write face. The path run is the actor and provenance source;
+      The Agent write face. The path run is the actor and provenance source;
       `fromSessionId` / `fromRunId` are derived by CP and cannot be supplied. Both Sessions
       must be active, non-archived, in the same workspace, owner and root session tree.
       The persisted row defaults to `contextEligible=false`.
@@ -826,7 +826,7 @@
     operationId: injectInterSessionMessage
     summary: Mark one directed message as explicitly pulled into the calling run
     description: |
-      task-1880: idempotent explicit pull. The run must be the message's target Session's run.
+      Idempotent explicit pull. The run must be the message's target Session's run.
       The first call records `injectedAt` / `injectedRunId`; later calls return the same
       `injected=false` answer. Message bodies are never auto-injected by list or send.
     security:
@@ -922,8 +922,8 @@
                 additionalProperties: true
               correlation_id:
                 type: string
-                description: "PLAN-0410: run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body
-                  branch_id is rejected (400)."
+                description: "Run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body
+                  branch_id is rejected ."
     responses:
       "201":
         description: Appended
@@ -954,12 +954,12 @@
         name: branchId
         schema:
           type: string
-        description: "PLAN-0410: CP-validated branch selector; unknown/foreign branch fails closed (404)."
+        description: "CP-validated branch selector; unknown/foreign branch fails closed ."
       - in: query
         name: runId
         schema:
           type: string
-        description: "PLAN-0410: resolves the durable Run branch; must agree with branchId when both are given (409)."
+        description: "Resolves the durable Run branch; must agree with branchId when both are given ."
     responses:
       "200":
         description: Branch-scoped snapshot
@@ -995,7 +995,7 @@
                   additionalProperties: true
                 correlation_id:
                   type: string
-                  description: "PLAN-0410: run-scoped; validated per item, batch aborts whole on failure."
+                  description: "Run-scoped; validated per item, batch aborts whole on failure."
     responses:
       "201":
         description: Appended
@@ -1041,7 +1041,7 @@
       - service-misc
     operationId: resolveNestedAgentsMd
     description: |
-      PLAN-0627 M1: internal (Agent-only) resolution of the ancestor AGENTS.md chain for one
+      Internal (Agent-only) resolution of the ancestor AGENTS.md chain for one
       touched path. The chain starts at the touched path's directory, walks up to the workspace
       root and stops there (never the git root); the workspace-root AGENTS.md is excluded because
       the eager `root_agents_md` source already injects it (D27-21). Each candidate file passes
@@ -1180,7 +1180,7 @@
                 format: int64
               branchId:
                 type: string
-                description: "PLAN-0410: CP-validated branch path; read-model input, prior summary, recovery band and written events all
+                description: "CP-validated branch path; read-model input, prior summary, recovery band and written events all
                   stay on it (404 when unknown/foreign)."
     responses:
       "200":
@@ -1208,7 +1208,7 @@
     tags:
       - service-misc
     operationId: recordMcpInvocationLateTermination
-    description: "PLAN-0463 T2.2: records a Runtime-reported late termination against the MCP execution domain. Appends an
+    description: "Records a Runtime-reported late termination against the MCP execution domain. Appends an
       mcp_dispatch_history event (attempt.late_confirmed) and settles an unknown attempt/invocation to late_confirmed
       when confirmed; an already settled invocation is never rewritten."
     security:
@@ -1266,7 +1266,7 @@
     operationId: getInternalAuditEntryDetail
     security:
       - bearerAuth: []
-    description: "PLAN-0466 T1.2: service-Bearer detail — the internal field tier adds
+    description: "Service-Bearer detail — the internal field tier adds
       userId/idempotencyKey/requestId/runtimeJobId and attempt httpStatus/resultRef references. Prompt content,
       credentials and raw arguments stay excluded in this tier as well."
     parameters:
@@ -1307,7 +1307,7 @@
     tags:
       - service-misc
     operationId: listPluginKv
-    summary: List a plugin KV namespace (PLAN-0691 T1.5 API-4)
+    summary: List a plugin KV namespace ( API-4)
     description: "Prefix listing with an opaque cursor — `nextCursor` is the last key of this page and must be passed back
       verbatim; it is null on the last page. `limit` defaults to 200 and must be 1..200 (400 INVALID_REQUEST otherwise);
       an unparsable cursor is also 400 INVALID_REQUEST, because the cursor is only ever produced here. Credential
@@ -1315,7 +1315,7 @@
       300 s) — and every request re-reads the live binding row before touching data, so a token minted for another
       binding or another plugin version is 403 PLUGIN_GRANT_DENIED, a binding that is not `enabled` (or whose plugin
       version was uninstalled) is 403 PLUGIN_BINDING_INACTIVE, and the global internal service token is refused on the
-      same check. Missing token: 401 AUTHORIZATION_REQUIRED. D-66: with `cp.plugin.enabled=false` this path answers
+      same check. Missing token: 401 AUTHORIZATION_REQUIRED. : with `cp.plugin.enabled=false` this path answers
       404."
     security:
       - bearerAuth: []
@@ -1372,7 +1372,7 @@
     tags:
       - service-misc
     operationId: readPluginKv
-    summary: Read one plugin KV key (PLAN-0691 T1.5 API-1)
+    summary: Read one plugin KV key ( API-1)
     description: "Returns the stored item with its current `version` and `expiresAt` (null when the key was written without
       a TTL). An expired row is reported as absent (404 PLUGIN_NOT_FOUND) — expiry is evaluated on read, so a caller
       cannot observe a stale value. Credential and binding checks are the ones documented on the namespace listing
@@ -1421,7 +1421,7 @@
     tags:
       - service-misc
     operationId: writePluginKv
-    summary: Write one plugin KV key with CAS (PLAN-0691 T1.5 API-2/API-9)
+    summary: Write one plugin KV key with CAS ( API-2/API-9)
     description: "Create-or-overwrite reported as 200 with the stored item, so the next CAS can reuse the returned
       `version`; there is deliberately no create/update split and therefore no 201. Preconditions (API-9): a brand-new
       key may omit them; overwriting an existing key without one is 412 PLUGIN_PRECONDITION_REQUIRED; a stale version is
@@ -1489,7 +1489,7 @@
     tags:
       - service-misc
     operationId: deletePluginKv
-    summary: Delete one plugin KV key (PLAN-0691 T1.5 API-3/API-9)
+    summary: Delete one plugin KV key ( API-3/API-9)
     description: "204 with no body. Optional `If-Match` guards the delete: a stale version is 412 PLUGIN_PRECONDITION_FAILED
       (also when the row changes between the read and the delete), and deleting a key that does not exist answers 404
       PLUGIN_NOT_FOUND rather than a success. Credential and binding checks follow the namespace listing (SEC-1/SEC-2)."
@@ -1540,7 +1540,7 @@
     tags:
       - service-misc
     operationId: listPluginRecords
-    summary: Query one plugin records collection (PLAN-0691 T1.5 API-6/API-12)
+    summary: Query one plugin records collection ( API-6/API-12)
     description: Pages one manifest-declared collection. `filter` uses the declarative syntax `op(field,literal)` joined by
       `and`; `sort` is `<field>:<asc|desc>`; `limit` is 1..200 and defaults to 200; `cursor` is the previous page
       `nextCursor` and is bound to this binding, collection and sort order. Anything the compiler rejects — an
@@ -1609,7 +1609,7 @@
     tags:
       - service-misc
     operationId: createPluginRecord
-    summary: Create one plugin record (PLAN-0691 T1.5 API-5)
+    summary: Create one plugin record ( API-5)
     description: "CP mints the record id and answers 201 with the stored item. The body wraps the document as `{doc: {...}}`
       so the document has a name on the wire; `doc` must be a JSON object (400 INVALID_REQUEST otherwise) and is stored
       verbatim. A document over 1048576 bytes is 413 PLUGIN_VALUE_TOO_LARGE; a collection already holding 200000 records
@@ -1661,7 +1661,7 @@
     tags:
       - service-misc
     operationId: readPluginRecord
-    summary: Read one plugin record (PLAN-0691 T1.5 API-6)
+    summary: Read one plugin record ( API-6)
     description: "Returns the record with its `version` and `updatedAt`. Absent record or undeclared collection: 404
       PLUGIN_NOT_FOUND. Credential and binding checks follow the KV surface (SEC-1/SEC-2): 403 PLUGIN_GRANT_DENIED or
       403 PLUGIN_BINDING_INACTIVE before any data statement runs."
@@ -1703,7 +1703,7 @@
     tags:
       - service-misc
     operationId: upsertPluginRecord
-    summary: Upsert one plugin record (PLAN-0691 T1.5 API-5/API-10)
+    summary: Upsert one plugin record ( API-5/API-10)
     description: "Upserts the record and increments `version` (API-10), answering 200 with the stored item. The body is the
       same `{doc: {...}}` wrapper as create, and `doc` must be a JSON object (400 INVALID_REQUEST). Unlike KV there is
       no If-Match and no 412: last write wins by design (API-9). Document size 413 PLUGIN_VALUE_TOO_LARGE; a concurrent
@@ -1758,7 +1758,7 @@
     tags:
       - service-misc
     operationId: deletePluginRecord
-    summary: Delete one plugin record (PLAN-0691 T1.5 API-7)
+    summary: Delete one plugin record ( API-7)
     description: 204 with no body. Removing a record that does not exist is 404 PLUGIN_NOT_FOUND rather than a silent
       success; there is no conditional delete (never a 412). Credential and binding checks follow the KV surface
       (SEC-1/SEC-2).

@@ -4,7 +4,7 @@
       - session
     operationId: listSessions
     summary: List chat sessions
-    description: "D-1236 (task-390): without scope the list stays workspace-scoped and byte-identical (missing workspace
+    description: "Without scope the list stays workspace-scoped and byte-identical (missing workspace
       context answers 409 WORKSPACE_CONTEXT_REQUIRED). scope=workspaceless lists the workspace-less (independent)
       sessions readable by the caller - owner or enabled HUMAN participant, archived excluded - and requires no
       workspace context. Any other scope value answers 400 INVALID_SCOPE."
@@ -20,7 +20,7 @@
       - in: query
         name: scope
         required: false
-        description: Optional read-face selector (D-1236). The only accepted value is workspaceless; omit it for the
+        description: Optional read-face selector . The only accepted value is workspaceless; omit it for the
           workspace-scoped list.
         schema:
           type: string
@@ -74,7 +74,7 @@
       "400":
         description: "INVALID_REQUEST (providerConnectionId must be a UUID, or an incomplete model/connection bundle) /
           PROVIDER_CONNECTION_UNAVAILABLE (the connection is not ready or not usable by this owner) /
-          API_TYPE_OPERATION_MISMATCH (chat requires operation=chat) / WORKSPACE_CONNECTION_FORBIDDEN (D-1256: a
+          API_TYPE_OPERATION_MISMATCH (chat requires operation=chat) / WORKSPACE_CONNECTION_FORBIDDEN (a
           workspace-less session cannot bind a WORKSPACE connection)"
         content:
           application/problem+json:
@@ -85,7 +85,7 @@
       "403":
         $ref: ../components/common.yaml#/responses/Problem
       "404":
-        description: "PROVIDER_CONNECTION_NOT_FOUND — task-425: the creation path answers the same code as PATCH
+        description: "PROVIDER_CONNECTION_NOT_FOUND — : the creation path answers the same code as PATCH
           /api/v1/sessions/{sessionId} for an unknown providerConnectionId (the binding funnel no longer re-codes it to
           400); SESSION_NOT_FOUND / AGENT_PRINCIPAL_NOT_FOUND for the other unknown ids"
         content:
@@ -96,7 +96,7 @@
         $ref: ../components/common.yaml#/responses/Problem
       "503":
         description: BACKEND_DISABLED — the workspace runs on the frozen docker execution backend, so session creation is
-          refused before any row is written (create a direct_attach workspace instead; PLAN-0618 / BL-178)
+          refused before any row is written (create a direct_attach workspace instead; / )
         content:
           application/problem+json:
             schema:
@@ -108,7 +108,7 @@
     operationId: createWorkspaceSession
     security:
       - bearerAuth: []
-    summary: Create a session under an explicit workspace (PLAN-0608)
+    summary: Create a session under an explicit workspace
     description: Ownership is taken from the path. Supplying a conflicting X-Workspace-Id returns 400
       WORKSPACE_CONTEXT_CONFLICT; omitting the workspace on the legacy /api/v1/sessions route while the caller belongs
       to more than one workspace returns 409 WORKSPACE_CONTEXT_REQUIRED.
@@ -150,7 +150,7 @@
               $ref: ../schemas/common.yaml#/ProblemDetails
       "503":
         description: BACKEND_DISABLED — the workspace runs on the frozen docker execution backend, so session creation is
-          refused before any row is written (create a direct_attach workspace instead; PLAN-0618 / BL-178)
+          refused before any row is written (create a direct_attach workspace instead; / )
         content:
           application/problem+json:
             schema:
@@ -236,9 +236,9 @@
     tags:
       - session
     operationId: steerChildSession
-    summary: Lead mid-run command interjection into a child Session's follow-up queue (task-188 MVP⑤ S3)
+    summary: Lead mid-run command interjection into a child Session's follow-up queue ( MVP⑤ S3)
     description: |
-      A steer REUSES the durable Follow-up FIFO (D-1821 default-3, V49) rather than adding a second
+      A steer REUSES the durable Follow-up FIFO ( default-3, V49) rather than adding a second
       queue: it becomes an ordinary item on the CHILD Session tagged sourceKind=agent_steer with
       fromSessionId = the tree root Session (V173). Admission, the 5-item capacity, settlement and
       restart recovery are therefore the existing ones - this endpoint adds exactly the Lead gate
@@ -254,7 +254,7 @@
       refused 403 STEER_FORBIDDEN; a Session the caller cannot reach at all answers 404 (steering
       is not an existence oracle across tenants).
 
-      expectedRevision is ADVISORY-ONLY (D-1830): it is persisted on the item (its own column,
+      expectedRevision is ADVISORY-ONLY: it is persisted on the item (its own column,
       V173) and echoed back as item.expectedRevision for the reader, never used as a
       compare-and-set gate - the queue has no revision to compare, and inventing one would be a
       new mechanism. It deliberately does NOT ride toolTimeouts, which is a tool-name-to-seconds
@@ -566,7 +566,7 @@
       - session
     operationId: getSession
     summary: Get one session by id
-    description: "D-1247 (task-399): a workspace-less session (workspace_id null) belongs to its user, so it is reachable
+    description: "A workspace-less session (workspace_id null) belongs to its user, so it is reachable
       regardless of the caller workspace context — the interceptor resolves an ambient workspace from membership even
       without a header. Workspace-bound sessions keep the original rule: a non-blank, accessible, matching workspace is
       required (409 WORKSPACE_CONTEXT_REQUIRED / 404 SESSION_NOT_FOUND). Read = owner or enabled HUMAN participant."
@@ -592,16 +592,16 @@
       - session
     operationId: updateSession
     summary: Update session metadata
-    description: "D-1247 (task-399): a workspace-less session (workspace_id null) belongs to its user, so it is reachable
+    description: "A workspace-less session (workspace_id null) belongs to its user, so it is reachable
       regardless of the caller workspace context — the interceptor resolves an ambient workspace from membership even
       without a header. Workspace-bound sessions keep the original rule: a non-blank, accessible, matching workspace is
       required (409 WORKSPACE_CONTEXT_REQUIRED / 404 SESSION_NOT_FOUND). Write = owner only; an invited participant
-      still gets 404. task-418 / D-1256: the model-binding write face works for a workspace-less session too (the second
+      still gets 404. / : the model-binding write face works for a workspace-less session too (the second
       workspace-equality copy in SessionService#bindProviderConnection no longer applies to a null column, the
       user-equality half is unchanged). Such a session may only bind a USER or INSTANCE connection: a WORKSPACE
       connection is refused with 400 WORKSPACE_CONNECTION_FORBIDDEN, because a workspace-scoped resource must not travel
       inside a user-owned session (it would outlive the membership and dangle). USER / INSTANCE bindings resolve the
-      template chain user -> instance (D-678)."
+      template chain user -> instance ."
     security:
       - bearerAuth: []
     parameters:
@@ -625,15 +625,15 @@
               $ref: ../schemas/session.yaml#/Session
       "400":
         description: "INVALID_REQUEST (blank title, an incomplete model/connection/revision bundle, or a providerConnectionId
-          that is not a UUID — task-425) / PROVIDER_CONNECTION_UNAVAILABLE (connection not ready, not the caller own, or
-          the session ownership does not match) / WORKSPACE_CONNECTION_FORBIDDEN (D-1256: a workspace-less session
+          that is not a UUID — ) / PROVIDER_CONNECTION_UNAVAILABLE (connection not ready, not the caller own, or
+          the session ownership does not match) / WORKSPACE_CONNECTION_FORBIDDEN (a workspace-less session
           cannot bind a WORKSPACE connection)"
         content:
           application/problem+json:
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
       "404":
-        description: "SESSION_NOT_FOUND, or PROVIDER_CONNECTION_NOT_FOUND for an unknown providerConnectionId (task-425: the
+        description: "SESSION_NOT_FOUND, or PROVIDER_CONNECTION_NOT_FOUND for an unknown providerConnectionId (the
           same code the creation path answers)"
         content:
           application/problem+json:
@@ -644,7 +644,7 @@
       - session
     operationId: deleteSession
     summary: Delete one session
-    description: "D-1247 (task-399): a workspace-less session (workspace_id null) belongs to its user, so it is reachable
+    description: "A workspace-less session (workspace_id null) belongs to its user, so it is reachable
       regardless of the caller workspace context — the interceptor resolves an ambient workspace from membership even
       without a header. Workspace-bound sessions keep the original rule: a non-blank, accessible, matching workspace is
       required (409 WORKSPACE_CONTEXT_REQUIRED / 404 SESSION_NOT_FOUND). Write = owner only."
@@ -761,13 +761,13 @@
     operationId: listSessionCommands
     summary: List commands recorded in one session
     description: |
-      PLAN-0635 M3 (D35-02 ruling A): the session command registry. Availability is decided on
+      (D35-02 ruling A): the session command registry. Availability is decided on
       the server by reusing the ordinary policy engine through an existing tool face; the
       carrier name is never exposed on the wire. Each row is name/source/available/reason.
       reason is null when available, otherwise one of approval_required, denied,
       policy_unavailable, branch_locked. The browser renders this list plus its two local-only
       commands (/clear and /help) and never filters availability itself.
-      BL-299 read access: the session owner or an enabled invited HUMAN participant (managers are
+      Read access: the session owner or an enabled invited HUMAN participant (managers are
       excluded); everyone else gets 404 SESSION_NOT_FOUND. Read only — this route has no write face.
     security:
       - bearerAuth: []
@@ -830,12 +830,12 @@
     operationId: exportSessionMarkdown
     summary: Export one session as Markdown
     description: |
-      PLAN-0635 M3: the real /export. Generates a Markdown document from the existing session
+      The real /export. Generates a Markdown document from the existing session
       message read surface (no Agent, no provider, no run). Export is a **bounded artifact**, not
       an error face: at most 2000 visible messages, 20000 characters per message and 2000000
       characters per document; every cut is disclosed in the document header via
       messagesTruncated and contentTruncated, and the response is always 200 for an authorised
-      session/branch. BL-295: the former 413 EXPORT_TOO_LARGE precheck was removed — it counted
+      session/branch. : the former 413 EXPORT_TOO_LARGE precheck was removed — it counted
       ALL session rows (every branch/visibility) and wrongly refused a small branch of a large
       session; the streaming read keeps memory independent of the session's total size.
     security:
@@ -855,7 +855,7 @@
           format: uuid
     responses:
       "200":
-        description: Markdown export (truncation disclosed in the document header; 413 was removed by BL-295)
+        description: Markdown export (truncation disclosed in the document header; 413 was removed by )
         content:
           text/markdown:
             schema:
@@ -872,7 +872,7 @@
       - session
     operationId: getSessionDerivedState
     summary: Get derived state of one session
-    description: "D-1247 (task-399): a workspace-less session (workspace_id null) belongs to its user, so it is reachable
+    description: "A workspace-less session (workspace_id null) belongs to its user, so it is reachable
       regardless of the caller workspace context — the interceptor resolves an ambient workspace from membership even
       without a header. Workspace-bound sessions keep the original rule: a non-blank, accessible, matching workspace is
       required (409 WORKSPACE_CONTEXT_REQUIRED / 404 SESSION_NOT_FOUND). Read = owner or enabled HUMAN participant."
@@ -905,9 +905,9 @@
     tags:
       - session
     operationId: getSessionTeamTasks
-    summary: Read-only team-task board projection of the tree that owns this session (task-188 MVP⑤ S2)
+    summary: Read-only team-task board projection of the tree that owns this session ( MVP⑤ S2)
     description: |
-      D-1821 panel-read ruling: this route is GET-only — zero write routes. The board belongs to
+      Panel-read ruling: this route is GET-only — zero write routes. The board belongs to
       the TREE (board key = the root session, recomputed by DelegationChainWalker on every read);
       the readable human is the ROOT session's owner only (tree members are agent principals and
       use the tool faces instead). Envelope carries teamRootSessionId (the UI's N4 not-my-team
@@ -995,7 +995,7 @@
     tags:
       - session
     operationId: getSessionConfig
-    summary: Read a session's frozen configuration snapshot (task-1541 / DEV-017 §3)
+    summary: Read a session's frozen configuration snapshot ( / DEV-017 §3)
     description: |
       Returns the `sessions.config_snapshot` column verbatim: values keyed by the fully qualified
       config key, each entry carrying v (the value as stored text), src (the layer the value came
@@ -1009,7 +1009,7 @@
       requirement 5): this route is its only read face.
       Read authorization is the session read guard — owner or enabled invited HUMAN participant;
       anyone else is 404 SESSION_NOT_FOUND (one code, no existence oracle). A manager who is
-      neither is not readable (PLAN-0668 D1b) and therefore gets 404 here too.
+      neither is not readable (b) and therefore gets 404 here too.
     security:
       - bearerAuth: []
     parameters:
@@ -1046,11 +1046,11 @@
     tags:
       - session
     operationId: patchSessionConfig
-    summary: Change a session's frozen configuration (task-1541 / DEV-017 §3)
+    summary: Change a session's frozen configuration ( / DEV-017 §3)
     description: |
       Body {values: {"<domain>.<key>": value}} — the same key spelling GET returns, so a client
       round-trips one entry. Scalars may be sent as strings; objects/arrays are serialized by CP
-      before the declaration parser sees them (decision #24). A nested leaf (`model-config.
+      before the declaration parser sees them . A nested leaf (`model-config.
       defaults.softThresholdPct`) updates its parent object in place and re-stamps both the leaf
       and the whole-unit entry. The response is the new snapshot document, so a caller learns the
       resulting digest, src and clamped flags without a second read.
@@ -1061,7 +1061,7 @@
       instance-only key answers 400 SESSION_CONFIG_INSTANCE_ONLY (it is nobody's to change inside
       a session). A mode=clamp declaration narrows instead of refusing and reports clamped=true.
       Write authorization is one component (SessionConfigWriteGuard): the session's creator needs
-      no atom — `role=OWNER` on the participant row is that predicate (task-1528) — and any other
+      no atom — `role=OWNER` on the participant row is that predicate — and any other
       caller needs the MANAGE_SESSION_CONFIG action atom in the addressed workspace (default
       seeds: ADMIN / WS_OWNER / WS_EDITOR, never WS_VIEWER; V207). A readable session the caller
       may not write answers 403, and both outcomes carry a durable audit row naming the atom and
@@ -1115,7 +1115,7 @@
     tags:
       - session
     operationId: resetSessionConfigKey
-    summary: Restore one config key to its inherited value (task-1877)
+    summary: Restore one config key to its inherited value
     description: |
       Removes this Session's desired row for one key and re-renders the snapshot, so the value
       returns to whatever the instance / user / workspace-default / workspace layers resolve to.
@@ -1187,7 +1187,7 @@
     tags:
       - session
     operationId: getSessionGrant
-    summary: Read the Session grant and the pools it is bounded by (task-2207)
+    summary: Read the Session grant and the pools it is bounded by
     description: |
       One read of the Session's final grant layer: the effective MCP servers, tool names, Skill
       ids and credential ids this Session grants to its Agent, each with the layer that supplied
@@ -1235,7 +1235,7 @@
     tags:
       - session
     operationId: putSessionGrant
-    summary: Replace the Session grant (task-2207 — the only write path)
+    summary: Replace the Session grant ( — the only write path)
     description: |
       Full replacement, not a patch: `mcpServers`, `toolNames`, `skillIds` and `credentialIds`
       are all required; `null` inherits the upper-layer pool and `[]` explicitly grants none.
@@ -1306,9 +1306,9 @@
     tags:
       - session
     operationId: getSessionIsolation
-    summary: Read a session's MXC isolation mode (task-1723 / D-1982)
+    summary: Read a session's MXC isolation mode
     description: |
-      Returns {sessionId, isolation}. `workspace` is the pre-D-1982 whole-workspace grant and is
+      Returns {sessionId, isolation}. `workspace` is the pre- whole-workspace grant and is
       the default for every existing session; `scoped` narrows a run's root set while preserving
       each root's declared read/write access. This value affects the NEXT run only: an admitted
       run keeps whatever it froze in chat_runs.permission_snapshot.
@@ -1350,7 +1350,7 @@
     tags:
       - session
     operationId: patchSessionIsolation
-    summary: Switch a session's MXC isolation mode (task-1723 / D-1982)
+    summary: Switch a session's MXC isolation mode
     description: |
       Body {isolation: scoped|workspace}. The switch changes only the NEXT run; an active run is
       unaffected. Write authorization is exactly SessionConfigWriteGuard: the session creator
@@ -1405,14 +1405,14 @@
     tags:
       - session
     operationId: listSessionTemporaryGrants
-    summary: Session-scoped temporary capability tokens (task-124 / DSD-1509 ②); live rows only
+    summary: Session-scoped temporary capability tokens ( / DSD-1509 ②); live rows only
     description: |
       The one explicit exception to "every level of the permission intersection must hold the
       atom": a live row of this table makes (actionClass, resource) reachable inside THIS session
       only, replacing the per-level holding check for exactly those pairs. Everything the row does
       not list is still intersected level by level, and a resource keeps its ordinary matching, so
       the token neither widens an action class nor bypasses fs: declaration-key semantics.
-      Liveness is a SQL predicate (revoked_at IS NULL AND expires_at > now()): no scheduler and no
+      Liveness is a SQL predicate (revoked_at IS NULL AND expires_at > now): no scheduler and no
       capability cache sits in front of it, so an expired or revoked row is ineffective on the very
       next decision (cp.capability-cache-ttl-ms caches principal capabilities, never these rows).
       Read = any participant who can read the session (owner or enabled invited human); unknown,
@@ -1573,7 +1573,7 @@
     tags:
       - session
     operationId: delegateSpawn
-    summary: Human delegation — create a budgeted child Session owned by an agent principal (PLAN-0655)
+    summary: Human delegation — create a budgeted child Session owned by an agent principal
     security:
       - bearerAuth: []
     parameters:
@@ -1651,7 +1651,7 @@
     tags:
       - session
     operationId: getSessionDelegationUsage
-    summary: Read-only delegation budget view for the Session's delegation root (PLAN-0655); the SAME evaluation point as
+    summary: Read-only delegation budget view for the Session's delegation root ; the SAME evaluation point as
       the budget gate — never a second reader.
     security:
       - bearerAuth: []
@@ -1729,14 +1729,14 @@
     tags:
       - session
     operationId: listSessionParticipants
-    summary: List the session participants (PLAN-0623 M0 contract; wired in M1)
+    summary: List the session participants ( contract; wired in M1)
     description: |
-      PLAN-0623 R2/R7: the participant list is the union of HUMAN and AGENT principals with their
+      R2/R7: the participant list is the union of HUMAN and AGENT principals with their
       role, order_index, wake/respond policies and read cursor. Cursors are read-only in 0623
       (R7): the server advances them off the event stream, client reporting lands in 0624.
       A participant view deliberately carries **no** cap snapshot — the cap is resolved live via
       `resolveCapFor(principalId, workspaceId)` (Lead ruling 2026-11-02, D23-20 follow-up).
-      D-1247 (task-399): a workspace-less session (workspace_id null) is roster-readable by its owner
+      A workspace-less session (workspace_id null) is roster-readable by its owner
       or an enabled HUMAN participant regardless of the caller workspace context; the manager tier
       does not apply to it (there is no workspace to manage). Workspace-bound rows keep the shipped
       owner / invited / manager roster rule and the workspace equality check.
@@ -1767,7 +1767,7 @@
     operationId: addSessionParticipant
     summary: Add a member or guard participant
     description: |
-      task-2197: a participant is a member or guard; the answering default is the separate
+      A participant is a member or guard; the answering default is the separate
       0..N default TO set (`deliveryDefaults` containing `to`). The default policies come
       from R3 (MEMBER/GUARD: wake=MENTION, respond=WHEN_MENTIONED); callers may override them.
     security:
@@ -1808,7 +1808,7 @@
     operationId: advanceParticipantCursor
     summary: Advance the caller's own read cursor for this session
     description: |
-      PLAN-0660 T5.1 (contract `spec/session/user-channel.md` §2): advance-only
+      (contract `spec/session/user-channel.md` §2): advance-only
       (`max(current, requested)`), clamped to the Session's current max `context_events.sequence`.
       Self-only — the row must be a HUMAN participant whose `principal_id` is the caller;
       otherwise **403 `CURSOR_SELF_ONLY`**. No counter is written: the response's
@@ -1851,7 +1851,7 @@
                   type: integer
                 mentionCount:
                   type: integer
-                  description: DERIVED from wake_dispatch notify rows past the pointer (PLAN-0660 T5.2); not a stored column.
+                  description: DERIVED from wake_dispatch notify rows past the pointer ; not a stored column.
                 updatedAt:
                   type: string
                   format: date-time
@@ -1868,7 +1868,7 @@
     operationId: updateSessionParticipant
     summary: Change a participant's wake/respond policy or disable it
     description: |
-      task-2197: policy, role (MEMBER/GUARD) and default-TO changes are allowed. Disabling keeps
+      Policy, role (MEMBER/GUARD) and default-TO changes are allowed. Disabling keeps
       the row and its cursor for audit/history
       (`disabled_at`), which is why "remove" is a soft disable in 0623.
     security:
@@ -1965,7 +1965,7 @@
         schema:
           type: integer
           minimum: 1
-        description: "PLAN-0670 M2 page size. Only meaningful together with pagination: an absent `limit` with `before` present
+        description: " page size. Only meaningful together with pagination: an absent `limit` with `before` present
           defaults to 50; values above 200 are truncated to 200 (never rejected) and the effective value is echoed in
           the response. Negative/zero ⇒ 400 INVALID_REQUEST."
       - in: query
@@ -1973,13 +1973,13 @@
         required: false
         schema:
           type: string
-        description: PLAN-0670 M2 opaque cursor returned as `nextCursor`; asks for the page strictly OLDER than that boundary.
+        description: Opaque cursor returned as `nextCursor`; asks for the page strictly OLDER than that boundary.
           Clients must not parse it. An invalid cursor ⇒ 400 INVALID_CURSOR.
     responses:
       "200":
         description: |
-          PLAN-0670 M2. Without `limit`/`before` the legacy contract is unchanged for normal
-          sessions: a bare array of all visible messages (ascending). PLAN-0670 M2b adds a hard
+          . Without `limit`/`before` the legacy contract is unchanged for normal
+          sessions: a bare array of all visible messages (ascending). b adds a hard
           ceiling to that legacy path — above 2000 messages it answers 413 PAGINATION_REQUIRED
           **before reading any row** (compatibility must not mean unbounded memory; the legacy body
           is never silently truncated). When either pagination parameter is present the response
@@ -2003,8 +2003,8 @@
       "404":
         $ref: ../components/common.yaml#/responses/Problem
       "413":
-        description: PAGINATION_REQUIRED (PLAN-0670 M2b) — the legacy full read was refused because the session exceeds 2000
-          messages (same cap as the BL-279 A1 export guard); the body carries messages (actual count) and limit (the
+        description: PAGINATION_REQUIRED (b) — the legacy full read was refused because the session exceeds 2000
+          messages (same cap as the A1 export guard); the body carries messages (actual count) and limit (the
           cap) and asks the caller to page with limit/before. Refused before any message row is read.
         content:
           application/problem+json:
@@ -2047,7 +2047,7 @@
     summary: Create a conversation thread
     security:
       - bearerAuth: []
-    description: "PLAN-0646 MVP (D-671): create a conversation thread. scopeType is user|agent|workspace; workspace passes
+    description: " MVP: create a conversation thread. scopeType is user|agent|workspace; workspace passes
       the DB CHECK but fails closed in the MVP (V4 deferred)."
     parameters:
       - in: header
@@ -2056,7 +2056,7 @@
         schema:
           type: string
           format: uuid
-        description: "PLAN-0559: workspace context of the request."
+        description: "Workspace context of the request."
     requestBody:
       required: true
       content:

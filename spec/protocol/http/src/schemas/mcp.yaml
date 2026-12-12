@@ -213,7 +213,7 @@ McpBudgetSnapshot:
         $ref: "#/McpBudgetSnapshotLayer"
 McpBudgetCapExceededProblem:
   type: object
-  description: 429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap;
+  description: 429 MCP_BUDGET_CAP_EXCEEDED (DEV-018 §5.1). The refusal names the layer that is at its cap;
     used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node.
     The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.
   allOf:
@@ -348,7 +348,7 @@ InstanceMcpProbeResult:
 WorkspaceMcpSettings:
   type: object
   description: |
-    task-1504: one workspace's close-list over the default-on instance MCP registry.
+    One workspace's close-list over the default-on instance MCP registry.
     Only "turned off" names are stored, so an empty list means every instance server is
     effective for this workspace.
   required:
@@ -377,7 +377,7 @@ WorkspaceMcpSettingsUpdate:
 WorkspaceMcpEffectiveServer:
   type: object
   description: |
-    task-1504: member-visible MCP projection. Intentionally no credentialId,
+    Member-visible MCP projection. Intentionally no credentialId,
     credentialScope, raw endpoint/url or toolAllowlist. `enabled` is always true here
     because the list is exactly "instance enabled AND not closed by the workspace".
     `label` falls back to the registry name (the MVP registry has no provider column).
@@ -416,9 +416,9 @@ WorkspaceMcpEffectiveList:
       type: integer
 McpServerStatusList:
   type: object
-  description: PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime
+  description: Stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime
     SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, and `sinceMs` is
-    Unix milliseconds. `executionMode` and `hostLane` are the additive task-1793 capability declaration. On
+    Unix milliseconds. `executionMode` and `hostLane` are the additive capability declaration. On
     `windows-host` / `windows-mxc` the stdio MCP process is a Windows host child and does not enter the MXC sandbox;
     `windows-host` path scope is advisory only. Docker stays frozen (`docker-frozen`, available false).
   required:
@@ -507,7 +507,7 @@ McpApprovalRequiredError:
   type: object
   additionalProperties: false
   description: JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session
-    fingerprint exists (PLAN-0328 T1.7/T1.9). The safe extension travels as `error.data` because MCP transports discard
+    fingerprint exists . The safe extension travels as `error.data` because MCP transports discard
     non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused
     (same session + tool + canonical arguments hash) before this response is emitted.
   required:
@@ -589,7 +589,7 @@ McpApprovalRequiredData:
 InstanceMcpServer:
   type: object
   description: |
-    task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+    / : one row of the instance MCP registry (`mcp_instance_servers`).
     `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
     shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
     currently receives absolute command/args). The row references an existing credential
@@ -698,7 +698,7 @@ InstanceMcpServerUpsert:
   type: object
   additionalProperties: false
   description: |
-    task-1493 / task-1676 create/update body. `name` is required on create and immutable on
+    / create/update body. `name` is required on create and immutable on
     update; every other key is optional and, on update, absent keeps the stored value.
     transport=stdio requires `command` and accepts `args`/`cwd`; a non-blank `url` is refused
     with 400 STDIO_COMMAND_LINE_UNSUPPORTED. An `env` key is refused with 400
@@ -1187,7 +1187,7 @@ InstanceMcpNodeDownloadProxyView:
   type: object
   additionalProperties: false
   description: |
-    task-1990: effective managed-Node download proxy plus the instance boundary.
+    Effective managed-Node download proxy plus the instance boundary.
     The response deliberately carries a `credentialId` reference,
     never a credential username, password or decrypted value.
   required:
@@ -1308,7 +1308,7 @@ InstanceMcpNodeDownloadProxyEntryRequest:
     - host
     - port
   description: |
-    task-1990: one product form that upserts the `node_download` registry entry and
+    One product form that upserts the `node_download` registry entry and
     selects it as the instance default in the same transaction.
   properties:
     proxyKey:

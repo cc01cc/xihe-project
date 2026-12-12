@@ -12,13 +12,13 @@
       the safe extension in `error.data`; a call without run context falls back to the legacy
       `application/problem+json` body (no extension — the Agent registers no waiter and fails
       closed).
-      `tools/list` item shape (PLAN-0691 T2.1): a plugin tool may carry the optional provenance
+      `tools/list` item shape: a plugin tool may carry the optional provenance
       keys `pluginId`/`version`/`digest`; the item shape of existing (non-plugin) tools is
       unchanged. When the request carries `X-Chat-Run-Id`, CP serves only plugin tools licensed
-      by that Run's frozen plugin snapshot (T1.6b `chat_runs.plugin_snapshot`) — an unlicensed
+      by that Run's frozen plugin snapshot ( `chat_runs.plugin_snapshot`) — an unlicensed
       or unprovable plugin tool is dropped, non-plugin tools are never touched; without a run
       identity the catalogue is returned unchanged. With `cp.plugin.enabled=false` (shipped
-      default, D-66) the plugin surface does not exist and this filter is a no-op.
+      default) the plugin surface does not exist and this filter is a no-op.
     security:
       - bearerAuth: []
     responses:
@@ -32,7 +32,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
       "403":
-        description: MCP_SESSION_INVALID — the logical MCP endpoint is stateless and does not accept mcp-session-id (PLAN-0537)
+        description: MCP_SESSION_INVALID — the logical MCP endpoint is stateless and does not accept mcp-session-id
         content:
           application/problem+json:
             schema:
@@ -82,7 +82,7 @@
     tags:
       - mcp
     operationId: mcpStream
-    summary: Stateless MCP endpoint rejects stream requests (405)
+    summary: Stateless MCP endpoint rejects stream requests
     security:
       - bearerAuth: []
     responses:
@@ -96,7 +96,7 @@
     tags:
       - mcp
     operationId: mcpDisconnect
-    summary: Stateless MCP endpoint rejects disconnect requests (405)
+    summary: Stateless MCP endpoint rejects disconnect requests
     security:
       - bearerAuth: []
     responses:
@@ -158,7 +158,7 @@
       - mcp
     operationId: getWorkspaceMcpSettings
     summary: Read one workspace's MCP close-list (workspace owner/admin only)
-    description: 'task-1504: the workspace only stores "turned off" registry names; every instance server is on by default.
+    description: 'The workspace only stores "turned off" registry names; every instance server is on by default.
       Gated by the `workspace:admin` capability atom, which the `WS_OWNER` atom set contains (an instance administrator
       gets it only through its default `workspace:admin` grant, never through `instance:admin` alone). A non-holder gets
       403 WORKSPACE_FORBIDDEN. The list is name-ordered.'
@@ -196,7 +196,7 @@
       - mcp
     operationId: putWorkspaceMcpSettings
     summary: Replace one workspace's MCP close-list (workspace owner/admin only)
-    description: "task-1504: full replacement of the close-list. `disabled` is required; an empty array re-enables
+    description: "Full replacement of the close-list. `disabled` is required; an empty array re-enables
       everything. Names are trimmed, de-duplicated preserving order, and must exist in the instance registry (an unknown
       name answers 400 INVALID_REQUEST because deleting an instance server already cascades its close-list rows away).
       Same `workspace:admin` gate as GET. Audited as `workspace_mcp_settings_updated` with the count only — never server
@@ -248,7 +248,7 @@
       - mcp
     operationId: getWorkspaceMcpEffective
     summary: Read the effective MCP servers of one workspace (any member)
-    description: 'task-1504: member-visible projection of "instance enabled AND not closed by this workspace". Any workspace
+    description: 'Member-visible projection of "instance enabled AND not closed by this workspace". Any workspace
       member may read; a non-member gets the same 404 WORKSPACE_NOT_FOUND as other member reads. The response
       deliberately carries only name, transport, label and enabled: no credentialId, credentialScope, raw endpoint/url
       or toolAllowlist. `label` falls back to the registry name because the MVP registry has no provider column. The
@@ -283,7 +283,7 @@
       - mcp
     operationId: listMcpBudgetCaps
     summary: List MCP budget caps for a scope
-    description: "task-1866: instance scope is admin-only; workspace/session/run scopes require that scope read access.
+    description: "Instance scope is admin-only; workspace/session/run scopes require that scope read access.
       matchedLiveServer means an enabled stdio name or remote UUID exists in the scope workspace; it does not guarantee
       reachability or tool authorization."
     security:
@@ -328,7 +328,7 @@
       - mcp
     operationId: putMcpBudgetCap
     summary: Set an MCP budget cap for a scope
-    description: "task-1866: instance scope is admin-only and accepts period/depthLimit/runFanoutLimit; workspace scope
+    description: "Instance scope is admin-only and accepts period/depthLimit/runFanoutLimit; workspace scope
       requires workspace owner/admin or WRITE_WORKSPACE_CONTENT; session scope requires the session owner or
       MANAGE_SESSION_CONFIG. The run layer is derived-only and refuses writes with 403 MCP_BUDGET_RUN_LAYER_READ_ONLY.
       serverName is the exact external stdio name or remote UUID used for dispatch. maxTokens is refused with 400
@@ -373,7 +373,7 @@
       - mcp
     operationId: getMcpBudgetSnapshot
     summary: Read configured, effective, used and remaining MCP budget values
-    description: "task-1866: the scope resolver reuses the dispatch provenance path and the ledger joins the same counter
+    description: "The scope resolver reuses the dispatch provenance path and the ledger joins the same counter
       projection, so this read face cannot disagree with reservation. A workspace/session/run scope returns the full
       instance -> workspace -> session -> run chain; the instance scope has no row id and returns only the instance
       layer. configured is the value written on that layer, effective is the value after ancestor tightening, and
@@ -431,7 +431,7 @@
       - mcp
     operationId: listInstanceMcpServers
     summary: Read the instance MCP registry
-    description: "task-1493 (tool-and-mcp-design §7): the instance-level registry — the deployment-level catalog every
+    description: " (tool-and-mcp-design §7): the instance-level registry — the deployment-level catalog every
       workspace inherits. Response is a flat list `{servers, count}` because a registry row carries `transport`,
       `enabled`, `toolAllowlist`, `credentialId` and `credentialScope`, which the workspace `mcpServers` document cannot
       express; `url` is the database `endpoint` column and matches the workspace MCP wire name. No secret material is
@@ -461,7 +461,7 @@
       - mcp
     operationId: createInstanceMcpServer
     summary: Register one instance MCP server (instance admin only)
-    description: "task-1493: registers exactly one entry. `name` is required, unique and immutable thereafter; the `__`
+    description: "Registers exactly one entry. `name` is required, unique and immutable thereafter; the `__`
       prefix is reserved for CP-owned tools. `transport` is `http`/`sse`/`stdio`; `url` is required for http/sse
       (validated against the outbound policy: https only, http only for loopback/host.docker.internal, no private
       address, no custom https port; when the Spring property `cp.mcp.allowed-hosts` — env `CP_MCP_ALLOWED_HOSTS` — or
@@ -519,7 +519,7 @@
       - mcp
     operationId: updateInstanceMcpServer
     summary: Update one instance MCP server (instance admin only)
-    description: "task-1493: replaces the present keys of one entry addressed by name (a UUID row id is also accepted as the
+    description: "Replaces the present keys of one entry addressed by name (a UUID row id is also accepted as the
       path key). The server name is immutable: a body `name` that differs from the path answers 400 INVALID_REQUEST.
       `url`, `transport`, `enabled`, `toolAllowlist` and `credentialId` are optional; an absent key keeps the stored
       value, a blank `credentialId` clears the binding, and an empty `toolAllowlist` clears the allowlist (= every
@@ -579,7 +579,7 @@
       - mcp
     operationId: deleteInstanceMcpServer
     summary: Remove one instance MCP server from the registry (instance admin only)
-    description: 'task-1493: 204 and the row is gone; a second DELETE answers 404 (not idempotent by design — "not in the
+    description: '204 and the row is gone; a second DELETE answers 404 (not idempotent by design — "not in the
       registry" is the honest answer). The path key is the name (a UUID row id is also accepted). Workspace-level rows
       are untouched. Audited as mcp_server_deleted with metadata only.'
     security:
@@ -615,7 +615,7 @@
       - mcp
     operationId: probeInstanceMcpServer
     summary: Probe one instance MCP server's connectivity (instance admin only)
-    description: "task-1493: sends one MCP `initialize` request (never a tool call, so no side effect) to the entry endpoint
+    description: "Sends one MCP `initialize` request (never a tool call, so no side effect) to the entry endpoint
       with an 8s request / 5s connect timeout and no redirect following. If a credential is bound and is an active
       INSTANCE token credential, its plaintext is decrypted in-process and sent as `Authorization: Bearer`; the value
       never reaches the response, audit or log. Three outcomes only: `ready` = 2xx with a JSON-RPC message (a JSON-RPC
@@ -661,7 +661,7 @@
       - mcp
     operationId: listInstanceMcpPackages
     summary: List installed MCP packages (instance admin only)
-    description: "task-1676: one row per installed package version. `totalBytes` is the sum of all installed versions.
+    description: "One row per installed package version. `totalBytes` is the sum of all installed versions.
       `installPath` is stored relative to cp.mcp.package-root; absolute host paths are never returned for binding
       decisions."
     security:
@@ -682,7 +682,7 @@
       - mcp
     operationId: installInstanceMcpPackage
     summary: Install one MCP package (instance admin only)
-    description: "task-1676: sourceType=url downloads a zip over an allowed https/loopback endpoint and requires sha256;
+    description: "SourceType=url downloads a zip over an allowed https/loopback endpoint and requires sha256;
       sourceType=directory copies a tree under cp.mcp.package-source-root. Both paths reject traversal, symlinks,
       oversized archives and any mcp-manifest.json containing env. The manifest must be transport=stdio. A repeat
       install of the same id@version+digest is idempotent; a different digest answers 409 MCP_PACKAGE_CONFLICT."
@@ -729,7 +729,7 @@
       - mcp
     operationId: installAndBindInstanceMcpPackage
     summary: Install and bind one MCP package (instance admin only)
-    description: "task-1676: the one-click path. Installs the package, then creates/updates an instance registry stdio entry
+    description: "The one-click path. Installs the package, then creates/updates an instance registry stdio entry
       whose command/args are resolved to absolute paths under the install directory. A name collision with a server
       bound to another package answers 409 MCP_PACKAGE_BIND_CONFLICT."
     security:
@@ -767,7 +767,7 @@
       - mcp
     operationId: bindInstanceMcpPackage
     summary: Bind an installed MCP package to the instance registry (instance admin only)
-    description: "task-1676: resolves the current package version into a structured stdio registry entry. The name defaults
+    description: "Resolves the current package version into a structured stdio registry entry. The name defaults
       to the package id; an existing entry must already be bound to the same package."
     security:
       - bearerAuth: []
@@ -813,7 +813,7 @@
       - mcp
     operationId: rollbackInstanceMcpPackage
     summary: Roll an MCP package back to its previous version (instance admin only)
-    description: "task-1676: switches every registry entry bound to the package to the previous installed version and
+    description: "Switches every registry entry bound to the package to the previous installed version and
       recomputes its absolute command/args. Requires at least two installed versions."
     security:
       - bearerAuth: []
@@ -853,7 +853,7 @@
       - mcp
     operationId: uninstallInstanceMcpPackage
     summary: Uninstall an MCP package (instance admin only)
-    description: "task-1676: removes every installed version and its directory. Refused with 409
+    description: "Removes every installed version and its directory. Refused with 409
       MCP_PACKAGE_UNINSTALL_BLOCKED while an instance registry entry still references the package."
     security:
       - bearerAuth: []
@@ -889,7 +889,7 @@
       - mcp
     operationId: listInstanceMcpCatalog
     summary: Read the curated MCP catalog (instance admin only)
-    description: "task-1677: metadata loaded from cp.mcp.catalog-path (default config/mcp-catalog.json). Each entry declares
+    description: "Metadata loaded from cp.mcp.catalog-path (default config/mcp-catalog.json). Each entry declares
       transport, risk, side effect, runtime, credential requirement, tool allowlist and availability; secrets are never
       present. The catalog never recommends filesystem/git/fetch/memory."
     security:
@@ -917,8 +917,8 @@
       - mcp
     operationId: addInstanceMcpCatalogEntry
     summary: Add one curated catalog entry to the instance registry (instance admin only)
-    description: "task-1677: availability=ready and availability=oauth_required entries can be added. remote HTTP entries
-      create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until task-1679. Credential-required
+    description: "Availability=ready and availability=oauth_required entries can be added. remote HTTP entries
+      create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until . Credential-required
       entries are created disabled; enabling one with a required credential answers 409 MCP_CREDENTIAL_REQUIRED."
     security:
       - bearerAuth: []
@@ -964,7 +964,7 @@
       - mcp
     operationId: getInstanceMcpNodeRuntime
     summary: Read the managed Node runtime status (instance admin only)
-    description: "task-1678: reports the pinned Node LTS version, platform, install directory, archive/download sizes,
+    description: "Reports the pinned Node LTS version, platform, install directory, archive/download sizes,
       managed executable and PATH-isolation flag. Reading never downloads. The default install root is
       `%LOCALAPPDATA%\\\\Xihe\\\\runtimes\\\\node\\\\<version>`; the CP never writes system PATH or the registry."
     security:
@@ -985,7 +985,7 @@
       - mcp
     operationId: uninstallInstanceMcpNodeRuntime
     summary: Uninstall the managed Node runtime (instance admin only)
-    description: "task-1678: removes the versioned runtime directory. It does not touch system PATH, the registry, MCP
+    description: "Removes the versioned runtime directory. It does not touch system PATH, the registry, MCP
       package directories or server bindings. A runtime still in use may answer 409 NODE_RUNTIME_UNINSTALL_FAILED until
       the owning processes stop."
     security:
@@ -1013,7 +1013,7 @@
       - mcp
     operationId: installInstanceMcpNodeRuntime
     summary: Install the pinned Node runtime after explicit confirmation (instance admin only)
-    description: "task-1678: requires `confirm=true` and the download size shown by the status face. Downloads the pinned
+    description: "Requires `confirm=true` and the download size shown by the status face. Downloads the pinned
       official LTS archive (or the configured local/mirror source), verifies SHA-256, extracts into `.staging`, probes
       `node --version`, then atomically publishes the version directory. Interrupted downloads resume by range;
       checksum, extraction or probe failures leave no half install and preserve the previous working version. Startup
@@ -1062,7 +1062,7 @@
     operationId: getNodeDownloadProxy
     summary: Read the effective managed-Node download proxy
     description: |
-      task-1990: the effective decision plus the instance default/boundary, legacy
+      The effective decision plus the instance default/boundary, legacy
       config/environment presence and the stored policy revision. The response never
       contains a credential value, only a credential id reference.
     security:
@@ -1090,8 +1090,8 @@
     operationId: putNodeDownloadProxy
     summary: Replace the instance Node download default and boundary
     description: |
-      task-1990: writes the instance default and approved-key boundary through the
-      task-1989 policy store. A blank/omitted `defaultSelection` means `direct`.
+      Writes the instance default and approved-key boundary through the
+      Policy store. A blank/omitted `defaultSelection` means `direct`.
       A default outside the approved set, a boundary that disallows direct with no
       approved proxy, or a disabled/missing key is 409, never silently widened.
     security:
@@ -1134,7 +1134,7 @@
     operationId: putNodeDownloadProxyEntry
     summary: Upsert one Node download proxy entry and select it
     description: |
-      task-1990: saves the registry entry and the instance default in one transaction.
+      Saves the registry entry and the instance default in one transaction.
       Managed Node downloads currently accept only `http` proxies. The credential is
       referenced by id and is resolved by the credential manager; its value is never
       accepted, logged or returned here.
@@ -1182,7 +1182,7 @@
     operationId: testNodeDownloadProxy
     summary: Test the saved or candidate Node download proxy
     description: |
-      task-1990: with no body, tests the currently resolved decision. With a candidate
+      With no body, tests the currently resolved decision. With a candidate
       body, the candidate is used for this request only and is not persisted. The test
       is an absolute-form HTTP GET through the proxy; CONNECT/HTTPS/SOCKS5 report 501
       `NODE_PROXY_TEST_UNSUPPORTED` rather than a false success. A failed attempt is

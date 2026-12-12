@@ -109,7 +109,7 @@ ConversationThreadAttachResult:
 SessionSummary:
   type: object
   additionalProperties: true
-  description: "BL-270 (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding
+  description: " (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding
     (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view,
     so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI
     provider guard reads them and a missing field makes every send re-run `POST bind-defaults`."
@@ -141,7 +141,7 @@ SessionSummary:
       type:
         - string
         - "null"
-      description: "`SPAWN` = delegated child session (PLAN-0655)."
+      description: "`SPAWN` = delegated child session ."
     spawnedFromSessionId:
       type:
         - string
@@ -156,14 +156,14 @@ SessionSummary:
       type: string
     ownerUserId:
       type: string
-      description: "task-2197: the human Session owner, projected from sessions.user_id. The owner is not a participant row;
+      description: "The human Session owner, projected from sessions.user_id. The owner is not a participant row;
         this field is the UI authority for owner-only Session settings."
     workingRootId:
       type:
         - string
         - "null"
       format: uuid
-      description: "task-2088: the Session explicit working-root override; null means the next Run inherits the Workspace
+      description: "The Session explicit working-root override; null means the next Run inherits the Workspace
         current default. The list does not project the effective root."
     agentPrincipalId:
       type:
@@ -176,7 +176,7 @@ SessionSummary:
       enum:
         - scoped
         - workspace
-      description: "D-1982: the mode the NEXT run will freeze. Existing rows default to workspace."
+      description: "The mode the NEXT run will freeze. Existing rows default to workspace."
     contextTemplateLayer:
       type:
         - string
@@ -228,21 +228,21 @@ Session:
       type: string
     ownerUserId:
       type: string
-      description: "task-2197: the human Session owner, projected from sessions.user_id. The owner is not a participant row;
+      description: "The human Session owner, projected from sessions.user_id. The owner is not a participant row;
         this field is the UI authority for owner-only Session settings."
     workingRootId:
       type:
         - string
         - "null"
       format: uuid
-      description: "task-2088: the explicit Session override; null means inherit the Workspace current default."
+      description: "The explicit Session override; null means inherit the Workspace current default."
     effectiveWorkingRootId:
       type:
         - string
         - "null"
       format: uuid
       readOnly: true
-      description: "task-2088: the current effective root for the next Run: the explicit override if present, otherwise the
+      description: "The current effective root for the next Run: the explicit override if present, otherwise the
         Workspace current default. This is a read projection, not a frozen Run value."
     workingRootSource:
       type:
@@ -264,7 +264,7 @@ Session:
       enum:
         - scoped
         - workspace
-      description: "D-1982: the mode the NEXT run will freeze. Existing rows default to workspace."
+      description: "The mode the NEXT run will freeze. Existing rows default to workspace."
     title:
       type:
         - string
@@ -329,7 +329,7 @@ Session:
         - spawn
         - fork
         - null
-      description: "PLAN-0668 M2: detail projection aligned with SessionSummary lineage."
+      description: "Detail projection aligned with SessionSummary lineage."
     spawnedFromSessionId:
       type:
         - string
@@ -360,7 +360,7 @@ SessionIsolation:
       enum:
         - scoped
         - workspace
-      description: "D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each
+      description: "Workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each
         root's declared read/write access."
 SessionIsolationUpdate:
   type: object
@@ -409,7 +409,7 @@ SessionCreateRequest:
         - string
         - "null"
       format: uuid
-      description: "PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat)
+      description: "Optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat)
         session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form).
         The interceptor first-active-workspace fallback is never used for this decision."
     title:
@@ -461,7 +461,7 @@ SessionCreateRequest:
         - string
         - "null"
       format: uuid
-      description: "task-2088: optional explicit working-root override. It must name an active root of the Workspace. Omit it
+      description: "Optional explicit working-root override. It must name an active root of the Workspace. Omit it
         to inherit the Workspace current default at each Run admission. A workspace-less Session cannot set it."
 SessionForkRequest:
   type: object
@@ -658,7 +658,7 @@ FollowUpItem:
         - human
         - agent_steer
         - null
-      description: task-188 S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary
+      description: S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary
         human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for
         null.
     fromSessionId:
@@ -672,7 +672,7 @@ FollowUpItem:
         - integer
         - "null"
       minimum: 0
-      description: "ADVISORY-ONLY echo (D-1830): the board revision the steering Lead assumed. Persisted and returned so a
+      description: "ADVISORY-ONLY echo: the board revision the steering Lead assumed. Persisted and returned so a
         reader can see what the interjection was written against; NOTHING gates on it."
 SessionBranch:
   type: object
@@ -792,7 +792,7 @@ SessionMessage:
     participantId:
       type: string
       format: uuid
-      description: "PLAN-0669 M1 (V121): durable actor attribution — the session participant that produced this Message
+      description: " (V121): durable actor attribution — the session participant that produced this Message
         (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user
         Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032)."
     jobSummary:
@@ -801,7 +801,7 @@ SessionMessage:
         type: object
     toolCalls:
       type: array
-      description: "PLAN-0572: bounded snapshot of the Run tool calls persisted with this assistant Message. Absent for
+      description: "Bounded snapshot of the Run tool calls persisted with this assistant Message. Absent for
         Messages written before V83; result bodies are the same CP-sanitized placeholder shown during the Run."
       items:
         type: object
@@ -842,14 +842,14 @@ SessionMessage:
           entityRefs:
             type: array
             maxItems: 20
-            description: "task-1806: bounded navigation metadata from the tool result; not authorization truth and never a route or
+            description: "Bounded navigation metadata from the tool result; not authorization truth and never a route or
               URL."
             items:
               $ref: "#/ToolEntityRef"
           refusalCode:
             type: string
             pattern: ^[A-Z][A-Z0-9_]{0,63}$
-            description: "PLAN-0649 M2: CP-decided refusal code, present only when the tool call was refused by CP (absent
+            description: "CP-decided refusal code, present only when the tool call was refused by CP (absent
               otherwise). Shape-checked metadata — never tool output. The pattern is the shape gate; the vocabulary is
               an open set of known codes owned by CP (`cp/chat/ToolRefusalCodes.java`), not a whitelist — currently
               `DELEGATION_LIMIT_EXCEEDED` | `DELEGATION_POLICY_INVALID` | `SPAWN_ARGUMENTS_INVALID` |
@@ -871,9 +871,9 @@ SessionMessage:
       description: Total cards before the cap; only present with toolCallsTruncated.
     delivery:
       type: object
-      description: "PLAN-0665 D3 (V120): durable delivery audience of a Message — the composer TO / CC selection survives
-        refreshes (ends BL-239). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions
-        are NOT stored there (they are rebuilt from the body + roster) with ONE exception: task-66① records, in
+      description: " (V120): durable delivery audience of a Message — the composer TO / CC selection survives
+        refreshes (ends ). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions
+        are NOT stored there (they are rebuilt from the body + roster) with ONE exception: ① records, in
         `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or
         user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them
         against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal
@@ -894,10 +894,10 @@ SessionMessage:
           items:
             type: string
           maxItems: 20
-          description: "task-66①: raw @tokens the roster could not resolve, verbatim and capped; plain-text render only."
+          description: "①: raw @tokens the roster could not resolve, verbatim and capped; plain-text render only."
     reasoning:
       type: string
-      description: "PLAN-0761 (BL-555): reasoning text persisted with this assistant Message — the same text the live Run
+      description: "Reasoning text persisted with this assistant Message — the same text the live Run
         rendered as a thinking block. Absent for Messages written before V150 (no backfill: reasoning accumulates from
         the implementation date on)."
     attachments:
@@ -911,7 +911,7 @@ SessionMessagePage:
     - messages
     - limit
     - truncated
-  description: PLAN-0670 M2 pagination envelope (only returned when `limit` or `before` is present; otherwise the legacy
+  description: Pagination envelope (only returned when `limit` or `before` is present; otherwise the legacy
     bare array is returned). `messages` is ascending by (createdAt, id); `truncated=true` means older messages remain
     and `nextCursor` is then present. `nextCursor` is omitted (not an empty string) on the last page and is an opaque
     composite (createdAt, id) cursor.
@@ -937,7 +937,7 @@ ToolEntityRef:
   required:
     - kind
     - id
-  description: "task-1806: bounded navigation metadata attached to a tool result. It is not authorization truth and never
+  description: "Bounded navigation metadata attached to a tool result. It is not authorization truth and never
     carries a path, URL or internal API route."
   properties:
     kind:
@@ -1004,11 +1004,11 @@ SessionUpdateRequest:
         - string
         - "null"
       format: uuid
-      description: "task-2088: set this Session override; omitted or null keeps the current override. It must name an active
+      description: "Set this Session override; omitted or null keeps the current override. It must name an active
         root of the Session Workspace."
     clearWorkingRoot:
       type: boolean
-      description: "task-2088: clear the explicit override so future Runs inherit the Workspace current default. Takes
+      description: "Clear the explicit override so future Runs inherit the Workspace current default. Takes
         precedence over workingRootId. Omitted means false."
 ApiRequestTemplateBindingRequest:
   type: object
@@ -1052,7 +1052,7 @@ SteerCreateRequest:
         - integer
         - "null"
       minimum: 0
-      description: "ADVISORY-ONLY (D-1830): persisted on the item and echoed back as item.expectedRevision, never a
+      description: "ADVISORY-ONLY: persisted on the item and echoed back as item.expectedRevision, never a
         compare-and-set gate"
 TeamTaskBoard:
   type: object
@@ -1284,7 +1284,7 @@ DelegationUsageView:
       description: subject = agent_principals.delegation_policy (V100); code-defaults = the built-in 8/3.
     disabled:
       type: boolean
-      description: maxCount == 0 — every spawn under this principal is refused (PLAN-0648 ruling A1).
+      description: maxCount == 0 — every spawn under this principal is refused ( ruling A1).
 SessionDerivedActiveChild:
   type: object
   additionalProperties: false
@@ -1391,7 +1391,7 @@ SessionParticipantView:
       type:
         - object
         - "null"
-      description: "PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+      description: " Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
         defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
       properties:
         intervalSeconds:
@@ -1411,7 +1411,7 @@ SessionParticipantView:
       type:
         - array
         - "null"
-      description: "PLAN-0690 T2.1 (V134): roster-level default delivery targets consumed by the composer prefill; null = not
+      description: " (V134): roster-level default delivery targets consumed by the composer prefill; null = not
         configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}."
       items:
         type: string
@@ -1437,7 +1437,7 @@ SessionParticipantView:
       format: date-time
     displayName:
       type: string
-      description: "PLAN-0684 (D-183): AGENT → agent_principals.name; HUMAN → the account username (NOT NULL since V82; the
+      description: "AGENT → agent_principals.name; HUMAN → the account username (NOT NULL since V82; the
         legacy user name and the email are never projected); null only when the subject cannot be resolved — the UI then
         shows an unknown-user placeholder, never a UUID."
     defaultModelProvider:
@@ -1454,7 +1454,7 @@ SessionParticipantView:
       type: array
       items:
         $ref: ./common.yaml#/SessionPermissionAtom
-      description: "task-1688: the principal live base permission (workspace role/preset for HUMAN, existing agent binding/cap
+      description: "The principal live base permission (workspace role/preset for HUMAN, existing agent binding/cap
         for AGENT)."
     sessionPermission:
       type:
@@ -1462,15 +1462,15 @@ SessionParticipantView:
         - "null"
       items:
         $ref: ./common.yaml#/SessionPermissionAtom
-      description: "task-1688: member-scoped subset; null = inherit base, [] = explicit no permission."
+      description: "Member-scoped subset; null = inherit base, [] = explicit no permission."
     effectivePermission:
       type: array
       items:
         $ref: ./common.yaml#/SessionPermissionAtom
-      description: "task-1688: base ∩ sessionPermission, recomputed on every read."
+      description: "Base ∩ sessionPermission, recomputed on every read."
     selfOwned:
       type: boolean
-      description: "PLAN-0623 D23-27 + D-174: the caller may send as this row (mirrors the asParticipantId gate), so the UI
+      description: " + : the caller may send as this row (mirrors the asParticipantId gate), so the UI
         can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`),
         or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the
         conversation."
@@ -1508,7 +1508,7 @@ SessionParticipantCapabilities:
     - manage
     - mention
     - speakAs
-  description: What the caller may do in this conversation, computed at read time and never cached (PLAN-0623). manage =
+  description: What the caller may do in this conversation, computed at read time and never cached . manage =
     Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may
     not read the list gets 403 instead of an empty list with false flags.
   properties:
@@ -1520,7 +1520,7 @@ SessionParticipantCapabilities:
       type: boolean
     speakAs:
       type: boolean
-      description: "PLAN-0623 D23-27: true iff at least one row has selfOwned=true (same predicate, so the block and the rows
+      description: "True iff at least one row has selfOwned=true (same predicate, so the block and the rows
         can never disagree). false for non-owners and for an owner with no speakable participant."
 SessionParticipantCreateRequest:
   type: object
@@ -1563,7 +1563,7 @@ SessionParticipantCreateRequest:
       type:
         - array
         - "null"
-      description: "PLAN-0690 T2.1: default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only}
+      description: "Default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only}
         are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID"
       items:
         type: string
@@ -1577,7 +1577,7 @@ SessionParticipantCreateRequest:
         - "null"
       items:
         $ref: ./common.yaml#/SessionPermissionAtom
-      description: "task-1688: optional initial subset of base; null/omitted uses the workspace default when available,
+      description: "Optional initial subset of base; null/omitted uses the workspace default when available,
         otherwise inherits base."
 SessionParticipantUpdateRequest:
   type: object
@@ -1593,7 +1593,7 @@ SessionParticipantUpdateRequest:
       type:
         - object
         - "null"
-      description: "PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+      description: " Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
         defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
       properties:
         intervalSeconds:
@@ -1613,7 +1613,7 @@ SessionParticipantUpdateRequest:
       type:
         - array
         - "null"
-      description: "PLAN-0690 T2.1: omitted keeps the current value; [] clears it; duplicates are collapsed and
+      description: "Omitted keeps the current value; [] clears it; duplicates are collapsed and
         out-of-vocabulary values are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID"
       items:
         type: string
@@ -1627,7 +1627,7 @@ SessionParticipantUpdateRequest:
         - "null"
       items:
         $ref: ./common.yaml#/SessionPermissionAtom
-      description: "task-1688: omitted keeps the current value; null returns to base inheritance; [] explicitly grants
+      description: "Omitted keeps the current value; null returns to base inheritance; [] explicitly grants
         nothing. Any atom outside base is rejected with PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE."
     disabled:
       type: boolean
@@ -1636,7 +1636,7 @@ SessionGrantView:
   type: object
   additionalProperties: false
   description: |
-    task-2207: the effective Session grant plus the pools that bound it. Effective fields are
+    The effective Session grant plus the pools that bound it. Effective fields are
     resolved values (never null); `sources` names the layer that supplied each one
     (`session` when the Session stored a selection, otherwise the pool layer). The UI shows
     these effective values, the source layer and the narrowing pools together.
@@ -1780,7 +1780,7 @@ SessionGrantUpdateRequest:
     - skillIds
     - credentialIds
   description: |
-    task-2207 full replacement. Every field must be present: `null` inherits the upper-layer
+    Full replacement. Every field must be present: `null` inherits the upper-layer
     pool, `[]` explicitly grants none. `revision` is the same lost-update precondition as the
     `If-Match` header (header wins when both are present).
   properties:
@@ -1818,7 +1818,7 @@ SessionGrantUpdateRequest:
 SessionConfigSnapshot:
   type: object
   description: |
-    The frozen `sessions.config_snapshot` document (task-1541 / DEV-017 §3). Its shape is the
+    The frozen `sessions.config_snapshot` document ( / DEV-017 §3). Its shape is the
     snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
     on a child session, updatedBy after a write) are optional rather than always present.
     CP does not re-resolve the upper layers to produce it: values are what this session holds.
@@ -1855,17 +1855,17 @@ SessionConfigSnapshot:
       type:
         - string
         - "null"
-      description: "task-1877: content hash over every key's effective-bounds revision; bumps when any layer bound changes
+      description: "Content hash over every key's effective-bounds revision; bumps when any layer bound changes
         without rewriting user/workspace rows."
     boundsSignature:
       type:
         - string
         - "null"
-      description: "task-1877: content hash over the per-key effective bounds and their overridable flag, so a client can tell
+      description: "Content hash over the per-key effective bounds and their overridable flag, so a client can tell
         two effective-bound documents apart."
     effectiveBounds:
       type: object
-      description: "task-1877: effective (intersected) bounds per fully qualified config key; a client renders these and never
+      description: "Effective (intersected) bounds per fully qualified config key; a client renders these and never
         infers a range from the declaration alone."
       additionalProperties:
         $ref: "#/SessionConfigEffectiveBounds"
@@ -1878,12 +1878,12 @@ SessionConfigEffectiveBounds:
   type: object
   additionalProperties: false
   description: |
-    task-1877: the effective bound for one Session-surface key — the intersection of the
+    The effective bound for one Session-surface key — the intersection of the
     declaration constraint with every applicable layer bound (instance ∩ user ∩
     workspace-default ∩ workspace). Only narrowing is representable: min takes the larger,
     max the smaller, enums/allowlists intersect, a pattern must be identical everywhere.
     `sources` names what produced the bound (declaration, instance, user:&lt;id&gt;,
-    workspace-default, workspace:&lt;id&gt;). `overridable=false` is an instance-only guardrail:
+    workspace-default, workspace:&lt;id&gt). `overridable=false` is an instance-only guardrail:
     the Session may display it but cannot own a desired value.
   properties:
     min:
@@ -1924,7 +1924,7 @@ SessionConfigValue:
   type: object
   description: |
     One snapshot entry. `v` is the stored text of the value (containers arrive as JSON text,
-    decision #24); `src` says which layer supplied it, which is what the UI renders as a
+    ); `src` says which layer supplied it, which is what the UI renders as a
     provenance badge; `clamped` says a declared constraint narrowed it, and `clampedFrom` then
     carries the pre-clamp value so the user can see what was asked for.
   required:
@@ -1971,7 +1971,7 @@ SessionConfigUpdateRequest:
   required:
     - values
   description: |
-    The write face of task-1541: a subset of fully qualified keys and their new values. Keys not
+    The write face of: a subset of fully qualified keys and their new values. Keys not
     listed are left untouched, so a whole-document PUT is never implied. A value is a string, a
     number, a boolean or a JSON container; CP serializes containers before the declaration
     validator parses them.
@@ -1994,7 +1994,7 @@ SessionTemporaryGrantRequest:
   type: object
   additionalProperties: false
   description: |
-    The write face of task-124 / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
+    The write face of / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
     one the caller already holds in this workspace (resource prefixes for fs: keys are compared as
     prefixes inside the same root); capability atoms are refused.
   required:

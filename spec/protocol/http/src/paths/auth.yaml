@@ -60,7 +60,7 @@
         schema:
           type: string
           format: uuid
-        description: "PLAN-0559: optional workspace to echo in workspaceId. Access tokens are user-level; this header never
+        description: "Optional workspace to echo in workspaceId. Access tokens are user-level; this header never
           rebinds a token."
     responses:
       "200":
@@ -76,10 +76,10 @@
     tags:
       - auth
     operationId: myPermissions
-    summary: Effective capabilities of the caller (PLAN-0610 W3-2b)
+    summary: Effective capabilities of the caller
     description: "Instance-scope materialized atoms plus one entry per active workspace membership. Read-only self service:
       the data source is the caller's role bindings plus the materialized grants union (users.role is never read).
-      task-415 (RBAC P1-1): atoms are grouped by (actionClass, resource) and each carries sources — the hit-source audit
+      (RBAC P1-1): atoms are grouped by (actionClass, resource) and each carries sources — the hit-source audit
       (which grant / role / scope produced it), so a permission face can explain itself instead of only listing names."
     security:
       - bearerAuth: []
@@ -97,13 +97,13 @@
     tags:
       - auth
     operationId: workspaceMemberEffectivePermissions
-    summary: Effective capabilities of one workspace member (task-52)
-    description: "task-52: same MePermissions shape and the same resolveCapFor evaluation as GET /api/v1/me/permissions,
+    summary: Effective capabilities of one workspace member
+    description: "Same MePermissions shape and the same resolveCapFor evaluation as GET /api/v1/me/permissions,
       resolved for another subject of this workspace. Parity is machine-checked: for the self view the atom set and the
       source keys have an empty symmetric difference against that workspace entry in /me/permissions. Self is always
       readable; another subject requires the instance MANAGE_WORKSPACE_MEMBERS atom or the workspace member-management
       atom (an OWNER passes through the workspace atom). A missing atom and an unknown userId answer identically (same
-      status, code and detail) so existence is never leaked (D-1437). This endpoint never answers 403: the refusal is
+      status, code and detail) so existence is never leaked . This endpoint never answers 403: the refusal is
       404 MEMBER_NOT_FOUND and nothing else."
     security:
       - bearerAuth: []
@@ -134,8 +134,8 @@
         $ref: ../components/common.yaml#/responses/Problem
         description: "The refusal, and the ONLY refusal this endpoint emits: MEMBER_NOT_FOUND, whether the caller lacks the
           member-management atom, the subject is not a member, or the userId does not exist — all three are
-          indistinguishable on purpose (D-1437). Reason this is a single shape rather than 403 + 404: the two native
-          gates disagree in form (authorize() answers 403 WORKSPACE_FORBIDDEN, the membership lookup answers 404
+          indistinguishable on purpose . Reason this is a single shape rather than 403 + 404: the two native
+          gates disagree in form (authorize answers 403 WORKSPACE_FORBIDDEN, the membership lookup answers 404
           MEMBER_NOT_FOUND), so exposing each in its own shape would let a caller test whether an account is a member of
           this workspace."
 /api/v1/auth/me:
@@ -146,7 +146,7 @@
     summary: Get the current authenticated user
     description: "Returns the account view plus the coarse capability projection. The authoritative per-atom projection is
       GET /api/v1/me/permissions; this object only carries isInstanceAdmin / isInstanceSuper / workspaceAdminOf. The
-      retired role string is never returned (PLAN-0610 W3-2b decision #22)."
+      retired role string is never returned ."
     security:
       - bearerAuth: []
     responses:
@@ -193,7 +193,7 @@
     operationId: discloseFirstRunAccount
     summary: Disclose the first-run administrator credential exactly once
     description: |
-      D-1535 (task-5, formerly task-149): one-time disclosure of the first-run administrator
+      One-time disclosure of the first-run administrator
       credential. POST only — a disclosure has a consuming side effect, so GET (and every other
       method) is refused 405 instead of being reachable by prefetchers, proxies and access logs.
       The local gate has four parts and each one closes the endpoint fail-closed (403
@@ -282,7 +282,7 @@
     operationId: rewriteFirstRunAccount
     summary: Rewrite the first-run administrator username and password in place
     description: |
-      D-1535 ④: the rewrite face carries `username?` + `password` only. `email` is not editable
+      ④: the rewrite face carries `username?` + `password` only. `email` is not editable
       here — sending it is refused 400 `INVALID_REQUEST`; a placeholder first-run email is changed
       later through the admin surface. Same local gate as the disclosure endpoint (loopback peer,
       loopback Host, loopback Origin when present, one usable account, prod closed). The new
@@ -453,10 +453,10 @@
     tags:
       - auth
     operationId: getInstanceOwner
-    summary: Read the instance owner pointer (PLAN-0580)
+    summary: Read the instance owner pointer
     description: "Any authenticated user. Returns ownerUserId/assignedAt/isCurrentUser; both owner fields are null when the
       instance has no ADMIN yet (HTTP 200, never 404). The response MUST NOT carry username/email/name: the users
-      surface is ADMIN-only (PLAN-0581), so exposing the owner handle here would be an account-enumeration side
+      surface is ADMIN-only , so exposing the owner handle here would be an account-enumeration side
       channel."
     security:
       - bearerAuth: []
@@ -473,18 +473,18 @@
     tags:
       - auth
     operationId: transferInstanceOwner
-    summary: Transfer instance ownership (PLAN-0580)
+    summary: Transfer instance ownership
     description: "Current owner only: an ADMIN who is not the owner gets 403 NOT_INSTANCE_OWNER. Body {targetUserId,
       password, reason?}; the password is re-verified against the caller row (401 INVALID_CREDENTIALS, counted by the
-      PLAN-0558 lockout, no new counter). target must exist (404 USER_NOT_FOUND), be ACTIVE (409
+      Lockout, no new counter). target must exist (404 USER_NOT_FOUND), be ACTIVE (409
       OWNER_TARGET_UNAVAILABLE: a disabled account could never use the ownership and would leave the instance without a
       usable super admin), not be soft-deleted (409 USER_DELETED) and hold the instance ADMIN capability — an
       instance-scope ADMIN/SUPER_ADMIN role binding, never the legacy users.role column — else 409
-      OWNER_TARGET_NOT_ADMIN (PLAN-0610 T4.3). One transaction (lock order instance_owner -> users -> role_bindings):
+      OWNER_TARGET_NOT_ADMIN . One transaction (lock order instance_owner -> users -> role_bindings):
       instance lock -> owner/emergency gate -> target checks -> password -> binding handover (the incoming owner gets
       SUPER_ADMIN, the outgoing owner is left on ADMIN) -> materialized atom reconciliation -> token_version bump ->
       single-row UPDATE -> durable audit. Normal face audits instance_owner_transferred (detail from/to, never the
-      password) plus authorization_instance_super_admin_transferred. Emergency face (PLAN-0767 M1-5, spec §6 door 2 —
+      password) plus authorization_instance_super_admin_transferred. Emergency face (-5, spec §6 door 2 —
       the pointer is empty because the first boot never assigned an owner or the DB was restored, or it points at an
       account that is no longer usable because that account was manually disabled or soft-deleted outside the guarded
       lifecycle): the caller must already hold cap:instance:admin at the URL layer, must send a non-blank reason (400

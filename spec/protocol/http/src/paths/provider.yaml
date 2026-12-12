@@ -42,7 +42,7 @@
       - provider
     operationId: getProviderDeleteImpact
     summary: Preview the config references a connection delete would cascade away
-    description: "PLAN-0505: counts only — other users' binding contents are never exposed. blocked is true while any
+    description: "Counts only — other users' binding contents are never exposed. blocked is true while any
       session row references the connection; blocked connections are rejected by DELETE with 409 CONNECTION_IN_USE."
     security:
       - bearerAuth: []
@@ -123,7 +123,7 @@
               $ref: ../schemas/provider.yaml#/ProviderConnection
       "400":
         description: "PROVIDER_CONNECTION_INVALID / PROVIDER_CONNECTION_KEY_INVALID / PROVIDER_API_TYPE_UNSUPPORTED.
-          PLAN-0555/0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
+          /0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
           contain control characters."
         content:
           application/problem+json:
@@ -182,7 +182,7 @@
               $ref: ../schemas/provider.yaml#/ProviderConnection
       "400":
         description: "PROVIDER_CONNECTION_INVALID / PROVIDER_CONNECTION_KEY_INVALID / PROVIDER_API_TYPE_UNSUPPORTED.
-          PLAN-0555/0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
+          /0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
           contain control characters."
         content:
           application/problem+json:
@@ -210,7 +210,7 @@
       - provider
     operationId: deleteProviderConnection
     summary: Disable and remove a provider connection
-    description: "PLAN-0505: single-transaction cascade - clears providerModelBindings[connectionId] (cross-user user-layer
+    description: "Single-transaction cascade - clears providerModelBindings[connectionId] (cross-user user-layer
       rows), connectionDefaultTemplates[connectionId] and model-config.profile rows pointing at the connection; template
       bodies are untouched; counts go to the audit log. Rejected while sessions reference the connection. Deleting an
       INSTANCE row removes the whole-deployment shared default for every consumer and requires cap:instance:admin

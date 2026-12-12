@@ -31,7 +31,7 @@ UsageLimits:
       minimum: 0
 UserCapabilities:
   type: object
-  description: "PLAN-0610 W3-2b: binding-backed capability projection that replaces the retired role string (decision #22)."
+  description: "Binding-backed capability projection that replaces the retired role string ."
   properties:
     isInstanceAdmin:
       type: boolean
@@ -101,7 +101,7 @@ ResourceExhaustedProblem:
             - PROCESS
             - JOB
             - MCP
-          description: "PLAN-0622: which resource class refused admission."
+          description: "Which resource class refused admission."
         scope:
           type: string
           description: Resource key scope (for example connection:<uuid> or workspace:<uuid>/server:<id>).
@@ -145,14 +145,14 @@ CheckpointRevertRequest:
     force:
       type: boolean
       default: false
-      description: "PLAN-0641 M3: overwrite undeclared nested repositories that carry uncommitted changes. Without it those
+      description: "Overwrite undeclared nested repositories that carry uncommitted changes. Without it those
         repos answer 409 NESTED_REPO_DIRTY. A forced revert that actually covers dirty repos writes one
         `nested_repo_force_revert` audit row."
     acknowledgeNestedRepos:
       type: array
       items:
         type: string
-      description: "PLAN-0641 M3: every head-drifted repo root listed by the preview `nestedRepoAffected[]`
+      description: "Every head-drifted repo root listed by the preview `nestedRepoAffected[]`
         (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the
         acknowledgement is explicit, never assumed)."
 CheckpointRevertPreviewEntry:
@@ -221,7 +221,7 @@ CheckpointRevertPreviewResponse:
       type: array
       items:
         $ref: "#/CheckpointNestedRepoAffected"
-      description: "PLAN-0641 M3 (T4.3): undeclared nested repositories this plan touches, with the two gates each one
+      description: "Undeclared nested repositories this plan touches, with the two gates each one
         triggers. Informational on the preview face; the execute face enforces them."
     descendantsAffected:
       type: array
@@ -249,7 +249,7 @@ CheckpointNestedRepoAffected:
         - submodule
         - bare
         - symlink
-      description: PLAN-0641 T2.2 five-kind classification of the affected repo.
+      description: Five-kind classification of the affected repo.
     dirty:
       type: boolean
       description: "Uncommitted changes in the repo: execute-revert answers 409 NESTED_REPO_DIRTY unless force=true."
@@ -333,7 +333,7 @@ CheckpointRevertResponse:
       type: array
       items:
         $ref: "#/CheckpointNestedRepoAffected"
-      description: "PLAN-0641 M3 (T4.3): undeclared nested repositories this revert covered, echoed so the client can see
+      description: "Undeclared nested repositories this revert covered, echoed so the client can see
         which gates were explicitly overridden."
     descendantsAffected:
       type: array
@@ -404,17 +404,17 @@ ToolDescriptorView:
     namespace:
       type: string
       minLength: 1
-      description: 'task-2234: the CP catalog namespace, same value as `_meta["xihe/catalog"].namespace` on tools/list.
+      description: 'The CP catalog namespace, same value as `_meta["xihe/catalog"].namespace` on tools/list.
         Built-in Runtime tools are `core`; CP-owned tools are `cp`; MCP aliases keep their server namespace.'
     loading:
       type: string
       enum:
         - eager
         - deferred
-      description: "task-2234: the CP catalog loading policy, mirrored from the tools/list catalog metadata."
+      description: "The CP catalog loading policy, mirrored from the tools/list catalog metadata."
     alwaysLoad:
       type: boolean
-      description: "task-2234: true when this tool is exempt from deferred loading; eager but not alwaysLoad stays false."
+      description: "True when this tool is exempt from deferred loading; eager but not alwaysLoad stays false."
     risk:
       type: string
       enum:
@@ -422,7 +422,7 @@ ToolDescriptorView:
         - medium
         - high
         - critical
-      description: "task-2234: risk derived from the real ToolFaceRegistry action class; unknown faces fail high."
+      description: "Risk derived from the real ToolFaceRegistry action class; unknown faces fail high."
     displayNameI18n:
       type: object
       additionalProperties: false
@@ -651,7 +651,7 @@ ProviderTransportHeaders:
   type: object
   additionalProperties:
     type: string
-  description: "task-1833: static, non-sensitive connection-level provider transport headers. Authorization, proxy
+  description: "Static, non-sensitive connection-level provider transport headers. Authorization, proxy
     authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject
     control characters; values never contain provider credentials."
 ApiRequestTemplateRef:
@@ -704,7 +704,7 @@ ApiRequestTemplate:
     bodySource:
       type: string
       description: "Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal;
-        substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input,
+        substitution is single-pass and $${...} emits a literal. Gate G-0 slots: user_input,
         agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions
         only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish
         and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides
@@ -900,20 +900,20 @@ ProviderModel:
       type: array
       items:
         type: string
-      description: "PLAN-0523 additive: e.g. [text, image]; absent when unknown"
+      description: " additive: e.g. [text, image]; absent when unknown"
     outputModalities:
       type: array
       items:
         type: string
-      description: "PLAN-0523 additive: e.g. [text] or [image]; absent when unknown"
+      description: " additive: e.g. [text] or [image]; absent when unknown"
     contextWindowTokens:
       type: integer
       minimum: 1
-      description: "PLAN-0523 additive: max input tokens from the litellm cost map; absent when unknown"
+      description: " additive: max input tokens from the litellm cost map; absent when unknown"
     maxOutputTokens:
       type: integer
       minimum: 1
-      description: "PLAN-0523 additive: max output tokens; absent when unknown"
+      description: " additive: max output tokens; absent when unknown"
     pricing:
       $ref: "#/ProviderModelPricing"
 ProviderModelPricing:
@@ -923,7 +923,7 @@ ProviderModelPricing:
     - unit
     - input
     - output
-  description: "PLAN-0523 additive: per-1M-token pricing from the litellm cost map; absent when unknown"
+  description: " additive: per-1M-token pricing from the litellm cost map; absent when unknown"
   properties:
     currency:
       type: string
@@ -962,7 +962,7 @@ ProviderModelCapabilities:
         - "null"
     image:
       type: boolean
-      description: "PLAN-0523 additive: image-generation capability (litellm mode=image_generation or conservative name fallback)"
+      description: " additive: image-generation capability (litellm mode=image_generation or conservative name fallback)"
 StatusResponse:
   type: object
   required:
@@ -1034,10 +1034,10 @@ ProblemDetails:
       type: boolean
     dependency:
       type: string
-      description: "PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures."
+      description: "Unavailable dependency (runtime|agent) on MCP/models proxy failures."
     reason:
       type: string
-      description: "PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error)."
+      description: "Frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error)."
     outcome:
       type: string
       enum:
@@ -1047,14 +1047,14 @@ ProblemDetails:
         - ambiguous
     branch:
       type: string
-      description: "task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by
+      description: "Which rejection branch produced this problem, as an upper-snake constant name. Published by
         faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values
         per operation). Absent when the face has nothing to disambiguate."
 HarnessHistorySession:
   type: object
   additionalProperties: false
   description: |
-    task-1840: one imported session. Format/detection fields are nullable because a
+    One imported session. Format/detection fields are nullable because a
     fallback metadata row may predate the V255 format projection; `metadataOnly` and
     `unverified` are the server's fail-closed interpretation of that row.
   required:
@@ -1530,7 +1530,7 @@ HarnessHistoryDshDetail:
   type: object
   additionalProperties: false
   description: |
-    task-1840: the normalized DSH v4 projection carried by the single-session detail
+    The normalized DSH v4 projection carried by the single-session detail
     when `sourceKind=dsh` and `includeDsh=true`. This is imported history, not a live
     Runtime object.
   required:
@@ -1762,7 +1762,7 @@ SafePolicySummary:
   additionalProperties: false
   description: "Safe verdict snapshot attached to the MCP invocation: why the call was allowed or blocked. Raw tool
     arguments, MCP request bodies and free-form exception text are never included; legacy V19-absent rows omit the whole
-    `policy` object. `reused` is the T1.7 reuse annotation: true when the dispatch reused an exact session grant, null
+    `policy` object. `reused` is the reuse annotation: true when the dispatch reused an exact session grant, null
     when reuse is not applicable (legacy V19 snapshots parse as null)."
   required:
     - effect
@@ -1824,7 +1824,7 @@ SafePolicySummary:
       type:
         - boolean
         - "null"
-      description: T1.7 reuse annotation — `true` only for an exact session-fingerprint dispatch; `null` when reuse is not
+      description: Reuse annotation — `true` only for an exact session-fingerprint dispatch; `null` when reuse is not
         applicable; never fabricated.
 AuditEntry:
   type: object
@@ -1833,7 +1833,7 @@ AuditEntry:
     - id
     - status
     - createdAt
-  description: PLAN-0466 T1.1/T2.2 user-tier audit entry — one row of the `v_audit_entries` view. The user projection
+  description: / user-tier audit entry — one row of the `v_audit_entries` view. The user projection
     never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never
     carries prompt content or credentials.
   properties:
@@ -1883,7 +1883,7 @@ AuditEntry:
       type:
         - string
         - "null"
-      description: "task-2235: tool_bridge search digest only; the raw query never leaves CP."
+      description: "Tool_bridge search digest only; the raw query never leaves CP."
     errorCode:
       type:
         - string

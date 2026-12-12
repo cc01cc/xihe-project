@@ -5,7 +5,7 @@ info:
   description: >
     Canonical HTTP contract for Xihe public and service APIs.
 
-    PLAN-0559 workspace context: workspace-scoped user requests carry `X-Workspace-Id` (uuid).
+    Workspace context: workspace-scoped user requests carry `X-Workspace-Id` (uuid).
 
     The header wins over the legacy access-token claim; missing header falls back to the legacy claim, then the caller's
     default workspace.
@@ -19,10 +19,10 @@ info:
     Workspace context is a request-state conflict, not an authentication failure: an authenticated caller with **no
     resolved workspace context** (blank start with no workspace yet, or several workspaces and none named via
     `X-Workspace-Id`/path) gets **409 `WORKSPACE_CONTEXT_REQUIRED`**. `401 AUTHORIZATION_REQUIRED` is reserved for
-    missing/invalid credentials. (BL-181: the previous 401 made clients force a logout.)
+    missing/invalid credentials. (the previous 401 made clients force a logout.)
 
     Context guards that find **no principal** (`@PreAuthorize` already guarantees one) are invariant fuses: they answer
-    **403 `FORBIDDEN`** and log a warning with the request id, never 401 (BL-182).
+    **403 `FORBIDDEN`** and log a warning with the request id, never 401.
 servers:
   - url: /
 x-owner-conventions: "'x-owner' on a path item names the service that implements its server side. It is written only

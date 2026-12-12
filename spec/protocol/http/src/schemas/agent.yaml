@@ -26,7 +26,7 @@ WorkspaceAgentView:
       items:
         type: string
         format: uuid
-      description: "PLAN-0629 (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed
+      description: " (user ruling 2026-11-04): the workspace-scoped presets that authorize this row; empty = listed
         because of a legacy binding cap only."
     principalId:
       type: string
@@ -53,7 +53,7 @@ WorkspaceAgentView:
         preset. The UI must fail closed on any other value rather than infer identity from templateId.
     bound:
       type: boolean
-      description: "D26 + D-174: whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false =
+      description: "D26 + : whether an explicit cap binding (`workspace_agents` row) exists for this Workspace. false =
         no cap binding yet (the caller's own owned rows merge in as discoverable) — a seeded workspace preset binding
         still provides reach, and effective rights are always preset ∩ cap."
     disabled:
@@ -63,14 +63,14 @@ WorkspaceAgentView:
       type:
         - object
         - "null"
-      description: "PLAN-0625 V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the
+      description: " V96/D25-09: the subscription document {advisors:[{kind,on:[actionClass]}]}, copied from the
         template at creation and mutable through PATCH /api/v1/agent-principals/{principalId}; null = no subscriptions
         (never an array — Gap I)."
     contextPolicy:
       type:
         - object
         - "null"
-      description: "PLAN-0629 M1 (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since task-16,
+      description: " (D29-21): the subject memory policy {memory:{enabled,writeMode,types}} plus, since ,
         the derived-run tool surface derivedRunToolMode (values none or workspace); null = no policy (memory off, no
         derived grant). The workspace agent list carries it so the UI can show/manage memory and the derived tool
         surface."
@@ -78,19 +78,19 @@ WorkspaceAgentView:
       type: array
       items:
         $ref: "#/WorkspaceAgentPermission"
-      description: "Frozen cap stored on the Workspace binding (D-174: always read from the binding row); empty = the
+      description: "Frozen cap stored on the Workspace binding (always read from the binding row); empty = the
         structural default — reach comes from the seeded workspace preset binding and the effective rights are preset ∩
         cap."
     capSource:
       type:
         - string
         - "null"
-      description: "D-1109: how the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array =
+      description: "How the frozen cap came to be — `explicit` (the caller sent the permissions array; empty array =
         zero cap) or `baseline` (the caller omitted it and the cap was derived from the preset baseline). null = this
         row has no cap binding (`bound=false`)."
     isDefault:
       type: boolean
-      description: "task-106 (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions
+      description: " (user ruling 2026-11-20 00:28): this row is the Workspace default Agent for new sessions
         (workspace_agents.is_default, V177). At most one row per Workspace is true; always false for an unbound row
         (`bound=false`). The create form pre-selects it and POST /api/v1/sessions falls back to it when agentPrincipalId
         is omitted."
@@ -98,14 +98,14 @@ WorkspaceAgentView:
       type:
         - string
         - "null"
-      description: "task-1854: the principal model intent provider, projected so the first-run wizard can verify the seeded
+      description: "The principal model intent provider, projected so the first-run wizard can verify the seeded
         Lead without opening the principal detail. Always present on the wire; null means no model intent (the wizard
         fails closed). The principal never holds a provider connection."
     defaultModelName:
       type:
         - string
         - "null"
-      description: "task-1854: the principal model intent model half; always present on the wire and null when unset. Set
+      description: "The principal model intent model half; always present on the wire and null when unset. Set
         together with defaultModelProvider."
 WorkspaceAgentListResponse:
   type: object
@@ -120,7 +120,7 @@ WorkspaceAgentListResponse:
       type: array
       items:
         $ref: "#/WorkspaceAgentBindableCandidateView"
-      description: "task-930: present ONLY when the request sets includeBindable=true; omitted otherwise, so the default
+      description: "Present ONLY when the request sets includeBindable=true; omitted otherwise, so the default
         envelope stays exactly {agents}."
 WorkspaceAgentBindableCandidateView:
   type: object
@@ -183,7 +183,7 @@ EffectiveCapView:
       type: array
       items:
         $ref: "#/WorkspaceAgentPermission"
-      description: "task-448 (D-1286): the LIVE resolveCapFor evaluation (binding atoms retained to the principal effective
+      description: "The LIVE resolveCapFor evaluation (binding atoms retained to the principal effective
         ceiling), byte-identical to the internal cap and sorted — NOT the stored permissionsSnapshot."
     capSource:
       type: object
@@ -233,16 +233,16 @@ EffectiveCapView:
               - org_unit
               - agent_ownership
               - unknown
-          description: "task-87: grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained
+          description: "Grant id -> source label, keyed by the grant UUID string (keys cannot be pattern-constrained
             here; the repository has no patternProperties precedent). Always present, {} when both id arrays are empty,
             and it covers EXACTLY the union of principalGrantIds and bindingGrantIds (missing key = unlabelled row,
             extra key = contract drift). Vocabulary: the six persisted ck_grants_source values
-            (assigned/spawn/template/credential_binding/agent_default/plugin_binding; task-933/V186 replaced preset with
+            (assigned/spawn/template/credential_binding/agent_default/plugin_binding; /V186 replaced preset with
             assigned, so the CHECK no longer admits preset) plus preset (historical rows only, provenance vocabulary)
             and three labels. org_unit is UNREACHABLE today and that is deliberate: OrgUnitGrantExpander sets
-            source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with :252-262), and
+            source=org_unit on a synthetic row whose id stays null (OrgUnitGrantExpander.java:65 with:252-262), and
             this map is keyed by id, so that grant class still has no structured outlet (recorded in DEV-018); the label
-            is kept so a future persisted org-unit row is not mislabelled. agent_ownership is field-derived (D-2002):
+            is kept so a future persisted org-unit row is not mislabelled. agent_ownership is field-derived:
             the AGENT_OWNER_* atoms come from agent_principal.agent_owner_user_id at read time, never from a stored
             grant row, so this label exists only in the provenance vocabulary. unknown is DEFENSIVE ONLY: V38 source NOT
             NULL plus the V186 ck_grants_source CHECK keep every persisted row inside the six values, so unknown appears
@@ -259,7 +259,7 @@ EffectiveCapView:
           items:
             type: string
           description: "P1-2: default grant set for the read-face authorization — workspace members (gate is membership at the
-            atom layer, no role special-case). task-481: the item value is the membership marker token
+            atom layer, no role special-case). : the item value is the membership marker token
             (`workspace-member`), NOT a role-name list."
     bound:
       type: boolean
@@ -285,7 +285,7 @@ AgentMemoryView:
       enum:
         - manual
         - run
-      description: "PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person
+      description: "-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person
         wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*)."
     pinned:
       type: boolean
@@ -293,13 +293,13 @@ AgentMemoryView:
     createdAt:
       type: string
       format: date-time
-      description: "PLAN-0629 M1-5: when the assertion was first written; an edit keeps it."
+      description: "-5: when the assertion was first written; an edit keeps it."
     updatedAt:
       type: string
       format: date-time
     archived:
       type: boolean
-      description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档
+      description: '-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档
         and reads it back with status=retired|all.'
     deletedAt:
       type:
@@ -564,11 +564,11 @@ DelegateSpawnSessionsResponse:
       enum:
         - all
         - direct
-      description: "task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both
+      description: "Echo of the applied ROW filter — never a re-statement of the counts (counts always carry both
         cohorts)."
     includeArchived:
       type: boolean
-      description: "task-134: echo of the applied archived opt-in; rows and counts share this one switch."
+      description: "Echo of the applied archived opt-in; rows and counts share this one switch."
     counts:
       type: object
       additionalProperties: false
@@ -579,22 +579,22 @@ DelegateSpawnSessionsResponse:
         all:
           type: integer
           minimum: 0
-          description: "task-134: every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized
+          description: "Every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized
             cohort in ONE traversal — never capped by limit."
         direct:
           type: integer
           minimum: 0
-          description: "task-134: the depth=1 subset of all, from the same traversal (so direct can never exceed all)."
+          description: "The depth=1 subset of all, from the same traversal (so direct can never exceed all)."
     sessions:
       type: array
       items:
         $ref: "#/DelegateSpawnSession"
     truncated:
       type: boolean
-      description: "task-134: true when the cohort exceeded limit; the counts stay complete."
+      description: "True when the cohort exceeded limit; the counts stay complete."
     limit:
       type: integer
-      description: "task-134: the effective row cap."
+      description: "The effective row cap."
 DelegateSpawnSession:
   type: object
   additionalProperties: false
@@ -618,25 +618,25 @@ DelegateSpawnSession:
         - string
         - "null"
       format: uuid
-      description: "task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not
+      description: "Sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not
         readable (the UI builds the tree from it)."
     depth:
       type: integer
       minimum: 1
-      description: "task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks
+      description: "Spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks
         spawned_from_session_id while the ancestor is itself kind=spawn (bounded)."
     direct:
       type: boolean
-      description: "task-134: projection of depth == 1."
+      description: "Projection of depth == 1."
     readable:
       type: boolean
-      description: "task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b
+      description: "Whether the CALLER may read this session (owner, or an enabled HUMAN participant; b
         keeps managers out). Independent of the count — an unreadable row is still counted."
     title:
       type:
         - string
         - "null"
-      description: "task-134: the session title when readable; null when unreadable, and also null for a readable session that
+      description: "The session title when readable; null when unreadable, and also null for a readable session that
         has no title (that is why readable exists)."
     archived:
       type: boolean
@@ -644,12 +644,12 @@ DelegateSpawnSession:
       type:
         - string
         - "null"
-      description: "task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary:
+      description: "Status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary:
         accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active
         run."
     active:
       type: boolean
-      description: "task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never
+      description: "RunStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never
         duplicates the set."
     spawnedAt:
       type:
@@ -671,14 +671,14 @@ PrincipalSessionListResponse:
     workspaceId:
       type: string
       format: uuid
-      description: "task-19: the authorizing Workspace echoed back; the cohort was filtered to it."
+      description: "The authorizing Workspace echoed back; the cohort was filtered to it."
     principalId:
       type: string
       format: uuid
-      description: "task-19: the Agent principal whose participant rows were read."
+      description: "The Agent principal whose participant rows were read."
     includeArchived:
       type: boolean
-      description: "task-19: echo of the applied archived opt-in; rows and counts share this one switch."
+      description: "Echo of the applied archived opt-in; rows and counts share this one switch."
     counts:
       type: object
       additionalProperties: false
@@ -686,12 +686,12 @@ PrincipalSessionListResponse:
         - all
         - member
         - guard
-      description: "task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit."
+      description: "Per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit."
       properties:
         all:
           type: integer
           minimum: 0
-          description: "task-19: every participating Session (MEMBER + GUARD) in the cohort."
+          description: "Every participating Session (MEMBER + GUARD) in the cohort."
         member:
           type: integer
           minimum: 0
@@ -704,10 +704,10 @@ PrincipalSessionListResponse:
         $ref: "#/PrincipalSessionRow"
     truncated:
       type: boolean
-      description: "task-19: true when the cohort exceeded limit; the counts stay complete."
+      description: "True when the cohort exceeded limit; the counts stay complete."
     limit:
       type: integer
-      description: "task-19: the effective row cap."
+      description: "The effective row cap."
 PrincipalSessionRow:
   type: object
   additionalProperties: false
@@ -730,11 +730,11 @@ PrincipalSessionRow:
       type:
         - string
         - "null"
-      description: "task-19: the Session title when readable; null when unreadable, and also null for a readable Session that
+      description: "The Session title when readable; null when unreadable, and also null for a readable Session that
         has no title (that is why readable exists)."
     readable:
       type: boolean
-      description: "task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b
+      description: "Whether the CALLER may read this Session (owner, or an enabled HUMAN participant; b
         keeps managers out). Independent of the count — an unreadable row is still counted."
     archived:
       type: boolean
@@ -744,7 +744,7 @@ PrincipalSessionRow:
         - OWNER
         - MEMBER
         - GUARD
-      description: "task-19: OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD."
+      description: "OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD."
     kind:
       type:
         - string
@@ -753,14 +753,14 @@ PrincipalSessionRow:
         - spawn
         - fork
         - null
-      description: "task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows
+      description: "Sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows
         without a kind."
     spawnedFromSessionId:
       type:
         - string
         - "null"
       format: uuid
-      description: "task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not
+      description: "Sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not
         readable."
     spawnedAt:
       type:
@@ -777,7 +777,7 @@ AgentMemoryDisclosureView:
   type: object
   additionalProperties: false
   description: |
-    task-2001: the single-memory read projection. `masked=true` means the row is
+    The single-memory read projection. `masked=true` means the row is
     visible but `content` is forced to the empty string; `maskedReason` is one of
     the stable owner-disclosure tokens. `masked=false` always pairs with a null
     reason and the real body.
@@ -801,7 +801,7 @@ AgentMemoryDisclosureView:
       enum:
         - manual
         - run
-      description: "PLAN-0629 M1-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person
+      description: "-5 (Lead 2026-11-03): where the assertion came from, in UI vocabulary — manual = a person
         wrote it (stored origin ui/cli), run = an agent run produced it (stored origin tool/passive.*)."
     pinned:
       type: boolean
@@ -809,13 +809,13 @@ AgentMemoryDisclosureView:
     createdAt:
       type: string
       format: date-time
-      description: "PLAN-0629 M1-5: when the assertion was first written; an edit keeps it."
+      description: "-5: when the assertion was first written; an edit keeps it."
     updatedAt:
       type: string
       format: date-time
     archived:
       type: boolean
-      description: 'PLAN-0629 M1-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档
+      description: '-5 (Lead 2026-11-03): true for a soft-deleted row. "删除" is an archive, so the UI labels it 归档
         and reads it back with status=retired|all.'
     deletedAt:
       type:
@@ -859,7 +859,7 @@ AgentPrincipalRoleBindingView:
     - atomCount
     - atoms
     - grantedAt
-  description: "PLAN-0667: one preset binding of an agent principal. `name`/`displayName` identify the preset, `scopeName`
+  description: "One preset binding of an agent principal. `name`/`displayName` identify the preset, `scopeName`
     carries the workspace name for workspace-scope rows; `atoms` are localized short labels (PermissionAtomLabels, at
     most 12) and `atomCount` is the real distinct atom count, so the UI can show the first three plus 共 N 个 without
     exposing the whole permission set (D5). Labels follow `?locale=` (zh-CN default, en-US supported) or the
@@ -902,9 +902,9 @@ AgentPrincipalRoleBindingView:
       description: workspace name when scopeType=workspace, else null
     isSystem:
       type: boolean
-      description: 'PLAN-0667 (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the
+      description: ' (Lead ruling 2026-11-05): true only for a **seed binding** — a default grant written by the
         seeding/creation path, immutable (DELETE answers 409 ROLE_BINDING_IMMUTABLE). It does NOT mean "the preset is a
-        system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable (204).'
+        system preset": a user-created binding of WS_EDITOR/AGENT_DELEGATOR reports false and is deletable .'
     atomCount:
       type: integer
       description: distinct derived atom count of the preset
@@ -937,7 +937,7 @@ AgentPrincipalRoleBindRequest:
   additionalProperties: false
   required:
     - presetId
-  description: "PLAN-0667 (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is
+  description: " (Lead ruling 2026-11-05, gap 2): the body carries only presetId. The binding scope is
     server-derived from the authorization context — `workspaceId` present ⇒ workspace scope, absent ⇒ instance scope
     (requires MANAGE_AGENT_PRINCIPALS). Sending scopeType/scopeId is rejected with 400 INVALID_REQUEST, because scope is
     an authorization decision, not a client choice."
@@ -956,11 +956,11 @@ AgentPrincipalSkillBindingView:
     - scopeType
     - tokenEstimate
     - createdAt
-  x-breaking-note: "2026-11-12 (task-234 / D-1019 A2): BREAKING for clients that switch on the literal. `sourceType` used
+  x-breaking-note: "2026-11-12 ( / A2): BREAKING for clients that switch on the literal. `sourceType` used
     to be enum [workspace, personal] where `personal` meant THE INSTANCE LIBRARY, never the V156 user/personal skill
     layer (this face answers a user-scope definition with 404 SKILL_NOT_FOUND). The value is renamed to `instance`;
     `workspace` is unchanged. Old `personal` -> new `instance` is a 1:1 rename, not a new meaning."
-  description: "PLAN-0680 (dual axis; supersedes the PLAN-0667 instance-only sentence): one skill binding of an agent
+  description: " (dual axis; supersedes the instance-only sentence): one skill binding of an agent
     principal. Two independent axes: `scopeType`/`scopeId`/`scopeName` is the binding activation scope, server-derived
     from the authorization context — `workspaceId` present ⇒ workspace scope with `scopeId` = that workspace and
     `scopeName` = its name, absent ⇒ instance scope with `scopeId`=null; request bodies only accept `skillId`, so a
@@ -1002,7 +1002,7 @@ AgentPrincipalSkillBindingView:
       enum:
         - instance
         - workspace
-      description: binding scope axis (PLAN-0680); required, never null
+      description: binding scope axis ; required, never null
     scopeId:
       type:
         - string
@@ -1092,9 +1092,9 @@ AgentPrincipalCreateRequest:
       items:
         type: string
         format: uuid
-      description: "PLAN-0629 task-12 + D-174/V127: the presets the new principal is bound to. Absent or null means the
+      description: " + /V127: the presets the new principal is bound to. Absent or null means the
         defaults (instance seed `AGENT_USER` = the human USER registration base set; the former agent-forbidden creation
-        atom was removed by BL-312, 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated
+        atom was removed by , 2026-11-09; a workspace binding additionally gets WS_EDITOR). Every id is validated
         once before the row is written: an unknown id, an instance-administrator preset (any atom in
         PermissionAtomCatalog.agentPrincipalForbiddenAtoms, e.g. ADMIN/SUPER_ADMIN), or a preset wider than the caller
         itself holds is refused with 403 ROLE_NOT_GRANTABLE / 403 PRIVILEGE_ESCALATION — never a generic 400. The
@@ -1120,7 +1120,7 @@ AgentPrincipalCreateRequest:
       type:
         - object
         - "null"
-      description: "PLAN-0625 M2 (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be
+      description: " (D25-12/14): hook subscriptions {advisors:[{kind,on:[actionClass]}]}; on must be
         approval.requested or the write is rejected 400. A preset guard (origin=SYSTEM_PRESET) refuses subscription
         changes with 403 GUARD_HOOKS_IMMUTABLE."
 AgentPrincipalCreateView:
@@ -1166,7 +1166,7 @@ AgentPrincipalCreateView:
         - principal
         - acting_user
         - workspace
-      description: "task-1910: the data owner partition for resources consumed by this Agent. The create response reports the
+      description: "The data owner partition for resources consumed by this Agent. The create response reports the
         stored server default; clients cannot set this field here."
     contentVisibilityPolicy:
       type: string
@@ -1175,7 +1175,7 @@ AgentPrincipalCreateView:
         - owner_content_with_consent
         - owner_content_always
         - break_glass_only
-      description: "task-1910: the stored content visibility policy. The create response reports the server default; clients
+      description: "The stored content visibility policy. The create response reports the server default; clients
         cannot set this field here."
     defaultModelProvider:
       type:
@@ -1292,7 +1292,7 @@ AgentPrincipalView:
       description: Persona stored at template_snapshot.systemPrompt.
     acceptsDelegation:
       type: boolean
-      description: "task-1889: target-side consent. true (the default) means another caller may select this Agent as a spawn
+      description: "Target-side consent. true (the default) means another caller may select this Agent as a spawn
         target; false refuses with TARGET_REFUSED before any approval stop. This is governance on the target, never a
         caller grant and never CLONE."
     dataPartition:
@@ -1301,7 +1301,7 @@ AgentPrincipalView:
         - principal
         - acting_user
         - workspace
-      description: "task-1910: the resource data-owner partition; this is server-owned governance state."
+      description: "The resource data-owner partition; this is server-owned governance state."
     contentVisibilityPolicy:
       type: string
       enum:
@@ -1309,7 +1309,7 @@ AgentPrincipalView:
         - owner_content_with_consent
         - owner_content_always
         - break_glass_only
-      description: "task-1910: the policy governing Agent Owner visibility into user-partition content."
+      description: "The policy governing Agent Owner visibility into user-partition content."
 AgentGovernanceView:
   type: object
   additionalProperties: false
@@ -1491,7 +1491,7 @@ AgentGovernanceDecisionSummary:
     - basisRefs
     - reason
     - createdAt
-  description: "task-1913: one append-only decision-ledger row projected into the Agent governance read. It carries
+  description: "One append-only decision-ledger row projected into the Agent governance read. It carries
     audit-level identifiers only; the ask body, prompt and tool payload never enter this shape."
   properties:
     id:
@@ -1549,14 +1549,14 @@ AgentPrincipalUpdateRequest:
   type: object
   additionalProperties: false
   minProperties: 1
-  description: "PLAN-0625 M2 (D25-14) + PLAN-0629 M1 (D29-21) + PLAN-0630 M1: the subject-document update body. Every key
+  description: " (D25-14) + (D29-21) + : the subject-document update body. Every key
     is optional, at least one is required, and an explicit null clears that document while an absent key leaves it
-    untouched. task-413 (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and
+    untouched. (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and
     defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value,
     explicit null clears), so changing only the model name is legal while clearing one half alone answers 400
     INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty
     array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the
-    same system-asset reasoning as its hooks/cap. task-1889: acceptsDelegation is the target-side consent boolean;
+    same system-asset reasoning as its hooks/cap. : acceptsDelegation is the target-side consent boolean;
     absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does
     not replace CLONE. No new authority: the write gate is unchanged."
   properties:
@@ -1564,7 +1564,7 @@ AgentPrincipalUpdateRequest:
       type:
         - string
         - "null"
-      description: "task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
+      description: " / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
         PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project
         only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per
         dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE."
@@ -1572,13 +1572,13 @@ AgentPrincipalUpdateRequest:
       type:
         - string
         - "null"
-      description: "task-413: model intent provider half; both-or-neither with defaultModelName on the merged result. null
+      description: "Model intent provider half; both-or-neither with defaultModelName on the merged result. null
         clears (only legal together with defaultModelName null)."
     defaultModelName:
       type:
         - string
         - "null"
-      description: "task-413: model intent model half; both-or-neither with defaultModelProvider on the merged result. null
+      description: "Model intent model half; both-or-neither with defaultModelProvider on the merged result. null
         clears (only legal together with defaultModelProvider null)."
     allowedModels:
       type:
@@ -1595,8 +1595,8 @@ AgentPrincipalUpdateRequest:
             type: string
           model:
             type: string
-      description: "task-413: optional allow-list of {provider, model}; every entry needs both halves, an empty array or null
-        clears the column. The principal declares intent only and never holds a connection (PLAN-0622 §2)."
+      description: "Optional allow-list of {provider, model}; every entry needs both halves, an empty array or null
+        clears the column. The principal declares intent only and never holds a connection ( §2)."
     hooks:
       type:
         - object
@@ -1609,7 +1609,7 @@ AgentPrincipalUpdateRequest:
       type:
         - object
         - "null"
-      description: "PLAN-0629 D29-25/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the
+      description: "/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the
         column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge
         is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the
         system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks
@@ -1618,7 +1618,7 @@ AgentPrincipalUpdateRequest:
         effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400
         (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising
         writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge.
-        task-16: the same document carries the second top-level key `derivedRunToolMode`, the tool surface of a
+        The same document carries the second top-level key `derivedRunToolMode`, the tool surface of a
         delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any
         other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and
         an absent key means no grant (the wake is refused with `not_granted/no_key`)."
@@ -1626,13 +1626,13 @@ AgentPrincipalUpdateRequest:
       type:
         - object
         - "null"
-      description: "PLAN-0630 M1: the delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in
+      description: "The delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in
         agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each
         present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a
         delegation tree is ever read; a sub-agent own limits are inert as a subagent."
     acceptsDelegation:
       type: boolean
-      description: "task-1889: target-side spawn consent. true (default) allows others to select this Agent as a spawn target;
+      description: "Target-side spawn consent. true (default) allows others to select this Agent as a spawn target;
         false refuses with TARGET_REFUSED before any approval stop. Only the Agent Owner, instance administrator, or a
         workspace OWNER with MANAGE_WORKSPACE_AGENTS may write it; the Agent itself and ordinary members cannot. It is
         governance on the target, never a caller grant and never CLONE."
@@ -1648,7 +1648,7 @@ AgentPrincipalUpdateView:
     - allowedModels
     - systemPrompt
     - acceptsDelegation
-  description: "PLAN-0625 M2 + PLAN-0629 M1 + PLAN-0630 M1 + task-413 + task-1889: every persisted document, the
+  description: " + + + + : every persisted document, the
     model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input.
     An untouched field reports its stored value, not a stale null."
   properties:
@@ -1659,7 +1659,7 @@ AgentPrincipalUpdateView:
       type:
         - string
         - "null"
-      description: "task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
+      description: " / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt.
         PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project
         only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per
         dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE."
@@ -1702,7 +1702,7 @@ AgentPrincipalUpdateView:
       description: The stored delegation budget; null when none / after a clear (code defaults then apply).
     acceptsDelegation:
       type: boolean
-      description: "task-1889: the stored target-side spawn consent. true by default; false refuses a spawn with
+      description: "The stored target-side spawn consent. true by default; false refuses a spawn with
         TARGET_REFUSED before any approval stop."
 WorkspaceAgentCapView:
   type: object
@@ -1727,7 +1727,7 @@ WorkspaceAgentCapView:
       enum:
         - baseline
         - explicit
-      description: "D-1109 guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty
+      description: " guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty
         array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal's role
         baseline in this Workspace. Persisted on workspace_agents.cap_source so \"the field was forgotten\" stays
         distinguishable from \"inherit on purpose\"."
@@ -1744,7 +1744,7 @@ WorkspaceAgentDefaultView:
     principalId:
       type: string
       format: uuid
-      description: "task-106: the Agent that is the Workspace default after this call."
+      description: "The Agent that is the Workspace default after this call."
     isDefault:
       type: boolean
       enum:
@@ -1755,7 +1755,7 @@ WorkspaceAgentDefaultView:
         - string
         - "null"
       format: uuid
-      description: "task-106: the Agent that was the default before this call; null when the Workspace had no default."
+      description: "The Agent that was the default before this call; null when the Workspace had no default."
 AgentTemplateListView:
   type: object
   additionalProperties: false
@@ -1873,7 +1873,7 @@ AgentTemplateView:
     - createdBy
     - createdAt
     - updatedAt
-  description: "task-1914: the full wire view of one agent_templates row. It carries configuration only; memory, calendar,
+  description: "The full wire view of one agent_templates row. It carries configuration only; memory, calendar,
     notebook, token, run, session, audit and credential rows have no field here."
   properties:
     id:
@@ -2054,7 +2054,7 @@ AgentTemplateCreateRequest:
 AgentTemplateUpdateRequest:
   type: object
   additionalProperties: false
-  description: "task-1926: field-wise change set that publishes a new active version and archives the previous row. Absent
+  description: "Field-wise change set that publishes a new active version and archives the previous row. Absent
     and null fields stay as stored; an all-unchanged body returns the current row without a version bump. Scope, preset,
     name, category and templateKind are immutable on this route; archived rows are read-only."
   properties:
@@ -2208,7 +2208,7 @@ AgentTemplateSyncField:
     - changed
     - applies
     - note
-  description: "task-1926: one field-level before/after row in a template-to-Agent sync preview."
+  description: "One field-level before/after row in a template-to-Agent sync preview."
   properties:
     field:
       $ref: "#/AgentTemplateSyncFieldName"
@@ -2237,7 +2237,7 @@ AgentTemplateSyncDiff:
     - touchesModel
     - blockedFields
     - fields
-  description: "task-1926: the read-only sync preview. confirmToken binds a later apply to exactly this template version
+  description: "The read-only sync preview. confirmToken binds a later apply to exactly this template version
     and Agent snapshot; permissions is always present in fields with applies=false, so the Agent's frozen permission
     snapshot is visibly protected."
   properties:
@@ -2328,7 +2328,7 @@ AgentTemplateTriggerSubscription:
     - handlerKind
     - actionKind
     - advisorKind
-  description: "task-1924: the read projection of a guard template trigger subscription."
+  description: "The read projection of a guard template trigger subscription."
   properties:
     eventType:
       type: string
@@ -2368,7 +2368,7 @@ GuardSurfaceApplication:
   type: object
   additionalProperties: false
   description: |
-    task-1912: the read projection of one applied guard-surface narrowing. The
+    The read projection of one applied guard-surface narrowing. The
     before/after documents stay durable but are reduced to sorted field names here;
     user content is never handed to a governance reader.
   required:
@@ -2490,7 +2490,7 @@ PersonaRevision:
     - createdAt
     - createdBy
   description: |
-    task-1675: one append-only persona revision. `systemPrompt` may be null when the
+    One append-only persona revision. `systemPrompt` may be null when the
     persona was explicitly cleared (the clear is itself a revision). The current
     revision is the highest `revision` value / first item of the list.
   properties:

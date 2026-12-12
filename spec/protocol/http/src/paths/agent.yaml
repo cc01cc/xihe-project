@@ -5,7 +5,7 @@
     operationId: listWorkspaceAgents
     summary: List the Agent principals a Workspace can use
     description: |
-      D-174 (tier and `source` badge removed): the list merges the reach a
+      (tier and `source` badge removed): the list merges the reach a
       Workspace member may use — principals bound here (`workspace_agents` row
       or a workspace-scoped agent role binding) unioned with the caller's own
       owned rows, which appear with `bound: false` until a cap binding exists.
@@ -13,7 +13,7 @@
       and no longer a `source` or `scope` field. Non-members get 403
       WORKSPACE_FORBIDDEN; prompts and provider secrets are never returned.
 
-      task-930: with `includeBindable=true` the envelope additionally carries
+      With `includeBindable=true` the envelope additionally carries
       `bindableCandidates` — the principals the caller may BIND into this Workspace
       and that are not reachable here yet. That second list requires the
       MANAGE_WORKSPACE_AGENTS atom in this Workspace (403 without it, and the error
@@ -35,7 +35,7 @@
         schema:
           type: boolean
           default: false
-        description: "task-930: opt in to the `bindableCandidates` list. Absent/false leaves the response exactly `{agents}`
+        description: "Opt in to the `bindableCandidates` list. Absent/false leaves the response exactly `{agents}`
           (the frozen envelope every existing consumer reads); true adds the second key or answers 403 when the caller
           does not hold MANAGE_WORKSPACE_AGENTS in this Workspace."
     responses:
@@ -63,7 +63,7 @@
       changed. Omitting `permissions` (body empty or only other keys absent) inherits the principal's ROLE BASELINE in
       this Workspace and stores `capSource='baseline'`; sending an array stores `capSource='explicit'`. An empty array
       is an explicit ZERO cap, never "inherit". The stored `capSource` keeps "the caller forgot the field" auditable
-      apart from "the caller chose to inherit" (D-1109).
+      apart from "the caller chose to inherit" .
     security:
       - bearerAuth: []
     parameters:
@@ -91,7 +91,7 @@
                 type: array
                 items:
                   $ref: ../schemas/agent.yaml#/WorkspaceAgentPermission
-                description: Optional (D-1109). Absent = inherit the role baseline; present (including []) = this exact cap, frozen as
+                description: Optional . Absent = inherit the role baseline; present (including []) = this exact cap, frozen as
                   `capSource='explicit'`.
           examples:
             explicitCap:
@@ -161,7 +161,7 @@
       - agent
     operationId: setWorkspaceAgentDefault
     summary: Make one bound Workspace Agent the default for new sessions
-    description: "task-106 (user ruling 2026-11-20 00:28, option A). Requires MANAGE_WORKSPACE_AGENTS in this Workspace. At
+    description: " (user ruling 2026-11-20 00:28, option A). Requires MANAGE_WORKSPACE_AGENTS in this Workspace. At
       most one Agent per Workspace is the default (partial unique index ux_workspace_agents_default), so the call clears
       the previous flag before setting this one; the switch is journaled as the durable audit action
       workspace_agent_default_changed with principalId/from/to — ids only, never display names. Only a principal that
@@ -206,7 +206,7 @@
       - agent
     operationId: clearWorkspaceAgentDefault
     summary: Clear the Workspace default Agent
-    description: "task-106: clears workspace_agents.is_default for this principal and journals the durable audit action
+    description: "Clears workspace_agents.is_default for this principal and journals the durable audit action
       workspace_agent_default_cleared. Gate and error ladder mirror the PUT (including 409 AGENT_PRINCIPAL_NOT_BOUND for
       a principal with no binding). Idempotent: a binding that is not the default answers 204 as well, so a UI retry
       does not become a spurious error. After the clear, a Session created without agentPrincipalId falls back to the
@@ -245,12 +245,12 @@
       - agent
     operationId: getWorkspaceAgentEffectiveCap
     summary: Read the live effective cap of one Workspace Agent
-    description: "task-448 (D-1286): returns the LIVE resolveCapFor evaluation (binding permissions retained to the
+    description: "Returns the LIVE resolveCapFor evaluation (binding permissions retained to the
       principal effective ceiling), not the stored permissionsSnapshot, plus its hit source and grant-row provenance.
       The snapshot can lag the live evaluation (V16 no-cache), so this is the true source the UI reads instead of
       annotating a snapshot. Gate = workspace membership (same sensitivity class as the agent list read face;
-      capability-atom layer, no role special-case). Additive and reversible (D-206); no security-semantics change. A
-      disabled principal answers 409 AGENT_PRINCIPAL_DISABLED; an unbound workspace answers 403. task-87:
+      capability-atom layer, no role special-case). Additive and reversible ; no security-semantics change. A
+      disabled principal answers 409 AGENT_PRINCIPAL_DISABLED; an unbound workspace answers 403. :
       provenance.grantSources labels every id of the two grant-id arrays with its grant source; the two arrays
       themselves are byte-unchanged (they stay array<string> of UUIDs)."
     security:
@@ -292,7 +292,7 @@
     operationId: listWorkspaceAgentSpawnSessions
     summary: List sessions delegated to this Workspace Agent
     description: |
-      task-134 (D-1785): the **workspace-level** read face for "how many child sessions has this
+      The **workspace-level** read face for "how many child sessions has this
       Agent been delegated". The existing session list is the CALLER's visible set (owner, or an
       enabled HUMAN participant), so a client-side filter undercounts silently in a multi-member
       Workspace; this face counts server-side by (workspace, default-TO agent principal) and is
@@ -300,7 +300,7 @@
 
       Two invariants that must stay independent (Lead ruling 2026-11-17): the COUNT never applies
       read visibility (so it cannot under-report), and CONTENT (title) is projected only for a row
-      the caller may read (PLAN-0668 D1b keeps managers out of content read) — an unreadable row
+      the caller may read (b keeps managers out of content read) — an unreadable row
       answers title:null, readable:false and is still counted.
 
       Attribution: a delegated child's default-TO participant is the Agent principal
@@ -309,7 +309,7 @@
       counts.all and counts.direct always come from ONE materialized cohort in ONE traversal, so a
       child created mid-request can never make them contradict each other.
 
-      Wording (D-1780/D-1783): these are 委派的子会话 (delegated child sessions) — never
+      Wording: these are 委派的子会话 (delegated child sessions) — never
       "分身"/"instances": a delegated child is not a second copy of the principal.
 
       Archived children are excluded by default and read back with includeArchived=true; rows and
@@ -345,7 +345,7 @@
             - all
             - direct
           default: all
-        description: "task-134: all (default) = the whole descendant cone flattened; direct = only depth=1 rows. counts always
+        description: "All (default) = the whole descendant cone flattened; direct = only depth=1 rows. counts always
           carries both. An unknown value is 400 INVALID_REQUEST (never a silent fallback)."
       - in: query
         name: includeArchived
@@ -353,7 +353,7 @@
         schema:
           type: boolean
           default: false
-        description: 'task-134: archived children are excluded by default (they are not part of "what is running now"); true
+        description: 'Archived children are excluded by default (they are not part of "what is running now"); true
           reads them back and each row then carries archived=true where it applies. Rows and counts share this one
           opt-in.'
       - in: query
@@ -364,7 +364,7 @@
           minimum: 1
           maximum: 500
           default: 100
-        description: "task-134: row cap (newest spawnedAt first); out of range is 400 INVALID_REQUEST. The counts are always
+        description: "Row cap (newest spawnedAt first); out of range is 400 INVALID_REQUEST. The counts are always
           computed over the FULL cohort, never over the page."
     responses:
       "200":
@@ -470,7 +470,7 @@
       from any workspace is one row (a re-write returns the existing row with a refreshed `updatedAt`).
       Authorization is the `MEMORY_WRITE` action atom evaluated in the `workspaceId` workspace (never a
       role name), checked **before** the visibility lookup so a caller without the atom learns nothing
-      about which principals exist (403), while a caller with it gets the read face's 404 for a
+      about which principals exist , while a caller with it gets the read face's 404 for a
       principal outside the authorizing workspace.
     security:
       - bearerAuth: []
@@ -529,7 +529,7 @@
     operationId: readAgentMemoryOwner
     summary: Read one agent memory assertion under the owner-disclosure gate
     description: |
-      task-2001: the single-memory body read. The path names the Agent whose partition
+      The single-memory body read. The path names the Agent whose partition
       authored the row; the data subject comes from the persisted row, never from the
       request. A body outside the caller's own partition is evaluated by the Agent's
       four-tier content policy. A policy/consent/break-glass refusal is NOT a 403: the
@@ -723,7 +723,7 @@
     operationId: exportAgentMemoriesOwn
     summary: Export every live memory the authenticated subject owns
     description: |
-      The data subject's own portability face (task-2008). The target user comes ONLY from the
+      The data subject's own portability face . The target user comes ONLY from the
       authenticated call subject; the `principalId` path segment is shape-checked for a stable
       400 and can never select another user. Ownership is exactly `owner_kind=user` with
       `user_id=actor`, or `owner_kind=agent_user` with `subject_user_id=actor`;
@@ -816,9 +816,9 @@
     tags:
       - agent
     operationId: listAgentPrincipalRoles
-    summary: List one agent principal's role bindings (PLAN-0667)
+    summary: List one agent principal's role bindings
     description: |
-      PLAN-0667: the agent-principal role binding surface. It reads the `role_bindings` rows whose
+      The agent-principal role binding surface. It reads the `role_bindings` rows whose
       `subject_type='agent_principal'` and `subject_id={principalId}`; user bindings keep using
       `GET /api/v1/bindings` (that surface stays user-only and unchanged).
       Gate: `MANAGE_AGENT_PRINCIPALS` (N1, instance tier) **or** `MANAGE_WORKSPACE_AGENTS` evaluated
@@ -886,9 +886,9 @@
     tags:
       - agent
     operationId: bindAgentPrincipalRole
-    summary: Bind one role to an agent principal (PLAN-0667)
+    summary: Bind one role to an agent principal
     description: |
-      PLAN-0667. Adds one `role_bindings` row with `subject_type='agent_principal'` and
+      . Adds one `role_bindings` row with `subject_type='agent_principal'` and
       re-materializes the subject's grants **in the same transaction**, so the agent's next session
       already sees the new capability (no cache warm-up, no background job).
       Gates: `MANAGE_AGENT_PRINCIPALS` (instance tier) or `MANAGE_WORKSPACE_AGENTS` in `workspaceId`;
@@ -897,16 +897,16 @@
       only `presetId`; a `workspaceId` authorization context derives workspace scope, no context
       derives the instance scope (which requires `MANAGE_AGENT_PRINCIPALS`). The caller can never
       choose a scope it cannot authorize, so `scopeType`/`scopeId` in the body are rejected.
-      Refusals: a role carrying any `PermissionAtomCatalog.agentPrincipalForbiddenAtoms()` atom ⇒
+      Refusals: a role carrying any `PermissionAtomCatalog.agentPrincipalForbiddenAtoms` atom ⇒
       **409 `AGENT_PRINCIPAL_FORBIDDEN_ATOMS`** with only atom names in `detail`; an existing row
       for the same (role, principal, derived scope) ⇒ **409 `ROLE_BINDING_EXISTS`**; an
       unknown/invisible role or principal ⇒ 404. The agent's workspace **cap is a hard ceiling**
-      (BL-287): a role carrying an atom outside that cap ⇒ **409 `ROLE_BINDING_EXCEEDS_CAP`** whose
+      a role carrying an atom outside that cap ⇒ **409 `ROLE_BINDING_EXCEEDS_CAP`** whose
       `detail` names the exceeding atoms — a binding is never accepted while guaranteed to have no
       effect in authorization.
-      Role axis stays closed (PLAN-0680 R-6): `role_bindings` workspace rows exist only as
-      reachability/cap inputs (PLAN-0629 semantics); this write surface remains single-axis
-      (instance), and cap-per-axis evaluation is deferred to a separate plan after BL-287 is
+      Role axis stays closed ( R-6): `role_bindings` workspace rows exist only as
+      reachability/cap inputs ( semantics); this write surface remains single-axis
+      (instance), and cap-per-axis evaluation is deferred to a separate plan after is
       re-proven.
     security:
       - bearerAuth: []
@@ -978,9 +978,9 @@
     tags:
       - agent
     operationId: unbindAgentPrincipalRole
-    summary: Remove one role binding from an agent principal (PLAN-0667)
+    summary: Remove one role binding from an agent principal
     description: |
-      PLAN-0667. Deletes the binding row and re-materializes the subject's grants in the same
+      . Deletes the binding row and re-materializes the subject's grants in the same
       transaction (the capability disappears for the agent's next session). Only a **seed
       binding** (`is_seed=true`, written by the seeding/creation defaults) is immutable ⇒
       **409 `ROLE_BINDING_IMMUTABLE`**; a user-created binding of a system role is deletable.
@@ -1044,9 +1044,9 @@
     tags:
       - agent
     operationId: listAgentPrincipalSkills
-    summary: List one agent principal's skill bindings (PLAN-0667)
+    summary: List one agent principal's skill bindings
     description: |
-      PLAN-0667: reads `skill_bindings` rows with `subject_type='agent_principal'` and
+      Reads `skill_bindings` rows with `subject_type='agent_principal'` and
       `subject_id={principalId}`. Same authorization shape as the preset-binding listing
       (`MANAGE_AGENT_PRINCIPALS` or `MANAGE_WORKSPACE_AGENTS` in `workspaceId`), same
       404-for-invisible-principal rule.
@@ -1093,9 +1093,9 @@
     tags:
       - agent
     operationId: bindAgentPrincipalSkill
-    summary: Bind one skill to an agent principal (PLAN-0667)
+    summary: Bind one skill to an agent principal
     description: |
-      PLAN-0680 (dual axis): the binding scope is server-derived from the authorization context —
+      (dual axis): the binding scope is server-derived from the authorization context —
       `workspaceId` present ⇒ `scope_type='workspace'`, `scope_id` = that workspace (the agent
       carries the skill only inside that workspace); absent ⇒ `scope_type='instance'`,
       `scope_id=null` (instance-tier authority required). The nested body carries only `skillId`;
@@ -1181,9 +1181,9 @@
     tags:
       - agent
     operationId: unbindAgentPrincipalSkill
-    summary: Remove one skill binding from an agent principal (PLAN-0667)
+    summary: Remove one skill binding from an agent principal
     description: |
-      PLAN-0667. Deletes the row; the agent's next session catalog no longer contains the skill.
+      . Deletes the row; the agent's next session catalog no longer contains the skill.
       An id that does not exist, or belongs to another subject, answers 404 `SKILL_BINDING_NOT_FOUND`.
     security:
       - bearerAuth: []
@@ -1300,7 +1300,7 @@
       - agent
     operationId: cloneAgentPrincipal
     summary: Clone an Agent principal or derive a template from it
-    description: "task-1914: mode=runtime creates a sibling Agent whose frozen template snapshot is copied from the source
+    description: "Mode=runtime creates a sibling Agent whose frozen template snapshot is copied from the source
       principal and records cloned_from_principal_id / clone_root_principal_id; mode=template derives a template and
       creates no Agent. Neither mode copies memory, calendar, notebook, token, run, session, audit or credential rows.
       Both modes use the existing principal-creation and template-scope authority checks; the source snapshot must be
@@ -1353,7 +1353,7 @@
       - agent
     operationId: saveAgentPrincipalAsTemplate
     summary: Save an Agent principal as a template (configuration only)
-    description: "task-1914: derives one template row from the principal's frozen snapshot. Memory, calendar, notebook,
+    description: "Derives one template row from the principal's frozen snapshot. Memory, calendar, notebook,
       credentials, tokens, runs, sessions and audit rows are never read. The current controller forwards name;
       description/scope/scopeId are accepted by the DTO but do not change the derived row in this slice. Name defaults
       to the principal name; scope defaults to user."
@@ -1427,7 +1427,7 @@
       - agent
     operationId: enableAgentPrincipal
     summary: Re-enable a disabled Agent principal
-    description: "task-1855 / D-2002: the symmetric lifecycle door. Idempotent 204; clears disabled_at and the participant
+    description: " / : the symmetric lifecycle door. Idempotent 204; clears disabled_at and the participant
       projection so new sessions can address the Agent. Runs and run tokens that disable stopped are NOT revived; a new
       run must mint a new token. Authority is the same as disable: AGENT_LIFECYCLE_MANAGE, MANAGE_AGENT_PRINCIPALS,
       AGENT_OWNER_STOP on the agent resource, or instance SUPER_ADMIN."
@@ -1457,10 +1457,10 @@
       - agent
     operationId: transferAgentPrincipalOwner
     summary: Transfer the Agent Owner of one principal
-    description: "task-1855: only an instance SUPER_ADMIN may transfer ownership. The instance name is Agent Owner
-      (agent_owner_user_id); created_by_user_id is provenance only. AGENT_OWNER_TRANSFER_FORBIDDEN (403) when the caller
-      lacks the instance-level atom, AGENT_OWNER_INVALID (409) when the target is not an ACTIVE human or is the same
-      principal, AGENT_PRINCIPAL_NOT_FOUND (404) when the principal is invisible/unknown."
+    description: "Only an instance SUPER_ADMIN may transfer ownership. The instance name is Agent Owner
+      (agent_owner_user_id); created_by_user_id is provenance only. AGENT_OWNER_TRANSFER_FORBIDDEN when the caller
+      lacks the instance-level atom, AGENT_OWNER_INVALID when the target is not an ACTIVE human or is the same
+      principal, AGENT_PRINCIPAL_NOT_FOUND when the principal is invisible/unknown."
     security:
       - bearerAuth: []
     parameters:
@@ -1495,7 +1495,7 @@
       - agent
     operationId: listAgentUserDataConsents
     summary: List the caller's own per-resource data consents for one Agent
-    description: "D-2005: the target user is the authenticated human principal; no user ID is accepted. This returns only
+    description: "The target user is the authenticated human principal; no user ID is accepted. This returns only
       consent rows that the caller granted for this Agent, including expired and revoked rows for review. Each consent
       covers exactly one resource."
     security:
@@ -1523,7 +1523,7 @@
       - agent
     operationId: grantAgentUserDataConsent
     summary: Grant or renew one per-resource consent
-    description: "D-2005: the target user is the authenticated human principal and the Agent is identified by the path. The
+    description: "The target user is the authenticated human principal and the Agent is identified by the path. The
       body selects exactly one resource and an expiry. Repeating the same tuple renews its expiry; it never grants
       access to another user or resource."
     security:
@@ -1560,7 +1560,7 @@
       - agent
     operationId: revokeAgentUserDataConsent
     summary: Revoke one of the caller's own per-resource consents
-    description: "D-2005: only the authenticated target user may revoke the row. A missing or another user's consent returns
+    description: "Only the authenticated target user may revoke the row. A missing or another user's consent returns
       the same 404."
     security:
       - bearerAuth: []
@@ -1648,7 +1648,7 @@
               $ref: ../schemas/agent.yaml#/AgentPrincipalUpdateView
       "400":
         description: INVALID_REQUEST — body carries a key outside hooks/contextPolicy, names neither document, or a document
-          fails its shape validation (hooks D25-12 whitelist; contextPolicy D29-25 shape/`writeMode` values; task-16
+          fails its shape validation (hooks D25-12 whitelist; contextPolicy D29-25 shape/`writeMode` values;
           `derivedRunToolMode` must be the string `none` or `workspace` and is never stored otherwise)
         content:
           application/problem+json:
@@ -1676,7 +1676,7 @@
       - agent
     operationId: getAgentPrincipalGovernance
     summary: Read Agent governance and privacy-safe participation summaries
-    description: "task-1995: returns Agent governance fields, workspace binding, participation counts, delegated-session
+    description: "Returns Agent governance fields, workspace binding, participation counts, delegated-session
       counts, and run summaries for sessions the caller may read. Unreadable sessions remain counted but expose no
       title; run summaries never include prompts, messages, or tool results. Access is limited to the Agent Owner,
       workspace governance readers, or a holder of AGENT_GOVERNANCE_READ for this Agent resource."
@@ -1717,7 +1717,7 @@
     operationId: listAgentPrincipalSessions
     summary: List every Session this Agent principal participates in (any participant role, honest counts)
     description: |
-      task-19: the **subject-level** read face for "every conversation this Agent principal takes
+      The **subject-level** read face for "every conversation this Agent principal takes
       part in". The existing `GET /api/v1/sessions` is the CALLER's visible set (owner, or an
       enabled HUMAN participant; archived excluded) and its `SessionSummary.agentPrincipalId` is
       only the first default-TO participant — a client-side filter over it therefore under-reports silently
@@ -1732,10 +1732,10 @@
       `chat_runs.agent_principal_id` is deliberately **not** used: it only exists once the subject
       actually ran, so a member/guard that never spoke would disappear.
 
-      **Two independent invariants** (same ruling as `spawn-sessions` / D-1785): counts are taken
+      **Two independent invariants** (same ruling as `spawn-sessions` / ): counts are taken
       over the FULL cohort, never filtered by read visibility and never capped by `limit`; `title`
       is projected only for a Session the caller may read (owner, or an enabled HUMAN participant;
-      PLAN-0668 D1b keeps managers out of content read) — an unreadable row answers
+      B keeps managers out of content read) — an unreadable row answers
       `title:null, readable:false` and is still counted. Counts and the page come from ONE
       materialized cohort, so a row created mid-request cannot make them contradict each other.
 
@@ -1745,7 +1745,7 @@
       subject content beyond the already per-row-gated title, so this face is not an existence
       oracle and "never participated" is not a UI error.
 
-      Wording (D-1780/D-1783): these are 参与的会话 (participating sessions) — never
+      Wording: these are 参与的会话 (participating sessions) — never
       "分身"/"instances".
 
       Gate = the member roster's gate (OWNER/EDITOR, or the instance-scope
@@ -1766,7 +1766,7 @@
         schema:
           type: string
           format: uuid
-        description: 'task-19: the authorizing Workspace — it both authorizes the call (roster gate) and filters the cohort. It
+        description: 'The authorizing Workspace — it both authorizes the call (roster gate) and filters the cohort. It
           never selects "which data set" (a subject has one participant roster).'
       - in: query
         name: includeArchived
@@ -1774,7 +1774,7 @@
         schema:
           type: boolean
           default: false
-        description: "task-19: archived Sessions are excluded by default; true reads them back and each row then carries
+        description: "Archived Sessions are excluded by default; true reads them back and each row then carries
           archived=true where it applies. Rows and counts share this one opt-in."
       - in: query
         name: limit
@@ -1784,7 +1784,7 @@
           minimum: 1
           maximum: 500
           default: 100
-        description: "task-19: row cap (newest createdAt first); out of range is 400 INVALID_REQUEST. The counts are always
+        description: "Row cap (newest createdAt first); out of range is 400 INVALID_REQUEST. The counts are always
           computed over the FULL cohort, never over the page; truncated reports whether the page was cut."
     responses:
       "200":
@@ -1821,7 +1821,7 @@
     operationId: listAgentTemplates
     summary: Read one caller-readable Agent template config layer
     description: layer selects a single raw config layer (instance=ADMIN only, user=caller only, workspace=Workspace member
-      only, workspace-default=any authenticated caller - the shared workspace default layer of PLAN-0766) with the
+      only, workspace-default=any authenticated caller - the shared workspace default layer of ) with the
       fail-closed rules of AgentTemplateService; workspaceId is optional for the workspace layer and falls back to the
       tenant workspace context. Only active rows are returned by default; includeArchived=true adds archived versions.
       Never returns a merged-effective or cross-layer view, presets[], or secret fields; denied responses carry no
@@ -1888,7 +1888,7 @@
       - agent
     operationId: createAgentTemplate
     summary: Create one Agent template row
-    description: "task-1914: creates one row in agent_templates. The scope is authorised server-side; scopeId is forbidden
+    description: "Creates one row in agent_templates. The scope is authorised server-side; scopeId is forbidden
       for deployment-wide layers and required for user/workspace layers. The default grants are a ceiling and must stay
       within the writer's current grants. category/templateKind are system-seed concerns and are not writable on this
       route. A second active template with the same name in the same scope is refused with 409
@@ -1932,7 +1932,7 @@
       - agent
     operationId: getAgentTemplate
     summary: Read one Agent template row
-    description: "task-1914: returns one AgentTemplateView. Readability is resolved against the caller's readable scopes
+    description: "Returns one AgentTemplateView. Readability is resolved against the caller's readable scopes
       (workspace-default, the caller's user layer, instance when the caller holds READ_INSTANCE_CONTENT, and the current
       workspace layer when a workspace context is present)."
     security:
@@ -1968,7 +1968,7 @@
       - agent
     operationId: updateAgentTemplate
     summary: Publish one new Agent template version from field-wise changes
-    description: "task-1926: field-wise change set that publishes a new active row and archives the previous row; an
+    description: "Field-wise change set that publishes a new active row and archives the previous row; an
       unchanged request returns the current row without creating a version. Absent or null fields stay as stored. Scope,
       preset and the system-only category/templateKind are immutable here. Archived versions are read-only and answer
       409 AGENT_TEMPLATE_ARCHIVED. A system template additionally requires WRITE_INSTANCE_CONTENT."
@@ -2018,7 +2018,7 @@
       - agent
     operationId: listAgentTemplateVersions
     summary: List every registered version of one Agent template
-    description: "task-1926: returns the full AgentTemplateView history for the template name in its scope, newest first. A
+    description: "Returns the full AgentTemplateView history for the template name in its scope, newest first. A
       bump-version archives the old row and creates a new row; both stay readable."
     security:
       - bearerAuth: []
@@ -2050,7 +2050,7 @@
       - agent
     operationId: listAgentTemplateReferences
     summary: List principals whose template_id names one Agent template
-    description: "task-1926: the count is the number of live principals referencing this template id, not the number of
+    description: "The count is the number of live principals referencing this template id, not the number of
       template rows. Archived templates remain readable because principals keep their frozen snapshots."
     security:
       - bearerAuth: []
@@ -2080,7 +2080,7 @@
       - agent
     operationId: previewAgentTemplateSync
     summary: Preview the field-level diff before syncing one template to an Agent
-    description: "task-1926: read-only preview. The response names every field's before/after value, whether it changed and
+    description: "Read-only preview. The response names every field's before/after value, whether it changed and
       whether it applies, plus the protected permissions field, the blocked fields and a confirmToken bound to this
       template version and Agent snapshot. Only active, non-system templates and non-disabled, non-SYSTEM_PRESET Agent
       principals are syncable. The preview writes nothing."
@@ -2139,7 +2139,7 @@
       - agent
     operationId: applyAgentTemplateSync
     summary: Confirm and apply a previewed Agent template sync
-    description: "task-1926: explicit confirmation write. principalId and the confirmToken from the preview are required.
+    description: "Explicit confirmation write. principalId and the confirmToken from the preview are required.
       The token is recomputed against the current template version and Agent snapshot; a changed row answers 409
       AGENT_TEMPLATE_SYNC_STALE. Permissions are never copied from the template, and tool/skill/model widening rejects
       with 409 AGENT_TEMPLATE_SYNC_PRIVILEGE_ESCALATION. Only the Agent configuration and frozen template snapshot are
@@ -2199,7 +2199,7 @@
       - agent
     operationId: bumpAgentTemplateVersion
     summary: Create the next registered version of one Agent template
-    description: "task-1914: copies the current row, increments version, marks the previous row archived, and returns the
+    description: "Copies the current row, increments version, marks the previous row archived, and returns the
       new active row. Existing Agents keep their frozen template_snapshot."
     security:
       - bearerAuth: []
@@ -2231,7 +2231,7 @@
       - agent
     operationId: archiveAgentTemplate
     summary: Archive one Agent template
-    description: "task-1914: terminal template action; there is no hard-delete route. Principals that still reference the
+    description: "Terminal template action; there is no hard-delete route. Principals that still reference the
       template keep their frozen snapshot and template id."
     security:
       - bearerAuth: []
@@ -2264,7 +2264,7 @@
     operationId: listGuardSurfaceApplications
     summary: List applied guard-surface narrowings for a workspace
     description: |
-      task-1912: one row per applied guard-surface advice delivery. The projection
+      One row per applied guard-surface advice delivery. The projection
       exposes the changed field names only (`beforeFields` / `afterFields`), never the
       surface body values, so a governance reader cannot see user content through it.
       `runId` narrows the result to one run; `limit` defaults to 50 and is capped at 200.
@@ -2312,7 +2312,7 @@
     operationId: revertGuardSurfaceApplication
     summary: Mark one applied guard-surface narrowing reverted
     description: |
-      task-1912: a one-way, audited mark. The row is never deleted; consumers skip it
+      A one-way, audited mark. The row is never deleted; consumers skip it
       once `status` is `reverted`. A second revert returns 409
       `GUARD_SURFACE_ALREADY_REVERTED`. `reason` is optional and is recorded in the
       durable audit row together with the actor and application id.
@@ -2369,11 +2369,11 @@
     operationId: listAgentPrincipalPersonaRevisions
     summary: List readable persona revisions (newest first)
     description: |
-      task-1675: persona history is stored beside the frozen template snapshot as
+      Persona history is stored beside the frozen template snapshot as
       `personaRevisions[]`; this face returns every readable revision, newest first.
       The current revision is the first item. Old revisions are never overwritten.
       This user prefix answers USER-owned rows only; an INSTANCE-owned row is the same
-      404 the user principal read face answers (task-173).
+      404 the user principal read face answers .
     security:
       - bearerAuth: []
     parameters:
@@ -2405,7 +2405,7 @@
     operationId: restoreAgentPrincipalPersonaRevision
     summary: Restore a persona revision as current
     description: |
-      task-1675: restore is an append, not an in-place rewrite. The selected revision's
+      Restore is an append, not an in-place rewrite. The selected revision's
       prompt becomes a NEW revision; every older revision stays readable. The write
       takes effect on the next run; an in-flight run keeps the prompt captured when it
       started.

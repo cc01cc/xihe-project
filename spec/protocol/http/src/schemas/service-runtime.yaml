@@ -163,7 +163,7 @@ WorkspaceExecutionSpec:
     sandboxSpec:
       type: object
       additionalProperties: true
-      description: "task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration
+      description: "SandboxSpec.env is the single storage node for the workspace runtime env declaration
         (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext
         never appears here. Any env change must change sandboxSpecHash."
     storageBackend:
@@ -179,11 +179,11 @@ WorkspaceExecutionSpec:
       type:
         - string
         - "null"
-      description: "task-2088: the canonical host path of the Workspace default working root. It is not a positional alias for
+      description: "The canonical host path of the Workspace default working root. It is not a positional alias for
         roots[0]; the default root may appear at any position."
     roots:
       type: array
-      description: "task-2088: declared roots in display order; each root keeps its stable id and declared read/write access."
+      description: "Declared roots in display order; each root keeps its stable id and declared read/write access."
       items:
         type: object
         required:
@@ -199,7 +199,7 @@ WorkspaceExecutionSpec:
             enum:
               - read
               - write
-            description: "task-1723: legacy rows without access default to read in Runtime; CP writes explicit access."
+            description: "Legacy rows without access default to read in Runtime; CP writes explicit access."
     executionMode:
       type: string
       enum:
@@ -319,7 +319,7 @@ RuntimeJobStartRequest:
       type: object
       additionalProperties:
         type: string
-      description: "task-1663: CP-resolved runtime env for this Job, produced only from the workspace declaration + instance
+      description: "CP-resolved runtime env for this Job, produced only from the workspace declaration + instance
         policy/defaults (+ allowed request overrides). Secret values may be present in transit on this service-runtime
         route; they must never be logged, persisted, or echoed to ordinary users. The Docker path currently ignores this
         field."

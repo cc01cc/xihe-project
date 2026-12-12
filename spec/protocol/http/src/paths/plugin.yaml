@@ -3,8 +3,8 @@
     tags:
       - plugin
     operationId: listPluginBindings
-    summary: List the plugin bindings of the current workspace (PLAN-0691 T1.2)
-    description: "Workspace-scoped (X-Workspace-Id). D-66: every plugin route exists only while `cp.plugin.enabled=true`;
+    summary: List the plugin bindings of the current workspace
+    description: "Workspace-scoped (X-Workspace-Id). : every plugin route exists only while `cp.plugin.enabled=true`;
       with the flag off these paths answer 404 as if the build had no plugin feature. A binding is one workspace's
       decision to use one installed plugin version — the version row is pinned by (pluginId, digest) and the same plugin
       may be bound by another workspace independently."
@@ -40,7 +40,7 @@
     tags:
       - plugin
     operationId: createPluginBinding
-    summary: Bind an installed plugin to the current workspace (PLAN-0691 T1.2)
+    summary: Bind an installed plugin to the current workspace
     description: "Validation order is fixed: workspace context (403 PLUGIN_GRANT_DENIED) → plugin installed (404
       PLUGIN_NOT_FOUND) → duplicate (409 PLUGIN_CONFLICT) → grant shape (403 PLUGIN_GRANT_DENIED for a third-party
       plugin without an explicit grant; 422 PLUGIN_MANIFEST_INVALID for an atom the manifest never requested). A builtin
@@ -79,7 +79,7 @@
     tags:
       - plugin
     operationId: getPluginBinding
-    summary: Read one binding of the current workspace (PLAN-0691 T1.2)
+    summary: Read one binding of the current workspace
     description: A binding that belongs to another workspace answers 403 PLUGIN_GRANT_DENIED before existence is disclosed;
       an unknown or malformed id answers 404 PLUGIN_NOT_FOUND.
     security:
@@ -108,7 +108,7 @@
     tags:
       - plugin
     operationId: updatePluginBinding
-    summary: Change a binding''s state or granted atoms (PLAN-0691 T1.2)
+    summary: Change a binding''s state or granted atoms
     description: Only the operator half of the five-state machine is writable (`enabled`, `disabled`).
       `pending`/`degraded`/`suspended` are CP-owned and answer 400 INVALID_REQUEST when written directly, as does a body
       carrying neither field. Enabling a binding whose plugin is disabled answers 409 PLUGIN_CONFLICT — the caller must
@@ -152,10 +152,10 @@
     tags:
       - plugin
     operationId: deletePluginBinding
-    summary: Remove a binding from the workspace (PLAN-0691 T1.2)
+    summary: Remove a binding from the workspace
     description: "Explicit removal: the session attachments of that binding cascade (DP-6), each deletion is audited, and
       the plugin can be uninstalled afterwards. Until the last binding is gone, `DELETE /api/v1/plugins/{pluginId}`
-      keeps answering 409 PLUGIN_CONFLICT (D-65 ③). This is deliberately not a state flip — there is no `removed`
+      keeps answering 409 PLUGIN_CONFLICT ( ③). This is deliberately not a state flip — there is no `removed`
       tombstone state."
     security:
       - bearerAuth: []
@@ -180,11 +180,11 @@
     tags:
       - plugin
     operationId: getPluginBindingAuthorization
-    summary: Explain what a binding currently grants (PLAN-0691 T1.2)
+    summary: Explain what a binding currently grants
     description: 'Three sets: `requestedAtoms` come from the installed manifest, `grantedAtoms` from the binding row, and
       `effectiveAtoms` is their intersection — an atom the manifest never asked for can never be effective. `sources`
       attributes each effective atom to `default` (the builtin workspace default set) or `plugin_binding` (an explicit
-      grant), so "why does this plugin hold this atom" is answerable without reading the manifest. PLAN-0691 T1.3 is
+      grant), so "why does this plugin hold this atom" is answerable without reading the manifest. is
       delivered: binding write paths are gated by the plugin policy engine (missing `PLUGIN_BIND` answers `403
       PLUGIN_GRANT_DENIED`); this read-only explanation endpoint stays authentication-only (workspace-scoped
       disclosure).'
@@ -215,7 +215,7 @@
     tags:
       - plugin
     operationId: listSessionPlugins
-    summary: List the plugin bindings attached to a session (PLAN-0691 T1.2)
+    summary: List the plugin bindings attached to a session
     description: Only active attachments are returned. Each row projects the frozen snapshot taken at attach time
       (bindingId, pluginId, version, digest, state) plus its revision — the snapshot is what the running turn sees, so a
       later binding edit does not rewrite history. A session in another workspace answers 404 PLUGIN_NOT_FOUND rather
@@ -244,11 +244,11 @@
     tags:
       - plugin
     operationId: attachSessionPlugin
-    summary: Attach a binding to a session (PLAN-0691 T1.2)
+    summary: Attach a binding to a session
     description: Takes the snapshot server-side; the client sends only the binding id. Attaching an already-active pair is
       idempotent and does not spend a revision (the running turn's snapshot did not move); re-attaching a detached pair
       increments the revision. A `pending` or `disabled` binding answers 409 PLUGIN_CONFLICT. `catalogVersion` is the
-      per-session revision high-water mark today; T1.6 replaces it with the catalog sequence.
+      per-session revision high-water mark today; replaces it with the catalog sequence.
     security:
       - bearerAuth: []
     parameters:
@@ -286,7 +286,7 @@
     tags:
       - plugin
     operationId: detachSessionPlugin
-    summary: Detach a binding from a session (PLAN-0691 T1.2)
+    summary: Detach a binding from a session
     description: "Marks the attachment detached (detached_at); the binding itself and other sessions are untouched.
       Idempotent: detaching a pair that is not attached answers 204 — the caller's intent already holds."
     security:
@@ -318,13 +318,13 @@
     tags:
       - plugin
     operationId: listPlugins
-    summary: List installed plugins (PLAN-0691 T1.1)
+    summary: List installed plugins
     description: "Catalog read face: one PluginView per installed plugin, current version only. `source` and `state` are
       exact-match filters applied in the service — a value that matches nothing is a 200 with an empty list, never a
-      400, and an unknown value is not rejected either. D-66: every plugin route exists only while
+      400, and an unknown value is not rejected either. : every plugin route exists only while
       `cp.plugin.enabled=true`; with the flag off these paths answer 404 as if the build had no plugin feature (never
-      400). Authorization in T1.1 is authentication-only (`isAuthenticated()`); the `plugin:manage` atom lands with
-      T1.3, so today every authenticated caller sees the same catalog."
+      400). Authorization in is authentication-only (`isAuthenticated`); the `plugin:manage` atom lands with
+      So today every authenticated caller sees the same catalog."
     security:
       - bearerAuth: []
     parameters:
@@ -360,7 +360,7 @@
     tags:
       - plugin
     operationId: getPlugin
-    summary: Get one installed plugin (PLAN-0691 T1.1)
+    summary: Get one installed plugin
     description: Current version of one plugin, projected from the stored manifest (the raw jsonb manifest never surfaces on
       the wire). `digest` content-addresses the installed package, and a workspace binding is pinned to its (pluginId,
       digest) pair. An id that is not installed answers 404 PLUGIN_NOT_FOUND.
@@ -387,9 +387,9 @@
     tags:
       - plugin
     operationId: uninstallPlugin
-    summary: Uninstall a plugin (PLAN-0691 T1.1)
+    summary: Uninstall a plugin
     description: "Deletes every stored version of the plugin. Refuses while any workspace binding still references it: 409
-      PLUGIN_CONFLICT names the binding count and requires deleting those bindings first (D-65 3 — no silent cascade, no
+      PLUGIN_CONFLICT names the binding count and requires deleting those bindings first ( 3 — no silent cascade, no
       tombstone state). Not installed answers 404 PLUGIN_NOT_FOUND. Success is 204 with no body, and the removal is
       audited as `plugin.uninstall`."
     security:
@@ -416,10 +416,10 @@
     tags:
       - plugin
     operationId: installPlugin
-    summary: Install a plugin package (PLAN-0691 T1.1)
+    summary: Install a plugin package
     description: "Resolves `packagePath` under the plugin package root (`cp.plugin.package-root`, default `plugins`; the
       path must stay inside it), validates `manifest.json` and stores the version row. The installed version becomes
-      current but stays `disabled` — install never auto-enables in T1.1. Conflicts: the same digest again is 409
+      current but stays `disabled` — install never auto-enables in . Conflicts: the same digest again is 409
       PLUGIN_DIGEST_EXISTS; installing a second version of an already installed plugin is 409 PLUGIN_CONFLICT, because
       install must not replace a version (upgrade is the only replacement path). A blank packagePath is 400
       INVALID_REQUEST; a path outside the root, a missing directory or manifest, an unreadable manifest and every
@@ -454,7 +454,7 @@
     tags:
       - plugin
     operationId: upgradePlugin
-    summary: Upgrade a plugin to a newer version (PLAN-0691 T1.1)
+    summary: Upgrade a plugin to a newer version
     description: "Installs a newer version of the same plugin and makes it current; the previous version row stays in the
       catalog (so bindings pinned to the old digest are not rewritten). The package must name the same plugin id as the
       route, keep the installed source, and carry a strictly newer version — all three answer 422
@@ -499,7 +499,7 @@
     tags:
       - plugin
     operationId: enablePlugin
-    summary: Enable a plugin (PLAN-0691 T1.1)
+    summary: Enable a plugin
     description: "Flips the current version to `enabled`. This is the plugin-level switch only: whether a workspace or
       session may actually invoke the plugin is decided by its binding (`state` plus `grantedAtoms`), so enabling a
       plugin widens no binding. Unknown plugin: 404 PLUGIN_NOT_FOUND. Idempotent — enabling an already enabled plugin
@@ -530,7 +530,7 @@
     tags:
       - plugin
     operationId: disablePlugin
-    summary: Disable a plugin (PLAN-0691 T1.1)
+    summary: Disable a plugin
     description: "Flips the current version to `disabled`. Existing bindings keep their rows, but a disabled plugin cannot
       be invoked (the binding side reports 409 while attaching one, and the data plane refuses its tokens), so this is
       the kill switch for a suspect package. Unknown plugin: 404 PLUGIN_NOT_FOUND. Idempotent. Audited as

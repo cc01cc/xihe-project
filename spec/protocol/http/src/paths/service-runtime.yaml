@@ -34,9 +34,9 @@
           type: string
     responses:
       "200":
-        description: "MCP response (result body). PLAN-0654: non-2xx carries a Problem body with a fine-grained code while the
+        description: "MCP response (result body). : non-2xx carries a Problem body with a fine-grained code while the
           HTTP status stays 502 for every upstream/transport class: REMOTE_MCP_PROTOCOL_NOT_ACCEPTABLE (upstream 406),
-          REMOTE_MCP_UPSTREAM_NOT_FOUND (404), REMOTE_MCP_UPSTREAM_STATUS_ERROR (other, with upstreamStatus),
+          REMOTE_MCP_UPSTREAM_NOT_FOUND , REMOTE_MCP_UPSTREAM_STATUS_ERROR (other, with upstreamStatus),
           REMOTE_MCP_INVALID_RESPONSE, REMOTE_MCP_DNS_FAILED / REMOTE_MCP_CONNECT_REFUSED / REMOTE_MCP_TLS_FAILED /
           REMOTE_MCP_TRANSPORT_FAILED, plus the pre-existing 401 AUTHORIZATION_REQUIRED and 408 TIMEOUT. The upstream
           response body is never copied; only status/category/upstreamStatus ride along."
@@ -58,8 +58,8 @@
     responses:
       "200":
         description: >
-          Workspace facts (historical path name git-facts). git half: isRepository/branch/head (PLAN-0340). env half
-          (PLAN-0382, additive): cwd/platform/shell/observedAt; null cwd/shell mean unknown (host/mxc modes never report
+          Workspace facts (historical path name git-facts). git half: isRepository/branch/head . env half
+          (additive): cwd/platform/shell/observedAt; null cwd/shell mean unknown (host/mxc modes never report
           a host-absolute path) and CP maps missing/null keys to env_status=unknown. observedAt is report-time only and
           never an idempotency key.
         content:
@@ -196,13 +196,13 @@
       "404":
         $ref: ../components/common.yaml#/responses/Problem
       "409":
-        description: WORKSPACE_DESTROYING — workspace is being destroyed (PLAN-0345 decision 7)
+        description: WORKSPACE_DESTROYING — workspace is being destroyed ( decision 7)
 /internal/v1/runtime/workspaces/{workspaceId}/release:
   post:
     tags:
       - service-runtime
     operationId: releaseRuntimeWorkspace
-    description: "PLAN-0391: reclaims the direct-attach execution resources (stop watcher + terminate Job process tree +
+    description: "Reclaims the direct-attach execution resources (stop watcher + terminate Job process tree +
       drop MCP sessions + unregister in-memory instance). Acquires the shared operation lock (409 WORKSPACE_BUSY when
       held, WORKSPACE_DESTROYING during a destroy window) and re-checks active Jobs under the lock. Never stops or
       deletes Docker containers."
@@ -284,7 +284,7 @@
     tags:
       - service-runtime
     operationId: listMcpSessions
-    description: "PLAN-0347 T1.3: stdio session snapshots per (workspace, server) — state/attempt/lastError/since/epoch
+    description: "Stdio session snapshots per (workspace, server) — state/attempt/lastError/since/epoch
       (host registry only)."
     security:
       - bearerAuth: []
@@ -315,7 +315,7 @@
     tags:
       - service-runtime
     operationId: stopMcpSession
-    description: "PLAN-0347 T1.3: stops one stdio session (config removal / diagnostics); next call rebuilds lazily."
+    description: "Stops one stdio session (config removal / diagnostics); next call rebuilds lazily."
     security:
       - bearerAuth: []
     parameters:
@@ -345,7 +345,7 @@
     tags:
       - service-runtime
     operationId: stdioMcp
-    description: "PLAN-0347 T1.3: forwards one JSON-RPC frame to the stdio MCP session (exec attach direct; no in-container
+    description: "Forwards one JSON-RPC frame to the stdio MCP session (exec attach direct; no in-container
       bridge). Errors use MCP_SESSION_UNAVAILABLE / MCP_SESSION_FAILED / MCP_SESSION_BUSY."
     security:
       - bearerAuth: []
@@ -418,7 +418,7 @@
       - service-runtime
     operationId: startRuntimeWorkspaceJob
     description: |
-      PLAN-0390: CP-facing Job start path. The Workspace backend decides whether the job can run;
+      CP-facing Job start path. The Workspace backend decides whether the job can run;
       Windows Host/MXC direct-attach modes use the Runtime process Job engine. A backend probe or
       launcher failure answers `501 JOB_BACKEND_LAUNCH_PENDING` and starts nothing. `cwd`/`env`
       are consumed by Windows adapters and remain accepted by Docker compatibility paths.
@@ -554,7 +554,7 @@
       - service-runtime
     operationId: cleanupRuntimeWorkspaceJob
     description: |
-      PLAN-0393: reclaims one process-job handle (terminate the tree when still running,
+      Reclaims one process-job handle (terminate the tree when still running,
       remove the bounded output directory) and reports the 0390 `CleanupResult`
       (`outcome` completed|failed, optional `reason`, `processes` reclaimed). Jobs are
       Runtime-process scoped: after a Runtime restart the handle is unknown and the
@@ -594,7 +594,7 @@
       - service-runtime
     operationId: runtimeWorkspaceJobCapabilities
     description: |
-      PLAN-0393: engine capabilities for the workspace's execution mode in the 0390
+      Engine capabilities for the workspace's execution mode in the 0390
       `BackendCapability` shape. `windows-mxc`/`windows-host` report canStart/canCancel/
       canStreamOutput, `canIsolateFilesystem` only for MXC, and `unavailableReason`
       mirrors the probe's `reason` (kept for compatibility). Docker answers
@@ -720,7 +720,7 @@
       - service-runtime
     operationId: runtimeCheckpointRevertPreview
     description: "Read-only restore plan from one slice to the current workspace. Entries are bounded and `truncated` is
-      explicit; counts cover the complete plan. PLAN-0641 M3: `nestedRepoAffected[]` reports undeclared nested
+      explicit; counts cover the complete plan. : `nestedRepoAffected[]` reports undeclared nested
       repositories the plan touches (`repoPath` / `kind` / `dirty` / `headMoved`) without gating the preview; the
       execute route enforces the gates."
     security:
@@ -760,7 +760,7 @@
       - service-runtime
     operationId: runtimeCheckpointRevert
     description: "Restores the workspace to one slice. Only type-change paths need acknowledgement; the restore lock rejects
-      a second concurrent restore. PLAN-0641 M3: undeclared nested repositories are graded — a dirty repo answers 409
+      a second concurrent restore. : undeclared nested repositories are graded — a dirty repo answers 409
       NESTED_REPO_DIRTY unless `force` is true, and a head-drifted repo must be listed in `acknowledgeNestedRepos` or
       the call answers 409 NESTED_REPO_UNCONFIRMED; both nested-repo bodies add `nestedRepos[]` with the affected repo
       roots."
@@ -883,7 +883,7 @@
     tags:
       - service-runtime
     operationId: runtimeWorkspaceGitDiff
-    description: "PLAN-0686 G8: read-only unified diff of uncommitted changes in the workspace user repository. The patch is
+    description: " G8: read-only unified diff of uncommitted changes in the workspace user repository. The patch is
       bounded at 256 KiB and cut on a UTF-8 boundary; truncated=true means it was cut, never that the diff is complete.
       isRepository=false for non-Git workspaces; 503 when git is missing/below minimum."
     security:
@@ -934,7 +934,7 @@
     tags:
       - service-runtime
     operationId: runtimeWorkspaceGitLog
-    description: "PLAN-0686 G8: read-only commit log of the workspace user repository, newest first. limit is the Runtime
+    description: " G8: read-only commit log of the workspace user repository, newest first. limit is the Runtime
       window (1..=200, default 20); range is an optional two-dot range; path filters may repeat. truncated=true only
       means more commits matched than limit. isRepository=false for non-Git workspaces; 503 when git is missing/below
       minimum."
