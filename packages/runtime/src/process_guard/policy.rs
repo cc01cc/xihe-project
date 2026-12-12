@@ -1,15 +1,13 @@
-// task-1331: moved verbatim out of process_guard.rs (pure split, no behaviour change).
-//
-// task-2169: this module is NOT Windows-gated. `job_mxc_adapter` is compiled on
-// every host and calls the policy builder directly, so the builder must stay
-// available on Linux even though MXC itself reports `UNSUPPORTED_PLATFORM` there.
+// This module is NOT Windows-gated. `job_mxc_adapter` is compiled on every host
+// and calls the policy builder directly, so the builder must stay available on
+// Linux even though MXC itself reports `UNSUPPORTED_PLATFORM` there.
 
 use super::*;
 
 use std::collections::BTreeSet;
 
-/// Inputs for the shared MXC policy builder (PLAN-0394 decision #5): both the
-/// one-shot path and the job adapter must generate the same field set.
+/// Inputs for the shared MXC policy builder: both the one-shot path and the job
+/// adapter must generate the same field set.
 pub struct MxcPolicyRequest {
     pub program: String,
     pub args: Vec<String>,
@@ -20,22 +18,15 @@ pub struct MxcPolicyRequest {
     pub read_write_roots: Vec<PathBuf>,
 }
 
-/// Builds the MXC v0.8 policy for one process.
-///
-/// Field set is the M0-verified minimum (`internal/A03-xihe/docs/evidence/
-/// 2026-09-19-mxc-process-sandbox/chrome-run.json` + 0393 probe3): a missing
-/// `readonlyPaths` entry for the program directory makes real programs die with
-/// `0xC0000142` before Rust could report anything.
 /// Environment variables a sandboxed child needs to initialize on Windows.
 ///
-/// task-544: this list is the **only** bridge between the Runtime's own
-/// process environment and the sandbox. The previous implementation merged
-/// `std::env::vars()` whenever the caller supplied any variable, which handed
-/// the child every CP/agent/provider secret the Runtime had loaded.
+/// This list is the **only** bridge between the Runtime's own process
+/// environment and the sandbox: merging `std::env::vars()` would hand the child
+/// every CP/agent/provider secret the Runtime had loaded.
 ///
 /// Do not treat this as 「the minimal set we chose」: MXC's `process.env`
 /// **replaces** the child environment instead of extending it. Measured
-/// 2026-11-14 (task-545): a policy carrying a single variable and no
+/// 2026-11-14: a policy carrying a single variable and no
 /// `SystemRoot`/`PATH` fails with `CreateProcessW(PROC_THREAD_ATTRIBUTE_SECURITY_ENVIRONMENT)`
 /// `failed: WIN32_ERROR(203)`. So these entries are the minimum the child needs
 /// to launch at all — adding a variable is not harmless, and removing one breaks
@@ -182,6 +173,11 @@ pub fn resolve_mxc_env(
     resolve_mxc_env_with_lookup(extra, include_startup_env, |key| std::env::var(key).ok())
 }
 
+/// Builds the MXC v0.8 policy for one process.
+///
+/// Field set is the minimum the backend accepts (`spec/workspace/sandbox-backend.md`):
+/// a missing `readonlyPaths` entry for the program directory makes real programs
+/// die with `0xC0000142` before Rust could report anything.
 pub fn build_mxc_policy_checked(request: &MxcPolicyRequest) -> MxcEnvResult<serde_json::Value> {
     let command_line = std::iter::once(request.program.clone())
         .chain(request.args.iter().cloned())
@@ -223,10 +219,10 @@ pub fn build_mxc_policy_checked(request: &MxcPolicyRequest) -> MxcEnvResult<serd
         }
     }
     Ok(serde_json::json!({
-        // Contract 0.8.0-alpha remains the legacy `wxc-exec.exe` debug/probe
-        // shape. The SDK adapter upgrades a copy to 1.0.0 before calling
-        // `mxc_sdk`, so the explicit exe path keeps working and production
-        // never silently depends on it.
+        // Contract 0.8.0-alpha is the `wxc-exec.exe` debug/probe shape. The SDK
+        // adapter upgrades a copy to 1.0.0 before calling `mxc_sdk`, so the
+        // explicit exe path keeps working while production never silently
+        // depends on it.
         "version": "0.8.0-alpha",
         "containment": "processcontainer",
         "process": process,

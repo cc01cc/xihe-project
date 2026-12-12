@@ -294,7 +294,7 @@ fn taskkill_tree(entry: &Arc<JobEntry>) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // task-890: the cleanup path must not flash a console window either.
+        // The cleanup path must not flash a console window either.
         // Only CREATE_NO_WINDOW — JOB_CREATION_FLAGS also suspends the child,
         // which would stop taskkill from ever running.
         command.creation_flags(sys::CREATE_NO_WINDOW_FLAG);

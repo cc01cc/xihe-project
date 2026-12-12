@@ -18,7 +18,7 @@ pub const OUTPUT_TTL: Duration = Duration::from_secs(15 * 60);
 /// `unconfirmed`.
 pub const CANCEL_CONFIRM_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Engine error surface. `code()` gives the PLAN-0390 error code that the HTTP
+/// Engine error surface. `code()` gives the stable error code that the HTTP
 /// layer projects upward; `ENGINE_*` names never leave the Runtime.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JobEngineError {
@@ -74,7 +74,7 @@ impl std::fmt::Display for JobEngineError {
 
 impl std::error::Error for JobEngineError {}
 
-/// Launch plan produced by a backend adapter (PLAN-0394/0395).
+/// Launch plan produced by a backend adapter.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LaunchPlan {
@@ -99,8 +99,8 @@ pub struct LaunchPlan {
     /// it to the program, it never parses it.
     #[serde(default)]
     pub policy_artifact: Option<PathBuf>,
-    /// D-1985: `windows-mxc` executes in-process through `mxc-sdk`; the
-    /// artifact is read by the SDK adapter rather than by `policy_artifact`.
+    /// `windows-mxc` executes in-process through `mxc-sdk`; the artifact is read
+    /// by the SDK adapter rather than by `policy_artifact`.
     #[serde(default)]
     pub mxc_sdk: Option<MxcSdkPlan>,
 }

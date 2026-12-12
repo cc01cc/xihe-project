@@ -1,8 +1,8 @@
-//! Windows syscall boundary of the process job engine (PLAN-0393).
+//! Windows syscall boundary of the process job engine.
 //!
-//! This is the single `unsafe` boundary of the engine (design decision #21):
-//! Job Object lifecycle, suspended-spawn resume and process wait. Everything
-//! above this file stays safe code, and no other module may declare `unsafe`.
+//! This is the single `unsafe` boundary of the engine: Job Object lifecycle,
+//! suspended-spawn resume and process wait. Everything above this file stays
+//! safe code, and no other module may declare `unsafe`.
 #![allow(unsafe_code)]
 
 use std::ffi::c_void;
@@ -37,7 +37,7 @@ pub const CREATE_SUSPENDED_FLAG: u32 = CREATE_SUSPENDED;
 ///
 /// Job-engine children are captured through pipes and never need a console;
 /// without this flag every MXC/host job flashes a Windows Terminal window and
-/// steals focus (task-828). Mirrors `plugin::runner`'s constant.
+/// steals focus. Mirrors `plugin::runner`'s constant.
 pub const CREATE_NO_WINDOW_FLAG: u32 = 0x0800_0000;
 
 /// Creation flags for every job-engine child: suspended (so it can be assigned

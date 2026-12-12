@@ -54,7 +54,7 @@
         );
     }
 
-    // PLAN-292 T6: binary-safe read wired to the sandbox op and Gateway tool.
+    // Binary-safe read wired to the sandbox op and Gateway tool.
     #[tokio::test]
     async fn read_file_range_detects_binary_and_returns_base64() {
         let dir = tempfile::tempdir().unwrap();
@@ -86,7 +86,7 @@
         assert_eq!(result.content, "2 | beta");
     }
 
-    // ---- task-77: filename search ----------------
+    // ---- filename search ----------------
 
     fn search_fixture() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
@@ -245,8 +245,8 @@
         assert!(result.ignored_rules.is_empty());
     }
 
-    /// task-77 guard: `glob_files` semantics must stay byte-identical — the card
-    /// forbids turning it into a search function.
+    /// `glob_files` semantics must stay byte-identical: search must never leak
+    /// into it as a glob-pattern matcher.
     #[test]
     fn test_glob_files_semantics_unchanged_by_search_feature() {
         let dir = search_fixture();

@@ -1,6 +1,6 @@
 //! 多 runner 注册表：限并发、健康快照、崩溃回收。
 //!
-//! 只做进程级编排；binding / 授权 / 配额判定全在 CP（T2.4b 经 internal API 调这里）。
+//! 只做进程级编排；binding / 授权 / 配额判定全在 CP（经 internal API 调这里）。
 //! 单 owner 的 `&mut self`：想并行就 spawn 多个 runner，不要把这里做成全局单例
 //! （全局单例会把"谁在什么时候停了谁"变成隐式状态）。
 

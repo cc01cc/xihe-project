@@ -1,6 +1,4 @@
 //! File CRUD + container file-service ops.
-//!
-//! task-1269: moved verbatim out of `fs.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -43,9 +41,9 @@ pub async fn read_file_range(
     let is_binary = bytes[..check_len].contains(&0x00);
 
     if is_binary {
-        // PLAN-292 T6: base64 previews target images/docs opened in the UI;
-        // cap the payload so an accidental huge binary cannot inflate the
-        // MCP response (16 MiB raw ≈ 22 MiB base64).
+        // Base64 previews target images/docs opened in the UI; cap the payload
+        // so an accidental huge binary cannot inflate the MCP response
+        // (16 MiB raw ≈ 22 MiB base64).
         const BINARY_PREVIEW_MAX_BYTES: usize = 16 * 1024 * 1024;
         if bytes.len() > BINARY_PREVIEW_MAX_BYTES {
             return Err(RuntimeError::InvalidPath(format!(
@@ -103,10 +101,10 @@ pub async fn write_file(path: &str, content: &str, workspace: &str) -> Result<St
     write_file_checked(path, content, workspace, None).await
 }
 
-/// task-2272 T3.2: optional compare-and-swap write. `expectedSha256` is the
-/// hex SHA-256 of the file's current content; a missing or different file is a
-/// `FILE_CONFLICT`, never a silent overwrite. Callers that create a new file
-/// omit the expectation.
+/// Optional compare-and-swap write. `expectedSha256` is the hex SHA-256 of the
+/// file's current content; a missing or different file is a `FILE_CONFLICT`,
+/// never a silent overwrite. Callers that create a new file omit the
+/// expectation.
 pub async fn write_file_checked(
     path: &str,
     content: &str,
@@ -163,7 +161,7 @@ pub async fn edit_file(
     .await
 }
 
-/// task-2272 T3.2: edit with the same optional compare-and-swap precondition as
+/// Edit with the same optional compare-and-swap precondition as
 /// `write_file_checked`. The hash is over the whole pre-edit file, not the
 /// `old_string` fragment.
 pub async fn edit_file_checked(

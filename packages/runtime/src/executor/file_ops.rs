@@ -1,6 +1,4 @@
 //! Router-level file operation surface (primary + declared-root variants).
-//!
-//! task-1269: moved verbatim out of `executor.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -17,7 +15,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// task-2089: declared-root-aware read. The boundary is explicit and this
+    /// Declared-root-aware read. The boundary is explicit and this
     /// method never falls back to a first or implicit primary root.
     pub async fn read_file_in_root(
         &self,
@@ -36,7 +34,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    // PLAN-292 T6: binary-safe read — the sandbox op detects binary content
+    // Binary-safe read: the sandbox op detects binary content
     // and returns {content, total_lines, is_binary} (base64 when binary).
     pub async fn read_file_range(
         &self,
@@ -82,7 +80,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// task-958 (R54/R55): declared-root-aware text write. The path resolves
+    /// Declared-root-aware text write. The path resolves
     /// against the selected root's own host path, never the primary root.
     pub async fn write_file_in_root(
         &self,
@@ -118,7 +116,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// task-958 (R54/R55): declared-root-aware binary write. Binary writes do
+    /// Declared-root-aware binary write. Binary writes do
     /// not pass through `exec_oneshot_in_root`, so the support matrix is
     /// applied here with the same codes.
     pub async fn write_file_binary_in_root(
@@ -163,7 +161,7 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// task-85: resolve the declared-root boundary for one MCP tool call.
+    /// Resolve the declared-root boundary for one MCP tool call.
     ///
     /// Composes the SAME two steps the HTTP file path composes: read the root
     /// declarations from the ExecutionSpec, then let [fs::select_root_boundary]
@@ -171,9 +169,9 @@ impl WorkspaceExecutionRouter {
     /// puts the two calls in one place for the MCP side.
     ///
     /// Why this is a second composition of the same pair instead of a shared
-    /// helper: the HTTP twin (ws_file_handler::resolve_request_root,
-    /// ws_file_handler.rs:385-394) also owns the RootAccess policy and the
-    /// 400/501 Problem+JSON mapping, so its composition cannot be reused verbatim.
+    /// helper: the HTTP twin (`ws_file_handler::resolve_request_root`) also owns
+    /// the RootAccess policy and the 400/501 Problem+JSON mapping, so its
+    /// composition cannot be reused verbatim.
     /// Do NOT deduplicate the two by hand — a THIRD composition is where a shared
     /// helper starts to pay for itself; two is not.
     ///
@@ -197,7 +195,7 @@ impl WorkspaceExecutionRouter {
         fs::select_root_boundary(&roots, root_id)
     }
 
-    /// PLAN-0639 M7 (VM12): declared-root-aware directory listing.
+    /// Declared-root-aware directory listing.
     pub async fn list_directory_in_root(
         &self,
         workspace_id: &str,
@@ -213,7 +211,7 @@ impl WorkspaceExecutionRouter {
         let payload = serde_json::json!({"pattern": pattern, "path": path});
         self.exec_oneshot(workspace_id, "glob", payload).await
     }
-    /// task-85: declared-root-aware glob (mirrors glob / glob_in_root pairing).
+    /// Declared-root-aware glob (mirrors the `glob` / `glob_in_root` pairing).
     pub async fn glob_in_root(
         &self,
         workspace_id: &str,
@@ -226,7 +224,7 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// task-85: declared-root-aware grep.
+    /// Declared-root-aware grep.
     pub async fn grep_in_root(
         &self,
         workspace_id: &str,
@@ -239,7 +237,7 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// task-85: declared-root-aware ranged read.
+    /// Declared-root-aware ranged read.
     pub async fn read_file_range_in_root(
         &self,
         workspace_id: &str,
@@ -264,7 +262,7 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// PLAN-0639 M7 (VM12): declared-root-aware stat.
+    /// Declared-root-aware stat.
     pub async fn get_file_info_in_root(
         &self,
         workspace_id: &str,
@@ -403,7 +401,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// task-958 (R54/R55): declared-root-aware delete. Resolves against the
+    /// Declared-root-aware delete. Resolves against the
     /// selected root, not the primary root.
     pub async fn delete_file_in_root(
         &self,
@@ -527,7 +525,7 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// task-958 (R54/R55): declared-root-aware mkdir.
+    /// Declared-root-aware mkdir.
     pub async fn mkdir_in_root(
         &self,
         workspace_id: &str,

@@ -46,12 +46,12 @@ pub enum RemoteMcpError {
     RequestStateInvalid,
 }
 
-/// PLAN-0654 T1.2: classify a `reqwest` send failure into the closed transport vocabulary.
+/// Classify a `reqwest` send failure into the closed transport vocabulary.
 ///
 /// `reqwest` does not expose a first-class DNS variant, so the split is a conservative
 /// keyword pass over the error chain (`{:#}` renders the full source chain). Any miss
-/// degrades to `TransportFailed`, which is never worse than the previous behaviour of a
-/// single indistinguishable 502. The classification only refines `code`; the outward
+/// degrades to `TransportFailed`, which is no worse than a single indistinguishable
+/// 502. The classification only refines `code`; the outward
 /// HTTP status stays 502 for every transport class.
 pub(crate) fn classify_send_error(error: reqwest::Error) -> RemoteMcpError {
     if error.is_timeout() {

@@ -1,4 +1,4 @@
-    /// BL-372: over-budget responses fail closed with an explicit, greppable
+    /// Over-budget responses fail closed with an explicit, greppable
     /// message instead of a short buffer that later parses as
     /// `EOF while parsing a string`.
     #[test]
@@ -40,7 +40,7 @@
         assert!(registry.request_termination("ws-1", "item-1").is_none());
     }
 
-    /// PLAN-0317 T2.3（spec S1.6）：不得跨 workspace 终止执行。
+    /// 不得跨 workspace 终止执行。
     #[test]
     fn request_termination_rejects_cross_workspace_item() {
         let registry = InFlightExecutions::new();
@@ -53,8 +53,8 @@
         assert!(!registration.token.is_cancelled());
     }
 
-    /// PLAN-0463 T2.3：取消键值不变（toolCallId），条目额外携带 invocation id
-    /// 作为迟到终止新 target；`register` 旧签名保持兼容（0463 迁移期）。
+    /// 取消键值不变（toolCallId），条目额外携带 invocation id
+    /// 作为迟到终止的新 target。
     #[test]
     fn in_flight_key_stays_tool_call_id_and_carries_invocation_id() {
         let registry = InFlightExecutions::new();
@@ -83,7 +83,7 @@
         assert_eq!(registry.invocation_id_for("no-invocation-tool-call"), None);
     }
 
-    /// PLAN-0379 T3.5：模式切换按 Workspace 取消全部在飞执行；其它
+    /// 模式切换按 Workspace 取消全部在飞执行；其它
     /// Workspace 不受影响，重复调用幂等。
     #[test]
     fn cancel_workspace_cancels_only_its_own_executions() {
@@ -104,7 +104,7 @@
         assert_eq!(registry.count_for_workspace("ws-other"), 1);
     }
 
-    /// PLAN-0317 T2.1：同一 key 重复注册只保留最新执行，旧执行被取消。
+    /// 同一 key 重复注册只保留最新执行，旧执行被取消。
     #[test]
     fn duplicate_registration_replaces_and_cancels_previous() {
         let registry = InFlightExecutions::new();
@@ -122,14 +122,14 @@
         assert!(second.token.is_cancelled());
     }
 
-    /// PLAN-0317 T2.1：未知 key 不误触发、不报错。
+    /// 未知 key 不误触发、不报错。
     #[test]
     fn request_termination_is_none_for_unknown_item() {
         let registry = InFlightExecutions::new();
         assert!(registry.request_termination("ws-1", "missing").is_none());
     }
 
-    /// PLAN-0317 T2.9（决策 #14）：未确认终止的条目保留在注册表供追偿重试。
+    /// 未确认终止的条目保留在注册表供追偿重试。
     #[test]
     fn unconfirmed_termination_is_retained_for_retry() {
         let registry = InFlightExecutions::new();
@@ -146,7 +146,7 @@
         );
     }
 
-    /// PLAN-0317 T2.9：正常结束（未标记保留）照常注销。
+    /// 正常结束（未标记保留）照常注销。
     #[test]
     fn completed_execution_is_unregistered() {
         let registry = InFlightExecutions::new();

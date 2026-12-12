@@ -1,4 +1,5 @@
-// task-1331: moved verbatim out of process_guard.rs (pure split, no behaviour change).
+//! MXC backend capability probe: the compiled SDK answers capability; the
+//! executable path is debug-only and needs explicit opt-in.
 
 use super::*;
 
@@ -43,9 +44,9 @@ pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
 
     #[cfg(windows)]
     {
-        // D-1985: capability is answered by the compiled SDK first. The legacy
-        // `wxc-exec.exe --probe` is a debug/compatibility path only and must not
-        // decide whether production MXC is available.
+        // Capability is answered by the compiled SDK first. The
+        // `wxc-exec.exe --probe` path is debug-only and must not decide whether
+        // production MXC is available.
         let sdk_available = match crate::mxc_sdk::probe_backend(
             crate::job_engine::MxcContainment::ProcessContainer,
         ) {
@@ -69,9 +70,9 @@ pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
                 Some(diagnostics(None)),
             ));
         }
-        // D-1985: the SDK is the production path. The legacy executable is a
-        // debug/probe-only fallback and must be opted in explicitly; a machine
-        // that merely has an old exe installed does not make MXC available.
+        // The SDK is the production path. The executable is a debug/probe-only
+        // fallback and must be opted in explicitly; a machine that merely has an
+        // old exe installed does not make MXC available.
         if std::env::var("XIHE_MXC_LEGACY_EXE_PROBE").ok().as_deref() != Some("1") {
             return Ok(BackendCapabilitySnapshot::unavailable(
                 "windows-mxc",
@@ -85,7 +86,7 @@ pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
         let executable = match crate::mxc_install::resolve_mxc_executable() {
             Ok(resolved) => resolved.path.to_string_lossy().into_owned(),
             Err(error) => {
-                // task-992: "not installed" is a selector-facing state, not a raw
+                // "not installed" is a selector-facing state, not a raw
                 // spawn failure; checksum mismatches must never fall back to PATH.
                 return Ok(BackendCapabilitySnapshot::unavailable(
                     "windows-mxc",
@@ -155,9 +156,9 @@ pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
             .get("version")
             .and_then(serde_json::Value::as_str)
             .map(str::to_string);
-        // task-545: record which isolation tier MXC would actually enforce. This
-        // is a log field on purpose — DEV-031/AGENTS keeps the MXC tier out of
-        // API responses, and the value must not be inferred from the policy.
+        // Record which isolation tier MXC would actually enforce. This is a log
+        // field on purpose: the MXC tier stays out of API responses, and the
+        // value must not be inferred from the policy.
         let readout = MxcProbeReadout::from_probe_payload(&payload);
         tracing::info!(
             backend = "windows-mxc",

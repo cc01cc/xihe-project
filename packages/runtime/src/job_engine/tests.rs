@@ -28,7 +28,7 @@ fn path_is_within_requires_a_directory_boundary() {
 #[cfg(windows)]
 #[test]
 fn job_creation_flags_include_suspended_and_no_window() {
-    // task-828: without CREATE_NO_WINDOW every MXC job flashes a console
+    // Without CREATE_NO_WINDOW every MXC job flashes a console
     // and steals focus; without CREATE_SUSPENDED the child can run before
     // it is inside the kill-on-close Job Object.
     assert_eq!(sys::CREATE_SUSPENDED_FLAG, 0x0000_0004);
@@ -100,14 +100,14 @@ fn pump_stream_caps_output_and_drains_the_reader() {
 
 #[test]
 fn default_capture_cap_matches_the_stream_cap() {
-    // BL-372: raising the cap must be opt-in; a default counter keeps the
-    // historical 1 MiB budget so ordinary jobs are unchanged.
+    // Raising the cap must be opt-in; a default counter keeps the
+    // 1 MiB budget so ordinary jobs are unchanged.
     assert_eq!(OutputCounters::default().cap_bytes, STREAM_CAP_BYTES);
 }
 
 #[test]
 fn pump_stream_honours_a_custom_capture_cap() {
-    // BL-372: the cap is per job, and "over the cap" means bytes == cap
+    // The cap is per job, and "over the cap" means bytes == cap
     // (everything past it is drained), which is what broke the file worker.
     let root = temp_root("pump-custom-cap");
     let path = root.join("stdout.log");
@@ -461,8 +461,8 @@ mod windows_processes {
 
     fn plan_for(arguments: &[&str], timeout_ms: u64) -> LaunchPlan {
         let root = std::env::temp_dir();
-        // task-204: windows-host plans must carry a policy artifact; the
-        // engine now fails closed without one (see job_policy::enforce).
+        // windows-host plans must carry a policy artifact; the
+        // engine fails closed without one (see job_policy::enforce).
         // Unique sub-directory: several tests call plan_for concurrently and a
         // shared artifact path would be read mid-write (malformed => denied).
         let artifact_dir = root.join(format!("host-policy-{}", uuid::Uuid::new_v4()));
@@ -663,7 +663,7 @@ mod windows_processes {
 
     #[test]
     fn missing_host_policy_artifact_fails_closed_with_policy_denied() {
-        // task-204: "windows-host" must never launch without an artifact, and
+        // "windows-host" must never launch without an artifact, and
         // the refusal must be a policy code, not RUNTIME_UNAVAILABLE.
         let engine = JobEngine::new("boot-test", temp_root("no-artifact"));
         let job_id = uuid::Uuid::new_v4().to_string();

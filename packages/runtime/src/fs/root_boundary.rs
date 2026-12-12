@@ -1,12 +1,13 @@
-//! Declared-root selection split out of `fs.rs` to keep the file-size gate green.
+//! Declared-root selection: pick the root a path operation resolves inside before
+//! resolving the path itself.
 
 use std::path::{Path, PathBuf};
 
 use crate::error::{Result, RuntimeError};
 
-/// PLAN-0639 D39-5 (先定根、再解析): the declared root selected for one path
-/// operation. `host_path` is the declared root's host path and becomes the
-/// resolution boundary for both validation stages.
+/// Declared root selected for one path operation: the root is chosen first and
+/// only then is the path resolved inside it. `host_path` is that root's host
+/// path and becomes the resolution boundary for both validation stages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootBoundary {
     /// Selected declared root id. Root routing is always explicit.
@@ -16,16 +17,16 @@ pub struct RootBoundary {
     pub host_path: PathBuf,
 }
 
-/// PLAN-0639 D39-5 先定根: select the declared root boundary for a path op.
+/// Select the declared root boundary for one path operation.
 ///
 /// * `roots` — the declared `(root_id, host_path)` set. Order is not authority.
 /// * `root_id` — the declared root with that id; its hostPath becomes the
 ///   boundary. Unknown ids, blank ids, and empty/relative hostPaths all fail
 ///   closed (`InvalidPath`).
 ///
-/// D39-5: a relative path declared in root A must never resolve into root B —
-/// the returned boundary is the single source of truth handed to the
-/// two-stage resolution.
+/// A relative path declared in root A must never resolve into root B: the
+/// returned boundary is the single source of truth handed to the two-stage
+/// resolution.
 pub fn select_root_boundary(roots: &[(String, String)], root_id: &str) -> Result<RootBoundary> {
     if root_id.trim().is_empty() {
         return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));
@@ -77,7 +78,7 @@ pub fn select_root_boundary(roots: &[(String, String)], root_id: &str) -> Result
     })
 }
 
-/// PLAN-0639 D39-5: reject malformed root ids before resolution (fail closed).
+/// Reject malformed root ids before resolution so a bad id fails closed.
 pub(crate) fn reject_malformed_root_id(root_id: &str) -> Result<()> {
     if root_id.trim().is_empty() {
         return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));

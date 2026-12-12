@@ -1,12 +1,11 @@
-    /// task-958 (R50/R54/R55) / task-2089: the executable matrix is
-    /// `execution mode × declared root × read/write`.
+    /// The executable matrix is `execution mode × declared root × read/write`.
     ///
     /// * any declared root → supported on `windows-host` and `windows-mxc`;
     /// * `docker` declared-root → explicit per-root code, never a silent
     ///   primary-root fallback.
     ///
     /// 反证: dropping `windows-host` from [`MULTI_ROOT_EXECUTION_MODES`] turns
-    /// every host/declared cell red (tested during task-958 evidence).
+    /// every host/declared cell red.
     #[test]
     fn declared_root_support_matrix_covers_mode_root_and_access() {
         let read_ops = [
@@ -122,12 +121,11 @@
         ));
     }
 
-    /// task-1723 反证: a primary-root MXC file-worker request must still fetch
-    /// task-1723 反证: primary-root requests must fetch the spec too. Before
-    /// the fix, `root_id = None` skipped `declared_roots`, so the MXC launch
-    /// fell back to the legacy whole-workspace grant and a `scoped` run became
-    /// writable. This guard pins the production source; reintroducing the
-    /// `if root_id.is_some()` gate turns it red.
+    /// 反证: primary-root requests must fetch the spec too. Without the fetch,
+    /// `root_id = None` skipped `declared_roots`, so the MXC launch fell back to
+    /// the workspace-wide grant and a `scoped` run became writable. This guard
+    /// pins the production source; reintroducing the `if root_id.is_some()` gate
+    /// turns it red.
     #[test]
     fn primary_root_mxc_file_worker_fetch_is_unconditional() {
         let source = include_str!("router.rs");

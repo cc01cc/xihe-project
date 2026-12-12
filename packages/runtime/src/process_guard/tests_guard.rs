@@ -1,5 +1,3 @@
-    /// and silently *returning* from the test reported "passed" for a boundary nobody measured.
-    /// `#[ignore]` shows up in the test summary; this helper turns a missing env var into one
     #[test]
     fn capability_contract_has_stable_identity_and_available_reason() {
         let snapshot = BackendCapabilitySnapshot::unavailable(
@@ -27,7 +25,7 @@
         assert_eq!(request.execution_mode, "windows-host");
     }
 
-    /// task-839: pin the Win32 value, not a comment. If this changes, the four
+    /// Pin the Win32 value, not a comment. If this changes, the four
     /// spawn sites would silently start attaching consoles again.
     #[cfg(windows)]
     #[test]
@@ -35,16 +33,16 @@
         assert_eq!(super::CREATE_NO_WINDOW, 0x0800_0000);
     }
 
-    /// task-839 tripwire: a constant test cannot tell whether a spawn site used
+    /// Tripwire: a constant test cannot tell whether a spawn site used
     /// it, so scan this module's source and require exactly three window-less
     /// call sites -- `execute_host`, the `taskkill` in
-    /// `terminate_process_tree`, and `run_mxc_probe_command`. D-1985 moved
-    /// `execute_mxc` in-process, so a fourth spawn site is a regression.
+    /// `terminate_process_tree`, and `run_mxc_probe_command`. `windows-mxc`
+    /// runs in-process through the SDK, so a fourth spawn site is a regression.
     /// The needle is concatenated so this test's own source cannot match.
     #[cfg(windows)]
     #[test]
     fn every_windows_spawn_site_applies_create_no_window() {
-        // task-1331: the module split across `process_guard.rs` + `process_guard/probe.rs`,
+        // The module is split across `process_guard.rs` + `process_guard/probe.rs`,
         // so the tripwire scans both files; the expected count is unchanged.
         let source = [
             include_str!("../process_guard.rs"),
@@ -60,8 +58,8 @@
         );
     }
 
-    /// task-820: lock the probe budget to the measured cold-start distribution,
-    /// not just to a comment. The evidence run measured cold 4-way p95 1051 ms
+    /// Lock the probe budget to the measured cold-start distribution,
+    /// not just to a comment. A cold 4-way run measured p95 1051 ms
     /// and max 1121 ms; the default must keep at least 8x that max.
     #[cfg(windows)]
     #[test]
@@ -210,13 +208,12 @@
         assert!(matches!(error, super::RuntimeError::ProcessTimeout { .. }));
     }
 
-    /// BL-606 regression: a failed `terminate_process_tree` must not replace the timeout error.
+    /// A failed `terminate_process_tree` must not replace the timeout error.
     ///
-    /// Two-directional judgement (task-29 card): green on patch B, red on the unfixed code
+    /// Two-directional judgement: green on the fixed code, red on the unfixed
     /// (`terminate_process_tree(pid).await?` => the caller sees `ProcessTreeCleanupFailed`).
     /// The seam-consumption assertion is not decoration: a seam that never fired would make the
-    /// "original error survived" assertion pass for the wrong reason, which is exactly the trap
-    /// BL-363's `terminate=0` run fell into.
+    /// "original error survived" assertion pass for the wrong reason.
     #[cfg(windows)]
     #[tokio::test]
     async fn cleanup_failure_keeps_the_timeout_error() {
@@ -331,10 +328,9 @@
     async fn mxc_timeout_terminates_the_wrapper_process_tree() {
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let marker = directory.path().join("delayed-marker.txt");
-        // task-1746: the previous `ping -n 6` probe was a false premise. Inside
-        // the MXC process container, ping cannot contact the IP driver and
-        // exits almost immediately; `& echo` then writes the marker at once.
-        // The SDK handle was correct, the "still running" inference was not.
+        // No `ping` probe here: inside the MXC process container ping cannot
+        // contact the IP driver and exits almost immediately, so `& echo` would
+        // write the marker at once and the "still running" inference breaks.
         // `Start-Sleep` is a real 3 s workload with no network dependency.
         let command = format!(
             "powershell.exe -NoProfile -NonInteractive -Command Start-Sleep -Seconds 3 \
@@ -445,10 +441,7 @@
         assert_eq!(policy["ui"]["disable"], false);
     }
 
-    /// task-544: a caller-supplied variable must not open the door to the
-    /// Runtime's own environment. Only allowlisted system variables and the
-    /// caller's own keys may appear in the policy.
-    /// task-545: the tier MXC actually selected must be readable from its own
+    /// The tier MXC actually selected must be readable from its own
     /// probe payload, and a downgrade must be distinguishable from the top tier.
     #[test]
     fn mxc_probe_readout_surfaces_the_selected_isolation_tier() {
@@ -485,18 +478,18 @@
         );
     }
 
-    /// task-562 tripwire: reports which tier-dependent keys a policy carries.
-    /// Empty for everything `build_mxc_policy` produces today.
     /// Policy keys that make the MXC isolation tier depend on the requested
-    /// policy (see the `TIER_DEPENDENT` discussion in task-562/task-567). Lives in
-    /// the test module because nothing outside these tests may read it — a
-    /// crate-level `pub` here would put a test-only constant on the API surface.
+    /// policy. Lives in the test module because nothing outside these tests may
+    /// read it — a crate-level `pub` here would put a test-only constant on the
+    /// API surface.
     const TIER_DEPENDENT_POLICY_KEYS: &[(&str, &str)] = &[
         ("filesystem", "deniedPaths"),
         ("filesystem", "enumeratePaths"),
         ("processContainer", "captureDenials"),
     ];
 
+    /// Reports which tier-dependent keys a policy carries.
+    /// Empty for everything `build_mxc_policy` produces today.
     fn tier_dependent_keys(policy: &serde_json::Value) -> Vec<String> {
         TIER_DEPENDENT_POLICY_KEYS
             .iter()
@@ -505,7 +498,7 @@
             .collect()
     }
 
-    /// task-562: the generated MXC policy must not carry `deniedPaths` /
+    /// The generated MXC policy must not carry `deniedPaths` /
     /// `enumeratePaths` / `captureDenials`.
     ///
     /// Why: those keys make the MXC isolation tier depend on the requested
@@ -513,7 +506,7 @@
     /// official `os-version-support.md:40-43, 51-56`), so one host could run some
     /// jobs on T1 BaseContainer and others on T3 AppContainer + DACL mutation.
     /// Today every job on a host lands on the same tier, which is why per-job tier
-    /// logging is not wired (task-545 decision, 2026-11-14).
+    /// logging is not wired.
     ///
     /// If this test fails: re-decide whether per-job tier logging became necessary
     /// (passing `--log-file` in `job_mxc_adapter`) instead of deleting the assertion.
@@ -548,8 +541,8 @@
         }
     }
 
-    /// task-562 mutation check: the tripwire must fire on a policy that carries
-    /// the keys, otherwise it could silently never trigger.
+    /// Mutation check: the tripwire must fire on a policy that carries the keys,
+    /// otherwise it could silently never trigger.
     #[test]
     fn tier_tripwire_detects_a_hand_written_violation() {
         let mut policy = serde_json::json!({

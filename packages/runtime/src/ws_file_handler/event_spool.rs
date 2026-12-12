@@ -496,12 +496,12 @@ pub(crate) async fn report_workspace_snapshot_required(workspace_id: &str) {
         .await;
 }
 
-/// PLAN-0639 M7 (VM14 / D39-5b③): report a file event with deepest-root attribution.
+/// Report a file event with deepest-root attribution.
 ///
 /// The workspace watcher is installed on one root (normally the primary one) but a
 /// declared root may be **nested** inside it. Emitting such a path as a change of
 /// the parent root would (a) route the UI refresh to the wrong tree group and
-/// (b) claim files the parent root's slice deliberately excludes (VM13). So the
+/// (b) claim files the parent root's slice deliberately excludes. So the
 /// absolute host path is matched against every declared root and the **longest**
 /// match wins; the emitted `path` is then relative to that root, which is the
 /// only shape CP accepts (`report_workspace_event` validates it as relative).
@@ -535,7 +535,7 @@ pub(crate) async fn report_workspace_event_attributed(
     report_workspace_event(workspace_id, &root_id, &relative, change_type).await;
 }
 
-/// PLAN-0639 M7 (VM14): the declared root that owns `target`, i.e. the **deepest**
+/// The declared root that owns `target`, i.e. the **deepest**
 /// root whose normalized path strictly contains it. `None` when no declared root
 /// matches (the caller then falls back to the watcher's own root).
 ///

@@ -34,7 +34,7 @@ fn roots() -> Vec<(String, PathBuf)> {
     ]
 }
 
-/// PLAN-0639 M7 (VM14): an event under the nested declared root is attributed to
+/// An event under the nested declared root is attributed to
 /// that root, and the emitted path is relative to it — not to the primary root.
 #[test]
 fn deepest_declared_root_wins_for_a_nested_path() {

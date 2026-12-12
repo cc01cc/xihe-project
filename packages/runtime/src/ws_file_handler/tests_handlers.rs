@@ -13,7 +13,7 @@
         setup_ws_with(serde_json::Value::Null, Some("windows-host"), false).await
     }
 
-    /// PLAN-0639 D39-5: light variant — the spec carries `roots` and no Sandbox
+    /// Light variant: the spec carries `roots` and no Sandbox
     /// container is created. Root-aware guards (400 on unknown rootId, 501 on
     /// non-primary roots) exit before the executor dispatch, so these tests
     /// need no Docker.
@@ -21,7 +21,7 @@
         setup_ws_with(roots, None, false).await
     }
 
-    /// task-958: light variant with an explicit execution mode, so the support
+    /// Light variant with an explicit execution mode, so the support
     /// matrix can be exercised without a Sandbox container.
     async fn setup_ws_light_mode(
         roots: serde_json::Value,
@@ -114,10 +114,10 @@
             ExecutionSpecClient::new(&format!("http://{address}"), "test-token"),
             Some(dir.path().to_path_buf()),
         ));
-        // PLAN-0345 T2.3: read/list/stat now go through the executor router,
+        // Read/list/stat now go through the executor router,
         // which runs inside a real Sandbox container. Create the container bound
         // to the workspace tempdir so the exec-based handlers can serve ops
-        // (V6/V7 want real-container evidence, not host-direct shortcuts).
+        // (these tests want real-container evidence, not host-direct shortcuts).
         if with_container {
             manager
                 .lock()
@@ -177,7 +177,7 @@
         (app, ws_id, dir, TestCp { task })
     }
 
-    // ---- task-77: filename search over REST ----
+    // ---- filename search over REST ----
 
     async fn search_http(
         app: Arc<AppState>,
@@ -364,7 +364,7 @@
         assert!(!result.truncated);
     }
 
-    // PLAN-0427 T2.1: absence answers 200 {found:false}; an existing but
+    // Absence answers 200 {found:false}; an existing but
     // empty file answers 200 {found:true, content:""} — the two must differ.
     #[tokio::test]
     async fn test_read_missing_file_returns_found_false() {
@@ -521,7 +521,7 @@
         assert!(names.contains(&"b.txt"));
     }
 
-    // PLAN-274 §3.2: mutations share the Sandbox executor. Without a Docker
+    // Mutations share the Sandbox executor. Without a Docker
     // container these handlers fail closed (503); success is covered by
     // Docker-backed Host E2E, not by host-direct unit tests.
     #[tokio::test]
@@ -534,7 +534,7 @@
             .await
             .unwrap();
 
-        // Delete via handler goes through the Sandbox executor (PLAN-274); the
+        // The delete path goes through the Sandbox executor; the
         // test sandbox container is running, so the delete must succeed and the
         // file be gone afterwards (no host-direct fallback exists).
         let state = State(app);
@@ -618,7 +618,7 @@
         assert_eq!(result.size as usize, bin_data.len());
     }
 
-    // ---- PLAN-0639 D39-5: rootId on REST file endpoints ----
+    // ---- rootId on REST file endpoints ----
 
     /// Unknown rootId fails closed with 400 before any filesystem access —
     /// 先定根 never guesses a boundary.
@@ -647,9 +647,8 @@
         }
     }
 
-    /// PLAN-0639 M7 (VM12): a well-known non-primary root resolves its boundary and
-    /// is now **served** for reads (it used to answer the write gate's 501, which
-    /// made declared-root files unopenable in the UI). The remaining 501 is the
+    /// A well-known non-primary root resolves its boundary and
+    /// is **served** for reads; the other 501 is the
     /// execution-mode gate (`PER_ROOT_READ_UNSUPPORTED`, e.g. docker), which is
     /// a different code on purpose so the two failures stay distinguishable.
     #[tokio::test]
@@ -684,7 +683,7 @@
         }
     }
 
-    /// task-958 (R50/R54/R55): `windows-host` has no primary/secondary split.
+    /// `windows-host` has no primary/secondary split.
     /// Each declared root resolves against its own host path, and the read AND
     /// write round-trip must land in the selected root.
     #[tokio::test]
@@ -748,16 +747,16 @@
         assert!(!root_b.path().join("from-root-b.txt").exists());
     }
 
-    /// task-958/task-979: a mode that still cannot address a declared root
+    /// A mode that still cannot address a declared root
     /// (`docker`) must answer the explicit 501 code instead of silently writing
-    /// to the primary root. MXC is no longer in that set: it grants every
+    /// to the primary root. MXC is not in that set: it grants every
     /// declared root and routes the file worker by `rootId`.
     /// (Docker roots are not reachable here: CP refuses to declare them at all,
     /// see WorkspaceBackendPolicy.requireRootCountSupported; its runtime code is
     /// pinned by the unit matrix in `executor.rs`.)
     #[tokio::test]
     async fn test_declared_root_write_docker_fails_closed_501() {
-        // No explicit executionMode = the historical docker default; the
+        // No explicit executionMode selects the docker default; the
         // declared-root gate must still answer 501 before any dispatch.
         for mode in ["docker-default"] {
             let primary = TempDir::new().unwrap();

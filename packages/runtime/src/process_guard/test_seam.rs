@@ -33,8 +33,8 @@ pub(super) fn take() -> Option<RuntimeError> {
 }
 
 /// How many injections actually fired. A test asserting "the original error survived" must also
-/// assert this is exactly 1 -- an un-fired seam would otherwise read as green (the BL-363
-/// `terminate=0` lesson: "did not reach it" and "reached it and it worked" look identical).
+/// assert this is exactly 1 -- an un-fired seam would otherwise read as green: "did not reach it"
+/// and "reached it and it worked" look identical.
 pub(super) fn take_count() -> usize {
     TAKEN.load(Ordering::SeqCst)
 }

@@ -1,6 +1,4 @@
 //! Directory listing, glob, search, grep, stat and watch.
-//!
-//! task-1269: moved verbatim out of `fs.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -91,7 +89,7 @@ pub fn glob_files(pattern: &str, path: &str, workspace: &str) -> Result<Vec<Stri
     Ok(matches)
 }
 
-/// task-77: one-shot filename search over a workspace subtree.
+/// One-shot filename search over a workspace subtree.
 ///
 /// This is the REST twin of the Agent-facing `glob` tool: it answers "which
 /// names contain this substring", which `glob_files` cannot do without turning
@@ -195,11 +193,11 @@ pub fn search_files(
     })
 }
 
-/// task-77: exact ignore-surface accounting.
+/// Exact ignore-surface accounting.
 ///
 /// Why a second pass instead of reading it off the search walk: `ignore` prunes
 /// an ignored directory BEFORE yielding it (`Walk::filter_entry` sees 21,382
-/// calls for 21,383 yielded entries — ratio 1.00 over the `one` workspace), so
+/// calls for 21,383 yielded entries — ratio 1.00 on a large workspace), so
 /// the search walk can never report what it skipped. This pass disables the
 /// built-in rules and drives the same `Gitignore` matcher by hand, counting
 /// nodes that match and NOT descending there — so its cost stays proportional

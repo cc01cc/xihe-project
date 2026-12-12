@@ -1,12 +1,10 @@
 //! Generic dispatch entry, existing-container exec, and sandbox error mapping.
-//!
-//! task-1269: moved verbatim out of `executor.rs` (pure split, no behaviour change).
 
 use super::*;
 
 impl WorkspaceExecutionRouter {
-    /// PLAN-0347 T1.1：`SandboxBackend::execute` 的通用入口（operation + payload）。
-    /// 沿用既有 per-request exec 语义（ensure → 容器内单帧操作）。
+    /// `SandboxBackend::execute` 的通用入口（operation + payload）。
+    /// 沿用 per-request exec 语义：ensure 容器后在容器内执行单帧操作。
     pub async fn execute_op(
         &self,
         workspace_id: &str,
@@ -104,7 +102,7 @@ impl WorkspaceExecutionRouter {
                 ));
             }
         };
-        // PLAN-0317 T2.9：登记 exec 句柄，供追偿循环检查原执行是否仍在运行。
+        // 登记 exec 句柄，供追偿循环检查原执行是否仍在运行。
         if let Some(state) = &in_flight_state {
             self.in_flight
                 .attach_exec(&state.tool_call_id, &container_name, &exec.id);
@@ -119,8 +117,8 @@ impl WorkspaceExecutionRouter {
             .flush()
             .await
             .map_err(|e| RuntimeError::Docker(format!("flush stdin: {e}")))?;
-        // PLAN-0317 T2.2（决策 #13）：stdin 保持打开，超时/取消时写入中止帧；
-        // 仅在确认失败时以关闭写端（EOF）兜底。
+        // stdin 保持打开，超时/取消时写入中止帧；仅在确认失败时
+        // 以关闭写端（EOF）兜底。
         let collector = tokio::spawn(async move {
             let mut stdout_buf: Vec<u8> = Vec::new();
             let mut stderr_buf: Vec<u8> = Vec::new();
@@ -233,7 +231,7 @@ impl WorkspaceExecutionRouter {
                         .outcome
                         .send(Some(ExecutionEnd::Cancelled { confirmed }));
                     if !confirmed {
-                        // PLAN-0317 T2.9（决策 #14）：未确认终止保留条目供追偿。
+                        // 未确认终止保留条目供追偿。
                         self.in_flight.retain_for_retry(&state.tool_call_id);
                     }
                 }
@@ -287,8 +285,8 @@ impl WorkspaceExecutionRouter {
         }
     }
 
-    /// 沙盒错误码 → 错误类型（PLAN-0308 T3.4：`TIMEOUT` 必须保持超时语义，
-    /// 并由 host 补全来源 / valueOrigin / toolCallId；此前落到 Docker 错误会丢掉归因）。
+    /// 沙盒错误码 → 错误类型：`TIMEOUT` 必须保持超时语义，并由 host 补全来源 /
+    /// valueOrigin / toolCallId；落到 Docker 错误会丢掉归因。
     pub(super) fn map_sandbox_error(code: &str, msg: String) -> RuntimeError {
         match code {
             "PATH_TRAVERSAL" => RuntimeError::PathTraversal { path: msg },
@@ -316,7 +314,7 @@ impl WorkspaceExecutionRouter {
                     tool_timeout::current_correlation().render()
                 ),
             },
-            // PLAN-0317 T2.2（决策 #13）：容器确认终止时回 CANCELLED 帧。
+            // 容器确认终止时回 CANCELLED 帧。
             "CANCELLED" => RuntimeError::Cancelled {
                 detail: msg,
                 confirmed: true,

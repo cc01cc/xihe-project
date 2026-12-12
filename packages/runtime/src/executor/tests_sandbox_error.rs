@@ -1,4 +1,4 @@
-    /// PLAN-0308 T3.4：沙盒 `TIMEOUT`（容器守卫到界）必须保持超时语义，
+    /// 沙盒 `TIMEOUT`（容器守卫到界）必须保持超时语义，
     /// 且 host 侧补全 layer/生效值/来源/valueOrigin/toolCallId + mechanism=guard。
     #[tokio::test]
     async fn sandbox_timeout_maps_to_signed_runtime_timeout() {
@@ -39,7 +39,7 @@
         ));
     }
 
-    /// PLAN-0317 T2.2（决策 #13）：容器回 CANCELLED 帧 → host 映射为已确认取消。
+    /// 容器回 CANCELLED 帧 → host 映射为已确认取消。
     #[test]
     fn cancelled_sandbox_error_maps_to_confirmed_cancel() {
         match WorkspaceExecutionRouter::map_sandbox_error(

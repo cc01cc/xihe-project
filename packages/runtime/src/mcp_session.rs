@@ -1,7 +1,7 @@
 //! stdio MCP 会话承载：windows-host / windows-mxc 都走宿主长驻子进程。
 //! Docker MCP 冻结，不提供 host fallback，也不保留容器执行分支。
 //!
-//! 规范：`plans/PLAN-0347-XH-backend-seam-bridge/spec/session-lifecycle.md`。
+//! 规范：`spec/session/mcp-session.md`。
 //! 要点：`(workspace, serverId)` 一条会话；非 TTY；换行分隔 JSON-RPC；v1 FIFO 单飞；
 //! 预算 3 次 + 退避 1/5/15s + 冷却 5 分钟（半开）；终止先关 stdin，
 //! 超时后按宿主 PID 杀整棵进程树。

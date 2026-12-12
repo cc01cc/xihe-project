@@ -1,4 +1,4 @@
-//! T2.4a：Runtime 侧的本地 stdio 插件 runner（进程托管）。
+//! Runtime 侧的本地 stdio 插件 runner（进程托管）。
 //!
 //! # 本模块负责什么
 //!
@@ -7,14 +7,13 @@
 //! 限并发。**无共享内存**：只经 stdin/stdout 管道交互，不 mmap、不传共享 buffer、
 //! 不落临时文件。
 //!
-//! # 本模块**不**负责什么（刻意留白，别据此宣称 T2.4 已完成）
+//! # 本模块**不**负责什么
 //!
-//! - CP internal 管理面与健康端点（`/internal/v1/...`）：属 T2.4b，本卡不碰 CP。
-//! - binding 的五态机（`pending→enabled→degraded→suspended→disabled`）：属 T2.5。
+//! - CP internal 管理面与健康端点（`/internal/v1/...`）。
+//! - binding 的五态机（`pending→enabled→degraded→suspended→disabled`）。
 //!   本模块只有进程级状态 [`runner::RunnerState`]，两套状态不要合并成一个字段。
-//! - 真实插件包（B-6 的 `official.doc-index`）：属 T2.4b；本卡 L0 用
-//!   `xihe-plugin-fixture` 二进制，那是**工艺样本，不是产品样本**。
-//! - OS 级沙箱：D-61 只承诺"进程边界"，不承诺文件系统/网络隔离。
+//! - 真实插件包：`xihe-plugin-fixture` 二进制是**工艺样本，不是产品样本**。
+//! - OS 级沙箱：契约只承诺"进程边界"，不承诺文件系统/网络隔离。
 //!
 //! # 与既有 `mcp_session` 的关系
 //!

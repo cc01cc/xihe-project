@@ -1,11 +1,12 @@
-//! Windows Process Job engine (PLAN-0393).
+//! Windows Process Job engine.
 //!
 //! Backend-neutral job ownership: every job runs inside its own Windows Job
 //! Object (kill-on-close), output is captured into bounded files under the
 //! Runtime state dir, and timeout / cancel / cleanup report explicit results.
 //!
-//! Contract: `plans/PLAN-0393-XH-windows-process-job-engine/spec/windows-process-job-engine.md`.
-//! The engine returns PLAN-0390 types directly and never invents synonyms.
+//! Contract: `spec/workspace/sandbox-backend.md` (process containment, W1–W6b)
+//! and `spec/workspace/execution-job.md` (job lifecycle). The engine returns the
+//! shared engine types from [`types`] directly and never invents synonyms.
 //!
 //! The only `unsafe` code lives in the `sys` submodule.
 
@@ -59,7 +60,7 @@ const SPAWN_RETRY_DELAYS_MS: [u64; 2] = [100, 300];
 /// rather than "this launch is invalid":
 /// `8` = `ERROR_NOT_ENOUGH_MEMORY`, `14` = `ERROR_OUTOFMEMORY`,
 /// `232` = `ERROR_NO_DATA` (the `0x800700E8` code seen from CreateProcess under
-/// load, task-828) and `1450` = `ERROR_NO_SYSTEM_RESOURCES`.
+/// load) and `1450` = `ERROR_NO_SYSTEM_RESOURCES`.
 const TRANSIENT_SPAWN_ERROR_CODES: [i32; 4] = [8, 14, 232, 1450];
 
 
@@ -118,8 +119,8 @@ impl OutputPaths {
 pub(super) struct OutputCounters {
     bytes: AtomicU64,
     truncated: AtomicBool,
-    /// BL-372: per-job capture cap. Defaults to [`STREAM_CAP_BYTES`]; the file
-    /// worker raises it so a large but bounded response survives capture.
+    /// Per-job capture cap. Defaults to [`STREAM_CAP_BYTES`]; the file worker
+    /// raises it so a large but bounded response survives capture.
     cap_bytes: u64,
 }
 
@@ -141,15 +142,15 @@ impl OutputCounters {
 
 pub(super) struct JobEntry {
     pub(super) job_id: String,
-    /// PLAN-0379 T3.5: owning workspace, recorded at start so a mode switch can
-    /// terminate every execution that was started under the previous mode.
+    /// Owning workspace, recorded at start so a mode switch can terminate every
+    /// execution that was started under the previous mode.
     workspace_id: Option<String>,
     handle: JobHandle,
     job_object: Arc<sys::JobObject>,
     pub(super) child: Mutex<Option<Child>>,
-    /// D-1985: `windows-mxc` runs in-process; this handle owns the live SDK
-    /// process so cancel/timeout terminate the real process rather than only
-    /// abandoning a wait result.
+    /// `windows-mxc` runs in-process; this handle owns the live SDK process so
+    /// cancel/timeout terminate the real process rather than only abandoning a
+    /// wait result.
     #[cfg(windows)]
     pub(super) sdk: Mutex<Option<SdkExecution>>,
     pub(super) state: Mutex<JobState>,
@@ -229,7 +230,7 @@ impl JobEngine {
         self.jobs.lock().expect("job table poisoned").len()
     }
 
-    /// PLAN-0391: backend-agnostic active-job probe for one workspace.
+    /// Backend-agnostic active-job probe for one workspace.
     ///
     /// The engine records the owning workspace at start for every backend, so
     /// this works for host/MXC where the Docker `exec` path does not exist.
@@ -257,12 +258,12 @@ impl JobEngine {
     }
 
     /// Starts a job. Re-starts with the same `job_id` are idempotent and return
-    /// the existing handle (decision #20).
+    /// the existing handle.
     pub fn start(&self, job_id: &str, plan: LaunchPlan) -> Result<JobHandle, JobEngineError> {
         self.start_in_workspace_with_stdin(None, job_id, plan, None)
     }
 
-    /// PLAN-0379 T3.5: like [`Self::start`], but records the owning workspace so
+    /// Like [`Self::start`], but records the owning workspace so
     /// [`Self::terminate_workspace`] can end everything a previous execution
     /// mode left behind.
     pub fn start_in_workspace(
@@ -292,7 +293,7 @@ impl JobEngine {
         )
     }
 
-    /// BL-372: like [`Self::start_in_workspace_with_stdin`] but with an explicit
+    /// Like [`Self::start_in_workspace_with_stdin`] but with an explicit
     /// capture cap. The file worker needs a larger budget than the 1 MiB default
     /// because its whole stdout *is* the JSON response; without this the capture
     /// layer (`pump_stream`) drains everything past the cap and the caller can
@@ -326,7 +327,7 @@ impl JobEngine {
         }
     }
 
-    /// PLAN-0379 T3.5: cancel and clean every job started by one workspace.
+    /// Cancel and clean every job started by one workspace.
     /// Terminal jobs are cleaned too, so their handles and output do not outlive
     /// the execution mode they were started under. Returns the number of jobs
     /// addressed.

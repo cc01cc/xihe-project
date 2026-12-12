@@ -4,7 +4,7 @@
 //! 并发模型是**单 owner 的 `&mut self`**（v1 单飞，与 `mcp_session` 的 FIFO 口径一致）：
 //! 要并发就开多个 runner，而不是共享一个 runner。
 //!
-//! 四条硬性质（D-61）：
+//! 四条硬性质：
 //!
 //! 1. **独立 PID**：插件跑在自己的进程里（Windows 侧额外不共享控制台窗口；Unix 侧自成进程组），
 //!    Runtime 进程崩溃不会连带插件里的用户代码；反过来插件被杀也不影响 Runtime。
@@ -34,7 +34,7 @@ pub const STDERR_TAIL_LINES: usize = 40;
 /// 单行 stderr 的截断上限。
 pub const MAX_STDERR_LINE_BYTES: usize = 8 * 1024;
 
-/// 进程级状态。**不要**跟 binding 五态机（T2.5）混用：这里只描述"进程活着没"。
+/// 进程级状态。**不要**跟 binding 五态机混用：这里只描述"进程活着没"。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunnerState {
     /// 已 spawn，`initialize` 还没回。
@@ -72,7 +72,7 @@ impl RunnerState {
     }
 }
 
-/// 健康快照。T2.4b 的 internal API 直接序列化它（camelCase）。
+/// 健康快照。CP 的 internal API 直接序列化它（camelCase）。
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunnerHealth {

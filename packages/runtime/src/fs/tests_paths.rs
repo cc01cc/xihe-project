@@ -47,7 +47,7 @@
     #[test]
     fn test_resolve_path_accepts_relative() {
         // resolve_read_path canonicalizes the path; a missing path returns
-        // FileNotFound (PLAN-0427), while pure lexical checks use lexically_safe.
+        // FileNotFound, while pure lexical checks use lexically_safe.
         let dir = tempfile::tempdir().unwrap();
         let ws = dir.path().to_str().unwrap();
         fs::write(dir.path().join("bar.txt"), "data").unwrap();
@@ -58,7 +58,7 @@
         );
     }
 
-    // PLAN-0427 T1.3: ENOENT classifies as FileNotFound (absence), not PathTraversal.
+    // ENOENT classifies as FileNotFound (absence), not PathTraversal.
     #[test]
     fn test_resolve_read_missing_file_is_file_not_found() {
         let dir = tempfile::tempdir().unwrap();
@@ -81,7 +81,7 @@
         );
     }
 
-    // PLAN-0427 T1.3/B4: a symlink loop canonicalizes with ELOOP (not NotFound)
+    // A symlink loop canonicalizes with ELOOP (not NotFound)
     // and must stay PathTraversal -> REST 403.
     #[cfg(unix)]
     #[test]
@@ -113,7 +113,7 @@
         );
     }
 
-    // ---- PLAN-0639 D39-5: per-root resolution (先定根、再解析) ----
+    // ---- per-root resolution: choose the declared root first, then resolve ----
 
     #[test]
     fn select_root_boundary_requires_an_explicit_root_id() {
@@ -219,7 +219,7 @@
     fn resolve_read_path_for_root_rejects_lexical_escape_from_declared_root() {
         // base/outside.txt is a real file sitting NEXT TO the declared root.
         // Declared in root-b, the path "../outside.txt" must not reach it —
-        // the lexical stage pins every resolution to its declared root (D39-5).
+        // the lexical stage pins every resolution to its declared root.
         let base = tempfile::tempdir().unwrap();
         let declared = base.path().join("declared");
         std::fs::create_dir_all(&declared).unwrap();
@@ -252,9 +252,9 @@
         assert!(err.to_string().contains("ROOT_ID_REQUIRED"), "got {err}");
     }
 
-    // D39-5 #2/#3: a symlink inside the declared root that points into another
-    // root canonicalizes outside the declared root → SymlinkEscape, same code
-    // and meaning as the legacy single-root symlink escape.
+    // A symlink inside the declared root that points into another root
+    // canonicalizes outside the declared root → SymlinkEscape, the same code
+    // and meaning as the single-root symlink escape.
     #[test]
     fn resolve_read_path_for_root_rejects_cross_root_symlink() {
         let primary = tempfile::tempdir().unwrap();
@@ -288,7 +288,7 @@
             "cross-root symlink must be SymlinkEscape, got {err}"
         );
         // The symlink target itself resolves fine under the primary-root
-        // boundary: the boundary, not the path string, is what D39-5 pins down.
+        // boundary: the boundary, not the path string, is what fixes the resolution.
         let legacy = resolve_read_path_for_root(
             "secret.txt",
             primary.path().to_str().unwrap(),

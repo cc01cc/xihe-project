@@ -1,6 +1,4 @@
 //! Router construction, materialization, one-shot dispatch and direct attach.
-//!
-//! task-1269: moved verbatim out of `executor.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -14,11 +12,10 @@ impl WorkspaceExecutionRouter {
         mut payload: Value,
         binary: Option<&[u8]>,
     ) -> Result<Value> {
-        // task-1723: an MXC file-worker launch must always derive its grant
-        // from the same spec as the boundary check. Primary-root requests
-        // included: skipping the fetch there would leave the plan with no
-        // isolation and let the legacy workspace write grant reappear under
-        // `scoped`.
+        // An MXC file-worker launch must always derive its grant from the same
+        // spec as the boundary check. Primary-root requests included: skipping
+        // the fetch there would leave the plan with no isolation and let the
+        // workspace-wide write grant reappear under `scoped`.
         let roots = self.ensurer.declared_roots(workspace_id).await?;
         let root_paths = roots.paths();
         let boundary = fs::select_root_boundary(&root_paths, root_id)?;
@@ -168,13 +165,13 @@ impl WorkspaceExecutionRouter {
         }
     }
 
-    /// In-flight execution registry (PLAN-0317 T2.1); cancel requests (T2.3)
-    /// address executions through their canonical `toolCallId`.
+    /// In-flight execution registry; cancel requests address executions
+    /// through their canonical `toolCallId`.
     pub fn in_flight(&self) -> Arc<InFlightExecutions> {
         self.in_flight.clone()
     }
 
-    /// PLAN-0382 T1.1: last materialized execution mode of this workspace
+    /// Last materialized execution mode of this workspace
     /// in this Runtime lifetime (`None` = never materialized here → facts
     /// report `null` fields and CP maps them to `env_status=unknown`).
     pub fn execution_mode(&self, workspace_id: &str) -> Option<String> {
@@ -194,7 +191,7 @@ impl WorkspaceExecutionRouter {
         Ok(self.ensure(workspace_id).await?.execution_mode)
     }
 
-    /// PLAN-0317 T2.9：追偿未确认终止；返回需要回调 CP 的迟到终止列表。
+    /// 追偿未确认终止；返回需要回调 CP 的迟到终止列表。
     pub async fn retry_unconfirmed_terminations(&self) -> Vec<LateTermination> {
         self.in_flight.retry_unconfirmed(&self.docker).await
     }
@@ -203,9 +200,9 @@ impl WorkspaceExecutionRouter {
         &self,
         workspace_id: &str,
     ) -> Result<crate::gateway::XiheRuntimeInstance> {
-        // PLAN-0344 T1.3（决策 #3）：若本次 ensure 会激活一个暂停容器
-        // （M-2 unpause 路径），恢复后把暂停时长计入 job 计时，避免
-        // 「解冻即 timeout」的误杀。paused 判定为内存态，不产生额外 exec。
+        // 若本次 ensure 会激活一个暂停容器（M-2 unpause 路径），恢复后把暂停时长
+        // 计入 job 计时，避免「解冻即 timeout」的误杀。
+        // paused 判定为内存态，不产生额外 exec。
         let was_paused = self.ensurer.workspace_is_paused(workspace_id).await;
         let instance = self
             .ensurer
@@ -235,7 +232,7 @@ impl WorkspaceExecutionRouter {
                 }
             }
         }
-        // PLAN-0379 T3.5：CP 切换执行模式会推进 generation，本次物化因此拿到
+        // CP 切换执行模式会推进 generation，本次物化因此拿到
         // 新模式；旧模式遗留的 Job 与一次性执行必须在这里终止，避免旧句柄、
         // 旧进程跨越模式存活（CP 侧另有 WORKSPACE_BUSY 兜底 durable job）。
         let current_mode = instance.execution_mode.clone();
@@ -259,7 +256,7 @@ impl WorkspaceExecutionRouter {
         Ok(instance)
     }
 
-    /// PLAN-0533: delegate to the single implementation in `workspace.rs` so the
+    /// Delegate to the single implementation in `workspace.rs` so the
     /// stack prefix cannot drift between the two call sites.
     pub(crate) fn container_name(workspace_id: &str) -> String {
         crate::workspace::container_name(workspace_id)
@@ -292,11 +289,11 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// task-2089: route one file operation to its explicitly selected declared
-    /// root. The operation resolves against that root's own host path; there is
+    /// Route one file operation to its explicitly selected declared root.
+    /// The operation resolves against that root's own host path; there is
     /// no first-root fallback (serving another root would be a boundary lie).
     ///
-    /// task-958 (R50/R54/R55): there is no primary/secondary privilege split.
+    /// There is no primary/secondary privilege split.
     /// `declared_root_operation_support` decides by `(execution mode, access)`;
     /// `windows-host` resolves each root on the host, `windows-mxc` grants every
     /// declared root in the policy and routes the file worker by `rootId`, and
@@ -531,8 +528,8 @@ impl WorkspaceExecutionRouter {
                         .or_else(|| payload.get("truncate_limit"))
                         .and_then(Value::as_u64),
                 );
-                // PLAN-0397：一次性命令也进 Job Object（与 Job 同一归属/终止实现）。
-                // 返回契约与改造前逐字一致（spec/oneshot-job-contract.md §1）。
+                // 一次性命令也进 Job Object（与 Job 同一归属/终止实现）。
+                // 返回契约与一次性命令一致（spec/workspace/sandbox-backend.md）。
                 let tool_call_id = payload
                     .get("toolCallId")
                     .or_else(|| payload.get("requestId"))
@@ -540,8 +537,8 @@ impl WorkspaceExecutionRouter {
                     .map(str::to_string)
                     .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                 let job_id = format!("oneshot-{workspace_path}-{tool_call_id}");
-                // PLAN-0397：直连命令登记进 in-flight 注册表，取消请求经 token 命中。
-                // PLAN-0463：带上请求 correlation 的 invocation id，迟到终止才能解析新 target。
+                // 直连命令登记进 in-flight 注册表，取消请求经 token 命中。
+                // 带上请求 correlation 的 invocation id，迟到终止才能解析新 target。
                 let registration = self.in_flight.register_with_invocation(
                     workspace_id,
                     &tool_call_id,
