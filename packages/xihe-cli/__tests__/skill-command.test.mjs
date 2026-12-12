@@ -239,8 +239,8 @@ test('help lists every skill command form', async () => {
 });
 
 
-// task-25 C（盘点 P2-1）：五处「已实现未列 help」漂移的静态门 —— 每条 usage 必须列出对应参数。
-test('help documents the five formerly-missing flags (task-25 P2-1)', async () => {
+// Static drift gate: every implemented flag must appear on its usage line.
+test('help lists every implemented flag', async () => {
   const result = await runCommand(['help'], { env: {}, promptSecret: noPrompt });
   assert.equal(result.exitCode, 0);
   const text = result.data.help;
@@ -263,7 +263,7 @@ test('help documents the five formerly-missing flags (task-25 P2-1)', async () =
 test('an unknown skill subcommand is refused instead of completing silently', async () => {
   const result = await runCommand(['skill', 'frobnicate'], { env: {}, promptSecret: noPrompt });
 
-  // PLAN-0643 T3.6: INVALID_ARGUMENT is a usage error and answers 2 (was 1 before the frozen table).
+  // INVALID_ARGUMENT belongs to the usage-error table, so it answers 2.
   assert.equal(result.exitCode, 2);
   assert.equal(result.error.code, 'INVALID_ARGUMENT');
   assert.match(result.error.message, /Unknown skill command/);

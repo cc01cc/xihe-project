@@ -174,7 +174,7 @@ test('session participants + chat send: contract shapes, code passthrough, and -
     const policy = await run(['session', 'participants', 'policy', '--session', 's-1', '--participant', 'part-1',
       '--wake', 'MENTION', '--respond', 'MUTED', '--json']);
     assert.equal(policy.exitCode, 0);
-    // 0624 M5: 切回普通 wake 时显式清 wake_config（null = 显式清除）。
+    // 切回普通 wake 时显式清 wake_config（null = 显式清除）。
     assert.deepEqual(state.lastPatchBody, { wakePolicy: 'MENTION', respondPolicy: 'MUTED', wakeConfig: null });
 
     const emptyPolicy = await run(['session', 'participants', 'policy', '--session', 's-1', '--participant', 'part-1', '--json']);
@@ -198,7 +198,7 @@ test('session participants + chat send: contract shapes, code passthrough, and -
     assert.equal(forbidden.exitCode, 1);
     assert.equal(forbidden.error.code, 'PARTICIPANT_CAP_DENIED');
 
-    // PLAN-0624 M5: wake=SCHEDULE + wake_config（V94）
+    // wake=SCHEDULE carries wake_config; switching back to another mode clears it.
     const schedule = await run(['session', 'participants', 'policy', '--session', 's-1', '--participant', 'part-1',
       '--wake', 'SCHEDULE', '--interval', '30', '--jitter', '5', '--max-concurrent', '2', '--json']);
     assert.equal(schedule.exitCode, 0, JSON.stringify(schedule.error));
@@ -237,7 +237,7 @@ test('session participants + chat send: contract shapes, code passthrough, and -
 });
 
 
-test('PLAN-0643 T3.1/V44: chat run reports the CP run status (--json carries status)', async (t) => {
+test('chat run reports the CP run status (--json carries status)', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -252,7 +252,7 @@ test('PLAN-0643 T3.1/V44: chat run reports the CP run status (--json carries sta
 });
 
 
-test('PLAN-0643 T3.1: --attempts/--trace attach the side reads', async (t) => {
+test('--attempts/--trace attach the side reads', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -266,7 +266,7 @@ test('PLAN-0643 T3.1: --attempts/--trace attach the side reads', async (t) => {
 });
 
 
-test('PLAN-0643 T3.2/V44: chat cancel is idempotent (a second call still succeeds)', async (t) => {
+test('chat cancel is idempotent (a second call still succeeds)', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -285,7 +285,7 @@ test('PLAN-0643 T3.2/V44: chat cancel is idempotent (a second call still succeed
 });
 
 
-test('PLAN-0643 T3.3/V44: chat approvals outputs the pending array', async (t) => {
+test('chat approvals outputs the pending array', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -300,7 +300,7 @@ test('PLAN-0643 T3.3/V44: chat approvals outputs the pending array', async (t) =
 });
 
 
-test('PLAN-0643 T3.3: chat approve/reject POST the decision body', async (t) => {
+test('chat approve/reject POST the decision body', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -318,7 +318,7 @@ test('PLAN-0643 T3.3: chat approve/reject POST the decision body', async (t) => 
 });
 
 
-test('PLAN-0643 V45: chat send carries an Idempotency-Key; an explicit key is reused', async (t) => {
+test('chat send carries an Idempotency-Key; an explicit key is reused', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -344,7 +344,7 @@ test('PLAN-0643 V45: chat send carries an Idempotency-Key; an explicit key is re
 });
 
 
-test('PLAN-0643 V46/V10: session list/get/export hit their endpoints; --workspace injects the header', async (t) => {
+test('session list/get/export hit their endpoints; --workspace injects the header', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -370,7 +370,7 @@ test('PLAN-0643 V46/V10: session list/get/export hit their endpoints; --workspac
 });
 
 
-test('PLAN-0643 V46: session export prints the Markdown document (human output)', async (t) => {
+test('session export prints the Markdown document (human output)', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -387,7 +387,7 @@ test('PLAN-0643 V46: session export prints the Markdown document (human output)'
 });
 
 
-test('PLAN-0643 V12: conflicting --workspace and XIHE_WORKSPACE_ID exit 2; agreeing values pass', async (t) => {
+test('conflicting --workspace and XIHE_WORKSPACE_ID exit 2; agreeing values pass', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -411,7 +411,7 @@ test('PLAN-0643 V12: conflicting --workspace and XIHE_WORKSPACE_ID exit 2; agree
 });
 
 
-test('PLAN-0643 T3.5/V12b: XIHE_WORKSPACE_ID alone injects the header via the fetch wrapper', async (t) => {
+test('XIHE_WORKSPACE_ID alone injects the header via the fetch wrapper', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 
@@ -424,7 +424,7 @@ test('PLAN-0643 T3.5/V12b: XIHE_WORKSPACE_ID alone injects the header via the fe
 });
 
 
-test('PLAN-0643 M6-2: unknown chat/session subcommands are usage errors', async (t) => {
+test('unknown chat/session subcommands are usage errors', async (t) => {
   const cp = await startChatSessionMock();
   t.after(() => cp.close());
 

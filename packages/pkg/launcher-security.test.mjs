@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0650 A-4: the packaging security gate, pinned as a static test.
+ * The packaging security gate, pinned as a static test.
  *
  * Why a text-level test instead of a Java test: the launcher is a single file compiled by
  * `javac` inside `packages/pkg/build-installer.mjs` — there is no Java test harness, no test
@@ -97,7 +97,7 @@ test('all three dev-key fallbacks are still explicitly disabled', () => {
   }
 });
 
-test('D-1818 (task-205): the packaged CP seeds the instance admin so FIRST-RUN.txt holds', () => {
+test('the packaged CP seeds the instance admin so FIRST-RUN.txt holds', () => {
   assert.ok(
     source.includes('cpEnv.put("XIHE_SEED_ADMIN", "true")'),
     'Launcher.java must set XIHE_SEED_ADMIN=true in cpEnv: DataSeeder defaults ' +
@@ -120,7 +120,7 @@ test('provider origins are seeded by the instance migration, not injected by the
   );
 });
 
-test('task-1730: database credentials and roles are separated, and Agent/Runtime receive no DSN', () => {
+test('database credentials and roles are separated, and Agent/Runtime receive no DSN', () => {
   for (const key of ['pg.bootstrap.password', 'pg.migrator.password', 'pg.cp.password',
     'pg.backup.password']) {
     assert.ok(source.includes(`"${key}"`), `Launcher must generate and require ${key}`);
@@ -182,7 +182,7 @@ test('the security gate machinery is present (attestation, log signatures, exit 
   assert.ok(source.includes('restoreAcl('), 'the ACL failure path (restore) is gone');
 });
 
-test('BL-204 A(1): the security-level log list is explicit, ordered and source-attributed', () => {
+test('the security-level log list is explicit, ordered and source-attributed', () => {
   // The list itself: one entry per signature, each with its CP file:line. A keyword/regex match
   // would fail this test because the sources are asserted verbatim.
   assert.ok(
@@ -210,7 +210,7 @@ test('BL-204 A(1): the security-level log list is explicit, ordered and source-a
   );
 });
 
-test('BL-204 A(2): an unprovable ACL is a refusal, and the old file survives it', () => {
+test('an unprovable ACL is a refusal, and the old file survives it', () => {
   assert.ok(
     /static\s+final\s+String\s+CODE_SECRETS_ACL\s*=\s*"LAUNCHER_SECRETS_ACL_UNHARDENED"/.test(source),
     'CODE_SECRETS_ACL is gone: an ACL failure would be a warning again',
@@ -240,10 +240,10 @@ test('BL-204 A(2): an unprovable ACL is a refusal, and the old file survives it'
   'the failure path must drop the tmp file and rethrow');
 });
 
-test('PLAN-0650 A-2 gap: loading an existing secrets file re-asserts the DACL', () => {
-  // The regression this pins: loadOrCreateSecrets used to read the existing file and hand it back
-  // without touching the DACL, so a pre-BL-204 file (three inherited ACEs) stayed inherited for the
-  // life of the install while the create-path gate reported green.
+test('loading an existing secrets file re-asserts the DACL', () => {
+  // What this pins: loadOrCreateSecrets must not read an existing file and hand it back without
+  // touching the DACL, or a file with three inherited ACEs stays inherited for the life of the
+  // install while the create-path gate reports green.
   const loadAt = source.indexOf('private Properties loadOrCreateSecrets');
   assert.ok(loadAt > 0, 'loadOrCreateSecrets() not found — this gate would be vacuous');
   const loadBody = source.slice(loadAt, source.indexOf('private boolean persistSecrets', loadAt));
@@ -274,8 +274,8 @@ test('PLAN-0650 A-2 gap: loading an existing secrets file re-asserts the DACL', 
   );
 });
 
-test('PLAN-0650 A-2 gap: the create-race reuse path re-hardens before returning', () => {
-  // Two launchers can start against an install that already has a legacy file; the loser of the
+test('the create-race reuse path re-hardens before returning', () => {
+  // Two launchers can start against an install that already has a secrets file; the loser of the
   // create race then reads that file. The winner hardened before its own ATOMIC_MOVE, but the file
   // it won against may never have been hardened at all, so this path needs the same re-assert.
   const loadAt = source.indexOf('private Properties loadOrCreateSecrets');
@@ -293,7 +293,7 @@ test('PLAN-0650 A-2 gap: the create-race reuse path re-hardens before returning'
     'the race branch must re-harden after loading the winner file and before returning it');
 });
 
-test('BL-204 A(3): no nullable value can reach the child environment', () => {
+test('no nullable value can reach the child environment', () => {
   // The assembly must reject a blank/missing value before it can be put into the env map, and the
   // pre-flight sweep must keep listing exactly the keys the env assembly consumes.
   const envAt = source.indexOf('private Map<String, String> securityEnv');
@@ -394,7 +394,7 @@ test('the security log gate runs on the cp phase, not only on failure', () => {
   );
 });
 
-test('T3.1a: three directional tokens plus the operator token replace the shared service.token', () => {
+test('three directional tokens plus the operator token replace the shared service.token', () => {
   const required = /REQUIRED_SECRET_KEYS\s*=\s*List\.of\(([\s\S]*?)\);/.exec(source);
   assert.ok(required, 'REQUIRED_SECRET_KEYS was not found');
   for (const key of [
@@ -460,7 +460,7 @@ test('T3.1a: three directional tokens plus the operator token replace the shared
   );
 });
 
-test('T3.1a: an existing secrets file gains only the missing stack secrets', () => {
+test('an existing secrets file gains only the missing stack secrets', () => {
   assert.ok(source.includes('ensureStackSecrets('), 'the supplement path is gone');
   assert.ok(source.includes('persistSecretsUpdate('), 'the supplement is never written back');
   assert.ok(source.includes('newDistinctStackSecret('), 'generated secrets are not checked for duplicates');

@@ -1,8 +1,8 @@
 import { CliError, requestJson } from './provider.mts';
 
-// PLAN-0574 M2 read-only surface. Every command is passthrough-first: the CLI
-// validates only what the design fixes (enum/integer arguments) and forwards
-// server bodies and error codes unchanged (I7/I8).
+// Read-only surface. Every command is passthrough-first: the CLI validates only what the
+// contract fixes (enum/integer arguments) and forwards server bodies and error codes
+// unchanged.
 
 const JOB_OUTPUT_DEFAULT_LIMIT = 65_536;
 const JOB_OUTPUT_MAX_LIMIT = 1_048_576;
@@ -62,7 +62,7 @@ function endpointView(result, { pickBody = true }: any = {}) {
   };
 }
 
-// T2.1: aggregate /status, /health and /version, keeping each failure separate.
+// Aggregate /status, /health and /version, keeping each failure separate.
 // A partial success is reported as degraded and never as fully healthy, and
 // /health (permitAll) never overrides /status's own verdict.
 export async function collectStatus({ apiBase, fetchImpl, token }: any) {
@@ -231,8 +231,8 @@ export async function runScheduledTaskList({ apiBase, fetchImpl, token, workspac
   };
 }
 
-// T3.1: POST with no body; the server's idempotency (`changed:false` for an
-// already-terminal job) is passed through untouched (I7). A lost connection or
+// POST with no body; the server's idempotency (`changed:false` for an
+// already-terminal job) is passed through untouched. A lost connection or
 // a post-write 5xx surfaces as OPERATION_OUTCOME_UNKNOWN and is never replayed.
 // The contract requires jobId/status/changed on 2xx; anything else is a broken
 // response and must fail explicitly instead of synthesizing `changed:false`.
@@ -261,7 +261,7 @@ export async function runJobCancel({ apiBase, fetchImpl, token, workspaceId, job
   };
 }
 
-// T3.2: preview only. The request body is strictly {"sliceRef": "..."} (extra
+// Preview only. The request body is strictly {"sliceRef": "..."} (extra
 // keys are rejected by CP with 400) and nothing is reverted by this command.
 // The contract requires sliceRef/counts/entries/truncated on 2xx; anything else
 // (204, null, empty object) fails explicitly instead of synthesizing a preview.

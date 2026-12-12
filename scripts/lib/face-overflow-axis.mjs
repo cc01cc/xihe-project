@@ -1,9 +1,9 @@
 /**
- * task-852（W2）：核心面「页面根 + 代表性容器」双轴横向溢出判据（纯函数）。
+ * 核心面「页面根 + 代表性容器」双轴横向溢出判据（纯函数）。
  *
  * 只读页面根会漏掉被 `overflow-x: hidden|auto` 静默裁剪的面板：根仍
- * `scrollWidth <= innerWidth`，容器却可以 4012/1910。task-844 在
- * `packages/ui/e2e/mock/helpers/face-overflow.ts` 里钉了同一口径；本模块是
+ * `scrollWidth <= innerWidth`，容器却可以 4012/1910。`packages/ui/e2e/mock/helpers/face-overflow.ts`
+ * 里钉了同一口径；本模块是
  * `scripts/webui-face-audit.mjs` 侧的无浏览器镜像，供 `--dry-run` 审计与单测共用。
  *
  * 判据（不放宽、不设面级豁免）：

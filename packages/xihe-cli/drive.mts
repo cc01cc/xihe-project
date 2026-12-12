@@ -1,58 +1,29 @@
 #!/usr/bin/env node
 /**
- * task-95 ② —— 把「建会话 → 发消息 → 等终态」变成**一条命令**，输出 **receipt**（机读）。
+ * `drive`: one command for「建会话 → 发消息 → 等终态」, answering with a machine-readable
+ * receipt. `chat send` and `events tail` each cover half the flow; both downstream consumers
+ * (webui self-review, non-interactive agent runs) need the whole verb with a deterministic
+ * terminal state.
  *
- * <h3>为什么需要它</h3>
- * <p>CLI 早就有 `chat send`（POST /api/v1/chat）与 `events tail`（GET /api/v1/events），
- * 但**没有一条「发一条消息并等到终态」的组合**；而这条组合正是两个下游共同的动词：</p>
- * <ul>
- *   <li>webui 自审：把页面推到固定点再截图（需要一个确定存在、确定终态的会话）；</li>
- *   <li>RSI：非交互跑一次 agent，把结果变成可判定的机器读数。</li>
- * </ul>
- * <p>没有它时，两处各自用「curl + 人眼看事件 + 猜多久算完」拼流程 —— 这与 task-93 要消灭的
- * 「靠人读当作判据」是同一种病。</p>
+ * Contract: reuses `SCHEMA_VERSION` / `VERDICTS` / `CODES` / `createReceipt` verbatim and
+ * keeps the fake-green rule — `verdict=pass` requires a positive `executed.events`, and a
+ * timeout is error, never pass. The gate name stays outside `GATES` on purpose, so
+ * `validateDriveReceipt` calls the shared validator and then subtracts exactly one problem,
+ * and only when `r.gate === 'drive-chat'` and the text matches /^未知门 /. That string
+ * coupling is the price; a negative case pins it.
  *
- * <h3>契约：借 receipt 的形状，但**不**进 GATES（Lead 裁定③ 方案 b）</h3>
- * <ul>
- *   <li><b>逐字复用</b> `SCHEMA_VERSION` / `VERDICTS` / `CODES` / `createReceipt`；</li>
- *   <li><b>复用「假绿」语义</b>：`verdict=pass` 但 `executed.events` 不是正数 ⇒ 判 error；
- *       超时同样判 error，不许 pass；</li>
- *   <li><b>不往 `GATES` 加第 8 条</b>，也不让旧的 receipt 汇总器认识 drive 门。</li>
- * </ul>
+ * The receipt directory is separate from the gate batches for the same reason: a gate
+ * summarizer reading an unknown gate would mark the whole batch ERROR. Terminal-state
+ * semantics: spec/session/chat-run-operation.md.
  *
- * <h3>为什么 `validateDriveReceipt` 不直接调 `validateReceipt` 就完事（必须说清）</h3>
- * <p>`packages/xhkit/src/lib/gate-receipt.mts#validateReceipt` 会做 `if (!GATES[r.gate]) problems.push('未知门 …')`
- * —— 它的结构判据全都可复用，**唯独这一条成员资格检查对 drive 恒假**。所以本文件的做法是：
- * 先调共享校验器，再按白名单减去一类问题，白名单是「**消息形态 + gate 取值**」双重限制：</p>
- * <pre>
- *   只有当 r.gate === 'drive-chat' 且问题文本命中 /^未知门 / 时才减去 ⇒ 其它任何 problem 一个都不吞
- *   别人塞一个未注册的其它 gate ⇒ 仍报错（用例里有一条负例钉着）
- * </pre>
- * <p>字符串耦合是这条写法的代价；对应的护栏是**用例**：一旦 task-93 那边改了「未知门」的文案，
- * 用例会红（而不是静默放行）。</p>
+ * Flow (each step is a CP precondition, in this order): login → resolve the session binding
+ * (READY chat connection + published api-request-template, else 409 API_TYPE_REBIND_REQUIRED)
+ * → create session + root branch → open SSE and wait for `connected` (POST /chat answers 409
+ * SSE_SUBSCRIPTION_REQUIRED while no emitter is registered) → POST /chat and poll
+ * GET /api/v1/chat/runs/{runId} to a terminal state → close the stream, settle the event
+ * count, delete the session unless `--keep-session`, emit the receipt.
  *
- * <h3>落盘目录**必须**与 gate receipts 分开</h3>
- * <p>drive receipt 的 `gate` 不在 `GATES` 里。若与门批次同目录，旧的 receipt 汇总器
- * 会读到一条「未知门」⇒ 整批判 ERROR（一行坏数据拖垮一批真门的结论）。故默认写
- * `<repo>/.tmp/xh/receipts/drive/`；**不要把这个目录挪到门批次目录下**（用例钉着）。
- * `.tmp` 已被 `.gitignore` 的 `*.tmp` 覆盖（`git check-ignore` 实测），不会污染工作树。</p>
- *
- * <h3>流程（每一步都是实测过的 CP 前置，不是抄来的顺序）</h3>
- * <ol>
- *   <li>登录（复用 `provider.mjs#login`：XIHE_TOKEN → 缓存 → 环境密码，绝不从 argv 读密码）；</li>
- *   <li>解析会话绑定（复用 `session-binding.mjs`：READY chat 连接 + 已发布 api-request-template，
- *       缺这两项 CP 会 409 API_TYPE_REBIND_REQUIRED）；</li>
- *   <li>建会话 + 取 root branch；</li>
- *   <li><b>先开 SSE 并等到 `connected`</b>：CP `ChatController.java:813` 要求
- *       `sseManager.hasEmitter(sessionId)`，否则 `POST /api/v1/chat` 直接 409
- *       `SSE_SUBSCRIPTION_REQUIRED`（传输前置，不是限流）；开着流的同时统计事件数；</li>
- *   <li>POST /chat → runId；轮询 `GET /api/v1/chat/runs/{runId}` 到终态
- *       （终态集取自 `ChatRunRepository`：succeeded/failed/partial/ambiguous/cancelled）；</li>
- *   <li>关流结算事件数 → 收尾（默认删掉本次建的会话；`--keep-session` 保留给截图用）→ 产 receipt。</li>
- * </ol>
- *
- * <p><b>退出码</b>（沿用 CLI 契约）：0 = pass；1 = fail/error（receipt 的 `verdict` 区分二者）；
- * 2 = 用法错误。`pass` 的唯一路径是「终态成功 **且** 事件数 > 0」。</p>
+ * Exit codes: 0 = pass; 1 = fail/error (the receipt `verdict` separates them); 2 = usage.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -111,12 +82,13 @@ function positiveSeconds(raw, fallback) {
     return value;
 }
 
-// ── task-34（PLAN-0689 B3）：SessionCreateRequest.required=[agentPrincipalId] ──────────────
-// CP 权威（只读核对，不改产品代码）：SessionService.createAgentSession 缺 principal ⇒ 400
-// INVALID_REQUEST "agentPrincipalId is required"；resolveCapFor → requireActiveWorkspaceBinding：
+// ── SessionCreateRequest.required=[agentPrincipalId] ──────────────────────────────
+// CP authority (read-only cross-check, product code untouched): createAgentSession without a
+// principal ⇒ 400 INVALID_REQUEST "agentPrincipalId is required"; resolveCapFor →
+// requireActiveWorkspaceBinding:
 //   未绑定 ⇒ 403 FORBIDDEN "Agent principal holds no role binding for this Workspace"
 //   已停用 ⇒ 409 AGENT_PRINCIPAL_DISABLED；不存在 ⇒ 404 AGENT_PRINCIPAL_NOT_FOUND。
-// drive 侧只做「显式指定 or 只读发现」+ 把 CP 的拒绝翻译成可读原因；绝不伪造 id、绝不自动建 principal。
+// drive 只做「显式指定 or 只读发现」并把 CP 的拒绝翻译成可读原因；绝不伪造 id、绝不自动建 principal。
 
 /** OpenAPI SessionCreateRequest.agentPrincipalId 是 format:uuid；用法层先拦非法形状（exit 2）。 */
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -214,7 +186,7 @@ function createClient({ apiBase, fetchImpl, token, workspaceId }: any) {
                 status: response.status,
                 body: parsed,
                 code: typeof parsed?.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(parsed.code) ? parsed.code : null,
-                // task-34: RFC 9457 problem detail（有界快照）——绑定校验失败时 receipt 要能给出可读原因。
+                // RFC 9457 problem detail（有界快照）——绑定校验失败时 receipt 要能给出可读原因。
                 detail: typeof parsed?.detail === 'string' ? parsed.detail.slice(0, 200) : null,
             };
         },
@@ -376,9 +348,9 @@ export function validateDriveReceipt(receipt, options = {}) {
     if (!receipt?.drive || typeof receipt.drive !== 'object') {
         problems.push('drive 缺失：receipt 必须说清「哪个会话、哪个 run、多少个事件」');
     } else {
-        // task-34: 建会话**之前**的失败（绑定解析 / principal 发现 / CP 拒绝 create）没有 sessionId，
+        // 建会话**之前**的失败（绑定解析 / principal 发现 / CP 拒绝 create）没有 sessionId，
         // 但必须保留可读原因 —— 空串 + created:false + runId:null 是「会话从未存在」的合法形状；
-        // 除此之外（已建会话 / 已有 run / 非字符串）仍按旧规则拒收，不放宽假绿缝。
+        // 除此之外（已建会话 / 已有 run / 非字符串）仍拒收，不放宽假绿缝。
         const neverCreated = receipt.drive.sessionId === '' && receipt.drive.created === false && receipt.drive.runId === null;
         if (!neverCreated && (typeof receipt.drive.sessionId !== 'string' || receipt.drive.sessionId.trim() === '')) {
             problems.push('drive.sessionId 为空');
@@ -430,7 +402,7 @@ export function commandLine({ workspaceId, content, timeoutSeconds, sessionId, k
         `--content <${content.length} chars>`,
         `--timeout ${timeoutSeconds}`,
         sessionId ? `--session ${sessionId}` : '',
-        // task-34: 显式 principal 才进可复现命令行；发现来源记在 drive.principalSource，不冒充显式参数。
+        // 显式 principal 才进可复现命令行；发现来源记在 drive.principalSource，不冒充显式参数。
         principalId ? `--principal ${principalId}` : '',
         keepSession ? '--keep-session' : '',
     ].filter(Boolean).join(' ');
@@ -487,7 +459,7 @@ export async function driveChat({
     const drive = {
         sessionId: sessionId ?? '',
         branchId: branchId ?? null,
-        // task-34: receipt 必须说清 principal 是谁、从哪来（explicit / discovered:*）；复用会话时为 null。
+        // receipt 必须说清 principal 是谁、从哪来（explicit / discovered:*）；复用会话时为 null。
         agentPrincipalId: null,
         principalSource: null,
         runId: null,
@@ -512,8 +484,8 @@ export async function driveChat({
                 drive.reason = resolved.error.code;
                 return ['error', CODES.E_UNPARSABLE, `无法解析会话绑定：${resolved.error.message}`];
             }
-            // task-34（PLAN-0689 B3）：agentPrincipalId 必填。显式 --principal 优先；否则只读发现。
-            // 落点 = drive 侧对 bindingRequestBody 返回值 spread 补字段（Lead 裁定：不动 session-binding.mjs）。
+            // agentPrincipalId 必填。显式 --principal 优先；否则只读发现。
+            // 落点 = drive 侧对 bindingRequestBody 返回值 spread 补字段（不动 session-binding.mjs）。
             if (principalId !== null) {
                 drive.agentPrincipalId = principalId;
                 drive.principalSource = 'explicit';
@@ -701,7 +673,7 @@ export async function runDriveCommand({ rest, env, fetchImpl, apiBase, promptSec
         throw usageError('drive requires a workspace: pass --workspace <wsId> or set XIHE_WORKSPACE_ID.');
     }
     const timeoutSeconds = positiveSeconds(parsed.values['--timeout'], DEFAULT_TIMEOUT_SECONDS);
-    // task-34: --principal 可选；给了就必须是 UUID 形状（OpenAPI format:uuid），空串按未给处理。
+    // --principal 可选；给了就必须是 UUID 形状（OpenAPI format:uuid），空串按未给处理。
     const principalRaw = typeof parsed.values['--principal'] === 'string' ? parsed.values['--principal'].trim() : '';
     if (principalRaw !== '' && !UUID_SHAPE.test(principalRaw)) {
         throw usageError('--principal must be an agent principal UUID (see xihe agent list).');

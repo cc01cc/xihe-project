@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T4.6/V49: events tail drains a closing stream line-by-line and exits 0', async (t) => {
+test('events tail drains a closing stream line-by-line and exits 0', async (t) => {
   const cp = await startEventsSseMock({
     frames: [
       { event: 'token', data: { text: 'hello' } },
@@ -122,7 +122,7 @@ test('PLAN-0643 T4.6/V49: events tail drains a closing stream line-by-line and e
 });
 
 
-test('PLAN-0643 T4.6/V49: events tail --follow exits 0 on Ctrl-C (injected signal)', async (t) => {
+test('events tail --follow exits 0 on Ctrl-C (injected signal)', async (t) => {
   const cp = await startEventsSseMock({
     frames: [{ event: 'token', data: { text: 'first' } }],
     closeAfter: false,
@@ -146,7 +146,7 @@ test('PLAN-0643 T4.6/V49: events tail --follow exits 0 on Ctrl-C (injected signa
 });
 
 
-test('PLAN-0643 T4.6/V49: events tail passes --since as Last-Event-ID and 403 fails closed', async (t) => {
+test('events tail passes --since as Last-Event-ID and 403 fails closed', async (t) => {
   const ok = await startEventsSseMock({
     frames: [{ event: 'token', data: { text: 'resumed' } }],
     closeAfter: true,
@@ -170,7 +170,7 @@ test('PLAN-0643 T4.6/V49: events tail passes --since as Last-Event-ID and 403 fa
 });
 
 
-test('PLAN-0643 T4.6: events tail usage errors stay exit 2', async (t) => {
+test('events tail usage errors stay exit 2', async (t) => {
   const cp = await startEventsSseMock({ frames: [], closeAfter: true });
   t.after(() => cp.close());
 

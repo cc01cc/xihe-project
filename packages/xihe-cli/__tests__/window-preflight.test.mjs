@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * task-25 A —— window-preflight（S0 硬停门）L0 单测。
+ * window-preflight（S0 硬停门）L0 单测。
  *
  * 全部注入（facts 夹具 / fake fetch / fake exec/spawn），**不起栈、不联网、不写真实收据目录**。
- * 验收口径（task-25 卡面 A）：
+ * 验收口径：
  *   ① 缺前置必 exit≠0（缺 READY 连接 / 缺 published 模板 / 栈不 healthy / CP 非 HEAD / 读数不可得）；
  *   ② EXPECT_DIRTY=0 时脏树必拦；
  *   ③ 显式放行路径留痕（reason 进 numbers.allowDirtyReason 与结论文本；无 reason 的放宽被拒）；
@@ -401,7 +401,7 @@ test('main: invalid EXPECT_DIRTY and missing --cp are usage errors (exit 2)', as
     }
 });
 
-/* ── 非交互 token fail-closed（lead 裁定 2026-11-17，task-30 窗口缺陷回归） ── */
+/* ── 非交互 token fail-closed ── */
 
 test('resolveTokenNonInteractive: XIHE_TOKEN wins; cache miss/expired throw metadata-only errors', async () => {
     const { resolveTokenNonInteractive } = await import('../window-preflight.mts');

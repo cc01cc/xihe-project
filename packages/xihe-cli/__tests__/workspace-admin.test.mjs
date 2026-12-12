@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T4.3/V48: workspace create posts direct_attach body with idempotency key', async (t) => {
+test('workspace create posts direct_attach body with idempotency key', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -118,7 +118,7 @@ test('PLAN-0643 T4.3/V48: workspace create posts direct_attach body with idempot
 });
 
 
-test('task-10: workspace create --roots sends CP object shape [{path,alias}] (comma form)', async (t) => {
+test('workspace create --roots sends CP object shape [{path,alias}] (comma form)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -142,7 +142,7 @@ test('task-10: workspace create --roots sends CP object shape [{path,alias}] (co
 });
 
 
-test('task-10: workspace create --roots accepts the JSON object array (path + alias)', async (t) => {
+test('workspace create --roots accepts the JSON object array (path + alias)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -157,7 +157,7 @@ test('task-10: workspace create --roots accepts the JSON object array (path + al
 });
 
 
-test('task-10: workspace create --roots rejects a JSON string array (no legacy wire shape)', async (t) => {
+test('workspace create --roots rejects a JSON string array (no legacy wire shape)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -172,7 +172,7 @@ test('task-10: workspace create --roots rejects a JSON string array (no legacy w
 });
 
 
-test('task-10: workspace create rejects malformed --roots before any CP call (usage)', async (t) => {
+test('workspace create rejects malformed --roots before any CP call (usage)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -198,7 +198,7 @@ test('task-10: workspace create rejects malformed --roots before any CP call (us
 });
 
 
-test('PLAN-0643 T4.3: workspace create warns before a managed_import call (docker frozen)', async (t) => {
+test('workspace create warns before a managed_import call (docker frozen)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -215,7 +215,7 @@ test('PLAN-0643 T4.3: workspace create warns before a managed_import call (docke
 });
 
 
-test('PLAN-0643 T4.3: workspace create rejects direct_attach without a location (usage, no request)', async (t) => {
+test('workspace create rejects direct_attach without a location (usage, no request)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -228,7 +228,7 @@ test('PLAN-0643 T4.3: workspace create rejects direct_attach without a location 
 });
 
 
-test('PLAN-0643 T4.3/V48: workspace delete requires --yes in a non-interactive session', async (t) => {
+test('workspace delete requires --yes in a non-interactive session', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -248,7 +248,7 @@ test('PLAN-0643 T4.3/V48: workspace delete requires --yes in a non-interactive s
 });
 
 
-test('PLAN-0643 T4.3/V48: workspace members read/add/role/remove hit the expected method+path', async (t) => {
+test('workspace members read/add/role/remove hit the expected method+path', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -288,7 +288,7 @@ test('PLAN-0643 T4.3/V48: workspace members read/add/role/remove hit the expecte
 });
 
 
-test('PLAN-0643 T4.3/V48: workspace roots write verbs hit the expected method+path', async (t) => {
+test('workspace roots write verbs hit the expected method+path', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 

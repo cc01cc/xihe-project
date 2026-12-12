@@ -1,14 +1,12 @@
 import { CliError, login, parseOptions, promptSecret as defaultPromptSecret, requestJson } from './provider.mts';
 import fs from 'node:fs';
 
-// PLAN-0643 T2 (M6-1): the config domain surface. Reads are passthrough-first
-// (design D23): the CLI validates only what the design fixes (layer enum,
-// positional counts) and forwards CP bodies and error codes unchanged via
-// preserveServerCodes (INVALID_DOMAIN, CONFIG_KEY_LOCKED, CONFIG_ENV_LOCKED,
-// NOT_LOCKABLE … surface verbatim). Writes are instance-layer single keys
-// (design D2, T2.2/T2.7); user/workspace layers are whole-domain via --file
-// (design D1, T2.4); per-key user/workspace writes stay T2.6 (not in this PLAN).
-// Locked-key 409s print a config-locks hint on stderr (V41).
+// The config domain surface. Reads are passthrough-first: the CLI validates only the
+// shape it must (layer enum, positional counts) and forwards CP bodies and error codes
+// unchanged via preserveServerCodes (INVALID_DOMAIN, CONFIG_KEY_LOCKED,
+// CONFIG_ENV_LOCKED, NOT_LOCKABLE … surface verbatim). Writes cover instance-layer
+// single keys and whole-domain user/workspace layers via --file; per-key user/workspace
+// writes are not offered. Locked-key 409s print a config-locks hint on stderr.
 
 const CONFIG_LAYERS = new Set(['instance', 'user', 'workspace']);
 const LOCK_CODES = new Set(['CONFIG_KEY_LOCKED', 'CONFIG_ENV_LOCKED']);
@@ -46,8 +44,8 @@ function workspaceContext(options, env) {
 function optionalRevision(options) {
   const raw = options['--revision'];
   if (raw === undefined) return undefined;
-  // CP revisions are Java `long` epoch-millis values (13 digits today), so the
-  // bound is the long digit range, not the old 9-digit guess (PLAN-0643 V43).
+  // CP revisions are Java `long` epoch-millis values (13 digits today), so the bound is
+  // the full long digit range.
   if (!/^\d{1,19}$/.test(String(raw))) {
     throw new CliError('INVALID_ARGUMENT', '--revision must be a non-negative integer.');
   }
@@ -67,7 +65,7 @@ function buildQuery(params) {
   return query === '' ? '' : `?${query}`;
 }
 
-/** V41: 409 lock rejections keep the CP code and point at the config-locks surface. */
+/** 409 lock rejections keep the CP code and point at the config-locks surface. */
 async function hintConfigLocks(error, stderr) {
   if (error instanceof CliError && LOCK_CODES.has(error.code)) {
     stderr?.write('# hint: this config key is locked; inspect it with `xihe config-locks list <domain>` and clear it with `xihe config-locks delete <domain> <key>`.\n');
@@ -75,10 +73,10 @@ async function hintConfigLocks(error, stderr) {
   throw error;
 }
 
-// T2.1: GET /api/v1/config/{domain}. Without --layer the CLI reads the merged
-// effective view and always asks for includeMeta so envOverridden is visible
-// (V36); an explicit --layer reads the raw single-layer rows and adds meta only
-// on --include-meta. workspaceId rides the query string (spec §7, V11).
+// GET /api/v1/config/{domain}. Without --layer the CLI reads the merged effective view
+// and always asks for includeMeta so envOverridden is visible; an explicit --layer reads
+// the raw single-layer rows and adds meta only on --include-meta. workspaceId rides the
+// query string.
 export async function runConfigGet({ apiBase, fetchImpl, token, options, positionals, env }: any) {
   requirePositionalCount(positionals, 1, '<domain>');
   const domain = requireDomain(positionals);
@@ -101,10 +99,10 @@ export async function runConfigGet({ apiBase, fetchImpl, token, options, positio
   };
 }
 
-// T2.2: single-key instance write (design D2). CP only offers a whole-domain
-// PUT, so the CLI read-modify-writes the raw instance rows (ConfigService
-// layerEntries — no code defaults, no env overlay) and then re-reads to verify
-// (D23). user/workspace layers are rejected CLI-side (V39) — that is T2.6.
+// Single-key instance write. CP only offers a whole-domain PUT, so the CLI
+// read-modify-writes the raw instance rows (ConfigService layerEntries — no code
+// defaults, no env overlay) and then re-reads to verify. user/workspace layers are
+// rejected CLI-side.
 export async function runConfigSet({ apiBase, fetchImpl, token, options, positionals, stderr }: any) {
   requirePositionalCount(positionals, 3, '<domain> <key> <value>');
   const [domain, key, value] = positionals.map((item) => String(item).trim());
@@ -141,7 +139,7 @@ export async function runConfigSet({ apiBase, fetchImpl, token, options, positio
   };
 }
 
-// T2.7: delete one instance key (DELETE /api/v1/config/instance/{domain}/{key}).
+// Remove one instance key via `DELETE /api/v1/config/instance/{domain}/{key}`.
 // Idempotent on the CP side; 409 lock codes pass through with the locks hint.
 export async function runConfigUnset({ apiBase, fetchImpl, token, positionals, stderr }: any) {
   requirePositionalCount(positionals, 2, '<domain> <key>');
@@ -154,8 +152,8 @@ export async function runConfigUnset({ apiBase, fetchImpl, token, positionals, s
   return { kind: 'config-unset', domain, key, layer: 'instance', status: 'ok' };
 }
 
-// T2.3: GET /api/v1/config/{domain}/meta (layer is required by the CP; the CLI
-// defaults to the admin instance view). Prints per-key source/locked/writable (V42).
+// GET /api/v1/config/{domain}/meta (layer is required by the CP; the CLI defaults to the
+// admin instance view). Prints per-key source/locked/writable.
 export async function runConfigMeta({ apiBase, fetchImpl, token, options, positionals, env }: any) {
   requirePositionalCount(positionals, 1, '<domain>');
   const domain = requireDomain(positionals);
@@ -174,10 +172,9 @@ export async function runConfigMeta({ apiBase, fetchImpl, token, options, positi
   };
 }
 
-// T2.4: whole-domain user/workspace write from a JSON file (design D1). The
-// instance layer is rejected with a pointer to `config set`; the file must be a
-// flat JSON object of string values. workspace writes need workspace context
-// (query, spec §7).
+// Whole-domain user/workspace write from a JSON file. The instance layer is rejected
+// with a pointer to `config set`; the file must be a flat JSON object of string values.
+// workspace writes need workspace context (query).
 export async function runConfigPut({ apiBase, fetchImpl, token, options, positionals, env, stderr, fsImpl = fs }: any) {
   requirePositionalCount(positionals, 1, '<domain>');
   const domain = requireDomain(positionals);
@@ -222,7 +219,7 @@ export async function runConfigPut({ apiBase, fetchImpl, token, options, positio
   };
 }
 
-// T2.5: admin lock catalog, GET /api/v1/config-locks?domain= (all ADMIN).
+// Admin lock catalog, GET /api/v1/config-locks?domain= (all ADMIN).
 export async function runConfigLocksList({ apiBase, fetchImpl, token, positionals }: any) {
   if (positionals.length > 1) {
     throw new CliError('INVALID_ARGUMENT', 'config-locks list takes at most one positional: [<domain>].');
@@ -239,7 +236,7 @@ export async function runConfigLocksList({ apiBase, fetchImpl, token, positional
   };
 }
 
-// T2.5: PUT /api/v1/config-locks/{domain}/{key}. reason is mandatory (CP A2);
+// PUT /api/v1/config-locks/{domain}/{key}. reason is mandatory;
 // mode/value/revision are optional and forwarded as given.
 export async function runConfigLocksSet({ apiBase, fetchImpl, token, options, positionals }: any) {
   requirePositionalCount(positionals, 2, '<domain> <key>');
@@ -274,7 +271,7 @@ export async function runConfigLocksSet({ apiBase, fetchImpl, token, options, po
   };
 }
 
-// T2.5: DELETE /api/v1/config-locks/{domain}/{key}; --clear-value also drops
+// `DELETE /api/v1/config-locks/{domain}/{key}`; --clear-value also drops
 // the pinned instance value (CP ?clearValue=).
 export async function runConfigLocksDelete({ apiBase, fetchImpl, token, options, positionals }: any) {
   requirePositionalCount(positionals, 2, '<domain> <key>');
@@ -297,9 +294,8 @@ export async function runConfigLocksDelete({ apiBase, fetchImpl, token, options,
   };
 }
 
-// T2.1–T2.4 dispatcher for the new config commands (import/export keep their
-// existing dispatch blocks). Parsing and login live here so xihe.mjs stays thin,
-// matching the T1.2–T1.5 auth pattern.
+// Dispatcher for the config commands (import/export keep their own blocks). Parsing and
+// login live here so the entry module stays thin, matching the auth group.
 export async function runConfigCommand({
   command,
   rest,
@@ -338,7 +334,7 @@ export async function runConfigCommand({
   throw new CliError('INVALID_ARGUMENT', 'Unknown config command; use get/set/unset/meta/put/import/export.');
 }
 
-// T2.5 dispatcher for the config-locks group (ADMIN surface).
+// Dispatcher for the config-locks group (ADMIN surface).
 export async function runConfigLocksCommand({
   command,
   rest,

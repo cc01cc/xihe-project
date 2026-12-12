@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Strict standard-JSON reader for the small instance/backup documents. The JDK has no JSON API
- * and D-2001 forbids a JSONC parser; this parser deliberately rejects comments, trailing commas,
- * duplicate keys and trailing content.
+ * Strict standard-JSON reader for the small instance/backup documents. The JDK has no JSON API and
+ * the instance format allows no JSONC dialect; this parser deliberately rejects comments, trailing
+ * commas, duplicate keys and trailing content.
  */
 final class InstanceJson {
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-2219: count skip/fixme/only/todo markers per test layer.
+ * Count skip/fixme/only/todo markers per test layer.
  *
  * The baseline is a ratchet, not an allowance: a new skip or fixme fails
  * until the owner either removes it or explicitly widens the baseline with a

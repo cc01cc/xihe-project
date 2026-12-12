@@ -3,9 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// PLAN-0643 T1.2–T1.5 (design D11–D18, spec/cli-contract.md §5): the CLI token cache.
-// Access token only (never a refresh token), one entry per CP base URL, written
-// tmp+rename with the ACL tightened *before* the file becomes visible, and every
+// The CLI token cache. Access token only (never a refresh token), one entry per CP base URL,
+// written tmp+rename with the ACL tightened *before* the file becomes visible, and every
 // failure returned as an explicit code instead of a silent degrade.
 
 export const TOKEN_CACHE_DISABLED_ENV = 'XIHE_CLI_TOKEN_CACHE';
@@ -51,8 +50,8 @@ function pidIsAlive(pid) {
   }
 }
 
-// BL-396 / PLAN-0643 V23: the cross-process first-login lock reuses this exact
-// liveness semantic (a dead holder's lock is stale; EPERM counts as alive).
+// The cross-process first-login lock reuses this exact liveness semantic (a dead holder's
+// lock is stale; EPERM counts as alive).
 export { pidIsAlive };
 
 /**
@@ -60,7 +59,7 @@ export { pidIsAlive };
  * was SIGKILLed mid-write (`persist` renames or removes it on every handled path, only a
  * hard kill leaks one) or their pid was recycled. A live writer's temp is never touched —
  * deleting it would race the rename — and only this exact pattern in the store directory
- * is considered (PLAN-0643 V24).
+ * is considered.
  */
 export function sweepStaleTemps(env = {}, { fsImpl = fs, platform = process.platform, now = Date.now(), staleMs = STALE_TEMP_MS, alive = pidIsAlive }: any = {}) {
   const directory = path.dirname(resolveTokenPath(env, platform));
@@ -331,11 +330,10 @@ export function clearToken(env = {}, { baseUrl, fsImpl = fs, platform = process.
       return { ok: false, code: 'TOKEN_FILE_UNWRITABLE', message: `Cannot remove ${current.path} (${error?.code ?? 'unknown'}).` };
     }
   }
-  // R2 (PLAN-0643 audit 2026-11-04): a partial logout rewrites the file for the
-  // *remaining* base URLs, so it must tighten the new file exactly like a login does.
-  // Passing a no-op ACL runner here silently downgraded the file to the inherited
-  // directory ACL — the token of every other stack then became readable by any
-  // account that inherits it.
+  // A partial logout rewrites the file for the *remaining* base URLs, so it must tighten the
+  // new file exactly like a login does. A no-op ACL runner here would leave the file on the
+  // inherited directory ACL, making the token of every other stack readable to any account
+  // that inherits it.
   const written = writeStoreAtomic({ env, store: current.store, fsImpl, platform, aclRunner });
   return written.ok ? { ok: true, removed: true, path: written.path } : written;
 }

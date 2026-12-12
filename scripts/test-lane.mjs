@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-2219: one config-driven entry for UI Vitest, CP Maven and host E2E.
+ * One config-driven entry for UI Vitest, CP Maven and host E2E.
  *
  * This is not a second scheduler. It only expands the checked-in
  * `config/test-lanes.json` into the commands the existing runners already

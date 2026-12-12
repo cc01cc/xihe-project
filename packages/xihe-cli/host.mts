@@ -22,7 +22,7 @@ const toolChecks = [
   { name: 'Docker Engine', command: 'docker', args: ['version', '--format', '{{.Server.Version}}'] },
 ];
 
-// PLAN-0533: env-first so `xihe dev check` follows the stack launcher's env.
+// Env-first so `xihe dev check` follows the stack launcher's env.
 const stackPort = (name, fallback) => Number(process.env[name] || fallback);
 const portChecks = [
   { name: 'UI', port: stackPort('XIHE_UI_PORT', 12630), envKey: 'XIHE_UI_PORT', url: `http://127.0.0.1:${stackPort('XIHE_UI_PORT', 12630)}/` },
@@ -32,7 +32,7 @@ const portChecks = [
   { name: 'PostgreSQL', port: stackPort('XIHE_PG_PORT', 12634), envKey: 'XIHE_PG_PORT' },
 ];
 
-// PLAN-0612 M3: `mise run dev -- -Check` 必须给出**可行动的**端口占用提示（谁占的 + 改哪个键）。
+// `mise run dev -- -Check` 必须给出**可行动的**端口占用提示（谁占的 + 改哪个键）。
 // 探测是 best-effort：拿不到 owner 时仍给出改法，不因探测失败改变 ok。
 function describePortOwner(port, spawnSyncImpl) {
   try {
@@ -69,7 +69,7 @@ function portHint(item, owner) {
   return `端口 ${item.port} 被 ${holder} 占用 → 改 ${item.envKey} 或换 XIHE_STACK_ID`;
 }
 
-// PLAN-0612 M3（BL-166 加强项）：`.env.dev` 与 `.env.example` 的模板键集合必须同步。
+// `.env.dev` 与 `.env.example` 的模板键集合必须同步。
 // 模板键写在 `.env.example` 的 `dev baseline keys` 标记块内（注释形式 `# KEY=`）。
 const ENV_TEMPLATE_BEGIN = '# --- dev baseline keys';
 const ENV_TEMPLATE_END = '# --- end dev baseline keys';
@@ -234,7 +234,7 @@ export async function checkDevelopmentEnvironment({
     status: env.XIHE_E2E_REAL_XIAOMI_KEY ? 'present' : 'not-in-process',
   });
 
-  // PLAN-0612 M3（BL-166 加强项）：`.env.dev` 与 `.env.example` 模板键集合差异。
+  // `.env.dev` 与 `.env.example` 模板键集合差异。
   // 只报警、不改变 ok：模板与基线谁缺键都需要人判断语义（新增 dev 键 / 误删键）。
   const devEnvPath = path.join(projectRoot, `.env.${env.XIHE_ENV || 'dev'}`);
   const templatePath = path.join(projectRoot, '.env.example');
@@ -269,9 +269,9 @@ export async function checkDevelopmentEnvironment({
         : {}),
     });
   }
-  // PLAN-0612 M4: the workspace docker execution backend is frozen by default; surface it
-  // before any workspace creation/execution so the CLI never leads a user into container
-  // creation. The switch is static (env), matching CP's WorkspaceBackendPolicy.
+  // The workspace docker execution backend is frozen by default; surface it before any
+  // workspace creation/execution so the CLI never leads a user into container creation.
+  // The switch is static (env), matching CP's WorkspaceBackendPolicy.
   const rawBackend = String(env.XIHE_WORKSPACE_DOCKER_BACKEND ?? '').trim().toLowerCase();
   const dockerEnabled = rawBackend === 'enabled';
   const workspaceBackend = {

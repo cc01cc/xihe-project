@@ -1,4 +1,4 @@
-// task-1396 smoke: the packaged CLI still starts and every help face still answers 0.
+// Smoke: the packaged CLI still starts and every help face still answers 0.
 // Deliberately end-to-end through `packages/xihe-cli/bin.mjs` (the bin), not through `runCommand`,
 // so a broken package entry / exports map shows up here first.
 import assert from 'node:assert/strict';

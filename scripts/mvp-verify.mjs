@@ -1,41 +1,27 @@
 #!/usr/bin/env node
 /**
- * mvp-verify.mjs — 按 `internal/A03-xihe/milestones/` 机械复核 XH MVP。
+ * mvp-verify.mjs — 机械复核 XH MVP 的 milestones 行集（MVP、M0–M4 gate、W1–W5 维度）。
  *
- * 用法：
- *   node scripts/mvp-verify.mjs
- *   node scripts/mvp-verify.mjs --json
- *   node scripts/mvp-verify.mjs --allow-in-progress
+ * 用法：`node scripts/mvp-verify.mjs [--json] [--allow-in-progress]`
  *
- * 行集只来自 milestones：MVP、M0–M4 gate、W1–W5 验收维度；A1–A5 与 `W4'`
- * 已退役，不再出现在输出里。证据目录按 `evidence/YYYY-MM-DD-*` 动态发现，
- * 不写死任何单日目录。W3/W4 接受统一验收根（如 `accept-current-head`）：
- * 发现按产物而非目录名，避免统一根不含 w3/w4 主题词时继续读旧证据。
+ * 行集只来自 milestones 索引；证据目录按 `evidence/YYYY-MM-DD-*` 动态发现，不写死任何单日目录。
+ * W3/W4 接受统一验收根（如 `accept-current-head`）：发现按产物而非目录名。
  *
  * 判据：
  * - W1：journey-result.json 的 failure=null 且 checks 全 pass；
- * - W2：证据目录内 faces.json 覆盖 8 个核心面，每面若判 PASS 必须有 1920/1366 截图
- *       与一条 exit 0 的断言命令；缺面或证据不全记 UNMEASURED；
- * - W3：最新 run*-results.json 必须与当前 HEAD 同源（headSource 必须为 git 实测）、
- *       四门 exit 0 且全部 host 步 PASS 且 host 步必须真跑（cached === false）；
- *       四门在同 HEAD 下允许复用缓存步，但 reason 必须点名复用步并核对命令摘要；
- * - W4：human-review.json 证明真实 Agent 在真实栈完成 8 面取证；
- *       缺截图/操作记录/真实 run/问题去向记 FAIL；HEAD 不一致记 IN_PROGRESS；
- * - W5：human-review.json 证明用户在 W4 证据上逐面签字，并引用同一 HEAD 的 W4 清单与 SHA-256；
- * - M0–M4：gate status 必须 passed、前置 gate 已 passed、声明的证据存在；
- * - dirty tree / 读不出 HEAD：不得判 PASS；dirty 记 IN_PROGRESS，读不出记 UNMEASURED；
- * - 缺失或证据过期记 UNMEASURED/IN_PROGRESS，不按"目录非空"放行；
+ * - W2：faces.json 覆盖 8 个核心面；判 PASS 的每面必须有 1920/1366 截图与一条 exit 0 的断言命令；
+ * - W3：最新 run*-results.json 与当前 HEAD 同源（headSource 为 git 实测），四门 exit 0，
+ *       host 步真跑（cached === false）；同 HEAD 复用缓存步时 reason 必须点名复用步；
+ * - W4/W5：human-review.json 证明真实 Agent 取证与用户逐面签字（同一 HEAD 与 SHA-256）；
+ * - M0–M4：gate status 为 passed、前置 gate 已 passed、声明的证据存在；
+ * - dirty tree / 读不出 HEAD：不得判 PASS（dirty ⇒ IN_PROGRESS，读不出 ⇒ UNMEASURED）；
+ * - 缺失或证据过期记 UNMEASURED/IN_PROGRESS，不按「目录非空」放行；
  * - 任一非 PASS ⇒ exit 1；--allow-in-progress 只放行 IN_PROGRESS。
  *
- * task-1394（用户裁定：**MVP 前只维护中文，定稿后统一翻译 en**）新增 `en-coverage` 轴：
- * - **默认 report-only**，不进 rows、不改 exit ⇒ 既有行的验收含义一字未动
- *   （翻译发生在定稿**之后**，若让它参与行判定，W3 会因为「还没译」永远红 —— 那是时序错置，不是验收）；
- * - 加 `--release` 才要求 coverage=100%，否则 exit 1 并点名缺篇；
- * - 覆盖率**只有一份实现**：调 `packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage --json`，
- *   本脚本不重复实现「怎么数册数」，避免两处口径分叉（runner 可注入，单测不跑子进程）。
+ * `en-coverage` 轴默认 report-only（不进 rows、不改 exit）；加 `--release` 才要求 100%。
+ * 覆盖率只有一份实现：调 `packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage --json`。
  *
- * 本脚本不启动服务、不修改证据、不连接生产库；DB 查询通过可注入 runner，
- * 单测使用假 runner，不连真库。
+ * 本脚本不启动服务、不修改证据、不连接生产库；DB 查询通过可注入 runner，单测使用假 runner。
  */
 
 import { createHash } from "node:crypto";
@@ -65,9 +51,8 @@ export const REQUIRED_DIMENSION_IDS = ["W1", "W2", "W3", "W4", "W5"];
 export const REQUIRED_IDS = ["MVP", ...REQUIRED_GATE_IDS, ...REQUIRED_DIMENSION_IDS];
 const MILESTONE_INDEX_SCHEMA = "xh-mvp-milestone-index-v2";
 const DATE_EVIDENCE_DIR_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-/;
-// task-1209: the stage source moved to xhkit. These exports are projections of
-// that module, never a second hand-maintained list. The retired runner's git
-// history is deliberately not consulted.
+// These exports are projections of the xhkit stage module, never a second
+// hand-maintained list.
 export const W3_REQUIRED_STEPS = [...GATE_STAGES];
 export const W3_HOST_STEPS = [...HOST_STAGES];
 const W2_REQUIRED_FACES = [
@@ -83,10 +68,7 @@ const W2_REQUIRED_FACES = [
 const W4_MANIFEST = "human-review.json";
 const W4_REQUIRED_FACES = W2_REQUIRED_FACES;
 // ── 「任一维度必须绑定 HEAD」的统一实现 ────────────────────────────────────────
-// 背景：判据原先只有 W3 落实了「证据必须同源当前 HEAD」。W1 完全不读 HEAD、W2 只校验
-// a03Head 的**格式**与脏树标志。于是「绿」与「绿而过期」在读数上完全同形 —— 这是
-// task-887 修过的 `checkW3` host 步失明的同一家族。
-//
+// 每个维度的证据都必须证明它来自当前 HEAD，否则「绿」与「绿而过期」在读数上完全同形。
 // 修法不是逐行补 if，而是把「绑定与时效」抽成单一判据，全部维度经它：
 //   snapshot（快照证据）：必须声明 a03Head 且与当前 A03 HEAD 一致；不一致 ⇒ IN_PROGRESS
 // 缺少声明的 snapshot 行一律 UNMEASURED（缺失即红，禁止降级成「不校验就 PASS」）。
@@ -638,8 +620,7 @@ function evidenceCheck(row, rootDir) {
       evidence: [],
     };
   }
-  // 新口径路径以 one/ 根为基准（internal/A03-xihe/evidence/...）；旧合同夹具
-  // 仍传 evidence/...，两者都只拼一次 rootDir，避免 internal/A03-xihe 重复。
+  // 相对路径都只拼一次 rootDir：以仓根为基准的按日期发现，`evidence/...` 直接拼。
   const evidence = row.evidencePaths.map((rel) =>
     isAbsolute(rel) ? rel : resolveDatedEvidence(rootDir, rel),
   );
@@ -829,18 +810,16 @@ function checkW3(row, rootDir, headState, driftRunner) {
   }
 
   // 步级 provenance：`cached` 缺失按「不可证明来源」处理，绝不默认当 false 放行
-  // （存量 run2–run12 正是这种形状 ⇒ 本就该判不可复核；task-889 要求 5 禁止加兼容分支）。
+  // （只写 run 编号、不带来源的旧结果本就该判不可复核）。
   // 本节整体排在 FAIL/IN_PROGRESS/缺步判定之后、PASS 之前：
   // 失败读数比 provenance 更能指路，而本节唯一职责是拦住「一切冒充 PASS」。
-  //
-  // task-889：runner 已写出 headSource / cached 两个 provenance 字段，判定器必须消费。
+  // 判定器必须消费 runner 写出的 headSource / cached 两个字段。
   // 划线判据不是「有没有复用」，而是「能否证明缓存条目来自同一个 git 实测 HEAD」：
-  // RUN13-RUNBOOK §同 HEAD 复用 与 task-858 卡面都认可「已通过项走缓存」
-  // （task-882 实测同 HEAD 第二次 6/6 命中、省 12.2 min），一刀切禁复用会逼人绕门（BL-637 教训）；
+  // 同 HEAD 复用「已通过项」是认可的（实测 6/6 命中、省 12.2 min），一刀切禁复用会逼人绕门；
   // 但 headSource=override 时缓存文件名跟着 `--head` 给的假 head 走
-  // （旧执行器的缓存文件名本是 `<head>.json`）⇒ 别的树的通过记录会被当成本 HEAD 的复用，
+  // （执行器的缓存文件名本是 `<head>.json`）⇒ 别的树的通过记录会被当成本 HEAD 的复用，
   // override 之下复用一律不可信。`--head` 自述是「缓存失效验证」的反证钩子，
-  // 却没有任何闸禁止取证时带上它（task-882 探针 C4 实测判 PASS）。
+  // 取证轮不得带上。
   const headSource = typeof data.headSource === "string" ? data.headSource.trim() : "";
   if (headSource !== "git") {
     const src = headSource ? `head 来源是 ${headSource}` : "未记录 headSource";
@@ -865,7 +844,7 @@ function checkW3(row, rootDir, headState, driftRunner) {
     };
   }
   // host 步必须真跑：它们读的是运行时全栈，而 dev-stack 重建发生在 host 步之前
-  // ⇒ 复用 host 记录等于没验当前栈（task-882 实测 run12-host.log 的
+  // ⇒ 复用 host 记录等于没验当前栈（实测 run12-host.log 的
   // 177 passed / 5 failed / 133 skipped 依赖源码之外的状态）。四门允许复用。
   const reusedHost = steps
     .filter((step) => /host/i.test(String(step.name || "")) && step.cached === true)
@@ -946,11 +925,11 @@ function defaultHeadRunner(rootDir) {
 }
 
 /**
- * task-1394：en 覆盖率取数。**委托给 `check-dev-i18n-drift.mts --coverage --json`**，
+ * en 覆盖率取数。**委托给 `check-dev-i18n-drift.mts --coverage --json`**，
  * 本脚本不自己数册数 —— 两处实现必然分叉（哪算一篇、是否递归子目录）。
  *
- * 该脚本在 onekit cutover 后已迁入 `packages/xhkit/src/gates/check-dev-i18n-drift.mts`；
- * 新落点不存在时直接抛错，由调用方按 unknown 处理，**不**假装覆盖已满，也不回退旧路径。
+ * 该脚本位于 `packages/xhkit/src/gates/check-dev-i18n-drift.mts`；
+ * 落点不存在时直接抛错，由调用方按 unknown 处理，**不**假装覆盖已满，也不回退旧路径。
  *
  * 失败（脚本缺失 / 非 0 / JSON 不合法）⇒ 返回 null，调用方按 unknown 处理，
  * **绝不按 100% 放行**（拿不到读数不是「覆盖已满」）。
@@ -980,7 +959,7 @@ export function defaultCoverageRunner(rootDir) {
 }
 
 /**
- * task-1394：把覆盖率折成一行结论。
+ * 把覆盖率折成一行结论。
  *
  * @returns {{state: "OK"|"GAP"|"UNKNOWN", percent: number|null, missing: string[], reason: string}}
  */
@@ -1030,7 +1009,7 @@ export function checkW2(row, rootDir, headState = { head: null, error: "未注�
   } catch (err) {
     return { ...base, result: "FAIL", reason: `faces.json 解析失败：${err.message}` };
   }
-  // task-852：证据必须绑定一个干净的提交。脏树的截图/断言无法归因到 commit，
+  // 证据必须绑定一个干净的提交。脏树的截图/断言无法归因到 commit，
   // 即便 8 面都 PASS 也不是可复核证据。缺失同样不足以判定，记 UNMEASURED。
   const capturedHead = typeof manifest.a03Head === "string" ? manifest.a03Head.trim() : "";
   if (!/^[0-9a-f]{7,40}$/i.test(capturedHead)) {
@@ -1040,8 +1019,7 @@ export function checkW2(row, rootDir, headState = { head: null, error: "未注�
       reason: "faces.json 缺 a03Head（或格式非法），无法把截图/断言归因到提交",
     };
   }
-  // task-1172：不再接受 `a03Dirty` 别名。W1 的生产者已同批改写成 `worktreeDirty`，
-  // 两套键名并存只会再造一个「字段在但没人读」的口径分叉（task-889 的 provenance 教训）。
+  // 只认 `worktreeDirty`：两套键名并存会再造一个「字段在但没人读」的口径分叉。
   const dirty = manifest.worktreeDirty;
   if (dirty !== false) {
     return {
@@ -1050,7 +1028,7 @@ export function checkW2(row, rootDir, headState = { head: null, error: "未注�
       reason: `faces.json 绑定的工作树不干净（worktreeDirty=${String(dirty)}），证据不可归因到 commit`,
     };
   }
-  // task-1172：格式与脏树只证明「证据自称绑了某个 commit」，不证明它绑的是**当前** HEAD。
+  // 格式与脏树只证明「证据自称绑了某个 commit」，不证明它绑的是**当前** HEAD。
   const blocked = applyHeadBinding(row, { head: capturedHead }, headState, driftRunner);
   if (blocked) return { ...base, ...blocked };
   const faces = Array.isArray(manifest.faces) ? manifest.faces : [];
@@ -1533,7 +1511,7 @@ export function formatText(report) {
     },
     {},
   );
-  // task-1394：en 覆盖只作**一行附注**，不占 rows、不进 counts ——
+  // en 覆盖只作**一行附注**，不占 rows、不进 counts ——
   // 否则「MVP + M0–M4 + W1–W5」会被读成 12 项，等于悄悄改了既有结论的含义。
   const tag = report.release ? "release-hard" : "report-only";
   lines.push(`[en-coverage][${tag}] ${enCoverageLine(report.enCoverage)}`);

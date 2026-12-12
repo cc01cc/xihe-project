@@ -6,16 +6,15 @@ const DEFAULT_CP_PORT = '12631';
 const CP_REQUEST_TIMEOUT_MS = 10_000;
 const CP_VERIFY_TIMEOUT_MS = 15_000;
 
-// task-50: CP's provider-connection status vocabulary is UPPERCASE and lives in one place
+// CP's provider-connection status vocabulary is UPPERCASE and lives in one place
 // (ProviderConnection.STATUS_*), mirrored by OpenAPI ProviderConnectionView.status
 // (openapi.yaml enum: UNVERIFIED|VERIFYING|READY|INVALID_CREDENTIALS|UNREACHABLE|DISABLED)
-// and by the UI's ProviderConnectionStatus. This module used to compare against a
-// lowercase 'ready', so a connection CP had verified to READY was reported as a failure -
-// while `provider list` (which passes status through untouched) showed the same record as
-// READY. Two readings of one field disagreed purely because of the CLI's own casing bug.
+// and by the UI's ProviderConnectionStatus. Compare against these values exactly: a
+// lowercase comparison would report a READY connection as a failure while `provider list`
+// shows the same record as READY.
 export const PROVIDER_CONNECTION_STATUS_READY = 'READY';
 
-// BL-396: `Retry-After` is honoured but bounded. A hostile/oversized value must not
+// `Retry-After` is honoured but bounded. A hostile/oversized value must not
 // turn one CLI command into a several-minute wait; the login retry loop caps what
 // it sleeps anyway, this cap keeps the surfaced `retryAfterMs` honest.
 const MAX_RETRY_AFTER_MS = 5_000;
@@ -49,9 +48,8 @@ export class CliError extends Error {
   }
 }
 
-// PLAN-0643 T3.6 (design D7/D8, spec/cli-contract.md §3): one exit-code source.
-// 0 = success, 1 = business/runtime failure, 2 = usage error. Before this mapping the
-// same class of failure answered 1 or 2 depending on which call site threw it.
+// One exit-code source. 0 = success, 1 = business/runtime failure, 2 = usage error.
+// Without this mapping the same class of failure answered 1 or 2 depending on the call site.
 const USAGE_ERROR_CODES = new Set([
   'INVALID_ARGUMENT',
   'INVALID_CP_PORT',
@@ -124,7 +122,7 @@ export function normalizeScope(value) {
   return scope;
 }
 
-// Interactive confirmation for destructive operations (PLAN-0574 T1.2/T1.3).
+// Interactive confirmation for destructive operations.
 // Non-interactive callers must pass an explicit --yes/--force instead; the CLI
 // never assumes consent.
 export async function confirmAction({ message, stdin = process.stdin, output = process.stderr }: any) {
@@ -169,11 +167,10 @@ function absoluteHttpUrl(value, code) {
 }
 
 /**
- * PLAN-0643 T1.7 (design D5): one precedence chain for the CP endpoint —
+ * One precedence chain for the CP endpoint —
  * `--base-url` > `XIHE_CP_URL` > `XIHE_CP_PORT` (loopback) > default 12631.
- * The CLI used to hardcode loopback, so a parallel stack (stack-2..8) or a remote
- * CP was unreachable even though `packages/xhkit/src/lib/stack-ports.mts` already exports
- * `XIHE_CP_URL`.
+ * Without it a parallel stack (stack-2..8) or a remote CP would be unreachable even though
+ * `packages/xhkit/src/lib/stack-ports.mts` already exports `XIHE_CP_URL`.
  */
 export function resolveBaseUrl(env: any = {}, override?: string) {
   const explicit = typeof override === 'string' ? override.trim() : '';
@@ -196,7 +193,7 @@ function isSafeConnectFailure(error) {
 }
 
 function apiErrorCode(status, body, preserveServerCodes = false) {
-  // PLAN-0575 T2.7: credential commands must keep the CP-provided code
+  // Credential commands must keep the CP-provided code
   // (CREDENTIAL_REVEAL_STEP_UP_FAILED, CREDENTIAL_DISABLED, CREDENTIAL_TIER_MISMATCH,
   // CREDENTIAL_REVEAL_RATE_LIMITED, CREDENTIAL_IN_USE, CREDENTIAL_NOT_FOUND, ...)
   // distinguishable even on 401/403. Provider commands keep their frozen mapping.
@@ -205,7 +202,7 @@ function apiErrorCode(status, body, preserveServerCodes = false) {
   }
   if (status === 401) return 'AUTHENTICATION_FAILED';
   if (status === 403) return 'ACCESS_DENIED';
-  // PLAN-0574 I7: the server's own error code is passed through (e.g.
+  // The server's own error code is passed through (e.g.
   // JOB_ARCHIVE_NOT_FOUND, WORKSPACE_NOT_FOUND) so idempotency and retry
   // semantics survive the CLI boundary. 401/403 keep their stable CLI codes.
   if (typeof body?.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(body.code)) return body.code;
@@ -214,7 +211,7 @@ function apiErrorCode(status, body, preserveServerCodes = false) {
 }
 
 // Only structural, non-free-text fields are ever copied out of a Problem Details
-// body (PLAN-0574 I6): `detail` and any unknown keys are dropped.
+// body: `detail` and any unknown keys are dropped.
 export function safeProblemFields(body, fields = []) {
   const details = {};
   for (const field of fields) {
@@ -253,7 +250,7 @@ async function fetchWithConnectRetry(url, { fetchImpl, method, headers, body, ti
 }
 
 /**
- * PLAN-0643 R7: read a response body with a **byte** cap and stop the stream as soon
+ * Read a response body with a **byte** cap and stop the stream as soon
  * as the cap is crossed. An oversized or hostile response therefore never lands in
  * memory in full, and the truncation is reported instead of being silently sliced.
  * Returns `{ text, truncated }`; `truncated` means the CP body continued past the cap.
@@ -330,7 +327,7 @@ export async function requestJson(pathname, {
     timeoutMs,
     path: pathname,
   }).then(async (first) => {
-    // PLAN-0643 R5: the 401-only refresh lives one level above fetch, so a refresh
+    // The 401-only refresh lives one level above fetch, so a refresh
     // failure surfaces as its own CLI error instead of being re-labelled CP_UNAVAILABLE
     // by the connect-retry classifier. 403/other statuses never reach this hook.
     if (first.status !== 401 || typeof fetchImpl?.authRefreshHook !== 'function') return first;
@@ -394,7 +391,7 @@ export async function requestJson(pathname, {
     throw new CliError(apiErrorCode(response.status, parsed, preserveServerCodes), `CP request failed (HTTP ${response.status}).`, {
       status: response.status,
       requestId: typeof parsed?.requestId === 'string' ? parsed.requestId : undefined,
-      // BL-396: only the rate-limit path needs the server's own pacing hint; every
+      // Only the rate-limit path needs the server's own pacing hint; every
       // other failure keeps the exact extra shape it had before.
       ...(response.status === 429
         ? { retryAfterMs: parseRetryAfterMs(response.headers?.get?.('retry-after')) }
@@ -457,18 +454,15 @@ export async function requestText(pathname, {
   };
 }
 
-// PLAN-0643 V23 (first-login contention): concurrent commands against the same
-// CP identity share one in-flight login instead of racing N POSTs into the
-// rate limiter. Keyed by apiBase + identifier so different accounts never
-// converge; the entry clears on settle so a failed attempt is retryable.
-// BL-396 adds the *cross-process* half: the in-process map only covers callers
-// inside one CLI process, so five independent `xihe status` processes still sent
-// five logins and CP's `login.account.max-concurrent:2` answered 429 to the
-// overflow. `withLoginLock` (login-lock.mjs) serialises the POST across
-// processes; waiters re-read the token store and reuse the winner's token.
+// Concurrent commands against the same CP identity share one in-flight login instead of
+// racing N POSTs into the rate limiter. Keyed by apiBase + identifier so different accounts
+// never converge; the entry clears on settle so a failed attempt is retryable.
+// The in-process map only covers callers inside one CLI process. `withLoginLock`
+// (login-lock.mts) adds the cross-process half: it serialises the POST, and waiters
+// re-read the token store and reuse the winner's token.
 const inflightLogins = new Map();
 
-// BL-396: a login that actually lands on CP's rate limiter is retried a bounded
+// A login that actually lands on CP's rate limiter is retried a bounded
 // number of times (server `Retry-After` when present, else a short backoff) before
 // AUTH_RATE_LIMITED is reported as-is. Two retries keeps the worst case short
 // (3 x 300 ms) while covering the normal "two winners arrived together" race.
@@ -492,14 +486,14 @@ function tokenCacheFailure(cached) {
 }
 
 /**
- * PLAN-0643 T1.2/T1.3 (design D16/D17, spec §5): credential precedence is
+ * Credential precedence is
  * `XIHE_TOKEN` → cached access token for this base URL → TTY/env password login.
  * `forcePassword: true` skips both the cache read and the cache write, so
  * `xihe auth login` can own persistence and report ACL/write failures explicitly.
  * A corrupt or unsafe cache file is an explicit error — never a silent degrade.
  *
- * BL-396: the actual POST runs under a cross-process lock and is retried on 429;
- * `dependencies` injects fs/clock/sleep/liveness for tests (see login-lock.mjs).
+ * The actual POST runs under a cross-process lock and is retried on 429;
+ * `dependencies` injects fs/clock/sleep/liveness for tests (see login-lock.mts).
  */
 export async function login({ apiBase, fetchImpl, env, options = {}, promptSecret, forcePassword = false, dependencies = {} }: any) {
   const envToken = typeof env?.XIHE_TOKEN === 'string' ? env.XIHE_TOKEN.trim() : '';
@@ -553,7 +547,7 @@ export async function login({ apiBase, fetchImpl, env, options = {}, promptSecre
   const attempt = (async () => {
     const password = await resolvePassword();
     // With the cache disabled there is no shared artifact to converge on, so the
-    // lock would only serialise logins without saving any; keep the pre-BL-396 path.
+    // lock would only serialise logins without saving any; skip it.
     if (cacheDisabled(env)) return performLogin(password);
     const outcome: any = await withLoginLock({ env, ...dependencies, onWait: () => readFreshToken() }, async () => {
       const fresh = readFreshToken();
@@ -579,7 +573,7 @@ export async function login({ apiBase, fetchImpl, env, options = {}, promptSecre
 }
 
 /**
- * POST /api/v1/auth/login with a bounded 429 retry (BL-396). CP's throttle is a
+ * POST /api/v1/auth/login with a bounded 429 retry. CP's throttle is a
  * concurrency cap (`login.account.max-concurrent:2`), so the honest failure mode
  * of a racing login is a 429 + `Retry-After`; retrying once the other login has
  * settled usually succeeds. A sustained 429 still surfaces as AUTH_RATE_LIMITED
@@ -712,9 +706,9 @@ export async function verifyConnection({ apiBase, fetchImpl, token, id }: any) {
       connection: current ?? { id },
     });
   }
-  // task-50: compare against the contract's uppercase READY. The message names the observed
+  // Compare against the contract's uppercase READY. The message names the observed
   // status (and the provider's own error code when CP recorded one) because 'did not reach
-  // ready state' alone left the user unable to tell INVALID_CREDENTIALS from VERIFYING.
+  // ready state' alone leaves the user unable to tell INVALID_CREDENTIALS from VERIFYING.
   if (connection.status !== PROVIDER_CONNECTION_STATUS_READY) {
     const observed = [
       `status=${connection.status ?? 'unknown'}`,
@@ -733,7 +727,7 @@ export async function verifyConnection({ apiBase, fetchImpl, token, id }: any) {
 }
 
 /**
- * task-50: one place that turns a verification failure into the suffix every caller appends,
+ * One place that turns a verification failure into the suffix every caller appends,
  * so create/update/dev-init report the same `status=` / `lastErrorCode=` facts that
  * verifyConnection already observed instead of a bare 'it did not verify'.
  */
@@ -751,10 +745,10 @@ export function findMatchingConnections(connections, providerId, scope) {
   return connections.filter((connection) => connection.providerId === providerId && connection.scope === scope);
 }
 
-// PLAN/task-47: CP requires a connection key on create (ProviderConnectionService.requireConnectionKey)
-// and the UI always sends one ("default", ProviderHub.vue). The CLI did not send it at all, so every
-// `provider add`/dev init create was rejected with PROVIDER_CONNECTION_KEY_INVALID. Validate locally first
-// so an illegal slug exits 2 as a usage error instead of costing a round trip to a 400.
+// CP requires a connection key on create (ProviderConnectionService.requireConnectionKey)
+// and the UI always sends one ("default", ProviderHub.vue). Without it every
+// `provider add`/dev init create is rejected with PROVIDER_CONNECTION_KEY_INVALID. Validate
+// locally first so an illegal slug exits 2 as a usage error instead of a 400 round trip.
 export const CONNECTION_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const DEFAULT_CONNECTION_KEY = 'default';
 
@@ -953,7 +947,7 @@ export async function updateProvider({ apiBase, fetchImpl, env, options, positio
         { field: 'label' },
       );
     }
-    // PLAN-0555: a 400 here is a rejected request (for example an invalid
+    // A 400 here is a rejected request (for example an invalid
     // label), not "CP accepted the update but returned an invalid view".
     if (error.status === 400 || error.code === 'PROVIDER_CONNECTION_INVALID') {
       throw new CliError(
@@ -1065,7 +1059,7 @@ export async function initProvider({ apiBase, fetchImpl, env, options, positiona
   }
 }
 
-// PLAN-0574 T1.3: delete-impact first, explicit confirmation, then DELETE.
+// Delete-impact first, explicit confirmation, then DELETE.
 // Only structural fields are projected from the impact view so arbitrary CP
 // internals never reach the terminal.
 export function deleteImpactView(impact) {

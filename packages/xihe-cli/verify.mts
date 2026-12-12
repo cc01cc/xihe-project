@@ -17,13 +17,13 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const SSE_TIMEOUT_MS = 10_000;
 const SSE_BUFFER_LIMIT = 64 * 1024;
 
-// ChatRunRepository.ACTIVE_LEASE_STATUSES / terminal statuses (PLAN-0574 M0):
+// ChatRunRepository.ACTIVE_LEASE_STATUSES / terminal statuses:
 // active = accepted, queued, running, streaming, awaiting_approval, dispatching
 // terminal = succeeded, failed, partial, ambiguous, cancelled
 const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'partial', 'ambiguous', 'cancelled']);
 const TERMINAL_SUCCESS = 'succeeded';
 
-// task-38（PLAN-0689 B3）：复用 drive.mjs 已落地的 --principal + discoverDrivePrincipal 口径。
+// 复用 drive 的 --principal + discoverDrivePrincipal 口径。
 // OpenAPI SessionCreateRequest.agentPrincipalId 是 format:uuid；用法层先拦非法形状（exit 2）。
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -87,12 +87,11 @@ function deriveStackEnv({ stack, root, spawnSyncImpl }: any) {
     throw new CliError('VERIFY_STACK_DERIVATION_FAILED', `stack-run returned invalid environment JSON for stack ${stack}.`, {}, 2);
   }
   const bag = parsed?.env ?? {};
-  // PLAN-0574 A-class fix (real stack-2 acceptance): `stack-run env-json` fills the
-  // env bag with gaps only, so an inherited XIHE_*_PORT (OS env or the CLI .env
-  // chain) removes the key from the bag. Reading the bag alone then silently fell
-  // back to the stack-1 defaults and pointed verify at another stack. The derived
-  // `ports` object is the stack truth and must win; the bag stays as a fallback
-  // for older/doubles fixtures.
+  // `stack-run env-json` fills the env bag with gaps only, so an inherited XIHE_*_PORT
+  // (OS env or the CLI .env chain) removes the key from the bag. Reading the bag alone would
+  // silently fall back to the stack-1 defaults and point verify at another stack. The derived
+  // `ports` object is the stack truth and must win; the bag stays as a fallback for
+  // older/doubles fixtures.
   const derivedPorts = parsed?.ports && typeof parsed.ports === 'object' ? parsed.ports : {};
   const port = (derivedName, key, fallback) => {
     const raw = String(derivedPorts[derivedName] ?? bag[key] ?? fallback);
@@ -133,7 +132,7 @@ function createClient({ apiBase, fetchImpl, auth, workspaceId }: any) {
         code: typeof parsed?.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(parsed.code) ? parsed.code : null,
         requestId: typeof parsed?.requestId === 'string' ? parsed.requestId : null,
         retryAfter: response.headers?.get?.('retry-after') ?? null,
-        // task-38: RFC 9457 problem detail（有界快照）——principal 绑定校验失败时要给出可读原因。
+        // RFC 9457 problem detail（有界快照）——principal 绑定校验失败时要给出可读原因。
         detail: typeof parsed?.detail === 'string' ? parsed.detail.slice(0, 200) : null,
       };
     } catch (error) {
@@ -258,9 +257,9 @@ async function listWorkspaceAgents(client, workspaceId) {
 }
 
 async function createPrincipal(client, body, { workspace = false }: any = {}) {
-  // D-174 / PLAN-0750 M1: no scope field on the wire (CREATE_KEYS rejects it with 400).
+  // No scope field on the wire (CREATE_KEYS rejects it with 400).
   // The door is the workspace context: workspace=true ⇒ X-Workspace-Id (workspace-tier),
-  // workspace=false ⇒ user-level create. Provisional code names stay unchanged (task-25 裁定②).
+  // workspace=false ⇒ user-level create.
   const created = await client.call('POST', '/api/v1/agent-principals', { body, workspace });
   if (![200, 201].includes(created.status)) {
     if (isProvisionalResponse(created)) {
@@ -275,8 +274,8 @@ async function createPrincipal(client, body, { workspace = false }: any = {}) {
   if (typeof principalId !== 'string' || principalId === '') {
     return { provisional: false, result: { status: 'FAIL', code: 'PRINCIPAL_CREATE_INVALID', detail: 'CP returned no principalId' } };
   }
-  // Ownership is server-derived (AgentPrincipalCreateView.ownership); it replaces the retired
-  // scope echo as the "which door wrote this row" evidence. Missing ⇒ provisional, never assumed.
+  // Ownership is server-derived (AgentPrincipalCreateView.ownership); with no scope field on the
+  // wire it is the "which door wrote this row" evidence. Missing ⇒ provisional, never assumed.
   return { provisional: false, result: { principalId, ownership: created.body?.ownership ?? null } };
 }
 
@@ -286,7 +285,7 @@ async function createPrincipal(client, body, { workspace = false }: any = {}) {
  */
 export async function runPersonalLifecycleProbe({ client, workspaceId }: any) {
   const name = `xihe-verify-personal-${Date.now()}`;
-  // PLAN-0750 M1 user-level door: NO workspace context (workspace:false strips X-Workspace-Id),
+  // User-level door: NO workspace context (workspace:false strips X-Workspace-Id),
   // no scope field. The server derives ownership=USER; visibility is then judged by the list.
   const created: any = await createPrincipal(client, { name }, { workspace: false });
   if (created.result.status) return { ...created.result, principalId: null };
@@ -353,7 +352,7 @@ export async function runPersonalLifecycleProbe({ client, workspaceId }: any) {
  */
 export async function runWorkspaceLifecycleProbe({ client, workspaceId }: any) {
   const name = `xihe-verify-workspace-${Date.now()}`;
-  // PLAN-0750 M1 workspace-tier door: explicit X-Workspace-Id, no scope field. Ownership is
+  // Workspace-tier door: explicit X-Workspace-Id, no scope field. Ownership is
   // still USER (server-derived); what makes this the "workspace" lifecycle is binding-gated
   // visibility below, not a request field.
   const created: any = await createPrincipal(client, { name }, { workspace: true });
@@ -408,9 +407,9 @@ export async function runWorkspaceLifecycleProbe({ client, workspaceId }: any) {
 }
 
 /**
- * PLAN-0622 T2.3 / A6: connection concurrency limit returns 429 RESOURCE_EXHAUSTED
- * with Retry-After, and the connection recovers after the limit is restored.
- * Provisional until the CP Resource Governor is delivered (T1.6).
+ * The connection concurrency limit returns 429 RESOURCE_EXHAUSTED with Retry-After, and the
+ * connection recovers after the limit is restored. Provisional until the CP Resource Governor
+ * is delivered.
  */
 export async function runResourceLimitProbe({ client, connectionId, sessionId, branchId, chatTargets, openSubscription }: any): Promise<any> {
   if (!sessionId || !branchId) {
@@ -586,7 +585,7 @@ export async function runVerify({
   const email = requireTargetOption(options, '--email');
   const workspaceId = requireTargetOption(options, '--workspace');
   const waitSeconds = parseWaitSeconds(options['--wait-seconds']);
-  // task-38（PLAN-0689 B3）：显式 --principal 优先，其次 XIHE_VERIFY_AGENT_PRINCIPAL_ID；都未给走只读发现。
+  // 显式 --principal 优先，其次 XIHE_VERIFY_AGENT_PRINCIPAL_ID；都未给走只读发现。
   const explicitPrincipal = parseExplicitPrincipal(options['--principal'])
     ?? parseExplicitPrincipal(env.XIHE_VERIFY_AGENT_PRINCIPAL_ID);
 
@@ -624,7 +623,7 @@ export async function runVerify({
   const client = createClient({ apiBase, fetchImpl, auth, workspaceId });
   const state: any = {
     principalId: explicitPrincipal,
-    // task-38: 来源口径与 drive 一致——explicit / discovered:workspace-agents / discovered:agent-principals。
+    // 来源口径与 drive 一致——explicit / discovered:workspace-agents / discovered:agent-principals。
     principalSource: explicitPrincipal ? 'explicit' : 'unresolved',
     sessionId: null,
     sessionOutcome: 'not_created',
@@ -685,9 +684,9 @@ export async function runVerify({
     if (workspace.status !== 200) {
       failA('A3 workspace access', 'WORKSPACE_NOT_ACCESSIBLE', `The account cannot access workspace ${workspaceId} (HTTP ${workspace.status}).`);
     }
-    // PLAN-0612 M4 preflight: verification creates sessions/chat runs (execution) — a
-    // docker-backend workspace cannot run while the backend is frozen. Fail before any
-    // principal/session/provider work, with the same code CP would return later.
+    // Preflight: verification creates sessions/chat runs (execution) — a docker-backend
+    // workspace cannot run while the backend is frozen. Fail before any principal/session/
+    // provider work, with the same code CP would return later.
     const workspaceExecutionMode = String(workspace.body?.executionMode ?? 'docker').trim().toLowerCase();
     const dockerBackendEnabled = String(env.XIHE_WORKSPACE_DOCKER_BACKEND ?? '').trim().toLowerCase() === 'enabled';
     if (workspaceExecutionMode === 'docker' && !dockerBackendEnabled) {
@@ -702,10 +701,10 @@ export async function runVerify({
     }
     step('A3 workspace access', 'PASS');
 
-    // task-38（PLAN-0689 B3，Lead 裁定 Q1=b）：复用 drive.mjs#discoverDrivePrincipal 的只读发现口径。
+    // 复用 drive#discoverDrivePrincipal 的只读发现口径。
     // 显式 --principal/env 优先；否则只 GET 发现（workspace-agents bound 面优先，agent-principals 回落），
-    // 发现失败即 fail-closed——**不再 create+bind 兜底**：真 CP 回 {agents:[WorkspaceAgentView]}（含
-    // bound/disabled 旗标），旧「裸数组取首行 + 自动建」在该契约下恒失败且制造假绿（lead 裁定移除）。
+    // 发现失败即 fail-closed——**不做 create+bind 兜底**：真 CP 回 {agents:[WorkspaceAgentView]}（含
+    // bound/disabled 旗标），「裸数组取首行 + 自动建」在该契约下恒失败且制造假绿。
     if (state.principalId) {
       step('A4 agent principal', 'PASS', `explicit principal=${state.principalId} reused unchanged`);
     } else {
@@ -720,7 +719,7 @@ export async function runVerify({
     data.agentPrincipalId = state.principalId;
     data.principalSource = state.principalSource;
 
-    // PLAN-0601: CP rejects chat on Sessions without an explicit template + connection binding
+    // CP rejects chat on Sessions without an explicit template + connection binding
     // (409 API_TYPE_REBIND_REQUIRED), so resolve that binding before creating the Session.
     const resolved: any = await resolveSessionBinding({ client, stack });
     if (resolved.error) {
@@ -753,7 +752,7 @@ export async function runVerify({
       state.sessionOutcome = session.status === 0 || session.status >= 500 || [200, 201].includes(session.status)
         ? 'unknown'
         : 'failed';
-      // task-38: 绑定校验失败要可读——CP problem 的 code+detail 原样带出，并点名 principal/source。
+      // 绑定校验失败要可读——CP problem 的 code+detail 原样带出，并点名 principal/source。
       failA('A5 session', 'SESSION_CREATE_FAILED',
         `Creating the verification session failed (HTTP ${session.status}${session.code ? ` ${session.code}` : ''})`
         + `${session.detail ? `：${session.detail}` : ''}`
@@ -813,10 +812,10 @@ export async function runVerify({
     data.agent = whitelistedAgentHealth(agentHealth.body);
     step('A10 agent health', 'PASS', `status=${data.agent.status ?? 'unknown'} llmReady=${data.agent.llmReady ?? 'unknown'}`);
 
-    // PLAN-0622 T2.3: A5 = PERSONAL agent lifecycle, A6 = connection limit 429.
-    // While the CP track has not delivered scope/governor (M0/M1), these steps are
-    // SKIP_PROVISIONAL with an actionable reason — never a fabricated PASS.
-    // PLAN-0622 T2.3：A5 拆两条（CP V4 三源合并后的语义）
+    // A5 = PERSONAL agent lifecycle, A6 = connection limit 429.
+    // Until the CP track delivers scope/governor, these steps are SKIP_PROVISIONAL with an
+    // actionable reason — never a fabricated PASS.
+    // A5 splits in two (CP V4 three-source merge semantics):
     // A5a PERSONAL：来源决定可见性（未绑也可见；unbind 后仍可见）
     // A5b WORKSPACE：绑定决定可见性（未绑不可见；unbind 后不可见）
     const personal = await runPersonalLifecycleProbe({ client, workspaceId });
@@ -918,7 +917,7 @@ export async function runVerify({
     } else if (state.sessionOutcome === 'unknown') {
       data.cleanup.session = { status: 'unknown', reason: 'CREATE_OUTCOME_UNKNOWN' };
     }
-    // task-38（Q1=b）：verify 不再 create+bind principal，只复用显式/只读发现的行 ⇒ 无残留可清理。
+    // verify 只复用显式/只读发现的行，不 create+bind ⇒ 无残留可清理。
     data.cleanup.principal = state.principalId
       ? { status: 'reused', principalId: state.principalId, source: state.principalSource, modified: false }
       : { status: 'not_resolved' };

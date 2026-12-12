@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Strict validator for the D-2001 instance.json shape. instance.schema.json is the published
+ * Strict validator for the instance.json shape. instance.schema.json is the published
  * contract; this class is the zero-dependency runtime enforcement used by the launcher.
  */
 final class InstanceSchema {

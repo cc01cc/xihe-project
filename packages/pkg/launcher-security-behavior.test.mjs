@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BL-204 A（2026-11-04）behavioral proof for the three packaging security gates.
+ * Behavioral proof for the three packaging security gates.
  *
  * `launcher-security.test.mjs` proves the *source* invariants (a typo fails there). This file proves
  * the *behaviour*: it compiles `Launcher.java` with the JDK that builds the installer and drives the
@@ -14,7 +14,7 @@
  *   A③ 缺 key 显式失败 — deleting one key from the generated file turns the next start into a
  *       named refusal (`LAUNCHER_INSECURE_SECRETS_MISSING`) instead of a null in the child env.
  *   B① 失败态不弹窗 — 失败仍要写 `instance/logs/diagnostic.html`，但**不得**打开默认浏览器；否则每跑一次
- *       就在操作员桌面弹一个窗口，浏览器 profile 还会锁住沙盒目录、让 after() 清理失败（task-21 回归）。
+ *       就在操作员桌面弹一个窗口，浏览器 profile 还会锁住沙盒目录、让 after() 清理失败。
  *
  * No skipping: the JDK is a hard prerequisite of the packaging lane, so a missing `javac`/`java`
  * fails here rather than reporting a green run that proved nothing.
@@ -114,7 +114,7 @@ function launcherEnv(box) {
 }
 
 function selfCheck(box, scanLog, instanceId) {
-  // task-21：self-check 的失败态会写 <instance>/logs/diagnostic.html，并在没有 --no-browser 时**打开默认
+  // self-check 的失败态会写 <instance>/logs/diagnostic.html，并在没有 --no-browser 时**打开默认
   // 浏览器**（Launcher.writeDiagnostic）。没有这个开关，每跑一次测试就在操作员桌面上弹一个窗口，且浏览器
   // 的 user-data-dir 落在本沙盒的 LOCALAPPDATA 里、持续占着句柄，让 after() 的 rmSync 报 EPERM/ENOTEMPTY。
   const args = ['-cp', classes, MAIN_CLASS, 'self-check', '--install', box.install, '--quiet', '--no-browser'];
@@ -188,7 +188,7 @@ function sha256File(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
-test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets file', () => {
+test('a clean run passes, attests 5/5 keys, and writes the secrets file', () => {
   const box = sandbox('clean');
   const log = writeLog(box, 'clean.log', 'INFO starting control-plane\nINFO Flyway applied\n');
   const result = selfCheck(box, log);
@@ -213,7 +213,7 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
   }
 });
 
-test('task-1825: two instances get isolated manifests, secrets, logs, ports and runtime state', () => {
+test('two instances get isolated manifests, secrets, logs, ports and runtime state', () => {
   const box = sandbox('multi-instance');
   const alpha = launcher(box, ['status', '--install', box.install, '--instance', 'alpha',
     '--name', 'Alpha candidate', '--purpose', 'candidate', '--no-browser']);
@@ -305,7 +305,7 @@ test('task-1825: two instances get isolated manifests, secrets, logs, ports and 
   assert.ok(auditRows(box).some((row) => row.instance_id === alphaManifest.instanceId));
 });
 
-test('task-1825 D-2001: canonical JSON, hash/revision concurrency and manager-only state', () => {
+test('canonical JSON, hash/revision concurrency and manager-only state', () => {
   const box = sandbox('canonical-manifest');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'alpha',
     '--name', 'Alpha', '--no-browser', '--quiet']).code, 1);
@@ -349,7 +349,7 @@ test('task-1825 D-2001: canonical JSON, hash/revision concurrency and manager-on
   assert.ok(auditRows(box).some((row) => row.reason === 'update manager state'));
 });
 
-test('task-1825 D-2001: unknown keys, comments and non-standard JSON are rejected', () => {
+test('unknown keys, comments and non-standard JSON are rejected', () => {
   const box = sandbox('schema-negative');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'strict',
     '--no-browser', '--quiet']).code, 1);
@@ -370,7 +370,7 @@ test('task-1825 D-2001: unknown keys, comments and non-standard JSON are rejecte
   assert.match(comment.stderr, /expected value|invalid value/);
 });
 
-test('task-1825 D-2001: instance edit requires an explicit manifest expectation', () => {
+test('instance edit requires an explicit manifest expectation', () => {
   const box = sandbox('manifest-edit');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'editor',
     '--no-browser', '--quiet']).code, 1);
@@ -424,7 +424,7 @@ test('task-1825 D-2001: instance edit requires an explicit manifest expectation'
   assert.deepEqual(cleared.notes, []);
 });
 
-test('task-2031: instance edit --json is a stable read-only manifest projection', () => {
+test('instance edit --json is a stable read-only manifest projection', () => {
   const box = sandbox('manifest-json');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'json', '--no-browser', '--quiet']).code, 1);
   const root = join(box.localAppData, 'Xihe', 'instances', 'json');
@@ -485,7 +485,7 @@ test('task-2031: instance edit --json is a stable read-only manifest projection'
   assert.ok(!unknown.stdout.includes(root), 'schema errors must not leak the instance host path');
 });
 
-test('task-2031 D-2014: root add/edit/remove and note body edit are the narrowed contract', () => {
+test('root add/edit/remove and note body edit are the narrowed contract', () => {
   const box = sandbox('manifest-d2014');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'narrow',
     '--no-browser', '--quiet']).code, 1);
@@ -537,7 +537,7 @@ test('task-2031 D-2014: root add/edit/remove and note body edit are the narrowed
   assert.ok(existsSync(`${file}.bak`));
 });
 
-test('task-2031: schemaVersion above 1, overlapping roots and junction escape refuse without writing', () => {
+test('schemaVersion above 1, overlapping roots and junction escape refuse without writing', () => {
   const box = sandbox('manifest-negative');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'negative',
     '--no-browser', '--quiet']).code, 1);
@@ -582,7 +582,7 @@ test('task-2031: schemaVersion above 1, overlapping roots and junction escape re
   assert.ok(!existsSync(`${file}.bak`), 'none of the refused edits may write a .bak');
 });
 
-test('task-2031: concurrent edits with one expectation keep one winner and one valid manifest', async () => {
+test('concurrent edits with one expectation keep one winner and one valid manifest', async () => {
   const box = sandbox('manifest-cas');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'cas',
     '--no-browser', '--quiet']).code, 1);
@@ -619,7 +619,7 @@ test('task-2031: concurrent edits with one expectation keep one winner and one v
   assert.equal(projected.sha256, sha256File(file));
 });
 
-test('task-1825 D-2001: instanceId is read as a canonical lowercase UUID', () => {
+test('instanceId is read as a canonical lowercase UUID', () => {
   const box = sandbox('canonical-uuid');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'uuid',
     '--no-browser', '--quiet']).code, 1);
@@ -641,7 +641,7 @@ test('task-1825 D-2001: instanceId is read as a canonical lowercase UUID', () =>
   assert.match(slug.stderr, /instanceId.*canonical UUID/);
 });
 
-test('task-1825 D-2001: Windows separators are accepted on read and canonicalized to slash', () => {
+test('Windows separators are accepted on read and canonicalized to slash', () => {
   const box = sandbox('path-normalization');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'paths',
     '--no-browser', '--quiet']).code, 1);
@@ -663,7 +663,7 @@ test('task-1825 D-2001: Windows separators are accepted on read and canonicalize
   assert.ok(canonical.storageRoots.every((entry) => !entry.path.includes('\\')));
 });
 
-test('task-1825 D-2001: default instance and injected UUIDs are distinct', () => {
+test('default instance and injected UUIDs are distinct', () => {
   const box = sandbox('uuid-identity');
   assert.equal(launcher(box, ['status', '--install', box.install, '--no-browser', '--quiet']).code, 1);
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'other',
@@ -679,7 +679,7 @@ test('task-1825 D-2001: default instance and injected UUIDs are distinct', () =>
   assert.match(listed.stdout, new RegExp(`id=${otherManifest.instanceId} slug=other`));
 });
 
-test('task-1825 D-2001: sibling app/PG versions are rejected before the second manifest exists', () => {
+test('sibling app/PG versions are rejected before the second manifest exists', () => {
   const box = sandbox('mixed-version');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'base',
     '--app-version', '1.0.0', '--pg-version', 'pg-1', '--no-browser', '--quiet']).code, 1);
@@ -690,7 +690,7 @@ test('task-1825 D-2001: sibling app/PG versions are rejected before the second m
   assert.ok(!existsSync(join(box.localAppData, 'Xihe', 'instances', 'sibling', 'instance.json')));
 });
 
-test('task-1825 D-2001: storageRoots are instance-owned and passed to CP as a root array', () => {
+test('storageRoots are instance-owned and passed to CP as a root array', () => {
   const box = sandbox('storage-roots');
   const extra = join(box.root, 'blob-extra');
   const first = launcher(box, ['status', '--install', box.install, '--instance', 'one',
@@ -714,7 +714,7 @@ test('task-1825 D-2001: storageRoots are instance-owned and passed to CP as a ro
   assert.ok(!existsSync(join(box.localAppData, 'Xihe', 'instances', 'two', 'instance.json')));
 });
 
-test('task-1825: launcher source has no single-instance stack/database constants', () => {
+test('launcher source has no single-instance stack/database constants', () => {
   const source = readFileSync(LAUNCHER, 'utf8');
   assert.ok(!source.includes('"xihe_1"'), 'database name must not be hardcoded');
   assert.ok(!source.includes('"stack-1"'), 'stack id must not be hardcoded');
@@ -727,7 +727,7 @@ test('task-1825: launcher source has no single-instance stack/database constants
   }
 });
 
-test('task-1825 D-2001: published instance.schema.json matches the frozen root key set', () => {
+test('published instance.schema.json matches the frozen root key set', () => {
   const schema = JSON.parse(readFileSync(join(PKG_DIR, 'launcher', 'instance.schema.json'), 'utf8'));
   assert.equal(schema.additionalProperties, false);
   assert.deepEqual(Object.keys(schema.properties).sort(), [
@@ -739,7 +739,7 @@ test('task-1825 D-2001: published instance.schema.json matches the frozen root k
   assert.equal(schema.properties.notes.items.additionalProperties, false);
 });
 
-test('task-1825 D-2001: relative paths and relocated default roots fail closed', () => {
+test('relative paths and relocated default roots fail closed', () => {
   const box = sandbox('manifest-paths');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'paths',
     '--no-browser', '--quiet']).code, 1);
@@ -776,7 +776,7 @@ test('task-1825 D-2001: relative paths and relocated default roots fail closed',
   assert.match(pointer.stderr, /notes\[\]\.path.*JSON Pointer/);
 });
 
-test('task-1825: explicit ports cannot be reused by a custom-data-root instance', () => {
+test('explicit ports cannot be reused by a custom-data-root instance', () => {
   const box = sandbox('port-ownership');
   const ports = {
     stackId: 'port-ownership',
@@ -802,7 +802,7 @@ test('task-1825: explicit ports cannot be reused by a custom-data-root instance'
   assert.ok(!existsSync(join(secondRoot, 'instance.json')), 'the rejected manifest must not be written');
 });
 
-test('task-1825: explicit data root, ports file and port base are persisted in the manifest', () => {
+test('explicit data root, ports file and port base are persisted in the manifest', () => {
   const box = sandbox('explicit-instance');
   const customRoot = join(box.root, 'custom-root');
   const portsFile = join(box.root, 'custom-ports.json');
@@ -828,7 +828,7 @@ test('task-1825: explicit data root, ports file and port base are persisted in t
     { ui: 18_100, cp: 18_101, agent: 18_102, runtime: 18_103, pg: 18_104 });
 });
 
-test('task-1825: a manifest cannot redirect mutable instance state into shared payload', () => {
+test('a manifest cannot redirect mutable instance state into shared payload', () => {
   const box = sandbox('path-escape');
   const instanceId = 'escape';
   const first = launcher(box, ['status', '--install', box.install, '--instance', instanceId, '--no-browser']);
@@ -844,7 +844,7 @@ test('task-1825: a manifest cannot redirect mutable instance state into shared p
   assert.match(second.stderr, /default root must be <dataRoot>\/data\/blobs|storageRoot 不能指向安装/);
 });
 
-test('task-1825: a version change is refused unless explicitly recorded', () => {
+test('a version change is refused unless explicitly recorded', () => {
   const box = sandbox('version-change');
   const instanceId = 'versioned';
   assert.equal(
@@ -866,7 +866,7 @@ test('task-1825: a version change is refused unless explicitly recorded', () => 
   assert.equal(JSON.parse(readFileSync(manifestFile, 'utf8')).versions.app, '2.0.0');
 });
 
-test('task-1825/1828: unsafe version tokens are rejected before a manifest is written', () => {
+test('unsafe version tokens are rejected before a manifest is written', () => {
   const box = sandbox('unsafe-version');
   const result = launcher(box, ['status', '--install', box.install, '--instance', 'unsafe',
     '--app-version', '..\\escape', '--no-browser']);
@@ -876,7 +876,7 @@ test('task-1825/1828: unsafe version tokens are rejected before a manifest is wr
     'an unsafe version must not produce an instance manifest');
 });
 
-test('task-1825: a failed start backoff is visible and blocks rapid retry', () => {
+test('a failed start backoff is visible and blocks rapid retry', () => {
   const box = sandbox('backoff');
   const instanceId = 'retry';
   assert.equal(
@@ -898,7 +898,7 @@ test('task-1825: a failed start backoff is visible and blocks rapid retry', () =
     'the retry must be recorded in runtime.json');
 });
 
-test('task-1825: a candidate cannot initialize mutable shared PostgreSQL payload', () => {
+test('a candidate cannot initialize mutable shared PostgreSQL payload', () => {
   const box = sandbox('candidate-payload');
   const result = launcher(box, ['start', '--install', box.install, '--instance', 'candidate',
     '--purpose', 'candidate', '--no-browser', '--quiet']);
@@ -908,7 +908,7 @@ test('task-1825: a candidate cannot initialize mutable shared PostgreSQL payload
     'the candidate instance must not extract into the shared payload directory');
 });
 
-test('task-1825/1828: status exits 0 for a healthy stack and excludes owned ports', async () => {
+test('status exits 0 for a healthy stack and excludes owned ports', async () => {
   const box = sandbox('status-healthy');
   const instanceId = 'healthy';
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', instanceId,
@@ -982,7 +982,7 @@ setInterval(() => {}, 1000);
   }
 });
 
-test('task-1829: shared runtime cache reuses versions, keeps versions side by side, and quarantines corruption', () => {
+test('shared runtime cache reuses versions, keeps versions side by side, and quarantines corruption', () => {
   const box = sandbox('runtime-cache');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-source');
@@ -1044,7 +1044,7 @@ test('task-1829: shared runtime cache reuses versions, keeps versions side by si
   assert.equal(readFileSync(join(cacheRoot, 'node', '1.0.0', 'node.exe'), 'utf8'), 'node-v1\n');
 });
 
-test('task-1829: a known corrupt cache version fails closed on start', () => {
+test('a known corrupt cache version fails closed on start', () => {
   const box = sandbox('cache-corrupt-start');
   const cacheRoot = join(box.root, 'runtime-cache');
   const instanceId = 'cache-corrupt';
@@ -1059,7 +1059,7 @@ test('task-1829: a known corrupt cache version fails closed on start', () => {
   assert.match(started.stderr, /runtime cache app=app-corrupt 已损坏/);
 });
 
-test('task-1829: cache import and verify require at least one checksummed file', () => {
+test('cache import and verify require at least one checksummed file', () => {
   const box = sandbox('cache-empty-manifest');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-source-empty-manifest');
@@ -1089,7 +1089,7 @@ test('task-1829: cache import and verify require at least one checksummed file',
   assert.equal(verify.code, 1, 'an empty checksum manifest must never verify as valid');
 });
 
-test('task-1829: a failed cache preparation rolls the upgrade manifest back', () => {
+test('a failed cache preparation rolls the upgrade manifest back', () => {
   const box = sandbox('upgrade-cache-rollback');
   const cacheRoot = join(box.root, 'runtime-cache');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'upgrade-cache',
@@ -1116,7 +1116,7 @@ test('task-1829: a failed cache preparation rolls the upgrade manifest back', ()
   assert.equal(managerRow(box, 'upgrade-cache').desired_state, 'stopped');
 });
 
-test('task-1829: cache delete refuses versions referenced by an instance manifest', () => {
+test('cache delete refuses versions referenced by an instance manifest', () => {
   const box = sandbox('cache-refs');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'mxc-source');
@@ -1170,7 +1170,7 @@ test('task-1829: cache delete refuses versions referenced by an instance manifes
   assert.ok(!existsSync(join(cacheRoot, 'mxc', '2.0.0')));
 });
 
-test('task-1829: cache delete also honors manager references after a manifest is gone', () => {
+test('cache delete also honors manager references after a manifest is gone', () => {
   const box = sandbox('cache-manager-refs');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-source-manager-refs');
@@ -1197,7 +1197,7 @@ test('task-1829: cache delete also honors manager references after a manifest is
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
 });
 
-test('task-1829: cache delete fails closed on a legacy or corrupt instance manifest', () => {
+test('cache delete fails closed on a legacy or corrupt instance manifest', () => {
   const box = sandbox('cache-corrupt-ref');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-source-corrupt-ref');
@@ -1223,7 +1223,7 @@ test('task-1829: cache delete fails closed on a legacy or corrupt instance manif
   assert.ok(existsSync(join(cacheRoot, 'node', '1.0.0', 'node.exe')));
 });
 
-test('task-1829/D-2001: runtime cache paths stay in launcher code, not instance.json', () => {
+test('runtime cache paths stay in launcher code, not instance.json', () => {
   const box = sandbox('cache-paths');
   const instanceId = 'cache-path-instance';
   const cacheRoot = join(box.root, 'runtime-cache');
@@ -1243,7 +1243,7 @@ test('task-1829/D-2001: runtime cache paths stay in launcher code, not instance.
   }
 });
 
-test('task-1829: a cached Node version materializes into the instance view, not the shared cache', () => {
+test('a cached Node version materializes into the instance view, not the shared cache', () => {
   const box = sandbox('cache-view');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-view-source');
@@ -1267,7 +1267,7 @@ test('task-1829: a cached Node version materializes into the instance view, not 
     'materializing a view must not move or delete the shared cache');
 });
 
-test('task-1829: two instances keep independent Node views over one shared cache version', () => {
+test('two instances keep independent Node views over one shared cache version', () => {
   const box = sandbox('cache-view-ab');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-view-source-ab');
@@ -1296,7 +1296,7 @@ test('task-1829: two instances keep independent Node views over one shared cache
     'shared-node\n');
 });
 
-test('task-1829/P1: instance views are writable copies and can never write through to the shared cache', () => {
+test('instance views are writable copies and can never write through to the shared cache', () => {
   const box = sandbox('cache-view-copy');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'node-copy-source');
@@ -1363,7 +1363,7 @@ test('task-1829/P1: instance views are writable copies and can never write throu
   'verify must detect a missing required cache file');
 });
 
-test('task-1829: MXC materializes managed content without touching the instance override', () => {
+test('MXC materializes managed content without touching the instance override', () => {
   const box = sandbox('mxc-view');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'mxc-view-source');
@@ -1397,7 +1397,7 @@ test('task-1829: MXC materializes managed content without touching the instance 
     'the instance MXC view must not share the cache inode');
 });
 
-test('task-1829: two instances keep independent MXC overrides and both protect the cache', () => {
+test('two instances keep independent MXC overrides and both protect the cache', () => {
   const box = sandbox('mxc-ab-isolation');
   const cacheRoot = join(box.root, 'runtime-cache');
   const source = join(box.root, 'mxc-ab-source');
@@ -1431,7 +1431,7 @@ test('task-1829: two instances keep independent MXC overrides and both protect t
   assert.ok(existsSync(join(cacheRoot, 'mxc', '1.1.0', 'x64', 'wxc-exec.exe')));
 });
 
-test('task-1829: Node, MXC and MCP package roots stay inside each instance data root', () => {
+test('Node, MXC and MCP package roots stay inside each instance data root', () => {
   const box = sandbox('instance-runtime-roots');
   for (const instanceId of ['roots-a', 'roots-b']) {
     const result = launcher(box, ['start', '--install', box.install, '--instance', instanceId,
@@ -1449,7 +1449,7 @@ test('task-1829: Node, MXC and MCP package roots stay inside each instance data 
   assert.match(source, /XIHE_WORKSPACE_MXC_INSTALL_DIR", mxcRoot\.toString\(\)/);
 });
 
-test('task-1829: an instance cannot silently switch its shared cache root', () => {
+test('an instance cannot silently switch its shared cache root', () => {
   const box = sandbox('cache-root-fixed');
   const instanceId = 'fixed-cache-root';
   const cacheA = join(box.root, 'cache-a');
@@ -1463,7 +1463,7 @@ test('task-1829: an instance cannot silently switch its shared cache root', () =
   assert.equal(managerRow(box, instanceId).runtime_cache_root, cacheA.replaceAll('\\', '/'));
 });
 
-test('task-1828: instance list and per-instance shortcuts use the manifest identity', () => {
+test('instance list and per-instance shortcuts use the manifest identity', () => {
   const box = sandbox('instance-shortcuts');
   const root = join(box.root, 'shortcut-root');
   const status = launcher(box, ['status', '--install', box.install, '--instance', 'one',
@@ -1513,7 +1513,7 @@ test('task-1828: instance list and per-instance shortcuts use the manifest ident
     'default instance removal must keep data');
 });
 
-test('task-1828: installer shortcut refresh covers every existing instance', () => {
+test('installer shortcut refresh covers every existing instance', () => {
   const box = sandbox('instance-shortcuts-all');
   const root = join(box.root, 'shortcut-root-all-create');
   for (const id of ['one', 'two']) {
@@ -1530,7 +1530,7 @@ test('task-1828: installer shortcut refresh covers every existing instance', () 
   }
 });
 
-test('task-1828: installer shortcut refresh succeeds before the first instance exists', () => {
+test('installer shortcut refresh succeeds before the first instance exists', () => {
   const box = sandbox('instance-shortcuts-all-empty');
   const root = join(box.root, 'shortcut-root-all-empty');
   const created = launcher(box, ['instance', 'shortcuts', '--install', box.install,
@@ -1540,7 +1540,7 @@ test('task-1828: installer shortcut refresh succeeds before the first instance e
   assert.ok(!existsSync(join(root, 'Programs', 'XH')), 'no instance means no per-instance shortcuts');
 });
 
-test('task-1828: instance purge moves only the selected instance root to trash', () => {
+test('instance purge moves only the selected instance root to trash', () => {
   const box = sandbox('instance-purge');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'one', '--no-browser']).code, 1);
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'two', '--no-browser']).code, 1);
@@ -1559,7 +1559,7 @@ test('task-1828: instance purge moves only the selected instance root to trash',
     'purge must be recoverable in trash');
 });
 
-test('task-1828: uninstall shortcut cleanup removes every instance shortcut and keeps data', () => {
+test('uninstall shortcut cleanup removes every instance shortcut and keeps data', () => {
   const box = sandbox('instance-remove-shortcuts-all');
   const root = join(box.root, 'shortcut-root-all');
   for (const id of ['one', 'two']) {
@@ -1579,7 +1579,7 @@ test('task-1828: uninstall shortcut cleanup removes every instance shortcut and 
   }
 });
 
-test('task-1828: removing an instance entry keeps its data until an explicit purge', () => {
+test('removing an instance entry keeps its data until an explicit purge', () => {
   const box = sandbox('instance-remove-keeps-data');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'keep-data',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1593,7 +1593,7 @@ test('task-1828: removing an instance entry keeps its data until an explicit pur
   assert.equal(managerRow(box, 'keep-data').desired_state, 'stopped');
 });
 
-test('task-1828: backup-v1 records every item hash, excludes runtime state, and restores files', () => {
+test('backup-v1 records every item hash, excludes runtime state, and restores files', () => {
   const box = sandbox('backup-files');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-one',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1638,7 +1638,7 @@ test('task-1828: backup-v1 records every item hash, excludes runtime state, and 
   assert.equal(managerRow(box, 'backup-one').desired_state, 'stopped');
 });
 
-test('task-1828: backup and restore of one instance leave another instance untouched', () => {
+test('backup and restore of one instance leave another instance untouched', () => {
   const box = sandbox('backup-isolation');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-a',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1668,7 +1668,7 @@ test('task-1828: backup and restore of one instance leave another instance untou
     'restoring one instance must not touch another instance');
 });
 
-test('task-1828: a stopped empty same-version target restores files from backup-v1', () => {
+test('a stopped empty same-version target restores files from backup-v1', () => {
   const box = sandbox('backup-empty-stopped');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'empty-target',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1695,7 +1695,7 @@ test('task-1828: a stopped empty same-version target restores files from backup-
   assert.equal(managerRow(box, 'empty-target').desired_state, 'stopped');
 });
 
-test('task-1828: backup refuses a destination that overlaps the instance root', () => {
+test('backup refuses a destination that overlaps the instance root', () => {
   const box = sandbox('backup-overlap');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'backup-overlap',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1714,7 +1714,7 @@ test('task-1828: backup refuses a destination that overlaps the instance root', 
   assert.match(containingResult.stderr, /重叠/);
 });
 
-test('task-1828: restore refuses a files-only backup before stopping the instance', () => {
+test('restore refuses a files-only backup before stopping the instance', () => {
   const box = sandbox('restore-guard');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'restore-guard',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1734,7 +1734,7 @@ test('task-1828: restore refuses a files-only backup before stopping the instanc
     'restore validation must happen before any target data is changed');
 });
 
-test('task-1828: multi-root backup restores the default and secondary blob roots', () => {
+test('multi-root backup restores the default and secondary blob roots', () => {
   const box = sandbox('backup-multi-root');
   const extra = join(box.root, 'extra-blobs');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'multi-root',
@@ -1765,7 +1765,7 @@ test('task-1828: multi-root backup restores the default and secondary blob roots
   assert.equal(readFileSync(join(extra, 'second.txt'), 'utf8'), 'second\n');
 });
 
-test('task-1828: backup refuses a non-empty destination without overwriting it', () => {
+test('backup refuses a non-empty destination without overwriting it', () => {
   const box = sandbox('backup-nonempty');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'nonempty',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1779,7 +1779,7 @@ test('task-1828: backup refuses a non-empty destination without overwriting it',
   assert.equal(readFileSync(join(destination, 'keep.txt'), 'utf8'), 'keep\n');
 });
 
-test('task-1828: full backup fails explicitly when PostgreSQL backup tools are unavailable', () => {
+test('full backup fails explicitly when PostgreSQL backup tools are unavailable', () => {
   const box = sandbox('backup-no-pg');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'no-pg',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1790,7 +1790,7 @@ test('task-1828: full backup fails explicitly when PostgreSQL backup tools are u
   assert.match(result.stderr, /PostgreSQL 载荷|pg_dump/);
 });
 
-test('task-1828: full backup fails closed when the instance secrets file is missing', () => {
+test('full backup fails closed when the instance secrets file is missing', () => {
   const box = sandbox('backup-no-secrets');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'no-secrets',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1805,7 +1805,7 @@ test('task-1828: full backup fails closed when the instance secrets file is miss
   assert.ok(!existsSync(destination), 'a refused full backup must not leave an empty destination');
 });
 
-test('task-1828: full backup/restore excludes bootstrap-owned extensions and never captures pg_ctl pipes', () => {
+test('full backup/restore excludes bootstrap-owned extensions and never captures pg_ctl pipes', () => {
   const source = readFileSync(LAUNCHER, 'utf8');
   assert.match(source, /--exclude-extension=vector/);
   assert.match(source, /--exclude-extension=ltree/);
@@ -1813,7 +1813,7 @@ test('task-1828: full backup/restore excludes bootstrap-owned extensions and nev
   assert.match(source, /builder\.redirectOutput\(ProcessBuilder\.Redirect\.appendTo/);
 });
 
-test('task-1828: restore rejects a corrupted item before touching target data', () => {
+test('restore rejects a corrupted item before touching target data', () => {
   const box = sandbox('restore-corrupt');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'corrupt',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1833,7 +1833,7 @@ test('task-1828: restore rejects a corrupted item before touching target data', 
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
-test('task-2126: restore rejects a hash-valid db.dump that is not a PostgreSQL archive', () => {
+test('restore rejects a hash-valid db.dump that is not a PostgreSQL archive', () => {
   const box = sandbox('restore-bogus-dump');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'bogus-dump',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1867,7 +1867,7 @@ test('task-2126: restore rejects a hash-valid db.dump that is not a PostgreSQL a
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
-test('task-1828: restore rejects a different app version before touching target data', () => {
+test('restore rejects a different app version before touching target data', () => {
   const box = sandbox('restore-cross-version');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'versioned',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1897,7 +1897,7 @@ test('task-1828: restore rejects a different app version before touching target 
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
-test('task-2095: restore rejects an unknown app version before touching target data', () => {
+test('restore rejects an unknown app version before touching target data', () => {
   const box = sandbox('restore-unknown-version');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'unknown-version',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1918,7 +1918,7 @@ test('task-2095: restore rejects an unknown app version before touching target d
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
-test('task-1828: restore maps a backup from another dataRoot onto the target instance paths', () => {
+test('restore maps a backup from another dataRoot onto the target instance paths', () => {
   const box = sandbox('restore-remap-root');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'mapped',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1949,7 +1949,7 @@ test('task-1828: restore maps a backup from another dataRoot onto the target ins
     root.replaceAll('\\', '/'), 'target dataRoot must not be replaced by the backup source path');
 });
 
-test('task-1828: restore rejects another instance and a running instance before mutation', () => {
+test('restore rejects another instance and a running instance before mutation', () => {
   const box = sandbox('restore-guards');
   for (const id of ['guard-a', 'guard-b']) {
     assert.equal(launcher(box, ['status', '--install', box.install, '--instance', id,
@@ -1980,7 +1980,7 @@ test('task-1828: restore rejects another instance and a running instance before 
   assert.equal(readFileSync(join(rootA, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
-test('task-1828: default backups retain the latest three and move older ones to trash', () => {
+test('default backups retain the latest three and move older ones to trash', () => {
   const box = sandbox('backup-retention');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'retain',
     '--app-version', '1.0.0', '--no-browser']).code, 1);
@@ -1998,7 +1998,7 @@ test('task-1828: default backups retain the latest three and move older ones to 
   assert.equal(trashed.length, 1);
 });
 
-test('task-1825/1828: upgrade refuses sibling version mix before touching any manifest', () => {
+test('upgrade refuses sibling version mix before touching any manifest', () => {
   const box = sandbox('upgrade-rollback');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'upgrade-one',
     '--app-version', '1.0.0', '--pg-version', 'pg-1', '--no-browser']).code, 1);
@@ -2020,7 +2020,7 @@ test('task-1825/1828: upgrade refuses sibling version mix before touching any ma
   assert.ok(!existsSync(backup), 'version policy must reject before creating a backup');
 });
 
-test('task-1828: NSIS uninstall removes program files and preserves every instance root', () => {
+test('NSIS uninstall removes program files and preserves every instance root', () => {
   const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
   const uninstall = template.slice(template.indexOf('Section "Uninstall"'));
   assert.match(template, /DEFAULT_INSTANCE_ID "default"/);
@@ -2041,7 +2041,7 @@ test('task-1828: NSIS uninstall removes program files and preserves every instan
     'the uninstall entry is app-level, not tied to the default instance');
 });
 
-test('A(1): the WARN signature from the explicit list fails the start with exit 4 and names its source', () => {
+test('the WARN signature from the explicit list fails the start with exit 4 and names its source', () => {
   const box = sandbox('warn');
   const secretsBefore = (() => {
     selfCheck(box, null); // create the secrets file first: a security failure must not depend on it
@@ -2061,7 +2061,7 @@ test('A(1): the WARN signature from the explicit list fails the start with exit 
     'a security refusal must not touch the existing secrets file');
 });
 
-test('A(1): the prod-refusal signature is matched too (narrowed literal, own source line)', () => {
+test('the prod-refusal signature is matched too (narrowed literal, own source line)', () => {
   const box = sandbox('refused');
   selfCheck(box, null);
   const log = writeLog(box, 'cp.err.log',
@@ -2073,7 +2073,7 @@ test('A(1): the prod-refusal signature is matched too (narrowed literal, own sou
     `the refusal must cite the ERROR source line, got: ${result.stderr}`);
 });
 
-test('A(3): a missing key is a named refusal, not a null in the child environment', () => {
+test('a missing key is a named refusal, not a null in the child environment', () => {
   const box = sandbox('missing-key');
   assert.equal(selfCheck(box, null).code, 0, 'the seeded run must succeed');
   const truncated = readFileSync(box.secretsFile, 'utf8')
@@ -2087,7 +2087,7 @@ test('A(3): a missing key is a named refusal, not a null in the child environmen
   assert.match(result.stderr, /jwt\.secret/, 'the refusal must name the missing key');
 });
 
-test('A(2): the generated secrets file carries no inherited ACEs (owner-only)', () => {
+test('the generated secrets file carries no inherited ACEs (owner-only)', () => {
   if (process.platform !== 'win32') {
     return; // POSIX mode is asserted by the source gate (hardenPosix → 600); icacls is Windows-only
   }
@@ -2128,7 +2128,7 @@ function liveBrowserProcesses(needle) {
   return out.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 }
 
-test('B(1): a failing self-check writes diagnostic.html but never opens a browser', () => {
+test('a failing self-check writes diagnostic.html but never opens a browser', () => {
   const box = sandbox('no-browser');
   const log = writeLog(box, 'cp.out.log',
     'INFO Starting ControlPlane\n'

@@ -1,9 +1,8 @@
 import { CliError, confirmAction, getApiBase, login, parseOptions, readResponseText } from './provider.mts';
 
-// PLAN-0643 T1.1/T1.6 (design D19–D22, spec/cli-contract.md §6): the escape hatch.
-// It exists to unblock commands the CLI has not wrapped yet — it is NOT a second
-// authorization path. Authorization is still the caller's user JWT, so the gates here
-// only protect the *CLI's own* discipline: tool execution, plaintext secrets,
+// The escape hatch. It exists to unblock commands the CLI has not wrapped yet — it is
+// NOT a second authorization path. Authorization is still the caller's user JWT, so the
+// gates here only protect the *CLI's own* discipline: tool execution, plaintext secrets,
 // destructive calls without impact preview, and bodies in argv.
 
 export const API_ESCAPE_DISABLE_ENV = 'XIHE_CLI_DISABLE_API_ESCAPE';
@@ -36,7 +35,7 @@ function splitPath(rawPath) {
 }
 
 /**
- * R1 (PLAN-0643 audit 2026-11-04): normalise the target BEFORE gating it.
+ * Normalise the target BEFORE gating it.
  *
  * Node/undici resolve dot segments client-side, so a raw-string gate can be walked
  * past: `/api/v1/x/%2e%2e/mcp` goes out as `/api/v1/mcp`, `/api/v1/config/x/%2e%2e/
@@ -225,9 +224,9 @@ export async function runApiEscape({
       }
     })());
   } else if (values['--stdin'] === true) {
-    // PLAN-0643 T1.1: stdin is only read on an explicit --stdin. Reading a
-    // non-TTY stdin that never closes hangs unattended jobs, and `--body` is
-    // banned (argv leaks), so an explicit opt-in is the deterministic contract.
+    // stdin is only read on an explicit --stdin. Reading a non-TTY stdin that never
+    // closes hangs unattended jobs, and `--body` is banned (argv leaks), so an explicit
+    // opt-in is the deterministic contract.
     body = await readStdin(stdin);
   }
 
@@ -275,8 +274,8 @@ export async function runApiEscape({
     throw new CliError('CP_RESPONSE_INVALID', 'CP response could not be read.');
   }
   if (truncated) {
-    // PLAN-0643 R7: truncation is observable, never silent: stderr marker + the
-    // `truncated: true` envelope field + exit 1 (the payload is incomplete by design).
+    // Truncation is observable, never silent: stderr marker + the `truncated: true`
+    // envelope field + exit 1 (the payload is incomplete by design).
     stderr.write(`# truncated: response exceeded --max-bytes (${maxBytes} bytes); pass a higher --max-bytes for the full body\n`);
   }
 

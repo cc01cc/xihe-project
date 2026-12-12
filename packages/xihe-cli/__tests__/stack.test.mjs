@@ -97,7 +97,7 @@ const {
 } = support;
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0574 M4: launcher --set bootstrap overrides (stack-run + lib/stack-set)
+// launcher --set bootstrap overrides (stack-run + lib/stack-set)
 // ─────────────────────────────────────────────────────────────────────────────
 
 test('stack --set parses allowed keys, normalizes ports, and injects over the derived env', () => {
@@ -257,7 +257,6 @@ test('applyUrlSyncToEnv rewrites only the computed derived URLs', () => {
 
 
 test('stack-run refuses --set misuses before launching any process', () => {
-  // task-1396: this file moved from scripts/ into scripts/xihe-cli/__tests__/.
   const workdir = path.resolve(import.meta.dirname ?? '.', '../../..');
   const run = (args) => spawnSync(process.execPath, ['packages/xhkit/src/stack-run.mts', ...args], {
     cwd: workdir,

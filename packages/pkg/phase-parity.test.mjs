@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632: the **only** guard between the two launcher implementations.
+ * The **only** guard between the two launcher implementations.
  *
  * The product ships one launcher: `packages/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`
  * (a clean Windows machine has no Node, so the installer cannot ship `packages/pkg/launcher.mjs`).

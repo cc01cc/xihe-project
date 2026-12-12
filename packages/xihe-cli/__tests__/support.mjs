@@ -1,6 +1,5 @@
-// Shared fixtures for the split xihe-cli suites (task-1396).
-// Everything that used to sit above the first `test(...)` in scripts/xihe-cli.test.mjs
-// now lives here so each per-command file can import one stable surface.
+// Shared fixtures for the per-command xihe-cli suites: one stable import surface so each
+// suite can stand alone.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
@@ -60,8 +59,8 @@ function createView(id, patch = {}) {
     hasKey: true,
     maskedKey: '****alue',
     enabled: true,
-    // task-50: the mock mirrors CP's uppercase enum (ProviderConnection.STATUS_VERIFYING).
-    // It used to say 'verifying', which made the fixtures agree with the CLI's lowercase bug.
+    // The mock mirrors CP's uppercase enum (ProviderConnection.STATUS_VERIFYING); a lowercase
+    // fixture would agree with the CLI instead of with the contract.
     status: 'VERIFYING',
     lastVerifiedAt: null,
     lastErrorCode: null,
@@ -295,7 +294,7 @@ const noPrompt = async () => {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0574 M1: verify / config export / provider delete / version
+// verify / config export / provider delete / version
 // ─────────────────────────────────────────────────────────────────────────────
 
 function sink() {
@@ -309,14 +308,14 @@ function sink() {
 
 
 async function startVerifyCpMock({
-  // task-38（Q1=b）：verify 不再 create+bind，只复用显式/只读发现的行 ⇒ 默认给一个已绑定可用行供发现。
+  // verify 只复用显式 / 只读发现的行，不建也不绑 ⇒ 默认给一个已绑定可用行供发现。
   existingPrincipal = 'principal-existing',
-  // task-38: 真 CP GET /workspaces/{id}/agents 回 {agents:[WorkspaceAgentView]}（含 bound/disabled）。
-  // null ⇒ 用 existingPrincipal + 探针行合成默认 envelope；非 null ⇒ 原样返回（发现负例/回落腿用）。
+  // 真 CP GET /workspaces/{id}/agents 回 {agents:[WorkspaceAgentView]}（含 bound/disabled）。
+  // null ⇒ 用 existingPrincipal + 探针行合成默认 envelope；非 null ⇒ 原样返回（发现负例 / 回落腿用）。
   wsAgentsFace = null,
-  // task-38: 回落面 GET /agent-principals?workspaceId=…（reach ∪ owned，无 bound 旗标，有 disabledAt）。
+  // 回落面 GET /agent-principals?workspaceId=…（reach ∪ owned，无 bound 旗标，有 disabledAt）。
   principalsFace = { status: 200, body: { principals: [] } },
-  // task-38: 建会话被 CP 拒（403 未绑/409 停用/404 不存在）⇒ 可读原因腿用。
+  // 建会话被 CP 拒（403 未绑 / 409 停用 / 404 不存在）⇒ 可读原因腿用。
   sessionCreateReject = null,
   chatResponse = { status: 202, body: { status: 'accepted', runId: 'run-1' } },
   runResponses = [{ status: 'succeeded' }],
@@ -371,25 +370,25 @@ async function startVerifyCpMock({
         json(response, workspaceStatus, { code: 'WORKSPACE_NOT_FOUND' });
         return;
       }
-      // PLAN-0612 M4: verify preflights the workspace execution backend; a direct_attach
-      // workspace is not affected by the frozen docker backend.
+      // verify preflights the workspace execution backend; a direct_attach workspace is not
+      // affected by the frozen docker backend.
       json(response, 200, { id: 'ws-1', storageMode: 'direct_attach', executionMode: 'windows-host' });
       return;
     }
     if (pathname === '/api/v1/workspaces/ws-1/agents' && request.method === 'GET') {
-      // task-38: 真 CP 契约形 = {agents:[WorkspaceAgentView]}（openapi.yaml:7201，required 含 bound/disabled）。
-      // 旧 mock 回裸数组 ⇒ verify 旧发现块 Array.isArray(bound.body) 在真栈恒失败=假绿源头；此处同步真形状。
-      // wsAgentsFace 覆盖只作用于**首次** GET（A4 发现）；A5 探活仍需读自己新建的行，用下面默认合成逻辑。
+      // 真 CP 契约形 = {agents:[WorkspaceAgentView]}（openapi.yaml，required 含 bound/disabled）。
+      // 裸数组会让 Array.isArray(bound.body) 在真栈恒失败，故此处同步真形状。
+      // wsAgentsFace 覆盖只作用于首次 GET（发现腿）；探活腿仍需读自己新建的行，走下面的合成逻辑。
       if (wsAgentsFace && state.workspaceAgentsGets === 0) {
         state.workspaceAgentsGets += 1;
         json(response, wsAgentsFace.status, wsAgentsFace.body);
         return;
       }
       state.workspaceAgentsGets = (state.workspaceAgentsGets ?? 0) + 1;
-      // V4 reach semantics (PLAN-0750 M2): the pre-existing row plus lifecycle-probe rows.
+      // Reach semantics: the pre-existing row plus lifecycle-probe rows.
       // A user-door PERSONAL probe row stays visible unbound (source=personal, three-source merge
       // in this fake); a workspace-door row is visible only while bound (source=workspace).
-      // task-38: 预存行按「已绑定可用」建模（bound:true, disabled:false），供只读发现取用。
+      // 预存行按「已绑定可用」建模（bound:true, disabled:false），供只读发现取用。
       const agents = existingPrincipal
         ? [{ principalId: existingPrincipal, name: 'pre-existing', bound: true, disabled: false, permissionsSnapshot: [] }]
         : [];
@@ -404,8 +403,8 @@ async function startVerifyCpMock({
       return;
     }
     if (pathname === '/api/v1/agent-principals' && request.method === 'GET') {
-      // task-38: 回落面 GET /agent-principals?workspaceId=…（reach ∪ owned，无 bound 旗标，有 disabledAt）。
-      // D-174: 已废止 scope query ⇒ 400（防旧口径复活）；真 CP 忽略未知 query，此 fake 故意更严。
+      // 回落面 GET /agent-principals?workspaceId=…（reach ∪ owned，无 bound 旗标，有 disabledAt）。
+      // 契约没有 scope query：带上就 400。真 CP 忽略未知 query，此 fake 故意更严。
       if (url.searchParams.has('scope')) {
         json(response, 400, { code: 'INVALID_REQUEST', detail: 'scope retired (D-174)' });
         return;
@@ -414,14 +413,14 @@ async function startVerifyCpMock({
       return;
     }
     if (pathname === '/api/v1/agent-principals' && request.method === 'POST') {
-      // D-174 strict wire gate mirror: the retired scope key is a 400, like the real CP.
+      // Strict wire gate: a `scope` key in the create body is a 400, as the contract requires.
       if (body && Object.hasOwn(body, 'scope')) {
         json(response, 400, { code: 'INVALID_REQUEST', detail: 'scope retired (D-174)' });
         return;
       }
       // Door semantics: X-Workspace-Id header ⇒ workspace-tier row; no header ⇒ user-level
-      // (personal) row. The A5 probes rely on this distinction for visibility. The tier-A
-      // create keeps the historical 'principal-new' id; probe rows get suffixed ids.
+      // (personal) row. Lifecycle probes rely on this distinction for visibility. Verify keeps
+      // the 'principal-new' id; probe rows get suffixed ids.
       const personal = !request.headers['x-workspace-id'];
       const isProbe = String(body?.name ?? '').startsWith('xihe-verify-personal-')
         || String(body?.name ?? '').startsWith('xihe-verify-workspace-');
@@ -458,7 +457,7 @@ async function startVerifyCpMock({
         response.socket.destroy();
         return;
       }
-      // task-38: B3 契约镜像——缺 principal ⇒ 400（SessionService.java:248 同款 problem）。
+      // 契约镜像：缺 principal ⇒ 400 INVALID_REQUEST（与 CP 同一个 problem）。
       if (typeof body?.agentPrincipalId !== 'string' || body.agentPrincipalId.trim() === '') {
         json(response, 400, { code: 'INVALID_REQUEST', detail: 'agentPrincipalId is required' });
         return;
@@ -572,8 +571,7 @@ async function startExportMock({ body = '{ // JSONC comment\n  "domain": { "a": 
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0574 M2: read-only surface (status / workspace / job / checkpoint /
-// scheduled-task / audit)
+// read-only surface (status / workspace / job / checkpoint / scheduled-task / audit)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function captureStdout(fn) {
@@ -728,7 +726,7 @@ async function startReadonlyMock({
 }
 
 
-// ── PLAN-0575: credential CLI (M1 read surface + M2 write surface) ──
+// ── credential CLI (read surface + write surface) ──
 
 const CREDENTIAL_ID = '11111111-2222-3333-4444-555555555555';
 
@@ -893,14 +891,12 @@ function printedText(result) {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0628 M3: the `skill` command at the runCommand layer
-//
-// The domain module has its own suite (scripts/xihe-cli/skill.test.mjs), and that suite cannot see
-// the three places the command breaks without touching the domain: the `if (group === 'skill')`
-// registration branch, the `helpText()` entries, and the `printResult` rendering branches. Broken
-// there, every domain test stays green and a human only sees `Command completed.` — so these cases
-// are asserted end to end: real HTTP mock → `runCommand` → the text a user reads.
-// ─────────────────────────────────────────────────────────────────────────────
+// The `skill` command at the runCommand layer.
+// The domain module has its own suite (skill.test.mjs), and that suite cannot see the three
+// places the command breaks without touching the domain: the skill registration branch, the
+// `helpText()` entries, and the `printResult` rendering branches. Broken there, every domain
+// test stays green and a human only sees `Command completed.` — so these cases are asserted
+// end to end: real HTTP mock → `runCommand` → the text a user reads.
 
 async function startSkillCpMock() {
   const state = { requests: [], importBody: null };
@@ -1025,7 +1021,7 @@ function captureOutput(fn) {
 }
 
 
-// ── PLAN-0643 T1.1/T1.6/T1.8: escape hatch ────────────────────────────────
+// ── escape hatch ────────────────────────────────────────────────────────
 
 async function startApiEscapeMock({ responseType = 'json', status = 200, bodyText } = {}) {
   const state = { requests: [], lastQuery: null, lastMethod: null, lastBody: null, lastHeaders: null };
@@ -1074,7 +1070,7 @@ async function startApiEscapeMock({ responseType = 'json', status = 200, bodyTex
 }
 
 
-// ── PLAN-0643 T1.2–T1.5: token cache ──────────────────────────────────────
+// ── token cache ──────────────────────────────────────────────────────
 
 function tempTokenFile() {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'xihe-cli-token-'));
@@ -1114,8 +1110,8 @@ async function startAuthMock({ status = 200 } = {}) {
 }
 
 
-// PLAN-0643 R5: a fake CP that rejects a stale token with 401 and accepts the token
-// issued by the (single) re-login. `forbidden` makes every business call 403 instead.
+// A fake CP that rejects a stale token with 401 and accepts the token issued by the
+// (single) re-login. `forbidden` makes every business call 403 instead.
 async function startAuthRefreshMock({ freshToken = 'fresh-token', loginStatus = 200, forbidden = false } = {}) {
   const state = { loginRequests: 0, staleRequests: 0, freshRequests: 0 };
   const server = createServer(async (request, response) => {
@@ -1166,7 +1162,7 @@ function seedStaleToken(file, baseUrl, token = 'stale-token') {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0643 T2 (M6-1): config get/set/unset/meta/put + config-locks (V36–V43)
+// config get/set/unset/meta/put + config-locks
 // ─────────────────────────────────────────────────────────────────────────────
 
 async function startConfigCpMock({
@@ -1354,8 +1350,8 @@ function writeTempEntriesFile(t, content) {
 
 
 // ---------------------------------------------------------------------------
-// PLAN-0643 M6-2 (T3.1-T3.5): chat run/cancel/approvals + session read surface,
-// chat send Idempotency-Key, workspace header injection and conflict detection.
+// chat run/cancel/approvals + session read surface, chat send Idempotency-Key,
+// workspace header injection and conflict detection.
 // ---------------------------------------------------------------------------
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1449,9 +1445,9 @@ async function startChatSessionMock() {
 }
 
 
-// ── BL-396: cross-process first-login single-flight (PLAN-0643 V23) ────────
-// The V23 test above only covers the in-process map; these cover the lock that
-// makes five *independent* processes converge on one login.
+// ── cross-process first-login single-flight ────────
+// The in-process case only covers the login() dedup map; these cover the lock that
+// makes five independent processes converge on one login.
 
 function startLoginCounterMock({ loginDelayMs = 0, rateLimitFailures = 0 } = {}) {
   const state = { loginRequests: 0, statusRequests: 0, rateLimited: 0 };
@@ -1525,10 +1521,10 @@ function findDeadPid() {
 
 
 // ---------------------------------------------------------------------------
-// PLAN-0643 M6-3 (T4.x, V47/V48/V49/V2): catalog reads, workspace write face,
-// scheduled-task verbs, events tail, and the groups.added re-judge.
+// catalog reads, workspace write face, scheduled-task verbs, events tail, and the
+// groups.added re-judge.
 // Same-process only (runCommand + fake CP): child HTTP is a documented sandbox
-// boundary; real-process acceptance belongs to the Lead (V13/V23 precedent).
+// boundary; real-process acceptance belongs to the Lead.
 // ---------------------------------------------------------------------------
 
 async function startM63Mock() {
@@ -1588,7 +1584,7 @@ async function startM63Mock() {
     }
     if (url.pathname === '/api/v1/workspaces' && request.method === 'POST') {
       record(request, url, body);
-      // task-10: mirror CP's binding contract. CreateWorkspaceRequest.roots is
+      // Mirror CP's binding contract. CreateWorkspaceRequest.roots is
       // List<Map<String,String>>; a string array is a Jackson binding failure and CP
       // answers 400 INVALID_REQUEST *before* any service validation. The mock refuses
       // the same shape so the CLI regression is caught here, not only in a live stack.
@@ -1747,13 +1743,13 @@ async function startEventsSseMock({ status = 200, frames = [], closeAfter = true
 }
 
 
-// ── PLAN-0643 T5.3: read-only four-class assertions + five-command concurrency ──
-// T5.3 asks for success / parameter-error / permission-4xx / `--json`-shape per command
+// ── read-only four-class assertions + five-command concurrency ──
+// Each command is judged on success / parameter-error / permission-4xx / `--json` shape,
 // plus one concurrency case over five read-only commands. The per-batch matrix already
-// covers most single-command faces (see the M6 task rows); the gap this block closes is
-// "five *different* read-only commands in parallel" — V23 and the R5 cases race copies
-// of the same command. `--json`'s envelope shape ({"ok":…,"data":…}) is asserted by the
-// existing spawn-level cases; here every command's `data` shape is asserted instead.
+// covers most single-command faces; the gap this block closes is "five different read-only
+// commands in parallel", because the other concurrency cases race copies of one command.
+// `--json`'s envelope shape is asserted by the spawn-level cases; here every command's
+// `data` shape is asserted instead.
 
 const READ_ONLY_COMMANDS = [
   ['status', ['status', '--json'], 'status'],
@@ -1806,9 +1802,9 @@ const runReadOnly = (argv, env) => runCommand([...argv], {
 });
 
 
-// ── task-95 ②「建会话 → 发消息 → 等终态」一条命令（drive）────────────────────────────
-// 卡面判据：一条命令给回「会话 id / 事件数 / 终态 / 耗时 / 是否报错」的**机读**结果，
-// 且是 receipt 形态（task-93 同一份契约）。三条硬要求由用例钉着：
+// ── 「建会话 → 发消息 → 等终态」一条命令（drive）────────────────────────────
+// 一条命令给回「会话 id / 事件数 / 终态 / 耗时 / 是否报错」的机读结果，且是 receipt 形态。
+// 三条硬要求由用例钉着：
 //   ① 白名单只减「未知门」这一类，且只在 gate === 'drive-chat' 时减（别的未注册 gate 必须仍报错）；
 //   ② receipt 落盘目录与 gate 批次分离（否则汇总器读到未知门 ⇒ 整批判 ERROR）；
 //   ③ 0 事件 / 超时 / 未受理 ⇒ error，不许 pass（假绿判据）。
@@ -1833,11 +1829,11 @@ function baseDriveReceipt({ verdict, code, events, drive = {}, reason = null }) 
 }
 
 
-// ── task-32: /api/v1/models 的 object-keyed 契约（ProviderModelCatalog.models）────────────
-// 根因：session-binding.mjs:142 旧口径只认 Array.isArray，真 CP 返回
-// {providers:{…}, models:{<connectionId>: ["model-a"]}, configRevision} ⇒ models 恒空 ⇒
-// pickModelName 三源全空 ⇒ drive/verify/run-agent-e2e 的建会话链全断（VERIFY_MODEL_MISSING）。
-// 三条腿钉死：object 能选 model / array 旧形态不回归 / 空 object fail-closed 且原因可读。
+// ── /api/v1/models 的 object-keyed 契约（ProviderModelCatalog.models）────────────
+// 契约形：{providers:{…}, models:{<connectionId>: ["model-a"]}, configRevision}。只认
+// Array.isArray 会把 models 读成空 ⇒ pickModelName 三源全空 ⇒ drive/verify/run-agent-e2e
+// 的建会话链全断（VERIFY_MODEL_MISSING）。
+// 三条腿钉死：object 能选 model / array 形态不回归 / 空 object fail-closed 且原因可读。
 function sessionBindingFakeCp(models) {
   const calls = [];
   const client = {
@@ -1863,12 +1859,14 @@ function sessionBindingFakeCp(models) {
 }
 
 
-// ── task-34（PLAN-0689 B3）：drive 的 agentPrincipalId 支持 ────────────────────────────────
-// 根因（task-30 窗口 drive 二跑 FAIL）：POST /api/v1/sessions → 400 "agentPrincipalId is required"。
-// SessionCreateRequest.required=[agentPrincipalId]（openapi.yaml），drive/bindingRequestBody 均无该字段。
-// 修法（Lead 裁定）：drive.mjs 侧 spread 补字段，不动 session-binding.mjs；--principal 显式优先，
-// 未指定走只读发现（workspace-agents bound 面优先，agent-principals 回落）；receipt 记来源；禁伪造 id。
-// 本组用例钉死：请求体含 agentPrincipalId × 两来源分支 + 绑定校验可读原因（403/409/404）+ 发现负例 fail-closed。
+// ── drive's agentPrincipalId support ──────────────────────────────────────────────
+// SessionCreateRequest.required=[agentPrincipalId] (openapi.yaml), and neither drive nor
+// bindingRequestBody carried it, so POST /api/v1/sessions answered 400.
+// drive spreads the field in without touching session-binding.mjs: an explicit --principal
+// wins, otherwise read-only discovery runs (workspace-agents bound face first, agent-principals
+// as the fallback); the receipt records the source and never invents an id.
+// Pinned here: the request body carries agentPrincipalId from either source, binding rejections
+// keep readable reasons (403/409/404), and discovery negatives fail closed.
 const P_UUID_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const P_UUID_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -1905,14 +1903,14 @@ function principalDriveFakeCp({
       return respond(wsAgents.status, wsAgents.body);
     }
     if (target.pathname === '/api/v1/agent-principals' && method === 'GET') {
-      // 真 CP 忽略未知 query；这里按 D-174 严格拒绝已废止的 scope（防旧口径复活）。
+      // 真 CP 忽略未知 query；这里严格拒绝 scope（契约里没有这个查询参数）。
       if (target.searchParams.has('scope')) return respond(400, { code: 'INVALID_REQUEST', detail: 'scope is retired' });
       return respond(principals.status, principals.body);
     }
     if (target.pathname === '/api/v1/sessions' && method === 'POST') {
       const body = init.body ? JSON.parse(init.body) : {};
       state.sessionBodies.push(body);
-      // B3 契约镜像：缺 principal ⇒ 400（SessionService.java:248 同款 problem）。
+      // 契约镜像：缺 principal ⇒ 400 INVALID_REQUEST（与 CP 同一个 problem）。
       if (typeof body.agentPrincipalId !== 'string' || body.agentPrincipalId.trim() === '') {
         return respond(400, { code: 'INVALID_REQUEST', detail: 'agentPrincipalId is required' });
       }
@@ -1960,11 +1958,13 @@ async function runPrincipalDrive(cp, tmp, extraArgs = []) {
 }
 
 
-// ── task-38（PLAN-0689 B3 第二/三消费方）：verify / run-agent-e2e 复用 drive 的 --principal + 只读发现口径 ──
-// 根因（task-34 遗留②）：两文件建会话链虽已带 agentPrincipalId，但 principal 解析偏离 drive 口径——
-// verify 旧发现读裸数组（真 CP 回 {agents:[WorkspaceAgentView]}，含 bound/disabled）⇒ 真栈恒失败→create+bind 假绿；
-// run-agent-e2e 用 A5a 探针行、无 --principal/无发现复用。Lead 裁定 Q1=b：纯只读发现+fail-closed，去 create+bind 兜底。
-// 本组钉死：body 含 agentPrincipalId × 两来源分支（explicit/discovered:*）+ 发现负例 fail-closed + 用法校验 + help 静态门。
+// ── verify / run-agent-e2e reuse drive's --principal and read-only discovery ──
+// Both build the session body with agentPrincipalId resolved the way drive does: explicit
+// --principal first, then read-only discovery over GET workspace-agents with
+// GET agent-principals?workspaceId as the fallback face. Discovery is fail-closed — there is
+// no create+bind fallback — and the CP's rows carry bound/disabled flags the picker honours.
+// Pinned here: body carries agentPrincipalId from either source (explicit / discovered:*),
+// discovery negatives fail closed, usage is validated, and help advertises the flag.
 const V_UUID_A = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
 const V_UUID_B = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';

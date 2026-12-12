@@ -16,9 +16,10 @@ function usageError(message) {
 }
 
 /**
- * D-174 / PLAN-0750 M1: `scope` is gone from the wire (create body AND list query).
+ * `scope` is not on the wire (neither the create body nor the list query).
  * `--scope` survives only as a **CLI-local filter** over the rows CP returns; this
  * normalizer validates that filter value and nothing else.
+ * See spec/agent/principal-workspace-binding.md.
  */
 export function normalizeAgentScope(value) {
   const scope = AGENT_SCOPES.get(String(value ?? '').trim());
@@ -29,11 +30,11 @@ export function normalizeAgentScope(value) {
 }
 
 /**
- * Derive the legacy scope view of one principal row from what the contract still
- * carries (AgentPrincipalView): ownership=INSTANCE ⇒ INSTANCE; otherwise the
- * presence of ownerUserId decides PERSONAL vs WORKSPACE (the same rule the CP
- * participant view uses: owner ⇒ personal, no owner ⇒ workspace). Rows without
- * either field yield null and never match a --scope filter.
+ * Derive the CLI-local scope view of one principal row from the fields
+ * AgentPrincipalView carries: ownership=INSTANCE ⇒ INSTANCE; otherwise the presence
+ * of ownerUserId decides PERSONAL vs WORKSPACE (the same rule the CP participant view
+ * uses: owner ⇒ personal, no owner ⇒ workspace). Rows without either field yield null
+ * and never match a --scope filter.
  */
 export function principalScopeView(row) {
   if (row?.ownership === 'INSTANCE') return 'INSTANCE';
@@ -68,7 +69,7 @@ function allowedModelRefs(view) {
 
 function samePrincipal(left, right) {
   if ((left?.name ?? '') !== right.name) return false;
-  // D-174: scope is no longer part of the wire row or the idempotency key.
+  // Scope is not part of the wire row, so it is not part of the idempotency key either.
   if ((left?.templateId ?? null) !== (right.templateId ?? null)) return false;
   if (modelRefOf(left) !== right.modelRef) return false;
   const leftAllowed = allowedModelRefs(left);
@@ -129,7 +130,7 @@ function expectStatus(response, action, accepted = [200, 201, 204]) {
 }
 
 function listPrincipals({ apiBase, fetchImpl, token, workspaceId = '' }: any) {
-  // D-174: the only contract query parameter is workspaceId; `?scope=` is gone.
+  // workspaceId is the only contract query parameter.
   const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : '';
   return callApi({ apiBase, fetchImpl, token, method: 'GET', path: `/api/v1/agent-principals${query}` });
 }
@@ -137,8 +138,8 @@ function listPrincipals({ apiBase, fetchImpl, token, workspaceId = '' }: any) {
 /**
  * `agent create` — idempotent by (name, template, default model, allowed models).
  *
- * D-174 / PLAN-0750 M1: the create body carries **no scope** (CP CREATE_KEYS is
- * additionalProperties:false without it — sending it answers 400 INVALID_REQUEST).
+ * The create body carries **no scope** (CP CREATE_KEYS is additionalProperties:false
+ * without it — sending it answers 400 INVALID_REQUEST).
  * The door is chosen by context, not by a field: no --workspace ⇒ user-level create
  * (CREATE_OWN_AGENT); --workspace ⇒ workspace-tier create via X-Workspace-Id
  * (MANAGE_WORKSPACE_AGENTS). `--scope` remains an optional **CLI-local filter**
@@ -218,12 +219,11 @@ export async function createAgent({ apiBase, fetchImpl, token, options }: any) {
 /**
  * `agent list [--workspace ws] [--scope s]`.
  *
- * D-174 / PLAN-0750 M2: the principal listing's only query parameter is
- * `workspaceId`; `?scope=` is gone from the contract (CP ignores unknown query
- * params, so sending it was a silently-ignored filter — fake green). `--scope`
- * survives as a **CLI-local filter** over the returned rows, derived from
- * ownership/ownerUserId (see principalScopeView); the output marks it explicitly
- * as `localFilter` so nobody reads it as a server-side filter again.
+ * The principal listing's only query parameter is `workspaceId`; the contract has no
+ * `?scope=` and CP ignores unknown query params, so sending one would be a silently
+ * ignored filter. `--scope` is a **CLI-local filter** over the returned rows, derived
+ * from ownership/ownerUserId (see principalScopeView); the output marks it explicitly
+ * as `localFilter` so nobody reads it as a server-side filter.
  *
  * Envelopes stay verbatim: `{agents:[...]}` for the workspace view (no --scope),
  * `{principals:[...]}` for the principal view — no flattening, no array fallback.
@@ -331,7 +331,7 @@ function parsePositiveInt(raw, flag) {
 /**
  * Walk `provider limit set` args in order so `--model p:m` starts a per-model limit
  * block: the following `--max-inflight/--max-queue/--tokens/--window` apply to it.
- * PLAN-0622 contract v1: `modelLimits` is a full replacement — `--clear-model-limits`
+ * `modelLimits` is a full replacement — `--clear-model-limits`
  * sends `[]` (clear all), omitting it inherits the connection-level limits, and a
  * `none` value sends `null` (clear that one limit).
  */

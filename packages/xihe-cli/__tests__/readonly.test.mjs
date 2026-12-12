@@ -184,7 +184,7 @@ test('scheduled-task and audit lists forward page/size/type filters', async (t) 
   assert.equal(audit.data.entries[0].type, 'config.export');
 });
 
-test('T2.7 --json envelope and human output stay consistent across M1/M2 commands', async (t) => {
+test('the --json envelope and human output stay consistent across read-only commands', async (t) => {
   const ro = await startReadonlyMock();
   const ex = await startExportMock();
   t.after(() => Promise.all([ro.close(), ex.close()]));

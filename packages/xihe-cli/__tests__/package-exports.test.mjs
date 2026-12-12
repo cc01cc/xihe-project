@@ -1,6 +1,5 @@
-// task-1396 counter-proof: the package boundary is real, not decorative.
-//
-// `exports` in scripts/xihe-cli/package.json exposes `.` and `./commands/*` only. A bare
+// Counter-proof that the package boundary is real, not decorative.
+// `exports` in packages/xihe-cli/package.json exposes `.` and `./commands/*` only. A bare
 // specifier can only be probed from outside the package, so this test builds a throwaway
 // package root with a junction to the CLI package and asserts:
 //   * `@xihe/cli` and `@xihe/cli/commands/<cmd>` load;

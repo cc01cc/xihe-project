@@ -1,16 +1,10 @@
-// PLAN-0643 T4.7 (design D9) — the single source of truth for `xihe --help`.
-//
-// The CLI used to carry one 57-line `helpText()` string array in `xihe.mjs` and answer
-// **every** `--help` with the whole list, so `xihe provider --help` printed 57 unrelated
-// lines (review round-3 F7: the early return fired before dispatch). The registry below
-// groups commands by their dispatch group:
-//
+// The single source of truth for `xihe --help`.
+// Commands are grouped by their dispatch group:
 //   * bare `--help` (or `xihe help`)        -> every group, alphabetical, with summaries
 //   * `<group> --help` / `xihe help <group>` -> only that group's commands
 //   * unknown group                          -> null, the caller raises INVALID_ARGUMENT (exit 2)
-//
-// `--json` keeps the pre-T4.7 envelope: `{ ok: true, data: { help: '<text>' } }`.
-// `coverage.mjs` imports `HELP_GROUPS` instead of regex-slicing a function body, so the
+// `--json` answers the `{ ok: true, data: { help: '<text>' } }` envelope.
+// `coverage.mts` imports `HELP_GROUPS` instead of regex-slicing a function body, so the
 // registry stays the one place a command's usage line can live.
 
 export const HELP_CLI_PREFIX = 'node packages/xihe-cli/bin.mjs';
@@ -131,8 +125,8 @@ export const HELP_GROUPS = Object.freeze([
     ]),
   },
   {
-    // task-95 ②：一条命令把「建会话 → 发消息 → 等终态」跑成机读 receipt。
-    // 它是「把系统推到某状态」的驱动面，因此**不在 GATES 里**（裁定③ 方案 b）。
+    // 一条命令把「建会话 → 发消息 → 等终态」跑成机读 receipt。
+    // 它是「把系统推到某状态」的驱动面，因此不在 GATES 里。
     name: 'drive',
     summary: 'Drive one chat to a terminal state and emit a receipt',
     commands: Object.freeze([

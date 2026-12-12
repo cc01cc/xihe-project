@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-2125: compile the production NSIS template against an existing packaged stage.
+ * Compile the production NSIS template against an existing packaged stage.
  *
  * This lane is deliberately a dry-run: it writes only under the selected work root, never runs the
  * generated Setup.exe, never writes HKLM/HKCU, and never creates a Start Menu or desktop shortcut.

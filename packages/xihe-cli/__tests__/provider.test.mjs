@@ -554,12 +554,10 @@ test('provider verification reports provider credential and reachability failure
 });
 
 
-// task-50: the defect this pins was a casing bug, not a missing key. CP answers `status: READY`
-// (ProviderConnection.STATUS_READY, openapi ProviderConnectionView enum) while this module
-// compared against lowercase 'ready', so every successful verify was reported as a failure and
-// `provider list` disagreed with `provider verify` about the same record. These tests state the
-// contract's uppercase values directly; the fixtures used to mirror the CLI's mistake, which is
-// precisely why the whole suite stayed green while the bug shipped.
+// CP answers `status: READY` (openapi ProviderConnectionView enum). A lowercase comparison
+// would report every successful verify as a failure and leave `provider list` and
+// `provider verify` disagreeing about the same record. These tests state the contract's
+// uppercase values directly, so a fixture can never mirror the CLI's own reading back at it.
 test('provider verify accepts the contract READY status (uppercase), so list and verify agree', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
@@ -567,7 +565,7 @@ test('provider verify accepts the contract READY status (uppercase), so list and
     'provider', 'add', 'xiaomi', '--scope', 'USER', '--label', 'XH local MiMo', '--api-key-env', 'XIHE_XIAOMI_API_KEY',
   ], { env: cp.env, promptSecret: noPrompt });
 
-  // create+verify already succeeded; the point is that the CLI must report it as success.
+  // The call already succeeded on the CP side; the point is that the CLI reports success.
   assert.equal(added.exitCode, 0);
   assert.equal(added.data.connection.status, 'READY');
 

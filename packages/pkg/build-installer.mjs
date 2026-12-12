@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 M2-3: build the XH MVP Windows installer (NSIS) from already-built payloads.
+ * Build the XH MVP Windows installer (NSIS) from already-built payloads.
  *
  * This is the one re-runnable command for the installer. It does NOT compile the four services:
  * CP, Agent, Runtime and UI each have their own build lane (Maven / PyInstaller / Cargo / Vite),
  * and re-running them from here would hide their failures behind a five-minute NSIS run. What it
  * does do is make the *packaging* step deterministic and self-checking:
  *
- *   1. render app/ports.json from packages/xhkit/src/lib/stack-ports.mts (D32-11) and re-parse it,
+ *   1. render app/ports.json from packages/xhkit/src/lib/stack-ports.mts and re-parse it,
  *      unless --port-base or --ports-json supplies a packaged-install override;
  *   2. compile the Java launcher (packages/pkg/launcher) with the JDK that built the package;
  *   3. assemble <stage>/app + <stage>/payload from the four service artifacts + PG payload
- *      (zonky server-only .txz, D32-15, with pinned pg_dump/pg_restore added for backup-v1)
- *      + the pgvector ABI artifacts (D32-13/18) + a jlink JRE
- *      (D32-02: no GraalVM on this machine, so CP ships as fat jar + trimmed runtime);
+ *      (zonky server-only .txz, with pinned pg_dump/pg_restore added for backup-v1)
+ *      + the pgvector ABI artifacts + a jlink JRE (no GraalVM, so CP ships as a fat jar with a
+ *      trimmed runtime);
  *   4. generate the NSIS script (finish-page text and NOT-INCLUDED.txt from capabilities.json);
  *   5. run makensis, then measure installer + installed-disk sizes and write dist/size-report.json.
  *
@@ -93,7 +93,7 @@ const PINS = Object.freeze({
     pgRestoreSha256: 'AE002028451E79240EAAD9838D9EB0B644436A05DECB3888468A529BF881AC6C',
   },
   pgvector: {
-    // task-1978 frozen rebuild: vector.dll built from pgvector 0.8.7 source 7B3B8188 with
+    // Frozen rebuild: vector.dll built from pgvector 0.8.7 source 7B3B8188 with
     // MSVC 14.44.35207 against EDB PostgreSQL 17.11; 281,088 bytes. The PE COFF timestamp is
     // 2026-10-21T06:33:39Z, and this hash is the only accepted ship value.
     dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB',
@@ -359,10 +359,10 @@ function resolveInputs() {
   }
   const cpNewestSource = newestSourceMtime(join(REPO, 'packages', 'control-plane', 'src'), ['.java', '.properties', '.sql']);
   if (cpNewestSource > statSync(cpJar).mtimeMs) {
-    // BL-403: this used to be a bare WARN, so a stale jar silently shipped. Packaging claims to
-    // be deterministic and self-checking (see the file header), and "the UI filter may be stale"
-    // is exactly the kind of thing that only shows up after the installer is already built.
-    // Judgeable by default; the escape hatch is explicit and off by default.
+    // A bare WARN would let a stale jar ship silently. Packaging claims to be deterministic and
+    // self-checking (see the file header), and "the UI filter may be stale" only shows up after
+    // the installer is already built. Judgeable by default; the escape hatch is explicit and off
+    // by default.
     const stale = `${relative(REPO, cpJar)} is older than the newest CP source — the packaged UI filter would be stale`;
     if (!args.allowStaleCpJar) {
       fail(
@@ -404,20 +404,16 @@ function resolveInputs() {
 }
 
 /**
- * pgvector artifacts come from the M1 build (D32-18). They are a *distribution* artifact with a
- * pinned sha256 because the DLL is MSVC-built against exactly the bundled PostgreSQL version: a
- * different DLL is a different ABI, and the failure mode (missing symbol at CREATE EXTENSION) is
- * far away from the cause.
+ * pgvector artifacts are a *distribution* artifact with a pinned sha256 because the DLL is
+ * MSVC-built against exactly the bundled PostgreSQL version: a different DLL is a different ABI,
+ * and the failure mode (missing symbol at CREATE EXTENSION) is far away from the cause.
  *
- * task-1978: the original M1 DLL (8718…4254) is not distributable from anything on this
- * machine: the M1 dist directory was never committed, and every surviving copy is the same
- * rebuild with only the PE COFF timestamp changed. The pin below is that reproduced build, frozen
- * explicitly after verifying: same 281,088 bytes, same compiler 14.44.35207, same pgvector source
- * 7B3B8188, and byte-identical vector.control / --0.8.7.sql / LICENSE. This is a new pin, not a
- * silent replacement; the empirical bypass still prints the delta and remains NOT FOR SHIPPING.
+ * The pin below is the reproduced build, frozen after verifying: same 281,088 bytes, same compiler
+ * 14.44.35207, same pgvector source 7B3B8188, and byte-identical vector.control / --0.8.7.sql /
+ * LICENSE. The empirical bypass still prints the delta and remains NOT FOR SHIPPING.
  *
- * M1_HISTORICAL_PIN is kept only as provenance for the empirical audit and is never accepted by
- * the ship path.
+ * M1_HISTORICAL_PIN keeps the earlier pin only as provenance for the empirical audit and is never
+ * accepted by the ship path.
  */
 const M1_HISTORICAL_PIN = Object.freeze({
   dllSha256: '871814F1FBB339DDDA953CA2C2C19C23CDF0334CED6F451692A1665D93574254',
@@ -455,10 +451,10 @@ export function verifyPgvectorDist(candidate, pin = PINS.pgvector) {
 }
 
 function resolvePgvector() {
-  // D-1817 / task-187: scoped EMPIRICAL bypass. Default OFF (empiricalPgvector null); the ship
-  // path below always enforces the task-1978 frozen four-file pin when the flag is absent. The
-  // flag exists only for local, non-shipping empirical verification (parameterized
-  // emergency-override contract: explicit switch / default false / audited).
+  // Scoped EMPIRICAL bypass. Default OFF (empiricalPgvector null); the ship path below always
+  // enforces the frozen four-file pin when the flag is absent. The flag exists only for local,
+  // non-shipping empirical verification, under the emergency-override contract: an explicit
+  // switch, default false, and an audit line.
   if (args.empiricalPgvector) return resolveEmpiricalPgvector(args.empiricalPgvector);
   if (!args.pgvector) {
     fail('pgvector dist not found', 'pass --pgvector <dir> pointing at a complete four-file dist (no auto-detection)');
@@ -471,7 +467,7 @@ function resolvePgvector() {
 }
 
 /**
- * EMPIRICAL-ONLY pgvector resolution (D-1817 / task-187): use a locally-built, ABI-equivalent
+ * EMPIRICAL-ONLY pgvector resolution: use a locally-built, ABI-equivalent
  * dist WITHOUT the ship sha-pin. NOT FOR SHIPPING. Guardrails (all required to take this path):
  *   1. explicit --empirical-pgvector <dir> switch, default off; ship sha-pin path untouched;
  *   2. full provenance printed (per-file sha256 + which match the frozen pins, byte counts, the
@@ -571,7 +567,7 @@ function compileLauncher() {
  *
  * Why this is packaged instead of being left to the CP's Flyway: Flyway only runs after the CP can
  * connect, and the CP cannot connect until role/database exist. The zonky payload has no psql or
- * createdb (D32-15), and `postgres --single` exits 0 on SQL errors (D32-13), so the only honest
+ * createdb, and `postgres --single` exits 0 on SQL errors, so the only honest
  * first-run path is a real TCP connection with a SELECT after every step (DbBootstrap does that).
  *
  * The driver is extracted from the CP fat jar's BOOT-INF/lib rather than taken from a local Maven
@@ -704,7 +700,7 @@ function stage(inputs, capabilities) {
   mkdirSync(join(STAGE, 'payload'), { recursive: true });
   mkdirSync(DIST, { recursive: true });
 
-  // 1. ports.json from the single source of truth (D32-11), re-parsed immediately: a stage that
+  // 1. ports.json from the single source of truth, re-parsed immediately: a stage that
   //    cannot be parsed by the launcher's own contract must not reach makensis.
   const portsDocument = resolvePortsDocument(args);
   writeFileSync(join(STAGE, 'app', 'ports.json'), portsDocument.text, 'utf8');
@@ -718,12 +714,12 @@ function stage(inputs, capabilities) {
   // 2b. first-run JDBC bootstrap (role/database/vector over a real TCP connection)
   compileBootstrap(inputs.cpJar);
 
-  // 3. capability notice (M2-4): shipped next to the launcher, linked from the Start Menu.
+  // 3. capability notice: shipped next to the launcher, linked from the Start Menu.
   writeFileSync(join(STAGE, 'app', 'capabilities.json'), `${JSON.stringify(capabilities, null, 2)}\n`, 'utf8');
   writeFileSync(join(STAGE, 'app', 'NOT-INCLUDED.txt'), renderNotIncluded(capabilities), 'utf8');
   writeFileSync(join(STAGE, 'app', 'NOT-INCLUDED.html'), renderNotIncludedHtml(capabilities), 'utf8');
 
-  // 4. CP: fat jar + the jlink runtime built above (D32-02: no GraalVM on this machine).
+  // 4. CP: fat jar + the jlink runtime built above (no GraalVM, so a trimmed runtime is shipped).
   const jre = buildJre();
   mkdirSync(join(STAGE, 'payload', 'cp'), { recursive: true });
   copyTree(inputs.cpJar, join(STAGE, 'payload', 'cp', 'xihe-control-plane.jar'));
@@ -733,7 +729,7 @@ function stage(inputs, capabilities) {
   log(`payload/jre: ${human(dirStats(jre).bytes)} (${dirStats(jre).files} files)`);
   copyTree(jre, join(STAGE, 'payload', 'jre'));
 
-  // 5. Agent (onedir, D32-05), Runtime, UI.
+  // 5. Agent (onedir), Runtime, UI.
   copyTree(inputs.agentDir, join(STAGE, 'payload', 'agent'));
   const agentStats = dirStats(join(STAGE, 'payload', 'agent'));
   log(`payload/agent: ${human(agentStats.bytes)} (${agentStats.files} files)`);
@@ -744,7 +740,7 @@ function stage(inputs, capabilities) {
   const uiStats = dirStats(join(STAGE, 'payload', 'ui'));
   log(`payload/ui: ${human(uiStats.bytes)} (${uiStats.files} files)`);
 
-  // 6. PostgreSQL: ship the already-xz .txz (r=1.0 under LZMA, D32-25) + pgvector ABIs.
+  // 6. PostgreSQL: ship the already-xz .txz (r=1.0 under LZMA) + pgvector ABIs.
   const pgJar = join(CACHE, 'pg', PINS.pg.jarName);
   const matches = existsSync(pgJar) && sha256(pgJar) === PINS.pg.jarSha256;
   if (!matches) {
@@ -801,7 +797,7 @@ function ensurePgTxz(jar) {
   const txz = join(CACHE, 'pg', PINS.pg.txzName);
   if (existsSync(txz)) return txz;
   mkdirSync(dirname(txz), { recursive: true });
-  // Windows ships bsdtar, which reads zip archives as well as tar.* (measured PLAN-0632 T2).
+  // Windows ships bsdtar, which reads zip archives as well as tar.*.
   log(`pg: extracting ${PINS.pg.txzEntry} from ${PINS.pg.jarName}`);
   const result = run('tar.exe', ['-xf', jar, '-C', dirname(txz), PINS.pg.txzEntry], { allowFailure: true });
   const extracted = join(dirname(txz), PINS.pg.txzEntry);
@@ -813,50 +809,32 @@ function ensurePgTxz(jar) {
 }
 
 /**
- * PG payload trim (PLAN-0632 体积裁剪③, 2026-11-03): the zonky server-only payload ships ~1350
- * share/ files the product never touches. The installer ships the .txz as-is (already xz, the
- * NSIS LZMA pass compresses it ~r=1.0), so trimming happens HERE, at packaging time, with
- * explicit keep/remove rules — never "trim by size".
+ * PG payload trim: the zonky server-only payload ships ~1350 share/ files the product never
+ * touches. Trimming happens HERE at packaging time with explicit keep/remove rules — the .txz
+ * ships as-is (already xz; the NSIS LZMA pass compresses it ~r=1.0), so never "trim by size".
  *
- * HARD KEEPS (removing any of these breaks the product — do not widen the remove lists without
- * a first-run proof):
- *   - share/timezone/**  — TIMESTAMPTZ storage/reading resolves zone names against these files;
- *                          a wrong trim shifts stored times by hours (user ruling, 0632③).
- *   - share/extension/plpgsql.* — initdb installs the default PL into template1 FROM these files.
+ * HARD KEEPS (removing any of these breaks the product):
+ *   - share/timezone/** — TIMESTAMPTZ storage/reading resolves zone names here; a wrong trim
+ *     shifts stored times by hours. share/tsearch_data/** and share/timezonesets/** likewise.
+ *   - share/extension/plpgsql.* — initdb installs the default PL into template1 FROM these.
  *   - share/{postgres.bki,system_views.sql,system_functions.sql,system_constraints.sql,
- *     information_schema.sql,snowball_create.sql} — initdb/server bootstrap catalog SQL.
- *   - share/tsearch_data/**, share/timezonesets/** — tiny (0.1 MiB); FTS configs and custom
- *     timezone abbreviation sets reference them; not worth any risk.
- *   - share root *.sample / errcodes.txt / sql_features.txt — config templates and docs the
- *     server opens on demand; tiny.
- *   - bin/** untouched; lib DLLs NOT named after a removed contrib module (encoding converters,
- *     pgoutput, libpqwalreceiver are server-core adjacent and kept by default).
- *   - `vector` is NOT in the txz at all: pgvector arrives via payload/pgvector (D32-13).
- *   - share/extension/ltree.* + lib/ltree.dll — CP Flyway V163 (PLAN-0773 org units) does
- *     `CREATE EXTENSION IF NOT EXISTS ltree`; v1 trimmed it and first-run CP boot failed with
- *     `extension "ltree" is not available` (task-187 empirical proof, 2026-11-18). Kept below.
+ *     information_schema.sql,snowball_create.sql,*.sample,errcodes.txt,sql_features.txt} —
+ *     initdb/server bootstrap SQL and config templates the server opens on demand.
+ *   - share/extension/ltree.* + lib/ltree.dll — CP Flyway creates `ltree`; trimming it made
+ *     first-run CP boot fail with `extension "ltree" is not available`.
+ *   - `vector` is not in the txz at all: pgvector arrives via payload/pgvector.
+ *   - bin/** untouched; lib DLLs not named after a removed contrib module stay (encoding
+ *     converters, pgoutput, libpqwalreceiver are server-core adjacent).
  *
- * EXPLICIT REMOVES (product evidence: the extensions the CP creates are Flyway V1's `vector`
- * (via payload/pgvector) and V163's `ltree` (kept from this payload); there is no psql in this
- * payload, so locale message catalogs and contrib docs are dead weight):
- *   - share/locale/**           — NLS message catalogs (.mo); without them PG falls back to
- *                                 English messages. 21.8 MiB raw, the bulk of the saving.
- *   - share/doc/**              — contrib example scripts.
- *   - share/extension/**        — every contrib module EXCEPT plpgsql + ltree (80+ modules: dblink,
- *     pgcrypto, pg_trgm, uuid-ossp, ...), by explicit keep-set, not by name-matching heuristics.
- *   - lib/<module>.dll          — object code of exactly those removed contrib modules (matched
- *                                 by the removed <module>.control names; SQL-only modules simply
- *                                 have no DLL and are skipped).
- *   - lib/*.lib                 — MSVC import libraries, link-time only, useless in a runtime
- *                                 payload.
+ * Discardable (there is no psql here, so these are dead weight): share/locale/** (NLS catalogs, the
+ * bulk of the saving), share/doc/**, every share/extension module except plpgsql + ltree, the
+ * matching lib/<module>.dll and lib/*.lib import libraries.
  *
- * Measured on the pinned 17.11.0 payload (2026-11-03): txz 22.70 -> 19.09 MiB (-3.6 MiB,
- * installer-side), extracted 98.6 -> ~74.9 MiB. Every remove is verified again after repack by
- * assertTrimmedPg(), and the installed product is first-run verified (extension vector 0.8.7
- * verified + SELECT 1 = 1 + TIMESTAMPTZ smoke) before this trim ships.
+ * Every remove is re-verified after repack by assertTrimmedPg(), and the installed product is
+ * first-run verified (vector 0.8.7 + `SELECT 1 = 1` + TIMESTAMPTZ smoke) before this trim ships.
+ * The payload must also carry the official pg_dump/pg_restore executables the zonky runtime omits;
+ * backup-v1 cannot ship without them.
  */
-// v2 (task-187, 2026-11-18): keep ltree. v3 adds the official pg_dump/pg_restore executables that
-// the zonky server-only payload omits; backup-v1 cannot silently ship without them.
 const PG_SHARE_TRIM_VERSION = 'pgshare-trim-v3';
 const PG_EXTENSION_KEEP = new Set([
   'plpgsql.control', 'plpgsql--1.0.sql',

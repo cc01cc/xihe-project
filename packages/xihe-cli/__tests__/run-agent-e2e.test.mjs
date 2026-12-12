@@ -115,8 +115,8 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
       return respond(200, { accessToken: 'runner-token', tokenType: 'Bearer', expiresIn: 900 });
     }
     if (target.pathname === '/api/v1/agent-principals' && method === 'GET') {
-      // D-174: no scope query; a regressed CLI sending one gets a 400 here (real CP ignores it,
-      // which was the fake-green — this fake is stricter on purpose).
+      // No scope query: a regressed CLI that sends one gets 400 here. The real CP ignores it,
+      // so this fake is deliberately stricter.
       if (new URL(url).searchParams.has('scope')) return respond(400, { code: 'INVALID_REQUEST' });
       return scopeMode === 'ok'
         ? respond(200, { principals: [] })
@@ -130,9 +130,9 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
       return respond(201, { principalId, ownership: 'USER', ownerUserId: null, name: body.name });
     }
     if (target.pathname === '/api/v1/workspaces/ws-1/agents' && method === 'GET') {
-      // V4：PERSONAL 未绑也可见；WORKSPACE 只有绑定才可见。
-      // task-38: 真契约形带 bound/disabled 旗标——A5a 把 p-9 bind→unbind，A6 发现时 p-9 已未绑(bound:false)，
-      // 须跳过它取已绑定行。p-bound 是 workspace 预存的已绑定可用行（A6 发现的目标）；p-10 探针行解绑后也不可用。
+      // PERSONAL 未绑也可见；WORKSPACE 只有绑定才可见。真契约形带 bound/disabled 旗标：
+      // unbound 探针把 p-9 bind→unbind，稍后建会话时 p-9 已未绑(bound:false)，须跳过它取已绑定行。
+      // p-bound 是 workspace 预存的已绑定可用行；p-10 探针行解绑后也不可用。
       const agents = [
         { principalId: 'p-bound', name: 'prebound', bound: true, disabled: false, permissionsSnapshot: [] },
         { principalId: 'p-9', name: 'personal', source: 'personal', bound: state.personalBound, disabled: false, permissionsSnapshot: [] },
@@ -167,7 +167,7 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
     }
     if (target.pathname === '/api/v1/sessions' && method === 'POST') {
       state.sessionBodies.push(body);
-      // task-38: B3 契约镜像——缺 principal ⇒ 400（SessionService.java:248 同款 problem）。
+      // 契约镜像：缺 principal ⇒ 400 INVALID_REQUEST（与 CP 同一个 problem）。
       if (typeof body?.agentPrincipalId !== 'string' || body.agentPrincipalId.trim() === '') {
         return respond(400, { code: 'INVALID_REQUEST', detail: 'agentPrincipalId is required' });
       }
@@ -196,7 +196,7 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
   const scopeUnsupported = await main(['--cp', 'http://cp-fake', '--ui-workspace', 'ws-1', '--json'], { env, fetchImpl: fakeFetch });
   assert.equal(scopeUnsupported, 3, 'CP without M1.2 must exit 3, not pass');
 
-  scopeMode = 'ok'; // CP M1.2 delivered from here on
+  scopeMode = 'ok'; // the principal listing face is delivered from here on
   const { runAgentE2E } = await import('../../xihe-cli/run-agent-e2e.mts');
   const pass = await runAgentE2E({
     env,
@@ -213,10 +213,10 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
   assert.equal(patches.length, 2, 'set maxInflight=1 then restore');
   assert.equal(patches[0].maxInflight, 1);
   assert.equal(pass.data.steps.at(-1).name, 'cleanup second session');
-  // task-38（PLAN-0689 B3）：A6 建会话 principal 走只读发现——跳过 A5a 解绑后的 p-9(bound:false)，取预存已绑定 p-bound。
+  // 第二次建会话的 principal 走只读发现——跳过已解绑的 p-9(bound:false)，取预存已绑定 p-bound。
   assert.equal(pass.data.agentPrincipalId, 'p-bound');
   assert.equal(pass.data.principalSource, 'discovered:workspace-agents');
-  // 两处建会话 body 都必须带 agentPrincipalId（B3 契约），且 binding 六字段一个不丢。
+  // 两处建会话 body 都必须带 agentPrincipalId，且 binding 六字段一个不丢。
   assert.equal(state.sessionBodies.length, 2);
   for (const sessionBody of state.sessionBodies) {
     assert.equal(sessionBody.agentPrincipalId, 'p-bound');
@@ -226,7 +226,7 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
 });
 
 
-test('task-38 run-agent-e2e: explicit --principal goes into both session bodies; source=explicit; no discovery GET', async () => {
+test('explicit --principal goes into both session bodies; source=explicit; no discovery GET', async () => {
   const { runAgentE2E } = await import('../../xihe-cli/run-agent-e2e.mts');
   const env = { XIHE_DEV_ADMIN_PASSWORD: TEST_PASSWORD };
   const state = { sessionBodies: [], discoveryGets: 0, patches: [], chats: 0 };
@@ -288,7 +288,7 @@ test('task-38 run-agent-e2e: explicit --principal goes into both session bodies;
 });
 
 
-test('task-38 run-agent-e2e: --principal shape validated as usage (exit 2)', async () => {
+test('--principal shape validated as usage (exit 2)', async () => {
   const { main } = await import('../../xihe-cli/run-agent-e2e.mts');
   const env = { XIHE_DEV_ADMIN_PASSWORD: TEST_PASSWORD };
   const result = await main(['--cp', 'http://cp-fake', '--ui-workspace', 'ws-1', '--principal', 'not-a-uuid', '--json'], {
@@ -298,7 +298,7 @@ test('task-38 run-agent-e2e: --principal shape validated as usage (exit 2)', asy
 });
 
 
-test('task-38 run-agent-e2e: help advertises --principal (static drift gate)', async () => {
+test('help advertises --principal (static drift gate)', async () => {
   const { main } = await import('../../xihe-cli/run-agent-e2e.mts');
   let help = '';
   const originalWrite = process.stdout.write;

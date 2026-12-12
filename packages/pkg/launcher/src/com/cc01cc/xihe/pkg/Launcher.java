@@ -53,33 +53,33 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0632 M2-3: the packaged launcher.
+ * The packaged launcher.
  *
  * <p>Why Java and not Node: the installer must work on a clean Windows machine with no Node,
  * Python, Java or Docker installed. The package already ships a jlink Java runtime for the
- * control plane (D32-02 measurement), so the launcher reuses that runtime instead of adding a
- * second ~80 MB runtime just to execute a few hundred lines of supervision logic.
+ * control plane, so the launcher reuses that runtime instead of adding a second ~80 MB runtime
+ * just to execute a few hundred lines of supervision logic.
  *
- * <p>What it does (the same five-phase contract as {@code packages/xhkit/src/lib/service-supervisor.mts},
- * PLAN-0632 M2-1 — this is a port, not a second design):
+ * <p>What it does (the same five-phase contract as {@code packages/xhkit/src/lib/service-supervisor.mts};
+ * this is a port, not a second design):
  *
  * <pre>
  *   pg    -> TCP accept on the bundled PostgreSQL (no psql/pg_isready exists in the zonky
- *            payload, D32-15, and `postgres --single` exits 0 even on SQL errors, D32-13)
+ *            payload, and `postgres --single` exits 0 even on SQL errors)
  *   cp    -> GET /actuator/health == 200 (runs Flyway, so it is the real database gate)
  *   agent -> GET /internal/v1/agent/health == 200 (must come after CP: its startup config sync
- *            fails closed on `llm-provider`, measured 58.46 s of retry ladder without a CP)
+ *            fails closed on `llm-provider`, 58.46 s of retry ladder without a CP)
  *   runtime -> GET /health == 200
- *   ui    -> GET / on the CP port == 200 (D32-06: the CP serves the SPA same-origin)
+ *   ui    -> GET / on the CP port == 200 (the CP serves the SPA same-origin)
  * </pre>
  *
- * <p>Deliberate non-goals in this slice (documented in {@code installer-scope.md}): auto-update,
- * start-at-login / tray residency, code signing, silent enterprise install, automatic port
- * renegotiation, crash supervision after the launcher exits. The launcher starts the stack,
- * opens the browser and exits; {@code --stop} tears the process tree down again (D32-08).
+ * <p>Deliberate non-goals in this slice: auto-update, start-at-login / tray residency, code
+ * signing, silent enterprise install, automatic port renegotiation, crash supervision after the
+ * launcher exits. The launcher starts the stack, opens the browser and exits; {@code --stop}
+ * tears the process tree down again.
  *
  * <p>Every wait is a bounded poll (explicit deadline + poll interval) and every probe is
- * appended to {@code <instance>/logs/launcher.log}. No fixed sleeps as a wait mechanism.
+ * appended to {@code <instance>/logs/launcher.log}; no fixed sleeps as a wait mechanism.
  */
 public final class Launcher {
 
@@ -123,10 +123,10 @@ public final class Launcher {
 
     private static final String ENV_FILE = "launcher.properties";
 
-    /* ------------------------------------------------- PLAN-0650 A: the security gate */
+    /* ------------------------------------------------- the security gate */
 
     /**
-     * PLAN-0650 A-1: the two signatures the CP security validator emits
+     * The two signatures the CP security validator emits
      * ({@code SecurityDefaultsValidator}). They are a cross-module contract — the CP owns the
      * texts, this launcher only consumes them — so {@code packages/pkg/launcher-security.test.mjs}
      * pins both literals: an upstream rewrite must fail that test rather than silently disarm
@@ -135,13 +135,12 @@ public final class Launcher {
      * <ul>
      *   <li>{@code Insecure default configuration detected} — the CP booted with
      *       {@code XIHE_ENV != prod} and is therefore <b>accepting factory defaults</b>. It still
-     *       reaches health 200, which is exactly why "wait for the child to exit" proves nothing
-     *       (BL-204 ①).</li>
+     *       reaches health 200, which is exactly why "wait for the child to exit" proves nothing.</li>
      *   <li>{@code Refusing to start} — the CP was in prod and refused. The launcher must report
      *       that cause instead of a generic "process exited".</li>
      * </ul>
      *
-     * <p>BL-204 A① (2026-11-04): the two literals are listed once, verbatim and with their CP
+     * <p>The two literals are listed once, verbatim and with their CP
      * source, in {@link #SECURITY_LOG_SIGNATURES}. That table — not a keyword search and not a
      * regex — is what {@code scanLogFile} iterates, so "which CP lines fail the launcher" is an
      * enumerated answer with a file:line per entry instead of a fuzzy match. Anything severity-wise
@@ -161,7 +160,7 @@ public final class Launcher {
     }
 
     /**
-     * BL-204 A①: the explicit security-level list, verbatim literals owned by the CP.
+     * The explicit security-level list, verbatim literals owned by the CP.
      *
      * <p>Ordering is intentional: the prod refusal (ERROR) is checked first so a log that contains
      * both reports the refusal rather than the warning. Each {@code source} cites the CP file and
@@ -184,7 +183,7 @@ public final class Launcher {
     static final String CODE_SECURITY_DEFAULTS = "LAUNCHER_SECURITY_DEFAULTS_REJECTED";
 
     /**
-     * BL-204 A② (2026-11-04): the secrets file exists but its DACL/POSIX mode could not be proven
+     * The secrets file exists but its DACL/POSIX mode could not be proven
      * owner-only. This is a refusal, not a warning: "we wrote the secrets but could not protect
      * them" is exactly the state the packaging security gate exists to prevent, and a WARN in a log
      * nobody reads would silently ship it.
@@ -200,11 +199,11 @@ public final class Launcher {
      */
 
     /**
-     * The properties {@code launcher.properties} must carry. Missing any of them used to flow
+     * The properties {@code launcher.properties} must carry. Missing any of them must not flow
      * into {@code ProcessBuilder.environment().putAll(...)}, which on this JDK does <b>not</b>
-     * throw: the PLAN-0650 M0 probe showed the child receives the literal 4-character string
-     * {@code null}. A secret of {@code null} is non-blank, so the CP's own prod validator reports
-     * no violation — the only place this can be caught is here, before {@code spawn}.
+     * throw: the child would receive the literal 4-character string {@code null}. A secret of
+     * {@code null} is non-blank, so the CP's own prod validator reports no violation — the only
+     * place this can be caught is here, before {@code spawn}.
      */
     private static final List<String> REQUIRED_SECRET_KEYS = List.of(
             "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password", "pg.backup.password",
@@ -258,9 +257,9 @@ public final class Launcher {
             if (error.hint != null) {
                 System.err.println("[launcher] next: " + error.hint);
             }
-            // PLAN-0650: the refusal must land in the same file the user is told to read. Before
-            // this, a secrets refusal only reached stderr and diagnostic.html, so the installed
-            // launcher.log (the documented first place to look) stayed silent about the cause.
+            // A refusal must land in the same file the user is told to read: without this a
+            // secrets refusal only reaches stderr and diagnostic.html, so the installed
+            // launcher.log (the documented first place to look) stays silent about the cause.
             launcher.log("FAILED security=" + error.security + " reason=" + error.getMessage());
             if ("start".equals(args.action) && launcher.instance != null) {
                 launcher.recordStartFailure(error.getMessage());
@@ -349,7 +348,7 @@ public final class Launcher {
         this.logsDir = dataRoot.resolve("logs");
         Files.createDirectories(logsDir);
         if ("self-check".equals(parsed.action)) {
-            // PLAN-0650: a stack-free way to prove the security preconditions (attestation line,
+            // A stack-free way to prove the security preconditions (attestation line,
             // missing-key refusal, log gate). Ports are best-effort here: the first-run note wants
             // the CP port, but a fixture install directory has no ports.json.
             this.ports = tryReadPorts(appDir.resolve("ports.json"));
@@ -902,7 +901,7 @@ public final class Launcher {
     }
 
     /**
-     * D-2001 / task-2031: the typed read face for the control plane. This branch runs before
+     * The typed read face for the control plane. This branch runs before
      * loadOrCreateInstance() on purpose: the normal edit path rewrites the manifest, and a read must
      * never bump revision or create a .bak.
      */
@@ -2944,7 +2943,7 @@ public final class Launcher {
     }
 
     /**
-     * Stable machine view for task-2031. Only the D-2001 deployment topology is exposed: no
+     * Stable machine view of the instance manifest. Only the deployment topology is exposed: no
      * secrets, no runtime health, no actual/observed ports, and no absolute-host-only path beyond
      * dataRoot/storageRoots (which the admin manifest itself owns). Keys and nesting are fixed so a
      * typed client can diff the output byte-for-byte.
@@ -3249,15 +3248,14 @@ public final class Launcher {
             try (InputStream in = Files.newInputStream(file)) {
                 props.load(in);
             }
-            // PLAN-0650 A-2 gap: "created by us" is not the same as "protected". Every install
-            // upgraded from a launcher older than BL-204 A② has this file already, and the ACEs it
-            // inherited from %LOCALAPPDATA% would never be revisited — so the create-path hardening
-            // would say nothing about the file this start is about to hand to the child.
+            // "Created by us" is not the same as "protected". An install can already carry this
+            // file, and the ACEs it inherited from %LOCALAPPDATA% would never be revisited — so the
+            // create-path hardening would say nothing about the file this start is about to hand to
+            // the child.
             rehardenExistingSecrets(file, dir);
-            // T3.1a: an install upgraded from the single-token layout has no directional
-            // keys; an install from before task-2288 lacks the operator credential.
-            // Generate only the missing keys, write back atomically, and leave the
-            // retired service.token alone (it is never mapped into the new keys).
+            // An existing install may lack directional keys or the operator credential.
+            // Generate only the missing keys, write back atomically, and leave the retired
+            // service.token alone (it is never mapped into the new keys).
             if (ensureStackSecrets(props)) {
                 persistSecretsUpdate(props, file);
             }
@@ -3274,11 +3272,11 @@ public final class Launcher {
         props.setProperty("oauth.encryption.key", randomBase64(random, 32));
         setDistinctStackSecrets(props, random);
         // The CP seeds `admin@xihe.local` as the instance owner and assigns SUPER_ADMIN to it
-        // (DataSeeder, enabled by XIHE_SEED_ADMIN=true in cpEnv — D-1818/task-205). Without this env the password would be a random
-        // value that exists only as a hash — i.e. the instance owner could never log in and nobody
-        // could configure an LLM provider. Pinning it to a generated, persisted secret is the
-        // minimum viable onboarding for a per-user install; the human-readable copy is
-        // %LOCALAPPDATA%\Xihe\instances\<id>\FIRST-RUN.txt (see writeFirstRunNote).
+        // (DataSeeder, enabled by XIHE_SEED_ADMIN=true in cpEnv). Without this env the password
+        // would be a random value that exists only as a hash — the instance owner could never log
+        // in and nobody could configure an LLM provider. Pinning it to a generated, persisted
+        // secret is the minimum viable onboarding for a per-user install; the human-readable copy
+        // is %LOCALAPPDATA%\Xihe\instances\<id>\FIRST-RUN.txt (see writeFirstRunNote).
         // NameFormat forbids symbols: the generated username must remain valid when the
         // first-run page rewrites only the password and submits the prefilled username.
         String adminUsername = "admin" + randomToken(random, 6).toLowerCase(Locale.ROOT);
@@ -3290,11 +3288,11 @@ public final class Launcher {
             try (InputStream in = Files.newInputStream(file)) {
                 existing.load(in);
             }
-            // PLAN-0650 A-2 gap: the winner hardened *its* file before the ATOMIC_MOVE, so the
-            // winner's own publish is fine — but losing the race does not mean the file was born
-            // here: two launchers can start against an install that already has a legacy file, and
-            // this branch then reads it first. Same rule as the existing-file branch: a file whose
-            // owner-only DACL was never re-proven is not read.
+            // The winner hardened *its* file before the ATOMIC_MOVE, so the winner's own publish is
+            // fine — but losing the race does not mean the file was born here: two launchers can
+            // start against an install that already has a secrets file, and this branch then reads
+            // it first. Same rule as the existing-file branch: a file whose owner-only DACL was
+            // never re-proven is not read.
             rehardenExistingSecrets(file, dir);
             if (ensureStackSecrets(existing)) {
                 persistSecretsUpdate(existing, file);
@@ -3307,9 +3305,9 @@ public final class Launcher {
     }
 
     /**
-     * T3.1a upgrade path: an existing install may lack directional tokens, and every
-     * install created before the operator credential needs that key too. Generate only
-     * the missing keys; the retired {@code service.token} is never copied into them.
+     * An existing install may lack directional tokens, and every install created before the
+     * operator credential needs that key too. Generate only the missing keys; the retired
+     * {@code service.token} is never copied into them.
      */
     private boolean ensureStackSecrets(Properties props) {
         SecureRandom random = new SecureRandom();
@@ -3367,13 +3365,12 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650 A-2: write the secrets atomically, then hand them back with an owner-only DACL.
+     * Write the secrets atomically, then hand them back with an owner-only DACL.
      *
-     * <p>Why this matters beyond tidiness: the previous path streamed {@code props.store} straight
-     * into the target, so a crash mid-write left a truncated file that the next start loaded as
-     * "0 of 10 keys" — and (M0 probe) those missing keys then reached the child as the literal
-     * string {@code null} rather than failing loudly. Atomicity plus a validated read are the two
-     * halves of A-2/A-3.
+     * <p>Why this matters beyond tidiness: streaming {@code props.store} straight into the target
+     * lets a crash mid-write leave a truncated file that the next start loads as "0 of 10 keys" —
+     * and those missing keys then reach the child as the literal string {@code null} rather than
+     * failing loudly. Atomicity plus a validated read are the two halves of the secrets rule.
      *
      * @return {@code true} when this call created the file, {@code false} when another process won
      */
@@ -3385,7 +3382,7 @@ public final class Launcher {
             props.store(out, "Xihe first-run secrets (generated once, never leaves this machine)");
             out.flush();
         }
-        // BL-204 A② (2026-11-04): harden BEFORE the move, and treat failure as a refusal. The old
+        // Harden BEFORE the move, and treat failure as a refusal. The existing
         // file (if any) is therefore still in place when hardening fails — no half-protected
         // secrets file is ever published. The parent directory is hardened for the same reason
         // (a world-writable directory can re-ACL the file) and also before the move, because the
@@ -3413,7 +3410,7 @@ public final class Launcher {
     }
 
     /**
-     * T3.1a supplement write: same hardening order as {@link #persistSecrets}, but the move
+     * Supplement write: same hardening order as {@link #persistSecrets}, but the move
      * replaces the existing file so an upgraded install gains the three missing keys.
      */
     private void persistSecretsUpdate(Properties props, Path file) throws IOException {
@@ -3442,14 +3439,14 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650 A-2 gap (2026-11-06): re-assert the owner-only DACL when an <b>existing</b>
-     * secrets file is loaded, not only when one is created.
+     * Re-assert the owner-only DACL when an <b>existing</b> secrets file is loaded, not only when
+     * one is created.
      *
-     * <p>Why the create path alone is not enough: a file written before BL-204 A②, or carried over
-     * by an in-place upgrade, keeps the ACEs it inherited from {@code %LOCALAPPDATA%} (SYSTEM,
+     * <p>Why the create path alone is not enough: a file written by an earlier launcher, or carried
+     * over by an in-place upgrade, keeps the ACEs it inherited from {@code %LOCALAPPDATA%} (SYSTEM,
      * BUILTIN\Administrators, the current user) for as long as nobody touches it again, and the
      * readiness/create-time verification never sees it. Re-asserting on every load is idempotent
-     * for an already-hardened file and closes that upgrade path without a migration step; the
+     * when the file is already hardened, and closes that upgrade path with no migration step; the
      * parent directory is included because a writable directory can re-ACL the file it holds.
      *
      * <p>Failure is a refusal, not a warning: if the DACL cannot be re-proven, the previous ACL is
@@ -3464,10 +3461,10 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650 A-2 (user ruling Q-1, 2026-11-03) + BL-204 A② (2026-11-04): DACL = file owner +
-     * SYSTEM, inherited ACEs dropped. {@code AclFileAttributeView} rather than icacls: Windows has
-     * no POSIX mode, and an in-process ACL write has no shell-quoting or locale trap. On a
-     * non-Windows filesystem the same intent is expressed as POSIX mode {@code 600}.
+     * DACL = file owner + SYSTEM, inherited ACEs dropped. {@code AclFileAttributeView} rather than
+     * icacls: Windows has no POSIX mode, and an in-process ACL write has no shell-quoting or
+     * locale trap. On a non-Windows filesystem the same intent is expressed as POSIX mode
+     * {@code 600}.
      *
      * <p><b>Failure is a refusal, not a warning.</b> The old behaviour logged
      * {@code WARN: could not harden the DACL …} and continued, which is indistinguishable from
@@ -3587,7 +3584,7 @@ public final class Launcher {
                 .build();
     }
 
-    /* --------------------------------------------------- PLAN-0650 A-3: fail-closed secrets */
+    /* --------------------------------------------------- fail-closed secrets */
 
     private void requireExistingSecrets() throws IOException {
         if (secrets != null) {
@@ -3608,7 +3605,8 @@ public final class Launcher {
      *
      * <p>Every secret must come through here: a missing key has to be a named refusal (exit 4)
      * instead of a {@code null} that the child receives as the literal 4-character string
-     * {@code null} (PLAN-0650 M0 probe). Each read carries the literal marker
+     * {@code null} (the child would otherwise receive the literal 4-character string
+     * {@code null}). Each read carries the literal marker
      * {@code launcher-secret-read-ok:} in its comment, so
      * {@code packages/pkg/launcher-security.test.mjs} can prove no bare read slipped back in.
      */
@@ -3639,19 +3637,19 @@ public final class Launcher {
         }
     }
 
-    /* ------------------------------------------------- PLAN-0650 A-1: prove it, don't assume */
+    /* ------------------------------------------------- prove it, don't assume */
 
     /**
      * Build the five CP security envs from the secrets and the three {@code ALLOW_DEV_KEY=false}
      * switches. The {@code keys=5/5} attestation counts exactly what the CP validator will see,
      * so the positive evidence and the negative gate are computed from one source.
      *
-     * <p>Two inherited rationales are preserved here on purpose: the Runtime decrypts
+     * <p>Two rationales are recorded here on purpose: the Runtime decrypts
      * credential/OAuth payloads with the <b>same</b> keys and its own prod validator refuses a
-     * blank one (measured before PLAN-0632: runtime exit 1 "Insecure default configuration
-     * rejected in prod mode" when only the CP received them); and PLAN-0553 retired the
-     * provider-credentials domain while both validators still require a real key in prod, so
-     * reusing the credentials key keeps the legacy knob unable to fall back to a public constant.
+     * blank one (runtime exit 1 "Insecure default configuration rejected in prod mode" when only
+     * the CP received them); and both validators still require a real key in prod, so reusing the
+     * credentials key leaves the provider-credentials setting unable to fall back to a public
+     * constant.
      */
     private Map<String, String> securityEnv(Properties props) {
         Map<String, String> env = new LinkedHashMap<>();
@@ -3676,7 +3674,7 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650 A-1 positive evidence: one greppable line saying what the launcher is about to
+     * Positive evidence: one greppable line saying what the launcher is about to
      * hand the CP. This is the <b>intent</b>; the negative gate below is the <b>proof</b>, because
      * only the CP's own log can say which mode it actually booted in.
      */
@@ -3710,7 +3708,7 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650 A-1 negative gate: scan the CP's own logs for the two security signatures.
+     * Negative gate: scan the CP's own logs for the two security signatures.
      *
      * <p>Runs on <b>every</b> cp outcome (ready / process-exited / timeout), because the dangerous
      * case is the one that reaches health 200: a CP booted with {@code XIHE_ENV != prod} accepts
@@ -3738,7 +3736,7 @@ public final class Launcher {
         }
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
-            // BL-204 A①: iterate the explicit table, not a keyword. The finding names which
+            // Iterate the explicit table, not a keyword. The finding names which
             // signature matched and the CP file:line that emits it, so a refusal in launcher.log is
             // attributable without re-reading the CP source.
             for (SecurityLogSignature candidate : SECURITY_LOG_SIGNATURES) {
@@ -3761,7 +3759,7 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650: stack-free proof of the security preconditions — creates/validates the secrets,
+     * Stack-free proof of the security preconditions — creates/validates the secrets,
      * emits the same attestation line the real start emits, and optionally runs the log gate over
      * a supplied file ({@code --scan-log}). It spawns nothing and binds no port, so it is safe in
      * CI and inside a fixture install directory.
@@ -3910,9 +3908,9 @@ public final class Launcher {
     /**
      * Extract the PostgreSQL payload on first run.
      *
-     * <p>The payload ships as the zonky `.txz`, share-trimmed at packaging time (PLAN-0632 裁剪③,
-     * explicit keep/remove rules in build-installer.mjs PG_SHARE_TRIM; ~19 MiB -> ~75 MiB, 1.4 s
-     * measured on the untrimmed payload, PLAN-0632 T2) because Windows ships bsdtar and it
+     * <p>The payload ships as the zonky `.txz`, share-trimmed at packaging time (explicit
+     * keep/remove rules in build-installer.mjs PG_SHARE_TRIM; ~19 MiB -> ~75 MiB extracted, 1.4 s
+     * measured on the untrimmed payload) because Windows ships bsdtar and it
      * extracts `.txz` natively (`tar.exe -xJf`). Payload extraction is idempotent: an existing
      * `pgsql/bin/postgres.exe` wins.
      */
@@ -3987,10 +3985,10 @@ public final class Launcher {
      * Install the pgvector files into the extracted PostgreSQL tree.
      *
      * <p>The zonky payload is a server-only rebuild of PostgreSQL and carries no third-party
-     * extensions (PLAN-0632 D32-13: 0 matches for `vector` among 1552 entries), while CP's Flyway
+     * extensions (no match for `vector` among its 1552 entries), while CP's Flyway
      * V1 starts with `CREATE EXTENSION IF NOT EXISTS vector`. The installer therefore ships the
-     * pgvector artifacts built against exactly this PostgreSQL version (D32-18: 317.6 KB, ABI
-     * verified) and copies them in here — after extraction, because shipping the extracted 104 MiB
+     * pgvector artifacts built against exactly this PostgreSQL version (317.6 KB, ABI verified)
+     * and copies them in here — after extraction, because shipping the extracted 104 MiB
      * tree would defeat the `.txz` (already-xz, r=1.0) packaging choice.
      */
     private void installPgvector(Path pgsqlDir) throws IOException {
@@ -4044,14 +4042,14 @@ public final class Launcher {
      *
      * <p>Role, database and `CREATE EXTENSION vector` are deliberately **not** done here: they are
      * done by {@link #bootstrapDatabase()} over a real JDBC/TCP connection once PostgreSQL is
-     * listening. The reasons are measured (PLAN-0632 D32-13/15):
+     * listening. Reasons:
      * <ul>
      *   <li>the zonky payload has no psql/createdb/pg_isready, so the only SQL client on a clean
      *       machine is the JDBC driver the installer already ships;</li>
-     *   <li>`postgres --single` exits 0 even when the SQL failed (D32-13), so an exit code (or a
+     *   <li>`postgres --single` exits 0 even when the SQL failed, so an exit code (or a
      *       "file exists" check) is not evidence; every bootstrap step must end with a SELECT that
      *       returns a row;</li>
-     *   <li>host auth is scram-sha-256 with a generated password (D32-12) and only loopback is
+     *   <li>host auth is scram-sha-256 with a generated password and only loopback is
      *       bound. `--auth-local=trust` lets the single-user initdb path run without a password.</li>
      * </ul>
      *
@@ -4182,7 +4180,7 @@ public final class Launcher {
         common.put("XIHE_LOG_DIR", logsDir.toString());
         common.put("XIHE_CP_URL", cpUrl);
         common.put("XIHE_CP_BASE_URL", cpUrl);
-        // task-2095: packaged instances own their browser trust boundary. The UI is served by the
+        // Packaged instances own their browser trust boundary. The UI is served by the
         // CP on this same origin, so an explicit own-origin grant is enough for normal browser
         // use; another instance's origin (or an arbitrary localhost port) receives no grant.
         String corsOrigin = ownOrigin(cpPort);
@@ -4192,10 +4190,10 @@ public final class Launcher {
         // the DB migration), so the launcher no longer injects XIHE_CP_EGRESS_* env at all: an
         // operator edits the instance config and the next request sees it without a restart.
         common.put("XIHE_CP_EGRESS_WEB_FETCH_ALLOWED_HOSTS", "");
-        // PLAN-0650 A-1/A-3: the five CP security envs plus the three "no dev fallback" switches
+        // The five CP security envs plus the three "no dev fallback" switches
         // come from ONE builder, so "what we attest" and "what we pass" cannot drift apart.
         // Secrets are read through requireSecret(): a missing key is a named refusal here instead
-        // of a null that the child would receive as the literal string "null" (M0 probe).
+        // of a null that the child would receive as the literal string "null".
         common.putAll(securityEnv(secrets));
 
         services.put("pg", new ServiceSpec(
@@ -4225,7 +4223,7 @@ public final class Launcher {
         cpEnv.put("SPRING_FLYWAY_USER", "xihe_migrator");
         cpEnv.put("SPRING_FLYWAY_PASSWORD", requireSecret(secrets, "pg.migrator.password"));
         cpEnv.put("XIHE_DEV_ADMIN_PASSWORD", requireSecret(secrets, "admin.password"));
-        // D-1818 (task-205): seed admin@xihe.local so the FIRST-RUN.txt credential promise holds.
+        // Seed admin@xihe.local so the FIRST-RUN.txt credential promise holds.
         // DataSeeder defaults cp.bootstrap.seed-admin=false; without this switch the first user
         // has no instance:admin path (claim needs it; first registration binds USER tier) — a
         // chicken-and-egg gap. The password is the launcher-generated admin.password above, so
@@ -4246,8 +4244,8 @@ public final class Launcher {
         cpEnv.put("XIHE_WORKSPACE_DOCKER_BACKEND", "disabled");
         cpEnv.put("XIHE_CHANNEL_ENABLED", "true");
         cpEnv.put("XIHE_BROWSER_ALLOWED_ORIGINS", String.join(",", instance.browserAllowedOrigins));
-        // PLAN-0758 (D-787): the retired local single-user mode is gone. D-1818 (task-205): the
-        // packaged launcher seeds admin@xihe.local (XIHE_SEED_ADMIN above) with the generated
+        // There is no local single-user mode: the packaged launcher seeds admin@xihe.local
+        // (XIHE_SEED_ADMIN above) with the generated
         // admin.password, so a fresh install boots WITH the instance owner named in FIRST-RUN.txt;
         // the normal register/login flow remains for additional users.
         services.put("cp", new ServiceSpec(
@@ -4294,9 +4292,9 @@ public final class Launcher {
                 runtimeEnv,
                 RUNTIME_TIMEOUT_MS));
 
-        // D32-06: the SPA is served by the CP, so the ui phase gates `GET /` on the CP port and
-        // spawns nothing. A CP with a broken static mapping is a real failure of "double click ->
-        // browser", so it must fail loudly here rather than after the browser opens.
+        // The SPA is served by the CP, so the ui phase gates `GET /` on the CP port and
+        // spawns nothing. A CP with a broken static mapping breaks "double click -> browser",
+        // so it must fail loudly here rather than after the browser opens.
         services.put("ui", new ServiceSpec(
                 "ui",
                 null,
@@ -4322,10 +4320,9 @@ public final class Launcher {
         Files.createDirectories(configDir);
         Files.createDirectories(runDir);
         Files.createDirectories(dataRoot.resolve("secrets"));
-        // PLAN-0650: the log is truncated BEFORE any work so the first-run lines (payload extract,
-        // initdb) and the security attestation survive. Before this change truncation happened
-        // after first-run and erased exactly the lines a failed first start needs (PLAN-0632
-        // verify §9 #1, the "日志行被 truncateLauncherLog 清掉" debt).
+        // The log is truncated BEFORE any work so the first-run lines (payload extract,
+        // initdb) and the security attestation survive. Truncating after first-run would erase
+        // exactly the lines a failed first start needs.
         truncateLauncherLog();
         // A-3 must run before any spawn: a missing key has to be a named refusal (exit 4), never a
         // child that silently receives the literal string "null" as its secret.
@@ -4392,7 +4389,7 @@ public final class Launcher {
             long began = System.nanoTime();
             Probe probe = waitForPhase(spec);
             long elapsed = (System.nanoTime() - began) / 1_000_000;
-            // PLAN-0650 A-1: the security gate runs on EVERY cp outcome — ready, process-exited and
+            // The security gate runs on EVERY cp outcome — ready, process-exited and
             // timeout. The dangerous case reaches health 200 (a CP in non-prod mode accepts factory
             // defaults and looks healthy), so gating only on failure would miss it entirely.
             if ("cp".equals(name)) {
@@ -4456,7 +4453,7 @@ public final class Launcher {
     }
 
     /**
-     * PLAN-0650: {@code exitCode} separates a security-policy refusal (4, user ruling Q-2) from a
+     * {@code exitCode} separates a security-policy refusal (4) from a
      * generic startup failure (2). Scripts must be able to tell "the secrets are wrong" from "the
      * CP did not come up" — the two have completely different remediations.
      */
@@ -4580,10 +4577,10 @@ public final class Launcher {
             env.put("NO_PROXY", scrubNoProxy(noProxy));
             env.put("no_proxy", scrubNoProxy(env.getOrDefault("no_proxy", noProxy)));
         }
-        // PLAN-0650 A-3 defence in depth: every secret now goes through requireSecret(), but a
+        // Defence in depth: every secret goes through requireSecret(), but a
         // future regression must fail HERE (named, exit 4) instead of quietly handing the child the
         // literal string "null" — which is what ProcessBuilder.environment().putAll() does with a
-        // null value on this JDK (PLAN-0650 M0 probe, evidence/m0-null-env-probe.md).
+        // null value on this JDK.
         for (Map.Entry<String, String> entry : spec.env.entrySet()) {
             if (entry.getValue() == null) {
                 throw new LauncherException(CODE_SECRETS_MISSING + ": 环境变量 " + entry.getKey()
@@ -4609,7 +4606,7 @@ public final class Launcher {
         builder.redirectError(ProcessBuilder.Redirect.appendTo(errLog.toFile()));
         Process process = builder.start();
         long pid = process.pid();
-        // The launcher exits after the stack is up (D32-08); the children must outlive it. On
+        // The launcher exits after the stack is up; the children must outlive it. On
         // Windows a child process is not tied to the parent's lifetime unless a Job Object says so,
         // and we deliberately do not create one here.
         process.getOutputStream().close();
@@ -4684,7 +4681,7 @@ public final class Launcher {
                 // it finishes crash recovery and then answers every connection with
                 // "the database system is not yet accepting connections" (measured: the CP's
                 // Hikari fail-fast died on exactly that, after a launcher-killed cluster).
-                // The payload has no psql/pg_isready (D32-15), so the second gate is PostgreSQL's
+                // The payload has no psql/pg_isready, so the second gate is PostgreSQL's
                 // own readiness line in the log we started with an empty file.
                 String readyLine = postgresReadyLine(spec);
                 if (readyLine != null) {
@@ -5283,7 +5280,7 @@ public final class Launcher {
     private static final class LauncherException extends RuntimeException {
         final String hint;
         /**
-         * PLAN-0650: a security-policy refusal maps to exit 4 (user ruling Q-2) so a script can
+         * A security-policy refusal maps to exit 4 so a script can
          * tell "the secrets are wrong / the CP accepts factory defaults" from "a service did not
          * come up". Never set this for an ordinary startup failure.
          */

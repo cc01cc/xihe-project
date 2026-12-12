@@ -1,11 +1,11 @@
 /**
- * PLAN-0628 M1: the `skill` CLI domain (module only — registration, help and rendering live in
- * packages/xihe-cli/bin.mjs, following how every other domain is wired).
+ * The `skill` CLI domain (module only — registration, help and rendering live in the entry
+ * module, following how every other domain is wired).
  *
  * Conventions this module follows instead of inventing:
- *   - it only returns `data`; `printResult` in xihe.mjs renders it (a new domain needs a rendering
- *     branch there, otherwise the human-readable output degrades to "Command completed.");
- *   - the auth token is obtained by the caller through `login(...)` from provider.mjs — this module
+ *   - it only returns `data`; the entry module's `printResult` renders it (a new domain needs a
+ *     rendering branch there, otherwise the human-readable output degrades to "Command completed.");
+ *   - the auth token is obtained by the caller through `login(...)` from provider.mts — this module
  *     never builds a login request or reads a token env var;
  *   - `list` shapes the payload like `provider list` does (`{connections: [...]}` → `{skills: [...]}`),
  *     so the JSON contract stays uniform across domains;
@@ -128,7 +128,7 @@ export async function unbindSkill({ apiBase, fetchImpl, token, bindingId, assume
   return { removed: bindingId };
 }
 
-/** `skill delete <skillId> [--yes]` — bindings cascade (V101 ON DELETE CASCADE). */
+/** `skill delete <skillId> [--yes]` — bindings cascade (ON DELETE CASCADE). */
 export async function deleteSkill({ apiBase, fetchImpl, token, skillId, assumeYes, stdin, output }: any) {
   if (!skillId) throw new CliError('INVALID_ARGUMENT', 'skill delete requires a skill id.');
   if (!assumeYes) {

@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * Minimal manager state store backed by Windows' in-box winsqlite3.dll.
  *
- * <p>D-2001 keeps recoverable management state out of instance.json. The packaged product has no
+ * <p>Recoverable management state stays out of instance.json. The packaged product has no
  * Node or JDBC driver requirement, and Windows 10/11 ships winsqlite3.dll, so the launcher uses the
  * JDK FFM API instead of adding a second runtime or a bundled native driver. The database is
  * intentionally small: one row per instance plus an append-only audit trail.</p>

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * PLAN-0622 T2.3 runner: one command for the A5 (PERSONAL lifecycle) + A6
- * (connection limit 429) evidence, against a live CP.
+ * Runner: one command for the PERSONAL lifecycle plus the connection-limit 429 evidence,
+ * against a live CP.
  *
  *   node packages/xihe-cli/run-agent-e2e.mts --cp <url> [--ui-workspace <ws>] [--json]
  *        [--principal <agentPrincipalId>] [--email <account>] [--password-env <ENV_NAME>]
  *
  * Exit codes: 0 pass · 1 verification failure · 2 usage error ·
- *             3 SCOPE_UNSUPPORTED (CP M1.2 missing) · 4 LIMIT_UNSUPPORTED (CP M1.5 missing).
+ *             3 SCOPE_UNSUPPORTED (principal listing face missing) ·
+ *             4 LIMIT_UNSUPPORTED (resource governor missing).
  * Provisional outcomes are reported as their own exit code — never as a pass.
  */
 import { pathToFileURL } from 'node:url';
@@ -16,7 +17,7 @@ import { discoverDrivePrincipal } from './drive.mts';
 import { bindingRequestBody, resolveSessionBinding } from './session-binding.mjs';
 import { runPersonalLifecycleProbe, runResourceLimitProbe, runWorkspaceLifecycleProbe } from './verify.mts';
 
-// task-38（PLAN-0689 B3）：复用 drive.mjs 已落地的 --principal + discoverDrivePrincipal 口径。
+// 复用 drive 的 --principal + discoverDrivePrincipal 口径。
 // OpenAPI SessionCreateRequest.agentPrincipalId 是 format:uuid；用法层先拦非法形状（exit 2）。
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -170,7 +171,7 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
   if (typeof password !== 'string' || password === '') {
     throw usageError(`Set the CP password via --password-env (default ${passwordEnv}); it is never read from argv.`);
   }
-  // task-38（PLAN-0689 B3）：--principal 可选；给了就必须是 UUID 形状（OpenAPI format:uuid），空串按未给。
+  // --principal 可选；给了就必须是 UUID 形状（OpenAPI format:uuid），空串按未给。
   const principalRaw = String(options['--principal'] ?? '').trim();
   if (principalRaw !== '' && !UUID_SHAPE.test(principalRaw)) {
     throw usageError('--principal must be an agent principal UUID (see xihe agent list).');
@@ -193,9 +194,9 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
   const token = await login({ apiBase, fetchImpl, email, password });
   const client = createClient({ apiBase, fetchImpl, token, workspaceId });
 
-  // Gate 1: the principal listing face exists. D-174 removed ?scope= — CP ignores unknown
-  // query params, so the old ?scope=PERSONAL probe answered 200 even on a CP without the
-  // contract (fake green). Probe the real endpoint and require the {principals:[...]} envelope.
+  // Gate 1: the principal listing face exists. CP ignores unknown query params, so a
+  // ?scope=PERSONAL probe would answer 200 even on a CP without the contract (fake green).
+  // Probe the real endpoint and require the {principals:[...]} envelope.
   const scopeProbe = await client.call('GET', '/api/v1/agent-principals');
   if (scopeProbe.status !== 200) {
     if ([400, 404, 405, 422].includes(scopeProbe.status)) {
@@ -219,7 +220,7 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
     endpoint: 'GET /agent-principals',
   });
 
-  // A5a PERSONAL：来源决定可见性（V4 三源合并：未绑也可见、unbind 后仍可见）
+  // A5a PERSONAL：来源决定可见性（三源合并：未绑也可见、unbind 后仍可见）
   const personal: any = await runPersonalLifecycleProbe({ client, workspaceId });
   step('A5a PERSONAL lifecycle', personal.status, personal.detail, {
     principalId: personal.principalId ?? null,
@@ -250,10 +251,11 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
     };
   }
 
-  // A6 needs a bound principal + session + branch on a direct_attach workspace.
-  // task-38（PLAN-0689 B3，复用 drive 口径）：A6 建会话的 principal = 显式 --principal 优先，
-  // 否则 discoverDrivePrincipal 只读发现（workspace-agents bound 面优先，agent-principals 回落）；
-  // 发现失败即 fail-closed，不伪造 id、不自动建。A5a/A5b 探针仍各建自己的行（不动）。
+  // The limit leg needs a bound principal + session + branch on a direct_attach workspace.
+  // The session's principal is an explicit --principal first, otherwise read-only discovery
+  // via discoverDrivePrincipal (workspace-agents bound face first, agent-principals as the
+  // fallback); discovery failure fails closed — no invented id, no automatic create. The
+  // lifecycle probes keep creating their own rows.
   let agentPrincipalId = explicitPrincipal;
   let principalSource = explicitPrincipal ? 'explicit' : null;
   if (!agentPrincipalId) {
@@ -333,7 +335,7 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
       throw new CliError(limit.code, limit.detail, { step: 'A6' }, 1);
     }
     if (limit.status !== 'PASS') {
-      // Governor missing (M1.5) or not observable: a distinct provisional exit, never a pass.
+      // Governor missing or not observable: a distinct provisional exit, never a pass.
       return {
         exitCode: 4,
         data: {

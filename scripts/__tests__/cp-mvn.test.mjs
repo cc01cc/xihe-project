@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1754：`cp-mvn.ps1` 的 `xihe.target.dir` 前置校验回归。
+ * `cp-mvn.ps1` 的 `xihe.target.dir` 前置校验回归。
  *
  * 反证覆盖：
  *   A 合法值（正斜杠绝对路径 / 单段相对后缀）⇒ exit 0；
@@ -67,8 +67,8 @@ test('cp-mvn: 合法值与非法值的前置校验（Windows）', { skip: !win }
 })
 
 test('cp-mvn: 直接 -Dxihe.target.dir 参数也必须走同一道护栏', { skip: !win }, () => {
-    // The defect's original shape was `mvn -Dxihe.target.dir=H:\zeotmp\x validate`, so the
-    // wrapper's positional `$args` path (not just `-TargetDir`) must reject it before Maven.
+    // A backslash target (`mvn -Dxihe.target.dir=<drive>:\... validate`) reaches the wrapper as
+    // positional `$args`, not only as `-TargetDir`, so that path must reject it before Maven too.
     const illegal = check('C:/zeotmp/cp-build-a', ['-Dxihe.target.dir=H:\\zeotmp\\x', 'validate'])
     assert.equal(illegal.status, 1, illegal.stderr)
     assert.match(illegal.stderr, /反斜杠/u)

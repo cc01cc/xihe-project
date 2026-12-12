@@ -1,14 +1,14 @@
 import { CliError, requestJson, confirmAction } from './provider.mts';
 
-// PLAN-0643 T4.3 (M6-3): the workspace write face.
+// The workspace write face.
 //   workspace create <name?>  -> POST   /api/v1/workspaces          (--name/--storage-mode required)
 //   workspace delete <id>     -> DELETE /api/v1/workspaces/{id}     (destructive: --yes)
 //   workspace members <wsId>  -> GET    /api/v1/workspaces/{wsId}/members
-//                               + --add / --set-role / --remove (PLAN-0565 verbs)
+//                               + --add / --set-role / --remove
 //   workspace roots <wsId>    -> POST   /api/v1/workspaces/{wsId}/roots
-//                               + --rename / --reposition / --remove (PLAN-0639 verbs)
-// Confirmation follows the pre-existing confirmAction discipline (skill/provider
-// delete): non-interactive callers must pass --yes; the CLI never assumes consent.
+//                               + --rename / --reposition / --remove
+// Confirmation follows the same confirmAction discipline as skill/provider delete:
+// non-interactive callers must pass --yes; the CLI never assumes consent.
 
 const ROLES = new Set(['EDITOR', 'VIEWER']);
 
@@ -32,16 +32,12 @@ async function confirmOrYes({ yes, confirm, stdin, message }: any) {
   await (confirm ?? confirmAction)({ message, stdin });
 }
 
-// task-10 (mvp acceptance, S3 附带发现): CP's CreateWorkspaceRequest.roots is
-// List<Map<String,String>> — every entry must be an object {path, alias?}.
-// The CLI used to send a **string array** (`--roots a,b` -> ["a","b"]), which CP's
-// Jackson binding rejects with 400 INVALID_REQUEST before any validation runs.
-// CP is right; the CLI was wrong. This parser builds the object shape and accepts
-// two input forms:
-//
+// CP's CreateWorkspaceRequest.roots is List<Map<String,String>> — every entry must be an
+// object {path, alias?}. A **string array** (`--roots a,b` -> ["a","b"]) is rejected by
+// CP's Jackson binding with 400 INVALID_REQUEST before any validation runs, so this parser
+// builds the object shape and accepts two input forms:
 //   1. JSON array of objects:  [{"path":"...","alias":"..."}, ...]
 //   2. Comma-separated paths:  "path1,path2"            (the documented help form)
-//
 // A JSON form is recognised by a leading `[` — no Windows path starts with that,
 // so the two forms cannot collide. A leading `{` is a named typo (the array wrapper
 // is missing) instead of being comma-split into a bogus path. Aliases are optional;
@@ -99,7 +95,7 @@ export async function runWorkspaceCreate({ apiBase, fetchImpl, token, options, s
   if (storageMode !== 'direct_attach' && storageMode !== 'managed_import') {
     throw new CliError('INVALID_ARGUMENT', '--storage-mode must be direct_attach or managed_import.');
   }
-  // Workspace docker backend is fully frozen (PLAN-0618): the product surface must
+  // The workspace docker backend is fully frozen: the product surface must
   // warn before the call instead of letting the user hit the raw 409.
   if (storageMode === 'managed_import') {
     stderr?.write('warning: the docker workspace backend is frozen; managed_import is rejected with 409 BACKEND_DISABLED. Use --storage-mode direct_attach.\n');
@@ -193,7 +189,7 @@ export async function runWorkspaceRoots({ apiBase, fetchImpl, token, workspaceId
   ].filter(Boolean).length;
   if (writeFlags === 0) {
     // No list endpoint exists for roots; the ordered projection rides the
-    // workspace detail (PLAN-0639), so the read face is `workspace get`.
+    // workspace detail, so the read face is `workspace get`.
     throw new CliError('INVALID_ARGUMENT',
       'workspace roots is write-only: use --add/--rename/--reposition/--remove; read roots with `workspace get`.');
   }

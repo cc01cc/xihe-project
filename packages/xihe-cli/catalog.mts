@@ -1,13 +1,13 @@
 import { CliError, requestJson } from './provider.mts';
 
-// PLAN-0643 T4.1/T4.2 (M6-3): the read-only catalog face.
+// The read-only catalog face.
 //   provider catalog -> GET /api/v1/provider-catalog
 //   models           -> GET /api/v1/models
 //   api-input-types  -> GET /api/v1/api-input-types  (via `api-input-types list`)
 //   me permissions   -> GET /api/v1/me/permissions
 // All four are GET passthroughs: the CLI forwards the server body unchanged and
-// stamps only its own `kind` discriminator (verify V47 wants structured output,
-// which the --json face provides directly and the human face summarizes).
+// stamps only its own `kind` discriminator, so structured output comes straight from
+// the --json face while the human face summarizes.
 
 function passthrough(kind, body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {

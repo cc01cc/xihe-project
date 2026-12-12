@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 V36: config get effective view includes envOverridden, the single layer does not', async (t) => {
+test('config get effective view includes envOverridden, the single layer does not', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -130,7 +130,7 @@ test('PLAN-0643 V36: config get effective view includes envOverridden, the singl
 });
 
 
-test('PLAN-0643 V37: a non-ADMIN instance-layer 403 is surfaced as FORBIDDEN', async (t) => {
+test('a non-ADMIN instance-layer 403 is surfaced as FORBIDDEN', async (t) => {
   const cp = await startConfigCpMock({ configGetStatus: 403, configGetCode: 'FORBIDDEN' });
   t.after(cp.close);
 
@@ -196,7 +196,7 @@ test('PLAN-0643 V37: a non-ADMIN instance-layer 403 is surfaced as FORBIDDEN', a
 });
 
 
-test('PLAN-0643 V38: explicit-only domains pass --layer through to the CP read', async (t) => {
+test('explicit-only domains pass --layer through to the CP read', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -211,7 +211,7 @@ test('PLAN-0643 V38: explicit-only domains pass --layer through to the CP read',
 });
 
 
-test('PLAN-0643 V39: --layer user read succeeds while config set --layer user is a usage error before any request', async (t) => {
+test('--layer user read succeeds while config set --layer user is a usage error before any request', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -230,7 +230,7 @@ test('PLAN-0643 V39: --layer user read succeeds while config set --layer user is
 });
 
 
-test('PLAN-0643 V40: config set round-trips the instance rows and config unset removes the key', async (t) => {
+test('config set round-trips the instance rows and config unset removes the key', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -267,7 +267,7 @@ test('PLAN-0643 V40: config set round-trips the instance rows and config unset r
 });
 
 
-test('PLAN-0643 V41: a locked key keeps the CP 409 code and hints at config-locks (set)', async (t) => {
+test('a locked key keeps the CP 409 code and hints at config-locks (set)', async (t) => {
   const cp = await startConfigCpMock({ putInstanceStatus: 409, putInstanceCode: 'CONFIG_KEY_LOCKED' });
   t.after(cp.close);
   const stderr = sink();
@@ -282,7 +282,7 @@ test('PLAN-0643 V41: a locked key keeps the CP 409 code and hints at config-lock
 });
 
 
-test('PLAN-0643 V41: config unset keeps CONFIG_ENV_LOCKED and hints at config-locks', async (t) => {
+test('config unset keeps CONFIG_ENV_LOCKED and hints at config-locks', async (t) => {
   const cp = await startConfigCpMock({ deleteKeyStatus: 409, deleteKeyCode: 'CONFIG_ENV_LOCKED' });
   t.after(cp.close);
   const stderr = sink();
@@ -297,7 +297,7 @@ test('PLAN-0643 V41: config unset keeps CONFIG_ENV_LOCKED and hints at config-lo
 });
 
 
-test('PLAN-0643 V42: config meta defaults to the instance layer and reports source/locked/writable', async (t) => {
+test('config meta defaults to the instance layer and reports source/locked/writable', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -321,7 +321,7 @@ test('PLAN-0643 V42: config meta defaults to the instance layer and reports sour
 });
 
 
-test('PLAN-0643 V43: config export stays instance-only (--layer user answers 2)', async () => {
+test('config export stays instance-only (--layer user answers 2)', async () => {
   const result = await runCommand(['config', 'export', '--layer', 'user'], {
     env: {}, promptSecret: noPrompt,
   });
@@ -331,7 +331,7 @@ test('PLAN-0643 V43: config export stays instance-only (--layer user answers 2)'
 });
 
 
-test('PLAN-0643 V43: config-locks list forwards the optional domain filter', async (t) => {
+test('config-locks list forwards the optional domain filter', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -352,7 +352,7 @@ test('PLAN-0643 V43: config-locks list forwards the optional domain filter', asy
 });
 
 
-test('PLAN-0643 V43: config-locks set requires --reason and forwards the lock request body', async (t) => {
+test('config-locks set requires --reason and forwards the lock request body', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -374,7 +374,7 @@ test('PLAN-0643 V43: config-locks set requires --reason and forwards the lock re
 });
 
 
-test('PLAN-0643 V43: config-locks delete forwards revision and clearValue as query parameters', async (t) => {
+test('config-locks delete forwards revision and clearValue as query parameters', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -390,7 +390,7 @@ test('PLAN-0643 V43: config-locks delete forwards revision and clearValue as que
 });
 
 
-test('PLAN-0643 V43 fix: a 13-digit CP revision (epoch millis) is forwarded as-is', async (t) => {
+test('a 13-digit CP revision (epoch millis) is forwarded as-is', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -404,7 +404,7 @@ test('PLAN-0643 V43 fix: a 13-digit CP revision (epoch millis) is forwarded as-i
 });
 
 
-test('PLAN-0643 V43 fix: a non-numeric --revision is a usage error before any request', async (t) => {
+test('a non-numeric --revision is a usage error before any request', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -419,7 +419,7 @@ test('PLAN-0643 V43 fix: a non-numeric --revision is a usage error before any re
 });
 
 
-test('PLAN-0643 V43 fix: a 20-digit --revision is rejected as a usage error', async (t) => {
+test('a 20-digit --revision is rejected as a usage error', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -434,7 +434,7 @@ test('PLAN-0643 V43 fix: a 20-digit --revision is rejected as a usage error', as
 });
 
 
-test('PLAN-0643 V11: config get injects workspaceId as a query from --workspace and XIHE_WORKSPACE_ID', async (t) => {
+test('config get injects workspaceId as a query from --workspace and XIHE_WORKSPACE_ID', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -453,7 +453,7 @@ test('PLAN-0643 V11: config get injects workspaceId as a query from --workspace 
 });
 
 
-test('PLAN-0643 T2.4: config put writes the whole user domain from --file', async (t) => {
+test('config put writes the whole user domain from --file', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
   const file = writeTempEntriesFile(t, { defaultModel: 'xiaomi:mimo-v2', retryLimit: '2' });
@@ -472,7 +472,7 @@ test('PLAN-0643 T2.4: config put writes the whole user domain from --file', asyn
 });
 
 
-test('PLAN-0643 T2.4: config put --layer workspace requires workspace context and rides the query', async (t) => {
+test('config put --layer workspace requires workspace context and rides the query', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
   const file = writeTempEntriesFile(t, { defaultModel: 'xiaomi:mimo-v2' });
@@ -493,7 +493,7 @@ test('PLAN-0643 T2.4: config put --layer workspace requires workspace context an
 });
 
 
-test('PLAN-0643 T2.4: config put rejects the instance layer, a missing file and malformed entries', async (t) => {
+test('config put rejects the instance layer, a missing file and malformed entries', async (t) => {
   const cp = await startConfigCpMock();
   t.after(cp.close);
 
@@ -524,7 +524,7 @@ test('PLAN-0643 T2.4: config put rejects the instance layer, a missing file and 
 });
 
 
-test('PLAN-0643 T2.7: unknown config and config-locks commands answer 2', async () => {
+test('unknown config and config-locks commands answer 2', async () => {
   const configUnknown = await runCommand(['config', 'nosuch'], { env: {}, promptSecret: noPrompt });
   assert.equal(configUnknown.exitCode, 2);
   assert.match(configUnknown.error.message, /get\/set\/unset\/meta\/put\/import\/export/);
@@ -535,7 +535,7 @@ test('PLAN-0643 T2.7: unknown config and config-locks commands answer 2', async 
 });
 
 
-test('PLAN-0643 T2.1: CP 4xx error codes surface verbatim (INVALID_DOMAIN, locks 403)', async (t) => {
+test('CP 4xx error codes surface verbatim (INVALID_DOMAIN, locks 403)', async (t) => {
   const cp = await startConfigCpMock({ locksStatus: 403 });
   t.after(cp.close);
 
@@ -554,7 +554,7 @@ test('PLAN-0643 T2.1: CP 4xx error codes surface verbatim (INVALID_DOMAIN, locks
 });
 
 
-test('PLAN-0643 T2.7: --json keeps the frozen {ok,data|error} envelope on stdout (spawned CLI)', () => {
+test('--json keeps the frozen {ok,data|error} envelope on stdout (spawned CLI)', () => {
   // printResult builds the envelope at print time, so this checks the printed
   // bytes end-to-end with offline commands (version / usage error).
   const env = { ...process.env, XIHE_CLI_TOKEN_CACHE: 'off', XIHE_CP_PORT: '1' };
@@ -577,7 +577,7 @@ test('PLAN-0643 T2.7: --json keeps the frozen {ok,data|error} envelope on stdout
 });
 
 
-test('PLAN-0643 V8: --base-url wins over XIHE_CP_URL (auth status reports the chosen base)', async () => {
+test('--base-url wins over XIHE_CP_URL (auth status reports the chosen base)', async () => {
   const result = await runCommand(['--base-url', 'http://10.1.1.1:9', 'auth', 'status', '--json'], {
     env: { XIHE_CP_URL: 'http://10.2.2.2:8' },
     promptSecret: noPrompt,
@@ -588,7 +588,7 @@ test('PLAN-0643 V8: --base-url wins over XIHE_CP_URL (auth status reports the ch
 });
 
 
-test('PLAN-0643 V9: with no --base-url, XIHE_CP_URL or XIHE_CP_PORT the CLI targets loopback 12631', async () => {
+test('with no --base-url, XIHE_CP_URL or XIHE_CP_PORT the CLI targets loopback 12631', async () => {
   const result = await runCommand(['auth', 'status', '--json'], {
     env: {},
     promptSecret: noPrompt,

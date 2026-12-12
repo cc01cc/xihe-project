@@ -7,16 +7,15 @@ import java.sql.Statement;
 import java.util.Locale;
 
 /**
- * PLAN-0632 M2-3: first-run bootstrap for the bundled PostgreSQL — role, database and the
- * {@code vector} extension, each step <b>verified with a real query over a real TCP connection</b>.
+ * First-run bootstrap for the bundled PostgreSQL — role, database and the {@code vector}
+ * extension, each step <b>verified with a real query over a real TCP connection</b>.
  *
- * <p>Why this exists instead of a shell script: the zonky payload is the <i>server-only</i> runtime
- * (PLAN-0632 D32-15). It has no {@code psql}, {@code pg_isready} or {@code pg_config}; packaging
- * adds only the pinned {@code pg_dump}/{@code pg_restore} tools for backup-v1. The only general SQL
- * client available on a clean machine is the JDBC driver we already ship for the control plane.
- * D32-13 also proves that
- * {@code postgres --single} exits 0 even when the SQL failed, which makes exit codes useless as a
- * signal — hence every step below is followed by a {@code SELECT} that must return a row.</p>
+ * <p>Why this exists instead of a shell script: the zonky payload is the <i>server-only</i> runtime.
+ * It has no {@code psql}, {@code pg_isready} or {@code pg_config}; packaging adds only the pinned
+ * {@code pg_dump}/{@code pg_restore} tools for backup-v1. The only general SQL client available on
+ * a clean machine is the JDBC driver we already ship for the control plane. {@code postgres
+ * --single} exits 0 even when the SQL failed, which makes exit codes useless as a signal — hence
+ * every step below is followed by a {@code SELECT} that must return a row.</p>
  *
  * <p>Idempotent by construction: it is safe to run on every start. "created" vs "verified" is what
  * the launcher logs, so the second run of an install reads as {@code verified}, not as work.</p>

@@ -1,29 +1,29 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 M2-1: launcher skeleton for the packaged product.
+ * Launcher skeleton for the packaged product.
  *
  * What it is: the product-facing supervisor that turns "double click" into "five services
  * up, in the only order that gives the user a sane first minute". It is deliberately NOT a
  * second orchestration system: ports come from `packages/xhkit/src/lib/stack-ports.mts` (the repo's
- * single source of truth, PLAN-0612), the ordering/gate/diagnostics live in
+ * single source of truth), the ordering/gate/diagnostics live in
  * `packages/xhkit/src/lib/service-supervisor.mts`, and the PID/teardown conventions mirror
  * `packages/xhkit/src/dev-stack.mts` (PID JSON + `taskkill /PID /T /F` + residual port check).
  *
  * What it is not (this slice): the installer, the first-run data root/secret generation, or
- * the CP-served UI (PLAN-0632 D32-06). The manifest below uses **install-relative paths** and
- * does not guess the real installer layout — override any entry with `--exe <service>=<path>`.
+ * the CP-served UI. The manifest below uses **install-relative paths** and does not guess the real
+ * installer layout — override any entry with `--exe <service>=<path>`.
  *
- * Order and why (all measured, PLAN-0632 T1 2026-11-02):
+ * Order and why (all measured):
  *   pg  -> TCP accept                      (bundled PG is the zonky server-only payload: no
- *                                           psql/pg_isready/pg_config exists, D32-15; and
- *                                           `postgres --single` exits 0 even on SQL errors, D32-13)
+ *                                           psql/pg_isready/pg_config exists, and
+ *                                           `postgres --single` exits 0 even on SQL errors)
  *   cp  -> GET /actuator/health == 200     (CP runs Flyway on boot; it cannot start without PG,
  *                                           so CP is the real PostgreSQL gate)
  *   agent -> GET /internal/v1/agent/health (the Agent's startup config sync takes 0.025 s when
  *                                           the CP is reachable and 58.46 s of retry ladder when
  *                                           it is not — so it MUST come after the CP gate)
  *   runtime -> GET /health
- *   ui  -> GET / on the CP port            (D32-06 same-origin: the CP serves the SPA)
+ *   ui  -> GET / on the CP port            (same-origin: the CP serves the SPA)
  *
  * Usage:
  *   node packages/pkg/launcher.mjs start  [--install DIR] [--stack N] [--exe cp=PATH]... [--skip pg]...
@@ -85,9 +85,9 @@ export const MANIFEST = Object.freeze({
     okStatus: 200,
     portKey: 'runtime',
   },
-  // D32-06: the SPA is served by the CP (same origin), so there is no UI process; the phase
-  // only gates that the CP actually answers `/` (a CP with a broken static mapping is a real
-  // failure mode for "double click -> browser").
+  // The SPA is served by the CP (same origin), so there is no UI process; the phase only gates
+  // that the CP actually answers `/` (a CP with a broken static mapping breaks the
+  // "double click -> browser" promise).
   ui: {
     sameOrigin: 'cp',
     health: 'http',
@@ -188,8 +188,8 @@ export function buildServices({ installDir, exes = {}, skip = [], derived, dataD
       services[name] = {
         name,
         sameOrigin: entry.sameOrigin,
-        // Gated but never spawned: with D32-06 the SPA is served by the CP, so there is no UI
-        // process to start — the phase exists to prove the CP really answers `/`.
+        // Gated but never spawned: the SPA is served by the CP, so there is no UI process to
+        // start — the phase exists to prove the CP really answers `/`.
         spawn: false,
         port,
         url: `http://127.0.0.1:${port}${entry.path}`,
@@ -230,7 +230,7 @@ export function buildServices({ installDir, exes = {}, skip = [], derived, dataD
 export function buildServiceEnv(name, { derived, baseEnv = process.env, buildCommit = null }) {
   const env = { ...baseEnv, ...stackEnvDefaults(derived, baseEnv), XIHE_STACK_ID: derived.stackId };
   env.XIHE_ENV ??= 'prod';
-  // G12（task-154）：与 dev-stack 同一口径 —— 只注入 env，项目侧仍只读 env（env-first）。
+  // 与 dev-stack 同一口径 —— 只注入 env，项目侧仍只读 env（env-first）。
   // 传 `buildCommit` 时**总是**写一个键（缺失即空串），这样三个服务的读取行为一致；
   // 不传则保持原样（既有调用方/单测不受影响）。
   if (buildCommit) Object.assign(env, buildCommitEnv(buildCommit));
@@ -625,10 +625,10 @@ async function main() {
   const dataDir = resolve(args.data ?? join(installDir, '..', 'data'));
   const logDir = resolve(projectRoot, derived.logDir);
   const services = buildServices({ installDir, exes: args.exes, skip: args.skip, derived, dataDir, logDir });
-  // G12（task-154）：打包安装用的是 CP exe（没有 `classes/META-INF/build-info.properties`），
+  // 打包安装用的是 CP exe（没有 `classes/META-INF/build-info.properties`），
   // 所以这里解析出来通常是 `unknown/missing-build-info` —— 仍然注入空串并显式记录，
   // 而不是跳过（跳过会让「没有字段」和「值为空」两种状态混在一起）。
-  // 待办（不在本卡范围）：installer 组装 payload 时把 build-info 一起写进去，launcher 就能拿到真值。
+  // 待办：installer 组装 payload 时把 build-info 一起写进去，launcher 就能拿到真值。
   const buildCommit = resolveBuildCommit({ targetDir: join(installDir, 'cp') });
   for (const spec of Object.values(services)) {
     spec.derived = derived;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 D32-11 parity test: the packaged `ports.json` must equal the dev stack's ports.
+ * Parity test: the packaged `ports.json` must equal the dev stack's ports.
  *
  * Why this exists: the packaged launcher is Java and cannot import `packages/xhkit/src/lib/stack-ports.mts`,
  * so its port knowledge is a rendered artifact. A rendered artifact that nobody asserts against

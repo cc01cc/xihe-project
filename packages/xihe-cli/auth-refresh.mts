@@ -3,18 +3,16 @@ import fs from 'node:fs';
 import { CliError, getApiBase, requestJson } from './provider.mts';
 import { cacheDisabled, persistToken, resolveTokenPath, tokenEntryFor } from './token-store.mts';
 
-// PLAN-0643 R5 (2026-11-04 audit): ordinary commands used to fail forever once the
-// cached access token was revoked/expired — nothing cleared it and nothing re-logged
-// in, so a scripted burst hit the CP login limiter (5 failures / 900 s, concurrency 2)
-// and locked the account. This module adds a 401-only, single-flight refresh:
-//
+// A 401-only, single-flight refresh for the cached access token. Without it an ordinary
+// command fails for good once its cached token is revoked or expired, and a scripted
+// burst of re-logins hits the CP login limiter (5 failures / 900 s, concurrency 2) and
+// locks the account:
 //   * 401 from a cached token  → exactly one refresher (cross-process file lock),
 //                               everybody else waits and reuses the new token.
 //   * 403 / other statuses     → untouched: no cache mutation, no retry.
 //   * no interactive credential→ the original 401 is returned (AUTHENTICATION_FAILED),
-//                               never an automatic XIHE_DEV_ADMIN_PASSWORD login (B7).
+//                               never an automatic XIHE_DEV_ADMIN_PASSWORD login.
 //   * refresh attempted & failed → AUTH_REFRESH_FAILED, the old cache entry is kept.
-//
 // The wrapper only ever touches requests to the configured CP origin; a 401 from a
 // provider/third-party host must never cause the CP token to be sent there.
 

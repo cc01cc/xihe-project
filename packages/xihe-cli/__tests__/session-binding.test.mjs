@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('task-32 session-binding: object-keyed /models catalog yields a usable model binding', async () => {
+test('object-keyed /models catalog yields a usable model binding', async () => {
   // 真 CP 契约形态：models 是 connectionId → string[] 的普通对象（openapi.yaml:8436）。
   const cp = sessionBindingFakeCp({
     'c-other': ['model-for-other-connection'],
@@ -112,7 +112,7 @@ test('task-32 session-binding: object-keyed /models catalog yields a usable mode
 });
 
 
-test('task-32 session-binding: legacy array /models catalog fails closed', async () => {
+test('legacy array /models catalog fails closed', async () => {
   const cp = sessionBindingFakeCp([{ id: 'legacy-model-1' }, { id: 'legacy-model-2' }]);
   const result = await resolveSessionBinding({ client: cp.client, stack: 'stack-2' });
   assert.equal(result.binding, undefined);
@@ -120,7 +120,7 @@ test('task-32 session-binding: legacy array /models catalog fails closed', async
 });
 
 
-test('task-32 session-binding: empty object /models catalog fails closed with a readable reason', async () => {
+test('empty object /models catalog fails closed with a readable reason', async () => {
   const cp = sessionBindingFakeCp({});
   const result = await resolveSessionBinding({ client: cp.client, stack: 'stack-2' });
   assert.equal(result.binding, undefined);
@@ -130,7 +130,7 @@ test('task-32 session-binding: empty object /models catalog fails closed with a 
 });
 
 
-test('task-32 session-binding: catalog first entry ASR, second chat ⇒ must pick the chat model', async () => {
+test('catalog first entry ASR, second chat ⇒ must pick the chat model', async () => {
   // infra-1c 真栈探针：首项 mimo-v2.5-asr 是语音模型，裸取第一项会把非 chat 模型钉进会话。
   const cp = sessionBindingFakeCp({ 'c-1': ['mimo-v2.5-asr', 'mimo-v2.5-chat'] });
   const result = await resolveSessionBinding({ client: cp.client, stack: 'stack-2' });
@@ -139,7 +139,7 @@ test('task-32 session-binding: catalog first entry ASR, second chat ⇒ must pic
 });
 
 
-test('task-32 session-binding: all-non-chat catalog fails closed with a readable reason', async () => {
+test('all-non-chat catalog fails closed with a readable reason', async () => {
   const cp = sessionBindingFakeCp({ 'c-1': ['mimo-v2.5-asr', 'text-embedding-3-large', 'tts-1'] });
   const result = await resolveSessionBinding({ client: cp.client, stack: 'stack-2' });
   assert.equal(result.binding, undefined);
@@ -149,7 +149,7 @@ test('task-32 session-binding: all-non-chat catalog fails closed with a readable
 });
 
 
-test('task-32 session-binding: capability flags override the name screen', async () => {
+test('capability flags override the name screen', async () => {
   // ProviderModel objects carry capabilities.chat; an explicitly chat:false entry is rejected
   // even when its name looks neutral, and chat:true wins over a suspicious-looking name.
   const cp = sessionBindingFakeCp({ 'c-1': [

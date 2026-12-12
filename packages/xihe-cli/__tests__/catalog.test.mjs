@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T4.1/V47: provider catalog and models return structured CP bodies', async (t) => {
+test('provider catalog and models return structured CP bodies', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -118,7 +118,7 @@ test('PLAN-0643 T4.1/V47: provider catalog and models return structured CP bodie
 });
 
 
-test('PLAN-0643 T4.1/V47: api-input-types list and me permissions return structured CP bodies', async (t) => {
+test('api-input-types list and me permissions return structured CP bodies', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -139,7 +139,7 @@ test('PLAN-0643 T4.1/V47: api-input-types list and me permissions return structu
 });
 
 
-test('PLAN-0643 T4.1: models human face lists connections and model ids', async (t) => {
+test('models human face lists connections and model ids', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 

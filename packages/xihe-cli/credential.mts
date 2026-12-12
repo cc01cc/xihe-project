@@ -19,7 +19,7 @@ const CREDENTIAL_VIEW_FIELDS = [
 /**
  * Credential rotation accepts exactly two identities: the stack-scoped
  * operator token, or an administrator JWT (`XIHE_TOKEN` or the CLI auth
- * cache). The retired shared `XIHE_CP_API_TOKEN` is never read here: CP's
+ * cache). The shared `XIHE_CP_API_TOKEN` is never read here: CP's
  * rotation surface rejects service tokens by design.
  */
 export function readRotationToken(env, { apiBase = getApiBase(env) }: any = {}) {
@@ -49,9 +49,9 @@ function parsePositiveInt(value, flag, fallback) {
 }
 
 /**
- * PLAN-0495 M3: `credential rotate` — ring completeness check, batched
- * re-encryption until no row is pending, then the retirement check
- * (per-version counts must reach zero before an old key is removed).
+ * `credential rotate` — ring completeness check, batched re-encryption until no row is
+ * pending, then the retirement check (per-version counts must reach zero before an old key
+ * is removed).
  */
 export async function rotateCredentials({ env, fetchImpl = fetch, options = {}, stdout = process.stdout }: any) {
   const apiBase = getApiBase(env);
@@ -128,7 +128,7 @@ export async function rotateCredentials({ env, fetchImpl = fetch, options = {}, 
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0575 M1/M2: user-facing credential surface
+// User-facing credential surface
 // (list / references / events / precheck / create / replace / delete /
 //  bind / unbind / reveal). Values are read from environment variable names or a
 // no-echo TTY prompt only; they are never placed in argv, logs or error text.

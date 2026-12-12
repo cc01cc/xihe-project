@@ -1,47 +1,32 @@
 #!/usr/bin/env node
 /**
- * task-25 A（S0 硬停固化，盘点 P0-1）—— task-11/T-2329 开窗前的**硬停门**。
+ * Pre-window hard stop (S0 gate): opening a capture window requires the preconditions to be
+ * proven first. A missing precondition exits non-zero with a readable reason; a fact that
+ * cannot be read is fail-closed, never assumed green.
  *
- * <h3>为什么需要它</h3>
- * <p>窗口脚本草稿 `.tmp/ui10/window-task3.sh` 的 preflight() 只打印 verdict/runningCommit/HEAD/dirty
- * 四个读数，**不 exit**；`EXPECT_DIRTY=0` 参数化只写在 T-2329 卡面文字里，全仓无实现。
- * 「可能在树脏 / CP 非 HEAD 时烧窗口」正是盘点 §5 P0-1 定级为「产生错误结论」的原因。
- * 本模块把 S0 三判据变成机器可判的硬停：**缺前置必非零退出并给可读原因**。</p>
+ * Judged criteria:
+ *   G-S0-1   `dev-stack status` verdict === 'healthy' (lease cold ≠ down; healthy already
+ *            covers the service facts).
+ *   G-S0-2   `cpBuild.runningCommit === HEAD`; either side unreadable ⇒ fail-closed, since an
+ *            unjudgeable fact is not a guess.
+ *   G-S0-3   dirty-line count === EXPECT_DIRTY (default 0). A non-zero expectation needs an
+ *            explicit `--expect-dirty <n>` (or env EXPECT_DIRTY) **and** `--allow-dirty-reason`
+ *            so the relaxation is an explicit gate change recorded in the receipt.
+ *   G-S0-4/5 a READY chat connection and a published api-request-template exist, checked
+ *            read-only through session-binding's pickChatConnection/publishedTemplates.
+ *            `--skip-binding` skips both, explicitly and visibly in the output.
  *
- * <h3>S0 三判据（T-2329 卡面原文口径）</h3>
- * <ol>
- *   <li><b>G-S0-1</b> `dev-stack status` 的 `verdict === 'healthy'`（lease cold ≠ 掉线，
- *       healthy 已含服务事实）；</li>
- *   <li><b>G-S0-2</b> `cpBuild.runningCommit === HEAD`（跑的是 HEAD 的 CP；任一读不出 ⇒ fail-closed，
- *       判不了不猜——gate-screenshot-preflight T-2327 同款纪律）；</li>
- *   <li><b>G-S0-3</b> 脏树条数 === EXPECT_DIRTY（**默认 0**）。期望非 0（实验需变脏）时必须显式
- *       `--expect-dirty <n>`（或 env `EXPECT_DIRTY`）**且**带 `--allow-dirty-reason "<文本>"` 留痕
- *       ——D-1074「改门不改结论」：放行是显式改门动作，reason 进 receipt 与日志，不许静默放宽。</li>
- * </ol>
+ * `--overlap <path...>` marks the surface this window touches; the overlap set uses the same
+ * equal / suffix / substring semantics as gate-screenshot-preflight, erring towards reporting.
+ * The dirty list is always printed, `OVERLAP` only annotates rows — the verdict stays with
+ * G-S0-3, so there is no second implicit criterion.
  *
- * <h3>drive 前置（盘点 §4(a)，T-2329 (a) 验收「缺 READY 连接/模板则不烧窗口」）</h3>
- * <p>G-S0-4/G-S0-5：经注入 fetch 只读 GET `/api/v1/provider-connections` 与
- * `/api/v1/config/api-request-templates?layer=…`，复用 session-binding.mjs 的
- * pickChatConnection/publishedTemplates（唯一判定实现，不复刻）。缺任一 ⇒ FAIL + 可读原因。
- * token 只走非交互链（XIHE_TOKEN → 缓存 hit；miss/expired ⇒ fail-closed exit 2，lead 裁定
- * 2026-11-17：窗口门不做 TTY 输密、不做 env 口令登录绕过），**绝不打印 token 值**；
- * `--skip-binding` 允许 (b)/(c) 这类不建会话的子项跳过这两条（跳过必须显式，输出注明）。</p>
- *
- * <h3>dirty overlap（盘点 §5 P0-1「按 parallel lane 重叠判定并打印」）</h3>
- * <p>`--overlap <path...>` 给出本窗口要动的面；交集语义逐字对齐 gate-screenshot-preflight 的
- * overlapOf（等值 / 后缀 / 子串，宁可多报）。脏清单**始终打印**；overlap 命中额外标注
- * `OVERLAP`，供操作者判断脏行归属哪个 lane。overlap 本身不单独构成 FAIL——放行与否由
- * G-S0-3 的 EXPECT_DIRTY 门决定（避免第二套隐式判据）。</p>
- *
- * <h3>形态</h3>
- * <p>判定是纯函数 evaluateS0({facts, options})（单测直接喂夹具，不起栈不联网）；
- * CLI main 负责采集事实（git/dev-stack/fetch 全部可注入）。receipt 借 gate-receipt 的
- * createReceipt 形状但 gate='window-s0' **不进 GATES**（与 drive-chat 同款裁定：驱动面不是门批次成员，
- * 落盘默认 `.tmp/xh/receipts/window-s0/`，与门批次目录隔离）。</p>
- *
- * <p><b>退出码</b>：0 = PASS 开窗；1 = FAIL（原因列在结论行与 receipt）；2 = 用法错 / 事实读不出
- * （fail-closed：判不了不许当绿）。date 格式串教训（草稿 `+%%Y` 双百分号 bug）：本模块时间戳一律
- * `new Date().toISOString()`，不再经 shell date。</p>
+ * Shape: evaluateS0({facts, options}) is a pure function (unit tests feed fixtures, no stack,
+ * no network); main collects the facts (git/dev-stack/fetch are injectable). The receipt reuses
+ * gate-receipt's createReceipt shape with gate='window-s0' but stays outside GATES, writing to
+ * `.tmp/xh/receipts/window-s0/` apart from the gate batches.
+ * Exit: 0 = PASS, 1 = FAIL (reasons in the conclusion line and the receipt), 2 = usage error or
+ * unreadable fact.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -59,7 +44,7 @@ export const WINDOW_S0_GATE = 'window-s0';
 
 const TEMPLATE_LAYERS = ['user', 'workspace', 'instance'];
 
-/** dirty 行解析：porcelain -uall → [{code,path}]（rename 取新路径；剥引号）。与 gate-screenshot-preflight.dirtyRows 同语义。 */
+/** dirty 行解析：porcelain -uall → [{code,path}]（rename 取新路径；剥引号）。语义同 gate-screenshot-preflight。 */
 export function parseDirtyRows(porcelain) {
     return (String(porcelain ?? '').split(/\r?\n/).filter(Boolean)).map((line) => {
         const rest = line.slice(2).replace(/^\s+/, '');
@@ -424,7 +409,7 @@ export async function main(argv = process.argv.slice(2), {
         return 2;
     }
 
-    // drive 前置（除非显式 skip）。token 解析**绝不交互**（lead 裁定 2026-11-17，task-30 窗口）：
+    // drive 前置（除非显式 skip）。token 解析**绝不交互**：
     // XIHE_TOKEN → CLI 缓存 hit；miss/expired/corrupt ⇒ fail-closed exit 2 + 可读原因。
     // 不做 TTY 输密、不做 XIHE_DEV_ADMIN_PASSWORD 登录绕过 —— 前置门只读判定，不产生登录副作用。
     let binding: any = { skipped: true };

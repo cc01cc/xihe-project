@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 D32-11: generate the packaged stack's `ports.json` from the single source of truth.
+ * Generate the packaged stack's `ports.json` from the single source of truth.
  *
  * The launcher that ships inside the installer runs on a clean Windows machine: it is a Java
  * program (no Node), so it cannot import `packages/xhkit/src/lib/stack-ports.mts`. Rather than hand-copying
@@ -9,9 +9,9 @@
  * rendered document still matches `deriveStack()`.
  *
  * Contract for the packaged launcher: `ports` holds exactly the five keys below, each an integer
- * port on 127.0.0.1. `ui` is the Vite dev port; in packaged mode the SPA is served by the CP
- * (PLAN-0632 D32-06), so the launcher opens `http://127.0.0.1:<cp>/` and `ui` documents the
- * dev-lane value the stack reserves.
+ * port on 127.0.0.1. `ui` is the Vite dev port; in packaged mode the SPA is served by the CP,
+ * so the launcher opens `http://127.0.0.1:<cp>/` and `ui` documents the dev-lane value the stack
+ * reserves.
  *
  * Usage: `node packages/pkg/ports-json.mjs [--stack stack-1] [--out <file>]`
  */

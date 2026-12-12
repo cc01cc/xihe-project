@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-865：产出侧与判定侧共用合同 W2 目录。
+ * 产出侧与判定侧共用合同 W2 目录。
  *
  * 反证覆盖：
  *   A 默认调用解析出的目录 == 合同 W2 目录；
@@ -115,8 +115,8 @@ test("C: 产出目录中的 faces.json 正是 xh-mvp-verify W2 判定读取的�
     const outputDir = parseArgs([], CONTRACT_PATH).evidenceDir;
     writeFaces(root, outputDir);
 
-    // task-1172 起 checkW2 走 HEAD 绑定判据（snapshot）：不注入 headState ⇒ NO_HEAD ⇒ UNMEASURED。
-    // 本用例证明的是「产出目录正是 W2 读取的目录」，所以显式注入与 faces.json 同源的 headState。
+    // checkW2 is HEAD-bound: without an injected headState it answers NO_HEAD ⇒ UNMEASURED.
+    // This case proves the produced directory is the one W2 reads, so inject the same headState.
     const headState = { head: HEAD, error: null };
     const result = checkW2(w2Row(contractText), root, headState);
     assert.equal(result.result, "PASS", result.reason);

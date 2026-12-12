@@ -207,7 +207,7 @@ test('dev check does not create the host root or print environment secrets', asy
 });
 
 
-test('dev check reports the frozen docker workspace backend by default (PLAN-0612 M4)', async (t) => {
+test('dev check reports the frozen docker workspace backend by default', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
   const result = await runCommand(['dev', 'check', '--json'], {
@@ -229,7 +229,7 @@ test('dev check reports the frozen docker workspace backend by default (PLAN-061
 });
 
 
-test('dev check reports an enabled docker backend when explicitly injected (PLAN-0612 M4)', async (t) => {
+test('dev check reports an enabled docker backend when explicitly injected', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
   const result = await runCommand(['dev', 'check', '--json'], {
@@ -246,7 +246,7 @@ test('dev check reports an enabled docker backend when explicitly injected (PLAN
 });
 
 
-test('dev check reports an actionable owner hint for occupied ports (PLAN-0612 M3)', async (t) => {
+test('dev check reports an actionable owner hint for occupied ports', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
   const result = await runCommand(['dev', 'check', '--json'], {
@@ -275,7 +275,7 @@ test('dev check reports an actionable owner hint for occupied ports (PLAN-0612 M
 });
 
 
-test('dev check reports env key drift between .env.dev and .env.example (PLAN-0612 M3)', async (t) => {
+test('dev check reports env key drift between .env.dev and .env.example', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
   const result = await runCommand(['dev', 'check', '--json'], {
@@ -355,9 +355,8 @@ test('config import helper omits API key fragments and reports ambiguous 5xx out
   assert.equal(success.code, 0);
   assert.equal(cp.state.configImportRequests, 1);
   assert.equal(cp.state.importedConfig['llm-provider'].xiaomiApiKey, configSecret);
-  // PLAN-0504 replaced the per-key "present/absent" summary lines with
-  // imported/domains/llmProfile; the summary must not surface the key name
-  // or any fragment of its value.
+  // The summary reports imported/domains/llmProfile instead of per-key present/absent
+  // lines, and must never surface the key name or any fragment of its value.
   assert.match(success.stdout, /imported\s+: 1/);
   assert.match(success.stdout, /domains\s+: llm-provider/);
   assert.equal(success.stdout.includes('xiaomiApiKey'), false);

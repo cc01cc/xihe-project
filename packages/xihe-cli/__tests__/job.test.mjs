@@ -165,7 +165,7 @@ test('job list and scheduled-task/audit argument validation fail without request
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PLAN-0574 M3: key writes (job cancel / checkpoint revert preview)
+// key writes (job cancel / checkpoint revert preview)
 // ─────────────────────────────────────────────────────────────────────────────
 
 test('job cancel passes through success and idempotent changed semantics', async (t) => {

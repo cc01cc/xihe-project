@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { CliError, requestJson, confirmAction } from './provider.mts';
 
-// PLAN-0643 T4.5 (M6-3): scheduled-task write verbs (PLAN-0489 contract).
-//   create   <wsId>        -> POST   /api/v1/workspaces/{wsId}/scheduled-tasks
-//   delete   <wsId> <task> -> DELETE /api/v1/workspaces/{wsId}/scheduled-tasks/{task}  (scheduled -> cancelled; --yes)
-//   rerun    <wsId> <task> -> POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/rerun
-//   remove   <wsId> <task> -> POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/remove  (missed/expired; --yes)
-//   postpone <wsId> <task> -> POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/postpone  (body {at} required)
+// Scheduled-task write verbs.
+//   * create   <wsId>        → POST   /api/v1/workspaces/{wsId}/scheduled-tasks
+//   * delete   <wsId> <task> → DELETE /api/v1/workspaces/{wsId}/scheduled-tasks/{task}  (scheduled → cancelled; --yes)
+//   * rerun    <wsId> <task> → POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/rerun
+//   * remove   <wsId> <task> → POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/remove  (missed/expired; --yes)
+//   * postpone <wsId> <task> → POST   /api/v1/workspaces/{wsId}/scheduled-tasks/{task}/postpone  (body {at} required)
 // The group deliberately does not use `cancel` (spec §2 verb mapping); DELETE is
 // the cancellation route and POST /remove is the missed/expired disposition.
 

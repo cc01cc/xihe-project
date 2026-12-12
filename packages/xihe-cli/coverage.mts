@@ -1,22 +1,17 @@
 #!/usr/bin/env node
-// PLAN-0643 T5.5 — command/test coverage report for the XH CLI.
-//
+// Command/test coverage report for the XH CLI.
 // Sources of truth:
 //   * command registry: `packages/xihe-cli/index.mts` dispatch (`group === '…'` / `command === '…'`
-//     blocks) plus the usage lines in `xihe-cli/help.mts` (the only evidence for 3-level commands such as
+//     blocks) plus the usage lines in `help.mts` (the only evidence for 3-level commands such as
 //     `session participants list`).
-//   * contract snapshot: `plans/PLAN-0643-…/spec/cli-contract.md` §1 (16 existing groups +
-//     auth/api) and §2 (the "本期" command column). The snapshot is frozen here on purpose: the
-//     contract lives in the workspace `plans/` tree, outside this repository, so the gate must
-//     stay dependency-free and reproducible inside A03-xihe.
+//   * contract snapshot: the group and command lists below. They are frozen here on purpose so
+//     the gate stays dependency-free and reproducible with no external document.
 //   * test evidence: top-level `test('…')` blocks in `packages/xihe-cli/__tests__/*.test.mjs`.
-//
 // Usage:
 //   node packages/xihe-cli/coverage.mts           # human summary, exit 0
 //   node packages/xihe-cli/coverage.mts --json    # JSON report
 //   node packages/xihe-cli/coverage.mts --strict  # exit 1 when any command is absent/untested
-//
-// Zero dependencies, Node 24 (ESM). See PLAN-0643 verify V1/V2.
+// Zero dependencies, Node 24 (ESM).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,11 +20,11 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const cliSource = fs.readFileSync(path.join(root, 'packages/xihe-cli/index.mts'), 'utf8');
-// M6-2 moved the chat/session subcommand dispatch into its own module; its
-// `command === '…'` branches are part of the registry and must be scanned too.
+// The chat/session subcommand dispatch lives in its own module; its `command === '…'`
+// branches are part of the registry and must be scanned too.
 const chatSessionSource = fs.readFileSync(path.join(root, 'packages/xihe-cli/chat-session.mts'), 'utf8');
-// task-1396 split the single 409 KB suite per command; the registry scan still needs every
-// `test('…')` title, so read the whole directory in a stable order.
+// The suite is split per command; the registry scan still needs every `test('…')` title,
+// so read the whole directory in a stable order.
 const testDir = path.join(root, 'packages/xihe-cli/__tests__');
 const testSource = fs.readdirSync(testDir)
   .filter((name) => name.endsWith('.test.mjs'))
@@ -37,17 +32,15 @@ const testSource = fs.readdirSync(testDir)
   .map((name) => fs.readFileSync(path.join(testDir, name), 'utf8'))
   .join('\n');
 
-// spec/cli-contract.md §1: the 16 pre-existing groups (denominator A).
+// The pre-existing groups (denominator A).
 const EXISTING_GROUPS = [
     'provider', 'credential', 'agent', 'session', 'chat', 'skill', 'workspace', 'job',
     'checkpoint', 'scheduled-task', 'audit', 'status', 'dev', 'config', 'verify', 'test',
 ];
-// PLAN-0643 M1 delivered auth/api (verify V1 `groups.added >= 2`); M6-1 adds the
-// config-locks admin group (T2.5); M6-3 adds me/models/api-input-types/events (T4.x).
+// Groups added on top of the pre-existing set: auth/api plus the admin and catalog faces.
 const ADDED_GROUPS = ['auth', 'api', 'config-locks', 'me', 'models', 'api-input-types', 'events'];
-// verify V2 (M6-3 re-judge): the `groups.added >= 12` list mixes NEW groups with
-// EXISTING groups extended by this plan. Each extension is evidenced by one
-// flagship command delivered for that group (the first of its kind on the group).
+// The `groups.added` count mixes NEW groups with EXISTING groups extended by a new
+// flagship command — the first of its kind on that group.
 const EXTENDED_GROUPS = [
     { group: 'config', via: 'config put' },
     { group: 'chat', via: 'chat run' },
@@ -107,9 +100,8 @@ for (const line of chatSessionSource.split('\n')) {
     }
     if (line.startsWith('}')) moduleGroup = null;
 }
-// 3-level commands only appear in the help registry (`xihe-cli/help.mjs`, PLAN-0643 T4.7);
-// the registry replaced the `helpText()` string array, so import it instead of slicing a
-// function body by string index.
+// 3-level commands only appear in the help registry (`help.mts`), so import it instead of
+// slicing a function body by string index.
 const { HELP_GROUPS } = await import('./help.mts');
 const usageCommands = new Set();
 for (const group of HELP_GROUPS) {
@@ -155,8 +147,8 @@ const commands = allNames.map((name) => {
 });
 
 const existing = EXISTING_GROUPS.map((group) => ({ group, present: groupPresent(group) }));
-// verify V2: `groups.added` counts new groups AND extended existing groups
-// (12-item list: 6 new + 6 extended on task/0643).
+// `groups.added` counts new groups AND extended existing groups
+// (6 new + 6 extended).
 const addedNew = ADDED_GROUPS.map((group) => ({ group, present: groupPresent(group), kind: 'new' }));
 const addedExtended = EXTENDED_GROUPS.map(({ group, via }) => ({
     group, present: commandPresent(via), kind: 'extended', via,

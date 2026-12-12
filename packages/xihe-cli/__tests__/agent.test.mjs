@@ -115,8 +115,8 @@ test('agent CLI: create/list/bind/unbind/disable + provider limit are idempotent
       return;
     }
     if (url.pathname === '/api/v1/agent-principals' && request.method === 'GET') {
-      // D-174: the only contract query is workspaceId; a scope query would be silently
-      // ignored by the real CP — this fake refuses it outright so the CLI can't regress.
+      // workspaceId is the only contract query. The real CP ignores a stray `scope`; this fake
+      // rejects it outright so a CLI regression cannot pass unnoticed.
       if (url.searchParams.has('scope')) {
         json(response, 400, { code: 'INVALID_REQUEST', detail: 'scope query retired (D-174)' });
         return;
@@ -128,7 +128,7 @@ test('agent CLI: create/list/bind/unbind/disable + provider limit are idempotent
       state.createRequests += 1;
       const body = await requestBody(request);
       // Mirror AgentPrincipalWireBody.CREATE_KEYS (additionalProperties:false): any unknown
-      // key — including the retired scope — is a 400 INVALID_REQUEST, same as the real CP.
+      // key — including a stray scope key — is a 400 INVALID_REQUEST, same as the real CP.
       const CREATE_KEYS = new Set(['name', 'templateId', 'defaultModelProvider', 'defaultModelName', 'allowedModels', 'hooks', 'roleIds']);
       if (!body || typeof body.name !== 'string' || body.name === '' || Object.keys(body).some((key) => !CREATE_KEYS.has(key))) {
         json(response, 400, { code: 'INVALID_REQUEST', detail: 'Body must contain name plus optional templateId, defaultModelProvider, defaultModelName, allowedModels, hooks and roleIds only' });
@@ -215,8 +215,8 @@ test('agent CLI: create/list/bind/unbind/disable + provider limit are idempotent
   const noPrompt = async () => { throw new Error('must not prompt'); };
   const run = (argv) => runCommand(argv, { env, promptSecret: noPrompt, stdout: sink(), stderr: sink() });
   try {
-    // D-174: no --scope on the wire. The strict fake CP above answers 400 for any scope
-    // key, so exit 0 here IS the "request body carries no scope" assertion (mutation leg pins it).
+    // No `--scope` on the wire. The strict fake CP answers 400 for any scope key, so exit 0
+    // here is itself the "request body carries no scope" assertion.
     const created = await run(['agent', 'create', '--name', 'cli-agent',
       '--template', 'tpl-1', '--default-model', 'openai:gpt-5', '--allow-model', 'openai:gpt-5',
       '--allow-model', 'openai:gpt-5-mini', '--json']);
@@ -268,7 +268,7 @@ test('agent CLI: create/list/bind/unbind/disable + provider limit are idempotent
 
     const wsAgents = await run(['agent', 'list', '--workspace', 'ws-1', '--json']);
     assert.equal(wsAgents.exitCode, 0);
-    // PLAN-0622 contract v1: pass the {agents:[...]} envelope through unchanged.
+    // The workspace listing keeps the `{agents:[...]}` envelope unchanged.
     assert.ok(Array.isArray(wsAgents.data.agents), 'workspace list must keep the envelope');
     assert.equal(wsAgents.data.agents.length, 1);
     assert.equal(wsAgents.data.agents[0].source, 'personal');
@@ -315,7 +315,7 @@ test('agent CLI: create/list/bind/unbind/disable + provider limit are idempotent
     assert.equal(shown.data.limits.windowSeconds, 60);
     assert.equal(shown.data.limits.modelLimits[0].maxInflight, 1);
 
-    // PLAN-0622 contract v1: modelLimits is a full replacement (clear / inherit / null).
+    // `modelLimits` is a full replacement: clear, inherit or null, never a merge.
     const clearModels = await run(['provider', 'limit', 'set', '--connection', 'conn-1', '--clear-model-limits', '--json']);
     assert.equal(clearModels.exitCode, 0);
     assert.deepEqual(state.patchBodies[1].modelLimits, []);

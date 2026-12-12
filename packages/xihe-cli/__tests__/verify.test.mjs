@@ -118,7 +118,7 @@ test('verify runs the full tier-A chain plus run terminal and cleans up its sess
   assert.equal(result.data.b.status, 'PASS');
   assert.equal(result.data.run.status, 'SUCCEEDED');
   assert.equal(result.data.cleanup.session.status, 'deleted');
-  // task-38（Q1=b）：verify 只复用只读发现的 principal，不再 create+bind ⇒ cleanup=reused（无残留）。
+  // verify 只复用只读发现的 principal，不建不绑 ⇒ cleanup=reused（无残留）。
   assert.equal(result.data.cleanup.principal.status, 'reused');
   assert.equal(result.data.cleanup.principal.modified, false);
   assert.equal(result.data.agentPrincipalId, 'principal-existing');
@@ -127,7 +127,7 @@ test('verify runs the full tier-A chain plus run terminal and cleans up its sess
   assert.equal(stderr.text().includes('agent log must not be printed'), false);
 
   const methods = cp.state.calls.map((call) => `${call.method} ${call.pathname}`);
-  // task-38: A4 只读发现（GET workspace-agents）必须先于建会话；全程不为 tier-A 建/绑 principal。
+  // 只读发现（GET workspace-agents）必须先于建会话；全程不为 verify 建/绑 principal。
   assert.ok(methods.indexOf('GET /api/v1/workspaces/ws-1/agents') < methods.indexOf('POST /api/v1/sessions'));
   assert.equal(methods.includes('PUT /api/v1/workspaces/ws-1/agents/principal-existing'), false, '发现的 principal 不被 rebind');
   assert.ok(methods.indexOf('POST /api/v1/chat') < methods.indexOf('GET /api/v1/chat/runs/run-1'));
@@ -137,19 +137,19 @@ test('verify runs the full tier-A chain plus run terminal and cleans up its sess
     const call = cp.state.calls.find((item) => item.pathname === path);
     assert.equal(call.headers['x-workspace-id'], 'ws-1');
   }
-  // task-38: A5a/A5b 探针仍各建自己的行（user-door / workspace-door），body 不带 scope（D-174）。
+  // 探针仍各建自己的行（user-door / workspace-door），body 不带 scope（契约无此字段）。
   const probeCreates = cp.state.calls.filter((item) => item.method === 'POST' && item.pathname === '/api/v1/agent-principals');
   assert.ok(probeCreates.length >= 1, 'A5 probes create their own principals');
   for (const probeCreate of probeCreates) {
     assert.equal(Object.hasOwn(probeCreate.body ?? {}, 'scope'), false, 'probe create body must not carry scope');
   }
 
-  // PLAN-0601: the Session must carry the explicit template + connection binding, otherwise CP
+  // The Session must carry the explicit template + connection binding, otherwise CP
   // rejects chat with 409 API_TYPE_REBIND_REQUIRED.
   const sessionCall = cp.state.calls.find(
     (item) => item.method === 'POST' && item.pathname === '/api/v1/sessions',
   );
-  // task-38（PLAN-0689 B3）：建会话 body 必须带 agentPrincipalId（发现的已绑定行）。
+  // 建会话 body 必须带 agentPrincipalId（发现的已绑定行）。
   assert.equal(sessionCall.body.agentPrincipalId, 'principal-existing');
   assert.equal(sessionCall.body.providerConnectionId, 'conn-1');
   assert.equal(sessionCall.body.modelProvider, 'custom-openai-compatible');
@@ -308,12 +308,12 @@ test('verify reuses a pre-existing principal without rebinding it', async (t) =>
   });
 
   assert.equal(result.exitCode, 0);
-  // task-38（Q1=b）：只读发现复用预存行 ⇒ cleanup=reused，来源记 discovered:workspace-agents。
+  // 只读发现复用预存行 ⇒ cleanup=reused，来源记 discovered:workspace-agents。
   assert.equal(result.data.cleanup.principal.status, 'reused');
   assert.equal(result.data.agentPrincipalId, 'principal-existing');
   assert.equal(result.data.principalSource, 'discovered:workspace-agents');
-  // task-25 B: the mock now echoes ownership and models door-based visibility, so the A5
-  // probes run to a real verdict instead of stopping at the retired scope-echo check.
+  // The mock echoes ownership and models door-based visibility, so the lifecycle probes
+  // reach a real verdict instead of stopping at a scope echo.
   assert.equal(result.data.personal.status, 'PASS');
   const principalCreates = cp.state.calls.filter((call) => call.method === 'POST' && call.pathname === '/api/v1/agent-principals');
   assert.ok(principalCreates.length >= 1, 'A5 probe creates its own PERSONAL principal');
@@ -324,7 +324,7 @@ test('verify reuses a pre-existing principal without rebinding it', async (t) =>
     false,
     'reuses the pre-existing principal without rebinding',
   );
-  // task-38: 发现是只读的——首选面可用就不打回落面，且不为 tier-A 建 principal。
+  // 发现是只读的——首选面可用就不打回落面，且不为 verify 建 principal。
   assert.equal(cp.state.calls.some((call) => call.method === 'GET' && call.pathname === '/api/v1/agent-principals'), false);
   const sessionCall = cp.state.calls.find((call) => call.method === 'POST' && call.pathname === '/api/v1/sessions');
   assert.equal(sessionCall.body.agentPrincipalId, 'principal-existing');
@@ -372,7 +372,7 @@ test('verify probes: PERSONAL lifecycle and limit 429 are provisional until CP d
   const lifecycle = await runPersonalLifecycleProbe({
     client: fakeClient((method, pathname) => {
       if (method === 'POST' && pathname === '/api/v1/agent-principals') {
-        // D-174: no scope on the wire; the create echo carries server-derived ownership.
+        // No scope on the wire; the create echo carries server-derived ownership.
         return { status: 201, body: { principalId: 'p-1', ownership: 'USER' }, code: null };
       }
       if (method === 'PUT' && pathname.includes('/agents/p-1')) { bindings.add('p-1'); return { status: 200, body: {}, code: null }; }
@@ -407,7 +407,7 @@ test('verify probes: PERSONAL lifecycle and limit 429 are provisional until CP d
   assert.equal(workspaceLifecycle.status, 'PASS', JSON.stringify(workspaceLifecycle));
   assert.equal(workspaceLifecycle.principalId, 'p-2');
 
-  // task-25 B（D-174）：create body 一律不含 scope；门由 workspace 上下文决定 ——
+  // create body 一律不含 scope；门由 workspace 上下文决定 ——
   // PERSONAL 探活不带工作区上下文（user-level door），WORKSPACE 探活必须带（workspace-tier door）。
   assert.ok(createCalls.length >= 2, 'both probes created a principal');
   for (const call of createCalls) {
@@ -510,7 +510,7 @@ test('verify probes: PERSONAL lifecycle and limit 429 are provisional until CP d
 });
 
 
-test('task-38 verify: explicit --principal goes into the session body; source=explicit; discovery faces untouched', async (t) => {
+test('explicit --principal goes into the session body; source=explicit; discovery faces untouched', async (t) => {
   const cp = await startVerifyCpMock();
   t.after(cp.close);
   const result = await runVerifyWith(cp, ['--principal', V_UUID_A]);
@@ -531,7 +531,7 @@ test('task-38 verify: explicit --principal goes into the session body; source=ex
 });
 
 
-test('task-38 verify: XIHE_VERIFY_AGENT_PRINCIPAL_ID env is an explicit source (UUID validated)', async (t) => {
+test('XIHE_VERIFY_AGENT_PRINCIPAL_ID env is an explicit source (UUID validated)', async (t) => {
   const cp = await startVerifyCpMock();
   t.after(cp.close);
   const result = await runVerifyWith(cp, [], { XIHE_VERIFY_AGENT_PRINCIPAL_ID: V_UUID_B });
@@ -543,7 +543,7 @@ test('task-38 verify: XIHE_VERIFY_AGENT_PRINCIPAL_ID env is an explicit source (
 });
 
 
-test('task-38 verify: discovery prefers the bound workspace-agents face; skips owned-unbound and disabled rows', async (t) => {
+test('discovery prefers the bound workspace-agents face; skips owned-unbound and disabled rows', async (t) => {
   const cp = await startVerifyCpMock({
     existingPrincipal: null,
     wsAgentsFace: { status: 200, body: { agents: [
@@ -569,7 +569,7 @@ test('task-38 verify: discovery prefers the bound workspace-agents face; skips o
 });
 
 
-test('task-38 verify: workspace face unreadable ⇒ falls back to GET /agent-principals?workspaceId (source recorded)', async (t) => {
+test('workspace face unreadable ⇒ falls back to GET /agent-principals?workspaceId (source recorded)', async (t) => {
   const cp = await startVerifyCpMock({
     existingPrincipal: null,
     wsAgentsFace: { status: 403, body: { code: 'WORKSPACE_FORBIDDEN', detail: 'not a member' } },
@@ -586,7 +586,7 @@ test('task-38 verify: workspace face unreadable ⇒ falls back to GET /agent-pri
 });
 
 
-test('task-38 verify: discovery fail-closed (none-bound / empty / both-faces-dead) ⇒ no session, no chat, no create', async (t) => {
+test('discovery fail-closed (none-bound / empty / both-faces-dead) ⇒ no session, no chat, no create', async (t) => {
   // ① workspace 面只有 owned 未绑行 ⇒ PRINCIPAL_NONE_BOUND。
   const noneCp = await startVerifyCpMock({
     existingPrincipal: null,
@@ -630,7 +630,7 @@ test('task-38 verify: discovery fail-closed (none-bound / empty / both-faces-dea
 });
 
 
-test('task-38 verify: CP session-create rejections (403/409/404) surface readable reasons with principal identity', async (t) => {
+test('CP session-create rejections (403/409/404) surface readable reasons with principal identity', async (t) => {
   const cases = [
     { status: 403, body: { code: 'FORBIDDEN', detail: 'Agent principal holds no role binding for this Workspace' } },
     { status: 409, body: { code: 'AGENT_PRINCIPAL_DISABLED', detail: 'Agent principal is disabled' } },
@@ -652,7 +652,7 @@ test('task-38 verify: CP session-create rejections (403/409/404) surface readabl
 });
 
 
-test('task-38 verify: --principal shape is validated as usage (exit 2); missing flag value is refused', async () => {
+test('--principal shape is validated as usage (exit 2); missing flag value is refused', async () => {
   const notUuid = await runCommand(
     ['verify', '--stack', 'stack-1', '--email', 'admin@xihe.local', '--workspace', 'ws-1', '--principal', 'not-a-uuid', '--yes'],
     { env: { XIHE_DEV_ADMIN_PASSWORD: TEST_PASSWORD }, promptSecret: noPrompt, spawnSyncImpl: () => ({ status: 0, stdout: JSON.stringify({ env: {} }), stderr: '' }) },
@@ -669,7 +669,7 @@ test('task-38 verify: --principal shape is validated as usage (exit 2); missing 
 });
 
 
-test('task-38 verify: help usage advertises --principal (static drift gate)', async () => {
+test('help usage advertises --principal (static drift gate)', async () => {
   const result = await runCommand(['help'], { env: {}, promptSecret: noPrompt });
   assert.equal(result.exitCode, 0);
   assert.match(result.data.help, /verify --stack <n> --email <account> --workspace <wsId> \[--principal <agentPrincipalId>\]/);

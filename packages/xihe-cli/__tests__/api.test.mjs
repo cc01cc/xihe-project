@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T1.1: xihe api forwards a GET and returns the {ok,status,body} envelope', async (t) => {
+test('xihe api forwards a GET and returns the {ok,status,body} envelope', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -113,12 +113,9 @@ test('PLAN-0643 T1.1: xihe api forwards a GET and returns the {ok,status,body} e
 });
 
 
-test('BL-418: --body-file is judged before anything is sent to CP', async (t) => {
-  // Three controls. The point of the first two is NOT "it errors" but "nothing left the CLI":
-  // body resolution happens at api.mjs:219-233, while login() and the request are at :235/:248,
-  // so a bad --body-file must produce zero network traffic. That only became observable once
-  // node:fs stopped being an optional injection (before BL-418 the empty default dependency bag
-  // threw "No filesystem reader is available" before any of this was reachable).
+test('--body-file is judged before anything is sent to CP', async (t) => {
+  // Three controls. The first two prove that nothing left the CLI: body resolution happens
+  // before login() and before the request, so a bad --body-file must produce zero traffic.
   const dir = fs.mkdtempSync(path.join(tmpdir(), 'xihe-body-file-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const noPrompt = async () => {
@@ -177,7 +174,7 @@ test('BL-418: --body-file is judged before anything is sent to CP', async (t) =>
 });
 
 
-test('PLAN-0643 T1.6: non-2xx answers keep status in the envelope', async (t) => {
+test('non-2xx answers keep status in the envelope', async (t) => {
   const cp = await startApiEscapeMock({ status: 404 });
   t.after(cp.close);
 
@@ -194,7 +191,7 @@ test('PLAN-0643 T1.6: non-2xx answers keep status in the envelope', async (t) =>
 });
 
 
-test('PLAN-0643 T1.1: /api/v1/mcp is denied unless --allow-dangerous is passed', async (t) => {
+test('/api/v1/mcp is denied unless --allow-dangerous is passed', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -212,7 +209,7 @@ test('PLAN-0643 T1.1: /api/v1/mcp is denied unless --allow-dangerous is passed',
 });
 
 
-test('PLAN-0643 T1.1: the audit line is printed on stderr for every dangerous call', async (t) => {
+test('the audit line is printed on stderr for every dangerous call', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
   const stderr = sink();
@@ -225,7 +222,7 @@ test('PLAN-0643 T1.1: the audit line is printed on stderr for every dangerous ca
 });
 
 
-test('PLAN-0643 T1.1: credential reveal and /internal targets are forbidden', async (t) => {
+test('credential reveal and /internal targets are forbidden', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -243,10 +240,10 @@ test('PLAN-0643 T1.1: credential reveal and /internal targets are forbidden', as
 });
 
 
-// V51 (PLAN-0643 audit R1): Node/undici normalise dot segments client-side, so a
-// raw-string gate would let `/api/v1/x/%2e%2e/mcp` go out as `/api/v1/mcp`. Every
-// non-canonical form must be refused *before* any request is sent.
-test('PLAN-0643 V51: percent-encoded / dot-segment targets can never bypass the api gates', async (t) => {
+// Node/undici normalise dot segments client-side, so a raw-string gate would let
+// `/api/v1/x/%2e%2e/mcp` go out as `/api/v1/mcp`. Every non-canonical form must be
+// refused *before* any request is sent.
+test('percent-encoded / dot-segment targets can never bypass the api gates', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -269,7 +266,7 @@ test('PLAN-0643 V51: percent-encoded / dot-segment targets can never bypass the 
 });
 
 
-test('PLAN-0643 T1.1: config/export is forced to includeSecrets=false', async (t) => {
+test('config/export is forced to includeSecrets=false', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -282,7 +279,7 @@ test('PLAN-0643 T1.1: config/export is forced to includeSecrets=false', async (t
 });
 
 
-test('PLAN-0643 T1.1: mutating methods require --yes and --body never exists', async (t) => {
+test('mutating methods require --yes and --body never exists', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -300,7 +297,7 @@ test('PLAN-0643 T1.1: mutating methods require --yes and --body never exists', a
 });
 
 
-test('PLAN-0643 T1.1: the request body comes from stdin', async (t) => {
+test('the request body comes from stdin', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -317,7 +314,7 @@ test('PLAN-0643 T1.1: the request body comes from stdin', async (t) => {
 });
 
 
-test('PLAN-0643 T1.6: SSE is refused with a pointer to events tail', async (t) => {
+test('SSE is refused with a pointer to events tail', async (t) => {
   const cp = await startApiEscapeMock({ responseType: 'sse' });
   t.after(cp.close);
 
@@ -331,7 +328,7 @@ test('PLAN-0643 T1.6: SSE is refused with a pointer to events tail', async (t) =
 });
 
 
-test('PLAN-0643 T1.6: non-JSON needs --raw', async (t) => {
+test('non-JSON needs --raw', async (t) => {
   const cp = await startApiEscapeMock({ responseType: 'text' });
   t.after(cp.close);
 
@@ -349,7 +346,7 @@ test('PLAN-0643 T1.6: non-JSON needs --raw', async (t) => {
 });
 
 
-test('PLAN-0643 T1.8: XIHE_CLI_DISABLE_API_ESCAPE=1 disables the escape hatch', async (t) => {
+test('XIHE_CLI_DISABLE_API_ESCAPE=1 disables the escape hatch', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
 
@@ -364,9 +361,9 @@ test('PLAN-0643 T1.8: XIHE_CLI_DISABLE_API_ESCAPE=1 disables the escape hatch', 
 });
 
 
-// ── PLAN-0643 R7: byte-capped, streaming response reads ─────────────────────────
+// ── byte-capped, streaming response reads ───────────────────────────────────────
 
-test('PLAN-0643 R7: readResponseText caps by BYTES and reports truncation', async () => {
+test('readResponseText caps by BYTES and reports truncation', async () => {
   const exact = new Response('abcdef');
   const exactRead = await readResponseText(exact, 6);
   assert.deepEqual(exactRead, { text: 'abcdef', truncated: false }, 'exactly at the cap is not truncation');
@@ -384,7 +381,7 @@ test('PLAN-0643 R7: readResponseText caps by BYTES and reports truncation', asyn
 });
 
 
-test('PLAN-0643 R7: an oversized CP response fails with CP_RESPONSE_TOO_LARGE + truncated details', async (t) => {
+test('an oversized CP response fails with CP_RESPONSE_TOO_LARGE + truncated details', async (t) => {
   const state = { requests: 0 };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
@@ -417,7 +414,7 @@ test('PLAN-0643 R7: an oversized CP response fails with CP_RESPONSE_TOO_LARGE + 
 });
 
 
-test('PLAN-0643 R7: xihe api reports truncation (stderr marker + truncated:true + exit 1)', async (t) => {
+test('xihe api reports truncation (stderr marker + truncated:true + exit 1)', async (t) => {
   const cp = await startApiEscapeMock();
   t.after(cp.close);
   const stderr = sink();
@@ -434,7 +431,7 @@ test('PLAN-0643 R7: xihe api reports truncation (stderr marker + truncated:true 
 });
 
 
-test('PLAN-0643 R7: --raw truncation keeps the partial bytes and never claims success', async (t) => {
+test('--raw truncation keeps the partial bytes and never claims success', async (t) => {
   // 2 chars / 6 UTF-8 bytes: the old `text.length` check (2 <= 4) would have passed it whole.
   const cp = await startApiEscapeMock({ bodyText: '中文' });
   t.after(cp.close);

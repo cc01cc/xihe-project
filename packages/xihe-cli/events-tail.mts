@@ -1,14 +1,12 @@
 import { CliError } from './provider.mts';
 
-// PLAN-0643 T4.6 (M6-3): `events tail` — session-scoped SSE readback
-// (GET /api/v1/events?sessionId=…, OpenAPI operationId chatEvents).
-//
+// `events tail` — session-scoped SSE readback (GET /api/v1/events?sessionId=…,
+// OpenAPI operationId chatEvents). Wire details: spec/protocol/event-stream.md.
 // Default (no --follow): read the live stream until the server closes it or
 // --timeout seconds pass (default 5), print one JSON line per event, exit 0.
 // --follow: stream until the client aborts (Ctrl-C in main(); exit 0).
-// --since <n> maps to the Last-Event-ID request header (v1: the session SSE
-// may ignore it; kept for the workspace-SSE parity noted in tasks.md T4.6).
-//
+// --since <n> maps to the Last-Event-ID request header, which the session SSE may ignore;
+// the header is kept for workspace-SSE parity.
 // Frames follow the SSE grammar: `event:`/`data:`/`id:` fields, `:` comment
 // lines (heartbeats may arrive as comments and are skipped), blank line = dispatch.
 

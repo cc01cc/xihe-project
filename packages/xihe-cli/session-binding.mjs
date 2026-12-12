@@ -1,15 +1,14 @@
 /**
- * PLAN-0601: resolve the explicit Session binding that CP requires before it accepts chat.
+ * Resolve the explicit Session binding that CP requires before it accepts chat.
  *
- * Since PLAN-0429/0505 a Session must be pinned to (a) a published api-request-template — the
- * `contextTemplateLayer` / `contextTemplateId` / `contextTemplateVersion` triple — and (b) a chat
- * provider connection, otherwise `POST /api/v1/chat` fails with 409 `API_TYPE_REBIND_REQUIRED`
- * (see `ApiRequestTemplateService#admissionSnapshot`). `xihe verify` predates that rule and created
- * bare Sessions, so its B tier could never pass on such builds.
+ * A Session must be pinned to (a) a published api-request-template — the
+ * `contextTemplateLayer` / `contextTemplateId` / `contextTemplateVersion` triple — and (b) a
+ * chat provider connection, otherwise `POST /api/v1/chat` fails with 409
+ * `API_TYPE_REBIND_REQUIRED` (see `ApiRequestTemplateService#admissionSnapshot`).
  *
- * This module is intentionally generic (no verify-specific assumptions) so other CLI commands that
- * create Sessions can reuse it. It never hardcodes template ids: it asks the config catalog for
- * published templates and the connection list for a READY chat connection.
+ * This module is intentionally generic (no verify-specific assumptions) so other CLI commands
+ * that create Sessions can reuse it. It never hardcodes template ids: it asks the config
+ * catalog for published templates and the connection list for a READY chat connection.
  */
 
 const CHAT_OPERATION = 'chat';
@@ -59,7 +58,7 @@ export function pickChatConnection(connections) {
   return keyed ?? candidates[0] ?? null;
 }
 
-// task-32: a chat binding must never pin an ASR/TTS/embedding/image model. Prefer the
+// A chat binding must never pin an ASR/TTS/embedding/image model. Prefer the
 // catalog's capability flags when present; for bare string ids fall back to a conservative
 // name screen (asr/tts/embedding/image/audio/speech). Unknown names stay usable — CP itself
 // validates the model at admission, so this screen only rejects clearly non-chat families.
@@ -83,8 +82,8 @@ export function pickModelName(connection, models) {
     : undefined;
   if (fromConnectionList) return fromConnectionList;
   // CP `/api/v1/models` is contracted as a connectionId-keyed object
-  // (ProviderModelCatalog.models, openapi.yaml:8436). Only the pinned connection's bucket is
-  // usable on this binding; there is no legacy array or first-bucket fallback.
+  // (ProviderModelCatalog.models). Only the pinned connection's bucket is usable on this
+  // binding; there is no array or first-bucket fallback.
   const catalog = models && typeof models === 'object' && !Array.isArray(models) ? models : null;
   const entries = catalog && connection?.id && Array.isArray(catalog[connection.id])
     ? [catalog[connection.id]]

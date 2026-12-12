@@ -2,50 +2,27 @@
 /**
  * W2 面审计：8 个核心面 × 1920×1080 / 1366×768 截图 + 既有断言 spec 读数。
  *
- * 合同 v1.2 §3.1 / task-749 第 7、8 条：
+ * 合同 v1.2 §3.1：
  *   - faces.json 的 8 个固定 face：auth / session-list / chat / to / members /
  *     settings / approval / run-status；
  *   - 每个 PASS 面必须有真实 shot1920 + shot1366 + assertion + assertionExit=0；
  *   - 任一截图缺失或 assertionExit≠0 ⇒ FAIL（本脚本绝不手写 PASS）。
  *
- * task-804（W2 CP/UI 同源）：
- *   - 启动前读 stack-2 CP 的 build-info，把 cpCommit / cpBuiltAt / cpDirty / cpVerdict
- *     写进 faces.json 顶层；
- *   - cpVerdict≠fresh 或 cpCommit≠a03.head ⇒ 依赖 CP 的面 FAIL(reason=cp_not_same_head)；
- *     无戳/读不到 ⇒ UNMEASURED，绝不混同 PASS；
- *   - auth 面按需保留（登录本身仍会打到 CP，但不把 UI 面同源判据绑在它上面）。
+ * CP/UI 同源：启动前读 stack-2 CP 的 build-info，把 cpCommit / cpBuiltAt / cpDirty / cpVerdict
+ * 写进 faces.json 顶层；cpVerdict≠fresh 或 cpCommit≠a03.head ⇒ 依赖 CP 的面
+ * FAIL(reason=cp_not_same_head)；无戳/读不到 ⇒ UNMEASURED，绝不混同 PASS。
  *
- * task-852（W2 1920 容器轴）：
- *   - 每面在 1366 与 1920 两档都查「页面根 + 代表性容器」，口径与
- *     `packages/ui/e2e/mock/helpers/face-overflow.ts`（task-844）一致：等容器宽度连续
- *     200ms 不变后再断言 `scrollWidth <= clientWidth + 1` 且 `overflow-x !== "scroll"`；
- *     只查页面根会把被 `overflow-x: hidden|auto` 静默裁剪的面板判成绿。
- *   - 反证（入库）：`packages/ui/e2e/mock/task852-root-vs-container-overflow.spec.ts`
- *     注入流内 6000px 探针，证明「页面根仍绿、容器轴判红」。
+ * 容器轴：每面在 1366 与 1920 两档都查「页面根 + 代表性容器」，口径与
+ * `packages/ui/e2e/mock/helpers/face-overflow.ts` 一致：等容器宽度连续 200ms 不变后再断言
+ * `scrollWidth <= clientWidth + 1` 且 `overflow-x !== "scroll"`；只查页面根会把被
+ * `overflow-x: hidden|auto` 静默裁剪的面板判成绿。
  *
- * 登录/导航沿用 task-748 `journey.mjs`：stack-2 UI `http://127.0.0.1:12640`，
- * `admin@xihe.local` + `A03-xihe/.local/dev/admin-password`，chromium `chrome-beta`。
+ * 载体：`auth` / `run-status` 走真栈 UI（stack-2 UI + journey.mjs 登录导航），其余 6 面走 mock
+ * 预览（`XIHE_UI_MOCK_API=1` 的 `pnpm dev`，默认 12751；与断言用的 12750 分离）。
  *
- * task-920（W2 真 8/8）：
- *   - 频面「承载」显式化：`auth`/`run-status` 走真栈 UI，其余 6 面走 mock 预览
- *     （`XIHE_UI_MOCK_API=1` 的 `pnpm dev`，默认 12751；与断言用的 12750 分离）。
- *     依据：真栈 admin 有工作区但**无绑定 agent / 无可用 provider**，建不出会话；
- *     mock 预览的 API 中间件提供 sessions/approvals 等真实形状数据，且断言 spec 也在
- *     同一载体上跑。
- *   - `run-status` 断言改为 `e2e/real/environment.spec.ts`（同一环境页的直测；
- *     `plan-0507-session-monitor` 依赖 Docker PG + fake LLM host runner，外部栈跑不通）。
- *   - 新增最小 `--face <name>` 逐面诊断（只写 `faces.probe-<face>.json`，不污染 `faces.json`）。
- *
- * 用法：
- *   node scripts/webui-face-audit.mjs --dry-run
- *   node scripts/webui-face-audit.mjs --evidence-dir <合同 W2 目录>
- *   node scripts/webui-face-audit.mjs --face chat
- *
- * 安全：
- *   - `--dry-run` 不启动浏览器、不写任何文件，只校验路径/映射并打印计划；
- *   - 断言 spec 的 Playwright 产物写到证据目录（XIHE_MOCK_OUTPUT_DIR），
- *     不碰 `packages/ui/test-results/`（run7 等共享产物不会被清空）；
- *   - A03 工作树不干净时运行阶段直接拒绝（task-749 前置硬约束），`--allow-dirty` 才放行。
+ * 用法：`node scripts/webui-face-audit.mjs [--dry-run] [--evidence-dir <dir>] [--face <name>]`
+ * 安全：`--dry-run` 不启动浏览器、不写文件；断言 spec 产物写证据目录（XIHE_MOCK_OUTPUT_DIR），
+ * 不碰 `packages/ui/test-results/`；工作树不干净时运行阶段直接拒绝，`--allow-dirty` 才放行。
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
@@ -320,7 +297,7 @@ function stackIdForPorts(options, stackPorts) {
 }
 
 /**
- * task-804：读 CP 构建身份并把「是否与 a03.head 同源」归一成 gate：
+ * 读 CP 构建身份并把「是否与 a03.head 同源」归一成 gate：
  *   pass       — cpVerdict=fresh 且 cpCommit == a03.head
  *   fail       — 有戳但 stale/dirty（reason=cp_not_same_head）
  *   unmeasured — 无戳/读不到/HEAD 未知（记 UNMEASURED，不写 PASS）
@@ -560,7 +537,7 @@ function settleLayout(page) {
 }
 
 /**
- * task-852：与 `packages/ui/e2e/mock/helpers/face-overflow.ts`（task-844）同口径的
+ * 与 `packages/ui/e2e/mock/helpers/face-overflow.ts` 同口径的
  * 容器轴横向溢出读数。只读页面根会漏掉被 `overflow-x: hidden|auto` 静默裁剪的面板
  * （根仍是 `scrollWidth <= innerWidth`，容器却能 3735/1356）。
  *
@@ -700,7 +677,7 @@ async function existingSessionId(page, workspaceId) {
 }
 
 /**
- * task-748 journey.mjs 同款建会话路径：可见的 sidebar 新建入口 → 工作区会话。
+ * 与 journey.mjs 同款建会话路径：可见的 sidebar 新建入口 → 工作区会话。
  * `POST /sessions` 的 `agentPrincipalId` 是 CP 合同必填字段（api.ts:3883-3895），
  * 所以不能拿空 body 直接打 API；走 UI 才会按当前产品面处理 agent picker。
  */

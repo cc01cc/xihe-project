@@ -90,23 +90,22 @@ import {
   runWorkspaceList,
 } from './readonly.mts';
 import { runVerify } from './verify.mts';
-// task-95 ②：驱动面（建会话 → 发消息 → 等终态 → receipt）。不进 GATES，见 drive.mjs 文件头。
+// 驱动面（建会话 → 发消息 → 等终态 → receipt）。不进 GATES，见 drive.mts 文件头。
 import { runDriveCommand } from './drive.mts';
 import { groupHelpText, helpText } from './help.mts';
 import { runVersion } from './version.mts';
 import { loadEnvFileChain } from '../../packages/xhkit/src/lib/env-file.mts';
 
 /**
- * PLAN-0643 T1.7 (design D4): the single global-option layer, run before group
- * dispatch so `--json` / `--help` work anywhere and `--base-url` / `--workspace`
- * work in the leading position (`xihe --base-url URL provider list`).
+ * The single global-option layer, run before group dispatch so `--json` / `--help`
+ * work anywhere and `--base-url` / `--workspace` work in the leading position
+ * (`xihe --base-url URL provider list`).
  *
  * `--base-url` is **leading-only** on purpose: `provider add|update` already owns a
  * command-level `--base-url` (the provider connection base URL) and its
  * `CUSTOM_BASE_URL_UNSUPPORTED` contract must not be shadowed by the global flag.
  * `--workspace` is exported into env and **re-appended** to the group arguments so a
- * group that declares it keeps its exact current semantics (T3.5 will switch the
- * consumers to the env value; this batch stays behavior-compatible).
+ * group that declares it keeps its current semantics.
  */
 function splitGlobalOptions(args) {
   const rest = [];
@@ -157,11 +156,11 @@ function parseCommandOptions(args, valueOptions, booleanOptions = []) {
   return parseOptions(args, valueOptions, booleanOptions);
 }
 
-// PLAN-0643 T3.5 (spec §7): the workspace-scoped endpoints — /api/v1/sessions*,
-// /api/v1/chat*, /api/v1/audit*, and per-workspace job/checkpoint/scheduled-task
-// reads — carry X-Workspace-Id from the resolved context (explicit flag or
-// XIHE_WORKSPACE_ID, same source after conflict checking). Config workspace-layer
-// reads/writes keep the workspaceId **query**; the two stay same-source (D6).
+// The workspace-scoped endpoints — /api/v1/sessions*, /api/v1/chat*, /api/v1/audit*,
+// and per-workspace job/checkpoint/scheduled-task reads — carry X-Workspace-Id from the
+// resolved context (explicit flag or XIHE_WORKSPACE_ID, same source after conflict
+// checking). Config workspace-layer reads/writes keep the workspaceId **query**; the two
+// stay same-source.
 // An explicit per-command header (participants callApi with --workspace) wins.
 function isWorkspaceScopedPath(pathname) {
   if (pathname.startsWith('/api/v1/sessions') || pathname.startsWith('/api/v1/chat') || pathname.startsWith('/api/v1/audit')) {
@@ -186,35 +185,35 @@ function attachWorkspaceHeader(fetchImpl, workspaceId) {
 
 export async function runCommand(argv: string[], dependencies: any = {}) {
   const baseEnv = dependencies.env ?? process.env;
-  // PLAN-0547: fill missing keys from the .env chain (.env → .env.$XIHE_ENV → .env.local)
+  // Fill missing keys from the .env chain (.env → .env.$XIHE_ENV → .env.local)
   // before any consumer reads XIHE_DEV_ADMIN_PASSWORD. OS env and test-injected bags win;
   // called here (entry) not at module top so unit tests with injected env bags are unaffected.
   if (!dependencies.env) loadEnvFileChain({ env: baseEnv });
   const rawFetch = dependencies.fetchImpl ?? fetch;
-  // BL-418: `--body-file` plus the token cache and login lock all need a filesystem
+  // `--body-file` plus the token cache and login lock all need a filesystem
   // implementation. The dependency bag exists for test injection, so a missing bag must
-  // fall back to the real module instead of disabling the feature: without this,
-  // `xihe api --body-file` failed 100% of the time with "No filesystem reader is
-  // available" because the default bag is `{}`. An explicit `fsImpl: null` still
-  // disables it for callers that want to assert that branch.
+  // fall back to the real module instead of disabling the feature: otherwise
+  // `xihe api --body-file` fails with "No filesystem reader is available" because the
+  // default bag is `{}`. An explicit `fsImpl: null` still disables it for callers that
+  // want to assert that branch.
   const fsImpl = dependencies.fsImpl ?? nodeFs;
   const spawnSyncImpl = dependencies.spawnSyncImpl;
   const spawnImpl = dependencies.spawnImpl;
   const prompt = dependencies.promptSecret ?? ((label) => promptSecret(label));
   const globals = splitGlobalOptions([...argv]);
   const { args, json } = globals;
-  // PLAN-0643 T1.7: a shallow copy so `--base-url` / `--workspace` never mutate the
-  // caller's env bag; every existing `getApiBase(env)` call site picks the override up
-  // through the `XIHE_CP_URL` precedence link (design D5) with no per-command edit.
+  // A shallow copy so `--base-url` / `--workspace` never mutate the caller's env bag;
+  // every existing `getApiBase(env)` call site picks the override up through the
+  // `XIHE_CP_URL` precedence link with no per-command edit.
   const env = { ...baseEnv };
   if (globals.baseUrl !== undefined) env.XIHE_CP_URL = globals.baseUrl;
   if (globals.workspace !== undefined) env.XIHE_WORKSPACE_ID = globals.workspace;
-  // PLAN-0643 T1.2: test-injected env bags must never read or write the developer's
-  // real %LOCALAPPDATA%\Xihe token cache. The cache stays inert unless the caller
+  // Test-injected env bags must never read or write the developer's real
+  // %LOCALAPPDATA%\Xihe token cache. The cache stays inert unless the caller
   // points XIHE_CLI_TOKEN_FILE at an isolated path.
   if (dependencies.env !== undefined && env.XIHE_CLI_TOKEN_FILE === undefined) env.XIHE_CLI_TOKEN_CACHE = 'off';
-  // PLAN-0643 R5: a 401 on a cached token refreshes once (single-flight across
-  // processes) and replays the request; 403 / non-CP origins are untouched.
+  // A 401 on a cached token refreshes once (single-flight across processes) and replays
+  // the request; 403 / non-CP origins are untouched.
   const fetchImpl = attachWorkspaceHeader(attachAuthRefresh({
     fetchImpl: rawFetch,
     env,
@@ -227,12 +226,12 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
   const [group, command, ...rest] = args;
 
   try {
-    // T1.7: validate the flag value before dispatch so a malformed `--base-url`
+    // Validate the flag value before dispatch so a malformed `--base-url`
     // reports INVALID_BASE_URL (the env link alone would report INVALID_CP_URL).
     if (globals.baseUrl !== undefined) resolveBaseUrl({}, globals.baseUrl);
-    // PLAN-0643 T3.5 (D6/V12): an explicit `--workspace` and XIHE_WORKSPACE_ID must
-    // not disagree — the flag is the only injection source once both are set, so a
-    // conflicting env value is a usage error rather than a silent override.
+    // An explicit `--workspace` and XIHE_WORKSPACE_ID must not disagree — the flag is the
+    // only injection source once both are set, so a conflicting env value is a usage error
+    // rather than a silent override.
     if (globals.workspace !== undefined) {
       const fromEnv = typeof baseEnv.XIHE_WORKSPACE_ID === 'string' ? baseEnv.XIHE_WORKSPACE_ID.trim() : '';
       const flagValue = globals.workspace.trim();
@@ -241,13 +240,13 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
           '--workspace and XIHE_WORKSPACE_ID are both set with different values; provide only one of them.');
       }
     }
-    // PLAN-0643 T4.7 (design D9): help answers come from the group registry (`help.mjs`).
+    // Help answers come from the group registry (`help.mts`).
     // Bare `--help` / `xihe help` print every group; `<group> --help` and `xihe help <group>`
     // print only that group; an unknown group is a usage error (exit 2) instead of a silent
     // full listing.
     // A leading option token (`xihe --version --help`, `xihe --help extra`) never names a
-    // group: before the registry it answered with the full help, and it keeps doing so rather
-    // than falling through to the unknown-group usage error.
+    // group, so it answers with the full help rather than falling through to the
+    // unknown-group usage error.
     if (globals.help && typeof argv[0] === 'string' && argv[0].startsWith('-')) {
       return { exitCode: 0, json, data: { help: helpText() } };
     }
@@ -308,11 +307,11 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'drive') {
-      // task-95 ②: one command drives a chat to a terminal state and answers with a
-      // receipt. Single-command group like `verify`: the flags live in args.slice(1),
-      // not in `rest` (`rest` holds the token after the group, which is a flag here).
-      // NOT a gate: drive pushes the system to a state, it does not judge production
-      // code — so it is absent from GATES by design (Lead ruling ③ option b).
+      // One command drives a chat to a terminal state and answers with a receipt.
+      // Single-command group like `verify`: the flags live in args.slice(1), not in `rest`
+      // (`rest` holds the token after the group, which is a flag here).
+      // NOT a gate: drive pushes the system to a state, it does not judge production code —
+      // so it is absent from GATES by design.
       const driveResult = await runDriveCommand({
         rest: args.slice(1),
         env,
@@ -326,9 +325,9 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'status') {
-      // BL-414: a status-style group takes no sub-command. Before this check the extra
-      // token was parsed as `command` and dropped: `xihe status extra` answered success
-      // and queried the CP. `models` has the same one-command shape and rejects it too.
+      // A status-style group takes no sub-command: the extra token must not be parsed as
+      // `command` and dropped (`xihe status extra` would answer success and query the CP).
+      // `models` has the same one-command shape and rejects it too.
       if (command !== undefined) {
         throw new CliError('INVALID_ARGUMENT', 'status is a single command; do not pass a subcommand.');
       }
@@ -349,9 +348,9 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
         return { exitCode: 0, json, data: await listSkills({ apiBase, fetchImpl, token, options: parsed.values }) };
       }
       if (command === 'show') {
-        // `--include-body` is a flag, not a valued option: declared as a value option it either
-        // demanded an argument or recorded the string "true", and `=== true` below never matched
-        // (PLAN-0628 M3 found this with the runCommand-level test).
+        // `--include-body` is a flag, not a valued option: declared as a value option it
+        // either demanded an argument or recorded the string "true", which `=== true` then
+        // never matched.
         const parsed = parseCommandOptions(rest, ['--email'], ['--include-body']);
         if (parsed.positionals.length !== 1) throw new CliError('INVALID_ARGUMENT', 'skill show requires one skill ID.');
         const apiBase = getApiBase(env);
@@ -425,7 +424,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'workspace') {
-      // PLAN-0643 T4.3: the write face rides the same group; read faces stay below.
+      // The write face rides the same group; read faces stay below.
       if (command === 'create') {
         const parsed = parseCommandOptions(rest, [
           '--name', '--storage-mode', '--host-path', '--roots',
@@ -578,8 +577,8 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'scheduled-task') {
-      // PLAN-0643 T4.5: the group deliberately has no `cancel` command — DELETE is
-      // the scheduled->cancelled route and POST /remove disposes missed/expired.
+      // The group deliberately has no `cancel` command — DELETE is the
+      // scheduled->cancelled route and POST /remove disposes missed/expired.
       if (command === 'list') {
         const parsed = parseCommandOptions(rest, ['--page', '--size', '--email'], []);
         if (parsed.positionals.length !== 1) throw new CliError('INVALID_ARGUMENT', 'scheduled-task list requires one workspace ID.');
@@ -663,8 +662,8 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       return { exitCode: 0, json, data };
     }
 
-    // PLAN-0643 T4.1/T4.2: catalog read faces. `models` is a status-style group
-    // (no subcommand); `api-input-types list` is the two-level form.
+    // Catalog read faces. `models` is a status-style group (no subcommand);
+    // `api-input-types list` is the two-level form.
     if (group === 'me' || group === 'models' || group === 'api-input-types') {
       if (group === 'me' && command !== 'permissions') {
         throw new CliError('INVALID_ARGUMENT', 'Unknown me command; use permissions.');
@@ -688,8 +687,8 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'events') {
-      // PLAN-0643 T4.6 (B6): the default (no --follow) reads the current stream
-      // and exits; --follow streams until Ctrl-C, which must exit 0.
+      // The default (no --follow) reads the current stream and exits; --follow streams
+      // until Ctrl-C, which must exit 0.
       if (command !== 'tail') {
         throw new CliError('INVALID_ARGUMENT', 'Unknown events command; use tail.');
       }
@@ -781,10 +780,9 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'config' && command !== 'import' && command !== 'export') {
-      // PLAN-0643 T2.1–T2.4/T2.7: config get/set/unset/meta/put. Parsing, login
-      // and CP calls live in xihe-cli/config.mjs (auth.mjs pattern); CP error
-      // codes pass through (preserveServerCodes) so INVALID_DOMAIN and 409
-      // CONFIG_*_LOCKED surface verbatim (design D23).
+      // config get/set/unset/meta/put. Parsing, login and CP calls live in config.mts
+      // (the auth group's pattern); CP error codes pass through (preserveServerCodes) so
+      // INVALID_DOMAIN and 409 CONFIG_*_LOCKED surface verbatim.
       const configResult = await runConfigCommand({
         command,
         rest,
@@ -799,7 +797,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'config-locks') {
-      // PLAN-0643 T2.5: the admin lock catalog (list/set/delete, cap:instance:admin).
+      // The admin lock catalog (list/set/delete, cap:instance:admin).
       const locksResult = await runConfigLocksCommand({
         command,
         rest,
@@ -853,7 +851,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       return { exitCode: 0, json, data: await sendChat({ apiBase, fetchImpl, token, options: parsed.values }) };
     }
 
-    // PLAN-0643 M6-2: the rest of the chat family (run/cancel/approvals/approve/reject).
+    // The rest of the chat family (run/cancel/approvals/approve/reject).
     if (group === 'chat') {
       const chatResult = await runChatCommand({
         command, rest, env, fetchImpl,
@@ -863,7 +861,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       return { exitCode: chatResult.exitCode, json, data: chatResult.data };
     }
 
-    // PLAN-0643 M6-2: session read surface (list/get/export); participants keeps its block above.
+    // Session read surface (list/get/export); participants keeps its block above.
     if (group === 'session') {
       const sessionResult = await runSessionCommand({
         command, rest, env, fetchImpl,
@@ -877,8 +875,8 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       const apiBase = getApiBase(env);
       let parsed;
       if (command === 'create') {
-        // D-174: --scope is an optional CLI-local filter (never sent); --workspace picks the
-        // workspace-tier create door via X-Workspace-Id (PLAN-0750 M1 two doors).
+        // --scope is an optional CLI-local filter (never sent); --workspace picks the
+        // workspace-tier create door via X-Workspace-Id.
         parsed = parseAgentOptions(rest, ['--scope', '--workspace', '--name', '--template', '--default-model', '--allow-model', '--email']);
       } else if (command === 'list') {
         parsed = parseAgentOptions(rest, ['--workspace', '--scope', '--email']);
@@ -947,7 +945,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       } else if (command === 'list') {
         parsed = parseCommandOptions(rest, ['--scope', '--email']);
       } else if (command === 'catalog') {
-        // PLAN-0643 T4.1: GET /api/v1/provider-catalog passthrough.
+        // GET /api/v1/provider-catalog passthrough.
         parsed = parseCommandOptions(rest, ['--email'], []);
         if (parsed.positionals.length !== 0) {
           throw new CliError('INVALID_ARGUMENT', 'provider catalog takes no positional arguments.');
@@ -1177,7 +1175,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'auth') {
-      // PLAN-0643 T1.2–T1.5: token cache surface (login/status/logout).
+      // Token cache surface (login/status/logout).
       const authResult = await runAuthCommand({
         command,
         rest,
@@ -1196,8 +1194,8 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
     }
 
     if (group === 'api') {
-      // PLAN-0643 T1.1/T1.6/T1.8: the escape hatch. Gates live in xihe-cli/api.mjs so the
-      // dispatch layer stays thin; the envelope is printed verbatim in --json mode.
+      // The escape hatch. Gates live in api.mts so the dispatch layer stays thin; the
+      // envelope is printed verbatim in --json mode.
       const apiResult = await runApiEscape({
         args: [command, ...rest].filter((value) => value !== undefined),
         env,
@@ -1246,9 +1244,9 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
   }
 }
 
-// PLAN-0643 T4.6: SIGINT during `events tail --follow` aborts the stream and the
-// command exits 0. The listener is installed only while the tail is running, so
-// other commands keep the default SIGINT termination.
+// SIGINT during `events tail --follow` aborts the stream and the command exits 0. The
+// listener is installed only while the tail is running, so other commands keep the default
+// SIGINT termination.
 function wireInterruptSignal() {
   if (typeof process?.on !== 'function') return null;
   const controller = new AbortController();
@@ -1351,7 +1349,7 @@ export function printResult(result) {
     if (verify.cleanup.session.status === 'unknown') {
       process.stdout.write('residual: session create outcome is unknown; check the target stack manually\n');
     }
-    // task-38（Q1=b）：verify 只复用显式/只读发现的 principal，不再创建 ⇒ 无 principal 残留可报。
+    // verify 只复用显式/只读发现的 principal，不创建 ⇒ 无 principal 残留可报。
     return;
   }
   if (result.data?.action === 'deleted' && result.data?.connectionId) {
@@ -1360,7 +1358,7 @@ export function printResult(result) {
   }
   const out = process.stdout;
   if (result.data?.kind === 'config-get') {
-    // PLAN-0643 T2.1: merged/layered entries; env-overridden keys carry an [env] marker.
+    // Merged/layered entries; env-overridden keys carry an [env] marker.
     const data = result.data;
     const pairs = Object.entries(data.entries ?? {});
     out.write(`domain: ${data.domain}  layer: ${data.layer}  keys: ${pairs.length}\n`);
@@ -1381,7 +1379,7 @@ export function printResult(result) {
     return;
   }
   if (result.data?.kind === 'config-meta') {
-    // PLAN-0643 T2.3: per-key source/locked/writable are the fields that matter.
+    // Per-key source/locked/writable are the fields that matter.
     out.write(`meta: ${result.data.domain}  layer: ${result.data.layer}  keys: ${result.data.keys.length}\n`);
     for (const item of result.data.keys) {
       out.write(`${item.key}  source=${item.source ?? '?'}  locked=${item.locked ?? '?'}  writable=${item.writable ?? '?'}\n`);
@@ -1410,7 +1408,7 @@ export function printResult(result) {
     return;
   }
   if (result.data?.kind === 'chat-run') {
-    // PLAN-0643 T3.1: status is the field operators watch; approvals are counted.
+    // status is the field operators watch; approvals are counted.
     out.write(`run: ${result.data.runId ?? ''}  status: ${result.data.status ?? ''}`
       + `${result.data.terminalOutcome ? `  outcome: ${result.data.terminalOutcome}` : ''}`
       + `  pendingApprovals: ${Array.isArray(result.data.pendingApprovals) ? result.data.pendingApprovals.length : '?'}\n`);
@@ -1582,7 +1580,7 @@ export function printResult(result) {
     }
     return;
   }
-  // PLAN-0643 T4.x human faces (M6-3). JSON output bypasses these branches.
+  // Human faces for the catalog and session families. JSON output bypasses these branches.
   if (result.data?.kind === 'provider-catalog') {
     const providers: any = result.data.providers ?? {};
     out.write(`provider catalog: ${Object.keys(providers).length} definition(s)\n`);

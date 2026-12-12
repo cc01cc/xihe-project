@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T4.5/V48: scheduled-task create posts the session_wakeup cron body', async (t) => {
+test('scheduled-task create posts the session_wakeup cron body', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -119,7 +119,7 @@ test('PLAN-0643 T4.5/V48: scheduled-task create posts the session_wakeup cron bo
 });
 
 
-test('PLAN-0643 T4.5/V48: scheduled-task create job_dispatch reads the payload file', async (t) => {
+test('scheduled-task create job_dispatch reads the payload file', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
   const payloadFile = path.join(tmpdir(), `xh-payload-${Date.now()}-${Math.floor(Math.random() * 1e6)}.json`);
@@ -141,7 +141,7 @@ test('PLAN-0643 T4.5/V48: scheduled-task create job_dispatch reads the payload f
 });
 
 
-test('PLAN-0643 T4.5/V48: scheduled-task rerun/remove/postpone/delete hit the expected method+path', async (t) => {
+test('scheduled-task rerun/remove/postpone/delete hit the expected method+path', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
   const base = '/api/v1/workspaces/ws-1/scheduled-tasks/task-1';
@@ -175,7 +175,7 @@ test('PLAN-0643 T4.5/V48: scheduled-task rerun/remove/postpone/delete hit the ex
 });
 
 
-test('PLAN-0643 T4.5/V48: scheduled-task remove without --yes asks nothing and sends nothing', async (t) => {
+test('scheduled-task remove without --yes asks nothing and sends nothing', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 

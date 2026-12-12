@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 V2 re-judge: coverage groups.added counts >= 12 via new groups + extensions', async () => {
+test('coverage groups.added counts >= 12 via new groups + extensions', async () => {
   const coverageScript = path.resolve('packages/xihe-cli/coverage.mts');
   const child = spawnSync(process.execPath, [coverageScript, '--json'], {
     cwd: process.cwd(), encoding: 'utf8', windowsHide: true, timeout: 30_000,

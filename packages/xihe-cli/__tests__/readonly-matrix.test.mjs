@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T5.3: five different read-only commands run concurrently against one CP', async (t) => {
+test('five different read-only commands run concurrently against one CP', async (t) => {
   const cp = await startReadOnlyMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -140,7 +140,7 @@ test('PLAN-0643 T5.3: five different read-only commands run concurrently against
 });
 
 
-test('PLAN-0643 T5.3: the same five commands reject positional usage with exit 2 and send nothing', async (t) => {
+test('the same five commands reject positional usage with exit 2 and send nothing', async (t) => {
   const cp = await startReadOnlyMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -153,10 +153,9 @@ test('PLAN-0643 T5.3: the same five commands reject positional usage with exit 2
   const hitsBefore = cp.state.hits.length;
 
   const usageCases = [
-    // `status` has no per-command usage face of its own: the status-style group drops a
-    // stray sub-command silently (observed — a product gap to register, not a contract to
-    // freeze). Its usage class is asserted through the shared global --base-url validator
-    // (D5/V8), which fails closed before dispatch for every command.
+    // `status` has no per-command usage face beyond rejecting a stray token (usage error,
+    // exit 2). Its usage class is asserted through the shared global --base-url validator,
+    // which fails closed before dispatch for every command.
     ['status --base-url not-a-url', ['--base-url', 'not-a-url', 'status', '--json'], 'INVALID_BASE_URL'],
     ['provider catalog extra', ['provider', 'catalog', 'extra', '--json'], 'INVALID_ARGUMENT'],
     ['me permissions extra', ['me', 'permissions', 'extra', '--json'], 'INVALID_ARGUMENT'],
@@ -173,7 +172,7 @@ test('PLAN-0643 T5.3: the same five commands reject positional usage with exit 2
 });
 
 
-test('PLAN-0643 T5.3: a CP 403 maps to ACCESS_DENIED for four commands; status degrades', async (t) => {
+test('a CP 403 maps to ACCESS_DENIED for four commands; status degrades', async (t) => {
   const cp = await startReadOnlyMock({ deny: true });
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -198,11 +197,11 @@ test('PLAN-0643 T5.3: a CP 403 maps to ACCESS_DENIED for four commands; status d
 });
 
 
-// ── BL-414: `xihe status <anything>` used to drop the stray token silently ──────
-// The status-style group parsed the second token as a sub-command name, found nothing to
-// dispatch for it, and answered success without a request. `models` already rejects a
-// sub-command; `status` now does the same (usage error, exit 2, no CP call).
-test('BL-414: status rejects a stray sub-command instead of dropping it silently', async (t) => {
+// ── a status-style group takes no sub-command ───────────────────────────────────
+// A stray second token must not be read as a sub-command name and answered with success
+// without a request. `models` already rejects one; `status` does the same (usage error,
+// exit 2, no CP call).
+test('status rejects a stray sub-command instead of dropping it silently', async (t) => {
   const cp = await startReadOnlyMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });

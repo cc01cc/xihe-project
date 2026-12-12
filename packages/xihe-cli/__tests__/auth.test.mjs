@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T1.2: auth login writes an access-only, baseUrl-keyed cache entry', async (t) => {
+test('auth login writes an access-only, baseUrl-keyed cache entry', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -121,7 +121,7 @@ test('PLAN-0643 T1.2: auth login writes an access-only, baseUrl-keyed cache entr
 });
 
 
-test('PLAN-0643 T1.3: the cached token is reused instead of logging in again', async (t) => {
+test('the cached token is reused instead of logging in again', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -138,7 +138,7 @@ test('PLAN-0643 T1.3: the cached token is reused instead of logging in again', a
 });
 
 
-test('PLAN-0643 T1.3: XIHE_TOKEN takes precedence over the cache file', async (t) => {
+test('XIHE_TOKEN takes precedence over the cache file', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -153,7 +153,7 @@ test('PLAN-0643 T1.3: XIHE_TOKEN takes precedence over the cache file', async (t
 });
 
 
-test('PLAN-0643 T1.2: entries are partitioned per base URL', async (t) => {
+test('entries are partitioned per base URL', async (t) => {
   const first = await startAuthMock();
   const second = await startAuthMock();
   const token = tempTokenFile();
@@ -174,7 +174,7 @@ test('PLAN-0643 T1.2: entries are partitioned per base URL', async (t) => {
 });
 
 
-test('PLAN-0643 T1.3: a corrupt cache file is an explicit error, never a silent degrade', async (t) => {
+test('a corrupt cache file is an explicit error, never a silent degrade', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -192,7 +192,7 @@ test('PLAN-0643 T1.3: a corrupt cache file is an explicit error, never a silent 
 });
 
 
-test('PLAN-0643 T1.4: auth status reports metadata only and never the token value', async (t) => {
+test('auth status reports metadata only and never the token value', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -208,7 +208,7 @@ test('PLAN-0643 T1.4: auth status reports metadata only and never the token valu
 });
 
 
-test('PLAN-0643 T1.4: auth logout removes the entry and deletes the file when empty', async (t) => {
+test('auth logout removes the entry and deletes the file when empty', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -222,7 +222,7 @@ test('PLAN-0643 T1.4: auth logout removes the entry and deletes the file when em
 });
 
 
-test('PLAN-0643 T1.5: an expired cache entry triggers exactly one silent re-login and a rewrite', async (t) => {
+test('an expired cache entry triggers exactly one silent re-login and a rewrite', async (t) => {
   const cp = await startCpMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -243,7 +243,7 @@ test('PLAN-0643 T1.5: an expired cache entry triggers exactly one silent re-logi
 });
 
 
-test('PLAN-0643 T1.5: a 401 on --check drops the entry; 403 and network keep it', async (t) => {
+test('a 401 on --check drops the entry; 403 and network keep it', async (t) => {
   const denied = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await denied.close(); token.cleanup(); });
@@ -259,7 +259,7 @@ test('PLAN-0643 T1.5: a 401 on --check drops the entry; 403 and network keep it'
 });
 
 
-test('PLAN-0643 T1.2 worst case: a token path that is a directory is refused', async (t) => {
+test('a token path that is a directory is refused', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   const asDirectory = path.join(token.directory, 'nested');
@@ -277,7 +277,7 @@ test('PLAN-0643 T1.2 worst case: a token path that is a directory is refused', a
 });
 
 
-test('PLAN-0643 T1.2 worst case: an ACL failure leaves no token file behind', async (t) => {
+test('an ACL failure leaves no token file behind', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -296,7 +296,7 @@ test('PLAN-0643 T1.2 worst case: an ACL failure leaves no token file behind', as
 });
 
 
-test('PLAN-0643 T1.2 worst case: an unwritable token path reports TOKEN_FILE_UNWRITABLE', async (t) => {
+test('an unwritable token path reports TOKEN_FILE_UNWRITABLE', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   const blocker = path.join(token.directory, 'blocker');
@@ -314,7 +314,7 @@ test('PLAN-0643 T1.2 worst case: an unwritable token path reports TOKEN_FILE_UNW
 });
 
 
-test('PLAN-0643 T1.5: concurrent logins converge on one valid entry (last writer wins)', async (t) => {
+test('concurrent logins converge on one valid entry (last writer wins)', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -331,11 +331,10 @@ test('PLAN-0643 T1.5: concurrent logins converge on one valid entry (last writer
 });
 
 
-// V14b (PLAN-0643 audit R2): a partial logout rewrites the file for the remaining
-// base URLs. That rewrite must tighten the ACL again — the previous no-op runner
-// left the new file on the inherited directory ACL and exposed every other stack's
-// access token to any local account that inherits it.
-test('PLAN-0643 V14b: a partial logout re-tightens the ACL of the rewritten token file', () => {
+// A partial logout rewrites the file for the remaining base URLs. That rewrite must
+// tighten the ACL again: leaving the new file on the inherited directory ACL would
+// expose every other stack's access token to any local account that inherits it.
+test('a partial logout re-tightens the ACL of the rewritten token file', () => {
   const token = tempTokenFile();
   const a = 'http://127.0.0.1:12631';
   const b = 'http://127.0.0.1:12641';
@@ -370,7 +369,7 @@ test('PLAN-0643 V14b: a partial logout re-tightens the ACL of the rewritten toke
 });
 
 
-test('PLAN-0643 V14b: an ACL failure during a partial logout keeps the old file intact', () => {
+test('an ACL failure during a partial logout keeps the old file intact', () => {
   const token = tempTokenFile();
   const a = 'http://127.0.0.1:12631';
   const b = 'http://127.0.0.1:12641';
@@ -399,9 +398,9 @@ test('PLAN-0643 V14b: an ACL failure during a partial logout keeps the old file 
 });
 
 
-// ── PLAN-0643 R5: 401 refresh, single-flight across processes ───────────────────
+// ── 401 refresh, single-flight across processes ──────────────────────────────────
 
-test('PLAN-0643 R5: three concurrent 401s trigger exactly one re-login and all commands succeed', async (t) => {
+test('three concurrent 401s trigger exactly one re-login and all commands succeed', async (t) => {
   const cp = await startAuthRefreshMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -426,7 +425,7 @@ test('PLAN-0643 R5: three concurrent 401s trigger exactly one re-login and all c
 });
 
 
-test('PLAN-0643 R5: a 403 keeps the cache and never triggers a re-login', async (t) => {
+test('a 403 keeps the cache and never triggers a re-login', async (t) => {
   const cp = await startAuthRefreshMock({ forbidden: true });
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -444,7 +443,7 @@ test('PLAN-0643 R5: a 403 keeps the cache and never triggers a re-login', async 
 });
 
 
-test('PLAN-0643 R5: a failed re-login reports AUTH_REFRESH_FAILED and keeps the old entry', async (t) => {
+test('a failed re-login reports AUTH_REFRESH_FAILED and keeps the old entry', async (t) => {
   const cp = await startAuthRefreshMock({ loginStatus: 401 });
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -467,7 +466,7 @@ test('PLAN-0643 R5: a failed re-login reports AUTH_REFRESH_FAILED and keeps the 
 });
 
 
-test('PLAN-0643 R5: automatic refresh never reads XIHE_DEV_ADMIN_PASSWORD (B7)', async (t) => {
+test('automatic refresh never reads XIHE_DEV_ADMIN_PASSWORD (B7)', async (t) => {
   const cp = await startAuthRefreshMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });

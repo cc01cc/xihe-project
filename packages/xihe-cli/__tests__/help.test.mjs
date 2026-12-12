@@ -97,14 +97,14 @@ const {
 } = support;
 
 
-test('PLAN-0643 T3.6: usage errors answer 2', async () => {
+test('usage errors answer 2', async () => {
   const strict = await runCommand(['nosuchgroup'], { env: {}, promptSecret: noPrompt });
   assert.equal(strict.exitCode, 2);
   assert.equal(strict.error.code, 'INVALID_ARGUMENT');
 });
 
 
-test('PLAN-0643 T3.6: help documents the exit-code table', async () => {
+test('help documents the exit-code table', async () => {
   const result = await runCommand(['help'], { env: {}, promptSecret: noPrompt });
 
   assert.equal(result.exitCode, 0);
@@ -113,10 +113,10 @@ test('PLAN-0643 T3.6: help documents the exit-code table', async () => {
 });
 
 
-// PLAN-0643 T4.7 (design D9): `xihe-cli/help.mjs` is the single registry. The bare `--help`
-// prints every group (heading once, alphabetical, one usage line per command), `<group> --help`
-// prints only that group, and an unknown group is a usage error instead of a silent full dump.
-test('PLAN-0643 T4.7: bare help lists every registered group and command', async () => {
+// `xihe-cli/help.mjs` is the single registry. The bare `--help` prints every group
+// (heading once, alphabetical, one usage line per command), `<group> --help` prints only
+// that group, and an unknown group is a usage error instead of a silent full dump.
+test('bare help lists every registered group and command', async () => {
   const result = await runCommand(['help'], { env: {}, promptSecret: noPrompt });
 
   assert.equal(result.exitCode, 0);
@@ -136,7 +136,7 @@ test('PLAN-0643 T4.7: bare help lists every registered group and command', async
 });
 
 
-test('PLAN-0643 T4.7: <group> --help prints only that group', async () => {
+test('<group> --help prints only that group', async () => {
   const result = await runCommand(['credential', '--help'], { env: {}, promptSecret: noPrompt });
 
   assert.equal(result.exitCode, 0);
@@ -160,7 +160,7 @@ test('PLAN-0643 T4.7: <group> --help prints only that group', async () => {
 });
 
 
-test('PLAN-0643 T4.7: an unknown help group is a usage error (exit 2)', async () => {
+test('an unknown help group is a usage error (exit 2)', async () => {
   const viaFlag = await runCommand(['nosuchgroup', '--help'], { env: {}, promptSecret: noPrompt });
   assert.equal(viaFlag.exitCode, 2);
   assert.equal(viaFlag.error.code, 'INVALID_ARGUMENT');
@@ -172,7 +172,7 @@ test('PLAN-0643 T4.7: an unknown help group is a usage error (exit 2)', async ()
 });
 
 
-test('PLAN-0643 T4.7: help <group> matches <group> --help and keeps the {ok,data.help} envelope', async () => {
+test('help <group> matches <group> --help and keeps the {ok,data.help} envelope', async () => {
   const viaFlag = await runCommand(['provider', '--help', '--json'], { env: {}, promptSecret: noPrompt });
   const viaSubcommand = await runCommand(['help', 'provider'], { env: {}, promptSecret: noPrompt });
 
@@ -191,7 +191,7 @@ test('PLAN-0643 T4.7: help <group> matches <group> --help and keeps the {ok,data
 
 // A leading option token is not a group. `xihe --version --help` / `xihe --help extra` printed
 // the full help before the registry; the per-group answer must not turn them into exit 2.
-test('PLAN-0643 T4.7: a leading option before --help still prints the full help', async () => {
+test('a leading option before --help still prints the full help', async () => {
   const groupHeadings = (text) => text.split('\n').filter((line) => /^[a-z][a-z-]* — /.test(line)).length;
 
   const viaVersion = await runCommand(['--version', '--help'], { env: {}, promptSecret: noPrompt });

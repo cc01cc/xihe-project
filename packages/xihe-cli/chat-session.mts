@@ -1,8 +1,8 @@
 /**
- * PLAN-0643 M6-2 (T3.1-T3.4) — chat run/cancel/approvals read+write surface and
- * session list/get/export read surface.
+ * The chat run/cancel/approvals read+write surface and the session list/get/export
+ * read surface.
  *
- * Dispatch contract (spec/cli-contract.md §2): `chat run` GETs
+ * Dispatch contract: `chat run` GETs
  * /api/v1/chat/runs/{runId} (optional --attempts / --trace side reads), `chat cancel`
  * POSTs .../cancel (CP is idempotent for an already-cancelling run and answers
  * 409 RUN_NOT_CANCELLABLE for a terminal one — both pass through verbatim),
@@ -10,10 +10,10 @@
  * `chat approve|reject` POSTs the decision body. `session list/get/export` hit
  * /api/v1/sessions, /{id} and /{id}/export (Markdown text).
  *
- * Workspace context: spec §7 — these endpoints carry X-Workspace-Id. A per-command
+ * Workspace context: these endpoints carry X-Workspace-Id. A per-command
  * `--workspace` sets the header explicitly (same semantics as the participants
  * family); without it, the runCommand-level wrapper injects the header from
- * XIHE_WORKSPACE_ID (same source after V12 conflict checking). CP error codes pass
+ * XIHE_WORKSPACE_ID (same source after conflict checking). CP error codes pass
  * through with `preserveServerCodes` (409 WORKSPACE_CONTEXT_REQUIRED /
  * RUN_NOT_CANCELLABLE etc. surface verbatim, exit 1 — business failures, not
  * usage errors).
@@ -41,7 +41,7 @@ function requireBranch(options) {
   return branchId;
 }
 
-// V12 trailing-flag form: runCommand guards the leading `--workspace` (stripped
+// Trailing-flag form: runCommand guards the leading `--workspace` (stripped
 // into globals), so a conflict between a group-level --workspace and
 // XIHE_WORKSPACE_ID is checked here with the same message and exit code.
 function assertWorkspaceAgreement(workspaceId, env) {
@@ -89,7 +89,7 @@ function asArrayEnvelope(body, kind) {
 // spec §7: session/chat/audit/workspace-scoped reads carry X-Workspace-Id. A
 // per-command `--workspace` sets it explicitly (participants semantics); without
 // one, the runCommand-level wrapper injects it from XIHE_WORKSPACE_ID (same
-// source after V12 conflict checking), so an empty value here stays header-less
+// source after conflict checking), so an empty value here stays header-less
 // only when neither channel provided a workspace.
 function workspaceHeaders(workspaceId) {
   return workspaceId ? { 'X-Workspace-Id': workspaceId } : undefined;

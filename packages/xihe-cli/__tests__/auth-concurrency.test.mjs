@@ -97,15 +97,15 @@ const {
 } = support;
 
 
-test('PLAN-0643 V23: five concurrent `xihe status` calls converge on at most two logins', async (t) => {
+test('five concurrent `xihe status` calls converge on at most two logins', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
   const env = { ...cp.env, XIHE_CLI_TOKEN_FILE: token.file };
 
-  // Same-process concurrency (the T1.5 shape): five concurrent status commands
-  // against one empty shared token file; the login() in-flight dedup must converge
-  // them. The cross-process half (BL-396) is covered by the real-child tests below.
+  // Same-process concurrency: five concurrent status commands against one empty shared
+  // token file; the login() in-flight dedup must converge them. The cross-process half
+  // is covered by the real-child tests below.
   const results = await Promise.all(Array.from({ length: 5 }, () => runCommand(['status', '--json'], {
     env, promptSecret: noPrompt, stderr: sink(),
   })));
@@ -118,7 +118,7 @@ test('PLAN-0643 V23: five concurrent `xihe status` calls converge on at most two
 });
 
 
-test('BL-396: two real CLI processes converge on a single login (cross-process lock)', async (t) => {
+test('two real CLI processes converge on a single login (cross-process lock)', async (t) => {
   // The login answer is deliberately slow so both children are provably inside the
   // contention window at the same time; without the lock each would POST (2 logins).
   const cp = await startCounterMock({ loginDelayMs: 150 });
@@ -137,7 +137,7 @@ test('BL-396: two real CLI processes converge on a single login (cross-process l
 });
 
 
-test('BL-396: a login waiting on the lock reuses the peer token and never POSTs', async (t) => {
+test('a login waiting on the lock reuses the peer token and never POSTs', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -168,7 +168,7 @@ test('BL-396: a login waiting on the lock reuses the peer token and never POSTs'
 });
 
 
-test('BL-396: a live foreign holder is never stolen; the waiter fails with AUTH_LOGIN_CONTENTION', async (t) => {
+test('a live foreign holder is never stolen; the waiter fails with AUTH_LOGIN_CONTENTION', async (t) => {
   const cp = await startAuthMock();
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -198,7 +198,7 @@ test('BL-396: a live foreign holder is never stolen; the waiter fails with AUTH_
 });
 
 
-test('BL-396: the login lock creates a missing cache directory instead of degrading', async (t) => {
+test('the login lock creates a missing cache directory instead of degrading', async (t) => {
   // Real-stack regression (2026-11-06): a cold first login has no cache directory
   // yet, so `wx` failed with ENOENT and every process silently fell back to an
   // unlocked login (5 processes, 9 login POSTs through the counting proxy).
@@ -224,7 +224,7 @@ test('BL-396: the login lock creates a missing cache directory instead of degrad
 });
 
 
-test('BL-396: stale login locks (dead pid / expired mtime) are swept and acquired', async (t) => {
+test('stale login locks (dead pid / expired mtime) are swept and acquired', async (t) => {
   const token = tempTokenFile();
   t.after(() => token.cleanup());
   const env = { XIHE_CLI_TOKEN_FILE: token.file };
@@ -257,7 +257,7 @@ test('BL-396: stale login locks (dead pid / expired mtime) are swept and acquire
 });
 
 
-test('BL-396: a 429 login is retried per Retry-After and then succeeds', async (t) => {
+test('a 429 login is retried per Retry-After and then succeeds', async (t) => {
   const cp = await startCounterMock({ rateLimitFailures: 1 });
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -273,7 +273,7 @@ test('BL-396: a 429 login is retried per Retry-After and then succeeds', async (
 });
 
 
-test('BL-396: consecutive 429s still surface AUTH_RATE_LIMITED after bounded retries', async (t) => {
+test('consecutive 429s still surface AUTH_RATE_LIMITED after bounded retries', async (t) => {
   const cp = await startCounterMock({ rateLimitFailures: 5 });
   const token = tempTokenFile();
   t.after(async () => { await cp.close(); token.cleanup(); });
@@ -291,7 +291,7 @@ test('BL-396: consecutive 429s still surface AUTH_RATE_LIMITED after bounded ret
 });
 
 
-test('PLAN-0643 V24: killing a concurrent token-store writer leaves a parseable store (old or new value)', async (t) => {
+test('killing a concurrent token-store writer leaves a parseable store (old or new value)', async (t) => {
   const token = tempTokenFile();
   t.after(() => token.cleanup());
   const storeModule = pathToFileURL(path.resolve('packages/xihe-cli/token-store.mts')).href;
@@ -333,7 +333,7 @@ test('PLAN-0643 V24: killing a concurrent token-store writer leaves a parseable 
 });
 
 
-test('PLAN-0643 V24 fix: loading the store sweeps leaked temps and keeps a live writer temp', async (t) => {
+test('loading the store sweeps leaked temps and keeps a live writer temp', async (t) => {
   const token = tempTokenFile();
   t.after(() => token.cleanup());
   const now = Date.now();

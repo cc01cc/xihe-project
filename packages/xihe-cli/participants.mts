@@ -1,13 +1,12 @@
 /**
- * PLAN-0623 M2 — session participant command family (`xihe session participants ...`)
- * and `xihe chat send`.
+ * Session participant command family (`xihe session participants ...`) and `xihe chat send`.
  *
  * Domain note: participants live in the **session** domain, not the agent-principal
- * domain, so this module is intentionally separate from `agent.mjs`.
+ * domain, so this module is intentionally separate from `agent.mts`.
  *
- * Contract: `docs/api/openapi.yaml` PLAN-0623 M0 (`x-plan-0623.status=contract-only`).
- * CP codes are passed through verbatim (`PARTICIPANT_PRIMARY_IMMUTABLE`,
- * `PARTICIPANT_ALREADY_EXISTS`, `PARTICIPANT_PRIMARY_EXISTS`, ...).
+ * Contract: `docs/api/openapi.yaml`. CP codes are passed through verbatim
+ * (`PARTICIPANT_PRIMARY_IMMUTABLE`, `PARTICIPANT_ALREADY_EXISTS`,
+ * `PARTICIPANT_PRIMARY_EXISTS`, ...).
  */
 import { CliError, getApiBase, login, parseOptions } from './provider.mts';
 import crypto from 'node:crypto';
@@ -122,7 +121,7 @@ export async function addParticipant({ apiBase, fetchImpl, token, options }: any
     body,
     workspaceId: options['--workspace']?.trim() || '',
   });
-  // D23-13: second PRIMARY → PARTICIPANT_PRIMARY_EXISTS; duplicate → PARTICIPANT_ALREADY_EXISTS.
+  // A second PRIMARY → PARTICIPANT_PRIMARY_EXISTS; a duplicate → PARTICIPANT_ALREADY_EXISTS.
   expectSuccess(response, 'session participant add');
   return { kind: 'session-participant', action: 'add', sessionId, participant: response.body };
 }
@@ -149,7 +148,7 @@ export async function updateParticipantPolicy({ apiBase, fetchImpl, token, optio
   const respond = normalizeEnum(options['--respond'], RESPOND_POLICIES, '--respond');
   if (respond) body.respondPolicy = respond;
 
-  // PLAN-0624 M5 (V94): wake=SCHEDULE carries wakeConfig; switching back clears it.
+  // wake=SCHEDULE carries wakeConfig; switching back clears it.
   const interval = parsePositiveInt(options['--interval'], '--interval');
   const jitter = parsePositiveInt(options['--jitter'], '--jitter');
   const maxConcurrent = parsePositiveInt(options['--max-concurrent'], '--max-concurrent');
@@ -195,12 +194,12 @@ function parsePositiveInt(value, flag) {
 /**
  * `chat send --session --branch --content [--as <participantId>]`.
  *
- * D23-08: `--as` means "speak as a participant I am authorised for" — the CLI never
+ * `--as` means "speak as a participant I am authorised for" — the CLI never
  * grants an administrator an implicit `--as`; CP returns 403 with a concrete code when
  * the caller may not act for that participant.
  *
- * Contract gap (reported to Lead): the M0 `ChatRequest` schema has no `asParticipantId`
- * field yet, so we send it only when the flag is used and surface CP 400 verbatim.
+ * Contract gap: the `ChatRequest` schema has no `asParticipantId` field yet, so we send it
+ * only when the flag is used and surface CP 400 verbatim.
  */
 export async function sendChat({ apiBase, fetchImpl, token, options }: any) {
   const sessionId = requireSession(options);
@@ -211,7 +210,7 @@ export async function sendChat({ apiBase, fetchImpl, token, options }: any) {
   const body: any = { sessionId, branchId, content };
   const asParticipantId = String(options['--as'] ?? '').trim();
   if (asParticipantId) body.asParticipantId = asParticipantId;
-  // PLAN-0643 T3.1 (V45): POST /api/v1/chat accepts an optional Idempotency-Key
+  // POST /api/v1/chat accepts an optional Idempotency-Key
   // (openapi: "Reuses an existing run for the same request hash"). Explicit flag
   // wins; the default is one generated key per invocation, so request-layer
   // retries inside this command reuse the same value while a fresh invocation

@@ -97,7 +97,7 @@ const {
 } = support;
 
 
-test('PLAN-0643 T1.7: XIHE_CP_URL selects the endpoint when XIHE_CP_PORT is absent', async (t) => {
+test('XIHE_CP_URL selects the endpoint when XIHE_CP_PORT is absent', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
 
@@ -111,7 +111,7 @@ test('PLAN-0643 T1.7: XIHE_CP_URL selects the endpoint when XIHE_CP_PORT is abse
 });
 
 
-test('PLAN-0643 T1.7: global --base-url wins over XIHE_CP_PORT', async (t) => {
+test('global --base-url wins over XIHE_CP_PORT', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
 
@@ -124,19 +124,19 @@ test('PLAN-0643 T1.7: global --base-url wins over XIHE_CP_PORT', async (t) => {
 });
 
 
-test('PLAN-0643 T1.7: an invalid --base-url fails closed as a usage error', async () => {
+test('an invalid --base-url fails closed as a usage error', async () => {
   const result = await runCommand(['--base-url', 'not-a-url', 'provider', 'list'], {
     env: { XIHE_CP_PORT: '1' },
     promptSecret: noPrompt,
   });
 
-  // T3.6: INVALID_BASE_URL is in the usage-error table.
+  // INVALID_BASE_URL belongs to the usage-error table, so it answers 2.
   assert.equal(result.exitCode, 2);
   assert.equal(result.error.code, 'INVALID_BASE_URL');
 });
 
 
-test('PLAN-0643 T1.7: global --workspace is accepted before the group and forwarded', async (t) => {
+test('global --workspace is accepted before the group and forwarded', async (t) => {
   const cp = await startCpMock();
   t.after(cp.close);
 

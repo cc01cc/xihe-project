@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0622 A5 preflight: ensure the A5 account sees a READY chat connection on a
+ * Preflight: ensure the e2e account sees a READY chat connection on a
  * mock-LLM stack. Mirrors `packages/ui/e2e/real/helpers/tool-capable-chat.ts`
  * (built-in `openai` provider row + fake LLM base URL), without inventing a new path.
  *

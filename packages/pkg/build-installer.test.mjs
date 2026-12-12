@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1727: assert the two installer payload facts that the packaged CP actually consumes.
+ * Assert the two installer payload facts that the packaged CP actually consumes.
  *
  * This is a pure Node test: no Maven, Rust, PyInstaller, NSIS or network work. It exercises the
  * stage helpers directly and keeps the full installer dry-run as an optional Lead verification.
@@ -110,7 +110,7 @@ test('default packaged ports stay unchanged', () => {
   assert.deepEqual(document.ports, { ui: 12630, cp: 12631, agent: 12632, runtime: 12633, postgres: 12634 });
 });
 
-test('task-2125: the production NSIS template renders without unresolved tokens', () => {
+test('the production NSIS template renders without unresolved tokens', () => {
   const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
   const generated = renderInstallerScript({
     template,
@@ -233,7 +233,7 @@ test('pgvector pin gate rejects a missing LICENSE', () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('task-1978 frozen ship pin is explicit and the historical M1 pin is not accepted', () => {
+test('the frozen ship pin is explicit and the older M1 pin is rejected', () => {
   const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
   assert.match(source, /dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB'/);
   assert.match(source, /sqlSha256: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D'/);

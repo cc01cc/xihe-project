@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pidIsAlive, resolveTokenPath } from './token-store.mts';
-// task-43：锁原语抽到 lib/file-lock.mjs（wx 独占 / staleness / pid 守卫 release），本文件只保留
-// 「等待 + backoff + reuse」这层登录特有语义。落盘格式与 stale 判据逐字不变。
+// 锁原语在 lib/file-lock.mts（wx 独占 / staleness / pid 守卫 release）；本文件只保留
+// 「等待 + backoff + reuse」这层登录特有语义。
 import {
   isLockStale,
   readLockHolder,
@@ -10,29 +10,23 @@ import {
   tryCreateLock,
 } from '../../packages/xhkit/src/lib/file-lock.mts';
 
-// BL-396 / PLAN-0643 V23: cross-process first-login single-flight.
-//
-// Five independent `xihe status` processes against a cold token cache used to send
-// five POST /api/v1/auth/login requests at once; CP's
-// `cp.auth.login.account.max-concurrent:2` (application.properties:55) answered
-// 429 AUTH_RATE_LIMITED to the overflow (measured 3/5 exit 0). The lock turns
-// "N racing logins" into "one login + N-1 cache re-reads": whoever wins logs in
-// and persists the token, every other process polls the store and reuses it.
-//
-// Design (Lead-reviewed shape):
-//   * The lock file lives next to the token store (same resolved directory, so it
-//     inherits the same per-user boundary and there is exactly one lock per CP base
-//     URL cache). The directory is created on demand — a cold first login has no
-//     cache directory yet — and `persistToken` keeps owning the token-file ACL.
-//   * Acquisition is an exclusive `wx` create — no platform file-lock API, still
-//     zero dependencies.
-//   * A stale lock is removed and retried: the holder pid is dead, or the file is
+// Cross-process first-login single-flight.
+// N independent `xihe status` processes against a cold token cache would otherwise send
+// N POST /api/v1/auth/login requests at once; CP's
+// `cp.auth.login.account.max-concurrent:2` (application.properties:55) answers
+// 429 AUTH_RATE_LIMITED to the overflow. The lock turns "N racing logins" into
+// "one login + N-1 cache re-reads": whoever wins persists the token, everyone reuses it.
+//   * The lock file sits next to the token store, so it inherits the same per-user
+//     boundary and there is exactly one lock per CP base URL cache. The directory is
+//     created on demand — a cold first login has none — and `persistToken` still owns
+//     the token-file ACL.
+//   * Acquisition is an exclusive `wx` create: no platform file-lock API, zero deps.
+//   * A stale lock is removed and retried when the holder pid is dead or the file is
 //     older than `staleMs` (covers pid reuse and a hard-killed holder).
-//   * Waiting prefers re-reading the token store over sleeping: a peer that has
-//     already persisted wins immediately, so a cold start costs one login per store
-//     no matter how many processes wait.
-//   * Every primitive is injectable (fs, clock, sleep, liveness) so tests never
-//     gamble on real wall-clock timing.
+//   * Waiting prefers re-reading the token store over sleeping: a peer that already
+//     persisted wins immediately, so a cold start costs one login per store.
+//   * Every primitive is injectable (fs, clock, sleep, liveness) so tests never gamble
+//     on real wall-clock timing.
 
 export const LOGIN_LOCK_FILENAME = '.cli-token.login.lock';
 export const DEFAULT_LOCK_BUDGET_MS = 30_000;
@@ -47,13 +41,13 @@ export function loginLockPath(env = {}, platform = process.platform) {
 }
 
 function readHolder(lockAbs, { fsImpl, now }: any) {
-  // 委托 lib/file-lock.mjs（task-43）：ENOENT⇒absent、不可读≠无人、ageMs 取 mtime 的语义不变。
+  // 委托 lib/file-lock.mts：ENOENT⇒absent、不可读≠无人、ageMs 取 mtime。
   return readLockHolder(lockAbs, { fsImpl, now });
 }
 
 function tryCreate(lockAbs, { fsImpl, now }: any) {
-  // 委托 lib/file-lock.mjs（task-43）：先 recursive 建目录（冷启动首登时缓存目录还不存在），
-  // 再 `wx` 独占写 `{pid, acquiredAt}\n`（0o600）；EEXIST⇒held、其它⇒unusable 的分支不变。
+  // 委托 lib/file-lock.mts：先 recursive 建目录（冷启动首登时缓存目录还不存在），
+  // 再 `wx` 独占写 `{pid, acquiredAt}\n`（0o600）；EEXIST⇒held、其它⇒unusable。
   return tryCreateLock(lockAbs, {
     fsImpl,
     payload: { pid: process.pid, acquiredAt: new Date(now()).toISOString() },
@@ -61,7 +55,7 @@ function tryCreate(lockAbs, { fsImpl, now }: any) {
 }
 
 function isStale(holder, { staleMs, alive }: any) {
-  // 委托 lib/file-lock.mjs（task-43）：不可读 / 无 pid ⇒ 看龄期，pid 已死 ⇒ 立即可接管。
+  // 委托 lib/file-lock.mts：不可读 / 无 pid ⇒ 看龄期，pid 已死 ⇒ 立即可接管。
   return isLockStale(holder, { staleMs, alive });
 }
 

@@ -97,13 +97,13 @@ const {
 } = support;
 
 
-test('task-95 ② drive: receipt 契约只白名单减「未知门」，落盘目录与门批次隔离', async () => {
+test('receipt 契约只白名单减「未知门」，落盘目录与门批次隔离', async () => {
   // ① 正向：drive receipt 结构合法（说明共享校验器 + 白名单这条缝只差成员资格一项）。
   const ok = baseDriveReceipt({ verdict: 'pass', code: 'OK', events: 3 });
   assert.deepEqual(validateDriveReceipt(ok), { ok: true, problems: [] });
 
   // ② 反过来钉住耦合：共享校验器对同一条 receipt 只报一条 problem，且它就是「未知门」那一类。
-  //    哪天 task-93 改了这句文案，这条断言会红 —— 那正是必须有人重看白名单的时刻。
+  //    这句文案一变，断言就会红 —— 那正是必须有人重看白名单的时刻。
   const shared = validateReceipt(ok);
   assert.equal(shared.ok, false);
   assert.equal(shared.problems.length, 1, shared.problems.join('; '));
@@ -117,8 +117,8 @@ test('task-95 ② drive: receipt 契约只白名单减「未知门」，落盘�
   assert.ok(otherGate.problems.some((problem) => problem.startsWith('gate 必须是 "drive-chat"')), otherGate.problems.join('; '));
 
   // ④ 结构问题一个都不许被白名单吞掉。
-  // task-34: 「会话从未存在」的失败 receipt（principal 发现失败/CP 拒绝 create）必须能保留可读原因：
-  // sessionId='' + created:false + runId:null 合法；但已建会话或有 run 时空 sessionId 仍拒收（不放宽假绿缝）。
+  // 「会话从未存在」的失败 receipt（principal 发现失败 / CP 拒绝 create）必须保留可读原因：
+  // sessionId='' + created:false + runId:null 合法；已建会话或已有 run 时空 sessionId 仍拒收。
   const preSession = validateDriveReceipt({ ...ok, verdict: 'error', code: 'E_UNPARSABLE', reason: '无法确定 agentPrincipalId：列表为空', drive: { sessionId: '', created: false, runId: null, reason: 'PRINCIPAL_DISCOVERY_EMPTY' } });
   assert.equal(preSession.ok, true, preSession.problems.join('; '));
   const createdButEmpty = validateDriveReceipt({ ...ok, drive: { sessionId: '', created: true, runId: null } });
@@ -157,7 +157,7 @@ test('task-95 ② drive: receipt 契约只白名单减「未知门」，落盘�
 });
 
 
-test('task-95 ② drive: 轮询 run 的四态（终态/超时/审批/HTTP 错误）互不混淆', async () => {
+test('轮询 run 的四态（终态/超时/审批/HTTP 错误）互不混淆', async () => {
   const makeClient = (statuses) => {
     let index = 0;
     return {
@@ -204,7 +204,7 @@ test('task-95 ② drive: 轮询 run 的四态（终态/超时/审批/HTTP 错误
 });
 
 
-test('task-95 ② drive: 假 CP 上跑通一条消息到终态；四种失败一律不判 pass', async () => {
+test('假 CP 上跑通一条消息到终态；四种失败一律不判 pass', async () => {
   const encoder = new TextEncoder();
   const sseStream = (frames) => new ReadableStream({
     start(controller) {
@@ -215,8 +215,8 @@ test('task-95 ② drive: 假 CP 上跑通一条消息到终态；四种失败一
   });
 
   const startCp = ({ events = ['agent_delta', 'agent_done'], sseStatus = 200, runStatus = 'succeeded' } = {}) => {
-    // task-34: fake CP 镜像 PLAN-0689 B3 —— SessionCreateRequest.required=[agentPrincipalId]，
-    // 缺字段/空串 ⇒ 400 INVALID_REQUEST "agentPrincipalId is required"（SessionService.java:248 同款）。
+    // fake CP mirrors the contract: SessionCreateRequest.required=[agentPrincipalId], so a
+    // missing field or an empty string is 400 INVALID_REQUEST "agentPrincipalId is required".
     const state = { sessions: 0, deleted: 0, chats: 0, polls: 0, lastSessionBody: null, principalListCalls: 0 };
     const fetchImpl = async (url, init = {}) => {
       const target = new URL(url);
@@ -314,7 +314,7 @@ test('task-95 ② drive: 假 CP 上跑通一条消息到终态；四种失败一
     assert.equal(typeof okReceipt.durationMs, 'number');
     assert.equal(okReceipt.drive.sessionDeleted, true, '默认删掉本次建的会话');
     assert.equal(okCp.state.deleted, 1);
-    // task-34: 建会话 body 必须带 agentPrincipalId（PLAN-0689 B3），且来源是只读发现而非伪造。
+    // 建会话 body 必须带 agentPrincipalId，且来源是只读发现而非伪造。
     assert.equal(okCp.state.lastSessionBody.agentPrincipalId, 'p-bound', 'body 必须携带已绑定 principal');
     assert.equal(okReceipt.drive.agentPrincipalId, 'p-bound');
     assert.equal(okReceipt.drive.principalSource, 'discovered:workspace-agents');
@@ -366,14 +366,14 @@ test('task-95 ② drive: 假 CP 上跑通一条消息到终态；四种失败一
     assert.equal(reuseRun.data.drive.sessionDeleted, false, '--keep-session 不许删会话');
     assert.equal(reuseCp.state.sessions, 0);
     assert.equal(reuseCp.state.deleted, 0);
-    // task-34: 复用会话不建会话 ⇒ 不解析 principal（receipt 两字段保持 null，不冒充来源）。
+    // 复用会话不建会话 ⇒ 不解析 principal（receipt 两字段保持 null，不冒充来源）。
     assert.equal(reuseRun.data.drive.agentPrincipalId, null);
     assert.equal(reuseRun.data.drive.principalSource, null);
     assert.equal(reuseCp.state.principalListCalls, 0);
 
-    // ⑦ task-32：真 CP 契约形态的 /models（connectionId-keyed object）也必须能建会话跑通。
-    //    旧 Array.isArray 门在这具 body 下 models 恒空 ⇒ VERIFY_MODEL_MISSING；此腿用真实链路
-    //    同款 body（非友好输入），修复前必红、修复后转绿（变异双向见证据 README §7）。
+    // ⑦ 真 CP 契约形态的 /models（connectionId-keyed object）也必须能建会话跑通。
+    //    Array.isArray 门会把这具 body 的 models 读成空 ⇒ VERIFY_MODEL_MISSING；
+    //    此腿刻意用真实链路同款 body（非友好输入），回归时会立刻转红。
     const objectModelsCp = startCp();
     const origFetch = objectModelsCp.fetchImpl;
     objectModelsCp.fetchImpl = async (url, init) => {
@@ -404,7 +404,7 @@ test('task-95 ② drive: 假 CP 上跑通一条消息到终态；四种失败一
 });
 
 
-test('task-34 drive: explicit --principal goes into the session body and receipt records source=explicit', async () => {
+test('explicit --principal goes into the session body and receipt records source=explicit', async () => {
   const cp = principalDriveFakeCp();
   const tmp = fs.mkdtempSync(path.join(tmpdir(), 'xihe-drive-principal-'));
   try {
@@ -434,7 +434,7 @@ test('task-34 drive: explicit --principal goes into the session body and receipt
 });
 
 
-test('task-34 drive: discovery prefers the bound workspace-agents face; fallback face stays untouched', async () => {
+test('discovery prefers the bound workspace-agents face; fallback face stays untouched', async () => {
   const cp = principalDriveFakeCp();
   const tmp = fs.mkdtempSync(path.join(tmpdir(), 'xihe-drive-principal-'));
   try {
@@ -455,7 +455,7 @@ test('task-34 drive: discovery prefers the bound workspace-agents face; fallback
 });
 
 
-test('task-34 drive: workspace face unreadable ⇒ falls back to GET /agent-principals?workspaceId (source recorded)', async () => {
+test('workspace face unreadable ⇒ falls back to GET /agent-principals?workspaceId (source recorded)', async () => {
   const cp = principalDriveFakeCp({ wsAgents: { status: 403, body: { code: 'WORKSPACE_FORBIDDEN', detail: 'not a member' } } });
   const tmp = fs.mkdtempSync(path.join(tmpdir(), 'xihe-drive-principal-'));
   try {
@@ -472,7 +472,7 @@ test('task-34 drive: workspace face unreadable ⇒ falls back to GET /agent-prin
 });
 
 
-test('task-34 drive: fallback skips disabled rows; all-disabled or empty lists fail closed with readable reasons', async () => {
+test('fallback skips disabled rows; all-disabled or empty lists fail closed with readable reasons', async () => {
   const tmp = fs.mkdtempSync(path.join(tmpdir(), 'xihe-drive-principal-'));
   try {
     // ① 首行 disabledAt 非空 ⇒ 跳过，取第二行。
@@ -528,7 +528,7 @@ test('task-34 drive: fallback skips disabled rows; all-disabled or empty lists f
 });
 
 
-test('task-34 drive: CP binding rejections (403/409/404) surface readable reasons with the principal identity', async () => {
+test('CP binding rejections (403/409/404) surface readable reasons with the principal identity', async () => {
   const tmp = fs.mkdtempSync(path.join(tmpdir(), 'xihe-drive-principal-'));
   try {
     const cases = [
@@ -559,7 +559,7 @@ test('task-34 drive: CP binding rejections (403/409/404) surface readable reason
 });
 
 
-test('task-34 drive: --principal shape is validated as usage (exit 2); missing flag value is refused', async () => {
+test('--principal shape is validated as usage (exit 2); missing flag value is refused', async () => {
   const notUuid = await runCommand(
     ['drive', '--workspace', 'ws-1', '--content', 'ping', '--principal', 'not-a-uuid', '--json'],
     { env: { XIHE_TOKEN: 't' }, promptSecret: noPrompt },
@@ -576,7 +576,7 @@ test('task-34 drive: --principal shape is validated as usage (exit 2); missing f
 });
 
 
-test('task-34 drive: help usage advertises --principal (static drift gate)', async () => {
+test('help usage advertises --principal (static drift gate)', async () => {
   const result = await runCommand(['help'], { env: {}, promptSecret: noPrompt });
   assert.equal(result.exitCode, 0);
   assert.match(result.data.help, /drive --workspace <wsId> \(--content <text> \| --content-file <path>\) \[--principal <agentPrincipalId>\]/);

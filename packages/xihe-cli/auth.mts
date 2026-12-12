@@ -1,9 +1,9 @@
 import { CliError, login, parseOptions, promptSecret as defaultPromptSecret, requestJson } from './provider.mts';
 import { clearToken, describeToken, persistToken, readStore, resolveTokenPath, tokenEntryFor, TOKEN_ENV } from './token-store.mts';
 
-// PLAN-0643 T1.2–T1.5: the `xihe auth` group. It only owns the token *cache*
-// (access token, per base URL). Authorization is still CP's user JWT; nothing here
-// can widen it. Status prints metadata only — never the token value or a fragment.
+// The `xihe auth` group. It only owns the token *cache* (access token, per base URL).
+// Authorization is still CP's user JWT; nothing here can widen it. Status prints
+// metadata only — never the token value or a fragment.
 
 function mask() {
   return '<redacted>';
@@ -14,7 +14,7 @@ function requireTokenFileFlag(values) {
 }
 
 /**
- * PLAN-0643 T1.5 invalidation matrix (design D17/D8, spec §5):
+ * Token invalidation matrix:
  *  - expired cache      → one silent password re-login, then rewrite the entry
  *  - CP 401 on the token → drop the entry, one re-login, retry once
  *  - CP 403              → keep the token (identity is fine, permission is not), no retry

@@ -13,13 +13,11 @@ function lstatBig(fsImpl, filePath) {
 }
 
 // Shared secure file writer for `config export` and `credential reveal --out`.
-// PLAN-0574 T1.2 / decision #13:
 // - new file: exclusive create (`wx`)
 // - existing regular file: only after interactive confirmation or --force
 // - directories, symlinks, junctions and other non-regular targets: rejected
-// - replacement is detected with fstat/lstat ino+dev as bigint. H: is ReFS
-//   (evidence/m0-file-probe-h.md): timestamps are delayed/merged and must never
-//   be used as the identity or "unchanged" signal.
+// - replacement is detected with fstat/lstat ino+dev as bigint. On ReFS, timestamps are
+//   delayed or merged and must never be used as the identity or "unchanged" signal.
 export async function writeExportFile({
   filePath,
   content,

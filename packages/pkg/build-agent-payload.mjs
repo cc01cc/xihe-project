@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 M2-3: build the Agent payload for the installer — a PyInstaller **onedir** tree.
+ * Build the Agent payload for the installer — a PyInstaller **onedir** tree.
  *
- * Why onedir (D32-05, measured in M1-T1): p50 4.00 s vs 8.17 s for onefile, no 152.7 MiB
+ * Why onedir (measured): p50 4.00 s vs 8.17 s for onefile, no 152.7 MiB
  * unpack into %TEMP% per start, no `_MEI*` leftovers after a forced kill.  The payload is what
  * `packages/pkg/launcher.mjs` expects at `<install>/agent/xihe-agent-onedir.exe` (+ `_internal/`),
  * so this script's default `--out` is the same install-relative shape.
@@ -14,11 +14,9 @@
  *   does  -> NOT touch package manifests or lockfiles (a `--frozen` mismatch is a stop-and-report,
  *            never an `uv lock`), does NOT build CP/UI/Runtime, does NOT run the payload.
  *
- * Spec provenance: the datas/binaries/hiddenimports below are copied from the M1-T1 generator
- * (`.tmp/plan-0632-t1/gen-specs.mjs`, onedir branch), which is the spike spec that boots. The
- * one intentional change: every `copy_metadata()` goes through `_metadata()` so a distribution
- * that the current lock no longer has (PLAN-0633 4a382898 removed `langgraph-supervisor`) is
- * skipped with a log line instead of aborting the whole build.
+ * Spec provenance: the datas/binaries/hiddenimports below come from the onedir generator that
+ * boots. Every `copy_metadata()` goes through `_metadata()` so a distribution the current lock no
+ * longer carries is skipped with a log line instead of aborting the whole build.
  *
  * Usage:
  *   node packages/pkg/build-agent-payload.mjs [--out DIR] [--venv DIR] [--work DIR] [--logdir DIR]
@@ -254,9 +252,8 @@ function fail(detail, logPath) {
 
 /**
  * One onedir spec, single-sourced here so the payload cannot drift from the launcher's expected
- * layout. Body borrowed from `.tmp/plan-0632-t1/gen-specs.mjs` (onedir branch); UPX stays off
- * everywhere (D32-10: AV false positives) and `console=True` keeps stdout/stderr capturable by
- * the launcher's log redirection.
+ * layout. UPX stays off everywhere (AV false positives) and `console=True` keeps stdout/stderr
+ * capturable by the launcher's log redirection.
  */
 export function renderSpec({ name, entryPath, srcPath }) {
   const q = JSON.stringify;
