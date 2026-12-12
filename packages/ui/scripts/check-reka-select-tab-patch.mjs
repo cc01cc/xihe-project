@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * check-reka-select-tab-patch.mjs — reka-ui Select「Tab 关层并前移焦点」patch 的退役判据门
- * （task-1040；上游 PR unovue/reka-ui#3168 合入 v3 但未发版）。
+ * （上游 PR unovue/reka-ui#3168 合入 v3 但未发版）。
  *
  * 为什么要有这门（判据级理由，不是「多个检查」）：
  *   `patches/reka-ui@2.11.0.patch` 是打在**已构建产物**上的 92 行补丁（dist/Select/
@@ -42,7 +42,7 @@
  *   node scripts/check-reka-select-tab-patch.mjs --expect required # 断言「patch 仍必需」
  *   node scripts/check-reka-select-tab-patch.mjs --registry       # 查已发布版本是否含修复
  *   node scripts/check-reka-select-tab-patch.mjs --upstream       # 拉同版本上游 tarball 做退役对照
- *   node scripts/check-reka-select-tab-patch.mjs --registry --tmp-dir H:/zeotmp/task1040/probe
+ *   node scripts/check-reka-select-tab-patch.mjs --registry --tmp-dir <scratch-dir>/probe
  *   node scripts/check-reka-select-tab-patch.mjs --selftest       # 内存夹具，不碰 node_modules
  *
  * 退出码：0 = 结论已定（且满足 --expect）；1 = 结论与 --expect 相反；2 = 用法/环境/结论不可定。

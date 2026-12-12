@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 写后失效普查门（task-937 / R74）。
+ * 写后失效普查门。
  *
  * <p><b>为什么存在</b>：用户点名的缺陷是「很多组件要整页刷新后才更新值」。本项目**不是**
  * 没有状态管理（Pinia 已在用），缺的是写动作成功后的**读面失效**：创建/改名/绑定/发送
@@ -13,19 +13,19 @@
  * `invalidate*` / `applySessionRecord` / `replaceFromServer` / `upsertSession` / `readRevision`。
  * 没有 ⇒ 记一条 finding。存量收进 `scripts/write-invalidate-baseline.json`，**只减不增**。</p>
  *
- * <p><b>方法名来源</b>：`HTTP_METHODS` 从 `src/composables/api/*.ts` 分片派生（task-1072；
- * task-1032 拆分后 `api.ts` 只剩 re-export barrel）。提取为空 ⇒ `E_HTTP_METHODS_EMPTY` + exit 2，
+ * <p><b>方法名来源</b>：`HTTP_METHODS` 从 `src/composables/api/*.ts` 分片派生
+ * （`api.ts` 只剩 re-export barrel）。提取为空 ⇒ `E_HTTP_METHODS_EMPTY` + exit 2，
  * 禁止静默退化成「只看动词」，否则门失明与门通过无法在读数上区分。</p>
  *
  * <p><b>已知盲区（诚实登记）</b>：① 不建 AST，「同一函数」用括号配对近似，跨函数把刷新写在
  * 调用方不算命中（那正是本门要咬的形态）；② 只认 `api.*` 与 `apiPost`，别的 HTTP 封装不在
  * 判据内；③ 刷新记号是词法判据，不验证它真的打到了对应读面。</p>
  *
- * <p><b>函数归属（task-1073）</b>：`FUNCTION_START` 认三类形态 —— 具名 `function`、
+ * <p><b>函数归属</b>：`FUNCTION_START` 认三类形态 —— 具名 `function`、
  * `const name = (…) => {`、以及**对象/类方法简写** `name(…): T {`（Pinia
- * `defineStore({ actions: { … } })` 与 task-1032 拆分后的 `sessionRun.ts` 都落在第三类）。
+ * `defineStore({ actions: { … } })` 与拆分后的 `sessionRun.ts` 都落在第三类）。
  * 方法简写分支必须过 `CONTROL_KEYWORDS` 黑名单：裸 `name(...)` 形态与 `if (`/`for (`/
- * `switch (` 无法区分，误当 owner 会把归属改名成关键字、制造假 FAIL（Lead 实测 21→36 findings）。
+ * `switch (` 无法区分，误当 owner 会把归属改名成关键字、制造假 FAIL（实测 21→36 findings）。
  * 确实取不到 owner 时**不再退回全文宽松判据**，而是记一条 `top-level` finding 并在汇总行
  * 打印 `top_level_n=`，让「判据被放松」这件事在读数上可见。</p>
  *
@@ -62,7 +62,7 @@ const REFRESH =
     /\b(load[A-Za-z0-9_]*|refresh[A-Za-z0-9_]*|reload[A-Za-z0-9_]*|invalidate[A-Za-z0-9_]*|applySessionRecord|replaceFromServer|upsertSession|readRevision)\b/;
 
 /**
- * 委托刷新（task-1073 第三条路）。**不扩裸词表**：只有能给出「定义点证据」的委托才算刷新，
+ * 委托刷新（第三条路）。**不扩裸词表**：只有能给出「定义点证据」的委托才算刷新，
  * 且定义体每次扫描都重新验证 ⇒ 把 helper 内部的刷新删掉，门会自动变红，白名单不会烂成
  * 第二个假绿。两类：
  *
@@ -70,7 +70,7 @@ const REFRESH =
  *    且定义体满足 `delegateQualifies`（见该函数的三条判据）。
  * ② **跨模块 store 方法**（`CROSS_MODULE_DELEGATES`）：白名单逐条登记，每条必须写
  *    定义点 `file:line` + 内部刷新行号；扫描时按同一判据**重新验证定义体**，验不过即不认。
- * ③ **逐字段投影 helper**（`projectionDelegate`，task-1073 裁定 b-3）：调用点把本次
+ * ③ **逐字段投影 helper**（`projectionDelegate`，裁定 b-3）：调用点把本次
  *    `await api.*` 的返回值变量直接传给 helper，且 helper 体内有 ≥2 行 `A.field = B.field`
  *    的同名字段投影。它是「写响应 → 视图态」的整对象投影，等价于把响应写进读面。
  *    只认「实参就是本次写调用的返回值」，不接受任意局部对象——否则随便一个投影函数
@@ -127,7 +127,7 @@ const CROSS_MODULE_DELEGATES = [
 ];
 
 /**
- * 事件委托白名单（task-937 收口期新增）。组件自己不刷新，而是 `emit(<event>)` 把
+ * 事件委托白名单。组件自己不刷新，而是 `emit(<event>)` 把
  * 生命周期交给宿主；宿主的 `@<event>` 绑定一个真正读面刷新的 handler。
  *
  * 这条链路**不能靠猜**：门的词法扫描看不到 `.vue` 模板绑定，只能靠登记后逐条复核。
@@ -197,7 +197,7 @@ const EMIT_DELEGATES = [
 /** 定义体是否构成「读面刷新」；三条判据全部可机械复核，不接受裸名字。 */
 function delegateQualifies(body) {
     // (a) 体内**调用**了刷新函数。必须带 `(`，否则 `state.loaded = true` 里的 `loaded`
-    //     会被 REFRESH 的 `load[A-Za-z0-9_]*` 误命中（task-1073 实测：sessionTier.ts:85）。
+    //     会被 REFRESH 的 `load[A-Za-z0-9_]*` 误命中（实测：sessionTier.ts:85）。
     if (REFRESH_CALL.test(body)) return true;
     // (b-1) 响应式集合就地更新。
     if (REFRESH_MUTATION.test(body)) return true;
@@ -464,7 +464,7 @@ function collectFiles(roots) {
     const files = [];
     /**
      * 本门扫的是**调用方**；`api.ts` 与拆分后的 `api/` 分片是 HTTP 客户端定义处，
-     * 不是写后读面（task-1072：只排 `api.ts` 会把定义处自己的 `apiPost` 当调用方扫）。
+     * 不是写后读面（只排 `api.ts` 会把定义处自己的 `apiPost` 当调用方扫）。
      */
     function isApiDefinition(display) {
         return display === "src/composables/api.ts" || display.startsWith("src/composables/api/");
@@ -585,8 +585,8 @@ function scanText(displayPath, rawText, options = {}) {
         if (!owner) {
             // 顶层作用域**无法证明**「同一函数内有读面刷新」。旧实现把判据悄悄换成
             // 「本行之后全文」，于是文件任意角落的一个 `load*` 就能替所有裸调用背书
-            // （task-1073 实测：31/85 写调用走这条路，全部因文件后面某处有刷新而通过）。
-            // 现在按要求 3(a) 记一条 `top-level` finding，让它进基线/点名，而不是静默放行。
+            // （实测：31/85 写调用走这条路，全部因文件后面某处有刷新而通过）。
+            // 现在记一条 `top-level` finding，让它进基线/点名，而不是静默放行。
             findings.push({ file: displayPath, function: "top-level", call, line });
             continue;
         }
@@ -698,7 +698,7 @@ function group(findings) {
 }
 
 /**
- * Baseline I/O is the ratchet engine (task-1145); the judgement below is not.
+ * Baseline I/O is the ratchet engine; the judgement below is not.
  *
  * `readBaseline` keeps the shipped tolerance: a missing or unreadable file is an
  * empty baseline, which makes every finding read as new (red), never as green.
@@ -739,7 +739,7 @@ function writeBaselineDoc(findings) {
         file: BASELINE,
         entries: group(findings),
         plan: { all: true, prune: true, requireEntries: false, reason: "gate rewrite" },
-        // Curated prose (the task-1006 note) must survive a rewrite verbatim.
+        // Curated prose in the baseline note must survive a rewrite verbatim.
         extras: extractExtras(loaded.ok ? loaded.doc : null),
     });
     if (!written.wrote) return { error: written.reason, exitCode: written.exitCode };
@@ -815,7 +815,7 @@ function runSelftest() {
                 blindError !== null &&
                 blindError.startsWith("E_HTTP_METHODS_EMPTY"),
         ]);
-        // task-1073 ①：对象/类方法简写里的写调用 + 全文件后面有刷新 ⇒ 必须仍报 finding，
+        // ①：对象/类方法简写里的写调用 + 全文件后面有刷新 ⇒ 必须仍报 finding，
         // 且 owner 名是方法名（旧实现把它算进 top-level 后用全文判据，会被这个刷新放过）。
         const methodShorthand = join(dir, "method-shorthand.ts");
         writeFileSync(
@@ -850,7 +850,7 @@ function runSelftest() {
             "a refresh in a *sibling* method no longer excuses the write",
             shorthandFindings.length === 1,
         ]);
-        // task-1073 ②：控制流关键字不得冒充 owner 名（Lead 实测裸 `name(...)` 分支会 21→36 findings）。
+        // ②：控制流关键字不得冒充 owner 名（实测裸 `name(...)` 分支会 21→36 findings）。
         const controlFlow = join(dir, "control-flow.ts");
         writeFileSync(
             controlFlow,
@@ -871,7 +871,7 @@ function runSelftest() {
             "if/for are never reported as the owner name",
             controlFindings.length === 1 && controlFindings[0].function === "saveThing",
         ]);
-        // task-1073 ③：签名段必须吃一层嵌套括号（参数默认值里的 `t("…")`），否则归不了属。
+        // ③：签名段必须吃一层嵌套括号（参数默认值里的 `t("…")`），否则归不了属。
         const nestedSignature = join(dir, "nested-signature.ts");
         writeFileSync(
             nestedSignature,
@@ -888,7 +888,7 @@ function runSelftest() {
             "multi-line signature with nested parens is recognised",
             nestedSpans.some((span) => span.name === "createSession"),
         ]);
-        // task-1073 ④：确实取不到归属时，top-level 必须是**可见 finding**，不是静默放行。
+        // ④：确实取不到归属时，top-level 必须是**可见 finding**，不是静默放行。
         const topLevel = join(dir, "top-level.ts");
         writeFileSync(
             topLevel,
@@ -906,7 +906,7 @@ function runSelftest() {
             "unowned write is reported as top-level instead of silently passing",
             topLevelFindings.length === 1 && topLevelFindings[0].function === "top-level",
         ]);
-        // task-1073 ⑤：委托刷新必须带「定义点证据」，且删掉定义体内的刷新后委托立即失效。
+        // ⑤：委托刷新必须带「定义点证据」，且删掉定义体内的刷新后委托立即失效。
         // 每个被采纳的委托各一例，用例名点名 helper —— 这是白名单不退化成第二个假绿的唯一手段。
         const upsertSource = [
             "async function upsert(task: Task) {",
@@ -988,7 +988,7 @@ function runSelftest() {
             "a bare `loaded` field assignment never counts as a refresh call",
             !delegateQualifies("function apply(state, result) { state.loaded = true; }"),
         ]);
-        // task-1073 (b-3)：逐字段投影 helper —— 实参是本次 `await api.*` 的返回值变量，
+        // (b-3)：逐字段投影 helper —— 实参是本次 `await api.*` 的返回值变量，
         // 且体内 ≥2 行同名字段投影。三条：正例、删一行即撤销、非 api 绑定不算。
         const projectionSource = [
             "function applyProjection(state: ViewState, result: ApiState): void {",
@@ -1122,7 +1122,7 @@ function main() {
     const write = args.includes("--write-baseline");
     const roots = args.filter((arg) => !arg.startsWith("--"));
     const files = collectFiles(roots.length > 0 ? roots : ["src"]);
-    // 空集守卫（task-1109）：`files=0` 与「全绿」在读数上同形 —— 1072 的根因就是
+    // 空集守卫：`files=0` 与「全绿」在读数上同形 —— 根因就是
     // 「没扫到东西」被读成「没发现问题」。这条必须打在读数输出之前。
     if (files.length === 0) {
         console.error(
@@ -1180,7 +1180,7 @@ function main() {
     }
     const baseline = readBaseline();
     const result = compare(findings, baseline);
-    // 第二种失明形态（task-1109）：基线条目一条都没命中 ⇒ 20 条全 STALE。
+    // 第二种失明形态：基线条目一条都没命中 ⇒ 全部 STALE。
     // 这与「扫描集为空」是同一件事的另一种读数（扫描面偏了同样会全 STALE），
     // 所以同样报红，而不是只打 STALE 就 exit 0。
     const baselineTotal = Object.keys(baseline).length;

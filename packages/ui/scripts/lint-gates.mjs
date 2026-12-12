@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * lint-gates.mjs — 通用 keep-going 门执行器（task-28，方案 (a)，Lead 2026-11-18 裁定）
+ * lint-gates.mjs — 通用 keep-going 门执行器
  *
  * 为什么存在（判据级理由，不是「多跑几条」）：
  *   package.json 的 && 串联 ⇒ 前置门一红，后面所有门**静默不跑**，而输出处只写「前面红了」。
- *   实证（task-28 实测复现 / task-27 撞上）：oxfmt 一处格式漂移红了，oxlint + 3 个 check 门
- *   当轮**零输出**；同一族事故在 mise 层记为 D-1457-S1（「被并行 depends 首个失败掐掉」），
- *   task-176 实测无 -c 的 validate 5.4 s 即被快红掐死。门被永久遮住比开不了的门更糟（D-1074 同族）。
+ *   实证：oxfmt 一处格式漂移红了，oxlint + 3 个 check 门当轮**零输出**；
+ *   同一族事故在 mise 层是「被并行 depends 首个失败掐掉」，无 -c 的 validate 5.4 s 即被快红掐死。
+ *   门被永久遮住比开不了的门更糟。
  *
- * 本文件的定位（Lead 附加要求，防养出两套机制）：
+ * 本文件的定位（防养出两套机制）：
  *   **门清单是数据，从命令行传入或从外部调用 runGates(gates) 注入；runner 本身不含任何门名。**
- *   设计为**可被 mise 层复用**：task-30 收拾 mise.toml 里那 5 条 run = "...&&..." 门内链
+ *   设计为**可被 mise 层复用**：收拾 mise.toml 里那 5 条 run = "...&&..." 门内链
  *   （lint:agent / lint:runtime / check:types / check:config-schema / test:cli）时直接复用本 runner。
  *   **终态是方案 (b)**（复用 mise 自己的 -c continue-on-error）；届时本文件要么被 mise 任务调用、
  *   要么退役 —— 它只是把 ui 包的门先变诚实的过渡件，不是第二个长期实现。
@@ -23,7 +23,7 @@
  *   node scripts/lint-gates.mjs --gate="id=命令"                        # 同一形式的等号写法
  *   node scripts/lint-gates.mjs --selftest                              # 4 例自检（不碰仓库状态）
  *
- * 退出码聚合（镜像 A03-xihe/scripts/validate-run.mjs 的 aggregateExit 口径，同 run-e2e-static-gates.mjs）：
+ * 退出码聚合（镜像 `validate-run.mjs` 的 aggregateExit 口径，同 run-e2e-static-gates.mjs）：
  *   任一门 2（环境/用法档）⇒ 2 ｜ 否则任一门非 0 ⇒ 1 ｜ 全绿 ⇒ 0
  *
  * 为什么用 shell: true：pnpm 在本机以 cmd.exe 跑 script（实测 script-shell 未配置、

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * e2e 类型门（PLAN-0626 后续）。
+ * e2e 类型门。
  *
  * 背景：`packages/ui/tsconfig.json` 只 include `src/**` 与 `vite.config.ts`，`e2e/` **不在任何
  * tsconfig 覆盖内**，所以 e2e 的错误只能靠"跑一次 Playwright 才炸"发现。这里补一个静态门：

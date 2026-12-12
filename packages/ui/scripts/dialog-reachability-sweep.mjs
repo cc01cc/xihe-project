@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * 对话框主操作可达性扫描（task-120 候选 (a)，Lead 2026-11-18 批落地；report-only 不阻断，同 task-172 口径）。
+ * 对话框主操作可达性扫描：report-only 不阻断，主操作可达性才是判据。
  * 真判据主门：真触发点打开对话框（不用 store 直改），在 mock 真实数据量下量「主操作是否可达」。
  *
- * 操作定义（task-173 不变）：不可达 = 矩形视口外 且 无「用户能滚的有效容器」——
+ * 操作定义：不可达 = 矩形视口外 且 无「用户能滚的有效容器」——
  * 向上 walk 止于第一个 position:fixed；overflowY∈{auto,scroll} 且 scrollHeight>clientHeight；hidden 不算。
  *
  * 组成：
  *  - SITES 触发表：每站点 {id, route, pre?, open, panel, expect?, mobile?, covers, note?}。
- *    expect = D-1811 身份期望（主操作 testid 或精确文案）；对不上记 n/a 并警告，不猜身份。
+ *    expect = 主操作身份期望（testid 或精确文案）；对不上记 n/a 并警告，不猜身份。
  *  - 空心绿守卫：静态无约束清单（同 check-dialog-shape 口径）与 SITES 的 covers 差集 ⇒ UNCOVERED 报告
- *    （静态无约束但没人量 = 显式列出，不许消失 = D-1804；零命中当「没测到」不当「没问题」）。
+ *    （静态无约束但没人量 = 显式列出，不许消失；零命中当「没测到」不当「没问题」）。
  *  - 自检臂（--selftest）：变体 C（overflow:hidden 假绿）/ 变体 D（max-h-only 真不可达）/ 正例，
  *    证明「门能红」。不开浏览器不行（jsdom 量不了布局）。
  *
@@ -131,7 +131,7 @@ function PROBE(panelSel) {
     };
 }
 
-// ---- SITES 触发表（id / 路由 / 打开动作 / 面板选择器 / D-1811 身份期望 / 覆盖的源文件）----
+// ---- SITES 触发表（id / 路由 / 打开动作 / 面板选择器 / 身份期望 / 覆盖的源文件）----
 // expect：主操作身份期望（text 或 testid），对不上 ⇒ 该单元记 n/a + WARN（不猜身份）。
 // mobile：true ⇒ 加跑 375×667。covers：空心绿守卫用（静态无约束清单的 file:line 必须被某站点覆盖）。
 const INSTANCE_PRE = async (p) => {
@@ -248,7 +248,7 @@ const SITES = [
         open: (p) => p.getByTestId("instance-agents-create").click({ timeout: 8000 }),
         panel: '[data-testid="instance-agents-create-dialog"]',
         expect: { text: "创建" },
-        covers: ["src/components/settings/InstanceAgentsPanel.vue:628"], // task-201：task-191 抽屉提交推移 +40 行（原 588）
+        covers: ["src/components/settings/InstanceAgentsPanel.vue:628"], // 抽屉提交推移 +40 行（原 588）
     },
     {
         id: "instAgentEdit",
@@ -257,7 +257,7 @@ const SITES = [
             p.locator('[data-testid^="instance-agent-edit-"]').first().click({ timeout: 8000 }),
         panel: '[data-testid="instance-agents-edit-dialog"]',
         expect: { text: "保存" },
-        covers: ["src/components/settings/InstanceAgentsPanel.vue:692"], // task-201：原 652，+40
+        covers: ["src/components/settings/InstanceAgentsPanel.vue:692"], // 原 652，+40
     },
     {
         id: "instAgentDelete",
@@ -266,7 +266,7 @@ const SITES = [
             p.locator('[data-testid^="instance-agent-delete-"]').first().click({ timeout: 8000 }),
         panel: '[data-testid="instance-agent-delete-dialog"]',
         expect: { text: "删除" },
-        covers: ["src/components/settings/InstanceAgentsPanel.vue:795"], // task-201：原 755，+40
+        covers: ["src/components/settings/InstanceAgentsPanel.vue:795"], // 原 755，+40
     },
     {
         id: "instAgentSkills",
@@ -359,7 +359,7 @@ const SITES = [
         expect: { text: "创建" },
         covers: [],
     },
-    // task-201：task-191 新抽屉 AgentPrincipalDetailDrawer 的三层宿主触发点（各宿主列表行的「详情」键）。
+    // 新抽屉 AgentPrincipalDetailDrawer 的三层宿主触发点（各宿主列表行的「详情」键）。
     // 抽屉主体 DialogContent 自带 max-h-[85vh] overflow-y-auto（shape PASS）；此三站点只判主操作可达。
     {
         id: "apdInstance",
@@ -413,9 +413,9 @@ const NA_SITES = [
     { site: "ScheduledTaskPostponeDialog.vue:130", why: "权限门：行按钮 disabled（canManage 假）" },
     { site: "ScheduledTasksView.vue:809/843", why: "权限门：行按钮 disabled（canManage 假）" },
     {
-        // task-1069：环境页拆分后这段弹窗落在 components/environment/EnvironmentStatusPanel.vue。
+        // 环境页拆分后这段弹窗落在 components/environment/EnvironmentStatusPanel.vue。
         // 站点身份改用 **data-testid 锚点**而不是 `文件:行号` —— 行号在每次改这个文件时都会漂，
-        // 漂了还照样算「已知 n/a」就等于把覆盖缺口读成登记过（同 1067 要求 1(b) 的口径）。
+        // 漂了还照样算「已知 n/a」就等于把覆盖缺口读成登记过。
         site: "EnvironmentStatusPanel.vue workspace-release-confirm 发布",
         anchor: {
             file: "src/features/workspace/components/environment/EnvironmentStatusPanel.vue",
@@ -432,7 +432,7 @@ const NA_SITES = [
 
 // ---- 空心绿守卫：静态无约束清单（R1 口径，同 check-dialog-shape）与 SITES/NA 覆盖差集 ----
 const TAG_RE2 = /<(DialogContent|AlertDialogContent|SheetContent|DrawerContent)[\s\S]*?>/g;
-// task-201 方案A（Lead 批）：tracked∪未跟踪未忽略 ⇒ 新组件提交前即进门视野；干净树 --others 为空 ⇒ 行为逐字节不变。
+// tracked∪未跟踪未忽略 ⇒ 新组件提交前即进门视野；干净树 --others 为空 ⇒ 行为逐字节不变。
 const UNTRACKED = new Set(
     execFileSync("git", ["ls-files", "--others", "--exclude-standard", "--", "src"], {
         cwd: ROOT,
@@ -488,7 +488,7 @@ function coverageReport() {
 }
 
 /**
- * task-1069 要求 3：NA/SITES 站点的**锚点必须真的命中**，命中 0 ⇒ 红，不许静默跳过。
+ * NA/SITES 站点的**锚点必须真的命中**，命中 0 ⇒ 红，不许静默跳过。
  *
  * <p>旧形态是 `site: "WorkspaceEnvironmentView.vue:820 发布"` —— 文件拆分/加行后行号必漂，
  * 但门照旧把它读成「已知覆盖缺口」，覆盖缺口就永久隐身（§3.2 的「0 命中当没扫到」同族）。
@@ -538,7 +538,7 @@ async function selftest() {
             '<div style="height:900px"></div>'.repeat(1) +
             '<button id=bc style="display:block">删除</button></div></div>',
     );
-    // task-198：接 run()=真 PROBE（此前内联几何副本没测到门函数本体，空心绿风险 D-1804）。
+    // 接 run()=真 PROBE（内联几何副本测不到门函数本体，空心绿风险）。
     const c = await run("#pc");
     results.push({
         arm: "C",
@@ -550,7 +550,7 @@ async function selftest() {
     await mk(
         '<div style="position:fixed;inset:0"><div id=pd style="max-height:200px;overflow:visible"><div style="height:900px"></div><button id=bd style="display:block">删除</button></div></div>',
     );
-    // task-198：接 run()=真 PROBE（同臂 C，测门函数本体而非内联副本）。
+    // 接 run()=真 PROBE（同臂 C，测门函数本体而非内联副本）。
     const d = await run("#pd");
     results.push({
         arm: "D",
@@ -562,7 +562,7 @@ async function selftest() {
     await mk(
         '<div style="position:fixed;inset:0"><div id=pp style="overflow-y:auto;height:200px"><div style="height:900px"></div><button id=bp style="display:block">删除</button></div></div>',
     );
-    // task-198：接 run()=真 PROBE；byScroll 由 PROBE.measure 内部滚到底/顶判定并复位 scrollTop。
+    // 接 run()=真 PROBE；byScroll 由 PROBE.measure 内部滚到底/顶判定并复位 scrollTop。
     const ctrl = await run("#pp");
     results.push({
         arm: "control",
@@ -578,9 +578,9 @@ async function selftest() {
 async function main() {
     console.log("dialog-reachability-sweep（task-120 候选 (a)）base=" + BASE);
 
-    // task-1069 要求 3：锚点自检**先于环境探活**——锚点坏了说明登记表在说谎，
+    // 锚点自检**先于环境探活**——锚点坏了说明登记表在说谎，
     // 与「vite 没起」是两件事，不能被 exit 2（环境问题）盖过去，也不受 report-only 豁免：
-    // report-only 免的是**产品发现**，不免**门自身的失明**（task-1035 的 E_EMPTY_EXTRACTION 同族）。
+    // report-only 免的是**产品发现**，不免**门自身的失明**（E_EMPTY_EXTRACTION 同族）。
     const brokenAnchors = [...checkAnchors(SITES), ...checkAnchors(NA_SITES)];
     console.log(
         "anchors: checked=" +
@@ -676,7 +676,7 @@ async function main() {
                 await page.waitForSelector(site.panel, { state: "visible", timeout: 6000 });
                 await page.waitForTimeout(300);
                 rec.data = await page.evaluate(PROBE, site.panel);
-                // D-1811 身份核验：有 expect 就对；对不上 ⇒ n/a（不猜身份）。
+                // 身份核验：有 expect 就对；对不上 ⇒ n/a（不猜身份）。
                 if (rec.data && rec.data.primary && site.expect) {
                     const p = rec.data.primary;
                     const ok =
@@ -792,7 +792,7 @@ async function main() {
     process.exit(0);
 }
 
-// task-1069：`checkAnchors` 现在是**导出**的判据，反证夹具需要 import 本模块而不触发探针
+// `checkAnchors` 现在是**导出**的判据，反证夹具需要 import 本模块而不触发探针
 // （旧写法一 import 就跑 `main()`，读数里会混进 `server unreachable … exit 2`，
 // 把「anchor 断链」的反证证据盖掉）。守卫与仓内其它门一致：直接执行才跑。
 const invokedDirectly =

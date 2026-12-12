@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * oxlint warnings ratchet 门（task-171 ②；task-219 改为**按族**拦）。
+ * oxlint warnings ratchet 门：按 rule 族拦，不拦总数。
  *
- * <p>判据（Lead 2026-11-15 裁定，来源 task-217 盘点漏过 3 条新警告）：
+ * <p>判据：
  * <b>任一 rule 族的计数超过基线 ⇒ exit 1</b>；总数只打印、不拦。</p>
  *
- * <p>为什么不拦总数：总数会被「A 族 +2、B 族 −2」互相抵消而掩盖漂移 —— 2026-11-15 实测
+ * <p>为什么不拦总数：总数会被「A 族 +2、B 族 −2」互相抵消而掩盖漂移 —— 实测
  * `consistent-type-imports` +3 恰好有别的族 −3，只看总数看不出来。errors 恒为硬失败（基线只放宽 warnings）。</p>
  *
  * <p><b>默认 report-only</b>（exit 0，除非 errors &gt; 0）；`--enforce` 才按族 exit 1。
- * 接线在 `A03-xihe/mise.toml`（`check:lint-warnings` 与 `lint` 聚合）。</p>
+ * 接线在 `mise.toml`（`check:lint-warnings` 与 `lint` 聚合）。</p>
  *
  * 用法：
  *   node scripts/check-lint-warnings.mjs                     # 只报（report-only）
@@ -17,14 +17,14 @@
  *   node scripts/check-lint-warnings.mjs --enforce-total     # 旧语义（总数超基线即 exit 1），仅供对照
  *   node scripts/check-lint-warnings.mjs --write-baseline    # 生成/收缩基线（脚本写，勿手改；errors>0 时拒绝写盘）
  *   node scripts/check-lint-warnings.mjs --write-baseline --scope <前缀> [--scope …]
- *                                                            # task-36 收账边界：只吸收 scope 内的新增
+ *                                                            # 收账边界：只吸收 scope 内的新增
  *   node scripts/check-lint-warnings.mjs --write-baseline --allow-foreign
  *                                                            # 明确放行边界外新增（打印 + 基线留痕）
  *   node scripts/check-lint-warnings.mjs --list <rule>       # 打印该族当前所有 file:line
  *   node scripts/check-lint-warnings.mjs --from-json <path>  # 用已存盘的 oxlint JSON 代替现跑
  *   node scripts/check-lint-warnings.mjs --selftest          # 九例自检（退出码 0 = 全部与预期一致）
  *
- * 基线只许变小；变大必须在卡面写原因。**自愈单命令**见每次失败时的提示行。
+ * 基线只许变小；变大必须在提交说明里写原因。**自愈单命令**见每次失败时的提示行。
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -48,7 +48,7 @@ function optionValue(flag) {
     return value === undefined ? undefined : String(value);
 }
 
-/** 可重复选项（task-36 的 `--scope` 要能传多个写面前缀）。 */
+/** 可重复选项（`--scope` 要能传多个写面前缀）。 */
 function optionValues(flag) {
     const value = CLI.values[flag.slice(2)];
     if (value === undefined) return [];
@@ -68,9 +68,9 @@ function deepEqual(a, b) {
 }
 
 /**
- * task-228：**基线文件的格式由生成器负责**，不靠人记得再跑一次 oxfmt。
+ * **基线文件的格式由生成器负责**，不靠人记得再跑一次 oxfmt。
  *
- * <p>为什么必须机器做：`a6bc295dd` 那笔就是「脚本生成的账本没进 oxfmt」⇒ 整包
+ * <p>为什么必须机器做：曾经「脚本生成的账本没进 oxfmt」⇒ 整包
  * `pnpm run lint` 断在 `oxfmt --check` 步、`oxlint` 压根没跑到（只查脚本本身查不出来）。
  * 格式化放在生成期，并在写盘后**立刻自查** `oxfmt --check`：自查不过说明生成器坏了，直接 exit 2，
  * 而不是留下一份坏账本让下一个人替它跑格式。</p>
@@ -101,9 +101,9 @@ function formatBaseline(target = BASELINE) {
 }
 
 /**
- * task-230：`errors > 0` 时**拒绝写盘**（exit 2），保持文件原样。
+ * `errors > 0` 时**拒绝写盘**（exit 2），保持文件原样。
  *
- * <p>为什么必须拒绝、而不是「照写再 exit 1」：`task-228` 首轮重生时，别人一个**未跟踪的语法坏文件**
+ * <p>为什么必须拒绝、而不是「照写再 exit 1」：首轮重生时，别人一个**未跟踪的语法坏文件**
  * 就让生成物写进了 `errors: 1` —— 污染发生在 exit 1 之前，账本已被改坏。ratchet 台账里出现
  * `errors > 0` 等于把一次红**永久固化成基线**。判据用 **sha256 前后比对**证明「文件没被动过」，
  * 不用 mtime（同一秒内写回也能骗过 mtime）。</p>
@@ -160,7 +160,7 @@ function parseOxlintJson(text, label) {
 export function summarize(diagnostics) {
     const byRule = {};
     const locations = {};
-    // task-43：errors 也要能按区域归属 —— 否则测试区一个半成品语法错就能把产品门顶红，
+    // errors 也要能按区域归属 —— 否则测试区一个半成品语法错就能把产品门顶红，
     // 那与「测试债不该算产品债」是同一个病。
     const errorLocations = [];
     let errors = 0;
@@ -187,14 +187,14 @@ export function summarize(diagnostics) {
 // ── 区域（src / tests）───────────────────────────────────────────────────────
 
 /**
- * task-43 / D-1692：棘轮分区域。规范 SSOT：
+ * 棘轮分区域。规范 SSOT：
  * .agents/skills/test/references/test-lint-area-separation.md 第 3 节。
  *
- * 为什么必须分：同一套门槛同时管测试与产品代码会让测试债被算成产品债 —— 实测（2026-11-16）
+ * 为什么必须分：同一套门槛同时管测试与产品代码会让测试债被算成产品债 —— 实测
  * 432 条警告里 src 产品区 128 条、src 内测试 90 条、e2e 201 条、工具面 13 条；只要一条测试新增就能把
  * 产品门顶红，于是「产品债到底多少」这个问题永远答不出来。
  *
- * 分区域改的是「基线结构 + 判据分区」，不是收账边界（Lead task-43 硬约束 (1)）：
+ * 分区域改的是「基线结构 + 判据分区」，不是收账边界：
  * --write-baseline 的 --scope 语义一字不变，越界仍 exit 3。两者是两件事：
  * --area 回答「这个门该管谁」，--scope 回答「这次收账我允许吸收谁的新增」。
  */
@@ -297,9 +297,9 @@ function resolveArea(raw) {
 /**
  * 按区域比族：grownFamilies 的区域版（判据逻辑复用同一份，不新造一套）。
  *
- * <p><b>task-41 甲补了 added</b>：这里此前只回计数（{rule,count,before,diff}），
+ * <p><b>`added` 是后补的</b>：这里此前只回计数（{rule,count,before,diff}），
  * 所以区域路径丢了「点名新增 file:line」的能力 —— 门承诺的点名、以及 grownFamilies 注释里
- * 「基线无坐标就改用 --list 提示」的设计意图，都只活在旧链上。结果是 task-43 分区域改造后，
+ * 「基线无坐标就改用 --list 提示」的设计意图，都只活在旧链上。结果是分区域改造后，
  * 红门只报族与条数、不报是哪些文件，归因只能人肉（实测一轮 3 次探测才定位到 3 笔提交）。
  * </p>
  *
@@ -341,7 +341,7 @@ function fileOf(at) {
 /**
  * 「新增文件」差集 —— 旧链 grownFamilies 与区域链 grownFamiliesInArea **共用这一份**。
  *
- * <p>为什么必须共用：task-41 甲查出的点名缺失，根因就是区域链当年另写了一套只回计数的
+ * <p>为什么必须共用：曾查出的点名缺失，根因就是区域链当年另写了一套只回计数的
  * 比较函数；两套文案/两套判据迟早漂移。判据单位仍是 (族, 文件)：该文件在基线同族坐标里
  * 已出现 ⇒ 视为行号漂移/同文件新增，不列为新文件（否则一次注释重构会把整族报成新增）。</p>
  *
@@ -389,10 +389,10 @@ export function baselineAreaLocations(baseline) {
 }
 
 /**
- * task-36：`--write-baseline` 的**收账边界** —— 只许把「自己写面内」的新增写进基线。
+ * `--write-baseline` 的**收账边界** —— 只许把「自己写面内」的新增写进基线。
  *
  * <p>为什么需要：ratchet 的基线一旦把**别人在途**的新警告收进去，那批 WIP 就永久变成"合法存量"，
- * 等它真正合入时门不会再响，等它被放弃时基线又白涨一次。task-261 分批清账期间已反复踩到
+ * 等它真正合入时门不会再响，等它被放弃时基线又白涨一次。分批清账期间已反复踩到
  * （A 批在修、B 批新增，谁跑一次 `--write-baseline` 就把 B 批的账收了）。</p>
  *
  * <p>判据单位是 **(族, 文件)** 而不是单条 file:line —— 与「行号漂移不算新增」的既有口径一致：
@@ -480,8 +480,8 @@ export function grownFamilies(now, baseline) {
 }
 
 /**
- * task-43：**按区域**渲染报告。与旧 renderReport 并存而不是替换它 ——
- * 旧函数被 --selftest 的 14 例直接调用（那些例锁的是 task-36 的收账边界语义，
+ * **按区域**渲染报告。与旧 renderReport 并存而不是替换它 ——
+ * 旧函数被 --selftest 的 14 例直接调用（那些例锁的是收账边界语义，
  * 不能为了分区域去改动它们的调用形状，否则「边界语义有没有被改坏」就不再可证）。
  */
 /**
@@ -783,7 +783,7 @@ function selftest() {
         }
     }
 
-    // ⑨ task-230：errors > 0 时 writeBaseline **拒绝写盘** ⇒ 退出码 2 且文件 sha256 不变（收紧自「照写再 exit 1」）。
+    // ⑨ errors > 0 时 writeBaseline **拒绝写盘** ⇒ 退出码 2 且文件 sha256 不变（收紧自「照写再 exit 1」）。
     {
         const target = join(dir, "baseline-guarded.json");
         const original = '{\n    "total": 709,\n    "errors": 0\n}\n';
@@ -811,7 +811,7 @@ function selftest() {
         }
     }
 
-    // ⑩–⑭ task-36：`--write-baseline` 的收账边界（scope 外的他人新增不得被吸收）。
+    // ⑩–⑭ `--write-baseline` 的收账边界（scope 外的他人新增不得被吸收）。
     {
         const shaOf = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
         /** 按 `locations` 造一份 now/base 形状（byRule/total 由它派生，避免两处手写不一致）。 */
@@ -905,7 +905,7 @@ function selftest() {
         }
     }
 
-    // ⑮–⑱ task-43：棘轮分区域（byArea / --area 三态 / 旧基线无损迁移 / 产品门不放松）。
+    // ⑮–⑱ 棘轮分区域（byArea / --area 三态 / 旧基线无损迁移 / 产品门不放松）。
     // 这四条与 ⑩–⑭ 是**两件事**：⑩–⑭ 锁「收账边界」（--scope），⑮–⑱ 锁「判据分区」（--area）。
     {
         const shapeNow = (locationsByRule) => {
@@ -1015,8 +1015,8 @@ function selftest() {
             }
         }
     }
-    // ⑲–㉒ task-41 甲：**区域链的点名能力**。
-    // 此前 18 例全走旧链（grownFamilies + renderReport），而 task-43 起生产路径只有区域链
+    // ⑲–㉒ **区域链的点名能力**。
+    // 此前 18 例全走旧链（grownFamilies + renderReport），而分区域后生产路径只有区域链
     // ⇒ 区域链**零覆盖**，「点名能力丢了」这件事没有任何用例会红 —— 这才是这次回归真正的病根。
     // 这四条把区域链的产出、文案、无坐标降级提示、以及「added 不参与判定」的红线一起钉住。
     {
@@ -1192,7 +1192,7 @@ function main() {
     now.files = parsed.number_of_files;
 
     if (has("--write-baseline")) {
-        // task-43：收账要按区域记（--scope 前缀落在测试目录 ⇒ 记 tests 区），
+        // 收账要按区域记（--scope 前缀落在测试目录 ⇒ 记 tests 区），
         // 但**边界语义不变**：foreignGrowth 仍只看 (族, 文件) 计数差与 --scope 前缀。
         const nowAreasForBaseline = splitByArea(now);
         const previous = (() => {
@@ -1202,7 +1202,7 @@ function main() {
                 return null;
             }
         })();
-        // task-36：收账边界 —— 不吸收「别人在途」的新增（判据与边界说明见 foreignGrowth）。
+        // 收账边界 —— 不吸收「别人在途」的新增（判据与边界说明见 foreignGrowth）。
         const scopes = optionValues("--scope").map((scope) => scope.replace(/\\/g, "/"));
         const foreign = foreignGrowth(now, previous, scopes);
         if (foreign.length && !has("--allow-foreign")) {
@@ -1235,11 +1235,11 @@ function main() {
         }
         let payload = {
             $comment:
-                "oxlint warnings 基线（task-171 ② ratchet 门；task-219 起按族拦）。只能由 node scripts/check-lint-warnings.mjs --write-baseline 生成/收缩，勿手改；基线只许变小，变大须在卡面说明原因。",
+                "oxlint warnings 基线（按 rule 族拦的 ratchet 门）。只能由 node scripts/check-lint-warnings.mjs --write-baseline 生成/收缩，勿手改；基线只许变小，变大须在提交说明里写明原因。",
             total: now.total,
             errors: now.errors,
             files: now.files,
-            // task-43：棘轮分区域 —— 两区各自一份 byRule + total（规范 SSOT §3）。
+            // 棘轮分区域 —— 两区各自一份 byRule + total（规范 SSOT §3）。
             // 顶层 total/byRule 保留：它们是「全量读数」，供人读与旧消费者；门的判据改为按区域。
             byArea: Object.fromEntries(
                 AREAS.map((area) => [
@@ -1260,21 +1260,21 @@ function main() {
                 ]),
             ),
             // 计数降序；同计数按族名升序 —— 否则并列族的先后取决于 oxlint 扫描顺序，
-            // 跨机器/跨版本就可能翻序，把「重复生成两次 git diff 为空」这条幂等判据变成偶然成立（task-228）。
+            // 跨机器/跨版本就可能翻序，把「重复生成两次 git diff 为空」这条幂等判据变成偶然成立。
             byRule: Object.fromEntries(
                 Object.entries(now.byRule).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
             ),
             locations: Object.fromEntries(
                 Object.entries(now.locations).sort((a, b) => a[0].localeCompare(b[0])),
             ),
-            // task-36：只有真的用 --allow-foreign 吸收了边界外新增才写这个键（否则省略）——
+            // 只有真的用 --allow-foreign 吸收了边界外新增才写这个键（否则省略）——
             // 既让「谁放行了什么」在 diff 里可复核，也不破坏「同样内容再跑一次逐字节不变」。
             ...(foreign.length
                 ? { foreignAbsorbed: foreign.map((entry) => entry.rule + " " + entry.file) }
                 : {}),
             generatedAt: new Date().toISOString(),
         };
-        // task-228 ①：缩进 4（.oxfmtrc.jsonc 的 tabWidth: 4），随后由 formatBaseline() 交给 oxfmt 收口；
+        // ① 缩进 4（.oxfmtrc.jsonc 的 tabWidth: 4），随后由 formatBaseline() 交给 oxfmt 收口；
         // ② generatedAt 只在**内容真变**时刷新 —— 同一棵树连跑两次必须逐字节相同，否则
         // 「重复生成两次 git diff 为空」这条幂等判据永远不成立（时间戳每次都变）。
         const core = Object.fromEntries(
@@ -1318,11 +1318,11 @@ function main() {
         process.exit(now.errors === 0 ? 0 : 1);
     }
 
-    // task-43：按区域判（--area src|tests|all，默认 src = 产品门）
+    // 按区域判（--area src|tests|all，默认 src = 产品门）
     const areaSel = resolveArea(optionValue("--area"));
     const nowAreas = splitByArea(now);
     const baseAreas = areasOf(baseline);
-    // task-41 甲：区域链也要拿到**基线侧坐标**才点得出新增（areasOf 只回 byRule/total，坐标落在它返回值外面）。
+    // 区域链也要拿到**基线侧坐标**才点得出新增（areasOf 只回 byRule/total，坐标落在它返回值外面）。
     const baseLocsByArea = baselineAreaLocations(baseline);
     const legacyBaseline = !baseline.byArea && Object.keys(baseline.locations ?? {}).length === 0;
     const grownByArea = {};

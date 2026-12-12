@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 文件长度 ratchet 门（task-1030；task-1043 抽成跨模块共享引擎）。
+ * 文件长度 ratchet 门：UI 入口，判定引擎跨模块共享。
  *
  * 本文件现在是 **UI 兼容入口**：真正的判定逻辑在
- * `A03-xihe/scripts/file-size-shared.mjs`，这里只绑定 UI 的默认配置，
- * 保证 task-1030 的 CLI、导出与输出逐字节不变（现有 10 例测试与 lint 链零改动）。
+ * `packages/xhkit/src/gates/file-size-shared.mts`，这里只绑定 UI 的默认配置，
+ * 保证 CLI、导出与输出逐字节不变（现有测试与 lint 链零改动）。
  *
  * 为什么自研：oxlint 1.83.0 **不实现任何长度规则** —— `max-lines` /
  * `max-lines-per-function` / `max-statements` / `max-depth` / `complexity` /
@@ -13,13 +13,13 @@
  * 用法：
  *   node scripts/check-file-size.mjs                  # 只判（lint gate 用）
  *   node scripts/check-file-size.mjs --write-baseline --only <path>[,<path>…]
- *                                                     # 逐条吸收裁决过的条目（推荐；task-1068）
+ *                                                     # 逐条吸收裁决过的条目（推荐）
  *   node scripts/check-file-size.mjs --write-baseline --all --reason "<文本>" [--prune]
  *                                                     # 显式整批重写（必须写理由）
  *   node scripts/check-file-size.mjs --root <dir> [--root <dir> …]
  *   node scripts/check-file-size.mjs --baseline <path>
  *
- * 写盘口径（task-1068；判定与清单逻辑在 `A03-xihe/scripts/file-size-shared.mjs` 的 `planAbsorb`）：
+ * 写盘口径（判定与清单逻辑在 `packages/xhkit/src/gates/file-size-shared.mts` 的 `planAbsorb`）：
  *   * 不给 `--only` / `--all` ⇒ **拒绝**并 exit 1（旧行为是一次吸收该树全部增长 ⇒ 门永久失明）。
  *   * 点名不存在的条目 ⇒ `E_ONLY_UNKNOWN` exit 1；实际改写 0 条 ⇒ `E_ABSORB_EMPTY` exit 1。
  *   * 吸收前先打印清单（旧值→新值 + 是否跨 warn/error 线）；**抬高/新增后仍超 error 阈值**
@@ -44,12 +44,12 @@ export { countLines, mergeScans, toPosix } from "../../xhkit/src/gates/file-size
 const ROOT = resolve(import.meta.dirname, "..");
 const DEFAULT_BASELINE = join(ROOT, "file-size-baseline.json");
 
-/** 扫 `src/` 时要整体跳过的目录名（判据见卡面：测试 / 预览 / e2e 不是产品源文件）。 */
+/** 扫 `src/` 时要整体跳过的目录名（测试 / 预览 / e2e 不是产品源文件）。 */
 export const EXCLUDED_DIRS = Object.freeze(["__tests__", "preview", "e2e"]);
 
 /**
- * 阈值为首版取值（task-1030 要求 1）。行数是硬信号，字节兜住「一行几千字符」的极端文件；
- * `src/i18n/messages/**` 是文案密集区，按卡面放宽到 1200 行 error。
+ * 阈值取首版值：行数是硬信号，字节兜住「一行几千字符」的极端文件；
+ * `src/i18n/messages/**` 是文案密集区，放宽到 1200 行 error。
  */
 export const THRESHOLDS = Object.freeze({
     default: Object.freeze({
@@ -79,7 +79,7 @@ const UI_CONFIG = Object.freeze({
 });
 
 const BASELINE_COMMENT =
-    "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。";
+    "文件长度 ratchet 基线：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。";
 
 export function isExcluded(relPath) {
     return sharedIsExcluded(relPath, UI_CONFIG.excludeDirs);

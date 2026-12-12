@@ -1,9 +1,9 @@
 /**
- * gen-config-schema.mjs — PLAN-0764 T1.1 / task-138：从 CP config-schemas 生成前端 configSchemaCatalog.ts。
+ * gen-config-schema.mjs — 从 CP config-schemas 生成前端 configSchemaCatalog.ts。
  *
- * Why：实例层各域要字段级表单（T1.2 generic 渲染器 + T1.3 中文适配），字段清单手抄必然漂移（D-889）。
- * 参照物 = 已退役的 mock 侧生成器（task-127 的「生成器 + --check + 负例自红」形态）。
- * 本文件是产品侧唯一一份 schema 展平实现；mock 侧改为 import 本模块产物（Lead 2026-11-11 契约定死，防两套生成器漂移）。
+ * Why：实例层各域要字段级表单（generic 渲染器 + 中文适配），字段清单手抄必然漂移。
+ * 参照物 = 已退役的 mock 侧生成器留下的「生成器 + --check + 负例自红」形态。
+ * 本文件是产品侧唯一一份 schema 展平实现；mock 侧改为 import 本模块产物（契约定死，防两套生成器漂移）。
  *
  * Usage（cwd = packages/ui）：
  *   node scripts/gen-config-schema.mjs                 # 生成（写 src/lib/configSchemaCatalog.ts）
@@ -33,7 +33,7 @@ const outFile = argOf("--out")
     : path.resolve(uiRoot, "src/lib/configSchemaCatalog.ts");
 const check = process.argv.includes("--check");
 
-// 测试挂钩：--schemas <dir> / --out <file> 让单测能用夹具目录走正/负例（D-884 守卫要能自红）。
+// 测试挂钩：--schemas <dir> / --out <file> 让单测能用夹具目录走正/负例（守卫要能自红）。
 function argOf(name) {
     const i = process.argv.indexOf(name);
     return i >= 0 ? process.argv[i + 1] : undefined;
@@ -62,7 +62,7 @@ function leaf(key, node) {
         type = node?.additionalProperties?.type === "object" ? "map" : "json";
     else if (type === "array") type = "json";
     const field = { key, type: String(type ?? "string") };
-    // task-285：map 值型也要能渲染「每行只暴露该行真实可用的键」——
+    // map 值型也要能渲染「每行只暴露该行真实可用的键」——
     // 早先只给 type "map"，值对象的属性就丢了（`context-policy.models` 的 12 个按模型覆盖键、
     // `llm-provider.modelParams`）。只加这一个可选字段，不改既有 key/type 语义。
     if (field.type === "map") {

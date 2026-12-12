@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-filetree-ia.mjs — 文件面板信息架构门（task-939 / R76，用户 2026-11-24 实拍批注）。
+ * check-filetree-ia.mjs — 文件面板信息架构门。
  *
  * 为什么需要静态门：这批缺陷全是「**某个块挂在错误的容器里**」—— vitest 能测组件行为，
  * 但「文件页签里不该有 git 状态块 / 不该有整块声明卡片」是跨文件的位置契约
@@ -15,9 +15,9 @@
  *   FT4 声明动作必须在树行内（TreeNodeList 带 `nested-repo-declare`），
  *       且不得由面板顶部整块承载（与 FT2 互证：入口存在的位置必须是行内组件）。
  *   FT5 内部术语不得出屏：`声明为根` / `嵌套仓` / `Declare as root` / `Nested repo`
- *       在 zh/en 两侧的用户可见文案里都必须为 0 命中；本卡拥有的键必须两侧同时存在。
+ *       在 zh/en 两侧的用户可见文案里都必须为 0 命中；本门拥有的键必须两侧同时存在。
  *       取数面**跟随聚合入口** `src/i18n/index.ts`（见下方 I18N_INDEX），并且**输出两侧叶子键数**：
- *       任一 locale 取到 0 个键 ⇒ 红（task-1035 教训：「抽取为空」不等于绿）。
+ *       任一 locale 取到 0 个键 ⇒ 红（「抽取为空」不等于绿）。
  *   FT6 布局读数口径（`--ax`）：文件树可见高度 ≥ 面板高度 60%（改前实测 13.5% / 9.3%）。
  *       —— 「文件树可见高度」= **树的滚动容器**与面板的相交高度（不是树的内容高：内容只有
  *       三行时恒等于 92px，量不出顶部块被挤掉的那部分）。改前该容器被 git 状态块 +
@@ -57,13 +57,12 @@ export const FILES = Object.freeze({
 });
 
 /**
- * task-1069：取数面改为**跟随聚合入口**，不再钉死 `messages/workspace.ts` 单文件。
+ * 取数面**跟随聚合入口**，不再钉死 `messages/workspace.ts` 单文件。
  *
  * <p>旧写法（`FILES.i18n` + 整文件文本切分）隐含两个假设：① workspace 域永远是一个文件；
- * ② 该文件里的键顺序就是 zh/en 两块连续文本。task-1027 按域拆成 32 个文件时它侥幸还对，
- * 但 task-1062 把 `workspace.ts` 再切成分片后就会**抽到 0 个键**：键还在盘上、门却说
- * 「缺 nestedRepoDeclare」，12 条 FT5 假红（本轮实测复现过同形态）。这与 task-1035
- * 那次 `check-a11y-label-refs` 抽 3,773 → 0 却仍 exit 0 是同一族缺陷的两面 ——
+ * ② 该文件里的键顺序就是 zh/en 两块连续文本。按域拆文件、再把 `workspace.ts` 切成分片后
+ * 就会**抽到 0 个键**：键还在盘上、门却说「缺 nestedRepoDeclare」，12 条 FT5 假红。
+ * 这与「抽取 3,773 → 0 却仍 exit 0」是同一族缺陷的两面 ——
  * **门的取数面必须跟着真实聚合源走**。</p>
  *
  * <p>现在按 `src/i18n/index.ts` 的 import 顺序逐域求值，只取 `workspace` 根下的叶子并按
@@ -79,7 +78,7 @@ export const I18N_INDEX = "src/i18n/index.ts";
 export const I18N_ROOT_NAME = "workspace";
 
 /** 必须同时取到键的 locale；缺一或取到 0 个 ⇒ 红。 */
-// task-1440：UI locale 规范值（与 src/i18n/locales.ts SSOT 派生的 message 根键一致）。
+// UI locale 规范值（与 src/i18n/locales.ts SSOT 派生的 message 根键一致）。
 export const LOCALE_NAMES = ["zh-Hans", "en"];
 
 /** FT6 判据：文件树可见高度占面板高度的最小比例。 */
@@ -123,7 +122,7 @@ function withoutComments(template) {
 
 /**
  * 与 `src/i18n/flatten-keys.ts` 同源的域导入识别正则（三种聚合入口写法都要认：
- * 普通域 `import { messages as x }`、分片具名 `import { shardMessages as x }`（task-1108）、
+ * 普通域 `import { messages as x }`、分片具名 `import { shardMessages as x }`、
  * 旧分片形态 `import * as x`（保留兼容））。**勿单独改这里** ——
  * 改 `flatten-keys.ts` 必须同批改这里，否则本门与真实消费方口径分叉。
  */
@@ -138,8 +137,7 @@ export const DOMAIN_IMPORT =
  * 静默少算一个域继续判（那正是「门说绿、键其实没了」）。</p>
  * <p>`E_DOMAIN_HAS_IMPORT`：`messages/` 下的任何文件再 import 别的文件 ⇒
  * `scripts/check-i18n-key-invariant.mjs:75` 的动态 `import()` 会直接
- * `ERR_MODULE_NOT_FOUND` 崩门。这里提前点名并 exit 2，把这条未写下来的契约显式化
- * （task-1062 必读）。</p>
+ * `ERR_MODULE_NOT_FOUND` 崩门。这里提前点名并 exit 2，把这条未写下来的契约显式化。</p>
  *
  * <p>求值用 Node 24 的原生 `require()`（.ts 由类型擦除直接加载），不再用 `new Function`
  * —— 后者是动态求值（oxlint `no-new-func`），且拿不到模块的真实导出面。</p>
@@ -180,7 +178,7 @@ function walkLeaves(node, prefix, out) {
  *
  * <p>同时认两种形态：① 单文件域（`messages/workspace.ts` 自带 `workspace` 根）；
  * ② 平铺兄弟分片（`messages/workspace-*.ts` 各自 `export const i18nRoot = "workspace"`）。
- * ⇒ 1062 拆或不拆、拆完再合回去，本门都读得到。</p>
+ * ⇒ 拆或不拆、拆完再合回去，本门都读得到。</p>
  *
  * <p>同一路径被两个来源声明 ⇒ `E_ROOT_COLLISION` 抛错。这是深合并语义
  * （`src/i18n/shard-merge.ts`：同名叶子抛 `I18nMergeConflictError`）的镜像；旧文本切分
@@ -232,7 +230,7 @@ export function collectRootLeaves(root) {
 }
 
 /**
- * 与真实消费方口径对拍（task-1069）。
+ * 与真实消费方口径对拍。
  *
  * <p>本门的取数面自己实现了一遍「按聚合入口读 i18n」，那就必须**机械证明**它和
  * `flattenI18nKeys`（虚拟模块 `virtual:xihe-i18n-keys` 与 `test-utils/i18nKeys.ts` 走的
@@ -305,7 +303,7 @@ export function evaluate(sources) {
         );
     }
     if (!locales || locales.size === 0) {
-        // task-1035 同族：抽取为空必须红，不能「什么都没读到」当作通过。
+        // 抽取为空必须红，不能「什么都没读到」当作通过。
         problems.push("FT5 取数面读到 0 个 locale（脚本口径失效，非绿）");
     } else {
         for (const name of LOCALE_NAMES) {
@@ -346,7 +344,7 @@ export function evaluate(sources) {
  *
  * <p>`reading` 必须一路带到输出层：本门的验收口径是「输出 spec 命中数与问题数两个数」，
  * 只报 exit 0 等于换个地方假绿。上一版这里把 `collectRootLeaves` 的结果就地丢掉，
- * `--json` 就打出 `domainCount: 0 / leafCounts: {}` 却仍 exit 0 —— 正是 task-1055 的形态。</p>
+ * `--json` 就打出 `domainCount: 0 / leafCounts: {}` 却仍 exit 0 —— 只报 exit 0 等于换个地方假绿。</p>
  */
 function loadSources(root) {
     const sources = {};
@@ -509,9 +507,9 @@ function runSelftest(root) {
             },
             "FT5",
         ),
-        // FT5 反证 D（task-1069 新增，本轮实测的原始故障形态）：取数面读到 0 个键。
+        // FT5 反证 D（实测的原始故障形态）：取数面读到 0 个键。
         // 旧写法在这种情况下只会报「缺 6 个键」，而如果 OWNED_KEYS 哪天也空了，
-        // 旧门就**全绿**通过 —— 抽取为空必须独立判红（task-1035 同一条教训）。
+        // 旧门就**全绿**通过 —— 抽取为空必须独立判红。
         expectFail(
             "locale 取到 0 个叶子键（抽取为空必红）",
             (s) => {
@@ -530,7 +528,7 @@ function runSelftest(root) {
             },
             "FT5",
         ),
-        // FT5 反证 F（task-1069）：本门取数面与真实消费方（`flattenI18nKeys`）键集合分叉
+        // FT5 反证 F：本门取数面与真实消费方（`flattenI18nKeys`）键集合分叉
         // ⇒ 必须红。这条钉的是「注释说同源」不可信 —— 只有每次都真的对拍才不会悄悄分叉。
         expectFail(
             "取数面与 flattenI18nKeys 口径分叉",
@@ -607,7 +605,7 @@ async function runAx(workspaceUrl) {
             .locator('[data-testid="workspace-file-tree"] [role="treeitem"]')
             .first()
             .waitFor({ state: "visible", timeout: 60000 });
-        // 等有限次动画结束再量（task-924 口径：无限循环动画不参与）。
+        // 等有限次动画结束再量（无限循环动画不参与）。
         await page.evaluate(async () => {
             const finite = document
                 .getAnimations()
@@ -774,7 +772,7 @@ async function main() {
     process.exit(report(evaluate(sources), Boolean(args.json), reading));
 }
 
-// task-1069：`collectRootLeaves` / `compareWithFlattenKeys` 现在是**导出**判据，反证夹具
+// `collectRootLeaves` / `compareWithFlattenKeys` 现在是**导出**判据，反证夹具
 // 需要 import 本模块而不触发真浏览器探针（`--ax`）与 `process.exit`。旧写法一 import 就
 // 跑 `main()`，判据无法被复用测试 —— 这正是本轮踩到 `check-i18n-key-invariant` 时的形态。
 const invokedDirectly =

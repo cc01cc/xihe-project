@@ -1,36 +1,36 @@
 #!/usr/bin/env node
 /**
- * 对话框形态静态扫描（task-120 候选 (b)，Lead 2026-11-18 批落地；report-only 纯打印不接 ratchet）。
+ * 对话框形态静态扫描：只判形态与宽度档位，report-only 纯打印不接 ratchet。
  *
  * ⚠️ 第一行输出即强制警示：本门只判形态，证明不了可达性。内容真实高度 / fixed 边界 / 权限门都看不到；
- * 主操作可达性由 dialog-reachability-sweep.mjs（候选 (a)，真判据）判。本门是给它减负的路障，不是替代。
+ * 主操作可达性由 dialog-reachability-sweep.mjs（真判据）判。本门是给它减负的路障，不是替代。
  *
- * 规则（task-173 变体 D 已证伪「max-h 单独够」，故 R1 必须 overflow-y-auto|scroll）：
+ * 规则（「max-h 单独够」已被证伪，故 R1 必须 overflow-y-auto|scroll）：
  *  - R1 每个 DialogContent / AlertDialogContent / SheetContent / DrawerContent 内容面板必须自带
  *    overflow-y-auto|overflow-y-scroll（或内部有明确滚动区 —— 静态判不出，标 WARN 人工确认）。
  *  - R2 有 max-h-* 时值必须视口相对（vh/dvh/calc(100vh…)），不得固定 px。
  *  - R3 overflow-hidden 只在「内部另有滚动区」结构里放行（CommandDialog / ProviderHub picker 正例）⇒ WARN。
- *  - 动态 :class 拼接覆盖不全（task-119 同边界）⇒ 站点行标 dynamic，结论降级为「无法判定」。
+ *  - 动态 :class 拼接覆盖不全 ⇒ 站点行标 dynamic，结论降级为「无法判定」。
  *
- * 覆盖边界（脚本自己在输出里打印，防空心绿 D-1804）：
- *  - task-1553 起命中面 = vendor 四类标签 + **手写模态面板**（两条可静态识别的判据，见下 collectModalSites）。
+ * 覆盖边界（脚本自己在输出里打印，防空心绿）：
+ *  - 命中面 = vendor 四类标签 + **手写模态面板**（两条可静态识别的判据，见下 collectModalSites）。
  *    手写模态同样受既有形态判据（R1/R2/R3）约束，并新增宽度档位判据（R4）。
  *  - 只扫 `<template>` 区，且先按原偏移掩掉 HTML 注释：prose 里的 `role="dialog"` 字样不能被读成标签（假阳）。
- *  - 形态 PASS ⇏ 可达；本门仍是形态/宽度 only，可达性归 dialog-reachability-sweep.mjs（候选 (a)）。
+ *  - 形态 PASS ⇏ 可达；本门仍是形态/宽度 only，可达性归 dialog-reachability-sweep.mjs。
  *  - mock 数据量决定不了真实内容高度；形态 FAIL ⇒ 一定可疑，形态 PASS ⇏ 可达。
  *
- * 宽度档位 R4（task-1553）：判据与 `dialogWidthSmVariants.spec.ts` 同源，宽度只能来自 `DIALOG_WIDTH_TIERS`
+ * 宽度档位 R4：判据与 `dialogWidthSmVariants.spec.ts` 同源，宽度只能来自 `DIALOG_WIDTH_TIERS`
  *  —— `width="confirm|form|config|workbench"`、或引用 `dialogWidthClass` / `sheetWidthClass`。
  *  class 裸写 `max-w-*` ⇒ FAIL；固定 `w-*` 宽度（抽屉/磁贴常见）⇒ WARN 不判红；动态 `:class` ⇒ UNSURE。
- *  档位定义是 `src/components/ui/dialog/dialogWidths.ts` 的 SSOT：本脚本只 import，不改（要求 4）。
+ *  档位定义是 `src/components/ui/dialog/dialogWidths.ts` 的 SSOT：本脚本只 import，不改。
  *
- * 退出码：默认恒 0（report-only）。存量 47 条形态 FAIL 不得拦住任何人（硬裁定）。
+ * 退出码：默认恒 0（report-only）。存量形态 FAIL 不得拦住任何人。
  *  - `--enforce`：存在形态 FAIL ⇒ 1（既有语义，未接聚合，保持不变）。
- *  - `--fail-on-new`（**默认 false**，task-1553）：只拦「基线里没有的新增 FAIL」（形态轴 + 宽度轴）⇒ 1。
+ *  - `--fail-on-new`（**默认 false**）：只拦「基线里没有的新增 FAIL」（形态轴 + 宽度轴）⇒ 1。
  *    基线缺失 ⇒ 判定不了「新增」，印 `E_BASELINE_MISSING` 后仍 exit 0（宁可漏拦，不可把他人存量判红）。
  *  - `--write-baseline` / `--baseline <path>`：只在显式要求时写盘；默认基线
- *    `packages/ui/scripts/dialog-shape-baseline.json`（**本卡未创建**，建基线需 LEAD 裁定）。
- * 转阻断前置条件（要求 3）：**FAIL 归零，或已建基线**。两者都没成立前，本门不得进 `validate`/`lint` 聚合，
+ *    `packages/ui/scripts/dialog-shape-baseline.json`（**当前未创建**，建基线需显式裁定）。
+ * 转阻断前置条件：**FAIL 归零，或已建基线**。两者都没成立前，本门不得进 `validate`/`lint` 聚合，
  * 也不得把默认改成阻断 —— 存量红会立刻卡死所有人。
  * 用法：node scripts/check-dialog-shape.mjs [--enforce] [--fail-on-new] [--baseline <path>] [--write-baseline]
  */
@@ -47,7 +47,7 @@ import { DIALOG_WIDTH_TIERS, isDialogWidthTier } from "../src/components/ui/dial
 
 const ROOT = resolve(import.meta.dirname, "..");
 const TAGS = ["DialogContent", "AlertDialogContent", "SheetContent", "DrawerContent"];
-// task-198：删 TAG_RE 死代码——实际扫描用下方局部 re（[\s\S]*? 多行版）；TAGS 仍被 re 复用。
+// 实际扫描用下方局部 re（[\s\S]*? 多行版）；TAGS 仍被 re 复用。
 
 const ARGS = process.argv.slice(2);
 const ENFORCE = ARGS.includes("--enforce");
@@ -64,7 +64,7 @@ console.log(
     "形态 only 证明不了可达性 —— 本门只拦形态，不判主操作可达；可达性由 dialog-reachability-sweep 判（D-1721）。",
 );
 
-// task-201 方案A（Lead 批）：tracked∪未跟踪未忽略 ⇒ 新组件提交前即进形态门视野；干净树 --others 为空 ⇒ 行为不变。
+// tracked∪未跟踪未忽略 ⇒ 新组件提交前即进形态门视野；干净树 --others 为空 ⇒ 行为不变。
 function gitSrcFiles(args) {
     return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
         .split(/\r?\n/)
@@ -80,7 +80,7 @@ function listVueFiles() {
         "--",
         "src",
     ]);
-    // 只排除四个 vendor 原语包装本体（内容 overflow 是调用方责任；同 task-173 inventory 口径）；
+    // 只排除四个 vendor 原语包装本体（内容 overflow 是调用方责任；与 inventory 同口径）；
     // ui/ 下其它组合件（CommandDialog 等）仍是使用点，要计入。
     const PRIMITIVE =
         /src\/components\/ui\/(dialog\/(DialogContent|DialogScrollContent)|alert-dialog\/AlertDialogContent|sheet\/SheetContent|drawer\/DrawerContent)\.vue$/;
@@ -109,7 +109,7 @@ function* tagSites(file) {
             line,
             tag: m[1],
             cls: cls ? cls[1] : "",
-            // task-1553：宽度轴要读属性原文（width="…" / :class 字面量），与形态轴共用同一站点。
+            // 宽度轴要读属性原文（width="…" / :class 字面量），与形态轴共用同一站点。
             attrs: tag.slice(m[1].length + 1),
             dynamic: dcls,
             untracked: UNTRACKED.has(file),
@@ -117,7 +117,7 @@ function* tagSites(file) {
     }
 }
 
-// ── task-1553：手写模态命中面 + 宽度档位 R4 ────────────────────────────────
+// ── 手写模态命中面 + 宽度档位 R4 ───────────────────────────────────────────
 
 const VOID = new Set([
     "area",
@@ -253,7 +253,7 @@ function isBackdrop(attrs) {
 /**
  * overlay 子元素是否为「面板」候选。
  * 只认卡片形面板（`bg-card|bg-background|bg-popover` + `border`/`shadow`/`rounded`），
- * 这正是 task-1552 那 5 处手写模态的形状；以此排除：
+ * 这正是手写模态的形状；以此排除：
  *  - 拖拽提示层 `ImageUpload.vue`（`p-8 rounded-2xl border-2 ... bg-card` 但位于 `isDragOver` 视觉提示容器，
  *    容器本身无 `@click.self` 关闭契约、只是提示）；
  *  - 装饰性媒体 `ImagePreview.vue` 的 `<img>`（img 不是容器，且由 `max-w-[95vw]` 视口相对限宽）；
@@ -269,11 +269,11 @@ function isPanelChild(child) {
 }
 
 /**
- * 手写模态命中判据（要求 1，两条并列，均可静态识别）：
+ * 手写模态命中判据（两条并列，均可静态识别）：
  *  A) ARIA 模态语义：`role="dialog"` / `role="alertdialog"` / `aria-modal="true"`，且不是 vendor 标签。
  *     面板自己带 class，宽度/形态就落在它身上（BaseModal / ResourcesLayout 抽屉 / SessionList 确认框）。
  *  B) `fixed inset-0` + flex/grid 居中的**容器**：取其**直接子元素**当面板
- *     （task-1552 改前 ProviderHub / FileImportDialog / WorkspaceSourceImportDialog 就是这个形状——
+ *     （ProviderHub / FileImportDialog / WorkspaceSourceImportDialog 就是这个形状——
  *      宽度 `max-w-*` 写在子元素上，只看容器本身必然漏）。
  *     只扫直接子元素，不扫全子树：正文里 `max-w-md` 限宽的段落不是面板，判它会假阳。
  *     裸 backdrop / 无居中的 fixed 元素（AppLayout 遮罩、SessionItem 右键菜单捕获层）不进命中面。
@@ -314,7 +314,7 @@ function handwrittenSites(file, src) {
         }
         if (!overlay) continue;
         // 拖拽提示层（"把图片拖到这"）不是模态面板：容器无 `@click.self` 关闭契约、无 role 语义，
-        // 只是拖拽状态下的视觉提示（task-1553 实测 ImageUpload.vue 的假阳）。
+        // 只是拖拽状态下的视觉提示（实测 ImageUpload.vue 的假阳）。
         if (/isDragOver|dragOver|dropActive|isDropping/.test(node.attrs)) continue;
         // 直接子元素 = 紧随其后、depth === node.depth+1 且尚未跳出本容器区间的第一个标签。
         for (let j = i + 1; j < all.length; j += 1) {
@@ -408,7 +408,7 @@ function classify(site) {
 const sites = [];
 for (const f of listVueFiles()) for (const s of tagSites(f)) sites.push(s);
 
-// task-1553：把手写模态并入命中面（vendor 标签之外的 ARIA 面板 / overlay 面板）。
+// 把手写模态并入命中面（vendor 标签之外的 ARIA 面板 / overlay 面板）。
 // vendor 原语本体已在 PRIMITIVE 排除，这里再排除同一文件里的自引用重复命中。
 const HANDWRITTEN = [];
 for (const f of listVueFiles()) {
@@ -447,7 +447,7 @@ for (const v of ["FAIL", "WARN", "UNSURE", "PASS"]) {
     if (groups[v].length > 80) console.log("  … 共 " + groups[v].length + " 处，截断显示");
 }
 
-// 宽度轴单列（与形态轴并列，不替换）：task-1552 的 5 处现在应落在此处的 PASS 侧。
+// 宽度轴单列（与形态轴并列，不替换）：改前那 5 处现在应落在此处的 PASS 侧。
 for (const v of ["FAIL", "WARN", "UNSURE"]) {
     console.log("");
     console.log("== 宽度 R4 " + v + " (" + width[v].length + ") ==");

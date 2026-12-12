@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// task-176（问题②，Lead 2026-11-18 照批规则草案）：UI 单测的**增量入口** test:ui:changed。
-//
-// 定位：慢档（全量 vitest ~604 s 串行）的可执行增量入口，收尾默认；全量留里程碑/申请窗口前（R2 不变）。
+// UI 单测的**增量入口** test:ui:changed。
+
+// 定位：慢档（全量 vitest ~604 s 串行）的可执行增量入口，收尾默认；全量留里程碑/申请窗口前。
 // 选择规则（保守并集，宁多勿漏 ⇒ 安全不假绿）：
 //   ① 改动本身是 spec ⇒ 直选；
 //   ② 改动是组件/模块 ⇒ 同名共置 spec（basename 跨 __tests__ 匹配）∪ 静态导入可达 spec（反向导入图 BFS）；
@@ -11,7 +11,7 @@
 //   vi.mock；mock-aware 剪枝列二期）。残余漏选风险（全局注册/懒加载/provide-inject）由 ③+②共置+④ 兜底。
 // 解析用 **TypeScript 编译器 API**（ts.createSourceFile 走 Import/Export/动态 import）+ **vue/compiler-sfc**
 //   抽 .vue 的 <script> 块——成熟 parser，零新增依赖（typescript/vue 已在 devDep），禁手写正则 parser。
-//
+
 // 跑法：mise run test:ui:changed（report-only 观察窗，不接 validate）
 //       node scripts/test-ui-changed.mjs --print-only   # 只列选择不自跑
 //       node scripts/test-ui-changed.mjs --full         # 强制全量
@@ -41,7 +41,7 @@ const GLOBAL_PATTERNS = [
     /^src\/tests\/setup\.ts$/,
     /^src\/main\.ts$/,
     /^src\/router\//,
-    // task-1027：locale 按域拆到 src/i18n/messages/*.ts 后，只有聚合入口与 locale 运行时
+    // locale 按域放在 src/i18n/messages/*.ts 后，只有聚合入口与 locale 运行时
     // 仍需回退全量；单域文案改动按普通模块走 import-graph 选测。
     /^src\/i18n\/index\.ts$/,
     /^src\/i18n\/locale\.ts$/,
@@ -224,9 +224,9 @@ export function select(opts, changedOverride) {
                 if (!selected.has(r)) selected.set(r, "colocated:" + m);
             }
         }
-        // task-1027：`messages/<域>.ts` 是纯文案数据叶，唯一消费者是聚合入口 `index.ts`。
+        // `messages/<域>.ts` 是纯文案数据叶，唯一消费者是聚合入口 `index.ts`。
         // 走普通反向图会经 index.ts 扇出到全 UI（实测 workspace 域可达 286 spec > hub 阈值），
-        // 必然回退全量，丢了本卡的收益。这里改选 i18n 文案门禁 spec（真正断言键/文案的层），
+        // 必然回退全量，丢了增量的收益。这里改选 i18n 文案门禁 spec（真正断言键/文案的层），
         // 不再沿 aggregator 扇出；产品 spec 断言的是键而不是字面量文案。
         if (m.startsWith(I18N_MESSAGES_PREFIX)) {
             for (const sp of allSpecs) {

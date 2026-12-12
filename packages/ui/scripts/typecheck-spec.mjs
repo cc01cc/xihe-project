@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * spec 类型门（task-1055）。
+ * spec 类型门。
  *
  * 背景：`packages/ui/tsconfig.json` 的 `exclude` 同时排除了
  * `src/…/__tests__/…`、`src/…/*.spec.ts`、`src/test-setup.ts`，所以
@@ -10,12 +10,12 @@
  * 本门用独立配置 `tsconfig.spec.json` 覆盖测试文件，并且**同时输出两个数**：
  *   files=<参与编译的 spec 文件数>  errors=<类型错误数>
  * 判据：
- *   1. files === 0 ⇒ exit 1（抽取为空即红，task-1035 同一条教训）；
+ *   1. files === 0 ⇒ exit 1（抽取为空即红）；
  *   2. 基线覆盖只增不减：基线里的 spec 不再出现 ⇒ exit 1；
  *   3. 错误按 (文件, TS 码) 计数，只许缩小：新增或超出基线 ⇒ exit 1；
  *   4. 编译器自身失败但解析不出诊断 ⇒ exit 2（判不了不等于通过）。
  *
- * 为什么不要求 errors === 0：当前存量 493 条（task-1055 before.txt）已按
+ * 为什么不要求 errors === 0：当前存量 493 条已按
  * 三档归卡/规则级处置，本门先保证「测试文件真的被编译」且「不新增错误」。
  * 基线只允许缩小：修好一条就从基线删一条，门会打印可收账条目。
  *

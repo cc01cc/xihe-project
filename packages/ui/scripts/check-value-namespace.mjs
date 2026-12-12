@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 值命名空间导入检查器（task-261 / Lead 裁定 A1，2026-11-15）。
+ * 值命名空间导入检查器。
  *
  * <p><b>为什么存在</b>：oxlint 的 import/no-namespace 判据过宽 —— 它对 import type * as 照样报，
  * 而 type-only 命名空间在运行时被完全擦除、不产生任何命名空间对象，该规则的立法目的
@@ -11,7 +11,7 @@
  * <p><b>本检查器做的事比原规则少</b>：只接管「值命名空间」那一半（import * as X / import def, * as X），
  * 放行 import type * as。不是自研替代 oxlint。
  * 登记行见 docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md 的
- * lint-rule-registry 区间（task-178 B1 外置）。</p>
+ * lint-rule-registry 区间（登记册外置）。</p>
  *
  * <p><b>已知盲区（诚实登记）</b>：① 只看静态 import 声明，动态 import() 不在判据内（它本就是
  * 取运行时模块对象的正规写法）；② 注释里的 import 不算（先剥注释）；③ 不做 AST，跨语句的极端
@@ -32,8 +32,8 @@ const VALUE_NS =
     /import\s+(?!type\b)([^;]*?)\*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)\s+from\s+["']([^"']+)["']/g;
 
 /**
- * 退出判定（task-1080）：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
- * 在旧读数上同形，正是 1072 那次门失明的形态。纯函数，供 selftest 直接反证。
+ * 退出判定：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
+ * 在读数上同形，正是门失明的形态。纯函数，供 selftest 直接反证。
  */
 export function verdict(scannedCount, hitCount) {
     if (scannedCount === 0) return 1;
@@ -147,7 +147,7 @@ function selftest() {
                     fx.expect,
             );
         }
-        // task-1080 空集反证：扫描集 0 个文件 ⇒ verdict 必须非 0（「没扫到」不等于绿）
+        // 空集反证：扫描集 0 个文件 ⇒ verdict 必须非 0（「没扫到」不等于绿）
         const emptyCases = [
             ["empty 目录 ⇒ exit 1", 0, 0, 1],
             ["有文件无命中 ⇒ exit 0", 3, 0, 0],

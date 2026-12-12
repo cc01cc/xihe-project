@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// task-1027：把 `src/i18n/index.ts` 里 `messages` 的两个 locale 块按 32 个顶层域切成
+// 把 `src/i18n/index.ts` 里 `messages` 的两个 locale 块按 32 个顶层域切成
 // `src/i18n/messages/<域>.ts`，`index.ts` 只留聚合 import 与 createI18n。
-//
+
 // 纯结构搬移：用 TypeScript 编译器 API 取每个顶层属性的源码切片（含其前导注释），
 // 逐字节写入域文件 —— 键名、值、locale 名一律不改。域文件里的属性顺序与缩进保持原样。
-//
+
 // 用法：
 //   node scripts/split-i18n-messages.mjs                 # 只打印计划（不落盘）
 //   node scripts/split-i18n-messages.mjs --write         # 执行拆分
@@ -19,20 +19,21 @@
 //       expectedLeaves。键只能跟着它已经在的分片走，不做语义猜测；清单里的键在分片里
 //       消失则直接报错（丢键不是漂移）。
 //   node scripts/split-i18n-messages.mjs --shard settings --drop <file>:<key,...> --write
-//     → task-2167：从**清单**删掉指定分片的键并重算 expectedLeaves，再从该分片源文件里删掉
+//     → 从**清单**删掉指定分片的键并重算 expectedLeaves，再从该分片源文件里删掉
 //       两 locale 的同名属性；每键都必须先在源文件里消失（删不存在/已删的键直接报错）。
 //       「键在清单里消失」不是漂移，所以不走 --write-manifest（那条路径会把它回填）。
+
 //   node scripts/split-i18n-messages.mjs --shard all --check
 //     → 对 `messages/*.shards.json` 全部域逐个跑 --check；任一域 findings>0 即 exit 1。
-//   node scripts/split-i18n-messages.mjs --shard settings --split settings-resources:settings-instance-data:instanceResources --write
-//     → task-1972：从已落盘分片再拆一个子树到新分片。格式 `<目标文件>:<源文件>:<点路径>`；
+//   node scripts/split-i18n-messages.mjs --shard settings --split <目标>:<源>:<点路径> --write
+//     → 从已落盘分片再拆一个子树到新分片。格式 `<目标文件>:<源文件>:<点路径>`；
 //       目标必须已在清单里登记，源文件必须是清单里的既有分片，点路径必须在该分片的 zh/en
 //       两个 locale 下都存在且形状相同。写入后源分片删除该子树、目标分片生成同根外壳；
 //       之后仍需 `--shard <domain> --write-manifest` 重算叶子数。
 //   node scripts/split-i18n-messages.mjs --selftest
-//     → task-1498：正反夹具，钉住生成器只写规范 locale 根键（`zh-Hans` / `en`），
-//       旧值 `zh-CN` / `en-US` 一律拒绝。1440 的根键规范化靠这里防复发。
-//
+//     → 正反夹具，钉住生成器只写规范 locale 根键（`zh-Hans` / `en`），
+//       旧值 `zh-CN` / `en-US` 一律拒绝。根键规范化靠这里防复发。
+
 // 可复跑：若 `index.ts` 已无域字面量（已是聚合入口），直接走「已拆分」校验，不重写文件。
 import fs from "node:fs";
 import os from "node:os";
@@ -46,21 +47,21 @@ const INDEX_PATH = path.join(I18N_DIR, "index.ts");
 const MESSAGES_DIR = path.join(I18N_DIR, "messages");
 
 /**
- * task-1498：locale 根键的单一来源。生成器与校验器都从这里取，不再各自硬写。
- * 1440 起 UI locale 规范值是 `zh-Hans` / `en`；`zh-CN` / `en-US` 只作为**被拒绝**的旧值出现。
+ * locale 根键的单一来源。生成器与校验器都从这里取，不再各自硬写。
+ * UI locale 规范值是 `zh-Hans` / `en`；`zh-CN` / `en-US` 只作为**被拒绝**的旧值出现。
  */
 export const LOCALES = Object.freeze(["zh-Hans", "en"]);
 const [ZH, EN] = LOCALES;
 
 /** 单个分片的行数上限（file-size 门 i18nMessages error 阈值 1200 以内留余量）。 */
 export const SHARD_MAX_LINES = 900;
-/** 分片最少键数：单键文件等于「切碎」，1031 实测 81 桶里 46 个单键桶属回归。 */
+/** 分片最少键数：单键文件等于「切碎」，实测 81 桶里 46 个单键桶属回归。 */
 export const SHARD_MIN_KEYS = 2;
 
 /**
  * 拆分前的老口径（读整个 index.ts），只用于生成 before 快照。
  *
- * <p>task-1139：改为**纯 AST 遍历**（与 `extractDomains` 同一套 TS 编译器 API），不再
+ * <p>改为**纯 AST 遍历**（与 `extractDomains` 同一套 TS 编译器 API），不再
  * `new Function` 求值 —— 求值既触发 oxlint `no-new-func`，也把「拆前/拆后逐字节一致」的
  * 断言建立在动态执行上。遍历顺序与旧的 `Object.values` / `Object.entries` 一致：locale 顺序、
  * 域顺序、键顺序都按源码出现次序，所以 before/after 的 diff 口径不变。</p>
@@ -378,7 +379,7 @@ function renderShardFile(manifest, group, locales) {
 }
 
 /**
- * task-1972：已落盘分片的子树拆分。
+ * 已落盘分片的子树拆分。
  *
  * <p>输入 `<目标文件>:<源文件>:<点路径>`。点路径从分片 `i18nRoot` 下的顶层键开始，
  * 如 `instanceResources` 或 `instanceResources.mcpBudget`。源文件必须是清单已有的分片；
@@ -681,9 +682,9 @@ function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
 }
 
 /**
- * task-1500：把「分片文件里已有、清单没登记」的键补回所属组，并重算 expectedLeaves。
+ * 把「分片文件里已有、清单没登记」的键补回所属组，并重算 expectedLeaves。
  *
- * <p>为什么不按语义重新分组：新键的归属已经由 1460 写进哪个分片文件决定，脚本再猜一次
+ * <p>为什么不按语义重新分组：新键的归属已经由写入时的分片文件决定，脚本再猜一次
  * 只会制造第二次漂移。这里只做两件事——补齐清单、把叶子数从文件真值重算。
  * 反向保护：清单登记了但分片文件里没有 ⇒ 报错（那可能是真丢键，不许静默抹掉登记）。</p>
  */
@@ -759,7 +760,7 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
 }
 
 /**
- * task-2167：死页删除后的逐键收口。
+ * 死页删除后的逐键收口。
  *
  * <p>`--write-manifest` 只会**追加**（键在分片里消失属于「真丢键」直接报错）；死页专属键要删，
  * 清单也得同步收缩 ⇒ 单独一条 `--drop <file>:<key,...>`。三道前置，缺一直接停：</p>
@@ -1095,7 +1096,7 @@ function runShardMode(options) {
 /**
  * 数一段对象字面量文本里的叶子（字符串值）个数。
  *
- * <p>task-1139：改为 AST 计数（原来 `new Function` 求值）—— 求值只为了数叶子，
+ * <p>改为 AST 计数（原来 `new Function` 求值）—— 求值只为了数叶子，
  * 却把「这个脚本能不能跑」绑在动态执行上。计数口径与旧 `countLeaves` 相同：
  * 只有字符串值算叶子，对象逐层展开，键名不计。</p>
  */
@@ -1135,7 +1136,7 @@ function countPerDomain(zhText, enText) {
 }
 
 /**
- * task-1498：生成器自检（正反两向，不落盘）。
+ * 生成器自检（正反两向，不落盘）。
  *
  * 正向：三个 renderer 都只写 `LOCALES` 里的根键；
  * 反向：喂旧根键（`zh-CN` / `en-US`）的源 ⇒ 必须抛错，不许再生成旧值。
@@ -1180,7 +1181,7 @@ export function selftest() {
     }
     expect("旧根键源必须被拒绝（不留双向兼容）", rejected);
 
-    /* task-1972：子树拆分的正反夹具（临时目录，不碰产品树）。 */
+    /* 子树拆分的正反夹具（临时目录，不碰产品树）。 */
     const splitTmp = fs.mkdtempSync(path.join(os.tmpdir(), "xh-shard-split-"));
     try {
         const dir = path.join(splitTmp, "messages");
@@ -1228,7 +1229,7 @@ export function selftest() {
         fs.rmSync(splitTmp, { recursive: true, force: true });
     }
 
-    /* task-1500：清单回填正反两向（临时目录，不碰产品树）。 */
+    /* 清单回填正反两向（临时目录，不碰产品树）。 */
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "xh-shard-manifest-"));
     try {
         const dir = path.join(tmp, "messages");
@@ -1419,7 +1420,7 @@ async function main() {
     }
 }
 
-// task-1139：只在作为 CLI 直接执行时跑 main —— 被 `import` 时不产生副作用，
+// 只在作为 CLI 直接执行时跑 main —— 被 `import` 时不产生副作用，
 // 否则导出的 `flattenFromIndexSource` 等纯函数无法在测试/反证脚本里复用。
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
     await main();

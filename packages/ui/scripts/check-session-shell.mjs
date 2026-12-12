@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-session-shell.mjs — 会话壳层/composer 结构门（task-936 / R66-R73）。
+ * check-session-shell.mjs — 会话壳层/composer 结构门。
  *
  * 为什么需要静态门：这批问题全是「DOM 里多了/少了某个节点、节点挂在错的分组」——
  * vitest 能测组件，但跨文件（WorkspaceView + WorkspaceWorkbench + InputArea + MessageItem）
@@ -8,13 +8,13 @@
  *
  * 规则（红 = exit 1）：
  *   SS1 composer 发送区唯一发送键：InputArea 里 `chat-send-button` 恰好 1 处；
- *   SS2 R70：`tier`（权限档位）必须在左工具组；R72：`model` 也在左（右侧只留发送）；
- *   SS3 R71：`delegate` 动作不得可见（`visible: false`，入口下线）；
- *   SS4 R69：WorkspaceView 会话头块内不得出现 `workspace-usage-cost/source` 或 `in {{ usageInput }}`；
- *   SS5 R66：会话头标题必须 `sr-only`（可见标题唯一归属容器页签行）；
- *   SS6 R67：会话头必须有唯一 `data-testid="workspace-dock-toggle"`，且 Workbench 那颗
+ *   SS2：`tier`（权限档位）必须在左工具组；`model` 也在左（右侧只留发送）；
+ *   SS3：`delegate` 动作不得可见（`visible: false`，入口下线）；
+ *   SS4：WorkspaceView 会话头块内不得出现 `workspace-usage-cost/source` 或 `in {{ usageInput }}`；
+ *   SS5：会话头标题必须 `sr-only`（可见标题唯一归属容器页签行）；
+ *   SS6：会话头必须有唯一 `data-testid="workspace-dock-toggle"`，且 Workbench 那颗
  *       在会话路由让位（`v-if="!onSessionRoute"`），状态经 `defineExpose` 暴露；
- *   SS7 R73：MessageItem 气泡统一 `max-w-[85%]`，不得回退 `md:max-w-[75%]` / `lg:max-w-(--chat-bubble-max)`。
+ *   SS7：MessageItem 气泡统一 `max-w-[85%]`，不得回退 `md:max-w-[75%]` / `lg:max-w-(--chat-bubble-max)`。
  *
  * 用法：
  *   node scripts/check-session-shell.mjs                 # 静态门（默认）
@@ -105,7 +105,7 @@ export function evaluate(sources) {
     if ((toolbar.match(/"chat-send-button"/g) ?? []).length !== 1) {
         problems.push("SS1 composer 必须有且只有一处 chat-send-button");
     }
-    // task-1688：整会话 permission tier 已退役；这里只拦「重新长回来且挂错位置」。
+    // 整会话 permission tier 已退役；这里只拦「重新长回来且挂错位置」。
     if (toolbar.includes('key: "tier"') && actionPosition(toolbar, "tier") !== "left") {
         problems.push("SS2 已退役的权限档位（tier）不得挂回右侧");
     }
@@ -232,7 +232,7 @@ function runSelftest(root) {
         "委派",
     );
     process.stdout.write("[session-shell] selftest PASS（4 组反证全部命中）\n");
-    // task-1080 空集反证：必需输入文件缺失 ⇒ 必须抛点名错误（不是裸 ENOENT），且判定里
+    // 空集反证：必需输入文件缺失 ⇒ 必须抛点名错误（不是裸 ENOENT），且判定里
     // 「扫描 0 个输入」不可达（loadSources 缺一即抛）。
     let emptyOk = false;
     try {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-i18n-hardcoded.mjs — template-level hardcoded-copy gate (task-763).
+ * check-i18n-hardcoded.mjs — template-level hardcoded-copy gate.
  *
  * Parses every `.vue` template with `vue/compiler-sfc` and reports:
  *   - TEXT nodes containing CJK (any Han script character);
@@ -39,7 +39,7 @@ const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
 const KEY_RE = /^.+:\d+@[0-9a-f]{10}$/;
 
 /**
- * 退出判定（task-1080）：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
+ * 退出判定：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
  * 在旧读数上同形。纯函数，供 `--selftest` 直接反证。
  */
 export function verdict(scannedCount, problems, stale, unallowlisted) {
@@ -114,7 +114,7 @@ function scanTemplate(descriptor, relativeFile, filename) {
         id: relativeFile,
         // Static hoisting rewrites static subtrees into string codegen and removes their text
         // nodes from the AST, which silently drops copy inside otherwise-static v-else branches
-        // (task-763 review: a settings panel's v-else upload copy was missed). Keep the full tree.
+        // (a settings panel's v-else upload copy was missed this way). Keep the full tree.
         compilerOptions: { hoistStatic: false },
     });
     if (compiled.errors?.length) {
@@ -144,7 +144,7 @@ function scanTemplate(descriptor, relativeFile, filename) {
     // v-if/v-else branches in IF_NODE.branches[], v-for children in FOR_NODE.children[].
     // Walk every object-valued field (except source positions and the derived `codegenNode`,
     // which duplicates the tree) so new container shapes cannot become blind spots
-    // (task-763 review: v-if branch was missed => false green).
+    // (a v-if branch missed this way turns the gate falsely green).
     // AttributeNode values are themselves TextNodes (type 2) carrying the literal value, so
     // they must be handled at the attribute node and never re-walked as element copy —
     // otherwise `class` / SVG `d="M3 7v10…"` etc. become false positives.
@@ -195,7 +195,7 @@ export function scanRoot(root = DEFAULT_ROOT) {
     const files = walkVueFiles(root);
     for (const file of files) {
         const relative = path.relative(UI_ROOT, file).split(path.sep).join("/");
-        // task-1027：locale 按域拆到 src/i18n/**（含 messages/），整目录都不是硬编码文案扫描面。
+        // locale 按域放在 src/i18n/**（含 messages/），整目录都不是硬编码文案扫描面。
         if (relative === "src/i18n/index.ts" || relative.startsWith("src/i18n/messages/")) continue;
         let source;
         try {
@@ -262,15 +262,15 @@ function writeAllowlist(file, hits, previous) {
     const entries = {};
     for (const hit of hits) {
         entries[hit.key] = previous[hit.key] ?? {
-            reason: "首轮存量硬编码冻结；由 task-757/759 及各面卡片迁移，禁止整目录豁免",
-            "owner-task": "task-763",
+            reason: "首轮存量硬编码冻结；随各迁移面逐步清零，禁止整目录豁免",
+            "owner-task": "ui-i18n-gate",
         };
     }
     const ordered = {};
     for (const key of Object.keys(entries).sort()) ordered[key] = entries[key];
     const payload = {
         version: 1,
-        note: "task-763 template hardcoded-copy baseline: file:line@text-hash; every row needs reason + owner-task",
+        note: "template hardcoded-copy baseline: file:line@text-hash; every row needs reason + owner-task",
         entries: ordered,
     };
     fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
@@ -361,7 +361,7 @@ function main(argv) {
 }
 
 /**
- * 离线反证（task-1080）：本门此前**没有任何 selftest**，空集静默通过正是靠这条缝活下来的。
+ * 离线反证：空集静默通过曾是本门的真实漏洞，selftest 就是钉这条缝的。
  * 用例两侧都咬：① 扫描集判定；② 真实 SFC 抽取（正例 / 反例各一）。
  */
 export function selftest() {

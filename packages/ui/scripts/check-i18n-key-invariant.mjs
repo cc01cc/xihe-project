@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * i18n 扁平键集合不变量门（task-1059）。
+ * i18n 扁平键集合不变量门。
  *
  * <p>要防的具体形态：`src/i18n/flatten-keys.ts` 用 **按 locale 的浅合并**
  * （`Object.assign(merged[locale], subtree)`）——同一 locale 下的两个域文件若写了同一个顶层键，
- * 后者整棵覆盖前者，叶子**静默丢失**，而所有既有门照样 exit 0（task-1035/1055 同族假绿）。</p>
+ * 后者整棵覆盖前者，叶子**静默丢失**，而所有既有门照样 exit 0（同族假绿）。</p>
  *
  * <p>判据：把 `flattenI18nKeys()` 的产物（与真实消费方 `virtual:xihe-i18n-keys`、
  * `test-utils/i18nKeys.ts`、`vite.config.ts` 完全同一条求值路径，**不复制第二份实现**）
@@ -44,7 +44,7 @@ const DEFAULT_I18N_DIR = path.join(UI_ROOT, "src", "i18n");
 const DEFAULT_BASELINE = path.join(HERE, "i18n-key-baseline.json");
 
 export const BASELINE_COMMENT =
-    "i18n 扁平键不变量基线（task-1059）：由 flatten-keys.ts 的同一求值路径产出，逐键比对。" +
+    "i18n 扁平键不变量基线：由 flatten-keys.ts 的同一求值路径产出，逐键比对。" +
     "只能由 node scripts/check-i18n-key-invariant.mjs --write-baseline 生成；丢键默认拒绝覆盖，" +
     "确需删除必须再加 --allow-key-loss 并在提交说明里写明原因。勿手改。";
 
@@ -63,7 +63,7 @@ function byString(a, b) {
  * 返回出现的 locale 名，以及同一 `locale::顶层根键` 被多个域文件声明的碰撞清单。
  * **不参与叶子键抽取**（叶子只来自 `flattenI18nKeys`），所以不会与消费方口径分叉。
  *
- * task-1080：同一判据必须能吃两种形状 —— 普通域（`mod.messages`，locale 块下是第一层根键）
+ * 同一判据必须能吃两种形状 —— 普通域（`mod.messages`，locale 块下是第一层根键）
  * 与分片（`i18nRoot` + `shardMessages`，locale 块下是**根键下的第二层键**）。
  * 归属单位随形状而定：普通域按 `locale::根键` 判重（同根两文件 = 整棵覆盖）；
  * 分片按 `locale::<root>.<叶子路径>` 判重（同根多片是设计，只有真正写同一叶子才算碰撞）。
@@ -196,8 +196,8 @@ export async function computeInventory(i18nDir = DEFAULT_I18N_DIR) {
     const { locales, collisions, files } = await scanDomains(path.join(i18nDir, "messages"));
     // `flattenI18nKeys` 的深合并遇到同一叶子会抛 `I18nMergeConflictError`
     // （fail-closed，但以崩溃形式退出 ⇒ 结构化碰撞报告丢了）。碰撞层已经知道冲突时，
-    // 把它降级成「叶子清单为空」，让上层用 `E_TOP_LEVEL_COLLISION` 逐条点名
-    // （task-1080 补充二）。深合并能成功的碰撞（不同叶子、同根）仍照常抽叶子。
+    // 把它降级成「叶子清单为空」，让上层用 `E_TOP_LEVEL_COLLISION` 逐条点名；
+    // 深合并能成功的碰撞（不同叶子、同根）仍照常抽叶子。
     let flattened = [];
     try {
         flattened = flattenI18nKeys(i18nDir);
@@ -429,7 +429,7 @@ export async function runCli(argv) {
 
     const inventory = await computeInventory(options.i18nDir);
     // 结构碰撞优先于「空集」判定：两者都会红，但碰撞必须带结构化清单点名，
-    // 否则「分片里写了重名键」会退化成一句 `E_BASELINE_EMPTY`（task-1080 补充二）。
+    // 否则「分片里写了重名键」会退化成一句 `E_BASELINE_EMPTY`。
     if (inventory.collisions.length > 0) {
         const payload = {
             ok: false,

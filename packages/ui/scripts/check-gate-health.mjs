@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * check-gate-health —— 元门（task-1080）：每道 lint 门必须证明它**真的检查了东西**。
+ * check-gate-health —— 元门：每道 lint 门必须证明它**真的检查了东西**。
  *
- * <p>要防的具体形态（task-1072 实测）：`write-invalidate` 的方法名提取式命中 0 个，
+ * <p>要防的具体形态（实测）：`write-invalidate` 的方法名提取式命中 0 个，
  * `catch {}` 静默退化成空集合 ⇒ 19 条真缺陷被读成 STALE，而「门失明」与「门通过」
  * 在读数上同形。固化通则 = **空集合必须 exit≠0，且门要在输出行自报判据强度**。</p>
  *
@@ -14,8 +14,8 @@
  *
  * <p>豁免（写在门本体，不散落到文档）：`oxfmt` / `oxlint` 的输入面由 CLI 决定，
  * 没有「扫描集」语义（`oxlint` 空输入本身 exit 1），本门不重复判定；
- * `file-size` 的判定引擎在 `A03-xihe/scripts/file-size-shared.mjs`（task-1068 写域），
- * 本卡不改它——它的空输入实测 exit 0（缺陷已登记进矩阵并转卡，见证据
+ * `file-size` 的判定引擎在 `packages/xhkit/src/gates/file-size-shared.mts`，
+ * 本门不改它——它的空输入实测 exit 0（缺陷已登记进矩阵，见证据
  * `empty-input-matrix.md` 第 3 行），在修复前只能作为已知豁免。</p>
  *
  * <p>为什么元门不判其它门的 exit：lint 链本身就是 keep-going 跑全部门，红门各有归属卡；
@@ -56,7 +56,7 @@ export const GATE_REGISTRY = Object.freeze([
         id: "oxlint",
         exempt: "空输入本身 exit 1（`No files found to lint`），本门不重复判定",
     },
-    // task-1109：file-size 由「豁免」转实测。`srcFiles=0` ⇒ 空集，元门判 zero。
+    // file-size 已由「豁免」转实测：`srcFiles=0` ⇒ 空集，元门判 zero。
     // 不加 extra（存量条数降到 0 是正常终态，不能当判据强度）。
     { id: "file-size", scanned: /srcFiles=(\d+)/ },
     { id: "value-namespace", scanned: /scanned=(\d+)/ },
@@ -148,7 +148,7 @@ export function evaluateReadings(results) {
 }
 
 /**
- * 隐含输入契约（task-1080 补充）：会 `import()` 源码的门，隐含要求「被 import 的模块
+ * 隐含输入契约：会 `import()` 源码的门，隐含要求「被 import 的模块
  * 必须可独立解析」。这条契约此前从未被写下来，直到 `messages/chat.ts` 加了
  * `import "./chat/part1"` 才以 `ERR_MODULE_NOT_FOUND` + libuv 断言噪声的形式暴露。
  *

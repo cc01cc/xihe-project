@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1440 · UI locale 规范化防复发门。
+ * UI locale 规范化防复发门。
  *
  * <p>UI 运行层 locale 统一为书写系统标签 `zh-Hans` / `en`（SSOT = `src/i18n/locales.ts`）。
  * 本门钉三件事：</p>
@@ -13,7 +13,7 @@
  *       `i18n-scan` / key-invariant 覆盖）。</li>
  * </ol>
  * 运行层之外的 CP-wire（`composables/api/_normalize.ts`，openapi 契约仍是 region-based）、
- * 语音 API、`preview*.html`、`e2e`、测试夹具**不纳入本门**（task-1440 卡面写明另卡）。</p>
+ * 语音 API、`preview*.html`、`e2e`、测试夹具**不纳入本门**。</p>
  *
  * 用法：`node scripts/check-locale-normalized.mjs`（enforce）/ `--selftest`（决策 2 例）。
  */

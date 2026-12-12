@@ -2,19 +2,17 @@
 /**
  * check:copy-leak —— 面向用户的文案不得出现「审查者形态」的字符串（判据 DEV-011 §14）。
  *
- * 来源：D-1879 裁定二 + D-1880 五必填 + task-47（F-5）/ task-51（F-5b）。
- *
  * 为什么是「正则形态」而不是枚举字符串：
- *   枚举追不上新形态。task-47 实测同一页同时泄露类名 / grep 命令 / openapi.yaml /
+ *   枚举追不上新形态。实测同一页会同时泄露类名 / grep 命令 / openapi.yaml /
  *   文件:行号 / 接口路径，没有一条在预先枚举的清单里。
  *
  * 为什么必须在「渲染文本」上跑，不在 i18n 源上跑（DEV-011 §14.1「在哪些层读」）：
  *   扫源会假阳 —— 源级 66 行命中里绝大多数是注释与已迁走/未挂载的面（实证：
- *   MANAGE_PERSONAL_SKILLS 与内部票号 P-189-3 从源里认得出来，但从未在任何已渲染页面出现）。
+ *   MANAGE_PERSONAL_SKILLS 这类内部标识从源里认得出来，但从未在任何已渲染页面出现）。
  *   所以渲染文本层是**唯一判据层**；i18n 源层只用来定位。
  *
  * 为什么必须有 matrix 文件（DEV-011 §14.3）：
- *   只扫路由默认态会假阴。task-47 实测 /resources/skills 默认层是「已迁到工作区设置」提示
+ *   只扫路由默认态会假阴。实测 /resources/skills 默认层是「已迁到工作区设置」提示
  *   （正文 66 字符），面板在 role=tab 之后；据此误判「9 页只有 1 页泄露」，实际 4 面命中。
  *   矩阵落盘 = 下一个人能看出「扫过哪几格」，而不是只有一句「扫了 9 页」。
  *
@@ -301,10 +299,10 @@ function applyPatterns(text) {
 /**
  * 取文根：**两把轴分开取，不合成一把 body**。
  *
- * 为什么不直接用 document.body（task-75 卡面给的第一个选项）：
+ * 为什么不直接用 document.body（最直觉的那个选项）：
  *   Vue 挂在 #app 里，#app 又包含 <main> 与整条导航 chrome。改成 body 一把根会**同时**
  *   把「portal 盲区」与「应用外壳 chrome」两件事并进老账，一夜冒出的大批命中分不清
- *   哪条是产品泄露、哪条是导航正常文案 —— 卡面明写「必须先分类，不能直接当泄露修」。
+ *   哪条是产品泄露、哪条是导航正常文案 —— 必须先分类，不能直接当泄露修。
  *   而实测盲区（MobileChangesSheet）恰恰是 **body 直接子层、且不含 main** 的那批子树
  *   （reka-ui / 自建 portal 一律挂到 document.body）。所以按这个形状取：
  *   只圈 portal 族，逐块带身份，命中天然归类。
@@ -858,7 +856,7 @@ async function main() {
                     });
             }
             // open 步骤：矩阵里声明「要点哪些东西这块面才存在」。没有这一步，门的驱动只认
-            // route + role=tab ⇒ **portal 类面永远不会被打开**（task-75 实测：无 open 步骤时
+            // route + role=tab ⇒ **portal 类面永远不会被打开**（实测：无 open 步骤时
             // 1920 与 390 两轮普查里 portal 块数恒 0 —— 门从没点出过 Sheet，不是 Sheet 不在）。
             for (const osel of s.open || []) {
                 await page.click(osel, { timeout: 5000 }).catch((e) => {
@@ -874,9 +872,9 @@ async function main() {
             row.取文根 = r0.根;
             row.chars = r0.mainChars;
             row.hits = row.hits.concat(applyPatterns(r0.mainText));
-            // 第二条轴：body 级、main 外的 portal 子树（task-73 实测 MobileChangesSheet 挂这里）。
+            // 第二条轴：body 级、main 外的 portal 子树（实测 MobileChangesSheet 挂这里）。
             // 命中**单独计数、单独归属**，默认不并进 findings —— 并进去就等于把「新覆盖」
-            // 当成「新泄露」，卡面明令禁止。要让它判红用 --portals-enforce。
+            // 当成「新泄露」。要让它判红用 --portals-enforce。
             row.有main = r0.有main;
             row.portals = r0.portals.map((x) => ({
                 身份: x.身份,

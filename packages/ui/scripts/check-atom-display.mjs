@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * check:atom-display —— 界面不得直接把 canonical 权限原子名渲染给用户（task-949 / R78）。
+ * check:atom-display —— 界面不得直接把 canonical 权限原子名渲染给用户。
  *
  * 判据层选择：**源码模板层**，不是渲染层。理由：
  *   - 渲染层已有 `check:copy-leak`（需要活栈、SKIP 时不能判），本门要能进 `mise run lint` 的
  *     无栈聚合，所以必须能在源码上机械判定；
- *   - R78 的形态是「mustache 里直接印原子字段」，`{{ expr }}` 是可穷举的形状，误报面小。
+ *   - 要拦的形态是「mustache 里直接印原子字段」，`{{ expr }}` 是可穷举的形状，误报面小。
  *
  * 判据（每条命中 = 一个签名 `相对路径|<归一化表达式>`）：
  *   模板 `{{ … }}` 里出现 `.actionClass`，且**同一个插值内没有**本地化函数
@@ -45,7 +45,7 @@ const MUSTACHE = /{{([\s\S]*?)}}/g;
 /** 只匹配「直接打印字段」的插值表达式；函数调用/条件表达式在被本地化函数包裹时不算。 */
 const RAW_ATOM = /\.actionClass\b/;
 
-/** 退出判定（task-1080）：扫描集为空必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
+/** 退出判定：扫描集为空必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
 export function verdict(scannedCount) {
     return scannedCount === 0 ? 1 : 0;
 }
@@ -92,7 +92,7 @@ async function collect() {
 }
 
 /**
- * Baseline I/O is the ratchet engine (task-1145); the scan is not.
+ * Baseline I/O is the ratchet engine; the scan is not.
  *
  * A missing baseline stays tolerated (first run reports every hit as new, never
  * as green), and an unreadable one still fails structurally instead of being
@@ -124,7 +124,7 @@ function selftest() {
         if (!ok) bad++;
         console.log(`  ${ok ? "PASS" : "FAIL"} #${i + 1} want=${want} got=${got}`);
     });
-    // task-1080 空集反证：扫描集 0 个文件必须判红
+    // 空集反证：扫描集 0 个文件必须判红
     for (const [name, scanned, want] of [
         ["empty 扫描集 ⇒ exit 1", 0, 1],
         ["有源文件 ⇒ exit 0", 844, 0],

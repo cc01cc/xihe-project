@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * check-select-hygiene.mjs — 下拉/弹层一致性门（task-926 / R11 R14 R26 R41 R53）。
+ * check-select-hygiene.mjs — 下拉/弹层一致性门。
  *
  * 为什么另起一门：已有 `check:select-contract` 只量「弹层默认怎么开」（popper / align /
  * 宽度跟触发器），不量「触发器自身能不能收缩」与「同组弹层方向是否只有一种」；
- * `check-dialog-shape` 只管对话框滚动。R11/R14/R26 的真实形态是「触发器内容撑破 flex 子项
+ * `check-dialog-shape` 只管对话框滚动。要拦的真实形态是「触发器内容撑破 flex 子项
  * ⇒ overflow-x 变 auto ⇒ 出现横向滚动条 / 选项被截成 `智…`」，静态门此前完全没覆盖。
  *
  * 规则（红 = exit 1）：
@@ -19,7 +19,7 @@
  *   SH4 方向：SelectContent / ComboboxContent / DropdownMenuContent / PopoverContent 的默认
  *       `align` 必须是 `start`（用户原话：从图标右下方弹出，而不是左下方造成右对齐观感）；
  *       调用点写 `align="end"` / `align="center"` 一律红，保证同组不会两种方向并存。
- *   SH5 R53：同一文件里 ≥2 个互斥单选被 `Checkbox`（或 `aria-pressed` 开关按钮）表达：
+ *   SH5：同一文件里 ≥2 个互斥单选被 `Checkbox`（或 `aria-pressed` 开关按钮）表达：
  *       `:model-value="mode === 'a'"` + `mode === 'b'` ⇒ 红（必须 radio / segmented）。
  *
  * 用法：
@@ -43,7 +43,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_UI_ROOT = path.resolve(HERE, "..");
 
 /**
- * 存量基线：SH3 的 27 个调用点（2026-11-24 task-926 首跑实测）+ SH5 的 R53 存量 1 组
+ * 存量基线：SH3 的 27 个调用点（首跑实测）+ SH5 的 1 组
  * （features/workspace/components/WorkspaceCreateDialog.vue 的执行模式开关按钮对）。
  * 只减不增：数量变小要删基线（WARN），变小之外任何新增都红。reviewBy 过期即失败。
  */
@@ -76,10 +76,10 @@ export const BASELINE = Object.freeze({
             file: "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
             count: 4,
         },
-        // task-1106：task-1098 把 WorkspaceAgentsPanel 拆成 500/281 行后，原来这两处
-        // `SelectTrigger`（旧文件 :2898 / :3055，class 都是 `h-7 rounded-md border
+        // WorkspaceAgentsPanel 拆成 500/281 行后，原来这两处 `SelectTrigger`
+        // （旧文件 :2898 / :3055，class 都是 `h-7 rounded-md border
         // bg-background px-2 text-xs`，同样无收缩约束）搬到 agents/ 下两个新文件里。
-        // 判据与计数不变，只是按「文件路径」做的键要 1:1 重指向：旧 1 条 count:2 →
+        // 判据与计数不变，按「文件路径」做的键 1:1 重指向：旧 1 条 count:2 →
         // 两个新文件各 1，旧条目删除（文件仍在盘、命中归零 ⇒ SHRINK 收账）。
         {
             rule: "SH3",
@@ -88,14 +88,14 @@ export const BASELINE = Object.freeze({
         },
         {
             rule: "SH3",
-            // task-1069：环境页拆分后这段 SelectTrigger 落在 execution 卡片里，
+            // 环境页拆分后这段 SelectTrigger 落在 execution 卡片里，
             // 这里只**重指向**（判据与计数不变）；旧路径留着会让门扫不到对象。
             file: "src/features/workspace/components/environment/EnvironmentExecutionCard.vue",
             count: 1,
         },
         { rule: "SH3", file: "src/views/settings/AuditView.vue", count: 1 },
-        // SH4 存量：7 处显式 align="end" 的菜单（都在业务页，不在 task-926 写域）⇒ 基线登记，只减不增；
-        // 逐文件修法与行号见交付回执 blockers。
+        // SH4 存量：7 处显式 align="end" 的菜单（都在业务页）⇒ 基线登记，只减不增；
+        // 逐文件修法与行号见交付回执。
         { rule: "SH4", file: "src/components/sidebar/Sidebar.vue", count: 2 },
         { rule: "SH4", file: "src/features/workspace/chat/components/SessionItem.vue", count: 1 },
         {
@@ -423,11 +423,10 @@ function countBy(red) {
 /**
  * 基线与现值对账：新增红、缩水 WARN、过期红、**基线文件失踪**。
  *
- * <p>task-1069 要求 3 —— 旧版的 `ok = added.length === 0 && !expired` **不看 `shrunk`**，
+ * <p>旧版的 `ok = added.length === 0 && !expired` **不看 `shrunk`**，
  * 于是「代码被搬走」（拆分/改名后基线指向的对象已不在原地）与「问题被真修好」
- * 在门眼里同形，两者都只进 `shrunk` 然后照样 exit 0。这正是 task-1035 的形态
- * （那次拆 `index.ts` 后 locale 抽取 3,773 → 0 条却仍绿）：门的「只减不增」设计
- * 天生看不见「对象没了」。</p>
+ * 在门眼里同形，两者都只进 `shrunk` 然后照样 exit 0。门的「只减不增」设计
+ * 天生看不见「对象没了」—— 基线对象消失必须与「真修好」分开判。</p>
  *
  * <p>现在按**磁盘事实**分档，判据可执行、不靠人记得改：</p>
  *   - 条目 `file` **在扫描根下不存在** ⇒ `missing`（记 `E_BASELINE_FILE_MISSING`）⇒ **红**，
@@ -694,7 +693,7 @@ export function selftest() {
         pass: !hasRule(scan(root).red, "SH5"),
     });
 
-    // ---- task-1069 要求 3：`missing` 与 `shrunk` 必须能分开判（反证，不碰真实树）----
+    // ---- `missing` 与 `shrunk` 必须能分开判（反证，不碰真实树）----
     // 反证 ①：基线条目的 file 不在磁盘上 ⇒ E_BASELINE_FILE_MISSING + 红。
     // 这正是旧版的失明形态：ok 只看 added/expired，「文件被搬走」只进 shrunk 然后照样绿。
     const moved = compareBaseline({

@@ -1,5 +1,5 @@
 /**
- * check-gate-docs-sync 自检（task-1067）。
+ * check-gate-docs-sync 自检。
  *
  * 重点是**反证**：把门改成「扫不到就算绿」必须被这些用例抓住。
  * 夹具全部落在 `os.tmpdir()`，禁止读写生产 `src/**` 与真实文档。

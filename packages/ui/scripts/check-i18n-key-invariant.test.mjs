@@ -1,5 +1,5 @@
 /**
- * check-i18n-key-invariant 自检（task-1059）。
+ * check-i18n-key-invariant 自检。
  *
  * 反证的重点不是「键数变了」，而是**同顶层键归属仍必须被点名**：
  * 两个平铺域文件写同一个顶层键（`settings`）现在由 `shard-merge` 深合并保留全部叶子，
@@ -39,7 +39,7 @@ function writeTree(domains) {
 }
 
 /**
- * 造一棵**分片形态**的树（task-1080 补充二）：每个分片导出 `i18nRoot` + `shardMessages`，
+ * 造一棵**分片形态**的树：每个分片导出 `i18nRoot` + `shardMessages`，
  * 并写一份被 `flattenI18nKeys` 断言的分片清单。`groups` = [{file, body}]。
  */
 function writeShardTree({ root, groups }) {

@@ -10,7 +10,7 @@
  *   脏树上拍的图 sha 再稳也只对应当下那一团未提交的东西，事后没人能证明它对应哪条提交。
  * - `--allow-dirty` **必须配 `--dirty-proof <json>`**：对**每一个**脏路径逐条声明一条可复算命令，
  *   脚本亲自跑它、把 command / exit / 实际输出写进 `manifest.dirtyNonRendering`，缺一条就 exit 1 点名。
- *   **单独传 `--allow-dirty` 等于没传**（照样出不了图，task-40 rev8 实测：只加这个 flag 时
+ *   **单独传 `--allow-dirty` 等于没传**（照样出不了图：只加这个 flag 时
  *   `loadDirtyProofs` 直接抛错，连一张都拍不到）—— 它不是"加个 flag 就能出图"的日常通道，
  *   而是"脏改动确实不影响像素"这条**证明**的开关；证明拿不出来就不该出图。
  *
@@ -25,7 +25,7 @@
  *
  * 镜头步骤（app 镜头，按下列顺序执行；声明即校验，写错在开拍前失败而不是拍出一张"看起来没问题"的图）：
  *   viewport: <w>x<h>                    **导航前**切视口，且同时决定输出画布（900x1400 的图就是 900x1400）
- *                                       用于拍 `lg:hidden` 的抽屉/Sheet 触发器 —— 1920 宽下它不渲染（task-57）
+ *                                       用于拍 `lg:hidden` 的抽屉/Sheet 触发器 —— 1920 宽下它不渲染
  *   expand: <selector> | [<selector>…]   连点（展开折叠面板 / 打开二级菜单），click 语义
  *   hover:  <selector>                   指针停在元素上（悬停态底色），hover 语义
  *   focus:  <selector> | [<selector>…]   脚本聚焦（page.locator().focus()），**不带键盘意图**
@@ -34,10 +34,10 @@
  *   waitFor: <selector>                  等这个内容就绪再拍（冷启动首张 app 镜头必备）
  *   element: <selector>                  取景范围=元素；缺省=整屏；fullPage: true 拍整页长图
  *
- * **`:focus-visible` 的真正变量是「之前有没有指针点击」**（task-40 实测，见 FOCUS_STEP_KEYS 注释）：
+ * **`:focus-visible` 的真正变量是「之前有没有指针点击」**（实测，见 FOCUS_STEP_KEYS 注释）：
  * 打开页面后直接 focus ⇒ 有环；**先 `expand`/`hover`（指针点击）再 focus ⇒ 无环**；先点再 Tab ⇒ 有环。
  * ⇒ 交付"焦点环"图默认用 `tab`；`focus` 只用于目标排在几十个 tab stop 之后，且不得与 expand/hover 同镜头。
- * 判据是**机器读数**（开拍打印的 `:focus-visible=true`），不是"图上有环" —— 环存在 ≠ 选择器为真（`D-1435`）。
+ * 判据是**机器读数**（开拍打印的 `:focus-visible=true`），不是"图上有环" —— 环存在 ≠ 选择器为真。
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -77,7 +77,7 @@ const SHOT_CSS = [
 ].join("\n");
 
 /**
- * fullPage（task-127 单页整图）变体：**不钉 1080 高** —— 前三行是把整屏画布压到 1080 的钳制，
+ * fullPage（单页整图）变体：**不钉 1080 高** —— 前三行是把整屏画布压到 1080 的钳制，
  * 单页长图要的是内容真实高度。只保留「动画/光标/滚动条」三条稳定化规则。
  */
 const SHOT_CSS_FULL = [
@@ -88,11 +88,11 @@ const SHOT_CSS_FULL = [
 ].join("\n");
 
 /**
- * 交付镜头（task-137 rev2 起）：**真产品页面**。旧静态稿入口与场景屏已删除（task-1864），
+ * 交付镜头：**真产品页面**。旧静态稿入口与场景屏已删除，
  * 每个镜头都必须声明 `app: true` 与真实 `path`。
  */
 const SHOTS = [
-    // task-137 rev2（D-914）：交付对象是**真产品页面**（真路由 + 真组件），
+    // 交付对象是**真产品页面**（真路由 + 真组件），
     // 图只作审计留证。整窗 = 设置默认落地页（实例层第一个域），1920×1080 整屏。
     { id: "01", name: "window", path: "/settings", app: true },
     // llm-provider 取用户层：实例层只展示默认身份 + 「实例层不管理连接」，用户层才是连接管理主界面。
@@ -125,19 +125,19 @@ const SHOTS = [
         app: true,
         expand: "[data-testid=config-domain-user-preference] button",
     },
-    // task-146 修复后补的第 7 张：实例层 embedding 面板现在显示真实 profile 解析结果
+    // 第 7 张：实例层 embedding 面板显示真实 profile 解析结果
     // （嵌入连接 / 模型 / 维度 / 生效层 / 模型来源 + 生效来源表），无需展开分组。
     { id: "07", name: "embedding", path: "/settings/instance/embedding", app: true },
-    // task-165：实例层三资源页（真路由 + 真组件；数据来自 preview/mock 的 /instance/* 端点，
+    // 实例层三资源页（真路由 + 真组件；数据来自 preview/mock 的 /instance/* 端点，
     // 见 data/instanceResources.ts）。左栏入口也在真组件里渲染，所以图能同时证明「导航项存在」。
-    // PLAN-0772 M2：资源面搬出 /settings；实例层是页内 tab（`?layer=INSTANCE`），不是独立路径段。
+    // 资源面已搬出 /settings；实例层是页内 tab（`?layer=INSTANCE`），不是独立路径段。
     {
         id: "08",
         name: "resources-credentials",
         path: "/resources/credentials?layer=INSTANCE",
         app: true,
     },
-    // task-96/task-97：资源区的智能体页已摘除（旧 URL 302 到设置区独立页）⇒ 09 改拍新家。
+    // 资源区的智能体页已摘除（旧 URL 302 到设置区独立页）⇒ 09 拍新家。
     {
         id: "09",
         name: "settings-instance-agents",
@@ -145,7 +145,7 @@ const SHOTS = [
         app: true,
     },
     { id: "10", name: "resources-mcp", path: "/resources/mcp?layer=INSTANCE", app: true },
-    // task-167：实例层技能页。11 = 列表 + 「导入技能」入口（持有 MANAGE_SKILL_LIBRARY ⇒ 可点）；
+    // 实例层技能页。11 = 列表 + 「导入技能」入口（持有 MANAGE_SKILL_LIBRARY ⇒ 可点）；
     // 12 = 点开导入对话框（expand 点的是真按钮，弹的是真 Dialog，不是静态壳）。
     {
         id: "11",
@@ -162,12 +162,12 @@ const SHOTS = [
         app: true,
         expand: "[data-testid=skills-import]",
     },
-    // task-189（D-896 / BL-584）/ task-259（D-899 回退）：全局条双态。
-    // 13 = **折叠态**（56px）—— `task-259` 删掉了「折叠态悬停打开二级菜单」通道（D-899 判
-    //      BL-578 缓做、`D-896 ④b` 被用户本人推翻）⇒ 这张图现在**只有折叠态本身**，不再有菜单；
+    // 全局条双态。
+    // 13 = **折叠态**（56px）—— 「折叠态悬停打开二级菜单」通道已删除
+    //      ⇒ 这张图现在**只有折叠态本身**，不再有菜单；
     //      折叠态的菜单证据改由 `e2e/mock/global-rail-dual-state.spec.ts` 的「点 chevron 后出现」
     //      承担（jsdom 与截图都替代不了点击通道的真浏览器验证）。
-    //      **在册基线仍是旧图**（图里还有那个菜单）：`task-259` 禁区写明「不碰 mock 基线（另批重拍）」
+    //      **在册基线仍是旧图**（图里还有那个菜单）：基线重拍属另一批，不在本脚本改动范围内
     //      ⇒ 本脚本只改注释与语义，图留在基线批次一起重拍；在那之前对 13 号的判据是"已知过期"，
     //      不要拿它当"折叠态有悬浮菜单"的证据。
     // 14 = **展开态**（图标 + 文字）+ 点开的「设置」二级菜单 —— 双态控件（`global-rail-toggle`）
@@ -188,11 +188,11 @@ const SHOTS = [
         app: true,
         expand: ["[data-testid=global-rail-toggle]", "[data-testid=global-rail-menu-settings]"],
         // 菜单是**点击打开**的受控浮层：点完把指针挪到内容区空白处不会关菜单，但 `keepPointer`
-        // 仍然保留 —— 它证明的是「指针停在触发器上时菜单不被任何指针逻辑关掉」（`task-259` 删掉
+        // 仍然保留 —— 它证明的是「指针停在触发器上时菜单不被任何指针逻辑关掉」（指针通道删掉
         // 指针通道后这条更强：现在没有任何计时器能关它）。
         keepPointer: true,
     },
-    // task-240（PLAN-0773 M3 批 A）：组织成员页（全局模块 `/members`，真路由真组件）。
+    // 组织成员页（全局模块 `/members`，真路由真组件）。
     // 15 = 首屏 —— 懒加载只发首个 `GET /org-units`（根节点未展开，图里没有子级）；
     // 16 = 展开「研发部」并选中 ⇒ 右侧成员表出现（「含下级」默认开 ⇒ 子单元的人也在，
     //      「所在单元」列显示各自**实际**单元，fixture 见 preview/mock/data/orgUnits.ts）。
@@ -205,7 +205,7 @@ const SHOTS = [
         // 等到树节点真的落地再拍：冷启动首批模块要现转译，见 `shootOne` 里 waitFor 的实测记录。
         // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
         waitFor: ["[data-testid=org-tree-label-ou-rd]"],
-        // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
+        // 显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
     },
@@ -216,7 +216,7 @@ const SHOTS = [
         app: true,
         // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
         waitFor: ["[data-testid=org-tree-label-ou-rd]"],
-        // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
+        // 显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
         // 三步：展开研发部 → 展开平台组（子单元的名字进注册表，「所在单元」列才不会退化成 id）
@@ -227,12 +227,12 @@ const SHOTS = [
             "[data-testid=org-tree-label-ou-rd]",
         ],
     },
-    // task-54（D-1444）：**详情抽屉**双态 —— 16 号只证「列表里有这一行」，抽屉里的判据
+    // **详情抽屉**双态 —— 16 号只证「列表里有这一行」，抽屉里的判据
     // （两段角色 / 「未展示 ≠ 无权限」）此前没有任何一张图能证。
-    // 两条都必须声明 `waitFor`：冷启动第一批 app 镜头会拍到半挂载（task-240 实测），
+    // 两条都必须声明 `waitFor`：冷启动第一批 app 镜头会拍到半挂载（实测），
     // 而 `--extra-shot` **没有** waitFor 字段 ⇒ 这类镜头只能进 SHOTS。
-    //
-    // ⚠️ 两态覆盖的是**不同段落**（task-43 的设计）：AGENT 态的段①（工作区成员角色）**不加载**
+
+    // ⚠️ 两态覆盖的是**不同段落**：AGENT 态的段①（工作区成员角色）**不加载**
     // （`OrgMemberDetailSheet.vue:77` 的 `memberKind !== "human"` 直接 return —— agent principal
     // 不是 workspace member）。拿 HUMAN 图去证 AGENT 的段① 会得出「AGENT 也有角色」的错误结论。
     {
@@ -242,7 +242,7 @@ const SHOTS = [
         app: true,
         // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
         waitFor: ["[data-testid=org-tree-label-ou-rd]"],
-        // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
+        // 显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
         // 展开研发部 → 选中研发部（「含下级」默认开 ⇒ 张安那一行在列表里）→ 点行开抽屉。
@@ -269,7 +269,7 @@ const SHOTS = [
         app: true,
         // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
         waitFor: ["[data-testid=org-tree-label-ou-rd]"],
-        // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
+        // 显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
         // 多一步展开平台组：代码智能体在平台组下，「所属单元」取的是树节点注册表里的名字，
@@ -284,7 +284,7 @@ const SHOTS = [
             "[data-testid=org-member-detail-agent-open]",
         ],
     },
-    // task-54：环境页（真路由 + 真组件）。workspaceId 必须用 mock 夹具里那个真 uuid
+    // 环境页（真路由 + 真组件）。workspaceId 必须用 mock 夹具里那个真 uuid
     // （`MOCK_WORKSPACE.id`），否则工作区外壳校验不过、图拍成错误态。
     // 判据 2 只需要默认态（storageBackend=host_directory / storageMode=direct_attach）；
     // 「托管副本冻结提示」是另一态，靠 `XIHE_UI_MOCK_ENV_STORAGE_MODE=managed_import`
@@ -479,7 +479,7 @@ function loadDirtyProofs(proofPath, dirtyPaths, repoRoot) {
  * 而真实需求里常出现「某张卡只要一张页面的初始态」—— 那种图必须仍由本执行器拍（真路由 + 真组件
  * + 双拍比 sha + manifest），不能退化成手拍。所以临时镜头走参数、manifest 里带 `adHoc: true`。</p>
  *
- * <p>task-40 rev5（Lead 2026-11-15 批准）：临时镜头**也能声明焦点步骤** —— `focus=` / `tab=` /
+ * <p>临时镜头**也能声明焦点步骤** —— `focus=` / `tab=` /
  * `expectFocus=`，语义与 SHOTS 里的同名字段完全一致（同一套 focusPlan 校验、同一套失败不沉默）。
  * 为什么必须有：没有它，拍一张焦点调样例就只剩「临时改 SHOTS 再回退」这条路，而**在产品脚本里
  * 做临时改再回退，比多一个正式参数危险得多**（回退漏一步就留下一条假镜头）。</p>
@@ -559,7 +559,7 @@ function parseArgs(argv) {
         // 临时加拍镜头的原始规格（<id>:<name>:<path>），可重复；见 parseExtraShot
         extraShots: [],
         selftest: false,
-        // task-206 P1：同调用跑两遍逐镜比 sha（默认关 ⇒ 日常出图零开销；发布/交付批次必跑）。
+        // 同调用跑两遍逐镜比 sha（默认关 ⇒ 日常出图零开销；发布/交付批次必跑）。
         verifyStable: false,
     };
     const { values } = parse(argv, {
@@ -593,7 +593,7 @@ function parseArgs(argv) {
     });
     // 只跑探活自检：不起浏览器、不需要 dev server，秒级返回（负例必须快速失败）。
     if (values.selftest === true) opts.selftest = true;
-    // task-206 P1：把「跨批一致」从人工发现变门 —— 同调用两遍逐镜比 sha，不等 exit 1 点名。
+    // 把「跨批一致」从人工发现变门 —— 同调用两遍逐镜比 sha，不等 exit 1 点名。
     if (values["verify-stable"] === true) opts.verifyStable = true;
     if (oneOf(values["dirty-proof"]) !== undefined) {
         opts.dirtyProof = path.resolve(process.cwd(), oneOf(values["dirty-proof"]));
@@ -637,7 +637,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * 单次探活的上限。**没有它就是一个真 bug**：`fetch` 默认没有超时，只要有一次请求挂住，
  * `while` 循环就再也检查不到 deadline，于是"探活失败"被报成"120 s 没就绪"——现象与根因脱钩。
- * 2026-11-11 之前就是这个形状（task-84）。
  */
 const PROBE_ATTEMPT_TIMEOUT_MS = 2000;
 /** 自起 dev server 的启动预算：vite 冷启动 + 首次优化依赖，实测 1~5 s，留足余量。 */
@@ -892,7 +891,7 @@ function boundBaseFromLog(log, fallbackBase) {
 }
 
 /**
- * 临时 dev server 的 mock 开关（BL-620，task-203 ①）：**显式注入，不靠父进程继承**。
+ * 临时 dev server 的 mock 开关：**显式注入，不靠父进程继承**。
  * 未设 ⇒ 补 `1` 并打一行说明（暗改不算修 —— 不打印就等于没人知道这批图是 mock 态拍的）；
  * 显式设成非 `1` ⇒ WARN（那是排障用法，必须留痕，免得有人拿它当交付图）。
  * `--url` 复用分支不在此列：外接真栈时 mock 态由调用方负责。
@@ -914,7 +913,7 @@ function mockApiEnvPatch() {
 }
 
 /**
- * mock 侧**会影响渲染**的开关清单（task-54 / D-1444）。
+ * mock 侧**会影响渲染**的开关清单。
  *
  * <p>为什么 manifest 必须记它们：这些开关切换的是同一份夹具的**不同状态**（例如
  * `XIHE_UI_MOCK_ENV_STORAGE_MODE=managed_import` 让环境页显示「托管副本 + 冻结提示」），
@@ -963,7 +962,7 @@ async function startServer() {
             // **必须显式给 env**：不给就继承父进程 ⇒ 父 shell 没设 mock 开关时，这里跑的是
             // 「真应用 + 无后端」，而 app 镜头照样能 goto、#app 照常挂载、不触发 /login 守卫
             // ⇒ 截出一张「看着像正常产品页」的空壳图，且 exit 0 / sha 稳定 / 无任何 WARN
-            // （BL-620，task-203 ①：这是「失败看起来像成功」那一类）。
+            // （这是「失败看起来像成功」那一类）。
             env: childEnv,
             stdio: ["ignore", "pipe", "pipe"],
             shell: false,
@@ -1026,13 +1025,13 @@ const findScroller = () => {
 };
 
 /**
- * task-40：焦点态镜头步骤（focus / tab / expectFocus）。
+ * 焦点态镜头步骤（focus / tab / expectFocus）。
  *
  * 为什么必须有这一步：本执行器原先只有 click(expand)/hover ⇒ 任何「焦点环 / 键盘可达性」验收
- * **拍不出交付图**，只能靠 getComputedStyle 读数记账（ui-2 在 task-30 就是这样绕过去的：读数可信，
+ * **拍不出交付图**，只能靠 getComputedStyle 读数记账（此前的绕法：读数可信，
  * 但视觉证据缺失）。焦点态恰恰是"读数绿而画面错"最容易发生的地方，所以必须以图为准。
  *
- * **实测（task-40，Chrome Beta 159 headless，真 mock 车道）—— `:focus-visible` 取决于"之前有没有指针点击"**：
+ * **实测（Chrome Beta 159 headless，真 mock 车道）—— `:focus-visible` 取决于"之前有没有指针点击"**：
  *   | 前置 | 脚本 focus | :focus | :focus-visible | 图里有环 |
  *   | --- | --- | --- | --- | --- |
  *   | 打开页面后直接 focus | locator().focus() | true | **true** | 有 |
@@ -1045,9 +1044,9 @@ const FOCUS_STEP_KEYS = ["focus", "tab", "expectFocus"];
 /**
  * `--extra-shot` 允许的步骤字段（与 SHOTS 里的同名声明同义）。
  *
- * <p>为什么连 `expand` 也放进来（task-57）：抽屉/Sheet 展开态必须先点触发器才能出现，而
+ * <p>为什么连 `expand` 也放进来：抽屉/Sheet 展开态必须先点触发器才能出现，而
  * `--extra-shot` 早先只能拍"页面初始态"。缺了它，拍一张展开态就只剩「临时改 SHOTS 再回退」这条路 ——
- * 那正是 Lead 在 `D-1439` 里判为「比多一个正式参数危险得多」的做法（回退漏一步 = 留下一条假镜头）。</p>
+ * 那正是「比多一个正式参数危险得多」的做法（回退漏一步 = 留下一条假镜头）。</p>
  */
 const EXTRA_SHOT_FIELDS = FOCUS_STEP_KEYS.concat(["viewport", "expand"]);
 
@@ -1081,12 +1080,12 @@ function parseViewportSize(value) {
 /**
  * 该镜头的**有效视口**与**输出画布**。返回 `null` 表示没声明 `viewport`（走存量默认路径）。
  *
- * <p>task-57 语义（Lead 2026-11-15 裁定 A）：`viewport=WxH` 同时决定**输出画布** ——
+ * <p>`viewport=WxH` 同时决定**输出画布** ——
  * 抽屉/Sheet 的窄态图本来就该按窄幅交付，硬拉回 1920 只会得到「左边大片空白 + 面板被裁一半」，
  * 那种图既不能当证据也不能当基线。</p>
  *
  * <p>`app: false`（mock 画布镜头）声明 `viewport` **直接报错**：那种镜头的画布由 `SHOT_CSS` 钉死，
- * 声明了也不会生效 —— 静默忽略正是 task-40 在 `focus` 上修掉的那类缺陷，同一个脚本不许两种失败哲学。</p>
+ * 声明了也不会生效 —— 静默忽略正是 `focus` 上修掉的那类缺陷，同一个脚本不许两种失败哲学。</p>
  */
 function viewportPlan(shot) {
     if (shot.viewport === undefined) return null;
@@ -1117,7 +1116,7 @@ function selectorList(value, key) {
  * 焦点步骤的**开拍前**校验（纯函数；selftest 不开浏览器就能断言）。
  *
  * 为什么要在开拍前拦：选择器写错若只是运行时静默跳过，图会照常生成 ⇒「这张图里没有焦点环」
- * 与「这页本来就没有焦点环」事后无法区分。这正是 D-1074 的同形：**门要咬住逻辑，不能只咬流程**。
+ * 与「这页本来就没有焦点环」事后无法区分。**门要咬住逻辑，不能只咬流程**。
  */
 function focusPlan(shot) {
     const plan = {
@@ -1138,7 +1137,7 @@ function focusPlan(shot) {
             "focus 与 tab 是互斥的两条路径（脚本聚焦 vs 键盘聚焦），同一镜头只能选一条",
         );
     }
-    // task-40 实测：指针点击之后的脚本 focus 不点亮 :focus-visible ⇒ 这条组合必然拍出"没有焦点环"的图。
+    // 实测：指针点击之后的脚本 focus 不点亮 :focus-visible ⇒ 这条组合必然拍出"没有焦点环"的图。
     // 让它开拍前红，而不是拍完让人对着图猜"是不是该元素本来就没有环"。
     if (plan.focus.length > 0 && (shot.expand !== undefined || shot.hover !== undefined)) {
         throw new Error(
@@ -1151,7 +1150,7 @@ function focusPlan(shot) {
 /**
  * 有界等待目标挂载，超时抛**点名选择器**的错。`focus` 与 `expand` 共用同一套失败哲学：
  * 「来不及」用等待解决，「真的没有」用报错结束 —— 但两种都要**响亮**，绝不静默跳过。
- * （task-40 实测：`#app` 有子节点 ≠ 目标页已挂载，即时 `count()` 会误报"不存在"。）
+ * （实测：`#app` 有子节点 ≠ 目标页已挂载，即时 `count()` 会误报"不存在"。）
  */
 async function waitForAttached(page, selector, shotId, label) {
     try {
@@ -1184,7 +1183,7 @@ async function assertActiveElement(page, selector, shotId) {
 async function applyFocusSteps(page, shot) {
     const plan = focusPlan(shot);
     for (const selector of plan.focus) {
-        // task-40 rev8（2026-11-15 实测）：`#app` 有子节点 ≠ 目标页已挂载 —— 直接 `count()` 判存在
+        // 实测：`#app` 有子节点 ≠ 目标页已挂载 —— 直接 `count()` 判存在
         // 会在首帧就报「目标不存在」（实测 /settings 与 /workspace/…/session/… 两条都是这样，
         // 而探针显示那两个选择器明明在页面上）。所以这里**有界等待**它挂载，超时才判不存在：
         // 判据仍是"不许沉默"，只是把"来不及"和"真的没有"分开 —— 前者等，后者报。
@@ -1249,10 +1248,10 @@ async function applyFocusSteps(page, shot) {
     return plan;
 }
 
-// task-206 P2：在途 fetch 追踪（忽略 SSE 长连接）。app 页的 /user-events 走
+// 在途 fetch 追踪（忽略 SSE 长连接）。app 页的 /user-events 走
 // @microsoft/fetch-event-source（resourceType=fetch 但永不 finish）⇒ 必须按 URL 排除，
 // 否则「无在途」永不归零。waitFor 只保证某选择器出现，其后仍可能有 fetch 落地推布局
-// （task-206 实测 15/18 在 P0 后仍漂移）⇒ 连拍前先等所有非 SSE fetch 静置。
+// （实测 15/18 在第一张稳定后仍漂移）⇒ 连拍前先等所有非 SSE fetch 静置。
 const SSE_URL_RE = /\/user-events(\?|$)/;
 function attachNetworkTracker(page) {
     const inflight = new Set();
@@ -1283,7 +1282,7 @@ function attachNetworkTracker(page) {
 }
 
 async function shootOne(page, base, shot, outDir, tracker = null) {
-    // task-57：`viewport=WxH` 的镜头按声明开拍，且**导航前**就切好 —— 页面从首帧起就是窄视口，
+    // `viewport=WxH` 的镜头按声明开拍，且**导航前**就切好 —— 页面从首帧起就是窄视口，
     // 不存在「重排没完成就 click」的竞态（抽屉触发器是 `lg:hidden`，宽视口下它压根不渲染）。
     // 没声明的镜头走存量路径（视口 = 画布 = 1920×1080），16 张交付图 sha 必须逐字节不变。
     const declaredViewport = viewportPlan(shot);
@@ -1292,10 +1291,10 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         // 真页面：默认 1920×1080 视口，等真 App 挂载 + 首屏数据落定（不是空壳）。
         await page.setViewportSize(canvas);
     }
-    // task-189：`expand` 允许**数组**（按顺序连点），用于「先切双态、再开二级菜单」这类
+    // `expand` 允许**数组**（按顺序连点），用于「先切双态、再开二级菜单」这类
     // 需要两步才能到达的画面；字符串形态保持原语义（单次点击），旧镜头零改动。
     // 声明在函数顶部（不是点击循环前）：manifest 也要记这条序列，块内声明会 ReferenceError
-    // （task-57 实测：2026-11-15T03:47 第一次真跑就撞上）。
+    // （实测：第一次真跑就撞上 ReferenceError）。
     const expandSteps = shot.expand
         ? Array.isArray(shot.expand)
             ? shot.expand
@@ -1305,7 +1304,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         throw new Error("镜头 " + shot.id + " 没有真实产品路径：静态 mock 画布已退役（task-1864）");
     }
     const targetUrl = base + shot.path;
-    // 真页面有 /user-events 的 SSE 长连接（task-149 stub 会保持连接）⇒ networkidle 永不满足，
+    // 真页面有 /user-events 的 SSE 长连接（stub 会保持连接）⇒ networkidle 永不满足，
     // 所以 app 镜头等 DOM 就绪 + 显式等 #app 挂载；mock 画布镜头仍用 networkidle。
     await page.goto(targetUrl, { waitUntil: shot.app ? "domcontentloaded" : "networkidle" });
     if (shot.app) {
@@ -1325,13 +1324,13 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
             );
         }
         /**
-         * task-240（2026-11-13 实测）：**冷启动的第一张 app 镜头会拍到半挂载态** ——
+         * **冷启动的第一张 app 镜头会拍到半挂载态**（实测）——
          * 全新的 dev server 首次渲染新路由时，Vite 还在冷转译该路由的模块，固定的 600 ms
          * 静置不够：实测 15 号（组织成员页）单独成批时拍到"只剩搜索框 + 半屏空白"，
          * 而前面先拍一张 01 预热后同一镜头正常。给镜头声明一个**内容就绪选择器**比"再加 2 秒"
          * 更准（等的是它要拍的东西出现），且只对声明者生效 —— 存量镜头时序与 sha 零改动。
          */
-        // task-206 P0：waitFor 支持数组（与 expand 同语义，按声明顺序逐个等）—— 让镜头声明
+        // waitFor 支持数组（与 expand 同语义，按声明顺序逐个等）—— 让镜头声明
         // 「**要拍的内容**就绪」而不只是「树根落地」：异步主体卡片（GET /agent-principals、技能计数）
         // 是正常流元素，加载前后高度不同，会把整页推移几像素；两态各自都稳定 ⇒ 单次连拍必收敛，
         // 工具原判据挡不住「动到另一个稳定布局」（跨批漂移）。存量镜头不声明则不等，零改动。
@@ -1344,7 +1343,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
             await page.waitForSelector(selector, { timeout: 20000 });
         }
         await page.evaluate(() => document.fonts.ready);
-        // task-206 R2：rail 前置态幂等 ensure（导航后、expand 前）。判 localStorage 的
+        // rail 前置态幂等 ensure（导航后、expand 前）。判 localStorage 的
         // xihe-global-rail.open（SSOT，GlobalRail.vue:73）——不取 aria-label（i18n 会假）、
         // 不取宽度像素（可拖拽）。isOpen!==want 才点 toggle：full 已展开⇒不点基线 sha 不变，
         // subset 折叠⇒补点对齐 full。shot.rail 未声明⇒整段跳过，存量镜头零影响。
@@ -1367,21 +1366,20 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         }
         for (const selector of expandSteps) {
             // 域面板默认折叠；审计图要看字段级内容 ⇒ 点开再拍（这也是 B 轻量版要证的一种交互）。
-            // task-57：选择器写错必须响亮失败（与 focus 同款），否则会拍出一张"抽屉没开"的图，
+            // 选择器写错必须响亮失败（与 focus 同款），否则会拍出一张"抽屉没开"的图，
             // 而那种图看起来完全正常（页面还在、只是没展开）—— 比失败更坏。
             await waitForAttached(page, selector, shot.id, "expand");
             await page.click(selector, { timeout: 10000 });
             await page.waitForTimeout(500);
         }
         if (shot.hover) {
-            // `task-259`：悬浮**不再**打开菜单（D-899 回退）⇒ 这里只剩「把指针停在某元素上」这一个
-            // 语义（拍悬停态底色之类）。历史上这一步是为了等 160ms 打开延迟，那个常量已删除；
-            // 900ms 静置保留，它的作用变成「等过任何可能的延时逻辑后取景」（防拍在过渡中间）。
+            // 悬浮不打开菜单 ⇒ 这里只剩「把指针停在某元素上」这一个语义（拍悬停态底色之类）。
+            // 900ms 静置保留，作用是「等过任何可能的延时逻辑后取景」（防拍在过渡中间）。
             await page.hover(shot.hover, { timeout: 10000 });
             await page.waitForTimeout(900);
         }
         await page.waitForTimeout(600);
-        // task-40：焦点步骤放在指针工作与静置之后 —— 焦点环必须是最后一手（否则会被后续 click/hover
+        // 焦点步骤放在指针工作与静置之后 —— 焦点环必须是最后一手（否则会被后续 click/hover
         // 抢走），但也不能早于静置（rev8 实测：早于静置时目标页还没挂载，恒报"不存在"）。
         if (FOCUS_STEP_KEYS.some((key) => shot[key] !== undefined)) {
             await applyFocusSteps(page, shot);
@@ -1394,7 +1392,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         await page.addStyleTag({ content: shot.fullPage ? SHOT_CSS_FULL : SHOT_CSS });
     }
     await page.evaluate(() => document.fonts.ready);
-    // task-40：focus/tab 镜头拍的就是 activeElement 的焦点环 ⇒ 这一步不能 blur（旧的收尾律只对"没有焦点声明"的镜头成立）。
+    // focus/tab 镜头拍的就是 activeElement 的焦点环 ⇒ 这一步不能 blur（旧的收尾律只对"没有焦点声明"的镜头成立）。
     await page.evaluate(
         (keepFocus) => {
             if (!keepFocus && document.activeElement instanceof HTMLElement) {
@@ -1407,7 +1405,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
     );
     // 鼠标停在左栏会留下 hover 底色；挪到内容区空白处，避免"看起来像同时选中两项"。
     // `hover` 镜头（画面就是悬停态）与 `keepPointer` 镜头（画面里有靠指针位置维持的浮层）
-    // **都不能挪鼠标**：挪走等于把悬停态拍成了常态（`task-259` 后已没有"指针离开就关菜单"的
+    // **都不能挪鼠标**：挪走等于把悬停态拍成了常态（已没有"指针离开就关菜单"的
     // 计时器，但这条取景纪律对 hover 镜头本身仍然成立）。
     if (!shot.hover && !shot.keepPointer) {
         // 存量镜头必须保持原坐标（改一个像素就是改 sha）：只有声明了 viewport 的镜头按新视口归位，
@@ -1427,13 +1425,13 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
     const shotOpts = shot.fullPage
         ? { fullPage: true, animations: "disabled" }
         : { animations: "disabled" };
-    // task-206 P2：连拍前先等「无在途 fetch」静置（忽略 SSE）—— 异步数据全部落地再拍，
+    // 连拍前先等「无在途 fetch」静置（忽略 SSE）—— 异步数据全部落地再拍，
     // 堵住「waitFor 选择器已现、其后仍有 fetch 推布局」的残余跨批漂移。
     if (shot.app && tracker) await tracker.waitQuiet();
     let stable = null;
     let previous = null;
     let streak = 0;
-    // task-206 P2：收敛判据从「连续 2 次一致」加严到「连续 3 次一致」（streak>=2 即第 3 张同），
+    // 收敛判据是「连续 3 次一致」（streak>=2 即第 3 张同），
     // 防「A,A,B 晚落地」在第 2 张就提前收敛到未落定态；稳定镜头只是多等一拍，sha 不变。
     for (let attempt = 0; attempt < 12; attempt += 1) {
         const buf = target ? await target.screenshot(shotOpts) : await page.screenshot(shotOpts);
@@ -1461,7 +1459,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
     const size = { width: stable.buf.readUInt32BE(16), height: stable.buf.readUInt32BE(20) };
     // fullPage 只校验宽下限（高 = 内容真实高度，宽 = 视口盒 2000px）；
     // element（整窗）与整屏镜头维持 1920×1080 契约。
-    // task-57：画布期望值 = 该镜头的有效画布（声明了 viewport 就是它，否则 CANVAS 1920×1080）。
+    // 画布期望值 = 该镜头的有效画布（声明了 viewport 就是它，否则 CANVAS 1920×1080）。
     const widthOk = shot.fullPage ? size.width >= canvas.width : size.width === canvas.width;
     if (!widthOk || (!shot.fullPage && size.height !== canvas.height)) {
         throw new Error(
@@ -1528,21 +1526,21 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
         name: shot.name,
         // 临时加拍（`--extra-shot`）的镜头必须自证「我不是那 14 张交付批次之一」。
         adHoc: Boolean(shot.adHoc),
-        // task-189/task-1864：`app` 镜头跑的是真路由（`base + shot.path`）；静态 mock 画布
+        // `app` 镜头跑的是真路由（`base + shot.path`）；静态 mock 画布
         // 已退役，manifest 的 url 必须始终是可复算的真实页面地址。
         url: base + shot.path,
         file: mainFile,
         sha256_16: stable.digest,
         size,
-        // task-57（Lead 裁定约束 2）：**逐镜**记「有效视口 → 输出画布」两列。
+        // **逐镜**记「有效视口 → 输出画布」两列。
         // 窄幅图进证据包后，读图的人第一反应是「这图是不是被裁过」—— 只有 manifest 里写着
         // `viewport=900x1400 → canvas=900x1400` 才能自证不是裁的。顶层 viewport/canvas 仍是默认值。
         viewport: shot.app ? canvas : VIEWPORT,
         canvas,
-        // task-57（Lead 追加要求）：**逐镜记录展开过的选择器序列** —— 图里有抽屉，但没人知道
+        // **逐镜记录展开过的选择器序列** —— 图里有抽屉，但没人知道
         // 它是怎么被打开的，就等于把"怎么复现"留在了命令行里。空数组 = 这镜没展开任何东西。
         expand: expandSteps,
-        // task-206 R2：本镜显式前置状态（审阅者一眼看出「这张图在什么状态下拍」）；未声明 = {}。
+        // 本镜显式前置状态（审阅者一眼看出「这张图在什么状态下拍」）；未声明 = {}。
         preconditions: shot.rail ? { rail: shot.rail } : {},
         bytes: stable.buf.length,
         deterministic: true,
@@ -1556,7 +1554,7 @@ async function shootOne(page, base, shot, outDir, tracker = null) {
 /**
  * 探活自检（\`--selftest\`）：不开浏览器、不起 dev server，秒级跑完。
  * 为什么要有它：探活失败这条路径平时只在"真出事"时才走到，没人会手动验证；
- * 而它一旦退化成 120 s 黑盒等待（task-84 之前的形状），最需要诊断的时刻恰好没有诊断。
+ * 而它一旦退化成 120 s 黑盒等待，最需要诊断的时刻恰好没有诊断。
  */
 /**
  * Chromium 启动参数。**必须单独成函数**：manifest 要记下它，selftest 也要断言它原样透传 ——
@@ -1571,14 +1569,14 @@ function launchOptions(opts) {
 }
 
 /**
- * task-206 P1：跨批一致性比较（纯函数，selftest 直接测，不需要浏览器）。
+ * 跨批一致性比较（纯函数，selftest 直接测，不需要浏览器）。
  * 逐镜比主图 sha（有 bottom 图也比它的 sha）；不等即列进 mismatches 供点名。
  * 抽成纯函数是为了让负例自检能在 `--selftest` 里跑（那里不开浏览器）。
  */
-// task-206 ①A：合成级等价判据（合既有 2026-11-11「合成级差异每通道≤1LSB」+ 像素数阈值防滑坡成布局容差）。
+// 合成级等价判据（「合成级差异每通道≤1LSB」+ 像素数阈值防滑坡成布局容差）。
 // 仅当**每个差异像素每通道≤1LSB** 且 **差异像素数≤总像素 0.01%** 才算合成级（GPU 合成 AA 非确定性，已知类）。
 // 布局/内容漂移 maxDelta 动辄上百、差异像素成千上万 ⇒ 必然落选，判据不会放它过。
-// task-206 ①A 校准（Lead 批）：GPU AA 非确定性是**每浏览器会话**的 ⇒ maxΔ 阈值按作用域分档：
+// 校准：GPU AA 非确定性是**每浏览器会话**的 ⇒ maxΔ 阈值按作用域分档：
 // 同调用内两遍（--verify-stable，同 browser）≤1LSB；跨调用（subset vs full，不同 browser）≤2LSB。
 const COMPOSITING_MAX_LSB_SAME = 1;
 const COMPOSITING_MAX_LSB_CROSS = 2;
@@ -1778,7 +1776,7 @@ async function runSelftest() {
         JSON.stringify(launchOptions(parseArgs([]))),
     );
 
-    // task-40：焦点步骤的声明校验（纯函数，不需要浏览器）—— 每条都同时钉「合法形状」与「非法形状必须抛」，
+    // 焦点步骤的声明校验（纯函数，不需要浏览器）—— 每条都同时钉「合法形状」与「非法形状必须抛」，
     // 因为这里的失败路径决定「选择器写错」是静默跳过还是开拍前红。
     const throws = (fn) => {
         try {
@@ -1823,7 +1821,7 @@ async function runSelftest() {
         throws(() => focusPlan({ focus: "" })) && throws(() => focusPlan({ focus: [null] })),
         "",
     );
-    // task-40 rev5：--extra-shot 的焦点字段解析（纯函数）
+    // --extra-shot 的焦点字段解析（纯函数）
     const plain = parseExtraShot("t40:focus:/workspace/x");
     check(
         "extra-shot: 无焦点字段时保持原形状",
@@ -1867,7 +1865,7 @@ async function runSelftest() {
             throws(() => focusPlan(parseExtraShot("t40:f:/x:focus=#a;tab=2"))),
         "",
     );
-    // task-57：viewport= 解析与语义约束（纯函数）
+    // viewport= 解析与语义约束（纯函数）
     const withViewport = parseExtraShot("t40:narrow:/workspace/x;viewport=900x1400");
     check(
         "extra-shot: viewport= 解析成 <w>x<h> 并保留 app 镜头",
@@ -1908,7 +1906,7 @@ async function runSelftest() {
         "",
     );
 
-    // task-54 / D-1444：manifest 的 env 快照。它存在的理由是「同一 commit 能拍出两组不同外观的图」
+    // manifest 的 env 快照。它存在的理由是「同一 commit 能拍出两组不同外观的图」
     // —— 那条证据缺口如果只写在注释里，下次加开关还是会忘；这里用 check 把它钉住。
     const envEmpty = mockEnvSnapshot({});
     const envSet = mockEnvSnapshot({
@@ -1932,7 +1930,7 @@ async function runSelftest() {
         MOCK_ENV_KEYS.join(","),
     );
 
-    // task-54：交付批次的结构守卫 —— 「存量 16 条一字不动、新三条追加在尾部」是 Lead 批的约束，
+    // 交付批次的结构守卫 —— 「存量 16 条一字不动、新三条追加在尾部」是批次约束，
     // 落成 check 之后，任何人把新条目插到中间都会在这里红，而不是等下一批图 sha 全变才发现。
     const shotIds = SHOTS.map((shot) => shot.id);
     const legacyIds = shotIds.slice(0, 16);
@@ -1963,7 +1961,7 @@ async function runSelftest() {
         "SHOTS: 17/18/19 追加在尾部，且都是 app 镜头 + 声明了 waitFor（字符串或数组）",
         ["17", "18", "19"].every((id) => {
             const shot = SHOTS.find((item) => item.id === id);
-            // task-206 P0：waitFor 支持数组（与 expand 同语义）⇒ 判据是「声明了非空等待」，
+            // waitFor 支持数组（与 expand 同语义）⇒ 判据是「声明了非空等待」，
             // 字符串与非空数组都算；空数组/缺省不算。
             const declares =
                 (typeof shot?.waitFor === "string" && shot.waitFor.length > 0) ||
@@ -1977,7 +1975,7 @@ async function runSelftest() {
     const detailRows = ["17", "18"].map((id) => {
         const expand = SHOTS.find((shot) => shot.id === id)?.expand ?? [];
         // 必须钉**行内按钮** `org-member-open-*`：行 `<tr>` 没有 click handler，
-        // 点它拍出来的图与「什么都没点」逐字节相同（task-54 实测）。
+        // 点它拍出来的图与「什么都没点」逐字节相同（实测）。
         const hit = expand.find((selector) => selector.includes("org-member-open-"));
         return hit ? /org-member-open-([^\]"]+)/.exec(hit)?.[1] : undefined;
     });
@@ -1986,7 +1984,7 @@ async function runSelftest() {
         JSON.stringify(detailRows) === JSON.stringify(["mock-user", "ap-codebot"]),
         JSON.stringify(detailRows),
     );
-    // task-206 R2：15-18 必须显式声明 rail 前置态（消除批次顺序携带）；缺省镜头不声明。
+    // 15-18 必须显式声明 rail 前置态（消除批次顺序携带）；缺省镜头不声明。
     const railShots = ["15", "16", "17", "18"].map(
         (id) => SHOTS.find((shot) => shot.id === id)?.rail,
     );
@@ -1997,7 +1995,7 @@ async function runSelftest() {
         JSON.stringify(railShots),
     );
 
-    // task-206 P1：--verify-stable 的比较逻辑（纯函数，负例自检不开浏览器）。正例全同 + 负例点名，
+    // --verify-stable 的比较逻辑（纯函数，负例自检不开浏览器）。正例全同 + 负例点名，
     // 与臂 C/臂 D 同风格：既钉「相等判为 true」，也钉「不等判 false 且**点名镜头**」。
     const mkResult = (id, sha16, bottomSha) => ({
         id,
@@ -2038,7 +2036,7 @@ async function runSelftest() {
         JSON.stringify(missingShot.mismatches),
     );
 
-    // task-206 ①A 校准（Lead 批）：合成级等价 = 布局守卫(layoutPixels=0 硬不变量) + maxΔ≤作用域阈值
+    // 校准：合成级等价 = 布局守卫(layoutPixels=0 硬不变量) + maxΔ≤作用域阈值
     // （同调用≤1LSB / 跨调用≤2LSB）+ 差异像素≤cap。GPU AA 是每浏览器会话的，故按作用域分档。
     const TOTAL = 1920 * 1080; // 2073600，cap = floor(0.0001*TOTAL) = 207
     const st = (over) => ({
@@ -2155,7 +2153,7 @@ async function main() {
         opts.only ? SHOTS.filter((shot) => opts.only.has(shot.id)) : SHOTS.slice()
     ).concat(opts.only ? extraShots.filter((shot) => opts.only.has(shot.id)) : extraShots);
     if (shots.length === 0) throw new Error("--only 没有匹配到任何镜头");
-    // task-40：焦点声明在**起 server 之前**校验完 —— 选择器形状/互斥/次数越界在这里就该红，
+    // 焦点声明在**起 server 之前**校验完 —— 选择器形状/互斥/次数越界在这里就该红，
     // 而不是拍完一堆图之后才发现最后一张的 focus 根本落不到位。
     for (const shot of shots) {
         try {
@@ -2164,7 +2162,7 @@ async function main() {
             fail(1, "镜头 " + shot.id + " 的焦点步骤声明有误：" + error.message);
             return;
         }
-        // task-57：视口声明同批预检（形态非法 / 对 mock 画布镜头声明 ⇒ 起 server 之前就红）。
+        // 视口声明同批预检（形态非法 / 对 mock 画布镜头声明 ⇒ 起 server 之前就红）。
         try {
             viewportPlan(shot);
         } catch (error) {
@@ -2293,7 +2291,7 @@ async function main() {
                 ].join("  ") + "\n",
             );
         }
-        // task-206 P1：--verify-stable 第二遍（写到 .verify/，不覆盖交付图），逐镜比 sha。
+        // --verify-stable 第二遍（写到 .verify/，不覆盖交付图），逐镜比 sha。
         // 目的：把「跨批一致」从人工发现变门 —— 单次运行的连拍收敛只挡「还在动」，
         // 挡不住「动到另一个稳定布局」；只有同调用两遍比 sha 才拦得住跨批漂移。
         let stability = null;
@@ -2314,7 +2312,7 @@ async function main() {
                 results2.push(await shootOne(page2, base, shot, verifyOut, tracker2));
             }
             await context2.close();
-            // task-206 ①A：sha 不等的镜头用浏览器 canvas 原生解码逐像素比，判「合成级等价 vs 布局漂移」。
+            // sha 不等的镜头用浏览器 canvas 原生解码逐像素比，判「合成级等价 vs 布局漂移」。
             // 用 browser.newPage()（独立 context、无 token init 脚本）⇒ about:blank 不触 localStorage。
             const pixelStats = new Map();
             const differIdx = shots
@@ -2381,10 +2379,10 @@ async function main() {
                         : null,
                     allowDirty: opts.allowDirty,
                     base,
-                    // 服务器怎么来的、探通用的是哪个候选地址：自起模式修好（task-84）之后，
+                    // 服务器怎么来的、探通用的是哪个候选地址：自起模式修好之后，
                     // "这图是自起拍的还是复用拍的"必须能从 manifest 里读出来。
                     server: serverInfo,
-                    // task-54 / D-1444：mock 开关快照 —— 同一 commit 的「另一态」图只能靠这个字段区分。
+                    // mock 开关快照 —— 同一 commit 的「另一态」图只能靠这个字段区分。
                     // 未设置任何开关时是空对象（`{}`），不是 null：读的人一眼看出「查过了，没有」。
                     env: mockEnvSnapshot(),
                     // 浏览器指纹：channel / 版本 / 启动参数。换浏览器整张图就会变（实测
@@ -2392,7 +2390,7 @@ async function main() {
                     browser: browserInfo,
                     viewport: VIEWPORT,
                     canvas: CANVAS,
-                    // task-206 P1：--verify-stable 的结果（未开时为 null）——
+                    // --verify-stable 的结果（未开时为 null）——
                     // 逐镜 firstSha/secondSha/equal，读 manifest 就能判断这批图是否跨批可复现。
                     stability,
                     shots: results,

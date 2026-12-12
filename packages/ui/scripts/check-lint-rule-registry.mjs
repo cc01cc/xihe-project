@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * lint 规则豁免登记校验（task-171 ①；判据 D-1532 ③「逐步规范化」的前置）。
+ * lint 规则豁免登记校验：每条 off 都必须登记，登记了就必须仍是 off。
  *
  * 判据：packages/ui/.oxlintrc.json 里**每一条 off** 都必须在
  * docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md
- * 的 `lint-rule-registry:begin` … `lint-rule-registry:end` 区间里有一行登记（task-178 B1/B4：登记册自 AGENTS.md 外置，标记随表搬）；
+ * 的 `lint-rule-registry:begin` … `lint-rule-registry:end` 区间里有一行登记
+ * （登记册自 AGENTS.md 外置，标记随表搬）；
  * 反之，登记了但配置里已不是 off ⇒ 也算不一致（登记会腐烂）。
  *
  * 退出码：0 一致 / 1 不一致（逐条点名 missing 与 stale）/ 2 用法或环境错误。

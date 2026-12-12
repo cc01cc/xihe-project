@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-route-registry.mjs —— task-934：**全局导航路径必须在路由表里**的普查门。
+ * check-route-registry.mjs —— **全局导航路径必须在路由表里**的普查门。
  *
  * 为什么需要这道门（真实事故，不是假想）：`lib/globalModules.ts` 的
  * `SCHEDULED_TASKS_PATH = "/scheduled-tasks"` 是全局 rail「自动化任务」按钮的落地路径，
