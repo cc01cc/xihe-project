@@ -1,5 +1,5 @@
 {
-    "$comment": "task-2183 · 就近审计入口的 i18n 分片清单（单一来源）。由 flatten-keys.ts 与 index.ts 读取；禁止手改键清单。",
+    "$comment": "就近审计入口的 i18n 分片清单（单一来源）。由 flatten-keys.ts 与 index.ts 读取；禁止手改键清单。",
     "domain": "audit-panels",
     "root": "auditPanels",
     "expectedLeaves": 50,

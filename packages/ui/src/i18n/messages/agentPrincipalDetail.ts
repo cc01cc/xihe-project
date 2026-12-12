@@ -237,7 +237,7 @@ export const messages = {
             breakGlassPolicyHint:
                 "当前主体的可见性策略不是「仅 break-glass」；此入口只说明你持有该原子，不代表本次读取已获准。",
             breakGlassUnavailable:
-                "后端逐资源读取入口尚未接线（D-2005 已退役请求回执）；此页不发请求，也不把回执画成已获准访问。",
+                "后端逐资源读取入口尚未接线（请求回执路径已移除）；此页不发请求，也不把回执画成已获准访问。",
         },
     },
     en: {
@@ -503,7 +503,7 @@ export const messages = {
             breakGlassPolicyHint:
                 "This Agent's visibility policy is not break-glass-only; the entry only proves you hold the atom, not that this read is authorized.",
             breakGlassUnavailable:
-                "The backend per-resource read is not wired yet (D-2005 retired the request receipt); this page sends no request and never paints a receipt as authorized access.",
+                "The backend per-resource read is not wired yet (the request-receipt path is gone); this page sends no request and never paints a receipt as authorized access.",
         },
     },
 };

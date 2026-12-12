@@ -12,10 +12,10 @@
 //     → 额外写 keys-before.txt / keys-after.txt / keys-diff.txt，并断言逐字节相同
 //   node scripts/split-i18n-messages.mjs --shard settings --write
 //   node scripts/split-i18n-messages.mjs --shard settings --check
-//     → task-1062：把单根大域（settings / workspace）按 `messages/<域>.shards.json` 的语义族
+//     → 大域拆分：把单根大域（settings / workspace）按 `messages/<域>.shards.json` 的语义族
 //       清单切成平铺兄弟分片；--check 校验分片与清单/源文件三向一致（不落盘）。
 //   node scripts/split-i18n-messages.mjs --shard settings --write-manifest
-//     → task-1500：分片文件里已存在、清单尚未登记的键，按文件顺序补进所属组，并重算
+//     → 清单回填：分片文件里已存在、清单尚未登记的键，按文件顺序补进所属组，并重算
 //       expectedLeaves。键只能跟着它已经在的分片走，不做语义猜测；清单里的键在分片里
 //       消失则直接报错（丢键不是漂移）。
 //   node scripts/split-i18n-messages.mjs --shard settings --drop <file>:<key,...> --write
@@ -52,7 +52,7 @@ const MESSAGES_DIR = path.join(I18N_DIR, "messages");
 export const LOCALES = Object.freeze(["zh-Hans", "en"]);
 const [ZH, EN] = LOCALES;
 
-/** task-1062：单个分片的行数上限（file-size 门 i18nMessages error 阈值 1200 以内留余量）。 */
+/** 单个分片的行数上限（file-size 门 i18nMessages error 阈值 1200 以内留余量）。 */
 export const SHARD_MAX_LINES = 900;
 /** 分片最少键数：单键文件等于「切碎」，1031 实测 81 桶里 46 个单键桶属回归。 */
 export const SHARD_MIN_KEYS = 2;
@@ -159,7 +159,7 @@ function extractDomains(source) {
         const locale = propertyName(localeProp.name, sourceFile);
         assertKnownLocale(locale);
         if (!ts.isObjectLiteralExpression(localeProp.initializer)) {
-            // 聚合入口形态（`"zh-Hans": localeMessages("zh-Hans")`，task-1062 的 mergeMessages 版）
+            // 聚合入口形态（`"zh-Hans": localeMessages("zh-Hans")` 的 mergeMessages 版）
             // ⇒ 已拆分，交给复跑分支；这里不是错误（旧实现只认 spread 形态，漏了这一种）。
             return null;
         }
@@ -229,7 +229,7 @@ function renderIndex(source, domains) {
 }
 
 // ---------------------------------------------------------------------------
-// task-1062：单根大域 → 平铺分片（清单驱动，不在本脚本里二次编排分组）
+// 单根大域 → 平铺分片（清单驱动，不在本脚本里二次编排分组）
 // ---------------------------------------------------------------------------
 
 function shardManifestPath(domain, messagesDir = MESSAGES_DIR) {
@@ -359,7 +359,7 @@ function renderShardFile(manifest, group, locales) {
     const block = (byKey) => group.keys.map((key) => byKey.get(key)).join(",");
     return [
         "/**",
-        ` * task-1062 · ${manifest.domain} 域分片（根键 \`${manifest.root}\`），属 ${group.family}。`,
+        ` * ${manifest.domain} 域分片（根键 \`${manifest.root}\`），属 ${group.family}。`,
         " * 分组与键归属的唯一来源是 `" + manifest.domain + ".shards.json`；本文件由",
         " * `scripts/split-i18n-messages.mjs --shard " +
             manifest.domain +

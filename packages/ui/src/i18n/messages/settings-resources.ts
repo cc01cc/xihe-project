@@ -119,7 +119,7 @@ export const shardMessages = {
                         "sourcePath 不合规：要工作区相对路径，不含 .. 或盘符，且与定义目录名一致",
                     trustedForbidden: "只有实例管理员可以导入受信来源的模板",
                     trustedNotAllowed:
-                        "个人技能库不接受 trusted 字段：连 trusted=false 也会整批 400（P-189-1）—— 删掉该键再导入",
+                        "个人技能库不接受 trusted 字段：连 trusted=false 也会整批 400 —— 删掉该键再导入",
                     jsonInvalid: "不是合法 JSON",
                     shapeInvalid:
                         "导入内容格式不对：需要「作用域」与技能列表，每条技能要有名称、说明、正文和来源路径",
@@ -508,7 +508,7 @@ export const shardMessages = {
                     trustedForbidden:
                         "Only an instance administrator may import trusted (verified) templates",
                     trustedNotAllowed:
-                        "The personal library rejects the trusted key outright: even trusted=false fails the whole batch with 400 (P-189-1) — remove the key and import again",
+                        "The personal library rejects the trusted key outright: even trusted=false fails the whole batch with 400 — remove the key and import again",
                     jsonInvalid: "Not valid JSON",
                     shapeInvalid:
                         "The import shape is wrong: it needs a scope and a skill list; each skill needs a name, description, body and source path",
