@@ -11,7 +11,7 @@
 
 ## 层与优先级
 
-目标 effective chain：`per-call > CLI --set > env > admin-lock > workspace > workspace-default > user > instance > code default`。`env` 命中后锁定对应 key；workspace/workspace-default/user/instance 仍可展示原值和被覆盖原因，不静默合并。**业务链 `CLI --set` 为 deferred（ 裁定）**：该层当前没有消费方语义（业务域键以 DB 为权威，env 兜底已单独登记），先在 spec 定义语义再实现，CLI 不提供业务域 `--set` 入口。
+目标 effective chain：`per-call > env > admin-lock > workspace > workspace-default > user > instance > code default`。`env` 命中后锁定对应 key；workspace/workspace-default/user/instance 仍可展示原值和被覆盖原因，不静默合并。业务域不提供 CLI `--set` 入口；bootstrap 键的 `--set` 由 launcher 注入，见 [`config-env-target.md`](../config-env-target.md) §1.2。
 
 ## bootstrap `--set`（已实现）
 
