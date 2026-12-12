@@ -1,11 +1,11 @@
 # DSH 五面设计输入：goal / agent team / 任务面板 / 决策记录 / CLI → XH 映射
 
-> 任务卡 · 2026-11-18 · scout-dsh-feat 产出，交 Lead 审。
+> 2026-11-18 · scout-dsh-feat 产出，交 Lead 审。
 > **定位：设计输入，不是实施契约。** 关键产品取舍（分期顺序、UI 形态、CLI 范围）留 Lead/用户裁定。
 > 调研对象：DSH desktop 0.2.2-rc.3 实现 checkout（Electron 桌面壳 + 按包发布的实现产物）：
-> `C:\Users\zeoneo\AppData\Local\Programs\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\`
+> `%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\app.asar\dsh\node_modules\@deepseek-ai\`
 > （下文 `DSH:<pkg>/<file>:L<n>` 均指该根下 `@deepseek-ai\` 包内 `src` 源文件；每个包同时带 `lib/*.js` 编译产物、`README.md` 与 `docs/` 子系统文档）。
-> 证据等级：**[源码]**= 读实现源码；**[实测]**= 本会话实际执行观察；**[文档]** = 包内 README/子系统文档；未运行行为一律写「需实测」。
+> 证据等级：**[源码]** = 读实现源码；**[实测]** = 本会话实际执行观察；**[文档]** = 包内 README/子系统文档；未运行行为一律写「需实测」。
 > 全程只读，未改动 DSH checkout 任何文件。
 
 ## 0. 总览：DSH 的三层同构（先读这个）
@@ -35,7 +35,7 @@ DSH 每个功能面都按同一套三层展开，XH 映射时应逐层对号：
 - `GoalPhase = active | paused | blocked | complete`（L45）——**durable 生命周期**，持久在 session log。
 - `GoalSnapshot`（L60）= ref + objective + phase + `blockedReason?{code,message}` + `maxGoalRounds`。
 - `GoalView`（L90）= snapshot + `roundsStarted` + createdAt/updatedAt + `activation: armed|disarmed`（L72）。
-- **关键二分**：durable phase（目标怎么了）与进程内 activation（续跑驱动是否可以开下一轮）分离，activation**永不持久化**。restart/resume 后 activation 一律 disarmed，等人显式 resume 才再武装——防止机器重启后无人监督的自动续跑。
+- **关键二分**：durable phase（目标怎么了）与进程内 activation（续跑驱动是否可以开下一轮）分离，activation **永不持久化**。restart/resume 后 activation 一律 disarmed，等人显式 resume 才再武装——防止机器重启后无人监督的自动续跑。
 - 投影：`goal` projection key（types.ts L129-136 注册进 SessionProjectionMap），`GoalProjection { goal, roundsStarted, createdAt, updatedAt } | null`。
 
 **持久化与状态机**（`dsh-goal/src/index.ts`、`domain.ts`、`fold.ts`）：
@@ -54,7 +54,7 @@ DSH 每个功能面都按同一套三层展开，XH 映射时应逐层对号：
 **自动续跑驱动**（`dsh-goal-round-driver/src/index.ts`，独立插件，可拆装）：
 
 - **round 0**：goal 的 create/edit 变更本身作为一条 `round:0` goal-source 消息进历史（供模型读上下文），不推进计数。
-- 每轮 = 一条普通 user message，内容由 `renderGoalRoundPrompt`（prompt.ts L12）渲染：`<goal_round> Objective… Round: n/max …` 块，经 `agent.followup` 排进 agent inbox。**没有单独的「续跑通道」**——续跑就是排队的人类视角消息，天然享有同一 inbox/steer/abort 机制。
+- 每轮 = 一条普通 user message，内容由 `renderGoalRoundPrompt`（prompt.ts L12）渲染：`<goal_round> Objective… Round: n/max …` 块，经 `agent.followup()` 排进 agent inbox。**没有单独的「续跑通道」**——续跑就是排队的人类视角消息，天然享有同一 inbox/steer/abort 机制。
 - RoundAttempt 状态机 queued → claimed → admitted（index.ts L30）：claim = inbox 领取，admit = session 事件落盘。
 - 驱动条件（drive L146）：fiber active + agent idle + 无竞争排队 + **树内 subagent 全部完工**（waitForTreeWork）+ checkpoint flush 成功。任一失败就放弃本轮。
 - 到 cap：自动 block（code `round-limit`，L184）。
@@ -64,7 +64,7 @@ DSH 每个功能面都按同一套三层展开，XH 映射时应逐层对号：
 **工具面**（`dsh-tool-goal/src/index.ts` + authority.ts + wrapup.ts）：
 
 - 三工具：`get_goal`（L196）/ `create_goal`（L208）/ `update_goal`（L235，action = edit/pause/resume/complete/blocked）。
-- **权威检查**（authority.ts）：create/edit/pause/resume 要求 `requireDirectHuman`（L99）——当前根 agent 的开启 turn 里必须存在 human source 的 user/message；complete/blocked 放宽为 `completionAuthority`（L110）= 直属人类输入**或** 恰好是当前 goal 的 admitted round。subagent 会话一律无 goal 权威（L79 hasDirectHumanInput 排除 origin=subagent）。
+- **权威检查**（authority.ts）：create/edit/pause/resume 要求 `requireDirectHuman`（L99）——当前根 agent 的开启 turn 里必须存在 human source 的 user/message；complete/blocked 放宽为 `completionAuthority`（L110）= 直属人类输入 **或** 恰好是当前 goal 的 admitted round。subagent 会话一律无 goal 权威（L79 hasDirectHumanInput 排除 origin=subagent）。
 - **blocked 节流**：goal-round 内报 blocked 需 ≥ N 轮（默认 3，index.ts L39 blockedAfterConsecutiveRounds），防止一轮受挫就弃跑。
 - complete/blocked 后注入 `<goal_complete>/<goal_blocked>` wrap-up 上下文（wrapup.ts L17）：要求模型写收尾消息、只报告 session 内实际证实的内容、**禁止再调工具**。
 - 模型可见政策文案（index.ts L115 guidance）即本会话 system prompt 里那段（resume/fork 后需人 resume、complete 判据等）。
@@ -112,14 +112,14 @@ DSH 每个功能面都按同一套三层展开，XH 映射时应逐层对号：
 - **Provider 抽象**：spawn（in-process 全新上下文）/ fork（`dsh-subagent-fork-in-process/src/index.ts`：child 会话 seed = 父日志到最后一个 turn/end 的前缀，completedTurnPrefix L46；provider L60，`inheritsParentContext=true`）/ acp（跨进程）。tool-subagent 按 provider 能力（depthLimit/agentOptions/agentPreset）动态生成工具文案与校验。
 - **深度预算**：`delegationDepthOf`（dsh-subagent/src/depth.ts L28）——session header 持久 delegationDepth，runtime 只能加深不能变浅（防 resume 后当顶层用）；本会话上限=1（maxDepth 配置，默认读 Host 设置 1）。
 - **收尾交付**：child 结束后由 manager 把最终结果作为消息投回父 inbox（continuation-messages.ts：`agent-message`（relay）/ `subagent-settled`（notice）两类 durable source）。
-- **send_message**（dsh-subagent/src/manager.ts sendMessage L567）：同树内任意成员互发；投递 = `deliverToMember(delivery:steer)`（L1166），目标是**inbox 消息**（会中断/排在目标下一步），不是共享板通知。child 给父发的消息带 `omitClosingText` 抑制重复收尾文案。
+- **send_message**（dsh-subagent/src/manager.ts sendMessage L567）：同树内任意成员互发；投递 = `deliverToMember(delivery:steer)`（L1166），目标是 **inbox 消息**（会中断/排在目标下一步），不是共享板通知。child 给父发的消息带 `omitClosingText` 抑制重复收尾文案。
 - **wait_agent**（dsh-tool-subagent-control/src/wait-agent.ts waitForInput L26 / 注册 L91）：10s–1h，等待「下一步输入」，同一 tool call 内已上报过的消息不重复触发（防自旋）。
 
 **共享任务板**（`dsh-agent-team` 包；服务 = `TeamService` ctx.agentTeams）：
 
 - Team = **隐式**：TeamId 就是根 Session id（types.ts L34 区域），无独立实体；teammates = 根的 continuable subagent 目录。v2 时代 team/member、team/message 事件已是历史记录，成员与消息全走 subagent 基座（index.ts REMOVED_CONFIG_KEYS 证据）。
 - **数据模型**（types.ts）：`TeamTaskSnapshot`（L64）= { id: `task-<n>`, revision, subject≤200, description≤16384, status: pending/in_progress/completed/deleted, ownerId?, ownerName?, blockedBy[], writeScopes[] }；`TeamTaskView`（L78）加派生 `ready` + `writeScopeWarnings[]`；`TeamProjection { enabled, tasks, failure? }`（L98）注册为 `agentTeam` projection（projection.ts L210，stateVersion 7）。
-- **持久化**：任务全量快照存**Team Lead 的 session log**（`team/task` 事件 L181）；折叠校验 revision 连续 + 依赖图无环（task-graph.ts assertTaskGraphCandidate）。写路径 = journal.transact（journal.ts L44，按 Lead 串行队列）+ appendAndFlush（L62，flush 失败抛 TEAM_TASK_PERSISTENCE_UNCONFIRMED，指示「先读后重试」）。
+- **持久化**：任务全量快照存 **Team Lead 的 session log**（`team/task` 事件 L181）；折叠校验 revision 连续 + 依赖图无环（task-graph.ts assertTaskGraphCandidate）。写路径 = journal.transact（journal.ts L44，按 Lead 串行队列）+ appendAndFlush（L62，flush 失败抛 TEAM_TASK_PERSISTENCE_UNCONFIRMED，指示「先读后重试」）。
 - **八动作 CAS**（task-board.ts TeamTaskBoard L29，update L117）：claim/release/edit/set_dependencies/complete/reopen/reassign/delete。授权矩阵：
   - owner 或 Lead：release/edit/set_dependencies/complete/reopen/delete；
   - claim：无主 + pending + ready（blockedBy 全 completed，task-view.ts L22）；已被占⇒TEAM_TASK_ALREADY_CLAIMED；
@@ -145,11 +145,11 @@ DSH 每个功能面都按同一套三层展开，XH 映射时应逐层对号：
   - XH agent 包目前**无 subagent 派生能力**（agent/src grep：无 subagent 概念，participant 仅 supervisor.py 一处）[源码]。团队基座 = 每个 teammate 一个 ChatRun？还是 LangGraph 内多 agent？**这是四包边界问题，须 Lead 拍板**；scout 意见：teammate=独立 ChatRun（与 DSH「teammate=subagent session」同构），任务板在 CP 层与 ChatRun 解耦。
   - 深度预算：XH 若允许 teammate 再派生，需要 delegation depth 的 durable 记录（可放 ChatRun 元数据）。
   - 写面隔离：DSH 是共享 FS + advisory scopes；XH runtime 有真实沙盒（workspace 隔离），**可以做得比 DSH 强**（scope 交接给 runtime 的沙盒授权），但 S 期建议先照抄 advisory（警告不拦截），避免 runtime 面扩权提前。
-- **与的关系**：用户点名的「agent team」指的是 XH 产品功能；本节是设计输入。**A12 DSD 是 DSH 侧决策插件，不属于 XH team 功能**，见 §4。
+- **与既有决策记录的关系**：用户点名的「agent team」指的是 XH 产品功能；本节是设计输入。**A12 DSD 是 DSH 侧决策插件，不属于 XH team 功能**，见 §4。
 
 ### 2.4 分期建议
 
-- **S**：任务板 durable + 四工具 + 只读面板（teammates 先用「人类在 UI 里开多会话」代位，或单 agent 自用任务清单）。复用后 XH 自身的 task+decision 工作流词汇（卡面/write_scopes/验收口径已在工作区规则里被验证）。
+- **S**：任务板 durable + 四工具 + 只读面板（teammates 先用「人类在 UI 里开多会话」代位，或单 agent 自用任务清单）。复用既有工作流后，XH 自身的 task+decision 工作流词汇（卡面/write_scopes/验收口径已在工作区规则里被验证）。
 - **M**：teammate 派生（spawn 等价：独立 ChatRun、独立上下文）+ send_message + 收尾投递 + wait。
 - **L**：fork（上下文继承）、树级深度预算、写面从 advisory 升级为 runtime 沙盒协同、跨 session 团队。
 
@@ -171,7 +171,7 @@ DSH 没有独立的「任务面板」子系统——它由三个组件拼成：
 - **数据**：`agentTeam` projection（§2）+ `subagentCatalog` projection（成员树）。
 - **呈现**：TeamBoard（任务行列表 + 进度统计 + 失败横幅 `failure`）挂在会话头部 subagent 面板的 footer slot；TeamCommandRow 提供 team 开关入口。
 - **同会话轻量任务**：另有 `todos` projection（dsh-tool-todo/src/types.ts L23 TodoItem：content + pending/in_progress/completed，**无 id、整表替换 last-write-wins**、summary 排除）+ todo/write 工具——这是「agent 自己的待办」，与 team 任务板是两套。
-- 状态呈现映射：pending→灰点 / blocked（pending 且!ready）→警告点 / in_progress→进行点 / completed→勾；owner 显示 ownerName?? ownerId?? unowned。删除的任务不渲染（tombstone 留在投影里）。
+- 状态呈现映射：pending→灰点 / blocked（pending 且 !ready）→警告点 / in_progress→进行点 / completed→勾；owner 显示 ownerName ?? ownerId ?? unowned。删除的任务不渲染（tombstone 留在投影里）。
 - projection failure 显示为错误横幅（StateDot error + message），保留最后有效任务列表（projection.ts teamProjectionView）。
 
 ### 3.2 UX [源码]
@@ -183,14 +183,14 @@ DSH 没有独立的「任务面板」子系统——它由三个组件拼成：
 ### 3.3 映射到 XH
 
 - **可复用面**：XH ui 包已有 Pinia store 体系 + SSE 投影刷新模式（session store）；任务面板 = 新 feature 模块读 `team_tasks` 投影 API（CP 新增 GET /api/v1/team-tasks 或走 session 投影）。
-- 后 XH 工作流已是 task+decision 主轴（卡面 = team_task_create 的 subject/description/write_scopes/验收口径）——**面板字段可直接对齐卡面词汇**，让「工作区编排规则」与「产品内 UI」同构。
+- XH 现有工作流已是 task+decision 主轴（卡面 = team_task_create 的 subject/description/write_scopes/验收口径）——**面板字段可直接对齐卡面词汇**，让「工作区编排规则」与「产品内 UI」同构。
 - 与 §2 S 期绑定：面板是任务板的展示件，无独立后端需求。
 
 ### 3.4 分期建议
 
 - **S**：只读面板（列表 + 状态点 + owner + 依赖提示），事件驱动刷新（复用 SSE）。
 - **M**：行内筛选（status/owner/ready）+ 进度统计；若 Lead 决定允许人工改卡，加受控写路径（仍建议主走 agent 工具）。
-- **L**：与 XH 自身任务面板（若产品化卡面）合并成一个通用卡面视图。
+- **L**：与 XH 自身任务面板（若产品化任务卡面）合并成一个通用卡面视图。
 
 ### 3.5 被否决的更简方案
 
@@ -336,6 +336,6 @@ DSH 没有独立的「任务面板」子系统——它由三个组件拼成：
 | headless runner/summarize | DSH:dsh-headless/src/index.ts:L42/L84 |
 | headless 命令定义 | DSH:dsh-headless/src/startup.ts:L53 |
 | A12 DSD 域契约/存储路径契约 | A12-DSH-decision/packages/dsh-decision/src/domain/decision-contract.ts；spec/decision-contract.md |
-| XH 事件流/会话架构契约 | A03-xihe/spec/protocol/event-stream.md；spec/data/operation-ledger.md（superseded，历史参考） |
+| XH 事件流/会话架构契约 | A03-xihe/spec/protocol/event-stream.md；spec/session/chat-run-operation.md |
 | XH 现有 dev CLI | A03-xihe/scripts/xihe.mjs；scripts/xihe-cli/*.mjs |
 | DSH 无 decision 域 | 328 个 dsh-* 包名 + 24 处 SessionProjectionMap 声明扫描（本轮实测） |

@@ -6,7 +6,7 @@
 - 探针使用纯 MoonBit `moonbit-community/postgres@0.1.4`，没有 C ABI/FFI。
 - 主包仍不持有 DSN，也没有数据库运行时依赖；探针是隔离的 research module。
 
-- 生产采用仍为 `NOT ADOPTED`，`` 不因本探针自动 delivered。
+- 生产采用仍为 `NOT ADOPTED`，本探针不改变该结论。
 - TLS、SCRAM、独立非 superuser 登录、连接池并发、XH Flyway schema 仍未验证。
 - 跨语言矩阵与完整成本结论见
   [moonbit-cp-compatibility-cost.md](moonbit-cp-compatibility-cost.md)。
@@ -14,7 +14,7 @@
 ## 冻结环境
 
 - A03 HEAD：`a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`。
-- 工具链：`moon 0.1.20261126 (ccd306a 2026-11-26)`
+- 工具链：`moon 0.1.20261126 (ccd306a 2026-11-26)`、
   `moonc v1.0.0-rc1+3c0520448`、`moonrun 0.1.20261126 (ccd306a 2026-11-26)`。
 - PostgreSQL：`17.10 (Debian 17.10-1.pgdg12+1)`，x86_64。
 - pgvector：`0.8.5`。

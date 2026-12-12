@@ -1,7 +1,7 @@
 # MoonBit CP HTTP slice research
 
-> 结论先行：MoonBit 原生 `moonbitlang/async` HTTP server 可以真实监听端口并返回契约形状
-> 不需要 Node.js/JS FFI。研究切片只实现 `health`、`status`、`version` 三个只读面
+> 结论先行：MoonBit 原生 `moonbitlang/async` HTTP server 可以真实监听端口并返回契约形状，
+> 不需要 Node.js/JS FFI。研究切片只实现 `health`、`status`、`version` 三个只读面，
 > 不是第二套生产 CP，也未接入 Java、Go、Agent、Runtime、UI、安装器或 workspace gate。
 > 代码位置：`A03-xihe/packages/control-plane-moonbit/`。
 > 跨语言矩阵、成本与 `NOT ADOPTED` 决策见
@@ -21,7 +21,7 @@
 - 用户级 `$HOME/.moon` 已存在同版本安装；可用 `XH_MOONBIT_HOME` 手动引用，无需改系统 PATH。
 - 已用 `XH_MOONBIT_HOME=$HOME/.moon` 实测 build 与 smoke；用户安装缺 registry 时先执行
   其自身 `moon update`，之后 5/5 单测与 9/9 smoke 均 PASS。
-- 当前工具链消费 `moon.mod` 与 `moon.pkg`；任务中的 `moon.mod.json`/`moon.pkg.json`
+- 当前工具链消费 `moon.mod` 与 `moon.pkg`；早前记录中的 `moon.mod.json`/`moon.pkg.json`
   只能视为 manifest 名称，JSON 形式不被当前工具链读取。
 
 复现入口：
@@ -46,7 +46,7 @@
 
 ### HTTP 与并发
 
-- `moonbitlang/async/http` 提供原生 `Server`、`accept`、`read_request`
+- `moonbitlang/async/http` 提供原生 `Server`、`accept`、`read_request`、
   `send_response`、`write`、`end_response` 和 `close`。
 - 原生 target 可直接构建 Windows `main.exe`，没有 JS/Node 适配层。
 - 切片采用一连接一请求的串行 accept 循环；未实现 keep-alive 复用。
@@ -63,11 +63,11 @@
 
 ### 字符串、整数与时间
 
-- `StringView::data` 返回底层完整字符串，不是当前切片；取切片内容必须用
-  `StringView::to_owned`。本轮 401 曾因误用 `data` 暴露该边界。
+- `StringView::data()` 返回底层完整字符串，不是当前切片；取切片内容必须用
+  `StringView::to_owned()`。本轮 401 曾因误用 `data()` 暴露该边界。
 - `Int64` 混合算术要求字面量带 `L`，否则常量会按 `Int` 推导并产生类型错误。
-- `@env.now` 提供 epoch 毫秒；ISO 8601 由切片内 civil-date 转换生成，不依赖第三方日期库。
-- `UInt64` 转 `Int64` 使用 `reinterpret_as_int64`，旧 `to_int64` 已弃用。
+- `@env.now()` 提供 epoch 毫秒；ISO 8601 由切片内 civil-date 转换生成，不依赖第三方日期库。
+- `UInt64` 转 `Int64` 使用 `reinterpret_as_int64()`，旧 `to_int64()` 已弃用。
 
 ### 错误、FFI 与打包
 
@@ -94,11 +94,11 @@
 
 - 依赖 `gmlewis/sha256@0.18.3` 与 `gmlewis/base64@0.16.15`；二者是 HMAC-SHA256
   与 base64url 的最小实现，不引入 JWT 框架或 PostgreSQL 客户端。
-- `jwt.mbt` 手写 JWT 结构：base64url、HMAC、header/payload 解析、exp/nbf 边界
+- `jwt.mbt` 手写 JWT 结构：base64url、HMAC、header/payload 解析、exp/nbf 边界、
   `tv`/`sv` 版本比较与用户状态判定。
 - 消费 Java/Go 共享的 `spec/fixtures/auth-policy/jwt-vectors.json`，参数来自
   fixture，不修改冻结契约。
-- 语言边界：`Bytes::to_string` 输出调试表示（`b"..."`），bytes→文本必须走
+- 语言边界：`Bytes::to_string()` 输出调试表示（`b"..."`），bytes→文本必须走
   `@utf8.decode`；JWT 签名段为空时仍需先解析 header 才能正确区分 `alg=none`。
 - 不承诺生产 JWT 解析：没有 issuer/audience 校验、没有 clock skew、没有
   constant-time 比较，也没有密钥轮换。
@@ -110,10 +110,10 @@
   不参与判定。
 - 已按 Java `AccessTokenAuthenticator` 的顺序修正：签名 → payload → subject UUID →
   用户存在 → 账号可用 → token/session epoch。
-- 关键原因码现状：`invalid-signature`、`invalid-refresh-signature`
-  `algorithm-mismatch`、`algorithm-none`、`non-uuid-subject`、`unknown-subject`
-  `account-not-active`、`token-version-mismatch`
-  `token-version-missing`、`session-version-mismatch`
+- 关键原因码现状：`invalid-signature`、`invalid-refresh-signature`、
+  `algorithm-mismatch`、`algorithm-none`、`non-uuid-subject`、`unknown-subject`、
+  `account-not-active`、`token-version-mismatch`、
+  `token-version-missing`、`session-version-mismatch`、
   `session-version-missing` 与 fixture 一致。
 - 结果记录新增 `expectedReason`，便于 Java/Go/MoonBit 后续统一读取。
 
@@ -135,9 +135,9 @@
 
 - `atom_fixture.mbt` 做只读结构/计数校验：契约名、版本、22 个用例（21 个可评估
   + 1 个 canonical）、10 个 action atom、3 个 capability atom、1 个 instance-only atom。
-- `atom_eval.mbt` 实现 21 个非 canonical 用例：层级求交、结构化 `*`/`**` glob
+- `atom_eval.mbt` 实现 21 个非 canonical 用例：层级求交、结构化 `*`/`**` glob、
   `fs:` 前缀、credential 资源、scope/capability、grant-write 与 unknown action。
-- `atom_eval_test.mbt` 消费共享 `spec/fixtures/auth-policy/atom-decisions.json`
+- `atom_eval_test.mbt` 消费共享 `spec/fixtures/auth-policy/atom-decisions.json`，
   21/21 语义用例 PASS，canonical 1 例显式 `skip`。
 - 两处测试都使用 `reject_duplicate_keys=true`；未知 gate 记为 `unknown_gate`。
 - canonical 用例（规范化 JSON + SHA256）未在 MoonBit 侧实现，不得把它写成语义通过。
@@ -151,7 +151,7 @@
 - 不把 `status: degraded` 当作生产 CP 健康证明。
 - 不把本切片作为 Java CP 的替代或第二状态源。
 
-## token/HTTP fixtures 与 DB 边界（ 续）
+## token/HTTP fixtures 与 DB 边界
 
 验证冻结 HEAD 为 `a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`；该提交未改
 `packages/control-plane-moonbit/**` 或本文件。结果文件绑定该 HEAD。
@@ -166,7 +166,7 @@
   `jwt.issuer-audience-not-validated`、`jwt.exp-claim-not-required` 标
   `KNOWN_GAP`，不再混入普通 `PASS`。
 - HTTP ProblemDetails 测试改为严格 JSON 解析，检查
-  `type/title/status/code/requestId`、header/body requestId 一致、Content-Type
+  `type/title/status/code/requestId`、header/body requestId 一致、Content-Type，
   并断言响应不包含 bearer 明文或 `Authorization`。
 - 新增 Go HTTP manifest 的 MoonBit 读取测试，固定 12 个 case 名称、请求形状与
   `${TOKEN}` 占位；不复制 Go 实现。
@@ -179,7 +179,7 @@
 
 ### 读数
 
-- 工具链固定：`moon 0.1.20261126 (ccd306a 2026-11-26)`
+- 工具链固定：`moon 0.1.20261126 (ccd306a 2026-11-26)`、
   `moonc v1.0.0-rc1+3c0520448`、`moonrun 0.1.20261126 (ccd306a 2026-11-26)`。
 - `moon fmt` PASS；`moon check --target native --deny-warn` PASS。
 - `moon test --target native`：32/32 PASS。

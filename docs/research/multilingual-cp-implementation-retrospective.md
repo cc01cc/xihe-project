@@ -1,16 +1,16 @@
 # Java、Go、MoonBit 同一 CP 契约实现经验
 
 > 结论先行：Java CP 仍是唯一生产基线与状态 owner；Go 是当前证据最完整的
-> 研究实现，但只在固定契约切片上通过；MoonBit 是可以复用的 fixture/探针平台
+> 研究实现，但只在固定契约切片上通过；MoonBit 是可以复用的 fixture/探针平台，
 > 但仍为 `NOT ADOPTED`。三者都不是同一个“已完成的 CP”，不能把局部 PASS
 > 写成生产等价。
 >
 > 本文只做统一对照与证据索引。Go 细节见
-> [go-cp-openapi-codegen.md](go-cp-openapi-codegen.md)
+> [go-cp-openapi-codegen.md](go-cp-openapi-codegen.md)、
 > [go-cp-http-conformance-slice.md](go-cp-http-conformance-slice.md)；
 > MoonBit 细节见
-> [moonbit-cp-http-slice.md](moonbit-cp-http-slice.md)
-> [moonbit-cp-db-boundary.md](moonbit-cp-db-boundary.md)
+> [moonbit-cp-http-slice.md](moonbit-cp-http-slice.md)、
+> [moonbit-cp-db-boundary.md](moonbit-cp-db-boundary.md)、
 > [moonbit-cp-compatibility-cost.md](moonbit-cp-compatibility-cost.md)。
 
 ## 1. 证据基线与状态定义
@@ -19,11 +19,11 @@
 - 观察日期：2026-12-04；平台：Windows x64。
 - Java：`packages/control-plane/pom.xml`，Java 25、Spring Boot 4.2.0。
 - Go：`packages/control-plane-go/go.mod`，Go 1.27.3。
-- MoonBit：`moon 0.1.20261126`、`moonc v1.0.0-rc1+3c0520448`
+- MoonBit：`moon 0.1.20261126`、`moonc v1.0.0-rc1+3c0520448`、
   `moonrun 0.1.20261126`。
 - 数据库探针：PostgreSQL 17.10、pgvector 0.8.5。
 
-当前工作树含其他 lane 的未提交改动；本文只读取已提交源码、卡面和
+当前工作树含其他 lane 的未提交改动；本文只读取已提交源码和
 `conformance/results/*.json`，没有在共享脏树上重新取产品读数。
 
 本文使用三种状态，不能用一种状态替代另一种：
@@ -104,7 +104,7 @@ MoonBit 的 JWT `KNOWN_GAP` 与 Go 相同：issuer/audience 未校验、缺少
 | --- | --- | --- | --- | --- |
 | 契约来源 | OpenAPI/Java 类型与业务实现 | 同一 OpenAPI，`oapi-codegen` 生成 | 手写三个 system DTO 与 fixture reader | Go 最接近契约驱动；MoonBit 只覆盖切片 |
 | 并发 | 生产 CP 的成熟并发与事务语义 | 真实 worker loop、`FOR UPDATE SKIP LOCKED`、租约和并发 claim | 单连接串行 accept，没有 keep-alive/并发压测 | Go 已落地并发语义；MoonBit 未验证 |
-| 错误 | `ProblemDetailsHandler` 与全局错误映射 | `ProblemDetails`、recover、sentinel error、501 占位 | 应用层显式 `problem`，无框架 middleware | 形状可复用，错误分类和边界仍不等价 |
+| 错误 | `ProblemDetailsHandler` 与全局错误映射 | `ProblemDetails`、recover、sentinel error、501 占位 | 应用层显式 `problem()`，无框架 middleware | 形状可复用，错误分类和边界仍不等价 |
 | 类型/生成 | OpenAPI 是 canonical，Java 是 owner | 449 chi routes 生成；未实现 handler 保留 501 | 无 OpenAPI codegen，手写响应 DTO | Go 的生成链路最完整；MoonBit 差异可解释 |
 | 工具链/打包 | Maven/JDK/JAR，生产打包链路 | Go 单二进制；Windows service 入口；SCM 注册未验证 | moon 工具链、原生二进制；无安装器/service | Go 交付形态较成熟；MoonBit 成本高 |
 | 可观测性 | 日志、指标、追踪由生产 CP 提供 | JSON `slog`、health/status/version；完整 metrics/tracing 未验证 | stdout、health/status/version；无结构化 observability | 研究实现均不能冒充生产可观测性 |
@@ -141,8 +141,8 @@ MoonBit 的 `packages/control-plane-moonbit/app.mbt` 是一连接一请求的
 串行 accept 循环，没有 keep-alive 复用，也没有并发压测。`moonbitlang/async`
 提供 async HTTP server 不等于本切片已证明高并发、连接池或长连接行为。
 
-MoonBit 的 PG 探针在隔离库中验证了 commit、rollback 和 `FORCE RLS`
-但 RLS 使用同一连接上的 `SET ROLE`；独立非 superuser 登录、连接池并发
+MoonBit 的 PG 探针在隔离库中验证了 commit、rollback 和 `FORCE RLS`，
+但 RLS 使用同一连接上的 `SET ROLE`；独立非 superuser 登录、连接池并发、
 取消、超时、重连和事务错误传播仍是 `UNVERIFIED`。
 
 ### 4.3 Java
@@ -164,14 +164,14 @@ Go 的 `packages/control-plane-go/internal/httpapi/problem.go` 统一输出
 会把 panic 转成 500 ProblemDetails。业务层使用 `fmt.Errorf` 包装和
 sentinel error，再在 HTTP 层映射成 ProblemDetails。
 
-这证明“错误 envelope 和基本恢复”可落地；没有证明所有 Java domain error
-权限错误、审批错误和审计语义都已一比一映射。未实现生成路由仍返回 501
+这证明“错误 envelope 和基本恢复”可落地；没有证明所有 Java domain error、
+权限错误、审批错误和审计语义都已一比一映射。未实现生成路由仍返回 501，
 未知路由返回 404，和 MoonBit 的 405/404 差异已登记。
 
 ### 5.3 MoonBit
 
 MoonBit 在 `app.mbt` 中显式构造 ProblemDetails，保留 header/body 的
-requestId 一致性，并拒绝未授权请求。它没有框架级 problem middleware
+requestId 一致性，并拒绝未授权请求。它没有框架级 problem middleware，
 也没有完整业务错误目录。错误模型可以复用于 fixture，但不能替代 Java 的
 全局错误语义。
 
@@ -201,7 +201,7 @@ MoonBit 没有 OpenAPI codegen。`app.mbt` 只为 health/status/version
 route catalog，因此无法像 Go 一样把“已生成但未实现”的 operation 统一
 映射为 501。
 
-这不是简单地“补一个生成器”就能解决：MoonBit 目前也没有业务 handler
+这不是简单地“补一个生成器”就能解决：MoonBit 目前也没有业务 handler、
 SSE/WebSocket 或完整的 JSON Schema 验证链。
 
 ## 7. 工具链与打包
@@ -224,7 +224,7 @@ Windows service 入口有源码和 Windows-only 生命周期单测，但实际 S
 ### 7.2 MoonBit
 
 MoonBit HTTP release artifact 实测 624,128 bytes；PG 探针 release artifact
-当前为 1,310,208 bytes。包内 `.toolchain` 实测约 7,379 files
+当前为 1,310,208 bytes。包内 `.toolchain` 实测约 7,379 files、
 373,262,648 bytes（约 356 MiB）。早前文档记录的 PG artifact
 1,308,672 bytes 与当前构建存在小差异，说明构建产物读数必须绑定具体
 构建，不应把旧数字当当前证明。
@@ -236,7 +236,7 @@ schannel/TLS early EOF，探针依赖通过本地 workspace 组装。当前没�
 ### 7.3 Java
 
 Java CP 是 JAR/JRE 交付，当前报告没有在同一条件下重新测 jar 体积或
-启动内存。卡面历史数字只能作为历史指针，不能作为本轮 Go/Java 对比结论。
+启动内存。历史记录中的数字只能作为历史指针，不能作为本轮 Go/Java 对比结论。
 
 ## 8. 可观测性
 
@@ -254,7 +254,7 @@ Go 的 RAG 探针包含 durable audit、审计不含正文和跨 workspace 拒�
 
 ## 9. Agent 生态与动作边界
 
-Go 的 `ActionRegistry` 只执行 `notify_human`。`wake_agent`
+Go 的 `ActionRegistry` 只执行 `notify_human`。`wake_agent`、
 `start_agent_run`、`start_workspace_job` 在没有 Consumer-owned Agent/Job
 domain port 时返回 `action_not_implemented`，而不是伪造 Run 或 Job。
 这是正确的 fail-closed 边界，但也意味着 Go 目前不能承担 Agent 自动化。
@@ -299,14 +299,14 @@ MoonBit 的暖态构建与测试很快，但工具链和依赖源码体积大；
 
 ### 10.3 矩阵漂移已修正（2026-12-04）
 
-旧版矩阵把 MoonBit 记为"无 JWT/atom/RAG/PG"，并把 Go RAG 记为 SKIP
+旧版矩阵把 MoonBit 记为"无 JWT/atom/RAG/PG"，并把 Go RAG 记为 SKIP，
 与逐域结果文件矛盾。该文件已刷新到 version 2，逐域引用结果 JSON 并标注
 `PASS`、`PARTIAL`、`SKIP`，不再用单一状态概括整条实现。
 
-刷新后的读数：Go 的 http `12/12`、auth-policy `58 PASS / 3 KNOWN_GAP`
-event `25/25`、RAG `19/19`（PostgreSQL 17.10 + pgvector 0.8.5，一次性库）
+刷新后的读数：Go 的 http `12/12`、auth-policy `58 PASS / 3 KNOWN_GAP`、
+event `25/25`、RAG `19/19`（PostgreSQL 17.10 + pgvector 0.8.5，一次性库）、
 trigger-outbox `17/17`、trigger-runtime `21 PASS / 2 UNSUPPORTED`。
-MoonBit 的 http `17/17`、JWT `24 PASS / 2 KNOWN_GAP`、event `7 PASS / 2 SKIP`
+MoonBit 的 http `17/17`、JWT `24 PASS / 2 KNOWN_GAP`、event `7 PASS / 2 SKIP`、
 persistence/pgvector 为探针级 `PARTIAL`。
 
 RAG 的 `19` 是 `rag-data-plane.json` 的逐 case 数；旧文件是 13，差值为新增的
@@ -361,7 +361,7 @@ upsert、embedding profile 分区、stats、跨 workspace delete、run-bound lea
 
 ## 12. 复现与证据边界
 
-- 本文没有修改 `spec/`、`packages/`、`cards/`、测试或根仓。
+- 本文没有修改 `spec/`、`packages/`、测试或根仓。
 - 本文没有重新启动 Java、Go 或 MoonBit 服务；结果数字来自已提交结果文件
   和语言 README/研究文档。
 - 结果文件落盘时间不同，不能把不同 commit 的读数拼成一个“同一时刻全绿”。
