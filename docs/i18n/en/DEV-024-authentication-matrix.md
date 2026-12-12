@@ -23,8 +23,8 @@ XH uses **two** authentication mechanisms. Do not mix them:
 
 - **External**: user JWT signed with `XIHE_CP_JWT_SECRET`, carried by the browser as `Authorization: Bearer`.
 - **Internal**: three directional credentials, each with exactly one holder and one direction:
-  `XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime)
-  `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP)
+  `XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime),
+  `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP),
   and `XIHE_AGENT_API_TOKEN` (CP↔Agent).
 - **Operator face**: `XIHE_OPERATOR_TOKEN` is a per-stack credential-rotation credential injected only into CP. It works only on the credential rotation surface and cannot call any other internal API.
 
@@ -99,8 +99,8 @@ L1 and L2–L5 are independent mechanisms; L6/L7 are external boundaries, not pl
 
 ## 6. History
 
-- (2026-09-13): logical MCP became sessionless; CP stopped issuing, echoing, and forwarding `mcp-session-id`.
-- (2026-09-24): the HMAC signing key was externalized into a required environment variable.
-- (2026-10-19): that key was retired entirely (the issuing side no longer exists); inbound headers now fail closed with 403; Agent-side token resolution was unified.
-- / commit `09ce6629` (2026-12-11): the shared service token became three directional credentials; credential rotation moved to an independent operator credential or an administrator JWT.
-- (2026-12-11): the operator credential joined launcher / stack secret generation, Compose and config validation; the CLI no longer reads the retired `XIHE_CP_API_TOKEN`.
+- 2026-09-13: logical MCP became sessionless; CP stopped issuing, echoing, and forwarding `mcp-session-id`.
+- 2026-09-24: the HMAC signing key was externalized into a required environment variable.
+- 2026-10-19: that key was retired entirely (the issuing side no longer exists); inbound headers now fail closed with 403; Agent-side token resolution was unified.
+- 2026-12-11: the shared service token became three directional credentials; credential rotation moved to an independent operator credential or an administrator JWT.
+- 2026-12-11: the operator credential joined launcher / stack secret generation, Compose and config validation; the CLI no longer reads the retired `XIHE_CP_API_TOKEN`.

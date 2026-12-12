@@ -1,7 +1,6 @@
 ---
 title: DEV-016 - MCP Three-Layer Routing Architecture
-description: Routing design for MCP requests from Agent to Runtime, including CP routing, Gateway dispatch, and stdio session execution (the in-container bridge was retired by
-).
+description: Routing design for MCP requests from Agent to Runtime, including CP routing, Gateway dispatch, and stdio session execution (the in-container bridge has been retired).
 category: dev-guide
 lang: en
 sidebar_group: "Developer Guide"
@@ -42,7 +41,7 @@ required`); with it, every request must also carry `params._meta` with `io.model
 these in `normalizeRuntimeBody`).
 >
 > Everything else is unchanged: CP must carry the `Mcp-Method` and `Mcp-Name` HTTP headers when forwarding `tools/list` / `tools/call` to Runtime (see commit `a9923e3`); omitting
-them yields an empty system tool list and `UNKNOWN_TOOL`. CP neither issues nor accepts `mcp-session-id`: any inbound value returns 403 `MCP_SESSION_INVALID` . Measured
+them yields an empty system tool list and `UNKNOWN_TOOL`. CP neither issues nor accepts `mcp-session-id`: any inbound value returns 403 `MCP_SESSION_INVALID`. Measured
 snapshot and the tool catalog: [`docs/api/mcp-tools.md`](../../api/mcp-tools.md).
 
 ## 2. Architecture Diagram
@@ -78,8 +77,7 @@ flowchart TD
 ```
 
 Anchors: `McpProxyController.java`, `main.rs: route registration`, `mcp_session.rs` (CONFIG_POLL_INTERVAL / state machine), `spec/session-lifecycle.md`. There is no HTTP
-container-runtime channel and no instance token (exec itself is the authentication boundary); there is no in-container bridge and no published port or container IP
-.
+container-runtime channel and no instance token (exec itself is the authentication boundary); there is no in-container bridge and no published port or container IP.
 
 ## 3. Data Transfer Flow
 
@@ -95,7 +93,7 @@ Agent → CP /mcp
 ```
 
 **Catalog metadata and stable bridge.** Each `tools/list` entry carries
-`_meta.xihe/catalog`: `namespace` (`core` / `cp` / `mcp:<serverId>`), `loading` (`eager` / `deferred`)
+`_meta.xihe/catalog`: `namespace` (`core` / `cp` / `mcp:<serverId>`), `loading` (`eager` / `deferred`),
 `alwaysLoad`, `risk`, and bilingual `displayName` / `description`. There is no second tool table.
 With the bridge on, the provider's first `tools[]` contains only eager tools plus `tool_search` and
 `tool_call`; deferred schemas are returned as `tool_search` output and invoked through `tool_call`
@@ -120,7 +118,7 @@ Agent → CP /mcp (tool_name, args)
   CP → Agent: Passthrough result
 ```
 
-### 3.2.1. CP-owned read-only git tools ( G8)
+### 3.2.1. CP-owned read-only git tools
 
 `git_status`/`git_diff`/`git_log` are **CP-owned tools**: they are not forwarded through the Runtime `/mcp` system catalog; the CP dispatches them locally after authorization and
 returns a normal MCP tool-result.
@@ -130,17 +128,17 @@ returns a normal MCP tool-result.
 - **Face and authorization**: all three are in `ToolFaceRegistry.READ_TOOLS` (`:91-104`) ⇒ `read` atom + `STRUCTURED`; no new action atom, no `extraFaces`
 ([`spec/protocol/mcp.md`](../../../spec/protocol/mcp.md) §3.1). The gate is the §3.2 chain (`loadContext → allowsByGrant → faceOf`); an unauthorized caller gets a
 `TOOL_GRANT_DENIED` tool-result plus an audit record, never a bare 403.
-- **Data source**: `git_status`**reuses** the public read face's one path `RuntimeCheckpointClient.workspaceGitStatus` →
+- **Data source**: `git_status` **reuses** the public read face's one path `RuntimeCheckpointClient.workspaceGitStatus` →
 `/internal/v1/runtime/workspaces/{workspaceId}/git-status` (the CP keeps no second git implementation); `git_diff`/`git_log` call the Runtime read-only endpoints
 `git-diff`/`git-log` (wire contract in [`docs/api/inventory.md`](../../api/inventory.md)).
-- **Read-only constraints (Runtime side)**: the user repository is used as `GIT_DIR`/`GIT_WORK_TREE`, `GIT_INDEX_FILE` is**never** set, `GIT_DIR` never points at the shadow
+- **Read-only constraints (Runtime side)**: the user repository is used as `GIT_DIR`/`GIT_WORK_TREE`, `GIT_INDEX_FILE` is **never** set, `GIT_DIR` never points at the shadow
 repository, `GIT_OPTIONAL_LOCKS=0`, and diff runs with `--no-ext-diff --no-textconv`; `ShadowGit` is not called and index/refs are not written, so these reads can run lock-free
 alongside checkpoint capture/restore.
-- **Failure shape**: Runtime unreachable/timeout → 503 `RUNTIME_UNAVAILABLE` (`dependency=runtime`, `retryable=true`) and**never** an empty diff/log; a Runtime refusal → an
+- **Failure shape**: Runtime unreachable/timeout → 503 `RUNTIME_UNAVAILABLE` (`dependency=runtime`, `retryable=true`) and **never** an empty diff/log; a Runtime refusal → an
 `isError=true` tool-result carrying the Runtime `reason`; invalid arguments → `INVALID_ARGUMENTS`. Audit lands in the AUDIT JSONL (`allow`/`tool_error`/`dependency_unavailable`)
 with shape facts only — no patch body, no commit subject.
 
-True-chain evidence (allow/deny probes + audit read-back) belongs to and is not claimed here; write tools (commit/branch) are out of v1.
+True-chain evidence (allow/deny probes + audit read-back) is not claimed here; write tools (commit/branch) are out of v1.
 
 ### 3.3. Failure classification
 
@@ -167,22 +165,21 @@ Agent as unavailable.
 The `tool_name → server_id` mapping is an in-process cache with exactly three rules:
 
 1. **Write**: the `tools/list` merge routine (system catalog + every STDIO server + every remote server + sticky aliases) persists the whole table once, at the end.
-2. **One single-flight rebuild per workspace on a miss**: `tools/call` first tops up the `__system__`/CP-owned catalog; only if the name is**still** missing does it rebuild the
+2. **One single-flight rebuild per workspace on a miss**: `tools/call` first tops up the `__system__`/CP-owned catalog; only if the name is **still** missing does it rebuild the
 stdio/remote catalog, reusing the **same** merge routine as `tools/list` (alias stickiness and `generation` semantics unchanged, issued names never drift). Rebuilds are serialized
 per workspace (in-process per-workspace lock + double check) so concurrent misses fan out once; a repeated true absence within one mapping epoch does not rebuild again and answers
 400 directly — this bounds the fan-out caused by hallucinated tool names.
 3. **5-minute expiry**: the next read (run dispatch / `tools/list` / `tools/call`) clears the whole table and stamps a fresh timestamp. A `tools/call` therefore never observes an
 "expired" flag — the trigger must be the **miss**, never "expired".
 
-Error semantics stay as established by: rebuilt but still absent → `400 UNKNOWN_TOOL` (audit reason `after_refresh`); dependency unavailable during the rebuild →
+Error semantics stay as follows: rebuilt but still absent → `400 UNKNOWN_TOOL` (audit reason `after_refresh`); dependency unavailable during the rebuild →
 dependency problem body (503 family), never `UNKNOWN_TOOL`.
 Evidence logs: `event=tool_map_miss` and `event=tool_map_refresh` (`rebuilt` / `outcome` / `durationMs` / fan-out counts).
 The TTL defaults to 300s; `cp.mcp.toolmap.ttl-seconds` is a test/stack override channel only — not a business config key, not surfaced in the UI.
 
-### 3.5. Correlation headers and execution-domain accounting ( frozen contract)
+### 3.5. Correlation headers and execution-domain accounting
 
-The cross-service correlation headers of one `tools/call` (full contract in
-`plans/-xh-mcp-execution-domain/evidence/wire-contract.md`):
+The cross-service correlation headers of one `tools/call` (summarised here; the wire contract is maintained with the execution-domain design notes):
 
 | Header | Direction | Meaning |
 |---|---|---|
@@ -202,7 +199,7 @@ route.
 
 ### 3.6 Session grant layer
 
-Five layers narrow in order: instance registry/hard bounds, workspace pool/defaults
+Five layers narrow in order: instance registry/hard bounds, workspace pool/defaults,
 Agent template/principal baseline, Session grant, and Run freeze.
 The only write path is `GET|PUT /api/v1/sessions/{sessionId}/grant`, stored in `session_grants`.
 The read face returns effective values, `sources`, `available`, `fileRoot`, and the derived `toolMode`.
@@ -228,7 +225,7 @@ MVP has one `workingRoot` per Session (Session override or workspace default), n
 | serverId source | the instance registry owns one definition per server name; workspace enablement materialises the runtime projection | one registration point, with no second workspace-level write path |
 | remote execution | identity check (does the spec exist + authorization), no container; unknown fails explicitly | prevents privilege and billing escapes; SSRF is bounded by allowlist + DNS |
 | remote auth | `authMode: oauth/no-auth`; no-auth skips the broker (a redundant Bearer is ignored, measured) | public servers need no OAuth |
-| spawn state | retired (410 `MCP_SESSION_ENDPOINT_RETIRED`); sessions are managed by a 30s poll + lazy per-invocation creation | decisions #12/#18; no known caller |
+| spawn state | retired (410 `MCP_SESSION_ENDPOINT_RETIRED`); sessions are managed by a 30s poll + lazy per-invocation creation | no known caller |
 | Config format | structured instance-registry fields (`name`, `transport`, endpoint/command, credential); workspaces keep only an enable/close list | registration and per-workspace availability are different decisions |
 | Config storage | `instance_mcp_servers`; `mcp_stdio_servers` / `mcp_remote_servers` are derived runtime projections | the proxy keeps its stable read shape without becoming a second write source |
 | workspace isolation | task-local (not an env var) | supports several workspaces in one process |
@@ -240,7 +237,7 @@ MVP has one `workingRoot` per Session (Session override or workspace default), n
 `mcp_session.rs` maintains one long-lived `exec attach` session per `(workspace, serverId)`, running the MCP server process directly.
 
 The v1 stdio configuration rejects `env`: the instance-registry write face returns
-`400 STDIO_ENV_UNSUPPORTED`. The Runtime does not inject configured env into the session process
+`400 STDIO_ENV_UNSUPPORTED`. The Runtime does not inject configured env into the session process,
 so silently storing it would create a false "configured but ineffective" state. Any future support
 must allow only instance-approved keys and `secretRefs`, and must include env in the spec hash.
 
@@ -257,8 +254,8 @@ container; EOF does not guarantee exit.
 - Reclamation: container rebuild/evict/destroy ⇒ `cleanup_workspace`; the Runtime start-up `cleanup_orphans` pass is the safety net.
 - Boundaries: 1 MiB frame cap in both directions; stderr is redacted into the log; a session is never reused across workspaces.
 
-**Retired (historical note)**: the former `xihe-mcp-bridge` design (an in-container HTTP server exposing STDIO subprocesses: `Mutex` per subprocess, streaming `Body::from_stream`
-30s read timeout, 1MB buffer, `/_spawn`, `/_kill/{id}`, `/_health`, `POST /{server_id}`) was retired by in favour of the session model above; the image no longer builds a
+**Retired (historical note)**: the former `xihe-mcp-bridge` design (an in-container HTTP server exposing STDIO subprocesses: `Mutex` per subprocess, streaming `Body::from_stream`,
+30s read timeout, 1MB buffer, `/_spawn`, `/_kill/{id}`, `/_health`, `POST /{server_id}`) was retired in favour of the session model above; the image no longer builds a
 bridge binary.
 
 ## 6. Configuration Synchronization
@@ -282,7 +279,7 @@ The only user write contract is the instance MCP registry. Workspace MCP routes 
 - **Cache and single-flight**: the access token is cached in-process per `(userId, workspaceId, serverId)` with TTL = `clamp(expires_in − 60, 0, 300)` seconds (300s conservative
 default when the provider omits `expires_in`; `ttl = 0` returns without caching); concurrent calls for the same key trigger one provider refresh, and waiters share the same result
 or the same failure.
-- **Rotation write-back**: refreshes run inside the credential row lock (`SELECT... FOR UPDATE` + the `SET LOCAL lock_timeout`), so concurrent refreshes consume the
+- **Rotation write-back**: refreshes run inside the credential row lock (`SELECT ... FOR UPDATE` + the `SET LOCAL lock_timeout`), so concurrent refreshes consume the
 rotation chain serially instead of invalidating each other; a lock wait timeout ⇒ 503 `OPERATION_LOCK_TIMEOUT`.
 - **Two error tiers**: 401 `OAUTH_REAUTH_REQUIRED` (missing credential / state not AUTHORIZED / scope mismatch / an explicit provider refusal such as 4xx or `invalid_grant`); 503
 `OAUTH_TOKEN_UNAVAILABLE` (provider unreachable / timeout / 5xx). The Runtime consumes by HTTP status and never parses the problem code.
@@ -295,7 +292,7 @@ RFC 8414 / OpenID metadata, and a missing endpoint or a failure is only logged).
 
 `GET /api/v1/workspaces/{workspaceId}/mcp/servers` is a thin CP proxy (visible to members): it calls the Runtime `GET /internal/v1/runtime/workspaces/{ws_id}/mcp/servers` and
 performs the **single explicit key mapping** on the CP side (`server_id/state/attempt/last_error/since_ms/epoch` → `serverId/state/attempt/lastError/sinceMs/epoch`; `state` keeps
-the Runtime lowercase literal), without recomputing state semantics or changing the Runtime back (decisions #2/#13). Error table: the Runtime 404 `WORKSPACE_NOT_FOUND` / 409
+the Runtime lowercase literal), without recomputing state semantics or changing the Runtime back. Error table: the Runtime 404 `WORKSPACE_NOT_FOUND` / 409
 `WORKSPACE_DESTROYING|WORKSPACE_BUSY` / 503 `WORKSPACE_MATERIALIZATION_FAILED` allowlist is passed through; unreachable, timeout, unparseable response or an unknown code ⇒ 502
 `RUNTIME_UNAVAILABLE`. The Runtime handler calls `ensure_workspace` first, so the first query may trigger materialisation (an accepted side effect; later queries are pure registry
 reads).
@@ -319,7 +316,7 @@ side prefers "unknown tool"). The planning-rework section (§3.4) **reuses that 
 | Integration | real container session (lazy create / self-heal / cleanup) | `cargo test --test mcp_session_test` |
 | E2E | settings page screenshot | `npx playwright test e2e/real/settings-visual.spec.ts` |
 
-### 7.1. Agent manual verification runbook ( addendum)
+### 7.1. Agent manual verification runbook
 
 For an Agent operator verifying that a remote tool is reachable end to end (a no-auth public server as the example):
 
@@ -328,7 +325,7 @@ For an Agent operator verifying that a remote tool is reachable end to end (a no
 3. Invoke: `tools/call` with the tool name from the previous step; confirm the result is passed through.
 4. Audit: check the audit log; `detail` carries the four-part `serverId/deepwiki backendName/<original name> generation=<n>`.
 5. No-container assertion: `docker ps` shows no new workspace container (remote tools create none).
-6. Smoke (not a gate): call the endpoint directly with `initialize` (both with and without a Bearer should answer 200, see M1.3).
+6. Smoke (not a gate): call the endpoint directly with `initialize` (both with and without a Bearer should answer 200).
 
 ## 8. Related Files
 
@@ -337,11 +334,11 @@ For an Agent operator verifying that a remote tool is reachable end to end (a no
 | `packages/agent/.../mcp_client.py` | Agent MCP client (StreamableHttpConnection) |
 | `packages/runtime/src/mcp_session.rs` | stdio MCP session (direct `exec attach`; replaces the retired bridge) |
 | `packages/runtime/src/container_runtime.rs` | In-container xihe-container-runtime binary (file ops + command execution, oneshot) |
-| `docker/images/workspace/Dockerfile` | xihe/workspace container image multi-stage build (no bridge since ) |
+| `docker/images/workspace/Dockerfile` | xihe/workspace container image multi-stage build (no bridge) |
 | `packages/runtime/src/workspace.rs` | Container lifecycle (bridge machinery deleted) |
 | `packages/runtime/src/main.rs` | Route registration + config polling |
 | `packages/control-plane/.../McpProxyController.java` | CP layer routing proxy (three-way split + sticky merge) |
-| `packages/control-plane/.../entity/McpServer.java` (table `mcp_remote_servers`, `authMode`) | remote server row (carries the no-auth marker; the class name stays, ②) |
+| `packages/control-plane/.../entity/McpServer.java` (table `mcp_remote_servers`, `authMode`) | remote server row (carries the no-auth marker; the class name stays) |
 | `packages/control-plane/.../entity/McpStdioServer.java` (table `mcp_stdio_servers`) | stdio server row (workspace scoped) |
 | `packages/control-plane/.../entity/McpToolAlias.java` | Persisted sticky aliases (`workspace_id + issued_name` primary key) |
 | `packages/control-plane/.../mcp/InstanceMcpController.java` | the only user registration face for MCP definitions |
@@ -350,8 +347,8 @@ For an Agent operator verifying that a remote tool is reachable end to end (a no
 
 ## 9. Appendix: retirement of the session signature
 
-> The historical chapter "MCP Session-id Signing Rule" was retired by. It required a session-id to be HMAC-SHA256 signed with a deployment-injected key and verified
-server-side — that described the session model before.
+> The historical chapter "MCP Session-id Signing Rule" was retired. It required a session-id to be HMAC-SHA256 signed with a deployment-injected key and verified
+server-side — that described the session model that predates the current one.
 
 Current state (since 2026-10-19):
 
@@ -368,7 +365,7 @@ The full module-to-module authentication chain and key matrix are in [DEV-024 mo
 The tool catalog is a **runtime property**, not a static contract: it is decided by the `#[tool(...)]` registration sites in `packages/runtime/src/main.rs` and declared to callers
 by the `tools/list` handshake. The catalog itself lives in [`docs/api/mcp-tools.md`](../../api/mcp-tools.md).
 
-**Read it this way**: that document is a**snapshot**; the**authoritative** value is always a live `tools/list` answer. When they disagree, the handshake wins and the document is
+**Read it this way**: that document is a **snapshot**; the **authoritative** value is always a live `tools/list` answer. When they disagree, the handshake wins and the document is
 what gets corrected. The snapshot carries per-tool `name` / `description` / `inputSchema` summary, side effects, the CP policy face (`ToolFaceRegistry`), and the commands to
 regenerate and re-verify it.
 
@@ -378,10 +375,10 @@ regenerate and re-verify it.
 |---|---|---|---|
 | Runtime MCP server | CP only (`/internal/v1/runtime/workspaces/{id}/mcp`) | **23** | the full "system tools" set |
 | CP logical entry, user/agent token | Agent, user-facing MCP clients | **23** | plus workspace-configured STDIO/remote tools (none on a fresh workspace) |
-| CP logical entry, internal service token | CP-internal faces (sub-agent / credential / skill / git) | **29**| 23 +**6 CP-owned tools** |
+| CP logical entry, internal service token | CP-internal faces (sub-agent / credential / skill / git) | **29** | 23 + **6 CP-owned tools** |
 
 The CP-owned tools (`spawn_agent`, `acquire_credential`, `skill_read`, `git_status`, `git_diff`, `git_log`) are injected by `populateSystemTools` only when
-`access.internalService` is true (`McpProxyController.java:634-651`) — **a user/agent face never sees them** (which is also why the three git tools in §3.2.1 are service-face
+`access.internalService()` is true (`McpProxyController.java:634-651`) — **a user/agent face never sees them** (which is also why the three git tools in §3.2.1 are service-face
 capabilities, not model-face ones).
 
 **Re-verification (run both, then align line by line)**:
@@ -397,26 +394,25 @@ page-wise through `read_command_output` and truncated by the per-stream 1 MiB re
 
 **Re-verification log**:
 
-- **2026-11-11**(base `4b5a7a3d44ab`, dev stack `stack-2`, live handshake succeeded): `tools/list` measured on both faces — user face**23**, internal-service face**29** (= 23 +
+- **2026-11-11** (base `4b5a7a3d44ab`, dev stack `stack-2`, live handshake succeeded): `tools/list` measured on both faces — user face **23**, internal-service face **29** (= 23 +
 6 CP-owned). The 23 registration sites (`:455`–`:806`) re-extracted and aligned line by line against the handshake: `name` set, `description` (23/23 byte-identical), `inputSchema`
 property names/required/leaf types and the 13/10 `outputSchema` split were all **0-diff** (compared after resolving `$defs`; the handshake serializes nested objects as `$ref` while
 the static extractor inlines them — a serialization difference, not a schema difference). Same run re-checked §5's protocol claims: inbound `mcp-session-id` → `403
 MCP_SESSION_INVALID`; `GET`/`DELETE` with a workspace context → `405`; `MCP-Protocol-Version: 2026-07-28` disagreeing with `params.protocolVersion=2025-11-25` → `400 -32600`;
 `initialize` echoes `2025-11-25`; the `tools/list` result carries only `tools`/`resultType`/`cacheScope`/`ttlMs` (no `nextCursor`). No true `inputSchema` bug surfaced — the only
-apparent "diff" was the `$ref` shape of `apply_patch.patches.items`. Evidence and re-runnable script: `plans/-XH-api-contract-docs/evidence/m3-tools-snapshot/` and
+apparent "diff" was the `$ref` shape of `apply_patch.patches.items`. Evidence and re-runnable script:
 `docs/api/mcp-tools.md` §6.
 - **2026-11-11 (earlier round, superseded by the entry above)** (base `84ec2462618f`, dev stack down): the 23 `#[tool(` registration sites (`:455`–`:806`) were re-extracted —
-name set, required params and return types (13 `Json` / 10 `String`) all match this section and the catalog 0-mismatch (alignment table:
-`plans/-XH-api-contract-docs/evidence/m3-tools-snapshot/alignment.md`). The 14:2x re-probe still found no candidate port listening (12631/12633/12640–44), so the
-byte-level source↔handshake description diff remains blocked-on-stack (probe record in the same dir). Once a stack is back, run `mcp-tools-verify.mjs` from that directory for the
-handshake side. §7#1 (`truncate_limit`) confirmed fixed by (removed + three Rust tests pinning the behavior, `main.rs:7382-7450`).
+name set, required params and return types (13 `Json` / 10 `String`) all match this section and the catalog 0-mismatch (alignment table recorded with the evidence). The 14:2x re-probe still found no candidate port listening (12631/12633/12640–44), so the
+byte-level source↔handshake description diff remains blocked-on-stack (probe record kept with the evidence). Once a stack is back, run `mcp-tools-verify.mjs` for the
+handshake side. §7#1 (`truncate_limit`) confirmed fixed (removed + three Rust tests pinning the behavior, `main.rs:7382-7450`).
 
 **Change rule**: adding/removing a tool, or changing a `description` or `inputSchema`, is a tool-surface change — update the catalog in the same batch and re-run the §6 check.
 Code without the catalog update is documentation debt.
 
 **Three easy-to-misread points**:
 
-- **Two protocol-version layers**(CP wire contract `2026-07-28` vs rmcp negotiated `2025-11-25`) and**the condition for sessionless mode** (`MCP-Protocol-Version: 2026-07-28` +
+- **Two protocol-version layers** (CP wire contract `2026-07-28` vs rmcp negotiated `2025-11-25`) and **the condition for sessionless mode** (`MCP-Protocol-Version: 2026-07-28` +
 `params._meta`): see the erratum in §1; not repeated here.
 - **Do not document `X-Workspace-Id` as optional**: a single-workspace dev stack returns the same catalog without it, but multi-workspace behavior is unverified, so the user face
 must send it.
@@ -435,7 +431,7 @@ Pinned releases:
 
 The admin face is one chain:
 
-- `GET /api/v1/instance/mcp/runtimes/node` returns the pinned version, download size, install directory
+- `GET /api/v1/instance/mcp/runtimes/node` returns the pinned version, download size, install directory,
   probed version and PATH-isolation reading.
 - `POST /api/v1/instance/mcp/runtimes/node/install` requires `confirm=true`; the UI shows version and size
   before the confirmation.

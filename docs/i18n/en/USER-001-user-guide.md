@@ -102,7 +102,7 @@ Agent can invoke Runtime tools through MCP reverse proxy:
 | `read_file` | Read file | "Read /tmp/test.txt" |
 | `write_file` | Write file | "Write /tmp/output.txt with content hello" |
 | `list_directory` | List directory | "List /tmp directory contents" |
-| `glob` | File matching | "Find all.py files" |
+| `glob` | File matching | "Find all .py files" |
 | `grep` | Text search | "Search for files containing TODO" |
 | `execute_command` | Execute command | "Run ls -la" |
 
@@ -179,7 +179,7 @@ The model selector shows only verified, chat-capable models. ASR/TTS models are 
 | Agent MCP retry | CP not yet ready | Wait for CP startup to complete (~10s) |
 | Registration returns 400 | Password less than 8 characters | Use ≥8 character password |
 | 401 error | Not logged in or token expired | Re-login; the persistent SSE is closed before expiry and local token is cleared — re-login is required |
-| `409 SSE_SUBSCRIPTION_REQUIRED` | Sent without an active `GET /api/v1/events` subscription | Refresh the page or wait for `connected`, then retry; UI's `ensureConnected` will attempt one reconnect |
+| `409 SSE_SUBSCRIPTION_REQUIRED` | Sent without an active `GET /api/v1/events` subscription | Refresh the page or wait for `connected`, then retry; UI's `ensureConnected()` will attempt one reconnect |
 | `409 CHAT_IN_PROGRESS` | This session already has the maximum number of replies generating (2 by default) | Wait for one of the `done` events before sending; refreshing does not clear the server-side state |
 | Sent but only user bubble, no assistant reply | Previously `SSE_SUBSCRIPTION_REQUIRED`; fixed by (persistent SSE + generation isolation) | Verify `Network` shows `/events` as `200 text/event-stream` and `POST /api/v1/chat` as `202`; check `logs/cp.log` for `stale_cleanup_ignored` / `replaced` |
 | Long reply shows only one content change | Provider without streaming, single `token` fallback | Expected fallback — inspect `Network → events` `token` count; real MiMo should yield ≥2 `token`s |
