@@ -1,5 +1,5 @@
 {
-  "$comment": "task-1043 长度门注册表：fileSizeProfiles 给共享 ratchet 门（Agent 用；UI 由 packages/ui/scripts/check-file-size.mjs 绑定内置配置）。modules/checkstyleBaselines/shrinkCarriers 三个无消费者段已删除（task-2309）。基线/豁免只能由共享门 --write-baseline 生成/收缩，勿手改。",
+  "$comment": "长度门注册表：fileSizeProfiles 给共享 ratchet 门（Agent 用；UI 由 packages/ui/scripts/check-file-size.mjs 绑定内置配置）。基线/豁免只能由共享门 --write-baseline 生成/收缩，勿手改。",
   "repoRoot": "../../../..",
   "fileSizeProfiles": {
     "agent": {

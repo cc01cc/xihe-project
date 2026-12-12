@@ -386,13 +386,41 @@
       "command": "node packages/xhkit/src/gates/check-ignored-registry.mts --check"
     },
     {
+      "id": "check:public-provenance",
+      "category": "process",
+      "since": "2026-12-12",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-public-provenance.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node packages/xhkit/src/gates/check-public-provenance.mts"
+    },
+    {
+      "id": "check:comment-hygiene",
+      "category": "process",
+      "since": "2026-12-12",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-comment-hygiene.mts",
+        "args": []
+      },
+      "mode": "report-only",
+      "command": "node packages/xhkit/src/gates/check-comment-hygiene.mts"
+    },
+    {
       "id": "check:ci",
       "category": "process",
       "since": "task-2313",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "commands": [
-        "node packages/xhkit/src/cli.mts gate run check:docs check:ui-hygiene lint:e2e check:arch-ci"
+        "node packages/xhkit/src/cli.mts gate run check:docs check:ui-hygiene lint:e2e check:arch-ci check:public-provenance check:comment-hygiene"
       ],
       "mode": "enforce",
       "aggregate": false

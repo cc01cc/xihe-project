@@ -2,7 +2,7 @@
 
 > 本文件是 A03 根级 SPEC 的唯一写作指南。根级 SPEC 使用中文为主，面向实现者、跨模块协作者、审查者和 Agent。
 >
-> 契约状态：`active`；实现状态：`implemented`；Profile：`governance`；Owner：XH 项目维护者；来源：PLAN-0383。
+> 契约状态：`active`；实现状态：`implemented`；Profile：`governance`；Owner：XH 项目维护者；来源：本仓 SPEC 写作惯例（2026-12-12 修订）。
 > 消费者：XH Agent、SPEC 作者、实现者、跨模块协作者、审查者
 
 ## 1. 语言与术语
@@ -39,7 +39,7 @@
 ```text
 # 标题
 
-契约状态 / 实现状态 / profile / owner / 消费者 / 来源 / 更新日期 / supersede
+契约状态 / 实现状态 / profile / owner / 消费者 / 公开来源 / 更新日期 / supersede
 
 ## 范围
 ## 非目标
@@ -131,8 +131,26 @@ spec/
 
 ## 8. 变更与验证
 
-规范发生语义变化时新增 supersede 关系，不静默重写历史含义。每个 XH PLAN 必须声明 Spec Impact，并在同一变更波次同步代码、根级 SPEC、DEV 摘要、OpenAPI/事件 schema 和测试。
+规范发生语义变化时新增 supersede 关系，不静默重写历史含义。每次规范变更必须声明 Spec Impact，并在同一变更波次同步代码、根级 SPEC、DEV 摘要、OpenAPI/事件 schema 和测试。
 
-Agent 可以生成候选文案、差异和同步建议，但根级 SPEC 的 active 内容必须经过 PLAN 决策和验证后写回。
+Agent 可以生成候选文案、差异和同步建议，但根级 SPEC 的 active 内容必须经过评审决策和验证后写回。
 
-根级 SPEC 不包含 token、Bearer、私钥、机器绝对路径、one 私有路径或仅本机存在的 evidence 引用。日志、完整 JSON、截图和探针输出进入 evidence，不进入规范正文。
+根级 SPEC 不包含 token、Bearer、私钥、机器绝对路径、工作区私有路径或仅本机存在的 evidence 引用。日志、完整 JSON、截图和探针输出进入 evidence，不进入规范正文。
+
+## 9. 公开溯源与注释
+
+本仓发布到公开远端，工作区私有台账不随仓库分发。
+
+所有已跟踪文件（代码、注释、测试名、文件名、配置、SPEC 和文档）
+不得出现私有台账标识：`D-<编号>`、`task-<编号>`、`PLAN-<编号>`、`CP-<编号>`、`T<数字>.<数字>`；
+也不得出现 `internal/...`、`one/...` 等私有路径和机器绝对路径。
+
+- 规范条款的出处只指向本仓路径（`spec/...` 小节、测试或代码入口）或公开标准 URL。
+- 局部注释只解释“此处为什么必须这样”：不变式、顺序、workaround、失败模式。
+- 跨模块、耐久的设计理由写入 SPEC；注释留一行摘要并链接到小节，不复制长文。
+- 历史票号不向公开读者提供信息，直接删除；需要时间线时只写日期与事实。
+- 不在注释里保留注释掉的旧实现；删除或恢复。
+- 全行注释按显示列计宽（CJK 记 2），不超过 120 列；单段连续注释不超过 24 行。
+- `TODO`、`FIXME`、`HACK`、`XXX` 必须写成 `TODO(owner): 原因`，没有归属的待办不进入主干。
+
+`check:public-provenance` 与 `check:comment-hygiene` 执行上述判据；存量以只缩基线记账，清零后删除基线并保持门为 enforce。

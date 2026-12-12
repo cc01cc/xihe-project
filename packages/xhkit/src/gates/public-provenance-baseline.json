@@ -1,0 +1,16 @@
+{
+  "schema": "public-provenance-baseline-v1",
+  "generatedAt": "2026-12-12",
+  "totals": {
+    "path:machine": 121,
+    "ledger:D": 3246,
+    "path:private": 245,
+    "ledger:task": 11764,
+    "ledger:PLAN": 10829,
+    "ledger:T": 3406,
+    "filename:ledger": 135,
+    "ledger:CP": 84,
+    "filename:decision": 2
+  },
+  "digest": "sha256:67ff3cf3f5215a132cb7d89590743112c9bcd5e23480f3cf0cca6f2d83a642ab"
+}

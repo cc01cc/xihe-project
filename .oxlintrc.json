@@ -13,15 +13,5 @@
     "packages/xhkit/src/**/*.test.mts",
     "packages/xihe-cli/__tests__/**",
     "packages/pkg/**/*.test.mjs"
-  ],
-  "overrides": [
-    {
-      "files": [
-        "packages/xhkit/src/perf/bl301-multitab.mts"
-      ],
-      "env": {
-        "browser": true
-      }
-    }
   ]
 }

@@ -1,0 +1,10 @@
+{
+  "schema": "comment-hygiene-baseline-v1",
+  "generatedAt": "2026-12-12",
+  "totals": {
+    "width": 1521,
+    "block": 15,
+    "todo": 10
+  },
+  "digest": "sha256:5c4a3b59c9c19d67277fdc1389f3ba578787038a8a99df4e63824de8635f8c60"
+}
