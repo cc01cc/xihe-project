@@ -4,7 +4,7 @@
  *
  * The old run-l2-stages runner was retired with the xhkit
  * migration. This runner reads the current stage table from `stages.mts` and
- * writes the `run<N>-results.json` shape `mvp-verify.mjs` accepts.
+ * writes the `run<N>-results.json` shape the workspace acceptance runner accepts.
  *
  * Safety rules:
  *   - a canonical `<run>-results.json` is written only when all six stages ran

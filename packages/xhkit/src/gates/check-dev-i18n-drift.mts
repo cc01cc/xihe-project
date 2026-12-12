@@ -42,7 +42,7 @@
  *   是从来没被任何机器判据执行过。与其继续写一条恒不成立的规则，`--coverage` 把现实量出来：
  *   两个口径同时给（`en 册数 ÷ zh 册数` 与更严的**同名配对** `paired ÷ zh`）、缺篇清单、最老滞后天数。
  *   加轴**不改判据**：默认输出、`--enforce` 语义、exit 码口径与既定声明豁免制一字未动，
- *   仍然是 report-only（恒红的门必被绕过）。要卡发布请走 `xh-mvp-verify --release`。
+ *   仍然是 report-only（恒红的门必被绕过）。发布前的 100% 要求由发布验收记录执行。
  * 退出码：0 = 扫过（report-only 命中也是 0）；1 = `--enforce` 且有命中；
  * 2 = **输入缺失（E_INPUT_MISSING）**或内部错误 —— 见下「输入缺失」。
  *
@@ -215,7 +215,7 @@ export function renderCoverage(c) {
         }
     }
     lines.push(`[dev-i18n-drift] 本轴 report-only：MVP 前只维护中文（见 docs/AGENTS.md「双语节奏」），覆盖率低**不判红**。`);
-    lines.push(`              要卡发布用 node scripts/mvp-verify.mjs --release（coverage<100% 才 exit 1）。`);
+    lines.push(`              发布前按缺篇补齐；本轴在门里恒为 report-only。`);
     return lines;
 }
 
@@ -712,7 +712,7 @@ function render(result) {
     if (result.surface.missingOnEn) {
         lines.push(
             `[dev-i18n-drift] 注：MVP 前只维护中文，en 缺篇属既定节奏而非违规` +
-                `（见 docs/AGENTS.md「双语节奏」）；覆盖量化用 --coverage，硬判据只在 xh-mvp-verify --release。`,
+                `（见 docs/AGENTS.md「双语节奏」）；覆盖量化用 --coverage，100% 要求只写在发布验收记录里。`,
         );
     }
     if (!result.findings.length) {
@@ -1165,7 +1165,7 @@ function runSelftest() {
                 baseRendered.includes(`命中 ${covSame.findings.length} 处`) &&
                 !/E_INPUT_MISSING|\[E\]|\[W\]|命中 \d+ 处/.test(covRendered) &&
                 covRendered.includes("report-only") &&
-                covRendered.includes("xh-mvp-verify.mjs --release"),
+                covRendered.includes("发布前按缺篇补齐"),
             `findings=${covSame.findings.length} baseHit=${baseRendered.includes(`命中 ${covSame.findings.length} 处`)} forbiddenHit=${(/E_INPUT_MISSING|\[E\]|\[W\]|命中 \d+ 处/.exec(covRendered) || ["-"])[0]}`,
         );
     } finally {

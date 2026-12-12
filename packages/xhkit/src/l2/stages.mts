@@ -4,7 +4,7 @@
  *
  * The legacy run-l2-stages runner was retired with the xhkit
  * migration. Its stage metadata must not be recovered from git history: this
- * module is the only current definition. `mvp-verify.mjs` imports it directly,
+ * module is the only current definition. The workspace acceptance runner imports it directly,
  * and `xhkit l2 stages` executes it for humans and planners.
  */
 import { resolve } from "node:path";

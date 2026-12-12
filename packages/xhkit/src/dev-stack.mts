@@ -165,7 +165,7 @@ const JANITOR_PROTECTED_STACKS = new Set(
     .filter(Boolean),
 );
 /* 本次调用的有效保护名单。`--protect-none` 清空；否则 基名单 + `--protect` 追加。
- * 默认基名单含 `stack-2`（验收锚点：`xh-mvp-verify` 的 A3 依赖它的 postgres 常驻）。 */
+ * 默认基名单含 `stack-2`（A3 验收步骤依赖它的 postgres 常驻）。 */
 function effectiveProtectedStacks(a = {}) {
   if (a.protectNone) return new Set();
   return new Set([...JANITOR_PROTECTED_STACKS, ...(a.protectNames ?? [])]);
