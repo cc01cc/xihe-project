@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 /**
- * task-431：白名单**三态归一**的纯函数判据（cp-1 task-423 / c7ace6f42 给的契约基线）。
+ * 白名单**三态归一**的纯函数判据。
  *
  * <p>契约事实：`AgentPrincipalView.allowedModels` 是 required、`array|null`，键恒在；
  * `null` = 不限制。`[]` 在语义上同样等于不限制（CP 不会用空数组表达「禁止一切模型」）。
@@ -16,7 +16,7 @@ import { normalizeModelWhitelist, sameModelWhitelist } from "../instanceResource
 const A = { provider: "anthropic", model: "claude-sonnet-4-5" };
 const B = { provider: "openai", model: "gpt-5.1" };
 
-describe("normalizeModelWhitelist（task-431 三态归一）", () => {
+describe("normalizeModelWhitelist（三态归一）", () => {
     it("null / undefined / [] / 非数组 一律归一为 null（不限制）", () => {
         expect(normalizeModelWhitelist(null)).toBeNull();
         expect(normalizeModelWhitelist(undefined)).toBeNull();
@@ -48,7 +48,7 @@ describe("normalizeModelWhitelist（task-431 三态归一）", () => {
     });
 });
 
-describe("sameModelWhitelist（task-431 dirty-check 判据）", () => {
+describe("sameModelWhitelist（dirty-check 判据）", () => {
     it("null 与 [] 相等（都表示不限制）", () => {
         expect(sameModelWhitelist(null, [])).toBe(true);
         expect(sameModelWhitelist([], null)).toBe(true);

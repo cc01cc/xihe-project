@@ -7,14 +7,14 @@ import {
 import { wireStateOf } from "../fieldState";
 
 /**
- * task-42：三态（值 / 键在但空 / 键不在）在服务层就必须分得清。
+ * 三态（值 / 键在但空 / 键不在）在服务层就必须分得清。
  *
  * <p>为什么这条要单独钉：normalizeCredential 会给缺席的 revision 填 1、给缺席的 enabled 填 true、
- * 把 referenceCount 缺席填成 0 —— 这些默认值是面板依赖的既有行为（本卡不动），但它们让
+ * 把 referenceCount 缺席填成 0 —— 这些默认值是面板依赖的既有行为，但它们让
  * 「后端没返回」与「后端返回了 0/1/true」在 DTO 上完全一样。states 是唯一还分得清的地方，
  * 所以本 spec 三态都断言：只断一侧就退化成「只测了有值」。</p>
  *
- * <p>阳性对照（D-1182）：同一条用例里既断 absent，也断同一字段的 value/empty —— 只断「缺席时是
+ * <p>阳性对照：同一条用例里既断 absent，也断同一字段的 value/empty —— 只断「缺席时是
  * absent」而不证明「有值时不是 absent」的写法，把实现写成常量也能过。</p>
  */
 
@@ -79,7 +79,7 @@ describe("实例层 DTO 的 states（值是默认值，三态另存）", () => {
         const { agents } = await listInstanceAgents();
         expect(agents[0].disabled).toBe(false);
         expect(agents[0].states.disabled).toBe("absent");
-        // task-430 A（D-1263）：description 已从读面撤掉（契约 AgentPrincipalView 无此字段），
+        // description 不在读面（契约 AgentPrincipalView 无此字段），
         // 所以这里不再断言它的三态；disabled 的 absent 判据不变。
     });
 

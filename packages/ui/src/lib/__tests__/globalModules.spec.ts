@@ -24,12 +24,11 @@ import {
 } from "../settingsIa";
 
 /**
- * task-934（R4）：**全局模块的每个路径都必须是「活路由」**。
+ * **全局模块的每个路径都必须是「活路由」**。
  *
- * <p>为什么原来测不出来：本文件此前只断言「模块的 path 等于 `SCHEDULED_TASKS_PATH`」——
- * 即**常量自洽**。常量与模块表当然永远一致（都是同一个人写的），于是路由表里根本没有
- * `/scheduled-tasks` 这条记录时，测试照样全绿；真实效果是点全局导航「自动化任务」
- * URL 逐字不变（落到 `/:pathMatch(.*)* → /workbench`，再被 tab 上下文守卫恢复回原会话页，
+ * <p>**常量自洽不算判据**：模块表与常量由同一份代码写就，永远一致；路由表里没有
+ * `/scheduled-tasks` 时「path 等于 `SCHEDULED_TASKS_PATH`」照样全绿，而点全局导航「自动化任务」
+ * 时 URL 逐字不变（落到 `/:pathMatch(.*)* → /workbench`，再被 tab 上下文守卫恢复回原会话页，
  * 全程无报错）。判据必须是**路由表**，不是常量：把 path 交给 `router.resolve()`，
  * 命中的必须是一条**已注册的命名路由**，而不是兜底/redirect 记录。</p>
  *
@@ -42,18 +41,17 @@ import {
  */
 
 /**
- * task-189 / D-896：二级菜单内容**必须由 SSOT 派生**（手写清单 = 缺陷）。
+ * 二级菜单内容**必须由 SSOT 派生**（手写清单 = 缺陷）。
  *
  * <p>这组用例就是「派生」这件事的机器判据：把模块菜单逐项与 `settingsIa.ts` 的矩阵
  * **对撞**，任何一侧手写了一份新清单（改动了域/资源但没改投影、或反过来），这里会红。</p>
  */
 describe("globalModules：菜单内容由 SSOT 派生", () => {
     it("七个模块，顺序与 id 固定", () => {
-        // task-240（PLAN-0773 M3，Lead 裁 (a) 全局模块落点）：组织成员是实例级面，进全局 rail
-        // 第 2 位（工作台之后）——入口按作用域归位：实例级面进全局模块，工作区作用域面进容器页。
-        // task-11（D-1220 ③ 回退）：自动化任务从「工作区面板项」回退成实例级模块，落**末位**
-        // （卡面 r6 裁定 ③「位次 = settings 之后」）—— 与「实例级面进全局模块」同一条归位判据，
-        // 不再随工作区上下文出现/消失。
+        // 组织成员是实例级面，进全局 rail 第 2 位（工作台之后）——入口按作用域归位：
+        // 实例级面进全局模块，工作区作用域面进容器页。
+        // 自动化任务是实例级模块，落**末位**（settings 之后）——同一条归位判据，
+        // 不随工作区上下文出现/消失。
         expect(GLOBAL_MODULES.map((module) => module.id)).toEqual([
             "workbench",
             "calendar",
@@ -172,7 +170,7 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         });
     });
 
-    it("自动化任务模块：单一路由 + 单一项 + 指向 SCHEDULED_TASKS_PATH（task-11）", () => {
+    it("自动化任务模块：单一路由 + 单一项 + 指向 SCHEDULED_TASKS_PATH", () => {
         const scheduledTasks = globalModule("scheduled-tasks");
         expect(scheduledTasks.path).toBe(SCHEDULED_TASKS_PATH);
         expect(scheduledTasks.basePath).toBe(SCHEDULED_TASKS_PATH);
@@ -183,7 +181,7 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         expect(scheduledTasks.labelKey).toBe("workspaceNav.scheduledTasks");
     });
 
-    it("工作台模块子项只有一项且指向 /workbench（task-34 模块入口改名）", () => {
+    it("工作台模块子项只有一项且指向 /workbench", () => {
         expect(globalModule("workbench").items).toHaveLength(1);
         expect(globalModule("workbench").items[0].path).toBe(WORKBENCH_PATH);
     });
@@ -202,7 +200,7 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
     });
 });
 
-describe("globalModules：每个可点击路径都在路由表里（task-934 / R4）", () => {
+describe("globalModules：每个可点击路径都在路由表里", () => {
     /** 全局导航真正会 `router.push()` 的路径：模块落地页 + 每个二级项。 */
     function clickablePaths(): readonly { module: string; path: string }[] {
         return GLOBAL_MODULES.flatMap((module) => [
@@ -281,13 +279,13 @@ describe("globalModules：模块路径判定", () => {
 
     it("moduleForPath 按 basePath 归属模块（设置的用户层也归「设置」）", () => {
         expect(moduleForPath("/settings/user/model-config")?.id).toBe("settings");
-        // task-1655：模块入口 /workbench 与容器页 /workbench/:id/** 都归「工作台」。
+        // 模块入口 /workbench 与容器页 /workbench/:id/** 都归「工作台」。
         expect(moduleForPath("/workbench")?.id).toBe("workbench");
         expect(moduleForPath("/workbench/ws-1")?.id).toBe("workbench");
-        // 旧容器前缀已退役，不应再归任何模块。
+        // `/workspace/ws-1` 不是任何模块的容器前缀，不归任何模块。
         expect(moduleForPath("/workspace/ws-1")?.id).toBeUndefined();
         expect(moduleForPath("/resources/credentials")?.id).toBe("resources");
-        // task-11：实例级自动化任务总览归自己的模块，**不**被 /workbench 容器前缀吞成工作台。
+        // 实例级自动化任务总览归自己的模块，**不**被 /workbench 容器前缀吞成工作台。
         expect(moduleForPath("/scheduled-tasks")?.id).toBe("scheduled-tasks");
         // 容器内的同名子页仍归工作台 —— 两个面不互相挂载（判据写在 SCHEDULED_TASKS_PATH 注释里）。
         expect(moduleForPath("/workbench/ws-1/scheduled-tasks")?.id).toBe("workbench");
@@ -295,13 +293,13 @@ describe("globalModules：模块路径判定", () => {
     });
 
     /**
-     * task-259（回退 `83b4fd213` 的悬停通道）的**存在性反向断言**：常量必须消失。
+     * 「悬停打开延迟」常量的**存在性反向断言**：常量必须消失。
      * 组件级「指针停住不出现」由 `components/__tests__/GlobalRail.spec.ts` 与 e2e
      * `global-rail-dual-state.spec.ts` 各自钉住；本条只保证没有人把这条通道的**脚手架**留在
      * lib 层（留常量 = 下一个人重新接线只差两行）。
      */
-    it("lib 里不再有「悬停打开延迟」常量（BL-578 缓做，D-899）", async () => {
-        // task-261（A1）：原为 import * as globalModuleExports（值命名空间，被 check-value-namespace 拦）。
+    it("lib 里没有「悬停打开延迟」常量", async () => {
+        // 不用 import * as globalModuleExports（值命名空间，被 check-value-namespace 拦）。
         // 断言对象不变 —— 动态 import 取到的是同一个模块命名空间对象，键集完全相同；
         // 改成具名导入会**摧毁**这条反向存在性断言（无法枚举导出面），故用动态导入而非削弱断言。
         const globalModuleExports = await import("../globalModules");

@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chatTransport, SSE_HEALTHY_CONNECTION_MS } from "../chatTransport";
 
 /**
- * task-101 ② R1：`reconnectAttempt` 的归零条件从「连接成功」改成「连接健康」（寿命 ≥ 阈值）。
+ * 判据：`reconnectAttempt` 的归零条件是「连接健康」（寿命 ≥ 阈值），不是「连接成功」。
  *
- * 背景（§12.8/§12.9）：`onclose` 之后的重连由本层发起，而旧实现 `onopen` 无条件把
+ * 背景（§12.8/§12.9）：`onclose` 之后的重连由本层发起；若 `onopen` 无条件把
  * `reconnectAttempt` 归零 ⇒ 每次「连上就被关」都会把退避打回 250 ms 档，退避永不增长
- * （旧夹具上实测 101 次/30 s，是规范值的 3.4×）。
+ * （实测 101 次/30 s，是规范值的 3.4×）。
  */
 const fetchEventSourceMock = vi.hoisted(() =>
     vi.fn<(url: string, options: Record<string, unknown>) => Promise<void>>(),
@@ -59,7 +59,7 @@ async function connect(sessionId: string, end: "close" | "fail", liveMs = 0): Pr
     await chatTransport.sendMessages(sessionId, makeOptions());
 }
 
-describe("chatTransport R1 — 连接健康才清退避", () => {
+describe("chatTransport — 连接健康才清退避", () => {
     it("连上即断连续 5 次 ⇒ reconnectAttempt 单调增长（不再被打回 1）", async () => {
         const sessionId = "r1-churn-" + seq++;
         const seen: number[] = [];

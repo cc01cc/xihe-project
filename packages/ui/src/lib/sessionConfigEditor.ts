@@ -1,5 +1,5 @@
 /**
- * task-1861: the pure half of the Session configuration editor.
+ * The pure half of the Session configuration editor.
  *
  * The editor must not carry its own vocabulary of "which keys are editable" or "which
  * group a key belongs to". CP decides both:
@@ -13,7 +13,7 @@
  * guardrail key list, and never decides that an unknown key is safe to write.
  */
 
-/** One snapshot entry. Task-1859 added the fields the old generated schema does not carry yet. */
+/** One snapshot entry, including the fields the generated schema does not carry. */
 export interface SessionConfigValueView {
     v: string;
     desired?: string;
@@ -22,7 +22,7 @@ export interface SessionConfigValueView {
     clampedFrom?: string | null;
     clampedBy?: string | null;
     boundsRevision?: string | null;
-    /** task-1877: the effective (intersected) bounds CP computed for this key. */
+    /** The effective (intersected) bounds CP computed for this key. */
     bounds?: SessionConfigEffectiveBoundsView | null;
 }
 
@@ -41,14 +41,14 @@ export interface SessionConfigEffectiveBoundsView {
     sources?: string[];
 }
 
-/** The complete snapshot document as task-1859 emits it (the generated type is older). */
+/** The complete snapshot document CP emits (wider than the generated type). */
 export interface SessionConfigSnapshotView {
     digest: string;
     capturedAt: string;
     inheritedFrom?: string | null;
     updatedBy?: string | null;
     boundsRevision?: string | null;
-    /** task-1877: content hash over every key's effective-bound signature. */
+    /** Content hash over every key's effective-bound signature. */
     boundsSignature?: string | null;
     bounds?: Record<string, string>;
     effectiveBounds?: Record<string, SessionConfigEffectiveBoundsView>;
@@ -93,7 +93,7 @@ export interface SessionConfigRow {
     guardrailReason: string | null;
     /** Declared bounds of this exact leaf, if any. Not an effective-bound inference. */
     declaredBound: SessionConfigDeclaredBound | null;
-    /** task-1877: CP's intersected bounds; null when the snapshot predates the field. */
+    /** CP's intersected bounds; null when the snapshot does not carry the field. */
     effectiveBound: SessionConfigEffectiveBoundsView | null;
     kind: SessionConfigValueKind;
     enumValues: string[];
@@ -182,7 +182,7 @@ export function runtimeSessionConfigValues(
 export const CONFIG_META_DOMAINS: ReadonlySet<string> = new Set(["model-config", "agent-config"]);
 
 /**
- * Task-1861: the meta endpoints to fetch for a snapshot.
+ * The meta endpoints to fetch for a snapshot.
  *
  * Only domains that both appear in the snapshot and declare UI metadata are requested.
  * The result is sorted so the request list (and its tests) is deterministic.
@@ -291,7 +291,7 @@ export function buildSessionConfigRows(
 }
 
 /**
- * Task-1877: the editor renders CP's effective bound, never the declaration range, when the
+ * The editor renders CP's effective bound, never the declaration range, when the
  * snapshot carries it. Empty string when neither side is bounded (the row is then unconstrained).
  */
 export function effectiveRangeText(bound: SessionConfigEffectiveBoundsView | null): string {
@@ -351,7 +351,7 @@ export function wireValueFor(row: SessionConfigRow, draft: string): unknown {
 }
 
 /**
- * Task-1861: send only changed keys. Equality is the stored text, so a number typed as
+ * Send only changed keys. Equality is the stored text, so a number typed as
  * `"500000"` against the existing `"500000"` is not a change and costs no write.
  */
 export function changedDrafts(
@@ -408,7 +408,7 @@ export function rowFieldTestId(key: string, field: string): string {
 }
 
 /**
- * Task-1861: CP answers a stale digest with 409 SESSION_CONFIG_CONFLICT. Keep the
+ * CP answers a stale digest with 409 SESSION_CONFIG_CONFLICT. Keep the
  * branch explicit so the editor can preserve the user's draft and offer a re-read,
  * instead of treating the conflict as a generic save failure.
  */

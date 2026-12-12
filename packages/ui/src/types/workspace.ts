@@ -1,7 +1,7 @@
 import type { InjectionKey, Ref } from "vue";
 
 /**
- * PLAN-0610 W3-2b decision #22: the wire no longer carries a `role` string. `/auth/me`, the login /
+ * The wire carries no `role` string. `/auth/me`, the login /
  * register responses and `GET /api/v1/me/permissions` both use this projection, so the
  * UI decides "who may administer" from capabilities instead of comparing role names.
  */
@@ -22,14 +22,14 @@ export const EMPTY_USER_CAPABILITIES: UserCapabilities = {
 
 export interface User {
     id: string;
-    /** task-1414：跟 1413 的契约可空（`ApiAuthUser.email` / 生成物均为 `string | null`）。 */
+    /** 该字段的契约可空（`ApiAuthUser.email` / 生成物均为 `string | null`）。 */
     email: string | null;
-    /** PLAN-0581: stable handle shown by the admin surface. */
+    /** Stable handle shown by the admin surface. */
     username?: string;
     name?: string;
-    /** PLAN-0614：账号可能没有任何工作区（注册不再自动创建），此时为 null。 */
+    /** 账号可能没有任何工作区，此时为 null。 */
     workspaceId?: string | null;
-    /** PLAN-0610: capability projection; absent on a cached pre-upgrade user until refreshed. */
+    /** Capability projection; absent on a cached pre-upgrade user until refreshed. */
     capabilities?: UserCapabilities;
 }
 
@@ -53,7 +53,7 @@ export type WorkspaceDirectAttachExecutionMode = "windows-mxc" | "windows-host";
 export type WorkspaceBackendMaturity = "stable" | "preview" | "experimental";
 
 /**
- * `POST /api/v1/workspaces/capabilities/preflight` result (PLAN-0384).
+ * `POST /api/v1/workspaces/capabilities/preflight` result.
  * A reachable Runtime always answers `available` (possibly `false` with a `reason`);
  * an unreachable Runtime is a `502 RUNTIME_UNAVAILABLE` instead of a body.
  */
@@ -75,13 +75,13 @@ export type WorkspaceJobScope = "run" | "session" | "workspace";
 /**
  * Job 发起方闭集（`openapi.yaml:8751` `WorkspaceJob.source` 的 enum）。
  *
- * <p>task-59：此处原先写成 `string` —— **契约有闭集、类型没跟上**，导致「值表映射」在编译期
+ * <p>这里是联合类型而不是 `string`：**契约有闭集**，写成 `string` 会让「值表映射」在编译期
  * 拿不到保护（表里少一个值也不会红）。收成联合类型后，UI 侧 `Record<WorkspaceJobSource, …>`
  * 的映射表会随契约增删而 vue-tsc 直接红。</p>
  */
 export type WorkspaceJobSource = "ui" | "agent" | "runtime" | "system" | "mcp" | "scheduled";
 
-/** Execution backend identity; legacy/MCP-projected archives may carry `null`. */
+/** Execution backend identity; MCP-projected archives may carry `null`. */
 export type WorkspaceJobBackendKind = "docker" | "windows-mxc" | "windows-host";
 
 export type WorkspaceJobStatus =
@@ -107,7 +107,7 @@ export type WorkspaceJobCleanupStatus = "not_started" | "running" | "completed" 
 
 /**
  * Workspace Job projection (`GET/POST /api/v1/workspaces/{workspaceId}/jobs`).
- * PLAN-0465 decision #7：身份字段是 domain `jobId`（`workspace_jobs.id`），
+ * 身份字段是 domain `jobId`（`workspace_jobs.id`），
  * `runtimeJobId` 是 Runtime backend handle（诊断/输出目录操作用）；
  * The Job contract uses the domain jobId only; no Ledger identifiers are exposed.
  * Every projection key is present; nullable value fields use `null` rather than omission.
@@ -166,8 +166,8 @@ export interface WorkspaceEnvironment {
         diagnostics?: Record<string, unknown>;
     };
     /**
-     * PLAN-0396：Job 可用性来自 Runtime capabilities（单一事实源）。字段缺省表示
-     * CP 未上报（旧版本/探测未接入），UI 按「能力未知」禁用启动。
+     * Job 可用性来自 Runtime capabilities（单一事实源）。字段缺省表示
+     * CP 未上报（探测未接入），UI 按「能力未知」禁用启动。
      */
     jobCapability?: {
         backendKind: string;
@@ -198,16 +198,16 @@ export interface WorkspaceEnvironment {
         lastHeartbeatAt: string;
         materializationState?: string;
         lastError?: string;
-        /** PLAN-0391: non-terminal Job count (explains 409 WORKSPACE_BUSY). */
+        /** Non-terminal Job count (explains 409 WORKSPACE_BUSY). */
         activeJobCount?: number;
-        /** PLAN-0391: id of the most recent release operation (or null). */
+        /** Id of the most recent release operation (or null). */
         releaseOperationId?: string | null;
-        /** PLAN-0391: release/unavailable reason. */
+        /** Release/unavailable reason. */
         reason?: string | null;
     };
 }
 
-/** PLAN-0391: durable "release execution resources" operation. */
+/** Durable "release execution resources" operation. */
 export interface WorkspaceReleaseOperation {
     releaseOperationId: string;
     workspaceId: string;
@@ -224,7 +224,7 @@ export type WorkspaceEventKind =
     | "snapshot_required"
     | "workspace_event_error"
     | "scheduled_tasks_changed"
-    /** PLAN-0691 T1.6-C1：插件绑定 attach/detach 的粗粒度失效事件（跨 lane wire 字面量）。 */
+    /** 插件绑定 attach/detach 的粗粒度失效事件（跨 lane wire 字面量）。 */
     | "plugin_binding"
     | "heartbeat";
 
@@ -238,8 +238,8 @@ export interface WorkspaceEvent {
     reason?: string;
     status?: string;
     /**
-     * PLAN-0639 M2: the declared root that owns `path` (Runtime event attribution,
-     * design D39-6). Absent on legacy single-root events; the primary root
+     * The declared root that owns `path` (Runtime event attribution).
+     * Absent on single-root events; the primary root
      * (root[0].id == workspace.id) is implied then.
      */
     rootId?: string;
@@ -247,7 +247,7 @@ export interface WorkspaceEvent {
 
 export interface OpenFile {
     path: string;
-    /** task-2091: owning declared root. Relative paths are only unique inside one root. */
+    /** Owning declared root. Relative paths are only unique inside one root. */
     rootId?: string;
     name: string;
     content: string;
@@ -275,7 +275,7 @@ export interface UploadItem {
 
 export type ViewMode = "single" | "scrollable" | "dual";
 
-/** PLAN-0489 T2.1: scheduled-task read DTO (openapi `ScheduledTask`, 17 camelCase fields). */
+/** Scheduled-task read DTO (openapi `ScheduledTask`, 17 camelCase fields). */
 export type ScheduledTaskStatus =
     | "scheduled"
     | "firing"
@@ -284,7 +284,7 @@ export type ScheduledTaskStatus =
     | "cancelled"
     | "completed";
 
-/** D-1706 ②: interval is a first-class kind (it was system-only before the contract table). */
+/** Interval is a first-class trigger kind. */
 export type ScheduledTaskTriggerKind = "delay_once" | "cron" | "interval";
 
 export type ScheduledTaskTargetKind = "session_wakeup" | "job_dispatch";
@@ -307,7 +307,7 @@ export interface ScheduledTask {
     prompt: string | null;
     status: ScheduledTaskStatus;
     /**
-     * D-1706 ③: null = no scheduled instant (event-triggered rows in stage two). A null row is
+     * null = no scheduled instant (event-triggered rows). A null row is
      * invisible to the due scan, so the UI must not present it as pending/scheduled-with-a-time.
      */
     nextFireAt: string | null;
@@ -331,7 +331,7 @@ export interface ScheduledTaskCreateRequest {
     payload?: { command: string; args?: string[]; cwd?: string; timeoutSecs?: number };
     /** delay_once only: future ISO-8601 UTC instant within the 7d TTL. */
     at?: string;
-    /** interval only: period in seconds, at least 60 (D24-09; CP and the DB CHECK hold the same bound). */
+    /** interval only: period in seconds, at least 60 (CP and the DB CHECK hold the same bound). */
     intervalSeconds?: number;
 }
 

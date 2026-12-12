@@ -3,7 +3,7 @@ import { logger } from "../lib/logger";
 import { parseConfigWithMetaPayload } from "./apiPayloadValidation";
 
 export interface TemplateRef {
-    // task-253：工作区层移除后，模板引用只可能在实例/用户两层。
+    // 模板引用只可能在实例/用户两层（设置区没有工作区层）。
     layer: "instance" | "user";
     templateId: string;
     version: number;
@@ -40,7 +40,7 @@ export function parseTemplates(raw?: string): ApiRequestTemplate[] {
 }
 /**
  * 模板引用的稳定键。`layer` 放宽为 string：会话记录（CP `Session.contextTemplateLayer`）
- * 仍可能报历史 workspace 层（契约侧只标 deprecated、未删枚举），UI 不再新增该层绑定，
+ * 仍可能报 workspace 层（契约枚举里仍有该值），UI 不新增该层绑定，
  * 但读回时必须能如实展示，键也就不该把类型收窄回两层。
  */
 export function templateKey(ref: { layer: string; templateId: string; version: number }): string {
@@ -68,7 +68,7 @@ export function validateTemplate(template: ApiRequestTemplate) {
 }
 
 /**
- * task-1206：试发入参。`dryRun` 复用既有校验路由（不新增公开路径），
+ * 试发入参。`dryRun` 复用既有校验路由（不新增公开路径），
  * CP 只做鉴权、发租约、频控与记录，真实外发交给 Agent。
  */
 export interface TemplateProbeInput {
@@ -114,7 +114,7 @@ export async function readTemplateConfig(layer: TemplateRef["layer"]) {
     const raw = await request<unknown>(`/config/model-config?${query}`);
     return parseConfigWithMetaPayload(raw).entries;
 }
-/** task-253：只列实例 / 用户两层（工作区层调用已从 UI 移除）。 */
+/** 只列实例 / 用户两层（UI 不调用工作区层）。 */
 export async function listVisibleTemplates(): Promise<TemplateOption[]> {
     const layers: TemplateRef["layer"][] = ["instance", "user"];
     const result = await Promise.all(

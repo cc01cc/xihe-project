@@ -4,7 +4,7 @@ import type { ProviderCatalog } from "../../types/provider";
 import type { ProviderConnection } from "../../types/providerConnection";
 
 /**
- * task-401：`chatModelNamesOf` 是「一条连接下可用于对话的模型」的**唯一口径**
+ * `chatModelNamesOf` 是「一条连接下可用于对话的模型」的**唯一口径**
  * （与 `ProviderHub.vue#chatModelsOf` 同策略；该组件目前仍持本地副本，迁移是后续项）。
  *
  * <p>为什么值得单独钉：它决定创建智能体时模型下拉里有什么。三条容易写错的地方 ——

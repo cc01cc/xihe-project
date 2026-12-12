@@ -10,7 +10,7 @@ export interface LineDiffResult {
 }
 
 /**
- * Small line-based diff for the rollback "查看差异" view (PLAN-0328 M3). LCS alignment over
+ * Small line-based diff for the rollback "查看差异" view. LCS alignment over
  * capped inputs: the checkpoint blob endpoint allows up to 1 MiB, which is too much for an
  * inline diff, so both sides are cut at `maxLines` and the caller surfaces `truncated`.
  */

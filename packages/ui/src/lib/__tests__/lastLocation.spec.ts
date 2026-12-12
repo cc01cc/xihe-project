@@ -28,7 +28,7 @@ function sessionEntry(workspaceId: string, sessionId: string | null, at = "") {
     return { kind: "workspace" as const, workspaceId, sessionId, page: null, at };
 }
 
-/** 裸工作区条目（必须指名页，task-34）。 */
+/** 裸工作区条目（必须指名页）。 */
 function pageEntry(page: string, at = "", workspaceId = WS) {
     return { kind: "workspace" as const, workspaceId, sessionId: null, page, at };
 }
@@ -38,7 +38,7 @@ beforeEach(() => {
     sessionStorage.clear();
 });
 
-describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 page）", () => {
+describe("lastLocation 键形与读写", () => {
     it("写读回环：五字段原样落盘（kind/workspaceId/sessionId/page/at）", () => {
         const written = writeLastLocation({
             kind: "workspace",
@@ -58,7 +58,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
         expect(readLastLocation()).toEqual(parsed);
     });
 
-    it("裸工作区必须带页 id：写读回环保留 page（task-34 页级记录）", () => {
+    it("裸工作区必须带页 id：写读回环保留 page", () => {
         const written = writeLastLocation({
             kind: "workspace",
             workspaceId: WS,
@@ -94,7 +94,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
     it("fail-closed 不写：workspace 缺 workspaceId / 裸工作区缺页 / standalone 缺 sessionId", () => {
         for (const bad of [
             { kind: "workspace" as const, workspaceId: null, sessionId: SESS, page: null },
-            // 裸工作区不指名页 = task-34 之前的旧语义（「停在工作区」），不猜。
+            // 裸工作区不指名页（「停在工作区」）是坏数据，不猜。
             { kind: "workspace" as const, workspaceId: WS, sessionId: null, page: null },
             // 会话页带页维度 = 自相矛盾的数据。
             { kind: "workspace" as const, workspaceId: WS, sessionId: SESS, page: "settings" },
@@ -130,8 +130,8 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
         expect(localStorage.getItem(LAST_LOCATION_KEY)).toBeNull();
     });
 
-    it("task-34：旧键形（无 page 键）fail-closed 丢弃，不迁移（m01702 ①）", () => {
-        // task-34 之前的落盘形状：三个位置字段 + at，没有 page。
+    it("缺 page 键的记录 fail-closed 丢弃，不迁移", () => {
+        // 缺 page 的落盘形状：三个位置字段 + at。
         seed({
             kind: "workspace",
             workspaceId: WS,
@@ -151,7 +151,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
         expect(readLastLocation(NOW)).toBeNull();
     });
 
-    it("task-34：未知 page id / page 类型错 一律丢弃并清键", () => {
+    it("未知 page id / page 类型错 一律丢弃并清键", () => {
         for (const page of ["workbench-home", "context", 42, { id: "settings" }]) {
             seed({ ...pageEntry("overview", new Date(NOW).toISOString()), page });
             expect(readLastLocation(NOW), "page=" + JSON.stringify(page)).toBeNull();
@@ -159,7 +159,7 @@ describe("lastLocation 键形与读写（task-111 / 裁② A 案；task-34 加 p
         }
     });
 
-    it("task-1655：7 个内容页 + 会话页逐一写读回环（页维度不丢、不串页）", () => {
+    it("7 个内容页 + 会话页逐一写读回环（页维度不丢、不串页）", () => {
         // 每个内容页：写入 ⇒ 读回 ⇒ 解析成地址，三处必须指向同一页。
         for (const page of WORKSPACE_PAGE_IDS) {
             const written = writeLastLocation({
@@ -312,7 +312,7 @@ describe("isExplicitPickerEntry（H4-c 判据：显式进 picker 不是恢复入
     });
 });
 
-describe("isColdEntryNavigation（task-145 ① 判据：只有冷启恢复）", () => {
+describe("isColdEntryNavigation（判据：只有冷启恢复）", () => {
     it("START_LOCATION（matched 为空）⇒ true；任何站内导航（matched 非空）⇒ false", () => {
         // vue-router 的首次导航 from = START_LOCATION（`matched: []`）。
         expect(isColdEntryNavigation({ matched: [] })).toBe(true);
@@ -325,7 +325,7 @@ describe("isColdEntryNavigation（task-145 ① 判据：只有冷启恢复）", 
     });
 });
 
-describe("forgetLastLocationForWorkspace（task-145 ②：指向死工作区的上一跳）", () => {
+describe("forgetLastLocationForWorkspace（指向死工作区的上一跳）", () => {
     it("命中 ⇒ 清键并返回 true（下一次读取为空）", () => {
         writeLastLocation({ kind: "workspace", workspaceId: WS, sessionId: SESS, page: null });
         expect(forgetLastLocationForWorkspace(WS)).toBe(true);
@@ -333,7 +333,7 @@ describe("forgetLastLocationForWorkspace（task-145 ②：指向死工作区的�
         expect(readLastLocation()).toBeNull();
     });
 
-    it("命中裸工作区的页级记录同样清（task-34：页级不影响工作区归属判据）", () => {
+    it("命中裸工作区的页级记录同样清（页级不影响工作区归属判据）", () => {
         writeLastLocation({
             kind: "workspace",
             workspaceId: WS,
@@ -393,7 +393,7 @@ describe("lastLocationForRoute（H2 写点的取值来源）", () => {
         });
     });
 
-    it("task-34：带 meta.workspacePage 的工作区二级页逐页入账（页 id 从 meta 取，不靠路由名猜）", () => {
+    it("带 meta.workspacePage 的工作区二级页逐页入账（页 id 从 meta 取，不靠路由名猜）", () => {
         for (const page of WORKSPACE_PAGE_IDS) {
             const entry = lastLocationForRoute({
                 name: "page-" + page,

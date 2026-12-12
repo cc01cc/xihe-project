@@ -1,7 +1,7 @@
 import { request, workspaceHeaders } from "../composables/api";
 
 /**
- * task-1857 / D-2003: typed client for the schema-driven tool descriptor surface.
+ * Typed client for the schema-driven tool descriptor surface.
  *
  * <p>Instance, workspace, and session all read the same `ToolDescriptorView`; the layer only
  * changes the scope used to compute effective values and which write path is legal. The browser
@@ -60,7 +60,7 @@ export interface ToolDescriptorView {
     displayName: string;
     description: string;
     /**
-     * task-2229: optional catalog metadata mirrored from CP `_meta["xihe/catalog"]`. Names match
+     * Optional catalog metadata mirrored from CP `_meta["xihe/catalog"]`. Names match
      * the CP keys exactly (`loading` / `risk`, bilingual maps); absent fields are never inferred
      * as "low" or "eager".
      */

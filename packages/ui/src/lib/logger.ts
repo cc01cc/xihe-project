@@ -2,7 +2,7 @@ import Dexie, { type Table } from "dexie";
 
 const MAX_BATCH = 50,
     MAX_BATCH_BYTES = 64 * 1024,
-    // 每会话上限（task-25 / P-18）：保留最早前 N 条，超出丢最新并计入 dropped（与旧 slice(-N) 丢最旧相反）。
+    // 每会话上限：保留最早前 N 条，超出丢最新并计入 dropped（与 slice(-N) 丢最旧相反）。
     MAX_SESSION_EVENTS = 50,
     FLUSH_INTERVAL = 5000,
     TELEMETRY_ENDPOINT = "/api/v1/telemetry/logs";
@@ -11,7 +11,7 @@ export type LogLevel = "debug" | "info" | "warn" | "error";
 
 /**
  * Closed structured event types shared with the TLM ingest contract
- * (PLAN-0522). Only these explicitly-constructed events are eligible for the
+ * Only these explicitly-constructed events are eligible for the
  * instance-gated central relay; free-text log entries stay local.
  */
 export type TelemetryEventType = "ui.unhandled_error" | "ui.unhandled_rejection";
@@ -23,7 +23,7 @@ export type ScreenBucket = "xs" | "sm" | "md" | "lg" | "xl";
 
 /**
  * Coarsened environment dimensions attached to structured telemetry events
- * (PLAN-0527). All values are deterministic, low-sensitivity derivations; no
+ * All values are deterministic, low-sensitivity derivations; no
  * full user-agent, stable device id, or free text is ever produced.
  */
 export interface TelemetryDimensions {
@@ -152,7 +152,7 @@ function randomToken(length: number): string {
 }
 
 /**
- * Anonymous telemetry session id (PLAN-0527 decision #5): random, per browser
+ * Anonymous telemetry session id: random, per browser
  * session, rotated on login (auth calls `rotateAnonSessionId`) and cleared on
  * logout (`clearAnonSessionId`). Never derived from user identity or a device
  * fingerprint.
@@ -330,7 +330,7 @@ class Logger {
 
     /**
      * Sends one batch per call to the same-instance CP telemetry endpoint.
-     * Frozen semantics (PLAN-0522): at most one in-flight request, drained
+     * Frozen semantics: at most one in-flight request, drained
      * entries are dropped on failure (central copies are best-effort; the
      * Console/IndexedDB and CP local sink remain the durable local paths).
      */
@@ -403,15 +403,15 @@ class Logger {
     }
 
     private clearBatchOnPageHide(): void {
-        // Best-effort unload policy (PLAN-0522): queued telemetry is dropped on
+        // Best-effort unload policy: queued telemetry is dropped on
         // unload; Console/IndexedDB remain the local record.
         this.batch.splice(0, this.batch.length);
     }
 
     /**
-     * 入队 + 每会话上限（task-25 / P-18）：同 (eventType,errorCode) 只留首次上下文（timestamp /
+     * 入队 + 每会话上限：同 (eventType,errorCode) 只留首次上下文（timestamp /
      * eventId 取首次，后续折叠计入 deduped）；超出 MAX_SESSION_EVENTS 时丢弃**最新**、保留最早前
-     * N 条（与旧 slice(-N) 丢最旧相反 ⇒ 首因不会再被错误风暴挤掉），并计入 dropped。
+     * N 条（与 slice(-N) 丢最旧相反 ⇒ 首因不会被错误风暴挤掉），并计入 dropped。
      */
     private enqueue(entry: TelemetryEntry, dedupKey?: string): void {
         if (dedupKey !== undefined && this.seenKeys.has(dedupKey)) {
@@ -428,7 +428,7 @@ class Logger {
     }
 
     /**
-     * 折叠计数可见（task-25 / P-18，不许静默丢弃）：打一行 debug（本地可见）+ 随批上报 ——
+     * 折叠计数可见（不许静默丢弃）：打一行 debug（本地可见）+ 随批上报 ——
      * 挂到**队尾**条目的 data 维度上（前端 64 KiB 截断只丢队首，队尾的计数不会被截走）。
      * 计数每批归零：每条链路只随它自己那批报一次。
      */
@@ -575,7 +575,7 @@ function structuredErrorCode(value: unknown): string {
 }
 
 /**
- * Installs the V1 structured-event producers. Only the error *name* (closed
+ * Installs the structured-event producers. Only the error *name* (closed
  * enum) is recorded — never messages, stacks, or rejection payloads.
  */
 export function installGlobalErrorTelemetry(): void {

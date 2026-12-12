@@ -42,7 +42,7 @@ describe("BUILTIN_PROVIDERS", () => {
         }
     });
 
-    // PLAN-0531 decision #3: `defaultModel` was removed from ProviderInfo.
+    // `defaultModel` is not part of ProviderInfo; the product default lives elsewhere.
     // The only product-default definition is the Agent's PROVIDER_DEFAULTS;
     // per Round-2/B-12 no negative "field is absent" test is added here.
     it("no duplicate ids", () => {

@@ -1,5 +1,5 @@
 /**
- * 文案泄露判据的**唯一来源**（DEV-011 §14 / D-1879 裁定二 / D-1880 五必填）。
+ * 文案泄露判据的**唯一来源**（DEV-011 §14；9 形态与五必填字段）。
  *
  * <p>为什么要有这个文件：9 形态原先在三个地方各写一份（单测 `KnowledgeResourceView.spec.ts`、
  * 门脚本 `scripts/check-copy-leak.mjs`、以及本卡要加的 mock 车道用例）。三份副本会各自漂移 ——
@@ -39,7 +39,7 @@ export function findLeaks(text: string, limit = 5): LeakHit[] {
     const hits: LeakHit[] = [];
     for (const { name, re } of LEAK_PATTERNS) {
         // 旗标要跟着走：只加 "g" 会把 i 丢掉，英文形态（read face / contract）就漏了 ——
-        // 这正是 task-57 抓到的「en 全 0 是判据不全造成的假绿」的一半成因。
+        // 这正是「en 全 0 是判据不全造成的假绿」的一半成因。
         const matched = text.match(
             new RegExp(re.source, "g" + (re.flags.includes("i") ? "i" : "")),
         );

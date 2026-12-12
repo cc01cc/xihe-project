@@ -1,5 +1,5 @@
 /**
- * task-2182: the instance audit ledger (`audit_logs` without a workspace +
+ * The instance audit ledger (`audit_logs` without a workspace +
  * `config_audit` at instance layer). `detail` is already redacted by CP; config
  * before/after values are never on the wire.
  */

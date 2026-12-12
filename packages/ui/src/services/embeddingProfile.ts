@@ -53,8 +53,8 @@ export function fetchEmbeddingEffective(workspaceId?: string): Promise<Embedding
 /**
  * embedding 写入口所在的层 —— **只有 instance / user 两层**。
  *
- * <p>为什么不是 `ConfigLayer`（D-1122 49A / PLAN-0766 T2.4，2026-11-13）：模型 4 域
- * （model-config / model-config / embedding / rag）**退出了工作区层**，CP 侧
+ * <p>为什么不是 `ConfigLayer`：模型 4 域
+ * （model-config / model-config / embedding / rag）**不在工作区层**，CP 侧
  * `WORKSPACE_WRITABLE_DOMAINS` 已不含它们 ⇒ 对 `workspace` / `workspace-default` 发
  * `PUT /config/<layer>/embedding` 必得 400。签名保留 `ConfigLayer` 等于把「能发必失败的
  * 请求」当成接口的一部分（宽签名留在外面），等于等着下一个调用点再把 400 报成产品缺陷
@@ -67,7 +67,7 @@ export function isEmbeddingWriteLayer(layer: ConfigLayer): layer is EmbeddingWri
     return layer === "instance" || layer === "user";
 }
 
-/** task-253 / D-1122：embedding profile 只能写实例/用户两层（工作区层不再有该写面）。 */
+/** embedding profile 只能写实例/用户两层（工作区层没有该写面）。 */
 export function saveEmbeddingProfile(
     layer: EmbeddingWriteLayer,
     profile: EmbeddingProfileInput | null,

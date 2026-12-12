@@ -1,8 +1,8 @@
 import type { SessionDerivedActiveStatus } from "./session";
 
 /**
- * PLAN-0508: durable provider HTTP transport attempt — read projection of the
- * V68 lifecycle row. Provider/model/connection identity is projected from the
+ * Durable provider HTTP transport attempt — read projection of the
+ * lifecycle row. Provider/model/connection identity is projected from the
  * ChatRun snapshot; `uploadBytes/downloadBytes` are fixed `null` (v1 unknown).
  */
 export interface ChatTransportAttempt {
@@ -26,7 +26,7 @@ export interface ChatTransportAttempt {
     lastProgressElapsedMs: number | null;
 }
 
-/** PLAN-0508: attempt counts (failed = error/timeout; partial = aborted/partial). */
+/** Attempt counts (failed = error/timeout; partial = aborted/partial). */
 export interface ChatTransportAggregate {
     attemptCount: number;
     failedCount: number;
@@ -40,7 +40,7 @@ export interface RunTransportAttemptsResponse {
 }
 
 /**
- * PLAN-0679 T3.1: one layer of the stored provider-request fingerprint document.
+ * One layer of the stored provider-request fingerprint document.
  * Wire shape is exactly `{hash, bytes, count?}` (openapi `ProviderRequestFingerprintLayer`):
  * the config layer's inputs (sampling keys / image parts) are hash inputs, not exposed fields.
  */
@@ -50,7 +50,7 @@ export interface ProviderRequestFingerprintLayer {
     count?: number | null;
 }
 
-/** PLAN-0679 T3.1: six-layer provider-request fingerprint document (hashes/counts/bytes only). */
+/** Six-layer provider-request fingerprint document (hashes/counts/bytes only). */
 export interface ProviderRequestFingerprintDocument {
     algo: string;
     dispatchAttempt: number;
@@ -60,13 +60,13 @@ export interface ProviderRequestFingerprintDocument {
     outbound: ProviderRequestFingerprintLayer;
 }
 
-/** PLAN-0679 T3.1: fail-open error marker stored in place of the document (e.g. FINGERPRINT_TOO_LARGE). */
+/** Fail-open error marker stored in place of the document (e.g. FINGERPRINT_TOO_LARGE). */
 export interface ProviderRequestFingerprintErrorMarker {
     status: string;
     reasonCode?: string;
 }
 
-/** PLAN-0679 T3.1: request metadata persisted next to the document (diagnostic metadata only). */
+/** Request metadata persisted next to the document (diagnostic metadata only). */
 export interface ProviderRequestFingerprintRequestMeta {
     apiTypeId: string;
     apiTypeVersion?: number | null;
@@ -80,7 +80,7 @@ export interface ProviderRequestFingerprintRequestMeta {
     systemSources?: Record<string, unknown>;
 }
 
-/** PLAN-0679 T3.1: single-run envelope (no `against`); absence is named, never re-encoded (D5). */
+/** Single-run envelope (no `against`); absence is named, never re-encoded. */
 export interface ProviderRequestFingerprintView {
     runId: string;
     available: boolean;
@@ -99,7 +99,7 @@ export type ProviderRequestFingerprintLayerStatus =
     | "unavailable"
     | "absent";
 
-/** PLAN-0679 T3.1: per-layer verdict of the two-run diff (design 4.4). */
+/** Per-layer verdict of the two-run diff. */
 export interface ProviderRequestFingerprintLayerDiff {
     layer: string | null;
     status: ProviderRequestFingerprintLayerStatus;
@@ -109,7 +109,7 @@ export interface ProviderRequestFingerprintLayerDiff {
     currentReason?: string | null;
 }
 
-/** PLAN-0679 T3.1: unavailable-side note inside a diff (two-level model, never downgraded). */
+/** Unavailable-side note inside a diff (two-level model, never downgraded). */
 export interface ProviderRequestFingerprintDiffSide {
     side: "against" | "current";
     reason?: string | null;
@@ -117,7 +117,7 @@ export interface ProviderRequestFingerprintDiffSide {
     reasonCode?: string | null;
 }
 
-/** PLAN-0679 T3.1: two-run diff (`?against=`), discriminated from the single-run view by `status`. */
+/** Two-run diff (`?against=`), discriminated from the single-run view by `status`. */
 export interface ProviderRequestFingerprintDiffView {
     againstRunId: string;
     runId: string;
@@ -131,13 +131,13 @@ export interface ProviderRequestFingerprintDiffView {
     summary?: { changedLayers: string[]; unavailableLayers: string[] };
 }
 
-/** PLAN-0679 T3.1: baseline option for the provider-fingerprint diff picker (same-session runs). */
+/** Baseline option for the provider-fingerprint diff picker (same-session runs). */
 export interface ProviderFingerprintAgainstOption {
     runId: string;
     label: string;
 }
 
-/** PLAN-0509: safe per-Run trace projection; event payloads are never included. */
+/** Safe per-Run trace projection; event payloads are never included. */
 export type RunTraceCompleteness = "complete" | "partial" | "unknown";
 
 export type RunTraceSourceName =
@@ -236,7 +236,7 @@ export interface RunTraceResponse {
     nextCursor: string | null;
 }
 
-/** UI join of the PLAN-0464 waiting link and the derived child projection. */
+/** UI join of the waiting link and the derived child projection. */
 export interface ToolCallWaitingOn {
     childRunId: string;
     name: string | null;
@@ -247,7 +247,7 @@ export type DiagnosticSeverity = "error" | "warning" | "note";
 export type DiagnosticConfidence = "high" | "low";
 
 /**
- * PLAN-0342 T1.5: structured diagnostic item carried by `tool_result` events.
+ * Structured diagnostic item carried by `tool_result` events.
  * `file`/`line`/`column`/`kind` are nullable — the parser degrades to raw
  * output (`confidence: "low"`) when it cannot anchor a location.
  */
@@ -269,7 +269,7 @@ export interface DiagnosticsBundle {
 }
 
 export interface JobSummary {
-    /** PLAN-0465 decision #7：domain jobId（`workspace_jobs.id`）——续看/取消唯一键。 */
+    /** domain jobId（`workspace_jobs.id`）——续看/取消唯一键。 */
     jobId: string;
     /** 所属 Workspace（canonical output/cancel 路径的 `{workspaceId}` 段）。 */
     workspaceId: string;

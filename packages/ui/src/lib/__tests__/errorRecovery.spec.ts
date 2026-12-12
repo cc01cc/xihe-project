@@ -8,7 +8,7 @@ import {
 
 const t = (key: string) => i18n.global.t(key) as string;
 
-describe("errorRecovery (task-2284)", () => {
+describe("errorRecovery", () => {
     it.each([
         ["PROVIDER_REQUIRED", "provider"],
         ["LLM_NOT_CONFIGURED", "model"],

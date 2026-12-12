@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resourceDetailPath, shouldUseBrowserBack } from "../resourceDetail";
 
 /**
- * task-228：详情页路径与返回栈的纯函数口径。
+ * 详情页路径与返回栈的纯函数口径。
  *
  * <p>这两条都是**可判定**的（拼 URL / 判断有没有应用内历史），所以钉在单测里；
  * "装到页面上还成立"那部分由 `e2e/mock/resource-detail.spec.ts` 在浏览器里验。</p>
@@ -12,7 +12,7 @@ describe("resourceDetailPath（资源详情深链）", () => {
         expect(resourceDetailPath("credentials", "USER", "cred-1")).toBe(
             "/resources/credentials/cred-1?layer=USER",
         );
-        // task-96：智能体已撤出资源区（没有详情页了）⇒ 换 MCP 的 WORKSPACE 层继续钉「层进 query」。
+        // 智能体在资源区没有详情页 ⇒ 换 MCP 的 WORKSPACE 层继续钉「层进 query」。
         expect(resourceDetailPath("mcp", "WORKSPACE", "srv-1")).toBe(
             "/resources/mcp/srv-1?layer=WORKSPACE",
         );

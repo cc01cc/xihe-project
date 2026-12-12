@@ -7,10 +7,10 @@ import {
 } from "../dockview";
 
 /**
- * PLAN-0756 T2/T3/V5：序列化桥 + 全局选项的**纯逻辑**单测（决策 #18：jsdom 只测纯逻辑，
+ * 序列化桥 + 全局选项的**纯逻辑**单测（jsdom 只测纯逻辑，
  * dockview 组件集成归 Playwright）。这里不 import dockview，纯函数可直接断言。
  */
-describe("dockview serialization bridge (PLAN-0756 T2)", () => {
+describe("dockview serialization bridge", () => {
     it("keeps proportionalLayout disabled globally (clamp-not-written-back invariant)", () => {
         expect(DOCKVIEW_OPTIONS.proportionalLayout).toBe(false);
     });
@@ -49,7 +49,7 @@ describe("dockview serialization bridge (PLAN-0756 T2)", () => {
         });
     });
 
-    it("round-trips XH layout semantics through buildDockviewLayout (V2 保真)", () => {
+    it("round-trips XH layout semantics through buildDockviewLayout", () => {
         const json = buildDockviewLayout({
             dockTabs: ["code", "changes", "monitor"],
             activeDockTab: "changes",
@@ -72,7 +72,7 @@ describe("dockview serialization bridge (PLAN-0756 T2)", () => {
     });
 });
 
-describe("dockview serialization bridge — 双 group 选组（task-369 S1 正确性前提）", () => {
+describe("dockview serialization bridge — 双 group 选组", () => {
     /** 双 group 的真实形态：首个 leaf 是中栏组（树 + 主列），右栏组在后面。 */
     const twoGroups: DockviewSerializedLayout = {
         grid: {
@@ -101,7 +101,7 @@ describe("dockview serialization bridge — 双 group 选组（task-369 S1 正�
         });
     });
 
-    it("不给 groupId 且关掉兼容回退 ⇒ 空结果（Lead 点名的陷阱：读错组比读不到更糟）", () => {
+    it("不给 groupId 且关掉兼容回退 ⇒ 空结果（陷阱：读错组比读不到更糟）", () => {
         expect(bridgeDockviewLayout(twoGroups, { fallbackToFirstLeaf: false })).toEqual(EMPTY);
     });
 

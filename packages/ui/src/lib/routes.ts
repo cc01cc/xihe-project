@@ -5,8 +5,8 @@ import type { WorkspacePageMeta } from "./workspacePages";
  * （⇒ `/workbench` 的 `workbench-home`，无 tab 上下文时渲染 `WorkspacePicker`）。
  *
  * <p><b>为什么是一处定义</b>：这个路径有两个互不相邻的消费者 —— ① 路由表的 redirect 记录；
- * ② `lib/lastLocation.ts#isExplicitPickerEntry`（task-111 / H4-c：**冷启显式进 picker 不是
- * 恢复入口**，否则上一跳会劫持用户「我要选择面」的显式意图；站内到达已由 task-145 ① 的冷启
+ * ② `lib/lastLocation.ts#isExplicitPickerEntry`（**冷启显式进 picker 不是
+ * 恢复入口**，否则上一跳会劫持用户「我要选择面」的显式意图；站内到达由冷启
  * 判据整体挡住）。两处各写一个字面量时，改名不会有任何红点，只会让 H4-c 判据静默失效
  * （`redirectedFrom.path` 再也对不上）。</p>
  */
@@ -58,7 +58,7 @@ export function workspaceDecisionsPath(workspaceId: string): string {
 }
 
 /**
- * task-34 / DSD-1472 ②：工作区**页级**地址（页 id 取自路由 `meta.workspacePage.id`）。
+ * 工作区**页级**地址（页 id 取自路由 `meta.workspacePage.id`）。
  *
  * <p><b>为什么这里要有一份页 id 清单</b>：上一跳（`lib/lastLocation.ts`）必须能把「停在哪一页」
  * 复原成地址，而它跑在 router 之外（router 反过来 import 它）⇒ 不能读 `router.resolve`。
@@ -108,7 +108,7 @@ export function workspacePagePath(workspaceId: string, page: WorkspacePageId): s
 }
 
 /**
- * task-373 / `D-1228`：独立会话（无工作区）的聊天地址。
+ * 独立会话（无工作区）的聊天地址。
  * 与 `workspaceSessionPath` 并列而不是复用 —— 独立会话没有 workspace 段，也不写 tab 工作区上下文。
  */
 export function standaloneChatPath(sessionId: string): string {

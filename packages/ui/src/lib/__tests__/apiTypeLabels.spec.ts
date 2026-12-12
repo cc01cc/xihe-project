@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { apiTypeLabelKey, formatApiType, formatApiTypeTechnical } from "../apiTypeLabels";
 
-/** task-170 / F-07：API Type 展示名映射只做「人能读的名字」，不据它推断能力。 */
-describe("apiTypeLabels（F-07 API Type 展示名）", () => {
+/** API Type 展示名映射只做「人能读的名字」，不据它推断能力。 */
+describe("apiTypeLabels（API Type 展示名）", () => {
     it("登记过的类型给出 i18n 键，版本号以人类可读的（vN）后缀显示", () => {
         expect(apiTypeLabelKey("anthropic-messages")).toBe("settings.apiTypeAnthropicMessages");
         const translate = (key: string) =>

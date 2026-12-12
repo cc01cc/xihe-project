@@ -11,7 +11,7 @@ import {
 } from "../dateFormat";
 
 /**
- * `task-73` · 单一日期入口的读数。
+ * 单一日期入口的读数。
  *
  * <p>判据的锚点都是**实测值**（宿主 Asia/Singapore，`2026-11-01T17:00:00Z` ⇒ 本地 11/2 01:00），
  * 不是凭印象写的「应该是某种格式」。时区断言**不许**钉 `UTC`/`+08:00` 字面量：宿主机时区换一台
@@ -53,7 +53,7 @@ describe("formatDateTime / formatDate / formatTime · 跟随界面语言", () =>
     });
 });
 
-describe("formatDateTimeMedium · 月份短名这一档（task-91 起的两个调用点）", () => {
+describe("formatDateTimeMedium · 月份短名这一档（两个调用点）", () => {
     it("两种界面语言产出不同的字符串，且各自与显式 locale 的 Intl 结果逐字符相同", () => {
         // 判据形态刻意是「与**显式** locale 的 Intl 结果相等」而不是与硬编码字面量相等：
         // 前者在任意宿主时区都成立（两边的时区来源相同），后者会随宿主时区变而假红。

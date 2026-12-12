@@ -14,9 +14,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CONFIG_SCHEMA_CATALOG, CONFIG_SCHEMA_DOMAINS } from "../configSchemaCatalog";
 
 /**
- * task-138 / PLAN-0764 T1.1：config schema 生成器与漂移门。
+ * config schema 生成器与漂移门。
  *
- * 判据来自卡面：①生成物可复现（连跑两次字节一致）②--check exit 0 ③负例红（防恒真，D-884）
+ * 判据：①生成物可复现（连跑两次字节一致）②--check exit 0 ③负例红（防恒真）
  * ④内容断言盯住展平规则（点号键 / map / type 数组 / enum），否则「生成器跑通」可能只是空跑。
  *
  * 负例用 --schemas 夹具目录 + --out 指向真实产物，夹具改动必须让门变红；同一夹具不改动时
@@ -133,7 +133,7 @@ describe("生成物与 CP 真源", () => {
         expect(fieldOf("model-config", "modelParams")?.description).toBeTruthy();
     });
 
-    it("agent-config 不再暴露已退役的模板文档键", () => {
+    it("agent-config 不暴露模板文档键", () => {
         expect(fieldOf("agent-config", "presets")).toBeUndefined();
         expect(fieldOf("agent-config", "templates")).toBeUndefined();
     });
@@ -162,7 +162,7 @@ describe("漂移门 (--check)", () => {
         expect(result.status).toBe(0);
     }, 15000);
 
-    it("夹具加一个字段 ⇒ exit 1 且报漂移（负例自红，D-884）", () => {
+    it("夹具加一个字段 ⇒ exit 1 且报漂移（负例自红）", () => {
         const dir = cloneSchemas();
         const target = path.join(dir, "logging.json");
         const json = JSON.parse(readFileSync(target, "utf8")) as {

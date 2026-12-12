@@ -31,7 +31,7 @@ describe("workspaceContext", () => {
         expect(readTabWorkspace()).toMatchObject({ id: "ws-2", name: "One" });
     });
 
-    it("does not read or migrate a legacy localStorage value", () => {
+    it("ignores the localStorage key outside the tab store", () => {
         localStorage.setItem("xihe-workspace", JSON.stringify({ id: "legacy", name: "L" }));
         expect(readTabWorkspaceId()).toBeNull();
         expect(sessionStorage.getItem("xihe-workspace")).toBeNull();

@@ -1,5 +1,5 @@
 /**
- * 2026-11-04 用户裁定：agent 主体名与 username 的字符规范（UI 预检 vs CP 权威判定）。
+ * agent 主体名与 username 的字符规范（UI 预检 vs CP 权威判定）。
  *
  * 判据以 CP 为准，而 CP **不 trim**：`" abc "` 在服务端是 400 `INVALID_NAME_FORMAT`。
  * 所以 UI 也不能先 trim 再判——否则界面放行、请求到 CP 才失败（用户只看到"保存没反应"）。
@@ -13,7 +13,7 @@ import {
     usernameError,
 } from "../principalName";
 
-describe("principalNameError (2026-11-04 name-format ruling)", () => {
+describe("principalNameError · name format", () => {
     it.each(["Zoe", "zoe", "张三", "zoe2026", "Agent2", "李明2", "中", "a"])(
         "接受不含空格、不以数字开头的 %s",
         (value) => {

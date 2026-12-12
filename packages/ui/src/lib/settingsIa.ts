@@ -12,7 +12,7 @@ import {
 } from "./resourcePageDefs";
 
 /**
- * PLAN-0752 M1：层 × 域矩阵、路由解析、左栏分组的纯逻辑层。
+ * 层 × 域矩阵、路由解析、左栏分组的纯逻辑层。
  *
  * <p>路由注册、左栏、404 判定必须共用同一份矩阵；矩阵本身来自 `stores/config` 的
  * `LAYER_DOMAINS`（CP 白名单镜像），本模块只做查询与分组。工作区层现值以
@@ -75,7 +75,7 @@ export function domainsForLayer(layer: SettingsLayer): readonly ConfigDomain[] {
     return LAYER_DOMAINS[layer];
 }
 
-/** 该域在该层是否存在于矩阵里（不存在 ⇒ 路由不注册 ⇒ 404，V3/V25）。 */
+/** 该域在该层是否存在于矩阵里（不存在 ⇒ 路由不注册 ⇒ 404）。 */
 export function domainRouteExists(layer: unknown, domain: unknown): boolean {
     return resolveLayerRoute(layer, domain).ok;
 }
@@ -84,7 +84,7 @@ export function domainRouteExists(layer: unknown, domain: unknown): boolean {
  * 路由参数 → 域。三处（路由注册 / 左栏 / 404 兜底）共用，纯函数便于单测。
  *
  * <p>返回 `reason` 而不是布尔，是为了让 404 视图能区分"层不认识"与"域不认识"，
- * 也给后续 M2 的 T2.3（logging 在 user 层）留可读的错误分类。</p>
+ * 也让「域不在该层」（如 logging 在 user 层）有可读的错误分类。</p>
  */
 export function resolveLayerRoute(layer: unknown, domain: unknown): ResolveLayerRouteResult {
     if (!isSettingsLayer(layer)) return { ok: false, reason: "unknown-layer" };
@@ -100,11 +100,11 @@ function domainRouteExistsInMatrix(layer: SettingsLayer, domain: ConfigDomain): 
 }
 
 /**
- * 从 URL 路径反推层（V3/V25 的 404 兜底用）。
+ * 从 URL 路径反推层（404 兜底用）。
  *
  * <p>为什么需要它：`/settings/:pathMatch(.*)*` 这类兜底路由没有「层×域」参数，若给它写死
  * `meta.settingsLayer = "instance"`，`/settings/user/logging` 的 404 页会顶着「实例配置」的层标题
- * ——文案/左栏都对，只有层身份在说胡话（2026-11-10 量测实测，task-66 V03d/V03e）。
+ * ——文案/左栏都对，只有层身份在说胡话。
  * 层是外框，只有**一个**地方决定它：路由 meta 有则用，没有则从这里按路径推导。</p>
  */
 export function settingsLayerForPath(path: string): SettingsLayer {
@@ -115,16 +115,15 @@ export function settingsLayerForPath(path: string): SettingsLayer {
 /**
  * 左栏条目：**一域一条**。
  *
- * <p>task-1411（2026-11-28 用户裁定 C）：组页机制（`SETTINGS_GROUPS` / 组折叠）随并域一起删除 ——
- * 原来折叠成组的三域已并成 `model-config`、两域已并成 `agent-config`，条数不再靠折叠维持。
- * 旧组 id 与单域 URL 一样不留别名（D-1953）：`/settings/<layer>/model-config` 现在是域页本身。</p>
+ * <p>没有组页机制（`SETTINGS_GROUPS` / 组折叠）：域直接成为条目，条数不靠折叠维持。
+ * 组 id 与单域 URL 一样不留别名：`/settings/<layer>/model-config` 是域页本身。</p>
  */
 export interface SettingsNavItem {
     id: string;
     labelKey: string;
     path: string;
     /**
-     * task-63：**目的页的页标题键**（左栏条目名之外的正名）。
+     * **目的页的页标题键**（左栏条目名之外的正名）。
      *
      * <p>为什么左栏条目与页标题要分开两个键：左栏是「入口名」（短，如「监控」），页头是
      * 「这一页是什么」（如「系统状态」）。硬要求两者同名会把页头压成两个字的菜单词；
@@ -203,7 +202,7 @@ export function defaultSettingsPath(access: SettingsEntryAccess): string {
     return access.canReadInstanceContent ? defaultLayerPath("instance") : defaultLayerPath("user");
 }
 
-/** PLAN-0766 T3.3：写 workspace-default 层的唯一能力原子（CP 用自己的 catalog 求值，UI 不复制名单）。 */
+/** 写 workspace-default 层的唯一能力原子（CP 用自己的 catalog 求值，UI 不复制名单）。 */
 export const WORKSPACE_DEFAULT_CONFIG_ATOM = "MANAGE_WORKSPACE_DEFAULT_CONFIG";
 
 export function isWorkspaceDefaultLayer(layer: SettingsLayer): boolean {
@@ -211,15 +210,15 @@ export function isWorkspaceDefaultLayer(layer: SettingsLayer): boolean {
 }
 
 /**
- * PLAN-0772 M2：资源面（`/resources/*`）自己的层轴。
+ * 资源面（`/resources/*`）自己的层轴。
  *
- * <p><b>为什么不直接沿用 `SETTINGS_LAYERS`</b>（task-188 实测）：配置层的枚举是
+ * <p><b>为什么不直接沿用 `SETTINGS_LAYERS`</b>：配置层的枚举是
  * instance / user / workspace-default，其中 `workspace-default` 是「部署级默认值行集」，不是资源归属；
- * 而资源面要的 `workspace` 恰好是 task-253 从全局设置里退役的那一层。两侧不是同一个集合，
+ * 而资源面要的 `workspace` 是资源归属层，全局设置里没有这一层。两侧不是同一个集合，
  * 硬映射会把 `workspace-default` 当成资源层、把 `workspace` 漏掉。</p>
  *
  * <p>因此**资源层清单只在本模块出现这一份**（组件里不许再写第二份，理由同 `LAYER_DOMAINS`）。
- * wire 值用大写（`?layer=USER|WORKSPACE|INSTANCE`，design.md 决策 9 / verify V11）；解析时大小写都收
+ * wire 值用大写（`?layer=USER|WORKSPACE|INSTANCE`）；解析时大小写都收
  * —— 手输小写不该 404，但**输出一律大写**，避免同一个 URL 有两种写法。</p>
  */
 export type ResourceLayer = "INSTANCE" | "WORKSPACE" | "USER";
@@ -230,11 +229,11 @@ export const RESOURCE_LAYERS: readonly ResourceLayer[] = ["USER", "WORKSPACE", "
 /**
  * 资源面的四个资源（一资源一页 + 层 tab，不是每层一页：design.md 决策 2）。
  *
- * <p><b>`agents` 曾在这里是第五个（task-96 摘除）</b>：用户裁定「**智能体是组织成员，不是资源**」
- * ⇒ 资源区不再有智能体页。三个层的落点各自独立（个人与实例层 → 组织成员页 `/members`、
- * 工作区不变），旧 URL 在 `router/index.ts` 里 302 到这些落点（**不在** `lib/legacyRoutes.ts`
+ * <p><b>`agents` 不是资源</b>：**智能体是组织成员，不是资源**
+ * ⇒ 资源区没有智能体页。三个层的落点各自独立（个人与实例层 → 组织成员页 `/members`、
+ * 工作区不变），无页 URL 在 `router/index.ts` 里 302 到这些落点（**不在** `lib/legacyRoutes.ts`
  * —— 那个文件是「一次性删除、不留 redirect」语义）。
- * task-1471 起实例层管理也并入成员详情，设置区不再有独立页。</p>
+ * 实例层管理也并入成员详情，设置区没有独立页。</p>
  */
 export type ResourceId =
     | "credentials"
@@ -248,7 +247,7 @@ export type ResourceId =
     | "agent-templates";
 
 /**
- * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
+ * 资源左栏的分组（tool-and-mcp-design §1）。
  *
  * <p>用户裁定：**MCP 不是一级资源，它属于「工具」**。第一阶段「工具」组里只有 MCP
  * （设计 §6：内置 / 浏览器两个工具面还没有对应的资源实体与页面，不预埋空壳）。
@@ -283,7 +282,7 @@ export interface ResourceLayerRule {
 export interface ResourceDef {
     id: ResourceId;
     labelKey: string;
-    /** 左栏分组；缺省 = `resources`（资源本体）。task-1494：mcp → `tools`。 */
+    /** 左栏分组；缺省 = `resources`（资源本体）；mcp → `tools`。 */
     navGroup?: ResourceNavGroupId;
     /** 该资源**真实存在**的层（= `spec/resource-layer-matrix.md` 的结论；顺序随 `RESOURCE_LAYERS`）。 */
     layerRules: readonly ResourceLayerRule[];
@@ -295,9 +294,8 @@ export interface ResourceDef {
 }
 
 /**
- * 资源×层矩阵（PLAN-0772 M2 的唯一一份）。逐条依据见
- * `internal/A03-xihe/evidence/2026-11-12-ia-resource-extraction/README.md` §5 与
- * `spec/resource-layer-matrix.md`；**不是** `LAYER_DOMAINS`（资源面不进配置矩阵，D-1006 B6）。
+ * 资源×层矩阵（唯一一份）。逐条依据 = 资源层审计的 §5 结论；
+ * **不是** `LAYER_DOMAINS`（资源面不进配置矩阵）。
  */
 export const RESOURCE_DEFS: readonly ResourceDef[] = [
     {
@@ -310,7 +308,7 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
     {
         id: "credentials",
         labelKey: "settings.ia.resourceCredentials",
-        // 三层都是真实体：`owner_type = USER / WORKSPACE / INSTANCE`（D-1007，V63 CHECK）。
+        // 三层都是真实体：`owner_type = USER / WORKSPACE / INSTANCE`（CHECK 约束）。
         layerRules: [
             { layer: "USER" },
             { layer: "WORKSPACE", needsWorkspace: true },
@@ -321,11 +319,11 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
     {
         id: "mcp",
         labelKey: "settings.ia.resourceMcp",
-        // task-1494：MCP 归到「工具」组，不再是资源一级项。
+        // MCP 归到「工具」组，不是资源一级项。
         navGroup: "tools",
         // 没有个人层：`mcp_remote_servers.workspace_id NOT NULL`（audit §F G1）。
         /**
-         * task-1493 真栈口径：五个实例 MCP 端点（含 GET）统一要求
+         * 真栈口径：五个实例 MCP 端点（含 GET）统一要求
          * `@requesterAuthority.holdsCapabilityAtom('instance:admin')` —— 注册表携带出口地址
          * 与凭据引用，读面不放开。因此 INSTANCE 层的门槛就是能力位本身；
          * `InstanceMcpPanel` 在非管理员时不取数、只给一条非阻断说明（不渲染 403 原文）。
@@ -344,8 +342,8 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
          * `api.ts:3657`）+ **个人**（`T2b.3`：`?definitionScope=user`，契约 `openapi.yaml:5465`
          * 「takes no id (the caller is the owner)」，CP `SkillLibraryService.list:52-61` 已实现）。
          *
-         * <p><b>`USER` 层不给 `requires`</b>（`T2b.2` 交付后改的真话）：读面**不挂任何原子**
-         * —— P-189-3 明写撤销 `MANAGE_PERSONAL_SKILLS` 之后**读仍开放**，只有写面 403。
+         * <p><b>`USER` 层不给 `requires`</b>：读面**不挂任何原子**
+         * —— `MANAGE_PERSONAL_SKILLS` 只管写面，撤销它之后**读仍开放**，只有写面 403。
          * ⇒ 把 tab 置灰会让没有该原子的用户**连自己已存的个人技能都看不到**（比"看不到按钮"
          * 严重得多）。该原子只门统一技能列表里的写入口。</p>
          *
@@ -403,7 +401,7 @@ export function layersForResource(id: ResourceId): readonly ResourceLayer[] {
 
 /**
  * 该资源**在资源区还能当页签用**的层 —— `layersForResource` 去掉已迁到工作区设置的 WORKSPACE 层
- * （task-145 / DSD-1511：MVP 前不留「请到别处」空壳页签）。
+ * （不留「请到别处」空壳页签）。
  *
  * <p>为什么需要第二个函数而不是改 `layersForResource`：后者回答的是**后端有什么实体**
  * （`owner_type` 三层都是真表、layerRules 是真话），用它当「有哪些页签」的来源就会把
@@ -451,8 +449,8 @@ export function resourceLayerRule(
  * <p>为什么**不**在非法值上 404：层 tab 是本页的主要交互，手输 `?layer=user` 或复制到小写写法
  * 都该落在正确的层，而不是给一张 404。资源 id 非法才 404（路由段不匹配）。</p>
  *
- * <p>task-145 / DSD-1511：已迁层（WORKSPACE 且 `workspaceLayerMoved`）不再是合法值 ——
- * 旧深链 `?layer=WORKSPACE` 与「该层不存在」同等对待，一律落 `defaultLayerForResource`，
+ * <p>已迁层（WORKSPACE 且 `workspaceLayerMoved`）不是合法值 ——
+ * `?layer=WORKSPACE` 与「该层不存在」同等对待，一律落 `defaultLayerForResource`，
  * 也就是**静默回落**而不是指路卡（MVP 前不留「请到别处」空壳）。</p>
  */
 export function resolveResourceLayer(id: ResourceId, raw: unknown): ResourceLayer {
@@ -482,19 +480,18 @@ export function defaultResourcePath(): string {
 }
 
 /**
- * 已迁回**工作区设置**的资源（D-1432 / task-41，是 D-1023 / task-209 的反向裁定）。
+ * 已迁回**工作区设置**的资源。
  *
- * <p>只搬 **WORKSPACE 这一层**：MCP 与技能的「本工作区」层改由
+ * <p>只搬 **WORKSPACE 这一层**：MCP 与技能的「本工作区」层由
  * /workspace/:id/settings?tab=&lt;id&gt; 承载，其余层（实例 / 个人）仍在资源区。</p>
  *
- * <p>为什么是一个常量而不是散在组件里的判断：写成多份判断就会像 task-209 那样
+ * <p>为什么是一个常量而不是散在组件里的判断：写成多份判断会让
  * 「文案与权限各自漂移」。这份清单是唯一出处。</p>
  *
- * <p><b>task-145 / DSD-1511 之后只剩一个消费者</b>：`visibleLayersForResource`（页签来源）
- * 与 `defaultLayerForResource`（默认层回落）。原先的指路页（`WorkspaceLayerMovedNotice`）、
- * 工作区设置 `?tab=` 指路块、工作区资源页内联提示已全部删除。**清单本身不能删**：后端
- * WORKSPACE 实体仍在、`layerRules` 是真话，删掉这个常量就没有任何地方记录「这一层已搬到哪里」，
- * 将来再搬一层会重新长出散判断。</p>
+ * <p><b>只有两个消费者</b>：`visibleLayersForResource`（页签来源）
+ * 与 `defaultLayerForResource`（默认层回落）。没有指路页、`?tab=` 指路块或内联提示。
+ * **清单本身不能删**：后端 WORKSPACE 实体仍在、`layerRules` 是真话，删掉这个常量就没有
+ * 任何地方记录「这一层搬到哪里」，将来再搬一层会重新长出散判断。</p>
  */
 export const WORKSPACE_SETTINGS_RESOURCE_IDS = ["mcp", "skills"] as const;
 export type WorkspaceSettingsResourceId = (typeof WORKSPACE_SETTINGS_RESOURCE_IDS)[number];
@@ -520,30 +517,30 @@ export interface SettingsNavItem {
 }
 
 /**
- * 后端能力缺口代码：**唯一来源**是 `internal/A03-xihe/docs/resource-layer-permission-audit.md` §F
+ * 后端能力缺口代码：**唯一来源**是资源层权限审计的 §F
  * （G1–G7，逐条有现状证据）。前端只引用代码与一句话说明，不据此删入口——
- * 用户 2026-11-10 裁定 D7：**留位标缺口，不隐藏**（隐藏会让人以为能力不存在）。
+ * 原则：**留位标缺口，不隐藏**（隐藏会让人以为能力不存在）。
  *
- * <p><b>R20（task-43，2026-11-13）：`G4` 一码两义已拆成 `G4a`/`G4b`</b>，来源见
+ * <p><b>`G4` 一码两义，已拆成 `G4a`/`G4b`</b>，来源见
  * `resource-layer-permission-audit.md:198-201`（该节自己写着「如后续要区分，建议改用 G4a/G4b」）。
- * 拆的理由不是好看：同一个码同时指两件事，下一个人按 §F 对账时必然判 UI 不符。</p>
+ * 理由：同一个码同时指两件事，下一个人按 §F 对账时必然判 UI 不符。</p>
  *
  * <ul>
  *   <li><b>`G4a` = 工具无注册实体 / 无 CRUD</b> —— <b>仍开</b>。CP 没有 `tools` 表
  *       （迁移里 `CREATE TABLE tools` 0 命中），工具来自 Runtime handler + MCP 发现，
  *       只有分类表 `tool_faces`（`V15__policy_rules_and_tool_faces.sql:42`；
  *       其 scope 也只有 instance/workspace，见同文件 `:53` = 另一条 `G5`）。</li>
- *   <li><b>`G4b` = 智能体无用户级创建入口</b> —— <b>已关闭（2026-11-12，PLAN-0750 M1/M3），
+ *   <li><b>`G4b` = 智能体无用户级创建入口</b> —— <b>已关闭，
  *       码位保留、不得复用</b>。用户级创建已落地：端点 `AgentPrincipalController.java:122`
  *       （`POST /api/v1/agent-principals`，只要求 `isAuthenticated()`），门是 `CREATE_OWN_AGENT`
  *       （`PermissionAtomCatalog.java:157-160` 明确写「user-level agent-principal creation with
  *       owner = actor and no Workspace binding」），UI 的唯一创建入口在组织成员页，复用同一条
  *       `POST /api/v1/agent-principals`，不再有第二个创建 helper 或设置页创建表单。
- *       ⇒ <b>今天再拿 `G4b` 标任何入口，等于说「后端缺」而后端已经有了</b>；它留在联合类型里
- *       只为「这个码曾经指什么、为什么关掉」可查，并防别人把 `G4b` 重新赋给新缺口。</li>
+ *       ⇒ <b>再拿 `G4b` 标任何入口，等于说「后端缺」而后端已经有了</b>；它留在联合类型里
+ *       只为「这个码指什么、为什么关掉」可查，并防别人把 `G4b` 重新赋给新缺口。</li>
  * </ul>
  *
- * <p>写新的缺口引用时：**禁止**再用不带 `a`/`b` 后缀的裸码（它曾叫 `G4`，一码两义正是 R20 的成因）；用 `G4a`/`G4b` 前先读
+ * <p>写新的缺口引用时：**禁止**再用不带 `a`/`b` 后缀的裸码（一码两义）；用 `G4a`/`G4b` 前先读
  * 上面两条现状，并确认 §F 没有把该条关掉。</p>
  */
 export type BackendGap = "G1" | "G2" | "G3" | "G4a" | "G4b";
@@ -570,11 +567,11 @@ export interface ResourceNavItem {
 }
 
 /**
- * PLAN-0772 M2：资源模块的左栏条目（一资源一条目，层由页内 tab 表达）。
+ * 资源模块的左栏条目（一资源一条目，层由页内 tab 表达）。
  *
  * <p>为什么合并成一份：搬出 /settings 后，实例层与用户层的两组条目不再是「两层各自一组」，
  * 而是**同一资源的两个 tab**（凭据 3 层 / MCP 2 层 / 技能 3 层 / 智能体 2 层）。留着两份分组
- * 会让「凭据」在左栏出现两次（task-88 修掉的重名病会以另一种形式回来）。</p>
+ * 会让「凭据」在左栏出现两次（重名病会以另一种形式回来）。</p>
  *
  * <p>缺口资源（knowledge）也有 path：左栏可进入缺口说明页，但仍带「暂不可用」标记，
  * 避免把解释页伪装成可管理资源。</p>
@@ -591,7 +588,7 @@ export function resourceGroups(): ResourceNavItem[] {
 }
 
 /**
- * task-1686：资源模块左栏的**完整**条目（实体资源 + 工具面）。
+ * 资源模块左栏的**完整**条目（实体资源 + 工具面）。
  *
  * <p>与 `resourceGroups()` 分开：`resourceGroups()` 是资源实体清单（预览稿、资源矩阵测试与
  * 工作区资源页都按「四个资源」消费它）；内置工具没有资源实体，只应出现在资源模块左栏。

@@ -1,5 +1,5 @@
 /**
- * PLAN-0756：dock 区 dockview 集成 —— **纯逻辑层**（决策 #18，jsdom 可测）。
+ * dock 区 dockview 集成 —— **纯逻辑层**（jsdom 可测）。
  *
  * dockview 是 DOM 布局库，jsdom 下不可用（硬需 ResizeObserver），故把所有可单测的
  * 逻辑抽成**不 import dockview 的纯函数**：序列化桥、布局选项、主题映射。组件层
@@ -54,10 +54,10 @@ export interface BridgeDockviewOptions {
 }
 
 /**
- * 全局生效的 dockview 选项（决策 #17 的强制落点）。
+ * 全局生效的 dockview 选项。
  *
  * `proportionalLayout: false` —— POC 实测默认 true 会在视口变化时把渲染宽度**写回**
- * 序列化 `grid.root.data[].size`（`[240,640,360,680]→[160,427,240,453]`），违反 PLAN-0582
+ * 序列化 `grid.root.data[].size`（`[240,640,360,680]→[160,427,240,453]`），违反
  * 「clamp 不写回」不变式。XH 持久宽度是用户拖出的绝对值，故必须关比例分配。
  */
 export const DOCKVIEW_OPTIONS = { proportionalLayout: false } as const;
@@ -70,7 +70,7 @@ function viewsOf(group: DockviewSerializedGroup | undefined): string[] | null {
 }
 
 /**
- * task-138（Lead 裁定②）：XH 的 dock 页签 id → dockview **面板 id**，与 `WorkspaceShellDockview`
+ * XH 的 dock 页签 id → dockview **面板 id**，与 `WorkspaceShellDockview`
  * 的 `panelIdOf` 同一口径 —— `pane:<container>:<view>[:<sid>]` 取 `view`（容器不参与面板身份）；
  * 静态 7 值原样；无组件 view（`session-config`）⇒ `null`（本壳没有它的组件，不进面板值域）。
  *
@@ -87,7 +87,7 @@ function panelIdOf(tabId: string): string | null {
  * 序列化桥：`dockview toJSON()` → XH 布局语义（`dockTabs` / `activeDockTab` / `dockWidth`）。
  * 纯函数、不碰 DOM、不 import dockview —— 可在 jsdom 直接单测。
  *
- * **选组顺序**（task-369 S1 正确性前提）：
+ * **选组顺序**：
  *   1. `options.groupId` 命中的组；
  *   2. `options.panelIds` 判据命中的组（组内 views 全部在名单里）；
  *   3. `fallbackToFirstLeaf !== false` 时退回首个含 views 的组（单 group 兼容）。
@@ -123,7 +123,7 @@ export function bridgeDockviewLayout(
         chosen = groups.find((g) => g?.data?.id === options.groupId && viewsOf(g) !== null);
     }
     if (!chosen && options.panelIds && options.panelIds.length > 0) {
-        // task-138：调用方可能传 XH 的 dock 页签 id（含 `pane:*`）⇒ 先投影成面板 id。
+        // 调用方可能传 XH 的 dock 页签 id（含 `pane:*`）⇒ 先投影成面板 id。
         const allowed = new Set(
             options.panelIds.map((id) => panelIdOf(id)).filter((id): id is string => id !== null),
         );

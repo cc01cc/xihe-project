@@ -1,5 +1,5 @@
 /**
- * task-2229: one display model for the tool catalog.
+ * One display model for the tool catalog.
  *
  * <p>CP is the owner of the catalog. These helpers only *read* the optional metadata published
  * under `_meta["xihe/catalog"]` (`namespace` / `loading` / `alwaysLoad` / `risk` /
@@ -32,7 +32,7 @@ export interface ToolCatalogEntry extends ToolCatalogMetadata {
 }
 
 /**
- * task-2283: i18n keys for the built-in tools whose catalog page has human copy. This is the
+ * I18n keys for the built-in tools whose catalog page has human copy. This is the
  * existing descriptor-name table, moved here so approval surfaces can reuse it instead of
  * keeping a second tool-name list.
  */

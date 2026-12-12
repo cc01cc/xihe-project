@@ -1,7 +1,7 @@
 /**
- * task-927：表单字段的**共享校验器**与规则表（R9 / R13 / R24）。
+ * 表单字段的**共享校验器**与规则表。
  *
- * 为什么要有这一层：同一约束过去散落在三处 —— 输入框的 `pattern` / `maxlength`、
+ * 为什么要有这一层：同一约束容易散落在三处 —— 输入框的 `pattern` / `maxlength`、
  * helper text 里的自然语言、提交函数里的 if。三者任何一处漂移，用户就会看到
  * 「提示写着规则、输入非法却没有任何反馈」。这里把规则收成**一份可执行表**：
  * - `FORM_FIELD_RULES` 是字段规则的单一来源（格式、长度、必填、重名预判、服务端错误码）；
@@ -9,7 +9,7 @@
  * - `FORM_RULE_HINTS` 给 helper text 提供同源文案，`formValidation.spec.ts` 钉住
  *   i18n 里的 helper text 与规则表逐字一致（不一致即红）。
  *
- * R24：本地只做**能做的预判**（格式/长度/已加载集合内重名），服务端仍是最终权威。
+ * 本地只做**能做的预判**（格式/长度/已加载集合内重名），服务端仍是最终权威。
  * `serverProblemToFieldIssue` 把服务端错误码折回同一规则，保证两侧结论指向同一个字段与
  * 同一条文案；本地预判永远不会替代服务端的唯一性检查。
  */
@@ -68,7 +68,7 @@ export interface FieldRuleSpec {
         normalize?: (value: string) => string;
     };
     messages: Partial<Record<FieldIssueCode, string>>;
-    /** 服务端错误码 → 同一规则/文案（R24：两侧结论必须指向同一条规则）。 */
+    /** 服务端错误码 → 同一规则/文案（两侧结论必须指向同一条规则）。 */
     server?: {
         invalid?: string;
         duplicate?: string;
@@ -141,7 +141,7 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
     },
     /**
-     * task-953（R17）：连接级模型列表地址（可选）。只接受 http(s)；空值合法
+     * 连接级模型列表地址（可选）。只接受 http(s)；空值合法
      * （调用方回落到 `{baseUrl}/models`）。CP 尚未提供该列，提交面由 ProviderHub 显式拦截。
      */
     "provider.modelDiscoveryUrl": {
@@ -224,10 +224,9 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
     },
     /**
-     * task-957（R13/R24）：工作区创建向导只有一个配置页，名称 / 根目录 / 描述分别在输入时
-     * 即时求值；这里补上工作区域的三条规则，避免该向导成为 `check:form-validation` 的
-     * 未接入增量。CP 侧对 workspace 名称/路径没有额外格式规则，因此只做「必填 + 长度 +
-     * 控制字符」的可本地预判（R24：服务端仍是最终权威）。
+     * 工作区创建向导只有一个配置页，名称 / 根目录 / 描述分别在输入时
+     * 即时求值；这里补上工作区域的三条规则。CP 侧对 workspace 名称/路径没有额外格式规则，
+     * 因此只做「必填 + 长度 + 控制字符」的可本地预判（服务端仍是最终权威）。
      */
     "workspaceForm.name": {
         id: "workspaceForm.name",
@@ -284,7 +283,7 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
     },
     /**
-     * task-974 / R35: the editable persona. Optional and free-form; the only hard constraint is
+     * The editable persona. Optional and free-form; the only hard constraint is
      * the CP-side bound (65536 characters), mirrored here so the form fails fast instead of 400ing.
      */
     "principal.systemPrompt": {
@@ -334,7 +333,7 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
     },
     /**
-     * task-2182: the instance audit page's two exact-match filters. They are optional, and the only
+     * The instance audit page's two exact-match filters. They are optional, and the only
      * real constraints are the ones the CP query carries: no control characters, and the
      * `audit_logs.action` / `resource_type` column bound (64). Anything stricter would invent a
      * contract the route does not have.
@@ -372,7 +371,7 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
     },
     /**
-     * task-1400 M5：新建人类成员的邮箱。CP `POST /api/v1/users` 只把 `email` 列为必填，
+     * 新建人类成员的邮箱。CP `POST /api/v1/users` 只把 `email` 列为必填，
      * 本规则镜像它的形状（非空 + 单个 @ 的邮箱格式）；唯一性仍由服务端 409 EMAIL_TAKEN 判，
      * 本地预判只负责「别把明显错的邮箱发出去」。
      */
@@ -538,7 +537,7 @@ export interface ServerFieldIssue {
 }
 
 /**
- * 把服务端错误码折回同一规则表（R24 的另一半）。
+ * 把服务端错误码折回同一规则表。
  *
  * 只映射规则表声明过的 code；未登记的错误码返回 `null`，调用方继续走通用错误面。
  * 返回结果与本地预判共享 `ruleId` 与 `messageKey`，因此两侧的「哪个字段 / 说什么」一致。

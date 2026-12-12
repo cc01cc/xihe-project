@@ -9,7 +9,7 @@ import type {
 } from "../types/providerConnection";
 
 /**
- * task-401：一条连接下**可用于对话**的模型名（唯一口径）。
+ * 一条连接下**可用于对话**的模型名（唯一口径）。
  *
  * <p>目录按 connectionId 聚合（`GET /models` 的 `providers` 映射，`configStore.modelCache.providers`）。
  * 目录里没有这条连接时，只有 `operation=chat` 且 `modelDiscovery=manual` 的连接才回其手填模型 ——
@@ -44,7 +44,7 @@ export interface ProviderConnectionListResponse {
 }
 
 /**
- * task-953（R17）：连接级「模型列表地址」的解析结果。
+ * 连接级「模型列表地址」的解析结果。
  *
  * <p>留空 ⇒ 回落 `{baseUrl}/models`；填写 ⇒ 只接受 http(s)，并与 Base URL 做同源判定。
  * CP 侧尚未提供 `modelDiscoveryUrl` 列，故本函数只描述 **UI 期望值**，提交面由
@@ -155,7 +155,7 @@ export function deleteProviderConnection(id: string): Promise<void> {
     });
 }
 
-/** PLAN-0505: delete impact preview — reference counts the delete would cascade away. */
+/** Delete impact preview — reference counts the delete would cascade away. */
 export interface DeleteImpact {
     connectionId: string;
     providerId: string;

@@ -1,12 +1,12 @@
 /**
- * PLAN-0660 T5.19（M5-D）：用户问答投影（`UserQuestionView`，CP M5-B `T5.10`）。
+ * 用户问答投影（`UserQuestionView`）。
  *
  * 严格对齐 `docs/api/openapi.yaml:6377` 的 wire 契约 —— **不要**在前端私自加字段或改名。
  * 语义来源 `spec/session/user-channel.md` §5/§6：
  * - `prompt` / `answer` 是**不可信文本**：只用于渲染，不进日志、审计或 problem detail；
  * - `answer` 仅在 `state === "answered"` 时非空（`pending → answered` 单一路径保证）；
  * - `state` 是**唯一状态真相**，四态封闭为 `pending/answered/expired/cancelled`；
- * - addressee 与会话可见者拿**同一形状**（D-197），差异只在作答权，不在字段集。
+ * - addressee 与会话可见者拿**同一形状**，差异只在作答权，不在字段集。
  */
 
 export type UserQuestionState = "pending" | "answered" | "expired" | "cancelled";

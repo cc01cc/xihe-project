@@ -77,7 +77,7 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     path: "/settings/audit",
                 },
                 /**
-                 * task-8（DSD-1516 收窄后）：授权总览 = 已登录者视角，**人人可见**（和 audit
+                 * 授权总览 = 已登录者视角，**人人可见**（和 audit
                  * 一样恒显）——它读的是 `/me/permissions` 与自我 explain，不含别人的数据。
                  *
                  * <p>放安全组末尾而不是另起一组：它是「安全与权限」的读面补充，不是新域；
@@ -85,8 +85,8 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                  */
                 {
                     id: "authorization-overview",
-                    // task-63：入口名与页标题本来就该同值，不另造第二个键（原
-                    // `settings.ia.navAuthorizationOverview` 与页标题键重复，已删）。
+                    // 入口名与页标题同值，不另造第二个键（`settings.ia.navAuthorizationOverview`
+                    // 与页标题键重复）。
                     labelKey: "settings.authorizationOverview.title",
                     pageTitleKey: "settings.authorizationOverview.title",
                     path: "/settings/authorization-overview",
@@ -97,10 +97,10 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
 }
 
 /**
- * task-63：按路径取「目的页页标题键」（面包屑末段用）。
+ * 按路径取「目的页页标题键」（面包屑末段用）。
  *
  * <p>为什么从 `instanceOpsGroups()` 反查而不是另写一张 path→key 表：运维/安全页的路由
- * 与左栏条目本来就是同一份定义，第二张表一定漂移（本卡修的四处过期读数就是这么来的）。</p>
+ * 与左栏条目本来就是同一份定义，第二张表一定漂移。</p>
  */
 export function settingsPageTitleKey(path: string): string | undefined {
     for (const group of instanceOpsGroups()) {

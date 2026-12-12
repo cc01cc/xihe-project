@@ -17,11 +17,11 @@ import {
 } from "../errorMessages";
 
 /**
- * task-755：toast 面统一入口。三条判据必须同时成立：
+ * toast 面统一入口。三条判据必须同时成立：
  * ① copy 是本地化文案（不是 CP 英文 detail）；② 稳定码以 `（CODE）` 附在尾部；
  * ③ 未知码不能把用户指去一个 toast 里不存在的「技术详情」，改用本面 fallback。
  */
-describe("causeErrorToastText（task-755 错误面本地化）", () => {
+describe("causeErrorToastText（错误面本地化）", () => {
     const t = (key: string) => i18n.global.t(key);
     const problem = (code: string, detail?: string) => ({
         problem: { code, detail, status: 500, requestId: "req-755" },
@@ -62,22 +62,22 @@ describe("causeErrorToastText（task-755 错误面本地化）", () => {
 });
 
 /**
- * PLAN-0750 V10 (A1-lite)：toast 通道只给少数码开 i18n key，其余一律 null 走旧路径。
- * 这条 describe 同时是 BL-563 的边界说明 —— 白名单之外的全量硬编码中文问题不在本卡范围内。
+ * toast 通道只给少数码开 i18n key，其余一律 null 走通用文案。
+ * 这条 describe 兼作边界说明：白名单之外的全量硬编码中文文案不在本文件范围内。
  *
- * task-102 追加 `PARTICIPANT_SELF_TARGET`：它是 CP 侧的稳定 400 码（`ChatController:701`），
- * 必须给专门文案 —— 泛化的「操作失败，请稍后重试（CODE）」不告诉用户**该改哪一格**。
+ * `PARTICIPANT_SELF_TARGET` 有专门映射：它是 CP 侧的稳定 400 码（`ChatController:701`），
+ * 泛化的「操作失败，请稍后重试（CODE）」不告诉用户**该改哪一格**。
  */
-describe("errorCopyKey (PLAN-0750 V10 / A1-lite)", () => {
-    it("覆盖 AGENT_PRINCIPAL_* 与 task-102 的 PARTICIPANT_SELF_TARGET", () => {
+describe("errorCopyKey", () => {
+    it("覆盖 AGENT_PRINCIPAL_* 与 PARTICIPANT_SELF_TARGET", () => {
         expect(errorCopyKey("AGENT_PRINCIPAL_MISSING")).toBe("chat.principalMissingToast");
         expect(errorCopyKey("AGENT_PRINCIPAL_DISABLED")).toBe("chat.principalDisabledToast");
         expect(errorCopyKey("PARTICIPANT_SELF_TARGET")).toBe("chat.participantSelfTargetToast");
-        // 邻格：as=自己 + TO 缺席（task-110）。`as` 候选仍含自己 ⇒ 这条从 UI 真能触发。
+        // 邻格：as=自己 + TO 缺席。`as` 候选仍含自己 ⇒ 这条从 UI 真能触发。
         expect(errorCopyKey("AS_SELF_WITHOUT_TARGET")).toBe("chat.asSelfWithoutTargetToast");
     });
 
-    it("白名单之外的码一律 null（旧路径逐字节不变，BL-563）", () => {
+    it("白名单之外的码一律 null（通用文案路径逐字节不变）", () => {
         // 取样必须包含「有 mappedErrorCopy 文案」的码 —— 否则证明不了 key 通道没有越界。
         expect(errorCopyKey("PROVIDER_REQUIRED")).toBeNull();
         expect(errorCopyKey("LLM_NOT_CONFIGURED")).toBeNull();
@@ -97,12 +97,12 @@ describe("errorCopyKey (PLAN-0750 V10 / A1-lite)", () => {
 });
 
 /**
- * task-102：`errorCopyKey` 返回的是**裸 key**，用户看到什么取决于 locale 里有没有它。
+ * `errorCopyKey` 返回的是**裸 key**，用户看到什么取决于 locale 里有没有它。
  * 少一侧的解法是「补文案」，但不是「映射回去」—— 所以这里把「映射指向的键两侧都存在」钉成判据：
  * 只加 `case` 忘了加文案时，用户看到的是 `chat.participantSelfTargetToast` 这串 key 名（静默降级）。
  * （`i18n-scan` 只查 `t("…")` 静态引用与两侧键差集，看不见 `errorCopyKey` 里拼出来的 key。）
  */
-describe("errorCopyKey 指向的键在 zh/en 两侧都可解析（task-102）", () => {
+describe("errorCopyKey 指向的键在 zh/en 两侧都可解析", () => {
     const KEYED_CODES = [
         "AGENT_PRINCIPAL_MISSING",
         "AGENT_PRINCIPAL_DISABLED",
@@ -119,11 +119,11 @@ describe("errorCopyKey 指向的键在 zh/en 两侧都可解析（task-102）", 
     });
 });
 /**
- * task-52：403 与「越界路径」是两件事，曾共用同一句「路径不合法：仅允许工作区相对路径」。
- * 拆的时候必须**两边都钉住** —— 只改 FORBIDDEN 会让 PATH_TRAVERSAL 掉进兜底文案，
+ * 403 与「越界路径」是两件事，不能共用同一句「路径不合法：仅允许工作区相对路径」。
+ * 两边都要钉住 —— 只改 FORBIDDEN 会让 PATH_TRAVERSAL 掉进兜底文案，
  * 那等于用一个错映射换另一个。
  */
-describe("mappedErrorCopy：403 与越界路径不再共用文案（task-52）", () => {
+describe("mappedErrorCopy：403 与越界路径不共用文案", () => {
     it("FORBIDDEN 说权限，不说路径", () => {
         const copy = mappedErrorCopy("FORBIDDEN");
         expect(copy).toContain("没有权限");
@@ -144,7 +144,7 @@ describe("mappedErrorCopy：403 与越界路径不再共用文案（task-52）",
 describe("mappedErrorCopy", () => {
     it("returns dedicated copy only for codes it actually maps", () => {
         expect(mappedErrorCopy("AGENT_TIMEOUT")).toContain("超时");
-        // PLAN-0706: the code now has a dedicated mapping (CP keeps only the stable code for it).
+        // This code has a dedicated mapping (CP keeps only the stable code for it).
         expect(mappedErrorCopy("RUN_BUDGET_EXHAUSTED")).toContain("预算");
         expect(mappedErrorCopy("PROVIDER_TEMPORARY")).toBeNull();
         expect(mappedErrorCopy(undefined)).toBeNull();
@@ -177,7 +177,7 @@ describe("humanizeErrorCode", () => {
         expect(chatErrorToastText("RUNTIME_ERROR")).toContain("执行服务");
     });
 
-    it("maps the CP codes whose English detail was removed (PLAN-0706)", () => {
+    it("maps the CP codes that arrive without an English detail", () => {
         const cases: Record<string, string> = {
             LLM_NOT_CONFIGURED: "还没有选定可用的默认模型",
             LLM_CREDENTIALS_INVALID: "凭据被拒绝",
@@ -202,10 +202,10 @@ describe("humanizeErrorCode", () => {
         }
     });
 
-    it("maps the informational truncation code without promising a retry (task-30)", () => {
+    it("maps the informational truncation code without promising a retry", () => {
         const truncated = humanizeErrorCode("LLM_OUTPUT_TRUNCATED");
         expect(truncated).toContain("被长度截断");
-        // D-1890③: only CONTEXT_OVERFLOW drives the compaction retry, so this copy must not
+        // Only CONTEXT_OVERFLOW drives the compaction retry, so this copy must not
         // reuse the overflow wording or advertise a retry the run never performs.
         expect(truncated).not.toContain("重试");
         expect(truncated).not.toContain("上下文超限");
@@ -233,7 +233,7 @@ describe("humanizeErrorCode", () => {
     });
 });
 
-describe("normalizeRefusalCode (PLAN-0649 M3)", () => {
+describe("normalizeRefusalCode", () => {
     it("accepts only the frozen enum shape", () => {
         expect(normalizeRefusalCode("DELEGATION_LIMIT_EXCEEDED")).toBe("DELEGATION_LIMIT_EXCEEDED");
         expect(normalizeRefusalCode("A")).toBe("A");
@@ -259,7 +259,7 @@ describe("normalizeRefusalCode (PLAN-0649 M3)", () => {
     });
 });
 
-describe("toolRefusalCopyKey (PLAN-0649 M3 / B5)", () => {
+describe("toolRefusalCopyKey", () => {
     it("maps the CP refusal codes to i18n keys", () => {
         expect(toolRefusalCopyKey("DELEGATION_LIMIT_EXCEEDED")).toBe(
             "chat.toolRefusalDelegationLimit",
@@ -271,7 +271,7 @@ describe("toolRefusalCopyKey (PLAN-0649 M3 / B5)", () => {
         expect(toolRefusalCopyKey("ACQUIRE_EXECUTION_FAILED")).toBe(
             "chat.toolRefusalAcquireFailed",
         );
-        // task-54: the grant denial is the one refusal a user can act on, so it must not
+        // The grant denial is the one refusal a user can act on, so it must not
         // fall through to the generic line.
         expect(toolRefusalCopyKey("TOOL_GRANT_DENIED")).toBe("chat.toolRefusalGrantDenied");
     });
@@ -283,7 +283,7 @@ describe("toolRefusalCopyKey (PLAN-0649 M3 / B5)", () => {
     });
 });
 
-describe("toolRefusalHintKey (task-54)", () => {
+describe("toolRefusalHintKey", () => {
     it("gives the grant denial an actionable exit naming the real UI entry", () => {
         expect(toolRefusalHintKey("TOOL_GRANT_DENIED")).toBe("chat.toolRefusalGrantDeniedHint");
     });
@@ -295,7 +295,7 @@ describe("toolRefusalHintKey (task-54)", () => {
     });
 });
 
-describe("problemDetailText (BL-288)", () => {
+describe("problemDetailText", () => {
     const problem = (detail?: string) => ({
         problem: { status: 413, code: "EXPORT_TOO_LARGE", requestId: "req-1", detail },
     });
@@ -341,7 +341,7 @@ describe("problemDetailText (BL-288)", () => {
     });
 });
 
-describe("Agent model configuration errors (task-1741 / D-1995)", () => {
+describe("Agent model configuration errors", () => {
     it("maps provider/model codes to Agent-configuration copy, never Session binding", () => {
         expect(mappedErrorCopy("PROVIDER_REQUIRED")).toContain("没有可用的模型连接");
         expect(mappedErrorCopy("PROVIDER_CONNECTION_AMBIGUOUS")).toContain("多个可用模型连接");
@@ -358,7 +358,7 @@ describe("Agent model configuration errors (task-1741 / D-1995)", () => {
 });
 
 /**
- * task-45：错误面**单一入口** `presentError`。
+ * 错误面**单一入口** `presentError`。
  *
  * <p>缺陷形态（不是某个具体码）：任何**后端没登记**的码都会走到
  * `api.ts:2549-2550` 的 `code ?? "API_ERROR"` / `detail || 'API error <status>'`，
@@ -366,7 +366,7 @@ describe("Agent model configuration errors (task-1741 / D-1995)", () => {
  * 这种「英文码 + 英文兜底」。本入口把三件事分开：可读文案（本地化、含下一步动作）、
  * 供支持引用的稳定码、**只给诊断面**用的原始 detail（toast 面只 console.warn）。</p>
  */
-describe("presentError（task-45：错误面单一入口）", () => {
+describe("presentError（错误面单一入口）", () => {
     const t = (key: string) => i18n.global.t(key) as string;
 
     it("未知码 + 客户端兜底 detail ⇒ 文案不含英文 detail、也不含英文码", () => {
@@ -453,7 +453,7 @@ describe("presentError（task-45：错误面单一入口）", () => {
     });
 });
 
-describe("mappedErrorCopy：task-111 工具参数截断专用文案", () => {
+describe("mappedErrorCopy：工具参数截断专用文案", () => {
     it("LLM_TOOL_ARGUMENTS_TRUNCATED 有可操作文案", () => {
         expect(mappedErrorCopy("LLM_TOOL_ARGUMENTS_TRUNCATED")).toBe(
             "模型返回的工具调用参数被截断，请重试或换模型",

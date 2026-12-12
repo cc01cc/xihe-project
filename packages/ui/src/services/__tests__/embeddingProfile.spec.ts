@@ -9,7 +9,7 @@ vi.mock("../../composables/api", () => ({
 }));
 
 /**
- * PLAN-0764 T1.5：实例层保存的 payload 形状必须 = CP 收的形状。
+ * 实例层保存的 payload 形状必须 = CP 收的形状。
  * CP ConfigService.validateEmbeddingLayer 的判据：payload 恰有一个 `profile` 键，否则
  * 400 INVALID_REQUEST；值再按 embeddingProfiles.parseProfile 解析 providerId/connectionKey/model。
  * 旧 UI 在实例层发 model/dimensions 两键 ⇒ 与这条判据正面冲突。
@@ -26,7 +26,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe("saveEmbeddingProfile payload（PLAN-0764 T1.5）", () => {
+describe("saveEmbeddingProfile payload", () => {
     it("instance：PUT /config/instance/embedding，外 {profile}、内三键", async () => {
         await saveEmbeddingProfile("instance", profile);
         expect(mockedRequest).toHaveBeenCalledTimes(1);

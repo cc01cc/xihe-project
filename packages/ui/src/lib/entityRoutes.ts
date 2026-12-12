@@ -111,8 +111,8 @@ export interface FocusTarget {
 }
 
 /**
- * Parse the shared `?focus=<kind>:<id>` contract. Legacy `taskId` /
- * `decisionId` / `announcementId` are accepted once at this single entry point
+ * Parse the shared `?focus=<kind>:<id>` contract. The dedicated `taskId` /
+ * `decisionId` / `announcementId` parameters are accepted once at this single entry point
  * so pages never each invent their own parser.
  */
 export function parseFocusTarget(query: Record<string, unknown>): FocusTarget | null {

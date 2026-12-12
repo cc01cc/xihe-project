@@ -10,7 +10,7 @@ export interface TabWorkspace {
 const STORAGE_KEY = "xihe-workspace";
 
 /**
- * `task-188` / `D-1565`：**失效信号**（不是值的镜像）。
+ * **失效信号**（不是值的镜像）。
  *
  * <p>为什么不是镜像：镜像会与 storage 分叉 —— 测试、E2E 播种、以及任何直接写
  * `sessionStorage` 的调用方都绕过本模块，镜像读到的就是旧值。所以这里只保留一个

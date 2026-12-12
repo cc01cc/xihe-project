@@ -1,28 +1,27 @@
 /**
- * task-111 / D-1754 ①（裁② A 案）：跨 tab 的「上一跳」记录。
+ * 跨 tab 的「上一跳」记录。
  *
  * 与 `workspaceContext.ts`（**逐 tab**，sessionStorage）成对：本模块是**跨 tab**
  * （localStorage）的最后落点记录，唯一用途是「进入 /workbench 时回到上次停下的地方」。
  *
- * <p><b>task-34 / DSD-1472 ② 的分工</b>（用户 m01702：「会记录上一次落在的路由，进入工作台默认
+ * <p><b>与 `workspaceContext.ts` 的分工</b>（「会记录上一次落在的路由，进入工作台默认
  * 进入之前落的路由上；没有的话则是工作台的空态页面」）：本模块负责**停在哪一页**（页级，
  * 含 6 个工作区二级页与缩放后的 sessionId），`workspaceContext.ts` 负责**本 tab 属于哪个
  * 工作区**。守卫里的合成判据：tab 上下文存在且与上一跳同工作区 ⇒ 按上一跳恢复页级；属于
  * 别的工作区 ⇒ 上下文优先（落本工作区会话页，不把用户拖进别的工作区）。</p>
  *
- * **恢复只有一个入口：冷启**（task-145 ①）。站内到达 `workbench-home` 的任何导航都是
+ * **恢复只有一个入口：冷启**。站内到达 `workbench-home` 的任何导航都是
  * 显式意图（删工作区/无权/上下文冲突的回弹也在此列）—— 判据点见
- * `isColdEntryNavigation`。冷启**直接打开 `/workspace`**（旧模块入口 → redirect）不算，
- * 那时用户要的就是选择面（H4-c，`isExplicitPickerEntry`）。
+ * `isColdEntryNavigation`。冷启**直接打开 `/workspace`**（redirect）不算，
+ * 那时用户要的就是选择面（`isExplicitPickerEntry`）。
  *
- * 四条不变式（卡面已裁，不许改）：
+ * 四条不变式（不许改）：
  *  1. **键形**：`xihe-last-location` = `{ kind, workspaceId, sessionId, page, at }`。
  *     `kind` 是页面种类判别字段 —— 新增可恢复页面种类 = 加一个 kind，不动键形。
- *     `page` 是**工作区二级页 id**（`meta.workspacePage.id`，task-34 / DSD-1472 ②）：裸工作区
+ *     `page` 是**工作区二级页 id**（`meta.workspacePage.id`）：裸工作区
  *     必须指名停在哪一页；会话页的位置由 `sessionId` 表达、独立会话没有页维度 ⇒ 两者恒 `null`。
- *     **旧键形（无 `page` 键）按 fail-closed 丢弃，不做迁移** —— 用户 m01702 ① 已裁「不做任何
- *     旧形态兼容」，迁移等于把旧语义猜一遍写回去。
- *  2. **单一写点**：`router/index.ts` 的 `router.afterEach`（H2 —— redirect 目标
+ *     **缺 `page` 键的记录按 fail-closed 丢弃，不做迁移** —— 迁移等于把旧语义猜一遍写回去。
+ *  2. **单一写点**：`router/index.ts` 的 `router.afterEach`（redirect 目标
  *     不会被写进去）。本模块不提供「路由触发」之外的写入口。
  *  3. **nullable，不编造**：`workspaceId`/`sessionId` 可为 null（裸工作区）；
  *     没有 sessionId 就绝不造一个。
@@ -71,7 +70,7 @@ export interface LastLocation {
     /** null = 裸工作区（停在某个工作区页，绝不编造会话）。 */
     sessionId: string | null;
     /**
-     * 工作区二级页 id（`meta.workspacePage.id`，task-34 / DSD-1472 ②）。
+     * 工作区二级页 id（`meta.workspacePage.id`）。
      * 恒 null 的两种情形：会话页（位置由 `sessionId` 表达）、独立会话（无工作区段）。
      */
     page: WorkspacePageId | null;
@@ -101,11 +100,11 @@ function asNullableString(value: unknown): string | null | undefined {
 }
 
 /**
- * 校验 `page`（task-34）：返回值 `undefined` = 这条数据不合规，读/写两侧都 fail-closed。
+ * 校验 `page`：返回值 `undefined` = 这条数据不合规，读/写两侧都 fail-closed。
  *
  * <p>三种合规形状，其余一律拒：① 会话页 / 独立会话 ⇒ `page === null`（位置由 sessionId 表达）；
- * ② 裸工作区 ⇒ `page` 是已登记的工作区页 id。**缺 `page` 键 = 旧键形**（task-34 之前的记录只有
- * kind/workspaceId/sessionId）⇒ 拒，且**不迁移**（用户 m01702 ①：不做任何旧形态兼容；迁移等于
+ * ② 裸工作区 ⇒ `page` 是已登记的工作区页 id。**缺 `page` 键**（记录只有
+ * kind/workspaceId/sessionId）⇒ 拒，且**不迁移**（迁移等于
  * 把旧语义猜一遍写回去）。</p>
  */
 function normalizePage(
@@ -210,7 +209,7 @@ export function clearLastLocation(): void {
 /**
  * 路由名 → 上一跳条目（H2 写点的取值来源）。
  *
- * <p><b>task-34 / DSD-1472 ②：记到页级。</b>可恢复面 = 具体会话页 + 独立会话 + 全部带
+ * <p><b>记到页级。</b>可恢复面 = 具体会话页 + 独立会话 + 全部带
  * `meta.workspacePage` 的工作区页。页 id **从 meta 取**（路由表是唯一来源），只有工作区根地址
  * （`name === "workbench-workspace"`）额外保留一个按名字的显式分支 —— 它承载概览，
  * 靠名字直读比依赖 meta 更稳（meta 缺失时也照样记得住）。</p>
@@ -259,21 +258,21 @@ export function resolveLastLocationTarget(last: LastLocation | null): string | n
             : workspacePagePath(last.workspaceId, "overview");
     }
     // 裸工作区：页 id 必填（`normalizeEntry` 已保证）。手搓的坏对象退一格回**工作台**
-    // （task-1655：工作区根地址是工作台；退一格回它不编造新页）。
+    // （工作区根地址是工作台；退一格回它不编造新页）。
     return workspacePagePath(last.workspaceId, last.page ?? "overview");
 }
 
 /**
- * **H4-c（Lead 2026-11-17 裁定）：显式导航到 picker 路由不是一个恢复入口。**
+ * **显式导航到 picker 路由不是一个恢复入口。**
  *
  * <p>恢复的用途只有一条：**冷启进 `/workbench` 且本 tab 没有上下文 ⇒ 回到上次停下的地方**。
- * 用户显式去 picker（`/workspace` 这个旧模块入口 → 路由表 redirect → `workbench-home`）时，
+ * 用户显式去 picker（`/workspace` → 路由表 redirect → `workbench-home`）时，
  * 他要的就是选择面；这时恢复等于**劫持他的显式意图**（上一跳随手把他拖回某个会话，picker 不出现）。</p>
  *
- * <p><b>与 `isColdEntryNavigation` 的分工（task-145 ①补全全集）</b>：站内到达 `workbench-home`
+ * <p><b>与 `isColdEntryNavigation` 的分工</b>：站内到达 `workbench-home`
  * 已经由冷启判据整体挡掉，本函数只剩**冷启那一次**要判 —— 冷启直接打开 `/workspace` 是站外的、
  * 带 `redirectedFrom` 的显式 picker 意图。两者不是替代关系：删了本函数，冷启打开 `/workspace`
- * 就会被恢复劫持（H4-c）；删了冷启判据，删工作区的回弹就会被劫持（task-145 ①）。</p>
+ * 就会被恢复劫持；删了冷启判据，删工作区的回弹就会被劫持。</p>
  *
  * <p><b>判据怎么来的</b>：vue-router 5 在跑守卫前把「这次导航是从哪来的」挂在目标位置上 ——
  * `pushWithRedirect` 里 `toLocation.redirectedFrom = redirectedFrom`（`[源码]`
@@ -281,16 +280,16 @@ export function resolveLastLocationTarget(last: LastLocation | null): string | n
  * `/workspace` 落地成 `/workbench` 时，守卫看到的 `to.redirectedFrom.path` 就是
  * `WORKSPACE_PICKER_PATH`。</p>
  *
- * <p><b>反例必须留在恢复侧（原语义不许跟着废掉）</b>：`/workbench` 冷启（直接开 URL 或
+ * <p><b>反例必须留在恢复侧</b>：`/workbench` 冷启（直接开 URL 或
  * 站内导航，没有 `redirectedFrom`）、`/` 与兜底路由的 redirect（来源不是 picker 入口）
  * 都**不是**显式 picker 意图 ⇒ 照旧恢复。哨兵：
- * `e2e/real/plan-0608-browser.spec.ts` test 3 第二个 tab `goto("/workspace")` 必须出 picker
- * —— **这处旧入口不许跟着「入口改名」一起被替换掉**（`D-1792`：批量替换是「同一个字符串有两个
- * 语义」时最危险的自动化；同文件另有 4 处 `/workspace/<id>` 是容器 URL，也不动）。</p>
+ * e2e 的浏览器用例里第二个 tab `goto("/workspace")` 必须出 picker
+ * —— **这处入口不许跟着「入口改名」一起被批量替换掉**（同一个字符串有两种
+ * 语义时，批量替换最危险；同文件另有 4 处 `/workspace/<id>` 是容器 URL，也不动）。</p>
  *
- * <p><b>编辑边界（`task-146` 更正）</b>：本文件曾写「该文件只读，不许编辑」—— 那句话的作用是保护
- * 上面这处哨兵不被顺手改掉，不是「哨兵永远不许动」。`task-146` 迁了同文件 `:147`/`:187` 的
- * **落点判据**（`/workspace` → `WORKBENCH_PATH`，因为入口搬走了），test 3 的 `goto` 原样保留。</p>
+ * <p><b>编辑边界</b>：上面这处哨兵的作用是保护 picker 判据不被顺手改掉，不是「哨兵永远不许动」。
+ * 同文件 `:147`/`:187` 的**落点判据**可以改（`/workspace` → `WORKBENCH_PATH`），
+ * test 3 的 `goto` 必须原样保留。</p>
  */
 export function isExplicitPickerEntry(to: { redirectedFrom?: { path: string } | null }): boolean {
     const origin = to.redirectedFrom;
@@ -299,26 +298,26 @@ export function isExplicitPickerEntry(to: { redirectedFrom?: { path: string } | 
 }
 
 /**
- * **task-145 ①（Lead 2026-11-17 裁定）：上一跳只在「冷启」生效。**
+ * **上一跳只在「冷启」生效。**
  *
  * <p>判据 = `from.matched.length === 0`：vue-router 的首次导航 `from` 是 `START_LOCATION`
  * （`matched: []`，`[文档/源码] node_modules/vue-router/dist/vue-router.js` 的
  * `START_LOCATION_NORMALIZED`）；此后任何一次导航的 `from` 都有匹配记录。</p>
  *
  * <p><b>为什么不能只认 `/workspace` redirect</b>：那是**一种**显式入口，被当成了全集
- * （D-1785 同族：拿能识别的那一种冒充应有的全集）。站内主动去 `workbench-home` 的真实路径
+ * （拿能识别的那一种冒充应有的全集）。站内主动去 `workbench-home` 的真实路径
  * 有三处 —— 删工作区（`WorkspaceSettingsView.vue:322-326`）、工作区不可访问
  * （`:231`）、上下文冲突回弹（`WorkspaceView.vue:368`）—— 它们在回弹前都会清掉 tab 上下文
  * （前两处显式 `clearTabWorkspace()`；`WorkspaceView.vue:310` 那条由 `auth.selectWorkspace`
- * 的 catch 内部清），所以守卫会走到「无 tab 上下文」这一段。旧判据（只认 redirect）对它们全部
- * 失效 ⇒ 上一跳把用户**送回刚被判死的那个工作区**（见 task-145 卡面实测读数）。</p>
+ * 的 catch 内部清），所以守卫会走到「无 tab 上下文」这一段。只认 redirect 的判据对它们全部
+ * 失效 ⇒ 上一跳把用户**送回刚被判死的那个工作区**。</p>
  */
 export function isColdEntryNavigation(from: { matched: readonly unknown[] }): boolean {
     return from.matched.length === 0;
 }
 
 /**
- * **task-145 ②（Lead 2026-11-17 裁定）：指向「已判死工作区」的上一跳要被忘掉。**
+ * **指向「已判死工作区」的上一跳要被忘掉。**
  *
  * <p>① 只保证站内回弹不被劫持；键本身还指着那个已删除/无权的工作区 ⇒ **下一次冷启**
  * 仍会被送过去（一次必然失败的请求 + 一次回弹）。所以回弹时顺手清。</p>

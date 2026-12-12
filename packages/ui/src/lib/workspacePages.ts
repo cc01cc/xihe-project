@@ -1,7 +1,7 @@
 import type { Component } from "vue";
 
 /**
- * 工作区内部二级页清单（PLAN-0773 `M4-4` / `task-190`）。
+ * 工作区内部二级页清单。
  *
  * <p><b>唯一来源是路由表</b>，不是本文件：每页在 `router/index.ts` 的 `/workbench/:workspaceId`
  * 子路由上带 `meta.workspacePage = { id, labelKey, order, icon }`；本文件只提供**类型与纯函数**，
@@ -9,7 +9,7 @@ import type { Component } from "vue";
  * 第 2 个路径字面量**，也不得出现页面名字符串 —— 一旦出现，说明清单被手写回来了（同
  * `lib/globalModules.ts` 立的同一条判据，那边管全局模块，这边管工作区内页，互不 import）。</p>
  *
- * <p><b>为什么不在 `lib/globalModules.ts` 里加</b>（`task-189` / ui-2 已确认）：全局条是**跨模块**的
+ * <p><b>为什么不在 `lib/globalModules.ts` 里加</b>：全局条是**跨模块**的
  * 导航（工作台 / 资源 / 设置），工作区二级页是**工作区容器内部**的导航（概览 / 环境 / 任务 /
  * 决策 / 设置等）—— 两层导航不是同一份清单，硬并成一个数组会让全局模块与工作区页面混为一谈。</p>
  */
@@ -20,7 +20,7 @@ export const WORKSPACE_PAGE_META_KEY = "workspacePage";
 export const WORKSPACE_ROOT_PREFIX = "/workbench";
 
 /**
- * task-2225：左栏会话栏常驻于工作台入口、工作区概览与具体会话页。
+ * 左栏会话栏常驻于工作台入口、工作区概览与具体会话页。
  *
  * <p>工作台 picker 与工作区概览需要直接回答“有哪些会话”，因此搜索、工作区分组与
  * 会话项必须在左栏常驻；进入具体会话后继续复用同一份列表。任务、决策、成员、资源、

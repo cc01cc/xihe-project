@@ -3,15 +3,15 @@ import type { DiagnosticsBundle, JobSummary, ToolCallWaitingOn } from "./runTrac
 
 export interface ToolCall {
     id: string;
-    /** Agent tool-run id; `tool_call` and `tool_result` share it even when `toolCallId` differs (PLAN-0342 review fix). */
+    /** Agent tool-run id; `tool_call` and `tool_result` share it even when `toolCallId` differs. */
     runId?: string;
     name: string;
     arguments: string;
     status: "running" | "completed" | "failed" | "pending" | "cancelled";
     result?: string;
-    /** task-988: the result preview was cut at the bounded projection limit. */
+    /** The result preview was cut at the bounded projection limit. */
     resultTruncated?: boolean;
-    /** task-988: UTF-8 byte size of the full tool result before truncation. */
+    /** UTF-8 byte size of the full tool result before truncation. */
     resultBytes?: number;
     error?: string;
     /** Stable tool-failure code when the relay/tool_result supplies one. */
@@ -21,16 +21,16 @@ export interface ToolCall {
     startedAt?: string;
     completedAt?: string;
     diagnostics?: DiagnosticsBundle;
-    /** PLAN-0572: persisted snapshot marker for bounded arguments. */
+    /** Persisted snapshot marker for bounded arguments. */
     truncated?: boolean;
     /** UI-only projection from the parent ChatRun waiting link + derived-state API. */
     waitingOn?: ToolCallWaitingOn | null;
-    /** PLAN-0344: durable job archival summary restored from the messages DTO after refresh. */
+    /** Durable job archival summary restored from the messages DTO after refresh. */
     jobSummary?: JobSummary;
-    /** task-1806: bounded navigation metadata attached to the tool result. */
+    /** Bounded navigation metadata attached to the tool result. */
     entityRefs?: ToolCallEntityRef[];
     /**
-     * PLAN-0649: CP's refusal/short-circuit code (`DELEGATION_LIMIT_EXCEEDED`, …).
+     * CP's refusal/short-circuit code (`DELEGATION_LIMIT_EXCEEDED`, …).
      *
      * Present ⇒ the call was refused by policy/budget instead of executed. The tool
      * result body stays withheld on every surface, so this code (plus the localized
@@ -60,8 +60,8 @@ export type SessionPolicyMode = Exclude<ApprovalPolicyMode, null>;
 export type ApprovalPolicyShape = "structured" | "interpreter" | "opaque";
 
 /**
- * PLAN-0625 G/D25-10：policySummary 的 versioned `hooks` 段（顾问建议，含守卫）。
- * 顾问是**建议**不是裁决（D25-04"守卫不执行"）：verdict 只有 approve/deny 两种措辞，
+ * policySummary 的 versioned `hooks` 段（顾问建议，含守卫）。
+ * 顾问是**建议**不是裁决（"守卫不执行"）：verdict 只有 approve/deny 两种措辞，
  * UI 不得把它渲染成最终拒绝。
  */
 export interface ApprovalGuardAdvisor {
@@ -97,7 +97,7 @@ export type ApprovalRequestState =
     | "expired"
     | "dispatch_unknown";
 
-/** Durable creation provenance (PLAN-0371 / V25); null for rows predating V25. */
+/** Durable creation provenance; null when the row does not carry it. */
 export type ApprovalRequestOrigin = "cp_gate" | "agent_relay";
 
 export interface ApprovalRequest {
@@ -105,7 +105,7 @@ export interface ApprovalRequest {
     runId: string;
     sessionId: string;
     workspaceId?: string;
-    /** task-2283: human whose Run parked this Ask; displayName is null when unresolved. */
+    /** Human whose Run parked this Ask; displayName is null when unresolved. */
     applicant?: {
         principalId: string;
         displayName: string | null;
@@ -164,7 +164,7 @@ export interface PolicyModeUpdateResponse {
     scope: "session";
 }
 
-/** Persisted policy layers (PLAN-0328 decision #53); `builtin` never holds persisted rules. */
+/** Persisted policy layers; `builtin` never holds persisted rules. */
 export type PolicyRuleLayer = "instance" | "user" | "workspace";
 
 /** Response scope of a tool-face row; `builtin` is catalog metadata, never a write scope. */
@@ -174,7 +174,7 @@ export type PolicyToolFaceScope = "builtin" | "instance" | "workspace";
 export type PolicyToolFaceQueryScope = "instance" | "workspace";
 
 /**
- * `DomainView` from the CP policy admin API (PLAN-0328 M1).
+ * `DomainView` from the CP policy admin API.
  *
  * `effectiveLayer` is the highest configured layer for the domain (`builtin` when no persisted
  * layer configures it); `ruleCounts` only lists layers that hold at least one rule.
@@ -187,7 +187,7 @@ export interface PolicyDomainView {
 }
 
 /**
- * `RuleView` from the CP policy admin API (PLAN-0328 M1).
+ * `RuleView` from the CP policy admin API.
  *
  * `effective` means this rule's layer is the domain's effective layer — it does NOT mean the
  * rule matched at runtime. `conflict` carries the server's static conflict note (for example an
@@ -207,7 +207,7 @@ export interface PolicyRuleView {
 }
 
 /**
- * `FaceView` from the CP policy admin API (PLAN-0328 M1).
+ * `FaceView` from the CP policy admin API.
  *
  * Built-in catalog rows use `id: null`, `scope: 'builtin'` and `ownerId: null`. Persisted
  * instance/workspace rows override built-ins for the same tool; an unclassified third-party tool

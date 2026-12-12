@@ -1,5 +1,5 @@
 /**
- * PLAN-0631 M2（D31-M2-视觉语言 = B 密集）：默认视觉语言已经是 B —— B 的 token 在
+ * 默认视觉语言是 B —— B 的 token 在
  * `src/styles/main.css` 的 `:root`，不在组件里，也不在这里。
  *
  * 这个开关只为**对比与回归**保留 A/C 覆盖：
@@ -8,9 +8,8 @@
  *   3. 无参数 / `?variant=b` / `default` / `off` / `none` → 不设属性 = 默认 B
  * A/C **仅用于对比与回归，非发布默认**；只经 URL 一次性生效，不再持久化。
  *
- * 迁移（旧持久化键）：旧版把预览选择写进 localStorage `xihe-visual-variant`。
- * 默认语义从「现状」变成「B」后，残留的旧值会让界面继续落在已废弃的外观上，
- * 因此启动时**一律清除该键**（`clearLegacyStoredVariant`）——不清就无法保证
+ * 持久化：本开关不持久化；键 `xihe-visual-variant` 在启动时**一律清除**
+ * （`clearLegacyStoredVariant`）——不清就无法保证
  * "无参数 = B"。清除而不是映射：A/C 仍可从 URL 显式进入，映射会伪造一次用户选择。
  *
  * 边界：A/C 只覆盖浅色（都用 `:not(.dark)` 限定），深色下开关无视觉效果；
@@ -33,7 +32,7 @@ function isVisualVariant(value: string | null | undefined): value is VisualVaria
 /**
  * 解析最终生效的 opt-in 覆盖。`search` 传 `location.search`。
  * 纯函数：不读全局、不写存储；`b`/`default`/`off`/`none`/未知值一律返回 `null`
- * （= 默认 B），这样旧链接不会因参数拼写落到某个已废弃的方案上。
+ * （= 默认 B），未知参数不会把界面落到某个非默认方案上。
  */
 export function resolveVisualVariant(search: string): VisualVariant | null {
     const fromQuery = new URLSearchParams(search).get("variant")?.trim().toLowerCase() ?? "";

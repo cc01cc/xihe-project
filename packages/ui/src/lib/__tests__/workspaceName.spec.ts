@@ -9,7 +9,7 @@ import {
 
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
-describe("workspaceDisplayName（task-1753）", () => {
+describe("workspaceDisplayName", () => {
     it("有名字时原样返回（不截断）", () => {
         expect(workspaceDisplayName(WORKSPACE_ID, "演示工作区")).toBe("演示工作区");
     });
@@ -43,7 +43,7 @@ describe("workspaceDisplayName（task-1753）", () => {
     });
 });
 
-describe("workspaceDisplayDescription（task-2217）", () => {
+describe("workspaceDisplayDescription", () => {
     it("localizes the seeded default description without changing other text", () => {
         expect(
             workspaceDisplayDescription(SEEDED_DEFAULT_WORKSPACE_DESCRIPTION, "本地化描述"),

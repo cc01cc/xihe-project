@@ -1,6 +1,5 @@
 /**
- * PLAN-0753 M1 (F10, task-167 matrix): the single `escapeHtml`. CodeBlockToken and CodeBlock
- * used to carry byte-identical copies; they converge here. Escape order matters: `&` first so
+ * The single `escapeHtml` shared by CodeBlockToken and CodeBlock. Escape order matters: `&` first so
  * the other four replacements are not double-escaped.
  */
 export function escapeHtml(text: string): string {

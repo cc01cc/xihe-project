@@ -1,7 +1,7 @@
 import type { ProviderInfo } from ".";
 
 /**
- * Offline fallback only (PLAN-0364 M4).
+ * Offline fallback only.
  *
  * The authoritative provider source is the CP catalog
  * (`provider-catalog/providers.json`, served by `/api/v1/provider-catalog`):
@@ -9,7 +9,7 @@ import type { ProviderInfo } from ".";
  * This list only covers the "catalog not loaded yet" path (config settings
  * labels). Do not add capability claims here.
  *
- * PLAN-0531 (decision #3): the `defaultModel` field was removed. The single
+ * This list does not carry `defaultModel`. The single
  * product-default definition lives in the Agent's `PROVIDER_DEFAULTS`
  * (`packages/agent/src/xihe_agent/llm/base.py`) and only serves the offline
  * path; the runtime model identity comes from `model-config.profile`.
@@ -59,13 +59,13 @@ export interface ModelCache {
 }
 
 export interface ModelCapabilities {
-    /** PLAN-0364 M4: model-level vision/tools are no longer guessed here. */
+    /** Model-level vision/tools are not guessed here. */
     chat: boolean;
-    /** PLAN-0523 T1.1: image generation capability (litellm mode / name fallback). */
+    /** Image generation capability (litellm mode / name fallback). */
     image?: boolean;
 }
 
-/** PLAN-0523 T1.1: per-1M-token pricing from the litellm cost map. */
+/** Per-1M-token pricing from the litellm cost map. */
 export interface ModelPricing {
     currency: string;
     unit: string;
@@ -76,7 +76,7 @@ export interface ModelPricing {
 export interface CatalogModel {
     name: string;
     capabilities: ModelCapabilities;
-    /** PLAN-0523 T1.1 additive metadata; absent = unknown (UI shows 未知). */
+    /** Additive metadata; absent = unknown (UI shows 未知). */
     inputModalities?: string[];
     outputModalities?: string[];
     contextWindowTokens?: number;
@@ -86,7 +86,7 @@ export interface CatalogModel {
 
 export interface ProviderCatalog {
     /**
-     * Present on scoped (connectionId-keyed) catalogs. Legacy provider-keyed
+     * Present on scoped (connectionId-keyed) catalogs. Provider-keyed
      * catalogs omit it; consumers must fall back to the catalog map key, which
      * is the provider id for that shape.
      */
@@ -97,7 +97,7 @@ export interface ProviderCatalog {
      * ProviderConnectionStatus (uppercase, DB-persisted, written by the CP).
      * The two are separate domains; the CP only forwards connections whose
      * lifecycle status is READY, so lifecycle values (UNVERIFIED/VERIFYING/
-     * DISABLED) can never appear here (task-58 / D-1709).
+     * DISABLED) can never appear here.
      *
      * Known mismatch, deliberately not fixed here: "model_unavailable" is an
      * agent READINESS value (app_state.py _derive_llm_ready), not a catalog

@@ -67,7 +67,7 @@ function snapshot(values: SessionConfigSnapshotView["values"]): SessionConfigSna
     };
 }
 
-describe("task-1861 session config editor helpers", () => {
+describe("session config editor helpers", () => {
     it("groups the remaining runtime keys by their server domain", () => {
         expect(groupForConfigKey("model-config.defaults")).toBe("model");
         expect(groupForConfigKey("agent-config.runMaxTurns")).toBe("agent");

@@ -1,5 +1,5 @@
 /**
- * task-170 / F-07：API Type 是 CP 目录（`/api-input-types`）里的技术标识，形如
+ * API Type 是 CP 目录（`/api-input-types`）里的技术标识，形如
  * `anthropic-messages@1`。设置区正文直接显示裸值等于把 wire 词表端到用户面前，
  * 所以这里只提供**显示名映射**；能力判定/权威仍以目录为准，UI 不据此推断。
  *
@@ -20,7 +20,7 @@ export function apiTypeLabelKey(apiTypeId: string | null | undefined): string | 
 /**
  * 展示用短名：`openai-chat-completions@1` ⇒ `OpenAI Chat Completions（v1）`。
  *
- * task-1011: the `@` form is a technical identifier — users read `@1` as noise. The version
+ * The `@` form is a technical identifier — users read `@1` as noise. The version
  * is still shown, but as a human-readable suffix in parentheses; the raw `id@version`
  * form stays in `formatApiTypeTechnical` for technical detail / JSON.
  */

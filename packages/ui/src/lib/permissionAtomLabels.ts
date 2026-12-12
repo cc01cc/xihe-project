@@ -1,5 +1,5 @@
 /**
- * task-22 / P2-4：能力原子（capability atom）是 CP 授权层的机器标识，形如
+ * 能力原子（capability atom）是 CP 授权层的机器标识，形如
  * `credential_manage`、`CREATE_OWN_AGENT`。设置区正文直接显示裸值等于把内部标识端给用户，
  * 所以这里只提供**显示名词表**（i18n 键）。
  *
@@ -12,7 +12,7 @@ const ATOM_LABEL_KEYS: Record<string, string> = {
     credential_manage: "settings.permissionAtom.credentialManage",
     CREATE_OWN_AGENT: "settings.permissionAtom.createOwnAgent",
     WRITE_INSTANCE_CONTENT: "settings.permissionAtom.writeInstanceContent",
-    // task-69：实例层**读面**原子（CP `ConfigController.java:89-90` 的 `canReadInstanceContent()`）。
+    // 实例层**读面**原子（CP `ConfigController.java:89-90` 的 `canReadInstanceContent()`）。
     // 403 卡片要按动作原子口径点名它；不登记就只有机器码、没有中文名 ⇒ 「中文名 + 机器码」只剩一半。
     READ_INSTANCE_CONTENT: "settings.permissionAtom.readInstanceContent",
 };

@@ -1,13 +1,12 @@
 /**
- * 配色方案开关（task-48 / PLAN-0762 T3.1，用户 2026-11-11 裁定：**统一用 shadcn-vue 官方 5 个
+ * 配色方案开关（**统一用 shadcn-vue 官方 5 个
  * base color，禁止自行调色**）。
  *
  * 五个方案 = 官方 `components.json → tailwind.baseColor` 的全集
  * （`neutral / gray / slate / stone / zinc`），取值来自
  * `https://www.shadcn-vue.com/r/colors/<base>.json` 的 `cssVarsV4`，原样落在
  * `styles/themes/color-shadcn-<base>.css`；唯一偏离官方值的是 `--ring` / `--sidebar-ring`
- * （官方值对 `--background` 实测 2.58–2.63:1 < WCAG 3:1，改用 `--primary`，见各文件内注释
- * 与 `internal/A03-xihe/evidence/2026-11-11-color-shadcn-unify/m2-impl.md`）。
+ * （官方值对 `--background` 实测 2.58–2.63:1 < WCAG 3:1，改用 `--primary`，见各文件内注释）。
  *
  * 与 `visualVariant.ts`（A/C 视觉语言覆盖：密度/圆角/字号）是**两条正交的轴**：
  * 本文件只管颜色 token，不碰字号与几何；两者可同时生效（`?variant=a&color=slate`）。
@@ -15,23 +14,21 @@
  * 状态存在哪里：
  * - 生效面 = `<html data-xh-color="<scheme>">`（**恒被设置**，包括默认方案 —— 属性即当前值，
  *   便于 devtools 与 E2E 直接读，不再有"没有属性 = 默认"的隐式态）；
- * - 持久面 = localStorage `xihe-color-scheme`（同一个键从"旧候选对比"继承下来，语义变了：
- *   以前"只删不读"，现在读 5 值并回写归一化后的值）；
+ * - 持久面 = localStorage `xihe-color-scheme`（读 5 值，写入时回写归一化后的值）；
  * - 明暗仍由 `useTheme` 的 `xihe-theme` 独占（`<html class="dark">`），本文件不读不写。
  *
- * 旧值迁移（**必须给明确映射，不许报错、不许停留在废弃外观**）：候选对比期写进同一个键的是
- * `c1` / `c2` / `c2′` / `c3`，它们对应的调色板（`color-c1-neutral.css` / `color-c3-muted.css` 与
- * 旧 `:root` 的 C2′）已整体下线。映射规则：
+ * 未知值归一化（**必须给明确映射，不许报错、不许停留在废弃外观**）：同一个键可能写入
+ * `c1` / `c2` / `c2′` / `c3` 这类非方案值，它们对应的调色板文件不存在。映射规则：
  *
  * | 旧值 | 新值 | 说明 |
  * | --- | --- | --- |
  * | `c1` | `DEFAULT_COLOR_SCHEME` | 自有蓝灰板已下线，落当前默认方案 |
  * | `c2` / `c2′` / `c2p` | `DEFAULT_COLOR_SCHEME` | 旧默认色板，同样落当前默认 |
  * | `c3` | `DEFAULT_COLOR_SCHEME` | 自有弱灰板已下线 |
- * | `default` / `off` / `none` | `DEFAULT_COLOR_SCHEME` | 历史清除值 |
+ * | `default` / `off` / `none` | `DEFAULT_COLOR_SCHEME` | 清除值 |
  * | 其他未知串 | `DEFAULT_COLOR_SCHEME` | 不抛错、不写日志噪音；下次写入即被归一 |
  *
- * 也就是说：**旧值不再可见（用户看到的是当前默认方案，当前为 gray），但不会报错**，且键会被就地改写为
+ * 也就是说：**未知值不报错（用户看到的是当前默认方案，当前为 gray）**，且键会被就地改写为
  * 归一化后的值，第二次启动起走正常分支（不留"每次启动都迁移"的隐藏分支）。
  */
 
@@ -82,7 +79,7 @@ export function normalizeColorScheme(raw: string | null | undefined): Normalized
     if (CLEAR_VALUES.has(value)) {
         return { scheme: DEFAULT_COLOR_SCHEME, migratedFrom: value === "" ? null : value };
     }
-    // 未知串（含旧候选 c1/c2/c3、旧默认名、大小写/空白变体）一律落默认，并标为已迁移。
+    // 未知串（含 `c1`/`c2`/`c3` 形态、其他默认名、大小写/空白变体）一律落默认，并标出归一化前的原值。
     return { scheme: LEGACY_VALUES[value] ?? DEFAULT_COLOR_SCHEME, migratedFrom: raw ?? null };
 }
 

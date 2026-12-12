@@ -40,7 +40,7 @@ export interface MessageDelivery {
     /** 抄送集合（participantId）。 */
     cc?: string[];
     /**
-     * task-66①（D-1884-B）：花名册解析不掉的**原文 @token**（打错的名字、被停用的名字、
+     * 花名册解析不掉的**原文 @token**（打错的名字、被停用的名字、
      * 空格被吃掉的 `@名字`）。它是不可信文本：必须按纯文本渲染，禁止参与花名册匹配或当 id 用。
      * 无未解析项时键缺失（CP 不造空标记）。
      */
@@ -51,13 +51,13 @@ export interface Message {
     id: string;
     sessionId: string;
     role: "user" | "assistant" | "system";
-    /** @deprecated Use `parts` instead. Kept for backward compat with old data. */
+    /** Flat text fallback; `parts` is the structured form. */
     content: string;
     parts?: MessagePart[];
     timestamp: string;
     toolCalls?: ToolCall[];
     /**
-     * PLAN-0572 / BL-555 G3：持久化 toolCalls 快照的截断态。
+     * 持久化 toolCalls 快照的截断态。
      *
      * CP 的 ToolCallSnapshotService.MAX_CALLS（200）是快照上限：超过时只保留前 N 条，
      * 并把 truncated/total 写进快照（MessageReadService.putToolCalls 投影到 DTO）。
@@ -77,16 +77,16 @@ export interface Message {
     errorCode?: string;
     error?: string;
     retryable?: boolean;
-    /** PLAN-0622 Resource Governor（429 RESOURCE_EXHAUSTED）：建议等待秒数与资源种类。 */
+    /** Resource Governor（429 RESOURCE_EXHAUSTED）：建议等待秒数与资源种类。 */
     retryAfterSeconds?: number;
     resourceKind?: string;
-    /** PLAN-0341 U3 case B: prior attempt content kept but marked abandoned. */
+    /** Prior attempt content kept but marked abandoned. */
     interrupted?: boolean;
     /**
-     * PLAN-0631 D31-08: the session participant CP attributed this message to — the
+     * The session participant CP attributed this message to — the
      * SSE envelope's `participantId` for live runs (openapi.yaml:1374), or the
      * `asParticipantId` the caller asked to speak as. **Local view only**: the history
-     * DTO carries no attribution yet (BL-197), so `undefined` means "unknown" and the
+     * DTO carries no attribution yet, so `undefined` means "unknown" and the
      * UI must not fill it in from `role` or the session's default TO.
      */
     participantId?: string | null;
@@ -151,7 +151,7 @@ export interface ChatRunResponse {
     outcome?: "success" | "error" | "partial" | "ambiguous";
     errorCode?: string;
     /**
-     * PLAN-0631 D31-04: why a run is parked instead of dispatched. CP answers
+     * Why a run is parked instead of dispatched. CP answers
      * `202 {status:"queued", reason:"agent_down"}` when the Agent is down but the
      * LLM is ready (ChatController `persistRunStatus(chatRun,"queued")` path); the
      * Run is then held for transport recovery and **nothing is executing**.
@@ -163,11 +163,11 @@ export interface ChatRunResponse {
 /**
  * Safe policy verdict snapshot carried by MCP invocation/audit detail.
  * Exactly the server-projected fields; `matchedRule` / `mode` / `allowedBy` are nullable and
- * absent for legacy rows or non-MCP paths. The projection never contains raw arguments.
+ * absent for rows without the fields or non-MCP paths. The projection never contains raw arguments.
  *
- * `reused` is the T1.7 session-fingerprint annotation: `true` means this dispatch was authorized
- * by an exact session reuse (never a verdict effect of its own); `null` (or an absent key on
- * legacy V19 snapshots) means reuse was not applicable. The view must not infer reuse otherwise.
+ * `reused` is the session-fingerprint annotation: `true` means this dispatch was authorized
+ * by an exact session reuse (never a verdict effect of its own); `null` (or an absent key)
+ * means reuse was not applicable. The view must not infer reuse otherwise.
  */
 export interface SafePolicySummaryView {
     effect: ApprovalPolicyEffect;
@@ -182,7 +182,7 @@ export interface SafePolicySummaryView {
 }
 
 /**
- * PLAN-0466: the audit read model — one row of the CP `v_audit_entries` view.
+ * The audit read model — one row of the CP `v_audit_entries` view.
  *
  * The user tier never carries `userId` / `idempotencyKey` / `requestId` /
  * `runtimeJobId` / raw arguments; those exist only on the internal service surface.
@@ -212,12 +212,12 @@ export interface AuditEntry {
     cancelReason?: string | null;
     toolCallId?: string | null;
     /**
-     * task-2229: optional catalog metadata for the tool-search chain. CP emits these only when
+     * Optional catalog metadata for the tool-search chain. CP emits these only when
      * the call was made through `tool_search` / `tool_call`; the UI must treat them as optional.
      */
     toolName?: string | null;
     searchQuery?: string | null;
-    /** task-2235: bridge rows carry a hash, not the raw query or schema. */
+    /** Bridge rows carry a hash, not the raw query or schema. */
     searchQueryHash?: string | null;
     schemaFingerprint?: string | null;
     approvalRequestId?: string | null;
@@ -297,7 +297,7 @@ export interface ChatSessionRunState {
     status: AgentState["status"];
 }
 
-// ── PLAN-0343: run-terminal usage snapshot (single event, before done) ───────
+// ── run-terminal usage snapshot (single event, before done) ───────
 // cost=null + costSource="unmapped" means the model has no pricing entry; the
 // UI renders an explicit "unmapped" marker instead of a fabricated zero.
 export interface ChatRunUsage {
@@ -317,11 +317,11 @@ export interface ChatRunUsage {
      * 做上下文预算）。provider 未返回时为缺失或 null —— 调用方必须自带兜底。
      */
     windowTokens?: number | null;
-    /** task-162: provider-reported cache-hit counter (native and OpenAI-family usage); absent = provider did not report it. */
+    /** Provider-reported cache-hit counter (native and OpenAI-family usage); absent = provider did not report it. */
     cacheReadInputTokens?: number | null;
 }
 
-// ── PLAN-0339: workspace checkpoint slices ───────────────────────────────────
+// ── workspace checkpoint slices ───────────────────────────────────
 // The workspace owns one append-only slice timeline. A Run is only source metadata;
 // restore operations always target an opaque `sliceRef`.
 // Timeline rows are refreshed after restore so the visible state stays durable.

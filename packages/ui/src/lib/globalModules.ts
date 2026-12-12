@@ -12,9 +12,9 @@ import {
 } from "./settingsIa";
 
 /**
- * GlobalRail 的模块表 + 每模块的二级菜单项（`task-189` / `D-896` / `BL-578` / `BL-584`）。
+ * GlobalRail 的模块表 + 每模块的二级菜单项。
  *
- * <p><b>为什么要有这一份</b>：`D-896` 把二级菜单定为折叠态的**可读性必需品**（折起来只剩 56px
+ * <p><b>为什么要有这一份</b>：二级菜单是折叠态的**可读性必需品**（折起来只剩 56px
  * 图标，悬浮菜单是唯一能知道「这个图标是什么」的通道），并且要求**内容由 SSOT 派生**——
  * 「手写清单 = 缺陷」。所以本文件的职责只有一处：**把已有的 SSOT 投影成菜单项**，不新增任何
  * 页面清单、不复制任何路由字面量：
@@ -93,26 +93,25 @@ export { CATALOG_COMPONENTS_PATH, CATALOG_COMPONENTS_ROUTE } from "./settingsIa"
 export const NOTIFICATIONS_PATH = "/notifications";
 
 /**
- * 组织成员模块的落地路径（PLAN-0773 M3 / task-240，Lead 裁 (a)：实例级面进全局模块）。
+ * 组织成员模块的落地路径（实例级面进全局模块）。
  * 与工作台同构：模块只有一条全局路由，二级菜单只有「回到本页」一项，也不是手写路径字面量
  * —— 路由表里的 `/members` 与本常量同源（判据同 WORKBENCH_PATH 注释）。
  */
 export const ORG_MEMBERS_PATH = "/members";
 
 /**
- * 自动化任务总览的落地路径（task-11 / `D-1220` ③ 回退）。
+ * 自动化任务总览的落地路径。
  *
  * <p>为什么要有这个**显式常量**而不是像资源/设置那样由 `settingsIa.ts` 派生：它既不是配置域
  * 也不是资源，是**实例级的读面**（列表跨工作区聚合，数据面在 CP 的 `GET /api/v1/scheduled-tasks`，
- * 来源 task-10）。所以它和工作台 / 组织成员同一类：一条全局路由、二级菜单只有「回到本页」一项。</p>
+ * 数据面）。所以它和工作台 / 组织成员同一类：一条全局路由、二级菜单只有「回到本页」一项。</p>
  *
  * <p><b>与 `WORKSPACE_ROOT_PREFIX` 同一口径</b>：本文件只持有**这一个**字面量，不持有页面段；
  * 容器内的 `/workbench/:id/scheduled-tasks` 是**另一个面**（工作区作用域，本来就有），两者
  * 不互相挂载 —— 与「组织成员 `/members` vs 容器 `/workbench/:id/members`」是同一条既有裁定。</p>
  *
- * <p><b>「路由真的存在」这件事不由本注释保证</b>（task-934 的真实事故）：注释曾声称
- * 「路由表里的 `/scheduled-tasks` 与该常量同源」，而路由表当时根本没有这条记录 ⇒ 全局导航的
- * 「自动化任务」是死链（点击后 URL 逐字不变）。能用程序约束的规范不留在注释里：现在由
+ * <p><b>「路由真的存在」这件事不由本注释保证</b>：注释声称「同源」时，路由表里可能根本没有
+ * 这条记录 ⇒ 全局导航的「自动化任务」是死链（点击后 URL 逐字不变）。能用程序约束的规范不留在注释里：由
  * `packages/ui/scripts/check-route-registry.mjs`（普查门，任一模块路径 resolve 不到命名路由即
  * FAIL）与 `lib/__tests__/globalModules.spec.ts`（逐项 `router.resolve()` 断言）共同钉住。</p>
  */
@@ -181,7 +180,7 @@ export const GLOBAL_MODULES: readonly GlobalModuleDef[] = [
     {
         id: "org-members",
         labelKey: "sidebar.orgMembers",
-        // Lead 2026-11-13 裁：图标 Network（与成员页已用的 Users 区分，两个 Users 并列会点错）。
+        // 图标 Network（与成员页已用的 Users 区分，两个 Users 并列会点错）。
         icon: Network,
         basePath: ORG_MEMBERS_PATH,
         path: ORG_MEMBERS_PATH,
@@ -213,8 +212,7 @@ export const GLOBAL_MODULES: readonly GlobalModuleDef[] = [
     },
     {
         /**
-         * task-11：原先是 rail 里的**工作区面板项**（`D-1220` ③ / task-365 C-1），随工作区上下文
-         * 出现或消失 —— 同一个功能两种可见性。回退成**实例级模块**：入口恒在，作用域由数据面决定。
+         * 实例级模块：入口恒在，不随工作区上下文出现或消失，作用域由数据面决定。
          *
          * <p>labelKey 复用 `workspaceNav.scheduledTasks`（zh「自动化任务」/ en「Automations」）——
          * 该键在两侧 locale 都已存在且值未被改动（`DSD-1490` 只冻结值，不禁复用为 labelKey），
@@ -253,7 +251,7 @@ export function isModulePathMatch(modulePath: string, routePath: string): boolea
 export function moduleForPath(routePath: string): GlobalModuleDef | undefined {
     const byBasePath = GLOBAL_MODULES.find((def) => isModulePathMatch(def.basePath, routePath));
     if (byBasePath) return byBasePath;
-    // task-1655：工作区容器已迁到 `/workbench/:id/**`，模块 basePath 自身覆盖容器页；
-    // 不再保留 `/workspace/**` 这个已退役的容器前缀。
+    // 工作区容器是 `/workbench/:id/**`，模块 basePath 自身覆盖容器页；
+    // `/workspace/**` 不是任何模块的容器前缀。
     return undefined;
 }

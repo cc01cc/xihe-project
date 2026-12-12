@@ -1,7 +1,7 @@
 /**
- * PLAN-0660 T5.23：`sendChat` 判据回归（run7b 真红）。
+ * `sendChat` 判据回归。
  *
- * 背景：run7b 在真栈上 `sendChat` 把 900s 测试预算烧光 —— CP 侧 `event=run_question_asked`
+ * 背景：真栈上一轮 `sendChat` 把 900s 测试预算烧光 —— CP 侧 `event=run_question_asked`
  * 已经证明消息发出去了，但 helper 只认「新气泡可见」一个信号，于是反复重点直到超时。
  *
  * 这里钉死两条**必须同时成立**的边界：
@@ -28,7 +28,7 @@ function observation(overrides: Partial<SendObservation> = {}): SendObservation 
     };
 }
 
-describe("classifySendAttempt — 可观测发送证据三选一（PLAN-0660 T5.23）", () => {
+describe("classifySendAttempt — 可观测发送证据三选一", () => {
     it("① 消息条数比基线增长即视为已发出", () => {
         expect(classifySendAttempt(observation({ baselineCount: 3, bubbleCount: 4 }))).toBe("sent");
     });

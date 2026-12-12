@@ -2,7 +2,7 @@ import { i18n } from "../i18n";
 import { DEFAULT_LOCALE, normalizeLocale } from "../i18n/locale";
 
 /**
- * `task-73` · 用户可见日期/时间的**唯一**渲染入口。
+ * 用户可见日期/时间的**唯一**渲染入口。
  *
  * <p>真因：`new Date(x).toLocaleString()` 不带 locale 时用的是**浏览器 locale**
  * （`Intl.DateTimeFormat().resolvedOptions().locale`），而界面语言由 `applyLocale` 写进
@@ -17,9 +17,8 @@ import { DEFAULT_LOCALE, normalizeLocale } from "../i18n/locale";
  *
  * <p>时区：默认**不传** `timeZone`，即用宿主/浏览器所在时区 —— 这是有意的，聊天与监控面板上的
  * 时钟是「用户本地墙上时间」。**不要**为了「统一」改成 UTC：那会让
- * `SessionMonitorPanel` / `MessageItem` 的时间整体偏 8 小时（实证见 task-73 收据
- * §时区前后对比）。唯一的指定时区需求是排程 `nextFire`（按任务自己的 IANA 时区渲染），
- * 走 `options.timeZone`，仍然不出本入口。</p>
+ * `SessionMonitorPanel` / `MessageItem` 的时间整体偏 8 小时。唯一的指定时区需求是排程
+ * `nextFire`（按任务自己的 IANA 时区渲染），走 `options.timeZone`，仍然不出本入口。</p>
  */
 
 export type DateInput = string | number | Date | null | undefined;
@@ -27,7 +26,7 @@ export type DateInput = string | number | Date | null | undefined;
 /**
  * 值不可渲染时的占位形态，**全包只有这一个**。
  *
- * <p>`task-73` 之前 `"—"` 与 `""` 混用。`""` 那几处（`MessageList` 的日期分隔符、
+ * <p>`"—"` 与 `""` 不能混用。`""` 那几处（`MessageList` 的日期分隔符、
  * `RunCheckpointMarker#revertedAt`）的真实语义是
  * **「这一项不渲染」**（`v-if` 或 `filter(Boolean)` 的哨兵），不是「渲染一个占位」。所以本入口
  * 只负责一种语义：**值缺失或不可解析 ⇒ 渲染 `—`**；需要「没有就不渲染」的调用方先用
@@ -166,7 +165,7 @@ export function formatDateTime(
  * 日期段，所以给它一个**具名**粒度，而不是把入口改造成能表达任意 `Intl` 选项的转发层。</p>
  *
  * <p>两种语言各自的字符串形态由 `__tests__/dateFormat.spec.ts` 钉住 —— 本注释不复制那些
- * 字符串（`D-1767`：没有机器判据会跟着改的数不进注释）。</p>
+ * 字符串（没有机器判据会跟着改的数不进注释）。</p>
  */
 export function formatDateTimeMedium(
     value: DateInput,

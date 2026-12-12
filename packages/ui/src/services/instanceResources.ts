@@ -20,14 +20,14 @@ export type {
 } from "./instanceMcpTypes";
 
 /**
- * task-165 · 实例层资源 API client（D-1008 案 B：实例作用域 = **新前缀** `/api/v1/instance/<资源>`）。
+ * 实例层资源 API client（实例作用域 = **独立前缀** `/api/v1/instance/<资源>`）。
  *
- * <p><b>为什么单独一个模块</b>：实例作用域是**端点级**语义（D-1008 A 被否决的理由：把层变成
+ * <p><b>为什么单独一个模块</b>：实例作用域是**端点级**语义（把层变成
  * 请求字段 ⇒ 误传即跨层写），所以凭据与 MCP 使用不同的路径前缀与鉴权挂法。Agent principal
- * 已于组织成员迁移中收口为单一 `/agent-principals` 面（没有 USER/INSTANCE ownership 轴，
+ * 是单一 `/agent-principals` 面（没有 USER/INSTANCE ownership 轴，
  * 也没有第二套列表面）；本模块仍按实例资源页的消费面聚合它，但不另造 `/instance/...` 路由。</p>
  *
- * <p><b>字段口径（诚实标注，task-42 复核）</b>：契约**已落地** ——
+ * <p><b>字段口径（诚实标注）</b>：契约**已落地** ——
  * `spec/protocol/http/openapi.yaml` 的 `/api/v1/instance/**` 已包含凭据与 MCP 资源面。
  * 但本文件的 DTO **仍是过渡形状**：归一化函数把已知的几种字段别名收口
  * （`principalId`/`agentId` → `id`、`label`/`name` → 显示名），所以 DTO 的键与契约字段名不是一一对应。</p>
@@ -39,16 +39,16 @@ export type {
 /**
  * 三个资源段的相对路径（`request` 自带 `/api/v1` 前缀）。
  *
- * task-38：**导出**是为了让 `__tests__/instanceResources.contract.spec.ts` 能对着
- * `docs/api/openapi.yaml` 断言「每个段都在契约里」。写死路径 + 没人对账 = 这个 P0 的成因。
+ * **导出**是为了让 `__tests__/instanceResources.contract.spec.ts` 能对着
+ * `spec/protocol/http/openapi.yaml` 断言「每个段都在契约里」。写死路径 + 没人对账 = 真栈 404 的成因。
  */
 export const BASE = {
     credentials: "/instance/credentials",
-    // 组织成员迁移（task-1450 / task-1471）后，Agent principal 只有
-    // `/api/v1/agent-principals` 这一个读写面；旧的 `/instance/agent-principals` family 已退役且
-    // 没有 controller。列表可带 workspaceId，但实例资源页本身不带工作区上下文。
+    // Agent principal 只有
+    // `/api/v1/agent-principals` 这一个读写面；`/instance/agent-principals` 没有 controller。
+    // 列表可带 workspaceId，但实例资源页本身不带工作区上下文。
     agents: "/agent-principals",
-    // task-1493 起 CP 已实现（InstanceMcpController）：GET/POST 集合 + PATCH/DELETE `{name}`
+    // CP 已实现（InstanceMcpController）：GET/POST 集合 + PATCH/DELETE `{name}`
     // + POST `{name}/probe`，五个操作统一 `cap:instance:admin`。GET 也要管理员能力
     // （注册表带出口地址与凭据引用）⇒ 非管理员必须由调用方先判能力位，不能靠 403 兜底。
     mcp: "/instance/mcp",
@@ -64,7 +64,7 @@ function withId(base: string, id: string): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * 实例凭据（D-1007/D-1009）：`owner_type = INSTANCE`、**`owner_id` 为空**、只能被实例级资源使用。
+ * 实例凭据：`owner_type = INSTANCE`、**`owner_id` 为空**、只能被实例级资源使用。
  * 投影仍是脱敏元数据（不含密文/后缀/明文），reveal 是唯一取明文的入口。
  */
 export type InstanceCredentialField =
@@ -241,7 +241,7 @@ export function revealInstanceCredential(
 /* ------------------------------------------------------------------ */
 
 /**
- * 平台智能体（D-1006 B4）：**默认全局可见、无需逐工作区绑定、仅 instance admin 可建**；
+ * 平台智能体：**默认全局可见、无需逐工作区绑定、仅 instance admin 可建**；
  * 不做 fork、不收录 `workspace_agents`。列表 = 工作区自有 + 平台预置两段拼接，
  * 本模块只负责**平台段**。
  */
@@ -257,8 +257,8 @@ export type InstanceAgentField =
 export type ModelWhitelist = Array<{ provider: string; model: string }> | null;
 
 /**
- * task-431 / cp-1 `task-423`（c7ace6f42）：列表投影**本来就带** `allowedModels`
- * （`AgentPrincipalWireView#principalView` 自 task-179 起 put，契约 `AgentPrincipalView` 列它为
+ * 列表投影**本来就带** `allowedModels`
+ * （`AgentPrincipalWireView#principalView` 提供，契约 `AgentPrincipalView` 列它为
  * required，用户面与实例面共用同一投影）⇒ 编辑面可以拿列表行做比对基线，不必靠「勾没勾」猜。
  *
  * <p>规范化：`null` 与 `[]` 都归一为「不限制」；条目去空、去重、按 provider+model 排序 ——
@@ -308,27 +308,27 @@ export function sameModelWhitelist(a: ModelWhitelist, b: ModelWhitelist): boolea
 export interface InstanceAgent {
     id: string;
     name: string;
-    // task-430 A（Lead 裁定 / D-1263 backlog 记 B）：**没有 description** —— 契约
+    // **没有 description** —— 契约
     // AgentPrincipalView 的 properties 里没有它（principalId/name/templateId/templateName/
     // ownerUserId/defaultModel*/allowedModels/createdAt/disabledAt/hooks/contextPolicy/delegationPolicy）。
     // 真栈永远不返回 ⇒ 读面那块永不渲染，而 mock 种子却编了说明文案（mock 比真栈富）。
-    // 撤之无损；若产品要「平台智能体说明」，那是契约变更 + CP 卡（B），不是 UI 私自加字段。
+    // 若要「平台智能体说明」，那是契约变更 + CP 侧工作，不是 UI 私自加字段。
     templateName: string | null;
     modelProvider: string | null;
     modelName: string | null;
-    /** task-431：存量白名单（列表投影 required；null = 不限制）。编辑面 dirty-check 的基线。 */
+    /** 存量白名单（列表投影 required；null = 不限制）。编辑面 dirty-check 的基线。 */
     allowedModels: ModelWhitelist;
     createdAt: string | null;
     disabled: boolean;
     /** 每个展示字段在载荷里到底属于三种态中的哪一种（见 `wireStateOf`）。 */
     states: FieldStates<InstanceAgentField>;
-    /** task-191：列表投影（AgentPrincipalView）本就携带的文档字段，fail-closed 解析；null = 无/未设置。 */
+    /** 列表投影（AgentPrincipalView）本就携带的文档字段，fail-closed 解析；null = 无/未设置。 */
     hooks: Record<string, unknown> | null;
     contextPolicy: Record<string, unknown> | null;
     delegationPolicy: Record<string, unknown> | null;
-    /** task-974 / R35: the editable persona (AgentPrincipalView.systemPrompt). */
+    /** The editable persona (AgentPrincipalView.systemPrompt). */
     systemPrompt: string | null;
-    /** task-1889: target-side spawn consent; absent only when the list projection drops it. */
+    /** Target-side spawn consent; absent only when the list projection drops it. */
     acceptsDelegation?: boolean;
 }
 
@@ -339,12 +339,12 @@ export interface InstanceAgentListResponse {
 
 export interface InstanceAgentCreateRequest {
     name: string;
-    // task-430：**没有 description** —— `AgentPrincipalCreateRequest` 是
+    // **没有 description** —— `AgentPrincipalCreateRequest` 是
     // `additionalProperties: false`，白名单只有 name/templateId/defaultModel*/allowedModels/hooks/presetIds。
     // 发 description ⇒ 400 INVALID_REQUEST。
     templateId?: string;
     /**
-     * task-401 / `D-1248`：契约 `AgentPrincipalCreateRequest`（openapi.yaml:6950）**已收**这三个，
+     * 契约 `AgentPrincipalCreateRequest`（openapi.yaml:6950）**已收**这三个，
      * CP `InstanceAgentPrincipalService#create` 也透传 ⇒ 创建面是纯 UI 缺口。
      * 语义：`defaultModel*` 是**模型意图**，principal 不持有连接（契约原文）；
      * `allowedModels` 省略/null = 不限制，给值 = 白名单。
@@ -441,7 +441,7 @@ export function createInstanceAgent(
 }
 
 /**
- * task-401 / `D-1248` + cp-1 `task-413`（dedd832a5）：实例层 PATCH 现在收**模型意图三字段**
+ * 实例层 PATCH 收**模型意图三字段**
  * （外加 documents），`additionalProperties: false`、`minProperties: 1`。
  * 语义（契约原文）：present key 替换、absent key 保留存量、显式 null 清除；
  * `defaultModelProvider` 与 `defaultModelName` 在**合并结果**上 both-or-neither。
@@ -455,7 +455,7 @@ export interface InstanceAgentUpdateRequest {
     contextPolicy?: Record<string, unknown> | null;
     delegationPolicy?: Record<string, unknown> | null;
     acceptsDelegation?: boolean;
-    /** task-974 / R35: absent keeps the persona, null clears it. */
+    /** Absent keeps the persona, null clears it. */
     systemPrompt?: string | null;
 }
 
@@ -478,7 +478,7 @@ function normalizeUpdateView(value: unknown): InstanceAgentUpdateView {
         principalId: str(raw.principalId),
         defaultModelProvider: nullableStr(raw.defaultModelProvider),
         defaultModelName: nullableStr(raw.defaultModelName),
-        // 与列表行同一套归一（task-431）：两个面读同一投影，规范化不许有第二份。
+        // 与列表行同一套归一：两个面读同一投影，规范化不许有第二份。
         allowedModels: normalizeModelWhitelist(raw.allowedModels),
         hooks: asJsonRecord(raw.hooks),
         contextPolicy: asJsonRecord(raw.contextPolicy),
@@ -498,13 +498,13 @@ export function updateInstanceAgent(
     }).then(normalizeUpdateView);
 }
 
-/**
- * 历史留痕：这里原先有一个 `updateInstanceAgent(id, {name, description, disabled})`。
- * 它与契约不符且**无任何消费方**：`PATCH /agent-principals/{id}` 的 body 是
+/*
+ * 写面没有 `updateInstanceAgent(id, {name, description, disabled})` 这种形态：
+ * `PATCH /agent-principals/{id}` 的 body 是
  * `AgentPrincipalUpdateRequest`（`additionalProperties: false`；控制器走 `parseDocuments`）
  * ⇒ 发 name/description/disabled 会 400。
- * 留着一个「看起来能改名字/模型」的函数就是给后人埋假入口（`D-1136`），故移除。
- * 改名仍不在写面上；模型意图与 systemPrompt 已按真契约保留在 `updateInstanceAgent`。
+ * 一个「看起来能改名字」的函数就是假入口。
+ * 改名不在写面上；模型意图与 systemPrompt 按真契约保留在 `updateInstanceAgent`。
  */
 
 /**
@@ -520,7 +520,7 @@ export function deleteInstanceAgent(id: string): Promise<void> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 实例级 MCP（task-1493；D-1006 B5）：实例注册表 + 与工作区级「继承 + 工作区可覆盖同名」；
+ * 实例级 MCP：实例注册表 + 与工作区级「继承 + 工作区可覆盖同名」；
  * 唯一标识用 name；五个操作都要求 cap:instance:admin。
  */
 

@@ -1,5 +1,5 @@
 /**
- * Wave 4 / task-2284: the single action contract for recoverable chat errors.
+ * The single action contract for recoverable chat errors.
  *
  * The wire only guarantees a stable error code. Provider/model errors can usually be
  * tied to the durable `Message.delivery.to` Agent or the Session's default-TO Agent;
@@ -100,8 +100,8 @@ export function errorRecoveryActionsForCode(
 }
 
 /**
- * Gaps that the UI cannot safely fill from the wire today. These are reported to the
- * Lead rather than guessed: opening the general member surface is the only deterministic
+ * Gaps that the UI cannot safely fill from the wire today. These are reported rather
+ * than guessed: opening the general member surface is the only deterministic
  * repair step for principal/grant errors.
  */
 export function errorRecoveryWireGaps(code: string | undefined | null): string[] {

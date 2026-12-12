@@ -3,7 +3,7 @@ import { parseInstanceManifestPayload } from "./apiPayloadValidation";
 import type { components } from "../types/generated/openapi";
 
 /**
- * task-2032: the typed client for task-2031's launcher-owned instance manifest.
+ * Typed client for the launcher-owned instance manifest.
  *
  * <p>This module never reads `instance.json`: the control plane projects the launcher's
  * canonical manifest and enforces compare-and-set. The client only carries the revision /

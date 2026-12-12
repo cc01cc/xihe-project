@@ -1,5 +1,5 @@
 /**
- * task-927：共享校验器的语义 + 规则表与 i18n helper text 同源。
+ * 共享校验器的语义 + 规则表与 i18n helper text 同源。
  *
  * 用户裁定（2026-11-23）：所有表单输入都要在输入时校验，不能等提交才报错；
  * 能用程序约束的规范不要留在文案/注释里。所以这里不只测「函数返回值」，还钉住
@@ -65,7 +65,7 @@ describe("validateField · immediate validation", () => {
     });
 });
 
-describe("validateField · uniqueness precheck (R24)", () => {
+describe("validateField · uniqueness precheck（本地预检）", () => {
     it("flags a key already present in the loaded collection", () => {
         const result = validateField("provider.connectionKey", "deepseek", {
             existingValues: ["deepseek", "other"],

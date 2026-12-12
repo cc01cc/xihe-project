@@ -1,11 +1,11 @@
 import { resourcePath, type ResourceId, type ResourceLayer } from "./settingsIa";
 
 /**
- * 资源**详情单页**的路径与返回栈口径（PLAN-0772 M2 / task-228）。
+ * 资源**详情单页**的路径与返回栈口径。
  *
  * <p>为什么单独一个文件而不是散在视图里：路径拼法与"后退还是回落"都是**可判定**的纯函数，
  * 单测要能直接钉住；`?layer=` 的解析**不在本文件**——那是 `settingsIa.resolveResourceLayer`
- * 的唯一职责（本卡只消费，不复制层口径）。</p>
+ * 的唯一职责（本文件只消费，不复制层口径）。</p>
  *
  * ## pk 的唯一性 = 资源 + 层
  *

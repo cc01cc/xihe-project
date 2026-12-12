@@ -3,7 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * `task-73` 的反回归机器门：`src/**` 里**不许**再出现「用浏览器 locale 渲染日期」的调用。
+ * 日期渲染的反回归机器门：`src/**` 里**不许**出现「用浏览器 locale 渲染日期」的调用。
  *
  * <p>为什么需要一条源码扫描而不是只测行为：真因不是「格式不对」，而是**语言轴与日期轴分离**。
  * `new Date(x).toLocaleString()` / `.toLocaleDateString()` / `.toLocaleTimeString()` 不带 locale
@@ -15,9 +15,8 @@ import { describe, expect, it } from "vitest";
  * <p>**本门同时咬 `Intl.DateTimeFormat` 的「没有 locale 参数」形态**（`(undefined, …)` 与 `()`）——
  * 它与 `toLocale*` 是同一根因的另一种写法：`undefined` locale 同样落回
  * `Intl.DateTimeFormat().resolvedOptions().locale`（**浏览器**语言）。
- * `task-73` 收口时这一族被登记为**盲区**（当时实测两处：`RunTraceTimeline`、`SessionDerivedStatePanel`），
- * `task-91` 把那两处改成走 `lib/dateFormat.ts` 并把盲区改成**实检** ⇒ 现在这条门对本族也**红得起来**，
- * 盲区清零。判据形态见 `BROWSER_LOCALE_INTL` 的三条正则与它们的正/负例。</p>
+ * 两处调用点（`RunTraceTimeline`、`SessionDerivedStatePanel`）都走 `lib/dateFormat.ts`，本族由**实检**覆盖
+ * ⇒ 这条门对本族也**红得起来**，没有盲区。判据形态见 `BROWSER_LOCALE_INTL` 的三条正则与它们的正/负例。</p>
  *
  * <p>**为什么不是「扫所有 `Intl.DateTimeFormat(`」**：带 locale 的构造（`new Intl.DateTimeFormat(locale.value, …)`）
  * 是显式语言，与 `toLocaleString("zh-Hans")` 同性质，不在禁令内；而 `Intl.DateTimeFormat().resolvedOptions().timeZone`
@@ -65,7 +64,7 @@ function sourceFiles(dir: string): string[] {
  * 无参 `toLocaleString()`：有参形态（`toLocaleString("zh-Hans")`）是显式语言，不在禁令内。
  *
  * <p>后三条同族：`Intl.DateTimeFormat` **不带 locale 参数**的两种写法 —— `(undefined, …)` 与 `()`。
- * 它们同样落回浏览器 locale（`task-91` 之前是登记在册的盲区，现在是实检）。</p>
+ * 它们同样落回浏览器 locale，本门对这两种写法都开实检。</p>
  *
  * <p>第三条的正则带一个**负向先行**：`Intl.DateTimeFormat().resolvedOptions().timeZone` 读的是
  * **时区**、不是语言（排程新建弹窗拿它当默认时区），不属本族。同一处链上的 `.locale` 是裸读语言，
@@ -100,7 +99,7 @@ function offenders(): string[] {
     return found;
 }
 
-describe("日期渲染反回归门（task-73）", () => {
+describe("日期渲染反回归门", () => {
     it("src/** 里没有裸 toLocale* 一族，也没有不带 locale 的 Intl.DateTimeFormat", () => {
         expect(offenders()).toEqual([]);
     });
@@ -133,7 +132,7 @@ describe("日期渲染反回归门（task-73）", () => {
         }
     });
 
-    it("同族的 `Intl.DateTimeFormat` 无 locale 形态也红得起来（task-91 的盲区改实检）", () => {
+    it("同族的 `Intl.DateTimeFormat` 无 locale 形态也红得起来", () => {
         // 这一条不验真树（上面那条已验），只验**判据本身**：四种写法都必须命中，三种显式语言/时区读数必须不命中。
         const offendersSample = stripComments(
             [

@@ -15,7 +15,7 @@ export interface ChatTransportOptions {
 }
 
 /**
- * R1（task-101）：连接寿命达到此阈值才算「健康」，健康才把 `reconnectAttempt` 清零。
+ * 连接寿命达到此阈值才算「健康」，健康才把 `reconnectAttempt` 清零。
  *
  * 为什么不是「收到过事件就清零」：CP 心跳 15 s（WorkspaceEventManager.java:54），而
  * 「先回放事件再关流」场景下每次连接都会收到事件 ⇒ 那样退化成每次重连都清零，
@@ -39,7 +39,7 @@ class ChatTransportImpl {
     private reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
     private intentionalStops = new Set<string>();
     private generations = new Map<string, number>();
-    /** R1（task-101）：本次连接的开流时刻，用来判「连接是否健康」，不是「是否连上」。 */
+    /** 本次连接的开流时刻，用来判「连接是否健康」，不是「是否连上」。 */
     private openedAt = new Map<string, number>();
 
     getState(sessionId: string): ChatTransportState {
@@ -158,8 +158,7 @@ class ChatTransportImpl {
                     }
                     if (!this.isCurrent(sessionId, generation, controller)) return;
                     errorReported = false;
-                    // R1（task-101）：这里原来无条件把 reconnectAttempt 归零 ⇒ 退避永不增长。
-                    // 现在只记录开流时刻，健康与否等连接结束时结算。
+                    // 只记录开流时刻，健康与否等连接结束时结算 —— 无条件归零会让退避永不增长。
                     this.openedAt.set(sessionId, Date.now());
                     this.setState(sessionId, { isConnected: true, isConnecting: false });
                     await options.onopen?.(response);
@@ -255,7 +254,7 @@ class ChatTransportImpl {
     }
 
     /**
-     * R1（task-101）：连接结束时结算「健康」，健康才清退避计数。
+     * 连接结束时结算「健康」，健康才清退避计数。
      *
      * 只在关闭/失败两处结算 —— 在 `onmessage` 里提前结算会退化成「收到事件就清零」，
      * 那正是被 CP 回放心跳场景否掉的规则。
@@ -337,14 +336,14 @@ class ChatTransportImpl {
 }
 
 /**
- * PLAN-0660 T5.18（审计 P1）：Bearer token 失效后的**唯一**登出入口。
+ * Bearer token 失效后的**唯一**登出入口。
  *
- * BL-422（审计 P1）：这里**不再自带一份清态实现**。旧版本只清 3 个 localStorage 键 +
- * `clearTabWorkspace()` 然后 `window.location.href = "/login"` 硬跳，而 auth store 的
- * `clearAuthState()` 还会清 in-memory `token/refreshToken/user/workspace` ref、`clearSelfPermissions()`、
+ * 这里**不自带清态实现**：只清 3 个 localStorage 键 +
+ * `clearTabWorkspace()` 再 `window.location.href = "/login"` 硬跳，会漏掉 auth store 的
+ * `clearAuthState()` —— 它还会清 in-memory `token/refreshToken/user/workspace` ref、`clearSelfPermissions()`、
  * `clearAnonSessionId()`、`clearSessionCaches()` 并 `broadcastLogout()` 同步其它标签页、带 `redirect`
- * 走 SPA 路由。同一个「会话已死」事件因此有两种终态：走 SSE 401 的那条少清 4 项、丢 redirect、
- * 不同步其它标签页。现在统一委托 `api.ts` 的 `forceLogout()`，那才是唯一实现。
+ * 走 SPA 路由。同一个「会话已死」事件若有两种终态，走 SSE 401 的那条就少清 4 项、丢 redirect、
+ * 不同步其它标签页。统一委托 `api.ts` 的 `forceLogout()`，那才是唯一实现。
  *
  * 调用方职责：登出后**不得**再排重连 —— 本函数只负责触发登出，停循环由各自的控制流决定。
  */

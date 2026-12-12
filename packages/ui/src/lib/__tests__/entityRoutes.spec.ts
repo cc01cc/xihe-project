@@ -60,7 +60,7 @@ describe("parseFocusTarget", () => {
         });
     });
 
-    it("accepts the legacy ids once at this entry point", () => {
+    it("accepts the dedicated id parameters at this entry point", () => {
         expect(parseFocusTarget({ decisionId: "decision-1" })).toEqual({
             kind: "decision",
             id: "decision-1",

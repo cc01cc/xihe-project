@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { isUuid, UUID_PATTERN } from "../uuid";
 
 /**
- * task-537：入口判定用到的唯一原语。这里钉的是**形状**语义（CP 只要求形状），
+ * 入口判定用到的唯一原语。这里钉的是**形状**语义（CP 只要求形状），
  * 以及三条容易被「顺手放宽」的边界：前后空格、大写、非 UUID 的 slug。
  */
-describe("isUuid（task-537 工作区 id 形状判定）", () => {
+describe("isUuid（工作区 id 形状判定）", () => {
     it("接受标准 UUID（任意版本位，大小写不敏感）", () => {
         expect(isUuid("19e1c21c-9b93-40d8-94e6-0b371f3c7f19")).toBe(true);
         expect(isUuid("19E1C21C-9B93-40D8-94E6-0B371F3C7F19")).toBe(true);

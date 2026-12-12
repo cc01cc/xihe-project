@@ -1,14 +1,14 @@
 /**
- * Localized copy for a stable Problem/SSE error code (PLAN-290 A6/B1).
+ * Localized copy for a stable Problem/SSE error code.
  *
  * `null` means "this code has no dedicated copy" — callers then choose their own wording
  * instead of surfacing the CP's raw English `detail` to the user.
  */
-/** BL-288：Problem `detail` 展示上限（单行化后按 Unicode 码点截断）。 */
+/** Problem `detail` 展示上限（单行化后按 Unicode 码点截断）。 */
 export const PROBLEM_DETAIL_MAX_LENGTH = 200;
 
 /**
- * BL-288 —— 统一 error→用户文案：**优先后端 Problem `detail`**，没有才回退调用方的通用文案。
+ * 统一 error→用户文案：**优先后端 Problem `detail`**，没有才回退调用方的通用文案。
  *
  * - 只读 `problem.detail`（不展示 stack/内部字段；code 由日志/上报保留）；
  * - **诊断字段专用**：CP 的 `detail` 可能是英文原文。本函数的返回值只允许进
@@ -59,7 +59,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
         // ⇒ 该串留在这里，不跟着 FORBIDDEN 一起改。
         case "PATH_TRAVERSAL":
             return "路径不合法：仅允许工作区相对路径";
-        // task-52：403 授权失败此前被并到上面那条路径文案上 —— 用户被告诉「路径不合法」，
+        // 403 授权失败不能并到上面那条路径文案上 —— 否则用户被告诉「路径不合法」，
         // 而真实原因是缺少权限（CP 侧 `CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", …)`）。
         case "FORBIDDEN":
             return "没有权限执行该操作，请联系管理员授予权限。";
@@ -92,7 +92,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
             return "模型返回的工具调用参数被截断，请重试或换模型";
         case "SESSION_NOT_FOUND":
             return "会话不存在或已删除";
-        // PLAN-0750 / G8 (task-155): dedicated code for a Session with no active Agent
+        // Dedicated code for a Session with no active Agent
         // principal binding. MessageItem branches this code to actionable binding guidance;
         // this line is the generic-code fallback for the toast/SSE copy channel.
         case "AGENT_PRINCIPAL_MISSING":
@@ -115,7 +115,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
             return "生效的默认模型配置没有可用连接，请在设置中检查连接状态";
         case "UNMAPPED_ERROR":
             return "执行失败，后端未映射具体错误";
-        // PLAN-0706 / BL-152: codes whose CP used to ship an English `detail`; CP now emits only
+        // Codes whose CP carries no English `detail`; CP emits only
         // the stable code, so the UI owns the copy (code names are the CP names).
         case "LLM_NOT_CONFIGURED":
             return "这条消息没有发出：还没有选定可用的默认模型";
@@ -135,7 +135,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
             return "Agent 事件与当前运行不匹配，请重试";
         case "CONTEXT_OVERFLOW":
             return "上下文超限，已压缩并重试一次，仍超出限制";
-        // task-30 / D-1890③: 200 + finish_reason=length + empty body. Informational only —
+        // 200 + finish_reason=length + empty body. Informational only —
         // the run never compaction-retries this code, so the copy must not promise a retry.
         case "LLM_OUTPUT_TRUNCATED":
             return "模型输出被长度截断，本轮回答可能不完整，可让模型继续";
@@ -169,25 +169,25 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
     return null;
 }
 
-/** Human-readable copy for stable Problem/SSE error codes (PLAN-290 A6/B1). */
+/** Human-readable copy for stable Problem/SSE error codes. */
 export function humanizeErrorCode(code: string | undefined | null, detail?: string | null): string {
     const mapped = mappedErrorCopy(code);
     if (mapped !== null) return mapped;
-    // PLAN-0706: the raw backend detail is deliberately not surfaced (it may be English);
+    // The raw backend detail is deliberately not surfaced (it may be English);
     // keep the parameter for callers but make the intent explicit.
     void detail;
     const key = (code ?? "").trim();
-    // PLAN-0706 / BL-152: never surface a raw (English) backend `detail` to the user. Unknown
+    // Never surface a raw (English) backend `detail` to the user. Unknown
     // codes keep the code visible for support but the copy stays Chinese.
     return key ? `操作失败，请稍后重试（${key}）` : "操作失败，请稍后重试";
 }
 
 /**
- * task-45：错误面**单一入口** —— 把「一个错误」拆成三件互不越界的东西。
+ * 错误面**单一入口** —— 把「一个错误」拆成三件互不越界的东西。
  *
  * <p>缺陷不是某个具体码，而是**形态**：任何后端没登记的码都会走到
- * `api.ts:2549-2550` 的 `code ?? "API_ERROR"` / `detail || 'API error <status>'`，而此前
- * 21 处渲染点各自拼 `<code>: <detail>` ⇒ 用户看到 `AUDIT_ERROR: API error 500` 这种
+ * `api.ts:2549-2550` 的 `code ?? "API_ERROR"` / `detail || 'API error <status>'`；若
+ * 渲染点各自拼 `<code>: <detail>` ⇒ 用户看到 `AUDIT_ERROR: API error 500` 这种
  * 「英文码 + 英文兜底」（违反 DEV-011「不得直显 CP 英文 detail」）。</p>
  *
  * <p>三件事分开：`copy` 是本地化文案且带下一步动作；`code` 是稳定码（供支持引用）；
@@ -195,7 +195,7 @@ export function humanizeErrorCode(code: string | undefined | null, detail?: stri
  * vendor `Collapsible` 默认折叠；toast 面只 `logger.warn`，不在瞬时面塞折叠控件）。</p>
  *
  * <p>解析顺序刻意复用既有设施、不新造第二套：`errorCopyKey`（码 → i18n key；本批只补
- * `API_ERROR` 兜底）→ `mappedErrorCopy`（既有中文表，BL-563 债不动）→
+ * `API_ERROR` 兜底）→ `mappedErrorCopy`（既有中文表，不在本通道迁移范围）→
  * `errors.unknownCode`（未知码）/ `errors.requestFailed`（无码）/ 调用方本面文案（`fallback`）。</p>
  *
  * <p>调用点请用 `presentCauseError`（同样的解析，只是替你从 cause 里取 code/detail）。</p>
@@ -256,7 +256,7 @@ export function presentCauseError(
 }
 
 /**
- * task-755：toast 面**唯一**取文案方式。
+ * toast 面**唯一**取文案方式。
  *
  * toast 是瞬时面、没有折叠区，所以：
  * - `copy` 必须是本地化文案；未知码改用调用方的本面文案（不是 `errors.unknownCode` ——
@@ -275,7 +275,7 @@ export function causeErrorToastText(
 }
 
 /**
- * task-846：给**已有本地化文案**补上稳定错误码，格式与 `causeErrorToastText` 一致。
+ * 给**已有本地化文案**补上稳定错误码，格式与 `causeErrorToastText` 一致。
  *
  * 适用于已经按码做了专门文案的面（如成员面板的 `USER_NOT_FOUND` 等）：它们不需要再走
  * `presentCauseError` 的通用表，但合同要求「可读文案 + 错误码」两件都在。
@@ -295,20 +295,17 @@ export function chatErrorToastText(code: string | undefined, detail?: string | n
 }
 
 /**
- * PLAN-0750 V10 (A1-lite) —— 少数码的 **i18n key**，让 toast 通道跟随当前 locale。
+ * 少数码的 **i18n key**，让 toast 通道跟随当前 locale。
  *
  * 为什么需要：`mappedErrorCopy` 是**故意**硬编码中文的（HTTP/SSE 错误通道，理由见
  * `toolRefusalCopyKey` 的注释）。于是 en 语系用户在 toast 里看到的是中文 —— 对
  * `AGENT_PRINCIPAL_MISSING` 这类「必须给出可操作指引」的码，等于**判据在 en 下不成立**。
  *
- * 调用点写法（两处，仅 toast）：
- * ```ts
- * const key = errorCopyKey(code);
- * toast.error(key ? t(key) : chatErrorToastText(code, detail));
- * ```
+ * 调用点写法（两处，仅 toast）：先取 `errorCopyKey(code)`，命中则 `t(key)`，
+ * 未命中则回退 `chatErrorToastText(code, detail)`。
  *
- * **刻意只覆盖 V10 涉及的两个码**：把 `mappedErrorCopy` 的几十个码全量搬进 i18n 是独立
- * 工作量，已登记 BL-563（本卡不合入）。返回 `null` = 该码没有 key，调用点走原路径，
+ * **刻意只覆盖少数码**：把 `mappedErrorCopy` 的几十个码全量搬进 i18n 是独立
+ * 工作量。返回 `null` = 该码没有 key，调用点走原路径，
  * 行为逐字节不变 —— 所以这条通道是**加法**，不动既有文案与顺序。
  */
 export function errorCopyKey(code: string | undefined | null): string | null {
@@ -317,21 +314,21 @@ export function errorCopyKey(code: string | undefined | null): string | null {
             return "chat.principalMissingToast";
         case "AGENT_PRINCIPAL_DISABLED":
             return "chat.principalDisabledToast";
-        // task-102: CP rejects notifying your own HUMAN row with 400 `PARTICIPANT_SELF_TARGET`
+        // CP rejects notifying your own HUMAN row with 400 `PARTICIPANT_SELF_TARGET`
         // (`ChatController:743`). The composer already removes that row from the candidates, so this
         // is the fallback channel for callers that skip the UI (direct API, stale roster).
         case "PARTICIPANT_SELF_TARGET":
             return "chat.participantSelfTargetToast";
-        // task-102: the neighbouring cell, and the reason it is REACHABLE from the UI: `as` = your own
-        // HUMAN row with TO absent is refused by CP (`ChatController:689-705`, task-110 / Lead ruling B)
+        // The neighbouring cell, and the reason it is REACHABLE from the UI: `as` = your own
+        // HUMAN row with TO absent is refused by CP (`ChatController:689-705`)
         // while `as` candidates deliberately still list yourself ⇒ a generic toast would strand the user
         // on a code name instead of telling them which field to change.
         case "AS_SELF_WITHOUT_TARGET":
             return "chat.asSelfWithoutTargetToast";
-        // task-45：客户端**兜底码**（`api.ts:2549`：响应体没有 code 时由客户端合成
+        // 客户端**兜底码**（`api.ts:2549`：响应体没有 code 时由客户端合成
         // `API_ERROR`）。它必然出现在「后端没登记」的路径上 ⇒ 给它一句带下一步动作的文案，
         // 而不是让 21 处调用点各自拼 `API_ERROR: API error 500`。
-        // 只补这一码：把 mappedErrorCopy 的 ~40 码全量搬进 i18n 是独立工作量（BL-563）。
+        // 只补这一码：把 mappedErrorCopy 的 ~40 码全量搬进 i18n 是独立工作量。
         case "API_ERROR":
             return "errors.requestFailed";
         default:
@@ -340,9 +337,8 @@ export function errorCopyKey(code: string | undefined | null): string | null {
 }
 
 /**
- * PLAN-0649 M3 (spec `tool-refusal-observability.md` §1/§2): the frozen shape of
- * a `refusalCode`. The UI re-validates instead of trusting the wire, so a value
- * that is not a bare enum token can never reach the card as "a reason".
+ * The frozen shape of a `refusalCode`. The UI re-validates instead of trusting the wire,
+ * so a value that is not a bare enum token can never reach the UI as "a reason".
  */
 const REFUSAL_CODE_RE = /^[A-Z][A-Z0-9_]{0,63}$/;
 
@@ -352,7 +348,7 @@ export function normalizeRefusalCode(value: unknown): string | undefined {
 }
 
 /**
- * PLAN-0649 M3 / B5: i18n **key** for a tool-refusal code, or `null` when the code
+ * i18n **key** for a tool-refusal code, or `null` when the code
  * has no dedicated copy — callers then render the generic refusal line **plus the
  * raw code** so support can identify it.
  *
@@ -370,9 +366,9 @@ export function toolRefusalCopyKey(code: string | undefined | null): string | nu
             return "chat.toolRefusalSpawnFailed";
         case "ACQUIRE_EXECUTION_FAILED":
             return "chat.toolRefusalAcquireFailed";
-        // task-54: TOOL_GRANT_DENIED means "you are not allowed to do this — ask for the
-        // permission" (CP ToolRefusalCodes:52-62). It had no copy, so the user saw only the
-        // generic line; the grant-denial was the one refusal a user can actually act on.
+        // TOOL_GRANT_DENIED means "you are not allowed to do this — ask for the
+        // permission" (CP ToolRefusalCodes:52-62). It is the one refusal a user can actually act on,
+        // so it must not fall through to the generic line.
         case "TOOL_GRANT_DENIED":
             return "chat.toolRefusalGrantDenied";
         default:
@@ -381,11 +377,11 @@ export function toolRefusalCopyKey(code: string | undefined | null): string | nu
 }
 
 /**
- * task-54: the *actionable* half of a refusal code, kept separate from the cause line.
+ * The *actionable* half of a refusal code, kept separate from the cause line.
  *
- * <p>Only the grant denial has an actionable entry today. It must name the correct place
- * ("编辑工作区角色" / Edit workspace role) <b>and</b> its real blast radius: since task-1373
- * the session-level `agent_permissions_snapshot` was removed (V193), so a workspace grant
+ * <p>Only the grant denial has an actionable entry. It must name the correct place
+ * ("编辑工作区角色" / Edit workspace role) <b>and</b> its real blast radius: the session-level
+ * `agent_permissions_snapshot` does not exist, so a workspace grant
  * edit applies to the <b>next run of an existing session</b>. The only narrower scope left is
  * a per-member {@code session_permission} narrowing, or the permissions already frozen for
  * the run that is currently executing — neither is retroactively widened.</p>

@@ -12,7 +12,7 @@ function okFetch() {
     return vi.fn<FetchLike>().mockResolvedValue(jsonResponse());
 }
 
-describe("logger telemetry (PLAN-0522)", () => {
+describe("logger telemetry", () => {
     beforeEach(() => {
         localStorage.setItem("xihe-token", TOKEN);
     });
@@ -131,7 +131,7 @@ describe("logger telemetry (PLAN-0522)", () => {
         expect(kinds).toContainEqual(["ui.unhandled_rejection", "RangeError"]);
     });
 
-    it("attaches coarsened environment dimensions to structured events (PLAN-0527)", async () => {
+    it("attaches coarsened environment dimensions to structured events", async () => {
         const fetchSpy = okFetch();
         vi.stubGlobal("fetch", fetchSpy);
         const { logger } = await import("../logger");
@@ -151,7 +151,7 @@ describe("logger telemetry (PLAN-0522)", () => {
         expect(JSON.stringify(entry)).not.toContain(navigator.userAgent);
     });
 
-    it("rotates the anonymous session id on login and clears it on logout (PLAN-0527)", async () => {
+    it("rotates the anonymous session id on login and clears it on logout", async () => {
         const fetchSpy = okFetch();
         vi.stubGlobal("fetch", fetchSpy);
         const { logger, rotateAnonSessionId, clearAnonSessionId } = await import("../logger");
@@ -179,10 +179,10 @@ describe("logger telemetry (PLAN-0522)", () => {
         expect(third).not.toBe(second);
     });
 
-    // task-25（原 task-148 / 用户裁定 P-18）：错误遥测去重 + 每会话上限。
-    // 旧实现 recordEvent 只做 `slice(-MAX_BATCH_QUEUE)`（保留最新 200、丢最旧）⇒ 错误风暴下
+    // 错误遥测去重 + 每会话上限。
+    // 只做 `slice(-MAX_BATCH_QUEUE)`（保留最新 200、丢最旧）会在错误风暴下
     // 首因（第一条）被挤掉。以下三条用例分别钉：①去重保首因 ②会话上限保留最早前 N ③计数可见。
-    it("folds repeated (eventType,errorCode) into the first and reports deduped (task-25 / P-18)", async () => {
+    it("folds repeated (eventType,errorCode) into the first and reports deduped", async () => {
         const fetchSpy = okFetch();
         vi.stubGlobal("fetch", fetchSpy);
         const { logger } = await import("../logger");
@@ -209,7 +209,7 @@ describe("logger telemetry (PLAN-0522)", () => {
         expect(folded?.data).toMatchObject({ deduped: 499, dropped: 0 });
     });
 
-    it("caps the session at the earliest N and reports dropped (task-25 / P-18)", async () => {
+    it("caps the session at the earliest N and reports dropped", async () => {
         const fetchSpy = okFetch();
         vi.stubGlobal("fetch", fetchSpy);
         const { logger } = await import("../logger");
@@ -232,7 +232,7 @@ describe("logger telemetry (PLAN-0522)", () => {
         expect(folded?.data).toMatchObject({ deduped: 0, dropped: 10 });
     });
 
-    it("surfaces folded counts on one logger.debug line (task-25 / P-18)", async () => {
+    it("surfaces folded counts on one logger.debug line", async () => {
         const debugSpy = vi.spyOn(console, "debug").mockImplementation(() => {});
         const fetchSpy = okFetch();
         vi.stubGlobal("fetch", fetchSpy);

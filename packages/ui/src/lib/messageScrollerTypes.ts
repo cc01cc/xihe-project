@@ -39,7 +39,7 @@ export interface MessageScrollerScrollOptions {
     behavior?: ScrollBehavior;
     scrollMargin?: number;
     /**
-     * BL-340：动作意图。只有 `"user"`（用户显式动作，如「回到最新」按钮）允许改写
+     * 动作意图。只有 `"user"`（用户显式动作，如「回到最新」按钮）允许改写
      * `modeRef`；跟随/贴底语义由几何判据派生，不由命令的副作用维持。
      * 目前仅 `scrollToEnd()` 消费该字段。
      */
@@ -64,8 +64,8 @@ export interface MessageScrollerProviderProps {
     scrollPreviousItemPeek?: number;
     scrollMargin?: number;
     /**
-     * BL-316 第二步：当内容 DOM 是**投影**（虚拟窗口只渲染窗口内的行）时，声明底层完整条目数
-     * （`MessageList` 传 `rows.length`）。不传 = 不是投影，行为与改造前逐字一致。
+     * 当内容 DOM 是**投影**（虚拟窗口只渲染窗口内的行）时，声明底层完整条目数
+     * （`MessageList` 传 `rows.length`）。不传 = 不是投影，行为保持不变。
      *
      * 用途：区分「窗口换页」与「新消息到达」。窗口换页时 DOM 子节点的首行与末行都会变，
      * 但**底层条目数不变**；据此可以判定这次变化不携带新数据，从而跳过后面的
@@ -128,9 +128,9 @@ export interface MessageScrollerContextValue {
     setRootElement: (element: HTMLDivElement | null) => void;
     setSpacerElement: (element: HTMLDivElement | null) => void;
     setViewportElement: (element: HTMLDivElement | null) => void;
-    /** PLAN-0760：声明「下一帧内容变化是 prepend」（窗口化下 provider 无法自行判定）。 */
+    /** 声明「下一帧内容变化是 prepend」（窗口化下 provider 无法自行判定）。 */
     setPendingPrepend: (value: boolean) => void;
-    /** PLAN-0760：只读观测该标志（测试用）。 */
+    /** 只读观测该标志（测试用）。 */
     getPendingPrepend: () => boolean;
     stateStore: MessageScrollerStore<MessageScrollerScrollable>;
     syncAfterScroll: () => void;

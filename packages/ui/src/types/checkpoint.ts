@@ -67,7 +67,7 @@ export interface CheckpointPreviewCounts {
 }
 
 /** `POST .../checkpoints/revert/preview` response. */
-/** PLAN-0641 M3 (T4.3): one undeclared nested repository touched by a restore. */
+/** One undeclared nested repository touched by a restore. */
 export interface CheckpointNestedRepoAffected {
     /** Workspace-relative POSIX path of the repository root. */
     repoPath: string;
@@ -84,7 +84,7 @@ export interface CheckpointPreview {
     entries: CheckpointPreviewEntry[];
     truncated: boolean;
     opaqueNestedRepos: string[];
-    /** PLAN-0641 M3 (T4.3): cross-root impact of this restore plan. */
+    /** Cross-root impact of this restore plan. */
     nestedRepoAffected?: CheckpointNestedRepoAffected[];
 }
 

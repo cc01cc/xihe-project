@@ -1,7 +1,7 @@
 import type { ResourceDef } from "./settingsIa";
 
 /**
- * task-1686：内置工具不是资源实体，但它是资源区「工具」组里的一个**可编辑面**。
+ * 内置工具不是资源实体，但它是资源区「工具」组里的一个**可编辑面**。
  *
  * <p>单独定义、不塞进 `RESOURCE_DEFS`：后者回答「有资源实体的资源」，被
  * `resourceGroups()`、资源详情路由与工作区资源页共同消费；把工具分类塞进去会让
@@ -16,7 +16,7 @@ export const BUILTIN_TOOLS_RESOURCE_DEF = {
     id: "tool-descriptors",
     labelKey: "settings.builtInTools",
     navGroup: "tools",
-    // task-2199 / WUI-021: the resource area is the platform-level entry. Workspace
+    // The resource area is the platform-level entry. Workspace
     // editing has its own explicit entry in WorkspaceResourcesView; do not infer a
     // workspace from whichever tab happens to be open here.
     layerRules: [{ layer: "INSTANCE" }],
@@ -24,7 +24,7 @@ export const BUILTIN_TOOLS_RESOURCE_DEF = {
 } satisfies ResourceDef;
 
 /**
- * task-1857: tool classification stays reachable as a secondary page. It is not a second
+ * Tool classification stays reachable as a secondary page. It is not a second
  * descriptor surface and does not own runtime parameter values.
  */
 export const TOOL_FACES_RESOURCE_DEF = {
@@ -36,7 +36,7 @@ export const TOOL_FACES_RESOURCE_DEF = {
 } satisfies ResourceDef;
 
 /**
- * task-2085: model request templates are config-backed, not a new entity table.
+ * Model request templates are config-backed, not a new entity table.
  * The page is a resource-area host for discovery and projection only.
  */
 export const MODEL_TEMPLATES_RESOURCE_DEF = {
@@ -48,7 +48,7 @@ export const MODEL_TEMPLATES_RESOURCE_DEF = {
 } satisfies ResourceDef;
 
 /**
- * task-2199 / WUI-033: agent templates are reusable versioned resources, not instance
+ * Agent templates are reusable versioned resources, not instance
  * runtime parameters. They live in the resource area; the settings page keeps only the
  * runtime thresholds and default-principal form.
  */

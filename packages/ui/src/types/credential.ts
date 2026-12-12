@@ -1,8 +1,8 @@
-// ---- PLAN-0498 credential manager (consumes the PLAN-0496/0497 API surface) ----
+// ---- credential manager (consumes the credential API surface) ----
 
 export type CredentialKind = "token" | "key_pair";
 export type CredentialDeliveryTier = "lease" | "reveal";
-/** task-146：INSTANCE 层凭据由 CP 的 CredentialAdminService.normalizeOwnerType 接受（需 instance:admin）。 */
+/** INSTANCE 层凭据由 CP 的 CredentialAdminService.normalizeOwnerType 接受（需 instance:admin）。 */
 export type CredentialOwnerType = "USER" | "WORKSPACE" | "INSTANCE";
 export type CredentialStatus = "active" | "disabled";
 

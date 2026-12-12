@@ -14,7 +14,7 @@
  */
 export const PRINCIPAL_NAME_PATTERN = /^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$/;
 
-/** username 面的长度上限 = CP 列宽 `users.username VARCHAR(32)`（V82）；主体名面是 64。 */
+/** username 面的长度上限 = CP 列宽 `users.username VARCHAR(32)`；主体名面是 64。 */
 export const USERNAME_MAX_LENGTH = 32;
 
 export type PrincipalNameError = "required" | "whitespace" | "pattern";

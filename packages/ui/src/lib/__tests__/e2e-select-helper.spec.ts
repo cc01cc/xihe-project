@@ -10,14 +10,13 @@ import {
 } from "../../../e2e/helpers/select";
 import { i18n } from "../../i18n";
 
-// PLAN-0707/0709/0713 共用的 e2e Select 适配层：映射与文案读取是纯函数，锁住行为，
+// e2e Select 适配层：映射与文案读取是纯函数，锁住行为，
 // 避免后续迁移时把 value→label 映射改乱或把空 trigger 伪造出占位。
-//
-// task-210（Lead 裁定 A，2026-11-15）：适配层的表已从「wire 值 → 硬编码文案」改成「wire 值 → i18n 键」，
-// 真源唯一在 `e2e/helpers/select.ts`，文案运行时从语言包取 ⇒ **本 spec 不再抄第三份表**，只验两件事：
-// 键能解析（①）、取到的就是它（① 同源）。原「② 全覆盖（两张表对账）」随双表合并**失去对象**，已删除 ——
-// 单表之后「漏登记」不会静默：未登记 ⇒ 回退**原值** ⇒ `expectTriggerLabel(page, id, value)` 会拿 wire 值
-// 去比产品显示的人话文案 ⇒ **真实断言直接红**，不需要一条专门的对账单测。
+// 适配层的表是「wire 值 → i18n 键」，真源唯一在 `e2e/helpers/select.ts`，
+// 文案运行时从语言包取 ⇒ **本 spec 不再抄第三份表**，只验两件事：
+// 键能解析（①）、取到的就是它（① 同源）。单表之后「漏登记」不会静默：未登记 ⇒ 回退**原值**
+// ⇒ `expectTriggerLabel(page, id, value)` 会拿 wire 值去比产品显示的人话文案 ⇒ **真实断言直接红**，
+// 不需要一条专门的对账单测。
 
 function fakePage(text: string): Page {
     return {
@@ -37,11 +36,11 @@ function copyOf(locale: string, path: string): string {
 const zhCopy = (path: string): string => copyOf("zh-Hans", path);
 
 /**
- * 已在产品面退役、但仍留在适配表里的 testid。
+ * 适配表里保留、但产品面没有的 testid。
  *
- * <p>`session-tier-select` 的独立审批模式下拉已退役（写入口换成会话权限三档），
- * `approval-policy.spec.ts` 也断言它不存在。它的旧键表条目不再属于「登记键」，
- * 但适配表清理归 e2e helper owner；本 spec 只证明它没有在产品源码里复活。</p>
+ * <p>`session-tier-select` 不是独立审批模式下拉（写入口是会话权限三档），
+ * `approval-policy.spec.ts` 也断言它不存在。它不算「登记键」，
+ * 适配表清理归 e2e helper owner；本 spec 只证明它没有在产品源码里出现。</p>
  */
 const RETIRED_SELECT_TEST_IDS = new Set(["session-tier-select"]);
 
@@ -92,7 +91,7 @@ describe("e2e select helper", () => {
 
     it("④ 已登记但语言包里没有这个键 ⇒ 也回退原值（不静默换成别的文案）", () => {
         // 直接打 copyForKey 的「键缺失」分支：这条判据若只靠「编个不存在的 testid」是测不到的，
-        // 那种写法永远绿（D-1281）—— 这也是 copyForKey 作为 test-only export 的唯一理由。
+        // 那种写法永远绿 —— 这也是 copyForKey 作为 test-only export 的唯一理由。
         expect(copyForKey("chat.__no_such_key__")).toBeNull();
         expect(copyForKey("chat.approvalLayerUser")).toBe(zhCopy("chat.approvalLayerUser"));
     });
