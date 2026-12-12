@@ -305,18 +305,3 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 - manager 侧 backup-v1 / DB restore 已由 packaged A/B 读数覆盖；
   跨版本、跨实例恢复按本契约拒绝，后续升级迁移不在本契约范围。
 
-## 决策
-
-### Stable external identity
-
-- 裁定：`files.id` 是稳定外部身份，SHA-256 只做物理去重。
-- 边界：适用于所有 CP 托管文件；Runtime 工作区路径和 checkpoint 不在此模型。
-- 反例：把 SHA-256 作为下载 URL 主键，或让客户端用 digest 枚举内容，即判违规。
-- 被否掉的替代方案：直接以内容哈希作为 fileId。否，因为逻辑文件、权限与删除生命周期会随内容绑定而失真。
-
-### One-shot cutover
-
-- 裁定：文件基础先建 canonical schema 与 local backend，聊天附件服务随后一次性切换。
-- 边界：旧聊天附件表不进入基线 schema；不做回填、双读或双写。
-- 反例：新服务回填旧 `storage_path`、双写两套表，或让 `/files/{fileId}` 同时解析 Runtime 路径，即判违规。
-- 被否掉的替代方案：在同一个 `files` 表上保留两种行形态。否，因为字段必填性与权限语义会长期分叉。

@@ -262,7 +262,7 @@ agent 回复会贴代码。代码里的 `@click="toTop"` 会被投影成未识�
 派生 run（`kind=SPAWN` 子会话）在父会话时间线上以一条 anchor 呈现：位置取子会话开始的时间戳，
 状态就地更新，子 run 的终态回复仍落在消息流末尾。
 
-契约草案见 [`derived-state-anchor.md`](./derived-state-anchor.md)。
+判据见 [派生态 anchor 消息投影](#派生态-anchor-消息投影)。
 
 UI 实现：
 `packages/ui/src/features/workspace/chat/derivedAnchors.ts`（投影）、

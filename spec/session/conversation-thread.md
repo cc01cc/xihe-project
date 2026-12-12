@@ -1,51 +1,75 @@
-# Session conversation thread (MVP)
+# Session 会话线（conversation thread）
 
-> Status: `active` (MVP contract, -11-08)  
-> Implementation: `partial` — user/agent scopes implemented; workspace audience (`workspace:message:receive`) is deferred (V4/V5).  
-> Owner: CP/Session owner  
-> Consumers: UI composer/sidebar (later), CP thread API, (session without workspace).
+> 契约状态：`active`
+> 实现状态：`partial`。`user` 与 `agent` scope 已实现；`workspace` scope 在服务层 fail-closed。
+> Profile：`protocol`
+> Owner：CP/Session owner
+> 消费者：CP thread API、Session 创建/读取路径、UI composer 与 sidebar
+> 更新日期：2026-12-12
 
-## 1. 术语与边界
+## 1 术语与边界
 
-- **对话线（thread）**：跨 session 延续的一段对话；`1 thread: N sessions`，session 仍是工作现场（文件/checkpoint/run 隔离）。
-- **通信作用域（message scope）**：线按哪一层寻址 —— 三档 `user` / `agent` / `workspace`（用户 2026-11-03 冻结）。
-- 本契约**不**引入消息表、群组概念、新授权原子；消息仍归 session，作用域只存线实体。
+- **会话线（thread）**：跨 Session 延续的一段对话；`1 thread : N sessions`。
+- Session 仍是工作现场：文件、checkpoint 与 Run 隔离不因 thread 改变。
+- **scope**：线程按哪一层寻址，取值 `user`、`agent` 或 `workspace`。
+- 本契约不引入消息表、群组概念或新的授权原子；消息仍归 Session，scope 只存在线程实体上。
 
-## 2. 数据形状（V144）
+## 2 数据形状
 
-- `conversation_threads(id uuid pk, scope_type varchar(16), scope_id uuid, created_by_user_id uuid, title varchar(255), created_at, updated_at)`。
-- `scope_type` 由 DB CHECK 约束为 `user|agent|workspace`；`scope_id` 是多态 UUID（无 FK；与 `session_participants(principal_kind, principal_id)` 同形状）。
-- `sessions.conversation_thread_id uuid NULL` + FK `ON DELETE SET NULL` + 部分索引 `WHERE conversation_thread_id IS NOT NULL`。
-- **MVP 有意可空**（V1/V6）：存量 session 保持 `NULL`、行为逐项不变；clean-slate 的 `NOT NULL`/`RESTRICT` 变体对本 MVP 记为 `superseded`。
+`conversation_threads`：
 
-## 3. 可见性与写入（MVP）
+| 列 | 语义 |
+|---|---|
+| `id` | 线程 UUID |
+| `scope_type` | `user` / `agent` / `workspace`，由 DB CHECK 约束 |
+| `scope_id` | 多态 UUID；`user` 指用户，`agent` 指 Agent principal |
+| `created_by_user_id` | 创建者 |
+| `title` | 可选标题 |
+| `created_at` / `updated_at` | 时间戳 |
 
-| scope | 读 | 写（attach） | 证据 |
-|---|---|---|---|
-| `user` | `created_by_user_id == 当前用户`；其他用户 → `404 THREAD_NOT_FOUND` | session owner（`sessions.user_id == 当前用户`） | `ThreadAccessService`、`ConversationThreadMvpIntegrationTest` |
-| `agent` | `scope_id` 指向的 agent principal 的 owner（`owner_user_id`，缺省 `created_by_user_id`）可读；其他用户 → 404 | 同上，且创建时 `scope_id` 必须是自己的主体 | 同上 |
-| `workspace` | **fail-closed** `403 THREAD_SCOPE_UNRESOLVED`（V4 延后） | 创建与 attach 同样 403 | 同上 |
+`sessions.conversation_thread_id` 是 nullable UUID，FK `ON DELETE SET NULL`，并带部分索引。
+Session 可以不属于任何线程；attach 只写这一列，不改变 Session 的其他行为。
 
-- attach 语义：同 thread 重复 attach ⇒ **200 幂等**（`changed=false`）；attach 到另一 thread ⇒**覆盖**（旧关系只解绑、不级联删除）；非 owner ⇒ `403 THREAD_WRITE_FORBIDDEN`。
-- 读取路径**不得**读角色名/`isInstanceAdmin`/capability 字符串特判；`ThreadScopeResolutionScanTest` 静态钉死。
+## 3 可见性与写入
 
-## 4. API（最小面）
+| scope | 读 | 创建 / attach |
+|---|---|---|
+| `user` | 只有 `created_by_user_id` 本人可读；其他用户得到 404 | `scope_id` 必须是当前用户 |
+| `agent` | 只有该 agent principal 的创建者可读；其他用户得到 404 | principal 必须存在、actively usable，且由当前用户创建 |
+| `workspace` | 一律 `403 THREAD_SCOPE_UNRESOLVED` | 创建与 attach 同样 403 |
 
-- `POST /api/v1/conversation-threads` body `{scopeType, scopeId, title?}` → `201` thread；`400 THREAD_SCOPE_INVALID`（形状/枚举）、`403 THREAD_SCOPE_UNRESOLVED`（workspace）、`403 THREAD_WRITE_FORBIDDEN`（scope 不属自己）。
-- `GET /api/v1/conversation-threads/{threadId}` → `200` thread（含 `sessions[]`）；`404 THREAD_NOT_FOUND`（不存在或不可见）、`403 THREAD_SCOPE_UNRESOLVED`（workspace）。
-- `POST /api/v1/conversation-threads/{threadId}/sessions` body `{sessionId}` → `200` thread + `{attachedSessionId, changed}`；`403 THREAD_WRITE_FORBIDDEN`、`404 SESSION_NOT_FOUND`/`THREAD_NOT_FOUND`。
+attach 语义：
 
-## 5. 不变式
+- 只有 Session owner 可以把 Session attach 到线程，否则 `403 THREAD_WRITE_FORBIDDEN`。
+- 同一线程重复 attach 返回 200 且 `changed=false`。
+- attach 到另一线程会覆盖旧关系；旧线程只解绑，不级联删除。
+- 读取路径不得用角色名、`isInstanceAdmin` 或 capability 字符串特判 scope。
 
-- session 创建路径（`SessionCreateRequest`/`POST /api/v1/sessions`）**不变**；thread 只能通过 attach 建立，存量会话零变更。
-- 不放大既有授权：thread scope 不是授权作用域，不替代 `GrantAuthorizationService`；workspace 档不接 `workspace:message:receive`（V4 延后，`superseded` 到全量 thread 语义）。
-- 交叉范围（0645/0648/0676）本 MVP 冻结，不实施。
+## 4 API
 
-## 决策
+| 方法与路径 | 语义 |
+|---|---|
+| `POST /api/v1/conversation-threads` | 创建线程，body `{scopeType, scopeId, title?}` |
+| `GET /api/v1/conversation-threads/{threadId}` | 读取线程与 `sessions[]` |
+| `POST /api/v1/conversation-threads/{threadId}/sessions` | attach Session，body `{sessionId}` |
 
-### thread-scope-is-addressing-not-authorization
+错误码：
 
-- 裁定：`conversation_threads.scope_type` 是通信寻址，不是授权作用域。
-- 边界：不新增授权原子，不进入 `role_bindings` / `grants`；`workspace` 档在服务层 fail-closed。
-- 反例：把 thread scope 当作授权层，或拿它替代 `GrantAuthorizationService`。
-- 被否掉的替代方案：让 thread scope 参与授权求值——会让通信分组变成第二个权限来源。
+- `400 THREAD_SCOPE_INVALID`：scope 枚举或形状不合法，或 `scopeId` 不指向合法主体。
+- `403 THREAD_SCOPE_UNRESOLVED`：`workspace` scope。
+- `403 THREAD_WRITE_FORBIDDEN`：scope 不属于当前用户，或 attach 非本人 Session。
+- `404 THREAD_NOT_FOUND`：线程不存在或不可见。
+- `404 SESSION_NOT_FOUND`：attach 的 Session 不存在。
+
+## 5 不变式
+
+- Session 创建路径不变；thread 只能通过 attach 建立。
+- scope 是通信寻址，不是授权作用域；不进入 `role_bindings` 或 `grants`，也不替代 `GrantAuthorizationService`。
+- `workspace` scope 当前不可解析；不得用角色名或能力字符串临时放行。
+- 线程可见性只由 creator 决定，不因 Session 被 attach 而扩大。
+
+## 6 验证映射
+
+- 访问与 attach：`ThreadAccessService`、`ConversationThreadMvpIntegrationTest`。
+- 静态约束：`ThreadScopeResolutionScanTest` 禁止角色名特判。
+- wire：`spec/protocol/http/src/paths/` 的 conversation-thread 路由与 schema。

@@ -66,7 +66,7 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 2. **`budgetAccounting` 配置键**（`growth` 默认 / `cumulative` 回滚开关）：`growth` = 每次 `(input − cache_read) + output`（缓存命中的前缀不重复计费）；`cumulative` = `input + output`（旧口径，逐字节保持）。
 3. **字段缺失 fail-open**：provider 不报 cache 计数（字段 `absent`）⇒ 按 `input + output` 全额计，**绝不当 0 计**；上报 `0` 是真实未命中，同样全额计但记 `0` 的 cache。判据是「字段在不在」，不是「值是不是 0」。**禁止自算 tokenizer**。
 4. **与单次闸分工**：预算闸管**累计**，`CONTEXT_OVERFLOW` 单次闸管**峰值**，互不替代、阈值不改。缓存全命中的 900k 上下文可能只记账 2k，此时只有单次闸能拦下。
-5. **可复算恒等式**：`Σ(cumulative 口径 − growth 口径) = Σ cache_read`（按 run 逐次调用对齐）；durable 面为 `context_events` 的 `llm.usage`（带 `inputTokens` / `cacheReadInputTokens` / `outputTokens` / `budgetConsumed`）与 `chat_runs.budget_consumed`（可空；历史行 NULL，**不是 0**）。
+5. **可复算恒等式**：`Σ(cumulative 口径 − growth 口径) = Σ cache_read`（按 run 逐次调用对齐）；durable 面为 `context_events` 的 `llm.usage`（带 `inputTokens` / `cacheReadInputTokens` / `outputTokens` / `budgetConsumed`）与 `chat_runs.budget_consumed`（可空；NULL 表示未记录，**不是 0**）。
 
 验证映射：Agent `tests/unit/test_run_budget_accounting.py`、`tests/unit/test_langgraph_runner_budget.py`、`tests/unit/test_run_budget_resolution.py`、`tests/unit/test_chat_budget_error_sse.py`；CP `ConfigServiceTest`（预算键/越权/默认）、`ChatIntegrationTest#budgetExhaustedConvergesToFailedWithDurableDimension`；host E2E `packages/ui/e2e/real/run-budget-exhaustion.spec.ts`（`--batch=run-budget`）。
 
@@ -78,7 +78,7 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 2. **触发点与顺序**：生产截断点（`api/chat.py`）在 `truncate_for_run` 之前求值——先压工具正文、再量 inbound cap，顺序仍是 prune → inbound cap（.1）。触发估算复用同一套本地估值器（不引入第二套 tokenizer），且只决定**是否**压，不改 inbound cap、不改 `CONTEXT_OVERFLOW` 单次闸阈值。
 3. **保真三元组**：压缩前后逐项比较**工具调用清单**（`tool_call_id` / `tool_calls[].id`）、**审批 id**（`approvalRequestId`）、**文件路径**；三者是事实位，MUST NOT 被摘要或占位符吞掉。被替换的正文若含事实，占位符后追加一行 `[preserved facts] approvalRequestId=… path=…`，使 markdown 级读取仍能看见事实；不含事实的正文保持裸占位符（形状不变）。
 4. **失败不静默降级**：压完三元组不等 ⇒ 丢弃压缩结果、按**未压缩**历史继续，并记 `context_compaction_reverted reason=fidelity_mismatch`；压缩路径抛错 ⇒ 同样回退并记 `pruner_error`（含 stacktrace）。两种情形都在既有 `context.prune` 事件的 `compaction` 子对象里写 `reverted/reason/error/applied/mode/estimatedInputTokens/thresholdTokens`——不新增事件类型（CP 事件分类不在本节写范围），空 tombstones 的 `context.prune` 对投影是 no-op，故回退事件不会污染重建。
-5. **读数口径**：`budget` 模式未达阈值时节省 MUST 为 0（不得有 tombstone、不得改 messages）；达阈值时节省 = 压缩前后历史字符差（可算，不靠估计）。验收读数 R1–R4 见 `私有 evidence（未随仓库发布）`。
+5. **读数口径**：`budget` 模式未达阈值时节省 MUST 为 0（不得有 tombstone、不得改 messages）；达阈值时节省 = 压缩前后历史字符差（可算，不靠估计）。验收读数由 `test_context_compaction.py` 记录。
 6. **不变式**：本节 MUST NOT 放宽 `CONTEXT_OVERFLOW` 终态、MUST NOT 用摘要替代事实位、MUST NOT 在压缩失败时宣称已压缩。
 
 验证映射：Agent `tests/unit/test_context_compaction.py`（三模式 + 保真红/绿 + 抛错回退 + 节省可算）、`tests/unit/test_context_policy.py`（`contextCompaction` 解析与回落）、`tests/unit/test_tool_result_masking.py`（裸占位符形状不变）。
@@ -92,7 +92,7 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 5. **已知不覆盖（登记说明）**：流内截断（未收到收尾帧）仍归 `LLM_PROVIDER_STREAM_TRUNCATED`；工具调用参数被截断仍归 `LLM_TOOL_ARGUMENTS_TRUNCATED`；`openai-responses` 的非 `completed` 状态在解析层即 502，不进入截断判定。三者均不在本节判据内。
 6. **不变式**：MUST NOT 改变 `LLM_REQUEST_REJECTED` / `LLM_CREDENTIALS_INVALID` / `LLM_PROVIDER_UNREACHABLE` 的既有语义与文案；MUST NOT 让错误 detail 携带 provider 报文原文或凭据（分类只给安全 detail，报文只留在 `audit.error_bytes`）。
 
-验证映射：`packages/agent/tests/unit/test_error_classification.py`（12 正例 + 8 反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态）、`packages/agent/tests/unit/test_context_overflow_reachability.py`（真 loopback 400 报文 → 真 `ApiChatModel` → 真 `LangGraphRunner` 终态事件；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`）、`packages/agent/tests/unit/test_main.py`（litellm 旁路既有映射不变）、`packages/agent/tests/unit/test_api_request_runtime.py`（发送面既有 400 映射不变）。案例来源：`私有 evidence（未随仓库发布）` §B2/§B3 与 `私有 evidence（未随仓库发布）`。
+验证映射：`packages/agent/tests/unit/test_error_classification.py`（12 正例 + 8 反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态）、`packages/agent/tests/unit/test_context_overflow_reachability.py`（真实 loopback 400 报文 → 真 `ApiChatModel` → 真 `LangGraphRunner` 终态事件；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`）、`packages/agent/tests/unit/test_main.py`（litellm 旁路映射不变）、`packages/agent/tests/unit/test_api_request_runtime.py`（发送面 400 映射不变）。
 ## Agent Run 语义重复与无进展检测
 
  实现。与累计预算（上节）相互独立、可同时生效：预算约束「消耗总量」，本节约束「动作重复性与进展」，两类触发各自上报、各自终态归因（`RUN_BUDGET_EXHAUSTED` / `RUN_NO_PROGRESS`）。
@@ -146,6 +146,6 @@ sequenceDiagram
 
 ## 验证映射
 
-- 当前事实：`evidence/current-state.md`。
-- 事件与消费者：`evidence/consumer-matrix.md`。
-- 真实状态机、断线恢复和跨模块运行态：/V7，尚未宣称完成。
+- 当前实现：`packages/agent/src/xihe_agent/agent_runner` 与对应单测。
+- 事件与消费者：`spec/protocol/event-stream.md`。
+- 真实状态机、断线恢复和跨模块运行态：由 host E2E 覆盖。

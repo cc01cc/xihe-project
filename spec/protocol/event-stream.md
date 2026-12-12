@@ -2,9 +2,8 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`。
 > Owner：CP/Runtime/Agent 跨边界 owner。
-> 来源：；承接 Session 派生状态事件；-B 承接用户问答；
-> 承接自动化事件；收口七事件 wire、Action 与事务边界；
-> 承接 webhook.received。更新：2026-12-01。
+> 本文件覆盖 Session 派生状态事件、用户问答、自动化事件与 `webhook.received` 的 wire、Action 与事务边界。
+> 更新日期：2026-12-12。
 > 消费者：CP、UI、Agent、Runtime
 
 ## 1. Chat Session SSE
@@ -104,7 +103,7 @@
 - 事件是权威状态变化后写入的不可变事实；不是命令，也不是第二套业务状态。
 - 读取当前业务状态必须回源权威行；事件 payload 只放定位与最小事实。
 - 事件写入与权威状态变更同事务；事件插入失败必须回滚权威写入。
-- v1 事件目录封闭为 5.3 的八个 wire 名；新增、删除或改名必须新裁定并补兼容矩阵。
+- v1 事件目录封闭为 5.3 的八个 wire 名；新增、删除或改名必须同批更新目录与所有消费者。
 - 事件名、Action 名、filter 键与 actionSpec 都是封闭集合。
 - 禁止脚本、插件、类名、URL、JSONPath、SQL、正则与 feature-local trigger。
 - 事件没有全序承诺；顺序由 `revision`、`occurrenceKey` 或 durable 时间字段表达。

@@ -213,7 +213,7 @@ automation 使用 durable outbox / consumer record，不以进程内 after-commi
 - 订阅必须能按 actor、origin、subject/ref 范围过滤。
 - `excludeActor=true` 用于避免 leader 完成任务后再次触发自己。
 - leader 为 human 时使用 `notify_human`；leader 为 agent 时按配置选择 `wake_agent` 或 `start_agent_run`。
-- 若要表达 blocked 变化，使用独立的派生事件并新裁定；不得把 `blocked` 落成第四种持久状态。
+- 若要表达 blocked 变化，使用独立的派生事件；不得把 `blocked` 落成第四种持久状态。
 
 ### 10.5 Webhook
 

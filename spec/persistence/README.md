@@ -3,7 +3,7 @@
 > Contract status: `active`; implementation status: `partial`.
 > Canonical owner: CP persistence owner.
 > Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
-> Source: /; generated head 绑定最新迁移文件的引入提交。
+> Updated: 2026-12-12.
 
 本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界
 RLS 目标态、事务边界和 RAG seed 样例。
@@ -58,9 +58,9 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 ## 4. RLS 目标态
 
-当前已对 `document_chunks`、V243 的五个 harness 基础表、V255 的 ingress 表
-V256 的 DSH v4 投影表和 V258 的 raw replay 表执行 `ENABLE + FORCE ROW LEVEL SECURITY`。
-其他 workspace 表仍主要依赖 CP 应用层过滤；`rls.target=force` 是目标，不是已落地声明。
+当前已对 `document_chunks` 与全部 harness 接入、DSH v4 投影和 raw replay 表执行
+`ENABLE + FORCE ROW LEVEL SECURITY`。其他 workspace 表仍主要依赖 CP 应用层过滤；
+`rls.target=force` 是目标，不是已落地声明。
 
 RLS 不变式：
 
@@ -118,7 +118,7 @@ Agent 数据分区目标为 `principal | acting_user | workspace`：
 - 同 workspace 搜索、跨 workspace 搜索、跨 workspace 删除、RLS、维度与 audit 正反例。
 
 `spec/fixtures/rag/seed.sql` 只插入 `document_chunks`，不建表、不建角色、不写真实凭据。
-它必须在隔离 PostgreSQL 17 + pgvector 中、V235 之后重放；不得对开发库或安装器库执行。
+它必须在隔离 PostgreSQL 17 + pgvector 中、`document_chunks` 建表之后重放；不得对开发库或安装器库执行。
 
 ## 7. 自检
 
@@ -144,9 +144,9 @@ node spec/persistence/verify.mjs
 
 `persistence-manifest.json#knownGaps` 是机器可读的差集清单。
 
-- `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层
-  但本轮 fixture 固定使用 user 层，不把未落地层写成事实。
-- 除 `document_chunks` 与 V243/V255/V256/V258 的 harness 表外，其他 workspace 表的
-  `FORCE RLS` 仍是目标态；在后续迁移与双 workspace 探针落地前，不得宣称表级 RLS 已全覆盖。
+- `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
+  但 fixture 固定使用 user 层，不把未落地层写成事实。
+- 除 `document_chunks` 与全部 harness 表外，其他 workspace 表的 `FORCE RLS` 仍是目标态；
+  在双 workspace 探针落地前，不得宣称表级 RLS 已全覆盖。
 
 这些差集不阻塞 manifest/fixture 作为跨语言基线，但改变任一条都属于契约变更。

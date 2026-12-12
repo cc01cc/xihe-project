@@ -1,10 +1,13 @@
-# Provider Platform Delta
+# Provider 平台契约
 
-Status: proposed implementation slice for.
+> 契约状态：`active`
+> 实现状态：`implemented`。endpoint profile、capability、discovery 与 profile 持久化已落地。
+> Owner：CP Provider platform
+> 消费者：CP Provider connection、Agent LLM transport、UI ProviderHub
+> 更新日期：2026-12-12
 
-This file records only deltas not yet projected into `spec/protocol/http/openapi.yaml`.
-The existing Provider connection, credential lease and public API contracts remain authoritative
-until the OpenAPI and UI types are regenerated in a separate contract batch.
+本文定义 provider endpoint、capability、model discovery、transport header 与 connection profile 的当前规则。
+公开 wire 以 `spec/protocol/http/openapi.yaml` 为准；本文不复制 endpoint schema。
 
 ## Endpoint Profile
 
@@ -46,8 +49,8 @@ until the OpenAPI and UI types are regenerated in a separate contract batch.
   failure and does not fall back to manual models.
 - Discovered metadata preserves `id`, display name, context window, maximum output tokens, reasoning
   evidence and input modalities when the provider supplies them.
-- No tool or vision capability is inferred from a model name or a provider brand. The existing
-  `chat`/`image` display heuristic remains until the model-metadata contract batch.
+- No tool or vision capability is inferred from a model name or a provider brand.
+  没有模型元数据时，`chat`/`image` 只用于显示分类，不参与能力判定。
 
 ## Transport Headers
 
@@ -60,25 +63,18 @@ until the OpenAPI and UI types are regenerated in a separate contract batch.
 
 ## Persistence
 
-- `provider_connections.model_discovery` remains the single source for discovery intent. V244 extends
-  its check constraint with `auto`; the profile document does not duplicate the mode.
-- V244 adds one `provider_connection_profiles` row per connection for the versioned endpoint
-  capability evidence/overrides and transport-header document.
-- Existing rows receive an explicit `V244_LEGACY` marker. Create, update and verify derive and persist
-  the current profile; an unknown document version, unknown field or invalid value is rejected.
-- Local/private endpoint modes require a non-empty authority allowlist. The runtime policy still has
-  to grant loopback/private access; a stored profile cannot widen operator policy.
-- Ordinary workspace writers still go through the existing connection ownership check. A profile is
-  not a second mutation route for INSTANCE-shared connections.
-- The effective capability and non-sensitive transport headers are returned on the connection view;
-  OpenAPI and generated UI types remain a separate contract batch.
+- `provider_connections.model_discovery` 是 discovery intent 的唯一来源，CHECK 允许 `auto`。
+- `provider_connection_profiles` 每条 connection 一行，保存 endpoint 能力证据与覆盖、以及非敏感 transport header 文档。
+- 创建、更新与验证都会派生并持久化当前 profile；未知版本、未知字段或非法值拒绝。
+- Local/private endpoint 需要非空 authority allowlist；运行时策略仍须授予 loopback/private；存储的 profile 不能放宽 operator policy。
+- 普通 workspace 写入仍走既有 connection ownership 检查；profile 不是 INSTANCE-shared connection 的第二条修改通道。
+- Connection view 返回 effective capability 与非敏感 transport header。
 
 ## Model Catalog Cache
 
 - Remote model discovery is cached per connection revision and a fingerprint of endpoint, discovery
   mode, manual list, user and workspace.
-- The cache TTL is 60 seconds. An internal `refresh=true` call bypasses the cache; the public API and
-  OpenAPI projection remain deferred.
+- The cache TTL is 60 seconds. An internal `refresh=true` call bypasses the cache.
 - Manual fallback results are cached under the same key, so an absent `/models` endpoint does not
   produce a request storm.
 

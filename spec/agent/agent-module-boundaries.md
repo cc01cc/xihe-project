@@ -1,65 +1,73 @@
-# Agent 模块结构规范（M1 冻结草案）
+# Agent 模块结构规范
 
-> 契约状态：`active`（ 实施完成；2026-10-10 归档时自 PLAN-local spec 晋升）
-> 实现状态：`implemented`（A03 `develop` `01a0f4a3`；来源 ）
+> 契约状态：`active`
+> 实现状态：`implemented`。模块拆分、依赖方向与运行行为均已落地。
 > Owner：Agent owner
-> 消费者：Agent 包内实现者、（后续 Guidance/Runner 适配方）、审查者
-> 来源：证据（`evidence/m0-boundaries.md`、`review/round-0.md`）与 Round 1/2 审查
-> 日期：2026-10-09
+> 消费者：Agent 包内实现者、审查者
+> 更新日期：2026-12-12
 
-## 1. 范围
+## 1 范围
 
-本文冻结 `packages/agent` 包内的模块职责、目录归属、依赖方向和例外，作为新增/调整 Agent 代码的结构依据。它细化 `A03-xihe/spec/architecture/module-boundaries.md`（跨模块四模块边界）与 `A03-xihe/spec/agent/execution.md`（执行模型/接口事实源），不重复定义跨模块通信、HTTP schema 或事件 payload。
+本文定义 `packages/agent` 包内的模块职责、目录归属、依赖方向与运行行为不变量，作为新增或调整 Agent 代码的结构依据。
 
-## 2. 模块职责与目录归属
+本文细化 [`architecture/module-boundaries.md`](../architecture/module-boundaries.md) 的跨模块边界与 [`execution.md`](execution.md) 的执行模型，不重复定义跨模块通信、HTTP schema 或事件 payload。
 
-| 职责 | 归属（目标） | 现状 → 目标 |
-|---|---|---|
-| App composition root | `src/xihe_agent/main.py` | 保留 lifespan/config refresh/CrashRecovery/Registry/watcher 编排与 app 装配；**收窄**：HTTP 路由、请求 schema、路由级错误映射移出 |
-| HTTP 路由 + 请求 schema + 路由级错误映射 | `src/xihe_agent/api/`（按域分组：`chat.py`、`approval.py`、`judge.py`、`user_question.py`、`misc.py`、`template_probe.py`、`checkpoint_*_probe.py`） | 已按域拆出；`llm/models.py` 只保留进程内 catalog resolver，不注册 HTTP 路由 |
-| Application-facing 编排接口 | `src/xihe_agent/interfaces/agent_runner.py` | 保持不变；`stream`/`create_agent` 契约冻结（见 §5 观察项） |
-| LangGraph 执行编排（AgentRunner 实现） | `src/xihe_agent/agent_runner/langgraph_runner.py` | 保留 `stream` 编排（事件写入顺序见 §4）；框架细节按 §3 拆出 |
-| LangChain 工具适配 | `src/xihe_agent/agent_runner/tool_adapter.py` | **迁入** `LCToolAdapter`（现 `langgraph_runner.py:555-766`）；消除 registry/supervisor 对 runner 私有符号的跨层引用 |
-| LangGraph 建图 | `src/xihe_agent/agent_runner/graph_builder.py` | **新增**：`create_react_agent` 直调唯一归属；`registry.py`、`supervisor.py` 经其建图 |
-| Worker 配置/启停/持久化 | `src/xihe_agent/registry/registry.py` | 保留配置/启停/文件持久化职责；`_get_tools_for_worker` 转公开（supervisor 现引用私有符号） |
-| Supervisor 编排 | `src/xihe_agent/agent/supervisor.py` | registry/built-in 分支逻辑不变；建图经共享 `graph_builder` |
-| CP durable 事件/上下文客户端 | `src/xihe_agent/context/` | 保持不变；CP 是 EventStore/Projection 唯一 owner |
-| 框架事件投影/SSE 适配 | `src/xihe_agent/adapters/` | 保持不变 |
+## 2 模块职责与目录
 
-## 3. 依赖方向（允许 →，禁止 ←）
+| 职责 | 目录 |
+|---|---|
+| App composition root | `src/xihe_agent/main.py` |
+| HTTP 路由、请求 schema、路由级错误映射 | `src/xihe_agent/api/`，按域分文件 |
+| 进程内模型 catalog resolver | `src/xihe_agent/llm/` |
+| Application-facing 编排接口 | `src/xihe_agent/interfaces/agent_runner.py` |
+| LangGraph 执行编排 | `src/xihe_agent/agent_runner/langgraph_runner.py` |
+| LangChain 工具适配 | `src/xihe_agent/agent_runner/tool_adapter.py` |
+| LangGraph 建图 | `src/xihe_agent/agent_runner/graph_builder.py` |
+| Worker 配置、启停与持久化 | `src/xihe_agent/registry/registry.py` |
+| Supervisor 编排 | `src/xihe_agent/agent/supervisor.py` |
+| CP durable 事件与上下文客户端 | `src/xihe_agent/context/` |
+| 框架事件投影与 SSE 适配 | `src/xihe_agent/adapters/` |
 
-```
-api/ → interfaces/
+`main.py` 负责 lifespan、配置 refresh、CrashRecovery、Registry、watcher 编排与 app 装配，不注册 HTTP 路由，也不承载请求 schema 或路由级错误映射。
+
+## 3 依赖方向
+
+```text
+api/          → interfaces/
 agent_runner/ → interfaces/
-registry/ → agent_runner/graph_builder + agent_runner/tool_adapter + interfaces/
-agent/（supervisor）→ agent_runner/graph_builder + agent_runner/tool_adapter + interfaces/
-main.py → api/ + 各模块 public 入口
-interfaces/ →（零 LangChain/LangGraph 依赖）
-api/ →（零 LangGraph 依赖）
+registry/     → agent_runner/graph_builder + agent_runner/tool_adapter + interfaces/
+agent/        → agent_runner/graph_builder + agent_runner/tool_adapter + interfaces/
+main.py       → api/ + 各模块 public 入口
+interfaces/   → 零 LangChain/LangGraph 依赖
+api/          → 零 LangGraph 依赖
 ```
 
-- 禁止跨层引用他人私有符号（前缀 `_`）；`_get_tools_for_worker` 公开化是唯一既存例外转正。
-- `create_react_agent`（`langchain.agents.create_agent`）只允许出现在 `agent_runner/graph_builder.py` 与 `agent_runner/langgraph_runner.py`（runner 内 `:842` 建主图保留）。
+- 禁止跨层引用他人私有符号（前缀 `_`）。
+- `create_react_agent` 只允许出现在 `agent_runner/graph_builder.py`；其他模块必须经 `graph_builder` 建图。
+- `interfaces/` 不依赖 LangChain 或 LangGraph；`api/` 不依赖 LangGraph。
 
-## 4. 运行行为不变量（M3 验收基准）
+## 4 运行行为不变量
 
-- Runner 事件写入：`prompt.admitted` 建图前 → `context.prune`（prune 触发，tombstone）→ `tool.called`/`tool.result`（工具路径，必需 append 失败收敛 Run 失败）→ `assistant.responded`（非取消且有响应）；usage/error 在对应终态前发出。
-- branch 不匹配 fail-closed；`/chat` supervisor 分支保持当前不可达（`ApprovalExecutorUnsupportedError` 先于 builder 调用）。
-- 装配行为：lifespan 启动/停机顺序、配置 refresh 原子替换、请求级 workspace/MCP 作用域、共享运行时状态不变。
-- Wire：Agent→CP append 实际行为（`POST /internal/v1/context/{sessionId}/events`，CP 返回 200+`sequence/eventType/created_at`）为基线（OpenAPI 201 偏差已登记）；SSE `event:`/`data:` 与 chat 请求头透传不变。
+Runner 事件写入顺序：
 
-## 5. 观察项
+1. `prompt.admitted` 在建图前写入。
+2. `context.prune` 在 prune 触发时写入，并带 tombstone。
+3. `tool.called` / `tool.result` 在工具路径写入；必需 append 失败时 Run 必须失败。
+4. `assistant.responded` 在非取消且有响应时写入。
+5. usage 与 error 在对应终态前发出。
 
-- `AgentRunner.create_agent`（`interfaces/agent_runner.py:76-82`）：全包搜索无生产调用方；**保留接口**，登记为无消费者观察项，契约清理后置单独裁定（用户裁定 2026-10-10，review/round-2 #13）。
-- `main.py` 模块级 `agent_runner`（`main.py:253`）：无调用方，M2 已移除（移除前全包符号重扫）。
-- `litellm>=1.68.0` manifest 下限 vs lock `1.101.0`：依赖维护事项，不在本结构计划内。
-- `GET /internal/v1/context/{id}/events` 返回行缺 `created_at`，`CPEventStoreClient._event_from_dict`（`store_client.py:139`）list 解码会 KeyError：CP/客户端文档偏差（M3 发现），append/latest/snapshot 链路不受影响；后续单独跟进。
-- Agent→CP append 的非 null `correlation_id` 必须解析到 durable Run（否则 404 RUN_NOT_FOUND，CP 分支派生契约）：真实 run correlation 由 CP 派发 runId 绑定，session-global append 用 null（M3 确认）。
+其他约束：
 
-## 6. 验证映射
+- branch 不匹配时 fail-closed。
+- `/chat` supervisor 分支不可达时，`ApprovalExecutorUnsupportedError` 先于 builder 调用。
+- lifespan 启动/停机顺序、配置 refresh 原子替换、请求级 workspace/MCP 作用域与共享运行时状态不得被模块拆分改变。
+- Agent→CP append 使用 `POST /internal/v1/context/{sessionId}/events`；SSE `event:`/`data:` 与 chat 请求头透传保持不变。
+- 非 null `correlation_id` 必须解析到 durable Run，否则返回 404 `RUN_NOT_FOUND`；session-global append 使用 null。
+
+## 5 验证映射
 
 | 规范条款 | 验证 |
 |---|---|
-| 目录/依赖方向 | V5；/ 落地后 `ruff check src/` + 全包 import 扫描 |
-| 行为不变量 | V10/V11；受影响单测 + / 真实链路 |
-| 观察项处置 | V6（spec 晋升 + DEV/AGENTS 同步） |
+| 目录与依赖方向 | `ruff check src/` 与全包 import 扫描 |
+| 运行行为不变量 | 受影响单测与 host E2E |
+| `create_react_agent` 唯一归属 | 全包符号扫描 |

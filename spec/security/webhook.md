@@ -70,25 +70,12 @@ HMAC-SHA256(secret, timestamp + "." + nonce + "." + rawBody)
 
 Action 只由 automation delivery worker 执行。actionSpec 仍为固定字段；webhook body 不得成为任意命令或任意 prompt。
 
-## 7. 决策
+## 7. 入站规则
 
-### Reject before durable write
-
-- 裁定：签名、时间窗、nonce、大小与速率失败一律在 receipt/event 写入前拒绝。
-- 边界：只覆盖外部 webhook ingress；不改变其他七事件的同事务发布语义。
-- 反例：拒绝请求仍留下 `webhook_receipts` 或 `trigger_events` 行，即判违规。
-- 被否掉的替代方案：先写 receipt 再校验。否，因为失败请求会污染幂等身份并让重放不可区分。
-
-### One endpoint per subscription
-
-- 裁定：每个 webhook 订阅只能有一个 endpoint，endpoint 与订阅同事务创建。
-- 边界：订阅管理面可以禁用 endpoint；不允许一个订阅注册多个入站 secret。
-- 反例：同一订阅出现两个 enabled endpoint，或轮换 secret 时修改旧 endpoint 而非新建，即判违规。
-- 被否掉的替代方案：一个订阅多 endpoint 扇出。否，因为它会让 eventKey 中的 subscription 身份不再唯一对应入站事实。
-
-### Action only on delivery
-
-- 裁定：webhook 请求线程不得执行 Action，只登记事实；Action 由 delivery worker 执行。
-- 边界：`notify_human`、`start_agent_run`、`start_workspace_job` 都走既有 delivery 路径。
-- 反例：webhook 请求内出现 `SessionWakeupService.wakeup`、`WorkspaceJobStartService` 或 `ChatRun` 写入，即判违规。
-- 被否掉的替代方案：请求内同步执行 Action。否，因为外部请求延迟与失败会直接变成平台执行状态。
+- 签名、时间窗、nonce、大小与速率失败一律在 receipt/event 写入前拒绝。
+  拒绝请求不得留下 `webhook_receipts` 或 `trigger_events` 行。
+- 每个 webhook 订阅只能有一个 endpoint，endpoint 与订阅同事务创建。
+  订阅管理面可以禁用 endpoint；不得为一个订阅注册多个入站 secret。
+- webhook 请求线程不得执行 Action，只登记事实；Action 由 delivery worker 执行。
+  `notify_human`、`start_agent_run`、`start_workspace_job` 都走 delivery 路径。
+  请求线程内不得调用 `SessionWakeupService.wakeup`、`WorkspaceJobStartService`，也不得写 `ChatRun`。

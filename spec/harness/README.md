@@ -5,8 +5,7 @@
 > Profile：`files/harness`
 > Owner：CP files / harness history owner
 > 消费者：CP harness importer、历史浏览 UI、Agent 历史检索工具面
-> 来源：至
-> 更新：2026-12-04
+> 更新日期：2026-12-12
 
 本目录只做入口与命名索引；规范条款归 `spec/files/harness-history-import.md`
 HTTP delta 归 `spec/harness-history-delta.md`。本文件不复制第二份正文。
@@ -53,7 +52,7 @@ harness_<harnessKind>_<formatMajor>_<object>
 | 版本化投影域 | sessions、events、edges、tasks、todos、subagents、attachments | 可重建 |
 | Raw snapshot/replay | 原始会话压缩副本或引用、版本戳、offset | 原始事实源 |
 
-接入层已落表（V255）：
+接入层表：
 
 | 表 | 职责 |
 | --- | --- |
@@ -64,16 +63,15 @@ harness_<harnessKind>_<formatMajor>_<object>
 `HarnessFormatRegistry` 从 adapter 自声明的支持矩阵构建；DSH 以 session
 header `version` 为唯一判定键。未知主版本 fail closed：只写 source 检测与
 import item，不写 `harness_sessions`/`harness_events`；低置信度只写
-`metadata_only`。V255 的两张 ingress 表同样 ENABLE/FORCE RLS。
+`metadata_only`。两张 ingress 表同样 ENABLE/FORCE RLS。
 
 外部历史 MUST NOT 写入 XH 原生 `sessions`、`messages`、`chat_runs`
 `workspace_tasks`、`team_tasks`，也 MUST NOT 默认进入 Agent 上下文。
 
-## DSH v4 实测定准
+## DSH v4 源格式
 
-- 版本：739/739 个会话 header `version=4`；root 138，child 601。
-- 树：601/601 `parentSession` 可解析；`delegationDepth=parent+1`；
-  depth 0/1/2 分别为 138/593/8。
+- 版本：session header 的 `version=4` 是唯一判定键。
+- 树：`header.parentSession` 可解析；`delegationDepth=parent+1`。
 - 身份：`header.id`；父子：`header.parentSession`；物理目录不表达树。
 - 审批：`approval/asked` + `approval/decided`；没有 request/response/decision。
 - 任务板：`team/task` v2，按 `(teamId, task.id)` 只接受更高 revision；
@@ -84,7 +82,7 @@ import item，不写 `harness_sessions`/`harness_events`；低置信度只写
 
 ## DSH v4 投影域
 
-V256 建立独立域，统一前缀 `harness_dsh_v4_`：
+独立投影域统一前缀 `harness_dsh_v4_`：
 
 | 表 | 内容 |
 | --- | --- |
@@ -113,14 +111,14 @@ V256 建立独立域，统一前缀 `harness_dsh_v4_`：
 
 - `content_text` 与 `data_json` 单条上限 32,000 字符；超限写
   `payload_truncated=true`。
-- `payload_file_id` 暂为 `NULL`：本卡不伪造 files/blob 引用；完整原文
+- `payload_file_id` 暂为 `NULL`：本契约不伪造 files/blob 引用；完整原文
   外置与回放统一由 raw snapshot/replay 接入。
 - 最小 generic 事件仍由 `HarnessEventBodyStore` 在超过 inline 阈值时写入
   CP files/blob，并回填 `harness_events.raw_file_id`。
 
 ## Raw snapshot 与 replay
 
-V258 新增两张接入层表：
+Raw snapshot 与 replay 表：
 
 | 表 | 内容 |
 | --- | --- |
@@ -161,7 +159,7 @@ POST /api/v1/harness/sessions/{sourceSessionId}/replay
 - `409 HARNESS_REPLAY_MISMATCH`：字节 hash、frame 元数据、投影 hash 或
   既有计数不一致。
 
-保留与清理（V259）：
+保留与清理：
 
 - `harness_raw_snapshots` 记录 `owner_user_id`、`retain_until`
   `deletion_state`、`purged_at`。
