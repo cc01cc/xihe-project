@@ -7,7 +7,7 @@
  * - 派生值（compose project / 库名 / host root / 日志目录 / 运行时状态目录）；
  * - `.env.dev` 的 stack-1 基线必须与内置表一致（改端口时两侧同批更新）。
  *
- * 跑法：`node --test scripts/lib/stack-ports.test.mjs`
+ * 跑法：`node --test packages/xhkit/src/lib/stack-ports.test.mts`
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

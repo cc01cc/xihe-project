@@ -9,7 +9,7 @@
  * - `XIHE_E2E_EXTERNAL_SERVER=1`：不设则 config 的 `webServer` 自己起 `pnpm dev`，
  *   对已占用的栈端口直接报 `http://localhost:12640 is already used`。
  * 本 runner 把这层「端口 + 外部服务」的推导固化成一条命令：栈 id 由 `--stack` 给，
- * 端口从 SSOT `scripts/lib/stack-ports.mjs` 派生（**不硬编码 12640**），起跑前先探活，
+ * 端口从 SSOT `packages/xhkit/src/lib/stack-ports.mts` 派生（**不硬编码 12640**），起跑前先探活，
  * 端口没人听就**显式失败**（退出码 3）并给出起栈命令，绝不静默回落 12750。
  *
  * 契约：

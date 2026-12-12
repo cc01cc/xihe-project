@@ -23,6 +23,7 @@ from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError, ChatApiType,
 from xihe_agent.llm.error_classification import (
     LLM_PROVIDER_UNREACHABLE,
     LLM_TOOL_ROUTE_UNSUPPORTED,
+    LLM_VISION_ROUTE_UNSUPPORTED,
     classify_output_truncation,
     classify_rejected_body,
 )
@@ -269,7 +270,7 @@ class ApiSender:
         # attempt opens: the apiType is not declared vision-capable, or this build has
         # no renderer for it. Neither may degrade into dropping the image silently.
         if images_non_empty(body) and not vision_route_supported(self.api_type.id, self.vision_supported):
-            raise ApiRequestError("LLM_VISION_ROUTE_UNSUPPORTED")
+            raise ApiRequestError(LLM_VISION_ROUTE_UNSUPPORTED)
         if self._dispatch is None:
             raise ApiRequestError("CP_DISPATCH_REQUIRED", 503)
         # PLAN-0508: one bounded progress/terminal attempt per HTTP dispatch.

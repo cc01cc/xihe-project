@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 
 import { E2E_COMMANDS } from "../src/e2e.mts";
 import { L2_COMMANDS } from "../src/l2.mts";
-import { PERF_COMMANDS } from "../src/perf.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const src = path.join(root, "src");
@@ -22,7 +21,7 @@ function run(args) {
 }
 
 test("domain commands point at package-owned scripts", () => {
-    for (const commands of [E2E_COMMANDS, PERF_COMMANDS, L2_COMMANDS]) {
+    for (const commands of [E2E_COMMANDS, L2_COMMANDS]) {
         for (const command of Object.values(commands)) {
             assert.ok(existsSync(path.join(src, command.script)), command.script);
         }
@@ -30,7 +29,7 @@ test("domain commands point at package-owned scripts", () => {
 });
 
 test("tool help is discoverable without running a probe", () => {
-    for (const name of ["e2e", "perf", "l2"]) {
+    for (const name of ["e2e", "l2"]) {
         const result = run([name, "--help"]);
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, new RegExp(`xhkit ${name} <command>`));
@@ -52,7 +51,7 @@ test("log help is forwarded to the package-owned implementation", () => {
 });
 
 test("unknown tool command is a usage error", () => {
-    const result = run(["perf", "missing"]);
+    const result = run(["l2", "missing"]);
     assert.equal(result.status, 4);
     assert.match(result.stderr, /未知命令/);
 });

@@ -69,7 +69,7 @@ function pairedJar({ dir, treeMode = 'same', commit = SNAP_COMMIT } = {}) {
   const written = writeSidecarForJar({
     projectDir: dir,
     jarPath,
-    writtenBy: 'scripts/e2e-host.mjs',
+    writtenBy: 'packages/xhkit/src/e2e-host.mts',
     run: fakeGit({ treeMode, commit }),
     // Pin the clock to the jar's mtime so the write-lag guard never depends on test speed.
     now: () => jarMtimeMs,

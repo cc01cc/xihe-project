@@ -35,10 +35,10 @@
  * not exceed the pinned `maxEntries`.
  *
  * Usage:
- *   node internal/A03-xihe/scripts/check-atom-evaluated.mjs
- *   node internal/A03-xihe/scripts/check-atom-evaluated.mjs --root <repoRoot>
- *   node internal/A03-xihe/scripts/check-atom-evaluated.mjs --exemptions <file>
- *   node internal/A03-xihe/scripts/check-atom-evaluated.mjs --selftest
+ *   node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts
+ *   node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts --root <repoRoot>
+ *   node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts --exemptions <file>
+ *   node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts --selftest
  *
  * Exit: 0 PASS / 1 finding / 2 usage or environment (nothing scanned is not green).
  */

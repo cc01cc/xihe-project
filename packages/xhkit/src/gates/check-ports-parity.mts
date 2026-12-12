@@ -2,7 +2,7 @@
 /**
  * PLAN-0612 T1.4-adjacent：端口分配**对照**（A03 事实源 vs ONE 分配文档）。
  *
- * 为什么单独一个门：A03 运行时不依赖 ONE（`scripts/lib/stack-ports.mjs` 是事实源），
+ * 为什么单独一个门：A03 运行时不依赖 ONE（`packages/xhkit/src/lib/stack-ports.mts` 是事实源），
  * 但"事实源"与 one 的端口**分配文档/编排镜像**仍需防止漂移。本脚本只在 ONE 存在时
  * 做逐项比对；ONE 不存在时**显式 skip**（不是失败），保证单独 clone 可运行。
  *

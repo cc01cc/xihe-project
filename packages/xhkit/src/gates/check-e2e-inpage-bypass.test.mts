@@ -3,7 +3,7 @@
  * `scripts/check-e2e-inpage-bypass.mjs` 自测（PLAN-0687 T2.1）。
  *
  * 覆盖正反例：允许通道标注 / allowlist / 注释与字符串误判 / 反例探针（注入 bypass 写法必须红）。
- * 跑法：`node --test scripts/__tests__/check-e2e-inpage-bypass.test.mjs`
+ * 跑法：`node --test packages/xhkit/src/gates/check-e2e-inpage-bypass.test.mts`
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

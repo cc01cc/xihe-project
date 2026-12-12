@@ -5,7 +5,7 @@
  * 结构（对应 design.md §8）：
  * - **纯判定**（T1–T13）：直接测 `lib/e2e-host-cli.mjs`，覆盖 warn / refuse / ok 三类返回，
  *   断言消息里同时有"冲突双方取值"与"可执行修法"（只说"参数冲突"等于没解决问题）。
- * - **真进程**（I1–I9）：用 `spawnSync` 跑 `scripts/e2e-host.mjs --check-cli`，断言真实退出码与
+ * - **真进程**（I1–I9）：用 `spawnSync` 跑 `packages/xhkit/src/e2e-host.mts --check-cli`，断言真实退出码与
  *   stderr/stdout。这一层是这块功能唯一可信的验收方式 —— 判定写对了但接线错了，单测全绿也一样
  *   拦不住坑。
  * - **"绝不启动任何进程"硬断言**（I9）：固定端口 + 前后目录快照 + 输出无 boot 标记 + 用时上限。

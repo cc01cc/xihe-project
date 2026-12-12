@@ -16,7 +16,7 @@
  *     - `LoggingConfigInitializer.parseLogLevel` -> calls `toUpperCase()` itself
  *   Uppercase is the only spelling all three accept.
  *
- * Run: `node --test scripts/env-log-level.test.mjs` (from the A03 repo root).
+ * Run: `node --test packages/xhkit/src/env-log-level.test.mts` (from the A03 repo root).
  * Zero dependencies.
  */
 import assert from 'node:assert/strict';

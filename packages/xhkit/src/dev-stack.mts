@@ -39,7 +39,7 @@
  *   the stricter reading of "healthy" (facts + cross-check), which can only turn 0 into 1 for a
  *   stack that is lying about itself.
  *
- * - Stack ports come from this repo's `scripts/lib/stack-ports.mjs` deriveStack() (PLAN-0612:
+ * - Stack ports come from this repo's `packages/xhkit/src/lib/stack-ports.mts` deriveStack() (PLAN-0612:
  *   the port fact source belongs to A03; no parent-directory lookup).
  * - Works from the main checkout and from `.worktrees/<name>`: project root defaults
  *   to the directory that contains this script; `--cwd` points it at another checkout.
@@ -617,7 +617,7 @@ let childEnv = Object.freeze(withoutStackTokenEnv(makeChildEnv({
 /* ------------------------------------------------------- lease (PLAN-0694) */
 
 // 三层真相：租约（意图）/ 监听（事实）/ pid（佐证）。本段只做**采集与合成**；判定逻辑全在
-// `scripts/lib/stack-lease.mjs`（纯函数、可单测、不碰系统），这里不重复实现任何阈值。
+// `packages/xhkit/src/lib/stack-lease.mts`（纯函数、可单测、不碰系统），这里不重复实现任何阈值。
 
 /**
  * 本实例身份：同一台机器 + 同一棵 checkout（`XIHE_INSTANCE_ID` 可覆盖）。

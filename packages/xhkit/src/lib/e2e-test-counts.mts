@@ -8,7 +8,7 @@
  * green run covered zero cases. The runner now reads the report it asked Playwright to write
  * and treats the numbers as part of the verdict.
  *
- * Pure functions only (no fs, no env): `scripts/e2e-host.mjs` owns the I/O so the decision
+ * Pure functions only (no fs, no env): `packages/xhkit/src/e2e-host.mts` owns the I/O so the decision
  * itself stays unit-testable without a stack.
  */
 

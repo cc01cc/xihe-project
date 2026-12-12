@@ -18,7 +18,6 @@ const COMMANDS: ToolCommands = {
     agent: { script: "stack-run.mts", summary: "run the Agent service for the active stack" },
     cp: { script: "stack-run.mts", summary: "run the Control Plane for the active stack" },
     runtime: { script: "stack-run.mts", summary: "run the Runtime for the active stack" },
-    "wait-cp": { script: "wait-for-cp.mts", summary: "wait for Control Plane readiness" },
     watch: { script: "dev-host-watch.mts", summary: "watch the host stack and restart unhealthy services" },
     "import-config": {
         script: "dev-host-import-config.mts",

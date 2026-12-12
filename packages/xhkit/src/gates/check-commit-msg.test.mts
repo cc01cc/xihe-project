@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `scripts/check-commit-msg.mjs` 的**参数契约**自测（task-128，BL-477）。
+ * `packages/xhkit/src/gates/check-commit-msg.mts` 的**参数契约**自测（task-128，BL-477）。
  *
  * 为什么单单为参数写测试：这门禁的结论只有在"参数真的按预期生效"时才有意义，而改前它是
  * 逐个 `argv.includes("--xxx")` 探测的 —— 认不出的参数被**静默丢掉**，命令照常 PASS。
@@ -13,7 +13,7 @@
  * 1) **未知参数 / 缺值 / 互斥组合 ⇒ exit 2 + usage，绝不进入校验**（stdout 不许有结论）；
  * 2) **合法参数的路径不变**：退出码契约 0/1/2、输出格式、`--range` 的 span 真的等于所给区间。
  *
- * 跑法：`node --test scripts/check-commit-msg.test.mjs`
+ * 跑法：`node --test packages/xhkit/src/gates/check-commit-msg.test.mts`
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

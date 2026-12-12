@@ -18,7 +18,7 @@
  * 观测点（行为级，不靠读源码）：`node packages/xhkit/src/e2e-host.mts --plan-only` 干跑**同一批 `enter()`
  * 语句**（重活短路：不重建、不跑 preflight、不起栈），打印 declared（计划）与 executed（实际进入
  * 顺序）。因为干跑走的就是生产路径上那两条语句，把 gate 连同 `enter()` 一起搬走 ⇒ executed 变形
- * ⇒ `--plan-only` exit 1 ⇒ 单测真的红。`scripts/lib/e2e-host-boot-phases.test.mjs` 的 T5 就是这么
+ * ⇒ `--plan-only` exit 1 ⇒ 单测真的红。`packages/xhkit/src/lib/e2e-host-boot-phases.test.mts` 的 T5 就是这么
  * 断言的（正例贴输出、负例见 task-86 回报里的漂移实测）。
  */
 

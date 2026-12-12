@@ -157,7 +157,7 @@ test("both CP launch paths inject the resolved stack UUID into child env", () =>
 // The product default is "no seeded admin" (application.properties ships
 // cp.bootstrap.seed-admin=${XIHE_SEED_ADMIN:false} so a fresh install reaches /onboarding).
 // The dev lanes keep the old convention (an empty database already has admin@xihe.local):
-// scripts/dev-stack.mjs injects only XIHE_DEV_ADMIN_PASSWORD and expects DataSeeder to
+// packages/xhkit/src/dev-stack.mts injects only XIHE_DEV_ADMIN_PASSWORD and expects DataSeeder to
 // create the row, and reset-admin is UPDATE-only => without the opt-in the first stack
 // start on an empty database leaves nobody able to log in.
 // These three tests pin the wiring: one for each of the two spawn paths plus the

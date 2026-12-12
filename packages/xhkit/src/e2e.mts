@@ -7,10 +7,6 @@ const HELP: ToolHelp = {
 };
 
 export const E2E_COMMANDS: ToolCommands = {
-    compose: {
-        script: "e2e/compose.mts",
-        summary: "run the frozen docker-compose E2E lane",
-    },
     host: {
         script: "e2e-host.mts",
         summary: "run the isolated host E2E lane",
@@ -30,10 +26,6 @@ export const E2E_COMMANDS: ToolCommands = {
     detached: {
         script: "e2e-host-detached.mts",
         summary: "run the host E2E lane in a detached watchdog process",
-    },
-    "screenshot-preflight": {
-        script: "gate-screenshot-preflight.mts",
-        summary: "check the screenshot gate preconditions",
     },
 };
 

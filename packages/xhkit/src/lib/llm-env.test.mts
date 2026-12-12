@@ -7,7 +7,7 @@
  * MiMo key (BL-205 ①). The fake lanes are asserted value-for-value against the pre-refactor
  * behaviour, so "extract, don't change" is a fact rather than an intention.
  *
- * Run: node --test scripts/lib/llm-env.test.mjs
+ * Run: node --test packages/xhkit/src/lib/llm-env.test.mts
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

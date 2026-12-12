@@ -358,7 +358,7 @@ function formatFinding(f) {
 function writeBaseline(path, findings) {
     const lines = [
         "# e2e 证据落点基线（只减不增）：file:line CODE landing",
-        "# 由 `node internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs --update-baseline` 生成；",
+        "# 由 `node packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts --update-baseline` 生成；",
         "# 修掉一处就重跑 --update-baseline 让基线收缩，不允许手工新增行。",
         "",
         ...findings
@@ -371,7 +371,7 @@ function writeBaseline(path, findings) {
 
 export function usage() {
     return [
-        "用法: node internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs [--repo <A03 检出>] [--baseline <path>] [--json] [--update-baseline] [--self-test]",
+        "用法: node packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts [--repo <A03 检出>] [--baseline <path>] [--json] [--update-baseline] [--self-test]",
         "",
         "判据：只扫 packages/ui/e2e/** 与 e2e/** 的 screenshot({path}) / writeFileSync / mkdirSync / renameSync / copyFile 实参位。",
         "  E_EVIDENCE_MACHINE_ABSOLUTE  盘符/根路径字面量",

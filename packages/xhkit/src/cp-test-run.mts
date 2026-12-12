@@ -7,9 +7,9 @@
  *
  * task-104 债①（infra-1, 2026-11-11）：同一位置再加一道「本轮残留」报告/门。
  * 背景（实测，非推断）：`test:cp` 曾两次（VW-20261111-08/-09）**exit 0 却留下
- * `xihe-workspace-ws_*` 沙箱容器**；而 `scripts/e2e-preflight.mjs:412-414` 对**未打标**的
+ * `xihe-workspace-ws_*` 沙箱容器**；而 `packages/xhkit/src/e2e-preflight.mts:412-414` 对**未打标**的
  * 沙箱只打 INFO「do not remove blindly」⇒「用例全绿、环境未复原」在门里看不见。
- * 这里用**既有 by-label 过滤**（与 `scripts/e2e-host.mjs:1979/2384` 同一手法）把残留摆上台面：
+ * 这里用**既有 by-label 过滤**（与 `packages/xhkit/src/e2e-host.mts:1979/2384` 同一手法）把残留摆上台面：
  *   - 默认 report-only：打印清单，**exit code 不受影响**（门禁纪律：新增门必须参数化、默认不阻断）；
  *   - `--enforce-residue`：有残留 ⇒ exit 2（且参数**不再透传给 maven**，见下方过滤）。
  * **归属安全清理**：默认只删除带本轮精确 run-id 标签的容器；删除后按同一标签复核。
@@ -22,7 +22,7 @@
  * surefire JVM 拿到半成品目录。`target/surefire-reports/2026-11-21T13-04-37_523.dumpstream` 留证：
  * `Boot Manifest-JAR contains absolute paths in classpath '…\target\test-classes'` +
  * `'other' has different root`；而 `ApprovalHistoryIntegrationTest.class` 就在盘上（不是真缺类）。
- * 对策（Lead 裁定，2026-11-21；历史设计已归档，现行判据见本文件与 `scripts/cp-test-run.test.mjs`）：
+ * 对策（Lead 裁定，2026-11-21；历史设计已归档，现行判据见本文件与 `packages/xhkit/src/cp-test-run.test.mts`）：
  *   ① **A 前置互斥（fail-fast）**：`<targetDir>/.cp-test.lock`（`wx` 独占，元数据带 targetDir/pid/
  *      startedAt/argv0）+ **外来 mvn 探测**（只锁走包装器的自己人不够，事故另一路就是裸 mvn）。
  *      目标目录由 `-Dxihe.target.dir` > `-Dxihe.build.suffix` > `<pkg>/target` 决定；

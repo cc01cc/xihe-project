@@ -51,6 +51,18 @@ export const GATES = [
         mode: "report-only" as const,
         summary: "Swallowed Throwable/catch check (1-iteration cleanup target)",
     },
+    {
+        name: "test-global-state",
+        args: ["packages/xhkit/src/gates/check-test-global-state.mts"],
+        mode: "report-only" as const,
+        summary: "Rust test process-global state guard (BL-262; D-2044)",
+    },
+    {
+        name: "ignored-registry",
+        args: ["packages/xhkit/src/gates/check-ignored-registry.mts", "--check"],
+        mode: "report-only" as const,
+        summary: "Runtime #[ignore] registry ownership (D-2045)",
+    },
 ];
 
 export function aggregateExit(rows: Array<{ exit: number; mode: "enforce" | "report-only" }>): number {

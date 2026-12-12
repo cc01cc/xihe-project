@@ -14,7 +14,7 @@
  *   4. '--check' is the whole point: pass on a fresh file, fail loudly (line numbers + fix hint) the
  *      moment the committed file drifts.
  *
- * Run: node --test scripts/gen-api-docs.test.mjs
+ * Run: node --test packages/xhkit/src/gen-api-docs.test.mts
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

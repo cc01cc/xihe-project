@@ -158,7 +158,7 @@ test('T5: buildSidecar records identity + provenance, and builtAt is the writer 
   const built = buildSidecar({
     projectDir: 'C:/proj',
     jarPath,
-    writtenBy: 'scripts/e2e-host.mjs',
+    writtenBy: 'packages/xhkit/src/e2e-host.mts',
     now: () => nowMs,
     run: fakeGit().run,
   });
@@ -168,7 +168,7 @@ test('T5: buildSidecar records identity + provenance, and builtAt is the writer 
   assert.equal(built.data.commit, HEAD_COMMIT);
   assert.equal(built.data.sourceTreeSha256, TREE_SHA);
   assert.equal(built.data.dirty, false);
-  assert.equal(built.data.writtenBy, 'scripts/e2e-host.mjs');
+  assert.equal(built.data.writtenBy, 'packages/xhkit/src/e2e-host.mts');
   // the laundering is gone: the manifest does not adopt the artifact's future mtime as its build time
   assert.equal(Date.parse(built.data.builtAt), nowMs);
   assert.notEqual(Date.parse(built.data.builtAt), jarMtimeMs);
@@ -235,7 +235,7 @@ test('T9: parseSidecar accepts a complete manifest and rejects every broken shap
     sourceScope: DEFAULT_SOURCE_SCOPE,
     builtAt: '2026-11-08T05:00:00.000Z',
     dirty: false,
-    writtenBy: 'scripts/e2e-host.mjs',
+    writtenBy: 'packages/xhkit/src/e2e-host.mts',
   };
   assert.equal(parseSidecar(JSON.stringify(good)).ok, true);
 
@@ -432,7 +432,7 @@ test('T17: countChangedSources counts lines and returns null (not 0) when git fa
 test('T18: writeSidecarForJar is the one call producers need, and the result round-trips', () => {
   const dir = tempDir();
   const jarPath = writeJar(dir);
-  const written = writeSidecarForJar({ projectDir: 'C:/proj', jarPath, writtenBy: 'scripts/e2e-host.mjs', run: fakeGit().run });
+  const written = writeSidecarForJar({ projectDir: 'C:/proj', jarPath, writtenBy: 'packages/xhkit/src/e2e-host.mts', run: fakeGit().run });
   assert.equal(written.ok, true);
   assert.equal(existsSync(written.file), true);
   const read = readSidecar({ jarPath });
@@ -447,7 +447,7 @@ test('T18: writeSidecarForJar is the one call producers need, and the result rou
 test('T19: the manifest carries no absolute paths or host names (evidence is portable)', () => {
   const dir = tempDir();
   const jarPath = writeJar(dir);
-  const written = writeSidecarForJar({ projectDir: 'C:/proj', jarPath, writtenBy: 'scripts/e2e-host.mjs', run: fakeGit().run });
+  const written = writeSidecarForJar({ projectDir: 'C:/proj', jarPath, writtenBy: 'packages/xhkit/src/e2e-host.mts', run: fakeGit().run });
   const text = readFileSync(written.file, 'utf8');
   assert.equal(/[A-Za-z]:[\\/]/.test(text), false, `sidecar leaked an absolute path: ${text}`);
   assert.equal(/\\/.test(text), false, 'sidecar leaked a Windows path separator');

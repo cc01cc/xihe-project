@@ -2,13 +2,13 @@
 /**
  * PLAN-0694 T2.1 — 租约三案例回归（可重跑序列）
  *
- * 一条命令跑完：`node --test scripts/lib/stack-lease-three-cases.test.mjs`
+ * 一条命令跑完：`node --test packages/xhkit/src/lib/stack-lease-three-cases.test.mts`
  *
  * 案例 A（ghost）：伪造「租约不存在」+ 注入 listener 表（本栈端口仍被画像匹配进程持有）
  *                 ⇒ 期望 `verdict=ghost` + `own-listener-without-valid-lease:*`
  * 案例 B（orphan）：伪造「租约形状可用但进程全死」+ 注入 listener 表（端口仍在听）
  *                 ⇒ 期望 `verdict=orphan` + `lease-pid-dead` + `own-listener-alive:*`
- * 案例 C（真栈只读）：`node scripts/dev-stack.mjs status --all --json`
+ * 案例 C（真栈只读）：`node packages/xhkit/src/dev-stack.mts status --all --json`
  *                 ⇒ 期望每栈 `verdict=healthy` / `lease.mismatch=[]` / `cpBuild.verdict=fresh`
  * 附加案例 A2：伪造租约字段（把 cp 端口改错）⇒ `crossCheckLease` 必须指名
  *                 `ports.cp:port-declared-mismatch`，且 verdict 不得 healthy（字段可写不可自述）

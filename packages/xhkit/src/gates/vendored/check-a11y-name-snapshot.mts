@@ -11,8 +11,8 @@
  *   2. 漂移复算（给了 `--current` 时）：逐条列出新增 / 删除 / 改名。
  *
  * 用法（在 A03 单仓根下；one 布局下同样可用）：
- *   node internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs --check
- *   node internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs --check --current <dir>
+ *   node packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts --check
+ *   node packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts --check --current <dir>
  *
  * 退出码：0 = 通过；1 = 基线违规或快照漂移；2 = 参数/基线缺失/解析失败。
  * 缺基线时恒为 2（明确非 0，不允许「没有基线就算通过」）。

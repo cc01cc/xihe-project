@@ -7,7 +7,6 @@ import { runDevCommand } from "./dev.mts";
 import { runE2ECommand } from "./e2e.mts";
 import { listGates, runGateCommand } from "./gate.mts";
 import { runL2Command } from "./l2.mts";
-import { runPerfCommand } from "./perf.mts";
 import { runBundledScript } from "./tool.mts";
 
 const HELP = `xhkit — A03 developer CLI
@@ -18,7 +17,6 @@ Usage:
   xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
   xhkit dev <command> [args...]
   xhkit e2e <command> [args...]
-  xhkit perf <command> [args...]
   xhkit l2 <command> [args...]
   xhkit log [--run <id> | --request <id> | --session <id>] [options]
   xhkit --help
@@ -123,7 +121,6 @@ async function main(argv: string[]): Promise<number> {
     if (argv[0] === "gate") return gateMain(argv.slice(1));
     if (argv[0] === "dev") return runDevCommand(createContext(), argv.slice(1));
     if (argv[0] === "e2e") return runE2ECommand(createContext(), argv.slice(1));
-    if (argv[0] === "perf") return runPerfCommand(createContext(), argv.slice(1));
     if (argv[0] === "l2") return runL2Command(createContext(), argv.slice(1));
     if (argv[0] === "log") return runBundledScript(createContext(), "log.mts", argv.slice(1), "log");
     process.stderr.write(`xhkit: 未知命令 ${argv[0]}\n`);

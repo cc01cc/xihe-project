@@ -9,7 +9,7 @@
  *   3. **No unquoted identifier reaches `DROP DATABASE`/`TRUNCATE`.** Reset SQL is generated from
  *      runtime-discovered names, so the guard is a safety boundary, not cosmetics.
  *
- * Run: node --test scripts/lib/e2e-rounds.test.mjs
+ * Run: node --test packages/xhkit/src/lib/e2e-rounds.test.mts
  */
 import assert from 'node:assert/strict';
 import { join } from 'node:path';

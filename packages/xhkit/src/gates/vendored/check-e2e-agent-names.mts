@@ -26,8 +26,8 @@
  *
  * 用法：
  * ```
- * node internal/A03-xihe/scripts/check-e2e-agent-names.mjs
- * node internal/A03-xihe/scripts/check-e2e-agent-names.mjs --root <one 根> --json
+ * node packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts
+ * node packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts --root <one 根> --json
  * ```
  *
  * @module check-e2e-agent-names

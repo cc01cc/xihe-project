@@ -39,7 +39,7 @@
  * <p>schema 与 task-93 的 receipt 契约同一份（packages/xhkit/src/lib/gate-receipt.mts 的 validateReceipt）；
  * receipt 落盘前<b>先自校</b>，自校不过就改判 E_SCHEMA —— 不产出「看不出问题但其实不合规」的 receipt。</p>
  *
- * <h3>用法（第二人复算就这一行）</h3>
+ * <h3>用法（手工工具，不在 xhkit 命令表；第二人复算就这一行）</h3>
  * <pre>
  * node packages/xhkit/src/gate-screenshot-preflight.mts --pages WorkspaceView.vue,WorkspaceMembersView.vue
  * node packages/xhkit/src/gate-screenshot-preflight.mts --pages X.vue --json
@@ -529,14 +529,14 @@ function parseArgs(argv) {
     else if (a === "--check-shared-source") { opts.checkSharedSource = true; opts.echo.push(a); }
     else { opts.unknown = a; }
   }
-  opts.command = ["xhkit e2e screenshot-preflight", ...opts.echo].join(" ");
+  opts.command = ["node packages/xhkit/src/gate-screenshot-preflight.mts", ...opts.echo].join(" ");
   return opts;
 }
 
 function printHelp() {
-  console.log("usage: xhkit e2e screenshot-preflight --pages <a.vue[,b.vue...]> [options]");
+  console.log("usage: node packages/xhkit/src/gate-screenshot-preflight.mts --pages <a.vue[,b.vue...]> [options]");
   console.log("");
-  console.log("  拍图前置门（task-2）。判据 = 目标栈 CP 子树 treeVerdict=equal + 4 服务 http 200。");
+  console.log("  手工工具（不在 xhkit 命令表）：拍图前人工跑一次；判据 = 目标栈 CP 子树 treeVerdict=equal + 4 服务 http 200。");
   console.log("  任何「没检查」都报 error（fail-closed），不存在 skipped/pass 的中间态。");
   console.log("");
   console.log("  --stack <id>          要验的栈，默认 stack-2");

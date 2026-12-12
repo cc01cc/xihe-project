@@ -29,25 +29,9 @@ export const L2_COMMANDS: ToolCommands = {
         script: "l2/shard-report.mts",
         summary: "summarize shard reports and coverage",
     },
-    "shard-pack": {
-        script: "l2/shard-pack.mts",
-        summary: "build shard profiles or packs",
-    },
-    "solo-rerun": {
-        script: "l2/solo-rerun.mts",
-        summary: "rerun isolated test classes",
-    },
     "round3-preflight": {
         script: "l2/round3-preflight.mts",
         summary: "check the L2 acceptance preconditions",
-    },
-    "context-census": {
-        script: "l2/context-census.mts",
-        summary: "audit context-related test sources",
-    },
-    "context-timings": {
-        script: "l2/context-timings.mts",
-        summary: "summarize context test timings",
     },
     "heap-compare": {
         script: "l2/heap-compare.mts",

@@ -10,6 +10,7 @@ from loguru import logger
 from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.sse_adapter import render_sse
 from xihe_agent.agent_runner.spawn_join import SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA, SPAWN_TOOL_NAME
+from xihe_agent.llm.error_classification import LLM_VISION_ROUTE_UNSUPPORTED
 from xihe_agent.run_lease import lease_headers
 
 
@@ -152,7 +153,7 @@ async def _fetch_images_if_present(*, chat_mod: Any, state: dict[str, Any]) -> l
     from xihe_agent.llm.api_sender import vision_route_supported
 
     if not vision_route_supported(state["api_type"].id, state["grant"].get("visionSupported") is True):
-        raise chat_mod.ApiRequestError("LLM_VISION_ROUTE_UNSUPPORTED")
+        raise chat_mod.ApiRequestError(LLM_VISION_ROUTE_UNSUPPORTED)
     return await chat_mod.fetch_image_data_urls(
         image_refs,
         cp_url=chat_mod.CP_URL,

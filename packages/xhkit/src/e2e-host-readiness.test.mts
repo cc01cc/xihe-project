@@ -2,7 +2,7 @@
 // Deterministic and side-effect free — the health endpoint, clock and sleep are
 // injected, so nothing binds a port and no stack starts.
 //
-//   node --test scripts/e2e-host-readiness.test.mjs
+//   node --test packages/xhkit/src/e2e-host-readiness.test.mts
 import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -307,7 +307,7 @@ test('task-180: the stamp lands before the fingerprint, and the pair describes t
             projectDir: dir,
             targetDir,
             jarPath,
-            writtenBy: 'scripts/e2e-host.mjs',
+            writtenBy: 'packages/xhkit/src/e2e-host.mts',
             run: fakeStampGit(),
             now: () => jarMtimeMs,
             stat: (file) => {
@@ -324,7 +324,7 @@ test('task-180: the stamp lands before the fingerprint, and the pair describes t
         const written = parseSidecar(readFileSync(sidecarPathFor(jarPath), 'utf8'))
         assert.equal(written.ok, true)
         assert.equal(written.data.commit, STAMP_COMMIT)
-        assert.equal(written.data.writtenBy, 'scripts/e2e-host.mjs')
+        assert.equal(written.data.writtenBy, 'packages/xhkit/src/e2e-host.mts')
         const lines = describeStamp({ ...stamp, label: 'rebuild' }).join('\n')
         assert.match(lines, /\[e2e-host\] rebuild: CP build-info stamped for b{12} \(dirty=false\)/u)
         assert.match(lines, /\[e2e-host\] rebuild: CP jar sidecar written: .+control-plane-0\.1\.0\.jar\.buildinfo\.json/u)
@@ -348,7 +348,7 @@ test('task-180 J2: a jar that is not the artifact its sidecar describes is still
             projectDir: dir,
             targetDir,
             jarPath,
-            writtenBy: 'scripts/e2e-host.mjs',
+            writtenBy: 'packages/xhkit/src/e2e-host.mts',
             run: fakeStampGit(),
             now: () => jarMtimeMs,
         })
@@ -581,7 +581,7 @@ test('BL-421 --allow-skip remains an explicit escape, not the default verdict', 
 
 test('BL-421 classifies a declared lane/environment gate as an expected skip', () => {
     const report = skipReport({
-        description: 'requires the ratelimit auth lane (node scripts/e2e-host.mjs --auth-lane=ratelimit ...); current lane=exempt',
+        description: 'requires the ratelimit auth lane (node packages/xhkit/src/e2e-host.mts --auth-lane=ratelimit ...); current lane=exempt',
     })
     const classification = classifyPlaywrightSkips(report, { platform: 'win32' })
     assert.deepEqual(classification.counts, { modeGate: 0, platformGate: 0, laneGate: 1, knownDefect: 0, unclassified: 0 })

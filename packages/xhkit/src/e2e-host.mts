@@ -791,7 +791,7 @@ function recordJarSample({ sampledBy, publish = true, targetDir = e2eCpTargetDir
 }
 
 // task-42 ③: the self-heal branch must fire on **content**, not on a read gap. `decideSharedSample`
-// runs the reader's own state machine (scripts/lib/cp-jar-sidecar.mjs) over the shared sample, so the
+// runs the reader's own state machine (packages/xhkit/src/lib/cp-jar-sidecar.mts) over the shared sample, so the
 // one condition only the gate used to see — "the sidecar's CP tree is no longer HEAD's tree" (`build`
 // scope, which the pre-gate rebuild is the documented cure for) — now reaches this branch by name.
 // The judgement is not widened anywhere: `unverifiable` (an unusable manifest) stays out of `stale`, so

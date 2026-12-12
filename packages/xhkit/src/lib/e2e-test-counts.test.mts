@@ -5,7 +5,7 @@
  * run, and `--expect-tests=N` must compare against tests that actually executed — a skipped
  * test counts as "did not run", never as "passed".
  *
- * Run: node --test scripts/lib/e2e-test-counts.test.mjs
+ * Run: node --test packages/xhkit/src/lib/e2e-test-counts.test.mts
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

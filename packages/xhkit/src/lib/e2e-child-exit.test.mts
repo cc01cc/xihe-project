@@ -1,7 +1,7 @@
 /**
  * task-257: positive/negative cases for the child-exit classifier.
  *
- * Run: node --test scripts/lib/e2e-child-exit.test.mjs
+ * Run: node --test packages/xhkit/src/lib/e2e-child-exit.test.mts
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -302,10 +302,13 @@
       "executor": {
         "kind": "script",
         "file": "A03-xihe/packages/xhkit/src/gates/check-test-budget.mts",
-        "args": ["--require-artifacts"]
+        "args": [
+          "--require-artifacts"
+        ]
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-budget.mts --require-artifacts"
+      "command": "node packages/xhkit/src/gates/check-test-budget.mts --require-artifacts",
+      "aggregate": false
     },
     {
       "id": "check:cp-baseline",
@@ -319,7 +322,8 @@
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-cp-baseline.mts"
+      "command": "node packages/xhkit/src/gates/check-cp-baseline.mts",
+      "aggregate": false
     },
     {
       "id": "check:cp-test-executed",
@@ -333,7 +337,53 @@
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-executed.mts"
+      "command": "node packages/xhkit/src/gates/check-test-executed.mts",
+      "aggregate": false
+    },
+    {
+      "id": "check:mock-baseline",
+      "category": "process",
+      "since": "task-2309",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-mock-baseline.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/check-mock-baseline.mts"
+    },
+    {
+      "id": "check:test-global-state",
+      "category": "process",
+      "since": "task-2309",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-test-global-state.mts",
+        "args": []
+      },
+      "mode": "report-only",
+      "command": "node packages/xhkit/src/gates/check-test-global-state.mts"
+    },
+    {
+      "id": "check:ignored-registry",
+      "category": "process",
+      "since": "task-2309",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-ignored-registry.mts",
+        "args": [
+          "--check"
+        ]
+      },
+      "mode": "report-only",
+      "command": "node packages/xhkit/src/gates/check-ignored-registry.mts --check"
     },
     {
       "id": "check:ci",

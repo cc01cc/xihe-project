@@ -12,8 +12,8 @@
  * 同一行代码在两个平台上是两种错误方向，所以必须机械禁止。
  *
  * 用法：
- *   node internal/A03-xihe/scripts/check-visual-await.mjs
- *   node internal/A03-xihe/scripts/check-visual-await.mjs --root <one 根>
+ *   node packages/xhkit/src/gates/vendored/check-visual-await.mts
+ *   node packages/xhkit/src/gates/vendored/check-visual-await.mts --root <one 根>
  *
  * 判据：任何 `expectPlatformScreenshot(` 调用点前不得缺少 `await `；
  * 允许的行：import/export 语句、注释、定义（`function`/`=>`）。

@@ -29,7 +29,7 @@ const evalOpts = (fx, extra = {}) => ({
     stack: "stack-2",
     pages: ["WorkspaceView.vue"],
     stackStatus: fx,
-    command: "node scripts/gate-screenshot-preflight.test.mjs (evaluate 直调)",
+    command: "node packages/xhkit/src/gate-screenshot-preflight.mts (evaluate 直调)",
     ...extra,
 });
 
@@ -58,7 +58,7 @@ function serviceRow(service, { status = 200, listening = true } = {}) {
     };
 }
 
-/** 一个栈的 dev-stack status 行（形状取自 scripts/dev-stack.mjs status --all --json 实测）。 */
+/** 一个栈的 dev-stack status 行（形状取自 packages/xhkit/src/dev-stack.mts status --all --json 实测）。 */
 function stackRow({ stackId = "stack-2", cpBuild = {}, services = null, ...rest } = {}) {
     return {
         stackId,

@@ -18,8 +18,8 @@
  * (`import.meta.url`), never from cwd.
  *
  * Usage:
- *   node internal/A03-xihe/scripts/check-hardcoded-aria.mjs
- *   node internal/A03-xihe/scripts/check-hardcoded-aria.mjs --root <dir>
+ *   node packages/xhkit/src/gates/vendored/check-hardcoded-aria.mts
+ *   node packages/xhkit/src/gates/vendored/check-hardcoded-aria.mts --root <dir>
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -93,7 +93,7 @@ function main(argv) {
         return 2;
     }
     if (args.help) {
-        console.log("usage: node internal/A03-xihe/scripts/check-hardcoded-aria.mjs [--root <dir>]");
+        console.log("usage: node packages/xhkit/src/gates/vendored/check-hardcoded-aria.mts [--root <dir>]");
         return 0;
     }
 

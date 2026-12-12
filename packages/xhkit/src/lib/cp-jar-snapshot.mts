@@ -2,7 +2,7 @@
  * task-42: **one** CP jar-state sample per run, shared by the boot plan and the window gate.
  *
  * The defect this removes (task-17 結項裁定 C, carried into task-42): `resolveCpBootPlan()` read the jar directory,
- * the sidecar and the jar's bytes, and `scripts/e2e-preflight.mjs` read the **same three things a
+ * the sidecar and the jar's bytes, and `packages/xhkit/src/e2e-preflight.mts` read the **same three things a
  * second time** in a child process. The preflight-前自愈 branch was only reachable when those two
  * independent samples disagreed ("boot plan says fresh, gate says stale") — so the branch that exists
  * to *repair* the artifact had its reachability handed by a read gap. An unreproducible branch cannot

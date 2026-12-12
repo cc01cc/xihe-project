@@ -11,7 +11,7 @@
  * 这里换成两条真正的判据：
  *   T1–T4：顺序的**单源**（`bootPhasePlan()`）与运行时游标（`createBootPhaseCursor()`）——
  *          游标就是 `main()` 里那两个 `enter()` 调用的同一条实现；
- *   T5–T7：**行为级**——真的跑 `node scripts/e2e-host.mjs --plan-only`，由 runner 自己打印
+ *   T5–T7：**行为级**——真的跑 `node packages/xhkit/src/e2e-host.mts --plan-only`，由 runner 自己打印
  *          declared（计划）vs executed（实际进入顺序）。`--plan-only` 走的就是生产路径上那两条
  *          `enter()` 语句，所以把 gate 连同 `enter()` 一起搬走 ⇒ executed 变形 ⇒ 本文件红。
  *   T8：**闸门自检**——用真实 `--help` 输出去掉 `--plan-only` 那一行，验证闸门确实会红、
@@ -48,7 +48,7 @@ const hostScript = join(A03_ROOT, 'packages', 'xhkit', 'src', 'e2e-host.mts')
  */
 const SEAM_MISSING = 'e2e-host.mjs 的 --help 里没有 --plan-only = 回归（该方法自 32fa1143 起就在）：'
   + '拒绝 spawn —— 未知 flag 会被透传给 Playwright，那样这条用例会真起一套隔离栈。'
-  + '请先把它装回 scripts/e2e-host.mjs 再跑。'
+  + '请先把它装回 packages/xhkit/src/e2e-host.mts 再跑。'
 
 /** 判据单点：runner 的 `--help` 自述里有没有 `--plan-only`。闸门与 T8 自检共用这一处，避免判据漂移。 */
 function helpAdvertisesPlanOnly(helpStdout) {

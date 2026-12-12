@@ -34,7 +34,7 @@
  * 触发其顶层 repo 扫描；这里是同一套判据的固化版本。
  *
  * 用法：
- *   node internal/A03-xihe/scripts/spawn-hide-lint.mjs
+ *   node packages/xhkit/src/gates/vendored/spawn-hide-lint.mts
  *   node ... --repo <A03-xihe> --baseline <file> --write-baseline
  *   node ... --node-scope <dir> --rust-scope <dir> --ps-scope <dir> --json
  *

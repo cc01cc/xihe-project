@@ -9,7 +9,7 @@
  * 变异样例在 `scripts/fixtures/e2e-block-comments/`（扩展名 .txt：坏样例本身就是非法 TS，
  * 用 .ts 会被 oxlint / typecheck 当作真实源码去解析，等于把夹具变成事故）。
  *
- * 跑法：`node --test scripts/check-e2e-block-comments.test.mjs`（已接入 `mise run test:cli`）
+ * 跑法：`node --test packages/xhkit/src/check-e2e-block-comments.test.mts`（已接入 `mise run test:cli`）
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

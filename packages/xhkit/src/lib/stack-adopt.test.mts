@@ -1,4 +1,4 @@
-// task-76 自测（node --test scripts/lib/stack-adopt.test.mjs）：
+// task-76 自测（node --test packages/xhkit/src/lib/stack-adopt.test.mts）：
 //   T1 与 start 同形：acquire 落盘的 pid 记录必须是 status 认得的那一种格式；
 //   T2 重复 acquire 幂等：同 listeners + 同 previous ⇒ 深相等，不产生重复/漂移条目；
 //   T3 死条目被丢弃、活条目被保留（否则 factsOk 永远 false）；

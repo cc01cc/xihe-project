@@ -2,7 +2,7 @@
 /**
  * check-api-types-drift.test.mjs -- 漂移门正负例（task-73）
  *
- * 跑法: node --test A03-xihe/scripts/check-api-types-drift.test.mjs
+ * 跑法: node --test A03-xihe/packages/xhkit/src/gates/check-api-types-drift.test.mts
  *
  * 夹具全部落在 one/.tmp 下（gitignored），测试不碰 packages/ui。
  * 其中 F5 是**必红夹具**：门必须能红，且红必须能归因到断言种类（EXACT / HAND_TO_GEN / GEN_TO_HAND）。

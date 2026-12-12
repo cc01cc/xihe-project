@@ -12,7 +12,7 @@
  * 夹具在 `scripts/fixtures/e2e-spec-lane/`（扩展名 .txt：复制到临时目录才改名 .spec.ts，
  * 避免被 oxlint/typecheck 当真实源码解析，沿 task-66 先例）。
  *
- * 跑法：`node --test scripts/check-e2e-spec-lane.test.mjs`
+ * 跑法：`node --test packages/xhkit/src/check-e2e-spec-lane.test.mts`
  * （接线：单测文件需在 mise.toml `test:cli` 显式清单登记 —— 本卡写入面不含 mise.toml，
  *   由 Lead 接线；`scripts/test-wiring.test.mjs` 会把「未接线」变红灯，这是预期态。）
  */

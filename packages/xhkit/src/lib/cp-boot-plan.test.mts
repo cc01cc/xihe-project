@@ -6,7 +6,7 @@
  * rounds). It must now mean `build-then-use`. Every other row is asserted to stay exactly where
  * it was, because the fix must not quietly change forced modes.
  *
- * Run: node --test scripts/lib/cp-boot-plan.test.mjs
+ * Run: node --test packages/xhkit/src/lib/cp-boot-plan.test.mts
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -10,7 +10,7 @@
  * 每个夹具是 `os.tmpdir()` 下的临时仓库，用 plumbing（`update-ref` + `symbolic-ref`）
  * 建分支，不 checkout，不碰调用方工作树；跑完即删。
  *
- * 跑法：`node --test scripts/check-migration-immutability.test.mjs`
+ * 跑法：`node --test packages/xhkit/src/check-migration-immutability.test.mts`
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

@@ -8,7 +8,7 @@
 //
 // Usage:
 //   node packages/xhkit/src/e2e-host-detached.mts [--timeout-min 30] [--log <path>] [runner args...]
-//     runner args are passed to scripts/e2e-host.mjs verbatim
+//     runner args are passed to packages/xhkit/src/e2e-host.mts verbatim
 //       e.g. --retries=0 e2e/real/job-resume.spec.ts --llm-mode=job
 // Outputs:
 //   log: <repo>/.local/dev/host-e2e-<ts>.log  (override with --log)

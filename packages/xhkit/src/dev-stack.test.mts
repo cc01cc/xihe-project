@@ -19,7 +19,7 @@ const script = fileURLToPath(new URL('./dev-stack.mts', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'dev-stack-gc-'));
 
 /**
- * `dev-stack.mjs` 在启动时校验 cwd 是 A03 checkout（`packages/*` + `scripts/stack-run.mjs`）。
+ * `dev-stack.mjs` 在启动时校验 cwd 是 A03 checkout（`packages/*` + `packages/xhkit/src/stack-run.mts`）。
  * 夹具根必须长成那个形状，否则测的就不是分级逻辑而是入口守卫。只建空目录/空文件，
  * 不放任何可执行内容 —— `gc --stacks` 不会去读它们。
  */

@@ -12,7 +12,7 @@
  *   - PostgreSQL readiness cannot rely on psql/pg_isready (the zonky payload is server-only),
  *     so pg's gate is a plain TCP accept.
  *
- * Run: node --test scripts/lib/service-supervisor.test.mjs
+ * Run: node --test packages/xhkit/src/lib/service-supervisor.test.mts
  */
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
