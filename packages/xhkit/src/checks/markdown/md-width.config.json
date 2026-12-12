@@ -79,7 +79,6 @@
     "docs/i18n/zh-Hans/DEV-004-logging.md": 1,
     "docs/i18n/zh-Hans/DEV-018-known-issues.md": 1,
     "spec/architecture/module-boundaries.md": 1,
-    "spec/cp-guidance-contract.md": 1,
     "spec/session/conversation-thread.md": 1,
     "spec/workspace/import.md": 1,
     "spec/workspace/lifecycle.md": 1

@@ -62,11 +62,11 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 
 ## 验证映射
 
-- 当前实现：Runtime `workspace_events.rs` + `ws_file_handler.rs` 持久 spool、。
+- Runtime：`workspace_events.rs` + `ws_file_handler.rs` 持久 spool。
 - CP ingress：`RuntimeWorkspaceEventIngressService` 写 `trigger_events`，controller 在事务后发布 SSE。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
 - 文件订阅校验：`TriggerFileSubscriptionService`；限速与投递门禁：`TriggerFileRateLimiter`。
-- 自动化事件登记、订阅与 delivery：底座。
-- 领域事件：approval/chat/job/schedule/calendar/task 分别由 /1710/1711/1712/1705/1706 接入。
-- webhook 事件：/1716 接入。
-- queue overflow、断线、snapshot refresh：/V7，尚未完成。
+- 自动化事件登记、订阅与 delivery：`TriggerEventPublisher` 与 `TriggerSubscriptionService`。
+- 领域事件：approval、chat、job、schedule、calendar 与 task 由各自 publisher 发布。
+- webhook 事件：`webhook.received` 仍为 reserved，暂无 producer。
+- queue overflow、断线与 snapshot refresh：由 CP ingress 与 UI SSE 重连测试覆盖。

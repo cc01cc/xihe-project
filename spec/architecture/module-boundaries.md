@@ -1,6 +1,6 @@
 # XH 模块边界
 
-> 契约状态：`proposed`；实现状态：`partial`；Profile：`architecture`；Owner：XH 跨边界 owner；来源：；更新：2026-09-20。
+> 契约状态：`proposed`；实现状态：`partial`；Profile：`architecture`；Owner：XH 跨边界 owner。
 > 消费者：UI、CP、Agent、Runtime、跨模块实现者
 
 ## 1. 范围
@@ -34,8 +34,6 @@ flowchart LR
 - CP **MUST** 先持久化 durable 状态，再向 UI/Agent 广播需要恢复的事件。
 - 领域 owner 不能因方便读取而跨过另一个模块的 canonical 边界。
 
-## 4. 当前差距与来源
+## 4. 验证入口
 
-当前 DEV-001/014/015/016 仍包含部分历史 bridge/容器传输叙述。只把当前 backend-neutral 和 CP hub 边界写入根级 SPEC；旧叙述按来源矩阵由后续批次改为摘要、历史或 supersede。
-
-验证入口：`docs/api/inventory.md`、OpenAPI、CP/Agent/Runtime integration tests、真实 UI E2E。
+模块边界由以下入口共同验证：`docs/api/inventory.md`、OpenAPI、CP/Agent/Runtime integration tests、真实 UI E2E。

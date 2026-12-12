@@ -3,13 +3,11 @@
 > 契约状态：`active`；实现状态：`partial`；Profile：`contract`。
 > Owner：CP 事件契约 owner。
 > 消费者：CP、Runtime、Agent、UI，以及 Go/MoonBit conformance lanes。
-> 来源：Lead 触发架构裁定；语言无关 canonical model。
-> 更新：2026-12-02。
+> 更新日期：2026-12-12。
 
 ## 1. 范围与权威
 
-本目录冻结 `Event -> Subscription -> Handler -> Action` 的语言无关模型
-固定事件目录、两套投递语义和机器可读契约。
+本目录定义 `Event -> Subscription -> Handler -> Action` 的语言无关模型，固定事件目录、两套投递语义和机器可读契约。
 
 - 本文是本目录的规范正文；AsyncAPI、JSON Schema 与 fixtures 是同一契约的机器表达。
 - HTTP route、请求 schema 与错误响应仍以 `spec/protocol/http/openapi.yaml` 为准。
@@ -118,7 +116,7 @@ Subscription 的必填身份为 `subscriptionId`、`workspaceId`、`owner`、`ev
 - advice 订阅由 principal hook 配置投影，不由普通 automation HTTP 面创建。
 - 系统守卫模板的 `trigger_subscriptions` 只是声明的只读投影，随模板版本校验；
   真正落库的 advice 订阅在 principal 绑定 Workspace 后生成，四类守卫事件默认
-  `enabled=false`，只有 `approval.requested` 沿历史行为自动启用。
+  `enabled=false`，只有 `approval.requested` 默认启用。
 - automation 订阅写面按 owner 当前 `AUTOMATION_SELF_MANAGE` 或 `AUTOMATION_MANAGE` 鉴权。
 
 事件可见性在求值时必须与订阅主体相交：
@@ -236,7 +234,7 @@ automation 使用 durable outbox / consumer record，不以进程内 after-commi
 
 - Event/action/filter/origin/visibility 都是封闭集合；扩展必须修改 catalog、schema、fixtures 与消费者矩阵。
 - `payloadVersion=1` 内不得增加或删除字段；不兼容变化提升 payload version 或新增事件类型。
-- 删除、改名或改变语义必须提供 supersede 指针与消费者迁移说明。
+- 删除、改名或改变语义必须同批更新所有消费者，不保留旧事件名的别名。
 - 新事件必须同时声明 producer transaction boundary、visibility、dedupe 身份、occurrence 需求与 Action 兼容性。
 - 不从事件重放重建业务状态；需要当前状态时回源权威行。
 

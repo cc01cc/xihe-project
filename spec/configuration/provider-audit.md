@@ -3,7 +3,7 @@
 > 契约状态：`active`；实现状态：`partial`；Profile：`configuration`。
 > Owner：CP ConfigService（声明、解析、审计）；Agent provider audit consumer（tier 消费）。
 > 消费者：CP config、ChatRun provider request audit、Agent LLM transport、UI settings。
-> 来源：；更新：2026-12-04。
+> 更新日期：2026-12-12。
 
 ## 配置声明
 

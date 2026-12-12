@@ -41,6 +41,5 @@ CP/UI 可有状态映射层（projection state）：`materializing` 对应 Runti
 
 ## 验证映射
 
-- 当前事实：`evidence/current-state.md`、`owner-matrix.md`。
-- Session 边界：`spec/session/chat-session.md`、。
-- 真实 lifecycle/recovery：/V7，尚未完成。
+- Session 边界：`spec/session/chat-session.md`。
+- lifecycle 与 recovery 的真实链路由 host E2E 覆盖，入口见 `DEV-020`。

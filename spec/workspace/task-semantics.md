@@ -1,124 +1,161 @@
 # Workspace 任务板语义（Task Board Semantics）
 
-> 契约状态：`active`（由冻结，2026-11-07）；实现状态：`unimplemented`（M1 实施；建表 V134 在 V133 之后）；Profile：`workspace/lifecycle/protocol`；Owner：CP 任务板（durable record + API）；来源：；更新：2026-11-07。
-> 消费者：CP 任务板 API/durable record、UI 任务板、Agent workspace 工具（后续）、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认授予集）。
+> 契约状态：`active`
+> 实现状态：`implemented`。durable record、CAS 状态机、依赖阻塞、执行链接与完成事件均已落地。
+> Profile：`workspace/lifecycle/protocol`
+> Owner：CP 任务板（durable record + API）
+> 消费者：CP 任务板 API、UI 任务板、Workspace 事件与自动化、Session 任务切片
+> 更新日期：2026-12-12
 
-本文件是 workspace 级任务板的唯一权威；实施不得自行改语义。
+本文件是 Workspace 级任务板的唯一权威。TeamTask 是另一张只读的 Session 树看板，不属于本契约。
 
-范围：workspace 级 durable task board；不引入 session/run，不接死表 `task_plans`/`task_items`。
+## 1 对象边界
 
-## 决策
+- 任务属于一个 Workspace，由 `workspace_id` 唯一归属；不引入 Session 或 Run 作为归属键。
+- 任务可以关联 Session、ChatRun 或 Agent principal 作为执行链接，但这些链接不改变任务归属。
+- 任务正文不复制决策、公告或其他实体的内容；`refs` 只存 `{kind,id}` 指针。
+- 任务编号 `task_no` 在 Workspace 内递增，是对外可读的稳定序号。
 
-### ownership-key
+## 2 数据模型
 
-- 裁定：唯一归属键 `workspace_id`；`owner_user_id UUID NULL`，FK `users(id) ON DELETE SET NULL`；unowned 合法。
-- 边界：owner 目标只校验 `users(id)`，不额外做 workspace 成员校验。
-- 反例：改用 principal 作归属键，或对 owner 额外要求 workspace 成员关系。
-- 被否掉的替代方案：以 principal 作归属键——workspace 层不重新引入正被会话面移除的概念。
+### 2.1 `workspace_tasks`
 
-### status-machine
+| 列 | 语义 |
+|---|---|
+| `id` | 任务 UUID |
+| `workspace_id` | 归属 Workspace |
+| `task_no` | Workspace 内递增序号 |
+| `subject` | 标题，1..200 字符 |
+| `description` | 描述，最长 16384 字符 |
+| `acceptance_criteria` | 验收标准，最长 16384 字符 |
+| `status` | `pending` / `in_progress` / `completed` / `deleted` |
+| `blocked_by` | JSON 数组，元素为同 Workspace 任务 UUID |
+| `refs` | JSON 数组，元素为 `{kind,id}` |
+| `owner_kind` | `human` / `agent`，可为空 |
+| `owner_principal_id` | 负责人 principal UUID，可为空 |
+| `owner_name` | 负责人显示名，最长 128 字符 |
+| `created_by_user_id` | 创建者 |
+| `completed_by_user_id` | 完成者 |
+| `completed_at` | 完成时间 |
+| `revision` | CAS 修订号，从 0 开始 |
+| `created_at` / `updated_at` | 时间戳 |
 
-- 裁定：落库仅 `todo|in_progress|done`。
-- 边界：`blocked` 不落库，由未完成 `blocked_by` 派生（任一依赖非 `done` 即 true），仅用于展示/筛选，不改状态。
-- 反例：把 `blocked` 写成第四种落库状态，或让它参与状态转移门禁。
-- 被否掉的替代方案：落库 `blocked` 列——与依赖表形成第二事实源。
+约束：
 
-### conflict-and-cycle
+- `status=completed` 当且仅当 `completed_at` 非空。
+- `owner_kind` 与 `owner_principal_id` 必须同时为空或同时非空。
+- `blocked_by` 与 `refs` 必须是 JSON 数组。
+- `owner_kind` 只接受 `human` 或 `agent`。
 
-- 裁定：CAS 冲突 → `409 WORKSPACE_TASK_REVISION_CONFLICT`（回 `currentRevision`）；自依赖/成环 → `400 WORKSPACE_TASK_DEP_CYCLE`。
-- 边界：依赖必须同 workspace；跨区或缺失 → `400 WORKSPACE_TASK_DEP_INVALID`；DB 只保证 FK/PK/自依赖，成环由 service 校验。
-- 反例：以最后写入覆盖 revision 冲突，或允许依赖跨 workspace。
-- 被否掉的替代方案：依赖可跨 workspace——契约与错误码都要求同 workspace。
+### 2.2 执行链接
 
-### atoms-and-audit
+执行链接是独立表，记录任务与 Session、ChatRun、Agent principal 的关联：
 
-- 裁定：`WORKSPACE_TASK_READ` / `WORKSPACE_TASK_WRITE`；命中审计复用 `audit_logs.action='authorization_atom_hit'`，0 新表。
-- 边界：授权只经 `holdsActionAtom` + workspace 上下文；detail 仅 `actor_user_id/workspace_id/task_id/revision/changed_fields`，无 `session_id`/`run_id`。
-- 反例：为任务板新建审计表，或在 detail 里写入 session/run 归属。
-- 被否掉的替代方案：新建任务专用审计表——既有 `authorization_atom_hit` 已能表达命中。
+| 字段 | 语义 |
+|---|---|
+| `linkId` | 链接 UUID |
+| `sessionId` | 关联 Session，可为空 |
+| `runId` | 关联 ChatRun，可为空 |
+| `agentPrincipalId` | 关联 Agent principal，可为空 |
+| `retired` | 是否已退役 |
+| `retiredAt` | 退役时间 |
+| `createdAt` | 创建时间 |
 
-### sse-and-cursor
+一条链接至少提供 `sessionId`、`runId`、`agentPrincipalId` 之一。
 
-- 裁定：事件 `workspace_task.created|updated|deleted`（snake_case 点分）；载荷=完整任务视图 + revision。
-- 边界：列表 cursor `after`/`limit`（默认 50、上限 200）；`snapshot_required` 累计上限 500。
-- 反例：分页无上限，或在超过累计上限时静默继续翻页。
-- 被否掉的替代方案：不设累计上限的全量 refetch——会让一次重连无界放大读面。
+## 3 状态与依赖
 
-## 2. 表结构
-```sql
-CREATE TABLE workspace_tasks (
-  id            UUID PRIMARY KEY,
-  workspace_id  UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-  subject       VARCHAR(200) NOT NULL CHECK (length(btrim(subject)) > 0),
-  description   TEXT NOT NULL DEFAULT '',
-  status        VARCHAR(16) NOT NULL DEFAULT 'todo'
-                CHECK (status IN ('todo','in_progress','done')),
-  owner_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
-  write_scopes  TEXT[] NOT NULL DEFAULT '{}',
-  revision      INTEGER NOT NULL DEFAULT 0 CHECK (revision >= 0),
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX idx_workspace_tasks_ws_status ON workspace_tasks (workspace_id, status);
-CREATE INDEX idx_workspace_tasks_ws_cursor ON workspace_tasks (workspace_id, created_at DESC, id DESC);
+### 3.1 状态机
 
-CREATE TABLE workspace_task_deps (
-  task_id            UUID NOT NULL REFERENCES workspace_tasks(id) ON DELETE CASCADE,
-  blocked_by_task_id UUID NOT NULL REFERENCES workspace_tasks(id) ON DELETE CASCADE,
-  PRIMARY KEY (task_id, blocked_by_task_id),
-  CHECK (task_id <> blocked_by_task_id)
-);
-CREATE INDEX idx_workspace_task_deps_blocked_by ON workspace_task_deps (blocked_by_task_id);
+```text
+pending --start--> in_progress --complete--> completed
+   |                   |                        |
+   +-------------------+------------------------+--delete--> deleted
 ```
 
-- 同 workspace 仅 service 校验；DB 只保证 FK/PK/自依赖（判据见 [`conflict-and-cycle`](#conflict-and-cycle)）。V134 只建两表；无对死表 FK。
-- `revision` 变更（含 `blocked_by` 增删）统一 CAS +1；**迁移（V134）前置 = `V133` 已落**，未落不抢号。
-- 无 `session_id`/`run_id`；所有新 G6 文件 `rg` 0 命中。
+- `update` 只允许 `pending` 或 `in_progress`。
+- `start` 只允许 `pending`，且任务不得处于 blocked。
+- `complete` 只允许 `in_progress`。
+- `delete` 是软删除，任何未删除状态都可以进入 `deleted`；已删除任务再次删除返回冲突。
+- 所有变更都要求 `expectedRevision` 等于当前 `revision`，成功后 `revision` 加 1。
 
-## 3. 状态转移
-| from | to | 动作 | 允许 |
-|---|---|---|---|
-| todo | in_progress | start | ✅ |
-| in_progress | todo | pause | ✅ |
-| in_progress | done | complete | ✅ |
-| done | todo | reopen | ✅ |
-| todo | done | — | ❌ 禁止跳级 |
-| done | in_progress | — | ❌ 先 reopen |
-| 其他 | 其他 | — | ❌ |
+### 3.2 依赖与 blocked
 
-- 每次 PATCH/action 必带 `revision`；CAS 成功后 +1。`claim/reassign/release` 只改 owner；status 只经 PATCH 转移；`complete` 仅 `in_progress→done`。
-- `blocked` 不参与转移门禁（本版不新增 `WORKSPACE_TASK_BLOCKED`）；若后续要硬门禁，另立裁定。
+- `blocked_by` 中的任务必须属于同一 Workspace，且不得引用自身。
+- 依赖图不得成环；成环由 service 在写入前检测。
+- `blocked` 是派生值，不落库：只有 `pending` 任务在任一依赖未 `completed` 时为 true。
+- 依赖缺失或无法解析时按 blocked 处理，fail closed。
+- blocked 任务不得 `start`，返回 `409 WORKSPACE_TASK_BLOCKED`。
 
-## 4. 错误码
-| HTTP | code | 触发 |
+## 4 API 操作
+
+| 方法与路径 | 语义 |
+|---|---|
+| `GET /api/v1/workspaces/{workspaceId}/tasks` | 列出未删除任务 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks` | 创建任务 |
+| `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | 读取单个任务，含执行链接 |
+| `PATCH /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `update`、`start` 或 `complete` |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | 软删除，`expectedRevision` 走 query |
+| `GET /api/v1/sessions/{sessionId}/workspace-tasks` | 列出该 Session 活跃执行链接指向的任务 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions` | 添加执行链接 |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}` | 退役执行链接 |
+
+`PATCH` 的 `action` 决定允许的转移：
+
+- `update`：修改标题、描述、验收标准、负责人、依赖与引用。
+- `start`：`pending → in_progress`。
+- `complete`：`in_progress → completed`，响应体为 `{task, completedEvent}`。
+
+列表接口不返回 `deleted` 任务；按 id 读取仍可返回墓碑，供审计与恢复路径使用。
+
+## 5 授权与审计
+
+- 读取任务要求已认证用户可访问该 Workspace，并命中 `action:read`。
+- 写入任务要求已认证用户可访问该 Workspace，并命中 `action:WRITE_WORKSPACE_CONTENT`。
+- Session 任务切片先解析 Session 的可读性（`SessionReadAccess`），再返回该 Session 执行链接指向的任务。
+- 写操作记录 durable 审计：创建、更新、开始、完成、删除、添加执行链接、退役执行链接。
+- 审计 detail 只含 `taskNo`、`linkId` 等定位字段，不复制任务正文。
+
+## 6 完成事件与自动化
+
+任务完成时，CP 在状态 CAS 成功后发布唯一完成事实：
+
+- 事件类型：`workspace_task.completed`。
+- `eventKey`：`workspace_task.completed:{taskId}:{revision}`。
+- payload 含 `taskId`、`revision`、`workspaceId`、`completedBy`、`completedAt`、`ownerPrincipalId`、`refs`。
+- 事件可见范围为 Workspace；来源为 `workspace_task`。
+
+完成前的自动化路由：
+
+- 负责人为 `human`：创建 `NOTIFY_HUMAN` 路由，接收者为任务负责人。
+- 负责人为 `agent`：若存在该 agent principal 在同一 Session 的活跃执行链接，且 Session 未归档，则创建 `START_AGENT_RUN` 路由，prompt 要求该 agent 复核完成结果并决定下一步。
+- 负责人为空或找不到可用的活跃链接时不创建路由。
+
+## 7 执行链接
+
+添加执行链接时：
+
+- 至少提供 `sessionId`、`runId`、`agentPrincipalId` 之一。
+- 提供 `runId` 时，Run 必须存在且属于该 Workspace；若同时提供 `sessionId`，两者必须一致。
+- 提供 `sessionId` 时，Session 必须存在且属于该 Workspace。
+- 提供 `agentPrincipalId` 时，该 principal 必须已绑定到该 Workspace。
+- 完全相同的活跃链接已存在时返回现有任务，不重复创建。
+
+退役执行链接只标记退役，不删除任务或历史链接。
+
+## 8 失败语义
+
+| 错误码 | HTTP | 触发条件 |
 |---|---|---|
-| 400 | WORKSPACE_TASK_INVALID | 字段/分页/owner 非法 |
-| 400 | WORKSPACE_TASK_STATE | 非法状态转移 |
-| 400 | WORKSPACE_TASK_DEP_CYCLE | 自依赖/成环 |
-| 400 | WORKSPACE_TASK_DEP_INVALID | 依赖缺失/跨 workspace |
-| 403 | WORKSPACE_TASK_FORBIDDEN | 无 atom 或非成员 |
-| 404 | WORKSPACE_TASK_NOT_FOUND | 任务不存在/不属于该 workspace |
-| 409 | WORKSPACE_TASK_REVISION_CONFLICT | revision 不匹配，带 currentRevision |
+| `INVALID_REQUEST` | 400 | 字段缺失、格式错误、依赖跨 Workspace、成环、执行链接目标不匹配 |
+| `AUTHORIZATION_REQUIRED` | 401 | 未认证 |
+| `WORKSPACE_TASK_FORBIDDEN` | 403 | 缺少 Workspace 写权限 |
+| `WORKSPACE_TASK_NOT_FOUND` | 404 | 任务或执行链接不存在 |
+| `WORKSPACE_TASK_CONFLICT` | 409 | revision 不匹配、状态不允许、重复删除、并发修改 |
+| `WORKSPACE_TASK_BLOCKED` | 409 | 依赖未完成时尝试 start |
 
-## 5. 原子与默认集
-| 角色 | READ | WRITE |
-|---|---|---|
-| SUPER_ADMIN | ✅ | ✅ |
-| ADMIN | — | — |
-| USER | — | — |
-| WS_OWNER | ✅ | ✅ |
-| WS_EDITOR | ✅ | ✅ |
-| WS_VIEWER | ✅ | — |
-| AGENT_DELEGATOR / AGENT_USER | — | — |
+## 9 验证映射
 
-- `scope_class=both`；不进 `READ_TOOLS/WRITE_TOOLS`；授权只 `holdsActionAtom` + workspace 上下文，禁止角色名特判。
-- 29→31 同批：`builtinActionClasses`、`ACTION_ATOM_NAMES`、`SkillReadFaceTest:32`、`P0ManagementAtomSeedMigrationTest:174`；新增 `WorkspaceTaskDefaultSetTest` 锁 6 个 workspace 格。
-- `authorization_atom_hit` detail：`atom/grant_source/workspace_id/task_id`；动作审计：`workspace_task_created|updated|deleted|claimed|released|reassigned|completed|reopened`；`changed_fields` create/delete=`*`、update=实际字段名。
-
-## 6. API / SSE / 分页
-- 路由：`GET/POST /api/v1/workspaces/{workspaceId}/tasks`；`GET/PATCH/DELETE.../{taskId}`；`POST.../{taskId}/claim|release|reassign|complete`；camelCase。
-- 视图：`{id, workspaceId, subject, description, status, ownerUserId, writeScopes, blockedBy, blocked, revision, createdAt, updatedAt}`；`ownerUserId` 可空；`blockedBy` 为任务 id 数组；PATCH 只改 subject/description/writeScopes/blockedBy/status（blockedBy 全量替换），owner 只走 action；无 session/run。
-- 列表：`?after=<opaque>&limit=<1..200>`，默认 50；排序 `created_at DESC, id DESC`；`after` 为上一页末条的不透明 cursor；响应 `{items, nextCursor}`。
-- `snapshot_required`：从空 cursor 逐页拉取，单页 ≤200，累计 ≤500；超过 500 停止并提示截断。
-- SSE：`WorkspaceEvent` 增加可空 `payload`；created/updated 载荷=上述完整视图，deleted 载荷=删除前最后视图+revision；`path/changeType` 为 null，source=`control-plane`；三种 kind 均进 `validateKind`。
-- 收到事件：created/updated 以 payload upsert；deleted 按 id 移除；`snapshot_required` 走全量 refetch。
+- 状态机、依赖与 CAS：`WorkspaceTaskSupport` 与 `WorkspaceTaskService` 的单元测试。
+- wire 契约：`spec/protocol/http/src/paths/workspace.yaml` 与 `schemas/workspace.yaml`。
+- UI 任务板：`packages/ui/src/features/workspace/workspaceTasks.ts` 与任务视图单测。

@@ -36,10 +36,13 @@ Runtime env 不是 CP/Agent 可直接读取的 source；Agent env block 由 Runt
 - per-call input 只影响本次操作，不能静默写入持久层。
 - schema invalid、secret unavailable、env unsafe/default fail-fast、unknown Workspace 显式失败；不得回退到旧 system/admin 或默认 provider。
 - source/revision 过期、配置变更和 Workspace generation mismatch 必须触发 refresh/reject，不使用陈旧 effective value。
-  - **Supersede(2026-10-31 Lead 裁定 #2）**：Agent 侧的**run 级配置快照**允许**有界 stale**——仅当存在同一 `(workspaceId, userId)` 的旧快照、且其 age ≤ 2×TTL（TTL 默认 60 s，env `XIHE_AGENT_CONFIG_SNAPSHOT_TTL_S`）时继续服务，并 MUST 产出 `config_snapshot_stale` WARN 与 `config_snapshot_stale_total` 指标；超出该窗口、或不存在任何快照时 MUST fail-closed（`AGENT_CONFIG_SNAPSHOT_UNAVAILABLE`），**不得**回退到进程 workspace 绑定的 effective 快照。该例外只适用于 Agent 进程内的 run 快照，不改变 CP 侧 `effective` 计算的新鲜度要求，也不做按域分级（否决「按域不同失效语义」）。
+- Agent 的 run 级配置快照允许有界 stale：只有同一 `(workspaceId, userId)` 的旧快照 age ≤ 2×TTL（默认 60 s，env `XIHE_AGENT_CONFIG_SNAPSHOT_TTL_S`）时继续服务。
+  继续服务时 MUST 产出 `config_snapshot_stale` WARN 与 `config_snapshot_stale_total` 指标。
+- 超出窗口或不存在任何快照时 MUST fail-closed（`AGENT_CONFIG_SNAPSHOT_UNAVAILABLE`），不得回退到进程 workspace 绑定的 effective 快照。
+- 该例外只适用于 Agent 进程内的 run 快照，不改变 CP 侧 `effective` 的新鲜度要求，也不按域分级。
 
 ## 验证映射
 
-- 当前 CP chain：DEV-003、`ConfigService.effective`、EnvOverlayRegistry。
+- CP chain：DEV-003、`ConfigService.effective`、EnvOverlayRegistry。
 - Runtime/Agent visibility：DEV-003、Runtime AGENTS、Agent run payload contract。
-- transparent source、credential redaction、env unsafe defaults：//V7，尚未完成。
+- transparent source、credential redaction 与 env unsafe defaults：由 DEV-003 与对应单测覆盖。

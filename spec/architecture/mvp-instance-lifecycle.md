@@ -2,9 +2,9 @@
 
 > 契约状态：`active`；实现状态：`partial`。
 > Owner：launcher/manager；消费者：CP、installer、UI、support bundle。
-> 来源：；基线：A03 `b08af07ec`；更新：2026-12-08。
-> 本文只冻结实例身份、cache、backup-v1、升级失败和边界；实现细节由各实施卡承担。
-> 跨域持久状态、所有权、失败与兼容性矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
+> 更新日期：2026-12-12。
+> 本文定义实例身份、cache、backup-v1、升级失败与边界。
+> 跨域持久状态、所有权与失败矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
 
 ## 1. 实例身份
 
@@ -25,7 +25,7 @@
   `additionalProperties=false`，未知键报错，未来扩展通过 `schemaVersion` 升级。
 - WebUI 通过 typed API 写入；使用 revision/ETag、临时文件 + fsync + 原子 replace
   `.bak`、canonical JSON（2 空格、LF、UTF-8 no BOM、稳定键序、尾随换行）。
-- JSON 路径统一序列化为 `/`，读取时兼容 `\` 并内部规范化。
+- JSON 路径统一序列化为 `/`，读取时也接受 `\` 并内部规范化。
 
 `storageRoots[]` 只描述静态配置：
 
@@ -39,8 +39,7 @@
 - 共享 cache 根为 `%LOCALAPPDATA%\Xihe\runtimes`。
 - 物理目录按 `{app,pgsql,node,mxc}/<version>` 并列保存多个版本。
 - 实例 manifest 固定 `appVersion`、`pgVersion`、`nodeVersion`、`mxcVersion`。
-- `dbSchemaVersion` 当前由 manager 状态与 backup-v1 manifest 记录，不在 `instance.json`；
-  是否把它加入 manifest 仍待口径收口（见 `mvp-state-ownership.md` OPEN-01）。
+- `dbSchemaVersion` 由 manager 状态与 backup-v1 manifest 记录，不放进 `instance.json`。
 - 活跃实例只能使用 manifest 指向的当前 app/PG 版本。
 - 不同 app/PG 版本的实例不得同时运行；启动探测发现版本混跑必须拒绝。
 - 旧版本目录可以保留；删除必须扫描实例引用，不能被实例内进程直接删除。
@@ -88,7 +87,7 @@ manifest 至少包含：
 
 - files 按 principal 与 workspace 授权；不因实例级托管而绕过 workspace 边界。
 - provider 的 local/private endpoint 必须显式 allowlist；metadata、link-local 仍默认拒绝。
-- Harness 历史导入从 `V243+` 开始；不得伪装成 XH 原生 `sessions/messages/chat_runs`。
+- Harness 历史导入只写 Harness 自己的历史表；不得伪装成 XH 原生 `sessions/messages/chat_runs`。
 - 每个实例的 dataRoot、DB、blobs、workspaces、secrets、logs、pid、ports 和 backup 独立。
 - 共享的只有只读、版本化、可校验的程序目录；不共享可写业务状态。
 
@@ -97,7 +96,7 @@ manifest 至少包含：
 - 实例是部署、数据库、blob、端口和备份边界；用户/principal 是实例内的身份与资源归属。
 - 工作区是用户之间的协作边界，不是部署边界；组织单元是可见范围与组织治理，不是授权资源轴。
 - 会话属于工作区/用户上下文，不能反过来定义实例或工作区归属。
-- 停用或软删账号必须经过单一生命周期服务；组织成员移除、用户管理 API 和未来入口共用同一守卫链。
+- 停用或软删账号必须经过单一生命周期服务；组织成员移除、用户管理 API 和其他入口共用同一守卫链。
 - 守卫链至少包含 self、instance owner、last admin、workspace owner 和 owned agent principal。
 - 仍是任一 workspace owner 的用户不得被删除，必须先转移 owner；不允许留下悬空 owner binding。
 - 用户软删时同事务停用其个人 Agent principal；workspace-scoped Agent 不随个人账号删除。

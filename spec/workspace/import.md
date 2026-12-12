@@ -33,7 +33,7 @@ Runtime source missing、permission denied、target non-empty、symlink/exclude/
 
 ## 验证映射
 
-- 当前 executor：Runtime `import_job.rs`。
-- CP job owner：。
-- UI flow/mode：。
-- round-trip、cancel、failure cleanup：/V7，尚未完成。
+- Runtime executor：`packages/runtime/src/import_job.rs`。
+- CP import source API：`WorkspaceImportSourceController` 与 `WorkspaceImportSourceService`。
+- UI flow 与 mode：`packages/ui/src/features/workspace` 的 Workspace import 页面。
+- round-trip、cancel 与 failure cleanup：Runtime `import_job.rs` 单测与 host E2E。

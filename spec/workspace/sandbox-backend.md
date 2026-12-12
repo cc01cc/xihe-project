@@ -1,14 +1,12 @@
 # Sandbox backend 与 capability
 
 > 契约状态：`proposed`  
-> 实现状态：`partial`。Docker seam 已有；Windows 一次性执行、Job 归属、MXC policy 与能力透出已落地
-> 。`root + access` 与 `scoped/workspace` 已落地。
-> MXC Rust SDK 一次性执行与 `terminal_*` PTY 面按已接线，PTY 仅落在 IsolationSession。
-> release/resume 与 Docker Job adapter（0392）未完成。
+> 实现状态：`partial`。Docker seam 与 Windows 一次性执行已落地；Job 归属、MXC policy 与能力透出已接线。
+> `root + access` 与 `scoped/workspace` 已落地；MXC Rust SDK 一次性执行与 `terminal_*` PTY 面已接线，PTY 仅落在 IsolationSession。
+> release/resume 与 Docker Job adapter 尚未实现。
 > Owner：Runtime SandboxBackend
 > 消费者：CP preflight、Workspace UI、Agent tool path、Runtime executor  
-> 来源：DEV-031  
-> 更新日期：2026-09-21（状态同步：Windows backend 已落地）
+> 更新日期：2026-12-12
 
 ## 公共能力快照
 
@@ -49,7 +47,7 @@ MXC 的 Rust SDK 已作为 `windows-mxc` 生产执行路径（`mxc_sdk.rs`）。
 PTY 由 `spawn_with_pty` 落在 `IsolationSession`；`ProcessContainer` 调 PTY 明确返回
 `UnsupportedContainment`，不得用一次性执行 + sleep 伪装终端。
 
-## Windows 进程收容与进程树语义（ 草案已合并，2026-09-21）
+## Windows 进程收容与进程树语义
 
 `windows-mxc` 不自己实现隔离：隔离**委托**给 MXC 与 Windows 内核；XH 引擎负责策略映射、探测、超时/取消，并以**自己持有的 Job Object** 承担进程树回收与零残留确认。
 
@@ -92,10 +90,10 @@ MXC 的两档能力不得混写：
 
 失败语义：`UNSUPPORTED`/`SANDBOX_PROBE_FAILED`（探测失败）、`POLICY_INVALID`（策略不可表达）、`PATH_OUT_OF_SCOPE`（后端边界拒绝，非输入语法校验）、`PROCESS_TIMEOUT`/`PROCESS_CANCELLED`（整树终止并确认不残留）、`PROCESS_TREE_CLEANUP_FAILED`（清理无法确认必须显式上报）。
 
-Job 生命周期、输出留存与重启对账见 `spec/workspace/execution-job.md`（未确认 Job 标记 `interrupted`，**MUST NOT** 自动重放）。机制细节与真实证据见 `evidence/` 与 `plans/archive/…0397/evidence/`。
+Job 生命周期、输出留存与重启对账见 `spec/workspace/execution-job.md`（未确认 Job 标记 `interrupted`，**MUST NOT** 自动重放）。
 
 ## 验证映射
 
-- 当前 Runtime seam：`packages/runtime/src/backend.rs`、DEV-031。
-- Windows backend target/evidence：（一次性执行）+ （Job 引擎、MXC/Host adapter、one-shot 收敛）；证据见各计划 `evidence/`，当前 partial 仅剩 release/resume 与 Docker Job adapter（0392）。
-- fail-closed、capability mismatch 和 explicit host：/V7，尚未完成真实 backend 证据。
+- Runtime seam：`packages/runtime/src/backend.rs`、`DEV-031`。
+- Windows backend：一次性执行、Job 引擎、MXC/Host adapter 与 one-shot 收敛由 host E2E 覆盖，入口见 `DEV-020`。
+- fail-closed、capability mismatch 与 explicit host 的 backend 证据由 host E2E 覆盖。

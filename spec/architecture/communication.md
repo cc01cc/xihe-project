@@ -1,6 +1,6 @@
 # XH 模块通信
 
-> 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`；Owner：XH 跨边界 owner；来源：（用户问答链路由 -B 承接）；更新：2026-11-06。
+> 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`；Owner：XH 跨边界 owner。
 > 消费者：UI、CP、Agent、Runtime、跨模块调用方
 
 ## 1. 两类通信流
@@ -47,11 +47,11 @@ sequenceDiagram
 
 具体 timeout 数值、错误 schema 和 route 参数以 OpenAPI/inventory/实现测试为准。
 
-## 4. 证据与迁移
+## 4. 验证入口
 
-真实消费者验证至少覆盖 UI→CP、CP→Agent、CP→Runtime 和 Runtime→CP 事件 ingress。DEV/AGENTS 的稳定说明改为指针；旧 bridge、旧 route alias 和旧字段只保留历史 supersede 记录。
+真实消费者验证至少覆盖 UI→CP、CP→Agent、CP→Runtime 和 Runtime→CP 事件 ingress。DEV/AGENTS 只保留指针，wire 细节以 OpenAPI、事件 schema 与集成测试为准。
 
-## 5. 用户问答链路（`ask_user`，-B）
+## 5. 用户问答链路（`ask_user`）
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
@@ -61,7 +61,7 @@ sequenceDiagram
     participant Agent
     participant DB as CP PG
     Agent->>CP: session_question_asked（内部流：{question, expiresAt?}）
-    CP->>DB: user_questions 落 pending 行（V128）
+    CP->>DB: user_questions 落 pending 行
     CP-->>UI: 用户通道 hint user_question {questionId, sessionId, state=pending}
     UI->>CP: GET /api/v1/user-questions（投影拉取：正文只从这里出）
     UI->>CP: POST /api/v1/user-questions/{id}/answer {answer}
