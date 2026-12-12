@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class Task1747OwnershipContractTest {
+class OwnershipContractTest {
 
     private static final String ROOT = "com.cc01cc.p.xihe.cp";
 

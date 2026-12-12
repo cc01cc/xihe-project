@@ -7,8 +7,8 @@ import org.junit.jupiter.api.Test;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** task-1743: producers register automation through the event contract, not trigger internals. */
-class Task1743TriggerProducerContractTest {
+/** Producers register automation through the event contract, not trigger internals. */
+class TriggerProducerContractTest {
 
     private static final String ROOT = "com.cc01cc.p.xihe.cp";
 

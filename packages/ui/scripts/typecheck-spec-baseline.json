@@ -132,7 +132,7 @@
         "src/composables/__tests__/messageScroller.spec.ts",
         "src/composables/__tests__/messageScrollerPendingPrepend.spec.ts",
         "src/composables/__tests__/tabWorkspaceView.spec.ts",
-        "src/composables/__tests__/task504MeasuredWidth.spec.ts",
+        "src/composables/__tests__/measuredWidth.spec.ts",
         "src/composables/__tests__/useDiffFile.spec.ts",
         "src/composables/__tests__/useDraftLeaveGuard.spec.ts",
         "src/composables/__tests__/useFocusTarget.spec.ts",
@@ -175,7 +175,7 @@
         "src/features/org-members/__tests__/OrgUnitTreeFirstVisit.spec.ts",
         "src/features/org-members/__tests__/OrgUnitTreeKind.spec.ts",
         "src/features/org-members/__tests__/OrgUnitWritePanel.f5.spec.ts",
-        "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts",
+        "src/features/org-members/__tests__/OrgUnitWritePanel.spec.ts",
         "src/features/org-members/__tests__/subjectSummary.spec.ts",
         "src/features/org-members/__tests__/useOrgUnitTree.spec.ts",
         "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts",
@@ -418,7 +418,7 @@
         "src/layouts/__tests__/SettingsLayout.backToChat.spec.ts",
         "src/layouts/__tests__/SettingsLayout.chunkFallback.spec.ts",
         "src/layouts/__tests__/SettingsLayout.wheel.spec.ts",
-        "src/layouts/__tests__/task601WsLessApprovalsGate.spec.ts",
+        "src/layouts/__tests__/wsLessApprovalsGate.spec.ts",
         "src/lib/__tests__/apiTypeLabels.spec.ts",
         "src/lib/__tests__/authEntry.spec.ts",
         "src/lib/__tests__/colorScheme.spec.ts",
@@ -659,7 +659,7 @@
         "src/composables/__tests__/useWorkspaceLayout.spec.ts": {
             "TS7006": 2
         },
-        "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts": {
+        "src/features/org-members/__tests__/OrgUnitWritePanel.spec.ts": {
             "TS2339": 1
         },
         "src/features/workspace/__tests__/ScheduledTasksView.spec.ts": {

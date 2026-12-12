@@ -29,7 +29,7 @@ from xihe_agent.llm.provider_fingerprint import (
     strip_volatile,
 )
 
-FIXTURE = Path(__file__).parent / "fixtures" / "plan0679_provider_body.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "provider_request_body.json"
 
 # Golden pin: stable serialization of the committed fixture. Only a conscious change to the
 # canonical rules may update this constant (it must be a design-level change, not incidental).
