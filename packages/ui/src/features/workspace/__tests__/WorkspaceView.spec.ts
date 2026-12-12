@@ -17,11 +17,11 @@ import {
 } from "../../../composables/useTabWorkspaceView";
 import { __resetWorkspaceRuntimeLayoutForTests } from "../components/workbench/useWorkbenchLayoutState";
 import { openSelect, selectItemValues, setSelectValue } from "../../../test-utils/select";
-// task-52 / batch-02 ②：**真实全局 i18n** —— `stores/session.ts#createSession` 的默认标题读
+// **真实全局 i18n** —— `stores/session.ts#createSession` 的默认标题读
 // 的是 `i18n.global`（store 没有组件实例），本文件下方那个局部 `createI18n` 不参与求值。
 import { i18n as globalI18n } from "../../../i18n";
 
-/** task-928：候选读面是模块级 `request`（不是 `api.*`），必须单独 mock。 */
+/** 候选读面是模块级 `request`（不是 `api.*`），必须单独 mock。 */
 const requestMock = vi.hoisted(() =>
     vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
 );
@@ -42,7 +42,7 @@ vi.mock("vue-router", () => ({
         currentRoute: { value: {} },
     }),
     createWebHistory: () => ({}),
-    // task-1643：页面身份只由路由参数决定。`mountView` 会把测试当前的 currentSession
+    // 页面身份只由路由参数决定。`mountView` 会把测试当前的 currentSession
     // 显式写进 `sessionId` 参数，模拟真实会话 URL；工作区根页用例则显式不写该参数。
     useRoute: () => routeState,
     useRouter: () => ({
@@ -93,7 +93,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             getWorkspaceAgents: vi.fn<typeof apiModule.api.getWorkspaceAgents>(),
             getAgentTemplates: vi.fn<typeof apiModule.api.getAgentTemplates>(),
             createAgentPrincipal: vi.fn<typeof apiModule.api.createAgentPrincipal>(),
-            // PLAN-0622：创建入口由 CP 能力投影驱动（缺这个 mock 会 fail-closed 到禁用）。
+            // 创建入口由 CP 能力投影驱动（缺这个 mock 会 fail-closed 到禁用）。
             getSelfPermissions: vi.fn<typeof apiModule.api.getSelfPermissions>(),
         },
     };
@@ -191,7 +191,7 @@ const i18n = createI18n({
                 overviewLoadFailed: globalCopy("workspace.overviewLoadFailed"),
                 overviewSessionTimeUnknown: "Time unknown",
                 createSession: "New chat",
-                // task-52：新建会话的默认标题（`stores/session.ts#createSession` 的默认参数）。
+                // 新建会话的默认标题（`stores/session.ts#createSession` 的默认参数）。
                 sessionDefaultTitle: "Untitled session",
                 usageCostUnmapped: globalI18n.global.t(
                     "workspace.usageCostUnmapped",
@@ -285,7 +285,7 @@ const i18n = createI18n({
                 confirmAgentUnbind: "Confirm unbind",
                 cancel: "Cancel",
                 closePanel: "Close",
-                // task-88：主列行尾右栏开合图标 + 右栏「+」/空态文案。
+                // 主列行尾右栏开合图标 + 右栏「+」/空态文案。
                 dockToggleOpen: "Expand the right panel",
                 dockToggleClose: "Collapse the right panel",
                 containerPlusNew: "New tab: choose a panel type",
@@ -351,7 +351,7 @@ const stubs = {
         template: '<div data-testid="session-context-panel-stub" />',
     },
     FileEditor: { template: '<div data-testid="file-editor-stub" />' },
-    // S3a: the collapse control lives in the file-tree panel head, so the stub
+    // The collapse control lives in the file-tree panel head, so the stub
     // exposes it with the same id the old toolbar button had.
     FileTreePanel: {
         emits: ["collapse"],
@@ -362,13 +362,13 @@ const stubs = {
 };
 
 /**
- * BL-376 / task-152：**本文件所有挂载都必须经此函数登记**，`afterEach` 统一 `unmount()`。
+ * **本文件所有挂载都必须经此函数登记**，`afterEach` 统一 `unmount()`。
  *
  * <p>原因与 `WorkspaceWorkbench.spec.ts:130-172` 同一根因：布局持久化是 250 ms 合并写入
  * （`createWorkspaceLayoutWriter`，`WorkspaceWorkbench.vue:179-187` 的 deep watch → `schedule`）。
  * 不卸载的实例会把 pending timer 活到下一条用例里落地，用**上一条用例**的几何（比如它开过的
- * `code`/`changes` 页签）覆盖下一条用例刚种下的固定布局 —— 本文件 `:435` 那条用例此前就因此恒红：
- * 期望 `dockTabs:[files,monitor]`，实测被追加 `code`（或 `changes`）。</p>
+ * `code`/`changes` 页签）覆盖下一条用例刚种下的固定布局 —— 期望 `dockTabs:[files,monitor]`，
+ * 实测被追加 `code`（或 `changes`）。</p>
  *
  * <p>卸载会把 pending 值 flush 在本用例内（`WorkspaceWorkbench.vue:206` 的 `onBeforeUnmount`），
  * 下一条用例的 `beforeEach` 里的 `localStorage.clear()` 就能清掉它。</p>
@@ -398,9 +398,9 @@ function unmountView(wrapper: VueWrapper): void {
 }
 
 /**
- * task-137（D-1907 图标簇收敛）：打开右栏面板的**唯一入口** —— 主列行尾开合图标
- * `workspace-dock-toggle` → 右栏页签行「+」→ 类型项 `dock-reopen-item-<id>`。
- * 旧的六颗工具栏图标（`workspace-toolbar-*`）已整体退役。幂等：已开就只选中。
+ * 打开右栏面板的**唯一入口** —— 主列行尾开合图标 `workspace-dock-toggle` →
+ * 右栏页签行「+」→ 类型项 `dock-reopen-item-<id>`。没有第二套工具栏图标。
+ * 幂等：已开就只选中。
  */
 async function openPanel(wrapper: VueWrapper, id: string): Promise<void> {
     const toggle = wrapper.get('[data-testid="workspace-dock-toggle"]');
@@ -428,7 +428,7 @@ async function settle() {
  * <p>jsdom 默认 1024：右栏一开就吃掉 360，主列低于舒适线 ⇒ 挤压模型让树让位（`squeeze.treeYielded`
  * ⇒ `effectiveTreeCollapsed` 为 true），于是面板体渲染成 rail 而不是树。那是**视口**的决定，
  * 不是 fold 判据要测的东西；把它们混在一起，判据就成了「当前挤压阈值色不色」的测量仪
- * （task-94 正在改这层模型，阈值会继续动）。</p>
+ * （挤压阈值可能继续调整）。</p>
  */
 async function withWideViewport(run: () => Promise<void>): Promise<void> {
     const previousWidth = window.innerWidth;
@@ -521,7 +521,7 @@ afterEach(() => {
     for (const wrapper of mountedWrappers.splice(0)) wrapper.unmount();
 });
 
-describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
+describe("WorkspaceView workbench layout", () => {
     it("会话页不渲染工作区概览（根页已改由 workspace root host 承载）", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
@@ -573,12 +573,12 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
     });
 
     /**
-     * task-65 A 段（D-1777/D-1778）翻转本判据：树**不再**是中栏里的一列，而是右栏容器的一个
-     * 面板（面板 id = files）。因此「树可见」与「dock 关闭」不再能并存 ——
-     * 默认布局（本 spec 的 jsdom 视口 < 1800）右栏收起、且 dockTabs 为空 ⇒ 树无从渲染。
-     * 这与 `WorkspaceWorkbench.spec.ts` 的「C2 已知缺口」是同一条产品事实，不是本测试的遗憾。
+     * 树**不是**中栏里的一列，而是右栏容器的一个面板（面板 id = files）。因此「树可见」与
+     * 「dock 关闭」不能并存 —— 默认布局（本 spec 的 jsdom 视口 < 1800）右栏收起、且 dockTabs
+     * 为空 ⇒ 树无从渲染。这与 `WorkspaceWorkbench.spec.ts` 的「已知缺口」是同一条产品事实，
+     * 不是本测试的遗憾。
      */
-    it("renders the conversation as the main column with the dock closed（树是右栏面板，故不渲染）", async () => {
+    it("renders the conversation as the main column with the dock closed", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();
@@ -592,22 +592,22 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
                 .exists(),
         ).toBe(true);
 
-        // S2 ruling #3: the dock defaults to closed — no panel, no panel content.
+        // The dock defaults to closed — no panel, no panel content.
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="session-monitor-stub"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(false);
         // 树是右栏面板 ⇒ 右栏没渲染时它也不渲染。重开入口在主列行尾的开合图标（不是树上）。
         expect(wrapper.find('[data-testid="workspace-file-tree"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-file-rail"]').exists()).toBe(false);
-        // task-137：旧的 files 图标读数改为行尾开合图标的展开态（默认收起 ⇒ false）。
+        // 行尾开合图标的展开态（默认收起 ⇒ false）。
         expect(
             wrapper.get('[data-testid="workspace-dock-toggle"]').attributes("aria-pressed"),
         ).toBe("false");
     });
 
     /**
-     * task-144 ③（Lead 2026-11-17 批）：折叠 = **files 面板体收成 rail**，右栏与其余页签照常渲染。
-     * 旧判据只断言「树没了 + 展开键在」，因此「整栏一起被换成 rail」也能过；这里补上
+     * 折叠 = **files 面板体收成 rail**，右栏与其余页签照常渲染。
+     * 只断言「树没了 + 展开键在」会让「整栏一起被换成 rail」也能过；这里补上
      * **可达性**读数：右栏行、dock 本体、其它页签仍在。
      */
     it("collapses the files panel into a 40px rail inside the panel body and expands it again", async () => {
@@ -625,7 +625,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
             await wrapper.find('[data-testid="dock-tab-files"]').trigger("click");
             await settle();
 
-            // 折叠控制在同一面板的头部（S3a）。
+            // 折叠控制在同一面板的头部。
             await wrapper.find('[data-testid="workspace-toolbar-toggle-tree"]').trigger("click");
             await settle();
             const rail = wrapper.get('[data-testid="workspace-file-rail"]');
@@ -649,7 +649,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
 
     it("opens dock tabs through the toolbar and keeps a single active tab", async () => {
         useSessionStore().currentSessionId = SESSION_A;
-        // task-94 S5/D4：<1800 首启现在自带 files+monitor 两个页签 ⇒ 再开 code+changes 就是 4 个，
+        // <1800 首启自带 files+monitor 两个页签 ⇒ 再开 code+changes 就是 4 个，
         // 第 4 个会落进 overflow 菜单（`maxVisibleTabs: 3`），本用例就取不到 `dock-tab-changes` 了。
         // 这条用例测的是**页签切换**，不是首启默认集合 ⇒ 显式种一个空右栏，让它只受自己控制。
         patchTabSessionView("user-1", "workspace-1", SESSION_A, {
@@ -675,7 +675,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         );
 
         await openPanel(wrapper, "changes");
-        // task-88 ③（D-1907）：再点已激活页签 = 聚焦它，**不再收起整列** —— 收起只走行尾开合图标
+        // 再点已激活页签 = 聚焦它，**不收起整列** —— 收起只走行尾开合图标
         // `workspace-dock-toggle`（或面板关闭键）。这是语义变更，不是回归。
         expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="dock-tab-changes"]').attributes("aria-selected")).toBe(
@@ -690,7 +690,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         expect(wrapper.find('[data-testid="session-monitor-stub"]').exists()).toBe(true);
     });
 
-    it("opens the dock context panel when the chat asks for it (PLAN-0626 M2)", async () => {
+    it("opens the dock context panel when the chat asks for it", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();
@@ -699,7 +699,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         await wrapper.find('[data-testid="chat-open-context"]').trigger("click");
         await settle();
 
-        // D-1907 rev10（task-129）：ChatPanel → page → workbench.openSessionConfigTab(sessionId)
+        // ChatPanel → page → workbench.openSessionConfigTab(sessionId)
         // ⇒ 右栏开出 `pane:right:session-config:<sid>` 页签，面板体仍是同一份 SessionContextPanel。
         const configTab = `dock-tab-pane:right:session-config:${SESSION_A}`;
         expect(wrapper.find(`[data-testid="${configTab}"]`).attributes("aria-selected")).toBe(
@@ -707,7 +707,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         );
         expect(wrapper.find('[data-testid="session-context-panel-stub"]').exists()).toBe(true);
 
-        // 门：再点一次摘要行只聚焦，不重复开（卡面 rev2）。
+        // 门：再点一次摘要行只聚焦，不重复开。
         await wrapper.find('[data-testid="chat-open-context"]').trigger("click");
         await settle();
         expect(
@@ -813,7 +813,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
 
         await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
         await flushPromises();
-        // task-1669：默认标记只认服务端 `isDefault`；没有默认就显式进入选择器，
+        // 默认标记只认服务端 `isDefault`；没有默认就显式进入选择器，
         // 不再发空 principal 让 CP 猜。
         expect(mockedApi.createSession).not.toHaveBeenCalled();
         expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(
@@ -821,7 +821,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         );
     });
 
-    it("drops a persisted `agents` dock tab and mounts no agent panel on this page (task-1409)", async () => {
+    it("drops a persisted `agents` dock tab and mounts no agent panel on this page", async () => {
         mockedApi.getWorkspaceAgents.mockResolvedValue([
             {
                 principalId: "agent-1",
@@ -835,7 +835,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
                 disabled: false,
             },
         ]);
-        // task-1409：`agents` 已退出 dock 值域 ⇒ 读侧必须直接丢弃历史布局里的这个页签，
+        // `agents` 不在 dock 值域内 ⇒ 读侧必须直接丢弃持久布局里的这个页签，
         // 且本页不再挂载任何智能体面板（唯一宿主是成员页的合并成员列表）。
         patchTabSessionView("user-1", "workspace-1", SESSION_A, {
             rightTabs: ["agents" as never],
@@ -853,7 +853,7 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
     });
 });
 
-// PLAN-0622 D26/D27：会话选择器只列**已绑定且未禁用**的 agent
+// 会话选择器只列**已绑定且未禁用**的 agent
 // （未绑定 → CP 403 not bound；已禁用 → CP 409 AGENT_PRINCIPAL_DISABLED）。
 it("lists only bound and enabled agents in the session selector", async () => {
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
@@ -892,7 +892,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
             disabled: true,
         },
     ]);
-    // task-928：本地没有默认时前端**仍发请求**（空白 agent id 交 CP 解析链）；
+    // 本地没有默认时前端**仍发请求**（空白 agent id 交 CP 解析链）；
     // CP 答「没有可用默认」⇒ 400 ⇒ 回退手动选择。
     mockedApi.createSession.mockRejectedValue(
         new ApiError({
@@ -915,7 +915,7 @@ it("lists only bound and enabled agents in the session selector", async () => {
     expect(options, "a disabled agent must not be selectable").not.toContain("agent-disabled");
 });
 
-// PLAN-0622 D27 连带：工作区里的 agent 都**已绑定但被禁用**时，不能对用户说"尚未绑定"
+// 工作区里的 agent 都**已绑定但被禁用**时，不能对用户说"尚未绑定"
 // （那是错误归因 —— 用户会去重复绑定一个已经绑好的 agent）。UI 必须给出可操作的原因。
 it("explains that the bound agents are disabled instead of claiming nothing is bound", async () => {
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
@@ -954,8 +954,8 @@ it("explains that the bound agents are disabled instead of claiming nothing is b
     ).toBe(false);
 });
 
-// task-1366：第三态 —— 有可用 agent、只是工作区没设默认 TO。
-// 旧实现只看 bound 不看 disabled，会把这一态误报成「已绑定的智能体已被禁用」。
+// 第三态 —— 有可用 agent、只是工作区没设默认 TO。
+// 只看 bound 不看 disabled 会把这一态误报成「已绑定的智能体已被禁用」。
 it("says no default TO agent when usable agents exist but none is default", async () => {
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
     mockedApi.getWorkspaceAgents.mockResolvedValue([
@@ -1005,7 +1005,7 @@ it("says no default TO agent when usable agents exist but none is default", asyn
     ).toBe(true);
 });
 
-// task-1366：第一态 —— 一个都没绑。
+// 第一态 —— 一个都没绑。
 it("says nothing is bound when the workspace has no agent at all", async () => {
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
     mockedApi.getWorkspaceAgents.mockResolvedValue([]);
@@ -1029,16 +1029,14 @@ it("says nothing is bound when the workspace has no agent at all", async () => {
 });
 
 /**
- * task-936（R69）：会话头**不再**承载 token/费用/来源计量。
+ * 会话头**不承载** token/费用/来源计量。
  *
- * <p>task-52 的三条文案用例随节点一起退役 —— 用量已下沉到底部状态栏
- * （`WorkspaceStatusBar` 的 `workspace-status-usage`，in/out 已在渲染）。
- * 费用与计费来源仍需 `WorkspaceStatusBar.vue` + `stores/workspaceConnection.ts`
- * 扩写域（本卡不在写域，回执 blockers 已列）。</p>
+ * <p>用量在底部状态栏（`WorkspaceStatusBar` 的 `workspace-status-usage`，in/out 已在渲染）。
+ * 费用与计费来源仍需 `WorkspaceStatusBar.vue` + `stores/workspaceConnection.ts` 的扩写域。</p>
  *
- * <p>本用例钉住「旧节点不许回潮」：标题行一旦再挂 `workspace-usage-*`，本卡的门与这条断言同时红。</p>
+ * <p>本用例钉住「旧节点不许回潮」：标题行一旦再挂 `workspace-usage-*`，这条断言同时红。</p>
  */
-describe("会话头不再承载用量（task-936 R69）", () => {
+describe("会话头不再承载用量", () => {
     it("头部没有 token/费用/来源节点", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         useChatStore().setSessionLastUsage(SESSION_A, {
@@ -1058,13 +1056,12 @@ describe("会话头不再承载用量（task-936 R69）", () => {
     });
 });
 
-// task-116（方案 A UI 侧）：工作区「默认智能体」—— 建会话不再必经选择框。
-//
-// 契约（与 task-106 CP 侧尚在对齐，UI 先按此写）：
+// 工作区「默认智能体」—— 建会话不必经选择框。
+// 契约：
 // - `WorkspaceAgentBinding.isDefault` 由 `GET /workspaces/{id}/agents` 的真实响应给出，
 //   UI **不缓存**（每次 loadAgents 重新读），因此改默认后刷新仍要能看到标记。
-// - `POST /sessions` 在不带已选 agent 时由 CP 取工作区默认值；本卡的做法是**读列表里的默认值
-//   显式传参**，因为会话身份必须在创建时确定（PLAN-0689 B3：principal-null 空 Session 不存在）。
+// - `POST /sessions` 在不带已选 agent 时由 CP 取工作区默认值；这里的做法是**读列表里的默认值
+//   显式传参**，因为会话身份必须在创建时确定（principal-null 空 Session 不存在）。
 // - 只有「没有可用默认值」这一种情况才回退到选择框（400），其余错误照旧 toast，不弹框 ——
 //   把 500/403 也弹成选择框会让用户以为选一个就能成功。
 function boundAgent(principalId: string, isDefault: boolean) {
@@ -1177,7 +1174,7 @@ it("offers recovery when the default agent is rejected, then creates after manua
     expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
 });
 
-it("P0-03：PROVIDER_REQUIRED 管理员可直达实例模型配置，成员只得到管理员处理指引", async () => {
+it("PROVIDER_REQUIRED 管理员可直达实例模型配置，成员只得到管理员处理指引", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
     mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
@@ -1353,10 +1350,10 @@ it("默认智能体缺失：不显示 provider 按钮，只保留选择智能体
     expect(wrapper.find('[data-testid="workspace-agent-session-action"]').exists()).toBe(true);
 });
 
-it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
+it("默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
     mockedApi.createSession.mockClear();
     mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    // task-1669：默认标记以服务端列表为准。这里模拟“列表曾给出默认，但创建时已失效”，
+    // 默认标记以服务端列表为准。这里模拟“列表曾给出默认，但创建时已失效”，
     // 仍要验证 CP 400 的错误呈现与手动选择回退；列表本身没有默认则不应发起空 principal 请求。
     mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
     const rawDetail =
@@ -1399,7 +1396,7 @@ it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 de
 });
 
 /**
- * 会话头 = 页面身份行（task-134 / DSD-1507 ①）。
+ * 会话头 = 页面身份行。
  *
  * <p><b>判什么</b>：①「文件事件已连接」与「只限启动目录」这两个状态节点**不在会话头**——
  * 它们搬到壳层底部状态栏（`WorkspaceStatusBar`：连接态 `workspace-status-connection`、
@@ -1409,7 +1406,7 @@ it("A-01：默认智能体缺失时首层只给中文可执行文案，原始 de
  * <p>为什么不在这里断言底部有那两个节点：`WorkspaceStatusBar` 由 `WorkspaceShell` 挂载，
  * 本文件里根本不存在它的实例（判断放 `components/__tests__/WorkspaceStatusBar.spec.ts`）。</p>
  */
-describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
+describe("会话头身份行", () => {
     it("无工作区空态保留唯一 h1，而不是 h2", async () => {
         const auth = (await import("../../../stores/auth")).useAuthStore();
         auth.workspace = null;
@@ -1485,7 +1482,7 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
         expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).toContain(
             "text-foreground",
         );
-        // R67：会话头右侧是唯一右栏开关，语义为 button + aria-pressed。
+        // 会话头右侧是唯一右栏开关，语义为 button + aria-pressed。
         const toggle = wrapper.get('[data-testid="workspace-dock-toggle"]');
         expect(toggle.element.tagName).toBe("BUTTON");
         expect(toggle.attributes("aria-pressed")).toBe("false");
@@ -1493,11 +1490,10 @@ describe("会话头身份行（task-134 / DSD-1507 ①）", () => {
     });
 
     /**
-     * task-1372（用户裁定）：右栏开合开关必须在**页级 topbar**，且同一屏只允许一颗。
+     * 右栏开合开关必须在**页级 topbar**，且同一屏只允许一颗。
      *
-     * <p>旧形态挂在 `WorkspaceView` 的 `#center` slot 里（中栏第一行），toggle 的右缘 =
-     * 中栏右缘 ⇒ 右栏开合/侧栏/窗口缩放都会改变它的 x。现在它由 `WorkspaceWorkbench` 的
-     * `session-topbar` 渲染：topbar 在**两栏之上**、宽度 = 页面内容区宽度。</p>
+     * <p>它由 `WorkspaceWorkbench` 的 `session-topbar` 渲染：topbar 在**两栏之上**、
+     * 宽度 = 页面内容区宽度 ⇒ 右栏开合/侧栏/窗口缩放都不会改变它的 x。</p>
      */
     it("右栏开关在页级 topbar，同一屏恒为 1 颗，且与页签行同源", async () => {
         const wrapper = await mountWithSession();

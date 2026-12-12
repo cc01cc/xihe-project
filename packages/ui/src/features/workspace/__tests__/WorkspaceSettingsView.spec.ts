@@ -12,7 +12,7 @@ const routeState = vi.hoisted(() => ({
     query: {} as Record<string, string>,
 }));
 
-/** 工作区角色（D-1432 权限门用例要切 VIEWER；默认 OWNER = 可写）。 */
+/** 工作区角色（权限门用例要切 VIEWER；默认 OWNER = 可写）。 */
 const roleState = vi.hoisted(() => ({ workspaceRole: "OWNER" as "OWNER" | "EDITOR" | "VIEWER" }));
 
 const routerSpies = vi.hoisted(() => ({
@@ -46,8 +46,8 @@ vi.mock("vue-router", () => ({
 }));
 
 /**
- * task-209：提示条里的「去资源区」链接要能被断言到**目标地址**，所以本地注册的 RouterLink
- * stub 把 `to` 暴露成 `data-to`（默认 `<a><slot /></a>` 会吞掉目标，只能断言文案 ——
+ * 提示条里的「去资源区」链接要能被断言到**目标地址**，所以本地注册的 RouterLink stub
+ * 把 `to` 暴露成 `data-to`（默认 `<a><slot /></a>` 会吞掉目标，只能断言文案 ——
  * 那种断言看着绿但什么都没验）。
  */
 const RouterLinkStub = {
@@ -56,7 +56,7 @@ const RouterLinkStub = {
 };
 
 /**
- * D-1432 / task-41 搬回来的两个面板：用替身挂在这里，断言「页签真的把面板挂出来了」+
+ * MCP / 技能面板：用替身挂在这里，断言「页签真的把面板挂出来了」+
  * 「只读门 prop 真的传下去了」。替身形状按 packages/ui/AGENTS.md 的 async 替身约定写成
  * 组件对象（本 spec 直接同步 vi.mock，不涉及 defineAsyncComponent）。
  * 承重：**删掉 WorkspaceSettingsView 里的 `:readonly="!auth.canWriteWorkspace"` ⇒ 必红**。
@@ -97,11 +97,10 @@ const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
 const workspaceNameState = { name: "Workspace" };
 
 /**
- * PLAN-0560 M1：WorkspaceSettingsView 承载 workspace 层常规信息与成员。
- * task-209（D-1019）：`mcp` / `credentials` / `knowledge` 三个 tab 已撤到资源区
- * （`/resources/<id>?layer=WORKSPACE`）。**task-145 / DSD-1511 起迁移提示条整块删除**（用户
- * 「MVP 前不留请到别处的空壳」）⇒ 旧 `?tab=credentials|knowledge` 只是静默回落「常规」。
- * 本 spec 现在守住「tab 不再存在」「旧链接不 404 也不给指路卡」「members 深链仍重定向」三件事。
+ * WorkspaceSettingsView 承载 workspace 层常规信息与可用的页签。
+ * `mcp` / `credentials` / `knowledge` 的资源面在资源区（`/resources/<id>?layer=WORKSPACE`）；
+ * 迁移提示条不存在 ⇒ `?tab=credentials|knowledge` 只是静默回落「常规」。
+ * 本 spec 守住「tab 集合与角色门」「旧链接不 404 也不给指路卡」「members 深链仍重定向」三件事。
  * fetch 对 config 域返回 layer envelope；工作区上下文由 selectWorkspace
  * 的缓存短路提供（fixture 带 name），不额外请求 /workspaces/{id}。
  */
@@ -167,7 +166,7 @@ beforeEach(() => {
     roleState.workspaceRole = "OWNER";
     workspaceNameState.name = "Workspace";
     localStorage.setItem("xihe-token", "test-token");
-    // PLAN-0610 W3-2b: the wire no longer carries `role`; this spec covers the workspace settings
+    // the wire no longer carries `role`; this spec covers the workspace settings
     // tabs, which are gated by the workspace role/ownership, not by instance capabilities.
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1", email: "owner@xihe.local" }));
     localStorage.setItem(
@@ -177,7 +176,7 @@ beforeEach(() => {
     mockConfigFetch();
 });
 
-describe("WorkspaceSettingsView (PLAN-0560)", () => {
+describe("WorkspaceSettingsView", () => {
     it("shows the seeded default root as user data, not the installation directory", async () => {
         const wrapper = await mountView();
 
@@ -189,22 +188,21 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         );
     });
 
-    it("renders the workspace header and the four tabs (D-1432 搬回 mcp/skills)", async () => {
+    it("renders the workspace header and the five tabs", async () => {
         const wrapper = await mountView();
 
         expect(wrapper.find('[data-testid="workspace-settings-page"]').exists()).toBe(true);
-        // task-253：工作区设置不再是设置区的「一层」⇒ 自带页面标题头，不再借用
+        // 工作区设置不是设置区的「一层」⇒ 自带页面标题头，不借用
         // SettingsLayerHeader 的「设置 › 工作区层」面包屑。
         expect(wrapper.find('[data-testid="workspace-settings-header"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="workspace-settings-title"]').text()).toBe("工作区设置");
         expect(wrapper.find('[data-testid="settings-layer-header"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-settings-tab-general"]').exists()).toBe(true);
-        // PLAN-0773 M4-1（task-190）：配置 tab 回来了 —— 但这次是**按工作区**的层
-        // （`ConfigLayer` 新增 `workspace`，`SettingsLayer` 同批收窄成 Exclude）。
-        // 这条从 task-253 的「正面守卫（不存在）」翻成「正面守卫（存在）」：留下的理由不变 ——
-        // 纯删除只能证明"这一刻没写"，有人再撤掉它时不会有任何东西变红。
+        // 配置 tab 是**按工作区**的层（`ConfigLayer` 的 `workspace`，`SettingsLayer` 同批收窄成 Exclude）。
+        // 正面守卫（存在）而不是「删掉就没人管」：纯删除只能证明"这一刻没写"，
+        // 有人再撤掉它时不会有任何东西变红。
         expect(wrapper.find('[data-testid="ws-settings-tab-config"]').exists()).toBe(true);
-        // D-1432 / task-41（用户 2026-11-15 裁定）：mcp 与 skills 的**本工作区层**搬回来了；
+        // mcp 与 skills 的**本工作区层**在本页；
         // credentials / knowledge 仍在资源区（用户没点它们），members 仍是一级页。
         expect(wrapper.find('[data-testid="ws-settings-tab-mcp"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="ws-settings-tab-skills"]').exists()).toBe(true);
@@ -218,7 +216,7 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         wrapper.unmount();
     });
 
-    it("task-60：移动页签与 go-environment 命中盒 ≥24（min-h-7 锁定）", async () => {
+    it("移动页签与 go-environment 命中盒 ≥24（min-h-7 锁定）", async () => {
         // ui-2 batch-4 开抽屉复测：页签 20.8 高（×4）、go-environment 48×19.2 ⇒ 均 <24 违例。
         // `min-h-7` = 4px × 7 = 28px（3.5px 栅格时代是 24.5px）；jsdom 不求值 Tailwind ⇒ 钉类名，
         // 真 rect 归复测。
@@ -249,13 +247,12 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         wrapper.unmount();
     });
 
-    // ---- task-81 P1-2：页签组的可访问结构与选中语义 ----
+    // ---- 页签组的可访问结构与选中语义 ----
     it("五个页签由 vendor `role=tablist` 承载，组名在 tablist 上，当前项只有一个", async () => {
-        // 改前实测（同一 URL）：四个 tab 的 `role` / `aria-selected` / `aria-current` /
-        // `tabindex` **全为 null**，祖先四层无 nav/tablist/aria-label ⇒ 屏幕阅读器读到
+        // 手写 div+button 时四个 tab 的 `role` / `aria-selected` / `aria-current` /
+        // `tabindex` 全为 null，祖先四层无 nav/tablist/aria-label ⇒ 屏幕阅读器读到
         // 四个无状态按钮，不知道当前在哪个 tab；选中态只由 `border-b-2` 的颜色表达。
-        //
-        // 判据是**结构**（role / 属性 / 关联），不猜 CSS —— 与 task-484 落 data 属性同一口径。
+        // 判据是**结构**（role / 属性 / 关联），不猜 CSS。
         const wrapper = await mountView();
         const lists = wrapper.findAll('[role="tablist"]');
         expect(lists.length, "必须有且只有一个 tablist").toBe(1);
@@ -308,7 +305,7 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         wrapper.unmount();
     });
 
-    it("旧 ?tab=members 重定向到一级成员页（task-236 M4-3：单入口，不回落不 404）", async () => {
+    it("旧 ?tab=members 重定向到一级成员页（单入口，不回落不 404）", async () => {
         routeState.query = { tab: "members" };
         const wrapper = await mountView();
         await flushPromises();
@@ -344,9 +341,9 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
     });
 });
 
-describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁移)", () => {
+describe("WorkspaceSettingsView OWNER 编辑与删除", () => {
     async function mountOwner() {
-        // task-414：编辑/删除的权威是 `workspace:admin` 能力位，不是角色名 OWNER。
+        // 编辑/删除的权威是 `workspace:admin` 能力位，不是角色名 OWNER。
         // 真实 OWNER 必带该能力（WS_OWNER 含 workspace:admin(cap)）⇒ 夹具从登录态恢复它。
         localStorage.setItem(
             "xihe-user",
@@ -403,11 +400,11 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
     });
 
     /**
-     * task-85（DEV-011 §10:153「红，只在确认时出现」）：页面底部的「删除工作区」是入口，红只留在
-     * `ws-delete-confirm-btn`。改前该入口是 destructive（真浏览器实测列表态 1 个危险红控件），
-     * 改后为中性 outline，确认按钮仍是 destructive —— 取消/确认的视觉区分反而更清楚。
+     * 「红只在确认时出现」：页面底部的「删除工作区」是入口，红只留在
+     * `ws-delete-confirm-btn`。该入口保持中性 outline，确认按钮才是 destructive ——
+     * 取消/确认的视觉区分反而更清楚。
      */
-    it("「删除工作区」入口中性、确认按钮才红（task-85）", async () => {
+    it("「删除工作区」入口中性、确认按钮才红", async () => {
         const wrapper = await mountOwner();
         expect(wrapper.get('[data-testid="ws-settings-delete"]').attributes("data-variant")).toBe(
             "outline",
@@ -465,16 +462,15 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
     });
 
     /**
-     * task-32（ui-2 自审 batch-1 D1，读数 `readings/verify4.json deleteGuard`）：destructive
-     * 确认按钮的 `disabled` 必须**由输入派生** —— 空名 / 写错的名称都不可点，逐字完整的名称
-     * 才可点。改前实测 `confirmDisabled=false`（空名也可点），限制只在 handler 里 ⇒ 用户点下去
-     * 才知道不行，而 `disabled` 是键盘与读屏都能先读到的状态。
+     * destructive 确认按钮的 `disabled` 必须**由输入派生** —— 空名 / 写错的名称都不可点，逐字完整的
+     * 名称才可点。限制只在 handler 里时，用户点下去才知道不行，而 `disabled` 是键盘与读屏都能
+     * 先读到的状态。
      *
-     * <p>第 ④ 段守的是卡面「保留 handler 兜底」：`disabled` 只挡**用户激活**（HTML 规范：
+     * <p>第 ④ 段守「保留 handler 兜底」：`disabled` 只挡**用户激活**（HTML 规范：
      * disabled 控件的 `click()` 直接 return），挡不住程序化派发事件 ⇒ 用 `dispatchEvent` 绕过
      * disabled，看 handler 自己拦不拦。删掉 handler 里的判断这段就红（会发出 DELETE）。</p>
      */
-    it("确认删除按钮的 disabled 由名称输入派生，handler 兜底仍在（task-32）", async () => {
+    it("确认删除按钮的 disabled 由名称输入派生，handler 兜底仍在", async () => {
         const wrapper = await mountOwner();
         await wrapper.find('[data-testid="ws-settings-delete"]').trigger("click");
         const confirmBtn = () =>
@@ -483,10 +479,10 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
             ) as HTMLButtonElement | null;
         await vi.waitFor(() => expect(confirmBtn()).toBeTruthy());
 
-        // task-49：同页另一个确认层（本卡补的那条）——role/aria-modal/名字来自标题。
+        // 同页另一个确认层：role/aria-modal/名字来自标题。
         expectModalDialog("workspace-delete-confirm", "alertdialog", "删除工作区？");
 
-        // ① 空名 ⇒ disabled（改前这里是 false：按钮看着能点）
+        // ① 空名 ⇒ disabled。
         expect(confirmBtn()!.disabled).toBe(true);
 
         // ② 写错的名称 ⇒ 仍 disabled
@@ -513,7 +509,7 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
     });
 });
 
-describe("WorkspaceSettingsView 权限一致性 (PLAN-0560 T3.6)", () => {
+describe("WorkspaceSettingsView 权限一致性", () => {
     it("hides general mutations for VIEWER", async () => {
         localStorage.removeItem("xihe-workspace");
         sessionStorage.setItem(
@@ -538,7 +534,7 @@ describe("WorkspaceSettingsView 权限一致性 (PLAN-0560 T3.6)", () => {
     });
 });
 
-describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
+describe("WorkspaceSettingsView 错误回退", () => {
     it("redirects to workbench-home on WORKSPACE_FORBIDDEN", async () => {
         // fixture 缓存短路会让 selectWorkspace 直接命中；清空后强制走真实请求。
         localStorage.removeItem("xihe-workspace");
@@ -567,15 +563,14 @@ describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
 });
 
 /**
- * task-1132 / A-03 + WUI-060：设置页头只保留「返回工作区」，不再把新建会话
- * 作为本页的主操作。
+ * 设置页头只保留「返回工作区」，不把新建会话作为本页的主操作。
  *
  * <p>jsdom 不求值 Tailwind、也没有真实排版，所以这里钉的是**结构性判据**：
  * ① 动作组在 sticky 页头内、标题同一行（不再占用内容区第一行）；
  * ② 页签容器与动作组是兄弟节点而非重叠（动作组没有任何 absolute/fixed 定位类）；
  * ③ 页头在 DOM 中先于页签容器 ⇒ 正常文档流自上而下，不覆盖页签命中区。</p>
  */
-describe("WorkspaceSettingsView 工具行不再压页签 (task-1132 A-03)", () => {
+describe("WorkspaceSettingsView 工具行不再压页签", () => {
     it("动作组位于页头内，无绝对定位，且先于页签内容", async () => {
         const wrapper = await mountView();
 
@@ -603,11 +598,11 @@ describe("WorkspaceSettingsView 工具行不再压页签 (task-1132 A-03)", () =
 });
 
 /**
- * task-1897 / 390px P1-2：设置页整页横向溢出、页签被裁。
+ * 设置页整页横向溢出、页签被裁。
  * jsdom 无排版，不伪造 scrollWidth；只钉容器与页签的 `min-w-0`/横向滚动/当前页入视野声明，
- * 真实几何仍由 Chrome Beta 390 视口复验（2026-12-05 审查已记录为真缺陷）。
+ * 真实几何仍由 Chrome Beta 390 视口复验（审查已记录为真缺陷）。
  */
-describe("WorkspaceSettingsView 390px 横向收口（P1-2）", () => {
+describe("WorkspaceSettingsView 390px 横向收口", () => {
     it("页面/内容/页签均声明 min-w-0 与 max-w-full，页签条自身承担横向滚动", async () => {
         const wrapper = await mountView();
         const page = wrapper.get('[data-testid="workspace-settings-page"]');
@@ -658,14 +653,14 @@ describe("WorkspaceSettingsView 390px 横向收口（P1-2）", () => {
 });
 
 /**
- * task-472（D-1367 健壮性/潜在缺陷）：页面必须**自己确保** `/me/permissions` 投影被加载。
+ * 页面必须**自己确保** `/me/permissions` 投影被加载。
  *
  * <p><b>受影响的不是「非实例管理员的工作区 OWNER」</b> —— WS_OWNER 种子含 `workspace:admin`
  * （`SystemGrantPresetCatalog.java:211`）⇒ CP 的 `workspaceAdminOf` 会把任何真 OWNER 列进去
  * ⇒ `canWorkspaceAdmin` 为真 ⇒ 无投影也能管理（真账号实测复现不出）。**真正的判别条件是
  * `user.capabilities` 缺失或过期**；本 spec 的 `xihe-user` 夹具故意不带 capabilities，正是那一类。</p>
  */
-describe("WorkspaceSettingsView 投影加载（task-472 / D-1367）", () => {
+describe("WorkspaceSettingsView 投影加载", () => {
     function routeProjection(projection: { status: number; body?: unknown }) {
         (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
             (input: RequestInfo | URL) => {
@@ -737,12 +732,12 @@ describe("WorkspaceSettingsView 投影加载（task-472 / D-1367）", () => {
 });
 
 /**
- * task-1133 要求 1（A-06/F26）：技术标识收进「技术详情」。
+ * 技术标识收进「技术详情」。
  *
  * <p>承重方向：把 `workspaceId` / 原始 `executionMode` 放回首屏正文 ⇒ 第一条断言必红；
  * 把 `CollapsibleContent` 改成 `v-show`（折叠态仍在 DOM）⇒ 第二条断言必红。</p>
  */
-describe("WorkspaceSettingsView 技术标识折叠（task-1133 A-06/F26）", () => {
+describe("WorkspaceSettingsView 技术标识折叠", () => {
     const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
     it("首屏不含 36 位 UUID 与原始执行后端；展开「技术详情」后原值出现", async () => {
@@ -768,15 +763,15 @@ describe("WorkspaceSettingsView 技术标识折叠（task-1133 A-06/F26）", () 
 });
 
 /**
- * D-1432 / task-41：搬回来的两个页签。
+ * 搬回来的两个页签。
  *
  * 守两件事，缺一都不算数：
  * 1 **页签真的挂面板**（不是只有个空 div）；
- * 2 **权限门 prop 真的传下去** —— `task-209` 记过一次真事故（搬家漏 `:readonly`，VIEWER 看到可编辑
- *   JSON 框）。这里的 VIEWER 用例就是那次事故的机器守卫：把 `:readonly="!auth.canWriteWorkspace"`
+ * 2 **权限门 prop 真的传下去** —— 搬家时漏过 `:readonly`，VIEWER 在资源页看到可编辑
+ *   JSON 框。这里的 VIEWER 用例就是那次事故的机器守卫：把 `:readonly="!auth.canWriteWorkspace"`
  *   删掉 ⇒ `data-readonly` 变成 `"false"` ⇒ 红。
  */
-describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）", () => {
+describe("WorkspaceSettingsView — mcp / skills 页签", () => {
     it("?tab=mcp ⇒ 挂载本工作区 MCP 面板，OWNER 下 readonly=false", async () => {
         routeState.query = { tab: "mcp" };
         const wrapper = await mountView();
@@ -822,7 +817,7 @@ describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）
         wrapper.unmount();
     });
 
-    it("?tab=audit ⇒ 挂载工作区治理日志面板（task-2286）", async () => {
+    it("?tab=audit ⇒ 挂载工作区治理日志面板", async () => {
         routeState.query = { tab: "audit" };
         const wrapper = await mountView();
 
@@ -834,15 +829,14 @@ describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）
     });
 
     /**
-     * task-53（P0 收口最后一条文案 P1，批次01 D3）：设置页主描述原先写「本工作区的常规信息**与成员**」，
-     * 但成员自 task-236 起已是一级页（`/workspace/:id/members`，自带 `membersPageDesc`）⇒
-     * 描述许诺了本页没有的能力。
+     * 设置页主描述不能写「本工作区的常规信息**与成员**」——成员是一级页
+     * （`/workspace/:id/members`，自带 `membersPageDesc`）⇒ 描述许诺了本页没有的能力。
      *
      * <p><b>承重方向</b>：把「与成员」/「and members」加回任一语言的 `workspace.settingsDesc` ⇒
      * 本用例必红；反向把整段描述删空也会红（下面钉了「信息量不许缩水」的三段文本）。
      * 刻意**不**改成「成员见成员页」这类指路句：该页左侧导航已有成员入口，再指一次是重复。</p>
      */
-    describe("WorkspaceSettingsView — 描述文案与本页能力一致（task-53）", () => {
+    describe("WorkspaceSettingsView — 描述文案与本页能力一致", () => {
         it("主描述不再许诺「与成员」，且两种语言同时守住", async () => {
             const wrapper = await mountView();
             const text = wrapper.text();
@@ -855,7 +849,7 @@ describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）
             wrapper.unmount();
 
             // en 侧不是"晚一步翻译"：同一循环把每个 locale 都断言一遍，
-            // 只改 zh 会让这条红（这正是 task-53 卡面要求的"两侧都要改"）。
+            // 只改 zh 会让这条红（两侧都要改）。
             for (const locale of i18n.global.availableLocales) {
                 const messages = i18n.global.getLocaleMessage(locale) as {
                     workspace?: { settingsDesc?: string };
@@ -873,27 +867,23 @@ describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）
         routeState.query = { tab: "config" };
         const wrapper = await mountView();
 
-        // task-81 P1-2：改用 vendor `Tabs` 后，**触发事件从 click 改为 mousedown**。
-        //
-        // **这是对 vendor 激活机制的依赖，不是行为判据** —— 老实说清，不假装它中性：
+        // 改用 vendor `Tabs` 后，**触发事件是 `mousedown`**。
+        // **这是对 vendor 激活机制的依赖，不是行为判据**：
         //   reka `TabsTrigger` 的激活事件是 `mousedown`（`TabsTrigger.js:57` 的 `onMousedown`，
         //   配 `withModifiers(..., ["left"])` ⇒ 左键才生效），此外还有 `keydown` 的
         //   enter/space 与 `focus`（activationMode !== manual 时聚焦即切）。**没有 `click`**。
-        //
-        // 「若上游改成 click/pointerdown」的后果（实测，不是推测）：把本行换回 `trigger("click")`
-        // 后本用例**红在下一行的 routerSpies 断言**（`expected "vi.fn()" to be called with
+        // 「若上游改成 click/pointerdown」的后果：把本行换回 `trigger("click")`
+        // 后本用例会红在下一行的 routerSpies 断言（`expected "vi.fn()" to be called with
         // arguments: [ { query: { tab: 'mcp' } } ]`），即症状会指向「切页没发生」而不是
         // 「事件名过期」—— 所以 vendor 升级时**必须回来看这一行**，别去查 switchTab 逻辑。
-        //
-        // **被断言的判据一字未改**：改前 `expect(routerSpies.push).toHaveBeenCalledWith({ query:
-        // { tab: "mcp" } })`，改后同一句、同一对象、同一期望值（`git diff` 里那一行是上下文行，
-        // 不在 `-`/`+` 两侧）。
+        // 判据本身与激活机制无关：同一句 `expect(routerSpies.push).toHaveBeenCalledWith({ query:
+        // { tab: "mcp" } })`。
         await wrapper.find('[data-testid="ws-settings-tab-mcp"]').trigger("mousedown");
         expect(routerSpies.push).toHaveBeenCalledWith({ query: { tab: "mcp" } });
         wrapper.unmount();
     });
 
-    it("旧 ?tab=mcp 不再走「迁到资源区」提示条（它已是真页签）", async () => {
+    it("旧 ?tab=mcp 不出现「迁到资源区」提示条（它已是真页签）", async () => {
         routeState.query = { tab: "mcp" };
         const wrapper = await mountView();
 

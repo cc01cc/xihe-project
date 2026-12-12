@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { i18n } from "../../../../i18n";
 
 /**
- * task-1420：运行追踪面（`monitor.*`）不得把 API 请求模板的 pin 说成「上下文模板」。
+ * 运行追踪面（`monitor.*`）不得把 API 请求模板的 pin 说成「上下文模板」。
  *
  * <p>这三列存的是 `model-config` 的 pin（CP `SessionService.bindApiTemplate()`）；
- * `context_templates` 是 service-only 域，运行追踪页不展示它。键名 `contextTemplate*` 的
- * 代码侧改名归 task-1411 —— 本卡**只改值**，所以这里同时钉「值已改」与「键名未动」。</p>
+ * `context_templates` 是 service-only 域，运行追踪页不展示它。键名仍是 `contextTemplate*`，
+ * 这里同时钉「值正确」与「键名未动」。</p>
  *
  * <p>反证：把 `monitor.ts` 任一条 zh 值改回「上下文模板」或 en 值改回 `Context template`
  * ⇒ 本文件必红（精确等值 + 全树扫描两条同时拦）。</p>
@@ -39,7 +39,7 @@ function copyOf(locale: "zh-Hans" | "en", path: string): string {
     return leaves(traceOf(locale)).find((leaf) => leaf.path === path)?.value ?? "";
 }
 
-describe("task-1420：运行追踪把 API 请求模板 pin 说成上下文模板", () => {
+describe("运行追踪把 API 请求模板 pin 说成上下文模板", () => {
     it("zh 三个值用「请求模板」（层 / ID / 版本）", () => {
         expect(copyOf("zh-Hans", "contextTemplateLayer")).toBe("请求模板层");
         expect(copyOf("zh-Hans", "contextTemplateId")).toBe("请求模板 ID");
@@ -52,7 +52,7 @@ describe("task-1420：运行追踪把 API 请求模板 pin 说成上下文模板
         expect(copyOf("en", "contextTemplateVersion")).toBe("Request template version");
     });
 
-    it("键名本卡不动（改名归 task-1411），只改值", () => {
+    it("键名不动，只改值", () => {
         const keys = new Set(leaves(traceOf("zh-Hans")).map((leaf) => leaf.path));
         expect(keys.has("contextTemplateLayer")).toBe(true);
         expect(keys.has("contextTemplateId")).toBe(true);

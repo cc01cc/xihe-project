@@ -4,8 +4,8 @@ import type { ContainerRow } from "../containerTabNav";
 import { focusableRows, resolveMoveKey, resolveNavKey, rowEntryTabId } from "../containerTabNav";
 
 /**
- * task-184：`D-1600` ①②③ 的**逻辑面**判据（jsdom 可跑，不需要浏览器）。
- * 效果面（真的挪了 `document.activeElement`）由 `e2e/mock/task184-container-keyboard.spec.ts` 取证。
+ * 容器行键盘导航的**逻辑面**判据（jsdom 可跑，不需要浏览器）。
+ * 效果面（真的挪了 `document.activeElement`）由浏览器层的键盘用例取证。
  */
 
 function row(
@@ -16,7 +16,7 @@ function row(
     return { container, tabs: ids.map((id) => ({ id })), activeId };
 }
 
-describe("rowEntryTabId（`D-1600` ①：落点 = 激活页签，无则首个）", () => {
+describe("rowEntryTabId（落点 = 激活页签，无则首个）", () => {
     it("有激活页签 ⇒ 落点就是它，不是第一个", () => {
         const value = row("main", ["session:s1", "environment"], "environment");
         expect(rowEntryTabId(value)).toBe("environment");
@@ -35,7 +35,7 @@ describe("rowEntryTabId（`D-1600` ①：落点 = 激活页签，无则首个）
     });
 });
 
-describe("focusableRows / resolveNavKey（`D-1600` ①②：顺序取渲染出来的行 + 单行不吞键）", () => {
+describe("focusableRows / resolveNavKey（顺序取渲染出来的行 + 单行不吞键）", () => {
     it("**空容器不渲染页签行 ⇒ 顺序里没有它**（照 DOM 走会跳到不相邻的容器）", () => {
         const rows = [
             row("tree", []),
@@ -113,7 +113,7 @@ describe("focusableRows / resolveNavKey（`D-1600` ①②：顺序取渲染出�
     });
 });
 
-describe("resolveMoveKey（`D-1600` ③：不静默 no-op，理由必须可读）", () => {
+describe("resolveMoveKey（不静默 no-op，理由必须可读）", () => {
     it("单栏（只有一个页签行）⇒ 理由 = 没有相邻组", () => {
         const rows = [row("main", ["session:s1"], "session:s1")];
         expect(resolveMoveKey("right", { rows, current: "main" })).toEqual({

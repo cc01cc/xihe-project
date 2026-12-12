@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 /**
- * `task-188`（A→B 切换后 2 条请求仍带 A 头）—— **上下文来源**判据。
+ * **上下文来源**判据：切到 B 后发起的请求必须带 B 头，不能沿用 A。
  *
  * 唯一入口是 `lib/workspaceContext.ts#readTabWorkspaceId()`：路由在导航**之前**写入
  * （`router/index.ts:619-622`，原注释「Set the tab workspace before child components issue their
@@ -88,7 +88,7 @@ beforeEach(() => {
     clearTabWorkspace();
 });
 
-describe("task-188 工作区上下文来源（store 侧）", () => {
+describe("工作区上下文来源（store 侧）", () => {
     it("① 逐 tab 上下文与登录态不同 ⇒ 树请求用逐 tab（不是滞后的 auth）", async () => {
         writeTabWorkspace({ id: TAB_WS });
         const store = useWorkspaceStore();
@@ -111,7 +111,7 @@ describe("task-188 工作区上下文来源（store 侧）", () => {
         expect(apiStub.listDirectory).not.toHaveBeenCalled();
     });
 
-    // D-1565：这两条钉的是「computed 会不会随 ctx 变化重算」。
+    // 这两条钉的是「computed 会不会随 ctx 变化重算」。
     // 上面的 ①②③ 都是「先写 ctx、再首次求值」⇒ 即使 computed 不响应式也会绿（假绿），
     // 所以这里必须显式覆盖「先求值成 A，再写 B」这一顺序。
     it("④ 先求值成 A，再写 ctx=B ⇒ 之后的请求全部是 B（不是缓存的 A）", async () => {

@@ -7,29 +7,21 @@ import FileTreePanel from "../components/FileTreePanel.vue";
 import { i18n } from "../../../i18n";
 
 /**
- * task-945（收口 task-939 的遗留）—— 本文件原来钉的是 PLAN-0641 的**卡片 IA**：面板顶部一个
- * `nested-repos-panel` 块，里面逐行渲染路径 + 类型 + 「Declare as root」。task-939 / R76 把
- * 声明改成**树行内的一次性动作**之后，卡片块、行、`nestedReposTitle` 全部退场，这里的 5 条用例
- * 因此红在「找不到 `nested-repo-row`」（实跑读数：10 例 5 红，见
- * `internal/A03-xihe/evidence/2026-11-24-filetree-carryover/README.md`）。
+ * 面板侧要保留的 nested-repo 判据：面板把发现列表**原样**（整条工作区相对路径 + 类型 +
+ * 未声明过滤）下传给树、把「能不能申报」的两个来源（门属性 × 写权限）合成后下传，
+ * 以及申报失败时把 CP 的 problem code 映射成本地化文案。
  *
- * <p>重写口径：**判据留在面板这一侧的那些事**——面板把发现列表**原样**（整条工作区相对路径 +
- * 类型 + 未声明过滤）下传给树、把「能不能申报」的两个来源（V9 门属性 × 写权限）合成后下传、
- * 以及申报失败时把 CP 的 problem code 映射成本地化文案。行内两步确认、徽标、置灰本身**不在这里
- * 重钉**，宿主见下。</p>
- *
- * <p>退场判据的去向（删除不等于丢判据；逐条写明承接者）：</p>
+ * <p>行内两步确认、徽标、置灰本身由别的 spec 钉：</p>
  * <ul>
- *   <li>「只有 nested / gitdir 可申报，子模块/符号链接/裸库只留徽标不给入口」(T4.4)
- *       ⇒ 已由 `components/__tests__/TreeNodeListRow.spec.ts`
- *       「不可申报的类型（子模块/符号链接/裸库）只留徽标，不给入口」承接；</li>
- *   <li>「第一次点击只展开确认、确认后才 POST，成功后刷新树/发现/工作区视图」(B1)
- *       ⇒ 已由 `components/__tests__/FileTreePanelNestedRepo.spec.ts`
- *       「行内确认后的路径走既有 root CRUD，并刷新树/发现/工作区视图」承接；</li>
- *   <li>「没有未声明项时整块隐藏」⇒ 新语义是「行内不出现任何控件」，已由
- *       `TreeNodeListRow.spec.ts`「没有发现项时树照常渲染，行内不出现任何声明控件」承接；
- *       本文件把它改写成**数据面**判据（面板不下传未声明项），因为「块消失」在新 IA 下恒真，
- *       留原断言就是假绿。</li>
+ *   <li>「只有 nested / gitdir 可申报，子模块/符号链接/裸库只留徽标不给入口」
+ *       ⇒ `components/__tests__/TreeNodeListRow.spec.ts`
+ *       「不可申报的类型（子模块/符号链接/裸库）只留徽标，不给入口」；</li>
+ *   <li>「第一次点击只展开确认、确认后才 POST，成功后刷新树/发现/工作区视图」
+ *       ⇒ `components/__tests__/FileTreePanelNestedRepo.spec.ts`
+ *       「行内确认后的路径走既有 root CRUD，并刷新树/发现/工作区视图」；</li>
+ *   <li>「没有未声明项时行内不出现任何控件」⇒ `TreeNodeListRow.spec.ts`
+ *       「没有发现项时树照常渲染，行内不出现任何声明控件」；
+ *       本文件把它改写成**数据面**判据（面板不下传未声明项）。</li>
  * </ul>
  */
 
@@ -96,8 +88,8 @@ vi.mock("../stores/workspace", async (importOriginal) => ({
 }));
 vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authStub }));
 vi.mock("vue-sonner", () => ({ toast: toastStub }));
-// 真语言包，不再自带副本（task-945）：本文件原来复制了一整份 en 文案，`check:i18n-fixture-copies`
-// 把这类副本判为「改源仍绿」的真坑（(a) 档）。断言一律走 `i18n.global.t(...)`，语言包缺键即红。
+// 真语言包，不自带副本：复制文案会让「改源仍绿」（`check:i18n-fixture-copies` 判这类副本）。
+// 断言一律走 `i18n.global.t(...)`，语言包缺键即红。
 vi.mock("../../../composables/api", (importOriginal) => ({
     ...(importOriginal as Record<string, unknown>),
     api: apiStub,
@@ -156,7 +148,7 @@ beforeEach(() => {
     });
 });
 
-describe("task-188 nested-repos 的工作区上下文来源", () => {
+describe("nested-repos 的工作区上下文来源", () => {
     it("逐 tab 上下文优先于滞后的 auth.currentWorkspaceId（A→B 后不许再带 A）", async () => {
         sessionStorage.setItem(
             "xihe-workspace",
@@ -213,7 +205,7 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
         expect(treeOf(wrapper).props("nestedRepos")).toEqual([]);
     });
 
-    it("面板不按类型过滤（可申报性是行内判据，T4.4 由 TreeNodeListRow.spec.ts 承接）", async () => {
+    it("面板不按类型过滤（可申报性是行内判据，由 TreeNodeListRow.spec.ts 承接）", async () => {
         wsStub.fileTree = [{ name: "README.md", path: "README.md", type: "file", size: 1 }];
         apiStub.listWorkspaceNestedRepos.mockResolvedValue([
             { path: "vendor/lib", type: "nested", declared: false },
@@ -231,10 +223,10 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
     });
 
     /**
-     * 原「keeps the greying path」的承接：置灰发生在行内，但**置灰的依据是面板合成的两个来源**
-     * （V9 门属性 × 写权限）。这里钉合成，行内 disabled 的渲染归 `TreeNodeListRow.spec.ts`。
+     * 置灰发生在行内，但**置灰的依据是面板合成的两个来源**（门属性 × 写权限）。
+     * 这里钉合成，行内 disabled 的渲染归 `TreeNodeListRow.spec.ts`。
      */
-    it("可申报性 = V9 门属性 且 写权限（两个来源任一关闭即下传 false）", async () => {
+    it("可申报性 = 门属性 且 写权限（两个来源任一关闭即下传 false）", async () => {
         wsStub.fileTree = [{ name: "README.md", path: "README.md", type: "file", size: 1 }];
 
         const bothOpen = mountPanel();
@@ -253,11 +245,10 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
     });
 
     /**
-     * 原「only declares after the confirm step, then refreshes discovery (B1)」的承接：两步确认
-     * 的**第一步**归 `TreeNodeListRow.spec.ts`（点击只展开确认、不 emit）；本卡 `FileTreePanel`
-     * 已无 git 状态取数通道，面板侧要钉的是「emit 上来的路径 → POST → 三路刷新」。
+     * 两步确认的**第一步**归 `TreeNodeListRow.spec.ts`（点击只展开确认、不 emit）；
+     * `FileTreePanel` 没有 git 状态取数通道，面板侧要钉的是「emit 上来的路径 → POST → 三路刷新」。
      */
-    it("行内确认后 POST 该路径，并刷新树 / 重新发现 / 工作区视图（B1 + T3.1）", async () => {
+    it("行内确认后 POST 该路径，并刷新树 / 重新发现 / 工作区视图", async () => {
         wsStub.fileTree = [{ name: "README.md", path: "README.md", type: "file", size: 1 }];
         const wrapper = mountPanel();
         await flushPromises();
@@ -328,8 +319,7 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
     });
 
     /**
-     * 原「maps the problem code to a localized declaration error (T3.1)」的扩展：改前只钉一个码，
-     * 且钉的是**副本文案**（改源仍绿）。现在按真语言包钉全表，未知码必须回落到通用文案。
+     * 按真语言包钉全表：每个 problem code 映射到本地化文案，未知码回落通用文案（CP 原文不外泄）。
      */
     it("每条 problem code 映射本地化文案，未知码回落通用文案；CP 原文不外泄", async () => {
         wsStub.fileTree = [{ name: "README.md", path: "README.md", type: "file", size: 1 }];

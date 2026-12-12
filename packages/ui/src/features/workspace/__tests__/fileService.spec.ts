@@ -87,7 +87,7 @@ describe("readFilePreview", () => {
     });
 });
 
-// PLAN-0683 T2.1: attachment previews are one bounded range request per preview, and
+// attachment previews are one bounded range request per preview, and
 // the 8 MiB budget is bytes on the wire — never a silent whole-file download.
 describe("parseContentRange", () => {
     it("parses start, end and total", () => {

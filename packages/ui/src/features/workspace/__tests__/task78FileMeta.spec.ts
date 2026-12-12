@@ -57,10 +57,10 @@ function openWith(path: string, outcome: OpenOutcome, extra: Partial<OpenFile> =
 }
 
 /**
- * task-78 判据③：**不可读三分流必须给出三种不同的呈现**，
+ * 判据③：**不可读三分流必须给出三种不同的呈现**，
  * 而不是同一个 `error` 或同一句「不可读」。
  */
-describe("task-78 不可读三分流（FileEditor 呈现）", () => {
+describe("不可读三分流（FileEditor 呈现）", () => {
     it("① 不可解析 ⇒ 元信息面板 + 「不能按文本解析」，且**不出**错误条", async () => {
         const wrapper = openWith("blob.bin", {
             state: "unparsable",
@@ -162,7 +162,7 @@ describe("task-78 不可读三分流（FileEditor 呈现）", () => {
     });
 });
 
-describe("task-78 元信息面板（零请求 + 诚实标注）", () => {
+describe("元信息面板（零请求 + 诚实标注）", () => {
     it("「文件信息」按钮能把面板打开到**普通文件**上（可见性只由父组件判一次）", async () => {
         const wrapper = openWith("note.txt", {
             state: "content",

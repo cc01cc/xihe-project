@@ -33,13 +33,13 @@ vi.mock("@lucide/vue", () => ({
 }));
 
 /**
- * BL-405（PLAN-0631 W9 · 390px 移动视口）：底部 sheet 高度必须锁在视口内。
+ * 底部 sheet 高度必须锁在视口内（390px 移动视口）。
  *
  * 背景：`SheetContent.vue` 的基础类串里有 `data-[side=bottom]:h-auto`，arbitrary variant
  * 带来的 `[data-side="bottom"]` 属性选择器让它比裸高度类多一层特异性（0,2,0 > 0,1,0）
- * ⇒ 高度一直被 auto 覆盖，内容把 sheet 撑到 1.61× 视口（round-2 实测 1360.56px / 844px）。
- * **PLAN-0702（safe-area/键盘适配）** 起高度改为 `min(75dvh, calc(100dvh - 2rem))`（给安全区
- * 与软键盘留位），断言随之同步到新类；实质判据（h-auto 被顶掉）不变。
+ * ⇒ 高度会被 auto 覆盖，内容把 sheet 撑到 1.61× 视口（实测 1360.56px / 844px）。
+ * 当前高度是 `min(75dvh, calc(100dvh - 2rem))`（给安全区与软键盘留位）；
+ * 实质判据仍是「h-auto 被顶掉」。
  *
  * jsdom 不加载 Tailwind CSS，`getComputedStyle` 取不到实际高度，所以这里断言**真实渲染出的
  * class 链**，三条互证（缺一条都不成立）：
@@ -49,7 +49,7 @@ vi.mock("@lucide/vue", () => ({
  *   ③ 元素确实带 `data-side="bottom"`，证明被断言的那个 variant 真的会命中。
  * 只断言「类名字符串存在」是不够的 —— 那在 `h-auto` 仍生效时也会通过。
  */
-describe("MobileChatSheet sheet height (BL-405)", () => {
+describe("MobileChatSheet sheet height", () => {
     async function mountOpen() {
         const wrapper = mount(MobileChatSheet, {
             props: { sessionId: "session-1" },
@@ -86,7 +86,7 @@ describe("MobileChatSheet sheet height (BL-405)", () => {
     });
 
     /**
-     * task-1890：sheet 内部只允许 ChatPanel 的消息区收缩。头是固定行，正文容器必须
+     * sheet 内部只允许 ChatPanel 的消息区收缩。头是固定行，正文容器必须
      * `min-h-0 overflow-hidden` —— 否则 sheet 高度被内容顶开时，composer 的工具栏会被
      * 视口裁掉（真实栈 390×844 即此形态）。
      */

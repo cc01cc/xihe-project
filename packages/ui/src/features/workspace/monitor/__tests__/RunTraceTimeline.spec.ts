@@ -172,7 +172,7 @@ describe("RunTraceTimeline", () => {
         expect(provenance.attributes("data-provenance-status")).toBe("partial");
         expect(provenance.text()).toContain("模型服务连接: 未知");
         expect(provenance.text()).toContain("连接类型: 未知");
-        // task-1420：这三列存的是 API 请求模板的 pin，措辞随 monitor.ts 改成「请求模板」。
+        // 这三列存的是 API 请求模板的 pin，措辞统一为「请求模板」。
         expect(provenance.text()).toContain("请求模板层: 未知");
     });
 

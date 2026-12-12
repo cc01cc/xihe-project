@@ -29,7 +29,7 @@ vi.mock("../../../../composables/api", () => ({
                     options?: { cursor?: string; limit?: number },
                 ) => Promise<RunTraceResponse>
             >(),
-        // PLAN-0679 T3.1: the provider-fingerprint block fetches on mount; default to the
+        // The provider-fingerprint block fetches on mount; default to the
         // two-level model's absence envelope so the monitor spec stays about the monitor.
         getRunProviderRequestFingerprint:
             vi.fn<
@@ -38,13 +38,13 @@ vi.mock("../../../../composables/api", () => ({
                     options?: { against?: string },
                 ) => Promise<ProviderRequestFingerprintView>
             >(),
-        // task-112: the budget block (`RunBudgetSummary`) also fetches on mount; like the
+        // The budget block (`RunBudgetSummary`) also fetches on mount; like the
         // fingerprint block it is not what this spec is about, so it gets a fixed reading here.
         getChatRunStatus: vi.fn<(runId: string) => Promise<ChatRunStatus>>(),
     },
 }));
 
-/** task-112: the budget block's wire shape, taken from the product fetcher (never re-typed here). */
+/** the budget block's wire shape, taken from the product fetcher (never re-typed here). */
 type ChatRunStatus = Awaited<ReturnType<typeof api.getChatRunStatus>>;
 
 const getSessionMonitor = vi.mocked(api.getSessionMonitor);
@@ -208,7 +208,7 @@ function runStatusResponse(overrides: Partial<ChatRunStatus> = {}): ChatRunStatu
         errorCode: null,
         leaseExpired: false,
         pendingApprovals: [],
-        // task-112: the two numbers are deliberately different (they are two accounting views).
+        // the two numbers are deliberately different (they are two accounting views).
         tokenCount: 13166,
         budgetConsumed: 1262,
         runMaxTokens: 500000,
@@ -304,7 +304,7 @@ describe("SessionMonitorPanel", () => {
         expect(panel.get('[data-testid="monitor-connection-chip"]').text()).toBe(
             i18n.global.t("monitor.connection.snapshot"),
         );
-        // task-2165 / WUI-012：READY 与 Agent 全局兜底是两个维度，必须有可读说明
+        // READY 与 Agent 全局兜底是两个维度，必须有可读说明
         // 解释「为什么它们不是同一件事」，而不是让用户读成矛盾。
         expect(panel.get('[data-testid="monitor-agent-global-line"]').text()).toBe(
             i18n.global.t("monitor.agentGlobalLine"),
@@ -314,7 +314,7 @@ describe("SessionMonitorPanel", () => {
         );
         expect(panel.get('[data-testid="monitor-agent-llm-readiness"]').text()).toBe("ready");
         expect(panel.get('[data-testid="monitor-connection-readiness"]').text()).toContain("READY");
-        // task-2187：两个维度各有小标题，不会被读成同一组状态。
+        // 两个维度各有小标题，不会被读成同一组状态。
         expect(panel.get('[data-testid="monitor-readiness-connection-heading"]').text()).toBe(
             i18n.global.t("monitor.readinessConnectionHeading"),
         );
@@ -771,7 +771,7 @@ describe("SessionMonitorPanel", () => {
         expect(rows[0].text()).toContain("success");
     });
 
-    it("mounts the provider-request fingerprint block for the selected turn only (PLAN-0679)", async () => {
+    it("mounts the provider-request fingerprint block for the selected turn only", async () => {
         getSessionMonitor.mockResolvedValue(
             monitorResponse({
                 history: {

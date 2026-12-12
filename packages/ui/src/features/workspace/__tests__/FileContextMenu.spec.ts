@@ -162,7 +162,7 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
         wrappers.push(wrapper);
 
         await openMenuAndClick(wrapper, "Delete");
-        // delete confirm is an inline BaseModal (not teleported away from wrapper tree)
+        // The confirm is an inline BaseModal (not teleported away from wrapper tree).
         await nextTick();
         const modal = document.body.querySelector('[data-testid="modal-content"]');
         expect(modal).toBeTruthy();
@@ -226,14 +226,14 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
 });
 
 /**
- * task-164：FileContextMenu 的删除确认走 ConfirmModal（task-150 契约：resolve = 调用方
- * 断言成功）。deleteNode 失败返回 false —— 这里必须 reject（文案取它写好的 treeError），
+ * FileContextMenu 的删除确认走 ConfirmModal（resolve = 调用方断言成功）。
+ * deleteNode 失败返回 false —— 这里必须 reject（文案取它写好的 treeError），
  * 失败才能留在确认窗内（confirm-error）而不是闪现 "Operation completed"。
  * FileContextMenu 是纯 DOM 菜单（无 reka 按下序列问题），可直接挂载点穿。
- * 注：本文件名下的旧用例测的是 FileNodeMenu（reka 菜单，交互用例因 jsdom 限制 skip），
- * 那两个组件不是同一个；这里补的是 FileContextMenu 自己的覆盖。
+ * 注：同目录 FileNodeMenu 是另一个组件（reka 菜单，交互用例因 jsdom 限制 skip）；
+ * 这里补的是 FileContextMenu 自己的覆盖。
  */
-describe("FileContextMenu 删除失败路径（task-164）", () => {
+describe("FileContextMenu 删除失败路径", () => {
     let wrappers: VueWrapper[] = [];
     beforeEach(() => {
         vi.clearAllMocks();

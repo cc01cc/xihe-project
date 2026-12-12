@@ -13,7 +13,7 @@ import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 
 /**
- * task-122 · 形态③（D-978）推广：`md:hidden` 移动替身在**跨断点**后是否被收回。
+ * `md:hidden` 移动替身在**跨断点**后是否被收回。
  *
  * ## 判据结构（三段缺一段就是假绿）
  * 1. **它真开了**：移动视口下打开替身 ⇒ 替身自己的根 testid 在；
@@ -26,13 +26,11 @@ import MobileChatSheet from "../components/MobileChatSheet.vue";
  * "保留真实根 testid 的模块级替身"后，`workspace-tree-head` 的个数 = **同一面板被挂载几次**。
  * 被判的是"宿主有没有收回"，不是面板内部实现。
  *
- * ## 本卡的结论（读数的来源见下）
- * - **文件替身**：跨断点后 `workspace-tree-head` 曾是 **2**（真重复）—— 当时用 `it.fails` 作**钉子**钉住；
- *   `task-124` 修复后**转正为 `it`**，现在是"必须恰好 1 个"的判据（保留这条历史：这里曾预期失败）。
+ * ## 三种替身的现状
+ * - **文件替身**：跨断点后 `workspace-tree-head` 必须**恰好 1 个**（替身收回、树只挂一次）。
  * - **监控/改动替身**：跨断点后 `mobile-changes-sheet` **仍挂载**、桌面 dock 也起了 ⇒ **宿主共存**成立；
- *   同名节点是否出现取决于桌面 dock 是否正好展开到同一面板（默认 collapsed）⇒ 当初用 `it.fails` 钉"未收回"，
- *   `task-124` 修复后同样**转正为 `it`**。
- * - **成员替身**：收口已由 task-116 的 `MobileChatSheet.isMobile` 提供 ⇒ 本卡只补"覆盖到它"的判据（绿）。
+ *   同名节点是否出现取决于桌面 dock 是否正好展开到同一面板（默认 collapsed）。
+ * - **成员替身**：收口由 `MobileChatSheet.isMobile` 提供，这里只补"覆盖到它"的判据。
  */
 
 vi.mock("vue-router", () => ({
@@ -53,7 +51,7 @@ vi.mock("vue-router", () => ({
             workspaceId: "workspace-1",
             sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         },
-        // task-1751A：`onSessionRoute` 由路由名判定；桩不给 name 时工作台不挂载，
+        // `onSessionRoute` 由路由名判定；桩不给 name 时工作台不挂载，
         // 替身判据会落在空壳上。会话路由名与 router/index.ts 的 `workbench-session` 一致。
         name: "workbench-session",
         path: "/workbench/workspace-1/session/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -213,7 +211,7 @@ function mountView(): VueWrapper {
     return wrapper;
 }
 
-// task-156：断言抛错时用例末尾的 unmount() 不会执行，实例会带着 250 ms 合并写入活到下一条用例。
+// 断言抛错时用例末尾的 unmount() 不会执行，实例会带着 250 ms 合并写入活到下一条用例。
 afterEach(() => {
     for (const wrapper of mountedWrappers.splice(0)) wrapper.unmount();
 });
@@ -269,7 +267,7 @@ beforeEach(() => {
     } as never);
 });
 
-describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () => {
+describe("移动替身的跨断点收口", () => {
     it("机制自检：移动视口下替身能打开，跨断点后桌面分支能起来（三段判据的前两段）", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
@@ -285,8 +283,8 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
         expect(count("workspace-workbench")).toBe(1);
     });
 
-    it("文件替身跨断点必须收回：`workspace-tree-head` 在同一 DOM 里恰好 1 个（task-124 转正）", async () => {
-        // task-175 C：D-1777/D-1778 后树是右栏 files 面板，不再是常挂独立列。jsdom innerWidth=1024
+    it("文件替身跨断点必须收回：`workspace-tree-head` 在同一 DOM 里恰好 1 个", async () => {
+        // 树是右栏 files 面板，不是常挂独立列。jsdom innerWidth=1024
         // (<1800) 首启默认 dockCollapsed:true（useWorkspaceLayout.defaultWorkspaceLayoutForViewport）⇒
         // 不 seed 时桌面分支不挂树、tree-head=0。本用例钉的是「替身收回 + 树恰挂一次」的反重复意图，
         // 故 seed 宽屏首启形态（dock 展开 + files 置前，键镜像 WORKSPACE_LAYOUT_STORAGE_PREFIX+id），
@@ -308,7 +306,7 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
         expect(count("workspace-tree-head")).toBe(1);
     });
 
-    it("监控/改动替身跨断点必须收回：`mobile-changes-sheet` 在桌面分支起来后不再挂载（task-124 转正）", async () => {
+    it("监控/改动替身跨断点必须收回：`mobile-changes-sheet` 在桌面分支起来后不再挂载", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();
@@ -321,7 +319,7 @@ describe("移动替身的跨断点收口（task-122 / D-978 形态③）", () =>
         expect(count("mobile-changes-sheet")).toBe(0);
     });
 
-    it("成员替身：收口由 `MobileChatSheet.isMobile` 覆盖（task-116 的正例）", async () => {
+    it("成员替身：收口由 `MobileChatSheet.isMobile` 覆盖", async () => {
         const wrapper = mount(MobileChatSheet, {
             props: { sessionId: SESSION_A, isMobile: true },
             global: { plugins: [createPinia(), i18n] },

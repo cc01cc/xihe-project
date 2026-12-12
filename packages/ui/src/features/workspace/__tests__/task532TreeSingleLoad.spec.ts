@@ -4,14 +4,14 @@ import { createPinia, setActivePinia } from "pinia";
 import { useWorkspaceStore } from "../stores/workspace";
 
 /**
- * task-532：首载双载（同一份树被拉两轮）。
+ * 首载双载：同一份树被拉两轮。
  *
- * 机制（task-531 / runtime-1 已经钉死，本 spec 只做**可复算的判定**）：
+ * 机制（本 spec 只做**可复算的判定**）：
  * `loadTree` 入口把「排队的调用」记进 `loadTreePending`，但 finally 里的排空循环
  * **只判 targetId、不判 loadedWorkspaceId** ⇒ 首载期间来第二次调用（面板 onMounted +
  * Workbench watch 两个触发点），第二轮必然整轮重跑。
  *
- * 判据（与卡面 A/B/C 对应，时间类读数交给浏览器，这里钉**次数**这一条确定性的）：
+ * 判据（时间类读数交给浏览器，这里钉**次数**这一条确定性的）：
  *  1 首载只许一轮：`listDirectory` 调用次数 == distinct path 数（夹具 7 path）
  *  2 负向对照：切工作区时排空**仍要**为新 id 真拉一次（跳过条件只对「已加载的同 id」生效）
  *  3 同 id 重复调用（加载完成后）依旧 0 次新请求
@@ -49,8 +49,8 @@ type Entry = { name: string; type: "file" | "directory"; size: number; modified:
 const calledPaths = vi.hoisted(() => [] as string[]);
 
 /**
- * 夹具规模：**7 个 path**（"", d1..d6）。卡面要求写明规模 —— 2–3 path 的夹具与 7 path
- * 的读数在耗时上差数倍，不写明就不可比（D-1419 ③）。
+ * 夹具规模：**7 个 path**（"", d1..d6）。2–3 path 的夹具与 7 path 的读数在耗时上差数倍，
+ * 不写明就不可比。
  */
 const apiState = vi.hoisted(() => ({
     listDirectory: vi.fn<(path: string) => Promise<{ entries: Entry[] }>>(),
@@ -120,7 +120,7 @@ beforeEach(() => {
     installSevenPathFixture();
 });
 
-describe("task-532 首载双载：排空循环必须判「已加载同 id」", () => {
+describe("首载双载：排空循环必须判「已加载同 id」", () => {
     it("C: 首载只许一轮 —— listDirectory 次数 == path 数（7）", async () => {
         setWorkspace("ws-1");
         const ws = useWorkspaceStore();

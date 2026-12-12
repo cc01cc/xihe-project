@@ -62,7 +62,7 @@ function mountWithDir(dirPath: string | null) {
     return mount(FileEditor, { global: { plugins: [i18n], stubs: STUBS } });
 }
 
-describe("task-78 ① 目录详情页 v1（读树快照，零请求）", () => {
+describe("① 目录详情页（读树快照，零请求）", () => {
     it("选中目录 ⇒ 显示详情页，字段取自树节点", () => {
         const wrapper = mountWithDir("docs");
         expect(wrapper.findComponent(DirectoryDetailPanel).exists()).toBe(true);

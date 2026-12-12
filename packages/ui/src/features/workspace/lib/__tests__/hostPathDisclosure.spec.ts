@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { canViewRawHostPath, discloseHostPath } from "../hostPathDisclosure";
 
-// task-1026 要求 4：盘符大小写归一必须收敛在 discloseHostPath 出口，两页同享。
+// 盘符大小写归一必须收敛在 discloseHostPath 出口，两页同享。
 const OWNER = { userId: "owner-1", isInstanceAdmin: false, ownerId: "owner-1" };
 const MEMBER = { userId: "member-1", isInstanceAdmin: false, ownerId: "owner-1" };
 
-describe("hostPathDisclosure (task-1026 drive-letter normalization)", () => {
+describe("hostPathDisclosure (drive-letter normalization)", () => {
     it("小写盘符归一为大写", () => {
         expect(discloseHostPath("h:/x", OWNER)).toBe("H:/x");
     });

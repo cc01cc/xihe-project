@@ -10,7 +10,7 @@ import { i18n } from "../../../i18n";
 import type { FileNode } from "../../../types";
 
 /**
- * task-76：定位展开锚定 + 高亮当前节点。
+ * 定位展开锚定 + 高亮当前节点。
  *
  * 用户原话：「当你打开了某个文件或目录时，左侧的目录树也会展开到对应的文件和目录，**并进行高亮**」。
  * 这是纯前端 state 联动，不是数据实时刷新（`notify` watcher 是另一件事）。
@@ -67,7 +67,7 @@ const DEEP_ANCESTORS = [
     "src/features/workspace/components",
 ];
 
-describe("task-76 定位展开锚定 + 高亮", () => {
+describe("定位展开锚定 + 高亮", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -161,7 +161,7 @@ describe("task-76 定位展开锚定 + 高亮", () => {
     });
 });
 
-describe("task-76 高亮不只靠颜色（ui-review 六维 D）", () => {
+describe("高亮不只靠颜色（ui-review 六维）", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -219,7 +219,7 @@ describe("task-76 高亮不只靠颜色（ui-review 六维 D）", () => {
         const active = wrapper.findAll('[data-active="true"]');
         expect(active).toHaveLength(1);
         expect(active[0].text()).toContain("src");
-        // 这一条是 M6 唯一能红的入口：文件场景下 `isActive(file)` 与
+        // 这一条是唯一能红的入口：文件场景下 `isActive(file)` 与
         // `activeFilePath === path` **数学等价**（文件分支就是那个表达式），所以只有
         // **目录行**能区分「高亮条件有没有跟着 isActive 一起走」。
         expect(active[0].classes(), "目录的高亮背景也必须跟着 isActive").toEqual(

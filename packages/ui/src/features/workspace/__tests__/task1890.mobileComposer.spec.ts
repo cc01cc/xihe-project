@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * task-1890 / P1-R2-03 — 390×844 会话 composer 底部被裁.
+ * 390×844 会话 composer 底部被裁 —— 结构契约判据。
  *
  * jsdom 没有布局引擎，`getBoundingClientRect` 恒为 0，量不出真实几何；这几条断言因此钉
- * **结构契约**（真实栈几何由 task-1751 verifier 在同一 HEAD 复验）：
+ * **结构契约**（真实栈几何交给浏览器验证）：
  * ① composer 是常驻底栏，`shrink-0` —— 不得参与 flex 收缩，否则消息列很长时会被压到
  *    内容高度以下、工具栏溢出后被裁；
  * ② safe-area padding 必须带 `0px` 兜底 —— 变量未定义时 `calc()` 非法会让整条 padding 失效；
@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (relative: string): string => readFileSync(new URL(relative, import.meta.url), "utf8");
 
-describe("task-1890 mobile composer layout contract", () => {
+describe("mobile composer layout contract", () => {
     it("keeps the composer unshrinkable with a safe-area fallback", () => {
         const source = read("../chat/components/InputArea.vue");
         const templateStart = source.lastIndexOf("<template>");

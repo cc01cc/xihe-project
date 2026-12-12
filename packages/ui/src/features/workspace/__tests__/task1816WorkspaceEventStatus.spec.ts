@@ -101,7 +101,7 @@ function mountStatusBar() {
     });
 }
 
-describe("task-1816 文件事件连接状态机", () => {
+describe("文件事件连接状态机", () => {
     it("首连窗口覆盖 CP 15 s 首心跳，不能在第 5 秒误报断线", () => {
         // 来源：服务端源码中的 HEARTBEAT_INTERVAL_MS。UI 看门狗必须大于该窗口，
         // 否则 HTTP 200 的正常连接会在首心跳前被伪造成断线。

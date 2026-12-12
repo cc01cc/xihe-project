@@ -5,7 +5,7 @@ import { i18n } from "../../../i18n";
 import type { FileOpError } from "../stores/workspace";
 
 /**
- * task-59 / D-1708 缺陷 B —— **显示位**判据（组件层，真 i18n）。
+ * **显示位**判据（组件层，真 i18n）。
  *
  * 两条判据必须**同时**成立，只满足一条就是拿一种误报换另一种：
  *   ①-1 单个文件打不开 ⇒ 画面里出现「无法打开「文件名」」+ 原因，**不出现**「文件树加载失败」；
@@ -89,7 +89,7 @@ beforeEach(() => {
     wsStub.fileOpError = null;
 });
 
-describe("task-59 ①-1 单个文件打不开：点名文件 + 原因，不冒充「文件树加载失败」", () => {
+describe("①-1 单个文件打不开：点名文件 + 原因，不冒充「文件树加载失败」", () => {
     it("渲染行内提示（文件名 + 原因），树级横幅不出现", async () => {
         wsStub.treeError = "Failed to open demo-approval.txt: File not found";
         wsStub.errorScope = "file";
@@ -134,7 +134,7 @@ describe("task-59 ①-1 单个文件打不开：点名文件 + 原因，不冒�
     });
 });
 
-describe("task-59 ①-2 树真的拉不起来：仍然显示「文件树加载失败」", () => {
+describe("①-2 树真的拉不起来：仍然显示「文件树加载失败」", () => {
     it("树级故障渲染横幅 + 重试，且不出现文件级提示", async () => {
         wsStub.treeError = "加载文件树失败: boom";
         wsStub.treeErrorKind = "other";
@@ -161,7 +161,7 @@ describe("task-59 ①-2 树真的拉不起来：仍然显示「文件树加载�
     });
 });
 
-describe("task-59 ③ 变异腿：分类被压平后这两条会红", () => {
+describe("③ 变异腿：分类被压平后这两条会红", () => {
     it("文件级故障**带**树的 scope 时必须变成「文件树加载失败」⇒ 本用例红", async () => {
         // 模拟变异：写入口不再区分，一律记 tree（旧行为）。
         wsStub.treeError = "Failed to open demo-approval.txt";

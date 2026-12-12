@@ -10,26 +10,26 @@ import { useWorkspaceStore } from "../stores/workspace";
 import { makeWorkspace } from "../../../tests/workspaceFixture";
 
 /**
- * task-44（多根可见性，C 项）—— **经 HTTP 的链路用例**。
+ * 多根可见性 —— **经 HTTP 的链路用例**。
  *
  * <p><b>为什么必须新开一份而不是加在 `fileTreeRoots.spec.ts`</b>：那份 spec 直接写
  * `authState.workspace = { roots: [...] }`（`fileTreeRoots.spec.ts:69-75`），**绕过了
- * `normalizeWorkspace` 这一层** ⇒ 即使产品代码把 `roots` 整个丢掉，它也永远绿。实测：
- * `composables/api.ts` 的 `normalizeWorkspace` 直到 task-44 都没有映射 `roots`，于是
- * `authStore.workspace.roots` 恒 undefined ⇒ `isMultiRoot` 恒 false ⇒ 多根分组**不可能渲染**，
- * 而既有用例全绿。这是「测了形状、没测链路」的典型：形状对，链路断。</p>
+ * `normalizeWorkspace` 这一层** ⇒ 即使产品代码把 `roots` 整个丢掉，它也永远绿。实际形态：
+ * `composables/api.ts` 的 `normalizeWorkspace` 若不映射 `roots`，`authStore.workspace.roots`
+ * 就恒 undefined ⇒ `isMultiRoot` 恒 false ⇒ 多根分组**不可能渲染**，而既有用例全绿。
+ * 这是「测了形状、没测链路」的典型：形状对，链路断。</p>
  *
  * <p><b>本文件的三段链路</b>：`fetch`（桩成 CP 的 `GET /api/v1/workspaces/{id}` 响应）→
  * 真 `api.getWorkspace` → 真 `normalizeWorkspace` → 真 `authStore.hydrateWorkspace` →
  * 真 `workspaceStore` 的 `workspaceRoots` / `isMultiRoot` / `primaryRootId`。</p>
  *
- * <p><b>反假绿判据</b>：把 `normalizeWorkspace` 里 `roots` 那几行删掉，本文件必须红（task-44 验收
- * 原文）。2026-11-13 实测：删掉后 2 条用例红（`roots` 为 undefined、`isMultiRoot` 为 false）。</p>
+ * <p><b>反假绿判据</b>：把 `normalizeWorkspace` 里 `roots` 那几行删掉，本文件必须红。
+ * 实测：删掉后 2 条用例红（`roots` 为 undefined、`isMultiRoot` 为 false）。</p>
  */
 
 const WORKSPACE_ID = "ws-multi";
 
-/** CP 的 `roots` 投影（PLAN-0639 M1：`Root[0].id == workspace.id`，这里故意不相等—— 见下条用例）。 */
+/** CP 的 `roots` 投影（`Root[0].id == workspace.id`，这里故意不相等 —— 见下条用例）。 */
 const DECLARED_ROOTS = [
     {
         id: "mock-root-main",
@@ -99,7 +99,7 @@ async function hydrateFromHttp(workspace: Record<string, unknown>): Promise<void
     await useAuthStore().hydrateWorkspace();
 }
 
-describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（task-44）", () => {
+describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace", () => {
     it("GET /workspaces/{id} 的 roots 落在 authStore，并让 workspace store 认出多根", async () => {
         await hydrateFromHttp(
             makeWorkspace({
@@ -111,7 +111,7 @@ describe("多根可见性：roots 必须经 HTTP 走完 normalizeWorkspace（tas
             }),
         );
 
-        // ① 归一化层：这一行就是 task-25 实测到的断点（旧实现里 roots 恒 undefined）。
+        // ① 归一化层：roots 必须经过 normalizeWorkspace 映射，否则这里恒 undefined。
         const auth = useAuthStore();
         expect(auth.workspace?.roots).toHaveLength(2);
         expect(auth.workspace?.roots?.map((root) => root.id)).toEqual([

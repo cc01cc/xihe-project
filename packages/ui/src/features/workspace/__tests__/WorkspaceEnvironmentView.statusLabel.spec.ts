@@ -1,11 +1,10 @@
 /**
- * task-57 / DSD-1476：statusLabel 的**可空兜底**判据（正反两分支）。
+ * statusLabel 的**可空兜底**判据（正反两分支）。
  *
- * <p>背景：WorkspaceEnvironmentView.vue 的 statusLabel(value: string) 原先直接
- * value.trim()，三处调用（:715 environment.status、:928 executionSpecSnapshot.status、
- * :1115 environment.runtime.status）都在**渲染期**执行。类型上这些字段必填，但值来自
- * 服务端响应，CP 旧版本或半初始化状态可能给 null/undefined ⇒ 抛 TypeError 变成渲染期
- * unhandled rejection：用户看到的是空白，而不是「未知状态」。</p>
+ * <p>背景：WorkspaceEnvironmentView.vue 的 statusLabel 有三处调用（environment.status、
+ * executionSpecSnapshot.status、environment.runtime.status），都在**渲染期**执行。
+ * 类型上这些字段必填，但值来自服务端响应，半初始化状态可能给 null/undefined ⇒ 抛 TypeError
+ * 变成渲染期 unhandled rejection：用户看到的是空白，而不是「未知状态」。</p>
  *
  * <p>判据分正反两支，缺一不可 —— 只钉「null 不抛」会漏掉「把正常值改坏」，
  * 只钉「正常值不变」会漏掉崩溃本体（旧实现就属于后者：它今天对合法值全绿）。</p>
@@ -105,7 +104,7 @@ beforeEach(() => {
     mockedApi.getWorkspaceJobs.mockResolvedValue([] as never);
 });
 
-describe("statusLabel 可空兜底（task-57）", () => {
+describe("statusLabel 可空兜底", () => {
     it("反分支：environment.status 为 undefined 时不抛，徽标渲染「未知状态」", async () => {
         const missing = environment() as Record<string, unknown>;
         delete missing.status;
@@ -157,7 +156,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
     });
 
     // 这一格**不经过** statusLabel：模板 :913 的三元先判 executionSpecSnapshot?.status，
-    // 空值直接走「尚未探测」（task-91 口径：整层没给 ≠ 值不认识）。本用例钉的是
+    // 空值直接走「尚未探测」（口径：整层没给 ≠ 值不认识）。本用例钉的是
     // 「这条路径在 null 下也不抛」，而不是它渲染成哪个词 —— 顺带把它的真实出口写死，
     // 免得以后有人把三元拆掉、让 statusLabel 真的吃到 null 时无人发现。
     it("反分支：executionSpec.status 为 null 时不抛，走「尚未探测」而不是「未知状态」", async () => {

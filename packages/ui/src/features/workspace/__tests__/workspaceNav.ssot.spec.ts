@@ -3,7 +3,7 @@ import router from "../../../router";
 import { isSidebarSessionRoute, workspacePageOfMeta } from "../../../lib/workspacePages";
 
 /**
- * PLAN-0773 `M4-4`（`task-190`）的**机器判据**：工作区二级导航项必须**由路由表派生**。
+ * **机器判据**：工作区二级导航项必须**由路由表派生**。
  *
  * <p>本文件不测组件外观（那是 e2e 的事），只钉住三条「手写清单会立刻破」的不变量：
  * ① 带 `meta.workspacePage` 的记录数 = 8（工作区根页直接是概览）；
@@ -68,7 +68,7 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
     });
 
     /**
-     * task-2225：侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。判据挂在路由 name 上
+     * 侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。判据挂在路由 name 上
      * （`lib/workspacePages.ts` 的 `isSidebarSessionRoute`），这里对整张路由表做穷举：
      * 任务、决策、成员、资源、自动化、环境与设置页都不得常驻会话栏。
      */

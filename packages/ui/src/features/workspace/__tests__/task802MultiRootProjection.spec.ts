@@ -10,9 +10,9 @@ import { useAuthStore } from "../../../stores/auth";
 import { useWorkspaceStore } from "../stores/workspace";
 
 /**
- * task-802：多根工作区 UI 只渲染单根 —— **投影新鲜度**链路用例。
+ * 多根工作区 UI 只渲染单根 —— **投影新鲜度**链路用例。
  *
- * <p>run6/run7 host E2E 的 `plan0639-multi-root.spec.ts:279` 在第二组根头处超时；
+ * <p>host E2E 的多根用例在第二组根头处超时；
  * 数据面 CP/Runtime 已是 `roots=2`。本文件把「UI 侧的 roots 是从哪来的」拆成两段可证伪读数：</p>
  *
  * <ol>
@@ -93,7 +93,7 @@ afterEach(() => {
     localStorage.clear();
 });
 
-describe("task-802 多根投影：UI roots 必须与 CP 事实一致", () => {
+describe("多根投影：UI roots 必须与 CP 事实一致", () => {
     it("① 证伪读数：新鲜 hydrate 后 roots.length=2（wire 映射不是断点）", async () => {
         serverRoots = TWO_ROOTS;
         writeTabWorkspaceId(WORKSPACE_ID);

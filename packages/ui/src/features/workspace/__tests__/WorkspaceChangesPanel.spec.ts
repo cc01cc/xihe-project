@@ -232,9 +232,9 @@ describe("WorkspaceChangesPanel slice timeline", () => {
         );
         const wrapper = mountPanel();
         await settle();
-        // task-175 D：诊断面三件事齐判（task-45/task-78 判据）——
+        // 诊断面三件事齐判：
         // ① 可读文案在；② copy 不含错误码、不含 API error N（禁止把码拼进文案）；
-        // ③ 码在专用可选中 code 元素里（诊断面给码，task-78 同款）。裁 ②（总账 §十四 `fc327a318`）：码进折叠区 ⇒ 折叠态不渲染码节点，展开后出现且可复制（机器判据同 task-61）。
+        // ③ 码在专用可选中 code 元素里，且默认折叠：折叠态不渲染码节点，展开后出现且可复制。
         const error = wrapper.find('[data-testid="workspace-checkpoint-timeline-error"]');
         expect(error.exists()).toBe(true);
         const copy = wrapper.find('[data-testid="workspace-checkpoint-timeline-error-copy"]');
@@ -258,10 +258,10 @@ describe("WorkspaceChangesPanel slice timeline", () => {
     });
 
     /**
-     * task-69 A：pending 这块原先**整块没有码元素**（v-if 只看 technicalDetail），而它的 copy 会落到
-     * `errors.unknownCode` ⇒ 裁 ② 的文案「展开技术详情，把其中的错误码报给管理员」在这条面上落空。
-     * 判据照 task-61 那一套（Lead 裁 ② 指定的机器判据，不另造）：折叠态码节点未渲染 → click + flush
-     * → 码出现、是 <code>、带 select-all；正文仍不含码、不含客户端兜底 detail。
+     * pending 这块也曾整块没有码元素（v-if 只看 technicalDetail），而它的 copy 会落到
+     * `errors.unknownCode` ⇒「展开技术详情，把其中的错误码报给管理员」在这条面上落空。
+     * 判据：折叠态码节点未渲染 → click + flush → 码出现、是 <code>、带 select-all；
+     * 正文仍不含码、不含客户端兜底 detail。
      */
     it("pending 错误面在折叠区里给出可复制的码（折叠态取不到，展开后取得到）", async () => {
         mockedApi.getWorkspaceGitStatus.mockRejectedValueOnce(

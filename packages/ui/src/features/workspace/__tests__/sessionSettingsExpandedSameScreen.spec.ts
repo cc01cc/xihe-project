@@ -9,31 +9,30 @@ import MobileChatSheet from "../components/MobileChatSheet.vue";
 import SessionContextPanel from "../components/SessionContextPanel.vue";
 
 /**
- * task-124 · **同屏计数**判据（D-979 第五种假绿的正面补法）。
+ * **同屏计数**判据。
  *
- * ## 为什么需要这支 spec（task-116 那支不够）
- * `sessionSettingsExpandedHosts.spec.ts`（task-116）断言的是**组件状态**：它把 `ChatPanel` mock 成
- * 空 `div`，于是被断言的 DOM 里根本没有 `session-settings-expanded` —— 它证明的是"收口逻辑被调用"，
- * 不是"重复消失"。本支补的正是缺的那一块：
+ * ## 为什么需要这支 spec（`sessionSettingsExpandedHosts.spec.ts` 不够）
+ * 那支断言的是**组件状态**：它把 `ChatPanel` mock 成空 `div`，于是被断言的 DOM 里根本没有
+ * `session-settings-expanded` —— 它证明的是"收口逻辑被调用"，不是"重复消失"。本支补缺的那一块：
  *
  * - **同一个 `mount`** 里同时存在两个宿主：
  *   ① 移动替身 `MobileChatSheet`（真组件）；
- *   ② 桌面 dock 宿主 —— 右栏 `pane:*:session-config:*` 页签的面板体（`WorkspaceDockPanelContent`
- *      的 session-config 分支挂的就是 `SessionContextPanel`；task-6 起静态 `#context` 槽已退役）。
+ *   ② 桌面 dock 宿主 —— 右栏 `pane:*:session-config:*` 页签的面板体
+ *      （`WorkspaceDockPanelContent` 的 session-config 分支挂的就是 `SessionContextPanel`）。
  * - **不 mock 被测正文**：`ChatPanel` / `SessionSettingsPanel` / `SessionContextPanel` 全真挂
  *   （移动替身的正文链是 `MobileChatSheet → ChatPanel(isMobile) → SessionSettingsPanel →
- *   SessionContextPanel`，见 `SessionSettingsPanel.vue:318-327`）。
+ *   SessionContextPanel`）。
  * - 先断言**两个宿主都真的渲染**（否则"只剩 1 个"可以靠"根本没挂"骗过），再数节点。
  *
  * ## 判据
  * `session-settings-expanded` 在同一棵 DOM 里 **≤ 1**；跨断点后仍成立。
- * 反向验证（撤回 task-124 的 `v-if="isMobileNow"`，即让桌面视口也渲染 `SheetContent`）⇒ 该断言必须红，
+ * 反向验证（让桌面视口也渲染 `SheetContent`）⇒ 该断言必须红，
  * 读数 `expected 2 to be less than or equal to 1`。
  *
- * **闸门只叠 `isMobileNow`，刻意不叠 `open`**（实现见 `MobileChatSheet.vue:195-196`）：
- * 叠上 `open` 会让 `SheetContent` 晚一个 tick 才出现（`open` 变 false 与 DOM 卸载不同步），
- * 而本判据断言的是 **DOM 里不存在**；`open` 属状态层，桌面视口下仍允许为真（只为焦点归还/关闭动画）。
- * **看到这里不要"顺手补上 `open`"** —— 那不是遗漏，是刻意的。
+ * **闸门只叠 `isMobileNow`，刻意不叠 `open`**：叠上 `open` 会让 `SheetContent` 晚一个 tick
+ * 才出现（`open` 变 false 与 DOM 卸载不同步），而本判据断言的是 **DOM 里不存在**；
+ * `open` 属状态层，桌面视口下仍允许为真（只为焦点归还/关闭动画）。
+ * **不要"顺手补上 `open`"** —— 那不是遗漏，是刻意的。
  */
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -44,7 +43,7 @@ vi.mock("vue-sonner", () => ({
 
 /**
  * 只替**网络**，不替组件：真实正文链需要这些 api 返回形状合法的空数据。
- * （替掉 `ChatPanel` 就等于把被测物换成空 div —— 那正是 task-116 那支的局限，见 D-979。）
+ * （替掉 `ChatPanel` 就等于把被测物换成空 div，那证明不了重复是否消失。）
  */
 vi.mock("../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -136,7 +135,7 @@ function mountBothHosts(isMobile: boolean) {
         global: {
             plugins: [createPinia(), i18n, testRouter()],
             stubs: {
-                // 孙组件（策略/模板/来源三块）不是被测正文，与 task-90 那支同样处理。
+                // 孙组件（策略/模板/来源三块）不是被测正文。
                 SessionPolicyControls: { template: "<div />" },
                 SessionContextTemplate: { template: "<div />" },
                 ContextSourcesU1: { template: "<div />" },
@@ -163,7 +162,7 @@ async function settle() {
     await flushPromises();
 }
 
-describe("同屏计数：session-settings-expanded 在任意视口 ≤ 1（task-124）", () => {
+describe("同屏计数：session-settings-expanded 在任意视口 ≤ 1", () => {
     it("移动端打开替身 ⇒ 恰好 1 个节点；跨断点后桌面宿主起来、替身正文消失 ⇒ 仍 1 个", async () => {
         const wrapper = mountBothHosts(true);
         await settle();

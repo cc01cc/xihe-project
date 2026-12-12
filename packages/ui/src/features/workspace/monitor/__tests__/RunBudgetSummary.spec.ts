@@ -5,7 +5,7 @@ import type { api } from "../../../../composables/api";
 import RunBudgetSummary from "../RunBudgetSummary.vue";
 
 /**
- * task-112：回合用量/预算块。
+ * 回合用量/预算块。
  *
  * <p>这个块的**全部价值**在分辨力，所以断言也按分辨力写，而不是「渲染出了数字」：</p>
  * <ul>

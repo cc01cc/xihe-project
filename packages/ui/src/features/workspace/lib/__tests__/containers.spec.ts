@@ -9,18 +9,16 @@ import {
 } from "../containers";
 
 /**
- * task-65 A 段（`D-1777`/`D-1778`）：**容器只剩两个（main / right），树不再是容器**。
- * 树改成右栏的一个普通面板，面板 id = `files`（`containers.ts` 的 `FILES_PANEL_ID`）。
+ * **容器只有两个（main / right），树不是容器**。
+ * 树是右栏的一个普通面板，面板 id = `files`（`containers.ts` 的 `FILES_PANEL_ID`）。
  *
- * <p>本文件此前按「三个容器（树 → 中栏 → 右栏）」断言，而 `containers.ts` 已收窄到两项 ⇒
- * 7 条用例全红（task-65 遗留漏项，task-144 顺手收账）。改法不是删断言，而是把判据换成
- * **两容器口径 + 树的面板身份**（`files → right`），并把「树不是容器」写成**可咬的判据**——
- * 否则下一个 lane 会把 `tree` 塞回 `CONTAINER_IDS` 而不红。</p>
+ * <p>判据是**两容器口径 + 树的面板身份**（`files → right`），并把「树不是容器」写成
+ * **可咬的判据** —— 否则把 `tree` 塞回 `CONTAINER_IDS` 不会红。</p>
  */
 const PAGE_TABS = ["session:s1", "environment", "settings"];
 /**
  * 右栏面板值域 = `DOCK_TAB_IDS`（含 `files`；树的面板身份）。
- * task-6（DSD-1453）：静态 `context` 页签已退役，不再是右栏值域成员。
+ * 静态 `context` 页签不在右栏值域内。
  */
 const RIGHT_TABS = [
     FILES_PANEL_ID,
@@ -33,7 +31,7 @@ const RIGHT_TABS = [
     "audit",
 ];
 
-describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", () => {
+describe("containerOf（归属只由 tab 决定，与形态无关）", () => {
     it("文件树（files 面板）→ right；页面/会话 → main；其余 dock 面板 → right", () => {
         expect(containerOf(FILES_PANEL_ID)).toBe("right");
         for (const id of PAGE_TABS) expect(containerOf(id)).toBe("main");
@@ -41,7 +39,7 @@ describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", 
     });
 
     /**
-     * task-138（`D-1907` rev7/rev8）：**容器内页签** `pane:<container>:<view>[:<sid>]` 自带容器。
+     * **容器内页签** `pane:<container>:<view>[:<sid>]` 自带容器。
      *
      * 判据不是「能解析出容器」，而是「**同一个 view 在两栏的归属不同**」——
      * 那正是裸 id 表达不了、所以必须把容器写进 id 的那件事。
@@ -65,7 +63,7 @@ describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", 
     });
 
     /**
-     * D-1777/D-1778 的反面判据：树**不是**容器。
+     * 反面判据：树**不是**容器。
      * 只断言「文件树归属 right」不够 —— 那与「tree 仍是第三个容器、只是没人用」并存；
      * 这一条咬的是「三个容器」这个形态本身不许回来。
      */
@@ -77,7 +75,7 @@ describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", 
     });
 
     /**
-     * D-1545 的核心判据：**同一个 tab 在两种形态下归属必须相同**。
+     * 核心判据：**同一个 tab 在两种形态下归属必须相同**。
      * 它禁止的是「宽窄切换时页签搬家」—— 并集合并方案正是在破坏这一条。
      */
     it("同一 tab 的归属不随形态变化（宽窄切换不搬家）", () => {
@@ -106,7 +104,7 @@ describe("containerOf（D-1545：归属只由 tab 决定，与形态无关）", 
     });
 });
 
-describe("visibleContainers（D-1545：形态只决定看得见哪一栏）", () => {
+describe("visibleContainers（形态只决定看得见哪一栏）", () => {
     it("desktop ⇒ 两个容器全渲染", () => {
         expect(visibleContainers("desktop", "main")).toEqual(["main", "right"]);
         expect(visibleContainers("desktop", "right")).toEqual(["main", "right"]);

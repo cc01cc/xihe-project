@@ -9,9 +9,9 @@ import { expectModalDialog } from "../../../test-utils/modalDialog";
 import { useAuthStore } from "../../../stores/auth";
 
 /**
- * PLAN-0773 M4-3（task-236）`/workspace/:id/members` 的机器判据：
+ * `/workspace/:id/members` 的机器判据：
  * ① 路由可达 + 一级导航第 6 项（order 45）——项数与顺序由 `workspaceNav.ssot.spec.ts` 钉；
- * ② **成员页与设置页 tab 时代渲染的是同一个组件**（`findComponent(WorkspaceMembersPanel)`，防复制一份成员逻辑）；
+ * ② **成员页渲染的是同一个成员面板组件**（`findComponent(WorkspaceMembersPanel)`，防复制一份成员逻辑）；
  * ③ `canViewMembers === false`（VIEWER）不渲染成员列表、**不发明 403 页**（沿用设置页 tab 的既有语义）。
  */
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
@@ -227,7 +227,7 @@ beforeEach(() => {
     mockMembersFetch();
 });
 
-describe("WorkspaceMembersView（M4-3 / task-236）", () => {
+describe("WorkspaceMembersView", () => {
     it("渲染的是 WorkspaceMembersPanel 本体（同一组件，不复制成员逻辑）", async () => {
         const wrapper = await mountPage();
 
@@ -239,9 +239,9 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
     });
 
     /**
-     * task-470：管理面判据（task-414）读的是 `/me/permissions` 原子投影，但**成员页此前不加载它**
-     * ——`App.vue` 启动只调 `refreshCapabilities()`（capabilities，不是 permissions），
-     * 调用方全集里也没有成员页 ⇒ 真实 OWNER **直连或刷新成员页**时投影恒 null ⇒ 面板恒只读。
+     * 管理面判据读的是 `/me/permissions` 原子投影，而成员页必须**自己加载它** ——
+     * `App.vue` 启动只调 `refreshCapabilities()`（capabilities，不是 permissions），
+     * 调用方全集里也没有成员页 ⇒ 真实 OWNER 直连或刷新成员页时投影恒 null ⇒ 面板恒只读。
      * 这条钉的是「**谁负责把投影加载起来**」，不是「谁读它」——删掉 onMounted 就会红。
      */
     it("挂载即加载原子投影：成员页自己请求 /me/permissions", async () => {
@@ -255,9 +255,8 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
     });
 
     /**
-     * task-470 判据②（Lead/runtime-1 复核点）：**投影失败不得挡住列表渲染**。
-     * 修只读缺口最容易顺手做出的回归是「等投影成功才渲染」⇒ 投影 500 时变白屏，
-     * 那是用只读缺口换一个更重的缺陷。这里钉：投影 500 ⇒ 面板与列表照常在。
+     * **投影失败不得挡住列表渲染**。修只读缺口最容易顺手做出的回归是「等投影成功才渲染」
+     * ⇒ 投影 500 时变白屏，那是用只读缺口换一个更重的缺陷。这里钉：投影 500 ⇒ 面板与列表照常在。
      */
     it("投影请求失败时成员面板仍渲染（fail-closed 不等于白屏）", async () => {
         const auth = (await import("../../../stores/auth")).useAuthStore();
@@ -283,13 +282,13 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
     it("readonly 推导与设置页 tab 时代同一份：OWNER 可管理、EDITOR 只读", async () => {
         const auth = (await import("../../../stores/auth")).useAuthStore();
         let wrapper = await mountPage();
-        // 工作区未解析 ⇒ undefined（面板首帧禁用表单，BL-344 语义）。
+        // 工作区未解析 ⇒ undefined（面板首帧禁用表单）。
         expect(wrapper.findComponent(WorkspaceMembersPanel).props("readonly")).toBeUndefined();
         wrapper.unmount();
 
-        // task-414：管理面的权威是 `workspace:admin` 能力位（CP CapabilitiesView.workspaceAdminOf），
-        // 不再是角色名 OWNER。真实 OWNER 一定带这条能力（WS_OWNER 角色含 workspace:admin(cap)），
-        // 所以夹具补上能力位才是「真实 OWNER」，只写角色名的夹具测的是已退役的特判路径。
+        // 管理面的权威是 `workspace:admin` 能力位（CP CapabilitiesView.workspaceAdminOf），
+        // 不是角色名 OWNER。真实 OWNER 一定带这条能力（WS_OWNER 角色含 workspace:admin(cap)），
+        // 所以夹具补上能力位才是「真实 OWNER」，只写角色名的夹具测的是过时的特判路径。
         auth.user = {
             id: "u1",
             email: "owner@test.com",
@@ -335,10 +334,10 @@ describe("WorkspaceMembersView（M4-3 / task-236）", () => {
 });
 
 /**
- * task-1410 N1（用户 2026-11-28 裁 (a)）：成员与智能体是同一张表的两种 `member_kind`，
- * 不再拆成两个 tab。反证：合并后每种主体只出现一次，且没有「成员 / 智能体」导航。
+ * 成员与智能体是同一张表的两种 `member_kind`，不拆成两个 tab。
+ * 反证：合并后每种主体只出现一次，且没有「成员 / 智能体」导航。
  */
-describe("合并的成员列表（task-1410 N1）", () => {
+describe("合并的成员列表", () => {
     it("没有两个 tab，人类与智能体面板同屏挂在同一份列表下", async () => {
         const wrapper = await mountPage();
 
@@ -348,12 +347,12 @@ describe("合并的成员列表（task-1410 N1）", () => {
         // 一套真相：人类面板与智能体面板各挂一次（不复制第二份状态）。
         expect(wrapper.findAllComponents(WorkspaceMembersPanel)).toHaveLength(1);
         expect(wrapper.findAll('[data-testid="agents-panel-stub"]')).toHaveLength(1);
-        // 空表也由 DataTable 提供列定义（task-1561 已删除外层手写表头）。
+        // 空表也由 DataTable 提供列定义（没有外层手写表头）。
         expect(wrapper.find('[data-testid="ws-members-empty"]').exists()).toBe(true);
         wrapper.unmount();
     });
 
-    it("?agent=<pid>（task-1409 深链新落点）把该主体交给智能体面板展开", async () => {
+    it("?agent=<pid> 深链把该主体交给智能体面板展开", async () => {
         routeState.query = { agent: "principal-123" };
         const wrapper = await mountPage();
 
@@ -363,7 +362,7 @@ describe("合并的成员列表（task-1410 N1）", () => {
         wrapper.unmount();
     });
 
-    it("按 origin 把系统预设主体显示为系统守卫，与概览口径一致（WUI-056）", async () => {
+    it("按 origin 把系统预设主体显示为系统守卫，与概览口径一致", async () => {
         const wrapper = await mountPage({
             agents: [
                 {
@@ -665,7 +664,7 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
     });
 });
 
-describe("成员空态的可执行下一步（task-1953）", () => {
+describe("成员空态的可执行下一步", () => {
     it("有管理权限时只给一个主行动，点击后焦点落到既有加人输入", async () => {
         const auth = (await import("../../../stores/auth")).useAuthStore();
         auth.user = {
@@ -737,10 +736,10 @@ describe("成员空态的可执行下一步（task-1953）", () => {
 });
 
 /**
- * task-1897 / 390px P1-1：成员表在手机上被压成不可读列。
+ * 成员表在手机上被压成不可读列。
  * 结构性判据：移动端每个单元格带可见列名（可发现），桌面表头仍在（外观不变）。
  */
-describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
+describe("WorkspaceMembersView 390px 移动卡片", () => {
     it("移动卡片带可见列名，且操作列仍在 DOM 中", async () => {
         mockMembersWithOneHuman();
         const wrapper = await mountPage();
@@ -820,7 +819,7 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
     });
 
     /**
-     * task-1942：390px 证据里的“表单叠在卡片/表头上”不是隐藏内容能修的。
+     * 390px 证据里的“表单叠在卡片/表头上”不是隐藏内容能修的。
      * 判据是：加人表单在成员区**之前**（首屏动作无需先滚过整张表），移动端全宽堆叠，
      * 且桌面端仍保留三段横排；宽屏五列表头由桌面用例继续钉住。
      * 反证：把表单移回表后时，下面的 DOM 顺序断言和首屏几何断言都会红。
@@ -834,7 +833,7 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
         expect(formRegion.exists()).toBe(true);
         expect(formRegion.classes()).toContain("mb-4");
         expect(formRegion.classes()).toContain("md:mb-6");
-        // task-1942：加人表单必须在成员表**之前**（DOM 顺序就是首屏可达性）。
+        // 加人表单必须在成员表**之前**（DOM 顺序就是首屏可达性）。
         expect(
             wrapper
                 .get('[data-testid="ws-members-panel"]')

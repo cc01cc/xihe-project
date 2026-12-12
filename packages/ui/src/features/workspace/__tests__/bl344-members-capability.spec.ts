@@ -1,5 +1,5 @@
 /**
- * BL-344：「能力位抖动导致成员面板卸载、用户已填内容被清空」的回归用例。
+ * 「能力位抖动导致成员面板卸载、用户已填内容被清空」的回归用例。
  *
  * 缺陷：`canViewMembers` 原来只有一个布尔（`workspaceRole !== "VIEWER"`，而
  * `workspaceRole` 在工作区还没加载时回落到 `EDITOR`），加载/刷新期间能力位一抖，
@@ -8,8 +8,7 @@
  * `workspace-members` 30s 超时的根因）。
  *
  * 修法：能力位三态（`unknown` / `true` / `false`）。本用例断言：
- *  1. 未知（`undefined`）时成员面板**挂载**（task-236 M4-3：宿主换成一级成员页
- *     `/workspace/:id/members`——设置页 tab 已撤，BL-344 语义随面板迁入新页）；
+ *  1. 未知（`undefined`）时成员面板**挂载**（宿主是一级成员页 `/workspace/:id/members`）；
  *  2. 未知期间重渲染**不重建**面板（DOM 节点 identity 不变 ⇒ 子树状态不会被销毁）；
  *  3. 确定无权（`false`）时隐藏成员表，但保留加人壳（"未知"与"无权"必须分开；
  *     不发明 403 页）。
@@ -115,7 +114,7 @@ async function mountView() {
     });
 }
 
-describe("BL-344 能力位三态：未知不销毁成员面板", () => {
+describe("能力位三态：未知不销毁成员面板", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         routeState.query = {};

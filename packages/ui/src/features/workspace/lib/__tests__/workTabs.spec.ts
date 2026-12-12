@@ -21,13 +21,13 @@ import {
 } from "../workTabs";
 
 /**
- * task-69 S1：页签 id 三元组（sessionId 可空 + view，workspace 由持久键承担）的纯函数层。
+ * 页签 id 三元组（sessionId 可空 + view，workspace 由持久键承担）的纯函数层。
  *
- * 本卡只交付这一层（消费者接线在 task-140），所以判据必须是结构事实，不能借 UI 断言充数：
+ * 判据是结构事实，不借 UI 断言充数：
  * 同一会话的 chat 与 context 是两个不同 id、归属分别落 main/right、旧格式 session:<sid>
  * 仍可解析成 chat（迁移读），而写入口只有三元组一种形状。
  */
-describe("task-69 · workTabs 三元组 id", () => {
+describe("workTabs 三元组 id", () => {
     it("写入口只产三元组：session 视图带 view 段，默认 chat", () => {
         expect(workTabIdForSession("s1")).toBe("session:s1:chat");
         expect(workTabIdForSession("s1", "monitor")).toBe("session:s1:monitor");
@@ -78,7 +78,7 @@ describe("task-69 · workTabs 三元组 id", () => {
             ":chat",
             "panel:",
             "panel:bogus",
-            // task-6（DSD-1453）：context 视图随静态页签退役，旧 id 不再是合法三元组。
+            // context 视图不在视图族内 ⇒ `session:s1:context` 不是合法三元组。
             "session:s1:context",
             "environment",
             "settings",
@@ -104,7 +104,7 @@ describe("task-69 · workTabs 三元组 id", () => {
     });
 });
 
-describe("task-69 · 值域与既有面板清单同源", () => {
+describe("值域与既有面板清单同源", () => {
     it("非 chat 的每个 view 都是 DOCK_TAB_IDS 的成员（不复制第二份面板 IA 清单）", () => {
         const dockIds = new Set<string>(DOCK_TAB_IDS);
         for (const view of SESSION_VIEWS) {
@@ -118,7 +118,7 @@ describe("task-69 · 值域与既有面板清单同源", () => {
 
     it("chat 是唯一落在 main 的视图；会话族覆盖不属于 pane-only 的全部 DOCK_TAB_IDS", () => {
         const covered = new Set<string>([...SESSION_VIEWS, ...PANEL_VIEWS]);
-        // task-2183：`audit` 是会话右栏的 pane-only 面板（与会话绑定），不进 workTabs
+        // `audit` 是会话右栏的 pane-only 面板（与会话绑定），不进 workTabs
         // 的 `session:*` 三元组；它由 `pane:right:audit` 渲染，不属于本文件的视图族。
         for (const id of DOCK_TAB_IDS) {
             if (id === "audit") continue;
@@ -131,7 +131,7 @@ describe("task-69 · 值域与既有面板清单同源", () => {
     });
 });
 
-describe("task-69 · 与 containers.ts 的归属口径一致", () => {
+describe("与 containers.ts 的归属口径一致", () => {
     it("非 chat 视图的归属与旧 containerOf(面板 id) 逐项相等（两处清单不许分叉）", () => {
         for (const view of SESSION_VIEWS) {
             if (view === "chat") continue;
@@ -145,7 +145,7 @@ describe("task-69 · 与 containers.ts 的归属口径一致", () => {
     });
 });
 
-describe("task-69 · normalizeWorkTabs / migrateLegacyOpenTabs", () => {
+describe("normalizeWorkTabs / migrateLegacyOpenTabs", () => {
     it("非数组 ⇒ 空集合；非法项丢弃且保序", () => {
         expect(normalizeWorkTabs(undefined)).toEqual([]);
         expect(normalizeWorkTabs("session:a")).toEqual([]);
@@ -186,7 +186,7 @@ describe("task-69 · normalizeWorkTabs / migrateLegacyOpenTabs", () => {
     });
 });
 
-describe("task-1738 · 拖拽边界", () => {
+describe("拖拽边界", () => {
     it("同一 workspace 的两个会话不能得到同一个拖拽 scope", () => {
         expect(workbenchScopeKey("workspace-1", "session-a")).not.toBe(
             workbenchScopeKey("workspace-1", "session-b"),

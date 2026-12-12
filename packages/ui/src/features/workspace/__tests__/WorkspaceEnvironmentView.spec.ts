@@ -29,7 +29,7 @@ vi.mock("vue-router", () => ({
     }),
     createRouter: () => ({
         beforeEach: vi.fn<() => void>(),
-        // task-111：router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
+        // router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
         afterEach: vi.fn<() => void>(),
         push: vi.fn<() => void>(),
         replace: vi.fn<() => void>(),
@@ -78,7 +78,7 @@ function environment(executionMode: "docker" | "windows-mxc" | "windows-host") {
     };
 }
 
-/** PLAN-0610: the instance-admin projection is `capabilities.isInstanceAdmin` (no role string). */
+/** the instance-admin projection is `capabilities.isInstanceAdmin` (no role string). */
 function setPrincipal(user: { id: string; isInstanceAdmin?: boolean }, ownerId: string) {
     localStorage.setItem(
         "xihe-user",
@@ -125,7 +125,7 @@ function job(overrides: Record<string, unknown>) {
 
 async function mountView(options: { attachTo?: boolean } = {}): Promise<VueWrapper> {
     const wrapper = mount(WorkspaceEnvironmentView, {
-        // task-31：确认层换成 vendor AlertDialog 后，焦点断言需要真实挂到 document 上。
+        // 确认层是 vendor AlertDialog，焦点断言需要真实挂到 document 上。
         ...(options.attachTo ? { attachTo: document.body } : {}),
         global: { plugins: [i18n] },
     });
@@ -134,7 +134,7 @@ async function mountView(options: { attachTo?: boolean } = {}): Promise<VueWrapp
 }
 
 /**
- * task-31：确认层是 vendor `AlertDialog` —— 内容 teleport 到 `document.body`，且 Portal 在
+ * 确认层是 vendor `AlertDialog` —— 内容 teleport 到 `document.body`，且 Portal 在
  * nextTick 之后才挂上 ⇒ 断言不能再走 `wrapper.find`，统一 body 查询 + 轮询。
  */
 /** 关闭确认层（Esc 等价路径）—— 先关再 unmount，避免焦点恢复打到已卸载的触发按钮上。 */
@@ -156,7 +156,7 @@ beforeEach(() => {
     sessionStorage.clear();
     localStorage.setItem("xihe-token", "mock-token");
     setActivePinia(createPinia());
-    // BL-359：清掉**调用记录**（`mockResolvedValue` 不清调用历史）。否则断言
+    // 清掉**调用记录**（`mockResolvedValue` 不清调用历史）。否则断言
     // `expect(updateWorkspaceExecutionMode).not.toHaveBeenCalled()` 会看到前一条用例的调用，
     // 用例顺序一变就红（`--sequence.shuffle.tests` 可稳定复现）。
     mockedApi.updateWorkspaceExecutionMode.mockClear();
@@ -204,7 +204,7 @@ describe("WorkspaceEnvironmentView job projection", () => {
         expect(statuses).toHaveLength(2);
 
         // Non-terminal job: scope + backend kind + cleanup status, never a cancel reason.
-        // task-59：这三个字段的可见文本都是人话（原值只在 title/data-value 上）。
+        // 这三个字段的可见文本都是人话（原值只在 title/data-value 上）。
         expect(secondary[0].text()).toContain("工作区");
         expect(secondary[0].text()).toContain("Windows 宿主直跑");
         expect(secondary[0].text()).toContain("清理中");
@@ -240,7 +240,7 @@ describe("WorkspaceEnvironmentView job projection", () => {
     });
 });
 
-describe("WorkspaceEnvironmentView job-start capability (PLAN-0396)", () => {
+describe("WorkspaceEnvironmentView job-start capability", () => {
     it("disables start with an explicit reason when the runtime never reported", async () => {
         mockedApi.getWorkspaceEnvironment.mockResolvedValue(environment("windows-host") as never);
 
@@ -327,7 +327,7 @@ describe("WorkspaceEnvironmentView job-start capability (PLAN-0396)", () => {
     });
 });
 
-describe("WorkspaceEnvironmentView MCP capability declaration (task-1793)", () => {
+describe("WorkspaceEnvironmentView MCP capability declaration", () => {
     function capabilityText(wrapper: VueWrapper): string {
         return wrapper.get('[data-testid="workspace-mcp-capability"]').text();
     }
@@ -392,7 +392,7 @@ describe("WorkspaceEnvironmentView MCP capability declaration (task-1793)", () =
     });
 });
 
-describe("WorkspaceEnvironmentView frozen execution backend (PLAN-0612 M4.3)", () => {
+describe("WorkspaceEnvironmentView frozen execution backend", () => {
     it("shows the freeze banner for a docker-execution workspace", async () => {
         const wrapper = await mountView();
 
@@ -428,7 +428,7 @@ describe("WorkspaceEnvironmentView frozen execution backend (PLAN-0612 M4.3)", (
     });
 });
 
-describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
+describe("WorkspaceEnvironmentView execution mode entry", () => {
     it("shows a managed workspace as read-only docker with a reason", async () => {
         const wrapper = await mountView();
 
@@ -480,7 +480,7 @@ describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
         expect(wrapper.find('[data-testid="workspace-execution-mode-fixed"]').exists()).toBe(false);
     });
 
-    // task-789: pin that `windows-host` is not filtered out of the direct-attach option list,
+    // pin that `windows-host` is not filtered out of the direct-attach option list,
     // and that it is rendered with the localized label (never the raw wire value).
     it("renders windows-host with its localized label for a direct-attach workspace", async () => {
         mockedApi.getWorkspaceEnvironment.mockResolvedValue({
@@ -497,7 +497,7 @@ describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
         expect(host?.text()).toContain("Windows 宿主直跑");
     });
 
-    // task-789: the dropdown is absent only because the workspace is NOT direct_attach
+    // the dropdown is absent only because the workspace is NOT direct_attach
     // (managed_import is docker-only). The page must explain that instead of silently hiding it.
     it("explains why the execution-mode dropdown is absent for a managed-import workspace", async () => {
         mockedApi.getWorkspaceEnvironment.mockResolvedValue({
@@ -650,7 +650,7 @@ describe("WorkspaceEnvironmentView hostPath disclosure", () => {
     });
 });
 
-describe("WorkspaceEnvironmentView runtime release (PLAN-0391)", () => {
+describe("WorkspaceEnvironmentView runtime release", () => {
     it("offers the release entry while the runtime holds resources", async () => {
         const wrapper = await mountView();
         expect(wrapper.find('[data-testid="workspace-runtime-release"]').exists()).toBe(true);
@@ -670,7 +670,7 @@ describe("WorkspaceEnvironmentView runtime release (PLAN-0391)", () => {
     it("confirms then calls the release API with a non-empty idempotency key", async () => {
         const wrapper = await mountView({ attachTo: true });
         await wrapper.get('[data-testid="workspace-runtime-release"]').trigger("click");
-        // task-31 后确认层是 vendor AlertDialog ⇒ 内容 teleport 到 body，断言走 document。
+        // 确认层是 vendor AlertDialog ⇒ 内容 teleport 到 body，断言走 document。
         const dialog = await waitForDialog();
         expect(dialog).toBeTruthy();
         (
@@ -726,9 +726,8 @@ describe("WorkspaceEnvironmentView runtime release (PLAN-0391)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// task-49：WorkspaceJob 三个枚举（状态 / 取消原因 / 清理状态）的展示文案必须走 i18n。
-// 此前三张表把中文写死 ⇒ en-US 界面照样显示中文（不是"切语言不重算"，是根本没有译文）。
-//
+// WorkspaceJob 三个枚举（状态 / 取消原因 / 清理状态）的展示文案必须走 i18n：
+// 三张表写死中文会让 en 界面照样显示中文（不是"切语言不重算"，是根本没有译文）。
 // 值域与 `docs/api/openapi.yaml` 的 `WorkspaceJob` 逐项一致：
 //   status 7 值（yaml `:8055`）· cancelReason 7 值（`:8060`）· cleanupStatus 4 值（`:8065`）。
 // 这里用 union 类型标注 —— 契约删值 ⇒ 本文件 TS 红；契约加值 ⇒ 组件侧 `Record<…>` 红。
@@ -760,8 +759,8 @@ const CLEANUP_STATUS_VALUES: WorkspaceJobCleanupStatus[] = [
 
 /** 从指定 locale 的 message 树取原串（不经全局 locale，避免断言依赖"当前语言"）。 */
 function messageIn(locale: string, key: string): string {
-    // task-1440：UI 的规范 locale 是 `zh-Hans` / `en`；旧别名 `zh-CN` / `en-US`
-    // 只是输入侧兼容值，`getLocaleMessage` 不解析别名。这里把断言口径归一到规范值，
+    // UI 的规范 locale 是 `zh-Hans` / `en`；别名 `zh-CN` / `en-US` 只是输入侧兼容值，
+    // `getLocaleMessage` 不解析别名。这里把断言口径归一到规范值，
     // 否则读到的是一棵空树，测试会把产品正常译文误判成缺键。
     const canonical = locale === "zh-CN" ? "zh-Hans" : locale === "en-US" ? "en" : locale;
     const messages = i18n.global.getLocaleMessage(canonical) as Record<string, unknown>;
@@ -821,7 +820,7 @@ function jobsCoveringEnums() {
     return rows;
 }
 
-describe("WorkspaceEnvironmentView job enum i18n (task-49)", () => {
+describe("WorkspaceEnvironmentView job enum i18n", () => {
     it("en-US 界面：三个枚举字段都不得出现 CJK", async () => {
         applyLocale("en-US");
         mockedApi.getWorkspaceJobs.mockResolvedValue(jobsCoveringEnums() as never);
@@ -878,13 +877,12 @@ describe("WorkspaceEnvironmentView job enum i18n (task-49)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// task-52：整页 i18n（骨架 / 状态 / 原因 / 提示四块）。
-// 此前页面骨架（eyebrow、副标题、加载态、三张卡的标题与字段名）与 recovery 文案、
-// Job 启动原因都写死中文 ⇒ en-US 界面下只有枚举字段是英文，其余整片中文。
-// 判据：①en-US 整页渲染文本**不得含 CJK**；②四块逐块与 `getLocaleMessage("en-US")` 现算值相等
+// 整页 i18n（骨架 / 状态 / 原因 / 提示四块）：页面骨架（eyebrow、副标题、加载态、
+// 三张卡的标题与字段名）、recovery 文案、Job 启动原因都必须走词条。
+// 判据：①en 整页渲染文本不得含 CJK；②四块逐块与 `getLocaleMessage("en")` 现算值相等；
 // ③zh 与 en 每一条词条都不同（证明真的翻译过，而不是两侧复制同一串）。
 // ---------------------------------------------------------------------------
-/** 本卡新增/复用的全部 environment 词条键（50 个新键；不含 task-49 的三张枚举表）。 */
+/** 本页新增/复用的全部 environment 词条键（不含三张枚举表）。 */
 const ENVIRONMENT_MESSAGE_KEYS = [
     "environmentEyebrow",
     "environmentSubtitle",
@@ -913,15 +911,15 @@ const ENVIRONMENT_MESSAGE_KEYS = [
     "environmentValueUnknown",
     "environmentValueNone",
     "environmentValueNotObserved",
-    // task-91：executionSpec/assignment 整个缺失时的「未探测」态文案（含提示句）。
-    // 这两个键此前两侧都缺 ⇒ 该状态把裸 key 当文字渲染出去。
+    // executionSpec/assignment 整个缺失时的「未探测」态文案（含提示句）。
+    // 两侧都必须有这两个键 ⇒ 否则该状态把裸 key 当文字渲染出去。
     "environmentStatusUnprobed",
     "environmentStatusUnprobedHint",
     "environmentCapabilityAvailable",
     "environmentCapabilityUnavailable",
     "environmentCapabilityReasonUnknown",
     "environmentBackendUnknown",
-    // task-46：storageMode 未知值兜底词条（两侧都要有，否则未知模式会露出原值或空白）。
+    // storageMode 未知值兜底词条（两侧都要有，否则未知模式会露出原值或空白）。
     "environmentStorageModeUnknown",
     "environmentJobCapabilityUnknown",
     "environmentJobCapabilityUnavailable",
@@ -949,7 +947,7 @@ function interpolate(template: string, params: Record<string, string | number>):
     return template.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
 }
 
-describe("WorkspaceEnvironmentView full-page i18n (task-52)", () => {
+describe("WorkspaceEnvironmentView full-page i18n", () => {
     it("en-US 界面：整页不得出现 CJK，且四块区域分别取 en-US 词条", async () => {
         applyLocale("en-US");
         // 带 jobCapability 的宿主后端工作区：让「原因」块落到可插值的那条文案上。
@@ -1020,13 +1018,13 @@ describe("WorkspaceEnvironmentView full-page i18n (task-52)", () => {
 });
 
 /**
- * task-46：**枚举直显改人话 + 机器判据**（用户实拍：环境页把后端枚举原样显示给用户）。
+ * **枚举直显改人话 + 机器判据**（用户实拍：环境页把后端枚举原样显示给用户）。
  *
- * <p>为什么单测要钉这一条：真实 e2e（`e2e/real/environment.spec.ts`）过去直接把
- * 「页面出现 host_directory」写成期望 —— 缺陷被断言养着，改对了反而变红。所以本组用例同时钉三件事：
+ * <p>为什么单测要钉这一条：e2e 若把「页面出现 host_directory」写成期望，等于用断言养缺陷 ——
+ * 改对了反而变红。所以本组用例同时钉三件事：
  * ① 已知枚举 → 人话标签；② 未知枚举 → 「未知后端」兜底，**不透传原值**；③ 整页正文**不得**出现
  * `^[a-z]+_[a-z_]+$` 形态的裸标识符（数据字段直显的通用形态）。
- * 判据 ③ 的变异（把某个枚举值放回页面 ⇒ 必须红）在 `task-46` 的读里记录，见卡面。</p>
+ * 判据 ③ 的变异（把某个枚举值放回页面 ⇒ 必须红）由本组用例自己守着。</p>
  */
 /**
  * 判据形态：`^[a-z]+_[a-z_]+$` 的**裸标识符**。实现用 ASCII 边界前瞻/后顾而不是
@@ -1040,7 +1038,7 @@ function bareSnakeTokens(text: string): string[] {
     return [...text.matchAll(BARE_SNAKE_ENUM)].map((match) => match[0]);
 }
 
-describe("WorkspaceEnvironmentView 存储字段人话化（task-46）", () => {
+describe("WorkspaceEnvironmentView 存储字段人话化", () => {
     // 同文件前面的 i18n 用例会切到 en-US（applyLocale 是全局态），这里必须自钉 zh-CN，
     // 否则本组断言会跟着前一条用例的执行顺序漂（shuffle 下必红）。
     beforeEach(() => {
@@ -1122,17 +1120,17 @@ describe("WorkspaceEnvironmentView 存储字段人话化（task-46）", () => {
 });
 
 /**
- * task-59：**其余枚举字段也走「人话 + 未知兜底」**（task-46 只覆盖了 storage 两个字段）。
+ * **其余枚举字段也走「人话 + 未知兜底」**（storage 两个字段除外）。
  *
  * <p>判据分两层，缺一不可：</p>
  * <ol>
  *   <li>**蛇形裸标识符**（`bareSnakeTokens`，ASCII 边界 lookaround）—— 只能抓 `host_directory` 这类；</li>
  *   <li>**白名单式负例**：`docker` / `windows-mxc` / `stable` / `agent` 这些**不是蛇形**，
  *       蛇形正则抓不到 ⇒ 必须逐值断言它们不出现。只写第 1 条会让判据「绿在没有蛇形标识符」，
- *       而屏幕上明明写着 `docker`（task-59 开工时点名的部分假绿形态）。</li>
+ *       而屏幕上明明写着 `docker`（只抓蛇形的部分假绿形态）。</li>
  * </ol>
  */
-describe("WorkspaceEnvironmentView 其余枚举字段人话化（task-59）", () => {
+describe("WorkspaceEnvironmentView 其余枚举字段人话化", () => {
     beforeEach(() => {
         applyLocale("zh-CN");
     });
@@ -1283,7 +1281,7 @@ describe("WorkspaceEnvironmentView 其余枚举字段人话化（task-59）", ()
 });
 
 /**
- * task-53 item 1/2/3（批次02 P2）—— 环境页三条体验细节的钉住用例。
+ * 环境页三条体验细节的钉住用例。
  *
  * 为什么这三条值得各钉一条：它们都不是"好看不好看"，各自会造成**误读**：
  * - item 1：长摘要在字符串中间硬折 ⇒ 一个值看起来像两个；
@@ -1291,7 +1289,7 @@ describe("WorkspaceEnvironmentView 其余枚举字段人话化（task-59）", ()
  *           与同页「能力探测：稳定/可用」自相矛盾（用户不知道该信哪个）；
  * - item 3：可逆动作配 destructive 视觉 ⇒ 用户以为「释放 = 删文件」而不敢点。
  */
-describe("WorkspaceEnvironmentView 执行配置细节（task-53 item 1/2/3）", () => {
+describe("WorkspaceEnvironmentView 执行配置细节", () => {
     function envWithSpec(overrides: Record<string, unknown> = {}) {
         return {
             ...environment("windows-host"),
@@ -1359,19 +1357,19 @@ describe("WorkspaceEnvironmentView 执行配置细节（task-53 item 1/2/3）", 
 });
 
 /**
- * task-91：**渲染层**裸键判据。
+ * **渲染层**裸键判据。
  *
  * <p>为什么单测要钉这一条：裸键是「看起来有字、实际没话说」—— 页面不报错、类型不报、
- * 单测不崩，只有人眼能发现（与 aria-label 挂在无 role 根上同族）。此前
- * executionSpec / assignment 整个缺失时走 t("workspace.environmentStatusUnprobed")，
- * 而 zh-CN / en-US **两侧都没有这个键** ⇒ 用户直接看到一串 key。
+ * 单测不崩，只有人眼能发现（与 aria-label 挂在无 role 根上同族）。executionSpec / assignment
+ * 整个缺失时走 t("workspace.environmentStatusUnprobed")，两侧都没有这个键
+ * ⇒ 用户直接看到一串 key。
  * 静态侧已有 scripts/i18n-scan.mjs（mise lint:i18n）覆盖全仓，本组补的是**真的跑一遍渲染**
  * 这一层：它连「键存在但运行时没取到」这类静态扫描看不见的情况也能抓到。</p>
  *
  * <p>断言刻意写窄：**只查 workspace. 前缀**。放宽成任意 a.b 会误伤版本号（1.2.3）、
  * 路径（src/views/AuditView.vue）这类正常文本 —— 一条会假红的判据最终会被绕过，宁可窄。</p>
  */
-describe("WorkspaceEnvironmentView 不把 i18n key 当文字渲染（task-91）", () => {
+describe("WorkspaceEnvironmentView 不把 i18n key 当文字渲染", () => {
     /** 形如 workspace.xxx 的裸键（窄判据：仅本页命名空间）。 */
     const BARE_WORKSPACE_KEY = /\bworkspace\.[a-zA-Z][a-zA-Z0-9]*/;
 
@@ -1438,15 +1436,14 @@ describe("WorkspaceEnvironmentView 不把 i18n key 当文字渲染（task-91）"
 });
 
 /**
- * task-31（ui-2 自审 batch-1 的 S/I 趟）：改前「释放运行资源」的确认层是**自绘遮罩**，
- * 读数 `readings/verify4.json releaseOverlay` = `role:null / ariaModal:null /
- * focusInside:false / escClosed:false`；而同页其它确认用的是 vendor `AlertDialog`
- * （role=alertdialog、Esc 可关、焦点进框）⇒ 同一页两套确认交互。
+ * 「释放运行资源」的确认层必须是 vendor `AlertDialog`（role=alertdialog、Esc 可关、焦点进框），
+ * 与同页其它确认保持同一套交互；自绘遮罩的实测读数是 `role:null / ariaModal:null /
+ * focusInside:false / escClosed:false`。
  *
- * <p>下面四条逐条对卡面验收：①role+aria-modal（+ 名字来自标题）②焦点在弹层内
+ * <p>下面四条逐条对验收：①role+aria-modal（+ 名字来自标题）②焦点在弹层内
  * ③Esc 关闭 ④关闭后焦点回触发按钮；⑤补一条「取消不触发副作用」。</p>
  */
-describe("WorkspaceEnvironmentView 释放确认层的对话框语义（task-31）", () => {
+describe("WorkspaceEnvironmentView 释放确认层的对话框语义", () => {
     it("① 是模态对话框：role=alertdialog + aria-modal + 可访问名来自标题", async () => {
         const wrapper = await mountView({ attachTo: true });
         await wrapper.get('[data-testid="workspace-runtime-release"]').trigger("click");
@@ -1513,20 +1510,20 @@ describe("WorkspaceEnvironmentView 释放确认层的对话框语义（task-31�
 });
 
 /**
- * task-66：dl 行的「标签不被长值挤掉」护栏。
+ * dl 行的「标签不被长值挤掉」护栏。
  *
  * <p>为什么布局缺陷也要进单测：几何读数（dt 25×63.6 ⇒ 一列一个字的 状/态 竖排）需要真浏览器，
  * 但**成因是 class** —— 行容器是 `flex justify-between`，dt / dd 两个 flex 项默认都可收缩，
  * dd 里放 `break-all` 长值时 dt 被压到只能一列一个字。同一个 dl 里少写一个 `shrink-0` 就复发，
- * 而它今天不塌**只是因为值短**（Lead 实测 6 行里 1 行现症、5 行潜在）⇒ 这里钉的是
+ * 而它今天不塌**只是因为值短**（6 行里 1 行现症、5 行潜在）⇒ 这里钉的是
  * 「每一行都有护栏」，不是「今天看起来没坏」。</p>
  *
  * <p>两个护栏缺一不可：`shrink-0` 让标签宽度守住 2 个 CJK 字（28px）；行容器 `items-start`
  * 让 dt 的**盒高**不跟着 dd 的多行值一起被 `stretch` 拉满（只加 shrink-0 时实测仍是 28×63.6，
- * 视觉上照旧是竖排）。改前（原样）25×63.6、只加 shrink-0 后 28×63.6、两者都加 28×21.7
- * （1920×1080，`getBoundingClientRect()`；证据见 `.tmp/xh/task-66/`）。</p>
+ * 视觉上照旧是竖排）。实测：原样 25×63.6、只加 shrink-0 后 28×63.6、两者都加 28×21.7
+ * （1920×1080，`getBoundingClientRect()`）。</p>
  */
-describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
+describe("WorkspaceEnvironmentView dl 行标签护栏", () => {
     it("存储卡 / 执行配置卡的每个 flex 行：dt 带 shrink-0 且行容器带 items-start", async () => {
         setPrincipal({ id: "owner-1" }, "owner-1");
         mockedApi.getWorkspaceEnvironment.mockResolvedValue({
@@ -1546,7 +1543,7 @@ describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
         const execCard = card("workspace.environmentExecutionTitle");
         expect(storageCard, "存储卡必须存在").toBeTruthy();
         expect(execCard, "执行配置卡必须存在").toBeTruthy();
-        // task-1133：`引用` 行随「技术详情」折叠（首屏不直出裸 UUID）⇒ 先展开再数行，
+        // `引用` 行随「技术详情」折叠（首屏不直出裸 UUID）⇒ 先展开再数行，
         // 下限仍是 9（存储卡 4 行 / 执行配置卡 5 行），不靠放宽判据换绿。
         await storageCard!
             .get('[data-testid="workspace-environment-storage-technical-toggle"]')
@@ -1585,8 +1582,8 @@ describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
 });
 
 /**
- * task-79：环境页「最近心跳」此前把 wire 上的 ISO 8601 原文直接穿透到界面
- * （`2026-11-11T09:10:00Z`），整条渲染链没有任何格式化。
+ * 环境页「最近心跳」必须把 wire 上的 ISO 8601 原文（`2026-11-11T09:10:00Z`）格式化成
+ * 与界面语言一致的人读时间，不能直接穿透到界面。
  *
  * <p>下面四条钉的是**两种失效方向**，缺一个就会单向放宽：
  * <ol>
@@ -1600,7 +1597,7 @@ describe("WorkspaceEnvironmentView dl 行标签护栏（task-66）", () => {
  * 同一手法），不复用 `formatDateTime` 的返回值 —— 用被测实现算期望值再与它自己比，
  * 只能证明"它等于它"，证明不了它跟界面语言/本地时区一致。</p>
  */
-describe("WorkspaceEnvironmentView 最近心跳格式化（task-79）", () => {
+describe("WorkspaceEnvironmentView 最近心跳格式化", () => {
     /** 心跳 dd 的稳定锚（与页面同处一个 testid）。 */
     const HEARTBEAT = '[data-testid="workspace-runtime-last-heartbeat"]';
 
@@ -1709,12 +1706,12 @@ describe("WorkspaceEnvironmentView 最近心跳格式化（task-79）", () => {
 });
 
 /**
- * task-1133 要求 1（A-06/F26）：环境页技术标识折叠。
+ * 环境页技术标识折叠。
  *
  * <p>首屏页面上不得出现 36 位 UUID 或原始 `windows-mxc`；两者分别收在
  * 「状态卡 / 存储卡」的「技术详情」里，展开后原值可读。</p>
  */
-describe("WorkspaceEnvironmentView 技术标识折叠（task-1133 A-06/F26）", () => {
+describe("WorkspaceEnvironmentView 技术标识折叠", () => {
     const UUID = "77777777-7777-4777-8777-777777777777";
     const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 

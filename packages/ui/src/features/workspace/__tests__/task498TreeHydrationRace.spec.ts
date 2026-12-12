@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { useWorkspaceStore } from "../stores/workspace";
 
 /**
- * task-498：深链进工作区后文件树永久为空。
+ * 深链进工作区后文件树永久为空 —— 时序回归。
  *
  * 红态机制（infra-1 实测 [LT-ENTER] wsId=null loading=false loaded=null + MCP 0 次调用）：
  * FileTreePanel 的 onMounted 在 auth.workspace 还没 hydrate 时就调 loadTree，
@@ -99,7 +99,7 @@ beforeEach(() => {
     apiState.listDirectory.mockClear();
 });
 
-describe("task-498 深链文件树：auth hydrate 晚于挂载时必须自我重入", () => {
+describe("深链文件树：auth hydrate 晚于挂载时必须自我重入", () => {
     it("多根深链：hydrate 前不发请求，hydrate 后自动加载一次并渲染", async () => {
         const ws = useWorkspaceStore();
         // 触发点 A（FileTreePanel.onMounted）此刻 auth.workspace 还没到

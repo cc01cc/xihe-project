@@ -32,8 +32,8 @@ describe("DiffViewer", () => {
         expect(wrapper.props("modified")).toBe("new b");
     });
 
-    // PLAN-0755 M6：@git-diff-view 接入后，F5 语义改为「解析失败可见」——
-    // hunks 缺 ---/+++ 头会静默解析成 0 行（POC 实测坑），适配层补头 + 断言非空。
+    // @git-diff-view 接入后，「解析失败可见」是这一层的判据：
+    // hunks 缺 ---/+++ 头会静默解析成 0 行（实测坑），适配层补头 + 断言非空。
     it("renders the diff table when given a text pair (git-diff-view)", async () => {
         const wrapper = mount(DiffViewer, { props: { original: "a\nb", modified: "a\nc" } });
         await flushPromises();

@@ -10,15 +10,14 @@ import { i18n } from "../../../i18n";
 import type { FileNode } from "../../../types";
 
 /**
- * D-1234（台账 lead-decisions-ledger.md:9449-9452，用户 2026-11-14 00:1x 裁）：
  * 文件树「都显示」—— dotfile 排在普通文件之后、置灰；空目录可见且淡样式。
- * 边界与 T2/T4 独立成立：**显示 dotfile ≠ 显示 .git**（.git 目录属 VCS 内部，不进树）。
+ * 边界与「VCS 内部可见性」独立成立：**显示 dotfile ≠ 显示 .git**（.git 目录属 VCS 内部，不进树）。
  *
- * 本 spec 四条各自独立可红（task-484 变异验证口径）：
+ * 本 spec 四条各自独立可红：
  *   A 排序：dotfile 排普通文件后
  *   B VCS：.git 目录不进树；.git 作为文件（worktree gitdir 指针）保留
  *   C 空目录：可见 + store 层露出 isEmpty 判据 + 渲染淡样式
- *   D 例外：空 logs 仍隐藏（D-1234 由 Lead 裁为合法例外），非空 logs 仍可见
+ *   D 例外：空 logs 仍隐藏（合法例外），非空 logs 仍可见
  */
 
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -90,7 +89,7 @@ function names(nodes: FileNode[]): string[] {
     return nodes.map((n) => n.name);
 }
 
-describe("D-1234 文件树可见性（task-484）", () => {
+describe("文件树可见性", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -158,10 +157,9 @@ describe("D-1234 文件树可见性（task-484）", () => {
         expect(isEmptyDirectoryNode(file as FileNode)).toBe(false);
     });
 
-    // task-519 / 484 复盘：**挂产品组件**（FileTree = reka Tree + TreeNodeList，产品路径就是这条）。
-    // 旧版 mount 的是 FileTreeNode.vue —— 那个组件在产品路径上根本没有 import（被 abccd7004 起
-    // 的 TreeNodeList 取代），于是这两条断言一直在测一个不存在的页面（D-1409 同族：
-    // 判据的作用对象不在产品路径上 ⇒ 绿了也证明不了什么）。
+    // **挂产品组件**（FileTree = reka Tree + TreeNodeList，产品路径就是这条）。
+    // 不要 mount FileTreeNode.vue —— 那个组件不在产品路径上（已被 TreeNodeList 取代），
+    // 断言会落在不存在的页面上（判据的作用对象不在产品路径上 ⇒ 绿了也证明不了什么）。
     // 真实 i18n 实例：产品路径上的 FileNodeMenu 用 useI18n —— 不给插件时挂载直接抛
     // 「Need to install with app.use function」，那会让断言红成"挂载失败"而不是"判据不成立"。
     const mountTree = (nodes: FileNode[]) =>

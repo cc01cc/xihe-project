@@ -6,21 +6,20 @@ import { i18n } from "../../../i18n";
 import WorkspaceSecondaryNav from "../components/WorkspaceSecondaryNav.vue";
 
 /**
- * 工作区二级导航 = **一行导航项**（task-190 建；**task-160 / S2a 收成一行、面包屑搬走**）。
+ * 工作区二级导航 = **一行导航项**。
  *
- * <p><b>task-160 之后本文件判什么</b>：</p>
+ * <p><b>本文件判什么</b>：</p>
  * <ol>
- *   <li>面包屑**已经不在这里**（它搬去了底部状态栏；断言面在
+ *   <li>面包屑**不在这里**（它在底部状态栏；断言面在
  *       `components/__tests__/WorkspaceStatusBar.spec.ts`）—— 这条防止「两边都渲染」或「两边都没有」；</li>
  *   <li>单行：根 `<nav>` 不带 `flex-wrap` / `justify-between`，且钉了 `h-8` 与 `shrink-0`
- *       （`h-8` = 8 × `--spacing` 4 = 32 px；`D-1842` 前曾是 28 px）；</li>
- *   <li>导航项仍是 `role="tab"` + `aria-selected`，但**不再带 `aria-current="page"`** ——
+ *       （`h-8` = 8 × `--spacing` 4 = 32 px）；</li>
+ *   <li>导航项仍是 `role="tab"` + `aria-selected`，但**不带 `aria-current="page"`** ——
  *       一页只能有一个「当前页」，那个由状态栏面包屑末段持有。</li>
  * </ol>
  *
- * <p><b>task-297 的历史为什么还留在这</b>：当年 `trail.container` 是死字段（面包屑只渲染两段），
- * 判据是「中间段有没有渲染」。那段判据**跟着面包屑一起搬到了状态栏 spec**，不是被删掉 ——
- * 删掉等于让同一个缺陷在搬家后重新免疫。</p>
+ * <p>`trail.container` 是死字段（面包屑只渲染两段），判据是「中间段有没有渲染」。那段判据
+ * **跟着面包屑一起在状态栏 spec**，不是被删掉 —— 删掉等于让同一个缺陷在搬家后重新免疫。</p>
  */
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -98,7 +97,7 @@ beforeEach(() => {
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
 });
 
-describe("WorkspaceSecondaryNav 单行化（task-160 / S2a）", () => {
+describe("WorkspaceSecondaryNav 单行化", () => {
     it("根 nav 是单行：无 flex-wrap / justify-between，且 h-8 + shrink-0", async () => {
         const wrapper = await mountNav();
         const nav = wrapper.find('[data-testid="workspace-secondary-nav"]');
@@ -178,10 +177,10 @@ describe("WorkspaceSecondaryNav 溢出提示（390px）", () => {
 });
 
 /**
- * task-1897 / 390px P1-8：只靠细箭头 + 横滚条不可发现。
+ * 390px：只靠细箭头 + 横滚条不可发现。
  * 移动断点必须提供可聚焦的「更多页面」入口，当前页在菜单中可读，桌面 tablist 原样保留。
  */
-describe("WorkspaceSecondaryNav 390px 更多页面（P1-8）", () => {
+describe("WorkspaceSecondaryNav 390px 更多页面", () => {
     async function mountMobileNav() {
         const original = window.matchMedia;
         window.matchMedia = ((query: string) => ({

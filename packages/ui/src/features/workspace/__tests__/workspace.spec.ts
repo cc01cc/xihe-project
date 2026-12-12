@@ -74,10 +74,8 @@ describe("workspace store highlightFile", () => {
         store.highlightFile("src/components/Button.tsx");
         expect(store.expandedPaths.has("src")).toBe(true);
         expect(store.expandedPaths.has("src/components")).toBe(true);
-        // task-76 改断言：**原断言锁的是错误语义**（`expandedPaths` 名义是「展开的目录集合」，
-        // 而文件永远没有子项 —— `TreeNodeList.vue` 要 `node.children` 存在才渲染子级 ——
-        // 所以把文件路径塞进去是语义污染，不是能力）。改成「祖先都在、文件自身不在」。
-        // 这不是迁就新代码：它一直是错的，只是此前没人问过「文件为什么会在展开集合里」。
+        // `expandedPaths` 是「展开的目录集合」，文件永远没有子项（`TreeNodeList.vue` 要
+        // `node.children` 存在才渲染子级）⇒ 文件路径不进展开集合：祖先都在、文件自身不在。
         expect(store.expandedPaths.has("src/components/Button.tsx")).toBe(false);
     });
 
@@ -99,8 +97,7 @@ describe("workspace store highlightFile", () => {
     it("handles single-segment paths", () => {
         const store = useWorkspaceStore();
         store.highlightFile("README.md");
-        // task-76 改断言：根级文件**没有祖先目录** ⇒ 展开集合应为空（原断言锁的是同一个
-        // 错误语义：单段文件路径被当成「要展开的目录」）。
+        // 根级文件**没有祖先目录** ⇒ 展开集合为空；单段文件路径不是「要展开的目录」。
         expect(store.expandedPaths.size).toBe(0);
         expect(store.expandedPaths.has("README.md")).toBe(false);
     });
@@ -173,7 +170,7 @@ describe("workspace store createFile (Q-3 same-mode fix)", () => {
     });
 });
 
-describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
+describe("workspace store rename/move/duplicate/mkdir", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -257,7 +254,7 @@ describe("workspace store rename/move/duplicate/mkdir (M3)", () => {
     });
 });
 
-describe("workspace store openFile preview routing (PLAN-292 T6)", () => {
+describe("workspace store openFile preview routing", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -327,7 +324,7 @@ describe("workspace store openFile preview routing (PLAN-292 T6)", () => {
     });
 });
 
-describe("workspace store external Workspace events (PLAN-0350)", () => {
+describe("workspace store external Workspace events", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -390,7 +387,7 @@ describe("workspace store external Workspace events (PLAN-0350)", () => {
     });
 });
 
-describe("PLAN-0582 S3a: workspace-scoped reset (S2 audit P0-1)", () => {
+describe("workspace-scoped reset", () => {
     it("clears open files and the active path so a workspace switch cannot save across workspaces", async () => {
         setActivePinia(createPinia());
         const store = useWorkspaceStore();
@@ -417,7 +414,7 @@ describe("PLAN-0582 S3a: workspace-scoped reset (S2 audit P0-1)", () => {
     });
 });
 
-describe("PLAN-0582 S3a audit P1-2: stale tree results", () => {
+describe("stale tree results", () => {
     it("drops a load that arrives after the workspace changed", async () => {
         setActivePinia(createPinia());
         const store = useWorkspaceStore();
@@ -436,7 +433,7 @@ describe("PLAN-0582 S3a audit P1-2: stale tree results", () => {
     });
 });
 
-describe("task-1751 P2: tree context gating", () => {
+describe("tree context gating", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -473,7 +470,7 @@ describe("task-1751 P2: tree context gating", () => {
     });
 });
 
-describe("PLAN-0557/BL-109: tree failure category drives the visible copy", () => {
+describe("tree failure category drives the visible copy", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();

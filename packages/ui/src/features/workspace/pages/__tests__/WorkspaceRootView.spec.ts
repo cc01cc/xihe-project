@@ -150,7 +150,7 @@ afterEach(() => {
     document.title = previousDocumentTitle;
 });
 
-describe("WorkspaceRootView hierarchy (task-1870)", () => {
+describe("WorkspaceRootView hierarchy", () => {
     it("sets the real WorkbenchView route title from the workspace and restores it on unmount", async () => {
         const wrapper = mount(WorkbenchView, { global: { plugins: [i18n] } });
         await flushPromises();
@@ -198,7 +198,7 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         wrapper.unmount();
     });
 
-    it("摘要首帧不把未返回的计数画成「—」（task-2165 / WUI-011）", async () => {
+    it("摘要首帧不把未返回的计数画成「—」", async () => {
         let releaseMembers!: (value: never[]) => void;
         let releaseAgents!: (value: never[]) => void;
         apiMock.listWorkspaceMembers.mockReturnValue(
@@ -334,8 +334,7 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         expect(member.text()).toContain(
             i18n.global.t("workspace.providerNoticeMemberHint", {}, { locale: "zh-Hans" }),
         );
-        // task-1939 P1-02：notice 必须在概览头部的主动作区内，而不是排在整页概览之后。
-        // 修前 1440×900 跑到 y=888（越过 900 视口），鼠标点击后首屏没有任何可见反馈。
+        // notice 必须在概览头部的主动作区内，排在整页概览之后会让首屏看不到任何反馈。
         const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
         const primaryNoticeRegion = wrapper.get(
             '[data-testid="workspace-overview-primary-notice"]',
@@ -455,7 +454,7 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
     });
 
     /**
-     * task-1939 P1-02：provider-required 失败必须与「新建会话」动作同屏。
+     * provider-required 失败必须与「新建会话」动作同屏。
      * jsdom 不求值 Tailwind，不能量真实像素；这里钉**区域归属**（notice 在概览头部动作区，
      * 且先于摘要/最近会话），真实 1440/390 视口由 e2e 几何用例补。
      */

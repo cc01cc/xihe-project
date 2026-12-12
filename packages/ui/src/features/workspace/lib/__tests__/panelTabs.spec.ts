@@ -16,13 +16,13 @@ import {
 import { parseWorkTab } from "../workTabs";
 
 /**
- * task-138 / `D-1907` rev7·rev8·rev10：容器内页签 id 第三形态 `pane:<container>:<view>[:<sid>]`。
+ * 容器内页签 id 形态 `pane:<container>:<view>[:<sid>]`。
  *
- * 判据是**结构事实**（本卡只交付纯函数层，消费者接线在 129/140 面）：
+ * 判据是**结构事实**（本文件只覆盖纯函数层）：
  * 写读严格对称、容器进 id、`session-config` 必须绑会话、静态面板不许绑、
- * 旧裸 8 值不被本解析器认领（零迁移），以及与 task-69 `panel:` 域的互斥。
+ * 旧裸 8 值不被本解析器认领（零迁移），以及与 `panel:` 域的互斥。
  */
-describe("task-138 · panelTabs 容器内页签 id", () => {
+describe("panelTabs 容器内页签 id", () => {
     it("写入口：静态面板不带 sid，session-config 必须带", () => {
         expect(paneTabId("right", "code")).toBe("pane:right:code");
         expect(paneTabId("main", "files")).toBe("pane:main:files");
@@ -100,8 +100,8 @@ describe("task-138 · panelTabs 容器内页签 id", () => {
         expect(paneTabView("code")).toBeNull();
     });
 
-    it("会话型 view 归 session: 域，不进 pane:（D-1912）", () => {
-        // 主栏会话页签的 id 是 `session:<sid>`（task-69 workTabs），容器由 containerOf 反推
+    it("会话型 view 归 session: 域，不进 pane:", () => {
+        // 主栏会话页签的 id 是 `session:<sid>`（workTabs），容器由 containerOf 反推
         // （session:* ⇒ main）⇒ 不需要容器进 id；再拼一个 pane:main:chat:<sid> 就是同一会话
         // 的第二身份，两种写法同时进 dockTabs 会让主栏出现两份页签。
         const chatView = "chat" as unknown as Parameters<typeof paneTabId>[1];
@@ -118,7 +118,7 @@ describe("task-138 · panelTabs 容器内页签 id", () => {
         }
     });
 
-    it("与 task-69 的 panel:/session: 域互斥（前缀不相交，谁都不吃对方载荷）", () => {
+    it("与 panel:/session: 域互斥（前缀不相交，谁都不吃对方载荷）", () => {
         expect(parseWorkTab("pane:right:code")).toBeNull();
         expect(parseWorkTab("pane:right:session-config:s1")).toBeNull();
         expect(parsePaneTab("panel:code")).toBeNull();

@@ -16,9 +16,9 @@ import {
 } from "../stores/workspace";
 
 /**
- * task-59 / D-1708 缺陷 B：`setTreeError` 六种语义共用一个显示位。
+ * `setTreeError` 六种语义共用一个显示位 —— 必须按影响面拆开。
  *
- * 本 spec 是这张卡的**主交付**：证明的是「分类能力」而不是「改了句文案」。
+ * 本 spec 证明的是「分类能力」而不是「改了句文案」。
  * 三条互相独立的判据：
  *   ① store 每个调用点落对 (scope, kind, reason, path) —— 逐点一条；
  *   ② 显示位判定是纯函数且表测（`visibleErrorSlot`）—— 变异腿在这里红；
@@ -114,7 +114,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     authMock.canWriteWorkspace = true;
 });
-describe("task-59 ① 逐调用点分类（6 处 + 同族扩展点）", () => {
+describe("① 逐调用点分类（6 处 + 同族扩展点）", () => {
     it("site :187 只读拒绝 ⇒ file/readonly，不是树故障", async () => {
         authMock.canWriteWorkspace = false;
         const store = useWorkspaceStore();
@@ -200,7 +200,7 @@ describe("task-59 ① 逐调用点分类（6 处 + 同族扩展点）", () => {
         });
     });
 });
-describe("task-59 ① 同族扩展点：动作失败都走文件通道", () => {
+describe("① 同族扩展点：动作失败都走文件通道", () => {
     it("create/rename/move/duplicate/mkdir/read/splitPdf 逐点分类", async () => {
         const store = useWorkspaceStore();
 
@@ -242,7 +242,7 @@ describe("task-59 ① 同族扩展点：动作失败都走文件通道", () => {
     });
 });
 
-describe("task-59 ② 显示位判定（纯函数表测；变异腿在此变红）", () => {
+describe("② 显示位判定（纯函数表测；变异腿在此变红）", () => {
     const fileOp: FileOpError = {
         kind: "open",
         path: "demo-approval.txt",
@@ -269,7 +269,7 @@ describe("task-59 ② 显示位判定（纯函数表测；变异腿在此变红�
     });
 });
 
-describe("task-59 ③ 原因判定与 i18n 键覆盖", () => {
+describe("③ 原因判定与 i18n 键覆盖", () => {
     const cases: [string, unknown, FileOpReason][] = [
         ["FILE_NOT_FOUND 码", problemError(404, "FILE_NOT_FOUND"), "notFound"],
         [
@@ -348,7 +348,7 @@ describe("task-59 ③ 原因判定与 i18n 键覆盖", () => {
     });
 });
 
-describe("task-59 ④ 打开失败后树仍可用；一次后台刷新不能把它悄悄抹掉", () => {
+describe("④ 打开失败后树仍可用；一次后台刷新不能把它悄悄抹掉", () => {
     it("树重新加载成功不清除文件级提示（否则用户看不到刚失败的那条）", async () => {
         const { readFilePreview } = await import("../composables/fileService");
         vi.mocked(readFilePreview).mockRejectedValue(

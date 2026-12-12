@@ -54,8 +54,8 @@ vi.mock("@lucide/vue", () => ({
 }));
 
 /**
- * PLAN-0342 review fix: the outside-dismissal guard must stay scoped to this
- * sheet's session, mirroring ChatPanel's approval filter.
+ * The outside-dismissal guard must stay scoped to this sheet's session,
+ * mirroring ChatPanel's approval filter.
  */
 describe("MobileChatSheet approval dismissal guard", () => {
     beforeEach(() => {

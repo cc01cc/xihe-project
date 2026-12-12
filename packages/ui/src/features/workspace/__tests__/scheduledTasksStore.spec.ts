@@ -87,14 +87,13 @@ describe("useScheduledTasksStore", () => {
     });
 
     /**
-     * task-67：列表错误必须**整份呈现**（{ copy, code, technicalDetail }），因为本页卡片是
-     * 诊断面 —— 只留 copy 会让「请提供错误码」这句话没有对应物（Lead 实测 hasCode=false）。
+     * 列表错误必须**整份呈现**（{ copy, code, technicalDetail }），因为本页卡片是
+     * 诊断面 —— 只留 copy 会让「请提供错误码」这句话没有对应物。
      *
      * <p>判据按 AGENTS.md 三件事：可读文案在 + 不含错误码字样 + 不含 API error 数字；再加
-     * 一条**正向**：code 确实留住了具体码（供屏上渲染与复制）。改前这里断言的是
-     * toContain("WORKSPACE_NOT_FOUND")（记录缺陷的形态），已按「不许只删不加」换成下面这套。</p>
+     * 一条**正向**：code 确实留住了具体码（供屏上渲染与复制）。</p>
      *
-     * <p><b>码名用 SCHEDULED_TASK_INTERNAL（task-67 复审 Lead 裁定）：</b>它在本仓 `src` 里
+     * <p><b>码名用 SCHEDULED_TASK_INTERNAL：</b>它在本仓 `src` 里
      * 出现 **0** 次 ⇒ 落在 `mappedErrorCopy` 码表之外，正好走本题要测的「未登记码」路径；
      * 而先前用的 `AUDIT_ERROR` 虽同样是「未登记码」，却在审计面有**本义**（`src` 里 20 处，
      * 多为审计/错误面用例）⇒ 混用会让下一个人 grep 时命中两个不相干的面。**码名是模板的一部分**
@@ -296,10 +295,8 @@ describe("scheduledTaskErrorText", () => {
     });
 
     /**
-     * task-67（顺带收的一条**存量红**，HEAD 上同样红 —— 已用 `git show HEAD:` 版本实跑证实）：
-     * 这条断言原本记录的是 task-45 **改前**的缺陷形态（码表之外的码拼 `CODE: english detail`）。
-     * 实现已按 task-45 契约改成「码表之外统一走可读文案入口」，断言没跟上 ⇒ 长期红。
-     * 按 AGENTS.md「改既有断言不许只删不加」，把记录缺陷的 `toContain("CODE")` 换成判据三件事。
+     * 码表之外的码统一走可读文案入口：不许拼 `CODE: english detail`。
+     * 判据三件事：可读文案在、不含 raw code、不含英文 detail。
      */
     it("falls back to the readable copy for unmapped problems (no raw code, no English detail)", () => {
         const error = new ApiError({

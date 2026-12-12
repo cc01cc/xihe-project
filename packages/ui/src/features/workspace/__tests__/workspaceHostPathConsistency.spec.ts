@@ -7,15 +7,15 @@ import { api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-51 / batch-02（P1）：**「设置页的物理目录」必须等于「环境页的宿主机目录」**。
+ * **「设置页的物理目录」必须等于「环境页的宿主机目录」**。
  *
  * <p>为什么这条要用**一个 spec 同时挂两页**：这两个读数的缺陷形态就是「两处各读各的字段」——
- * 设置页读 `storageRef`（工作区 UUID）、环境页读 `hostPath`（`h:/zeotmp/…`），各自都对
+ * 设置页读 `storageRef`（工作区 UUID）、环境页读 `hostPath`（`h:/…/ws` 形态），各自都对
  * 自己的输入「正确」，只有把它们**并排比**才会红。分成两个 spec 各断言各的，改回
  * `storageRef` 时两份都照绿（它们从没约定过同一个值）。</p>
  *
  * <p>承重点（谁改哪一行会红）：<br>
- * ① 设置页把值换回 `auth.workspace?.storageRef`（= 本次修复前的写法）⇒ 第一例红
+ * ① 设置页改回 `auth.workspace?.storageRef` ⇒ 第一例红
  *    （`h:/mock/ws` ≠ 工作区 UUID）；<br>
  * ② 设置页换成自己的「管理员/owner 判断」而不复用 `lib/hostPathDisclosure` ⇒ 第三例
  *    （普通成员的可见性）有极大概率红，因为两页的判据会比出分歧；<br>
@@ -25,7 +25,7 @@ import type * as apiModule from "../../../composables/api";
 const WORKSPACE_ID = "ws-consistency";
 const OWNER_ID = "owner-1";
 const HOST_PATH = "h:/mock/ws";
-// task-1026 要求 4：盘符在 discloseHostPath 出口归一大写，两页同享。
+// 盘符在 discloseHostPath 出口归一大写，两页同享。
 const NORMALIZED_HOST_PATH = "H:/mock/ws";
 const STORAGE_REF = "8b0d1c6e-0000-4000-8000-000000000000";
 
@@ -52,7 +52,7 @@ vi.mock("vue-router", () => ({
     }),
     createRouter: () => ({
         beforeEach: vi.fn<() => void>(),
-        // task-111：router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
+        // router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
         afterEach: vi.fn<() => void>(),
         push: vi.fn<() => void>(),
         replace: vi.fn<() => void>(),
@@ -166,7 +166,7 @@ beforeEach(() => {
     mockedApi.getWorkspaceJobs.mockResolvedValue([] as never);
 });
 
-describe("workspace host path consistency (task-51)", () => {
+describe("workspace host path consistency", () => {
     it("设置页「宿主机目录」与环境页「宿主机目录」是同一个值，且都不是 storageRef", async () => {
         const settings = await mountSettings();
         const environmentView = await mountEnvironment();

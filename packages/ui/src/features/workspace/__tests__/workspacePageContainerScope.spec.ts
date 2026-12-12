@@ -8,11 +8,10 @@ import WorkspaceWorkbench from "../components/WorkspaceWorkbench.vue";
 import type * as ApiModule from "../../../composables/api";
 
 /**
- * task-47 G3（DSD-1469）：「工作区页面没有容器」的唯一可运行判据。
+ * 「工作区页面没有容器」的唯一可运行判据。
  *
- * 这张卡之前只有文档口径（DEV-010 §10.1.1 两类页面对照表）与 WorkspaceShell.spec.ts 的
- * 「导航带在不在」断言 —— 后者对**容器**一字未提，所以「工作区内容页被谁顺手塞进工作台容器」
- * 这种回归没有任何门会红。本文件补的就是这条。
+ * `WorkspaceShell.spec.ts` 的「导航带在不在」断言不覆盖**容器**，
+ * 所以「工作区内容页被顺手塞进工作台容器」这种回归没有门会红。本文件补的就是这条。
  *
  * 正分支：五个内容页（环境 / 定时任务 / 资源 / 成员 / 设置）单独渲染时，容器页签
  * workspace-container-tab-*、右栏会话配置页签 pane:right:session-config 与会话列表
@@ -55,7 +54,7 @@ vi.mock("vue-router", () => ({
         push: vi.fn<() => Promise<void>>(),
         replace: vi.fn<() => Promise<void>>(),
     }),
-    // task-1410：成员页现在常驻 WorkspaceAgentsPanel → AgentPrincipalDetailDrawer
+    // 成员页现在常驻 WorkspaceAgentsPanel → AgentPrincipalDetailDrawer
     // 会注册草稿离开守卫；mock 必须提供这两个组合函数。
     onBeforeRouteLeave: vi.fn<() => void>(),
     onBeforeRouteUpdate: vi.fn<() => void>(),
@@ -173,7 +172,7 @@ vi.mock("../../../lib/resourceViews", async () => {
     };
 });
 
-/** 容器判据的三个选择器（口径与 DEV-010 §10.1.1 / containers.ts 的 CONTAINER_IDS 对齐）。 */
+/** 容器判据的三个选择器（与 containers.ts 的 CONTAINER_IDS 对齐）。 */
 const CONTAINER_SELECTORS = [
     '[data-testid^="workspace-container-tab-"]',
     '[data-testid^="pane:right:session-config"]',
@@ -273,7 +272,7 @@ describe("G3 内容页没有容器（正分支）", () => {
  * 反分支的**前置事实**：容器行不自己存页签，它读 `workspaceTabBarContext` 那份总线快照
  * （唯一 writer 是 WorkspaceTabBar，它挂在工作台**兄弟**位置 AppLayout 里）。所以单 mount
  * 工作台时 `mainContainerTabs` 恒空 —— 那时数 0 个页签是**测夹具**，不是测产品。
- * 这里按 D-1991 的真实注册形状注册一份快照：route tab 使用三元组身份，工作台同时收到
+ * 这里按真实注册形状注册一份快照：route tab 使用三元组身份，工作台同时收到
  * `sessionId`。无会话时不得再回放这份快照，这条由 `WorkspaceWorkbench.spec.ts` 的反向用例钉住。
  */
 function registerProbeTabs(): () => void {

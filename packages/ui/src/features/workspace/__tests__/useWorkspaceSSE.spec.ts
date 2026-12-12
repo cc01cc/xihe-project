@@ -26,7 +26,7 @@ vi.mock("@/services/chatTransport", () => ({
 }));
 
 /**
- * 测试用的"立刻授权"锁：PLAN-0676 之后上游连接只在 leader 上建立，所以单页测试必须让
+ * 测试用的"立刻授权"锁：上游连接只在 leader 上建立，所以单页测试必须让
  * 选举成功，否则 `sendMessages` 永远不会被调用。`channelFactory: () => null` 让这一页直接
  * 成为唯一 leader（无 peer 通道），`storage: null` 避免碰真实 localStorage。
  */
@@ -76,7 +76,7 @@ describe("useWorkspaceSSE", () => {
         setActivePinia(createPinia());
     });
 
-    it("BL-335: reconnecting one workspace must not clear another channel's subscriber limit", async () => {
+    it("reconnecting one workspace must not clear another channel's subscriber limit", async () => {
         // 模拟"另一个工作区通道"已撞上订阅上限；同一 code 由壳级横幅聚合展示。
         reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:ws-2");
         reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:ws-1");
@@ -180,7 +180,7 @@ describe("useWorkspaceSSE", () => {
     });
 
     /**
-     * PLAN-0691 T1.6-C1：`plugin_binding` 必须被 normalize 收下（否则事件在 `api.ts` 的
+     * `plugin_binding` 必须被 normalize 收下（否则事件在 `api.ts` 的
      * 白名单处就被丢弃，症状与 CP 侧漏白名单一样：数据变了、界面不刷新），并推进
      * `pluginBindingRevision` 这个单调事实源。
      */

@@ -6,7 +6,7 @@ import { i18n as sourceI18n } from "../../../i18n";
 import { RESOURCE_DEFS, visibleLayersForResource } from "../../../lib/settingsIa";
 
 /**
- * PLAN-0773 **M4-2**（task-210）`/workspace/:id/resources` 的机器判据。
+ * `/workspace/:id/resources` 的机器判据。
  *
  * <p>这页最容易被写坏的方式不是「渲染不对」，而是**在页面里又抄了一份资源清单或层清单**
  * —— 那种写法在真机上照样看起来对，只有加资源/改矩阵时才暴露。所以本文件断言的顺序是：
@@ -18,11 +18,11 @@ import { RESOURCE_DEFS, visibleLayersForResource } from "../../../lib/settingsIa
 const messages = {
     "zh-CN": {
         workspaceNav: { resources: "资源" },
-        // task-26（批 1）：夹具跟着 SSOT 走 —— 层名是「个人层」（task-251 / D-1043），
+        // 夹具跟着 SSOT 走 —— 层名是「个人层」，
         // 留着旧称会把过期文案锁死在测试里（产品改了、夹具还在替旧名字背书）。
         workspace: {
             resourcesRefHint: "平台 / 个人层的同类资源在这里只读引用：",
-            // task-44：页面 h1 的文案（与真实 i18n 的 workspace.resourcesTitle 同值）。
+            // 页面 h1 的文案（与真实 i18n 的 workspace.resourcesTitle 同值）。
             resourcesTitle: "工作区资源",
         },
         settings: {
@@ -32,11 +32,11 @@ const messages = {
                 resourceSkills: "技能",
             },
         },
-        // task-145 / DSD-1511：原先这里有 5 条「已迁到工作区设置」指路文案的夹具 —— 指路卡
-        // 整块删除后夹具一并删除（留着夹具等于替已删除的文案背书）。
+        // 这里不放「已迁到工作区设置」的指路文案夹具 —— 指路卡不存在，
+        // 留着夹具等于替不存在的文案背书。
         resources: {
             toolDescriptors: { title: "工具参数" },
-            // task-52 / batch-02 ③：说明合并成可折叠摘要（默认收起）。
+            // 说明合并成可折叠摘要（默认收起）。
             resourcesHintSummary: "{resources} 固定在本工作区层；平台 / 个人层的同类资源只读引用。",
             resourcesHintShow: "查看说明",
             resourcesHintHide: sourceI18n.global.t("resources.resourcesHintHide"),
@@ -72,9 +72,9 @@ vi.mock("../../../lib/resourceViews", async () => {
     // 替身组件一律用 `setup()` + `h()`：**与生产构建一致、不依赖模块解析条件**。
     // 返回**模块形状**（`__esModule: true`）：`defineAsyncComponent` 只对"模块"解包 `.default`，
     // 直接返回 `{ default: comp }` 会被当成组件本身 ⇒ 渲染成空注释节点 + "missing template" 警告。
-    // 约定与判据（含正负两侧读数）：`packages/ui/AGENTS.md`「async 组件替身（defineAsyncComponent）约定」（task-234）。
-    // 哨兵（**别删**）：`internal/A03-xihe/evidence/2026-11-13-async-stub-convention/fixtures/case-3-template-string.spec.ts`
-    //   断言 `typeof vue.compile === "function"`。模块解析条件哪天变了它会红 —— 那就是该回来重判上面那条理由的时候；
+    // 约定与判据（含正负两侧读数）：`packages/ui/AGENTS.md`「async 组件替身（defineAsyncComponent）约定」。
+    // 哨兵（**别删**）：另有一条 fixture 断言 `typeof vue.compile === "function"`。
+    //   模块解析条件哪天变了它会红 —— 那就是该回来重判上面那条理由的时候；
     //   删掉它等于把「理由仍成立」变成无人复核的假设。
     const stub = (id: string) => async () => ({
         __esModule: true,
@@ -130,7 +130,7 @@ const RouterLinkStub = {
 const DERIVED_IDS = RESOURCE_DEFS.filter((def) =>
     def.layerRules.some((rule) => rule.layer === "WORKSPACE"),
 ).map((def) => def.id);
-/** D-1432 / task-41：已迁到工作区设置的资源 —— 页签里去掉、改指路（独立复算，不读页面常量）。 */
+/** 已迁到工作区设置的资源 —— 页签里去掉（独立复算，不读页面常量）。 */
 const MOVED_IDS = ["mcp", "skills"] as const;
 const TAB_IDS = [
     ...DERIVED_IDS.filter((id) => !(MOVED_IDS as readonly string[]).includes(id)),
@@ -138,7 +138,7 @@ const TAB_IDS = [
 ];
 
 /**
- * task-52 / batch-02 ③：顶部说明默认**折叠**（`hintsOpen = false`）。
+ * 顶部说明默认**折叠**（`hintsOpen = false`）。
  *
  * <p>所以「读直链」类断言必须先展开 —— 展开动作走**真实触发器点击**（不是改组件内部
  * state 的捷径），这样「折叠默认 + 可展开」这件事本身也被这些既有用例盯着：谁把
@@ -175,17 +175,17 @@ beforeEach(() => {
     routeState.query = {};
 });
 
-describe("工作区资源页（M4-2 / task-210）", () => {
+describe("工作区资源页", () => {
     /**
-     * task-44（a11y P0）：页面**必须有 h1**，且文本就是页面标题。
+     * 页面**必须有 h1**，且文本就是页面标题。
      *
      * <p>为什么这条要单独钉：读屏「按标题导航」只认 h1..h6 元素 —— 不认 aria-label、不认
-     * 视觉上的大字。改前本页模板根直接是 role=tablist，整棵树里 **0 个 heading** ⇒ 这一页在
+     * 视觉上的大字。模板根若是 role=tablist，整棵树里 **0 个 heading** ⇒ 这一页在
      * 标题导航里根本不存在（成员 / 设置 / 环境三页各有 h1）。所以判据取「元素 + 层级 + 文本」，
      * 不取「看起来有标题」。</p>
      *
      * <p>同一断言里还钉两件**不能一起坏**的事：h1 不许被塞进 tablist（tablist 的子元素按 ARIA
-     * 只应是 tab），以及 tablist 的组名不许在补 h1 时被弄丢（task-90 同族判据）。</p>
+     * 只应是 tab），以及 tablist 的组名不许在补 h1 时被弄丢。</p>
      */
     it("有且只有一个 h1，文本是资源页标题；h1 不在 tablist 内；页签集合 ≥2 时 tablist 仍带组名", async () => {
         const wrapper = await mountPage();
@@ -197,8 +197,8 @@ describe("工作区资源页（M4-2 / task-210）", () => {
         // 层级核对：h1 是页面级标题，不得落进 tablist（那里按 ARIA 只应有 tab）。
         expect(headings[0].element.closest('[role="tablist"]')).toBeNull();
 
-        // task-162：本页页签只剩 1 个时**整条页签栏不渲染**，于是这里没有 tablist 可取。
-        // 组名判据（task-90 同族）改成条件式而不是删掉：页签集合长回 ≥2 时必须仍然带 aria-label，
+        // 本页页签只剩 1 个时**整条页签栏不渲染**，于是这里没有 tablist 可取。
+        // 组名判据改成条件式而不是删掉：页签集合长回 ≥2 时必须仍然带 aria-label，
         // 只剩 1 个时必须一个 tablist 都没有 —— 两个方向都要咬住，否则「干脆不渲染组名」也能绿。
         const tablists = wrapper.findAll('[role="tablist"]');
         if (TAB_IDS.length > 1) {
@@ -215,14 +215,14 @@ describe("工作区资源页（M4-2 / task-210）", () => {
         const tabIds = wrapper
             .findAll('[data-testid^="ws-resources-tab-"]')
             .map((node) => node.attributes("data-testid")?.replace("ws-resources-tab-", ""));
-        // D-1432：派生结果减去「已迁走」的两个 = 本页页签。
-        // task-162：页签只剩 1 个时页签栏不渲染 ⇒ DOM 侧为空；清单本身由下面两条 SSOT 断言钉住。
+        // 派生结果减去「已迁走」的两个 = 本页页签。
+        // 页签只剩 1 个时页签栏不渲染 ⇒ DOM 侧为空；清单本身由下面两条 SSOT 断言钉住。
         expect(tabIds).toEqual(TAB_IDS.length > 1 ? [...TAB_IDS] : []);
         // 派生结果本身钉住一次（矩阵顺序），防止有人把 filter 条件改成「全部资源」还绿。
-        // task-96：智能体撤出资源面 ⇒ 派生集合里不再有它（工作区层入口在 dock tab 与管理弹窗，不在这页）。
+        // 智能体不在资源面 ⇒ 派生集合里没有它（工作区层入口在 dock tab 与管理弹窗，不在这页）。
         expect([...DERIVED_IDS]).toEqual(["credentials", "mcp", "skills"]);
         expect([...TAB_IDS]).toEqual(["credentials", "tool-parameters"]);
-        // 已迁走的两个既不进页签、也不再有任何指路节点（task-145 / DSD-1511）。
+        // 已迁走的两个既不进页签、也没有任何指路节点。
         expect(wrapper.find('[data-testid="ws-resources-tab-mcp"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-resources-tab-skills"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-resources-moved-hint"]').exists()).toBe(false);
@@ -268,7 +268,7 @@ describe("工作区资源页（M4-2 / task-210）", () => {
     it("深链：?resource=mcp（已迁）⇒ 静默回落首个可用资源，页面上没有任何指路节点", async () => {
         routeState.query = { resource: "mcp" };
         const wrapper = await mountPage();
-        // task-145 / DSD-1511：旧深链**静默回落**到首个未迁资源（credentials），
+        // 深链**静默回落**到首个未迁资源（credentials），
         // 既不留指路卡（那是「请到别处」的空壳），也不留空白页。
         expect(wrapper.find('[data-testid="resource-view-mcp"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="resource-view-credentials"]').exists()).toBe(true);
@@ -311,17 +311,17 @@ describe("工作区资源页（M4-2 / task-210）", () => {
     });
 
     /**
-     * task-52 / batch-02 ③（P1-4，D-1703）：**默认折叠**，展开才给明细与直链。
+     * **默认折叠**，展开才给明细与直链。
      *
-     * 现象（Lead 截图 b02-tab-资源.png）：两条迁移说明各占一整行压在页头主位，
-     * 真正的功能（凭据管理）被挤到下面且是空态 ⇒ 导航说明压过功能主体。
+     * 现象：两条迁移说明各占一整行压在页头主位，真正的功能（凭据管理）被挤到下面且是空态
+     * ⇒ 导航说明压过功能主体。
      *
      * 判据分两半，合起来才是「折叠」的意思：
      * ① 默认态：摘要行在、明细不在（不是删掉）；
      * ② 展开后：只读引用明细与链接一个不少（信息没丢，只是收起来）。
      *
-     * task-145 / DSD-1511 之后本条只剩**一种**明细（平台 / 个人层只读引用）：「已迁到工作区设置」
-     * 那段连同指路卡整块删除，因此展开后必须**反查不到** moved 节点/直链。
+     * 本条只剩**一种**明细（平台 / 个人层只读引用）：「已迁到工作区设置」那段连同指路卡
+     * 不存在，因此展开后必须**反查不到** moved 节点/直链。
      *
      * 承重点（变异）：把 hintsOpen 初值改 ref(true) ⇒ ① 红；把 CollapsibleContent 里的
      * 引用链接删掉 ⇒ ② 红。**「默认收起」和「内容还在」必须同时成立** —— 只测前者会把「删掉说明」
@@ -337,7 +337,7 @@ describe("工作区资源页（M4-2 / task-210）", () => {
         // ② 明细不在默认态。
         expect(wrapper.find('[data-testid="ws-resources-moved-hint"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid^="ws-resources-ref-layer-"]').exists()).toBe(false);
-        // ③ 展开后只读引用明细 + 全部链接都在；已迁指路节点（task-145 删除）反查为 0。
+        // ③ 展开后只读引用明细 + 全部链接都在；已迁指路节点反查为 0。
         await wrapper.get('[data-testid="ws-resources-hints-toggle"]').trigger("click");
         await flushPromises();
         expect(wrapper.find('[data-testid="ws-resources-moved-hint"]').exists()).toBe(false);
@@ -367,11 +367,11 @@ describe("工作区资源页（M4-2 / task-210）", () => {
     });
 });
 
-describe("资源页触控目标（task-10 / batch-2 ④）", () => {
+describe("资源页触控目标", () => {
     it("说明折叠按钮不再用 h-6 覆盖（h-6 恰在下限 24px 上、无余量）", async () => {
         // vendor `size="sm"` 已是 h-7 = 28px（4px 栅格；3.5px 时代 24.5px）；覆盖成 h-6 今天是
         // 24px（3.5px 时代 21px）—— 两值都不给余量，故仍不许覆盖。
-        // jsdom 不求值 Tailwind ⇒ 钉类名；真实 rect 见 task-51 的浏览器 rect 导出。
+        // jsdom 不求值 Tailwind ⇒ 钉类名；真实 rect 交给浏览器验证。
         const wrapper = await mountPage();
         const toggle = wrapper.get('[data-testid="ws-resources-hints-toggle"]');
         expect(toggle.classes()).not.toContain("h-6");

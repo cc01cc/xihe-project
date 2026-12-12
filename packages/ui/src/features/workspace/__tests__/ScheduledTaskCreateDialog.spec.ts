@@ -69,7 +69,7 @@ function bodyEl<T extends Element>(selector: string): T | null {
     return document.body.querySelector(selector) as T | null;
 }
 
-/** PLAN-0753 M2: reka FormRoot 校验是异步提交后跑一轮，click 后必须 flushPromises。 */
+/** reka FormRoot 校验在异步提交后跑一轮，click 后必须 flushPromises。 */
 async function clickBody(selector: string) {
     const el = bodyEl<HTMLElement>(selector);
     expect(el).toBeTruthy();
@@ -226,7 +226,7 @@ describe("ScheduledTaskCreateDialog", () => {
 
         const body = mockedApi.createScheduledTask.mock.calls[0]![1] as ScheduledTaskCreateRequest;
         expect(body.triggerKind).toBe("interval");
-        // D-1706 ②: the wire value is a whole number of seconds; CP and the DB CHECK floor it at 60.
+        // the wire value is a whole number of seconds; CP and the DB CHECK floor it at 60.
         expect(body.intervalSeconds).toBe(15 * 60);
         expect(body.at).toBeUndefined();
         expect(body.cronExpr).toBeUndefined();
@@ -289,10 +289,10 @@ describe("ScheduledTaskCreateDialog", () => {
     });
 
     /**
-     * task-49：vendor `DialogContent` 不产 `aria-modal`（reka 只设 labelledby/describedby）
+     * vendor `DialogContent` 不产 `aria-modal`（reka 只设 labelledby/describedby）
      * ⇒ 调用点显式补。三件套一起钉：role=dialog、aria-modal=true、名字来自标题。
      */
-    it("是真正的模态对话框：role/aria-modal/名字来自标题（task-49）", async () => {
+    it("是真正的模态对话框：role/aria-modal/名字来自标题", async () => {
         await mountDialog();
 
         expectModalDialog("scheduled-task-create-dialog", "dialog", "新建自动化任务");

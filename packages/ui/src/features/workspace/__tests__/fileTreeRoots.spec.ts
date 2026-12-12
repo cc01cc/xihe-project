@@ -6,7 +6,7 @@ import type * as apiModule from "../../../composables/api";
 import type * as fileServiceModule from "../composables/fileService";
 
 /**
- * PLAN-0639 M2 (design §5 candidate ①): the file tree groups by declared root.
+ * The file tree groups by declared root.
  * These tests pin the store contract — expansion gating, root-scoped listing,
  * and event routing by rootId — without a live CP+MCP chain.
  */
@@ -119,7 +119,7 @@ async function loadSecondaryRoot(store: ReturnType<typeof useWorkspaceStore>) {
     await store.loadRootTree(SECONDARY_ROOT.id);
 }
 
-describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
+describe("workspace store multi-root grouping", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();

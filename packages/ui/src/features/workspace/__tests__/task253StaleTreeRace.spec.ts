@@ -4,17 +4,15 @@ import { createPinia, setActivePinia } from "pinia";
 import { useWorkspaceStore } from "../stores/workspace";
 
 /**
- * task-253（由 `task-252` 转入，`D-1629`）：**换仪器** —— 用 store 级单测直接构造
- * 「旧树请求在新树之后 resolve」的 stale 竞态，判定 `workspace.ts` 的两处陈旧丢弃守卫
- * （M1 `:400`、M2 `:431`）到底是不是必要条件。
+ * **换仪器** —— 用 store 级单测直接构造「旧树请求在新树之后 resolve」的 stale 竞态，
+ * 判定 `workspace.ts` 的两处陈旧丢弃守卫（`:400`、`:431`）到底是不是必要条件。
  *
- * <p>**为什么不用 e2e 判**（`task-252` 实测）：`task585-wsless-header-audit.spec.ts` 的 P1 用例
- * 只看**请求头/参数**，而这两个守卫改变的是「旧树会不会覆盖新树」——覆盖本身不发请求，
- * 所以该仪器**天生看不见**这类副作用（`D-1629②`）；且该用例构造里点击时 A 的树加载早已落地
- * （边界后两次 `mcp list_directory` 都在 +98/+102 ms 且带 B 头），连触发窗口都没有。两条同向，
- * 结论是「不可判」而不是「不必要」。本文件就是把仪器换成能看见覆盖的那一台。</p>
+ * <p>**为什么不用 e2e 判**：e2e 只看**请求头/参数**，而这两个守卫改变的是「旧树会不会覆盖新树」
+ * ——覆盖本身不发请求，所以那类仪器**天生看不见**这类副作用；且点击时 A 的树加载早已落地
+ * （边界后两次 `mcp list_directory` 都在 +98/+102 ms 且带 B 头），连触发窗口都没有。
+ * 两条同向，结论是「不可判」而不是「不必要」。本文件就是把仪器换成能看见覆盖的那一台。</p>
  *
- * <p>**判据（双向）**：守卫在 ⇒ 两例皆绿；把 M1 / M2 任一守卫注释掉 ⇒ 对应用例必须红。
+ * <p>**判据（双向）**：守卫在 ⇒ 两例皆绿；把任一守卫注释掉 ⇒ 对应用例必须红。
  * 这是「判据能红」的标准形态：不是「我写了断言并且它绿了」，而是「把被保护的行为去掉，断言就崩」。</p>
  */
 
@@ -99,8 +97,8 @@ beforeEach(() => {
     setWorkspace("ws-A");
 });
 
-describe("task-253 M1/M2：旧树请求后到，不得覆盖当前工作区的树", () => {
-    it("M1 首载陈旧丢弃：A 的树在切到 B 之后才 resolve ⇒ 不得画出来", async () => {
+describe("旧树请求后到，不得覆盖当前工作区的树", () => {
+    it("首载陈旧丢弃：A 的树在切到 B 之后才 resolve ⇒ 不得画出来", async () => {
         const rootA = deferred<{ entries: Entry[] }>();
         const rootB = deferred<{ entries: Entry[] }>();
         apiState.listDirectory
@@ -126,7 +124,7 @@ describe("task-253 M1/M2：旧树请求后到，不得覆盖当前工作区的�
         expect(treeNames(ws.fileTree)).toEqual([]);
     });
 
-    it("M2 排队重载陈旧丢弃：排空轮里 B 的树在切到 C 之后才 resolve ⇒ 不得画出来", async () => {
+    it("排队重载陈旧丢弃：排空轮里 B 的树在切到 C 之后才 resolve ⇒ 不得画出来", async () => {
         const rootA = deferred<{ entries: Entry[] }>();
         const rootB = deferred<{ entries: Entry[] }>();
         apiState.listDirectory
