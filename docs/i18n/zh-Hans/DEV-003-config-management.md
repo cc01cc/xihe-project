@@ -167,10 +167,10 @@ secret 值在任何角色、任何参数下都不回显。
 
 | 域 | 内容 |
 |---|---|
-| `model-config` | Provider profile、默认身份、模型参数与模板绑定（ 合并域） |
+| `model-config` | Provider profile、默认身份、模型参数与模板绑定 |
 | `pricing` | 每 MTok 的输入、输出价格 |
 | `approval-policy` | mode 与 askActionClasses |
-| `agent-config` | run 并发、超时、工具输出上限与指令（ 合并域） |
+| `agent-config` | run 并发、超时、工具输出上限与指令 |
 | `agent-profile` | 用户显示的 Agent 名称 |
 | `context-templates` | 上下文模板修订 |
 | `embedding` | Embedding profile |

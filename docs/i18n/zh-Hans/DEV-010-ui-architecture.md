@@ -106,7 +106,7 @@ actor 徽标只从服务端归因派生；没有归因时不要用 default TO �
 ## 5. 附件、i18n 与主题
 
 - 附件批量上传，前端白名单 + 500 MiB 校验；图片 Canvas 压缩；PDF 用 pdfjs 预览。
-- i18n SSOT 是 `src/i18n/locales.ts`；用户文案走 `t`。
+- i18n SSOT 是 `src/i18n/locales.ts`；用户文案走 `t()`。
 - 主题 dark/light/system；默认视觉语言是密集档 B。
 - 反馈主渠道是 Toast；另有确认弹窗与表单内联错误。
 
@@ -137,7 +137,7 @@ Run 状态由 CP 权威；UI 只投影。终态错误显示在消息内，不把
 | 用户层 | 个人覆盖、个人技能、通知 |
 | 工作区设置 | config / mcp / skills / general 四 tab |
 
-资源组已搬出设置区；深链按 `visibleLayersForResource` 与 `defaultLayerForResource` 回落。
+资源组已搬出设置区；深链按 `visibleLayersForResource()` 与 `defaultLayerForResource()` 回落。
 
 ## 9. 布局与区域命名
 

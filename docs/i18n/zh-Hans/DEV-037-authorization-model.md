@@ -18,7 +18,7 @@ doc_type: architecture
 
 ## 1. 一句话结论
 
-一次工具调用能否通过，取决于 **动作原子 × 资源前缀** 两轴同时被显式授予
+一次工具调用能否通过，取决于 **动作原子 × 资源前缀** 两轴同时被显式授予，
 且主体派生链的每一级都持有该原子；缺省拒。
 
 授权预设只是把原子物化进 grants 的通道，求值阶段不读预设变量。
@@ -123,7 +123,7 @@ HardGuard 是代码内置，任何 mode 或规则不可覆盖。
 `action:clone` 表示“允许派生与自己同主体的新实例”，不是独立工具面。
 只有 `AGENT_DELEGATOR`（Lead 类）与 `SUPER_ADMIN` 镜像默认持有它；`AGENT_USER` / `AGENT_READER` / `AGENT_WORKER` 均不持有。
 `AGENT_USER` 保留 `action:SPAWN_AGENT`，用于向其他 Agent 委派，但不能派生同主体副本。
-`AGENT_READER` / `AGENT_WORKER` 按 DSD-1500 保持只读 / 读写最小集，不含 `SPAWN_AGENT`。
+`AGENT_READER` / `AGENT_WORKER` 保持只读 / 读写最小集，不含 `SPAWN_AGENT`。
 
 判据按调用形态分三种：
 
@@ -203,7 +203,7 @@ CP 自有网关 id 没有 catalog 行，天然不追加；内置工具不受通�
 | Casbin | 没有资源前缀树与 ceiling；等价于角色并集 |
 | OpenFGA / SpiceDB | 关系模型不表达路径前缀；引入新服务与新库 |
 
-反事实：纯角色模型里，「某 agent 只对子树有 write」要么把路径提升成权限类型
+反事实：纯角色模型里，「某 agent 只对子树有 write」要么把路径提升成权限类型，
 要么按工作区 × 目录 × 动作 × 档位造角色。本模型压成一个二元组，撤销是删或改一行 grant。
 
 ## 8. 自研代价与优势
