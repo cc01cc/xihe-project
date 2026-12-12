@@ -6,7 +6,7 @@ import { i18n } from "../../../../i18n";
 import { useSessionStore } from "../../../../stores/session";
 import { useAuthStore } from "../../../../stores/auth";
 import { ApiError } from "../../../../composables/api";
-import { makeWorkspace } from "../../../../tests/workspaceFixture";
+import { makeWorkspace } from "../../../../tests/setup";
 import WorkbenchView from "../WorkbenchView.vue";
 import WorkspaceRootView from "../WorkspaceRootView.vue";
 

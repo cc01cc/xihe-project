@@ -41,7 +41,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext, Page, Request, Response } from "@playwright/test";
 import { captureEvidence } from "../helpers/evidence";
-import { ChatPage } from "../page-objects/ChatPage";
+import { ChatPage } from "../page-objects/pages";
 import { workspaceSessionPath } from "../../src/lib/routes";
 import { agentName } from "./helpers/agent-name";
 import {

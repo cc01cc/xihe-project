@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../i18n";
-import { makeWorkspace } from "../../../tests/workspaceFixture";
+import { makeWorkspace } from "../../../tests/setup";
 import { api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 

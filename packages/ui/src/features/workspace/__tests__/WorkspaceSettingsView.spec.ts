@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../i18n";
 import { expectModalDialog } from "../../../test-utils/modalDialog";
-import { makeWorkspace } from "../../../tests/workspaceFixture";
+import { makeWorkspace } from "../../../tests/setup";
 
 const routeState = vi.hoisted(() => ({
     workspaceId: "66666666-6666-4666-8666-666666666666",

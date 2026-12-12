@@ -1,5 +1,5 @@
 import { expect, test } from "./helpers/mock-test";
-import { ChatPage } from "../page-objects/ChatPage";
+import { ChatPage } from "../page-objects/pages";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 
 const sessionId = "attachment-session";

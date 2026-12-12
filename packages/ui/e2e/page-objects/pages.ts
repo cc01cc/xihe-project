@@ -1,4 +1,49 @@
-import { expect, type Page, type Locator } from "@playwright/test";
+/**
+ * e2e 公共 Page Object 集合（三个类合一个模块，零覆盖损失的目录压缩）。
+ *
+ * - `BaseModalPage`：modal 背板 / overlay / content 定位与开合判定。
+ * - `ChatPage`：composer 输入、发送、附件、MessageScroller 交互；`goto()` 的默认
+ *   workspaceId 必须是 UUID —— 路由用 `isUuid` 守卫，非 UUID 会被判「链接无效」并回列表页。
+ *   这里刻意写字面量而不 import mock 夹具：本类同时被 `e2e/real/**` 使用，反向依赖
+ *   `e2e/mock/helpers` 会把真实链路绑到 mock 车道的种子上。
+ * - `I18nPage`：`xihe-language` 的读写（唯一持久化键）。
+ */
+import { expect } from "@playwright/test";
+import type { Page, Locator } from "@playwright/test";
+
+/** setInputFiles 只接受同质数组，调用方一律传 payload。 */
+export type FilePayload = { name: string; mimeType: string; buffer: Buffer };
+
+export class BaseModalPage {
+    readonly page: Page;
+    readonly backdrop: Locator;
+    readonly overlay: Locator;
+    readonly content: Locator;
+
+    constructor(page: Page) {
+        this.page = page;
+        this.backdrop = page.locator('[data-testid="modal-backdrop"]');
+        this.overlay = page.locator('[data-testid="modal-overlay"]');
+        this.content = page.locator('[data-testid="modal-content"]');
+    }
+
+    async openWithInjectedHTML(html: string): Promise<void> {
+        await this.page.evaluate((injectedHtml) => {
+            const div = document.createElement("div");
+            div.innerHTML = injectedHtml;
+            document.body.appendChild(div);
+        }, html);
+    }
+
+    async clickBackdrop(): Promise<void> {
+        // Click at the top-left corner of the overlay to avoid the centered modal content
+        await this.overlay.click({ position: { x: 0, y: 0 } });
+    }
+
+    async isOpen(): Promise<boolean> {
+        return await this.backdrop.isVisible().catch(() => false);
+    }
+}
 
 export class ChatPage {
     readonly page: Page;
@@ -43,10 +88,8 @@ export class ChatPage {
         await this.input.waitFor({ state: "visible" });
     }
 
-    async attachFiles(
-        filePaths: (string | { name: string; mimeType: string; buffer: Buffer })[],
-    ): Promise<void> {
-        await this.fileInput.setInputFiles(filePaths);
+    async attachFiles(files: readonly FilePayload[]): Promise<void> {
+        await this.fileInput.setInputFiles(files);
     }
 
     async sendMessage(text: string): Promise<void> {
@@ -86,5 +129,23 @@ export class ChatPage {
 
     async clickScrollerButton(): Promise<void> {
         await this.scrollerButton.click();
+    }
+}
+
+export class I18nPage {
+    readonly page: Page;
+
+    constructor(page: Page) {
+        this.page = page;
+    }
+
+    async setLanguage(locale: string): Promise<void> {
+        await this.page.evaluate((value) => {
+            localStorage.setItem("xihe-language", value);
+        }, locale);
+    }
+
+    async getLanguage(): Promise<string | null> {
+        return await this.page.evaluate(() => localStorage.getItem("xihe-language"));
     }
 }

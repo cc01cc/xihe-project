@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
-import { BaseModalPage } from "../page-objects/BaseModalPage";
+import { BaseModalPage } from "../page-objects/pages";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { waitForStableFrames } from "../helpers/frame-gate";
 

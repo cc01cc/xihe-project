@@ -1,11 +1,88 @@
+/**
+ * UI 基线读取器（focus / layout / sidebar 三个 reader 合一个模块，零覆盖损失的目录压缩）。
+ */
 import type { Page } from "@playwright/test";
-import { CHROME_EXCLUDED_KEYS, type LayoutReading } from "./contracts";
+import { CHROME_EXCLUDED_KEYS } from "./contracts";
+import type {
+    FocusReading,
+    LayoutReading,
+    NewChatAnchorReading,
+    SessionsCountReading,
+} from "./contracts";
 
-// ── 帧门 ────────────────────────────────────────────────────────────────────
-// 任何「读布局宽度」的断言之前都必须先过这道门。背景（实测）：后台标签页或不可见窗口里 rAF 不推进，
-// reka Splitter 面板的 flex-grow 过渡（px 336 → % 21.1）会冻结在起始帧，于是 sidebar 读成 1585px、
-// workspace-main / chat-composer 读成 0；直接读数的结果在 0 / 中间态 / 稳态之间随机。
-// 复用片段：one/.tmp/xh/ui-gates/splitter-transition/frame-gate.mjs（此处内联，保持 spec 不依赖未跟踪的临时目录）。
+/** 只用键盘 Tab 站到 chat-input，避免脚本 focus() 造出产品里不存在的焦点态。 */
+export async function tabToChatInput(page: Page, maxPresses = 400): Promise<number> {
+    for (let i = 1; i <= maxPresses; i += 1) {
+        await page.keyboard.press("Tab");
+        const tid = await page.evaluate(
+            () => document.activeElement?.getAttribute("data-testid") ?? null,
+        );
+        if (tid === "chat-input") return i;
+    }
+    return -1;
+}
+
+export async function readFocusChain(page: Page): Promise<Omit<FocusReading, "presses">> {
+    const reading = await page.evaluate(() => {
+        // 环层 = box-shadow 里非透明、非 elevation 的层（旧探针 classifyRing 的简化版）
+        const ringLayers = (shadow: string): number => {
+            if (!shadow || shadow === "none") return 0;
+            return shadow
+                .split(/,(?![^(]*\))/)
+                .map((part) => part.trim())
+                .filter((part) => part.length > 0)
+                .filter((part) => !/\btransparent\b/i.test(part))
+                .filter((part) => {
+                    // 颜色可能在前也可能在后：先判 alpha=0（rgba 第四参 / oklab|color 的 / a）
+                    const rgba = part.match(/rgba?\(([^)]*)\)/i);
+                    if (rgba) {
+                        const args = rgba[1].split(",").map((v) => v.trim());
+                        if (args.length === 4 && Number.parseFloat(args[3]) === 0) return false;
+                    }
+                    const slashAlpha = part.match(/\/\s*([\d.]+)\s*\)/);
+                    if (slashAlpha && Number.parseFloat(slashAlpha[1]) === 0) return false;
+                    // 再判「零偏移 + 零 blur + 零 spread」的空层（Chrome 计算值会带 4 个 0px）
+                    const lengths = (part.match(/-?\d*\.?\d+px/g) ?? []).map(
+                        (v) => Number.parseFloat(v) || 0,
+                    );
+                    if (lengths.length > 0 && lengths.every((v) => v === 0)) return false;
+                    return true;
+                }).length;
+        };
+        const layer = (el: Element) => {
+            const cs = getComputedStyle(el);
+            const widths = [
+                cs.borderTopWidth,
+                cs.borderRightWidth,
+                cs.borderBottomWidth,
+                cs.borderLeftWidth,
+            ].map((w) => Number.parseFloat(w) || 0);
+            return {
+                tid: el.getAttribute("data-testid"),
+                tag: el.tagName.toLowerCase(),
+                borderTop: cs.borderTopWidth,
+                borderWidthPx: Math.max(...widths),
+                outline: cs.outlineWidth + " " + cs.outlineStyle + " " + cs.outlineColor,
+                focusWithin: el.matches(":focus-within"),
+                boxShadow: cs.boxShadow,
+                ringLayers: ringLayers(cs.boxShadow),
+            };
+        };
+        const chain: (ReturnType<typeof layer> | null)[] = [];
+        let node: Element | null = document.activeElement;
+        for (let i = 0; i < 4 && node; i += 1) {
+            chain.push(layer(node));
+            node = node.parentElement;
+        }
+        return {
+            activeTid: document.activeElement?.getAttribute("data-testid") ?? null,
+            activeTag: document.activeElement?.tagName.toLowerCase() ?? null,
+            chain,
+        };
+    });
+    return reading as Omit<FocusReading, "presses">;
+}
+
 export async function settleLayoutFrames(
     page: Page,
     timeoutMs = 8000,
@@ -223,4 +300,118 @@ export async function readLayout(page: Page): Promise<LayoutReading> {
         };
     }, CHROME_EXCLUDED_KEYS);
     return { ...(reading as Omit<LayoutReading, "frameGate">), frameGate };
+}
+
+export async function readNewChatAnchor(page: Page): Promise<NewChatAnchorReading> {
+    // 会话行只在组容器里渲染（WorkspaceSessionGroups.vue:352）；组头未就位时首行位置仍是过渡态。
+    await page
+        .locator(
+            '[data-testid^="sidebar-workspace-group-toggle-"], [data-testid="sidebar-standalone-group-toggle"]',
+        )
+        .first()
+        .waitFor({ state: "visible", timeout: 5000 })
+        .catch(() => {
+            /* 0 组时由下面的 fail 分支暴露「取不到首个会话行」 */
+        });
+    await settleLayoutFrames(page);
+    return page.evaluate(async () => {
+        const box = (el: Element | null) => {
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, w: r.width, h: r.height };
+        };
+        const container = document.querySelector<HTMLElement>(
+            '[data-testid="sidebar-workspace-groups"]',
+        );
+        const scrollTopBefore = container?.scrollTop ?? 0;
+        if (container && container.scrollTop !== 0) container.scrollTop = 0;
+        const nextFrame = () =>
+            new Promise<void>((resolve) => {
+                requestAnimationFrame(() => resolve());
+            });
+        const snapshot = () => ({
+            container: box(container),
+            newChat: box(document.querySelector('[data-testid="sidebar-new-chat"]')),
+            firstRow: box(document.querySelector('[data-testid="session-item"]')),
+            scrollTop: container?.scrollTop ?? 0,
+        });
+        // 归零后连续两帧读数一致才算就位（虚拟列表 / 折叠动画可能滞后一帧），最多 30 帧。
+        await nextFrame();
+        let prev = snapshot();
+        let frames = 1;
+        for (let i = 0; i < 30; i += 1) {
+            await nextFrame();
+            frames += 1;
+            const next = snapshot();
+            if (JSON.stringify(next) === JSON.stringify(prev)) {
+                return { scrollTopBefore, frames, stable: true, ...next };
+            }
+            prev = next;
+        }
+        return { scrollTopBefore, frames, stable: false, ...prev };
+    });
+}
+
+// ── ⑥E4① 会话区头计数取样 ──────────────────────────────────────────────────────
+// 判什么：`sidebar-sessions-count` 的**文本**必须等于列表里**实际渲染**的会话行数
+// （`[data-testid="sidebar-workspace-groups"]` 内 `[data-testid="session-item"]` 按节点数），
+// 空态必须读成 0。裁定原文（DSD-1464 口径①）：计数 = 左栏列表当前渲染的会话总数
+// （独立会话区 + 各工作区分组内会话合计，随搜索/过滤同步），单独渲染、不拼进 t() 文案。
+// 为什么不能只 `count()` 了事：0 条会话时区头照样在（恒常），所以「区头命中 1」与「计数对」是
+// 两条不同判据 —— 前者是 E4① 的可见性，后者是读数一致性。
+// 取样口径沿用 readNewChatAnchor：先等组头就位 → 过帧门 → 列表 scrollTop 归零 →
+// **一次 evaluate（rAF 对齐、连续两帧一致）**同帧读数，避免「文本早帧 / 行数晚帧」的跨帧假红。
+// 行被滚出容器的情形不影响计数（按 DOM 节点数，不按 rect）。
+export async function readSessionsCount(page: Page): Promise<SessionsCountReading> {
+    await page
+        .locator(
+            '[data-testid^="sidebar-workspace-group-toggle-"], [data-testid="sidebar-standalone-group-toggle"]',
+        )
+        .first()
+        .waitFor({ state: "visible", timeout: 5000 })
+        .catch(() => {
+            /* 0 组 / 0 会话：由下面的容器缺失分支暴露，不在这里抛 */
+        });
+    await settleLayoutFrames(page);
+    return page
+        .evaluate(async () => {
+            const container = document.querySelector<HTMLElement>(
+                '[data-testid="sidebar-workspace-groups"]',
+            );
+            const badge = document.querySelector<HTMLElement>(
+                '[data-testid="sidebar-sessions-count"]',
+            );
+            if (container && container.scrollTop !== 0) container.scrollTop = 0;
+            const nextFrame = () =>
+                new Promise<void>((resolve) => {
+                    requestAnimationFrame(() => resolve());
+                });
+            const snapshot = () => ({
+                countText: badge?.textContent?.trim() ?? null,
+                rows: container
+                    ? container.querySelectorAll('[data-testid="session-item"]').length
+                    : 0,
+                headerCount: document.querySelectorAll('[data-testid="sidebar-sessions-header"]')
+                    .length,
+                containerPresent: container !== null,
+                scrollTop: container?.scrollTop ?? 0,
+            });
+            await nextFrame();
+            let prev = snapshot();
+            let frames = 1;
+            for (let i = 0; i < 30; i += 1) {
+                await nextFrame();
+                frames += 1;
+                const next = snapshot();
+                if (JSON.stringify(next) === JSON.stringify(prev))
+                    return { ...next, frames, stable: true };
+                prev = next;
+            }
+            return { ...prev, frames, stable: false };
+        })
+        .then((reading) => {
+            const text = reading.countText;
+            const parsed = text !== null && /^-?\d+$/.test(text) ? Number.parseInt(text, 10) : null;
+            return { ...reading, countText: text, countParsed: parsed };
+        });
 }

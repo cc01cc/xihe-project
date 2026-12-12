@@ -7,7 +7,7 @@ import {
 } from "../../../lib/workspaceContext";
 import { useAuthStore } from "../../../stores/auth";
 import { useWorkspaceStore } from "../stores/workspace";
-import { makeWorkspace } from "../../../tests/workspaceFixture";
+import { makeWorkspace } from "../../../tests/setup";
 
 /**
  * 多根可见性 —— **经 HTTP 的链路用例**。

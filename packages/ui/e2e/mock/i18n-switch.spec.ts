@@ -1,5 +1,5 @@
 import { expect, test } from "./helpers/mock-test";
-import { I18nPage } from "../page-objects/I18nPage";
+import { I18nPage } from "../page-objects/pages";
 import { expectPlatformScreenshot } from "../helpers/visual";
 
 test.describe("Internationalization", () => {

@@ -18,7 +18,7 @@ import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../i18n";
-import { makeWorkspace } from "../../../tests/workspaceFixture";
+import { makeWorkspace } from "../../../tests/setup";
 
 const WORKSPACE_ID = "77777777-7777-4777-8777-777777777777";
 

@@ -1,11 +1,15 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { assertChrome, assertComposer, assertLayoutGate } from "./assert-layout";
-import { runDockAssertions } from "./assert-dock";
-import { runFocusAssertions } from "./assert-focus";
-import { runSidebarAssertions } from "./assert-sidebar";
-import { runWorkspaceRouteAssertions } from "./assert-workspace-routes";
+import {
+    assertChrome,
+    assertComposer,
+    assertLayoutGate,
+    runDockAssertions,
+    runFocusAssertions,
+    runSidebarAssertions,
+    runWorkspaceRouteAssertions,
+} from "./asserts";
 import {
     SHOT_DIR,
     OUT_FILE,
@@ -16,7 +20,7 @@ import {
     type BaselineViewportContext,
     type Theme,
 } from "./contracts";
-import { readLayout } from "./layout-reader";
+import { readLayout } from "./readers";
 import { ensureZeroNotice, loginViaForm, openChatSurface, persist } from "./session-setup";
 
 async function captureShot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
