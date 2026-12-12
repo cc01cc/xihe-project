@@ -172,8 +172,8 @@
         "e2e/real/journey-a.spec.ts"
       ]
     },
-    // L2 窗口批次化（task-44；协议 SSOT = internal/A03-xihe/docs/l2-window-protocol.md）：
-    // 窗口维度是 run（一套隔离栈 + 一个钉靶 SHA），一个 run 可承接多个 PLAN 的验收项。
+    // L2 窗口批次化：窗口维度是 run（一套隔离栈 + 一个钉靶 SHA），
+    // 一个 run 可承接多个验收项。
     // 下面这些字段里只有 description / llmMode / specs 被 e2e-host.mjs 直接读取
     // （:195 / :277 / :279）；exclusive / stack / env / requiredEnv / expectTests /
     // reportNames / evidence 是给 `xhkit l2 batch-plan` 与操作员的批次契约，

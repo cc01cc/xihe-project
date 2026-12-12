@@ -1,13 +1,13 @@
-# Xihe Runtime — clippy 测试域 / 产品域分口径（task-46 / D-1667）
+# Xihe Runtime — clippy 测试域 / 产品域分口径
 #
 # 规范 SSOT：.agents/skills/test/references/test-lint-area-separation.md §2.4
 #   Rust 没有「按路径换 ruleset」的能力 ⇒ 官方给的是 *-in-tests 系列开关（优先级最高）。
 #   本文件只放这四个官方开关；T-S 档的规则仍在 [lints.*] 里对全仓生效。
 #
-# 档位（三档，逐条理由见 internal/A03-xihe/evidence/2026-11-16-test-lint-separation/README.md）
+# 档位（三档，逐条理由见 test skill 的 test-lint-area-separation §2.4）
 #   T-S 共享档：unsafe_code / unused_imports / unused_must_use / dead_code /
 #              correctness / suspicious —— 测试与产品同规则同阈值（测试不是盲区）
-#   T-R 放宽档：too_many_lines（task-1043）。restriction 族阈值型规则，阈值见下方
+#   T-R 放宽档：too_many_lines。restriction 族阈值型规则，阈值见下方
 #              too-many-lines-threshold；存量函数优先用逐文件 #[allow] 登记，
 #              该清单只许缩短。测试域与产品域同阈值（函数长度不是测试语义豁免）。
 #   T-O 关闭档：unwrap_used / expect_used / print_stdout / print_stderr / dbg_macro

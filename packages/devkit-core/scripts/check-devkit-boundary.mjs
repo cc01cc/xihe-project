@@ -8,7 +8,8 @@
  *                         nouns (cards/receipt/evidence/dsd/handoff) or host
  *                         drive paths.
  *   no-reverse-dep        devkit-core/src imports must stay inside the package;
- *                         no `one/`, `internal/A03-xihe`, `A03-xihe/` targets.
+ *                         no workspace-relative `one/`, `internal/` or
+ *                         `A03-xihe/` targets.
  *   export-surface-frozen the package export names must match
  *                         scripts/export-surface.sha256.
  *
@@ -124,10 +125,14 @@ export function classifySpecifier(specifier, fileDir, packageRoot) {
     if (specifier.startsWith('/') || specifier.startsWith('\\')) return 'absolute-path';
     const posed = toPosix(specifier);
     if (
-        posed === 'one' ||
-        posed.startsWith('one/') ||
-        posed.includes('internal/A03-xihe') ||
-        posed.includes('A03-xihe/')
+        !posed.startsWith('.') &&
+        (posed === 'one' ||
+            posed.startsWith('one/') ||
+            posed === 'internal' ||
+            posed.startsWith('internal/') ||
+            posed.includes('/internal/') ||
+            posed.startsWith('A03-xihe/') ||
+            posed.includes('/A03-xihe/'))
     ) {
         return 'crosses-into-private-tree';
     }

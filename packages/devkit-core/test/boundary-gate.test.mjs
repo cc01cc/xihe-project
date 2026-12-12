@@ -76,7 +76,7 @@ test('classifySpecifier rejects private-tree and escaping specifiers', () => {
     assert.equal(classifySpecifier('./proc.mjs', dir, pkg), null);
     assert.equal(classifySpecifier('node:fs', dir, pkg), null);
     assert.equal(classifySpecifier('one/internal/x.mjs', dir, pkg), 'crosses-into-private-tree');
-    assert.equal(classifySpecifier('internal/A03-xihe/x.mjs', dir, pkg), 'crosses-into-private-tree');
+    assert.equal(classifySpecifier('internal/governance/x.mjs', dir, pkg), 'crosses-into-private-tree');
     assert.equal(classifySpecifier('../../../../internal/x.mjs', dir, pkg), 'escapes-package-root');
     assert.equal(classifySpecifier('C:/x/y.mjs', dir, pkg), 'absolute-drive-path');
 });
@@ -126,7 +126,7 @@ test('gate: each violation turns its own check red and names the file', () => {
         assert.equal(runGate(root, ['--check=no-private-semantics']).code, 0);
 
         const reverseProbe = path.join(pkg, 'src', '__reverse__.mjs');
-        write(reverseProbe, "import '../../../internal/A03-xihe/x.mjs';\n");
+        write(reverseProbe, "import '../../../internal/x.mjs';\n");
         result = runGate(root, ['--check=no-reverse-dep']);
         assert.equal(result.code, 1);
         assert.match(result.stdout, /escapes-package-root|crosses-into-private-tree/);

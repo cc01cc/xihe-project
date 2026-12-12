@@ -101,10 +101,10 @@ max-complexity = 10
 [tool.ruff.lint.pylint]
 max-statements = 50
 
-# task-1043 stock registration (ratchet: only shrink). Each key is a file that already exceeded
-# the selected rule at wiring time; the reason for every entry is the same (pre-existing code, this
-# card only builds the gate and does not refactor business logic) and the shrink target is the
-# follow-up split card tracked in one/internal/A03-xihe/evidence/2026-11-24-length-gates/README.md.
+# Stock registration (ratchet: only shrink). Each key is a file that already exceeded
+# the selected rule at wiring time; the reason for every entry is the same (pre-existing code,
+# the gate was added without refactoring business logic), and the shrink target is a follow-up
+# split tracked by the owning module.
 [tool.ruff.lint.per-file-ignores]
 "src/xihe_agent/adapters/api_chat_native.py" = ["C901"]
 "src/xihe_agent/adapters/approval_tool.py" = ["C901", "PLR0915"]

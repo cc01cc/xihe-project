@@ -1,5 +1,5 @@
 {
-  "_note": "task-720 ratchet 基线（grandfather）。登记「同一类型内构造器 >= 2 且无任何构造器带 @Autowired」的存量，按「文件 → 命中计数」。只许降不许升：任一计数升高 ⇒ check-spring-ctor-injection.mjs exit 1。判据是结构性的（不判定类是不是 Spring bean），JPA 实体/DTO/异常的双构造器同样计入；逐条处置与待修清单见 internal/A03-xihe/evidence/2026-11-22-pitfall-gates/README.md。",
+  "_note": "Ratchet 基线：登记「同一类型内构造器 >= 2 且无任何构造器带 @Autowired」的存量，按「文件 → 命中计数」。只许降不许升：任一计数升高 ⇒ check-spring-ctor-injection.mjs exit 1。判据是结构性的（不判定类是不是 Spring bean），JPA 实体/DTO/异常的双构造器同样计入；处置清单随门一起更新。",
   "generatedAt": "2026-12-10T18:07:53.584Z",
   "a03Commit": "5ddb02862",
   "scanRoots": [

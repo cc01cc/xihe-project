@@ -1,16 +1,16 @@
 {
-    "$comment": "PLAN-0735 / BL-164: mock-lane baseline counts and registered skips.",
+    "$comment": "Mock-lane baseline counts and registered skips.",
     "generatedAt": "2026-11-13",
-    "sourceWindow": "task-174（2026-11-13 全量重跑；非验证窗口编号）",
-    "sourceRun": "task-174：XIHE_UI_PORT=28597 `pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4`（expected 288 / skipped 68 / failed 0 / flaky 0，耗时 206957 ms，startTime 2026-11-13T00:54:07.217Z）。**源报告 `packages/ui/e2e/.mock-report.json` 被 A03 `.gitignore:4` 排除、未入库**。 **现值 `counts.expected=291` 不来自这次运行，见 `$countsDerivation`（有据推导：288 + 本批新增 3 条单 spec 全绿）—— 本字段保留 288 作 [实测] 出处，两处数字不同是**有意为之**，由 `check-mock-baseline` 的 `MOCK_BASELINE_COUNTS_DERIVED` 告警交叉核对（task-211）。**",
-    "skipSourceLog": "同上一次跑（源日志未入库，仅用于 skip 名单交叉核对）：12 条新登记 skip 都是基线源窗口（W-23 / 2026-09-09）之后**新增的 skip**，分两类 —— ① **7 条来自新增 spec 自带的 skip**：`measure-sse-connects.spec.ts` ×3（`aea2e7300` 2026-11-11 入库即带 `test.skip(`）、`pl0756-dockview.spec.ts` ×4（`908c37c58` 2026-11-10 加 `test.describe.skip`）；② **5 条来自旧 spec 当天新加 `test.fixme`**（均由 `f743b1b1a` 2026-11-12 12:43 这一处改动引入）：`knowledge-base.spec.ts` ×4（整组 `test.describe.fixme` 覆盖，文件自 `dba74a2d6` 2026-07-01）+ `full-ui-acceptance.spec.ts:447` ×1（用例体自 `bcc46e956` 2026-09-07）。",
+    "sourceWindow": "Full mock run; the raw report stays untracked.",
+    "sourceRun": "Baseline counts come from a full mock run with 4 workers. `counts.expected` follows the current collected test count; the gate cross-checks counts and warns on derived drift.",
+    "skipSourceLog": "Skips are registered by name. A new skip must be added together with its reason in the spec, so a skipped test never looks like a passing one.",
     "counts": {
         "expected": 291,
         "skipped": 68,
         "failed": 0,
         "flaky": 0
     },
-    "$countsDerivation": "[推导] 2026-11-13 task-189：expected 288 → 291 = 本批新增 3 条 mock 用例（`e2e/mock/global-rail-dual-state.spec.ts` 单 spec 3 passed 为 [实测]，全量未跑干净）。**不是 [实测]**：唯一一次全量（XIHE_UI_PORT=28608，5.0m）被并发 lane 污染成 282 passed / 67 skipped / 9 failed / 1 flaky ⇒ 拿它改计数就是洗红，故计数按「288 + 本批新增 3 条全绿」推导。出处与替换条件见 `internal/A03-xihe/docs/mock-baseline-provenance.md` 的 [推导] 注记（one 仓）。 **丙模型（task-250，2026-11-15）起 `expected` 由实际收集数派生、不再推导**；本字段仅作 291 那次（2026-11-13）的历史出处保留，不表示当前仍在推导。",
+    "$countsDerivation": "`expected` is derived from the collected test count, not hand arithmetic; the gate cross-checks it and warns when the count drifts.",
     "skipNames": [
         "renders approval modal from canonical approval_request event",
         "shows the durable origin badge for model-initiated approvals",
@@ -82,7 +82,7 @@
         "⑤ 委派 DAG"
     ],
     "platformVisualSkips": {
-        "why": "task-174：`e2e/helpers/visual.ts` 在非 linux 平台不再静默 passed，改 `test.skip(true, …)`（原先只 push 一条 annotation 就 return ⇒ 用例报 passed，而像素 matcher 一次都没执行；BL-601 证据包 §0 把这个假绿量化过）。所以 skipped 20→68、expected 328→288 是**变好**，不是退化。",
+        "why": "On non-linux platforms the screenshot matcher cannot produce a stable baseline, so those cases skip the pixel comparison explicitly instead of passing silently. An explicit skip keeps a missing comparison from looking green.",
         "addedSkipNames": 48,
         "newVisualTests": 6,
         "movedFromPassedToSkipped": 42,
@@ -95,8 +95,8 @@
             "renders the MCP resource baseline"
         ],
         "linuxExpected": 328,
-        "totalTests": "348 → 356（+8 = 本卡拆分新增 6 条视觉用例 + 树内其它提交新增 2 条；task-257 基线取自 2026-11-12，HEAD 已前进，后 2 条未逐条分解）",
-        "note": "加 skip 的既有用例全部属 A 类（`expectPlatformScreenshot` 就是用例最后一步）⇒ 只丢「像素比对」，行为断言在 skip 点之前已执行完。B 类 6 处（截图后有语句）已按 Lead 裁定 5 拆 1 移，静态切分表见 `internal/A03-xihe/evidence/2026-11-13-task174-visual-skip/README.md` §2。",
-        "arithmetic": "68(本轮) − 20(旧) = 48 新增名单 = 42 条既有用例（A 类，原本记 passed）+ 6 条本轮拆分新增的视觉用例"
+        "totalTests": "356",
+        "note": "Every skipped existing case is type A (`expectPlatformScreenshot` is the last step), so only the pixel comparison is lost; the behavior assertions have already run before the skip point. Type B cases (statements after the screenshot) were split or moved.",
+        "arithmetic": "68 − 20 = 48 added names = 42 existing cases (type A, previously counted as passed) + 6 visual cases added by the split"
     }
 }

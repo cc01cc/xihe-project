@@ -28,11 +28,11 @@
 
   <!-- ===== task-1043 / task-1213 测试域存量登记（只许缩短）=====
        每个条目只抑制该文件实际命中的检查项。
-       task-1213：每条抑制前必须有 `baseline:` 注释，携带数值基线
+       每条抑制前必须有 `baseline:` 注释，携带数值基线
        （path / lines / maxLine / threshold / lineThreshold / date / shrinkTo / checks），
        由 scripts/check-length-gates.mjs 对账：增长 ⇒ exit 1；变短 ⇒ 提示可收紧；
        注释与 length-gates.config.json 不一致 ⇒ exit 1。
-       收缩清单见 one/internal/A03-xihe/evidence/2026-11-26-length-gate-baseline/shrink-list.md。 -->
+       抑制只减不增：缩短文件后同步收紧 lines/date。 -->
     <!-- baseline: path=com/cc01cc/p/xihe/cp/api/OpenApiYamlContractTest.java lines=1198 maxLine=121 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-24 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]OpenApiYamlContractTest\.java$"/>
