@@ -1,264 +1,188 @@
 ---
-title: DEV-030 - 文档布局、Frontmatter 与写作骨架
+title: DEV-030 - 文档规范、术语与契约地图
 category: dev-guide
 sidebar_order: 30
 lang: zh-Hans
 sidebar_group: "开发指南"
-updated: 2026-11-30
+status: active
+created: 2026-09-20
+updated: 2026-12-13
 doc_type: standard
+description: 公开文档的位置、frontmatter、编号与写作规则，压缩版术语表，四类契约权威指针。
 ---
 
-# DEV-030: 文档布局、Frontmatter 与写作骨架
+# DEV-030: 文档规范、术语与契约地图
 
-> 定位：公开文档的位置、frontmatter、稳定编号与写作骨架。样式细则以根 `AGENTS.md` 与 `doc-design` 为准，本册不复制第二份。
+> 定位：写公开文档、定术语、改跨模块契约前先查本册；只给规则与指针。
+> 样式细则看工作区 `AGENTS.md` 与 `doc-design`；契约正文看 `spec/`。
 
-读法：§1 选位置，§2 写 frontmatter，§3–§4 定编号与交付清单，§6–§7 管图与归属。
-照着做完，即可新增一篇公开文档。
+## 1. 文档位置与 frontmatter
 
-## 1. 文档位置概览
+公开文档扁平放在 `docs/i18n/{lang}/` 根，无子目录：
 
-公开文档集中在 `docs/i18n/{lang}/` 下，只有仓库 README 与包 README 例外（见 §1.1）。
+| 位置 | 内容 | lang |
+|---|---|---|
+| `docs/i18n/{lang}/*.md` | DEV / USER 根文档 | zh-Hans / en |
+| `docs/i18n/{lang}/packages/*/README.md` | 包读者入口 | 同上 |
 
-| 位置 | 文件类型 | lang 值 |
-| ---- | -------------------------------- | -------------- |
-| `docs/i18n/{lang}/*.md` | DEV-NNN, USER-NNN（根文档） | zh-Hans / en |
+不进站、不加 frontmatter：`AGENTS.md`、`.github/`、`.kilo/`、`spec/`、仓根 `README*.md`、`CHANGELOG.md`。
+`spec/` 是 Agent/GitHub-only 的项目级契约目录，入口 `spec/README.md`，写作规则 `spec/writing-guide.md`。
 
-项目根 `spec/` 是 Agent/GitHub-only 的 XH 项目级契约目录，不属于公开文档站。
-它不使用本册的 frontmatter 或 sidebar 规则，入口是 `spec/README.md`，写作规则在 `spec/writing-guide.md`。
-本册与 INDEX.md 对 `spec/` 只提供导航。
+入口用实体文件：GitHub 不解析软链，`core.symlinks=false` 时软链退化成路径字符串。
+`README*.md` 不参与站点扫描；包 README 由 `docs/i18n/{lang}/packages/*/README.md` 拷贝，改一处必须同批改另一处。
 
-**非公开目录**（不纳入 frontmatter 标准化）：
-
-| 目录 | 原因 |
-| ------------------------- | ------------------------------------------------ |
-| `.github/`、`.kilo/` | Agent 配置 |
-| `AGENTS.md` | AI Agent 指引 |
-| `spec/` | Agent/GitHub-only 项目级 SPEC，不进入文档站 |
-| `README.md`、`README.zh-Hans.md`（仓库根） | GitHub 仓库入口，不使用 frontmatter 或 sidebar |
-| `CHANGELOG.md` | 变更日志，有自身格式 |
-
-### 1.1. 仓库 README 的位置
-
-两个仓库根入口都是实体文件，都不是 symlink：
-
-| 文件 | 语言 | 读者 |
-| --- | --- | --- |
-| `README.md` | 英文 | GitHub 默认入口 |
-| `README.zh-Hans.md` | 中文 | 中文开发者入口 |
-
-不用 symlink 有两个原因：
-
-- GitHub 网页端不解析软链，只显示路径字符串。
-- 两个入口都含大量相对仓根的链接，软链会引入「文件所在目录 / 仓根」双基准。
-
-文档站首页不复用 README，由独立概览页承接。
-两个 README 都不扫描进站、不加 frontmatter，也不参与 `check:dev-i18n-drift` 的篇目配对。
-
-包级 README 同样是实体文件：`packages/*/README.md`（中文）与 `packages/*/README.en.md`（英文）都由 `docs/i18n/{lang}/packages/*/README.md` 一次性拷贝而来，不带 frontmatter。
-
-用实体文件而不是软链，是因为 GitHub 网页端不解析软链，clone 到 `core.symlinks=false` 的机器上还会退化成内容是路径字符串的普通文件。
-
-代价是改文案要改两处：`packages/*/README.md` 是包内读者入口，`docs/i18n/{lang}/packages/*/README.md` 是文档站页面。
-改任一处必须同批改另一处。
-
-## 2. 统一 Frontmatter Schema
-
-公开文档统一使用下面这份 frontmatter schema：
+### 1.1. frontmatter schema
 
 ```yaml
 ---
-title: "文档标题"              # text, 必填。文档显示标题
-category: dev-guide              # text, 必填。枚举值见下方
-sidebar_order: 1                  # number, 可选。同 category 内排序（同值冲突，INDEX 除外）
-lang: zh-Hans                     # text, 必填。BCP 47 语言标签
-tags:                             # list, 可选。标签列表
-    - mcp
-    - routing
-description:                      # text, 可选。文档摘要
-sidebar_group:                    # text, 可选。侧边栏分组
-status: active                    # text, 可选。active | deprecated | draft
-created: 2026-05-28               # date, 可选。ISO 8601，创建日期
-updated: 2026-06-03               # date, 可选。ISO 8601，最后更新日期
-doc_type: architecture            # text, 可选。architecture | standard | runbook | reference
-family: DEV-014                   # text, 可选。拆分后指向原册稳定身份
+title: "标题"              # 必填
+category: dev-guide         # 必填
+lang: zh-Hans               # 必填，BCP 47
+sidebar_order: 1            # 可选，同组排序
+tags: [docs]                # 可选
+description: "摘要"         # 可选
+sidebar_group: "开发指南"   # 可选
+status: active              # 可选：active/deprecated/draft
+created: 2026-01-01         # 可选，日期
+updated: 2026-01-01         # 可选，日期
+doc_type: standard          # 可选
+family: DEV-NNN             # 可选，拆分后指回原册
 ---
 ```
 
-### 2.1. category 枚举值
+`lang` 用书写系统而非地区：`zh-Hans`（默认）、`en`。
+`category` 只有 `user-guide`（USER）与 `dev-guide`（DEV）进站，其他值被扫描跳过。
 
-| 值 | 适用范围 | LYJ sidebar 分区 |
-| ----- | -------------------------------- | ---------------- |
-| `user-guide` | USER-* 用户指南 | 用户手册 |
-| `dev-guide` | DEV-* 开发者文档 | 开发手册 |
+### 1.2. 进站与跳过
 
-`config`、`api`、`adr` 等 category 在 LYJ 中不渲染。
-新增分区必须同批更新 `LingYiJu/packages/project/generate-config.ts` 的 `catOrder`。
+站点自动跳过 `**/INDEX.md`、无 frontmatter 与 `category` 不在白名单的文件。
+`skip_doc_render: true` 只是单文件覆盖开关，INDEX.md 已用；INDEX 只做导航，不受 frontmatter 约束。
 
-LYJ 渲染管线尚未确认，本表的分区名只作对照；能否进站以 `catOrder` 为准。
-
-### 2.2. lang 字段
-
-BCP 47 语言标签，使用 script-based 而非 region-based：
-
-| 标签 | 含义 | 适用场景 |
-| ---- | -------------------- | ------------------ |
-| `zh-Hans` | 简体中文（书写系统） | 默认语言，地域中立 |
-| `en` | 英语 | 英文翻译 |
-
-### 2.3. 被 LYJ 站点跳过渲染的文档
-
-以下文件由 LYJ 自动排除，不需要特殊标记：
-
-| 排除规则 | 效果 | 依据 |
-| -------- | ---- | ---- |
-| `**/INDEX.md` | 所有 INDEX.md 不生成页面 | LYJ `DocSource.excludePatterns` |
-| 无 frontmatter | 跳过渲染 | `scan` 检测 |
-| category 不在 `catOrder` 中 | 跳过渲染 | `scan` 检测 |
-
-`skip_doc_render` 是每文件覆盖开关，仍然有效；正常情况下不需要设置。
-
-### 2.4. 各位置字段要求
-
-| 位置 | 必填字段 | 可选字段 |
-| ------------------------------------------- | ---------------------- | ----------------------------------------------------- |
-| `docs/i18n/{lang}/*.md` (根文档) | title, category, lang | sidebar_order, tags, status, created, updated, doc_type, family |
-
-INDEX.md 由 LYJ 端排除，不受 frontmatter 约束。
-
-### 2.5. 分类与写作骨架
-
-`sidebar_order` 与编号同序，只决定导航位置。
-主题由 `sidebar_group` 与 INDEX 分组表达，不靠编号分块。
-
-`doc_type` 是可选的写作骨架声明，只有四个值：
+### 1.3. doc_type 写作骨架
 
 | 值 | 用途 | 最小骨架 |
 |---|---|---|
-| `architecture` | 模块或系统架构 | 定位/非目标 → 边界 → 数据流 → 当前契约 → 指针 |
-| `standard` | 规则与判据 | 适用范围 → 规则表 → 例外与执行器 → 验证 → 证据指针 |
-| `runbook` | 可执行路径 | 前置 → 步骤 → 成功判据 → 故障处理 → 自动化入口 |
+| `architecture` | 模块或系统架构 | 定位/非目标 → 边界 → 数据流 → 契约 → 指针 |
+| `standard` | 规则与判据 | 适用范围 → 规则 → 例外与执行器 → 验证 → 指针 |
+| `runbook` | 可执行路径 | 前置 → 步骤 → 成功判据 → 故障处理 → 入口 |
 | `reference` | 速查与目录 | 索引 → 查找表 → 生成来源 → 新鲜度检查 |
 
-拆分产生的子册可加 `family: DEV-NNN`，指向原册的稳定身份。
+`doc_type` 只是骨架声明，有消费方之前不得扩为准入条件；分类靠 frontmatter，路径保持扁平。
 
-`doc_type` 在没有消费方之前不得扩张为准入条件。
-分类由 frontmatter 表达，路径继续扁平。
+## 2. 编号、命名与生命周期
 
-## 3. 文档编号约定
+| 前缀 | 范围 |
+|---|---|
+| `DEV-NNN` | 开发指南，稳定身份，不表达主题块 |
+| `USER-NNN` | 用户手册 |
+| `ADR-NNN-title` | 独立 ADR 体系 |
 
-| 前缀 | 范围 | 说明 |
-| ---- | ---- | ---- |
-| DEV-NNN | 开发指南 | 稳定身份，不表达主题块；退役编号不复用 |
-| USER-NNN | 用户手册 | 操作指南、快速入门 |
+文件名 `[PREFIX-]NNN-name.md`。
 
-ADR 使用独立编号体系（`ADR-NNN-title.md`）。
+- 编号只增不改：退役不复用，不重排旧号，不改已发布链接。
+- 新增走当前空号；拆分子册加 `family: DEV-NNN` 指回原册。
+- 废止直接删两侧同名文件，不写 supersede 指针，不复述废止过程。
+- 新增前先检索：命中 ≥1 扩充既有文件，命中 0 才新建，并同批补 INDEX。
+- INDEX 只有一份，分类视图由 frontmatter 派生；`sidebar_order` 与编号同序，只决定导航位置，主题由 `sidebar_group` 与 INDEX 表达。
+- 改模块代码时收尾同步归属 DEV；模块与 DEV 对应以 INDEX 与各模块 `AGENTS.md` 为准。
 
-新增或拆分文档使用当前空号，不重排旧号，不改已发布链接。
-INDEX 只有一份；分类视图由 frontmatter 派生，不另建第二套索引页。
+语言节奏按 `docs/AGENTS.md` 三阶段：MVP 前只写 `zh-Hans`，en 允许缺失与陈旧；定稿集中翻译，翻译与校对同卡；之后改一侧必须同批改另一侧。
 
-## 4. 新增文档检查清单
+## 3. 写作与渲染规则
 
-新增公开文档时逐条确认：
+- 单行 ≤200 显示列（CJK 记 2，代码块除外）；一条一行一义，并列超过 3 项拆行。
+- 逻辑段落合并软换行后 >400 列 WARN、>600 列 ERROR；形态自查在工作区根跑 `mise run check:docs-gates`。
+- 表格单元格只放短语：不放整句、代码块、多级列表；API 写 `METHOD 路径` 加 JSON 代码框。
+- 标题不跳级，H1 只有标题；H2 下 H3 ≤8，超出拆文件；单文件 ≤32 KiB 或 400 行必须拆册。
+- 有序列表只用于先后、按序引用与优先级；其余用 `-`；连续块超过 15 条必须拆。
+- 粗体只用于禁用与必读；全 ASCII、禁 emoji；命令、路径、标识符一律行内代码。
+- 中文为主；代码符号、route、event、字段名、状态值、协议关键字保留英文；术语首次中英对照。
+- 不写宿主绝对路径，不引内部治理目录；实测读数进卡面，不进正文；重复内容留摘要并指向主篇。
 
-- [ ] 文件位于 `docs/i18n/{lang}/` 根，扁平存放，无子目录
-- [ ] 包含统一 frontmatter：`title`、`category`、`lang` 必填
-- [ ] `sidebar_order` 不与同 category 内现有文档冲突
-- [ ] 进文档站的文档必须有 frontmatter 且 `category` 在允许值内；只在 GitHub 展示的文档可省略
-- [ ] `lang` 值与所在目录的语言一致
-- [ ] 文件命名符合 `[PREFIX-]NNN-name.md` 格式（如 `DEV-001-system-architecture.md`）
+### 3.1. 图表
 
-INDEX.md 等纯导航文件不需要特殊设置，LYJ 端自动排除。
+- 默认 Mermaid（结构、分层、流程、时序、状态机、矩阵）；只有画不了的空间排布才用内联 SVG。
+- SVG 坐标由脚本生成、提交前校验端点与包围盒；用裸内联 HTML 不包 `svg` 围栏，`viewBox` 定比例、`width="100%"`、`role="img"` 加 `<title>`。
+- SVG ≤1 MiB，禁 `foreignObject`/`iframe`/`object`/`embed`、外链与 `@import`。
+- 图片只接受 `docs/i18n/**` 内相对路径；越界引用硬失败，不得退化为线上静默 404；图内文字取归属文档正名表。
 
-## 5. 参考
+## 4. 术语表（易误用词）
 
-- CMTX 仓同名文档布局规范 — 布局与 frontmatter 的同主题参考。
-- `LingYiJu/packages/project/generate-config.ts` — LYJ 端扫描、排除与 `catOrder`。
+总则：一词一正名；同形异义必须分义；同义归一名；产品词优先于实现词，实现词只用于契约与源码锚点。
 
-## 6. 风格体系
+### 4.1. 分义
 
-### 6.0 可读性优先于压缩率
+| 原词 | 语境 | 正名与禁用 |
+|---|---|---|
+| session | 对话容器 | Session，与「对话消息」区分时禁写「会话」 |
+| run | 一次执行 | ChatRun，禁「任务」「job」 |
+| job | 后台任务 | Workspace Job，禁「任务」「run」 |
+| scope | 授权分区 | `grant scope`，禁裸用 scope |
+| scope | 可见范围 | `visibility scope`，禁裸用 scope |
+| workspace | 工作区 | Workspace，禁「项目」「空间」 |
+| workbench | 工作台 | Workbench，禁「工作区」 |
+| pane / panel / container | 内容列 / 页签 / 两栏之一 | Pane / Panel / Container |
+| principal | 含 agent 的主体 | principal，禁「用户」 |
+| agent | 智能体 | Agent，禁「机器人」「助手」 |
+| provider | 模型提供方 | Provider，产品文案用「提供商」 |
 
-文档的目标是让读者一次读通，不是把字节数降到最低。取舍按下面三条判断：
+### 4.2. 多词一义（别名只作理解）
 
-1. 先删历史叙事、一次性读数与重复判据，再考虑压缩措辞。
-2. 保留解释因果的句子。不能只留“规则 + 表”，让读者自行猜为什么。
-3. 一个主题一篇。不为缩短单篇拆成多册；只有主题确实不同、拆后每册仍能独立读通时才拆。
+| 别名 | 正名 |
+|---|---|
+| 会话页、聊天页、承载页 | 会话页面 |
+| 左栏、侧边栏、sidebar | 导航面板 |
+| 右栏、侧栏、dock | 右栏容器 |
+| 全局条、rail 栏 | 全局导航 |
+| 工作区 tab、二级导航带 | 工作区导航 |
+| 设置菜单、设置侧栏 | 设置导航 |
 
-单篇的合格线是：从开头读到结尾，主线、适用范围、执行入口与边界都能在正文中找到，不需要跳到别的文档补前提。
+### 4.3. 授权与记录类
 
-行宽、列表形状、表格单元格、标题层级与图选型以根 `AGENTS.md` 与 `doc` skill 的 `doc-design` 为准。
-本册只保留文档站特有约束：
+- 交集授权禁写 `RBAC`、「基于角色的权限系统」与裸「作用域」；`grant scope` 与 `visibility scope` 必须写全。
+- 账本 / 台账 → 记录 / 清单：运行记录、步骤列表、任务记录、预算池、操作记录、时间记录；新结构不得再叫 `ledger`。
 
-- 每张图标注对应的代码锚点。
-- 重复内容各留摘要，并指向主篇。
-- 术语首次出现给中英对照。
+### 4.4. UI 禁用（P0）
 
-### 6.1 示意图选用
+| 禁用 | 正名 |
+|---|---|
+| 切片（检查点语境） | 检查点；`slice`/`sliceRef`/DTO 保留 |
+| 代决 / 代读 | 代表用户决策 / 代表用户读取 |
+| 收口 | 关闭 / 归档 / 标记，带对象与终态 |
+| 孤儿 | 已失联；资源场景写「无归属资源」 |
+| 记账 | 计费用量 / 计量 |
+| 口径 | 计量方式 / 说明 |
+| 钳制 | 限制 / 上限 |
+| 原始枚举（`to`、`PRIMARY`） | 本地化显示名，见 §4.5 |
 
-默认 Mermaid：结构、分层、区域命名、对照矩阵只要能画成「节点 + 边」，就用 Mermaid。
-只有 Mermaid 表达不了的空间排布（自由几何、非图结构布局）才用内联 SVG。
+P1/P2 收敛：链路→路径、读面/写面→读取/写入接口、兜底→默认回退、守卫→内置成员；不新增 抓手、颗粒度、拉齐、赋能。
 
-| 内容形态 | 首选 | 说明 |
-| --- | --- | --- |
-| 结构、分层、区域命名、对照矩阵 | Mermaid（`flowchart` / `subgraph`） | 能落到节点与边就用它；细节交给 subgraph，渲染管线原生支持 |
-| 流程、时序、状态机 | Mermaid | 与结构图同一套写法 |
-| Mermaid 表达不了的空间排布 | 内联 SVG（裸 HTML，脚本生成） | 仅限自由几何/非图布局，且须过下面三条硬约束 |
-| 目录树、层级一览 | ASCII | Mermaid 无更优类型 |
+### 4.5. 枚举与保留词
 
-**SVG 例外三条硬约束**（只在上表「Mermaid 表达不了的空间排布」成立时适用）：
+- 原始枚举只渲染展示名：`to` 收件人（TO）、`cc` 抄送（CC）、`PRIMARY` 主智能体、`MEMBER` 成员、`GUARD` 系统内置成员；新增枚举同批补中英映射与测试。
+- `run`、`session`、`checkpoint`、`approval`、`steer`、`lane`、`sink`、`dispatch`、DTO 与表名只改展示名；主界面写「临时访问凭据（租约）」；工位、钉靶不上屏。
+- 文档慎用：闭环、落地、沉淀、打通、复盘、切面、破窗 不新引入。
 
-- **脚本生成**：坐标由脚本产出，禁止手写 `path` / `rect` 坐标；手写容易留悬空线段、偏心布局、线头插进盒子。
-- **几何校验**：提交前校验连线端点与节点包围盒——无悬空起止点、无穿模、无重叠，并保留校验脚本与读数作证据。
-- **双语同批**：zh / en 同批（图内文字各自本地化），否则 `check:dev-i18n-drift` 的小节标题对拍会多出命中。
+## 5. spec 四类契约地图
 
-**图片来源**：默认 Mermaid；需要位图时走相对路径（`![](./assets/x.png)`），由 EW 文档站导入器在导入时发布。
-图不必内联进 `.md`。图内文字只取归属文档的正名表（如 DEV-010 §10.1.1），双语同批。
+`spec/` 是 XH 项目级稳定契约的唯一权威：入口 `spec/README.md`，写作 `spec/writing-guide.md`；契约状态与实现状态两条轴分开，不得互替。
+本册只指路，冲突以权威为准。
 
-**资源边界**：Project 文档只接受 `docs/i18n/**` 内的相对图片。
-引用该目录之外的资源（例如仓库根 `assets/`）时，EW 导入必须硬失败，并在错误中给出文档路径、引用行和迁移提示，不得退化成线上静默 404。
-修正方式是把资源移入 `docs/i18n/{lang}/` 下的就近目录，再以相对路径引用。
+| 契约类 | 唯一权威 | 辅助入口 |
+|---|---|---|
+| HTTP 路由与 schema | `spec/protocol/http/openapi.yaml` | `spec/protocol/http/src/`、`docs/api/inventory.md` |
+| 事件流 SSE / AgentEvent | `spec/protocol/event-stream.md` | OpenAPI 与代码类型 |
+| MCP 工具面 | `tools/list` 握手 | `docs/api/mcp-tools.md`、`mcp-protocol-matrix.md` |
+| 持久化 | Flyway `V*.sql` | `spec/persistence/README.md`、`persistence-manifest.json` |
 
-导入器对 SVG 另有硬限制：
+- HTTP / 事件：bundle 由 `src/` 生成、禁止手改 `openapi.yaml`；字段级判定回 OpenAPI 与代码类型，inventory 不是 schema 正文；`event-stream.md` 管生命周期、ownership 与通道。
+- MCP / 持久化：运行时权威是 `tools/list`，不用静态快照判断工具；JSON-RPC 遵当前 MCP 版本，自有 JSON 用 camelCase；manifest 由 `generate-manifest.mjs` 派生、`verify.mjs` 校验，禁止手写。
 
-- 单文件 ≤1 MiB。
-- 禁 `foreignObject`、`iframe`、`object`、`embed`。
-- 禁外链、`@import` 与远程 `url`。
+变更顺序：改 `spec/protocol/http/src/` 或 Flyway → bundle → 代码与消费者 → 门；反转顺序即先上车后补票。
 
-**最终产物形态**由脚本产出，勿手改坐标；`viewBox` 定比例、`width="100%"` 不超正文宽、`role="img"` + `<title>` 供无障碍：
+验证入口：
 
-```html
-<svg viewBox="0 0 660 300" width="100%" role="img">
-  <title>示意图标题</title>
-  <rect x="12" y="12" width="200" height="48" rx="6" fill="#f9fafb" stroke="#9ca3af"/>
-  <text x="112" y="41" font-size="12" fill="#374151" text-anchor="middle">正名</text>
-  <path d="M212 36 L260 36" stroke="#9ca3af"/>
-</svg>
-```
+- `check:openapi` 管结构 lint、bundle 对账与 SSE 同步；`RouteContractParityTest` 对 live 路由与契约，两侧 `unexpected` 必须为 0。
+- `check:migrations` 管迁移编号与不可变；聚合入口 `mise run validate`，门清单与档位以 `xhkit gate list --json` 现查。
 
-> 不要包成 `svg` 围栏：代码围栏语言白名单（`packages/libs/utils/src/code-fence.ts:12`）没有 `svg`，会被按纯文本高亮成代码块并原样打印；必须是裸内联 HTML。
-
-## 7. 文档归属制（防漂移门禁）
-
-每篇文档指定归属模块。
-改该模块代码时，收尾必须同步其归属文档；收尾检查清单见 `A03-xihe/AGENTS.md`。
-
-| 模块 | 归属文档 |
-|------|---------|
-| 全局架构/协议 | DEV-001 |
-| 环境/运行/调试 | DEV-002 |
-| 配置 | DEV-003 |
-| 日志 | DEV-004 |
-| UI | DEV-010/011/012 |
-| Agent | DEV-013 |
-| CP | DEV-014 |
-| Runtime | DEV-015 |
-| MCP | DEV-016 |
-| Session | DEV-017 |
-| DB schema | DEV-019 |
-| 测试 | DEV-020/021/022 |
-| 认证/安全 | DEV-024 |
-| 用户可见行为 | USER-001 |
-
-## 附录：术语表
-
-术语正名、禁用别名与分义规则统一以 [DEV-032](DEV-032-terminology.md) 为准，本册不维护第二份词表。
+原生 `/v3/api-docs`、`/openapi.json` 只用于调试，不是 SSOT；破坏性变更同批更新消费者，不留 deprecated 别名。

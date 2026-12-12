@@ -5,277 +5,281 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 sidebar_order: 1
 created: 2026-05-28
-updated: 2026-11-30
+updated: 2026-12-13
 status: active
 doc_type: architecture
 ---
 
 # DEV-001: 羲和系统架构
 
-> 定位：5 分钟建立全系统心智模型——四类模块角色、两条流、协议边界。
+> 定位：全系统心智模型——四模块边界、两条流、协议共性与跨模块契约。
 > 读者：第一次接触 xh 的开发、测试与审查者。
-> 读法：§1 认角色，§2 看两流，§3–§5 查跨模块契约。
+> 不负责：端点字段、错误码与排障步骤；这些以 OpenAPI 与 `spec/` 为准。
+> 语言与框架只描述当前参考实现，不是架构约束；跨模块契约的唯一权威是 `spec/`。
 
-> 不负责：模块端点、字段、错误码与排障步骤；这些归 DEV-010/013/014/015/016/017。
-> 主权威：跨模块契约在 `spec/architecture/`、`spec/protocol/` 与一致性夹具；冲突时以专篇与 `spec/` 为准。
+## 1. 全景
 
-> 语言与框架名称描述当前参考装配，不是架构强制要求；语言可替换不等于数据库可替换，本阶段持久化契约仍是 PostgreSQL + pgvector。
-
-## 1. 四类模块角色详解
-
-四类模块围绕 CP 组织：UI 与 Agent 只与 CP 对话，Runtime 承接 Agent 的本地执行面，CP 兼作协议与数据中枢。
+### 1.1. 四模块与静态边界
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
 flowchart LR
-    UI["UI<br/>(人类操作)"] --> CP["Control Plane<br/>(管理层)"]
-    AG["Agent<br/>(Agent 操作)"] --> CP
-    CP --> RT["Runtime<br/>(基础设施)"]
-    CP --> PG[("PostgreSQL")]
-    AG -.-> LLM["LLM Providers<br/>(经 CP 调度)"]
+    UI["UI<br/>Vue 3"] -->|"public HTTP + SSE"| CP["Control Plane<br/>Java / Spring Boot"]
+    AG["Agent<br/>Python / LangChain"] -->|"internal HTTP + MCP"| CP
+    CP -->|"service HTTP /internal/v1/runtime"| RT["Runtime<br/>Rust / Axum"]
+    CP -->|"durable records"| PG[("PostgreSQL")]
+    CP -->|"/internal/v1/llm/dispatch"| LLM["LLM Provider"]
 ```
 
-分层与调用主线见上图；结构图与 Mermaid 的选型口径见 DEV-030 §6.1。
+四模块围绕 CP 组织：UI 与 Agent 只与 CP 对话，Runtime 承接执行面，CP 兼作协议与数据中枢。
 
-### 1.1. UI 模块 — 参考实现：Vue/TypeScript
+| 模块 | 拥有 | 禁止 |
+|---|---|---|
+| UI | 用户动作、可见状态、浏览器连接 | 直连 Agent / Runtime、服务端裁决 |
+| CP | 用户 / Workspace / Session 元数据、授权、账本、SSE 中继 | LLM 业务编排、把 Runtime transport 泄漏给 UI |
+| Agent | LLM 编排、工具选择、事件、上下文装配 | 宿主文件与 Shell、直连 Runtime、通用授权裁决 |
+| Runtime | 文件、命令、进程、Sandbox、MCP 会话执行 | public API、自动 host fallback |
 
-职责：人类交互入口。
+硬约束：CP 先持久化 durable 状态，再向 UI / Agent 广播可恢复事件；领域 owner 不得因方便读取跨过 canonical 边界。
 
-| 方面 | 选型 |
-|------|------|
-| 框架 / 语言 | Vue 3 + TypeScript（Composition API） |
-| 包管理 / 构建 | pnpm / Vite 8 |
-| 路由 / 状态 | Vue Router / Pinia + persistedstate |
-| 组件 / 样式 | reka-ui + Tailwind CSS v4 |
-| 图标 / 富文本 | @lucide/vue / remark + rehype + Shiki + KaTeX |
-| 测试 / 规范 | Vitest + @vue/test-utils / oxlint |
+注：`spec/architecture/module-boundaries.md` 的静态图仍画 `Agent → LLM Provider`；实际 wire 是 Agent 渲染 body、CP 代发，以本文与代码为准。
 
-通信边界：
+### 1.2. 两条流
 
-- 只与 CP 对话：`fetch POST` 加持久 `EventSource` SSE，不直接调用 Agent 或 Runtime。
-- 零系统调用：只做展示与输入采集。
+| 流 | 入口 | 事实源 | 规则 |
+|---|---|---|---|
+| 指令流 | REST、MCP、Runtime internal | OpenAPI / inventory | request/response、错误、幂等、超时 |
+| 状态流 | Session SSE、Workspace SSE、用户通道 | 事件实现与 durable record | 顺序、重连、重复、终态 |
 
-### 1.2. Agent 模块 — 参考实现：Python / LangChain
+聊天指令流：
 
-职责：LLM 调用、多 Agent 编排、工具选择与规划决策。
+1. UI `POST /api/v1/chat`，`202` 返回 `runId`。
+2. CP 过 gate 后落 `ChatRun` 与 user `Message`，以 `(userId, sessionId, Idempotency-Key)` 幂等。
+3. CP 转 `POST /internal/v1/agent/chat`；Agent 按 apiType 渲染 body，经 `/internal/v1/llm/dispatch` 由 CP 代发。
+4. Agent 流式回传 token；CP 中继到 `GET /api/v1/events?sessionId=` 的会话 SSE。
+5. `done` 只结束当前 run；心跳 15 秒一次，不进业务气泡。
 
-chat 请求由 `ApiChatModel` 按模板渲染请求体，`ApiSender` 以 httpx 单次转发到 CP 的 `/internal/v1/llm/dispatch`。
-CP 持有 provider 凭据与 base URL，再转发到 provider；转发是 single-attempt，不做 SDK 重建或自动重试（见 DEV-013 §2）。
-本服务不直接持有 provider 凭据。
+工具与文件不走聊天流：Agent 的 `tools/call` 经 CP 反代落到 Runtime 或外部 server。
 
-| 方面 | 选型 |
-|------|------|
-| 语言 / 包管理 | Python + uv |
-| 编排 / LLM | LangChain + httpx + `ApiChatModel` / `ApiSender`（按 apiType 渲染，经 CP 代发） |
-| 部署 / 边界 | 长驻后端服务；不碰文件系统 / Shell，只做“思考” |
+UI 的文件与上传走 `/api/v1/workspaces/...` 的 REST；文件正文与目录树走 HTTP 或 MCP，不进入事件流。
 
-LLM 出口：
+状态流的链路：Runtime 或 storage watcher 发 `POST /internal/v1/runtime/workspaces/{workspaceId}/events`，CP 定序后再扇出到 UI 的 Workspace SSE。
 
-- chat 与摘要：由 Agent 渲染请求体，经 CP `/internal/v1/llm/dispatch` 代发；这两条路径上 Agent 不持有 provider 凭据与 base URL，CP 对转发 body 只读。
-- RAG embedding：按请求级租约在 Agent 内请求，见 DEV-013 §3。
-- 出口约束：只保留 CP 代发这一条路，不做 direct / proxy 双模；usage 由 CP 自扫；Responses 协议统一用 `openai-responses`。
-- 模板约束：MVP 不开放用户自定义 apiType；模板只能改请求体（bodySource + 变量绑定），改不了响应与流式形状。
-- 审计：按发送侧记录，CP 转发对 body 只读。
+重连语义按流分开：会话流靠 generation 与快照收敛；工作区 gap 发 `snapshot_required`；用户通道无 replay，丢 hint 只能重读投影。
 
-关键能力：
+### 1.3. 协议共性
 
-- 经 CP 获取工具清单并决策；Agent 间支持委派、并行与结果合并。
-- Event Sourcing 上下文：只消费 CP Context projection 读模型（由事件重建）的 `AgentContext` 快照。
-- MCP 集成经 CP 单一入口。
-- `AgentRunner` / `BaseAgentTool` / `EventAdapter` / `LLMProvider` 接口隔离实现。
+| 面 | 规则 |
+|---|---|
+| route | public 用 `/api/v1`，service 用 `/internal/v1` |
+| 认证 | `Authorization: Bearer`；用户 token 与服务 token 不混用 |
+| JSON | XH 自有 JSON 用 camelCase；MCP 字段遵守 MCP 版本 |
+| 错误 | RFC 9457 Problem Details，`code` 与 `requestId` 是跨层定位键 |
+| ID | `runId` / `invocationId` + `toolCallId` / `jobId` + `runtimeJobId` 各归其 owner |
+| 超时 | 每个跨模块边界显式超时，失败显式返回，不静默降级 |
+| 不可信正文 | 用户问答正文不进日志、审计 detail、Problem detail 与 SSE 载荷 |
 
-详见 DEV-013。
+## 2. 模块边界与数据流
 
-### 1.3. Runtime 模块 — 参考实现：Rust
+### 2.1. UI
 
-职责：Agent 的本地执行面，覆盖文件系统、Shell、命令、后台 Job、stdio MCP 会话、checkpoint 与远程 MCP 出网。参考实现为 Rust + cargo。
+- 只连 CP：`fetch` 加持久 SSE；三条流各管一段。
+- 会话流 `GET /api/v1/events?sessionId=`：单活连接，事件按 `runId` 分流。
+- 工作区流 `GET /api/v1/workspaces/{id}/events`：按 workspace 订阅文件事件。
+- 用户通道 `GET /api/v1/user-events`：首帧 `connected`，无 replay，UI 必须重读投影。
+- 零系统调用；只做展示与输入采集，不参与权限裁决。
+- 状态归属：Session / Message / Run 权威在 CP；草稿在 UI；选中会话在 URL。
+- store：`useSessionStore`、`useChatStore`、`useWorkspaceStore`、`useSettingsStore` 各管一域。
+- 跨 store 同步只走显式事件或函数，不互相 import 内部状态。
+- 切工作区丢弃旧 workspace 的异步响应，避免晚到响应污染新视图。
+- 收到 401 清 token 并跳登录，不在 401 后循环重试。
 
-执行后端：Workspace 操作按 `ExecutionSpec.executionMode` 分三种后端。
+### 2.2. Control Plane
 
-- `docker`：容器内 `xihe-container-runtime --oneshot` 的 per-request exec。
-- `windows-mxc`：宿主侧 MXC 受限沙盒，`wxc-exec` 加 policy 的 `readwritePaths` 和 `readonlyPaths`。
-- `windows-host`：宿主直连，仅路径守卫，`canIsolateFilesystem=false`。
+CP 是唯一公开入口与状态中心：路由、认证、租户、授权、记账、SSE 中继与配置。
 
-三者共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝，消费方按能力声明分支；缺失能力显式返回 `UNSUPPORTED`，不静默回退（见 DEV-031）。
+- 五类协议入口：聊天、会话 SSE、工作区 SSE、`POST /api/v1/mcp`、用户通道；其余管理面走 `/api/v1` REST。
+- 入口顺序固定：认证 → 上下文校验 → 业务处理。
+- 聊天前置校验 `hasEmitter`，缺失返回 `409 SSE_SUBSCRIPTION_REQUIRED`。
+- 同会话并发 run 上限取 `maxConcurrentRunsPerSession`（默认 2），满才 `409 CHAT_IN_PROGRESS`。
+- LLM 出网由 CP 代发：provider 凭据与 endpoint 常驻 CP，Agent 不持有。
+- 包结构按能力切片：`chat/`、`mcp/`、`workspace/`、`operation/`、`policy/`、`event/`、`context/`、`provider/`、`oauth/`、`config/`。
+- 技术层 `service/`、`entity/`、`repository/` 只收跨能力类型；CP 不做模块专属业务逻辑。
+- 请求 ID 与 run ID 由过滤器生成并经响应头显式透传，禁止跨线程继承 MDC。
+- 工作区创建：`storageMode` 必填且无默认值，省略返回 `400 INVALID_REQUEST`；direct-attach 落库前必须先经 Runtime probe。
+- 执行模式切换只允许 owner 或 admin；运行中 Job 返回 `409 WORKSPACE_BUSY`。
+- 删除工作区是能力判定：WS_OWNER 或 `cap:workspace:admin`；内容 `delete` 原子不构成凭据。
+- 用户通道事件集封闭为 `connected`、`participant_notified`、`user_question`；每 user 上限 8，无 replay。
+- 配置域权威是 `ConfigService.DOMAINS`；`api-request-templates` 无 schema，由 service 整域承载。
 
-`docker` 后端当前不可用：CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed（见 DEV-031 §7）。
-Strict、Coding、Isolated 三 profile 只作用于 docker 路径；`sandbox.rs` 的 `SecurityProfile` 由 docker 容器创建消费（见 DEV-015）。
+### 2.3. Agent
 
-跨后端约束：
+Agent 是 Python / LangChain 服务，只负责「怎么思考」，不负责「怎么出网」。
 
-| 约束 | 说明 |
-|------|------|
-| 无静默回退 | 后端不可用或未知 workspace 显式失败（`UNSUPPORTED` / `BACKEND_DISABLED`），不自动降级到宿主 |
-| 无旁路通道 | 无 HTTP container-runtime 通道、instance token 或长驻 worker |
-| 隔离按后端分级 | 按后端声明的能力执行，见下 |
+- 只提供 `/internal/v1/agent/**` 服务面：chat、health、approval、user-question、runs cancel 等。
+- 渲染好的 LLM body 发到 CP 的 `/internal/v1/llm/dispatch`；embed 请求同走 CP。
+- 上下文按固定槽位装配：`system`、`conversation_history`、`tools`、`rag_context`、`skill_catalog`、`agent_memory`、`env`。
+- 合并规则：组件类型取并集、同类型模板优先、输出顺序稳定。
+- 上下文变化写成事件，CP 读模型投影成快照；恢复从 durable 事件重建，不靠进程内存。
+- L1 规则源 `RuntimeContextSourceClient.readAgents` 三态：`CONTENT` / `ABSENT` / `ERROR`；`ABSENT` 记 `missing`，是合法空。
+- 读取失败分 `unavailable`（传输或 5xx）与 `failed`（4xx 或畸形 200）；只对前者重试一次。
+- 工具面由 CP 的 `ToolFaceRegistry` 决定；插件目录在 run admission 冻结，运行中增删不影响本轮。
+- 主体从 durable session / run / invocation 链派生，缺环或成环都 fail-closed。
+- 终裁权在 CP：Agent 可报状态，但不能写 Run 终态。
 
-隔离按后端分级：`docker` 用 namespace / cgroup / seccomp 加 `network_mode` none/bridge，不发布端口；
-`windows-mxc` 用 `wxc-exec` policy 的路径白名单；`windows-host` 为 `canIsolateFilesystem=false`，只做路径守卫。
-容器内 `exec attach` 本身是认证边界。
+### 2.4. Runtime
 
-四个 binary：
+Runtime 是 Rust / Axum 服务，把「操作文件或命令」落成宿主副作用。
 
-| Binary | 角色 |
-|--------|------|
-| `xihe-runtime` | Gateway 主进程 + MCP server |
-| `xihe-container-runtime` | 容器内执行器（`--oneshot` 单帧 EOF） |
-| `xihe-stdio-fixture` | 测试用 stdio 回显进程（非产品 binary） |
-| `xihe-plugin-fixture` | 插件工艺样本，只给 `tests/plugin_runner_test.rs` 用（不是产品插件） |
+- 职责：懒物化 workspace、文件读写、后台 Job、checkpoint 影子 Git、文件事件上报、stdio MCP 会话。
+- 全部服务路由在 `/internal/v1/runtime/`：`workspaces`、`files`、`jobs`、`checkpoints`、`mcp`、`events` 回送与 `diagnostics`。
+- 路由表以 `packages/runtime/src/main.rs` 的 `build_app_router` 为准，不在文档抄快照。
+- `/health` 是 liveness，正文恒为字面量 `OK`；`/ready` 是 readiness。
+- workspace 首次操作才懒物化，不在 ready 阶段全量建。
+- 路径按 workspace 作用域校验：拒绝逃逸、软链穿越与绝对路径注入。
+- 执行后端由 `executionMode` 选择：`docker`、`windows-mxc`、`windows-host`，共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝。
+- 能力缺失显式 `UNSUPPORTED`；未知 workspace 或后端不可用显式失败，不回退宿主。
+- `docker` 后端默认冻结：`XIHE_WORKSPACE_DOCKER_BACKEND` 默认 `disabled`，创建与操作返回 `409/503 BACKEND_DISABLED`。
+- 因此可用面是 `direct_attach` 加 `windows-mxc` / `windows-host`；`managed_import` 只配 docker，实际不可用。
+- stdio MCP 由 Runtime 以宿主子进程运行；docker 模式不启动 stdio MCP。
+- 文件事件载荷只带相对路径、类型、来源与 sequence，不带正文。
 
-stdio MCP 由 Runtime 以宿主子进程运行；`docker` 模式不启动 stdio MCP（见 DEV-016 §7）。
+Job 与 Checkpoint 的边界：
 
-CP → Runtime REST 端点由 Axum 注册；业务路由前缀 `/internal/v1/runtime/`。完整路由表见 `packages/runtime/src/main.rs` 的 `build_app_router`。
+| 阶段 | 规则 |
+|---|---|
+| start | CP 先建 durable 行再派发；幂等由 CP 唯一索引负责 |
+| running | 状态前进写 history；Runtime 回报执行事实 |
+| cancel | 四阶段终止；未确认返回 502 |
+| settle | 终态一次性，不可回退 |
 
-| 用途 | 方法 | 路径 |
-|------|------|------|
-| 创建 / 删除 workspace | POST | `workspaces` / `workspaces/delete` |
-| workspace 状态 / 物化 / 释放 / 导入 | GET / POST | `workspaces/{ws_id}/{status,materialize,release,imports}` |
-| MCP 调用 | any / POST | `workspaces/{ws_id}/mcp`、`workspaces/{ws_id}/mcp/stdio/{server_id}`、`remote-mcp/{workspace_id}/{server_id}/call` |
-| MCP 会话管理 | GET / DELETE | `workspaces/{ws_id}/mcp/servers`、`workspaces/{ws_id}/mcp/servers/{server_id}` |
-| 文件操作 | POST（body 传参） | `files/{read,list,delete,mkdir,stat,search}` |
-| 文件写入 | POST（二进制，路径参数） | `files/write/{*path}` |
-| checkpoint / git / jobs | POST / GET | `checkpoints/*`、`git-status` / `git-diff` / `git-log` / `git-facts`、`jobs/{start,status,output,cancel,cleanup,capabilities}` |
-| 能力探针 / 诊断 | POST / GET | `capabilities/direct-attach/probe`、`diagnostics` |
-| 健康 | GET | `/health`、`/ready` |
+- checkpoint capture 结果带 `sliceRef`、`changedFiles` 与 `state`；嵌套仓另带 `nestedRepos[]`。
+- execute-revert 有三道 409 门：脏仓、未确认、跨根旧切片 `CROSS_ROOT_LEGACY_SLICE`。
+- 能力探测失败只降级本块：CP 的 `GET /api/v1/workspaces/{id}/environment` 里 `jobCapability` 每次组装。
+- Runtime 不可达记 `available=false + RUNTIME_UNREACHABLE`；docker 后端记 `501 CONTAINER_JOBS_SERVED_BY_DOCKER`。
 
-- MCP 调用分三类：系统工具走 `workspaces/{ws_id}/mcp`，stdio 会话走 `workspaces/{ws_id}/mcp/stdio/{server_id}`，host 出网走 `remote-mcp/{workspace_id}/{server_id}/call`。
-- MCP 会话管理：`workspaces/{ws_id}/mcp/servers` 返回会话快照，`workspaces/{ws_id}/mcp/servers/{server_id}` 停单个会话。
+### 2.5. MCP 通道
 
-MCP 工具（rmcp `#[tool]`，`main.rs` 共 23 个）：
-
-| 组 | 工具 |
-|----|------|
-| 文件 | read_file、read_file_range、write_file、list_directory、get_file_info、mkdir、delete_file、delete_directory、move_file、copy_file、edit_file、apply_patch |
-| 检索 | glob、grep、extract_pdf_text、web_fetch |
-| 命令 | execute_command、read_command_output、watch_directory |
-| 后台 | start_background_process、list_background_processes、get_background_process、cancel_background_process |
-
-### 1.4. Control Plane 模块 — 系统核心（参考实现）
-
-职责：路由、权限控制、数据加工、状态广播、会话管理与统一配置管理。
-
-Control Plane 契约与语言无关，正文位于 `spec/`。
-Java + Spring Boot 是主线，也是安装器使用的参考实现。
-
-Go 与 MoonBit 实现消费同一套 HTTP、认证、事件与持久化夹具，属于部分研究轨，尚未达到生产等价替代。
-下表的选型描述当前参考装配，不是架构强制的语言要求。
-
-| 方面 | 选型 |
-|------|------|
-| 参考实现 | Java 25 + Spring Boot（主线）；GraalVM native 为实验产物 |
-| 构建 | Maven |
-| 能力 | 聊天中转 + MCP 反向代理 + 权限裁决 + 审计 |
-| 协议 | HTTP/SSE + MCP Streamable HTTP 三通道 |
-| 配置 | ConfigService 三层作用域 instance / workspace / user（见 DEV-003） |
-| 约束 | **不做模块专属业务逻辑** |
-
-CP 三通道：
-
-| 通道 | 契约 |
-|------|------|
-| 聊天 | `POST /api/v1/chat` 加持久 `GET /api/v1/events?sessionId=` |
-| MCP 反向代理 | `POST /api/v1/mcp` |
-| 状态分发 | Runtime notification → UI SSE / Agent 透传 |
-
-- 聊天：单会话单活 emitter 加 generation；`done` 只结束 run；`heartbeat` 每 15 秒；并发上限满才返回 `409 CHAT_IN_PROGRESS`。
-- MCP 反向代理：认证 + tool-name 路由 + 三层转发。
-- 状态分发：Runtime notification 经 CP 分发到 UI SSE，或透传给 Agent。
-
-详见 DEV-014。
-
-### 1.5. 通信协议总结
-
-| 协议 | 用途 | 链路 | 关键契约 |
-|------|------|------|----------|
-| 持久 SSE + `POST /api/v1/chat` | 聊天 | UI ↔ CP ↔ Agent | 单活 emitter + generation |
-| MCP Streamable HTTP | Agent 工具调用 | Agent → CP → Runtime / 外部 | tool-name 路由 |
-| MCP notification | 状态同步 | Runtime → CP → UI / Agent | 无响应 |
-| HTTP (REST) | 文件操作、上传与管理 | UI → CP → Runtime | 二进制直传 |
-
-- 聊天：`GET /api/v1/events?sessionId=` 建会话长连接；`token` 增量推送，`done` 结束当前 run 但保留 SSE；同会话并发上限 `maxConcurrentRunsPerSession`（默认 2）。
-- MCP：JSON-RPC over HTTP，经 CP 反代，Agent 只认 CP 一个入口。
-- 通知：Runtime 发出，经 CP 分发到 UI 或 Agent，无响应预期。
-- REST：`/internal/v1/runtime/...`，二进制直传。
-
-MVP 不引入消息队列或 WS 网关等额外基础设施；集群扩展再按需加消息中间件。
-
-### 1.6. 设计备注
-
-- **统一 MCP 反向代理**：Agent 的全部 MCP 调用指向 CP 单一入口，CP 按工具名前缀路由后端；Agent 不感知后端分布。
-- **工具名命名空间**：`ToolNameRewriter` 给冲突的新工具加 `serverId__` 前缀（`read_file` ↔ `serverId__read_file`）；系统工具保留原名，无冲突零改名；映射落盘后永不晋升（见 DEV-016）。
-- **工具自发现**：Runtime 经标准 `tools/list` 暴露 Schema，Agent 经 CP 自动发现，零手动同步。
-- **零 MCP SDK 依赖（CP 侧）**：CP 是纯 HTTP 反代，直接解析 JSON-RPC 做权限检查与改写。
-
-## 2. 两流模型
-
-1. **指令流**：RPC 模式，request → execute → response；响应可以一次性，也可以流式（逐 token / 实时 stdout）。
-2. **状态流**：异步广播，无响应预期，一对多经 CP 分发。
+Agent 不直连后端，只认 CP 的一个逻辑入口。
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
-sequenceDiagram
-  participant Human
-  participant UI as UI (Vue)
-  participant CP as Control Plane
-  participant Agent as Agent (Python)
-  participant RT as Runtime (Rust)
-
-  Note over Human,RT: 场景 A: 聊天消息流 — 持久会话 SSE
-  UI->>CP: GET /api/v1/events?sessionId=xxx (会话级持久 SSE, heartbeat 15s)
-  Human->>UI: 输入消息 #1
-  UI->>CP: POST /api/v1/chat {sessionId, branchId, content} (202 + runId)
-  CP->>Agent: POST /internal/v1/agent/chat {stream:true, X-Request-Id, X-Chat-Run-Id}
-  Agent-->>CP: SSE stream (多个 token chunk, streaming=True)
-  CP-->>UI: SSE event: token (×n) → done (仅结束 run, SSE 保留)
-  Human->>UI: 输入消息 #2 (同一连接复用, 无需重建 SSE)
-
-  Note over Human,RT: 场景 B: 工具调用 (Agent → CP → RT, MCP 反向代理)
-  Agent->>CP: MCP tools/call (JSON-RPC over HTTP)
-  CP->>CP: 提取工具名 → 权限检查 → 请求改写
-  CP->>RT: 转发改写后请求（按 executionMode：docker per-request exec / windows-mxc / windows-host）
-  RT->>CP: MCP 响应
-  CP->>Agent: MCP 响应
-
-  Note over Human,RT: 场景 C: 文件操作 (UI → CP → Runtime via REST)
-  Human->>UI: 打开/上传文件
-  UI->>CP: REST POST /api/v1/...
-  CP->>RT: REST POST /internal/v1/runtime/workspaces/{ws_id}/files/...
-  RT->>CP: REST 响应
-  CP->>UI: REST 响应
+flowchart LR
+    A["Agent tools/call"] --> CP["CP POST /api/v1/mcp"]
+    CP --> OWN["CP 自有工具"]
+    CP --> RT["Runtime"]
+    RT --> SYS["系统工具"]
+    RT --> STD["stdio server（宿主进程）"]
+    RT --> REM["remote server"]
 ```
 
-状态流的链路是：Runtime 或 Workspace storage watcher → CP 的
-`POST /internal/v1/runtime/workspaces/{workspaceId}/events` → UI 的 Workspace SSE
-`GET /api/v1/workspaces/{workspaceId}/events`。
+- CP 解析 JSON-RPC、提取工具名、授权、路由与审计；不依赖 MCP SDK。
+- 逻辑入口无协议会话：CP 不签发 `mcp-session-id`；入站带该头时返回 `403 MCP_SESSION_INVALID`。
+- `tools/list` 合并系统、CP 自有、stdio 与 remote 工具，并建立 tool 到 server 的映射。
+- 每个条目携带 `_meta.xihe/catalog`：`namespace`、`loading`、`alwaysLoad`、`risk` 与中英 `displayName` / `description`。
+- 命名：系统工具用原名；冲突的 stdio / remote 工具加 `serverId__tool` 前缀，sticky 永不晋升。
+- pre-dispatch 依次过上下文、会话授予、授权与策略闸；拒绝返回 HTTP 200 加 `isError` 信封，码在 `structuredContent.code`。
+- 授权拒绝不建 invocation 与 approval；同时向会话 SSE 发 `tool_exec_denied` 或 `tool_exec_approval_required`。
+- 稳定桥由单点开关 `XIHE_TOOL_SEARCH_ENABLED` 控制（默认开）：deferred schema 只经 `tool_search` 输出，调用前核对本 Run 的 schema 指纹；搜索不是授权。
+- 远程 MCP：UI 发起 Authorization Code + PKCE；CP 存加密 refresh token，按 user / workspace / server 发短期 access token。
+- 出网只经 Runtime host-side connector；workspace sandbox 不直接出网。
+- 会话授予 PUT 是全量替换，`mcpServers`、`toolNames`、`skillIds`、`credentialIds` 四个键必须都出现，并带当前 revision。
+- stdio server 的唯一定义点是实例注册表；工作区只维护启用与关闭集合，`stdio-servers` 投影由 Runtime 拉取，不是用户写 API。
+- stdio v1 配置没有 `env` 字段，带 `env` 的写入返回 `400 STDIO_ENV_UNSUPPORTED`。
+- plugin runner 的 env 是独立生命周期：先 `env_clear`，只保留 OS 白名单键，再叠加 `PluginRunnerSpec.env`。
 
-ChatRun 独立走 Session SSE `GET /api/v1/events?sessionId=`；文件正文与目录树走 HTTP 或 MCP，不进入事件流。
+### 2.6. Session 与状态归属
 
-## 3. 统一 Session 与附件（摘要，详见 DEV-017）
+Session 是 CP 持有的会话容器，可选绑定 Workspace；Workspace 是独立资源。
 
-chat 与 workspace 可以在同一工作界面协作，但 Workspace 是独立资源，Session 只是可选绑定与上下文层。
+- 领域对象：Session、Branch、Message、ChatRun、Participant、Follow-up。
+- 每个 Session 恰有一个 root branch；派生会话由 `kind=spawn/fork` 与父 Session / Run 标识确定。
+- 消息投递记在 `messages.delivery`（TO / CC）；省略 `toParticipantIds` 用会话默认 TO，显式空数组是 message-only，不创建 Run。
+- 每个 AGENT TO 目标各起一个 Run；CC 与 HUMAN TO 只通知，不产生 Agent 回复。
+- Follow-up 是 CP-owned durable 队列，每 Session 至多一个 active child；使用队列的部署只运行一个 active CP 实例。
+- UI 路由是 `/workbench/:workspaceId/session/:sessionId`，没有独立的 `/chat` 路由。
+- 附件持久化到 `{base}/{sessionId}/{fileId}`，刷新后仍可渲染。
+- 切 Session 或 Workspace 时，以 CP 快照与投影收敛，不用旧异步响应拼状态。
 
-- Chat 用 `/chat/:sessionId`，Workspace 用 `/workspace/:workspaceId`。
-- Workspace 可以没有 Session；需要聊天时再选择或创建绑定该 Workspace 的 Session。
-- `useSessionStore` 承载服务端 Session 数据的 UI 本地视图；`useChatStore` / `useWorkspaceStore` 是视图层状态。
-- 附件持久化到后端 Session 专属空间（`{base}/{sessionId}/{fileId}`），刷新后仍可渲染。
+## 3. 跨模块契约要点
 
-## 4. 远程 MCP 与 OAuth 边界（摘要，详见 DEV-016/DEV-014）
+### 3.1. 主体、授权与冻结
 
-- UI 发起 Authorization Code + PKCE。
-- CP 保存加密 refresh token，按 user / workspace / server 发短期 access token。
-- Agent 只连 CP logical MCP endpoint；Runtime host-side connector 负责远程 MCP 出网；workspace sandbox 不直接出网。
-- Fake OAuth / Fake MCP 只作真实 integration / E2E fixture。
+- 主体链从 durable session、run、invocation 派生；请求头不能把 User caller 变成 Agent。
+- 授权在 capability atom 层求值（`PermissionAtomCatalog`），禁按角色名特判。
+- 会话授予五层：实例注册表、工作区可用池、Agent 模板或主体、`session_grants`、`chat_run_grants`。
+- 授予唯一读写面是 `GET|PUT /api/v1/sessions/{sessionId}/grant`；PUT 全量替换并带 revision。
+- `NULL` 表示继承上层，`[]` 表示显式不给；越界返回 `*_GRANT_OUT_OF_BOUNDS`，不静默截断。
+- Run admission 冻结 `chat_run_grants`；绑定 Run 的 `tools/list`、`tools/call`、`skill_read` 只读冻结值，缺冻结返回 `SESSION_GRANT_NOT_FROZEN`。
+- Agent 侧 caller gate 核验 Session → ChatRun → invocation 链、owner 与 active lease，不满足即 `TOOL_CONTEXT_MISMATCH`。
+- 用户直连 MCP 与 Agent-mediated 是两条独立授权路径，不能复用同一条链。
+- 审批面是 tool face、approval-policy 与 grant reuse：在册且 manual 弹审批，在册且 auto 放行并记 `allowed_by`。
+- Agent 主体的创建与绑定顺序固定：建主体 → 首绑工作区 → 建会话 → 再用 presets 增删角色。
+- 禁授原子门先于 cap 门：前者 `409 AGENT_PRINCIPAL_FORBIDDEN_ATOMS`，后者 `409 ROLE_BINDING_EXCEEDS_CAP`。
+- access token 携带 `users.token_version`，每请求按主键读用户行并比对；refresh token 走 `session_version`。
+- 禁用、软删或重置密码时 `token_version` 与 `session_version` 必须在同一事务 bump，否则旧令牌仍可用。
 
-## 5. ChatRun 与工具边界（摘要，详见 DEV-013/DEV-014）
+### 3.2. 终态、恢复与对账
 
-- `POST /api/v1/chat` 是唯一聊天提交入口。
-- `GET /api/v1/events?sessionId=` 是会话级持久 SSE；`done` 只结束当前 run。
-- CP 在 gate 通过后持久化 `ChatRun` 与 user `Message`，以 `(userId, sessionId, Idempotency-Key)` 幂等。
-- request hash 含所选 `branchId`，由 Run 与 Message 固化；`Message.runId` 关联 durable terminal outcome。
-- `success`、`error`、`partial`、`ambiguous` 是不同终态。
-- 连接断开且无法证明 provider 未执行时为 `ambiguous`，禁止自动 retry；人工确认后使用新 idempotency key。
-- UI 只在首个 token / reasoning / artifact 后创建 assistant bubble；空失败不会留下 ghost row。
-- 错误同时有 inline 状态和 Toast。
-- CP 按会话所在工作区推导 `toolMode`：无工作区会话为 `none`，工作区会话恒为 `workspace`；Run 冻结该值。
-- 外部 MCP / Skill 授予为空只表示零个外部工具，不关闭内置文件 / 命令工具面。
-- Agent MCP client 不跨 workspace 复用；无法隔离时 fail-fast。
+- Run 终态只有 `success`、`error`、`partial`、`ambiguous`；终态事务统一写 `terminal_at`。
+- 取消由 CP 自主收敛：并行转发 Agent 与 Runtime，终态只由 CP 写；崩溃遗留 `cancelling` 收敛为 `cancelled`。
+- 没有 lease 且超过宽限的非终态 run 收敛为 `ambiguous(CP_RECONCILED)`。
+- 连接断且无法证明 provider 未执行时为 `ambiguous`；禁止自动 retry，确认后用新幂等键。
+- Workspace Job 的 canonical state 在 `workspace_jobs`；`runtimeJobId` 只是 backend handle。
+- Runtime bootId 变化时跨重启 Job 落 `interrupted`，不自动重放，避免同一副作用执行两次。
+- Job output 分页按字节；容器销毁返回 `409 JOB_OUTPUT_LOST`，文件过期返回 `409 JOB_OUTPUT_EXPIRED`。
+- Checkpoint 事实分两层：Runtime 管影子 Git，CP 存切片记录；回滚句柄恒为 `sliceRef`。
+- 嵌套仓发现读面有 30 秒 TTL；声明、修改或删除根时立即 evict。
+- 事件 gap 时发 `snapshot_required`，UI 走 HTTP / MCP 重建。
+- UI 只在首个 token / reasoning / artifact 后创建 assistant 气泡，空失败不留 ghost row。
+
+### 3.3. 配置、凭证与出网
+
+- bootstrap / deploy env 与 ConfigService 业务配置是两层；域权威是 `ConfigService.DOMAINS`，不是 schema 文件集合。
+- 工作区运行时 env 由 CP 唯一解析，只落 `sandboxSpec.env`；Runtime 不读声明、不读 credential vault。
+- `secretRefs` 只允许本工作区 `WORKSPACE` 或 `INSTANCE` 凭证；secret 永不回显。
+- 请求只能覆盖已声明的非敏感键；未声明键返回 400，不能放大实例 allowlist。
+- `secretRefs` 在 spawn 前解析；授权缺失或凭证不可用 fail-closed，不回退宿主环境。
+- 审计与日志只记键名、来源层、值指纹或长度，异常文本也不带值。
+- env 与 DB 冲突显式呈现，不静默覆盖：env 锁定键返回 `409 CONFIG_ENV_LOCKED`，管理员锁定键返回 `409 CONFIG_KEY_LOCKED`。
+- Provider 凭据与 OAuth token 都在 CP；Runtime 与 Agent 不持有 Provider 凭据。
+- 受管 Node 供 stdio MCP 用：实例管理员显式安装固定版本，不改 `PATH`、不写注册表。
+
+### 3.4. 工具面与沙盒
+
+- 工具面由 CP 决定，Agent 不自造词表；外部 MCP 与 Skill 授予为空只表示零个外部工具，不关闭内置文件 / 命令工具面。
+- `toolMode` 由 CP 按会话所在工作区推导：无工作区为 `none`，工作区会话恒为 `workspace`，Run 冻结该值。
+- 沙盒按后端能力分级：`windows-mxc` 用 policy 路径白名单；`windows-host` 为 `canIsolateFilesystem=false`，只做路径守卫。
+- `windows-host` 与 `windows-mxc` 都必须由用户显式选择，不能由后端故障自动触发。
+- 后端能力由 Runtime 探测，CP 只透传 `available` 与 `unavailableReason`，不维护第二份能力常量表。
+- 工具清单不在文档抄快照：核对时起栈后读真实 `tools/list` 响应。
+- 稳定桥首轮 `tools[]` 只含 eager 工具与 `tool_search`、`tool_call`；deferred schema 不进首轮声明。
+- `tool_call` 只接受本 Run 已搜索到的 deferred 工具，指纹不符必须重搜。
+- 稳定分组是文件读写、目录浏览、命令执行、Job、Checkpoint 与事件。
+
+### 3.5. 已知边界
+
+- 共享工作区 v1 没有文件锁，靠 fork、branch、先声明再改与 checkpoint 协作。
+- Runtime 不感知 `docker` 容器内在飞 Job；CP durable 门仍是主防线。
+- `windows-host` 通道无 sandbox、无 policy 门；`windows-mxc` 的 stdio MCP 与 host 共用宿主 spawn，不能宣称已隔离。
+- Runtime 无 per-request trace，文件读取失败在 Runtime 侧零日志。
+- CP 自有网关工具没有 catalog 行，不追加 `mcp:` 通道资源。
+- `Fake OAuth` / `Fake MCP` 只是 fixture，不能当真实链路完成。
+
+### 3.6. 分支、模板与上下文
+
+- 每个 Session 恰有一个 root branch；message、run 与 projection 都带 `branch_id`。
+- 读快照的 `branchId` 与 `runId` 必须一致，冲突返回 `409 BRANCH_RUN_MISMATCH`。
+- 写事件的请求体不得自带 `branch_id`，由 CP 从 `correlation_id` 派生。
+- 上下文模板修订 append-only；Session 创建时钉住，Run admission 复制原子快照。
+- API Request 模板与会话连接绑定；未绑定会话返回 `409 API_TYPE_REBIND_REQUIRED`。
+- 手动 compact 必须带 `branchId`；活跃 run 返回 `409 BRANCH_LOCK`。
+
+## 4. 指针
+
+- 契约入口：`spec/README.md`；HTTP wire 与 schema：`spec/protocol/http/openapi.yaml`（源 `spec/protocol/http/src/`）。
+- 事件流：`spec/protocol/event-stream.md`；MCP：`spec/protocol/mcp.md`。
+- 模块边界与通信：`spec/architecture/module-boundaries.md`、`spec/architecture/communication.md`；会话：`spec/session/`。
+- 接口盘点：`docs/api/inventory.md` 与 `docs/api/mcp-tools.md`。
+- 代码锚点：`packages/ui`、`packages/agent`、`packages/control-plane`、`packages/runtime`。
+- 相邻专篇：UI 见 DEV-010，沙盒后端见 DEV-031，配置见 DEV-003，认证矩阵见 DEV-024，已知问题见 DEV-018，术语见 DEV-030 §4。

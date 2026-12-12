@@ -3,7 +3,7 @@
  * lint 规则豁免登记校验：每条 off 都必须登记，登记了就必须仍是 off。
  *
  * 判据：packages/ui/.oxlintrc.json 里**每一条 off** 都必须在
- * docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md
+ * docs/i18n/zh-Hans/DEV-010-ui-architecture.md
  * 的 `lint-rule-registry:begin` … `lint-rule-registry:end` 区间里有一行登记
  * （登记册自 AGENTS.md 外置，标记随表搬）；
  * 反之，登记了但配置里已不是 off ⇒ 也算不一致（登记会腐烂）。
@@ -23,7 +23,7 @@ const REGISTRY = join(
     "docs",
     "i18n",
     "zh-Hans",
-    "DEV-041-ui-engineering-gates.md",
+    "DEV-010-ui-architecture.md",
 );
 const BEGIN = "<!-- lint-rule-registry:begin -->";
 const END = "<!-- lint-rule-registry:end -->";
@@ -59,7 +59,7 @@ if (!region) {
             BEGIN +
             " … " +
             END +
-            "（在 docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md）",
+            "（在 docs/i18n/zh-Hans/DEV-010-ui-architecture.md）",
     );
     process.exit(2);
 }
