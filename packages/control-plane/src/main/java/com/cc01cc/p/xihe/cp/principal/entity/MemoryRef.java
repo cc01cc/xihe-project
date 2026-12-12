@@ -11,11 +11,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1916 / task-2005: a structured provenance reference of one memory.
+ * A structured provenance reference of one memory.
  *
  * <p>This class owns the storage shape and the bounded vocabulary. The write side lives in
- * {@code MemoryWriteService} (task-2006); lifecycle invalidation and export stay with their own task
- * slices (task-2007/2008). Keeping the check here means every caller — current or future — sees the
+ * {@code MemoryWriteService}; lifecycle invalidation and export have their own faces.
+ * Keeping the check here means every caller — current or future — sees the
  * same limits before the database CHECK decides, and the entity does not grow a second write path.</p>
  *
  * <p>{@code workspaceId}, {@code sessionId} and {@code runId} are provenance coordinates, not memory

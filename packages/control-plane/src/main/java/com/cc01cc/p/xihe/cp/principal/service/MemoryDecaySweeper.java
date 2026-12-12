@@ -20,12 +20,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1917: periodic TTL/decay sweeper. Expired unpinned rows become {@code stale}; nothing is
+ * Periodic TTL/decay sweeper. Expired unpinned rows become {@code STATE_STALE}; nothing is
  * physically deleted.
  *
- * <p>V269 deliberately keeps {@code stale} inside the content dedupe key (it is the transient state
- * a later write may revive); only {@code invalidated}/{@code superseded} release the key. This
- * sweeper therefore never claims "the content is free again" and never touches pinned rows: a pin
+ * <p>The content dedupe key deliberately keeps {@code STATE_STALE} (it is the transient state
+ * a later write may revive); only {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} release the key.
+ * This sweeper therefore never claims "the content is free again" and never touches pinned rows: a pin
  * means the operator wants it visible, so a declared TTL on a pinned row is ignored until the pin
  * is removed.</p>
  *

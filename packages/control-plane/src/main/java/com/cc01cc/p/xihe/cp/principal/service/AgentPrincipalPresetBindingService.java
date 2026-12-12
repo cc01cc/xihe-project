@@ -35,20 +35,20 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * PLAN-0667 M1: the agent-principal <b>role binding</b> surface.
+ * The agent-principal <b>role binding</b> surface.
  *
  * <p>Why a service of its own instead of widening {@code BindingAdminService}: the user binding
- * surface (PLAN-0610) is a full-replacement set operation with owner/last-super-admin invariants
+ * surface is a full-replacement set operation with owner/last-super-admin invariants
  * that say nothing about an agent principal. This surface is a small row-level CRUD whose whole
- * contract is "one binding in, one materialization out", so the two are kept apart (design D1(b);
- * {@code BindingController} stays user-only and unchanged).</p>
+ * contract is "one binding in, one materialization out", so the two are kept apart:
+ * {@code BindingController} stays user-only and unchanged.</p>
  *
  * <p>Invariants enforced here, not in the controller:</p>
  * <ol>
  *   <li><b>Forbidden atoms</b> — a role carrying any atom of
  *       {@link PermissionAtomCatalog#agentPrincipalForbiddenAtoms()} is refused with
  *       {@code 409 AGENT_PRINCIPAL_FORBIDDEN_ATOMS}; the detail lists atom <em>names</em> only
- *       (never resources). The list is consumed from the catalog, never copied (T0.4).</li>
+ *       (never resources). The list is consumed from the catalog, never copied.</li>
  *   <li><b>Seed roles are immutable</b> — deleting a binding whose role has {@code is_system=true}
  *       answers {@code 409 ROLE_BINDING_IMMUTABLE}, because such a binding is part of the agent's
  *       baseline capability.</li>
@@ -56,9 +56,8 @@ import java.util.UUID;
  *       {@code 409 ROLE_BINDING_EXISTS} before the unique key would surface as a 500.</li>
  *   <li><b>Immediate effect</b> — every write calls {@link PresetGrantMaterializer#materializeSubject}
  *       <b>in the same transaction</b>, so the agent's next session already evaluates the new
- *       grants. This is the property M4 checks on the real stack; it is asserted here first
- *       (integration test), because "materialization latency" is exactly the kind of bug that only
- *       shows up hours later otherwise.</li>
+ *       grants. An integration test pins that property, because "materialization latency" is exactly
+ *       the kind of bug that only shows up hours later otherwise.</li>
  * </ol>
  */
 @Service
@@ -132,7 +131,7 @@ public class AgentPrincipalPresetBindingService {
     /**
      * Bind one role to one agent principal and materialize the subject in the same transaction.
      *
-     * <p>PLAN-0667 addendum (Lead ruling 2026-11-05, real-stack gap 2): the request body carries only
+     * <p>The request body carries only
      * {@code roleId}; the <b>scope is derived server-side from the authorization context</b> —
      * a workspace context means workspace scope, no context means the instance scope (which needs the
      * instance-tier atom). Letting the client send {@code scopeType}/{@code scopeId} would hand the
@@ -160,7 +159,7 @@ public class AgentPrincipalPresetBindingService {
                 .filter(found -> found.getDisabledAt() == null)
                 .orElseThrow(AgentPrincipalPresetBindingService::principalNotFound);
         atomPolicy.assertWithinCap(principal.getId(), roleId, scope.id());
-        // task-971: binding a role to an agent principal is agent-template materialization, not a
+        // Binding a role to an agent principal is agent-template materialization, not a
         // human grant — the judge is "may an agent hold these atoms + may the caller administer this
         // agent tier", never the human subset rule (an agent preset deliberately carries
         // action:clone, which the caller does not hold). The forbidden-atoms 409 already ran above.
@@ -209,7 +208,7 @@ public class AgentPrincipalPresetBindingService {
                 .filter(candidate -> principalId.equals(candidate.getSubjectId()))
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "ROLE_BINDING_NOT_FOUND",
                         "Role binding not found"));
-        // PLAN-0673 M1 lock protocol: unbind takes the SAME locks in the SAME order as bind and as
+        // Lock protocol: unbind takes the SAME locks in the SAME order as bind and as
         // GrantPresetAdminService.update — instance mutex → role row — so a role definition change and a
         // binding write cannot interleave (TOCTOU on the atoms read for materialisation).
         owners.lockSingleton().orElseGet(() -> owners.save(new InstanceOwner()));

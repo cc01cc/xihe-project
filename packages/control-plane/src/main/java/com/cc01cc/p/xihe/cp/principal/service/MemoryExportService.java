@@ -19,7 +19,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * task-2008: the user's own memory export/delete face.
+ * The user's own memory export/delete face.
  *
  * <p>This service deliberately bypasses {@code AgentMemoryService}'s agent-only CRUD. The user
  * partition ({@code owner_kind=user}) and the shared partition ({@code owner_kind=agent_user}) are
@@ -66,8 +66,8 @@ public class MemoryExportService {
     }
 
     /**
-     * The exported bundle. {@code format} is deliberately JSON in this draft: the wire must not
-     * grow a Markdown renderer before the contract owner (task-2009) freezes the shape.
+     * The exported bundle. {@code format} is deliberately JSON: the wire must not
+     * grow a Markdown renderer before the export contract freezes that shape.
      */
     public record MemoryExport(String format, UUID userId, Instant exportedAt,
                                List<ExportedMemory> memories) {
@@ -103,8 +103,9 @@ public class MemoryExportService {
 
     /**
      * Export every live memory owned by the authenticated user. Candidate rows stay out because they
-     * were never visible; invalidated rows stay out because their authority was revoked. Stale and
-     * superseded rows remain the user's own history and are exportable.
+     * were never visible; invalidated rows stay out because their authority was revoked.
+     * {@code STATE_STALE} and {@code STATE_SUPERSEDED} rows remain the user's own history and are
+     * exportable.
      */
     @Transactional(readOnly = true)
     public MemoryExport export(UUID userId) {

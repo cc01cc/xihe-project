@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
 /**
- * task-1914: the two clone modes.
+ * The two clone modes.
  *
  * <p>{@code mode=template} derives a template from a live principal and creates no Agent.
  * {@code mode=runtime} creates a sibling Agent whose frozen snapshot is the source principal's

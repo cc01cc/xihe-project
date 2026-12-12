@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1914: preset rows for the template table; scoped exactly like the template. */
+/** Preset rows for the template table; scoped exactly like the template. */
 @Repository
 public interface AgentTemplatePresetRepository extends JpaRepository<AgentTemplatePreset, UUID> {
 

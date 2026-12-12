@@ -13,7 +13,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1914: the permission atom set a template draws from.
+ * The permission atom set a template draws from.
  *
  * <p>The create path copies {@code permissions} into the frozen principal snapshot. Keeping the
  * atoms in their own row (rather than inline in the template) preserves the existing

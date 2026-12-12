@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * task-2006: the structured provenance refs of one memory write.
+ * The structured provenance refs of one memory write.
  *
  * <p>Ref validation is server-side: the caller cannot supply an unbounded locator, an arbitrary
  * {@code ref_kind}, or an excerpt hash without its locator. Writing is idempotent on the same

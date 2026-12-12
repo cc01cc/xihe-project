@@ -13,11 +13,11 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * D-2002: the single "may this Agent act now?" admission.
+ * The single "may this Agent act now?" admission.
  *
- * <p>{@code AgentPrincipalService#requireActivePrincipal} predated this card and only checked
- * {@code disabled_at}; lifecycle disable also has to stop every runtime side effect. Every new
- * admission site calls this guard, while the existing service delegate stays for compatibility.
+ * <p>{@code disabled_at} is not enough on its own: a lifecycle disable also has to stop every
+ * runtime side effect. Every admission site calls this guard (or shares
+ * {@link #isActivelyUsable}); {@code AgentPrincipalService#requireActivePrincipal} delegates here.
  */
 @Service
 public class AgentAvailabilityGuard {

@@ -8,11 +8,11 @@ import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0629 M1 (D29-33): the <b>single</b> place that decides what "the same memory" means.
+ * The <b>single</b> place that decides what "the same memory" means.
  *
- * <p>Dedupe is {@code (type, sha256(normalized content))}, so the normalisation rule is a contract,
- * not an implementation detail — two visually identical strings must hash identically, and two
- * different assertions must never collide. The frozen rule (user ruling 2026-11-02) is:</p>
+ * <p>Dedupe is {@code sha256(normalised content)} inside one owner tuple, so the normalisation rule is
+ * a contract, not an implementation detail — two visually identical strings must hash identically, and
+ * two different assertions must never collide. The rule is:</p>
  *
  * <ol>
  *   <li>Unicode <b>NFC</b> (composed form — the same text typed on macOS and Windows must agree);</li>
@@ -23,8 +23,8 @@ import java.util.regex.Pattern;
  *       characters would otherwise let one assertion masquerade as many;</li>
  *   <li>after removing zero-width characters, collapse whitespace <b>once more</b>, because the
  *       removal can leave two spaces adjacent ({@code "a\u200B b"} → {@code "a  b"} without it);</li>
- *   <li><b>case is preserved</b> — the ruling rejected case folding because it would change what a
- *       {@code fact} means ("Fact" and "fact" can be different assertions).</li>
+ *   <li><b>case is preserved</b> — case folding is rejected deliberately because it would change what
+ *       an assertion means ("Fact" and "fact" can be different assertions).</li>
  * </ol>
  *
  * <p>{@code content_sha256} is always produced here, from the normalised text, over UTF-8 bytes, as

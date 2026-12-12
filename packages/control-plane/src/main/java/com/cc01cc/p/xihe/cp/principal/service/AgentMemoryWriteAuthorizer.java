@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 /**
- * BL-345 (user ruling 2026-11-06): the one gate for writing agent memory.
+ * The one gate for writing agent memory.
  *
  * <p>Two atoms, with a fixed <b>negative priority</b>:</p>
  * <ol>

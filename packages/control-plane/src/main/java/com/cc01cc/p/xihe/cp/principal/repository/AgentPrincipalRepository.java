@@ -19,15 +19,16 @@ public interface AgentPrincipalRepository extends JpaRepository<AgentPrincipal, 
      * The default list view filters on the audit creator. The column is a
      * {@code uuid} behind {@code UuidStringConverter}, so plain equality (no {@code IgnoreCase}
      * — it would emit {@code lower(uuid)} and fail on Postgres) binds as a uuid and keeps the
-     * V42 index usable. Visibility only — authorization is still atoms + memberships + bindings.
+     * {@code idx_agent_principals_created_by_user} index usable. Visibility only — authorization is
+     * still atoms + memberships + bindings.
      */
     List<AgentPrincipal> findByCreatedByUserId(String createdByUserId);
 
-    /** D-2002: the owner field is the visibility/governance relation, never the creator audit. */
+    /** The owner field is the visibility/governance relation, never the creator audit. */
     List<AgentPrincipal> findByAgentOwnerUserId(UUID agentOwnerUserId);
 
     /**
-     * task-1926: the principals a template is actually referenced by. {@code templateId} is a TEXT
+     * The principals a template is actually referenced by. {@code templateId} is a TEXT
      * column holding the template id string, so the caller passes the string form it stored — the
      * query never casts a uuid into text (that would defeat the index and could match a prefix).
      */

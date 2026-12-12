@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * D-2002 Agent Owner resolution and transfer.
+ * Agent Owner resolution and transfer.
  *
  * <p>The creator column is provenance only. A principal's owner is frozen at creation from the
  * first ACTIVE human in: creator, nearest human org-unit ancestor, workspace WS_OWNER, instance

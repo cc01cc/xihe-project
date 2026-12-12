@@ -25,21 +25,21 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * PLAN-0667 M2: the agent-principal <b>skill binding</b> surface.
+ * The agent-principal <b>skill binding</b> surface.
  *
- * <p>It reuses the PLAN-0628 skill tables (there is exactly one binding store: {@code skill_bindings}
+ * <p>It reuses the skill tables (there is exactly one binding store: {@code skill_bindings}
  * with {@code subject_type='agent_principal'}), but not {@code SkillBindingService}, because that
  * service authorizes through capability atoms ({@code instance:admin}/{@code workspace:admin}) while
- * this surface is gated by {@code MANAGE_AGENT_PRINCIPALS}/{@code MANAGE_WORKSPACE_AGENTS} (the N1
- * decision). Sharing the table while keeping the authorization doors separate is the point.</p>
+ * this surface is gated by {@code MANAGE_AGENT_PRINCIPALS}/{@code MANAGE_WORKSPACE_AGENTS}.
+ * Sharing the table while keeping the authorization doors separate is the point.</p>
  *
- * <p>PLAN-0680: the binding is dual-axis. The scope is still <b>server-derived</b>, never accepted
+ * <p>The binding is dual-axis. The scope is still <b>server-derived</b>, never accepted
  * from the caller: a workspace authorization context writes {@code workspace(caller.workspaceId)},
- * while its absence writes {@code instance}. A workspace-private definition is bindable only inside
- * its own workspace; any other workspace's private definition is indistinguishable from a missing
- * skill ({@code 404 SKILL_NOT_FOUND}, no existence leak). The former
- * {@code 400 SKILL_DEFINITION_OUT_OF_SCOPE} is retired on this surface only — the user-facing
- * {@code /api/v1/skill-bindings} surface still returns it.</p>
+ * and an absent context writes {@code instance}. A workspace-private definition is bindable only
+ * inside its own workspace; any other workspace's private definition is indistinguishable from a
+ * missing skill ({@code 404 SKILL_NOT_FOUND}, no existence leak). This surface never answers
+ * {@code 400 SKILL_DEFINITION_OUT_OF_SCOPE}; the user-facing
+ * {@code /api/v1/skill-bindings} surface still does.</p>
  */
 @Service
 public class AgentPrincipalSkillBindingService {
@@ -110,19 +110,20 @@ public class AgentPrincipalSkillBindingService {
         AccessScope scope = deriveScope(authWorkspaceId, instanceTier, canManageWorkspace);
         Skill skill = skills.findById(skillId).orElseThrow(
                 AgentPrincipalSkillBindingService::skillNotFound);
-        // I-6 (task-222): the personal layer is never bindable here, on either axis, and the answer
-        // is the same 404 as a missing id (openapi.yaml:726-728). Explicit because A2/D-1019 stores
+        // The personal layer is never bindable here, on either axis, and the answer
+        // is the same 404 as a missing id (the skill-binding operations in
+        // spec/protocol/http/src/paths/agent.yaml). Explicit because a user-scope definition stores
         // the owner in definition_scope_user_id and leaves definition_scope_id NULL: the workspace
         // arm below is a "id != null && id != scope" test, so a user row would have slipped through
-        // it and been bound at instance scope (the fork with /api/v1/skill-bindings, which I-4
-        // already closed).
+        // it and been bound at instance scope (the fork with /api/v1/skill-bindings, which refuses
+        // the same row).
         if (Skill.DEFINITION_SCOPE_USER.equals(skill.getDefinitionScopeType())) {
             throw skillNotFound();
         }
         // Fixed-order visibility + atom-source restriction: a private definition participates only
         // in its own workspace. Anything else — including a workspace context absent — is a 404 so
-        // the caller cannot probe another workspace's skill library (the old visible/400,
-        // invisible/404 split leaked existence).
+        // the caller cannot probe another workspace's skill library; answering 400 for a
+        // visible-but-forbidden row would leak its existence.
         if (skill.getDefinitionScopeId() != null
                 && !skill.getDefinitionScopeId().equals(scope.id())) {
             throw skillNotFound();
@@ -180,7 +181,8 @@ public class AgentPrincipalSkillBindingService {
         if (instanceTier) {
             return true;
         }
-        // 404 防存在性泄露；角色面 403 的差异见 design.md:171（R-10 只本面 retired）
+        // A row outside the caller's scope answers 404, never 403: the filter drops it and the
+        // caller cannot tell, so a workspace-tier caller never learns another workspace's row exists.
         return SkillBinding.SCOPE_WORKSPACE.equals(row.getScopeType())
                 && row.getScopeId() != null
                 && row.getScopeId().equals(authWorkspaceId);
@@ -228,11 +230,10 @@ public class AgentPrincipalSkillBindingService {
                 && row.getScopeId() != null
                 ? workspaces.findById(row.getScopeId()).map(w -> w.getName()).orElse(null)
                 : null;
-        // 2026-11-12 (task-234): the value is `instance` for "not a workspace-private definition",
+        // The value is `instance` for "not a workspace-private definition",
         // i.e. the shared instance library — same word as the contract enum
-        // (openapi.yaml AgentPrincipalSkillBindingView.sourceType enum [workspace, instance]). The old
-        // literal `personal` meant exactly this and was renamed because the V156 type=user personal
-        // layer made it ambiguous. A user row never reaches this method: bind() refuses it above (I-6).
+        // (AgentPrincipalSkillBindingView.sourceType [workspace, instance]). A user-scope row never
+        // reaches this method: bind() refuses it above.
         return new AgentSkillBindingView(row.getId(), row.getSubjectId(), skill.getId(), skill.getName(),
                 skill.getDescription(), workspaceDefinition ? "workspace" : "instance", sourceName,
                 row.getScopeType(), row.getScopeId(), scopeName,

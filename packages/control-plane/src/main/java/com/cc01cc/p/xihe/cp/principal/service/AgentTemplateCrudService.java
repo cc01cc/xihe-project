@@ -43,8 +43,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1914: template row CRUD, split out of {@link AgentTemplateService} so the read/snapshot
- * service stays near its pre-existing size. The write gates live here, in one place; the read
+ * Template row CRUD, split out of {@link AgentTemplateService} so the read/snapshot
+ * service stays bounded. The write gates live here, in one place; the read
  * path delegates only for snapshot construction.
  */
 @Service
@@ -254,7 +254,7 @@ public class AgentTemplateCrudService {
         if (AgentTemplate.STATUS_ARCHIVED.equals(row.getStatus())) {
             return AgentTemplateView.from(row);
         }
-        // task-1926: archiving a template that live principals still reference is allowed — their
+        // Archiving a template that live principals still reference is allowed — their
         // frozen snapshot keeps working — but the count goes into the audit row so "why did this
         // disappear from the picker while N agents still run it" is answerable later.
         long referencedBy = principals.findByTemplateId(templateId.toString()).size();
@@ -266,7 +266,7 @@ public class AgentTemplateCrudService {
     }
 
     /**
-     * task-1914 `save-as-template`: only the configuration fields leave the principal. Memory,
+     * {@code save-as-template}: only the configuration fields leave the principal. Memory,
      * calendar, notebook, token, run, session, audit and credentials are deliberately not read.
      */
     @Transactional

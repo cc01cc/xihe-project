@@ -41,7 +41,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * D-2002: the only Agent disable/enable writer.
+ * The only Agent disable/enable writer.
  *
  * <p>Disable is a terminal boundary for new work, not just a flag: every live run token is
  * revoked, every in-flight run is driven through the existing cancellation service, every
@@ -127,17 +127,18 @@ public class AgentLifecycleService {
     }
 
     /**
-     * task-1853: a human account disable cascades into its personal Agents. The caller already
+     * A human account disable cascades into its personal Agents. The caller already
      * locked the instance owner and the target user, and must keep the cascade in that transaction
      * so a half-applied account disable cannot leave a live Agent. This overload therefore
-     * deliberately skips {@link #requireLifecycleAuthority}: the authority was the human lifecycle
+     * deliberately skips {@link #requireLifecycleAuthority}: the authority is the human lifecycle
      * guard chain (self / instance owner / last admin / workspace owner / Agent owner transfer), not
      * the Agent governance atoms. Every other step is the same single writer.
      *
-     * <p>V247 rejects an ownerless or inactive-owned Agent on every write, and the retiring account
-     * is about to become DISABLED, so the replacement owner is written under the same row lock as
-     * the disable. An already-disabled Agent still gets the transfer (its owner must stay an ACTIVE
-     * human) but reports {@code false} because this call did not perform the disable transition.</p>
+     * <p>The owner trigger rejects an ownerless or inactive-owned Agent on every write, and the
+     * retiring account is about to become DISABLED, so the replacement owner is written under the
+     * same row lock as the disable. An already-disabled Agent still gets the transfer (its owner
+     * must stay an ACTIVE human) but reports {@code false} because this call did not perform the
+     * disable transition.</p>
      *
      * <p>The audit actor is the human whose account is being disabled, not the administrator,
      * because the cascade is a consequence of that account's lifecycle, not an administrative act
@@ -188,7 +189,7 @@ public class AgentLifecycleService {
                 cancelledProjections++;
             }
         }
-        // D-2002: only this Agent's live runs are cancelled. A session may host several Agents;
+        // Only this Agent's live runs are cancelled. A session may host several Agents;
         // cancelling every run of the session would stop unrelated work.
         List<com.cc01cc.p.xihe.cp.chat.entity.ChatRun> liveRuns = runs
                 .findByAgentPrincipalIdAndStatusIn(principalId,
@@ -300,13 +301,13 @@ public class AgentLifecycleService {
     }
 
     /**
-     * task-2022: disable also stops the Agent's future calendar reminders. The Agent still owns the
+     * Disable also stops the Agent's future calendar reminders. The Agent still owns the
      * calendar rows; only the reminder projection stops, so this calls the disable-specific
      * {@code cancelUnpublished} (already-published occurrences stay) rather than the user event
      * {@code cancel}.
      *
      * <p>A single failure never rolls back the disable: it is logged with the event id and counted,
-     * matching the task-1985 failure-path convention, and the loop continues with the other events.</p>
+     * and the loop continues with the other events.</p>
      */
     private int cancelCalendarReminders(UUID principalId, java.util.List<String> failures) {
         int cancelled = 0;
@@ -325,7 +326,7 @@ public class AgentLifecycleService {
         return cancelled;
     }
 
-    /** task-1855/D-2002: every live Agent-owned time source stops in the disable transaction. */
+    /** Every live Agent-owned time source stops in the disable transaction. */
     private int cancelScheduledTasks(UUID principalId) {
         int cancelled = 0;
         for (ScheduledTask task : scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
@@ -351,7 +352,7 @@ public class AgentLifecycleService {
     }
 
     /**
-     * D-2002 queued wakeup: the time projection is cancelled above, and a delivery that is already
+     * Queued wakeup: the time projection is cancelled above, and a delivery that is already
      * pending must not wake the Agent after the disable commits. The store owns the closed UPDATE;
      * lifecycle only supplies the owner/participant identity.
      */
@@ -392,7 +393,7 @@ public class AgentLifecycleService {
     private void requireLifecycleAuthority(UUID actorId, UUID principalId) {
         AgentPrincipal principal = principals.findById(principalId).orElseThrow(this::notFound);
         boolean superAdmin = authz.isInstanceSuper(actorId);
-        // D-2002 / task-1855: the stored lifecycle atom is delegable; ownership remains a
+        // The stored lifecycle atom is delegable; ownership remains a
         // field-derived fallback. A renamed role or an org-unit grant must not silently lose the
         // previous instance-admin path, so both the instance atom and the concrete ownership
         // resource are checked through RequesterAuthority.
@@ -402,7 +403,7 @@ public class AgentLifecycleService {
         boolean instanceManager = requesterAuthority != null && actorId != null
                 && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, null);
-        // D-206: a workspace admin may change the lifecycle of a principal its workspace binds.
+        // A workspace admin may change the lifecycle of a principal its workspace binds.
         // The atom is workspace-scoped, so it is evaluated per binding workspace — never at
         // instance scope, which would silently widen the grant.
         boolean workspaceManager = requesterAuthority != null && actorId != null

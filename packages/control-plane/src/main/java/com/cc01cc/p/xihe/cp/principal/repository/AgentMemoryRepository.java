@@ -12,34 +12,33 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1916 / V267: memory rows are read through the owner tuple — the agent shapes key on
+ * Memory rows are read through the owner tuple — the agent shapes key on
  * {@code principal_id}, the user shape on {@code user_id}. The workspace is not a key: the same agent
  * principal sees one memory set everywhere it is bound, and authorization is decided by the caller.
  *
  * <p>Every finder carries the owner predicate, so a query cannot accidentally cross the ownership
- * boundary. The current CP chain writes only {@code owner_kind=agent}; other owner shapes wait for
- * their own task slices.</p>
+ * boundary. The current CP chain writes only {@code owner_kind=agent}; the other owner shapes are
+ * storage vocabulary without a writer yet.</p>
  */
 @Repository
 public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> {
 
     /**
-     * D29-32 dedupe probe: live rows only (a soft-deleted row must not block a re-write).
+     * Dedupe probe: live rows only (a soft-deleted row must not block a re-write).
      *
      * <p>Key is {@code (principal, content_sha256)}: the same sentence is the same assertion
      * regardless of channel or of the workspace the write came from.</p>
      *
-     * <p>V269 (D-2009 §3) additionally removes {@code invalidated}/{@code superseded} rows from the
-     * database dedupe key ({@code stale} stays in, as a transient decay state). This finder still
-     * matches every live row, so task-2007 must switch its probe to the V269 terminal-state predicate
-     * together with the lifecycle read side; doing it here would change write semantics owned by
-     * that slice.</p>
+     * <p>The uniqueness key excludes {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} rows
+     * ({@code STATE_STALE} stays in, as a transient decay state). This finder still matches every live
+     * row, so the caller applies the terminal-state predicate; folding it in here would change write
+     * semantics that belong to the lifecycle read side.</p>
      */
     Optional<AgentMemory> findByOwnerKindAndPrincipalIdAndContentSha256AndDeletedAtIsNull(
             String ownerKind, UUID principalId, String contentSha256);
 
     /**
-     * PLAN-0629 M1-6 idempotency probe: has this exact passive write already landed? The natural key is
+     * Idempotency probe for a passive write: has this exact one already landed? The natural key is
      * {@code source_ref} ({@code passive.<mode>:<sessionId>:<compaction cursor>}), which is why the same
      * session end cannot write twice even when the summary text differs between attempts. Live rows
      * only — a rejected (soft-deleted) candidate must not block a later write.
@@ -47,24 +46,25 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
     boolean existsByOwnerKindAndPrincipalIdAndSourceRefAndDeletedAtIsNull(
             String ownerKind, UUID principalId, String sourceRef);
 
-    /** D29-34 injection read: pinned first, then freshest; only the requested status. */
+    /** Injection read: pinned first, then freshest; only the requested status. */
     List<AgentMemory> findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
             String ownerKind, UUID principalId, String lifecycleState);
 
     /**
-     * task-1917 decay sweep: the live rows that may still expire. Pinned rows are filtered in the
+     * Decay sweep: the live rows that may still expire. Pinned rows are filtered in the
      * service so "pinned never decays" is visible next to the expiry rule rather than hidden in a
      * repository name.
      */
     List<AgentMemory> findByLifecycleStateInAndDeletedAtIsNull(List<String> lifecycleStates);
 
     /**
-     * task-2007 injection read: the one predicate the read face uses. Active is the only injectable
-     * lifecycle state; {@code stale}/{@code superseded}/{@code invalidated}/{@code candidate} are
-     * deliberately absent. {@code injectable} is kept here as well so a later sensitive-class gate
+     * The one predicate the injection read face uses. Active is the only injectable
+     * lifecycle state; {@code STATE_STALE}/{@code STATE_SUPERSEDED}/{@code STATE_INVALIDATED} are
+     * deliberately absent, and {@code STATE_CANDIDATE} is excluded with them.
+     * {@code injectable} is kept here as well so a later sensitive-class gate
      * cannot be bypassed by a direct repository call.
      *
-     * <p>task-1917: the declared validity window is part of the same predicate. A row whose
+     * <p>The declared validity window is part of the same predicate. A row whose
      * {@code expiresAt}/{@code validTo} is in the past is no longer in effect, and a row whose
      * {@code validFrom} is still in the future has not started. The row stays in the store — the
      * decay sweep owns its lifecycle state — and only this read excludes it. {@code now} is a query
@@ -88,7 +88,7 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
             @Param("lifecycleState") String lifecycleState,
             @Param("now") Instant now);
 
-    /** task-1931: the data subject's own {@code user} partition. */
+    /** The data subject's own {@code user} partition. */
     @Query("""
             SELECT memory FROM AgentMemory memory
             WHERE memory.ownerKind = :ownerKind
@@ -107,7 +107,7 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
             @Param("lifecycleState") String lifecycleState,
             @Param("now") Instant now);
 
-    /** task-1931: one Agent's rows for one verified acting user. */
+    /** One Agent's rows for one verified acting user. */
     @Query("""
             SELECT memory FROM AgentMemory memory
             WHERE memory.ownerKind = :ownerKind
@@ -129,7 +129,7 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
             @Param("now") Instant now);
 
     /**
-     * PLAN-0629 M1-5 "归档" view: the same ordering but <b>including</b> soft-deleted rows, so the API
+     * The archive view: the same ordering but <b>including</b> soft-deleted rows, so the API
      * can show what was archived (and only the API: injection keeps using the live-only finder above).
      * Candidates stay excluded by the status filter — they are invisible to every listing.
      */

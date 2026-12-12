@@ -12,15 +12,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-2007: the single read face for injectable memory.
+ * The single read face for injectable memory.
  *
- * <p>The injection path used to call {@link AgentMemoryRepository} directly, which made every new
- * lifecycle state a chance for one caller to forget a predicate. This service owns the complete
+ * <p>The injection path must not call {@link AgentMemoryRepository} directly, which would make every
+ * new lifecycle state a chance for one caller to forget a predicate. This service owns the complete
  * selection rule: one agent owner, {@code lifecycle_state=active}, not soft-deleted, and explicitly
- * {@code injectable=true}. Candidates and the failure states ({@code stale}, {@code superseded},
- * {@code invalidated}) are therefore absent before any budget or ordering logic runs.</p>
+ * {@code injectable=true}. Candidates and the failure states ({@code STATE_STALE},
+ * {@code STATE_SUPERSEDED}, {@code STATE_INVALIDATED}) are therefore absent before any budget or
+ * ordering logic runs.</p>
  *
- * <p>task-1917 adds the declared validity window to the same rule: a row past {@code expiresAt}/
+ * <p>The declared validity window is part of the same rule: a row past {@code expiresAt}/
  * {@code validTo}, or before its {@code validFrom}, is not injected even while its lifecycle state is
  * still {@code active}. The predicate reads the JVM clock once per call; tests seed timestamps on
  * either side of the current instant instead of waiting for a sweep.</p>
@@ -54,7 +55,7 @@ public class MemoryReadService {
                 AgentMemory.STATE_ACTIVE, now());
     }
 
-    /** task-1931: the subject's own {@code user} partition. */
+    /** The subject's own {@code user} partition. */
     @Transactional(readOnly = true)
     public List<AgentMemory> injectableUserMemories(UUID userId) {
         if (userId == null) {
@@ -64,7 +65,7 @@ public class MemoryReadService {
                 AgentMemory.STATE_ACTIVE, now());
     }
 
-    /** task-1931: the shared partition, scoped to this Agent plus this subject user. */
+    /** The shared partition, scoped to this Agent plus this subject user. */
     @Transactional(readOnly = true)
     public List<AgentMemory> injectableAgentUserMemories(UUID principalId, UUID subjectUserId) {
         if (principalId == null || subjectUserId == null) {

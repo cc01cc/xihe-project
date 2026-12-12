@@ -12,18 +12,18 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * PLAN-0667: the single authorization entry point for the agent-principal binding surfaces
+ * The single authorization entry point for the agent-principal binding surfaces
  * (roles + skills).
  *
- * <p>Exactly two tiers, no bypass: {@code MANAGE_AGENT_PRINCIPALS} (N1, instance tier) or
+ * <p>Exactly two tiers, no bypass: {@code MANAGE_AGENT_PRINCIPALS} (instance tier) or
  * {@code MANAGE_WORKSPACE_AGENTS} evaluated in a workspace. The optional {@code workspaceId} is an
- * <b>authorization context only</b> (same pattern as the V107 memory face); a binding's storage key
+ * <b>authorization context only</b> (the same pattern as the memory face); a binding's storage key
  * comes from its own {@code scopeType}/{@code scopeId}, never from this parameter.</p>
  *
  * <p>Everything that both controllers must agree on lives here — the tier evaluation, the
  * "actor != subject" rule, the instance-tier visibility rule and the workspace visibility lookup —
- * so a future tweak cannot land on one surface only. {@code BindingController} (user bindings,
- * PLAN-0610) is deliberately not routed through this class: it keeps its own user-only contract.</p>
+ * so a future tweak cannot land on one surface only. {@code BindingController} (user bindings)
+ * is deliberately not routed through this class: it keeps its own user-only contract.</p>
  */
 @Component
 public class AgentPrincipalBindingAuthority {
@@ -73,12 +73,12 @@ public class AgentPrincipalBindingAuthority {
         return new Caller(actor, actorUuid, principal, workspace, instanceTier);
     }
 
-    /** True when the caller may act in that workspace (used for row-scope decisions on delete). */
     /**
-     * BL-351: the authorizing workspace may arrive as {@code X-Workspace-Id} (preferred, resolved by
-     * {@link com.cc01cc.p.xihe.cp.config.TenantContextInterceptor}) or as the legacy {@code ?workspaceId}
-     * query parameter. Header wins; a conflicting pair is a client error (400), never a silent pick —
-     * the two values name different authorization scopes, so choosing one could broaden authority.
+     * The authorizing workspace may arrive as {@code X-Workspace-Id} (preferred, resolved by
+     * {@link com.cc01cc.p.xihe.cp.config.TenantContextInterceptor}) or as the {@code ?workspaceId}
+     * query parameter. Header wins; a conflicting pair is a client error (400), never a silent
+     * pick — the two values name different authorization scopes, so choosing one could broaden
+     * authority.
      */
     private static UUID resolveAuthorizingWorkspace(String workspaceIdValue) {
         String header = "header".equals(TenantContext.getWorkspaceSource())
@@ -109,7 +109,7 @@ public class AgentPrincipalBindingAuthority {
         }
         boolean visible = agentPrincipalService.listWorkspaceAgents(actor, workspace).stream()
                 .anyMatch(view -> principal.equals(view.principalId()))
-                // 创建者首绑权（BL-352）：放宽的是**可见性**，不是**管理权**；原子门在前。
+                // 创建者首绑权：放宽的是**可见性**，不是**管理权**；原子门在前。
                 // 新建主体没有工作区绑定，若严格按绑定判可见会形成死锁。这里只用
                 // createdByUserId 比较：不写行、不授角色、不跨 scope 求值。
                 || isCreator(principal, actor);
@@ -120,7 +120,7 @@ public class AgentPrincipalBindingAuthority {
     }
 
     /**
-     * task-166: the visibility 404 must say two things the operator actually needs, and must not
+     * The visibility 404 must say two things the operator actually needs, and must not
      * say a third one that is wrong.
      *
      * <ol>
@@ -131,7 +131,7 @@ public class AgentPrincipalBindingAuthority {
      *       or the principal's creator can do it;</li>
      *   <li><b>not</b> "permission denied" — authority failures are a separate 403 emitted earlier
      *       in {@link #require}, so reading this 404 as "no rights" sends the caller down the wrong
-     *       path (the whole point of BL-352 is that a missing binding is the common cause).</li>
+     *       path (a missing binding is the common cause, which is why the creator rule exists).</li>
      * </ol>
      *
      * <p>The three 404 causes (absent / disabled / not-yet-visible) still share one code on
@@ -145,7 +145,7 @@ public class AgentPrincipalBindingAuthority {
                     + "principal's creator to bind it. Missing, disabled and not-yet-visible share "
                     + "this 404 on purpose; authority failures are reported separately as 403.";
 
-    /** BL-352: the creator may see (and therefore first-bind) the principal it created. */
+    /** The creator may see (and therefore first-bind) the principal it created. */
     private boolean isCreator(UUID principalId, String actor) {
         if (actor == null || actor.isBlank()) {
             return false;

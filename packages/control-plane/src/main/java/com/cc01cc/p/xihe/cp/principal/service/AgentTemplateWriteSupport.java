@@ -9,7 +9,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.util.UUID;
 
-/** task-1926: row copy and audit helpers kept out of the already-large CRUD service. */
+/** Row copy and audit helpers kept out of the already-large CRUD service. */
 final class AgentTemplateWriteSupport {
 
     private AgentTemplateWriteSupport() {}

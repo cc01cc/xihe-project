@@ -21,9 +21,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * PrincipalLifecycleSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ * Lifecycle enable/disable plus the authority, membership and parse helpers every
+ * principal face shares, split out of {@link AgentPrincipalService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * <p>Repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
 class PrincipalLifecycleSupport {
@@ -78,7 +79,7 @@ class PrincipalLifecycleSupport {
                     "Agent lifecycle collaborators are unavailable");
         }
         // The core lifecycle service owns the row lock, authority check, audit and all side
-        // effects. This support class only keeps the old facade and test seams.
+        // effects. This support class only exposes the delegation facade and the test seams.
         if (enable) {
             return agentLifecycle.enable(actorId, principalId);
         }
@@ -92,7 +93,7 @@ class PrincipalLifecycleSupport {
         }
         if (principal.getAgentOwnerUserId() != null
                 && principal.getAgentOwnerUserId().equals(actorId)) {
-            // (2) D-2002: ownership is the field; created_by is provenance only.
+            // (2) ownership is the field; created_by is provenance only.
             return;
         }
         for (UUID workspaceId : boundWorkspaceIds(principal.getId())) {
@@ -102,9 +103,9 @@ class PrincipalLifecycleSupport {
                 return;
             }
         }
-        // PLAN-0651 T1.5 (proposal B): the agent-principal-face denial joins the canonical
+        // The agent-principal-face denial joins the canonical
         // action_atom_denied stream (the instance atom; workspace channel misses are checked
-        // per binding above, and none of the three channels matched — B4: atom layer only).
+        // per binding above, and none of the three channels matched — atom layer only).
         s.requesterAuthority.logActionAtomDenied(
                 ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, actorId, null);
         throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
@@ -154,7 +155,7 @@ class PrincipalLifecycleSupport {
         PolicyRequest request = new PolicyRequest(actionClass.toLowerCase(),
                 List.of(actionClass), List.of(resource), ToolShape.OPAQUE,
                 actorId.toString(), null, null, null, null);
-        // PLAN-0651 T1.5 (A1): shared kernel entry (RequesterAuthority#allowsForUser). The scope is
+        // Shared kernel entry (RequesterAuthority#allowsForUser). The scope is
         // passed explicitly because this request carries a null workspace by design; the decision
         // itself is unchanged (same findScopedGrants + same s.evaluator.allows resource/shape matching).
         if (!s.requesterAuthority.allowsForUser(request, workspaceId)) {

@@ -26,9 +26,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PrincipalSettingsSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ * The settings write face (hooks, policies, model intent, persona, consent) and the
+ * mutability gates for system presets, split out of {@link AgentPrincipalService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * <p>Repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
 public class PrincipalSettingsSupport {
@@ -53,19 +54,19 @@ public class PrincipalSettingsSupport {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
         // Validate before the lookup: a malformed document must never need a row to be rejected
-        // (the pre-0629 contract asserted by AgentPrincipalHooksServiceTest). D-196 keeps that order:
-        // body shape is a 400 regardless of context, so this stays ahead of the scope-aware 409.
+        // (the contract AgentPrincipalHooksServiceTest asserts). Body shape is a 400 regardless of
+        // context, so this stays ahead of the scope-aware 409.
         JsonNode checkedHooks = patch.hooksPresent()
                 ? HookAdvisorRegistry.validateSubscriptions(patch.hooks()) : null;
         JsonNode checkedPolicy = patch.contextPolicyPresent()
                 ? ContextPolicyValidator.validate(patch.contextPolicy()) : null;
         JsonNode checkedDelegation = patch.delegationPolicyPresent()
                 ? DelegationPolicyValidator.validate(patch.delegationPolicy()) : null;
-        // task-974 / R35: the persona is a plain string (or an explicit null clear); the wire edge
+        // The persona is a plain string (or an explicit null clear); the wire edge
         // already refused non-strings, and a bounded length keeps an unbounded blob off the jsonb.
         String checkedSystemPrompt = patch.systemPromptPresent()
                 ? normalizeSystemPrompt(patch.systemPrompt()) : null;
-        // task-413: the allow-list shape is a body-shape rule, so it is validated here (before the
+        // The allow-list shape is a body-shape rule, so it is validated here (before the
         // lookup) exactly like the documents. The both-or-neither rule needs the STORED halves, so it
         // runs after the lookup on the merged pair — one rule function, no second copy.
         boolean modelIntentPresent = patch.defaultModelProviderPresent()
@@ -288,7 +289,7 @@ public class PrincipalSettingsSupport {
         }
     }
 
-    /** task-1889: preset guards are system assets; their target-side consent is not user-editable. */
+    /** Preset guards are system assets; their target-side consent is not user-editable. */
     void requireMutableDelegationConsent(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_DELEGATION_CONSENT_IMMUTABLE",
@@ -363,9 +364,9 @@ public class PrincipalSettingsSupport {
                                 .containsKey(row.eventType());
                 if (desired) {
                     found.add(key);
-                    // task-1912/1924: the declaration's own `enabled` decides. Absent means the
-                    // historical approval auto-enable, and every assembled guard event stays
-                    // disabled until the operator sets `enabled: true` on the advisor entry.
+                    // The declaration's own `enabled` decides. An absent flag assembles the guard
+                    // event disabled, so the operator has to set `enabled: true` on the advisor
+                    // entry before the guard fires.
                     boolean enabled = eventsByKind.getOrDefault(row.advisorKind(), java.util.Map.of())
                             .getOrDefault(row.eventType(), Boolean.FALSE);
                     if (enabled != row.enabled()) {

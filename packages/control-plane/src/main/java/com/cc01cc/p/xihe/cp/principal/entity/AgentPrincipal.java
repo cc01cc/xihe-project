@@ -48,7 +48,7 @@ public class AgentPrincipal {
     @Convert(converter = UuidStringConverter.class)
     private String createdByUserId;
 
-    /** D-2002: the one accountable human. Provenance ({@link #createdByUserId}) is not ownership. */
+    /** The one accountable human. Provenance ({@link #createdByUserId}) is not ownership. */
     @Column(name = "agent_owner_user_id", nullable = false, columnDefinition = "uuid")
     private UUID agentOwnerUserId;
 
@@ -71,22 +71,22 @@ public class AgentPrincipal {
     @jakarta.persistence.Column(name = "origin", nullable = false, length = 16)
     private String origin = ORIGIN_USER;
 
-    /** PLAN-0625 (V95): the agent-config preset id; null for user principals. */
+    /** The agent-config preset id; null for user principals. */
     @jakarta.persistence.Column(name = "preset_id")
     private String presetId;
 
-    /** PLAN-0625 (V96): hook subscriptions — runtime single-read surface for the approval gate. */
+    /** Hook subscriptions — the runtime single-read surface for the approval gate. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @jakarta.persistence.Column(name = "hooks", columnDefinition = "jsonb")
     private tools.jackson.databind.JsonNode hooks;
 
     /**
-     * PLAN-0629 M1 (D29-21 / D23-20): the subject's memory policy document
+     * The subject's memory policy document
      * {@code {"memory":{"enabled":false,"writeMode":"off","types":["profile","fact"]}}}.
      *
-     * <p>D23-20 keeps this on the subject instead of the {@code model-config} config domain, and V92
-     * created the nullable {@code jsonb} column — this field is its first writer and first reader.
-     * {@code null} = no policy (memory off). Shape validation has a single write-side gate:
+     * <p>The policy belongs to the subject rather than the {@code model-config} config domain: it
+     * describes who may remember what, not a deployed default. {@code null} = no policy (memory off).
+     * Shape validation has a single write-side gate:
      * {@code policy.ContextPolicyValidator}.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
@@ -94,12 +94,12 @@ public class AgentPrincipal {
     private JsonNode contextPolicy;
 
     /**
-     * PLAN-0630 M1: the subject's delegation budget {@code {"maxCount":8,"maxDepth":3}} (V100).
+     * The subject's delegation budget {@code {"maxCount":8,"maxDepth":3}}.
      *
-     * <p>Same shape decision as {@link #contextPolicy} (D23-20): the budget is a property of the
+     * <p>The same shape decision as {@link #contextPolicy}: the budget is a property of the
      * subject, so it is a column here rather than a key in a config domain. {@code null} = code
-     * defaults, and only the <b>root</b> subject's document is read (a sub-agent's own limits are inert
-     * while it acts as a subagent). Shape validation has a single gate:
+     * defaults, and only the <b>root</b> subject's document is read: a sub-agent's own limits are
+     * inert while it acts as a subagent. Shape validation has a single gate:
      * {@code policy.DelegationPolicyValidator}.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
@@ -119,9 +119,9 @@ public class AgentPrincipal {
     private JsonNode allowedModels;
 
     /**
-     * task-1914: clone provenance. {@code clonedFromPrincipalId} is the immediate source of this
+     * Clone provenance. {@code clonedFromPrincipalId} is the immediate source of this
      * clone and {@code cloneRootPrincipalId} the principal that started the clone chain. Neither is
-     * an ownership relation: D-2002 ownership stays {@link #agentOwnerUserId}.
+     * an ownership relation: ownership stays {@link #agentOwnerUserId}.
      */
     @Column(name = "cloned_from_principal_id", columnDefinition = "uuid")
     private UUID clonedFromPrincipalId;
@@ -130,8 +130,8 @@ public class AgentPrincipal {
     private UUID cloneRootPrincipalId;
 
     /**
-     * task-1889: target-side consent — may another principal name this Agent as a spawn target?
-     * The default is {@code true} so the historical delegation graph keeps working; only an
+     * Target-side consent — may another principal name this Agent as a spawn target?
+     * The default is {@code true} so the delegation graph keeps working; only an
      * explicit target-side refusal excludes this Agent from new spawns.
      */
     @Column(name = "accepts_delegation", nullable = false)

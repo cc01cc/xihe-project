@@ -11,34 +11,34 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1-4 (D29-20): the per-run memory injection snapshot handed to the Agent's system slot.
+ * The per-run memory injection snapshot handed to the Agent's system slot.
  *
  * <p>This is the CP half of the read path; the Agent half ({@code context/builder.py}) only renders
  * what arrives here and charges it against the run's single injection budget pool. Splitting it this way
  * keeps the ordering/limit rule in one place (CP owns the data) and the budget in one place (Agent
  * owns {@code charge_assembly}).</p>
  *
- * <p>Frozen selection rule (D29-20 / task book): rows of exactly one {@code (owner_kind, principal)}
- * with {@code status='active' AND deleted_at IS NULL}, ordered
- * <b>pinned DESC, then updated_at DESC</b> (the {@code type='profile'} key is gone with V106), capped
- * by both {@code maxEntries} and {@code maxTokens}. Candidates (passive writes, D29-26/27) are never
- * injected in v1; a soft-deleted row is gone.</p>
+ * <p>The selection rule: rows of exactly one {@code (owner_kind, principal)} with
+ * {@code lifecycle_state='active' AND deleted_at IS NULL}, ordered
+ * <b>pinned DESC, then updated_at DESC</b> (there is no type column to special-case a profile row),
+ * capped by both {@code maxEntries} and {@code maxTokens}. Candidates produced by the passive channel
+ * are never injected; a soft-deleted row is gone.</p>
  *
  * <p>Token estimate: {@code chars / 2}, deliberately the same conservative rule as the Agent's
  * {@code injection_budget.conservative_token_count} — the two sides must agree, or CP would hand over
  * more text than the budget pool can charge and the Agent would have to drop it after the fact.</p>
  *
- * <p>Output is plain {@code Map}/{@code List}/scalars on purpose: 0633 C1 forbids a Jackson-2
- * {@code JsonNode} leaving a response/SSE/snapshot (Boot 4 serialises it as bean metadata).</p>
+ * <p>Output is plain {@code Map}/{@code List}/scalars on purpose: a Jackson {@code JsonNode} must not
+ * leave a response/SSE/snapshot, because Boot 4 serialises it as bean metadata.</p>
  */
 @Service
 public class AgentMemoryInjectionService {
 
-    /** CP-side entry cap when a component omits it; a UX bound, not a D27-22 number. */
+    /** CP-side entry cap when a component omits it; a UX bound, not the window-derived budget ratio. */
     public static final int DEFAULT_MAX_ENTRIES = 24;
     /**
-     * D27-22 fallback: the memory cap is {@code 4% * window} and this is the value used when the
-     * window is unknown ({@code MEMORY_FALLBACK_CAP_TOKENS} in {@code context/injection_budget.py}).
+     * Fallback when the window is unknown: the memory cap is {@code 4% * window} and this is the value
+     * used instead ({@code MEMORY_FALLBACK_CAP_TOKENS} in {@code context/injection_budget.py}).
      * The floor is {@code 2% * window} and is enforced by the Agent budget pool, not here.
      */
     public static final int DEFAULT_MAX_TOKENS = 4_000;
@@ -46,7 +46,7 @@ public class AgentMemoryInjectionService {
     public static final int MAX_TOKENS_UPPER = 100_000;
 
     /**
-     * task-1931: the most injected characters one memory row may contribute.
+     * The most injected characters one memory row may contribute.
      *
      * <p>512 UTF-16 units is about 256 conservative tokens. It leaves room for the default 24
      * entries under a 128k window's 4% cap while forcing the budget to trim unusually large rows;
@@ -61,7 +61,7 @@ public class AgentMemoryInjectionService {
     public static final String STATUS_FAILED = "failed";
 
     /**
-     * PLAN-0629 M1-5: the {@code source} discriminator of this component view, mirroring
+     * The {@code source} discriminator of this component view, mirroring
      * {@code SkillCatalogSourceService.SOURCE} ({@code "skill_bindings"}). The Agent fills the
      * {@code ${xh.agent_memory}} slot by matching this tag, so a component source must be
      * self-describing instead of recognised by its shape (two views with the same keys would
@@ -102,7 +102,7 @@ public class AgentMemoryInjectionService {
         return snapshot(principalId, authzWorkspaceId, null, null, null, maxEntries, maxTokens);
     }
 
-    /** task-1931: the run-aware overload without an explicit audit actor. */
+    /** The run-aware overload without an explicit audit actor. */
     public Map<String, Object> snapshot(UUID principalId, UUID authzWorkspaceId,
                                         String runId, UUID actingForUserId,
                                         int maxEntries, int maxTokens) {
@@ -111,13 +111,13 @@ public class AgentMemoryInjectionService {
     }
 
     /**
-     * task-1931: the run-aware overload.
+     * The run-aware overload.
      *
-     * @param runId the verified run this snapshot belongs to; null for legacy callers, which then
-     *     cannot receive user-partition rows
+     * @param runId the verified run this snapshot belongs to; null when the caller has no verified
+     *     run, which then cannot receive user-partition rows
      * @param actorUserId the run's data subject for durable audit only; it never selects rows
-     * @param actingForUserId the verified acting user (task-1910) when the principal serves that
-     *     user; null means "no user partition may enter this snapshot"
+     * @param actingForUserId the verified acting user when the principal serves that user; null
+     *     means "no user partition may enter this snapshot"
      */
     public Map<String, Object> snapshot(UUID principalId, UUID authzWorkspaceId,
                                         String runId, UUID actorUserId, UUID actingForUserId,
@@ -163,7 +163,7 @@ public class AgentMemoryInjectionService {
         }
         rows = safeRows;
         if (rows.isEmpty()) {
-            // PLAN-0678 T2.3: "nothing to inject" must be distinguishable from "injection skipped".
+            // "nothing to inject" must be distinguishable from "injection skipped".
             diagnostics.add(DIAGNOSTIC_NO_MEMORIES);
             audit.record(auditActor(actorUserId), authzWorkspaceId, runId, principalId,
                     STATUS_EMPTY, List.of(),
@@ -218,7 +218,7 @@ public class AgentMemoryInjectionService {
     }
 
     /**
-     * task-1931: bounded system-slot text for one memory row.
+     * Bounded system-slot text for one memory row.
      *
      * <p>The cut is UTF-16 safe: a surrogate pair is never split, so the Agent receives valid
      * text even when the stored body is non-BMP. {@code originalLength} counts Unicode code points,

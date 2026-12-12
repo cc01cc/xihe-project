@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
 import java.util.Set;
 import java.util.UUID;
 
-/** task-1914: shape and authority rules shared by template create, update and save-as-template. */
+/** Shape and authority rules shared by template create, update and save-as-template. */
 @Service
 public final class AgentTemplateRules {
 

@@ -22,9 +22,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PrincipalBindingSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ * Workspace-binding writes, split out of {@link AgentPrincipalService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * <p>Repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
 class PrincipalBindingSupport {
@@ -86,7 +86,7 @@ class PrincipalBindingSupport {
                                               JsonNode requestedPermissions, boolean explicitBinding) {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
-        // D-180 锁序：mutex 先于默认角色行锁与 binding/principal 写入（同 create）。
+        // 锁序：mutex 先于默认角色行锁与 binding/principal 写入（同 create）。
         lockInstanceMutex();
         s.workspaceService.requireActiveWorkspace(workspaceId.toString());
         s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
@@ -94,11 +94,10 @@ class PrincipalBindingSupport {
         if (!explicitBinding && AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             return materializePresetGuardWorkspaceAgent(actorId, workspaceId, principal);
         }
-        // D25-02: a preset guard cap is fixed at the input side — the write side refuses.
+        // A preset guard's cap is fixed at the input side; the write side refuses.
         // Placed before the management check: the immutability is a property of the
         // TARGET principal, not of the actor's rights (origin is already member-visible).
         // resolveCapFor stays the single entry, untouched.
-        //
         s.settings.requireMutableCap(principal);
         s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
         // A default workspace roster is materialized by the workspace owner, not by the
@@ -112,17 +111,17 @@ class PrincipalBindingSupport {
         Set<GrantIntersectionEvaluator.PermissionAtom> cap = inheritsBaseline
                 ? s.cap.roleBaselineAtoms(principalId, workspaceId)
                 : s.cap.parsePermissions(requestedPermissions);
-        // D-174 + PLAN-0673 D-180: BOTH sides evaluate in the TARGET workspace (instance rows
-        // participate everywhere, a workspace row only for its own workspace) — the pre-fix
-        // unscoped reads let A's workspace-A write reach into workspace B.
+        // Both sides evaluate in the TARGET workspace (instance rows
+        // participate everywhere, a workspace row only for its own workspace); an unscoped read
+        // would let a write in workspace A reach into workspace B.
         Set<GrantIntersectionEvaluator.PermissionAtom> principalPermissions =
                 s.cap.principalEffectiveAtoms(principalId, workspaceId);
         if (inheritsBaseline) {
-            // D-1109: the baseline is read from the role the structural binding is about to
+            // The baseline is read from the role the structural binding is about to
             // materialize, so it is inside the principal's ceiling by construction. Union it in
             // rather than skipping the gate: the ceiling stays "what this principal will hold",
             // and only the inherited path can reach these atoms (an explicit cap still answers to
-            // the pre-write set, D-1096).
+            // the pre-write set).
             Set<GrantIntersectionEvaluator.PermissionAtom> inheritedCeiling =
                     new LinkedHashSet<>(principalPermissions);
             inheritedCeiling.addAll(cap);
@@ -132,37 +131,27 @@ class PrincipalBindingSupport {
                 s.grantRepository.findScopedGrants(GrantPrincipalPathResolver.USER, actorId,
                         GrantSources.EVALUATION_SOURCES, workspaceId));
         List<String> overPrincipal = s.cap.exceeding(cap, principalPermissions);
-        // task-1004 / D-1935: `action:clone` is an **agent-only** default. AGENT_BASE_ATOMS carries
-        // it (an agent may derive a second instance of itself) while human presets deliberately never
-        // do, so the caller-subset rule (D-160) cannot demand it from a human actor — otherwise no
-        // owner could ever raise an inherited cap. The principal side above still enforces the
-        // agent's own ceiling, and every other atom stays subject to the actor check.
-        // task-1004 / D-1935: `action:clone` is an **agent-only** default. AGENT_BASE_ATOMS carries
-        // it (an agent may derive a second instance of itself) while human presets deliberately never
-        // do, so the caller-subset rule (D-160) cannot demand it from a human actor — otherwise no
-        // owner could ever raise an inherited cap. The principal side above still enforces the
-        // agent's own ceiling, and every other atom stays subject to the actor check.
-        //
-        // task-1015: the default-materialize path is a SYSTEM write of the upper layer's roster, not
-        // the creator granting someone atoms it holds. Keeping the D-160 caller-subset rule there made
+        // Two independent ceilings: the principal's own (evaluated above) and, on an explicit
+        // bind, the actor's. The actor ceiling is relaxed only for agent-baseline atoms (below).
+        // The default-materialize path is a SYSTEM write of the upper layer's roster, not
+        // the creator granting someone atoms it holds. Applying the caller-subset rule there made
         // every non-creator workspace owner lose its defaults to agent-only baseline atoms (observed:
         // action:network@*), so only the principal ceiling is evaluated on that path. The explicit
         // bind face below still enforces both ceilings.
         List<String> overActor = List.of();
         if (explicitBinding) {
-            // D-1935: agents hold several atoms by baseline that no human preset carries
+            // Agents hold several atoms by baseline that no human preset carries
             // (spawn, plugin invoke, team-task manage, decision propose, calendar write,
-            // self-managed automation/scratchpad, harness history). Skipping only `clone`
-            // left the other agent-only atoms failing the owner-subset rule, so an owner
-            // could never raise an inherited workspace cap. Exclude the whole agent-baseline
-            // atom set instead of hard-coding one action name.
+            // self-managed automation/scratchpad, harness history). The owner-subset rule therefore
+            // excludes the whole agent-baseline atom set instead of hard-coding one action name;
+            // otherwise an owner could never raise an inherited workspace cap.
             Set<GrantIntersectionEvaluator.PermissionAtom> actorComparable = new LinkedHashSet<>(cap);
             Set<String> agentOnlyActions = PermissionAtomCatalog.agentBaselineAtoms();
             actorComparable.removeIf(atom -> agentOnlyActions.contains(atom.actionClass()));
             overActor = s.cap.exceeding(actorComparable, actorPermissions);
         }
         if (!overPrincipal.isEmpty() || !overActor.isEmpty()) {
-            // D-160 ③: the refusal names the exceeding atoms per side, in the 409 naming style
+            // The refusal names the exceeding atoms per side, in the 409 naming style
             // (atom@resource) — the grantor must already hold every atom it raises the cap to.
             throw new CpApiException(HttpStatus.FORBIDDEN, "AGENT_PERMISSION_SCOPE_EXCEEDED",
                     "Workspace cap exceeds held permissions: principal-exceeding="
@@ -179,7 +168,7 @@ class PrincipalBindingSupport {
                     capSource);
         } else {
             previous = s.cap.parsePermissions(binding.getPermissionsSnapshot());
-            // D-1109 guard 1: the same atom set under a different provenance is still a state
+            // The same atom set under a different provenance is still a state
             // change (explicit -> baseline), otherwise "inherit" would leave no audit trace at all.
             if (previous.equals(cap) && capSource.equals(previousSource)) {
                 return binding;
@@ -189,7 +178,7 @@ class PrincipalBindingSupport {
         }
 
         WorkspaceAgent savedBinding = s.workspaceAgentRepository.saveAndFlush(binding);
-        // PLAN-0629: a binding materializes into a workspace role binding, so reachability has one
+        // A binding materializes into a workspace role binding, so reachability has one
         // source of truth. Idempotent; the existing materializer writes the `source='assigned'` grants.
         ensureWorkspaceRoleBinding(principalId, workspaceId, actorId);
         ObjectNode detail = s.objectMapper.createObjectNode();
@@ -230,10 +219,10 @@ class PrincipalBindingSupport {
         detail.put("authorizationAction", "MANAGE_WORKSPACE_AGENTS");
         detail.put("principalId", principalId.toString());
         detail.set("permissionsBefore", binding.getPermissionsSnapshot().deepCopy());
-        // task-1373: there is no per-workspace "default agent" flag any more (the column and its
-        // partial unique index were dropped by V193), so unbinding has one durable fact to record.
+        // There is no per-workspace "default agent" flag (no column, no partial unique index),
+        // so unbinding has one durable fact to record.
         s.workspaceAgentRepository.delete(binding);
-        // PLAN-0629: revoking the binding revokes the role binding too — otherwise the read path
+        // Revoking the binding revokes the role binding too — otherwise the read path
         // would keep reporting reach for a principal that was just unbound.
         revokeWorkspaceRoleBinding(principalId, workspaceId, actorId);
         s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
@@ -241,9 +230,9 @@ class PrincipalBindingSupport {
         return true;
     }
 
-    // task-1373: the set/clear/read default-agent trio is deleted together with the binding default
-    // flag (V193). A workspace no longer nominates ONE default agent; the session default chain
-    // reads config layers, and the responder is a roster question (session_participants).
+    // There is no default-agent flag: a workspace does not nominate ONE default agent; the
+    // session default chain reads config layers, and the responder is a roster question
+    // (session_participants).
 
     public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) {
         if (principalId == null) {
@@ -273,15 +262,15 @@ class PrincipalBindingSupport {
                 .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                         "ROLE_CATALOG_INCONSISTENT",
                         "Seeded role " + AgentPrincipalService.DEFAULT_AGENT_WORKSPACE_ROLE + " is missing"));
-        // D-180 锁序：role 行锁在 mutex 之后（上层已取），写入前持锁防并发改原子（TOCTOU）。
+        // 锁序：role 行锁在 mutex 之后（上层已取），写入前持锁防并发改原子（TOCTOU）。
         defaultRole = s.roleRepository.findByIdForUpdate(defaultRole.getId())
                 .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                         "ROLE_CATALOG_INCONSISTENT",
                         "Seeded role " + AgentPrincipalService.DEFAULT_AGENT_WORKSPACE_ROLE + " vanished under lock"));
-        // D-180: the structural default binding must still clear BOTH gates before any write —
+        // The structural default binding must still clear BOTH gates before any write —
         // ① the agent-principal forbidden hard gate (GRANT_ANY_ATOM bypass never skips it) and
-        // ② the task-971 agent-template judgement in the TARGET scope (agent-bindable atoms +
-        //    the grantor's MANAGE_WORKSPACE_AGENTS / N1 authority) — not the human subset rule,
+        // ② the agent-template judgement in the TARGET scope (agent-bindable atoms +
+        //    the grantor's MANAGE_WORKSPACE_AGENTS authority) — not the human subset rule,
         //    because the grantor instantiates a managed template rather than granting an atom.
         //    A refusal throws inside the transaction ⇒ binding/workspace_agents/grants stay at
         //    zero rows (403 grantor gate — never the cap's 409).
@@ -295,7 +284,7 @@ class PrincipalBindingSupport {
         }
         agentTemplateGrantabilityAs(actorId, new LinkedHashSet<>(defaultPresetAtoms),
                 com.cc01cc.p.xihe.cp.policy.AccessScope.workspace(workspaceId));
-        // Lead ruling 2026-11-05: workspace-binding default grant ⇒ seed binding (immutable).
+        // A workspace-binding default grant is a seed binding: immutable, like any system role binding.
         GrantPresetBinding row = new GrantPresetBinding(defaultRole.getId(),
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId, "workspace", workspaceId,
                 actorId);
@@ -346,7 +335,7 @@ class PrincipalBindingSupport {
     }
 
     void validateGrantableRoles(UUID actorId, List<UUID> roleIds) {
-        // D-180: ids null-checked first, then locked in STABLE (sorted) order — the mutex comes
+        // Ids null-checked first, then locked in STABLE (sorted) order — the mutex comes
         // from the create entry, so the order is mutex → role rows → principal/binding writes.
         List<UUID> effective = roleIds == null || roleIds.isEmpty()
                 ? List.of(requireRole(AgentPrincipalService.DEFAULT_AGENT_INSTANCE_ROLE).getId())
@@ -364,7 +353,7 @@ class PrincipalBindingSupport {
                 throw notGrantable("instance-admin role cannot be bound to an agent principal ("
                         + forbidden + ")");
             }
-            // task-971: agent-template judgement at the INSTANCE target scope — agent-bindable atoms
+            // Agent-template judgement at the INSTANCE target scope — agent-bindable atoms
             // + the actor's agent-tier authority, not the human subset rule (see the method javadoc).
             agentTemplateGrantabilityAs(actorId, new LinkedHashSet<>(atomNames), AccessScope.instance());
         }

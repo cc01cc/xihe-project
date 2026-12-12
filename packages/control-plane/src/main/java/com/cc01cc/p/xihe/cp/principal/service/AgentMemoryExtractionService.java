@@ -27,11 +27,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * task-1927: the extraction seam. Three sources produce a <b>candidate</b>; nothing here promotes.
+ * The extraction seam. Three sources produce a <b>candidate</b>; nothing here promotes.
  *
- * <p>The frozen source list is exact: an explicit tool assertion, a session summary, and a judge
+ * <p>The source list is exact: an explicit tool assertion, a session summary, and a judge
  * verdict. All three land through {@link AgentMemoryService#rememberPassive} — the only passive
- * write face — so the V269 CHECK ({@code origin NOT LIKE 'passive.%' OR state <> 'active'}) stays
+ * write face — so the CHECK ({@code origin NOT LIKE 'passive.%' OR state <> 'active'}) stays
  * the last line of defence. This service never touches the repository:
  * <ul>
  *   <li><b>Never active.</b> A caller cannot pick a state; the write path derives it from the origin
@@ -235,7 +235,7 @@ public class AgentMemoryExtractionService {
             throw invalid("a conflicting candidate requires a slot key");
         }
         if (request.source() == Source.TOOL) {
-            // An explicit tool candidate is allowed to remain a candidate without a ref (D-2009);
+            // An explicit tool candidate is allowed to remain a candidate without a ref;
             // extraction, however, promises structured provenance for every row it produces.
             if (validatedRefs.isEmpty()) {
                 throw invalid("an extracted tool candidate requires at least one source ref");
@@ -385,7 +385,7 @@ public class AgentMemoryExtractionService {
                 && AgentMemory.STATE_ACTIVE.equals(existing.get().getLifecycleState())) {
             return ExtractionResult.skipped(REASON_ALREADY_ACTIVE);
         }
-        // A tool write without refs is the one schema-legal candidate shape (D-2009); the structured
+        // A tool write without refs is the one schema-legal candidate shape; the structured
         // refs are attached immediately afterwards, inside the same transaction, by the ref seam. A
         // tool candidate with refs can never come out active, because the explicit write derives
         // `candidate` from the empty ref list, not from the origin alone.
@@ -393,7 +393,7 @@ public class AgentMemoryExtractionService {
                 request.owner(), request.authzWorkspaceId(), content, AgentMemory.ORIGIN_TOOL,
                 sourceRef, false, request.actorId(), List.of(), slotKey,
                 request.candidate().conflict()));
-        // D-2009: a tool write with refs would be active; the candidate must be written first and
+        // A tool write with refs would be active; the candidate must be written first and
         // given its provenance in the same transaction, through the one ref seam.
         writes.attachRefs(stored, validatedRefs);
         return new ExtractionResult(stored, existing.isPresent(), false, null);

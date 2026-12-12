@@ -7,9 +7,9 @@ import org.springframework.http.HttpStatus;
 import java.util.UUID;
 
 /**
- * task-1917: the stateless validation rules of a memory write. The owner tuple must be exactly one
- * of the three V267 shapes; the authorization workspace is required; the channel vocabulary is the
- * frozen explicit/passive pair; the content bound is the D29-33 bound.
+ * The stateless validation rules of a memory write. The owner tuple must be exactly one
+ * of the three owner shapes; the authorization workspace is required; the channel vocabulary is the
+ * explicit/passive pair; the content bound is the declared content limit.
  */
 final class MemoryWriteRules {
 

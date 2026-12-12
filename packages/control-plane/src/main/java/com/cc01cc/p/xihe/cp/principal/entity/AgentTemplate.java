@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1914: one Agent template, stored as its own row instead of an entry inside the
+ * One Agent template, stored as its own row instead of an entry inside the
  * {@code agent-config} document.
  *
  * <p>A template carries configuration only. It never carries state: no memory, calendar, token,
@@ -105,11 +105,11 @@ public class AgentTemplate {
     @Column(name = "preset_id", nullable = false, columnDefinition = "uuid")
     private UUID presetId;
 
-    /** task-1924: the declared opt-in state; the lifecycle enable is still a separate principal act. */
+    /** The declared opt-in state; the lifecycle enable is still a separate principal act. */
     @Column(name = "enabled", nullable = false)
     private boolean enabled;
 
-    /** task-1924: the readable projection of a guard template's hooks. */
+    /** The readable projection of a guard template's hooks. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "trigger_subscriptions", columnDefinition = "jsonb")
     private JsonNode triggerSubscriptions;

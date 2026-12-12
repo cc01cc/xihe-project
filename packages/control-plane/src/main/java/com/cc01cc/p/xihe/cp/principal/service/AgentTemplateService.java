@@ -52,9 +52,9 @@ public class AgentTemplateService {
 
     private static final Logger logger = LoggerFactory.getLogger(AgentTemplateService.class);
     /**
-     * PLAN-0416 T3.1/D1: the CP-owned default baseline for a principal created
-     * without a template. The Agent keeps no process-level fallback
-     * ({@code AGENT_INSTRUCTIONS} was removed), and the browser contract strips
+     * The CP-owned default baseline for a principal created
+     * without a template. The Agent keeps no process-level {@code AGENT_INSTRUCTIONS}
+     * fallback, and the browser contract strips
      * {@code systemPrompt} to prove fail-closed, so a default principal with no
      * baseline would make every chat fail {@code BASELINE_UNAUTHORIZED}.
      */
@@ -125,12 +125,11 @@ public class AgentTemplateService {
         if (workspaceUuid != null) {
             readableScopes.add(AgentTemplateScope.workspace(workspaceUuid));
         }
-        // PLAN-0766: the shared default layer is readable by every authenticated caller.
+        // The shared default layer is readable by every authenticated caller.
         readableScopes.add(AgentTemplateScope.workspaceDefault());
         readableScopes.add(AgentTemplateScope.user(actorId));
-        // PLAN-0610 W4a (round-3 P1-4): the instance layer is a capability, not a role name. The
-        // legacy `users.role == ADMIN` read is gone; a SUPER_ADMIN holder satisfies instance:admin
-        // too (its role seed carries every capability atom).
+        // The instance layer is a capability, not a role name: a SUPER_ADMIN holder satisfies
+        // instance:admin too (its role seed carries every capability atom).
         if (canReadInstanceContent(actorId)) {
             readableScopes.add(AgentTemplateScope.instance());
         }
@@ -163,10 +162,10 @@ public class AgentTemplateService {
     }
 
     /**
-     * PLAN-0374 T3.1a read route: returns the raw templates[] entries of exactly one
+     * The raw {@code templates[]} entries of exactly one
      * caller-readable config layer. Layer visibility reuses the resolveForCreation
-     * layer loading and permission semantics (instance=ADMIN, user=self,
-     * workspace=member); no merged-effective or cross-layer view is produced.
+     * layer loading and permission semantics (instance = the instance-content atom, user = self,
+     * workspace = member); no merged-effective or cross-layer view is produced.
      */
     @Transactional(readOnly = true)
     public TemplateListView listForCaller(String actorUserId, String layer, UUID workspaceId,
@@ -212,7 +211,7 @@ public class AgentTemplateService {
     }
 
     /**
-     * task-1926: a template-to-Agent sync starts with a read-only field diff. Nothing is written
+     * A template-to-Agent sync starts with a read-only field diff. Nothing is written
      * here; the returned token binds a later apply to exactly this template version and this
      * Agent snapshot, so a confirmation cannot be replayed against a changed row.
      */
@@ -227,7 +226,7 @@ public class AgentTemplateService {
     }
 
     /**
-     * task-1926: the explicit confirmation write. Permissions are never copied from the template:
+     * The explicit confirmation write. Permissions are never copied from the template:
      * the Agent's frozen snapshot stays the authority, so this path cannot become a second grant
      * source. Tool/skill/model fields are applied only when they stay inside the Agent's current
      * ceiling.
@@ -493,7 +492,7 @@ public class AgentTemplateService {
             case "allowedTools" -> setOrNull(snapshot, "allowedTools", field.after());
             case "allowedSkills" -> setOrNull(snapshot, "allowedSkills", field.after());
             default -> {
-                // Protected fields (permissions) are never applied.
+                // Permissions are a protected field and are never applied here.
             }
         }
     }
@@ -689,8 +688,8 @@ public class AgentTemplateService {
     }
 
     /**
-     * PLAN-0651 M3 T3.1 (A18/A19): the instance template layer is the N2 atom,
-     * {@code READ_INSTANCE_CONTENT}, evaluated at instance scope.
+     * The instance template layer is gated by the
+     * {@code READ_INSTANCE_CONTENT} atom, evaluated at instance scope.
      */
     private boolean canReadInstanceContent(UUID actorId) {
         return requesterAuthority.holdsActionAtom(actorId,
@@ -725,7 +724,7 @@ public class AgentTemplateService {
     }
 
     /**
-     * task-1914: the storage read for one scope. The repository is the only place that knows
+     * The storage read for one scope. The repository is the only place that knows
      * whether a scope is deployment-wide (null id) or user/workspace scoped; the service never
      * builds a merged cross-scope query.
      */
@@ -830,10 +829,10 @@ public class AgentTemplateService {
                 snapshot.set("trigger_subscriptions", template.getTriggerSubscriptions().deepCopy());
             }
         }
-        // PLAN-0625 D25-09 (Gap H): hooks are part of the capability face, and the template is the
-        // declaration source of the preset guard's subscriptions. Without this copy the snapshot
-        // dropped them and `AgentPrincipalService.createPrincipalFromTemplate` read a missing node
-        // for ever, so a guard created from the builtin template landed with `hooks = NULL`.
+        // Hooks are part of the capability face, and the template is the
+        // declaration source of the preset guard's subscriptions. The snapshot must carry them:
+        // `AgentPrincipalService.createPrincipalFromTemplate` reads this node, and without the copy
+        // a guard created from the builtin template lands with `hooks = NULL`.
         JsonNode hooks = template.getHooks();
         if (hooks != null && !hooks.isNull()) {
             snapshot.set("hooks", hooks.deepCopy());
@@ -843,7 +842,7 @@ public class AgentTemplateService {
     }
 
     /**
-     * task-1675: persona history lives beside the frozen template snapshot. It is intentionally a
+     * Persona history lives beside the frozen template snapshot. It is intentionally a
      * JSON subtree, not a second table or an audit-only fact: every revision is readable and can be
      * restored while {@code templateId} remains frozen.
      */

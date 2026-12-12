@@ -13,9 +13,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PrincipalReadSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ * Read faces for a principal and for the workspace agent list, split out of
+ * {@link AgentPrincipalService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * <p>Repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
 class PrincipalReadSupport {
@@ -50,8 +51,8 @@ class PrincipalReadSupport {
                         .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                                 "AGENT_PRINCIPAL_INCONSISTENT", "Workspace Agent binding has no principal")))
                 .forEach(view -> merged.put(view.principalId(), view));
-        // PLAN-0629 (user ruling 2026-11-04): reach is a role binding, not the `scope` field. The
-        // list is "bound here" ∪ "bound to a workspace role here"; the legacy scope queries are gone,
+        // Reach is a role binding, not the `scope` field. The
+        // list is "bound here" ∪ "bound to a workspace role here"; there is no scope query,
         // so a principal shows up only in workspaces it actually holds access to.
         rolesByPrincipal.keySet().stream()
                 .filter(principalId -> !merged.containsKey(principalId))

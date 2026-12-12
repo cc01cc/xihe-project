@@ -28,21 +28,23 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0690 T1.2b CP-1 (spec §1/§3/§5): the real transport behind {@link JudgeModelClient}.
+ * The real transport behind {@link JudgeModelClient}; the wire contract is the
+ * {@code /internal/v1/agent/judge/decide} operation in
+ * {@code spec/protocol/http/src/paths/service-agent.yaml}.
  *
  * <p>One call = read the session's provider binding, issue a short-lived credential lease
- * ({@link ProviderCredentialLeaseService} reused inline per design 决策 11 — no route service),
+ * ({@link ProviderCredentialLeaseService} reused inline — there is no separate route service),
  * POST the assembled prompt to the Agent-side {@code /internal/v1/agent/judge/decide} endpoint
  * and validate the 200 envelope. The credential never travels in the body: the Agent redeems the
  * lease exactly like the summary hop does.</p>
  *
- * <p>Fail-closed contract (spec §1/§3): a missing session/binding/lease, a non-{@code ok}
+ * <p>Fail-closed contract: a missing session/binding/lease, a non-{@code ok}
  * envelope, a blank {@code verdictText}, a 4xx/5xx or an I/O error is {@code FAILED}; only the
  * request timeout is {@code TIMEOUT}. There is no retry and no synthetic verdict. Logging keeps
  * {@code status/requestId/Kind} — never the prompt, the lease token or a response body.</p>
  *
- * <p>The thrown message carries {@code requestId=…} at its tail (reason first, bounded to spec §5's
- * 200 chars) because {@code JudgeDecisionService} persists the message verbatim into
+ * <p>The thrown message carries {@code requestId=…} at its tail (reason first, bounded to 200
+ * chars) because {@code JudgeDecisionService} persists the message verbatim into
  * {@code judge_decisions.error}: that is the only column that can join a failed row to the
  * {@code run_judge_client_failed} log line, and no schema change is needed for it.</p>
  */
@@ -54,7 +56,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     private static final String JUDGE_PATH = "/internal/v1/agent/judge/decide";
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
     private static final long DEFAULT_TIMEOUT_MS = 8_000L;
-    /** spec §3: the lease only has to outlive one bounded judge call (8 s hard cap). */
+    /** The lease only has to outlive one bounded judge call (8 s hard cap). */
     static final Duration LEASE_TTL = Duration.ofSeconds(30);
     private static final int REASON_MAX_CHARS = 200;
     /** {@code " requestId="} + a UUID (47 chars) — kept in the middle so truncation cannot eat it. */
@@ -118,7 +120,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     /**
      * Issues the lease the Agent redeems, plus the connection's apiType the Agent cannot derive.
      *
-     * <p>task-1284: egress is CP-mediated. The lease is <b>connection-scoped</b> ({@code runId=null})
+     * <p>Egress is CP-mediated. The lease is <b>connection-scoped</b> ({@code runId=null})
      * because the dispatch endpoint refuses a run-scoped lease on the connection path, and the
      * payload must carry {@code apiTypeId}/{@code apiTypeVersion} (the lease entity has no apiType;
      * it lives on the connection) so the Agent can pick the wire shape before rendering.</p>
@@ -188,7 +190,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         }
     }
 
-    /** spec §1: the 200 envelope must be JSON, {@code status=ok} and carry a non-blank verdict. */
+    /** The 200 envelope must be JSON, {@code status=ok} and carry a non-blank verdict. */
     private JudgeVerdict verdict(String body, long startedNanos, String requestId)
             throws JudgeException {
         JsonNode envelope;
@@ -212,7 +214,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
         if (latencyMs < 0) {
             latencyMs = elapsedMillis(startedNanos);
         }
-        // spec §5: provider counters the response did not carry are recorded as 0, never guessed.
+        // Provider counters the response did not carry are recorded as 0, never guessed.
         return new JudgeVerdict(verdictText,
                 Math.max(0L, envelope.path("promptTokens").asLong(0L)),
                 Math.max(0L, envelope.path("completionTokens").asLong(0L)),
@@ -231,7 +233,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
     }
 
     private JudgeException failure(JudgeException.Kind kind, String reason, String requestId) {
-        // spec §5 bounds the persisted error to 200 chars; the requestId tail must survive the bound.
+        // The persisted error is bounded to 200 chars; the requestId tail must survive the bound.
         String bounded = truncate(reason, REASON_MAX_CHARS - REQUEST_ID_SUFFIX_RESERVE);
         logger.warn("[LIFECYCLE] service=cp event=run_judge_client_failed requestId={} kind={} reason={}",
                 requestId, kind, bounded);

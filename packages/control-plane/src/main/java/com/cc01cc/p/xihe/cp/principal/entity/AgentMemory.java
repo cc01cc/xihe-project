@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1 (V99) + V107 + task-1916 (V267): one durable memory assertion.
+ * One durable memory assertion.
  *
  * <p>{@code owner_kind} is the authoritative owner shape:</p>
  * <ul>
@@ -25,9 +25,9 @@ import java.util.UUID;
  * The workspace remains the request's authorization/audit context and is never a storage column.</p>
  *
  * <p>{@code content_sha256} is written by {@code AgentMemoryService} from {@code AgentMemoryNormalizer};
- * no caller may supply it. V269 (D-2009) narrows the lifecycle pairing to one rule: a passive origin
- * may never become {@code active}. A non-passive write may start as {@code candidate} (task-2006),
- * and any candidate may enter {@code stale}/{@code superseded}/{@code invalidated} (task-2007).
+ * no caller may supply it. The lifecycle pairing has one rule: a passive origin
+ * may never become {@code active}. A non-passive write may start as {@code candidate},
+ * and any candidate may enter {@code STATE_STALE}/{@code STATE_SUPERSEDED}/{@code STATE_INVALIDATED}.
  * {@code active} remains the only injectable state, and {@code pinned_by} can only be
  * {@code ui}/{@code cli}.</p>
  */
@@ -36,17 +36,17 @@ import java.util.UUID;
 public class AgentMemory {
 
     /**
-     * The three v1 write channels. There is deliberately no {@code auto} value (D29-24).
+     * The three explicit write channels. There is deliberately no {@code auto} value: a write never
+     * becomes effective on its own.
      *
-     * <p>PLAN-0629 M1-5 (user ruling 2026-11-03): the {@code profile}/{@code fact} classification is
-     * gone — V106 drops the column, so a memory row is just an assertion. The type vocabulary below is
-     * kept <b>only</b> for the frozen model-config document ({@code memory.types}), which the
-     * passive writer still consults; storage no longer has a type.</p>
+     * <p>A memory row is just an assertion — storage carries no {@code profile}/{@code fact} type
+     * column. That classification survives only inside the frozen model-config document
+     * ({@code memory.types}), which the passive writer still consults.</p>
      */
     public static final String ORIGIN_TOOL = "tool";
     public static final String ORIGIN_UI = "ui";
     public static final String ORIGIN_CLI = "cli";
-    /** PLAN-0629 M1-6 (D29-26/27): the two system-side channels; they may only ever be candidates. */
+    /** The two system-side channels; they may only ever be candidates. */
     public static final String ORIGIN_PASSIVE_SUMMARY = "passive.summary";
     public static final String ORIGIN_PASSIVE_JUDGE = "passive.judge";
     public static final List<String> V1_WRITE_ORIGINS = List.of(ORIGIN_TOOL, ORIGIN_UI, ORIGIN_CLI);
@@ -63,7 +63,7 @@ public class AgentMemory {
     public static final String STATE_SUPERSEDED = "superseded";
     public static final String STATE_INVALIDATED = "invalidated";
 
-    /** task-1931 sensitive-class gate (V269): the conservative default is "not classified". */
+    /** The sensitive-class gate: the conservative default is "not classified". */
     public static final String MEMORY_KIND_GENERAL = "general";
     public static final String MEMORY_KIND_CREDENTIAL = "credential";
     public static final String MEMORY_KIND_PERMISSION = "permission";
@@ -73,7 +73,7 @@ public class AgentMemory {
             MEMORY_KIND_CREDENTIAL, MEMORY_KIND_PERMISSION, MEMORY_KIND_IDENTITY,
             MEMORY_KIND_PRIVATE_NOTE);
 
-    /** task-1917 bounded decay vocabulary (V269); null means no decay policy declared. */
+    /** Bounded decay vocabulary; null means no decay policy declared. */
     public static final String DECAY_NONE = "none";
     public static final String DECAY_SLOW = "slow";
     public static final String DECAY_NORMAL = "normal";
@@ -81,11 +81,11 @@ public class AgentMemory {
     public static final List<String> DECAY_CLASSES =
             List.of(DECAY_NONE, DECAY_SLOW, DECAY_NORMAL, DECAY_FAST);
 
-    /** D29-33: bounded content (limits the injection surface and the token cost). */
+    /** Bounded content: limits the injection surface and the token cost. */
     public static final int MAX_CONTENT_LENGTH = 8000;
-    /** D29-19: the provenance reference (runId / userId / command digest). */
+    /** Bound of the provenance reference (runId / userId / command digest). */
     public static final int MAX_SOURCE_REF_LENGTH = 256;
-    /** task-1917: bounded semantic slot key; NULL means "this row has no slot". */
+    /** Bound of the semantic slot key; NULL means "this row has no slot". */
     public static final int MAX_SLOT_KEY_LENGTH = 128;
 
     @Id
@@ -118,7 +118,7 @@ public class AgentMemory {
     @Column(name = "source_ref", nullable = false, length = 256)
     private String sourceRef;
 
-    /** task-1917: explicit semantic slot; NULL keeps the pre-1917 content-only dedupe. */
+    /** Explicit semantic slot; NULL keeps the content-only dedupe. */
     @Column(name = "slot_key", length = 128)
     private String slotKey;
 
@@ -128,7 +128,7 @@ public class AgentMemory {
     @Column(name = "pinned", nullable = false)
     private boolean pinned;
 
-    /** {@code ui} or {@code cli} only; null exactly when {@code pinned} is false (V99 CHECK). */
+    /** {@code ui} or {@code cli} only; null exactly when {@code pinned} is false (a table CHECK). */
     @Column(name = "pinned_by", length = 16)
     private String pinnedBy;
 
@@ -153,7 +153,7 @@ public class AgentMemory {
     @Column(name = "token_budget")
     private Integer tokenBudget;
 
-    /** task-1917 validity window; null means the bound was never declared. */
+    /** Validity window; null means the bound was never declared. */
     @Column(name = "valid_from")
     private Instant validFrom;
 
@@ -178,7 +178,7 @@ public class AgentMemory {
     @Column(name = "injectable", nullable = false)
     private boolean injectable = true;
 
-    /** Soft delete (B1 ruling): "forget" hides the row, audit keeps the trace. */
+    /** Soft delete: "forget" hides the row, the audit trail keeps the trace. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

@@ -16,12 +16,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-2006: the only place where a memory row and its structured provenance refs are written.
+ * The only place where a memory row and its structured provenance refs are written.
  *
  * <p>Both the explicit channel ({@code tool|ui|cli}) and the passive producer
- * ({@code passive.summary|passive.judge}) enter here; the public service keeps its historical
- * {@code AgentMemoryService} facade so existing callers and wire semantics do not change. The
- * decision rules move with the write:</p>
+ * ({@code passive.summary|passive.judge}) enter here; {@code AgentMemoryService} stays the public
+ * facade so callers and wire semantics see one write entry. The decision rules move with the
+ * write:</p>
  * <ul>
  *   <li>a {@code tool} write without a ref is a candidate; with a ref it may be active, because a
  *       tool assertion without provenance must not become injectable by accident;</li>
@@ -32,10 +32,10 @@ import java.util.UUID;
  *       so there is no memory without its promised provenance.</li>
  * </ul>
  *
- * <p>Dedupe remains {@code (owner shape, content_sha256)} as V267/V269 define it; a hit keeps the
- * original provenance and only refreshes {@code updated_at}. Within one memory, the same ref
- * coordinates are written once (idempotent), which is why a retried explicit write cannot grow
- * duplicate refs.</p>
+ * <p>Dedupe is {@code (owner shape, content_sha256)} as the schema's unique indexes declare it; a
+ * hit keeps the original provenance and only refreshes {@code updated_at}. Within one memory, the
+ * same ref coordinates are written once (idempotent), which is why a retried explicit write cannot
+ * grow duplicate refs.</p>
  */
 @Service
 public class MemoryWriteService {
@@ -56,7 +56,7 @@ public class MemoryWriteService {
                                 String content, String origin, String sourceRef, boolean pinned,
                                 String actorId, List<Ref> refs, String slotKey, boolean conflict) {
 
-        /** Pre-task-1917 constructor: no slot, content-only dedupe. */
+        /** Convenience constructor: no slot, content-only dedupe. */
         public ExplicitWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
                              String content, String origin, String sourceRef, boolean pinned,
                              String actorId, List<Ref> refs) {
@@ -134,7 +134,7 @@ public class MemoryWriteService {
         memory.setContentSha256(hash);
         memory.setOrigin(origin);
         memory.setSourceRef(sourceRef);
-        // D-2009: a tool assertion without a ref has no verified source and must stay a candidate.
+        // A tool assertion without a ref has no verified source and must stay a candidate.
         // An explicit channel with refs may be active; passive never reaches this branch.
         memory.setLifecycleState(stateFor(origin, validatedRefs));
         memory.setPinned(pinned);
@@ -153,13 +153,15 @@ public class MemoryWriteService {
      *
      * <p>Two rules meet here and must not be confused:</p>
      * <ul>
-     *   <li>content dedupe is owner-wide ({@code content_sha256}, V269) and decides whether the
+     *   <li>content dedupe is owner-wide ({@code content_sha256}, the unique dedupe indexes) and
+     *       decides whether the
      *       assertion already exists;</li>
      *   <li>a slot is one semantic position inside the same owner tuple. An UPDATE supersedes every
      *       live row in that slot; a CONFLICT keeps them active and joins one group.</li>
      * </ul>
      * <p>A row that leaves the conflict group rejoins the one-live-row index immediately, which is
-     * why an UPDATE clears the surviving row's group and the V281 index excludes conflict members.</p>
+     * why an UPDATE clears the surviving row's group and the slot unique index excludes conflict
+     * members.</p>
      */
     private AgentMemory rememberInSlot(ExplicitWrite write, AgentMemoryService.MemoryOwner owner,
                                        String origin, String sourceRef, boolean pinned,
@@ -171,8 +173,9 @@ public class MemoryWriteService {
             if (row.getSlotKey() != null && !slotKey.equals(row.getSlotKey())) {
                 throw MemoryWriteRules.invalid("memory content already occupies another slot");
             }
-            // Conflict rows must leave the V281 slot index (which excludes conflict members) before
-            // this row joins the group. In the UPDATE branch the survivors are superseded, so no such
+            // Conflict rows must leave the slot index (which excludes conflict members) before
+            // this row joins the group. In the UPDATE branch the survivors move to
+            // {@code STATE_SUPERSEDED}, so no such
             // ordering exists. For a one-member conflict the row itself must carry a group id too.
             boolean multiMember = slotRows.stream()
                     .anyMatch(candidate -> !Objects.equals(candidate.getId(), row.getId()));
@@ -232,7 +235,7 @@ public class MemoryWriteService {
 
     /**
      * Puts every live slot member into one conflict group. The rows are flushed before the new
-     * member arrives: the V281 slot index ignores conflict members, and the order makes that
+     * member arrives: the slot unique index ignores conflict members, and the order makes that
      * predicate visible to the database before the second live row is inserted.
      */
     private UUID joinConflictGroup(List<AgentMemory> rows) {
@@ -252,7 +255,10 @@ public class MemoryWriteService {
         return groupId;
     }
 
-    /** UPDATE: every other live slot member becomes superseded; the survivor points at the newest. */
+    /**
+     * The update path's slot branch: every other live member moves to {@code STATE_SUPERSEDED};
+     * the survivor points at the newest.
+     */
     private UUID supersedeOthers(List<AgentMemory> others, AgentMemory survivor) {
         if (others.isEmpty()) {
             return null;
@@ -263,7 +269,7 @@ public class MemoryWriteService {
         return null;
     }
 
-    /** Superseded members are not pinned: V267 keeps {@code pinned ⇒ active} mechanical. */
+    /** Members moved to {@code STATE_SUPERSEDED} are not pinned: the schema keeps {@code pinned ⇒ active}. */
     private static void supersedeSlot(List<AgentMemory> rows) {
         for (AgentMemory row : rows) {
             row.setLifecycleState(AgentMemory.STATE_SUPERSEDED);
@@ -356,21 +362,22 @@ public class MemoryWriteService {
 
     /**
      * The update path's collision probe: same live-row predicate as the write path, so an
-     * invalidated/superseded assertion no longer blocks an edit that would otherwise be legal under
-     * the V269 dedupe key. Package-private: this is an internal service seam, not a new write API.
+     * assertion in {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} does not block an edit that
+     * would otherwise be legal under the dedupe key. Package-private: this is an internal service
+     * seam, not a new write API.
      */
     Optional<AgentMemory> findLiveOwnerRow(AgentMemoryService.MemoryOwner owner, String contentSha256) {
         return findLiveByOwner(MemoryWriteRules.requireOwner(owner), contentSha256);
     }
 
     /**
-     * task-1927: attach structured provenance to a candidate that had to be written without refs.
+     * Attach structured provenance to a candidate that had to be written without refs.
      *
-     * <p>D-2009 makes {@code tool + no ref} the only schema-legal tool candidate shape; a tool write
-     * that carries refs is active. Extraction must therefore land the candidate first and attach its
-     * refs in the same transaction, through the one ref writer (so ref validation, dedupe and the
-     * "no ref without provenance" rule stay single-sourced). Package-private: this is an internal
-     * seam for the extraction service, not a new write API.</p>
+     * <p>A {@code tool} write without a ref is the only tool candidate shape the schema allows; a
+     * tool write that carries refs is active. Extraction must therefore land the candidate first
+     * and attach its refs in the same transaction, through the one ref writer (so ref validation,
+     * dedupe and the "no ref without provenance" rule stay single-sourced). Package-private: this
+     * is an internal seam for the extraction service, not a new write API.</p>
      */
     void attachRefs(AgentMemory memory, List<Ref> requested) {
         Objects.requireNonNull(memory, "memory");
@@ -378,9 +385,10 @@ public class MemoryWriteService {
     }
 
     private Optional<AgentMemory> findLiveByOwner(AgentMemoryService.MemoryOwner owner, String hash) {
-        // D-2009 §3: invalidated/superseded rows release the content key. Keeping them in the probe
-        // would resurrect the failed assertion on the next identical write, contradicting the
-        // V269 dedupe predicate and the "the old failed row is not reused" contract.
+        // Rows in {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} release the content key.
+        // Keeping them in the probe would resurrect the failed assertion on the next identical
+        // write, contradicting the schema's dedupe predicate and the "the failed row is not
+        // reused" contract.
         List<String> released = List.of(AgentMemory.STATE_INVALIDATED, AgentMemory.STATE_SUPERSEDED);
         return switch (owner.ownerKind()) {
             case AgentMemory.OWNER_KIND_USER -> entityManager.createQuery("""
@@ -434,10 +442,6 @@ public class MemoryWriteService {
         };
     }
 
-    /**
-     * UPDATE on one slot: every live member becomes superseded, the newest one is the pointer target,
-     * and pinned members are unpinned in the same update because V267 requires pinned ⇒ active.
-     */
     private void audit(String action, AgentMemory memory, String actorId, UUID authzWorkspaceId,
                        String origin, String sourceRef) {
         ObjectNode detail = objectMapper.createObjectNode();

@@ -26,18 +26,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-134 (D-1785): the <b>workspace-level</b> read face behind "how many child sessions has this
+ * The <b>workspace-level</b> read face behind "how many child sessions has this
  * Agent been delegated".
  *
  * <p><b>Why the count cannot live in the UI.</b> The session list is the CALLER's visible set —
- * owner, or an enabled HUMAN participant, archived excluded ({@code SessionRepository:25-39},
- * {@code SessionReadAccess:32-41}). In a multi-member workspace the sessions an Agent produced while
+ * owner, or an enabled HUMAN participant, archived excluded ({@code SessionRepository},
+ * {@code SessionReadAccess}). In a multi-member workspace the sessions an Agent produced while
  * a colleague was chatting are therefore absent from that list, so a client-side filter over
  * {@code GET /api/v1/sessions} silently under-reports. This service answers from the workspace side
  * instead: attribution is the child's <b>default-TO</b> participant
- * ({@code ChatSubmissionService:582-614, 743-765}), never the caller's visibility.</p>
+ * ({@code ChatSubmissionService}), never the caller's visibility.</p>
  *
- * <p><b>Two independent invariants (Lead ruling 2026-11-17, tightening #1).</b> The count face and
+ * <p><b>Two independent invariants.</b> The count face and
  * the content face must NOT share one decision: merging them means any future relaxation on either
  * side silently relaxes the other. So:</p>
  *
@@ -45,11 +45,11 @@ import java.util.UUID;
  *   <li><b>Count</b> — every delegated child in this workspace, whole descendant cone flattened, no
  *       read-visibility filter. Honest by construction.</li>
  *   <li><b>Content</b> — {@code title} is projected only for a row the caller may read (owner, or an
- *       enabled HUMAN participant; PLAN-0668 D1b keeps managers out of content read); an unreadable
+ *       enabled HUMAN participant: managers never read content); an unreadable
  *       row answers {@code title: null, readable: false} and is still counted.</li>
  * </ul>
  *
- * <p><b>One snapshot (tightening #2).</b> {@code counts.all} and {@code counts.direct} come from ONE
+ * <p><b>One snapshot.</b> {@code counts.all} and {@code counts.direct} come from ONE
  * materialized cohort and ONE traversal of it — never two queries. Two queries could see a child
  * created between them and report {@code direct > all} inside the same response.</p>
  *
@@ -58,9 +58,8 @@ import java.util.UUID;
  * normal conversation. The chain is walked over a batched ancestor closure (PK lookups) with a hard
  * {@link #MAX_DEPTH} cap, so corrupt or cyclic ancestry degrades to a bounded number, never a 500.</p>
  *
- * <p>Read-only: no durable write, no SSE, no migration. Attribution has no run-stamp fallback on
- * purpose (D-215: pre-launch data carries no migration baggage, and a second attribution source
- * raises "which one wins" without adding an honest row).</p>
+ * <p>Read-only: no durable write, no SSE. Attribution has no run-stamp fallback on
+ * purpose: a second attribution source raises "which one wins" without adding an honest row.</p>
  */
 @Service
 public class AgentSpawnSessionReadService {
@@ -182,7 +181,7 @@ public class AgentSpawnSessionReadService {
                 truncated, limit);
     }
 
-    /** Newest spawned first; a null spawnedAt (legacy) sorts last; id breaks ties deterministically. */
+    /** Newest spawned first; a row without {@code spawnedAt} sorts last; id breaks ties deterministically. */
     private static final Comparator<Candidate> CANDIDATE_ORDER = Comparator
             .comparing((Candidate candidate) -> candidate.session().getSpawnedAt() == null
                     ? Instant.EPOCH : candidate.session().getSpawnedAt())
@@ -294,7 +293,7 @@ public class AgentSpawnSessionReadService {
     }
 
     /**
-     * The content face (PLAN-0668 D1b): owner, or an enabled HUMAN participant. Managers are absent on
+     * The content face: owner, or an enabled HUMAN participant. Managers are absent on
      * purpose — reading the workspace roster must not become reading every conversation's title.
      */
     private Set<UUID> readableSessionIds(String actorUserId, List<Candidate> page,

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1917: the one memory-internal ordering and truncation rule.
+ * The one memory-internal ordering and truncation rule.
  *
  * <p>{@link MemoryReadService} owns which rows may be read (active, live, injectable); this service
  * owns the order they enter the memory slot in and the budget cut. Keeping the two apart means a
@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public class MemoryRetrievalService {
 
-    /** D29-33 keeps content bounded; the token estimate must stay char/2 to match the Agent budget pool. */
+    /** Content stays bounded; the token estimate must stay char/2 to match the Agent budget pool. */
     public record Weights(float relevance, float importance, float recency, float confidence,
                           Duration halfLife) {
 
@@ -75,14 +75,14 @@ public class MemoryRetrievalService {
     }
 
     /**
-     * Resolves the non-destructive part of task-1917's write vocabulary against an explicit
+     * Resolves the non-destructive part of the write vocabulary against an explicit
      * predecessor.
      *
      * <p>{@code ADD} and {@code NOOP} are already decided by the content dedupe in
      * {@link MemoryWriteService}; this method only exists for the two cases the content hash cannot
-     * decide. The caller must name the row (or conflict group) it is acting on: V267 has no semantic
-     * key column, so guessing "same key" from content would be the exact false merge task-1927's
-     * review warned about.</p>
+     * decide. The caller must name the row (or conflict group) it is acting on: there is no semantic
+     * key column, so guessing "same key" from content would be the exact false merge this design
+     * avoids.</p>
      *
      * <p>No state is mutated here. The method returns the transition the caller is allowed to apply,
      * keeping this service a pure scoring/decision layer and leaving the transaction and audit to
@@ -166,7 +166,7 @@ public class MemoryRetrievalService {
                 truncated = true;
                 break;
             }
-            // task-1931: summarize once here, price that text, and hand the same text to entry().
+            // Summarize once here, price that text, and hand the same text to entry().
             // Doing the cut in entry() instead would report a token count for text nobody receives.
             AgentMemoryInjectionService.InjectedContent injected =
                     AgentMemoryInjectionService.summarize(candidate.memory().getContent());

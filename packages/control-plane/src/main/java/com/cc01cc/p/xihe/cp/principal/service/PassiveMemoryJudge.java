@@ -6,20 +6,20 @@ import com.cc01cc.p.xihe.cp.chat.service.JudgeModelClient;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1-6 (D29-26): the {@code passive=judge} gate — "is this segment worth remembering?".
+ * The {@code passive=judge} gate — "is this segment worth remembering?".
  *
  * <p>The passive summary path already has the content (the compaction summary that exists anyway), so
  * the judge is only ever asked a <b>yes/no</b> question about an artifact that was produced for another
- * reason. That keeps the whole feature inside D29-26's rule: no second content-generation call, and the
+ * reason. That keeps the feature to one question: no second content-generation call, and the
  * judge reuse is the <i>existing</i> judge seam ({@link JudgeModelClient}, the same transport
  * {@link JudgeDecisionService} uses), not a new judging infrastructure.</p>
  *
- * <p>Fail-closed contract (same discipline as D29-26 "no model ⇒ no write"):</p>
+ * <p>Fail-closed contract (same discipline as "no model ⇒ no write"):</p>
  * <ul>
  *   <li>an unavailable transport, a timeout or an unparseable verdict is reported as
  *       {@link Verdict#available()} = {@code false} and the caller <b>skips</b> the write — it must never
  *       degrade into "write the rule summary anyway", because that would be exactly the silent write
- *       D29-24 rejected;</li>
+ *       the design rejects;</li>
  *   <li>a parsed verdict that does not explicitly say {@code true} counts as {@code false}.</li>
  * </ul>
  */

@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1-6 (D29-26/27): the passive (system-side) memory writer — one candidate at most per
+ * The passive (system-side) memory writer — one candidate at most per
  * session end, and never an {@code active} row.
  *
  * <p>Attached to the <b>existing</b> compaction path ({@code ContextService.compact}): that flow already
@@ -31,7 +31,8 @@ import java.util.UUID;
  * <p>Five rules this class exists to enforce:</p>
  * <ol>
  *   <li><b>Candidate only</b>: the origin is {@code passive.summary|passive.judge} and the service pairs
- *       it with {@code status=candidate}; V99's two CHECKs make the pairing a database invariant.</li>
+ *       it with {@code status=candidate}; the table's CHECK constraints make the pairing a database
+ *       invariant.</li>
  *   <li><b>Opt-in and fail-closed</b>: {@code passive=off} (the default), {@code memory.enabled=false}, or
  *       a {@code types} list without {@code fact} all mean "write nothing" — a policy never writes by
  *       implication.</li>
@@ -71,16 +72,16 @@ public class AgentMemoryPassiveWriter {
     /** The success reason: exactly what landed (a candidate row). */
     public static final String REASON_WRITTEN = "candidate_written";
 
-    /** The one type a compaction summary may become: it is knowledge about the work, not "who you are". */
     /**
-     * The model-config document still classifies writes by type ({@code memory.types}); storage lost
-     * the column in V106, so this value is consulted <b>only</b> as the legacy policy gate. Keeping the
-     * gate unchanged means the passive channel behaves exactly as it did in M1-6; reconciling the
-     * policy document with the column removal is a separate ruling, not something to guess here.
+     * The one type a compaction summary may become: it is knowledge about the work, not "who you are".
+     *
+     * <p>The model-config document still classifies writes by type ({@code memory.types}) while storage
+     * has no type column, so this value is consulted <b>only</b> as the policy gate. That keeps the
+     * passive channel's behaviour identical to what the policy document declares.</p>
      */
     public static final String LEGACY_POLICY_TYPE = "fact";
 
-    /** How the candidate is marked when the summary is longer than the D29-33 content bound. */
+    /** How the candidate is marked when the summary is longer than the content bound. */
     static final String TRUNCATION_MARKER = " …[truncated]";
 
     private final SessionRepository sessions;
@@ -123,14 +124,14 @@ public class AgentMemoryPassiveWriter {
                 return;
             }
             Session session = sessions.findById(sessionUuid).orElse(null);
-            // PLAN-0689 A6 (A6 增补② / design §3-B): the bisection criterion, written here because this
+            // The bisection criterion, written here because this
             // is the one read point where "who is the principal?" is not obvious.
             //   - Run-side principal (this Run's responder/attribution/cap) → chat_runs.agent_principal_id.
             //   - Session-view identity (the conversation's default responder, no Run in hand) → the
-            //     Session's default-TO participant, which is what A2c makes SessionPathView read too.
+            //     Session's default-TO participant, which is what SessionPathView reads too.
             // A compaction end carries no Run — it is a whole-Session lifecycle event — so this is the
             // second case: the passive memory row belongs to the conversation's default TO, never the
-            // Session column (A7 drops it). Empty default TO ⇒ skip, not a failure (rule 4).
+            // Session column. Empty default TO ⇒ skip, not a failure (rule 4).
             principalId = session == null ? null
                     : sessionParticipantService.responderPrincipalIdFor(sessionUuid, null);
             if (principalId == null) {
@@ -205,7 +206,7 @@ public class AgentMemoryPassiveWriter {
         }
     }
 
-    /** The candidate text: normalised, bounded to the D29-33 limit with an explicit truncation marker. */
+    /** The candidate text: normalised, bounded to the content limit with an explicit truncation marker. */
     static String passiveContent(String summary) {
         String normalized = AgentMemoryNormalizer.normalize(summary == null ? "" : summary);
         if (normalized.isEmpty()) {

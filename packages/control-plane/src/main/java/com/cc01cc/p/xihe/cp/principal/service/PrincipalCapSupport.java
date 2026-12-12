@@ -25,9 +25,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PrincipalCapSupport — split out of {@link AgentPrincipalService} (task-1266 第 1 波).
+ * Capability evaluation and cap provenance, split out of {@link AgentPrincipalService}.
  *
- * <p>Behavior-neutral move: repositories, transaction boundaries and error codes stay owned by
+ * <p>Repositories, transaction boundaries and error codes stay owned by
  * the core service; this class reaches them through {@code s}.</p>
  */
 public class PrincipalCapSupport {
@@ -38,9 +38,9 @@ public class PrincipalCapSupport {
     }
 
     public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) {
-        // task-448 (C1): the cap value has a single computation point — evaluateCap. The public
+        // The cap value has a single computation point — evaluateCap. The public
         // live-cap read face (resolveCapWithSourceFor) delegates to the same evaluation, so the wire
-        // cap and the internal consumers can never diverge. V16 no-cache semantics are unchanged.
+        // cap and the internal consumers can never diverge. Nothing is cached: every call recomputes.
         return toJson(evaluateCap(principalId, workspaceId).effective());
     }
 
@@ -58,7 +58,7 @@ public class PrincipalCapSupport {
         List<UUID> bindingGrantIds;
         Map<String, String> bindingGrantSources;
         if (binding.workspaceAgent() == null) {
-            // PLAN-0629: access granted by a workspace role binding, no binding row involved.
+            // Access granted by a workspace role binding, no binding row involved.
             List<AuthorizationGrant> roleGrantRows = s.grantRepository.findScopedGrants(
                     GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
                     GrantSources.EVALUATION_SOURCES, workspaceId);
@@ -76,7 +76,7 @@ public class PrincipalCapSupport {
         }
         Set<GrantIntersectionEvaluator.PermissionAtom> effective =
                 s.retainCovered(bindingPermissions, principalEval.atoms());
-        // task-87: ONE label map for the whole provenance face, keyed by grant id and covering the
+        // ONE label map for the whole provenance face, keyed by grant id and covering the
         // union of both id lists (the contract shape). Merging here — not in the caller — keeps the
         // "single computation point" property: the wire can never label an id it did not return.
         Map<String, String> grantSources = new LinkedHashMap<>(principalEval.grantSources());
@@ -135,7 +135,7 @@ public class PrincipalCapSupport {
 
     Set<GrantIntersectionEvaluator.PermissionAtom> principalEffectiveAtoms(UUID principalId,
                                                                                   UUID workspaceId) {
-        // task-448 (C1): thin delegate — the computation (and its grant provenance) lives in one place.
+        // Thin delegate — the computation (and its grant provenance) lives in one place.
         return principalEffectiveAtomsWithProvenance(principalId, workspaceId).atoms();
     }
 
@@ -148,7 +148,7 @@ public class PrincipalCapSupport {
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId).orElse(null);
         boolean templateGrantsEnabled = templateGrantsEnabled(principal);
         if (!roleRows.isEmpty()) {
-            // task-2075: this is the one explicit exception to the task-946 narrow branch. A
+            // The one explicit exception to the TEMPLATE-source filter below: a
             // SYSTEM_PRESET guard whose own hooks declaration is enabled consumes its template
             // default_grants alongside its role rows. Ordinary agents never enter this branch.
             List<AuthorizationGrant> evaluatedRows = roleRows;

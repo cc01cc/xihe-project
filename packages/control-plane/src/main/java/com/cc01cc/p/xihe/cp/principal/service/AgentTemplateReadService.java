@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1926: the template read face that is not the live-row CRUD. Version history and the
+ * The template read face that is not the live-row CRUD. Version history and the
  * reference list share one scope predicate with {@code AgentTemplateCrudService#getForCaller}:
  * a caller that can read the live row can read its history and its references, and nothing
  * wider. Splitting this out keeps the CRUD service under the 500-line file gate and puts the

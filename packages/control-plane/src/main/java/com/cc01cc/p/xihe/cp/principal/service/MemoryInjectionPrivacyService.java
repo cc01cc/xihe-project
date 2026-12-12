@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * task-1931: the per-user memory injection opt-out.
+ * The per-user memory injection opt-out.
  *
  * <p>The setting is stored in the existing {@code user-preference} config domain, at the user
  * layer. No table is invented and no consent row is reinterpreted: the consent table grants
@@ -44,10 +44,9 @@ public class MemoryInjectionPrivacyService {
     /**
      * Is automatic injection of this user's {@code user}/{@code agent_user} memory switched off?
      *
-     * <p>A missing value means the default: opt-in is not invented here, but the current product
-     * has no user-facing opt-out writer yet, so absence must keep the historical
-     * "agent-private-only injection" behaviour. The user partition is additionally gated by a
-     * verified acting-user context, which is what keeps this switch from being the only boundary.</p>
+     * <p>A missing value is not an opt-out: injection stays on, and the user partition is
+     * additionally gated by a verified acting-user context, which keeps this switch from being the
+     * only boundary. Only an explicit {@code true} switches the user partitions off.</p>
      */
     public boolean optedOut(UUID userId) {
         if (userId == null) {
@@ -68,7 +67,7 @@ public class MemoryInjectionPrivacyService {
         return true;
     }
 
-    /** task-1931 requirement 3: sensitive kinds need an explicit per-row injectable marker. */
+    /** Sensitive kinds need an explicit per-row injectable marker. */
     public static boolean isSensitiveKind(AgentMemory memory) {
         if (memory == null) {
             return true;

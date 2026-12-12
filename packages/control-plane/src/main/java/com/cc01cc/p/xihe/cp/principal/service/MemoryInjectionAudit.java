@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1931: the durable {@code memory_injected} audit row.
+ * The durable {@code memory_injected} audit row.
  *
  * <p>Only identifiers and decisions are recorded: runId, principal, owner kind, memory ids,
  * budget readings and filtered counts. The content is never copied, and neither are ref locators

@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1927: the only candidate → active seam that is not an explicit re-write.
+ * The only candidate → active seam that is not an explicit re-write.
  *
  * <p>The write service already promotes a candidate when an explicit channel (tool/ui/cli)
  * re-asserts the exact same content. That is one of the three allowed paths. This service owns the
@@ -33,10 +33,11 @@ import java.util.UUID;
  *       same state transition as a human confirmation.</li>
  * </ol>
  *
- * <p>Rejection is an {@code invalidated} transition with a reason; it is never a delete. Editing is
- * an in-place content change on a still-candidate row; merging retires both sources into one
- * survivor by marking the loser superseded and pointing it at the survivor. The row count is
- * monotonic: no path in this class removes a row, so every decision stays auditable after the fact.</p>
+ * <p>Rejection is an {@code STATE_INVALIDATED} transition with a reason; it is never a delete. Editing
+ * is an in-place content change on a still-candidate row; merging retires both sources into one
+ * survivor by moving the loser to {@code STATE_SUPERSEDED} and pointing it at the survivor. The row
+ * count is monotonic: no path in this class removes a row, so every decision stays auditable after the
+ * fact.</p>
  */
 @Service
 public class AgentMemoryPromotionService {
@@ -129,7 +130,7 @@ public class AgentMemoryPromotionService {
 
     /**
      * Rejection: {@code invalidated} plus a reason. The row and its refs stay; a pinned candidate
-     * cannot exist (V267 requires pinned ⇒ active), so there is no pin to clear.
+     * cannot exist (the pin check requires {@code pinned ⇒ active}), so there is no pin to clear.
      */
     @Transactional
     public AgentMemory reject(Review review, AgentMemoryService.MemoryOwner owner,
@@ -145,7 +146,7 @@ public class AgentMemoryPromotionService {
     }
 
     /**
-     * Merge: the survivor keeps its identity, the loser becomes {@code superseded} and points at
+     * Merge: the survivor keeps its identity, the loser enters {@code STATE_SUPERSEDED} and points at
      * the survivor. The survivor must itself be a candidate so the merge cannot resurrect an
      * invalidated row or move a live visible assertion by accident.
      */
@@ -194,8 +195,9 @@ public class AgentMemoryPromotionService {
     }
 
     /**
-     * V269 forbids a {@code passive.%} origin from ever being {@code active}, so a promotion is
-     * always a <b>channel rewrite plus state transition</b>, exactly as the migration comment says:
+     * The passive-origin check forbids a {@code passive.%} origin from ever being {@code active},
+     * so a promotion is
+     * always a <b>channel rewrite plus state transition</b>:
      * an explicit channel promotes the same row by rewriting its origin together with the state.
      *
      * <p>The channel is not cosmetic — the wire buckets it into "manual" vs "run". A human
