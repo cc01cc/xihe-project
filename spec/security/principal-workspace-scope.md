@@ -109,26 +109,20 @@ instance ADMIN only、按 username 精确寻址、差集 `{add, remove}`。
 `CREATE_OWN_AGENT` 是独立 actionClass，登记于词表、标签与 `SUPER_ADMIN` / `ADMIN` / `USER` 三个种子。
 `AGENT_USER` 不授该原子：它在 `AGENT_FORBIDDEN_ATOMS` 内，agent 主体永不可持有。
 
-语义 = 普通用户创建**自己的** agent 主体：owner 恒为 actor、不进入任何工作区、不写 `owner_user_id`（归属经绑定关系表达）。
+语义 = 普通用户创建自己的 agent 主体：`created_by_user_id` 记录创建者，`agent_owner_user_id` 记录问责人；主体不进入任何工作区，归属经 `workspace_agents` 绑定关系表达。
 
-**创建授权三扇门**：
+**创建授权两扇门**：
 
-- **用户级创建**：无显式 workspace 上下文（`source=default` 视为无上下文）⇒ 由本原子授权，缺则 403；
-  `409 WORKSPACE_CONTEXT_REQUIRED` 不适用于该路径。
-- **工作区档创建**：显式 workspace 上下文 ⇒ 仍为 `MANAGE_WORKSPACE_AGENTS`（该 ws）。
-- **`INSTANCE` 档主体**：仍只由 `CREATE_ACCOUNT`（resource `*`）创建。
+- **用户级创建**：无显式 workspace 上下文（`source=default` 视为无上下文）⇒ `CREATE_OWN_AGENT`（instance scope，resource `*`），缺则 403；`409 WORKSPACE_CONTEXT_REQUIRED` 不适用于该路径。
+- **工作区级创建**：显式 workspace 上下文 ⇒ `MANAGE_WORKSPACE_AGENTS`（该 workspace），缺则 403。
 
-三者独立、永不别名合并。绑定 = `MANAGE_WORKSPACE_AGENTS` + 具体 workspace UUID；使用无额外原子（成员身份 + 可见性 +
-grants ∩ binding cap）不变。
+两门独立、永不别名合并。绑定 = `MANAGE_AGENT_PRINCIPALS`（instance tier）或 `MANAGE_WORKSPACE_AGENTS`（授权 workspace）；新建主体允许创建者首绑，这是可见性例外，不绕过原子门。使用无额外原子，由成员身份、可见性与 grants ∩ binding cap 决定。
 
-**作用域与形态**：instance scope、resource `*`、`instanceOnly`、非 capability，只表达「建自己的主体」，**不蕴含**任何
-工作区或实例管理权。默认集显式列入 `USER`（`ADMIN` / `SUPER_ADMIN` 派生继承）。
+**作用域与形态**：instance scope、resource `*`、`instanceOnly`、非 capability，只表达「建自己的主体」，不蕴含任何工作区或实例管理权。默认集显式列入 `USER`（`ADMIN` / `SUPER_ADMIN` 派生继承）。
 
-**命中来源审计**：创建审计的 `detail.authorizationAction` 记录**实际授权原子**（`CREATE_OWN_AGENT` 或
-`MANAGE_WORKSPACE_AGENTS`），禁止硬编码——硬编码会把用户级创建记成工作区管理员授权。
+**命中来源审计**：创建审计的 `detail.authorizationAction` 记录实际授权原子（`CREATE_OWN_AGENT` 或 `MANAGE_WORKSPACE_AGENTS`），禁止硬编码；硬编码会把用户级创建记成工作区管理员授权。
 
-**不变式**：`PERSONAL` 主体的绑定必须由 `owner_user_id` 本人执行，防止 A 把 B 的私有主体带进 Workspace；
-违反 → `403`（不泄露存在性）。授权判定仍唯一由 `GrantAuthorizationService` 承担，本原子不引入第二裁决点。
+**不变式**：`agent_principals` 不存在 `scope` 三档或 `owner_user_id` 列；`PERSONAL`/`WORKSPACE`/`INSTANCE` 值不得写入该表。主体问责恒为 `agent_owner_user_id`，创建溯源恒为 `created_by_user_id`，二者都不直接授予数据读取权。授权判定仍唯一由 `GrantAuthorizationService` 承担，本原子不引入第二裁决点。
 
 ### 3.7 policy rules 不参与授权裁决
 

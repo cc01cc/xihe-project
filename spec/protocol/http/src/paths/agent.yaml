@@ -1232,7 +1232,7 @@
       - agent
     operationId: listAgentPrincipals
     summary: List Agent principals visible to the caller
-    description: Lists organization members visible to the caller. The default view is creator-scoped (created_by_user_id =
+    description: Lists organization members visible to the caller. The default view is owner-scoped (agent_owner_user_id =
       caller) unless the caller holds MANAGE_AGENT_PRINCIPALS. With workspaceId, the list is the explicit bindings of
       that workspace plus principals holding a workspace role binding there. There is no USER/INSTANCE ownership axis
       and no second list face.
@@ -1268,9 +1268,8 @@
     description: The single Agent-principal creation face with two authorization doors. A user-level create sends no
       workspace context and requires CREATE_OWN_AGENT. A workspace-tier create carries an explicit X-Workspace-Id header
       and requires MANAGE_WORKSPACE_AGENTS. Ordinary members are created through this route; the builtin guard template
-      is selected by templateId and is identified by origin=SYSTEM_PRESET. Creating that builtin preset additionally
-      requires MANAGE_AGENT_PRINCIPALS. created_by_user_id is provenance; no ownership field exists in the request or
-      response.
+      is selected by templateId and is identified by origin=SYSTEM_PRESET. created_by_user_id is provenance;
+      agent_owner_user_id is accountability; no ownership field exists in the request or response.
     security:
       - bearerAuth: []
     requestBody:
