@@ -6,9 +6,9 @@ import { useWorkspaceConnectionStore } from "../../../../stores/workspaceConnect
 import WorkspaceStatusBar from "../WorkspaceStatusBar.vue";
 
 /**
- * task-81 P1-1：状态栏「假断线」。
+ * 状态栏「假断线」。
  *
- * 改前实测（`/workspace/<id>/environment` 停 4s）：
+ * 实测（`/workspace/<id>/environment` 停 4s）：
  *   SSE 请求  200 /api/v1/user-events      ← 用户通道是连着的
  *   状态栏    文件事件未连接                ← 却说断了
  *
@@ -87,7 +87,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe("task-81 P1-1 未订阅态", () => {
+describe("P1-1 未订阅态", () => {
     it("① subscribed 初始值必须是 false（首帧不能闪成已连接/连接中）", async () => {
         const store = useWorkspaceConnectionStore();
         const w = await mountBar();
@@ -152,7 +152,7 @@ describe("task-81 P1-1 未订阅态", () => {
         // 为什么需要这条：在生产不变式下（`reset()` 同时清四个字段、`publishConnection`
         // 先置 subscribed=true），`!subscribed ⇒ connecting/connected 均为 false`，
         // 于是把 `!subscribed` 挪到最后**不改变任何可观测行为** —— 那是等价变异。
-        // 但「顺序」本身是裁定（task-81 要求未订阅页不得读成连接态），不是巧合。
+        // 但「顺序」本身是裁定（未订阅页不得读成连接态），不是巧合。
         // 这条用**违背不变式的状态**把顺序钉住：若将来有人直接写 `store.connected = true`
         // （store 的 ref 是导出的，可达），未订阅页仍必须读 unsubscribed 而不是 connected。
         const store = useWorkspaceConnectionStore();

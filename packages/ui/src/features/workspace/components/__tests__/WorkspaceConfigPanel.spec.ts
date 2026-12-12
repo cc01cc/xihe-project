@@ -6,7 +6,7 @@ import WorkspaceConfigPanel from "../WorkspaceConfigPanel.vue";
 import ConfigLayerPanels from "../../../../components/settings/ConfigLayerPanels.vue";
 
 /**
- * task-472（D-1367 健壮性/潜在缺陷）：面板的只读判据来自 `/me/permissions` 投影。
+ * 面板的只读判据来自 `/me/permissions` 投影。
  *
  * <p>**受影响的不是「非实例管理员的工作区 OWNER」**（WS_OWNER 种子含 `workspace:admin`
  * ⇒ 任何真 OWNER 都会被 CP 的 `workspaceAdminOf` 列进去，无投影也能管理）；真正的判别条件是
@@ -74,7 +74,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("WorkspaceConfigPanel 投影加载（task-472 / D-1367）", () => {
+describe("WorkspaceConfigPanel 投影加载", () => {
     it("请求能力投影恰好一次（单飞），并把受影响的只读判据算成只读", async () => {
         mockFetch({ status: 200, body: {} });
         const wrapper = await mountPanel();

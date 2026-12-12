@@ -37,7 +37,7 @@ function handleOpenChange(open: boolean) {
                 <SheetDescription>{{ t("files.mobileSheetDescription") }}</SheetDescription>
             </SheetHeader>
             <div class="flex items-center justify-end px-4 pb-2">
-                <!-- PLAN-0384 T1.1: mobile creation entry (desktop toolbar can overflow on narrow viewports). -->
+                <!-- Mobile creation entry (desktop toolbar can overflow on narrow viewports). -->
                 <button
                     type="button"
                     data-testid="mobile-workspace-add"

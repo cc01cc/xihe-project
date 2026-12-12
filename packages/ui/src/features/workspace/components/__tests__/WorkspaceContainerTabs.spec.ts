@@ -18,11 +18,11 @@ const i18n = createI18n({
             workspace: {
                 containerTree: "文件树",
                 containerMain: "主栏",
-                // task-38：nav 的 landmark 名 = 部件名（不是容器名）。
+                // nav 的 landmark 名 = 部件名（不是容器名）。
                 containerTabsLabelMain: sourceI18n.global.t("workspace.containerTabsLabelMain"),
                 containerTabsLabelRight: "右栏容器页签行",
                 containerRight: sourceI18n.global.t("workspace.containerRight"),
-                // task-155：溢出下拉触发器。
+                // 溢出下拉触发器。
                 containerOverflow: "更多页签",
                 tabClose: "关闭页签",
             },
@@ -39,8 +39,8 @@ const TABS = [
     { id: "environment", label: "环境", closable: false },
 ];
 
-describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => {
-    it("task-1645：右栏声明会话作用域，选中态由 TabsTrigger 消费 selected token", () => {
+describe("WorkspaceContainerTabs", () => {
+    it("右栏声明会话作用域，选中态由 TabsTrigger 消费 selected token", () => {
         const wrapper = mountRow({
             containerId: "right",
             tabs: [{ id: "pane:right:session-config:s1", label: "配置", closable: true }],
@@ -79,7 +79,7 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
     });
 
     /**
-     * task-1409 W2（用户 2026-11-28 实测）：「此容器暂无页签」占一整行的空壳必须消失。
+     * 「此容器暂无页签」占一整行的空壳必须消失。
      * 唯一合法的空行形态是**只承载行尾动作的窄条**（右栏 0 页签时还要靠它把面板加回来），
      * 因此 `emptyRow` 只允许调用方在确实需要行尾动作时显式打开，且行内不再有任何占位文案。
      */
@@ -108,14 +108,14 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
     });
 
     /**
-     * task-89（WCAG 2.2 SC 2.5.8 ≥24×24）：容器页签的关闭键改前 `p-0.5` + `size-3` ⇒
+     * （WCAG 2.2 SC 2.5.8 ≥24×24）：容器页签的关闭键 `p-0.5` + `size-3` ⇒
      * **14×14**（3.5px 栅格：1.75×2 + 10.5；4px 栅格同一组类是 2×2 + 12 = 16，两值都 <24），
      * 与左邻 `workspace-container-tab-` 本体矩形距 **7**（4px 栅格是 8）⇒ 真缺陷。
      * `min-h-7 min-w-7` = 7 × 4px = **28px**（本仓 `--spacing` = 4；3.5px 时代是 24.5px）；
      * `X` 仍 size-3（今天 12px）。
      * jsdom 不求值 Tailwind ⇒ 钉类名，真 rect 归 Playwright。
      */
-    it("task-89：关闭键命中盒 ≥24×24（min-h-7 min-w-7），图标尺寸不变", () => {
+    it("关闭键命中盒 ≥24×24（min-h-7 min-w-7），图标尺寸不变", () => {
         const wrapper = mountRow({ containerId: "main", tabs: TABS, activeId: "session:s1" });
         const closers = wrapper.findAll('[data-testid^="workspace-container-tab-close-"]');
         expect(closers).toHaveLength(1);
@@ -136,8 +136,8 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
         );
     });
 
-    it("task-17 W-1：单 tab 与容器同名 ⇒ 去掉容器标签只留 tab（aria-label 保住可访问名）", () => {
-        // D-1777/D-1778（task-65 A 段）：tree 容器已退场（两容器 = main/right），
+    it("W-1：单 tab 与容器同名 ⇒ 去掉容器标签只留 tab（aria-label 保住可访问名）", () => {
+        // tree 容器已退场（两容器 = main/right），
         // 同形用例改挂 main 容器 + 与容器同名的单 tab。
         const wrapper = mountRow({
             containerId: "main",
@@ -153,7 +153,7 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
         ).toBe("主栏容器页签行");
     });
 
-    it("task-17 W-1 反向：单 tab 但与容器不同名 ⇒ 容器标签保留（task-100 后 = DOM 保留、视觉隐藏）", () => {
+    it("W-1 反向：单 tab 但与容器不同名 ⇒ 容器标签保留", () => {
         const wrapper = mountRow({
             containerId: "main",
             tabs: [{ id: "session:s1", label: "S1", closable: true }],
@@ -162,17 +162,17 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
         expect(wrapper.get('[data-testid="workspace-container-label"]').text()).toBe("主栏");
     });
 
-    it("task-17 W-1 反向：多 tab ⇒ 容器标签保留（task-100 后 = DOM 保留、视觉隐藏）", () => {
+    it("W-1 反向：多 tab ⇒ 容器标签保留", () => {
         const wrapper = mountRow({ containerId: "main", tabs: TABS, activeId: "session:s1" });
         expect(wrapper.get('[data-testid="workspace-container-label"]').text()).toBe("主栏");
     });
 
     /**
-     * task-100（用户 2026-11-19）：容器名「内容」对用户没有信息量 ⇒ 改视觉隐藏。
+     * 容器名「内容」对用户没有信息量 ⇒ 改视觉隐藏。
      * 判据必须能区分「藏了」与「删了」：只断言 text() 的话 sr-only 也满足（SettingsDomainView.spec.ts:671
      * 记过同一个坑）。所以这里钉类名钩子；真机的 offsetWidth === 0 归 Playwright（jsdom 不求值布局）。
      */
-    it("task-100：容器名改视觉隐藏（保留 DOM 与 testid），可访问名由 nav 的 aria-label 承担", () => {
+    it("容器名改视觉隐藏（保留 DOM 与 testid），可访问名由 nav 的 aria-label 承担", () => {
         const wrapper = mountRow({ containerId: "main", tabs: TABS, activeId: "session:s1" });
         const label = wrapper.get('[data-testid="workspace-container-label"]');
         expect(label.classes()).toContain("sr-only");
@@ -184,7 +184,7 @@ describe("WorkspaceContainerTabs（task-174 S2b：容器内页签行）", () => 
     });
 
     /**
-     * task-52 / batch-02（P1-3，D-1703）：**同名不同物**必须在视觉上分得开。
+     * **同名不同物**必须在视觉上分得开。
      *
      * 现象（Lead 截图 b02-10-chat-full.png）：同一个会话在侧栏是「一行会话项」、
      * 在这里是「一个页签」，两处渲染**同一个 title**，而外观要素几乎一致 ⇒ 用户点错。
@@ -217,7 +217,7 @@ const FOUR_TABS = [
     { id: "session:s4", label: "S4", closable: true },
 ];
 
-describe("WorkspaceContainerTabs（task-155：maxVisibleTabs 溢出策略）", () => {
+describe("WorkspaceContainerTabs", () => {
     it("不传上限 = 全部渲染、无溢出触发器（右栏/树行既有行为不变）", () => {
         const wrapper = mountRow({ containerId: "main", tabs: FOUR_TABS, activeId: "session:s1" });
         expect(wrapper.findAll('[role="tab"]')).toHaveLength(4);
@@ -271,7 +271,7 @@ describe("WorkspaceContainerTabs（task-155：maxVisibleTabs 溢出策略）", (
     });
 });
 
-describe("WorkspaceContainerTabs · task-1738 拖拽会话边界", () => {
+describe("WorkspaceContainerTabs · 拖拽会话边界", () => {
     it("同 scope 的跨容器拖拽正常 emit", async () => {
         const wrapper = mountRow({
             containerId: "right",

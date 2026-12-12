@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-312：工作区底部状态栏；**task-160（S2a）起由壳层 `WorkspaceShell` 挂载**。
+ * 工作区底部状态栏，由壳层 `WorkspaceShell` 挂载。
  *
  * <p>用户原话（2026-11-13）：「会话页（工作区的主体交互区）底部是不是应该有一个状态栏」。
  * 判据只有一条 —— **不点也能读到、且随时在变**。据此只放三条（全部指向**既有**数据源，
@@ -16,18 +16,18 @@
  * <ul>
  *   <li>当前 git 分支 —— 全仓 `currentBranch` / `branchName` / `gitBranch`
  *       <b>零命中</b>，无数据源；要做得先建数据源，那是新产品面。</li>
- *   <li>模型名 —— PLAN-0555 已裁定移除 composer 模型展示，加回是<b>反向</b>。</li>
+ *   <li>模型名 —— composer 模型展示已被裁定移除，加回是<b>反向</b>。</li>
  *   <li>运行中 job 数 —— 数据源 `activeJobCount` 只在
  *       `WorkspaceEnvironmentView` 内（且只用于禁用「释放」按钮），
  *       进全局状态栏需先提升到 workspace 级 store = 新产品面。</li>
  *   <li>当前 agent principal —— 「不变的信息属于 header 或 settings」，且工具栏已有徽标。</li>
- *   <li><b>会话标题 —— 已作废的否决理由（task-160）</b>：原话是「与二级导航面包屑重复」，
- *       但面包屑<b>已经搬进本状态栏</b>（同一行左侧），所以「重复」不再成立 ——
- *       面包屑自己就带当前上下文。**不要用这条旧理由把面包屑或标题再驳回**；
+ *   <li><b>会话标题 —— 否决理由已作废</b>：原话是「与二级导航面包屑重复」，
+ *       但面包屑<b>就在本状态栏</b>（同一行左侧），所以「重复」不成立 ——
+ *       面包屑自己就带当前上下文。**不要用这条理由把面包屑或标题驳回**；
  *       若将来要加会话标题，判据是「是否与左侧面包屑末段同词」：同词即重复，不同词才可加。</li>
  * </ul>
  *
- * <p><b>挂载位置与读数来源（task-160 / `D-1527` ①）</b>：本组件由 `WorkspaceShell` 挂载
+ * <p><b>挂载位置与读数来源</b>：本组件由 `WorkspaceShell` 挂载
  * ⇒ 六个工作区页都看得到。但连接态与用量是**页面级**读数（`useWorkspaceSSE` /
  * `lastUsage` 都在页面实例里），所以它们经 `useWorkspaceConnectionStore` 发布后在此读取；
  * 待审批总数本来就是全局 store（`agentStore.pendingApprovalTotal`）。</p>
@@ -68,7 +68,7 @@ const connection = useWorkspaceConnectionStore();
 const cpConnection = useCpConnectionStore();
 
 /**
- * 沙箱执行面读数（task-134 / DSD-1507 ②）—— 从会话头搬下来的**唯一**一项状态。
+ * 沙箱执行面读数 —— 唯一一项从会话头下沉到状态栏的状态。
  *
  * <p><b>判据</b>：只有 `windows-host`（direct_attach，无文件系统授权限制、只限启动目录）
  * 需要常显警示 —— 换句话说是「你以为有沙箱限制，其实没有」这件事只在这一个后端成立。
@@ -86,7 +86,7 @@ const cpConnection = useCpConnectionStore();
  */
 const showSandboxReading = computed(() => auth.workspace?.executionMode === "windows-host");
 /**
- * 面包屑（task-160 从 `WorkspaceSecondaryNav` **整段搬来**，不是重写）：
+ * 面包屑：
  * 三段 `工作台（全局 picker）→ 工作区名（工作区根页）→ 当前页（aria-current="page"）`。
  * 末段的 `aria-current="page"` 由 vendor 的 `BreadcrumbPage` 自带（`BreadcrumbPage.vue:16`），
  * 根段与中间段都不写 `aria-current`，否则属性计数会出现两个。
@@ -94,9 +94,9 @@ const showSandboxReading = computed(() => auth.workspace?.executionMode === "win
 const { trail } = useWorkspaceNav();
 const route = useRoute();
 /**
- * task-1753：面包屑读作「工作台 › <当前工作区名> › <页面>」。
+ * 面包屑读作「工作台 › <当前工作区名> › <页面>」。
  *
- * <p>第一段是**全局模块**（工作台），第二段是当前工作区名。改前第一段写「工作区」、
+ * <p>第一段是**全局模块**（工作台），第二段是当前工作区名。第一段若写「工作区」、
  * 第二段才是工作区名，读者会先看到一个泛称再看到一个具体名，层级读不出来；
  * 两个工作区并排时也无法区分。</p>
  *
@@ -154,9 +154,9 @@ const hideFileEventReading = computed(
 const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
 
 /**
- * 四态派生**已收敛到 `composables/useWorkspaceEventStatus`**（task-10 item 3 / batch-2 #3）：
- * 原先这里与聊天页徽标 `WorkspaceView.vue` 各写一套（此处四态、那里二态），同一屏会出现
- * 「文件事件重连中」与「本页未订阅文件事件」互相矛盾的两句。派生顺序与文案的唯一实现
+ * 四态派生收敛到 `composables/useWorkspaceEventStatus`：
+ * 它与聊天页徽标 `WorkspaceView.vue` 共用这一份（若各写一套就会同一屏出现
+ * 「文件事件重连中」与「本页未订阅文件事件」互相矛盾的两句）。派生顺序与文案的唯一实现
  * 见该 composable；本组件只负责视觉（文字 + 状态点颜色）。
  */
 const {
@@ -168,7 +168,7 @@ const showConnectionError = computed(() => connectionState.value === "error");
 const connectionErrorDetail = computed(() => connectionError.value ?? "UNKNOWN");
 
 /**
- * task-1516：CP 可达性与「文件事件 SSE」是两条独立读数 —— 重启前旧标签页的 SSE 已死、
+ * CP 可达性与「文件事件 SSE」是两条独立读数 —— 重启后旧标签页的 SSE 已死、
  * CP 却仍 200，用户需要在同一行里同时看到这两件事。点击整个读数即手动重试。
  */
 const cpStatusLabel = computed(() => {
@@ -215,25 +215,22 @@ const cpLastSuccessText = computed(() => {
  * 已连接 = 绿（成功语义）、连接中 = 琥珀（进行中）、未连接 = 灰（中性，不是错误红 ——
  * 断线会由页面横幅点名，状态点只负责「一眼看出在不在」）。
  *
- * <p>task-81：新增的「本页未订阅」走 `default` ⇒ **灰**，与「未连接」同色而非另立一种颜色。
+ * <p>「本页未订阅」走 `default` ⇒ **灰**，与「未连接」同色而非另立一种颜色。
  * 理由（裁定原文）：别让新态引入第三种颜色语义 —— 未订阅不是故障，不该占用琥珀/红。
  * 两态靠**文案**区分（「本页未订阅文件事件」vs「文件事件未连接」），不靠颜色。</p>
  *
- * <p>**task-83：不透明度从 `/40` 提到实心 —— 存量无障碍违例的修复。**
+ * <p>**不透明度必须实心，不能是 `/40` —— 这是无障碍违例的修复。**
  * 实测（WCAG 2.2 SC 1.4.11 非文本 UI 3:1；颜色探针 `e2e/helpers/color.ts` 的
  * `contrastRatio`，走 computed → oklab/oklch → sRGB → WCAG，前景 alpha 合成到**已全链合成**
  * 的背景上，不是停在半透明层）：</p>
  *
  * ```text
  *   bg-muted-foreground/40   light 1.72 : 1   dark 2.16 : 1   ← 两个主题都不达标（违例）
- *   bg-muted-foreground      light 5.05 : 1   dark 6.74 : 1   ← task-83 修复后，双双 ≥3:1
+ *   bg-muted-foreground      light 5.05 : 1   dark 6.74 : 1   ← 实心后双双 ≥3:1
  *   （实测口径：环境页状态栏 / chrome-beta；读数取 getComputedStyle 全链合成后再算 WCAG）
  * ```
  *
- * <p>**归属：存量缺陷，非 task-81/83 引入。** `bg-muted-foreground/40` 由 task-312
- * (`9c9042d76`) 引入，task-81 只是复用了 `default` 分支。task-81 之前它只有
- * disconnected 一个主人，task-81 之后 unsubscribed 也落进来 ⇒ 违例的**暴露面**变大了，
- * 但颜色本身没动。</p>
+ * <p>「本页未订阅」与 disconnected 共用 `default` 分支 ⇒ 改色会同时影响两态。</p>
  *
  * <p>为什么不按「装饰性」豁免：点带 `aria-hidden="true"` ⇒ 它对屏幕阅读器隐形 ⇒
  * 它恰恰是视觉用户的线索 ⇒ 豁免的前提（「还有别的线索」）在颜色通道上不成立
@@ -257,7 +254,7 @@ const dotClass = computed(() => {
 const showUsage = computed(() => typeof connection.usageInput === "number");
 
 /**
- * 计费来源与费用（task-941 从 `WorkspaceView` 会话头搬来，wire 值来自
+ * 计费来源与费用（wire 值来自
  * `workspaceConnection` store 对 `chatStore.getSessionLastUsage` 的只读派生）。
  *
  * <p>**文案全部来自 i18n**（`workspace.usageSource*` / `workspace.usageCostUnmapped` /
@@ -289,7 +286,7 @@ const usageCostTitle = computed(() =>
         data-testid="workspace-status-bar"
         class="flex h-6 shrink-0 items-center gap-3 border-t bg-muted/20 px-3 text-xs text-muted-foreground max-md:hidden"
     >
-        <!-- 面包屑（task-160：从二级导航整段搬来；三段分别承担 picker / 工作区 / 当前页）。 -->
+        <!-- 面包屑（三段分别承担 picker / 工作区 / 当前页）。 -->
         <Breadcrumb
             data-testid="workspace-breadcrumb"
             :aria-label="t('workspaceNav.breadcrumbLabel')"
@@ -391,7 +388,7 @@ const usageCostTitle = computed(() =>
         </span>
 
         <!--
-            task-1516：CP 连接态（已连接 / 重连中 / 已断开 + 最近成功时间）。
+            CP 连接态（已连接 / 重连中 / 已断开 + 最近成功时间）。
             整块是按钮：点击即 `retry()`；`aria-label` 把「点击重试」说全，不靠 title。
         -->
         <button
@@ -415,7 +412,7 @@ const usageCostTitle = computed(() =>
         </button>
 
         <!--
-            ①b 沙箱执行面（task-134：从会话头搬来）：只有 windows-host 无 FS 限制时占位，
+            ①b 沙箱执行面：只有 windows-host 无 FS 限制时占位，
             其它后端整节点不渲染（理由与条件见 script 里 showSandboxReading 的注释）。
         -->
         <span
@@ -454,7 +451,7 @@ const usageCostTitle = computed(() =>
                 })
             }}</span>
             <!--
-                task-941：费用（`$x` / 「未定价」/「—」）与计费来源（真实计费/估算/用量兜底）。
+                费用（`$x` / 「未定价」/「—」）与计费来源（真实计费/估算/用量兜底）。
                 `data-cost-source` / `data-cost-note` / `data-source` 保留 wire 原值供排障，
                 可见文本一律走 i18n（判据见上方 script 注释）。
             -->

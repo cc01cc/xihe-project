@@ -4,10 +4,10 @@ import { createI18n } from "vue-i18n";
 import WorkspaceDockPanelContent from "../WorkspaceDockPanelContent.vue";
 
 /**
- * task-144 ②（P1）：**files 面板必须有内容分支**。
+ * **files 面板必须有内容分支**。
  *
  * <p>缺陷形态（真浏览器实测）：DOCK_TAB_IDS 已含 files（lib/containers.ts 的 FILES_PANEL_ID，
- * D-1777/D-1778），而本组件没有 files 分支 ⇒ dockview 路径把该面板渲染成**空壳**
+ * 而本组件没有 files 分支 ⇒ dockview 路径把该面板渲染成**空壳**
  * （[data-dockview-panel="files"] innerHTML 长度 11、textContent 空），而手写路径的 #files slot
  * 却是真的树 —— 同一条面板契约两处不一致。jsdom 能钉的是**组件契约**：给定 id="files" 必须画出树，
  * 且折叠动作必须**上报**（唯一 writer 在 Workbench）。
@@ -46,7 +46,7 @@ function mountContent(id: string) {
     });
 }
 
-describe("WorkspaceDockPanelContent files 面板（task-144 ②）", () => {
+describe("WorkspaceDockPanelContent files 面板", () => {
     it("id=files ⇒ 渲染文件树，且外层就是手写路径用的 workspace-file-tree 壳", () => {
         const wrapper = mountContent("files");
         const shell = wrapper.get('[data-testid="workspace-file-tree"]');

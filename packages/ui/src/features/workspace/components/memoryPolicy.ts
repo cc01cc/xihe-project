@@ -1,7 +1,7 @@
 /**
  * 记忆开关的**判定**与**写入合并**从面板里抽出来，理由和 `shouldOpenAgentsDockFromDeepLink`
  * 同源：内联的 `enabled !== false` 可以被断言，但「缺省到底是开还是关」这条口径**没有名字**，
- * 也没有一处能被变异咬住的判据 —— `task-44` 的 M4 第一版就是这么绿的（改完照样 34/34）。
+ * 也没有一处能被变异咬住的判据（改完照样 34/34 的假绿）。
  *
  * <p><b>契约</b>（两侧都是 `[源码]`）：</p>
  * <ul>
@@ -13,9 +13,8 @@
  * </ul>
  *
  * <p>⇒ 只有 `=== true` 才算开；`null` / `memory` 缺失 / `enabled:false` 一律是关。
- * 旧实现写 `enabled !== false` 并注释「缺省=启用」，于是新主体（`contextPolicy: null`）
- * **CP 判关、UI 画开** —— 用户以为已开、实际从未打开，而点「关」还会把这句话写进库里
- * （`task-58`，来自 `task-44` 只读判定）。</p>
+ * 若写 `enabled !== false` 并口头约定「缺省=启用」，新主体（`contextPolicy: null`）
+ * 就会**CP 判关、UI 画开** —— 用户以为已开、实际从未打开，而点「关」还会把这句话写进库里。</p>
  */
 
 function memoryObject(policy: Record<string, unknown> | null): Record<string, unknown> | null {

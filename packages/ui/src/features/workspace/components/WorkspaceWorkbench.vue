@@ -49,7 +49,7 @@ provide(WORKBENCH_SCOPE_KEY, tabScopeKey);
 const layoutState = useWorkbenchLayoutState({
     workspaceId: () => props.workspaceId,
     isMobile: () => props.isMobile,
-    // task-1645 / D-1978：dockview 实验路径没有会话作用域模型；与 legacy dock 并行会成为
+    // dockview 实验路径没有会话作用域模型；与手写 dock 并行会成为
     // 第二套页签语义。保留依赖与组件源码供后续重做，但产品入口在此冻结，不再读 flag。
     useDockview: () => false,
     ws,
@@ -277,7 +277,7 @@ defineExpose({
 <template>
     <div class="flex h-full min-w-0 flex-1 flex-col">
         <!--
-            task-184（D-1600 ③）：键盘命令的无障碍播报出口。
+            键盘命令的无障碍播报出口。
             「按了没反应」与「合理 no-op」在屏幕阅读器里必须可区分 ⇒ 动作做不了时也要有一句话。
         -->
         <p
@@ -333,9 +333,9 @@ defineExpose({
         </div>
 
         <!--
-        D-1777/D-1778（task-65 A 段）：两栏各自是一个容器 —— 中栏（main，会话页签 + 路由内容）
+        两栏各自是一个容器 —— 中栏（main，会话页签 + 路由内容）
         与右栏（right，dock 页签行 + 面板身体）。**目录树是右栏的 files 面板**（不占独立容器行、
-        不参与容器级页签之外的特殊通道）；树宽 = 右栏 dock 宽（splitter 语义已退场，第 10 行 (a) 的已接受代价）。
+        不参与容器级页签之外的特殊通道）；树宽 = 右栏 dock 宽（没有独立 splitter，已接受的代价）。
     -->
         <div
             v-else
@@ -345,9 +345,9 @@ defineExpose({
             :data-layout-ready="workspaceLayoutReady"
         >
             <!--
-                task-1867: widths come from CP. Until the first GET resolves, keep the
+                Widths come from CP. Until the first GET resolves, keep the
                 default geometry out of sight instead of rendering it and jumping when
-                the stored row arrives. The containers stay mounted so task-1868's tab
+                the stored row arrives. The containers stay mounted so the tab
                 state and the existing test selectors keep working.
             -->
             <div
@@ -360,16 +360,16 @@ defineExpose({
                 {{ t("common.loading") }}
             </div>
             <!--
-                task-81（D-1796 同族）：focus 时**中栏整列退场**，不只是把里面那一列藏起来。
+                focus 时**中栏整列退场**，不只是把里面那一列藏起来。
 
-                原来的写法只给 `workspace-main` 加了 `v-show="!dockFocus"`，而
-                `workspace-center`（它的祖父，两个 `flex-1` 包装层之一）**照样 `flex-grow:1`**
+                只给 `workspace-main` 加 `v-show="!dockFocus"` 不够：`workspace-center`
+                （它的祖父，两个 `flex-1` 包装层之一）**照样 `flex-grow:1`**
                 ⇒ 一个内容全空的盒子仍跟右栏各拿 50%。实测（1920×1080，focus 态）：
                 `center 758.30 + dock 759.31 = workbench 1517.61`，即 `dock/workbench = 0.5003`
                 —— 用户看到的就是「放大面板只占半页」的 758px 空白。
                 把中栏设成 `display:none`（只改 DOM 的对照实验）⇒ 右栏立刻吃满 100.0%（三档视口全中）。
 
-                **必须是 v-show 不能是 v-if**：D26-04 要求 ChatPanel 保持挂载 —— 卸载它会丢掉
+                **必须是 v-show 不能是 v-if**：ChatPanel 必须保持挂载 —— 卸载它会丢掉
                 SSE 订阅与流式状态（`useSSE.ts:555-557`）。这里只是让整列不参与布局。
                 `workspace-main` 自己那条 `v-show` 保留：单测与 e2e 断的就是它的 `style.display`。
             -->
@@ -379,7 +379,7 @@ defineExpose({
                 class="flex min-h-0 min-w-0 flex-1 flex-col"
             >
                 <!--
-                    task-174 / D-1545：窄屏「两栏仍然是两栏，同时只显示单栏、可以切换」的切换控件。
+                    窄屏「两栏仍然是两栏，同时只显示单栏、可以切换」的切换控件。
                     只在 single 形态渲染（今天即移动壳）；桌面形态不出现，不影响现有布局。
                 -->
                 <WorkspaceContainerSwitcher
@@ -388,11 +388,11 @@ defineExpose({
                     @update:active-column="setActiveColumn"
                 />
                 <!--
-                D-1777/D-1778：中栏容器 = 会话页签行 + 路由内容。**树列已搬走**（右栏 files 面板）。
+                中栏容器 = 会话页签行 + 路由内容；树是右栏的 files 面板，不占中栏列。
             -->
                 <div class="flex min-h-0 min-w-0 flex-1">
                     <!--
-                    D26-04: focus hides this column with v-show (never v-if) — unmounting
+                    Focus hides this column with v-show (never v-if) — unmounting
                     ChatPanel would drop its SSE subscription and the streaming state mid-run,
                     so the column stays mounted and merely stops taking layout space.
                 -->
@@ -412,10 +412,10 @@ defineExpose({
                         @drop="onMainDrop"
                     >
                         <!--
-                            task-174（S2b）：内容容器页签行（页面/会话页签归这里）。
-                            task-155：maxVisibleTabs=8 —— 溢出策略上限（照右栏 WorkspaceDock 形态）。
+                            内容容器页签行（页面/会话页签归这里）。
+                            maxVisibleTabs=8 —— 溢出策略上限（照右栏 WorkspaceDock 形态）。
                             依据：1920 视口约 11 页签溢出 ⇒ 8 留余量；窄视口溢出由下拉兜
-                            （固定上限、不做动态测量）；不传 = 旧行为（右栏/树行不传）。
+                            （固定上限、不做动态测量）；不传 = 全部渲染（右栏/树行不传）。
                         -->
                         <WorkspaceContainerTabs
                             container-id="main"
@@ -431,9 +431,9 @@ defineExpose({
                             @tab-drop="dropDockTab"
                         >
                             <!--
-                                task-140（D-1907 rev7）：main 行「+」= **组件选择器**，与右栏「+」
+                                main 行「+」= **组件选择器**，与右栏「+」
                                 同一个组件、同一组选项（`WorkspaceContainerAddButton`）。仍落在行尾
-                                    actions 槽的簇内首项（紧贴页签右侧）。task-1409：0 页签时这一行
+                                     actions 槽的簇内首项（紧贴页签右侧）。0 页签时这一行
                                 收成**只承载行尾动作的窄条**（不再有「此容器暂无页签」占位文案）——
                                 行尾的面板簇与右栏开合图标必须活在这里，不能随空态一起退场。
                             -->
@@ -443,14 +443,14 @@ defineExpose({
                                     @create="createBlankTab('main')"
                                 />
                                 <!--
-                                    task-118（D-1907 rev7）：**面板开关簇的宿主挂载点**。
+                                    **面板开关簇的宿主挂载点**。
                                     它原来在 `WorkspaceSecondaryNav` 的 `#workspace-nav-actions`
-                                    （task-38 C1 把六簇从工具带投进那条带的右端）；会话页摘掉导航带后
+                                    （那条带的右端）；会话页摘掉导航带后
                                     那条带不存在，宿主必须跟着走，否则六簇退回原地分支（桌面 md:hidden）
                                     ⇒ 桌面会话页六个面板开关整体消失。
-                                    为什么落这里：这是**主列的一级列头**，正是 D-1907 §4.1 给右栏开合图标
+                                    为什么落这里：这是**主列的一级列头**，也是给右栏开合图标
                                     钉的位置（簇右侧接 `workspace-dock-toggle`），且右栏折叠后本行仍在。
-                                    顺序：`+` 紧贴页签右侧（task-97）→ 面板簇 → 将来的开合图标。
+                                    顺序：`+` 紧贴页签右侧 → 面板簇 → 开合图标。
                                     `id` / `data-testid` **保持原样不改名**：`WorkspaceToolbar` 用
                                     `getElementById("workspace-nav-actions")` 定位，改名只是无收益漂移。
                                 -->
@@ -460,7 +460,7 @@ defineExpose({
                                     class="flex shrink-0 items-center gap-1"
                                 />
                                 <!--
-                                    task-88 ④（D-1907 §4.1 钉的位置）：右栏开合图标，簇右侧。
+                                    右栏开合图标，簇右侧。
                                     aria-pressed = 右栏当前是否展开；折叠/展开两态图标互换。
                                     testid 是 canonical workspace-dock-toggle（Lead 2026-11-20 裁定：
                                     不留第二写法）。它不属于右栏内部 —— 折叠态右栏不渲染，控件必须
@@ -492,7 +492,7 @@ defineExpose({
                                     <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
                                 </button>
                                 <!--
-                                    task-2257：会话审计的桌面入口。
+                                    会话审计的桌面入口。
                                     审计面板本身已按「当前会话」收窄；这里只把打开动作放到主列行尾，
                                     与右栏开合图标并列，不再新增一整行工具栏，也不改变 dock 的写入方。
                                 -->
@@ -532,16 +532,16 @@ defineExpose({
                 </div>
             </div>
             <!--
-                D-1777/D-1778 第 5 行：折叠 ≠ 关闭。折叠 = `treeCollapsed` ⇒ **`files` 面板体**收成
+                折叠 ≠ 关闭。折叠 = `treeCollapsed` ⇒ **`files` 面板体**收成
                 TREE_COLLAPSED_WIDTH 的 rail（`workspace-file-rail` 仍在、`workspace-tree-expand` 一键展开，
                 见下方 `#files` slot）；关闭 = files 页签从右栏行关掉（或 dockCollapsed 整列收起），
                 重开走主列行尾的开合图标 `workspace-dock-toggle` → 右栏「+」→ 选 `files`
-                （task-137：工具栏那六颗图标已整体退役）。
+                （工具栏的面板图标已不在）。
 
-                task-144 ③：**rail 不再与整个右栏二选一** —— 那一版把「折叠树」变成「右栏消失」，
-                monitor/code/changes 一并不可达（实测读数见 `rightRowRendered` 上方注释）。
+                **rail 不与整个右栏二选一** —— 若把「折叠树」做成「右栏消失」，
+                monitor/code/changes 会一并不可达（读数见 `rightRowRendered` 上方注释）。
 
-                task-1645 / D-1978：dockview 实验路径已冻结。它没有会话级右栏模型，
+                dockview 实验路径已冻结。它没有会话级右栏模型，
                 与下面这条手写 dock 并行就会形成两套页签语义；产品入口只保留手写路径，
                 组件源码留待单独立卡重做。
             -->
@@ -566,19 +566,19 @@ defineExpose({
                 @tab-drop="dropDockTab"
             >
                 <!--
-                    D-1777/D-1778：files = 目录树的面板身份（右栏容器）。树宽 = 右栏 dock 宽；
-                    折叠走 treeCollapsed（**面板体收成 rail**，见下面本 slot 的 v-if，task-144 ③），
+                    files = 目录树的面板身份（右栏容器）。树宽 = 右栏 dock 宽；
+                    折叠走 treeCollapsed（**面板体收成 rail**，见下面本 slot 的 v-if），
                     关闭 = 关掉 files 页签。
                 -->
                 <!--
-                    task-144 ②：`files` 面板内容**不再在这里另写一份**，改走
+                    `files` 面板内容只在这里挂一次，走
                     `WorkspaceDockPanelContent`（dockview 路径同一个组件、同一个分支）。
                     这就是该组件头注释「两条渲染路径共用同一份、避免各写一遍而漂移」的本意 ——
                     此前 dockview 路径恰恰漏了 `files`，正是因为内容只在这个 slot 里。
                 -->
                 <template #files>
                     <!--
-                        task-144 ③（Lead 2026-11-17 批）：**折叠 = 这个面板收起来**，所以 rail 收在
+                        **折叠 = 这个面板收起来**，所以 rail 收在
                         `files` 的**面板体**里，右栏行与其余页签（monitor/code/changes/…）照常渲染。
                         折叠不回收列宽（右栏仍 = dockWidth），这是裁定接受的取舍。
                     -->
@@ -655,7 +655,7 @@ defineExpose({
                         @mention="emit('mention', $event)"
                     />
                 </template>
-                <!-- task-2183：审计固定落在右栏；既认 pane id，也认旧的裸 id（读侧兼容）。 -->
+                <!-- 审计固定落在右栏；既认 pane id，也认裸 id。 -->
                 <template #audit>
                     <WorkspaceDockPanelContent
                         id="audit"
@@ -666,7 +666,7 @@ defineExpose({
                     />
                 </template>
                 <!--
-                    task-129：pane 形态页签（今天只有 `pane:right:session-config:<sid>`）的面板体。
+                    pane 形态页签（今天只有 `pane:right:session-config:<sid>`）的面板体。
                     `WorkspaceDock` 的面板体来自父级具名 slot（`<slot :name="activeTab">`），静态 7 值
                     各自写了一份；pane id 是动态的 ⇒ 只能在这里按当前页签集合 v-for 生成。
                     内容仍走 `WorkspaceDockPanelContent`（138 已实现 session-config 分支），两条渲染

@@ -27,7 +27,7 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 const TERMINAL = ["completed", "cancelled", "failed"],
     ACTIVE = ["queued", "running"];
 
-/** PLAN-0384 V5: import status is durable, so it is always shown through i18n labels. */
+/** Import status is durable, so it is always shown through i18n labels. */
 const statusLabel = computed(() => {
     switch (status.value) {
         case "queued":
@@ -122,7 +122,7 @@ function applyStatus(result: Record<string, unknown>) {
     errorCode.value = result.errorCode ? String(result.errorCode) : null;
 }
 
-/** PLAN-0384 V5: recover an in-flight import after a reload/disconnect using durable records. */
+/** Recover an in-flight import after a reload/disconnect using durable records. */
 async function recover() {
     try {
         const records = await api.listWorkspaceImports(props.workspaceId);

@@ -23,7 +23,7 @@ import {
 } from "./directoryPickerPath";
 
 /**
- * task-1442：独立目录选择弹窗。主弹窗只保留已选路径，目录交互收敛到这一棵树。
+ * 独立目录选择弹窗。主弹窗只保留已选路径，目录交互收敛到这一棵树。
  * 路径始终由 Runtime 解析（`listImportSources`），前端不拼接宿主机路径。
  */
 interface SourceEntry {

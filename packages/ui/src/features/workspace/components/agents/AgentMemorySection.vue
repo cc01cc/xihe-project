@@ -6,7 +6,7 @@ import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspac
 import { formatDateTime } from "../../../../lib/dateFormat";
 import { Switch } from "../../../../components/ui/switch";
 
-/** task-1098 tranche2：从 WorkspaceAgentsPanel.vue 逐字外移；只经 panel 上下文取值。 */
+/** 记忆面板：读写都经 `panel` 的会话级状态，本组件不自持请求。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
 const { t } = useI18n();
 const memoryPrincipalId = toRef(props.panel, "memoryPrincipalId");
@@ -102,7 +102,7 @@ const confirmArchiveMemory = props.panel.confirmArchiveMemory;
             class="mt-2 space-y-2"
             :data-testid="`agent-memory-panel-${agent.principalId}`"
         >
-            <!-- PLAN-0629 M1-5：有 MEMORY_WRITE 时把只读提示换成写入入口；
+            <!-- 有 MEMORY_WRITE 时把只读提示换成写入入口；
              没有权限时保留只读提示（不留任何看起来能用的控件）。 -->
             <p
                 v-if="canWriteMemories !== true"
@@ -294,7 +294,7 @@ const confirmArchiveMemory = props.panel.confirmArchiveMemory;
                             {{ t("workspace.agentMemoryUpdatedAt") }}:
                             {{ formatDateTime(memory.updatedAt) }}
                         </span>
-                        <!-- PLAN-0629 M1-5：行内操作只在有 MEMORY_WRITE 时出现。 -->
+                        <!-- 行内操作只在有 MEMORY_WRITE 时出现。 -->
                         <span
                             v-if="canWriteMemories === true && memoryEditingId !== memory.id"
                             class="ml-auto flex gap-2"

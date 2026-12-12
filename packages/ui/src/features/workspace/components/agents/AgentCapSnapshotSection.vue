@@ -9,7 +9,7 @@ import {
     CollapsibleTrigger,
 } from "../../../../components/ui/collapsible";
 
-/** task-1098 tranche2：从 WorkspaceAgentsPanel.vue 逐字外移；只经 panel 上下文取值。 */
+/** 冻结上限快照的展示区：数据与动作全部由 `panel` 注入。 */
 const props = defineProps<{
     panel: WorkspaceAgentsPanelReactive;
     agent: WorkspaceAgentBinding;
@@ -27,7 +27,7 @@ const atomDisplayLabel = props.panel.atomDisplayLabel;
 
 <template>
     <div class="space-y-1" data-testid="workspace-agent-cap">
-        <!-- task-417 P1-6：标题明写这是快照；来源用 CP 自己的 capSource（D-1109），
+        <!-- 标题明写这是快照；来源用 CP 自己的 capSource，
          **不由数组长度猜语义** —— baseline 的空数组是「跟随角色基线」，不是「无工具权限」。 -->
         <div class="flex flex-wrap items-center gap-1.5">
             <span
@@ -50,7 +50,7 @@ const atomDisplayLabel = props.panel.atomDisplayLabel;
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
             <!--
-                task-1133 要求 2（F24 残余）：能力徽标原来把一长串「动作 · 资源」平铺在首屏。
+                能力徽标不在首屏平铺「动作 · 资源」：首屏只留摘要「已冻结 N 项」，
                 首屏只留摘要「已冻结 N 项」，全量收进折叠区 —— 折叠态不渲染节点
                 （reka `CollapsibleContent` 用 `Presence` 卸载），展开后逐项可读，不丢信息。
             -->
@@ -97,9 +97,9 @@ const atomDisplayLabel = props.panel.atomDisplayLabel;
         </div>
         <div class="flex flex-wrap gap-1.5">
             <!--
-            task-959 / R38：MCP 是工作区级资源而不是主体的跨层属性，所以它出现在
+            MCP 是工作区级资源而不是主体的跨层属性，所以它出现在
             「本工作区」这一行；读面 = `GET /workspaces/{id}/mcp-config`（成员可读）。
-            实体授权仍走权限原子的 `read × mcp:<serverId>`（D-1921 网关门）。
+            实体授权走权限原子的 `read × mcp:<serverId>`，两者是 AND 关系。
         -->
             <div
                 class="flex w-full flex-wrap items-center gap-1.5 text-xs"

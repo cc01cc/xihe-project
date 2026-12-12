@@ -13,10 +13,10 @@ import {
 } from "../../../lib/routes";
 
 /**
- * PLAN-0582 S3a (review P1-1): this row keeps only controls that belong here —
- * the dock toggles and the workspace-level dialog entries. Page tabs moved to
- * `WorkspaceTabBar`, file actions moved to the file-tree panel head, and the
- * workspace name is no longer repeated here (P1-2).
+ * This row keeps only controls that belong here —
+ * the dock toggles and the workspace-level dialog entries. Page tabs live in
+ * `WorkspaceTabBar`, file actions live in the file-tree panel head, and the
+ * workspace name is not repeated here.
  */
 const props = defineProps<{
     workspaceId: string;
@@ -25,12 +25,12 @@ const props = defineProps<{
     monitorOpen?: boolean;
     membersOpen?: boolean;
     /**
-     * BL-317 / D-198：移动端成员入口的未读提及数（**服务端派生**：`readCursor.mentionCount`
+     * 移动端成员入口的未读提及数（**服务端派生**：`readCursor.mentionCount`
      * 只求和，不累加、不持久化）。`0`/缺省 = 不显示徽标。
      */
     membersUnread?: number;
-    /** PLAN-0659 T1.4：委派 DAG 面板是否处于当前 dock tab。 */
-    /** D-1777/D-1778：files（目录树）面板开没开（右栏容器行）。 */
+    /** 委派 DAG 面板是否处于当前 dock tab。 */
+    /** files（目录树）面板开没开（右栏容器行）。 */
     filesOpen?: boolean;
     delegationOpen?: boolean;
 }>();
@@ -49,11 +49,11 @@ const emit = defineEmits<{
 }>();
 
 /**
- * task-137（D-1907 图标簇收敛）：桌面六个面板开关（files/code/changes/monitor/members/delegation）
+ * 桌面六个面板开关（files/code/changes/monitor/members/delegation）
  * 已下线，唯一入口 = 主列行行尾的开合图标 `workspace-dock-toggle` → 右栏页签行 `+` → 选面板类型。
  * 因此这条工具带只剩移动态内容（files / newChat / ⋯ 溢出菜单，均 `md:hidden`）。
- * `codeOpen` 等六个状态 prop 暂时没有消费方，等 `#workspace-nav-actions` 宿主的后续接线（task-118）
- * 定稿时一并收；现在保留声明是为了不动 `WorkspaceWorkbench` 的绑定。
+ * `codeOpen` 等六个状态 prop 暂时没有消费方，等 `#workspace-nav-actions` 宿主接线
+ * 定稿时一并收；保留声明是为了不动 `WorkspaceWorkbench` 的绑定。
  */
 const { t } = useI18n();
 const router = useRouter(),
@@ -80,7 +80,7 @@ function openSettings() {
     if (id) router.push(workspaceSettingsPath(id));
 }
 
-// PLAN-0560 T3.7：移动端工具条收敛为 ＋ 新建对话 + ⋯ 溢出菜单。
+// 移动端工具条收敛为 ＋ 新建对话 + ⋯ 溢出菜单。
 const overflowOpen = ref(false);
 
 function newChat() {
@@ -98,7 +98,7 @@ function overflowNav(navigate: () => void) {
 
 <template>
     <!--
-        task-365 E：给这条 chrome 一个稳定锚点 —— 「文件路径不在工具栏里」这条负例需要一个
+        这条 chrome 需要一个稳定锚点 —— 「文件路径不在工具栏里」这条负例需要一个
         可定位的容器（否则只能断言某个不存在的 testid 计数为 0，那是恒真的假断言）。
     -->
     <div
@@ -106,8 +106,8 @@ function overflowNav(navigate: () => void) {
         class="flex items-center gap-2 px-3 h-10 border-b shrink-0 bg-card md:hidden"
     >
         <!--
-            task-57（SC 2.5.8 24×24 AA）：原手搓 `<button class="p-1.5">` + `size-3.5` 图标，
-            在 3.5px 栅格下是 5.25×2 + 12.25 = **22.75px**（ui-2 batch-4 实测 22.8）⇒ 换 vendor Button
+            触控目标（SC 2.5.8 24×24 AA）：手搓 `<button class="p-1.5">` + `size-3.5` 图标
+            在 3.5px 栅格下是 5.25×2 + 12.25 = **22.75px**（实测 22.8）⇒ 换 vendor Button
             `variant="ghost" size="icon-sm"`（4px 栅格 = 7 步 = 28px；3.5px 时代量到 24.5px）
             （AGENTS：控件优先栈内 UI 库）。
             显式保留：`text-muted-foreground` / `hover:bg-accent`（盖过 ghost 默认的 muted 底与
@@ -128,7 +128,7 @@ function overflowNav(navigate: () => void) {
         >
             <PanelLeft class="size-3.5" />
         </Button>
-        <!-- 同上（task-57）：命中盒 22.75（3.5px 栅格读数）→ 28px（4px 栅格 7 步），vendor 换装；
+        <!-- 同上：命中盒 22.75（3.5px 栅格读数）→ 28px（4px 栅格 7 步），vendor 换装；
              注释见 files 按钮上方。 -->
         <Button
             type="button"
@@ -143,7 +143,7 @@ function overflowNav(navigate: () => void) {
             <Plus class="size-3.5" />
         </Button>
         <div class="relative md:hidden">
-            <!-- 同上（task-57）：命中盒 22.75（3.5px 栅格读数）→ 28px（4px 栅格 7 步），vendor 换装。
+            <!-- 同上：命中盒 22.75（3.5px 栅格读数）→ 28px（4px 栅格 7 步），vendor 换装。
                  `aria-expanded` 走 fallthrough attrs 落到原生 button 上，不变。 -->
             <Button
                 type="button"
@@ -159,21 +159,21 @@ function overflowNav(navigate: () => void) {
                 <MoreHorizontal class="size-3.5" />
             </Button>
             <!--
-                BL-317（390×844 实测）：菜单原先是 `right-0`，但触发按钮在工具条**左侧**簇里，
+                （390×844 实测）：菜单若锚 `right-0`，触发按钮在工具条**左侧**簇里时，
                 菜单（154px 宽）在 390 下会跑到 x=-61（左侧被裁掉，且页面不产生横向滚动 ⇒
                 菜单项点不到）—— 改锚到 `left-0` 后落在 68..222，完整可见。
                 只影响移动端（外层是 `md:hidden`），桌面零变化。
             -->
             <!--
-                task-57（SC 2.5.8 24×24 AA）：菜单条目**统一命中盒** `min-h-12`（D-206 裁定）。
+                触控目标（SC 2.5.8 24×24 AA）：菜单条目**统一命中盒** `min-h-12`。
                 本仓 `--spacing` = 4px ⇒ 12 步 = **48px**（token，不是任意值；24 档是 6 步）。
                 改前是两档：monitor/members 带 `max-md:min-h-[44px]`（任意值），另 5 项只有
                 `py-1.5` ⇒ 内容高 32.2px（3.5px 栅格读数）。**两档都 ≥24 ⇒ 都不违例**，
                 要修的是「同族两档 + 任意值」这件事本身。
-                D-206（Lead 2026-11-16 自裁，可逆）：统一到 **42px**（当时 3.5px 栅格的 12 步）而非
+                统一到 **42px**（3.5px 栅格的 12 步）而非
                 24.5，四条理由 —— ①避免 44 → 32.2 的手感回归；②`min-h-12` 是 token；
                 ③7×42 = 294px 在 844 视口内；④WCAG 24 是下限不是目标，iOS HIG 44 是推荐 ⇒ 取 42 兼顾两者。
-                **D-1842 后同一 token 现值 48px**（4px 栅格）；菜单限制最大高度并可滚动，
+                **4px 栅格下同一 token 现值 48px**；菜单限制最大高度并可滚动，
                 390×844 下不会越过视口底边，四条理由不变；
                 若用户要 44 档，4px 栅格下就是 `min-h-11`（11 步 = 44px），不必再用任意值。
             -->
@@ -207,7 +207,7 @@ function overflowNav(navigate: () => void) {
                     {{ t("workspace.panelMonitor") }}
                 </button>
                 <!--
-                    BL-317 / D-198：移动端成员面板入口。桌面入口（task-137 起）是主列行尾开合图标
+                    移动端成员面板入口。桌面入口是主列行尾开合图标
                     → 右栏「+」→ `members`，移动档没有右栏 dock，所以移动端必须从这个溢出菜单进；
                     徽标只呈现**服务端**未读数（求和自 store 的 `readCursor.mentionCount`），
                     上限 `@9+`，并带 `aria-label`（不能只靠视觉）。
@@ -249,7 +249,7 @@ function overflowNav(navigate: () => void) {
                     {{ t("auditPanels.sessionTitle") }}
                 </button>
                 <!--
-                  C3 护栏（task-217，Lead 裁定）：下面三个溢出入口（more-environment /
+                  护栏：下面三个溢出入口（more-environment /
                   more-scheduled / more-settings）是**窄屏唯一页面入口** —— 桌面页入口只有
                   二级导航（WorkspaceSecondaryNav），窄屏不渲染页签栏，这套「⋯」菜单是唯一
                   能到环境 / 定时任务 / 设置的地方。做 IA 清理时**不许**把它们当重复面删掉：
@@ -282,17 +282,17 @@ function overflowNav(navigate: () => void) {
             </div>
         </div>
         <!--
-            task-365 E：文件路径面包屑**整段搬去文件树面板头**（FileTreePanel 的
+            文件路径归文件树面板头（FileTreePanel 的
             `workspace-tree-active-file`）—— 文件级状态归文件级容器，不占 workbench chrome 正中。
             这里留一个**空撑位**：它是把右侧控件推到右端的布局件（flex-1），删掉它右段会左移；
-            外层宽度不变 ⇒ 右段 x 不变（D-1161 的零跳动纪律：改内容不改宽度）。
-            与 D-1161 的关系：那条裁定删的是「未选择文件」**空态占位**，并把「挪回面板头」列为
+            外层宽度不变 ⇒ 右段 x 不变（零跳动纪律：改内容不改宽度）。
+            「未选择文件」空态占位已被删除，而「挪回面板头」是被否决方案 ——
             被否决方案 —— 否决的是空态文案的**存在必要性**；本卡搬的是**真有文件时的路径**，
             面板侧无文件时整行不渲染，不重新引入任何占位文案。
             树面板收起时路径仍可见：编辑器自己的页签条（EditorTabBar）钉着当前文件。
         -->
         <!--
-            task-312（D-1161 用户裁定）：「未选择文件」整段删除，不搬位置。
+            「未选择文件」整段删除，不搬位置。
             用户原话「这一行都没有必要」—— 是**存在必要性**问题，不是位置问题。
             判据：① 它是**文件级**状态，却挂在 workbench 层 chrome 的正中间；
             ② 出现在会话页顶部却描述文件面板；③ 没打开文件是**常态**，用全条最淡的

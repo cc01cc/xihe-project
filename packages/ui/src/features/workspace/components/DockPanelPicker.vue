@@ -25,14 +25,14 @@ import { usePanelPickerCatalog, type PanelPickerEntry } from "../composables/use
 import { panelIconOf } from "./panelIcons";
 
 /**
- * task-1534 · 空白页签内的面板选择器（Codex 新建标签页形态）。
+ * 空白页签内的面板选择器（Codex 新建标签页形态）。
  *
  * <p>两块面：居中搜索框（输入即过滤，↑↓ 选择 / Enter 打开 / Esc 清空）、
  * 「打开」图标磁贴网格（默认 4 块，窄容器自动折行）；网格标题行尾的「面板设置」
  * 开关把 `…` 那个**钉住/排序设置**展开成**下方内联区**（每行 = 图标 + 名称 +
  * 快捷键 + 钉住开关，底部「自定义」「重置为默认设置」）。</p>
  *
- * <p>为什么设置走**内联**而不是右上浮层（task-1573）：浮层曾固定在 section 角，
+ * <p>为什么设置走**内联**而不是右上浮层：浮层固定在 section 角，
  * ≤1024 时覆盖搜索框（实测重叠约 177×41px）；内联区在流里，任何宽度都不遮挡主输入，
  * 也不再需要 outside-click / 焦点困住在浮层里。它也不是第二套「打开」入口 ——
  * 行本身不可点，唯一的写操作是钉住开关。</p>
@@ -55,7 +55,7 @@ const query = ref("");
 const activeIndex = ref(0);
 /**
  * 键盘「选中」索引：-1 = 没有键盘选中。鼠标 hover **不改写**它 —— hover 是独立视觉态，
- * 与 ↑↓ 的 active 分离（task-1573：原先 `@mousemove` 把二者做成同一个状态）。
+ * 与 ↑↓ 的 active 分离（鼠标 hover 不改写键盘索引）。
  */
 const keyboardActive = ref(-1);
 /** 「面板设置」内联区：展开时显示钉住开关 / 排序 / 重置。 */
@@ -177,8 +177,8 @@ function toggleEntryPin(entry: PanelPickerEntry): void {
 }
 
 /**
- * 触发器聚焦时的 Esc：搜索框的 keydown 只在框内生效（原先焦点停在「面板设置」按钮上
- * 按 Esc 关不掉，task-1573 实测 `settingsClosedAfterEscOnTrigger:false`）。
+ * 触发器聚焦时的 Esc：搜索框的 keydown 只在框内生效，焦点停在「面板设置」按钮上时
+ * 按 Esc 关不掉（实测 `settingsClosedAfterEscOnTrigger:false`）。
  * 这里补一条 window 级监听，但**避开搜索框**：框内仍由 `onSearchKeydown` 负责
  * （有输入先清空、空再收区），不重复处理。
  */
@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
     >
         <!--
             顶部对齐 + 既有间距档位（间距走 2 档：pt-16 起手位 / gap-4 组间距 / gap-2 组内），
-            不再用 `m-auto` 把 202px 内容居中到 775px 面里（task-1573：那只是「居中」不是「填满」）。
+            不再用 `m-auto` 把 202px 内容居中到 775px 面里（居中不等于填满）。
         -->
         <div class="mx-auto flex w-full max-w-xl flex-col gap-4 pt-10">
             <label class="relative block">

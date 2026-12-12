@@ -12,7 +12,7 @@ import {
     SelectValue,
 } from "../../../../components/ui/select";
 
-/** task-1098 tranche2：从 WorkspaceAgentsPanel.vue 逐字外移；只经 panel 上下文取值。 */
+/** 权限编辑区：状态与动作全部由 `panel` 注入，本组件不自持数据源。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
 const { t } = useI18n();
 const saving = toRef(props.panel, "saving");
@@ -46,9 +46,9 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
 
 <template>
     <div class="space-y-2 border-t pt-3">
-        <!-- task-469（417 P1-6）：**当前生效权限（实时）**。与列表的冻结上限快照并存、
-         各自标注，不互相覆盖（契约 EffectiveCapView：LIVE resolveCapFor，NOT snapshot）。
-         打开编辑区读一次；失败显式呈现，不静默回落到快照（D-1281）。 -->
+        <!-- **当前生效权限（实时）**。与列表的冻结上限快照并存、
+         各自标注，不互相覆盖：实时值来自 resolveCapFor，不是快照。
+         打开编辑区读一次；失败显式呈现，不静默回落到快照。 -->
         <div class="space-y-1" data-testid="workspace-agent-effective-cap">
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-xs font-medium" data-testid="workspace-agent-effective-cap-label">
@@ -164,7 +164,7 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                 </p>
             </template>
         </div>
-        <!-- 47A（D-1109）：两态在 UI 上必须可区分，且请求体按态分支（见 saveCap）——
+        <!-- 两态在 UI 上必须可区分，且请求体按态分支（见 saveCap）——
          继承 = 省略 permissions（baseline）；显式 = 传数组（其中 [] = 零权限）。 -->
         <p class="text-xs text-muted-foreground">{{ t("workspace.agentCapNote") }}</p>
         <div class="flex flex-wrap items-center gap-3" data-testid="agent-cap-mode">
@@ -235,7 +235,7 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
             <p class="text-xs text-muted-foreground">
                 {{ t("workspace.agentCapZeroHint") }}
             </p>
-            <!-- task-928：勾选集超出操作者自己持有的原子 ⇒ 提交前提示并禁用保存。 -->
+            <!-- 勾选集超出操作者自己持有的原子 ⇒ 提交前提示并禁用保存。 -->
             <p
                 v-if="capExceedsActorError"
                 class="text-xs text-destructive"
@@ -244,7 +244,7 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                 {{ capExceedsActorError }}
             </p>
 
-            <!-- task-959 / R38：访问预设入口 —— 导的是**当时原子**，不是约束。
+            <!-- 访问预设入口 —— 导的是**当时原子**，不是约束。
              导入后仍是草稿，可逐项删除/改资源，最后统一走「保存权限」。 -->
             <div class="space-y-2 border-t pt-3" data-testid="agent-preset-import">
                 <p class="text-xs font-medium">
@@ -300,9 +300,9 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                 </p>
             </div>
 
-            <!-- task-959 / R38：按工作区维度授 MCP 网关通道。
+            <!-- 按工作区维度授 MCP 网关通道。
              勾选 = 为操作者自己持有的网关动作补 `mcp:<serverId>`；对象资源另由上方
-             动作勾选约束（D-1921 的 AND 门）。 -->
+             动作勾选约束（动作与资源同时命中才放行，AND 门）。 -->
             <div class="space-y-2 border-t pt-3" data-testid="agent-mcp-config">
                 <p class="text-xs font-medium">
                     {{ t("workspace.agentMcpGrantTitle") }}

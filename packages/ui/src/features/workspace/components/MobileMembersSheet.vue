@@ -11,18 +11,18 @@ import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import { useSessionParticipantsStore } from "../stores/sessionParticipants";
 
 /**
- * BL-317b（IM 调研 §3 推荐基线 A）：移动端**独立**成员面板。
+ * 移动端**独立**成员面板（IM 调研 §3 推荐基线 A）。
  *
- * 为什么拆出来：BL-317 把成员塞进了 `MobileChangesSheet` 的第三个 aux tab —— 但 roster 是
- * 发送 / @ / 代发 的核心对象，它跟 monitor/changes 不是同一层需求；主流 IM（Telegram / Slack /
+ * 为什么独立成层：roster 是发送 / @ / 代发 的核心对象，与 monitor/changes 不是同一层需求；
+ * 主流 IM（Telegram / Slack / Discord / WhatsApp）都是「点会话标题 → 会话详情」的独立层。所以：
  * Discord / WhatsApp）都是「点会话标题 → 会话详情」的独立层。所以：
  * - 成员有**自己的** sheet（高 sheet，覆盖聊天），`MobileChangesSheet` 继续只服务 monitor/changes；
  * - 正文**复用** `SessionParticipantsPanel`（`density="summary"`），不新建第二套列表实现；
- * - 溢出菜单入口保留（BL-317 的兜底，不删）。
+ * - 溢出菜单入口保留（兜底，不删）。
  *
  * 交互（Lead 验收口径）：`role="dialog"` + `aria-modal`（由 Sheet/Reka 提供）、focus trap（同上）、
  * Escape 关闭（同上）、**下滑/右滑关闭**（本组件）、**关闭后焦点回触发器**（本组件：打开时记住
- * `document.activeElement`，关闭后 `focus()` 回去 —— 否则键盘用户会掉进 `<body>`，就是 BL-328 那类洞）。
+ * `document.activeElement`，关闭后 `focus()` 回去 —— 否则键盘用户会掉进 `<body>`，失去位置）。
  */
 const props = withDefaults(
     defineProps<{

@@ -29,12 +29,12 @@ const props = withDefaults(
          * 视口是否仍处于移动断点。**不设默认值**：`undefined` = 调用方未表态，由组件自取视口真值
          * （见下方 `isMobileNow`）。显式传值只作**覆盖**。
          *
-         * task-116：本组件是 **dock 的移动替身**，不是第二套面板宿主 —— 它的 `ChatPanel`
+         * 本组件是 **dock 的移动替身**，不是第二套面板宿主 —— 它的 `ChatPanel`
          * 会再挂一份 `SessionContextPanel`，而正文节点的 `data-testid="session-settings-expanded"`
          * 与桌面 dock 里那份同名。桌面分支的 dock 与本组件同时在场 ⇒ 同名节点 2 个。
          *
-         * task-124（D-979）：默认值曾经是 `true`，于是"桌面父组件漏传"= 静默失效（永远当作移动端，
-         * 永远收不了口）。改成 `undefined` + 组件内 `useMediaQuery` 兜底后，**漏传不再是静默退化**：
+         * 默认值必须是 `undefined` 而不是 `true`：后者会让"桌面父组件漏传"= 静默失效（永远当作移动端，
+         * 永远收不了口）。`undefined` + 组件内 `useMediaQuery` 兜底后，**漏传不再是静默退化**：
          * 真栈浏览器里按真实视口判定，单测/jsdom 里退回 `true` 保持既有移动语义。
          */
         isMobile?: boolean;
@@ -59,7 +59,7 @@ const memberMentionTotal = computed(() =>
 /**
  * 前 3 位成员的首字（移动端成员入口的叠头像）。
  *
- * <p><b>task-292 / D-1142 ②</b>：这里原来自己写了一份
+ * <p><b>收口到共享实现</b>：不要在这里自写一份
  * `.trim().slice(0, 1).toUpperCase() || "?"` —— 与共享的 `participantInitials` 是**两份
  * 实现**，且行为并不等价：自写版对「纯标点名 / 代理对 / 占位文案」都不处理。全仓本应
  * 只有一处产生缩写（这正是 `participantInitials.ts` 存在的理由），故改调共享函数。</p>
@@ -90,16 +90,16 @@ watch(
     { immediate: true },
 );
 /**
- * task-116 / task-124 收口：跨断点必须把替身撤掉 —— 而且必须是**结构性**的。
+ * 跨断点必须把替身撤掉 —— 而且必须是**结构性**的。
  *
  * 第 3 种「看着互斥其实不互斥」：`md:hidden` 只隐藏**触发器**（本组件模板根 `div` 与浮动按钮），
  * 不收回**已经打开的内容** —— reka 的 `SheetContent` 在 `open` 为真时照常渲染（且被 teleport 到
  * body）。于是「移动端打开会话设置 → 视口拉宽到 ≥768」会同时留下：① 本 sheet 内的
  * `ChatPanel(isMobile=true)` → `SessionContextPanel`；② 桌面分支右栏 `pane:*:session-config:*`
- * 页签面板体（task-6 起静态 `context` 页签已退役）→ 另一份 `SessionContextPanel`。两份正文都带
+ * 页签面板体 → 另一份 `SessionContextPanel`。两份正文都带
  * `session-settings-expanded`。
  *
- * **两层，职责分开**（task-124）：
+ * **两层，职责分开**：
  * 1. **渲染层 = 结构性互斥**：模板里 `SheetContent` 由 `isMobileNow` 门控 ⇒ 桌面视口下正文
  *    **结构上不存在**，与"有没有人记得写 watch"无关。这是**不变量**。（`open` 不参与这道闸门，
  *    开关仍由 reka `Sheet` 自己管 —— 见模板注释。）
@@ -119,7 +119,7 @@ watch(
  * - 真浏览器 ⇒ `true` ⇒ 视口可自取；
  * - jsdom 桩 / 项目里那种"只回答特定查询"的假实现 ⇒ `false` ⇒ **不采信**，退回移动语义。
  *
- * 这条探测是 task-124 的关键：没有它，"jsdom 里 `useMediaQuery` 恒 false（永远桌面）"会让所有
+ * 这条探测是关键：没有它，"jsdom 里 `useMediaQuery` 恒 false（永远桌面）"会让所有
  * **直接挂载本组件、不传 `isMobile`** 的既有 spec 静默变成桌面语义 —— 那是拿默认值换一批假绿。
  */
 const mediaQueriesEvaluate = (() => {
@@ -150,7 +150,7 @@ const agentPrincipalId = computed(
 );
 
 /**
- * PLAN-0342 审查修复: mirror ChatPanel's session-scoped filter. A pending
+ * Mirror ChatPanel's session-scoped filter. A pending
  * approval from another session must not disable this sheet's outside-click
  * dismissal — the approval modal only renders for this sheet's session.
  */
@@ -187,7 +187,7 @@ function openMembers() {
 }
 
 /**
- * PLAN-0342 decision #14: while an approval is pending the sheet must not be
+ * While an approval is pending the sheet must not be
  * dismissed by the approval modal's pointer-down. reka treats the teleported
  * modal as "outside" and would otherwise close the sheet, unmounting the
  * ChatPanel (and the modal) between mousedown and mouseup so the click never
@@ -254,7 +254,7 @@ defineExpose({ toggle, openMembers });
         />
         <Sheet :open="open" @update:open="(v) => (open = v)">
             <!--
-            BL-405（W9 390px 走查）：`SheetContent` 基础串里有 `data-[side=bottom]:h-auto`，
+            `SheetContent` 基础串里有 `data-[side=bottom]:h-auto`，
             arbitrary variant 带来的 `[data-side="bottom"]` 属性选择器让它比裸 `h-[75vh]`
             多一层特异性（0,2,0 > 0,1,0），于是 75vh 一直被 auto 覆盖、内容把 sheet 撑到
             1.61× 视口（实测 1360.56px / 844px）。修法：用**同 variant** 的
@@ -262,7 +262,7 @@ defineExpose({ toggle, openMembers });
             后者胜），再补 `max-h-[75vh]` 作无对抗类的硬兜底。
         -->
             <!--
-                task-124：**结构性互斥**的唯一闸门 —— 只看"这个视口还需不需要移动替身"。
+                **结构性互斥**的唯一闸门 —— 只看"这个视口还需不需要移动替身"。
                 `open` 的开关仍由 reka `Sheet` 自己管（真 `SheetContent` 只在 open 为真时挂载并
                 teleport；这里不再叠一层 `open`，否则 `SheetContent` 会晚一个 tick 才出现，
                 把"打开后才有人 emit pointerDownOutside"的既有调用方变成时序陷阱）。
@@ -280,9 +280,9 @@ defineExpose({ toggle, openMembers });
                     <div class="flex min-w-0 items-center gap-2">
                         <SheetTitle>{{ t("chat.titleChat") }}</SheetTitle>
                         <!--
-                            BL-317b（IM 调研 §1）：移动端会话标题区就是这份 sheet 的头 —— 成员入口
+                            移动端会话标题区就是这份 sheet 的头 —— 成员入口
                             放在这里（头像堆叠 + 人数 + 聚合 @N），而不是隐藏的桌面会话列。
-                            溢出菜单入口保留作兜底（BL-317）。
+                            溢出菜单入口保留作兜底。
                         -->
                         <button
                             type="button"
@@ -331,7 +331,7 @@ defineExpose({ toggle, openMembers });
                     <SheetDescription>{{ t("chat.mobileSheetDescription") }}</SheetDescription>
                 </SheetHeader>
                 <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <!-- PLAN-0626 M2: mobile has no dock, so the session settings keep
+                    <!-- Mobile has no dock, so the session settings keep
                          expanding in place inside this sheet. -->
                     <ChatPanel
                         v-if="open && !props.hideChatPanel"

@@ -29,29 +29,24 @@ import WorkingRootSection from "./WorkingRootSection.vue";
 import { useSessionConfigSnapshot } from "../composables/useSessionConfigSnapshot";
 
 /**
- * PLAN-0626 M2: the dock's `context` panel — the session-level settings that used to be
- * a chat-column expansion (BL-121). Living in the dock is what makes "边看会话边改配置"
- * possible; the chat column keeps a read-only summary row as the entry.
+ * The dock's `context` panel — the session-level settings surface. Living in the dock is
+ * what makes "边看会话边改配置" possible; the chat column keeps a read-only summary row
+ * as the entry.
  *
- * The testids are the pre-existing ones on purpose: the five e2e specs that drive these
- * controls only need an "open the panel" step, not new selectors (D26-09 testid 稳定纪律).
+ * The testids are the pre-existing ones on purpose: the e2e specs that drive these
+ * controls only need an "open the panel" step, not new selectors.
  *
- * `data-testid="session-settings-expanded"` stays on this body: it *is* the expanded
- * settings surface, just relocated.
+ * **Duplication guard**: this body is the ONE node that may carry
+ * `data-testid="session-settings-expanded"` and `id="session-settings-body-<id>"`.
  *
- * **Duplication guard (task-90)**: this body is the ONE node that may carry
- * `session-settings-expanded`. The mobile sheet wrapper in `SessionSettingsPanel.vue`
- * used to carry the same testid *and* the same `id` (`session-settings-panel-<id>`),
- * so at 390px the two mounted nested (wrapper → this body) and every strict-mode
- * locator resolved to 2 elements. The wrapper is a scroll/disclosure shell, not a
- * second settings surface ⇒ it got its own names (`session-settings-mobile-sheet` /
- * `session-settings-panel-<id>`) and this body's id moved to
- * `session-settings-body-<id>`. Uniqueness is asserted by
+ * `SessionSettingsPanel.vue` is a scroll/disclosure shell, not a second settings
+ * surface ⇒ its own names are `session-settings-mobile-sheet` /
+ * `session-settings-panel-<id>`. Uniqueness is asserted by
  * `chat/__tests__/sessionSettingsExpandedUnique.spec.ts` (count === 1 through the
  * real composition) — a comment is not the judgment.
  *
- * task-1580: the model block is its own component (`SessionModelBindingSection.vue`);
- * this body only mounts it. The model implementation must not be duplicated here.
+ * The model block is its own component (`SessionModelBindingSection.vue`);
+ * this body only mounts it, never re-implements it.
  */
 const props = defineProps<{ sessionId: string | null }>();
 

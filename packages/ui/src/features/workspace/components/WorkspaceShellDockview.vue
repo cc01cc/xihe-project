@@ -3,14 +3,14 @@ import { computed, defineComponent, h, onBeforeUnmount, ref, watch } from "vue";
 import { DockviewVue, type DockviewReadyEvent, type VueComponent } from "dockview-vue";
 import { themeLight } from "dockview-core";
 import { DOCKVIEW_OPTIONS } from "../../../lib/dockview";
-// BL-564：产品侧此前从未引入 dockview 基础样式（翻旗后布局会散架）。基础 CSS 必须排在
+// dockview 基础样式按需引入（翻旗后布局会散架）：基础 CSS 必须排在
 // dockview-theme.css **之前**（theme 是对 `--dv-*` 变量的覆写层）。选择器全是 `.dv-*` /
 // `.dockview-host`，默认路径（手写 dock）的 DOM 里不存在 ⇒ 不影响产品默认面。
 import "dockview-vue/dist/styles/dockview.css";
 import "../../../styles/dockview-theme.css";
 import DockviewPanelHost from "./DockviewPanelHost.vue";
 import { FILES_PANEL_ID } from "../lib/containers";
-// task-138：`pane:<container>:<view>[:<sid>]` 的解析（见下方 `panelIdOf`）。
+// `pane:<container>:<view>[:<sid>]` 的解析（见下方 `panelIdOf`）。
 import { SESSION_CONFIG_VIEW, paneTabView } from "../lib/panelTabs";
 import {
     DOCK_TAB_IDS,
@@ -32,9 +32,9 @@ import {
 } from "./dockSashA11y";
 
 /**
- * task-369 S1（D-1222）：**一个 dockview 实例横跨中栏与右栏**。
+ * **一个 dockview 实例横跨中栏与右栏**。
  *
- * 模型四性质（D-1222 ⑤）各自对应一段代码：
+ * 模型四性质各自对应一段代码：
  *   ① 树能被**关闭**（`removePanel`，面板与 40px rail 一起消失）—— 不是折叠；
  *   ② 关闭后能从**容器内**重开：组头 `rightHeaderActionsComponent` 的「+」菜单；
  *   ③ 能指定投到**中栏或右栏**：**从哪个容器的组头点「+」，就投进哪个容器**
@@ -47,7 +47,7 @@ import {
  *   - 树宽**锁死**（`minimumWidth === maximumWidth`）⇒ S1 没有可拖的分隔条，
  *     也就没有「键盘可达性回归窗口」（裁定②：S2 上拖拽时必须同批做 a11y 适配层）；
  *   - 折叠仍是离散动作：折叠 ⇒ 面板宽 40（rail），展开 ⇒ 240，两者都**不是**拖拽；
- *   - 不落任何新盘：持久化键仍只有 `xihe-layout-ws:<id>` 那一份（D-1222 ⑥）。
+ *   - 不落任何新盘：持久化键仍只有 `xihe-layout-ws:<id>` 那一份。
  *
  * 文案全部由调用方以 `t()` 传入（`labels` / `treeLabel`）—— 本组件不新增 i18n 键。
  * jsdom 不能测 dockview（硬需 ResizeObserver）⇒ 本组件不进单测，集成验证归 Playwright。
@@ -61,7 +61,7 @@ const props = defineProps<{
     /** 树是否折叠成 40px rail（面板仍在）。 */
     treeCollapsed: boolean;
     /**
-     * 文件树展开宽（px）。task-486（S2）：S1 时树宽锁死，宽度取常量；现在它是**受控值** ——
+     * 文件树展开宽（px）。树宽是**受控值** ——
      * 初始宽由调用方给（持久值），拖拽/键盘改完后经 `resize-tree` 回写，**单一 writer 仍在
      * Workbench**（本组件不落盘、不自己记账）。
      */
@@ -72,10 +72,10 @@ const props = defineProps<{
     labels: Record<string, string>;
     /** 树面板标题（调用方传 t('workspace.expandFiles')）。 */
     treeLabel: string;
-    /** task-486（S2）：分隔条的无障碍可读名（i18n 由调用方给，本组件不持文案）。 */
+    /** 分隔条的无障碍可读名（i18n 由调用方给，本组件不持文案）。 */
     sashLabel: string;
     /**
-     * task-162 ③：单栏投影（`D-1545`，与 task-94 S4 的手写路径同构）。缺省（desktop/缺字段）零行为
+     * 单栏投影（与手写路径同构）。缺省（desktop/缺字段）零行为
      * 变化 —— 产品路径（`__xhUseDockview` 默认 false）不传这两个 prop，只有翻旗路径接线。
      */
     containerMode?: "desktop" | "single";
@@ -89,27 +89,27 @@ const emit = defineEmits<{
     "close-tree": [];
     /** 「+」菜单重开：target 由**被点击的组头**决定（判据③）。 */
     "reopen-panel": [payload: { id: string; target: "center" | "dock" }];
-    /** task-486（S2）：树宽变化（拖拽结束或键盘）⇒ 调用方写 `xihe-layout-ws:<id>.treeWidth`。 */
+    /** 树宽变化（拖拽结束或键盘）⇒ 调用方写 `xihe-layout-ws:<id>.treeWidth`。 */
     "resize-tree": [width: number];
 }>();
 
 const MAIN_PANEL_ID = "main";
 const TREE_PANEL_ID = "tree";
 /**
- * task-144 ②（P1）：**本壳里的树就是 `tree` 面板**，所以 `files` 不在这里再有第二份身份。
+ * **本壳里的树就是 `tree` 面板**，所以 `files` 不在这里再有第二份身份。
  *
- * <p>为什么必须去掉它：`DOCK_TAB_IDS` 现在含 `files`（`D-1777`/`D-1778`：树在**手写路径**里是
- * 右栏的一个普通面板，id = `files`）。而本壳（S1/S2 模型）早就把树做成自己的 `tree` 面板
+ * <p>为什么必须去掉它：`DOCK_TAB_IDS` 含 `files`（树在**手写路径**里是
+ * 右栏的一个普通面板，id = `files`）。而本壳把树做成自己的 `tree` 面板
  * （可关、可从组头「+」重开、可投任一容器）。两条同时喂进来 = **两棵活 `FileTreePanel`**：
  * 实测（1920×1080，`__xhUseDockview=true`）`workspace-file-tree` 计数 2，
- * 并且**破坏 task-369 判据①**（关掉树面板后 `workspace-file-tree` 仍为 1 ⇒ 「面板与 rail 一起消失」红）。
+ * 并且**破坏「面板与 rail 一起消失」判据**（关掉树面板后 `workspace-file-tree` 仍为 1）。
  * ⇒ 本壳的 dock 面板值域 = `DOCK_TAB_IDS` 去掉 `files`；`props.dockTabs` 里的 `files` 在此被忽略
  * （它在手写路径仍然生效，见 `WorkspaceWorkbench` 的 `#files` slot）。
  * 单一身份原则：**同一时刻同一棵树只能有一个面板身份**。
  */
 const DOCK_PANEL_IDS: readonly string[] = DOCK_TAB_IDS.filter((id) => id !== FILES_PANEL_ID);
 /**
- * task-138（`D-1907` rev7/rev8，Lead 裁定②）：**容器内页签 → dockview 面板 id** 的唯一映射。
+ * **容器内页签 → dockview 面板 id** 的唯一映射。
  *
  * 口径：`pane:<container>:<view>[:<sid>]` ⇒ 面板 `view` —— **容器不参与**（本壳只有一个 dock 组，
  * 容器语义由 group 的几何位置表达，不由面板 id 表达）；静态 8 值原样返回；
@@ -150,7 +150,7 @@ const hostRef = ref<HTMLElement | null>(null);
 const dockApi = ref<DockviewReadyEvent["api"] | null>(null);
 /** sync 期间抑制 dockview 回调 ⇒ 自己删面板不会被当成用户关闭。 */
 let syncing = false;
-/** task-486：最近一次已经回写出去的树宽（拖拽/键盘都一样）⇒ 只在真变化时 emit。 */
+/** 最近一次已经回写出去的树宽（拖拽/键盘都一样）⇒ 只在真变化时 emit。 */
 let emittedTreeWidth = 0;
 /** 适配层的卸载函数（组件卸载时摘 MutationObserver 与键盘监听）。 */
 let detachSashA11y: (() => void) | null = null;
@@ -184,7 +184,7 @@ const DRAG_GRACE_MS = 500;
 /** 判定「移动过」的最小位移（px）：点击（如折叠按钮）不该被当成拖拽。 */
 const DRAG_MIN_MOVE_PX = 4;
 let detachPointer: (() => void) | null = null;
-/** 宿主尺寸观察（task-524）：宿主宽度一变就重新收敛，别等 100ms 的重试节拍。 */
+/** 宿主尺寸观察：宿主宽度一变就重新收敛，别等 100ms 的重试节拍。 */
 let hostResizeObserver: ResizeObserver | null = null;
 
 // 卸载时摘干净：MutationObserver 挂着 DOM 引用，不摘会让已销毁的组件随页面存活。
@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
 });
 
 /**
- * 判据③的投放记录：面板 id → 目标容器。**组件局部、不持久化**（S1 不落新盘，D-1222 ⑥）。
+ * 判据③的投放记录：面板 id → 目标容器。**组件局部、不持久化**。
  * 由组头「+」菜单在点击时写入（target 由被点组头所在容器决定），sync 时消费。
  * 缺省：树 → 中栏，dock 面板 → 右栏。
  */
@@ -211,7 +211,7 @@ const treeWidth = computed(() =>
 );
 const dockWidth = computed(() => props.dockWidth ?? DOCK_WIDTH_DEFAULT);
 
-/** task-1513：dock 下限 320；上限只受持久化绝对上限约束（产品路径由 Workbench 夹取）。 */
+/** dock 下限 320；上限只受持久化绝对上限约束（产品路径由 Workbench 夹取）。 */
 function clampDockWidth(width: number): number {
     return Math.min(DOCK_WIDTH_ABSOLUTE_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
 }
@@ -228,7 +228,7 @@ function ensureMain(api: NonNullable<typeof dockApi.value>): void {
  * 不是往同组加 tab ⇒ 并排的树/主列/dock 各自是一个 group，同属一个实例（判据④）。
  */
 function syncDock(api: NonNullable<typeof dockApi.value>): void {
-    // task-144 ②：只同步本壳认的面板（`files` 的树身份在本壳归 `tree` 面板，见 DOCK_PANEL_IDS）。
+    // 只同步本壳认的面板（`files` 的树身份在本壳归 `tree` 面板，见 DOCK_PANEL_IDS）。
     const open = shellDockTabs();
     const activePanel = activePanelIdOf();
     // 右栏锚点 = 第一个目标为右栏的打开面板；投到中栏的面板不能当右栏锚点。
@@ -241,7 +241,7 @@ function syncDock(api: NonNullable<typeof dockApi.value>): void {
             component: id,
             title: props.labels[id] ?? id,
             initialWidth: !toCenter && id === anchor ? clampDockWidth(dockWidth.value) : undefined,
-            // task-497：dock 组此前**没有任何约束**，库会把剩下的空间全给它（实测 818px / 宿主 1158，
+            // 不设约束时库会把剩下的空间全给 dock 组（实测 818px / 宿主 1158，
             // 主列只剩 100）。下限取产品夹取下界 320，上限取持久绝对上限；产品路径的
             // 容器派生上限由手写 dock 的 Workbench 负责（dockview 当前停用）。
             minimumWidth: toCenter ? undefined : DOCK_WIDTH_MIN,
@@ -267,7 +267,7 @@ function syncDock(api: NonNullable<typeof dockApi.value>): void {
  * 树面板：关闭 ⇒ removePanel（rail 一起消失，判据①）；宽度变化 ⇒ **移除后按新宽重建**。
  *
  * 为什么重建而不是 setSize：实测 run2 对已存在面板调 `setConstraints + setSize` 不生效
- * （折叠后 rail 仍 240，且无 pageerror）。重建与 legacy 路径同构 —— 手写栏折叠时本来就
+ * （折叠后 rail 仍 240，且无 pageerror）。重建与手写路径同构 —— 手写栏折叠时本来就
  * `v-if` 卸载 FileTreePanel ⇒ 不丢额外状态。宽度用库的 `api.width` 读回，不自己记账。
  */
 function syncTree(api: NonNullable<typeof dockApi.value>): void {
@@ -290,7 +290,7 @@ function syncTree(api: NonNullable<typeof dockApi.value>): void {
         placementOf(TREE_PANEL_ID) === "dock"
             ? { direction: "right" as const, referencePanel: dockAnchor ?? MAIN_PANEL_ID }
             : { direction: "left" as const, referencePanel: MAIN_PANEL_ID };
-    // task-486（S2）拆锁：折叠态仍是 40px 固定宽（rail 没有可拖的余地），展开态放进产品夹取
+    // 折叠态仍是 40px 固定宽（rail 没有可拖的余地），展开态放进产品夹取
     // 区间 200–320（与手写分支 `clampTreeWidth` 同界）—— 库只负责几何，边界语义仍由产品给。
     const locked = props.treeCollapsed;
     api.addPanel({
@@ -305,7 +305,7 @@ function syncTree(api: NonNullable<typeof dockApi.value>): void {
 }
 
 /**
- * task-486（S2）：同步后**显式**把产品宽度写到位。
+ * 同步后**显式**把产品宽度写到位。
  *
  * 为什么不能只靠 addPanel({ initialWidth })（实测，mock lane 1920×1080，宿主宽 1158）：
  * 三个 group 建完读到的几何是 tree=200 / main=100 / dock=858 —— 树被压到自己的**最小宽**、
@@ -316,7 +316,7 @@ function syncTree(api: NonNullable<typeof dockApi.value>): void {
  * 用库公开的 panel.api.setSize({ width })（键盘路径已实测有效）。全程包在 syncing 里，
  * 免得这一写被当成用户拖拽而反手 emit 一次。
  *
- * task-524：写之前先把**库的布局模型对齐真实宿主尺寸**。宿主宽度在挂载期会随
+ * 写之前先把**库的布局模型对齐真实宿主尺寸**。宿主宽度在挂载期会随
  * `transition-[flex-grow] duration-300` 从 ~6px 长到最终值，而库的模型只按 ResizeObserver 追，
  * 追不上时 `api.width` 会停在小值（实测 6 / 308 / 616 …），于是 setSize 是在**错的总宽**上
  * 分配余量 ⇒ 首帧可见「树停在最小宽 200」约 200ms。`api.layout(w, h)` 是库公开的强制重排
@@ -338,15 +338,15 @@ function applyProductWidths(): void {
             if (hostW > 0 && hostH > 0 && stale) api.layout(hostW, hostH);
         }
         if (tree && !props.treeCollapsed) tree.api.setSize({ width: treeWidth.value });
-        // dock 的宽度由 `syncDock` 的 minimumWidth/maximumWidth 兑现（task-497），这里不再写它：
+        // dock 的宽度由 `syncDock` 的 minimumWidth/maximumWidth 兑现，这里不再写它：
         // 实测「dock 没有显式 setSize 就按余量吃掉空间」这个现象**不存在**（中间帧 dock 停在自己的
         // 下界 320、稳态 360），所以不在这里补 setSize —— 补了反而会和约束互相打。
     } finally {
         syncing = false;
     }
     emittedTreeWidth = Math.round(api.getPanel(TREE_PANEL_ID)?.api.width ?? 0);
-    // task-538：首帧装饰对着**未完成的布局模型**算过 aria（实测 now=67 vs 实测占比 30，差 37 个百分点，
-    // 且布局稳定后没有任何事件再触发 sync ⇒ 不自愈）。这里复用 task-524 已有的收敛点（宿主 ResizeObserver
+    // 首帧装饰对着**未完成的布局模型**算过 aria（实测 now=67 vs 实测占比 30，差 37 个百分点，
+    // 且布局稳定后没有任何事件再触发 sync ⇒ 不自愈）。这里复用已有的收敛点（宿主 ResizeObserver
     // → startProductWidthSync → 本函数），把 sash a11y 顺带重算一次 —— 不新开第二个观察者。
     resyncDockSashA11y(hostRef.value);
 }
@@ -381,7 +381,7 @@ function startProductWidthSync(): void {
 }
 
 /**
- * task-162 ③：单栏投影。壳里**只有 dockview 一套 DOM**，中栏与右栏是它的并排 group ⇒ 单栏 =
+ * 单栏投影。壳里**只有 dockview 一套 DOM**，中栏与右栏是它的并排 group ⇒ 单栏 =
  * 用 dockview 自己的 **group maximize**（`api.maximizeGroup(panel)`，8.9 源码可查）：被最大化
  * 的 group 填满宿主、另一侧自动不可见 —— 正是 Q2「右栏占满整行」在 dockview 路径的投影，
  * 且**不卸载面板**（与手写路径「v-show 不卸载」同一条理由：卸载会丢 SSE/流式订阅）。
@@ -434,7 +434,7 @@ function groupElOf(panelId: string): HTMLElement | null {
 }
 
 /**
- * task-486（S2）：把已存在的 `dockSashA11y` 接到 dockview 的分隔条上（BL-561 / task-326 裁 b）。
+ * 把已存在的 `dockSashA11y` 接到 dockview 的分隔条上。
  *
  * **量纲 = 相邻两组占比**（适配层的规定）：这里取「树组宽 /（树组 + 主列组）」。
  * `apply` 走库自己的 `panel.api.setSize({ width })` —— 它是库**公开**的尺寸通道，
@@ -475,7 +475,7 @@ function measureSash(sash: HTMLElement): SashRatioState | null {
     return {
         ratio: left / total,
         resetRatio: TREE_WIDTH_DEFAULT / total,
-        // task-538 F2：折叠成 rail 时区间就是「这一个固定宽」，否则 now(5%) < min(25%) 越界播报。
+        // 折叠成 rail 时区间就是「这一个固定宽」，否则 now(5%) < min(25%) 越界播报。
         minRatio: bounds.minRatio,
         maxRatio: bounds.maxRatio,
         stepRatio: stepRatioForWidth(total),
@@ -510,7 +510,7 @@ function applySash(ratio: number): void {
  * 也会 fire）。值没变就不发，避免和调用方的 props 往返打架。
  */
 function onLayoutChange(event: { reasons: ReadonlySet<string> }): void {
-    // **只有用户拖拽才回写**（实测教训，task-486）：库自己重建面板时也会 fire geometry，
+    // **只有用户拖拽才回写**（实测教训）：库自己重建面板时也会 fire geometry，
     // 那时读到的是「还没落到目标宽」的中间值（200）。若照写，会把持久值写成 200 并把目标值
     // 反过来覆盖成 200 —— 展开回不来就是这个循环造成的（复现：折叠 40 → 展开应当 240，实读 200）。
     const dragging = pointerActive && pointerMoved;
@@ -562,7 +562,7 @@ function onReady(event: DockviewReadyEvent): void {
         hostRef.value?.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("pointerup", onPointerUp, true);
     };
-    // task-524：宿主宽度在挂载期是**动画增长的**（`transition-[flex-grow] duration-300`）。
+    // 宿主宽度在挂载期是**动画增长的**（`transition-[flex-grow] duration-300`）。
     // 只靠 100ms 的重试节拍会在「宿主已经够宽」之后再多错 1–2 帧（实测首帧闪窄 ~200ms）。
     // 尺寸一变就重新收敛，把这段压到一帧以内。
     if (typeof ResizeObserver === "function" && hostRef.value) {
@@ -588,7 +588,7 @@ watch(
         () => props.activeDockTab,
         () => props.treeOpen,
         () => props.treeCollapsed,
-        // task-162 ③：单栏形态变化也要重投影（切栏/切形态都是同一个函数）。
+        // 单栏形态变化也要重投影（切栏/切形态都是同一个函数）。
         () => props.containerMode,
         () => props.activeColumn,
     ],
@@ -625,7 +625,7 @@ const PanelAddMenu = defineComponent({
                 : "dock";
         };
         const closedDock = computed(() =>
-            // task-138：与 `syncDock` 同口径判断「已开」—— 直接用原始 `props.dockTabs` 比较会把
+            // 与 `syncDock` 同口径判断「已开」—— 直接用原始 `props.dockTabs` 比较会把
             // `pane:right:code` 误判成 `code` 未开（于是菜单里同时出现「已开」与「可重开」）。
             DOCK_PANEL_IDS.filter((id) => !shellDockTabs().includes(id)),
         );

@@ -119,7 +119,7 @@ export function __getWorkbenchTabModelForTests(
 
 export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     /**
-     * task-174（S2b）：容器内页签行。**数据来自 `WorkspaceTabBar` 的上下文**（路由仍是唯一
+     * 容器内页签行。**数据来自 `WorkspaceTabBar` 的上下文**（路由仍是唯一
      * writer），容器归属只经 `containerOf` 这一处派生；本组件不读 localStorage、不改布局。
      * 挂载时 claim 顶部全局行，卸载时释放 —— 离开工作台的路由不会因此失去页签入口。
      */
@@ -237,7 +237,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     }
 
     /**
-     * D-1978 first open in a workspace: the geometry defaults still carry the
+     * First open in a workspace: the geometry defaults still carry the
      * right-rail seed (files + monitor) while no session has persisted a rail yet.
      * That seed belongs to the first session only; once the rail reaches zero tabs
      * it must stay zero, not be resurrected from the workspace snapshot.
@@ -248,7 +248,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     let rightScopeProjectionGuard: DockTabId[] | null = null;
 
     /**
-     * D-1991：主区与右栏都属于当前会话。切换会话时两套页签和活动项一起切换；
+     * 主区与右栏都属于当前会话。切换会话时两套页签和活动项一起切换；
      * workspace 键只接收当前会话的投影，不反过来充当另一个会话的 fallback。
      */
     watch(
@@ -297,9 +297,9 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             scopedMainTabs.value = restoredMain;
             scopedActiveMainTab.value = stored?.activeMainTab ?? null;
 
-            // D-1978: the right rail belongs to one session. `xihe-layout-ws:<workspace>`
+            // The right rail belongs to one session. `xihe-layout-ws:<workspace>`
             // only stores layout geometry + the current session's projection; it is not a
-            // seed for every session. Replaying it here put A's tabs into B on reload.
+            // seed for every session: replaying it would put A's tabs into B on reload.
             // The only seed is the first session opened by this mount; the workspace
             // writer strips right-rail tabs after that, so later sessions cannot replay it.
             const seededTabs =
@@ -339,8 +339,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                     (paneTabView(id) !== SESSION_CONFIG_VIEW ||
                         paneTabSessionId(id) === scopeSessionId),
             );
-            // D-1978: after a session scope is established, the session store is the
-            // right-rail authority. Only a legacy workspace payload (no session store)
+            // After a session scope is established, the session store is the
+            // right-rail authority. Only a workspace payload with no session store
             // seeds the rail; later workspace snapshots are geometry + main projection.
             if (!rightScopePersisted && !sameTabs(scopedRightTabs.value, next)) {
                 scopedRightTabs.value = next;
@@ -480,9 +480,9 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     const containerNavStatus = ref("");
 
     function focusContainerTab(container: ContainerId, tabId: string): void {
-        // D-1777/D-1778：右栏行页签 testid 沿用既有 dock-tab-* 契约（66+ 消费点，不得改名），
+        // 右栏行页签 testid 沿用既有 dock-tab-* 契约（66+ 消费点，不得改名），
         // 所以在行内按 data-tab-id 找；main 行仍走 workspace-container-tab-<container>-<id>。
-        // task-144 ①（P0，a11y）：**选择器必须落在页签本体上**。`data-tab-id` 与 `role="tab"`
+        // **选择器必须落在页签本体上**。`data-tab-id` 与 `role="tab"`
         // 挂在**同一个** `TabsTrigger`（`WorkspaceContainerTabs.vue:157-166`）⇒ 旧的
         // `[data-tab-id="X"] [role="tab"]`（后代选择器）恒匹配 0 个，`.focus()` 无声 no-op：
         // F6 的右栏一半完全不通且控制台干净（真浏览器实测：修前 activeElement 停在
@@ -517,7 +517,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     });
 
     /**
-     * D-1777/D-1778（task-65 A 段）：右栏容器行页签 = dock 页签（含 files 树面板）。
+     * 右栏容器行页签 = dock 页签（含 files 树面板）。
      * 与 WorkspaceDock 的 chips 同一份数据（Q2：复用既有 dock tab 数据，不新造 IA）。
      */
     const rightTabsForDock = computed<DockTab[]>(() => {
@@ -533,18 +533,18 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         rightTabsForDock.value.map((tab) => ({ id: tab.id, label: tab.label, closable: true })),
     );
 
-    /** files（目录树）面板开没开：树是右栏的一个 dock 页签（D-1777/D-1778 第 10 行 (a)）。 */
+    /** files（目录树）面板开没开：树是右栏的一个 dock 页签。 */
     const filesPanelOpen = computed(() => scopedRightTabs.value.includes("files"));
 
     /**
      * 右栏行渲染与否（F6 的可遍历行必须真的渲染了，containerTabNav 的约定）。
      *
-     * <p>**task-144 ③**（Lead 2026-11-17 批）：折叠 `treeCollapsed` **不再移走整行** ——
+     * <p>折叠 `treeCollapsed` 不移走整行 ——
      * 行是否存在只由 `dockOpen` 决定。</p>
      */
     const rightRowRendered = computed(() => options.dockOpen.value && options.rightVisible.value);
 
-    /** task-184：渲染出来的容器行，顺序 = 渲染顺序；行集合 = {main, right}。 */
+    /** 渲染出来的容器行，顺序 = 渲染顺序；行集合 = {main, right}。 */
     const containerRows = computed<ContainerRow[]>(() => {
         const rows: ContainerRow[] = [
             {
@@ -572,7 +572,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 current: payload.container,
                 shift: payload.shift,
             });
-            // 单行/没有行 ⇒ 什么都不做、也**不 preventDefault**（不夺走浏览器级 F6，`D-1600` ②）。
+            // 单行/没有行 ⇒ 什么都不做、也**不 preventDefault**（不夺走浏览器级 F6）。
             if (outcome.kind !== "focus") return;
             payload.event.preventDefault();
             focusContainerTab(outcome.container, outcome.tabId);
@@ -591,7 +591,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         );
     }
 
-    /** 让页签成为所在容器的活动页签；只改内存态，持久化归 task-1868。 */
+    /** 让页签成为所在容器的活动页签；只改内存态，持久化另有一层。 */
     function activateDockTab(id: DockTabId, container: ContainerId): void {
         options.activeBlankId.value = null;
         const current: ActiveDockTabs = options.layout.value.activeDockTabs ?? {
@@ -615,10 +615,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
      * 打开（或聚焦）一个 dock 页签。
      *
      * <p>返回「有没有真的打开」：额度满而被拒 ⇒ `false`，调用方据此决定要不要吞掉按键
-     * （task-1534 的快捷键：没打开就 `preventDefault` 等于把键抢走做一次 no-op）。</p>
+     * （快捷键：没打开就 `preventDefault` 等于把键抢走做一次 no-op）。</p>
      */
     function openDockTab(id: DockTabId): boolean {
-        // task-6（DSD-1453）：静态 context 页签退役后，任何按旧 id 的调用（旧载荷回放、exposed
+        // 任何不在 `DockTabId` 值域内的 id 调用（持久化载荷回放、exposed
         // 手写调用）都不许把页签塞回页签行 —— 值域校验是这条红线的唯一落点。
         if (!isDockTabId(id)) return false;
         const container = containerOfDockTab(id);
@@ -627,8 +627,8 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         if (boundSessionId !== null && boundSessionId !== options.sessionId()) return false;
         const tabs = container === "right" ? scopedRightTabs.value : mainDockTabIds();
         if (!tabs.includes(id)) {
-            // PLAN-0626 D26-06: the cap is a visible refusal, never a silent no-op.
-            // task-129：额度**按容器**记（138 的 `capFor`：main 8 / right 6）—— 右栏开满不该吃掉
+            // The cap is a visible refusal, never a silent no-op.
+            // 额度**按容器**记（main 8 / right 6）—— 右栏开满不该吃掉
             // 主栏额度，主栏页签也不该把右栏挤没。右栏口径与旧的全局 6 相同（裸 id 恒右栏）。
             const used = tabs.filter((tab) => containerOfDockTab(tab) === container).length;
             if (!canOpenPaneTab(container, used)) {
@@ -643,7 +643,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
 
     /** 空白页签内的面板选择：目录复用注册表，不维护第二份清单。 */
     const panelChoices = computed(() => {
-        // task-1534：目录带 `view`（钉住偏好与快捷键都按 view 索引；这里 id 恒等于 view）。
+        // 目录带 `view`（钉住偏好与快捷键都按 view 索引；这里 id 恒等于 view）。
         const entries: Array<{
             id: string;
             view: string;
@@ -671,12 +671,12 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         if (container === "right" && !options.sessionId()) return null;
         if (view === SESSION_CONFIG_VIEW) {
             if (!options.sessionId()) return null;
-            // D-1978：会话配置只有右栏一个内容入口；即使从主栏选择器触发，也落到右栏。
+            // 会话配置只有右栏一个内容入口；即使从主栏选择器触发，也落到右栏。
             const configId = paneTabId("right", SESSION_CONFIG_VIEW, options.sessionId());
             return isDockTabId(configId) ? configId : null;
         }
         if (view === AUDIT_PANEL_VIEW) {
-            // task-2183：审计与会话绑定，固定在右栏；从任一选择器触发都生成
+            // 审计与会话绑定，固定在右栏；从任一选择器触发都生成
             // `pane:right:audit`，避免裸 `audit` 落到没有静态槽位的空壳。
             const auditId = paneTabId("right", AUDIT_PANEL_VIEW);
             return isDockTabId(auditId) ? auditId : null;
@@ -732,10 +732,10 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     }
 
     /**
-     * 工具带面板簇（六个图标，task-137 才下线）的切换语义。
+     * 工具带面板簇的切换语义。
      *
-     * <p>task-88 ③：点**已激活**的面板图标必须只是聚焦它，**不能把整列收起来** —— 那一版
-     * 让「点自己正在看的面板」变成「面板消失」，用户读作丢失。收起只走两条显式通道：
+     * <p>点**已激活**的面板图标必须只是聚焦它，**不能把整列收起来** ——
+     * 否则「点自己正在看的面板」会变成「面板消失」，用户读作丢失。收起只走两条显式通道：
      * 行尾开合图标（workspace-dock-toggle）或面板关闭按钮（workspace-aux-close）。
      * 名字保留 toggleDockTab：六处调用点同行在改，改名纯属漂移。</p>
      */
@@ -753,14 +753,14 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         const tabs = container === "right" ? scopedRightTabs.value : mainDockTabIds();
         if (!tabs.includes(id)) return;
         options.activeBlankId.value = null;
-        // task-129：与 open 走同一条激活路径 —— 激活态的容器槽位与分片落盘只有那一处实现。
+        // 与 open 走同一条激活路径 —— 激活态的容器槽位与分片落盘只有那一处实现。
         activateDockTab(id, container);
     }
 
     /**
      * Closing the last tab collapses the dock (ruling: closing the last one rolls it up).
      *
-     * PLAN-0626 D26-13: closing the *active* tab activates its **nearest neighbour** (right
+     * Closing the *active* tab activates its **nearest neighbour** (right
      * first, then left) — the browser-tab convention. Falling back to the first tab made
      * "close the 5th of 6" snap the dock back to the far left of the strip.
      */
@@ -786,14 +786,14 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         const nextDockTabs = [...mainDockTabIds(), ...scopedRightTabs.value].filter(
             (tab) => tab !== id,
         );
-        // task-129：只清**被关那一栏**的激活态，另一栏的活动页签不受影响（138 的两槽模型）。
+        // 只清**被关那一栏**的激活态，另一栏的活动页签不受影响（两槽模型）。
         const current: ActiveDockTabs = options.layout.value.activeDockTabs ?? {
             main: null,
             right: null,
         };
         let nextActive: ActiveDockTabs | null = null;
         if (current[container] === id) {
-            // 同容器内的近邻（右优先，PLAN-0626 D26-13）：跨栏邻居不算 —— 右栏关掉最后一个页签
+            // 同容器内的近邻（右优先）：跨栏邻居不算 —— 右栏关掉最后一个页签
             // 不该把主栏的会话页签抬成右栏活动项。
             const siblings = remaining.filter((tab) => containerOfDockTab(tab) === container);
             const passed = tabs
@@ -822,9 +822,9 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     }
 
     /**
-     * task-1534：按 **view** 打开面板（快捷键通道与选择器共用 `panelTabIdFor` 的同一份 id 规则）。
+     * 按 **view** 打开面板（快捷键通道与选择器共用 `panelTabIdFor` 的同一份 id 规则）。
      *
-     * <p>落哪个容器仍由 `openTarget` 这一真源决定（`D-1777`），不在键位层再写一遍容器判断。</p>
+     * <p>落哪个容器仍由 `openTarget` 这一真源决定，不在键位层再写一遍容器判断。</p>
      */
     function openPanelByView(view: string): boolean {
         if (options.isMobile()) return false;
@@ -833,7 +833,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
     }
 
     /**
-     * task-1534：装上面板快捷键（`Ctrl+Alt+*`，键位与注册表同源）。
+     * 装上面板快捷键（`Ctrl+Alt+*`，键位与注册表同源）。
      *
      * <p>与 `Ctrl+Alt+Arrow*`（容器页签行的跨组移动）不重叠 —— 那族键位在注册表里登记为
      * **保留**，面板若去抢会在建表时直接抛错，而不是运行时互相覆盖。</p>

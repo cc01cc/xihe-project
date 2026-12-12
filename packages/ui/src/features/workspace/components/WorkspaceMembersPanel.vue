@@ -12,8 +12,8 @@ import WorkspaceMemberCandidateCombobox from "./WorkspaceMemberCandidateCombobox
 import { memberErrorCode, memberMessage, usernameMessage } from "./workspaceMemberErrors";
 
 /**
- * task-1561：本组件只负责加人表单；列表/改角色/移除确认在 WorkspaceMembersView。
- * BL-344：表单永远挂载，undefined = 可见但禁用，true = hidden。
+ * 本组件只负责加人表单；列表/改角色/移除确认在 WorkspaceMembersView。
+ * 表单永远挂载，undefined = 可见但禁用，true = hidden。
  */
 const props = withDefaults(
     defineProps<{
@@ -38,7 +38,7 @@ function focusAddInput(): void {
     addInputElement()?.focus();
 }
 
-/** task-1942：空态主行动需要同时滚动并聚焦同一输入，元素查找只保留这一份。 */
+/** 空态主行动需要同时滚动并聚焦同一输入，元素查找只保留这一份。 */
 function addInputElement(): HTMLInputElement | null {
     return (
         addRowContainer.value?.querySelector<HTMLInputElement>(
@@ -53,7 +53,7 @@ const addUsername = ref(""),
     adding = ref(false),
     addError = ref("");
 
-// task-1026 F25：用户名输入需要稳定 label，不能只靠 placeholder。
+// 用户名输入需要稳定 label，不能只靠 placeholder。
 const addUsernameLabelId = `ws-members-add-username-label-${useId()}`;
 
 /** 2026-11-04 裁定：按 username 寻址，规则同 principalName；对原始输入判定、不 trim。 */
@@ -84,7 +84,7 @@ async function handleAdd() {
         emit("added", created);
     } catch (cause) {
         logger.warn("Failed to add workspace member", cause);
-        // task-846：可读文案 + 稳定错误码（两个都在，toast 与内联行同一串）。
+        // 可读文案 + 稳定错误码（两个都在，toast 与内联行同一串）。
         const message = withErrorCode(
             memberMessage(cause, "workspace.membersActionFailed", t),
             memberErrorCode(cause),
@@ -99,7 +99,7 @@ async function handleAdd() {
 
 <template>
     <section data-testid="ws-members-panel">
-        <!-- BL-344：表单常驻挂载；readonly=true 用 hidden，undefined 时可见但禁用。 -->
+        <!-- 表单常驻挂载；readonly=true 用 hidden，undefined 时可见但禁用。 -->
         <div
             class="border rounded-lg p-3 space-y-2 sm:p-4 sm:space-y-3"
             :class="{ hidden: props.readonly === true }"

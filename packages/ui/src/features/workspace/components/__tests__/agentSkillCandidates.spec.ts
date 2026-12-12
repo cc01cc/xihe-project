@@ -4,7 +4,7 @@ import { selectSkillCandidates } from "../agentSkillCandidates";
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666",
     OTHER_WORKSPACE_ID = "77777777-7777-4777-8777-777777777777";
 
-describe("selectSkillCandidates (PLAN-0680 B-1/B-5)", () => {
+describe("selectSkillCandidates", () => {
     it("keeps instance-library and current-workspace definitions once on the workspace axis", () => {
         const candidates = selectSkillCandidates(
             [

@@ -26,7 +26,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             removeSessionParticipant: vi.fn<() => Promise<void>>(),
             updateSessionParticipant: vi.fn<() => Promise<void>>(),
             advanceParticipantCursor: vi.fn<() => Promise<ParticipantReadCursor>>(),
-            // task-452（F-15）：名册添加入口的两个新消费点
+            // 名册添加入口的两个消费点
             getWorkspaceAgents: vi.fn<() => Promise<unknown[]>>(),
             addSessionParticipant: vi.fn<() => Promise<void>>(),
         },
@@ -93,7 +93,7 @@ beforeEach(() => {
     vi.clearAllMocks();
 });
 
-describe("SessionParticipantsPanel states (PLAN-0623 N3)", () => {
+describe("SessionParticipantsPanel states", () => {
     it("shows the empty state and does not fetch without a session", async () => {
         const wrapper = mountPanel({ sessionId: null });
         await flushPromises();
@@ -154,7 +154,7 @@ describe("SessionParticipantsPanel states (PLAN-0623 N3)", () => {
 });
 
 /**
- * PLAN-0660 T5.21（审计 P1-2 / 用户 2026-11-07 裁定 ③）：面板级「N 条待答」汇总徽标。
+ * 面板级「N 条待答」汇总徽标。
  *
  * 判据三条：
  * 1. **同源** —— 数值就是 `useUserQuestionsStore.pendingCount`（侧边栏问题卡入口用的同一个
@@ -163,7 +163,7 @@ describe("SessionParticipantsPanel states (PLAN-0623 N3)", () => {
  * 3. **行内 @未读不动** —— 那是 per-participant 的 CP 派生游标，与用户级待答是两个维度；
  *    把 `pendingCount` 塞进每行会让所有行显示同一个全局数字（语义 bug，已否决）。
  */
-describe("SessionParticipantsPanel pending-question summary (PLAN-0660 T5.21 裁定 ③)", () => {
+describe("SessionParticipantsPanel pending-question summary", () => {
     function mountWithPending(pendingCount: number, props: Record<string, unknown> = {}) {
         const pinia = createPinia();
         setActivePinia(pinia);
@@ -230,7 +230,7 @@ describe("SessionParticipantsPanel pending-question summary (PLAN-0660 T5.21 裁
     });
 });
 
-describe("SessionParticipantsPanel rows and gating (PLAN-0623 U2/F-01)", () => {
+describe("SessionParticipantsPanel rows and gating", () => {
     it("renders rows, shows the model intent only for agents, and keeps the mention badge", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [AGENT, HUMAN],
@@ -294,7 +294,7 @@ describe("SessionParticipantsPanel rows and gating (PLAN-0623 U2/F-01)", () => {
     it("soft-disables a member: two clicks, DELETE, then refetch keeps the row with its badge", async () => {
         getParticipants.mockResolvedValueOnce({ participants: [HUMAN], capabilities: ALL_CAPS });
         removeParticipant.mockResolvedValueOnce(undefined);
-        // D23-26：删除后 GET 仍返回该行，只是 disabledAt 非空。
+        // 删除后 GET 仍返回该行，只是 disabledAt 非空。
         getParticipants.mockResolvedValueOnce({
             participants: [{ ...HUMAN, disabledAt: "2026-11-02T02:00:00Z" }],
             capabilities: ALL_CAPS,
@@ -322,7 +322,7 @@ describe("SessionParticipantsPanel rows and gating (PLAN-0623 U2/F-01)", () => {
     });
 });
 
-describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", () => {
+describe("SessionParticipantsPanel states and policy editing", () => {
     it("uses a different empty wording when a session is selected", async () => {
         getParticipants.mockResolvedValueOnce({ participants: [], capabilities: ALL_CAPS });
         const wrapper = mountPanel();
@@ -419,7 +419,7 @@ describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", ()
     });
 });
 
-describe("ParticipantRow without a display name (PLAN-0623 human-display fix)", () => {
+describe("ParticipantRow without a display name", () => {
     const NAMELESS = { ...HUMAN, displayName: null } as unknown as SessionParticipantView;
 
     it("shows a localized placeholder instead of leaking a UUID", async () => {
@@ -441,7 +441,7 @@ describe("ParticipantRow without a display name (PLAN-0623 human-display fix)", 
         const initials = wrapper.get('[data-testid="participant-initials-p-human"]').text();
         // 旧兜底会得到 principalId 前两位（fixture 是 `5a2b…` ⇒ "5A"）。
         expect(initials).not.toBe("5A");
-        // task-292 / D-1142 ④：**精确等于 1**，不是 `> 0`。
+        // **精确等于 1**，不是 `> 0`。
         // `toBeGreaterThan(0)` 对「2 个字符」完全免疫 —— 那正是本卡之前的形态
         // （`participantInitials` 取前两词首字母 ⇒ "A架"，长度 2，本条仍绿）。
         // 契约是「恰好 1 个字符」（徽标圆只装得下 1 个，见 participantInitials.ts 注释）。
@@ -462,7 +462,7 @@ describe("ParticipantRow without a display name (PLAN-0623 human-display fix)", 
     });
 });
 
-describe("soft-disabled row affordances (PLAN-0623, Lead screenshot review)", () => {
+describe("soft-disabled row affordances", () => {
     const DISABLED: SessionParticipantView = { ...HUMAN, disabledAt: "2026-11-02T02:00:00Z" };
 
     it("disables mention and remove on a disabled participant, even with every capability", async () => {
@@ -492,7 +492,7 @@ describe("soft-disabled row affordances (PLAN-0623, Lead screenshot review)", ()
     });
 });
 
-describe("GUARD role badge (PLAN-0625 M3, icon not color)", () => {
+describe("GUARD role badge", () => {
     it("marks the GUARD row with a shield icon inside the existing badge (no new color)", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [
@@ -519,11 +519,11 @@ describe("GUARD role badge (PLAN-0625 M3, icon not color)", () => {
 });
 
 /**
- * PLAN-0660 T5.6 —— 参数行上的"标记已读"。产品路径是**控件 → 新增 api client → PATCH**；
+ * 参数行上的"标记已读"。产品路径是**控件 → 新增 api client → PATCH**；
  * 这些用例同时也是"控件没接线就会红"的门：不点控件不会调 `advanceParticipantCursor`，
  * 点了之后徽标必须真的按**服务端**返回的 `mentionCount` 归零（不是本地减一、也不是再拉一次名单）。
  */
-describe("participant read cursor advance (PLAN-0660 T5.6)", () => {
+describe("participant read cursor advance", () => {
     const CURSOR = (mentionCount: number, lastReadEventSeq = 12): ParticipantReadCursor => ({
         lastReadEventSeq,
         mentionCount,
@@ -631,11 +631,11 @@ describe("participant read cursor advance (PLAN-0660 T5.6)", () => {
 });
 
 /**
- * task-452（F-15 / Lead 裁 P1）：会话名册**添加入口**。
+ * 会话名册**添加入口**。
  * 缺口原文：CP 有 POST …/participants，UI 无入口 ⇒ 已绑工作区的第二个智能体永远进不了名册，
  * 于是 To/抄送候选里搜不到它（候选只来自 SessionParticipantView[]）⇒ 多智能体定向堵在第一步。
  */
-describe("SessionParticipantsPanel · task-452 添加智能体进名册", () => {
+describe("SessionParticipantsPanel · 添加智能体进名册", () => {
     const ADDABLE = {
         principalId: "a10fe61d-3eca-4b12-b45e-f77238d237f1",
         name: "审计MiMo助手",

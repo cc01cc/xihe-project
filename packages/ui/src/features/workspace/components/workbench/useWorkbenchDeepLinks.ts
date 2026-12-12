@@ -13,7 +13,7 @@ interface WorkbenchDeepLinkOptions {
 }
 
 /**
- * BL-317 / D-198 —— 移动端成员入口的未读徽标（**只用服务端值**）。
+ * 移动端成员入口的未读徽标（**只用服务端值**）。
  *
  * 数值来源：`GET …/participants` 响应里的 `readCursor.mentionCount`（store 解析后的 `participants`），
  * 这里只对"本人 HUMAN 行"求和。**前端不累加、不本地持久化、不做增量推断**。
@@ -45,17 +45,16 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
     );
 
     /**
-     * task-1409（用户 2026-11-28 裁 (a)）：深链 `/workbench/{id}?agent=<principalId>` 的落地端。
+     * 深链 `/workbench/{id}?agent=<principalId>` 的落地端。
      *
-     * <p>旧形态把它接到 dock 的 `agents` 页签，而那个页签是迁页残留 —— 成员页早已承载同一个
-     * `WorkspaceAgentsPanel`。现在深链**改指成员页**：`/workbench/{id}/members?agent=<pid>`，
-     * 由成员页把该主体展开在合并后的成员列表里（`WorkspaceAgentsPanel#expandPrincipalId`）。
+     * <p>深链**指成员页**：`/workbench/{id}/members?agent=<pid>`，由成员页把该主体
+     * 展开在合并后的成员列表里（`WorkspaceAgentsPanel#expandPrincipalId`）。
      * 不再碰布局，也就不会把用户的页签集合写坏。</p>
      */
     const route = useRoute();
     const router = useRouter();
     /**
-     * task-936（R67）：会话页的右栏开关已上移到 `WorkspaceView` 的会话头（顶栏右侧）。
+     * 会话页的右栏开关已上移到 `WorkspaceView` 的会话头（顶栏右侧）。
      * 这里按**路由 name** 让位（不匹配 sessionId 段），保证同一屏只有一颗开关。
      * 其它工作区页（无会话头）仍由本行的开合图标承担。
      */
@@ -81,7 +80,7 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
     );
 
     /**
-     * task-1492：会话行 ⋯「会话设置」的跨组件入口。
+     * 会话行 ⋯「会话设置」的跨组件入口。
      *
      * <p>侧栏不持有 dock 的写入权，只把一个事实带到 query：`sessionConfig=<sid>`。
      * 本组件消费后调用 `openSessionConfigTab(sid)` —— 与聊天列摘要行、右键「+」同一条路
@@ -120,9 +119,8 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
     }
 
     /**
-     * Escape 只剩一件事：退出 focus（D26-04）。**「关闭浮窗」那条规则随浮窗退场**（task-94 S1）——
-     * pinned 右栏是用户的持久选择，Escape 不该关它；旧代码那条分支在 pinned 下本来就是 no-op，
-     * 留着它只会让人以为「还有浮窗形态」。
+     * Escape 只剩一件事：退出 focus。**「关闭浮窗」那条规则不存在** ——
+     * pinned 右栏是用户的持久选择，Escape 不该关它。
      */
     function handleWindowKeydown(event: KeyboardEvent): void {
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -130,7 +128,7 @@ export function useWorkbenchDeepLinks(options: WorkbenchDeepLinkOptions) {
         if (document.querySelector('[data-testid="modal-backdrop"]')) return;
         // Escape in a text field cancels that field's interaction, not the dock.
         if (isTextEntryTarget(event.target)) return;
-        // PLAN-0626 D26-04: focus fills the row, so it needs a keyboard exit.
+        // Focus fills the row, so it needs a keyboard exit.
         if (options.dockFocus.value) options.exitDockFocus();
     }
 

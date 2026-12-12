@@ -13,7 +13,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
     return {
         ...actual,
         api: apiMock,
-        // PLAN-0565: minimal ApiError stand-in carrying problem.code for mapping.
+        // minimal ApiError stand-in carrying problem.code for mapping.
         ApiError: class MockApiError extends Error {
             problem: { code: string };
             constructor(code: string, message = code) {
@@ -126,7 +126,7 @@ describe("WorkspaceMembersPanel", () => {
     });
 
     /**
-     * BL-344 残留（首帧竞态）：`readonly` 三态。修前 `readonly` 是 boolean，首帧
+     * 首帧竞态：`readonly` 三态。`readonly` 若是 boolean，首帧
      * `workspaceRole === undefined ⇒ canManageWorkspace=false ⇒ readonly=true` ⇒ 加人表单
      * **不渲染**，role 解析后才挂载 ⇒ host E2E 的 `fill()` 落在随后被替换的节点上（detached）。
      */
@@ -177,8 +177,8 @@ describe("WorkspaceMembersPanel", () => {
     });
 });
 
-// task-1026 F25：用户名输入此前只有 placeholder ⇒ AX 树里是「无名输入框」。
-describe("WorkspaceMembersPanel add-member accessible name (task-1026 F25)", () => {
+// 用户名输入若只有 placeholder，AX 树里就是「无名输入框」。
+describe("WorkspaceMembersPanel add-member accessible name", () => {
     it("用户名输入有独立可访问名称", async () => {
         const wrapper = await mountPanel();
         const input = wrapper.get('[data-testid="ws-members-add-input"]');

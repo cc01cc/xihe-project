@@ -5,14 +5,14 @@ import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import type { ActiveColumn } from "../lib/containers";
 
 /**
- * task-174（S2b）/ `D-1545`：窄屏「两栏仍然是两栏，只是同时只能显示单栏、可以切换」的**切换控件**。
+ * 窄屏「两栏仍然是两栏，只是同时只能显示单栏、可以切换」的**切换控件**。
  *
- * <p>为什么用 reka `Tabs` 而不是自造两个按钮：`D-1545` 明写「优先用栈内 UI 库，必须有键盘可达与
- * `aria-selected`，不许自造」；`components/ui/tabs` 是已 vendor 的 reka 封装，roving focus /
+ * <p>为什么用 reka `Tabs` 而不是自造两个按钮：优先用栈内 UI 库，必须有键盘可达与
+ * `aria-selected`，不许自造；`components/ui/tabs` 是已 vendor 的 reka 封装，roving focus /
  * `role=tab` / `aria-selected` / 方向键全由库提供（与 `WorkspaceContainerTabs` 同源）。</p>
  *
  * <p>它**只改可见性**，不改归属：`containerOf` 与形态无关（`lib/containers.ts` 的不变式），
- * 所以切换回来时页签还在原来的栏里 —— 这正是 `D-1545` 相对 `D-1544` 并集方案的关键收益。</p>
+ * 所以切换回来时页签还在原来的栏里 —— 这是切换控件只改可见性的关键收益。</p>
  */
 const props = defineProps<{
     activeColumn: ActiveColumn;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0660 T5.20（M5-D）：一条 `user_question` 的卡片。
+ * 一条 `user_question` 的卡片。
  *
  * 契约来源：`docs/api/openapi.yaml` 的 `UserQuestionView`、`spec/session/user-channel.md` §5/§6。
  *

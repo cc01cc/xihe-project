@@ -23,7 +23,7 @@ import TreeItem from "../../../components/ui/tree/TreeItem.vue";
 import FileNodeMenu from "./FileNodeMenu.vue";
 
 /**
- * task-939（R76）: the undeclared-nested-repo declaration is a **one-off action on the
+ * The undeclared-nested-repo declaration is a **one-off action on the
  * tree node itself**, not a full-width card list above the tree. The discovery list
  * is fetched by `FileTreePanel` (the panel owns the workspace id + the refresh
  * lifecycle) and handed down here; this component only renders the badge and the
@@ -34,7 +34,7 @@ const props = withDefaults(
         nodes: FileNode[];
         level: number;
         searchQuery?: string;
-        /** PLAN-0639 M2: owning declared root of this tree slice (multi-root grouping). */
+        /** Owning declared root of this tree slice (multi-root grouping). */
         rootId?: string;
         /** Unexpired discovery list (`GET …/nested-repos`); only undeclared entries matter. */
         nestedRepos?: ApiNestedRepoItem[];
@@ -60,7 +60,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 const ws = useWorkspaceStore();
-/** task-939: which nested-repo node currently shows its inline confirm step. */
+/** Which nested-repo node currently shows its inline confirm step. */
 const confirmingNestedRepo = ref<string | null>(null);
 
 function getIcon(node: FileNode, isExpanded: boolean): Component {
@@ -100,9 +100,9 @@ function getIcon(node: FileNode, isExpanded: boolean): Component {
 }
 
 /**
- * task-76（裁定 A）：**目录也要能「打开」**。
+ * **目录也要能「打开」**。
  *
- * <p>此前这里对目录直接 `return` —— 于是目录既不会被定位、也永远不高亮，而用户原话是
+ * <p>对目录直接 `return` 会让目录既不会被定位、也永远不高亮，而用户原话是
  * 「打开了某个文件**或目录**时…展开到对应的文件和目录，并进行高亮」。现在：
  * 目录 ⇒ `openDirectory`（展开到它自己 + 标记，**不展开子项**）；
  * 文件 ⇒ `openFile`（展开祖先 + 高亮文件）。两者由 store 保证互斥。</p>
@@ -119,7 +119,7 @@ function handleSelect(node: FileNode) {
 }
 
 /**
- * task-76 判据：选中态**不能只靠颜色**（`ui-review` 六维 D）。
+ * 选中态**不能只靠颜色**（`ui-review` 六维 D）。
  *
  * <p>`aria-selected` / `data-selected` 由 reka 的 `TreeItem` 自带（`TreeItem.js:139/144`），
  * 但那条来自 reka 自己的 selection model；这里额外落 `data-active` 表达「**当前打开/定位的**
@@ -136,13 +136,11 @@ function isActive(node: FileNode): boolean {
 }
 
 /**
- * task-519（484 复盘）：D-1234 的两条视觉判据一�must落在**产品路径**上。
+ * 两条视觉判据（点文件 / 空目录）必须落在**产品路径**上。
  *
  * 判据本体在 store（`isDotfileName` / `isEmptyDirectoryNode`），这里只做渲染映射。
- * 484 当时把它们写在 `FileTreeNode.vue` 上 —— 那个组件自 `abccd7004`（2026-11-03）起
- * 就被本组件取代、产品路径没有任何 import（**task-76 已删除该死文件**）⇒ 视觉判据在产品
- * 上是空的（真页面行既没有
- * `data-dotfile` 也没有 muted class）。挪到这里才算真的生效。
+ * 写在产品路径不引用的组件上等于没写（真页面行既没有 `data-dotfile` 也没有
+ * muted class）。所以映射要留在真正渲染行的位置。
  *
  * 同时落成 data 属性：颜色是渲染产物，断言要能点名到行/节点而不是猜 CSS。
  */
@@ -155,7 +153,7 @@ function isEmptyDir(node: FileNode): boolean {
 }
 
 /**
- * task-939（R76）: the discovery entry that belongs to this node, if any.
+ * The discovery entry that belongs to this node, if any.
  *
  * <p>Match is by the exact workspace-relative path (`repo.path === node.path`) —
  * B12 already establishes that path, not the display name, is the identity. A path
@@ -172,7 +170,7 @@ function repoTypeLabel(repo?: ApiNestedRepoItem): string {
 }
 
 /**
- * Positive allowlist (PLAN-0641 T4.4): only a real nested repo / linked worktree can
+ * Positive allowlist: only a real nested repo / linked worktree can
  * become an independent root. Submodule is the user's own nesting declaration, symlink
  * stays classification-only, bare is warn-only in v1.
  */
@@ -232,7 +230,7 @@ function highlightName(name: string, query?: string): string {
                 @select="handleSelect(node)"
             >
                 <!--
-                    task-939（R76）: the row is one flex line — the row button (min-w-0 flex-1)
+                    The row is one flex line — the row button (min-w-0 flex-1)
                     plus the nested-repo affordance. `FileNodeMenu` wraps the **whole row** so
                     right-click keeps working on the badge/entry too (its trigger is `as-child`,
                     so this div is the element that receives the vendor trigger props).
@@ -253,11 +251,10 @@ function highlightName(name: string, query?: string): string {
                             :style="{ paddingLeft: `${level * 16 + 8}px` }"
                         >
                             <!--
-                                task-939（R76）: the expander used to be the literal `▼`/`▶`
-                                glyph, so the treeitem's accessible name was "▶ src" — screen
-                                readers announced a triangle instead of "collapsed". It is now
-                                an icon (aria-hidden) plus the `aria-expanded` state on the row
-                                button, which is what the a11y tree is supposed to carry.
+                                The expander is an icon (aria-hidden) plus the `aria-expanded`
+                                state on the row button, never a literal `▼`/`▶` glyph: a bare
+                                glyph becomes the treeitem's accessible name ("▶ src") and screen
+                                readers announce a triangle instead of "collapsed".
                             -->
                             <span class="flex w-4 shrink-0 items-center justify-center">
                                 <DisclosureChevron
@@ -284,7 +281,7 @@ function highlightName(name: string, query?: string): string {
                             />
                         </button>
                         <!--
-                            task-939（R76）: undeclared nested repo ⇒ one tree-row affordance
+                            Undeclared nested repo ⇒ one tree-row affordance
                             (badge + inline two-step declare). It never becomes a block above
                             the tree, and a declared repo simply stops carrying this badge.
                         -->

@@ -11,13 +11,13 @@ import SessionMonitorPanel from "../monitor/SessionMonitorPanel.vue";
 import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
 
 /**
- * Mobile entry for the auxiliary panel (PLAN-0328 M3 T3.8, PLAN-0507):
+ * Mobile entry for the auxiliary panel:
  * a right-side sheet with the desktop dock's tabs — Monitor (Session aggregate),
- * the existing dual-diff panel, and (BL-317 / D-198) the session participants
+ * the existing dual-diff panel, and the session participants
  * panel. The Monitor view is snapshot-mode when no chat SSE channel is active
  * (never a false "stale").
  *
- * BL-317 只做"移动端也能用 members"，不重排布局：tab 与桌面 dock 同序，
+ * 只做"移动端也能用 members"，不重排布局：tab 与桌面 dock 同序，
  * 面板体直接复用 `SessionParticipantsPanel`（未读徽标/游标推进都来自同一份 store）。
  */
 type AuxTab = "monitor" | "changes" | "members" | "notes";
@@ -48,11 +48,11 @@ function handleOpenChange(open: boolean) {
 }
 
 /**
- * task-56（D-1752 / WCAG 2.4.3）：本抽屉的三个入口都在工具条的 **溢出菜单**里
+ * 本抽屉的三个入口都在工具条的 **溢出菜单**里
  * （`workspace-toolbar-more-changes` / `-monitor` / `-members`），而 `overflowNav()`
  * 选中即关菜单 ⇒ **触发元素被卸载**。reka 默认「关闭时把焦点还给触发器」
  * （`dist/Dialog/DialogContentModal.js`：`triggerElement.value?.focus()`）对已卸载元素是空操作
- * ⇒ 焦点落到 `body`，键盘用户失去位置（390×844 light/dark 各复现一次，task-55 batch-4）。
+ * ⇒ 焦点落到 `body`，键盘用户失去位置（390×844 light/dark 各复现一次）。
  *
  * 修法走**原语自己的钩子** `close-auto-focus`（reka `DialogContentEmits` 成员，
  * 经 `SheetContent` 的 `useForwardPropsEmits` 透传），不自己造焦点管理：
@@ -131,7 +131,7 @@ function handleCloseAutoFocus(event: Event) {
                     {{ t("workspace.panelChanges") }}
                 </button>
                 <!--
-                    BL-317 / D-198：成员面板在移动端的最小入口（与桌面 dock 的 `members` 同源）。
+                    成员面板在移动端的最小入口（与桌面 dock 的 `members` 同源）。
                     tab 与面板体都复用桌面那份，不新建第二套实现。
                 -->
                 <button

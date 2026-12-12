@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import WorkspaceContainerSwitcher from "../WorkspaceContainerSwitcher.vue";
 
 /**
- * task-174（S2b）/ `D-1545`：窄屏切换控件的**形状**判据（`D-1545` 明写「先落形状与单测，
- * 真正的窄屏渲染在移动壳卡里接通」）。
+ * 窄屏切换控件的**形状**判据（先落形状与单测，
+ * 真正的窄屏渲染由移动壳接通）。
  *
  * 判据：① 两个 `role=tab` + `aria-selected` 恰好一个为 true；② 点另一个 ⇒ emit 新值；
  * ③ 键盘（方向键）可达 —— 由 reka `Tabs` 的 roving focus 提供，这里钉「焦点真的会挪」。
@@ -33,7 +33,7 @@ function mountSwitcher(activeColumn: "main" | "right") {
     });
 }
 
-describe("WorkspaceContainerSwitcher（D-1545：窄屏可切换单栏）", () => {
+describe("WorkspaceContainerSwitcher", () => {
     it("两个 tab + aria-selected 恰好一个 true（当前栏）", () => {
         const wrapper = mountSwitcher("main");
         const tabs = wrapper.findAll('[role="tab"]');

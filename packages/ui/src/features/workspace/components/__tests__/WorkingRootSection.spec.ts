@@ -173,7 +173,7 @@ beforeEach(() => {
     getChatRunStatus.mockResolvedValue(runStatus(null));
 });
 
-describe("WorkingRootSection (task-2091)", () => {
+describe("WorkingRootSection", () => {
     it("shows the Workspace default and the inherited Session state", async () => {
         const wrapper = mountSection();
         await flushPromises();

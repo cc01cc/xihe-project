@@ -4,7 +4,7 @@ import { i18n } from "../../../../i18n";
 import ResourcePaneLoading from "../ResourcePaneLoading.vue";
 
 /**
- * 资源页异步面板的加载占位（task-10 / batch-2 ①）。
+ * 资源页异步面板的加载占位。
  *
  * <p>判据只有三条，但每条都对应一个曾经的空白症状：①**有出口** —— 至少有一句「正在做什么」，
  * 不是纯白；②**读屏可见** —— `role=status` + `aria-live=polite`，骨架 `aria-hidden` 不念噪音；

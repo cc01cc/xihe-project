@@ -2,7 +2,7 @@ import type { DockTabId, StaticDockTabId } from "../../../composables/useWorkspa
 import { shortId } from "../../../lib/shortId";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
 
-/** Static dock panels are registered here; `multiInstance` decides the "+" menu semantics. */
+/** Dock panels are registered here; `multiInstance` decides the "+" menu semantics. */
 export interface DockPanelDefinition {
     /** i18n key for the panel type label. */
     labelKey: string;
@@ -25,7 +25,7 @@ export interface DockTab {
     id: string;
     label: string;
     /**
-     * task-1527：该页签是否可在容器内重排 / 跨容器迁移。
+     * 该页签是否可在容器内重排 / 跨容器迁移。
      * 只有真正的 dock 面板页签为 `true`；空白页签与路由会话页签恒 `false`。
      */
     movable?: boolean;
@@ -42,22 +42,21 @@ export interface DockMenuItem {
 }
 
 /**
- * task-1409（用户 2026-11-28 裁 (a)）：深链 `?agent=<pid>` 要不要改指成员页。
+ * 深链 `?agent=<pid>` 要不要改指成员页。
  *
- * <p><b>落点变更</b>：旧形态把它接到 dock 的 `agents` 页签，而那个页签是迁页残留（成员页
- * 早已承载同一个 `WorkspaceAgentsPanel`）。现在深链改指
- * `/workspace/{id}/members?agent=<pid>`，由成员页把该主体展开在合并后的成员列表里。</p>
+ * <p>**落点**：`/workspace/{id}/members?agent=<pid>`。成员页把该主体展开在合并后的
+ * 成员列表里；dock 的 `agents` 页签不参与。</p>
  *
- * <p><b>为什么仍是纯函数</b>：它原本只是 workbench 里的一句 early return，设备视口/空值
- * 守卫在单测里看不见也不会红（`D-1046`：不会红的判据等于没有判据）。抽出来后「无目标
- * 不跳转」由一条纯函数用例守住：把返回值改成恒 true，它就红。</p>
+ * <p><b>为什么是纯函数</b>：设备视口/空值守卫若留在 workbench 里，单测看不见也不会红
+ * （不会红的判据等于没有判据）。抽出来后「无目标不跳转」由一条纯函数用例守住：
+ * 把返回值改成恒 true，它就红。</p>
  */
 export function shouldRedirectAgentDeepLink(agentId: string | null): agentId is string {
     return agentId !== null;
 }
 
 /**
- * task-1468：面板注册表（**唯一**的实例策略来源）。
+ * 面板注册表（**唯一**的实例策略来源）。
  *
  * <p>单例 / 多例在**注册处**声明，菜单与打开逻辑只读这张表 —— 不在点击处理里按 id 字符串
  * 分支。多例面板的对象身份（文件路径）由面板内部的页签条维护：`FileEditor` 的
@@ -66,11 +65,11 @@ export function shouldRedirectAgentDeepLink(agentId: string | null): agentId is 
 export const DOCK_PANEL_DEFINITIONS: Record<StaticDockTabId, DockPanelDefinition> = {
     code: { labelKey: "workspace.panelCode", multiInstance: true, objectName: "active-file" },
     /**
-     * `D-1777`/`D-1778`（task-65 A 段）：`files` = **目录树的面板身份**。
+     * `files` = **目录树的面板身份**。
      *
      * <p>为什么树要有一个面板 id 而不是留在"固定列"：用户 2026-11-17 明言「两栏各自是一个容器」
      * 且「中栏有的组件右栏也都有」⇒ 可判形式是「任意面板都能投进任一容器」。树若不做面板，
-     * 它就是唯一投不进去的东西，等价性只有它这一处破口（`D-1778`）。</p>
+     * 它就是唯一投不进去的东西，等价性只有它这一处破口。</p>
      */
     files: { labelKey: "workspace.panelFiles", multiInstance: true, objectName: null },
     changes: { labelKey: "workspace.panelChanges", multiInstance: true, objectName: null },
@@ -87,12 +86,10 @@ export const DOCK_TAB_LABEL_KEYS: Record<DockTabId, string> = Object.fromEntries
 ) as Record<DockTabId, string>;
 
 /**
- * task-138：`session-config` 容器页签的 i18n key。
+ * `session-config` 容器页签的 i18n key。
  *
- * <p>task-6（`DSD-1453` / N-6 选 A）之后它是**会话设置唯一的面板页签**：旧的静态 `context`
- * 页签（与 `workspace.panelContext`）已退役，两者本体本就是同一份 `SessionContextPanel`。
- * 名字仍单独一条而**不是**复用旧 key ——`panelContext` 已随页签删除（i18n 无残留），
- * 产品文案也一直分称「会话设置」（页签内标题）/「会话配置」（页签标签）。</p>
+ * <p>它是**会话设置唯一的面板页签**，正文是 `SessionContextPanel`。
+ * 名字单独一条 key：产品文案分称「会话设置」（页签内标题）/「会话配置」（页签标签）。</p>
  */
 export const SESSION_CONFIG_LABEL_KEY = "workspace.panelSessionConfig";
 
@@ -129,14 +126,14 @@ export function dockTabLabelWithObject(
 }
 
 /**
- * 页签 id → 已本地化标签（task-138 第三形态 `pane:<container>:<view>[:<sid>]`）。
+ * 页签 id → 已本地化标签（第三形态 `pane:<container>:<view>[:<sid>]`）。
  *
  * <p><b>为什么不能直接查 `DOCK_TAB_LABEL_KEYS[id]`</b>：那张表按**面板身份**建键，而 pane id
  * 带容器与会话后缀 ⇒ 直接查是 `undefined`，`t(undefined)` 会把页签渲染成空标签。</p>
  *
  * <p><b>口径</b>：静态 view 按 view 取标签（**容器不参与**，同一组件在两栏同名）；`session-config`
- * 额外拼上会话短标识（task-1533 收敛：原先这里自己截了十六进制前 8 位，与成员详情、复制行为
- * 三处口径不一致），否则同一容器里两份会话配置页签完全同名、用户无法分辨。非法/未知 id
+ * 额外拼上会话短标识（短标识只在这一处算，与成员详情、复制行为同一口径），否则同一容器里
+ * 两份会话配置页签完全同名、用户无法分辨。非法/未知 id
  * 原样回显 —— 宁可露出 id，也不要渲染空标签。</p>
  */
 export function dockTabLabel(id: string, translate: (key: string) => string): string {

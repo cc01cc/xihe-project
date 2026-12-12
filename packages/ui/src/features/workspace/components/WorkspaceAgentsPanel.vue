@@ -5,26 +5,26 @@ import { withErrorCode } from "../../../lib/errorMessages";
 import { useWorkspaceAgentsPanel } from "../composables/useWorkspaceAgentsPanel";
 
 /**
- * PLAN-0626 M3 (D26-05)：工作区 Agent 管理面的**状态与动作宿主**。
+ * 工作区 Agent 管理面的**状态与动作宿主**。
  *
- * <p>task-1561：本面板不再渲染每个智能体的卡片（`article` + 串级章节）。合并成员页把
+ * <p>本面板不渲染每个智能体的卡片（`article` + 串级章节）：合并成员页把
  * 人类行与智能体行放进**同一张 `DataTable`**，表格宿主是 `WorkspaceMembersView.vue`；
  * 本组件保留的是「读面与写动作」本身（列表 / 候选 / 能力投影 / 默认 / 绑定解绑禁用 /
- * 上限 / 记忆 / 委派），供页面按行渲染。挂载约定与 task-1098 一致：逻辑在
+ * 上限 / 记忆 / 委派），供页面按行渲染。挂载约定一致：逻辑在
  * `../composables/useWorkspaceAgentsPanel`，本文件只做接线。</p>
  *
- * <p>它的子树仍保留 `data-testid="workspace-agent-management-dialog"`（D26-09 稳定名）：
+ * <p>它的子树仍保留 `data-testid="workspace-agent-management-dialog"`（testid 稳定名）：
  * 页面用该 testid 包住候选区 + 行内展开区，既有 e2e 与视觉基线不改名。</p>
  */
 const props = defineProps<{
     workspaceId: string;
-    /** task-44（D-1440 / A 方案）：深链落点要展开目标主体。 */
+    /** 深链落点要展开目标主体。 */
     expandPrincipalId?: string | null;
 }>();
 
 const { t } = useI18n();
 /**
- * task-1044 的源码钉要求这两条 gating 判定表达式出现在面板源内（`authInstanceAtomScope.spec.ts`
+ * 这两条 gating 判定表达式必须出现在面板源内（`authInstanceAtomScope.spec.ts`
  * 直接读本文件文本）。判定仍只认工作区原子名，实例原子不参与。
  */
 const INSTANCE_ATOM_LABEL_OVERRIDES = {
@@ -72,7 +72,7 @@ const {
 <template>
     <!--
         The testid keeps its historical name (`…-dialog`): three e2e specs and the visual
-        baseline address this surface by it, and D26-09 keeps testids stable across the
+        baseline address this surface by it, and testids stay stable across the
         relocation. It is now the panel body, not a modal.
     -->
     <section
@@ -85,8 +85,8 @@ const {
         </p>
 
         <!--
-task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体创建的唯一入口在组织侧
-（「设置 → 智能体主体」）。候选来自 task-930 的 `?includeBindable=true`；
+工作区**只绑不建** —— 主体创建的唯一入口在组织侧
+（「设置 → 智能体主体」）。候选来自 `?includeBindable=true`；
 绑定 = 幂等 setWorkspaceCap 且省略 permissions（capSource=baseline）。
         -->
         <section class="space-y-3 rounded-lg border p-3" data-testid="agent-bindable-candidates">
@@ -184,9 +184,9 @@ task-928（用户裁定 2026-11-24）：工作区**只绑不建** —— 主体�
         </section>
 
         <!--
-task-1561：智能体行由页面那张共用表格渲染，「已绑定智能体」区块标题已删除（它和表格列头重复，
+智能体行由页面那张共用表格渲染，这里不重复渲染行、也不设区块标题（它与表格列头重复，
 也是用户批注「工作区成员一屏出现多次」的一部分）。这里只留**工具栏级**状态：刷新、默认主体提示、
-错误与空态。task-417 P1-6 的「冻结上限快照」说明仍成立，随快照行内区一起呈现，不再占区块头。
+错误与空态。「冻结上限快照」说明随快照行内区一起呈现，不占区块头。
         -->
         <section class="flex flex-wrap items-center justify-between gap-2">
             <button
@@ -198,7 +198,7 @@ task-1561：智能体行由页面那张共用表格渲染，「已绑定智能�
             >
                 {{ t("workspace.refreshAgents") }}
             </button>
-            <!-- task-116：工作区还没有默认值时明说会发生什么（新建会话会先问），别让用户以为坏了。 -->
+            <!-- 工作区还没有默认值时明说会发生什么（新建会话会先问），别让用户以为坏了。 -->
             <p
                 v-if="!loading && !defaultAgentId && agents.length > 0"
                 class="text-xs text-muted-foreground"

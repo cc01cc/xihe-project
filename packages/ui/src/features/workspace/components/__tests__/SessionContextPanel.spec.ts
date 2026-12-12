@@ -52,7 +52,7 @@ const {
         ROOT_BRANCH_ID: ROOT,
         CHILD_BRANCH_ID: CHILD,
         ORPHAN_BRANCH_ID: ORPHAN,
-        // task-786：可变夹具 —— 三种 label 输入（根 / 正常子 / 父分支不在列表里的孤儿）
+        // 可变夹具 —— 三种 label 输入（根 / 正常子 / 父分支不在列表里的孤儿）
         // 必须由真实 `useSessionBranches` 计算，而不是让 store 直接喂 label。
         branchState: {
             branches: [branch(ROOT, null), branch(CHILD, ROOT)] as Array<{
@@ -220,14 +220,14 @@ beforeEach(() => {
     });
 });
 
-describe("SessionContextPanel (PLAN-0626 M2)", () => {
+describe("SessionContextPanel", () => {
     it("renders the four settings partitions with the pre-existing testids", async () => {
         // testid 稳定的意义：5 个 e2e spec 只需加"打开面板"一步，无需换选择器。
         const wrapper = mountPanel();
         await flushPromises();
 
-        // task-90: exactly one node carries `session-settings-expanded`, and its DOM id is
-        // unique (it used to collide with the mobile sheet wrapper's id).
+        // Exactly one node carries `session-settings-expanded`, and its DOM id is
+        // unique (the mobile sheet wrapper must not reuse it).
         expect(wrapper.findAll('[data-testid="session-settings-expanded"]')).toHaveLength(1);
         expect(wrapper.get('[data-testid="session-settings-expanded"]').attributes("id")).toBe(
             `session-settings-body-${SESSION_ID}`,
@@ -313,7 +313,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
     });
 
     /**
-     * task-786：`- 分支 617c28e1` 的两种可能输入必须被单测钉住 ——
+     * `- 分支 617c28e1` 的两种可能输入必须被单测钉住 ——
      * ① 正常子分支（父分支在返回列表里）⇒ 深度前缀 `- ` + 「分支 <id8>」；
      * ② 父分支不在列表里（孤儿）⇒ 不回退成子项缩进，只给「分支 <id8>」。
      * 根分支永远显示「主路径」。标签由 `useSessionBranches` 计算，store 只供 wire 数据。
@@ -330,7 +330,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(await labelOf(ROOT_BRANCH_ID)).toBe("Main path");
         });
 
-        // task-1533：短标识口径收进 `shortId()`，断言引用口径本身而非写死前 8 位。
+        // 短标识口径收进 `shortId()`，断言引用口径本身而非写死前 8 位。
         it("labels a normal child branch with a single depth prefix", async () => {
             expect(await labelOf(CHILD_BRANCH_ID)).toBe(`- Branch ${shortId(CHILD_BRANCH_ID)}`);
         });
@@ -349,7 +349,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         });
     });
 
-    describe("task-1724 isolation mode", () => {
+    describe("isolation mode", () => {
         it("defaults to workspace and lists host-mode invalid and still-effective controls", async () => {
             const wrapper = mountPanel();
             await flushPromises();
@@ -400,7 +400,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         });
     });
 
-    describe("task-1739 config summary IA", () => {
+    describe("config summary IA", () => {
         type SnapshotValues = Record<
             string,
             { v: string; src: string; clamped: boolean; clampedFrom?: string | null }
@@ -475,7 +475,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             ).toBe(false);
         });
 
-        it("mounts the task-1861 editor after the read-only summary and before members", async () => {
+    it("mounts the editor after the read-only summary and before members", async () => {
             mockSnapshot({
                 "agent-config.runMaxTurns": {
                     v: "12",

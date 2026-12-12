@@ -1,5 +1,5 @@
 /**
- * task-1918: the three factual partitions of the agent memory panel.
+ * The three factual partitions of the agent memory panel.
  *
  * <p>The CP list face is deliberately agent-private only (`owner_kind=agent` + this principal).
  * The user's own rows come from the subject export face, which is current-user scoped across every
@@ -172,7 +172,7 @@ export function downloadMemoryExport(bundle: MyMemoryExport): void {
 }
 
 /**
- * task-1918: the export face is current-user scoped and does not partition rows by the principal
+ * The export face is current-user scoped and does not partition rows by the principal
  * named in the route. A row is therefore "this agent-maintained memory" only when both identities
  * match; otherwise it is still the user's own memory, with an honest owning-Agent label.
  */

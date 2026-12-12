@@ -45,7 +45,7 @@ const props = withDefaults(
 
 const { t } = useI18n();
 
-/** 服务端 hunks 形态（PLAN-0753 M1 F5）：有 files/hunks 时走预计算 diff。 */
+/** 服务端 hunks 形态：有 files/hunks 时走预计算 diff。 */
 const isUnifiedMode = computed(() => props.files !== undefined || props.hunks !== undefined);
 
 const statusLabel: Record<DiffFileMeta["status"], string> = {
@@ -69,7 +69,7 @@ const totalDeleted = computed(() =>
     (props.hunks ?? []).reduce((n, h) => n + h.lines.filter((l) => l.type === "delete").length, 0),
 );
 
-/** PLAN-0755 M6：diff 高亮唯一亮点 = hljs（@git-diff-view 内建 lowlight/highlight.js）。 */
+/** diff 高亮唯一来源 = hljs（@git-diff-view 内建 lowlight/highlight.js）。 */
 const diffFile = ref<DiffFile | null>(null);
 const diffError = ref<ErrorPresentation | null>(null);
 
@@ -115,7 +115,7 @@ watch(() => [props.original, props.modified, props.hunks, props.files], buildDif
         data-testid="workspace-diff-viewer"
         class="h-full w-full border rounded-lg overflow-hidden"
     >
-        <!-- 统一头部：增删计数 + 文件数（保留 PLAN-0753 M1 语义） -->
+        <!-- 统一头部：增删计数 + 文件数 -->
         <div
             class="flex items-center gap-4 px-3 py-2 border-b border-zinc-800 bg-zinc-950 text-zinc-500 text-sm font-mono"
         >

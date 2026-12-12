@@ -6,11 +6,11 @@ import { i18n } from "../../../../i18n";
 import { api } from "../../../../composables/api";
 
 /**
- * task-939（R76，用户 2026-11-24 实拍批注）：「文件」页签只留文件树。
+ * 「文件」页签只留文件树。
  *
- * 这份 spec 原来钉的是 task-36 的结论「树面板自己就有只读仓库状态，不必先打开 dock 的
- * 变更 tab」。R76 判定那条实现把「不必切换面板」误读成「把 git 状态塞进文件面板」：
- * 待提交读数已有权威宿主（dock「变更」面板的「待提交」tab，同一个
+ * 反面判据：把「不必切换面板」误读成「把 git 状态塞进文件面板」，会让待提交读数出现两个
+ * 宿主（权威宿主是 dock「变更」面板的「待提交」tab，同一个
+ * `GET /workspaces/{id}/git-status`），文件面板因此**既不渲染该块、也不再发这条请求**。
  * `GET /workspaces/{id}/git-status`），文件面板因此**既不渲染该块、也不再发这条请求**。
  *
  * 判据分两层，缺一层就是假绿：
@@ -90,7 +90,7 @@ beforeEach(() => {
     });
 });
 
-describe("task-939（R76）：文件面板不再镜像仓库状态", () => {
+describe("文件面板不再镜像仓库状态", () => {
     it("树面板里没有仓库状态块，也不发这条 GET（藏块不算修）", async () => {
         const wrapper = mount(FileTreePanel, {
             global: { plugins: [i18n], stubs: { FileTree: true } },
@@ -136,22 +136,22 @@ describe("task-939（R76）：文件面板不再镜像仓库状态", () => {
     });
 
     /**
-     * task-78 的两条诊断面判据（折叠态不渲染码、展开后码可选中；重试复用 composable 的 reload）
-     * **不删判据、只换宿主**：待提交读数的权威宿主是 dock「变更」面板，那里已有同一形状的用例
+     * 两条诊断面判据（折叠态不渲染码、展开后码可选中；重试复用 composable 的 reload）
+     * 归待提交读数的权威宿主 dock「变更」面板，那里已有同一形状的用例
      * （`components/__tests__/WorkspaceChangesPanel.spec.ts` 钉 `errors.technicalDetail` 折叠区与
-     * 「空壳不渲染」）。文件面板不再消费这条 GET，就没有这条诊断面可钉。
+     * 「空壳不渲染」）。文件面板不消费这条 GET，就没有这条诊断面可钉。
      */
 
     /**
-     * task-89（触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：树头四个按钮改前 `p-1` + `size-3.5`
+     * （触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：树头四个按钮 `p-1` + `size-3.5`
      * ⇒ **19.25×19.25**（3.5px 栅格：3.5 + 12.25 + 3.5；4px 栅格同一组类是 4 + 14 + 4 = 22，
      * 两值都 <24）；四者互相**矩形距 0**、圆心距 **22.75 < 24**（4px 栅格是 22），且都欠尺寸
      * ⇒ Spacing 例外不成立 ⇒ 真缺陷。补 `min-h-7 min-w-7` = 7 × **4px** = **28px** 达标
-     * （本仓 `--spacing` = 4；3.5px 时代是 24.5px，旧注释「别按 4 算成 28」已随 D-1842 反转）；
+     * （本仓 `--spacing` = 4 ⇒ `min-h-7` = 7 × 4 = **28px**；
      * 图标仍 `size-3.5`（今天 14px）不放大。
      * jsdom 不求值 Tailwind ⇒ 这里钉类名，真 rect 归 Playwright 复测。
      */
-    it("task-89：树头四键命中盒 ≥24×24（min-h-7 min-w-7），图标档位不变", () => {
+    it("树头四键命中盒 ≥24×24（min-h-7 min-w-7），图标档位不变", () => {
         const wrapper = mount(FileTreePanel, {
             global: { plugins: [i18n], stubs: { FileTree: true } },
         });

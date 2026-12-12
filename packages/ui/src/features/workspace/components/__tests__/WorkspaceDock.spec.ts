@@ -21,18 +21,18 @@ const i18n = createI18n({
                 dockFocusRestore: "Restore layout",
                 dockFocusHint: "Fill the workspace with this panel",
                 dockResizeBubble: "Width",
-                // D-1777/D-1778（task-65 A 段）：右栏行 = WorkspaceContainerTabs，其
+                // 右栏行 = WorkspaceContainerTabs，其
                 // aria-label 走容器键（不再用 dockTabs 键）。
                 containerRight: "Right container",
                 containerMain: "Main container",
                 containerEmpty: "No tabs in this container",
-                // task-38（DSD-1490）：页签行的 landmark 名 = 部件名，右栏走 containerTabsLabelRight。
-                // 本 spec 自 task-38 起恒红就是缺这两键（WorkspaceContainerTabs.vue:111）。
+                // 页签行的 landmark 名 = 部件名，右栏走 containerTabsLabelRight。
+                // 缺这两键就会红（WorkspaceContainerTabs.vue:111）。
                 containerTabsLabelMain: "Main container tab row",
                 containerTabsLabelRight: "Right container tab row",
-                // task-97（D-1754 ②）：右栏行「+」= 重开已关闭面板；菜单项走 panel* 键。
+                // 右栏行「+」= 重开已关闭面板；菜单项走 panel* 键。
                 containerPlusReopen: "Reopen a closed panel",
-                // task-88 ②：「+」升级为「新建页签 → 选类型」；0 页签时的空态 + 菜单里的已打开标记。
+                // 「+」升级为「新建页签 → 选类型」；0 页签时的空态 + 菜单里的已打开标记。
                 containerPlusNew: "New tab: choose a panel type",
                 dockTabOpen: "Open",
                 dockEmptyHint: "No panels are open yet. Use + above to pick one.",
@@ -43,7 +43,7 @@ const i18n = createI18n({
                 panelMembers: "Members",
                 panelAgents: "Agents",
                 panelDelegation: "Delegation",
-                // task-129（D-1907 rev10）：会话配置容器页签的标签键。
+                // 会话配置容器页签的标签键。
                 panelSessionConfig: "Session config",
             },
         },
@@ -83,7 +83,7 @@ function mountDock(
     });
 }
 
-describe("WorkspaceDock (PLAN-0582 S2)", () => {
+describe("WorkspaceDock", () => {
     it("renders the open tab set with exactly one active tab and only its content", () => {
         const wrapper = mountDock();
 
@@ -144,7 +144,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     it("closes a tab from its own close affordance and from a middle click", async () => {
         const wrapper = mountDock();
 
-        // task-1491: every tab reserves the close slot; inactive tabs keep it visually
+        // Every tab reserves the close slot; inactive tabs keep it visually
         // hidden until hover/focus so the strip does not shift when selection changes.
         expect(wrapper.find('[data-testid="dock-tab-close-changes"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="dock-tab-close-changes"]').classes()).toEqual(
@@ -192,9 +192,9 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     it("keeps the tab and its close affordance as two sibling buttons (no nested interactive)", () => {
-        // PLAN-0626 D26-10: the old markup put a `role=button` span inside `role=tab`,
-        // i.e. a focusable control nested in another control, with hand-rolled
-        // Enter/Space handlers. Both must be real siblings now, so keyboard
+        // No focusable control may be nested inside another one: the old markup put a
+        // `role=button` span inside `role=tab` with hand-rolled Enter/Space handlers.
+        // The two controls must be real siblings, so keyboard
         // activation is the browser's own button behaviour.
         const wrapper = mountDock(),
             tab = wrapper.get('[data-testid="dock-tab-code"]'),
@@ -307,17 +307,17 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     /**
-     * task-89（触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：失败读数不是「看起来小」，是**可复算的几何**。
-     * 改前四个命中盒 —— 页签关闭键 `p-0.5` + `X size-3` ⇒ **14×14**，且与同 chip 的
+     * （触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：失败读数不是「看起来小」，是**可复算的几何**。
+     * 四个命中盒 —— 页签关闭键 `p-0.5` + `X size-3` ⇒ **14×14**，且与同 chip 的
      * `dock-tab-` 本体矩形距只有 **7**（24 圆心圆与本体矩形相交 ⇒ Spacing 例外不成立）；
      * 头部三键 `p-1` + `size-3.5` ⇒ **19.25×19.25**，圆心距 22.75 < 24 且两者都欠尺寸。
      * （以上读数钉在 3.5px 栅格；4px 栅格同一组类是 2+12+2 = 16 与 4+14+4 = 22，仍都 <24。）
-     * `min-h-7 min-w-7` = **7 × 3.5px = 24.5px**（当时）⇒ 达标；D-1842 起 `--spacing` = 4px
-     * ⇒ 同一组类今天是 **28×28**，判据（≥24）与断言（类名）都不变。
-     * **jsdom 不求值 Tailwind**，所以这里钉类名；真 rect 归 Playwright 复测（证据在
-     * `.tmp/xh/task-89/`）。图标仍 `size-3`/`size-3.5` 不放大 ⇒ 视觉档位不动。
+     * `min-h-7 min-w-7` = **7 × 3.5px = 24.5px**（3.5px 栅格）⇒ 达标；4px 栅格下 `--spacing` = 4px
+     * ⇒ 同一组类是 **28×28**，判据（≥24）与断言（类名）都不变。
+     * **jsdom 不求值 Tailwind**，所以这里钉类名；
+     * 真 rect 归 Playwright 复测。图标仍 `size-3`/`size-3.5` 不放大 ⇒ 视觉档位不动。
      */
-    it("task-89：页签关闭键与头部三键的命中盒 ≥24×24（min-h-7 min-w-7 锁死）", async () => {
+    it("页签关闭键与头部三键的命中盒 ≥24×24（min-h-7 min-w-7 锁死）", async () => {
         const wrapper = mountDock();
 
         const closeKeys = wrapper.findAll('[data-testid^="dock-tab-close-"]');
@@ -330,7 +330,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
             expect(key.get("svg").classes()).toContain("size-3");
         }
 
-        // task-94 S1：pin 切换按钮已随浮窗退场（判据 3），头部只剩两根键。
+        // pin 切换按钮不存在（判据 3），头部只剩两根键。
         for (const testid of ["dock-focus-toggle", "workspace-aux-close"]) {
             const button = wrapper.get(`[data-testid="${testid}"]`);
             expect(button.classes()).toEqual(
@@ -340,10 +340,10 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
         }
     });
 
-    it("always renders as an inline column: no overlay classes at any width (task-94 S1)", () => {
-        // `D-1754 ④` 判据 3：右栏**不是**浮窗/overlay。这条用例把「浮窗那套 class 不许回来」钉住 ——
-        // 曾经存在的是 `absolute top-0 right-0 z-20 shadow-xl` + `--xh-composer-h` 底边让位，
-        // 整套随 floating 退场；`data-dock-mode` 也只剩 pinned（focus 另算）。
+    it("always renders as an inline column: no overlay classes at any width", () => {
+        // 判据 3：右栏**不是**浮窗/overlay。这条用例把「浮窗那套 class 不许回来」钉住 ——
+        // 那套是 `absolute top-0 right-0 z-20 shadow-xl` + `--xh-composer-h` 底边让位，
+        // `data-dock-mode` 只剩 pinned（focus 另算）。
         const wrapper = mountDock();
         const panel = wrapper.get('[data-testid="workspace-aux-panel"]');
         const classes = panel.classes();
@@ -378,10 +378,10 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
         expect(wrapper.emitted("update:width")?.at(-1)).toEqual([360]);
     });
 
-    it("keeps a sticky panel mounted across tab switches (D26-07 A)", async () => {
-        // M2 spike outcome: a dynamic `<slot :name>` inside a `v-show` wrapper keeps the
+    it("keeps a sticky panel mounted across tab switches", async () => {
+        // Spike outcome: a dynamic `<slot :name>` inside a `v-show` wrapper keeps the
         // form panel — and its editing state — alive while another tab is active.
-        // task-6（DSD-1453）：context 退役后 sticky 只剩 agents（它同样持有创建表单）。
+        // context 退役后 sticky 只剩 agents（它同样持有创建表单）。
         const tabs = [
                 { id: "agents", label: "Agents" },
                 { id: "monitor", label: "Monitor" },
@@ -412,7 +412,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     it("no longer keeps a context panel sticky (the static tab is retired)", async () => {
-        // task-6（DSD-1453）：退役后即使旧载荷把 "context" 塞进 tabs，也不再获得 sticky 记忆 ——
+        // 退役 id 即使被旧载荷塞进 tabs，也不得获得 sticky 记忆 ——
         // 否则会留下一个「看不见但一直挂着」的 SessionContextPanel 副本。
         const tabs = [
                 { id: "context", label: "context" },
@@ -464,7 +464,7 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
     });
 
     it("fills the workbench row in focus mode and drops the width plus its resizer", () => {
-        // PLAN-0626 D26-04: focus outranks pinned/floating; width stays stored but is
+        // Focus outranks pinned/floating; width stays stored but is
         // not applied (a full-row panel has nothing to resize against).
         const wrapper = mountDock({ focus: true }),
             panel = wrapper.get('[data-testid="workspace-aux-panel"]');
@@ -523,16 +523,16 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
 });
 
 /**
- * task-94 S1（`D-1754 ④` 判据 3）取代 task-442 的浮窗契约。
+ * 浮窗契约已被「不得是浮窗」取代。
  *
- * <p>task-442 钉的是「浮动态底边让开 composer」（`--xh-composer-h`）—— 那条红线的**前提已经消失**：
- * 浮窗形态不存在了，右栏恒为行内 flex 子项，不覆盖主列也就压不到发送键。所以这里改钉**反面**：
+ * <p>旧契约钉的是「浮动态底边让开 composer」（`--xh-composer-h`）—— 那条红线的**前提不存在**：
+ * 右栏恒为行内 flex 子项，不覆盖主列也就压不到发送键。所以这里钉**反面**：
  * 浮窗那套 class / 内联样式**不许回来**（`absolute`、`top-0`、`bottom:`、`shadow-xl`、`z-20`）。</p>
  *
  * <p>保留的证据指针：真栈实测 1600×1000 浮窗覆盖发送键（`2026-11-14-instance-flow-audit/aux-obstruction.json`
  * + 图 105）是「为什么禁浮窗」的历史依据，不是「浮窗该怎么摆」的现行契约。</p>
  */
-describe("WorkspaceDock · 浮窗形态退场后的形态契约（task-94 S1）", () => {
+describe("WorkspaceDock · 浮窗形态退场后的形态契约", () => {
     it("任何入参下都不出现浮窗的定位/阴影/底边样式", () => {
         for (const props of [{}, { width: 480 }, { focus: true }, { fill: true }] as const) {
             const wrapper = mountDock(props);
@@ -559,11 +559,11 @@ describe("WorkspaceDock · 浮窗形态退场后的形态契约（task-94 S1）"
 });
 
 /**
- * task-88 ②（用户 2026-11-20 23:29 裁定）：右栏「+」从「重开已关闭面板」升级为
+ * 右栏「+」是「新建页签 → 选面板类型」的唯一入口；0 页签是可达态（折叠再展开 / 关光页签），
  * 「新建页签 → 选面板类型」的唯一入口；0 页签是可达态（折叠再展开 / 关光页签），
  * 此时右栏要有空态 + 仍可点的「+」，而不是一整片空白。
  */
-describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () => {
+describe("WorkspaceDock · 「+」选类型 + 0 页签空态", () => {
     it("0 页签时页签行仍渲染（emptyRow，承载行尾「+」）、给空态提示，「+」不置灰", () => {
         const wrapper = mountDock({ tabs: [], activeTab: "" });
 
@@ -582,7 +582,7 @@ describe("WorkspaceDock · task-88 ②：「+」选类型 + 0 页签空态", () 
         const wrapper = mountDock();
         await wrapper.get('[data-testid="workspace-container-plus-right"]').trigger("click");
 
-        // task-1719: the right "+" creates a blank tab; the panel picker lives inside
+        // The right "+" creates a blank tab; the panel picker lives inside
         // that tab (DockPanelPicker), so WorkspaceDock no longer owns a reopen menu.
         expect(wrapper.emitted("create-blank-tab")).toEqual([[]]);
         expect(wrapper.find('[data-testid="dock-reopen-menu"]').exists()).toBe(false);

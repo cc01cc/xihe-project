@@ -1,5 +1,5 @@
 /**
- * PLAN-0755 M6 —— MarkdownEditor（CM6）宿主验证：
+ * MarkdownEditor（CM6）宿主验证：
  * ① 挂载后 CM6 `.cm-editor` 真实存在（不是空容器）；
  * ② 外部 modelValue 变化同步进编辑器（不emit）；
  * ③ 编辑产出 emit（CM6 → 宿主 SSOT）。
@@ -14,7 +14,7 @@ beforeEach(() => {
     i18n.global.locale.value = "zh-Hans";
 });
 
-describe("PLAN-0755 MarkdownEditor（CM6 宿主）", () => {
+describe("MarkdownEditor（CM6 宿主）", () => {
     it("挂载后 CM6 编辑器真实存在", async () => {
         const wrapper = mount(MarkdownEditor, {
             props: { modelValue: "# hello" },

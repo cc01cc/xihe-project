@@ -1,7 +1,7 @@
 /**
  * dockview 分隔条（\u0060.dv-sash\u0060）的无障碍适配层。
  *
- * 背景（BL-561，task-326 裁 b）：
+ * 背景：
  * dockview 8.9.0 的 \u0060.dv-sash\u0060 只有鼠标能力（\u0060cursor: ew-resize\u0060），
  * \u0060role\u0060 / \u0060aria-valuenow\u0060 / \u0060tabindex\u0060 全为 null、不可聚焦、
  * 方向键与 Home/End 不产生任何变化。而 \u0060.dv-tab\u0060 反而是有 \u0060role="tab"\u0060 与
@@ -105,7 +105,7 @@ export interface DockSashA11yOptions {
 /**
  * 固定宽（如折叠成 40px rail）时的区间：min == max == 该固定宽占比。
  *
- * task-538 F2：rail 态曾经沿用展开态的 200–320px 约束 ⇒ `aria-valuenow=5` 小于 `aria-valuemin=25`，
+ * rail 态若沿用展开态的 200–320px 约束 ⇒ `aria-valuenow=5` 小于 `aria-valuemin=25`，
  * 读屏会念「5%，范围 25–40%」—— 一个自相矛盾的播报。区间**必须随折叠态更新**，而不是只在展开态成立。
  */
 export function fixedRatioBounds(
@@ -118,11 +118,11 @@ export function fixedRatioBounds(
 }
 
 /**
- * 容器 → 一次「重新量并重写 aria」的回调（task-538）。
+ * 容器 → 一次「重新量并重写 aria」的回调。
  *
  * 为什么需要它：首帧装饰发生在 dockview **首轮布局未完成**时（实测树 200 / 主列 98 ⇒ 分母 298，
  * 于是 now=67/min=67/max=100）；布局稳定到 240/558 之后没有任何事件再触发 sync ⇒ 读数错 37 个百分点
- * 且不自愈，直到用户聚焦/按键才纠正。收敛点由调用方给（复用 task-524 的宿主 ResizeObserver），
+ * 且不自愈，直到用户聚焦/按键才纠正。收敛点由调用方给（复用宿主的 ResizeObserver），
  * 本模块只负责「再算一次」—— 不新开第二个观察者。
  */
 const RESYNC = new WeakMap<HTMLElement, () => void>();

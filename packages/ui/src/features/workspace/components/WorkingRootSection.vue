@@ -10,7 +10,7 @@ import { presentCauseError } from "@/lib/errorMessages";
 
 const props = defineProps<{
     sessionId: string | null;
-    /** task-2091: frozen Run projection; read-only and never recomputed from session state. */
+    /** Frozen Run projection; read-only and never recomputed from session state. */
     runSnapshot?: ApiRunWorkingRoot | null;
 }>();
 

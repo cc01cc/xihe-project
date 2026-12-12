@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 
-/** task-1098 tranche2：从 WorkspaceAgentsPanel.vue 逐字外移；只经 panel 上下文取值。 */
+/** 委派会话区：数据与动作全部由 `panel` 注入，只按 agent 切换展示。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
 const { t } = useI18n();
 const spawnPrincipalId = toRef(props.panel, "spawnPrincipalId");

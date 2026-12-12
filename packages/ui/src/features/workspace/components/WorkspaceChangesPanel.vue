@@ -20,7 +20,7 @@ import RevertPreviewDialog from "../chat/components/RevertPreviewDialog.vue";
 import RevertResultDialog from "../chat/components/RevertResultDialog.vue";
 
 /**
- * PLAN-0339: the workspace timeline is the source of truth for captured slices. The pending
+ * The workspace timeline is the source of truth for captured slices. The pending
  * repository view remains a separate tab; the two lists are never merged.
  */
 const props = withDefaults(
@@ -43,7 +43,7 @@ const checkpointStore = useCheckpointStore();
 type DiffTab = "timeline" | "pending";
 const activeTab = ref<DiffTab>("timeline"),
     timelineLoading = ref(false),
-    /** task-45：持久在屏的错误条 ⇒ 存呈现对象，原始 detail 走折叠区（不是 toast）。 */
+    /** 持久在屏的错误条 ⇒ 存呈现对象，原始 detail 走折叠区（不是 toast）。 */
     timelineError = ref<ErrorPresentation | null>(null);
 const selectedCheckpointId = ref<string | null>(null);
 const timeline = computed(() => checkpointStore.getForWorkspace(props.workspaceId));
@@ -266,10 +266,9 @@ watch(
                     >
                         {{ timelineError.copy }}
                     </p>
-                    <!-- task-175 D：诊断面须透传错误码（task-45 把变更面板列诊断面；task-78 补码标签时漏了本面板）。
-                         Lead 裁 ②（总账 §十四 `fc327a318`，`task-64`）：诊断面的错误码**一律进折叠区**，两种诊断面收敛成一种形态（= task-61 的 `SkillsImportDialog`）。不加面白名单 —— 那会把 DEV-011 §14.1 的唯一判据层从渲染文本换成 DOM 轴。折叠态码节点**不渲染**（不是 `display:none`），展开后可看、可复制。
-                         门的一手实证（`task-58`）：本面在 checkpoint 503 在屏时被 DEV-011 §14 判红一次
-                         （格子 `session`、形态「权限原子/枚举常量」、样例 `CHECKPOINT_UNAVAILABLE`，复跑归零）。 -->
+                    <!-- 诊断面的错误码**一律进折叠区**，两种诊断面收敛成一种形态：
+                         折叠态码节点**不渲染**（不是 `display:none`），展开后可看、可复制。
+                         不加面白名单 —— 那会把 DEV-011 §14.1 的唯一判据层从渲染文本换成 DOM 轴。 -->
                     <Collapsible v-if="timelineError.code || timelineError.technicalDetail">
                         <CollapsibleTrigger as-child>
                             <button
@@ -457,10 +456,10 @@ watch(
                             pendingError.copy
                         }}</span>
                     </p>
-                    <!-- task-69 A：这块原先 **v-if 只看 technicalDetail、且整块没有码元素**，而它的 copy 会落到
-                         errors.unknownCode（未登记码路径）⇒ 裁 ② 的新文案「展开技术详情，把其中的错误码报给
-                         管理员」在这条面上落空：用户被指示去展开一个没有码的地方。缺的是「给码」那半
-                         （task-61 判据），不是投影那半；结构照搬同文件 timeline 那块，同一个形态不手搓第二份。
+                    <!-- 诊断面必须同时给码与 detail。v-if 只看 technicalDetail 且没有码元素时，
+                         copy 落到 errors.unknownCode（未登记码路径）⇒「展开技术详情，把其中的错误码
+                         报给管理员」在这里落空：用户被指示去展开一个没有码的地方。
+                         结构照 timeline 那块的同一形态，不手搓第二份。
                          折叠区内 code 与 detail 各自 v-if：只有码 ⇒ 触发器必须在；两者都无 ⇒ 不渲染空壳
                          （双空可达 = errorMessages.ts:230，非 ApiError 的 cause）。 -->
                     <Collapsible v-if="pendingError.code || pendingError.technicalDetail">

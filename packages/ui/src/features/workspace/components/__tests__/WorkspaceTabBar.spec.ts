@@ -75,7 +75,7 @@ beforeEach(() => {
     gotoSession("session-1");
 });
 
-describe("WorkspaceTabBar · D-1991 session projection", () => {
+describe("WorkspaceTabBar · session projection", () => {
     it("只显示当前路由会话，不把 workspace openTabs 当会话页签来源", async () => {
         const stored = '{"openTabs":["session:other:chat","panel:files"],"treeWidth":240}';
         localStorage.setItem("xihe-layout-ws:workspace-1", stored);

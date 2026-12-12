@@ -14,7 +14,7 @@ export interface AgentSkillCandidate {
 }
 
 /**
- * PLAN-0680 M2 T2.3 / B-1: a workspace-scope binding may point at an instance-library
+ * A workspace-scope binding may point at an instance-library
  * definition or at a private definition owned by that workspace; an instance-scope binding
  * only accepts instance-library definitions. Invisible/unknown definition scopes are dropped,
  * and candidates are deduped by the binding key `(skillId, scopeType, scopeId)`.

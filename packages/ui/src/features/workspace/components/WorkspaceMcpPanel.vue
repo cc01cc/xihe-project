@@ -15,7 +15,7 @@ import {
 import McpBudgetPanel from "../../resources/mcp/McpBudgetPanel.vue";
 
 /**
- * task-1505 / tool-and-mcp-design §7：工作区「工具」页里的 MCP 开关列表。
+ * 工作区「工具」页里的 MCP 开关列表。
  *
  * <p>实例注册表是 MCP 的唯一注册点，工作区默认全继承；本面板**只维护关闭清单**：
  * 不提供新建 / 编辑 / 删除入口，也不展示凭据引用与出口地址（`mcp-effective` 本就不返回）。

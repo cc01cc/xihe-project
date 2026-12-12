@@ -216,7 +216,7 @@ describe("attachDockSashA11y（DOM）", () => {
     });
 });
 
-describe("fixedRatioBounds（task-538 F2：折叠成 rail 时区间必须跟着变）", () => {
+describe("fixedRatioBounds", () => {
     it("固定宽 ⇒ min == max == 该宽占比（不再播「5%，范围 25–40%」）", () => {
         const bounds = fixedRatioBounds(800, 40);
         expect(bounds).toEqual({ minRatio: 0.05, maxRatio: 0.05 });
@@ -233,7 +233,7 @@ describe("fixedRatioBounds（task-538 F2：折叠成 rail 时区间必须跟着�
     });
 });
 
-describe("resyncDockSashA11y（task-538：首帧装饰对着未完成的布局算过，必须能被收敛点纠正）", () => {
+describe("resyncDockSashA11y", () => {
     function mountSash() {
         const container = document.createElement("div");
         const sash = document.createElement("div");

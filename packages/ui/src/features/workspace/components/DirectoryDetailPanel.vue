@@ -5,7 +5,7 @@ import { FolderTree } from "@lucide/vue";
 import type { FileNode } from "../../../types";
 
 /**
- * task-78 ①：**目录详情页 v1**。
+ * **目录详情页**。
  *
  * <h3>数据源：`ws.fileTree` 里那一条，不重查（Lead 裁定）</h3>
  * <p>用户原话「数据源肯定是要复用的」。`fetchDirectoryTree`（`stores/workspace.ts`）是

@@ -172,7 +172,7 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-describe("task-1918 agent memory privacy partitions", () => {
+describe("agent memory privacy partitions", () => {
     it("shows agent-private / mine / other-users without fabricating foreign rows", async () => {
         const wrapper = await mountPartitions(panelFixture());
 
@@ -491,7 +491,7 @@ describe("task-1918 agent memory privacy partitions", () => {
     });
 });
 
-describe("task-1918 memory export parser", () => {
+describe("memory export parser", () => {
     it("accepts only user / agent_user rows and drops malformed refs", () => {
         const parsed = parseMyMemoryExport(
             bundle([

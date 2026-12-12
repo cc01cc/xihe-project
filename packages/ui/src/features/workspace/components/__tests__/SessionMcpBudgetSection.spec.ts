@@ -82,7 +82,7 @@ beforeEach(() => {
     seedParticipants("MEMBER", false);
 });
 
-describe("SessionMcpBudgetSection (task-1858)", () => {
+describe("SessionMcpBudgetSection", () => {
     it("mounts the shared budget panel as the session layer with effective server names", async () => {
         const wrapper = mountSection();
         await flushPromises();

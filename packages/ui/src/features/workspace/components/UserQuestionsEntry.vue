@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0660 T5.21（M5-D）—— 待答问题的**入口**：B-7 裁定的「全局导航入口」落在侧边栏。
+ * 待答问题的**入口**：全局导航入口落在侧边栏。
  *
  * 为什么是侧边栏（而不是某个 workspace 面板）：`user_questions` 是**用户级**的
  * （`spec/session/user-channel.md` §4：只按 Bearer 认证、**不带 workspace 上下文**），而侧边栏
@@ -9,9 +9,9 @@
  *
  * 为什么零态不占位（`v-if="hasPending"`）：注意力预算（DEV-011 §10）里这是 L2 可操作面、低频；
  * 常驻一个空入口既抢视觉权重，又会让壳多一行无信息的占位。有欠答时才出现，且带服务端
- * `pendingCount` 徽标（不本地累加，见 T5.19）。
+ * `pendingCount` 徽标（不本地累加）。
  *
- * TODO(container)：B-7 的另一半「workspace 面板内嵌」**未接**——现有 workspace 侧容器
+ * TODO(container): 「workspace 面板内嵌」入口**未接**——现有 workspace 侧容器
  * （dock tabs 经 `DockTabId` 封闭集持久化、会话 monitor、设置页 tab）全部是 session/workspace
  * 作用域，把用户级投影塞进任一处都会谎报范围。缺的是「一个 workspace 作用域内、语义上允许
  * 呈现跨会话用户级待办的容器」这一决策，不在本 lane 自行发明。
@@ -46,7 +46,7 @@ async function submit(question: UserQuestionView, text: string): Promise<void> {
     try {
         await store.answer(question.id, text);
     } catch (cause) {
-        // 只映射成我们自己的文案：CP 的英文 detail 不上屏（T5.20）。
+        // 只映射成我们自己的文案：CP 的英文 detail 不上屏。
         errorById.value = { ...errorById.value, [question.id]: t(questionErrorKey(cause)) };
     } finally {
         submittingId.value = null;
@@ -65,7 +65,7 @@ async function submit(question: UserQuestionView, text: string): Promise<void> {
         >
             <MessageCircleQuestion class="size-4 shrink-0" aria-hidden="true" />
             <span class="min-w-0 flex-1 truncate">{{ t("userQuestions.title") }}</span>
-            <!-- 徽标取服务端 pendingCount（T5.19：不在本地累加，重连/多标签页才对得上）。 -->
+            <!-- 徽标取服务端 pendingCount（不在本地累加，重连/多标签页才对得上）。 -->
             <span
                 class="shrink-0 rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground"
                 data-testid="user-questions-badge"

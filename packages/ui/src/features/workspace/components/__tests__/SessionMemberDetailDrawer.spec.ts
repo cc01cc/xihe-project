@@ -85,7 +85,7 @@ beforeEach(() => {
     });
 });
 
-describe("SessionMemberDetailDrawer (task-1688)", () => {
+describe("SessionMemberDetailDrawer", () => {
     it("inherits base by default and saves a member-scoped subset", async () => {
         const wrapper = mountDrawer();
         expect(

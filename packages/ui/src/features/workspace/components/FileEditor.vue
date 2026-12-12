@@ -27,7 +27,7 @@ const metaPinned = ref(false);
 const activeFile = computed<OpenFile | null>(() => ws.activeFile);
 
 /**
- * task-78：**这次打开到底给了什么** —— 三态判据的唯一来源（`lib/openOutcome.ts`）。
+ * **这次打开到底给了什么** —— 三态判据的唯一来源（`lib/openOutcome.ts`）。
  * 组件只消费结论，不重新推导 if 链（复写必然分叉）。
  */
 const openOutcome = computed<OpenOutcome | null>(() => {
@@ -50,7 +50,7 @@ const bodyMissing = computed(() => openOutcome.value?.state === "oversized-empty
 const bodyUnparsable = computed(() => openOutcome.value?.state === "unparsable");
 
 /**
- * task-78 ①：选中的**目录**节点（读 `ws.fileTree`，零请求）。
+ * 选中的**目录**节点（读 `ws.fileTree`，零请求）。
  *
  * <p>`openDirectory` 会清 `activeFilePath` ⇒ 目录被选中时 `activeFile` 恰好为 null，
  * 本文件原本的「从文件树选择文件」空态就是目录详情页的落点。</p>
@@ -92,7 +92,7 @@ const metaNode = computed<FileNode | null>(() => {
     return find(treeNodesFor(f.rootId));
 });
 
-/** task-2091: read the tree snapshot of the file's own declared root. */
+/** Read the tree snapshot of the file's own declared root. */
 function treeNodesFor(rootId?: string | null): FileNode[] {
     if (!rootId || rootId === ws.defaultWorkingRootId) return ws.fileTree;
     return ws.rootTreeState(rootId).nodes;
@@ -226,7 +226,7 @@ function handleLoadFullContent() {
             </button>
         </div>
 
-        <!-- task-78：元信息面板（① 不可解析 / ② 太大两档）。数据取文件树快照，零请求。 -->
+        <!-- 元信息面板（① 不可解析 / ② 太大两档）。数据取文件树快照，零请求。 -->
         <FileMetadataPanel
             v-if="showMeta"
             :node="metaNode"
@@ -234,7 +234,7 @@ function handleLoadFullContent() {
             :snapshot-at="ws.treeLoadedAt"
         />
 
-        <!-- task-78 ①：选中目录时显示目录详情（读树快照，零请求）。 -->
+        <!-- 选中目录时显示目录详情（读树快照，零请求）。 -->
         <DirectoryDetailPanel
             v-if="!activeFile && activeDirNode"
             :node="activeDirNode"
@@ -311,7 +311,7 @@ function handleLoadFullContent() {
                     </button>
                 </div>
             </div>
-            <!-- task-78：截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
+            <!-- 截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
             <div
                 v-if="truncationNotice"
                 data-testid="workspace-file-truncation"
@@ -367,7 +367,7 @@ function handleLoadFullContent() {
                     </button>
                 </div>
             </div>
-            <!-- task-78：截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
+            <!-- 截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
             <div
                 v-if="truncationNotice"
                 data-testid="workspace-file-truncation"
@@ -411,7 +411,7 @@ function handleLoadFullContent() {
                     {{ t("workspace.fileMetaTitle") }}
                 </button>
             </div>
-            <!-- task-78：截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
+            <!-- 截断提示按**实际给了多少**说话（三档不许共用一句）。 -->
             <div
                 v-if="truncationNotice"
                 data-testid="workspace-file-truncation"

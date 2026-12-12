@@ -6,8 +6,8 @@ import FileTreePanel from "../FileTreePanel.vue";
 import { i18n } from "../../../../i18n";
 
 /**
- * task-939（R76）—— 嵌套仓声明从「顶部两张全宽卡片」改成「树内节点操作」后，
- * 面板侧的三件事必须仍然成立：
+ * 嵌套仓声明的形态是「树内节点操作」（不是顶部全宽卡片），面板侧三件事必须成立：
+ *
  *
  *   ① 文件面板里不再有卡片块（`nested-repos-panel` / `nested-repo-row` 不存在）；
  *   ② 树仍照常渲染（发现列表是咨询性的，空/失败都不许影响树）；
@@ -94,7 +94,7 @@ beforeEach(() => {
     apiStub.getWorkspaceGitStatus.mockResolvedValue({ isRepository: true, entries: [] });
 });
 
-describe("task-939 面板侧：卡片块退场、行内动作接管", () => {
+describe("面板侧：卡片块退场、行内动作接管", () => {
     it("顶部不再有嵌套仓卡片块，树照常渲染", async () => {
         const wrapper = mount(FileTreePanel, { global: { plugins: [i18n] } });
         await flushPromises();

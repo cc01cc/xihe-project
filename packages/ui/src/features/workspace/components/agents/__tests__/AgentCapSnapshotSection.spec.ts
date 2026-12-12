@@ -1,5 +1,5 @@
 /**
- * task-1133 要求 2（F24 残余）：冻结上限徽标首屏只给摘要，全量收进折叠区。
+ * 冻结上限徽标首屏只给摘要，全量收进折叠区。
  *
  * <p>判据三件：① 首屏有「已冻结 N 项」且不含逐项明细；② 展开后明细逐条可读（不丢信息）；
  * ③ 折叠态真的**不渲染**明细节点（不是 `display:none`）—— 把 `CollapsibleContent` 改成
@@ -49,7 +49,7 @@ function mountSection() {
     });
 }
 
-describe("task-1133 F24 冻结上限摘要 + 折叠", () => {
+describe("F24 冻结上限摘要 + 折叠", () => {
     it("首屏只给「已冻结 N 项」，明细不渲染；展开后逐条可读", async () => {
         const wrapper = mountSection();
         const cap = wrapper.get('[data-testid="workspace-agent-cap"]');

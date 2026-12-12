@@ -4,7 +4,7 @@ import { CircleCheck, CircleHelp, CircleX, TriangleAlert } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { computed } from "vue";
 import { Button } from "../../../../components/ui/button";
-// task-31：确认层用 vendor AlertDialog（与同页「删除工作区」、成员移除、任务移除同族）。
+// 确认层用 vendor AlertDialog（与同页「删除工作区」、成员移除、任务移除同族）。
 import AlertDialog from "../../../../components/ui/alert-dialog/AlertDialog.vue";
 import AlertDialogCancel from "../../../../components/ui/alert-dialog/AlertDialogCancel.vue";
 import AlertDialogContent from "../../../../components/ui/alert-dialog/AlertDialogContent.vue";
@@ -25,9 +25,8 @@ import type { WorkspaceEnvironment } from "../../../../types";
  * EnvironmentStatusPanel — 环境页的状态区：后端冻结横幅、状态徽标与恢复提示、
  * 准备 / 释放两张动作卡，以及释放确认弹窗。
  *
- * <p>task-1069 从 `pages/WorkspaceEnvironmentView.vue` 的 686–862 行**逐字搬移**：
- * 模板结构、判定顺序、`data-testid`、注释全部未改。父级响应式状态换成显式 props、
- * 两个动作换成 emit —— 取数与请求仍在父视图，本组件只是它的渲染分段。</p>
+ * <p>父级响应式状态以显式 props 传入，两个动作以 emit 回传 —— 取数与请求仍在父视图，
+ * 本组件只是它的渲染分段。</p>
  *
  * <p>`releaseConfirmOpen` 走 `defineModel` 而不是 prop：释放成功后父视图要把它关掉
  * （原 `handleRelease` 里的 `releaseConfirmOpen.value = false`），而开合状态由本段模板
@@ -146,7 +145,7 @@ function handleRelease(): void {
 </script>
 
 <template>
-    <!-- PLAN-0612 M4.3 / 2026-10-31 裁定: an existing workspace on the Docker execution
+    <!-- An existing workspace on the Docker execution
                      backend must say up front that the backend is frozen and point at direct_attach,
                      instead of failing later at container creation. -->
     <div
@@ -290,10 +289,10 @@ function handleRelease(): void {
             </p>
         </div>
         <!--
-                        task-53 item 3：本动作是**低频且可逆**的（只回收 watcher / 内存 / Job 进程树，
-                        不删文件，下次使用自动重建），原先却用 `border-destructive/60 text-destructive`
-                        —— 那是「危险且难以撤销」的视觉语言。按既有裁定 PLAN-0631 反馈②「低频可逆不配
-                        主按钮层级」，改为中性 ghost：红色留给真正不可逆的动作（本页的「删除工作区」）。
+                        本动作是**低频且可逆**的（只回收 watcher / 内存 / Job 进程树，
+                        不删文件，下次使用自动重建），所以用中性 ghost，而不是
+                        `border-destructive/60 text-destructive` —— 后者是「危险且难以撤销」的视觉语言；
+                        红色留给真正不可逆的动作（本页的「删除工作区」）。
                         判据不是「红色不好看」，而是**注意力预算**（DEV-011 §10）：会误操作才值得上色。
                     -->
         <button
@@ -308,18 +307,17 @@ function handleRelease(): void {
     </div>
 
     <!--
-                    task-31（ui-2 自审 batch-1 A/B 维，读数 `readings/verify4.json releaseOverlay`）：
-                    改前这里是**自绘遮罩**（`div` + `fixed inset-0 bg-black/40`），实测
+                    确认层必须用 vendor `AlertDialog`（与同页「删除工作区」、成员移除、
+                    任务移除同一个原语）：自绘遮罩（`div` + `fixed inset-0 bg-black/40`）实测
                     `role=null` / `aria-modal=null` / `focusInside=false` / `escClosed=false`；
-                    而同页「删除工作区」用的是 vendor `AlertDialog`（role / Esc / 焦点都正常）
-                    ⇒ 同一页两套确认交互。按「控件优先用栈内 UI 库」换成 `AlertDialog`
-                    （与成员移除、自动化任务移除同一个原语）。
+                    ⇒ 同一页会出现两套确认交互。
+                    （`AlertDialog` 的 role / Esc / 焦点都正常。）
 
                     两条实现要点：
                     ① 确认按钮是**普通 `Button`**，不是 `AlertDialogAction` —— 后者点击后
                        无条件关窗（reka 的 DialogClose 包装），而本动作有副作用、还要在框内
                        显示 `releasing` 与 `releaseError` ⇒ 顺序必须是「先取 payload → 请求 →
-                       成功才关」（packages/ui/AGENTS.md §Reka UI 交互陷阱 / task-312）。
+                       成功才关」（packages/ui/AGENTS.md §Reka UI 交互陷阱）。
                     ② `aria-modal="true"` 由我们显式给：reka-ui 的 `AlertDialogContent`
                        **不产**这个属性（`dist/Dialog/DialogContentImpl.js` 只设
                        aria-labelledby/describedby），而本仓既有弹窗一律显式补

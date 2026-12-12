@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { participantInitials } from "../participantInitials";
 
 /**
- * `D-1142` ①（Lead 2026-11-13 裁定）：**缩写契约 = 恰好 1 个字符**。
+ * **缩写契约 = 恰好 1 个字符**。
  *
  * <p><b>为什么这个文件必须存在</b>：本函数此前没有专门用例 —— 它被
  * `SessionParticipantsPanel.spec.ts` 顺带断言过，而那里只断言了「长度 > 0」和
  * 「不含数字」两条。**这两条加起来对「2 个字符」完全免疫**：`"A架"` 长度 2 > 0、也不含
  * 数字 ⇒ 旧实现下全绿。于是「缩写是几个字」这条契约一直是**没人测的口头约定**，
- * 直到 `task-292` 量出两个字符在 12.25px / 14px 的圆里都装不下才暴露。</p>
+ * 直到量出两个字符在 12.25px / 14px 的圆里都装不下才暴露。</p>
  *
  * <p><b>这条判据的形态</b>：断言**精确等于**（`toBe("A")`），不是 `length <= 1`。
  * 理由：`length <= 1` 对空串也成立，而空串会在圆里渲染出一个纯色空块 —— 那是另一种缺陷。
@@ -16,7 +16,7 @@ import { participantInitials } from "../participantInitials";
  */
 const UNKNOWN = "未知用户";
 
-describe("participantInitials —— 恰好 1 个字符（D-1142 ①）", () => {
+describe("participantInitials —— 恰好 1 个字符", () => {
     it("两条既有不变量保持不变：只取 displayName、永不用 UUID", () => {
         // 回退值来自本地化占位文案的首字，而不是 UUID 的任何片段（DEV-032）。
         expect(participantInitials(null, UNKNOWN)).toBe("未");

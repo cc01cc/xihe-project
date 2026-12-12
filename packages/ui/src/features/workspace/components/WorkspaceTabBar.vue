@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { AppWindow, X } from "@lucide/vue";
-// BL-476 L1 pilot: the hand-rolled `role="tablist"` markup is replaced by the
+// The hand-rolled `role="tablist"` markup is replaced by the
 // vendored reka `Tabs` primitives (see src/components/ui/VENDOR.md); reka owns
 // role/aria-selected/roving-focus, the bar keeps owning navigation.
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
@@ -25,7 +25,7 @@ import {
 } from "../lib/workTabs";
 
 /**
- * D-1991：这一行只投影**当前路由的会话页签**。
+ * 这一行只投影**当前路由的会话页签**。
  *
  * 主区的页签集合归 `useWorkbenchTabModel` 的 session scope 所有；本组件不再读写
  * `xihe-layout-ws:<id>.openTabs`，也不把别的会话的 route tab 塞进当前行。拖动/关闭/刷新
@@ -82,7 +82,7 @@ const tabs = computed<RouteTab[]>(() => {
     ];
 });
 
-// task-110：这条行只属于工作台页；判据复用路由表纯函数，不在组件里另抄路由名清单。
+// 这条行只属于工作台页；判据复用路由表纯函数，不在组件里另抄路由名清单。
 const onWorkbenchRoute = computed(() => isWorkbenchRoute(route));
 
 /**
@@ -102,7 +102,7 @@ watch(
 );
 
 /**
- * task-174（S2b）：容器内页签行 inject 这份上下文来渲染。行为仍在这里：选中/关闭由
+ * 容器内页签行 inject 这份上下文来渲染。行为仍在这里：选中/关闭由
  * 当前路由快照执行，容器只负责画。`claims > 0` 时顶部全局行不渲染。
  */
 const tabRowClaims = workspaceTabBarState().claims;
@@ -146,7 +146,7 @@ function closeTab(tab: RouteTab): void {
 
 <template>
     <!--
-        task-365 D：没有当前会话页签时整条栏隐藏。D-1991：即使有会话，也只显示当前路由
+        没有当前会话页签时整条栏隐藏；即使有会话，也只显示当前路由
         自己的一个 route tab；其他会话的页签不进入这条行，更不能被拖进当前容器。
     -->
     <nav
@@ -168,7 +168,7 @@ function closeTab(tab: RouteTab): void {
                         :class="workspaceTabTriggerClass('workbench', 'flex-none')"
                         @click="selectTab(tab)"
                     >
-                        <!-- task-52 / batch-02: the window icon distinguishes a tab from a sidebar session row. -->
+                        <!-- The window icon distinguishes a tab from a sidebar session row. -->
                         <AppWindow
                             data-testid="workspace-tab-identity"
                             class="size-3.5 shrink-0 opacity-60"

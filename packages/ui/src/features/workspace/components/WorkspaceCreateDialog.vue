@@ -48,7 +48,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const auth = useAuthStore();
 
-// PLAN-0612 M4.3 / task-1572：托管副本冻结，删说明块（D-1953）。
+// 托管副本冻结，所以没有存储模式说明块。
 const storageMode = ref<WorkspaceStorageMode>("direct_attach");
 const executionMode = ref<WorkspaceDirectAttachExecutionMode>("windows-mxc"),
     name = ref(""),
@@ -57,17 +57,17 @@ const saving = ref(false),
     submitError = ref(""),
     idempotencyKey = ref<string | null>(null);
 
-// R45/R49：多根按位置存；task-1442 目录只从独立 picker 进入。
+// 多根按位置存；目录只从独立 picker 进入。
 const roots = ref<RootDraft[]>([]);
 const pickerOpen = ref(false);
 
-// task-1572：preflight 失败按根目录分开存，归属到具体那一行。
+// preflight 失败按根目录分开存，归属到具体那一行。
 const preflightLoading = ref(false);
 const preflightByPath = ref<Record<string, string>>({});
 const mxcPreflight = ref<WorkspaceCapabilityPreflight | null>(null);
 const hostPreflight = ref<WorkspaceCapabilityPreflight | null>(null);
 
-// task-992: product-managed MXC install (state/version/size + one-click install).
+// product-managed MXC install (state/version/size + one-click install).
 const mxcInstall = ref<MxcInstallSnapshot | null>(null);
 const mxcInstallLoading = ref(false);
 const mxcInstalling = ref(false);
@@ -79,7 +79,7 @@ const nameTouched = ref(false),
     descriptionTouched = ref(false),
     rootsTouched = ref(false);
 
-/** task-1572 批注 5：用户未做任何输入时页脚不出现汇总；任一处交互即解锁。 */
+/** 用户未做任何输入时页脚不出现汇总；任一处交互即解锁。 */
 const formInteracted = computed(
     () =>
         nameTouched.value ||
@@ -97,7 +97,7 @@ const hostAvailable = computed(() => hostPreflight.value?.available === true);
 const validRootPaths = computed(() => roots.value.map((root) => root.path.trim()).filter(Boolean));
 const hasRootPath = computed(() => validRootPaths.value.length > 0);
 
-// R13/R24: instant, shared-rule validation (no blur gate).
+// Instant, shared-rule validation (no blur gate).
 const nameValidation = computed(() =>
     validateField("workspaceForm.name", name.value, { touched: nameTouched.value }),
 );
@@ -117,7 +117,7 @@ const rootIssue = computed(
     () => rootValidations.value.find((v) => v.showError)?.primaryIssue ?? null,
 );
 
-/** task-1572：某根目录探测失败原因。 */
+/** 某根目录探测失败原因。 */
 const rootPreflightError = (hostPath: string): string =>
     preflightByPath.value[hostPath.trim()] ?? "";
 
@@ -125,10 +125,10 @@ const anyRootPreflightError = computed(
     () => roots.value.map((root) => rootPreflightError(root.path)).find(Boolean) ?? "",
 );
 
-/** task-1019：按钮禁用时必须说清第一条阻塞原因（字段错误本身走行内 error）。 */
+/** 按钮禁用时必须说清第一条阻塞原因（字段错误本身走行内 error）。 */
 const submitBlockReason = computed(() => {
     if (saving.value) return t("workspace.submitBlockedSaving");
-    // task-1572 批注 5：名称/描述的错误只走输入框旁的行内 error，页脚不再复述。
+    // 名称/描述的错误只走输入框旁的行内 error，页脚不再复述。
     if (isDirectAttach.value) {
         if (anyRootPreflightError.value) {
             const index = roots.value.findIndex((root) => rootPreflightError(root.path)) + 1;
@@ -225,7 +225,7 @@ const executionAvailability = computed(() => {
     return `${t("workspace.capabilityUnavailable")} · ${preflight.reason ?? t("workspace.capabilityUnknownReason")}`;
 });
 
-/** task-1442：目录已选且 preflight 有结果才算检测完成，pending 不渲染成故障态。 */
+/** 目录已选且 preflight 有结果才算检测完成，pending 不渲染成故障态。 */
 const capabilityDetected = computed(
     () => !isDirectAttach.value || (hasRootPath.value && activePreflight.value !== null),
 );
@@ -311,7 +311,7 @@ function openPicker() {
 }
 
 /**
- * task-1442：picker 返回路径后只登记为只读条目；重复选择同一目录时不再新增。
+ * picker 返回路径后只登记为只读条目；重复选择同一目录时不再新增。
  * 目录变更后重跑 preflight；不改写执行后端（不自动回退到宿主）。
  */
 function onDirectorySelected(path: string) {
@@ -347,7 +347,7 @@ function mxcInstallReason(cause: unknown): string {
     return String(cause);
 }
 
-/** task-992: read the install snapshot (never blocks creation; failure only disables the CTA). */
+/** Read the install snapshot (never blocks creation; failure only disables the CTA). */
 async function refreshMxcInstall() {
     mxcInstallLoading.value = true;
     mxcInstallError.value = "";
@@ -363,7 +363,7 @@ async function refreshMxcInstall() {
 }
 
 /**
- * task-992: one-click managed install. On success the capability preflight is re-run so the
+ * One-click managed install. On success the capability preflight is re-run so the
  * MXC card flips to available without a page refresh; on failure the MXC option stays
  * unavailable and host execution remains selectable (a failed install never blocks creation).
  */
@@ -396,7 +396,7 @@ async function runPreflight() {
     mxcPreflight.value = null;
     hostPreflight.value = null;
     try {
-        // task-1572：逐根落结果，失败 cause 留在自己那一行；聚合只用于后端卡/摘要。
+        // 逐根落结果，失败 cause 留在自己那一行；聚合只用于后端卡/摘要。
         const settled = await Promise.allSettled(
             paths.map(async (hostPath) => {
                 const modes = ["windows-mxc", "windows-host"] as const;
@@ -429,11 +429,11 @@ async function runPreflight() {
             byPath[hostPath] = cause ? preflightReason(cause) : "";
         }
         preflightByPath.value = byPath;
-        // task-1572：任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
+        // 任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
         const hasFailedRoot = Object.values(byPath).some(Boolean);
         mxcPreflight.value = hasFailedRoot ? null : aggregatePreflights(mxcList);
         hostPreflight.value = hasFailedRoot ? null : aggregatePreflights(hostList);
-        // task-1019：不再在每次 preflight 后强制切回 MXC。默认值在 reset() 里给，
+        // 每次 preflight 后不强制切回 MXC。默认值在 reset() 里给，
         // 用户显式选过的后端必须保留；「不自动回退到宿主」的约束只针对**自动**切换，
         // 这里唯一允许的调整是：当前选中的后端不可用而另一个可用（见 picker 选择后的 preflight）。
     } finally {
@@ -456,7 +456,7 @@ function switchToHostExecution() {
     executionMode.value = "windows-host";
 }
 
-/** task-1572：两卡状态文案同形，合并一份；差异只在传入的 preflight。 */
+/** 两卡状态文案同形，合并一份；差异只在传入的 preflight。 */
 function cardStatus(preflight: WorkspaceCapabilityPreflight | null): string {
     if (!isDirectAttach.value) return t("workspace.managedExecutionUnknown");
     if (preflightLoading.value) return t("workspace.preflightChecking");
@@ -534,11 +534,11 @@ watch(
                 <DialogDescription>{{ t("workspace.addWorkspaceDesc") }}</DialogDescription>
             </DialogHeader>
 
-            <!-- R43: one page for one configuration. `workspace-step-config` is the only
+            <!-- One page for one configuration. `workspace-step-config` is the only
                  element whose testid starts with `workspace-step-`; the structural test
                  counts them, so a step-by-step rewrite fails mechanically. -->
             <div data-testid="workspace-step-config" class="grid gap-5">
-                <!-- task-1572 ②：名称/描述是第一屏必须先给的身份，排在选择动作之前。 -->
+                <!-- 名称/描述是第一屏必须先给的身份，排在选择动作之前。 -->
                 <section class="grid gap-4" data-testid="workspace-config-identity">
                     <div class="grid gap-2">
                         <label class="text-sm font-medium" for="ws-create-name">{{
@@ -727,7 +727,7 @@ watch(
                         <p class="text-xs text-muted-foreground">
                             {{ t("workspace.mxcUnavailableGuidance") }}
                         </p>
-                        <!-- task-992: managed installer. Version + size are shown so the
+                        <!-- Managed installer. Version + size are shown so the
                              download is never a surprise; a blank source is stated, not faked. -->
                         <div
                             v-if="mxcInstall"
@@ -804,7 +804,7 @@ watch(
                         >
                     </button>
 
-                    <!-- task-1572 ②：无隔离确认语义上属于「宿主执行」这个后端，紧跟其后。 -->
+                    <!-- 无隔离确认语义上属于「宿主执行」这个后端，紧跟其后。 -->
                     <div
                         v-if="executionMode === 'windows-host'"
                         class="rounded-md border border-amber-500/40 bg-amber-50/60 p-3 dark:bg-amber-950/30"
@@ -920,8 +920,8 @@ watch(
             </div>
 
             <DialogFooter class="flex-wrap sm:items-center">
-                <!-- task-1019 / task-1126：禁用原因必须与按钮同处 footer，且在 1366×768 首屏可见。
-                     task-1572 批注 5：用户尚未交互时页脚不出现任何汇总；字段错误只走行内 error。 -->
+                <!-- 禁用原因必须与按钮同处 footer，且在 1366×768 首屏可见。
+                     用户尚未交互时页脚不出现任何汇总；字段错误只走行内 error。 -->
                 <p
                     v-if="formInteracted && !canSubmit && submitBlockReason"
                     id="workspace-create-submit-blocked"

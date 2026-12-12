@@ -5,7 +5,7 @@ import MobileChangesSheet from "../MobileChangesSheet.vue";
 import SheetContent from "../../../../components/ui/sheet/SheetContent.vue";
 
 /**
- * task-56（D-1752 / WCAG 2.4.3）：移动 changes/monitor 抽屉关闭后，焦点必须落在**常驻**的
+ * （WCAG 2.4.3）：移动 changes/monitor 抽屉关闭后，焦点必须落在**常驻**的
  * `workspace-toolbar-more-mobile`，不能落到 `body`。
  *
  * <p>为什么这条要单独钉：入口在工具条溢出菜单里，`overflowNav()` 选中即关菜单 ⇒ 触发元素被卸载，
@@ -42,7 +42,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("MobileChangesSheet 关闭后的焦点归还（task-56）", () => {
+describe("MobileChangesSheet 关闭后的焦点归还", () => {
     for (const tab of ["changes", "monitor"] as const) {
         it(`${tab}：Esc/关闭后 activeElement = 常驻 more 按钮（不是 body）`, async () => {
             const trigger = addPersistentTrigger();

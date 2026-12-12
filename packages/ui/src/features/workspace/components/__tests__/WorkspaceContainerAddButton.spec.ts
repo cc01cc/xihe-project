@@ -32,7 +32,7 @@ function mountButton(containerId: "main" | "right" = "main", extra: Record<strin
     });
 }
 
-describe("WorkspaceContainerAddButton（task-140 / D-1907 rev7）", () => {
+describe("WorkspaceContainerAddButton", () => {
     it.each(["main", "right"] as const)("触发按钮 testid 与 aria-label：%s", (containerId) => {
         const wrapper = mountButton(containerId);
         const trigger = wrapper.get(`[data-testid="workspace-container-plus-${containerId}"]`);

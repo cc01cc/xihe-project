@@ -2,7 +2,7 @@ import { useI18n } from "vue-i18n";
 import { bareAtom } from "../../../stores/auth";
 
 /**
- * task-949 / R78：canonical 原子名只用于 API 与审计，**界面上屏必须是可读词**。
+ * canonical 原子名只用于 API 与审计，**界面上屏必须是可读词**。
  * 映射是**穷举 + fail-safe**：认识给本地化名；不认识一律收敛成「其他权限」，绝不回落裸名。
  */
 const ATOM_LABEL_KEYS: Record<string, string> = {

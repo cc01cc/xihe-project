@@ -7,13 +7,12 @@ import type { WorkspaceJob } from "../../../../types";
 /**
  * EnvironmentJobsPanel — Job 列表（可用性提示 + 计数 + 逐行读面）。
  *
- * <p>task-1069 从 `pages/WorkspaceEnvironmentView.vue` 的 1201–1280 行逐字搬移。</p>
  *
  * <p>可用性判定（`jobStartAvailable` / `jobStartReason`）**仍由父视图算好传入**：它读的是
- * `environment.jobCapability` 并且要把后端名再过一次 `executionModeLabel`（PLAN-0396 /
- * task-59）—— 那是数据层的派生，不是列表的排版。本组件里的枚举一律经
- * `useEnvironmentLabels` 映射成人话，原值只进 `title`/`data-value`（task-59 / D-1442
- * supersede 口径），未回退成 wire 直出。</p>
+ * <p>可用性判定（`jobStartAvailable` / `jobStartReason`）**仍由父视图算好传入**：它读的是
+ * `environment.jobCapability`，并且要把后端名再过一次 `executionModeLabel` —— 那是数据层
+ * 的派生，不是列表的排版。本组件里的枚举一律经 `useEnvironmentLabels` 映射成人话，
+ * 原值只进 `title`/`data-value`，未回退成 wire 直出。</p>
  */
 defineProps<{
     jobs: WorkspaceJob[];

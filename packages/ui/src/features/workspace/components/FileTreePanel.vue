@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { FileText, FolderPlus, PanelLeftClose, RefreshCw, Search, Upload, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useWorkspaceStore } from "../stores/workspace";
-// task-59：判据与文案键从 lib 直接取 —— 它们不依赖 store 实例，
+// 判据与文案键从 lib 直接取 —— 它们不依赖 store 实例，
 // 这样整块替身 store 的单测（nestedRepos.spec.ts 等）也能正常渲染。
 import {
     fileOpReasonKey,
@@ -22,17 +22,17 @@ import FileTree from "./FileTree.vue";
 import WorkspaceRootGroups from "./WorkspaceRootGroups.vue";
 
 /**
- * PLAN-0582 S3a: the file tree moved inside the workbench's left column, so it
+ * The file tree lives inside the workbench's left column, so it
  * owns its own panel head (workspace name + file actions + built-in collapse).
- * That is also where the file-level actions from the old toolbar went (P1-1).
+ * File-level actions belong here rather than in workbench chrome.
  */
 const emit = defineEmits<{
     collapse: [];
 }>();
 
 /**
- * PLAN-0641 T2.5 (D41-14): the declare entry is on by default because the V9
- * gate is green (T0.1+T0.2, D41-22). The prop keeps the greying path for
+ * The declare entry is on by default. The prop keeps the greying path for
+ * callers that must disable it, instead of deleting the branch.
  * regressions instead of deleting it.
  */
 const props = withDefaults(defineProps<{ nestedRepoDeclareEnabled?: boolean }>(), {
@@ -47,8 +47,8 @@ const searchQuery = ref(""),
     newFileName = ref("");
 
 /**
- * PLAN-0641 T2.5 / task-939（R76）: the discovery list stays here (this component owns
- * the workspace id + the refresh lifecycle), but the declaration affordance is a
+ * The discovery list stays here (this component owns the workspace id + the refresh
+ * lifecycle), but the declaration affordance is a **tree-row action** —
  * **tree-row action** now — `TreeNodeList` renders the badge and the inline two-step
  * confirm, and emits the path back up (B1: prompt, then confirm ⇒ then the POST).
  */
@@ -64,7 +64,7 @@ const workspaceName = computed(
 );
 
 /**
- * task-365 E（D-1220 邻域）：**当前打开文件的路径**从 workbench 顶部工具栏搬进本面板头。
+ * **当前打开文件的路径**归本面板头，不放 workbench 工具栏。
  * 判据：文件级状态归文件级容器 —— 工具栏是 workbench 层 chrome，不该描述某个文件。
  *
  * <p>为什么是「目录段截断 + 文件名恒可见」两段，而不是整条面包屑：本面板宽 200–320px
@@ -72,9 +72,9 @@ const workspaceName = computed(
  * 而文件名是这条信息里唯一不可省的部分。**被否决候选**：vendored `Breadcrumb` 全段 + 横向滚动容器
  * （成本 = 自定义滚动条 + 溢出阴影，收益 = 中间段可点，但中间段本来就没有点击行为）。</p>
  *
- * <p>旧实现带 `cursor-pointer` 却**没有点击处理** = 假可点，搬过来时一并去掉：这里只读。</p>
+ * <p>本行只读：不带 `cursor-pointer`，避免看起来可点。</p>
  *
- * <p>无文件时整行不渲染（`v-if`）：`D-1161`（task-312）已裁定「未选择文件」这类空态占位不该存在，
+ * <p>无文件时整行不渲染（`v-if`）：「未选择文件」这类空态占位不该存在，
  * 本卡不复活它。</p>
  */
 const activeFilePath = computed(() => ws.activeFilePath ?? "");
@@ -93,7 +93,7 @@ const canRebindDefault = computed(() => auth.workspace?.workspaceRole === "OWNER
 const rebindingDefault = ref(false);
 
 async function loadNestedRepos() {
-    // task-188：同 store 口径 —— 逐 tab 上下文优先，登录态只作回落（`auth.currentWorkspaceId`
+    // 同 store 口径 —— 逐 tab 上下文优先，登录态只作回落（`auth.currentWorkspaceId`
     // 在 A→B 切换后会滞后到 `/auth/me` 回来，实测这条请求就带了 A 头）。
     const id = readTabWorkspaceId() ?? auth.currentWorkspaceId;
     if (!id) return;
@@ -105,7 +105,7 @@ async function loadNestedRepos() {
     }
 }
 
-/** PLAN-0641 M2 T3.1: localized declaration failure — never the raw CP detail. */
+/** Localized declaration failure — never the raw CP detail. */
 function nestedRepoDeclareError(code: string | null): string {
     switch (code) {
         case "ROOT_IN_USE":
@@ -120,9 +120,9 @@ function nestedRepoDeclareError(code: string | null): string {
 }
 
 /**
- * task-939（R76）: the tree row already did the two-step confirm, so this only has to
- * validate the path against the live discovery list (a stale row must not POST) and
- * perform the same root CRUD + refresh the card used to do.
+ * The tree row already did the two-step confirm, so this only has to validate the path
+ * against the live discovery list (a stale row must not POST) and perform the same
+ * root CRUD + refresh.
  */
 async function declareNestedRepo(path: string) {
     const id = readTabWorkspaceId() ?? auth.currentWorkspaceId;
@@ -132,7 +132,7 @@ async function declareNestedRepo(path: string) {
     try {
         await api.addWorkspaceRoot(id, { path });
         // Tree + discovery refresh, and the workspace view so the new root group and
-        // its B12 path label appear without a manual reload (T3.1).
+        // its path label appear without a manual reload.
         await Promise.all([ws.refreshTree(), loadNestedRepos(), auth.refreshWorkspace()]);
         toast.success(t("workspace.nestedRepoDeclared"));
     } catch (error) {
@@ -160,14 +160,14 @@ const filteredTree = computed(() => {
 const isEmpty = computed(() => {
     if (ws.rootSelectionBlocked) return false;
     if (ws.fileTree.length > 0) return false;
-    // PLAN-0639 M2: a loaded non-empty secondary root group also enables search.
+    // A loaded non-empty secondary root group also enables search.
     if (!ws.isMultiRoot) return true;
     return !Array.from(ws.rootTrees.values()).some((s) => s.loaded && s.nodes.length > 0);
 });
 
 /**
- * PLAN-0639 M2 (design §5 candidate ①): one group per declared root of a multi-root
- * workspace; null for single-root workspaces, which keep the pre-M2 flat rendering.
+ * One group per declared root of a multi-root workspace; null for single-root
+ * workspaces, which keep the flat rendering.
  */
 const rootGroups = computed(() => {
     if (!ws.isMultiRoot) return null;
@@ -234,7 +234,7 @@ function pathLastSegment(value: string): string {
 }
 
 /**
- * PLAN-0557/BL-109: the visible line must name the cause; the tooltip is a
+ * The visible line must name the cause; the tooltip is a
  * supplement, never the only carrier. Unknown causes keep the generic copy and
  * show the raw detail underneath instead of hiding it in `title`.
  */
@@ -252,8 +252,8 @@ const treeErrorHeadline = computed(() => {
 const showTreeErrorDetail = computed(() => ws.treeErrorKind === "other");
 
 /**
- * task-59（D-1708 缺陷 B）：**横幅只属于树级故障**。文件级故障（某个文件打不开/存不了）
- * 有独立的行内提示 —— 修前它借用这条横幅，于是「一个文件坏了」被读成「整棵树没了」，
+ * **横幅只属于树级故障**。文件级故障（某个文件打不开/存不了）
+ * 有独立的行内提示 —— 若借用这条横幅，「一个文件坏了」会被读成「整棵树没了」，
  * 用户去点「重试」而树本来就是好的。
  *
  * 兼容口径：`errorScope` 缺失（旧夹具/旧写入方）按树级渲染，与修前逐字节一致。
@@ -333,14 +333,14 @@ function upload() {
                 {{ workspaceName }}
             </span>
             <!--
-                task-89（触控目标，WCAG 2.2 SC 2.5.8 ≥24×24；**当时** 3.5px 栅格）：四个头按钮
+                （触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：四个头按钮
                 是 `p-1` + `size-3.5` ⇒ 7 + 12.25 = **19.25px**。四个按钮互相矩形距 0、圆心距
                 22.75 < 24，且两者都欠尺寸 ⇒ 2.5.8 的 **Spacing 例外不成立** ⇒ 真缺陷（不是"看着小"）。
-                补 `min-h-7 min-w-7`（当时 7 × 3.5 = 24.5）达标；图标仍 `size-3.5` 不放大
+                补 `min-h-7 min-w-7` 达标；图标仍 `size-3.5` 不放大
                 ⇒ 视觉档位不变（DEV-011:194 同动作同尺寸）。
-                **D-1842（`--spacing` 回 Tailwind 默认 4px 后的现值）**：`min-h-7` = 7 × 4 = **28px**
-                （判据 ≥24 仍满足）、`size-3.5` = 14px；头栏由 `h-9`（4px 下 = 36px）撤回
-                **`h-8` = 32px** —— 28 的按钮装得下，仍不改栏高。
+                `--spacing` 取 Tailwind 默认 4px：`min-h-7` = 7 × 4 = **28px**
+                （判据 ≥24 仍满足）、`size-3.5` = 14px；头栏 `h-8` = 32px ——
+                28 的按钮装得下，不改栏高。
             -->
             <button
                 type="button"
@@ -387,13 +387,13 @@ function upload() {
         </div>
 
         <!--
-            task-939（R76 / 用户 2026-11-24 实拍批注）: the file panel is **only the file
+            The file panel is **only the file
             tree**. The pending-commit read face lives in the dock's 「变更」 panel
             (`WorkspaceChangesPanel` 的「待提交」tab) — same shared git-status GET, no
             second state source; it used to be mirrored here because "不必切面板" was
             read as "put git status inside the file tree".
         -->
-        <!-- task-365 E：当前文件路径（只读；无文件时整行不渲染）。 -->
+        <!-- 当前文件路径（只读；无文件时整行不渲染）。 -->
         <div
             v-if="activeFilePath"
             data-testid="workspace-tree-active-file"
@@ -415,7 +415,7 @@ function upload() {
             >
         </div>
 
-        <!-- PLAN-0641 B11: soft cost hint only, never a hard cap (>16 declared roots). -->
+        <!-- Soft cost hint only, never a hard cap (>16 declared roots). -->
         <p
             v-if="ws.workspaceRoots.length > 16"
             data-testid="roots-cost-hint"
@@ -424,7 +424,7 @@ function upload() {
             {{ t("workspace.nestedReposCostHint") }}
         </p>
 
-        <!-- task-59（D-1708 缺陷 B）：文件级故障的独立提示位。
+        <!-- 文件级故障的独立提示位。
             与下面那条树级横幅是**两个位**：这里是「某一个文件/目录的动作失败」，树仍可用，
             所以不阻断、不提供「重试整棵树」，只报文件名 + 原因，并允许关掉。 -->
         <div
@@ -503,13 +503,13 @@ function upload() {
         </div>
 
         <!--
-            task-939（R76）: undeclared nested git repos discovered by the Runtime probe
+            Undeclared nested git repos discovered by the Runtime probe
             (contract F2) no longer occupy a card list above the tree. The declarable
             ones carry a badge + inline "include in snapshots" entry **on their tree row**
             (`TreeNodeList`), so the panel stays a file tree. Advisory only: an empty or
             unavailable discovery list must never break the tree.
         -->
-        <!-- task-2091: a missing/unusable Workspace default is a blocking state,
+        <!-- A missing/unusable Workspace default is a blocking state,
              never a silent fallback to position zero. -->
         <div
             v-if="ws.rootSelectionBlocked"
@@ -611,7 +611,7 @@ function upload() {
             <p class="text-xs text-muted-foreground">{{ t("workspace.dropHint") }}</p>
         </div>
 
-        <!-- PLAN-0639 M2: multi-root workspaces render one group per declared root;
+        <!-- Multi-root workspaces render one group per declared root;
             selecting a root group expands and lazily loads its tree. -->
         <WorkspaceRootGroups
             v-else-if="rootGroups"

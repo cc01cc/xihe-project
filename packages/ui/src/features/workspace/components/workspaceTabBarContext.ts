@@ -1,7 +1,7 @@
 import { computed, ref, watch, type ComputedRef } from "vue";
 
 /**
- * task-174（S2b）：页签行的**数据源与渲染位置分离** —— 一份进程内单例总线。
+ * 页签行的**数据源与渲染位置分离** —— 一份进程内单例总线。
  *
  * 为什么不是 provide/inject：页签行在 `AppLayout` 里，容器在工作台里，两者是**兄弟**
  * （工作台是 `AppLayout` 的 slot 内容），provide 的注入链到不了 ⇒ 实测 `inject` 恒 null

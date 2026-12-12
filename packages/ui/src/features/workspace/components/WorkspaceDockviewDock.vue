@@ -7,21 +7,21 @@ import DockviewPanelHost from "./DockviewPanelHost.vue";
 import type { DockTab } from "./workspaceDockTabs";
 
 /**
- * PLAN-0756 T1: dock 区 dockview 宿主（独立组件，薄）。
+ * dock 区 dockview 宿主（独立组件，薄）。
  *
  * dockview 是 DOM 布局库，jsdom 无布局引擎（硬需 ResizeObserver）⇒ 本组件**不在 jsdom
- * 单测**；集成验证归 Playwright e2e（决策 #18）。`proportionalLayout:false` 见 `lib/dockview.ts`；
+ * 单测**；集成验证归 Playwright e2e。`proportionalLayout:false` 见 `lib/dockview.ts`；
  * `markRaw(api)` 由 dockview-vue 内部完成（dockview.vue:481-494 官方注释要求）。
  *
  * 面板内容经 **静态** `#panel-<id>` slot 注入（`DOCK_TAB_IDS` 去掉本壳不管的 `files`
- * 是冻结的 6 项集合；`context` 已随 task-6 退役）；
+ * 是冻结的 6 项集合）；
  * dockview-vue 的 `hasSlot()` 读 `$slots[name]`，动态 slot 名在该检查点上不可靠。
  */
 const props = defineProps<{
     tabs: DockTab[];
     activeTab: string;
 }>();
-// task-162 ①：`mode` prop 随 `DockMode` 收窄退场 —— 浮窗形态已不存在，`syncDockMode` 没有可走的分支。
+// 无 `mode` prop：浮窗形态不存在，`syncDockMode` 没有可走的分支。
 
 const emit = defineEmits<{
     "update:activeTab": [id: string];

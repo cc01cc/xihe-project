@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { mergeMemoryEnabled, readMemoryEnabled, readMemoryTypesMissing } from "../memoryPolicy";
 
 /**
- * task-58：记忆开关的**契约口径**（纯函数层）。
+ * 记忆开关的**契约口径**（纯函数层）。
  *
  * <p>这组用例的作用不是"多测几个分支"，而是把 `readMemoryEnabled` 做成一条**能被变异咬住**的
- * 判据：把实现改回旧写法 `enabled !== false`，第一条与第二条立刻红。旧的判定是内联在面板
- * `computed` 里的，只能在集成用例里间接看到，而那时"画成开"看起来完全正常（缺陷就是这么活下来的）。</p>
+ * 判据：把实现改成 `enabled !== false`，第一条与第二条立刻红。这条判定若内联在面板
+ * `computed` 里，只能在集成用例里间接看到，而那时"画成开"看起来完全正常。</p>
  */
 describe("memoryPolicy#readMemoryEnabled（缺省 = 关）", () => {
     it("contextPolicy 为 null ⇒ 关（契约明写 null = memory off）", () => {
@@ -73,7 +73,7 @@ describe("memoryPolicy#mergeMemoryEnabled（整对象替换 ⇒ 必须合并）"
         });
     });
 
-    it("不就地改写入参（BL-364/365：父层 / store 共享同一引用的对象不能被污染）", () => {
+    it("不就地改写入参", () => {
         const policy = { memory: { enabled: true, writeMode: "tool" } };
         mergeMemoryEnabled(policy, false);
         expect(policy.memory.enabled).toBe(true);

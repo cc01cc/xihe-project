@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 
 /**
- * PLAN-0756 T1: dockview 面板的 Vue 内容宿主。
+ * dockview 面板的 Vue 内容宿主。
  *
  * dockview 的 Vue 集成经 `<Teleport>` 把 scoped slot（`panel-<id>`）渲染进每个
  * `.dv-content-container`。本组件是 slot 的根：拿到面板 `api` 后把 `.dv-content-container`

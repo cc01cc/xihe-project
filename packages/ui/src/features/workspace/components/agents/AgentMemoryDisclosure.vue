@@ -17,13 +17,13 @@ import {
 import { Button } from "../../../../components/ui/button";
 
 /**
- * task-1918: the factual memory disclosure strip.
+ * The factual memory disclosure strip.
  *
  * <p>Owner comes from the existing governance read; the four-tier policy and partition come from the
- * single-principal read (same sources as task-1986). Memory retention has no wire field anywhere in
+ * single-principal read. Memory retention has no wire field in the current contract, so it is
  * the current contract, so it is reported as "not declared" instead of inventing a number.</p>
  *
- * <p>task-1918 / D-2005: break-glass is a per-resource read, not a principal-level receipt. The
+ * <p>Break-glass is a per-resource read, not a principal-level receipt. The owner must name one
  * owner must name one concrete memory id and supply a reason; CP writes the durable audit and the
  * data-subject notice in the same transaction. There is no route that enumerates another user's
  * memory rows, so the dialog asks for the id explicitly instead of fabricating a list.</p>

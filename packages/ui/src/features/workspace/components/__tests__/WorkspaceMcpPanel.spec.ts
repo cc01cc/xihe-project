@@ -156,7 +156,7 @@ function mountPanel(props: Record<string, unknown> = {}) {
     });
 }
 
-describe("WorkspaceMcpPanel MCP capability declaration (task-1793)", () => {
+describe("WorkspaceMcpPanel MCP capability declaration", () => {
     beforeEach(() => {
         getMcpServerStatus.mockReset();
         vi.mocked(fetchWorkspaceMcpEffective).mockReset();

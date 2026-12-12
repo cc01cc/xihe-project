@@ -5,7 +5,7 @@ import { SESSION_CONFIG_LABEL_KEY, dockTabLabel } from "../workspaceDockTabs";
 /** 逐字回显 key 的翻译桩：只判「取到哪个 key」，不测 i18n 本身。 */
 const echo = (key: string): string => key;
 
-describe("dockTabLabel (task-138)", () => {
+describe("dockTabLabel", () => {
     it("localizes the legacy bare ids through DOCK_TAB_LABEL_KEYS", () => {
         expect(dockTabLabel("code", echo)).toBe("workspace.panelCode");
         expect(dockTabLabel("files", echo)).toBe("workspace.panelFiles");
@@ -24,7 +24,7 @@ describe("dockTabLabel (task-138)", () => {
     });
 
     it("session-config owns the only session-settings label (panelContext retired with the tab)", () => {
-        // task-6（DSD-1453）：静态 context 页签退役 ⇒ panelContext 键已删，标签键只剩这一个。
+        // 静态 context 页签退役 ⇒ panelContext 键已删，标签键只剩这一个。
         expect(SESSION_CONFIG_LABEL_KEY).toBe("workspace.panelSessionConfig");
         // 退役 id 没有 label 映射：原样回显，不会被静默翻成「会话设置」。
         expect(dockTabLabel("context", echo)).toBe("context");

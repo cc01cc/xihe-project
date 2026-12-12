@@ -13,23 +13,22 @@ import {
 } from "../../../components/ui/dropdown-menu";
 
 /**
- * 工作区内部**一行导航**（PLAN-0773 `M4-4` / `task-190`；task-160 / S2a 收成一行）。
+ * 工作区内部**一行导航**。
  *
  * <p><b>清单从哪来</b>：`useWorkspaceNav()` 从路由表派生（路由 `meta.workspacePage`），
  * 本组件**不持有任何页面清单**——加一页只需在路由表上加一条带 meta 的记录，导航自动跟上。</p>
  *
- * <p><b>task-160 改了什么（D-1527 ②③）</b>：</p>
+ * <p><b>导航行的形态约束</b>：</p>
  * <ul>
- *   <li>面包屑整段搬进底部状态栏（`WorkspaceStatusBar.vue`），这里只剩导航项；
- *       搬走的理由见设计 `internal/A03-xihe/docs/workspace-shell-refresh-design.md` §3.2。</li>
- *   <li>单行化：去掉 `flex-wrap` 与 `justify-between`（面包屑走后不再需要左右两栏），
- *       高度钉 `h-8`（8 × `--spacing` 4 = **32 px**；`D-1842` 前 3.5px 栅格时代曾是 28 px。与 `packages/ui/AGENTS.md`
+ *   <li>面包屑整段在底部状态栏（`WorkspaceStatusBar.vue`），这里只剩导航项。</li>
+ *   <li>单行化：无 `flex-wrap` 与 `justify-between`（面包屑不在这条行上），
+ *       高度钉 `h-8`（8 × `--spacing` 4 = **32 px**，与 `packages/ui/AGENTS.md`
  *       的 spacing 轴口径一致）。</li>
  *   <li>**去掉 `aria-current="page"`**：面包屑末段的 `BreadcrumbPage` 自带它，一页只能有一个
  *       「当前页」。导航项是 `role="tab"` + `aria-selected`，那是对 tablist 的正确语义，不需要再叠 aria-current。</li>
  *   <li>**用户裁定：导航行不是浮窗**（「导航行不应该是浮窗，导航行只是提供了快捷键」）。
- *       现状（`[源码]` 2026-11-15 核对）本组件是流内的普通 `<nav>`，**没有** sticky/fixed/absolute ——
- *       任何人后来想加定位都必须先改这条裁定，不要顺手加 `sticky`。</li>
+ *       本组件是流内的普通 `<nav>`，**没有** sticky/fixed/absolute ——
+ * 想加定位必须先改这条裁定，不要顺手加 `sticky`。</li>
  * </ul>
  *
  * <p><b>高度链</b>：本组件是壳层的第一条 chrome，占自己的高度；剩余高度由
@@ -40,7 +39,7 @@ const { items, active } = useWorkspaceNav();
 const router = useRouter();
 /**
  * 390px：细箭头 + 横滚条不可发现、不可触达；移动断点改用可聚焦的「更多页面」菜单。
- * 桌面继续沿用既有滚动箭头语义（task-1897 已提交的 A2 导航不改）。
+ * 桌面继续沿用既有滚动箭头语义。
  */
 const isMobile = useMediaQuery("(max-width: 767px)");
 const nav = ref<HTMLElement | null>(null);
@@ -198,11 +197,11 @@ onBeforeUnmount(() => {
             />
         </div>
         <!--
-            task-118（D-1907 rev7）：面板开关簇的挂载点 `#workspace-nav-actions` 已迁到
+            面板开关簇的挂载点 `#workspace-nav-actions` 在
             `WorkspaceWorkbench.vue` 主列容器页签行的 `#actions` 槽（一级列头右侧）。
-            原因：会话页摘掉本导航带后，若挂载点还在这里，`WorkspaceToolbar` 的就绪探测取不到宿主，
+            原因：会话页没有本导航带，若挂载点还在这里，`WorkspaceToolbar` 的就绪探测取不到宿主，
             六簇会退回它自己的原地分支（桌面 `md:hidden`）⇒ 桌面会话页的六个面板开关整体消失。
-            本带从此只承载**页面导航**（task-38 C1 的另一半），不再有空挂载点。
+            本带只承载**页面导航**，没有空挂载点。
         -->
     </div>
 </template>

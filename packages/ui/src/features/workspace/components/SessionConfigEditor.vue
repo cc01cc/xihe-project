@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1861: the editable half of the Session configuration surface.
+ * The editable half of the Session configuration surface.
  *
  * The read-only source summary stays in `SessionContextPanel.vue`. This component adds
  * the actual editor: every row CP marks `session_surface`, with its desired/effective
@@ -11,7 +11,7 @@
  * - `/config/{domain}/meta?layer=instance` decides `overridable` and declared bounds;
  * - CP's PATCH decides whether a value is legal; the UI never invents an effective range.
  *
- * "Reset to inherited" calls `DELETE /sessions/{id}/config/{key}` (task-1877). It carries the
+ * "Reset to inherited" calls `DELETE /sessions/{id}/config/{key}`. It carries the
  * current digest and returns the freshly rendered snapshot, so a conflict keeps the draft.
  */
 import { computed, reactive, ref, watch } from "vue";

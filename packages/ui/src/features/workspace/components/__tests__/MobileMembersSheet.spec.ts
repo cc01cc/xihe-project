@@ -11,9 +11,9 @@ import {
 } from "../../../../components/ui/dialog/dialogWidths";
 
 /**
- * task-170（R5）：成员 sheet 的宽度必须来自 dialogWidths.ts 档位，不得再出现档位外的裸宽度类。
+ * 成员 sheet 的宽度必须来自 dialogWidths.ts 档位，不得出现档位外的裸宽度类。
  *
- * 背景（DSD-1515 之后）：`MobileMembersSheet` 是移动端独立成员面板，原来写死 `w-[88vw] max-w-sm` ——
+ * 背景：`MobileMembersSheet` 是移动端独立成员面板，宽度不能写死 `w-[88vw] max-w-sm` ——
  * `max-w-sm` 没有 `sm:` 前缀，在档位表里查无此值（档位表只有 `sm:max-w-sm` 起的四档），
  * `check:ui-rulings` 的 R5 因此判红。现在宽度来源是 `dialogWidthClass('confirm')`（= `sm:max-w-sm`）。
  *
@@ -45,7 +45,7 @@ function classListOf(element: HTMLElement): string[] {
     return Array.from(element.classList);
 }
 
-describe("MobileMembersSheet width tier (task-170 R5)", () => {
+describe("MobileMembersSheet width tier", () => {
     it("renders the side-prefixed tier class via the width prop, not a bare max-w-*", () => {
         const wrapper = mountSheet();
         const element = sheetElement();
@@ -53,7 +53,7 @@ describe("MobileMembersSheet width tier (task-170 R5)", () => {
 
         expect(DIALOG_WIDTH_TIERS.confirm).toBe("sm:max-w-sm");
         expect(dialogWidthClass("confirm")).toBe(DIALOG_WIDTH_TIERS.confirm);
-        // task-185：档位值仍只从档位表取，但必须带侧向前缀（与 vendor 默认同命名空间）才不会被压回 384。
+        // 档位值仍只从档位表取，但必须带侧向前缀（与 vendor 默认同命名空间）才不会被压回 384。
         expect(sheetWidthClass("right", "confirm")).toBe(
             `data-[side=right]:${DIALOG_WIDTH_TIERS.confirm}`,
         );

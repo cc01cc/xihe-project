@@ -12,9 +12,9 @@ import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panel
 import SessionAuditPanel from "../../../components/audit/SessionAuditPanel.vue";
 
 /**
- * task-369 S1：dock 各面板的**内容**，从 `WorkspaceWorkbench` 的 slot 体里抽出来，
- * 让手写 dock（`WorkspaceDock` 的具名 slot）与 dockview 壳（`WorkspaceShellDockview`
- * 的 `panel-<id>` slot）**共用同一份**，避免两条渲染路径各写一遍而漂移。
+ * dock 各面板的**内容**：手写 dock（`WorkspaceDock` 的具名 slot）与 dockview 壳
+ * （`WorkspaceShellDockview` 的 `panel-<id>` slot）**共用同一份**，避免两条渲染路径
+ * 各写一遍而漂移。
  * 只搬位置，不改内容：每个分支的 props / emits / 空态与搬迁前逐字相同。
  */
 defineProps<{
@@ -27,7 +27,7 @@ const emit = defineEmits<{
     close: [];
     mention: [name: string];
     /**
-     * task-144 ②：`files` 面板的折叠动作归宿主（`treeCollapsed` 的唯一 writer 在 Workbench）。
+     * `files` 面板的折叠动作归宿主（`treeCollapsed` 的唯一 writer 在 Workbench）。
      * 本组件只上报「用户按了树面板的折叠」，不自己写布局 —— 与 `close` / `mention` 同一条纪律。
      */
     collapseTree: [];
@@ -38,9 +38,9 @@ const { t } = useI18n();
 
 <template>
     <!--
-        task-144 ②（P1）：**`files` 必须有分支**。`DOCK_PANEL_IDS = DOCK_TAB_IDS` 已含
-        `files`（`lib/containers.ts:47`：树的面板 id 就是 `files`，D-1777/D-1778），
-        而这里原先没有 `files` 分支 ⇒ dockview 路径把 `files` 面板渲染成**空壳**
+        **`files` 必须有分支**。`DOCK_PANEL_IDS = DOCK_TAB_IDS` 已含
+        `files`（`lib/containers.ts:47`：树的面板 id 就是 `files`），
+        缺这个分支 ⇒ dockview 路径会把 `files` 面板渲染成**空壳**
         （真浏览器实测：`[data-dockview-panel="files"]` 的 innerHTML 长度 11、textContent 空），
         同时手写路径的 `#files` slot 却是真的树 —— 同一条面板契约两处不一致。
         内容与手写路径 `#files` slot **逐字同形**（wrapper testid / class / `@collapse` 接线），
@@ -73,7 +73,7 @@ const { t } = useI18n();
         @mention="emit('mention', $event)"
     />
     <!--
-        task-138（D-1907 rev10）：容器内的「会话配置」页签。id 是第三形态
+        容器内的「会话配置」页签。id 是第三形态
         `pane:<container>:session-config:<sid>`，**开哪份会话的配置由 id 里的 sid 说了算**（不是
         宿主当前会话），否则两栏各开一份就串台成同一份。非法/缺 sid 才回退宿主 sessionId。
     -->
@@ -81,7 +81,7 @@ const { t } = useI18n();
         v-else-if="paneTabView(id) === SESSION_CONFIG_VIEW"
         :session-id="paneTabSessionId(id) ?? sessionId ?? null"
     />
-    <!-- task-2183：`audit` 与会话绑定；裸 id 与 `pane:<container>:audit` 都渲染同一份面板。 -->
+    <!-- `audit` 与会话绑定；裸 id 与 `pane:<container>:audit` 都渲染同一份面板。 -->
     <template v-else-if="id === 'audit' || paneTabView(id) === 'audit'">
         <SessionAuditPanel :session-id="sessionId" />
     </template>

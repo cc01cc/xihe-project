@@ -7,14 +7,14 @@ import { i18n } from "../../../../i18n";
 import WorkspaceStatusBar from "../WorkspaceStatusBar.vue";
 
 /**
- * 底部状态栏（task-312 建、**task-160 / S2a 搬到壳层并接面包屑**）。
+ * 底部状态栏（由壳层挂载，面包屑在其中）。
  *
- * <p><b>本文件在 task-160 之后判什么</b>：</p>
+ * <p><b>本文件判什么</b>：</p>
  * <ol>
- *   <li>三态「实际是哪一态」可区分（D-1153：不是「元素存在」）；
+ *   <li>三态「实际是哪一态」可区分（不是「元素存在」）；
  *   <li>读数**来自 store**（`useWorkspaceConnectionStore`），不是 props —— 这是「状态栏上移壳层」
  *       能成立的前提：页面把读数发布进 store，壳层只读；
- *   <li>面包屑整段在这里，且 `aria-current="page"` **全页只有一处**（导航行已按 task-160 去掉它）。</li>
+ *   <li>面包屑整段在这里，且 `aria-current="page"` **全页只有一处**（导航行不重复）。</li>
  * </ol>
  */
 
@@ -128,7 +128,7 @@ beforeEach(() => {
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
 });
 
-describe("WorkspaceStatusBar 三态（task-312）", () => {
+describe("WorkspaceStatusBar 三态", () => {
     it("三态各自渲染出**不同的** data-connection-state 与不同文案（不是「都渲染了」就算过）", async () => {
         const store = await connectionStore();
         const wrapper = await mountBar();
@@ -171,8 +171,8 @@ describe("WorkspaceStatusBar 三态（task-312）", () => {
     it("读数来自 store 而不是 props：组件不声明任何 props（状态栏在壳层，壳层没有页面读数）", async () => {
         const store = await connectionStore();
         const wrapper = await mountBar();
-        // task-81 P1-1 改断言：**原断言锁的是已废弃的语义**。
-        // 改前「未发布 ⇒ disconnected」把两种不同原因压成同一个像是故障的读数：
+        // 断言必须区分「未发布」与「真断线」。
+        // 把「未发布 ⇒ disconnected」会把两种不同原因压成同一个像是故障的读数：
         //   ①订阅了但断了（真故障）②本页根本没订阅（环境/资源/成员/设置页）。
         // 现在未发布 ⇒ **unsubscribed**（中性），这是修 P1-1 的**目的本身**，不是迁就新代码。
         // 这条断言仍然保留它的原判据「读数来自 store 而非 props」——下面 publishConnection 后
@@ -187,7 +187,7 @@ describe("WorkspaceStatusBar 三态（task-312）", () => {
     });
 });
 
-describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => {
+describe("WorkspaceStatusBar 面包屑", () => {
     it('三段齐全：工作台 › 工作区名 › 当前页，且 aria-current="page" 全页只有一处', async () => {
         await setAuthWorkspace(WORKSPACE_ID, WORKSPACE_NAME);
         const wrapper = await mountBar();
@@ -258,7 +258,7 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
     });
 
     /**
-     * task-1796 改变了展示契约：具体会话必须有第三层「会话」，读者才能从路径读出
+     * 展示契约：具体会话必须有第三层「会话」，读者才能从路径读出
      * `工作台 > 工作区 > 会话`。路由表仍不给会话页 `meta.workspacePage`（它不该进入二级页签），
      * 第三层由状态栏按路由名补一个展示标签。判据也随之收紧为「三段且只有一个当前项」。
      */
@@ -340,13 +340,13 @@ describe("WorkspaceStatusBar 读数的显示条件", () => {
 });
 
 /**
- * 沙箱执行面读数（task-134 / DSD-1507 ②）：从会话头搬到底部状态栏。
+ * 沙箱执行面读数（从会话头下沉到状态栏）。
  *
  * <p><b>判据</b>：只有 `windows-host`（direct_attach，无文件系统授权限制）常显警示读数；
  * `windows-mxc` / `docker` 的隔离是常态 ⇒ 节点**不渲染**（DOM 里不存在，可断言 count 0）。
  * 反例锚点：把条件写成「有 workspace 就渲染」或「任何执行面都渲染」，第二条用例立刻红。</p>
  */
-describe("WorkspaceStatusBar 沙箱执行面（task-134 / DSD-1507 ②）", () => {
+describe("WorkspaceStatusBar 沙箱执行面", () => {
     async function setExecutionMode(mode: string | undefined) {
         const { useAuthStore } = await import("../../../../stores/auth");
         const auth = useAuthStore();

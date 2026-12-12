@@ -10,14 +10,14 @@ const props = withDefaults(
     defineProps<{
         searchQuery?: string;
         /**
-         * PLAN-0639 M2: nodes of one root group of a multi-root workspace. Omitting
-         * `nodes` renders the primary root tree (legacy single-root behavior);
+         * Nodes of one root group of a multi-root workspace. Omitting
+         * `nodes` renders the primary root tree (single-root behavior);
          * `rootId` scopes file opens to the owning declared root.
          */
         nodes?: FileNode[];
         rootId?: string;
         /**
-         * task-939（R76）: undeclared nested git repos, handed down so the tree row
+         * Undeclared nested git repos, handed down so the tree row
          * itself carries the "include in snapshots" affordance (never a block above
          * the tree). This component only forwards it to `TreeNodeList`.
          */
@@ -48,7 +48,7 @@ const expandedArray = computed({
     },
 });
 
-// task-484：判据统一在 stores/workspace.ts（此前这里与 store 各写一份正则 + 一份 logs 规则，
+// 判据统一在 stores/workspace.ts：两处同形必然漂。store 侧负责构建时过滤，
 // 两处同形必然漂）。store 侧负责构建时过滤，这里负责已传入的 props.nodes（多根分组）二次过滤。
 function hideRuntimeArtifacts(nodes: FileNode[]): FileNode[] {
     return nodes.flatMap((node) => {
@@ -60,11 +60,11 @@ function hideRuntimeArtifacts(nodes: FileNode[]): FileNode[] {
     });
 }
 
-// NOTE(PLAN-0639 M2): expansion state is a path Set shared across root groups, so two
+// NOTE: expansion state is a path Set shared across root groups, so two
 // roots that contain the same relative directory share expansion — cosmetic only.
 const userTree = computed(() => hideRuntimeArtifacts(props.nodes ?? ws.fileTree));
 
-/** Frontend filter over the loaded tree (M3 task 3.5): matches name substring,
+/** Frontend filter over the loaded tree: matches name substring,
  *  keeps ancestors of matches, and auto-expands them. Empty query = full tree. */
 const displayTree = computed((): FileNode[] => {
     const q = props.searchQuery.trim().toLowerCase();
@@ -83,7 +83,7 @@ const displayTree = computed((): FileNode[] => {
 });
 
 /**
- * task-76 判据④：**把 reka 的 selection 与「当前定位的节点」对齐**。
+ * **把 reka 的 selection 与「当前定位的节点」对齐**。
  *
  * <p>为什么不能自己塞 `aria-selected`：`TreeItem.vue:26` 的 `delegatedProps` 合并方向是
  * `{...rest, ...attrs}` ⇒ 使用方传的 attrs 会**覆盖 vendor 的**，塞进去只会和 vendor 打架。

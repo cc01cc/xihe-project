@@ -9,7 +9,7 @@ import type * as apiModule from "../../../../composables/api";
 import { api } from "../../../../composables/api";
 
 /**
- * task-802：多根工作区**渲染**判据（真组件 + 真 auth/workspace store；只 mock I/O）。
+ * 多根工作区**渲染**判据（真组件 + 真 auth/workspace store；只 mock I/O）。
  *
  * <p>投影侧由 `task802MultiRootProjection.spec.ts` 钉住（roots 必须经 HTTP 刷新到 2）。
  * 本文件补最后一跳：投影确实是 2 时 `FileTreePanel` 必须渲染 **两个**根头；投影是 1 时
@@ -85,7 +85,7 @@ beforeEach(() => {
     mockedApi.getWorkspaceGitStatus.mockResolvedValue({ isRepository: false, entries: [] });
 });
 
-describe("task-802 多根渲染：投影决定平铺还是分组", () => {
+describe("多根渲染：投影决定平铺还是分组", () => {
     it("roots.length=2 ⇒ 渲染两个根头（主根 + 次根）", async () => {
         patchWorkspace([MAIN_ROOT, SECONDARY]);
         const ws = useWorkspaceStore();

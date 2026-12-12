@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * PLAN-0623：会话参与者行（dock `members` tab 的行渲染）。
+ * 会话参与者行（dock `members` tab 的行渲染）。
  *
- * 只消费 M0 契约字段（`src/types/participant.ts` ↔ `openapi.yaml:3637`）：
+ * 只消费 wire 契约字段（`src/types/participant.ts` ↔ `openapi.yaml:3637`）：
  * - 首字母头像由 `displayName` 派生（全仓此前**没有** initials 助手，所以这里新建）；
  * - 有三枚徽标：主体类型、会话角色、（AGENT）来源；
  * - 两个策略指示：唤醒、回应；
@@ -32,12 +32,12 @@ import type {
 const props = withDefaults(
     defineProps<{
         participant: SessionParticipantView;
-        /** U2：`capabilities.manage` —— false 时移除/改策略在**点击前**就禁用（F-01 形状）。 */
+        /** `capabilities.manage` —— false 时移除/改策略在**点击前**就禁用。 */
         canManage: boolean;
-        /** U2：`capabilities.mention` —— false 时 @ 入口禁用。 */
+        /** `capabilities.mention` —— false 时 @ 入口禁用。 */
         canMention: boolean;
         /**
-         * BL-317：工作区写能力（`auth.canWriteWorkspace` 投影）。false（VIEWER）时
+         * 工作区写能力（`auth.canWriteWorkspace` 投影）。false（VIEWER）时
          * 「标记已读」在**点击前**禁用并给出只读原因 —— 否则点击必然 403 `WORKSPACE_READ_ONLY`。
          * 缺省 true：既有调用方/单测不传时行为不变。
          */
@@ -46,7 +46,7 @@ const props = withDefaults(
         removing?: boolean;
         /** 策略保存中（避免重复提交）。 */
         saving?: boolean;
-        /** PLAN-0660 T5.6：本人已读游标推进中（避免重复提交）。 */
+        /** 本人已读游标推进中（避免重复提交）。 */
         advancing?: boolean;
         /**
          * BL-317b（IM 调研 §4「行密度」）：移动端默认只露 头像/名字、HUMAN/AGENT 徽标、
@@ -86,7 +86,7 @@ const emit = defineEmits<{
         participant: SessionParticipantView,
         change: { wakePolicy?: ParticipantWakePolicy; respondPolicy?: ParticipantRespondPolicy },
     ];
-    /** PLAN-0660 T5.6：把**本人**的已读游标推进到服务端允许的最新位置（PATCH 由父级发出）。 */
+    /** 把**本人**的已读游标推进到服务端允许的最新位置（PATCH 由父级发出）。 */
     advanceCursor: [participant: SessionParticipantView];
     openDetail: [participant: SessionParticipantView];
 }>();
@@ -124,7 +124,7 @@ const { t } = useI18n();
 /**
  * 首字母头像：取 displayName 的前两个词首字母；缺名时用「未知用户」的首字。
  * **不要**用 `principalId` 兜底：UUID 不是身份，是噪声。
- * PLAN-0631 D31-10：实现抽到 `participantInitials.ts`，与消息身份行共用同一份。
+ * 实现抽到 `participantInitials.ts`，与消息身份行共用同一份。
  */
 const realName = computed(() => props.participant.displayName?.trim() ?? "");
 
@@ -151,7 +151,7 @@ const ROLE_KEYS: Record<SessionParticipantRole, string> = {
     GUARD: "workspace.participantRoleGuardBuiltin",
 };
 
-/** task-1528：OWNER 是派生的会话所有者标签，不写策略也不可移除。 */
+/** OWNER 是派生的会话所有者标签，不写策略也不可移除。 */
 const roleImmutable = computed(() => props.participant.role === "OWNER");
 
 const WAKE_KEYS: Record<ParticipantWakePolicy, string> = {
@@ -179,7 +179,7 @@ const mentionCount = computed(() => {
 const disabled = computed(() => Boolean(props.participant.disabledAt));
 
 /**
- * PLAN-0660 T5.6：「标记已读」只出现在**本人的那一行**。
+ * 「标记已读」只出现在**本人的那一行**。
  *
  * 身份判断沿用契约既有来源：CP 归约的 `selfOwned` + `principalKind`（`PATCH …/cursor` 只接受
  * HUMAN 且 `principal_id` 是调用者的行，其余 403 `CURSOR_SELF_ONLY`）。**不按角色名特判**——
@@ -195,7 +195,7 @@ const canAdvanceOwnCursor = computed(
 );
 
 /**
- * BL-317：只读工作区（VIEWER）里「标记已读」在点击前禁用。
+ * 只读工作区（VIEWER）里「标记已读」在点击前禁用。
  * 判定源是既有写能力投影（`auth.canWriteWorkspace`），不是角色名特判 —— 与
  * `SessionPolicyControls` 对模式写入的做法同源；CP 的 403 `WORKSPACE_READ_ONLY` 不变。
  */
@@ -245,8 +245,8 @@ function requestAdvance(): void {
                     :data-session-role="participant.role"
                 >
                     <!--
-                        PLAN-0625 M3：GUARD 的区分度用 **icon 不用新色**（色彩系统不为徽标破例，
-                        D25 纪律）；与 MEMBER 同一徽标底色。
+                        GUARD 的区分度用 **icon 不用新色** —— 色彩系统不为徽标破例，
+                        与 MEMBER 同一徽标底色。
                     -->
                     <Shield v-if="participant.role === 'GUARD'" class="size-3" aria-hidden="true" />
                     {{ roleLabel }}
@@ -355,7 +355,7 @@ function requestAdvance(): void {
         </button>
         <div v-if="showDetails" class="flex shrink-0 flex-col items-end gap-1" @click.stop>
             <!--
-                PLAN-0660 T5.6：本人行的已读推进。上限由 CP 夹取（advance-only + session max），
+                本人行的已读推进。上限由 CP 夹取（advance-only + session max），
                 这里不显示/不计算任何数字，成功后徽标直接由服务端返回的 mentionCount 派生。
             -->
             <button
@@ -381,7 +381,7 @@ function requestAdvance(): void {
             >
                 {{ t("workspace.participantCursorAdvance") }}
             </button>
-            <!-- U2/F-01：无权限时**点击前**禁用，并给出原因，而不是点了才 403。 -->
+            <!-- 无权限时**点击前**禁用，并给出原因，而不是点了才 403。 -->
             <button
                 type="button"
                 class="rounded border px-1.5 py-0.5 text-xs disabled:opacity-50"

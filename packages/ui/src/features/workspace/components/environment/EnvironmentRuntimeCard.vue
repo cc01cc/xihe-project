@@ -12,9 +12,7 @@ import type { WorkspaceEnvironment } from "../../../../types";
 /**
  * EnvironmentRuntimeCard — 运行时卡片（状态 / deviceId / 最后心跳 / 释放原因）。
  *
- * <p>task-1069 从 `pages/WorkspaceEnvironmentView.vue` 的 1130–1200 行逐字搬移。
- * 心跳格式化仍走 `lib/dateFormat` 唯一入口（task-73 / task-79 的四条取舍写在随本段
- * 搬来的注释里，判定未改）。</p>
+ * <p>心跳格式化仍走 `lib/dateFormat` 唯一入口；per-field 取舍见下方渲染注释。</p>
  */
 const props = defineProps<{ environment: WorkspaceEnvironment }>();
 
@@ -122,14 +120,14 @@ async function copyValue(value: string): Promise<void> {
                     {{ t("workspace.environmentFieldLastHeartbeat") }}
                 </dt>
                 <!--
-                                    task-79：`lastHeartbeatAt` 是 wire 上的 ISO 8601 原文
-                                    （`2026-11-11T09:10:00Z`），此前**整条链没有任何格式化**，直接穿透到界面。
-                                    经 task-73 的唯一入口（lib/dateFormat.ts）渲染后的三条取舍：
+                                    `lastHeartbeatAt` 是 wire 上的 ISO 8601 原文
+                                    （`2026-11-11T09:10:00Z`），必须经 dateFormat 渲染，不得直接穿透到界面。
+                                    经唯一入口（lib/dateFormat.ts）渲染后的三条取舍：
                                       · **带秒**（`seconds` 默认 true）：源头是 Runtime 心跳循环的 **30 s** 节拍
                                         （packages/runtime/src/heartbeat.rs:17 的 `Duration::from_secs(30)`），
                                         到分钟精度会让相邻两次心跳渲染成同一串 —— 用户分不出「活着且在跳」与
                                         「已经卡住 59 s」。同族先例是设置区 MonitoringView 的「最后更新」
-                                        也显式 `{ seconds: true }`（freshness 读数的判据相同：用户多久以前见过它）。
+                                        也显式 `{ seconds: true }`（freshness 读数的判据相同：用户距离上次见到它多久）。
                                       · **不传 timeZone**：默认本地墙上时间（与全站监控读数一致；入口文档明写
                                          不许为「统一」改 UTC）。
                                       · **`break-all` 撤掉**：格式化后串里已没有 T/Z 这类不可断点，唯一的断点是

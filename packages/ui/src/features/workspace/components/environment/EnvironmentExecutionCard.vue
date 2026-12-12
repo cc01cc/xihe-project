@@ -25,14 +25,11 @@ import type { WorkspaceEnvironment } from "../../../../types";
  * EnvironmentExecutionCard — 执行配置卡片：执行配置状态、执行模式选择、能力探测、
  * generation 与 spec digest 折叠区。
  *
- * <p>task-1069 从 `pages/WorkspaceEnvironmentView.vue` 的 913–1129 行逐字搬移。</p>
- *
- * <p>**`executionSpecSnapshot` / `specDigest` / `digestOpen` / `copySpecDigest` 落在这里**
- * 而不是继续从父视图传：实测原文件里只有这一段模板引用它们（父级无其它消费者），
- * 「算指纹 + 展示指纹 + 复制指纹」是同一职责，收在一处才是拆分而不是搬家。</p>
+ * <p>**`executionSpecSnapshot` / `specDigest` / `digestOpen` / `copySpecDigest` 落在这里**：
+ * 「算指纹 + 展示指纹 + 复制指纹」是同一职责，模板之外没有第二个消费者。</p>
  *
  * <p>执行模式的**切换仍归父视图**（emit + `changingExecutionMode` 回传）：它要发请求、
- * 失败时要按 400/409 分流并回滚选中值（PLAN-0384 T2.4 / MXC 探活失败口径），
+ * 失败时要按 400/409 分流并回滚选中值（探活失败口径），
  * 那是数据层的事，不该搬进排版组件。</p>
  */
 const props = defineProps<{
@@ -88,19 +85,18 @@ const executionStatusClass = computed(() =>
 );
 
 /**
- * task-91：执行配置快照 —— `executionSpec` 优先，旧的 `assignment` 兜底。
+ * 执行配置快照 —— `executionSpec` 优先，`assignment` 兜底。
  *
  * <p>**两者都缺 ≠ status 值不认识**：前者是「服务端还没探测到这一层」，后者是「有快照但值不在词表里」。
- * 原先模板在同一处重复三遍这个取值表达式，且「未探测」分支用了两侧都不存在的
- * `workspace.environmentStatusUnprobed` ⇒ 用户看到的是裸 key。这里收敛成一个 computed，
- * 让「未探测」只剩一个判断点。</p>
+ * 取值收敛成一个 computed，未探测只剩一个判断点，也避免模板三处重复取值、
+ * 一处用了不存在的 key 就把裸 key 透给用户。</p>
  */
 const executionSpecSnapshot = computed(
     () => props.environment.executionSpec ?? props.environment.assignment ?? null,
 );
 
 /**
- * task-53 item 1：执行配置摘要（41 位 hex）。**不折行**是判据的一部分 —— 原先是
+ * 执行配置摘要（41 位 hex）。**不折行**是判据的一部分 ——
  * `break-all` 让它在字符串中间折断（`…e83b10` / `c060f61caaff8a`），一个值看起来像两个。
  * 这里只在可见层截断（CSS `truncate`，完整值留在 `title` 与复制按钮里），
  * 所以「缩短显示」不等于「丢失信息」。
@@ -111,7 +107,7 @@ const specDigest = computed(() => {
 });
 
 const digestCopied = ref(false);
-// task-1026 F26：完整指纹默认折叠，首屏只留「与运行时比对用」的人话说明。
+// 完整指纹默认折叠，首屏只留「与运行时比对用」的人话说明。
 const digestOpen = ref(false);
 function copySpecDigest(): void {
     const value = specDigest.value;
@@ -133,8 +129,8 @@ function copySpecDigest(): void {
 }
 
 /**
- * 模板仍写 `handleExecutionModeChange(...)`（逐字搬移）。这里只把值原样 emit 给父视图 ——
- * 切换要发请求、失败要按 400/409 分流并回滚选中值（PLAN-0384 T2.4 / MXC 探活失败口径），
+ * 这里只把值原样 emit 给父视图 ——
+ * 切换要发请求、失败要按 400/409 分流并回滚选中值（探活失败口径），
  * 那些都在父视图，本组件不碰数据层。
  */
 function handleExecutionModeChange(value: string): void {
@@ -179,14 +175,14 @@ function handleExecutionModeChange(value: string): void {
                         aria-hidden="true"
                     />
                     {{
-                        // task-53 item 2 第二层：整个 executionSpec 缺失（CP 未给 / 未探测）
+                        // 第二层：整个 executionSpec 缺失（CP 未给 / 未探测）
                         // 与「值不认识」是两件事 —— 前者应说「未探测」，后者才是「未知状态」。
                         // 把两者合并会让"还没探测"看起来像"探测结论异常"。
                         executionSpecSnapshot?.status
                             ? statusLabel(executionSpecSnapshot.status ?? "")
                             : t("workspace.environmentStatusUnprobed")
                     }}
-                    <!-- task-91：只给状态词等于没话说，这里补一句「是什么 + 能做什么」。
+                    <!-- 只给状态词等于没话说，这里补一句「是什么 + 能做什么」。
                                          形态与同卡 storageModeFrozen 的提示一致。 -->
                     <p
                         v-if="!executionSpecSnapshot?.status"
@@ -321,8 +317,8 @@ function handleExecutionModeChange(value: string): void {
                     {{ t("workspace.environmentFieldSpecHash") }}
                 </dt>
                 <!--
-                                    task-53 item 1：完整值必须可复制，所以复制入口常驻。
-                                    task-1026 F26：默认不上屏长 hex —— 先给一行「与运行时比对用」，
+                                    完整值必须可复制，所以复制入口常驻。
+                                    默认不上屏长 hex —— 先给一行「与运行时比对用」，
                                     完整指纹收进折叠区；展开后仍用 break-all 完整可读（折叠 ≠ 丢信息）。
                                 -->
                 <dd v-if="specDigest" class="flex min-w-0 flex-col items-end gap-1">

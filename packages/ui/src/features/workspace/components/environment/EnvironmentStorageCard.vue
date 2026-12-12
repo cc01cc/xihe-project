@@ -13,11 +13,10 @@ import { toast } from "vue-sonner";
 /**
  * EnvironmentStorageCard — 存储卡片（后端 / 副本模式 / storageRef / 物理目录）。
  *
- * <p>task-1069 从 `pages/WorkspaceEnvironmentView.vue` 的 865–912 行逐字搬移。</p>
  *
  * <p>枚举文案仍由调用方算好传入（`storageBackendText` / `storageModeText`），本组件只管
  * 排版；`disclosedHostPath` 的权限判定留在父视图的 `lib/hostPathDisclosure` 链路上 ——
- * 同一规则不许有第二个求值点（task-51 / batch-02）。这也是它**不是**自己调 `useEnvironmentLabels`
+ * 同一规则不许有第二个求值点。这也是它**不是**自己调 `useEnvironmentLabels`
  * 的原因：那会把「谁有权看物理路径」的判定距离拉长。</p>
  */
 defineProps<{
@@ -98,7 +97,7 @@ async function copyHostPath(path: string): Promise<void> {
             </div>
         </dl>
         <!--
-            task-1133 要求 1（A-06/F26）：`引用` 是裸 UUID，首屏不再直出；
+            `引用` 是裸 UUID，首屏不直出；
             原值收进「技术详情」，折叠态不渲染节点。
         -->
         <Collapsible data-testid="workspace-environment-storage-technical">

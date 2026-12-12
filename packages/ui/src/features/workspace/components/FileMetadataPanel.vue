@@ -7,7 +7,7 @@ import type { FileNode } from "../../../types";
 import { OPEN_PREVIEW_BUDGET_BYTES, type OpenOutcome } from "../lib/openOutcome";
 
 /**
- * task-78（Q-1116-21）：**文件元信息面板**。
+ * **文件元信息面板**。
  *
  * <h3>数据来源（Lead 2026-11-16 裁定 C1：读已有数据，零请求）</h3>
  * <p>`files/stat` 在 UI 侧**今天调不通** —— CP 的 `USER_WORKSPACE_FILE_TOOLS`

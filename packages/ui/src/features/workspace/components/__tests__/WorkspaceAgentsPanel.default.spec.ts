@@ -6,18 +6,18 @@ import { i18n } from "../../../../i18n";
 import WorkspaceMembersView from "../../pages/WorkspaceMembersView.vue";
 
 /**
- * task-116 · 方案 A UI 侧：工作区「默认智能体」。
+ * 工作区「默认智能体」的成员页一侧。
  *
- * task-1561 后成员页与设置页分权：
+ * 成员页与设置页分权：
  * - `WorkspaceMembersView` 只展示服务端返回的默认徽标与「尚无默认」提示；
- * - 默认 mutation 的 owner 在设置域（`/settings/**`）；task-2167 删掉了已退役的
- *   整页绑定壳与其子面板，所以本 spec 不再指向具体组件名 —— 它只钉成员页这一侧。
+ * - 默认 mutation 的 owner 在设置域（`/settings/**`）；设置域不再有
+ *   整页绑定壳与子面板，所以本 spec 不指向具体组件名 —— 它只钉成员页这一侧。
  *
  * 本 spec 钉成员页这一侧：徽标只认列表读面、刷新后跟随服务端；页面不再复制 set / clear 控件。
  */
 
 /**
- * task-186：见 WorkspaceAgentsPanel.spec.ts 同款说明 —— 面板挂出的抽屉读 config store，真实 store 会拉
+ * 见 WorkspaceAgentsPanel.spec.ts 同款说明 —— 面板挂出的抽屉读 config store，真实 store 会拉
  * `/api/v1/provider-connections`（jsdom 里相对 URL 直接算失败）。这里只替换那条网络调用。
  */
 vi.mock("../../../../services/providerConnectionService", async (importOriginal) => {
@@ -79,11 +79,11 @@ const apiMock = vi.hoisted(() => ({
     getSkills: vi.fn<() => Promise<unknown[]>>(),
     getWorkspaceSkills: vi.fn<(workspaceId: string) => Promise<unknown[]>>(),
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-    // task-959 / R38：本工作区 MCP 可见集。
+    // 本工作区 MCP 可见集。
     getMcpConfig: vi.fn<() => Promise<unknown>>(),
     request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
     listWorkspaceMembers: vi.fn<() => Promise<unknown[]>>(),
-    // task-116：默认智能体写面（CP 端点尚未落地）。
+    // 默认智能体写面（CP 端点尚未落地）。
     setWorkspaceAgentDefault: vi.fn<(workspaceId: string, principalId: string) => Promise<void>>(),
     clearWorkspaceAgentDefault:
         vi.fn<(workspaceId: string, principalId: string) => Promise<void>>(),
@@ -212,7 +212,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () => {
+describe("WorkspaceAgentsPanel · 默认智能体", () => {
     it("marks only the server-declared default row and leaves mutation to the bindings owner", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
             agent(DEFAULT_AGENT_ID, "Default agent", true),
@@ -230,7 +230,7 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
                 .find(`[data-testid="workspace-agent-default-badge-${OTHER_AGENT_ID}"]`)
                 .exists(),
         ).toBe(false);
-        // task-1561：成员表只读展示；默认开关 owner 在设置域（task-2167 后不再指名已删面板）。
+        // 成员表只读展示；默认开关 owner 在设置域。
         expect(wrapper.find('[data-testid^="workspace-agent-default-set-"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid^="workspace-agent-default-clear-"]').exists()).toBe(
             false,

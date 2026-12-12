@@ -51,7 +51,7 @@ function localInputToUtcIso(value: string): string | null {
 const at = ref(""),
     submitting = ref(false),
     /**
-     * PLAN-0753 M2: server-side error keyed by the field name. `FormRoot` hands it to
+     * Server-side error keyed by the field name. `FormRoot` hands it to
      * `FieldError` until the user edits that field — the same contract reka documents
      * for server errors, so no hand-rolled error paragraph survives.
      */
@@ -77,7 +77,7 @@ watch(
 );
 
 /**
- * PLAN-0753 M2: field-level rule fed to reka `FieldRoot`. Returns `null` when
+ * Field-level rule fed to reka `FieldRoot`. Returns `null` when
  * valid, or the message `FieldError` renders. Keeping it a pure function of the
  * value (no `t()` inside the render path) is what lets the rule be unit-tested
  * without mounting i18n — the message key is resolved here, once.

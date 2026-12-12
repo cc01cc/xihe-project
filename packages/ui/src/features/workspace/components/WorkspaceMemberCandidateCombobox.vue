@@ -17,7 +17,7 @@ import {
 import { CheckIcon } from "@lucide/vue";
 
 /**
- * task-1562 第二刀：添加成员的实时搜索候选框。
+ * 添加成员的实时搜索候选框。
  *
  * <p>为什么是独立组件：宿主 `WorkspaceMembersPanel.vue` 已有 197 行且受
  * `check-file-size` 的「只许变小」约束；搜索的状态机（去抖、过期响应丢弃、键盘高亮）

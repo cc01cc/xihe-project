@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0623：会话参与者面板（dock tab `members`）。
+ * 会话参与者面板（dock tab `members`）。
  *
  * 数据来自 CP `GET /api/v1/sessions/{id}/participants`（M1a）：
  * `{ participants: [...], capabilities: { view, manage, mention } }`。
@@ -13,10 +13,10 @@
  * - 真实空数组 → `participants-empty`；
  * - 有数据 → 行列表。
  *
- * D23-26：移除是 **soft disable** —— 删除成功后重新拉取，行仍在（带「已停用」徽标），
+ * 移除是 **soft disable** —— 删除成功后重新拉取，行仍在（带「已停用」徽标），
  * 不会凭空消失。
  *
- * 与 `WorkspaceMembersPanel`（工作区成员，PLAN-0565）**是两个域**，不得互相复用。
+ * 与 `WorkspaceMembersPanel`（工作区成员）**是两个域**，不得互相复用。
  */
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -69,7 +69,7 @@ const { t } = useI18n();
  */
 const store = useSessionParticipantsStore();
 /**
- * BL-317：工作区写能力（既有投影 `auth.canWriteWorkspace`，CP `WorkspaceView.canWrite`）。
+ * 工作区写能力（既有投影 `auth.canWriteWorkspace`，CP `WorkspaceView.canWrite`）。
  * VIEWER 的「标记已读」必须在**点击前**禁用 —— 否则点击必然 403 `WORKSPACE_READ_ONLY`。
  * 判定源沿用既有投影，不新增能力位、也不按角色名特判（与 `SessionPolicyControls` 同源）。
  */
@@ -78,7 +78,7 @@ const canWriteWorkspace = computed(() => authStore.canWriteWorkspace);
 const participants = computed(() => store.participants);
 
 /**
- * task-1528：owner 置顶（其余按 orderIndex）。CP 已用 order_index=1 保证顺序，这里再排一次
+ * owner 置顶（其余按 orderIndex）。CP 已用 order_index=1 保证顺序，这里再排一次
  * 是防御旧数据/投影漂移，保证「成员列表至少包含 owner」在视觉上恒定成立。
  */
 const orderedParticipants = computed(() => {
@@ -90,7 +90,7 @@ const orderedParticipants = computed(() => {
 });
 
 /**
- * PLAN-0660 T5.21（审计 P1-2 / 用户 2026-11-07 裁定 ③）：「N 条待答」**面板级汇总**徽标。
+ * 面板级「N 条待答」汇总徽标。
  *
  * 为什么不是行内徽标：`ParticipantRow` 的 `@N` 是**该参与者**的 CP 派生未读游标
  * （`readCursor.mentionCount`，per-participant），而 ask_user 待答是**用户级**投影
@@ -98,7 +98,7 @@ const orderedParticipants = computed(() => {
  * 把 `pendingCount` 塞进每一行会让所有行显示同一个全局数字、并让 title 文案撒谎。
  *
  * 所以「与问题卡同源」落在这里：**同一 store、同一服务端派生值**（`useUserQuestionsStore`，
- * 与侧边栏 `UserQuestionsEntry` 徽标完全同源；T5.19 纪律：不在本地累加，重连/多标签页才对得上）。
+ * 与侧边栏 `UserQuestionsEntry` 徽标完全同源；不在本地累加，重连/多标签页才对得上）。
  * 视觉权重按 DEV-011 §10 注意力预算取 **L2 中性**（`bg-muted`/`text-muted-foreground`），
  * 不与行内 `bg-primary` 未读徽标抢焦点；`0` 时不渲染，与行内「缺失即不渲染」一致。
  */
@@ -119,7 +119,7 @@ const actionError = ref("");
 watch(() => props.sessionId, load, { immediate: true });
 const removingId = ref<string | null>(null);
 const savingId = ref<string | null>(null);
-/** PLAN-0660 T5.6：游标 PATCH 在途的行（避免重复提交）。 */
+/** 游标 PATCH 在途的行（避免重复提交）。 */
 const advancingId = ref<string | null>(null);
 const detailParticipantId = ref<string | null>(null);
 const detailParticipant = computed(
@@ -137,11 +137,11 @@ const emit = defineEmits<{
 const canView = computed(() => capabilities.value.view);
 
 /**
- * task-452（F-15 / Lead 裁 P1）：把**已绑本工作区的智能体**加入会话名册。
+ * 把**已绑本工作区的智能体**加入会话名册。
  *
  * 为什么必须有这个入口：composer 的定向/抄送候选只来自 `SessionParticipantView[]`（会话名册），
  * 名册此前只能由 CP 侧写入 ⇒ 工作区里绑好的第二个智能体**永远搜不到、发不出去**，
- * 多智能体协作堵在第一步（授权门通过 ≠ 路径能走通，与 F-09/F-11 同族）。
+ * 多智能体协作堵在第一步（授权门通过 ≠ 路径能走通）。
  * 后端能力早就有：`POST /api/v1/sessions/{id}/participants`（201，重放 409）。
  *
  * 能力门沿用面板既有的 `capabilities.manage`（CP 派生），**不按角色名特判**。
@@ -241,7 +241,7 @@ async function updatePolicy(
 }
 
 /**
- * PLAN-0660 T5.6：把**本人**的已读游标推进到服务端允许的最新位置。
+ * 把**本人**的已读游标推进到服务端允许的最新位置。
  *
  * 上限不在这里算：请求带 `PARTICIPANT_CURSOR_ADVANCE_TO_LATEST`，CP 负责 advance-only + 夹取
  * 到会话最大 sequence；成功后**直接采用响应里的 `readCursor`**（不再额外 `reload()`）——
@@ -282,7 +282,7 @@ function policyErrorMessage(cause: unknown): string {
     return cause instanceof ApiError ? cause.message : String(cause);
 }
 
-/** D23-26：soft disable 之后重新拉取，让行带着「已停用」徽标继续存在。 */
+/** soft disable 之后重新拉取，让行带着「已停用」徽标继续存在。 */
 async function removeParticipant(participant: SessionParticipantView): Promise<void> {
     if (!props.sessionId || !capabilities.value.manage || removingId.value) return;
     removingId.value = participant.participantId;
@@ -310,7 +310,7 @@ async function reloadAfterDetailChange(): Promise<void> {
 <template>
     <div class="p-3 text-xs" data-testid="session-participants-panel">
         <!--
-            PLAN-0660 T5.21（用户裁定 ③）：面板级「N 条待答」汇总，与侧边栏问题卡入口同一
+            面板级「N 条待答」汇总，与侧边栏问题卡入口同一
             store/同一服务端值。0 时不渲染（与行内未读徽标「缺失即不渲染」一致）。
         -->
         <p
@@ -330,7 +330,7 @@ async function reloadAfterDetailChange(): Promise<void> {
             >
         </p>
         <!--
-            task-452（F-15）：名册添加入口。放在状态分支**之前**，空名册时也能加人
+            名册添加入口。放在状态分支**之前**，空名册时也能加人
             （空名册恰恰是最需要它的时候）。能力门 = CP 派生的 capabilities.manage。
         -->
         <div
@@ -388,7 +388,7 @@ async function reloadAfterDetailChange(): Promise<void> {
         <p v-else-if="loading" class="text-muted-foreground" data-testid="participants-loading">
             {{ t("workspace.participantsLoading") }}
         </p>
-        <!-- T3.7：403 / view=false 是"没有权限"，与"加载失败"、"空列表"分属三种状态。 -->
+        <!-- 403 / view=false 是"没有权限"，与"加载失败"、"空列表"分属三种状态。 -->
         <p
             v-else-if="!error && (forbidden || !canView)"
             class="text-muted-foreground"

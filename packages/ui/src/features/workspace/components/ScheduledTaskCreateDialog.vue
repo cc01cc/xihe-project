@@ -60,7 +60,7 @@ const mode = ref<TriggerMode>("cron"),
     timezone = ref(""),
     delayAmount = ref(5),
     delayUnit = ref<DelayUnit>("minutes"),
-    /** D-1706 ②: the interval trigger's period; CP refuses anything below 60 s. */
+    /** The interval trigger's period; CP refuses anything below 60 s. */
     intervalAmount = ref(10),
     intervalUnit = ref<IntervalUnit>("minutes"),
     targetKind = ref<ScheduledTaskTargetKind>("session_wakeup"),
@@ -70,7 +70,7 @@ const mode = ref<TriggerMode>("cron"),
     argsText = ref(""),
     cwd = ref(""),
     submitting = ref(false),
-    /** PLAN-0753 M2: server-side errors keyed by field name (reka clears on edit). */
+    /** Server-side errors keyed by field name (reka clears on edit). */
     serverErrors = ref<Record<string, string | string[]>>({});
 
 const DELAY_UNIT_MS: Record<DelayUnit, number> = {
@@ -118,7 +118,7 @@ watch(
     { immediate: true },
 );
 
-/** PLAN-0753 M2: field rules — each a pure function of the value, fed to a FieldRoot. */
+/** Field rules — each a pure function of the value, fed to a FieldRoot. */
 function validateCron(value: unknown): string | null {
     const raw = typeof value === "string" ? value.trim() : "";
     if (!raw) return t("workspace.scheduledTasks.cronRequired");
@@ -231,7 +231,7 @@ async function handleSubmit() {
         const code = cause instanceof ApiError ? cause.problem.code : null;
         const text = scheduledTaskErrorText(t, cause);
         // Field-shaped codes land on the field node; everything else is a form-level error.
-        // D-1706: each declared parameter answers its own code, so the error lands on the field
+        // Each declared parameter answers its own code, so the error lands on the field
         // that caused it instead of on the whole form.
         if (code === "INVALID_CRON_EXPR") serverErrors.value = { cronExpr: text };
         else if (code === "INVALID_TIMEZONE") serverErrors.value = { timezone: text };

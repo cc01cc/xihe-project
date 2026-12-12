@@ -7,7 +7,7 @@ import { ApiError, api } from "../../../../composables/api";
 import WorkspaceChangesPanel from "../WorkspaceChangesPanel.vue";
 
 /**
- * task-45：变更面板是**持久在屏的错误条**（不是 toast），所以它的形态是
+ * 变更面板是**持久在屏的错误条**（不是 toast），所以它的形态是
  * 「可读文案 + 默认折叠的技术详情」。
  *
  * <p>这个组件此前零单测覆盖，而它正是本卡改动里最容易被回退的一处：
@@ -32,7 +32,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 const mockedApi = vi.mocked(api, true),
     WORKSPACE_ID = "77777777-7777-4777-8777-777777777777";
 
-describe("WorkspaceChangesPanel 错误面（task-45）", () => {
+describe("WorkspaceChangesPanel 错误面", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         vi.clearAllMocks();
@@ -64,7 +64,7 @@ describe("WorkspaceChangesPanel 错误面（task-45）", () => {
             '[data-testid="workspace-checkpoint-timeline-error-detail-toggle"]',
         );
         expect(toggle.text()).toBe(i18n.global.t("errors.technicalDetail"));
-        // 裁 ②（总账 §十四 `fc327a318`）：码进折叠区 ⇒ 折叠态不渲染码节点，展开后出现且可复制（机器判据同 task-61）。：折叠态码节点与 detail 节点都不渲染。
+        // 码进折叠区 ⇒ 折叠态不渲染码节点，展开后出现且可复制：折叠态码节点与 detail 节点都不渲染。
         expect(
             wrapper.find('[data-testid="workspace-checkpoint-timeline-error-code-value"]').exists(),
         ).toBe(false);

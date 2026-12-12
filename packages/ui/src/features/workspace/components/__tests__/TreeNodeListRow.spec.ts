@@ -9,7 +9,7 @@ import type { FileNode } from "../../../../types";
 import type { ApiNestedRepoItem } from "../../../../composables/api";
 
 /**
- * task-939（R76，用户 2026-11-24 实拍批注）—— 文件树**行内**的两件事：
+ * 文件树**行内**的两件事：
  *
  *   ① 展开控件：改前是 `▼`/`▶` 文本字符，于是 treeitem 的可访问名是「▶ repo-a」，
  *      屏幕阅读器念出一个三角形而不是「已折叠」。现在是 `@lucide/vue` 图标（`aria-hidden`）
@@ -74,8 +74,8 @@ beforeEach(() => {
     useWorkspaceStore().expandedPaths = new Set<string>();
 });
 
-describe("task-939 ①：展开控件必须是 aria-expanded，不得把箭头念出来", () => {
-    it("当前打开的目录行消费统一选中态 token（task-1647）", () => {
+describe("展开控件必须是 aria-expanded，不得把箭头念出来", () => {
+    it("当前打开的目录行消费统一选中态 token", () => {
         useWorkspaceStore().activeDirPath = "repo-a";
         const wrapper = mountTree();
         const active = wrapper
@@ -150,7 +150,7 @@ describe("task-939 ①：展开控件必须是 aria-expanded，不得把箭头�
     });
 });
 
-describe("task-939 ②：嵌套仓声明是树内节点操作，不是顶部卡片", () => {
+describe("嵌套仓声明是树内节点操作，不是顶部卡片", () => {
     it("未声明节点带类型徽标 + 行内入口；已声明的不出现", () => {
         const wrapper = mountTree({ nestedRepos: REPOS });
         const badges = wrapper.findAll('[data-testid="nested-repo-type"]');

@@ -2,17 +2,17 @@
 /**
  * SSE 订阅/连接状态横幅。
  *
- * BL-335（t56）：原始形态只表达 `limit`（429 订阅上限）。**状态机仍归
+ * 原始形态只表达 `limit`（429 订阅上限）。**状态机仍归
  * `composables/sseSubscriberLimit.ts`，本组件不改它**：不传 `state` 时行为与之前完全一致
  * （读模块级 `isActive`），传 `state` 时由调用方决定三态之一。
  *
- * PLAN-0676 T2 增补：同一组件承载 `limit` / `disconnected` / `reconnecting` 三态——
+ * 同一组件承载 `limit` / `disconnected` / `reconnecting` 三态——
  * 因为三者对用户是同一件事"实时更新这条链路出问题了"，分成三个横幅会让页面上下叠两条。
  *
  * 无障碍：`role="status"` + `aria-live="polite"`（读屏不抢焦点地播报）；错误码只进 logger 与
  * 根节点 `data-reason`（诊断用），文案里不出现裸 code。
  *
- * 诊断唯一性（PLAN-0676 verify V8 的强化门）：全仓只有本组件带 `data-reason`，`rg -l
+ * 诊断唯一性：全仓只有本组件带 `data-reason`，`rg -l
  * 'data-reason="'` 的计数必须为 1。
  */
 import { computed } from "vue";
@@ -23,7 +23,7 @@ import { useSseSubscriberLimit } from "../composables/sseSubscriberLimit";
 export type SseNoticeState = "limit" | "disconnected" | "reconnecting";
 
 const props = defineProps<{
-    /** 三态；缺省（不传）时退回 BL-335 的模块级 `limit` 判定。 */
+    /** 三态；缺省（不传）时退回模块级 `limit` 判定。 */
     state?: SseNoticeState;
     channel?: "user" | "workspace";
     /** problem code（诊断用，进 `data-reason`，不进文案）。 */

@@ -19,9 +19,9 @@ import {
 } from "../agentMemoryPartitions";
 
 /**
- * task-1918: partition shell around the frozen agent-private memory section.
+ * Partition shell around the frozen agent-private memory section.
  *
- * <p>The existing `AgentMemorySection` remains the only write/read face for the agent partition, so
+ * <p>`AgentMemorySection` remains the only write/read face for the agent partition, so this
  * this component does not duplicate its editor. "Mine" reads the current user's owned rows from the
  * export face. "Other users" is a disabled metadata slot because no wire route exists.</p>
  */

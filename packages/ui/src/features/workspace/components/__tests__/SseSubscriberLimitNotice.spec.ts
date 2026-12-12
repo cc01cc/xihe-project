@@ -8,10 +8,10 @@ import {
 } from "../../composables/sseSubscriberLimit";
 
 /**
- * PLAN-0676 T2：同一横幅的三态渲染（`limit` / `disconnected` / `reconnecting`）。
+ * 同一横幅的三态渲染（`limit` / `disconnected` / `reconnecting`）。
  *
  * 边界（Lead 裁定）：横幅组件归 t56，本批只**加**三态 props 与文案，**不改**她的状态机——
- * 所以这里同时钉住"不传 `state` 时退回 BL-335 的模块级 `limit` 行为"，防止扩展把老路径弄坏。
+ * 所以这里同时钉住"不传 `state` 时退回模块级 `limit` 行为"，防止扩展把老路径弄坏。
  */
 function mountNotice(props: Record<string, unknown> = {}) {
     const i18n = createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": {} } });
@@ -36,7 +36,7 @@ describe("SseSubscriberLimitNotice", () => {
         );
     });
 
-    it("keeps the BL-335 module-state path working (no state prop)", () => {
+    it("keeps the module-state path working (no state prop)", () => {
         reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT");
         const wrapper = mountNotice();
         const notice = wrapper.get('[data-testid="sse-subscriber-limit-notice"]');

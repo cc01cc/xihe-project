@@ -1,8 +1,8 @@
 /**
- * PLAN-0631 D31-10: `initials` for a participant, in **one** place.
+ * `initials` for a participant, in **one** place.
  *
- * Extracted from `ParticipantRow` (PLAN-0623) so the message identity row and the members
- * panel cannot drift. Two rules carried over verbatim:
+ * Shared by the message identity row and the members panel so they cannot drift.
+ * Two rules:
  *  - only `displayName` produces letters — **never** the UUID (DEV-032: a principal id is
  *    noise, not a name);
  *  - a nameless participant shows the first letter of the localized "unknown user" label,
@@ -13,15 +13,15 @@
  */
 
 /**
- * **缩写契约：恰好 1 个字符**（`D-1142` ①，2026-11-13 Lead 裁定）。
+ * **缩写契约：恰好 1 个字符**。
  *
- * <p><b>为什么必须钉成 1 个字符</b>：本函数原来取前两个词的首字母（`"Atlas · 架构"` ⇒
+ * <p><b>为什么必须钉成 1 个字符</b>：取前两个词的首字母（`"Atlas · 架构"` ⇒
  * `"A架"`），而这个字符串渲染在 `rounded-full` 的圆形徽标里。实测（Range API，见
- * `task-292` 证据）：`size-3.5` 徽标的 contentBox 只有 10.92px、`size-4` 是 12.67px，
+ * Range API 实测）：`size-3.5` 徽标的 contentBox 只有 10.92px、`size-4` 是 12.67px，
  * 而两个字符的实测宽度 `AB`=15.98px、`A架`=20.45px ⇒ **两个字符在任何一档圆里都装不下**，
  * 会被裁掉或撑出圆外。单字符实测：`A`=8.45px、`架`=12.00px ⇒ 装得下 `size-4` 档
- * （`size-4` = 4 × `--spacing` 4 = **16 px**；`D-1842` 前 3.5px 栅格时代曾是 14 px，
- * 上面那组 Range API 实测值即那一档的读数）。</p>
+ * （`size-4` = 4 × `--spacing` 4 = **16 px**，
+ * 上面那组 Range API 实测值即这一档的读数）。</p>
  *
  * <p><b>所以这不是「少显示一个字」的取舍，而是「徽标装不装得下」的硬约束</b>：契约取 1，
  * 圆的直径才有唯一解。两个都改（缩写成 1 + 圆用 `size-4`）才是自洽的组合 —— 只改一边

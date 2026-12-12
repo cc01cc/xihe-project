@@ -38,7 +38,7 @@ interface WorkbenchTabDragOptions {
 }
 
 /* ------------------------------------------------------------------------- *
- * task-1527：容器页签重排 / 中栏 ↔ 右栏迁移
+ * 容器页签重排 / 中栏 ↔ 右栏迁移
  *
  * 顺序与容器归属的唯一真源仍是 `layout.dockTabs`（单 writer）；本块只把 `tab-move` /
  * `tab-transfer` / `tab-drop` 翻译成数组变更并立刻 flush。迁移后源右栏为空沿用

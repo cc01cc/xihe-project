@@ -68,8 +68,8 @@ beforeEach(() => {
     );
 });
 
-describe("WorkspaceGovernanceLogPanel (task-2286)", () => {
-    it("reads the task-2275 API with the workspace id and shows an empty state", async () => {
+describe("WorkspaceGovernanceLogPanel", () => {
+    it("reads the workspace API with the workspace id and shows an empty state", async () => {
         vi.mocked(workspaceAuditLogsApi.list).mockResolvedValue(page());
         const wrapper = mountPanel();
         await flushPromises();

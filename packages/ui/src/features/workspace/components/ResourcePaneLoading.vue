@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 资源页（`WorkspaceResourcesView`）异步面板的**加载占位**（task-10 / batch-2 第 1 条）。
+ * 资源页（`WorkspaceResourcesView`）异步面板的**加载占位**。
  *
  * <p><b>为什么需要它</b>：四个面板都是 `defineAsyncComponent`（按需分包），首帧要等 chunk
  * 下载 + 组件初始化。实测（batch-2 自审）：这段等待期主体**完全空白** —— 既没有骨架也没有提示，

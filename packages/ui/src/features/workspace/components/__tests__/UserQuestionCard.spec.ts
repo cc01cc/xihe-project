@@ -5,7 +5,7 @@ import UserQuestionCard from "../UserQuestionCard.vue";
 import type { UserQuestionView } from "../../../../types/userQuestion";
 
 /**
- * PLAN-0660 T5.20/T5.22 —— 问题卡的契约面。
+ * 问题卡的契约面。
  *
  * 这里钉三件事：①四态**真的**渲染成四种可区分的样子（不是"只有一个态实现了、其余靠默认"）；
  * ②只有 `pending` 能作答，且提交出去的是 trim 后的文本；③`prompt`/`answer` 是不可信文本，
@@ -36,7 +36,7 @@ function mountCard(
     });
 }
 
-describe("UserQuestionCard（PLAN-0660 T5.20 四态渲染）", () => {
+describe("UserQuestionCard", () => {
     it("pending：可作答，显示输入框与提交按钮", () => {
         const card = mountCard();
 

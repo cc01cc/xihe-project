@@ -5,9 +5,9 @@ import { i18n } from "../../../../i18n";
 import WorkspaceToolbar from "../WorkspaceToolbar.vue";
 
 /**
- * task-57（WCAG 2.2 SC 2.5.8 = 24×24 AA）× **D-206**（Lead 裁定）：
+ * （WCAG 2.2 SC 2.5.8 = 24×24 AA）溢出菜单命中盒：
  *
- * 1) 溢出菜单入口统一 `min-h-12` = 12 × 4px = **48px**（D-206 可逆自裁；当时 3.5px 栅格
+ * 1) 溢出菜单入口统一 `min-h-12` = 12 × 4px = **48px**（可逆自裁；3.5px 栅格
  *    同一 token 是 42px，四条理由：避免 44→32.2 手感回归 / token 非任意值 /
  *    菜单高度按视口封顶并可滚动 / 24 是下限不是目标）。
  *    改前是两档：`more-monitor`/`more-members` 带 `max-md:min-h-[44px]`（任意值），另 5 项
@@ -58,7 +58,7 @@ async function mountToolbar() {
     });
 }
 
-describe("WorkspaceToolbar 触控（task-57 / D-206）", () => {
+describe("WorkspaceToolbar 触控", () => {
     it("移动端溢出菜单的审计入口触发审计并关闭菜单", async () => {
         const wrapper = await mountToolbar();
         await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");
@@ -68,7 +68,7 @@ describe("WorkspaceToolbar 触控（task-57 / D-206）", () => {
         wrapper.unmount();
     });
 
-    it("菜单入口都带 min-h-12（4px 栅格 = 48px，D-206 口径的同一 token）", async () => {
+    it("菜单入口都带 min-h-12", async () => {
         const wrapper = await mountToolbar();
         await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");
         expect(wrapper.find('[data-testid="workspace-toolbar-more-menu"]').exists()).toBe(true);

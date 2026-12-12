@@ -36,26 +36,26 @@ vi.mock("vue-router", async (importOriginal) => {
 
 const apiMock = vi.hoisted(() => ({
     getWorkspaceAgents: vi.fn<() => Promise<unknown[]>>(),
-    // task-928：可绑定候选读面走通用 `request`（`api.ts` 无该方法，也不在本卡写域）。
+    // 可绑定候选读面走通用 `request`（`api.ts` 无该方法，也不在本写域）。
     request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
     getAgentTemplates: vi.fn<() => Promise<unknown>>(),
-    // PLAN-0622：创建改为对象入参（name/templateId/scope/defaultModel*/allowedModels）。
+    // 创建改为对象入参（name/templateId/scope/defaultModel*/allowedModels）。
     createAgentPrincipal: vi.fn<(input: unknown) => Promise<unknown>>(),
     updateWorkspaceAgentCap: vi.fn<() => Promise<unknown>>(),
     deleteWorkspaceAgent: vi.fn<() => Promise<void>>(),
-    // task-469（417 P1-6）：live 生效权限读面（详情/编辑区打开时读一次）。
+    // live 生效权限读面（详情/编辑区打开时读一次）。
     getWorkspaceAgentEffectiveCap: vi.fn<() => Promise<unknown>>(),
     disableAgentPrincipal: vi.fn<(principalId: string) => Promise<void>>(),
-    // PLAN-0621 F-01：权威能力投影（CP `GET /me/permissions`）。
+    // 权威能力投影（CP `GET /me/permissions`）。
     getSelfPermissions: vi.fn<() => Promise<unknown>>(),
-    // PLAN-0629 M1-4 C：只读记忆列表。
+    // 只读记忆列表。
     getWorkspaceAgentMemories: vi.fn<() => Promise<unknown[]>>(),
-    // PLAN-0629 M1-5：记忆写入面（v2 裁定：无 type、归档软删、启用开关走 contextPolicy）。
+    // 记忆写入面（无 type、归档软删、启用开关走 contextPolicy）。
     createAgentMemory: vi.fn<() => Promise<void>>(),
     updateAgentMemory: vi.fn<() => Promise<void>>(),
     deleteAgentMemory: vi.fn<() => Promise<void>>(),
     updateAgentPrincipalContextPolicy: vi.fn<() => Promise<void>>(),
-    // PLAN-0667 M3：角色 / 技能区块（六条 agent 子资源 + 两条候选清单）。
+    // 角色 / 技能区块（六条 agent 子资源 + 两条候选清单）。
     getAgentRoles: vi.fn<() => Promise<unknown[]>>(),
     getAgentSkills: vi.fn<() => Promise<unknown[]>>(),
     bindAgentRole: vi.fn<() => Promise<void>>(),
@@ -65,15 +65,15 @@ const apiMock = vi.hoisted(() => ({
     listPresets: vi.fn<() => Promise<unknown[]>>(),
     getSkills: vi.fn<() => Promise<unknown[]>>(),
     getWorkspaceSkills: vi.fn<(workspaceId: string) => Promise<unknown[]>>(),
-    // task-134（D-1785）：workspace 级「委派的子会话」权威读面（只读、按主体展开时拉取）。
+    // workspace 级「委派的子会话」权威读面（只读、按主体展开时拉取）。
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-    // task-959 / R38：本工作区 MCP 可见集（成员可读；默认空）。
+    // 本工作区 MCP 可见集（成员可读；默认空）。
     getMcpEffective: vi.fn<() => Promise<unknown>>(),
     // 所有 Agent 主体共用同一主体写门；origin 只表示普通成员或系统预置。
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
     // 成员页壳：人类行与智能体行共用同一张 DataTable。
     listWorkspaceMembers: vi.fn<() => Promise<unknown[]>>(),
-    // task-1918：记忆披露条读主体治理元数据。
+    // 记忆披露条读主体治理元数据。
     getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
 }));
 
@@ -98,7 +98,7 @@ const CREATE_ACCOUNT_MISSING = {
 };
 
 /**
- * task-186：面板现在挂出 AgentPrincipalDetailDrawer，它的 setup 读 `useConfigStore()`（抽屉 :120）
+ * 面板挂出 AgentPrincipalDetailDrawer，它的 setup 读 `useConfigStore()`（抽屉 :120）
  * ⇒ 真实的 config store 会在 jsdom 里拉 `/api/v1/provider-connections`；相对 URL 在 Node fetch 下直接
  * ERR_INVALID_URL，变成 unhandled rejection 把同文件其余用例一起拖红。抽屉自己的 spec 是整块 mock
  * store，这里只把那条网络调用换成空列表 —— 补的是装配（缺 pinia 后新暴露的副作用），不改被测定行为。
@@ -136,7 +136,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 
 const admin = { value: true };
 /**
- * task-74：面板的鉴权面是三件（能力位 / `READ_INSTANCE_CONTENT` 原子 / `MANAGE_WORKSPACE_POLICY` 原子）。
+ * 面板的鉴权面是三件（能力位 / `READ_INSTANCE_CONTENT` 原子 / `MANAGE_WORKSPACE_POLICY` 原子）。
  * 本 spec 不测判据轴，只测面板行为 ⇒ 三个都绑同一个 `admin` 开关，保持既有用例语义不变；
  * 判据轴本身由 authStore 单测与 18 处对照表（evidence/2026-11-13-a1-isadmin-cp-guard-matrix）负责。
  */
@@ -158,7 +158,7 @@ vi.mock("../../../../stores/auth", async (importOriginal) => {
 });
 
 /**
- * PLAN-0626 M3：面板没有 `open` 开关 —— 挂载即打开（dock 标签激活 / 移动端弹窗），
+ * 面板没有 `open` 开关 —— 挂载即打开（dock 标签激活 / 移动端弹窗），
  * 加载时机是 `onMounted`。测试照这个生命周期挂载，不再用 `setProps({ open: true })`。
  */
 async function mountOpenedPanel() {
@@ -170,7 +170,7 @@ async function mountOpenedPanel() {
         },
     });
     await flushPromises();
-    // task-1561：智能体行由 WorkspaceMembersView 的 DataTable 渲染，行内工作区维度
+    // 智能体行由 WorkspaceMembersView 的 DataTable 渲染，行内工作区维度
     // （cap / memory / delegated / roles / skills）只在行展开后存在。旧 spec 的观测起点
     // 是"挂载即可见"，这里统一展开到同一层；各用例仍只断言自己的域。
     const expanders = wrapper.findAll(
@@ -192,8 +192,8 @@ function expandedAgentRow(wrapper: VueWrapper, principalId: string) {
 }
 
 /**
- * task-1133：快照原子从「首屏平铺」改成「摘要 + 折叠」，折叠态由 reka `CollapsibleContent`
- * 卸载节点。task-1182：断言要分别证明「折叠态看不到单条原子」与「展开后逐条可见」两面。
+ * 快照原子从「首屏平铺」改成「摘要 + 折叠」，折叠态由 reka `CollapsibleContent`
+ * 卸载节点。断言要分别证明「折叠态看不到单条原子」与「展开后逐条可见」两面。
  */
 async function expandFrozenCap(wrapper: VueWrapper, principalId: string): Promise<void> {
     const toggle = wrapper.get(`[data-testid="workspace-agent-cap-toggle-${principalId}"]`);
@@ -207,10 +207,10 @@ beforeEach(() => {
     routeState.workspaceId = WORKSPACE_ID;
     routeState.query = {};
     localStorage.removeItem("xihe-pending-agent-principals");
-    // BL-359：`clearAllMocks` 只清调用记录，**不清 `mockResolvedValueOnce`/`mockRejectedValueOnce`
+    // `clearAllMocks` 只清调用记录，**不清 `mockResolvedValueOnce`/`mockRejectedValueOnce`
     // 的未消费队列**；一旦上一条用例留下的 once 值排到本用例，行为就随顺序变化
     // （`toHaveBeenCalledTimes(2)` 因此红）。这里用 `mockReset` 把队列一并清空，再重设默认值。
-    // BL-359：`getWorkspaceAgents` 也有 `mockResolvedValueOnce`（L445 等）——未消费的 once 队列会
+    // `getWorkspaceAgents` 也有 `mockResolvedValueOnce`（L445 等）——未消费的 once 队列会
     // 优先于 `mockResolvedValue` 生效，让本用例拿到"另一个智能体"（例如 `memory.enabled=false`），
     // 于是「新建记忆」按钮 `:disabled` 为 true、点击无效、`v-if` 永不渲染。
     apiMock.getWorkspaceAgents.mockReset();
@@ -264,7 +264,7 @@ beforeEach(() => {
     configMock.fetchDomain.mockResolvedValue({ memoryInjectionOptOut: "false" });
     configMock.putLayerConfig.mockReset();
     configMock.putLayerConfig.mockResolvedValue(undefined);
-    // task-469：默认给一个合法 live 视图（各用例按需覆盖）；reset 清掉未消费的 once 队列（BL-359）。
+    // 默认给一个合法 live 视图（各用例按需覆盖）；reset 清掉未消费的 once 队列。
     apiMock.getWorkspaceAgentEffectiveCap.mockReset();
     apiMock.getWorkspaceAgentEffectiveCap.mockResolvedValue({
         principalId: "77777777-7777-4777-8777-777777777777",
@@ -278,7 +278,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    // BL-359：teleport 到 body 的 Dialog 必须 unmount 才会重置 open 状态；清 innerHTML 不够
+    // teleport 到 body 的 Dialog 必须 unmount 才会重置 open 状态；清 innerHTML 不够
     // （`document.body.innerHTML = ""` 只删 DOM 节点，Vue 的 `open` 仍是 true ⇒ 下一条用例
     //  挂载时"上一个对话框还开着"，`wrapper.get(...)` 会取到别的对话框里的元素）。
     for (const wrapper of mountedWrappers.splice(0)) wrapper.unmount();
@@ -286,7 +286,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-/** BL-359：所有挂载都登记，`afterEach` 统一 `unmount()`（teleport 组件的 open 状态只能靠卸载重置）。 */
+/** 所有挂载都登记，`afterEach` 统一 `unmount()`（teleport 组件的 open 状态只能靠卸载重置）。 */
 const mountedWrappers: VueWrapper[] = [];
 
 function mountTracked(options: Parameters<typeof mount>[1]): VueWrapper {
@@ -294,8 +294,8 @@ function mountTracked(options: Parameters<typeof mount>[1]): VueWrapper {
     mountedWrappers.push(wrapper);
     return wrapper;
 }
-// ── PLAN-0622（M3 UI 跟随）：agent 三档 scope / 模型意图 / disable / 来源徽标 ────────────
-// BL-312：原 PERSONAL-only fixture 持有的 CREATE_OWN_AGENT 已移除；改用仍存在的 user 层原子
+// ── agent 三档 scope / 模型意图 / disable / 来源徽标 ────────────
+// PERSONAL-only fixture 不再持有 CREATE_OWN_AGENT；改用仍存在的 user 层原子
 // MEMORY_WRITE_SELF——三个用例的语义都是「不持 MANAGE_WORKSPACE_AGENTS ⇒ fail-closed」。
 const USER_TIER_ONLY = {
     userId: "99999999-9999-4999-8999-999999999999",
@@ -311,7 +311,7 @@ const WORKSPACE_ONLY = {
         {
             workspaceId: WORKSPACE_ID,
             workspaceAdmin: true,
-            // task-928：显式上限的"操作者越权"预判比较的是**操作者自己持有的动作原子**，
+            // 显式上限的"操作者越权"预判比较的是**操作者自己持有的动作原子**，
             // 所以能改 write 上限的人必然自己持有 `write`；夹具按真实形态补齐，而不是
             // 只留管理原子（否则每条显式保存都会被本地预判挡下）。
             permissions: [
@@ -323,8 +323,8 @@ const WORKSPACE_ONLY = {
         },
     ],
 };
-// ── PLAN-0651 M5 T5.1：作用域写面退出（UI 不再提供 scope 选择）────────────────────────
-describe("WorkspaceAgentsPanel T5.1 scope write exit", () => {
+// ── 作用域写面退出（UI 不再提供 scope 选择）────────────────────────
+describe("WorkspaceAgentsPanel scope write exit", () => {
     it("does not render a scope write control", async () => {
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
         const wrapper = await mountOpenedPanel();
@@ -333,7 +333,7 @@ describe("WorkspaceAgentsPanel T5.1 scope write exit", () => {
     });
 });
 
-describe("WorkspaceAgentsPanel PLAN-0622 list rows", () => {
+describe("WorkspaceAgentsPanel list rows", () => {
     const boundAgent = {
         principalId: "77777777-7777-4777-8777-777777777777",
         name: "helper",
@@ -392,9 +392,9 @@ describe("WorkspaceAgentsPanel PLAN-0622 list rows", () => {
     });
 });
 
-// task-1561（裁定丁）：主体级绑定 / 停用动作已收口到组织成员详情；本页仅保留
+// 主体级绑定 / 停用动作已收口到组织成员详情；本页仅保留
 // 「候选主体 → 绑定到本工作区」这一条工作区写路径。原 row-level bind 用例不再是现行合同。
-describe("WorkspaceAgentsPanel row-level subject mutations retired (task-1561)", () => {
+describe("WorkspaceAgentsPanel row-level subject mutations retired", () => {
     it("does not render a duplicate bind or disable control on a table row", async () => {
         const agent = {
             principalId: "bbbbbbbb-3333-4333-8333-bbbbbbbbbbbb",
@@ -426,8 +426,8 @@ describe("WorkspaceAgentsPanel row-level subject mutations retired (task-1561)",
     });
 });
 
-// ── task-928：面板**只绑不建**。候选来自 task-930 的 `?includeBindable=true`。────────────
-describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
+// ── 面板**只绑不建**。候选来自 `?includeBindable=true`。────────────
+describe("WorkspaceAgentsPanel bindable candidates", () => {
     const CANDIDATE = {
         principalId: "dddddddd-4444-4444-8444-dddddddddddd",
         name: "候选主体",
@@ -595,8 +595,8 @@ describe("WorkspaceAgentsPanel bindable candidates (task-928)", () => {
     });
 });
 
-// ── D-160 ④/③ UI 差距收口：cap 编辑入口与错误呈现 ─────────────────────────────────────
-describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
+// ── UI 差距收口：cap 编辑入口与错误呈现 ─────────────────────────────────────
+describe("WorkspaceAgentsPanel cap editing", () => {
     const capAgent = {
         principalId: "ffffffff-ffff-4fff-8fff-ffffffffffff",
         name: "capped agent",
@@ -607,7 +607,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
         bound: true,
         disabled: false,
     };
-    /** task-904: CP materializes canonical `action:` names in the frozen snapshot. */
+    /** CP materializes canonical `action:` names in the frozen snapshot. */
     const prefixedCapAgent = {
         ...capAgent,
         permissionsSnapshot: [{ actionClass: "action:read", resource: "src/*" }],
@@ -690,7 +690,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
     });
 
     /**
-     * task-904: one un-normalized read boundary caused four user-visible failures.
+     * One un-normalized read boundary caused four user-visible failures.
      * Each symptom is pinned by its own measured quantity so a partial fix cannot hide
      * behind the others.
      */
@@ -710,11 +710,11 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
         return mounted;
     }
 
-    it("renders the localized action label, not the canonical action:read string (task-904)", async () => {
+    it("renders the localized action label, not the canonical action:read string", async () => {
         const mounted = await mountPrefixedCapAgent();
         const row = expandedAgentRow(mounted, prefixedCapAgent.principalId);
 
-        // 折叠态（task-1133）：只给摘要与展开入口，单条原子不上首屏。
+        // 折叠态：只给摘要与展开入口，单条原子不上首屏。
         const collapsed = row.get('[data-testid="workspace-agent-cap"]');
         expect(collapsed.get('[data-testid="workspace-agent-cap-summary"]').text()).toBe(
             i18n.global.t("workspaceAgents.frozenCapSummary", { count: 1 }),
@@ -730,20 +730,20 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
         expect(expanded.text()).not.toContain("action:read");
     });
 
-    it("checks the action checkbox from the canonical action:read snapshot (task-904)", async () => {
+    it("checks the action checkbox from the canonical action:read snapshot", async () => {
         const mounted = await openPrefixedCapEditor();
         const box = mounted.get('[data-testid="agent-cap-read"]');
         expect((box.element as HTMLInputElement).checked).toBe(true);
     });
 
-    it("shows the stored resource for the canonical action:read snapshot (task-904)", async () => {
+    it("shows the stored resource for the canonical action:read snapshot", async () => {
         const mounted = await openPrefixedCapEditor();
         expect(
             (mounted.get('[data-testid="agent-resource-read"]').element as HTMLInputElement).value,
         ).toBe("src/*");
     });
 
-    it("does not duplicate the atom when toggling the canonical action:read snapshot (task-904)", async () => {
+    it("does not duplicate the atom when toggling the canonical action:read snapshot", async () => {
         const mounted = await openPrefixedCapEditor();
         const box = mounted.get('[data-testid="agent-cap-read"]');
         await box.setValue(false);
@@ -760,7 +760,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
         expect(saved?.some((permission) => permission.actionClass === "action:read")).toBe(false);
     });
 
-    it("filters cap: rows out of the action editor (task-904)", async () => {
+    it("filters cap: rows out of the action editor", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
             {
                 ...capAgent,
@@ -925,7 +925,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
     });
 });
 
-// PLAN-0622 D26：未绑定的行要显式标「未绑定」，否则用户以为它已经能用。
+// 未绑定的行要显式标「未绑定」，否则用户以为它已经能用。
 describe("WorkspaceAgentsPanel unbound badge", () => {
     it("marks a row without a workspace binding", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
@@ -968,8 +968,8 @@ describe("WorkspaceAgentsPanel unbound badge", () => {
     });
 });
 
-// task-949 R78：冻结快照/生效上限里的 canonical 原子名不得裸显到中文界面。
-describe("WorkspaceAgentsPanel atom display localization (task-949 R78)", () => {
+// 冻结快照/生效上限里的 canonical 原子名不得裸显到中文界面。
+describe("WorkspaceAgentsPanel atom display localization", () => {
     const RAW_FORMS = ["action:", "cap:", "MANAGE_", "credential_use"];
     const localizedRow = {
         principalId: "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
@@ -1022,8 +1022,8 @@ describe("WorkspaceAgentsPanel atom display localization (task-949 R78)", () => 
     });
 });
 
-// ── PLAN-0629 M1-4 C：只读「记忆」区（四态 + 404 不当崩溃 + 无写入控件） ────────────────
-describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
+// ── 只读「记忆」区（四态 + 404 不当崩溃 + 无写入控件） ────────────────
+describe("WorkspaceAgentsPanel read-only memory", () => {
     const PRINCIPAL_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const agentWithMemory = {
         principalId: PRINCIPAL_ID,
@@ -1187,8 +1187,8 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
     });
 });
 
-// ── PLAN-0626 M3：生命周期 + 单一宿主（dock 标签 / 移动端弹窗） ────────────────────────
-describe("WorkspaceAgentsPanel PLAN-0626 M3 lifecycle", () => {
+// ── 生命周期 + 单一宿主（dock 标签 / 移动端弹窗） ────────────────────────
+describe("WorkspaceAgentsPanel lifecycle", () => {
     it("loads the list and the capability projection once per mount", async () => {
         // 迁移后没有 `open` prop：挂载即打开，加载必须在 onMounted 发生（否则标签打开后是空壳）。
         await mountOpenedPanel();
@@ -1198,7 +1198,7 @@ describe("WorkspaceAgentsPanel PLAN-0626 M3 lifecycle", () => {
     });
 });
 
-// ── PLAN-0629 M1-5：记忆写入面（v2 裁定）──────────────────────────────────────────
+// ── 记忆写入面（v2 裁定）──────────────────────────────────────────
 describe("WorkspaceAgentsPanel memory write surface", () => {
     const PRINCIPAL_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
     const MEMORY_WRITE_GRANTED = {
@@ -1223,7 +1223,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         bound: true,
         disabled: false,
         // 「启用记忆」开关必须与现值合并且不丢其它 key。
-        // task-58：`enabled` 必须**显式 true** —— 契约缺省是 false，本组用例测的是"记忆开着时的
+        // `enabled` 必须**显式 true** —— 契约缺省是 false，本组用例测的是"记忆开着时的
         // 写入面"（新建记忆按钮 `:disabled="!memoryEnabled"`），靠"缺省=开"的老口径会变成
         // 用一个错误的默认值撑起五条用例。
         contextPolicy: { window: 5, memory: { policyVersion: 1, enabled: true } },
@@ -1232,7 +1232,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
 
     async function mountWithMemory() {
         apiMock.getSelfPermissions.mockResolvedValue(MEMORY_WRITE_GRANTED);
-        // BL-359：给每次挂载**独立的深拷贝**。组件在「启用记忆」开关里会就地改
+        // 给每次挂载**独立的深拷贝**。组件在「启用记忆」开关里会就地改
         // `agent.contextPolicy`（`toggleMemoryEnabled` 里 `agent.contextPolicy = merged`），
         // 若直接把模块级 fixture 交给 mock，上一条用例把 `memory.enabled` 改成 `false` 后会
         // 永久污染后续用例 ⇒ 「新建记忆」按钮 `:disabled`、点击无效、表单永不渲染。
@@ -1266,7 +1266,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         await wrapper
             .get(`[data-testid="agent-memory-create-open-${PRINCIPAL_ID}"]`)
             .trigger("click");
-        // BL-359：对话框是 `v-if`，点击后还需一次 flush 才挂载；原先靠"上一条用例已经等过"才碰巧可用，
+        // 对话框是 `v-if`，点击后还需一次 flush 才挂载；若靠"上一条用例已经等过"才碰巧可用，
         // 顺序一变就取不到元素。改为本用例自己等它出现。
         await flushPromises();
         await wrapper
@@ -1289,7 +1289,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         apiMock.deleteAgentMemory.mockResolvedValue(undefined);
 
         await wrapper.get('[data-testid="agent-memory-archive-memory-1"]').trigger("click");
-        // BL-359：确认卡片是条件渲染，点开后需 flush 再断言；不依赖兄弟用例留下的渲染时机。
+        // 确认卡片是条件渲染，点开后需 flush 再断言；不依赖兄弟用例留下的渲染时机。
         await flushPromises();
         expect(
             wrapper.get('[data-testid="agent-memory-archive-confirm-memory-1"]').text(),
@@ -1314,7 +1314,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         await wrapper
             .get(`[data-testid="agent-memory-create-open-${PRINCIPAL_ID}"]`)
             .trigger("click");
-        // BL-359：同上——自等对话框挂载，不依赖兄弟用例的 flush。
+        // 同上——自等对话框挂载，不依赖兄弟用例的 flush。
         await flushPromises();
         await wrapper
             .get(`[data-testid="agent-memory-create-content-${PRINCIPAL_ID}"]`)
@@ -1362,8 +1362,8 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
     });
 });
 
-// ── PLAN-0667 M3：角色 / 技能区块（列表 + 绑定/解绑 + 409 三类码 + 无硬编码中文） ──────────
-describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
+// ── 角色 / 技能区块（列表 + 绑定/解绑 + 409 三类码 + 无硬编码中文） ──────────
+describe("WorkspaceAgentsPanel roles & skills", () => {
     const PRINCIPAL_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
     const rbacAgent = {
         principalId: PRINCIPAL_ID,
@@ -1531,11 +1531,11 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
     });
 });
 
-// ── task-417 P1-6（408 盘点 §4）：permissionsSnapshot 不是权限真源 ─────────────────────
+// ── permissionsSnapshot 不是权限真源 ─────────────────────
 // 事实依据：公开读面只给 permissionsSnapshot + capSource（CP WorkspaceAgentController:294-297），
 // 真源 resolveCapFor 是 CP 内部求值、无公开读面 ⇒ UI 只能**标注来源**，不得声称「这就是当前权限」。
-// 空数组的语义由 CP 自己的 capSource 决定（D-1109）：baseline = 跟随角色基线，不是「无工具权限」。
-describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
+// 空数组的语义由 CP 自己的 capSource 决定：baseline = 跟随角色基线，不是「无工具权限」。
+describe("WorkspaceAgentsPanel cap snapshot provenance", () => {
     const base = {
         principalId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
         name: "snapshot agent",
@@ -1608,7 +1608,7 @@ describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
         expect(sourceBadge(wrapper).text()).toBe(tt("workspace.agentCapExplicit"));
     });
 
-    it("a response without capSource invents no provenance (pre-D-1109 rows unchanged)", async () => {
+    it("a response without capSource invents no provenance", async () => {
         const wrapper = await mountWith({ ...base, permissionsSnapshot: [] });
         expect(sourceBadge(wrapper).exists()).toBe(false);
         expect(wrapper.get('[data-testid="workspace-agent-cap-empty"]').text()).toBe(
@@ -1639,11 +1639,11 @@ describe("WorkspaceAgentsPanel cap snapshot provenance (task-417 P1-6)", () => {
 });
 
 /**
- * task-469（417 P1-6）：**live 生效权限面**。判据的核心不是「有没有渲染」，而是
+ * **live 生效权限面**。判据的核心不是「有没有渲染」，而是
  * **它与快照分得开**：夹具刻意让 live ≠ snapshot（两个方向都有），并断言两面**同时**各自显示自己的值。
- * 只断言「live 面存在」的话，把快照换个字段名喂进来也能绿（D-1281 空断言）。
+ * 只断言「live 面存在」的话，把快照换个字段名喂进来也能绿（空断言）。
  */
-describe("WorkspaceAgentsPanel live effective cap (task-469 / 417 P1-6)", () => {
+describe("WorkspaceAgentsPanel live effective cap", () => {
     const PID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
     const PID_B = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2";
     const GRANT_A = "g1f0c4d2-7b3e-4c55-8f10-aaaaaaaaaaa1";
@@ -1876,7 +1876,7 @@ describe("WorkspaceAgentsPanel live effective cap (task-469 / 417 P1-6)", () => 
         expect(wrapper.get('[data-testid="workspace-agent-effective-cap-error"]').text()).toBe(
             `${tt("workspace.agentEffectiveCapForbidden")}（FORBIDDEN）`,
         );
-        // 失败时**不渲染原子面**（回落快照会让「读了 live」与「显示快照」分不开，D-1281）。
+        // 失败时**不渲染原子面**（回落快照会让「读了 live」与「显示快照」分不开）。
         expect(wrapper.find('[data-testid="workspace-agent-effective-cap-atoms"]').exists()).toBe(
             false,
         );
@@ -1910,11 +1910,11 @@ describe("WorkspaceAgentsPanel live effective cap (task-469 / 417 P1-6)", () => 
         expect(apiMock.getWorkspaceAgentEffectiveCap).toHaveBeenCalledTimes(2);
     });
 });
-// ── task-44（D-1440 / A 方案）：深链 `?agent=<pid>` 的**落地端** ─────────────────────────
+// ── 深链 `?agent=<pid>` 的**落地端** ─────────────────────────
 // 判据④要的是「落地页能展开目标主体，不是只到面板顶」。面板不读 URL（三个宿主里两个没有
 // 路由），所以这条行为只能由 `expandPrincipalId` prop 驱动 —— 这里钉的就是它展开哪几段、
 // 以及**深链不能绕过写面门禁**。
-describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
+describe("WorkspaceAgentsPanel deep-link expansion", () => {
     const PRINCIPAL_ID = "12121212-1212-4212-8212-121212121212";
     const MISSING_ID = "34343434-3434-4434-8434-343434343434";
     const agent = {
@@ -2029,10 +2029,10 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
     });
 });
 
-// ── task-58：记忆开关的契约口径（缺省 = 关；整对象合并；读失败不画成开/关）────────────────
+// ── 记忆开关的契约口径（缺省 = 关；整对象合并；读失败不画成开/关）────────────────
 // 旧实现 `memoryEnabled = contextPolicy.memory.enabled !== false` + 注释「缺省=启用」与契约
 // 「缺省 false」相反 ⇒ 新主体 CP 判关、UI 画开，用户以为已开而实际从未打开。
-describe("WorkspaceAgentsPanel task-58 memory toggle contract", () => {
+describe("WorkspaceAgentsPanel memory toggle contract", () => {
     const PRINCIPAL_ID = "abababab-abab-4bab-8bab-abababababab";
     const SWITCH = `[data-testid="agent-memory-enabled-${PRINCIPAL_ID}"]`;
     const NO_TYPES = `[data-testid="agent-memory-no-types-${PRINCIPAL_ID}"]`;
@@ -2142,7 +2142,7 @@ describe("WorkspaceAgentsPanel task-58 memory toggle contract", () => {
     });
 });
 
-describe("WorkspaceAgentsPanel task-134 委派的子会话（workspace 级权威读面）", () => {
+describe("WorkspaceAgentsPanel 委派的子会话（workspace 级权威读面）", () => {
     const PRINCIPAL_ID = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
     const TOGGLE = `[data-testid="agent-delegated-toggle-${PRINCIPAL_ID}"]`;
     const COUNT = `[data-testid="agent-delegated-count-${PRINCIPAL_ID}"]`;
@@ -2305,8 +2305,8 @@ describe("WorkspaceAgentsPanel task-134 委派的子会话（workspace 级权威
     });
 });
 
-// task-1026 F24：卡片首屏不再平铺裸标识；标识只在「技术详情」展开后出现。
-describe("WorkspaceAgentsPanel card copy (task-1026 F24)", () => {
+// 卡片首屏不再平铺裸标识；标识只在「技术详情」展开后出现。
+describe("WorkspaceAgentsPanel card copy", () => {
     const row = {
         principalId: "77777777-7777-4777-8777-777777777777",
         name: "helper",

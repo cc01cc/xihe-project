@@ -10,7 +10,7 @@ import UserQuestionsEntry from "../UserQuestionsEntry.vue";
 import type * as apiModule from "../../../../composables/api";
 
 /**
- * PLAN-0660 T5.21/T5.22 —— B-7「全局导航入口」的接线事实。
+ * 全局导航入口的接线事实。
  *
  * 这组用例只钉入口本身的四件事：零态不占位、徽标取**服务端** `pendingCount`、展开能看到卡片、
  * 加载失败/无权限有文案。四态渲染与不可信文本由 `UserQuestionCard.spec.ts` 覆盖，hint 幂等由
@@ -59,7 +59,7 @@ beforeEach(() => {
     listQuestions.mockResolvedValue({ items: [], pendingCount: 0 });
 });
 
-describe("UserQuestionsEntry（PLAN-0660 T5.21 全局导航入口）", () => {
+describe("UserQuestionsEntry", () => {
     it("没有欠答时完全不占位（注意力预算：L2 低频面不常驻）", () => {
         const entry = mountEntry();
         expect(entry.find("[data-testid=sidebar-user-questions]").exists()).toBe(false);

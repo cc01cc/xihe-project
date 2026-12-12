@@ -7,7 +7,7 @@ import {
 } from "../../../components/ui/collapsible";
 
 /**
- * task-1133 要求 1（A-06/F26）：工作区 ID / 原始执行后端的「技术详情」折叠块。
+ * 工作区 ID / 原始执行后端的「技术详情」折叠块。
  *
  * <p>折叠态由 reka `Presence` 卸载内容 ⇒ 首屏 DOM 里既没有 36 位 UUID，也没有
  * `windows-mxc` 这类原始标识。抽成组件是因为设置页可编辑/只读两种形态都要同一块，

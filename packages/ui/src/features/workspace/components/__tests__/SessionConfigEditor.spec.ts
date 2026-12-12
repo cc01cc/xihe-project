@@ -150,7 +150,7 @@ beforeEach(() => {
     });
 });
 
-describe("task-1861 SessionConfigEditor", () => {
+describe("SessionConfigEditor", () => {
     it.each([
         ["INSTANCE_ONLY", "Only configurable at the instance level"],
         ["ENV_LOCKED", "Locked by an environment variable"],

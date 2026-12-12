@@ -8,7 +8,7 @@ import { useConfigStore } from "../../../stores/config";
 import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
 
 /**
- * 工作区设置页的「配置」tab（PLAN-0773 `M4-1` / `task-190`，形态 `42A`=直连既有端点）。
+ * 工作区设置页的「配置」tab（直连既有端点）。
  *
  * <p><b>为什么只渲染 `layer="workspace"`</b>：这一页要的就是**本工作区这一层**的可写域，
  * 而「哪些域属于这一层」的唯一来源是 `LAYER_DOMAINS`（`stores/config.ts`，CP
@@ -24,7 +24,7 @@ import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
  * 与 `ConfigSettings.vue` 的实例/用户层同一套 store 方法（`loadLayerDomains`）。</p>
  *
  * <p><b>写权限口径（待确认项，明写不藏）</b>：per-workspace 写面在 CP 侧由工作区角色门
- * （`tasks.md:215` 记的 `V157` / `WorkspaceWriteGuard.java:104`）裁定，UI 侧目前用
+ * （判据记在 `WorkspaceWriteGuard.java:104`）裁定，UI 侧目前用
  * `canManageWorkspace` 做只读镜像（**不是**新发明能力原子；若 CP 的门实际更细，这里要跟着改）。</p>
  */
 const { t } = useI18n();
@@ -36,14 +36,14 @@ const failed = ref(false);
 const workspaceId = readActiveWorkspaceId();
 
 /**
- * task-1863: the workspace identity comes from the tab route, not from this panel's props.
+ * The workspace identity comes from the tab route, not from this panel's props.
  * Capturing it once keeps every read/write in this mounted panel on the same workspace.
  */
 
 const readonly = computed(() => !auth.canManageWorkspace);
 
 onMounted(async () => {
-    // task-472（D-1367，健壮性/潜在缺陷）：只读判据 `readonly` 来自 `/me/permissions` 投影
+    // 只读判据 `readonly` 来自 `/me/permissions` 投影
     // （`canManageWorkspace`，auth.ts:261-265），面板必须**自己确保它被加载** —— 否则
     // `user.capabilities` 缺失或过期的主体（cached pre-upgrade / 深链）在这里恒只读，
     // 页面不自给自足。**void 而不 await**：投影失败不得挡住配置域加载，且该 promise
@@ -58,7 +58,7 @@ onMounted(async () => {
         await configStore.loadLayerDomains("workspace", { workspaceId });
         failed.value = false;
     } catch {
-        // 失败必须显式呈现（BL-619 的教训：失败不许变成「看起来在加载」）。
+        // 失败必须显式呈现（失败不许变成「看起来在加载」）。
         failed.value = true;
     } finally {
         loading.value = false;

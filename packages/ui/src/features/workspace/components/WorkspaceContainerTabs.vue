@@ -26,7 +26,7 @@ import {
 } from "./workbench/workbenchTabDragScope";
 
 /**
- * task-174（S2b）容器内页签行 —— **同一组件两实例**（左树容器 / 中内容容器）。
+ * 容器内页签行 —— **同一组件两实例**（左树容器 / 中内容容器）。
  *
  * 为什么是受控子件而不是自己去读布局：布局事实的唯一 writer 是 dockview 序列化那一路
  * （`useWorkspaceLayout`），容器归属由 `lib/containers.ts#containerOf` 纯派生。
@@ -45,18 +45,18 @@ const props = withDefaults(
         /**
          * 无页签时是否仍渲染这一行（默认 `false`）。
          *
-         * <p>task-1409：右栏在没有页签时仍需要行内的「+」把面板加回来，所以它显式打开；
+         * <p>右栏在没有页签时仍需要行内的「+」把面板加回来，所以它显式打开；
          * 中栏没有这种需求 —— 空就整行不渲染，不再出现「此容器暂无页签」这种占一整行的空壳。</p>
          */
         emptyRow?: boolean;
         /**
-         * task-155：溢出策略上限（可见页签数），照右栏 WorkspaceDock 的既有形态（上限 + 下拉）。
+         * 溢出策略上限（可见页签数），照右栏 WorkspaceDock 的既有形态（上限 + 下拉）。
          * 不传 = 全部渲染（既有行为）：右栏行在 WorkspaceDock 内自切 rowTabs/overflowTabs 不传，
          * 树行只有 1 页签不传 —— 今天只有 main 行调用方会传。
          */
         maxVisibleTabs?: number;
         /**
-         * D-1777/D-1778 §8 第 1 步：右栏行页签 testid 沿用既有 dock-tab-* 契约（src+e2e 66+
+         * 右栏行页签 testid 沿用既有 dock-tab-* 契约（src+e2e 66+
          * 消费点，不得改名），故可传前缀覆盖默认的 workspace-container-tab-<container>-<id>。
          */
         testidPrefix?: string;
@@ -64,14 +64,14 @@ const props = withDefaults(
         closeTestidPrefix?: string;
         /** true = 只有 active 页签渲染 close 按钮（dock 行语义， today 只给 active 页签）。 */
         closeActiveOnly?: boolean;
-        /** task-1484 / task-1491：页签等分容器宽度（所有容器行默认启用）。 */
+        /** 页签等分容器宽度（所有容器行默认启用）。 */
         equalWidth?: boolean;
         /**
-         * 右栏紧凑形态（task-2165 / WUI-009）：不预留 32px 关闭位、不设 72px 最小宽。
+         * 右栏紧凑形态：不预留 32px 关闭位、不设 72px 最小宽。
          * 只影响宽度预算；页签身份 / testid / 关闭键全部保留。
          */
         compact?: boolean;
-        /** task-1484 / task-1491：非 active 页签也渲染 close 按钮并预留位置。 */
+        /** 非 active 页签也渲染 close 按钮并预留位置。 */
         reserveClose?: boolean;
         /** 单测可直接覆盖；产品路径由 WorkspaceWorkbench provide 的 scope 提供。 */
         scopeKey?: string;
@@ -88,13 +88,13 @@ const emit = defineEmits<{
     /** 判定不在这里做：只有调用方知道「一共有哪些行」，本组件只上报按键事实。 */
     (event: "row-key", payload: ContainerRowKeyPayload): void;
     (event: "tab-auxclick", tabId: string, event_: MouseEvent): void;
-    /** task-1484：页签列表实测宽度（供调用方按宽度重算溢出）。 */
+    /** 页签列表实测宽度（供调用方按宽度重算溢出）。 */
     (event: "list-resize", width: number): void;
-    /** task-1527：同容器内移动一位（键盘 Alt+←/→、右键菜单）。 */
+    /** 同容器内移动一位（键盘 Alt+←/→、右键菜单）。 */
     (event: "tab-move", payload: { id: string; delta: number }): void;
-    /** task-1527：送到另一个容器（键盘 Alt+Shift+←/→、右键菜单）。 */
+    /** 送到另一个容器（键盘 Alt+Shift+←/→、右键菜单）。 */
     (event: "tab-transfer", payload: { id: string }): void;
-    /** task-1527：拖拽落下（同容器重排 + 跨容器迁移共用一条载荷）。 */
+    /** 拖拽落下（同容器重排 + 跨容器迁移共用一条载荷）。 */
     (
         event: "tab-drop",
         payload: {
@@ -113,11 +113,11 @@ const MOVE_KEY_DIRECTIONS: Readonly<Record<string, MoveDirection>> = {
 };
 
 /**
- * task-184：只在**页签行内**接管键盘（`D-1600` ①）。
+ * 只在**页签行内**接管键盘。
  *
  * <p>为什么限定作用域而不是全局监听：`Ctrl+Alt+ArrowUp/Down` 是 CodeMirror `defaultKeymap`
  * 的 `addCursorAbove/Below`（`@codemirror/commands`），编辑器拿焦点时这些键必须归编辑器；
- * 页签行里没有编辑器 ⇒ 在行内接管既拿到了键、又不会与编辑器抢（`D-1600` ①的裁定理由）。
+ * 页签行里没有编辑器 ⇒ 在行内接管既拿到了键、又不会与编辑器抢。
  * `F6` 不要求修饰键，但同样只在行内上报 —— 行外按 F6 是浏览器/OS 的事。</p>
  */
 function onRowKeydown(event: KeyboardEvent): void {
@@ -154,14 +154,14 @@ function closeAriaLabel(label: string): string {
     return te("tabs.close") ? t("tabs.close", { label }) : `${t("workspace.tabClose")} ${label}`;
 }
 
-// D-1777/D-1778：容器集合 = {main, right}。`tree` 不再是容器（树是右栏的面板），
+// 容器集合 = {main, right}。`tree` 不再是容器（树是右栏的面板），
 // 这里只认 main/right 两种值域。
 const containerLabel = computed(() =>
     props.containerId === "right" ? t("workspace.containerRight") : t("workspace.containerMain"),
 );
 
 /**
- * task-38（DSD-1490「定语 + 导航」/ 命名缺口）：本行是 nav 地标，landmark 名必须是**部件名**
+ * 本行是 nav 地标，landmark 名必须是**部件名**
  * （主栏容器页签行 / 右栏容器页签行），不复用容器名（那会让地标名变成「主栏」这种容器名），
  * 也不得用疑问句。可见的容器名仍走 `containerLabel`（`workspace-container-label` 节点）。
  */
@@ -184,12 +184,12 @@ function closeTestid(id: string): string {
 }
 
 /**
- * task-17 W-1（自审批01）：单 tab 且与容器标签同名 ⇒ 视觉上去掉容器标签，只留 tab。
- * 典型形态是树容器（恒单 tab「文件树」）——原先 nav 标签 + tab 画出「文件树 文件树」双标。
+ * 单 tab 且与容器标签同名 ⇒ 视觉上去掉容器标签，只留 tab。
+ * 典型形态是树容器（恒单 tab「文件树」）：nav 标签 + tab 会画出「文件树 文件树」双标。
  * 可访问名不丢：nav 的 aria-label 仍是容器名；tab 文本照常可读。
  * 主容器单 tab（如仅一个会话）标签不同名 ⇒ 不受影响，容器标识保留。
  *
- * task-100 起容器标签本身已视觉隐藏（sr-only），视觉双标不可能再复现；本 computed 现在只决定该节点
+ * 容器标签本身已视觉隐藏（sr-only），视觉双标不可能再复现；本 computed 现在只决定该节点
  * 是否存在于 DOM（保持既有 DOM 契约与「同名单 tab ⇒ 节点不存在」的 spec 断言）。
  */
 const singleTabRedundant = computed(
@@ -197,7 +197,7 @@ const singleTabRedundant = computed(
 );
 
 /**
- * task-155：溢出切分（照右栏 WorkspaceDock 的既有形态）。不传上限 ⇒ 全部可见、无下拉，
+ * 溢出切分（照右栏 WorkspaceDock 的既有形态）。不传上限 ⇒ 全部可见、无下拉，
  * 既有调用方（右栏/树行）行为不变。溢出页签不在 DOM ⇒ 行内方向键到不了它们，
  * 与右栏行今天的限制同形（可达性由下拉补，不靠键盘遍历）。
  */
@@ -244,7 +244,7 @@ const activeTab = computed<string>({
 });
 
 /* ------------------------------------------------------------------------- *
- * task-1527：页签拖拽 / 键盘移位 / 右键菜单
+ * 页签拖拽 / 键盘移位 / 右键菜单
  *
  * 同容器重排与跨容器迁移都只上报**事实**（`tab-drop` / `tab-move` / `tab-transfer`），
  * 顺序与容器归属的写入仍归 `WorkspaceWorkbench` —— 本组件不读布局、不写持久化。
@@ -433,7 +433,7 @@ function chooseMenuTransfer(): void {
         @drop="onRowDrop"
     >
         <!--
-            task-100（用户 2026-11-19）：容器名对用户没有信息量，改视觉隐藏。
+            容器名对用户没有信息量，改视觉隐藏。
             DOM 与 data-testid 保留（灰盒读数与既有 spec 依赖），可访问名也不丢：nav 的 aria-label 仍是容器名。
             `w-0!` 不是冗余：Tailwind v4 的 `sr-only` 自身是 width:1px，而本卡判据要求 offsetWidth === 0。
             隐藏后该节点 absolute（不在 flex 流里）⇒ 不会多出 nav 的 gap-1 间距，行高仍由 nav 的 h-8 = 32px 决定。
@@ -447,8 +447,8 @@ function chooseMenuTransfer(): void {
         </span>
         <Tabs :id="domId" :model-value="activeTab" class="min-w-0 flex-1 items-stretch">
             <!--
-                task-26（可用性缺陷）：页签条必须是**真的可收缩区**，不得再让芯片画到行尾 actions（含「+」）上面。
-                改前 `TabsList` 是 `inline-flex w-fit`（components/ui/tabs/index.ts:12-24）且无裁剪：
+                页签条必须是**真的可收缩区**，不得再让芯片画到行尾 actions（含「+」）上面。
+                `TabsList` 若是 `inline-flex w-fit`（components/ui/tabs/index.ts:12-24）且无裁剪：
                 右栏 3 芯片 + active 芯片的关闭键（+28px）时条带 intrinsic 宽 232px > 可用 200px，
                 芯片直接盖住 `+`（实测命中 `dock-tab-code`，鼠标点击撞 intercepts pointer events）。
                 这里三件事一起做：① `max-w-full` 把条带上限钉在 Tabs 盒宽；② 芯片可收缩（见下方
@@ -507,8 +507,8 @@ function chooseMenuTransfer(): void {
                             @click="emit('select', tab.id)"
                         >
                             <!--
-                            task-52 / batch-02 ②（P1-3，`D-1703`）：**同名不同物**要能在视觉上分开。
-                            侧栏会话行与本页签行渲染的是**同一个 title**，原先两者外观要素几乎一致
+                            **同名不同物**要能在视觉上分开。
+                            侧栏会话行与本页签行渲染的是**同一个 title**，若外观要素几乎一致
                             ⇒ 用户分不清「这一行是会话（点进去换会话）」还是「这是页签（换容器内视图）」。
                             这里加一个「窗口」图标（`AppWindow`）作为**页签身份**：
                             与侧栏会话行的对话气泡（`MessageSquareText`）语义相对 —— 页签=窗口、
@@ -522,10 +522,10 @@ function chooseMenuTransfer(): void {
                             <span class="min-w-0 truncate">{{ tab.label }}</span>
                         </TabsTrigger>
                         <!--
-                        task-89（触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：`p-0.5` + `size-3`
+                        （触控目标，WCAG 2.2 SC 2.5.8 ≥24×24）：`p-0.5` + `size-3`
                         ⇒ 14×14，与左邻 `workspace-container-tab-` 本体矩形距 7 ⇒ 是真缺陷。
-                        `min-h-7 min-w-7` = 7 步 × `--spacing`；D-1842 起 4px 栅格 ⇒ **28px**
-                        命中盒（3.5px 栅格时代是 24.5px）；`X` 图标仍 size-3 不放大。
+                        `min-h-7 min-w-7` = 7 × `--spacing`（4px）= **28px**
+                        命中盒；`X` 图标仍 size-3 不放大。
                     -->
                         <button
                             v-if="
@@ -551,8 +551,8 @@ function chooseMenuTransfer(): void {
             </div>
         </Tabs>
         <!--
-            task-155：溢出下拉（照右栏 WorkspaceDock 的既有形态：上限 + 下拉 + 计数）。
-            挂在 Tabs 之后、actions 槽（task-97「+」与窗口控件）之前 —— 它是页签条控件，
+            溢出下拉（照右栏 WorkspaceDock 的既有形态：上限 + 下拉 + 计数）。
+            挂在 Tabs 之后、actions 槽（「+」与窗口控件）之前 —— 它是页签条控件，
             与右栏 dock-overflow-trigger 同语义；不传 maxVisibleTabs 时整块不渲染（既有行为）。
         -->
         <div v-if="hasOverflow" class="relative shrink-0">
@@ -601,8 +601,8 @@ function chooseMenuTransfer(): void {
             </div>
         </div>
         <!--
-            task-65 A 段（§8 第 1 步）：右栏行复用既有 WorkspaceContainerTabs，行尾 actions 插槽放
-            mode/focus/close 三键（替代原 WorkspaceDock 自造 tablist 条内那三个按钮）。插槽必须挂在
+            右栏行复用既有 WorkspaceContainerTabs，行尾 actions 插槽放
+            mode/focus/close 三键。插槽必须挂在
             nav 内、Tabs 之后，否则三键会被看成容器页签（行内 role=tab 计数与 aria-current 都要干净）。
         -->
         <div class="ml-auto flex shrink-0 items-center gap-1">
