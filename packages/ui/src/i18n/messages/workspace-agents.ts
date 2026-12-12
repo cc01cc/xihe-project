@@ -1,5 +1,5 @@
 /**
- * task-1062 · workspace 域分片（根键 `workspace`），属 会话智能体：候选/能力快照/记忆/RBAC/委派/原子名。
+ * workspace 域分片（根键 `workspace`），属 会话智能体：候选/能力快照/记忆/RBAC/委派/原子名。
  * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard workspace --write` 生成，勿手改。
  */
@@ -71,8 +71,8 @@ export const shardMessages = {
         agentCapSnapshotLabel: "冻结上限快照",
         agentCapSnapshotHint:
             "下列徽标是 CP 在绑定时记录的冻结上限快照，不是当前生效权限；当前生效权限在打开「编辑工作区授权」时实时读取并单独标注。",
-        // task-469（417 P1-6）：live 生效权限面。**与快照两套文案**，不共用 —— 共用会让用户
-        // 把「冻结上限」与「现在实际能做什么」读成同一件事（D-1281）。
+        // live 生效权限面。**与快照两套文案**，不共用 —— 共用会让用户
+        // 把「冻结上限」与「现在实际能做什么」读成同一件事。
         agentEffectiveCapLabel: "当前生效权限（实时）",
         agentEffectiveCapHint:
             "这是 CP 实时求值的结果，与上方冻结上限快照不是同一件事；快照是绑定时记录的上限。",
@@ -115,7 +115,7 @@ export const shardMessages = {
         agentCapInheritHint:
             "继承态跟随该主体的授权基线，不可逐个改；要逐项限定请切「显式指定权限」。",
         agentCapZeroHint: "一个都不勾 = 显式零权限（CP 记 capSource=explicit），不是「用基线」。",
-        // task-959 / R38：工作区维度（MCP 访问 + 访问预设导入）。
+        // 工作区维度（MCP 访问 + 访问预设导入）。
         agentMcpTitle: "MCP",
         agentMcpLoading: "加载中…",
         agentMcpEmpty: "本工作区还没有 MCP server",
@@ -153,7 +153,7 @@ export const shardMessages = {
         disableAgent: "禁用",
         confirmAgentDisable: "再次点击确认禁用",
         agentDisableConsequence: "禁用后新会话不能再选择该智能体，已存在的会话不受影响。",
-        // PLAN-0629 M1-4 C：只读记忆面（写入属 M1-5/M2，文案必须说明"只有查看"）。
+        // 只读记忆面（写入在 memory 写权限下开放，文案必须说明"只有查看"）。
         agentMemoryTitle: "记忆",
         agentMemoryReadonlyBadge: "只读",
         agentMemoryReadonlyHint: "当前只有查看；记忆写入在后续版本开放（写入需记忆写入权限授权）。",
@@ -162,7 +162,7 @@ export const shardMessages = {
         agentMemoryLoadFailed: "记忆加载失败",
         agentMemoryNotFound: "无权限查看该主体的记忆，或该主体不存在",
         agentMemoryRetry: "重试",
-        // PLAN-0667 M3：agent 主体角色 / 技能区块（D5(b) 派生原子只给摘要）。
+        // agent 主体角色 / 技能区块（派生原子只给摘要）。
         agentRolesTitle: "授权",
         agentSkillsTitle: "技能",
         agentRbacReadonlyBadge: "只读",
@@ -183,7 +183,7 @@ export const shardMessages = {
         agentSkillSourceInstance: "实例技能",
         agentSkillScopeInstance: "实例级",
         agentSkillScopeWorkspace: "工作区级",
-        // task-134（D-1785）：委派的子会话（**禁止**写成「分身/实例」，D-1780）。
+        // 委派的子会话（**禁止**写成「分身/实例」）。
         // 计数来自 CP 权威读面（workspace 维度）；不可读行仍然计数，只是标题不显示。
         agentDelegatedTitle: "委派的子会话",
         agentDelegatedCount: "{count} 个委派的子会话",
@@ -212,7 +212,7 @@ export const shardMessages = {
         agentRbacNotFound: "授权或技能不存在，或无权查看",
         agentMemoryPinned: "置顶",
         agentMemoryUpdatedAt: "更新于",
-        // PLAN-0629 M1-5：写入面（v2 裁定：无 profile/fact 分类、删除=归档、二态用 Switch）。
+        // 写入面（无 profile/fact 分类、删除=归档、二态用 Switch）。
         agentMemoryWritableBadge: "可编辑",
         agentMemoryCreateOpen: "＋ 新增记忆",
         agentMemoryContentLabel: "内容",
@@ -225,7 +225,7 @@ export const shardMessages = {
         agentMemoryOriginManual: "来源：手动",
         agentMemoryOriginRun: "来源：运行",
         agentMemoryEnabledToggle: "启用记忆",
-        // task-58：契约里 `types: []` 等价"记忆实际不写入" ⇒ 开关是开但不生效时照实说一句。
+        // 契约里 `types: []` 等价"记忆实际不写入" ⇒ 开关是开但不生效时照实说一句。
         // 不把开关画成"关"：那会让用户点了没反应（静默失败），比看不懂更糟。
         agentMemoryNoTypes: "已开启，但没有选中记忆类型，因此不会写入任何内容。",
         agentMemoryDisabledHint: "已关闭：记忆不再注入上下文；内容保留，重新打开立即恢复。",
@@ -332,7 +332,7 @@ export const shardMessages = {
         agentActionExec: "执行命令",
         agentActionNetwork: "网络访问",
         agentActionCredential: "凭据访问",
-        // task-949 / R78：canonical 原子只用于 API/审计，界面一律走这些可读词。
+        // canonical 原子只用于 API/审计，界面一律走这些可读词。
         agentActionCredentialUse: "使用凭据",
         agentActionCredentialReveal: "查看凭据明文",
         agentActionCredentialManage: "管理凭据",
@@ -447,7 +447,7 @@ export const shardMessages = {
         agentCapSnapshotLabel: "Frozen cap snapshot",
         agentCapSnapshotHint:
             "The badges below are the frozen cap snapshot CP recorded at binding time, not the permissions in effect now. Effective permissions are read live and labelled separately when you open “Edit workspace authorization”.",
-        // task-469 (417 P1-6): live effective-cap face. Separate copy from the snapshot on purpose.
+        // Live effective-cap face. Separate copy from the snapshot on purpose.
         agentEffectiveCapLabel: "Effective permissions (live)",
         agentEffectiveCapHint:
             "This is CP's live evaluation, not the same thing as the frozen cap snapshot above; the snapshot is the ceiling recorded at binding time.",
@@ -492,7 +492,7 @@ export const shardMessages = {
             "Inherited mode follows this Agent's authorization baseline and is not editable per atom; switch to “Specify permissions explicitly” to narrow it.",
         agentCapZeroHint:
             "Not selecting any permission means an explicit zero cap (CP records capSource=explicit), not “use the baseline”.",
-        // task-959 / R38: the workspace dimension (MCP access + access-preset import).
+        // The workspace dimension (MCP access + access-preset import).
         agentMcpTitle: "MCP",
         agentMcpLoading: "Loading…",
         agentMcpEmpty: "This workspace has no MCP servers yet",
@@ -535,7 +535,7 @@ export const shardMessages = {
         confirmAgentDisable: "Click again to confirm disable",
         agentDisableConsequence:
             "After disabling, new sessions cannot select this Agent; existing sessions are unaffected.",
-        // PLAN-0629 M1-4 C: read-only memory surface (writes land in M1-5/M2).
+        // Read-only memory surface (writes open under the memory write permission).
         agentMemoryTitle: "Memory",
         agentMemoryReadonlyBadge: "Read-only",
         agentMemoryReadonlyHint:
@@ -546,7 +546,7 @@ export const shardMessages = {
         agentMemoryLoadFailed: "Failed to load memory",
         agentMemoryNotFound: "You cannot view this agent's memory, or the agent does not exist",
         agentMemoryRetry: "Retry",
-        // PLAN-0667 M3: agent role / skill sections (D5(b): derived atoms as a summary only).
+        // Agent role / skill sections (derived atoms as a summary only).
         agentRolesTitle: "Authorization",
         agentSkillsTitle: "Skills",
         agentRbacReadonlyBadge: "Read-only",
@@ -567,7 +567,7 @@ export const shardMessages = {
         agentSkillSourceInstance: "Instance skill",
         agentSkillScopeInstance: "Instance scope",
         agentSkillScopeWorkspace: "Workspace scope",
-        // task-134 (D-1785): delegated child sessions — never "instances"/"clones" (D-1780).
+        // Delegated child sessions — never "instances"/"clones".
         // Counts come from the authoritative CP read face (workspace scope); an unreadable row is
         // still counted, only its title stays hidden.
         agentDelegatedTitle: "Delegated child sessions",
@@ -603,7 +603,7 @@ export const shardMessages = {
             "The authorization preset or skill does not exist, or you cannot view it",
         agentMemoryPinned: "Pinned",
         agentMemoryUpdatedAt: "Updated",
-        // PLAN-0629 M1-5: write surface (v2: no profile/fact, delete = archive, Switch for booleans).
+        // Write surface (no profile/fact split, delete = archive, Switch for booleans).
         agentMemoryWritableBadge: "Editable",
         agentMemoryCreateOpen: "+ New memory",
         agentMemoryContentLabel: "Content",
@@ -617,7 +617,7 @@ export const shardMessages = {
         agentMemoryOriginManual: "Source: manual",
         agentMemoryOriginRun: "Source: run",
         agentMemoryEnabledToggle: "Memory on",
-        // task-58: the contract treats `types: []` as "memory writes nothing", so say it plainly
+        // The contract treats `types: []` as "memory writes nothing", so say it plainly
         // when the switch is on but inert. Do NOT render the switch as off — that would make a
         // click appear to do nothing.
         agentMemoryNoTypes: "On, but no memory type is selected, so nothing is written.",

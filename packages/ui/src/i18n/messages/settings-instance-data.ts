@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 配置锁/管理员锁、导入导出、MCP 服务器、知识库/技能/实例资源。
+ * settings 域分片（根键 `settings`），属 配置锁/管理员锁、导入导出、MCP 服务器、知识库/技能/实例资源。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -53,8 +53,8 @@ export const shardMessages = {
         import: "导入",
         exportSettings: "导出设置",
         exportChats: "导出会话",
-        // task-76：CP 无批量会话导出能力（只有单会话 Markdown 导出 + 孤儿 service），
-        // 故该按钮改为停用 + 常显此说明。措辞只说当前可做的动作，不写「即将支持」这类未来态。
+        // CP 无批量会话导出能力（只有单会话 Markdown 导出 + 孤儿 service），
+        // 故该按钮停用 + 常显此说明。措辞只说当前可做的动作，不写「即将支持」这类未来态。
         exportChatsUnavailable:
             "批量会话导出暂未实现；需要导出单个会话时，在会话输入框里发送 {command} 命令（下载 Markdown 文件）。",
         noDocuments: "暂无文档",
@@ -116,7 +116,7 @@ export const shardMessages = {
         import: "Import",
         exportSettings: "Export Settings",
         exportChats: "Export Sessions",
-        // task-76: CP has no bulk session export (only per-session Markdown export + an
+        // CP has no bulk session export (only per-session Markdown export + an
         // unwired orphan service), so this button is disabled with this copy shown. The copy
         // states what is possible today, never a "coming soon" future tense.
         exportChatsUnavailable:

@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 明暗/语言/布尔与 JSON 选项、配置来源与继承摘要。
+ * settings 域分片（根键 `settings`），属 明暗/语言/布尔与 JSON 选项、配置来源与继承摘要。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -66,16 +66,15 @@ export const shardMessages = {
         fieldUseSupervisor: "使用监督进程（Supervisor）",
         fieldProviderRequestFingerprint: "记录下发请求指纹（分层 hash，供两次运行比对）",
         fieldTheme: "主题",
-        // task-137（D-914 中文适配）：rag 3 键曾留英文（TODO(i18n) 未落位），补译；
-        // fieldMinScore 原本就有中文（"最低分"），不动。
+        // RAG 三个字段标签必须是中文；`fieldMinScore`「最低分」同批判据。
         fieldChunkSize: "分段长度",
         fieldTopK: "检索条数",
         fieldChunkOverlap: "分段重叠",
         fieldMinScore: "最低分",
         fieldWorkersDir: "工作进程目录（Workers）",
-        // task-285：标签改名不是 cosmetic。`models` 是**按模型的覆盖表**（LlmSummaryProvider
-        // 的 models.path(baseModel)，每行 pick 覆盖同名默认值），不只是窗口尺寸；旧标签
-        // 「模型窗口表」会让人以为这里只填窗口大小。
+        // 标签不是 cosmetic。`models` 是**按模型的覆盖表**（LlmSummaryProvider
+        // 的 models.path(baseModel)，每行 pick 覆盖同名默认值），不只是窗口尺寸；
+        // 叫「模型窗口表」会让人以为这里只填窗口大小。
         fieldCompactionModels: "按模型覆盖",
         ctxModelsHint:
             "每个模型可单独覆盖下面这些键，用来处理不同模型的上下文窗口差异；没填的键回落到上面的默认值。",
@@ -95,7 +94,7 @@ export const shardMessages = {
         ctxSummaryProviderLlm: "模型摘要",
         ctxSummaryProviderRule: "规则摘要",
         envLockedHint: "该键被环境变量覆盖：执行端使用 env 生效值，此处不可修改",
-        // task-386（D-1232）：消费层实例模型旁标注凭据归属（只展示，不改行为）。
+        // 消费层实例模型旁标注凭据归属（只展示，不改行为）。
         configOwnCredentialNote: "此模型将使用你自己的凭据",
         configSourceEnv: "环境变量锁定",
         configSourceWorkspace: "工作区层",
@@ -129,7 +128,7 @@ export const shardMessages = {
         configLockedByLayer: "由 {layer} 锁定",
         languageZh: "中文（zh-Hans）",
         languageEn: "English (en)",
-        // task-1405：上下文策略 13 项平铺时缺「这组什么时候生效、改错会怎样」。
+        // 上下文策略平铺时缺「这组什么时候生效、改错会怎样」。
         // 组说明 + 三个分组标签 + 逐键 tooltip 都在本分片；计数与默认值仍由组件计算。
         ctxGroupIntro:
             "当一次请求的输入占用超过「单次输入 Token 上限」时，会按软/硬阈值裁剪历史并生成摘要。改错这些值会直接导致上下文被过早截断，或摘要频繁失败/超时。留空表示使用代码默认值；没有默认值的键必须显式填写才会生效。",
@@ -304,7 +303,7 @@ export const shardMessages = {
         configLockedByLayer: "Locked by {layer}",
         languageZh: "中文 (zh-Hans)",
         languageEn: "English (en)",
-        // task-1405: the 13 model-config keys need a "when does this take effect / what breaks"
+        // The model-config keys need a "when does this take effect / what breaks"
         // note plus per-key tooltips; the counts and default values are still computed in the component.
         ctxGroupIntro:
             "When a request's input exceeds the per-request token limit, history is pruned and summarized according to the soft/hard thresholds. Wrong values truncate context too early or make summaries fail or time out. Blanks fall back to built-in defaults; keys without a default must be set explicitly.",

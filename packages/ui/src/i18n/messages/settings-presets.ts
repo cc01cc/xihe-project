@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 权限预设（Presets）列表/编辑/绑定/漂移。
+ * settings 域分片（根键 `settings`），属 权限预设（Presets）列表/编辑/绑定/漂移。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -60,7 +60,7 @@ export const shardMessages = {
         presetsEditorDisplayNameRequired: "请填写显示名",
         presetsEditorAtomsRequired: "请至少选择一个原子",
         presetsEditorCatalogUnavailable: "原子目录未加载，无法编辑原子。",
-        /* task-126：资源前缀（task-81 收窄写面）—— 只做省粘贴，不做本地预校验，
+        /* 资源前缀 —— 只做省粘贴，不做本地预校验，
                否则 CP 的 400/404/403 原文到不了用户。 */
         presetsEditorResourceLabel: "资源前缀",
         presetsEditorResourcePlaceholder: "fs:<workspace-uuid>[/<relative/path>]",
@@ -226,7 +226,7 @@ export const shardMessages = {
         presetsEditorDisplayNameRequired: "Enter a display name.",
         presetsEditorAtomsRequired: "Select at least one atom.",
         presetsEditorCatalogUnavailable: "The atom catalog is not loaded; atoms cannot be edited.",
-        /* task-126: workspace resource prefix (task-81 write surface). Paste helper only —
+        /* Workspace resource prefix. Paste helper only —
                no local pre-validation, or the CP's 400/404/403 detail never reaches the user. */
         presetsEditorResourceLabel: "Resource prefix",
         presetsEditorResourcePlaceholder: "fs:<workspace-uuid>[/<relative/path>]",

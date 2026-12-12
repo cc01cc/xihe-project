@@ -5,16 +5,16 @@ export { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "./locales.ts";
 export type { Locale } from "./locales.ts";
 
 /**
- * PLAN-0602: single place that resolves and applies the runtime locale.
+ * Single place that resolves and applies the runtime locale.
  *
- * <p>task-1440：规范值与回归别名表都在 `./locales.ts`（SSOT），本文件只负责把它们接到
- * vue-i18n 与 `<html lang>`，不再自持任何 locale 字面量。</p>
+ * <p>规范值与输入别名表都在 `./locales.ts`（SSOT），本文件只负责把它们接到
+ * vue-i18n 与 `<html lang>`，不自持任何 locale 字面量。</p>
  *
  * VueUse's `useLocalStorage` persists a string default as a RAW string (`xihe-language` = `en`),
  * but hand-edited or JSON-written files may hold the JSON-quoted form. Callers pass the
- * deserialized value here; `normalizeLocale` accepts either shape plus legacy aliases.
+ * deserialized value here; `normalizeLocale` accepts either shape plus the alias table.
  */
-/** Accepts the legacy JSON-quoted form (`"en"`) that hand-edited values use. */
+/** Accepts the JSON-quoted form (`"en"`) that hand-edited values use. */
 function stripJsonQuotes(value: string): string {
     if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
         try {
@@ -28,11 +28,12 @@ function stripJsonQuotes(value: string): string {
 }
 
 /**
- * 历史 / 外部输入 → 规范值（task-1440）。
+ * 持久化值或外部输入 → 规范 locale。
  *
- * <p><b>这是全仓唯一允许旧 locale 字面量出现的位置</b>（防复发门据此豁免本文件）：旧值一律小写，
- * `_` 视作 `-`，未知输入回落 {@link DEFAULT_LOCALE}。`check-locale-entry` 从本函数体抽取
- * `case "…"` 自动扩展输入域，别名一改判据自动跟随。</p>
+ * <p><b>这是全仓唯一允许输入别名出现的位置</b>（`check-locale-normalized` 据此豁免本文件）：
+ * 比较前一律小写、`_` 视作 `-`，未知输入回落 {@link DEFAULT_LOCALE}。
+ * 首屏脚本 `packages/ui/index.html` 另有一份同形别名表（在模块加载前设置 `lang`），
+ * 两处必须逐条对应，改一处要同批改另一处。</p>
  */
 export function normalizeLocale(raw: unknown): Locale {
     if (typeof raw !== "string") return DEFAULT_LOCALE;

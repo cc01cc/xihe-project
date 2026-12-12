@@ -3,11 +3,10 @@ import { i18n } from "../index";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "../locales";
 
 /**
- * task-52 / batch-02（P1-2，`D-1703`）：**用量行的三段文案不得是内部标记**。
+ * **用量行的三段文案不得是内部标记**。
  *
- * <p>现象（截图 `.tmp/xh/b02-10-chat-full.png`）：中文界面底部读出 `in 3591 · out 8 未映射 real`。
- * 用户看到的 `未映射` 是 CP `UsageCostMapper` 的内部标记（`costSource="unmapped"`），
- * `real` 是 `source` 的 wire 枚举值 —— 两个都是**我们的实现词汇**，不是他的话。</p>
+ * <p>`未映射` 是 CP `UsageCostMapper` 的内部标记（`costSource="unmapped"`），
+ * `real` 是 `source` 的 wire 枚举值 —— 两个都是**我们的实现词汇**，不是用户的话。</p>
  *
  * <p><b>为什么扫 locale 树而不是逐个渲染断言</b>（同 `terminology.spec.ts` / `settingsCopyRules.spec.ts`
  * 的既有口径）：同一批文案会被多处消费（会话页读出、`title` 悬停说明、未来的移动端），
@@ -15,9 +14,8 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from "../locales";
  * 扫描面**按命名空间前缀精确圈定**（`workspace.usage*` / `workspace.sessionDefaultTitle`），
  * 不做全树禁词 —— 全树扫会把 `fallback` 这类**命名空间名**（有子键、不是叶子值）一起误报。</p>
  *
- * <p><b>承重点（变异已实测）</b>：把 `workspace.usageCostUnmapped` 改回 `未映射` ⇒ 本文件第 1 条红；
- * 把 `usageSourceReal` 改回 `real` ⇒ 第 2 条红；把 `sessionDefaultTitle` 改回 `New Chat` ⇒ 第 3 条红。
- * 三条都点名了具体键，失败消息直接给出键路径。</p>
+ * <p><b>承重点</b>：把 `workspace.usageCostUnmapped` 改回 `未映射`、把 `usageSourceReal`
+ * 改回 `real`、把 `sessionDefaultTitle` 改回 `New Chat`，三条断言都会红并点名具体键。</p>
  *
  * <p>**刻意不钉的**：不校验译文措辞好不好（那是评审判断），只校验「不出现 wire 标记」这个
  * 可证伪的事实。译成「未定价」还是「暂无价格」都通过 —— 判据不该替设计定稿。</p>

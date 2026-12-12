@@ -20,7 +20,7 @@ export const messages = {
             errorForbidden: "没有查看待答问题的权限",
             loading: "加载中…",
             empty: "没有待你回答的问题",
-            // task-1579：全局「消息」页（/notifications）。这里只放页面自身的骨架文案；
+            // 全局「消息」页（/notifications）。这里只放页面自身的骨架文案；
             // 单条消息的字段语义仍复用上面 pending 行既有键，避免同一句话出现两种说法。
             pageTitle: "消息",
             pageDesc: "这里汇总所有在等你处理的事。",

@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 审批与上下文控制。
+ * chat 域分片（根键 `chat`），属 审批与上下文控制。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */
@@ -13,7 +13,7 @@ export const shardMessages = {
         approve: "确认",
         reject: "拒绝",
         approvalDescription: "智能体请求执行以下操作，请确认后继续：",
-        // PLAN-0665 M2 D5：多路审批串行，首卡显示「1/N 待批」。
+        // 多路审批串行，首卡显示「1/N 待批」。
         approvalQueueProgress: "第 {position}/{total} 张待批",
         approvalAction: "动作",
         approvalDetails: "参数预览",

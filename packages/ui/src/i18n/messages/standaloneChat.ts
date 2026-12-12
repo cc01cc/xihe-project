@@ -1,6 +1,6 @@
 export const messages = {
     "zh-Hans": {
-        // task-373 / `D-1228` + `D-1236`：独立会话（无工作区）的页与新建弹窗。
+        // 独立会话（无工作区）的页与新建弹窗。
         standaloneChat: {
             untitled: "未命名会话",
             loading: "正在加载会话…",
@@ -8,7 +8,7 @@ export const messages = {
         },
     },
     en: {
-        // task-373 / D-1228 + D-1236: the workspace-less session page and its create dialog.
+        // The workspace-less session page and its create dialog.
         standaloneChat: {
             untitled: "Untitled session",
             loading: "Loading session…",

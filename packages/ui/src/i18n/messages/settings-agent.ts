@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 智能体模板/角色/审批模式/分组配置/超时字段。
+ * settings 域分片（根键 `settings`），属 智能体模板/角色/审批模式/分组配置/超时字段。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -56,13 +56,12 @@ export const shardMessages = {
         fieldProviderEgressAllowedHosts: "允许的模型服务主机（逗号分隔）",
         fieldProviderEgressAllowLoopback: "允许回环地址",
         fieldProviderEgressAllowPrivate: "允许私网地址",
-        // task-227「合页不合域」：组页标题 + 一句「为什么三段在一页」的说明（用户判据是
+        // 「合页不合域」：组页标题 + 一句「为什么两段在一页」的说明（判据是
         // 「同一对象的相关配置一屏可达、零路由跳转」，不是「三个 tab 少点两次」）。
         groupModelConfig: "模型配置",
         groupModelConfigDesc:
             "连接与上下文策略两段在同一页，改完一段可直接看下一段；每段仍按各自的域单独保存。",
-        // task-485 / task-226 ③「智能体模板与角色应该放到智能体配置里」：智能体配置组页
-        // （两段：模板与角色 / 运行阈值；**域不合并**，各自按域保存与锁定）。
+        // 智能体配置组页（两段：模板与角色 / 运行阈值；**域不合并**，各自按域保存与锁定）。
         groupAgentConfig: "智能体配置",
         groupAgentConfigDesc:
             "智能体模板与角色、运行阈值两段在同一页；模板与角色按域保存，运行阈值仍是工作区可写的治理项。",

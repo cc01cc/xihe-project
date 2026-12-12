@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 实例 MCP 运行时下载代理设置。
+ * settings 域分片（根键 `settings`），属 实例 MCP 运行时下载代理设置。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -106,7 +106,7 @@ export const shardMessages = {
             saveFailed: "保存失败：{code}",
             configError: "当前配置不可用：{detail}",
         },
-        // task-1457：分区壳只留「标题 + 说明」两行；kicker 位保留但不再显示。
+        // 分区壳只留「标题 + 说明」两行；kicker 位保留但不显示。
         mcpCatalog: {
             title: "推荐 MCP",
             subtitle: "一键添加常用 MCP；需要 Node.js 或 OAuth 的条目会标注。",
@@ -269,7 +269,7 @@ export const shardMessages = {
             saveFailed: "Save failed: {code}",
             configError: "Current configuration is not usable: {detail}",
         },
-        // task-1457: section shell keeps title + description only; the kicker slot stays empty.
+        // Section shell keeps title + description only; the kicker slot stays empty.
         mcpCatalog: {
             title: "Recommended MCP",
             subtitle:

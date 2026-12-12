@@ -29,7 +29,7 @@ export const messages = {
             readinessMismatchAgentReadyConnectionNot:
                 "Agent 全局凭据已就绪，但本会话连接未验证通过：Agent 可运行，本会话所用连接仍需验证。",
             generatedAt: "更新于 {time}",
-            // task-112：回合的用量/预算读数（口径与「未记录 / 真实 0」的分辨见组件注释）。
+            // 回合的用量/预算读数（口径与「未记录 / 真实 0」的分辨见组件注释）。
             budget: {
                 title: "用量与预算",
                 tokenCount: "供应商真实累计",

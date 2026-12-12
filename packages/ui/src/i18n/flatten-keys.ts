@@ -4,21 +4,20 @@ import path from "node:path";
 import { mergeMessages, type I18nMessageSource } from "./shard-merge.ts";
 
 /**
- * task-1027 · 从按域拆分的 locale 模块里抽出**扁平键清单**（虚拟模块 `virtual:xihe-i18n-keys`）。
+ * 从按域拆分的 locale 模块里抽出**扁平键清单**（虚拟模块 `virtual:xihe-i18n-keys`）。
  *
- * <p>拆分后 `index.ts` 只剩聚合（对象展开），源文件里不再有字面量文案，所以不能再像
- * task-105 那样用 `new Function` 求值整个 `index.ts`（`export` 能剥，但无法解析 import）。
- * 改为：按 `index.ts` 的 import 顺序读取 `messages/<域>.ts`，逐域求值并合并 —— 合并顺序与
- * 拆分前的 `messages` 对象一致，因此扁平键清单**逐字节不变**（task-1027 的断言口径）。</p>
+ * <p>`index.ts` 只剩聚合（对象展开），源文件里没有字面量文案，因此不能求值整个 `index.ts`
+ * （`export` 能剥，但无法解析 import）。改为：按 `index.ts` 的 import 顺序读取
+ * `messages/<域>.ts`，逐域求值并合并，合并顺序与运行时 `index.ts` 完全一致。</p>
  *
  * <p>为什么仍用 `new Function`：这些域文件是纯对象字面量（无 import / 无运行时依赖），
- * 求值比手写 parser 更可靠，也与拆分前的做法同源。</p>
+ * 求值比手写 parser 更可靠。</p>
  *
- * <p>task-1062 · 大域分片：`messages/<域>.ts` 可再拆成多个平铺兄弟分片
- * （`settings-<组>.ts`），每片以 `i18nRoot` 声明自己挂在哪个顶层键下。分片之间**必须深合并**
- * （浅展开会静默丢键），实现复用 `shard-merge.ts` 与运行时 `index.ts` 的同一份。
- * 分片清单的单一来源是 `messages/<域>.shards.json`：本函数读取显式 import 顺序后，
- * 断言「清单里的分片一个不缺、根键一致、没有未登记的根分片」，避免清单与聚合入口分叉。</p>
+ * <p>大域分片：`messages/<域>.ts` 可再拆成多个平铺兄弟分片（`settings-<组>.ts`），每片以
+ * `i18nRoot` 声明自己挂在哪个顶层键下。分片之间**必须深合并**（浅展开会静默丢键），实现复用
+ * `shard-merge.ts` 与运行时 `index.ts` 的同一份。分片清单的单一来源是
+ * `messages/<域>.shards.json`：本函数读取显式 import 顺序后，断言「清单里的分片一个不缺、
+ * 根键一致、没有未登记的根分片」，避免清单与聚合入口分叉。</p>
  */
 
 interface LoadedDomainModule {
@@ -36,9 +35,9 @@ interface ShardManifest {
     groups: Array<{ file: string; keys: string[] }>;
 }
 
-// 三种聚合入口写法都要认：普通域 `import { messages as x }`、
-// 分片具名 `import { shardMessages as x }`（task-1108，取代 `import * as` 的值命名空间）、
-// 以及旧分片形态 `import * as x`（保留兼容，勿删 —— 回退时门不能失明）。
+// 聚合入口的两种写法都认：普通域 `import { messages as x }`、分片
+// `import { shardMessages as x }`；命名空间写法 `import * as x` 也接受，
+// 避免入口风格变化时域被静默跳过。
 const DOMAIN_IMPORT =
     /import\s*(?:\{\s*messages\s+as\s+\w+\s*\}|\{\s*shardMessages\s+as\s+\w+\s*\}|\*\s+as\s+\w+)\s*from\s*"\.\/messages\/([^"]+)"/g;
 
@@ -53,8 +52,8 @@ function loadDomainModules(i18nDir: string): LoadedDomainModule[] {
         const source = readFileSync(path.join(i18nDir, "messages", `${file}.ts`), "utf8");
         const body = source.replace(/\bexport\s+(const|let|var|function|class)\b/g, "$1");
         // 普通域导出 `messages`，分片导出 `shardMessages`（分片不在顶层声明根键，
-        // 否则 `check-i18n-key-invariant` 的「同 locale 根键唯一」扫描会把它们的第二层键
-        // 误当成根键、与真正的同名域（knowledge / loadFailed / importFailed）撞车）。
+        // 否则「同 locale 根键唯一」扫描会把它们的第二层键误当成根键、与真正的同名域
+        // （knowledge / loadFailed / importFailed）撞车）。
         const mod = new Function(
             `${body}\nreturn {` +
                 `messages: typeof shardMessages === "undefined" ? messages : shardMessages,` +

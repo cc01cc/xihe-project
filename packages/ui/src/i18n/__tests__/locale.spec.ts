@@ -28,7 +28,7 @@ describe("i18n locale resolution (PLAN-0602)", () => {
         expect(normalizeLocale(null)).toBe("zh-Hans");
         expect(normalizeLocale(undefined)).toBe("zh-Hans");
         expect(normalizeLocale({ locale: "en-US" })).toBe("zh-Hans");
-        // Legacy/hand-written JSON-quoted form is still resolved (store rewrites it to raw).
+        // Hand-written values may carry the JSON-quoted form; both shapes must resolve.
         expect(normalizeLocale(JSON.stringify("en-US"))).toBe("en");
         expect(normalizeLocale(JSON.stringify("zh-CN"))).toBe("zh-Hans");
     });

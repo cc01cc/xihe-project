@@ -10,7 +10,7 @@ import { I18nMergeConflictError, mergeMessages } from "../shard-merge";
 import { SUPPORTED_LOCALES } from "../locales";
 
 /**
- * task-1062：大域分片的合并语义 + 清单/分片/聚合入口/键集合四向一致。
+ * 大域分片的合并语义 + 清单/分片/聚合入口/键集合四向一致。
  * 这些断言都是「漏改必红」的形态：任何一片漏导入、丢键、根键写错都会失败。
  */
 

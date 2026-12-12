@@ -2,18 +2,17 @@ export const i18nRoot = "resources";
 
 export const shardMessages = {
     "zh-Hans": {
-        // PLAN-0772 M2：资源模块（搬出 /settings 之后的新顶层入口）。
-        // tab 文案写**所属主体**（我的 / 本工作区 / 全平台），不写层名 —— 这是用户 7/7 表态
-        // 里唯一被改的一条（Q4 技能也要分层），其余四屏沿用同一套措辞。
+        // 资源模块（顶层入口 /resources）。
+        // tab 文案写**所属主体**（我的 / 本工作区 / 全平台），不写层名；四屏沿用同一套措辞。
         navGroup: "资源",
         navGroupPersonal: "个人资源",
-        // task-1494：MCP 归到「工具」组（设计 §1）。阶段二（task-1566）在同一组加入
-        // 「内置工具」入口 —— 复用既有 tool-faces 配置面，文案键 `settings.builtInTools`。
+        // MCP 归到「工具」组（设计 §1）。同组还有「内置工具」入口 ——
+        // 复用既有 tool-faces 配置面，文案键 `settings.builtInTools`。
         navGroupTools: "工具",
         agentTemplates: {
             navLabel: "智能体模板",
         },
-        // task-1686：内置工具配置面（/resources/tool-faces）。复用既有 ToolFacesView，
+        // 内置工具配置面（/resources/tool-faces）。复用既有 ToolFacesView，
         // 但标题/说明/只读提示按资源区语境措辞；写权仍只认 MANAGE_WORKSPACE_POLICY。
         builtInTools: {
             title: "内置工具",
@@ -21,15 +20,12 @@ export const shardMessages = {
                 "全平台内置工具的动作类别与形态；未分类工具默认 ask 且不能复用，需实例管理员显式分类。",
             readOnly: "只读：只有实例管理员可以修改工具分类。你可以查看当前分类，保存入口不显示。",
         },
-        // task-89：资源区两个无名地标（左侧栏 complementary、页头 banner）补可访问名。
+        // 资源区两个无名地标（左侧栏 complementary、页头 banner）补可访问名。
         navScopeLabel: "资源导航面板",
         headerLabel: "资源区页头",
-        // task-96：`nameAgents`（「智能体」）已删 —— 资源区不再有智能体页（用户裁定
-        // 「智能体是组织成员，不是资源」）。层内名仍在 `settings.ia.resourceAgents`
-        // （实例归属智能体）里，由设置域实例资源页复用。
-        // task-145 / DSD-1511：D-1432 / task-41 的「已迁到工作区设置」指路文案（5 条）连同
-        // 指路卡一起删除 —— 已迁层不再出现在页签与说明条，深链静默回落 INSTANCE / USER。
-        // task-52 / batch-02 ③：把两条说明压成一条**可折叠摘要**（默认收起）。
+        // `nameAgents`（「智能体」）不属于资源域：智能体是组织成员，不是资源。
+        // 层内名 `settings.ia.resourceAgents`（实例归属智能体）由设置域实例资源页复用。
+        // 层说明压成一条**可折叠摘要**（默认收起）。
         // 摘要行说明「这里有说明」，展开才给明细与直链 —— 导航说明不该压过功能主体。
         resourcesHintSummary: "{resources} 固定在本工作区层；平台 / 个人层的同类资源只读引用。",
         resourcesHintShow: "查看说明",
@@ -60,15 +56,15 @@ export const shardMessages = {
                 INSTANCE: "全平台凭据",
             },
             mcp: { WORKSPACE: "本工作区 MCP", INSTANCE: "全平台 MCP" },
-            // task-96：`agents` 段已删 —— `ResourceLayerTabs` 的 `resourceId` 是 `ResourceId`，
-            // 智能体撤出资源面后这个键**物理不可达**（三层标签由落点页各自持有）。
+            // `agents` 段不属于资源面：`ResourceLayerTabs` 的 `resourceId` 是 `ResourceId`，
+            // 智能体不是资源，这个键**物理不可达**（三层标签由落点页各自持有）。
         },
         tabsLabel: "资源层",
         disabledHint: "这些层当前不可切换，下方说明了原因。",
-        // task-1132 / A-08：原句是配置层口吻（「该层的数据按工作区归属」），用户读不懂
-        // 「层」与「归属」在这里指什么。改成「这类资源属于某个工作区」+ 下一步动作。
+        // 这句话回答「为什么没有可选工作区」：用「这类资源属于某个工作区」+ 下一步动作，
+        // 不用配置层的「层 / 归属」口吻。
         reasonNoWorkspace: "这类资源属于某个工作区，请先在工作台选择或创建一个工作区",
-        // task-22（C-4 同族，树外）：点名能力位用用户语言，不写 wire 标识 instance:admin。
+        // 点名能力位用用户语言，不写 wire 标识 instance:admin。
         reasonCapability: "需要实例管理员能力",
         skills: {
             filterAll: "全部",
@@ -90,9 +86,9 @@ export const shardMessages = {
             importResultLine:
                 "新建 {created} · 更新 {updated} · 未变 {unchanged} · 被拒 {rejected} · 超长 {oversize}",
             /**
-             * task-312 · 个人层「新建技能」（按钮 + 单条表单对话框）。
+             * 个人层「新建技能」（按钮 + 单条表单对话框）。
              * `sameNameBody` 必须同时说出「会更新」与「原内容不可恢复」——只说"同名已存在"
-             * 会被读成合并或另存（Lead 的验收口径）。
+             * 会被读成合并或另存。
              */
             create: {
                 cta: "新建技能",
@@ -127,11 +123,10 @@ export const shardMessages = {
         },
         knowledgeGap: {
             title: "知识库暂不可用",
-            // task-26（批 1）：「缺口」是内部概念词，用户语言是「目前还不可用」。
-            // D-1879 裁定一（task-47）：文案只写**用户能感知的后果**。可核验性属于测试面与
-            // 证据面，不属于文案面 —— 原先的 basisLabel「怎么核」+ 每条 basis（类名、grep 命令、
-            // 契约文件名、源码行号、接口路径）是**审查者的验证义务**，写进正文会让面向用户的
-            // 页面长成工程工作日志。删除判据见 DEV-011 §14；「不承诺时间」这条纪律保留。
+            // 「缺口」是内部概念词，用户语言是「目前还不可用」。
+            // 文案只写**用户能感知的后果**。可核验性属于测试面与证据面，不属于文案面 ——
+            // basis 类名、grep 命令、契约文件名、源码行号、接口路径都是**审查者的验证义务**，
+            // 写进正文会让页面长成工程工作日志。判据见 `DEV-011` §14；「不承诺时间」这条纪律保留。
             intro: "这个版本还没有知识库：没有可以新建、命名或共享的「库」，也没有列出库内文档的地方。下面说明缺的是哪几块，以及它对你意味着什么。这里不写排期，也不承诺时间。",
             gaps: {
                 noLibrary: {
@@ -157,7 +152,7 @@ export const shardMessages = {
             },
         },
         /**
-         * task-228：资源**详情单页**（`/resources/<id>/:pk?layer=<LAYER>`）。
+         * 资源**详情单页**（`/resources/<id>/:pk?layer=<LAYER>`）。
          * 文案只描述**已接线的读面**与四种状态；不出现「暂不支持」这种会把"没有读面"说成
          * "将来会有"的措辞（未接线就是未接线）。
          */
@@ -177,13 +172,13 @@ export const shardMessages = {
                 reasons: {
                     noWorkspace:
                         "该层的资源按工作区归属：当前页签没有工作区上下文，页面无法确定该取哪一个工作区。",
-                    // task-26（批 1）：不印内部编号（G3），也不印实现细节（无表/无 CRUD）——
+                    // 不印内部编号（G3），也不印实现细节（无表/无 CRUD）——
                     // 用户要的是"为什么这里没有详情页"，不是数据库长什么样。
                     knowledgeGap:
                         "知识库没有实体：目前只有按工作区分区的接口，因此没有可单独打开的详情页。",
                     layerMissing:
                         "该资源没有这一层（层解析应已回落到默认层）—— 出现这句说明状态自相矛盾，请报告。",
-                    // task-1494：实例 MCP 的读面也要求实例管理员能力。
+                    // 实例 MCP 的读面也要求实例管理员能力。
                     instanceMcpAdminOnly:
                         "实例 MCP 注册表含出口地址与凭据引用，只有实例管理员能查看。",
                 },
@@ -213,7 +208,7 @@ export const shardMessages = {
                 skills: "没有技能绑定",
                 attachments: "没有附件",
             },
-            /** task-42：键**在**但值为空 ⇒ 显式画「（空）」，不让它静默消失。 */
+            /** 键**在**但值为空 ⇒ 显式画「（空）」，不让它静默消失。 */
             emptyValue: "（空）",
             absent: {
                 title: "接口没有返回这几个字段",
@@ -272,7 +267,7 @@ export const shardMessages = {
         },
     },
     en: {
-        // PLAN-0772 M2: the resources module (a new top-level entry after leaving /settings).
+        // The resources module (top-level entry /resources).
         navGroup: "Resources",
         navGroupTools: "Tools",
         agentTemplates: {
@@ -286,11 +281,9 @@ export const shardMessages = {
             readOnly:
                 "Read-only: only an instance admin can change tool classifications. You can view the current classifications, but the save entry is not shown.",
         },
-        // task-89: name the two unnamed landmarks in the resources area (sidebar complementary, header banner).
+        // Name the two unnamed landmarks in the resources area (sidebar complementary, header banner).
         navScopeLabel: "Resources navigation panel",
         headerLabel: "Resources header",
-        // task-145 / DSD-1511: the five "moved to workspace settings" notice strings were
-        // deleted together with the notice card; the retired layer is no longer a tab here.
         resourcesHintSummary:
             "{resources} are managed at this workspace layer; resources at the platform / personal layers are read-only references.",
         resourcesHintShow: "Show details",
@@ -321,13 +314,14 @@ export const shardMessages = {
                 INSTANCE: "Platform credentials",
             },
             mcp: { WORKSPACE: "Workspace MCP", INSTANCE: "Platform MCP" },
-            // task-96：`agents` 段已删（与 zh 同步）—— 资源面不再有智能体，层标签键不可达。
+            // The `agents` section is not part of the resources surface: agents are org members,
+            // and `ResourceLayerTabs` takes a `ResourceId`, so this key is unreachable.
         },
         tabsLabel: "Resource layer",
         disabledHint: "These layers cannot be selected right now; the reason is shown below.",
         reasonNoWorkspace:
             "These resources belong to a workspace. Pick or create one on the workbench first.",
-        // task-22 (same family as C-4, outside the settings subtree): user language, no wire token.
+        // User language for the capability atom; no wire token.
         reasonCapability: "Requires instance-admin capability",
         skills: {
             filterAll: "All",
@@ -349,7 +343,7 @@ export const shardMessages = {
             importResultLine:
                 "created {created} · updated {updated} · unchanged {unchanged} · rejected {rejected} · oversize {oversize}",
             /**
-             * task-312 · the personal-layer "new skill" entry (button + single-item form dialog).
+             * The personal-layer "new skill" entry (button + single-item form dialog).
              * `sameNameBody` must say both "will update it" and "cannot be recovered": "a skill
              * with this name already exists" alone reads as merge or save-as.
              */
@@ -390,12 +384,11 @@ export const shardMessages = {
         },
         knowledgeGap: {
             title: "Knowledge base is not available yet",
-            // D-1879 ruling 1 (task-47): copy states only what a **user can perceive**.
+            // Copy states only what a **user can perceive**.
             // Verifiability belongs to the test surface and the evidence pack, not to product
-            // copy. The old basisLabel "How to verify" plus each basis line (class names, grep
-            // commands, contract file names, source file:line, endpoint paths) was the
-            // reviewer's verification duty written into body text — which is what made this
-            // user-facing page read like an engineering work log. See DEV-011 §14.
+            // copy. Basis lines (class names, grep commands, contract file names, source file:line,
+            // endpoint paths) are the reviewer's verification duty written into body text — which
+            // would make this user-facing page read like an engineering work log. See `DEV-011` §14.
             intro: "This build has no knowledge base: there is no library you can create, name or share, and no place that lists the documents inside one. Below is what is missing and what that means for you. No schedule is written down here and no date is promised.",
             gaps: {
                 noLibrary: {
@@ -421,7 +414,7 @@ export const shardMessages = {
             },
         },
         /**
-         * task-228: the resource **detail page** (`/resources/<id>/:pk?layer=<LAYER>`).
+         * The resource **detail page** (`/resources/<id>/:pk?layer=<LAYER>`).
          * Copy only describes wired read faces and the four states; it never turns
          * "no read face" into "coming soon".
          */
@@ -441,7 +434,7 @@ export const shardMessages = {
                 reasons: {
                     noWorkspace:
                         "This layer is scoped to a workspace and the current tab has no workspace context, so the page cannot pick which workspace to read.",
-                    // task-26 (batch 1): no internal gap id, no storage/CRUD detail.
+                    // No internal gap id, no storage/CRUD detail.
                     knowledgeGap:
                         "Knowledge bases have no entity yet - only workspace-scoped endpoints exist today, so there is no detail page to open.",
                     layerMissing:
@@ -483,7 +476,7 @@ export const shardMessages = {
                 workspaceSkillBody:
                     "The workspace layer has no per-skill body data (bodies exist only on instance definitions), so this page shows no body.",
             },
-            /** task-42: a key that IS present but empty renders an explicit "(empty)" instead of vanishing. */
+            /** A key that IS present but empty renders an explicit "(empty)" instead of vanishing. */
             emptyValue: "(empty)",
             absent: {
                 title: "These fields were not returned",

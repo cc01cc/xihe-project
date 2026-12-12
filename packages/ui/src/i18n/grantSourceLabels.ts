@@ -1,12 +1,13 @@
 /**
- * task-91（Q-112 档 B）：`provenance.grantSources` 的来源值 → 文案键。
+ * `provenance.grantSources` 的来源值 → 文案键。
  *
- * <p><b>词表 SSOT 不是这个文件</b>：契约在 `docs/api/openapi.yaml` 的
- * `EffectiveCapView.provenance.grantSources.additionalProperties.enum`，CP 真身是
- * `.../cp/policy/GrantSources.java`。这里只做「wire 值 → i18n 键」的机械映射，**不含任何业务判断**。</p>
+ * <p><b>词表 SSOT 不是这个文件</b>：契约在 `spec/protocol/http/openapi.yaml` 的
+ * `EffectiveCapView.provenance.grantSources`（enum），CP 真身是
+ * `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantSources.java`。
+ * 这里只做「wire 值 → i18n 键」的机械映射，**不含任何业务判断**。</p>
  *
  * <p>两处消费者（`WorkspaceAgentsPanel` 的 per-grant 标签、`AuthorizationOverviewView` 的来源分布）
- * 必须共享同一张表：抄两份的下场是一页写「角色授权」另一页把 `role` 原样吐出来。</p>
+ * 必须共享同一张表：两份表会分叉成一页写「角色授权」、另一页把 `role` 原样吐出来。</p>
  *
  * <p><b>不在词表内的值由调用方原样显示</b>（不回落 `role`、不吞掉该条 grant）—— CP 加了新来源值而 UI
  * 没跟上的时候，显示原值比显示一个错的来源诚实。</p>

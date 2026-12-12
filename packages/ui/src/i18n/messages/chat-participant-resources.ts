@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 参与者/资源/压缩与审批分类。
+ * chat 域分片（根键 `chat`），属 参与者/资源/压缩与审批分类。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */
@@ -38,18 +38,18 @@ export const shardMessages = {
         principalMissing: "此会话尚未绑定可用的智能体。",
         principalMissingHint:
             "请打开「工作区 → 成员与智能体」绑定一个智能体，或联系工作区管理员；绑定后回来重试原消息。",
-        // PLAN-0750 V10 (A1-lite): toast 通道专用（与上面的卡片通道分开），经
+        // toast 通道专用（与上面的卡片通道分开），经
         // `errorCopyKey()` 走 key ⇒ 跟随 locale。动作导向：给出可操作路径。
         principalMissingToast:
             "此会话尚未绑定可用的智能体：请在工作区设置 → 智能体管理绑定一个智能体后再发送",
         principalDisabledToast:
             "此会话绑定的智能体已停用：请在工作区设置 → 智能体管理解绑后重新绑定一个可用的智能体",
-        // task-102：CP 对「TO 指向自己的行」返回 400 `PARTICIPANT_SELF_TARGET`（`ChatController:743`）。
-        // 候选里已经剔掉自己的真人行，这句是**兜底**（直接调 API 的客户端、或名册口径变化后的旧页面）。
+        // CP 对「TO 指向自己的行」返回 400 `PARTICIPANT_SELF_TARGET`（`ChatController:743`）。
+        // 候选里已经剔掉自己的真人行，这句是**兜底**（直接调 API 的客户端、或名册口径变化后的页面）。
         participantSelfTargetToast:
             "不能把通知发给自己：你自己的真人身份已从收件人候选里移除，请改选其他参与者",
-        // task-102 邻格：`as` = 自己的真人行且 TO 缺席 ⇒ CP 400 `AS_SELF_WITHOUT_TARGET`
-        // （`ChatController:689-705`，task-110）。`as` 候选按 Lead 裁定不动 ⇒ 这条**可达**，必须给文案。
+        // 邻格：`as` = 自己的真人行且 TO 缺席 ⇒ CP 400 `AS_SELF_WITHOUT_TARGET`
+        // （`ChatController:689-705`）。`as` 候选按现状不动 ⇒ 这条**可达**，必须给文案。
         asSelfWithoutTargetToast:
             "「发送」和「抄送」都空着时，代发身份不能选自己：这条消息没有任何人能作答。请选一个发送对象，或换成别的代发身份",
         resourceExhausted: "{kind}并发已满，约 {seconds} 秒后重试",
@@ -83,7 +83,7 @@ export const shardMessages = {
         pendingApprovalReopenLabel: "待审批",
         pendingApprovalReopenAction: "查看",
         dispatchQueue: {
-            // task-161 / D-1785：排队位置是事实（position = 前面还有几个），不是推导线。
+            // 排队位置是事实（position = 前面还有几个），不是推导线。
             ahead: "排队等待执行，前面还有 {count} 个",
             jump: "查看",
         },
@@ -127,18 +127,18 @@ export const shardMessages = {
         principalMissing: "This session has no usable agent bound.",
         principalMissingHint:
             "Open Workspace → Members & Agents to bind an agent, or ask a workspace administrator; after binding, come back and retry the original message.",
-        // PLAN-0750 V10 (A1-lite): toast-channel copy (separate from the card channel above);
+        // Toast-channel copy (separate from the card channel above);
         // resolved through `errorCopyKey()` so it follows the active locale.
         principalMissingToast:
             "This session has no usable agent bound: bind one in Workspace settings → Agent management, then send again",
         principalDisabledToast:
             "The Agent bound to this session is disabled: unbind it in Workspace settings → Agent management, then bind an available one",
-        // task-102: CP answers 400 `PARTICIPANT_SELF_TARGET` when TO names your own row (`ChatController:743`).
+        // CP answers 400 `PARTICIPANT_SELF_TARGET` when TO names your own row (`ChatController:743`).
         // The candidate list already drops your own HUMAN row; this copy is the fallback (direct API callers).
         participantSelfTargetToast:
             "You cannot notify yourself: your own HUMAN identity is no longer offered as a recipient — pick another participant",
-        // task-102 neighbour: `as` = your own HUMAN row with no TO target ⇒ CP 400
-        // `AS_SELF_WITHOUT_TARGET` (`ChatController:689-705`, task-110). The `as` candidates stay
+        // Neighbour case: `as` = your own HUMAN row with no TO target ⇒ CP 400
+        // `AS_SELF_WITHOUT_TARGET` (`ChatController:689-705`). The `as` candidates stay
         // untouched, so this is REACHABLE and needs real copy.
         asSelfWithoutTargetToast:
             "With no send or CC target, the speak-as identity cannot be yourself: nothing could answer. Pick a send target, or choose a different speak-as identity",

@@ -28,15 +28,15 @@ export const messages = {
             files: "文件",
             openNavigation: "打开导航",
             breadcrumb: "面包屑",
-            // task-84（D-1869①）：GlobalRail 的地标标签 + WCAG 2.4.1 bypass 的跳过链接文案。
-            // 中英两侧同批（mise run lint:i18n 查键差集），缺一侧即红。
+            // GlobalRail 的地标标签 + WCAG 2.4.1 bypass 的跳过链接文案。
+            // 中英两侧同批（`gate:i18n-key-invariant` 查键差集），缺一侧即红。
             globalNav: "全局导航",
             skipToMain: "跳到主内容",
             delete: "删除",
-            // task-1414：账号可以没有 name/username/email（1413 把契约 email 改成可空）。
+            // 账号可以没有 name/username/email（契约里 email 可空）。
             // 显示名三级取值全空时用这句明确文案，不用 ''／'—'／硬编码英文冒充身份。
             unnamedUser: "未命名用户",
-            // task-1533：短标识展示与复制。`shortIdFullBadge` 是「复制完整 UUID」次级动作的
+            // 短标识展示与复制。`shortIdFullBadge` 是「复制完整 UUID」次级动作的
             // 可见标记（放在按钮上而不是隐藏图标），让用户知道这里还有一个能拿到长值的入口。
             shortIdCopyAria: "复制短标识",
             shortIdCopyFullAria: "复制完整 UUID",

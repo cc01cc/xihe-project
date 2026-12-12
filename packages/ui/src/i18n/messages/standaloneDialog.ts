@@ -3,7 +3,7 @@ export const messages = {
         standaloneDialog: {
             title: "新建独立会话",
             body: "独立会话不属于任何工作区。选一个智能体作为这条会话的应答者。",
-            // task-49：限制收窄到附件 —— CP 已允许 workspace-less Session 的 TO/CC/代发，只有附件仍 400。
+            // 限制只在附件：CP 允许 workspace-less Session 的 TO/CC/代发，只有附件仍 400。
             limits: "独立会话只能纯对话：不支持附件（创建后组合器也不会提供图片/文件/截屏入口）。",
             loading: "正在加载智能体…",
             emptyTitle: "还没有可用智能体",

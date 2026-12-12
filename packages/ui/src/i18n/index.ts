@@ -48,12 +48,12 @@ import { messages as credentialsMessages } from "./messages/credentials";
 import { messages as sessionSettingsMessages } from "./messages/sessionSettings";
 import { shardMessages as auditPanelsMessages } from "./messages/audit-panels";
 
-// task-1062：settings / workspace 两个单根大域已按语义族切成平铺兄弟分片。
+// settings / workspace 两个单根大域按语义族切成平铺兄弟分片。
 // 分片清单的单一来源是 `./messages/<域>.shards.json`；这里的导入集合必须与清单一致
 // （`flattenI18nKeys` 会断言「清单里的分片一个不缺、根键一致」）。
-// task-1108：分片运行时只需 `shardMessages`（根键由下方 `LocaleSource.root` 字面量给出，
-// `i18nRoot` 不参与运行时合并）。用 `import * as` 会造出一个泄漏整个模块的值命名空间，
-// 被 `check-value-namespace` 判为横向耦合 —— 改具名导入即可（导出形态不动）。
+// 运行时合并只需 `shardMessages`：根键由下方 `LocaleSource.root` 字面量给出，
+// `i18nRoot` 不参与运行时合并。具名导入避免 `import * as` 造出的模块值命名空间
+// （命名空间会把整块导出当值跨层传递，`check-value-namespace` 会判横向耦合）。
 import { shardMessages as settingsOverviewMessages } from "./messages/settings-overview";
 import { shardMessages as settingsProviderMessages } from "./messages/settings-provider";
 import { shardMessages as settingsAgentMessages } from "./messages/settings-agent";
@@ -79,8 +79,8 @@ interface LocaleSource {
 }
 
 /**
- * 合并顺序 = 拆分前的 32 个顶层域顺序（`messagesSplit.spec.ts` 逐键断言）。
- * 分片紧挨原域位置插入，保证顶层键顺序不因分片而变化。
+ * 合并顺序决定顶层键顺序：`messagesSplit.spec.ts` 逐键断言该顺序。
+ * 分片紧挨所属域的位置插入，保证顶层键顺序不因分片而变。
  */
 const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: errorsMessages },
@@ -100,14 +100,14 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: sidebarMessages },
     { bundle: monitorMessages },
     { bundle: workspacePickerMessages },
-    // workspace（原单文件域）→ 5 个语义族分片，位置不变
+    // workspace 域：5 个语义族分片，按清单顺序拼接
     { root: "workspace", bundle: workspaceShellMessages },
     { root: "workspace", bundle: workspaceFilesMessages },
     { root: "workspace", bundle: workspaceAgentsShardMessages },
     { root: "workspace", bundle: workspaceLifecycleMessages },
     { root: "workspace", bundle: workspaceSettingsMessages },
     { bundle: workspaceAgentsMessages },
-    // chat（原单文件域）→ 11 个语义族分片，位置不变
+    // chat 域：11 个语义族分片，按清单顺序拼接
 
     { root: "chat", bundle: chatMessageShellMessages },
     { root: "chat", bundle: chatComposerBasicsMessages },
@@ -122,7 +122,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "chat", bundle: chatCheckpointMessages },
     { root: "resources", bundle: resourcesMessages },
     { root: "resources", bundle: resourcesConfigPanelsMessages },
-    // settings（原单文件域）→ 8 个语义族分片，位置不变
+    // settings 域：10 个语义族分片，按清单顺序拼接
     { root: "settings", bundle: settingsOverviewMessages },
     { root: "settings", bundle: settingsProviderMessages },
     { root: "settings", bundle: settingsAgentMessages },
@@ -157,7 +157,7 @@ function localeMessages(locale: Locale): I18nTree {
     return mergeMessages(sources);
 }
 
-// task-1440：message 根键从 SSOT 派生（`zh-Hans` / `en`），不再各写一份字面量。
+// message 根键从 SSOT 派生（`zh-Hans` / `en`），不各写一份字面量。
 export const messages = Object.fromEntries(
     SUPPORTED_LOCALES.map((locale) => [locale, localeMessages(locale)]),
 ) as LocaleBundle;

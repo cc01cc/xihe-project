@@ -1,5 +1,5 @@
 /**
- * task-1062 · workspace 域分片（根键 `workspace`），属 事件与用量、检查点、工作区创建/执行模式/释放/导入、定时任务。
+ * workspace 域分片（根键 `workspace`），属 事件与用量、检查点、工作区创建/执行模式/释放/导入、定时任务。
  * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard workspace --write` 生成，勿手改。
  */
@@ -10,18 +10,17 @@ export const shardMessages = {
         chatHeader: "工作区会话",
         eventsConnected: "工作区文件事件已连接",
         eventsReconnecting: "工作区文件事件重连中",
-        // task-312：底部状态栏三态。connecting 与 reconnecting 是不同态 ——
+        // 底部状态栏三态。connecting 与 reconnecting 是不同态 ——
         // 前者是首次建连/重选 leader，后者是已连过又断。文案必须分开，
-        // 否则状态栏会把「正在连」读成「断线重连」，判据也就分不出三态。
+        // 否则状态栏会把「正在连」读成「断线重连」。
         eventsConnecting: "工作区文件事件连接中",
         eventsDisconnected: "工作区文件事件未连接",
-        // task-81 P1-1：第四态。此前环境/资源/成员/设置这类**本页不订阅**文件事件的页面，
-        // 状态栏也显示「文件事件未连接」⇒ 用户会去查网络，而事实是这页没有订阅方。
+        // 第四态：环境/资源/成员/设置这类**本页不订阅**文件事件的页面，
+        // 状态栏若显示「文件事件未连接」，用户会去查网络，而事实是这页没有订阅方。
         // 文案要读出「本页没订阅」这个中性事实，不能读成故障。
         eventsUnsubscribed: "本页未订阅工作区文件事件",
         statusBarUsage: "入 {input} · 出 {output}",
-        // task-52 / batch-02（P1）：用量行三段文案。原先 `未映射` 与 `real` 是裸字面量，
-        // 中文界面直接读出英文 wire 值（截图 `.tmp/xh/b02-10-chat-full.png`）。
+        // 用量行三段文案。`未映射` 与 `real` 是裸 wire 值，中文界面会直接读出英文。
         // 口径：**只改文案，不改 CP** —— `cost=null` 是 CP `UsageCostMapper` 的设计行为
         //（无 token 计数 / 模型不在定价表），不能凭空补一个 `$0` 把「没定价」说成「免费」。
         usageCostUnmapped: "未定价",
@@ -55,8 +54,8 @@ export const shardMessages = {
         executionBackendFrozenHint:
             "Docker 执行后端按 2026-10-31 裁定冻结，无法在此工作区运行任务。请新建一个「直接挂载」工作区继续使用。",
         hostDirectory: "宿主机目录",
-        // task-1019：同一屏里原本有三处都叫「宿主机目录」（区标题 / 添加按钮 / 行内浏览），
-        // 用户点错还把空行加进了必填列表。三个动作各用一个名字。
+        // 同一屏里三处都叫「宿主机目录」（区标题 / 添加按钮 / 行内浏览）会让用户点错，
+        // 或把空行加进必填列表。三个动作各用一个名字。
         rootsTitle: "工作区目录",
         addRoot: "添加目录",
         rootsEmptyHint: "还没有目录，点「添加目录」从目录树中选择宿主机目录。",
@@ -83,8 +82,8 @@ export const shardMessages = {
         stepConfirm: "④ 确认创建",
         readDirectory: "读取",
         sourcePathPlaceholder: "执行服务可访问的目录路径",
-        // task-1019：旧文案教用户「输入路径并点读取」，但界面早已是「打开即列目录」，
-        // 没有「读取」按钮；空目录时这句话与眼前的交互完全相反。
+        // 空目录提示必须匹配「打开即列目录」的交互：界面没有「读取」按钮，
+        // 不能说「输入路径并点读取」。
         sourceEmpty: "这个目录是空的；也可以直接在上方输入完整路径后按回车。",
         sourceBrowserHint:
             "逐级点入子目录，或直接输入完整路径后回车；确认后点「使用此目录」加入已选目录。",
@@ -152,22 +151,22 @@ export const shardMessages = {
         maturityExperimental: "实验性",
         maturityPreview: "预览",
         maturityStable: "稳定",
-        // task-46（措辞跟事实，不跟旧文案）：托管副本固定绑 Docker 执行后端，而该后端按
-        // 2026-10-31 裁定 + PLAN-0618 完全冻结（产品面/测试面/默认值三面一起冻，解冻时一起解冻）
-        // ⇒ 事实是「当前不可用（已冻结）」，不是「尚未接通」（后者暗示以后会通）。
+        // 措辞跟事实：托管副本固定绑 Docker 执行后端，而该后端完全冻结
+        // （产品面/测试面/默认值三面一起冻，解冻时一起解冻）⇒ 事实是「当前不可用（已冻结）」，
+        // 不是「尚未接通」（后者暗示以后会通）。
         managedExecutionUnknown: "托管副本固定使用 Docker 执行后端：该后端已冻结，当前无法创建。",
         dockerPostponed: "受管工作区固定使用 Docker 执行后端（该后端当前已冻结）",
         mxcUnavailableGuidance:
             "受控沙箱当前不可用。你可以显式切换到不受沙盒限制的宿主执行后继续；系统不会自动切换。",
         switchToHostExecution: "切换到不受沙盒限制的宿主执行",
-        // task-992: 托管安装（版本/大小必须可见；官方 early preview 不是安全边界）
+        // 托管安装（版本/大小必须可见；官方 early preview 不是安全边界）
         mxcInstallCta: "安装受控沙箱 {version}（约 {size} MB）",
         mxcInstalling: "正在安装受控沙箱…",
         mxcInstallFailed: "受控沙箱安装失败",
         mxcInstalledVersion: "受控沙箱 {version}（托管安装）",
         mxcRetry: "重试",
         mxcSourceNotConfigured: "本实例未配置受控沙箱下载源，无法一键安装",
-        // task-1564 / D-1963：工作区根页只读「概览」。三处明细页（环境/成员/工作台）保持各自权威，
+        // 工作区根页只读「概览」。三处明细页（环境/成员/工作台）保持各自权威，
         // 概览只做摘要与指针；名称/描述只读展示，编辑入口跳「设置」。
         overviewNoDescription: "这个工作区还没有描述。",
         overviewSeededDefaultDescription: "首次启动时自动创建，让第一个会话有可运行的工作区。",
@@ -294,9 +293,9 @@ export const shardMessages = {
             reasonTargetGone: "原因：目标会话已删除",
             reasonExpiredTtl: "原因：超过 7 天 TTL，调度已停止",
             lastMissedAt: "最近错过",
-            // task-88：身份类别标签只许用 zh 正名「人类 / 智能体」（见 orgMembers.kindHuman /
-            // workspace.participantKindHuman / chat.input.mentionHuman 同族键）。原值字面 "human"
-            // 是漏网 —— 中文界面里出现英文类别名，与同列 "智能体" 中英混排。
+            // 身份类别标签只许用 zh 正名「人类 / 智能体」（见 orgMembers.kindHuman /
+            // workspace.participantKindHuman / chat.input.mentionHuman 同族键）。
+            // 中文界面里不得出现英文类别名，与同列「智能体」中英混排。
             creatorHuman: "人类",
             creatorAgent: "智能体",
             actionRerun: "补跑",

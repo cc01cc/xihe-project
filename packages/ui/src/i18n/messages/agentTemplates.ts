@@ -1,5 +1,5 @@
 /**
- * task-1915: Agent 模板 UI 入口文案。独立域文件，避免与 settings / workspace 分片互相覆盖。
+ * Agent 模板 UI 入口文案。独立域文件，避免与 settings / workspace 分片互相覆盖。
  */
 export const messages = {
     "zh-Hans": {

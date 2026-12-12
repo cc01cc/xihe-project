@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 设置页外壳：外观/信息架构/权限总览/页签导航。
+ * settings 域分片（根键 `settings`），属 设置页外壳：外观/信息架构/权限总览/页签导航。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -44,12 +44,12 @@ export const shardMessages = {
             credentialManage: "凭据管理",
             createOwnAgent: "创建智能体",
             writeInstanceContent: "写入实例内容",
-            // task-69：实例层**读面**原子的显示名（403 卡片点名的就是它）。
+            // 实例层**读面**原子的显示名（403 卡片点名的就是它）。
             readInstanceContent: "读取实例内容",
         },
-        // PLAN-0762 T3.4：⌘K 搜配置域（域清单来自 lib/settingsIa.ts 的单一矩阵）。
+        // ⌘K 搜配置域（域清单来自 lib/settingsIa.ts 的单一矩阵）。
         commandk: {
-            // task-63：面板不再只搜配置域（还有实例层运维/安全页），文案同步说「设置项」。
+            // 面板不只搜配置域（还有实例层运维/安全页），文案同步说「设置项」。
             trigger: "搜索设置项",
             title: "搜索设置项",
             description:
@@ -63,7 +63,7 @@ export const shardMessages = {
             clear: "清除搜索",
             openDefault: "打开本层默认页",
         },
-        // task-8（DSD-1516 收窄后）：授权总览 = 已登录者视角，只展示读面可得的来源。
+        // 授权总览 = 已登录者视角，只展示读面可得的来源。
         authorizationOverview: {
             title: "授权总览",
             description:
@@ -146,18 +146,18 @@ export const shardMessages = {
         ia: {
             breadcrumbRoot: "设置",
             breadcrumbLabel: "面包屑",
-            // task-89：设置区三个无名地标补可访问名 —— 左栏 nav（APG「同页多个 nav 必须各有唯一标签」）、
+            // 设置区三个无名地标补可访问名 —— 左栏 nav（APG「同页多个 nav 必须各有唯一标签」）、
             // 左栏 complementary、页头 banner。名字描述内容，不用「导航」重复占位。
             navLabel: "设置分组导航",
             navScopeLabel: "设置导航面板",
-            // task-38（DSD-1490）：窄屏抽屉标题独立键。`menuButton`「目录」被抽屉开钮与
+            // 窄屏抽屉标题独立键。`menuButton`「目录」被抽屉开钮与
             // 关闭按钮共用，标题若复用同一个键，改标题会连按钮文字一起改。
             drawerTitle: "设置导航面板",
             headerLabel: "设置区页头",
             layerInstance: "实例配置",
             layerUser: "个人配置",
             layerWorkspace: "工作区设置",
-            // PLAN-0766（task-160）：共享工作区默认层（wire/路由段 = workspace-default）。
+            // 共享工作区默认层（wire/路由段 = workspace-default）。
             layerWorkspaceDefault: "工作区默认",
             layerInstanceShort: "实例层",
             layerUserShort: "个人层",
@@ -171,7 +171,7 @@ export const shardMessages = {
                 "实例清单服务不可用：部署环境未注入 launcher/install 路径（XIHE_LAUNCHER_JAR 与 XIHE_INSTALL_DIR）。请补齐部署配置后重试；当前不会按空清单处理。",
             groupDomains: "域",
             groupWorkspaceDefaultDomains: "配置域（对没有单独覆盖的工作区生效）",
-            // task-5（D-1521 M-1=B / M-2=B）：实例层的两个动作原子各自成条 —— 读缺 ⇒ 403，
+            // 实例层的两个动作原子各自成条 —— 读缺 ⇒ 403，
             // 写缺 ⇒ 只读；文案点名原子机器码，便于用户按原文找管理员授予。
             instanceReadonlyTitle: "只读：缺少 {atom} 权限",
             instanceReadonlyDetail:
@@ -203,23 +203,22 @@ export const shardMessages = {
             groupSecurity: "安全与权限",
             groupInstanceResources: "实例资源",
             groupMyResources: "我的资源",
-            // task-1450（用户 2026-11-28 裁定）：不再按「个人/平台」框定智能体；
-            // 这里是智能体管理入口之一，范围由归属与权限决定。key/id 不动，避免 testid 与路由漂移。
+            // 不按「个人/平台」框定智能体；这里是智能体管理入口之一，范围由归属与权限决定。
+            // key/id 不动，避免 testid 与路由漂移。
             resourceAgents: "智能体管理",
-            // task-1494：MCP 是「工具」组下的条目，不再是资源一级项（设计 §1）。
+            // MCP 是「工具」组下的条目，不是资源一级项（设计 §1）。
             resourceMcp: "MCP",
             resourceCredentials: "凭据",
             resourceSkills: "技能",
             resourceKnowledge: "知识库",
             resourceMyCredentials: "我的凭据",
             resourceKnowledgeMcp: "知识库 · MCP",
-            // task-1686：工具分类的唯一编辑入口归位到资源区；审批策略只留只读摘要 + 链接。
+            // 工具分类的唯一编辑入口在资源区；审批策略只留只读摘要 + 链接。
             builtInToolsSummaryBody:
                 "审批策略按工具的动作类别决定如何处理调用。工具分类（动作类别与形态）统一在资源 > 内置工具维护；本页不再提供编辑入口。",
             builtInToolsSummaryLink: "去资源 > 内置工具",
-            // task-509（T-02）：徽标只说「暂不可用」——曾经直出「后端缺口 G4」，G 码是内部
-            // 编号，用户读到的是实现进度而不是能力状态。编号仍留在渲染处的
-            // `data-gap-codes` 属性上（调试与 e2e 用），不进任何用户可见文本。
+            // 徽标只说「暂不可用」——不直出「后端缺口 G4」：G 码是内部编号，
+            // 用户读到的是实现进度而不是能力状态。编号不进任何用户可见文本。
             backendGapBadgeGeneric: "暂不可用",
             backendGapHint: "灰显条目暂不可用，悬停查看原因。",
             noAtomTitle: "本页不做额外权限筛选：",
@@ -230,13 +229,7 @@ export const shardMessages = {
                 "缺少「{atom}」权限（{code}）。这是授权问题，不是功能缺失：需要管理员把该权限授予你的账号或授权预设。",
             atomDeniedNotGap:
                 "提示：这不是「功能未提供」——服务端已经有这个能力，只是你所在账号还没有被授予。",
-            // task-108（2026-11-15）：`gapNoteAgent` 键已删 —— 3072eee0a（2026-11-10）引入时是
-            // 「实例级资源行占位」的缺口说明，消费者在 task-165（b1e5d5eec）按「转真就摘缺口」摘除，
-            // 此后 0 引用（唯一动态通道 `t(item.gapNoteKey)` 只被 gapNoteKnowledge 命中）。
-            // 该键连同其文案一起删除；实例层智能体管理自 task-1471 起并入组织成员页 /members。
-            // D-1043「层名只能是个人层」仍由 settings.contextTemplate.layerUser 作证（terminology.spec.ts）。
-            // task-26（批 1）：层名只能是「个人层」（D-1043）。
-            // task-1494：MCP 已由实例管理员在资源区「工具 → MCP」统一注册；本条当前不可达
+            // MCP 由实例管理员在资源区「工具 → MCP」统一注册；本条当前不可达
             // （mcp 无 gaps），保留键只为不制造 i18n 键位漂移。
             gapNoteMcp:
                 "MCP 服务器由实例管理员在资源区的「工具 → MCP」统一注册；没有个人层注册入口。",
@@ -252,27 +245,27 @@ export const shardMessages = {
             navConfigLocks: "配置锁定",
             navPresets: "授权预设与授权",
             navAudit: "审计日志",
-            // task-63：「授权总览」入口与页标题同值，只保留 settings.authorizationOverview.title。
-            // task-509（E-03）：**取数失败 ≠ 保存失败**。两种失败指向不同的用户动作
+            // 「授权总览」入口与页标题同值，只保留 settings.authorizationOverview.title。
+            // **取数失败 ≠ 保存失败**。两种失败指向不同的用户动作
             // （重试读取 / 检查我的编辑），文案不许互相借用。
             domainLoadFailed: "配置加载失败，请重试。",
-            // task-536：加载期必须有**可见**反馈。骨架是纯视觉件、不说话，
-            // 实测该页 1504 ms 里只有灰块、一个字都没有 ⇒ 用户分不清是在加载还是坏了。
+            // 加载期必须有**可见**反馈。骨架是纯视觉件、不说话，
+            // 只有灰块、一个字都没有时，用户分不清是在加载还是坏了。
             domainLoading: "正在加载配置…",
-            // task-18（源 = task-6 候选 C-2）：**不用数据模型词**。`keyCount` 数的是本层已存在的
-            // config key 数，但用户读到的是"这页存了多少配置值"——「配置键」是内部量纲，读不懂也不需要懂。
-            // task-29（L-2 / 旧 T-01）：原「本域已设置 N 项」与「可编辑 N 项」同屏双量纲、
-            // 数字相等时读成同一件事 ⇒ 改量词为「N 个配置值（含只读）」，与徽标的「项」（字段数）
-            // 可区分；keyCount 语义不动（仍是本层 entries 键数）。门见 settingsCopyRules.spec.ts。
+            // **不用数据模型词**。`keyCount` 数的是本层已存在的 config key 数，
+            // 但用户读到的是"这页存了多少配置值"——「配置键」是内部量纲，读不懂也不需要懂。
+            // 「本域已设置 N 项」与「可编辑 N 项」同屏双量纲、数字相等时读成同一件事
+            // ⇒ 量词改为「N 个配置值（含只读）」，与徽标的「项」（字段数）可区分；
+            // keyCount 语义不动（仍是本层 entries 键数）。门见 settingsCopyRules.spec.ts。
             domainKeysCount: "本层存有 {count} 个配置值（含只读）",
             domainEditableCount: "可编辑 {count} 项",
-            // task-190 J1/J5：设置页整页草稿的离开确认（与抽屉关闭确认 apd-unsaved-confirm 同族不复用）。
+            // 设置页整页草稿的离开确认（与抽屉关闭确认 apd-unsaved-confirm 同族不复用）。
             leaveDraftTitle: "有未保存的改动",
             leaveDraftDesc: "以下配置域有未保存的改动：{domains}。离开这一页会丢弃这些修改。",
             leaveDraftKeep: "继续编辑",
             leaveDraftDiscard: "丢弃并离开",
-            // task-285：计数只数静态可枚举字段；`model-config` 的按模型覆盖子表行数另计，
-            // 不写这句读者会以为「13 项」就是全部（Lead 2026-11-13 裁定：计数不完整须自述口径）。
+            // 计数只数静态可枚举字段；`model-config` 的按模型覆盖子表行数另计，
+            // 不写这句读者会以为「N 项」就是全部（计数不完整须自述口径）。
             domainEditableCountNote: "（按模型覆盖 {rows} 行另计）",
             domainEditableCountNoteEmpty: "（按模型覆盖子表另计）",
             switchToUserLayer: "切到个人层",
@@ -280,19 +273,19 @@ export const shardMessages = {
             layerOnlyInstanceDetail:
                 "{domain} 不在个人层的可写域清单里（CP 矩阵事实），所以这里不跳转，也不会给出 404。",
             dismiss: "知道了",
-            // task-69：**判据是动作原子，文案就必须按动作原子措辞**。这一层 403 的判据是
+            // **判据是动作原子，文案就必须按动作原子措辞**。这一层 403 的判据是
             // `READ_INSTANCE_CONTENT`（`stores/auth.ts:136` 镜像 CP `ConfigController.java:89-90` 的
             // `canReadInstanceContent()`），**不是**能力位「实例管理员能力」—— 两者互不蕴含
             // （见 `SettingsDomainView.vue:77-86` 的①②）。按能力位措辞，就会对「持能力位、无原子」的
-            // 账号说假话（那正是本卡的事故格）；而那一格恰恰是 UI 必须拒绝的格，文案说错就是把用户
+            // 账号说假话；而那一格恰恰是 UI 必须拒绝的格，文案说错就是把用户
             // 赶去找一个他已经有的东西。
             // 口径与 `SettingsPermissionGate` 的 `atomDeniedBody` 对齐（不另造第二套）：
             // `{atom}` = 中文名（`permissionAtomLabels#formatPermissionAtom` 求值，未登记回退原码）、
             // `{code}` = 机器码（供支持排查与按原文找管理员授予）。
             forbiddenTitle: "这一层需要「{atom}」权限",
-            // task-18（源 = task-6 候选 C-4）：**不把内部能力位标识印给用户**（`cap:instance:admin`），
+            // **不把内部能力位标识印给用户**（`cap:instance:admin`），
             // 并补出"下一步去哪授予"——只说"请管理员授予"、不说在哪授予，用户仍然拿不到动作。
-            // 术语「个人层」按 T-03 待裁**原样保留**。
+            // 术语「个人层」原样保留。
             // 句子骨架照 `SettingsPermissionGate` 的 `atomDeniedBody`（「缺少「{atom}」权限（{code}）。
             // 这是授权问题，不是功能缺失」），只把「因此不加载配置 + 去哪授予」补上 ——
             // 同一个"缺原子"语义在两张卡上必须是同一套说法，第三套措辞就是新的漂移源。
@@ -344,12 +337,12 @@ export const shardMessages = {
             credentialManage: "Credential management",
             createOwnAgent: "Create agents",
             writeInstanceContent: "Write instance content",
-            // task-69: display name of the instance-layer read atom (the 403 card names it).
+            // Display name of the instance-layer read atom (the 403 card names it).
             readInstanceContent: "Read instance content",
         },
-        // PLAN-0762 T3.4：⌘K searches config domains (domain list comes from the settingsIa matrix).
+        // ⌘K searches config domains (domain list comes from the settingsIa matrix).
         commandk: {
-            // task-63: the palette also lists instance operations/security pages, not only config domains.
+            // The palette also lists instance operations/security pages, not only config domains.
             trigger: "Search settings",
             title: "Search settings",
             description:
@@ -363,8 +356,8 @@ export const shardMessages = {
             clear: "Clear search",
             openDefault: "Open this layer's default page",
         },
-        // task-8 (after DSD-1516 narrowing): authorization overview from the signed-in
-        // identity's own perspective; only sources with a read face are shown.
+        // Authorization overview from the signed-in identity's own perspective;
+        // only sources with a read face are shown.
         authorizationOverview: {
             title: "Authorization overview",
             description:
@@ -450,11 +443,11 @@ export const shardMessages = {
         ia: {
             breadcrumbRoot: "Settings",
             breadcrumbLabel: "Breadcrumb",
-            // task-89: name the three unnamed landmarks in settings — the section nav (APG requires unique
+            // Name the three unnamed landmarks in settings — the section nav (APG requires unique
             // labels per navigation), the sidebar complementary, and the header banner.
             navLabel: "Settings group navigation",
             navScopeLabel: "Settings navigation panel",
-            // task-38 (DSD-1490): title-only key for the narrow-screen drawer. `menuButton`
+            // Title-only key for the narrow-screen drawer. `menuButton`
             // ("Contents") is shared by the drawer trigger and the close button, so reusing it
             // for the title would rename the buttons too.
             drawerTitle: "Settings navigation panel",
@@ -476,7 +469,7 @@ export const shardMessages = {
             groupDomains: "Domains",
             groupWorkspaceDefaultDomains:
                 "Domains (applies to workspaces without an explicit override)",
-            // task-5（D-1521 M-1=B / M-2=B）：mirror the two instance atoms — read miss ⇒ 403,
+            // Mirror the two instance atoms — read miss ⇒ 403,
             // write miss ⇒ read-only. The machine code is printed so users can ask for it verbatim.
             instanceReadonlyTitle: "Read-only: missing {atom}",
             instanceReadonlyDetail:
@@ -529,14 +522,8 @@ export const shardMessages = {
                 "Missing the “{atom}” permission ({code}). This is an authorization problem, not a missing feature: an administrator must assign that atom to your account (or role).",
             atomDeniedNotGap:
                 "Note: this is not a “feature not available yet” case — the server already supports it; your account is simply not allowed.",
-            // task-108 (2026-11-15): the `gapNoteAgent` key was deleted. Introduced by 3072eee0a (2026-11-10)
-            // as the gap note for the instance-layer resource placeholder; its consumer was removed by
-            // task-165 (b1e5d5eec) under "the real thing replaces the gap note", leaving 0 references (the only
-            // dynamic channel `t(item.gapNoteKey)` is fed by gapNoteKnowledge alone). The copy had also become
-            // false: instance-tier agent management moved to Org members /members in task-1471. D-1043 ("personal
-            // layer" is the only layer name) is still witnessed by settings.contextTemplate.layerUser.
-            // task-1494: MCP servers are registered by an instance admin under Tools → MCP.
-            // Unreachable today (mcp has no gaps); the key stays to avoid key churn.
+            // MCP servers are registered by an instance admin under Tools → MCP;
+            // unreachable today (mcp has no gaps), the key stays to avoid key churn.
             gapNoteMcp:
                 "MCP servers are registered by an instance admin under Tools → MCP; there is no personal-layer registration entry.",
             gapNoteKnowledge:
@@ -551,15 +538,15 @@ export const shardMessages = {
             navConfigLocks: "Config locks",
             navPresets: "Permission presets & permissions",
             navAudit: "Audit log",
-            // task-63：entry and page title share settings.authorizationOverview.title.
+            // Entry and page title share settings.authorizationOverview.title.
             domainLoadFailed: "Failed to load this configuration; retry.",
             domainLoading: "Loading configuration…",
-            // task-18 (source: task-6 candidate C-2): no data-model vocabulary.
-            // task-29 (L-2): distinct measure word from the editable-fields badge ("{count} editable");
+            // No data-model vocabulary.
+            // Distinct measure word from the editable-fields badge ("{count} editable");
             // keyCount semantics unchanged (entries stored at this layer).
             domainKeysCount: "{count} stored values in this layer (incl. read-only)",
             domainEditableCount: "{count} editable",
-            // task-190 J1/J5: leave confirmation for page-level drafts (not shared with the
+            // Leave confirmation for page-level drafts (not shared with the
             // drawer close confirmation apd-unsaved-confirm).
             leaveDraftTitle: "Unsaved changes",
             leaveDraftDesc:
@@ -573,13 +560,13 @@ export const shardMessages = {
             layerOnlyInstanceDetail:
                 "{domain} is not in the personal layer's writable set (a CP-matrix fact), so the jump is blocked instead of landing on a 404.",
             dismiss: "Got it",
-            // task-69: the gate is an action atom (READ_INSTANCE_CONTENT, mirroring CP
+            // The gate is an action atom (READ_INSTANCE_CONTENT, mirroring CP
             // ConfigController.canReadInstanceContent), not the instance-admin capability — the two do
             // not imply each other, so capability wording lies about accounts that hold the capability
             // but not the atom. Wording mirrors SettingsPermissionGate's atomDeniedBody:
             // {atom} = readable name, {code} = machine code.
             forbiddenTitle: "This layer needs the “{atom}” permission",
-            // task-18 (source: task-6 candidate C-4): no internal capability token; say where to grant it.
+            // No internal capability token; say where to grant it.
             // Sentence skeleton mirrors SettingsPermissionGate's atomDeniedBody ("Missing the
             // “{atom}” permission ({code}). This is an authorization problem, not a missing feature"),
             // plus "so nothing is loaded" and where to grant — one wording per semantic, not a third.

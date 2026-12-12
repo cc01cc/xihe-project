@@ -3,10 +3,10 @@ export const messages = {
         credentials: {
             title: "凭据",
             heading: "凭据管理",
-            // task-53 item 4：列表分区标题。与 heading 分开是必要的 —— 同一屏既有页面标题
-            // 又有列表卡片，两者都用 heading 会让「凭据管理」出现两次（实测见 b02-tab-资源.png）。
+            // 列表分区标题。与 heading 分开是必要的 —— 同一屏既有页面标题
+            // 又有列表卡片，两者都用 heading 会让「凭据管理」出现两次。
             listHeading: "本工作区凭据",
-            // task-101：实体主名词按 D-1664/task-18 统一为 Provider（技术专名未译，如 API/MCP）。
+            // 实体主名词统一为 Provider（技术专名未译，如 API/MCP）。
             // 对照 en 原文 "Provider connection keys are managed on the connection"，
             // 「由连接自己维护」把 "on the connection" 落成中文，也消掉「…连接的密钥由连接维护」的循环感。
             desc: "模型服务连接的密钥由连接自己维护；本页管理独立凭据。密钥仅加密存储，界面不回显。",
@@ -45,7 +45,7 @@ export const messages = {
             filterOwnerAll: "全部归属",
             filterStatusAll: "全部状态",
             searchPlaceholder: "搜索名称或指纹…",
-            // task-509 补提交（Lead 2026-11-14 裁 ①）：列名不上界面。这句在凭据页可见，
+            // 列名不上界面。这句在凭据页可见，
             // 用户要知道的是「这一屏管哪个工作区」，不是数据库里的归属列叫什么。
             scopeWorkspaceNote: "这里只列属于当前工作区的凭据。",
             ownerWorkspaceSelect: "选择工作区",

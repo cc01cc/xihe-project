@@ -1,19 +1,21 @@
 /**
- * task-1481 i18n 约定：设置 / 资源 / 成员页的描述性文案（如页头 `desc`）≤ 30 字。
- * 超限说明它把多件事塞进了一句：操作解释降到 tooltip，纯重复内容删除。
- * 本卡先以注释约束，后续可接门脚本。
- * task-1489 补充：表格单元格只放值或短标记；禁用原因一律用图标 + tooltip 承载。
+ * 设置 / 资源 / 成员页的描述性文案约定。
+ *
+ * <p>页头 `desc` 一类说明 ≤ 30 字；超限说明它把多件事塞进了一句：
+ * 操作解释降到 tooltip，纯重复内容删除。</p>
+ *
+ * <p>表格单元格只放值或短标记；禁用原因一律用图标 + tooltip 承载。</p>
  */
 export const messages = {
     "zh-Hans": {
         orgMembers: {
-            // PLAN-0773 M3（task-240）：全局模块「组织成员」读面。404 与 403 是**两个语义**：
+            // 全局模块「组织成员」读面。404 与 403 是**两个语义**：
             // 404 ORG_UNIT_NOT_FOUND = 非成员/不存在（不许说「没权限」）；403 FORBIDDEN = 缺
             // READ_ORG_UNIT_MEMBERS 原子（权限问题，明写「不是功能没提供」）。写面按钮全禁用。
-            // task-509 补提交：403 卡**仍点名缺失原子**（`OrgMembersView.spec.ts` 与
-            // `packages/ui/AGENTS.md` 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
+            // 403 卡**点名缺失原子**（`OrgMembersView.spec.ts` 与 `packages/ui/AGENTS.md`
+            // 的 atom-denied 口径都要求点名），只把内部术语换成用户话。
             title: "组织成员",
-            // task-1481：只回答「这是什么」；操作说明留在控件附近，不再塞进副标题。
+            // 只回答「这是什么」；操作说明留在控件附近，不塞进副标题。
             desc: "按组织单元查看成员。",
             searchPlaceholder: "在可见组织树内搜索名称…",
             searchEmpty: "没有命中的组织单元。",
@@ -27,7 +29,7 @@ export const messages = {
             atomDeniedDesc: "当前身份缺少查看组织单元成员权限；这是授权问题，不是功能没提供。",
             membersTitle: "单元成员",
             includeDescendants: "含子单元成员",
-            // task-1511：≤30 字；只解释「层级范围」，不重复页头与开关标签。
+            // ≤30 字；只解释「层级范围」，不重复页头与开关标签。
             includeDescendantsTitle: "含所有下级单元。",
             resizeTree: "调整单元树宽度",
             colName: "名称",
@@ -78,7 +80,7 @@ export const messages = {
             currentUnit: "当前单元：{name}",
             actionsDetail: "详情",
             actionsRemove: "移出",
-            // task-1481：操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
+            // 操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
             actionsMoreFor: "{name}的更多操作",
             inlineFooterHint: "新建成员或移入本单元",
             inlineCreate: "＋ 新建成员",
@@ -91,7 +93,7 @@ export const messages = {
             kindHuman: "人类",
             kindAgent: "智能体",
             superAdminBadge: "实例超管",
-            // task-1909 ⑤：组织树区分中枢组与业务组；kind 本身不可改，只做显示。
+            // 组织树区分中枢组与业务组；kind 本身不可改，只做显示。
             kindCentralBadge: "中枢组",
             kindCentralTitle: "中枢组：其上的授权不会自动继承到下级业务组。",
             kindTeamTitle: "业务组：普通组织单元。",
@@ -195,7 +197,7 @@ export const messages = {
                 "这里的两个按钮与成员表行内的操作是同一组操作；移除会先要求确认。",
             detailActionsAdminReason:
                 "改授权预设与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
-            // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
+            // 写面文案。服务端原文刻意不改写 ——
             // code/detail/requestId 由组件原样渲染，这里只提供标签。键名不出现在模板注释里（test-utils 裸键护栏）。
             writeHint:
                 "在这里新建或改名单元，或添加、移动、移出成员、修改授权预设。每次保存成功后，页面都会自动刷新为最新结果。",
@@ -264,8 +266,8 @@ export const messages = {
             writeRolesNoCandidates: "没有可加的授权预设。",
             writeRolesMirror: "白名单是服务端规则的映射副本，判定仍在服务端；越界会原样返回 409。",
             writeRolesNotConfirmed: "基线未知：先按上面说的建立基线，再改授权预设。",
-            // task-1400 M5（用户 2026-11-28 裁定）：表内「＋」→ 一个对话框、同一个表单，
-            // 类型是表单字段；人类账号的一次性临时密码只在页内展示一次，不发邮件。
+            // 表内「＋」→ 一个对话框、同一个表单，类型是表单字段；
+            // 人类账号的一次性临时密码只在页内展示一次，不发邮件。
             createEntry: "＋ 新建成员",
             createTitle: "新建成员",
             createDesc:
@@ -300,7 +302,7 @@ export const messages = {
     en: {
         orgMembers: {
             title: "Org members",
-            // task-1481: name the page only; operational details belong next to the controls.
+            // Name the page only; operational details belong next to the controls.
             desc: "Members by org unit.",
             searchPlaceholder: "Search names in the visible tree…",
             searchEmpty: "No org unit matched.",
@@ -493,7 +495,7 @@ export const messages = {
                 "These two buttons use the same write surface as the inline member-row actions; removal asks for confirmation first.",
             detailActionsAdminReason:
                 "Changing authorization presets and removal both need management rights; an instance administrator covers every workspace.",
-            // task-136 (J1/J2/J3): copy for the write surface. The server raw text is never rewritten —
+            // Copy for the write surface. The server raw text is never rewritten —
             // code/detail/requestId are rendered verbatim by the component; these are labels only.
             writeHint:
                 "Create or rename units, add, move or remove members, change authorization presets. After every successful save the page refreshes to the latest result.",

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { messages } from "../index";
 
 /**
- * task-1027：`index.ts` 按域拆分后，聚合入口必须仍暴露原样的顶层域与双语键清单。
- * 这里断言的是**结构**（域集合 / 键路径），不是文案值 —— 文案由各业务卡自行演进。
+ * 聚合入口必须暴露完整的顶层域与双语键清单。
+ * 这里断言的是**结构**（域集合 / 键路径），不是文案值 —— 文案由各业务模块自行演进。
  */
 const DOMAINS = [
     "errors",

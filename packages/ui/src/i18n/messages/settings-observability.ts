@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 监控/审计/版本/工具面分类/检查点保留。
+ * settings 域分片（根键 `settings`），属 监控/审计/版本/工具面分类/检查点保留。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */

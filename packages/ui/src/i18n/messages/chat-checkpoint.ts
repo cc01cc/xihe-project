@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 检查点回滚/预览/结果。
+ * chat 域分片（根键 `chat`），属 检查点回滚/预览/结果。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */

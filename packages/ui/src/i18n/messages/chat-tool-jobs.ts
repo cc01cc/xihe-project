@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 工具拒绝、作业输出与取消。
+ * chat 域分片（根键 `chat`），属 工具拒绝、作业输出与取消。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */
@@ -8,9 +8,9 @@ export const i18nRoot = "chat";
 export const shardMessages = {
     "zh-Hans": {
         /*
-         * PLAN-0649：拒绝态展示。原因码 → 文案的唯一映射在
-         * `lib/errorMessages.ts#toolRefusalCopyKey`（未映射码回落到通用文案 + 原码，B5 裁定）；
-         * 文案里不出现配额数字（B4 裁定）。
+         * 拒绝态展示。原因码 → 文案的唯一映射在
+         * `lib/errorMessages.ts#toolRefusalCopyKey`（未映射码回落到通用文案 + 原码）；
+         * 文案里不出现配额数字。
          */
         toolRefusedTitle: "该调用被拒绝，未执行",
         toolRefusedGeneric: "该工具调用被拒绝，未产生执行",
@@ -20,7 +20,7 @@ export const shardMessages = {
         toolRefusalDelegationPolicy: "委托策略当前不可用，本次没有派子任务",
         toolRefusalSpawnFailed: "派发子任务时出错，本次没有产生子任务",
         toolRefusalAcquireFailed: "获取凭据时出错，本次没有取到凭据",
-        // task-54：给「被拒绝」一个能照着做的出口。两段分开——先讲这次为何被拒，
+        // 给「被拒绝」一个能照着做的出口。两段分开——先讲这次为何被拒，
         // 再讲去哪改、改完什么时候生效（下次运行生效；同一轮不回溯）。
         toolRefusalGrantDenied: "当前智能体没有执行这个工具所需的权限，本次调用没有执行。",
         toolRefusalGrantDeniedHint:
@@ -57,7 +57,7 @@ export const shardMessages = {
         },
     },
     en: {
-        /* PLAN-0649: refusal copy; the code→copy map lives in `lib/errorMessages.ts`. */
+        /* Refusal copy; the code→copy map lives in `lib/errorMessages.ts`. */
         toolRefusedTitle: "This call was refused and never ran",
         toolRefusedGeneric: "The tool call was refused; nothing was executed",
         toolRefusedCodeLabel: "Reason code:",

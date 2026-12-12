@@ -1,6 +1,6 @@
 export const messages = {
     "zh-Hans": {
-        // task-758：认证面（登录/注册/首装）的本地化错误文案。
+        // 认证面（登录/注册/首装）的本地化错误文案。
         // 主文案永远不出现后端英文 detail；码单独渲染，原文只进可展开的技术详情。
         authErrors: {
             invalidCredentials: "邮箱/用户名或密码不正确",
@@ -18,7 +18,7 @@ export const messages = {
         },
     },
     en: {
-        // task-758: localized auth-surface copy. The raw backend detail never enters the
+        // Localized auth-surface copy. The raw backend detail never enters the
         // primary copy; the stable code renders separately and the detail sits in a disclosure.
         authErrors: {
             invalidCredentials: "Incorrect email/username or password",

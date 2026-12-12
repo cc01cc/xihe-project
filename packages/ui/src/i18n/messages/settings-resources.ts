@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 设置区资源：错误面分组、知识库/技能与实例资源（含 MCP 服务器与预算）。
+ * settings 域分片（根键 `settings`），属 设置区资源：错误面分组、知识库/技能与实例资源（含 MCP 服务器与预算）。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -8,7 +8,7 @@ export const i18nRoot = "settings";
 export const shardMessages = {
     "zh-Hans": {
         /**
-         * task-168（F-18）：设置区统一错误面。两类形态：
+         * 设置区统一错误面。两类形态：
          * ① 404 / MOCK_ENDPOINT_MISSING ⇒ 后端缺口（中性虚线卡 + 解释弹窗，对齐左侧导航
          *    缺口条目的标缺口模式，不重试、不渲染 code/detail）；
          * ② 其余错误 ⇒ 本地化文案 + 重试/刷新出口，不渲染 problem.detail 原文。
@@ -196,7 +196,7 @@ export const shardMessages = {
                 deleteBody: "删除「{label}」后，引用它的实例资源会立即失效。此操作不可撤销。",
             },
             agents: {
-                // task-401 / `D-1248`：创建时选模型（provider＞连接＞模型）。
+                // 创建时选模型（provider ＞ 连接 ＞ 模型）。
                 fieldModel: "默认模型（可选）",
                 modelHint: "留空 = 沿用平台默认模型偏好；选了就是这条智能体的模型意图。",
                 modelProviderLabel: "提供方",
@@ -207,7 +207,7 @@ export const shardMessages = {
                 modelNoConnections:
                     "没有可用的对话连接。可留空沿用平台默认，或先到「模型与连接」建一个。",
                 modelLoadFailed: "模型目录没加载出来。可留空沿用平台默认，或重试。",
-                // task-402 / D-1243 G2：实例档技能绑定面（scope 由服务端派生，UI 不选层）。
+                // 实例档技能绑定面（scope 由服务端派生，UI 不选层）。
                 skillsTitle: "技能绑定",
                 skillsBody:
                     "「{name}」的技能。实例档绑定对所有工作区生效；层级由服务端派生，这里不选。",
@@ -234,7 +234,7 @@ export const shardMessages = {
                 nameInvalid: "名称格式不正确：只能用字母、汉字与数字，且不能以数字开头。",
             },
             mcp: {
-                // task-1494：术语按设计 §1 —— MCP 属于「工具」，不再是资源一级项。
+                // 术语按设计 §1 —— MCP 属于「工具」，不是资源一级项。
                 // 可见说明 ≤ 30 字；长解释放 subtitleHint / *Hint（tooltip）。
                 title: "MCP",
                 subtitle: "实例注册，工作区默认继承。",
@@ -277,7 +277,7 @@ export const shardMessages = {
                     errorUnknown:
                         "Node.js 环境不可用。请重试；若持续失败，请展开「技术详情」并将错误码报给实例管理员。",
                 },
-                // task-1493 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
+                // 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
                 // 非管理员不取数、不渲染管理面；这里只解释原因，不显示 403 原文。
                 adminOnlyTitle: "仅实例管理员可见。",
                 adminOnlyBody: "出口地址与凭据引用共用同一道管理门。",
@@ -390,7 +390,7 @@ export const shardMessages = {
     },
     en: {
         /**
-         * task-168 (F-18): unified settings error surface. Two shapes:
+         * Unified settings error surface. Two shapes:
          * ① 404 / MOCK_ENDPOINT_MISSING ⇒ backend gap (neutral dashed card + explainer
          *    dialog, mirroring the nav gap pattern; no retry, no code/detail rendered);
          * ② anything else ⇒ localized copy + retry/refresh outlet; never the raw detail.
@@ -634,7 +634,7 @@ export const shardMessages = {
                     "Invalid name: use letters, Chinese characters and digits only, and don't start with a digit.",
             },
             mcp: {
-                // task-1494: per design §1, MCP is a tool, not a top-level resource.
+                // Per design §1, MCP is a tool, not a top-level resource.
                 // Visible copy ≤ 30 chars; long explanations live in subtitleHint / *Hint (tooltip).
                 title: "MCP",
                 subtitle: "Registered per instance; inherited by workspaces.",
@@ -680,7 +680,7 @@ export const shardMessages = {
                     errorUnknown:
                         "The Node.js environment is unavailable. Retry; if it keeps failing, expand Technical details and report the error code to an instance administrator.",
                 },
-                // task-1493 live contract: GET also requires the instance-admin capability (the
+                // Live contract: GET also requires the instance-admin capability (the
                 // registry carries outbound endpoints and credential references). Non-admins do not
                 // fetch and do not see the management surface; this only explains why.
                 adminOnlyTitle: "Instance admins only.",

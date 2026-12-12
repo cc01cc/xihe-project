@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 composer 元信息与 follow-up 队列。
+ * chat 域分片（根键 `chat`），属 composer 元信息与 follow-up 队列。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */
@@ -7,11 +7,11 @@ export const i18nRoot = "chat";
 
 export const shardMessages = {
     "zh-Hans": {
-        // task-135：composer 第 3 层元信息行（轮/步/tok-s、token 用量、缓存命中）。
+        // composer 第 3 层元信息行（轮/步/tok-s、token 用量、缓存命中）。
         composerMeta: {
-            // task-941（R68）：chip 是当前生效模型，不是收件人维度。
+            // chip 是当前生效模型，不是收件人维度。
             model: "模型",
-            // task-941（R68）：TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
+            // TO/CC 与模型正交 —— 收件人决定谁读，不改变谁作答。
             modelPrimaryHint: "本会话使用该模型；TO/CC 决定谁来读，不改变模型。",
             modelChangeHint: "点此打开模型设置",
             rounds: "轮 {value}",
@@ -19,7 +19,7 @@ export const shardMessages = {
             speed: "{value} tok/s",
             tokens: "{used} / {limit}",
             cacheHit: "缓存命中 {percent}",
-            // task-140：来源三档与 CP ChatModelResolutionService 同序；task-1366 改名。
+            // 来源三档与 CP ChatModelResolutionService 同序。
             modelSourceSession: "会话设置",
             modelSourcePrincipal: "智能体默认",
             modelSourceProfile: "全局配置",
@@ -96,11 +96,11 @@ export const shardMessages = {
         followUpContentUnavailable: "内容已由对话记录承载",
     },
     en: {
-        // task-135: composer layer 3 meta row (rounds/steps/tok-s, token usage, cache hit).
+        // Composer layer 3 meta row (rounds/steps/tok-s, token usage, cache hit).
         composerMeta: {
-            // task-941 (R68): this chip names the effective model — not the recipients.
+            // This chip names the effective model — not the recipients.
             model: "Model",
-            // task-941 (R68): TO/CC are orthogonal — recipients decide who reads, not who answers.
+            // TO/CC are orthogonal — recipients decide who reads, not who answers.
             modelPrimaryHint:
                 "This session uses this model; TO/CC decide who reads it, not which model is used.",
             modelChangeHint: "Click to open model settings",
@@ -109,7 +109,7 @@ export const shardMessages = {
             speed: "{value} tok/s",
             tokens: "{used} / {limit}",
             cacheHit: "cache hit {percent}",
-            // task-140: source order mirrors CP ChatModelResolutionService; task-1366 renames.
+            // Source order mirrors CP ChatModelResolutionService.
             modelSourceSession: "session settings",
             modelSourcePrincipal: "Agent default",
             modelSourceProfile: "global profile",

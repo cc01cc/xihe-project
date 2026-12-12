@@ -48,9 +48,9 @@ function copyOf(locale: "zh-Hans" | "en", path: string): string {
 }
 
 /**
- * task-251 / D-1043：**层名只能有一个**。
+ * **层名只能有一个**。
  * `settings.ia.layerUser`「个人配置」是导航组的"分组功能名"（保留）；层名 SSOT 是「个人层」。
- * `settings.contextTemplate.layerUser` 曾把同一层写成「用户层 / User layer」（第三个名字）⇒ 钉死。
+ * `settings.contextTemplate.layerUser` 必须是「个人层 / Personal layer」，不得写成「用户层 / User layer」。
  * 只钉这一对键（+ 同一文案里的帮助句），不做全文件快照：快照会因无关改动频繁红。
  */
 describe("层名词典（task-251）：同一层只有一个层名", () => {
@@ -60,16 +60,12 @@ describe("层名词典（task-251）：同一层只有一个层名", () => {
             "Personal layer",
         );
     });
-
-    // task-108（2026-11-15）：本规则此前还有第二个见证键 `settings.ia.gapNoteAgent`（帮助句里不得写
-    // 「用户层」）—— 该键已作为死文案删除（消费者 task-165 摘除、真入口 task-91 上线），断言随键一并收窄。
-    // 删掉的是一条**见证**，不是规则：D-1043 仍由上面 contextTemplate.layerUser 那两个精确等值断言守。
 });
 
 /**
- * task-82 / D-1112 裁定 #2：层**标签**（左栏 / tab / 面包屑 / 命令面板等宽度紧张处）用「工作区默认」，
- * **去「值/层」后缀**；带「值」的「工作区默认值」是**概念名**，只留在正文句与台账/注释里。
- * 钉死标签键，防止「概念名漏进标签」（task-82 修复前的状态就是左栏写着「工作区默认值」）。
+ * 层**标签**（左栏 / tab / 面包屑 / 命令面板等宽度紧张处）用「工作区默认」，**去「值/层」后缀**；
+ * 带「值」的「工作区默认值」是**概念名**，只留在正文句与说明文字里。
+ * 钉死标签键，防止概念名漏进标签（否则左栏会写成「工作区默认值」）。
  */
 describe("层标签（task-82 / D-1112）：宽度紧张的标签不带「值/层」后缀", () => {
     it("left-nav layer label is 工作区默认 / Workspace default", () => {
@@ -98,8 +94,8 @@ const LOCK_COPY_KEYS = [
 ] as const;
 
 /**
- * task-14 / F-07：原先 config-locks 页把 `instance` / `code default` / `env` 裸词
- * 直接写在提示与状态词里（层名应走「实例层 / 代码默认值 / 环境变量」口径）。
+ * config-locks 页的提示与状态词不得写 `instance` / `code default` / `env` 裸词
+ * （层名应走「实例层 / 代码默认值 / 环境变量」口径）。
  */
 describe("F-07 文案残留（task-14 P2）", () => {
     it("config-locks 四句不含 instance / code default / env 裸词", () => {
@@ -114,8 +110,8 @@ describe("F-07 文案残留（task-14 P2）", () => {
 });
 
 /**
- * task-22 / P2-3：设置区三页的 eyebrow 原先是硬编码英文（`XH / Credentials` 等），
- * i18n 三查抓不到硬编码 ⇒ 这里两侧都钉：词表存在（zh 侧含中文）+ 源码里不许再写回英文。
+ * 设置区三页的 eyebrow 必须走 i18n 词表（zh 侧含中文），不得在源码里硬编码英文
+ * （`XH / Credentials` 这类硬编码 i18n 三查抓不到，所以这里两侧都钉）。
  */
 const EYEBROW_SOURCES = [
     "components/settings/credentials/CredentialsPanel.vue",
@@ -144,9 +140,9 @@ describe("设置区 eyebrow 走 i18n（task-22 P2-3）", () => {
 });
 
 /**
- * task-2285：用户可见主路径把 Provider 统一为「模型服务 / LLM service」，不再暴露内部词。
- * 两层钉死，参照既有规则形态：① Run 形态禁词扫描——zh 树任何角落不许再出现「提供商」；
- * ② 层名形态关键键精确等值——钉主名词键，防漂成第三个名字。只钉主名词，不做全文件快照。
+ * 用户可见主路径把 Provider 统一为「模型服务 / LLM service」，不暴露内部词。
+ * 两层钉死：① zh 树任何角落不许出现「提供商」；② 主名词键精确等值，防漂成第三个名字。
+ * 只钉主名词，不做全文件快照。
  */
 describe("Provider 用户词（task-2285）：统一为模型服务", () => {
     it("zh 文案不出现「提供商」", () => {
@@ -209,13 +205,12 @@ function isBareEnglishIdentity(value: string): boolean {
 }
 
 /**
- * task-88：身份类别标签（人类 / 智能体）在 zh 树里必须是**中文词**。
+ * 身份类别标签（人类 / 智能体）在 zh 树里必须是**中文词**。
  *
- * <p>改前缺陷：`workspace.scheduledTasks.creatorHuman` 的值是字面 `"human"`，于是定时任务列表的
- * 「创建者」列渲染成「阿岚 human」—— 中文界面里的类别名是英文，与同列「智能体」中英混排。
+ * <p>`workspace.scheduledTasks.creatorHuman` 若写成字面 `"human"`，定时任务列表的「创建者」列
+ * 就会渲染成「阿岚 human」—— 中文界面里的类别名是英文，与同列「智能体」中英混排。
  * 同族三键（`orgMembers.kindHuman` / `workspace.participantKindHuman` / `chat.input.mentionHuman`）
- * 早已是「人类」⇒ 它是漏网而非约定，判 A（纯漏译）。术语依据见 DEV-032 §1.1a「agent = 智能体」
- * 正名，以及 zh 侧「描述性 Agent 一律译作智能体」的既有 sweep（PLAN-0622 口径）。</p>
+ * 一律是「人类」。术语依据见 DEV-032 §1.1a「agent = 智能体」正名。</p>
  *
  * <p><b>为什么这是语义判据而不是快照</b>：判据只约束「有没有汉字」「是不是裸英文类别词」，
  * **不钉具体选词** —— `creatorHuman` 换成「人类」「人类成员」「人工」任一合法中文词都不红，
@@ -256,9 +251,9 @@ describe("身份类别标签（task-88）：zh 的人类 / 智能体类别名必
 });
 
 /**
- * task-1796 · 英文界面的漏翻译。i18n 键对称门只证明「两个 locale 都有这个键」，
- * 不证明值真的是英文；实测 `settings.providerHub.credentialUnresolved` 曾写成
- * `Key saved; it cannot be shown again（不可回显）`，英文界面直接露出中文。
+ * 英文界面的漏翻译。i18n 键对称门只证明「两个 locale 都有这个键」，
+ * 不证明值真的是英文；`settings.providerHub.credentialUnresolved` 若写成
+ * `Key saved; it cannot be shown again（不可回显）`，英文界面就会露出中文。
  *
  * 白名单只保留两处**按设计**含汉字的值：
  * - `settings.languageZh`：语言选择器必须用该语言自己的写法；
@@ -277,8 +272,8 @@ describe("英文 locale 不得夹带中文（task-1796）", () => {
 });
 
 /**
- * task-1796 · 中文界面的残留英文状态词。技术专名（API / MCP / Provider / Agent 等）
- * 按既有裁定保留英文；这里只钉**可观测性表头**与**执行记录身份标签**这两类
+ * 中文界面的残留英文状态词。技术专名（API / MCP / Provider / Agent 等）保留英文；
+ * 这里只钉**可观测性表头**与**执行记录身份标签**这两类
  * 用户会当成普通名词读、且已有成熟中文译法的位置。
  */
 describe("中文界面的高频残留英文（task-1796）", () => {
@@ -303,7 +298,7 @@ describe("中文界面的高频残留英文（task-1796）", () => {
 });
 
 /**
- * task-1796 · 失败文案必须给出下一步。这里不扫全部 toast（按钮旁通常已有恢复入口），
+ * 失败文案必须给出下一步。这里不扫全部 toast（按钮旁通常已有恢复入口），
  * 只钉「用户会停在原地」的页面级加载/保存失败：读不到数据时没有恢复路径，新手只能退出。
  */
 describe("页面级失败文案带恢复路径（task-1796）", () => {
@@ -329,9 +324,9 @@ describe("页面级失败文案带恢复路径（task-1796）", () => {
 });
 
 /**
- * task-1796 · 中文叙述里的英文主名词。技术实体可以保留英文（Provider / API / MCP /
+ * 中文叙述里的英文主名词。技术实体可以保留英文（Provider / API / MCP /
  * Agent principal / `{brand} Agent` 产品名），但普通叙述应写「智能体」「工作区」。
- * 这里只扫**含中文**的值，并排除已裁定的技术实体短语，不是全量禁英文。
+ * 这里只扫**含中文**的值，并排除既定的技术实体短语，不是全量禁英文。
  */
 describe("中文叙述不残留 Agent / workspace 主名词（task-1796）", () => {
     const TECH_ALLOWED =

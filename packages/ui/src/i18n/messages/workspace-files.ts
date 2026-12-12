@@ -1,5 +1,5 @@
 /**
- * task-1062 · workspace 域分片（根键 `workspace`），属 容器与页签、文件树操作、嵌套仓库声明、参与者管理。
+ * workspace 域分片（根键 `workspace`），属 容器与页签、文件树操作、嵌套仓库声明、参与者管理。
  * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard workspace --write` 生成，勿手改。
  */
@@ -9,16 +9,16 @@ export const shardMessages = {
     "zh-Hans": {
         tabChatFallback: "对话",
         tabClose: "关闭页签",
-        // task-174（S2b）：容器内页签行的容器名（每个容器一行页签）。
+        // 容器内页签行的容器名（每个容器一行页签）。
         containerTree: "文件树",
         containerMain: "主栏",
         containerEmpty: "此容器暂无页签",
-        // task-97（D-1754 ②）：右栏页签行「+」= 重开已关闭面板（main 行「+」复用 sidebar.newChat）。
+        // 右栏页签行「+」= 重开已关闭面板（main 行「+」复用 sidebar.newChat）。
         containerPlusReopen: "重开已关闭面板",
-        // task-88 ②：右栏「+」升级为「新建页签 → 选面板类型」的唯一入口（旧语义的重开是它的子集）。
+        // 右栏「+」是「新建页签 → 选面板类型」的唯一入口（重开是它的子集）。
         containerPlusNew: "新建页签，选择面板类型",
         blankTab: "新页签",
-        // task-1534（Codex 新建标签页形态）：搜索框 + 「打开」磁贴 + `…` 完整列表。
+        // 搜索框 + 「打开」磁贴 + `…` 完整列表。
         panelPickerTitle: "选择面板",
         panelPickerHint: "选中后面板会替换当前空白页签（↑↓ 选择 · Enter 打开 · Esc 清空）",
         panelPickerSearch: "搜索面板或输入名称",
@@ -37,24 +37,24 @@ export const shardMessages = {
         panelPickerClearSearch: "清空搜索",
         panelPickerUnavailableTitle: "没有可用面板",
         panelPickerUnavailableBody: "重置面板设置以恢复默认面板列表。",
-        // task-155：容器页签行溢出下拉触发器（照右栏 dockOverflow 形态，主栏页签语义）。
+        // 容器页签行溢出下拉触发器（照右栏 dockOverflow 形态，主栏页签语义）。
         containerOverflow: "更多页签",
-        // task-184（BL-561 扩展 / D-1600 ③）：跨组移动做不了时的播报。**不做静默 no-op**。
+        // 跨组移动做不了时的播报。**不做静默 no-op**。
         containerMoveNoNeighbor: "没有可移入的相邻容器",
-        // task-174 / D-1545：窄屏切换「显示哪一栏」与右栏容器名。
+        // 窄屏切换「显示哪一栏」与右栏容器名。
         containerRight: "右栏容器",
-        // task-38（DSD-1490「定语+导航」/ 命名缺口）：容器页签行的 landmark 名一律用**部件名**，
+        // 容器页签行的 landmark 名一律用**部件名**，
         // 不复用容器名（`containerMain` / `containerRight`），也不得用疑问句。
         containerTabsLabelMain: "主栏容器页签行",
         containerTabsLabelRight: "右栏容器页签行",
         containerSwitcherLabel: "容器切换行",
         containerMoveModelPending: "当前布局不支持把面板移到其它容器（等容器化布局启用）",
-        // task-174 A1（D-1538）：成员页一级 tab —— 成员 / 智能体（工具栏 Bot 入口移除后归这里）。
+        // 成员页一级 tab —— 成员 / 智能体（工具栏 Bot 入口归这里）。
         membersTabMembers: "成员",
         membersTabAgents: "智能体",
         membersTabLabel: "成员页分组",
-        // task-81 P1-2：工作区设置页四个 tab 的组名。**不复用 membersTabLabel** ——
-        // 两个页面的 tab 组是不同控件，读同一个 label 会让「同一名字指两处」再次出现。
+        // 工作区设置页四个 tab 的组名。**不复用 membersTabLabel** ——
+        // 两个页面的 tab 组是不同控件，读同一个 label 会让「同一名字指两处」。
         settingsTabsLabel: "工作区设置页签",
         createFile: "新建文件",
         createFilePlaceholder: "输入文件名后回车",
@@ -65,10 +65,10 @@ export const shardMessages = {
         dropHint: "可把文件拖到工作区",
         noFiles: "工作区暂无文件",
         retry: "重试",
-        // PLAN-0639 M2: multi-root file tree groups (design §5 candidate ①).
+        // Multi-root file tree groups.
         rootGroupFallback: "根 {position}",
         rootEmpty: "该根暂无文件",
-        // PLAN-0641 T2.5 / task-939（R76）: nested git repos — user-facing copy only;
+        // Nested git repos — user-facing copy only;
         // no internal vocabulary ("嵌套仓 / 声明为根 / 根") on screen.
         nestedRepoDeclare: "纳入快照",
         nestedRepoDeclareYes: "确认纳入",
@@ -89,10 +89,10 @@ export const shardMessages = {
         treeLoadFailedRuntime:
             "工作区执行服务未就绪（执行服务不可达），请确认服务已启动后重试；若持续失败请联系管理员",
         treeLoadFailedTool: "工具不存在或未启用，请刷新工作区后重试",
-        // task-59（D-1708 缺陷 B）：**文件级**故障的专属文案。
+        // **文件级**故障的专属文案。
         // 与上面 treeLoadFailed* 分开成组：树级 = 整棵树拉不起来；文件级 = 某个文件/目录
         // 的动作失败（树仍可用）。标题点名**对象**（{name}），原因单独成句；两者拼起来
-        // 恰好是判据要求的「这个文件打不开 + 原因 + 文件名」，不再是「文件树加载失败」。
+        // 恰好是「这个文件打不开 + 原因 + 文件名」，不是「文件树加载失败」。
         fileOpOpenFailed: "无法打开「{name}」",
         fileOpSaveFailed: "无法保存「{name}」",
         fileOpDeleteFailed: "无法删除「{name}」",
@@ -172,15 +172,15 @@ export const shardMessages = {
     en: {
         tabChatFallback: "Chat",
         tabClose: "Close tab",
-        // task-174 (S2b): container names for the per-container tab rows.
+        // Container names for the per-container tab rows.
         containerTree: "Files",
         containerMain: "Main column",
         containerEmpty: "No tabs in this container",
-        // task-97 (D-1754 ②): the right-row "+" reopens closed panels (main-row "+" reuses sidebar.newChat).
+        // The right-row "+" reopens closed panels (main-row "+" reuses sidebar.newChat).
         containerPlusReopen: "Reopen a closed panel",
         containerPlusNew: "New tab: choose a panel type",
         blankTab: "New tab",
-        // task-1534: search box + "Open" tile grid + the `…` full list.
+        // Search box + "Open" tile grid + the `…` full list.
         panelPickerTitle: "Choose a panel",
         panelPickerHint:
             "The selected panel replaces this blank tab. ↑↓ to move, Enter to open, Esc to clear.",
@@ -201,19 +201,19 @@ export const shardMessages = {
         panelPickerClearSearch: "Clear search",
         panelPickerUnavailableTitle: "No panels available",
         panelPickerUnavailableBody: "Reset panel settings to restore the default panel list.",
-        // task-155: overflow dropdown trigger for container tab rows (right-row form, main-tab semantics).
+        // Overflow dropdown trigger for container tab rows (right-row form, main-tab semantics).
         containerOverflow: "More tabs",
-        // task-184 (BL-561 extension / D-1600 ③): announced when a cross-container move cannot run.
+        // Announced when a cross-container move cannot run.
         containerMoveNoNeighbor: "No adjacent container to move into",
-        // task-174 / D-1545: narrow-screen column switcher and the right column name.
+        // Narrow-screen column switcher and the right column name.
         containerRight: "Right container",
-        // task-38 (DSD-1490 "qualifier + navigation" / naming gap): a container tab row's
-        // landmark name is the **part** name, never the container name, never a question.
+        // A container tab row's landmark name is the **part** name,
+        // never the container name, never a question.
         containerTabsLabelMain: "Main container tab row",
         containerTabsLabelRight: "Right container tab row",
         containerSwitcherLabel: "Container switch row",
         containerMoveModelPending: "This layout cannot move panels between containers yet",
-        // task-174 A1 (D-1538): members-page tabs — members / agents.
+        // Members-page tabs — members / agents.
         membersTabMembers: "Members",
         membersTabAgents: "Agents",
         membersTabLabel: "Members page sections",
@@ -227,10 +227,10 @@ export const shardMessages = {
         dropHint: "Drag files into the workspace",
         noFiles: "No files in this workspace",
         retry: "Retry",
-        // PLAN-0639 M2: multi-root file tree groups (design §5 candidate ①).
+        // Multi-root file tree groups.
         rootGroupFallback: "Root {position}",
         rootEmpty: "No files in this root",
-        // PLAN-0641 T2.5 / task-939（R76）: nested git repos — user-facing copy only;
+        // Nested git repos — user-facing copy only;
         // no internal vocabulary ("nested repo / declare as root / root") on screen.
         nestedRepoDeclare: "Include in snapshots",
         nestedRepoDeclareYes: "Confirm",
@@ -254,8 +254,8 @@ export const shardMessages = {
         treeLoadFailedRuntime:
             "The workspace service is unreachable. Start the service and retry; contact an admin if it keeps failing.",
         treeLoadFailedTool: "The tool is missing or disabled. Refresh the workspace and retry.",
-        // task-59 (D-1708 defect B): file-level copy, kept apart from the tree-level
-        // treeLoadFailed* group above. The title names the object; the reason is its own line.
+        // File-level copy, kept apart from the tree-level treeLoadFailed* group above.
+        // The title names the object; the reason is its own line.
         fileOpOpenFailed: 'Cannot open "{name}"',
         fileOpSaveFailed: 'Cannot save "{name}"',
         fileOpDeleteFailed: 'Cannot delete "{name}"',

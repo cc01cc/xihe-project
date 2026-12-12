@@ -1,6 +1,6 @@
 export const messages = {
     "zh-Hans": {
-        // task-191：主体详情抽屉（三层共用）与委派预算字段组。
+        // 主体详情抽屉（三层共用）与委派预算字段组。
         agentPrincipalDetail: {
             details: "详情",
             title: "配置「{name}」",
@@ -56,7 +56,7 @@ export const messages = {
             unsavedConfirmDesc: "关闭抽屉会丢弃这些改动。",
             unsavedKeep: "继续编辑",
             unsavedDiscard: "丢弃并关闭",
-            // task-994: instance-scope execution reach (WS_RUNNER). Two-level authorization:
+            // Instance-scope execution reach (WS_RUNNER). Two-level authorization:
             // this switch grants the instance reach only; each workspace still evaluates its cap.
             sectionExec: "执行权限",
             execHint:
@@ -241,7 +241,7 @@ export const messages = {
         },
     },
     en: {
-        // task-191: shared principal detail drawer (three layers) + delegation budget fields.
+        // Shared principal detail drawer (three layers) + delegation budget fields.
         agentPrincipalDetail: {
             details: "Details",
             title: 'Configure "{name}"',
@@ -299,7 +299,7 @@ export const messages = {
             unsavedConfirmDesc: "Closing the drawer discards them.",
             unsavedKeep: "Keep editing",
             unsavedDiscard: "Discard and close",
-            // task-994: instance-scope execution reach (WS_RUNNER). Two-level authorization:
+            // Instance-scope execution reach (WS_RUNNER). Two-level authorization:
             // this switch grants the instance reach only; each workspace still evaluates its cap.
             sectionExec: "Execution",
             execHint:

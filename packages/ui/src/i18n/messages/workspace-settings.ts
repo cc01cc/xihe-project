@@ -1,5 +1,5 @@
 /**
- * task-1062 · workspace 域分片（根键 `workspace`），属 工作区设置页、成员管理、环境详情。
+ * workspace 域分片（根键 `workspace`），属 工作区设置页、成员管理、环境详情。
  * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard workspace --write` 生成，勿手改。
  */
@@ -8,24 +8,24 @@ export const i18nRoot = "workspace";
 export const shardMessages = {
     "zh-Hans": {
         settingsTitle: "工作区设置",
-        // task-1852：描述必须与当前派生 IA 一致。MCP 开关与技能在本页页签；
-        // 工作区资源页只承载凭据；知识库仍是明确标注的后端缺口。保留 task-53
-        // 已钉住的三层配置真值，不再声称所有资源都统一在资源区。
+        // 描述必须与当前派生 IA 一致。MCP 开关与技能在本页页签；
+        // 工作区资源页只承载凭据；知识库仍是明确标注的后端缺口。
+        // 三层配置真值（实例 / 工作区默认 / 个人）保持，不声称所有资源都统一在资源区。
         settingsDesc:
             "本工作区的常规信息与配置入口。配置按实例 / 工作区默认 / 个人分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
         settingsTabGeneral: "常规",
-        // task-236（M4-3）：成员页（/workspace/:id/members）的描述文案。
+        // 成员页（/workspace/:id/members）的描述文案。
         membersPageDesc: "管理本工作区的成员：按用户名添加或移除。",
-        // task-44（a11y P0）：工作区资源页（/workspace/:id/resources）的 h1 —— 该页此前没有
-        // 任何 heading，读屏「按标题导航」时整页不可达。文案与另三页同族（成员 / 设置 / 环境），
+        // 工作区资源页（/workspace/:id/resources）的 h1 —— 页面必须有 heading，
+        // 读屏「按标题导航」才可达。文案与另三页同族（成员 / 设置 / 环境），
         // 并与页签组名（workspaceNav.resources =「资源」）区分开，避免 h1 与 tablist 同名。
         resourcesTitle: "工作区资源",
-        // PLAN-0773 M4-1（task-190）：工作区「配置」tab —— 按**本工作区**的层读写（直连既有端点）。
+        // 工作区「配置」tab —— 按**本工作区**的层读写（直连既有端点）。
         settingsTabConfig: "配置",
-        // D-1432 / task-41：搬回来的两个资源页签（只承载「本工作区」层）。
+        // 两个资源页签（只承载「本工作区」层）。
         settingsTabMcp: "本工作区 MCP",
         settingsTabSkills: "本工作区技能",
-        // task-1505：工作区只维护关闭清单；注册面在实例资源区的「工具 → MCP」。
+        // 工作区只维护关闭清单；注册面在实例资源区的「工具 → MCP」。
         mcpWorkspaceSubtitle: "实例注册的服务默认继承；这里只维护开关。",
         mcpWorkspaceEnabled: "启用",
         mcpWorkspaceDisabled: "已关闭",
@@ -42,16 +42,16 @@ export const shardMessages = {
         settingsConfigLoading: "正在加载本工作区的配置…",
         settingsConfigLoadFailed: "本工作区配置加载失败",
         settingsConfigLoadFailedHint: "稍后可重试；这次失败已显式呈现，没有被忽略。",
-        // PLAN-0773 M4-2（task-210）：工作区资源页里「平台 / 用户层只读引用」那一行的引导语。
-        // task-26（批 1）：层名 SSOT = 「个人层」（task-251 / D-1043）。
+        // 工作区资源页里「平台 / 个人层只读引用」那一行的引导语。
+        // 层名 SSOT = 「个人层」。
         resourcesRefHint: "平台 / 个人层的同类资源在这里只读引用：",
         settingsGeneralTitle: "基本信息",
         settingsName: "名称",
         settingsDescription: "描述",
         settingsId: "工作区 ID",
-        // task-51：本页原先这行叫「物理目录」却绑 `storageRef`（= 工作区 UUID）。改成真读
-        // `hostPath` 后，标签与「环境」页的 `environmentFieldHostPath` 统一为「宿主机目录」
-        // —— 同一个值在两页用两个名字，本身就是「同名不同物」的翻版。
+        // 这行绑的是真 `hostPath`（不是 `storageRef`）；标签与「环境」页的
+        // `environmentFieldHostPath` 统一为「宿主机目录」——
+        // 同一个值在两页用两个名字，本身就是「同名不同物」。
         settingsHostPath: "宿主机目录",
         settingsExecutionMode: "执行后端",
         settingsLoadFailed: "加载工作区失败",
@@ -112,7 +112,7 @@ export const shardMessages = {
         memberPermissionDefaultSaveFailed: "保存新会话默认权限失败",
         memberPermissionDefaultExceedsBase: "默认权限不能超过成员自身权限。",
         memberPermissionDefaultInvalid: "权限原子无效，请重新选择。",
-        // task-846：工作区面错误主文案（本地化 + 稳定错误码由 causeErrorToastText 附加）。
+        // 工作区面错误主文案（本地化 + 稳定错误码由 causeErrorToastText 附加）。
         loadFailed: "加载工作区失败",
         createSessionFailed: "创建会话失败",
         agentsLoadFailed: "加载工作区智能体失败",
@@ -183,7 +183,7 @@ export const shardMessages = {
         environmentCapabilityUnavailable: "不可用：{reason}",
         environmentCapabilityReasonUnknown: "未知原因",
         environmentBackendUnknown: "未知后端",
-        // task-46：storageMode 是 enum（direct_attach|managed_import），未知值不得原文透传。
+        // storageMode 是 enum（direct_attach|managed_import），未知值不得原文透传。
         environmentStorageModeUnknown: "未知存储方式",
         environmentJobCapabilityUnknown: "任务启动能力未知（执行服务未上报）",
         environmentJobCapabilityUnavailable: "任务启动不可用：{reason}",
@@ -209,7 +209,7 @@ export const shardMessages = {
             unknown: "未知状态：点击刷新重试；持续异常请检查执行服务与 Docker。",
         },
         environmentState: "环境状态",
-        // task-49：WorkspaceJob 三个枚举的展示文案（值域与 openapi.yaml 的 WorkspaceJob 一致）。
+        // WorkspaceJob 三个枚举的展示文案（值域与 openapi.yaml 的 WorkspaceJob 一致）。
         environmentJobStatus: {
             pending: "等待中",
             running: "运行中",
@@ -234,7 +234,7 @@ export const shardMessages = {
             completed: "清理完成",
             failed: "清理失败",
         },
-        // task-59：环境页其余枚举字段的展示文案（可见文本永远是人话；wire 原值只进
+        // 环境页其余枚举字段的展示文案（可见文本永远是人话；wire 原值只进
         // title/data-value 属性）。值域出处见 WorkspaceEnvironmentView.vue 的 STATUS_LABEL_KEY 注释。
         environmentStatus: {
             ready: "就绪",
@@ -247,20 +247,18 @@ export const shardMessages = {
             stale: "状态过期",
             unbound: "尚未物化",
             pending: "等待中",
-            // task-53 item 2：executionSpec.status 的二元闭集（CP :128 assigned/unassigned）。
-            // 原先缺这两项 ⇒ 执行配置卡片只能显示「未知状态」，与同页「能力探测：稳定/可用」矛盾。
+            // executionSpec.status 的二元闭集（CP :128 assigned/unassigned）。
+            // 缺这两项时执行配置卡片只能显示「未知状态」，与同页「能力探测：稳定/可用」矛盾。
             assigned: "已分配执行配置",
             unassigned: "尚未分配执行配置",
         },
         environmentStatusUnknown: "未知状态",
-        // task-91：executionSpec / assignment 整个缺失 = 「还没探测」，与「值不认识」（未知状态）
-        // 是两件事。原先前者直接 t("…Unprobed") 而两侧都没有这个键 ⇒ 页面渲染裸 key。
-        // 文案要说清「是什么状态」+「能做什么」，只写「未探测」等于没话说（与 aria-label 挂在
-        // 无 role 根上同族）。
+        // executionSpec / assignment 整个缺失 = 「还没探测」，与「值不认识」（未知状态）
+        // 是两件事。文案要说清「是什么状态」+「能做什么」，只写「未探测」等于没话说。
         environmentStatusUnprobed: "尚未探测",
         environmentStatusUnprobedHint:
             "服务端还没有返回这一层的执行配置，因此无法判断是否已分配；可点上方「刷新」重试。",
-        // task-53 item 1：长摘要改为「截断 + 一键复制」后的按钮与反馈文案。
+        // 长摘要改为「截断 + 一键复制」后的按钮与反馈文案。
         environmentCopyDigest: "复制",
         environmentSpecDigestSummary: "与执行服务比对用；展开可查看完整指纹。",
         environmentSpecDigestShow: "查看完整指纹",
@@ -301,22 +299,21 @@ export const shardMessages = {
     },
     en: {
         settingsTitle: "Workspace Settings",
-        // task-1852: describe the current derived IA, not the retired "all resources live
-        // together by layer" model. MCP switches and skills are tabs on this page; the
-        // workspace resources page only hosts credentials; knowledge remains unavailable.
-        // Keep the real instance / workspace-default / personal layering pinned by task-53.
+        // Describe the current derived IA: MCP switches and skills are tabs on this page;
+        // the workspace resources page only hosts credentials; knowledge remains unavailable.
+        // Keep the real instance / workspace-default / personal layering.
         settingsDesc:
             "General information and configuration for this workspace. Configuration spans the instance, workspace-default, and personal layers. Manage MCP switches and skills in this page's tabs, credentials in Resources, and instance or personal settings in global Settings. Knowledge bases are not available yet.",
         settingsTabGeneral: "General",
         membersPageDesc: "Manage this workspace's members: add by username or remove.",
-        // task-44 (a11y P0): h1 for the workspace resources page — the page had no heading at
-        // all, so heading-based navigation could not reach it. Kept distinct from the tablist
-        // group name (workspaceNav.resources = "Resources") so h1 and tablist are not twins.
+        // h1 for the workspace resources page — the page needs a heading for heading-based
+        // navigation. Kept distinct from the tablist group name
+        // (workspaceNav.resources = "Resources") so h1 and tablist are not twins.
         resourcesTitle: "Workspace resources",
         settingsTabConfig: "Configuration",
         settingsTabMcp: "Workspace MCP",
         settingsTabSkills: "Workspace skills",
-        // task-1505: the workspace only keeps the disabled list; registration lives under
+        // The workspace only keeps the disabled list; registration lives under
         // instance resources → Tools → MCP.
         mcpWorkspaceSubtitle:
             "Servers registered at the instance level are inherited by default; only the switches live here.",
@@ -337,7 +334,7 @@ export const shardMessages = {
         settingsConfigLoadFailed: "Failed to load this workspace configuration",
         settingsConfigLoadFailedHint:
             "You can retry later; the failure is surfaced explicitly, not swallowed.",
-        // task-26 (batch 1): layer-name SSOT is "personal layer" (task-251 / D-1043).
+        // Layer-name SSOT is "personal layer".
         resourcesRefHint: "Platform / personal layers are referenced read-only:",
         settingsGeneralTitle: "General",
         settingsName: "Name",
@@ -406,7 +403,7 @@ export const shardMessages = {
         memberPermissionDefaultExceedsBase:
             "The default cannot exceed the member's own permission.",
         memberPermissionDefaultInvalid: "Invalid permission atom; choose again.",
-        // task-846: workspace-surface primary error copy (causeErrorToastText appends the code).
+        // Workspace-surface primary error copy (causeErrorToastText appends the code).
         loadFailed: "Failed to load the workspace",
         createSessionFailed: "Failed to create the session",
         agentsLoadFailed: "Failed to load the workspace agents",
@@ -518,7 +515,7 @@ export const shardMessages = {
                 "Unknown state: refresh to retry; if it persists, check execution service and Docker.",
         },
         environmentState: "Environment",
-        // task-49: WorkspaceJob enum labels (value set mirrors `WorkspaceJob` in openapi.yaml).
+        // WorkspaceJob enum labels (value set mirrors `WorkspaceJob` in openapi.yaml).
         environmentJobStatus: {
             pending: "Pending",
             running: "Running",
@@ -543,7 +540,7 @@ export const shardMessages = {
             completed: "Cleanup completed",
             failed: "Cleanup failed",
         },
-        // task-59: labels for the remaining enum fields on the environment page. Visible text is
+        // Labels for the remaining enum fields on the environment page. Visible text is
         // always human-readable; the raw wire value only goes into title/data-value attributes.
         environmentStatus: {
             ready: "Ready",
@@ -560,7 +557,7 @@ export const shardMessages = {
             unassigned: "No execution spec assigned",
         },
         environmentStatusUnknown: "Unknown status",
-        // task-91: an absent executionSpec/assignment means "not probed yet" — a different
+        // An absent executionSpec/assignment means "not probed yet" — a different
         // thing from "the value is unrecognised" (Unknown status). The copy states both the
         // situation and the action; "not probed" alone tells the user nothing.
         environmentStatusUnprobed: "Not probed yet",

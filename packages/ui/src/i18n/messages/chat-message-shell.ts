@@ -1,5 +1,5 @@
 /**
- * task-1062 · chat 域分片（根键 `chat`），属 会话标题、消息加载与截断提示。
+ * chat 域分片（根键 `chat`），属 会话标题、消息加载与截断提示。
  * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
  */
@@ -22,7 +22,7 @@ export const shardMessages = {
         loadMessagesFailed: "加载消息失败，请重试",
         contextTruncationNotice: "本次回答基于被截断的历史（丢弃 {dropped} 条 / 保留 {kept} 条）",
         contextTruncationDismiss: "关闭截断提示",
-        // PLAN-0572 / BL-555 G3：持久化 toolCalls 快照被 CP 截断时（MAX_CALLS=200）的提示。
+        // 持久化 toolCalls 快照被 CP 截断时（MAX_CALLS=200）的提示。
         toolCallsTruncationTitle: "工具调用被截断",
         toolCallsTruncationNotice: "仅显示前 {visible} 条工具调用（共 {total} 条，更早的未持久化）",
         toolCallsTruncationDetail:
@@ -61,7 +61,7 @@ export const shardMessages = {
         contextTruncationNotice:
             "This answer used a truncated history ({dropped} dropped / {kept} kept)",
         contextTruncationDismiss: "Dismiss truncation notice",
-        // PLAN-0572 / BL-555 G3: notice for a persisted toolCalls snapshot cut by CP MAX_CALLS.
+        // Notice for a persisted toolCalls snapshot cut by CP MAX_CALLS.
         toolCallsTruncationTitle: "Tool calls truncated",
         toolCallsTruncationNotice:
             "Showing the first {visible} tool calls ({total} in total; earlier ones are not persisted)",

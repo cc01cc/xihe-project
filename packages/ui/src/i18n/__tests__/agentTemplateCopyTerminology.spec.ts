@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import { i18n } from "../index";
 
 /**
- * task-1132 / A-07：设置 › 智能体配置页面的中文正文不得夹英文技术词。
+ * 设置 › 智能体配置页面的中文正文不得夹英文技术词。
  *
- * <p>A 段读数（09-09-settings-agent-config.png + locale 值）：`principal`、`provider secret`、
- * `System prompt`、`Provider（可选）`、`Model（可选）` 直接出现在中文句子/表单标签里。
- * 用户读到的应是「智能体主体 / 提供方密钥 / 系统提示词 / 提供方 / 模型」。</p>
+ * <p>`principal`、`provider secret`、`System prompt`、`Provider（可选）`、`Model（可选）`
+ * 只属于实现词汇；中文界面应写「智能体主体 / 提供方密钥 / 系统提示词 / 提供方 / 模型」。</p>
  *
  * <p>只扫本页实际使用的键（`AgentTemplatesPanel`），不扫整个 settings 命名空间：
  * 模型配置等页面另有自己的「Provider」上下文，混进来会变成跨页面的改名运动。</p>

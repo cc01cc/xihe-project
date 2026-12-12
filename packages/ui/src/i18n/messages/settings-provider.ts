@@ -1,5 +1,5 @@
 /**
- * task-1062 · settings 域分片（根键 `settings`），属 实例级 Provider 分区与 ProviderHub 连接管理。
+ * settings 域分片（根键 `settings`），属 实例级 Provider 分区与 ProviderHub 连接管理。
  * 分组与键归属的唯一来源是 `settings.shards.json`；本文件由
  * `scripts/split-i18n-messages.mjs --shard settings --write` 生成，勿手改。
  */
@@ -70,7 +70,7 @@ export const shardMessages = {
             operationChat: "对话",
             operationEmbedding: "向量",
             credentialMissing: "未配置",
-            // task-146（DSD-1512）：连接的密钥来源三态（保留绑定 / 绑定已有凭据 / 内联新建）。
+            // 连接的密钥来源三态（保留绑定 / 绑定已有凭据 / 内联新建）。
             fieldCredentialSource: "密钥来源",
             credentialCurrent: "当前绑定的凭据",
             credentialUnresolved: "密钥已保存，不可回显",
@@ -210,7 +210,7 @@ export const shardMessages = {
             statusUnreachable: "无法连接",
             statusDisabled: "已停用",
             statusUnverified: "待验证",
-            // task-385（D-1233）：保存 profile 后连接未就绪 / ghost 的 inline 警示（不阻断保存）。
+            // 保存 profile 后连接未就绪 / ghost 的 inline 警示（不阻断保存）。
             profileWarningUnverified:
                 "连接未就绪：配置已保存，但当前解析不了该模型，发送会返回 409。",
             profileWarningGhost:
@@ -316,7 +316,7 @@ export const shardMessages = {
             operationChat: "Chat",
             operationEmbedding: "Embedding",
             credentialMissing: "Not configured",
-            // task-146 (DSD-1512): where the connection key comes from — keep / bind / inline.
+            // Where the connection key comes from — keep / bind / inline.
             fieldCredentialSource: "Key source",
             credentialCurrent: "Currently bound credential",
             credentialUnresolved: "Key saved; it cannot be shown again",
