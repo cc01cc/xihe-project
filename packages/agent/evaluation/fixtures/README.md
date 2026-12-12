@@ -37,7 +37,7 @@ host 模式下没有 workspace 容器，stdio fixture 不可达；remote HTTP MC
 
 remote 路线有两条硬约束：
 
-1. legacy `PUT /api/v1/workspaces/{id}/mcp-config` 对 remote 条目只保留 `url`，headers 被丢弃；
+1. `PUT /api/v1/workspaces/{id}/mcp-config` 对 remote 条目只保留 `url`，headers 被丢弃；
 2. Runtime 的 `remote_mcp` 强制非空 Bearer，token 只能来自 CP 的 OAuth broker。
 
 所以绑定时走与 UI e2e 相同的 OAuth 路径（`packages/xhkit/src/e2e-host.mts` 的 `XIHE_FAKE_MCP_*`
