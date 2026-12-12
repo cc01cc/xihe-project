@@ -1,4 +1,4 @@
-"""PLAN-0511 M2: deterministic evaluator and v1 report/compare tests (offline)."""
+"""Deterministic evaluator and v1 report/compare tests (offline)."""
 
 from __future__ import annotations
 

@@ -1,18 +1,18 @@
-"""PLAN-0337 M2 —— CP 闸门唯一审批权威的 Agent 侧契约。
+"""CP 闸门唯一审批权威的 Agent 侧契约。
 
-契约（本文件编码以下三条恒真不变式；M2 实施前本文件为 RED 锚点，实施后应恒为 GREEN）：
+契约（本文件编码以下三条恒真不变式）：
 
-1. **dispatch 路径不再调用本地审批工具**：Agent 对任何写类工具都不得自行弹审批，
+1. **dispatch 路径不调用本地审批工具**：Agent 对任何写类工具都不得自行弹审批，
    首个 MCP 调用必须直接到达 CP 闸门（不带任何本地 grant 头）；
-2. **Agent 不持有本地硬编码审批清单**：审批与否由 CP 的策略/闸门决定，Agent 不再
+2. **Agent 不持有本地硬编码审批清单**：审批与否由 CP 的策略/闸门决定，Agent 不
    维护 `REQUIRE_APPROVAL_TOOLS` 这类本地 allowlist；
 3. **gate 信号路径仍完整**：CP 闸门以 `-32003 / APPROVAL_REQUIRED` 回信号时，
    Agent 仍注册 waiter 等服务端决定，批准后**只重试一次**且携带
    `X-Xihe-Approval-Request-Id`，重试体与首次调用逐字节相同。
 
-当前（未修复）代码下，写类工具在 `MCPAgentTool.execute` 里先做本地前置审批，
-上述 1/2/3 的对应断言都会失败 —— 它们是本 PLAN 缺陷的 RED 锚点，不要为了让它们变绿
-而放宽断言；修复方向见 PLAN-0337 M2 与 `packages/agent/tests/unit/test_tool_registry_contract.py`。
+写类工具在 `MCPAgentTool.execute` 里不做本地前置审批：首个 MCP 调用直达 CP 闸门，
+上述 1/2/3 的断言即为回归守卫；放宽任一断言都会让本地判定重新长回 Agent 侧。
+同一规则也由 `packages/agent/tests/unit/test_tool_registry_contract.py` 覆盖。
 """
 
 from __future__ import annotations
@@ -37,8 +37,8 @@ from xihe_agent.adapters.mcp_client import (
 from xihe_agent.interfaces.context import AgentContext
 
 # 与 GatewayToolRegistryContractTest#gatewayMutationTools_requireApproval 冻结的
-# 11 个 Gateway 公开 mutation 工具一致（PLAN-292 T4）。修复后这些工具仍必须经 CP 闸门审批，
-# 只是审批决策不再由 Agent 本地前置产生。
+# 11 个 Gateway 公开 mutation 工具一致。这些工具必须经 CP 闸门审批，
+# 审批决策不由 Agent 本地前置产生。
 _MUTATION_TOOLS = (
     "write_file",
     "edit_file",
@@ -190,7 +190,7 @@ async def test_dispatch_never_runs_a_local_pre_approval_for_mutation_tools():
 
 @pytest.mark.asyncio
 async def test_agent_dispatch_layer_holds_no_local_approval_allowlist():
-    """契约 2：Agent 不再持有本地硬编码审批清单（审批权收敛到 CP）。"""
+    """契约 2：Agent 不持有本地硬编码审批清单（审批权收敛到 CP）。"""
     local_allowlist = getattr(mcp_client_module, "REQUIRE_APPROVAL_TOOLS", frozenset())
     assert not local_allowlist, (
         f"Agent dispatch 层不得再持有本地审批清单（修复后应删除该符号或保持为空）；当前仍为: {sorted(local_allowlist)}"

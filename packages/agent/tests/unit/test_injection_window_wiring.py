@@ -1,4 +1,4 @@
-"""PLAN-0627 M2-1: wire the injection-budget denominator (D27-21).
+"""Wire the injection-budget denominator.
 
 Before this wiring the run metadata carried no ``windowTokens``, so
 ``context/injection_budget.py`` degraded to the absolute pool (4_000 tokens) and the

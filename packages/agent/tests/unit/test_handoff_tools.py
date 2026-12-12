@@ -1,4 +1,4 @@
-"""task-40 §3 batch 2 (L0): the two name-based hand-off faces and their CP transport.
+"""The two name-based hand-off faces and their CP transport.
 
 What these tests defend (each one is a real failure mode, not a shape check):
 
@@ -88,7 +88,7 @@ def test_the_two_faces_are_separate_and_dispatch_has_no_cc_field():
 
 @pytest.mark.asyncio
 async def test_dispatch_honours_already_targeted_from_the_submissions_to(httpx_mock):
-    """task-2232: the platform already delivered this message to the target.
+    """The platform already delivered this message to the target.
 
     The model must not be told "no run was started" — the TO fan-out created that run before this
     calling run even started. The status is its own value, not ok/not_dispatched.

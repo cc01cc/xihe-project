@@ -1,4 +1,4 @@
-"""PLAN-0540 M1: v2 per-attempt scorer, behavior statistics and report tests."""
+"""v2 per-attempt scorer, behavior statistics and report tests."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def test_tool_invocation_count_without_comparator_fails_closed() -> None:
     assert evaluate_assertion(broken, _passing_facts(tool_invocation_count=1)).passed is False
 
 
-# --- evaluator: at_most / per-tool counts (PLAN-0630 M4 T4.4) ----------------
+# --- evaluator: at_most / per-tool counts ---------------------------------
 
 
 def test_at_most_upper_bound() -> None:

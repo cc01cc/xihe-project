@@ -1,22 +1,22 @@
-"""C4 regression, retargeted after task-1203 retired litellm.
+"""Regression guard: a dependency that formats a payload at DEBUG must not leak it.
 
-The original file (`test_litellm_log_privacy.py`) guarded a library whose
-`token_counter` helper formatted the whole message payload at DEBUG::
+A dependency can format the whole message payload at DEBUG through a
+`token_counter` helper::
 
     messages in token_counter: ..., text in token_counter: {"messages": [...]}
 
-litellm is gone (task-1203), so three things changed and nothing was deleted:
+Three invariants hold for any such dependency, not just one library:
 
 1. The loguru boundary redaction still owns the fallback for *any* dependency
    that formats a payload into the record text — that test is unchanged.
-2. The "does not reach the agent log" test can no longer call the library.
-   It now feeds the same leaked record text through a real stdlib logger wired
+2. The "does not reach the agent log" test calls no library.
+   It feeds the same leaked record text through a real stdlib logger wired
    into the same loguru sink, proving the redaction holds for the record
    *shape* rather than for one library's call site.
-3. The former "main pins the LiteLLM loggers to WARNING" test is inverted:
-   `xihe_agent.main` must not pin those loggers any more, because there is no
-   LiteLLM runtime left to silence. Keeping the pin would be a compat layer
-   (D-1953).
+3. `xihe_agent.main` must not pin per-library loggers to WARNING: there is no
+   such runtime to silence. Keeping the pin would be a shim with nothing
+   behind it, so the composition root names no library logger at all.
+   The assertions below read the composition-root source directly.
 """
 
 import json
@@ -49,10 +49,10 @@ def test_token_counter_record_is_redacted_at_loguru_boundary():
 def test_dependency_debug_payload_does_not_reach_agent_log(tmp_path):
     """A third-party DEBUG record formatted with the payload must be redacted.
 
-    task-1203: this used to call `litellm.token_counter(...)`. The library is
-    gone, so the record is emitted directly through a stdlib logger that
-    propagates into the loguru sink — the same wiring `main.py` installs for
-    every library logger.
+    No library call is involved: the record is emitted through a stdlib logger
+    that propagates into the loguru sink — the same wiring `main.py` installs
+    for every library logger. That keeps the assertion on the record shape
+    rather than on one library's call site.
     """
     sink = tmp_path / "agent.log"
     logger.configure(patcher=patch_record)
@@ -83,10 +83,10 @@ def test_dependency_debug_payload_does_not_reach_agent_log(tmp_path):
 
 
 def test_main_does_not_pin_litellm_loggers():
-    """task-1203 / D-1953: the composition root must not carry the old WARNING floor.
+    """The composition root must not carry a per-library WARNING floor.
 
-    The floor existed only to silence a library that is no longer imported. A
-    leftover pin would be a compatibility shim with nothing behind it.
+    The floor would exist only to silence a library that is not imported; a
+    leftover pin would be a shim with nothing behind it.
     """
     source = _MAIN_SOURCE.read_text(encoding="utf-8")
 

@@ -1,4 +1,4 @@
-"""PLAN-0511 M2: trace-derived facts and v1 runner orchestration tests (offline)."""
+"""Trace-derived facts and v1 runner orchestration tests (offline)."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def test_derive_facts_counts_invocations_and_repeats() -> None:
 
 
 def test_derive_facts_counts_invocations_per_tool() -> None:
-    """PLAN-0630 M4 T4.4: per-tool counts back the delegation no-retry invariant."""
+    """Per-tool counts back the delegation no-retry invariant."""
     trace = _trace(
         [
             {"eventId": "e1", "source": "mcp_invocation", "kind": "mcp.invocation", "status": "failed", "toolName": "spawn_agent"},
@@ -175,7 +175,7 @@ def test_tool_categories_not_evaluated_without_tool_surface() -> None:
 
 
 def test_tool_authorization_deferred_reason_when_surface_enabled() -> None:
-    """PLAN-0532 D1-C1: the denied-mutation task keeps an explicit reason."""
+    """The denied-mutation task keeps an explicit reason."""
 
     class _NoTraceClient(_FakeCpClient):
         def get_trace(self, run_id: str) -> TraceResponse:

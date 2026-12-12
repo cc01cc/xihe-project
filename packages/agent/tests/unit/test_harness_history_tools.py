@@ -1,4 +1,4 @@
-"""task-1840: harness history search/read faces and their run-scoped client."""
+"""Harness history search/read faces and their run-scoped client."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""task-52 / D-1901: guidance injection must not shift the provider baseline window.
+"""Guidance injection must not shift the provider baseline window.
 
 ``GuidanceInjectionModel`` appends transient HumanMessages to the very first model
 call of a Run. ``ApiChatModel._body`` froze ``_initial_count = len(messages)`` on that

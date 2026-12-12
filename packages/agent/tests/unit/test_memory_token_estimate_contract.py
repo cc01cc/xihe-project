@@ -1,4 +1,4 @@
-"""PLAN-0629 M1-4 cross-language pin: the memory token estimate must be the SAME rule in both runtimes.
+"""Cross-language pin: the memory token estimate must be the SAME rule in both runtimes.
 
 CP (``AgentMemoryInjectionService.estimateTokens``) decides how many memory entries fit into a
 component's ``maxTokens``; this package's ``context/injection_budget.conservative_token_count`` decides

@@ -1,9 +1,9 @@
-"""PLAN-0308 M1（spec S1/S2）：Agent 侧"三条判断"的取值语义。
+"""Agent 侧"三条判断"的取值语义（spec S1/S2）。
 
 MCPAgentTool.execute 不做任何计算——等待值由 CP 计算并随 run payload 下发
 （`toolWaits` / `toolWaitOrigins`），本模块只判断：
 per-call（压过本模块 ENV）→ 本模块 ENV → 下发值 → 代码默认。
-冷启动增量由 CP 计入下发值，本模块不再有本地乘法（旧 ×3 宽限已废除）。
+冷启动增量由 CP 计入下发值，本模块不做本地乘法。
 """
 
 import asyncio
@@ -131,13 +131,13 @@ def test_delivered_value_only_applies_to_named_tool(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_delivered_value_bounds_call_without_multiplier(monkeypatch):
-    """下发值即最终等待：首调不再本地乘 3（冷启动增量已由 CP 计入）。"""
+    """下发值即最终等待：首调不本地乘 3（冷启动增量由 CP 计入）。"""
     monkeypatch.delenv("XIHE_MCP_TOOL_TIMEOUT_S", raising=False)
     tool = _make_tool(sleep_s=0.9)
     ctx = _context({"list_directory": 0.2})
     result = await tool.execute({}, ctx)
     assert "timed out" in result["content"]
-    # 若仍在乘 3，上面会在 0.6 秒内完成并成功返回；同时不再写 firstToolCallDone。
+    # 若仍在乘 3，上面会在 0.6 秒内完成并成功返回；同时不写 firstToolCallDone。
     assert ctx.runtime_state.get("firstToolCallDone") is None
 
 
@@ -173,7 +173,7 @@ async def test_env_shortens_delivered_value(monkeypatch):
     assert "source=env" in result["content"]
 
 
-# ── T1.9：run payload 的 per-call 原始值解析（Agent 只消费） ──────────────────
+# ── run payload 的 per-call 原始值解析（Agent 只消费） ──────────────────
 
 
 def test_normalize_tool_timeouts_keeps_valid_entries():
@@ -194,7 +194,7 @@ def test_normalize_tool_timeouts_tolerates_missing_payload():
     assert main._normalize_tool_timeouts([120]) == {}
 
 
-# ── T1.8：toolCallId 与 origin 贯通（spec S5.1） ─────────────────────────────
+# ── toolCallId 与 origin 贯通（spec S5.1） ─────────────────────────────
 
 
 def test_signature_carries_tool_call_id_from_metadata(monkeypatch):

@@ -1,4 +1,4 @@
-"""PLAN-0670 M2c / BL-289: the 9 MiB 413 must hold at the real route, before any parsing.
+"""The 9 MiB 413 must hold at the real route, before any parsing.
 
 The helper-level test (``test_inbound_body_limit.py``) proves ``read_body_with_limit``; this file
 proves the wiring at ``POST /internal/v1/agent/chat`` with the service-token dependency overridden:

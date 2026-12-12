@@ -1,4 +1,4 @@
-"""PLAN-0512 gate acceptance matrix (spec/gate-contract.md)."""
+"""Gate acceptance matrix (spec/gate-contract.md)."""
 
 from __future__ import annotations
 

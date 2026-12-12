@@ -1,4 +1,4 @@
-"""PLAN-0540 M2: v2 lane runner, attempt isolation and error classification tests."""
+"""v2 lane runner, attempt isolation and error classification tests."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def test_lane_filters_tasks_and_sets_report_identity() -> None:
         "failure_budget.no_repeat.v2",
     }
     assert by_id["tool_authorization.denied_mutation.v1"].not_evaluated_reason == "no_denial_observability"
-    # PLAN-0630 M4: the delegation no-retry invariant rides the same category-level
+    # The delegation no-retry invariant rides the same category-level
     # deferral until the eval lane provisions an exhausted delegation budget.
     assert by_id["tool_authorization.delegation_budget_no_retry.v1"].not_evaluated_reason == "no_denial_observability"
     assert by_id["failure_budget.no_repeat.v2"].status == STATUS_PASSED

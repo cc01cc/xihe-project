@@ -1,8 +1,8 @@
-"""task-27 / Q-45: the single provider-failure classification (table parity).
+"""The single provider-failure classification (table parity).
 
-The 20 rows below are the card's acceptance matrix, a literal copy of
-``internal/A03-xihe/evidence/2026-11-19-q45-overflow-classification/matcher-cases.json``
-(12 provider cases + 8 counterexamples). They are inlined because a package test
+The 20 rows below are the acceptance matrix (12 provider cases + 8
+counterexamples). They are inlined because a package test run cannot read any
+external tree; the comment beside each row is the case id.
 run cannot read the ``internal/`` tree; the comment beside each row is the case id.
 """
 

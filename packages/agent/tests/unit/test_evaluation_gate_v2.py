@@ -1,4 +1,4 @@
-"""PLAN-0540 gate v2 acceptance matrix over evaluation report schema 2."""
+"""Gate v2 acceptance matrix over evaluation report schema 2."""
 
 from __future__ import annotations
 

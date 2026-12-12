@@ -1,4 +1,4 @@
-"""PLAN-0492 T1.5 (L0): run budget counting, exhaustion and pause semantics.
+"""Run budget counting, exhaustion and pause semantics.
 
 Covers the four frozen assertions:
 1. an enabled dimension reaching its limit stops the loop and emits a
@@ -203,7 +203,7 @@ async def test_elapsed_budget_excludes_approval_wait(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_elapsed_budget_excludes_user_question_wait(monkeypatch):
-    """PLAN-0660 T5.15: an ask_user wait is a human wait too — it must not consume elapsed."""
+    """An ask_user wait is a human wait too -- it must not consume elapsed."""
     context = AgentContext.empty("session-budget-question")
 
     class FakeAgent:

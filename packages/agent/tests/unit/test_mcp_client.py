@@ -113,7 +113,7 @@ class _FailingDiscoveryClient:
 
 
 def test_client_pins_stateless_protocol_generation():
-    """PLAN-0308 决策 #34/T3.1：pin 2026-07-28（无会话世代，免 server/discover 探测），
+    """pin 协议世代 2026-07-28（无会话世代，免 server/discover 探测），
     并显式设置 3600s 传输层挂死兜底（避免 SDK 默认 read=300s 抢先于逻辑授权值）。"""
     from fastmcp.client.transports import StreamableHttpTransport
 
@@ -285,7 +285,7 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_sensitive_tool_dispatches_without_any_local_approval(self, context):
-        """PLAN-0337 M2：写类工具首调用直达 CP 闸门，Agent 不做本地前置审批。"""
+        """写类工具首调用直达 CP 闸门，Agent 不做本地前置审批。"""
         context.metadata["toolCallId"] = "item-1"
         context.metadata["originatingToolCallId"] = "provider-call-id-not-a-uuid"
         approval_tool = MagicMock(spec=ApprovalAgentTool)
@@ -310,7 +310,7 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_apply_patch_dispatches_without_any_local_approval(self, context):
-        """PLAN-0337 M2：apply_patch 与其它写类工具同一路径，均由 CP 闸门裁决。"""
+        """apply_patch 与其它写类工具同一路径，均由 CP 闸门裁决。"""
         context.metadata["toolCallId"] = "item-apply-patch"
         approval_tool = MagicMock(spec=ApprovalAgentTool)
         approval_tool.execute = AsyncMock()
@@ -354,10 +354,10 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_job_scoped_tool_dispatch_sends_x_job_id(self, context):
-        """PLAN-0465（0463 gap 4 生产方收口）：job-scoped dispatch 携带 X-Job-头。
+        """job-scoped dispatch 携带 X-Job-头。
 
         `get/cancel_background_process` 的实参已知 jobId（Runtime handle）时发送；
-        `start_background_process` 尚无 jobId，不发送；CP 侧仅转发（0463）。
+        `start_background_process` 尚无 jobId，不发送；CP 侧仅转发。
         """
         manager = _fake_manager(
             approval_tool=MagicMock(spec=ApprovalAgentTool),
@@ -423,7 +423,7 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_per_call_timeout_header_attached_only_for_named_tool(self, context):
-        """PLAN-0308 T1.9：per-call 原始值随对应工具调用携带（CP 校验后采纳）。"""
+        """per-call 原始值随对应工具调用携带（CP 校验后采纳）。"""
         context.runtime_state["toolTimeouts"] = {"read_file": 120}
         manager = _fake_manager(result=_tool_result("ok"))
 
@@ -437,7 +437,7 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_per_call_timeout_header_present_on_mutation_call(self, context):
-        """PLAN-0337 M2：写类工具同样走单一派发路径，per-call 头与只读路径同一规则。"""
+        """写类工具同样走单一派发路径，per-call 头与只读路径同一规则。"""
         context.runtime_state["toolTimeouts"] = {"execute_command": 120}
         approval_tool = MagicMock(spec=ApprovalAgentTool)
         approval_tool.execute = AsyncMock()
@@ -452,7 +452,7 @@ class TestMCPAgentToolApproval:
 
     @pytest.mark.asyncio
     async def test_dispatch_wait_is_logged_with_tool_call_id(self, context, log_sink):
-        """T1.8（spec S5.1）：派发等待值打点，随 toolCallId 串三层时间线。"""
+        """派发等待值打点，随 toolCallId 串三层时间线。"""
         context.metadata["toolCallId"] = "call-9"
         context.runtime_state["toolWaits"] = {"execute_command": 124}
         context.runtime_state["toolWaitOrigins"] = {"execute_command": "per-call"}
@@ -519,16 +519,16 @@ class TestMCPAgentToolApproval:
 
 
 class TestSpawnAgentBudgetRefusal:
-    """PLAN-0630 M4 T4.2/T4.3：spawn_agent 预算拒绝的 Agent 消费者面。
+    """spawn_agent 预算拒绝的 Agent 消费者面。
 
     CP 的预算闸门（DelegationBudgetService → ``DELEGATION_LIMIT_EXCEEDED``）对
     CP-owned ``spawn_agent`` 的拒绝以 tool result 形态返回（``isError=true``，
     ``McpProxyController.cpToolResult`` 的 errorCode 分支：仅文本块、无
     structuredContent），不是 JSON-RPC error。本组用例钉住消费契约：
 
-    - T4.2：拒绝不终止 run —— ``MCPAgentTool.execute`` 把 isError 结果转成
+    - 拒绝不终止 run —— ``MCPAgentTool.execute`` 把 isError 结果转成
       "Tool error:" 文本返回，同一轮的后续 tool call 仍可发出；
-    - T4.3：拒绝返回体的键集合不含内部策略（delegationPolicy /
+    - 拒绝返回体的键集合不含内部策略（delegationPolicy /
       delegationMax*Ceiling / maxCount 原值不出现在返回体或模型可见文本中）。
     """
 
@@ -567,7 +567,7 @@ class TestSpawnAgentBudgetRefusal:
 
     @pytest.mark.asyncio
     async def test_budget_refusal_keeps_turn_alive_and_never_leaks_policy(self):
-        """T4.2 + T4.3 同一用例：isError 拒绝不上抛、后续 tool call 仍可发出、无策略泄漏。"""
+        """isError 拒绝不上抛、后续 tool call 仍可发出、无策略泄漏。"""
         context = self._context()
         calls: list[str] = []
 
@@ -583,19 +583,19 @@ class TestSpawnAgentBudgetRefusal:
         spawn = MCPAgentTool(_stub_tool("spawn_agent"), manager)
         result = await asyncio.wait_for(spawn.execute({"prompt": "child task"}, context), timeout=5)
 
-        # T4.2：isError=true 的 tool result 不上抛 —— run 不终止，本轮可继续。
-        # PLAN-0649 M1：`is_error` 作为协议字段随返回值带回（供上层出权威状态），
+        # isError=true 的 tool result 不上抛 —— run 不终止，本轮可继续。
+        # `is_error` 作为协议字段随返回值带回（供上层出权威状态），
         # `content` 逐字节不变。
         assert result == {"content": "Tool error: DELEGATION_LIMIT_EXCEEDED", "is_error": True}
 
-        # T4.3：拒绝返回体键集合不含内部策略键/原值（不泄漏 delegationPolicy /
+        # 拒绝返回体键集合不含内部策略键/原值（不泄漏 delegationPolicy /
         # delegationMax*Ceiling / maxCount）。
         body = self._refusal_wire_body()
         assert set(body) == {"jsonrpc", "id", "result"}
         assert set(body["result"]) == {"resultType", "isError", "content"}
         flattened = json.dumps(body, ensure_ascii=False)
-        # PLAN-0649 M1：CP 当前信封只有文本码、无 structuredContent ⇒ 不产生
-        # `refusal_code`（绝不从文本猜码，spec §2 I2）。M2 给信封补
+        # CP 当前信封只有文本码、无 structuredContent ⇒ 不产生
+        # `refusal_code`（绝不从文本猜码，spec §2 I2）。只有信封补上
         # structuredContent.code 后由下面新增用例覆盖。
         assert set(result) == {"content", "is_error"}
         for forbidden in (
@@ -607,7 +607,7 @@ class TestSpawnAgentBudgetRefusal:
             assert forbidden not in flattened, forbidden
             assert forbidden not in result["content"], forbidden
 
-        # T4.2：同一轮的后续 tool call 仍可发出（拒绝不毒化工具面/manager）。
+        # 同一轮的后续 tool call 仍可发出（拒绝不毒化工具面/manager）。
         reader = MCPAgentTool(_stub_tool("read_file"), manager)
         follow_up = await asyncio.wait_for(reader.execute({"path": "README.md"}, context), timeout=5)
         assert "read-ok" in follow_up["content"]
@@ -639,7 +639,7 @@ class TestSpawnAgentBudgetRefusal:
 
 
 class TestRefusalCodeExtraction:
-    """PLAN-0649 M1 (spec §1/§2): the refusal code comes from CP's structured
+    """The refusal code comes from CP's structured
     envelope only, is shape-checked, and never widens the body channel."""
 
     @staticmethod
@@ -760,12 +760,12 @@ class TestMCPAgentToolTimeout:
 
     @pytest.mark.asyncio
     async def test_gate_approval_wait_is_not_bounded_by_per_call_tool_wait(self):
-        """闸门等待由 CP/用户决定，不受 per-call tool wait 约束（PLAN-0337 Audit 2 A2）。
+        """闸门等待由 CP/用户决定，不受 per-call tool wait 约束。
 
-        替代原 `test_approval_tool_skips_outer_short_timeout`：该用例 mock 的本地前置审批
-        已随 M2 删除，残留断言不再验证任何审批语义（0.2s 远小于默认 30s，必然通过）。
-        此处钉住真正的不变式：per-call wait 设为 0.05s 时，"等用户决定"仍可远超该值而不超时，
-        且重试只发生一次并携带 CP grant。
+        per-call wait 设为 0.05s 时，"等用户决定"仍可远超该值而不超时；
+        重试只发生一次并携带 CP grant。短 wait 断言证明不了审批语义，
+        因此这里直接钉住等待释放路径；
+        等待由 waiter 释放，超时只来自 CP/用户一侧。
         """
         approval_tool = ApprovalAgentTool(timeout_seconds=5)
         context, _published = _publishing_context("session-gate-wait")
@@ -798,7 +798,7 @@ class TestMCPAgentToolTimeout:
 
 
 # ---------------------------------------------------------------------------
-# PLAN-0328 T1.9 post-gate protocol: CP MCP gate 409 APPROVAL_REQUIRED
+# post-gate protocol: CP MCP gate 409 APPROVAL_REQUIRED
 # ---------------------------------------------------------------------------
 
 
@@ -834,7 +834,7 @@ def _gate_problem(tool: str, **overrides) -> dict:
 
 
 def _gate_error(tool: str, **overrides) -> MCPError:
-    # Frozen CP frame (W1, 2026-09-15): code -32003, message APPROVAL_REQUIRED,
+    # Frozen CP frame: code -32003, message APPROVAL_REQUIRED,
     # unwrapped problem extensions under JSON-RPC error.data.
     return MCPError(-32003, "APPROVAL_REQUIRED", data=_gate_problem(tool, **overrides))
 
@@ -898,7 +898,7 @@ class TestMCPAgentToolPostGateApproval:
     @pytest.mark.asyncio
     @pytest.mark.parametrize("tool_name", ["read_file", "apply_patch"])
     async def test_gate_409_approve_retries_once_with_grant_header(self, context, tool_name):
-        """PLAN-0337 M2：写类工具首调用也不带 grant；闸门批准后仅重试一次并携 CP grant。"""
+        """写类工具首调用也不带 grant；闸门批准后仅重试一次并携 CP grant。"""
         approval_tool = ApprovalAgentTool(timeout_seconds=5)
         calls: list[dict[str, str]] = []
         arguments = (
@@ -1027,7 +1027,7 @@ class TestMCPAgentToolPostGateApproval:
 
     @pytest.mark.asyncio
     async def test_gate_retry_path_publishes_no_local_approval_event(self):
-        """PLAN-0337 M2：闸门路径下 Agent 不发布任何本地审批事件（sink 保持空）。"""
+        """闸门路径下 Agent 不发布任何本地审批事件（sink 保持空）。"""
         approval_tool = ApprovalAgentTool(timeout_seconds=5)
         context, published = _publishing_context("session-gate-only")
         calls: list[dict[str, str]] = []
@@ -1098,7 +1098,7 @@ class TestMCPAgentToolPostGateApproval:
 
     @pytest.mark.asyncio
     async def test_unknown_mcp_error_keeps_legacy_tool_error(self, context):
-        """W1 note: when CP keeps the legacy problem+json 409 (no durable row), the SDK
+        """When CP answers with the problem+json 409 (no durable row), the SDK
         synthesizes a generic -32603 with no data; the Agent must not wait or retry."""
         approval_tool = ApprovalAgentTool(timeout_seconds=5)
         manager = _fake_manager(approval_tool=approval_tool)

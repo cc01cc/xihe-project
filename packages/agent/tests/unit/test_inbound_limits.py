@@ -1,4 +1,4 @@
-"""PLAN-0670 T2c.1 / T2c.4 — inbound caps and the base64 audit helper."""
+"""Inbound caps and the base64 audit helper."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ def test_base64_audit_counts_inline_blob_bytes_without_rewriting_them() -> None:
     assert stats["base64Bytes"] == len(blob)
     assert stats["totalBytes"] >= stats["base64Bytes"]
     assert stats["plainBytes"] == stats["totalBytes"] - stats["base64Bytes"]
-    # The audit number the Lead asked for: a 3 KiB image rides the wire as 4 KiB of base64.
+    # A 3 KiB image rides the wire as 4 KiB of base64.
     assert stats["base64Bytes"] / 3072 > 1.3
     assert tool_result["image"] == blob, "audit only measures — it must never mutate the payload"
 

@@ -1,7 +1,7 @@
-"""PLAN-0529 unit tests: GuidanceConsumer dedup / 409 stop / fail-open semantics.
+"""GuidanceConsumer dedup / 409 stop / fail-open semantics.
 
 Frozen protocol: spec/agent-guidance-consume-protocol.md. Uses a fake httpx
-transport (no real CP) — the CP-side wire contract is covered by PLAN-0528.
+transport (no real CP); the CP-side wire contract is covered separately.
 """
 
 import json

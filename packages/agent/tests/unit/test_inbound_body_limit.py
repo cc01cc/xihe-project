@@ -1,4 +1,4 @@
-"""PLAN-0670 T2c.1 — the 413 guard fires before any JSON parsing."""
+"""The 413 guard fires before any JSON parsing."""
 
 from __future__ import annotations
 

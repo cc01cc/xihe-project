@@ -1,8 +1,8 @@
-"""PLAN-0382 T3.1 (Agent side): env/source contract tests.
+"""Env/source contract tests (Agent side).
 
-Covers verify V1 (epoch field round-trip + absent-key preservation), V2
-(Runtime facts are the only env authority — the renderer never host-fills),
-V5 (L1 fail-closed family), and replay parity for the new state/fact keys.
+Covers the epoch field round-trip with absent-key preservation, the
+Runtime-facts authority (the renderer never host-fills), the L1 fail-closed
+family, and replay parity for the new state/fact keys.
 """
 
 from datetime import UTC, datetime
@@ -43,7 +43,7 @@ def _epoch(**overrides) -> ContextEpoch:
     return ContextEpoch(**base)
 
 
-# --- V1: round-trip -------------------------------------------------------
+# --- epoch round-trip ------------------------------------------------------
 
 def test_epoch_state_and_facts_roundtrip_through_snapshot():
     ctx = AgentContext.empty("session-1")
@@ -68,7 +68,7 @@ def test_absent_keys_roundtrip_as_absent_not_fabricated():
     ctx = AgentContext.empty("session-1")
     ctx.set_epoch(ContextEpoch(epoch_id="e", baseline_hash="h", system_messages=[]))
     raw = ctx.to_snapshot()["epoch"]
-    # spec §5: defaults must serialize as absent keys (legacy inference reads absence).
+    # spec §5: defaults must serialize as absent keys (inference reads absence).
     for key in ("l1_status", "env_status", "env_observed_at", "env_cwd", "env_platform", "env_shell"):
         assert key not in raw, key
     restored = AgentContext.from_snapshot(ctx.to_snapshot()).epoch
@@ -80,7 +80,7 @@ def test_absent_keys_roundtrip_as_absent_not_fabricated():
     assert restored.env_shell is None
 
 
-# --- V2: renderer authority ----------------------------------------------
+# --- renderer authority --------------------------------------------------
 
 def test_render_env_block_uses_only_snapshot_facts():
     epoch = _epoch()
@@ -154,7 +154,7 @@ def test_render_env_block_renders_every_root_under_the_working_root_identity():
     assert "executableDirs: C:/tools/bin" in text and "executableDirs: /usr/bin" in text
 
 
-# --- V5: L1 fail-closed family -------------------------------------------
+# --- L1 fail-closed family -----------------------------------------------
 
 def _messages_for(epoch: ContextEpoch) -> list[str]:
     ctx = AgentContext.empty("session-1")
@@ -199,7 +199,7 @@ def test_env_updated_copy_on_present_and_legacy_preserves():
         "env_status": "ok", "env_observed_at": "2026-10-01T00:00:00Z",
         "env_cwd": "/workspace", "env_platform": "linux", "env_shell": "xihe-shell",
     }, 1))
-    # A legacy env event (pre-0382 payload) must not wipe the newer keys.
+    # An env event carrying only the basic keys must not wipe the newer keys.
     ctx.apply_event(_event("context.env_updated", {
         "branch": "dev", "head": "def5678", "is_repository": True,
     }, 2))
@@ -231,7 +231,7 @@ def test_source_clear_keeps_env_and_marks_status():
         "source_hash": "", "rendered_text": "", "sources": [],
     }, 3))
     epoch = ctx.epoch
-    # Q2=A: slot cleared with its mark; legacy sources dropped too (BL-48);
+    # Slot cleared with its mark; stale sources dropped too;
     # env facts survive the clear.
     assert epoch.l1_status == "unavailable"
     assert epoch.l1_rendered == ""

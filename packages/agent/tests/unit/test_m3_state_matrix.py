@@ -1,6 +1,6 @@
-"""PLAN-0381 M3（T3.1/T3.2）：五类状态矩阵与保配对回归。
+"""五类状态矩阵与保配对回归。
 
-契约：plans/PLAN-0381-XH-context-history-tool-output-bounds/evidence/m3-contract.md
+契约（三段）：
 §1 状态矩阵（五场景 × status 来源）+ §1.1 failed 写路径 + §2 保配对规则。
 """
 
@@ -96,7 +96,7 @@ def _assert_no_unanswered_calls(messages: list[Any]) -> None:
     assert not pending, f"unanswered tool calls leaked to the model: {pending}"
 
 
-# --- T3.2 行 1/5：同轮成功 vs 工具失败 --------------------------------------
+# --- 行 1/5：同轮成功 vs 工具失败 --------------------------------------
 
 
 @pytest.mark.asyncio
@@ -107,7 +107,7 @@ async def test_same_round_success_writes_completed() -> None:
     events = _captured(store)
     assert [e.type for e in events] == ["tool.called", "tool.result"]
     assert events[1].payload["status"] == "completed"
-    # task-988：durable tool.result 落显式标记的有界投影，模型投影仍走占位符。
+    # durable tool.result 落显式标记的有界投影，模型投影仍走占位符。
     assert events[1].payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert events[1].payload["result"]["preview"] == "file content"
 
@@ -124,19 +124,19 @@ async def test_failed_tool_closes_pair_with_explicit_failed_status() -> None:
     store = _fresh_store()
     adapter = _adapter(_FailingTool(), AgentContext.empty("s2"), store)
 
-    # PLAN-0510：工具失败文本可能含工具数据，adapter 故意只透出笼统错误
+    # 工具失败文本可能含工具数据，adapter 故意只透出笼统错误
     # （tool_adapter.py:591-593），避免工具内容进入 graph 日志/SSE。
     with pytest.raises(RuntimeError, match="Tool execution failed"):
         await adapter._arun(command="ls")
 
     events = _captured(store)
-    # T3.2 失败必须闭合 durable 事件对——缺果声明会被下一轮回放成
+    # 失败必须闭合 durable 事件对——缺果声明会被下一轮回放成
     # 「run interrupted」，那是对失败的伪造。
     assert [e.type for e in events] == ["tool.called", "tool.result"]
     result = events[1].payload
     assert result["schemaVersion"] == 2
     assert result["status"] == "failed"
-    # task-988：失败也落有界投影，但异常原文仍不外泄（只用固定错误文案）。
+    # 失败也落有界投影，但异常原文仍不外泄（只用固定错误文案）。
     assert result["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result["result"]["preview"] == "Tool execution failed"
 
@@ -146,7 +146,7 @@ async def test_failed_tool_closes_pair_with_explicit_failed_status() -> None:
     mapped = langgraph_runner_module.to_langchain_messages(ctx.messages)
     assert isinstance(mapped[1], ToolMessage)
     assert mapped[1].status == "error"
-    # task-988：事件重建出的内容是有界投影；provider 入口另有 history_safety 掩码
+    # 事件重建出的内容是有界投影；provider 入口另有 history_safety 掩码
     # （见 test_cross_run_tool_output_safety），模型不会看到投影正文。
     assert "Tool execution failed" in str(mapped[1].content)
     _assert_no_unanswered_calls(mapped)
@@ -162,7 +162,7 @@ async def test_approval_terminal_error_writes_no_failed_result() -> None:
     assert [e.type for e in _captured(store)] == ["tool.called"]
 
 
-# --- T3.2 行 2/3：下一轮恢复 vs Agent 重启恢复 ------------------------------
+# --- 行 2/3：下一轮恢复 vs Agent 重启恢复 ------------------------------
 
 
 @pytest.mark.asyncio
@@ -234,7 +234,7 @@ async def test_agent_restart_recovery_rebuilds_same_history() -> None:
     assert isinstance(mapped[1], ToolMessage) and mapped[1].status == "success"
 
 
-# --- T3.2 行 4：artifact 过期不改写历史 -------------------------------------
+# --- 行 4：artifact 过期不改写历史 -------------------------------------
 
 
 def test_artifact_expiry_never_rewrites_history() -> None:
@@ -275,11 +275,11 @@ def test_artifact_expiry_never_rewrites_history() -> None:
     assert getattr(tool_message, "artifact_ref") == "art-1"
     assert getattr(tool_message, "truncated") is True
     assert getattr(tool_message, "size_bytes") == 9000
-    # 不可读性只经读路径显式到达（M2 Runtime available:false），历史无 expired 伪写。
+    # 不可读性只经读路径显式到达（Runtime available:false），历史无 expired 伪写。
     assert tool_message.status != "expired"
 
 
-# --- T3.1：裁剪不产生待执行调用 / 掩码保持配对 ------------------------------
+# --- 裁剪不产生待执行调用 / 掩码保持配对 ------------------------------
 
 
 def test_masked_tool_result_still_pairs_and_never_becomes_pending() -> None:
@@ -291,7 +291,7 @@ def test_masked_tool_result_still_pairs_and_never_becomes_pending() -> None:
         ),
         TextMessage(
             role="tool",
-            # PLAN-0341 掩码（内容换占位、配对字段存活）
+            # 掩码（内容换占位、配对字段存活）
             content="[old tool result cleared]",
             tool_call_id="c1",
             tool_name="t",

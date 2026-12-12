@@ -116,7 +116,7 @@ def _command_result(exit_code: int, stdout: str = "", stderr: str = "") -> str:
 
 @pytest.fixture(autouse=True)
 def _reset_diagnostics_ledger():
-    """PLAN-0342: keep the process-level session record isolated per test."""
+    """Keep the process-level session record isolated per test."""
     get_diagnostics_log().reset()
     yield
     get_diagnostics_log().reset()
@@ -325,7 +325,7 @@ async def test_runner_fans_in_approval_event_before_blocked_tool_completes(monke
             approval_tool.resolve_approval(event.data["requestId"], True)
 
     types = [event.type for event in received]
-    # PLAN-0326 决策 #8：审批原语的 tool_call/tool_result 事件被抑制（其正规记录 =
+    # 审批原语的 tool_call/tool_result 事件被抑制（其正规记录 =
     # 审批项），只保留 approval_request 事件本身；"先于工具放行"的语义由
     # approval_request 出现即代表阻塞成立来保证。
     assert "approval_request" in types
@@ -334,7 +334,7 @@ async def test_runner_fans_in_approval_event_before_blocked_tool_completes(monke
 
 
 def test_system_messages_inject_baseline_and_append_epoch_summary():
-    """PLAN-0307 T2.19 (decision #28): baseline is never compressed; summary appends."""
+    """Baseline is never compressed; summary appends."""
     runner = LangGraphRunner(model_factory=lambda _model: create_llm())
     config = RunnerConfig(model="mock", system_prompt="BASELINE-INSTRUCTIONS", tools=[])
     context = AgentContext(
@@ -350,7 +350,7 @@ def test_system_messages_inject_baseline_and_append_epoch_summary():
 
     assert [m.content for m in messages] == [
         "BASELINE-INSTRUCTIONS",
-        # PLAN-0340: L1b env always present (semi-trusted facts).
+        # L1b env always present (semi-trusted facts).
         next(m.content for m in messages if "Workspace environment" in m.content),
         "Conversation summary of compacted history:",
         "SUMMARY",
@@ -383,13 +383,13 @@ def test_system_messages_warn_when_baseline_missing_with_summary():
     assert warn.called
 
 
-# ── PLAN-0308 M1 收尾：MCP 工具参数类型映射（冒烟抓出的缺陷） ──────────────────
+# ── MCP 工具参数类型映射（冒烟抓出的缺陷） ──────────────────────────────────────
 
 
 def test_args_schema_maps_json_types_and_validates_numeric_args():
     """非字符串参数（integer/array/union）不得被校验层拒绝。
 
-    缺陷复现（修复前）：所有字段一律 `str`，pydantic v2 不再隐式把数字转字符串，
+    缺陷复现：所有字段一律 `str`，pydantic v2 不隐式把数字转字符串，
     `execute_command {command, timeout: 90}` 校验失败 → LangGraph 吞成 ToolMessage，
     工具从未执行而 run 仍报 success。
     """
@@ -450,7 +450,7 @@ def test_args_schema_accepts_numeric_strings_for_integer_fields():
     assert tool_adapter_module._build_args_schema(spec)(offset="90").offset == 90
 
 
-# ── PLAN-0342 M1：诊断回灌接线（artifact / 信封 / 去重 / 触发边界） ──────────
+# ── 诊断回灌接线（artifact / 信封 / 去重 / 触发边界） ──────────────────────────
 
 
 def test_lc_tool_adapter_response_format_is_content_and_artifact():
@@ -527,7 +527,7 @@ async def test_arun_attaches_no_bundle_on_zero_exit():
 
 @pytest.mark.asyncio
 async def test_arun_zero_exit_clears_dedup_record_and_regression_reinjects():
-    """PLAN-0342 V4: fail → fail (suppressed) → success (cleared) → fail (new)."""
+    """Fail -> fail (suppressed) -> success (cleared) -> fail (new)."""
     tool = FakeCommandTool(_command_result(1, "src/a.rs:3:1: error: boom", ""))
     adapter = LCToolAdapter(tool, AgentContext.empty("session-diag-regress"), None)
 
@@ -569,10 +569,10 @@ async def test_arun_survives_diagnostics_extraction_failure(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_arun_bounds_non_command_tool_results_to_preview_limit():
-    """PLAN-0381 T2.3（Frozen #1）：非命令结果进模型前统一有界 + 显式标记。
+    """非命令结果进模型前统一有界 + 显式标记。
 
-    PLAN-0342 P2-4 的 48k middle truncation 仍只作用于命令分支（对 ≤4096 的
-    preview 恒 no-op）；非命令大输出（read_file/MCP 等）不再整段进模型。
+    48k middle truncation 仍只作用于命令分支（对 ≤4096 的
+    preview 恒 no-op）；非命令大输出（read_file/MCP 等）不进模型整段。
     """
     giant = json.dumps({"notes": "x" * 60_000})
     adapter = LCToolAdapter(
@@ -587,7 +587,7 @@ async def test_arun_bounds_non_command_tool_results_to_preview_limit():
     assert "中段已截断" not in text
     assert "[output truncated: first" in text  # 显式截断，不静默丢失
     assert giant[:200] in text
-    assert giant[-200:] not in text  # 大输出正文不再进模型
+    assert giant[-200:] not in text  # 大输出正文不进模型
 
     preview, meta = tool_adapter_module.bound_tool_preview(giant, None)
     assert len(preview) <= tool_adapter_module.RESULT_PREVIEW_LIMIT
@@ -662,7 +662,7 @@ def test_command_text_joins_command_and_args():
     assert tool_adapter_module._command_text({"command": "   "}) is None
 
 
-# ── PLAN-0508 T3.2：provider transport telemetry 合流（sink queue → SSE 流） ───
+# ── provider transport telemetry 合流（sink queue → SSE 流） ───────────────────
 
 
 def _end_snapshot(next_nodes: tuple[str, ...], *, step: int, checkpoint_id: str) -> SimpleNamespace:

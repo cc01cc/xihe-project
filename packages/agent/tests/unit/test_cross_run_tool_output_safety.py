@@ -204,7 +204,7 @@ def test_tool_failure_persists_bounded_projection_and_never_the_exception_text()
     assert failure.value.__cause__ is None
     result = next(event for event in store.events if event.type == "tool.result")
     assert CANARY not in json.dumps(result.payload)
-    # task-988：失败也落有界投影，但 exception 原文仍不得进入 payload。
+    # 失败也落有界投影，但 exception 原文仍不得进入 payload。
     assert result.payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result.payload["result"]["preview"] == "Tool execution failed"
     assert result.payload["status"] == "failed"
@@ -224,7 +224,7 @@ def test_precheck_refusal_reason_is_visible_but_never_tool_data() -> None:
 
     assert CANARY in output
     result = next(event for event in store.events if event.type == "tool.result")
-    # task-988：拒绝原因（系统生成文本）可投影给用户，但它不是工具输出；
+    # 拒绝原因（系统生成文本）可投影给用户，但它不是工具输出；
     # 本用例用 CANARY 同时代表这两者，故此处直接断言原因可见。
     assert result.payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result.payload["result"]["preview"] == CANARY
@@ -248,7 +248,7 @@ def test_public_tool_result_sse_projects_body_but_not_diagnostics() -> None:
     )
     assert event is not None
     assert event.type == "tool_result"
-    # task-988：用户可见的是有界投影正文；诊断 artifact 仍不进入事件。
+    # 用户可见的是有界投影正文；诊断 artifact 仍不进入事件。
     assert event.data["result"] == CANARY
     assert "diagnostics" not in event.data
 

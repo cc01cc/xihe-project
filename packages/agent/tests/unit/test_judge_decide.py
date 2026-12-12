@@ -1,8 +1,8 @@
-"""PLAN-0624 M1: judge decide endpoint core (provider-agnostic seam tests).
+"""Judge decide endpoint core (provider-agnostic seam tests).
 
 The transport itself (ApiSender over a redeemed lease) is covered by the llm transport
 suite; these tests pin the judge-specific behavior: raw verdict pass-through, metered
-facts (unknown counters stay None per PLAN-0416 T2.3), and the invalid-response gate.
+facts (unknown counters stay None), and the invalid-response gate.
 """
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def test_run_judge_builds_responses_body():
 
 
 def test_judge_limits_are_env_injectable_and_logged(monkeypatch):
-    """T1.4 AG-1: bounded-call limits come from env and are evidence-visible."""
+    """Bounded-call limits come from env and are evidence-visible."""
     from loguru import logger
 
     monkeypatch.setenv("XIHE_JUDGE_TIMEOUT_SECONDS", "1.5")
@@ -163,8 +163,8 @@ def test_judge_limits_are_env_injectable_and_logged(monkeypatch):
     assert result["promptTokens"] == 7
     joined = "\n".join(messages)
     assert "requestId=req-env" in joined
-    # task-1284: egress is CP-mediated, so the judge never sees (and never logs) the provider
-    # endpoint; the grant's baseUrl/apiKey are no longer read on this path.
+    # Egress is CP-mediated, so the judge never sees (and never logs) the provider
+    # endpoint; the grant's baseUrl/apiKey are not read on this path.
     assert "endpoint=-" in joined
     assert "timeoutSeconds=1.5" in joined
     assert "maxCompletionTokens=120" in joined
@@ -172,7 +172,7 @@ def test_judge_limits_are_env_injectable_and_logged(monkeypatch):
 
 
 def test_default_sender_factory_dispatches_through_cp_with_injected_timeout(monkeypatch):
-    """T1.4 AG-1 + task-1284: the production sender is CP-mediated and gets the injected timeout."""
+    """The production sender is CP-mediated and gets the injected timeout."""
     from xihe_agent.api import judge as judge_module
     from xihe_agent.llm.api_sender import CpDispatch
 
@@ -227,7 +227,7 @@ def test_invalid_judge_limit_env_keeps_frozen_defaults(monkeypatch):
 
 
 def test_run_judge_without_a_cp_dispatch_fails_closed():
-    """task-1284: no direct-provider fallback. Without a dispatch target the judge must not egress."""
+    """No direct-provider fallback. Without a dispatch target the judge must not egress."""
 
     async def scenario():
         await _run_judge(
@@ -240,7 +240,7 @@ def test_run_judge_without_a_cp_dispatch_fails_closed():
 
 
 def test_judge_payload_carries_api_type_for_cp_dispatch():
-    """task-1284: CP mediates egress, so the judge decides the wire shape from the payload's apiType."""
+    """CP mediates egress, so the judge decides the wire shape from the payload's apiType."""
     from xihe_agent.api.judge import JudgeDecideRequest
 
     request = JudgeDecideRequest(

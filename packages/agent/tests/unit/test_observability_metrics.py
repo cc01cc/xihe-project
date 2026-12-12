@@ -1,4 +1,4 @@
-"""task-1151: Agent metrics must move on real transport events, not on import."""
+"""Agent metrics must move on real transport events, not on import."""
 
 from __future__ import annotations
 

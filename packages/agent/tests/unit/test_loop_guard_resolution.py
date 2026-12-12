@@ -1,6 +1,6 @@
-"""PLAN-0493 T2.2 (L0): effective loop-guard resolution and ceiling clamps.
+"""Effective loop-guard resolution and ceiling clamps.
 
-Frozen states (mirroring PLAN-0492 T2.1):
+Frozen states:
 1. nothing configured -> code defaults (2/3/5, 3/5, 2/5, window 20; exempt =
    builtin list only);
 2. escalate/window values above a positive ceiling -> clamped to the ceiling;
@@ -25,8 +25,8 @@ def test_loop_guard_defaults_when_nothing_configured(monkeypatch):
 
     thresholds, exempt = _resolve_loop_guard(_snapshot(), {}, {})
 
-    # M0 calibrated 2026-10-13: all defaults kept
-    # (PLAN-0493 evidence/m0-observed-repeats.md §2).
+    # Calibrated from real runs: all defaults kept.
+    # The values below follow that calibration.
     assert (
         thresholds.repeat_warn,
         thresholds.repeat_refuse,

@@ -1,11 +1,11 @@
-"""BL-361: guard the default pytest collection surface.
+"""Guard the default pytest collection surface.
 
 `packages/agent/pyproject.toml` deselects the `integration` marker by default, so an
 integration test that forgets `pytestmark = [pytest.mark.integration]` would silently run
 (and hard-fail on missing XIHE_E2E_PG_*) or silently escape the host lane. This meta test
 turns that omission into an explicit failure.
 
-Whitelist policy (Lead ruling, 2026-11-06): a few files live under `tests/integration/`
+Whitelist policy: a few files live under `tests/integration/`
 but do not need any environment and are worth running in the default gate. The allowlist
 may only shrink — a new file must carry the marker; adding a whitelist entry is not a way
 to pass this test.
@@ -16,7 +16,7 @@ from pathlib import Path
 INTEGRATION_DIR = Path(__file__).resolve().parents[1] / "integration"
 
 # Directory convention says integration, but these need no PG env and stay in the default
-# gate (they passed there before BL-361). Do not grow this set; the anti-abuse check below
+# gate (they need no PG env). Do not grow this set; the anti-abuse check below
 # fails if a listed file gains the marker (stale whitelist) or stops existing.
 ENV_FREE_INTEGRATION = {
     "test_mcp_real_server_fixture.py",

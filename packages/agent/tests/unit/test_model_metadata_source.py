@@ -1,6 +1,6 @@
-"""task-1290: the Agent must not carry a second model window/price source.
+"""The Agent must not carry a second model window/price source.
 
-After task-1203 retired the bundled SDK cost table, the only window/price truth
+The only window/price truth
 is CP's, split across two domains:
 
 * window → ``model-config`` (``ContextService.resolveWindowTokens``, same key
@@ -11,14 +11,14 @@ This gate is source-level on purpose: the unit tests around ``_model_record``
 can monkeypatch any mapping they like, so a helper reading a key CP never
 accepts still passes them. Two blind spots that a plain ``rg`` also misses:
 
-1. ``model-config.models`` — deleted by ``V13__config_legacy_key_cleanup.sql``
-   and rejected by ``config-schemas/model-config.json`` (``additionalProperties:
-   false``). Reading it returns ``{}`` forever; it is a second *empty* source,
-   not a real one. The old ``model_info`` did exactly this, so its
-   ``contextWindowTokens``/``pricing`` branches were unreachable code that a
+1. ``model-config.models`` — rejected outright by ``config-schemas/model-config.json``
+   (``additionalProperties: false``). Reading it returns ``{}`` forever; it is a second
+   *empty* source, not a real one. ``model_info`` does exactly this, so its
+   ``contextWindowTokens``/``pricing`` branches are unreachable and a
+   truthiness check cannot tell them apart from "model unknown".
    truthiness check cannot tell apart from "model unknown".
 2. Re-introducing the SDK-authority names (``get_model_info``/``model_cost``)
-   or a price literal, i.e. the table task-1203 removed coming back.
+   or a price literal, i.e. a bundled cost table returning.
 
 The window must still be *read* — a gate that only forbids names would pass an
 implementation that simply drops ``contextWindowTokens``. ``test_context_window_
@@ -35,7 +35,7 @@ import pytest
 SRC = Path(__file__).resolve().parents[2] / "src" / "xihe_agent"
 
 # The only ``maxInputTokens`` number allowed in Agent source: the conservative
-# falling back window (D27-21: underestimating fires compaction early rather than
+# falling back window (underestimating fires compaction early rather than
 # overflowing). No other large integer is a "window" — checked below.
 CONSERVATIVE_WINDOW = 128_000
 
@@ -44,12 +44,12 @@ CONSERVATIVE_WINDOW = 128_000
 PRICE_AUTHORITY_NAMES = ("get_model_info", "model_cost", "input_cost_per_token",
                          "output_cost_per_token", "prompt_cost", "completion_cost")
 BANNED_SOURCE_PATTERNS = (
-    # Retired SDK authority (task-1203): the table is gone, its names must stay gone.
+    # SDK authority is not a source: the table is absent and its names must stay absent.
     r"\bget_model_info\b",
     r"\bmodel_cost\b",
     r"\binput_cost_per_token\b",
     r"\boutput_cost_per_token\b",
-    # Second empty window source: CP rejects this key (V13 + schema additionalProperties:false).
+    # Second empty window source: CP rejects this key (schema additionalProperties:false).
     r"""\bmodels_raw\b|\bmodel-config\b.*["']models["']|["']models["']\b.*\bmodel-config\b""",
     # Hardcoded per-MTok rates (either as a dict literal or an ×1_000_000 conversion).
     r"PRICE[A-Z_]*\s*=\s*\{",
@@ -88,12 +88,12 @@ def test_no_price_authority_symbol_anywhere(name: str) -> None:
 
 
 def test_no_extra_window_constant() -> None:
-    """A module-level *window*/token-size constant must be the D27-21 fallback.
+    """A module-level *window*/token-size constant must be the conservative fallback.
 
     Scoped to names that mean a context window so run budgets, char caps and byte
-    limits (legitimately large) are not caught. Lesson from task-1091: a
-    ``--write-baseline``-style escape lets a real defect hide behind a relaxed
-    threshold; here a new window number fails until someone names it below.
+    limits (legitimately large) are not caught. A baseline write must not lower
+    the bar: a new window number fails until someone names it below.
+    Numbers that mean something else are named explicitly.
     """
     import ast
 

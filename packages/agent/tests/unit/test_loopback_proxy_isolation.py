@@ -1,4 +1,4 @@
-"""task-1993 / D-2004: Agent-to-CP dispatch is isolated from host proxy settings."""
+"""Agent-to-CP dispatch is isolated from host proxy settings."""
 
 from __future__ import annotations
 

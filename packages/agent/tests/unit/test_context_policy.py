@@ -1,4 +1,4 @@
-"""PLAN-0341 T1.6: model-config resolution (task-110 adds contextCompaction)."""
+"""model-config resolution, including contextCompaction."""
 
 import json
 

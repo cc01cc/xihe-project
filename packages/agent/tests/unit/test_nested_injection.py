@@ -1,6 +1,6 @@
-"""PLAN-0627 M1 (D27-19 B′ / D27-21): nested AGENTS.md injection contract.
+"""Nested AGENTS.md injection contract.
 
-Assertion groups required by the M1 task:
+Assertion groups:
   * envelope wording is the contract (source attribute + three fixed statements),
   * reserved-tag neutralization keeps the text auditable (escape, never delete),
   * admission nearest -> root / rendering root -> nearest, root file never injected,
@@ -226,7 +226,7 @@ async def test_transport_failure_never_raises():
 
 @pytest.mark.asyncio
 async def test_injection_never_appears_in_the_durable_tool_result_stream():
-    """D27-19: durable tool.result keeps the raw tool output only.
+    """The durable tool.result keeps the raw tool output only.
 
     The adapter computes two streams from the same tool call: `durable_preview`
     (persisted) and `text` (model wire). Injection is added to `text` only — the

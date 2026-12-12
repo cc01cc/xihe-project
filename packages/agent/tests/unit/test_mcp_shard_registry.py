@@ -1,4 +1,4 @@
-"""PLAN-0588 M1–M3: ShardedMcpRegistry (per-workspace lock, failure semantics ①).
+"""ShardedMcpRegistry (per-workspace lock, failure semantics ①).
 
 Covers the frozen contract (`spec/shard-registry-contract.md` §2/§3/§4/§5):
 per-workspace lock + in-lock double check (I3a), cross-workspace parallelism
@@ -80,7 +80,7 @@ def build_registry(
 
 
 def install_shard(registry: ShardedMcpRegistry, workspace_id: str, names: list[str]) -> McpShard:
-    """Insert a shard without discovery (route tests only)."""
+    """Attach a shard without discovery (route tests only)."""
     now = time.monotonic()
     shard = McpShard(manager=FakeManager(workspace_id, names), last_used=now, initialized_at=now)
     registry._shards[workspace_id] = shard
@@ -138,7 +138,7 @@ async def test_slow_discovery_of_one_workspace_does_not_block_another():
     elapsed_b = time.monotonic() - started
 
     assert shard_b.manager is fast
-    # V1 lock-granularity judgment: B's cost is its own discovery, not A's 300 ms.
+    # lock-granularity judgment: B's cost is its own discovery, not A's 300 ms.
     assert elapsed_b < 0.15, f"B waited {elapsed_b:.3f}s on A's slow discovery"
     assert not slow_task.done()
 
@@ -229,10 +229,10 @@ async def test_failure_of_one_workspace_does_not_affect_another():
     assert registry.workspace_ids() == ["ws-good"], "a failed workspace leaves no entry behind"
 
 
-# ── R3 hardening: the lock table must not accumulate entries ───────────────
+# ── lock-table growth: the table must not accumulate entries ───────────────
 @pytest.mark.asyncio
 async def test_failed_discovery_does_not_leak_lock_entries():
-    """R3 hardening: a never-succeeding workspace leaves no Lock behind."""
+    """A never-succeeding workspace leaves no Lock behind."""
 
     def factory(workspace_id: str) -> FakeManager:
         manager = FakeManager(workspace_id)
@@ -252,7 +252,7 @@ async def test_failed_discovery_does_not_leak_lock_entries():
 
 @pytest.mark.asyncio
 async def test_unknown_workspace_reinitialize_does_not_leak_lock_entries():
-    """R3 hardening: ``/reinit?workspaceId=<ghost>`` accepts any string."""
+    """``/reinit?workspaceId=<ghost>`` accepts any string."""
 
     registry, _ = build_registry({})
 
@@ -266,7 +266,7 @@ async def test_unknown_workspace_reinitialize_does_not_leak_lock_entries():
 
 @pytest.mark.asyncio
 async def test_waiter_shares_the_same_lock_object_for_one_workspace():
-    """R1: the self-pruning lock table must never hand out two locks per ws."""
+    """The self-pruning lock table must never hand out two locks per ws."""
     gate = asyncio.Event()
     slow = FakeManager("ws-a", gate=gate)
     registry, _ = build_registry({"ws-a": slow})
@@ -440,7 +440,7 @@ def test_health_reports_counts_and_never_workspace_ids(route_registry: ShardedMc
     assert body["mcpShards"] == 2
     assert body["mcpInitialized"] is True
     assert body["toolsCount"] == 2
-    # I8 hardening (2026-10-31): unauthenticated route exposes counts only; a
+    # Hardening: unauthenticated route exposes counts only; a
     # cross-shard name list would disclose each tenant's MCP integrations.
     assert "tools" not in body, "unauth /health must not return tool names (I8)"
     assert "tool-a" not in response.text and "tool-b" not in response.text

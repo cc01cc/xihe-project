@@ -1,4 +1,4 @@
-"""PLAN-301 M1: fail-closed timeout parsing (decision #4).
+"""Fail-closed timeout parsing.
 
 Invalid or non-positive XIHE_MCP_TOOL_TIMEOUT_S values must degrade to the
 default (30s) with a warning — never produce an unbounded or negative wait.

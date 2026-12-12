@@ -72,7 +72,7 @@ async def test_crash_recovery_after_sequence_is_cursor_hint_only(event_store):
     live = await recovery.recover("session-1", after_sequence=0)
     resumed = await recovery.recover("session-1", after_sequence=1)
 
-    # PLAN-0416 T2.4: the caller cursor never truncates the rebuild.
+    # The caller cursor never truncates the rebuild.
     assert resumed.latest_sequence == live.latest_sequence
     assert [(message.role, message.content) for message in resumed.messages] == [
         (message.role, message.content) for message in live.messages

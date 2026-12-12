@@ -1,6 +1,6 @@
-"""PLAN-0493 T1.4 (L0): loop/progress detection unit tests.
+"""Loop/progress detection unit tests.
 
-Six frozen assertions (tasks T1.4) plus window/signature contract checks:
+Six frozen assertions plus window/signature contract checks:
 1. same action with a swapped volatile key hits (signature insensitivity);
 2. zero-progress loop (idempotent same signature + same result) hits;
 3. an authorized/approved silent retry does NOT hit (boundary reset);
@@ -48,7 +48,7 @@ def _run_attempt(window: LoopObservationWindow, tool: str, args: dict, **result_
     return verdict if verdict.level != "ok" else recorded
 
 
-# T1.4 assertion ① — 换键相同动作（易变字段不同）→ 命中。
+# assertion ① — 换键相同动作（易变字段不同）→ 命中。
 def test_same_action_with_swapped_volatile_key_hits():
     window = LoopObservationWindow(SMALL)
     base = {"path": "notes.md", "requestId": "r-1"}
@@ -64,7 +64,7 @@ def test_same_action_with_swapped_volatile_key_hits():
     assert third.message  # tier-1 carries model-facing text
 
 
-# T1.4 assertion ② — 零进展循环（幂等同签名同结果）→ 命中到升级。
+# assertion ② — 零进展循环（幂等同签名同结果）→ 命中到升级。
 # 使用非豁免的幂等工具（glob）：豁免清单优先，第二信号只对幂等∩非豁免生效。
 def test_zero_progress_loop_escalates():
     window = LoopObservationWindow(SMALL)
@@ -81,7 +81,7 @@ def test_zero_progress_loop_escalates():
     assert v5 is not None and (v5.level, v5.signal) == ("escalate", "stale")
 
 
-# T1.4 assertion ③ — 经授权/审批的静默重试（边界后重试）→ 不命中。
+# assertion ③ — 经授权/审批的静默重试（边界后重试）→ 不命中。
 def test_approved_silent_retry_after_boundary_not_hit():
     window = LoopObservationWindow(SMALL)
     args = {"path": "src/app.py"}
@@ -100,7 +100,7 @@ def test_approved_silent_retry_after_boundary_not_hit():
     assert len(window) == 2
 
 
-# T1.4 assertion ④ — 排除表内工具（轮询/探活）→ 不命中。
+# assertion ④ — 排除表内工具（轮询/探活）→ 不命中。
 def test_exempt_poll_tool_never_hits():
     window = LoopObservationWindow(SMALL)
     args = {"jobId": "job-1"}
@@ -135,7 +135,7 @@ def test_exempt_poll_tool_never_hits():
     }
 
 
-# T1.4 assertion ⑤ — 不同参数 / 不同工具 → 不命中。
+# assertion ⑤ — 不同参数 / 不同工具 → 不命中。
 def test_different_args_or_tool_never_hits():
     window = LoopObservationWindow(SMALL)
     payloads = [
@@ -157,7 +157,7 @@ def test_different_args_or_tool_never_hits():
     assert other.level == "ok"
 
 
-# T1.4 assertion ⑥ — tier-1 拒绝后 Run 未终止（模块继续接受观测）。
+# assertion ⑥ — tier-1 拒绝后 Run 未终止（模块继续接受观测）。
 def test_tier1_refuse_does_not_terminate_run():
     window = LoopObservationWindow(SMALL)
     args = {"path": "loop.md"}
@@ -198,7 +198,7 @@ def test_error_streak_ladder_and_reset():
     assert (escalate.level, escalate.signal) == ("escalate", "error")
 
 
-# bounded window eviction (verify V8: 有界淘汰最旧).
+# bounded window eviction: 有界淘汰最旧.
 def test_window_is_bounded_and_evicts_oldest():
     window = LoopObservationWindow(LoopThresholds(window=3))
     for i in range(10):
@@ -213,7 +213,7 @@ def test_window_is_bounded_and_evicts_oldest():
     ]
 
 
-# signature contract (T1.1): key order irrelevant, keys casefolded,
+# signature contract: key order irrelevant, keys casefolded,
 # values trimmed but case-preserved, empty args normalized.
 def test_signature_normalization_contract():
     assert compute_signature("t", {"B": 1, "a": " x "}) == compute_signature(

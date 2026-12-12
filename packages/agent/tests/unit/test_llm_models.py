@@ -30,9 +30,9 @@ async def test_process_catalog_is_empty_and_has_no_provider_client():
     ],
 )
 def test_chat_capability_matches_asr_tts_segment_variants(model_id, expected_chat):
-    """BL-95 / PLAN-0718: audio model suffixes must be excluded from chat candidates.
+    """Audio model suffixes must be excluded from chat candidates.
 
-    Covers the legacy -asr/-tts suffixes and the variants that used to leak
+    Covers the -asr/-tts suffixes and the variants that would otherwise leak
     through (-tts-voiceclone, -asr-realtime, _tts_v2), plus the pure-id and
     -chat negatives that must remain chat-capable.
     """
@@ -42,11 +42,11 @@ def test_chat_capability_matches_asr_tts_segment_variants(model_id, expected_cha
 
 
 def test_model_record_reads_context_window_from_context_policy(monkeypatch):
-    """task-1290: the window is CP `model-config`, the same key the run uses.
+    """The window comes from CP `model-config`, the same key the run uses.
 
-    The former source was a `model-config.models` map, a key V13 deleted and the
-    model-config schema rejects — a second *empty* source. Only the window survives
-    as metadata; modality/pricing had no real source and are not emitted.
+    A `model-config.models` map is not a source: the config schema rejects the
+    key (`additionalProperties:false`), so reading it is a second *empty* source. Only the window
+    survives as metadata; modality/pricing have no real source and are not emitted.
     """
     _patch_catalog_models(monkeypatch, {"gpt-4o": {"maxInputTokens": 128000}})
     from xihe_agent.llm.models import _model_record
@@ -80,7 +80,7 @@ def test_model_record_omits_metadata_for_unknown_model(monkeypatch):
 
 
 def test_model_record_image_capability_from_litellm_mode(monkeypatch):
-    """task-1203: `mode` no longer exists; image capability is name-pattern only now.
+    """`mode` does not exist; image capability is name-pattern only.
 
     Kept as a reverse assertion naming the removed behaviour: a non-matching
     name with no catalog metadata must NOT be reported as an image model.

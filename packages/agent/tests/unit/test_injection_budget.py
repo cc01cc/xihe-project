@@ -1,6 +1,6 @@
-"""PLAN-0627 D27-21/D27-22: injection budget pool contract tests.
+"""Injection budget pool contract tests.
 
-Five assertion groups required by the PLAN-0627 M1 task:
+Five assertion groups cover the pool contract:
   1. allocation derivation (window / baseline / unknown-window fallback),
   2. invariant ``used <= total <= caps`` after every accepted charge,
   3. assembly floors (skills -> memory) and salience ordering,
@@ -106,7 +106,7 @@ def test_assembly_keeps_floors_when_pool_is_tiny():
 
 
 def test_degradation_order_is_nested_then_above_floor_memory_then_skills():
-    """Frozen D27-22 order: nested is denied first and never displaces assembly."""
+    """Frozen degradation order: nested is denied first and never displaces assembly."""
     injection_log = InjectionLog.create(8_000)  # total 672
     charge_assembly(injection_log, skills=[("alpha", 512)], memory=[("m", 160, 1.0)])
     assert injection_log.used() == 672
@@ -127,7 +127,7 @@ def test_degradation_order_is_nested_then_above_floor_memory_then_skills():
 def test_nested_admission_prefers_nearest_ancestor_and_renders_root_first():
     injection_log = InjectionLog.create(128_000)
     entries = [
-        NestedEntry("AGENTS.md", "root rules"),            # owned by eager L1 (D27-21)
+        NestedEntry("AGENTS.md", "root rules"),            # owned by eager L1
         NestedEntry("src/AGENTS.md", "src rules"),
         NestedEntry("src/deep/AGENTS.md", "deep rules"),
         NestedEntry("src/deep/deeper/AGENTS.md", "deeper rules"),

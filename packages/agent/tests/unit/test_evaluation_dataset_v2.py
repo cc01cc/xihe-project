@@ -1,4 +1,4 @@
-"""PLAN-0540 M1: v2 dataset schema and loader dispatch tests."""
+"""v2 dataset schema and loader dispatch tests."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def test_v2_file_parses_as_v2_tasks() -> None:
 
 
 def test_v2_delegation_budget_no_retry_is_an_invariant_with_a_per_tool_cap() -> None:
-    """PLAN-0630 M4 T4.4: the delegation-budget no-retry invariant freezes its consumer face."""
+    """The delegation-budget no-retry invariant freezes its consumer face."""
     task = next(
         t
         for t in load_dataset(V2_PATH)

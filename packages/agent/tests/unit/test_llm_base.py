@@ -77,8 +77,8 @@ class TestLLMConfig:
     ):
         """When provider is set but model is not, use the provider default model.
 
-        PLAN-0531 decision #8: derive the model from PROVIDER_DEFAULTS (the
-        single product-default definition) instead of restating model ids here.
+        The model comes from PROVIDER_DEFAULTS (the single product-default
+        definition) rather than a restated model id here.
         Provider endpoints are CP-owned and deliberately absent.
         """
         monkeypatch.setenv("XIHE_LLM_PROVIDER", provider)
@@ -90,7 +90,7 @@ class TestLLMConfig:
         assert cfg.model == PROVIDER_DEFAULTS[provider]["model"]
 
     def test_from_config_client_reads_profile_unit(self, monkeypatch: pytest.MonkeyPatch):
-        """PLAN-0504: the whole profile unit is the only identity source."""
+        """The whole profile unit is the only identity source."""
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
@@ -101,7 +101,7 @@ class TestLLMConfig:
         assert cfg.model == "mimo-v2.5"
 
     def test_from_config_client_ignores_config_api_keys(self, monkeypatch: pytest.MonkeyPatch):
-        """PLAN-0307 T2.13: config `*ApiKey` entries are never consumed."""
+        """Config `*ApiKey` entries are never consumed."""
         client = ConfigClient("http://test-cp", "test-token")
         client._effective_cache["model-config"] = {
             "profile": '{"providerId":"xiaomi","connectionKey":"default","model":"mimo-v2.5"}',
@@ -112,7 +112,7 @@ class TestLLMConfig:
         assert cfg.provider == "xiaomi"
 
     def test_from_config_client_ignores_legacy_keys(self, monkeypatch: pytest.MonkeyPatch):
-        """PLAN-0504 decision #2: legacy identity/base keys have no compat reads."""
+        """Identity/base keys have no compat reads."""
         for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
         client = ConfigClient("http://test-cp", "test-token")
@@ -130,7 +130,7 @@ class TestLLMConfig:
         assert cfg.model == ""
 
     def test_from_config_client_without_profile_has_no_implicit_default(self, monkeypatch: pytest.MonkeyPatch):
-        """PLAN-0504 decision #10: no profile → no implicit mock/provider default."""
+        """No profile -> no implicit mock/provider default."""
         for env_name in PROVIDER_ENV_KEYS:
             monkeypatch.delenv(env_name, raising=False)
         client = ConfigClient("http://test-cp", "test-token")
@@ -165,7 +165,7 @@ class TestCreateLLM:
         assert isinstance(model, MockChatModel)
 
     def test_create_non_mock_returns_chat_model(self, monkeypatch: pytest.MonkeyPatch):
-        """task-1203: no local provider transport remains — asking is a wiring error.
+        """No local provider transport exists -- asking is a wiring error.
 
         The old expectation was "non-mock returns a provider-SDK chat model". That
         model is gone (chat egress goes through CP), so the assertion is inverted:
@@ -179,11 +179,11 @@ class TestCreateLLM:
             create_llm(cfg)
 
     def test_xiaomi_route_is_no_longer_built_locally(self):
-        """Old behaviour: the factory built a `xiaomi_mimo/...` SDK model.
+        """The factory builds no `xiaomi_mimo/...` SDK model.
 
-        task-1203 removed that model; the route slug is now CP's job (the catalog
-        carries it), so the local factory must refuse rather than silently build
-        a second transport. Asserted as a refusal, not a deletion.
+        The route slug is CP's job (the catalog carries it), so the local factory must
+        refuse rather than silently build a second transport. Asserted as a refusal,
+        not a deletion.
         """
         with pytest.raises(LLMRouteConfigError, match="no local transport"):
             create_llm(
@@ -209,7 +209,7 @@ class TestCreateLLM:
         assert api_type.id == "openai-chat-completions"
 
     def test_xiaomi_keeps_native_route_when_tools_are_bound(self):
-        """PLAN-0364 M3 kept `route follows config`; there is no local route now.
+        """The rule is `route follows config`; there is no local route here.
 
         The rule that matters (no silent switch to `openai/...`) is enforced by CP's
         catalog route, so the local factory refuses rather than choosing a slug.
@@ -223,7 +223,7 @@ class TestCreateLLM:
             )
 
     def test_outbound_normalization_collapses_pure_string_content_lists(self):
-        # PLAN-0364 hotfix: MiMo rejects content=[""] (HTTP 400); canonical shape is str.
+        # MiMo rejects content=[""] (HTTP 400); canonical shape is str.
         from langchain_core.messages import AIMessage
 
         from xihe_agent.llm.base import _normalize_outbound_messages
@@ -246,8 +246,7 @@ class TestCreateLLM:
         assert normalized[0].content == [block]
 
     def test_wire_dict_normalization_collapses_pure_string_lists(self):
-        # Boundary guard for call paths that serialize message dicts directly
-        # (task-1203: the ChatLiteLLM subclass that used to own this is gone).
+        # Boundary guard for call paths that serialize message dicts directly.
         from xihe_agent.llm.base import _normalize_message_dict
 
         assert _normalize_message_dict({"role": "assistant", "content": [""]})["content"] == ""
@@ -272,7 +271,7 @@ def _role_of(message) -> str:
 
 
 class TestReasoningReplayPolicy:
-    """PLAN-0371 / BL-19: outbound reasoning_content is stripped unless the route is Anthropic."""
+    """Outbound reasoning_content is stripped unless the route is Anthropic."""
 
     @staticmethod
     def _assistant_with_reasoning():
@@ -290,11 +289,11 @@ class TestReasoningReplayPolicy:
     def _outbound(route_provider: str, messages: list) -> list[dict]:
         """Render the outbound dicts through the surviving choke point.
 
-        task-1203 removed `XiheLiteLLM._create_message_dicts`. The two transforms it
-        performed (normalize the content shape, then strip replayed reasoning unless
-        the route is Anthropic) now live in `_normalize_outbound_messages` +
-        `_strip_reasoning_content`, which `ApiChatModel` applies before rendering.
-        This helper reproduces that pipeline so the replay policy still has a test.
+        Two transforms run here: normalize the content shape, then strip replayed
+        reasoning unless the route is Anthropic. They live in
+        `_normalize_outbound_messages` + `_strip_reasoning_content`, which
+        `ApiChatModel` applies before rendering. This helper reproduces that
+        pipeline so the replay policy still has a test.
         """
         import json
 
@@ -345,8 +344,8 @@ class TestReasoningReplayPolicy:
     def test_anthropic_detection_uses_explicit_route_provider(self):
         """The route-provider value alone decides, even without an `anthropic/` slug.
 
-        task-1203 deleted the `create_llm` route-slug rewrite (`anthropic/<model>`),
-        so the assertion moved onto the predicate that still owns the rule.
+        The `create_llm` route-slug rewrite (`anthropic/<model>`) does not exist,
+        so the assertion sits on the predicate that owns the rule.
         """
         from xihe_agent.llm.base import _keeps_reasoning
 
@@ -467,7 +466,7 @@ class TestLLMProvider:
 
 
 class TestParseModelParams:
-    """PLAN-0523 decisions #9/#12/#14: layer modelParams map lookup by model name."""
+    """Layer modelParams map lookup by model name."""
 
     def test_absent_key_returns_none(self):
         assert parse_model_params({}, "gpt-4o") is None

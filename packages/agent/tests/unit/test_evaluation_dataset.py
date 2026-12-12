@@ -1,4 +1,4 @@
-"""PLAN-0511 M1: v1 dataset schema/loader contract tests (v1 is frozen)."""
+"""v1 dataset schema/loader contract tests (v1 is frozen)."""
 
 from __future__ import annotations
 
