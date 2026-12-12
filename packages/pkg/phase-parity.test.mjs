@@ -15,7 +15,7 @@
  *      `*_TIMEOUT_MS`). The Java file's own comment claims the numbers are copied from Node, so
  *      the claim is checked instead of trusted.
  *
- * Run: `node --test packages/pkg/phase-parity.test.mjs` (from the A03 repo root).
+ * Run: `node --test packages/pkg/phase-parity.test.mjs` (from the repository root).
  * Zero dependencies; reads the two source files as text and imports the Node module directly.
  */
 import assert from 'node:assert/strict';

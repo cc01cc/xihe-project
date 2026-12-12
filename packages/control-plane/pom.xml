@@ -17,27 +17,29 @@
     <packaging>jar</packaging>
     
     <properties>
-        <!-- PLAN-0618: the single switch for frozen docker tests (default: excluded). -->
+        <!-- The single switch for frozen docker tests (default: excluded). -->
         <docker.frozen.excludedGroups>docker-frozen</docker.frozen.excludedGroups>
         <java.version>25</java.version>
         <springdoc.version>3.2.1</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
-        <!-- task-2076: 1.6.0-1 released 2026-11-25; +7d cooling passed 2026-12-02. -->
+        <!-- Not BOM-managed: pin here and move only after the release has aged past the
+             7-day cooling window. -->
         <zstd-jni.version>1.6.0-1</zstd-jni.version>
-        <!-- task-2077: 3.54.1.0 released 2026-10-29; +7d cooling passed 2026-11-05. -->
+        <!-- Not BOM-managed: pin here and move only after the release has aged past the
+             7-day cooling window. -->
         <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
         <mapstruct.version>1.6.3</mapstruct.version>
-        <!-- task-1292（LEAD 裁定）: 13.12.2 -> 13.13.0（发布 2026-11-19T10:39:41Z，+7d =
-             2026-11-26T10:39:41Z，已过冷却）。parent 4.1.2 -> 4.1.3 是**另一笔**提交，
-             do not mix the two version intents in one change. -->
+        <!-- Not BOM-managed: pin here and move only after the release has aged past the
+             7-day cooling window. Keep one version intent per change: a parent bump is a
+             **separate** commit and must not ride along. -->
         <flyway.version>13.13.0</flyway.version>
-        <!-- task-1092: the Boot 4.1.2 BOM pins H2 2.4.240; 2.5.x is the held
-             SQL-compatibility upgrade target, so it is pinned as a property
-             override instead of a per-dependency <version>. -->
+        <!-- The Boot BOM pins an older H2; 2.5.x is the held SQL-compatibility upgrade
+             target, so it is pinned as a property override instead of a
+             per-dependency <version>. -->
         <h2.version>2.5.252</h2.version>
         <xihe.native.test.outputDirectory>${project.build.directory}/test-classes</xihe.native.test.outputDirectory>
         <!--
-          PLAN-0632 D32-26 T2: per-runner build directory suffix.
+          Per-runner build directory suffix.
 
           Why: two concurrent `mvn test` runs on the SAME tree would otherwise share
           `target/classes`, `target/test-classes` and `target/surefire-reports*`. Maven has no
@@ -56,22 +58,22 @@
         -->
         <xihe.build.suffix></xihe.build.suffix>
         <!--
-          task-8: absolute build-directory override, so two lanes can build the SAME checkout in
-          parallel without sharing one `target/` (the race the D32-26 note above describes).
+          Absolute build-directory override, so two lanes can build the SAME checkout in
+          parallel without sharing one `target/` (the race the suffix note above describes).
 
           Usage (PowerShell; the value must be a single quoted argument):
           `mvn -o -q "-Dxihe.target.dir=<abs-path>" test-compile` (or `test`). The whole output tree
           moves — `classes`, `test-classes`, `surefire-reports` — so the two runs cannot delete
           each other's class files mid-test. Prefer a directory outside the checkout:
-          `C:/zeotmp/cp-build-a`.
+          `C:/build/xihe-cp-a`.
 
           Accepted values (the same predicate is enforced by `scripts/cp-mvn.ps1` and by the
-          `validate`-phase Enforcer guard, task-1754):
-          - `C:/zeotmp/cp-build-a` — absolute with forward slashes
+          `validate`-phase Enforcer guard):
+          - `C:/build/xihe-cp-a` — absolute with forward slashes
           - `target-lane` — exactly one relative segment under this package
 
           Rejected values, each failing before any output is created:
-          - any backslash; Git Bash turns `H:\zeotmp\x` into `H:` plus control/private-use chars
+          - any backslash; Git Bash turns `C:\build\x` into `C:` plus control/private-use chars
           - a colon other than the single drive colon, or any control/private-use character
           - `./x`, `../x` and `a/b` — more than one relative segment
 
@@ -84,25 +86,25 @@
         -->
         <xihe.target.dir>${project.basedir}/target${xihe.build.suffix}</xihe.target.dir>
         <!--
-          task-243: surefire fork count for `mvn test` (multi-core execution).
+          Surefire fork count for `mvn test` (multi-core execution).
 
           Why: the default of one fork uses one core of the 32-core host for the 15-minute full run.
-          User ruling 2026-11-08: multi-core execution is allowed; the default here is 2 so a plain
+          Multi-core execution is allowed; the default here is 2 so a plain
           `mvn test` overlaps two class groups without requiring a new command. Override per run with
           `-Dxihe.test.forkCount=1` (serial) or `=4` (data-only experiment, not a default).
 
           Measurement-window rule: any run whose wall-clock / peak-RSS numbers are quoted as evidence
           (measurement classes, L2 comparisons) MUST pass `-Dxihe.test.forkCount=1`. Fork count changes
           the GC and memory numbers, so a 2-fork run is not comparable to the historical 1-fork baselines
-          (see `test-suite-cost.md` P5 and the l2-window protocol).
+          (see the measurement-window section of `test-suite-cost.md` and the l2-window protocol).
 
           `reuseForks=true`: `forkCount` is a reuse pool size, so each fork survives across classes
           (no JVM restart per class) instead of `forkCount` sequential single-use forks. JUnit `parallel`
-          is deliberately NOT enabled here (P7 deferred: per-test parallelism needs isolation work).
+          is deliberately NOT enabled here (deferred: per-test parallelism needs isolation work).
         -->
         <xihe.test.forkCount>2</xihe.test.forkCount>
         <!--
-          task-1196: per-fork heap cap for surefire.
+          Per-fork heap cap for surefire.
 
           Why: `forkCount=2` with no `argLine` lets every fork default to 1/4 of physical memory
           (≈7.8 GB on the 31.2 GB host). Measured 2026-11-26: two forks held 4.20 GB / 4.61 GB
@@ -125,7 +127,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        <!-- WebSocket (XH Channel, PLAN-245; endpoint registered only when xihe.channel.enabled=true) -->
+        <!-- WebSocket (XH Channel; endpoint registered only when xihe.channel.enabled=true) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
@@ -145,17 +147,16 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <!-- PLAN-0633 A1 pinned 42.7.14 for the two-CVE fix; batch B removed the pin once
-                 Spring Boot 4.1.2's BOM managed >= 42.7.14. task-1038 re-adds an explicit pin
-                 at 42.7.15 (2026-11-23) because the 4.1.2 BOM still resolves 42.7.14; drop the
-                 pin again once the parent BOM manages >= 42.7.15. -->
+            <!-- Explicit pin at 42.7.15 for the two-CVE fix. The parent BOM still resolves the
+                 older driver, so keep the pin until the BOM manages >= 42.7.15, then drop it
+                 again. -->
             <version>42.7.15</version>
             <scope>runtime</scope>
         </dependency>
         
         <!-- Migrations -->
         <!-- Spring Boot 4 moved Flyway auto-config into this module; without it
-             the spring.flyway.* properties are silently ignored (PLAN-280). -->
+             the spring.flyway.* properties are silently ignored. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-flyway</artifactId>
@@ -184,7 +185,7 @@
             <version>0.13.0</version>
             <scope>runtime</scope>
         </dependency>
-        <!-- task-1822: jjwt-jackson is the registered third-party Jackson 2 boundary; CP code
+        <!-- jjwt-jackson is the registered third-party Jackson 2 boundary; CP code
              must never import Jackson 2 directly. -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
@@ -205,7 +206,7 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- M1a (task-1149): Prometheus scrape registry. Version comes from the
+        <!-- Prometheus scrape registry. Version comes from the
              spring-boot-dependencies BOM (micrometer.version) - never pinned here.
              With management.prometheus.metrics.export.enabled=false (shipped
              default) this dependency buys us nothing at runtime: the whole
@@ -224,7 +225,7 @@
             <version>${springdoc.version}</version>
         </dependency>
         
-        <!-- Resilience4j core retry (task-1233 / D-1954). Core artifact only: the spring-boot4
+        <!-- Resilience4j core retry. Core artifact only: the spring-boot4
              integration module would pull resilience4j-spring6 (AOP) plus autoconfigure magic that
              fights the hand-written three-condition retry gate (connect-fail / 429-5xx-before-stream
              / never-after-first-delta). Version is pinned by <resilience4j.version> above (2.4.0). -->
@@ -233,7 +234,7 @@
             <artifactId>resilience4j-retry</artifactId>
             <version>${resilience4j.version}</version>
         </dependency>
-        <!-- task-2079: circuit breaker core only; no Spring6/autoconfigure/AOP. -->
+        <!-- Circuit breaker core only; no Spring6/autoconfigure/AOP. -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-circuitbreaker</artifactId>
@@ -265,11 +266,10 @@
         <dependency>
             <groupId>com.networknt</groupId>
             <artifactId>json-schema-validator</artifactId>
-            <!-- PLAN-0633 D33-01 batch A2: 3.0.7 -> 3.0.8. Explicit pin (no BOM manages it). The
-                 batch's real risk is validation semantics, not the API: ConfigDomainSchema validates
-                 every config-schemas/*.json domain with this library, and `hooks: null` is a supported
-                 document shape (V98 rollback), so `AgentTemplateHooksSchemaTest` carries an explicit
-                 nullable probe. -->
+            <!-- Explicit pin (no BOM manages it). The real risk here is validation semantics,
+                 not the API: ConfigDomainSchema validates every config-schemas/*.json domain with
+                 this library, and `hooks: null` is a supported document shape (V98 rollback), so
+                 `AgentTemplateHooksSchemaTest` carries an explicit nullable probe. -->
             <version>3.0.9</version>
         </dependency>
 
@@ -343,12 +343,12 @@
     </dependencies>
     
     <build>
-        <!-- D32-26 T2 + task-8: parameterised build directory.
+        <!-- Parameterised build directory.
              Default `target`; `-Dxihe.build.suffix=-b` ⇒ `target-b`;
              `-Dxihe.target.dir=<abs>` ⇒ that directory (any volume). -->
         <directory>${xihe.target.dir}</directory>
         <testOutputDirectory>${xihe.native.test.outputDirectory}</testOutputDirectory>
-        <!-- PLAN-0534: pom.properties is the runtime projection of <version>.
+        <!-- pom.properties is the runtime projection of <version>.
              Filter only this file; all other resources are copied verbatim. -->
         <resources>
             <resource>
@@ -375,11 +375,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
-                    <!-- PLAN-0618: docker-frozen tests are excluded by default (frozen backend) but kept in
-                         the tree; -Dgroups=docker-frozen restores them. Inventory:
-                         plans/PLAN-0618-XH-docker-freeze-complete/evidence/m3-frozen-tests.md -->
+                    <!-- Docker-frozen tests are excluded by default (frozen backend) but kept in
+                         the tree; -Dgroups=docker-frozen restores them. -->
                     <excludedGroups>${docker.frozen.excludedGroups}</excludedGroups>
-                    <!-- task-243: two forked JVMs by default (override per run; measurement windows
+                    <!-- Two forked JVMs by default (override per run; measurement windows
                          must pass -Dxihe.test.forkCount=1 — see the property comment above).
                          Each fork owns its own Spring context and Testcontainers PG, so a 2-fork
                          run has two PG containers; test classes themselves stay sequential. -->
@@ -405,7 +404,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>
                 <version>3.6.0</version>
-                <!-- task-45: severity/blocking are shared by BOTH executions (product and
+                <!-- Severity/blocking are shared by BOTH executions (product and
                      test); only the ruleset and the scanned directory differ per execution.
                      `-Dcheckstyle.skip=true` still disables both (plugin-level `skip`). -->
                 <!-- 插件级配置 = 单独 `mvn -o checkstyle:check`（生命周期外调用，default-cli）
@@ -425,7 +424,7 @@
                 </configuration>
                 <executions>
                     <!-- ===== 产品域（src/main/java），规则集 = checkstyle.xml =====
-                         task-45：这里只扫产品源码。测试源码走下面独立的第二个 execution，
+                         这里只扫产品源码。测试源码走下面独立的第二个 execution，
                          两者共用 violationSeverity=error + failOnViolation=true（阻断强度不降）。 -->
                     <execution>
                         <id>checkstyle-check-early</id>
@@ -435,8 +434,7 @@
                                 <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
                             </sourceDirectories>
                         </configuration>
-                        <!-- task-583（Lead 2026-11-14 派；cp-1 查实 33bd1786e1 带未用 import 进主干）：
-                             这道门原来**没有显式 phase**，而 checkstyle:check 的 Mojo 默认相位是 verify
+                        <!-- 这道门原来**没有显式 phase**，而 checkstyle:check 的 Mojo 默认相位是 verify
                              （maven-checkstyle-plugin 3.6.0 的 plugin.xml: <phase>verify</phase>）。
                              日常开发命令是 `mvn -o -q test-compile` / `mvn -o test -Dtest=X`（本包
                              AGENTS.md §命令），它们**到不了 verify** ⇒ 门从不执行，红也看不见。
@@ -451,7 +449,7 @@
                     </execution>
 
                     <!-- ===== 测试域（src/test/java），规则集 = checkstyle-test.xml =====
-                         task-45 / BL-306：绑到 test-compile —— 该相位第一件事就是"测试源码要能编译"，
+                         绑到 test-compile —— 该相位第一件事就是"测试源码要能编译"，
                          所以测试规则在这里红最便宜（编译之前，不是测试跑完之后）。
                          为什么 validate 不扫测试：validate 早于 test-compile，那时 test 源还没有
                          被任何东西需要；把测试规则也钉在 validate 会让"只跑了部分生命周期"的
@@ -459,7 +457,7 @@
                          两个 execution 是**并列**关系，各自独立判定 failOnViolation；
                          validate 阶段的 checkstyle-check-early 不依赖 test-compile，不会被跳过。
 
-                         task-1898：测试 execution 必须走插件的 testSourceDirectories +
+                         测试 execution 必须走插件的 testSourceDirectories +
                          includeTestSourceDirectory=true 原生通道。只把 src/test/java 塞进
                          sourceDirectories、同时让 includeTestSourceDirectory 继承 false，
                          会把“测试源已绑定”写成一个与插件语义无关的假象；新代码/新基线一旦
@@ -486,7 +484,7 @@
         </plugins>
     </build>
     <profiles>
-        <!-- task-1754: activate only when the user supplies the override explicitly.
+        <!-- Activate only when the user supplies the override explicitly.
              Property activation is based on a non-empty value. An explicit empty value
              is invalid too, but it cannot activate a profile; the wrapper rejects it
              before Maven, and plain `mvn -Dxihe.target.dir= validate` keeps the default
@@ -523,7 +521,7 @@
                                         <requireProperty>
                                             <property>xihe.target.dir</property>
                                             <regex>^(?:(?:[A-Za-z]:/|/)(?:[^\\:/\p{C}]+(?:/|$))+?|(?![.])[^\\/:\p{C}]+)$</regex>
-                                            <message>非法 xihe.target.dir；只接受 / 分隔绝对路径或单段相对后缀。PowerShell 示例：mvn -o -q "-Dxihe.target.dir=C:/zeotmp/cp-build-a" test-compile</message>
+                                            <message>非法 xihe.target.dir；只接受 / 分隔绝对路径或单段相对后缀。PowerShell 示例：mvn -o -q "-Dxihe.target.dir=C:/build/xihe-cp-a" test-compile</message>
                                         </requireProperty>
                                     </rules>
                                 </configuration>
@@ -557,7 +555,7 @@
                 </plugins>
             </build>
         </profile>
-        <!-- PLAN-eff/task-13 M1：2-shard 切分（按 M0 实测的包级秒数装箱，两半各 ≈480 s）。
+        <!-- 2-shard 切分：按实测的包级秒数装箱，两半各 ≈480 s。
              用法：两个进程并行，各自一个 JVM / 一个单例容器：
                  mvn -o test -Pl2-shard-a
                  mvn -o test -Pl2-shard-b
@@ -574,7 +572,7 @@
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
                             <reportsDirectory>${project.build.directory}/surefire-reports-shard-a</reportsDirectory>
-                            <!-- task-243: the 2-shard lane is already parallel at the *process* level
+                            <!-- The 2-shard lane is already parallel at the *process* level
                                  (two Maven runs), and its 301–343 s measurement was taken with one
                                  fork per shard. Pinning 1 keeps that baseline comparable and avoids
                                  4 PGs (2 shards × 2 forks) on this host. -->
@@ -607,7 +605,7 @@
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
                             <reportsDirectory>${project.build.directory}/surefire-reports-shard-b</reportsDirectory>
-                            <!-- task-243: same pin as shard A — the shard lane's measured baseline is
+                            <!-- Same pin as shard A — the shard lane's measured baseline is
                                  one fork per process (see the default surefire comment above). -->
                             <forkCount>1</forkCount>
                             <includes>
@@ -639,12 +637,12 @@
             <id>native-build</id>
             <build>
                 <plugins>
-                    <!-- PLAN-0584: opt-in only; the Spring Boot parent manages plugin version and native profile configuration. -->
+                    <!-- Opt-in only; the Spring Boot parent manages plugin version and native profile configuration. -->
                     <plugin>
                         <groupId>org.graalvm.buildtools</groupId>
                         <artifactId>native-maven-plugin</artifactId>
                     </plugin>
-                    <!-- PLAN-0584 T1.6: Test AOT scans all Spring tests in this directory. Keep it aligned
+                    <!-- Test AOT scans all Spring tests in this directory. Keep it aligned
                          with Native Build Tools' project test output root; native-test-probe narrows that root. -->
                     <plugin>
                         <groupId>org.springframework.boot</groupId>
@@ -685,7 +683,10 @@
             <id>native-aot</id>
             <build>
                 <plugins>
-                    <!-- PLAN-0584: process-aot activates Spring `native-aot`; DotenvLoader CLI overrides supply run-scoped XIHE values to the primary Hikari DataSource. Keep credentials environment-only and omit Jakarta JDBC URL/user overrides so Hibernate uses Hikari's no-arg connection; dialect remains explicit. -->
+                    <!-- process-aot activates Spring `native-aot`; DotenvLoader CLI overrides supply
+                         run-scoped XIHE values to the primary Hikari DataSource. Keep credentials
+                         environment-only and omit Jakarta JDBC URL/user overrides so Hibernate uses
+                         Hikari's no-arg connection; dialect remains explicit. -->
                     <plugin>
                         <groupId>org.springframework.boot</groupId>
                         <artifactId>spring-boot-maven-plugin</artifactId>

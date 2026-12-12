@@ -102,7 +102,7 @@ const PHASE_HINTS = {
   cp: 'CP 未通过 /actuator/health：最常见原因是 PG 未就绪或 Flyway 失败（看 cp.err.log 的迁移报错）；确认 --install 下的 cp/ 与 agent/ 布局，或先手工跑一次 CP 看真实报错',
   agent: 'Agent 未通过 /internal/v1/agent/health：确认 CP 已在 200（本 launcher 已先等 CP），再看 agent.err.log；若日志出现 `Invalid port \':1]\'` 则 NO_PROXY 含 [::1]（本 launcher 已清洗，说明有别的层注入）',
   runtime: 'Runtime 未通过 /health：查看 runtime.err.log；确认 XIHE_RUNTIME_STATE_DIR 可写',
-  ui: 'CP 未返回 `/`：静态伺服（D32-06）可能未启用/未打包 dist，检查 CP 的 cp.ui.dist-dir 配置',
+  ui: 'CP 未返回 `/`：静态伺服可能未启用/未打包 dist，检查 CP 的 cp.ui.dist-dir 配置',
 };
 
 /* ------------------------------------------------------------------ args */

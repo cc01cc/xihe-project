@@ -180,7 +180,7 @@ function main(argv) {
 
   const report = {
     ok: true,
-    task: 'task-2125',
+    task: 'installer-dry-run',
     mode: 'compile-only',
     realInstallExecuted: false,
     gitHead: gitHead(),

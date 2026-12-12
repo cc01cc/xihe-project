@@ -3,7 +3,7 @@
  * Assert the two installer payload facts that the packaged CP actually consumes.
  *
  * This is a pure Node test: no Maven, Rust, PyInstaller, NSIS or network work. It exercises the
- * stage helpers directly and keeps the full installer dry-run as an optional Lead verification.
+ * stage helpers directly and keeps the full installer dry-run as an optional full verification.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';

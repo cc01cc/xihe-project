@@ -203,7 +203,7 @@ test('a clean run passes, attests 5/5 keys, and writes the secrets file', () => 
   assert.match(launcherLog, /security: env=prod keys=5\/5 allowDevKeys=false/,
     'the attestation line must state the env, the key count and the dev-key switches');
   assert.match(launcherLog, /security: acl launcher\.properties\.tmp entries=/,
-    'the tmp file must be hardened BEFORE the atomic move (BL-204 A②)');
+    'the tmp file must be hardened BEFORE the atomic move');
   assert.match(launcherLog, /secrets: wrote .*\(13 keys, atomic move, owner-only ACL\)/,
     'the write must report the atomic move and the owner-only ACL');
   for (const line of readFileSync(box.secretsFile, 'utf8').split(/\r?\n/)) {
@@ -315,7 +315,7 @@ test('canonical JSON, hash/revision concurrency and manager-only state', () => {
   assert.ok(first.endsWith('\n'), 'instance.json must end with one LF');
   assert.ok(!first.includes('\r'), 'canonical JSON must use LF, not CRLF');
   assert.match(first, /"schemaVersion": 1,\n  "instanceId":/,
-    'canonical writer must use two-space indentation and the D-2001 key order');
+    'canonical writer must use two-space indentation and the canonical key order');
   assert.ok(first.includes('/data/blobs"'), 'manifest paths must serialize with forward slashes');
   const firstState = managerRow(box, 'alpha');
   assert.equal(firstState.revision, 1);
@@ -705,7 +705,7 @@ test('storageRoots are instance-owned and passed to CP as a root array', () => {
     'CP must receive the root array, not a single-tenant base path');
   for (const key of ['XIHE_LAUNCHER_JAR', 'XIHE_INSTALL_DIR', 'XIHE_DATA_DIR']) {
     assert.ok(source.includes(`cpEnv.put("${key}"`),
-      `task-2031: the CP must receive ${key} from the launcher, not guess it`);
+      `the CP must receive ${key} from the launcher, not guess it`);
   }
   const overlap = launcher(box, ['status', '--install', box.install, '--instance', 'two',
     '--storage-root', `extra=${extra}`, '--no-browser', '--quiet']);

@@ -118,7 +118,7 @@ public final class Launcher {
             "agent", "Agent 未通过 /internal/v1/agent/health：本 launcher 已先等 CP 200，若仍失败看 logs/agent.err.log；"
                     + "日志出现 `Invalid port ':1]'` 说明 NO_PROXY 含 [::1]（launcher 已清洗，说明有别的层注入）。",
             "runtime", "Runtime 未通过 /health：查看 logs/runtime.err.log；确认 data/runtime-state 可写。",
-            "ui", "CP 未返回 `/`：静态伺服（D32-06）可能未启用或 payload/ui 缺 index.html；"
+            "ui", "CP 未返回 `/`：静态伺服可能未启用或 payload/ui 缺 index.html；"
                     + "检查 logs/cp.out.log 是否有 `ui static serving` 的 WARN。");
 
     private static final String ENV_FILE = "launcher.properties";
@@ -173,7 +173,7 @@ public final class Launcher {
             new SecurityLogSignature(SECURITY_WARN_SIGNATURE, "WARN",
                     "packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/SecurityDefaultsValidator.java:49"));
 
-    /** Exit code for a security-policy refusal (user ruling Q-2, 2026-11-03). */
+    /** Exit code for a security-policy refusal. */
     static final int EXIT_SECURITY = 4;
 
     /** The packaged product always runs the CP in prod mode; one constant, no second opinion. */
@@ -2534,7 +2534,7 @@ public final class Launcher {
     private Map<String, Integer> readPorts(Path file) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new LauncherException("ports.json 不存在：" + file,
-                    "安装包不完整：ports.json 由构建期从 packages/xhkit/src/lib/stack-ports.mts 生成（D32-11），重新安装即可");
+                    "安装包不完整：ports.json 由构建期从 packages/xhkit/src/lib/stack-ports.mts 生成，重新安装即可");
         }
         return portsFromText(Files.readString(file, StandardCharsets.UTF_8), file.toString());
     }

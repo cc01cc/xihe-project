@@ -54,7 +54,7 @@ const AGENT_DIR = join(REPO_ROOT, 'packages', 'agent');
 const AGENT_SRC = join(AGENT_DIR, 'src');
 const ENTRY_ASSET = join(SCRIPT_DIR, 'assets', 'agent-entry.py');
 
-/** Pinned to the M1-T1 spike so size/startup numbers stay comparable (RESULT.md §2.2). */
+/** Pinned to the spike baseline so size/startup numbers stay comparable. */
 const PYINSTALLER_VERSION = '6.22.3';
 /**
  * `pyinstaller-hooks-contrib` is a separate distribution that PyInstaller pulls in; the spike
@@ -282,7 +282,7 @@ hiddenimports = [
 def _metadata(spec):
     """copy_metadata() that tolerates distributions the current lock no longer carries.
 
-    PLAN-0633 (4a382898) dropped langgraph-supervisor; a bare copy_metadata() for it aborts the
+    The pinned lock no longer carries langgraph-supervisor; a bare copy_metadata() for it aborts the
     whole build. Distribution presence belongs to the lock, not to this spec, so a miss is logged
     and treated as "no metadata to copy" — the spec then builds for both old and new dependency sets.
     """
@@ -300,7 +300,7 @@ for _dist in (
     'langchain-core',
     'langchain',
     'langgraph',
-    'langgraph-supervisor',  # removed in PLAN-0633; kept so an older lock still builds
+    'langgraph-supervisor',  # no longer in the lock; kept so an older lock still builds
     'langchain-litellm',
     'langchain-postgres',
     'pydantic',
@@ -343,7 +343,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=False,           # PLAN-0632 D32-10: no UPX anywhere (AV false positives)
+    upx=False,           # no UPX anywhere (AV false positives)
     console=True,        # launcher redirects stdout/stderr to logs; console=True keeps them capturable
     disable_windowed_traceback=False,
     argv_emulation=False,

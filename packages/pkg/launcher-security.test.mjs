@@ -18,7 +18,7 @@
  *   6. ordering invariants: secrets are validated before anything spawns, and the attestation is
  *      emitted before the first-run work (otherwise it is written into a log that gets truncated).
  *
- * Run: `node --test packages/pkg/launcher-security.test.mjs` (from the A03 repo root).
+ * Run: `node --test packages/pkg/launcher-security.test.mjs` (from the repository root).
  * It must also appear in a mise `run = ...` line (scripts/test-wiring.test.mjs enforces that).
  */
 import assert from 'node:assert/strict';
@@ -171,7 +171,7 @@ test('the security gate machinery is present (attestation, log signatures, exit 
   assert.ok(source.includes(CP_REFUSED_SIGNATURE), `missing CP signature: ${CP_REFUSED_SIGNATURE}`);
   assert.ok(
     /static\s+final\s+int\s+EXIT_SECURITY\s*=\s*4\s*;/.test(source),
-    'exit code 4 (security-policy refusal, ruling Q-2) is gone',
+    'exit code 4 (security-policy refusal) is gone',
   );
   assert.ok(
     source.includes('cp.out.log') && source.includes('cp.err.log'),

@@ -1,15 +1,15 @@
-; PLAN-0632 M2-3: XH MVP installer (NSIS 3.x, per-user, no admin, no code signing).
+; XH MVP installer (NSIS 3.x, per-user, no admin, no code signing).
 ;
 ; This file is a TEMPLATE. `packages/pkg/build-installer.mjs` replaces the __TOKENS__ and writes
 ; `installer.generated.nsi` inside the staging directory, because every `File` path below is
 ; relative to the script and the script must sit next to the staged `app/` + `payload/` trees.
 ;
-; Design decisions this script encodes (see plans/PLAN-0632-.../README.md):
-;   D32-03  no code signing      -> SmartScreen will warn once; documented in installer-scope.md
-;   D32-08  no tray              -> Start Menu gets 启动/停止/未包含的能力 3 shortcuts, nothing resident
-;   D32-09  upgrade = overwrite  -> install over an existing version, data kept, Flyway forward only
-;   D32-12  data root            -> %LOCALAPPDATA%\Xihe\instances\<id> (PG must not roam in %APPDATA%)
-;   D32-15  PG has no psql       -> the installer never touches the database; first launch does initdb
+; Design decisions this script encodes:
+;   no code signing      -> SmartScreen will warn once; the welcome page and NOT-INCLUDED.txt say so
+;   no tray              -> Start Menu gets 启动/停止/未包含的能力 3 shortcuts, nothing resident
+;   upgrade = overwrite  -> install over an existing version, data kept, Flyway forward only
+;   data root            -> %LOCALAPPDATA%\Xihe\instances\<id> (PG must not roam in %APPDATA%)
+;   PG has no psql       -> the installer never touches the database; first launch does initdb
 ;
 ; What the installer must NOT do: start the stack itself. Starting means initdb + Flyway + four
 ; processes; the launcher owns that, with one readiness gate per phase. The finish page offers to
@@ -35,7 +35,7 @@ InstallDir "$LOCALAPPDATA\Programs\Xihe"
 InstallDirRegKey HKCU "${APP_REGKEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
-; Dictionary 64 -> 96 (PLAN-0632 体积裁剪①, measured 2026-11-03). 256/128 both abort makensis
+; Dictionary 64 -> 96 (measured 2026-11-03). 256/128 both abort makensis
 ; with internal compiler error #12345 (deflateInit failed, NSIS 3.13); 96 is the largest safe
 ; value measured. Saving on the unchanged stage: 235.15 -> 234.56 MiB (-0.61 MiB). This only
 ; raises the LZMA lookup window (a bit more build/install memory), never functionality.
@@ -49,7 +49,7 @@ Function .onInit
   SetShellVarContext current
 FunctionEnd
 
-; ------------------------------------------------------------------ finish page (M2-4)
+; ------------------------------------------------------------------------- finish page
 ; The list below is generated from packages/pkg/capabilities.json, the same source as
 ; app\NOT-INCLUDED.txt and installer-scope.md. A user who reads only this page must still learn
 ; what this build does NOT do, in user-visible terms.
@@ -138,7 +138,7 @@ shortcutsReady:
 SectionEnd
 
 Section "Uninstall"
-  ; D32-09: uninstall must not leave orphan processes. `--stop` walks the pid file in reverse
+  ; Uninstall must not leave orphan processes. `--stop` walks the pid file in reverse
   ; order and verifies the ports afterwards (the launcher prints the residual list to its log).
   DetailPrint "停止 XH 服务 ..."
   IfFileExists "$INSTDIR\${LAUNCHER_JAR}" 0 noStop
@@ -169,7 +169,7 @@ noShortcutRemove:
   RMDir /r "$INSTDIR\app"
   Delete "$INSTDIR\Uninstall.exe"
 
-  ; D-2001: uninstall removes program files only. Instance data is deleted only through the
+  ; Uninstall removes program files only. Instance data is deleted only through the
   ; explicit recoverable purge command, which moves the target instance root to trash.
 
   ; Remove the directory only if empty (logs/data may live elsewhere).

@@ -107,9 +107,9 @@ const PINS = Object.freeze({
 
 /**
  * jlink module set. `java.desktop` is not optional: Spring Boot's environment preparation loads
- * `java.beans.PropertyEditorSupport` (measured 2026-11-03: the CP dies during
- * `environmentPrepared` with ClassNotFoundException without it — the 0632 trim attempt ② that
- * removed it was rolled back on exactly this evidence). Kept deliberately narrow (51.8 MiB
+ * `java.beans.PropertyEditorSupport` (measured 2026-11-03: without it the CP dies during
+ * `environmentPrepared` with ClassNotFoundException, so the module is not optional). Kept
+ * deliberately narrow (51.8 MiB
  * measured) — every module added here is paid for twice (installer + installed disk).
  */
 const JLINK_MODULES = [
@@ -462,7 +462,7 @@ function resolvePgvector() {
   try {
     return verifyPgvectorDist(args.pgvector);
   } catch (error) {
-    fail(error.message, 'use the complete four-file dist from the task-1978 frozen rebuild; never ship an unverified ABI');
+    fail(error.message, 'use the complete four-file dist from the frozen rebuild; never ship an unverified ABI');
   }
 }
 
@@ -471,7 +471,7 @@ function resolvePgvector() {
  * dist WITHOUT the ship sha-pin. NOT FOR SHIPPING. Guardrails (all required to take this path):
  *   1. explicit --empirical-pgvector <dir> switch, default off; ship sha-pin path untouched;
  *   2. full provenance printed (per-file sha256 + which match the frozen pins, byte counts, the
- *      dll-vs-historical-M1-pin delta, and the ABI-equivalence basis);
+ *      dll-vs-historical-pin delta, and the ABI-equivalence basis);
  *   3. EMPIRICAL / not-for-shipping printed to build output AND stamped into the stage;
  *   4. a searchable audit line appended to .tmp/pkg/empirical-audit.log (who/when/provenance).
  */
@@ -495,13 +495,13 @@ function resolveEmpiricalPgvector(dir) {
   const sqlMatchesPin = shas[`vector--${PINS.pgvector.version}.sql`] === PINS.pgvector.sqlSha256;
   const licenseMatchesPin = shas['LICENSE-pgvector.txt'] === PINS.pgvector.licenseSha256;
   const prov = [
-    'EMPIRICAL pgvector — NOT FOR SHIPPING (D-1817 / explicit local ABI-equivalence verification)',
+    'EMPIRICAL pgvector — NOT FOR SHIPPING (explicit local ABI-equivalence verification)',
     `  who=${empiricalWho}  when=${stamp}  dir=${dist}`,
     `  vector.dll     sha256=${shas['vector.dll']} bytes=${bytes['vector.dll']} ${dllMatchesPin ? '== frozen pin ' + PINS.pgvector.dllSha256 : '!= frozen pin ' + PINS.pgvector.dllSha256}${dllMatchesHistoricalM1 ? ' (== historical M1)' : ' (!= historical M1 ' + M1_HISTORICAL_PIN.dllSha256 + ')'}`,
     `  vector.control sha256=${shas['vector.control']} ${controlMatchesPin ? '== frozen pin ' + PINS.pgvector.controlSha256 : '!= frozen pin'}`,
     `  vector--${PINS.pgvector.version}.sql sha256=${shas[`vector--${PINS.pgvector.version}.sql`]} ${sqlMatchesPin ? '== frozen pin' : '!= frozen pin ' + PINS.pgvector.sqlSha256}`,
     `  LICENSE-pgvector.txt sha256=${shas['LICENSE-pgvector.txt']} ${licenseMatchesPin ? '== frozen pin' : '!= frozen pin ' + PINS.pgvector.licenseSha256}`,
-    '  ABI-equivalence basis: PLAN-0632 M1 gate 5-step smoke (EDB PG17.11 + pgvector 0.8.7 + MSVC nmake) — byte-identical control/sql/LICENSE + same-size same-compiler dll.',
+    '  ABI-equivalence basis: 5-step gate smoke (EDB PG17.11 + pgvector 0.8.7 + MSVC nmake) — byte-identical control/sql/LICENSE + same-size same-compiler dll.',
     '  SHIP PATH ENFORCED: without --empirical-pgvector, resolvePgvector still requires sha==' + PINS.pgvector.dllSha256 + '.',
   ].join('\n');
   for (const line of prov.split('\n')) log(line);
@@ -607,7 +607,7 @@ function compileBootstrap(cpJar) {
 }
 
 /**
- * The finish-page text is the M2-4 deliverable: a user who installs and reads nothing else must
+ * The finish-page text is a user-facing deliverable: a user who installs and reads nothing else must
  * still see that this is a minimal build. Generated from the same capabilities.json as
  * app/NOT-INCLUDED.txt, so the two can never disagree.
  */
@@ -630,7 +630,7 @@ function renderNotIncluded(capabilities) {
   lines.push('='.repeat(60));
   lines.push('');
   lines.push('说明：以下清单专指「这个安装包没有提供的能力」，不是产品功能缺口清单。');
-  lines.push(`范围裁定：用户 2026-11-03「最小可用版（3a）+ 记录缺少的能力」。共 ${capabilities.items.length} 项。`);
+  lines.push(`范围：最小可用版（只求双击能跑）+ 记录缺少的能力。共 ${capabilities.items.length} 项。`);
   lines.push('');
   for (const item of capabilities.items) {
     lines.push(`## ${item.capability}`);
@@ -676,7 +676,7 @@ function renderNotIncludedHtml(capabilities) {
 </head>
 <body data-product="Xihe" data-capability-count="${capabilities.items.length}">
 <h1>本版本安装包未包含的能力</h1>
-<p class="meta">这是「最小可用版」安装包的边界说明（用户 2026-11-03 裁定 3a）。共 ${capabilities.items.length} 项；每条都写清「为什么这次不做 / 你会看到什么 / 何时补」。这不是产品功能缺口清单。</p>
+<p class="meta">这是「最小可用版」安装包的边界说明。共 ${capabilities.items.length} 项；每条都写清「为什么这次不做 / 你会看到什么 / 何时补」。这不是产品功能缺口清单。</p>
 <ol>
 ${items}
 </ol>
@@ -1056,7 +1056,7 @@ function report({ stageStats, installer, version }) {
   log(`installer  : ${relative(REPO, installer.installerPath)}  ${human(installerBytes)}  sha256=${document.installer.sha256}`);
   log(`installed  : ${human(installedBytes)} in ${stageStats.files} files (compression ratio ${document.compressionRatio})`);
   log(`payload MiB: ${Object.entries(document.payloadMib).map(([key, value]) => `${key}=${value}`).join(' ')}`);
-  log(`budget     : ${document.budget.verdict} (D32-02 target: installer 160-190 MiB)`);
+  log(`budget     : ${document.budget.verdict} (target: installer 160-190 MiB)`);
   log(`report     : ${relative(REPO, reportPath)}`);
 }
 
