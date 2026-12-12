@@ -1,9 +1,9 @@
-"""storage projection (checkpoint/message sanitisation) — mixin split out of `checkpoint_saver.py` (task-1335).
+"""Checkpoint and message projection into the storage-safe subset.
 
-Methods below are moved **verbatim**: names and signatures are unchanged, so
-`saver.<method>` still resolves on the owning instance and tests that call
-`saver._tuple(...)`, `saver._value_for_storage(...)` or monkeypatch
-`saver._request_sync` behave exactly as before.
+Only projection lives here: the owning saver class inherits this mixin, so
+every helper stays reachable as an attribute of one saver instance and tests
+may monkeypatch transport hooks such as ``_request_sync`` without rewiring
+callers. See ``spec/workspace/storage-checkpoint.md`` for what may be stored.
 """
 from __future__ import annotations
 
@@ -38,9 +38,11 @@ from xihe_agent.interfaces.tool import (
 
 
 def _owner_class() -> Any:
-    """Late lookup of the owning class (it inherits this mixin, so it is defined
-    only after this module is imported). Static helper calls below resolve
-    through it exactly as the original ``_owner_class()._x(...)`` did."""
+    """Resolve the owning saver class lazily.
+
+    The owner inherits this mixin, so it only exists after this module is
+    imported; resolving at call time keeps the static helpers usable.
+    """
     return _owner.CpAgentCheckpointSaver
 
 
@@ -72,10 +74,10 @@ def _is_safe_interrupt_write(value: Any) -> bool:
 
 
 class CheckpointStorageProjection(CheckpointSaverAttrs):
-    """Extracted from the saver class (task-1335) — moved verbatim.
+    """Project LangGraph state into the only shapes the store may receive.
 
-    Method names and signatures are unchanged; the owning class inherits
-    this mixin, so call sites and tests resolve exactly as before.
+    Method names and signatures are part of the saver's private surface: the
+    owning class inherits this mixin, so call sites and tests resolve here.
     """
 
     def _checkpoint_for_storage(self, checkpoint: Checkpoint) -> Checkpoint:
@@ -121,10 +123,9 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
             ):
                 projected_channels[channel] = value
             elif channel == "__pregel_tasks" and isinstance(value, list):
-                # PLAN-0510 A+ framework scheduling channel: never stored; LangGraph
-                # recomputes the next tasks from graph state on resume. `put_writes`
-                # already applies the same skip; the checkpoint copy must not turn that
-                # framework value into an unsafe write.
+                # Framework scheduling channel: never stored; LangGraph recomputes
+                # the next tasks from graph state on resume. ``put_writes`` applies
+                # the same skip, so this branch keeps the checkpoint copy aligned.
                 continue
             else:
                 raise CheckpointUnsafeStateError("LangGraph checkpoint contains an unsupported channel value")
@@ -137,8 +138,9 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
         for node, versions in versions_seen.items():
             safe_node = self._safe_bounded_id(node, "checkpoint node")
             if safe_node not in SAFE_REACT_NODE_NAMES:
-                # 节点名来自我们自己的图/LangGraph 内部（非用户数据），且已过 bounded 校验；
-                # 带上它才能定位续跑多出的节点（此前只报 unsupported node，无法诊断）。
+                # Node names come from our own graph or LangGraph internals, never from
+                # user data, and are already bounded; echoing the name is what makes an
+                # unexpected node in a resumed run diagnosable.
                 raise CheckpointStoreError(f"LangGraph checkpoint contains an unsupported node: {safe_node}")
             projected_versions_seen[safe_node] = self._safe_channel_versions(versions)
 

@@ -1,7 +1,7 @@
-"""Support module split out of `tool_adapter.py` (task-1335).
+"""Tool-adapter helpers: schema building, untrusted envelope, CP event writes.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`tool_adapter` re-exports these names, so imports and monkeypatch targets keep
+resolving through the adapter module.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ UNTRUSTED_CLOSE = "\n</untrusted-tool-output>"
 
 
 def wrap_untrusted_tool_output(text: str) -> str:
-    """PLAN-0340 #21: mark tool output as data; escape closing tag."""
+    """Mark tool output as data and escape any closing tag inside it."""
     escaped = text.replace("</untrusted-tool-output>", "&lt;/untrusted-tool-output&gt;")
     return f"{UNTRUSTED_OPEN}{escaped}{UNTRUSTED_CLOSE}"
 
@@ -90,10 +90,11 @@ def _normalize_touched_path(path: str) -> str | None:
 
 
 def _nested_agents_client() -> Any:
-    """Lazy CP client for the nested AGENTS.md resolver (PLAN-0627 M1).
+    """Lazy CP client for the nested AGENTS.md resolver.
 
-    Deferred import: ``app_state`` builds the whole runtime snapshot at import
-    time and must not be imported from a context helper at module load.
+    The import is deferred because ``app_state`` builds the whole runtime
+    snapshot at import time and must not be pulled in from a context helper at
+    module load.
     """
     from xihe_agent import app_state
 
@@ -101,7 +102,7 @@ def _nested_agents_client() -> Any:
 
 
 async def _nested_agents_rules(tool_name: str, kwargs: dict[str, Any], context: AgentContext) -> str:
-    """PLAN-0627 M1 / D27-19 B′: append path-local AGENTS.md rules to the tool tail.
+    """Append path-local AGENTS.md rules to the tool tail.
 
     The returned block is concatenated **outside** the untrusted-tool-output
     envelope (see the call site) because the existing envelope's fixed text tells
@@ -110,9 +111,9 @@ async def _nested_agents_rules(tool_name: str, kwargs: dict[str, Any], context: 
     tool's own output only; injection text is model-wire only.
 
     Reads go through CP, which applies the ordinary read policy per file: a grant
-    denial / ASK / DENY skips that ancestor silently instead of pulling the user
-    into an approval dialog for a system-initiated read (confirmed ruling — the
-    read path must never raise approvals).
+    denial, ASK or DENY skips that ancestor silently instead of pulling the user
+    into an approval dialog for a system-initiated read; the read path must never
+    raise approvals.
     """
     from xihe_agent.context.nested_injection import resolve_and_render
 
@@ -149,10 +150,10 @@ async def _nested_agents_rules(tool_name: str, kwargs: dict[str, Any], context: 
 def _command_text(kwargs: dict[str, Any]) -> str | None:
     """Effective command line for `kind` inference: command + argv tokens.
 
-    PLAN-0342 (T0.4 freeze): `kind` maps conservatively from the triggering
-    command; `execute_command` carries the binary in `command` and the rest in
-    `args`, so test/build/lint keywords (`cargo test`, `npm run lint`) are only
-    visible when both parts are joined.
+    `kind` maps conservatively from the triggering command; `execute_command`
+    carries the binary in `command` and the rest in `args`, so test/build/lint
+    keywords (`cargo test`, `npm run lint`) are only visible when both parts are
+    joined.
     """
     command = kwargs.get("command")
     if not isinstance(command, str) or not command.strip():
@@ -168,12 +169,12 @@ EVENT_STORE_FAILURES_KEY = "eventStoreAppendFailures"
 
 
 def _run_correlation(context: AgentContext) -> str | None:
-    """PLAN-0410 T2.3: run-scoped events carry `correlation_id=runId`.
+    """Run-scoped events carry `correlation_id=runId`.
 
     CP validates the correlation against the durable ChatRun and derives the
     branch (Agent never submits a branch). A context without runId writes no
-    correlation — CP then treats the event as Session/global and, per spec §7,
-    it can never serve as a branch anchor cursor (fail-closed, no silent root).
+    correlation — CP then treats the event as Session/global and it can never
+    serve as a branch anchor cursor (fail-closed, no silent root).
     """
     run_id = context.metadata.get("runId")
     if run_id is None:
@@ -188,8 +189,8 @@ def _record_event_store_failure(context: AgentContext, event_type: str, error: E
 
 
 def _raise_if_event_store_failed(context: AgentContext) -> None:
-    """PLAN-0410 T2.3/spec §4: required prompt/assistant/tool appends that did
-    not land converge the Run to failure — never a context-less success."""
+    """Required prompt/assistant/tool appends that did not land converge the Run
+    to failure — never a context-less success."""
     failures = context.metadata.get(EVENT_STORE_FAILURES_KEY)
     if failures:
         raise RuntimeError(f"required context event append failed: {failures}")
@@ -207,7 +208,7 @@ def _tool_event_payload(
     refusal_code: str | None = None,
     entity_refs: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Contract §2: the canonical tool event payload."""
+    """The canonical tool event payload (``spec/protocol/event-stream.md``)."""
     payload: dict[str, Any] = {
         "schemaVersion": 2,
         "toolCallId": call_id,
@@ -216,10 +217,10 @@ def _tool_event_payload(
     if run_id:
         payload["runId"] = run_id
     if arguments is not None:
-        # D4: complete raw arguments, bounded by the frozen limit (§4).
+        # Complete raw arguments, bounded by the frozen argument limit.
         payload["arguments"] = bound_tool_arguments(arguments)
     if include_status:
-        # PLAN-0381 T3.2：status 参数化（completed/failed/…）。
+        # A called event has no status; a result event carries completed or failed.
         payload["status"] = status
         payload["result"] = result
     if refusal_code:
@@ -248,8 +249,8 @@ def _owner_module() -> Any:
     """Late lookup of `xihe_agent.agent_runner.tool_adapter`.
 
     `_build_diagnostics` resolves its diagnostics helpers through the host
-    module, so tests that monkeypatch `tool_adapter.extract_diagnostics`
-    (test_langgraph_runner.py) keep hitting the seam after the split.
+    module, so tests that monkeypatch `tool_adapter.extract_diagnostics` keep
+    hitting the same seam.
     """
     from xihe_agent.agent_runner import tool_adapter
 
@@ -257,7 +258,7 @@ def _owner_module() -> Any:
 
 
 class LCToolAdapterSupport:
-    """Methods moved out of LCToolAdapter."""
+    """Diagnostics and CP event-write behaviour mixed into `LCToolAdapter`."""
     _context: Any
     _event_store: Any
     _tool: Any
@@ -267,12 +268,12 @@ class LCToolAdapterSupport:
         parsed: tuple[str, str, int] | None,
         kwargs: dict[str, Any],
     ) -> dict[str, Any] | None:
-        """PLAN-0342 T1.1/T1.3/T1.4: L0/L2 bundle, or ``None`` when untriggered.
+        """L0/L2 bundle, or ``None`` when untriggered.
 
         Only a non-zero, parseable command result yields a bundle; a miss
         degenerates to an empty-item bundle with ``confidence: low`` (L2)
-        instead of guessing. A parsed zero exit records an observed clean pass
-        so a later reappearance re-injects (decision #3 regression signal).
+        instead of guessing. A parsed zero exit records an observed clean pass,
+        so a later reappearance re-injects as a regression signal.
         """
         host = _owner_module()
         if parsed is None:
@@ -302,7 +303,7 @@ class LCToolAdapterSupport:
     async def _append_tool_called(self, call_id: str, input: dict[str, Any]) -> None:
         if self._event_store is None:
             return
-        # PLAN-0381 T1.2: canonical payload shape (contract §1/§2).
+        # Canonical payload shape for a tool.called event.
         payload = _tool_event_payload(
             call_id=call_id,
             tool_name=self._tool.spec.name,
@@ -327,9 +328,9 @@ class LCToolAdapterSupport:
         except ApprovalTerminalError:
             raise
         except Exception as e:
-            # PLAN-0410 T2.3: a required tool event that does not land must
-            # surface (LangGraph may absorb a raised tool error into a
-            # ToolMessage — the run-level check still converges the run).
+            # A required tool event that does not land must surface: LangGraph may
+            # absorb a raised tool error into a ToolMessage, so the run-level check
+            # is what still converges the run.
             logger.error("Failed to append tool.called event: {}", e, exc_info=True)
             _record_event_store_failure(self._context, "tool.called", e)
             raise
@@ -338,12 +339,12 @@ class LCToolAdapterSupport:
     async def _append_tool_result(
         self,
         call_id: str,
-        # PLAN-0381 T2.3：有界 preview 对象。
+        # A bounded preview object, never the raw tool payload.
         result: Any,
         diagnostics: dict[str, Any] | None = None,
-        # PLAN-0381 T3.2：completed 缺省；失败闭合路径传 "failed"。
+        # Defaults to completed; the failure-closing path passes "failed".
         status: str = "completed",
-        # PLAN-0649 M1：CP 裁决码（形状已校验），仅拒绝时出现。
+        # A CP-adjudicated code (shape already validated); present only on refusal.
         refusal_code: str | None = None,
         entity_refs: list[dict[str, str]] | None = None,
     ) -> None:
@@ -360,7 +361,7 @@ class LCToolAdapterSupport:
             refusal_code=refusal_code,
             entity_refs=entity_refs,
         )
-        # PLAN-0342 T1.2: only a real bundle widens the durable payload.
+        # Only a real bundle widens the durable payload.
         if diagnostics is not None:
             payload["diagnostics"] = diagnostics
         try:
@@ -377,7 +378,7 @@ class LCToolAdapterSupport:
             if isinstance(getattr(persisted, "sequence", None), int):
                 self._context.set_latest_sequence(max(self._context.latest_sequence, persisted.sequence))
         except Exception as e:
-            # PLAN-0410 T2.3: required tool event — observable + run-failing.
+            # A required tool event: observable and run-failing.
             logger.error("Failed to append tool.result event: {}", e, exc_info=True)
             _record_event_store_failure(self._context, "tool.result", e)
             raise

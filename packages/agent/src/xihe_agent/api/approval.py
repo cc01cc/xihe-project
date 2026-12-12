@@ -1,7 +1,7 @@
 """Approval respond/pending/status routes.
 
-Moved verbatim from `main.py` (PLAN-0473 T2.2); status codes (409/410/404)
-and payload shapes unchanged.
+Status codes are part of the contract: 409 for a conflicting decision, 410 for
+an expired request, 404 for an unknown one.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -17,7 +17,7 @@ async def approval_respond(request: Request):
     data = await request.json()
     request_id = data.get("requestId", "")
     approved = data.get("approved", False)
-    # PLAN-0328 M1 (decision #23): optional rejection feedback forwarded to the blocked tool.
+    # Optional rejection feedback is forwarded to the blocked tool.
     raw_feedback = data.get("feedback")
     feedback = raw_feedback if isinstance(raw_feedback, str) and raw_feedback else None
     status, decision = approval_tool.resolve_approval_status(request_id, bool(approved), feedback)

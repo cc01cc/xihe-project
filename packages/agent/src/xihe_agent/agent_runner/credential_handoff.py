@@ -119,9 +119,9 @@ class RunScopedCredentialHandoff:
             )
 
         # A model request may occur before the tool result is appended or
-        # after context pruning removed that result. Keep unmatched values
-        # private for the rest of this Run; only a marked message without an
-        # exact call-id match is an unsafe restoration/mismatch.
+        # after context pruning removed that result. Unmatched values stay in
+        # Run-local memory for the rest of the Run; only a marked message
+        # without an exact call-id match is an unsafe restoration or mismatch.
         return hydrated
 
     def reject_secret_echo(self, value: Any) -> None:

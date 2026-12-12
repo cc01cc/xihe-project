@@ -1,7 +1,7 @@
-"""Pure helpers extracted from `api/chat.py` (task-1335).
+"""Pure helpers for the chat route: skill slot, continuation envelope, prompt text.
 
-Bodies are moved verbatim; `api/chat.py` re-exports both names so existing
-imports and monkeypatch targets keep resolving.
+`api/chat.py` re-exports these names, so imports and monkeypatch targets keep
+resolving through the route module.
 """
 
 from __future__ import annotations
@@ -12,9 +12,9 @@ from uuid import UUID
 from xihe_agent.agent_runner.spawn_join import SpawnJoinError, validate_child_results
 from xihe_agent.context.skill_catalog import render_from_component_sources
 
-#: task-2207: a workspace-less Session (`toolMode=none`) has no MCP client, so `skill_read`
-#: is not in the tool table. An empty external grant in a workspace Session is still `workspace`.
-#: A catalog injected then would advertise a capability that can never be used.
+#: A workspace-less Session (`toolMode=none`) has no MCP client, so `skill_read` is not in
+#: the tool table. An empty external grant in a workspace Session still counts as
+#: `workspace`. A catalog injected there would advertise a capability that can never be used.
 SKILL_CATALOG_SKIPPED_NONE = "skill_catalog_skipped_tool_mode_none"
 
 
@@ -56,8 +56,8 @@ _CONTINUATION_FIELDS = frozenset(
     }
 )
 
-#: task-2274: the spawn-join side channel. Optional so an existing CP that never spawns
-#: joins stays byte-compatible; only `resume_pending` may carry it.
+#: The spawn-join side channel. Optional so a CP that never spawns joins sends the same
+#: envelope; only `resume_pending` may carry it.
 _CONTINUATION_OPTIONAL_FIELDS = frozenset({"childResults"})
 
 
@@ -129,12 +129,13 @@ def _validate_continuation(value: Any, *, run_id: str, content: str) -> dict[str
 
 
 def xh_context_slots(skill_catalog: str = "", agent_memory: str = "") -> dict[str, str]:
-    """PLAN-0632 Gate G-0: the single producer seam for the two context-block slots.
+    """The single producer seam for the two context-block slots.
 
     `skill_catalog` and `agent_memory` are model-visible slots declared in
     ``llm.api_request.VARIABLES`` (mirrored by CP ``ApiRequestValidator.SCALARS`` and pinned
-    by ``spec/fixtures/xh-variables.json``). The skills listing is filled in by PLAN-0628
-    (``context.skill_catalog.render_from_component_sources``); memory by PLAN-0629.
+    by ``spec/fixtures/xh-variables.json``). The skills listing is filled from
+    ``context.skill_catalog.render_from_component_sources``; memory comes from the agent
+    memory provider.
 
     Two rules keep this from becoming a silent hole:
 
@@ -142,22 +143,19 @@ def xh_context_slots(skill_catalog: str = "", agent_memory: str = "") -> dict[st
       to ``MISSING_VARIABLE`` just because a producer is unfinished — a run with no skills
       passes ``""``, which renders as nothing; and
     * a slot that is genuinely missing from the map still raises ``MISSING_VARIABLE`` in
-      ``render_request`` - emptiness here is declared, not inferred from an absent key.
+      ``render_request`` — emptiness here is declared, not inferred from an absent key.
     """
 
     return {"skill_catalog": skill_catalog, "agent_memory": agent_memory}
 
 
-#: task-83 (D-1869): addressee frame for wake-created runs.
+#: Addressee frame for wake-created runs.
 #:
-#: The measured cause is the transcript, not the identity plumbing: a woken run receives the
-#: dispatcher's own first-person turns as its history (20 xhLead-authored assistant messages
-#: preceded one such run, 4 of them in "我（派发方）… 派给 <peer>" voice) while both principals
-#: CP-resolved instructions come out byte-identical, so nothing in its input says it is the
-#: addressee. The frame is assembled here, on the text handed to the model only: the
-#: CP-owned instructions baseline stays untouched (PLAN-0416 keeps that slot CP-owned),
-#: no participant names are embedded, and the durable admitted prompt stays the raw text so
-#: the audit still records what CP actually delivered.
+#: A woken run receives the dispatcher's own first-person turns as its history, and both
+#: principals' CP-resolved instructions are byte-identical, so nothing in its input says it
+#: is the addressee. The frame is assembled here, on the text handed to the model only: the
+#: CP-owned instructions baseline stays untouched, no participant names are embedded, and the
+#: durable admitted prompt stays the raw text so the audit still records what CP delivered.
 WAKEE_ADDRESSEE_FRAME = (
     "[本轮你是被点名的一方] 下面这件事由会话里的另一位 agent 交给你执行。你不是派发方：\n"
     "1. 直接做这件事，只报告你自己做了什么——读了哪些路径、跑了哪些命令、产出哪些工件。\n"
@@ -167,7 +165,7 @@ WAKEE_ADDRESSEE_FRAME = (
 
 
 def model_input_content(content: str, parent_run_id: str | None) -> str:
-    """Return the text handed to the model for this run (task-83).
+    """Return the text handed to the model for this run.
 
     A wake-created run (CP sends a non-empty parentRunId) gets the addressee frame in front
     of the delivered instruction; a root run is untouched. Kept as a function so both

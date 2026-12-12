@@ -1,4 +1,4 @@
-"""Wave 3 parent/child join: the Agent-side pause side channel (task-2274).
+"""Parent/child join for spawned runs: the Agent-side pause side channel.
 
 The parent Run pauses after its ``spawn_agent`` tool batch, i.e. the graph checkpoint sits
 on the barrier node between tools and the next model call. The child results come back on the

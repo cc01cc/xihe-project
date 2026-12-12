@@ -8,14 +8,14 @@ and responder principal all come off the chat_runs row):
 
 Deliberate details:
 
-* ``trust_env=False`` (PLAN-0539): an internal CP hop must never read env proxies; a malformed
-  NO_PROXY once aborted client construction.
+* ``trust_env=False``: an internal CP hop must never read env proxies, where a malformed
+  ``NO_PROXY`` once aborted client construction.
 * A name the roster does not know comes back as a 422 whose detail carries
   ``reason=mention_unresolved``. That is the platform's existing word for "this name resolved to
   nobody" and this client passes it through instead of inventing its own vocabulary.
 * The idempotency key is derived from (runId, target, instruction): retrying the SAME call is a
-  replay, changing the target or the text is a new submission — same rule the composer uses
-  ("换受众就是换一次提交").
+  replay, changing the target or the text is a new submission — the same rule the composer
+  applies, where changing the audience is a new submission.
 
 Gray release: no ``XIHE_CP_URL`` ⇒ the builder returns ``None`` and the tools answer
 ``HANDOFF_CLIENT_UNAVAILABLE``; a run without ``runId`` is equally un-wired (this face is run-scoped by
@@ -99,9 +99,10 @@ def build_handoff_client(
         return None
     run_id = str(raw_run)
     lease = require_context_lease(context, run_id=run_id)
-    # 接线必须可观测（Lead 的验收判据是「模型自己发起」，出问题时第一个要能回答的就是
-    # 「工具到底进没进表、指向哪个 CP」）。这一行还顺带钉住一个真实坑：栈派生 env 与
-    # .env.dev 里写死的 12631 谁赢——不打印就只能靠猜。
+    # Wiring must be observable: the first question after a failed hand-off is
+    # whether the face reached the tool table and which CP it points at. The log
+    # also settles which ``XIHE_CP_URL`` won between the stack-derived env and the
+    # value pinned in ``.env.dev``.
     logger.info(
         "[LIFECYCLE] service=agent event=handoff_client_wired cpOrigin={} runId={} tokenSet={}",
         base,
@@ -163,7 +164,8 @@ def build_handoff_client(
                     if resp.status_code == 200:
                         return _dispatch_success(target, resp.json())
                     code, detail = _problem(resp)
-                    # 名字没解析是「可以改口重试」的失败，不是传输故障：把既有词与提示一起交回模型。
+                    # An unknown name is a retryable user error, not a transport failure: hand the
+                    # platform's own word and a hint back to the model.
                     if "mention_unresolved" in detail:
                         return {
                             "status": "refused",
@@ -207,9 +209,9 @@ def _dispatch_success(target: str, body: Any) -> dict[str, Any]:
             "conversation. You do not need to wait for it."
         )
     elif already:
-        # task-2232: "already_targeted" is a delivered fact, not a missing run. The platform
-        # fanned this submission's TO out before the calling run started, so saying "not started"
-        # here contradicts a run the human can already see.
+        # "already_targeted" is a delivered fact, not a missing run: the platform fanned this
+        # submission's TO out before the calling run started, so "not started" would contradict a
+        # run the human can already see.
         status = "already_targeted"
         text = (
             f"The platform already delivered this message to {target}; they do not need a second "

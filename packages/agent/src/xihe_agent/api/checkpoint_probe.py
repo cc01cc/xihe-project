@@ -60,8 +60,8 @@ async def checkpoint_probe(request: CheckpointProbeRequest, http_request: Reques
         raise
     except Exception as exc:
         # Transport errors may carry request/response details, so their text stays hidden.
-        # Our own bounded checkpoint validation errors carry only node/channel names and are
-        # needed to diagnose a failed probe round trip (PLAN-0510 收尾）。
+        # Our own bounded checkpoint validation errors carry only node and channel names,
+        # which are what makes a failed probe round trip diagnosable.
         if isinstance(exc, CheckpointStoreError):
             logger.error(
                 "checkpoint saver probe failed failureType={} detail={}",

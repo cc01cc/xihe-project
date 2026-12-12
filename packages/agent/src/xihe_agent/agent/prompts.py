@@ -34,6 +34,6 @@ def build_prompt() -> str:
 
     ``/chat`` does not read this module: CP supplies the instructions baseline
     and the provider template supplies the system slot. The constant and this
-    helper remain only for `test_prompts.py`, which is owned by another lane.
+    helper exist for the prompt tests.
     """
     return XIHE_SYSTEM_PROMPT

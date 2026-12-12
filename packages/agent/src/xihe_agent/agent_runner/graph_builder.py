@@ -1,9 +1,8 @@
 """Shared LangGraph graph builders.
 
-PLAN-0473 M1 (spec/agent-module-boundaries.md): direct `create_react_agent`
-calls are centralized here; `registry.py` and `supervisor.py` build their
-graphs through this module. Behavior is moved verbatim (failure → None,
-same tool adaptation).
+Every graph in the agent is built here, so `registry.py` and `supervisor.py`
+share one tool-adaptation path and one failure contract. Module boundaries:
+``spec/agent/agent-module-boundaries.md``.
 """
 
 from typing import Any
@@ -41,11 +40,11 @@ def build_react_graph(
     checkpointer: Any | None = None,
     middleware: list[Any] | None = None,
 ) -> Any:
-    """Create a ReAct agent graph; failure returns ``None`` (frozen).
+    """Build a ReAct agent graph; on any construction error the result is ``None``.
 
-    ``name`` / ``system_prompt`` are optional so the chat runner can keep
-    passing its system messages through ``inputs`` (PLAN-0492 T1.2 routes
-    the runner through this module without changing graph behavior).
+    Returning ``None`` instead of raising is the frozen contract callers rely
+    on. ``name`` / ``system_prompt`` stay optional so the chat runner can keep
+    passing its system messages through ``inputs`` instead.
     """
     logger.debug("Building graph for '%s' with %d tool(s)", name or "<unnamed>", len(tools))
     kwargs: dict[str, Any] = {}

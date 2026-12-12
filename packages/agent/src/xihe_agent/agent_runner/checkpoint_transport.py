@@ -1,9 +1,8 @@
-"""sync/async CP HTTP transport — mixin split out of `checkpoint_saver.py` (task-1335).
+"""HTTP transport for the control-plane checkpoint store, sync and async.
 
-Methods below are moved **verbatim**: names and signatures are unchanged, so
-`saver.<method>` still resolves on the owning instance and tests that call
-`saver._tuple(...)`, `saver._value_for_storage(...)` or monkeypatch
-`saver._request_sync` behave exactly as before.
+Only transport lives here: the owning saver class inherits this mixin, so
+every helper stays reachable as an attribute of one saver instance and tests
+may monkeypatch ``_request_sync`` without rewiring callers.
 """
 
 from __future__ import annotations
@@ -22,17 +21,17 @@ from xihe_agent.agent_runner.checkpoint_types import (
 
 
 class CheckpointTransport(CheckpointSaverAttrs):
-    """Extracted from the saver class (task-1335) — moved verbatim.
+    """Issue checkpoint store requests over an in-cluster HTTP client.
 
-    Method names and signatures are unchanged; the owning class inherits
-    this mixin, so call sites and tests resolve exactly as before.
+    Method names and signatures are part of the saver's private surface: the
+    owning class inherits this mixin, so call sites and tests resolve here.
     """
 
     def _request_sync(
         self, method: str, path: str, *, json: Any = None, params: Any = None, allow_not_found: bool = False
     ) -> Any:
         try:
-            # Internal CP only: never read env proxies (PLAN-0539).
+            # The store is in-cluster; environment proxies must never be consulted.
             with httpx.Client(timeout=20.0, follow_redirects=False, trust_env=False) as client:
                 response = client.request(
                     method, self._base_url + path, headers=self._headers, json=json, params=params
@@ -65,7 +64,7 @@ class CheckpointTransport(CheckpointSaverAttrs):
         self, method: str, path: str, *, json: Any = None, params: Any = None, allow_not_found: bool = False
     ) -> Any:
         try:
-            # Internal CP only: never read env proxies (PLAN-0539).
+            # The store is in-cluster; environment proxies must never be consulted.
             async with httpx.AsyncClient(timeout=20.0, follow_redirects=False, trust_env=False) as client:
                 response = await client.request(
                     method, self._base_url + path, headers=self._headers, json=json, params=params

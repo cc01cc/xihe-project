@@ -1,9 +1,9 @@
-"""CP row -> CheckpointTuple projection — mixin split out of `checkpoint_saver.py` (task-1335).
+"""Projection of raw checkpoint rows into LangGraph ``CheckpointTuple`` values.
 
-Methods below are moved **verbatim**: names and signatures are unchanged, so
-`saver.<method>` still resolves on the owning instance and tests that call
-`saver._tuple(...)`, `saver._value_for_storage(...)` or monkeypatch
-`saver._request_sync` behave exactly as before.
+Only row decoding lives here: the owning saver class inherits this mixin, so
+every helper stays reachable as an attribute of one saver instance and tests
+may monkeypatch transport hooks such as ``_request_sync`` without rewiring
+callers.
 """
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ from xihe_agent.agent_runner.checkpoint_types import (
 
 
 class CheckpointRowProjection(CheckpointSaverAttrs):
-    """Extracted from the saver class (task-1335) — moved verbatim.
+    """Decode one store row into the tuple shape LangGraph expects.
 
-    Method names and signatures are unchanged; the owning class inherits
-    this mixin, so call sites and tests resolve exactly as before.
+    Method names and signatures are part of the saver's private surface: the
+    owning class inherits this mixin, so call sites and tests resolve here.
     """
 
     def _tuple(self, row: dict[str, Any]) -> CheckpointTuple:

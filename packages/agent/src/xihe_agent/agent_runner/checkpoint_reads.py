@@ -1,9 +1,9 @@
-"""get_tuple / delete / preflight paths — mixin split out of `checkpoint_saver.py` (task-1335).
+"""Single-checkpoint reads, thread deletion and continuation preflight.
 
-Methods below are moved **verbatim**: names and signatures are unchanged, so
-`saver.<method>` still resolves on the owning instance and tests that call
-`saver._tuple(...)`, `saver._value_for_storage(...)` or monkeypatch
-`saver._request_sync` behave exactly as before.
+Only read paths live here: the owning saver class inherits this mixin, so
+every helper stays reachable as an attribute of one saver instance and tests
+may monkeypatch transport hooks such as ``_request_sync`` without rewiring
+callers.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def _pending_tool_messages(pending_writes: Sequence[Any]) -> list[ToolMessage]:
         if not isinstance(write, tuple) or len(write) != 3:
             raise CheckpointStoreError("Continuation checkpoint pending writes are invalid")
         if write[1] == "__interrupt__":
-            # task-2274: the spawn-join barrier's interrupt is not a tool result.
+            # The spawn-join barrier's interrupt is not a tool result.
             continue
         if write[1] != "messages":
             raise CheckpointStoreError("Continuation checkpoint pending writes are invalid")
@@ -43,10 +43,10 @@ def _pending_tool_messages(pending_writes: Sequence[Any]) -> list[ToolMessage]:
 
 
 class CheckpointReadPaths(CheckpointSaverAttrs):
-    """Extracted from the saver class (task-1335) — moved verbatim.
+    """Read one checkpoint, delete a thread, or prove a resume is safe.
 
-    Method names and signatures are unchanged; the owning class inherits
-    this mixin, so call sites and tests resolve exactly as before.
+    Method names and signatures are part of the saver's private surface: the
+    owning class inherits this mixin, so call sites and tests resolve here.
     """
 
     def get_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:

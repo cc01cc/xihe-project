@@ -1,7 +1,8 @@
 """`POST /internal/v1/agent/chat` — SSE chat streaming route.
 
-Moved verbatim from `main.py` (PLAN-0473 T2.2); request parsing, run-config
-resolution, event translation, and terminal-outcome semantics unchanged.
+Request parsing, run-config resolution, event translation and terminal-outcome
+semantics all live on this path; the stream itself is driven by
+``api/chat_stream.py``.
 """
 
 import asyncio
@@ -21,8 +22,8 @@ from xihe_agent.agent_runner.checkpoint_saver import CheckpointStoreError, CpAge
 from xihe_agent.agent_runner.conditional_faces import attach_conditional_faces
 from xihe_agent.agent_runner.guidance import GuidanceConsumer
 
-# task-1335: pure helpers moved to chat_helpers; re-exported so existing
-# imports (and their tests) keep resolving on this module.
+# The pure helpers live in chat_helpers and are re-exported here so existing
+# imports and their tests keep resolving on this module.
 from xihe_agent.api.chat_helpers import (  # noqa: F401 - re-exported
     _CONTINUATION_FIELDS,
     WAKEE_ADDRESSEE_FRAME,
@@ -87,7 +88,7 @@ from xihe_agent.tool_catalog import assemble_declared_tools
 
 router = APIRouter()
 router.include_router(observability.router)
-# PLAN-0416 T2.3: normalized provider counter -> usage wire field.
+# Normalized provider counter -> usage wire field.
 _PROVIDER_USAGE_WIRE: dict[str, str] = {
     "input_tokens": "inputTokens",
     "output_tokens": "outputTokens",
@@ -95,7 +96,7 @@ _PROVIDER_USAGE_WIRE: dict[str, str] = {
 }
 
 def _apply_provider_usage(usage_data: dict[str, Any], model: ApiChatModel) -> None:
-    """Separate provider truth from local estimation (PLAN-0416 T2.3).
+    """Separate provider truth from local estimation.
 
     Only counters the provider actually returned are surfaced; a counter no
     dispatched step reported is dropped from the wire and listed as unknown
@@ -172,7 +173,7 @@ async def chat(request: Request):
             request.headers.get("X-Request-Id") or "unknown",
         )
         # A bare HTTPException would be rewritten by the app-level handler to the generic
-        # AGENT_REQUEST_FAILED code; the 413 is a documented, actionable contract (BL-289), so return
+        # AGENT_REQUEST_FAILED code; the 413 is a documented, actionable contract, so return
         # the problem+json directly with its own code.
         return problem_details(
             request.headers.get("X-Request-Id") or "unknown",
@@ -185,16 +186,14 @@ async def chat(request: Request):
     except ValueError as malformed:
         raise HTTPException(status_code=400, detail={"code": "INVALID_REQUEST"}) from malformed
     content: str = data.get("content", "")
-    # task-83: 唤醒类 run（CP 带 parentRunId）在交给模型的文本前加收件人框；长度门槛、
-    # admitted_prompt 与 RAG 查询仍按原文算，不把装配层的痕迹记成投递事实。
     session_id: str = data.get("sessionId", "default")
     workspace_id: str | None = data.get("workspaceId") or None
     request_id: str = request.headers.get("X-Request-Id") or str(uuid4())
     run_id: str = request.headers.get("X-Chat-Run-Id") or data.get("runId") or str(uuid4())
-    # task-1231 (D-1953): every CP-bound call this run makes carries its own credential, minted by
-    # CP at dispatch. There is deliberately no fallback to the instance service token: an absent
-    # token means the caller is not a CP dispatch, and serving it would keep the old anonymous
-    # instance identity alive (the exact thing this card removes).
+    # Every CP-bound call this run makes carries its own credential, minted by CP at
+    # dispatch. There is deliberately no fallback to the instance service token: an absent
+    # token means the caller is not a CP dispatch, and serving it would grant an anonymous
+    # instance identity.
     try:
         lease = read_dispatch_lease(
             request.headers,
@@ -218,9 +217,9 @@ async def chat(request: Request):
     # These two seams are what tests substitute.
     run_event_store = _run_scoped_event_store(run_lease)
     run_context_provider = _run_scoped_context_provider(run_lease)
-    # PLAN-0660 T5.16 (LD-16=A): CP marks a spawned (child) run with the parent run's id so
-    # ask_user can refuse at the door. Additive/optional — absent or blank means a root run, and
-    # the pre-T5.16 CP never sends this key.
+    # CP marks a spawned (child) run with the parent run's id so ask_user can refuse at the
+    # door. Additive and optional: absent or blank means a root run, and a CP that never
+    # spawns simply omits the key.
     raw_parent_run_id = data.get("parentRunId")
     parent_run_id: str | None = (
         raw_parent_run_id if isinstance(raw_parent_run_id, str) and raw_parent_run_id.strip() else None
@@ -232,14 +231,14 @@ async def chat(request: Request):
     model_override: str | None = data.get("model")
     provider_override: str | None = data.get("provider")
     tool_mode: str = data.get("toolMode", "none")
-    # PLAN-0416 T3.1: instructions are CP-owned and arrive only via the chat
-    # request (resolved from the AgentPrincipal). The Agent keeps no
-    # process-level AGENT_INSTRUCTIONS fallback; an absent/blank baseline fails
-    # closed before any provider dispatch. Summary/RAG/tool/file data must never
-    # fill this authority slot - the check runs before RAG enrichment so
-    # retrieved context cannot stand in for the CP-owned baseline.
-    # task-83: 唤醒类 run（CP 带 parentRunId）在交给模型的文本前加收件人框；长度门槛、
-    # admitted_prompt 与 RAG 查询仍按原文算，不把装配层的痕迹记成投递事实。
+    # Instructions are CP-owned and arrive only via the chat request (resolved from the
+    # AgentPrincipal). The Agent keeps no process-level AGENT_INSTRUCTIONS fallback; an
+    # absent or blank baseline fails closed before any provider dispatch. Summary, RAG, tool
+    # and file data must never fill this authority slot — the check runs before RAG
+    # enrichment so retrieved context cannot stand in for the CP-owned baseline.
+    # A wake-created run (CP sends a parentRunId) gets the addressee frame in front of the
+    # text handed to the model; length limits, admitted_prompt and the RAG query still use
+    # the raw text, so assembly detail never becomes a delivery fact.
     prompt_content = model_input_content(content, parent_run_id)
     raw_instructions = data.get("instructions", "")
     instructions: str = raw_instructions if isinstance(raw_instructions, str) else ""
@@ -259,8 +258,8 @@ async def chat(request: Request):
     provider_connection_id: str | None = data.get("providerConnectionId") or None
     connection_revision = data.get("connectionRevision")
 
-    # PLAN-0308 M1（spec S1/S2）：CP 计算好的 per-tool 等待值（Agent 侧最终值）
-    # 与性质标记（per-call | config）。本模块只消费，不计算。
+    # CP computes the per-tool wait values and their origin (per-call or config); this
+    # module only consumes them and never recomputes.
     tool_waits_raw = data.get("toolWaits")
     tool_waits: dict[str, float] = {}
     if isinstance(tool_waits_raw, dict):
@@ -285,18 +284,19 @@ async def chat(request: Request):
             if origin in ("per-call", "config"):
                 tool_wait_origins[str(tool_name)] = str(origin)
 
-    # PLAN-0308 M1 T1.9（决策 #27/#28）：per-call 原始值（CP 已校验、随 run 回传）；
-    # 本模块不改值、不计算，仅在工具调用时附带入站头 X-Xihe-Tool-Timeout-Per-Call。
+    # Per-call raw values, already validated by CP and returned with the run. This module
+    # does not change or compute them; it only forwards them on the inbound
+    # X-Xihe-Tool-Timeout-Per-Call header when a tool runs.
     tool_timeouts = _normalize_tool_timeouts(data.get("toolTimeouts"))
 
-    # PLAN-0635 M2: CP-resolved `@文件/目录` targets. Additive and optional — malformed rows are
-    # dropped by the parser so a bad row can never break a chat turn; diagnostics below keep a
-    # silent drop from happening.
+    # CP-resolved `@file/directory` targets. Additive and optional — the parser drops
+    # malformed rows so a bad row can never break a chat turn, and the diagnostics below
+    # keep a silent drop from happening.
     path_mentions = parse_path_mentions(data.get("pathMentions"))
 
-    # task-1860: the per-layer override channel is retired with the frozen Run
-    # configuration. It never carries a legitimate value now, and accepting both shapes
-    # would recreate the two-source resolution this card removes.
+    # The per-layer override channel is retired with the frozen Run configuration. It can
+    # never carry a legitimate value, and accepting both shapes would recreate the
+    # two-source resolution the frozen runConfig exists to remove.
     retired_fields = _retired_run_override_fields(data)
     if retired_fields:
         return problem_details(
@@ -306,11 +306,12 @@ async def chat(request: Request):
             f"{', '.join(retired_fields)} no longer accepted; the Run config is the frozen runConfig",
         )
 
-    # PLAN-0632 D32-27 Step 2: this is the first point in a chat request that genuinely needs
-    # the process-level config (provider/model/catalog), so it is where a pending process gets
-    # its single-flight load. Concurrent chats share ONE load (config_state), the wait is bounded,
-    # and a failure is fail-closed as CONFIG_UNAVAILABLE — never a request that runs on
-    # half-loaded config and never a `None` that surfaces later as a confusing TypeError.
+    # This is the first point in a chat request that genuinely needs the process-level
+    # config (provider/model/catalog), so it is where a pending process gets its
+    # single-flight load. Concurrent chats share ONE load (config_state), the wait is
+    # bounded, and a failure is fail-closed as CONFIG_UNAVAILABLE — never a request that
+    # runs on half-loaded config and never a `None` that surfaces later as a confusing
+    # TypeError.
     try:
         await ensure_config_ready(trigger="chat")
     except ConfigUnavailableError as exc:
@@ -327,9 +328,9 @@ async def chat(request: Request):
             "Agent configuration is not available",
         )
 
-    # task-1860 (spec §1/§3, I1/I2): the Run's configuration arrives ALREADY frozen with
-    # the dispatch. There is no second effective pull on the chat path: a missing
-    # runConfig is a malformed dispatch and fails closed, never a live re-resolution.
+    # The Run's configuration arrives ALREADY frozen with the dispatch. There is no second
+    # effective pull on the chat path: a missing runConfig is a malformed dispatch and fails
+    # closed, never a live re-resolution.
     user_id: str | None = data.get("userId") if isinstance(data.get("userId"), str) else None
     config_snapshot: RunConfigSnapshot | None = run_payload_snapshot(
         data.get("runConfig"), workspace_id, user_id
@@ -420,9 +421,8 @@ async def chat(request: Request):
         return problem_details(request_id, 503, "PROVIDER_CONNECTION_UNAVAILABLE", "Provider connection unavailable")
 
     run_llm_entries = config_snapshot.domain_entries("model-config")
-    # PLAN-0523 decisions #9/#12: per-model sampling overrides from the layer
-    # modelParams map. T3.6 (决策 #13): the layer-global `timeout` key
-    # is retired with the CP schema/migration — the default stays 60s.
+    # Per-model sampling overrides come from the layer `modelParams` map. There is no
+    # layer-global `timeout` key; the default stays 60s.
     effective_model = str(model_override or "")
     model_params = parse_model_params(run_llm_entries, effective_model)
     request_config = LLMConfig(

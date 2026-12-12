@@ -1,11 +1,12 @@
-"""task-188 MVP⑤ S2 (D-1821): run-scoped team-task client — the runtime wiring
-that turns the four agent-side team-task tools' injected callable into real
-CP logical-MCP ``tools/call`` traffic.
+"""Run-scoped team-task client: the wiring behind the four team-task tools.
 
-Gray-release seam (G3-a): the client is built ONLY when CP is explicitly
-configured (``XIHE_CP_URL``). Unconfigured, or any assembly failure, leaves
-``metadata[TEAM_TASK_CLIENT_KEY]` absent — the four tools then answer
-``TEAM_TASK_CLIENT_UNAVAILABLE``, exactly the pre-wiring behavior.
+It turns the tools' injected callable into real CP logical-MCP ``tools/call``
+traffic.
+
+Gray-release seam: the client is built ONLY when CP is explicitly configured
+(``XIHE_CP_URL``). Unconfigured, or any assembly failure, leaves
+``metadata[TEAM_TASK_CLIENT_KEY]`` absent — the four tools then answer
+``TEAM_TASK_CLIENT_UNAVAILABLE``, which is the un-wired answer.
 
 Transport follows :mod:`xihe_agent.adapters.mcp_client`'s established call
 shape: a per-call short-lived fastmcp ``Client`` over
@@ -14,15 +15,16 @@ from ``_context_headers``, and the CP-delivered wait bound enforced by
 ``asyncio.wait_for``. No discovery/initialize is needed: the four faces are
 CP-owned, dispatch never leaves CP.
 
-Wire adaptation (CP structuredContent → the frozen client contract of
-``team_task_tools`):
+Wire adaptation (CP structuredContent → the client contract of
+``team_task_tools``):
   * success create/get/update: CP returns the flat 15-field TeamTaskView row,
     the client wraps it as ``{"task": row}``;
   * success list: CP returns ``{"tasks": [...]}`` — passed through;
-  * ``isError``: CP carries only ``structuredContent.code`` (spec §5 keeps
-    CP internals off the wire); the client raises :class:`TeamTaskMcpError`
-    carrying that code verbatim on ``.code`` — the agent-side
-    ``_problem_code`` duck-typing passes it through un-reclassified.
+  * ``isError``: CP carries only ``structuredContent.code`` (see
+    ``spec/session/team-tasks.md`` §5, which keeps CP internals off the wire);
+    the client raises :class:`TeamTaskMcpError` carrying that code verbatim on
+    ``.code`` — the agent-side ``_problem_code`` duck-typing passes it through
+    un-reclassified.
 """
 
 from __future__ import annotations
@@ -78,12 +80,11 @@ class TeamTaskMcpError(RuntimeError):
 def resolve_team_task_mcp_url(environ: Mapping[str, str] | None = None) -> str | None:
     """The gray-release gate: wired only when CP is explicitly configured.
 
-    ``XIHE_CP_URL`` absent/empty ⇒ ``None`` ⇒ the runner does not inject —
-    the un-wired answer (TEAM_TASK_CLIENT_UNAVAILABLE) is today's behavior.
-    The localhost default that :mod:`xihe_agent.app_state` applies for other
-    mouths is deliberately NOT adopted here: an implicit endpoint would turn
-    the four tools from "pure gain" into "surprise transport errors" on every
-    host that never configured CP (G3-a 灰度判据).
+    ``XIHE_CP_URL`` absent/empty ⇒ ``None`` ⇒ the runner does not inject and
+    the tools answer ``TEAM_TASK_CLIENT_UNAVAILABLE``. The localhost default
+    that :mod:`xihe_agent.app_state` applies for other mouths is deliberately
+    NOT adopted here: an implicit endpoint would turn the four tools from pure
+    gain into surprise transport errors on every host that never configured CP.
     """
     env = os.environ if environ is None else environ
     raw = (env.get("XIHE_CP_URL") or "").strip()
@@ -173,7 +174,7 @@ def build_team_task_client(
 
 
 def team_task_tool_faces() -> list[BaseAgentTool]:
-    """D-1831: fresh instances of the four board faces for ONE run's tool table.
+    """Fresh instances of the four board faces for ONE run's tool table.
 
     The ToolSpecs are the single declarations in
     :mod:`xihe_agent.adapters.team_task_tools` — this factory only instantiates;

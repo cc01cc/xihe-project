@@ -1,17 +1,11 @@
 """Supervisor orchestration built on our own graph builder.
 
-PLAN-0633 batch E: this module used to delegate to
-``langgraph_supervisor.create_supervisor``. That package is deprecated upstream
-(its README points at "the supervisor pattern directly via tools") and has had
-no release for 11+ months, so the dependency is gone and the graph is assembled
-here from the same primitives the rest of the agent already uses:
-
-* every participant (supervisor + specialists) is a ``create_agent`` graph built
-  through :func:`xihe_agent.agent_runner.graph_builder.build_react_graph`, which
-  stays the single owner of direct ``create_react_agent`` calls (PLAN-0473);
-* routing is tool-based handoff: each specialist gets a ``transfer_to_<id>``
-  tool that returns ``Command(goto=<id>, graph=Command.PARENT)``, and control
-  returns to the supervisor after the specialist finishes.
+Every participant (supervisor plus specialists) is a ``create_agent`` graph built
+through :func:`xihe_agent.agent_runner.graph_builder.build_react_graph`, the
+single owner of direct ``create_react_agent`` calls. Routing is tool-based
+handoff: each specialist gets a ``transfer_to_<id>`` tool that returns
+``Command(goto=<id>, graph=Command.PARENT)``, and control returns to the
+supervisor when the specialist finishes.
 
 Frozen constraints (do not "improve" these without a new decision):
 
@@ -19,23 +13,19 @@ Frozen constraints (do not "improve" these without a new decision):
   the single-agent nodes (``model``/``tools``) plus framework sentinels, so a
   supervisor graph must not be attached to the CP-mediated saver in v1.
 * **Approval is unsupported on this path.** ``api/chat.py`` fails closed with
-  ``ApprovalExecutorUnsupportedError`` before the supervisor executor is ever
-  built, so ``/chat`` never reaches this graph today (see
+  ``ApprovalExecutorUnsupportedError`` before the supervisor executor is built,
+  so ``/chat`` never reaches this graph (see
   ``spec/agent/agent-module-boundaries.md``).
-* ``create_supervisor`` bound the model with ``parallel_tool_calls=False``; that
-  binding is not reproducible through ``create_agent`` without wrapping the
-  model. If a model emits several handoffs in one turn, langgraph applies the
-  last ``Command`` — acceptable while the path is unreachable, and it must be
-  revisited (with a real runtime test) if the supervisor executor is ever wired
-  to ``/chat``.
-* ``create_supervisor(output_mode="last_message")`` trimmed the returned
-  transcript to its last message. Here the full transcript is returned; nothing
-  consumes this path today, and the complete history is the better default for
-  debugging. The routing turn (supervisor ``AIMessage`` + handoff
-  ``ToolMessage``) is *not* merged into the parent transcript when a handoff
-  fires — that is inherent to ``Command(graph=Command.PARENT)`` and is the same
-  mechanism ``create_supervisor`` used (it keeps the specialist's answer and the
-  next supervisor turn).
+* The model is not bound with ``parallel_tool_calls=False``: that binding is not
+  reproducible through ``create_agent`` without wrapping the model. If a model
+  emits several handoffs in one turn, langgraph applies the last ``Command``;
+  acceptable while the path is unreachable, but it needs a real runtime test if
+  the supervisor executor is ever wired to ``/chat``.
+* The full transcript is returned rather than only the last message; nothing
+  consumes this path, and the complete history is the better debugging default.
+  The routing turn (supervisor ``AIMessage`` plus handoff ``ToolMessage``) is
+  *not* merged into the parent transcript when a handoff fires; that is inherent
+  to ``Command(graph=Command.PARENT)``.
 """
 
 from langchain_core.language_models.chat_models import BaseChatModel

@@ -1,17 +1,16 @@
-"""PLAN-0624 M1 (D24-01, path A): the judge decision endpoint.
+"""The judge decision endpoint.
 
-CP's ``JudgeDecisionService`` assembles the Q1 input window and a short-lived credential
+CP's ``JudgeDecisionService`` assembles the input window and a short-lived credential
 lease; this endpoint redeems the lease (the credential never travels in the request body,
 same contract as ``rag/embedding/test``), sends ONE completion through the shared
 :class:`ApiSender` transport, and returns the raw verdict plus the metered facts.
 
-The model wire shape is confined to ``_run_judge``: the Q6 probe currently supports the
-OpenAI-compatible hypothesis; if the probe eventually proves a dedicated decision API,
-only this module's body/sender construction changes — the CP-side ``JudgeModelClient``
-seam and this endpoint's contract stay untouched.
+The model wire shape is confined to ``_run_judge``: the shape follows the connection's
+apiType, so a different provider shape changes only that function's body construction,
+while the CP-side ``JudgeModelClient`` seam and this endpoint's contract stay untouched.
 
-Fail-closed (PLAN-0624 Q2) is CP-side: any problem here surfaces as a Problem Details
-response, and the CP service records the refusal and does not speak.
+Fail-closed is CP-side: any problem here surfaces as a Problem Details response, and the CP
+service records the refusal and does not speak.
 """
 
 from __future__ import annotations
@@ -33,15 +32,15 @@ from xihe_agent.service_token import resolve_service_token
 
 router = APIRouter()
 
-# The judge follows the connection's apiType (task-1284): egress is CP-mediated, so CP tells us
-# which apiType the leased connection is bound to. The fallback is the OpenAI-compatible chat
-# shape (Q6 probe hypothesis H1); a missing/unknown apiType fails closed.
+# The judge follows the connection's apiType: egress is CP-mediated, so CP tells us which
+# apiType the leased connection is bound to. The fallback is the OpenAI-compatible chat
+# shape; a missing or unknown apiType fails closed.
 JUDGE_API_TYPE_ID = "openai-chat-completions"
-# Q2: the judge sits on the wake-round critical path. 8s matches the CP audit vocabulary
+# The judge sits on the wake-round critical path. 8s matches the CP audit vocabulary
 # ("judge did not answer within 8s"); beyond that the run is better off without an answer.
 JUDGE_TIMEOUT_SECONDS = 8.0
-# The verdict is a short JSON object (Q1); bounding the completion bounds the per-call
-# spend (G-04 — judge is a metered model consumer like any chat turn).
+# The verdict is a short JSON object, so bounding the completion bounds the per-call spend:
+# the judge is a metered model consumer like any chat turn.
 JUDGE_MAX_COMPLETION_TOKENS = 400
 
 JUDGE_TIMEOUT_ENV = "XIHE_JUDGE_TIMEOUT_SECONDS"
@@ -113,24 +112,24 @@ async def _run_judge(
     """One provider completion; returns the raw verdict plus metered facts.
 
     ``sender_factory`` is the test seam — production always builds the shared ApiSender.
-    Provider counters the response did not carry stay ``None`` (PLAN-0416 T2.3: unknown,
-    never synthesized as 0).
+    Provider counters the response did not carry stay ``None``: unknown is never
+    synthesized as 0.
     """
-    # The lease is bound to the connection's apiType; the wire shape follows it. CP resolves
-    # the connection, so the apiType comes from the request payload (task-1284).
+    # The lease is bound to the connection's apiType, and the wire shape follows it. CP
+    # resolves the connection, so the apiType comes from the request payload.
     api_type = CHAT_TYPES.get(str(grant.get("apiTypeId") or "")) or CHAT_TYPES[JUDGE_API_TYPE_ID]
     timeout_seconds = _judge_timeout_seconds()
     max_completion_tokens = _judge_max_completion_tokens()
     if sender_factory is not None:
         sender = sender_factory(grant)
     else:
-        # Without a CP dispatch target the judge would fall back to a direct provider call, which
-        # task-1284 removed; fail closed instead of silently re-opening that egress.
+        # Without a CP dispatch target the judge would fall back to a direct provider call,
+        # which is not an allowed egress path; fail closed instead of re-opening it.
         if dispatch is None:
             raise ApiRequestError("JUDGE_DISPATCH_MISSING", 500)
         sender = ApiSender.dispatch_via_cp(api_type, grant, request_id, timeout_seconds, dispatch)
-    # T1.4 evidence: requestId + the actual provider endpoint (fake LLM port in DS-1) +
-    # the effective bounded-call limits. No prompt, credential or response body here.
+    # Evidence line: requestId, the provider endpoint and the effective bounded-call limits.
+    # No prompt, credential or response body here.
     logger.info(
         "judge provider call requestId={} model={} endpoint={} timeoutSeconds={} maxCompletionTokens={}",
         request_id or "-",
@@ -180,7 +179,7 @@ async def _run_judge(
 
 @router.post("/internal/v1/agent/judge/decide", dependencies=[Depends(verify_api_token)])
 async def judge_decide(request: Request) -> JSONResponse:
-    """One judge completion for one CP-assembled prompt (PLAN-0624 M1, D24-01 path A)."""
+    """One judge completion for one CP-assembled prompt."""
     request_id = request.headers.get("X-Request-Id", "")
     try:
         payload = JudgeDecideRequest(**(await request.json()))
@@ -193,8 +192,9 @@ async def judge_decide(request: Request) -> JSONResponse:
             "PROVIDER_CREDENTIAL_LEASE_INVALID",
             "judgeCredentialLease is required; the credential never travels in the body",
         )
-    # task-1284: egress is CP-mediated. The apiType (wire shape) arrives in the payload from CP
-    # (the lease entity has no apiType; it lives on the connection). Missing/unknown ⇒ fail closed.
+    # Egress is CP-mediated. The apiType (wire shape) arrives in the payload from CP, because
+    # the lease entity has no apiType — it lives on the connection. Missing or unknown fails
+    # closed.
     try:
         api_type = chat_type(payload.api_type_id, payload.api_type_version)
     except ApiRequestError as exc:

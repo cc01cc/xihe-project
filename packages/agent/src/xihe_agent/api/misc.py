@@ -1,7 +1,7 @@
 """Cancel / summarize / MCP / health / tools routes.
 
-Moved verbatim from `main.py` (PLAN-0473 T2.2); status codes, payloads, and
-log lines unchanged.
+Status codes, payload shapes and lifecycle log lines are part of the contract
+with CP.
 """
 
 from typing import Any
@@ -37,7 +37,7 @@ router = APIRouter()
 def _summarize_run_config(
     data: dict[str, Any], workspace_id: str | None, user_id: str | None
 ) -> tuple[RunConfigSnapshot | None, str | None]:
-    """task-2093: summarize consumes only the CP-frozen runConfig.
+    """Summarize consumes only the CP-frozen runConfig.
 
     The Agent must not resolve a live (workspace,user) snapshot on this hop:
     a missing or structurally damaged document fails closed before the provider
@@ -96,11 +96,11 @@ def _summarize_identity(
 
 @router.post("/internal/v1/agent/runs/{run_id}/cancel", dependencies=[Depends(verify_api_token)])
 async def cancel_run(run_id: str, request: Request):
-    """PLAN-290 M0.3 Agent-side cancel contract (CP forwards chat cancel here).
+    """Agent-side cancel contract (CP forwards a chat cancel here).
 
     Returns one of:
     - accepted: cancel attached to an active run (HTTP 202)
-    - unknown: runId not registered / already finished (HTTP 404)
+    - unknown: runId not registered or already finished (HTTP 404)
     - failed: cancel action itself failed (HTTP 500)
     """
     try:
@@ -155,11 +155,11 @@ async def cancel_run(run_id: str, request: Request):
 
 @router.post("/internal/v1/agent/summarize", dependencies=[Depends(verify_api_token)])
 async def summarize(request: Request):
-    """PLAN-0354 spec §8: one bounded semantic-summary call for CP compaction.
+    """One bounded semantic-summary call for CP compaction.
 
     The CP issues a short credential lease for this hop; the Agent redeems it
     and calls the provider once. No events, no persistence, no [Constraints]
-    data: CP owns fallback, cost accounting and the SC section (I3/I4).
+    data: CP owns fallback, cost accounting and the summary section.
     """
     data = await request.json()
     request_id: str = request.headers.get("X-Request-Id") or str(uuid4())
@@ -172,7 +172,7 @@ async def summarize(request: Request):
     connection_revision = data.get("connectionRevision")
     text: str = data.get("text") or ""
     prior_summary: str | None = data.get("priorSummary") or None
-    # PLAN-0590 spec §8: CP sends the run identity with the summarize hop.
+    # CP sends the run identity with the summarize hop.
     workspace_id: str | None = data.get("workspaceId") if isinstance(data.get("workspaceId"), str) else None
     user_id: str | None = data.get("userId") if isinstance(data.get("userId"), str) else None
     try:
@@ -247,17 +247,17 @@ async def summarize(request: Request):
 
     run_llm_entries = summarize_snapshot.domain_entries("model-config")
     run_llm_config = LLMConfig.from_entries(run_llm_entries)
-    # PLAN-0590 spec §7: sampling values come from the run snapshot's per-model
-    # `modelParams` (the only live sampling source since PLAN-0523 T3.6), with
-    # the code defaults as fallback — never from the process-bound cache.
+    # Sampling values come from the run snapshot's per-model `modelParams`, the only
+    # live sampling source, with the code defaults as fallback — never from the
+    # process-bound cache.
     summarize_model = str(grant.get("model") or model_override or "")
     model_params = parse_model_params(run_llm_entries, summarize_model) or {}
     timeout_seconds = float(model_params.get("timeout", run_llm_config.timeout))
     max_tokens = min(int(model_params.get("maxTokens", run_llm_config.max_tokens)), 2048)
     temperature = float(model_params.get("temperature", run_llm_config.temperature))
     api_type = chat_type(str(grant.get("apiTypeId") or ""), int(grant.get("apiTypeVersion") or 0))
-    # task-1203: summarize is CP-mediated now — no provider-SDK model instance, no
-    # provider credential in this process (D-1953).
+    # Summarize is CP-mediated: no provider-SDK model instance is built and no provider
+    # credential enters this process.
     dispatch = CpDispatch(
         cp_url=CP_URL,
         run_lease=run_lease,
@@ -288,7 +288,7 @@ async def summarize(request: Request):
         )
         return problem_details(request_id, 502, error_code, error_detail, retryable=retryable)
 
-    # PLAN-0343 decision #10: pricing lookup key is provider/model.
+    # The pricing lookup key is provider/model.
     usage_model = summarize_model
     usage_provider = str(grant.get("provider") or provider_override or "")
     if usage_model and usage_provider and "/" not in usage_model:
@@ -340,16 +340,16 @@ async def reinit_mcp(workspace_id: str | None = Query(default=None, alias="works
 async def health():
     llm_status = get_llm_initialization_status()
     registry = app_state.mcp_shard_registry
-    # PLAN-0588 I8 hardening: this route is loopback-only by default and never
-    # exposes workspace ids or a cross-shard name list. Tool names stay behind
-    # the authenticated ``/tools`` and ``/mcp/reinit`` routes.
+    # This route is loopback-only by default and never exposes workspace ids or a
+    # cross-shard name list. Tool names stay behind the authenticated ``/tools`` and
+    # ``/mcp/reinit`` routes.
     tool_count = len(registry.aggregate_tool_names())
     from xihe_agent.app_state import _agent_status, _instance_id, _llm_ready, _runtime_config_revision
 
-    # PLAN-0632 D32-27 Step 2: config readiness is its own state, not "the process is up".
-    # `pending`/`loading`/`failed` all mean the same thing for callers: config is not usable yet,
-    # and chat fails closed with CONFIG_UNAVAILABLE. Reading it here must never trigger a load —
-    # a probe doing work would hide exactly the failure this field exists to expose.
+    # Config readiness is its own state, not "the process is up". `pending`, `loading`
+    # and `failed` all mean the same thing for callers: config is not usable yet, and
+    # chat fails closed with CONFIG_UNAVAILABLE. Reading it here must never trigger a
+    # load — a probe doing work would hide exactly the failure this field exposes.
     config_state_view = config_state.snapshot()
 
     return {
@@ -362,8 +362,8 @@ async def health():
         "configStateLoads": config_state_view["loads"],
         "configRevision": _runtime_config_revision,
         "llm": llm_status,
-        # PLAN-0588 spec §4.1: counts only — never workspace ids, and never a
-        # cross-shard name collection on this health route (I8).
+        # Counts only — never workspace ids, and never a cross-shard name collection
+        # on this health route.
         "mcpInitialized": registry.shard_count() > 0,
         "mcpShards": registry.shard_count(),
         "toolsCount": tool_count,
@@ -400,7 +400,7 @@ async def list_tools(workspace_id: str | None = Query(default=None, alias="works
         tools = registry.tools_for(env_workspace) if env_workspace else None
         if tools is None:
             # No env workspace (host E2E shape): never return the union of all
-            # shards — that would leak tenant detail to an unaddressed call (I8).
+            # shards — that would leak tenant detail to an unaddressed call.
             payload["tools"] = []
             payload["workspaceRequired"] = True
             return payload

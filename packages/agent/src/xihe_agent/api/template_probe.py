@@ -1,4 +1,4 @@
-"""task-1206: one bounded provider send for a saved API request template.
+"""One bounded provider send for a saved API request template.
 
 This is deliberately **not a run**. It never writes Event Sourcing events, never
 creates a ``chat_run``/session row and never redeems a run-scoped (one-use) lease:
@@ -120,7 +120,7 @@ async def _run_probe(
             sender = sender_factory(grant, api_type)
         else:
             # Without a CP dispatch target the probe would fall back to a direct provider call,
-            # which task-1284 removed; fail closed instead of silently re-opening that egress.
+            # which is not an allowed egress path; fail closed instead of re-opening it.
             if dispatch is None:
                 raise ApiRequestError("PROBE_DISPATCH_MISSING", 500)
             sender = ApiSender.dispatch_via_cp(api_type, grant, request_id, timeout_seconds, dispatch)
@@ -190,9 +190,9 @@ async def template_probe(request: Request) -> JSONResponse:
     if api_type is None or api_type.version != payload.api_type_version:
         return problem_details(request_id, 400, "API_TYPE_CONTRACT_INVALID", "unknown apiType or version mismatch")
     try:
-        # task-1284: the probe holds no chat run, so it hands CP the connection-scoped
-        # lease and CP resolves the connection/credential/apiType. The body is still
-        # rendered here (the template is Agent-owned); the credential never leaves CP.
+        # The probe holds no chat run, so it hands CP the connection-scoped lease and CP
+        # resolves the connection, credential and apiType. The body is still rendered here
+        # (the template is Agent-owned); the credential never leaves CP.
         from xihe_agent.app_state import CP_URL
 
         grant = {

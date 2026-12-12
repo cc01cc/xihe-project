@@ -1,9 +1,9 @@
-"""Shared checkpoint saver types, errors and frozen constants (task-1335).
+"""Shared checkpoint saver types, errors and frozen constants.
 
-Moved verbatim out of `checkpoint_saver.py` so the saver and its mixin modules
-can import them without a cycle. `checkpoint_saver` re-exports every name, so
-`monkeypatch.setattr(..., "checkpoint_saver._PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS")`
-and existing imports keep working.
+Kept in a leaf module so the saver and every mixin can import them without a
+cycle. ``checkpoint_saver`` re-exports each name, so existing imports and
+``monkeypatch`` targets such as ``_PENDING_WRITE_NOT_FOUND_BACKOFF_SECONDS``
+keep resolving.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ from loguru import logger
 class CheckpointSaverAttrs(Protocol):
     """Attribute surface shared by the saver's mixins (typing only, no behaviour).
 
-    The runtime class is split across `checkpoint_*` mixin modules (task-1335);
-    each mixin calls sibling methods/attributes that live on a different mixin.
-    Declaring them here lets every mixin type-check as if it were the concrete
-    class, without a runtime base class or any metaclass machinery.
+    The runtime class is assembled from the ``checkpoint_*`` mixin modules, so
+    each mixin calls sibling members declared in a different mixin. Declaring
+    them here lets every mixin type-check as the concrete class without a
+    runtime base class or metaclass.
     """
 
     _base_url: str
@@ -112,7 +112,7 @@ SAFE_REACT_CONTROL_CHANNELS = {
     "__start__",
     "branch:to:model",
     "branch:to:tools",
-    # task-2274: dynamic spawn-join barrier (before the next model call).
+    # Dynamic spawn-join barrier (runs before the next model call).
     "branch:to:spawn_barrier.before_model",
     "branch:to:__end__",
 }
@@ -131,12 +131,13 @@ SAFE_REACT_NODE_NAMES = {
     "__interrupt__",
     "model",
     "tools",
-    # task-2274: the middleware node that pauses a parent after spawn_agent.
+    # The middleware node that pauses a parent after spawn_agent.
     "spawn_barrier.before_model",
 }
-# PLAN-0510（2026-10-16 用户裁定 A+）：LangGraph 内部任务调度通道承载 `Send`（"下一步派哪些
-# 任务"），与设计里已刻意置空的 `pending_sends` 同类——不写入 checkpoint（恢复时由框架按图
-# 状态重算），但每次跳过都要留痕，便于核查"确实只跳过了框架调度信息"。
+# LangGraph's internal task-scheduling channel carries `Send` values ("which tasks
+# run next"). It belongs with the deliberately emptied `pending_sends`: never written
+# to a checkpoint (the framework recomputes it from graph state on resume), but every
+# skip is logged so audits can confirm only framework scheduling was dropped.
 FRAMEWORK_SCHEDULING_CHANNELS = {"__pregel_tasks"}
 
 # Bounded fallback when CP omits retryAfterMs. The normal protocol uses CP's

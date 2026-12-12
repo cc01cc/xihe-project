@@ -1,13 +1,12 @@
-"""PLAN-0529: in-run Guidance consumption for the main Chat Runner.
+"""In-run Guidance consumption for the main Chat Runner.
 
-Frozen protocol: ``spec/agent-guidance-consume-protocol.md`` (this repo) and the
-parent contract ``plans/PLAN-0468-xh-chat-run-guidance/spec/target-contract.md``
-§4. Upstream wire is PLAN-0528's CP surface (``/internal/v1/chat/runs/{runId}/
-guidance/pending`` + ``.../{guidanceId}/consume``).
+Contract: ``spec/session/chat-run-operation.md`` §Run Guidance — the CP wire is
+``/internal/v1/chat/runs/{runId}/guidance/pending`` plus
+``.../{guidanceId}/consume``.
 
 Core idea: a model-call pre-injection wrapper. The moment the LLM is invoked is
-exactly the frozen consumption point — every tool dispatched in the previous
-batch has completed, and the next planning step has not happened yet. Injected
+exactly the consumption point — every tool dispatched in the previous batch has
+completed, and the next planning step has not happened yet. Injected
 HumanMessages are transient (they shape this one call only); they never enter
 the LangGraph ``messages`` channel, the EventStore transcript, or the
 checkpoint, so consumed guidance never leaks into a continuation run's context.
@@ -32,17 +31,17 @@ ENVELOPE_PREFIX = "[guidance]"
 
 def build_guidance_envelope(sequence: int, content: str) -> str:
     """Untrusted-input envelope: the model must be able to tell guidance apart
-    from ordinary user turns and system policy (parent contract §4)."""
+    from ordinary user turns and system policy (see the Run Guidance contract)."""
     return f"{ENVELOPE_PREFIX} (source=user, seq={sequence})\n{content}"
 
 
 def injected_baseline_kwargs(method: Any, injected: list[Any]) -> dict[str, int]:
     """Tell a baseline-tracking inner model how many trailing messages are transient.
 
-    task-52 (D-1901): ``ApiChatModel`` freezes its durable baseline on the first call
-    of a Run, so an injected envelope must be excluded from it. Inner models that do
-    not declare ``injected_count`` (scripted or third-party models) keep the previous
-    call shape, which keeps this wrapper a drop-in for them.
+    ``ApiChatModel`` freezes its durable baseline on the first call of a Run, so an
+    injected envelope must be excluded from it. Inner models that do not declare
+    ``injected_count`` (scripted or third-party models) keep their existing call
+    shape, which keeps this wrapper a drop-in for them.
     """
     if not injected:
         return {}
@@ -57,10 +56,10 @@ def injected_baseline_kwargs(method: Any, injected: list[Any]) -> dict[str, int]
 
 
 class GuidanceConsumer:
-    """Reads pending guidance from CP and acknowledges injection (0528 wire).
+    """Reads pending guidance from CP and acknowledges injection.
 
-    Dedup is three-layered (frozen §2): a stream-scoped ``injected_ids`` set,
-    the CP idempotency key, and the terminal-expired 409 stop signal.
+    Dedup is three-layered: a stream-scoped ``injected_ids`` set, the CP
+    idempotency key, and the terminal-expired 409 stop signal.
     """
 
     def __init__(self, base_url: str, run_lease: str, run_id: str,
@@ -68,7 +67,7 @@ class GuidanceConsumer:
         self._base_url = base_url.rstrip("/")
         self._run_id = run_id
         lease = parse_run_lease(run_lease)
-        # Internal CP only: never read env proxies (PLAN-0539).
+        # The CP endpoint is in-cluster; environment proxies must never be consulted.
         self._client = httpx.AsyncClient(timeout=timeout, trust_env=False)
         self._headers = {
             "Accept": "application/json",
@@ -88,7 +87,7 @@ class GuidanceConsumer:
             response = await self._client.get(url, headers=self._headers)
             response.raise_for_status()
             payload = response.json()
-        except Exception as e:  # noqa: BLE001 — fail-open by contract §2
+        except Exception as e:  # noqa: BLE001 — fail-open: guidance carries no authorization
             logger.warning("guidance pending read failed, continuing guidance-less: {}", e)
             return []
         items = payload.get("items")
@@ -108,11 +107,11 @@ class GuidanceConsumer:
                 headers={**self._headers, GUIDANCE_INJECT_KEY_HEADER: f"guidance-{guidance_id}"},
                 content=json.dumps({"consumedBy": "agent-runner"}),
             )
-        except Exception as e:  # noqa: BLE001 — retry at the next boundary
+        except Exception as e:  # noqa: BLE001 — retry at the next model boundary
             logger.warning("guidance consume request failed id={}: {}", guidance_id, e)
             return False
         if response.status_code == 409 and GUIDANCE_ALREADY_EXPIRED in response.text:
-            # 0528 frozen semantics: stop retrying, never inject.
+            # Stop-signal: the item is terminal elsewhere, so never retry and never inject.
             logger.info("guidance already terminal-expired id={}", guidance_id)
             self.injected_ids.add(guidance_id)
             return True
@@ -124,10 +123,10 @@ class GuidanceConsumer:
         return True
 
     async def collect_new(self) -> list[dict[str, Any]]:
-        """Pending items not yet injected, sorted by CP sequence (ruling 2A).
+        """Pending items not yet injected, sorted by CP sequence.
 
         The CP endpoint promises ascending sequence, but the consumer sorts
-        defensively: injection order is a frozen semantic, not a network hope.
+        defensively: injection order is a contract, not a network hope.
         """
         pending = await self.fetch_pending()
         fresh = [item for item in pending if str(item.get("id")) not in self.injected_ids]
@@ -137,7 +136,7 @@ class GuidanceConsumer:
 class GuidanceInjectionModel(BaseChatModel):
     """Wraps the chat model and appends pending guidance to each invocation.
 
-    The wrapper sees the model call at exactly the frozen consumption point:
+    The wrapper sees the model call at exactly the consumption point:
     the previous tool batch has completed (LangGraph only calls the model node
     again after every tool in the batch resolved) and this planning step has
     not produced anything yet. Injection is transient — a copy of the incoming

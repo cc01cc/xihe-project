@@ -1,11 +1,10 @@
-"""LangChain tool adapter + shared CP event helpers.
+"""LangChain tool adapter plus the shared CP event write helpers.
 
-PLAN-0473 M1 (spec/agent-module-boundaries.md): `LCToolAdapter`, its
-tool-schema/jit/diagnostics helpers, and the shared CP event write helpers
-(D5 writer gate, bounded preview, run correlation, append-failure record)
-moved out of `langgraph_runner.py` so registry/supervisor no longer import
-runner-private symbols and the runner imports tool_adapter one-way.
-Behavior moved verbatim; wire shapes stay byte-identical.
+`LCToolAdapter` presents a `BaseAgentTool` to LangGraph; the helpers beside it
+own the tool-event writer gate, bounded preview, run correlation and the
+append-failure record. Registry and supervisor use these symbols without
+importing runner internals, and the dependency runs one way: runner →
+tool_adapter. Module boundaries: ``spec/agent/agent-module-boundaries.md``.
 """
 
 import json
@@ -89,15 +88,15 @@ from xihe_agent.interfaces.tool_entity_refs import (
 )
 
 
-# PLAN-0410 T2.3: per-run record of required EventStore append failures kept on
-# the run's AgentContext.metadata (not a wire field; never sent back to CP).
-# PLAN-0381 T1.2: tool events use the canonical contract §1 payload.
+# The per-run record of required EventStore append failures lives on the run's
+# AgentContext.metadata: it is not a wire field and never goes back to CP.
+# Tool events use the canonical payload shape from ``spec/protocol/event-stream.md``.
 class LCToolAdapter(LCToolAdapterSupport, BaseTool):
     """Wraps a `BaseAgentTool` so LangGraph can invoke it."""
 
-    # PLAN-0342 T1.2 / decision #10: structured diagnostics travel on the
-    # ToolMessage artifact channel (never on the model wire); pydantic requires
-    # the annotated override of the inherited field.
+    # Structured diagnostics travel on the ToolMessage artifact channel, never on
+    # the model wire; pydantic requires the annotated override of the inherited
+    # field to accept ``content_and_artifact``.
     response_format: Literal["content", "content_and_artifact"] = "content_and_artifact"
 
     def _parse_input(
@@ -143,18 +142,19 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
     ) -> tuple[str | ToolMessage, dict[str, Any] | None]:
         """Execute the tool; return ``(content, artifact)``.
 
-        PLAN-0342 T1.2: a failed, parseable command result yields a diagnostics
-        bundle that is attached to the durable ``tool.result`` payload and the
-        ToolMessage artifact; the formatted block (when there are items) and the
+        A failed, parseable command result yields a diagnostics bundle that is
+        attached to the durable ``tool.result`` payload and the ToolMessage
+        artifact; the formatted block (when there are items) and the
         middle-truncated raw output stay inside the untrusted envelope.
         """
         # Share LangChain's tool-run identity with SSE start/end and the CP MCP header.
         tool_spec = self._tool.spec
         credential_tool = tool_spec.name == ACQUIRE_CREDENTIAL_TOOL_NAME
         safe_schema = tool_spec.checkpoint_safe_schema
-        # task-2274: a successful spawn acknowledgement must survive the CP checkpoint
-        # projection, otherwise a run that spawns has no resumable post-tools checkpoint.
-        # Refused/failed spawn calls keep the ordinary error path and their text.
+        # A successful spawn acknowledgement must survive the CP checkpoint
+        # projection, otherwise a run that spawns has no resumable post-tools
+        # checkpoint. Refused or failed spawn calls keep the ordinary error path
+        # and their text.
         spawn_join_schema = (
             safe_schema is None
             and tool_spec.name == SPAWN_TOOL_NAME
@@ -173,12 +173,12 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             try:
                 kwargs = safe_schema.project_input(kwargs)
             except (TypeError, ValueError):
-                # task-113: the parse-time guard above validates the raw model
-                # arguments; this one catches a value injected between parse and
-                # dispatch (the pre-task-143 ask_user crash: the framework filled
-                # an omitted optional field with None). A model-argument problem
-                # must surface as a structured tool error, never as a stream-fatal
-                # exception that turns the Run into AGENT_STREAM_FAILED.
+                # The parse-time guard above validates the raw model arguments; this
+                # one catches a value injected between parse and dispatch (the
+                # framework can fill an omitted optional field with None). A
+                # model-argument problem must surface as a structured tool error,
+                # never as a stream-fatal exception that turns the Run into
+                # AGENT_STREAM_FAILED.
                 raise ToolException("INVALID_TOOL_ARGUMENTS") from None
         # Keep the LangChain execution id for event/MCP telemetry; it is not
         # the model's originating tool_call_id used by the volatile handoff.
@@ -195,9 +195,9 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
         if needs_originating_id:
             self._context.metadata["originatingToolCallId"] = originating_tool_call_id
         try:
-            # PLAN-0493 T2.1: tier-1 admission before execution. Refuse closes
-            # the durable pair with the hint text (Run keeps going); escalate
-            # flips the metadata flag the runner reads to stop the stream.
+            # Tier-1 admission before execution. A refusal closes the durable pair
+            # with the hint text and the Run keeps going; an escalation flips the
+            # metadata flag the runner reads to stop the stream.
             window = self._context.metadata.get(LOOP_WINDOW_KEY)
             pre_message = ""
             if isinstance(window, LoopObservationWindow):
@@ -224,8 +224,9 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 # checkpointed the result.
                 await pause_if_armed("after_tool_dispatch", tool_spec.name)
             except ApprovalTerminalError:
-                # PLAN-0381 T3.2 / m3-contract §1.1：审批终态走独立事件序列，
-                # 不落 failed tool.result（已知边界，契约登记）。
+                # An approval terminal state has its own event sequence and must not
+                # be written as a failed tool.result; the boundary is recorded in the
+                # approval contract.
                 if isinstance(window, LoopObservationWindow):
                     window.record_result(
                         self._tool.spec.name,
@@ -235,10 +236,12 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                     )
                 raise
             except Exception as exc:
-                # T3.2 failed write path：先闭合 durable 事件对（有界 error
-                # preview + status=failed），再原样 re-raise——缺果声明在下一轮
-                # 会被回放成「run interrupted」，failed 被缺省读成 completed 都
-                # 是伪造。append 自身失败只记日志，不吞原异常。
+                # Failed write path: close the durable event pair first (bounded
+                # error preview plus status=failed), then re-raise unchanged. A
+                # missing result would later be replayed as "run interrupted", and
+                # a missing status would be read as completed — both fabricate a
+                # success. An append failure is logged only; it never swallows the
+                # original exception.
                 if isinstance(window, LoopObservationWindow):
                     rec = window.record_result(
                         self._tool.spec.name,
@@ -280,10 +283,10 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 or tool_spec.name.startswith("harness_history_")
             ):
                 entity_refs = []
-            # PLAN-0649 M1 (spec §1/§2): the tool reports the protocol `is_error`
-            # flag and CP's shape-checked `refusal_code`. Neither is derived from
-            # the result text, and neither widens the body channel. `is True`
-            # keeps a truthy string from being read as a failure flag.
+            # The tool reports the protocol `is_error` flag and CP's shape-checked
+            # `refusal_code`. Neither is derived from the result text, and neither
+            # widens the body channel. `is True` keeps a truthy string from being
+            # read as a failure flag.
             tool_error = isinstance(result, dict) and result.get("is_error") is True
             refusal_code = normalize_tool_refusal_code(
                 result.get("refusal_code") if isinstance(result, dict) else None
@@ -361,38 +364,36 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 preview_source,
                 parsed if safe_schema is None else None,
             )
-            # task-1737: acquire_credential returns a run-bound variable token,
-            # not plaintext. Durable history keeps the fixed placeholder and the
-            # current model call receives the token so CP can substitute it at
-            # the tools/call boundary. Unlike the old delivery path, there is
-            # no plaintext to buffer or hydrate outside graph state.
-            #
-            # task-988: every other tool's durable result is an explicitly
-            # marked, redacted, bounded presentation object. CP accepts the
-            # marker only; raw text stays withheld. The
-            # LangGraph checkpoint boundary is unchanged: the model wire payload
-            # below still uses `preview` and no raw object is checkpointed.
+            # acquire_credential returns a run-bound variable token, not plaintext.
+            # Durable history keeps the fixed placeholder and the current model call
+            # receives the token so CP can substitute it at the tools/call boundary.
+            # No plaintext is buffered or hydrated outside graph state.
             if credential_tool:
                 durable_preview: Any = CREDENTIAL_DELIVERED_PLACEHOLDER
             else:
+                # Every other tool's durable result is an explicitly marked, redacted,
+                # bounded presentation object: CP accepts the marker only and raw text
+                # stays withheld. The checkpoint boundary is unchanged — the model wire
+                # payload below still uses `preview`, and no raw object is checkpointed.
                 durable_preview = project_tool_result_for_presentation(preview_source)
-            # PLAN-0342 P2-4 → PLAN-0381 T2.3：48k middle truncation 保留为命令
-            # 分支兜底（对 ≤4096 的 preview 恒 no-op）；非命令载荷同样只出
-            # 有界 preview——`read_file` 等超限内容不再整段进模型。
+            # 48k middle truncation stays as the command-branch fallback and is a no-op
+            # for any preview of 4096 or less. Non-command payloads emit only the
+            # bounded preview, so oversized content such as `read_file` output never
+            # reaches the model whole.
             body = truncate_middle(preview) if parsed is not None and safe_schema is None else preview
             if diagnostics is not None and diagnostics["items"]:
                 block = format_diagnostics_block(diagnostics["items"], diagnostics["total"])
                 body = f"{body}\n{block}"
             wrapped = wrap_untrusted_tool_output(body)
-            # PLAN-0627 M1 (D27-19 B′): path-local AGENTS.md rules ride the tool
-            # result **tail**, outside the untrusted-tool-output envelope. The
-            # durable tool.result payload appended above uses `durable_preview`
-            # (raw tool output) and therefore never contains this block.
+            # Path-local AGENTS.md rules ride the tool result **tail**, outside the
+            # untrusted-tool-output envelope. The durable tool.result payload
+            # appended above uses `durable_preview` (raw tool output) and therefore
+            # never contains this block.
             nested_rules = await _nested_agents_rules(self._tool.spec.name, kwargs, self._context)
             text = f"{wrapped}\n{nested_rules}" if nested_rules else wrapped
             if pre_message:
-                # PLAN-0493 T2.1 tier-1 warn: the hint rides along with the
-                # executed result (the call runs; only the text is added).
+                # Tier-1 warn: the hint rides along with the executed result; only
+                # the text is added, the call still runs.
                 text = f"{text}\n{pre_message}"
             artifact = {"diagnostics": diagnostics} if diagnostics is not None else None
 
@@ -400,13 +401,10 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 call_id,
                 durable_preview,
                 diagnostics=diagnostics if credential_tool or safe_schema is not None else None,
-                # PLAN-0649 M1 (spec §1): a refusal is a tool-level outcome, not a
-                # Run failure (I4).
-                # PLAN-0649 M2 (Lead 2026-11-03): the widening from "refusal only"
-                # to **every** `is_error` — a failed tool call is failed whether or
-                # not CP attached a code, so durable history and the card status stop
-                # disagreeing. `refusalCode` stays the narrower signal (CP-decided
-                # only). `status` is written for every result.
+                # A refusal is a tool-level outcome, not a Run failure. A failed tool
+                # call is failed whether or not CP attached a code, so durable history
+                # and the card status agree. `refusalCode` stays the narrower signal
+                # (CP-decided only). `status` is written for every result.
                 status="failed" if (safe_output_rejected or tool_error or refusal_code) else "completed",
                 refusal_code=refusal_code,
                 entity_refs=entity_refs,
@@ -467,11 +465,10 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                     None,
                 )
             if (tool_error or refusal_code) and isinstance(originating_tool_call_id, str):
-                # PLAN-0649 M1 (spec §1): `on_tool_end` only ever sees this
-                # ToolMessage's `additional_kwargs` once the body is replaced by
-                # the placeholder, so the authoritative status and the refusal
-                # code ride here. `content` is the same `text` the string path
-                # would return, so the model wire stays byte-identical (I1).
+                # `on_tool_end` only ever sees this ToolMessage's `additional_kwargs`
+                # once the body is replaced by the placeholder, so the authoritative
+                # status and the refusal code ride here. `content` is the same `text`
+                # the string path would return, so the model wire stays unchanged.
                 tool_metadata: dict[str, Any] = {
                     TOOL_RESULT_STATUS_KEY: "failed" if (tool_error or refusal_code) else "completed"
                 }

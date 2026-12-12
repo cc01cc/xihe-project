@@ -1,15 +1,15 @@
 """`POST /internal/v1/agent/user-question/respond` — CP answer push for `ask_user`.
 
-PLAN-0660 T5.12 (Agent half): CP's `UserQuestionAgentClient` delivers the user's answer to the run
-blocked in `ask_user`. Contract (`docs/api/inventory.md`): 200 with ``status=accepted`` or
+CP's `UserQuestionAgentClient` delivers the user's answer to the run blocked in
+`ask_user`. Contract (``docs/api/inventory.md``): 200 with ``status=accepted`` or
 ``status=already_delivered`` (idempotent replay); every non-2xx is fail-closed on the CP side (the
 durable row stays ``pending`` and CP maps the delivery failure to
 ``502 AGENT_QUESTION_DELIVERY_FAILED``), so this route never reports success unless a resident
 waiter accepted the answer.
 
-Errors are returned as problem+json **directly** (same reason as the chat route's 413): the
-app-level ``HTTPException`` handler rewrites every bare ``HTTPException`` into
-``AGENT_REQUEST_FAILED`` and would erase the 400/404/409 vocabulary CP logs and maps.
+Errors are returned as problem+json **directly**: the app-level ``HTTPException`` handler rewrites
+every bare ``HTTPException`` into ``AGENT_REQUEST_FAILED`` and would erase the 400/404/409
+vocabulary CP logs and maps.
 
 The answer body is never logged — only the question id, the run id and the outcome.
 """

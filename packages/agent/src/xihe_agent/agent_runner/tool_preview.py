@@ -1,9 +1,8 @@
 """Bounded tool-output preview: the model/context wire size contract.
 
-Split out of `tool_adapter.py` (task-1268). PLAN-0381 T2.3 froze these limits
-(preview 4096 chars; command stdout/stderr budgets 3072/512) in
-`spec/tool-output-contract.md`; this module is the one implementation of them.
-Behavior moved verbatim; `tool_adapter` re-exports the public names.
+The limits below are frozen: preview 4096 chars, command stdout/stderr budgets
+3072/512 chars. This module is the single implementation of them and
+`tool_adapter` re-exports the public names.
 """
 
 import json
@@ -13,32 +12,33 @@ from loguru import logger
 
 from xihe_agent.context.diagnostics import locate_command_payload
 
-# PLAN-0381 M2 / T2.3（契约：plans/PLAN-0381-.../evidence/m2-contract.md §3）
-# 模型与 context event 只携带有界 preview；边界恒生效，writer gate 只换形状。
-# 冻结值见 spec/tool-output-contract.md：preview 4096 字符；命令结构化字段
-# 预算 3072/512 字符（保证 exit_code/artifact_id 等骨架键存活且总长 <4096）。
+# The model and the context event carry only a bounded preview; the bound always
+# applies and a writer gate may only change the shape. Frozen values: preview 4096
+# chars; command structured fields get 3072/512 chars, which keeps skeleton keys
+# such as exit_code/artifact_id alive while the whole stays under 4096.
 RESULT_PREVIEW_LIMIT = 4096
 COMMAND_STDOUT_PREVIEW_CHARS = 3072
 COMMAND_STDERR_PREVIEW_CHARS = 512
 
 
 def _dump_len(text: str) -> int:
-    """compact JSON 编码后的字符数（含引号），用于字段预算判据。"""
+    """Character count after compact JSON encoding (quotes included), for field budgets."""
     return len(json.dumps(text, ensure_ascii=False))
 
 
 def _bound_command_field(value: str, budget: int) -> tuple[str, bool]:
-    """Cut ``value`` + inline marker so its compact JSON encoding fits ``budget``.
+    """Cut ``value`` plus an inline marker so its compact JSON encoding fits ``budget``.
 
-    转义可把单字符放大到 6×（\\uXXXX），按观测比例迭代收缩——预算远大于
-    marker，必然收敛（m2-contract.md §3）。
+    Escaping can inflate a single character to 6× (``\\uXXXX``), so the shown
+    length is shrunk in proportion to the observed overshoot. The budget is far
+    larger than the marker, so this always converges.
     """
     if _dump_len(value) <= budget:
         return value, False
     total = len(value)
     shown = max(1, min(len(value), budget))
     for _ in range(8):
-        # PLAN-0670 T2c.3: a bounded preview must be loud — one greppable line, no artifact yet.
+        # A bounded preview must be loud: one greppable line, no artifact on this path.
         logger.warning(
             "event=tool_output_truncated originalBytes={} keptBytes={} shownChars={}",
             len(value.encode("utf-8")),
@@ -50,7 +50,8 @@ def _bound_command_field(value: str, budget: int) -> tuple[str, bool]:
         if dumped <= budget:
             return candidate, True
         shown = max(1, shown * budget // dumped)
-    # 预算 ≥512 时 marker+1 字符必然放下：兜底不可能超限。
+    # With a budget of at least 512 the marker plus one character always fit, so the
+    # fallback cannot exceed the limit.
     return value[:1] + f"[truncated: first 1 of {total} chars]", True
 
 
@@ -73,8 +74,8 @@ def _bound_generic_preview(content: str) -> tuple[str, dict[str, Any]]:
         if new_shown == shown:
             break
         shown = new_shown
-    # 循环收敛后 marker 与 shown 必然对齐（shown 由 marker 长度定义，等式
-    # 自洽），preview 恰好 ≤ RESULT_PREVIEW_LIMIT。
+    # After the loop the marker and ``shown`` are consistent by construction, because
+    # ``shown`` is defined by the marker length, so the preview stays within the limit.
     shown = RESULT_PREVIEW_LIMIT - len(marker)
     preview = content[:shown] + marker
     return preview, {
@@ -85,14 +86,16 @@ def _bound_generic_preview(content: str) -> tuple[str, dict[str, Any]]:
 
 
 def _bound_command_preview(content: str) -> tuple[str, dict[str, Any]]:
-    """结构化命令 preview：保留 exit_code/success/artifact_id，字段内截断。
+    """Project a structured command payload, preserving exit_code/success/artifact_id.
 
-    返回 (preview, meta)，meta 键按 m2-contract.md §1.2 矩阵。
+    Each field is truncated in place; the returned metadata keys follow the
+    preview matrix in this module's contract.
     """
     try:
         tree = json.loads(content)
     except Exception:
-        # parsed 来自同一 content，正常不至此；退化为通用界（登记的兜底）。
+        # The payload came from the same string, so this is defensive only: fall
+        # back to the generic bound.
         return _bound_generic_preview(content)
     located = locate_command_payload(tree)
     if located is None:
@@ -121,17 +124,20 @@ def _bound_command_preview(content: str) -> tuple[str, dict[str, Any]]:
     truncated = wire_truncated or stdout_cut or stderr_cut
     if not truncated:
         if len(content) <= RESULT_PREVIEW_LIMIT:
-            # wire 侧未截断且字段未切 = preview 即完整结果：原文字节透传。
+            # Wire not truncated and no field cut means the preview is the whole
+            # result, so the original bytes pass through.
             return content, {"truncated": False, "sizeBytes": len(content.encode("utf-8"))}
-        # Review P0-2：命令形载荷可由其他大键撑爆（read_file 读到含 exit_code
-        # 的 JSON 即命中）——wire 未截断也必须过统一 4096 界（矩阵第 4 行）。
+        # A command-shaped payload can be blown up by other large keys (read_file on a
+        # JSON file that happens to contain exit_code); even without wire truncation it
+        # must still pass the shared 4096 bound.
         return _bound_generic_preview(content)
 
     if stdout_cut or stderr_cut:
         preview = json.dumps(tree, ensure_ascii=False, separators=(",", ":"))
     else:
         preview = content
-    # 病态兜底（其他大键/转义爆炸）：整体走通用截断（m2-contract.md §3）。
+    # Pathological fallback (other large keys, escaping blow-up): the whole preview
+    # goes through the generic truncation.
     if len(preview) > RESULT_PREVIEW_LIMIT:
         preview, generic_meta = _bound_generic_preview(preview)
         if artifact_id is not None:
@@ -140,7 +146,7 @@ def _bound_command_preview(content: str) -> tuple[str, dict[str, Any]]:
         elif wire_truncated:
             generic_meta["errorCode"] = "artifact_unavailable"
         if wire_truncated:
-            generic_meta.pop("sizeBytes", None)  # wire 截断过 → 完整大小未知
+            generic_meta.pop("sizeBytes", None)  # wire truncation means the full size is unknown
         else:
             generic_meta["sizeBytes"] = len(content.encode("utf-8"))
         return preview, generic_meta
@@ -152,16 +158,17 @@ def _bound_command_preview(content: str) -> tuple[str, dict[str, Any]]:
     else:
         meta["status"] = "unavailable"
         if wire_truncated:
-            # wire 截断过但 bundle 没落成（预算满/IO 失败/旧 runtime）。
+            # Wire truncated but no bundle landed (budget exhausted, IO failure, older runtime).
             meta["errorCode"] = "artifact_unavailable"
     if not wire_truncated:
-        # wire 未截断 = 我们看到的就是完整输出，字节数已知；反之未知 → 省略。
+        # No wire truncation means this is the complete output, so the byte count is
+        # known; otherwise it is omitted.
         meta["sizeBytes"] = len(content.encode("utf-8"))
     return preview, meta
 
 
 def bound_tool_preview(content: str, parsed: tuple[str, str, int] | None) -> tuple[str, dict[str, Any]]:
-    """T2.3 单入口：有界 preview + 元数据（截断/ref/大小/状态/错误码）。"""
+    """Single entry point: bounded preview plus metadata (truncation/ref/size/status/code)."""
     if parsed is not None:
         return _bound_command_preview(content)
     return _bound_generic_preview(content)

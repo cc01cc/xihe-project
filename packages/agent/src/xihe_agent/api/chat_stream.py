@@ -83,7 +83,7 @@ async def _attach_checkpoint_saver(
         "workspace_id": workspace_id,
         "event_sequence_provider": lambda: context.latest_sequence,
         "tool_specs": tool_specs,
-        # task-2274: the spawn acknowledgement carries the CP invocation key and must be
+        # The spawn acknowledgement carries the CP invocation key and must be
         # storable, otherwise a spawning parent has no resumable checkpoint.
         "checkpoint_safe_schemas": {SPAWN_TOOL_NAME: SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA},
     }

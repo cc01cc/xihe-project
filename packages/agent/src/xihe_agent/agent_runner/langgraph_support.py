@@ -1,7 +1,8 @@
-"""Support module split out of `langgraph_runner.py` (task-1335).
+"""Support helpers mixed into `LangGraphRunner`.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+History pruning, provider message mapping, system-message assembly and raw
+event translation live here. `langgraph_runner` re-exports these names so
+imports and monkeypatch targets keep resolving through the runner module.
 """
 
 from __future__ import annotations
@@ -24,6 +25,11 @@ from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.message import Message, TextMessage
 from xihe_agent.interfaces.usage import RunUsage
 
+# Prune policy: only history outside the keep-recent tail is eligible, and an
+# eligible tool message is pruned when it duplicates an earlier result byte for
+# byte, exceeds TOOL_RESULT_MASK_CHARS, or falls outside the fixed cumulative
+# window. The window is a non-sliding character budget of kept tool-result
+# content; the model config `pruneWindowChars` overrides the default below.
 MASK_PLACEHOLDER = "[old tool result cleared]"
 
 
@@ -38,7 +44,7 @@ DEFAULT_PRUNE_WINDOW_CHARS = 80_000
 
 @dataclass
 class PruneTombstone:
-    """PLAN-0341 Q3 freeze: durable record of a pruned tool result."""
+    """Durable record of one pruned tool result."""
 
     content_hash: str
     size: int
@@ -46,8 +52,8 @@ class PruneTombstone:
     tail: str
     reason: str
     tool_call_id: str = ""
-    # PLAN-0416 T2.2: origin event sequence — the precise prune target;
-    # content_hash stays only for legacy replay readers.
+    # The origin event sequence is the precise prune target; content_hash stays for
+    # replay readers that identify a result by its content instead.
     sequence: int = 0
     pruned: bool = True
 
@@ -77,7 +83,7 @@ def _content_head_tail(content: str, limit: int = 120) -> tuple[str, str]:
 
 
 def _align_truncation_start(history: Sequence[Message], limit: int) -> int:
-    """Window start that never orphans a tool result (T1.2 fuse rule)."""
+    """Window start that never orphans a tool result."""
     start = max(0, len(history) - limit)
     # Walk back while the slice would begin on a tool message so its preceding
     # call (adjacency pair) stays inside the window.
@@ -87,7 +93,7 @@ def _align_truncation_start(history: Sequence[Message], limit: int) -> int:
 
 
 def _attach_terminal_truncation(event: AgentEvent, truncation: dict[str, Any] | None) -> AgentEvent:
-    """Merge the inbound-cap marker into the run's terminal ``done`` payload (BL-289).
+    """Merge the inbound-cap marker into the run's terminal ``done`` payload.
 
     The marker is computed once by ``api/chat.py`` (the production truncation point) and travels on
     ``RunnerConfig.agent_context_truncation``; the runner must not recompute it. Only ``done`` is
@@ -105,14 +111,14 @@ def prune_history_tool_results(
     prune_window_chars: int = DEFAULT_PRUNE_WINDOW_CHARS,
     fact_stub: Callable[[Message], str | None] | None = None,
 ) -> PruneResult:
-    """Prune stale oversized/duplicate/window-overflow tool results.
+    """Prune stale oversized, duplicate or window-overflowing tool results.
 
-    Returns the pruned view plus tombstones for every pruned result so the
-    operation is a durable, replayable fact (PLAN-0341 I5).
+    Returns the pruned view plus a tombstone for every pruned result, so the
+    operation is a durable, replayable fact.
 
-    task-110: fact_stub, when given, is appended to the placeholder for a masked
-    result that carried facts (approval ids / file paths) worth keeping verbatim.
-    With None the mask is exactly MASK_PLACEHOLDER — pre-task-110 behaviour.
+    fact_stub, when given, is appended to the placeholder for a masked result
+    that carried facts worth keeping verbatim (approval ids, file paths). With
+    None the mask is exactly MASK_PLACEHOLDER.
     """
     size = len(history)
     if size <= KEEP_RECENT_TAIL:
@@ -161,8 +167,8 @@ def prune_history_tool_results(
                     sequence=int(getattr(msg, "origin_sequence", 0) or 0),
                 )
             )
-            # PLAN-0381 contract §8: mask swaps content only — pairing fields
-            # (id/name/status/degraded) survive so V9 keeps pairs intact.
+            # Masking swaps content only: pairing fields (id/name/status/degraded)
+            # survive, so call/result pairs stay intact.
             if getattr(msg, "native_records", None) is not None:
                 continue
             masked_content = MASK_PLACEHOLDER
@@ -216,13 +222,13 @@ def _render_env_root(root_id: str, facts: dict[str, Any]) -> list[str]:
 
 
 def _render_env_block(epoch=None) -> str:
-    """PLAN-0382 T2.2 + task-2090: env facts are a per-root snapshot projection.
+    """Env facts are a per-root snapshot projection.
 
     The Agent host never fills cwd/platform/shell. ``epoch.env_roots`` is the only
     authority when present, and every declared root is rendered separately under an
-    explicit ``workingRootId``. Legacy epochs (no ``env_roots``) are labelled as a
-    working-root-only projection so their single values cannot be read as facts shared
-    by every root. ``date`` is a neutral clock fact (design §3).
+    explicit ``workingRootId``. An epoch without ``env_roots`` is labelled as a
+    working-root-only projection so its single values cannot be read as facts shared
+    by every root.
     """
     working_root_id = getattr(epoch, "l1_root_id", "") or ""
     raw_roots = getattr(epoch, "env_roots", None)
@@ -269,10 +275,10 @@ MISSING_TOOL_RESULT_CONTENT = "[missing tool result: run interrupted]"
 
 
 def _langchain_tool_status(status: str) -> Literal["success", "error"]:
-    """Contract §7: our status domain → LangChain's success/error literal.
+    """Our status domain → LangChain's success/error literal.
 
-    Legacy messages carry no status (the presence of a result event means
-    the call completed) → success; failed/interrupted/expired → error.
+    A result message without a status maps to success (the presence of a result
+    event means the call completed); failed/interrupted/expired map to error.
     """
     normalized = (status or "").strip().lower()
     if normalized in ("", "completed", "success"):
@@ -281,9 +287,9 @@ def _langchain_tool_status(status: str) -> Literal["success", "error"]:
 
 
 def to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
-    """PLAN-0381 T1.4 / contract §7: provider mapping with explicit pairing.
+    """Provider mapping with explicit tool-call/result pairing.
 
-    Reconstructs assistant tool-call declarations + tool results into the
+    Reconstructs assistant tool-call declarations and tool results into the
     provider protocol shape without ever re-executing historical calls:
     unanswered calls get an explicit missing-result marker, unpaired results
     degrade to system text facts (never a fabricated pair).
@@ -292,9 +298,9 @@ def to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
     pending: dict[str, str] = {}  # tool_call_id -> tool_name (contract §7)
 
     def _flush_missing() -> None:
-        # Contract §7.5: a declaration must be answered before any non-tool
-        # message — synthesized marker keeps the wire protocol valid while
-        # never claiming a completed result.
+        # A declaration must be answered before any non-tool message: the
+        # synthesized marker keeps the wire protocol valid while never claiming a
+        # completed result.
         for missing_id in list(pending):
             missing_name = pending.pop(missing_id)
             result.append(
@@ -336,9 +342,10 @@ def to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
             tool_name = getattr(message, "tool_name", "") or "unknown"
             if call_id and call_id in pending:
                 pending.pop(call_id, None)
-                # Frozen #1 历史回放条款（review P1-2）：回放进模型前统一 4096
-                # 界。本函数只塑造回放前缀——当前轮 ToolMessage 由 LangGraph
-                # 自建、不经过这里，因此当轮诊断块/jit 不受影响。
+                # Replayed history is bounded to 4096 before it reaches the model.
+                # This function shapes only the replay prefix: the current turn's
+                # ToolMessage is built by LangGraph and never passes through here, so
+                # the diagnostics block and jit hints of this turn are unaffected.
                 content, _ = bound_tool_preview(message.content, None)
                 result.append(
                     ToolMessage(
@@ -349,14 +356,14 @@ def to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
                     )
                 )
                 continue
-            # Contract §7.4: no declaration (legacy/fork/compaction-split) —
-            # degrade to a text fact, never a fabricated pair. 先组装降级事实
-            # 再整体加界（标签前缀计入 4096 预算）。
+            # No declaration (fork, compaction split, plain result): degrade to a
+            # text fact and never fabricate a pair. The degradation label is
+            # assembled first so it counts inside the 4096 budget.
             logger.warning("Degrading unpaired tool result to a text fact: toolCallId={!r}", call_id)
             degraded, _ = bound_tool_preview(f"[unpaired tool result: {tool_name}] {message.content}", None)
             result.append(SystemMessage(content=degraded))
             continue
-        # human / system / plain ai: flush pending declarations first (§7.5)
+        # human / system / plain ai: flush pending declarations first
         _flush_missing()
         if role == "system":
             result.append(SystemMessage(content=message.content))
@@ -369,7 +376,7 @@ def to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
 
 
 class LangGraphRunnerSupport:
-    """Methods moved out of LangGraphRunner."""
+    """History, prompt assembly and event translation mixed into the runner."""
     _event_adapter: Any
     _event_store: Any
 
@@ -386,10 +393,9 @@ class LangGraphRunnerSupport:
                         type=event_key.PROMPT_ADMITTED.key,
                         payload={"message": {"role": message.role, "content": message.content}},
                         created_at=datetime.now(UTC),
-                        # PLAN-0410 T2.3/spec §7: prompt.admitted MUST carry the
-                        # durable run correlation — its sequence is the User
-                        # anchor cursor, and an uncorrelated row is explicitly
-                        # unanchorable (409), never a silent root guess.
+                        # prompt.admitted must carry the durable run correlation: its
+                        # sequence is the User anchor cursor, and an uncorrelated row is
+                        # explicitly unanchorable (409) rather than a silent root guess.
                         correlation_id=_run_correlation(context),
                     )
                 )
@@ -402,7 +408,7 @@ class LangGraphRunnerSupport:
 
 
     async def _append_prune_event(self, context: AgentContext, tombstones: list[PruneTombstone]) -> None:
-        """PLAN-0341 T1.2/I5: eventize prune as durable tombstones."""
+        """Eventize prune as durable tombstones."""
         if self._event_store is None or not tombstones:
             return
         try:
@@ -417,7 +423,7 @@ class LangGraphRunnerSupport:
                         "runId": context.metadata.get("runId"),
                     },
                     created_at=datetime.now(UTC),
-                    # PLAN-0410 T2.3: tombstones follow their Run's branch.
+                    # Tombstones follow their Run's branch.
                     correlation_id=_run_correlation(context),
                 )
             )
@@ -439,9 +445,9 @@ class LangGraphRunnerSupport:
         config: RunnerConfig,
         context: AgentContext,
     ) -> list[SystemMessage]:
-        """PLAN-0307 #28/G5 + PLAN-0340 #19/#32: L0 → L1 → SUM.
+        """Assemble L0 → L1 → SUM system messages.
 
-        L1 lives in epoch.l1_rendered (or derived from sources) and must not
+        L1 lives in epoch.l1_rendered (or is derived from sources) and must not
         depend on history truncation. SUM remains epoch.system_messages.
         """
         messages: list[SystemMessage] = []
@@ -451,16 +457,15 @@ class LangGraphRunnerSupport:
         elif summaries:
             logger.warning(
                 "Baseline system prompt missing while compaction summary present; "
-                "injecting summary only (PLAN-0307 decision #28)"
+                "injecting summary only"
             )
 
         l1_text = ""
         if context.epoch:
-            # PLAN-0382 Q2=A (spec §3): the fail-closed family never injects —
-            # neither rendered text nor the legacy `sources` fallback may feed
-            # the model without an ok state (BL-48: no unmarked fallback).
-            # "" (legacy key-absent) with content stays injectable: upgrades
-            # must not blank every pre-0382 session's L1.
+            # The fail-closed family never injects: neither rendered text nor the
+            # `sources` fallback may feed the model without an ok state, and an
+            # unmarked fallback is not acceptable. An empty status with content stays
+            # injectable, so an upgrade does not blank every existing session's L1.
             l1_status = getattr(context.epoch, "l1_status", "")
             if l1_status not in ("failed", "unavailable", "missing"):
                 l1_text = context.epoch.l1_rendered or ""
@@ -509,8 +514,8 @@ class LangGraphRunnerSupport:
                         # no cache counter" -> record_llm_usage charges the full input.
                         cache_read_tokens=event.data.get("cacheReadInputTokens"),
                     )
-                    # task-101 (B) per-call audit: the provider numbers, the charge
-                    # this call added, and running charge vs real total.
+                    # Per-call audit: the provider numbers, the charge this call
+                    # added, and the running charge against the real total.
                     logger.info(
                         "Run budget accounting: accounting={} input={} cacheRead={} output={} charge={} budgetConsumed={} realTotal={}",
                         usage.budget_accounting,

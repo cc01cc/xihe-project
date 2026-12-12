@@ -1,22 +1,16 @@
-"""task-82 (D-1884): CP-owned conditional faces join the one table the provider sees.
+"""CP-owned conditional tool faces, granted per run and joined into one table.
 
-The board faces (task-188) and the roster/dispatch faces (task-40 batch 2) are offered
-only when their CP client is wired. That injection used to live in
-LangGraphRunner.stream, which builds the graph's executable tool table, while the
-outbound provider request body is assembled from the tool list api/chat.py puts into
-RunnerConfig.tools (and the ToolSpec list derived from it). A controlled perturbation
-settled which table is authoritative: with the dispatch face un-injected the run table
-held 4 faces and chat_run_provider_requests.tool_count was 0; fully wired the table held
-42 while the request still carried 36. Injected faces were executable but invisible, so
-the model could not call them, which is why task-40 batch 2 measured 0/3.
+The provider request body and the graph's executable tool table are assembled
+from the same list, so faces are attached at this single point; a face that is
+executable but missing from the request body can never be called by the model.
+See ``spec/agent/execution.md`` for the Agent/CP execution boundary.
 
-Default grant set (workspace permission discipline: grant set plus hit-source audit, not
-a tool_mode special case): a run is offered every CP-owned face whose client wired
-successfully, independent of toolMode, because these faces belong to the control plane
-rather than to the workspace file sandbox. Faces are named explicitly in GRANT_SET; a
-client that fails to wire or an unconfigured host grants nothing, which keeps the gray
-behaviour of task-188 G3-a. Every call logs which faces were granted and for which runId
-(event=conditional_faces), and each failed face logs its own unwired reason.
+Grant rule: a run is offered every CP-owned face whose client wired
+successfully, independent of ``toolMode``, because these faces belong to the
+control plane rather than to the workspace file sandbox. Faces are named
+explicitly in ``GRANT_SET``; a client that fails to wire or an unconfigured
+host grants nothing. Every grant logs the granted faces and the ``runId``
+(``event=conditional_faces``), and each failed face logs its own reason.
 """
 
 from __future__ import annotations
@@ -92,8 +86,8 @@ def attach_conditional_faces(context: Any, tools: Sequence[BaseAgentTool]) -> li
     """Return tools plus every granted CP-owned face, deduplicated by spec name.
 
     Both call sites (the api/chat.py assembly point and the runner) share this function, so
-    the provider request table and the graph execution table cannot drift apart again. The
-    dedup makes the second call a no-op on faces while still refreshing the audit log.
+    the provider request table and the graph execution table cannot drift apart. The dedup
+    makes the second call a no-op on faces while still refreshing the audit log.
     """
     attached: list[BaseAgentTool] = list(tools)
     seen = {tool.spec.name for tool in attached}

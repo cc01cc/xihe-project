@@ -1,7 +1,7 @@
 """Shared API route dependencies and response helpers.
 
-Moved verbatim from `main.py` (PLAN-0473 T2.2): the Bearer token dependency
-and the RFC 9457 problem+json response builder used by the summarize route.
+The Bearer token dependency and the RFC 9457 problem+json response builder used
+by the summarize route.
 """
 
 import hmac
@@ -53,7 +53,7 @@ def problem_details(
     detail: str,
     retryable: bool = False,
 ) -> JSONResponse:
-    """RFC 9457 problem+json used by the summarize endpoint (spec §8)."""
+    """RFC 9457 problem+json used by the summarize endpoint."""
     if status_code >= 400:
         logger.warning(
             "[PROBLEM] status={} code={} requestId={} detail={}",
