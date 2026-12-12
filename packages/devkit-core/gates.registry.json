@@ -1,8 +1,7 @@
 {
   "schema": "devkit-gates/2",
   "meta": {
-    "task": "task-2270",
-    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates（Wave 1 收敛：14 道 P0 + 4 组 CI/按需合并门）",
+    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates",
     "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件（外加 xhkit 注册）",
     "executorKinds": {
       "script": "node <file> <args>；file 相对 one 工作区根（与 owner 同口径），必须存在",
@@ -13,7 +12,7 @@
       "enforce",
       "report-only"
     ],
-    "since": "引入该门的卡号；无卡号时为提交短 sha；无法判定为 unknown",
+    "since": "引入该门的提交短 sha；无法判定为 unknown",
     "pathBase": "executor.file 相对 one 工作区根，与 owner 字段同口径"
   },
   "gates": [
@@ -388,7 +387,7 @@
     {
       "id": "check:public-provenance",
       "category": "process",
-      "since": "2026-12-12",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -402,7 +401,7 @@
     {
       "id": "check:comment-hygiene",
       "category": "process",
-      "since": "2026-12-12",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
