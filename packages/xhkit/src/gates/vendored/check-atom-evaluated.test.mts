@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-atom-evaluated.test.mjs
-// sha256: 41b6c342a34cdf6a58ccefedc0e07e5bba26d09df0c3134d62521fab0ead0c19  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：测试随实现本地化
 /** task-968: fixtures for check-atom-evaluated (the script also has --selftest). */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

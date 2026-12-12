@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-e2e-agent-names.mjs
-// sha256: 881d534960e9af5eaf826e4b2496dcf912405e699f6265aa6da48d41c2e7e6d9  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本改用 process.cwd() 求根
 /**
  * check-e2e-agent-names.mjs —— task-883：host-approval 夹具曾把含空格的
  * `"Approval Agent"` 直接送进 `POST /api/v1/agent-principals`，run12 在 CP 的

@@ -1,7 +1,6 @@
-# vendored — 禁止手改（基线副本，由 task-1322 从 one 仓复制）
-# upstream: internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt
-# sha256: 0628c803d14054f949499153ac56948d9e1fb7ae692e96d2a5fa7375d49c3d69  synced: 2026-11-27
-# 改上游后重跑: task-1322 vendor-copy2.mjs
+# local canonical — 上游 internal/A03-xihe/scripts/e2e-evidence-path-baseline.txt 已于 one@40a204c25 退役
+# origin: one@40a204c25^ (2026-11-27)；唯一基线，直接修改，不再同步
+# 生成方式：node packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts --update-baseline
 # e2e 证据落点基线（只减不增）：file:line CODE landing
 # 由 `node internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs --update-baseline` 生成；
 # 修掉一处就重跑 --update-baseline 让基线收缩，不允许手工新增行。

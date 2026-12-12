@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-atom-evaluated.mjs
-// sha256: 1edada816e1ca0c953a894e9fa339fb4cb7d8039d2f2e1e9ff0a57bfd2d109da  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本改用 process.cwd() 求根
 /**
  * task-968 / D-1940: every declared action atom must have an evaluation site.
  *

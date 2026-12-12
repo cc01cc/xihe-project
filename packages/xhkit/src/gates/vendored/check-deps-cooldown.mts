@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// vendored: internal/A03-xihe/scripts/check-deps-cooldown.mjs
-// copied-by: task-1333 (standalone wiring; body unchanged, no --root override)
-// why: A03 单 clone 下 ../internal 不存在，mise/registry 改指本副本
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：正文与上游一致，无 --root 覆写
 /**
  * task-1344 · 供应链冷却期检查门（pnpm / uv / cargo / maven 统一 48h）。
  *

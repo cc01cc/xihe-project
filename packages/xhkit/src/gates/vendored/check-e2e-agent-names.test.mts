@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-e2e-agent-names.test.mjs
-// sha256: 88050b25100682dc49198522193fa4f39cedd6d5bea74c0cce987f1e7d99f019  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：测试随实现本地化
 /**
  * check-e2e-agent-names.test.mjs —— task-883 判据执行者级测试（卡面要求 3 的两条反证
  * 做成可重跑用例，而不是一次性手工验证）。

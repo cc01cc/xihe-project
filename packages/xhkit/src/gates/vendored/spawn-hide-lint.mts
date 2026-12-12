@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/spawn-hide-lint.mjs
-// sha256: 765307a735819b232f9196079934b446fbe15862b788eb56345f1e9597cc2492  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 本副本另含 --root 覆写，正文与上游有差异
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本另含 --root 覆写
 /**
  * task-890：console 闪现门的固化——「子进程必须抑制新控制台窗口」。
  *

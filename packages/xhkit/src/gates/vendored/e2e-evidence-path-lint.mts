@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/e2e-evidence-path-lint.mjs
-// sha256: dcbe35fc6f8f8c8c14a788fd56ad2b8f761ac8cf660a6259995e83f13c20b363  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 本副本另含 --root 覆写，正文与上游有差异
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本另含 --root 覆写
 // E2E 证据落点门 e2e-evidence-path —— 「截图/写盘目标不许依赖机器或 cwd」的机器断言。
 //
 // 触发事件（task-892）：`task36-readstate-fix.spec.ts:83` 用相对字面量写截图，在

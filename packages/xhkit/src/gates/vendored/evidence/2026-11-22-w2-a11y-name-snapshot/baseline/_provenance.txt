@@ -1,6 +1,6 @@
-# vendored — 禁止手改（a11y 快照副本，由 task-1322 从 one 仓复制）
-# upstream: internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline
-# synced: 2026-12-02
+# local canonical — 上游 internal/A03-xihe/evidence/2026-11-22-w2-a11y-name-snapshot/baseline 已随 one@40a204c25 退役
+# origin: task-1322 (2026-11-27)；快照保留，不再同步
+# synced: 2026-12-02（最后一次）
 # source: current task-762 axe/aria snapshot after the workbench IA migration
 # evidence: final run 8 passed, unexpected=0; empty names=0, en-US CJK=0
 # 说明：JSON 文件原样复制（门用 JSON.parse，不能带头注释）；本清单即 provenance。

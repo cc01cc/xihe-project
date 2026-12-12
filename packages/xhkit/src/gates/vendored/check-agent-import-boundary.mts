@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-agent-import-boundary.mjs
-// sha256: ef5fd1ec2aa309ba433b540884ef7d9a7f9706e974e5c0ba280c8f9446fc00e0  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本改用 process.cwd() 求根
 /**
  * task-700｜Agent 导入边界三合一门（census #7；判据原文 A03-xihe/packages/agent/AGENTS.md:41,43,44,59）。
  *

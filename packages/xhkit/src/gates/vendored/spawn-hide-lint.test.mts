@@ -1,7 +1,6 @@
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/spawn-hide-lint.test.mjs
-// sha256: ff4c6a26eb7618acc85de8d4cd259e39f067b7a22645fe3bc7473e2e0f17d0fa  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：测试随实现本地化
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

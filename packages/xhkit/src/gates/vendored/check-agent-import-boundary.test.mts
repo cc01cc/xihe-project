@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-agent-import-boundary.test.mjs
-// sha256: 70627465c112dd59e9c2ae2f8f0b4c81fd2378e065a8a7043e10a14ec409b004  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 正文与上游逐字节相同
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：测试随实现本地化
 /**
  * task-700｜check-agent-import-boundary.mjs 的正反分支测试（node --test）。
  *

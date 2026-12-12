@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// vendored — 禁止手改
-// upstream: internal/A03-xihe/scripts/check-a11y-name-snapshot.mjs
-// sha256: 363387471890f054de7fc51de83703620b8107ef65151e198194baac7c7b749f  synced: 2026-11-27
-// 改上游后重跑: task-1322 vendor-copy2.mjs ｜ 本副本另含 --root 覆写，正文与上游有差异
+// local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
+// origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
+// 分叉：本副本另含 --root 覆写
 /**
  * task-762（W2 / P2-3）：可访问名称快照的独立校验入口。
  *
