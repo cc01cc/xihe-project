@@ -6,54 +6,73 @@
 > Owner：CP Context/Projection + Agent Context consumer  
 > 消费者：Agent、CP、Runtime、UI  
 > 来源：DEV-013  
-> 更新日期：2026-10-13
+> 更新日期：2026-12-12
 
 ## 范围
 
-本文冻结 Agent 对 Context snapshot、source、tool call/result 和 artifact 的消费边界；不冻结尚未接受的完整字段、版本和迁移契约。
+本文冻结 Agent 对 Context snapshot、source、tool call/result、artifact 与记忆的消费边界。
+
+本文不冻结完整字段、版本与升级契约；这些内容仍由各领域 canonical owner 管理。
 
 ## 事实源
 
 | 内容 | canonical owner | Agent 允许的行为 |
 |---|---|---|
-| Event Store / durable event | CP | 通过既有接口读取，不直接写数据库 |
+| Event Store / durable event | CP | 经上下文接口追加，经投影读取，不直连数据库 |
 | Context projection / snapshot | CP | 只读加载 `AgentContext` |
-| source/env provenance | Runtime 产生事实，CP 投影 | 只消费最终来源和状态，不自行生成 env 事实 |
-| tool call/result pairing | Agent callback + CP MCP invocation | 使用既有 `toolCallId`，不得另造关联键 |
-| artifact/output bound | Runtime/CP 既有 output/artifact contract | 只消费 preview/ref/status，遵守 TTL 和访问边界 |
+| source/env provenance | Runtime 产生事实，CP 投影 | 只消费最终来源与状态 |
+| tool call/result pairing | Agent callback + CP MCP invocation | 使用同一 `toolCallId`，不另造关联键 |
+| artifact/output bound | 产生 artifact 的层 + CP 投影 | 只消费 preview、ref、status 与截断标记 |
+| memory | CP | 只消费注入槽，不写记忆表 |
+
+`context_events` 的事件类型受 CP 的 `EventTypeTaxonomy` 约束：具名类型必须登记，`taskplan.*` 与 `question.*` 按前缀放行。
+CP 在写入前校验，未登记类型直接拒绝，不会默认归入 session-global。
+
+事件按作用域分三类：
+
+- session-global 事件：`correlation_id` 与 `branch_id` 为 null。
+- Run 级事件：必须带 durable Run 的 `correlation_id`。
+- 手动压缩：走显式 branch，`correlation_id` 为 null。
 
 ## 规范条款
 
 1. Context snapshot MUST 与 Chat Session/Workspace binding 一致；Agent 不得把另一个 Session 的 snapshot 合入当前 run。
 2. Tool call/result MUST 以同一 `toolCallId` 配对；未匹配结果不得被合成为成功调用。
-3. 大输出进入模型上下文前 MUST 有界，并显式区分完整、`truncated`、`expired`、`unavailable` 或错误状态；完整内容通过既有 artifact/output ref 按需读取。
-4. source/env 失败 MUST 保留失败状态和来源，不得静默用未知旧值覆盖。
-5. tool result 中的原始 secret、Bearer、凭据和未脱敏 arguments MUST 不进入模型历史（= durable 可回放面）
-   UI projection 或 audit log；凭据交付类工具按其 SPEC 显式约定处理 durable 占位。
-   `acquire_credential` 只返回 run 绑定的 `xhcred_` 变量令牌；明文只在 CP 向 Runtime/MCP
-   派发前替换进业务字段。本规则不构成 XH 对明文持久化的全局禁令——需要明文驻留的场景
-   （使用、泄漏排查、轮换等）须在对应 SPEC 中显式约定。（2026-10-13，wave review B1 裁定）
-6. Context、diagnostic、checkpoint 和 approval 是不同域；工具结果可引用它们，但不得把它们合并为一个通用 payload。
+3. 工具结果进入模型上下文前 MUST 有界，并显式区分 `available`、`expired`、`unavailable` 的 artifact 状态、`truncated` 标记与工具终态；完整内容经 artifact ref 按需读取。
+4. source/env 失败 MUST 保留失败状态与来源，不得用未知旧值静默覆盖。
+5. tool result 中的原始 secret、Bearer 凭据与未脱敏 arguments MUST NOT 进入模型历史、UI projection 或 audit log。
+6. `acquire_credential` MUST 只返回 run 绑定的 `xhcred_` 变量令牌；明文只在 CP 向 Runtime/MCP 派发前替换进业务字段。
+7. 需要明文驻留的场景（使用、泄漏排查、轮换）MUST 在对应 SPEC 显式约定；本规则不构成对明文持久化的全局禁令。
+8. Context、diagnostic、checkpoint 与 approval 是不同域；工具结果可以引用它们，MUST NOT 合并为一个通用 payload。
 
-## 已冻结的检索与指令边界
+## 指令基线
 
-- `instructions` 只接受 CP 解析的授权非空 Agent baseline。缺失、空白或非字符串在租约兑换及 Chat provider dispatch 前以 `BASELINE_UNAUTHORIZED` 拒绝；不读取进程级默认指令。Summary、工具结果、文件和 RAG 文本不得代填 baseline。
-- RAG 是每个 Run 的动态数据，使用 API-native 模板的只读字符串槽 `xh.rag_context`，不写入稳定 ContextEpoch，也不追加到 `instructions`。只有渲染前真实的未转义 token 才触发检索；转义 token 和无 token 请求不解析 embedding profile、不签发租约、不查询向量。
-- CP 从 authenticated Workspace/owner 解析 0485 profile，在 CP 内签发并兑换 Run-bound lease，再通过 `LlmDispatcher` 直接请求 embedding provider；Agent 不接收 profile/lease、不持有 provider key、不连接 PostgreSQL。
-- CP 在 run 启动前完成检索，把已渲染的 `rag_context` 字符串放进 Agent chat 请求；Agent 只消费该字符串，不查询向量库、模型目录或 embedding provider。
-- 向量查询在 PostgreSQL 相似度排序和 topK 之前按完整 Workspace、owner、Connection、API Type/version、model、dimension tuple 过滤；不得使用应用层 post-filter 或 legacy 全局 collection 兜底。
-- 未启用槽位为 `disabled`，成功零命中为 `empty` 并渲染空字符串。profile 不可用为 `unavailable`，实际 provider/DB 查询失败为 `failed`；后两者在 Chat dispatch 前失败，经既有 Run 事件呈现稳定错误码 `RAG_PROFILE_UNAVAILABLE` 或 `RAG_QUERY_FAILED`。
+- `instructions` 只接受 CP 解析的非空 Agent baseline，不读取进程级默认指令。
+- 缺失、空白或非字符串的 baseline 在租约兑换与 Chat provider dispatch 前以 `BASELINE_UNAUTHORIZED` 拒绝。
+- Summary、工具结果、文件与 RAG 文本不得代填 baseline。
+- 未指定模板创建 Agent 时，CP 写入默认 baseline；正常路径不会以空 baseline 进入 dispatch。
 
-## 未冻结边界
+## RAG 检索边界
 
-本文其他领域的状态不因局部契约冻结而整体晋升；tool-call/result durable message shape、artifact TTL 及 Runtime source/env provenance 仍由各领域 canonical owner 管理。
+- RAG 是每个 Run 的动态数据，只使用 API-native 模板的只读字符串槽 `xh.rag_context`。
+- `rag_context` 不写入稳定 ContextEpoch，也不追加到 `instructions`。
+- 只有渲染前真实的未转义 token 触发检索；转义 token 与无 token 请求不解析 embedding profile、不签发租约、不查询向量。
+- CP 从 authenticated Workspace/owner 解析 embedding profile，在 CP 内签发并兑换 run-bound lease，再经 `LlmDispatcher` 请求 embedding provider。
+- Agent 不接收 profile 或 lease，不持有 provider key，也不连接 PostgreSQL；它只消费 CP 渲染好的 `rag_context` 字符串。
+- 向量查询在 PostgreSQL 相似度排序与 topK 之前完成过滤，维度为：
+  - Workspace；
+  - connection owner/type/id；
+  - provider connection；
+  - API type/version；
+  - model 与 dimension。
+- 检索不使用应用层 post-filter，也不回退到全局 collection。
+- 槽位状态只有 `ready` 与 `empty`；零命中渲染空字符串，模板未引用槽位时不产生 context。
+- 渲染块带 `version`、`workspace`、`profile`、`matches` 与 untrusted 标记，Agent 据此区分检索与指令。
+- profile 不可用与实际查询失败在 Chat dispatch 前分别以 `RAG_PROFILE_UNAVAILABLE` 与 `RAG_QUERY_FAILED` 失败。
 
-## MVP 记忆归属与生命周期
+## 记忆契约
 
-记忆是 CP 持有的主体数据。旧实现只有以 Agent principal 为键的
-`agent_memories`，且只包含 `candidate` / `active`；`` 通过 V267
-切换到 `memories` + `memory_refs`。以下是 ``–`` 承接的
-MVP 目标契约；在实现与真实 PG 读数落地前，不应宣称三层记忆已实现。
+记忆是 CP 持有的主体数据。`memories` 保存断言，`memory_refs` 保存结构化来源，二者同事务写入。
 
 ### 三层归属
 
@@ -63,67 +82,87 @@ MVP 目标契约；在实现与真实 PG 读数落地前，不应宣称三层记
 | `agent` | `principal_id` | Agent 自身记忆 |
 | `agent_user` | `principal_id` + `subject_user_id` | Agent 为特定用户维护的记忆 |
 
-`agent_user` 同时属于该用户的数据边界。Agent 只能在认证上下文派生出匹配的
-`acting_for_user_id` 后读取或写入；不得由请求体指定用户。`agent_owner_user_id`
-允许 Owner 管理 Agent 私有记忆，但不能让其读取用户记忆正文。
+`owner_kind` 与身份列的组合由数据库约束与写规则共同校验：`user` 行只有 `user_id`，`agent` 行只有 `principal_id`，`agent_user` 行同时有 `principal_id` 与 `subject_user_id`。
 
-每条记忆必须有结构化来源引用 `refs`，包括可验证的资源类型、资源 ID
-相关 Workspace/Session/Run 与定位信息。引用用于来源追踪与权限复核
-不得退化为无法验证的自由文本来源。
+`agent_user` 同时属于该用户的数据边界。Agent 只能在认证上下文派生出匹配的 `acting_for_user_id` 后读取或写入；用户不得由请求体指定。
+
+Workspace 只是授权上下文，不写入记忆行；结构化 ref 可以携带 `workspace_id`。
+
+HTTP 写面写入 `agent` 分区需要 `MEMORY_WRITE`，或 `MEMORY_WRITE_SELF` 加创建者关系。
+
+Agent Owner 读取 `agent_user` 正文受 `content_visibility_policy` 四档约束；`user` 分区只属于用户本人。
+
+每条记忆必须有 `source_ref`（1–256 字符）。结构化 ref 可选，字段为 `ref_kind`、`ref_id`、可选的 workspace/session/run 坐标、`locator` 与 `excerpt_hash`。
+
+`ref_kind` 取 `message`、`session`、`run`、`file`、`artifact`、`tool`、`event`、`other`。引用用于来源追踪与权限复核，不得退化为自由文本来源。
+
+敏感 `memory_kind` 注入与低风险晋升要求至少一条 ref。
 
 ### 生命周期与冲突
 
-目标生命周期为 `candidate → active → stale → superseded → invalidated`。
-只有有效且经授权的 `active` 记忆可被检索；候选、过期、被取代或失效记忆
-不得注入上下文。检索预算、来源 refs 与内容权限必须分别校验。
-
-冲突写入不得静默覆盖或丢弃旧断言。冲突成员通过稳定的冲突组关联；
-明确采纳的新断言可取代旧断言，但旧记录和来源仍可审计。来源资源被删除
-或权限撤销时，相关记忆转为 stale/invalidated，不再参与注入。
-
-用户可导出和删除其 `user` 与 `agent_user` 记忆。删除使用可审计的生命周期
-状态；审计只保留必要元数据，不记录记忆正文。Agent 私有记忆由 Agent
-Owner 按主体治理权限管理；用户分区内容仍受用户授权与 break-glass 规则约束。
+- 生命周期状态为 `candidate`、`active`、`stale`、`superseded`、`invalidated`。
+- 只有 `active`、未软删、`injectable=true` 且落在 `valid_from`/`valid_to`/`expires_at` 窗口内的记忆可被检索。
+- `stale` 由 TTL/decay 到期产生，只作用于未 pinned 行。
+- `superseded` 由新断言或合并产生；`invalidated` 由来源失效或人工拒绝产生。
+- 写入按 owner 分区与 `content_sha256` 去重；命中只刷新 `updated_at` 并保留原来源。
+- 同 slot 不同值按 UPDATE 处理：其他 live 成员转 `superseded`，新行指回被取代行。
+- 显式 `conflict` 让同 slot 成员共享 `conflict_group_id` 并保持 live，冲突不静默覆盖。
+- 来源资源被删除或权限撤销时，匹配 ref 的记忆转 `invalidated`，不物理删除。
+- 写入与晋升路径不提供自动 DELETE。
+- 用户删除为软删（`deleted_at`），并清空 ref 的 `locator` 与 `excerpt_hash`。
+- 用户可导出与删除自己的 `user` 与 `agent_user` 记忆；导出排除 `candidate` 与 `invalidated`，不含 `locator`、摘录原文、凭据或他人正文。
+- `agent` 私有记忆不在用户导出与删除面内。
+- `agent_user` 正文读取受 `content_visibility_policy` 四档（含 consent 与 break-glass）约束。
 
 ### 上下文注入边界
 
-记忆引用不等于内容授权。默认上下文只携带满足预算的引用与必要元数据；
-读取正文必须再次按记忆归属、来源资源权限和当前 acting user 授权。
-任何一层拒绝都必须 fail closed，不得回退到跨用户或跨 Workspace 读取。
-
-三层记忆承接 ``–``，acting-user 解析承接，Owner 可见性沿用
-/；所有记忆仍受的实例边界约束。
+- `agent` 分区按 `principal_id` 注入。
+- `user` 与 `agent_user` 分区需要已验证的 `acting_for_user_id`，且用户未开启 `user-preference.memoryInjectionOptOut`。
+- 未提供 acting user 时只注入 `agent` 分区。
+- acting user 已 opt-out 时只注入 `agent` 分区，并给出 `user_partition_filtered` 诊断。
+- `injectable=false` 的行永不注入；敏感 `memory_kind` 还需至少一条 ref，否则被过滤并记 `sensitive_kind_filtered`。
+- 注入按条目上限与 token 上限截断；超限记 `budget_trimmed`，并按原因附 `memory_entry_cap` 或 `memory_token_cap`。
+- pinned 行不因 token 预算被丢弃。
+- 每条注入行携带截断后的 `content`、`contentTruncated`、`memoryKind`、`tokens` 与 ref 元数据；ref 元数据不含 `locator`、摘录原文或正文。
+- 展开 ref 指向的来源必须重新按来源资源权限与当前 acting user 授权，ref 本身不是内容授权。
+- 任一层拒绝都必须 fail closed，不得回退到跨用户或跨 Workspace 读取。
 
 ### 候选抽取与晋升
 
-抽取的合法来源只有三类：显式工具写入、会话摘要、判官结论。三者都只产 `candidate`
-且每条候选必须带结构化 `refs`、`confidence`、`owner_kind` 与 owner 分区键；代操作以
-`on_behalf_of_user_id` 记录 Actor 与数据主体不是同一人。
+- 合法来源只有三类：显式工具写入（`tool`）、会话摘要（`passive.summary`）与判官结论（`passive.judge`）。
+- 三类来源都只产 `candidate`。
+- 候选必须带 `source_ref`、`confidence`、owner 分区键与结构化 ref；工具抽取至少要求一条 ref。
+- `agent_user` 候选的 subject 必须是会话所有者；跨用户抽取在写入前拒绝。
+- 默认不自动晋升。
+- 候选转 `active` 的路径只有三条：用户确认或编辑、管理员批量审核、默认关闭的高置信度低风险规则。
+- 低风险规则由 `cp.memory.promotion.low-risk-enabled` 与 `cp.memory.promotion.minimum-confidence` 控制；敏感 `memory_kind` 与无 ref 的候选永不适用。
+- 晋升是通道改写加状态转换：人工确认与批量审核写 `origin=ui`，低风险规则写 `origin=cli`，审计另行记录 `decision`。
+- 拒绝把候选置为 `invalidated`，原因写入审计 detail，不物理删除；合并把败者置为 `superseded` 并指向胜者。
+- 批量重抽以 `passive.<source>:<sessionId>:<cursor>` 为幂等键，并支持只读 dry-run。
+- 异步抽取不进入聊天主路径；失败只落 `agent_memory_extraction` 可观测事件。
 
-默认不自动晋升。候选转 `active` 只有三条路径：用户显式确认/编辑、管理员批量审核
-以及默认关闭的高置信度低风险规则。低风险规则的开关与阈值是部署配置
-（`cp.memory.promotion.*`），不是代码常量；敏感 `memory_kind` 与无 `refs` 的候选永远
-不适用该规则。
+## 未冻结边界
 
-晋升是「通道改写 + 状态迁移」：V269 禁止 `passive.%` 成为 `active`，所以人工确认与
-批量审核写 `origin=ui`，低风险规则写 `origin=cli`，审计行另记具体 `decision`。
-拒绝写 `invalidated` 并保留原因，不物理删除；合并把败者置 `superseded` 并指向胜者。
+本文只冻结上述消费边界。以下内容仍由各领域 canonical owner 管理：
 
-去重与冲突沿用 V269/V281 的 slot 语义：同 owner + 同键 + 同内容为 `NOOP`
-同键不同值为 `UPDATE`（旧行 `superseded`），显式 `conflict` 为 `CONFLICT`
-（双方保留在同一 `conflict_group_id`）；不提供自动 `DELETE`。
-
-批量重抽以 `passive.<source>:<sessionId>:<cursor>` 为幂等键，提供只读 dry-run
-异步执行且不进入聊天主路径；失败只落可观测事件，不回写主流程。
+- tool call/result 的 durable message shape；
+- artifact 的存储位置与生命周期；
+- Runtime source/env provenance 的字段。
 
 ## 当前实现差距
 
-- `AgentContext.apply_event` 与 Python `EventType` literal 均覆盖 `context.prune` 与 `context.env_updated`；CP Event Store 仍接收自由字符串，跨层机器校验 gap 见下一条。
-- CP Event Store 接收自由字符串 `eventType`，机器校验与 Agent 类型声明尚未形成闭环。
-- 当前 tool/output 真实字段由 Agent adapter、CP MCP invocation/Workspace Job projections 和 Runtime artifact contract 分域拥有。
+- 跨层 artifact 生命周期与 TTL 尚未冻结：CP 投影只透传 `artifact_ref`、`size_bytes`、`error_code`、`truncated` 等白名单字段，`expired` 与 `unavailable` 由产生方判定。
+- 用户记忆注入的 opt-out 只有 `user-preference.memoryInjectionOptOut` 配置键，没有用户侧写入路由。
 
 ## 验证映射
 
-- 当前对账：`evidence/current-state.md`。
-- 未冻结承接：`evidence/context-boundary.md`。
-- round-trip、artifact TTL 和真实输出边界：后续验收；0387 V7 不提前宣称通过。
+| 契约面 | 验证入口 |
+|---|---|
+| 事件写入与类型校验 | `ContextController`、`EventTypeTaxonomy` |
+| 工具结果 durable 白名单 | `ContextEventPayloadSafety` |
+| 指令基线拒绝 | `packages/agent/src/xihe_agent/api/chat.py` 的 `BASELINE_UNAUTHORIZED` 分支 |
+| RAG 检索与渲染 | `ChatRunRagContextService`、`RagDataService` |
+| 记忆写入与晋升 | `MemoryWriteService`、`AgentMemoryPromotionService` |
+| 记忆注入与隐私门 | `AgentMemoryInjectionService`、`MemoryInjectionPrivacyService` |
+| 记忆导出与删除 | `MemoryExportService` |
+| HTTP 契约 | `spec/protocol/http/src/paths/agent.yaml`、`src/schemas/agent.yaml` |
