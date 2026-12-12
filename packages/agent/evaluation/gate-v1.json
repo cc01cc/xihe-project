@@ -21,16 +21,16 @@
       "type": "zero_failure",
       "owner": "XH agent owner",
       "rationale": "v1 只有 2 个被评测类别、样本小；任何 hard assertion 回归即阻断，不设百分比阈值",
-      "source": "plans/archive/PLAN-0511-XH-agent-evaluation-suite/evidence/threshold-candidate.md",
-      "repeatWindow": "0511 r1/r2/r3 三连跑 + 1 候选模型（2026-10-17），判定零波动"
+      "source": "recorded evaluation baseline runs",
+      "repeatWindow": "three consecutive baseline runs; zero variance"
     },
     {
       "metricId": "not-evaluated-not-increased",
       "type": "not_evaluated_le_baseline",
       "owner": "XH agent owner",
       "rationale": "可评测性不得缩水：not_evaluated 数超过基线即为质量门失败",
-      "source": "plans/archive/PLAN-0511-XH-agent-evaluation-suite/evidence/threshold-candidate.md",
-      "repeatWindow": "0511 四批次基线 not_evaluated 恒为 2（2026-10-17）"
+      "source": "recorded evaluation baseline runs",
+      "repeatWindow": "four baseline batches; not_evaluated count stable"
     }
   ]
 }

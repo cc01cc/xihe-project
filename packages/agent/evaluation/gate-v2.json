@@ -27,8 +27,8 @@
       "expected_attempts": 1,
       "owner": "XH agent owner",
       "rationale": "invariant 任务由脚本化 provider 驱动、输入确定，任一 attempt 失败即机制回归；不给百分比阈值留缓冲",
-      "source": "plans/PLAN-0540-XH-llm-test-determinism/design.md",
-      "repeat_window": "同 commit invariant lane 3 连跑（2026-10-22）全部 RUN_BUDGET_EXHAUSTED、A1/A2/A3 全过"
+      "source": "evaluation determinism baseline",
+      "repeat_window": "three consecutive invariant-lane runs on the same commit"
     },
     {
       "metric_id": "behavior_rate_min",
@@ -39,8 +39,8 @@
       "expected_attempts": 5,
       "owner": "XH agent owner",
       "rationale": "固定 5 次尝试，允许 1 次模型波动（4/5=0.8）；有效样本少于 3 次时比率不可信，判 infra_insufficient 而非假绿",
-      "source": "plans/PLAN-0540-XH-llm-test-determinism/design.md",
-      "repeat_window": "M4 3–5 轮 behavior baseline 校准（2026-10-22）"
+      "source": "evaluation determinism baseline",
+      "repeat_window": "3–5 behavior baseline calibration rounds"
     },
     {
       "metric_id": "expected_task_status",
@@ -48,8 +48,8 @@
       "scope": "all",
       "owner": "XH agent owner",
       "rationale": "预期 not_evaluated 的任务一旦 failed 即质量门失败；候选 not_evaluated 数超过基线视为可评测性缩水",
-      "source": "plans/archive/PLAN-0511-XH-agent-evaluation-suite/evidence/threshold-candidate.md",
-      "repeat_window": "0511 四批次基线 not_evaluated 恒为 1（tool_authorization；2026-10-22 按 v2 清单重算）；PLAN-0630 M4 起 tool_authorization 类预期 not_evaluated 为 2（新增 delegation_budget_no_retry，同因 no_denial_observability，评测面落地前保持 not_evaluated）"
+      "source": "recorded evaluation baseline runs",
+      "repeat_window": "baseline batches; tool_authorization stays not_evaluated for no_denial_observability"
     }
   ]
 }
