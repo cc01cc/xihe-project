@@ -1091,7 +1091,7 @@ async function main() {
 
     if (plan.dirty && !options.allowDirty) {
         fail(
-            `A03 工作树不干净（task-749 前置要求 clean）：\n${plan.dirty}\n` +
+            `A03 工作树不干净（证据门要求 clean）：\n${plan.dirty}\n` +
                 "先提交/清理，或显式 --allow-dirty 承担 HEAD 绑定风险。",
         );
     }

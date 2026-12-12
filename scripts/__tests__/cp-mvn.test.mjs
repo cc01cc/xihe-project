@@ -87,7 +87,7 @@ test('cp-mvn: 直接 -Dxihe.target.dir 参数也必须走同一道护栏', { ski
 
 test('cp-mvn: 裸 mvn validate 对非法值先失败且不建仓库目录', { skip: !win }, () => {
     const repo = join(here, '..', '..', 'packages', 'control-plane')
-    const targetName = `task-1754-${String(Math.random()).slice(2, 10)}`
+    const targetName = `cp-mvn-${String(Math.random()).slice(2, 10)}`
     const illegal = `H:\\zeotmp\\${targetName}`
     const result = spawnSync(
         'cmd.exe',

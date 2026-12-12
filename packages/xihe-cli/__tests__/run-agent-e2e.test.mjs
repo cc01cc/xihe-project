@@ -194,7 +194,7 @@ test('run-agent-e2e: usage 2, scope gate 3, and a full A5+A6 pass against a fake
   assert.equal(usage, 2, 'missing --cp is a usage error');
 
   const scopeUnsupported = await main(['--cp', 'http://cp-fake', '--ui-workspace', 'ws-1', '--json'], { env, fetchImpl: fakeFetch });
-  assert.equal(scopeUnsupported, 3, 'CP without M1.2 must exit 3, not pass');
+  assert.equal(scopeUnsupported, 3, 'CP without the principal listing face must exit 3, not pass');
 
   scopeMode = 'ok'; // the principal listing face is delivered from here on
   const { runAgentE2E } = await import('../../xihe-cli/run-agent-e2e.mts');
