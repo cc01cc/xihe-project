@@ -27,8 +27,7 @@ Docker runs **only PostgreSQL**.
 The Control Plane, Agent, Runtime, and UI run as native processes started by mise.
 The UI uses port `12630` by default (stack-1); for parallel stacks, see
 [DEV-043 §4](docs/i18n/en/DEV-043-runtime-modes.md) "Parallel stacks".
-The full-Docker Compose entrypoint is retired (frozen 2026-10-07); daily work uses
-`mise run dev` only.
+The full-Docker Compose entrypoint is not supported; daily work uses `mise run dev` only.
 
 Run these commands after startup as needed.
 `mise run dev` does not perform these steps automatically:
@@ -41,13 +40,18 @@ mise run reset-admin                # reset the local development admin password
 
 The first-run path (fresh instance to first reply) is in
 [DEV-033](docs/i18n/en/DEV-033-first-run-gold-path.md).
-**First use includes default seeding** (`FirstRunContentSeeder`): onboarding seeds a default workspace and default agent presets when enabled, or you can attach additional local directories via `direct_attach`.
+**First use includes default seeding** (`FirstRunContentSeeder`).
 
-**Installer sources live in `packages/pkg`**: `build-installer.mjs --stage-only`
-assembles the installable stage, `build-installer.mjs` builds the NSIS installer when
-`makensis` is available, and `launcher.mjs` is the dev/smoke supervisor. Artifacts land
-under `.tmp/pkg/` (gitignored). Build prerequisites and the verified first-run
-boundaries are in [DEV-043 §5 / packaged product](docs/i18n/en/DEV-043-runtime-modes.md).
+Onboarding seeds a default workspace and default agent presets when enabled. You can also attach additional local directories via `direct_attach`.
+
+**Installer sources live in `packages/pkg`.**
+
+- `build-installer.mjs --stage-only` assembles the installable stage.
+- `build-installer.mjs` builds the NSIS installer when `makensis` is available.
+- `launcher.mjs` is the dev/smoke supervisor.
+- Artifacts land under `.tmp/pkg/` (gitignored).
+
+Build prerequisites and the verified first-run boundaries are in [DEV-043 §5 / packaged product](docs/i18n/en/DEV-043-runtime-modes.md).
 
 For CLI commands, single-repository operation, or port and multi-stack details, see
 [DEV-002 Developer Guide](docs/i18n/en/DEV-002-developer-guide.md).
@@ -79,12 +83,13 @@ For CLI commands, single-repository operation, or port and multi-stack details, 
   `xihe_<n>`, stack secrets, and (stack 2 and above) `.xihe-stacks/<n>/{workspaces,logs,state}` roots.
   Start stacks on demand instead of keeping two resident stacks.
 
-Detailed contracts: [DEV-033](docs/i18n/en/DEV-033-first-run-gold-path.md) for first run,
-[DEV-017](docs/i18n/en/DEV-017-session-architecture.md) and [USER-001](docs/i18n/en/USER-001-user-guide.md)
-for TO/CC, [DEV-024](docs/i18n/en/DEV-024-authentication-matrix.md) and
-[DEV-040](docs/i18n/en/DEV-040-agent-identity.md) for credentials and Run Lease,
-[DEV-039](docs/i18n/en/DEV-039-principal-orchestration.md) for parent-child Runs, and
-[DEV-043 §4](docs/i18n/en/DEV-043-runtime-modes.md) for multi-stack operation.
+Detailed contracts:
+
+- [DEV-033](docs/i18n/en/DEV-033-first-run-gold-path.md) for first run.
+- [DEV-017](docs/i18n/en/DEV-017-session-architecture.md) and [USER-001](docs/i18n/en/USER-001-user-guide.md) for TO/CC.
+- [DEV-024](docs/i18n/en/DEV-024-authentication-matrix.md) and [DEV-040](docs/i18n/en/DEV-040-agent-identity.md) for credentials and Run Lease.
+- [DEV-039](docs/i18n/en/DEV-039-principal-orchestration.md) for parent-child Runs.
+- [DEV-043 §4](docs/i18n/en/DEV-043-runtime-modes.md) for multi-stack operation.
 
 ## 2. Architecture
 
@@ -140,14 +145,16 @@ Chat requests and SSE events use independent HTTP channels in opposite direction
 tool calls go through CP's MCP reverse proxy.
 
 The diagram shows the current reference assembly, not a language requirement.
-The language-neutral contract lives under `spec/` (HTTP, events, persistence,
-and fixtures); any implementation that satisfies that contract can fill a module slot.
+
+The language-neutral contract lives under `spec/` (HTTP, events, persistence, and fixtures); any implementation that satisfies that contract can fill a module slot.
+
 Java + Spring Boot is the current Control Plane reference implementation.
-The Go and MoonBit Control Plane implementations are partial research tracks,
-not production-equivalent replacements. UI, Agent, and Runtime labels below
-likewise describe the current reference implementations.
-This portability is about implementation language; PostgreSQL + pgvector remain
-the persistence contract for this milestone and are not implied to be swappable.
+
+The Go and MoonBit Control Plane implementations are partial research tracks, not production-equivalent replacements.
+
+UI, Agent, and Runtime labels below likewise describe the current reference implementations.
+
+This portability is about implementation language; PostgreSQL + pgvector remain the persistence contract for this milestone and are not implied to be swappable.
 
 **LLM egress is consolidated behind CP**: the Agent renders the request body for the
 selected apiType and sends it to CP's `/internal/v1/llm/dispatch`; CP forwards it to the
@@ -170,11 +177,15 @@ For protocol and module boundaries, see
 | Development tools | Build and local orchestration | Node.js, pnpm, Maven, uv, mise, Docker |
 
 Versions are authoritative only in each package manifest:
-`packages/ui/package.json`, `packages/agent/pyproject.toml`,
-`packages/control-plane/pom.xml`, `packages/control-plane-go/go.mod`,
-`packages/control-plane-moonbit/moon.mod`, and `packages/runtime/Cargo.toml`.
-This file does not copy version numbers; they have drifted here before.
-The toolchain pin is in `mise.toml` and `packages/runtime/rust-toolchain.toml`.
+
+- `packages/ui/package.json`
+- `packages/agent/pyproject.toml`
+- `packages/control-plane/pom.xml`
+- `packages/control-plane-go/go.mod`
+- `packages/control-plane-moonbit/moon.mod`
+- `packages/runtime/Cargo.toml`
+
+This file does not copy version numbers; use the manifests. The toolchain pin is in `mise.toml` and `packages/runtime/rust-toolchain.toml`.
 
 ## 4. Feature Status
 
@@ -183,16 +194,53 @@ This table gives conclusions by capability domain; per-item identifiers, error c
 acceptance evidence, and full boundaries live in the domain documents and are not
 repeated here.
 
-| Capability domain | Status | Available now | Main boundary | Details |
-|---|---|---|---|---|
-| Sessions and multi-principal collaboration | Limited | Sessions, attribution, mentions, Judge, delegation, per-Agent Session grants | No delegation across workspaces or instances | DEV-017, DEV-039 |
-| Authorization, approvals, and audit | Available | JWT auth, principals, policies, Session grants, checkpoints | Create, bind, and use are separately authorized | DEV-024, DEV-037, DEV-040 |
-| Model egress, tools, and streaming | Limited | CP dispatch, templates, Session-scoped MCP/tool/skill/credential grants, MCP proxy, SSE | Single `workingRoot` per Session; no per-root selection | DEV-013 §2.3, DEV-016 |
-| Context and Agent capabilities | Limited | Per-run Skill catalog snapshot paired with `skill_read`, memory slots, nested AGENTS.md JIT | No memory vector search; `toolMode=none` suppresses both catalog and `skill_read` | DEV-013, DEV-017 |
-| Workspace execution | Limited | `direct_attach` with `windows-mxc` or `windows-host` | Docker backend fully frozen; `windows-host` is a path guard, not a process sandbox | DEV-018, DEV-031 |
-| Files, knowledge, and multimodal input | Limited | Images, PDF, voice, RAG, KaTeX | Mermaid/OCR absent; one `workingRoot`; RAG needs an embedding profile | USER-001, DEV-010, DEV-018 |
-| UI and localization | Available | Themes, zh-Hans/en, multi-tab dock | Layout only in localStorage | DEV-010, DEV-011 |
-| Development, testing, and distribution | In progress | `mise run dev`, `xihe` CLI, `validate` | Packaging from `packages/pkg`; NSIS shell unverified | DEV-002, DEV-033 |
+**Sessions and multi-principal collaboration** — Limited
+
+- Available now: sessions, attribution, mentions, Judge, delegation, per-Agent Session grants.
+- Boundary: no delegation across workspaces or instances.
+- Details: DEV-017, DEV-039.
+
+**Authorization, approvals, and audit** — Available
+
+- Available now: JWT auth, principals, policies, Session grants, checkpoints.
+- Boundary: create, bind, and use are separately authorized.
+- Details: DEV-024, DEV-037, DEV-040.
+
+**Model egress, tools, and streaming** — Limited
+
+- Available now: CP dispatch, templates, Session-scoped MCP/tool/skill/credential grants, MCP proxy, SSE.
+- Boundary: single `workingRoot` per Session; no per-root selection.
+- Details: DEV-013 §2.3, DEV-016.
+
+**Context and Agent capabilities** — Limited
+
+- Available now: per-run Skill catalog snapshot paired with `skill_read`, memory slots, nested AGENTS.md JIT.
+- Boundary: no memory vector search; `toolMode=none` suppresses both catalog and `skill_read`.
+- Details: DEV-013, DEV-017.
+
+**Workspace execution** — Limited
+
+- Available now: `direct_attach` with `windows-mxc` or `windows-host`.
+- Boundary: Docker backend fully frozen; `windows-host` is a path guard, not a process sandbox.
+- Details: DEV-018, DEV-031.
+
+**Files, knowledge, and multimodal input** — Limited
+
+- Available now: images, PDF, voice, RAG, KaTeX.
+- Boundary: Mermaid/OCR absent; one `workingRoot`; RAG needs an embedding profile.
+- Details: USER-001, DEV-010, DEV-018.
+
+**UI and localization** — Available
+
+- Available now: themes, zh-Hans/en, multi-tab dock.
+- Boundary: layout only in localStorage.
+- Details: DEV-010, DEV-011.
+
+**Development, testing, and distribution** — In progress
+
+- Available now: `mise run dev`, `xihe` CLI, `validate`.
+- Boundary: packaging from `packages/pkg`; NSIS shell unverified.
+- Details: DEV-002, DEV-033.
 
 ## 5. Testing
 
@@ -204,7 +252,7 @@ mise run test:ui:changed      # run related UI unit tests from git diff
 # Also run test:agent / test:cp / test:runtime for changed modules.
 ```
 
-At closeout and milestones (L1/L2; record the trigger in the task record before running):
+At closeout and milestones (L1/L2; note the trigger in the change description first):
 
 ```bash
 mise run validate             # closeout aggregate (lint, types, build, tests, fixtures)
@@ -239,21 +287,11 @@ without an English version remain in the Chinese original.
 | [spec/README.md](spec/README.md) | Project-level contract entry; not rendered by the documentation site |
 | [AGENTS.md](AGENTS.md) | Development guide and project conventions |
 
-### MVP acceptance entry
+### Verification entry
 
-The MVP milestone is the only milestone; `M0`–`M4` are gates and `W1`–`W5` are acceptance
-dimensions. The acceptance entry is `internal/A03-xihe/milestones/`;
-the retired acceptance contract remains history only:
-
-```bash
-onekit a03 milestones list
-node A03-xihe/scripts/mvp-verify.mjs --help
-```
-
-`mvp-verify.mjs` reads `internal/A03-xihe/milestones/index.json` and the recorded
-frontmatter; its row set is exactly `MVP + M0–M4 + W1–W5`. Evidence is discovered under
-`internal/A03-xihe/evidence/YYYY-MM-DD-*`; `--contract` is retired and rejected.
-A dirty A03 tree downgrades any otherwise-PASS row to `IN_PROGRESS`, never PASS.
+The public verification entry is the `mise` command set above. The aggregate closeout
+command is `mise run validate`; the full non-E2E pass is `mise run validate:full`.
+A dirty tree downgrades any reported result to `IN_PROGRESS`, never PASS.
 
 ## 7. Philosophy
 
