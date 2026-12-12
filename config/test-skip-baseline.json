@@ -2,7 +2,7 @@
   "schema": "xh-test-skip-baseline/1",
   "generatedAt": "2026-12-09T23:42:26.734Z",
   "note": "Ratchet for skip/fixme/only/todo markers. only must be zero; widening needs a reviewed reason.",
-  "widenReason": "task-2219 splits fixme from skip; initial inventory",
+  "widenReason": "split fixme from skip; initial inventory",
   "widenAt": "2026-12-09T23:42:26.734Z",
   "layers": {
     "ui-unit": {

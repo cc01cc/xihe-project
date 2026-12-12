@@ -1,5 +1,5 @@
 {
-  // XH host E2E batch manifest (PLAN-0375 R4, BL-40).
+  // XH host E2E batch manifest.
   //
   // One batch = one isolated run with a single llm-mode. `--batch=<name>` on
   // xhkit l2 batch-plan and packages/xhkit/src/e2e-host.mts expand `specs`; the batch `llmMode` applies unless
@@ -7,7 +7,7 @@
   // live in the specs themselves: a run executes the cases whose gate matches
   // the selected mode and skips the rest (that is expected, not a failure).
   //
-  // PLAN-0664/BL-267: narrow a batch with --only=<full path|basename|unique substring>; a differing --llm-mode(or env) is refused.
+  // Narrow a batch with --only=<full path|basename|unique substring>; a differing --llm-mode(or env) is refused.
   //
   // Spec paths are relative to packages/ui (Playwright cwd).
   "batches": {
@@ -17,50 +17,28 @@
       "specs": ["e2e/real/ui-health.spec.ts", "e2e/real/chat-availability.spec.ts"]
     },
     "mock-full": {
-      "description": "host lane full suite in mock mode (0368/0369 baseline 41P/0F/30S)",
+      "description": "host lane in mock mode over the real specs",
       "llmMode": "mock",
-      // task-801: see the lane-membership note above "real-full".
+      // See the lane-membership note above "real-full".
       "specs": ["e2e[\\\\/]real[\\\\/](?!bl328-bl333-a11y-and-sse)"]
     },
-    // NOTE (2026-11-03): there is NO batch for `e2e/mock/**` and there cannot be one —
-    // the host runner appends `--grep @host` (playwright.config.ts:42) and **no mock spec
-    // carries that tag** (they stub every API via page.route, so they need no stack), so a
-    // batch would only ever report "No tests found". Run the mock lane standalone instead
-    // (Playwright starts its own `pnpm dev` webServer, no docker/CP required):
+    // There is no host batch for `e2e/mock/**`: the host runner appends `--grep @host`
+    // and no mock spec carries that tag (they stub every API via page.route), so a batch
+    // would only report "No tests found". Run the mock lane standalone; Playwright starts
+    // its own `pnpm dev` webServer:
     //
-    //   cd packages/ui && pnpm exec playwright test --config e2e/playwright.config.ts \
-    //       e2e/mock/approval.spec.ts                          # single spec
+    //   cd packages/ui && pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock
     //
-    // `--config` is mandatory (the config is under e2e/, not the package root) — omitting it
-    // silently drops baseURL/webServer and every `page.goto("/…")` fails with
-    // "Cannot navigate to invalid URL".
+    // `--config` is mandatory (the config lives under e2e/): without it baseURL/webServer
+    // are dropped and every `page.goto("/…")` fails with "Cannot navigate to invalid URL".
     //
-    // Known state at 2026-11-03 (whole lane, `playwright test --config e2e/playwright.config.ts e2e/mock`):
-    // 136 passed / 49 failed. The four cases this lane first surfaced are fixed; their root
-    // causes were **not** one missing fixture (corrected after trace-level diagnosis):
-    //   - approval.spec.ts "shows auto mode warning…" / "workspace chat keeps the auto warning…"
-    //     → product regression from PLAN-0626 M2-3 (`e0086773`): the only `policyStore.load()`
-    //       caller moved into the dock, which is closed by default, so `GET /policy/mode` was
-    //       never sent and the summary row read "未提供". Fixed in `SessionSettingsPanel.vue`.
-    //   - context-templates.spec.ts "chat binding selector…" → the summary row is a second
-    //     resolver instance and a successful rebind never reached the Session projection; the
-    //     stub's session GET also never reflected the PATCH. Fixed in `SessionContextTemplate.vue`
-    //     (+ `sessionStore.applySessionRecord`) and in the spec's session stub.
-    //   - approval.spec.ts "switching away from an awaiting session…" → fixture gap: the session
-    //     fixture dropped `agentPrincipalId`, so every send detoured into principal binding and no
-    //     `/chat` POST happened. Fixed in `e2e/mock/helpers/auth.ts` + the approval fixture.
-    // The remaining 49 failures are pre-existing and unrelated (config-settings, model-popover,
-    // policy-management, sse-liveness, workspace-* …); `screenshots.spec.ts` order-dependent
-    // "0 console errors" cases as well (settings-monitoring fails 3/3 in isolation on develop).
-    // task-801 lane-membership: Playwright treats each positional filter as a regex over
-    // **absolute file paths** (`playwright/lib/program.js:63`), so a directory batch can
-    // exclude a spec that belongs to another llm-mode. e2e-host.mjs has no `exclude` field
-    // yet; if it gains one, replace these patterns with an explicit exclusion list.
-    // `bl328-bl333-a11y-and-sse.spec.ts` declares `--llm-mode=approval` in its header and
-    // now runs in the `approval` batch. Sweeping it into mock/real makes the approval card
-    // provably absent => guaranteed red, so both directory batches subtract it here.
+    // Lane membership: Playwright treats each positional filter as a regex over absolute
+    // file paths, so a directory batch can subtract a spec owned by another llm-mode.
+    // `bl328-bl333-a11y-and-sse.spec.ts` declares `--llm-mode=approval` and runs in the
+    // `approval` batch; sweeping it into mock/real makes the approval card absent, so both
+    // directory batches subtract it explicitly.
     "real-full": {
-      "description": "host lane full suite on the real provider (key-gated; 0372 baseline 42P/0F/31S)",
+      "description": "host lane on the real provider (key-gated)",
       "llmMode": "real",
       "specs": ["e2e[\\\\/]real[\\\\/](?!bl328-bl333-a11y-and-sse)"]
     },
@@ -77,7 +55,7 @@
       ]
     },
     "approval": {
-      "description": "approval pass/reject/persist chain + BL-328/BL-333 approval-lane a11y/SSE cases",
+      "description": "approval pass/reject/persist chain plus approval-lane a11y/SSE cases",
       "llmMode": "approval",
       "specs": [
         "e2e/real/approval.spec.ts",
@@ -85,12 +63,12 @@
       ]
     },
     "credential-acquire": {
-      "description": "PLAN-0497 acquire_credential real chain: manual ask -> delivery -> memory-only value",
+      "description": "acquire_credential real chain: manual ask -> delivery -> memory-only value",
       "llmMode": "credential_acquire",
       "specs": ["e2e/real/credential-acquire.spec.ts"]
     },
     "credential-manager": {
-      "description": "PLAN-0498 credential manager UI: registration, role block (ceiling), binding, lease use and reveal",
+      "description": "credential manager UI: registration, role block (ceiling), binding, lease use and reveal",
       "llmMode": "credential_acquire",
       "specs": ["e2e/real/credential-manager.spec.ts"]
     },
@@ -105,7 +83,7 @@
       "specs": ["e2e/real/job-resume.spec.ts"]
     },
     "job-workspace-start": {
-      "description": "PLAN-0390 workspace job start: idempotency, real docker job, cursor, cancel, LOST",
+      "description": "workspace job start: idempotency, real docker job, cursor, cancel, LOST",
       "llmMode": "mock",
       "specs": ["e2e/real/plan0390-workspace-job-start.spec.ts"]
     },
@@ -130,17 +108,17 @@
       "specs": ["e2e/real/config-run-effective.spec.ts"]
     },
     "profile-effective": {
-      "description": "PLAN-0504: instance profile flows into the Agent snapshot; clearing fails closed",
+      "description": "instance profile flows into the Agent snapshot; clearing fails closed",
       "llmMode": "success",
       "specs": ["e2e/real/plan-0504-profile-effective.spec.ts"]
     },
     "run-budget": {
-      "description": "PLAN-0492 run budget exhaustion surface: config -> run failed -> takeover entry",
+      "description": "run budget exhaustion surface: config -> run failed -> takeover entry",
       "llmMode": "write_file",
       "specs": ["e2e/real/run-budget-exhaustion.spec.ts"]
     },
     "loop-guard": {
-      "description": "PLAN-0493 T3.2/T4.1 loop-guard stop over the scripted repeat fixture (fake LLM emits one identical glob call per turn)",
+      "description": "loop-guard stop over the scripted repeat fixture (fake LLM emits one identical glob call per turn)",
       "llmMode": "repeat",
       "specs": ["e2e/real/loop-guard.spec.ts"]
     },
@@ -150,22 +128,22 @@
       "specs": ["e2e/real/screenshots.spec.ts", "e2e/real/settings-visual.spec.ts"]
     },
     "session-monitor": {
-      "description": "PLAN-0507 right-panel session monitor: default-open, API cross-check, SSE-driven refresh, error/retry, stale recovery, mobile sheet",
+      "description": "right-panel session monitor: default-open, API cross-check, SSE-driven refresh, error/retry, stale recovery, mobile sheet",
       "llmMode": "mock",
       "specs": ["e2e/real/plan-0507-session-monitor.spec.ts"]
     },
     "transport": {
-      "description": "PLAN-0508 provider-wire transport telemetry: normal / slow-first-response / provider-failure attempts through the CP relay + monitor diagnostics",
+      "description": "provider-wire transport telemetry: normal / slow-first-response / provider-failure attempts through the CP relay + monitor diagnostics",
       "llmMode": "success",
       "specs": ["e2e/real/plan-0508-transport-telemetry.spec.ts"]
     },
     "workspace-members": {
-      "description": "PLAN-0565 workspace members: settings UI journey (add/remove/role matrix) + real-chain permission matrix",
+      "description": "workspace members: settings UI journey (add/remove/role matrix) + real-chain permission matrix",
       "llmMode": "mock",
       "specs": ["e2e/real/workspace-members.spec.ts"]
     },
     "native-compat": {
-      "description": "PLAN-0584 native CP: config JSON Schema API plus CP→Agent→Runtime write_file/SSE flow",
+      "description": "native CP: config JSON Schema API plus CP→Agent→Runtime write_file/SSE flow",
       "llmMode": "write_file",
       "specs": [
         "e2e/real/plan0584-native-config-schema.spec.ts",
@@ -195,7 +173,7 @@
       "evidence": ".local/evidence/l2-functional-{sha}/"
     },
     "session-matrix": {
-      "description": "PLAN-0658 session matrix real lane on the fake LLM: R1 multi human accounts (mutual visibility / @ mention / cc / non-participant denial), R2 TO speak-as wire, R3 three-role session visibility, R5 disabled-subject candidate/row filtering, R6 durable follow-up queue, R7 durable failure terminal, R8 refresh recovery (BL-228 guard), R9 reasoning durable parity",
+      "description": "session matrix real lane on the fake LLM: multiple human accounts (mutual visibility / @ mention / cc / non-participant denial), TO speak-as wire, three-role session visibility, disabled-subject candidate/row filtering, durable follow-up queue, durable failure terminal, refresh recovery, reasoning durable parity",
       "llmMode": "success",
       "specs": [
         "e2e/real/session-matrix-multi-account.spec.ts",

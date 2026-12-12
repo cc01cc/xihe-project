@@ -1,5 +1,5 @@
 {
-  "$comment": "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
+  "$comment": "固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
   "version": 1,
   "generatedBy": "packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline",
   "generatedAt": "2026-12-07",
@@ -40,7 +40,7 @@
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 126,
       "signature": "await page.waitForTimeout(100);",
-      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步 BL-348 采样探针与基准，采样器替换后删除条目"
+      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步采样探针与基准，采样器替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
@@ -58,7 +58,7 @@
       "file": "packages/ui/e2e/mock/bl556-mem-compare.spec.ts",
       "line": 145,
       "signature": "await page.waitForTimeout(100);",
-      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步 BL-348 采样探针与基准，采样器替换后删除条目"
+      "reason": "内存对照采样协议：每 100ms 连采 5 次取中位；改间隔必须同步采样探针与基准，采样器替换后删除条目"
     },
     {
       "file": "packages/ui/e2e/mock/measure-sse-connects.spec.ts",
@@ -76,229 +76,229 @@
       "file": "packages/ui/e2e/real/agent-config-shots.spec.ts",
       "line": 81,
       "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/agent-config-shots.spec.ts",
       "line": 98,
       "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat-interactions.spec.ts",
       "line": 52,
       "signature": "await page.waitForTimeout(800);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat-interactions.spec.ts",
       "line": 86,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat-interactions.spec.ts",
       "line": 90,
       "signature": "await page.waitForTimeout(800);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat-interactions.spec.ts",
       "line": 105,
       "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat-interactions.spec.ts",
       "line": 115,
       "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/chat.spec.ts",
       "line": 189,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/container-persistence.spec.ts",
       "line": 225,
       "signature": "if (remaining > 0) await page.waitForTimeout(remaining);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/container-persistence.spec.ts",
       "line": 352,
       "signature": "await page.waitForTimeout(SETTLED_READ_OFFSET_MS);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/journey-a.spec.ts",
       "line": 280,
       "signature": "await page.waitForTimeout(8000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/journey-a.spec.ts",
       "line": 283,
       "signature": "await page.waitForTimeout(2000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/mention-cursor-badge.spec.ts",
       "line": 85,
       "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/mention-cursor-badge.spec.ts",
       "line": 140,
       "signature": "await page.waitForTimeout(600);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/mobile-viewport.spec.ts",
       "line": 65,
       "signature": "await page.waitForTimeout(800);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/pdf-viewer.spec.ts",
       "line": 83,
       "signature": "await page.waitForTimeout(1000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0559-tabs.spec.ts",
       "line": 93,
       "signature": "await page.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0559-tabs.spec.ts",
       "line": 95,
       "signature": "await pageB.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0559-tabs.spec.ts",
       "line": 111,
       "signature": "await pageB.waitForTimeout(1500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0559-tabs.spec.ts",
       "line": 188,
       "signature": "await viewerPage.waitForTimeout(1200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0559-tabs.spec.ts",
       "line": 210,
       "signature": "await editorPage.waitForTimeout(800);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan-0750-v10-principal-missing.spec.ts",
       "line": 247,
       "signature": "await page.waitForTimeout(600);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan0572-toolcalls-refresh.spec.ts",
       "line": 161,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan0630-delegation-walkthrough.spec.ts",
       "line": 104,
       "signature": "await page.waitForTimeout(1_000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/plan0649-refusal-visible.spec.ts",
       "line": 423,
       "signature": "await page.waitForTimeout(2_000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/ui-baseline.spec.ts",
       "line": 590,
       "signature": "await page.waitForTimeout(pollMs);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/ui-baseline.spec.ts",
       "line": 1282,
       "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/ui-baseline.spec.ts",
       "line": 1437,
       "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 84,
       "signature": "await page.waitForTimeout(700);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 94,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 177,
       "signature": "await page.waitForTimeout(3000);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 197,
       "signature": "await page.waitForTimeout(1800);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 219,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 227,
       "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 235,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 310,
       "signature": "await page.waitForTimeout(400);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 315,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     },
     {
       "file": "packages/ui/e2e/real/x-demo-real-to-cc.spec.ts",
       "line": 327,
       "signature": "await page.waitForTimeout(500);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
+      "reason": "存量固定等待，只许降；归零后删除条目"
     }
   ]
 }
