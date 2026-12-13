@@ -4541,6 +4541,7 @@ export type I18nKey =
     | "validation.fieldInvalid"
     | "validation.fieldPattern"
     | "validation.fieldRequired"
+    | "validation.fieldTooLongHuge"
     | "validation.fieldTooLongLong"
     | "validation.fieldTooLongMedium"
     | "validation.fieldTooLongShort"

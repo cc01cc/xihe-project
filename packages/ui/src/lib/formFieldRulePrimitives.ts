@@ -24,6 +24,17 @@ export const nonEmpty = () => check((value: string) => value.length > 0, "requir
 export const noControl = () =>
     check((value: string) => !CONTROL_CHARACTERS.test(value), "control-character");
 
+/** C0/C1 里**多行文本仍然非法**的那部分：排除换行（\u000a）与制表（\u0009）。
+ *  单行输入的 `noControl()` 连换行一起拒（粘贴进来的换行不该留在单行框里）；
+ *  多行文本域则相反：换行是内容，不是脏东西。
+ */
+// eslint-disable-next-line no-control-regex -- 这里就是要拦 C0/C1（换行/制表除外）
+const TEXTAREA_CONTROL_CHARACTERS = /[\u0000-\u0008\u000b-\u001f\u007f]/;
+
+/** 多行文本域的控制字符检查（换行与制表合法）。 */
+export const textareaControl = () =>
+    check((value: string) => !TEXTAREA_CONTROL_CHARACTERS.test(value), "control-character");
+
 /**
  * 长度按 Unicode 码点计。
  *

@@ -51,7 +51,14 @@ export type FormFieldRuleId =
     | "url.optional"
     | "number.integer.required"
     | "number.integer.optional"
-    | "select.required";
+    | "select.required"
+    // 多行文本与布尔：单行的 `text.*` 带 `noControl()`（换行/制表一律拒），
+    // 套到 textarea 会把合法换行判成非法；这些字段另有 2000/20000 两档上限。
+    | "textarea.required.2000"
+    | "textarea.required.20000"
+    | "textarea.optional.2000"
+    | "textarea.optional.20000"
+    | "boolean.required";
 
 export type FieldIssueCode =
     | "required"

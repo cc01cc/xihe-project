@@ -8,7 +8,13 @@
 import { pipe, regex, string, trim } from "valibot";
 
 import type { FieldRuleSpec, FormFieldRuleId } from "./formFieldRules";
-import { codePointMax, customCheck, noControl, nonEmpty } from "./formFieldRulePrimitives";
+import {
+    codePointMax,
+    customCheck,
+    noControl,
+    nonEmpty,
+    textareaControl,
+} from "./formFieldRulePrimitives";
 
 /** 通用族 11 条；键集必须落在 `FormFieldRuleId` 里（`satisfies` 在类型层兜住）。 */
 export const GENERIC_FIELD_RULES = {
@@ -152,6 +158,58 @@ export const GENERIC_FIELD_RULES = {
         trim: true,
         messages: {
             required: "validation.fieldRequired",
+        },
+    },
+    // ── 多行文本 / 布尔 ──
+    // 判定差异只有两点：允许多行（换行与制表合法）、长度档按后端上限（2000 / 20000）。
+    "textarea.required.2000": {
+        id: "textarea.required.2000",
+        schema: pipe(string(), trim(), nonEmpty(), textareaControl(), codePointMax(2000)),
+        trim: true,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongLong",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    "textarea.required.20000": {
+        id: "textarea.required.20000",
+        schema: pipe(string(), trim(), nonEmpty(), textareaControl(), codePointMax(20000)),
+        trim: true,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongHuge",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    "textarea.optional.2000": {
+        id: "textarea.optional.2000",
+        schema: pipe(string(), trim(), textareaControl(), codePointMax(2000)),
+        trim: true,
+        messages: {
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongLong",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    "textarea.optional.20000": {
+        id: "textarea.optional.20000",
+        schema: pipe(string(), trim(), textareaControl(), codePointMax(20000)),
+        trim: true,
+        messages: {
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongHuge",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    "boolean.required": {
+        id: "boolean.required",
+        schema: pipe(string(), trim(), regex(/^(true|false)$/, "pattern")),
+        trim: true,
+        messages: {
+            pattern: "validation.fieldInvalid",
         },
     },
 } satisfies Partial<Record<FormFieldRuleId, FieldRuleSpec>>;
