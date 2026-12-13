@@ -3,10 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "XH developer CLI for A03 gate execution",
-  "bin": {
-    "xhkit": "./src/cli.mts"
-  },
+  "description": "Internal A03 gate scripts and local dev helpers (invoked directly by mise.toml)",
   "scripts": {
     "test": "cd ../.. && node --test \"packages/xhkit/src/**/*.test.mts\" \"packages/xhkit/src/**/*.test.mjs\" \"packages/xhkit/test/**/*.test.mts\"",
     "typecheck": "node ../ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"

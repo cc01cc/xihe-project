@@ -33,7 +33,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CODES, createReceipt } from '../../packages/xhkit/src/lib/gate-receipt.mts';
+import { CODES, createReceipt } from './gate-receipt.mts';
 import { parseTemplateCatalog, pickChatConnection, publishedTemplates } from './session-binding.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

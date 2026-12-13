@@ -7,7 +7,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CODES, VERDICTS, createReceipt, validateReceipt } from '../../packages/xhkit/src/lib/gate-receipt.mts';
+import { CODES, VERDICTS, createReceipt, validateReceipt } from './gate-receipt.mts';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 

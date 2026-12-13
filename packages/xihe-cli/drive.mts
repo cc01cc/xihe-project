@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CODES } from '../../packages/xhkit/src/lib/gate-receipt.mts';
+import { CODES } from './gate-receipt.mts';
 import { CliError, createDataClient, login, parseOptions } from './provider.mts';
 import { bindingRequestBody, resolveSessionBinding } from './session-binding.mjs';
 import { commandLine, driveReceiptDir, finalizeDriveReceipt } from './drive-receipt.mts';

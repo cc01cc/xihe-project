@@ -8,7 +8,7 @@ import {
   readLockHolder,
   releaseLock as releaseFileLock,
   tryCreateLock,
-} from '../../packages/xhkit/src/lib/file-lock.mts';
+} from './file-lock.mts';
 
 // Cross-process first-login single-flight.
 // N independent `xihe status` processes against a cold token cache would otherwise send

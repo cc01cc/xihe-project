@@ -1,5 +1,5 @@
-# A03 development entrypoints.
-# Gate execution and internal development commands live in packages/xhkit.
+# A03 development and gate entrypoints (single source of truth).
+# Internal helper scripts live in packages/xhkit/src/.
 
 [env]
 NODE_OPTIONS = "--max-old-space-size=2048"
@@ -37,10 +37,11 @@ dir = "packages/runtime"
 run = "pwsh -NoProfile -File scripts/worktree-env.ps1"
 dir = ".."
 
-[tasks.dev]
-run = "node packages/xhkit/src/cli.mts dev host"
+# --- Local single-stack dev ---
 
-# Internal orchestration for `mise run dev`; `mise run dev` is the only public dev entry.
+[tasks.dev]
+depends = ["dev:start"]
+
 [tasks."dev:start"]
 depends = ["dev:pg"]
 run = [{ tasks = ["dev:start:cp", "dev:start:agent", "dev:start:runtime", "dev:start:ui"] }]
@@ -52,44 +53,46 @@ run = "node packages/xhkit/src/stack-run.mts pg"
 run = "node packages/xhkit/src/wait-for-cp.mts"
 
 [tasks."dev:start:cp"]
-run = "node packages/xhkit/src/cli.mts dev cp"
+run = "node packages/xhkit/src/stack-run.mts cp"
 
 [tasks."dev:start:agent"]
 depends = ["dev:wait-cp"]
-run = "node packages/xhkit/src/cli.mts dev agent"
+run = "node packages/xhkit/src/stack-run.mts agent"
 
 [tasks."dev:start:runtime"]
-run = "node packages/xhkit/src/cli.mts dev runtime"
+run = "node packages/xhkit/src/stack-run.mts runtime"
 
 [tasks."dev:start:ui"]
-run = "node packages/xhkit/src/cli.mts dev ui"
+run = "node packages/xhkit/src/stack-run.mts ui"
 
 [tasks.xihe]
 run = "node packages/xihe-cli/bin.mjs"
 
 [tasks."dev:ui"]
-run = "node packages/xhkit/src/cli.mts dev ui"
+run = "node packages/xhkit/src/stack-run.mts ui"
 
 [tasks."dev:agent"]
-run = "node packages/xhkit/src/cli.mts dev agent"
+run = "node packages/xhkit/src/stack-run.mts agent"
 
 [tasks."dev:cp"]
-run = "node packages/xhkit/src/cli.mts dev cp"
+run = "node packages/xhkit/src/stack-run.mts cp"
 
 [tasks."dev:runtime"]
-run = "node packages/xhkit/src/cli.mts dev runtime"
+run = "node packages/xhkit/src/stack-run.mts runtime"
 
 [tasks."dev:stop"]
-run = "node packages/xhkit/src/cli.mts dev stop"
+run = "pwsh -NoProfile -File packages/xhkit/src/dev-host.ps1 -Stop"
 
 [tasks."dev:reset"]
-run = "node packages/xhkit/src/cli.mts dev reset"
+run = "pwsh -NoProfile -File packages/xhkit/src/dev-reset.ps1"
 
 [tasks."dev:import-config"]
-run = "node packages/xhkit/src/cli.mts dev import-config config.import.local.jsonc"
+run = "node packages/xhkit/src/dev-host-import-config.mts config.import.local.jsonc"
 
 [tasks."reset-admin"]
-run = "node packages/xhkit/src/cli.mts dev reset-admin -WriteBack"
+run = "pwsh -NoProfile -File packages/xhkit/src/reset-admin.ps1 -WriteBack"
+
+# --- Build ---
 
 [tasks.build]
 depends = ["build:ui", "build:runtime"]
@@ -102,6 +105,8 @@ dir = "packages/ui"
 run = "node ../../packages/xhkit/src/gates/cargo-run.mts build --release --features mxc-sdk-isolation-session"
 dir = "packages/runtime"
 
+# --- Tests ---
+
 [tasks.test]
 depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:xhkit", "test:cli"]
 
@@ -109,15 +114,10 @@ depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:xhkit",
 run = "pnpm run test:unit"
 dir = "packages/ui"
 
-# Declared as the incremental UI test entry in A03-xihe/AGENTS.md §上手与命令.
-# Delegates to vitest's own `--changed` (git diff based); shared entry files fall back
-# to a full run through `forceRerunTriggers` in packages/ui/vite.config.ts. When no
-# spec is affected vitest prints "No affected test files found" and exits 0.
 [tasks."test:ui:changed"]
 run = "pnpm exec vitest run --changed"
 dir = "packages/ui"
 
-# Fixture self-tests; run before touching packages/ui/e2e/fixtures/.
 [tasks."test:e2e:fixtures"]
 run = "pnpm run test:e2e:fixtures"
 dir = "packages/ui"
@@ -127,7 +127,7 @@ run = "uv run pytest"
 dir = "packages/agent"
 
 [tasks."test:cp"]
-run = "node ../../packages/xhkit/src/cp-test-run.mts"
+run = "mvn test -DfailIfNoTests=true"
 dir = "packages/control-plane"
 
 [tasks."test:cp:migration"]
@@ -164,20 +164,60 @@ run = "node --test \"packages/xihe-cli/__tests__/**/*.test.mjs\""
 [tasks."test:xhkit"]
 run = "pnpm --dir packages/xhkit test"
 
-[tasks.lint]
-run = "node packages/xhkit/src/cli.mts gate run lint"
+# --- Gates & Lint ---
 
-[tasks.validate]
-run = "node packages/xhkit/src/cli.mts gate run --all"
+[tasks."lint:ui"]
+run = "pnpm run lint"
+dir = "packages/ui"
 
-[tasks."validate:ci"]
-run = "node packages/xhkit/src/cli.mts gate run check:ci"
+[tasks."lint:agent"]
+run = ["uv run ruff check", "uv run mypy src/", "uv run pylint src", "uv run pylint tests --disable=all --enable=too-many-lines --max-module-lines=800"]
+dir = "packages/agent"
 
-[tasks."validate:full"]
-depends = ["validate", "validate:ci", "test:runtime", "test:integration"]
+[tasks."lint:cp"]
+run = ["mvn checkstyle:check \"-Dxihe.build.suffix=-lint\"", "node ../xhkit/src/gates/check-cp-baseline.mts --checkstyle"]
+dir = "packages/control-plane"
+
+[tasks."lint:runtime"]
+run = [
+  "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check",
+  "node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings",
+  "node ../../packages/xhkit/src/gates/check-rust-length.mts",
+]
+dir = "packages/runtime"
+
+[tasks."lint:scripts"]
+run = "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg"
+
+[tasks."lint:log-secrets"]
+run = "node packages/xhkit/src/gates/scan-log-secrets.mts"
+
+[tasks."check:types"]
+run = ["pnpm --dir packages/ui run typecheck", "pnpm --dir packages/ui run typecheck:e2e"]
 
 [tasks."check:openapi"]
-run = "node packages/xhkit/src/cli.mts gate run check:openapi"
+run = "node packages/xhkit/src/gates/validate-openapi.mts"
+
+[tasks."check:migrations"]
+run = "node packages/xhkit/src/gates/check-migration-numbers.mts"
+
+[tasks."check:ports"]
+run = "node packages/xhkit/src/gates/check-ports-parity.mts --require-mirror"
+
+[tasks."check:public-provenance"]
+run = "node packages/xhkit/src/gates/check-public-provenance.mts"
+
+[tasks.lint]
+depends = ["lint:ui", "lint:agent", "lint:cp", "lint:runtime", "lint:scripts", "lint:log-secrets"]
+
+[tasks.validate]
+depends = ["lint", "check:types", "check:openapi", "check:migrations", "check:ports", "check:public-provenance"]
+
+[tasks."validate:ci"]
+depends = ["validate"]
+
+[tasks."validate:full"]
+depends = ["validate", "test:runtime", "test:integration"]
 
 [tasks.typecheck]
 depends = ["typecheck:ui", "typecheck:xhkit"]

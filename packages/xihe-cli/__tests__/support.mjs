@@ -16,7 +16,7 @@ import { HELP_GROUPS } from '../../xihe-cli/help.mts';
 import { login, promptSecret, readResponseText } from '../../xihe-cli/provider.mts';
 import { clearToken, readStore } from '../../xihe-cli/token-store.mts';
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from '../../../packages/xhkit/src/lib/stack-set.mts';
-import { createReceipt, validateReceipt } from '../../../packages/xhkit/src/lib/gate-receipt.mts';
+import { createReceipt, validateReceipt } from '../gate-receipt.mts';
 import {
   DRIVE_GATE,
   buildDriveReceipt,

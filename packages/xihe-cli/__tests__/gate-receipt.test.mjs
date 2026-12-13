@@ -17,7 +17,7 @@ import {
     parseVitest,
     receiptFromRun,
     validateReceipt,
-} from "./gate-receipt.mts";
+} from "../gate-receipt.mts";
 
 const OUT_OXFMT_OK = "\nAll matched files use the correct format.\nFinished in 45ms on 8 files using 32 threads.\n";
 const OUT_OXLINT = "Found 0 warnings and 0 errors.\nFinished in 150ms on 1 file with 220 rules using 32 threads.\n";

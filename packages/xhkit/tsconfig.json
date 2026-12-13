@@ -13,12 +13,7 @@
     "typeRoots": ["../ui/node_modules/@types"]
   },
   "include": [
-    "src/cli.mts",
-    "src/context.mts",
-    "src/dev.mts",
-    "src/gate.mts",
-    "src/registry.mts",
-    "src/runner.mts",
-    "src/tool.mts"
+    "src/paths.mts",
+    "src/gates/check-migration-numbers.mts"
   ]
 }

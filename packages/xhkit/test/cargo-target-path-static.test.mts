@@ -10,7 +10,6 @@ const CARGO_RUN = resolve(A03_ROOT, 'packages/xhkit/src/gates/cargo-run.mts');
 const WORKTREE_ENV = resolve(WORKSPACE_ROOT, 'scripts/worktree-env.ps1');
 const SCAN_ROOTS = [
   resolve(WORKSPACE_ROOT, 'scripts'),
-  resolve(A03_ROOT, 'scripts'),
   resolve(A03_ROOT, 'packages/xhkit/src'),
 ];
 const SKIP_DIRS = new Set(['.git', 'dist', 'fixtures', 'node_modules', 'target']);
