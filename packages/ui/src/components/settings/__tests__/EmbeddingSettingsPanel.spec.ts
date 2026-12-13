@@ -20,7 +20,6 @@ import { toast } from "vue-sonner";
 import type * as providerConnectionServiceModule from "../../../services/providerConnectionService";
 import type * as embeddingProfileModule from "../../../services/embeddingProfile";
 import type * as apiModule from "../../../composables/api";
-import type * as vueI18nModule from "vue-i18n";
 
 vi.mock("../../../services/providerConnectionService", () => ({
     listProviderConnections:
@@ -53,7 +52,7 @@ vi.mock("vue-sonner", () => ({
  * （`Tests no tests`，不是某条用例红）。形态照抄仓内先例
  * `src/components/__tests__/WorkspacePicker.spec.ts`。</p>
  */
-vi.mock<typeof vueI18nModule>("vue-i18n", async (importOriginal) => ({
+vi.mock("vue-i18n", async (importOriginal) => ({
     ...(await importOriginal()),
     useI18n: () => ({ t: (key: string) => key }),
 }));

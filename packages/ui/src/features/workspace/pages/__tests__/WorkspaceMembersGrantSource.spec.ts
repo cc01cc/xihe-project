@@ -5,9 +5,10 @@ import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "@/i18n";
 import { useAuthStore } from "@/stores/auth";
 import WorkspaceMembersView from "../WorkspaceMembersView.vue";
+import type * as vueRouterModule from "vue-router";
 
 vi.mock("vue-router", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("vue-router")>()),
+    ...(await importOriginal<typeof vueRouterModule>()),
     useRoute: () => ({ params: { workspaceId: "ws1" }, query: {} }),
     useRouter: () => ({ push: vi.fn<() => void>(), replace: vi.fn<() => void>() }),
     RouterLink: { template: "<a><slot /></a>" },

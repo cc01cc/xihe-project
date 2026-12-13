@@ -71,7 +71,7 @@ function call(handler: ApiHandler, url: string, method = "GET", body?: unknown):
     });
 }
 
-const handler = mountApiHandler();
+const mockApiHandler = mountApiHandler();
 const LIST = "/provider-connections";
 const rows = (body: unknown) =>
     (body as { connections: Array<Record<string, unknown>> }).connections;
@@ -99,7 +99,7 @@ beforeEach(() => {
 
 describe("mock provider 连接夹具被路由消费（task-454）", () => {
     it("GET 回四行，scope 全大写 INSTANCE（不再是小写 instance 被当 USER 徽标）", async () => {
-        const answer = await call(handler, LIST);
+        const answer = await call(mockApiHandler, LIST);
         expect(answer.status).toBe(200);
         expect(rows(answer.body)).toEqual(providerConnectionRows());
         expect(rows(answer.body).length).toBe(4);
@@ -109,10 +109,10 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     it("≥2 条 INSTANCE chat 连接，且各带 ≥2 个 chat 模型（task-284 判据②a 数据面）", async () => {
-        const answer = await call(handler, LIST);
+        const answer = await call(mockApiHandler, LIST);
         const chat = chatRows(answer.body);
         expect(chat.length).toBeGreaterThanOrEqual(2);
-        const catalog = (await call(handler, "/models")).body as {
+        const catalog = (await call(mockApiHandler, "/models")).body as {
             providers: Record<
                 string,
                 {
@@ -148,7 +148,7 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
             "status",
             "revision",
         ];
-        const answer = await call(handler, LIST);
+        const answer = await call(mockApiHandler, LIST);
         for (const row of rows(answer.body)) {
             for (const key of required) expect(row, key).toHaveProperty(key);
         }
@@ -182,8 +182,8 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     it("POST 真的落库：201 回裸连接，且 GET 回读多一行（旧实现 200 但行数不变 = 假成功）", async () => {
-        const before = rows((await call(handler, LIST)).body).length;
-        const created = await call(handler, LIST, "POST", createInput());
+        const before = rows((await call(mockApiHandler, LIST)).body).length;
+        const created = await call(mockApiHandler, LIST, "POST", createInput());
         expect(created.status).toBe(201);
         const row = created.body as Record<string, unknown>;
         // 裸对象，不是 {connection:…} 信封（providerConnectionService.ts:77-84）。
@@ -191,48 +191,53 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
         expect(row.scope).toBe("INSTANCE");
         expect(row.status).toBe("UNVERIFIED");
         expect(row.revision).toBe(1);
-        const after = rows((await call(handler, LIST)).body);
+        const after = rows((await call(mockApiHandler, LIST)).body);
         expect(after.length).toBe(before + 1);
         expect(after.some((item) => item.id === row.id)).toBe(true);
     });
 
     it("POST 缺必填 / scope 非法 ⇒ 400 INVALID_REQUEST，且不落库", async () => {
-        const before = rows((await call(handler, LIST)).body).length;
-        const missing = await call(handler, LIST, "POST", { providerId: "anthropic" });
+        const before = rows((await call(mockApiHandler, LIST)).body).length;
+        const missing = await call(mockApiHandler, LIST, "POST", { providerId: "anthropic" });
         expect(missing.status).toBe(400);
         expect((missing.body as { code: string }).code).toBe("INVALID_REQUEST");
-        const badScope = await call(handler, LIST, "POST", createInput({ scope: "instance" }));
+        const badScope = await call(
+            mockApiHandler,
+            LIST,
+            "POST",
+            createInput({ scope: "instance" }),
+        );
         expect(badScope.status).toBe(400);
-        expect(rows((await call(handler, LIST)).body).length).toBe(before);
+        expect(rows((await call(mockApiHandler, LIST)).body).length).toBe(before);
     });
 
     it("PATCH 真的改值：label 变 + revision 递增 + 行数不变；未知 id ⇒ 404 CP 原码", async () => {
         const url = LIST + "/conn-claude-primary";
-        const patched = await call(handler, url, "PATCH", { label: "改名后的主连接" });
+        const patched = await call(mockApiHandler, url, "PATCH", { label: "改名后的主连接" });
         expect(patched.status).toBe(200);
         expect((patched.body as { label: string }).label).toBe("改名后的主连接");
         expect((patched.body as { revision: number }).revision).toBe(2);
-        const after = rows((await call(handler, LIST)).body);
+        const after = rows((await call(mockApiHandler, LIST)).body);
         expect(after.length).toBe(4);
         expect(after.find((row) => row.id === "conn-claude-primary")?.label).toBe("改名后的主连接");
-        const unknown = await call(handler, LIST + "/nope", "PATCH", { label: "x" });
+        const unknown = await call(mockApiHandler, LIST + "/nope", "PATCH", { label: "x" });
         expect(unknown.status).toBe(404);
         expect((unknown.body as { code: string }).code).toBe("PROVIDER_CONNECTION_NOT_FOUND");
     });
 
     it("DELETE 回 204 且真的少一行；未知 id ⇒ 404（不再 200 假成功）", async () => {
-        const removed = await call(handler, LIST + "/conn-claude-secondary", "DELETE");
+        const removed = await call(mockApiHandler, LIST + "/conn-claude-secondary", "DELETE");
         expect(removed.status).toBe(204);
-        const after = rows((await call(handler, LIST)).body);
+        const after = rows((await call(mockApiHandler, LIST)).body);
         expect(after.length).toBe(3);
         expect(after.some((row) => row.id === "conn-claude-secondary")).toBe(false);
-        const unknown = await call(handler, LIST + "/nope", "DELETE");
+        const unknown = await call(mockApiHandler, LIST + "/nope", "DELETE");
         expect(unknown.status).toBe(404);
         expect((unknown.body as { code: string }).code).toBe("PROVIDER_CONNECTION_NOT_FOUND");
     });
 
     it("verify 回 {connection, models}：有 key ⇒ READY，模型名与目录一致（UI 建改后立刻调它）", async () => {
-        const answer = await call(handler, LIST + "/conn-claude-primary/verify", "POST");
+        const answer = await call(mockApiHandler, LIST + "/conn-claude-primary/verify", "POST");
         expect(answer.status).toBe(200);
         const body = answer.body as {
             connection: Record<string, unknown>;
@@ -246,9 +251,9 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     it("新建手填模型连接：verify 回手填模型（目录里没有它，不跨连接借模型）", async () => {
-        const created = await call(handler, LIST, "POST", createInput());
+        const created = await call(mockApiHandler, LIST, "POST", createInput());
         const id = (created.body as { id: string }).id;
-        const verified = await call(handler, LIST + "/" + id + "/verify", "POST");
+        const verified = await call(mockApiHandler, LIST + "/" + id + "/verify", "POST");
         const body = verified.body as {
             connection: Record<string, unknown>;
             models: Array<{ name: string }>;
@@ -258,7 +263,7 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
     });
 
     it("delete-impact 回 12 字段（计数恒 0 是 mock 局限）；未知 id ⇒ 404", async () => {
-        const answer = await call(handler, LIST + "/conn-claude-primary/delete-impact");
+        const answer = await call(mockApiHandler, LIST + "/conn-claude-primary/delete-impact");
         expect(answer.status).toBe(200);
         const body = answer.body as Record<string, unknown>;
         expect(Object.keys(body).sort()).toEqual(
@@ -277,7 +282,7 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
         );
         expect(body.connectionId).toBe("conn-claude-primary");
         expect(body.blocked).toBe(false);
-        const unknown = await call(handler, LIST + "/nope/delete-impact");
+        const unknown = await call(mockApiHandler, LIST + "/nope/delete-impact");
         expect(unknown.status).toBe(404);
     });
 
@@ -285,22 +290,26 @@ describe("mock provider 连接夹具被路由消费（task-454）", () => {
         // 拿**真正未知**的 suffix 当「未实现」的例子（`api-type-change-impact` 已实现、回 200，
         // 不能再用它），三条判据（404 / CP 侧不懂的 code / 不通配 200）原样保留。
         // 数据/产品变了就改期望，而不是放宽：新 suffix 永远不该被实现。
-        const answer = await call(handler, LIST + "/conn-claude-primary/not-a-real-suffix");
+        const answer = await call(mockApiHandler, LIST + "/conn-claude-primary/not-a-real-suffix");
         expect(answer.status).toBe(404);
         expect((answer.body as { code: string }).code).toBe("MOCK_ENDPOINT_MISSING");
     });
 
     it("写面方法守卫：列表只接 GET/POST，item 只接 PATCH/DELETE（其余 ⇒ 404 不是 200）", async () => {
-        expect((await call(handler, LIST, "PUT", createInput())).status).toBe(404);
-        expect((await call(handler, LIST + "/conn-claude-primary", "POST")).status).toBe(404);
-        expect((await call(handler, LIST + "/conn-claude-primary/verify", "GET")).status).toBe(404);
+        expect((await call(mockApiHandler, LIST, "PUT", createInput())).status).toBe(404);
+        expect((await call(mockApiHandler, LIST + "/conn-claude-primary", "POST")).status).toBe(
+            404,
+        );
+        expect(
+            (await call(mockApiHandler, LIST + "/conn-claude-primary/verify", "GET")).status,
+        ).toBe(404);
     });
 
     it("复位回到种子四行（写面不污染下一个用例）", async () => {
-        await call(handler, LIST, "POST", createInput());
-        await call(handler, LIST + "/conn-claude-primary", "DELETE");
+        await call(mockApiHandler, LIST, "POST", createInput());
+        await call(mockApiHandler, LIST + "/conn-claude-primary", "DELETE");
         resetProviderConnectionFixture();
-        const after = rows((await call(handler, LIST)).body);
+        const after = rows((await call(mockApiHandler, LIST)).body);
         expect(after.length).toBe(4);
         expect(after.some((row) => row.id === "conn-claude-primary")).toBe(true);
     });
@@ -333,7 +342,7 @@ describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => 
     ];
 
     it("GET /provider-catalog：catalogRevision 在 enum 内，两个 provider 八项必填齐", async () => {
-        const answer = await call(handler, "/provider-catalog");
+        const answer = await call(mockApiHandler, "/provider-catalog");
         expect(answer.status).toBe(200);
         const body = answer.body as {
             catalogRevision: string;
@@ -347,14 +356,14 @@ describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => 
     });
 
     it("defaultApiType 是 supportedApiTypes 里的一对，且类型 id 与 /api-input-types 同源", async () => {
-        const catalog = (await call(handler, "/provider-catalog")).body as {
+        const catalog = (await call(mockApiHandler, "/provider-catalog")).body as {
             providers: Array<{
                 id: string;
                 defaultApiType: { apiTypeId: string; version: number };
                 supportedApiTypes: Array<{ apiTypeId: string; version: number }>;
             }>;
         };
-        const types = (await call(handler, "/api-input-types")).body as {
+        const types = (await call(mockApiHandler, "/api-input-types")).body as {
             types: Array<{ apiTypeId: string; version: number }>;
         };
         for (const provider of catalog.providers) {
@@ -378,7 +387,7 @@ describe("mock provider 目录形状照契约（task-284 ②a 前置）", () => 
     });
 
     it("credential.type 与 supports 用契约字段（不是 api_key / {chat,embedding,image}）", async () => {
-        const catalog = (await call(handler, "/provider-catalog")).body as {
+        const catalog = (await call(mockApiHandler, "/provider-catalog")).body as {
             providers: Array<{
                 credential: { type: string; required: boolean };
                 supports: Record<string, unknown>;
@@ -425,9 +434,9 @@ describe("mock provider 夹具镜像 CP 真源（task-457）", () => {
     }
 
     async function faces() {
-        const catalog = (await call(handler, "/provider-catalog")).body as CatalogShape;
-        const types = (await call(handler, "/api-input-types")).body as TypesShape;
-        const list = (await call(handler, "/provider-connections")).body as {
+        const catalog = (await call(mockApiHandler, "/provider-catalog")).body as CatalogShape;
+        const types = (await call(mockApiHandler, "/api-input-types")).body as TypesShape;
+        const list = (await call(mockApiHandler, "/provider-connections")).body as {
             connections: Array<{
                 id: string;
                 providerId: string;

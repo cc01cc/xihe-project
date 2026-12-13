@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createPinia } from "pinia";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
+import type * as vueI18nModule from "vue-i18n";
 
 const agentState = reactive({
     status: "idle",
@@ -20,7 +21,7 @@ vi.mock("../../../stores/session", () => ({
 }));
 // cad8e727 added useI18n() to the component setup; other specs mock vue-i18n the same way.
 vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("vue-i18n")>()),
+    ...(await importOriginal<typeof vueI18nModule>()),
     useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("../../../components/ui/sheet/Sheet.vue", () => ({

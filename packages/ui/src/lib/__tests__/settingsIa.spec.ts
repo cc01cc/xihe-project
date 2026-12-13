@@ -34,11 +34,10 @@ import {
     settingsDomainPath,
     settingsLayerForPath,
     settingsPageTitleKey,
-    type ConfigDomain,
     type SettingsLayer,
 } from "../settingsIa";
 // 需要区分「域宇宙」与「设置矩阵」——前者不缩减，后者只保留可见层。
-import { INSTANCE_DOMAINS } from "../../stores/config";
+import { INSTANCE_DOMAINS, type ConfigDomain } from "../../stores/config";
 
 /**
  * 层×域矩阵是路由注册、左栏与 404 判定的**同一份**来源。

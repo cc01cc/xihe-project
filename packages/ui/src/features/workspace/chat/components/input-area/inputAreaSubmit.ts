@@ -6,6 +6,15 @@ interface UploadResult {
     failed: { name: string; reason: string }[];
 }
 
+/** composer 交出去的提交载荷：位置参数会一路长到 5 个，收成一个对象再跨组件传。 */
+export interface ComposerSendPayload {
+    text: string;
+    attachments: AttachmentFile[] | undefined;
+    cc: string[] | undefined;
+    to: string[] | undefined;
+    draftRevision: number;
+}
+
 interface ComposerSubmitDeps {
     text: string;
     sessionId: string;
@@ -25,20 +34,8 @@ interface ComposerSubmitDeps {
     ccIds: readonly string[];
     toTargets: string[] | undefined;
     draftRevision: number;
-    emitSend: (
-        text: string,
-        attachments: AttachmentFile[] | undefined,
-        cc: string[] | undefined,
-        to: string[] | undefined,
-        draftRevision: number,
-    ) => void;
-    emitQueue: (
-        text: string,
-        attachments: AttachmentFile[] | undefined,
-        cc: string[] | undefined,
-        to: string[] | undefined,
-        draftRevision: number,
-    ) => void;
+    emitSend: (payload: ComposerSendPayload) => void;
+    emitQueue: (payload: ComposerSendPayload) => void;
 }
 
 /**
@@ -108,8 +105,20 @@ export async function submitComposer(deps: ComposerSubmitDeps): Promise<void> {
     const attachmentsPayload = uploadedForSubmit.length > 0 ? uploadedForSubmit : undefined;
     const ccPayload = deps.ccIds.length > 0 ? [...deps.ccIds] : undefined;
     if (deps.queueMode) {
-        deps.emitQueue(text, attachmentsPayload, ccPayload, deps.toTargets, deps.draftRevision);
+        deps.emitQueue({
+            text,
+            attachments: attachmentsPayload,
+            cc: ccPayload,
+            to: deps.toTargets,
+            draftRevision: deps.draftRevision,
+        });
     } else {
-        deps.emitSend(text, attachmentsPayload, ccPayload, deps.toTargets, deps.draftRevision);
+        deps.emitSend({
+            text,
+            attachments: attachmentsPayload,
+            cc: ccPayload,
+            to: deps.toTargets,
+            draftRevision: deps.draftRevision,
+        });
     }
 }

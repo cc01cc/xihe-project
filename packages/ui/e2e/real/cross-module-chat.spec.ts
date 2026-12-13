@@ -47,7 +47,7 @@ async function registerAndGetToken(request: APIRequestContext, name: string): Pr
 }
 
 test.describe("Cross-Module — Full Chain Chat", () => {
-    test("chat page loads after login", async ({ page }) => {
+    test("chat page loads after login", async ({ page, request }) => {
         const token = await registerAndGetToken(request, "chain");
         await page.addInitScript((t) => localStorage.setItem("xihe-token", t), token);
 
@@ -138,7 +138,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         expect(assistantMessages.some((text) => text.includes("[object Object]"))).toBe(false);
     });
 
-    test("mcp tools/list returns tools", async ({ page }) => {
+    test("mcp tools/list returns tools", async ({ page, request }) => {
         const auth = await registerAuth(request, "mcp-test");
         await page.addInitScript(
             ({ token, workspaceId }) => {
@@ -167,11 +167,11 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         const auth = await registerAuth(request, "mcp-persist"),
             token = auth.accessToken;
         await page.addInitScript(
-            ({ token, workspaceId }) => {
-                localStorage.setItem("xihe-token", token);
+            ({ token: seededToken, workspaceId: seededWorkspaceId }) => {
+                localStorage.setItem("xihe-token", seededToken);
                 localStorage.setItem(
                     "xihe-workspace",
-                    JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
+                    JSON.stringify({ id: seededWorkspaceId, name: "Default Workspace" }),
                 );
             },
             { token, workspaceId: auth.workspaceId },

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { i18n } from "../../../../i18n";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
@@ -28,7 +28,7 @@ const warnSpy = vi.spyOn(logger, "warn").mockImplementation(() => {});
 const RUN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const BASELINE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-let wrapper: VueWrapper | null = null;
+let mounted: ReturnType<typeof mount> | null = null;
 
 function document() {
     return {
@@ -108,13 +108,14 @@ function diffView(
 }
 
 function mountPanel(runId = RUN_ID) {
-    wrapper = mount(ProviderRequestFingerprintPanel, {
+    const wrapper = mount(ProviderRequestFingerprintPanel, {
         props: {
             runId,
             againstOptions: [{ runId: BASELINE_ID, label: "success" }],
         },
         global: { plugins: [i18n] },
     });
+    mounted = wrapper;
     return wrapper;
 }
 
@@ -123,15 +124,15 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    wrapper?.unmount();
-    wrapper = null;
+    mounted?.unmount();
+    mounted = null;
     vi.clearAllMocks();
     warnSpy.mockClear();
 });
 
 describe("ProviderRequestFingerprintPanel", () => {
     it("renders the six-layer fingerprint and request metadata for a captured run", async () => {
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
 
         expect(getFingerprint).toHaveBeenCalledWith(RUN_ID, { against: undefined });
@@ -173,7 +174,7 @@ describe("ProviderRequestFingerprintPanel", () => {
             available: false,
             reason: "not_captured",
         });
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
 
         expect(wrapper.find('[data-testid="provider-fingerprint-not-captured"]').exists()).toBe(
@@ -189,7 +190,7 @@ describe("ProviderRequestFingerprintPanel", () => {
                 request: requestMeta(),
             }),
         );
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
 
         const error = wrapper.find('[data-testid="provider-fingerprint-error"]');
@@ -202,7 +203,7 @@ describe("ProviderRequestFingerprintPanel", () => {
 
     it("keeps a retry path when the read fails and refetches on demand", async () => {
         getFingerprint.mockRejectedValueOnce(new Error("boom"));
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
 
         expect(wrapper.find('[data-testid="provider-fingerprint-retry"]').exists()).toBe(true);
@@ -216,7 +217,7 @@ describe("ProviderRequestFingerprintPanel", () => {
 
     it("renders the two-run layer diff with per-layer verdicts after picking a baseline", async () => {
         getFingerprint.mockResolvedValueOnce(view()).mockResolvedValueOnce(diffView());
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
 
         await setSelectValue(
@@ -245,7 +246,7 @@ describe("ProviderRequestFingerprintPanel", () => {
     });
 
     it("refetches when the selected run changes", async () => {
-        mountPanel();
+        const wrapper = mountPanel();
         await flushPromises();
         getFingerprint.mockResolvedValue(
             view({

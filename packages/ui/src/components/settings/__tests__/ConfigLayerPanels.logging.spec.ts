@@ -38,7 +38,8 @@ vi.mock("vue-sonner", () => ({
 
 function mockFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.includes("provider-catalog")) {
             return Promise.resolve(
                 new Response(JSON.stringify({ catalogRevision: "v3", providers: [] }), {

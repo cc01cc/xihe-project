@@ -33,8 +33,11 @@ async function runSelftest() {
     const startedAt = Date.now();
     let probeError = null;
     try {
-        await waitForServer(candidateBases(deadBase), null, REUSE_PROBE_TIMEOUT_MS, {
-            failFastWhenNoListener: true,
+        await waitForServer({
+            bases: candidateBases(deadBase),
+            child: null,
+            timeoutMs: REUSE_PROBE_TIMEOUT_MS,
+            options: { failFastWhenNoListener: true },
         });
     } catch (error) {
         probeError = error;
@@ -96,10 +99,11 @@ async function runSelftest() {
             }),
         JSON.stringify(launchOptions(parsedArgs)),
     );
+    const defaultLaunchOptions = JSON.stringify(launchOptions(parseArgs([])));
     check(
         "无 --chromium-arg 时 launch options 不带 args",
-        JSON.stringify(launchOptions(parseArgs([]))) === JSON.stringify({ channel: "chrome-beta" }),
-        JSON.stringify(launchOptions(parseArgs([]))),
+        defaultLaunchOptions === JSON.stringify({ channel: "chrome-beta" }),
+        defaultLaunchOptions,
     );
 
     // 焦点步骤的声明校验（纯函数，不需要浏览器）—— 每条都同时钉「合法形状」与「非法形状必须抛」，

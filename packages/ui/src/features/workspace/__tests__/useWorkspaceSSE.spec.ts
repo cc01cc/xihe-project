@@ -16,7 +16,7 @@ import {
     useWorkspaceSSE,
     type WorkspaceSSEOptions,
 } from "../composables/useWorkspaceSSE";
-import type { SharedLeaderDeps } from "../../../../composables/useSharedEventLeader";
+import type { SharedLeaderDeps } from "../../../composables/useSharedEventLeader";
 
 vi.mock("@/services/chatTransport", () => ({
     chatTransport: {

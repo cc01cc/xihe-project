@@ -9,8 +9,8 @@ import { LONG_TIMEOUT_MS } from "../../timeouts";
 import {
     WRITE_FILE_LANE,
     BUDGET,
-    Status,
-    Check,
+    type Status,
+    type Check,
     scrub,
     writeRunFile,
     pollUntil,
@@ -19,6 +19,7 @@ import {
     readWaitingMouth,
 } from "./team-c-env";
 import { buildFixture, newSession, openSse, submitChat } from "./team-c-fixtures";
+
 export async function runC4({ request }: { request: APIRequestContext }): Promise<void> {
     test.skip(
         !WRITE_FILE_LANE,

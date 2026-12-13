@@ -161,11 +161,13 @@ export const domains: NavItem[] = domainsForLayer("instance")
 
 // 运维/安全组同样**生成**：分组名与条目的唯一正文是 `instanceOpsGroups()`。
 // 两条状态标记属**示例数据**（「数据管理未配置」「审计日志能力未提供」），产品里由真实数据决定。
+// `groupItems()` 每次调用都用 `item()` 现造条目，所以这里就地补示例标记是安全的；
+// 在 `map` 回调里展开对象会被 `oxc/no-map-spread` 判为多余分配。
 export const opsItems: NavItem[] = groupItems("ops").map((nav) =>
-    nav.id === "data" ? { ...nav, unconfigured: true } : nav,
+    nav.id === "data" ? Object.assign(nav, { unconfigured: true }) : nav,
 );
 export const securityItems: NavItem[] = groupItems("security").map((nav) =>
-    nav.id === "audit" ? { ...nav, gap: true } : nav,
+    nav.id === "audit" ? Object.assign(nav, { gap: true }) : nav,
 );
 /**
  * 资源是**独立模块**（第三个顶层入口 `/resources`），不属于设置区左栏

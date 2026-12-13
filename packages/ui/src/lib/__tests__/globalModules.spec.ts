@@ -192,7 +192,7 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
             ...module.items.map((item) => item.labelKey),
         ]);
         for (const key of keys) {
-            for (const locale of ["zh-Hans", "en"]) {
+            for (const locale of ["zh-Hans", "en"] as const) {
                 const translated = i18n.global.t(key, {}, { locale });
                 expect(translated, `${locale} 缺 ${key}`).not.toBe(key);
             }

@@ -84,8 +84,10 @@ function readIdentity(data: Record<string, unknown>): AttemptIdentity | null {
 }
 
 function ensureAttempt(sessionId: string, identity: AttemptIdentity): LiveTransportAttempt {
-    const session = (sessions[sessionId] ??= {});
-    const run = (session[identity.runId] ??= {});
+    sessions[sessionId] ??= {};
+    const session = sessions[sessionId];
+    session[identity.runId] ??= {};
+    const run = session[identity.runId];
     let attempt = run[identity.attemptId];
     if (!attempt) {
         attempt = {

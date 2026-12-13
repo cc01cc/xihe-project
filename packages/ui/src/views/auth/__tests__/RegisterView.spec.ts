@@ -4,7 +4,15 @@ import RegisterView from "../RegisterView.vue";
 
 const { authMock, pushMock, currentWorkspaceMock } = vi.hoisted(() => ({
     authMock: {
-        register: vi.fn<(email: string, password: string, name: string) => Promise<boolean>>(),
+        register:
+            vi.fn<
+                (input: {
+                    email: string;
+                    password: string;
+                    name: string;
+                    username?: string;
+                }) => Promise<boolean>
+            >(),
         error: null as string | null,
         lastError: null as { code: string; retryAfterSeconds?: number } | null,
         workspace: null as { id: string } | null,
@@ -153,12 +161,12 @@ describe("RegisterView username validation", () => {
             const wrapper = mountView();
             await fillWithUsername(wrapper, username);
 
-            expect(authMock.register).toHaveBeenCalledWith(
-                "a@test.com",
-                "pw-12345678",
-                "a",
+            expect(authMock.register).toHaveBeenCalledWith({
+                email: "a@test.com",
+                password: "pw-12345678",
+                name: "a",
                 username,
-            );
+            });
         },
     );
 
@@ -175,6 +183,6 @@ describe("RegisterView username validation", () => {
         await wrapper.find("form").trigger("submit");
         await flushPromises();
         expect(authMock.register).toHaveBeenCalledTimes(1);
-        expect(authMock.register.mock.calls[0][3]).toBe("headedsecond");
+        expect(authMock.register.mock.calls[0]?.[0]?.username).toBe("headedsecond");
     });
 });

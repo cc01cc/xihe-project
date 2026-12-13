@@ -90,7 +90,7 @@ async function mountInstanceHub(conn: ProviderConnection, storedProfile?: string
     const put = vi.spyOn(store, "putLayerConfig").mockImplementation(async () => {});
     // 服务端回显：保存后重新取数会带回刚写的 profile（判据要读的是**保存后**的状态）。
     vi.spyOn(store, "loadLayerDomains").mockImplementation(async (layer) => {
-        const written = put.mock.calls.at(-1)?.[2];
+        const written = put.mock.calls.at(-1)?.[2]?.body;
         store.layerConfig[layer] = {
             ...store.layerConfig[layer],
             "model-config": { ...(written ?? {}) },
@@ -135,7 +135,7 @@ describe("ProviderHub 实例层 profile 警示", () => {
         expect(put).toHaveBeenCalledTimes(1);
         expect(put.mock.calls[0]?.[0]).toBe("instance");
         expect(put.mock.calls[0]?.[1]).toBe("model-config");
-        expect(JSON.parse(String(put.mock.calls[0]?.[2]?.profile))).toMatchObject({
+        expect(JSON.parse(String(put.mock.calls[0]?.[2]?.body.profile))).toMatchObject({
             providerId: provider.id,
             connectionKey: "primary",
             model: "model-a",

@@ -17,7 +17,7 @@
 
 import { EXIT_CODES } from "../kernel/index.mts";
 
-import { countEntries, isPlainObject, projectEntries } from "./schema.mts";
+import { isPlainObject, projectEntries } from "./schema.mts";
 
 /** `entries` as a plain key -> number map; non-count shapes come back null. */
 export function asCountMap(entries: unknown): Record<string, number> | null {
@@ -418,4 +418,4 @@ export function structuralCheck(
     };
 }
 
-export { countEntries };
+export { countEntries } from "./schema.mts";

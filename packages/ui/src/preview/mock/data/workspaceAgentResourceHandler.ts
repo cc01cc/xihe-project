@@ -23,6 +23,7 @@ import {
 } from "./workspaceAgents";
 import { fixtureState } from "./workspaceAgentFixtureState";
 import { ROLE_EDITOR, ROLE_VIEWER } from "./workspaceAgentRoleIds";
+import { hasOwn } from "../../../lib/hasOwn";
 
 /** 与 `handleInstanceResource` / `handleAgentSkillBinding` 同形：返回 null = 本模块不接这条路径。 */
 export interface MockAgentDispatchResult {
@@ -96,12 +97,13 @@ function problem(status: number, code: string, detail: string): MockAgentDispatc
  * 未知 suffix 一律回 null ⇒ 上层 404 `MOCK_ENDPOINT_MISSING`，**不做通配 200 掩盖缺口**。
  * 诚实边界：mock 不复刻 CP 的主体名文法（UI 侧 `principalNameError` 已守）与角色 cap 上限求值。
  */
-export async function handleWorkspaceAgentResource(
-    method: string,
-    path: string,
-    url: URL,
-    readJsonBody: () => Promise<Record<string, unknown>>,
-): Promise<MockAgentDispatchResult | null> {
+export async function handleWorkspaceAgentResource(request: {
+    method: string;
+    path: string;
+    url: URL;
+    readJsonBody: () => Promise<Record<string, unknown>>;
+}): Promise<MockAgentDispatchResult | null> {
+    const { method, path, url, readJsonBody } = request;
     const listMatch = path.match(/^\/workspaces\/([^/]+)\/agents$/);
     if (listMatch && method === "GET") {
         return { status: 200, body: { agents: workspaceAgentsOfWorkspace(listMatch[1]) } };
@@ -128,7 +130,7 @@ export async function handleWorkspaceAgentResource(
         if (method === "PUT") {
             const body = await readJsonBody();
             const keys = Object.keys(body);
-            const hasPermissions = Object.prototype.hasOwnProperty.call(body, "permissions");
+            const hasPermissions = hasOwn(body, "permissions");
             // CP:248-251：只接受空体或**只含** permissions 数组；其余一律 400 INVALID_REQUEST。
             if (keys.length > 1 || (hasPermissions && !Array.isArray(body.permissions))) {
                 return problem(
@@ -172,7 +174,8 @@ export async function handleWorkspaceAgentResource(
         /^\/workspaces\/([^/]+)\/agents\/([^/]+)\/memories(?:\/([^/]+))?$/,
     );
     if (memoryMatch) {
-        const [, , principalId, memoryId] = memoryMatch;
+        const principalId = memoryMatch[2];
+        const memoryId = memoryMatch[3];
         if (!memoryId && method === "GET") {
             const status = url.searchParams.get("status");
             const filter = status === "retired" || status === "all" ? status : "active";
@@ -257,7 +260,7 @@ export async function handleWorkspaceAgentResource(
         }
     }
     if (path === "/presets" && method === "GET") {
-        return { status: 200, body: ROLE_CATALOG.map((role) => ({ ...role })) };
+        return { status: 200, body: ROLE_CATALOG.map((role) => structuredClone(role)) };
     }
     if (path === "/agent-principals" && method === "POST") {
         const body = await readJsonBody();
@@ -265,10 +268,14 @@ export async function handleWorkspaceAgentResource(
         if (!name) return problem(400, "INVALID_REQUEST", "name is required");
         const principalId = `a-new-${fixtureState.agents.length + 1}`;
         fixtureState.agents.push(
-            agent(principalId, name, "explicit", [], {
-                bound: false,
-                roleIds: [],
-                templateId: typeof body.templateId === "string" ? body.templateId : null,
+            agent(principalId, name, {
+                capSource: "explicit",
+                permissionsSnapshot: [],
+                overrides: {
+                    bound: false,
+                    roleIds: [],
+                    templateId: typeof body.templateId === "string" ? body.templateId : null,
+                },
             }),
         );
         return {

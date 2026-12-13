@@ -10,6 +10,8 @@
  * 让这两件事在数据层可判、在界面上可读。</p>
  */
 
+import { hasOwn } from "../lib/hasOwn";
+
 /** 字段在**线上载荷**里的三种状态。 */
 export type FieldState = "value" | "empty" | "absent";
 
@@ -31,7 +33,7 @@ export function wireStateOf(raw: unknown, keys: readonly string[]): FieldState {
     const record = asRecord(raw);
     let seen = false;
     for (const key of keys) {
-        if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+        if (!hasOwn(record, key)) continue;
         seen = true;
         const value = record[key];
         if (value === null || value === undefined || value === "") continue;

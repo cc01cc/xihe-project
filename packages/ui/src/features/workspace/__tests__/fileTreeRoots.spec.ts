@@ -205,12 +205,10 @@ describe("workspace store multi-root grouping", () => {
         expect(store.defaultRoot?.id).toBe(MAIN_ROOT.id);
 
         await store.openFile("alpha.md");
-        expect(readFilePreview).toHaveBeenCalledWith(
-            "alpha.md",
-            undefined,
-            "ws-test",
-            MAIN_ROOT.id,
-        );
+        expect(readFilePreview).toHaveBeenCalledWith("alpha.md", undefined, {
+            workspaceId: "ws-test",
+            rootId: MAIN_ROOT.id,
+        });
     });
 
     it("blocks tree loading when the default root is missing from the declared roots", async () => {
@@ -337,7 +335,10 @@ describe("workspace store multi-root grouping", () => {
         await loadSecondaryRoot(store);
 
         await store.openFile("beta.md", SECONDARY_ROOT.id);
-        expect(readFilePreview).toHaveBeenCalledWith("beta.md", 5, "ws-test", "root-b");
+        expect(readFilePreview).toHaveBeenCalledWith("beta.md", 5, {
+            workspaceId: "ws-test",
+            rootId: "root-b",
+        });
         expect(store.activeFilePath).toBe("beta.md");
         expect(store.activeFileRootId).toBe("root-b");
     });
@@ -349,7 +350,10 @@ describe("workspace store multi-root grouping", () => {
         const store = useWorkspaceStore();
 
         await store.openFile("alpha.md");
-        expect(readFilePreview).toHaveBeenCalledWith("alpha.md", undefined, "ws-test", "ws-test");
+        expect(readFilePreview).toHaveBeenCalledWith("alpha.md", undefined, {
+            workspaceId: "ws-test",
+            rootId: "ws-test",
+        });
         expect(store.activeFileRootId).toBe("ws-test");
     });
 

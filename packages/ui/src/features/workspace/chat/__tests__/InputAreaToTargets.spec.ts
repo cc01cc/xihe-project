@@ -133,7 +133,9 @@ function roster(): SessionParticipantView[] {
 /** Same roster with no stored default TO, for the plain-conversation hint contract. */
 function rosterWithoutDefault(): SessionParticipantView[] {
     return roster().map((item) =>
-        item.participantId === DEFAULT_TO_ID ? { ...item, deliveryDefaults: [] } : item,
+        item.participantId === DEFAULT_TO_ID
+            ? Object.assign(structuredClone(item), { deliveryDefaults: [] as [] })
+            : item,
     );
 }
 

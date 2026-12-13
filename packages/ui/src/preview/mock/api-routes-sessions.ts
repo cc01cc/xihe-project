@@ -322,7 +322,12 @@ export function handleSessionRoutes(ctx: MockRouteContext): boolean | void {
         if (agentMethod === "GET" && path === "/agent-principals") {
             return respond(200, { principals: mockPersonalAgentPrincipals() });
         }
-        void handleWorkspaceAgentResource(agentMethod, path, url, readAgentBody)
+        void handleWorkspaceAgentResource({
+            method: agentMethod,
+            path,
+            url,
+            readJsonBody: readAgentBody,
+        })
             .then((result) => {
                 if (!result) {
                     return respond(404, {

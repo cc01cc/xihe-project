@@ -96,7 +96,7 @@ watch(
         if (!open) return;
         mode.value = "cron";
         cronExpr.value = "";
-        timezone.value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        timezone.value = new Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
         delayAmount.value = 5;
         delayUnit.value = "minutes";
         intervalAmount.value = 10;

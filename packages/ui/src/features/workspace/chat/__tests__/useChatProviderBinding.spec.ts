@@ -11,6 +11,7 @@ import type { ProviderConnection } from "../../../../types/providerConnection";
 import { useChatStore } from "../stores/chat";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useChatProviderBinding } from "../composables/useChatProviderBinding";
+import type { ChatSendPayload } from "../composables/useChatSend";
 
 vi.mock("vue-sonner", () => ({
     toast: {
@@ -72,7 +73,7 @@ function testRouter() {
 
 function mountBinding() {
     let binding!: ReturnType<typeof useChatProviderBinding>;
-    const send = vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
+    const send = vi.fn<(payload: ChatSendPayload) => Promise<void>>(async () => undefined);
     const Host = defineComponent({
         setup() {
             binding = useChatProviderBinding({
@@ -296,14 +297,11 @@ describe("useChatProviderBinding · auto-bind", () => {
                 defaultModelName: "deepseek-flash",
             } as never);
         const { wrapper, binding, send } = mountBinding();
-        const pending: [string, undefined, undefined, undefined, string[], string[]] = [
-            "original message",
-            undefined,
-            undefined,
-            undefined,
-            ["cc-1"],
-            [PARTICIPANT_ID],
-        ];
+        const pending: ChatSendPayload = {
+            content: "original message",
+            cc: ["cc-1"],
+            toParticipantIds: [PARTICIPANT_ID],
+        };
         binding.pendingProviderBindingSend.value = pending;
 
         await expect(binding.retryProviderBindingGuide()).resolves.toBeUndefined();
@@ -313,7 +311,7 @@ describe("useChatProviderBinding · auto-bind", () => {
 
         await expect(binding.retryProviderBindingGuide()).resolves.toBeUndefined();
         expect(binding.pendingProviderBindingSend.value).toBeNull();
-        expect(send).toHaveBeenCalledWith(...pending);
+        expect(send).toHaveBeenCalledWith(pending);
         wrapper.unmount();
     });
 
@@ -331,14 +329,14 @@ describe("useChatProviderBinding · auto-bind", () => {
             }),
         ).resolves.toBe(true);
 
-        expect(send).toHaveBeenCalledWith(
-            "original question",
-            undefined,
-            "branch-1",
-            undefined,
-            ["cc-1"],
-            [PARTICIPANT_ID],
-        );
+        expect(send).toHaveBeenCalledWith({
+            content: "original question",
+            attachments: undefined,
+            branchIdOverride: "branch-1",
+            speakAsParticipantId: undefined,
+            cc: ["cc-1"],
+            toParticipantIds: [PARTICIPANT_ID],
+        });
         expect(binding.pendingProviderBindingSend.value).toBeNull();
         wrapper.unmount();
     });
@@ -356,14 +354,14 @@ describe("useChatProviderBinding · auto-bind", () => {
         ).resolves.toBe(false);
 
         expect(send).not.toHaveBeenCalled();
-        expect(binding.pendingProviderBindingSend.value?.[0]).toBe("original question");
+        expect(binding.pendingProviderBindingSend.value?.content).toBe("original question");
         expect(binding.providerBindingGuide.value).toMatchObject({ canAutoBind: false });
         wrapper.unmount();
     });
 
     it("stores the pending question before leaving for model settings", async () => {
         const { wrapper, binding } = mountBinding();
-        binding.pendingProviderBindingSend.value = ["original question"];
+        binding.pendingProviderBindingSend.value = { content: "original question" };
 
         await binding.openProviderSettings();
 

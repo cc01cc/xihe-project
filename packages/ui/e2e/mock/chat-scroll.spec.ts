@@ -20,11 +20,12 @@ test.describe("Chat Scroller", () => {
         await setupMockSessions(page, {
             sessions: [{ id: "scroll-session", title: "Scroll Test" }],
             messages: {
-                "scroll-session": messages.map((message) => ({
-                    ...message,
-                    role: message.role.toUpperCase(),
-                    createdAt: message.timestamp,
-                })),
+                "scroll-session": messages.map((message) =>
+                    Object.assign(structuredClone(message), {
+                        role: message.role.toUpperCase(),
+                        createdAt: message.timestamp,
+                    }),
+                ),
             },
         });
 
@@ -73,11 +74,12 @@ test.describe("Chat Scroller", () => {
         await setupMockSessions(page, {
             sessions: [{ id: "auto-scroll-session", title: "Auto Scroll Test" }],
             messages: {
-                "auto-scroll-session": messages.map((message) => ({
-                    ...message,
-                    role: message.role.toUpperCase(),
-                    createdAt: message.timestamp,
-                })),
+                "auto-scroll-session": messages.map((message) =>
+                    Object.assign(structuredClone(message), {
+                        role: message.role.toUpperCase(),
+                        createdAt: message.timestamp,
+                    }),
+                ),
             },
         });
 

@@ -44,7 +44,7 @@ test.describe("PdfViewer — Performance Benchmark", () => {
     test("首页渲染 < 750ms (500ms × 1.5 tolerance)", async ({ page }) => {
         const b64 = fs.readFileSync(REAL_PDF).toString("base64");
 
-        const renderTime = await page.evaluate(`(async () => {
+        const renderTime = await page.evaluate<number>(`(async () => {
       const pdfjsLib = await import('/node_modules/pdfjs-dist/build/pdf.min.mjs')
       pdfjsLib.GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
       const base64Data = ${JSON.stringify(b64)}
@@ -77,7 +77,7 @@ test.describe("PdfViewer — Performance Benchmark", () => {
     test("翻页延迟 < 300ms (200ms × 1.5 tolerance)", async ({ page }) => {
         const b64 = fs.readFileSync(REAL_PDF).toString("base64");
 
-        const turnTime = await page.evaluate(`(async () => {
+        const turnTime = await page.evaluate<number>(`(async () => {
       const pdfjsLib = await import('/node_modules/pdfjs-dist/build/pdf.min.mjs')
       pdfjsLib.GlobalWorkerOptions.workerSrc = '/node_modules/pdfjs-dist/build/pdf.worker.min.mjs'
       const base64Data = ${JSON.stringify(b64)}

@@ -44,8 +44,8 @@ test.describe("@host PLAN-0492 run-budget exhaustion", () => {
     let auth: Auth;
     let sessionId: string;
 
-    function installAuth(page: Page, value: Auth): Promise<void> {
-        return page.addInitScript(
+    async function installAuth(page: Page, value: Auth): Promise<void> {
+        await page.addInitScript(
             ({ token, workspaceId }) => {
                 localStorage.setItem("xihe-token", token);
                 localStorage.setItem("xihe-user", JSON.stringify({ workspaceId }));

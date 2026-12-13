@@ -169,8 +169,11 @@ export function createWorkspaceFileActions(deps: WorkspaceFileActionsDeps) {
         openOutcomes.value.delete(key);
         const preview = (size: number | undefined) =>
             owningRootId
-                ? readFilePreview(path, size, requireWorkspaceId(), owningRootId)
-                : readFilePreview(path, size, requireWorkspaceId());
+                ? readFilePreview(path, size, {
+                      workspaceId: requireWorkspaceId(),
+                      rootId: owningRootId,
+                  })
+                : readFilePreview(path, size, { workspaceId: requireWorkspaceId() });
         // `size` 提到 try 之外 —— catch 里的三态判定（①/③ 的分叉）需要它。
         // 它只是 `findFileSize` 在树里的读数（可能 undefined），不是权威。
         const size = findFileSize(path, owningRootId);
@@ -201,15 +204,9 @@ export function createWorkspaceFileActions(deps: WorkspaceFileActionsDeps) {
                 return;
             }
             if (IMAGE_PREVIEW_EXTENSIONS.has(ext)) {
-                const binary = owningRootId
-                    ? await api.readFileRange(
-                          path,
-                          requireWorkspaceId(),
-                          undefined,
-                          undefined,
-                          owningRootId,
-                      )
-                    : await api.readFileRange(path, requireWorkspaceId());
+                const binary = await api.readFileRange(path, requireWorkspaceId(), {
+                    rootId: owningRootId,
+                });
                 if (!binary.is_binary) {
                     throw new Error("not a binary file");
                 }
@@ -329,9 +326,10 @@ export function createWorkspaceFileActions(deps: WorkspaceFileActionsDeps) {
         if (!file || !file.modified) return;
         const owningRootId = file.rootId;
         try {
-            await (owningRootId
-                ? api.writeFile(path, file.content, requireWorkspaceId(), owningRootId)
-                : api.writeFile(path, file.content, requireWorkspaceId()));
+            await api.writeFile(path, file.content, {
+                workspaceId: requireWorkspaceId(),
+                rootId: owningRootId,
+            });
             openFiles.value.set(key as string, {
                 ...file,
                 originalContent: file.content,

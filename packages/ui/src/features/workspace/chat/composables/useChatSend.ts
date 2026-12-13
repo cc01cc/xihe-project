@@ -21,6 +21,16 @@ export type MessageWithSendReceipt = Message & {
     sendReceipt?: MessageOnlyNoRecipientReceipt;
 };
 
+/** 一次 send 的完整载荷：位置参数到 6 个后收成对象，分支/代发/CC/TO 不再靠位置记忆。 */
+export interface ChatSendPayload {
+    content: string;
+    attachments?: AttachmentFile[];
+    branchIdOverride?: string;
+    speakAsParticipantId?: string;
+    cc?: string[];
+    toParticipantIds?: string[];
+}
+
 interface SendTargetResult {
     participantId?: string;
 }
@@ -39,9 +49,7 @@ export function useChatSend(opts: {
     route: unknown;
     inputComponent: Ref<unknown>;
     streamComponent: Ref<unknown>;
-    pendingProviderBindingSend: Ref<
-        [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] | null
-    >;
+    pendingProviderBindingSend: Ref<ChatSendPayload | null>;
     guardProviderBinding: (
         sessionId: string,
         toParticipantIds?: string[],
@@ -122,14 +130,15 @@ export function useChatSend(opts: {
         });
     }
 
-    async function handleSend(
-        content: string,
-        attachments?: AttachmentFile[],
-        branchIdOverride?: string,
-        speakAsParticipantId?: string,
-        cc?: string[],
-        toParticipantIds?: string[],
-    ) {
+    async function handleSend(payload: ChatSendPayload) {
+        const {
+            content,
+            attachments,
+            branchIdOverride,
+            speakAsParticipantId,
+            cc,
+            toParticipantIds,
+        } = payload;
         const id = opts.sessionId();
         if (!id) return;
         if (opts.isStreaming()) return;
@@ -139,14 +148,14 @@ export function useChatSend(opts: {
             targetsAgentRun(id, toParticipantIds, speakAsParticipantId) &&
             !(await opts.guardProviderBinding(id, toParticipantIds, speakAsParticipantId))
         ) {
-            opts.pendingProviderBindingSend.value = [
+            opts.pendingProviderBindingSend.value = {
                 content,
                 attachments,
                 branchIdOverride,
                 speakAsParticipantId,
                 cc,
                 toParticipantIds,
-            ];
+            };
             return;
         }
         let branchId: string | undefined =
@@ -347,14 +356,14 @@ export function useChatSend(opts: {
      */
     async function retryOriginalMessage(userMessage: Message) {
         const delivery = userMessage.delivery;
-        await handleSend(
-            userMessage.content,
-            userMessage.attachments,
-            userMessage.branchId,
-            userMessage.participantId ?? undefined,
-            delivery?.cc,
-            delivery?.to,
-        );
+        await handleSend({
+            content: userMessage.content,
+            attachments: userMessage.attachments,
+            branchIdOverride: userMessage.branchId,
+            speakAsParticipantId: userMessage.participantId ?? undefined,
+            cc: delivery?.cc,
+            toParticipantIds: delivery?.to,
+        });
     }
 
     async function handleCreateBranch(anchorMessageId: string) {
@@ -406,16 +415,10 @@ export function useChatSend(opts: {
      * 输入框的 `send` 事件带第三/第四参数（代发 / to）；`handleSend` 的第三个位置是
      * `branchIdOverride`，所以这里显式转接，避免静默错位。参数位必须留着。
      */
-    function onInputSend(
-        content: string,
-        attachments?: AttachmentFile[],
-        asParticipantId?: string,
-        cc?: string[],
-        toParticipantIds?: string[],
-    ): Promise<void> {
+    function onInputSend(payload: ChatSendPayload): Promise<void> {
         // steer 模式下 composer 的 send 改道插话。
-        if (opts.isSteerMode()) return opts.steer(content, attachments);
-        return handleSend(content, attachments, undefined, asParticipantId, cc, toParticipantIds);
+        if (opts.isSteerMode()) return opts.steer(payload.content, payload.attachments);
+        return handleSend(payload);
     }
 
     function stopStreaming() {

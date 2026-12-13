@@ -5,10 +5,11 @@
  */
 import { pendingSpawnResponses } from "./core.mjs";
 import { sendApprovalCompletion } from "./completions-tools.mjs";
+
 export function sendSpawnAgentCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    const lastUser = [...messages].reverse().find((message) => message.role === "user");
+    const lastUser = messages.toReversed().find((message) => message.role === "user");
     const lastUserContent = typeof lastUser?.content === "string" ? lastUser.content : "";
     const childMatch = lastUserContent.match(/XIHE-E2E-SPAWN-CHILD\s+([A-Za-z0-9_-]+)/);
     if (childMatch) {
@@ -89,7 +90,7 @@ export function sendSpawnAgentCompletion(response, requestBody) {
 export function sendExecCommandCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-EXEC ");
     const followUp = last.role === "tool" || (last.role === "user" && !lastUserHasMarker);
@@ -156,7 +157,7 @@ export function sendExecCommandCompletion(response, requestBody) {
 export function sendJobCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-JOB");
     const followUp = last.role === "tool" || (last.role === "user" && !lastUserHasMarker);
@@ -208,7 +209,7 @@ export function sendJobCompletion(response, requestBody) {
 export function sendJobCancelCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-JOB-CANCEL");
     const followUp = last.role === "tool";
@@ -272,7 +273,7 @@ export function sendJobCancelCompletion(response, requestBody) {
 export function sendReadFileCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {};
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-READ ");
     const followUp = last.role === "tool" || (last.role === "user" && !lastUserHasMarker);
@@ -332,7 +333,7 @@ export function sendAskUserCompletion(response, requestBody) {
         last = messages.at(-1) ?? {};
 
     if (last.role !== "tool") {
-        const lastUser = [...messages].reverse().find((m) => m.role === "user"),
+        const lastUser = messages.toReversed().find((m) => m.role === "user"),
             text = typeof lastUser?.content === "string" ? lastUser.content : "",
             marker = text.indexOf("XIHE-E2E-ASK "),
             question =

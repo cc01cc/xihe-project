@@ -20,7 +20,7 @@ import { i18n } from "../../i18n";
 
 function fakePage(text: string): Page {
     return {
-        getByTestId: () => ({ innerText: async () => text }),
+        getByTestId: () => ({ textContent: async () => text }),
     } as unknown as Page;
 }
 

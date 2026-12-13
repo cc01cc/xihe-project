@@ -145,7 +145,7 @@ function collectTemplates(sources) {
             if (!SCREENSHOT_CONTEXT.test(context)) continue;
             const body = template
                 .split(/\$\{[^}]*\}/u)
-                .map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+                .map((part) => part.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`))
                 .join("[^/`\"']*");
             try {
                 patterns.push({ file: entry.file, regex: new RegExp("^" + body + "$", "u") });
@@ -288,7 +288,7 @@ const SELFTEST_CASES = [
         sources: [
             {
                 file: "mock/full-ui-domain.spec.ts",
-                text: "await expectPlatformScreenshot(page, ``plan-269-route-${index}.png``);",
+                text: `await expectPlatformScreenshot(page, \`\`plan-269-route-\${index}.png\`\`);`,
             },
         ],
         snapshots: ["mock/full-ui-domain.spec.ts-snapshots/plan-269-route-1-win32.png"],

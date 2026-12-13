@@ -472,13 +472,16 @@ describe("WorkspaceWorkbench · 会话级页签", () => {
             expect(workspaceTabBarState().tabs.value.map((tab) => tab.label)).toEqual([
                 "Session Alpha",
             ]);
-            patchTabSessionView("user-1", "workspace-1", "session-1", {
-                mainTabs: ["session:session-1:chat", "pane:main:code"],
-                activeMainTab: "pane:main:code",
-                rightTabs: [],
-                activeRightTab: null,
-                dockCollapsed: true,
-            });
+            patchTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-1" },
+                {
+                    mainTabs: ["session:session-1:chat", "pane:main:code"],
+                    activeMainTab: "pane:main:code",
+                    rightTabs: [],
+                    activeRightTab: null,
+                    dockCollapsed: true,
+                },
+            );
             const wrapper = mountWorkbench();
             await flushPromises();
             expect(

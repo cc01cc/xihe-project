@@ -296,7 +296,7 @@ async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error"
 }
 
 function detailResponse(id: string) {
-    return (response: { url: string; status: number }) =>
+    return (response: { url: () => string; status: () => number }) =>
         response.url().includes(`/api/v1/audit/entries/`) &&
         response.url().endsWith(`/${id}`) &&
         response.status() === 200;

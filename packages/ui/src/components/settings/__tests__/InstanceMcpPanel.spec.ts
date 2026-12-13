@@ -258,7 +258,7 @@ describe("InstanceMcpPanel", () => {
             attachTo: document.body,
         });
         await flushPromises();
-        const tags = Array.from(wrapper.element.querySelectorAll("h1,h2,h3,h4")).map(
+        const tags = Array.from<Element>(wrapper.element.querySelectorAll("h1,h2,h3,h4")).map(
             (node) => node.tagName,
         );
         expect(tags).toEqual(["H1", "H2", "H3"]);

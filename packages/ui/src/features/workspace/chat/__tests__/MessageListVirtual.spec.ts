@@ -345,10 +345,7 @@ describe("MessageList windowed rendering actually engages", () => {
                 },
             } as DOMRect;
         };
-        hadOwnClientHeight = Object.prototype.hasOwnProperty.call(
-            HTMLElement.prototype,
-            "clientHeight",
-        );
+        hadOwnClientHeight = Object.hasOwn(HTMLElement.prototype, "clientHeight");
         Object.defineProperty(HTMLElement.prototype, "clientHeight", {
             configurable: true,
             get: () => VIEWPORT_HEIGHT,
@@ -504,14 +501,8 @@ describe("MessageList window swap vs new message", () => {
     const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
     const originalScrollTo = (Element.prototype as unknown as { scrollTo?: Element["scrollTo"] })
         .scrollTo;
-    const hadOwnClientHeight = Object.prototype.hasOwnProperty.call(
-        HTMLElement.prototype,
-        "clientHeight",
-    );
-    const hadOwnScrollHeight = Object.prototype.hasOwnProperty.call(
-        HTMLElement.prototype,
-        "scrollHeight",
-    );
+    const hadOwnClientHeight = Object.hasOwn(HTMLElement.prototype, "clientHeight");
+    const hadOwnScrollHeight = Object.hasOwn(HTMLElement.prototype, "scrollHeight");
 
     /** `scrollTo` 的调用记录（只关心 top）。 */
     let scrollToCalls: number[] = [];

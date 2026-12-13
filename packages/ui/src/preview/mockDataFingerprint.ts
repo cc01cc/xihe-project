@@ -307,7 +307,7 @@ export const mockLongWindowsPathToolCall: ToolCall = {
     name: "runtime.exec_command",
     arguments: JSON.stringify({
         command: [
-            "C:\\Users\\zeoneo\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.exe",
+            String.raw`C:\Users\zeoneo\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe`,
             "-Command",
             "node Temp/xh-series-watchdog.mjs H:/zeogit/one/A03-xihe/.local/worktrees/api-request-rag/packages/agent 120000 uv run --no-sync pytest tests/unit/test_approval_tool.py tests/unit/test_mcp_client.py -q",
         ],

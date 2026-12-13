@@ -94,7 +94,7 @@ let members: MockWorkspaceMember[] = INITIAL_MEMBERS.map((row) => ({ ...row }));
 
 /** 测试隔离：`beforeEach` 复位（与 `resetWorkspaceAgentFixture` 同形）。 */
 export function resetWorkspaceMemberFixture(): void {
-    members = INITIAL_MEMBERS.map((row) => ({ ...row }));
+    members = INITIAL_MEMBERS.map((row) => structuredClone(row));
 }
 
 /** 供 spec 直接对账的只读快照（返回副本，防止测试改到内部状态）。 */
@@ -146,12 +146,12 @@ function validateUsername(
  * 成员面 dispatch。未知 suffix/方法一律回 `null` ⇒ 上层 404 `MOCK_ENDPOINT_MISSING`，
  * **不做通配 200 掩盖缺口**。
  */
-export async function handleWorkspaceMemberResource(
-    method: string,
-    path: string,
-    _url: URL,
-    readJsonBody: () => Promise<Record<string, unknown>>,
-): Promise<MockMemberDispatchResult | null> {
+export async function handleWorkspaceMemberResource(request: {
+    method: string;
+    path: string;
+    readJsonBody: () => Promise<Record<string, unknown>>;
+}): Promise<MockMemberDispatchResult | null> {
+    const { method, path, readJsonBody } = request;
     const listMatch = path.match(/^\/workspaces\/([^/]+)\/members$/);
     const itemMatch = path.match(/^\/workspaces\/([^/]+)\/members\/([^/]+)$/);
     if (!listMatch && !itemMatch) return null;

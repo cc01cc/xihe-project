@@ -48,13 +48,12 @@ export function useChatRevert(opts: { sessionId: () => string }) {
         revertBusy.value = true;
         revertError.value = null;
         try {
-            const result = await api.executeWorkspaceCheckpointRevert(
-                workspaceId,
+            const result = await api.executeWorkspaceCheckpointRevert(workspaceId, {
                 sliceRef,
                 acknowledgeTypeChanges,
                 acknowledgeNestedRepos,
                 force,
-            );
+            });
             // A session switch while the request was in flight drops the continuation.
             if (opts.sessionId() !== sessionId || authStore.currentWorkspaceId !== workspaceId) {
                 return;

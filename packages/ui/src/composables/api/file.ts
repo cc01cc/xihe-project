@@ -33,10 +33,9 @@ export const fileApi = {
     async readFileRange(
         path: string,
         workspaceId: string,
-        offset?: number,
-        limit?: number,
-        rootId?: string,
+        options: { offset?: number; limit?: number; rootId?: string } = {},
     ) {
+        const { offset, limit, rootId } = options;
         const args: Record<string, unknown> = rootId ? { path, rootId } : { path };
         if (offset !== undefined) args.offset = offset;
         if (limit !== undefined) args.limit = limit;
@@ -46,7 +45,12 @@ export const fileApi = {
             workspaceId,
         );
     },
-    async writeFile(path: string, content: string, workspaceId: string, rootId?: string) {
+    async writeFile(
+        path: string,
+        content: string,
+        target: { workspaceId: string; rootId?: string },
+    ) {
+        const { workspaceId, rootId } = target;
         await callRuntimeTool<string>(
             "write_file",
             rootId ? { path, content, rootId } : { path, content },
@@ -62,7 +66,8 @@ export const fileApi = {
         );
         return { success: true };
     },
-    async moveFile(from: string, to: string, workspaceId: string, rootId?: string) {
+    async moveFile(from: string, to: string, target: { workspaceId: string; rootId?: string }) {
+        const { workspaceId, rootId } = target;
         await callRuntimeTool<string>(
             "move_file",
             rootId ? { from, to, rootId } : { from, to },
@@ -79,7 +84,8 @@ export const fileApi = {
         );
         return { success: true };
     },
-    async createDirectory(path: string, workspaceId: string, rootId?: string) {
+    async createDirectory(path: string, target: { workspaceId: string; rootId?: string }) {
+        const { workspaceId, rootId } = target;
         await callRuntimeTool<string>("mkdir", rootId ? { path, rootId } : { path }, workspaceId);
         return { success: true };
     },

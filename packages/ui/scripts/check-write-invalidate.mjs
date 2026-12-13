@@ -13,6 +13,10 @@
  * `invalidate*` / `applySessionRecord` / `replaceFromServer` / `upsertSession` / `readRevision`。
  * 没有 ⇒ 记一条 finding。存量收进 `scripts/write-invalidate-baseline.json`，**只减不增**。</p>
  *
+ * <p><b>基线条目必须仍成立</b>：某条基线条目在当前树上找不到对应写调用（STALE）⇒
+ * `E_BASELINE_STALE` + exit 1，不再只是打印一行 STALE。理由：它代表「这条短路已修好」，
+ * 条目留着的后果是门对那个调用点从此再也不报警。全部 STALE 另报 `E_BASELINE_ALL_STALE`。</p>
+ *
  * <p><b>方法名来源</b>：`HTTP_METHODS` 从 `src/composables/api/*.ts` 分片派生
  * （`api.ts` 只剩 re-export barrel）。提取为空 ⇒ `E_HTTP_METHODS_EMPTY` + exit 2，
  * 禁止静默退化成「只看动词」，否则门失明与门通过无法在读数上区分。</p>
@@ -31,7 +35,8 @@
  *
  * 用法：
  *   node scripts/check-write-invalidate.mjs [--json] [--write-baseline] [--selftest] [路径…]
- * 退出码：0 通过（findings ≤ baseline）/ 1 新增或超基线 / 2 用法或环境错误 / selftest 不符 1。
+ * 退出码：0 通过（findings ≤ baseline 且无 stale）/ 1 新增、超基线或基线含已消失条目
+ *         / 2 用法或环境错误 / selftest 不符 1。
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

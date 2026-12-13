@@ -1,5 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
-import { defineComponent } from "vue";
+import { defineComponent, type Component } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type * as apiModule from "../../../composables/api";
@@ -60,7 +60,7 @@ const h = vi.hoisted(() => {
             // 符号、已在表内的成员、以及 Vue 自身的探针（`__v_isRef` 等，模板里 `unref` 会读）正常返回；
             // 其余一律抛错 —— 只把「组件真的问了 store 一个没有的成员」这一种情况变成硬错。
             if (typeof prop === "symbol" || prop in target || prop.startsWith("__v_")) {
-                return target[prop];
+                return Reflect.get(target, prop);
             }
             throw new Error(
                 `[source-column-absence] 假 auth store 缺少成员 "${String(prop)}" —— 组件新读了 useAuthStore 的字段，请补进 authBase（task-154）`,
@@ -202,8 +202,8 @@ const SourceColumnStub = defineComponent({
     </div>`,
 });
 
-function mountPanel(component: unknown, props: Record<string, unknown> = {}) {
-    return mount(component as never, {
+function mountPanel(component: Component, props: Record<string, unknown> = {}) {
+    return mount(component, {
         props,
         global: { plugins: [i18n], stubs: { RouterLink: { template: "<a><slot /></a>" } } },
         attachTo: document.body,
@@ -279,7 +279,11 @@ beforeEach(() => {
     });
     h.listWorkspaces.mockResolvedValue([{ id: "ws-1", name: "Workspace One" }]);
     h.getWorkspaceAgents.mockResolvedValue([]);
-    h.updateWorkspaceAgentCap.mockResolvedValue({ permissions: [] });
+    h.updateWorkspaceAgentCap.mockResolvedValue({
+        principalId: "agent-1",
+        workspaceId: "ws-1",
+        permissions: [],
+    });
     h.getMcpEffective.mockResolvedValue({
         servers: [{ name: "remote-demo", transport: "http", label: "remote-demo", enabled: true }],
         count: 1,

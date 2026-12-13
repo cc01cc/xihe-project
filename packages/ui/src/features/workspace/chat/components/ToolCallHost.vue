@@ -43,11 +43,11 @@ const emit = defineEmits<{
     recover: [action: ErrorRecoveryActionId];
 }>();
 
-const JOB_TOOL_NAMES = [
+const JOB_TOOL_NAMES = new Set([
     "start_background_process",
     "get_background_process",
     "cancel_background_process",
-];
+]);
 
 type Route = "command" | "patch" | "read" | "browser" | "fallback";
 
@@ -100,7 +100,7 @@ function resultMissingAllowed(toolCall: ToolCall): boolean {
 }
 
 function hasJobSurface(toolCall: ToolCall): boolean {
-    return JOB_TOOL_NAMES.includes(toolCall.name) || toolCall.jobSummary != null;
+    return JOB_TOOL_NAMES.has(toolCall.name) || toolCall.jobSummary != null;
 }
 
 function hasReservedState(toolCall: ToolCall): boolean {

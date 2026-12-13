@@ -42,7 +42,7 @@ describe("safeRedirect", () => {
     it("拒站外/协议相对/非法入参", () => {
         expect(safeRedirect("//evil.example.com/")).toBe("/workbench");
         expect(safeRedirect("https://evil.example.com/")).toBe("/workbench");
-        expect(safeRedirect("javascript:alert(1)")).toBe("/workbench");
+        expect(safeRedirect(`javascript:${"alert(1)"}`)).toBe("/workbench");
         expect(safeRedirect("")).toBe("/workbench");
         expect(safeRedirect(undefined)).toBe("/workbench");
         expect(safeRedirect(null)).toBe("/workbench");

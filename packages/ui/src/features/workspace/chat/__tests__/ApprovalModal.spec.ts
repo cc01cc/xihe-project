@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
-import { defineComponent, h, nextTick, ref } from "vue";
+import { defineComponent, h, nextTick, ref, type PropType } from "vue";
 import { createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import ApprovalModal from "../components/ApprovalModal.vue";
@@ -191,13 +191,28 @@ function mountModal(props: {
 }) {
     // 审批反馈草稿属于父层；测试挂载需模拟 v-model:draft 回写。
     const Host = defineComponent({
-        props: Object.keys(props),
+        props: {
+            approval: {
+                type: Object as PropType<ApprovalRequest | null>,
+                required: true,
+            },
+            show: { type: Boolean, required: true },
+            busy: { type: Boolean },
+            error: { type: String as PropType<string | null> },
+            canClassify: { type: Boolean },
+            resolvedElsewhere: { type: Boolean },
+        },
         emits: ["approve", "reject", "dismiss"],
         setup(hostProps, { emit }) {
             const draft = ref("");
             return () =>
                 h(ApprovalModal, {
-                    ...hostProps,
+                    approval: hostProps.approval,
+                    show: hostProps.show,
+                    busy: hostProps.busy,
+                    error: hostProps.error,
+                    canClassify: hostProps.canClassify,
+                    resolvedElsewhere: hostProps.resolvedElsewhere,
                     draft: draft.value,
                     "onUpdate:draft": (value: string) => {
                         draft.value = value;

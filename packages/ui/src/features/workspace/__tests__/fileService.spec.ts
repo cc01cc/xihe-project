@@ -25,7 +25,9 @@ beforeEach(() => {
 
 describe("readFilePreview", () => {
     it("handles intercept case with empty content", async () => {
-        const result = await readFilePreview("/large/file", 200 * 1024 * 1024, "ws-1");
+        const result = await readFilePreview("/large/file", 200 * 1024 * 1024, {
+            workspaceId: "ws-1",
+        });
         expect(result).toEqual({ content: "", truncated: true });
     });
 
@@ -37,10 +39,14 @@ describe("readFilePreview", () => {
             total_lines: 1,
             is_binary: false,
         });
-        const result = await readFilePreview("/small/file", 100, "ws-1");
+        const result = await readFilePreview("/small/file", 100, { workspaceId: "ws-1" });
         expect(result.content).toBe("file content");
         expect(result.truncated).toBe(false);
-        expect(readRange).toHaveBeenCalledWith("/small/file", "ws-1", 1, 256, undefined);
+        expect(readRange).toHaveBeenCalledWith("/small/file", "ws-1", {
+            offset: 1,
+            limit: 256,
+            rootId: undefined,
+        });
     });
 
     it("stops at the 8 MiB preview budget and marks the result truncated", async () => {
@@ -53,7 +59,9 @@ describe("readFilePreview", () => {
             is_binary: false,
         });
 
-        const result = await readFilePreview("/large/file", 12 * 1024 * 1024, "ws-1");
+        const result = await readFilePreview("/large/file", 12 * 1024 * 1024, {
+            workspaceId: "ws-1",
+        });
 
         expect(new TextEncoder().encode(result.content).byteLength).toBe(maxBytes);
         expect(result.truncated).toBe(true);
@@ -70,7 +78,7 @@ describe("readFilePreview", () => {
             is_binary: false,
         });
 
-        const result = await readFilePreview("/exact/file", 100, "ws-1");
+        const result = await readFilePreview("/exact/file", 100, { workspaceId: "ws-1" });
 
         expect(new TextEncoder().encode(result.content).byteLength).toBe(maxBytes);
         expect(result.truncated).toBe(false);
@@ -83,7 +91,9 @@ describe("readFilePreview", () => {
             ok: false,
             status: 500,
         } as Response);
-        await expect(readFilePreview("/bad/file", 100, "ws-1")).rejects.toThrow("API error 500");
+        await expect(readFilePreview("/bad/file", 100, { workspaceId: "ws-1" })).rejects.toThrow(
+            "API error 500",
+        );
     });
 });
 

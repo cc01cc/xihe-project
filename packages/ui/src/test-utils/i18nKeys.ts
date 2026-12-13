@@ -54,7 +54,7 @@ const BACKLOG: Record<string, { keys: string[]; note: string }> = i18nFixtureBac
 function currentSpecRelPath(): string | null {
     const state = expect.getState() as { testPath?: string };
     // 模块级 mount（夹具在 import 期构建）时 testPath 为空 ⇒ 从调用栈里捞 spec 路径。
-    const fromStack = /[^\s():]+\.spec\.ts/.exec(new Error().stack ?? "")?.[0];
+    const fromStack = /[^\s():]+\.spec\.ts/.exec(new Error("locate spec path").stack ?? "")?.[0];
     const file = state.testPath ?? fromStack;
     if (!file) return null;
     const normalized = file

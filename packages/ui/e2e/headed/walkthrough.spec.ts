@@ -23,6 +23,7 @@ import { bindToolCapableChat } from "../real/helpers/tool-capable-chat";
 import { agentName } from "../real/helpers/agent-name";
 import { membersNavItem, openAgentsPanel } from "../helpers/agents-panel";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const RUN_ID = process.env.XIHE_E2E_RUN_ID || `headed-${Date.now()}`;
 const RUN_DIR = path.resolve(process.cwd(), "../../.tmp/xh-headed-walkthrough/runs", RUN_ID);
@@ -612,7 +613,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         const assistant = page.locator('[data-slot="message"][data-align="start"]').last();
         await expect(assistant).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect
-            .poll(async () => (await assistant.innerText()).trim().length, {
+            .poll(async () => ((await assistant.textContent()) ?? "").trim().length, {
                 timeout: LONG_TIMEOUT_MS,
                 intervals: [500, 1000],
             })

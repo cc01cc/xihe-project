@@ -10,7 +10,8 @@ import { chooseRekaOption } from "./reka-select";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 // timeout-exempt: long E2E step(s) run at LONG_TIMEOUT_MS (default 30 s)
 
-export const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegExp = (value: string): string =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /**
  * reka Select 的选项只以可见文本渲染（reka SelectItem 不出

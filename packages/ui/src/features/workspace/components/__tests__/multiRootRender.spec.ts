@@ -79,7 +79,15 @@ beforeEach(() => {
     sessionStorage.clear();
     vi.clearAllMocks();
     mockedApi.listDirectory.mockResolvedValue({
-        entries: [{ name: "alpha-root-a.md", type: "file", size: 5 }],
+        entries: [
+            {
+                name: "alpha-root-a.md",
+                path: "alpha-root-a.md",
+                type: "file",
+                size: 5,
+                modified: undefined,
+            },
+        ],
     });
     mockedApi.listWorkspaceNestedRepos.mockResolvedValue([]);
     mockedApi.getWorkspaceGitStatus.mockResolvedValue({ isRepository: false, entries: [] });

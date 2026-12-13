@@ -10,17 +10,18 @@ import { AGENT_NAME_PATTERN } from "./agent-name";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 import {
     chooseWorkspacePrincipalById,
-    AgentAuth,
-    ProviderConnectionRow,
+    type AgentAuth,
+    type ProviderConnectionRow,
     isUsableConnection,
     listUserConnections,
-    PrincipalOptions,
-    SessionOptions,
+    type PrincipalOptions,
+    type SessionOptions,
     DEFAULT_SYSTEM_PROMPT,
     instanceRoleIdsForCreate,
     seedPrincipalManagementGrant,
     isSessionCreateRequest,
 } from "./agent-principal-setup";
+
 export async function ensureUserDefaultFakeConnection(
     request: APIRequestContext,
     auth: AgentAuth,
@@ -209,7 +210,7 @@ export async function createSessionWithPrincipal(
             title,
             agentPrincipalId: principalId,
             // 有绑定才带（不传 ⇒ 与旧行为逐字节一致）。
-            ...(binding ? binding : {}),
+            ...(binding ?? {}),
             // 有显式模型身份才带（同上，缺席 = 隐式解析）。
             ...(resolvedProviderConnectionId
                 ? { providerConnectionId: resolvedProviderConnectionId }

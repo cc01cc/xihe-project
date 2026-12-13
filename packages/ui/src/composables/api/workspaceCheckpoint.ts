@@ -365,11 +365,19 @@ export const workspaceCheckpointApi = {
     },
     async executeWorkspaceCheckpointRevert(
         workspaceId: string,
-        sliceRef: string,
-        acknowledgeTypeChanges: string[] = [],
-        acknowledgeNestedRepos: string[] = [],
-        force = false,
+        revert: {
+            sliceRef: string;
+            acknowledgeTypeChanges?: string[];
+            acknowledgeNestedRepos?: string[];
+            force?: boolean;
+        },
     ): Promise<CheckpointResult> {
+        const {
+            sliceRef,
+            acknowledgeTypeChanges = [],
+            acknowledgeNestedRepos = [],
+            force = false,
+        } = revert;
         const payload = await request<unknown>(
                 `/workspaces/${encodeURIComponent(workspaceId)}/checkpoints/revert`,
                 {

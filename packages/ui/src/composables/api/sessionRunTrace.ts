@@ -255,8 +255,8 @@ export function normalizeRunTraceResponse(value: unknown): RunTraceResponse {
         throw new Error("Invalid run trace response");
     }
 
-    const sources = record.sources.map((value) => {
-        const source = asRecord(value);
+    const sources = record.sources.map((rawSource) => {
+        const source = asRecord(rawSource);
         if (
             !source ||
             !isEnumValue(source.source, runTraceSources) ||

@@ -41,6 +41,7 @@ import { captureEvidence } from "../helpers/visual";
 import { ChatPage } from "../page-objects/pages";
 import { seedPage } from "./helpers/journey";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import type { FileWireRecord } from "./helpers/attachment-preview-fixtures";
 import {
     BUDGET_BYTES,
     FIXTURE_BYTES,
@@ -53,7 +54,6 @@ import {
     HAS_STACK,
     SKIP_REASON,
     UI_URL,
-    FileWireRecord,
     evidence,
     resolveEvidenceDir,
     runIdSlug,

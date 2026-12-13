@@ -67,6 +67,17 @@ function credential(id: string, label: string): InstanceCredential {
         createdAt: "2026-11-02T09:05:00Z",
         replacedAt: null,
         referenceCount: 0,
+        states: {
+            label: "value",
+            kind: "value",
+            deliveryTier: "value",
+            status: "value",
+            fingerprint: "value",
+            revision: "value",
+            references: "value",
+            createdAt: "value",
+            replacedAt: "empty",
+        },
     };
 }
 
@@ -225,7 +236,7 @@ describe("InstanceCredentialsPanel", () => {
             attachTo: document.body,
         });
         await flushPromises();
-        const tags = Array.from(wrapper.element.querySelectorAll("h1,h2,h3,h4")).map(
+        const tags = Array.from<Element>(wrapper.element.querySelectorAll("h1,h2,h3,h4")).map(
             (node) => node.tagName,
         );
         expect(tags).toEqual(["H1", "H2"]);

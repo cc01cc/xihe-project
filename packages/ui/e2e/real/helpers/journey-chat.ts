@@ -7,6 +7,7 @@ import { expect, type APIRequestContext, type Locator, type Page } from "@playwr
 import { classifySendAttempt, isSendBudgetExhausted } from "../../../src/lib/sendEvidence";
 import { CP_URL } from "./journey-core";
 import { realLaneConnectionConfig, ensureRealChatBinding } from "./journey-binding";
+
 export async function ensureChatBinding(page: Page, sessionId: string): Promise<void> {
     // Real lane — no fake LLM fixture exists, so build the equivalent
     // real connection from the runner-provided identity (node-side only).

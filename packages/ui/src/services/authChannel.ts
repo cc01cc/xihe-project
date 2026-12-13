@@ -1,3 +1,5 @@
+import { sendOnChannel } from "./broadcastChannel";
+
 const CHANNEL_NAME = "xihe-auth";
 const STORAGE_EVENT_KEY = "xihe-auth-logout";
 
@@ -31,7 +33,7 @@ export function onRemoteLogout(onLogout: RemoteLogout): void {
 export function broadcastLogout(): void {
     const target = ensureChannel();
     if (target) {
-        target.postMessage({ type: "logout" });
+        sendOnChannel(target, { type: "logout" });
         return;
     }
     // Fallback for environments without BroadcastChannel: a storage event is

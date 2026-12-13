@@ -41,7 +41,7 @@ describe("principalNameError · name format", () => {
 
     it("正则与 CP NameFormat.PATTERN_SOURCE 逐字同源（改一侧必须同批改另一侧）", () => {
         expect(PRINCIPAL_NAME_PATTERN.source).toBe(
-            "^[A-Za-z\\u4e00-\\u9fff][A-Za-z0-9\\u4e00-\\u9fff]*$",
+            String.raw`^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$`,
         );
     });
 });

@@ -177,7 +177,7 @@ test.describe("Data Controls", () => {
             route.fulfill({
                 status: 200,
                 headers: { "Content-Type": "text/event-stream" },
-                body: "retry: 5000" + "\n\n",
+                body: "retry: 5000\n\n",
             }),
         );
         await page.goto("/settings/data", { waitUntil: "load" });

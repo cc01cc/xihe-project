@@ -55,7 +55,12 @@ async function handleSubmit() {
     phase.value = "submitting";
     localError.value = null;
     const name = email.value.includes("@") ? email.value.split("@")[0] : email.value,
-        ok = await auth.register(email.value, password.value, name, username.value || undefined);
+        ok = await auth.register({
+            email: email.value,
+            password: password.value,
+            name,
+            username: username.value || undefined,
+        });
     if (!ok) {
         localError.value = rateLimitMessage() ?? auth.error;
         phase.value = "idle";

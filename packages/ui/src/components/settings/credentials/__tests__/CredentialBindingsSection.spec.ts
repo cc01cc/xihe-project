@@ -61,6 +61,8 @@ beforeEach(() => {
             permissionsSnapshot: [
                 { actionClass: "credential_use", resource: `credential:${CREDENTIAL_ID}` },
             ],
+            bound: true,
+            disabled: false,
         },
         {
             principalId: "principal-free",

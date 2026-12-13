@@ -289,12 +289,15 @@ describe("移动替身的跨断点收口", () => {
         // 不 seed 时桌面分支不挂树、tree-head=0。本用例钉的是「替身收回 + 树恰挂一次」的反重复意图，
         // 故 seed 宽屏首启形态（dock 展开 + files 置前，键镜像 WORKSPACE_LAYOUT_STORAGE_PREFIX+id），
         // 让桌面分支挂树一次；计数判据不放宽，并补一条显式「替身已收回」正向断言。
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: ["files", "monitor"],
-            activeRightTab: "files",
-            treeCollapsed: false,
-            dockCollapsed: false,
-        });
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_A },
+            {
+                rightTabs: ["files", "monitor"],
+                activeRightTab: "files",
+                treeCollapsed: false,
+                dockCollapsed: false,
+            },
+        );
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
         await settle();

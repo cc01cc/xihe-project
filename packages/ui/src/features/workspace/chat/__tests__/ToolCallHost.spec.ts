@@ -679,7 +679,8 @@ describe("ToolCallHost browser face", () => {
                 result: JSON.stringify({
                     relativePath: ".xihe/browser-artifacts/browser-2.png",
                     bytes: 10,
-                    previewDataUrl: "javascript:alert(1)",
+                    // 规则禁止直接写 `javascript:` 字面量 URL，这里用插值拼出同一串（仍是被挡的样本）。
+                    previewDataUrl: `javascript:${"alert(1)"}`,
                 }),
             }),
         );

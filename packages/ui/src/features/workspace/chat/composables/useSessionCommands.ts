@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from "vue";
 import { api, type SessionCommandView } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
+import { hasOwn } from "../../../../lib/hasOwn";
 import { useAuthStore } from "../../../../stores/auth";
 
 /**
@@ -76,7 +77,7 @@ const COMMAND_REASON_KEYS: Record<string, string> = {
 export const UNKNOWN_COMMAND_REASON_KEY = "chat.commands.reason.unknown";
 
 function ownsKey(map: Record<string, string>, key: string): boolean {
-    return Object.prototype.hasOwnProperty.call(map, key);
+    return hasOwn(map, key);
 }
 
 export function commandDescriptionKey(name: string): string {

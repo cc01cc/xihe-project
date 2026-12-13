@@ -181,10 +181,10 @@ test("@host Follow-up is durably admitted and dispatched after parent approval",
     page.on("console", (message) => {
         if (message.type() === "error") consoleErrorCount.value++;
     });
-    page.on("requestfailed", (request) => {
-        const error = request.failure()?.errorText ?? "unknown";
+    page.on("requestfailed", (req) => {
+        const error = req.failure()?.errorText ?? "unknown";
         if (error !== "net::ERR_ABORTED") {
-            requestFailures.push(`${request.method()} ${new URL(request.url()).pathname}`);
+            requestFailures.push(`${req.method()} ${new URL(req.url()).pathname}`);
         }
     });
     const session = await bootstrapSession(request, page);
@@ -228,9 +228,9 @@ test("@host Follow-up is durably admitted and dispatched after parent approval",
     const followUpText = "After the first approval, summarize the result.";
     await page.getByTestId("chat-input").fill(followUpText);
     const followUpRequest = page.waitForRequest(
-        (request) =>
-            request.url().endsWith(`/api/v1/sessions/${session.sessionId}/follow-ups`) &&
-            request.method() === "POST",
+        (req) =>
+            req.url().endsWith(`/api/v1/sessions/${session.sessionId}/follow-ups`) &&
+            req.method() === "POST",
     );
     const followUpResponse = page.waitForResponse(
         (response) =>
@@ -398,10 +398,10 @@ test("@host Follow-up queue stays durable and reachable on a mobile viewport", a
     page.on("console", (message) => {
         if (message.type() === "error") consoleErrorCount.value++;
     });
-    page.on("requestfailed", (request) => {
-        const error = request.failure()?.errorText ?? "unknown";
+    page.on("requestfailed", (req) => {
+        const error = req.failure()?.errorText ?? "unknown";
         if (error !== "net::ERR_ABORTED") {
-            requestFailures.push(`${request.method()} ${new URL(request.url()).pathname}`);
+            requestFailures.push(`${req.method()} ${new URL(req.url()).pathname}`);
         }
     });
 

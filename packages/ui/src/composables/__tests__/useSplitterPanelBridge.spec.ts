@@ -115,7 +115,7 @@ function mountHost(opts: {
 
 function press(wrapper: VueWrapper, key: string, target?: Element): KeyboardEvent {
     const el = target ?? wrapper.find('[data-testid="handle"]').element;
-    const evt = new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true });
+    const evt = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
     el.dispatchEvent(evt);
     return evt;
 }
@@ -389,12 +389,12 @@ describe("useSplitterPanelBridge — collapse/expand 也要 gate layoutReady", (
         expect(host.panel.collapse).toHaveBeenCalledTimes(1);
         // 相对位置也保住了：300 在 collapse 之前、320 在之后。
         const order = [
-            ["resize300", host.panel.resize.mock.invocationCallOrder[0] as number],
-            ["collapse", host.panel.collapse.mock.invocationCallOrder[0] as number],
-            ["resize320", host.panel.resize.mock.invocationCallOrder[1] as number],
+            { label: "resize300", at: host.panel.resize.mock.invocationCallOrder[0] },
+            { label: "collapse", at: host.panel.collapse.mock.invocationCallOrder[0] },
+            { label: "resize320", at: host.panel.resize.mock.invocationCallOrder[1] },
         ]
-            .sort((left, right) => left[1] - right[1])
-            .map(([label]) => label);
+            .sort((left, right) => left.at - right.at)
+            .map((entry) => entry.label);
         expect(order).toEqual(["resize300", "collapse", "resize320"]);
     });
 

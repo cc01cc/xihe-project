@@ -41,6 +41,7 @@ import {
     buildFillerValues,
     resolveStoragePath,
 } from "./attachment-preview-fixtures";
+
 export async function waitForMessageCountStable(page: Page): Promise<number> {
     const bubbles = page.locator('[data-slot="message"]');
     let previous = -1;
@@ -197,8 +198,10 @@ export async function prepareFixture(request: APIRequestContext, page: Page): Pr
     const fixtureBytes = buildFixtureBytes();
     writeFileSync(resolvedStoragePath, fixtureBytes);
 
+    // 就地把 CSV 引用改成夹具字节数：`refsAfter` 只喂给下面的事务 SQL，`refsBefore` 此后再无读取；
+    // 在 `map` 回调里展开对象会被 `oxc/no-map-spread` 判为多余分配。
     const refsAfter = refsBefore.map((item) =>
-        item.name === CSV_NAME ? { ...item, size: FIXTURE_BYTES } : item,
+        item.name === CSV_NAME ? Object.assign(item, { size: FIXTURE_BYTES }) : item,
     );
     const transactionSql = [
         "BEGIN;",

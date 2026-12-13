@@ -88,13 +88,9 @@ export function handleInstanceRoutes(ctx: MockRouteContext): boolean | void {
             `[mock-api] /me/permissions → ${denied ? "denied（扣留 credential_manage）" : "granted"}`,
         );
         const nonAdmin = isNonAdminPreviewMode(req.headers.referer);
-        return respond(
-            200,
-            mockPermissionProjection({
-                capabilities: Object.keys(mockAuthCapabilities(CAPABILITIES, nonAdmin)),
-                denied,
-            }),
-        );
+        // 先算能力包再交给投影：三层实参嵌套会撞 `unicorn/max-nested-calls` 上限。
+        const capabilities = Object.keys(mockAuthCapabilities(CAPABILITIES, nonAdmin));
+        return respond(200, mockPermissionProjection({ capabilities, denied }));
     }
 
     // 运行期端点（契约已登记、缺口在 mock 层）。
@@ -180,7 +176,11 @@ export function handleInstanceRoutes(ctx: MockRouteContext): boolean | void {
                     }
                 });
             });
-        void handleWorkspaceMemberResource(memberMethod, path, url, readMemberBody)
+        void handleWorkspaceMemberResource({
+            method: memberMethod,
+            path,
+            readJsonBody: readMemberBody,
+        })
             .then((result) => {
                 if (!result) {
                     return respond(404, {

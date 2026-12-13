@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { APIResponse } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
@@ -31,7 +32,7 @@ test.describe("@host Auth register rate limit", () => {
     );
     test("throttles registrations sharing one non-loopback XFF bucket", async ({ request }) => {
         const xff = "203.0.113.77";
-        let throttled: Response | null = null;
+        let throttled: APIResponse | null = null;
         for (let attempt = 0; attempt < 8 && throttled === null; attempt += 1) {
             const response = await request.post(`${CP_URL}/api/v1/auth/register`, {
                 headers: { "Content-Type": "application/json", "X-Forwarded-For": xff },

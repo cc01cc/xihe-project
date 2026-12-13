@@ -47,7 +47,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
                             ? input
                             : input instanceof Request
                               ? input.url
-                              : input.url;
+                              : input.href;
                     if (url.includes("/api/v1/events")) {
                         const body = new ReadableStream<Uint8Array>({
                             start(controller) {
@@ -74,7 +74,11 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
 
             await page.evaluate(
                 ({ requestId, runId, sessionId, workspaceId }) => {
-                    (window as unknown as Record<string, unknown>).__pushApprovalEvent!({
+                    (
+                        window as unknown as {
+                            __pushApprovalEvent?: (event: Record<string, unknown>) => void;
+                        }
+                    ).__pushApprovalEvent!({
                         requestId,
                         runId,
                         sessionId,
@@ -107,7 +111,11 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
 
             await page.evaluate(
                 ({ requestId, runId, sessionId, workspaceId }) => {
-                    (window as unknown as Record<string, unknown>).__pushApprovalEvent!({
+                    (
+                        window as unknown as {
+                            __pushApprovalEvent?: (event: Record<string, unknown>) => void;
+                        }
+                    ).__pushApprovalEvent!({
                         requestId,
                         runId,
                         sessionId,

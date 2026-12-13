@@ -103,7 +103,8 @@ const healthStatus = ref<string | null>(null);
 let loadToken = 0;
 
 // 文案 / 字段 / 时间的小工具都在 `resourceDetailLabels.ts`（纯函数，便于单测）。
-const layerLabel = (value: ResourceLayer): string => layerLabelText(t, te, resourceId.value, value);
+const layerLabel = (value: ResourceLayer): string =>
+    layerLabelText(t, te, { resourceId: resourceId.value, value });
 const scopeLabel = (value: unknown): unknown => scopeLabelText(t, value);
 const boolLabels = (): BooleanLabels => booleanLabels(t);
 
@@ -129,8 +130,7 @@ async function loadCredentials(): Promise<void> {
                 ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
                 ["replacedAt", row.replacedAt],
             ],
-            boolLabels(),
-            row.states,
+            { booleanLabels: boolLabels(), states: row.states },
         );
         model.value = {
             title: row.label,
@@ -193,7 +193,7 @@ async function loadCredentials(): Promise<void> {
             ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
             ["replacedAt", row.replacedAt],
         ],
-        boolLabels(),
+        { booleanLabels: boolLabels() },
     );
 
     // 引用与审计是**两条独立读面**：一条失败不该把整页打红（元数据已经拿到了）。
@@ -256,7 +256,7 @@ async function loadSkills(): Promise<void> {
                 ["scope", scopeLabel(row.definitionScope?.type)],
                 ["workspace", row.definitionScope?.workspaceId],
             ],
-            boolLabels(),
+            { booleanLabels: boolLabels() },
         );
         model.value = {
             title: row.name || row.skillId,
@@ -290,7 +290,7 @@ async function loadSkills(): Promise<void> {
             ["contentHash", detail.contentHash],
             ["updatedAt", detail.updatedAt],
         ],
-        boolLabels(),
+        { booleanLabels: boolLabels() },
     );
     model.value = {
         title: detail.name || detail.skillId,
@@ -344,8 +344,7 @@ async function loadMcp(): Promise<void> {
                 ["credentialId", row.credentialId],
                 ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
             ],
-            boolLabels(),
-            row.states,
+            { booleanLabels: boolLabels(), states: row.states },
         );
         model.value = {
             title: row.name,
@@ -384,7 +383,7 @@ async function loadMcp(): Promise<void> {
             ["since", serverStatus && isoTime(serverStatus.sinceMs)],
             ["epoch", serverStatus?.epoch],
         ],
-        boolLabels(),
+        { booleanLabels: boolLabels() },
     );
     model.value = {
         title: pk.value,

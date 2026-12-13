@@ -144,13 +144,13 @@ const statusTone = computed(() =>
 );
 // durable job 卡片：档案（jobSummary）给状态与 jobId，
 // 输出按字节游标从 CP 续看端点分页拉取（真源仍是容器文件）。
-const JOB_TOOL_NAMES = [
+const JOB_TOOL_NAMES = new Set([
     "start_background_process",
     "get_background_process",
     "cancel_background_process",
-];
+]);
 const isJobCard = computed(
-    () => JOB_TOOL_NAMES.includes(props.toolCall.name) || !!props.toolCall.jobSummary,
+    () => JOB_TOOL_NAMES.has(props.toolCall.name) || !!props.toolCall.jobSummary,
 );
 const mustExpand = computed(
     () =>

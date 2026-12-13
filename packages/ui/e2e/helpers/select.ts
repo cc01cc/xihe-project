@@ -124,7 +124,7 @@ export async function selectByTestId(page: Page, testId: string, value: string):
 
 /** 读 trigger 的当前文案（替代 `toHaveValue`）。 */
 export async function triggerLabel(page: Page, testId: string): Promise<string> {
-    return (await page.getByTestId(testId).innerText()).trim();
+    return ((await page.getByTestId(testId).textContent()) ?? "").trim();
 }
 
 export async function expectTriggerLabel(page: Page, testId: string, value: string): Promise<void> {

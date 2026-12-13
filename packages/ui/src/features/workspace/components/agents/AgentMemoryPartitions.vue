@@ -100,7 +100,9 @@ async function setMemoryInjectionOptOut(next: boolean): Promise<void> {
     memoryInjectionActionError.value = "";
     try {
         await configStore.putLayerConfig("user", "user-preference", {
-            [MEMORY_INJECTION_OPT_OUT_KEY]: next ? "true" : "false",
+            body: {
+                [MEMORY_INJECTION_OPT_OUT_KEY]: next ? "true" : "false",
+            },
         });
         memoryInjectionOptOut.value = next;
     } catch (cause) {

@@ -514,4 +514,4 @@ describe("Sheet 宽度必须来自档位表", () => {
     });
 });
 
-export type { DialogWidthTier };
+export type { DialogWidthTier } from "../dialogWidths";

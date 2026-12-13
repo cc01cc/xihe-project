@@ -6,10 +6,10 @@ vi.mock("vue-i18n", () => ({
 }));
 
 // the token component delegates highlighting to the shared singleton.
-const highlightCodeBlock = vi.fn<[], Promise<string | null>>(async () => null);
+const highlightCodeBlock = vi.fn<(code: string) => Promise<string | null>>(async () => null);
 
 vi.mock("@/composables/useShiki", () => ({
-    highlightCodeBlock: (...args: unknown[]) => highlightCodeBlock(...(args as [string, string])),
+    highlightCodeBlock: (code: string) => highlightCodeBlock(code),
 }));
 
 /** Shiki dual-theme shaped output (defaultColor: false → both palettes as CSS custom props). */

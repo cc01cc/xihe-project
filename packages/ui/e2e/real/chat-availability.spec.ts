@@ -80,21 +80,21 @@ async function messages(request: APIRequestContext, auth: Auth, id: string) {
 
 async function openChat(
     page: Page,
-    request: APIRequestContext,
+    apiRequest: APIRequestContext,
     auth: Auth,
-    sessionId = "",
+    seedSessionId = "",
 ): Promise<string> {
     // `/workspace` does not land on a composer that creates the Session
     // implicitly. It is the workspace home, and its "create chat" CTA
     // needs an Agent principal the blank-start account does not have — so clicking it leaves the
     // empty state up and the composer never appears (the reproduced 10s textarea timeout). Provision
     // the principal + Session explicitly, exactly like the real lane documents, and open its route.
-    let chatSessionId = sessionId;
+    let chatSessionId = seedSessionId;
     if (!chatSessionId) {
-        const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
+        const principalId = await provisionWorkspaceAgentPrincipal(apiRequest, auth, {
             name: "ChatAvailabilityAgent",
         });
-        chatSessionId = await createSessionWithPrincipal(request, auth, {
+        chatSessionId = await createSessionWithPrincipal(apiRequest, auth, {
             principalId,
             title: "Chat availability",
         });

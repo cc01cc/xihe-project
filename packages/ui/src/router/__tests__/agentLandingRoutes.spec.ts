@@ -44,7 +44,7 @@ function targetOf(value: unknown): {
 }
 
 function assertResolvable(target: { name?: string; path?: string }, label: string): void {
-    const to = target.path ? target.path : { name: target.name };
+    const to = target.path || { name: target.name };
     const resolved = router.resolve(to as never);
     // 判据 3：目标必须存在（不是设置区 404 兜底）。
     expect(resolved.name, label + " 的 302 目标解析不到真实路由").not.toBe("settings-not-found");

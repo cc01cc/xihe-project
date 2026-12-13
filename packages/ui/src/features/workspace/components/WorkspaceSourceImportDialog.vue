@@ -24,8 +24,8 @@ const status = ref<string | null>(null),
     recovered = ref(false);
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
 
-const TERMINAL = ["completed", "cancelled", "failed"],
-    ACTIVE = ["queued", "running"];
+const TERMINAL = new Set(["completed", "cancelled", "failed"]),
+    ACTIVE = new Set(["queued", "running"]);
 
 /** Import status is durable, so it is always shown through i18n labels. */
 const statusLabel = computed(() => {
@@ -109,7 +109,7 @@ async function poll() {
         importing.value = false;
         return;
     }
-    if (TERMINAL.includes(status.value ?? "")) {
+    if (TERMINAL.has(status.value ?? "")) {
         importing.value = false;
         if (status.value === "completed") emit("completed");
         return;
@@ -127,7 +127,7 @@ async function recover() {
     try {
         const records = await api.listWorkspaceImports(props.workspaceId);
         const active = records
-            .filter((record) => ACTIVE.includes(String(record.status)))
+            .filter((record) => ACTIVE.has(String(record.status)))
             .sort((a, b) => String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? "")))[0];
         if (!active) return;
         importId.value = String(active.importId);

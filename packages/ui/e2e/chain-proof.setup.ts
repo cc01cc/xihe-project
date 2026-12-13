@@ -46,6 +46,7 @@ export default async function chainProof(): Promise<void> {
                 `  期望链路: ${expected.chain}（来源 ${expected.source}）`,
                 `  常见原因: webServer 没起来 / XIHE_UI_PORT 指错端口 / 该端口上是别的 lane 的 server`,
             ].join("\n"),
+            { cause: error },
         );
     }
 

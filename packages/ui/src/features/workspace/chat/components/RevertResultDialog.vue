@@ -45,12 +45,13 @@ const groupOrder: Array<{ key: CheckpointResultEntry["outcome"]; labelKey: strin
 
 const groups = computed(() => {
     const entries = props.result?.entries ?? [];
-    return groupOrder
-        .map((group) => ({
-            ...group,
-            entries: entries.filter((entry) => entry.outcome === group.key),
-        }))
-        .filter((group) => group.entries.length > 0);
+    // `groupOrder` 是模块级常量：必须复制后再挂 `entries`，否则会把常量改掉；
+    // 复制放具名函数、不放 `map` 回调（`oxc/no-map-spread` 只拦 `map`/`flatMap` 内的展开）。
+    const withEntries = (group: (typeof groupOrder)[number]) => ({
+        ...group,
+        entries: entries.filter((entry) => entry.outcome === group.key),
+    });
+    return groupOrder.map(withEntries).filter((group) => group.entries.length > 0);
 });
 
 const counts = computed(() => props.result?.counts ?? null);

@@ -148,7 +148,7 @@ export function focusPlan(shot) {
  * 「来不及」用等待解决，「真的没有」用报错结束 —— 但两种都要**响亮**，绝不静默跳过。
  * （实测：`#app` 有子节点 ≠ 目标页已挂载，即时 `count()` 会误报"不存在"。）
  */
-export async function waitForAttached(page, selector, shotId, label) {
+export async function waitForAttached({ page, selector, shotId, label }) {
     try {
         await page.locator(selector).first().waitFor({ state: "attached", timeout: 15000 });
     } catch {
@@ -183,7 +183,7 @@ export async function applyFocusSteps(page, shot) {
         // 会在首帧就报「目标不存在」（实测 /settings 与 /workspace/…/session/… 两条都是这样，
         // 而探针显示那两个选择器明明在页面上）。所以这里**有界等待**它挂载，超时才判不存在：
         // 判据仍是"不许沉默"，只是把"来不及"和"真的没有"分开 —— 前者等，后者报。
-        await waitForAttached(page, selector, shot.id, "focus");
+        await waitForAttached({ page, selector, shotId: shot.id, label: "focus" });
         await page.locator(selector).first().focus({ timeout: 10000 });
         const focused = await page.evaluate((sel) => {
             const el = document.querySelector(sel);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
+import type { SettingsLayer } from "../../../lib/settingsIa";
 import SettingsLayerHeader from "../SettingsLayerHeader.vue";
 
 // 层标题 + 面包屑模板是两层归一的单点实现，这里按
@@ -31,7 +32,18 @@ const messages = {
     },
 };
 
-function mountHeader(props: Record<string, unknown>, slot = "") {
+type HeaderProps = {
+    layer: SettingsLayer;
+    domain?: string;
+    summary?: string;
+    /**
+     * 已退役的 `trail` prop：组件不再声明它，挂载时落进 attrs。
+     * 这里的用例正是要证「传了也不会渲染面包屑 / 动态 trail」。
+     */
+    trail?: readonly { label: string; to?: string }[];
+};
+
+function mountHeader(props: HeaderProps, slot = "") {
     const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
     return mount(SettingsLayerHeader, {
         global: { plugins: [i18n] },

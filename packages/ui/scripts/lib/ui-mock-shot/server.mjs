@@ -185,7 +185,7 @@ export function tcpTargets(bases) {
  * @param options.failFastWhenNoListener 复用模式下为 true：连 TCP 都没人听时立刻失败（不等满预算）
  *        —— "指向空端口必须快速失败"这条判据就落在这里；自起模式不能这么做，vite 还没绑呢。
  */
-export async function waitForServer(bases, child, timeoutMs, options = {}) {
+export async function waitForServer({ bases, child, timeoutMs, options = {} }) {
     const failFastWhenNoListener = options.failFastWhenNoListener === true;
     const deadline = Date.now() + timeoutMs;
     const stats = bases.map((base) => ({ base, attempts: 0, lastError: null, lastMs: null }));
@@ -271,12 +271,7 @@ export function boundBaseFromLog(log, fallbackBase) {
     const matches = [...log.matchAll(/Local:\s+(https?:\/\/[^\s]+)/g)];
     if (matches.length === 0) return fallbackBase;
     const raw = matches[matches.length - 1][1].replace(/\/$/, "");
-    try {
-        new URL(raw);
-        return raw;
-    } catch {
-        return fallbackBase;
-    }
+    return URL.canParse(raw) ? raw : fallbackBase;
 }
 
 /**
@@ -371,12 +366,16 @@ export async function startServer() {
     });
     let ready = null;
     try {
-        await waitForServer(candidateBases(base), child, BOOT_TIMEOUT_MS);
+        await waitForServer({ bases: candidateBases(base), child, timeoutMs: BOOT_TIMEOUT_MS });
         // 等 vite 把 Local: 打出来（已就绪时通常已在日志里），再按实际绑定地址复探一次确认。
         const boundBase = boundBaseFromLog(log, base);
         const candidates = candidateBases(base);
         if (!candidates.includes(boundBase)) candidates.unshift(boundBase);
-        ready = await waitForServer(candidates, child, PROBE_ATTEMPT_TIMEOUT_MS * 2);
+        ready = await waitForServer({
+            bases: candidates,
+            child,
+            timeoutMs: PROBE_ATTEMPT_TIMEOUT_MS * 2,
+        });
     } catch (error) {
         killTree(child);
         throw new Error(

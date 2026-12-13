@@ -324,7 +324,12 @@ export function handleWorkspaceRoutes(ctx: MockRouteContext): boolean | void {
                     }
                 });
             });
-        void handleAgentSkillBinding(bindingMethod, path, url, readBindingBody)
+        void handleAgentSkillBinding({
+            method: bindingMethod,
+            path,
+            url,
+            readBody: readBindingBody,
+        })
             .then((result) => {
                 if (!result) {
                     return respond(404, {

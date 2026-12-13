@@ -36,20 +36,24 @@ export async function openSessionSse(
     expect(response.status, `SSE subscription failed: HTTP ${response.status}`).toBe(200);
 
     const reader = response.body?.getReader();
-    let closed = false;
+    let reading = true;
     void (async () => {
         try {
-            while (!closed) {
+            while (reading) {
                 const chunk = await reader?.read();
-                if (!chunk || chunk.done) break;
+                if (!chunk || chunk.done) {
+                    reading = false;
+                    break;
+                }
             }
         } catch {
             // disposer 主动 abort（或服务端正常挂断）：没有可上报的失败。
+            reading = false;
         }
     })();
 
     return () => {
-        closed = true;
+        reading = false;
         controller.abort();
         if (reader) void reader.cancel().catch(() => {});
     };

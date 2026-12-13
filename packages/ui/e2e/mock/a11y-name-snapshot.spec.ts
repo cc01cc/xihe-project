@@ -27,16 +27,14 @@ import {
     expectNoPageFailures,
     type PageFailures,
 } from "./helpers/page-failures";
+import type { Locale, CapturedEntry, FaceSnapshot } from "./helpers/a11y-name-fixtures";
 import {
     LOCALES,
-    Locale,
     SNAPSHOT_LOCALE_KEY,
     UPDATE_BASELINE,
     BASELINE_DIR,
     CURRENT_DIR,
     CJK,
-    CapturedEntry,
-    FaceSnapshot,
     FACES,
 } from "./helpers/a11y-name-fixtures";
 import {

@@ -18,9 +18,9 @@ import { normalizeToolError, toolErrorFromResult } from "./toolErrors";
 import { normalizeRefusalCode } from "../../../../../lib/errorMessages";
 import { applyTransportAttempt, applyTransportProgress } from "../../transportLive";
 import { localizedErrorText as errorText } from "./errorText";
-import { useAgentStore } from "../../../../../stores/agent";
-import { useChatStore } from "../../stores/chat.ts";
-import { useCheckpointStore } from "../../../../../stores/checkpoint";
+import type { useAgentStore } from "../../../../../stores/agent";
+import type { useChatStore } from "../../stores/chat.ts";
+import type { useCheckpointStore } from "../../../../../stores/checkpoint";
 import type { Ref } from "vue";
 import type { SSEErrorPayload, SSECallbacks } from "./types";
 

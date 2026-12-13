@@ -110,7 +110,7 @@ describe("workspace store deleteNode (B-2 failure semantics)", () => {
     });
 
     it("returns true and clears the open file on success", async () => {
-        mockedApi.deleteFile.mockResolvedValue(undefined);
+        mockedApi.deleteFile.mockResolvedValue({ success: true });
         mockedApi.listDirectory.mockResolvedValue({ entries: [] });
         const store = useWorkspaceStore();
         store.openFiles.set("gone.txt", {
@@ -157,7 +157,10 @@ describe("workspace store createFile (Q-3 same-mode fix)", () => {
         const store = useWorkspaceStore(),
             result = await store.createFile("src", "new.ts");
         expect(result).toBe(true);
-        expect(mockedApi.writeFile).toHaveBeenCalledWith("src/new.ts", "", "ws-test", "ws-test");
+        expect(mockedApi.writeFile).toHaveBeenCalledWith("src/new.ts", "", {
+            workspaceId: "ws-test",
+            rootId: "ws-test",
+        });
     });
 
     it("returns false and records treeError on failure", async () => {
@@ -196,7 +199,10 @@ describe("workspace store rename/move/duplicate/mkdir", () => {
         mockedApi.moveFile.mockResolvedValue({ success: true });
         const result = await store.renameNode("a.txt", "b.txt");
         expect(result).toBe(true);
-        expect(mockedApi.moveFile).toHaveBeenCalledWith("a.txt", "b.txt", "ws-test", "ws-test");
+        expect(mockedApi.moveFile).toHaveBeenCalledWith("a.txt", "b.txt", {
+            workspaceId: "ws-test",
+            rootId: "ws-test",
+        });
         expect(store.activeFilePath).toBe("b.txt");
         expect(store.openFiles.has("b.txt")).toBe(true);
     });
@@ -223,12 +229,10 @@ describe("workspace store rename/move/duplicate/mkdir", () => {
         });
         const result = await store.moveNode("src/a.txt", "dst");
         expect(result).toBe(true);
-        expect(mockedApi.moveFile).toHaveBeenCalledWith(
-            "src/a.txt",
-            "dst/a.txt",
-            "ws-test",
-            "ws-test",
-        );
+        expect(mockedApi.moveFile).toHaveBeenCalledWith("src/a.txt", "dst/a.txt", {
+            workspaceId: "ws-test",
+            rootId: "ws-test",
+        });
         expect(store.openFiles.has("src/a.txt")).toBe(false);
     });
 
@@ -250,7 +254,10 @@ describe("workspace store rename/move/duplicate/mkdir", () => {
         expect(await store.createDirectory("src", "")).toBe(false);
         expect(await store.createDirectory("src", "a/b")).toBe(false);
         expect(await store.createDirectory("src", "assets")).toBe(true);
-        expect(mockedApi.createDirectory).toHaveBeenCalledWith("src/assets", "ws-test", "ws-test");
+        expect(mockedApi.createDirectory).toHaveBeenCalledWith("src/assets", {
+            workspaceId: "ws-test",
+            rootId: "ws-test",
+        });
     });
 });
 
@@ -270,13 +277,9 @@ describe("workspace store openFile preview routing", () => {
 
         await store.openFile("pics/photo.png");
 
-        expect(api.readFileRange).toHaveBeenCalledWith(
-            "pics/photo.png",
-            "ws-test",
-            undefined,
-            undefined,
-            "ws-test",
-        );
+        expect(api.readFileRange).toHaveBeenCalledWith("pics/photo.png", "ws-test", {
+            rootId: "ws-test",
+        });
         expect(store.openFiles.get("pics/photo.png")?.content).toBe("data:image/png;base64,aGk=");
     });
 
@@ -393,7 +396,9 @@ describe("workspace-scoped reset", () => {
         const store = useWorkspaceStore();
         store.openFiles.set("/notes.md", {
             path: "/notes.md",
+            name: "notes.md",
             content: "workspace A content",
+            loading: false,
             originalContent: "workspace A content",
             modified: true,
             language: "markdown",
@@ -418,7 +423,6 @@ describe("stale tree results", () => {
     it("drops a load that arrives after the workspace changed", async () => {
         setActivePinia(createPinia());
         const store = useWorkspaceStore();
-        store.loadedWorkspaceId = null;
         // Simulate: a load is already in flight for the current workspace, then the
         // user switches (reset clears loadedWorkspaceId) and the stale result lands.
         const pending = Promise.resolve([{ name: "from-a.md", path: "from-a.md", type: "file" }]);
@@ -428,7 +432,8 @@ describe("stale tree results", () => {
         await first;
 
         // The stale payload must not be painted for the new workspace.
-        expect(store.loadedWorkspaceId).toBeNull();
+        // 载入守卫（loadedWorkspaceId/loadedRootId）是 store 内部 marks，不再对外暴露；
+        // 这里只判可观察结果：切工作区后迟到的那份 payload 不许落到 fileTree。
         expect(store.fileTree).toEqual([]);
     });
 });

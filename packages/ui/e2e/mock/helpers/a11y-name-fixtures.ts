@@ -12,6 +12,7 @@ import { installApprovalSSE } from "./approval-sse";
 import { pushMockApproval } from "./approval-registry";
 import { mockWorkspaceEnvironment } from "../../../src/preview/mock/data/workspaceEnvironment";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../../timeouts";
+
 export const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 export const SESSION_ID = "task762-session";
 export const AGENT_PRINCIPAL_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";

@@ -48,13 +48,19 @@ export function formatFieldValue(value: unknown, booleanLabels: BooleanLabels): 
  * 收一行：`absent` ⇒ 只登记（页面在「接口未返回」区块里点名，不画成数据行）；
  * `value` / `empty` ⇒ 都画成数据行，区别只在有没有值。
  */
+/** 一行字段：展示名键、载荷值、三态。 */
+export interface DetailFieldEntry {
+    labelKey: string;
+    value: unknown;
+    state: FieldState;
+}
+
 export function pushField(
     fields: DetailFields,
-    labelKey: string,
-    value: unknown,
-    state: FieldState,
+    entry: DetailFieldEntry,
     booleanLabels: BooleanLabels,
 ): void {
+    const { labelKey, value, state } = entry;
     if (state === "absent") {
         if (!fields.absentKeyList.includes(labelKey)) fields.absentKeyList.push(labelKey);
         return;
@@ -95,16 +101,16 @@ const FIELD_WIRE_KEYS: Readonly<Record<string, readonly string[]>> = {
 export function collectFields(
     raw: unknown,
     specs: readonly (readonly [string, unknown])[],
-    booleanLabels: BooleanLabels,
-    states?: Readonly<Record<string, FieldState>>,
+    options: { booleanLabels: BooleanLabels; states?: Readonly<Record<string, FieldState>> },
 ): DetailFields {
+    const { booleanLabels, states } = options;
     const fields = createFields();
     for (const [field, value] of specs) {
         const labelKey = `resources.detail.fields.${field}`;
         const state = states
             ? (states[field] ?? "absent")
             : wireStateOf(raw, FIELD_WIRE_KEYS[field] ?? [field]);
-        pushField(fields, labelKey, value, state, booleanLabels);
+        pushField(fields, { labelKey, value, state }, booleanLabels);
     }
     return fields;
 }

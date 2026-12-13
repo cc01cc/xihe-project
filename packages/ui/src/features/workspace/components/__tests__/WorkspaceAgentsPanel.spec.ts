@@ -108,16 +108,19 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
         ...actual,
         api: apiMock,
         request: apiMock.request,
+        // 真实 ApiError 收 ProblemDetails 对象；替身照抄这个形状，
+        // 面板只读 problem.code / problem.status。
         ApiError: class MockApiError extends Error {
-            problem: { code: string; detail?: string; status?: number };
-            constructor(
-                code: string,
-                detail = "CREATE_ACCOUNT permission is required",
-                status?: number,
-            ) {
-                super(detail);
+            problem: { code: string; detail?: string; status?: number; requestId?: string };
+            constructor(problem: {
+                code: string;
+                detail?: string;
+                status?: number;
+                requestId?: string;
+            }) {
+                super(problem.detail ?? problem.code ?? "CREATE_ACCOUNT permission is required");
                 this.name = "MockApiError";
-                this.problem = { code, detail, status };
+                this.problem = problem;
             }
         },
     };
@@ -544,7 +547,12 @@ describe("WorkspaceAgentsPanel bindable candidates", () => {
     });
 
     it("tells a 403 apart from an empty candidate list", async () => {
-        const forbidden = new ApiError("FORBIDDEN", "forbidden", 403);
+        const forbidden = new ApiError({
+            status: 403,
+            code: "FORBIDDEN",
+            detail: "forbidden",
+            requestId: "req-forbidden",
+        });
         apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ONLY);
         apiMock.request.mockRejectedValue(forbidden);
         const wrapper = await mountOpenedPanel();

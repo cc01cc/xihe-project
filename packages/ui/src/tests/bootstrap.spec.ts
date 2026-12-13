@@ -90,7 +90,9 @@ vi.mock("dexie", () => {
                 return this;
             });
     }
-    return { default: Dexie };
+    // `logger.ts` 用命名导入 `{ Dexie }`（ESM 下 dexie 两个导出都提供）；这里把两个都给出，
+    // 否则测试里 `class LogDatabase extends Dexie` 直接取不到基类。
+    return { default: Dexie, Dexie };
 });
 
 describe("logger", () => {

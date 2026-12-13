@@ -4,7 +4,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import ConfigLayerPanels from "../ConfigLayerPanels.vue";
 import { i18n } from "../../../i18n";
-import { useConfigStore } from "../../../stores/config";
+import { useConfigStore, type ConfigDomain } from "../../../stores/config";
 
 /**
  * 三个**专用面板**（ProviderHub /
@@ -66,12 +66,13 @@ vi.mock("vue-sonner", () => ({
 }));
 
 async function mountPanel(options: {
-    domain: string;
+    domain: ConfigDomain;
     layer?: "instance" | "user";
     readonly?: boolean;
 }) {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.includes("provider-catalog")) {
             return Promise.resolve(
                 new Response(JSON.stringify({ catalogRevision: "v3", providers: [] }), {

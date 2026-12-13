@@ -356,7 +356,7 @@ const {
     isDefaultConnectionActive,
     activeModels,
     readTemplateConfig,
-    putLayerConfig: (layer, domain, entries) => configStore.putLayerConfig(layer, domain, entries),
+    putLayerConfig: (layer, domain, write) => configStore.putLayerConfig(layer, domain, write),
     loadLayerDomains: (layer) => configStore.loadLayerDomains(layer),
     request,
     paramDrafts,

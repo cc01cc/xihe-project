@@ -36,7 +36,9 @@ interface StubResponse {
 }
 
 function stubFetch(body: unknown, status = 200) {
-    const fetchMock = vi.fn<() => Promise<StubResponse>>(async () => ({
+    const fetchMock = vi.fn<
+        (input: RequestInfo | URL, init?: RequestInit) => Promise<StubResponse>
+    >(async () => ({
         ok: status >= 200 && status < 300,
         status,
         headers: { get: () => null },

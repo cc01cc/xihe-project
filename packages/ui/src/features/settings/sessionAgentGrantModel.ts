@@ -162,24 +162,14 @@ function knownIdsFor(
     return [...values];
 }
 
-function isPoolMember(
-    view: SessionGrantView | null,
-    toolCatalog: readonly McpToolRow[],
-    field: GrantField,
-    id: string,
-): boolean {
-    if (field === "toolNames") return toolCatalog.some((tool) => tool.name === id);
-    return poolFor(view, toolCatalog, field).includes(id);
+function isPoolMember(model: GrantModel, field: GrantField, id: string): boolean {
+    if (field === "toolNames") return model.toolCatalog.some((tool) => tool.name === id);
+    return poolFor(model.view, model.toolCatalog, field).includes(id);
 }
 
-function optionLabel(
-    skillNames: Record<string, string>,
-    credentialLabels: Record<string, string>,
-    field: GrantField,
-    id: string,
-): string {
-    if (field === "skillIds") return skillNames[id] ?? shortId(id);
-    if (field === "credentialIds") return credentialLabels[id] ?? shortId(id);
+function optionLabel(model: GrantModel, field: GrantField, id: string): string {
+    if (field === "skillIds") return model.skillNames[id] ?? shortId(id);
+    if (field === "credentialIds") return model.credentialLabels[id] ?? shortId(id);
     return id;
 }
 
@@ -206,16 +196,14 @@ function optionDetail(model: GrantModel, field: GrantField, id: string): string 
 export function optionsFor(model: GrantModel, field: GrantField): GrantOption[] {
     return knownIdsFor(model.view, model.toolCatalog, field)
         .sort((left, right) =>
-            optionLabel(model.skillNames, model.credentialLabels, field, left).localeCompare(
-                optionLabel(model.skillNames, model.credentialLabels, field, right),
-            ),
+            optionLabel(model, field, left).localeCompare(optionLabel(model, field, right)),
         )
         .map((id) => ({
             id,
-            label: optionLabel(model.skillNames, model.credentialLabels, field, id),
+            label: optionLabel(model, field, id),
             detail: optionDetail(model, field, id),
             selectable:
-                isPoolMember(model.view, model.toolCatalog, field, id) ||
+                isPoolMember(model, field, id) ||
                 (field === "toolNames" && effectiveFor(model.view, field).includes(id)),
         }));
 }
@@ -228,9 +216,7 @@ export function sourceLabel(t: Translate, source: string): string {
 export function effectiveText(model: GrantModel, field: GrantField): string {
     const values = effectiveFor(model.view, field);
     if (values.length === 0) return model.t("sessionSettings.grantNone");
-    return values
-        .map((id) => optionLabel(model.skillNames, model.credentialLabels, field, id))
-        .join(", ");
+    return values.map((id) => optionLabel(model, field, id)).join(", ");
 }
 
 export function narrowedText(model: GrantModel, field: GrantField): string {

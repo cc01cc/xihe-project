@@ -113,7 +113,7 @@ describe("errorCopyKey 指向的键在 zh/en 两侧都可解析", () => {
     it.each(KEYED_CODES)("%s 的键两侧都存在", (code) => {
         const key = errorCopyKey(code);
         expect(key, `${code} 没有 i18n 通道`).toBeTruthy();
-        for (const locale of ["zh-Hans", "en"]) {
+        for (const locale of ["zh-Hans", "en"] as const) {
             expect(i18n.global.te(key!, locale), `${locale} 缺 ${key}`).toBe(true);
         }
     });
@@ -441,7 +441,7 @@ describe("presentError（错误面单一入口）", () => {
     });
 
     it("文案键两侧都可解析（静态 i18n 扫描看不见拼出来的键）", () => {
-        for (const locale of ["zh-Hans", "en"]) {
+        for (const locale of ["zh-Hans", "en"] as const) {
             for (const key of [
                 "errors.requestFailed",
                 "errors.unknownCode",

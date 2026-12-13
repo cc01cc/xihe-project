@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import FirstRunAccount from "../FirstRunAccount.vue";
 import { i18n } from "../../../i18n";
 import { ApiError } from "../../../composables/api";
+import type * as apiModule from "../../../composables/api";
 import { FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY } from "../../../lib/authEntry";
 import { messages as onboardingMessages } from "../../../i18n/messages/onboarding";
 
 const mocks = vi.hoisted(() => ({
-    disclose: vi.fn<typeof import("../../../composables/api").api.discloseFirstRunAccount>(),
+    disclose: vi.fn<typeof apiModule.api.discloseFirstRunAccount>(),
     request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
     push: vi.fn<(location: { name: string }) => Promise<void>>(),
     auth: {
@@ -26,9 +27,13 @@ vi.mock("../../../composables/api", () => ({
         ),
     },
     request: mocks.request,
-    ApiError: class ApiError extends Error {
-        constructor(public problem: { status: number }) {
-            super();
+    ApiError: class MockApiError extends Error {
+        readonly problem: { status: number };
+
+        constructor(problem: { status: number }) {
+            super("ApiError: HTTP " + problem.status);
+            this.name = "MockApiError";
+            this.problem = problem;
         }
     },
 }));
@@ -98,12 +103,12 @@ describe("first-run account", () => {
                 body: JSON.stringify({ password: "example-new-value", username: "admin" }),
             }),
         );
-        expect(mocks.auth.adoptGuardSession).toHaveBeenCalledWith(
-            "access-token-value",
-            expect.objectContaining({ id: "user-1" }),
-            null,
-            "refresh-token-value",
-        );
+        expect(mocks.auth.adoptGuardSession).toHaveBeenCalledWith({
+            accessToken: "access-token-value",
+            user: expect.objectContaining({ id: "user-1" }),
+            workspace: null,
+            refreshToken: "refresh-token-value",
+        });
         expect(wrapper.emitted("signedIn")).toHaveLength(1);
         // The service account marker is action state; the tokens must not be copied anywhere else.
         expect(JSON.stringify(localStorage)).not.toContain("access-token-value");

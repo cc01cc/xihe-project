@@ -20,6 +20,9 @@ const i18n = createI18n({
     locale: "zh",
     messages: {
         zh: {
+            // 行内 run 头与会话条目会读到这两条；夹具缺键会被 mount 守卫当成「裸键」打红。
+            common: { messages: "消息" },
+            auditPanels: { sessionTitle: "审计" },
             workspace: { participantUnknownName: "未知用户" },
             chat: {
                 runHeader: { toggle: "展开或折叠 run {run}" },
@@ -128,10 +131,7 @@ describe("MessageList prepend anchoring is bounded by table length", () => {
     const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
     const originalScrollTo = (Element.prototype as unknown as { scrollTo?: Element["scrollTo"] })
         .scrollTo;
-    const hadOwnClientHeight = Object.prototype.hasOwnProperty.call(
-        HTMLElement.prototype,
-        "clientHeight",
-    );
+    const hadOwnClientHeight = Object.hasOwn(HTMLElement.prototype, "clientHeight");
 
     function stubLayout() {
         Element.prototype.getBoundingClientRect = function getBoundingClientRect() {

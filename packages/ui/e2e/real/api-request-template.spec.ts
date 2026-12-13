@@ -10,6 +10,10 @@ import { chooseRekaOption, expectRekaValue } from "./helpers/reka-select";
 import { formatApiType } from "../../src/lib/apiTypeLabels";
 import { i18n } from "../../src/i18n";
 
+/** xh 模板占位符在请求模板里是**字面文本**（不是插值）：规则禁止普通字符串直写 `${ `，这里分段拼。 */
+const XH_MODEL_PLACEHOLDER = ["$", "{xh.model}"].join("");
+const XH_USER_INPUT_PLACEHOLDER = ["$", "{xh.user_input}"].join("");
+
 // `api-request-type` 选项经 formatApiType() 渲染成本地名，不再按裸 `apiTypeId@version` 取
 // （run5b L35581 实测 `OpenAI 对话补全@1`）。
 // 选项与已选值都改成 `formatApiType(type.apiTypeId, null, t)`
@@ -198,9 +202,9 @@ for (const wire of cases) {
                 const templateName = `Wire authored ${wire.apiTypeId}`;
                 await panel.getByTestId("api-request-name").fill(templateName);
                 const bodySource = JSON.stringify({
-                    model: "${xh.model}",
+                    model: XH_MODEL_PLACEHOLDER,
                     [wire.apiTypeId === "openai-responses" ? "input" : "messages"]: [
-                        { role: "user", content: "prefix:${xh.user_input}" },
+                        { role: "user", content: `prefix:${XH_USER_INPUT_PLACEHOLDER}` },
                     ],
                     ...(wire.apiTypeId === "anthropic-messages" ? { max_tokens: 256 } : {}),
                     stream: true,

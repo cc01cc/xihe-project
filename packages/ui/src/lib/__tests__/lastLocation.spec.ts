@@ -29,7 +29,7 @@ function sessionEntry(workspaceId: string, sessionId: string | null, at = "") {
 }
 
 /** 裸工作区条目（必须指名页）。 */
-function pageEntry(page: string, at = "", workspaceId = WS) {
+function pageEntry(page: (typeof WORKSPACE_PAGE_IDS)[number], at = "", workspaceId = WS) {
     return { kind: "workspace" as const, workspaceId, sessionId: null, page, at };
 }
 

@@ -19,7 +19,7 @@ export async function installContextEventStream(page: Page): Promise<void> {
                     ? input
                     : input instanceof Request
                       ? input.url
-                      : input.url;
+                      : input.href;
             if (url.includes("/api/v1/events")) {
                 const body = new ReadableStream<Uint8Array>({
                     start(next) {
@@ -43,7 +43,11 @@ export async function installContextEventStream(page: Page): Promise<void> {
 export async function pushContextEvent(page: Page, name: string, data: unknown): Promise<void> {
     await page.evaluate(
         ([eventName, payload]) => {
-            (window as unknown as Record<string, unknown>).__pushContextEvent!(eventName, payload);
+            (
+                window as unknown as {
+                    __pushContextEvent?: (name: string, data: unknown) => void;
+                }
+            ).__pushContextEvent!(eventName, payload);
         },
         [name, data] as const,
     );
@@ -133,7 +137,7 @@ export async function installWorkspaceEventStream(
             `[fixture] 工作区事件流场景 = ${describeWorkspaceStreamScenario(scenario)} ⇒ 每条连接按该场景主动关流（测量/重连用例专用）`,
         );
     }
-    await page.addInitScript((scenarioArg: WorkspaceStreamScenario) => {
+    await page.addInitScript((streamScenario: WorkspaceStreamScenario) => {
         let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
         const encode = (value: string) => new TextEncoder().encode(value);
         (window as unknown as Record<string, unknown>).__pushWorkspaceEvent = (
@@ -161,9 +165,9 @@ export async function installWorkspaceEventStream(
                 const body = new ReadableStream<Uint8Array>({
                     start(next) {
                         controller = next;
-                        if (scenarioArg.kind === "closeSoon") {
+                        if (streamScenario.kind === "closeSoon") {
                             queueMicrotask(closeStream);
-                        } else if (scenarioArg.kind === "eventThenClose") {
+                        } else if (streamScenario.kind === "eventThenClose") {
                             setTimeout(() => {
                                 controller?.enqueue(
                                     encode(
@@ -177,9 +181,9 @@ export async function installWorkspaceEventStream(
                                     ),
                                 );
                                 closeStream();
-                            }, scenarioArg.ms);
-                        } else if (scenarioArg.kind === "closeAfter") {
-                            setTimeout(closeStream, scenarioArg.ms);
+                            }, streamScenario.ms);
+                        } else if (streamScenario.kind === "closeAfter") {
+                            setTimeout(closeStream, streamScenario.ms);
                         }
                     },
                     cancel() {

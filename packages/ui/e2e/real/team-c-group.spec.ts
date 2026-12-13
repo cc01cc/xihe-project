@@ -28,6 +28,7 @@
 import { expect, test } from "@playwright/test";
 import { CP_URL } from "./helpers/journey";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import type { Status, Check } from "./helpers/team-c-env";
 import {
     ENABLED,
     RUN_ID,
@@ -37,8 +38,6 @@ import {
     SERVICE_TOKEN,
     SPAWN_AGENT_LANE,
     BUDGET,
-    Status,
-    Check,
     scrub,
     writeRunFile,
     pollUntil,
@@ -202,7 +201,8 @@ test.describe("task-12 C group — real-stack kill/restart criteria @host", () =
             const negativeRunId = negativeAdmission.runId;
             const terminal = await pollUntil(
                 () => runStatus(negativeRunId),
-                (status) => /^(succeeded|failed|partial|cancelled|ambiguous)\|/.test(status),
+                (runStatusText) =>
+                    /^(succeeded|failed|partial|cancelled|ambiguous)\|/.test(runStatusText),
                 BUDGET.wait,
             );
             const [negativeStatus, negativeCode] = terminal.value.split("|", 2);

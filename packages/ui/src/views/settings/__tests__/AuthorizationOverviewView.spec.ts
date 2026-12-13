@@ -322,7 +322,9 @@ describe("按主体（读面能到的部分）", () => {
         // 与 effective-cap 的 capSource.binding 是两个枚举；混用会把裸 key 渲染到页面上。
         expect(w.get('[data-testid="authorization-subject-cap-mode"]').text()).toBe("显式冻结");
         mocks.getWorkspaceAgents.mockResolvedValue([
-            { ...AGENT, capSource: "mystery-mode" } as apiModule.WorkspaceAgentBinding,
+            // 越界枚举只出现在 wire 上：用 JSON 造一个**契约外**的运行时值，
+            // 不是类型断言 —— 要测的正是「类型层已排除、运行时仍可能到达」的兜底渲染。
+            { ...AGENT, ...JSON.parse('{"capSource":"mystery-mode"}') },
         ]);
         await w.get('[data-testid="authorization-workspace-tab-ws-2"]').trigger("click");
         await flushPromises();

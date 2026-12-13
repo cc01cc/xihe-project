@@ -39,7 +39,7 @@ export const RECORDED_TESTIDS: Array<{
         id: "dock-tab-members",
         scene: "S1",
         status: "asserted",
-        note: "packages/ui/src/features/workspace/components/WorkspaceDock.vue:173（`dock-tab-${tab.id}` 通用规则）",
+        note: `packages/ui/src/features/workspace/components/WorkspaceDock.vue:173（\`dock-tab-\${tab.id}\` 通用规则）`,
     },
     {
         id: "session-participants-panel",
@@ -57,7 +57,7 @@ export const RECORDED_TESTIDS: Array<{
         id: "participant-row-*",
         scene: "S2",
         status: "asserted",
-        note: "ParticipantRow.vue:141（`participant-row-${participantId}`）",
+        note: `ParticipantRow.vue:141（\`participant-row-\${participantId}\`）`,
     },
     {
         id: "participant-initials-*",

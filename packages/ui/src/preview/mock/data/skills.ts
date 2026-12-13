@@ -164,7 +164,7 @@ const WORKSPACE_BASE: ReadonlyArray<MockSkillView> = [
 ];
 
 export function mockSkillDefinitions(): { items: MockSkillView[] } {
-    return { items: BASE.map((skill) => ({ ...skill })) };
+    return { items: BASE.map((skill) => structuredClone(skill)) };
 }
 
 /** 本工作区层的列表面（按 scope 分开回，绝不拿实例定义冒充）。 */
@@ -173,7 +173,7 @@ export function mockWorkspaceSkillDefinitions(workspaceId: string | null): {
 } {
     // 别的 workspace id 一律回空：本层的数据按工作区归属，夹具不跨工作区借数据。
     if (workspaceId && workspaceId !== "workspace-1") return { items: [] };
-    return { items: WORKSPACE_BASE.map((skill) => ({ ...skill })) };
+    return { items: WORKSPACE_BASE.map((skill) => structuredClone(skill)) };
 }
 
 /** 详情面：`includeBody=true` 才带正文；未知 id 由调用处回 404。 */

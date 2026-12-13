@@ -22,7 +22,7 @@ export interface FirstRunProviderSetupInput {
         putLayerConfig: (
             layer: "instance" | "user",
             domain: string,
-            entries: Record<string, string>,
+            write: { body: Record<string, string> },
         ) => Promise<void>;
         layerConfig: Record<"instance" | "user", Record<string, Record<string, string>>>;
         fetchModels: () => Promise<void>;
@@ -149,12 +149,14 @@ export async function completeFirstRunProviderSetup(
     await input.configStore.loadLayerDomains(targetLayer);
     const currentConfig = input.configStore.layerConfig[targetLayer]?.["model-config"] ?? {};
     await input.configStore.putLayerConfig(targetLayer, "model-config", {
-        ...currentConfig,
-        profile: JSON.stringify({
-            providerId: current.providerId,
-            connectionKey: current.connectionKey,
-            model,
-        }),
+        body: {
+            ...currentConfig,
+            profile: JSON.stringify({
+                providerId: current.providerId,
+                connectionKey: current.connectionKey,
+                model,
+            }),
+        },
     });
     // the effective profile is not enough for a new Session. The seeded Agent's own
     // model intent is resolved first, so leave the same catalog-declared model on those subjects.

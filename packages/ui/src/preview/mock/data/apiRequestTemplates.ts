@@ -25,8 +25,7 @@ export const API_REQUEST_TEMPLATE_FIXTURE: readonly ApiRequestTemplate[] = [
         description: "切到 openai-chat-completions 时可选的已发布模板（mock 夹具）。",
         apiTypeId: "openai-chat-completions",
         apiTypeVersion: 1,
-        bodySource:
-            '{"model":"${xh.model}","messages":[{"role":"system","content":"${xh.agent_instructions}"},{"role":"user","content":"${xh.user_input}"}]}',
+        bodySource: `{"model":"\${xh.model}","messages":[{"role":"system","content":"\${xh.agent_instructions}"},{"role":"user","content":"\${xh.user_input}"}]}`,
         status: "published",
     },
     {
@@ -36,8 +35,7 @@ export const API_REQUEST_TEMPLATE_FIXTURE: readonly ApiRequestTemplate[] = [
         description: "切到 anthropic-messages 时可选的已发布模板（mock 夹具）。",
         apiTypeId: "anthropic-messages",
         apiTypeVersion: 1,
-        bodySource:
-            '{"model":"${xh.model}","system":"${xh.agent_instructions}","messages":[{"role":"user","content":"${xh.user_input}"}]}',
+        bodySource: `{"model":"\${xh.model}","system":"\${xh.agent_instructions}","messages":[{"role":"user","content":"\${xh.user_input}"}]}`,
         status: "published",
     },
     {

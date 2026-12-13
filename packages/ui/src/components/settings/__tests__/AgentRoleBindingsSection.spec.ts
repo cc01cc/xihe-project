@@ -267,7 +267,12 @@ describe("AgentRoleBindingsSection", () => {
     it("③ 绑定失败时不得已经解绑（先绑后解，失败保留旧角色）", async () => {
         mockedApi.getAgentRoles.mockResolvedValue([binding("role-b", "binding-b")]);
         mockedApi.bindAgentRole.mockRejectedValue(
-            new ApiError({ status: 409, code: "AGENT_PRINCIPAL_FORBIDDEN_ATOMS", detail: "no" }),
+            new ApiError({
+                status: 409,
+                code: "AGENT_PRINCIPAL_FORBIDDEN_ATOMS",
+                detail: "no",
+                requestId: "test",
+            }),
         );
         const wrapper = mountSection();
         await flushPromises();

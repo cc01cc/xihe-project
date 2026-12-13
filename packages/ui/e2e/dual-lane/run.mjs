@@ -83,7 +83,7 @@ async function main() {
     const report = renderDiffReport(lines, {
         case: caseId,
         leftFile: mockFile,
-        rightFile: rightFile,
+        rightFile,
         leftRows: mockRows.length,
         rightRows: rightRows.length,
     });

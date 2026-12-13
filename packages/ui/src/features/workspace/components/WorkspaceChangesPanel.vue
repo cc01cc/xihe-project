@@ -102,11 +102,10 @@ async function confirmRestore(acknowledgeTypeChanges: string[]) {
     restoreBusy.value = true;
     restoreError.value = null;
     try {
-        const result = await api.executeWorkspaceCheckpointRevert(
-            workspaceId,
+        const result = await api.executeWorkspaceCheckpointRevert(workspaceId, {
             sliceRef,
             acknowledgeTypeChanges,
-        );
+        });
         if (props.workspaceId !== workspaceId) return;
         void checkpointStore.fetchWorkspaceCheckpoints(workspaceId, { force: true });
         restorePreviewSliceRef.value = null;

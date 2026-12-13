@@ -57,6 +57,6 @@ describe("createWorkspace body / acknowledgeNoIsolation", () => {
 
         const body = captured[0]!.body as Record<string, unknown>;
         expect(body.executionMode).toBe("windows-mxc");
-        expect(Object.prototype.hasOwnProperty.call(body, "acknowledgeNoIsolation")).toBe(false);
+        expect(Object.hasOwn(body, "acknowledgeNoIsolation")).toBe(false);
     });
 });

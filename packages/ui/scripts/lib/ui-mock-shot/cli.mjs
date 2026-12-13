@@ -87,9 +87,12 @@ export async function runCli(opts) {
         // --url 复用模式也要探活：没人监听时必须在几秒内失败，而不是把 Playwright 的
         // 30 s 导航超时当成"截图失败"（现象会与根因脱钩 —— 那些图根本没到页面这一步）。
         const reuseCandidates = candidateBases(base);
-        const ready = await waitForServer(reuseCandidates, null, REUSE_PROBE_TIMEOUT_MS, {
+        const ready = await waitForServer({
+            bases: reuseCandidates,
+            child: null,
+            timeoutMs: REUSE_PROBE_TIMEOUT_MS,
             // 复用模式：TCP 都没人听就该立刻报 ——「指向空端口必须快速失败」这条判据落在这里。
-            failFastWhenNoListener: true,
+            options: { failFastWhenNoListener: true },
         }).catch((error) => {
             throw new Error(
                 "dev server 探活失败（--url 复用模式）：\n" +
@@ -152,7 +155,7 @@ export async function runCli(opts) {
         });
         const tracker = attachNetworkTracker(page);
         for (const shot of shots) {
-            const result = await shootOne(page, base, shot, opts.out, tracker);
+            const result = await shootOne({ page, base, shot, outDir: opts.out, tracker });
             results.push(result);
             process.stdout.write(
                 [
@@ -191,7 +194,15 @@ export async function runCli(opts) {
             const tracker2 = attachNetworkTracker(page2);
             const results2 = [];
             for (const shot of shots) {
-                results2.push(await shootOne(page2, base, shot, verifyOut, tracker2));
+                results2.push(
+                    await shootOne({
+                        page: page2,
+                        base,
+                        shot,
+                        outDir: verifyOut,
+                        tracker: tracker2,
+                    }),
+                );
             }
             await context2.close();
             // sha 不等的镜头用浏览器 canvas 原生解码逐像素比，判「合成级等价 vs 布局漂移」。
@@ -244,6 +255,13 @@ export async function runCli(opts) {
                 );
             }
         }
+        // 证明文件本身也钉住：换了证明文件，sha 会变
+        const dirtyProof = opts.dirtyProof
+            ? {
+                  path: path.relative(uiRoot, opts.dirtyProof).replace(/\\/g, "/"),
+                  sha256_16: sha(fs.readFileSync(opts.dirtyProof)),
+              }
+            : null;
         fs.writeFileSync(
             path.join(opts.out, "manifest.json"),
             JSON.stringify(
@@ -252,13 +270,7 @@ export async function runCli(opts) {
                     dirtyPaths: git.dirtyPaths,
                     // 每条脏路径的「不影响渲染」证据：{ path, reason, expect, command, cwd, exit, output }
                     dirtyNonRendering,
-                    // 证明文件本身也钉住：换了证明文件，sha 会变
-                    dirtyProof: opts.dirtyProof
-                        ? {
-                              path: path.relative(uiRoot, opts.dirtyProof).replace(/\\/g, "/"),
-                              sha256_16: sha(fs.readFileSync(opts.dirtyProof)),
-                          }
-                        : null,
+                    dirtyProof,
                     allowDirty: opts.allowDirty,
                     base,
                     // 服务器怎么来的、探通用的是哪个候选地址：自起模式修好之后，

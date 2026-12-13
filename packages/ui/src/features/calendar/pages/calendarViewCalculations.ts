@@ -27,12 +27,13 @@ export function initialAnchorDate(anchorQuery: unknown): Date {
 }
 
 /** 取数窗口由「视图 + 当前布局」共同决定；纯函数，不读组件 ref。 */
-export function loadWindow(
-    view: CalendarViewKind,
-    scheduleLayout: CalendarScheduleLayout,
-    actualLayout: CalendarScheduleLayout,
-    anchor: Date,
-): CalendarDateWindow {
+export function loadWindow(window: {
+    view: CalendarViewKind;
+    scheduleLayout: CalendarScheduleLayout;
+    actualLayout: CalendarScheduleLayout;
+    anchor: Date;
+}): CalendarDateWindow {
+    const { view, scheduleLayout, actualLayout, anchor } = window;
     if (view === "actual") {
         if (actualLayout === "month") return monthLoadWindow(anchor);
         if (actualLayout === "week") return weekLoadWindow(anchor);
@@ -58,13 +59,14 @@ export function loadWindow(
 }
 
 /** 布局标题（周区间 / 月名），locale 显式传入，便于单测。 */
-export function layoutLabelFor(
-    view: CalendarViewKind,
-    scheduleLayout: CalendarScheduleLayout,
-    actualLayout: CalendarScheduleLayout,
-    anchor: Date,
-    locale: string,
-): string {
+export function layoutLabelFor(window: {
+    view: CalendarViewKind;
+    scheduleLayout: CalendarScheduleLayout;
+    actualLayout: CalendarScheduleLayout;
+    anchor: Date;
+    locale: string;
+}): string {
+    const { view, scheduleLayout, actualLayout, anchor, locale } = window;
     if (view === "actual") {
         if (actualLayout === "month") return monthLabel(anchor, locale);
         if (actualLayout === "week") {

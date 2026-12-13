@@ -99,9 +99,9 @@ export const sessionRunApi = {
     async delegationSpawn(
         sessionId: string,
         input: { agentPrincipalId: string; task: string },
-        idempotencyKey: string,
-        approvalRequestId?: string,
+        options: { idempotencyKey: string; approvalRequestId?: string },
     ): Promise<DelegationSpawnResult | DelegationSpawnAccepted> {
+        const { idempotencyKey, approvalRequestId } = options;
         const headers: Record<string, string> = { "Idempotency-Key": idempotencyKey };
         if (approvalRequestId) {
             headers["X-Xihe-Approval-Request-Id"] = approvalRequestId;
@@ -186,7 +186,7 @@ export const sessionRunApi = {
             pendingApprovals = rawApprovals
                 .map((approval) => normalizeApprovalRequest(approval, record.sessionId as string))
                 .map((approval) =>
-                    approval ? { ...approval, runId: approval.runId || runId } : null,
+                    approval ? Object.assign(approval, { runId: approval.runId || runId }) : null,
                 )
                 .filter((approval): approval is ApprovalRequest => approval !== null);
         // The budget face is a read-only projection — an absent or

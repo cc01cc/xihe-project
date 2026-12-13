@@ -310,8 +310,9 @@ describe("draggable columns, dock mode and anti-squeeze", () => {
 });
 
 describe("navigation panel yields at the squeeze point", () => {
-    const navPanelWidth = (viewport) => (viewport < 1280 ? 240 : viewport < 1440 ? 260 : 280);
-    const workbenchWidth = (viewport) => viewport - RAIL_WIDTH - navPanelWidth(viewport);
+    const navPanelWidth = (viewport: number) =>
+        viewport < 1280 ? 240 : viewport < 1440 ? 260 : 280;
+    const workbenchWidth = (viewport: number) => viewport - RAIL_WIDTH - navPanelWidth(viewport);
 
     it("yields the navigation panel so the 640 floor becomes reachable", () => {
         const viewport = 1100;

@@ -22,14 +22,14 @@ const refs = vi.hoisted(() => ({ workspace: null as unknown as { value: unknown 
 
 vi.mock("../../../stores/auth", async () => {
     const { ref } = await import("vue");
-    const workspace = ref<unknown>(null);
-    (refs as { workspace: unknown }).workspace = workspace;
+    const workspaceRef = ref<unknown>(null);
+    (refs as { workspace: unknown }).workspace = workspaceRef;
     const base = {
         get workspace() {
-            return workspace.value;
+            return workspaceRef.value;
         },
         get currentWorkspaceId() {
-            return (workspace.value as { id?: string } | null)?.id ?? null;
+            return (workspaceRef.value as { id?: string } | null)?.id ?? null;
         },
         get canWriteWorkspace() {
             return true;
@@ -66,6 +66,7 @@ vi.mock("../../../composables/api", () => ({
         problem: { code: string } | null = null;
         constructor(input: { code?: string } = {}) {
             super(input.code ?? "ERR");
+            this.name = "ApiError";
             this.problem = input.code ? { code: input.code } : null;
         }
     },

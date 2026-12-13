@@ -265,7 +265,12 @@ export function handleConfigReadRoutes(ctx: MockRouteContext): boolean | void {
                     }
                 });
             });
-        void handleProviderConnectionResource(connMethod, path, url, readConnBody)
+        void handleProviderConnectionResource({
+            method: connMethod,
+            path,
+            url,
+            readJsonBody: readConnBody,
+        })
             .then((result) => {
                 if (!result) {
                     return respond(404, {

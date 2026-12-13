@@ -270,7 +270,7 @@ function commandSnapshots(
 }
 
 function patchSnapshot(): SeedSnapshot {
-    const path = "packages/ui/src/features/workspace/chat/components/ToolCallCard.vue";
+    const snapshotPath = "packages/ui/src/features/workspace/chat/components/ToolCallCard.vue";
     return {
         calls: [
             {
@@ -279,7 +279,7 @@ function patchSnapshot(): SeedSnapshot {
                 arguments: JSON.stringify({
                     patches: [
                         {
-                            path,
+                            path: snapshotPath,
                             expectedHash: "a".repeat(64),
                             hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1 }],
                         },
@@ -289,12 +289,12 @@ function patchSnapshot(): SeedSnapshot {
                 startedAt: "2026-11-07T06:00:00.000Z",
                 completedAt: "2026-11-07T06:00:02.000Z",
                 result: JSON.stringify({
-                    changed: [path, "packages/ui/src/features/workspace/chat/types.ts"],
+                    changed: [snapshotPath, "packages/ui/src/features/workspace/chat/types.ts"],
                     diff:
                         "--- a/" +
-                        path +
+                        snapshotPath +
                         "\n+++ b/" +
-                        path +
+                        snapshotPath +
                         "\n@@ -1,1 +1,2 @@\n-const fallback = true;\n+" +
                         "const dedicated = true;\n+const fallback = dedicated;\n",
                 }),
@@ -306,13 +306,13 @@ function patchSnapshot(): SeedSnapshot {
 }
 
 function readSnapshot(): SeedSnapshot {
-    const path = "README.md";
+    const readPath = "README.md";
     return {
         calls: [
             {
                 id: randomUUID(),
                 name: "read_file_range",
-                arguments: JSON.stringify({ path, offset: 1, limit: 20 }),
+                arguments: JSON.stringify({ path: readPath, offset: 1, limit: 20 }),
                 status: "completed",
                 startedAt: "2026-11-07T06:00:00.000Z",
                 completedAt: "2026-11-07T06:00:01.000Z",

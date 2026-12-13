@@ -15,6 +15,7 @@ import {
     type BaselineViewportContext,
 } from "./contracts";
 import { readNewChatAnchor, readSessionsCount } from "./readers";
+
 export async function runSidebarAssertions(ctx: BaselineViewportContext): Promise<void> {
     const { page, layout, tag, testInfo } = ctx;
     // ⑥ 左栏：E1/E1a 命中区、E1' 三常驻动作、E2' new-chat 位置、E3 组头「+」、

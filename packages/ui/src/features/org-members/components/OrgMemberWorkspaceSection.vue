@@ -166,6 +166,15 @@ function atomFields(code: string) {
     return { label: meta?.label, description: meta?.description };
 }
 
+/** 权限原子行 = 自身字段 + 派生显示字段。抽成具名函数：在 `map` 回调里展开会被 `oxc/no-map-spread` 拦。 */
+function permissionAtomRow(atom: { actionClass: string; resource: string }): AtomRow {
+    return {
+        actionClass: atom.actionClass,
+        resource: atom.resource,
+        ...atomFields(atom.actionClass),
+    };
+}
+
 async function probeHuman(workspace: { id: string; name: string }): Promise<void> {
     if (!props.member || projection.value) return;
     try {
@@ -406,11 +415,7 @@ function selfAtoms(): AtomRow[] | null {
             actionClass: code,
             ...atomFields(code),
         })),
-        ...row.instancePermissions.map((atom) => ({
-            actionClass: atom.actionClass,
-            resource: atom.resource,
-            ...atomFields(atom.actionClass),
-        })),
+        ...row.instancePermissions.map(permissionAtomRow),
     ];
 }
 
@@ -428,11 +433,7 @@ function ceilingAtoms(role: string | null): AtomRow[] | null {
 function effectiveAtoms(workspaceId: string): AtomRow[] | null {
     const row = projection.value?.workspaces.find((entry) => entry.workspaceId === workspaceId);
     if (!row) return null;
-    return row.permissions.map((atom) => ({
-        actionClass: atom.actionClass,
-        resource: atom.resource,
-        ...atomFields(atom.actionClass),
-    }));
+    return row.permissions.map(permissionAtomRow);
 }
 
 function agentAtoms(cap: WorkspaceAgentEffectiveCap | null): AtomRow[] | null {

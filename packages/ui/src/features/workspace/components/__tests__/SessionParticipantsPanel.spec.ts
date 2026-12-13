@@ -342,9 +342,9 @@ describe("SessionParticipantsPanel states and policy editing", () => {
     });
 
     it("treats an HTTP 403 as forbidden, not as an empty list and not as a load error", async () => {
-        const { ApiError } = await import("../../../../composables/api");
+        const { ApiError: ApiErrorCtor } = await import("../../../../composables/api");
         getParticipants.mockRejectedValueOnce(
-            new ApiError({
+            new ApiErrorCtor({
                 status: 403,
                 code: "PARTICIPANT_CAP_DENIED",
                 detail: "denied",
@@ -488,7 +488,7 @@ describe("soft-disabled row affordances", () => {
 
         expect(wrapper.emitted("mention")).toBeUndefined();
         expect(removeParticipant).not.toHaveBeenCalled();
-        expect(wrapper.get('[data-testid="participant-row-p-human"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="participant-row-p-human"]').exists()).toBe(true);
     });
 });
 
@@ -603,10 +603,10 @@ describe("participant read cursor advance", () => {
     });
 
     it("maps 403 CURSOR_SELF_ONLY to readable copy and keeps the badge untouched", async () => {
-        const { ApiError } = await import("../../../../composables/api");
+        const { ApiError: ApiErrorCtor } = await import("../../../../composables/api");
         getParticipants.mockResolvedValueOnce({ participants: [myRow(3)], capabilities: ALL_CAPS });
         apiAdvanceCursor.mockRejectedValueOnce(
-            new ApiError({
+            new ApiErrorCtor({
                 status: 403,
                 code: "CURSOR_SELF_ONLY",
                 detail: "The read cursor can only be advanced by its own human participant",
@@ -698,6 +698,7 @@ describe("SessionParticipantsPanel · 添加智能体进名册", () => {
                 status: 409,
                 code: "PARTICIPANT_ALREADY_EXISTS",
                 detail: "already a participant",
+                requestId: "req-409",
             }),
         );
         const wrapper = mountPanel();

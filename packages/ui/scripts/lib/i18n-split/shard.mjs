@@ -109,11 +109,11 @@ export function planSplit(manifest, spec, messagesDir = MESSAGES_DIR) {
     if (targetFile === sourceFile) {
         throw new Error("[split-i18n] 目标分片与源分片不能相同");
     }
-    const declared = manifest.groups.map((group) => group.file);
-    if (!declared.includes(targetFile)) {
+    const declared = new Set(manifest.groups.map((group) => group.file));
+    if (!declared.has(targetFile)) {
         throw new Error(`[split-i18n] 目标分片 ${targetFile} 未登记在清单里，无法回填`);
     }
-    if (!declared.includes(sourceFile)) {
+    if (!declared.has(sourceFile)) {
         throw new Error(`[split-i18n] 源分片 ${sourceFile} 未登记在清单里`);
     }
     const sourcePath = path.join(messagesDir, `${sourceFile}.ts`);
@@ -149,17 +149,17 @@ export function planSplit(manifest, spec, messagesDir = MESSAGES_DIR) {
             targetLocales[propertyName(localeProp.name, targetFileSource)] = localeProp.initializer;
         }
     }
-    const targetAfter = applyInsertPatches(
-        targetText,
-        targetLocales[ZH],
-        targetLocales[EN],
-        subtree[ZH].text,
-        subtree[EN].text,
-    );
+    const targetAfter = applyInsertPatches({
+        source: targetText,
+        zhNode: targetLocales[ZH],
+        enNode: targetLocales[EN],
+        zhText: subtree[ZH].text,
+        enText: subtree[EN].text,
+    });
     return { sourcePath, targetPath, sourceAfter, targetAfter, pathParts };
 }
 
-export function applyInsertPatches(source, zhNode, enNode, zhText, enText) {
+export function applyInsertPatches({ source, zhNode, enNode, zhText, enText }) {
     const ordered = [
         { node: zhNode, text: zhText },
         { node: enNode, text: enText },

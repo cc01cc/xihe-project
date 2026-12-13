@@ -10,6 +10,22 @@ import {
     MODEL_TEMPLATES_RESOURCE_DEF,
     TOOL_FACES_RESOURCE_DEF,
 } from "./resourcePageDefs";
+import {
+    CATALOG_SETTINGS_NAV_ITEM,
+    DOMAIN_LABEL_KEY,
+    RESOURCE_DEFS,
+    RESOURCE_LAYERS,
+    RESOURCES_ENTRY_PATH,
+    SETTINGS_ENTRY_PATH,
+    SETTINGS_LAYERS,
+} from "./settingsIaTables";
+import type {
+    ResourceDef,
+    ResourceId,
+    ResourceLayer,
+    ResourceLayerRule,
+    ResourceNavGroupId,
+} from "./settingsIaTables";
 
 /** 纯数据表下沉到 `settingsIaTables`；这里**原样再导出**，导出面与名字零变化。 */
 export {
@@ -30,23 +46,6 @@ export type {
     ResourceId,
     ResourceLayer,
     ResourceLayerRequires,
-    ResourceLayerRule,
-    ResourceNavGroupId,
-} from "./settingsIaTables";
-
-import {
-    CATALOG_SETTINGS_NAV_ITEM,
-    DOMAIN_LABEL_KEY,
-    RESOURCE_DEFS,
-    RESOURCE_LAYERS,
-    RESOURCES_ENTRY_PATH,
-    SETTINGS_ENTRY_PATH,
-    SETTINGS_LAYERS,
-} from "./settingsIaTables";
-import type {
-    ResourceDef,
-    ResourceId,
-    ResourceLayer,
     ResourceLayerRule,
     ResourceNavGroupId,
 } from "./settingsIaTables";

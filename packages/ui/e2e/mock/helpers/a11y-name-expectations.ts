@@ -3,7 +3,8 @@
  *
  * <p>由 `a11y-name-snapshot.spec.ts` 拆分而来。
  */
-import { ExpectedFaceDeltas } from "./a11y-name-fixtures";
+import type { ExpectedFaceDeltas } from "./a11y-name-fixtures";
+
 export const EXPECTED_BASELINE_DELTAS: Record<string, ExpectedFaceDeltas> = {
     "01-session-list": {
         "zh-CN": [

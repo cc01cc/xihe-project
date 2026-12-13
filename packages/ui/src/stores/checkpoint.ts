@@ -70,14 +70,17 @@ export const useCheckpointStore = defineStore("checkpoint", () => {
                         if (records.value[existingKey]?.workspaceId === workspaceId)
                             delete records.value[existingKey];
                     }
-                    const merged = list.map((checkpoint): WorkspaceCheckpointRecord => ({
-                        ...checkpoint,
-                        workspaceId,
-                        loading: false,
-                        error: null,
-                        loaded: true,
-                        updatedAt: Date.now(),
-                    }));
+                    // `list` 是本次请求刚拿到的行，就地补投影字段即可；
+                    // 在 `map` 回调里展开对象会被 `oxc/no-map-spread` 判为多余分配。
+                    const merged = list.map((checkpoint): WorkspaceCheckpointRecord =>
+                        Object.assign(checkpoint, {
+                            workspaceId,
+                            loading: false,
+                            error: null,
+                            loaded: true,
+                            updatedAt: Date.now(),
+                        }),
+                    );
                     for (const checkpoint of merged)
                         records.value[key(workspaceId, checkpoint.id)] = checkpoint;
                     loadedWorkspaces.add(workspaceId);

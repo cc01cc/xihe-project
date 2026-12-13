@@ -8,8 +8,15 @@ import path from "node:path";
 import { type Locator, type Page } from "@playwright/test";
 import { expect } from "./mock-test";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
-import { Locale, CANDIDATE_SELECTOR, NameEntry, CapturedEntry, Face } from "./a11y-name-fixtures";
+import {
+    type Locale,
+    CANDIDATE_SELECTOR,
+    type NameEntry,
+    type CapturedEntry,
+    type Face,
+} from "./a11y-name-fixtures";
 import { EXPECTED_BASELINE_DELTAS } from "./a11y-name-expectations";
+
 export function entryKey(entry: NameEntry): string {
     return `${entry.role}\u0000${entry.name}`;
 }
@@ -44,14 +51,18 @@ export function applyExpectedBaselineDeltas(
 export function parseFirstAriaLine(snapshot: string): NameEntry | null {
     let first = snapshot.split("\n", 1)[0] ?? "";
     // 名称含冒号时 Playwright 把整行写成 YAML 引号标量：`- 'button "New tab: choose …"'`。
-    // 用 RegExp 字符串而不是字面量：`check-e2e-block-comments` 的词法器不认 regex，
-    // 正则里的引号会被当成字符串边界而误报 UNTERMINATED。
-    const quoted = new RegExp("^- '(.*)'$").exec(first);
+    // 引号在**正则字面量**里写成 `\x27` / `\x22` 转义（语义等价）：`check-e2e-block-comments`
+    // 的词法器不认 regex 里的裸引号，会被当成字符串边界而误报 UNTERMINATED；转义后没有裸引号。
+    const quoted = /^- \x27(.*)\x27$/.exec(first);
     if (quoted) {
-        const inner = quoted[1].split('\\"').join('"').split("''").join("'");
+        const inner = quoted[1]
+            .split(String.raw`\"`)
+            .join('"')
+            .split("''")
+            .join("'");
         first = `- ${inner}`;
     }
-    const match = new RegExp('^- ([a-z]+)(?: "((?:[^"\\\\]|\\\\.)*)")?').exec(first);
+    const match = /^- ([a-z]+)(?: \x22((?:[^\x22\\]|\\.)*)\x22)?/.exec(first);
     if (!match) return null;
     const raw = match[2];
     let name = raw ?? "";
@@ -147,7 +158,7 @@ export async function loadLocale(page: Page, face: Face, locale: Locale): Promis
         // impossible to observe. Keep the override local to this snapshot lane: route only this
         // one key through the requested locale; every other storage write is untouched.
         const originalSetItem = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, nextValue) {
+        Storage.prototype.setItem = function setItem(key, nextValue) {
             const effective = this === localStorage && key === "xihe-language" ? value : nextValue;
             return originalSetItem.call(this, key, effective);
         };

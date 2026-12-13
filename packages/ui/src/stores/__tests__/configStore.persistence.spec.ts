@@ -208,7 +208,12 @@ describe("useConfigStore", () => {
                 "connection-a": { ...catalog, connectionId: "connection-a" },
                 "connection-b": { ...catalog, connectionId: "connection-b", status: "unreachable" },
             };
-            store.setSessionModel("s1", "openai", "gpt-4o", "connection-a", 3);
+            store.setSessionModel("s1", {
+                provider: "openai",
+                model: "gpt-4o",
+                connectionId: "connection-a",
+                connectionRevision: 3,
+            });
             expect(store.getActiveModel("s1")).toEqual({
                 provider: "openai",
                 model: "gpt-4o",
@@ -223,12 +228,24 @@ describe("useConfigStore", () => {
             // 清单状态不否决来源 —— 变的是"角标"，不是"会不会发"。
             // 若对 unreachable / 未登记连接一律返回 undefined，UI 会说未绑定、
             // CP 却照常按会话列发送（展示与事实反了）。
-            store.setSessionModel("s1", "openai", "gpt-4o", "connection-b");
+            store.setSessionModel("s1", {
+                provider: "openai",
+                model: "gpt-4o",
+                connectionId: "connection-b",
+            });
             expect(fallback(store, "s1").model).toBe("gpt-4o");
-            store.setSessionModel("s1", "openai", "gpt-4o", "missing-connection");
+            store.setSessionModel("s1", {
+                provider: "openai",
+                model: "gpt-4o",
+                connectionId: "missing-connection",
+            });
             expect(fallback(store, "s1").provider).toBe("openai");
             // 会话行的 provider 就是权威（不是连接 UUID）：deepseek + gpt-4o 仍是 deepseek。
-            store.setSessionModel("s1", "deepseek", "gpt-4o", "connection-a");
+            store.setSessionModel("s1", {
+                provider: "deepseek",
+                model: "gpt-4o",
+                connectionId: "connection-a",
+            });
             expect(fallback(store, "s1")).toMatchObject({
                 provider: "deepseek",
                 model: "gpt-4o",
@@ -267,7 +284,7 @@ describe("useConfigStore", () => {
                 model: "gpt-4o",
                 source: "llm-profile",
             });
-            store.setSessionModel("s1", "openai", "gpt-4.1");
+            store.setSessionModel("s1", { provider: "openai", model: "gpt-4.1" });
             expect(fallback(store, "s1")).toMatchObject({
                 provider: "openai",
                 model: "gpt-4.1",
@@ -278,7 +295,7 @@ describe("useConfigStore", () => {
         it("returns session binding when set", () => {
             const store = useConfigStore();
             seedReadyModel(store, "deepseek", "deepseek-chat");
-            store.setSessionModel("s1", "deepseek", "deepseek-chat");
+            store.setSessionModel("s1", { provider: "deepseek", model: "deepseek-chat" });
 
             expect(fallback(store, "s1")).toMatchObject({
                 provider: "deepseek",
@@ -362,7 +379,7 @@ describe("useConfigStore", () => {
         it("session binding takes precedence over the merged profile", () => {
             const store = useConfigStore();
             seedReadyModel(store, "deepseek", "deepseek-reasoner");
-            store.setSessionModel("s1", "deepseek", "deepseek-reasoner");
+            store.setSessionModel("s1", { provider: "deepseek", model: "deepseek-reasoner" });
             store.mergedConfig = {
                 "model-config": {
                     profile: JSON.stringify({
@@ -418,7 +435,7 @@ describe("useConfigStore", () => {
             };
             // A migrated string binding writes provider "" when it cannot be
             // attributed; availability is unverifiable, so defaults must win.
-            store.setSessionModel("s1", "", "gpt-4o");
+            store.setSessionModel("s1", { provider: "", model: "gpt-4o" });
 
             expect(fallback(store, "s1")).toMatchObject({
                 provider: "openai",

@@ -10,6 +10,7 @@ import { logger } from "../../../../lib/logger";
 import { settingsDomainPath } from "../../../../lib/settingsIa";
 import { parseLlmProfileValue } from "../../../../services/llmProviderProfile";
 import type { AttachmentFile } from "../../../../types";
+import type { ChatSendPayload } from "./useChatSend";
 import type { SessionParticipantView } from "../../../../types/participant";
 import {
     ensureProviderBinding,
@@ -25,16 +26,7 @@ import {
  * intent is absent, auto-bind copies the effective model-config profile into the Agent principal —
  * never into the Session.</p>
  */
-type ChatSend = (
-    ...args: [
-        content: string,
-        attachments?: AttachmentFile[],
-        branchIdOverride?: string,
-        speakAsParticipantId?: string,
-        cc?: string[],
-        toParticipantIds?: string[],
-    ]
-) => Promise<void>;
+type ChatSend = (payload: ChatSendPayload) => Promise<void>;
 
 function trimmed(value: string | null | undefined): string {
     return (value ?? "").trim();
@@ -53,9 +45,7 @@ export function useChatProviderBinding(opts: {
     const input = opts.inputComponent as Ref<{ setDraft?: (text: string) => void } | null>;
 
     /** The original send is replayed verbatim after a successful Agent-default repair. */
-    const pendingProviderBindingSend = ref<
-        [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] | null
-    >(null);
+    const pendingProviderBindingSend = ref<ChatSendPayload | null>(null);
 
     const providerBindingGuide = ref<{
         agentName: string | null;
@@ -249,17 +239,21 @@ export function useChatProviderBinding(opts: {
         providerBindingGuide.value = null;
         const pending = pendingProviderBindingSend.value;
         if (!pending) return;
-        const bound = await guardProviderBinding(opts.sessionId(), pending?.[5], pending?.[3]);
+        const bound = await guardProviderBinding(
+            opts.sessionId(),
+            pending.toParticipantIds,
+            pending.speakAsParticipantId,
+        );
         if (!bound) return;
         pendingProviderBindingSend.value = null;
-        await opts.send(...pending);
+        await opts.send(pending);
     }
 
     function closeProviderBindingGuide(): void {
         providerBindingGuide.value = null;
         const pending = pendingProviderBindingSend.value;
         pendingProviderBindingSend.value = null;
-        if (pending?.[0]) restoreDraft(pending[0]);
+        if (pending?.content) restoreDraft(pending.content);
     }
 
     function restoreDraft(text: string): void {
@@ -280,14 +274,14 @@ export function useChatProviderBinding(opts: {
         cc?: string[];
         toParticipantIds?: string[];
     }): Promise<boolean> {
-        const pending: [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] = [
-            request.prompt,
-            request.attachments,
-            request.branchId,
-            request.speakAsParticipantId,
-            request.cc,
-            request.toParticipantIds,
-        ];
+        const pending: ChatSendPayload = {
+            content: request.prompt,
+            attachments: request.attachments,
+            branchIdOverride: request.branchId,
+            speakAsParticipantId: request.speakAsParticipantId,
+            cc: request.cc,
+            toParticipantIds: request.toParticipantIds,
+        };
         pendingProviderBindingSend.value = pending;
         const ready = await guardProviderBinding(
             opts.sessionId(),
@@ -296,7 +290,7 @@ export function useChatProviderBinding(opts: {
         );
         if (!ready) return false;
         pendingProviderBindingSend.value = null;
-        await opts.send(...pending);
+        await opts.send(pending);
         return true;
     }
 
@@ -304,7 +298,7 @@ export function useChatProviderBinding(opts: {
         providerBindingGuide.value = null;
         const pending = pendingProviderBindingSend.value;
         pendingProviderBindingSend.value = null;
-        if (pending?.[0]) restoreDraft(pending[0]);
+        if (pending?.content) restoreDraft(pending.content);
         try {
             await router.push(settingsDomainPath("user", "model-config"));
         } catch (cause) {

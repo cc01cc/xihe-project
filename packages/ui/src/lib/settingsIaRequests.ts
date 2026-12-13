@@ -37,10 +37,10 @@ export function isConfigLayer(value: unknown): value is ConfigLayer {
 export type RequestLayer = ConfigLayer | "workspace";
 
 /** 不在全局设置面、但仍需被守卫识别的层值。加新值时同步 `RequestLayer`。 */
-const RETIRED_LAYERS: readonly string[] = ["workspace"];
+const RETIRED_LAYERS = new Set<string>(["workspace"]);
 
 function isRequestLayer(value: unknown): value is RequestLayer {
-    return isConfigLayer(value) || (typeof value === "string" && RETIRED_LAYERS.includes(value));
+    return isConfigLayer(value) || (typeof value === "string" && RETIRED_LAYERS.has(value));
 }
 
 export interface ParsedConfigRequest {

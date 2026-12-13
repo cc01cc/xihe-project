@@ -8,9 +8,9 @@ type TranslateExists = (key: string) => boolean;
 export function layerLabel(
     t: Translate,
     te: TranslateExists,
-    resourceId: string | null,
-    value: ResourceLayer,
+    target: { resourceId: string | null; value: ResourceLayer },
 ): string {
+    const { resourceId, value } = target;
     const key = `resources.layerTab.${resourceId ?? "credentials"}.${value}`;
     // `te()` 判存在而不是"t() 返回的是否等于键"：后者在真 vue-i18n 下会先打一条
     // "Not found … key" 警告再回落，日志里的噪声会让人以为缺键。

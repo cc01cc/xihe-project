@@ -32,7 +32,12 @@ function bodyOf(value: Record<string, unknown>): () => Promise<Record<string, un
 const NO_BODY = bodyOf({});
 
 async function call(method: string, path: string, query = "", body: Record<string, unknown> = {}) {
-    const result = await handleAgentSkillBinding(method, path, urlOf(query), bodyOf(body));
+    const result = await handleAgentSkillBinding({
+        method,
+        path,
+        url: urlOf(query),
+        readBody: bodyOf(body),
+    });
     if (!result) throw new Error("handler declined path: " + path);
     return result as { status: number; body: Record<string, unknown> };
 }
@@ -137,24 +142,24 @@ describe("mock agent skill bindings（task-402）", () => {
     });
 
     it("删别人的 binding 或未知 binding ⇒ 404（principal 归属也要核）", async () => {
-        const foreign = await handleAgentSkillBinding(
-            "DELETE",
-            "/agent-principals/another-principal/skills/" + SEEDED_INSTANCE_BINDING,
-            urlOf(""),
-            NO_BODY,
-        );
+        const foreign = await handleAgentSkillBinding({
+            method: "DELETE",
+            path: "/agent-principals/another-principal/skills/" + SEEDED_INSTANCE_BINDING,
+            url: urlOf(""),
+            readBody: NO_BODY,
+        });
         expect(foreign!.status).toBe(404);
         const unknown = await call("DELETE", COLLECTION + "/binding-nope");
         expect(unknown.status).toBe(404);
     });
 
     it("不归本模块的路径回 null（交回 api-server 其余分支）", async () => {
-        const result = await handleAgentSkillBinding(
-            "GET",
-            "/agent-principals",
-            urlOf(""),
-            NO_BODY,
-        );
+        const result = await handleAgentSkillBinding({
+            method: "GET",
+            path: "/agent-principals",
+            url: urlOf(""),
+            readBody: NO_BODY,
+        });
         expect(result).toBeNull();
     });
 

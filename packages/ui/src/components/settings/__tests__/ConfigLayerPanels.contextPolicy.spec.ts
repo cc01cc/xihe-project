@@ -54,7 +54,10 @@ function makeRouter() {
 async function mountContextPolicy() {
     const calls: FetchCall[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-        calls.push({ url: typeof input === "string" ? input : input.url, init });
+        calls.push({
+            url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+            init,
+        });
         return Promise.resolve(new Response(JSON.stringify({ status: "ok" }), { status: 200 }));
     });
     const pinia = createPinia();

@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
 import type { ConfigLayer } from "../../stores/config";
 import { SETTINGS_LAYERS } from "../../lib/settingsIa";
+import { reversedCopy } from "../../lib/arrayOrder";
 
 /**
  * 四层来源徽标 + 覆盖顺序说明。
@@ -30,10 +31,11 @@ const LAYER_LABEL_KEY: Record<"workspace-default" | "user" | "instance", string>
 const badges = computed(() =>
     [
         { id: "workspace", label: t("settings.ia.fourLayerWorkspace") },
-        ...[...SETTINGS_LAYERS]
-            .reverse()
-            .map((layer) => ({ id: layer, label: t(LAYER_LABEL_KEY[layer]) })),
-    ].map((badge) => ({ ...badge, active: badge.id === props.layer })),
+        ...reversedCopy(SETTINGS_LAYERS).map((layer) => ({
+            id: layer,
+            label: t(LAYER_LABEL_KEY[layer]),
+        })),
+    ].map((badge) => Object.assign(badge, { active: badge.id === props.layer })),
 );
 </script>
 

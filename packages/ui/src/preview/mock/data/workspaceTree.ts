@@ -59,7 +59,12 @@ function text(name: string, content: string, modified = TS): MockFsNode {
     return { name, isDir: false, size: byteLength(content), modified, content };
 }
 
-function binary(name: string, base64: string, bytes: number, modified = TS): MockFsNode {
+function binary(
+    name: string,
+    base64: string,
+    options: { bytes: number; modified?: string },
+): MockFsNode {
+    const { bytes, modified = TS } = options;
     return { name, isDir: false, size: bytes, modified, isBinary: true, content: base64 };
 }
 
@@ -94,41 +99,36 @@ function generateBigCsv(rows: number): string {
     return lines.join("\n");
 }
 
+// 叶子层先各自命名：在 `dir(...)` 的实参里继续套 `text(...)` 会超过
+// `unicorn/max-nested-calls` 的 3 层上限（树的形状仍靠缩进表达式保留）。
+const WORKSPACE_COMPONENT_FILES: MockFsNode[] = [
+    text("FileTreePanel.vue", '<template>\n  <div class="file-tree-panel" />\n</template>\n'),
+    text("WorkspaceDock.vue", '<template>\n  <aside class="workspace-dock" />\n</template>\n'),
+];
+const WORKSPACE_PAGE_FILES: MockFsNode[] = [
+    text("WorkspaceView.vue", '<template>\n  <section class="workspace-view" />\n</template>\n'),
+];
+const WORKSPACE_CHAT_FILES: MockFsNode[] = [
+    text("ChatPanel.vue", '<template>\n  <div class="chat-panel" />\n</template>\n'),
+    text("MessageList.vue", '<template>\n  <div class="message-list" />\n</template>\n'),
+];
+const SETTINGS_FILES: MockFsNode[] = [
+    text("ConfigLayerPanels.vue", "<template>\n  <div />\n</template>\n"),
+];
+const UI_COMPONENT_FILES: MockFsNode[] = [
+    text("Button.vue", "<template>\n  <button />\n</template>\n"),
+    text("MessageScroller.vue", "<template>\n  <div />\n</template>\n"),
+];
+const WORKSPACE_DIR = dir("workspace", [
+    dir("components", WORKSPACE_COMPONENT_FILES),
+    dir("pages", WORKSPACE_PAGE_FILES),
+    dir("chat", WORKSPACE_CHAT_FILES),
+]);
+const FEATURES_DIR = dir("features", [WORKSPACE_DIR, dir("settings", SETTINGS_FILES)]);
+
 const MAIN_SRC = dir("src", [
-    dir("features", [
-        dir("workspace", [
-            dir("components", [
-                text(
-                    "FileTreePanel.vue",
-                    '<template>\n  <div class="file-tree-panel" />\n</template>\n',
-                ),
-                text(
-                    "WorkspaceDock.vue",
-                    '<template>\n  <aside class="workspace-dock" />\n</template>\n',
-                ),
-            ]),
-            dir("pages", [
-                text(
-                    "WorkspaceView.vue",
-                    '<template>\n  <section class="workspace-view" />\n</template>\n',
-                ),
-            ]),
-            dir("chat", [
-                text("ChatPanel.vue", '<template>\n  <div class="chat-panel" />\n</template>\n'),
-                text(
-                    "MessageList.vue",
-                    '<template>\n  <div class="message-list" />\n</template>\n',
-                ),
-            ]),
-        ]),
-        dir("settings", [text("ConfigLayerPanels.vue", "<template>\n  <div />\n</template>\n")]),
-    ]),
-    dir("components", [
-        dir("ui", [
-            text("Button.vue", "<template>\n  <button />\n</template>\n"),
-            text("MessageScroller.vue", "<template>\n  <div />\n</template>\n"),
-        ]),
-    ]),
+    FEATURES_DIR,
+    dir("components", [dir("ui", UI_COMPONENT_FILES)]),
     text(
         "App.vue",
         '<script setup lang="ts"></script>\n<template>\n  <RouterView />\n</template>\n',
@@ -152,7 +152,7 @@ const MAIN_TESTS = dir("tests", [
 ]);
 
 const MAIN_PUBLIC = dir("public", [
-    binary("logo.png", PNG_1PX, 68),
+    binary("logo.png", PNG_1PX, { bytes: 68 }),
     dir("reports", [bigCsv("console-load-2026-11.csv", 20000)]),
 ]);
 
@@ -166,12 +166,14 @@ const MAIN_ROOT: MockFsNode = dir("", [
     text("package.json", '{\n  "name": "xihe-ui",\n  "private": true\n}\n', OLD),
 ]);
 
+const DOCS_IMAGES_DIR = dir("images", [binary("architecture.png", PNG_1PX, { bytes: 68 })]);
+const DOCS_GUIDE_FILES: MockFsNode[] = [
+    text("getting-started.md", "# 上手\n\n1. mise install\n2. mise run dev\n"),
+    text("DEV-002-developer-guide.md", "# 开发指引\n\n命令与端口见 mise.toml。\n"),
+    DOCS_IMAGES_DIR,
+];
 const DOCS_ROOT: MockFsNode = dir("", [
-    dir("guide", [
-        text("getting-started.md", "# 上手\n\n1. mise install\n2. mise run dev\n"),
-        text("DEV-002-developer-guide.md", "# 开发指引\n\n命令与端口见 mise.toml。\n"),
-        dir("images", [binary("architecture.png", PNG_1PX, 68)]),
-    ]),
+    dir("guide", DOCS_GUIDE_FILES),
     dir("notes", [
         text("2026-11-meeting.md", "# 11 月评审记录\n\n- 文件树加载失败：mock 缺 /mcp 分派\n"),
     ]),
@@ -325,9 +327,9 @@ export function readFileText(
 export function readFileRange(
     rootId: string | undefined,
     path: string,
-    offset?: number,
-    limit?: number,
+    options: { offset?: number; limit?: number } = {},
 ): { content: string; total_lines: number; is_binary: boolean } | MockFsError {
+    const { offset, limit } = options;
     const resolved = resolve(rootId, path);
     if (isError(resolved)) return resolved;
     if (resolved.node.isDir) return { code: "IS_A_DIRECTORY", detail: path };
@@ -417,10 +419,9 @@ export function deleteNode(
 /** `move_file` / `copy_file` 共用：`copy` 为真时保留源节点（深拷贝，避免两个路径共享同一对象）。 */
 export function transferNode(
     rootId: string | undefined,
-    from: string,
-    to: string,
-    copy: boolean,
+    request: { from: string; to: string; copy: boolean },
 ): { message: string } | MockFsError {
+    const { from, to, copy } = request;
     const tree = rootTree(rootId);
     if (isError(tree)) return tree;
     const fromResolved = resolve(rootId, from);
@@ -432,9 +433,7 @@ export function transferNode(
     if (isError(parent))
         return { code: "PATH_NOT_FOUND", detail: targetSegments.slice(0, -1).join("/") };
     const name = targetSegments[targetSegments.length - 1];
-    const payload = copy
-        ? (JSON.parse(JSON.stringify(fromResolved.node)) as MockFsNode)
-        : fromResolved.node;
+    const payload = copy ? structuredClone(fromResolved.node) : fromResolved.node;
     payload.name = name;
     parent.children = [...(parent.children ?? []).filter((child) => child.name !== name), payload];
     if (!copy) {

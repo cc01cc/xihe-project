@@ -155,7 +155,11 @@ async function handleSubmit() {
     loading.value = true;
     errorMsg.value = null;
     localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
-    const ok = await auth.register(email.value.trim(), password.value, name.value);
+    const ok = await auth.register({
+        email: email.value.trim(),
+        password: password.value,
+        name: name.value,
+    });
     loading.value = false;
     if (ok) {
         registered.value = true;

@@ -90,7 +90,7 @@ describe("participantInitials —— 恰好 1 个字符", () => {
         expect(/^[\uD800-\uDFFF]$/.test(initials)).toBe(false);
     });
 
-    it("emoji 属 \\p{S} 符号，被既有「跳过纯符号词」规则过滤（不是本卡改的语义）", () => {
+    it(String.raw`emoji 属 \p{S} 符号，被既有「跳过纯符号词」规则过滤（不是本卡改的语义）`, () => {
         // "🚀" 是 So（Symbol, other）⇒ 命中 /^[\p{P}\p{S}]+$/u 的过滤，跳过它取下一个词。
         // 这条钉住「本卡没有顺手改掉旧的跳过规则」——否则 emoji 会变成缩写。
         expect(participantInitials("🚀 launch", UNKNOWN)).toBe("L");

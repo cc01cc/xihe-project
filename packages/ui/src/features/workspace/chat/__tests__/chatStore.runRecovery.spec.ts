@@ -55,7 +55,7 @@ describe("refreshRunRecovery tri-state", () => {
     });
 
     async function mockStatus(status: string, extra: Partial<RunStatusResponse> = {}) {
-        const { api } = await import("../../../../composables/api");
+        const { api: reloadedApi } = await import("../../../../composables/api");
         const statusResponse: RunStatusResponse = {
             runId: RUN_ID,
             sessionId: SESSION_ID,
@@ -70,7 +70,7 @@ describe("refreshRunRecovery tri-state", () => {
             budgetAccounting: null,
             ...extra,
         };
-        vi.mocked(api.getChatRunStatus).mockResolvedValue(statusResponse);
+        vi.mocked(reloadedApi.getChatRunStatus).mockResolvedValue(statusResponse);
     }
 
     it("resumed when run awaits approval; replays approvals into agent store", async () => {
@@ -231,17 +231,17 @@ describe("refreshRunRecovery tri-state", () => {
     });
 
     it("retry when the status query fails", async () => {
-        const { api } = await import("../../../../composables/api");
-        vi.mocked(api.getChatRunStatus).mockRejectedValue(new Error("network down"));
+        const { api: reloadedApi } = await import("../../../../composables/api");
+        vi.mocked(reloadedApi.getChatRunStatus).mockRejectedValue(new Error("network down"));
         const store = useChatStore();
         await store.refreshRunRecovery(SESSION_ID, RUN_ID);
         expect(store.runRecovery[SESSION_ID]?.state).toBe("retry");
     });
 
     it("ignores a stale recovery response for an older run", async () => {
-        const { api } = await import("../../../../composables/api");
+        const { api: reloadedApi } = await import("../../../../composables/api");
         let resolveOld: ((value: RunStatusResponse) => void) | undefined;
-        vi.mocked(api.getChatRunStatus)
+        vi.mocked(reloadedApi.getChatRunStatus)
             .mockImplementationOnce(
                 () =>
                     new Promise((resolve) => {
@@ -287,9 +287,9 @@ describe("refreshRunRecovery tri-state", () => {
     });
 
     it("ignores a recovery response invalidated by a completed decision", async () => {
-        const { api } = await import("../../../../composables/api");
+        const { api: reloadedApi } = await import("../../../../composables/api");
         let resolveStatus: ((value: RunStatusResponse) => void) | undefined;
-        vi.mocked(api.getChatRunStatus).mockImplementationOnce(
+        vi.mocked(reloadedApi.getChatRunStatus).mockImplementationOnce(
             () =>
                 new Promise((resolve) => {
                     resolveStatus = resolve;

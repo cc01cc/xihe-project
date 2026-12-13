@@ -16,9 +16,9 @@ const evidenceDir = path.resolve(process.cwd(), "../../.local/evidence");
 
 async function captureEvidence(page: Page, name: string) {
     await mkdir(evidenceDir, { recursive: true });
-    const path = `${evidenceDir}/${name}`;
-    await page.screenshot({ scale: "css", path, fullPage: true });
-    return path;
+    const evidencePath = `${evidenceDir}/${name}`;
+    await page.screenshot({ scale: "css", path: evidencePath, fullPage: true });
+    return evidencePath;
 }
 
 test.describe.configure({ mode: "serial", retries: 0 });
@@ -84,7 +84,7 @@ test("@host Guidance UI entry submits and projects pending status", async ({ pag
         const body = (await snapshot.json()) as {
             items: Array<{ id: string; sequence: number; status: string }>;
         };
-        if (body.items.some((item) => item.status === "consumed")) {
+        if (body.items.some((entry) => entry.status === "consumed")) {
             consumed = true;
             break;
         }

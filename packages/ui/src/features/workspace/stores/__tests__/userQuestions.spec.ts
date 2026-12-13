@@ -85,7 +85,9 @@ describe("useUserQuestionsStore 投影 store", () => {
     });
 
     it("403 归入 forbidden，其它失败归入可重试的 error", async () => {
-        listQuestions.mockRejectedValueOnce(new ApiError({ status: 403, code: "FORBIDDEN" }));
+        listQuestions.mockRejectedValueOnce(
+            new ApiError({ status: 403, code: "FORBIDDEN", requestId: "test" }),
+        );
         const store = useUserQuestionsStore();
         await store.load();
         expect(store.forbidden).toBe(true);
@@ -157,7 +159,11 @@ describe("useUserQuestionsStore 投影 store", () => {
         await store.load();
 
         answerQuestion.mockRejectedValue(
-            new ApiError({ status: 502, code: "AGENT_QUESTION_DELIVERY_FAILED" }),
+            new ApiError({
+                status: 502,
+                code: "AGENT_QUESTION_DELIVERY_FAILED",
+                requestId: "test",
+            }),
         );
 
         await expect(store.answer(QUESTION_ID, "继续")).rejects.toBeInstanceOf(ApiError);

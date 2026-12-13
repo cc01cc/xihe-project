@@ -29,6 +29,8 @@ type AuditEntry = {
     summary?: string | null;
     source?: string | null;
     createdAt?: string;
+    /** 与 src/types/chat.ts 的 AuditEntry 对齐：运行类条目带 startedAt。 */
+    startedAt?: string | null;
 };
 
 type AuditDetail = {

@@ -22,11 +22,19 @@ export function contextPolicyCatalogFields(): SchemaField[] {
     return CONFIG_SCHEMA_CATALOG[CONTEXT_POLICY_DOMAIN] ?? [];
 }
 
+/**
+ * 去前缀并保留其余字段。抽成具名函数：目录表是共享常量，就地改会污染它；
+ * 在 `map` 回调里展开对象又会被 `oxc/no-map-spread` 判为多余分配。
+ */
+function withoutDefaultsPrefix(field: SchemaField): SchemaField {
+    return { ...field, key: field.key.slice(DEFAULTS_PREFIX.length) };
+}
+
 /** `defaults` 下的类型化叶子（键已去掉 `defaults.` 前缀）。 */
 export function defaultsLeaves(): SchemaField[] {
     return contextPolicyCatalogFields()
         .filter((field) => field.key.startsWith(DEFAULTS_PREFIX))
-        .map((field) => ({ ...field, key: field.key.slice(DEFAULTS_PREFIX.length) }));
+        .map(withoutDefaultsPrefix);
 }
 
 /** `models` 的按模型覆盖键（来自生成物的 `mapValueFields`，不是手抄的第二份清单）。 */

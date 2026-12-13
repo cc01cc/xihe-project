@@ -139,11 +139,7 @@ for (const route of allRoutes) {
             await route2.fulfill({
                 status: 200,
                 headers: { "Content-Type": "text/event-stream" },
-                body: new ReadableStream({
-                    start(controller) {
-                        controller.enqueue(new TextEncoder().encode("retry: 5000\n\n"));
-                    },
-                }),
+                body: "retry: 5000\n\n",
             });
         });
 

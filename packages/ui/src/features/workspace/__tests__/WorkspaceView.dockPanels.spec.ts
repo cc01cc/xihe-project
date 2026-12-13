@@ -573,20 +573,26 @@ describe("WorkspaceView workbench layout (part 2/2)", () => {
     it("keeps each session's tab-private view across session switches", async () => {
         const sessionStore = useSessionStore();
         sessionStore.currentSessionId = SESSION_A;
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: ["files", "monitor"],
-            activeRightTab: "files",
-            treeCollapsed: true,
-            dockCollapsed: false,
-            activeColumn: "main",
-        });
-        patchTabSessionView("user-1", "workspace-1", SESSION_B, {
-            rightTabs: [],
-            activeRightTab: null,
-            treeCollapsed: false,
-            dockCollapsed: true,
-            activeColumn: "main",
-        });
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_A },
+            {
+                rightTabs: ["files", "monitor"],
+                activeRightTab: "files",
+                treeCollapsed: true,
+                dockCollapsed: false,
+                activeColumn: "main",
+            },
+        );
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_B },
+            {
+                rightTabs: [],
+                activeRightTab: null,
+                treeCollapsed: false,
+                dockCollapsed: true,
+                activeColumn: "main",
+            },
+        );
         await withWideViewport(async () => {
             const wrapper = mountView();
             await settle();
@@ -676,12 +682,15 @@ describe("WorkspaceView workbench layout (part 2/2)", () => {
         ]);
         // `agents` 不在 dock 值域内 ⇒ 读侧必须直接丢弃持久布局里的这个页签，
         // 且本页不再挂载任何智能体面板（唯一宿主是成员页的合并成员列表）。
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: ["agents" as never],
-            activeRightTab: "agents" as never,
-            dockCollapsed: false,
-            dockFocus: false,
-        });
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_A },
+            {
+                rightTabs: ["agents" as never],
+                activeRightTab: "agents" as never,
+                dockCollapsed: false,
+                dockFocus: false,
+            },
+        );
         const wrapper = mountView();
         await flushPromises();
 

@@ -443,7 +443,7 @@ describe("WorkspaceEnvironmentView hostPath disclosure", () => {
         const wrapper = await mountView();
 
         expect(wrapper.find('[data-testid="workspace-host-path"]').exists()).toBe(false);
-        expect(wrapper.text()).not.toContain("C:\\private\\repo");
+        expect(wrapper.text()).not.toContain(String.raw`C:\private\repo`);
     });
 
     it("shows a raw host path to the workspace owner", async () => {
@@ -457,7 +457,7 @@ describe("WorkspaceEnvironmentView hostPath disclosure", () => {
         const wrapper = await mountView();
 
         expect(wrapper.get('[data-testid="workspace-host-path"]').text()).toContain(
-            "C:\\private\\repo",
+            String.raw`C:\private\repo`,
         );
     });
 
@@ -472,7 +472,7 @@ describe("WorkspaceEnvironmentView hostPath disclosure", () => {
         const wrapper = await mountView();
 
         expect(wrapper.get('[data-testid="workspace-host-path"]').text()).toContain(
-            "C:\\private\\repo",
+            String.raw`C:\private\repo`,
         );
     });
 

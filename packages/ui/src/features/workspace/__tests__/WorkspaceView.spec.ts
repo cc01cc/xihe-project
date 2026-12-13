@@ -674,11 +674,14 @@ describe("WorkspaceView workbench layout (part 1/2)", () => {
         // <1800 首启自带 files+monitor 两个页签 ⇒ 再开 code+changes 就是 4 个，
         // 第 4 个会落进 overflow 菜单（`maxVisibleTabs: 3`），本用例就取不到 `dock-tab-changes` 了。
         // 这条用例测的是**页签切换**，不是首启默认集合 ⇒ 显式种一个空右栏，让它只受自己控制。
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: [],
-            activeRightTab: null,
-            dockCollapsed: true,
-        });
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: SESSION_A },
+            {
+                rightTabs: [],
+                activeRightTab: null,
+                dockCollapsed: true,
+            },
+        );
         const wrapper = mountView();
         await settle();
         await flushPromises();

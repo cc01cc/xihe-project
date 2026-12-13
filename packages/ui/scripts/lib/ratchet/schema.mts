@@ -175,4 +175,4 @@ export function writeEnvelope(
     return writeJson(file, value, { indent });
 }
 
-export { EXIT_CODES };
+export { EXIT_CODES } from "../kernel/index.mts";

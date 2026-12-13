@@ -44,7 +44,20 @@ const ROLE_A: apiModule.ApiPreset = {
 };
 
 function bindingsOf(rows: apiModule.ApiBindingInput[]): apiModule.ApiBindingSet {
-    return { scopeType: "instance", scopeId: null, bindings: rows };
+    // 读面/写回的都是 ApiBindingRow（带 id 与角色名），输入只是 (subjectType, subjectId, roleId)。
+    return {
+        scopeType: "instance",
+        scopeId: null,
+        bindings: rows.map((row) => ({
+            id: `binding-${row.subjectId}-${row.roleId}`,
+            subjectType: row.subjectType ?? "user",
+            subjectId: row.subjectId,
+            roleId: row.roleId,
+            roleName: "AUDITOR",
+            grantedBy: null,
+            grantedAt: null,
+        })),
+    };
 }
 
 function mountPanel() {

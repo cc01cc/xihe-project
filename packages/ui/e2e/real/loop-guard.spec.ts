@@ -56,8 +56,8 @@ test.describe("@host PLAN-0493 loop guard", () => {
     let auth: Auth;
     let sessionId: string;
 
-    function installAuth(page: Page, value: Auth): Promise<void> {
-        return page.addInitScript(
+    async function installAuth(page: Page, value: Auth): Promise<void> {
+        await page.addInitScript(
             ({ token, workspaceId }) => {
                 localStorage.setItem("xihe-token", token);
                 localStorage.setItem("xihe-user", JSON.stringify({ workspaceId }));
@@ -93,7 +93,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
      */
     async function ensureFakeChatBinding(
         request: APIRequestContext,
-        sessionId: string,
+        targetSessionId: string,
     ): Promise<void> {
         const fakePort = process.env.XIHE_FAKE_LLM_PORT;
         expect(fakePort, "XIHE_FAKE_LLM_PORT must be set by the host runner").toBeTruthy();
@@ -163,7 +163,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
             expect(patched.ok(), await patched.text()).toBeTruthy();
             connection = (await patched.json()) as ConnectionView;
         }
-        const bound = await request.patch(`${CP_URL}/api/v1/sessions/${sessionId}`, {
+        const bound = await request.patch(`${CP_URL}/api/v1/sessions/${targetSessionId}`, {
             headers,
             data: {
                 providerConnectionId: connection.id,

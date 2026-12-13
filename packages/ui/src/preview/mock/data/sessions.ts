@@ -32,6 +32,7 @@ import {
     LONG_CJK,
     message,
 } from "./sessionLongValues";
+import { findLastMatch } from "../../../lib/arrayOrder";
 /** 与 api-server 的 `MOCK_WORKSPACE.id` 同一个工作区（不是第二套 id）。 */
 export const MOCK_SESSION_WORKSPACE_ID = "9f8e7d6c-5b4a-4321-8fed-cba987654321";
 /** 与 `data/agentSkillBindings.ts` 的种子主体同一个 principal（夹具之间不各造一个身份）。 */
@@ -133,43 +134,38 @@ export const mockSessions: MockSessionRow[] = [
 
 export const mockSessionMessages: Record<string, MockSessionMessageRow[]> = {
     [S1]: [
-        message(
-            S1,
-            1,
-            "USER",
-            `帮我看这条流水线为什么失败，日志在 \`${DEEP_LOG_PATH}\`，服务实现是 \`${DEEP_JAVA_PATH}\`。`,
-        ),
-        message(
-            S1,
-            2,
-            "ASSISTANT",
-            `日志里三条关键行如下（完整文件 \`${DEEP_LOG_PATH}\`）：\n\n\`\`\`log\n${LONG_LOG}\n\`\`\`\n\n结论：序号缺口导致整批回滚，运行态停在 partial。`,
-            {
+        message(S1, 1, {
+            role: "USER",
+            content: `帮我看这条流水线为什么失败，日志在 \`${DEEP_LOG_PATH}\`，服务实现是 \`${DEEP_JAVA_PATH}\`。`,
+        }),
+        message(S1, 2, {
+            role: "ASSISTANT",
+            content: `日志里三条关键行如下（完整文件 \`${DEEP_LOG_PATH}\`）：\n\n\`\`\`log\n${LONG_LOG}\n\`\`\`\n\n结论：序号缺口导致整批回滚，运行态停在 partial。`,
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000301",
                 runStatus: "success",
                 terminalOutcome: "success",
                 reasoning:
                     "先定位唯一约束冲突，再判断是并发写还是重试放大；日志里 sequence gap 与 duplicate key 同时出现，指向重试没有幂等保护。",
             },
-        ),
-        message(S1, 3, "USER", LONG_CJK),
-        message(
-            S1,
-            4,
-            "ASSISTANT",
-            `把写入挪进事务并显式处理序号缺口，\`${DEEP_TS_PATH}\` 侧不用改：\n\n\`\`\`ts\n${LONG_CODE}\n\`\`\``,
-            {
+        }),
+        message(S1, 3, {
+            role: "USER",
+            content: LONG_CJK,
+        }),
+        message(S1, 4, {
+            role: "ASSISTANT",
+            content: `把写入挪进事务并显式处理序号缺口，\`${DEEP_TS_PATH}\` 侧不用改：\n\n\`\`\`ts\n${LONG_CODE}\n\`\`\``,
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000302",
                 runStatus: "success",
                 terminalOutcome: "success",
             },
-        ),
-        message(
-            S1,
-            5,
-            "ASSISTANT",
-            "我读了实现并试跑了一次构建，结果如下（工具输出按 CP 消毒口径只留占位摘要）。",
-            {
+        }),
+        message(S1, 5, {
+            role: "ASSISTANT",
+            content: "我读了实现并试跑了一次构建，结果如下（工具输出按 CP 消毒口径只留占位摘要）。",
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000303",
                 runStatus: "success",
                 terminalOutcome: "success",
@@ -203,13 +199,12 @@ export const mockSessionMessages: Record<string, MockSessionMessageRow[]> = {
                     },
                 ],
             },
-        ),
-        message(
-            S1,
-            6,
-            "ASSISTANT",
-            "接着我把重试改成幂等：以 (sessionId, sequence) 作为唯一键做 upsert，而不是先查后写。这样即使",
-            {
+        }),
+        message(S1, 6, {
+            role: "ASSISTANT",
+            content:
+                "接着我把重试改成幂等：以 (sessionId, sequence) 作为唯一键做 upsert，而不是先查后写。这样即使",
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000304",
                 runStatus: "partial",
                 terminalOutcome: "partial",
@@ -217,21 +212,18 @@ export const mockSessionMessages: Record<string, MockSessionMessageRow[]> = {
                 errorCode: "STREAM_INTERRUPTED",
                 errorDetail: "流式输出在中途断开（客户端取消或连接中断），已落库部分保留。",
             },
-        ),
+        }),
     ],
     [S2]: [
-        message(
-            S2,
-            11,
-            "USER",
-            `Please refactor the ingestion pipeline so that chunk persistence is idempotent. The relevant sources are \`${DEEP_JAVA_PATH}\` and the durable store under mock/main/packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/store/DurableMessageStore.java.`,
-        ),
-        message(
-            S2,
-            12,
-            "ASSISTANT",
-            "I need to write the refactored file. Waiting for your approval before touching the workspace.",
-            {
+        message(S2, 11, {
+            role: "USER",
+            content: `Please refactor the ingestion pipeline so that chunk persistence is idempotent. The relevant sources are \`${DEEP_JAVA_PATH}\` and the durable store under mock/main/packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/store/DurableMessageStore.java.`,
+        }),
+        message(S2, 12, {
+            role: "ASSISTANT",
+            content:
+                "I need to write the refactored file. Waiting for your approval before touching the workspace.",
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000311",
                 runStatus: "running",
                 toolCalls: [
@@ -254,48 +246,49 @@ export const mockSessionMessages: Record<string, MockSessionMessageRow[]> = {
                     },
                 ],
             },
-        ),
-        message(S2, 13, "USER", "Approved, go ahead."),
-        message(
-            S2,
-            14,
-            "ASSISTANT",
-            `Done. The event stream for this run is available at ${UNBREAKABLE} and the changed card renderer lives at \`${DEEP_TS_PATH}\`.`,
-            {
+        }),
+        message(S2, 13, {
+            role: "USER",
+            content: "Approved, go ahead.",
+        }),
+        message(S2, 14, {
+            role: "ASSISTANT",
+            content: `Done. The event stream for this run is available at ${UNBREAKABLE} and the changed card renderer lives at \`${DEEP_TS_PATH}\`.`,
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000312",
                 runStatus: "success",
                 terminalOutcome: "success",
             },
-        ),
-        message(
-            S2,
-            15,
-            "ASSISTANT",
-            `Verification summary (single long line, no break opportunities): ${UNBREAKABLE}&repeat=${UNBREAKABLE}`,
-            {
+        }),
+        message(S2, 15, {
+            role: "ASSISTANT",
+            content: `Verification summary (single long line, no break opportunities): ${UNBREAKABLE}&repeat=${UNBREAKABLE}`,
+            extra: {
                 runId: "e1f0c4d2-7b3e-4c55-8f10-5d2c9b000313",
                 runStatus: "success",
                 terminalOutcome: "success",
             },
-        ),
+        }),
     ],
     [S3]: [
-        message(S3, 21, "USER", "独立会话里核对一下：实例智能体的技能绑定到底带不带 workspaceId？"),
-        message(
-            S3,
-            22,
-            "ASSISTANT",
-            `不带。实例档走 \`/agent-principals/{id}/skills\`，查询串里没有 workspaceId；工作区档才带。契约见 docs/api/openapi.yaml 的 AgentPrincipalSkillBindingView，实现见 \`${DEEP_JAVA_PATH}\`。`,
-            { runStatus: "success", terminalOutcome: "success" },
-        ),
-        message(S3, 23, "USER", "那读面有没有 description 字段？"),
-        message(
-            S3,
-            24,
-            "ASSISTANT",
-            `没有。AgentPrincipalView 的 properties 里没有 description，所以实例智能体列表与详情都不该渲染说明；创建面也不收它（多带一键就是 400 INVALID_REQUEST）。${LONG_CJK}`,
-            { runStatus: "success", terminalOutcome: "success" },
-        ),
+        message(S3, 21, {
+            role: "USER",
+            content: "独立会话里核对一下：实例智能体的技能绑定到底带不带 workspaceId？",
+        }),
+        message(S3, 22, {
+            role: "ASSISTANT",
+            content: `不带。实例档走 \`/agent-principals/{id}/skills\`，查询串里没有 workspaceId；工作区档才带。契约见 docs/api/openapi.yaml 的 AgentPrincipalSkillBindingView，实现见 \`${DEEP_JAVA_PATH}\`。`,
+            extra: { runStatus: "success", terminalOutcome: "success" },
+        }),
+        message(S3, 23, {
+            role: "USER",
+            content: "那读面有没有 description 字段？",
+        }),
+        message(S3, 24, {
+            role: "ASSISTANT",
+            content: `没有。AgentPrincipalView 的 properties 里没有 description，所以实例智能体列表与详情都不该渲染说明；创建面也不收它（多带一键就是 400 INVALID_REQUEST）。${LONG_CJK}`,
+            extra: { runStatus: "success", terminalOutcome: "success" },
+        }),
     ],
 };
 
@@ -404,7 +397,7 @@ export function mockSessionMonitor(sessionId: string) {
         if (run.terminalOutcome)
             counts[run.terminalOutcome] = (counts[run.terminalOutcome] ?? 0) + 1;
     }
-    const lastTerminal = [...runs].reverse().find((run) => run.terminalAt !== null) ?? null;
+    const lastTerminal = findLastMatch(runs, (run) => run.terminalAt !== null) ?? null;
     return {
         generatedAt: new Date().toISOString(),
         session: {

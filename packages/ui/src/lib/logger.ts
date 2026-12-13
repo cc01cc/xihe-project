@@ -1,4 +1,4 @@
-import Dexie, { type Table } from "dexie";
+import { Dexie, type Table } from "dexie";
 import { buildTelemetryDimensions } from "./loggerTelemetry";
 
 export { clearAnonSessionId, rotateAnonSessionId } from "./loggerTelemetry";

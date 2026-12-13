@@ -22,7 +22,7 @@ function leaves(node: unknown, path = ""): Leaf[] {
 const BARE_RUN = /\bRun\b/;
 
 /** 动词/动作标签（非主名词）白名单；技术实体 run 使用小写，不匹配 BARE_RUN。 */
-const EN_ALLOWED = new Set(["Run a workspace job", "Run"]);
+const EN_ALLOWED = new Set(["Run a workspace job", "Run", "Run tool {tool}"]);
 
 describe("terminology: 界面主名词（PLAN-0674 T3.2）", () => {
     it("zh 文案不出现裸 Run（应统一为「回合」）", () => {

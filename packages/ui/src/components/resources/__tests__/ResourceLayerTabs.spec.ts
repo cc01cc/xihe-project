@@ -127,7 +127,7 @@ describe("ResourceLayerTabs · 单层不渲染页签条", () => {
     });
 
     it("真实口径：mcp 的可见层只剩 INSTANCE ⇒ 按 SSOT 走就是没有页签条", () => {
-        const layers = visibleLayersForResource("mcp");
+        const layers = [...visibleLayersForResource("mcp")];
         expect(layers).toEqual(["INSTANCE"]);
         const wrapper = mountLayers(layers, "INSTANCE");
         expect(wrapper.find("[data-testid='resource-layer-tabs']").exists()).toBe(false);

@@ -10,6 +10,7 @@ import type {
     SessionDerivedStateResponse,
     SessionDerivedTerminalNotice,
 } from "../../../../types";
+import { reversedCopy } from "../../../../lib/arrayOrder";
 
 /**
  * 派生态 anchor 的**纯投影**。这里钉死四条可执行规则：
@@ -287,7 +288,7 @@ describe("buildDerivedRunAnchors", () => {
         });
         const second = buildDerivedRunAnchors({
             currentSessionId: "parent",
-            sessions: sessions.slice().reverse(),
+            sessions: reversedCopy(sessions),
             derivedState,
         });
 

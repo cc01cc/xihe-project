@@ -4,6 +4,7 @@ import { paneTabContainer } from "../../lib/panelTabs";
 import type { BlankDockTab } from "./useWorkbenchLayoutState";
 import type { DockTabId, WorkspaceLayoutState } from "../../../../composables/useWorkspaceLayout";
 import type { WorkTabId } from "../../lib/workTabs";
+import type { workspaceTabBarState } from "../workspaceTabBarContext";
 
 export interface WorkbenchTabOptions {
     workspaceId: () => string;
@@ -39,7 +40,7 @@ export type SessionRouteTabId = Extract<WorkTabId, `session:${string}`>;
 
 /** 会话作用域与布局投影的读写面（由 `useWorkbenchTabModel` 的会话段提供）。 */
 export interface WorkbenchTabScope {
-    tabBarContext: ReturnType<typeof import("../workspaceTabBarContext").workspaceTabBarState>;
+    tabBarContext: ReturnType<typeof workspaceTabBarState>;
     scopedMainTabs: Ref<ScopedMainTabId[]>;
     scopedActiveMainTab: Ref<DockTabId | null>;
     scopedRightTabs: Ref<DockTabId[]>;

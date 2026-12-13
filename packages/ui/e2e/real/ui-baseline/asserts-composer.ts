@@ -13,6 +13,7 @@ import {
     fmtRect,
     type BaselineViewportContext,
 } from "./contracts";
+
 export async function assertComposer(ctx: BaselineViewportContext): Promise<void> {
     const { page, layout, tag, vp } = ctx;
     // ② composer 块高 / 视口高（12.33%@1920×1080 / 14.80%@1440×900，绑定档是 900）

@@ -134,7 +134,12 @@ async function rewrite() {
         markFirstRunAccountConfirmed();
         if (result.accessToken && result.refreshToken && result.user) {
             signedIn.value = true;
-            auth.adoptGuardSession(result.accessToken, result.user, null, result.refreshToken);
+            auth.adoptGuardSession({
+                accessToken: result.accessToken,
+                user: result.user,
+                workspace: null,
+                refreshToken: result.refreshToken,
+            });
             localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
             // Best effort: Step 2 can still resolve the default workspace later. A seed hiccup must
             // not turn a successful sign-in into a failed rewrite, and it must not delay the step

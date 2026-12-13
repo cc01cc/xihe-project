@@ -164,16 +164,18 @@ export const useChatStore = defineStore("chat", () => {
         if (!message.toolCalls) {
             message.toolCalls = [];
         }
-        const incomingIds = [call.id, call.runId].filter(
-            (value): value is string => typeof value === "string" && value !== "",
+        const incomingIds = new Set(
+            [call.id, call.runId].filter(
+                (value): value is string => typeof value === "string" && value !== "",
+            ),
         );
         // `tool_call` carries the tool-run id while `tool_result` carries the model's
         // tool_call_id; both share `run_id`, so merge on either key to avoid a ghost
         // "running" card.
         const existing = message.toolCalls.find(
             (tc) =>
-                incomingIds.includes(tc.id) ||
-                (typeof tc.runId === "string" && incomingIds.includes(tc.runId)),
+                incomingIds.has(tc.id) ||
+                (typeof tc.runId === "string" && incomingIds.has(tc.runId)),
         );
         if (existing) {
             // Keep the first-seen id stable so both wire ids keep merging into the

@@ -326,7 +326,11 @@ describe("api.register", () => {
             json: () => Promise.resolve(mockResponse),
         } as Response);
 
-        const result = await api.register("new@test.com", TEST_PASSWORD, "New User");
+        const result = await api.register({
+            email: "new@test.com",
+            password: TEST_PASSWORD,
+            name: "New User",
+        });
 
         expect(fetchSpy).toHaveBeenCalledWith(
             "/api/v1/auth/register",

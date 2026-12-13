@@ -1,6 +1,7 @@
 import type { Ref } from "vue";
 import type { ChatSessionRunState, Message } from "../../../../types";
 import type { ChatSessionActions } from "./chatSessionActions";
+import { findLastMatch } from "../../../../lib/arrayOrder";
 
 /** 消息内存动作的依赖：store 的同一批 ref / Map，外加会话级动作。 */
 interface ChatMemoryActionsDeps {
@@ -188,13 +189,12 @@ export function createChatMemoryActions(deps: ChatMemoryActionsDeps) {
     /** 每个 run 只保留一条 live status marker，就地更新。 */
     function upsertRunStatusMarker(sessionId: string, status: string, runId?: string) {
         const list = deps.messages.value[sessionId] ?? [];
-        const existing = [...list]
-            .reverse()
-            .find(
-                (message) =>
-                    isStatusMarker(message) &&
-                    (runId === undefined || message.runId === undefined || message.runId === runId),
-            );
+        const existing = findLastMatch(
+            list,
+            (message) =>
+                isStatusMarker(message) &&
+                (runId === undefined || message.runId === undefined || message.runId === runId),
+        );
         if (existing) {
             existing.status = status;
             if (existing.runId === undefined && runId !== undefined) existing.runId = runId;

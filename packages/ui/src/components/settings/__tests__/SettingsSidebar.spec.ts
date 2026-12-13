@@ -282,7 +282,7 @@ describe("SettingsSidebar", () => {
         const wrapper = mountSidebar("user", "rag");
 
         // 正向对照（必须先证明侧栏本身画出来了，否则「整段不渲染」在整侧栏挂掉时也会绿）：
-        expect(wrapper.get('[data-testid="settings-sidebar"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="settings-sidebar"]').exists()).toBe(true);
         expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(5);
 
         // 判据取**段判据**而不是徽标：这个 v-if 分支里唯一的锚点是它的组头（组头只在段渲染时存在；

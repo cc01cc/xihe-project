@@ -152,14 +152,24 @@ export function scrollCompensation(prevTopPadding: number, nextTopPadding: numbe
  * - start/end = 可见区间外扩 overscan（同一条 clamp 规则）；
  * - topPadding = start 行顶部偏移；bottomPadding = 总高 − end 前一行底部。
  */
-export function windowFromMeasurements(
-    measurements: readonly { start: number; size: number }[],
-    totalSize: number,
-    scrollTop: number,
-    viewportHeight: number,
-    overscan: number,
-    count: number,
-): VirtualWindow {
+/** 一次测量回灌的窗口请求：行测量、总高、滚动读数、视口高、外扩与行数。 */
+export interface WindowMeasurementsRequest {
+    measurements: readonly { start: number; size: number }[];
+    totalSize: number;
+    scrollTop: number;
+    viewportHeight: number;
+    overscan: number;
+    count: number;
+}
+
+export function windowFromMeasurements({
+    measurements,
+    totalSize,
+    scrollTop,
+    viewportHeight,
+    overscan,
+    count,
+}: WindowMeasurementsRequest): VirtualWindow {
     if (count === 0 || measurements.length === 0) {
         return { start: 0, end: 0, topPadding: 0, bottomPadding: 0, totalHeight: totalSize };
     }

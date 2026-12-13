@@ -14,10 +14,11 @@ import {
 } from "./agent-principal";
 import {
     GOLDPATH_CP_URL,
-    GoldPathAccount,
-    GoldPathLedger,
+    type GoldPathAccount,
+    type GoldPathLedger,
     goldPathHeaders,
 } from "./goldpath-ledger";
+
 export async function loginThroughForm(
     page: Page,
     account: GoldPathAccount,

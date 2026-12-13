@@ -42,7 +42,7 @@ const KEY_RE = /^.+:\d+@[0-9a-f]{10}$/;
  * 退出判定：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
  * 在旧读数上同形。纯函数，供 `--selftest` 直接反证。
  */
-export function verdict(scannedCount, problems, stale, unallowlisted) {
+export function verdict({ scannedCount, problems, stale, unallowlisted }) {
     if (scannedCount === 0) return 1;
     return problems > 0 || stale > 0 || unallowlisted > 0 ? 1 : 0;
 }
@@ -351,9 +351,19 @@ function main(argv) {
         console.log(
             "[i18n-hardcoded] E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（task-1080）",
         );
-        return verdict(scannedFiles, problems.length, stale.length, unallowlisted.length);
+        return verdict({
+            scannedCount: scannedFiles,
+            problems: problems.length,
+            stale: stale.length,
+            unallowlisted: unallowlisted.length,
+        });
     }
-    return verdict(scannedFiles, problems.length, stale.length, unallowlisted.length) === 0 && ok
+    return verdict({
+        scannedCount: scannedFiles,
+        problems: problems.length,
+        stale: stale.length,
+        unallowlisted: unallowlisted.length,
+    }) === 0 && ok
         ? 0
         : errors.length > 0
           ? 2
@@ -373,7 +383,7 @@ export function selftest() {
         ["有 stale 放行项 ⇒ exit 1", 462, 0, 1, 0, 1],
     ];
     for (const [name, scanned, problems, stale, unallowlisted, want] of cases) {
-        const got = verdict(scanned, problems, stale, unallowlisted);
+        const got = verdict({ scannedCount: scanned, problems, stale, unallowlisted });
         const ok = got === want;
         if (!ok) bad += 1;
         console.log(`  ${ok ? "PASS" : "FAIL"} ${name} 期望=${want} 实得=${got}`);

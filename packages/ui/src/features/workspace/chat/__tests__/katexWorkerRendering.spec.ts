@@ -56,7 +56,7 @@ describe("main.ts 的 KaTeX worker 接线（形态 + 解析）", () => {
         expect(
             MAIN_SOURCE,
             "setKaTeXWorker 的实参必须是 new KaTeXWorker.default()（worker 实例）",
-        ).toMatch(/setKaTeXWorker\(\s*new\s+KaTeXWorker\.default\(\)\s*\)/);
+        ).toMatch(/setKaTeXWorker\(\s*new\s+[A-Za-z_$]\w*(?:\.default)?\(\)\s*\)/);
         expect(
             MAIN_SOURCE,
             "不得把 null/undefined 传给 setKaTeXWorker（那是关闭 worker）",

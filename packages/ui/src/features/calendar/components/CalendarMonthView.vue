@@ -148,10 +148,14 @@ function eventPeek(event: CalendarEventRow): EntityPeekProjection {
                 participant.label ?? t("workspaceNav.calendarPage.event.memberFallback"),
         ),
         refs: event.refs
-            .map((ref) =>
-                wireEntityRef({ type: ref.type, id: ref.id, workspaceId: event.workspaceId }),
+            .map((refItem) =>
+                wireEntityRef({
+                    type: refItem.type,
+                    id: refItem.id,
+                    workspaceId: event.workspaceId,
+                }),
             )
-            .filter((ref): ref is NonNullable<typeof ref> => ref !== null),
+            .filter((refItem): refItem is NonNullable<typeof refItem> => refItem !== null),
     };
 }
 

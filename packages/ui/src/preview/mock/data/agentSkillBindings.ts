@@ -128,12 +128,18 @@ function definitionOf(skillId: string, workspaceId: string | null): MockSkillVie
  * 一次 dispatch。`null` = 这条路径不归本模块（交回 api-server 的其余分支）。
  * `url` 用来读 `workspaceId`（有 ⇒ 工作区档，无 ⇒ 实例档）。
  */
+/** 一次 mock dispatch 请求：方法、路径、URL（读 workspaceId）与 body 读取器。 */
+export interface AgentSkillBindingRequest {
+    method: string;
+    path: string;
+    url: URL;
+    readBody: () => Promise<Record<string, unknown>>;
+}
+
 export async function handleAgentSkillBinding(
-    method: string,
-    path: string,
-    url: URL,
-    readBody: () => Promise<Record<string, unknown>>,
+    request: AgentSkillBindingRequest,
 ): Promise<{ status: number; body: unknown } | null> {
+    const { method, path, url, readBody } = request;
     const collection = path.match(/^\/agent-principals\/([^/]+)\/skills$/);
     const item = path.match(/^\/agent-principals\/([^/]+)\/skills\/([^/]+)$/);
     if (!collection && !item) return null;

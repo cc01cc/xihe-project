@@ -37,6 +37,7 @@ import { ensureWorkspace } from "./helpers/workspace";
 import { agentName } from "./helpers/agent-name";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { chooseRekaOption } from "./helpers/reka-select";
+
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const EVIDENCE_DIR = evidenceDir("plan-0498-credential-manager");

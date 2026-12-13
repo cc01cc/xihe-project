@@ -341,7 +341,9 @@ describe("WorkspaceEnvironmentView 其余枚举字段人话化", () => {
         expect(fixed.attributes("data-value")).toBe("docker");
         // 白名单式负例：这三个值是连字符/单词形态，蛇形正则抓不到。
         for (const raw of ["docker", "windows-mxc", "windows-host"]) {
-            expect(wrapper.text(), raw).not.toMatch(new RegExp("\\b" + raw + "\\b"));
+            expect(wrapper.text(), raw).not.toMatch(
+                new RegExp(String.raw`\b` + raw + String.raw`\b`),
+            );
         }
     });
 
@@ -424,7 +426,7 @@ describe("WorkspaceEnvironmentView 其余枚举字段人话化", () => {
             "agent",
             "session",
         ]) {
-            expect(text, raw).not.toMatch(new RegExp("\\b" + raw + "\\b"));
+            expect(text, raw).not.toMatch(new RegExp(String.raw`\b` + raw + String.raw`\b`));
         }
     });
 });

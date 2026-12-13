@@ -334,11 +334,15 @@ describe("SSEStream terminal error scoping", () => {
         const assistants = chatStore
             .getMessages(sessionId)
             .filter((message) => message.role === "assistant");
-        expect(assistants).toHaveLength(2, "one bubble per run, not one per session");
+        expect(assistants, "one bubble per run, not one per session").toHaveLength(2);
         const bubbleA = assistants.find((message) => message.runId === "run-a"),
             bubbleB = assistants.find((message) => message.runId === "run-b");
-        expect(bubbleA?.parts?.map((part) => part.content).join("")).toBe("a1a2");
-        expect(bubbleB?.parts?.map((part) => part.content).join("")).toBe("b1b2");
+        expect(
+            bubbleA?.parts?.map((part) => (part.type === "text" ? part.content : "")).join(""),
+        ).toBe("a1a2");
+        expect(
+            bubbleB?.parts?.map((part) => (part.type === "text" ? part.content : "")).join(""),
+        ).toBe("b1b2");
         expect(chatStore.isStreaming(sessionId)).toBe(true);
 
         // run A finishes: only A's bubble freezes, the session is still streaming for B.

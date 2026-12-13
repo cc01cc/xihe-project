@@ -45,7 +45,7 @@ export interface ProviderModelBindingsInput {
     putLayerConfig: (
         layer: "instance" | "user",
         domain: string,
-        entries: Record<string, string>,
+        write: { body: Record<string, string> },
     ) => Promise<void>;
     loadLayerDomains: (layer: "instance" | "user") => Promise<void>;
     request: <T>(path: string, init?: RequestInit) => Promise<T>;
@@ -195,15 +195,17 @@ export function useProviderModelBindings(input: ProviderModelBindingsInput) {
         input.savingParams.value = true;
         try {
             await input.putLayerConfig(input.currentLayer.value, "model-config", {
-                ...input.layerLlmEntries.value,
-                modelParams: JSON.stringify({
-                    ...input.storedModelParams.value,
-                    [model]: {
-                        maxTokens: parseParamValue(draft.maxTokens),
-                        temperature: parseParamValue(draft.temperature),
-                        timeout: parseParamValue(draft.timeout),
-                    },
-                }),
+                body: {
+                    ...input.layerLlmEntries.value,
+                    modelParams: JSON.stringify({
+                        ...input.storedModelParams.value,
+                        [model]: {
+                            maxTokens: parseParamValue(draft.maxTokens),
+                            temperature: parseParamValue(draft.temperature),
+                            timeout: parseParamValue(draft.timeout),
+                        },
+                    }),
+                },
             });
             await input.loadLayerDomains(input.currentLayer.value);
             refreshProfileWarning();

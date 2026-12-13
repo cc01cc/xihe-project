@@ -9,7 +9,7 @@ import { i18n } from "../../../i18n";
  * 兜底 = 共享 INSTANCE 连接；不跨层搜索连接。旧口径（"连接与密钥由使用者的个人/工作区
  * 连接提供"、"实例 profile 落到消费用户的个人连接"这类无兜底的 USER 直连陈述）不得回流。
  */
-type Dict = { [key: string]: unknown };
+type Dict = Record<string, unknown>;
 
 const zh = i18n.global.getLocaleMessage("zh-Hans") as Dict;
 const en = i18n.global.getLocaleMessage("en") as Dict;

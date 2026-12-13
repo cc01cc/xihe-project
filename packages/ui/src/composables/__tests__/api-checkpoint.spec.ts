@@ -221,7 +221,10 @@ describe("workspace checkpoint API methods", () => {
                 suspects: [],
             }),
         );
-        await api.executeWorkspaceCheckpointRevert(WORKSPACE_ID, SLICE_REF, ["src/type-change.ts"]);
+        await api.executeWorkspaceCheckpointRevert(WORKSPACE_ID, {
+            sliceRef: SLICE_REF,
+            acknowledgeTypeChanges: ["src/type-change.ts"],
+        });
         expect(fetchSpy).toHaveBeenLastCalledWith(
             `/api/v1/workspaces/${WORKSPACE_ID}/checkpoints/revert`,
             expect.objectContaining({
@@ -264,7 +267,7 @@ describe("workspace checkpoint API methods", () => {
             ),
         );
         await expect(
-            api.executeWorkspaceCheckpointRevert(WORKSPACE_ID, SLICE_REF),
+            api.executeWorkspaceCheckpointRevert(WORKSPACE_ID, { sliceRef: SLICE_REF }),
         ).rejects.toBeInstanceOf(ApiError);
     });
 });

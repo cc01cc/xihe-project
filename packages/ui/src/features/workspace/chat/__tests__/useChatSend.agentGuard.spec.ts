@@ -153,7 +153,7 @@ describe("useChatSend · Agent-Run guard", () => {
         const guard = vi.fn<GuardProviderBinding>(async () => false);
         const { wrapper, api, sendMessage } = mountHarness(guard);
 
-        await api.onInputSend("plain message");
+        await api.onInputSend({ content: "plain message" });
 
         expect(guard).not.toHaveBeenCalled();
         expect(sendMessage).toHaveBeenCalledWith(
@@ -167,7 +167,7 @@ describe("useChatSend · Agent-Run guard", () => {
         const guard = vi.fn<GuardProviderBinding>(async () => false);
         const { wrapper, api, sendMessage } = mountHarness(guard);
 
-        await api.onInputSend("notify human", undefined, undefined, undefined, ["human-1"]);
+        await api.onInputSend({ content: "notify human", toParticipantIds: ["human-1"] });
 
         expect(guard).not.toHaveBeenCalled();
         expect(sendMessage).toHaveBeenCalledTimes(1);
@@ -178,7 +178,7 @@ describe("useChatSend · Agent-Run guard", () => {
         const guard = vi.fn<GuardProviderBinding>(async () => false);
         const { wrapper, api, sendMessage } = mountHarness(guard);
 
-        await api.onInputSend("run agent", undefined, undefined, undefined, ["agent-1"]);
+        await api.onInputSend({ content: "run agent", toParticipantIds: ["agent-1"] });
 
         expect(guard).toHaveBeenCalledWith(SESSION_ID, ["agent-1"], undefined);
         expect(sendMessage).not.toHaveBeenCalled();
@@ -189,7 +189,11 @@ describe("useChatSend · Agent-Run guard", () => {
         const guard = vi.fn<GuardProviderBinding>(async () => true);
         const { wrapper, api, sendMessage } = mountHarness(guard);
 
-        await api.onInputSend("run agent", undefined, undefined, ["cc-1"], ["agent-1"]);
+        await api.onInputSend({
+            content: "run agent",
+            cc: ["cc-1"],
+            toParticipantIds: ["agent-1"],
+        });
 
         expect(guard).toHaveBeenCalledWith(SESSION_ID, ["agent-1"], undefined);
         expect(sendMessage).toHaveBeenCalledWith(
@@ -230,7 +234,7 @@ describe("useChatSend · message-only receipt", () => {
             status: "succeeded",
         });
 
-        await sendApi.onInputSend("plain message");
+        await sendApi.onInputSend({ content: "plain message" });
 
         expect(receiptOf("message-no-recipient")?.kind).toBe(MESSAGE_ONLY_NO_RECIPIENT_RECEIPT);
         wrapper.unmount();
@@ -296,7 +300,7 @@ describe("useChatSend · message-only receipt", () => {
             notifiedTargets: [{ participantId: "human-1" }],
         });
 
-        await sendApi.onInputSend("notify through the server");
+        await sendApi.onInputSend({ content: "notify through the server" });
 
         expect(receiptOf("message-notified")).toBeUndefined();
         wrapper.unmount();
@@ -308,7 +312,7 @@ describe("useChatSend · message-only receipt", () => {
             status: "succeeded",
         });
 
-        await sendApi.onInputSend("@all standup in five minutes");
+        await sendApi.onInputSend({ content: "@all standup in five minutes" });
 
         expect(receiptOf("message-all")).toBeUndefined();
         wrapper.unmount();
@@ -326,13 +330,12 @@ describe("useChatSend · message-only receipt", () => {
                 status: "succeeded",
             });
 
-            await sendApi.onInputSend(
-                "explicit recipient",
-                undefined,
-                asParticipantId,
-                cc ? [...cc] : undefined,
-                toParticipantIds ? [...toParticipantIds] : undefined,
-            );
+            await sendApi.onInputSend({
+                content: "explicit recipient",
+                speakAsParticipantId: asParticipantId,
+                cc: cc ? [...cc] : undefined,
+                toParticipantIds: toParticipantIds ? [...toParticipantIds] : undefined,
+            });
 
             expect(receiptOf(`message-${_label}`)).toBeUndefined();
             wrapper.unmount();
@@ -344,7 +347,7 @@ describe("useChatSend · message-only receipt", () => {
         const guard = vi.fn<GuardProviderBinding>(async () => true);
         const failed = mountHarness(guard);
         failed.sendMessage.mockImplementation(async () => null as never);
-        await failed.api.onInputSend("fails before persistence");
+        await failed.api.onInputSend({ content: "fails before persistence" });
         expect(failed.sendMessage).toHaveBeenCalledTimes(1);
         expect(useChatStore().getMessages(SESSION_ID)).toHaveLength(0);
         failed.wrapper.unmount();
@@ -357,7 +360,7 @@ describe("useChatSend · message-only receipt", () => {
             status: "accepted",
         });
 
-        await sendApi.onInputSend("run without explicit recipients");
+        await sendApi.onInputSend({ content: "run without explicit recipients" });
 
         expect(receiptOf("message-run")).toBeUndefined();
         wrapper.unmount();

@@ -92,7 +92,7 @@ export interface UseProviderConnectionsInput {
         putLayerConfig: (
             layer: Layer,
             domain: string,
-            entries: Record<string, string>,
+            write: { body: Record<string, string>; workspaceId?: string | null },
         ) => Promise<void>;
         loadLayerDomains: (layer: Layer) => Promise<void>;
         providerConnections: ProviderConnection[];

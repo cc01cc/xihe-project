@@ -422,7 +422,7 @@ export async function expectSurfaceContent(
 ): Promise<void> {
     const main = page.locator("#main-content");
     await expect(main, `${name}: main-content must exist`).toBeVisible();
-    const text = (await main.innerText()).replace(/\s+/g, " ").trim();
+    const text = ((await main.textContent()) ?? "").replace(/\s+/g, " ").trim();
     expect(text.length, `${name}: main-content must not be blank`).toBeGreaterThan(0);
     expect(text, `${name}: main-content must not show a fixture failure`).not.toContain(
         "no mock route claimed",
@@ -445,7 +445,7 @@ export async function expectEntryContent(
 ): Promise<void> {
     const root = page.locator("main");
     await expect(root, `${name}: page root must exist`).toBeVisible();
-    const text = (await root.innerText()).replace(/\s+/g, " ").trim();
+    const text = ((await root.textContent()) ?? "").replace(/\s+/g, " ").trim();
     expect(text.length, `${name}: page must not be blank`).toBeGreaterThan(0);
     for (const needle of expected) {
         expect(text, `${name}: expected entry content ${JSON.stringify(needle)}`).toContain(needle);

@@ -35,6 +35,7 @@ import { bindToolCapableChat } from "./helpers/tool-capable-chat";
 
 import { agentName } from "./helpers/agent-name";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+
 const RUN_ID = process.env.XIHE_E2E_RUN_ID ?? "";
 const AGENT_PORT = Number(process.env.XIHE_AGENT_PORT || "12632");
 const AGENT_URL = `http://127.0.0.1:${AGENT_PORT}`;

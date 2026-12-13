@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { setActivePinia, createPinia } from "pinia";
+import { toRaw } from "vue";
 import { api } from "../../../../composables/api";
 import type * as apiModule from "../../../../composables/api";
 import { useChatStore } from "../stores/chat.ts";
@@ -224,7 +225,8 @@ describe("useChatStore", () => {
 
         const beforeList = store.getMessages("s1");
         const beforeMessage = beforeList[0];
-        const snapshot = JSON.parse(JSON.stringify(beforeMessage)); // 不能 structuredClone：Vue 响应式 proxy 不可克隆
+        // 响应式 proxy 不可克隆，先 toRaw 取回原始对象再深拷（仍是不共享引用的快照）。
+        const snapshot = structuredClone(toRaw(beforeMessage));
 
         // 无内容 + 内部流错误码 ⇒ 走"删气泡"清理路径（chat.ts 的 INTERNAL_STREAM_ERROR_CODES 分支）。
         store.markStreamingError("s1", { code: "AGENT_STREAM_FAILED", detail: "boom" });
@@ -303,6 +305,11 @@ describe("useChatStore", () => {
             terminalOutcome: "partial",
             leaseExpired: false,
             pendingApprovals: [],
+            tokenCount: null,
+            budgetConsumed: null,
+            runMaxTokens: null,
+            runMaxTokensCeiling: null,
+            budgetAccounting: "growth",
         });
         store.addMessage(sessionId, {
             id: "client-user",
@@ -351,6 +358,11 @@ describe("useChatStore", () => {
             terminalOutcome: "partial",
             leaseExpired: false,
             pendingApprovals: [],
+            tokenCount: null,
+            budgetConsumed: null,
+            runMaxTokens: null,
+            runMaxTokensCeiling: null,
+            budgetAccounting: "growth",
         });
         store.addMessage(sessionId, {
             id: "client-user",
@@ -478,7 +490,7 @@ describe("useChatStore", () => {
         store.appendToParts("s1", { type: "text", content: "A" });
         store.appendToParts("s1", { type: "text", content: "B" });
         expect(store.getMessages("s1")[0].parts).toHaveLength(1);
-        expect(store.getMessages("s1")[0].parts![0].content).toBe("AB");
+        expect(store.getMessages("s1")[0].parts).toEqual([{ type: "text", content: "AB" }]);
     });
 
     it("replaceStreamingParts updates the live parser result", () => {

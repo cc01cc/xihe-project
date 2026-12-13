@@ -193,7 +193,7 @@ useEventListener("keydown", (event: KeyboardEvent) => {
     if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
     // ⌘K / Ctrl+K 归本组件；⌘B 归 vendor SidebarProvider（全局条），互不覆盖。
     event.preventDefault();
-    emit("update:open", props.open ? false : true);
+    emit("update:open", !props.open);
 });
 </script>
 

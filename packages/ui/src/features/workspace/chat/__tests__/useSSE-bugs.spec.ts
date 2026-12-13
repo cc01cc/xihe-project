@@ -7,10 +7,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { i18n } from "../../../../i18n";
 import { chatTransport } from "@/services/chatTransport";
-import type { ChatTransportState } from "@/services/chatTransport";
+import type { ChatTransportOptions, ChatTransportState } from "@/services/chatTransport";
 import { useSSE } from "../composables/useSSE.ts";
 
 const BRANCH_ID = "00000000-0000-0000-0000-000000000001";
+
+/**
+ * 这条用例要的是「发出去的 JSON 正文」。
+ *
+ * <p>fetch 的 `body` 静态类型是 `BodyInit | null`，直接 `JSON.parse` 会被拒；
+ * 这里把它收敛成 string（不是断言 string），不是 string 就直接暴露成失败。</p>
+ */
+function sentJson(options: RequestInit | undefined): Record<string, unknown> {
+    const body = options?.body;
+    if (typeof body !== "string") throw new Error(`请求体是 ${typeof body}，不是 JSON 字符串`);
+    const parsed: Record<string, unknown> = JSON.parse(body);
+    return parsed;
+}
 
 vi.mock("@/services/chatTransport", () => ({
     chatTransport: {
@@ -43,12 +56,12 @@ describe("/chat sends a JSON body, not FormData", () => {
         await sendMessage({ content: "Hello world", branchId: BRANCH_ID });
 
         const [endpoint, options] = fetchSpy.mock.calls[0],
-            body = options.body;
+            body = options?.body;
 
         expect(endpoint).toBe("/api/v1/chat");
         expect(body).not.toBeInstanceOf(FormData);
         expect(typeof body).toBe("string");
-        const parsed = JSON.parse(body);
+        const parsed = sentJson(options);
         expect(parsed.content).toBe("Hello world");
         expect(parsed.sessionId).toBe("test-session");
         expect(parsed.branchId).toBe(BRANCH_ID);
@@ -64,8 +77,8 @@ describe("/chat sends a JSON body, not FormData", () => {
         await sendMessage({ content: "Hello", branchId: BRANCH_ID });
 
         const [, options] = fetchSpy.mock.calls[0],
-            headers = options.headers || {};
-        expect(headers["Content-Type"]).toBe("application/json");
+            headers = new Headers(options?.headers);
+        expect(headers.get("Content-Type")).toBe("application/json");
     });
 });
 
@@ -128,11 +141,11 @@ describe("sends attachments as a fileId array in the /chat JSON body", () => {
         });
 
         const [, options] = fetchSpy.mock.calls[0],
-            body = options.body;
+            body = options?.body;
 
         expect(body).not.toBeInstanceOf(FormData);
         expect(typeof body).toBe("string");
-        const parsed = JSON.parse(body);
+        const parsed = sentJson(options);
         expect(parsed.content).toBe("Analyze this");
         expect(parsed.sessionId).toBe("test-session");
         expect(parsed.stream).toBe(true);
@@ -211,18 +224,11 @@ describe("/chat surfaces 409 when the SSE subscription is missing", () => {
 
 describe("streaming lifecycle callbacks fire in order", () => {
     it("starts the content lifecycle on the first token, not on send", async () => {
-        let onmessage: ((event: { event: string; data: string }) => void) | undefined;
-        vi.mocked(chatTransport.sendMessages).mockImplementation(
-            (
-                _sessionId: string,
-                options: {
-                    onmessage?: typeof onmessage;
-                },
-            ) => {
-                onmessage = options.onmessage;
-                return Promise.resolve();
-            },
-        );
+        let onmessage: ChatTransportOptions["onmessage"];
+        vi.mocked(chatTransport.sendMessages).mockImplementation((_sessionId, options) => {
+            onmessage = options.onmessage;
+            return Promise.resolve();
+        });
         const fetchSpy = vi
             .fn<(input: string, init?: RequestInit) => Promise<Response>>()
             .mockResolvedValue({ ok: true, status: 202 } as Response);
@@ -236,7 +242,11 @@ describe("streaming lifecycle callbacks fire in order", () => {
         await sendMessage({ content: "Hello", branchId: BRANCH_ID });
         expect(onStart).not.toHaveBeenCalled();
 
-        await onmessage?.({ event: "token", data: JSON.stringify({ content: "Hello" }) });
+        await onmessage?.({
+            id: "",
+            event: "token",
+            data: JSON.stringify({ content: "Hello" }),
+        });
         expect(onStart).toHaveBeenCalledTimes(1);
     });
 

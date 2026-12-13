@@ -2,6 +2,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { defineComponent, h, nextTick } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
+import WorkspaceStatusBar from "../components/WorkspaceStatusBar.vue";
 import { i18n } from "../../../i18n";
 import {
     useWorkspaceConnectionStore,
@@ -31,8 +33,6 @@ function serverHeartbeatIntervalMs(): number {
     if (!match) throw new Error("WorkspaceEventManager.HEARTBEAT_INTERVAL_MS not found");
     return Number(match[1]!.replaceAll("_", ""));
 }
-import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
-import WorkspaceStatusBar from "../components/WorkspaceStatusBar.vue";
 
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 const routeState = vi.hoisted(() => ({ routeName: "workspace-environment" }));

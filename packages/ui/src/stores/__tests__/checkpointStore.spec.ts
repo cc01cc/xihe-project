@@ -100,7 +100,7 @@ describe("workspace checkpoint list fetch", () => {
     });
 
     it("deduplicates concurrent list requests", async () => {
-        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | null = null;
+        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | undefined;
         mockedApi.listWorkspaceCheckpoints.mockImplementationOnce(
             () =>
                 new Promise((resolve) => {
@@ -117,7 +117,7 @@ describe("workspace checkpoint list fetch", () => {
     });
 
     it("queues a forced refresh behind an in-flight initial list", async () => {
-        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | null = null;
+        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | undefined;
         mockedApi.listWorkspaceCheckpoints.mockImplementation(
             () =>
                 new Promise((resolve) => {
@@ -154,7 +154,7 @@ describe("workspace checkpoint list fetch", () => {
     });
 
     it("ignores a response that finishes after user switch", async () => {
-        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | null = null;
+        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | undefined;
         mockedApi.listWorkspaceCheckpoints.mockImplementationOnce(
             () =>
                 new Promise((resolve) => {
@@ -185,7 +185,7 @@ describe("workspace checkpoint cleanup", () => {
     });
 
     it("does not let a pending list repopulate after workspace cleanup", async () => {
-        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | null = null;
+        let resolveList: ((value: WorkspaceCheckpoint[]) => void) | undefined;
         mockedApi.listWorkspaceCheckpoints.mockImplementationOnce(
             () =>
                 new Promise((resolve) => {

@@ -25,7 +25,7 @@ async function installLivenessSSE(page: Page) {
                     ? input
                     : input instanceof Request
                       ? input.url
-                      : input.url;
+                      : input.href;
             if (requestUrl.includes("/api/v1/events")) {
                 const body = new ReadableStream<Uint8Array>({
                     start(controller) {
@@ -50,10 +50,11 @@ async function installLivenessSSE(page: Page) {
 async function push(page: Page, name: string, data: unknown) {
     await page.evaluate(
         ([eventName, payload]) => {
-            (window as unknown as Record<string, unknown>).__pushLivenessEvent!(
-                eventName as string,
-                payload,
-            );
+            (
+                window as unknown as {
+                    __pushLivenessEvent?: (name: string, data: unknown) => void;
+                }
+            ).__pushLivenessEvent!(eventName as string, payload);
         },
         [name, data] as const,
     );

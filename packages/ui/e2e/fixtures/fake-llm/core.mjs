@@ -4,6 +4,7 @@
  * <p>由 `fake-llm-server.mjs` 拆分而来。
  */
 import { CHAIN_SCRIPTS } from "../chain-scripts.mjs";
+
 export const port = Number(process.env.XIHE_FAKE_LLM_PORT ?? "13642"),
     mode = process.env.XIHE_FAKE_LLM_MODE ?? "success";
 export const pendingSpawnResponses = new Set();

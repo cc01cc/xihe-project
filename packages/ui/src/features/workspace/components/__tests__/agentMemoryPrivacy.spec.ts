@@ -218,7 +218,7 @@ describe("agent memory privacy partitions", () => {
         await flushPromises();
 
         expect(configMock.putLayerConfig).toHaveBeenCalledWith("user", "user-preference", {
-            memoryInjectionOptOut: "true",
+            body: { memoryInjectionOptOut: "true" },
         });
         expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').text()).toContain(
             "已停止注入",
@@ -446,7 +446,7 @@ describe("agent memory privacy partitions", () => {
         const originalCreateObjectURL = globalThis.URL.createObjectURL;
         const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
 
-        document.createElement = function (this: Document, tag: string) {
+        document.createElement = function createElement(this: Document, tag: string) {
             const element = originalCreate.call(this, tag);
             if (tag === "a") element.click = anchorClick;
             return element;

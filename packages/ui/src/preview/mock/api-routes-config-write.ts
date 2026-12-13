@@ -9,6 +9,7 @@ import {
     mergedEntries,
     flattenWrite,
 } from "./api-server-support";
+import { hasOwn } from "../../lib/hasOwn";
 
 // 会话/消息/投影夹具（长值样本供聊天面折行取证）。
 
@@ -111,12 +112,12 @@ export function handleConfigWriteRoutes(ctx: MockRouteContext): boolean | void {
              * 键集合取三层并集：只在 user 层存在的覆盖键也要出现，否则「被覆盖」这件事在实例页没有落点。
              */
             const resolvedSource = (key: string): string => {
-                if (Object.prototype.hasOwnProperty.call(workspaceDefaultMemory, key)) {
+                if (hasOwn(workspaceDefaultMemory, key)) {
                     return "workspace-default";
                 }
-                if (Object.prototype.hasOwnProperty.call(userMemory, key)) return "user";
-                if (Object.prototype.hasOwnProperty.call(instanceMemory, key)) return "instance";
-                if (Object.prototype.hasOwnProperty.call(instanceEntries, key)) return "instance";
+                if (hasOwn(userMemory, key)) return "user";
+                if (hasOwn(instanceMemory, key)) return "instance";
+                if (hasOwn(instanceEntries, key)) return "instance";
                 return "default";
             };
             const allKeys = Array.from(

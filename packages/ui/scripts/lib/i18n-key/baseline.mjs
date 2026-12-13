@@ -50,7 +50,7 @@ export async function scanDomains(messagesDir) {
         .filter((name) => name.endsWith(".ts") && !name.endsWith(".d.ts"))
         .sort(byString);
 
-    const collectLeaves = (node, prefix, locale, root, name) => {
+    const collectLeaves = ({ node, prefix, locale, root, name }) => {
         if (typeof node === "string") {
             if (prefix === "") return;
             const id = locale + "::" + root + "." + prefix;
@@ -60,7 +60,13 @@ export async function scanDomains(messagesDir) {
         }
         if (!node || typeof node !== "object") return;
         for (const [key, value] of Object.entries(node)) {
-            collectLeaves(value, prefix ? prefix + "." + key : key, locale, root, name);
+            collectLeaves({
+                node: value,
+                prefix: prefix ? prefix + "." + key : key,
+                locale,
+                root,
+                name,
+            });
         }
     };
 
@@ -88,7 +94,7 @@ export async function scanDomains(messagesDir) {
                 if (!shapes.has(id)) shapes.set(id, { kinds: new Set(), files: [] });
                 shapes.get(id).kinds.add("shard");
                 shapes.get(id).files.push(name);
-                collectLeaves(subtree, "", locale, shardRoot, name);
+                collectLeaves({ node: subtree, prefix: "", locale, root: shardRoot, name });
             }
             continue;
         }
@@ -126,9 +132,9 @@ export async function scanDomains(messagesDir) {
     for (const [id, owners] of leafOwners) {
         const unique = [...new Set(owners)].sort(byString);
         if (unique.length > 1) {
-            const [locale, path] = id.split("::");
-            const root = path.includes(".") ? path.slice(0, path.indexOf(".")) : path;
-            collisions.push({ locale, root, path, files: unique });
+            const [locale, pathKey] = id.split("::");
+            const root = pathKey.includes(".") ? pathKey.slice(0, pathKey.indexOf(".")) : pathKey;
+            collisions.push({ locale, root, path: pathKey, files: unique });
         }
     }
     // 同一根键被「普通域」与「分片」两种形状同时声明：合并语义完全不同，必须显式点名。

@@ -66,6 +66,7 @@ vi.mock("../../../composables/api", () => ({
         problem: { code: string } | null = null;
         constructor(input: { code?: string } = {}) {
             super(input.code ?? "ERR");
+            this.name = "ApiError";
             this.problem = input.code ? { code: input.code } : null;
         }
     },

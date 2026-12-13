@@ -108,8 +108,14 @@ const visibleEvents = computed(() =>
     }),
 );
 
+const calendarSnapshot = computed(() => ({
+    scheduleLayout: scheduleLayout.value,
+    actualLayout: actualLayout.value,
+    anchor: anchorDate.value,
+}));
+
 function windowFor(view: CalendarViewKind): CalendarDateWindow {
-    return loadWindow(view, scheduleLayout.value, actualLayout.value, anchorDate.value);
+    return loadWindow({ view, ...calendarSnapshot.value });
 }
 
 function windowForBusy(): CalendarDateWindow {
@@ -118,13 +124,7 @@ function windowForBusy(): CalendarDateWindow {
 }
 
 const layoutLabel = computed(() =>
-    layoutLabelFor(
-        activeView.value,
-        scheduleLayout.value,
-        actualLayout.value,
-        anchorDate.value,
-        locale.value,
-    ),
+    layoutLabelFor({ view: activeView.value, ...calendarSnapshot.value, locale: locale.value }),
 );
 
 const loadingLabel = computed(() => {

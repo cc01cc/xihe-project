@@ -43,7 +43,7 @@ test.describe("@host PLAN-0340 U1/U2 context sources", () => {
             `${RUNTIME_URL}/internal/v1/runtime/workspaces/${sharedWs}/files/write/AGENTS.md`,
             {
                 headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
-                data: Buffer.from(body, "utf-8"),
+                data: Buffer.from(body, "utf8"),
             },
         );
         expect(res.ok(), `write AGENTS.md failed ${res.status()}`).toBeTruthy();

@@ -13,7 +13,6 @@ import {
     pickChatConnection,
     pickModelName,
     publishedTemplates,
-    // @ts-expect-error -- xihe-cli/*.mjs 未提供类型声明（存量 TS7016，拆分后集中在本模块）
 } from "../../../../xihe-cli/session-binding.mjs";
 import { agentName } from "../../real/helpers/agent-name";
 import { GOLDPATH_EMAIL, GOLDPATH_PASSWORD } from "./session-participants-setup";
@@ -91,7 +90,7 @@ export async function resolveHeadedSessionBinding(
         contextTemplateVersion: template!.version,
     };
 }
-export let headedToken = "";
+let headedToken = "";
 
 /**
  * 自足场景的 API 凭证**helper 内部自取**（不依赖任何场景先跑）。

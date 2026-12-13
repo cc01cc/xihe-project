@@ -9,7 +9,7 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import {
     CP_URL,
-    JourneyContext,
+    type JourneyContext,
     AGENT_PORT,
     CP_PORT,
     HOST_ROOT,
@@ -25,6 +25,7 @@ import {
     isDatabaseConnectionEnvKey,
     isRunnerHostControlEnvKey,
 } from "./journey-core";
+
 export async function ensureAgentWorkspaceBinding(workspaceId: string): Promise<void> {
     if (!workspaceId) return;
     const rawContract = process.env.XIHE_E2E_AGENT_RESTART_ENV;

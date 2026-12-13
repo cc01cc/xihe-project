@@ -393,15 +393,17 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         let chatPosts = 0;
-        page.on("request", (request) => {
-            if (new URL(request.url()).pathname === "/api/v1/chat" && request.method() === "POST") {
+        page.on("request", (req) => {
+            if (new URL(req.url()).pathname === "/api/v1/chat" && req.method() === "POST") {
                 chatPosts += 1;
             }
         });
 
         await page.getByTestId(`participant-mention-${spState.humanParticipantId}`).click();
         await expect(input).toHaveValue(
-            new RegExp(`@${spState.humanDisplayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+            new RegExp(
+                `@${spState.humanDisplayName.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+            ),
         );
         // 提及只改草稿：不许发出任何 chat 请求（代发要由用户显式发起，提及不做这件事）。
         expect(chatPosts, "mentioning must not send a message").toBe(0);
@@ -493,7 +495,9 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await page.getByTestId(`participant-mention-${spState.humanParticipantId}`).click();
         const input = page.getByTestId("chat-input");
         await expect(input).toHaveValue(
-            new RegExp(`@${spState.humanDisplayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+            new RegExp(
+                `@${spState.humanDisplayName.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+            ),
         );
         await input.fill(`@${spState.humanDisplayName} S6 mention probe`);
         expect(await input.inputValue(), "mention must be in the draft before send").toContain("@");
@@ -566,7 +570,9 @@ test.describe("PLAN-0623 有头走查：会话参与者 dock tab", () => {
         await page.getByTestId(`participant-mention-${spState.agentRowParticipantId}`).click();
         const input = page.getByTestId("chat-input");
         await expect(input).toHaveValue(
-            new RegExp(`@${spState.agentDisplayName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`),
+            new RegExp(
+                `@${spState.agentDisplayName.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+            ),
         );
         await input.fill(`@${spState.agentDisplayName} S7 fan-out probe`);
 

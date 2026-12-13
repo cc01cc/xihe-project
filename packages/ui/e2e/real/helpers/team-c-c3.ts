@@ -8,8 +8,8 @@ import { CP_URL } from "./journey";
 import { LONG_TIMEOUT_MS } from "../../timeouts";
 import {
     BUDGET,
-    Status,
-    Check,
+    type Status,
+    type Check,
     scrub,
     writeRunFile,
     pollUntil,
@@ -30,6 +30,7 @@ import {
     HOST_CONTROL_TOKEN,
     agentFault,
 } from "./team-c-fixtures";
+
 export async function runC3({ request }: { request: APIRequestContext }): Promise<void> {
     const checks: Check[] = [];
     const record = (check: string, expected: string, observed: string, status: Status) =>

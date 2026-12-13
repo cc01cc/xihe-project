@@ -3,6 +3,7 @@ import type {
     SessionDerivedActiveStatus,
     SessionDerivedTerminalState,
 } from "../../../types";
+import { hasOwn } from "../../../lib/hasOwn";
 
 /**
  * The single presentation projection for a Run's status.
@@ -56,8 +57,8 @@ const LABEL_KEYS: Record<ChatRunResponse["status"], string> = {
 };
 
 function isKnownStatus(status: string): status is ChatRunResponse["status"] {
-    // `Object.hasOwn` is not in this package's `lib` target; hasOwnProperty.call is.
-    return Object.prototype.hasOwnProperty.call(TIERS, status);
+    // `Object.hasOwn` 不在本包 `lib`（ES2020）里；走共享 `lib/hasOwn`。
+    return hasOwn(TIERS, status);
 }
 
 /** Attention tier, or `null` for a status this UI does not know (never guessed). */

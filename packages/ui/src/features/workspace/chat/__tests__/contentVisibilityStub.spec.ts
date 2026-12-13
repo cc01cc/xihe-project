@@ -179,14 +179,8 @@ async function runCell(arm: Arm, seed: number): Promise<Cell> {
     const originalRect = Element.prototype.getBoundingClientRect;
     const originalScrollTo = (Element.prototype as unknown as { scrollTo?: Element["scrollTo"] })
         .scrollTo;
-    const hadOwnClientHeight = Object.prototype.hasOwnProperty.call(
-        HTMLElement.prototype,
-        "clientHeight",
-    );
-    const hadOwnOffsetHeight = Object.prototype.hasOwnProperty.call(
-        HTMLElement.prototype,
-        "offsetHeight",
-    );
+    const hadOwnClientHeight = Object.hasOwn(HTMLElement.prototype, "clientHeight");
+    const hadOwnOffsetHeight = Object.hasOwn(HTMLElement.prototype, "offsetHeight");
 
     let viewport: HTMLElement | null = null;
 

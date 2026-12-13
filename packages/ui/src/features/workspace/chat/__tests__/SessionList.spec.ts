@@ -294,7 +294,7 @@ describe("SessionList delegation tree", () => {
         const rows = wrapper.findAll('[data-testid="session-item"]');
         expect(rows).toHaveLength(1);
         expect(rows[0].text()).toContain("翻译校对");
-        expect(rows[0].get('[data-testid="session-delegated-badge"]').exists()).toBe(true);
+        expect(rows[0].find('[data-testid="session-delegated-badge"]').exists()).toBe(true);
         // The orphan row is a top-level group row, not an indented child: it keeps the
         // ordinary group padding instead of the 2rem child indent.
         expect(rows[0].attributes("style") ?? "").toContain("padding-left: 1rem");
@@ -346,7 +346,9 @@ describe("SessionList delegation tree", () => {
 
         setActivePinia(createPinia());
         const sessionStore = useSessionStore();
-        sessionStore.sessions = response.sessions;
+        // store 的 sessions 是 UI 投影（Session），不是 wire 行：走真实 loadSessions → toSession 链路。
+        vi.spyOn(api, "getSessions").mockResolvedValue(response);
+        await sessionStore.loadSessions();
         const usageSpy = vi.spyOn(api, "delegationUsage").mockResolvedValue(usage());
 
         const wrapper = mount(SessionList, {
@@ -356,7 +358,7 @@ describe("SessionList delegation tree", () => {
 
         const rows = wrapper.findAll('[data-testid="session-item"]');
         expect(rows).toHaveLength(2);
-        expect(rows[1].get('[data-testid="session-delegated-badge"]').exists()).toBe(true);
+        expect(rows[1].find('[data-testid="session-delegated-badge"]').exists()).toBe(true);
         expect(rows[1].get('[data-testid="session-delegation-chip"]').text()).toContain(
             "Promo Agent B",
         );

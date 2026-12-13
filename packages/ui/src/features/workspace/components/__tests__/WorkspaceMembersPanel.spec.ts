@@ -14,12 +14,13 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
         ...actual,
         api: apiMock,
         // minimal ApiError stand-in carrying problem.code for mapping.
+        // 真实 ApiError 收 ProblemDetails 对象 ⇒ 替身也收对象，只保留映射要用的 code。
         ApiError: class MockApiError extends Error {
-            problem: { code: string };
-            constructor(code: string, message = code) {
-                super(message);
+            problem: { code: string; status?: number; requestId?: string };
+            constructor(problem: { code: string; status?: number; requestId?: string }) {
+                super(problem.code);
                 this.name = "MockApiError";
-                this.problem = { code };
+                this.problem = { code: problem.code };
             }
         },
     };
@@ -104,7 +105,9 @@ describe("WorkspaceMembersPanel", () => {
 
     it("surfaces the ruling-6 copy for unknown usernames", async () => {
         const { ApiError } = await import("../../../../composables/api");
-        apiMock.addWorkspaceMember.mockRejectedValue(new ApiError("USER_NOT_FOUND"));
+        apiMock.addWorkspaceMember.mockRejectedValue(
+            new ApiError({ status: 404, code: "USER_NOT_FOUND", requestId: "test" }),
+        );
         const wrapper = await mountPanel();
         await wrapper.find('[data-testid="ws-members-add-input"]').setValue("ghost");
         await wrapper.find('[data-testid="ws-members-add-btn"]').trigger("click");
@@ -118,7 +121,9 @@ describe("WorkspaceMembersPanel", () => {
         const { ApiError } = await import("../../../../composables/api");
         const wrapper = await mountPanel();
 
-        apiMock.addWorkspaceMember.mockRejectedValue(new ApiError("MEMBER_ALREADY_EXISTS"));
+        apiMock.addWorkspaceMember.mockRejectedValue(
+            new ApiError({ status: 409, code: "MEMBER_ALREADY_EXISTS", requestId: "test" }),
+        );
         await wrapper.find('[data-testid="ws-members-add-input"]').setValue("owner");
         await wrapper.find('[data-testid="ws-members-add-btn"]').trigger("click");
         await flushPromises();
@@ -134,7 +139,7 @@ describe("WorkspaceMembersPanel", () => {
         const wrapper = await mountPanel();
         await wrapper.setProps({ readonly: undefined });
 
-        const form = wrapper.get('[data-testid="ws-members-add"]');
+        const form = wrapper.find('[data-testid="ws-members-add"]');
         expect(form.exists(), "readonly 未知时表单必须已挂载（修前首帧不渲染）").toBe(true);
         expect(form.classes(), "未知 ≠ 只读：容器可见").not.toContain("hidden");
         const input = wrapper.get('[data-testid="ws-members-add-input"]');
@@ -149,7 +154,7 @@ describe("WorkspaceMembersPanel", () => {
     it("三态：确定只读时表单仍挂载但视觉隐藏（hidden 类，不卸载）", async () => {
         const wrapper = await mountPanel(true);
 
-        const form = wrapper.get('[data-testid="ws-members-add"]');
+        const form = wrapper.find('[data-testid="ws-members-add"]');
         expect(form.exists(), "确定只读时也不卸载，避免节点被替换").toBe(true);
         expect(form.classes(), "只读 ⇒ 视觉隐藏（hidden 类），不是 v-if").toContain("hidden");
         expect(

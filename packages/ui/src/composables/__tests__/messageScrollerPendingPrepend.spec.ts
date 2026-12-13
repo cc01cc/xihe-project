@@ -33,7 +33,7 @@ function mountScrollerDom(messageCount: number) {
             const item = document.createElement("div");
             item.dataset.messageId = `${prefix}-${index}`;
             item.dataset.slot = "message-scroller-item";
-            content.insertBefore(item, spacer.nextSibling);
+            spacer.after(item);
         }
     };
     return { content, spacer, prepend, append };

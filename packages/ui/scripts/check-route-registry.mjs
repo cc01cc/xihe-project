@@ -54,6 +54,7 @@ import {
     checkBasePaths,
     checkEntryContracts,
 } from "./lib/route-registry/core.mjs";
+
 export {
     HERE,
     DEFAULT_UI_DIR,
@@ -155,4 +156,5 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
     );
 }
 
-export { loadRegistry, main };
+export { main };
+export { loadRegistry } from "./lib/route-registry/selftest.mjs";

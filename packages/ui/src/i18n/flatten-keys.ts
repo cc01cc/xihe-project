@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 
 import { mergeMessages, type I18nMessageSource } from "./shard-merge.ts";
 
@@ -54,11 +55,14 @@ function loadDomainModules(i18nDir: string): LoadedDomainModule[] {
         // 普通域导出 `messages`，分片导出 `shardMessages`（分片不在顶层声明根键，
         // 否则「同 locale 根键唯一」扫描会把它们的第二层键误当成根键、与真正的同名域
         // （knowledge / loadFailed / importFailed）撞车）。
-        const mod = new Function(
-            `${body}\nreturn {` +
+        // 仍要「求值」：域文件是纯对象字面量（无 import / 无运行时依赖），用 `node:vm` 的隔离
+        // 上下文求值比手写 parser 更可靠；不用 `new Function`（`eslint/no-new-func` 禁 eval 式动态函数）。
+        const mod = runInNewContext(
+            `(function () {\n${body}\nreturn {` +
                 `messages: typeof shardMessages === "undefined" ? messages : shardMessages,` +
-                `i18nRoot: typeof i18nRoot === "undefined" ? undefined : i18nRoot };`,
-        )() as {
+                `i18nRoot: typeof i18nRoot === "undefined" ? undefined : i18nRoot };\n})()`,
+            {},
+        ) as {
             messages: Record<string, Record<string, unknown>>;
             i18nRoot: string | undefined;
         };

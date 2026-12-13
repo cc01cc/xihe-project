@@ -11,6 +11,7 @@ import {
     type TestInfo,
 } from "@playwright/test";
 import { generateE2EPassword } from "./password";
+
 export const GOLDPATH_CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 
 export const MAX_SUMMARY_CHARS = 600;

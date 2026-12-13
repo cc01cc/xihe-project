@@ -12,7 +12,7 @@ describe("hostPathDisclosure (drive-letter normalization)", () => {
 
     it("已是大写与 UNC 路径保持原样", () => {
         expect(discloseHostPath("H:/x", OWNER)).toBe("H:/x");
-        expect(discloseHostPath("\\\\host\\share", OWNER)).toBe("\\\\host\\share");
+        expect(discloseHostPath(String.raw`\\host\share`, OWNER)).toBe(String.raw`\\host\share`);
     });
 
     it("非 owner 仍返回 null（归一不放宽披露闸门）", () => {

@@ -205,14 +205,14 @@ export function useVirtualMessageWindow({
         const instance = virtualizer.value;
         const measurements = instance.measurementsCache;
         if (!measurements || measurements.length === 0) return null;
-        return windowFromMeasurements(
+        return windowFromMeasurements({
             measurements,
-            instance.getTotalSize(),
-            scrollTop.value,
-            viewportHeight.value,
+            totalSize: instance.getTotalSize(),
+            scrollTop: scrollTop.value,
+            viewportHeight: viewportHeight.value,
             overscan,
-            rowKeys.value.length,
-        );
+            count: rowKeys.value.length,
+        });
     }
 
     /** 纯计算降级窗口（按 fallback 高度；渲染语义与迁移前一致）。 */

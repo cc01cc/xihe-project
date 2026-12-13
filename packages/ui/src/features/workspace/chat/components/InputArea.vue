@@ -33,6 +33,7 @@ import { useComposerCommands } from "./input-area/useComposerCommands";
 import { useComposerAttachments } from "./input-area/useComposerAttachments";
 import { useDelegationSpawn } from "./input-area/useDelegationSpawn";
 import { useComposerMeta } from "./input-area/useComposerMeta";
+import { composerEventArgs } from "./input-area/inputAreaEventArgs";
 import { useToolbarActions } from "./input-area/useToolbarActions";
 import { useTriggerMenu } from "./input-area/useTriggerMenu";
 import {
@@ -326,12 +327,8 @@ async function handleSend() {
         ccIds: ccIds.value,
         toTargets: toTargetsPayload.value,
         draftRevision: draftRevision.value,
-        emitSend: (text, files, cc, to, revision) => {
-            emit("send", text, files, undefined, cc, to, revision);
-        },
-        emitQueue: (text, files, cc, to, revision) => {
-            emit("queue", text, files, undefined, cc, to, revision);
-        },
+        emitSend: (payload) => emit("send", ...composerEventArgs(payload)),
+        emitQueue: (payload) => emit("queue", ...composerEventArgs(payload)),
     });
 }
 

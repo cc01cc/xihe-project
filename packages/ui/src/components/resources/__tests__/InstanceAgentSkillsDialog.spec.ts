@@ -263,7 +263,12 @@ describe("InstanceAgentSkillsDialog", () => {
 
     it("409 SKILL_BINDING_EXISTS ⇒ 本地化「已经绑过」，弹窗保持打开", async () => {
         bindAgentSkill.mockRejectedValue(
-            new ApiError({ code: "SKILL_BINDING_EXISTS", detail: "already bound", status: 409 }),
+            new ApiError({
+                code: "SKILL_BINDING_EXISTS",
+                detail: "already bound",
+                status: 409,
+                requestId: "test",
+            }),
         );
         const wrapper = mountDialog();
         await flushPromises();
@@ -280,7 +285,12 @@ describe("InstanceAgentSkillsDialog", () => {
 
     it("403 FORBIDDEN ⇒ 点名所需原子；404 SKILL_NOT_FOUND ⇒ 不泄露存在性", async () => {
         bindAgentSkill.mockRejectedValue(
-            new ApiError({ code: "FORBIDDEN", detail: "denied", status: 403 }),
+            new ApiError({
+                code: "FORBIDDEN",
+                detail: "denied",
+                status: 403,
+                requestId: "test",
+            }),
         );
         const wrapper = mountDialog();
         await flushPromises();
@@ -291,7 +301,12 @@ describe("InstanceAgentSkillsDialog", () => {
         expect(q("instance-agent-skills-error")!.textContent).toContain("管理智能体权限");
 
         bindAgentSkill.mockRejectedValue(
-            new ApiError({ code: "SKILL_NOT_FOUND", detail: "Skill not found", status: 404 }),
+            new ApiError({
+                code: "SKILL_NOT_FOUND",
+                detail: "Skill not found",
+                status: 404,
+                requestId: "test",
+            }),
         );
         q("instance-agent-skills-bind")!.click();
         await flushPromises();
@@ -301,7 +316,12 @@ describe("InstanceAgentSkillsDialog", () => {
 
     it("解绑失败也本地化，并且不把行从列表里假装删掉", async () => {
         unbindAgentSkill.mockRejectedValue(
-            new ApiError({ code: "SKILL_BINDING_NOT_FOUND", detail: "gone", status: 404 }),
+            new ApiError({
+                code: "SKILL_BINDING_NOT_FOUND",
+                detail: "gone",
+                status: 404,
+                requestId: "test",
+            }),
         );
         const wrapper = mountDialog();
         await flushPromises();

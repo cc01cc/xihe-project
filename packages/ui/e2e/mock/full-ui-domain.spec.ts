@@ -25,6 +25,7 @@ import {
 import { dockTab, openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
 import { mockSettingsApis } from "./helpers/full-ui-domain-fixtures";
+
 test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
     test("protected route matrix reaches each current page", async ({ page }) => {
         // 这两个旧地址的**处置不一样**：
@@ -647,6 +648,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         } catch (cause) {
             throw new Error(
                 `${cause instanceof Error ? cause.message : String(cause)}; pageErrors=${JSON.stringify(pageErrors)}; consoleErrors=${JSON.stringify(consoleErrors)}`,
+                { cause },
             );
         }
         // The `workspace-pdf` baseline still captures the old layout:

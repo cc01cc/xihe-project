@@ -51,7 +51,8 @@ vi.mock("vue-sonner", () => ({
 /** provider catalog / models / layer 域装载的最小应答。 */
 function mockFetch() {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-        const url = typeof input === "string" ? input : input.url;
+        const url =
+            typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         if (url.includes("provider-catalog")) {
             return Promise.resolve(
                 new Response(JSON.stringify({ catalogRevision: "v3", providers: [] }), {
@@ -103,9 +104,9 @@ describe("ConfigLayerPanels user-preference.language", () => {
         expect(i18n.global.locale.value).toBe("en");
         expect(localStorage.getItem("xihe-language")).toBe("en");
         expect(putSpy).toHaveBeenCalledTimes(1);
-        const [, , body] = putSpy.mock.calls[0]!;
-        expect(body).toEqual({ theme: "dark" });
-        expect("language" in body).toBe(false);
+        const write = putSpy.mock.calls[0]![2];
+        expect(write.body).toEqual({ theme: "dark" });
+        expect("language" in write.body).toBe(false);
     });
 
     it("save：剥离后 payload 为空 ⇒ 跳过 putLayerConfig（空 PUT 有清库语义风险）", async () => {

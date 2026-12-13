@@ -245,7 +245,7 @@ describe("uploadAttachments", () => {
         await uploadAttachments("session-1", [makeFile("photo.png", 1024, "image/png")]);
 
         const [, options] = fetchSpy.mock.calls[0];
-        expect(options.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
+        expect(options?.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
     });
 
     it("sends all valid files in a single FormData body", async () => {
@@ -280,8 +280,10 @@ describe("uploadAttachments", () => {
 
         const [endpoint, options] = fetchSpy.mock.calls[0];
         expect(endpoint).toBe("/api/v1/sessions/session-1/attachments");
-        expect(options.body).toBeInstanceOf(FormData);
-        const entries = Array.from(options.body.entries());
+        const body = options?.body;
+        expect(body).toBeInstanceOf(FormData);
+        if (!(body instanceof FormData)) throw new Error("expected a FormData body");
+        const entries = Array.from(body.entries());
         expect(entries).toHaveLength(2);
         expect(entries.every(([key]) => key === "files")).toBe(true);
     });
@@ -296,7 +298,7 @@ describe("deleteAttachment", () => {
 
         const [endpoint, options] = fetchSpy.mock.calls[0];
         expect(endpoint).toBe("/api/v1/sessions/session-1/attachments/file-1");
-        expect(options.method).toBe("DELETE");
+        expect(options?.method).toBe("DELETE");
     });
 
     it("throws with backend error message on failure", async () => {
@@ -324,7 +326,7 @@ describe("deleteAttachment", () => {
         await deleteAttachment("session-1", "file-1");
 
         const [, options] = fetchSpy.mock.calls[0];
-        expect(options.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
+        expect(options?.headers).toMatchObject({ Authorization: "Bearer jwt-123" });
     });
 });
 

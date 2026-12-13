@@ -87,7 +87,7 @@ describe("WorkspaceDock", () => {
     it("renders the open tab set with exactly one active tab and only its content", () => {
         const wrapper = mountDock();
 
-        expect(wrapper.get('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
         expect(wrapper.findAll('[role="tab"]')).toHaveLength(3);
         expect(wrapper.get('[data-testid="dock-tab-code"]').attributes("aria-selected")).toBe(
             "true",

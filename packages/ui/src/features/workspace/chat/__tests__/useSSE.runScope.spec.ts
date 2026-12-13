@@ -382,14 +382,14 @@ describe("useSSE · TO 载荷的省略与显式空集", () => {
 
     it("显式空集 ⇒ 请求体带 toParticipantIds: []", async () => {
         const body = await sendWith([]);
-        expect(Object.prototype.hasOwnProperty.call(body, "toParticipantIds")).toBe(true);
+        expect(Object.hasOwn(body, "toParticipantIds")).toBe(true);
         expect(body.toParticipantIds).toEqual([]);
         expect(Object.hasOwn(body, "toolMode")).toBe(false);
     });
 
     it("未提供 ⇒ 请求体不含该键（旧单响应者路径）", async () => {
         const body = await sendWith(undefined);
-        expect(Object.prototype.hasOwnProperty.call(body, "toParticipantIds")).toBe(false);
+        expect(Object.hasOwn(body, "toParticipantIds")).toBe(false);
     });
 });
 
@@ -413,10 +413,9 @@ describe("useSSE · 显式空 TO 与非空 CC 的 body 组合", () => {
             string,
             unknown
         >;
-        expect(
-            Object.prototype.hasOwnProperty.call(body, "toParticipantIds"),
-            "显式空集必须发（省略 = 没提收件人）",
-        ).toBe(true);
+        expect(Object.hasOwn(body, "toParticipantIds"), "显式空集必须发（省略 = 没提收件人）").toBe(
+            true,
+        );
         expect(body.toParticipantIds).toEqual([]);
         expect(body.cc).toEqual([CC_PARTICIPANT_ID]);
     });

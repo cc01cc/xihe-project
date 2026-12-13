@@ -37,13 +37,11 @@ async function runtimeReadFilePreview(
         reachedEnd = false;
 
     while (loadedBytes < PREVIEW_BYTE_BUDGET) {
-        const result = await api.readFileRange(
-            path,
-            workspaceId,
+        const result = await api.readFileRange(path, workspaceId, {
             offset,
-            PREVIEW_LINES_PER_RANGE,
+            limit: PREVIEW_LINES_PER_RANGE,
             rootId,
-        );
+        });
         if (result.is_binary) {
             throw new Error("Binary files cannot be opened as text previews");
         }
@@ -80,22 +78,24 @@ async function runtimeReadFilePreview(
     return { content: parts.join(""), truncated };
 }
 
-/** `rootId` scopes the read to one declared root of a multi-root workspace. */
+/**
+ * `target.workspaceId` 定读取面，`target.rootId` scopes the read to one declared root of a
+ * multi-root workspace.
+ */
 export async function readFilePreview(
     path: string,
     size: number | undefined,
-    workspaceId: string,
-    rootId?: string,
+    target: { workspaceId: string; rootId?: string },
 ): Promise<ReadFilePreviewResult> {
     const decision = decideReadMode(size);
     switch (decision.action) {
         case "intercept":
             return { content: "", truncated: true };
         case "truncate":
-            return runtimeReadFilePreview(path, workspaceId, rootId);
+            return runtimeReadFilePreview(path, target.workspaceId, target.rootId);
         case "full":
         default:
-            return runtimeReadFilePreview(path, workspaceId, rootId);
+            return runtimeReadFilePreview(path, target.workspaceId, target.rootId);
     }
 }
 

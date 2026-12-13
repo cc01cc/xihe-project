@@ -181,7 +181,7 @@ async function walk(
         await page.goto(route, { waitUntil: "domcontentloaded" });
         await settle(page);
         await expectSurfaceContent(page, name, expected);
-        contentLength = (await page.locator("#main-content").innerText()).trim().length;
+        contentLength = ((await page.locator("#main-content").textContent()) ?? "").trim().length;
     } catch (cause) {
         error = cause instanceof Error ? cause.message : String(cause);
     } finally {
@@ -237,7 +237,7 @@ test.describe("task-1751 newcomer walkthrough", () => {
                 await page.goto(route, { waitUntil: "domcontentloaded" });
                 await settle(page);
                 await expectEntryContent(page, name, expected);
-                contentLength = (await page.locator("main").innerText()).trim().length;
+                contentLength = ((await page.locator("main").textContent()) ?? "").trim().length;
             } catch (cause) {
                 error = cause instanceof Error ? cause.message : String(cause);
             } finally {
@@ -380,13 +380,13 @@ test.describe("task-1751 newcomer walkthrough", () => {
             await expect(page.getByTestId("settings-domain-view")).toBeVisible();
         });
 
-        for (const [label, path, expected] of [
+        for (const [label, routePath, expected] of [
             ["global resources: 资源", "/resources", ["资源"]],
             ["global resources: 技能", "/resources/skills", ["技能"]],
             ["global resources: 凭据", "/resources/credentials", ["凭据"]],
             ["global resources: MCP", "/resources/mcp", ["MCP"]],
         ] as const) {
-            await page.goto(path, { waitUntil: "domcontentloaded" });
+            await page.goto(routePath, { waitUntil: "domcontentloaded" });
             await settle(page);
             await expectSurfaceContent(page, `key-controls: ${label}`, expected);
             await withClickLog(page, log, label, async () => {

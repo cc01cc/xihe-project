@@ -5,6 +5,7 @@ import { defineComponent } from "vue";
 import SessionMemberDetailDrawer from "../SessionMemberDetailDrawer.vue";
 import { i18n } from "../../../../i18n";
 import type { SessionParticipantView } from "../../../../types/participant";
+import type * as apiModule from "../../../../composables/api";
 
 const { updateSessionParticipant, getWorkspaceMemberPermissionDefault } = vi.hoisted(() => ({
     updateSessionParticipant: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
@@ -12,7 +13,7 @@ const { updateSessionParticipant, getWorkspaceMemberPermissionDefault } = vi.hoi
 }));
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../../composables/api")>();
+    const actual = await importOriginal<typeof apiModule>();
     return {
         ...actual,
         api: { ...actual.api, updateSessionParticipant, getWorkspaceMemberPermissionDefault },

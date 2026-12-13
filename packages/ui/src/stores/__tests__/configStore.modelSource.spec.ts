@@ -113,7 +113,7 @@ describe("useConfigStore", () => {
         it("reports the session override without waiting for the roster", () => {
             const store = useConfigStore();
             seedRoster(null);
-            store.setSessionModel("s1", "deepseek", "deepseek-chat");
+            store.setSessionModel("s1", { provider: "deepseek", model: "deepseek-chat" });
 
             expect(store.getChatModelSource("s1", "ws-1")).toMatchObject({
                 status: "ready",
@@ -127,7 +127,7 @@ describe("useConfigStore", () => {
             const store = useConfigStore();
             seedReadyModel(store, "deepseek", "deepseek-chat");
             seedRoster(null);
-            store.setSessionModel("s1", "deepseek", "gone-model");
+            store.setSessionModel("s1", { provider: "deepseek", model: "gone-model" });
 
             const source = store.getChatModelSource("s1", "ws-1");
             expect(source.source).toBe("session");
@@ -220,7 +220,7 @@ describe("useConfigStore", () => {
         it("treats a not-yet-fetched catalog as unknown, not as a miss", () => {
             const store = useConfigStore();
             seedRoster(null);
-            store.setSessionModel("s1", "deepseek", "deepseek-chat");
+            store.setSessionModel("s1", { provider: "deepseek", model: "deepseek-chat" });
 
             // 清单还没拉到 ⇒ 角标未知（null），而不是 false（那会显示"本地清单未发现"）。
             expect(store.getChatModelSource("s1", "ws-1").inDiscoveredList).toBeNull();
@@ -237,11 +237,11 @@ describe("useConfigStore", () => {
             ]);
             seedRoster([defaultToAgent("agent-1")]);
             await store.ensureWorkspaceAgentDefaults("ws-1");
-            store.setSessionModel("s1", "openai", "gpt-4o");
+            store.setSessionModel("s1", { provider: "openai", model: "gpt-4o" });
             expect(store.getChatModelSource("s1", "ws-1").source).toBe("session");
 
             // 会话覆盖被清掉（迁移会留下 provider ""）⇒ 立刻回落到主体默认。
-            store.setSessionModel("s1", "", "");
+            store.setSessionModel("s1", { provider: "", model: "" });
             expect(store.getChatModelSource("s1", "ws-1")).toMatchObject({
                 source: "agent-principal",
                 model: "deepseek-flash",
@@ -266,7 +266,7 @@ describe("useConfigStore", () => {
                     profile: parseLlmProfileValue(store.mergedConfig["model-config"]?.profile),
                 }),
             ).toMatchObject({ provider: "anthropic" });
-            store.setSessionModel("s1", "deepseek", "deepseek-reasoner");
+            store.setSessionModel("s1", { provider: "deepseek", model: "deepseek-reasoner" });
             const source = store.getChatModelSource("s1", "ws-1");
             expect(
                 resolveChatModelSource({
@@ -407,7 +407,12 @@ describe("useConfigStore", () => {
                 providerConnectionId: "conn-1",
                 connectionRevision: 7,
             });
-            store.setSessionModel("s1", "openai", "gpt-4o", "conn-2", 3);
+            store.setSessionModel("s1", {
+                provider: "openai",
+                model: "gpt-4o",
+                connectionId: "conn-2",
+                connectionRevision: 3,
+            });
 
             expect(store.getChatModelSource("s1", "ws-1")).toMatchObject({
                 source: "session",
@@ -424,7 +429,7 @@ describe("useConfigStore", () => {
                 providerConnectionId: "conn-1",
                 connectionRevision: 7,
             });
-            store.setSessionModel("s1", "", "");
+            store.setSessionModel("s1", { provider: "", model: "" });
 
             expect(store.getChatModelSource("s1", "ws-1")).toMatchObject({
                 source: "session",

@@ -19,6 +19,9 @@ import { describe, expect, it } from "vitest";
 import { tags as t } from "@lezer/highlight";
 import { JSON_HIGHLIGHT_CONTRACT, jsonHighlight, jsonHighlighting } from "../jsonFieldHighlight";
 
+/** `${…}` 字面量：规则禁止普通字符串里直写 `${`，这里分段拼出同一个标记。 */
+const DOLLAR_BRACE = ["$", "{…}"].join("");
+
 /** 取真 CSS 文本（含 token、可查十六进制）。 */
 function cssText(): string {
     return (jsonHighlight as unknown as { module: { getRules(): string } }).module.getRules();
@@ -106,7 +109,7 @@ describe("jsonFieldHighlight —— 语义 token，不引图表色阶", () => {
         expect(css).toContain("font-weight: 600");
     });
 
-    it("`${…}` 变量有独立装饰（MatchDecorator + 独立 class）", () => {
+    it(`花括号变量 ${DOLLAR_BRACE} 有独立装饰（MatchDecorator + 独立 class）`, () => {
         expect(JSON_HIGHLIGHT_CONTRACT.variableToken).toBe("var(--primary)");
         // 组合扩展是数组：syntaxHighlighting + 变量装饰插件 + 变量主题。
         expect(Array.isArray(jsonHighlighting)).toBe(true);

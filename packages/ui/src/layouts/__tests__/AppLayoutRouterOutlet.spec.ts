@@ -71,7 +71,7 @@ describe("AppLayout 路由出口", () => {
     it("桌面断点：唯一路由出口，容器参与布局（非 contents）", async () => {
         const wrapper = await mountLayout(false);
         expect(wrapper.findAll('[data-testid="route-view"]')).toHaveLength(1);
-        const viewport = wrapper.get('[data-testid="workspace-route-viewport"]');
+        const viewport = wrapper.find('[data-testid="workspace-route-viewport"]');
         expect(viewport.exists()).toBe(true);
         expect(viewport.classes()).not.toContain("contents");
         wrapper.unmount();
@@ -81,7 +81,7 @@ describe("AppLayout 路由出口", () => {
         const wrapper = await mountLayout(true);
         // 结构级判据：出口数量是 1 —— 两个出口时会落到另一个 `<router-view>` 实例上。
         expect(wrapper.findAll('[data-testid="route-view"]')).toHaveLength(1);
-        const viewport = wrapper.get('[data-testid="workspace-route-viewport"]');
+        const viewport = wrapper.find('[data-testid="workspace-route-viewport"]');
         expect(viewport.exists(), "容器常驻，仅切换布局参与方式").toBe(true);
         expect(viewport.classes()).not.toContain("contents");
         expect(viewport.classes()).toEqual(

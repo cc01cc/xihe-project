@@ -106,16 +106,14 @@ beforeEach(() => {
     ] as Awaited<ReturnType<typeof api.listWorkspaces>>);
     vi.spyOn(api, "getSessions").mockResolvedValue({
         sessions: [],
-        workspace: null,
-    } as Awaited<ReturnType<typeof api.getSessions>>);
+    });
     // 左栏多了独立会话分组，它自己拉 `GET /sessions?scope=workspaceless`。
     // 不桩就会在 jsdom 里打真 fetch（相对 URL 无法解析）⇒ 满屏 TypeError 噪声，
     // 还会吃掉用例里 `mockResolvedValueOnce` 的顺序配额。独立会话面本身由
     // WorkspaceSessionGroups.standalone.spec.ts 与 mock e2e 覆盖，这里给合法空集。
     vi.spyOn(api, "getWorkspacelessSessions").mockResolvedValue({
         sessions: [],
-        workspace: null,
-    } as Awaited<ReturnType<typeof api.getWorkspacelessSessions>>);
+    });
 });
 
 const i18n = createI18n({
@@ -435,7 +433,7 @@ describe("Sidebar", () => {
 
         const resizing = await mountSidebar({ resizing: true });
         // 文本由桥接在 @resize 里命令式写入（不进响应式宽度通道）。
-        expect(resizing.get('[data-testid="sidebar-resize-bubble"]').exists()).toBe(true);
+        expect(resizing.find('[data-testid="sidebar-resize-bubble"]').exists()).toBe(true);
     });
 
     it("collapses the panel from its own header control (S2 ruling #1)", async () => {
@@ -503,7 +501,7 @@ describe("Sidebar nav yield", () => {
         expect(
             wrapper.get('[data-testid="sidebar-panel"]').attributes("aria-hidden"),
         ).toBeUndefined();
-        expect(wrapper.get('[data-testid="sidebar-workspaces-header"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspaces-header"]').exists()).toBe(true);
     });
 });
 

@@ -73,7 +73,7 @@ const { wsStub, authStub, apiStub, toastStub } = vi.hoisted(() => ({
         refreshWorkspace: vi.fn<() => Promise<void>>(async () => {}),
     },
     apiStub: {
-        listWorkspaceNestedRepos: vi.fn<() => Promise<NestedRepo[]>>(),
+        listWorkspaceNestedRepos: vi.fn<(wsId: string) => Promise<NestedRepo[]>>(),
         addWorkspaceRoot: vi.fn<(wsId: string, input: { path: string }) => Promise<RootRow>>(),
     },
     toastStub: {
@@ -90,8 +90,8 @@ vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authStub }));
 vi.mock("vue-sonner", () => ({ toast: toastStub }));
 // 真语言包，不自带副本：复制文案会让「改源仍绿」（`check:i18n-fixture-copies` 判这类副本）。
 // 断言一律走 `i18n.global.t(...)`，语言包缺键即红。
-vi.mock("../../../composables/api", (importOriginal) => ({
-    ...(importOriginal as Record<string, unknown>),
+vi.mock("../../../composables/api", async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
     api: apiStub,
     ApiError: class extends Error {},
 }));

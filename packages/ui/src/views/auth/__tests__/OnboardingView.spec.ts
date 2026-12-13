@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { request } from "../../../composables/api";
 import OnboardingView from "../OnboardingView.vue";
 import type * as apiModule from "../../../composables/api";
+import type * as vueI18nModule from "vue-i18n";
 import { nextTick } from "vue";
 
 const { authMock, pushMock, replaceMock, routeMock, setupProviderMock, currentWorkspaceMock } =
@@ -52,7 +53,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
     };
 });
 vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("vue-i18n")>()),
+    ...(await importOriginal<typeof vueI18nModule>()),
     useI18n: () => ({
         t: (key: string) =>
             key === "onboarding.firstRunTitle"
@@ -297,7 +298,11 @@ describe("OnboardingView validation", () => {
         await wrapper.find("#password").setValue("s3cret-pass");
         await wrapper.find("form").trigger("submit");
         await settle();
-        expect(authMock.register).toHaveBeenCalledWith("a@test.com", "s3cret-pass", "");
+        expect(authMock.register).toHaveBeenCalledWith({
+            email: "a@test.com",
+            password: "s3cret-pass",
+            name: "",
+        });
         expect(pushMock).toHaveBeenCalled();
     });
 
@@ -529,7 +534,7 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-summary"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="onboarding-mcp-runtime-consent"]').exists()).toBe(true);
         expect(wrapper.text()).not.toContain("installDir");
-        expect(wrapper.text()).not.toContain("C:\\Users");
+        expect(wrapper.text()).not.toContain(String.raw`C:\Users`);
         expect(wrapper.text()).not.toContain("NODE_RUNTIME_MISSING");
         expect(requestsFor("/instance/mcp/runtimes/node/install")).toBe(0);
         expect(wrapper.find('[data-testid="onboarding-mcp-manage-link"]').attributes("href")).toBe(

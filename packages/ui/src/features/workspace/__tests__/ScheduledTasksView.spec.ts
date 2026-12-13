@@ -196,7 +196,7 @@ describe("ScheduledTasksView list rendering", () => {
         expect(wrapper.get('[data-testid="scheduled-tasks-empty"]').text()).toContain(
             "还没有自动化任务",
         );
-        expect(wrapper.get('[data-testid="scheduled-tasks-empty-create"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="scheduled-tasks-empty-create"]').exists()).toBe(true);
     });
 
     it("shows a retryable error when the list request fails", async () => {
@@ -214,7 +214,7 @@ describe("ScheduledTasksView list rendering", () => {
         expect(copyText).not.toMatch(/API error \d+/);
         const listErrorText = wrapper.get('[data-testid="scheduled-tasks-error"]').text();
         expect(listErrorText).not.toMatch(/API error \d+/);
-        expect(wrapper.get('[data-testid="scheduled-tasks-retry"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="scheduled-tasks-retry"]').exists()).toBe(true);
     });
 
     /**
@@ -274,7 +274,7 @@ describe("ScheduledTasksView list rendering", () => {
             "API error 500",
         );
 
-        expect(wrapper.get('[data-testid="scheduled-tasks-retry"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="scheduled-tasks-retry"]').exists()).toBe(true);
     });
 
     it("filters the list through the status chips", async () => {
@@ -543,7 +543,7 @@ describe("ScheduledTasksView disposition", () => {
         await flushPromises();
 
         expect(mockedApi.postponeScheduledTask).toHaveBeenCalledTimes(1);
-        const [, , at] = mockedApi.postponeScheduledTask.mock.calls[0]!;
+        const at = mockedApi.postponeScheduledTask.mock.calls[0]![2];
         expect(new Date(at).getTime()).toBeGreaterThan(Date.now());
     });
 });

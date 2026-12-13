@@ -82,17 +82,22 @@ export const useAuthStore = defineStore("auth", () => {
         canClassifyTools,
     } = useAuthCapabilities({ token, user, workspace });
 
-    function _saveToken(t: string, u: User, ws: ApiWorkspace | null, rt?: string) {
-        token.value = t;
-        user.value = u;
-        workspace.value = ws;
+    function _saveToken(session: {
+        accessToken: string;
+        user: User;
+        workspace: ApiWorkspace | null;
+        refreshToken?: string;
+    }) {
+        token.value = session.accessToken;
+        user.value = session.user;
+        workspace.value = session.workspace;
         // A new session invalidates the atom projection fetched for the previous one.
         clearSelfPermissions();
-        localStorage.setItem("xihe-token", t);
+        localStorage.setItem("xihe-token", session.accessToken);
         localStorage.setItem("xihe-user", JSON.stringify(user.value));
-        if (rt) {
-            refreshToken.value = rt;
-            localStorage.setItem("xihe-refresh-token", rt);
+        if (session.refreshToken) {
+            refreshToken.value = session.refreshToken;
+            localStorage.setItem("xihe-refresh-token", session.refreshToken);
         }
         // The login response's workspace is a *fallback*, not the
         // user's choice. The post-auth landing decides from the real list: exactly
@@ -102,25 +107,25 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /** 采用守卫写下的会话；不清 tab 上下文（守卫刚写入的就是本次目标工作区）。 */
-    function adoptGuardSession(
-        accessToken: string,
-        guardUser: User,
+    function adoptGuardSession(session: {
+        accessToken: string;
+        user: User;
         // 守卫传进来的可能是"上次 tab 上下文"（只有 id/name/role），
         // 未必是完整的 /workspaces 视图对象；store 这里与 `readWorkspace()` 一样按
         // `ApiWorkspace` 视图使用，缺字段时由调用方/后续刷新补齐。
-        guardWorkspace: TabWorkspace | ApiWorkspace | null,
-        guardRefreshToken?: string,
-    ) {
-        token.value = accessToken;
-        user.value = guardUser;
-        workspace.value = guardWorkspace as ApiWorkspace | null;
+        workspace: TabWorkspace | ApiWorkspace | null;
+        refreshToken?: string;
+    }) {
+        token.value = session.accessToken;
+        user.value = session.user;
+        workspace.value = session.workspace as ApiWorkspace | null;
         // The guard session replaces the subject; atom projection must be re-fetched.
         clearSelfPermissions();
-        localStorage.setItem("xihe-token", accessToken);
-        localStorage.setItem("xihe-user", JSON.stringify(guardUser));
-        if (guardRefreshToken) {
-            refreshToken.value = guardRefreshToken;
-            localStorage.setItem("xihe-refresh-token", guardRefreshToken);
+        localStorage.setItem("xihe-token", session.accessToken);
+        localStorage.setItem("xihe-user", JSON.stringify(session.user));
+        if (session.refreshToken) {
+            refreshToken.value = session.refreshToken;
+            localStorage.setItem("xihe-refresh-token", session.refreshToken);
         }
         rotateAnonSessionId();
     }
@@ -142,7 +147,12 @@ export const useAuthStore = defineStore("auth", () => {
             const ws =
                 res.workspace ??
                 (res.workspaceId ? { id: res.workspaceId, name: "Default Workspace" } : null);
-            _saveToken(res.accessToken, res.user, ws, res.refreshToken);
+            _saveToken({
+                accessToken: res.accessToken,
+                user: res.user,
+                workspace: ws,
+                refreshToken: res.refreshToken,
+            });
             clearSessionCaches();
             await awaitFirstRunWorkspace();
             if (workspaceSeedError.value !== null) return workspaceLandingFailed();
@@ -156,17 +166,33 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     /** Optional username; blank derives one from email. */
-    async function register(email: string, password: string, name: string, username?: string) {
+    async function register(input: {
+        email: string;
+        password: string;
+        name: string;
+        username?: string;
+    }) {
+        const { email, password, name, username } = input;
         loading.value = true;
         error.value = null;
         errorDetail.value = null;
         lastError.value = null;
         try {
-            const res = await api.register(email, password, name, username);
+            const res = await api.register({
+                email,
+                password,
+                name,
+                username,
+            });
             const ws =
                 res.workspace ??
                 (res.workspaceId ? { id: res.workspaceId, name: "Default Workspace" } : null);
-            _saveToken(res.accessToken, res.user, ws, res.refreshToken);
+            _saveToken({
+                accessToken: res.accessToken,
+                user: res.user,
+                workspace: ws,
+                refreshToken: res.refreshToken,
+            });
             clearSessionCaches();
             await awaitFirstRunWorkspace();
             return true;

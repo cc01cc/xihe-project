@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createPinia } from "pinia";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
+import type * as vueI18nModule from "vue-i18n";
 
 const agentState = reactive({
     status: "idle",
@@ -17,7 +18,7 @@ vi.mock("../../../stores/session", () => ({
     useSessionStore: () => ({ sessions: [] }),
 }));
 vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("vue-i18n")>()),
+    ...(await importOriginal<typeof vueI18nModule>()),
     useI18n: () => ({ t: (key: string) => key }),
 }));
 vi.mock("../chat/components/ChatPanel.vue", () => ({

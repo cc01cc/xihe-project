@@ -13,12 +13,13 @@ import { api, type ChatApprovalDecisionResponse } from "../../composables/api";
 function pendingApproval(requestId: string): ApprovalRequest {
     return {
         requestId,
+        runId: "run-1",
         sessionId: "sess-1",
         tool: "file_write",
-        arguments: {},
+        action: "file_write",
+        details: "/notes.md",
         state: "pending",
-        createdAt: new Date().toISOString(),
-    } as ApprovalRequest;
+    };
 }
 
 describe("agent store · applyApprovalResolved", () => {

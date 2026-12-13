@@ -53,6 +53,10 @@ const messages = {
             followUpComposerNotice: "当前任务之后执行",
             followUpPausedNotice: "追加到暂停队列末尾",
             followUpFullNotice: "队列已满，草稿保留",
+            composerMeta: {
+                // 模型来源解析中的 chip 文案（组件挂载即读，缺键会被裸键护栏判红）。
+                modelSourceResolving: "正在判定模型来源…",
+            },
             input: {
                 toLabel: "代发身份",
                 // 夹具跟产品走（三栏都有栏外说明）。
@@ -64,6 +68,8 @@ const messages = {
                 ccLabel: "抄送",
                 ccAdd: "添加…",
                 ccRemove: "移除抄送",
+                // 抄送空候选时的常驻说明（缺这条键挂载期就被裸键护栏判红）。
+                ccEmptyHint: "暂无可抄送成员：把成员加进这个会话后就能抄送",
                 recipientPlaceholder: "添加成员…",
                 recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientRemove: "移除",

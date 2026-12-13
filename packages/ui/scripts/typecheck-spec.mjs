@@ -149,6 +149,11 @@ export function compareWithBaseline(errors, specFiles, baseline) {
 /**
  * 纯判定函数。specHits 必须由调用方从编译器 `--listFiles` 输出实测传入，
  * 不接受「从配置推断」。
+ *
+ * <p>**没有基线文件是合法终态**：类型债清零后基线文件已删除，缺失按空基线处理 ——
+ * 此后任何一条真类型错误都算「新增」并直接红。代价是基线里记录的 spec 覆盖清单
+ * 一并消失，`missing_specs` 只剩空集；覆盖守卫因此只留 `specHits === 0` 这一层，
+ * 加上 CI 汇总里 `files=` 读数的变化。</p>
  */
 export function evaluate({
     specHits,
@@ -157,7 +162,6 @@ export function evaluate({
     missingSpecs,
     unparsedErrors,
     compilerExit,
-    hasBaseline,
 }) {
     if (specHits === 0) {
         return {
@@ -174,13 +178,7 @@ export function evaluate({
             message: `编译器输出有 ${unparsedErrors.length} 条无法解析的 error TS 诊断（判不了不等于通过）`,
         };
     }
-    if (!hasBaseline) {
-        return {
-            exit: 2,
-            code: "E_BASELINE_MISSING",
-            message: "缺少 scripts/typecheck-spec-baseline.json：先跑 --write-baseline 并评审",
-        };
-    }
+    // 基线文件缺失 = 空基线（见函数头注释）：不再有 E_BASELINE_MISSING 这一档。
     if (compilerExit !== 0 && totalErrors === 0) {
         return {
             exit: 2,
@@ -272,8 +270,8 @@ function main() {
         return 0;
     }
 
-    const hasBaseline = existsSync(BASELINE);
-    const baseline = hasBaseline ? JSON.parse(readFileSync(BASELINE, "utf8")) : {};
+    // 基线文件不存在时按空基线比对（类型债清零后的终态）。
+    const baseline = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, "utf8")) : {};
     const comparison = compareWithBaseline(errors, specFiles, baseline);
     const verdict = evaluate({
         specHits: specFiles.length,
@@ -282,7 +280,6 @@ function main() {
         missingSpecs: comparison.missingSpecs,
         unparsedErrors: unparsed,
         compilerExit,
-        hasBaseline,
     });
 
     // 两个数必须同一行出现：只看 exit 0 不算证据。
@@ -309,7 +306,8 @@ function main() {
             );
         }
     }
-    if (comparison.addedSpecs.length > 0) {
+    // 基线文件已删除时 addedSpecs 恒等于「全部 spec」，那行只是噪声，不打。
+    if (comparison.addedSpecs.length > 0 && baseline.specFiles !== undefined) {
         console.log(
             `[typecheck:spec] 覆盖增加：${comparison.addedSpecs.length} 个新 spec 参与编译（可 --write-baseline 收账）`,
         );

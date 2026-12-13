@@ -16,13 +16,14 @@ import {
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../../timeouts";
 import {
     TERMINAL_RUN_PATTERN,
-    WorkspaceCheckpointView,
-    PreviewBody,
-    RevertBody,
-    ProblemBody,
+    type WorkspaceCheckpointView,
+    type PreviewBody,
+    type RevertBody,
+    type ProblemBody,
     runStatus,
 } from "./checkpoint-slices-git";
 import { sliceState } from "./checkpoint-slices-state";
+
 export async function awaitPreviousRunSettled(
     request: APIRequestContext,
     headers: Record<string, string>,

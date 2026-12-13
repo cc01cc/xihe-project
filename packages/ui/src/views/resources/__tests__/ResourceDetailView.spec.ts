@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as vueRouterModule from "vue-router";
 import type * as apiModule from "../../../composables/api";
 import type * as workspaceContextModule from "../../../lib/workspaceContext";
+import type * as auditModule from "../../../stores/audit";
 import ResourceDetailView from "../ResourceDetailView.vue";
 import { i18n } from "../../../i18n";
 /**
@@ -86,7 +87,7 @@ vi.mock("../../../stores/auth", () => ({
  * 让「非 MCP 不请求」与「MCP 默认 scope」两条断言都不打到真实 API。
  */
 vi.mock("../../../stores/audit", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("../../../stores/audit")>();
+    const actual = await importOriginal<typeof auditModule>();
     return {
         ...actual,
         useAuditStore: () => {

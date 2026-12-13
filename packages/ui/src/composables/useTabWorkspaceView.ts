@@ -187,11 +187,10 @@ export function readTabWorkspaceDocument(
 }
 
 export function writeTabWorkspaceDocument(
-    userId: string,
-    workspaceId: string,
-    document: TabWorkspaceDocument,
+    workspace: { userId: string; workspaceId: string; document: TabWorkspaceDocument },
     storage: Storage | null = defaultStorage(),
 ): void {
+    const { userId, workspaceId, document } = workspace;
     if (!storage) return;
     try {
         storage.setItem(
@@ -203,10 +202,15 @@ export function writeTabWorkspaceDocument(
     }
 }
 
+/** tab 会话读写的定位三元组（用户 / 工作区 / 会话）。 */
+export interface TabSessionScope {
+    userId: string;
+    workspaceId: string;
+    sessionId: string;
+}
+
 export function readTabSessionView(
-    userId: string,
-    workspaceId: string,
-    sessionId: string,
+    { userId, workspaceId, sessionId }: TabSessionScope,
     storage: Storage | null = defaultStorage(),
 ): TabSessionView | null {
     if (!sessionId) return null;
@@ -214,9 +218,7 @@ export function readTabSessionView(
 }
 
 export function patchTabSessionView(
-    userId: string,
-    workspaceId: string,
-    sessionId: string,
+    { userId, workspaceId, sessionId }: TabSessionScope,
     patch: TabSessionViewPatch,
     storage: Storage | null = defaultStorage(),
 ): TabSessionView | null {
@@ -225,7 +227,7 @@ export function patchTabSessionView(
     const next = normalizeTabSessionView(patch, document.sessions[sessionId] ?? null);
     if (!next) return null;
     document.sessions[sessionId] = next;
-    writeTabWorkspaceDocument(userId, workspaceId, document, storage);
+    writeTabWorkspaceDocument({ userId, workspaceId, document }, storage);
     return next;
 }
 

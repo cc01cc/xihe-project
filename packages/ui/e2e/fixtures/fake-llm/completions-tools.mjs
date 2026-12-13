@@ -4,6 +4,7 @@
  * <p>由 `fake-llm-server.mjs` 拆分而来。
  */
 import { json } from "./core.mjs";
+
 export async function sendReasoningCompletion(response, segments) {
     for (const segment of segments) {
         response.write(
@@ -127,7 +128,7 @@ export function sendWriteFileCompletion(response, requestBody) {
     // so "any tool result present" does not identify the follow-up phase. The
     // user's marker is the phase signal instead: a fresh write_file request
     // carries a marker in the LAST user message.
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const lastUserHasMarker =
         typeof lastUser?.content === "string" && lastUser.content.includes("XIHE-E2E-WRITE ");
     const followUp = last.role === "tool" || (last.role === "user" && !lastUserHasMarker);
@@ -183,7 +184,7 @@ export function sendWriteFileCompletion(response, requestBody) {
 export function sendCheckpointResumeCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [],
         last = messages.at(-1) ?? {},
-        lastUser = [...messages].reverse().find((message) => message.role === "user"),
+        lastUser = messages.toReversed().find((message) => message.role === "user"),
         text = typeof lastUser?.content === "string" ? lastUser.content : "";
     if (last.role === "tool") {
         response.write(
@@ -245,7 +246,7 @@ export function sendCheckpointResumeCompletion(response, requestBody) {
 export function sendRepeatCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [];
     const attempts = messages.filter((message) => message.role === "tool").length;
-    const lastTool = [...messages].reverse().find((message) => message.role === "tool");
+    const lastTool = messages.toReversed().find((message) => message.role === "tool");
     if (lastTool) {
         const text =
             typeof lastTool.content === "string"
@@ -329,7 +330,7 @@ export function sendHistoryMarkerCompletion(response, requestBody) {
 // force-compact + retry the SUM marker is present and the run succeeds.
 export function sendOverflowCompletion(response, requestBody) {
     const messages = Array.isArray(requestBody.messages) ? requestBody.messages : [];
-    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const lastUser = messages.toReversed().find((m) => m.role === "user");
     const text = typeof lastUser?.content === "string" ? lastUser.content : "";
     if (!text.includes("XIHE-E2E-OVERFLOW")) {
         response.writeHead(200, {

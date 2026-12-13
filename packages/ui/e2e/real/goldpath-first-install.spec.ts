@@ -148,11 +148,11 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             if (message.type() === "error") consoleErrors.push(message.text());
         });
         page.on("pageerror", (error) => pageErrors.push(error.message));
-        page.on("requestfailed", (request) =>
+        page.on("requestfailed", (req) =>
             requestFailures.push({
-                url: request.url(),
-                method: request.method(),
-                failure: request.failure()?.errorText ?? "unknown",
+                url: req.url(),
+                method: req.method(),
+                failure: req.failure()?.errorText ?? "unknown",
             }),
         );
         page.on("response", (response) => {

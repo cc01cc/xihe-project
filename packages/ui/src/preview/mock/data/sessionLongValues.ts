@@ -40,10 +40,13 @@ export const LONG_CJK =
 export function message(
     sessionId: string,
     index: number,
-    role: "USER" | "ASSISTANT",
-    content: string,
-    extra: Partial<MockSessionMessageRow> = {},
+    spec: {
+        role: "USER" | "ASSISTANT";
+        content: string;
+        extra?: Partial<MockSessionMessageRow>;
+    },
 ): MockSessionMessageRow {
+    const { role, content, extra = {} } = spec;
     return {
         id: `f1f0c4d2-7b3e-4c55-8f10-5d2c9b0${String(index).padStart(5, "0")}`,
         sessionId,

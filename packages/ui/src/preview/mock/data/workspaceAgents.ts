@@ -98,10 +98,13 @@ export const MOCK_AGENT_PRINCIPAL_IDS = {
 export function agent(
     principalId: string,
     name: string,
-    capSource: MockWorkspaceAgentRow["capSource"],
-    permissionsSnapshot: MockAgentAtom[],
-    extra: Partial<MockWorkspaceAgentRow> = {},
+    details: {
+        capSource?: MockWorkspaceAgentRow["capSource"];
+        permissionsSnapshot: MockAgentAtom[];
+        overrides?: Partial<MockWorkspaceAgentRow>;
+    },
 ): MockWorkspaceAgentRow {
+    const { capSource, permissionsSnapshot, overrides } = details;
     return {
         principalId,
         name,
@@ -117,17 +120,15 @@ export function agent(
         roleIds: [ROLE_EDITOR],
         hooks: { advisors: [] },
         contextPolicy: { memory: { enabled: true } },
-        ...extra,
+        ...overrides,
     };
 }
 
 /** 六行覆盖 capSource 四态 + disabled + 未绑定（bound=false 的可见行，D26）。 */
 const SEED_AGENTS: MockWorkspaceAgentRow[] = [
-    agent(
-        PID_EXPLICIT,
-        "cap-explicit-agent",
-        "explicit",
-        [
+    agent(PID_EXPLICIT, "cap-explicit-agent", {
+        capSource: "explicit",
+        permissionsSnapshot: [
             { actionClass: "file_read", resource: "workspace" },
             { actionClass: "file_write", resource: "workspace" },
             {
@@ -135,20 +136,26 @@ const SEED_AGENTS: MockWorkspaceAgentRow[] = [
                 resource: "credential:11111111-2222-3333-4444-555555555555",
             },
         ],
-        { isDefault: true },
-    ),
-    agent(PID_ZERO, "cap-zero-agent", "explicit", [], { roleIds: [ROLE_VIEWER] }),
-    agent(PID_INHERIT, "cap-inherit-agent", "baseline", []),
+        overrides: { isDefault: true },
+    }),
+    agent(PID_ZERO, "cap-zero-agent", {
+        capSource: "explicit",
+        permissionsSnapshot: [],
+        overrides: { roleIds: [ROLE_VIEWER] },
+    }),
+    agent(PID_INHERIT, "cap-inherit-agent", { capSource: "baseline", permissionsSnapshot: [] }),
     // 旧响应：**没有 capSource 字段**（不是 null），UI 不得据此编造来源。
-    agent(PID_LEGACY, "cap-legacy-agent", undefined, []),
-    agent(
-        PID_DISABLED,
-        "cap-disabled-agent",
-        "explicit",
-        [{ actionClass: "file_read", resource: "workspace" }],
-        { disabled: true },
-    ),
-    agent(PID_UNBOUND, "cap-unbound-agent", null, [], { bound: false, roleIds: [] }),
+    agent(PID_LEGACY, "cap-legacy-agent", { capSource: undefined, permissionsSnapshot: [] }),
+    agent(PID_DISABLED, "cap-disabled-agent", {
+        capSource: "explicit",
+        permissionsSnapshot: [{ actionClass: "file_read", resource: "workspace" }],
+        overrides: { disabled: true },
+    }),
+    agent(PID_UNBOUND, "cap-unbound-agent", {
+        capSource: null,
+        permissionsSnapshot: [],
+        overrides: { bound: false, roleIds: [] },
+    }),
 ];
 
 const SEED_MEMORIES: MockAgentMemoryRow[] = [
@@ -240,12 +247,11 @@ const SEED_ROLE_BINDINGS: MockAgentRoleBindingRow[] = [
 
 /** 单测与 e2e 之间复位（写面会改内存集合，不复位就会跨用例漂移）。 */
 export function resetWorkspaceAgentFixture(): void {
-    fixtureState.agents = SEED_AGENTS.map((row) => ({
-        ...row,
-        permissionsSnapshot: [...row.permissionsSnapshot],
-    }));
-    fixtureState.memories = SEED_MEMORIES.map((row) => ({ ...row }));
-    fixtureState.roleBindings = SEED_ROLE_BINDINGS.map((row) => ({ ...row }));
+    // 种子是模块级常量：复位必须深拷贝（`permissionsSnapshot` 自身也是数组），不能就地改；
+    // 在 `map` 回调里展开对象会被 `oxc/no-map-spread` 判为多余分配。
+    fixtureState.agents = SEED_AGENTS.map((row) => structuredClone(row));
+    fixtureState.memories = SEED_MEMORIES.map((row) => structuredClone(row));
+    fixtureState.roleBindings = SEED_ROLE_BINDINGS.map((row) => structuredClone(row));
 }
 
 export function workspaceAgentsOfWorkspace(workspaceId: string): MockWorkspaceAgentRow[] {
@@ -263,13 +269,13 @@ export function agentMemoriesOf(
         .filter((row) =>
             status === "all" ? true : status === "retired" ? row.retired : !row.retired,
         )
-        .map((row) => ({ ...row }));
+        .map((row) => structuredClone(row));
 }
 
 export function agentRoleBindingsOf(principalId: string): MockAgentRoleBindingRow[] {
     return fixtureState.roleBindings
         .filter((row) => row.principalId === principalId)
-        .map((row) => ({ ...row }));
+        .map((row) => structuredClone(row));
 }
 
 /**

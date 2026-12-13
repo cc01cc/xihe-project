@@ -52,7 +52,7 @@ describe("ModuleStage", () => {
             slots: { default: "<div data-testid='slot-child'>module</div>" },
         });
 
-        const header = wrapper.get('[data-testid="mobile-module-exits"]');
+        const header = wrapper.find('[data-testid="mobile-module-exits"]');
         expect(header.exists()).toBe(true);
         expect(wrapper.get('[data-testid="mobile-module-home"]').attributes("href")).toBe(
             "/workspace",

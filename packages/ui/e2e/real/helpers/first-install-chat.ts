@@ -13,12 +13,13 @@ import {
     type GoldPathLedger,
 } from "./goldpath";
 import {
-    FirstRunProviderOptions,
-    ChatMessageWire,
-    OnboardingLayoutMeasurement,
+    type FirstRunProviderOptions,
+    type ChatMessageWire,
+    type OnboardingLayoutMeasurement,
     measureOnboardingLayout,
-    FirstInstallTrace,
+    type FirstInstallTrace,
 } from "./first-install-wizard";
+
 export async function completeFirstRunProviderWizard(
     page: Page,
     apiKey: string,

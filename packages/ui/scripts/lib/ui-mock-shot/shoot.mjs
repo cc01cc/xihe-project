@@ -44,7 +44,7 @@ export function attachNetworkTracker(page) {
     };
 }
 
-export async function shootOne(page, base, shot, outDir, tracker = null) {
+export async function shootOne({ page, base, shot, outDir, tracker = null }) {
     // `viewport=WxH` 的镜头按声明开拍，且**导航前**就切好 —— 页面从首帧起就是窄视口，
     // 不存在「重排没完成就 click」的竞态（抽屉触发器是 `lg:hidden`，宽视口下它压根不渲染）。
     // 没声明的镜头走存量路径（视口 = 画布 = 1920×1080），16 张交付图 sha 必须逐字节不变。
@@ -131,7 +131,7 @@ export async function shootOne(page, base, shot, outDir, tracker = null) {
             // 域面板默认折叠；审计图要看字段级内容 ⇒ 点开再拍（这也是 B 轻量版要证的一种交互）。
             // 选择器写错必须响亮失败（与 focus 同款），否则会拍出一张"抽屉没开"的图，
             // 而那种图看起来完全正常（页面还在、只是没展开）—— 比失败更坏。
-            await waitForAttached(page, selector, shot.id, "expand");
+            await waitForAttached({ page, selector, shotId: shot.id, label: "expand" });
             await page.click(selector, { timeout: 10000 });
             await page.waitForTimeout(500);
         }

@@ -272,12 +272,12 @@ export function useRecipientTargets(deps: {
      */
     function syncMentionsToTargets(text: string): void {
         const mentioned = mentionedParticipants(text);
-        const mentionedIds = mentioned.map((item) => item.participantId);
+        const mentionedIds = new Set(mentioned.map((item) => item.participantId));
         for (const id of ccSuppressed) {
-            if (!mentionedIds.includes(id)) ccSuppressed.delete(id);
+            if (!mentionedIds.has(id)) ccSuppressed.delete(id);
         }
         for (const id of toSuppressed) {
-            if (!mentionedIds.includes(id)) toSuppressed.delete(id);
+            if (!mentionedIds.has(id)) toSuppressed.delete(id);
         }
         const agentAdditions = mentioned
             .filter((item) => item.principalKind === "AGENT")

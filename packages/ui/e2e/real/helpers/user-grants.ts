@@ -71,7 +71,7 @@ export function replaceUserGrantPermissions(
 export function removeUserGrantPermission(
     userId: string,
     actionClass: string,
-    resource: string = "*",
+    resource = "*",
 ): void {
     runRoleSeedSql(userId, [{ actionClass, resource }], "remove");
 }

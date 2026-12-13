@@ -82,7 +82,7 @@ async function buildHarness(startPath: string): Promise<Harness> {
     const pushes: string[] = [];
     let unauthorizedCount = 0;
     const originalPush = router.push.bind(router);
-    vi.spyOn(router, "push").mockImplementation((to: never) => {
+    vi.spyOn(router, "push").mockImplementation((to) => {
         pushes.push(JSON.stringify(to));
         return originalPush(to);
     });

@@ -26,7 +26,7 @@
  * **有意为之**的 403/500（例如验 `CURSOR_SELF_ONLY`、验附件上传失败）本来就要出现；不分青红皂白
  * 全绿或全红都会让门禁失去意义（`page-failures.ts` 头注释有同源说明）。
  */
-import { test as base, expect } from "@playwright/test";
+import { test as base } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { collectPageFailures, expectNoPageFailures, type PageFailures } from "./page-failures";
 
@@ -110,4 +110,4 @@ export const test = base.extend<MockGateFixtures>({
     ],
 });
 
-export { expect };
+export { expect } from "@playwright/test";

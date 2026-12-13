@@ -4,6 +4,7 @@ import { mount } from "@vue/test-utils";
 import LayerPrecedenceBadges from "../LayerPrecedenceBadges.vue";
 import { i18n } from "../../../i18n";
 import { SETTINGS_LAYERS } from "../../../lib/settingsIa";
+import { reversedCopy } from "../../../lib/arrayOrder";
 
 /**
  * 四层徽标必须同时画「工作区 / 工作区默认 / 个人 / 实例」并标注当前层，
@@ -61,6 +62,6 @@ describe("LayerPrecedenceBadges", () => {
         const ids = wrapper
             .findAll('[data-testid^="layer-badge-"]')
             .map((el) => (el.attributes("data-testid") ?? "").replace("layer-badge-", ""));
-        expect(ids).toEqual(["workspace", ...[...SETTINGS_LAYERS].reverse()]);
+        expect(ids).toEqual(["workspace", ...reversedCopy(SETTINGS_LAYERS)]);
     });
 });

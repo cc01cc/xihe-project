@@ -46,7 +46,10 @@ function makeRouter() {
 async function mountApprovalPanel() {
     const calls: FetchCall[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
-        calls.push({ url: typeof input === "string" ? input : input.url, init });
+        calls.push({
+            url: typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+            init,
+        });
         return Promise.resolve(new Response(JSON.stringify({ status: "ok" }), { status: 200 }));
     });
     const pinia = createPinia();
@@ -126,7 +129,7 @@ describe("ConfigLayerPanels approval-policy askActionClasses 保存形状", () =
         // 与死页 `ConfigSettings.spec.ts:204-232` 等价：只填了一个字段 ⇒ body 就这一个键。
         // （若将来实例层开始附带默认键，这条会红 —— 那时先复核"多出来的键该不该发"，别直接改期望。）
         expect(body).toEqual({ askActionClasses: '["CREATE_TEMPLATE"]' });
-        expect(rawBody).toBe('{"askActionClasses":"[\\"CREATE_TEMPLATE\\"]"}');
+        expect(rawBody).toBe(String.raw`{"askActionClasses":"[\"CREATE_TEMPLATE\"]"}`);
 
         wrapper.unmount();
     });

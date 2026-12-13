@@ -167,7 +167,7 @@ let created = 0;
 
 /** 单测与 e2e 之间复位（dev server 进程活着期间写面落内存，重启回种子）。 */
 export function resetProviderConnectionFixture(): void {
-    rows = SEED.map((row) => ({ ...row, manualModels: [...row.manualModels] }));
+    rows = SEED.map((row) => structuredClone(row));
     created = 0;
 }
 
@@ -203,7 +203,7 @@ export function mockModelCatalogResponse(): {
             providerId: row.providerId,
             connectionId: row.id,
             status: "ready",
-            models: models.map((model) => ({ ...model, capabilities: { ...model.capabilities } })),
+            models: models.map((model) => structuredClone(model)),
         };
     }
     return { providers };
@@ -230,12 +230,13 @@ function asString(value: unknown): string | null {
  * dispatch：`/provider-connections` 与 `/provider-connections/{id}[/verify|/delete-impact]`。
  * 未知 suffix 回 `null` ⇒ 上层 404 `MOCK_ENDPOINT_MISSING`（不通配 200）。
  */
-export async function handleProviderConnectionResource(
-    method: string,
-    path: string,
-    url: URL,
-    readJsonBody: ReadJsonBody,
-): Promise<MockResourceResult | null> {
+export async function handleProviderConnectionResource(request: {
+    method: string;
+    path: string;
+    url: URL;
+    readJsonBody: ReadJsonBody;
+}): Promise<MockResourceResult | null> {
+    const { method, path, url, readJsonBody } = request;
     if (path === "/provider-connections") {
         if (method === "GET") return { status: 200, body: { connections: rows } };
         if (method !== "POST") return null;
@@ -363,7 +364,7 @@ export async function handleProviderConnectionResource(
         if (typeof body.enabled === "boolean") row.enabled = body.enabled;
         if (Array.isArray(body.manualModels)) {
             row.manualModels = body.manualModels.filter(
-                (item): item is string => typeof item === "string",
+                (model): model is string => typeof model === "string",
             );
         }
         const discovery = body.modelDiscovery;

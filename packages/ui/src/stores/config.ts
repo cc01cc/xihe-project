@@ -190,8 +190,8 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /** 读写 per-layer 标志，并让全局 `layerLoading` 继续反映「是否有任何层在加载」。 */
-    function setLayerLoading(layer: ConfigLayer, loading: boolean): void {
-        layerLoadingByLayer.value = { ...layerLoadingByLayer.value, [layer]: loading };
+    function setLayerLoading(layer: ConfigLayer, nextLoading: boolean): void {
+        layerLoadingByLayer.value = { ...layerLoadingByLayer.value, [layer]: nextLoading };
         layerLoading.value = Object.values(layerLoadingByLayer.value).some(Boolean);
     }
 
@@ -274,8 +274,7 @@ export const useConfigStore = defineStore("config", () => {
                 throw new Error(message);
             }
         } catch (e) {
-            error.value =
-                error.value ?? (e instanceof Error ? e.message : "Failed to load layer config");
+            error.value ??= e instanceof Error ? e.message : "Failed to load layer config";
             throw e;
         } finally {
             setLayerLoading(layer, false);
@@ -286,10 +285,13 @@ export const useConfigStore = defineStore("config", () => {
     async function putLayerConfig(
         layer: ConfigLayer,
         domain: string,
-        body: Record<string, string>,
-        options: { workspaceId?: string | null } = {},
+        write: {
+            body: Record<string, string>;
+            workspaceId?: string | null;
+        },
     ): Promise<void> {
-        const workspaceId = layer === "workspace" ? (options.workspaceId ?? null) : null;
+        const { body, workspaceId: requestedWorkspaceId } = write;
+        const workspaceId = layer === "workspace" ? (requestedWorkspaceId ?? null) : null;
         if (layer === "workspace" && !workspaceId) {
             throw new Error("Workspace context is required");
         }
@@ -310,11 +312,10 @@ export const useConfigStore = defineStore("config", () => {
      */
     async function deleteLayerKey(
         layer: ConfigLayer,
-        domain: string,
-        key: string,
-        options: { workspaceId?: string | null } = {},
+        target: { domain: string; key: string; workspaceId?: string | null },
     ): Promise<void> {
-        const workspaceId = layer === "workspace" ? (options.workspaceId ?? null) : null;
+        const { domain, key } = target;
+        const workspaceId = layer === "workspace" ? (target.workspaceId ?? null) : null;
         if (layer === "workspace" && !workspaceId) {
             throw new Error("Workspace context is required");
         }
@@ -330,7 +331,7 @@ export const useConfigStore = defineStore("config", () => {
 
     /** Clear one instance-layer default (falls back to code default). */
     async function deleteInstanceKey(domain: string, key: string): Promise<void> {
-        await deleteLayerKey("instance", domain, key);
+        await deleteLayerKey("instance", { domain, key });
     }
 
     /** Admin export (instance layer). */

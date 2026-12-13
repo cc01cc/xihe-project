@@ -212,15 +212,14 @@ async function refreshSources(): Promise<void> {
     const row = sessionRow.value;
     if (!row) return;
     if (modelBinding.value.complete) {
-        configStore.setSessionModel(
-            sessionId,
-            modelBinding.value.provider,
-            modelBinding.value.model,
-            modelBinding.value.connectionId,
-            modelBinding.value.revision ?? undefined,
-        );
+        configStore.setSessionModel(sessionId, {
+            provider: modelBinding.value.provider,
+            model: modelBinding.value.model,
+            connectionId: modelBinding.value.connectionId,
+            connectionRevision: modelBinding.value.revision ?? undefined,
+        });
     } else {
-        configStore.setSessionModel(sessionId, "", "");
+        configStore.setSessionModel(sessionId, { provider: "", model: "" });
     }
     await configStore.ensureChatModelSource(sessionId, authStore.currentWorkspaceId);
 }
@@ -243,13 +242,12 @@ async function saveOverride(): Promise<void> {
             connectionRevision: modelDraft.value.connectionRevision,
         });
         if (props.sessionId !== sessionId) return;
-        configStore.setSessionModel(
-            sessionId,
-            updated.modelProvider ?? "",
-            updated.modelName ?? "",
-            updated.providerConnectionId,
-            updated.connectionRevision,
-        );
+        configStore.setSessionModel(sessionId, {
+            provider: updated.modelProvider ?? "",
+            model: updated.modelName ?? "",
+            connectionId: updated.providerConnectionId,
+            connectionRevision: updated.connectionRevision,
+        });
         modelDraftDirty.value = false;
         modelDraft.value = draftFromSession(updated);
         toast.success(t("sessionSettings.modelSaved"));
@@ -275,7 +273,7 @@ async function clearOverride(): Promise<void> {
         });
         if (props.sessionId !== sessionId) return;
         sessionStore.applySessionRecord(updated);
-        configStore.setSessionModel(sessionId, "", "");
+        configStore.setSessionModel(sessionId, { provider: "", model: "" });
         modelDraftDirty.value = false;
         modelDraft.value = draftFromSession(sessionRow.value);
         toast.success(t("sessionSettings.modelCleared"));

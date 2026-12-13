@@ -4,11 +4,8 @@ import { flushPromises, mount } from "@vue/test-utils";
 import EmbeddingSettingsPanel from "../EmbeddingSettingsPanel.vue";
 import type { ProviderConnection } from "../../../types/providerConnection";
 import { listProviderConnections } from "../../../services/providerConnectionService";
-import {
-    fetchEmbeddingEffective,
-    saveEmbeddingProfile,
-    testEmbedding,
-} from "../../../services/embeddingProfile";
+import type { testEmbedding } from "../../../services/embeddingProfile";
+import { fetchEmbeddingEffective, saveEmbeddingProfile } from "../../../services/embeddingProfile";
 import { setOnlySelectValue } from "../../../test-utils/select";
 import { i18n } from "../../../i18n";
 import type * as providerConnectionServiceModule from "../../../services/providerConnectionService";

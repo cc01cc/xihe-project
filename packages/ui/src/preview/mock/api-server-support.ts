@@ -79,7 +79,7 @@ export const layerMemory = new Map<string, Record<string, Record<string, string>
 export function memoryFor(layer: string, domain: string): Record<string, string> {
     const layerMap = layerMemory.get(layer) ?? {};
     layerMemory.set(layer, layerMap);
-    layerMap[domain] = layerMap[domain] ?? {};
+    layerMap[domain] ??= {};
     return layerMap[domain];
 }
 
@@ -197,12 +197,10 @@ export function callMockTool(name: string, args: Record<string, unknown>): MockT
                 : { ok: true, text: result.content };
         }
         case "read_file_range": {
-            const result = readFileRange(
-                rootId,
-                path,
-                numberArg(args.offset),
-                numberArg(args.limit),
-            );
+            const result = readFileRange(rootId, path, {
+                offset: numberArg(args.offset),
+                limit: numberArg(args.limit),
+            });
             return isMockFsError(result)
                 ? { ok: false, ...result }
                 : { ok: true, structured: result };
@@ -233,7 +231,7 @@ export function callMockTool(name: string, args: Record<string, unknown>): MockT
         case "copy_file": {
             const from = typeof args.from === "string" ? args.from : "";
             const to = typeof args.to === "string" ? args.to : "";
-            const result = transferNode(rootId, from, to, name === "copy_file");
+            const result = transferNode(rootId, { from, to, copy: name === "copy_file" });
             return isMockFsError(result)
                 ? { ok: false, ...result }
                 : { ok: true, text: result.message };

@@ -49,7 +49,11 @@ export function __getWorkbenchTabModelForTests(
     sessionId: string,
     userId = readCachedTabViewUserId(),
 ): { main: StoredSessionMainTabs; right: StoredSessionRightTabs } | null {
-    const state = readTabSessionView(userId, workspaceId, sessionId);
+    const state = readTabSessionView({
+        userId,
+        workspaceId,
+        sessionId,
+    });
     if (!state) return null;
     return {
         main: {
@@ -176,7 +180,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         userId = scopeUserId,
     ): void {
         if (!canPersistTabView || !workspaceId || !sessionId || !userId) return;
-        patchTabSessionView(userId, workspaceId, sessionId, sessionViewForStore());
+        patchTabSessionView({ userId, workspaceId, sessionId }, sessionViewForStore());
     }
 
     /**
@@ -226,7 +230,11 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
                 return;
             }
 
-            const stored = readTabSessionView(scopeUserId, workspaceId, sessionId);
+            const stored = readTabSessionView({
+                userId: scopeUserId,
+                workspaceId,
+                sessionId,
+            });
             if (stored) {
                 options.layout.value.treeCollapsed = stored.treeCollapsed;
                 options.layout.value.dockCollapsed = stored.dockCollapsed;

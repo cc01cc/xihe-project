@@ -17,6 +17,7 @@ import { test, expect } from "@playwright/test";
 
 import { agentName } from "./helpers/agent-name";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const HOST_ROOT =

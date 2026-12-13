@@ -407,15 +407,15 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
         expect(JSON.stringify(listBody)).not.toContain("empty-probe.md");
 
         await page.addInitScript(
-            ({ token, wsId }) => {
+            ({ token, wsId: seededWsId }) => {
                 localStorage.setItem("xihe-token", token);
                 // Without an explicit workspace the UI falls back to the token-claim
                 // (registration default) workspace; the fixture workspace must be the one
                 // the page uses, so seed the same keys as helpers/journey.ts seedPage().
-                localStorage.setItem("xihe-user", JSON.stringify({ workspaceId: wsId }));
+                localStorage.setItem("xihe-user", JSON.stringify({ workspaceId: seededWsId }));
                 localStorage.setItem(
                     "xihe-workspace",
-                    JSON.stringify({ id: wsId, name: "E2E Empty" }),
+                    JSON.stringify({ id: seededWsId, name: "E2E Empty" }),
                 );
             },
             { token: registered.accessToken, wsId: workspaceId },

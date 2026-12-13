@@ -24,7 +24,11 @@ beforeEach(() => {
         onerror = null;
         lang = "";
         rate = 1;
-        constructor(public text: string) {}
+        text: string;
+
+        constructor(text: string) {
+            this.text = text;
+        }
     }
     (globalThis as any).SpeechSynthesisUtterance = MockSpeechSynthesisUtterance;
 });

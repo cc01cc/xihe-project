@@ -106,12 +106,10 @@ export function useConfigLayerPanelsSave(deps: SaveDeps) {
             if (Object.keys(payload).length === 0 && domain !== "user-preference") return;
             // 只剩 language 被剥离时可能为空 —— 空 PUT 有清库语义风险，跳过（语言已成功应用）。
             if (Object.keys(payload).length > 0) {
-                await store.putLayerConfig(
-                    layer,
-                    domain,
-                    payload,
-                    withWorkspace(layer, deps.workspaceId()),
-                );
+                await store.putLayerConfig(layer, domain, {
+                    body: payload,
+                    ...withWorkspace(layer, deps.workspaceId()),
+                });
             }
             deps.setServerErrors(domain, {});
             await deps.reload();
@@ -165,12 +163,10 @@ export function useConfigLayerPanelsSave(deps: SaveDeps) {
                     if (layer === "instance" && empty) {
                         await store.deleteInstanceKey(domain, DEFAULTS_KEY);
                     } else {
-                        await store.putLayerConfig(
-                            layer,
-                            domain,
-                            { [DEFAULTS_KEY]: text },
-                            withWorkspace(layer, deps.workspaceId()),
-                        );
+                        await store.putLayerConfig(layer, domain, {
+                            body: { [DEFAULTS_KEY]: text },
+                            ...withWorkspace(layer, deps.workspaceId()),
+                        });
                     }
                 }
                 await deps.reload();
@@ -180,12 +176,10 @@ export function useConfigLayerPanelsSave(deps: SaveDeps) {
             if (layer === "instance") {
                 await store.deleteInstanceKey(domain, key);
             } else {
-                await store.putLayerConfig(
-                    layer,
-                    domain,
-                    { [key]: "" },
-                    withWorkspace(layer, deps.workspaceId()),
-                );
+                await store.putLayerConfig(layer, domain, {
+                    body: { [key]: "" },
+                    ...withWorkspace(layer, deps.workspaceId()),
+                });
             }
             await deps.reload();
             toast.success(`${key} ${deps.t("common.reset")}`);

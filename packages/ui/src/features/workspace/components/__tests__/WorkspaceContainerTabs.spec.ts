@@ -3,6 +3,7 @@ import { createI18n } from "vue-i18n";
 import { i18n as sourceI18n } from "../../../../i18n";
 import { describe, expect, it } from "vitest";
 
+import type { ContainerId } from "../../lib/containers";
 import WorkspaceContainerTabs from "../WorkspaceContainerTabs.vue";
 import { beginDockTabDrag, endDockTabDrag } from "../../composables/useDockTabDrag";
 import {
@@ -30,7 +31,23 @@ const i18n = createI18n({
     },
 });
 
-function mountRow(props: Record<string, unknown>) {
+/** 组件 props 的字面形状（Record<string, unknown> 会被 @vue/test-utils 的 props 类型拒收）。 */
+type RowProps = {
+    containerId: ContainerId;
+    tabs: readonly { id: string; label: string; closable: boolean; movable?: boolean }[];
+    activeId: string | null;
+    emptyRow?: boolean;
+    maxVisibleTabs?: number;
+    testidPrefix?: string;
+    closeTestidPrefix?: string;
+    closeActiveOnly?: boolean;
+    equalWidth?: boolean;
+    compact?: boolean;
+    reserveClose?: boolean;
+    scopeKey?: string;
+};
+
+function mountRow(props: RowProps) {
     return mount(WorkspaceContainerTabs, { props, global: { plugins: [i18n] } });
 }
 

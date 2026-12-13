@@ -4,6 +4,7 @@
  * <p>由 `config-settings.spec.ts` 拆分而来。
  */
 import { mockSelfPermissions, CONFIG_DOMAINS } from "./config-settings-fixtures";
+
 export async function mockConfigAPIs(page: any, options: { delayMs?: number } = {}) {
     // Catch-all first: Playwright routes are LIFO, specific routes below win.
     await page.route("**/api/v1/**", async (route: any) => {

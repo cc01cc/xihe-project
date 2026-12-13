@@ -212,14 +212,34 @@ function main() {
         process.exit(now.errors === 0 ? 0 : 1);
     }
 
-    let baseline = null;
+    // 零容忍终态：基线文件缺失 ⇒ 空基线，任何 warning 都算新增，--enforce 直接红。
+    // 文件缺失与「读不懂」必须分开：JSON 损坏是硬失败，不能当空表（那会让门静默失明）。
+    let baseline;
     try {
         baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
-    } catch {
+    } catch (error) {
+        if (error?.code !== "ENOENT") {
+            console.error(
+                "E_BASELINE_UNREADABLE 基线文件损坏（" + BASELINE + "）：" + error.message,
+            );
+            process.exit(2);
+        }
+        baseline = {
+            byRule: {},
+            locations: {},
+            byArea: {
+                src: { total: 0, byRule: {}, locations: {} },
+                tests: { total: 0, byRule: {}, locations: {} },
+            },
+            total: 0,
+        };
         console.log(
-            "NO-BASELINE 基线文件读不到（" + BASELINE + "）⇒ 只报读数 warnings=" + now.total,
+            "ZERO-BASELINE 基线文件不存在（" +
+                BASELINE +
+                "）⇒ 按空基线判：任何警告都记新增（warnings=" +
+                now.total +
+                "）",
         );
-        process.exit(now.errors === 0 ? 0 : 1);
     }
 
     // 按区域判（--area src|tests|all，默认 src = 产品门）

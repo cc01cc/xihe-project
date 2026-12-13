@@ -266,7 +266,14 @@ describe("useVirtualMessageWindow DOM adapter", () => {
         const totalSize = 10_000;
 
         it("maps the viewport to the same window the legacy pure engine produced", () => {
-            const window = windowFromMeasurements(measurements, totalSize, 5_000, 300, 2, 100);
+            const window = windowFromMeasurements({
+                measurements,
+                totalSize,
+                scrollTop: 5_000,
+                viewportHeight: 300,
+                overscan: 2,
+                count: 100,
+            });
             expect(window.start).toBe(48);
             expect(window.end).toBe(56);
             expect(window.topPadding).toBe(4_800);
@@ -275,10 +282,24 @@ describe("useVirtualMessageWindow DOM adapter", () => {
         });
 
         it("keeps the overscan clamped at both edges", () => {
-            const top = windowFromMeasurements(measurements, totalSize, 0, 300, 2, 100);
+            const top = windowFromMeasurements({
+                measurements,
+                totalSize,
+                scrollTop: 0,
+                viewportHeight: 300,
+                overscan: 2,
+                count: 100,
+            });
             expect(top.start).toBe(0);
             expect(top.end).toBe(6);
-            const bottom = windowFromMeasurements(measurements, totalSize, 9_700, 300, 2, 100);
+            const bottom = windowFromMeasurements({
+                measurements,
+                totalSize,
+                scrollTop: 9_700,
+                viewportHeight: 300,
+                overscan: 2,
+                count: 100,
+            });
             expect(bottom.start).toBe(95);
             expect(bottom.end).toBe(100);
             expect(bottom.bottomPadding).toBe(0);
@@ -291,7 +312,14 @@ describe("useVirtualMessageWindow DOM adapter", () => {
                 { start: 300, size: 50 },
                 { start: 350, size: 50 },
             ];
-            const window = windowFromMeasurements(mixed, 400, 300, 100, 0, 4);
+            const window = windowFromMeasurements({
+                measurements: mixed,
+                totalSize: 400,
+                scrollTop: 300,
+                viewportHeight: 100,
+                overscan: 0,
+                count: 4,
+            });
             // 行 1 实测 250px：scrollTop=300 落在行 2 顶（start=2），若按均匀 100px 估算会错算成行 3。
             expect(window.start).toBe(2);
             expect(window.topPadding).toBe(300);
@@ -301,7 +329,16 @@ describe("useVirtualMessageWindow DOM adapter", () => {
         });
 
         it("returns an empty window before the library reports any measurement", () => {
-            expect(windowFromMeasurements([], 0, 0, 300, 2, 100)).toEqual({
+            expect(
+                windowFromMeasurements({
+                    measurements: [],
+                    totalSize: 0,
+                    scrollTop: 0,
+                    viewportHeight: 300,
+                    overscan: 2,
+                    count: 100,
+                }),
+            ).toEqual({
                 start: 0,
                 end: 0,
                 topPadding: 0,

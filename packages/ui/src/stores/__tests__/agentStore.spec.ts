@@ -409,7 +409,8 @@ describe("useAgentStore approval state", () => {
             second = store.decideApproval(approval.requestId, { decision: "once" }),
             results = await Promise.allSettled([first, second]);
         expect(results.every((result) => result.status === "rejected")).toBe(true);
-        expect(results[0]?.reason).toMatchObject({
+        const firstResult = results[0];
+        expect(firstResult.status === "rejected" ? firstResult.reason : null).toMatchObject({
             problem: { code: "APPROVAL_DECISION_IN_PROGRESS" },
         });
 

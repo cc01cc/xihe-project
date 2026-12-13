@@ -81,7 +81,9 @@ describe("task-1057 · ROLE_CATALOG_SOURCES 防腐（不写行号 + 符号必须
             const source = cpFile(file);
             for (const symbol of symbolsIn(entry)) {
                 const present = new RegExp(
-                    "\\b" + symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b",
+                    String.raw`\b` +
+                        symbol.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`) +
+                        String.raw`\b`,
                 ).test(source);
                 expect(present, `${file} 里找不到 ${symbol}（来源清单已过期：${entry}）`).toBe(
                     true,

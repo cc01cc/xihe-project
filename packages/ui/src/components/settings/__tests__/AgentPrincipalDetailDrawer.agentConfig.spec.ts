@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
 import { nextTick } from "vue";
+import type * as vueRouterModule from "vue-router";
 
 import { i18n } from "../../../i18n";
 import { setSelectValue } from "../../../test-utils/select";
@@ -90,7 +91,7 @@ vi.mock("../../../services/providerConnectionService", async (importOriginal) =>
 });
 
 vi.mock("vue-router", async (importOriginal) => {
-    const actual = await importOriginal<typeof import("vue-router")>();
+    const actual = await importOriginal<typeof vueRouterModule>();
     return {
         ...actual,
         useRoute: () => ({ params: { workspaceId: WORKSPACE_ID }, query: {} }),

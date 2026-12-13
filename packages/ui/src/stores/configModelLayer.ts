@@ -82,14 +82,21 @@ export function useConfigModelLayer(ctx: ConfigModelLayerContext) {
 
     function setSessionModel(
         sessionId: string,
-        provider: string,
-        model: string,
-        connectionId?: string,
-        connectionRevision?: number,
+        binding: {
+            provider: string;
+            model: string;
+            connectionId?: string;
+            connectionRevision?: number;
+        },
     ) {
         sessionModels.value = {
             ...sessionModels.value,
-            [sessionId]: { provider, model, connectionId, connectionRevision },
+            [sessionId]: {
+                provider: binding.provider,
+                model: binding.model,
+                connectionId: binding.connectionId,
+                connectionRevision: binding.connectionRevision,
+            },
         };
     }
 

@@ -76,7 +76,7 @@ describe("useConfigStore", () => {
                     },
                 },
             };
-            store.setSessionModel("session-a", "openai", "gpt-4o");
+            store.setSessionModel("session-a", { provider: "openai", model: "gpt-4o" });
             store.toggleFavorite("openai", "gpt-4o");
 
             store.clearForUserSwitch();
@@ -195,9 +195,9 @@ describe("useConfigStore", () => {
             const calls = mockLayerFetch(),
                 store = useConfigStore();
 
-            await store.putLayerConfig("user", "rag", { topK: "5" });
-            await store.putLayerConfig("user", "agent-profile", { userName: "zero" });
-            await store.putLayerConfig("instance", "logging", { logLevel: "DEBUG" });
+            await store.putLayerConfig("user", "rag", { body: { topK: "5" } });
+            await store.putLayerConfig("user", "agent-profile", { body: { userName: "zero" } });
+            await store.putLayerConfig("instance", "logging", { body: { logLevel: "DEBUG" } });
 
             expect(calls[0].url).toContain("/config/user/rag");
             expect(calls[0].url).not.toContain("workspaceId=");
@@ -228,12 +228,10 @@ describe("useConfigStore", () => {
                 expect(call.url).toContain("layer=workspace");
             }
 
-            await store.putLayerConfig(
-                "workspace",
-                "job-policy",
-                { defaultTimeoutSecs: "60" },
-                { workspaceId: "77777777-7777-4777-8777-777777777777" },
-            );
+            await store.putLayerConfig("workspace", "job-policy", {
+                body: { defaultTimeoutSecs: "60" },
+                workspaceId: "77777777-7777-4777-8777-777777777777",
+            });
             const write = calls[calls.length - 1];
             expect(write.url).toContain(
                 "/workspaces/77777777-7777-4777-8777-777777777777/config/job-policy",
@@ -248,7 +246,9 @@ describe("useConfigStore", () => {
 
             await expect(
                 store.putLayerConfig("workspace", "job-policy", {
-                    defaultTimeoutSecs: "60",
+                    body: {
+                        defaultTimeoutSecs: "60",
+                    },
                 }),
             ).rejects.toThrow("Workspace context is required");
         });

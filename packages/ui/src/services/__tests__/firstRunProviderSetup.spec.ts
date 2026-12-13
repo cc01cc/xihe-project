@@ -69,7 +69,7 @@ function configStore(profileModel = "deepseek-flash") {
             (
                 layer: "instance" | "user",
                 domain: string,
-                entries: Record<string, string>,
+                write: { body: Record<string, string> },
             ) => Promise<void>
         >(async () => undefined),
         fetchModels: vi.fn<() => Promise<void>>(async () => undefined),

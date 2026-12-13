@@ -309,12 +309,14 @@ export function createProviderConnectionPersistence(ctx: PersistenceContext) {
         input.savingDefault.value = true;
         try {
             await input.configStore.putLayerConfig(input.currentLayer.value, "model-config", {
-                ...input.layerLlmEntries.value,
-                profile: JSON.stringify({
-                    providerId: connection.providerId,
-                    connectionKey: connection.connectionKey,
-                    model,
-                }),
+                body: {
+                    ...input.layerLlmEntries.value,
+                    profile: JSON.stringify({
+                        providerId: connection.providerId,
+                        connectionKey: connection.connectionKey,
+                        model,
+                    }),
+                },
             });
             await input.configStore.loadLayerDomains(input.currentLayer.value);
             input.refreshProfileWarning();

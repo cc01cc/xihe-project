@@ -47,9 +47,7 @@ describe("tab-private workbench view", () => {
     it("keeps sessions independent and merges partial patches", () => {
         const storage = new MemoryStorage();
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-a",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
             {
                 mainTabs: ["session:session-a:chat", "pane:main:code"],
                 activeMainTab: "pane:main:code",
@@ -59,21 +57,22 @@ describe("tab-private workbench view", () => {
             storage,
         );
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-b",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-b" },
             { rightTabs: ["monitor"], activeRightTab: "monitor" },
             storage,
         );
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-a",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
             { dockCollapsed: false, treeCollapsed: true, activeColumn: "right" },
             storage,
         );
 
-        expect(readTabSessionView("user-1", "workspace-1", "session-a", storage)).toMatchObject({
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+                storage,
+            ),
+        ).toMatchObject({
             mainTabs: ["session:session-a:chat", "pane:main:code"],
             activeMainTab: "pane:main:code",
             rightTabs: ["code"],
@@ -82,7 +81,12 @@ describe("tab-private workbench view", () => {
             treeCollapsed: true,
             activeColumn: "right",
         });
-        expect(readTabSessionView("user-1", "workspace-1", "session-b", storage)).toMatchObject({
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-b" },
+                storage,
+            ),
+        ).toMatchObject({
             rightTabs: ["monitor"],
             activeRightTab: "monitor",
             dockCollapsed: true,
@@ -94,9 +98,7 @@ describe("tab-private workbench view", () => {
         const tabB = new MemoryStorage();
 
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-a",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
             {
                 rightTabs: ["code"],
                 activeRightTab: "code",
@@ -107,11 +109,14 @@ describe("tab-private workbench view", () => {
             tabA,
         );
 
-        expect(readTabSessionView("user-1", "workspace-1", "session-a", tabB)).toBeNull();
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+                tabB,
+            ),
+        ).toBeNull();
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-a",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
             {
                 rightTabs: ["monitor"],
                 activeRightTab: "monitor",
@@ -122,13 +127,23 @@ describe("tab-private workbench view", () => {
             tabB,
         );
 
-        expect(readTabSessionView("user-1", "workspace-1", "session-a", tabA)).toMatchObject({
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+                tabA,
+            ),
+        ).toMatchObject({
             rightTabs: ["code"],
             activeRightTab: "code",
             activeColumn: "main",
             treeCollapsed: false,
         });
-        expect(readTabSessionView("user-1", "workspace-1", "session-a", tabB)).toMatchObject({
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+                tabB,
+            ),
+        ).toMatchObject({
             rightTabs: ["monitor"],
             activeRightTab: "monitor",
             activeColumn: "right",
@@ -139,9 +154,7 @@ describe("tab-private workbench view", () => {
     it("drops invalid ids and repairs stale active tabs", () => {
         const storage = new MemoryStorage();
         patchTabSessionView(
-            "user-1",
-            "workspace-1",
-            "session-a",
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
             {
                 mainTabs: ["session:session-a:chat", "agents", "session:session-a:chat"],
                 activeMainTab: "agents" as never,
@@ -151,7 +164,12 @@ describe("tab-private workbench view", () => {
             storage,
         );
 
-        expect(readTabSessionView("user-1", "workspace-1", "session-a", storage)).toMatchObject({
+        expect(
+            readTabSessionView(
+                { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+                storage,
+            ),
+        ).toMatchObject({
             mainTabs: ["session:session-a:chat"],
             activeMainTab: null,
             rightTabs: ["code"],
@@ -161,8 +179,16 @@ describe("tab-private workbench view", () => {
 
     it("clears only the signed-out user, then supports a full test reset", () => {
         const storage = new MemoryStorage();
-        patchTabSessionView("user-1", "workspace-1", "session-a", {}, storage);
-        patchTabSessionView("user-2", "workspace-1", "session-a", {}, storage);
+        patchTabSessionView(
+            { userId: "user-1", workspaceId: "workspace-1", sessionId: "session-a" },
+            {},
+            storage,
+        );
+        patchTabSessionView(
+            { userId: "user-2", workspaceId: "workspace-1", sessionId: "session-a" },
+            {},
+            storage,
+        );
 
         clearTabWorkspaceViewsForUser("user-1", storage);
         expect(readTabWorkspaceDocument("user-1", "workspace-1", storage).sessions).toEqual({});

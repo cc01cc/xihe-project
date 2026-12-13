@@ -57,7 +57,7 @@ function die(code, headline, detail) {
 
 function run(cmd, args, opts) {
     return new Promise((resolve) => {
-        const child = spawn(cmd, args, Object.assign({ shell: false }, opts || {}));
+        const child = spawn(cmd, args, { shell: false, ...(opts || {}) });
         let out = "";
         if (child.stdout)
             child.stdout.on("data", (b) => {

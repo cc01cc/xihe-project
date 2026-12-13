@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { apiRaw } from "../../../composables/api";
 import { Copy, Download, FileQuestion } from "@lucide/vue";
+
 const props = defineProps<{
     fileId?: string;
     fileName: string;

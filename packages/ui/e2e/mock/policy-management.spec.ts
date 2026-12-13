@@ -233,7 +233,7 @@ async function installApprovalSSE(page: Page) {
                         ? input
                         : input instanceof Request
                           ? input.url
-                          : input.url;
+                          : input.href;
                 if (requestUrl.includes("/api/v1/events")) {
                     const body = new ReadableStream<Uint8Array>({
                         start(controller) {

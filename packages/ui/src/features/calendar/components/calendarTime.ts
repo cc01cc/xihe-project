@@ -271,13 +271,12 @@ export function buildCalendarBusySegments(
             const end = new Date(block.endsAt);
             if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
             if (end.getTime() <= dayStartMs || start.getTime() >= dayEnd.getTime()) continue;
-            const startMinute = Math.max(
-                0,
-                minuteIntoDay(dayStart, new Date(Math.max(start.getTime(), dayStartMs))),
-            );
+            const clampedStartMs = Math.max(start.getTime(), dayStartMs);
+            const startMinute = Math.max(0, minuteIntoDay(dayStart, new Date(clampedStartMs)));
+            const clampedEndMs = Math.min(end.getTime(), dayEnd.getTime());
             const endMinute = Math.min(
                 Math.round(dayMinutes),
-                minuteIntoDay(dayStart, new Date(Math.min(end.getTime(), dayEnd.getTime()))),
+                minuteIntoDay(dayStart, new Date(clampedEndMs)),
             );
             if (endMinute <= startMinute) continue;
             segments.push({

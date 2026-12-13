@@ -283,7 +283,8 @@ test("@host 审批复用护栏：once 对照组 3/3、session 复用 1 行 + gra
     page,
     request,
 }) => {
-    let ctx: JourneyContext, sessionId: string;
+    // 两者都在第一个 test.step 里赋值；TS 看不到跨回调的赋值，用显式赋值断言。
+    let ctx!: JourneyContext, sessionId!: string;
     const phaseTurns: Record<"A" | "B" | "C", PhaseTurn[]> = { A: [], B: [], C: [] };
 
     const pathA = "pl0337-guard-a-once.txt",

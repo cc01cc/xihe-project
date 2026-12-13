@@ -30,7 +30,7 @@ import { useChatDerivedState } from "../composables/useChatDerivedState";
 import { useChatFollowUpQueue } from "../composables/useChatFollowUpQueue";
 import { useChatApprovals } from "../composables/useChatApprovals";
 import { useChatSteer } from "../composables/useChatSteer";
-import { useChatSend } from "../composables/useChatSend";
+import { useChatSend, type ChatSendPayload } from "../composables/useChatSend";
 import { useChatProviderBinding } from "../composables/useChatProviderBinding";
 import { useChatTeamBoard } from "../composables/useChatTeamBoard";
 import { useChatRunRecovery } from "../composables/useChatRunRecovery";
@@ -134,7 +134,7 @@ let sendApi: ReturnType<typeof useChatSend> | null = null;
 const providerBinding = useChatProviderBinding({
     sessionId: () => props.sessionId,
     inputComponent,
-    send: (...args) => sendApi?.handleSend(...args) ?? Promise.resolve(),
+    send: (payload) => sendApi?.handleSend(payload) ?? Promise.resolve(),
 });
 const { providerBindingGuide, openProviderSettings, repairProviderForRequest } = providerBinding;
 
@@ -294,6 +294,50 @@ const {
     stopStreaming,
 } = sendApi;
 
+/**
+ * InputArea 的 `send`/`queue` 事件仍按位置参数上行（模板 emit 语义），
+ * 这里收口成对象再交给 composable —— composable 侧不再保留位置参数位。
+ */
+function onInputSendEvent(
+    ...args: [
+        content: string,
+        attachments: ChatSendPayload["attachments"],
+        asParticipantId: string | undefined,
+        cc: string[] | undefined,
+        to: string[] | undefined,
+    ]
+): Promise<void> {
+    return onInputSend({
+        content: args[0],
+        attachments: args[1],
+        speakAsParticipantId: args[2],
+        cc: args[3],
+        toParticipantIds: args[4],
+    });
+}
+
+/** ChatEmptyState 的推荐位只发一句稿，走 composer 同一条 send 通路。 */
+function handleSuggestionSend(text: string): Promise<void> {
+    return handleSend({ content: text });
+}
+
+function onInputQueueEvent(
+    ...args: [
+        content: string,
+        attachments: ChatSendPayload["attachments"],
+        asParticipantId: string | undefined,
+        cc: string[] | undefined,
+        to: string[] | undefined,
+        draftRevision: number | undefined,
+    ]
+): Promise<void> {
+    return handleFollowUpQueue({
+        content: args[0],
+        attachments: args[1],
+        draftRevision: args[5],
+    });
+}
+
 function recoverRecipients(content: string): void {
     inputComponent.value?.recoverForRecipients(content);
 }
@@ -426,7 +470,7 @@ useChatPanelLifecycle({
             :suggestions="suggestions"
             :has-agent-recipient="hasAgentRecipient"
             :has-default-to="hasDefaultTo"
-            @send="handleSend"
+            @send="handleSuggestionSend"
             @add-agent="emit('open-members-panel')"
         />
 
@@ -502,8 +546,8 @@ useChatPanelLifecycle({
             :queue-paused="followUpQueue?.queueState === 'paused'"
             :queue-submitting="followUpQueueSubmitting"
             :queue-action-busy="followUpQueueBusyItemId !== null || followUpQueueContinuing"
-            @send="onInputSend"
-            @queue="handleFollowUpQueue"
+            @send="onInputSendEvent"
+            @queue="onInputQueueEvent"
             @stop="stopStreaming"
             @settings="openProviderSettings"
         />

@@ -50,7 +50,7 @@ test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => 
             `${RUNTIME_URL}/internal/v1/runtime/workspaces/${wsId}/files/write/${encodeURIComponent(filePath)}`,
             {
                 headers: { Authorization: `Bearer ${SERVICE_TOKEN}` },
-                data: Buffer.from(fileContent, "utf-8"),
+                data: Buffer.from(fileContent, "utf8"),
             },
         );
         expect(writeRes.ok()).toBeTruthy();

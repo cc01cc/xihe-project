@@ -19,7 +19,9 @@ import { LEAK_PATTERNS, findLeaks, summarizeLeaks } from "../copyLeakPatterns";
  * 而 vitest 的 cwd 恒为本包根（pnpm run test:unit 从 packages/ui 起）。
  * readText() 会把「cwd 不对」显式报出来，不会静默读到别处的文件。
  */
-const GATE = resolve("scripts/check-copy-leak.mjs");
+/** 判据字面量在 `copy-leak` 拆分后的两个模块里：形态表在 core，扫描时才加 `g` 旗标。 */
+const PATTERNS_MODULE = resolve("scripts/lib/copy-leak/core.mjs");
+const SCANNER_MODULE = resolve("scripts/lib/copy-leak/scan.mjs");
 const MATRIX = resolve("scripts/copy-leak-matrix.json");
 
 async function readText(path: string): Promise<string> {
@@ -33,6 +35,7 @@ async function readText(path: string): Promise<string> {
                 process.cwd() +
                 "）: " +
                 (e as Error).message,
+            { cause: e },
         );
     }
 }
@@ -68,7 +71,7 @@ describe("LEAK_PATTERNS 与门脚本逐条对齐", () => {
     });
 
     it("门脚本的正则源码与 TS 侧逐条相同（漂移即点名哪一条）", async () => {
-        const gate = parseGatePatterns(await readText(GATE));
+        const gate = parseGatePatterns(await readText(PATTERNS_MODULE));
         expect(gate.length, "门脚本形态数").toBe(LEAK_PATTERNS.length);
         const drift: string[] = [];
         LEAK_PATTERNS.forEach((item, i) => {
@@ -92,7 +95,7 @@ describe("LEAK_PATTERNS 与门脚本逐条对齐", () => {
     });
 
     it("门脚本用 g 旗标（否则同形态多次会少算）", async () => {
-        expect(await readText(GATE)).toContain('new RegExp(re.source, "g"');
+        expect(await readText(SCANNER_MODULE)).toContain('new RegExp(re.source, "g"');
     });
 
     it("矩阵可读且每面都有 route", async () => {

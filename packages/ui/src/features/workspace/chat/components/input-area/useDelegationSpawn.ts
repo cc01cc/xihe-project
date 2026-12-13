@@ -72,8 +72,7 @@ export function useDelegationSpawn(deps: {
             const answer = await api.delegationSpawn(
                 deps.sessionId(),
                 { agentPrincipalId: payload.principalId, task: payload.task },
-                delegationIdempotencyKey.value,
-                approvalRequestId,
+                { idempotencyKey: delegationIdempotencyKey.value, approvalRequestId },
             );
             if ("approvalRequestId" in answer) {
                 pendingApprovalRequestId.value = answer.approvalRequestId;

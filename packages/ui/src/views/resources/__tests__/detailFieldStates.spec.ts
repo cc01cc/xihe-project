@@ -32,15 +32,15 @@ describe("formatFieldValue —— 空值的三种写法都归一成 null", () =>
 describe("pushField —— 缺席只登记、空值画成 empty 行", () => {
     it("absent ⇒ 不进 rows，只进 absentKeyList（且不重复）", () => {
         const fields = createFields();
-        pushField(fields, "k.replacedAt", null, "absent", boolLabels);
-        pushField(fields, "k.replacedAt", null, "absent", boolLabels);
+        pushField(fields, { labelKey: "k.replacedAt", value: null, state: "absent" }, boolLabels);
+        pushField(fields, { labelKey: "k.replacedAt", value: null, state: "absent" }, boolLabels);
         expect(fields.rows).toHaveLength(0);
         expect(fields.absentKeyList).toEqual(["k.replacedAt"]);
     });
 
     it("empty ⇒ 进 rows 且 state=empty（value 为 null）", () => {
         const fields = createFields();
-        pushField(fields, "k.fingerprint", "", "empty", boolLabels);
+        pushField(fields, { labelKey: "k.fingerprint", value: "", state: "empty" }, boolLabels);
         expect(fields.rows).toHaveLength(1);
         expect(fields.rows[0]).toEqual({ labelKey: "k.fingerprint", value: null, state: "empty" });
         expect(fields.absentKeyList).toHaveLength(0);
@@ -48,7 +48,7 @@ describe("pushField —— 缺席只登记、空值画成 empty 行", () => {
 
     it("value ⇒ 进 rows 且 state=value", () => {
         const fields = createFields();
-        pushField(fields, "k.revision", 2, "value", boolLabels);
+        pushField(fields, { labelKey: "k.revision", value: 2, state: "value" }, boolLabels);
         expect(fields.rows[0]).toEqual({ labelKey: "k.revision", value: "2", state: "value" });
     });
 });
@@ -63,7 +63,7 @@ describe("collectFields —— 用户/工作区层：直接判原始载荷的键
                 ["fingerprint", raw.fingerprint],
                 ["replacedAt", undefined],
             ],
-            boolLabels,
+            { booleanLabels: boolLabels },
         );
         expect(fields.rows.map((r) => r.labelKey)).toEqual([
             "resources.detail.fields.label",
@@ -82,7 +82,7 @@ describe("collectFields —— 用户/工作区层：直接判原始载荷的键
                 ["fingerprint", raw.fingerprint],
                 ["replacedAt", raw.replacedAt],
             ],
-            boolLabels,
+            { booleanLabels: boolLabels },
         );
         expect(fields.absentKeyList).toEqual([]);
         expect(fields.rows.find((r) => r.labelKey.endsWith(".replacedAt"))?.state).toBe("value");
@@ -96,7 +96,7 @@ describe("collectFields —— 用户/工作区层：直接判原始载荷的键
                 ["references", raw.referenceCount],
                 ["owner", undefined],
             ],
-            boolLabels,
+            { booleanLabels: boolLabels },
         );
         expect(fields.rows[0]).toEqual({
             labelKey: "resources.detail.fields.references",
@@ -109,7 +109,7 @@ describe("collectFields —— 用户/工作区层：直接判原始载荷的键
 
     it("alias 键：label 缺席但 name 给了值 ⇒ 仍算 value", () => {
         const raw = { name: "别名令牌" };
-        const fields = collectFields(raw, [["label", raw.name]], boolLabels);
+        const fields = collectFields(raw, [["label", raw.name]], { booleanLabels: boolLabels });
         expect(fields.rows).toHaveLength(1);
         expect(fields.rows[0].state).toBe("value");
         expect(fields.absentKeyList).toEqual([]);
@@ -126,8 +126,7 @@ describe("collectFields —— 实例层：三态以 service 的 states 为准",
                 ["revision", raw.revision],
                 ["fingerprint", raw.fingerprint],
             ],
-            boolLabels,
-            { revision: "absent", fingerprint: "empty" },
+            { booleanLabels: boolLabels, states: { revision: "absent", fingerprint: "empty" } },
         );
         expect(fields.absentKeyList).toEqual(["resources.detail.fields.revision"]);
         expect(fields.rows).toHaveLength(1);
@@ -137,7 +136,10 @@ describe("collectFields —— 实例层：三态以 service 的 states 为准",
 
     it("阳性对照：states 说 value 的字段进 rows（同样填了默认值也不误判成缺席）", () => {
         const raw = { revision: 1 };
-        const fields = collectFields(raw, [["revision", 1]], boolLabels, { revision: "value" });
+        const fields = collectFields(raw, [["revision", 1]], {
+            booleanLabels: boolLabels,
+            states: { revision: "value" },
+        });
         expect(fields.absentKeyList).toEqual([]);
         expect(fields.rows[0]).toEqual({
             labelKey: "resources.detail.fields.revision",

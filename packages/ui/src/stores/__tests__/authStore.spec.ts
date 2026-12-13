@@ -9,8 +9,8 @@ import { i18n } from "../../i18n";
 
 vi.mock("../../composables/api", () => ({
     api: {
-        login: vi.fn<typeof apiModule.login>(),
-        register: vi.fn<typeof apiModule.register>(),
+        login: vi.fn<typeof apiModule.api.login>(),
+        register: vi.fn<typeof apiModule.api.register>(),
         listWorkspaces: vi.fn<typeof apiModule.api.listWorkspaces>(),
         me: vi.fn<typeof apiModule.api.me>(),
         getWorkspace: vi.fn<typeof apiModule.api.getWorkspace>(),
@@ -60,6 +60,7 @@ describe("useAuthStore", () => {
             store = useAuthStore();
         vi.mocked(api.login).mockResolvedValue({
             accessToken: "new-token",
+            refreshToken: "new-refresh",
             user: mockUser,
             workspaceId: WORKSPACE_ID,
         });
@@ -134,6 +135,7 @@ describe("useAuthStore", () => {
             store = useAuthStore();
         vi.mocked(api.register).mockResolvedValue({
             accessToken: "reg-token",
+            refreshToken: "reg-refresh",
             user: mockUser,
             workspaceId: WORKSPACE_ID,
         });
@@ -144,7 +146,7 @@ describe("useAuthStore", () => {
             id: WORKSPACE_ID,
             name: "Default Workspace",
         });
-        const ok = await store.register("new@test.com", "pass", "New");
+        const ok = await store.register({ email: "new@test.com", password: "pass", name: "New" });
         expect(ok).toBe(true);
         expect(store.token).toBe("reg-token");
     });
@@ -161,7 +163,11 @@ describe("useAuthStore", () => {
                 },
             }),
         );
-        const ok = await store.register("taken@test.com", "pass", "Taken");
+        const ok = await store.register({
+            email: "taken@test.com",
+            password: "pass",
+            name: "Taken",
+        });
         expect(ok).toBe(false);
         expect(store.error).toBe(i18n.global.t("authErrors.emailTaken"));
         expect(store.error).not.toContain("Email already registered");
@@ -244,6 +250,7 @@ describe("useAuthStore", () => {
         const { api, request } = await import("../../composables/api");
         vi.mocked(api.login).mockResolvedValue({
             accessToken: "tab-token",
+            refreshToken: "tab-refresh",
             user: mockUser,
             workspaceId: WORKSPACE_ID,
         });
@@ -580,7 +587,7 @@ describe("useAuthStore self permission atoms", () => {
         instancePermissions: { actionClass: string; resource: string }[],
         workspaces: {
             workspaceId: string;
-            workspaceRole?: string | null;
+            workspaceRole?: string;
             workspaceAdmin?: boolean;
             permissions?: { actionClass: string; resource: string }[];
         }[] = [],

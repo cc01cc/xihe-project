@@ -11,6 +11,7 @@ import {
     renderReportArea,
     splitByArea,
 } from "./areas.mjs";
+
 export function runAreaChecks(report) {
     let failed = 0;
     let checked = 0;

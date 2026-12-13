@@ -1,5 +1,6 @@
 import type { components } from "../types/generated/openapi";
 import { request } from "../composables/api";
+import { sendOnChannel } from "./broadcastChannel";
 
 export type UserLayoutPreferenceView = components["schemas"]["UserLayoutPreferenceView"];
 export type UserLayoutPatch = components["schemas"]["UserLayoutPatch"];
@@ -76,6 +77,6 @@ export function broadcastUserLayoutChange(message: UserLayoutChangeMessage): voi
     } catch {
         return;
     }
-    channel.postMessage(message);
+    sendOnChannel(channel, message);
     channel.close();
 }

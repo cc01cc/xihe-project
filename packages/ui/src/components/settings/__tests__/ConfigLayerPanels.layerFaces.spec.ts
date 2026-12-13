@@ -116,7 +116,12 @@ async function mountAgentConfig(layer: "instance" | "user") {
 /** model-config 走专用 ProviderHub 分区；这里只需要它「不落回模板壳」的页级判据。 */
 async function mountModelConfig(input: { failMeta: boolean }) {
     vi.spyOn(globalThis, "fetch").mockImplementation((request) => {
-        const url = typeof request === "string" ? request : request.url;
+        const url =
+            typeof request === "string"
+                ? request
+                : request instanceof URL
+                  ? request.href
+                  : request.url;
         if (input.failMeta && (url.includes("api-input-types") || url.includes("model-config"))) {
             return Promise.resolve(new Response("{}", { status: 500 }));
         }
@@ -237,7 +242,7 @@ describe("ConfigLayerPanels 层×键读面（迁自死页 ConfigSettings.spec）
 
         for (const layer of ["instance", "user"] as const) {
             const panels = await mountAgentConfig(layer);
-            const row = panels.get(
+            const row = panels.find(
                 '[data-testid="config-field-agent-config-providerRequestFingerprintEnabled"]',
             );
             expect(row.exists(), `${layer}: fingerprint row`).toBe(true);

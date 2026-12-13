@@ -51,11 +51,11 @@ const actualSource = computed(() =>
         : t("workspaceNav.calendarPage.event.actualNotHuman"),
 );
 const refLinks = computed(() =>
-    props.event.refs.map((ref) => ({
-        raw: ref,
+    props.event.refs.map((refItem) => ({
+        raw: refItem,
         entity: wireEntityRef({
-            type: ref.type,
-            id: ref.id,
+            type: refItem.type,
+            id: refItem.id,
             workspaceId: props.event.workspaceId,
         }),
     })),

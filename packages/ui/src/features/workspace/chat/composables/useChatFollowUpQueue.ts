@@ -11,6 +11,13 @@ import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
 import type { AttachmentFile, Message } from "../../../../types";
 
+/** 一条入队载荷：composer 只交「稿 + 附件 + 稿代次」，其余位在历史上一直是占位。 */
+export interface FollowUpQueuePayload {
+    content: string;
+    attachments?: AttachmentFile[];
+    draftRevision?: number;
+}
+
 /**
  * Session Follow-up 队列。
  *
@@ -120,14 +127,8 @@ export function useChatFollowUpQueue(opts: {
     /**
      * `draftRevision` 由 composer 随 emit 上行，用来区分「同一份稿」与「改过又改回」。
      */
-    async function handleFollowUpQueue(
-        content: string,
-        attachments?: AttachmentFile[],
-        _asParticipantId?: string,
-        _cc?: string[],
-        _toParticipantIds?: string[],
-        draftRevision?: number,
-    ) {
+    async function handleFollowUpQueue(payload: FollowUpQueuePayload) {
+        const { content, attachments, draftRevision } = payload;
         const sessionId = opts.sessionId();
         if (
             !sessionId ||

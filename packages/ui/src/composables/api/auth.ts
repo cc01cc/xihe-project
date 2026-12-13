@@ -48,7 +48,8 @@ export const authApi = {
             body: JSON.stringify({ identifier, password }),
         });
     },
-    register(email: string | undefined, password: string, name: string, username?: string) {
+    register(input: { email?: string; password: string; name: string; username?: string }) {
+        const { email, password, name, username } = input;
         // Local mode may omit the password (server generates one).
         // Optional username; blank derives one from email.
         // email is optional; when blank the field is omitted entirely (the CP stores

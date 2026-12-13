@@ -19,41 +19,15 @@
 
 import { EXIT_CODES } from "../kernel/index.mts";
 
-import {
-    BASELINE_SCHEMA,
-    buildEnvelope,
-    countEntries,
-    extractExtras,
-    loadEnvelope,
-    projectEntries,
-    writeEnvelope,
-} from "./schema.mts";
+import { buildEnvelope, loadEnvelope, writeEnvelope } from "./schema.mts";
 
-import {
-    asCountMap,
-    decide,
-    diffCounts,
-    entryPath,
-    matchesScope,
-    planWrite,
-    structuralCheck,
-} from "./policy.mts";
+import { decide, diffCounts, planWrite } from "./policy.mts";
 
-import type { BaselineEnvelope, BuildEnvelopeOptions, LoadEnvelopeOptions } from "./schema.mts";
-import type {
-    ChangeRow,
-    CountDiff,
-    CountDiffRow,
-    JudgePolicy,
-    JudgeResult,
-    PlanWriteResult,
-    WritePlan,
-} from "./policy.mts";
+import type { BaselineEnvelope } from "./schema.mts";
+import type { ChangeRow, CountDiff, JudgePolicy, JudgeResult, WritePlan } from "./policy.mts";
 
+export type { BaselineEnvelope, BuildEnvelopeOptions, LoadEnvelopeOptions } from "./schema.mts";
 export type {
-    BaselineEnvelope,
-    BuildEnvelopeOptions,
-    LoadEnvelopeOptions,
     ChangeRow,
     CountDiff,
     CountDiffRow,
@@ -61,7 +35,7 @@ export type {
     JudgeResult,
     PlanWriteResult,
     WritePlan,
-};
+} from "./policy.mts";
 
 export interface LoadBaselineOptions {
     file: string;
@@ -192,15 +166,13 @@ function resolveStamp(options: WriteBaselineOptions): string {
 
 export {
     BASELINE_SCHEMA,
-    EXIT_CODES,
-    asCountMap,
     buildEnvelope,
     countEntries,
-    decide,
-    entryPath,
     extractExtras,
-    matchesScope,
     projectEntries,
-    structuralCheck,
     writeEnvelope,
-};
+} from "./schema.mts";
+
+export { asCountMap, decide, entryPath, matchesScope, structuralCheck } from "./policy.mts";
+
+export { EXIT_CODES } from "../kernel/index.mts";

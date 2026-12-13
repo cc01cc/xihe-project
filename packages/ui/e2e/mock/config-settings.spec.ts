@@ -6,6 +6,7 @@ import { expectTriggerLabel, selectByTestId } from "../helpers/select";
 import { LAYER_DOMAINS } from "../../src/stores/config";
 import { ensureDomainExpanded, mockSelfPermissions } from "./helpers/config-settings-fixtures";
 import { mockConfigAPIs } from "./helpers/config-settings-apis";
+
 test.describe("Config Settings (three layers)", () => {
     test.beforeEach(async ({ page }) => {
         await page.addInitScript(() => {

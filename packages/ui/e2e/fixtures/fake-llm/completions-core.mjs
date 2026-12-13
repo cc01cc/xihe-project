@@ -24,6 +24,7 @@ import {
     sendAskUserCompletion,
     sendUnregisteredSchemaCompletion,
 } from "./completions-jobs.mjs";
+
 export async function sendCompletion(response, provider, requestBody) {
     // mode: overflow — must decide BEFORE the SSE preamble:
     // first attempt returns HTTP 400 context_length_exceeded (maps to Agent
@@ -128,7 +129,7 @@ export async function sendCompletion(response, provider, requestBody) {
     //  - XIHE-E2E-SLOW <ms>: stall before the first chunk (slow first response);
     //  - XIHE-E2E-DROP: tear the SSE stream down right after the preamble
     //    (provider failure with no content, so the attempt ends as an error).
-    const lastUser = [...(requestBody.messages ?? [])].reverse().find((m) => m.role === "user");
+    const lastUser = (requestBody.messages ?? []).toReversed().find((m) => m.role === "user");
     const lastUserText = typeof lastUser?.content === "string" ? lastUser.content : "";
     const slowMatch = lastUserText.match(/XIHE-E2E-SLOW\s+(\d+)/);
     if (slowMatch) {

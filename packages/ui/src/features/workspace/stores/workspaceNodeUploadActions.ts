@@ -73,9 +73,10 @@ export function createWorkspaceNodeUploadActions(deps: WorkspaceNodeUploadAction
         const fullPath = parentDir ? `${parentDir}/${name}` : name,
             owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
-            await (owningRootId
-                ? api.writeFile(fullPath, "", requireWorkspaceId(), owningRootId)
-                : api.writeFile(fullPath, "", requireWorkspaceId()));
+            await api.writeFile(fullPath, "", {
+                workspaceId: requireWorkspaceId(),
+                rootId: owningRootId,
+            });
             await refreshAfterMutation(parentDir, owningRootId);
             return true;
         } catch (e) {
@@ -102,9 +103,10 @@ export function createWorkspaceNodeUploadActions(deps: WorkspaceNodeUploadAction
         if (newPath === oldPath) return true;
         const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
-            await (owningRootId
-                ? api.moveFile(oldPath, newPath, requireWorkspaceId(), owningRootId)
-                : api.moveFile(oldPath, newPath, requireWorkspaceId()));
+            await api.moveFile(oldPath, newPath, {
+                workspaceId: requireWorkspaceId(),
+                rootId: owningRootId,
+            });
             const oldKey = fileKey(owningRootId, oldPath),
                 file = openFiles.value.get(oldKey);
             if (file) {
@@ -141,9 +143,10 @@ export function createWorkspaceNodeUploadActions(deps: WorkspaceNodeUploadAction
         if (to === from) return true;
         const owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
-            await (owningRootId
-                ? api.moveFile(from, to, requireWorkspaceId(), owningRootId)
-                : api.moveFile(from, to, requireWorkspaceId()));
+            await api.moveFile(from, to, {
+                workspaceId: requireWorkspaceId(),
+                rootId: owningRootId,
+            });
             closeFile(from, owningRootId);
             await refreshAfterMutation(toDir, owningRootId);
             return true;
@@ -201,9 +204,10 @@ export function createWorkspaceNodeUploadActions(deps: WorkspaceNodeUploadAction
         const fullPath = parentDir ? `${parentDir}/${trimmed}` : trimmed,
             owningRootId = rootId ?? defaultWorkingRootId.value ?? undefined;
         try {
-            await (owningRootId
-                ? api.createDirectory(fullPath, requireWorkspaceId(), owningRootId)
-                : api.createDirectory(fullPath, requireWorkspaceId()));
+            await api.createDirectory(fullPath, {
+                workspaceId: requireWorkspaceId(),
+                rootId: owningRootId,
+            });
             await refreshAfterMutation(parentDir, owningRootId);
             return true;
         } catch (e) {
@@ -269,9 +273,10 @@ export function createWorkspaceNodeUploadActions(deps: WorkspaceNodeUploadAction
                 } else if (isTextualFile(item.file)) {
                     const text = await item.file.text(),
                         fullPath = targetDir ? `${targetDir}/${item.name}` : item.name;
-                    await (owningRootId
-                        ? api.writeFile(fullPath, text, requireWorkspaceId(), owningRootId)
-                        : api.writeFile(fullPath, text, requireWorkspaceId()));
+                    await api.writeFile(fullPath, text, {
+                        workspaceId: requireWorkspaceId(),
+                        rootId: owningRootId,
+                    });
                 } else {
                     // Binary files must preserve raw bytes: route through the CP upload
                     // proxy (POST /api/v1/workspaces/{workspaceId}/files/upload), which

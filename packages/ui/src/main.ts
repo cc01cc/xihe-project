@@ -41,11 +41,12 @@ setCustomComponents("xihe", { code_block: MarkstreamCodeBlockAdapter });
 
 async function initKaTeXWorker() {
     try {
-        const KaTeXWorker = await import(
+        const kaTeXWorkerModule = await import(
             /* webpackChunkName: "katex-worker" */
             "markstream-vue/workers/katexRenderer.worker?worker"
         );
-        setKaTeXWorker(new KaTeXWorker.default());
+        const KaTeXWorkerCtor = kaTeXWorkerModule.default;
+        setKaTeXWorker(new KaTeXWorkerCtor());
     } catch {
         // KaTeX Worker is optional — falls back to synchronous rendering
     }

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { mockApiPlugin } from "./src/preview/mock/api-server";
 import { flattenI18nKeys as flattenI18nKeysFromDir } from "./src/i18n/flatten-keys";
 
-const pkgVersion = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"))
+const pkgVersion = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"))
     .version as string;
 const RELEASE_CHANNELS = ["stable", "beta", "dev"] as const;
 
@@ -131,7 +131,9 @@ export default defineConfig(({ mode }) => {
         plugins: [
             vue(),
             tailwindcss(),
-            ...(mockApiEnabled ? [mockApiPlugin({ log: (line) => console.log(line) })] : []),
+            ...(mockApiEnabled
+                ? [mockApiPlugin({ log: (line) => process.stdout.write(`${line}\n`) })]
+                : []),
             checkedMountPlugin(),
         ],
         test: {

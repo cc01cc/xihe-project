@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeBaseline } from "./core.mjs";
 import { foreignGrowth } from "./areas.mjs";
+
 export function runScopeChecks(dir, report) {
     let failed = 0;
     let checked = 0;

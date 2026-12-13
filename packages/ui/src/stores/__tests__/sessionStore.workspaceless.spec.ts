@@ -43,7 +43,6 @@ describe("sessionStore workspaceless projection", () => {
     it("loads once and serves the cache afterwards; force reloads", async () => {
         const load = vi.spyOn(api, "getWorkspacelessSessions").mockResolvedValue({
             sessions: [row(SESSION_ID, "Standalone")] as never,
-            workspace: null,
         });
         const store = useSessionStore();
 

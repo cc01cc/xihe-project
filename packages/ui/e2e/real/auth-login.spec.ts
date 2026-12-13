@@ -11,8 +11,6 @@ const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 
 test.describe("Auth — Real Backend", () => {
-    let _authToken = "";
-
     test.beforeAll(async ({ request }) => {
         const r = await request.post(`${CP_URL}/api/v1/auth/register`, {
             data: {
@@ -23,7 +21,7 @@ test.describe("Auth — Real Backend", () => {
         });
         if (r.ok()) {
             const body = await r.json();
-            _authToken = body.accessToken;
+            expect(body.accessToken, "注册必须返回 accessToken").toBeTruthy();
         }
     });
 

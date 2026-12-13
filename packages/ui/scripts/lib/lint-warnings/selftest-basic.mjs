@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseOxlintJson } from "./core.mjs";
 import { grownFamilies, renderReport, summarize } from "./areas.mjs";
+
 export function runBasicCases(dir, report) {
     const writeFixture = (name, diagnostics, extra = {}) => {
         const path = join(dir, name);
