@@ -147,8 +147,13 @@ export default defineConfig(({ mode }) => {
             exclude: ["e2e/**", "node_modules/**"],
             testTimeout: 5000,
             pool: "forks",
-            fileParallelism: false,
-            maxWorkers: 1,
+            // 并行度：文件级并行（默认 `fileParallelism: true`），2 个 worker 起步。
+            // 依据是实测而非直觉：单文件固定成本 ≈ 1.8s，其中 jsdom 环境 39% + 每 fork 重新求值
+            // 模块（20 spec 共求值 4160 次）37%，这两项只随「文件数」增长 ⇒ 只能靠并发摊薄。
+            // `isolate` 保持默认（true）：MSW 是每进程一个 `setupServer` 单例，取消隔离会让
+            // `listen()` 的 invariant 直接抛错（见 msw node `setup-server-common.ts`）。
+            // 升档前必须先跑 A/B（通过集合逐条相等）与 `--sequence.shuffle` 3 个种子。
+            maxWorkers: 2,
             minWorkers: 1,
             // task-151 —— 显式钉死 `default` reporter，**不要删**。
             //
