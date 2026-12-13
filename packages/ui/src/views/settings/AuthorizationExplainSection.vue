@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import type { AuthorizationExplainView } from "../../composables/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -115,9 +116,11 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                     {{ t("settings.authorizationOverview.explain.missingAtom") }}
                 </p>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
-                    <code class="font-mono text-[11px] text-foreground">{{
-                        explainMissing.actionClass
-                    }}</code>
+                    <code
+                        class="font-mono text-[11px] text-foreground"
+                        :title="explainMissing.actionClass"
+                        >{{ actionLabel(explainMissing.actionClass, t) }}</code
+                    >
                     <code class="font-mono text-[11px] text-muted-foreground">{{
                         explainMissing.resource
                     }}</code>
@@ -167,9 +170,11 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                         class="flex flex-wrap items-center gap-2 text-xs"
                         data-testid="authorization-explain-matched-row"
                     >
-                        <code class="font-mono text-[11px] text-foreground">{{
-                            ref.actionClass
-                        }}</code>
+                        <code
+                            class="font-mono text-[11px] text-foreground"
+                            :title="ref.actionClass"
+                            >{{ actionLabel(ref.actionClass, t) }}</code
+                        >
                         <code class="font-mono text-[11px] text-muted-foreground">{{
                             ref.grantSource
                         }}</code>

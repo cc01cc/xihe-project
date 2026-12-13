@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../../../../lib/actionClassLabels";
 import type { ApprovalRequest } from "../../../../../types";
 import {
     Select,
@@ -100,7 +101,8 @@ defineExpose({ confirmButton: saveConfirmButton });
                     </dt>
                     <dd class="font-mono">
                         {{
-                            approval.policy?.actionClass ?? t("chat.approvalRuleActionClassDerived")
+                            actionLabel(approval.policy?.actionClass, t) ||
+                            t("chat.approvalRuleActionClassDerived")
                         }}
                     </dd>
                 </div>

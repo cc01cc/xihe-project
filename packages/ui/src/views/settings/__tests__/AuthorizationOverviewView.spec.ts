@@ -464,9 +464,10 @@ describe("以当前身份查询（explain）", () => {
         expect(w.get('[data-testid="authorization-explain-deepest-level"]').text()).toBe(
             "workspace",
         );
-        expect(w.get('[data-testid="authorization-explain-missing-atom"]').text()).toContain(
-            "write",
-        );
+        // 展示层换词（`check-atom-display` 的判据）：屏上是中文名，机器码 `write` 留在 title 里供排查。
+        const missingAtom = w.get('[data-testid="authorization-explain-missing-atom"]');
+        expect(missingAtom.text()).toContain("写入");
+        expect(missingAtom.find("code").attributes("title")).toBe("write");
         expect(w.find('[data-testid="authorization-explain-matched-empty"]').exists()).toBe(true);
     });
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import { Lock, RefreshCw, TriangleAlert, Wrench } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -350,7 +351,7 @@ onMounted(async () => {
                             >
                                 <span :data-testid="`settings-tool-face-action-class-${face.tool}`">
                                     {{ t("settings.toolFacesActionClass") }}:
-                                    <span class="font-mono">{{ face.actionClass }}</span>
+                                    <span>{{ actionLabel(face.actionClass, t) }}</span>
                                 </span>
                                 <span :data-testid="`settings-tool-face-shape-${face.tool}`">
                                     {{ t("settings.toolFacesShape") }}:

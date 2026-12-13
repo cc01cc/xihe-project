@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import {
     Bot,
     ChevronDown,
@@ -122,7 +123,7 @@ const showEmpty = ref(true);
                                     class="font-mono text-xs"
                                 >
                                     <Shield class="mr-1 size-3" />
-                                    {{ atom.actionClass }}
+                                    {{ actionLabel(atom.actionClass, t) }}
                                 </Badge>
                                 <span
                                     v-if="agent.permissionsSnapshot.length === 0"

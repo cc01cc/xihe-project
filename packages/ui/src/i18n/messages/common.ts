@@ -3,6 +3,11 @@ export const messages = {
         common: {
             loading: "加载中...",
             uploading: "上传中...",
+            actionClassRead: "读取",
+            actionClassWrite: "写入",
+            actionClassDelete: "删除",
+            actionClassManage: "管理",
+            actionClassExecute: "执行",
             upload: "上传",
             save: "保存",
             saved: "已保存",
@@ -73,6 +78,11 @@ export const messages = {
         common: {
             loading: "Loading...",
             uploading: "Uploading...",
+            actionClassRead: "Read",
+            actionClassWrite: "Write",
+            actionClassDelete: "Delete",
+            actionClassManage: "Manage",
+            actionClassExecute: "Execute",
             upload: "Upload",
             save: "Save",
             saved: "Saved",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import { Settings2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -483,7 +484,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                 "
                             />
                             <span class="min-w-0 flex-1 truncate font-mono">
-                                {{ atom.actionClass }}
+                                {{ actionLabel(atom.actionClass, t) }}
                             </span>
                             <span class="max-w-48 truncate text-muted-foreground">
                                 {{ atom.resource }}

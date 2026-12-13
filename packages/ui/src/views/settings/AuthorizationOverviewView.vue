@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 
@@ -418,7 +419,7 @@ onMounted(async () => {
                                 data-testid="authorization-atom-row"
                             >
                                 <code class="font-mono text-[11px] text-foreground">
-                                    {{ row.atom.actionClass }}
+                                    {{ actionLabel(row.atom.actionClass, t) }}
                                 </code>
                                 <span class="font-mono text-[11px] text-muted-foreground">
                                     {{ row.atom.resource }}
@@ -637,7 +638,7 @@ onMounted(async () => {
                                             :key="`${atom.actionClass}:${atom.resource}`"
                                             variant="outline"
                                         >
-                                            {{ atom.actionClass }}
+                                            {{ actionLabel(atom.actionClass, t) }}
                                         </Badge>
                                     </div>
                                     <p
