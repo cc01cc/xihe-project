@@ -44,6 +44,7 @@
 - `ai-chat-ui-design`：AI 聊天界面设计（MessageScroller 流式/自动滚动）
 - `dev-host-verification`：host readiness / M1 / E2E profile 与可恢复清理
 - `team-roles`：常驻团队工位制与并行度核算（DSH 专用）
+- `xc-cross-cutting-checklist`：XH 跨协议/跨服务变更 checklist（API/SSE/AgentEvent/OpenAPI/Flyway/UI 三层同步）
 - `xh-settings-ui-design`：设置区 UI 判据（层×域两层模型 / 内容列 1152px / 计数与徽标量纲 / 字段级编辑闭环 / vendor 优先）
 
 ## 权限与提交
