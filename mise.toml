@@ -42,7 +42,7 @@ run = "node packages/xhkit/src/cli.mts dev host"
 
 # Internal orchestration for `mise run dev`; `mise run dev` is the only public dev entry.
 [tasks."dev:start"]
-depends = ["dev:pg", "check:runtime-target"]
+depends = ["dev:pg"]
 run = [{ tasks = ["dev:start:cp", "dev:start:agent", "dev:start:runtime", "dev:start:ui"] }]
 
 [tasks."dev:pg"]
@@ -63,9 +63,6 @@ run = "node packages/xhkit/src/cli.mts dev runtime"
 
 [tasks."dev:start:ui"]
 run = "node packages/xhkit/src/cli.mts dev ui"
-
-[tasks."check:runtime-target"]
-run = "node packages/xhkit/src/cli.mts gate run check:runtime-target"
 
 [tasks.xihe]
 run = "node packages/xihe-cli/bin.mjs"

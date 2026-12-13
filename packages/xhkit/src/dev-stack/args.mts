@@ -1,7 +1,7 @@
 // [dev-stack] argv parsing + usage text. Pure: no mutable state is read or written here.
 
+import { parseArgs as parseNodeArgs } from 'node:util';
 import { PG_DATABASE_ENV } from '../lib/stack-ports.mts';
-import { parse } from '../lib/kernel/index.mts';
 
 export const JANITOR_PROTECTED_STACKS = new Set(
   (process.env.XIHE_JANITOR_PROTECTED_STACKS ?? 'stack-1,stack-2,stack-5')
@@ -78,12 +78,41 @@ function usage(exitCode = 2) {
 export function parseArgs(argv) {
   const args = { action: 'status', stack: undefined, cwd: undefined, withPg: false, json: false, all: false, timeout: 300 };
   const rest = [];
-  const { values, positionals } = parse(argv, {
-    strings: ['stack', 'cwd', 'timeout', 'min-idle-min', 'stale-min', 'docker-check', 'listener-check'],
-    booleans: ['help', 'json', 'all', 'with-pg', 'reset-db', 'fresh-review', 'apply', 'dry-run', 'stacks', 'orphans',
-      'protect-none', 'rebuild'],
-    repeat: ['protect'],
-    aliases: { h: 'help' },
+  const normalizedArgv = [];
+  let cpNoRebuild = false;
+  for (const token of argv) {
+    if (token === '--no-rebuild') {
+      cpNoRebuild = true;
+    } else {
+      normalizedArgv.push(token);
+    }
+  }
+  const { values, positionals } = parseNodeArgs({
+    args: normalizedArgv,
+    allowPositionals: true,
+    strict: true,
+    options: {
+      stack: { type: 'string' },
+      cwd: { type: 'string' },
+      timeout: { type: 'string' },
+      'min-idle-min': { type: 'string' },
+      'stale-min': { type: 'string' },
+      'docker-check': { type: 'string' },
+      'listener-check': { type: 'string' },
+      protect: { type: 'string', multiple: true },
+      help: { type: 'boolean', short: 'h' },
+      json: { type: 'boolean' },
+      all: { type: 'boolean' },
+      'with-pg': { type: 'boolean' },
+      'reset-db': { type: 'boolean' },
+      'fresh-review': { type: 'boolean' },
+      apply: { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      stacks: { type: 'boolean' },
+      orphans: { type: 'boolean' },
+      'protect-none': { type: 'boolean' },
+      rebuild: { type: 'boolean' },
+    },
   });
   if (values.help === true) usage(0);
   if (values.json === true) args.json = true;
@@ -105,7 +134,7 @@ export function parseArgs(argv) {
   if (values['listener-check'] !== undefined) args.listenerCheck = String(values['listener-check']);
   if (values.stack !== undefined) args.stack = String(values.stack);
   if (values.cwd !== undefined) args.cwd = String(values.cwd);
-  if (values.rebuild === false) args.cpNoRebuild = true;
+  if (cpNoRebuild) args.cpNoRebuild = true;
   if (values.timeout !== undefined) args.timeout = Number(values.timeout);
   rest.push(...positionals);
   if (rest.length > 0) args.action = rest[0];

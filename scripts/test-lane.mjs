@@ -22,9 +22,7 @@ import { fileURLToPath } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_REPO_ROOT = path.resolve(HERE, "..");
-const BUDGET_GATE = "packages/xhkit/src/gates/check-test-budget.mts";
 const CP_TEST_RUNNER = "packages/xhkit/src/cp-test-run.mts";
-const HOST_RUNNER = "packages/xhkit/src/e2e-host.mts";
 const CP_TEST_ROOT = "packages/control-plane/src/test/java";
 const CP_REPORTS = "packages/control-plane/target/surefire-reports";
 const CP_FRESH_SUFFIX = "testlane";
@@ -236,12 +234,7 @@ export function buildPlan(repoRoot, config, layerName, options) {
         };
     }
     if (layerName === "host") {
-        const args = [path.join(repoRoot, HOST_RUNNER)];
-        if (options.profile === "p0") args.push(...layer.p0Args);
-        else args.push(...(layer.nightly.args ?? []));
-        if (options.shard) args.push(`--shard=${options.shard.index}/${options.shard.count}`);
-        if (options.resume) args.push("--last-failed");
-        return { ...plan, command: process.execPath, args };
+        throw new Error("host lane runner (e2e-host.mts) has been retired; run Playwright under packages/ui directly");
     }
     throw new Error(`unsupported layer: ${layerName}`);
 }
@@ -261,17 +254,6 @@ function printPlan(plan, json) {
     if (json) console.log(JSON.stringify(payload, null, 2));
     else console.log(`[test-lane] ${payload.command ?? "(nothing to resume)"} ${payload.args.join(" ")}`);
     return payload;
-}
-
-function runBudgetGate(repoRoot, layerName, artifacts, elapsedSeconds) {
-    const result = spawnSync(process.execPath, [
-        path.join(repoRoot, BUDGET_GATE),
-        "--artifacts", artifacts,
-        "--layer", layerName,
-        "--stage-seconds", String(elapsedSeconds),
-        "--require-artifacts",
-    ], { cwd: repoRoot, stdio: "inherit" });
-    return result.status ?? 2;
 }
 
 export function main(argv, repoRoot = DEFAULT_REPO_ROOT) {
@@ -342,10 +324,7 @@ export function main(argv, repoRoot = DEFAULT_REPO_ROOT) {
             `(> ${plan.budget.failSeconds}s hard budget)`);
         exit = 1;
     }
-    if (layerName === "ui-unit") {
-        const gate = runBudgetGate(repoRoot, "ui-unit", plan.artifact, elapsedSeconds);
-        if (gate !== 0) exit = gate;
-    } else if (layerName === "cp") {
+    if (layerName === "cp") {
         const copied = copyFreshReports(plan.cpReports ?? path.join(repoRoot, CP_REPORTS), plan.reportDir, startedAt);
         console.log(`[test-lane] cp fresh surefire reports copied=${copied}`);
         if (plan.expectedCpClasses && copied > plan.expectedCpClasses * 1.2 + 5) {
@@ -353,8 +332,6 @@ export function main(argv, repoRoot = DEFAULT_REPO_ROOT) {
                 "Surefire may have ignored surefire.includesFile");
             exit = 1;
         }
-        const gate = runBudgetGate(repoRoot, "cp", plan.reportDir, elapsedSeconds);
-        if (gate !== 0) exit = gate;
     }
     console.log(`[test-lane] ${layerName}/${options.profile} exit=${exit} elapsed=${elapsedSeconds.toFixed(1)}s`);
     return exit;

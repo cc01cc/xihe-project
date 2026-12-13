@@ -6,7 +6,7 @@ export type EventKind =
     | "channel_event"
     | "log";
 
-// 该联合必须与 `packages/xhkit/src/gates/check-event-keys.mts` 的 KINDS 一致：
+// 聊天事件类型联合（与后端 SSE / 持久事件契约保持一致）：
 // 声明未登记的 kind 会被根门判 unknown-kind。
 
 export interface EventKey {

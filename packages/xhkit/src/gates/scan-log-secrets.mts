@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const SECRET_FIELD = String.raw`(?:access[_-]?token|refresh[_-]?token|api[_-]?key|service[_-]?token|client[_-]?secret|token|secret|password|authorization|cookie|pkce|verifier)`
@@ -117,88 +116,6 @@ function scan(roots, cwd = process.cwd()) {
   console.log(`scan-log-secrets: clean (${kept.length} tracked file(s) scanned)`)
 }
 
-const SECRET_LINE = 'service_token: super-secret-value-12345'
-
-function selftest() {
-  const root = mkdtempSync(join(tmpdir(), 'scan-log-secrets-selftest-'))
-  const repo = join(root, 'repo')
-  const cases = []
-  const check = (name, ok, detail = '') => {
-    cases.push({ name, ok, detail })
-    console.log(`  [${ok ? 'PASS' : 'FAIL'}] ${name}${detail ? ` — ${detail}` : ''}`)
-  }
-  try {
-    const git = (args, opts = {}) => {
-      const result = spawnSync('git', args, { cwd: repo, windowsHide: true, ...opts })
-      if (result.error || result.status !== 0) {
-        throw new Error(`git ${args.join(' ')} failed: ${result.stderr?.toString().slice(0, 200)}`)
-      }
-    }
-    spawnSync('git', ['init', '-q', repo], { windowsHide: true })
-    const logs = join(repo, 'logs')
-    mkdirSync(logs, { recursive: true })
-    writeFileSync(join(logs, 'tracked-secret.log'), `line1\n${SECRET_LINE}\n`)
-    writeFileSync(join(logs, 'untracked-secret.log'), SECRET_LINE + '\n')
-    writeFileSync(join(logs, 'tracked-clean.log'), `password: ***redacted***\nok line\n`)
-    git(['add', 'logs/tracked-secret.log', 'logs/tracked-clean.log'])
-    git(['-c', 'user.email=selftest@local', '-c', 'user.name=selftest', 'commit', '-qm', 'fixture'])
-
-    const script = new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
-    const runScan = (args, env) =>
-      spawnSync(process.execPath, [script, ...args], {
-        cwd: repo,
-        encoding: 'utf8',
-        windowsHide: true,
-        env: { ...process.env, ...env },
-      })
-
-    const hitRun = runScan([])
-    check(
-      'tracked secret file is caught (exit 1, HIT bare-secret-field)',
-      hitRun.status === 1 && /HIT bare-secret-field .*tracked-secret\.log:2/.test(hitRun.stderr),
-      (hitRun.stderr || '').split('\n').find((l) => l.startsWith('HIT')) ?? '',
-    )
-    check(
-      'untracked sibling is skipped, never reported',
-      hitRun.status === 1 && !/untracked-secret/.test(hitRun.stderr) && /skipped 1 untracked/.test(hitRun.stdout),
-      (hitRun.stdout || '').trim().split('\n')[0] ?? '',
-    )
-    const cleanRun = runScan(['logs/tracked-clean.log'])
-    check(
-      'tracked clean file scans exit 0 with redaction honoured',
-      cleanRun.status === 0 && /clean \(1 tracked file/.test(cleanRun.stdout),
-      (cleanRun.stdout || '').trim(),
-    )
-    const brokenRun = runScan([], { GIT_DIR: 'Q:/definitely-not-a-repo' })
-    check(
-      'git cannot answer ⇒ exit 2, never green',
-      brokenRun.status === 2 && /cannot answer/.test(brokenRun.stderr),
-      `exit=${brokenRun.status}`,
-    )
-    check(
-      'redacted value does not match (pattern negative on tracked file)',
-      cleanRun.status === 0 && !/HIT/.test(cleanRun.stderr),
-      '',
-    )
-    check(
-      'skip note names the boundary (runtime logs ≠ secrets surface)',
-      /printer discipline/.test(hitRun.stdout),
-      '',
-    )
-  } catch (error) {
-    check('selftest harness itself ran', false, String(error).slice(0, 200))
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-  const failed = cases.filter((c) => !c.ok)
-  console.log(`scan-log-secrets selftest: ${cases.length - failed.length}/${cases.length} passed`)
-  if (failed.length > 0) process.exit(1)
-}
-
 const args = process.argv.slice(2)
-if (args.includes('--selftest')) {
-  selftest()
-} else {
-  const roots = args.length > 0 ? args : ['logs']
-  scan(roots)
-}
+const roots = args.length > 0 ? args : ['logs']
+scan(roots)

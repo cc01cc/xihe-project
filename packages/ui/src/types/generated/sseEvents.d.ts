@@ -1,6 +1,6 @@
 // GENERATED FILE — DO NOT EDIT DIRECTLY.
 // Source: spec/protocol/event-stream.schema.json
-// Regenerate: node packages/xhkit/src/gates/check-sse-schema.mts --generate
+// SSE event payload types shared with packages/agent/src/xihe_agent/interfaces/sse_events.py.
 
 export interface TokenPayload {
     type?: "token";

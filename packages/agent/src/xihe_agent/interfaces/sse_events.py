@@ -1,6 +1,6 @@
 # GENERATED FILE — DO NOT EDIT DIRECTLY.
 # Source: spec/protocol/event-stream.schema.json
-# Regenerate: node packages/xhkit/src/gates/check-sse-schema.mts --generate
+# SSE event payload schemas shared with packages/ui/src/types/generated/sseEvents.d.ts.
 # ruff: noqa: N815
 from __future__ import annotations
 

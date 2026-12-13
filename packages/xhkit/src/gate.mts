@@ -22,7 +22,7 @@ export function selectGates(registry: GateRegistry, ids: string[], all = false):
 }
 
 export function listGates(context: XhkitContext, options: GateListOptions = {}): number {
-    const registry = loadRegistry(context.registryPath, context.workspaceRoot);
+    const registry = loadRegistry(context.registryPath, context.a03Root);
     if (options.json) {
         process.stdout.write(
             JSON.stringify(
@@ -55,7 +55,7 @@ export async function runGateCommand(
     ids: string[],
     options: GateRunOptions = {},
 ): Promise<number> {
-    const registry = loadRegistry(context.registryPath, context.workspaceRoot);
+    const registry = loadRegistry(context.registryPath, context.a03Root);
     let gates: Gate[];
     try {
         gates = selectGates(registry, ids, options.all);

@@ -3,7 +3,6 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { parse } from './lib/kernel/index.mts';
 import { mavenTargetDirArg } from './lib/cp-build-info.mts';
 import { processTable } from './lib/stack-identity.mts';
 import { pidIsAlive } from '../../xihe-cli/token-store.mts';
@@ -14,7 +13,6 @@ import {
   NO_LOCK,
   PACKAGE_DIR,
   ROOT,
-  SELFTEST,
   acquireTestLock,
   classifyBaseline,
   classifyForkConflict,
@@ -23,15 +21,6 @@ import {
   resolveTargetDir,
   selfProcessIds,
 } from './cp-test-run-guards.mts';
-import { runSelftestImpl } from './cp-test-run-selftest.mts';
-
-/**
- * `--selftest` entry. `main` is injected so the selftest can drive the branch table without
- * importing this module back (no ESM cycle).
- */
-export function runSelftest({ deps = {} } = {}) {
-  return runSelftestImpl({ deps, mainImpl: main });
-}
 
 export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
   const {
@@ -48,23 +37,13 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
     root = ROOT,
   } = deps;
 
-  const runnerFlags = argv.filter((arg) =>
-    arg === ENFORCE_RESIDUE ||
-    arg === NO_CLEAN_RESIDUE ||
-    arg === NO_LOCK ||
-    arg === DRY_RUN ||
-    arg === SELFTEST);
-  const runner = parse(runnerFlags, {
-    booleans: ['enforce-residue', 'clean-residue', 'lock', 'dry-run', 'selftest'],
-  }).values;
-  if (runner.selftest === true) return runSelftest({ deps: { ...deps, log } });
-
+  const runnerFlags = new Set([ENFORCE_RESIDUE, NO_CLEAN_RESIDUE, NO_LOCK, DRY_RUN]);
   const startedAt = now();
-  const enforceResidue = runner['enforce-residue'] === true;
-  const cleanResidue = runner['clean-residue'] !== false;
-  const noLock = runner.lock === false;
-  const dryRun = runner['dry-run'] === true;
-  const args = argv.filter((arg) => !runnerFlags.includes(arg));
+  const enforceResidue = argv.includes(ENFORCE_RESIDUE);
+  const cleanResidue = !argv.includes(NO_CLEAN_RESIDUE);
+  const noLock = argv.includes(NO_LOCK);
+  const dryRun = argv.includes(DRY_RUN);
+  const args = argv.filter((arg) => !runnerFlags.has(arg));
   const mvn = platform === 'win32' ? 'mvn.cmd' : 'mvn';
   let mavenArgs;
   try {

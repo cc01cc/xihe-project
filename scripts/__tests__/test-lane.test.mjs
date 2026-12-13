@@ -93,14 +93,15 @@ test("cp fresh build isolates stale target/test-classes", () => {
     assert.ok(plan.cpReports.endsWith("target-testlane\\surefire-reports"));
 });
 
-test("host p0 keeps the keypath and shard arguments", () => {
-    const plan = buildPlan(DEFAULT_REPO_ROOT, config, "host", {
-        profile: "p0",
-        shard: parseShard("1/4"),
-        resume: false,
-    });
-    assert.ok(plan.args.includes("--keypath=config/w3-keypath.txt"));
-    assert.ok(plan.args.includes("--shard=1/4"));
+test("host lane reports retirement of e2e-host runner", () => {
+    assert.throws(
+        () => buildPlan(DEFAULT_REPO_ROOT, config, "host", {
+            profile: "p0",
+            shard: parseShard("1/4"),
+            resume: false,
+        }),
+        /e2e-host\.mts.*retired/,
+    );
 });
 
 test("CLI dry-run exits 0 and emits a plan", () => {

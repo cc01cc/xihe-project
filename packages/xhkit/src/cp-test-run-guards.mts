@@ -26,7 +26,6 @@ export const ENFORCE_RESIDUE = '--enforce-residue';
 export const NO_CLEAN_RESIDUE = '--no-clean-residue';
 export const NO_LOCK = '--no-lock';
 export const DRY_RUN = '--dry-run';
-export const SELFTEST = '--selftest';
 
 export const defaultLog = (...args) => console.log(...args);
 

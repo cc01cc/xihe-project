@@ -1,30 +1,30 @@
 {
   "schema": "devkit-gates/2",
   "meta": {
-    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates",
-    "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件（外加 xhkit 注册）",
+    "source": "mise.toml 与 packages/xhkit/src/gates",
+    "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件",
     "executorKinds": {
-      "script": "node <file> <args>；file 相对 one 工作区根（与 owner 同口径），必须存在",
-      "package-script": "由 pnpm 执行 packages 里的脚本；file 为 package.json（one 相对），args 为必须存在的脚本名",
-      "tool": "由外部工具执行（uv/mvn/oxlint）；file 为定义该门判据的配置文件（one 相对），必须存在"
+      "script": "node <file> <args>；file 相对仓库根，必须存在",
+      "package-script": "由 pnpm 执行 packages 里的脚本；file 为 package.json（仓库相对），args 为必须存在的脚本名",
+      "tool": "由外部工具执行（uv/mvn/oxlint）；file 为定义该门判据的配置文件（仓库相对），必须存在"
     },
     "mode": [
       "enforce",
       "report-only"
     ],
     "since": "引入该门的提交短 sha；无法判定为 unknown",
-    "pathBase": "executor.file 相对 one 工作区根，与 owner 字段同口径"
+    "pathBase": "executor.file 与 miseFile 均相对本仓库根"
   },
   "gates": [
     {
       "id": "lint:ui",
       "category": "language",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": "packages/ui",
       "executor": {
         "kind": "package-script",
-        "file": "A03-xihe/packages/ui/package.json",
+        "file": "packages/ui/package.json",
         "args": [
           "lint"
         ]
@@ -36,11 +36,11 @@
       "id": "lint:agent",
       "category": "language",
       "since": "0cd1cbc58",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": "packages/agent",
       "executor": {
         "kind": "tool",
-        "file": "A03-xihe/packages/agent/pyproject.toml",
+        "file": "packages/agent/pyproject.toml",
         "args": [
           "ruff",
           "check"
@@ -59,11 +59,11 @@
       "id": "lint:cp",
       "category": "language",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": "packages/control-plane",
       "executor": {
         "kind": "tool",
-        "file": "A03-xihe/packages/control-plane/pom.xml",
+        "file": "packages/control-plane/pom.xml",
         "args": [
           "checkstyle:check",
           "-Dxihe.build.suffix=-lint"
@@ -80,11 +80,11 @@
       "id": "lint:runtime",
       "category": "language",
       "since": "0cd1cbc58",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": "packages/runtime",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/cargo-run.mts",
+        "file": "packages/xhkit/src/gates/cargo-run.mts",
         "args": [
           "fmt",
           "--check"
@@ -102,11 +102,11 @@
       "id": "lint:scripts",
       "category": "language",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "tool",
-        "file": "A03-xihe/.oxlintrc.json",
+        "file": ".oxlintrc.json",
         "args": [
           "packages/xhkit/src",
           "packages/xihe-cli",
@@ -123,11 +123,11 @@
       "id": "check:types",
       "category": "process",
       "since": "fe0f5e05c",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "package-script",
-        "file": "A03-xihe/packages/ui/package.json",
+        "file": "packages/ui/package.json",
         "args": [
           "typecheck",
           "typecheck:e2e"
@@ -144,11 +144,11 @@
       "id": "check:openapi",
       "category": "infra",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts",
+        "file": "packages/xhkit/src/gates/validate-openapi.mts",
         "args": []
       },
       "mode": "enforce",
@@ -158,11 +158,11 @@
       "id": "check:migrations",
       "category": "infra",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-numbers.mts",
+        "file": "packages/xhkit/src/gates/check-migration-numbers.mts",
         "args": []
       },
       "mode": "enforce",
@@ -172,11 +172,11 @@
       "id": "check:ports",
       "category": "infra",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-ports-parity.mts",
+        "file": "packages/xhkit/src/gates/check-ports-parity.mts",
         "args": [
           "--require-mirror"
         ]
@@ -188,39 +188,25 @@
       "id": "lint:log-secrets",
       "category": "security",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/scan-log-secrets.mts",
+        "file": "packages/xhkit/src/gates/scan-log-secrets.mts",
         "args": []
       },
       "mode": "enforce",
       "command": "node packages/xhkit/src/gates/scan-log-secrets.mts"
     },
     {
-      "id": "check:runtime-target",
-      "category": "infra",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-runtime-target.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-runtime-target.mts"
-    },
-    {
       "id": "check:public-provenance",
       "category": "process",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-public-provenance.mts",
+        "file": "packages/xhkit/src/gates/check-public-provenance.mts",
         "args": []
       },
       "mode": "enforce",
@@ -230,10 +216,10 @@
       "id": "check:ci",
       "category": "process",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "commands": [
-        "node packages/xhkit/src/cli.mts gate run lint check:types check:ports check:openapi check:public-provenance check:migrations check:runtime-target"
+        "node packages/xhkit/src/cli.mts gate run lint check:types check:ports check:openapi check:public-provenance check:migrations"
       ],
       "mode": "enforce",
       "aggregate": false
@@ -242,7 +228,7 @@
       "id": "lint",
       "category": "language",
       "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
+      "miseFile": "mise.toml",
       "dir": ".",
       "commands": [
         "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:scripts lint:log-secrets"

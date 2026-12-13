@@ -76,12 +76,8 @@ export function validateExecutorFiles(registry: GateRegistry, workspaceRoot: str
     return problems;
 }
 
-export function resolveExecutorPath(workspaceRoot: string, file: string): string {
-    const standard = path.resolve(workspaceRoot, file);
-    if (fs.existsSync(standard)) return standard;
-    if (!file.startsWith("A03-xihe/")) return standard;
-    const local = path.resolve(workspaceRoot, file.slice("A03-xihe/".length));
-    return fs.existsSync(local) ? local : standard;
+export function resolveExecutorPath(repoRoot: string, file: string): string {
+    return path.resolve(repoRoot, file);
 }
 
 export function validateRegistry(value: unknown): string[] {

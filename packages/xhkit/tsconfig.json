@@ -16,9 +16,7 @@
     "src/cli.mts",
     "src/context.mts",
     "src/dev.mts",
-    "src/e2e.mts",
     "src/gate.mts",
-    "src/lib/kernel/index.mts",
     "src/registry.mts",
     "src/runner.mts",
     "src/tool.mts"

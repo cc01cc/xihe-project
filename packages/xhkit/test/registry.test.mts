@@ -7,10 +7,10 @@ import { loadRegistry, commandsOf, resolveExecutorPath, validateExecutorFiles } 
 import { selectGates } from "../src/gate.mts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const workspaceRoot = path.resolve(root, "..", "..", "..");
+const repoRoot = path.resolve(root, "..", "..");
 
 test("real gate registry loads and has unique gate ids", () => {
-    const registry = loadRegistry(path.join(root, "gates.registry.json"), workspaceRoot);
+    const registry = loadRegistry(path.join(root, "gates.registry.json"), repoRoot);
     assert.equal(registry.schema, "devkit-gates/2");
     assert.ok(registry.gates.length > 0);
     assert.equal(new Set(registry.gates.map((gate) => gate.id)).size, registry.gates.length);
@@ -33,15 +33,14 @@ test("missing executor files are rejected", () => {
                 },
             ],
         },
-        workspaceRoot,
+        repoRoot,
     );
     assert.equal(problems.length, 1);
     assert.match(problems[0], /executor\.file 不存在/);
 });
 
-test("snapshot layout: A03-root can also serve as workspaceRoot", () => {
-    const file = "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts";
-    const standard = resolveExecutorPath(workspaceRoot, file);
-    const snapshot = resolveExecutorPath(path.resolve(workspaceRoot, "A03-xihe"), file);
-    assert.equal(standard, snapshot);
+test("executor paths resolve relative to repo root", () => {
+    const file = "packages/xhkit/src/gates/validate-openapi.mts";
+    const resolved = resolveExecutorPath(repoRoot, file);
+    assert.equal(resolved, path.resolve(repoRoot, file));
 });
