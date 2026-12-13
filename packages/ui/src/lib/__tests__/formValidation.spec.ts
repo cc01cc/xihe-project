@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { i18n } from "../../i18n";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 import {
     FORM_FIELD_RULES,
     FORM_RULE_HINTS,
@@ -26,7 +27,7 @@ function messageAt(locale: "zh-Hans" | "en", key: string): unknown {
 
 function allMessageKeys(): string[] {
     return Object.values(FORM_FIELD_RULES).flatMap((rule) =>
-        Object.values(rule.messages).filter((key): key is string => typeof key === "string"),
+        Object.values(rule.messages).filter((key): key is I18nKey => typeof key === "string"),
     );
 }
 

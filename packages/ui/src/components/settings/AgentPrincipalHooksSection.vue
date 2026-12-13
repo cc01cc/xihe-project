@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus, X } from "@lucide/vue";
 import { type ErrorPresentation } from "../../lib/errorMessages";
 import { Badge } from "../ui/badge";
@@ -14,7 +14,7 @@ export interface HookAdvisorDraft {
 
 const HOOK_ADVICE_KIND = "guard";
 const HOOK_APPROVAL_EVENT = "approval.requested";
-const K = "agentPrincipalDetail.";
+const K = "agentPrincipalDetail." as const;
 
 defineProps<{
     editable: boolean;
@@ -34,20 +34,20 @@ const emit = defineEmits<{
     retry: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 function hookActionLabel(kind: string): string {
-    if (kind === HOOK_ADVICE_KIND) return t(K + "hookActionAdvise");
-    return t(K + "hookActionUnknown");
+    if (kind === HOOK_ADVICE_KIND) return t(`${K}hookActionAdvise`);
+    return t(`${K}hookActionUnknown`);
 }
 
 function hookEventLabel(action: string): string {
-    if (action === HOOK_APPROVAL_EVENT) return t(K + "hookEventApprovalRequested");
-    return t(K + "hookEventUnknown");
+    if (action === HOOK_APPROVAL_EVENT) return t(`${K}hookEventApprovalRequested`);
+    return t(`${K}hookEventUnknown`);
 }
 
 function hookEventSummary(advisor: HookAdvisorDraft): string {
-    if (advisor.on.length === 0) return t(K + "hookEventUnknown");
+    if (advisor.on.length === 0) return t(`${K}hookEventUnknown`);
     return advisor.on.map(hookEventLabel).join(" · ");
 }
 </script>
@@ -55,10 +55,10 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
 <template>
     <section data-testid="apd-hooks" class="space-y-2" :data-dirty="hooksDirty">
         <h3 class="text-sm font-medium text-muted-foreground">
-            {{ t(K + "sectionHooks") }}
+            {{ t(`${K}sectionHooks`) }}
         </h3>
         <p class="text-xs leading-5 text-muted-foreground">
-            {{ t(K + "hooksHelp") }}
+            {{ t(`${K}hooksHelp`) }}
         </p>
         <div
             v-if="editable"
@@ -75,17 +75,17 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
             />
             <p class="text-sm" data-testid="apd-hooks-fixed-preview">
                 {{
-                    t(K + "hooksSentence", {
+                    t(`${K}hooksSentence`, {
                         event: hookEventLabel(HOOK_APPROVAL_EVENT),
                         action: hookActionLabel(HOOK_ADVICE_KIND),
                     })
                 }}
             </p>
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <Badge variant="outline">{{ t(K + "hookActionAdvise") }}</Badge>
+                <Badge variant="outline">{{ t(`${K}hookActionAdvise`) }}</Badge>
                 <span class="text-muted-foreground" data-testid="apd-hooks-notify-unavailable">
-                    {{ t(K + "hookActionNotifyHuman") }} ·
-                    {{ t(K + "hookActionNotifyUnavailable") }}
+                    {{ t(`${K}hookActionNotifyHuman`) }} ·
+                    {{ t(`${K}hookActionNotifyUnavailable`) }}
                 </span>
             </div>
             <Button
@@ -97,14 +97,14 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                 @click="emit('add')"
             >
                 <Plus class="size-3.5" aria-hidden="true" />
-                {{ t(K + "hooksAdd") }}
+                {{ t(`${K}hooksAdd`) }}
             </Button>
             <p
                 v-if="!adviceReady"
                 class="text-xs text-muted-foreground"
                 data-testid="apd-hooks-unavailable"
             >
-                {{ t(K + "hooksUnavailable") }}
+                {{ t(`${K}hooksUnavailable`) }}
             </p>
         </div>
         <p
@@ -112,7 +112,7 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
             class="text-sm text-muted-foreground"
             data-testid="apd-hooks-empty"
         >
-            {{ t(K + "hooksEmpty") }}
+            {{ t(`${K}hooksEmpty`) }}
         </p>
         <ul v-else class="space-y-2" data-testid="apd-hooks-list">
             <li
@@ -123,7 +123,7 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                 <div class="flex flex-wrap items-start gap-2">
                     <p class="min-w-0 flex-1" :data-testid="'apd-hooks-sentence-' + index">
                         {{
-                            t(K + "hooksSentence", {
+                            t(`${K}hooksSentence`, {
                                 event: hookEventSummary(advisor),
                                 action: hookActionLabel(advisor.kind),
                             })
@@ -136,7 +136,7 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                         size="icon"
                         class="shrink-0"
                         :data-testid="'apd-hooks-remove-' + index"
-                        :aria-label="t(K + 'hooksRemove')"
+                        :aria-label="t(`${K}hooksRemove`)"
                         @click="emit('remove', index)"
                     >
                         <X class="size-3.5" aria-hidden="true" />
@@ -147,20 +147,20 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                         class="cursor-pointer select-none"
                         :data-testid="'apd-hooks-advanced-toggle-' + index"
                     >
-                        {{ t(K + "hooksAdvanced") }}
+                        {{ t(`${K}hooksAdvanced`) }}
                     </summary>
                     <dl
                         class="mt-1 space-y-1 rounded border border-border/60 px-2 py-1"
                         :data-testid="'apd-hooks-raw-' + index"
                     >
                         <div class="flex gap-2">
-                            <dt class="shrink-0">{{ t(K + "hooksRawKind") }}</dt>
+                            <dt class="shrink-0">{{ t(`${K}hooksRawKind`) }}</dt>
                             <dd class="min-w-0 break-all font-mono">
                                 {{ advisor.kind }}
                             </dd>
                         </div>
                         <div class="flex gap-2">
-                            <dt class="shrink-0">{{ t(K + "hooksRawOn") }}</dt>
+                            <dt class="shrink-0">{{ t(`${K}hooksRawOn`) }}</dt>
                             <dd class="min-w-0 break-all font-mono">
                                 {{ advisor.on.join(", ") }}
                             </dd>
@@ -174,7 +174,7 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
             class="text-xs text-amber-600 dark:text-amber-400"
             data-testid="apd-hooks-unsaved"
         >
-            {{ t(K + "unsaved") }}
+            {{ t(`${K}unsaved`) }}
         </span>
         <div v-if="hooksError" class="space-y-2">
             <ErrorBlock :presentation="hooksError" testid="apd-hooks-error" />
@@ -187,7 +187,7 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                 :disabled="hooksSaving"
                 @click="emit('retry')"
             >
-                {{ t(K + "retry") }}
+                {{ t(`${K}retry`) }}
             </Button>
         </div>
     </section>

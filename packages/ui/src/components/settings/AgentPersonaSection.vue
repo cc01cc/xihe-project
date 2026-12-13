@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import {
     api,
@@ -47,8 +47,8 @@ interface PersonaRevisionView {
     createdBy: string;
 }
 
-const { t } = useI18n();
-const K = "agentPrincipalDetail.";
+const t = useT();
+const K = "agentPrincipalDetail." as const;
 const PERSONA_MAX_LENGTH = 65_536;
 
 const draft = ref("");
@@ -74,9 +74,9 @@ function base(): string {
 }
 
 function personaError(cause: unknown, fallback: string): ErrorPresentation {
-    const presentation = presentCauseError(t, cause, fallback);
+    const presentation = presentCauseError(widenTranslate(t), cause, fallback);
     if (cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_OWNER_MISMATCH") {
-        return { ...presentation, copy: t(K + "ownerMismatch") };
+        return { ...presentation, copy: t(`${K}ownerMismatch`) };
     }
     return presentation;
 }
@@ -149,10 +149,10 @@ async function save(): Promise<void> {
         baseline.value = draft.value;
         emit("changed", view.systemPrompt);
         await loadRevisions();
-        toast.success(t(K + "personaSaved"));
+        toast.success(t(`${K}personaSaved`));
     } catch (cause) {
         if (alive && props.principalId === principalId) {
-            error.value = personaError(cause, t(K + "saveFailed"));
+            error.value = personaError(cause, t(`${K}saveFailed`));
         }
     } finally {
         saving.value = false;
@@ -171,11 +171,11 @@ async function restore(target: PersonaRevisionView): Promise<void> {
         baseline.value = draft.value;
         emit("changed", target.systemPrompt);
         await loadRevisions();
-        toast.success(t(K + "personaRestored"));
+        toast.success(t(`${K}personaRestored`));
     } catch (cause) {
         if (alive && props.principalId === principalId) {
-            error.value = personaError(cause, t(K + "personaRestoreFailed"));
-            toast.error(t(K + "personaRestoreFailed"));
+            error.value = personaError(cause, t(`${K}personaRestoreFailed`));
+            toast.error(t(`${K}personaRestoreFailed`));
         }
     } finally {
         restoring.value = null;
@@ -188,10 +188,10 @@ defineExpose({ dirty, valid, saving, save });
 <template>
     <div class="space-y-1" data-testid="apd-persona" :data-dirty="dirty">
         <p class="text-sm font-medium text-muted-foreground">
-            {{ t(K + "sectionPersona") }}
+            {{ t(`${K}sectionPersona`) }}
         </p>
         <p class="text-sm">
-            {{ templateName || t(K + "personaFallback") }}
+            {{ templateName || t(`${K}personaFallback`) }}
         </p>
         <Textarea
             v-if="editable"
@@ -201,7 +201,7 @@ defineExpose({ dirty, valid, saving, save });
             rows="6"
             :maxlength="PERSONA_MAX_LENGTH"
             :disabled="saving"
-            :placeholder="t(K + 'personaPlaceholder')"
+            :placeholder="t(`${K}personaPlaceholder`)"
         />
         <p
             v-if="!valid"
@@ -209,14 +209,14 @@ defineExpose({ dirty, valid, saving, save });
             role="alert"
             data-testid="apd-persona-too-long"
         >
-            {{ t(K + "personaTooLong", { max: PERSONA_MAX_LENGTH }) }}
+            {{ t(`${K}personaTooLong`, { max: PERSONA_MAX_LENGTH }) }}
         </p>
         <span
             v-if="editable && dirty"
             class="text-xs text-amber-600 dark:text-amber-400"
             data-testid="apd-persona-unsaved"
         >
-            {{ t(K + "unsaved") }}
+            {{ t(`${K}unsaved`) }}
         </span>
         <div v-if="error" class="space-y-2">
             <ErrorBlock :presentation="error" testid="apd-persona-error" />
@@ -229,18 +229,18 @@ defineExpose({ dirty, valid, saving, save });
                 :disabled="saving"
                 @click="save"
             >
-                {{ t(K + "retry") }}
+                {{ t(`${K}retry`) }}
             </Button>
         </div>
         <p class="text-xs leading-5 text-muted-foreground">
-            {{ editable ? t(K + "personaEditHint") : t(K + "personaFrozenNote") }}
+            {{ editable ? t(`${K}personaEditHint`) : t(`${K}personaFrozenNote`) }}
         </p>
         <p
             v-if="currentRevision !== null"
             class="text-xs text-muted-foreground"
             data-testid="apd-persona-revision"
         >
-            {{ t(K + "personaRevision", { revision: currentRevision }) }}
+            {{ t(`${K}personaRevision`, { revision: currentRevision }) }}
         </p>
         <details
             v-if="historyState !== 'idle'"
@@ -248,20 +248,20 @@ defineExpose({ dirty, valid, saving, save });
             data-testid="apd-persona-history"
         >
             <summary class="cursor-pointer text-xs font-medium">
-                {{ t(K + "personaHistory") }}
+                {{ t(`${K}personaHistory`) }}
             </summary>
             <p v-if="historyState === 'loading'" class="mt-2 text-xs text-muted-foreground">
-                {{ t(K + "personaHistoryLoading") }}
+                {{ t(`${K}personaHistoryLoading`) }}
             </p>
             <p
                 v-else-if="historyState === 'error'"
                 class="mt-2 text-xs text-destructive"
                 data-testid="apd-persona-history-error"
             >
-                {{ t(K + "personaHistoryLoadFailed") }}
+                {{ t(`${K}personaHistoryLoadFailed`) }}
             </p>
             <p v-else-if="revisions.length === 0" class="mt-2 text-xs text-muted-foreground">
-                {{ t(K + "personaHistoryEmpty") }}
+                {{ t(`${K}personaHistoryEmpty`) }}
             </p>
             <ul v-else class="mt-2 space-y-2">
                 <li
@@ -272,7 +272,7 @@ defineExpose({ dirty, valid, saving, save });
                 >
                     <div class="min-w-0 space-y-1">
                         <p class="text-xs font-medium">
-                            {{ t(K + "personaRevision", { revision: revision.revision }) }}
+                            {{ t(`${K}personaRevision`, { revision: revision.revision }) }}
                             <span class="font-normal text-muted-foreground">
                                 · {{ formatDate(revision.createdAt) }}
                             </span>
@@ -280,7 +280,7 @@ defineExpose({ dirty, valid, saving, save });
                         <p
                             class="max-h-16 overflow-hidden whitespace-pre-wrap break-words text-xs text-muted-foreground"
                         >
-                            {{ revision.systemPrompt || t(K + "personaFallback") }}
+                            {{ revision.systemPrompt || t(`${K}personaFallback`) }}
                         </p>
                     </div>
                     <Button
@@ -293,7 +293,7 @@ defineExpose({ dirty, valid, saving, save });
                         :disabled="restoring !== null"
                         @click="restore(revision)"
                     >
-                        {{ t(K + "personaRestore") }}
+                        {{ t(`${K}personaRestore`) }}
                     </Button>
                 </li>
             </ul>

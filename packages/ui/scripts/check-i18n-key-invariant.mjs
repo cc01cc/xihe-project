@@ -24,7 +24,8 @@
  *
  * <p><b>规范兜底层</b>（试点起步）：类型层（`I18nKey` + `useT()`）已经能让写错键当场 TS2322，
  * 但类型挡不住「绕过」——直接 `const { t } = useI18n()` 拿回未收窄的 `t`、用 `$t`、或强转。
- * 所以这里再判两条形态：试点目录内必须走 `useT()`（`E_T_UNRENAMED`），全树禁 `$t(`（`E_DOLLAR_T`）。</p>
+ * 所以这里再判两条形态：已迁到 `useT()` 的文件不许再取未收窄的 `t`（`E_T_UNRENAMED`，
+ * 判据是文件是否 import `@/i18n/useT`，所以覆盖范围随迁移自动扩张），全树禁 `$t(`（`E_DOLLAR_T`）。</p>
  *
  * 用法：
  *   node scripts/check-i18n-key-invariant.mjs                 # 判定（lint gate 用）
@@ -162,7 +163,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
                 : "E_FLATTEN_FAILED",
             detail: message,
             findings: [],
-            summary: { keys: 0, literals: 0, dynamic: 0, violations: 0 },
+            summary: { keys: 0, literals: 0, dynamic: 0, typedDynamic: 0, violations: 0 },
         };
     }
 
@@ -173,7 +174,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
             code: "E_NOTHING_FLATTENED",
             detail: `展平结果为 0 键（i18nDir=${i18nDir}）`,
             findings: [],
-            summary: { keys: 0, literals: 0, dynamic: 0, violations: 0 },
+            summary: { keys: 0, literals: 0, dynamic: 0, typedDynamic: 0, violations: 0 },
         };
     }
     if (derived.parity.length > 0) {
@@ -195,11 +196,15 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
     const files = listSourceFiles(srcDir);
     let literals = 0;
     let dynamic = 0;
+    let typedDynamic = 0;
     const findings = [];
     for (const file of files) {
-        const { literals: calls, dynamic: dyn } = scanText(fs.readFileSync(file, "utf8"));
+        const text = fs.readFileSync(file, "utf8");
+        const { literals: calls, dynamic: dyn } = scanText(text);
         literals += calls.length;
         dynamic += dyn;
+        // 已迁 `useT()` 的文件里，动态键由编译器兜住；未迁的仍靠正则，算盲区。
+        if (/from "@\/i18n\/useT"/.test(text)) typedDynamic += dyn;
         for (const call of calls) {
             if (derived.keys.has(call.key)) continue;
             findings.push({
@@ -212,7 +217,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
         }
     }
 
-    const summary = { keys: derived.keys.size, literals, dynamic, violations: 0 };
+    const summary = { keys: derived.keys.size, literals, dynamic, typedDynamic, violations: 0 };
     if (literals === 0) {
         return {
             ok: false,
@@ -246,9 +251,6 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
     return { ok: true, code: null, detail: "", findings: [], violations: [], summary };
 }
 
-/** 试点目录：类型层已覆盖，这里额外兜住「绕过类型」的形态。全量铺开时按目录逐个加入。 */
-const PILOT_DIRS = ["src/components/audit"];
-
 /**
  * 规范兜底：类型挡不住「绕过」——试点目录内不许再用未收窄的 `t`，全树禁 `$t(`。
  * @returns {{ code: string, file: string, line: number, detail: string }[]}
@@ -267,14 +269,16 @@ export function scanConventions(files) {
                 detail: "禁止 $t 全局注入，走 useT()",
             });
         }
-        if (!PILOT_DIRS.some((dir) => rel.startsWith(dir + "/"))) continue;
+        // 自扩张：只要文件已经改走 useT()，它就不再允许取回未收窄的 t。
+        // 迁移一个文件，覆盖就多一个文件——不需要维护目录清单。
+        if (!/from "@\/i18n\/useT"/.test(clean)) continue;
         const match = /const\s*\{\s*t\s*\}\s*=\s*useI18n\(/.exec(clean);
         if (match) {
             violations.push({
                 code: "E_T_UNRENAMED",
                 file: rel,
                 line: lineOf(clean, match.index),
-                detail: "试点目录必须 const t = useT()",
+                detail: "已迁 useT() 的文件必须 const t = useT()",
             });
         }
     }
@@ -287,14 +291,14 @@ function toPosix(p) {
 
 function printResult(result) {
     const tag = "[check-i18n-key-invariant]";
-    const { keys, literals, dynamic } = result.summary;
+    const { keys, literals, dynamic, typedDynamic } = result.summary;
     const violations = result.summary.violations ?? 0;
     if (result.code === "E_TOP_LEVEL_COLLISION" || result.code === "E_FLATTEN_FAILED") {
         console.error(`${tag} FAIL ${result.code}: ${result.detail}`);
         return;
     }
     console.log(
-        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic} violations=${violations}`,
+        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic} typed=${typedDynamic} unchecked=${dynamic - (typedDynamic ?? 0)} violations=${violations}`,
     );
     if (result.ok) {
         console.log(`${tag} PASS (派生键与用法一致)`);

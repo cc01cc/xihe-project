@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Switch } from "../ui/switch";
 
 /**
@@ -24,8 +24,8 @@ const emit = defineEmits<{
     "update:advisors": [value: Advisor[]];
 }>();
 
-const { t } = useI18n();
-const K = "agentPrincipalDetail.";
+const t = useT();
+const K = "agentPrincipalDetail." as const;
 const enabled = computed(() =>
     props.advisors.some((advisor) => advisor.kind === props.advisorKind),
 );
@@ -51,15 +51,15 @@ function toggle(value: boolean) {
     <div class="space-y-2" data-testid="apd-hooks-guard-optin-panel">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 space-y-1">
-                <p class="text-sm font-medium">{{ t(K + "hooksGuardOptInTitle") }}</p>
+                <p class="text-sm font-medium">{{ t(`${K}hooksGuardOptInTitle`) }}</p>
                 <p class="text-xs leading-5 text-muted-foreground">
-                    {{ t(K + "hooksGuardOptInHint") }}
+                    {{ t(`${K}hooksGuardOptInHint`) }}
                 </p>
             </div>
             <Switch
                 :model-value="enabled"
                 :disabled="!available || busy"
-                :aria-label="t(K + 'hooksGuardOptInAria')"
+                :aria-label="t(`${K}hooksGuardOptInAria`)"
                 data-testid="apd-hooks-guard-optin"
                 @update:model-value="toggle"
             />
@@ -70,19 +70,19 @@ function toggle(value: boolean) {
         >
             <div class="flex gap-2">
                 <dt class="shrink-0 text-muted-foreground">
-                    {{ t(K + "hooksGuardScopeLabel") }}
+                    {{ t(`${K}hooksGuardScopeLabel`) }}
                 </dt>
-                <dd>{{ t(K + "hooksGuardScopeValue") }}</dd>
+                <dd>{{ t(`${K}hooksGuardScopeValue`) }}</dd>
             </div>
             <div class="flex gap-2">
                 <dt class="shrink-0 text-muted-foreground">
-                    {{ t(K + "hooksGuardActionLabel") }}
+                    {{ t(`${K}hooksGuardActionLabel`) }}
                 </dt>
-                <dd>{{ t(K + "hooksGuardActionValue") }}</dd>
+                <dd>{{ t(`${K}hooksGuardActionValue`) }}</dd>
             </div>
         </dl>
         <p class="text-xs text-muted-foreground" data-testid="apd-hooks-decide-excluded">
-            {{ t(K + "hooksGuardDecideExcluded") }}
+            {{ t(`${K}hooksGuardDecideExcluded`) }}
         </p>
     </div>
 </template>

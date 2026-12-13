@@ -19,7 +19,8 @@
  * 实例档可删任意 scope 行（`mayDeleteAtRowScope:180`），藏起来反而让人以为没绑。</p>
  */
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 import { toast } from "vue-sonner";
 import type { AcceptableValue } from "reka-ui";
 
@@ -54,8 +55,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ "update:open": [value: boolean] }>();
 
-const { t } = useI18n();
-const K = "settings.instanceResources.agents.";
+const t = useT();
+const K = "settings.instanceResources.agents." as const;
 
 const bindings = ref<AgentSkillBinding[]>([]);
 const candidates = ref<AgentSkillSummary[]>([]);
@@ -74,14 +75,14 @@ const bindableCandidates = computed(() => {
     );
 });
 
-function errorCopy(cause: unknown, fallbackKey: string): string {
+function errorCopy(cause: unknown, fallbackKey: I18nKey): string {
     const code = cause instanceof ApiError ? cause.problem.code : undefined;
     if (code === "SKILL_NOT_FOUND" || code === "SKILL_BINDING_NOT_FOUND") {
-        return t(K + "skillsNotFound");
+        return t(`${K}skillsNotFound`);
     }
-    if (code === "SKILL_BINDING_EXISTS") return t(K + "skillsExists");
-    if (code === "FORBIDDEN") return t(K + "skillsForbidden");
-    return t(K + fallbackKey);
+    if (code === "SKILL_BINDING_EXISTS") return t(`${K}skillsExists`);
+    if (code === "FORBIDDEN") return t(`${K}skillsForbidden`);
+    return t(fallbackKey);
 }
 
 async function load(): Promise<void> {
@@ -125,10 +126,10 @@ async function bindSelected(): Promise<void> {
     try {
         await api.bindAgentSkill(null, principal.id, selectedSkillId.value);
         selectedSkillId.value = "";
-        toast.success(t(K + "skillsBound"));
+        toast.success(t(`${K}skillsBound`));
         await load();
     } catch (cause) {
-        actionError.value = errorCopy(cause, "skillsBindFailed");
+        actionError.value = errorCopy(cause, `${K}skillsBindFailed`);
         logger.warn("Failed to bind skill at instance scope", cause);
     } finally {
         busy.value = false;
@@ -142,10 +143,10 @@ async function unbind(binding: AgentSkillBinding): Promise<void> {
     actionError.value = null;
     try {
         await api.unbindAgentSkill(null, principal.id, binding.bindingId);
-        toast.success(t(K + "skillsUnbound"));
+        toast.success(t(`${K}skillsUnbound`));
         await load();
     } catch (cause) {
-        actionError.value = errorCopy(cause, "skillsUnbindFailed");
+        actionError.value = errorCopy(cause, `${K}skillsUnbindFailed`);
         logger.warn("Failed to unbind skill at instance scope", cause);
     } finally {
         busy.value = false;
@@ -167,9 +168,9 @@ watch(
     <Dialog :open="open" @update:open="(value: boolean) => emit('update:open', value)">
         <DialogContent width="config" data-testid="instance-agent-skills-dialog">
             <DialogHeader>
-                <DialogTitle>{{ t(K + "skillsTitle") }}</DialogTitle>
+                <DialogTitle>{{ t(`${K}skillsTitle`) }}</DialogTitle>
                 <DialogDescription>
-                    {{ t(K + "skillsBody", { name: principal?.name ?? "" }) }}
+                    {{ t(`${K}skillsBody`, { name: principal?.name ?? "" }) }}
                 </DialogDescription>
             </DialogHeader>
 
@@ -189,7 +190,7 @@ watch(
                     class="rounded-md border border-dashed p-3 text-xs"
                     data-testid="instance-agent-skills-load-failed"
                 >
-                    <p class="text-destructive">{{ t(K + "skillsLoadFailed") }}</p>
+                    <p class="text-destructive">{{ t(`${K}skillsLoadFailed`) }}</p>
                     <Button
                         variant="outline"
                         size="sm"
@@ -197,7 +198,7 @@ watch(
                         data-testid="instance-agent-skills-retry"
                         @click="load"
                     >
-                        {{ t(K + "skillsRetry") }}
+                        {{ t(`${K}skillsRetry`) }}
                     </Button>
                 </div>
 
@@ -207,7 +208,7 @@ watch(
                         class="rounded-md border border-dashed p-2 text-xs text-muted-foreground"
                         data-testid="instance-agent-skills-empty"
                     >
-                        {{ t(K + "skillsEmpty") }}
+                        {{ t(`${K}skillsEmpty`) }}
                     </p>
                     <ul v-else class="space-y-1.5" data-testid="instance-agent-skills-list">
                         <li
@@ -225,8 +226,8 @@ watch(
                                 {{
                                     t(
                                         binding.scopeType === "workspace"
-                                            ? K + "skillsScopeWorkspace"
-                                            : K + "skillsScopeInstance",
+                                            ? `${K}skillsScopeWorkspace`
+                                            : `${K}skillsScopeInstance`,
                                     )
                                 }}
                             </span>
@@ -238,8 +239,8 @@ watch(
                                 {{
                                     t(
                                         binding.sourceType === "workspace"
-                                            ? K + "skillsSourceWorkspace"
-                                            : K + "skillsSourceInstance",
+                                            ? `${K}skillsSourceWorkspace`
+                                            : `${K}skillsSourceInstance`,
                                     )
                                 }}
                             </span>
@@ -247,7 +248,7 @@ watch(
                                 v-if="binding.tokenEstimate != null"
                                 class="text-muted-foreground"
                             >
-                                {{ t(K + "skillsTokens", { tokens: binding.tokenEstimate }) }}
+                                {{ t(`${K}skillsTokens`, { tokens: binding.tokenEstimate }) }}
                             </span>
                             <Button
                                 variant="outline"
@@ -257,7 +258,7 @@ watch(
                                 :data-testid="`instance-agent-skill-unbind-${binding.bindingId}`"
                                 @click="unbind(binding)"
                             >
-                                {{ t(K + "skillsUnbind") }}
+                                {{ t(`${K}skillsUnbind`) }}
                             </Button>
                         </li>
                     </ul>
@@ -275,7 +276,7 @@ watch(
                                 class="h-8 min-w-56 flex-1"
                                 data-testid="instance-agent-skills-select"
                             >
-                                <SelectValue :placeholder="t(K + 'skillsSelectPlaceholder')" />
+                                <SelectValue :placeholder="t(`${K}skillsSelectPlaceholder`)" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem
@@ -293,7 +294,7 @@ watch(
                             data-testid="instance-agent-skills-bind"
                             @click="bindSelected"
                         >
-                            {{ t(K + "skillsBind") }}
+                            {{ t(`${K}skillsBind`) }}
                         </Button>
                     </div>
                     <p
@@ -301,14 +302,14 @@ watch(
                         class="text-xs text-muted-foreground"
                         data-testid="instance-agent-skills-catalog-failed"
                     >
-                        {{ t(K + "skillsCatalogFailed") }}
+                        {{ t(`${K}skillsCatalogFailed`) }}
                     </p>
                     <p
                         v-else-if="bindableCandidates.length === 0"
                         class="text-xs text-muted-foreground"
                         data-testid="instance-agent-skills-no-candidates"
                     >
-                        {{ t(K + "skillsNoCandidates") }}
+                        {{ t(`${K}skillsNoCandidates`) }}
                     </p>
                     <p
                         v-if="actionError"

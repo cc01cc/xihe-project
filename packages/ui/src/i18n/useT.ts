@@ -22,6 +22,18 @@ export interface TypedTranslate {
     (key: I18nKey, plural: number): string;
 }
 
+/** 旧式翻译签名：仍按 `(key: string) => string` 声明的消费者用。 */
+export type LegacyTranslate = (key: string, ...args: unknown[]) => string;
+
+/**
+ * 把类型化 `t` 交给尚未收窄的消费者（键生产者自己拼键，收窄前先过这道显式桥）。
+ * 这是类型层**唯一**的放宽入口：比 `as any` 可检索、可计数，也不假装键已经被检查。
+ * 每个调用点都自带收口 TODO；消费者逐个类型化后，此桥应随迁移一起消失。
+ */
+export function widenTranslate(t: TypedTranslate): LegacyTranslate {
+    return t as unknown as LegacyTranslate;
+}
+
 export function useT(): TypedTranslate {
     const composer = useI18n();
     // 断言依据：composer `t` 的运行时行为不变，这里只把参数类型从 `string` 收窄成派生联合；

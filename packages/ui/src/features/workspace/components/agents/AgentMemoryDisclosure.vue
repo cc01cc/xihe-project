@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api, ApiError, request } from "../../../../composables/api";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import { validateField } from "../../../../lib/formValidation";
@@ -32,8 +32,8 @@ const props = defineProps<{
     workspaceId: string;
     agent: WorkspaceAgentBinding;
 }>();
-const { t } = useI18n();
-const K = "workspace.";
+const t = useT();
+const K = "workspace." as const;
 
 type Partition = "principal" | "acting_user" | "workspace";
 type Policy =
@@ -182,13 +182,13 @@ const ownerNameUnavailable = computed(() => facts.value?.owner === null);
 const breakGlassBlockedReason = computed(() => {
     if (state.value !== "ready" || !facts.value) return "";
     if (!permissionsKnown.value || !viewerId.value) {
-        return t(K + "agentMemoryBreakGlassPermissionsUnknown");
+        return t(`${K}agentMemoryBreakGlassPermissionsUnknown`);
     }
     if (facts.value.owner !== viewerId.value) {
-        return t(K + "agentMemoryBreakGlassOwnerOnly");
+        return t(`${K}agentMemoryBreakGlassOwnerOnly`);
     }
     if (!canBreakGlass.value) {
-        return t(K + "agentMemoryBreakGlassAtomMissing");
+        return t(`${K}agentMemoryBreakGlassAtomMissing`);
     }
     return "";
 });
@@ -262,12 +262,12 @@ async function submitBreakGlass(): Promise<void> {
         if (cause instanceof ApiError) {
             breakGlassError.value =
                 cause.problem.code === "AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED"
-                    ? t(K + "agentMemoryBreakGlassReasonRequired")
+                    ? t(`${K}agentMemoryBreakGlassReasonRequired`)
                     : cause.problem.status === 403
-                      ? t(K + "agentMemoryBreakGlassForbidden")
-                      : t(K + "agentMemoryBreakGlassFailed");
+                      ? t(`${K}agentMemoryBreakGlassForbidden`)
+                      : t(`${K}agentMemoryBreakGlassFailed`);
         } else {
-            breakGlassError.value = t(K + "agentMemoryBreakGlassFailed");
+            breakGlassError.value = t(`${K}agentMemoryBreakGlassFailed`);
         }
         logger.warn("Break-glass memory read failed", cause);
     } finally {
@@ -281,76 +281,76 @@ function closeReceipt(): void {
 
 function partitionLabel(value: Partition | null): string {
     return value === "principal"
-        ? t(K + "agentMemoryDisclosurePartitionPrincipal")
+        ? t(`${K}agentMemoryDisclosurePartitionPrincipal`)
         : value === "acting_user"
-          ? t(K + "agentMemoryDisclosurePartitionActingUser")
+          ? t(`${K}agentMemoryDisclosurePartitionActingUser`)
           : value === "workspace"
-            ? t(K + "agentMemoryDisclosurePartitionWorkspace")
-            : t(K + "agentMemoryDisclosureUnknown");
+            ? t(`${K}agentMemoryDisclosurePartitionWorkspace`)
+            : t(`${K}agentMemoryDisclosureUnknown`);
 }
 
 function policyLabel(value: Policy | null): string {
     return value === "owner_metadata_only"
-        ? t(K + "agentMemoryDisclosurePolicyMetadataOnly")
+        ? t(`${K}agentMemoryDisclosurePolicyMetadataOnly`)
         : value === "owner_content_with_consent"
-          ? t(K + "agentMemoryDisclosurePolicyWithConsent")
+          ? t(`${K}agentMemoryDisclosurePolicyWithConsent`)
           : value === "owner_content_always"
-            ? t(K + "agentMemoryDisclosurePolicyAlways")
+            ? t(`${K}agentMemoryDisclosurePolicyAlways`)
             : value === "break_glass_only"
-              ? t(K + "agentMemoryDisclosurePolicyBreakGlass")
-              : t(K + "agentMemoryDisclosureUnknown");
+              ? t(`${K}agentMemoryDisclosurePolicyBreakGlass`)
+              : t(`${K}agentMemoryDisclosureUnknown`);
 }
 </script>
 
 <template>
     <div class="rounded-md border bg-muted/20 p-2 text-xs" data-testid="agent-memory-disclosure">
-        <p class="font-medium">{{ t(K + "agentMemoryDisclosureTitle") }}</p>
+        <p class="font-medium">{{ t(`${K}agentMemoryDisclosureTitle`) }}</p>
         <p
             v-if="state === 'loading'"
             role="status"
             class="mt-1 text-muted-foreground"
             data-testid="agent-memory-disclosure-loading"
         >
-            {{ t(K + "agentMemoryLoading") }}
+            {{ t(`${K}agentMemoryLoading`) }}
         </p>
         <p
             v-else-if="state === 'forbidden'"
             class="mt-1 text-muted-foreground"
             data-testid="agent-memory-disclosure-forbidden"
         >
-            {{ t(K + "agentMemoryDisclosureForbidden") }}
+            {{ t(`${K}agentMemoryDisclosureForbidden`) }}
         </p>
         <p
             v-else-if="state === 'failed'"
             class="mt-1 text-destructive"
             data-testid="agent-memory-disclosure-failed"
         >
-            {{ t(K + "agentMemoryDisclosureFailed") }}
+            {{ t(`${K}agentMemoryDisclosureFailed`) }}
         </p>
         <dl v-else-if="state === 'ready' && facts" class="mt-1 grid gap-1 sm:grid-cols-2">
             <div data-testid="agent-memory-disclosure-owner">
-                <dt class="text-muted-foreground">{{ t(K + "agentMemoryDisclosureOwner") }}</dt>
+                <dt class="text-muted-foreground">{{ t(`${K}agentMemoryDisclosureOwner`) }}</dt>
                 <dd class="flex flex-wrap items-center gap-1">
                     <ShortIdText :uuid="facts.owner" :copyable="false" />
                     <span
                         v-if="ownerNameUnavailable"
                         class="rounded border px-1 py-0.5 text-muted-foreground"
                     >
-                        {{ t(K + "agentMemoryDisclosureOwnerMissing") }}
+                        {{ t(`${K}agentMemoryDisclosureOwnerMissing`) }}
                     </span>
                 </dd>
             </div>
             <div data-testid="agent-memory-disclosure-partition">
-                <dt class="text-muted-foreground">{{ t(K + "agentMemoryDisclosurePartition") }}</dt>
+                <dt class="text-muted-foreground">{{ t(`${K}agentMemoryDisclosurePartition`) }}</dt>
                 <dd>{{ partitionLabel(facts.partition) }}</dd>
             </div>
             <div data-testid="agent-memory-disclosure-policy">
-                <dt class="text-muted-foreground">{{ t(K + "agentMemoryDisclosurePolicy") }}</dt>
+                <dt class="text-muted-foreground">{{ t(`${K}agentMemoryDisclosurePolicy`) }}</dt>
                 <dd>{{ policyLabel(facts.policy) }}</dd>
             </div>
             <div data-testid="agent-memory-disclosure-retention">
-                <dt class="text-muted-foreground">{{ t(K + "agentMemoryDisclosureRetention") }}</dt>
-                <dd>{{ t(K + "agentMemoryDisclosureRetentionUndeclared") }}</dd>
+                <dt class="text-muted-foreground">{{ t(`${K}agentMemoryDisclosureRetention`) }}</dt>
+                <dd>{{ t(`${K}agentMemoryDisclosureRetentionUndeclared`) }}</dd>
             </div>
         </dl>
         <div
@@ -366,7 +366,7 @@ function policyLabel(value: Policy | null): string {
                     data-testid="agent-memory-break-glass-action"
                     @click="openBreakGlass"
                 >
-                    {{ t(K + "agentMemoryBreakGlassAction") }}
+                    {{ t(`${K}agentMemoryBreakGlassAction`) }}
                 </button>
                 <span
                     v-if="breakGlassBlockedReason"
@@ -376,7 +376,7 @@ function policyLabel(value: Policy | null): string {
                     {{ breakGlassBlockedReason }}
                 </span>
                 <span v-else class="text-xs text-muted-foreground">
-                    {{ t(K + "agentMemoryBreakGlassReady") }}
+                    {{ t(`${K}agentMemoryBreakGlassReady`) }}
                 </span>
             </div>
             <div
@@ -385,21 +385,21 @@ function policyLabel(value: Policy | null): string {
                 data-testid="agent-memory-break-glass-receipt"
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
-                    <p class="font-medium">{{ t(K + "agentMemoryBreakGlassReceiptTitle") }}</p>
+                    <p class="font-medium">{{ t(`${K}agentMemoryBreakGlassReceiptTitle`) }}</p>
                     <button
                         type="button"
                         class="rounded-md border px-2 py-0.5"
                         data-testid="agent-memory-break-glass-receipt-close"
                         @click="closeReceipt"
                     >
-                        {{ t(K + "agentMemoryBreakGlassClose") }}
+                        {{ t(`${K}agentMemoryBreakGlassClose`) }}
                     </button>
                 </div>
                 <p
                     class="mt-1 text-muted-foreground"
                     data-testid="agent-memory-break-glass-receipt-audit"
                 >
-                    {{ t(K + "agentMemoryBreakGlassReceiptAudit") }}
+                    {{ t(`${K}agentMemoryBreakGlassReceiptAudit`) }}
                 </p>
                 <p
                     v-if="breakGlassReceipt.masked"
@@ -407,10 +407,10 @@ function policyLabel(value: Policy | null): string {
                     data-testid="agent-memory-break-glass-receipt-masked"
                 >
                     {{
-                        t(K + "agentMemoryBreakGlassReceiptMasked", {
+                        t(`${K}agentMemoryBreakGlassReceiptMasked`, {
                             reason:
                                 breakGlassReceipt.maskedReason ??
-                                t(K + "agentMemoryDisclosureUnknown"),
+                                t(`${K}agentMemoryDisclosureUnknown`),
                         })
                     }}
                 </p>
@@ -426,9 +426,9 @@ function policyLabel(value: Policy | null): string {
     <Dialog :open="breakGlassOpen" @update:open="(value: boolean) => (breakGlassOpen = value)">
         <DialogContent data-testid="agent-memory-break-glass-dialog">
             <DialogHeader>
-                <DialogTitle>{{ t(K + "agentMemoryBreakGlassDialogTitle") }}</DialogTitle>
+                <DialogTitle>{{ t(`${K}agentMemoryBreakGlassDialogTitle`) }}</DialogTitle>
                 <DialogDescription>
-                    {{ t(K + "agentMemoryBreakGlassDialogDesc") }}
+                    {{ t(`${K}agentMemoryBreakGlassDialogDesc`) }}
                 </DialogDescription>
             </DialogHeader>
             <div class="space-y-3">
@@ -436,10 +436,10 @@ function policyLabel(value: Policy | null): string {
                     class="rounded-md border border-border px-3 py-2 text-xs text-muted-foreground"
                     data-testid="agent-memory-break-glass-scope"
                 >
-                    {{ t(K + "agentMemoryBreakGlassScope") }}
+                    {{ t(`${K}agentMemoryBreakGlassScope`) }}
                 </div>
                 <label class="block space-y-1 text-sm">
-                    <span class="font-medium">{{ t(K + "agentMemoryBreakGlassMemoryId") }}</span>
+                    <span class="font-medium">{{ t(`${K}agentMemoryBreakGlassMemoryId`) }}</span>
                     <input
                         v-model="breakGlassMemoryId"
                         type="text"
@@ -447,7 +447,7 @@ function policyLabel(value: Policy | null): string {
                         maxlength="200"
                         data-form-field="agent.memoryId"
                         class="w-full rounded-md border bg-background px-2 py-1 text-sm"
-                        :placeholder="t(K + 'agentMemoryBreakGlassMemoryIdPlaceholder')"
+                        :placeholder="t(`${K}agentMemoryBreakGlassMemoryIdPlaceholder`)"
                         data-testid="agent-memory-break-glass-memory-id"
                     />
                     <span
@@ -460,18 +460,18 @@ function policyLabel(value: Policy | null): string {
                     </span>
                 </label>
                 <label class="block space-y-1 text-sm">
-                    <span class="font-medium">{{ t(K + "agentMemoryBreakGlassReason") }}</span>
+                    <span class="font-medium">{{ t(`${K}agentMemoryBreakGlassReason`) }}</span>
                     <textarea
                         v-model="breakGlassReason"
                         maxlength="500"
                         rows="3"
                         data-form-field="agent.breakGlassReason"
                         class="w-full rounded-md border bg-background px-2 py-1 text-sm"
-                        :placeholder="t(K + 'agentMemoryBreakGlassReasonPlaceholder')"
+                        :placeholder="t(`${K}agentMemoryBreakGlassReasonPlaceholder`)"
                         data-testid="agent-memory-break-glass-reason"
                     />
                     <span class="block text-xs text-muted-foreground">
-                        {{ t(K + "agentMemoryBreakGlassReasonHint") }}
+                        {{ t(`${K}agentMemoryBreakGlassReasonHint`) }}
                     </span>
                     <span
                         v-if="breakGlassReasonError"
@@ -490,7 +490,7 @@ function policyLabel(value: Policy | null): string {
                         class="mt-0.5"
                         data-testid="agent-memory-break-glass-confirm"
                     />
-                    <span>{{ t(K + "agentMemoryBreakGlassConfirm") }}</span>
+                    <span>{{ t(`${K}agentMemoryBreakGlassConfirm`) }}</span>
                 </label>
                 <p
                     v-if="breakGlassError"
@@ -509,7 +509,7 @@ function policyLabel(value: Policy | null): string {
                     data-testid="agent-memory-break-glass-cancel"
                     @click="breakGlassOpen = false"
                 >
-                    {{ t(K + "cancel") }}
+                    {{ t(`${K}cancel`) }}
                 </Button>
                 <Button
                     type="button"
@@ -520,8 +520,8 @@ function policyLabel(value: Policy | null): string {
                 >
                     {{
                         breakGlassBusy
-                            ? t(K + "agentMemoryBreakGlassSubmitting")
-                            : t(K + "agentMemoryBreakGlassSubmit")
+                            ? t(`${K}agentMemoryBreakGlassSubmitting`)
+                            : t(`${K}agentMemoryBreakGlassSubmit`)
                     }}
                 </Button>
             </DialogFooter>

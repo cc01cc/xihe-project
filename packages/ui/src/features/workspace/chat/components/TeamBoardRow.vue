@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Badge } from "../../../../components/ui/badge";
 import {
     Collapsible,
@@ -34,8 +34,8 @@ const emit = defineEmits<{
     navigate: [taskId: string];
 }>();
 
-const { t } = useI18n();
-const K = "teamBoard.";
+const t = useT();
+const K = "teamBoard." as const;
 
 const open = ref(false);
 const rootEl = ref<HTMLElement | null>(null);
@@ -93,7 +93,7 @@ function isKnownTask(taskId: string): boolean {
                         type="button"
                         class="min-w-0 flex-1 truncate rounded text-left text-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         :aria-expanded="open"
-                        :aria-label="t(K + 'expandAria', { label: task.label })"
+                        :aria-label="t(`${K}expandAria`, { label: task.label })"
                         data-testid="team-board-expand"
                     >
                         <span
@@ -111,7 +111,7 @@ function isKnownTask(taskId: string): boolean {
                     class="shrink-0 border-amber-500/40 text-amber-700 dark:text-amber-300"
                     data-testid="team-board-blocked"
                 >
-                    {{ t(K + "blockedBadge") }}
+                    {{ t(`${K}blockedBadge`) }}
                 </Badge>
                 <Badge
                     v-if="task.ownerName !== null"
@@ -122,19 +122,19 @@ function isKnownTask(taskId: string): boolean {
                     {{ task.ownerName }}
                 </Badge>
                 <Badge v-else variant="outline" class="shrink-0" data-testid="team-board-unowned">
-                    {{ t(K + "unowned") }}
+                    {{ t(`${K}unowned`) }}
                 </Badge>
             </div>
             <CollapsibleContent data-testid="team-board-detail">
                 <dl class="grid gap-1.5 px-3 pb-3 pl-7 text-xs text-muted-foreground">
                     <div data-testid="team-board-description">
-                        <dt class="sr-only">{{ t(K + "descriptionLabel") }}</dt>
+                        <dt class="sr-only">{{ t(`${K}descriptionLabel`) }}</dt>
                         <dd class="whitespace-pre-wrap break-words text-foreground/90">
-                            {{ task.description ?? t(K + "noDescription") }}
+                            {{ task.description ?? t(`${K}noDescription`) }}
                         </dd>
                     </div>
                     <div v-if="task.blockedBy.length > 0">
-                        <dt>{{ t(K + "blockedByLabel") }}</dt>
+                        <dt>{{ t(`${K}blockedByLabel`) }}</dt>
                         <dd class="mt-0.5 flex flex-wrap gap-1.5">
                             <button
                                 v-for="depId in task.blockedBy"
@@ -155,7 +155,7 @@ function isKnownTask(taskId: string): boolean {
                         </dd>
                     </div>
                     <div v-if="task.writeScopeWarnings.length > 0">
-                        <dt>{{ t(K + "scopeWarningsLabel") }}</dt>
+                        <dt>{{ t(`${K}scopeWarningsLabel`) }}</dt>
                         <dd class="mt-0.5 space-y-0.5">
                             <p
                                 v-for="(warning, index) in task.writeScopeWarnings"
@@ -168,10 +168,10 @@ function isKnownTask(taskId: string): boolean {
                     </div>
                     <div class="flex flex-wrap gap-x-3" data-testid="team-board-timestamps">
                         <span>{{
-                            t(K + "createdAtLabel", { time: formatDate(task.createdAt) })
+                            t(`${K}createdAtLabel`, { time: formatDate(task.createdAt) })
                         }}</span>
                         <span>{{
-                            t(K + "updatedAtLabel", { time: formatDate(task.updatedAt) })
+                            t(`${K}updatedAtLabel`, { time: formatDate(task.updatedAt) })
                         }}</span>
                     </div>
                 </dl>

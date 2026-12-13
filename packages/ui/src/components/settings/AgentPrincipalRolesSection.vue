@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { type AgentRoleBinding } from "../../composables/api";
 import { type ErrorPresentation } from "../../lib/errorMessages";
@@ -9,7 +9,7 @@ import { Switch } from "../ui/switch";
 import AgentPrincipalPermissionPath from "./AgentPrincipalPermissionPath.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 
-const K = "agentPrincipalDetail.";
+const K = "agentPrincipalDetail." as const;
 const ROLES_BIND_HREF = "/settings/presets";
 
 defineProps<{
@@ -33,13 +33,13 @@ const emit = defineEmits<{
     setExecGrant: [enabled: boolean];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>
     <section data-testid="apd-capabilities" class="space-y-2">
         <h3 class="text-sm font-medium text-muted-foreground">
-            {{ t(K + "sectionCapabilities") }}
+            {{ t(`${K}sectionCapabilities`) }}
         </h3>
         <AgentPrincipalPermissionPath
             v-bind="{
@@ -72,7 +72,7 @@ const { t } = useI18n();
         </div>
         <p v-if="rolesLoading" class="flex items-center gap-2 text-sm text-muted-foreground">
             <LoaderCircle class="size-3.5" aria-hidden="true" />
-            {{ t(K + "rolesLoading") }}
+            {{ t(`${K}rolesLoading`) }}
         </p>
         <template v-else-if="rolesError">
             <p
@@ -80,7 +80,7 @@ const { t } = useI18n();
                 class="text-sm text-muted-foreground"
                 data-testid="apd-roles-empty"
             >
-                {{ t(K + "rolesNotBound") }}
+                {{ t(`${K}rolesNotBound`) }}
             </p>
             <ErrorBlock v-else :presentation="rolesError" testid="apd-roles-error" />
             <div class="flex items-center gap-2">
@@ -92,7 +92,7 @@ const { t } = useI18n();
                     :disabled="rolesLoading"
                     @click="emit('retryRoles')"
                 >
-                    {{ t(K + "retry") }}
+                    {{ t(`${K}retry`) }}
                 </Button>
                 <a
                     v-if="rolesPrincipalMissing"
@@ -100,7 +100,7 @@ const { t } = useI18n();
                     class="text-xs text-primary underline underline-offset-2"
                     data-testid="apd-roles-bind"
                 >
-                    {{ t(K + "rolesBindCta") }}
+                    {{ t(`${K}rolesBindCta`) }}
                 </a>
             </div>
         </template>
@@ -109,7 +109,7 @@ const { t } = useI18n();
             class="text-sm text-muted-foreground"
             data-testid="apd-roles-none"
         >
-            {{ t(K + "rolesEmpty") }}
+            {{ t(`${K}rolesEmpty`) }}
         </p>
         <ul v-else class="space-y-2">
             <li
@@ -121,12 +121,12 @@ const { t } = useI18n();
                 <div class="flex items-center gap-2">
                     <span class="font-medium">{{ role.displayName ?? role.name }}</span>
                     <Badge v-if="role.isSystem" variant="outline">
-                        {{ t(K + "roleSystem") }}
+                        {{ t(`${K}roleSystem`) }}
                     </Badge>
                 </div>
                 <p class="mt-1 text-xs text-muted-foreground">
                     {{
-                        t(K + "rolesAtoms", {
+                        t(`${K}rolesAtoms`, {
                             atoms: role.atomSummary.join(" / "),
                             count: role.atomCount,
                         })
@@ -136,33 +136,33 @@ const { t } = useI18n();
         </ul>
         <div v-if="execToggle" class="space-y-2 border-t border-border pt-2" data-testid="apd-exec">
             <h4 class="text-sm font-medium text-muted-foreground">
-                {{ t(K + "sectionExec") }}
+                {{ t(`${K}sectionExec`) }}
             </h4>
             <p class="text-xs leading-5 text-muted-foreground">
-                {{ t(K + "execHint") }}
+                {{ t(`${K}execHint`) }}
             </p>
             <div class="flex flex-wrap items-center gap-2">
                 <Switch
                     :model-value="execGranted"
                     :disabled="execSwitchDisabled"
                     data-testid="apd-exec-switch"
-                    :aria-label="t(K + 'execToggleLabel')"
+                    :aria-label="t(`${K}execToggleLabel`)"
                     @update:model-value="emit('setExecGrant', $event)"
                 />
-                <span class="text-sm">{{ t(K + "execToggleLabel") }}</span>
+                <span class="text-sm">{{ t(`${K}execToggleLabel`) }}</span>
                 <span
                     v-if="!execToggleEditable"
                     class="text-xs text-muted-foreground"
                     data-testid="apd-exec-denied"
                 >
-                    {{ t(K + "execRequiresAtom") }}
+                    {{ t(`${K}execRequiresAtom`) }}
                 </span>
                 <span
                     v-else-if="execBusy"
                     class="text-xs text-muted-foreground"
                     data-testid="apd-exec-saving"
                 >
-                    {{ t(K + "saving") }}
+                    {{ t(`${K}saving`) }}
                 </span>
             </div>
             <ErrorBlock v-if="execError" :presentation="execError" testid="apd-exec-error" />

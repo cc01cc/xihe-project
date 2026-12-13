@@ -5,6 +5,7 @@
  * `validateForm` / 服务端错误映射）留在原文件；两侧都从本模块取同一份规则表。</p>
  */
 import { principalNameError, usernameError } from "./principalName";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 export type FormFieldRuleId =
     | "provider.connectionKey"
@@ -54,10 +55,10 @@ export interface FieldRuleSpec {
     /** 交给既有单一实现（`principalName.ts`）的规则，不再复制一份正则。 */
     custom?: (value: string) => FieldIssueCode | null;
     unique?: {
-        messageKey: string;
+        messageKey: I18nKey;
         normalize?: (value: string) => string;
     };
-    messages: Partial<Record<FieldIssueCode, string>>;
+    messages: Partial<Record<FieldIssueCode, I18nKey>>;
     /** 服务端错误码 → 同一规则/文案（两侧结论必须指向同一条规则）。 */
     server?: {
         invalid?: string;

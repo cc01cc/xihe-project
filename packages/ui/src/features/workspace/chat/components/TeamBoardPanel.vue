@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 import { ClipboardList } from "@lucide/vue";
 import { logger } from "@/lib/logger";
 import { Alert, AlertDescription, AlertTitle } from "../../../../components/ui/alert";
@@ -53,18 +54,18 @@ const emit = defineEmits<{
     navigate: [taskId: string];
 }>();
 
-const { t } = useI18n();
-const K = "teamBoard.";
+const t = useT();
+const K = "teamBoard." as const;
 
 const counts = computed(() => countBoardTasks(props.tasks));
 
 const LEGEND: TeamBoardDisplayStatus[] = ["pending", "blocked", "in_progress", "completed"];
 
-const LEGEND_LABEL_KEY: Record<TeamBoardDisplayStatus, string> = {
-    pending: K + "legendPending",
-    blocked: K + "legendBlocked",
-    in_progress: K + "legendInProgress",
-    completed: K + "legendCompleted",
+const LEGEND_LABEL_KEY: Record<TeamBoardDisplayStatus, I18nKey> = {
+    pending: `${K}legendPending`,
+    blocked: `${K}legendBlocked`,
+    in_progress: `${K}legendInProgress`,
+    completed: `${K}legendCompleted`,
 };
 
 const LEGEND_DOT_CLASS: Record<TeamBoardDisplayStatus, string> = {
@@ -89,19 +90,19 @@ watch(
 <template>
     <section
         class="mx-auto mb-3 w-full max-w-(--chat-column-max) rounded-xl border bg-card px-3 py-2.5"
-        :aria-label="t(K + 'title')"
+        :aria-label="t(`${K}title`)"
         data-testid="team-board"
     >
         <header class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div class="flex min-w-0 items-baseline gap-2">
-                <h2 class="shrink-0 text-xs font-semibold">{{ t(K + "title") }}</h2>
+                <h2 class="shrink-0 text-xs font-semibold">{{ t(`${K}title`) }}</h2>
                 <span
                     v-if="!loading && !error"
                     class="truncate text-xs text-muted-foreground"
                     data-testid="team-board-counts"
                 >
                     {{
-                        t(K + "counts", {
+                        t(`${K}counts`, {
                             completed: counts.completed,
                             inProgress: counts.inProgress,
                             pending: counts.pending,
@@ -128,7 +129,7 @@ watch(
         </div>
 
         <Alert v-else-if="error" variant="destructive" data-testid="team-board-error">
-            <AlertTitle>{{ t(K + "errorTitle") }}</AlertTitle>
+            <AlertTitle>{{ t(`${K}errorTitle`) }}</AlertTitle>
             <AlertDescription class="flex flex-wrap items-center justify-between gap-2">
                 <span>{{ error }}</span>
                 <Button
@@ -138,7 +139,7 @@ watch(
                     data-testid="team-board-retry"
                     @click="emit('retry')"
                 >
-                    {{ t(K + "retry") }}
+                    {{ t(`${K}retry`) }}
                 </Button>
             </AlertDescription>
         </Alert>
@@ -148,8 +149,8 @@ watch(
                 <EmptyMedia variant="icon">
                     <ClipboardList class="size-4" aria-hidden="true" />
                 </EmptyMedia>
-                <EmptyTitle>{{ t(K + "emptyTitle") }}</EmptyTitle>
-                <EmptyDescription>{{ t(K + "emptyDesc") }}</EmptyDescription>
+                <EmptyTitle>{{ t(`${K}emptyTitle`) }}</EmptyTitle>
+                <EmptyDescription>{{ t(`${K}emptyDesc`) }}</EmptyDescription>
             </EmptyHeader>
         </Empty>
 
@@ -171,7 +172,7 @@ watch(
             class="mt-1 text-[11px] text-muted-foreground"
             data-testid="team-board-readonly-note"
         >
-            {{ t(K + "readonlyNote") }}
+            {{ t(`${K}readonlyNote`) }}
         </footer>
     </section>
 </template>

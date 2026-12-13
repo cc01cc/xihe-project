@@ -21,6 +21,7 @@ import type {
     FormFieldRuleId,
 } from "./formFieldRules";
 import { FORM_FIELD_RULES } from "./formFieldRules";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 export type {
     FieldIssueCode,
@@ -44,7 +45,7 @@ interface FieldValidationContext {
 
 export interface FieldIssue {
     code: FieldIssueCode;
-    messageKey: string;
+    messageKey: I18nKey;
 }
 
 export interface FieldValidation {
@@ -70,6 +71,20 @@ function issueFor(rule: FieldRuleSpec, code: FieldIssueCode): FieldIssue {
         throw new Error(`Form rule ${rule.id} has no message for ${code}`);
     }
     return { code, messageKey };
+}
+
+/** 服务端 invalid 折回的同源文案：规则表缺文案属于配置错误，直接抛而不是静默给空串。 */
+function serverInvalidMessageKey(rule: FieldRuleSpec): I18nKey {
+    const key = rule.messages.invalid ?? rule.messages.pattern;
+    if (!key) throw new Error(`Form rule ${rule.id} has no server-invalid message`);
+    return key;
+}
+
+/** 服务端 duplicate 折回的重名文案：同上，缺文案即配置错误。 */
+function serverDuplicateMessageKey(rule: FieldRuleSpec): I18nKey {
+    const key = rule.unique?.messageKey;
+    if (!key) throw new Error(`Form rule ${rule.id} has no server-duplicate message`);
+    return key;
 }
 
 function measureLength(rule: FieldRuleSpec, value: string): number {
@@ -175,7 +190,7 @@ export interface ServerFieldProblem {
 export interface ServerFieldIssue {
     ruleId: FormFieldRuleId;
     kind: "invalid" | "duplicate";
-    messageKey: string;
+    messageKey: I18nKey;
     serverCode: string;
 }
 
@@ -193,7 +208,7 @@ export function serverProblemToFieldIssue(problem: ServerFieldProblem): ServerFi
             return {
                 ruleId: rule.id,
                 kind: "invalid",
-                messageKey: rule.messages.invalid ?? rule.messages.pattern ?? "",
+                messageKey: serverInvalidMessageKey(rule),
                 serverCode: code,
             };
         }
@@ -201,7 +216,7 @@ export function serverProblemToFieldIssue(problem: ServerFieldProblem): ServerFi
             return {
                 ruleId: rule.id,
                 kind: "duplicate",
-                messageKey: rule.unique?.messageKey ?? "",
+                messageKey: serverDuplicateMessageKey(rule),
                 serverCode: code,
             };
         }

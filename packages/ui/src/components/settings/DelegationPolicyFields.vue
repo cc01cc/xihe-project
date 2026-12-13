@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Input } from "../ui/input";
 import { delegationPolicyValid, type DelegationPolicyValue } from "./delegationPolicyValue";
 
@@ -19,8 +19,8 @@ const props = withDefaults(
     { disabled: false },
 );
 const emit = defineEmits<{ "update:modelValue": [value: DelegationPolicyValue] }>();
-const { t } = useI18n();
-const K = "agentPrincipalDetail.delegation.";
+const t = useT();
+const K = "agentPrincipalDetail.delegation." as const;
 
 /**
  * setter 收到的**不一定是 string**。
@@ -68,7 +68,7 @@ defineExpose({ valid });
         <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
                 <label class="text-sm font-medium" for="delegation-policy-max-count">
-                    {{ t(K + "maxCount") }}
+                    {{ t(`${K}maxCount`) }}
                 </label>
                 <Input
                     id="delegation-policy-max-count"
@@ -82,7 +82,7 @@ defineExpose({ valid });
             </div>
             <div class="space-y-1.5">
                 <label class="text-sm font-medium" for="delegation-policy-max-depth">
-                    {{ t(K + "maxDepth") }}
+                    {{ t(`${K}maxDepth`) }}
                 </label>
                 <Input
                     id="delegation-policy-max-depth"
@@ -95,14 +95,14 @@ defineExpose({ valid });
                 />
             </div>
         </div>
-        <p class="text-xs leading-5 text-muted-foreground">{{ t(K + "hint") }}</p>
+        <p class="text-xs leading-5 text-muted-foreground">{{ t(`${K}hint`) }}</p>
         <p
             v-if="!valid"
             class="text-xs text-destructive"
             role="alert"
             data-testid="delegation-policy-invalid"
         >
-            {{ t(K + "invalid") }}
+            {{ t(`${K}invalid`) }}
         </p>
     </div>
 </template>

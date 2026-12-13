@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
 import { logger } from "../../../lib/logger";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
@@ -70,9 +70,9 @@ const emit = defineEmits<{
     select: [taskId: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
-const K = "workspaceTask.";
+const K = "workspaceTask." as const;
 const detail = ref<WorkspaceTaskView | null>(null);
 type TaskListSnapshot =
     | { phase: "idle"; rows: WorkspaceTaskView[]; error: null }
@@ -106,7 +106,7 @@ const selected = computed(
 );
 
 function presentError(cause: unknown): ErrorPresentation {
-    return presentCauseError(t, cause, t("common.error"));
+    return presentCauseError(widenTranslate(t), cause, t("common.error"));
 }
 
 function resetForm() {
@@ -438,8 +438,8 @@ watch(
 
         <SettingsSectionCard
             v-if="isWorkspace || isSession"
-            :title="isSession ? t(K + 'sessionTitle') : t(K + 'workspaceTitle')"
-            :description="isSession ? t(K + 'sessionDescription') : t(K + 'workspaceDescription')"
+            :title="isSession ? t(`${K}sessionTitle`) : t(`${K}workspaceTitle`)"
+            :description="isSession ? t(`${K}sessionDescription`) : t(`${K}workspaceDescription`)"
             :heading-level="isWorkspace ? 1 : 2"
             data-testid="workspace-task-list-section"
         >
@@ -452,7 +452,7 @@ watch(
                     @click="openCreate"
                 >
                     <Plus class="size-4" aria-hidden="true" />
-                    {{ t(K + "create") }}
+                    {{ t(`${K}create`) }}
                 </Button>
             </template>
 
@@ -461,11 +461,11 @@ watch(
                 class="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
                 data-testid="workspace-task-counts"
             >
-                <span>{{ t(K + "counts", counts) }}</span>
+                <span>{{ t(`${K}counts`, counts) }}</span>
                 <span class="inline-flex items-center gap-1">
                     <span class="size-1.5 rounded-full bg-amber-500" />
                     {{
-                        t(K + "blockedCount", {
+                        t(`${K}blockedCount`, {
                             count: taskList.rows.filter((row) => row.blocked).length,
                         })
                     }}
@@ -525,8 +525,8 @@ watch(
                     <EmptyMedia variant="icon">
                         <ClipboardList class="size-4" aria-hidden="true" />
                     </EmptyMedia>
-                    <EmptyTitle>{{ t(K + "emptyTitle") }}</EmptyTitle>
-                    <EmptyDescription>{{ t(K + "emptyDescription") }}</EmptyDescription>
+                    <EmptyTitle>{{ t(`${K}emptyTitle`) }}</EmptyTitle>
+                    <EmptyDescription>{{ t(`${K}emptyDescription`) }}</EmptyDescription>
                 </EmptyHeader>
             </Empty>
 
@@ -557,7 +557,7 @@ watch(
                             <button
                                 type="button"
                                 class="min-w-0 flex-1 truncate rounded text-left text-sm"
-                                :aria-label="t(K + 'selectTask', { label: task.label })"
+                                :aria-label="t(`${K}selectTask`, { label: task.label })"
                                 data-testid="workspace-task-select"
                                 @click="selectTask(task)"
                             >
@@ -567,7 +567,7 @@ watch(
                                 <span>{{ task.subject }}</span>
                             </button>
                             <Badge v-if="task.blocked" variant="outline" class="shrink-0">
-                                {{ t(K + "blocked") }}
+                                {{ t(`${K}blocked`) }}
                             </Badge>
                             <Badge v-if="task.ownerName" variant="secondary" class="shrink-0">
                                 {{ task.ownerName }}
@@ -594,13 +594,13 @@ watch(
 
         <SettingsSectionCard
             v-if="composerOpen"
-            :title="editing ? t(K + 'editTitle') : t(K + 'createTitle')"
+            :title="editing ? t(`${K}editTitle`) : t(`${K}createTitle`)"
             variant="nested"
             data-testid="workspace-task-composer"
         >
             <form class="grid gap-3" @submit.prevent="saveComposer">
                 <div class="grid gap-1.5">
-                    <Label for="workspace-task-subject">{{ t(K + "subject") }}</Label>
+                    <Label for="workspace-task-subject">{{ t(`${K}subject`) }}</Label>
                     <Input
                         id="workspace-task-subject"
                         v-model="form.subject"
@@ -610,7 +610,7 @@ watch(
                     />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="workspace-task-acceptance">{{ t(K + "acceptanceCriteria") }}</Label>
+                    <Label for="workspace-task-acceptance">{{ t(`${K}acceptanceCriteria`) }}</Label>
                     <Textarea
                         id="workspace-task-acceptance"
                         v-model="form.acceptanceCriteria"
@@ -619,7 +619,7 @@ watch(
                     />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="workspace-task-description">{{ t(K + "description") }}</Label>
+                    <Label for="workspace-task-description">{{ t(`${K}description`) }}</Label>
                     <Textarea
                         id="workspace-task-description"
                         v-model="form.description"
@@ -628,12 +628,12 @@ watch(
                     />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="workspace-task-owner">{{ t(K + "owner") }}</Label>
+                    <Label for="workspace-task-owner">{{ t(`${K}owner`) }}</Label>
                     <Input
                         id="workspace-task-owner"
                         v-model="form.ownerName"
                         maxlength="128"
-                        :placeholder="t(K + 'ownerPlaceholder')"
+                        :placeholder="t(`${K}ownerPlaceholder`)"
                         data-testid="workspace-task-owner"
                     />
                 </div>
@@ -669,7 +669,7 @@ watch(
                         @click="startTask(selected)"
                     >
                         <Play class="size-4" aria-hidden="true" />
-                        {{ t(K + "start") }}
+                        {{ t(`${K}start`) }}
                     </Button>
                     <Button
                         v-if="canWrite && selected.status === 'in_progress'"
@@ -679,7 +679,7 @@ watch(
                         @click="completeTask(selected)"
                     >
                         <Check class="size-4" aria-hidden="true" />
-                        {{ t(K + "complete") }}
+                        {{ t(`${K}complete`) }}
                     </Button>
                     <Button
                         v-if="
@@ -693,7 +693,7 @@ watch(
                         @click="openEdit(selected)"
                     >
                         <Pencil class="size-4" aria-hidden="true" />
-                        {{ t(K + "edit") }}
+                        {{ t(`${K}edit`) }}
                     </Button>
                     <Button
                         v-if="canWrite && isSession && !sessionLinked(selected)"
@@ -704,7 +704,7 @@ watch(
                         @click="linkSession(selected)"
                     >
                         <Link2 class="size-4" aria-hidden="true" />
-                        {{ t(K + "linkSession") }}
+                        {{ t(`${K}linkSession`) }}
                     </Button>
                     <AlertDialog v-if="canWrite && selected.status !== 'deleted'">
                         <AlertDialogTrigger as-child>
@@ -720,9 +720,9 @@ watch(
                         </AlertDialogTrigger>
                         <AlertDialogContent>
                             <AlertDialogHeader>
-                                <AlertDialogTitle>{{ t(K + "deleteTitle") }}</AlertDialogTitle>
+                                <AlertDialogTitle>{{ t(`${K}deleteTitle`) }}</AlertDialogTitle>
                                 <AlertDialogDescription>
-                                    {{ t(K + "deleteDescription", { label: selected.label }) }}
+                                    {{ t(`${K}deleteDescription`, { label: selected.label }) }}
                                 </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -738,23 +738,23 @@ watch(
 
             <dl class="grid gap-2 text-sm">
                 <div class="flex flex-wrap items-center gap-2">
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "status") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}status`) }}</dt>
                     <dd>{{ t(teamBoardStatusLabelKey(selected.displayStatus)) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "acceptanceCriteria") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}acceptanceCriteria`) }}</dt>
                     <dd class="whitespace-pre-wrap break-words">
-                        {{ selected.acceptanceCriteria ?? t(K + "notSet") }}
+                        {{ selected.acceptanceCriteria ?? t(`${K}notSet`) }}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "description") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}description`) }}</dt>
                     <dd class="whitespace-pre-wrap break-words">
-                        {{ selected.description ?? t(K + "notSet") }}
+                        {{ selected.description ?? t(`${K}notSet`) }}
                     </dd>
                 </div>
                 <div v-if="selected.blockedBy.length > 0">
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "blockedBy") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}blockedBy`) }}</dt>
                     <dd class="mt-1 flex flex-wrap gap-1.5">
                         <template v-for="row in blockedByRows" :key="row.taskId">
                             <EntityPeekTrigger
@@ -773,9 +773,9 @@ watch(
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "refs") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}refs`) }}</dt>
                     <dd v-if="selected.refs.length === 0" class="text-muted-foreground">
-                        {{ t(K + "notSet") }}
+                        {{ t(`${K}notSet`) }}
                     </dd>
                     <dd v-else class="mt-1 flex flex-wrap gap-1.5">
                         <template v-for="row in detailRefRows" :key="row.key">
@@ -795,9 +795,9 @@ watch(
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">{{ t(K + "executions") }}</dt>
+                    <dt class="text-xs text-muted-foreground">{{ t(`${K}executions`) }}</dt>
                     <dd v-if="selected.executions.length === 0" class="text-muted-foreground">
-                        {{ t(K + "noExecutions") }}
+                        {{ t(`${K}noExecutions`) }}
                     </dd>
                     <ul v-else class="mt-1 divide-y rounded-md border">
                         <li
@@ -812,7 +812,7 @@ watch(
                                 :data-testid="`workspace-task-execution-session-${execution.linkId}`"
                             >
                                 <Badge variant="outline" class="font-mono">
-                                    {{ t(K + "session") }}:{{ shortId(execution.sessionEntity.id) }}
+                                    {{ t(`${K}session`) }}:{{ shortId(execution.sessionEntity.id) }}
                                 </Badge>
                             </EntityLink>
                             <EntityLink
@@ -822,36 +822,36 @@ watch(
                                 :data-testid="`workspace-task-execution-run-${execution.linkId}`"
                             >
                                 <Badge variant="outline" class="font-mono">
-                                    {{ t(K + "run") }}:{{ shortId(execution.runEntity.id) }}
+                                    {{ t(`${K}run`) }}:{{ shortId(execution.runEntity.id) }}
                                 </Badge>
                             </EntityLink>
                             <Badge
                                 v-else-if="execution.runId"
                                 variant="outline"
                                 class="font-mono"
-                                :title="t(K + 'run') + ':' + execution.runId"
+                                :title="t(`${K}run`) + ':' + execution.runId"
                             >
-                                {{ t(K + "run") }}:{{ shortId(execution.runId) }}
+                                {{ t(`${K}run`) }}:{{ shortId(execution.runId) }}
                             </Badge>
                             <Badge
                                 v-if="execution.agentPrincipalId"
                                 variant="outline"
                                 class="font-mono"
                             >
-                                {{ t(K + "agent") }}:{{ shortId(execution.agentPrincipalId) }}
+                                {{ t(`${K}agent`) }}:{{ shortId(execution.agentPrincipalId) }}
                             </Badge>
                             <span class="text-muted-foreground">{{
                                 formatDate(execution.createdAt)
                             }}</span>
                             <Badge v-if="execution.retired" variant="secondary">
-                                {{ t(K + "retired") }}
+                                {{ t(`${K}retired`) }}
                             </Badge>
                             <Button
                                 v-else-if="canWrite"
                                 size="sm"
                                 variant="ghost"
                                 :disabled="saving"
-                                :aria-label="t(K + 'retireExecution')"
+                                :aria-label="t(`${K}retireExecution`)"
                                 @click="retireExecution(selected, execution.linkId)"
                             >
                                 <Unlink class="size-3.5" aria-hidden="true" />

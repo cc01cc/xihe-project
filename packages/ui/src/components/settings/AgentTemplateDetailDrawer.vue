@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { CircleAlert, GitCompare, History, Link2, Plus, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
@@ -57,8 +57,8 @@ const emit = defineEmits<{
     created: [principalId: string];
 }>();
 
-const { t } = useI18n();
-const K = "agentTemplates.";
+const t = useT();
+const K = "agentTemplates." as const;
 
 type SectionState<T> =
     | { status: "loading" }
@@ -74,7 +74,7 @@ const isNotFound = (cause: unknown): boolean =>
     (cause instanceof Error && cause.message.includes("AGENT_TEMPLATE_NOT_FOUND"));
 
 function errorOf(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(t, cause, fallback);
+    return presentCauseError(widenTranslate(t), cause, fallback);
 }
 
 const detail = ref<SectionState<AgentTemplateSummary>>({ status: "loading" });
@@ -204,14 +204,14 @@ async function loadDetail() {
         if (isNotFound(cause)) {
             detail.value = {
                 status: "error",
-                error: errorOf(cause, t(K + "actionFailed")),
+                error: errorOf(cause, t(`${K}actionFailed`)),
                 cause,
             };
             return;
         }
         detail.value = {
             status: "error",
-            error: errorOf(cause, t(K + "actionFailed")),
+            error: errorOf(cause, t(`${K}actionFailed`)),
             cause,
         };
     }
@@ -232,7 +232,7 @@ async function loadVersions() {
         logger.warn("Load agent template versions failed", cause);
         versions.value = {
             status: "error",
-            error: errorOf(cause, t(K + "versionsFailed")),
+            error: errorOf(cause, t(`${K}versionsFailed`)),
             cause,
         };
     }
@@ -253,7 +253,7 @@ async function loadReferences() {
         logger.warn("Load agent template references failed", cause);
         references.value = {
             status: "error",
-            error: errorOf(cause, t(K + "referencesFailed")),
+            error: errorOf(cause, t(`${K}referencesFailed`)),
             cause,
         };
     }
@@ -293,7 +293,7 @@ async function submitCreate() {
         createName.value = "";
     } catch (cause) {
         logger.warn("Create agent from template failed", cause);
-        createError.value = errorOf(cause, t(K + "actionFailed"));
+        createError.value = errorOf(cause, t(`${K}actionFailed`));
     } finally {
         creating.value = false;
     }
@@ -389,7 +389,7 @@ async function loadSyncTarget() {
     } catch (cause) {
         logger.warn("Load agent snapshot for template diff failed", cause);
         syncSnapshot.value = null;
-        syncError.value = errorOf(cause, t(K + "actionFailed"));
+        syncError.value = errorOf(cause, t(`${K}actionFailed`));
     } finally {
         syncLoading.value = false;
     }
@@ -422,10 +422,10 @@ watch(
         >
             <DialogHeader>
                 <DialogTitle data-testid="agent-template-detail-title">
-                    {{ t(K + "detailTitle") }}
+                    {{ t(`${K}detailTitle`) }}
                 </DialogTitle>
                 <DialogDescription class="sr-only">
-                    {{ t(K + "syncHint") }}
+                    {{ t(`${K}syncHint`) }}
                 </DialogDescription>
             </DialogHeader>
 
@@ -449,7 +449,7 @@ watch(
                 class="rounded-md border border-destructive/30 bg-background p-3 text-sm text-destructive"
                 role="alert"
             >
-                {{ t(K + "actionForbidden") }}
+                {{ t(`${K}actionForbidden`) }}
             </div>
 
             <div
@@ -458,7 +458,7 @@ watch(
                 class="rounded-md border border-dashed bg-background p-3 text-sm"
                 role="status"
             >
-                {{ t(K + "actionFailed") }} · AGENT_TEMPLATE_NOT_FOUND
+                {{ t(`${K}actionFailed`) }} · AGENT_TEMPLATE_NOT_FOUND
             </div>
 
             <div
@@ -485,7 +485,7 @@ watch(
                 class="rounded-md border border-dashed p-3 text-sm"
                 data-testid="agent-template-detail-empty"
             >
-                {{ t(K + "templatesLoadFailed") }}
+                {{ t(`${K}templatesLoadFailed`) }}
             </div>
 
             <div v-else class="space-y-6">
@@ -497,7 +497,7 @@ watch(
                             variant="outline"
                             data-testid="agent-template-detail-version-badge"
                         >
-                            {{ t(K + "versionLabel", { version: template.version }) }}
+                            {{ t(`${K}versionLabel`, { version: template.version }) }}
                         </Badge>
                         <Badge variant="outline" data-testid="agent-template-detail-scope">
                             {{ scopeLabel }}
@@ -509,8 +509,8 @@ watch(
                         >
                             {{
                                 template.status === "active"
-                                    ? t(K + "versionActive")
-                                    : t(K + "versionArchived")
+                                    ? t(`${K}versionActive`)
+                                    : t(`${K}versionArchived`)
                             }}
                         </Badge>
                     </div>
@@ -592,7 +592,7 @@ watch(
                 <section class="space-y-2" data-testid="agent-template-detail-versions">
                     <div class="flex items-center gap-2">
                         <History class="size-4 text-muted-foreground" aria-hidden="true" />
-                        <h3 class="text-sm font-medium">{{ t(K + "versionsTitle") }}</h3>
+                        <h3 class="text-sm font-medium">{{ t(`${K}versionsTitle`) }}</h3>
                     </div>
                     <div
                         v-if="versions.status === 'loading'"
@@ -600,7 +600,7 @@ watch(
                         data-testid="agent-template-detail-versions-loading"
                     >
                         <LoaderCircle class="size-4" aria-hidden="true" />
-                        {{ t(K + "versionsLoading") }}
+                        {{ t(`${K}versionsLoading`) }}
                     </div>
                     <div
                         v-else-if="versions.status === 'error'"
@@ -618,7 +618,7 @@ watch(
                         class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
                         data-testid="agent-template-detail-versions-empty"
                     >
-                        {{ t(K + "versionsEmpty") }}
+                        {{ t(`${K}versionsEmpty`) }}
                     </div>
                     <ol v-else class="space-y-1" data-testid="agent-template-detail-versions-list">
                         <li
@@ -629,7 +629,7 @@ watch(
                         >
                             <div class="min-w-0">
                                 <span class="font-medium">{{
-                                    t(K + "versionLabel", { version: version.version })
+                                    t(`${K}versionLabel`, { version: version.version })
                                 }}</span>
                                 <span class="ml-2 text-xs text-muted-foreground">{{
                                     version.name
@@ -640,8 +640,8 @@ watch(
                                 <Badge variant="outline">
                                     {{
                                         version.status === "active"
-                                            ? t(K + "versionActive")
-                                            : t(K + "versionArchived")
+                                            ? t(`${K}versionActive`)
+                                            : t(`${K}versionArchived`)
                                     }}
                                 </Badge>
                             </div>
@@ -652,13 +652,13 @@ watch(
                 <section class="space-y-2" data-testid="agent-template-detail-references">
                     <div class="flex items-center gap-2">
                         <Link2 class="size-4 text-muted-foreground" aria-hidden="true" />
-                        <h3 class="text-sm font-medium">{{ t(K + "referencesTitle") }}</h3>
+                        <h3 class="text-sm font-medium">{{ t(`${K}referencesTitle`) }}</h3>
                         <span
                             v-if="references.status === 'ready' || references.status === 'empty'"
                             class="text-xs text-muted-foreground"
                             data-testid="agent-template-detail-references-count"
                         >
-                            {{ t(K + "referencesCount", { count: referenceCount }) }}
+                            {{ t(`${K}referencesCount`, { count: referenceCount }) }}
                         </span>
                     </div>
                     <div
@@ -667,7 +667,7 @@ watch(
                         data-testid="agent-template-detail-references-loading"
                     >
                         <LoaderCircle class="size-4" aria-hidden="true" />
-                        {{ t(K + "referencesLoading") }}
+                        {{ t(`${K}referencesLoading`) }}
                     </div>
                     <div
                         v-else-if="references.status === 'error'"
@@ -685,7 +685,7 @@ watch(
                         class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
                         data-testid="agent-template-detail-references-empty"
                     >
-                        {{ t(K + "referencesEmpty") }}
+                        {{ t(`${K}referencesEmpty`) }}
                     </div>
                     <ul
                         v-else
@@ -717,7 +717,7 @@ watch(
                             @click="openCreate"
                         >
                             <Plus aria-hidden="true" />
-                            {{ t(K + "createFromTemplate") }}
+                            {{ t(`${K}createFromTemplate`) }}
                         </Button>
                         <Button
                             type="button"
@@ -728,10 +728,10 @@ watch(
                             @click="openSync"
                         >
                             <GitCompare aria-hidden="true" />
-                            {{ t(K + "syncToAgent") }}
+                            {{ t(`${K}syncToAgent`) }}
                         </Button>
                     </div>
-                    <p class="text-xs text-muted-foreground">{{ t(K + "syncHint") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}syncHint`) }}</p>
                 </section>
             </div>
         </DialogContent>
@@ -740,19 +740,19 @@ watch(
     <Dialog :open="createOpen" @update:open="createOpen = $event">
         <DialogContent width="form" data-testid="agent-template-create-from-template">
             <DialogHeader>
-                <DialogTitle>{{ t(K + "createFromTemplate") }}</DialogTitle>
-                <DialogDescription>{{ t(K + "cloneDesc") }}</DialogDescription>
+                <DialogTitle>{{ t(`${K}createFromTemplate`) }}</DialogTitle>
+                <DialogDescription>{{ t(`${K}cloneDesc`) }}</DialogDescription>
             </DialogHeader>
             <label class="block text-sm">
-                <span class="text-xs text-muted-foreground">{{ t(K + "cloneName") }}</span>
+                <span class="text-xs text-muted-foreground">{{ t(`${K}cloneName`) }}</span>
                 <input
                     v-model="createName"
                     data-testid="agent-template-create-name"
                     class="mt-1 w-full rounded border bg-background px-2 py-1.5 text-sm"
-                    :aria-label="t(K + 'cloneName')"
+                    :aria-label="t(`${K}cloneName`)"
                 />
             </label>
-            <p class="text-xs text-muted-foreground">{{ t(K + "noCopyNotice") }}</p>
+            <p class="text-xs text-muted-foreground">{{ t(`${K}noCopyNotice`) }}</p>
             <div
                 v-if="createError"
                 role="alert"
@@ -768,7 +768,7 @@ watch(
                     data-testid="agent-template-create-cancel"
                     @click="createOpen = false"
                 >
-                    {{ t(K + "confirmCancel") }}
+                    {{ t(`${K}confirmCancel`) }}
                 </Button>
                 <Button
                     type="button"
@@ -777,7 +777,7 @@ watch(
                     @click="submitCreate"
                 >
                     <LoaderCircle v-if="creating" aria-hidden="true" />
-                    {{ t(K + "confirmAction") }}
+                    {{ t(`${K}confirmAction`) }}
                 </Button>
             </DialogFooter>
         </DialogContent>
@@ -786,16 +786,16 @@ watch(
     <Dialog :open="syncOpen" @update:open="syncOpen = $event">
         <DialogContent width="workbench" data-testid="agent-template-sync-diff">
             <DialogHeader>
-                <DialogTitle>{{ t(K + "syncToAgent") }}</DialogTitle>
-                <DialogDescription>{{ t(K + "syncHint") }}</DialogDescription>
+                <DialogTitle>{{ t(`${K}syncToAgent`) }}</DialogTitle>
+                <DialogDescription>{{ t(`${K}syncHint`) }}</DialogDescription>
             </DialogHeader>
             <label class="block text-sm">
-                <span class="text-xs text-muted-foreground">{{ t(K + "syncTargetLabel") }}</span>
+                <span class="text-xs text-muted-foreground">{{ t(`${K}syncTargetLabel`) }}</span>
                 <input
                     v-model="syncPrincipalId"
                     data-testid="agent-template-sync-target"
                     class="mt-1 w-full rounded border bg-background px-2 py-1.5 font-mono text-xs"
-                    :aria-label="t(K + 'syncTargetLabel')"
+                    :aria-label="t(`${K}syncTargetLabel`)"
                     @change="loadSyncTarget"
                 />
             </label>
@@ -820,14 +820,14 @@ watch(
                 class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
                 data-testid="agent-template-sync-empty"
             >
-                {{ t(K + "pickerRequired") }}
+                {{ t(`${K}pickerRequired`) }}
             </div>
             <div v-else class="space-y-3" data-testid="agent-template-sync-diff-body">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left text-xs text-muted-foreground">
                             <th class="py-1">field</th>
-                            <th class="py-1">{{ t(K + "templateSource") }}</th>
+                            <th class="py-1">{{ t(`${K}templateSource`) }}</th>
                             <th class="py-1">target Agent</th>
                             <th class="py-1">diff</th>
                         </tr>
@@ -859,7 +859,7 @@ watch(
                         aria-hidden="true"
                     />
                     <div class="space-y-1">
-                        <p>{{ t(K + "syncHint") }}</p>
+                        <p>{{ t(`${K}syncHint`) }}</p>
                         <p class="font-mono text-xs text-muted-foreground">
                             PATCH /agent-principals/{principalId}/apply-template
                         </p>
@@ -873,7 +873,7 @@ watch(
                     data-testid="agent-template-sync-cancel"
                     @click="syncOpen = false"
                 >
-                    {{ t(K + "confirmCancel") }}
+                    {{ t(`${K}confirmCancel`) }}
                 </Button>
             </DialogFooter>
         </DialogContent>

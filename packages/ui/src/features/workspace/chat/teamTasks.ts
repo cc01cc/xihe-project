@@ -8,6 +8,7 @@
  * <p>纪律：fail-closed —— 形状破坏行丢弃并计数；UI 再挡一层（foreign/deleted），挡了要记日志。</p>
  */
 import type { ApiTeamTask } from "../../../composables/api";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 export type TeamTaskWire = ApiTeamTask;
 
@@ -26,7 +27,7 @@ export const TEAM_BOARD_STATUS_DOT_CLASS: Record<TeamBoardDisplayStatus, string>
     completed: "bg-green-600",
 };
 
-const TEAM_BOARD_STATUS_LABEL_KEYS: Record<TeamBoardDisplayStatus, string> = {
+const TEAM_BOARD_STATUS_LABEL_KEYS: Record<TeamBoardDisplayStatus, I18nKey> = {
     pending: "teamBoard.legendPending",
     blocked: "teamBoard.legendBlocked",
     in_progress: "teamBoard.legendInProgress",
@@ -34,7 +35,7 @@ const TEAM_BOARD_STATUS_LABEL_KEYS: Record<TeamBoardDisplayStatus, string> = {
 };
 
 /** 任务面板与会话板共用状态文案键，避免第二套映射。 */
-export function teamBoardStatusLabelKey(status: TeamBoardDisplayStatus): string {
+export function teamBoardStatusLabelKey(status: TeamBoardDisplayStatus): I18nKey {
     return TEAM_BOARD_STATUS_LABEL_KEYS[status];
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { AlertTriangle, ShieldCheck } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import {
     parseAgentGovernance,
@@ -62,8 +62,8 @@ const props = withDefaults(
  * `AgentGovernanceRunSummary` is dropped, so a run summary can never carry prompts, messages or
  * tool payloads into the UI.
  */
-const { t } = useI18n();
-const K = "agentPrincipalGovernance.";
+const t = useT();
+const K = "agentPrincipalGovernance." as const;
 
 const state = ref<"idle" | "loading" | "ready" | "forbidden" | "failed">("idle");
 const governance = ref<AgentGovernance | null>(null);
@@ -118,45 +118,59 @@ const runs = computed<AgentGovernanceRunSummary[]>(() => governance.value?.runs 
 const decisions = computed<AgentGovernanceDecision[]>(() => governance.value?.decisions ?? []);
 
 function partitionLabel(value: AgentDataPartition | null): string {
-    if (value === "principal") return t(K + "partitionPrincipal");
-    if (value === "acting_user") return t(K + "partitionActingUser");
-    if (value === "workspace") return t(K + "partitionWorkspace");
-    return t(K + "policyUnknown");
+    if (value === "principal") return t(`${K}partitionPrincipal`);
+    if (value === "acting_user") return t(`${K}partitionActingUser`);
+    if (value === "workspace") return t(`${K}partitionWorkspace`);
+    return t(`${K}policyUnknown`);
 }
 
 function policyLabel(value: AgentContentVisibilityPolicy | null): string {
-    if (value === "owner_metadata_only") return t(K + "policyMetadataOnly");
-    if (value === "owner_content_with_consent") return t(K + "policyWithConsent");
-    if (value === "owner_content_always") return t(K + "policyAlways");
-    if (value === "break_glass_only") return t(K + "policyBreakGlass");
-    return t(K + "policyUnknown");
+    if (value === "owner_metadata_only") return t(`${K}policyMetadataOnly`);
+    if (value === "owner_content_with_consent") return t(`${K}policyWithConsent`);
+    if (value === "owner_content_always") return t(`${K}policyAlways`);
+    if (value === "break_glass_only") return t(`${K}policyBreakGlass`);
+    return t(`${K}policyUnknown`);
 }
 
 function policyDescription(value: AgentContentVisibilityPolicy | null): string {
-    if (value === "owner_metadata_only") return t(K + "policyMetadataOnlyDesc");
-    if (value === "owner_content_with_consent") return t(K + "policyWithConsentDesc");
-    if (value === "owner_content_always") return t(K + "policyAlwaysDesc");
-    if (value === "break_glass_only") return t(K + "policyBreakGlassDesc");
-    return t(K + "policyUnknownDesc");
+    if (value === "owner_metadata_only") return t(`${K}policyMetadataOnlyDesc`);
+    if (value === "owner_content_with_consent") return t(`${K}policyWithConsentDesc`);
+    if (value === "owner_content_always") return t(`${K}policyAlwaysDesc`);
+    if (value === "break_glass_only") return t(`${K}policyBreakGlassDesc`);
+    return t(`${K}policyUnknownDesc`);
 }
 
+const RUN_STATUS_KEYS = {
+    accepted: `${K}runStatus.accepted`,
+    ambiguous: `${K}runStatus.ambiguous`,
+    awaiting_approval: `${K}runStatus.awaiting_approval`,
+    cancelled: `${K}runStatus.cancelled`,
+    cancelling: `${K}runStatus.cancelling`,
+    dispatching: `${K}runStatus.dispatching`,
+    failed: `${K}runStatus.failed`,
+    partial: `${K}runStatus.partial`,
+    queued: `${K}runStatus.queued`,
+    running: `${K}runStatus.running`,
+    streaming: `${K}runStatus.streaming`,
+    succeeded: `${K}runStatus.succeeded`,
+} as const;
+
 function statusLabel(status: string): string {
-    // Open vocabulary: an unmapped status renders verbatim rather than disappearing.
-    const key = `${K}runStatus.${status}`;
-    const translated = t(key);
-    return translated === key ? status : translated;
+    // 开放词表：未映射的状态按原样显示，绝不静默吞掉（与旧行为逐字一致）。
+    const key = RUN_STATUS_KEYS[status as keyof typeof RUN_STATUS_KEYS];
+    return key ? t(key) : status;
 }
 
 function subjectKindLabel(kind: AgentGovernanceDecision["subjectKind"]): string {
     return kind === "approval"
-        ? t(K + "decisionSubjectApproval")
-        : t(K + "decisionSubjectUserQuestion");
+        ? t(`${K}decisionSubjectApproval`)
+        : t(`${K}decisionSubjectUserQuestion`);
 }
 
 function outcomeLabel(outcome: AgentGovernanceDecision["outcome"]): string {
-    if (outcome === "allow") return t(K + "decisionOutcomeAllow");
-    if (outcome === "deny") return t(K + "decisionOutcomeDeny");
-    return t(K + "decisionOutcomeDefer");
+    if (outcome === "allow") return t(`${K}decisionOutcomeAllow`);
+    if (outcome === "deny") return t(`${K}decisionOutcomeDeny`);
+    return t(`${K}decisionOutcomeDefer`);
 }
 
 function outcomeClass(outcome: AgentGovernanceDecision["outcome"]): string {
@@ -212,7 +226,7 @@ async function load(): Promise<void> {
             return;
         }
         state.value = "failed";
-        failure.value = presentCauseError(t, cause, t(K + "loadFailed"));
+        failure.value = presentCauseError(widenTranslate(t), cause, t(`${K}loadFailed`));
     }
 }
 
@@ -259,8 +273,8 @@ function retry(): void {
     >
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <h2 class="text-base font-semibold">{{ t(K + "title") }}</h2>
-                <p class="mt-1 text-sm text-muted-foreground">{{ t(K + "desc") }}</p>
+                <h2 class="text-base font-semibold">{{ t(`${K}title`) }}</h2>
+                <p class="mt-1 text-sm text-muted-foreground">{{ t(`${K}desc`) }}</p>
             </div>
             <Button
                 v-if="state === 'failed' || state === 'forbidden'"
@@ -271,7 +285,7 @@ function retry(): void {
                 :disabled="state === 'forbidden'"
                 @click="retry"
             >
-                {{ t(K + "retry") }}
+                {{ t(`${K}retry`) }}
             </Button>
         </div>
 
@@ -280,7 +294,7 @@ function retry(): void {
             class="rounded-md border border-dashed p-4 text-sm text-muted-foreground"
             data-testid="agent-governance-need-workspace"
         >
-            {{ t(K + "needWorkspace") }}
+            {{ t(`${K}needWorkspace`) }}
         </p>
 
         <p
@@ -289,7 +303,7 @@ function retry(): void {
             data-testid="agent-governance-loading"
         >
             <LoaderCircle class="size-4" aria-hidden="true" />
-            {{ t(K + "loading") }}
+            {{ t(`${K}loading`) }}
         </p>
 
         <p
@@ -297,7 +311,7 @@ function retry(): void {
             class="rounded-md border border-dashed p-4 text-sm text-muted-foreground"
             data-testid="agent-governance-forbidden"
         >
-            {{ t(K + "forbidden") }}
+            {{ t(`${K}forbidden`) }}
         </p>
 
         <ErrorBlock
@@ -309,7 +323,7 @@ function retry(): void {
         <template v-else-if="state === 'ready' && governance">
             <div class="grid gap-3 sm:grid-cols-2" data-testid="agent-governance-facts">
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "ownerLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}ownerLabel`) }}</p>
                     <p
                         class="mt-1 flex flex-wrap items-center gap-2 font-medium"
                         data-testid="agent-governance-owner"
@@ -320,24 +334,24 @@ function retry(): void {
                             v-if="!ownerName && governance.ownerUserId"
                             variant="outline"
                             data-testid="agent-governance-owner-name-unavailable"
-                            >{{ t(K + "ownerNameUnavailable") }}</Badge
+                            >{{ t(`${K}ownerNameUnavailable`) }}</Badge
                         >
                         <Badge v-if="!governance.ownerUserId" variant="outline">
-                            {{ t(K + "ownerMissing") }}
+                            {{ t(`${K}ownerMissing`) }}
                         </Badge>
                     </p>
                 </div>
 
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "partitionLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}partitionLabel`) }}</p>
                     <p class="mt-1 font-medium" data-testid="agent-governance-partition">
                         {{ partitionLabel(dataPartition) }}
                     </p>
-                    <p class="mt-1 text-xs text-muted-foreground">{{ t(K + "partitionDesc") }}</p>
+                    <p class="mt-1 text-xs text-muted-foreground">{{ t(`${K}partitionDesc`) }}</p>
                 </div>
 
                 <div class="rounded-md border p-3 text-sm sm:col-span-2">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "policyLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}policyLabel`) }}</p>
                     <p
                         class="mt-1 font-medium"
                         data-testid="agent-governance-content-policy"
@@ -351,7 +365,7 @@ function retry(): void {
                 </div>
 
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "proxyLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}proxyLabel`) }}</p>
                     <p
                         class="mt-1 flex flex-wrap items-center gap-2 font-medium"
                         data-testid="agent-governance-proxy"
@@ -366,25 +380,25 @@ function retry(): void {
                             class="size-4 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        {{ hasProxyActivity ? t(K + "proxyActive") : t(K + "proxyInactive") }}
+                        {{ hasProxyActivity ? t(`${K}proxyActive`) : t(`${K}proxyInactive`) }}
                     </p>
                     <p
                         v-if="hasProxyActivity"
                         class="mt-1 text-xs text-muted-foreground"
                         data-testid="agent-governance-proxy-detail"
                     >
-                        <span v-if="hasProxyRead">{{ t(K + "proxyReadActive") }}</span>
+                        <span v-if="hasProxyRead">{{ t(`${K}proxyReadActive`) }}</span>
                     </p>
                     <p
                         class="mt-1 text-xs text-muted-foreground"
                         data-testid="agent-governance-proxy-decision"
                     >
-                        {{ t(K + "proxyDecisionUnknown") }}
+                        {{ t(`${K}proxyDecisionUnknown`) }}
                     </p>
                 </div>
 
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "bindingLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}bindingLabel`) }}</p>
                     <p
                         class="mt-1 font-medium"
                         data-testid="agent-governance-binding"
@@ -392,12 +406,12 @@ function retry(): void {
                     >
                         {{
                             governance.binding.bound
-                                ? t(K + "bindingBound")
-                                : t(K + "bindingUnbound")
+                                ? t(`${K}bindingBound`)
+                                : t(`${K}bindingUnbound`)
                         }}
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        {{ governance.binding.capSource ?? t(K + "bindingNoCap") }}
+                        {{ governance.binding.capSource ?? t(`${K}bindingNoCap`) }}
                     </p>
                 </div>
             </div>
@@ -407,21 +421,21 @@ function retry(): void {
                 class="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"
                 data-testid="agent-governance-break-glass"
             >
-                <h3 class="font-medium text-destructive">{{ t(K + "breakGlassTitle") }}</h3>
-                <p class="mt-1 text-xs text-muted-foreground">{{ t(K + "breakGlassDesc") }}</p>
+                <h3 class="font-medium text-destructive">{{ t(`${K}breakGlassTitle`) }}</h3>
+                <p class="mt-1 text-xs text-muted-foreground">{{ t(`${K}breakGlassDesc`) }}</p>
                 <p
                     v-if="contentPolicy !== 'break_glass_only'"
                     class="mt-1 text-xs text-muted-foreground"
                     data-testid="agent-governance-break-glass-policy-hint"
                 >
-                    {{ t(K + "breakGlassPolicyHint") }}
+                    {{ t(`${K}breakGlassPolicyHint`) }}
                 </p>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <span
                         class="text-xs text-muted-foreground"
                         data-testid="agent-governance-break-glass-unavailable"
                     >
-                        {{ t(K + "breakGlassUnavailable") }}
+                        {{ t(`${K}breakGlassUnavailable`) }}
                     </span>
                 </div>
             </div>
@@ -432,13 +446,13 @@ function retry(): void {
                 data-testid="agent-governance-activity"
             >
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "sessionsLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}sessionsLabel`) }}</p>
                     <p class="mt-1 font-medium" data-testid="agent-governance-sessions-count">
-                        {{ t(K + "sessionsCount", { count: participation.all }) }}
+                        {{ t(`${K}sessionsCount`, { count: participation.all }) }}
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
                         {{
-                            t(K + "sessionsBreakdown", {
+                            t(`${K}sessionsBreakdown`, {
                                 primary: participation.primary,
                                 member: participation.member,
                                 guard: participation.guard,
@@ -447,10 +461,10 @@ function retry(): void {
                     </p>
                 </div>
                 <div class="rounded-md border p-3 text-sm">
-                    <p class="text-xs text-muted-foreground">{{ t(K + "delegatedLabel") }}</p>
+                    <p class="text-xs text-muted-foreground">{{ t(`${K}delegatedLabel`) }}</p>
                     <p class="mt-1 font-medium" data-testid="agent-governance-delegated-count">
                         {{
-                            t(K + "delegatedCount", {
+                            t(`${K}delegatedCount`, {
                                 count: delegated.all,
                                 direct: delegated.direct,
                             })
@@ -464,14 +478,14 @@ function retry(): void {
                 class="text-xs text-muted-foreground"
                 data-testid="agent-governance-redacted"
             >
-                {{ t(K + "redactedHint", { count: redactedCount }) }}
+                {{ t(`${K}redactedHint`, { count: redactedCount }) }}
             </p>
 
             <div class="rounded-md border" data-testid="agent-governance-decisions">
                 <div class="border-b px-3 py-2">
-                    <h3 class="text-sm font-medium">{{ t(K + "decisionsTitle") }}</h3>
+                    <h3 class="text-sm font-medium">{{ t(`${K}decisionsTitle`) }}</h3>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        {{ t(K + "decisionsDesc") }}
+                        {{ t(`${K}decisionsDesc`) }}
                     </p>
                 </div>
                 <p
@@ -479,7 +493,7 @@ function retry(): void {
                     class="px-3 py-3 text-sm text-muted-foreground"
                     data-testid="agent-governance-decisions-empty"
                 >
-                    {{ t(K + "decisionsEmpty") }}
+                    {{ t(`${K}decisionsEmpty`) }}
                 </p>
                 <ul v-else class="divide-y">
                     <li
@@ -490,7 +504,7 @@ function retry(): void {
                     >
                         <div class="flex flex-wrap items-center gap-2">
                             <Badge variant="outline" class="border-amber-500/40">
-                                {{ t(K + "decisionOnBehalf") }}
+                                {{ t(`${K}decisionOnBehalf`) }}
                             </Badge>
                             <Badge variant="outline" :class="outcomeClass(decision.outcome)">
                                 {{ outcomeLabel(decision.outcome) }}
@@ -505,16 +519,16 @@ function retry(): void {
                         </div>
                         <p class="text-xs text-muted-foreground">
                             {{
-                                t(K + "decisionConfidence", {
+                                t(`${K}decisionConfidence`, {
                                     confidence: Math.round(decision.confidence * 100),
                                     reversible: decision.reversible
-                                        ? t(K + "decisionReversibleYes")
-                                        : t(K + "decisionReversibleNo"),
+                                        ? t(`${K}decisionReversibleYes`)
+                                        : t(`${K}decisionReversibleNo`),
                                 })
                             }}
                         </p>
                         <p v-if="decision.reason" class="text-xs text-muted-foreground">
-                            {{ t(K + "decisionReason", { reason: decision.reason }) }}
+                            {{ t(`${K}decisionReason`, { reason: decision.reason }) }}
                         </p>
                         <details
                             v-if="decision.basisRefs.length > 0"
@@ -524,7 +538,7 @@ function retry(): void {
                                 class="cursor-pointer select-none"
                                 :data-testid="`agent-governance-decision-basis-${decision.id}`"
                             >
-                                {{ t(K + "decisionBasis", { count: decision.basisRefs.length }) }}
+                                {{ t(`${K}decisionBasis`, { count: decision.basisRefs.length }) }}
                             </summary>
                             <ul class="mt-1 space-y-0.5 font-mono">
                                 <li v-for="ref in decision.basisRefs" :key="ref">
@@ -569,25 +583,25 @@ function retry(): void {
                 class="rounded-md border"
                 data-testid="agent-governance-runs"
             >
-                <h3 class="border-b px-3 py-2 text-sm font-medium">{{ t(K + "runsTitle") }}</h3>
+                <h3 class="border-b px-3 py-2 text-sm font-medium">{{ t(`${K}runsTitle`) }}</h3>
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse text-sm">
                         <thead class="bg-muted/50 text-left text-xs text-muted-foreground">
                             <tr>
                                 <th scope="col" class="px-3 py-2 font-medium">
-                                    {{ t(K + "runColumnStatus") }}
+                                    {{ t(`${K}runColumnStatus`) }}
                                 </th>
                                 <th scope="col" class="px-3 py-2 font-medium">
-                                    {{ t(K + "runColumnTrigger") }}
+                                    {{ t(`${K}runColumnTrigger`) }}
                                 </th>
                                 <th scope="col" class="px-3 py-2 font-medium">
-                                    {{ t(K + "runColumnStarted") }}
+                                    {{ t(`${K}runColumnStarted`) }}
                                 </th>
                                 <th scope="col" class="px-3 py-2 font-medium">
-                                    {{ t(K + "runColumnFinished") }}
+                                    {{ t(`${K}runColumnFinished`) }}
                                 </th>
                                 <th scope="col" class="px-3 py-2 font-medium">
-                                    {{ t(K + "runColumnError") }}
+                                    {{ t(`${K}runColumnError`) }}
                                 </th>
                             </tr>
                         </thead>
@@ -620,7 +634,7 @@ function retry(): void {
                 class="rounded-md border border-dashed p-4 text-sm text-muted-foreground"
                 data-testid="agent-governance-runs-empty"
             >
-                {{ t(K + "runsEmpty") }}
+                {{ t(`${K}runsEmpty`) }}
             </p>
         </template>
     </section>

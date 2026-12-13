@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { RotateCcw } from "@lucide/vue";
 import { ApiError, type AgentModelRef } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
@@ -159,8 +159,8 @@ const emit = defineEmits<{
     changed: [patch: Partial<AgentPrincipalDetail> & { principalId: string }];
 }>();
 
-const { t } = useI18n();
-const K = "agentPrincipalDetail.";
+const t = useT();
+const K = "agentPrincipalDetail." as const;
 
 const configStore = useConfigStore();
 
@@ -186,7 +186,7 @@ let loadRolesRef: () => Promise<void> = async () => undefined;
 
 const draftState = useAgentPrincipalDetailDraftState({
     props,
-    t,
+    t: widenTranslate(t),
     K,
     chatConnections,
     resolveConnectionId,
@@ -250,7 +250,7 @@ const {
     setExecGrant,
 } = useAgentPrincipalRolesExec({
     props,
-    t,
+    t: widenTranslate(t),
     K,
     roles,
     rolesError,
@@ -366,17 +366,17 @@ const memoryTypesMissing = computed(() => {
  * 你不是它的创建者），一句通用兜底等于让用户去猜。码与技术详情保持原样（可复制给支持）。
  */
 function sectionError(cause: unknown, fallback: string): ErrorPresentation {
-    const presentation = presentCauseError(t, cause, fallback);
+    const presentation = presentCauseError(widenTranslate(t), cause, fallback);
     const code = cause instanceof ApiError ? cause.problem.code : undefined;
     switch (code) {
         case "GUARD_MODEL_INTENT_IMMUTABLE":
-            return { ...presentation, copy: t(K + "guardModelImmutable") };
+            return { ...presentation, copy: t(`${K}guardModelImmutable`) };
         case "GUARD_HOOKS_IMMUTABLE":
-            return { ...presentation, copy: t(K + "guardHooksImmutable") };
+            return { ...presentation, copy: t(`${K}guardHooksImmutable`) };
         case "GUARD_CONTEXT_POLICY_IMMUTABLE":
-            return { ...presentation, copy: t(K + "guardContextPolicyImmutable") };
+            return { ...presentation, copy: t(`${K}guardContextPolicyImmutable`) };
         case "AGENT_PRINCIPAL_OWNER_MISMATCH":
-            return { ...presentation, copy: t(K + "ownerMismatch") };
+            return { ...presentation, copy: t(`${K}ownerMismatch`) };
         default:
             return presentation;
     }
@@ -431,7 +431,7 @@ const actionCtx: ActionsContext = {
     disabling,
     disableError,
     disableConfirmOpen,
-    t,
+    t: widenTranslate(t),
     K,
     emit,
 };
@@ -473,23 +473,23 @@ function discardAndClose() {
                 <DialogTitle data-testid="agent-principal-detail-title">
                     {{
                         readonly
-                            ? t(K + "titleReadonly", { name: principal?.name ?? "" })
-                            : t(K + "title", { name: principal?.name ?? "" })
+                            ? t(`${K}titleReadonly`, { name: principal?.name ?? "" })
+                            : t(`${K}title`, { name: principal?.name ?? "" })
                     }}
                 </DialogTitle>
-                <DialogDescription>{{ t(K + "desc") }}</DialogDescription>
+                <DialogDescription>{{ t(`${K}desc`) }}</DialogDescription>
             </DialogHeader>
 
             <div v-if="principal" class="space-y-6">
                 <!-- 身份（只读） -->
                 <section data-testid="apd-identity" class="apd-two-col">
                     <h3 class="text-sm font-medium text-muted-foreground sm:pt-0.5">
-                        {{ t(K + "sectionIdentity") }}
+                        {{ t(`${K}sectionIdentity`) }}
                     </h3>
                     <dl class="space-y-1 text-sm">
                         <div class="flex items-center gap-2">
                             <dt class="w-20 shrink-0 text-muted-foreground">
-                                {{ t(K + "fieldName") }}
+                                {{ t(`${K}fieldName`) }}
                             </dt>
                             <dd class="flex min-w-0 items-center gap-2">
                                 <span class="truncate font-medium">{{ principal.name }}</span>
@@ -498,14 +498,14 @@ function discardAndClose() {
                                     variant="outline"
                                     data-testid="apd-disabled-badge"
                                 >
-                                    {{ t(K + "stateDisabled") }}
+                                    {{ t(`${K}stateDisabled`) }}
                                 </Badge>
                                 <Badge variant="outline" data-testid="apd-origin">
                                     {{
                                         t(
                                             principal.origin === "SYSTEM_PRESET"
-                                                ? K + "originSystemPreset"
-                                                : K + "originUser",
+                                                ? `${K}originSystemPreset`
+                                                : `${K}originUser`,
                                         )
                                     }}
                                 </Badge>
@@ -513,7 +513,7 @@ function discardAndClose() {
                         </div>
                         <div class="flex items-center gap-2">
                             <dt class="w-20 shrink-0 text-muted-foreground">
-                                {{ t(K + "fieldCreatedAt") }}
+                                {{ t(`${K}fieldCreatedAt`) }}
                             </dt>
                             <dd>{{ formatDate(principal.createdAt) }}</dd>
                         </div>
@@ -540,7 +540,7 @@ function discardAndClose() {
                 <!-- 模型意图（可写；instance 层只读） -->
                 <section data-testid="apd-model" class="space-y-2" :data-dirty="modelDirty">
                     <h3 class="text-sm font-medium text-muted-foreground sm:pt-0.5">
-                        {{ t(K + "sectionModel") }}
+                        {{ t(`${K}sectionModel`) }}
                     </h3>
                     <div class="flex justify-end">
                         <Button
@@ -552,7 +552,7 @@ function discardAndClose() {
                             @click="resetModel"
                         >
                             <RotateCcw class="size-3.5" aria-hidden="true" />
-                            {{ t(K + "reset") }}
+                            {{ t(`${K}reset`) }}
                         </Button>
                     </div>
                     <div class="space-y-2">
@@ -583,7 +583,7 @@ function discardAndClose() {
                             data-testid="apd-model-legacy"
                         >
                             {{
-                                t(K + "modelLegacyUnmapped", {
+                                t(`${K}modelLegacyUnmapped`, {
                                     provider: modelDraft.provider,
                                     model: modelDraft.model,
                                 })
@@ -591,7 +591,7 @@ function discardAndClose() {
                         </p>
                     </div>
                     <p v-if="bothOrNeitherError" class="text-xs text-destructive" role="alert">
-                        {{ t(K + "modelBothOrNeither") }}
+                        {{ t(`${K}modelBothOrNeither`) }}
                     </p>
                     <!-- 白名单已退役（Agent ↔ 模型多对一）。存量行的
                          `allowedModels` 只做读取兼容，抽屉不再渲染、校验或提交它。 -->
@@ -600,14 +600,14 @@ function discardAndClose() {
                         class="text-xs text-muted-foreground"
                         data-testid="apd-model-unknown"
                     >
-                        {{ t(K + "unknownSectionHint") }}
+                        {{ t(`${K}unknownSectionHint`) }}
                     </p>
                     <span
                         v-if="canEdit('model') && modelDirty"
                         class="text-xs text-amber-600 dark:text-amber-400"
                         data-testid="apd-model-unsaved"
                     >
-                        {{ t(K + "unsaved") }}
+                        {{ t(`${K}unsaved`) }}
                     </span>
                     <div v-if="sectionErrors.model" class="space-y-2">
                         <ErrorBlock :presentation="sectionErrors.model" testid="apd-model-error" />
@@ -620,7 +620,7 @@ function discardAndClose() {
                             :disabled="modelSaving"
                             @click="saveModel"
                         >
-                            {{ t(K + "retry") }}
+                            {{ t(`${K}retry`) }}
                         </Button>
                     </div>
                 </section>
@@ -632,14 +632,14 @@ function discardAndClose() {
                     :data-dirty="delegationDirty"
                 >
                     <h3 class="text-sm font-medium text-muted-foreground sm:pt-0.5">
-                        {{ t(K + "sectionDelegation") }}
+                        {{ t(`${K}sectionDelegation`) }}
                     </h3>
                     <p
                         v-if="isUnknown('delegation')"
                         class="text-xs text-muted-foreground"
                         data-testid="apd-delegation-unknown"
                     >
-                        {{ t(K + "unknownSectionHint") }}
+                        {{ t(`${K}unknownSectionHint`) }}
                     </p>
                     <DelegationPolicyFields
                         v-else
@@ -658,17 +658,17 @@ function discardAndClose() {
                         />
                         <div class="min-w-0">
                             <p class="text-sm font-medium">
-                                {{ t(K + "acceptsDelegationLabel") }}
+                                {{ t(`${K}acceptsDelegationLabel`) }}
                             </p>
                             <p
                                 v-if="acceptsDelegationUnknown"
                                 class="text-xs text-muted-foreground"
                                 data-testid="apd-accepts-delegation-unknown"
                             >
-                                {{ t(K + "acceptsDelegationUnknown") }}
+                                {{ t(`${K}acceptsDelegationUnknown`) }}
                             </p>
                             <p v-else class="text-xs text-muted-foreground">
-                                {{ t(K + "acceptsDelegationHint") }}
+                                {{ t(`${K}acceptsDelegationHint`) }}
                             </p>
                         </div>
                     </div>
@@ -677,7 +677,7 @@ function discardAndClose() {
                         class="text-xs text-amber-600 dark:text-amber-400"
                         data-testid="apd-delegation-unsaved"
                     >
-                        {{ t(K + "unsaved") }}
+                        {{ t(`${K}unsaved`) }}
                     </span>
                     <div v-if="sectionErrors.delegation" class="space-y-2">
                         <ErrorBlock
@@ -693,7 +693,7 @@ function discardAndClose() {
                             :disabled="delegationSaving"
                             @click="saveDelegation"
                         >
-                            {{ t(K + "retry") }}
+                            {{ t(`${K}retry`) }}
                         </Button>
                     </div>
                 </section>
@@ -701,7 +701,7 @@ function discardAndClose() {
                 <!-- 记忆（可写；instance 层只读）：纯布尔 ⇒ 翻转即写，没有保存按钮。 -->
                 <section data-testid="apd-memory" class="space-y-2">
                     <h3 class="text-sm font-medium text-muted-foreground">
-                        {{ t(K + "sectionMemory") }}
+                        {{ t(`${K}sectionMemory`) }}
                     </h3>
                     <div class="flex items-center gap-2">
                         <Switch
@@ -713,11 +713,11 @@ function discardAndClose() {
                             class="text-xs text-muted-foreground"
                             data-testid="apd-memory-instant-hint"
                         >
-                            {{ memorySaving ? t(K + "saving") : t(K + "memoryInstantHint") }}
+                            {{ memorySaving ? t(`${K}saving`) : t(`${K}memoryInstantHint`) }}
                         </span>
                     </div>
                     <p v-if="memoryTypesMissing" class="text-xs text-muted-foreground">
-                        {{ t(K + "memoryTypesMissing") }}
+                        {{ t(`${K}memoryTypesMissing`) }}
                     </p>
                     <div v-if="sectionErrors.memory" class="space-y-2">
                         <ErrorBlock
@@ -733,7 +733,7 @@ function discardAndClose() {
                             :disabled="memorySaving"
                             @click="retryMemory"
                         >
-                            {{ t(K + "retry") }}
+                            {{ t(`${K}retry`) }}
                         </Button>
                     </div>
                 </section>
@@ -778,10 +778,10 @@ function discardAndClose() {
                     class="space-y-2 rounded-md border border-destructive/30 p-3"
                 >
                     <h3 class="text-sm font-medium text-destructive">
-                        {{ t(K + "sectionDanger") }}
+                        {{ t(`${K}sectionDanger`) }}
                     </h3>
                     <p class="text-xs leading-5 text-muted-foreground">
-                        {{ t(K + "disableDesc") }}
+                        {{ t(`${K}disableDesc`) }}
                     </p>
                     <Button
                         type="button"
@@ -790,7 +790,7 @@ function discardAndClose() {
                         data-testid="apd-disable"
                         @click="disableConfirmOpen = true"
                     >
-                        {{ t(K + "disable") }}
+                        {{ t(`${K}disable`) }}
                     </Button>
                     <ErrorBlock
                         v-if="disableError"
@@ -828,7 +828,7 @@ function discardAndClose() {
                         class="text-xs text-muted-foreground"
                         data-testid="apd-save-all-hint"
                     >
-                        {{ t(K + "saveAllPending", { count: pendingSectionCount }) }}
+                        {{ t(`${K}saveAllPending`, { count: pendingSectionCount }) }}
                     </span>
                     <Button
                         type="button"
@@ -837,7 +837,7 @@ function discardAndClose() {
                         :disabled="groupSaveBlocked"
                         @click="saveDirtySections"
                     >
-                        {{ groupSaving ? t(K + "saving") : t(K + "saveAll") }}
+                        {{ groupSaving ? t(`${K}saving`) : t(`${K}saveAll`) }}
                     </Button>
                 </DialogFooter>
             </div>
@@ -852,15 +852,15 @@ function discardAndClose() {
                 >
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {{ t(K + "disableConfirmTitle", { name: principal?.name ?? "" }) }}
+                            {{ t(`${K}disableConfirmTitle`, { name: principal?.name ?? "" }) }}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            {{ t(K + "disableConfirmDesc") }}
+                            {{ t(`${K}disableConfirmDesc`) }}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel :disabled="disabling">
-                            {{ t(K + "cancel") }}
+                            {{ t(`${K}cancel`) }}
                         </AlertDialogCancel>
                         <!-- 不用 AlertDialogAction：它无条件关弹窗；失败要留在原地呈现错误面。 -->
                         <Button
@@ -870,7 +870,7 @@ function discardAndClose() {
                             :disabled="disabling"
                             @click="confirmDisable"
                         >
-                            {{ disabling ? t(K + "disabling") : t(K + "disable") }}
+                            {{ disabling ? t(`${K}disabling`) : t(`${K}disable`) }}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -883,14 +883,14 @@ function discardAndClose() {
             >
                 <AlertDialogContent data-testid="apd-unsaved-confirm">
                     <AlertDialogHeader>
-                        <AlertDialogTitle>{{ t(K + "unsavedConfirmTitle") }}</AlertDialogTitle>
+                        <AlertDialogTitle>{{ t(`${K}unsavedConfirmTitle`) }}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            {{ t(K + "unsavedConfirmDesc") }}
+                            {{ t(`${K}unsavedConfirmDesc`) }}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel data-testid="apd-unsaved-keep">
-                            {{ t(K + "unsavedKeep") }}
+                            {{ t(`${K}unsavedKeep`) }}
                         </AlertDialogCancel>
                         <Button
                             type="button"
@@ -898,7 +898,7 @@ function discardAndClose() {
                             data-testid="apd-unsaved-discard"
                             @click="discardAndClose"
                         >
-                            {{ t(K + "unsavedDiscard") }}
+                            {{ t(`${K}unsavedDiscard`) }}
                         </Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
