@@ -78,7 +78,10 @@ public class SecurityConfig {
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     String requestId = java.util.UUID.randomUUID().toString();
                     response.setHeader("X-Request-Id", requestId);
-                    response.getWriter().write("{\"type\":\"https://xihe.dev/problems/authorization-required\",\"title\":\"Authorization required\",\"status\":401,\"code\":\"AUTHORIZATION_REQUIRED\",\"detail\":\"Authorization required\",\"requestId\":\"" + requestId + "\"}");
+                    response.getWriter().write(
+                            "{\"type\":\"https://xihe.dev/problems/authorization-required\",\"title\":\"Authorization required\",\"status\":401,"
+                                    + "\"code\":\"AUTHORIZATION_REQUIRED\",\"detail\":\"Authorization required\","
+                                    + "\"requestId\":\"" + requestId + "\"}");
                 })
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
                     response.setContentType("application/problem+json");
@@ -86,7 +89,9 @@ public class SecurityConfig {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     String requestId = java.util.UUID.randomUUID().toString();
                     response.setHeader("X-Request-Id", requestId);
-                    response.getWriter().write("{\"type\":\"https://xihe.dev/problems/forbidden\",\"title\":\"Forbidden\",\"status\":403,\"code\":\"FORBIDDEN\",\"detail\":\"Access denied\",\"requestId\":\"" + requestId + "\"}");
+                    response.getWriter().write("{\"type\":\"https://xihe.dev/problems/forbidden\",\"title\":\"Forbidden\","
+                            + "\"status\":403,\"code\":\"FORBIDDEN\",\"detail\":\"Access denied\","
+                            + "\"requestId\":\"" + requestId + "\"}");
                 })
             )
             .authorizeHttpRequests(auth -> auth

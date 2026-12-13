@@ -18,6 +18,9 @@
  * 存量只减不增：默认对照 `scripts/form-validation-baseline.json`（随仓库分发）。
  * 新增未接入输入 ⇒ exit 1；基线只允许通过 `--write-baseline` **收缩**（拒绝增长）。
  *
+ * 基线条目必须在当前树上仍成立：条目已消失（stale）⇒ `E_BASELINE_STALE` + exit 1，
+ * 不再只打 NOTE。理由：条目对应缺陷修好后条目不删，门对那个文件从此再也不报警。
+ *
  * 已知盲区（诚实登记）：① 只扫产品面 `src/**`，排除 `src/components/ui/**`（vendor
  * 原语透传包装）与 `src/preview/**`；② 自定义 fixed modal 若既不是已知容器标签、也没有
  * `<label>` 祖先，会漏判 —— 漏判方向是「少报」，不会误伤已接入字段；③ 只判标记与导入，
@@ -25,8 +28,8 @@
  *
  * 用法：node scripts/check-form-validation.mjs [--json] [--baseline <path>]
  *        [--write-baseline] [--selftest]
- * 退出码：0 基线内 / 1 新增未接入或 write-baseline 试图增长 / 2 用法或环境错误 /
- *         selftest 不符 1。
+ * 退出码：0 基线内 / 1 新增未接入、write-baseline 试图增长或基线含已消失条目
+ *         / 2 用法或环境错误 / selftest 不符 1。
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -407,23 +410,28 @@ function main(argv) {
                 2,
             ),
         );
-        return added.length === 0 ? 0 : 1;
+        return added.length === 0 && stale.length === 0 ? 0 : 1;
     }
 
     console.log(
         `FORM-VALIDATION files=${result.files} controlled=${result.controlled} ` +
             `violations=${result.sites.length} baseline=${baseline.entries.length}`,
     );
-    if (stale.length > 0) {
-        console.log(
-            `NOTE 基线有 ${stale.length} 条已消失（可收缩，未自动改写；需要时跑 --write-baseline）`,
-        );
-    }
     if (added.length > 0) {
         console.error(`FAIL 新增 ${added.length} 个未接入共享校验器的受控输入：`);
         for (const site of added) console.error(`  ${formatSite(site)}`);
-        return 1;
     }
+    if (stale.length > 0) {
+        console.error(
+            `FAIL E_BASELINE_STALE: 基线有 ${stale.length} 条已消失 —— 基线条目必须在当前树上仍成立；` +
+                "条目消失即「该缺陷已修好」，留着的后果是门对那个文件再也不报警。" +
+                "确认后跑 --write-baseline 收缩（只减不增）。",
+        );
+        for (const entry of stale) {
+            console.error(`  E_BASELINE_STALE ${entry.file}:${entry.line} key=${entry.key}`);
+        }
+    }
+    if (added.length > 0 || stale.length > 0) return 1;
     console.log("OK 基线内：没有新增未接入输入");
     return 0;
 }

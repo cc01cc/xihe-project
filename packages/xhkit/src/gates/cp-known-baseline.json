@@ -1,5 +1,0 @@
-{
-  "reviewedAt": "2026-11-10",
-  "note": "2026-11-10 二次评审：6 条全部修绿（BL-566/BL-567，caad9dab4），entries 归零。首次登记的 6 条在当时的树（6 红）上是正确的；本条目覆盖它，因为基线的判据是「entries == 当前树的红」——条目转绿必须删，否则门会拿到 6 expired。候选项里 3 条环境前置（ContextEventReadContractIntegrationTest 缺 -Dxihe.context.python）不入基线，补前置即绿。下一次出现真红时按同一判据登记，勿留过期条目。",
-  "entries": []
-}

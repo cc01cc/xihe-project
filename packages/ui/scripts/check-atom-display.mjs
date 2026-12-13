@@ -16,13 +16,16 @@
  * 已有 surface（审批弹窗 / 审计 / 授权总览 / 工具面）尚未迁移，登记在基线里逐条计数；
  * 任何一处**新增**裸显都会红。
  *
+ * 基线条目必须在当前树上仍成立：条目已消失（scan 中 now 0）⇒ `E_BASELINE_STALE` + exit 1，
+ * 不再只打 STALE 提示。理由：条目对应 surface 迁移完成后条目不删，门对该文件从此不再报警。
+ *
  * 用法：
  *   node packages/ui/scripts/check-atom-display.mjs
  *   node packages/ui/scripts/check-atom-display.mjs --json .tmp/atom-display.json
  *   node packages/ui/scripts/check-atom-display.mjs --write-baseline   # 只在确认存量后手工用
  *   node packages/ui/scripts/check-atom-display.mjs --selftest
  *
- * 退出码：0 无回归；1 有新命中；2 结构/IO 错误。
+ * 退出码：0 无回归；1 有新命中或基线含已消失条目（stale）；2 结构/IO 错误。
  */
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
@@ -223,16 +226,22 @@ async function main() {
     console.log(
         `[atom-display] scanned=${collected.scannedFiles} raw atom interpolations: ${collected.rows.length}`,
     );
-    for (const shrunkSig of shrunk) {
-        console.log(`  STALE baseline entry (now 0, delete it): ${shrunkSig}`);
+    if (shrunk.length > 0) {
+        console.error(
+            `[atom-display] FAIL E_BASELINE_STALE: 基线有 ${shrunk.length} 条已消失 —— ` +
+                "基线条目必须在当前树上仍成立；surface 已迁移就删掉条目（--write-baseline 收缩）。",
+        );
+        for (const shrunkSig of shrunk) {
+            console.error(`  E_BASELINE_STALE ${shrunkSig}`);
+        }
     }
     for (const row of regressions) {
         console.log(`  NEW/INCREASED ${row.sig} (now ${row.count}, baseline ${row.allowed})`);
     }
     if (regressions.length > 0) {
         console.error(`[atom-display] ${regressions.length} regression(s)`);
-        return 1;
     }
+    if (regressions.length > 0 || shrunk.length > 0) return 1;
     console.log("[atom-display] PASS (no new raw atom display)");
     return 0;
 }

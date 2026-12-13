@@ -77,7 +77,9 @@ class HealthMonitorTest {
             exchange.close();
             return;
         }
-        write(exchange, "{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"rev-1\",\"verifiedAt\":\"2026-09-05T13:00:00Z\",\"version\":\"0.1.0\",\"commit\":\"b0c68ddf\",\"framework\":\"langgraph\"}");
+        write(exchange, "{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\","
+                + "\"configRevision\":\"rev-1\",\"verifiedAt\":\"2026-09-05T13:00:00Z\","
+                + "\"version\":\"0.1.0\",\"commit\":\"b0c68ddf\",\"framework\":\"langgraph\"}");
     }
     private void serveRuntimeHealth(HttpExchange exchange) throws IOException {
         write(exchange, "{\"status\":\"ready\",\"deviceId\":\"dev-1\",\"version\":\"0.1.0\",\"commit\":\"b0c68ddf\"}");

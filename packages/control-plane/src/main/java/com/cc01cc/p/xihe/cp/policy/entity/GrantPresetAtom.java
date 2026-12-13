@@ -7,7 +7,10 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "grant_preset_atoms")
-public class GrantPresetAtom { // OK: JPA @Entity — the no-arg constructor is required by the persistence spec and the others are convenience builders; Spring never instantiates entities, so @Autowired does not apply here
+// OK: JPA @Entity — the no-arg constructor is required by the persistence spec
+// and the others are convenience builders; Spring never instantiates entities,
+// so @Autowired does not apply here
+public class GrantPresetAtom {
     @EmbeddedId
     private GrantPresetAtomId id;
     public GrantPresetAtom() {

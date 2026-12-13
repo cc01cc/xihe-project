@@ -23,38 +23,12 @@
     <property name="max" value="200"/>
   </module>
 
-  <!-- ===== task-1043 / task-1213 存量登记（只许缩短）=====
-       每个条目只抑制该文件实际命中的检查项，未命中的检查仍对其生效。
-       每条抑制前必须有 `baseline:` 注释，携带数值基线
-       （path / lines / maxLine / threshold / lineThreshold / date / shrinkTo / checks）。
-       对账脚本已下线（xhkit 长度门随 4c67bbb2a 移除）：现在只有 checkstyle 的 FileLength
-       在拦，baseline: 注释是人工登记，缩短文件后应同步收紧 lines/date。
-       抑制只减不增：缩短文件后同步收紧 lines/date。 -->
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/SecurityConfig.java lines=243 maxLine=276 threshold=500 lineThreshold=200 date=2026-11-27 shrinkTo=CP-71 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]SecurityConfig\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/entity/GrantPreset.java lines=68 maxLine=217 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-73 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]GrantPreset\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/entity/GrantPresetAtom.java lines=32 maxLine=221 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-75 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]GrantPresetAtom\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/entity/GrantPresetAtomId.java lines=46 maxLine=268 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-74 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]GrantPresetAtomId\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/policy/entity/GrantPresetBinding.java lines=71 maxLine=224 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-72 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]GrantPresetBinding\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
+  <!-- task-1043 / task-1213 存量登记：已清零。
+       Every main-source file is ≤500 lines and ≤200 columns, so there are no
+       FileLength or LineLength exemptions left. New files are held to both
+       thresholds, and a regression is a plain gate failure instead of a
+       registered allowance.
+       对账由 check-cp-baseline.mts 的 checkstyle 模式承担，随 lint:cp 每轮执行。 -->
 
   <module name="TreeWalker">
     <!-- task-1043: function-length proxy. Same ratchet: oversized existing

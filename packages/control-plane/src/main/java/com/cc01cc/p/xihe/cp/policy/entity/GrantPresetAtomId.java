@@ -7,7 +7,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Embeddable
-public class GrantPresetAtomId implements Serializable { // OK: JPA @Embeddable composite key — the no-arg constructor is required by the persistence spec and the second is a convenience builder; Spring never instantiates embeddables, so @Autowired does not apply here
+// OK: JPA @Embeddable composite key — the no-arg constructor is required by the
+// persistence spec and the second is a convenience builder; Spring never
+// instantiates embeddables, so @Autowired does not apply here
+public class GrantPresetAtomId implements Serializable {
     @Column(name = "role_id", columnDefinition = "uuid")
     private UUID roleId;
     @Column(name = "action_class", length = 64)

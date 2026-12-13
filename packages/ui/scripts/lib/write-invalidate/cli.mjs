@@ -133,7 +133,14 @@ export function main(runSelftest) {
         for (const item of result.over) {
             console.log(`FAIL ${item.key} (+${item.count - item.allowed})`);
         }
-        for (const item of result.stale) console.log(`STALE ${item}`);
+        if (result.stale.length > 0) {
+            console.error(
+                `FAIL E_BASELINE_STALE: ${result.stale.length} 条基线条目在当前树上已不存在 — ` +
+                    "基线条目必须仍成立；消失即「这条短路已修好」，留着的后果是门对该调用点不再报警" +
+                    "（收缩基线后重跑）",
+            );
+            for (const item of result.stale) console.error(`  E_BASELINE_STALE ${item}`);
+        }
     }
     if (allStale) {
         console.error(
@@ -146,6 +153,6 @@ export function main(runSelftest) {
         );
         return 1;
     }
-    if (result.over.length > 0) return 1;
+    if (result.over.length > 0 || result.stale.length > 0) return 1;
     return 0;
 }

@@ -234,7 +234,10 @@ class ForkPropagationTest extends AbstractIntegrationTest {
         parent.setId(UUID.randomUUID());
         parent.setModelProvider("openai");
         parent.setModelName("gpt-test");
-        ChatBindingTestSupport.bind(parent, ChatBindingTestSupport.ensureChatConnection(providerConnectionRepository, "USER", userId, "fork-openai-" + UUID.randomUUID().toString().substring(0, 8), "openai"), apiRequestTemplates);
+        ChatBindingTestSupport.bind(parent,
+                ChatBindingTestSupport.ensureChatConnection(providerConnectionRepository, "USER", userId,
+                        "fork-openai-" + UUID.randomUUID().toString().substring(0, 8), "openai"),
+                apiRequestTemplates);
         parent = sessionRepository.saveAndFlush(parent);
         bindPrimaryParticipant(parent.getId().toString(), principalId.toString());
         String sourceId = parent.getId().toString();

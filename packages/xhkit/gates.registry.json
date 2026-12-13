@@ -70,7 +70,11 @@
         ]
       },
       "mode": "enforce",
-      "command": "'mvn checkstyle:check \"-Dxihe.build.suffix=-lint\"'"
+      "command": "mvn checkstyle:check \"-Dxihe.build.suffix=-lint\" && node ../xhkit/src/gates/check-cp-baseline.mts --checkstyle",
+      "commands": [
+        "mvn checkstyle:check \"-Dxihe.build.suffix=-lint\"",
+        "node ../xhkit/src/gates/check-cp-baseline.mts --checkstyle"
+      ]
     },
     {
       "id": "lint:runtime",

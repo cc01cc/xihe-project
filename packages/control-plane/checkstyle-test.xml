@@ -26,23 +26,10 @@
     <property name="max" value="200"/>
   </module>
 
-  <!-- ===== task-1043 / task-1213 测试域存量登记（只许缩短）=====
-       每个条目只抑制该文件实际命中的检查项。
-       每条抑制前必须有 `baseline:` 注释，携带数值基线
-       （path / lines / maxLine / threshold / lineThreshold / date / shrinkTo / checks），
-       对账脚本已下线（xhkit 长度门随 4c67bbb2a 移除）：只有 FileLength 在拦，
-       缩短文件后应同步收紧 lines/date。
-       抑制只减不增：缩短文件后同步收紧 lines/date。 -->
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java lines=435 maxLine=229 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-70-task-1373已减实测435行余量在行宽229 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ForkPropagationTest\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/status/HealthMonitorTest.java lines=93 maxLine=233 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-76 checks=LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]HealthMonitorTest\.java$"/>
-      <property name="checks" value="LineLength"/>
-    </module>
+  <!-- task-1043 / task-1213 测试域存量登记：已清零。
+       Every test file is ≤800 lines and ≤200 columns, so no exemptions
+       remain; a regression is a plain gate failure.
+       对账由 check-cp-baseline.mts 的 checkstyle 模式承担，随 lint:cp 执行。 -->
 
   <module name="TreeWalker">
     <!-- task-1043: test method-length proxy, same ratchet direction. -->
