@@ -41,7 +41,7 @@ pnpm run build
 ## 跨层、i18n 与布局不变式
 
 - **四层同波同步**：API、SSE 事件、TS types、Pinia store、i18n 字段以 OpenAPI/inventory 为准，禁止 UI 私自重命名；跨模块改动按 `xc-cross-cutting-checklist` 对齐。
-- **i18n 唯一根键与占位**：同一 locale 下 `messages/<域>.ts` 顶层键根必须全局唯一（`pnpm run gate:i18n-key-invariant` 防静默覆盖）；Vue `t()` 禁止含 `{...}` placeholder。
+- **i18n 唯一根键与占位**：同一 locale 下 `messages/<域>.ts` 顶层键根必须全局唯一（撞根由 `flatten` 的合并即抛兜住，`pnpm run gate:i18n-key-invariant` 再从源码派生键、比对 `t()` 用法并点名到行）；Vue `t()` 禁止含 `{...}` placeholder。
 - **语言切换唯一入口**：统一走 `src/i18n/locale.ts#applyLocale` 与 `useSettingsStore().setLanguage`（落 `xihe-language` raw 字符串），业务代码禁直接改 `i18n.global.locale` 或 `<html lang>`。
 - **注意力预算**：按“多常用/多不可逆/多难发现”分配彩色权重（主 CTA/焦点环每屏 ≤2，危险红每屏 ≤1 仅确认态）；focus 须环形轮廓且与 hover 可区分。
 - **页面高度链**：桌面 `/workspace/*` 路由页挂在 `data-testid=workspace-route-viewport`（`min-h-0 flex-1 overflow-y-auto`），会话列与 `ChatPanel` 逐层 `min-h-0`/`flex-1`，禁 `h-full` 顶出视口。

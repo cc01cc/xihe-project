@@ -32,7 +32,7 @@
         "selftest:ui-locale": "node scripts/check-locale-normalized.mjs --selftest",
         "selftest:form-validation": "node scripts/check-form-validation.mjs --selftest",
         "selftest:session-shell": "node scripts/check-session-shell.mjs --selftest",
-        "selftest:atom-display": "node scripts/check-atom-display.mjs --selftest",
+        "selftest:atom-display": "node scripts/check-atom-display.mjs --selftest && node scripts/check-i18n-key-invariant.mjs --selftest",
         "selftest:gate-docs-sync": "node --test scripts/check-gate-docs-sync.test.mjs",
         "gate:reka-tab-patch": "node scripts/check-reka-select-tab-patch.mjs --upstream",
         "selftest:reka-tab-patch": "node --test scripts/check-reka-select-tab-patch.test.mjs",
