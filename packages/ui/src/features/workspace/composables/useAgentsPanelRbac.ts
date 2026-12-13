@@ -1,6 +1,8 @@
 import { computed } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import { logger } from "../../../lib/logger";
+import { fetchPresetsFor, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import {
     ApiError,
     api,
@@ -20,6 +22,7 @@ export function useAgentsPanelRbac(opts: {
     canManageWorkspaceAgents: () => boolean | null;
 }) {
     const t = useT();
+    const queryClient = useQueryClient();
     const {
         rbacPrincipalId,
         agentRoles,
@@ -70,8 +73,11 @@ export function useAgentsPanelRbac(opts: {
             agentRoles.value = roles;
             agentSkills.value = skills;
             rbacState.value = "ready";
-            const presetsCatalog = await api
-                .listPresets(opts.workspaceId())
+            const presetsCatalog = await queryClient
+                .query({
+                    queryKey: rbacQueryKeys.presetsFor(opts.workspaceId()),
+                    queryFn: () => fetchPresetsFor(opts.workspaceId()),
+                })
                 .catch((cause: unknown) => {
                     logger.warn("Workspace agent role catalog failed", cause);
                     return [];

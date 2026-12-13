@@ -173,6 +173,9 @@ actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO
   审计面（授权总览）用 `staleTime: 0` 保「每次读最新」，但仍写同一个键，所以后续打开的面板拿到的是刚读到的那份。
 - 静态目录按**新鲜期**而不是时间猜：提供方目录（`GET /provider-catalog`）与 `api-input-types` 是部署内静态数据，
   四个组件原先各拉一遍；现在共用 `providerCatalogQueryKeys` 并给 `PROVIDER_CATALOG_STALE_MS`（5 分钟），判据见 `providerQueries.spec.ts`（并发只 1 个请求 / 新鲜期 0 个 / 失效后 1 个）。
+- 角色预设目录按**作用域**分键：实例作用域 `rbacQueryKeys.presets()`（角色页面、单元写入面板、成员抽屉工作区段共用），
+  工作区作用域 `presetsFor(workspaceId)`（键里带 workspaceId，两个工作区不互相顶掉）。写后必须先 `invalidateQueries(rbacQueryKeys.all)` 再重载，
+  否则 30s 新鲜期会把「刚删/刚改的旧目录」当成新结果 —— 这条由 `RolesView.spec.ts`（删角色后 `listPresets` 必须再取一次）钉住。
 - **懒加载树也走同一条查询线**：组织单元树的根、每一层子级与子树内名搜各有一个键（`orgUnitQueryKeys.roots/children/search`）。
   此前树面板与成员表名字解析之间靠一张模块级 `inflightChildren` 表去重（各自完成即删），现在删除那张表 —— 请求去重与跨调用方共享由缓存承担，
   两套去重并存只会让人不知道该信哪一套。写后作废也只剩一条路径：清本地 item 子层 + `invalidateQueries(orgUnitQueryKeys.all)`。

@@ -12,10 +12,13 @@ import { defineComponent, h } from "vue";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../../i18n";
+import { createQueryClient } from "../../../lib/queryClient";
+import { fetchPresets, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import { useOrgMemberGuards } from "../composables/useOrgMemberGuards";
 import type { useAuthStore } from "../../../stores/auth";
 
 const BINDINGS_PATH = "/api/v1/bindings?scope=instance";
+const PRESETS_PATH = "/api/v1/presets";
 
 const AUTH_STUB = {
     user: { id: "u-self" },
@@ -46,15 +49,19 @@ function mockFetch() {
             typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const url = new URL(raw, "http://localhost");
         calls.push(url.pathname + url.search);
+        const body =
+            url.pathname === PRESETS_PATH
+                ? { presets: [{ id: "r-1", name: "reader", displayName: "读者", atoms: [] }] }
+                : {
+                      scopeType: "INSTANCE",
+                      scopeId: null,
+                      bindings: [SUPER_ADMIN_BINDING],
+                  };
         return Promise.resolve(
-            new Response(
-                JSON.stringify({
-                    scopeType: "INSTANCE",
-                    scopeId: null,
-                    bindings: [SUPER_ADMIN_BINDING],
-                }),
-                { status: 200, headers: { "content-type": "application/json" } },
-            ),
+            new Response(JSON.stringify(body), {
+                status: 200,
+                headers: { "content-type": "application/json" },
+            }),
         );
     });
 }
@@ -100,5 +107,21 @@ describe("实例绑定读面：多处挂载只取一次", () => {
             expect(guards.removeReason(member)).toBe(i18n.global.t("orgMembers.guardSuperAdmin")),
         );
         probe.unmount();
+    });
+});
+
+describe("角色预设目录：跨面板共用一份缓存", () => {
+    it("两处并发读只发 1 个 GET /presets", async () => {
+        mockFetch();
+        const client = createQueryClient();
+        const options = {
+            queryKey: rbacQueryKeys.presets(),
+            queryFn: fetchPresets,
+        };
+
+        const [first, second] = await Promise.all([client.query(options), client.query(options)]);
+
+        expect(calls.filter((path) => path === PRESETS_PATH)).toHaveLength(1);
+        expect(first).toEqual(second);
     });
 });

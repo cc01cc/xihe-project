@@ -14,8 +14,11 @@ export const rbacQueryKeys = {
     all: ["rbac"] as const,
     /** 实例级角色绑定（含 subjectId → roleId，成员护栏据此认出 SUPER_ADMIN）。 */
     instanceBindings: () => [...rbacQueryKeys.all, "instanceBindings"] as const,
-    /** 角色预设目录（绑定行的 roleId → 预设名/原子）。 */
+    /** 实例作用域的角色预设目录（绑定行的 roleId → 预设名/原子）。 */
     presets: () => [...rbacQueryKeys.all, "presets"] as const,
+    /** 工作区作用域的预设目录：键里带 workspaceId，两个工作区不会互相顶掉。 */
+    presetsFor: (workspaceId: string) =>
+        [...rbacQueryKeys.all, "presets", "workspace", workspaceId] as const,
 };
 
 export function fetchInstanceBindings(): Promise<ApiBindingSet> {
@@ -24,4 +27,8 @@ export function fetchInstanceBindings(): Promise<ApiBindingSet> {
 
 export function fetchPresets(): Promise<ApiPreset[]> {
     return api.listPresets();
+}
+
+export function fetchPresetsFor(workspaceId: string): Promise<ApiPreset[]> {
+    return api.listPresets(workspaceId);
 }

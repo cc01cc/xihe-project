@@ -1,7 +1,9 @@
 import { computed, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 import { logger } from "../../../lib/logger";
+import { fetchPresetsFor, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import { api, type ApiPreset, type WorkspaceAgentBinding } from "../../../composables/api";
 import { grantSourceLabelKey } from "../../../i18n/grantSourceLabels";
 import { presentCauseError } from "../../../lib/errorMessages";
@@ -18,6 +20,7 @@ export function useAgentsPanelCapability(opts: {
     agentErrorMessage: (cause: unknown, forbiddenKey: string, fallbackKey: string) => string;
 }) {
     const t = useT();
+    const queryClient = useQueryClient();
     const runtimeT = useRuntimeT();
     const {
         permissions,
@@ -231,7 +234,10 @@ export function useAgentsPanelCapability(opts: {
     async function loadPresetCandidates(): Promise<void> {
         if (roleCandidates.value.length > 0) return;
         try {
-            const presets = await api.listPresets(opts.workspaceId());
+            const presets = await queryClient.query({
+                queryKey: rbacQueryKeys.presetsFor(opts.workspaceId()),
+                queryFn: () => fetchPresetsFor(opts.workspaceId()),
+            });
             // 与 RBAC 区同一过滤口径：agent 主体不可授予的原子整行剔除。
             roleCandidates.value = presets.filter(
                 (preset) => !preset.atoms.some((atom) => atom.agentPrincipalForbidden),

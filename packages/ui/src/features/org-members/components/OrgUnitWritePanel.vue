@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
@@ -28,6 +29,7 @@ import {
     type ApiOrgUnitNode,
     type ApiPreset,
 } from "../../../composables/api";
+import { fetchPresets, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import { useAuthStore } from "../../../stores/auth";
 import { orgUnitNames } from "../composables/useOrgUnitTree";
 import {
@@ -57,6 +59,8 @@ import OrgUnitWriteActions from "./OrgUnitWriteActions.vue";
  * </ul>
  */
 const props = defineProps<{ unit: ApiOrgUnitNode | null }>();
+
+const queryClient = useQueryClient();
 const emit = defineEmits<{ written: [kind: OrgWriteKind] }>();
 const t = useT();
 const auth = useAuthStore();
@@ -174,7 +178,10 @@ async function loadRoles(): Promise<void> {
     roleLoading.value = true;
     roleError.value = "";
     try {
-        roleCatalog.value = await api.listPresets();
+        roleCatalog.value = await queryClient.query({
+            queryKey: rbacQueryKeys.presets(),
+            queryFn: fetchPresets,
+        });
     } catch (cause) {
         roleError.value =
             cause instanceof ApiError

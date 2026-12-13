@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT, widenTranslate } from "@/i18n/useT";
 import {
     api,
@@ -10,6 +11,7 @@ import {
 } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
 import { logger } from "../../lib/logger";
+import { fetchPresets, rbacQueryKeys } from "../../composables/queries/rbacQueries";
 import { presetErrorMessage } from "../../components/settings/roleErrorMessages";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
@@ -54,6 +56,7 @@ import {
  */
 const t = useT();
 const auth = useAuthStore();
+const queryClient = useQueryClient();
 /**
  * CP gates this face on the `MANAGE_ROLES` action atom
  * (`RoleController:52-53`, `BindingController:35-36`), not on the `instance:admin` capability.
@@ -108,7 +111,7 @@ async function loadAll() {
     try {
         const [loadedCatalog, loadedPresets] = await Promise.all([
             api.presetsCatalog(),
-            api.listPresets(),
+            queryClient.query({ queryKey: rbacQueryKeys.presets(), queryFn: fetchPresets }),
         ]);
         catalog.value = loadedCatalog;
         presets.value = loadedPresets;
@@ -156,6 +159,7 @@ async function submitEditor(payload: ApiPresetWrite) {
             notice.value = t("settings.presetsSavedCreated");
         }
         editorOpen.value = false;
+        await queryClient.invalidateQueries({ queryKey: rbacQueryKeys.all });
         await loadAll();
     } catch (cause) {
         error.value = presetErrorMessage(cause, widenTranslate(t));
@@ -173,6 +177,7 @@ async function confirmDelete() {
         await api.deletePreset(target.id);
         notice.value = t("settings.presetsDeleted", { name: target.displayName || target.name });
         deleteTarget.value = null;
+        await queryClient.invalidateQueries({ queryKey: rbacQueryKeys.all });
         await loadAll();
     } catch (cause) {
         // ROLE_IN_USE / SYSTEM_ROLE_IMMUTABLE stay on the page as localized copy — never the detail.

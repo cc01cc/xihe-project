@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import {
@@ -12,6 +13,7 @@ import {
 } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
 import { logger } from "../../../lib/logger";
+import { fetchPresets, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import { workspacePath } from "../../../lib/routes";
 import OrgMemberActivitySection from "./OrgMemberActivitySection.vue";
 import OrgMemberWorkspaceRow from "./OrgMemberWorkspaceRow.vue";
@@ -51,6 +53,8 @@ type Probe = {
 
 /** 一次自动检查的工作区数；「继续检查」按同样步长追加，避免打开抽屉就打出 N 个请求。 */
 const PROBE_STEP = 5;
+
+const queryClient = useQueryClient();
 
 const props = defineProps<{
     member: ApiOrgUnitMember | null;
@@ -122,7 +126,11 @@ function absorbProjection(next: Projection): void {
 
 async function loadPresets(): Promise<void> {
     try {
-        presets.value = await api.listPresets();
+        // 与角色绑定面板/写入面板共用实例预设目录（键族见 rbacQueries）。
+        presets.value = await queryClient.query({
+            queryKey: rbacQueryKeys.presets(),
+            queryFn: fetchPresets,
+        });
     } catch (cause) {
         // 缺少 MANAGE_ROLES 时上限列显示「—」；有效权限仍由投影给出，不因此报错。
         logger.warn("Failed to list presets for the member detail sheet: " + String(cause));
