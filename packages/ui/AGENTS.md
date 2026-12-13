@@ -33,7 +33,7 @@ pnpm run build
 - **oxlint 配置**：`.oxlintrc.json` 只允许**一个** `overrides` 数组（同名键会被 JSON last-wins 静默吞掉）；
   行数档位：源码 ≤500、测试/e2e 支撑 ≤800、`src/i18n/messages/**` ≤900；`<template>` ≤500、`<style>` ≤300（`vue-block`）。
 - **`test:unit` 禁写 `--`**：`pnpm run test:unit <spec…>` 后直接跟路径，传 `--` 会导致 Vitest 静默丢过滤条件跑全量；等价写法 `pnpm exec vitest run <spec>`。
-- **e2e 类型门**：`pnpm run typecheck:e2e` 与 `e2e-typecheck-baseline.json` 比对只拦新增错误；基线只缩不增，修完用 `node scripts/typecheck-e2e.mjs --write-baseline` 收账。
+- **e2e 类型门**：`pnpm run typecheck:e2e` 就是 `vue-tsc --noEmit -p tsconfig.e2e.json`；与 `typecheck:spec` 同为**零容忍**（两个基线文件都不存在，等于空基线）。
 - **单测稳定性**：`CI=1` 串行 3 轮全绿且 `skipped` 恒等、耗时极差 ≤5%；顺序依赖用 `--maxWorkers=1` + `--sequence.shuffle` 至少 3 种子全绿。
 - **async 组件替身**：`defineAsyncComponent` loader 必须返回 `async () => ({ __esModule: true, default: comp })`（裸 `{ default }` 会渲染空注释）；先断言子组件 `exists()` 再测业务。
 - **真实浏览器红线**：焦点/键盘/弹窗/流式交互/过渡改动必须真 Playwright 验收；禁固定 `sleep`/`waitForTimeout`；覆盖移动与桌面 viewport；更新 snapshot 前必须视觉 diff review。
