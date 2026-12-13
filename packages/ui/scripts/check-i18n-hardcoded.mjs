@@ -11,15 +11,16 @@
  * `<script>` / `<style>`, `__tests__` and `preview` directories, `src/i18n/index.ts`
  * (not a template anyway). No regex scanning of source text.
  *
- * Allowlist: `scripts/i18n-hardcoded-allowlist.json`, keyed by
- * `file:line@text-hash`, each entry carrying `reason` and `owner-task`.
- * Stale entries are red (the list must match the current tree exactly).
+ * 零容忍：没有任何 allowlist / 冻结清单。曾有一份按 `file:line@text-hash` 登记的存量豁免清单，
+ * 2026-12 条目清零后连机制一起删除：
+ * 一个空清单没有任何判断力，只剩「下次又可以往里塞」的入口。现在模板里出现硬编码用户可见文案
+ * 就是红，要么 `t()`，要么把该处变成 `{{ }}` 插值。
  *
  * Usage:
  *   node scripts/check-i18n-hardcoded.mjs                 # check (exit 0/1/2)
  *   node scripts/check-i18n-hardcoded.mjs --json
- *   node scripts/check-i18n-hardcoded.mjs --write-allowlist
- *   options: --root <dir> --allowlist <file>
+ *   node scripts/check-i18n-hardcoded.mjs --selftest
+ *   options: --root <dir>
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -30,38 +31,32 @@ import { compileTemplate, parse } from "vue/compiler-sfc";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = path.resolve(HERE, "..");
 const DEFAULT_ROOT = path.join(UI_ROOT, "src");
-const DEFAULT_ALLOWLIST = path.join(HERE, "i18n-hardcoded-allowlist.json");
 
 const VISIBLE_ATTRS = new Set(["placeholder", "aria-label", "title", "alt"]);
 const SKIP_DIRS = new Set(["__tests__", "preview"]);
 const HAN = /\p{Script=Han}/u;
 const LETTER_OR_NUMBER = /[\p{L}\p{N}]/u;
-const KEY_RE = /^.+:\d+@[0-9a-f]{10}$/;
 
 /**
  * 退出判定：扫描集为空必须 exit 1 —— 「什么都没扫到」与「扫到 0 条命中」
  * 在旧读数上同形。纯函数，供 `--selftest` 直接反证。
  */
-export function verdict({ scannedCount, problems, stale, unallowlisted }) {
+export function verdict({ scannedCount, hits, errors }) {
     if (scannedCount === 0) return 1;
-    return problems > 0 || stale > 0 || unallowlisted > 0 ? 1 : 0;
+    return hits > 0 || errors > 0 ? 1 : 0;
 }
 
 function parseArgs(argv) {
     const out = {
         root: DEFAULT_ROOT,
-        allowlist: DEFAULT_ALLOWLIST,
         json: false,
-        writeAllowlist: false,
         help: false,
     };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
         if (arg === "--json") out.json = true;
-        else if (arg === "--write-allowlist") out.writeAllowlist = true;
         else if (arg === "--help" || arg === "-h") out.help = true;
         else if (arg === "--root") out.root = path.resolve(UI_ROOT, argv[++i]);
-        else if (arg === "--allowlist") out.allowlist = path.resolve(UI_ROOT, argv[++i]);
         else throw new Error(`unknown argument: ${arg}`);
     }
     return out;
@@ -225,58 +220,6 @@ export function scanRoot(root = DEFAULT_ROOT) {
     return { hits: [...byKey.values()], occurrences, errors, scannedFiles: files.length };
 }
 
-export function loadAllowlist(file) {
-    if (!fs.existsSync(file)) return { entries: {}, problems: [] };
-    let parsed;
-    try {
-        parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    } catch (error) {
-        return { entries: {}, problems: [`allowlist is not valid JSON: ${error.message}`] };
-    }
-    const raw = parsed?.entries ?? parsed;
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-        return { entries: {}, problems: ["allowlist must be an object keyed by file:line@hash"] };
-    }
-    const entries = {};
-    const problems = [];
-    for (const [key, value] of Object.entries(raw)) {
-        if (key === "version" || key === "note") continue;
-        if (!KEY_RE.test(key)) {
-            problems.push(`invalid key (expected file:line@10-hex-hash): ${key}`);
-            continue;
-        }
-        const reason = typeof value === "object" ? value?.reason : "";
-        const ownerTask = typeof value === "object" ? value?.["owner-task"] : "";
-        if (typeof reason !== "string" || !reason.trim()) {
-            problems.push(`missing reason: ${key}`);
-        }
-        if (typeof ownerTask !== "string" || !ownerTask.trim()) {
-            problems.push(`missing owner-task: ${key}`);
-        }
-        entries[key] = value;
-    }
-    return { entries, problems };
-}
-
-function writeAllowlist(file, hits, previous) {
-    const entries = {};
-    for (const hit of hits) {
-        entries[hit.key] = previous[hit.key] ?? {
-            reason: "首轮存量硬编码冻结；随各迁移面逐步清零，禁止整目录豁免",
-            "owner-task": "ui-i18n-gate",
-        };
-    }
-    const ordered = {};
-    for (const key of Object.keys(entries).sort()) ordered[key] = entries[key];
-    const payload = {
-        version: 1,
-        note: "template hardcoded-copy baseline: file:line@text-hash; every row needs reason + owner-task",
-        entries: ordered,
-    };
-    fs.writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
-    return Object.keys(ordered).length;
-}
-
 function printText(hit) {
     return `${hit.file}:${hit.line}:${hit.column}  ${hit.text}`;
 }
@@ -285,52 +228,20 @@ function main(argv) {
     if (argv.includes("--selftest")) return selftest();
     const args = parseArgs(argv);
     if (args.help) {
-        console.log(
-            "usage: node scripts/check-i18n-hardcoded.mjs [--json] [--write-allowlist] [--root <dir>] [--allowlist <file>]",
-        );
+        console.log("usage: node scripts/check-i18n-hardcoded.mjs [--json] [--root <dir>]");
         return 0;
     }
     const { hits, occurrences, errors, scannedFiles } = scanRoot(args.root);
-    const allowload = loadAllowlist(args.allowlist);
-
-    if (args.writeAllowlist) {
-        const count = writeAllowlist(args.allowlist, hits, allowload.entries);
-        console.log(
-            `[i18n-hardcoded] wrote ${count} allowlist entries -> ${path.relative(UI_ROOT, args.allowlist)}`,
-        );
-        console.log(
-            `[i18n-hardcoded] hits=${hits.length} occurrences=${occurrences} errors=${errors.length}`,
-        );
-        for (const error of errors) console.error(error);
-        return errors.length ? 2 : 0;
-    }
-
-    const allowlisted = hits.filter((hit) => allowload.entries[hit.key]);
-    const unallowlisted = hits.filter((hit) => !allowload.entries[hit.key]);
-    const currentKeys = new Set(hits.map((hit) => hit.key));
-    const stale = Object.keys(allowload.entries)
-        .filter((key) => !currentKeys.has(key))
-        .sort();
-    const problems = [...allowload.problems];
-    const ok =
-        scannedFiles > 0 &&
-        errors.length === 0 &&
-        problems.length === 0 &&
-        unallowlisted.length === 0 &&
-        stale.length === 0;
 
     if (args.json) {
         console.log(
             JSON.stringify(
                 {
-                    ok,
+                    ok: scannedFiles > 0 && hits.length === 0 && errors.length === 0,
                     hits: hits.length,
                     occurrences,
                     scannedFiles,
-                    allowlisted: allowlisted.length,
-                    unallowlisted: unallowlisted.map((hit) => ({ ...hit })),
-                    stale,
-                    problems,
+                    violations: hits.map((hit) => ({ ...hit })),
                     errors,
                 },
                 null,
@@ -338,38 +249,25 @@ function main(argv) {
             ),
         );
     } else {
-        for (const hit of unallowlisted) console.log(printText(hit));
-        for (const key of stale) console.log(`STALE ${key}`);
-        for (const problem of problems) console.log(`BAD ${problem}`);
+        for (const hit of hits) console.log(printText(hit));
         for (const error of errors) console.log(`ERROR ${error}`);
         console.log(
-            `[i18n-hardcoded] scanned=${scannedFiles} hits=${hits.length} occurrences=${occurrences} allowlisted=${allowlisted.length} ` +
-                `unallowlisted=${unallowlisted.length} stale=${stale.length} problems=${problems.length}`,
+            `[i18n-hardcoded] scanned=${scannedFiles} hits=${hits.length} occurrences=${occurrences} errors=${errors.length}`,
         );
     }
     if (scannedFiles === 0) {
         console.log(
             "[i18n-hardcoded] E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（task-1080）",
         );
-        return verdict({
-            scannedCount: scannedFiles,
-            problems: problems.length,
-            stale: stale.length,
-            unallowlisted: unallowlisted.length,
-        });
     }
-    return verdict({
+    const exit = verdict({
         scannedCount: scannedFiles,
-        problems: problems.length,
-        stale: stale.length,
-        unallowlisted: unallowlisted.length,
-    }) === 0 && ok
-        ? 0
-        : errors.length > 0
-          ? 2
-          : 1;
+        hits: hits.length,
+        errors: errors.length,
+    });
+    if (exit === 0 && !args.json) console.log("OK 模板里没有硬编码用户可见文案");
+    return errors.length > 0 ? 2 : exit;
 }
-
 /**
  * 离线反证：空集静默通过曾是本门的真实漏洞，selftest 就是钉这条缝的。
  * 用例两侧都咬：① 扫描集判定；② 真实 SFC 抽取（正例 / 反例各一）。
@@ -377,13 +275,13 @@ function main(argv) {
 export function selftest() {
     let bad = 0;
     const cases = [
-        ["扫描集为空 ⇒ exit 1", 0, 0, 0, 0, 1],
-        ["扫到 0 命中且无问题 ⇒ exit 0", 462, 0, 0, 0, 0],
-        ["有未放行命中 ⇒ exit 1", 462, 0, 0, 1, 1],
-        ["有 stale 放行项 ⇒ exit 1", 462, 0, 1, 0, 1],
+        ["扫描集为空 ⇒ exit 1", 0, 0, 0, 1],
+        ["扫到 0 命中且无错误 ⇒ exit 0", 462, 0, 0, 0],
+        ["有命中 ⇒ exit 1", 462, 1, 0, 1],
+        ["有读取错误 ⇒ exit 1", 462, 0, 1, 1],
     ];
-    for (const [name, scanned, problems, stale, unallowlisted, want] of cases) {
-        const got = verdict({ scannedCount: scanned, problems, stale, unallowlisted });
+    for (const [name, scanned, hits, errors, want] of cases) {
+        const got = verdict({ scannedCount: scanned, hits, errors });
         const ok = got === want;
         if (!ok) bad += 1;
         console.log(`  ${ok ? "PASS" : "FAIL"} ${name} 期望=${want} 实得=${got}`);
