@@ -12,30 +12,25 @@
  *   （`atomDisplayLabel(` / `hookActionLabel(` / `actionLabel(`）。
  *   canonical 名（`action:…` / `cap:…` / `MANAGE_…`）只用于 API 与审计，展示层必须换词。
  *
- * 存量已于 2026-12 清零（10 条全部改判），基线文件删除 ⇒ 本门现在是**零容忍**：任何命中 ⇒ exit 1。
- * 已有 surface（审批弹窗 / 审计 / 授权总览 / 工具面）尚未迁移，登记在基线里逐条计数；
- * 任何一处**新增**裸显都会红。
- *
- * 若将来重新引入基线（`--write-baseline` 路径仍在），条目必须在当前树上仍成立：已消失 ⇒ `E_BASELINE_STALE` + exit 1，
- * 不再只打 STALE 提示。理由：条目对应 surface 迁移完成后条目不删，门对该文件从此不再报警。
+ * 存量已于 2026-12 清零（10 条全部改判）⇒ 本门现在是**零容忍**：任何命中 ⇒ exit 1。
+ * 判据层不再带基线机制：唯一消费基线的就是本门，而它已无条目可记 —— 留一套
+ * 「读基线 / 比对 / 写基线 / stale 检查 / 写计划」的引擎（原 `scripts/lib/ratchet` 与
+ * `scripts/lib/kernel`）等于为一门零容忍的门预留一条永不走到的分支。
  *
  * 用法：
  *   node packages/ui/scripts/check-atom-display.mjs
  *   node packages/ui/scripts/check-atom-display.mjs --json .tmp/atom-display.json
- *   node packages/ui/scripts/check-atom-display.mjs --write-baseline   # 只在确认存量后手工用
  *   node packages/ui/scripts/check-atom-display.mjs --selftest
  *
- * 退出码：0 无回归；1 有新命中或基线含已消失条目（stale）；2 结构/IO 错误。
+ * 退出码：0 无命中；1 有命中或扫描集为空；2 结构/IO/用法错误。
  */
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { diff, loadBaseline, writeBaseline as writeRatchetBaseline } from "./lib/ratchet/index.mts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");
 const SRC_ROOT = resolve(UI_ROOT, "src");
-const BASELINE_PATH = resolve(HERE, "atom-display-baseline.json");
 
 const SKIP_DIRS = new Set(["__tests__", "node_modules", ".tmp"]);
 const SKIP_FILES = new Set(["src/i18n/index.ts"]);
@@ -90,23 +85,6 @@ async function collect() {
     return { rows, bySig, scannedFiles: files.length };
 }
 
-/**
- * Baseline I/O is the ratchet engine; the scan is not.
- *
- * A missing baseline stays tolerated (first run reports every hit as new, never
- * as green), and an unreadable one still fails structurally instead of being
- * read as empty.
- */
-function readBaseline() {
-    const loaded = loadBaseline({
-        file: BASELINE_PATH,
-        allowMissing: true,
-        project: (doc) => (doc && typeof doc.entries === "object" ? doc.entries : {}),
-    });
-    if (!loaded.ok) throw new Error(`${loaded.error}${loaded.detail ? `: ${loaded.detail}` : ""}`);
-    return loaded.entries;
-}
-
 function selftest() {
     const cases = [
         ["{{ permission.actionClass }}", 1],
@@ -142,8 +120,13 @@ function selftest() {
 async function main() {
     const argv = process.argv.slice(2);
     if (argv.includes("--selftest")) return selftest();
+    if (argv.includes("--write-baseline")) {
+        console.error(
+            "[atom-display] --write-baseline 已退役：存量清零后本门零容忍，没有可写进基线的存量。",
+        );
+        return 2;
+    }
     const jsonArg = argv.indexOf("--json");
-    const writeBaseline = argv.includes("--write-baseline");
 
     let collected;
     try {
@@ -160,49 +143,7 @@ async function main() {
         return verdict(collected.scannedFiles);
     }
 
-    if (writeBaseline) {
-        const entries = {};
-        for (const [sig, count] of collected.bySig) entries[sig] = count;
-        const previous = readBaseline();
-        const written = writeRatchetBaseline({
-            file: BASELINE_PATH,
-            entries,
-            previous,
-            plan: {
-                all: true,
-                prune: true,
-                allowNoop: true,
-                reason: "regenerate atom-display baseline from a full scan",
-            },
-            // The tracked baseline is 4-space; keep the rewrite in the same shape
-            // so regenerating it adds no re-indent churn (values are untouched).
-            indent: 4,
-            stamp: "keep",
-            previousGeneratedAt: "2026-11-24",
-        });
-        if (!written.wrote) {
-            console.error(`[atom-display] refusing to rewrite baseline: ${written.reason}`);
-            return written.exitCode;
-        }
-        console.log(`[atom-display] baseline written: ${Object.keys(entries).length} signatures`);
-        return 0;
-    }
-
-    let baseline;
-    try {
-        baseline = await readBaseline();
-    } catch (cause) {
-        console.error("[atom-display] baseline unreadable:", cause?.message ?? cause);
-        return 2;
-    }
-
-    const d = diff(baseline, Object.fromEntries(collected.bySig));
-    const regressions = d.growth.map((item) => ({
-        sig: item.key,
-        count: item.count,
-        allowed: item.baseline,
-    }));
-    const shrunk = d.removed.map((item) => item.key);
+    const hits = [...collected.bySig.entries()].map(([sig, count]) => ({ sig, count }));
 
     if (jsonArg >= 0) {
         const out = resolve(argv[jsonArg + 1] ?? ".tmp/atom-display.json");
@@ -211,8 +152,7 @@ async function main() {
             JSON.stringify(
                 {
                     scannedFiles: collected.scannedFiles,
-                    regressions,
-                    shrunk,
+                    hits,
                     total: collected.rows.length,
                 },
                 null,
@@ -226,23 +166,16 @@ async function main() {
     console.log(
         `[atom-display] scanned=${collected.scannedFiles} raw atom interpolations: ${collected.rows.length}`,
     );
-    if (shrunk.length > 0) {
+    for (const hit of hits) {
+        console.error(`  E_RAW_ATOM_DISPLAY ${hit.sig}${hit.count > 1 ? ` ×${hit.count}` : ""}`);
+    }
+    if (hits.length > 0) {
         console.error(
-            `[atom-display] FAIL E_BASELINE_STALE: 基线有 ${shrunk.length} 条已消失 —— ` +
-                "基线条目必须在当前树上仍成立；surface 已迁移就删掉条目（--write-baseline 收缩）。",
+            `[atom-display] ${hits.length} 处裸显 canonical 原子名 ⇒ 用 atomDisplayLabel() / hookActionLabel() / actionLabel() 换词`,
         );
-        for (const shrunkSig of shrunk) {
-            console.error(`  E_BASELINE_STALE ${shrunkSig}`);
-        }
+        return 1;
     }
-    for (const row of regressions) {
-        console.log(`  NEW/INCREASED ${row.sig} (now ${row.count}, baseline ${row.allowed})`);
-    }
-    if (regressions.length > 0) {
-        console.error(`[atom-display] ${regressions.length} regression(s)`);
-    }
-    if (regressions.length > 0 || shrunk.length > 0) return 1;
-    console.log("[atom-display] PASS (no new raw atom display)");
+    console.log("[atom-display] PASS (no raw atom display)");
     return 0;
 }
 
