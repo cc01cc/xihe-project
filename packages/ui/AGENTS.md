@@ -24,7 +24,7 @@
 Session/ChatRun、Workspace Job、MCP invocation、Agent 可见状态及 UI 交互 / 设计 / 无障碍的目标态见 `../../spec/` 对应 proposed SPEC，不能当作已实现事实；
 UI store 只做本地视图（非权威），不拥有 CP durable lifecycle。
 
-在本目录执行聚焦验证：
+在本目录执行聚焦验证（全仓增量单测用 `mise run test:ui:changed`，改 `e2e/fixtures/` 前先跑 `mise run test:e2e:fixtures`，本包 lint 与根 `scripts/**` lint 分开）：
 
 ```bash
 pnpm run test:unit src/features/workspace/chat/__tests__/ChatPanel.spec.ts

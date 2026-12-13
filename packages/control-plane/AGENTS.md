@@ -166,6 +166,10 @@ tests / failures、失败类清单与覆盖并集。
   客户端收到 `{"array":false,…,"nodeType":"OBJECT",…}` 而非文档。唯一出口 `cp/util/JacksonNodeExit.toDocument(...)`（或显式标量投影）；
   门 = `Jackson2NodeWireScanTest`（静态；豁免注释 `// jackson2-wire-ok: <理由>` 必须在测试报告里逐条列出）+ `Jackson2NodeWireInterceptor`
   （运行时，挂在三个真 HTTP 测试基类的 `RestTemplate`）。详见 DEV-018 §Code。
+- **CP 包结构**：新代码「能力切片优先」，技术层只收跨能力 `entity`/`repository`，由 `CpArchitectureRules` + `CpModuleAssignment` 兜底；`architectureprobe` 单文件包必须在 `CpApplication` 扫描面之外。
+- **权限面先定能力原子**：可见性/受众/操作面在 `PermissionAtomCatalog` 求值，**禁** `isInstanceAdmin()` 类角色名特判；新面同批定义默认授予集与命中来源审计。
+- **配置域与 MCP 授权**：`{domain}` 权威是 `ConfigService.DOMAINS`；CP 管 OAuth 凭证/策略，用户直连 MCP mutation 与 Agent-mediated approval 是不同路径，
+  Fake OAuth/MCP 通过 ≠ 真实链路完成（`DEV-014/016`）。
 
 ## 验证与权限
 

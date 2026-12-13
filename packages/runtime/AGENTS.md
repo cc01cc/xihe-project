@@ -72,6 +72,7 @@ Runtime MCP session 的项目级 proposed 生命周期边界见 `../../spec/sess
 - Sandbox 执行实体的创建、重建或删除不得删除 WorkspaceStorage 文件。
 - 仅 Strict profile 使用 `network_mode=none`；不得推广为所有 backend 共用的网络策略。Workspace 操作与 stdio MCP 不发布端口。
 - Runtime 内部的进程 ID、policy 路径、MXC tier、secret 及宿主绝对路径不得透传到公共响应或 Agent/UI 契约。
+- 工作区资源释放门仅覆盖 host/MXC（docker Runtime 不感知容器 job）；host connector 须校验出网 allowlist/私网。
 - sandbox 容器资源默认值、env override、非法值回退和生效值记录见 DEV-003 §3；策略调整不得绕过配置校验。
 - Handler 级 Fake 门：`main.rs` 内 `#[cfg(test)]` 模块直调 handler，stub CP（execution-spec）+ stub Fake MCP（127.0.0.1 随机端口，需
   `XIHE_REMOTE_MCP_ALLOW_INSECURE_LOCAL=true`），断言结果 + 注册表无容器 + `list_workspaces()` 为空；这是无 Docker 下最强的完成证据。

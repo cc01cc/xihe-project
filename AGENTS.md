@@ -2,123 +2,51 @@
 
 四模块 Hub-Module：多 Agent 编排、工具调用、沙盒执行、权限控制。
 
-## 读法（How to read）
+## 读法与路由
 
-- 这是**规则索引**：之后每条 = 一条硬规则（单行一义），细节一律看文中 `DEV-xxx` / `skill` 指针。
-- `DEV-xxx` 正文在 `docs/i18n/zh-Hans/`（双语 `docs/i18n/en/`）；`spec/` 是目标契约，不等于已实现。
-- 冷启动顺序：本文 → 各 package `AGENTS.md`。本仓只放公开可用的规则与 `DEV-xxx` 指针。
+- 本文件只放**跨模块硬规则与顶层路由**，单包细则一律下沉至对应子目录 `AGENTS.md` 与 `DEV-xxx`。
+- 冷启动顺序：本文 → 对应子目录 `AGENTS.md`（`packages/{ui,control-plane,agent,runtime,xhkit}/AGENTS.md`、`spec/AGENTS.md`、`docs/AGENTS.md`）。
+- `DEV-xxx` 正文在 `docs/i18n/zh-Hans/`（双语 `docs/i18n/en/`）；`spec/` 是目标契约，不等于已实现；`DEV-018` 是 Known Issues 与技术债入口。
 
-## 模块与栈（Scope & Stack）
+| 模块 / 目录 | 职责 | 语言 / 栈 | 局部指南 |
+| --- | --- | --- | --- |
+| `packages/ui/` | 前端 | Vue 3 / Vite / TypeScript | `packages/ui/AGENTS.md` |
+| `packages/control-plane/` | 路由 + 认证 + MCP 反代 | Java / Spring Boot | `packages/control-plane/AGENTS.md` |
+| `packages/agent/` | LLM 编排 + 工具调用 + RAG | Python / LangChain | `packages/agent/AGENTS.md` |
+| `packages/runtime/` | 文件系统 + 沙盒 + 进程管理 | Rust / rmcp | `packages/runtime/AGENTS.md` |
+| `packages/xhkit/` | 门禁注册表 + 端口事实源 | TypeScript | `packages/xhkit/AGENTS.md` |
 
-| 包 | 描述 | 语言 |
-|----|------|------|
-| `packages/ui/` | 前端（Vue 3 + Vite） | TypeScript |
-| `packages/control-plane/` | 路由 + 认证 + MCP 反向代理 | Java 25 / Spring Boot 4 |
-| `packages/agent/` | LLM 编排 + 工具调用 + RAG | Python 3.14 / LangChain |
-| `packages/runtime/` | 文件系统 + 沙盒 + 进程管理 | Rust 1.97.1 / rmcp 3.7.0 |
+- 精确版本以各包 manifest 与 toolchain 为准（不在此手写小版本号）；架构边界见 `DEV-001/013/014/015/016/017`。
 
-- 栈版本以 manifest/toolchain 为准；模块边界见 `DEV-001` 与各模块 DEV。
+## 高频命令与运行红线
 
-## 上手与命令（Setup & Commands）
+- 安装/前置 → `DEV-002 §2`（`mise install` / `mise run setup`）；重置/清理见 `DEV-002 §4`（`mise run clean` 永久删除）。
+- 日常起服务用 `mise run dev`，脱机常驻才用 `dev:stack`；不直调 `stack-run.mjs` 期望服务常驻（租约见 `DEV-002 §3–§4.10`）。
+- **docker 冻结**：默认 `direct_attach`；`managed_import` 与 docker 工作区均 fail-closed；禁启 `dev:full`、`dev:backend`、Compose E2E 与 `image:workspace:build`。
+- 收尾跑 `mise run validate`（契约面必过 `check:openapi`）；门数与档位用 `xhkit gate list --json` 现查，门治理与端口事实源见 `packages/xhkit/AGENTS.md`。
 
-- 安装/前置 → `DEV-002 §2`（`mise install` / `mise run setup`）。
-- 日常起服务用 `mise run dev`；脱机常驻才用 `dev:stack`。
-- 不直调 `stack-run.mjs` 期望服务常驻；租约细节见 `DEV-002 §3–§4.10`。
-- docker 冻结：默认 `direct_attach`；`managed_import` 与 docker 工作区均 fail-closed。
-- 禁启 `dev:full`、`dev:backend`、Compose E2E 与 `image:workspace:build`。
-- Runtime target 见 `DEV-002 §6`；worktree 使用独立 target。
-- 重置/清理见 `DEV-002 §4`；`mise run clean` 永久删除。
-- 收尾跑 `mise run validate`；契约面必过 `check:openapi`。
-- UI 包级 lint 与根 `scripts/**` lint 分开执行。
-- UI 单测增量 `test:ui:changed`；全量留里程碑。
+## 跨模块硬规则
 
-## 门（Gates）
+- **跨协议同批同步**：涉及 route/SSE/AgentEvent/durable record/OpenAPI/Flyway/env/tool-surface/Spec Impact 的改动，
+  先定契约并同批同步 OpenAPI、消费者、受影响 DEV 与测试，验真实链路（OpenAPI 流程见 `spec/AGENTS.md`）。
+- **配置边界（`DEV-003`）**：bootstrap/deploy env 与 ConfigService 业务配置不同层；配置 key 变更同批同步 schema、导入模板、
+  UI 表单与 store 域白名单；新增 `XIHE_*` 变量须登记；env/DB 冲突显式呈现不静默。
+- **日志与 secret**：禁记录原始 token/凭证/私钥/不可信正文（保留脱敏 + secret 扫描门，`DEV-004`）；`.env*` 入库只放非敏感占位，真实凭证由本机或部署注入（`DEV-002/003/024`）。
+- **代码与安全底线**：术语见 `DEV-032`；`catch` 必须记录、转换或重抛（`exception-audit`）；Service 层保留纯函数边界；MCP 逻辑入口无协议会话（入站 403 `MCP_SESSION_INVALID`，`DEV-016/024`）。
+- **验证分级与测试**：L0 默认受影响子集，L1 里程碑，L2 全量三触发点（卡面判据全绿 / 跨层契约合并前 / 发布或归档前）；
+  编译/类型/lint 永不冻结；UI/浏览器消费者必跑真实 Playwright，Mock/Compose/Host 串行防 OOM（`DEV-002/020/021`）。
+- **开发期无兼容包袱**：MVP 前直接清库重建，不引入别名、双活、deprecated 或迁移存量；确需兼容层先停手评审。
 
-- 门清单唯一源 `packages/xhkit/gates.registry.json`；门数、聚合关系、档位与 report-only 名单用 `xhkit gate list --json` 现查，**不在规则文件里抄写**。
-- `validate` 是 keep-going 聚合器；门段并行、test 串行。
-- `check:openapi` 已集成 Redocly lint（errors-only、基线 0）、模块化源 `spec/protocol/http/src/` bundle 一致性校验与 SSE schema 同步校验。
-- `check:migrations`（迁移编号）与 `check:ports`（端口事实源）默认阻断。
-- 其余阻断门与运维判据见 `DEV-002 §5`。
-- 新增门必须同批接线；只交本体不接线即假绿。
+## 项目 Skills
 
-## 测试与验证（Testing）
-
-- 验证分级：L0 默认；L1 里程碑；L2 三触发点。
-- 测试冻结仅限 UI 文案、快照与选择器；编译、类型、lint 永不冻结。
-- UI/浏览器消费者必须真实 Playwright；host profile 隔离并 teardown。
-- 默认不跑不等于已覆盖；计数以 `DEV-018/020/021` 为准。
-- 改 `packages/ui/e2e/fixtures/` 前先跑 `test:e2e:fixtures`。
-- Compose E2E 不证明 Sandbox；Mock/Compose/Host 串行防 OOM。
-- Route/SSE/Flyway/tool-surface 变更同批同步契约文档。
-
-## 架构与模块（Architecture）
-
-- 四模块 Hub-Module：全局 `DEV-001`；Agent `DEV-013`、CP `DEV-014`、Runtime `DEV-015`、MCP `DEV-016`。
-- 配置边界 `DEV-003`：bootstrap/deploy env 与 ConfigService 业务配置不同层；凭证只走受控加密通道，secret 不入库不入日志；env/DB 冲突显式呈现。
-- 沙盒后端/生命周期 `DEV-031`：未知 Workspace、后端不可用或超时显式失败，MXC/Docker 故障不回退宿主；`windows-host/unrestricted` 仅用户显式选择；Runtime 实现字段不透传 API。
-- Workspace/Session/ChatRun/Workspace Job/MCP invocation 不变量 → `DEV-017`、`DEV-014` 与对应 SPEC；跨协议按门禁同步。
-- **CP 包结构**：两套并存，新代码「能力切片优先」；新类型落能力包，技术层只收跨能力 `entity`/`repository`，控制器不强进 `controller/`；
-  正确性由 `CpArchitectureRules` + `CpModuleAssignment` 兜住；包数快照以 `packages/control-plane/AGENTS.md` 当前清单为准；`spec/architecture/module-boundaries.md` 只冻四模块顶层。
-- **`architectureprobe` 单文件包必须在 `CpApplication` 扫描面之外**（否则负向探针成 runtime bean）；见 `CpArchitectureProbeFixtures` / `CpArchitectureRuleProbeTest`。
-
-## 契约与 API（SPEC & API）
-
-- `spec/README.md` 是契约入口；Security 是认证/主体/角色/scope/授权正文唯一 owner；接口变更同步 OpenAPI、受影响 DEV 与测试。
-- **API 契约治理**：`spec/protocol/http/src/` 为模块化 OpenAPI 源，`spec/protocol/http/openapi.yaml` 为 bundle 产物；
-  改接口顺序 `src/`→`--bundle`→代码→门；`RouteContractParityTest` 两侧 `unexpected` 必须为 0；
-  四门清单/springdoc 对账/分组快照/`proposed` 口径见 `DEV-034 §8–§9`。
-- **配置域与 env**：`{domain}` 权威 `ConfigService.DOMAINS`（schema 文件集合不是权威）；新增域流程 `DEV-014`；新增 `XIHE_*` 变量须登记。
-
-## 代码与安全（Code & Safety）
-
-- 命名遵循语言惯例，术语见 `DEV-032`。
-- `catch` 必须记录、转换或重抛（`exception-audit`）。
-- UI 审查入口 `ui-review`（根池）：六维、交互模态、无障碍、布局、动效、证据分级与 audit playbook。
-- XH UI delta 见 `DEV-011` 与 `spec/ui/`；UI 组件/交互仍看 `DEV-010`/`packages/ui/AGENTS.md`。
-- Chat/Session 边界见 `DEV-013/014/017`。
-- Service 层保留纯函数边界：配置由调用方解析注入；改 ConfigClient 方向先核对该模块 DEV/调用者。
-- 配置 key 变更同批同步 schema、导入模板、UI 表单、store 域白名单；env/DB 冲突显式不静默（`DEV-003`）。
-- 文件操作不得静默失败或绕过 `apply_patch` best-effort rollback；仍走授权/审批 gate。
-- **权限面先定能力原子**：可见性/投递受众/操作面在 `PermissionAtomCatalog` 求值，**禁** `isInstanceAdmin()` 类角色名特判；
-  新面同批定义默认授予集（`instance:admin` 固定集显式列入）+ 命中来源审计、名单落快照。
-- 跨协议改动（route/SSE/AgentEvent/durable record/OpenAPI/Flyway/env/多模块）：先定契约、同批同步消费者、验真实链路。
-- **日志**：禁记录原始 token/凭证/私钥/不可信正文；保留脱敏 + secret 扫描门；日志与 request ID 见 `DEV-004`。
-- **env/secret**：`.env*` 入库只放非敏感占位；真实凭证受保护本机/部署注入，不入 git/脚本/日志；模块间认证/密钥 `DEV-024`，MCP 逻辑入口无会话 `DEV-016`。
-- **`XIHE_SEED_ADMIN`**：首跑是否建 `admin@xihe.local`；产品默认 false（`${XIHE_SEED_ADMIN:false}`，新装走 `/onboarding`），host/e2e 车道置 true。
-- Config import / dev admin password / host/Compose 导入差异见 `DEV-002/003`；不得因未导入而绕过认证或写明文 secret。
-
-## 运行·MCP·端口（Runtime/MCP/Ports）
-
-- E2E readiness/host/Compose profile/隔离数据根/teardown/失败证据见 `DEV-002/020/021`。
-- 端口默认事实源在本仓 `packages/xhkit/src/lib/stack-ports.mts`；任何镜像副本都必须同批修改，并由 `check:ports` 校验。
-- Agent 仅经 CP logical MCP endpoint 访问工具；CP 管 OAuth 凭证/策略，Runtime host connector 校验出网 allowlist/私网；协议/retry/endpoint 见 `DEV-014/016` + OpenAPI/inventory。
-- 用户直连 MCP mutation 与 Agent-mediated approval 是不同授权路径；改前在 `DEV-014/016` 核对 actor 与 gate owner；Fake OAuth/MCP 单独通过 ≠ 真实链路完成。
-
-## 已知问题与发布（Known Issues & Release）
-
-- `DEV-018` 是 Known Issues 与技术债入口；按模块 DEV 核对。
-- Vue `t()` 占位不得含 `{...}`；UI 测试见 `packages/ui/AGENTS.md`。
-- MCP 逻辑入口无协议会话；入站 403 `MCP_SESSION_INVALID`（`DEV-016/024`）。
-- Chat 仅在显式要 workspace tools 时初始化 MCP（`DEV-013`）。
-- 工作区资源释放门仅覆盖 host/MXC；docker Runtime 不感知容器 job。
-- Spec Impact 与 DEV / OpenAPI / 测试同批同步。
-- 本仓默认单 checkout（`develop`），不新建 worktree。
-- 本指南不授权发布、版本 bump 或 push。
-- 开发期无迁移包袱：直接清库重建，不写兼容层。
-- MVP 前不引入别名、双活或迁移存量；需要兼容层时先停手评审。
-
-## Skills
-
-项目特有 skill（按需 Read `.agents/skills/<name>/SKILL.md`）：
+按需读 `.agents/skills/<name>/SKILL.md`：
 
 - `ai-chat-ui-design`：AI 聊天界面设计（MessageScroller 流式/自动滚动）
 - `dev-host-verification`：host readiness / M1 / E2E profile 与可恢复清理
 - `xh-settings-ui-design`：设置区 UI 判据（层×域两层模型 / 内容列 1152px / 计数与徽标量纲 / 字段级编辑闭环 / vendor 优先）
 
-## 权限与提交（Permissions & Commit）
+## 权限与提交
 
-- **Allowed**：按当前任务范围改本项目文档、源码与配置。
-- **Require Approval**：架构级变更（新增模块或通信协议）、破坏式 API、生产部署。
-- **提交首行**用简短的 `<type>(<scope>): <摘要>`；正文只写必要背景。
-- 提交前跑受影响门与测试；全量门只在任务验收时跑。
-- 本地 commit 遵循仓库 Git 规则；发布、推送与版本 bump 需单独批准。
+- **Allowed**：按当前任务范围改本项目文档、源码与配置；本仓默认单 checkout（`develop`），不新建 worktree；本地 commit 遵循仓库 Git 规则。
+- **Require Approval**：架构级变更（新增模块或通信协议）、破坏式 API、生产部署、发布、推送与版本 bump。
+- **提交规范**：首行 `<type>(<scope>): <摘要>`，正文只写必要背景；提交前跑受影响门与测试，全量门留任务验收。
