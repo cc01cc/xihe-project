@@ -1,7 +1,7 @@
 # Redocly 配置（dev-only 工具，见 plans/PLAN-0763）。
 # 定位：规范级自洽校验（$ref 可解析 / operationId 唯一 / 无 unused component / tag 规范）。
-# 与另外三条轴严格分工：语法+冻结切片 = check:openapi(BL-162)；contract↔code = RouteContractParityTest(BL-320)；
-# doc↔contract = check:api-docs(生成器 --check)。四轴不许混。
+# 与另外两条轴严格分工：语法+冻结切片 = check:openapi(BL-162)；contract↔code = RouteContractParityTest(BL-320)。
+# 原第三轴 doc↔contract = check:api-docs 已随 packages/xhkit 退役（2026-12-13），现状是 freeze 快照 + 人工叙述面。
 #
 # 口径两档（D-909 已裁定 public 严 / internal 宽，task-133 落地 2026-11-11）：
 #   public 面（x-tagGroups=public 的路径）—— error 级规则全部保持；现存 public error 已修到 0
@@ -12,7 +12,8 @@
 #     ② operation-4xx-response → warn（继承原 report-only 定位）：internal 21 + public 19 条补 4xx 描述
 #        归 task-245 清账，不进本档 error；
 #     ③ operation-2xx-response / no-unused-components / info-license / no-ambiguous-paths → warn 不动
-#        （report-only 定位不变，check:openapi:lint 不进 validate）。
+#        （report-only 定位不变，不进 validate：`check:openapi` 现由 `validate-openapi.mts` 承担，
+#        不再有独立的 openapi lint 档）。
 #   security-defined 与 struct 两档都不放宽：security 两类面全绿（10 条已补声明），
 #   struct 唯一一条（internal attachments 200 媒体级 description）已直接修复。
 extends:
