@@ -218,7 +218,7 @@
 
       Why the verdict is the real one: explanation and enforcement share a single kernel --
       allows is decide(record=false).allowed, explain is decide(record=true) -- and
-      ExplainMatchesGoldenBaselineTest replays all 49 intersection rows of
+      ExplainMatchesGoldenBaselineTest replays all 61 intersection rows of
       authz-golden-baseline.json, asserting the two faces agree row by row. This face therefore
       cannot drift into a second, gentler opinion.
 
