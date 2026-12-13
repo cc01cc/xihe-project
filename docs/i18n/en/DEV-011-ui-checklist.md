@@ -904,14 +904,14 @@ jargon: contract              契约 | \bcontracts?\b                  (i)
 that was not cleanliness, it was a **false green caused by an incomplete criterion** (`The read face returned none of these fields` was on screen and the gate could not see it).
 **General shape**: when the criterion is written per-language but the reading is taken per-language, a 0 reading must first raise suspicion about the criterion, not about the product.
 The other half of the same lesson: `findLeaks` used to add only the `g` flag and drop `i`, so case-insensitive English forms leaked through anyway.
-Both copies (canonical `src/lib/copyLeakPatterns.ts` and the Node gate) are aligned item-by-item by `src/lib/__tests__/copyLeakPatterns.spec.ts` — **change one side and it goes red**.
+The 9 shapes live only in `src/lib/copyLeakPatterns.ts`: the Node-side gate copy was retired in 2026-12 (it never ran as a gate), and `src/lib/__tests__/copyLeakPatterns.spec.ts` now guards the criterion itself.
 
-**Implementation anchors**: `LEAK_PATTERNS` (9 shapes) plus the two negative assertions in `packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts`; the machine gate
-    `packages/ui/scripts/check-copy-leak.mjs` (`report-only`).
+**Implementation anchors**: `LEAK_PATTERNS` (9 shapes) plus the two negative assertions in `packages/ui/src/views/resources/__tests__/KnowledgeResourceView.spec.ts`.
+There is no machine gate: the scan was report-only from the start and is retired.
 
 ### 14.3 The scan matrix must be persisted
 
-Scan surface = **`route × tab/layer`**; the grid list is **committed** (`matrix.json`). **Scanning only the route default state misses content**: measurement showed that `/resources/skills`
+Scan surface = **`route × tab/layer`**; the committed grid went with the retired scan, the lesson stays. **Scanning only the route default state misses content**: measurement showed that `/resources/skills`
     defaults to the "moved to workspace settings" notice (66 characters of rendered body) with the real panel behind `role=tab`, which produced the wrong conclusion "1 of 9 pages leaks";
     after expanding the tabs, **4 surfaces leak**.
 

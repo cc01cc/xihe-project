@@ -42,8 +42,8 @@ const FALLBACK_PATTERNS: [string, RegExp][] = [
 ];
 
 /**
- * 9 形态判据**不在本文件维护**：唯一来源是 `src/lib/copyLeakPatterns.ts`，
- * 门脚本 `scripts/check-copy-leak.mjs` 那份由 `src/lib/__tests__/copyLeakPatterns.spec.ts` 逐条对齐。
+ * 9 形态判据**不在本文件维护**：唯一来源是 `src/lib/copyLeakPatterns.ts`
+ * （Node 侧门脚本已退役，判据只剩这一份）。
  * 字面量副本不许留在本文件 —— 同一契约写两份会各自漂移
  * （`e2e/mock/resource-detail.spec.ts` 末尾那条注释）。用形态而不是枚举具体词，
  * 因为枚举追不上新形态；四条缺口的读数原文留在证据档，不在页面复述。

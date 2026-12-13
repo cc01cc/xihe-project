@@ -2,14 +2,13 @@
  * 文案泄露判据的**唯一来源**（DEV-011 §14；9 形态与五必填字段）。
  *
  * <p>为什么要有这个文件：9 形态原先在三个地方各写一份（单测 `KnowledgeResourceView.spec.ts`、
- * 门脚本 `scripts/check-copy-leak.mjs`、以及本卡要加的 mock 车道用例）。三份副本会各自漂移 ——
+ * 门脚本、以及本卡要加的 mock 车道用例）。三份副本会各自漂移 ——
  * 仓库里已经为此写过话：「旧 URL 的去向统一由一个文件钉住，避免同一条契约在两个文件里各写一份
  * （两份会各自漂移，正是今晚反复踩的坑）」（`e2e/mock/resource-detail.spec.ts:244`）。
  * 所以判据本体收在这里，消费方只 import。</p>
  *
- * <p>Node 侧（门脚本）不能 import TS，仍保留一份**字面量**；两侧一致性由
- * `src/lib/__tests__/copyLeakPatterns.spec.ts` 逐条比对正则源码 —— **有守卫的重复**，
- * 不是无声的重复。</p>
+ * <p>Node 侧门脚本已于 2026-12 退役（它从未接线成门），判据现在只有这一份；
+ * `src/lib/__tests__/copyLeakPatterns.spec.ts` 仍守形态表与 `findLeaks` 的行为。</p>
  *
  * <p>为什么是形态而不是枚举字符串：枚举追不上新形态（DEV-011 §14「为什么用形态」）。</p>
  */

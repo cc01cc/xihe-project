@@ -223,9 +223,9 @@ P0 = 阻断合入。问题固定五类：布局/层级/遮挡/溢出（a）、�
 ### 6.4 文案与证据（P0）
 
 - [ ] 用户可读正文不出现 9 类形态：类名、命令、契约文件名、`文件:行号`、接口路径、权限原子、票号、「读面」「契约」行话。
-- [ ] 扫描矩阵 `packages/ui/scripts/copy-leak-matrix.json` 覆盖 route × tab/layer，含 `viewport`/`open`/`container`。
-- [ ] 门跑不到的格子标 `via: "mock"` 并打印，不静默跳过；不得把「没扫」写成「0 命中」。
-- [ ] 默认 report-only，`--enforce` 才阻断；portal 轴默认只报，`--portals-enforce` 才并入总账。
+- [ ] 人工扫描时扫 route × tab/layer，含 `viewport`/`open`/`container`；只扫路由默认态会漏（面板常在 `role=tab` 后面）。
+- [ ] 门跑不到的格子显式写明「未扫」，不静默跳过；不得把「没扫」写成「0 命中」。
+- [ ] 机器门已退役（2026-12，原扫描脚本从未接线），本节只剩人工判据与上面的形态表。
 - [ ] 错误码与 `technicalDetail` 进同一默认折叠控件；在屏的错误码仍算违规。
 - [ ] 文案事实主张取自同 run 仪器读数（CP 日志、响应字段、渲染文字），不取自模型自述。
 - [ ] 404 或空结果不是缺失证据：同头同参重放，并用已知资源做对照。
@@ -270,7 +270,6 @@ P0 = 阻断合入。问题固定五类：布局/层级/遮挡/溢出（a）、�
 cd packages/ui; pnpm exec vitest run <spec>
 cd packages/ui; pnpm exec vitest run src/styles/__tests__/focusRingLayer.spec.ts
 mise run test:e2e:host:real
-node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce
 ```
 
 ## 7. 工程门
