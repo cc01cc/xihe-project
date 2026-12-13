@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import EmbeddingSettingsPanel from "../EmbeddingSettingsPanel.vue";
+import { i18n } from "../../../i18n";
 import type { ProviderConnection } from "../../../types/providerConnection";
 import { listProviderConnections } from "../../../services/providerConnectionService";
 import {
@@ -44,18 +45,13 @@ vi.mock("vue-sonner", () => ({
     },
 }));
 /**
- * 只替 `useI18n`（组件取词那一处），其余保持真实（`importOriginal`）。
+ * 夹具用**真实 locale**（`config.global.plugins` 注入 `../../../i18n` 的 `i18n` 实例）。
  *
- * <p>`stores/config.ts` → `stores/session.ts` → `i18n/index.ts` 在模块加载期就调用
- * `createI18n`；整块 mock 掉 `vue-i18n` 会把它一并换成 undefined，报
- * `No "createI18n" export is defined on the "vue-i18n" mock` ⇒ 整份 spec 收集失败
- * （`Tests no tests`，不是某条用例红）。形态照抄仓内先例
- * `src/components/__tests__/WorkspacePicker.spec.ts`。</p>
+ * <p>旧写法把 `useI18n` 的 `t` 替成原样回显键名：渲染结果里到处是裸键，断言又拿键名
+ * 当标签比对，两边一起把「夹具缺键」锁死。用真实文案后，用例比对用户真正看到的
+ * zh-Hans 文案，裸键护栏也恢复零容忍。</p>
  */
-vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal()),
-    useI18n: () => ({ t: (key: string) => key }),
-}));
+(config.global.plugins ??= []).push(i18n);
 
 function connection(overrides: Partial<ProviderConnection>): ProviderConnection {
     return {
@@ -153,9 +149,7 @@ describe("EmbeddingSettingsPanel", () => {
         expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toContain(
             "Embedding",
         );
-        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
-            "settings.ia.layerUserShort",
-        );
+        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe("个人层");
     });
 
     it("shows the inherited instance profile's effective value and source layer", async () => {
@@ -187,20 +181,16 @@ describe("EmbeddingSettingsPanel", () => {
         expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toContain(
             "Embedding",
         );
-        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
-            "settings.ia.layerInstanceShort",
-        );
+        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe("实例层");
     });
 
     it("says no layer configured instead of inventing a source", async () => {
         const wrapper = mount(EmbeddingSettingsPanel, { props: { layer: "user" } });
         await flushPromises();
 
-        expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toBe(
-            "settings.ia.embeddingEffectiveUnset",
-        );
+        expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toBe("未配置");
         expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
-            "settings.ia.embeddingEffectiveSourceUnset",
+            "未配置（没有任何层设置嵌入连接）",
         );
     });
 
@@ -226,8 +216,8 @@ describe("EmbeddingSettingsPanel", () => {
         await wrapper.find("button[data-testid='embedding-test']").trigger("click");
         await flushPromises();
         const result = wrapper.find("[data-testid='embedding-test-result']").text();
-        // 状态值走 i18n（本 spec 把 t 换成 key），错误码走统一中文文案。
-        expect(result).toContain("settings.embeddingTestFailed");
+        // 状态值与错误码都走 i18n 真实文案。
+        expect(result).toContain("嵌入测试失败");
         expect(result).toContain("操作失败，请稍后重试");
         expect(result).not.toContain("status: error");
         const toastCalls = vi
@@ -264,7 +254,7 @@ describe("EmbeddingSettingsPanel", () => {
         await flushPromises();
         expect(instance.find("[data-testid='embedding-instance-note']").exists()).toBe(true);
         expect(instance.find("[data-testid='embedding-instance-note']").text()).toContain(
-            "settings.embeddingInstanceNote",
+            "实例层只设默认 profile；连接归属随供给层，末位回退共享实例连接",
         );
 
         const user = mount(EmbeddingSettingsPanel, { props: { layer: "user" } });

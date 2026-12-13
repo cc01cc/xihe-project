@@ -44,6 +44,13 @@ const messages = {
             ia: {
                 domainKeysCount: "本层存有 {count} 个配置值（含只读）",
                 domainEditableCount: "可编辑 {count} 项",
+                domainLoading: "正在加载配置…",
+                fourLayerHelp: "生效顺序说明",
+                fourLayerInstance: "实例",
+                fourLayerOrderLabel: "生效顺序",
+                fourLayerUser: "个人",
+                fourLayerWorkspace: "工作区",
+                fourLayerWorkspaceDefault: "工作区默认",
             },
         },
         common: { loading: "加载中…" },

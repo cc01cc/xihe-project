@@ -16,6 +16,7 @@ const messages = {
         settings: {
             ia: {
                 menuButton: "菜单",
+                navScopeLabel: "设置导航面板",
                 drawerTitle: "设置导航面板",
                 closeMenu: "关闭",
                 navMonitoring: "监控",

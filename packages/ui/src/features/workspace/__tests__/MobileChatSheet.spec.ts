@@ -1,9 +1,9 @@
-import { mount } from "@vue/test-utils";
+import { config, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createPinia } from "pinia";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
-import type * as vueI18nModule from "vue-i18n";
+import { i18n } from "../../../i18n";
 
 const agentState = reactive({
     status: "idle",
@@ -19,11 +19,10 @@ vi.mock("../../../stores/agent", () => ({
 vi.mock("../../../stores/session", () => ({
     useSessionStore: () => ({ sessions: [] }),
 }));
-// cad8e727 added useI18n() to the component setup; other specs mock vue-i18n the same way.
-vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof vueI18nModule>()),
-    useI18n: () => ({ t: (key: string) => key }),
-}));
+// cad8e727 added useI18n() to the component setup；夹具用真实 locale 后不再需要替 `t`。
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：`t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红）。
+(config.global.plugins ??= []).push(i18n);
 vi.mock("../../../components/ui/sheet/Sheet.vue", () => ({
     default: { template: "<div><slot /></div>" },
 }));

@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { defineComponent, h } from "vue";
 
-import { findRawI18nKeys, knownI18nKeys } from "../i18nKeys";
+import { expectNoRawI18nKey, findRawI18nKeys, knownI18nKeys } from "../i18nKeys";
 import { i18n } from "../../i18n";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
 
@@ -15,6 +15,9 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locales";
  *  ② **接线**：`.spec.ts` 里的 `@vue/test-utils` 被 vite 插件改指向 `../vueTestUtils.ts`，
  *     `mount()` 返回前自动跑断言 —— 所以这里的"负例"就是**调 mount 应该抛**，
  *     这是"helper 真的生效"的唯一硬证据（不是靠人记得加一行）。
+ *
+ * **判据是零容忍的**：旧的按 spec 路径放宽的待办台账已收账删除（各 spec 的夹具全部补齐），
+ * 结构上不存在"列出的 spec 只警告"的分支 —— 下面专门钉住这一点（任何调用方、任何路径都失败）。
  */
 function viewOf(plugin: { global: { t: (key: string) => unknown } }, key: string) {
     return defineComponent({
@@ -46,6 +49,18 @@ describe("i18nKeys 裸键护栏", () => {
         expect(() => mount(View, { global: { plugins: [partial] } })).toThrowError(
             /settings\.skills\.title/,
         );
+    });
+
+    it("零容忍：断言本体对裸键无条件失败（没有按 spec 放宽的豁免入口）", () => {
+        // 同一条判据，直接以旧台账里出现过的键当输入 ⇒ 必须失败、并点名键。
+        expect(() => expectNoRawI18nKey("<div>sidebar.moreActions</div>")).toThrowError(
+            /sidebar\.moreActions/,
+        );
+        expect(() => expectNoRawI18nKey("<div>settings.configCardFieldCount</div>")).toThrowError(
+            /settings\.configCardFieldCount/,
+        );
+        // 干净输入不抛。
+        expect(() => expectNoRawI18nKey("<div>更多操作</div>")).not.toThrow();
     });
 
     it("正例：用真 locale 渲染 ⇒ 挂载成功、断言干净", () => {

@@ -74,7 +74,14 @@ const messages = {
         catalog: {
             navLabel: "UI 组件目录",
         },
+        files: {
+            storage: { title: "文件存储" },
+        },
         settings: {
+            authorizationOverview: { title: "授权总览" },
+            commandk: { trigger: "搜索设置项" },
+            groupAgentConfig: "智能体配置",
+            groupModelConfig: "模型配置",
             domainLlmProvider: "模型与连接",
             domainContextPolicy: "上下文策略",
             domainEmbedding: "向量与索引",
@@ -88,6 +95,8 @@ const messages = {
             domainJobPolicy: "任务策略",
             domainProviderEgress: "Provider 出站",
             ia: {
+                navBrowserTools: "浏览器工具",
+                navLabel: "设置分组导航",
                 layerInstance: "实例配置",
                 layerUser: "用户配置",
                 layerWorkspaceDefault: "默认配置",
@@ -115,6 +124,10 @@ const messages = {
                 backendGapBadge: "后端缺口 {code}",
                 backendGapBadgeGeneric: "后端缺口",
                 backendGapHint: "灰显条目为后端缺口，暂不可用；悬停可查看说明。",
+                gapNoteKnowledge:
+                    "知识库目前只能按工作区访问：控制面没有可管理的知识库实体，只有 4 个按工作区分区的接口，所以这里没有可管理的「库」。",
+                gapNoteMcp:
+                    "MCP 服务器由实例管理员在资源区的「工具 → MCP」统一注册；没有个人层注册入口。",
             },
         },
     },

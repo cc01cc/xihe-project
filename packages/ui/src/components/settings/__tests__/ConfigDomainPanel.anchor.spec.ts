@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 import type { ConfigKeyMeta } from "../../../stores/config";
 import { messages as realMessages } from "@/i18n";
+import { expectNoRawI18nKey } from "../../../test-utils/i18nKeys";
 
 /**
  * 继承层徽标可点 + 锚点落地。
@@ -107,6 +108,10 @@ describe("ConfigDomainPanel anchor jump", () => {
         await wrapper.get("button").trigger("click");
         await flushPromises();
         expect(wrapper.find('[data-testid="config-field-rag-topK"]').exists()).toBe(false);
+        // 折叠态守卫：护栏只在 `mount()` 返回那一刻扫一次，而域卡默认展开 ⇒
+        // `settings.configCardFieldCount` / `settings.configCardExpandHint` 这类**只在折叠态**
+        // 渲染的键结构上永远扫不到（假阴性）。这里在真的收起之后补一次显式扫描，把那条缝焊住。
+        expectNoRawI18nKey(wrapper.html());
 
         await router.push({ path: "/settings/user/rag", hash: "#topK" });
         await flushPromises();

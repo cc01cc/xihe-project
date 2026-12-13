@@ -18,10 +18,23 @@ const i18n = createI18n({
     locale: "zh-CN",
     messages: {
         "zh-CN": {
-            common: { closeSearch: "关闭搜索", closeTab: "关闭标签页" },
+            common: { closeSearch: "关闭搜索", closeTab: "关闭标签页", files: "文件" },
             files: { titleFiles: "文件" },
             nav: { open: "打开导航" },
             chat: { titleChat: "对话" },
+            sidebar: { newChat: "新建会话" },
+            workspace: {
+                toolbarMore: "更多",
+                addWorkspace: "添加工作区",
+                agentManagement: "智能体管理",
+                importSource: "导入工作区目录",
+                noActiveFile: "未选择文件",
+                toggleCode: "打开或收起代码面板",
+                toggleDelegation: "打开或收起委派面板",
+                toggleDiff: "打开或收起变更面板",
+                toggleMembers: "打开或收起成员面板",
+                toggleMonitor: "打开或收起监控面板",
+            },
             settings: {
                 providerHub: { defaultPlaceholder: "如：default" },
                 authorizationOverview: { explain: { actionClassExample: "read" } },

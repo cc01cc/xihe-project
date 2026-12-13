@@ -41,6 +41,12 @@ const messages = {
             keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "Send",
             stop: "Stop",
+            composerMeta: { modelSourceResolving: "Resolving the model source…" },
+            delegation: {
+                button: "Delegate",
+                reasonUnknown:
+                    "Delegation capability cannot be confirmed right now, try again later",
+            },
             input: {
                 commandsTitle: "Commands",
                 mentionsTitle: "Session members",
@@ -54,6 +60,11 @@ const messages = {
                 commandHelp: "Show available commands",
                 helpTitle: "Available commands",
                 helpHint: "↑↓ to select, Enter to insert, Esc to close",
+                toTargetsLabel: "To",
+                toHint: "Notifies the selected participants only (like {'@'}, not muted by do-not-disturb, multi-select); with no selection, the message is saved without starting an agent reply",
+                ccLabel: "Cc",
+                ccEmptyHint:
+                    "No one to cc yet: add a member in the right-hand members panel to enable CC",
             },
         },
         workspace: { participantUnknownName: "Unknown" },

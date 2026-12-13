@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 
+// 夹具文案取自 `src/i18n/messages/` 的真实 zh-Hans 值（渲染里不许出现裸键）。
+const copy = vi.hoisted(() => ({
+    "chat.copy": "复制",
+    "chat.copied": "已复制",
+    "chat.apply": "应用",
+}));
+
 vi.mock("vue-i18n", () => ({
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({
+        t: (key: string) => (copy as Record<string, string>)[key] ?? key,
+    }),
 }));
 
 // the token component delegates highlighting to the shared singleton.

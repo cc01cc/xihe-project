@@ -75,6 +75,12 @@ const i18n = createI18n({
     messages: {
         en: {
             sidebar: {
+                collapse: "Collapse navigation panel",
+                empty: "No sessions",
+                logout: "Logout",
+                newChat: "New session",
+                search: "Search sessions...",
+                settings: "Settings",
                 pendingApprovalBadge: "Pending approval",
                 pendingApprovalBanner: "A session is waiting for approval",
                 pendingApprovalCount: "items pending",
@@ -90,7 +96,16 @@ const i18n = createI18n({
                 sseReconnectingTitle: "Switching the live-update connection.",
                 sseReconnectingHint: "Live updates are reconnecting.",
                 sseNoticeRetry: "Retry",
+                tabBarAriaLabel: "Workbench navigation",
+                tabChatFallback: "Chat",
+                tabClose: "Close tab",
+                tabBarLabel: "Workbench tabs",
+                environmentState: "Environment",
+                scheduledTasks: { nav: "Automations" },
+                settingsTitle: "Workspace Settings",
             },
+            common: { openNavigation: "Open navigation" },
+            nav: { open: "Open navigation" },
         },
     },
 });

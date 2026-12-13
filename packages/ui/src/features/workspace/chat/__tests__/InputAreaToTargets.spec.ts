@@ -53,6 +53,7 @@ const messages = {
             followUpComposerNotice: "当前任务之后执行",
             followUpPausedNotice: "追加到暂停队列末尾",
             followUpFullNotice: "队列已满，草稿保留",
+            delegation: { button: "委派", reasonUnknown: "暂时无法确认委派能力，请稍后重试" },
             input: {
                 toLabel: "代发身份",
                 // 夹具跟产品走（三栏都有栏外说明）。

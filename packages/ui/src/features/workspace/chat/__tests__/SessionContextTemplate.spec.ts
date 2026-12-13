@@ -24,10 +24,18 @@ vi.mock("../../../../services/apiRequestTemplates", async (original) => ({
 vi.mock("../../../../services/providerConnectionService", () => ({
     listProviderConnections: vi.fn<typeof listProviderConnections>(),
 }));
+// 夹具文案取自 `src/i18n/messages/` 的真实 zh-Hans 值：mock 的 `t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红）。带 `{name}` 插值的键沿用「键:参数」形态。
+const copy = vi.hoisted(() => ({
+    "chat.contextTemplateLabel": "模板",
+    "chat.contextTemplateFollowDefault": "模板：跟随连接默认",
+}));
+
 vi.mock("vue-i18n", () => ({
     useI18n: () => ({
         t: (key: string, params?: Record<string, unknown>) =>
-            params?.name ? `${key}:${String(params.name)}` : key,
+            (copy as Record<string, string>)[key] ??
+            (params?.name ? `${key}:${String(params.name)}` : key),
     }),
 }));
 vi.mock("vue-sonner", () => ({ toast: { success: vi.fn<(message: string) => void>() } }));

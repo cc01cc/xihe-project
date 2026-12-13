@@ -35,6 +35,8 @@ const messages = {
             keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "发送",
             stop: "停止",
+            composerMeta: { modelSourceResolving: "正在判定模型来源…" },
+            delegation: { button: "委派", reasonUnknown: "暂时无法确认委派能力，请稍后重试" },
             input: {
                 toLabel: "收件人",
                 // 夹具跟产品走（三栏都有栏外说明）。
@@ -42,6 +44,12 @@ const messages = {
                 ccLabel: "抄送",
                 ccAdd: "添加…",
                 ccRemove: "移除抄送",
+                ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
+                toTargetsLabel: "发送给",
+                toHint: "仅通知所选参与者（相当于 {'@'}，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
+                recipientPlaceholder: "添加成员…",
+                recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
+                recipientRemove: "移除",
             },
         },
         workspace: {

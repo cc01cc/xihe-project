@@ -1,8 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 
+// 夹具文案取自 `src/i18n/messages/` 的真实 zh-Hans 值：mock 的 `t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红）。
+const copy = vi.hoisted(() => ({
+    "chat.copy": "复制",
+    "chat.copied": "已复制",
+    "chat.apply": "应用",
+}));
+
 vi.mock("vue-i18n", () => ({
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({
+        t: (key: string) => (copy as Record<string, string>)[key] ?? key,
+    }),
 }));
 
 describe("CodeBlock", () => {
@@ -27,9 +37,9 @@ describe("CodeBlock", () => {
         const { default: CodeBlock } = await import("../components/CodeBlock.vue");
         const wrapper = mount(CodeBlock, { props: { code: "test", lang: "text" } }),
             btn = wrapper.findAll("button")[1];
-        expect(btn.text()).toBe("chat.copy");
+        expect(btn.text()).toBe("复制");
         await btn.trigger("click");
-        expect(btn.text()).toBe("chat.copied");
+        expect(btn.text()).toBe("已复制");
         expect(navigator.clipboard.writeText).toHaveBeenCalledWith("test");
     });
 

@@ -26,6 +26,8 @@ const i18n = createI18n({
     messages: {
         zh: {
             workspace: { participantUnknownName: "未知用户" },
+            auditPanels: { sessionTitle: "审计" },
+            common: { messages: "消息" },
             chat: {
                 runHeader: { toggle: "展开或折叠 run {run}" },
                 searchMessages: "搜索消息",

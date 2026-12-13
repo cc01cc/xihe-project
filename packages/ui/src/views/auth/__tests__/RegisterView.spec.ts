@@ -1,6 +1,7 @@
-import { mount, flushPromises } from "@vue/test-utils";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RegisterView from "../RegisterView.vue";
+import { i18n } from "../../../i18n";
 
 const { authMock, pushMock, currentWorkspaceMock } = vi.hoisted(() => ({
     authMock: {
@@ -28,12 +29,9 @@ vi.mock("../../../composables/api", () => ({
 vi.mock("vue-router", () => ({
     useRouter: () => ({ push: pushMock }),
 }));
-vi.mock("vue-i18n", () => ({
-    useI18n: () => ({
-        t: (key: string, params?: Record<string, unknown>) =>
-            params ? `${key} ${JSON.stringify(params)}` : key,
-    }),
-}));
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：旧写法把 `t` 替成
+// 「原样回显键名」，渲染结果里出现裸键，断言又拿键名当文案比对。
+(config.global.plugins ??= []).push(i18n);
 
 function mountView() {
     return mount(RegisterView, {
@@ -81,7 +79,7 @@ describe("RegisterView submission lock", () => {
         expect(authMock.register).toHaveBeenCalledTimes(1);
         expect(wrapper.find("form").attributes("aria-busy")).toBe("true");
         expect(wrapper.find("#email").attributes("disabled")).toBeDefined();
-        expect(wrapper.find('button[type="submit"]').text()).toBe("register.entering");
+        expect(wrapper.find('button[type="submit"]').text()).toBe("正在进入工作区…");
         resolvePush(undefined);
         await flushPromises();
     });
@@ -94,7 +92,7 @@ describe("RegisterView submission lock", () => {
         await fillAndSubmit(wrapper);
         await flushPromises();
 
-        expect(wrapper.text()).toContain("register.navigationFailed");
+        expect(wrapper.text()).toContain("无法进入工作区，请重试");
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
     });
 
@@ -107,7 +105,7 @@ describe("RegisterView submission lock", () => {
         await fillAndSubmit(wrapper);
         await flushPromises();
 
-        expect(wrapper.text()).toContain("register.rateLimitedSeconds");
+        expect(wrapper.text()).toContain("9 秒后再试");
         expect(wrapper.text()).toContain("9");
     });
 
@@ -150,7 +148,7 @@ describe("RegisterView username validation", () => {
         await fillWithUsername(wrapper, username);
 
         expect(authMock.register, "invalid username must not reach the CP").not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain("register.usernameInvalid");
+        expect(wrapper.text()).toContain("用户名只能使用英文字母、中文汉字或数字");
     });
 
     it.each(["王小明", "HeadedSecond", "abc123"])(

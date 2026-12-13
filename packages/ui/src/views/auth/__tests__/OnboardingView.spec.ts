@@ -1,9 +1,9 @@
-import { mount, flushPromises } from "@vue/test-utils";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { request } from "../../../composables/api";
 import OnboardingView from "../OnboardingView.vue";
+import { i18n } from "../../../i18n";
 import type * as apiModule from "../../../composables/api";
-import type * as vueI18nModule from "vue-i18n";
 import { nextTick } from "vue";
 
 const { authMock, pushMock, replaceMock, routeMock, setupProviderMock, currentWorkspaceMock } =
@@ -52,17 +52,9 @@ vi.mock("../../../composables/api", async (importOriginal) => {
         request: vi.fn<typeof actual.request>(),
     };
 });
-vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof vueI18nModule>()),
-    useI18n: () => ({
-        t: (key: string) =>
-            key === "onboarding.firstRunTitle"
-                ? "首启管理员账号"
-                : key === "authErrors.technicalDetails"
-                  ? "技术详情"
-                  : key,
-    }),
-}));
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：旧写法把 `t` 替成
+// 「原样回显键名」，渲染结果里出现裸键，断言又拿键名当文案比对。
+(config.global.plugins ??= []).push(i18n);
 
 const mockedRequest = vi.mocked(request);
 
@@ -260,7 +252,7 @@ describe("OnboardingView validation", () => {
         const alert = wrapper.find('[data-testid="onboarding-email-error"]');
         expect(alert.exists()).toBe(true);
         expect(alert.attributes("role")).toBe("alert");
-        expect(alert.text()).toBe("onboarding.emailInvalid");
+        expect(alert.text()).toBe("邮箱格式不正确");
     });
 
     it("shows the required hint on an empty submit (button is clickable)", async () => {
@@ -270,9 +262,7 @@ describe("OnboardingView validation", () => {
         await settle();
 
         expect(authMock.register).not.toHaveBeenCalled();
-        expect(wrapper.find('[data-testid="onboarding-email-error"]').text()).toBe(
-            "onboarding.emailRequired",
-        );
+        expect(wrapper.find('[data-testid="onboarding-email-error"]').text()).toBe("请填写邮箱");
     });
 
     it("clears the email hint once valid and blocks submit until a password is present", async () => {
@@ -381,11 +371,11 @@ describe("OnboardingView managed MCP runtime", () => {
         currentWorkspaceMock.mockRejectedValue(new Error("WORKSPACE_NOT_FOUND"));
         const wrapper = await reachProviderSuccess();
         expect(wrapper.get('[data-testid="onboarding-provider-welcome-error"]').text()).toBe(
-            "onboarding.providerWizardWorkspaceMissing",
+            "尚未找到默认工作区，无法进入欢迎会话。请稍后重试；如持续失败，请让实例管理员检查首装资源。",
         );
         expect(wrapper.find('[data-testid="onboarding-provider-finish"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="onboarding-provider-finish"]').text()).toBe(
-            "onboarding.providerWizardRetryEnter",
+            "重试进入工作区",
         );
         wrapper.unmount();
     });
@@ -430,7 +420,9 @@ describe("OnboardingView managed MCP runtime", () => {
         await wrapper.find("form").trigger("submit");
         await settle();
 
-        expect(wrapper.text()).toContain("onboarding.providerWizardAgentBindingFailed");
+        expect(wrapper.text()).toContain(
+            "智能体配置存在问题：默认智能体未能绑定 DeepSeek 模型，请检查智能体配置后重试。",
+        );
         expect(wrapper.find("#first-run-provider-key").exists()).toBe(true);
         wrapper.unmount();
     });
@@ -445,7 +437,7 @@ describe("OnboardingView managed MCP runtime", () => {
         await settle();
 
         const alert = wrapper.get('[data-testid="onboarding-provider-error"]');
-        expect(alert.text()).toBe("onboarding.providerWizardFailed");
+        expect(alert.text()).toBe("凭据配置未完成。请检查密钥、网络或模型服务地址后重试。");
         expect(alert.text()).not.toContain("PROVIDER_KEY_REJECTED");
         const diagnostic = wrapper.get('[data-testid="onboarding-provider-diagnostic"]');
         expect(diagnostic.attributes("open")).toBeUndefined();
@@ -585,10 +577,10 @@ describe("OnboardingView managed MCP runtime", () => {
         );
         expect(
             wrapper.find('[data-testid="instance-mcp-catalog-startup-summary"]').text(),
-        ).toContain("startupVerified");
+        ).toContain("包启动与 tools/list：通过；Playwright 探测已执行 tools/call");
         expect(
             wrapper.find('[data-testid="instance-mcp-catalog-startup-summary"]').text(),
-        ).toContain("startupEnabled");
+        ).toContain("启用：完成（工具调用仍受权限控制）");
         wrapper.unmount();
     });
 
@@ -677,14 +669,18 @@ describe("OnboardingView managed MCP runtime", () => {
             true,
         );
         const error = wrapper.get('[data-testid="onboarding-mcp-runtime-install-error"]');
-        expect(error.get("p").text()).toBe("onboarding.providerWizardMcpRuntimeInstallFailed");
+        expect(error.get("p").text()).toBe(
+            "Node.js 安装未完成。请检查网络后重试；如持续失败，请查看技术详情或联系实例管理员。",
+        );
         expect(error.get("p").text()).not.toContain("network down");
         const diagnostic = error.get('[data-testid="onboarding-mcp-runtime-install-diagnostic"]');
         expect(diagnostic.attributes("open")).toBeUndefined();
-        expect(diagnostic.text()).toContain("onboarding.diagnosticFallback");
+        expect(diagnostic.text()).toContain(
+            "未提供可显示的错误码。请重试；如持续失败，请查看服务端日志或联系实例管理员。",
+        );
         expect(diagnostic.text()).not.toContain("network down");
         const retry = wrapper.find('[data-testid="onboarding-mcp-runtime-confirm-install"]');
-        expect(retry.text()).toContain("onboarding.providerWizardMcpRuntimeRetry");
+        expect(retry.text()).toContain("重试安装");
         expect(retry.attributes("disabled")).toBeUndefined();
         wrapper.unmount();
     });

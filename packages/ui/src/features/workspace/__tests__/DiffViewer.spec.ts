@@ -1,10 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { mount, flushPromises } from "@vue/test-utils";
+import { describe, it, expect } from "vitest";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import DiffViewer from "../components/DiffViewer.vue";
+import { i18n } from "../../../i18n";
 
-vi.mock("vue-i18n", () => ({
-    useI18n: () => ({ t: (key: string) => key }),
-}));
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：`t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红），「错误态文案」断言也看不到真实文案。
+(config.global.plugins ??= []).push(i18n);
 
 describe("DiffViewer", () => {
     it("renders diff container div", () => {

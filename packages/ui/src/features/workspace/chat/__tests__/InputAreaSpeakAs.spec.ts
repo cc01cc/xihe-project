@@ -45,9 +45,18 @@ const messages = {
             followUpComposerNotice: "当前任务之后执行",
             followUpPausedNotice: "追加到暂停队列末尾",
             followUpFullNotice: "队列已满，草稿保留",
+            composerMeta: { modelSourceResolving: "正在判定模型来源…" },
+            delegation: { button: "委派", reasonUnknown: "暂时无法确认委派能力，请稍后重试" },
             input: {
                 // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
+                toLabel: "代发身份",
+                toTargetsLabel: "发送给",
+                toHint: "仅通知所选参与者（相当于 {'@'}，不受免打扰影响，可多选）；不选则消息只保存到会话，不触发智能体回复",
+                ccLabel: "抄送",
+                ccEmptyHint: "暂无可抄送成员：在右侧成员面板加入成员即可抄送",
+                recipientPlaceholder: "添加成员…",
+                recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
             },
         },
         workspace: {

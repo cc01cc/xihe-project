@@ -14,7 +14,23 @@ import {
  * 所以这里同时钉住"不传 `state` 时退回模块级 `limit` 行为"，防止扩展把老路径弄坏。
  */
 function mountNotice(props: Record<string, unknown> = {}) {
-    const i18n = createI18n({ legacy: false, locale: "zh-CN", messages: { "zh-CN": {} } });
+    const i18n = createI18n({
+        legacy: false,
+        locale: "zh-CN",
+        messages: {
+            "zh-CN": {
+                workspace: {
+                    sseSubscriberLimitTitle: "工作区文件事件连接数已达上限（每工作区 8 条）。",
+                    sseSubscriberLimitHint: "文件事件未连接；关闭不用的标签页后重试。",
+                    sseDisconnectedTitle: "工作区文件事件连接已断开。",
+                    sseDisconnectedHint: "文件事件可能已过期。点重试立即重连；仍失败时刷新本页。",
+                    sseReconnectingTitle: "工作区文件事件正在重连。",
+                    sseReconnectingHint: "文件事件可能延迟，无需操作。",
+                    sseNoticeRetry: "重试",
+                },
+            },
+        },
+    });
     return mount(SseSubscriberLimitNotice, {
         props,
         global: {

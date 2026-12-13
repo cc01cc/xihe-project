@@ -1,6 +1,5 @@
-import { mount, flushPromises } from "@vue/test-utils";
+import { config, mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type * as VueI18nModule from "vue-i18n";
 import LoginView from "../LoginView.vue";
 import { i18n } from "../../../i18n";
 
@@ -28,20 +27,9 @@ vi.mock("vue-router", () => ({
     useRouter: () => ({ push: pushMock }),
     useRoute: () => routeMock,
 }));
-vi.mock("vue-i18n", async (importOriginal) => {
-    const actual = await importOriginal<typeof VueI18nModule>();
-    return {
-        ...actual,
-        useI18n: () => ({
-            t: (key: string, params?: Record<string, unknown>) =>
-                key === "authErrors.technicalDetails"
-                    ? "技术详情"
-                    : params
-                      ? `${key} ${JSON.stringify(params)}`
-                      : key,
-        }),
-    };
-});
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：旧写法把 `t` 替成
+// 「原样回显键名」，渲染结果里出现裸键，断言又拿键名当文案比对。
+(config.global.plugins ??= []).push(i18n);
 
 function mountView() {
     return mount(LoginView, {
@@ -92,7 +80,7 @@ describe("LoginView submission lock", () => {
         expect(authMock.login).toHaveBeenCalledTimes(1);
         expect(wrapper.find("form").attributes("aria-busy")).toBe("true");
         expect(wrapper.find("#identifier").attributes("disabled")).toBeDefined();
-        expect(wrapper.find('button[type="submit"]').text()).toBe("login.entering");
+        expect(wrapper.find('button[type="submit"]').text()).toBe("正在进入工作区…");
         resolvePush(undefined);
         await flushPromises();
     });
@@ -105,7 +93,7 @@ describe("LoginView submission lock", () => {
         await fillAndSubmit(wrapper);
         await flushPromises();
 
-        expect(wrapper.text()).toContain("login.navigationFailed");
+        expect(wrapper.text()).toContain("无法进入工作区，请重试");
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
     });
 
@@ -156,7 +144,7 @@ describe("LoginView submission lock", () => {
         await fillAndSubmit(wrapper);
         await flushPromises();
 
-        expect(wrapper.text()).toContain("login.rateLimitedSeconds");
+        expect(wrapper.text()).toContain("12 秒后再试");
         expect(wrapper.text()).toContain("12");
     });
 

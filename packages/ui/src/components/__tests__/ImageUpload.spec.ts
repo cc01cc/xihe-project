@@ -4,7 +4,10 @@ import { createI18n } from "vue-i18n";
 import ImageUpload from "../../components/multimodal/ImageUpload.vue";
 
 const messages = {
-    "zh-CN": { multimodal: { dragHint: "拖放图片到此处", uploadImage: "上传图片" } },
+    "zh-CN": {
+        multimodal: { dragHint: "拖放图片到此处", uploadImage: "上传图片" },
+        chat: { image: "图片" },
+    },
 };
 function createI18nInstance() {
     return createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages });

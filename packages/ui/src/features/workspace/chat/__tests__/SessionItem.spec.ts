@@ -2,8 +2,17 @@ import { describe, it, expect, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import SessionItem from "../components/SessionItem.vue";
 
+// 夹具文案取自 `src/i18n/messages/` 的真实 zh-Hans 值：mock 的 `t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红）。
+const copy = vi.hoisted(() => ({
+    "sidebar.moreActions": "更多操作",
+    "sidebar.pendingApprovalBadge": "待审批",
+}));
+
 vi.mock("vue-i18n", () => ({
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({
+        t: (key: string) => (copy as Record<string, string>)[key] ?? key,
+    }),
 }));
 
 describe("SessionItem", () => {
@@ -67,7 +76,7 @@ describe("SessionItem", () => {
 
         const badge = wrapper.find('[data-testid="session-pending-badge"]');
         expect(badge.exists()).toBe(true);
-        expect(badge.text()).toContain("sidebar.pendingApprovalBadge");
+        expect(badge.text()).toContain("待审批");
         expect(badge.text()).toContain("2");
         expect(badge.element.tagName).toBe("SPAN");
     });
@@ -170,7 +179,7 @@ describe("SessionItem 行内 ⋯", () => {
         expect(more.classes()).toContain("group-focus-within:opacity-100");
         expect(more.classes()).toContain("focus-visible:opacity-100");
         expect(more.classes()).toContain("[@media(hover:none)]:opacity-100");
-        expect(more.attributes("aria-label")).toBe("sidebar.moreActions");
+        expect(more.attributes("aria-label")).toBe("更多操作");
         expect(more.attributes("type")).toBe("button");
 
         await more.trigger("click");

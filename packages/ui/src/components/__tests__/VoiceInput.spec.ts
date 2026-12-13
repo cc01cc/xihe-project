@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 
-const messages = { "zh-CN": { multimodal: { voice: "语音" } } };
+const messages = { "zh-CN": { multimodal: { voice: "语音" }, chat: { voice: "语音输入" } } };
 function createI18nInstance() {
     return createI18n({ legacy: false, locale: "zh-CN", fallbackLocale: "zh-CN", messages });
 }

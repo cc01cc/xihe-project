@@ -1,9 +1,9 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { config, flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { reactive } from "vue";
 import { createPinia } from "pinia";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
-import type * as vueI18nModule from "vue-i18n";
+import { i18n } from "../../../i18n";
 
 const agentState = reactive({
     status: "idle",
@@ -17,10 +17,9 @@ vi.mock("../../../stores/agent", () => ({
 vi.mock("../../../stores/session", () => ({
     useSessionStore: () => ({ sessions: [] }),
 }));
-vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal<typeof vueI18nModule>()),
-    useI18n: () => ({ t: (key: string) => key }),
-}));
+// 夹具用**真实 locale**（注入 `../../../i18n` 的 i18n 实例）：`t` 若原样回显键名，
+// 渲染结果里就会出现裸键（护栏判红）。
+(config.global.plugins ??= []).push(i18n);
 vi.mock("../chat/components/ChatPanel.vue", () => ({
     default: { template: "<div />" },
 }));

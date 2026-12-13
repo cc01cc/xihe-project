@@ -17,6 +17,7 @@ import WorkspacePicker from "../WorkspacePicker.vue";
 import type * as apiModule from "../../composables/api";
 import { WORKSPACE_PICKER_PATH, standaloneChatPath } from "../../lib/routes";
 import { shortId } from "../../lib/shortId";
+import { i18n } from "../../i18n";
 
 const mocks = vi.hoisted(() => ({
     replace: vi.fn<(to: unknown) => Promise<void>>(),
@@ -72,24 +73,12 @@ vi.mock("../../lib/workspaceContext", () => ({
 }));
 
 /**
- * 只替 `useI18n`（组件取词那一处），**其余保持真实**（`importOriginal`）。
+ * 不再替 `useI18n`：夹具直接用**真实 locale**（`../../i18n` 的 `i18n` 实例）挂载。
  *
- * <p> `stores/session.ts` 从 `../i18n` 取 `i18n.global.t` 作默认会话标题
- * （默认参数在 store 里，没有组件实例可注入），而 `../i18n` 模块初始化会调用
- * `createI18n` —— 整块 mock 掉 `vue-i18n` 就把它也换成 undefined，报
- * `No "createI18n" export is defined on the "vue-i18n" mock`，**整份 spec 收集失败**
- * （不是某条用例红，是 "no tests"）。这也正是 vitest 提示用 `importOriginal` 的场景：
- * 要替一个导出、不是要重造整个模块。</p>
+ * <p>旧写法把 `t` 替成「参数缺席时原样回显键名」，于是渲染结果里到处是裸键 ——
+ * 而断言又拿键名当标签比对，两边一起把「夹具缺键」锁死。改成真实文案后，
+ * 用例比对的就是用户真正看到的 zh-Hans 文案，裸键护栏也恢复零容忍。</p>
  */
-vi.mock("vue-i18n", async (importOriginal) => ({
-    ...(await importOriginal()),
-    // 新增用例要看到 `shortId` 的插值参数（工作区 8 位短码）。
-    // 不传参数时仍返回 key 本身 ⇒ 既有断言逐字不变。
-    useI18n: () => ({
-        t: (key: string, params?: Record<string, unknown>) =>
-            params ? `${key}:${JSON.stringify(params)}` : key,
-    }),
-}));
 
 /** 用桩替换真实创建对话框：只暴露 open / close / created 三个契约点。 */
 const CreateDialogStub = {
@@ -110,6 +99,7 @@ const StandaloneDialogStub = {
 function mountPicker() {
     return mount(WorkspacePicker, {
         global: {
+            plugins: [i18n],
             stubs: {
                 WorkspaceCreateDialog: CreateDialogStub,
                 StandaloneSessionDialog: StandaloneDialogStub,
@@ -159,7 +149,7 @@ describe("WorkspacePicker", () => {
 
         expect(mocks.listWorkspaces).toHaveBeenCalled();
         expect(wrapper.get('[data-testid="workspace-picker"]').text()).not.toContain(
-            "workspacePicker.loading",
+            "正在加载工作区…",
         );
         expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(true);
     });
@@ -197,9 +187,9 @@ describe("WorkspacePicker", () => {
 
         expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(true);
         expect(wrapper.text(), "单工作区账号不该被告知属于多个工作区").not.toContain(
-            "workspacePicker.subtitle",
+            "你的账号属于多个工作区。选择一个工作区开始工作。",
         );
-        expect(wrapper.text()).toContain("workspacePicker.title");
+        expect(wrapper.text()).toContain("选择工作区");
     });
 
     it("种子默认名走本地化标签，用户改名后显示真实名称", async () => {
@@ -213,7 +203,7 @@ describe("WorkspacePicker", () => {
         await flushPromises();
 
         const seeded = wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`);
-        expect(seeded.text()).toContain("workspace.defaultName");
+        expect(seeded.text()).toContain("默认工作区");
         expect(seeded.text()).not.toContain("Default workspace");
         expect(wrapper.get(`[data-testid="workspace-picker-item-${renamedId}"]`).text()).toContain(
             "研发工作区",
@@ -230,7 +220,7 @@ describe("WorkspacePicker", () => {
         await flushPromises();
 
         expect(wrapper.findAll("li").length).toBe(2);
-        expect(wrapper.text()).toContain("workspacePicker.subtitle");
+        expect(wrapper.text()).toContain("你的账号属于多个工作区。选择一个工作区开始工作。");
     });
 
     // ── M2 ─────────────────────────────────────────────────────────
@@ -242,7 +232,7 @@ describe("WorkspacePicker", () => {
 
         expect(wrapper.find('[data-testid="workspace-picker-empty"]').exists()).toBe(true);
         const createButton = wrapper.get('[data-testid="workspace-picker-create"]');
-        expect(createButton.text()).toBe("workspacePicker.createFirst");
+        expect(createButton.text()).toBe("创建你的第一个工作区");
         expect(wrapper.get('[data-testid="create-dialog-stub"]').attributes("data-open")).toBe(
             "false",
         );
@@ -285,7 +275,7 @@ describe("WorkspacePicker", () => {
         await flushPromises();
 
         const headerCreate = wrapper.get('[data-testid="workspace-picker-new"]');
-        expect(headerCreate.text()).toBe("workspacePicker.create");
+        expect(headerCreate.text()).toBe("新建工作区");
         await headerCreate.trigger("click");
         expect(wrapper.get('[data-testid="create-dialog-stub"]').attributes("data-open")).toBe(
             "true",
@@ -341,7 +331,7 @@ describe("WorkspacePicker", () => {
 
         expect(wrapper.findAll("li").length).toBe(0);
         const empty = wrapper.get('[data-testid="workspace-picker-search-empty"]');
-        expect(empty.text()).toContain("workspacePicker.searchEmpty");
+        expect(empty.text()).toContain("没有匹配的工作区。");
         // 空结果 ≠ 没有工作区：出口是清除搜索，不是再点「新建」。
         await wrapper.get('[data-testid="workspace-picker-clear-search"]').trigger("click");
         expect(wrapper.findAll("li").length).toBe(2);
@@ -354,9 +344,9 @@ describe("WorkspacePicker", () => {
         const wrapper = mountPicker();
         await flushPromises();
 
-        expect(wrapper.text()).toContain("workspacePicker.workbenchTitle");
+        expect(wrapper.text()).toContain("工作台");
         const newSession = wrapper.get('[data-testid="workspace-picker-new-session"]');
-        expect(newSession.text()).toBe("workspacePicker.newSession");
+        expect(newSession.text()).toBe("新建独立会话");
         // 与「新建工作区」并列，两枚都在主操作区里（不是散落各处）。
         expect(
             wrapper
@@ -414,10 +404,10 @@ describe("WorkspacePicker", () => {
         const card = wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`);
         // 卡面本身不得出现 36 位 UUID（技术标识折叠）；角色不得再是 wire 值 OWNER。
         expect(card.text()).not.toContain(NEW_ID);
-        expect(card.text()).toContain("workspacePicker.roleOwner");
+        expect(card.text()).toContain("拥有者");
         expect(card.text()).not.toMatch(/\bOWNER\b/);
         // 短码口径统一后，断言引用 `shortId` 本身，不再写死十六进制前 8 位。
-        // 短码走 i18n 插值（本 spec 的 t 会把参数序列化出来）。
+        // 短码走 i18n 插值（真实 locale 会把参数填进文案）。
         expect(card.text()).toContain(shortId(NEW_ID));
 
         const detail = wrapper.get(`[data-testid="workspace-picker-id-${NEW_ID}"]`);
