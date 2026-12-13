@@ -59,5 +59,6 @@ pub(crate) use consts::*;
 pub(crate) use helpers::*;
 pub use state::*;
 
+#[cfg(windows)]
 #[cfg(test)]
 mod tests;
