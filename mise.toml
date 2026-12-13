@@ -67,9 +67,6 @@ run = "node packages/xhkit/src/cli.mts dev ui"
 [tasks.xihe]
 run = "node packages/xihe-cli/bin.mjs"
 
-[tasks."dev:stack"]
-run = "node packages/xhkit/src/cli.mts dev stack start"
-
 [tasks."dev:ui"]
 run = "node packages/xhkit/src/cli.mts dev ui"
 
@@ -81,9 +78,6 @@ run = "node packages/xhkit/src/cli.mts dev cp"
 
 [tasks."dev:runtime"]
 run = "node packages/xhkit/src/cli.mts dev runtime"
-
-[tasks."dev:status"]
-run = "node packages/xhkit/src/cli.mts dev stack status --all"
 
 [tasks."dev:stop"]
 run = "node packages/xhkit/src/cli.mts dev stop"

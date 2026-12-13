@@ -414,37 +414,3 @@ describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
         assert.ok(!mismatch.includes("dev:reset"), "非 exit 3 不该引导清库");
     });
 });
-
-describe("dev-stack.mts 结论行接线（防回退内联串）", () => {
-    // dev-stack is split into the entry plus one module per responsibility; inspect them all.
-    const source = [
-        "../dev-stack.mts",
-        "../dev-stack/context.mts",
-        "../dev-stack/args.mts",
-        "../dev-stack/probe.mts",
-        "../dev-stack/lease.mts",
-        "../dev-stack/lifecycle.mts",
-        "../dev-stack/start.mts",
-        "../dev-stack/pg.mts",
-        "../dev-stack/ops.mts",
-        "../dev-stack/janitor.mts",
-        "../dev-stack/activity.mts",
-    ].map((rel) => readFileSync(new URL(rel, import.meta.url), "utf8")).join("\n");
-
-    test("六处调用点都在：ok×1 + failed×1 + skipped×3（non-windows/no-password/stack-not-ready）+ import", () => {
-        assert.match(source, /formatDevAdminUpsertLine,/, "import 列表必须带上它");
-        const calls = source.match(/formatDevAdminUpsertLine\(\{/g) ?? [];
-        assert.equal(calls.length, 5, `调用点数应为 5（ok/failed/skipped×3），实得 ${calls.length}`);
-        for (const reason of ["non-windows", "no-password", "stack-not-ready"]) {
-            assert.ok(source.includes(`reason: '${reason}'`), `缺 skipped 分支 ${reason}`);
-        }
-        assert.match(source, /outcome: 'ok'/);
-        assert.match(source, /outcome: 'failed'/);
-    });
-
-    test("旧内联结论串已清零：源码里不得再出现手写的 upsert: ok/FAILED/skipped 模板", () => {
-        assert.ok(!/dev admin upsert: ok stack=/.test(source), "ok 行回退成了内联串");
-        assert.ok(!/dev admin upsert: FAILED/.test(source), "FAILED 行回退成了内联串");
-        assert.ok(!/dev admin upsert: skipped \(/.test(source), "skipped 行回退成了内联串");
-    });
-});

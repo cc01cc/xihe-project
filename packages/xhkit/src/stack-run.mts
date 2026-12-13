@@ -18,7 +18,6 @@ import {
 import { ensureEnvFromUser } from "./lib/env.mts";
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from "./lib/stack-set.mts";
 import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-target.mts";
-import { recordedServiceAlive, sweepOrphanProcesses } from "./lib/stack-orphan.mts";
 import { describeDevAdminSource } from "./lib/dev-admin-password.mts";
 import {
   BUILD_COMMIT_ENV,
@@ -371,25 +370,10 @@ if (GUARDED_TARGETS.includes(target) && process.platform === "win32") {
   const envPort = Number(env[`XIHE_${target.toUpperCase()}_PORT`]);
   const port = Number.isInteger(envPort) && envPort > 0 ? envPort : derived.ports[target];
   if (await isPortListening(port)) {
-    if (recordedServiceAlive(projectRoot, derived, target)) {
-      console.error(
-        `[stack] ${derived.stackId} ${target} port ${port} is already running under dev-stack; ` +
-          "not killing a healthy service — use `mise run dev:status` / `node packages/xhkit/src/cli.mts dev stack stop` first",
-      );
-      process.exit(2);
-    }
-    sweepOrphanProcesses({ derived, reason: `stack-run ${target}`, services: [target], quietWhenIdle: true });
-    let freed = !(await isPortListening(port));
-    const sweepDeadline = Date.now() + 3000;
-    while (!freed && Date.now() < sweepDeadline) {
-      await new Promise((done) => setTimeout(done, 250));
-      freed = !(await isPortListening(port));
-    }
-    if (!freed) {
-      console.error(`[stack] ${derived.stackId} ${target} port ${port} is still busy after the orphan sweep; see the WARN lines above`);
-      process.exit(2);
-    }
-    console.error(`[stack] ${derived.stackId} ${target} port ${port} freed by the orphan sweep; continuing`);
+    console.error(
+      `[stack] ${derived.stackId} ${target} port ${port} is already in use; stop it first (mise run dev:stop)`,
+    );
+    process.exit(2);
   }
 }
 

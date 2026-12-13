@@ -10,10 +10,6 @@ const HELP: ToolHelp = {
 };
 
 const COMMANDS: ToolCommands = {
-    stack: {
-        script: "dev-stack.mts",
-        summary: "start/status/stop/acquire/release/gc/janitor a parallel dev stack",
-    },
     ui: { script: "stack-run.mts", summary: "run the UI service for the active stack" },
     agent: { script: "stack-run.mts", summary: "run the Agent service for the active stack" },
     cp: { script: "stack-run.mts", summary: "run the Control Plane for the active stack" },
