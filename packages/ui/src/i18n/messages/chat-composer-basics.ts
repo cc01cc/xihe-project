@@ -1,7 +1,6 @@
 /**
  * chat 域分片（根键 `chat`），属 输入区基础：发送/建议/run 头/投递/占位。
- * 分组与键归属的唯一来源是 `chat.shards.json`；本文件由
- * `scripts/split-i18n-messages.mjs --shard chat --write` 生成，勿手改。
+ * 分组与键归属的唯一来源是 `chat.shards.json`；本文件是一次性拆分的产物（拆分工具已退役），此后手工维护、勿跨片移动键。
  */
 export const i18nRoot = "chat";
 

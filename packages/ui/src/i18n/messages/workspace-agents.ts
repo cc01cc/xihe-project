@@ -1,7 +1,6 @@
 /**
  * workspace 域分片（根键 `workspace`），属 会话智能体：候选/能力快照/记忆/RBAC/委派/原子名。
- * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件由
- * `scripts/split-i18n-messages.mjs --shard workspace --write` 生成，勿手改。
+ * 分组与键归属的唯一来源是 `workspace.shards.json`；本文件是一次性拆分的产物（拆分工具已退役），此后手工维护、勿跨片移动键。
  */
 export const i18nRoot = "workspace";
 
