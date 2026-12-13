@@ -36,8 +36,8 @@ import {
  * `matched.length > 0`，只有断言 `name` 与 `matched` 的记录形态才能分辨。这里同时判三件：
  * ① `resolved.name` 非空；② 命中的末条记录带同名 `name`（兜底记录没有 name）；
  * ③ `resolved.path` 等于请求路径（redirect 记录会把 path 换成目标）。
- * 同一判据另有一道独立的普查门 `packages/ui/scripts/check-route-registry.mjs`
- * （不依赖 vitest，可直接接 lint 聚合），两者读的是同一个 `GLOBAL_MODULES`。</p>
+ * 这就是唯一判据：原先另有一道普查门 `scripts/check-route-registry.mjs` 复刻同一判据，
+ * 现已并入本文件（多一处复刻 = 多一处会漂移的实现）。</p>
  */
 
 /**
@@ -216,8 +216,7 @@ describe("globalModules：每个可点击路径都在路由表里", () => {
     /**
      * 判「死链」的四条：① 没有 name；② 命中命名 catch-all `not-found`；③ 命中的末条记录
      * 不是命名记录（兜底 `/:pathMatch(.*)*` 就是这种）；④ 打开会 redirect 到别处
-     * （`resolved.path` 被换成目标）。任一成立即视为「不在路由表」，与
-     * `scripts/check-route-registry.mjs` 同口径。
+     * （`resolved.path` 被换成目标）。任一成立即视为「不在路由表」。
      */
     function isDeadLink(requestPath: string): boolean {
         const resolved = router.resolve(requestPath);
@@ -275,6 +274,22 @@ describe("globalModules：模块路径判定", () => {
         expect(isModulePathMatch("/workbench", "/workbench/ws-1")).toBe(true);
         expect(isModulePathMatch("/workbench", "/workbenches")).toBe(false);
         expect(isModulePathMatch("/settings", "/settings/user/model-config")).toBe(true);
+    });
+
+    /**
+     * basePath **不按「可导航」判**（它的语义是激活态前缀，不是落地页），但前缀写错时全局导航的
+     * 激活态会静默失灵 —— 所以它至少要**被某条已注册路由的 path 前缀覆盖**。前缀写错时没有
+     * 任何其它判据会发现（这条是原先只由普查门看守的那一条）。
+     */
+    it("每个模块的 basePath 都被至少一条已注册路由的 path 前缀覆盖", () => {
+        const registered = router.getRoutes().map((route) => route.path);
+        for (const module of GLOBAL_MODULES) {
+            const covered = registered.some((path) => path.startsWith(module.basePath));
+            expect(
+                covered,
+                `${module.id} 的 basePath=${module.basePath} 没有被任何已注册路由覆盖`,
+            ).toBe(true);
+        }
     });
 
     it("moduleForPath 按 basePath 归属模块（设置的用户层也归「设置」）", () => {

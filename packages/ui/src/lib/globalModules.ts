@@ -112,7 +112,6 @@ export const ORG_MEMBERS_PATH = "/members";
  *
  * <p><b>「路由真的存在」这件事不由本注释保证</b>：注释声称「同源」时，路由表里可能根本没有
  * 这条记录 ⇒ 全局导航的「自动化任务」是死链（点击后 URL 逐字不变）。能用程序约束的规范不留在注释里：由
- * `packages/ui/scripts/check-route-registry.mjs`（普查门，任一模块路径 resolve 不到命名路由即
  * FAIL）与 `lib/__tests__/globalModules.spec.ts`（逐项 `router.resolve()` 断言）共同钉住。</p>
  */
 export const SCHEDULED_TASKS_PATH = "/scheduled-tasks";
