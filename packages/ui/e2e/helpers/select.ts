@@ -85,23 +85,6 @@ export async function selectByLocator(trigger: Locator, label: string): Promise<
     await trigger.page().getByRole("option", { name: label }).click();
 }
 
-/** DOM click 兜底：绕过 reka popup 的 actionability/浮层遮挡，直接触发 item 的 click。 */
-export async function selectByDomClick(trigger: Locator, label: string | RegExp): Promise<void> {
-    await trigger.click();
-    const page = trigger.page();
-    const option = page.getByRole("option", { name: label }).first();
-    await option.evaluate((el) => (el as HTMLElement).click());
-}
-
-/** 点 option 的可见文本（reka 的 role=option 在浮层内偶发 actionability 超时的兜底）。 */
-export async function selectByText(trigger: Locator, text: string | RegExp): Promise<void> {
-    await trigger.click();
-    await trigger
-        .page()
-        .getByText(text, { exact: typeof text === "string" })
-        .click();
-}
-
 /** 键盘选择：`index` 为 option 顺序（0 起）；用于 reka popup 被动画/浮层干扰的弹窗内下拉。 */
 export async function selectByIndex(trigger: Locator, index: number): Promise<void> {
     await trigger.click();

@@ -145,23 +145,3 @@ export async function seedSession(page: Page, seed: SessionSeed): Promise<Sessio
     }, payload);
     return payload;
 }
-
-/**
- * 只种主题（不碰登录态），用于「验主题但不验登录」的既有 spec。
- *
- * <p>单独给出这个入口，是为了让「本来只想验视觉」的用例**不必**为了种主题而引入 auth 语义 ——
- * 但同时也让「只种主题」变成一次**显式选择**，而不是「悄悄少种了三个键」。</p>
- */
-export async function seedTheme(
-    page: Page,
-    theme: "light" | "dark" | "system",
-): Promise<SessionSeedPayload> {
-    const payload: SessionSeedPayload = {
-        localStorage: [[SESSION_STORAGE_KEYS.theme, theme]],
-        sessionStorage: [],
-    };
-    await page.addInitScript((entries) => {
-        for (const [key, value] of entries.localStorage) localStorage.setItem(key, value);
-    }, payload);
-    return payload;
-}
