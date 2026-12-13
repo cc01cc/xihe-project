@@ -24,7 +24,6 @@
  *
  * 用法：
  *   node packages/ui/scripts/check-select-hygiene.mjs                 # 阻断：新违规 exit 1
- *   node packages/ui/scripts/check-select-hygiene.mjs --report        # report-only（恒 0，除非用法错）
  *   node packages/ui/scripts/check-select-hygiene.mjs --json
  *   node packages/ui/scripts/check-select-hygiene.mjs --path <dir>    # 换扫描根（夹具/子树）
  *   node packages/ui/scripts/check-select-hygiene.mjs --print-baseline
@@ -259,16 +258,46 @@ export function selftest() {
     return failed.length === 0;
 }
 
+const FLAGS = new Set(["--json", "--print-baseline", "--selftest"]);
+
+/** 解析参数：未知参数一律报错（exit 2），不留任何静默降档开关。 */
+function parseArgs(argv) {
+    const opts = { json: false, printBaseline: false, selftest: false, scanRoot: null };
+    for (let i = 0; i < argv.length; i += 1) {
+        const arg = argv[i];
+        if (arg === "--path") {
+            const value = argv[i + 1];
+            if (value === undefined || value.startsWith("--")) {
+                return { error: "--path 缺少目录参数" };
+            }
+            opts.scanRoot = value;
+            i += 1;
+        } else if (FLAGS.has(arg)) {
+            if (arg === "--json") opts.json = true;
+            else if (arg === "--print-baseline") opts.printBaseline = true;
+            else opts.selftest = true;
+        } else {
+            return { error: `unknown argument: ${arg}` };
+        }
+    }
+    return { opts };
+}
+
 function main(argv) {
-    if (argv.includes("--selftest")) return selftest() ? EXIT.PASS : EXIT.RED;
-    const pathFlag = argv.indexOf("--path");
-    const root = pathFlag === -1 ? DEFAULT_UI_ROOT : path.resolve(argv[pathFlag + 1] ?? "");
+    const parsed = parseArgs(argv);
+    if (parsed.error) {
+        process.stderr.write(`[select-hygiene] ${parsed.error}\n`);
+        return EXIT.BAD_INPUT;
+    }
+    const { opts } = parsed;
+    if (opts.selftest) return selftest() ? EXIT.PASS : EXIT.RED;
+    const root = opts.scanRoot === null ? DEFAULT_UI_ROOT : path.resolve(opts.scanRoot);
     if (!existsSync(path.join(root, "src"))) {
         process.stderr.write(`[select-hygiene] 扫描根没有 src/: ${root}\n`);
         return EXIT.BAD_INPUT;
     }
     const result = scan(root);
-    if (argv.includes("--print-baseline")) {
+    if (opts.printBaseline) {
         const entries = [...countBy(result.red)].map(([key, count]) => {
             const [rule, file] = key.split("\u0000");
             return { rule, file, count };
@@ -282,8 +311,8 @@ function main(argv) {
         red: result.red,
         fileExists: (rel) => existsSync(path.join(root, rel)),
     });
-    process.stdout.write(format(result, baselineResult, argv.includes("--json")));
-    return argv.includes("--report") ? EXIT.PASS : baselineResult.code;
+    process.stdout.write(format(result, baselineResult, opts.json));
+    return baselineResult.code;
 }
 
 if (

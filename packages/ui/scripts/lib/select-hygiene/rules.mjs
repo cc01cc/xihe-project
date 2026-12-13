@@ -13,21 +13,20 @@ export const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const DEFAULT_UI_ROOT = path.resolve(HERE, "..");
 
 /**
- * 存量基线：SH3 的 27 个调用点（首跑实测）+ SH5 的 1 组
+ * 存量基线：SH3 调用点（首跑实测）+ SH5 的 1 组
  * （features/workspace/components/WorkspaceCreateDialog.vue 的执行模式开关按钮对）。
  * 只减不增：数量变小要删基线（WARN），变小之外任何新增都红。reviewBy 过期即失败。
  */
 export const BASELINE = Object.freeze({
     reviewBy: "2027-03-31",
     entries: [
-        { rule: "SH3", file: "src/components/settings/ContextTemplatesPanel.vue", count: 2 },
+        { rule: "SH3", file: "src/components/settings/ContextTemplatesPanel.vue", count: 1 },
         {
             rule: "SH3",
             file: "src/components/settings/credentials/CredentialBindingsSection.vue",
             count: 1,
         },
         { rule: "SH3", file: "src/components/settings/InstanceCredentialsPanel.vue", count: 2 },
-        { rule: "SH3", file: "src/components/settings/InstanceMcpPanel.vue", count: 2 },
         { rule: "SH3", file: "src/components/settings/RoleBindingsPanel.vue", count: 2 },
         {
             rule: "SH3",
@@ -46,16 +45,6 @@ export const BASELINE = Object.freeze({
             file: "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
             count: 4,
         },
-        // WorkspaceAgentsPanel 拆成 500/281 行后，原来这两处 `SelectTrigger`
-        // （旧文件 :2898 / :3055，class 都是 `h-7 rounded-md border
-        // bg-background px-2 text-xs`，同样无收缩约束）搬到 agents/ 下两个新文件里。
-        // 判据与计数不变，按「文件路径」做的键 1:1 重指向：旧 1 条 count:2 →
-        // 两个新文件各 1，旧条目删除（文件仍在盘、命中归零 ⇒ SHRINK 收账）。
-        {
-            rule: "SH3",
-            file: "src/features/workspace/components/WorkspaceMembersPanel.vue",
-            count: 2,
-        },
         {
             rule: "SH3",
             // 环境页拆分后这段 SelectTrigger 落在 execution 卡片里，
@@ -63,22 +52,15 @@ export const BASELINE = Object.freeze({
             file: "src/features/workspace/components/environment/EnvironmentExecutionCard.vue",
             count: 1,
         },
-        { rule: "SH3", file: "src/views/settings/AuditView.vue", count: 1 },
-        // SH4 存量：7 处显式 align="end" 的菜单（都在业务页）⇒ 基线登记，只减不增；
+        // SH4 存量：显式 align="end" 的菜单（都在业务页）⇒ 基线登记，只减不增；
         // 逐文件修法与行号见交付回执。
-        { rule: "SH4", file: "src/components/sidebar/Sidebar.vue", count: 2 },
+        { rule: "SH4", file: "src/components/sidebar/Sidebar.vue", count: 1 },
         { rule: "SH4", file: "src/features/workspace/chat/components/SessionItem.vue", count: 1 },
         {
             rule: "SH4",
             file: "src/features/workspace/chat/components/WorkspaceSessionGroups.vue",
             count: 1,
         },
-        {
-            rule: "SH4",
-            file: "src/features/workspace/components/WorkspaceContainerAddButton.vue",
-            count: 1,
-        },
-        { rule: "SH4", file: "src/features/workspace/components/WorkspaceDock.vue", count: 1 },
         {
             rule: "SH5",
             file: "src/features/workspace/components/WorkspaceCreateDialog.vue",

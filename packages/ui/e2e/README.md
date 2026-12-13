@@ -45,13 +45,9 @@ node -e "const r=require('./e2e/.mock-report.json');const c=r.counts??r;console.
 
 `mise run test:mock` 分 3 片跑 mock 车道并合并成 `e2e/.mock-report.json`。
 计数门（`E_MOCK_BASELINE_DRIFT`）与它依赖的登记基线文件都已在 2026-12 的精简中移除：
-增量证据由 `test:mock` 自己的报告 + 下面的过期判据承担，不再有「手写数字对不对」这一层。
-- 报告过期判红：报告早于 spec 的最近一次提交，或 spec 处于未提交/脏状态，即 `E_STALE_REPORT`（exit 2）。
-  一级只看 mtime 只会标"可疑"，二级按提交状态定性才判红。
-- 因此「改了 spec 但没提交」跑不出绿门。要绿就先提交再重跑全量；`--allow-stale-report` 是显式接受，
-  必须写明理由。
+增量证据只由 `test:mock` 自己产出的报告承担，不再有「手写数字对不对」这一层。
 - 只跑子集也会写自己的报告（`.mock-report.subset.json`）。命令行传 `--reporter` 会顶掉 config 的
-  JSON reporter，此时报告不会更新，门读到的是旧文件。
+  JSON reporter，此时报告不会更新，读到的仍是旧文件。
 
 ## 3. 公共桩：待提交 tab 会打 git-status
 
