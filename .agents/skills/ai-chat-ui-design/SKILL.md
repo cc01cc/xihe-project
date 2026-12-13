@@ -1,6 +1,6 @@
 ---
 name: ai-chat-ui-design
-description: AI 聊天界面设计原则与实践指南。基于 shadcn/ui MessageScroller 的 15 条流式聊天设计原则，覆盖自动滚动、锚定定位、上下文保持、长对话导航、布局防抖等核心交互模式。适用于 AI 聊天、Agent 对话、流式输出等场景的设计与实现参考。引用官方 shadcn/ui 文档。 [Scope: XH]
+description: AI聊天界面流式设计原则:自动滚动锚定,上下文保持,长对话导航与布局防抖.设计或实现Xihe流式Chat UI时加载.
 license: MIT
 metadata:
   category: design
@@ -59,7 +59,7 @@ metadata:
 停止生成、重试、重新生成、分支、报错等操作不应意外移动对话位置。
 
 ### 14. Stay responsive in long threads
-流式文本、Markdown、代码块、图片和长历史记录中仍保持响应。通过 `content-visibility: auto`、imperative scroll state 等技术避免 React rerender 瓶颈。
+流式文本、Markdown、代码块、图片和长历史记录中仍保持响应。通过 `content-visibility: auto`、imperative scroll state 等技术避免高频重渲染瓶颈。
 
 ### 15. Be accessible without the noise
 保持对话记录可键盘导航、可被屏幕阅读器感知。使用 `role="log"` + `aria-relevant="additions"` 作为 live region，通过 `aria-busy` 控制流式输出期间的播报节奏。
@@ -140,20 +140,15 @@ metadata:
 | `scroll-fade` | 滚动边缘淡出效果（CSS utility） |
 | `shimmer` | 流式生成中的文字闪烁效果（CSS utility） |
 
-安装命令：
-```bash
-pnpm dlx shadcn@latest add message-scroller message bubble attachment marker
-```
+> 注：Xihe UI 基于 **Vue 3 + shadcn-vue**，上表仅借鉴 shadcn/ui MessageScroller 的交互原语与状态设计，不直接照搬 React CLI 安装命令。
 
 ---
 
 ## 本地项目参考
 
-| 项目 | 对应模块 | 可借鉴点 |
-|------|---------|---------|
-| **A03-xihe / packages/ui** | `components/chat/`、`views/` | chat 窗口的流式输出、消息列表、Agent 对话 |
-| **A07-yizhan** | 文件互传 + 聊天式 UI | P2P 聊天界面、消息列表、同步状态指示 |
-| **A02-shouzha** | SyncDetailPanel | 同步状态卡片、进度条反馈（跨领域参考） |
+| 模块 | 对应路径 | 可借鉴点 |
+| --- | --- | --- |
+| **packages/ui** | `src/features/workspace/chat/` | chat 窗口的流式输出、消息列表、Agent 对话锚定与回底按钮 |
 
 ---
 
