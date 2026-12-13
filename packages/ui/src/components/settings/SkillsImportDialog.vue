@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { AlertCircle, CheckCircle2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
@@ -20,7 +20,7 @@ import {
 import { Textarea } from "../ui/textarea";
 import {
     SKILL_IMPORT_MAX_BATCH,
-    SKILL_REJECTION_I18N_KEYS,
+    skillRejectionKey,
     mapSkillImportError,
     parseSkillImportDraft,
     type SkillImportTargetScope,
@@ -61,7 +61,7 @@ const emit = defineEmits<{
     imported: [SkillImportResultPayload];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const targetScope = computed<SkillImportTargetScope>(() => props.scope ?? "instance");
 
@@ -138,11 +138,14 @@ async function onFile(event: Event) {
     }
 }
 
+const fileErrorText = computed(() => {
+    const key = fileError.value ? skillRejectionKey(fileError.value) : null;
+    return key ? t(key) : (fileError.value ?? "");
+});
+
 function rejectedReason(code: string): string {
-    const key = SKILL_REJECTION_I18N_KEYS[code];
-    return key
-        ? t(`settings.skills.import.rejected.${key}`)
-        : t("settings.skills.import.rejected.unknown", { code });
+    const key = skillRejectionKey(code);
+    return key ? t(key) : t("settings.skills.import.rejected.unknown", { code });
 }
 
 async function submitBatch() {
@@ -282,7 +285,7 @@ const rejectedRows = computed(() =>
                         data-testid="skills-import-file-error"
                         class="text-xs text-destructive"
                     >
-                        {{ t(`settings.skills.import.rejected.${fileError}`) }}
+                        {{ fileErrorText }}
                     </p>
                 </div>
 

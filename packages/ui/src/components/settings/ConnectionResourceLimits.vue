@@ -7,10 +7,11 @@
  * 超限时 CP 返回 `429 RESOURCE_EXHAUSTED` + `Retry-After`，与 429 提示同源。
  */
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { FieldControl, FieldError, FieldLabel, FieldRoot } from "reka-ui";
 import type { ConnectionModelLimit, ProviderConnection } from "../../types/providerConnection";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 const props = defineProps<{
     /** 正在编辑的连接；`null` 表示新建（限额区不渲染）。 */
@@ -31,7 +32,7 @@ const emit = defineEmits<{
     ];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 interface LimitsForm {
     maxInflight: string;
@@ -172,7 +173,7 @@ function setModelLimitNumber(
     } as Partial<ConnectionModelLimit>);
 }
 
-const fields: Array<{ key: keyof LimitsForm; label: string; testId: string }> = [
+const fields: Array<{ key: keyof LimitsForm; label: I18nKey; testId: string }> = [
     { key: "maxInflight", label: "settings.providerHub.limitsMaxInflight", testId: "max-inflight" },
     { key: "maxQueue", label: "settings.providerHub.limitsMaxQueue", testId: "max-queue" },
     {

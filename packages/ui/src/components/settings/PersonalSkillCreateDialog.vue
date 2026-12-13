@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { AlertCircle, CheckCircle2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
@@ -32,7 +32,7 @@ import { Badge } from "../ui/badge";
 import {
     buildPersonalSkillCreateRequest,
     mapSkillImportError,
-    SKILL_REJECTION_I18N_KEYS,
+    skillRejectionKey,
     type SkillCreateDraftResult,
 } from "./skillImport";
 
@@ -72,7 +72,7 @@ const emit = defineEmits<{
     imported: [SkillImportResultPayload];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const name = ref("");
 const description = ref("");
@@ -129,10 +129,8 @@ function buildScopedCreateRequest(fields: {
 
 /** 逐条拒绝的措辞与导入/实例面板**同一张码表**（不另造说法）。 */
 function rejectedReason(code: string): string {
-    const key = SKILL_REJECTION_I18N_KEYS[code];
-    return key
-        ? t(`settings.skills.import.rejected.${key}`)
-        : t("settings.skills.import.rejected.unknown", { code });
+    const key = skillRejectionKey(code);
+    return key ? t(key) : t("settings.skills.import.rejected.unknown", { code });
 }
 
 function reset(): void {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ApiError } from "../../composables/api";
 import {
     AlertDialog,
@@ -11,6 +11,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  * 设置区统一错误面，替换四页（roles/monitoring/config-locks/audit）
@@ -31,10 +32,10 @@ const props = defineProps<{
     /** 重试/刷新回调；缺省不渲染重试按钮。 */
     retry?: () => void;
     /** 重试按钮文案键（settings.errorSurface.retry / .refresh）。 */
-    retryKey?: string;
+    retryKey?: I18nKey;
 }>();
 
-const { t } = useI18n(),
+const t = useT(),
     gapDialogOpen = ref(false),
     isGap = computed(() => {
         if (!(props.cause instanceof ApiError)) return false;

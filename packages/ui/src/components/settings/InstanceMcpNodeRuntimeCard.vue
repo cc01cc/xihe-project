@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
 import { Download, HardDrive, RefreshCw, Trash2 } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 
@@ -22,13 +21,15 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "../ui/alert-dialog";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
+import { useT, type TranslateParams } from "@/i18n/useT";
 
 const props = defineProps<{
     runtime: ReturnType<typeof useInstanceMcpRuntime>;
     credentials: InstanceCredential[];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 /**
  * The same rules the shared validator exposes: the submit button stays disabled while any
  * entry field is invalid, so a bad registry key or a non-http URL never reaches CP.
@@ -72,7 +73,16 @@ const {
 } = props.runtime;
 const credentialOptions = computed(() => props.credentials);
 const NODE_PROXY_MODES = ["system", "custom", "direct"] as const;
-const NODE_RUNTIME_STATE_KEYS: Record<string, string> = {
+type StripI18nPrefix<K extends string, P extends string> = K extends `${P}${infer R}` ? R : never;
+/**
+ * 后缀联合**从 `I18nKey` 推导**：新增一条 `nodeRuntime.*` 文案会自动进联合；少一条则模板字面量
+ * 不再收窄成 `I18nKey` —— 表与文案因此不会各自漂移。
+ */
+type NodeRuntimeCopySuffix = StripI18nPrefix<
+    Extract<I18nKey, `settings.instanceResources.mcp.nodeRuntime.${string}`>,
+    "settings.instanceResources.mcp.nodeRuntime."
+>;
+const NODE_RUNTIME_STATE_KEYS: Record<string, NodeRuntimeCopySuffix> = {
     not_installed: "stateNotInstalled",
     downloading: "stateDownloading",
     verifying: "stateVerifying",
@@ -81,11 +91,11 @@ const NODE_RUNTIME_STATE_KEYS: Record<string, string> = {
     invalid: "stateInvalid",
     failed: "stateFailed",
 };
-const NODE_RUNTIME_SOURCE_KEYS: Record<string, string> = {
+const NODE_RUNTIME_SOURCE_KEYS: Record<string, NodeRuntimeCopySuffix> = {
     official: "sourceOfficial",
     mirror: "sourceMirror",
 };
-const NODE_RUNTIME_ERROR_KEYS: Record<string, string> = {
+const NODE_RUNTIME_ERROR_KEYS: Record<string, NodeRuntimeCopySuffix> = {
     NODE_RUNTIME_MISSING: "errorMissing",
     NODE_RUNTIME_INSTALL_BUSY: "errorInstallBusy",
     NODE_RUNTIME_DOWNLOAD_FAILED: "errorDownloadFailed",
@@ -95,7 +105,7 @@ const NODE_RUNTIME_ERROR_KEYS: Record<string, string> = {
     NODE_RUNTIME_UNINSTALL_FAILED: "errorUninstallFailed",
     NODE_RUNTIME_COMMAND_UNSUPPORTED: "errorCommandUnsupported",
 };
-const nodeRuntimeCopy = (key: string, params?: Record<string, unknown>) =>
+const nodeRuntimeCopy = (key: NodeRuntimeCopySuffix, params?: TranslateParams) =>
     t(`settings.instanceResources.mcp.nodeRuntime.${key}`, params ?? {});
 
 const nodeRuntimeStateLabel = computed(() => {

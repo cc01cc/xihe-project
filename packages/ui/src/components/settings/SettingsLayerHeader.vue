@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { DOMAIN_LABEL_KEY, type SettingsLayer } from "../../lib/settingsIa";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  * 层标题 + 域标题，实例 / 用户两层归一。
@@ -24,14 +25,14 @@ const props = defineProps<{
     summary?: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 /**
  * 层标题/面包屑必须认第三层。用映射表而不是三元链 ——
  * 上一版写成 instance ? ... : user，新增层时会安安静静地显示成「用户配置」
  * （第一次截图实测就是这么错的：/settings/workspace-default/rag 顶着「用户配置」）。
  */
-const LAYER_TITLE_KEYS: Record<SettingsLayer, string> = {
+const LAYER_TITLE_KEYS: Record<SettingsLayer, I18nKey> = {
     instance: "settings.ia.layerInstance",
     "workspace-default": "settings.ia.layerWorkspaceDefault",
     user: "settings.ia.layerUser",

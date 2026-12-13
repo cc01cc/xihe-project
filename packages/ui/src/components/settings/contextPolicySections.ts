@@ -5,10 +5,11 @@
  * 落在第一组，保证不会因为分类缺失而静默消失。</p>
  */
 import type { DomainField } from "./ConfigDomainPanel.vue";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 export interface ContextPolicySection {
     id: string;
-    labelKey: string;
+    labelKey: I18nKey;
     fields: DomainField[];
     openByDefault: boolean;
 }
@@ -35,7 +36,7 @@ export function contextPolicySections(schema: DomainField[]): ContextPolicySecti
         // 阈值与压缩组 = 其余键（含 fingerprintEnabled / 各阈值 / 未登记的新叶子）。
         else threshold.push(field);
     }
-    return [
+    const sections: ContextPolicySection[] = [
         {
             id: "threshold",
             labelKey: "settings.ctxGroupThreshold",
@@ -54,5 +55,7 @@ export function contextPolicySections(schema: DomainField[]): ContextPolicySecti
             fields: summary,
             openByDefault: true,
         },
-    ].filter((section) => section.fields.length > 0);
+    ];
+    // 空分组不显示（分组只按 key 形状切片，字段清单仍随 schema 走）。
+    return sections.filter((section) => section.fields.length > 0);
 }

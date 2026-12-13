@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Info } from "@lucide/vue";
 import type { ConfigLayer } from "../../stores/config";
 import { SETTINGS_LAYERS } from "../../lib/settingsIa";
 import { reversedCopy } from "../../lib/arrayOrder";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  * 四层来源徽标 + 覆盖顺序说明。
@@ -19,10 +20,10 @@ import { reversedCopy } from "../../lib/arrayOrder";
  * 禁止在这里再手写一份顺序数组；`workspace` 因为不在全局设置层枚举里，单独前置并注明理由。</p>
  */
 const props = defineProps<{ layer: ConfigLayer }>();
-const { t } = useI18n();
+const t = useT();
 const helpOpen = ref(false);
 
-const LAYER_LABEL_KEY: Record<"workspace-default" | "user" | "instance", string> = {
+const LAYER_LABEL_KEY: Record<"workspace-default" | "user" | "instance", I18nKey> = {
     "workspace-default": "settings.ia.fourLayerWorkspaceDefault",
     user: "settings.ia.fourLayerUser",
     instance: "settings.ia.fourLayerInstance",

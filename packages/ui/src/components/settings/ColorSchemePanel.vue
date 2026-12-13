@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Label } from "../ui/label";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -17,6 +17,7 @@ import {
 import { NAMED_CODE_THEME_LIST, type CodeThemePreview } from "../../composables/codeThemes";
 import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib/colorScheme";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  * 设置区 · 外观 · 配色方案。
@@ -33,7 +34,7 @@ import SettingsSectionCard from "./SettingsSectionCard.vue";
  * 明暗开关同一张卡：`useTheme` 的 `xihe-theme`（light/dark/system）本来就是唯一明暗入口，
  * 只是此前没有 UI 入口；5 方案 × 明暗要能并排看，缺了它这张卡就只能看一半。
  */
-const { t } = useI18n();
+const t = useT();
 const { colorScheme, setColorScheme } = useColorScheme();
 const { colorMode, setColorMode } = useTheme();
 const {
@@ -57,7 +58,7 @@ watch(fontMenuOpen, (open) => {
     if (!open) clearCodeFontPreview();
 });
 
-const SCHEME_LABEL_KEYS: Record<ColorScheme, string> = {
+const SCHEME_LABEL_KEYS: Record<ColorScheme, I18nKey> = {
     neutral: "settings.colorScheme.options.neutral",
     gray: "settings.colorScheme.options.gray",
     slate: "settings.colorScheme.options.slate",
@@ -119,7 +120,7 @@ interface CodeFontOption {
 }
 const codeFontOptions = computed<CodeFontOption[]>(() => {
     const values: CodeFontPreference[] = ["system", "cascadia", "jetbrains", "consolas"];
-    const labelKeys: Record<CodeFontPreference, string> = {
+    const labelKeys: Record<CodeFontPreference, I18nKey> = {
         system: "settings.codeFont.follow",
         cascadia: "settings.codeFont.cascadia",
         jetbrains: "settings.codeFont.jetbrains",

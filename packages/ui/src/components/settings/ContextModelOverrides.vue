@@ -11,7 +11,7 @@
  * 因为「UI 不认识就丢掉」是静默丢数据。
  */
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Input } from "../ui/input";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
@@ -22,8 +22,10 @@ import {
     unknownKeysOf,
     type ModelRowDraft,
 } from "./contextPolicyForm";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
+import { hasOwn } from "../../lib/hasOwn";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = defineProps<{
     /** 当前 `models` 键的原文（CP 存的就是 JSON 文本）。 */
@@ -38,6 +40,32 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 
+type StripI18nPrefix<K extends string, P extends string> = K extends `${P}${infer R}` ? R : never;
+/** `settings.ctx.*` 的叶子名联合，从 `I18nKey` 推导：新增配置项自动进联合。 */
+type CtxFieldSuffix = StripI18nPrefix<Extract<I18nKey, `settings.ctx.${string}`>, "settings.ctx.">;
+const CTX_FIELD_LABEL_KEYS = {
+    agentsMdMaxBytes: "settings.ctx.agentsMdMaxBytes",
+    envMaxBytes: "settings.ctx.envMaxBytes",
+    fingerprintEnabled: "settings.ctx.fingerprintEnabled",
+    hardThresholdPct: "settings.ctx.hardThresholdPct",
+    keepRecentMessages: "settings.ctx.keepRecentMessages",
+    maxConsecutiveIneffective: "settings.ctx.maxConsecutiveIneffective",
+    maxInputTokens: "settings.ctx.maxInputTokens",
+    pruneWindowChars: "settings.ctx.pruneWindowChars",
+    recoveryBand: "settings.ctx.recoveryBand",
+    softThresholdPct: "settings.ctx.softThresholdPct",
+    summaryModel: "settings.ctx.summaryModel",
+    summaryProvider: "settings.ctx.summaryProvider",
+    summaryTimeoutMs: "settings.ctx.summaryTimeoutMs",
+    tokenizerRef: "settings.ctx.tokenizerRef",
+} satisfies Record<CtxFieldSuffix, I18nKey>;
+function isCtxFieldSuffix(key: string): key is CtxFieldSuffix {
+    return hasOwn(CTX_FIELD_LABEL_KEYS, key);
+}
+/** 叶子名 → 文案；表外叶子退回原始键名（与旧行为一致，不静默换成空串）。 */
+function ctxFieldLabel(key: string): string {
+    return isCtxFieldSuffix(key) ? t(CTX_FIELD_LABEL_KEYS[key]) : `settings.ctx.${key}`;
+}
 const fields = modelOverrideFields();
 const rows = ref<ModelRowDraft[]>([]);
 const editing = ref<Set<number>>(new Set());
@@ -88,7 +116,7 @@ function unknownFor(name: string): string[] {
 function overriddenKeys(row: ModelRowDraft): string {
     const labels = fields
         .filter((field) => String(row.values[field.key] ?? "").trim() !== "")
-        .map((field) => t(`settings.ctx.${field.key}`));
+        .map((field) => ctxFieldLabel(field.key));
     return labels.length > 0 ? labels.join("、") : t("settings.notSet");
 }
 
@@ -206,7 +234,7 @@ function submit(): void {
                             class="w-40 shrink-0 text-xs text-muted-foreground"
                             :for="`ctx-model-${index}-${field.key}`"
                         >
-                            {{ t(`settings.ctx.${field.key}`) }}
+                            {{ ctxFieldLabel(field.key) }}
                         </label>
                         <Select
                             v-if="field.type === 'enum'"

@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { api, ApiError } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
 import { credentialErrorText } from "./errorText";
 import type { CredentialEventView, CredentialReference } from "../../../types";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 const props = defineProps<{
     credentialId: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const references = ref<CredentialReference[]>([]),
     events = ref<CredentialEventView[]>([]),
     loading = ref(false),
     error = ref("");
 
-const EVENT_LABEL_KEYS: Record<string, string> = {
+const EVENT_LABEL_KEYS: Record<string, I18nKey> = {
     created: "credentials.eventCreated",
     replaced: "credentials.eventReplaced",
     deleted: "credentials.eventDeleted",
@@ -58,7 +59,7 @@ async function load() {
     } catch (e) {
         references.value = [];
         events.value = [];
-        error.value = credentialErrorText(e, t);
+        error.value = credentialErrorText(e, widenTranslate(t));
         if (!(e instanceof ApiError)) {
             logger.warn("Failed to load credential references/events", e);
         }

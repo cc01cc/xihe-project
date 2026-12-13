@@ -4,6 +4,8 @@
  * <p>The slot names/types mirror `spec/fixtures/xh-variables.json`; a unit test keeps the
  * name set equal so this help surface cannot silently drift from the CP/Agent contract.</p>
  */
+import type { I18nKey } from "@/i18n/generated/I18nKey";
+
 export const TEMPLATE_FIELD_HELP_KEYS = [
     "id",
     "version",
@@ -17,7 +19,7 @@ export const TEMPLATE_FIELD_HELP_KEYS = [
 
 export type TemplateFieldHelpKey = (typeof TEMPLATE_FIELD_HELP_KEYS)[number];
 
-export const TEMPLATE_FIELD_HELP_LABEL_KEYS: Record<TemplateFieldHelpKey, string> = {
+export const TEMPLATE_FIELD_HELP_LABEL_KEYS: Record<TemplateFieldHelpKey, I18nKey> = {
     id: "resources.modelTemplates.help.fields.id.label",
     version: "resources.modelTemplates.help.fields.version.label",
     name: "resources.modelTemplates.help.fields.name.label",
@@ -28,7 +30,7 @@ export const TEMPLATE_FIELD_HELP_LABEL_KEYS: Record<TemplateFieldHelpKey, string
     status: "resources.modelTemplates.help.fields.status.label",
 };
 
-export const TEMPLATE_FIELD_HELP_DESCRIPTION_KEYS: Record<TemplateFieldHelpKey, string> = {
+export const TEMPLATE_FIELD_HELP_DESCRIPTION_KEYS: Record<TemplateFieldHelpKey, I18nKey> = {
     id: "resources.modelTemplates.help.fields.id.description",
     version: "resources.modelTemplates.help.fields.version.description",
     name: "resources.modelTemplates.help.fields.name.description",
@@ -44,8 +46,8 @@ export interface XhVariableHelpEntry {
     type: "str" | "list";
     cpClass: "scalar" | "history" | "tools" | "rag";
     sample: string;
-    descriptionKey: string;
-    positionKey: string;
+    descriptionKey: I18nKey;
+    positionKey: I18nKey;
 }
 
 export const XH_VARIABLE_HELP: readonly XhVariableHelpEntry[] = [
@@ -115,6 +117,6 @@ export const XH_VARIABLE_HELP: readonly XhVariableHelpEntry[] = [
     },
 ];
 
-export function variableHelpDescriptionKey(name: string): string | null {
+export function variableHelpDescriptionKey(name: string): I18nKey | null {
     return XH_VARIABLE_HELP.find((entry) => entry.name === name)?.descriptionKey ?? null;
 }

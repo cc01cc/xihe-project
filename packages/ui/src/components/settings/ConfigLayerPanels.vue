@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import {
     useConfigStore,
     LAYER_DOMAINS,
@@ -62,7 +62,7 @@ const emit = defineEmits<{
 }>();
 
 const settings = useSettingsStore();
-const { t } = useI18n(),
+const t = useT(),
     configStore = useConfigStore();
 
 /**
@@ -138,7 +138,9 @@ const {
 } = reads;
 
 /** 域 → 控件清单；`t` 在 computed 里读，切语言即重算。 */
-const domainSchemas = computed<Record<string, DomainField[]>>(() => buildDomainSchemas(t));
+const domainSchemas = computed<Record<string, DomainField[]>>(() =>
+    buildDomainSchemas(widenTranslate(t)),
+);
 
 /** 生效值按域补一次：可见域变了就补（同域只补一次，失败不画）。 */
 watchEffect(() => {
@@ -305,7 +307,7 @@ function generateSummary(domain: string): string {
         entries: configStore.layerConfig[props.layer][domain] || {},
         language: settings.language,
         providerDisplayName,
-        t,
+        t: widenTranslate(t),
     });
 }
 
@@ -318,7 +320,7 @@ const { handleSave, handleReset } = useConfigLayerPanelsSave({
     workspaceId: () => props.workspaceId,
     store: () => configStore,
     settings: () => settings,
-    t,
+    t: widenTranslate(t),
     schemas: () => domainSchemas.value,
     labelOf: domainLabel,
     saving: savingDomains,

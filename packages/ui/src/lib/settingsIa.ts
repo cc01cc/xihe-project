@@ -4,6 +4,7 @@ import {
     type ConfigDomain,
     type ConfigLayer,
 } from "../stores/config";
+import type { I18nKey } from "../i18n/generated/I18nKey";
 import {
     AGENT_TEMPLATES_RESOURCE_DEF,
     BUILTIN_TOOLS_RESOURCE_DEF,
@@ -135,7 +136,7 @@ export function settingsLayerForPath(path: string): SettingsLayer {
  */
 export interface SettingsNavItem {
     id: string;
-    labelKey: string;
+    labelKey: I18nKey;
     path: string;
     /**
      * **目的页的页标题键**（左栏条目名之外的正名）。
@@ -362,7 +363,7 @@ export function workspaceLayerMoved(id: ResourceId): boolean {
 
 export interface SettingsNavItem {
     id: string;
-    labelKey: string;
+    labelKey: I18nKey;
     path: string;
     /** 缺口项：只显示但标「缺口」，不伪装成可用入口（design.md §3.2 / G1/G3）。 */
     gap?: boolean;
@@ -405,7 +406,7 @@ export type BackendGap = "G1" | "G2" | "G3" | "G4a" | "G4b";
  */
 export interface ResourceNavItem {
     id: string;
-    labelKey: string;
+    labelKey: I18nKey;
     /** 左栏分组 id；`resourceGroups()` 从 `ResourceDef.navGroup` 透传。 */
     navGroup: ResourceNavGroupId;
     /** 真实入口路径；缺口资源也指向可读的解释页，不留下可访问但无入口的死页。 */
@@ -413,7 +414,7 @@ export interface ResourceNavItem {
     /** 缺口代码（空数组 = 通用缺口，audit §F 未单列，说明文字里写清缺什么）。 */
     gaps?: BackendGap[];
     /** 缺口说明 i18n key：一句话说清「缺什么 + 后端现状」。 */
-    gapNoteKey?: string;
+    gapNoteKey?: I18nKey;
     /** 进入门槛声明，口径同 `ResourceDef.layerRules`（只许 CP 守卫原文）；左栏不据此置灰。 */
     layerRules?: readonly ResourceLayerRule[];
 }

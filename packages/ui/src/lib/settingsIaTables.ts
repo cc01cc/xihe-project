@@ -8,6 +8,7 @@
 
 import type { ConfigDomain } from "../stores/config";
 import type { BackendGap, SettingsLayer, SettingsNavItem } from "./settingsIa";
+import type { I18nKey } from "../i18n/generated/I18nKey";
 
 /** 全局设置三层；workspace-default 是部署级默认值行集，不是 per-workspace 层。 */
 export const SETTINGS_LAYERS_LOW_TO_HIGH: readonly SettingsLayer[] = [
@@ -20,7 +21,7 @@ export const SETTINGS_LAYERS_LOW_TO_HIGH: readonly SettingsLayer[] = [
 export const SETTINGS_LAYERS: readonly SettingsLayer[] = [...SETTINGS_LAYERS_LOW_TO_HIGH];
 
 /** 域的本地化 key（左栏、面包屑、域页 h2 共用）。 */
-export const DOMAIN_LABEL_KEY: Record<ConfigDomain, string> = {
+export const DOMAIN_LABEL_KEY: Record<ConfigDomain, I18nKey> = {
     "model-config": "settings.groupModelConfig",
     embedding: "settings.domainEmbedding",
     rag: "settings.domainRag",
@@ -111,7 +112,7 @@ export interface ResourceLayerRule {
 
 export interface ResourceDef {
     id: ResourceId;
-    labelKey: string;
+    labelKey: I18nKey;
     /** 左栏分组；缺省 = `resources`（资源本体）；mcp → `tools`。 */
     navGroup?: ResourceNavGroupId;
     /** 该资源**真实存在**的层（= `spec/resource-layer-matrix.md` 的结论；顺序随 `RESOURCE_LAYERS`）。 */
@@ -120,7 +121,7 @@ export interface ResourceDef {
     defaultLayer: ResourceLayer;
     /** 后端缺口（无实体）⇒ 不注册真页面，左栏按缺口渲染（D7：留位不隐藏）。 */
     gaps?: BackendGap[];
-    gapNoteKey?: string;
+    gapNoteKey?: I18nKey;
 }
 
 /**

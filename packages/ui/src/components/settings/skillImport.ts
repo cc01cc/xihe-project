@@ -4,6 +4,8 @@ import {
     type SkillImportRequestPayload,
     type SkillImportResultPayload,
 } from "../../composables/api";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
+import { hasOwn } from "../../lib/hasOwn";
 
 /**
  *  · 技能导入的**本地预检**与**错误码映射**（`POST /api/v1/skills/import`）。
@@ -64,7 +66,7 @@ export const SKILL_REJECTION_CODES = [
 ] as const;
 
 /** i18n `settings.skills.import.rejected.*` 下必须齐全的键集合（单测守住，防漏译）。 */
-export const SKILL_REJECTION_I18N_KEYS: Record<string, string> = {
+export const SKILL_REJECTION_I18N_KEYS = {
     SKILL_NAME_INVALID: "nameInvalid",
     SKILL_DESCRIPTION_REQUIRED: "descriptionRequired",
     SKILL_DESCRIPTION_TOO_LONG: "descriptionTooLong",
@@ -79,7 +81,16 @@ export const SKILL_REJECTION_I18N_KEYS: Record<string, string> = {
     [LOCAL_IMPORT_CODES.shapeInvalid]: "shapeInvalid",
     [LOCAL_IMPORT_CODES.batchTooLarge]: "batchTooLarge",
     [LOCAL_IMPORT_CODES.trustedNotAllowed]: "trustedNotAllowed",
-};
+} as const;
+
+/** 拒绝码 → 完整 i18n 键；未知码返回 `null`，调用方保留原文兜底（不静默、不猜）。 */
+export function skillRejectionKey(code: string): I18nKey | null {
+    return hasOwn(SKILL_REJECTION_I18N_KEYS, code)
+        ? `settings.skills.import.rejected.${SKILL_REJECTION_I18N_KEYS[code as SkillRejectionCode]}`
+        : null;
+}
+
+export type SkillRejectionCode = keyof typeof SKILL_REJECTION_I18N_KEYS;
 
 export type SkillImportDraftResult =
     | { ok: true; payload: SkillImportRequestPayload }
@@ -342,12 +353,21 @@ export function buildPersonalSkillCreateRequest(fields: {
     };
 }
 
+/** 请求级失败的文案 slug（`settings.skills.import.error.<slug>.{title,body,action}`）。 */
+export type SkillImportErrorSlug =
+    | "forbidden"
+    | "batchTooLarge"
+    | "invalidRequest"
+    | "sessionExpired"
+    | "network"
+    | "fallback";
+
 /** 请求级失败的本地化视图：**只带 i18n key 与可替换参数，不带 CP 的英文 detail**。 */
 export interface SkillImportErrorView {
     /** 机器码：CP `problem.code` 或本地码；`UNKNOWN` 表示连码都没拿到。 */
     code: string;
-    /** i18n 前缀：`settings.skills.import.error.<slug>`。 */
-    slug: string;
+    /** i18n 前缀：`settings.skills.import.error.<slug>`（取值见 `SkillImportErrorSlug`）。 */
+    slug: SkillImportErrorSlug;
     /** 供文案插值的参数（如批大小、HTTP 状态）。 */
     params: Record<string, string>;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { ApiError } from "../../composables/api";
 import { humanizeErrorCode } from "../../lib/errorMessages";
@@ -25,6 +25,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 const props = defineProps<{
     // 工作区层不渲染本面板：实例层也渲染（写 profile 单元），
@@ -48,7 +49,7 @@ const emit = defineEmits<{
     (e: "dirty", dirty: boolean): void;
 }>();
 
-const { t } = useI18n(),
+const t = useT(),
     configStore = useConfigStore();
 /**
  * 只有 instance / user 能写 embedding profile（工作区层没有该写面）。
@@ -100,7 +101,7 @@ function modelSourceText(source: string | null | undefined): string {
 
 /** `profileScope` 是 meta 机器值（instance/user/workspace-default），正文用「实例层/个人层」。 */
 function profileScopeText(scope: string | null | undefined): string {
-    const KEY: Record<string, string> = {
+    const KEY: Record<string, I18nKey> = {
         instance: "settings.ia.layerInstanceShort",
         user: "settings.ia.layerUserShort",
         workspace: "settings.ia.layerWorkspaceShort",

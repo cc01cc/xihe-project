@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     TEMPLATE_FIELD_HELP_DESCRIPTION_KEYS,
     TEMPLATE_FIELD_HELP_KEYS,
@@ -7,7 +7,7 @@ import {
     XH_VARIABLE_HELP,
 } from "./templateFieldHelp";
 
-const { t } = useI18n();
+const t = useT();
 
 function slotToken(name: string): string {
     return "${xh." + name + "}";

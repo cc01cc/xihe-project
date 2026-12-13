@@ -1,8 +1,9 @@
 import { settingsDomainPath, type SettingsNavItem } from "./settingsIa";
+import type { I18nKey } from "../i18n/generated/I18nKey";
 
 export interface SettingsNavGroup {
     id: string;
-    labelKey: string;
+    labelKey: I18nKey;
     items: SettingsNavItem[];
 }
 

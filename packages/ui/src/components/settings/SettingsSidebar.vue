@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, markRaw, onMounted, ref, watch, type Component } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import {
     Activity,
@@ -74,7 +74,7 @@ import {
  *  fail-closed：实例块可见性来自 CP 投影的 `cap:instance:admin` 能力位（不是角色名判断）；
  *  ops/安全组另按 `canSeeInstanceOps` 渲染，presets 项要求 `MANAGE_ROLES` 原子。
  */
-const { t } = useI18n();
+const t = useT();
 const route = useRoute();
 const auth = useAuthStore();
 const commandShortcut = /^(Mac|iP)/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
