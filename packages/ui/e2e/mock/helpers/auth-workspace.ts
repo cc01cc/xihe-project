@@ -9,6 +9,7 @@ import { type Page } from "@playwright/test";
 import { type MockAuthOptions } from "./auth-types";
 import { MOCK_WORKSPACE_ID, MOCK_BOUND_PRINCIPAL_ID } from "./auth-fixtures";
 import { installMockUserLayouts } from "./auth-user-layout";
+import { fulfilJson } from "./route-stubs";
 
 export interface WorkspaceListContext {
     options: MockAuthOptions;
@@ -48,11 +49,7 @@ export async function installWorkspaceListStubs(
             await route.fallback();
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(workspaceListFixture),
-        });
+        await fulfilJson(route, workspaceListFixture);
     });
 
     // 受保护页面挂载时，占位账户区会读取调用者的 security-access 收件箱。
@@ -60,22 +57,14 @@ export async function installWorkspaceListStubs(
     // （items / unreadCount / nextCursor）。页面级桩后注册仍可覆盖本默认值。
     await page.route(/\/api\/v1\/user-notifications\/security-access(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ items: [], unreadCount: 0, nextCursor: null }),
-        });
+        await fulfilJson(route, { items: [], unreadCount: 0, nextCursor: null });
     });
     // Calendar pages read the subscription surface before events. An empty calendar list
     // is the neutral fixture; calendar specs with their own calendars register later and
     // win by LIFO.
     await page.route(/\/api\/v1\/calendar\/calendars(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ calendars: [] }),
-        });
+        await fulfilJson(route, { calendars: [] });
     });
 
     // Durable layout preferences are their own resource; the shell reads and writes
@@ -88,22 +77,14 @@ export async function installWorkspaceListStubs(
     // 空数组是合法空集（mock 车道没有 agent 行），不是 `{}`。
     await page.route(/\/api\/v1\/workspaces\/[^/]+\/agents(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ agents: [] }),
-        });
+        await fulfilJson(route, { agents: [] });
     });
     // The session-config chat surface now embeds the read-only decision context card.
     await page.route(
         /\/api\/v1\/workspaces\/[^/]+\/refs\/decision-context(?:\?.*)?$/,
         async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify([]),
-            });
+            await fulfilJson(route, []);
         },
     );
     // The session context panel reads the isolation projection on mount.
@@ -113,37 +94,29 @@ export async function installWorkspaceListStubs(
     // probes it whenever it mounts; a "system MXC" snapshot is the neutral fixture state
     // (the card is usable, no managed download CTA is invented).
     await page.route(/\/api\/v1\/workspaces\/mxc-install(?:\?.*)?$/, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                state: "system",
-                source: "system",
-                installDir: "",
-                pinnedVersion: "1.0.0",
-                downloadSizeBytes: 0,
-                sha256: "",
-                archiveName: "",
-                sourceUrl: "",
-                sourceConfigured: false,
-                installSupported: false,
-                checksumState: "not-applicable",
-                managedVersion: null,
-                overridePresent: false,
-                overrideExecutable: null,
-                availableVersions: [],
-            }),
+        await fulfilJson(route, {
+            state: "system",
+            source: "system",
+            installDir: "",
+            pinnedVersion: "1.0.0",
+            downloadSizeBytes: 0,
+            sha256: "",
+            archiveName: "",
+            sourceUrl: "",
+            sourceConfigured: false,
+            installSupported: false,
+            checksumState: "not-applicable",
+            managedVersion: null,
+            overridePresent: false,
+            overrideExecutable: null,
+            availableVersions: [],
         });
     });
 
     // `/workspaces/import-source-roots` is a workspace-shaped help URL, not a workspace id.
     // DirectoryPickerDialog probes it on open; the neutral fixture is one host root.
     await page.route(/\/api\/v1\/workspaces\/import-source-roots(?:\?.*)?$/, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([{ path: "H:/", label: "H:", kind: "directory" }]),
-        });
+        await fulfilJson(route, [{ path: "H:/", label: "H:", kind: "directory" }]);
     });
 
     // 其余读面（壳一挂载就会打，缺桩即 404 NO_MOCK_FOR_ROUTE）。
@@ -154,44 +127,28 @@ export async function installWorkspaceListStubs(
     // ConfigController#getMcpConfig）。`canonicalIds` 是可选只读映射，空对象即可。
     await page.route(/\/api\/v1\/workspaces\/[^/]+\/mcp-config(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ mcpServers: {}, canonicalIds: {} }),
-        });
+        await fulfilJson(route, { mcpServers: {}, canonicalIds: {} });
     });
 
     // GET /api/v1/org-units/{unitId}/members → `{ members }`（openapi.yaml:7366-7395
     // OrgUnitMemberListResponse；OrgUnitMemberView 必填 memberKind/memberId/orgUnitId/displayName）。
     await page.route(/\/api\/v1\/org-units\/[^/]+\/members(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ members: [] }),
-        });
+        await fulfilJson(route, { members: [] });
     });
 
     // GET /api/v1/org-units/{unitId}/member-candidates → `{ candidates }`（openapi.yaml:7396-7426
     // OrgUnitMemberCandidateListResponse；候选判定在服务端，夹具只回合法空集）。
     await page.route(/\/api\/v1\/org-units\/[^/]+\/member-candidates(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ candidates: [] }),
-        });
+        await fulfilJson(route, { candidates: [] });
     });
 
     // GET /api/v1/credentials → `{ credentials, count }`（openapi.yaml:1396-1409 CredentialList；
     // CredentialController#list）。不该匹配 `/instance/credentials`（路径锚定在这里）。
     await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ credentials: [], count: 0 }),
-        });
+        await fulfilJson(route, { credentials: [], count: 0 });
     });
 
     // GET /api/v1/config-locks?domain= → `{ domain, revision, keys[] }`（openapi.yaml:4361-4371
@@ -199,14 +156,10 @@ export async function installWorkspaceListStubs(
     await page.route(/\/api\/v1\/config-locks(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                domain: url.searchParams.get("domain"),
-                revision: 0,
-                keys: [],
-            }),
+        await fulfilJson(route, {
+            domain: url.searchParams.get("domain"),
+            revision: 0,
+            keys: [],
         });
     });
 
@@ -214,11 +167,7 @@ export async function installWorkspaceListStubs(
     // 空数组是合法空集（mock 车道没有自定义角色）；`/presets/catalog` 不受影响（路径锚定）。
     await page.route(/\/api\/v1\/presets(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
 
     // GET /api/v1/health → `{ status }`（`src/stores/cpConnection.ts` 每页启动探一次；
@@ -228,66 +177,54 @@ export async function installWorkspaceListStubs(
     // 业务 spec 后注册的 page.route 仍按 LIFO 覆盖本桩。
     await page.route(/\/api\/v1\/health$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ status: "UP" }),
-        });
+        await fulfilJson(route, { status: "UP" });
     });
     // The entry guard asks the launcher whether a first-run account marker is pending
     // (`router/index.ts resolveBootstrap`). In the mock lane there is no launcher marker;
     // a legal "nothing pending" answer keeps the login/onboarding entry from proxying a 502.
     await page.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ pending: false }),
-        });
+        await fulfilJson(route, { pending: false });
     });
 
     // GET /api/v1/status → `{ status, timestamp, services[] }`（StatusController#getStatus，:32-82）。
     // mock 车道没有真实 CP/PG，回「全 up」的中性快照；只用于状态指示，不承担后端探测语义。
     await page.route(/\/api\/v1\/status$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                status: "healthy",
-                timestamp: 0,
-                services: [
-                    { name: "Control Plane", key: "cp", status: "up", responseMs: 0 },
-                    {
-                        name: "Agent",
-                        key: "agent",
-                        status: "up",
-                        liveness: "up",
-                        llmReady: true,
-                        configRevision: 0,
-                        verifiedAt: null,
-                        consecutiveFailures: 0,
-                        circuitBreaker: "CLOSED",
-                    },
-                    {
-                        name: "Runtime",
-                        key: "runtime",
-                        status: "up",
-                        consecutiveFailures: 0,
-                        circuitBreaker: "CLOSED",
-                    },
-                    {
-                        name: "PostgreSQL",
-                        key: "postgres",
-                        status: "up",
-                        responseMs: 0,
-                        version: "unknown",
-                        database: "xihe",
-                        size: "unknown",
-                        connections: 1,
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            status: "healthy",
+            timestamp: 0,
+            services: [
+                { name: "Control Plane", key: "cp", status: "up", responseMs: 0 },
+                {
+                    name: "Agent",
+                    key: "agent",
+                    status: "up",
+                    liveness: "up",
+                    llmReady: true,
+                    configRevision: 0,
+                    verifiedAt: null,
+                    consecutiveFailures: 0,
+                    circuitBreaker: "CLOSED",
+                },
+                {
+                    name: "Runtime",
+                    key: "runtime",
+                    status: "up",
+                    consecutiveFailures: 0,
+                    circuitBreaker: "CLOSED",
+                },
+                {
+                    name: "PostgreSQL",
+                    key: "postgres",
+                    status: "up",
+                    responseMs: 0,
+                    version: "unknown",
+                    database: "xihe",
+                    size: "unknown",
+                    connections: 1,
+                },
+            ],
         });
     });
 
@@ -295,20 +232,16 @@ export async function installWorkspaceListStubs(
     // `Cannot read properties of undefined (reading 'cp')` 未捕获 pageerror（`full-ui-domain`
     // 的保护路由矩阵实测）。形状照抄真实 CP（2026-11-05 stack-1 `GET /api/v1/version`）。
     await page.route("**/api/v1/version", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                stackId: "stack-1",
-                releaseChannel: "dev",
-                startedAt: "2026-11-05T00:00:00.000Z",
-                commit: null,
-                modules: {
-                    cp: { version: "0.1.0", commit: null },
-                    agent: { version: "0.1.0", commit: null, framework: "langgraph" },
-                    runtime: { version: "0.1.0", commit: null },
-                },
-            }),
+        await fulfilJson(route, {
+            stackId: "stack-1",
+            releaseChannel: "dev",
+            startedAt: "2026-11-05T00:00:00.000Z",
+            commit: null,
+            modules: {
+                cp: { version: "0.1.0", commit: null },
+                agent: { version: "0.1.0", commit: null, framework: "langgraph" },
+                runtime: { version: "0.1.0", commit: null },
+            },
         });
     });
 
@@ -331,49 +264,41 @@ export async function installWorkspaceListStubs(
     await page.route(/\/api\/v1\/chat\/sessions\/[^/]+\/runs(?:\?.*)?$/, async (route) => {
         const url = new URL(route.request().url());
         const sessionId = url.pathname.split("/").filter(Boolean).slice(-2, -1)[0] ?? "";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId,
-                page: Number(url.searchParams.get("page") ?? 0),
-                size: Number(url.searchParams.get("size") ?? 20),
-                // 本会话登记过的 run 必须出现在摘要里 —— 审批恢复读面
-                // 是「会话 run 列表 → `GET /chat/runs/{id}` 的 pendingApprovals」。
-                // 回空数组等于断言「本会话没有在途 run」，重连补读就永远没有入口。
-                runs: runs.runsForSession(sessionId).map((record) => ({
-                    runId: record.runId,
-                    sessionId: record.sessionId,
-                    origin: record.origin,
-                    status: record.status,
-                    terminalOutcome: record.terminalOutcome,
-                    errorCode: record.errorCode,
-                    createdAt: null,
-                    terminalAt: null,
-                    waitingOnRunId: null,
-                    waitingToolCallId: null,
-                })),
-            }),
+        await fulfilJson(route, {
+            sessionId,
+            page: Number(url.searchParams.get("page") ?? 0),
+            size: Number(url.searchParams.get("size") ?? 20),
+            // 本会话登记过的 run 必须出现在摘要里 —— 审批恢复读面
+            // 是「会话 run 列表 → `GET /chat/runs/{id}` 的 pendingApprovals」。
+            // 回空数组等于断言「本会话没有在途 run」，重连补读就永远没有入口。
+            runs: runs.runsForSession(sessionId).map((record) => ({
+                runId: record.runId,
+                sessionId: record.sessionId,
+                origin: record.origin,
+                status: record.status,
+                terminalOutcome: record.terminalOutcome,
+                errorCode: record.errorCode,
+                createdAt: null,
+                terminalAt: null,
+                waitingOnRunId: null,
+                waitingToolCallId: null,
+            })),
         });
     });
     await page.route(/\/api\/v1\/sessions\/[^/]+\/delegation-usage(?:\?.*)?$/, async (route) => {
         const rootSessionId =
             new URL(route.request().url()).pathname.split("/").filter(Boolean).slice(-2, -1)[0] ??
             "";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                rootSessionId,
-                usedSessions: 0,
-                maxCount: 8,
-                currentDepth: 0,
-                maxDepth: 3,
-                principalId: MOCK_BOUND_PRINCIPAL_ID,
-                principalName: "Mock Agent",
-                policySource: "code-defaults",
-                disabled: false,
-            }),
+        await fulfilJson(route, {
+            rootSessionId,
+            usedSessions: 0,
+            maxCount: 8,
+            currentDepth: 0,
+            maxDepth: 3,
+            principalId: MOCK_BOUND_PRINCIPAL_ID,
+            principalName: "Mock Agent",
+            policySource: "code-defaults",
+            disabled: false,
         });
     });
 }

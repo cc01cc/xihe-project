@@ -9,6 +9,7 @@ import {
 } from "../../../src/preview/mock/data/workspaceEnvironment";
 import { type Page } from "@playwright/test";
 import { MOCK_WORKSPACE_ID } from "./auth-fixtures";
+import { fulfilJson } from "./route-stubs";
 
 export async function installShellWorkspaceStubs(page: Page): Promise<void> {
     // ②d 工作区读面：`/jobs` 直接复用预览夹具的**纯工厂**
@@ -19,11 +20,7 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
         const workspaceId = url.pathname.split("/")[4] ?? MOCK_WORKSPACE_ID;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(mockWorkspaceJobs(workspaceId)),
-        });
+        await fulfilJson(route, mockWorkspaceJobs(workspaceId));
     });
 
     // ②e 工作区环境投影：`GET /api/v1/workspaces/{id}/environment` → `WorkspaceEnvironment`。
@@ -35,11 +32,7 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
         const workspaceId = url.pathname.split("/")[4] ?? MOCK_WORKSPACE_ID;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(mockWorkspaceEnvironment(workspaceId)),
-        });
+        await fulfilJson(route, mockWorkspaceEnvironment(workspaceId));
     });
 
     // 文件树是**右栏 `files` 面板**；
@@ -58,11 +51,7 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
     // `e2e/README.md` §「公共桩：待提交 tab 打 git-status」。
     await page.route("**/api/v1/workspaces/*/git-status", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ isRepository: false, entries: [] }),
-        });
+        await fulfilJson(route, { isRepository: false, entries: [] });
     });
 
     // 定向读数：`GET /workspaces/{id}/scheduled-tasks?size=200` 缺桩时会落到真
@@ -74,11 +63,7 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
         const workspaceId = url.pathname.split("/")[4] ?? MOCK_WORKSPACE_ID;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ workspaceId, page: 0, size: 200, tasks: [] }),
-        });
+        await fulfilJson(route, { workspaceId, page: 0, size: 200, tasks: [] });
     });
 
     // 顶层自动化任务页（`/scheduled-tasks`）读的是实例级列表：
@@ -88,11 +73,7 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
     // 详情/rerun/remove/postpone 等写面继续走 fallback。
     await page.route(/\/api\/v1\/scheduled-tasks(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ size: 200, hasMore: false, nextCursor: null, tasks: [] }),
-        });
+        await fulfilJson(route, { size: 200, hasMore: false, nextCursor: null, tasks: [] });
     });
 
     // `GET /workspaces/{id}/members` 是**裸数组**（`api.ts:5040-5046`：非数组按空集处理）。
@@ -100,20 +81,16 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
     // 不虚构别的成员 —— 成员页的「改角色/移除」断言要用自己的夹具（spec 内 page.route 后注册优先）。
     await page.route("**/api/v1/workspaces/*/members", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([
-                {
-                    userId: "user-1",
-                    username: "xihe-operator",
-                    email: "operator@xihe.local",
-                    name: "操作员",
-                    role: "OWNER",
-                    createdAt: "2026-01-01T00:00:00Z",
-                },
-            ]),
-        });
+        await fulfilJson(route, [
+            {
+                userId: "user-1",
+                username: "xihe-operator",
+                email: "operator@xihe.local",
+                name: "操作员",
+                role: "OWNER",
+                createdAt: "2026-01-01T00:00:00Z",
+            },
+        ]);
     });
 
     // `GET /instance/credentials` → `{ credentials, count }`（`data/instanceResources.ts:198-200`）。
@@ -134,10 +111,6 @@ export async function installShellWorkspaceStubs(page: Page): Promise<void> {
                 replacedAt: null,
             },
         ];
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ credentials, count: credentials.length }),
-        });
+        await fulfilJson(route, { credentials, count: credentials.length });
     });
 }

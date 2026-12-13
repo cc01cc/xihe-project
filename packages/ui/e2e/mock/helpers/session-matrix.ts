@@ -36,101 +36,91 @@ export type MatrixCapabilities = {
     speakAs: boolean;
 };
 
+/** 必填种子（身份 + 序号）；其余走缺省或显式覆盖。 */
+type ParticipantSeed = Partial<MatrixParticipant> &
+    Pick<MatrixParticipant, "participantId" | "principalId" | "displayName" | "orderIndex">;
+
+/** 参与者夹具：缺省「安静人类成员」+ 覆盖字段；未传入的可选字段不会落 `undefined` 键。 */
+export function participantFixture(seed: ParticipantSeed): MatrixParticipant {
+    return {
+        principalKind: "HUMAN",
+        role: "MEMBER",
+        wakePolicy: "MENTION",
+        respondPolicy: "WHEN_MENTIONED",
+        source: null,
+        disabledAt: null,
+        selfOwned: false,
+        ...seed,
+    } as MatrixParticipant;
+}
+
+/** 工作区 agent 主体的共同覆盖（model 走 fake provider）。 */
+const AGENT_DEFAULTS = {
+    principalKind: "AGENT",
+    source: "workspace",
+    selfOwned: true,
+    defaultModelProvider: "openai",
+    defaultModelName: "fake-openai",
+} satisfies Partial<MatrixParticipant>;
+
 /** 会话 owner（当前登录用户 user-1）——speakAs 候选来源。 */
-export const MATRIX_OWNER: MatrixParticipant = {
+export const MATRIX_OWNER: MatrixParticipant = participantFixture({
     participantId: "part-owner",
-    principalKind: "HUMAN",
     principalId: "user-1",
     displayName: "Owner One",
     role: "OWNER",
     orderIndex: 10,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",
-    source: null,
-    disabledAt: null,
     selfOwned: true,
-};
+});
 
 /** 第二个人类账户（同工作区，非 owner）——M1/M2 的 @ 与 CC 目标。 */
-export const MATRIX_MEMBER: MatrixParticipant = {
+export const MATRIX_MEMBER: MatrixParticipant = participantFixture({
     participantId: "part-member",
-    principalKind: "HUMAN",
     principalId: "user-2",
     displayName: "Member Two",
-    role: "MEMBER",
     orderIndex: 20,
-    wakePolicy: "MENTION",
-    respondPolicy: "WHEN_MENTIONED",
-    source: null,
-    disabledAt: null,
-    selfOwned: false,
-};
+});
 
 /** 第三个人类账户（只读 GUARD）——旁观者/不可见的对照物。 */
-export const MATRIX_VIEWER: MatrixParticipant = {
+export const MATRIX_VIEWER: MatrixParticipant = participantFixture({
     participantId: "part-viewer",
-    principalKind: "HUMAN",
     principalId: "user-3",
     displayName: "Viewer Three",
     role: "GUARD",
     orderIndex: 30,
-    wakePolicy: "MENTION",
-    respondPolicy: "WHEN_MENTIONED",
-    source: null,
-    disabledAt: null,
-    selfOwned: false,
-};
+});
 
 /** 工作区 agent 主体 A（respond=ALWAYS）——TO/CC 的 agent 目标。 */
-export const MATRIX_AGENT_ALPHA: MatrixParticipant = {
+export const MATRIX_AGENT_ALPHA: MatrixParticipant = participantFixture({
+    ...AGENT_DEFAULTS,
     participantId: "part-agent-alpha",
-    principalKind: "AGENT",
     principalId: "agent-alpha",
     displayName: "Agent Alpha",
-    role: "MEMBER",
     orderIndex: 40,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",
-    source: "workspace",
-    disabledAt: null,
-    selfOwned: true,
-    defaultModelProvider: "openai",
-    defaultModelName: "fake-openai",
-};
+});
 
 /** 工作区 agent 主体 B（respond=WHEN_MENTIONED）——CC 多选第二个 agent。 */
-export const MATRIX_AGENT_BETA: MatrixParticipant = {
+export const MATRIX_AGENT_BETA: MatrixParticipant = participantFixture({
+    ...AGENT_DEFAULTS,
     participantId: "part-agent-beta",
-    principalKind: "AGENT",
     principalId: "agent-beta",
     displayName: "Agent Beta",
-    role: "MEMBER",
     orderIndex: 50,
-    wakePolicy: "MENTION",
-    respondPolicy: "WHEN_MENTIONED",
-    source: "workspace",
-    disabledAt: null,
-    selfOwned: true,
-    defaultModelProvider: "openai",
-    defaultModelName: "fake-openai",
-};
+});
 
 /** 已停用主体——候选里必须不出现（RecipientField / 菜单都按 disabledAt 过滤）。 */
-export const MATRIX_AGENT_RETIRED: MatrixParticipant = {
+export const MATRIX_AGENT_RETIRED: MatrixParticipant = participantFixture({
+    ...AGENT_DEFAULTS,
     participantId: "part-agent-retired",
-    principalKind: "AGENT",
     principalId: "agent-retired",
     displayName: "Agent Retired",
-    role: "MEMBER",
     orderIndex: 60,
-    wakePolicy: "MENTION",
-    respondPolicy: "WHEN_MENTIONED",
-    source: "workspace",
     disabledAt: "2026-11-01T00:00:00.000Z",
-    selfOwned: true,
-    defaultModelProvider: "openai",
-    defaultModelName: "fake-openai",
-};
+});
 
 /** 默认花名册：2 人类可用 + 1 人类只读 + 2 agent 可用 + 1 agent 停用。 */
 export function matrixRoster(): MatrixParticipant[] {

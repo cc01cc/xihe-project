@@ -4,6 +4,7 @@
  * <p>由 `helpers/auth.ts` 拆分而来；入口与注册顺序的说明见 auth.ts 头注释。
  */
 import { type Page, type Route } from "@playwright/test";
+import { fulfilJson } from "./route-stubs";
 
 type MockUserLayoutView = {
     scope: "global" | "workspace";
@@ -147,11 +148,7 @@ function patchUserLayout(
     }
     next.revision = current.revision + 1;
     layouts.set(key, next);
-    return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(next),
-    });
+    return fulfilJson(route, next);
 }
 
 export async function installMockUserLayouts(page: Page) {
@@ -160,11 +157,7 @@ export async function installMockUserLayouts(page: Page) {
         const method = route.request().method();
         if (method === "GET") {
             const view = layouts.get("global") ?? defaultUserLayoutView("global", null);
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(view),
-            });
+            return fulfilJson(route, view);
         }
         if (method === "PATCH") return patchUserLayout(route, layouts, "global", null);
         return route.fallback();
@@ -177,11 +170,7 @@ export async function installMockUserLayouts(page: Page) {
         const method = route.request().method();
         if (method === "GET") {
             const view = layouts.get(key) ?? defaultUserLayoutView("workspace", workspaceId);
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(view),
-            });
+            return fulfilJson(route, view);
         }
         if (method === "PATCH") {
             return patchUserLayout(route, layouts, "workspace", workspaceId);

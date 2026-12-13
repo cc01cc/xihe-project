@@ -4,9 +4,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { stopServer } from "./server-harness.mjs";
 
 const SOURCE = readFileSync(
     fileURLToPath(new URL("../fake-stdio-mcp.mjs", import.meta.url)),
@@ -65,25 +66,7 @@ function openStdioServer(mode) {
         child.stdin.write(text);
     }
 
-    async function close() {
-        if (child.exitCode === null && child.signalCode === null) {
-            child.kill("SIGTERM");
-            await Promise.race([
-                once(child, "exit"),
-                new Promise((resolve) => setTimeout(resolve, 2_000)),
-            ]);
-        }
-        if (child.exitCode === null && child.signalCode === null) {
-            child.kill("SIGKILL");
-            await once(child, "exit");
-        }
-        assert.ok(
-            child.exitCode !== null || child.signalCode !== null,
-            `stdio fixture 进程未退出（exitCode=${child.exitCode} signal=${child.signalCode}）`,
-        );
-    }
-
-    return { child, request, notify, raw, close };
+    return { child, label: "stdio fixture", request, notify, raw };
 }
 
 describe("fake-stdio-mcp（fixture 自测）", () => {
@@ -113,7 +96,7 @@ describe("fake-stdio-mcp（fixture 自测）", () => {
             assert.equal(call.result.content[0].type, "text");
             assert.equal(call.result.content[0].text, "echo:hello fixture");
         } finally {
-            await server.close();
+            await stopServer(server);
         }
     });
 
@@ -124,7 +107,7 @@ describe("fake-stdio-mcp（fixture 自测）", () => {
             const call = await server.request("tools/call", { name: "e2e_echo", arguments: {} });
             assert.equal(call.result.content[0].text, "echo");
         } finally {
-            await server.close();
+            await stopServer(server);
         }
     });
 
@@ -138,7 +121,7 @@ describe("fake-stdio-mcp（fixture 自测）", () => {
             const list = await server.request("tools/list", {});
             assert.equal(list.result.tools[0].name, "e2e_echo", "坏行不得打断后续请求");
         } finally {
-            await server.close();
+            await stopServer(server);
         }
     });
 });

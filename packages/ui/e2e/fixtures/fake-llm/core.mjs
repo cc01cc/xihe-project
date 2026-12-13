@@ -118,3 +118,64 @@ export async function readBody(request) {
     for await (const chunk of request) chunks.push(chunk);
     return Buffer.concat(chunks).toString("utf8");
 }
+
+// ── chat-completions SSE 信封（唯一实现）─────────────────────────────────────
+// 事件族只挑选语义（文本 / 工具调用 / 收尾），分片形状与字段顺序冻结在这里：
+// 线协议字节序列（`data: ` 前缀、JSON 字段顺序、`\n\n` 帧尾、`[DONE]`）只此一处，
+// 任何协议改动都不需要再同步 4 个文件。
+// 依赖方向：completions-*.mjs → core.mjs，core.mjs 不反向 import 任何 completion
+// 模块，否则 `completions-core ⇄ completions-tools/jobs` 会成 ESM 环。
+
+/** 写出一个 SSE 事件帧：`data: <JSON>\n\n`。帧内字段顺序即线协议，勿随意重排。 */
+export function writeEvent(response, payload) {
+    response.write(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+/** 文本增量分片（`delta.content`）。 */
+export function writeText(response, content) {
+    writeEvent(response, { choices: [{ delta: { content } }] });
+}
+
+/**
+ * 单个 tool-call 增量分片（`index` 缺省 0）+ `finish_reason: "tool_calls"` 终止帧。
+ *
+ * @param {import("node:http").ServerResponse} response
+ * @param {string} id 工具调用 id（对应 ToolMessage 的 `tool_call_id`）
+ * @param {string} name 工具名
+ * @param {unknown} args 工具参数，由本函数序列化为 JSON 字符串增量
+ * @param {number} [index] 同一响应内多个调用时的序号
+ */
+export function writeToolCall(response, id, name, args, index = 0) {
+    writeToolCalls(response, [{ index, id, name, arguments: args }]);
+}
+
+/**
+ * 一次响应里多个 tool-call：所有调用放在**同一** delta 帧里（各自带 `index`），
+ * 再补一个 `finish_reason: "tool_calls"` 终止帧——与单调用路径的帧序列一致。
+ *
+ * @param {import("node:http").ServerResponse} response
+ * @param {ReadonlyArray<{ id: string, name: string, arguments: unknown, index?: number }>} calls
+ */
+export function writeToolCalls(response, calls) {
+    writeEvent(response, {
+        choices: [
+            {
+                delta: {
+                    tool_calls: calls.map((call) => ({
+                        index: call.index ?? 0,
+                        id: call.id,
+                        type: "function",
+                        function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+                    })),
+                },
+                finish_reason: null,
+            },
+        ],
+    });
+    writeEvent(response, { choices: [{ delta: {}, finish_reason: "tool_calls" }] });
+}
+
+/** 流收尾帧：`data: [DONE]\n\n`（非 JSON，SSE 客户端按字面量识别）。 */
+export function writeDone(response) {
+    response.end("data: [DONE]\n\n");
+}

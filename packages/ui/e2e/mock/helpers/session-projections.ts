@@ -23,6 +23,7 @@
  * 契约以 `src/types/participant.ts` + `docs/api/openapi.yaml` 为准；改契约时同步这里。
  */
 import type { Page } from "@playwright/test";
+import { fulfilJson } from "./route-stubs";
 
 /** 真实 CP 的 `commands` 投影：两条内置命令（`available` 均为 true）。 */
 export const BUILTIN_COMMANDS = [
@@ -132,50 +133,34 @@ export async function stubSessionProjections(
 ): Promise<void> {
     const base = `**/api/v1/sessions/${sessionId}`;
     await page.route(`${base}/derived-state`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessionId, activeChildren: [], terminalNotices: [] }),
-        });
+        await fulfilJson(route, { sessionId, activeChildren: [], terminalNotices: [] });
     });
     await page.route(`${base}/follow-ups`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId,
-                queueState: "empty",
-                outstandingCount: 0,
-                capacityLimit: 5,
-                pauseReason: null,
-                items: [],
-            }),
+        await fulfilJson(route, {
+            sessionId,
+            queueState: "empty",
+            outstandingCount: 0,
+            capacityLimit: 5,
+            pauseReason: null,
+            items: [],
         });
     });
     await page.route(`${base}/commands`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ commands: BUILTIN_COMMANDS }),
-        });
+        await fulfilJson(route, { commands: BUILTIN_COMMANDS });
     });
     await page.route(`${base}/participants`, async (route) => {
         const participants = (options.participants ?? participantRoster()).map((seed) =>
             participantFixture(seed),
         );
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                participants,
-                capabilities: {
-                    view: true,
-                    manage: true,
-                    mention: true,
-                    speakAs: true,
-                    ...options.capabilities,
-                },
-            }),
+        await fulfilJson(route, {
+            participants,
+            capabilities: {
+                view: true,
+                manage: true,
+                mention: true,
+                speakAs: true,
+                ...options.capabilities,
+            },
         });
     });
 }
@@ -192,52 +177,36 @@ export async function stubSessionProjectionsForAllSessions(
     await page.route("**/api/v1/sessions/*/derived-state", async (route) => {
         const sessionId =
             new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-2) ?? "";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessionId, activeChildren: [], terminalNotices: [] }),
-        });
+        await fulfilJson(route, { sessionId, activeChildren: [], terminalNotices: [] });
     });
     await page.route("**/api/v1/sessions/*/follow-ups", async (route) => {
         const sessionId =
             new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-2) ?? "";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId,
-                queueState: "empty",
-                outstandingCount: 0,
-                capacityLimit: 5,
-                pauseReason: null,
-                items: [],
-            }),
+        await fulfilJson(route, {
+            sessionId,
+            queueState: "empty",
+            outstandingCount: 0,
+            capacityLimit: 5,
+            pauseReason: null,
+            items: [],
         });
     });
     await page.route("**/api/v1/sessions/*/commands", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ commands: BUILTIN_COMMANDS }),
-        });
+        await fulfilJson(route, { commands: BUILTIN_COMMANDS });
     });
     await page.route("**/api/v1/sessions/*/participants", async (route) => {
         const participants = (options.participants ?? participantRoster()).map((seed) =>
             participantFixture(seed),
         );
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                participants,
-                capabilities: {
-                    view: true,
-                    manage: true,
-                    mention: true,
-                    speakAs: true,
-                    ...options.capabilities,
-                },
-            }),
+        await fulfilJson(route, {
+            participants,
+            capabilities: {
+                view: true,
+                manage: true,
+                mention: true,
+                speakAs: true,
+                ...options.capabilities,
+            },
         });
     });
     // SessionContextPanel mounts on every chat surface and reads the frozen config
@@ -246,14 +215,10 @@ export async function stubSessionProjectionsForAllSessions(
     // turns unrelated chat assertions red .
     await page.route("**/api/v1/sessions/*/config", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                digest: "0000000000000000000000000000000000000000000000000000000000000000",
-                capturedAt: "2026-12-01T00:00:00.000Z",
-                values: {},
-            }),
+        await fulfilJson(route, {
+            digest: "0000000000000000000000000000000000000000000000000000000000000000",
+            capturedAt: "2026-12-01T00:00:00.000Z",
+            values: {},
         });
     });
     // the isolation card is mounted in the same context panel. Keep a
@@ -264,24 +229,16 @@ export async function stubSessionProjectionsForAllSessions(
         const sessionId =
             new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-2) ?? "";
         if (route.request().method() === "GET") {
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    sessionId,
-                    isolation: isolationModes.get(sessionId) ?? "workspace",
-                }),
+            return fulfilJson(route, {
+                sessionId,
+                isolation: isolationModes.get(sessionId) ?? "workspace",
             });
         }
         if (route.request().method() === "PATCH") {
             const body = route.request().postDataJSON() as { isolation?: string } | null;
             const isolation = body?.isolation === "scoped" ? "scoped" : "workspace";
             isolationModes.set(sessionId, isolation);
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessionId, isolation }),
-            });
+            return fulfilJson(route, { sessionId, isolation });
         }
         return route.fallback();
     });

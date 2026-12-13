@@ -4,16 +4,13 @@
  * <p>由 `config-settings.spec.ts` 拆分而来。
  */
 import { mockSelfPermissions, CONFIG_DOMAINS } from "./config-settings-fixtures";
+import { fulfilJson } from "./route-stubs";
 
 export async function mockConfigAPIs(page: any, options: { delayMs?: number } = {}) {
     // Catch-all first: Playwright routes are LIFO, specific routes below win.
     await page.route("**/api/v1/**", async (route: any) => {
         if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs));
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({}),
-        });
+        await fulfilJson(route, {});
     });
     // 上面的兜底把页面**合法调用**的会话列表也答成 `{}`，而
     // `api.ts:3107-3114 normalizeSessionListPayload` 要求 `sessions` 数组 ⇒ throw ⇒ logger[ERROR]
@@ -36,21 +33,13 @@ export async function mockConfigAPIs(page: any, options: { delayMs?: number } = 
     // **不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿）。
     await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
         if (route.request().method() !== "GET") return route.fallback();
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessions: [] }),
-        });
+        return fulfilJson(route, { sessions: [] });
     });
     // The workspace settings page resolves the workspace context first.
     await page.route("**/api/v1/workspaces/11111111-1111-4111-8111-111111111111", (route: any) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                id: "11111111-1111-4111-8111-111111111111",
-                name: "Mock Workspace",
-            }),
+        fulfilJson(route, {
+            id: "11111111-1111-4111-8111-111111111111",
+            name: "Mock Workspace",
         }),
     );
     await page.route("**/api/v1/config/**", async (route: any) => {
@@ -58,11 +47,7 @@ export async function mockConfigAPIs(page: any, options: { delayMs?: number } = 
             domain = url.pathname.split("/").pop() ?? "";
         if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs));
         if (route.request().method() === "PUT") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "ok", keys: 1 }),
-            });
+            await fulfilJson(route, { status: "ok", keys: 1 });
             return;
         }
         const entries = CONFIG_DOMAINS[domain] ?? {};
@@ -74,11 +59,7 @@ export async function mockConfigAPIs(page: any, options: { delayMs?: number } = 
                   envOverridden: domain === "embedding" ? { model: "env-embedding-model" } : {},
               }
             : entries;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(body),
-        });
+        await fulfilJson(route, body);
     });
     await page.route("**/api/v1/config/*/meta**", async (route: any) => {
         const url = new URL(route.request().url()),
@@ -98,11 +79,7 @@ export async function mockConfigAPIs(page: any, options: { delayMs?: number } = 
                 overridable: true,
             };
         });
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ domain, layer, keys }),
-        });
+        await fulfilJson(route, { domain, layer, keys });
     });
     await page.route("**/api/v1/events**", (route: any) =>
         route.fulfill({
@@ -116,30 +93,21 @@ export async function mockConfigAPIs(page: any, options: { delayMs?: number } = 
     await page.route(
         "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-effective",
         (route: any) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    servers: [
-                        {
-                            name: "mock-mcp",
-                            transport: "stdio",
-                            label: "mock-mcp",
-                            enabled: true,
-                        },
-                    ],
-                    count: 1,
-                }),
+            fulfilJson(route, {
+                servers: [
+                    {
+                        name: "mock-mcp",
+                        transport: "stdio",
+                        label: "mock-mcp",
+                        enabled: true,
+                    },
+                ],
+                count: 1,
             }),
     );
     await page.route(
         "**/api/v1/workspaces/11111111-1111-4111-8111-111111111111/mcp-disabled",
-        (route: any) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ disabled: [] }),
-            }),
+        (route: any) => fulfilJson(route, { disabled: [] }),
     );
     // 必须在本函数的兜底**之后**注册（LIFO），否则空投影 ⇒ 实例层域页 403。
     await mockSelfPermissions(page);

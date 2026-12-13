@@ -3,16 +3,14 @@
  *
  * <p>由 `fake-llm-server.mjs` 拆分而来。
  */
-import { json } from "./core.mjs";
+import { json, writeDone, writeText, writeToolCall } from "./core.mjs";
 
 export async function sendReasoningCompletion(response, segments) {
     for (const segment of segments) {
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: segment.content } }] })}\n\n`,
-        );
+        writeText(response, segment.content);
         await new Promise((resolve) => setTimeout(resolve, 30));
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // Deterministic approval flow: each new user turn requests the request_approval
@@ -25,41 +23,19 @@ export function sendApprovalCompletion(response, requestBody) {
     const followUp = last.role === "tool";
 
     if (!followUp) {
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-approval-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "request_approval",
-                                    arguments: JSON.stringify({
-                                        action: "delete file",
-                                        details: "README.md",
-                                    }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-approval-e2e-1", "request_approval", {
+            action: "delete file",
+            details: "README.md",
+        });
+        writeDone(response);
         return;
     }
 
     const chunks = ["Approval received. ", "The requested action was approved by the user."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: credential_acquire — deterministic acquire_credential
@@ -83,37 +59,17 @@ export function sendCredentialAcquireCompletion(response, requestBody) {
             .slice(marker + "XIHE-E2E-ACQUIRE ".length)
             .trim()
             .split(/\s+/)[0];
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-acquire-credential-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "acquire_credential",
-                                    arguments: JSON.stringify({ credentialId }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-acquire-credential-e2e-1", "acquire_credential", {
+            credentialId,
+        });
+        writeDone(response);
         return;
     }
     const chunks = ["Acquired. ", "OK"];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: write_file — deterministic write_file tool call for
@@ -144,38 +100,16 @@ export function sendWriteFileCompletion(response, requestBody) {
             sep = rest.indexOf(" ");
         const path = sep > 0 ? rest.slice(0, sep) : rest.trim(),
             content = sep > 0 ? rest.slice(sep + 1) : "";
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-write-file-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "write_file",
-                                    arguments: JSON.stringify({ path, content }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-write-file-e2e-1", "write_file", { path, content });
+        writeDone(response);
         return;
     }
 
     const chunks = ["Write completed. ", "The file was written after approval."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // exact Host checkpoint-resume lane. The first provider turn emits
@@ -187,10 +121,8 @@ export function sendCheckpointResumeCompletion(response, requestBody) {
         lastUser = messages.toReversed().find((message) => message.role === "user"),
         text = typeof lastUser?.content === "string" ? lastUser.content : "";
     if (last.role === "tool") {
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: "Continuation completed." } }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeText(response, "Continuation completed.");
+        writeDone(response);
         return;
     }
 
@@ -203,37 +135,13 @@ export function sendCheckpointResumeCompletion(response, requestBody) {
           }
         : null;
     if (!toolCall) {
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: "No checkpoint test action." } }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeText(response, "No checkpoint test action.");
+        writeDone(response);
         return;
     }
 
-    const toolCallDelta = {
-        choices: [
-            {
-                delta: {
-                    tool_calls: [
-                        {
-                            index: 0,
-                            id: toolCall.id,
-                            type: "function",
-                            function: {
-                                name: toolCall.name,
-                                arguments: JSON.stringify(toolCall.arguments),
-                            },
-                        },
-                    ],
-                },
-                finish_reason: null,
-            },
-        ],
-    };
-    const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-    response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-    response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-    response.end("data: [DONE]\n\n");
+    writeToolCall(response, toolCall.id, toolCall.name, toolCall.arguments);
+    writeDone(response);
 }
 
 // mode: repeat — emits the SAME glob tool call every turn
@@ -257,39 +165,15 @@ export function sendRepeatCompletion(response, requestBody) {
         );
     }
     if (attempts >= 25) {
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: "repeat safety stop" } }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeText(response, "repeat safety stop");
+        writeDone(response);
         return;
     }
-    const toolCallDelta = {
-        choices: [
-            {
-                delta: {
-                    tool_calls: [
-                        {
-                            index: 0,
-                            id: `call-repeat-e2e-${attempts + 1}`,
-                            type: "function",
-                            function: {
-                                name: "glob",
-                                arguments: JSON.stringify({
-                                    path: ".",
-                                    pattern: "loop-guard-never-matches-*",
-                                }),
-                            },
-                        },
-                    ],
-                },
-                finish_reason: null,
-            },
-        ],
-    };
-    const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-    response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-    response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-    response.end("data: [DONE]\n\n");
+    writeToolCall(response, `call-repeat-e2e-${attempts + 1}`, "glob", {
+        path: ".",
+        pattern: "loop-guard-never-matches-*",
+    });
+    writeDone(response);
 }
 
 // mode: history-marker — pins the "no conversation memory" gap.
@@ -319,9 +203,9 @@ export function sendHistoryMarkerCompletion(response, requestBody) {
     if (current.length > 0) parts.push(`XIHE-HIST-CURRENT: ${current.join(",")}`);
     const chunks = [parts.join(" | ")];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: overflow — deterministic CONTEXT_OVERFLOW probe.
@@ -338,8 +222,8 @@ export function sendOverflowCompletion(response, requestBody) {
             "Cache-Control": "no-cache",
             Connection: "close",
         });
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "ok" } }] })}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeText(response, "ok");
+        writeDone(response);
         return;
     }
     const hasCompactedSum = messages.some(
@@ -364,6 +248,6 @@ export function sendOverflowCompletion(response, requestBody) {
         Connection: "close",
     });
     const content = "OVERFLOW-RETRY-OK after compact SUM present";
-    response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
-    response.end("data: [DONE]\n\n");
+    writeText(response, content);
+    writeDone(response);
 }

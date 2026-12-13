@@ -6,6 +6,7 @@
 import { DEFAULT_MOCK_ALLOW, test } from "./mock-test";
 import { type Page, type Route } from "@playwright/test";
 import { PERMISSION_ATOMS } from "./auth";
+import { fulfilJson } from "./route-stubs";
 /**
  * 断言前置：确保域卡处于**展开**态 —— 只在「字段还不在 DOM 里」时点标题按钮。
  *
@@ -38,25 +39,21 @@ export async function ensureDomainExpanded(page: Page, domain: string): Promise<
 export async function mockSelfPermissions(page: Page): Promise<void> {
     await page.route("**/api/v1/me/permissions", (route: Route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "u1",
-                instanceCapabilities: ["isInstanceAdmin", "isInstanceSuper", "canCreateWorkspace"],
-                // 写面原子已收口进夹具词表（`helpers/auth.ts` 的 `PERMISSION_ATOMS`，判据：
-                // 实例层写面 = `WRITE_INSTANCE_CONTENT`，不看能力位 `isInstanceAdmin`）。
-                // **本文件不再自己拼原子**，只引用夹具词表。
-                instancePermissions: PERMISSION_ATOMS,
-                workspaces: [
-                    {
-                        workspaceId: "11111111-1111-4111-8111-111111111111",
-                        workspaceRole: "WS_OWNER",
-                        workspaceAdmin: true,
-                        permissions: PERMISSION_ATOMS,
-                    },
-                ],
-            }),
+        return fulfilJson(route, {
+            userId: "u1",
+            instanceCapabilities: ["isInstanceAdmin", "isInstanceSuper", "canCreateWorkspace"],
+            // 写面原子已收口进夹具词表（`helpers/auth.ts` 的 `PERMISSION_ATOMS`，判据：
+            // 实例层写面 = `WRITE_INSTANCE_CONTENT`，不看能力位 `isInstanceAdmin`）。
+            // **本文件不再自己拼原子**，只引用夹具词表。
+            instancePermissions: PERMISSION_ATOMS,
+            workspaces: [
+                {
+                    workspaceId: "11111111-1111-4111-8111-111111111111",
+                    workspaceRole: "WS_OWNER",
+                    workspaceAdmin: true,
+                    permissions: PERMISSION_ATOMS,
+                },
+            ],
         });
     });
 }

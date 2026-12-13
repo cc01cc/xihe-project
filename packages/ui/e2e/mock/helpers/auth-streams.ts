@@ -12,6 +12,7 @@ import {
 } from "./run-registry";
 import { mockApprovalsFor } from "./approval-registry";
 import { type Page } from "@playwright/test";
+import { fulfilJson } from "./route-stubs";
 
 export interface StreamContext {
     runs: ReturnType<typeof mockRunsFor>;
@@ -41,16 +42,13 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
         // 审批事件是页面内推的，网络层看不到；重连那一帧会被 epoch 校验丢掉，
         // 客户端只能靠 run 读面（`pendingApprovals`，见 openapi `getChatRunStatus`）补读。
         // 这里按同一张 approval registry 派生待决信封，保证「补读」与「推送」是同一份事实。
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(
-                chatRunProjection({
-                    ...record,
-                    pendingApprovals: mockApprovalsFor(page).envelopesForRun(record.runId),
-                }),
-            ),
-        });
+        await fulfilJson(
+            route,
+            chatRunProjection({
+                ...record,
+                pendingApprovals: mockApprovalsFor(page).envelopesForRun(record.runId),
+            }),
+        );
     });
 
     // 取消：未登记 ⇒ 404；已登记 ⇒ 状态推到 cancelled（响应 `{status, runId}`）。
@@ -67,11 +65,7 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
             });
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(chatRunCancelProjection(record)),
-        });
+        await fulfilJson(route, chatRunCancelProjection(record));
     });
 
     // ③ 后台流与小面：
@@ -93,11 +87,7 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
 
     await page.route("**/api/v1/telemetry/logs", async (route) => {
         if (route.request().method() !== "POST") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ status: "ok" }),
-        });
+        await fulfilJson(route, { status: "ok" });
     });
 
     // approvals/pending **不得恒空**。裸 `[]` 不是"空数据"，是一句断言：
@@ -108,11 +98,7 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
     // 消费者就是这条 handler —— 不另起第二份清单。
     await page.route("**/api/v1/approvals/pending", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(approvals.summaries()),
-        });
+        await fulfilJson(route, approvals.summaries());
     });
 
     // ⑥ `user-questions`：待处理提问的轮询面（`?state=pending`）。
@@ -121,19 +107,11 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
     // 这条轮询只在配置域有值后才启动（页面壳依赖它），所以最容易被漏桩。
     await page.route("**/api/v1/user-questions*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ items: [], pendingCount: 0 }),
-        });
+        await fulfilJson(route, { items: [], pendingCount: 0 });
     });
     await page.route("**/api/v1/provider-connections", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ connections: [] }),
-        });
+        await fulfilJson(route, { connections: [] });
     });
 
     // ④ 按 run / 按工作区读面：
@@ -143,38 +121,22 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
     //    - `workspaces/{id}/nested-repos` → `{ items }`（api.ts listWorkspaceNestedRepos 读 view.items）。
     await page.route("**/api/v1/chat/runs/*/guidance", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ items: [], latestSequence: 0 }),
-        });
+        await fulfilJson(route, { items: [], latestSequence: 0 });
     });
 
     await page.route("**/api/v1/workspaces/*/checkpoints", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
 
     await page.route("**/api/v1/workspaces/*/imports", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
 
     await page.route("**/api/v1/workspaces/*/nested-repos", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ items: [] }),
-        });
+        await fulfilJson(route, { items: [] });
     });
 
     // ⑤ MCP 工具网关 `POST /api/v1/mcp`（JSON-RPC，api.ts callRuntimeTool）。外壳照 preview
@@ -193,75 +155,55 @@ export async function installStreamStubs(page: Page, ctx: StreamContext): Promis
         try {
             envelope = JSON.parse(route.request().postData() ?? "{}") as typeof envelope;
         } catch {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    id: null,
-                    error: { code: -32700, message: "Parse error" },
-                }),
+            await fulfilJson(route, {
+                jsonrpc: "2.0",
+                id: null,
+                error: { code: -32700, message: "Parse error" },
             });
             return;
         }
         const id = envelope.id ?? null;
         if (envelope.jsonrpc !== "2.0" || typeof envelope.method !== "string") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    id,
-                    error: { code: -32600, message: "Invalid Request" },
-                }),
+            await fulfilJson(route, {
+                jsonrpc: "2.0",
+                id,
+                error: { code: -32600, message: "Invalid Request" },
             });
             return;
         }
         if (envelope.method !== "tools/call") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    id,
-                    error: {
-                        code: -32601,
-                        message: "Method not supported by mock: " + envelope.method,
-                    },
-                }),
+            await fulfilJson(route, {
+                jsonrpc: "2.0",
+                id,
+                error: {
+                    code: -32601,
+                    message: "Method not supported by mock: " + envelope.method,
+                },
             });
             return;
         }
         if (envelope.params?.name === "list_directory") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    id,
-                    result: {
-                        content: [{ type: "text", text: JSON.stringify({ entries: [] }) }],
-                    },
-                }),
-            });
-            return;
-        }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
+            await fulfilJson(route, {
                 jsonrpc: "2.0",
                 id,
                 result: {
-                    isError: true,
-                    content: [
-                        {
-                            type: "text",
-                            text: "mock 车道没有 MCP 工具夹具（task-144）：不要把它当契约证据",
-                        },
-                    ],
+                    content: [{ type: "text", text: JSON.stringify({ entries: [] }) }],
                 },
-            }),
+            });
+            return;
+        }
+        await fulfilJson(route, {
+            jsonrpc: "2.0",
+            id,
+            result: {
+                isError: true,
+                content: [
+                    {
+                        type: "text",
+                        text: "mock 车道没有 MCP 工具夹具（task-144）：不要把它当契约证据",
+                    },
+                ],
+            },
         });
     });
 }

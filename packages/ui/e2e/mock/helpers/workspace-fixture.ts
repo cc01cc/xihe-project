@@ -1,5 +1,6 @@
 import type { Route } from "@playwright/test";
 import { recordFixtureHint } from "./fixture-hints";
+import { fulfilJson } from "./route-stubs";
 
 /**
  * `GET /api/v1/workspaces/{id}` 的**唯一来源**。
@@ -159,11 +160,7 @@ export async function fulfillWorkspaceDetail(
         });
         return;
     }
-    await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-            workspace: workspaceWire({ id: requestedId, ...options.workspace }),
-        }),
+    await fulfilJson(route, {
+        workspace: workspaceWire({ id: requestedId, ...options.workspace }),
     });
 }

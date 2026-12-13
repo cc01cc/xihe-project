@@ -5,6 +5,7 @@
  */
 import { DEFAULT_MOCK_ALLOW, test } from "./mock-test";
 import { type Page } from "@playwright/test";
+import { fulfilJson } from "./route-stubs";
 // `invalid login keeps the form and renders a user-safe error` 故意桩 401 登录（验错误文案），
 // 逐条放行登录端点与该行 logger 输出；其它通道不放行。
 test.use({
@@ -58,83 +59,47 @@ export async function mockSettingsApis(page: Page) {
         }),
     );
     await page.route("**/api/v1/mcp", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
-            }),
+        fulfilJson(route, {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
         }),
     );
     await page.route("**/api/v1/config/**", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                logLevel: "info",
-                profile: JSON.stringify({
-                    providerId: "openai",
-                    connectionKey: "default",
-                    model: "gpt-test",
-                }),
+        fulfilJson(route, {
+            logLevel: "info",
+            profile: JSON.stringify({
+                providerId: "openai",
+                connectionKey: "default",
+                model: "gpt-test",
             }),
         }),
     );
     await page.route("**/api/v1/workspaces/*/mcp-config", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ mcpServers: {} }),
-        }),
+        fulfilJson(route, { mcpServers: {} }),
     );
     await page.route("**/api/v1/workspaces/*/environment", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                workspaceId: "11111111-1111-4111-8111-111111111111",
-                status: "ready",
-                storageBackend: "host_directory",
-                storageRef: "11111111-1111-4111-8111-111111111111",
-                executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "spec" },
-                runtime: { status: "ready", deviceId: "device-1", lastHeartbeatAt: "now" },
-            }),
+        fulfilJson(route, {
+            workspaceId: "11111111-1111-4111-8111-111111111111",
+            status: "ready",
+            storageBackend: "host_directory",
+            storageRef: "11111111-1111-4111-8111-111111111111",
+            executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "spec" },
+            runtime: { status: "ready", deviceId: "device-1", lastHeartbeatAt: "now" },
         }),
     );
     await page.route("**/api/v1/status", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                status: "healthy",
-                timestamp: Date.now(),
-                services: [
-                    { name: "Control Plane", key: "control-plane", status: "up", responseMs: 5 },
-                ],
-            }),
+        fulfilJson(route, {
+            status: "healthy",
+            timestamp: Date.now(),
+            services: [
+                { name: "Control Plane", key: "control-plane", status: "up", responseMs: 5 },
+            ],
         }),
     );
-    await page.route("**/api/v1/rag/stats", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ documents: [] }),
-        }),
-    );
-    await page.route("**/api/v1/provider-catalog", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(providerCatalog),
-        }),
-    );
+    await page.route("**/api/v1/rag/stats", (route) => fulfilJson(route, { documents: [] }));
+    await page.route("**/api/v1/provider-catalog", (route) => fulfilJson(route, providerCatalog));
     await page.route("**/api/v1/provider-connections", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ connections: [] }),
-        }),
+        fulfilJson(route, { connections: [] }),
     );
 }

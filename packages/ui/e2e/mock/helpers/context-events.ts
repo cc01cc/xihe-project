@@ -1,42 +1,104 @@
 import type { Page } from "@playwright/test";
 
-export async function installContextEventStream(page: Page): Promise<void> {
-    await page.addInitScript(() => {
+/**
+ * SSE 流桩的**唯一**实现：覆盖页面内 `window.fetch`，命中判据的 URL 返回一条
+ * `text/event-stream` 的 `ReadableStream`（可由 spec 推帧，可选用场景关流）。
+ *
+ * 三个族（上下文流 / 工作区流 / 聊天流）的差异只有「事件名与判据」：判据、首帧、
+ * 推帧全局名、关流场景全部由调用方传参，实现里不再分叉。
+ */
+export type SseStreamMatch =
+    | { readonly kind: "includes"; readonly values: readonly string[] }
+    | { readonly kind: "regex"; readonly source: string };
+
+/** 三个族的全部差异（除前置脚本外都会 JSON 化后进浏览器侧 init script）。 */
+export interface SseStreamOptions {
+    /** 命中判据；`includes` 要求**每个** needle 都出现，`regex` 按原 source 编译后 `test(url)`。 */
+    readonly match: SseStreamMatch;
+    /** 建流后立刻发出的首帧（如 `retry: 1000\n\n`）。不给 ⇒ 第一个事件之前一个字节都不发。 */
+    readonly initialFrame?: string;
+    /** 推帧句柄挂到 `window` 的名字（如 `__pushContextEvent`）。不给 ⇒ 该族没有推帧能力。 */
+    readonly pushGlobalName?: string;
+    /** 关流场景（工作区族用）。不给 ⇒ 流永不关闭。 */
+    readonly scenario?: WorkspaceStreamScenario;
+    /**
+     * 可选**前置** init script：需要先把某个全局铺好再接管 `fetch` 的族用它。
+     * 当前三个族都不需要（都只装这一个脚本）。
+     */
+    readonly beforeInitScript?: () => void;
+}
+
+export async function installSseStream(page: Page, options: SseStreamOptions): Promise<void> {
+    const { beforeInitScript, ...inPage } = options;
+    if (beforeInitScript) await page.addInitScript(beforeInitScript);
+    await page.addInitScript((opts: Omit<SseStreamOptions, "beforeInitScript">) => {
         let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
         const encode = (value: string) => new TextEncoder().encode(value);
-        const event = (name: string, data: unknown) =>
-            `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
-        (window as unknown as Record<string, unknown>).__pushContextEvent = (
-            name: string,
-            data: unknown,
-        ) => {
-            controller?.enqueue(encode(event(name, data)));
+        // 具名事件帧的唯一装配点：`event: <name>\ndata: <JSON>\n\n`
+        const pushFrame = (name: string, data: unknown) => {
+            controller?.enqueue(encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
         };
+        if (opts.pushGlobalName) {
+            (window as unknown as Record<string, unknown>)[opts.pushGlobalName] = pushFrame;
+        }
+        const matches = (url: string) =>
+            opts.match.kind === "includes"
+                ? opts.match.values.every((needle) => url.includes(needle))
+                : new RegExp(opts.match.source).test(url);
         const originalFetch = window.fetch.bind(window);
         window.fetch = async (input, init) => {
+            // `input` 也可能是 `URL`（fetch 签名是 `RequestInfo | URL`），`String()` 覆盖这一支。
             const url =
                 typeof input === "string"
                     ? input
                     : input instanceof Request
                       ? input.url
-                      : input.href;
-            if (url.includes("/api/v1/events")) {
-                const body = new ReadableStream<Uint8Array>({
-                    start(next) {
-                        controller = next;
-                        next.enqueue(encode("retry: 1000\n\n"));
-                    },
-                    cancel() {
-                        controller = null;
-                    },
-                });
-                return new Response(body, {
-                    status: 200,
-                    headers: { "Content-Type": "text/event-stream" },
-                });
-            }
-            return originalFetch(input, init);
+                      : String(input);
+            if (!matches(url)) return originalFetch(input, init);
+            // 服务器侧「正常结束响应体」⇒ 客户端走 onclose(clean_close)。
+            // 用 cancel() 不是同一条分支：那只是客户端放弃读。
+            const closeStream = () => {
+                controller?.close();
+                controller = null;
+            };
+            const body = new ReadableStream<Uint8Array>({
+                start(next) {
+                    controller = next;
+                    if (opts.initialFrame !== undefined) next.enqueue(encode(opts.initialFrame));
+                    const scenario = opts.scenario;
+                    if (scenario?.kind === "closeSoon") {
+                        queueMicrotask(closeStream);
+                    } else if (scenario?.kind === "eventThenClose") {
+                        setTimeout(() => {
+                            pushFrame("heartbeat", {
+                                workspaceId: "11111111-1111-4111-8111-111111111111",
+                                sequence: 1,
+                                type: "heartbeat",
+                            });
+                            closeStream();
+                        }, scenario.ms);
+                    } else if (scenario?.kind === "closeAfter") {
+                        setTimeout(closeStream, scenario.ms);
+                    }
+                },
+                cancel() {
+                    controller = null;
+                },
+            });
+            return new Response(body, {
+                status: 200,
+                headers: { "Content-Type": "text/event-stream" },
+            });
         };
+    }, inPage);
+}
+
+/** 上下文事件流（`GET /api/v1/events`）：spec 用 `pushContextEvent` 往流里推具名事件。 */
+export async function installContextEventStream(page: Page): Promise<void> {
+    await installSseStream(page, {
+        match: { kind: "includes", values: ["/api/v1/events"] },
+        initialFrame: "retry: 1000\n\n",
+        pushGlobalName: "__pushContextEvent",
     });
 }
 
@@ -63,7 +125,8 @@ export async function pushContextEvent(page: Page, name: string, data: unknown):
  * **101 次 / 30 s**（真实长连接基线是 0）。
  *
  * 有限体无法建模「流」（Playwright 没有流式 fulfill），所以这里改用 in-page `window.fetch` 覆盖
- * （与 `installContextEventStream` 同一手法），返回一个**永不关闭**的 `ReadableStream`。
+ * （与 `installContextEventStream` 同一手法，实现已统一到 `installSseStream`），返回一个
+ * **永不关闭**的 `ReadableStream`。
  *
  * 注意：**不要**在这里先发 `retry: 1000\n\n`。SSE 解析器对空行无条件 dispatch 空消息
  * （`@microsoft/fetch-event-source/lib/esm/parse.js:66-68`），产品的 `JSON.parse(message.data)`
@@ -137,61 +200,12 @@ export async function installWorkspaceEventStream(
             `[fixture] 工作区事件流场景 = ${describeWorkspaceStreamScenario(scenario)} ⇒ 每条连接按该场景主动关流（测量/重连用例专用）`,
         );
     }
-    await page.addInitScript((streamScenario: WorkspaceStreamScenario) => {
-        let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
-        const encode = (value: string) => new TextEncoder().encode(value);
-        const originalFetch = window.fetch.bind(window);
-        window.fetch = async (input, init) => {
-            // `input` 也可能是 `URL`（fetch 签名是 `RequestInfo | URL`），`String()` 覆盖这一支。
-            const url =
-                typeof input === "string"
-                    ? input
-                    : input instanceof Request
-                      ? input.url
-                      : String(input);
-            if (/\/api\/v1\/workspaces\/[^/]+\/events(\?|$)/.test(url)) {
-                // 服务器侧「正常结束响应体」⇒ 客户端走 onclose(clean_close)。
-                // 用 cancel() 不是同一条分支：那只是客户端放弃读。
-                const closeStream = () => {
-                    controller?.close();
-                    controller = null;
-                };
-                const body = new ReadableStream<Uint8Array>({
-                    start(next) {
-                        controller = next;
-                        if (streamScenario.kind === "closeSoon") {
-                            queueMicrotask(closeStream);
-                        } else if (streamScenario.kind === "eventThenClose") {
-                            setTimeout(() => {
-                                controller?.enqueue(
-                                    encode(
-                                        "event: heartbeat\ndata: " +
-                                            JSON.stringify({
-                                                workspaceId: "11111111-1111-4111-8111-111111111111",
-                                                sequence: 1,
-                                                type: "heartbeat",
-                                            }) +
-                                            "\n\n",
-                                    ),
-                                );
-                                closeStream();
-                            }, streamScenario.ms);
-                        } else if (streamScenario.kind === "closeAfter") {
-                            setTimeout(closeStream, streamScenario.ms);
-                        }
-                    },
-                    cancel() {
-                        controller = null;
-                    },
-                });
-                return new Response(body, {
-                    status: 200,
-                    headers: { "Content-Type": "text/event-stream" },
-                });
-            }
-            return originalFetch(input, init);
-        };
-    }, scenario);
+    await installSseStream(page, {
+        // 判据逐字保留（原样搬自旧实现）：只要工作区事件 URL。
+        match: { kind: "regex", source: "/api/v1/workspaces/[^/]+/events(\\?|$)" },
+        // 这族**不传** `initialFrame`：第一个事件之前一个字节都不发（见上方注释）。
+        scenario,
+    });
 }
 
 /**
@@ -213,29 +227,9 @@ export async function installWorkspaceEventStream(
  * 的 spec 必须显式选择旧口径（in-page `fetch` 覆盖不会在网络上留下 request 事件）。</p>
  */
 export async function installChatSessionEventStream(page: Page): Promise<void> {
-    await page.addInitScript(() => {
-        const encode = (value: string) => new TextEncoder().encode(value);
-        const originalFetch = window.fetch.bind(window);
-        window.fetch = async (input, init) => {
-            const url =
-                typeof input === "string"
-                    ? input
-                    : input instanceof Request
-                      ? input.url
-                      : String(input);
-            // 只接管聊天流：带 sessionId 的那一支（上下文流是 workspaceId，另有桩）。
-            if (url.includes("/api/v1/events") && url.includes("sessionId=")) {
-                const body = new ReadableStream<Uint8Array>({
-                    start(next) {
-                        next.enqueue(encode("retry: 1000\n\n"));
-                    },
-                });
-                return new Response(body, {
-                    status: 200,
-                    headers: { "Content-Type": "text/event-stream" },
-                });
-            }
-            return originalFetch(input, init);
-        };
+    await installSseStream(page, {
+        // 只接管聊天流：带 sessionId 的那一支（上下文流是 workspaceId，另有桩）。
+        match: { kind: "includes", values: ["/api/v1/events", "sessionId="] },
+        initialFrame: "retry: 1000\n\n",
     });
 }

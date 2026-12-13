@@ -8,6 +8,7 @@ import { type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { type MockSessionOptions, type MockSessionRecord } from "./auth-types";
 import { type MockBranch, MOCK_ROOT_BRANCH_ID, MOCK_BOUND_PRINCIPAL_ID } from "./auth-fixtures";
+import { fulfilJson } from "./route-stubs";
 
 /**
  * 种子会话**未声明** `workspaceId`（且调用方也没给 `options.workspaceId`）时的隐式归属。
@@ -155,12 +156,8 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    sessions: scope === "workspaceless" ? workspaceless : sessions,
-                }),
+            await fulfilJson(route, {
+                sessions: scope === "workspaceless" ? workspaceless : sessions,
             });
             return;
         }
@@ -214,22 +211,18 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
             sessions[0]?.id ??
             "mock-session";
         const base = sessions.find((item) => item.id === sessionId) ?? sessions[0];
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                id: base?.id ?? sessionId,
-                title: base?.title ?? "Mock Session",
-                workspaceId: base?.workspaceId ?? "11111111-1111-4111-8111-111111111111",
-                agentPrincipalId: base?.agentPrincipalId ?? MOCK_BOUND_PRINCIPAL_ID,
-                createdAt: base?.createdAt ?? now,
-                updatedAt: base?.updatedAt ?? now,
-                archived: false,
-                providerConnectionId: "conn-mock-default",
-                connectionRevision: 1,
-                modelProvider: "openai",
-                modelName: "fake-openai",
-            }),
+        await fulfilJson(route, {
+            id: base?.id ?? sessionId,
+            title: base?.title ?? "Mock Session",
+            workspaceId: base?.workspaceId ?? "11111111-1111-4111-8111-111111111111",
+            agentPrincipalId: base?.agentPrincipalId ?? MOCK_BOUND_PRINCIPAL_ID,
+            createdAt: base?.createdAt ?? now,
+            updatedAt: base?.updatedAt ?? now,
+            archived: false,
+            providerConnectionId: "conn-mock-default",
+            connectionRevision: 1,
+            modelProvider: "openai",
+            modelName: "fake-openai",
         });
     });
 
@@ -246,19 +239,11 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
         // 落到下面「sessionId = team-tasks ⇒ 404」分支，page-failures 把它算成真失败
         // （两个 spec 共 6 条红）。空列表是合法读面（面板空态），不伪造任务行。
         if (parts.at(-1) === "team-tasks" && route.request().method() === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ tasks: [] }),
-            });
+            await fulfilJson(route, { tasks: [] });
             return;
         }
         if (parts.at(-1) === "tools" && route.request().method() === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify([]),
-            });
+            await fulfilJson(route, []);
             return;
         }
         const sessionId = parts.at(-1) === "messages" ? parts.at(-2) : parts.at(-1);
@@ -277,11 +262,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
                 // selection and sends do not dead-end on an empty list.
                 const items = branches.get(sessionId) ?? createRootBranch(now);
                 branches.set(sessionId, items);
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ sessionId, items }),
-                });
+                await fulfilJson(route, { sessionId, items });
                 return;
             }
             if (route.request().method() === "POST") {
@@ -329,11 +310,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
             // 「加载更早」的响应替换成首屏数据，prepend 结果被覆盖（实测 scrollHeight
             // 从 88530 崩回 698 重载）。通配只应答**首屏**（无 before）。
             if (!new URL(route.request().url()).searchParams.has("before")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify(messages[sessionId] ?? []),
-                });
+                await fulfilJson(route, messages[sessionId] ?? []);
                 return;
             }
         }
@@ -341,11 +318,7 @@ export async function setupMockSessions(page: Page, options: MockSessionOptions 
             sessions.find((item) => item.id === sessionId) ??
             workspaceless.find((item) => item.id === sessionId);
         if (route.request().method() === "GET" && session) {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(session),
-            });
+            await fulfilJson(route, session);
             return;
         }
         await route.fulfill({

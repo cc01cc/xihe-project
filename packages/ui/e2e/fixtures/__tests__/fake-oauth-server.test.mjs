@@ -3,82 +3,14 @@
 // 覆盖范围刻意最小：discovery → authorize(302) → token(PKCE) → refresh → revoke 一条链，
 // 加 PKCE 不匹配 / 未知 refresh / 未知路径三类错误；不重复 CP 侧 OAuth 策略语义。
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { once } from "node:events";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { assertPortClosed, startServer, stopServer } from "./server-harness.mjs";
+
 const SERVER = fileURLToPath(new URL("../fake-oauth-server.mjs", import.meta.url));
 const ACCESS_TOKEN = "fixture-access-token";
-const READY_TIMEOUT_MS = 5_000;
-
-function startServer(env = {}) {
-    const child = spawn(process.execPath, [SERVER], {
-        env: {
-            ...process.env,
-            XIHE_FAKE_OAUTH_PORT: "0",
-            XIHE_FAKE_MCP_ACCESS_TOKEN: ACCESS_TOKEN,
-            ...env,
-        },
-        stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stderr = "";
-    child.stderr.on("data", (chunk) => {
-        stderr += chunk;
-    });
-    const ready = new Promise((resolve, reject) => {
-        let stdout = "";
-        const timer = setTimeout(
-            () =>
-                reject(
-                    new Error(`fake-oauth 未在 ${READY_TIMEOUT_MS}ms 内就绪: ${stdout}${stderr}`),
-                ),
-            READY_TIMEOUT_MS,
-        );
-        child.stdout.on("data", (chunk) => {
-            stdout += chunk;
-            const match = stdout.match(/listening on (\d+)/);
-            if (match) {
-                clearTimeout(timer);
-                resolve(Number(match[1]));
-            }
-        });
-        child.once("error", reject);
-        child.once("exit", (code, signal) => {
-            clearTimeout(timer);
-            reject(new Error(`fake-oauth 提前退出 code=${code} signal=${signal}: ${stderr}`));
-        });
-    });
-    return { child, ready };
-}
-
-async function stopServer(server) {
-    const { child } = server;
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        await Promise.race([
-            once(child, "exit"),
-            new Promise((resolve) => setTimeout(resolve, 2_000)),
-        ]);
-    }
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL");
-        await once(child, "exit");
-    }
-    assert.ok(
-        child.exitCode !== null || child.signalCode !== null,
-        `fake-oauth 进程未退出（exitCode=${child.exitCode} signal=${child.signalCode}）`,
-    );
-}
-
-async function assertPortClosed(port) {
-    await assert.rejects(
-        fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2_000) }),
-        /fetch failed|ECONNREFUSED/,
-        `fake-oauth 关闭后端口 ${port} 仍在监听`,
-    );
-}
 
 describe("fake-oauth-server（fixture 自测）", () => {
     /** @type {ReturnType<typeof startServer>} */
@@ -122,14 +54,22 @@ describe("fake-oauth-server（fixture 自测）", () => {
     }
 
     before(async () => {
-        server = startServer();
+        server = startServer({
+            script: SERVER,
+            env: {
+                XIHE_FAKE_OAUTH_PORT: "0",
+                XIHE_FAKE_MCP_ACCESS_TOKEN: ACCESS_TOKEN,
+            },
+            readyPattern: /listening on (\d+)/,
+            label: "fake-oauth",
+        });
         port = await server.ready;
         base = `http://127.0.0.1:${port}`;
     });
 
     after(async () => {
         await stopServer(server);
-        await assertPortClosed(port);
+        await assertPortClosed(port, "fake-oauth");
     });
 
     it("起在 port 0 的真实端口，discovery 端点用的是真实端口", async () => {

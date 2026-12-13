@@ -14,6 +14,7 @@ import {
 } from "./stub-families";
 import { type Page } from "@playwright/test";
 import { MOCK_WORKSPACE_ID, INSTANCE_CONFIG_FIXTURES } from "./auth-fixtures";
+import { fulfilJson } from "./route-stubs";
 
 export interface ShellConfigContext {
     permissionAtoms: readonly { actionClass: string; resource: string }[];
@@ -37,43 +38,35 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
     //    `/me/permissions`（:352）；id/name/email 与本文件 localStorage 种子一致。
     await page.route("**/api/v1/auth/me", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                id: "user-1",
-                name: "Test User",
-                email: "test@xihe.local",
-                // **`workspaceAdminOf` 必须存在**。真实 CP 的 `CapabilitiesView` 恒带这一位
-                // （工件佐证：`src/views/settings/__tests__/ToolFacesView.spec.ts:92-94` 记着「只写
-                // `ownerId` 而不写 `workspaceAdminOf`，那是现实中不存在的属主」）。缺了它，`auth.ts:237`
-                // 的 `capabilities.value.workspaceAdminOf.includes(id)` 会在**非实例管理员**路径上抛
-                // `Cannot read properties of undefined (reading 'includes')`。
-                capabilities: resolvedCapabilities,
-            }),
+        await fulfilJson(route, {
+            id: "user-1",
+            name: "Test User",
+            email: "test@xihe.local",
+            // **`workspaceAdminOf` 必须存在**。真实 CP 的 `CapabilitiesView` 恒带这一位
+            // （工件佐证：`src/views/settings/__tests__/ToolFacesView.spec.ts:92-94` 记着「只写
+            // `ownerId` 而不写 `workspaceAdminOf`，那是现实中不存在的属主」）。缺了它，`auth.ts:237`
+            // 的 `capabilities.value.workspaceAdminOf.includes(id)` 会在**非实例管理员**路径上抛
+            // `Cannot read properties of undefined (reading 'includes')`。
+            capabilities: resolvedCapabilities,
         });
     });
 
     await page.route("**/api/v1/me/permissions", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: Object.entries(resolvedCapabilities)
-                    .filter(([, granted]) => granted === true)
-                    .map(([name]) => name),
-                instancePermissions: permissionAtoms,
-                workspaces: [
-                    {
-                        workspaceId: MOCK_WORKSPACE_ID,
-                        workspaceRole,
-                        workspaceAdmin,
-                        permissions: permissionAtoms,
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: Object.entries(resolvedCapabilities)
+                .filter(([, granted]) => granted === true)
+                .map(([name]) => name),
+            instancePermissions: permissionAtoms,
+            workspaces: [
+                {
+                    workspaceId: MOCK_WORKSPACE_ID,
+                    workspaceRole,
+                    workspaceAdmin,
+                    permissions: permissionAtoms,
+                },
+            ],
         });
     });
 
@@ -102,11 +95,7 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
                   ...(url.searchParams.get("includeMeta") === "true" ? { keys: [] } : {}),
               }
             : entries;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(body),
-        });
+        await fulfilJson(route, body);
     });
 
     // ②b 配置域 provenance：`GET /api/v1/config/{domain}/meta?layer=` → `{ keys: ConfigKeyMeta[] }`。
@@ -125,11 +114,7 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
         for (const [key, value] of Object.entries(fixture)) {
             entries[key] = typeof value === "string" ? value : JSON.stringify(value);
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ keys: buildConfigMetaKeys(entries) }),
-        });
+        await fulfilJson(route, { keys: buildConfigMetaKeys(entries) });
     });
 
     // Workspace-scoped config is a separate path from the instance/user config
@@ -150,26 +135,19 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
                 entries[key] = typeof value === "string" ? value : JSON.stringify(value);
             }
             if (match?.[2] === "/meta") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        keys: buildConfigMetaKeys(entries).map((key) =>
-                            Object.assign(key, { source: "workspace" }),
-                        ),
-                    }),
+                await fulfilJson(route, {
+                    keys: buildConfigMetaKeys(entries).map((key) =>
+                        Object.assign(key, { source: "workspace" }),
+                    ),
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(
-                    url.searchParams.get("includeMeta") === "true"
-                        ? { domain, layer: "workspace", entries, envOverridden: {} }
-                        : entries,
-                ),
-            });
+            await fulfilJson(
+                route,
+                url.searchParams.get("includeMeta") === "true"
+                    ? { domain, layer: "workspace", entries, envOverridden: {} }
+                    : entries,
+            );
         },
     );
 
@@ -177,38 +155,30 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
     // instance resources page. An empty cap list is a legal neutral state.
     await page.route(/\/api\/v1\/instance\/mcp\/budget-caps(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
 
     // The managed-Node panel reads the effective download proxy on mount.
     // A direct/no-credential view is the neutral state and never invents a host.
     await page.route(/\/api\/v1\/instance\/mcp\/runtimes\/node\/proxy(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                source: "direct",
-                selection: "direct",
-                proxyKey: null,
-                protocol: null,
-                host: null,
-                port: null,
-                credentialId: null,
-                noProxy: [],
-                legacyConfig: null,
-                environment: null,
-                direct: true,
-                instanceDefaultSelection: "direct",
-                approvedProxyKeys: [],
-                allowDirect: true,
-                revision: 0,
-                configError: null,
-            }),
+        await fulfilJson(route, {
+            source: "direct",
+            selection: "direct",
+            proxyKey: null,
+            protocol: null,
+            host: null,
+            port: null,
+            credentialId: null,
+            noProxy: [],
+            legacyConfig: null,
+            environment: null,
+            direct: true,
+            instanceDefaultSelection: "direct",
+            approvedProxyKeys: [],
+            allowDirect: true,
+            revision: 0,
+            configError: null,
         });
     });
 
@@ -216,20 +186,12 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
     //     不是「最小桩」—— 每个端点的语义约束写在 helpers/stub-families.ts 的夹具注释里。
     await page.route("**/api/v1/provider-catalog", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(PROVIDER_CATALOG_FIXTURE),
-        });
+        await fulfilJson(route, PROVIDER_CATALOG_FIXTURE);
     });
 
     await page.route("**/api/v1/api-input-types", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(API_INPUT_TYPES_FIXTURE),
-        });
+        await fulfilJson(route, API_INPUT_TYPES_FIXTURE);
     });
 
     // 组织单元树：信封 `{ nodes }`（裸数组会被 api.ts 的信封校验抛）。
@@ -245,11 +207,7 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
             : parentId
               ? ORG_UNIT_NODES_FIXTURE.filter((node) => node.parentId === parentId)
               : ORG_UNIT_NODES_FIXTURE.filter((node) => node.parentId === null);
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ nodes }),
-        });
+        await fulfilJson(route, { nodes });
     });
 
     // The merged members table reads instance role bindings as soon as a unit loads.
@@ -259,11 +217,7 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
         const url = new URL(route.request().url());
         const scope = url.searchParams.get("scope") === "workspace" ? "workspace" : "instance";
         const scopeId = scope === "workspace" ? (url.searchParams.get("scopeId") ?? null) : null;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ scopeType: scope, scopeId, bindings: [] }),
-        });
+        await fulfilJson(route, { scopeType: scope, scopeId, bindings: [] });
     });
     await page.route(
         /\/api\/v1\/workspaces\/[^/]+\/agents\/[^/]+\/effective-cap(?:\?.*)?$/,
@@ -273,22 +227,18 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
             const parts = pathname.split("/");
             const workspaceId = parts[4] ?? "";
             const principalId = parts[6] ?? "";
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    principalId,
-                    workspaceId,
-                    effectiveCap: [],
-                    capSource: { binding: "role-binding" },
-                    provenance: {
-                        principalGrantIds: [],
-                        bindingGrantIds: [],
-                        grantSources: {},
-                    },
-                    defaultGrants: { readFace: [] },
-                    bound: false,
-                }),
+            await fulfilJson(route, {
+                principalId,
+                workspaceId,
+                effectiveCap: [],
+                capSource: { binding: "role-binding" },
+                provenance: {
+                    principalGrantIds: [],
+                    bindingGrantIds: [],
+                    grantSources: {},
+                },
+                defaultGrants: { readFace: [] },
+                bound: false,
             });
         },
     );
@@ -307,16 +257,13 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
     await page.route("**/api/v1/agent-templates*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(
-                agentTemplatesResponse(
-                    url.searchParams.get("layer"),
-                    url.searchParams.get("workspaceId"),
-                ),
+        await fulfilJson(
+            route,
+            agentTemplatesResponse(
+                url.searchParams.get("layer"),
+                url.searchParams.get("workspaceId"),
             ),
-        });
+        );
     });
     // `api.getAgentTemplates()` uses the merged config-domain alias rather than the
     // dedicated `/agent-templates` path. An empty template set is the valid default.
@@ -324,15 +271,11 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
         if (route.request().method() !== "GET") return route.fallback();
         const url = new URL(route.request().url());
         const layer = url.searchParams.get("layer");
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                layer: layer === "workspace" || layer === "instance" ? layer : "user",
-                workspaceId:
-                    layer === "workspace" ? (url.searchParams.get("workspaceId") ?? null) : null,
-                templates: [],
-            }),
+        await fulfilJson(route, {
+            layer: layer === "workspace" || layer === "instance" ? layer : "user",
+            workspaceId:
+                layer === "workspace" ? (url.searchParams.get("workspaceId") ?? null) : null,
+            templates: [],
         });
     });
 
@@ -343,10 +286,6 @@ export async function installShellConfigStubs(page: Page, ctx: ShellConfigContex
     // 来源与边界写在 `helpers/stub-families.ts` 的 `ROLE_CATALOG_FIXTURE` 头注释里。
     await page.route("**/api/v1/presets/catalog*", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(ROLE_CATALOG_FIXTURE),
-        });
+        await fulfilJson(route, ROLE_CATALOG_FIXTURE);
     });
 }

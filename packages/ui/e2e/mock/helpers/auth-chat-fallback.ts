@@ -15,6 +15,7 @@ import {
     MOCK_BOUND_PRINCIPAL_ID,
     sessionMonitorResponse,
 } from "./auth-fixtures";
+import { fulfilJson } from "./route-stubs";
 
 export interface ChatRouteContext {
     options: MockAuthOptions;
@@ -71,11 +72,7 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
     });
 
     await page.route("**/api/v1/models", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ models: {} }),
-        });
+        await fulfilJson(route, { models: {} });
     });
 
     // 未桩端点的 warn **按 (method, path) 去重** —— 同一端点会被轮询几百次，
@@ -132,11 +129,7 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(sessionMonitorResponse()),
-            });
+            await fulfilJson(route, sessionMonitorResponse());
             return;
         }
         // Only the endpoints that have their own route above may fall through; matching on
@@ -167,11 +160,7 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
                     },
                 ];
                 branchesBySession.set(sessionId, items);
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ sessionId, items }),
-                });
+                await fulfilJson(route, { sessionId, items });
                 return;
             }
             if (method === "POST") {
@@ -271,28 +260,20 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
         const sessionMatch = url.match(/\/api\/v1\/sessions\/([^/?]+)/);
         if (sessionMatch && route.request().method() === "GET") {
             if (url.includes("/messages")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([]),
-                });
+                await fulfilJson(route, []);
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    id: sessionMatch[1],
-                    title: "Mock Session",
-                    workspaceId: "11111111-1111-4111-8111-111111111111",
-                    createdAt: new Date().toISOString(),
-                    updatedAt: new Date().toISOString(),
-                    archived: false,
-                    // Same reason as `setupMockSessions`: a real Session is created bound to an
-                    // Agent principal, and a null one routes the composer into the binding
-                    // dialog instead of sending.
-                    agentPrincipalId: MOCK_BOUND_PRINCIPAL_ID,
-                }),
+            await fulfilJson(route, {
+                id: sessionMatch[1],
+                title: "Mock Session",
+                workspaceId: "11111111-1111-4111-8111-111111111111",
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+                archived: false,
+                // Same reason as `setupMockSessions`: a real Session is created bound to an
+                // Agent principal, and a null one routes the composer into the binding
+                // dialog instead of sending.
+                agentPrincipalId: MOCK_BOUND_PRINCIPAL_ID,
             });
             return;
         }
@@ -307,20 +288,12 @@ export async function installChatFallbackRoutes(page: Page, ctx: ChatRouteContex
         // 后注册者胜）会盖掉这里，所以 spec 里那 13 处两形态桩是对 POST 路径形态的防御性外推（真受害面
         // 5 处），不是缺口的证据；要退役它们只能**主动删除**，不能靠"这里已经有了"。
         if (url.match(/\/api\/v1\/sessions(?:\?.*)?$/) && route.request().method() === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessions: [] }),
-            });
+            await fulfilJson(route, { sessions: [] });
             return;
         }
         if (url.includes("/api/v1/policy/mode") && route.request().method() === "GET") {
             const sessionId = new URL(url).searchParams.get("sessionId") ?? "mock-session";
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessionId, mode: "manual", sessionRules: 0 }),
-            });
+            await fulfilJson(route, { sessionId, mode: "manual", sessionRules: 0 });
             return;
         }
         // **没桩 = 一次显式失败**（不是 `200 {}`）。

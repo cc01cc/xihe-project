@@ -13,6 +13,7 @@
  */
 import type { Page } from "@playwright/test";
 import { mockSessionWire, type MockSessionRecord } from "./auth";
+import { fulfilJson } from "./route-stubs";
 
 export interface MockWorkspaceListRecord {
     id: string;
@@ -30,18 +31,15 @@ export async function stubWorkspaceList(
         (url) => url.pathname === "/api/v1/workspaces",
         async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(
-                    workspaces.map((w) => ({
-                        id: w.id,
-                        name: w.name,
-                        ownerId: w.ownerId ?? "user-1",
-                        workspaceRole: w.workspaceRole ?? "OWNER",
-                    })),
-                ),
-            });
+            await fulfilJson(
+                route,
+                workspaces.map((w) => ({
+                    id: w.id,
+                    name: w.name,
+                    ownerId: w.ownerId ?? "user-1",
+                    workspaceRole: w.workspaceRole ?? "OWNER",
+                })),
+            );
         },
     );
 }
@@ -65,25 +63,15 @@ export async function stubGroupedWorkspaceSessions(
             if (route.request().method() !== "GET") return route.fallback();
             const url = new URL(route.request().url());
             if (url.searchParams.get("scope") === "workspaceless") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        sessions: (options.workspaceless ?? []).map((s) =>
-                            mockSessionWire(s, null),
-                        ),
-                    }),
+                await fulfilJson(route, {
+                    sessions: (options.workspaceless ?? []).map((s) => mockSessionWire(s, null)),
                 });
                 return;
             }
             const workspaceId = route.request().headers()["x-workspace-id"] ?? null;
             const scoped = sessions.filter((s) => (s.workspaceId ?? null) === workspaceId);
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    sessions: scoped.map((s) => mockSessionWire(s, s.workspaceId ?? workspaceId)),
-                }),
+            await fulfilJson(route, {
+                sessions: scoped.map((s) => mockSessionWire(s, s.workspaceId ?? workspaceId)),
             });
         },
     );

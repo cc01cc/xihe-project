@@ -3,74 +3,13 @@
 // 覆盖范围刻意最小：只证明「能起在 port 0、session 贯穿 initialize→tools/list→tools/call、
 // 坏请求有明确状态码、关掉后无监听」；checkpoint-resume / mutation 状态机不在本文件重复。
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { assertPortClosed, startServer, stopServer } from "./server-harness.mjs";
+
 const SERVER = fileURLToPath(new URL("../fake-mcp-server.mjs", import.meta.url));
 const TOKEN = "fixture-access-token";
-const READY_TIMEOUT_MS = 5_000;
-
-function startServer(env = {}) {
-    const child = spawn(process.execPath, [SERVER], {
-        env: { ...process.env, XIHE_FAKE_MCP_PORT: "0", XIHE_FAKE_MCP_ACCESS_TOKEN: TOKEN, ...env },
-        stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stderr = "";
-    child.stderr.on("data", (chunk) => {
-        stderr += chunk;
-    });
-    const ready = new Promise((resolve, reject) => {
-        let stdout = "";
-        const timer = setTimeout(
-            () =>
-                reject(new Error(`fake-mcp 未在 ${READY_TIMEOUT_MS}ms 内就绪: ${stdout}${stderr}`)),
-            READY_TIMEOUT_MS,
-        );
-        child.stdout.on("data", (chunk) => {
-            stdout += chunk;
-            const match = stdout.match(/listening on (\d+)/);
-            if (match) {
-                clearTimeout(timer);
-                resolve(Number(match[1]));
-            }
-        });
-        child.once("error", reject);
-        child.once("exit", (code, signal) => {
-            clearTimeout(timer);
-            reject(new Error(`fake-mcp 提前退出 code=${code} signal=${signal}: ${stderr}`));
-        });
-    });
-    return { child, ready };
-}
-
-async function stopServer(server) {
-    const { child } = server;
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        await Promise.race([
-            once(child, "exit"),
-            new Promise((resolve) => setTimeout(resolve, 2_000)),
-        ]);
-    }
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL");
-        await once(child, "exit");
-    }
-    assert.ok(
-        child.exitCode !== null || child.signalCode !== null,
-        `fake-mcp 进程未退出（exitCode=${child.exitCode} signal=${child.signalCode}）`,
-    );
-}
-
-async function assertPortClosed(port) {
-    await assert.rejects(
-        fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2_000) }),
-        /fetch failed|ECONNREFUSED/,
-        `fake-mcp 关闭后端口 ${port} 仍在监听`,
-    );
-}
 
 describe("fake-mcp-server（fixture 自测）", () => {
     /** @type {ReturnType<typeof startServer>} */
@@ -92,14 +31,22 @@ describe("fake-mcp-server（fixture 自测）", () => {
     }
 
     before(async () => {
-        server = startServer();
+        server = startServer({
+            script: SERVER,
+            env: {
+                XIHE_FAKE_MCP_PORT: "0",
+                XIHE_FAKE_MCP_ACCESS_TOKEN: TOKEN,
+            },
+            readyPattern: /listening on (\d+)/,
+            label: "fake-mcp",
+        });
         port = await server.ready;
         base = `http://127.0.0.1:${port}/mcp`;
     });
 
     after(async () => {
         await stopServer(server);
-        await assertPortClosed(port);
+        await assertPortClosed(port, "fake-mcp");
     });
 
     it("起在 port 0 的真实端口，且进程活着", () => {

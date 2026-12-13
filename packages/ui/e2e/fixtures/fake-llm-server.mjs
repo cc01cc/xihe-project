@@ -8,6 +8,8 @@ import {
     json,
     authorized,
     readBody,
+    writeText,
+    writeDone,
 } from "./fake-llm/core.mjs";
 import { sendCompletion } from "./fake-llm/completions-core.mjs";
 
@@ -41,10 +43,8 @@ const server = createServer(async (request, response) => {
         for (const childResponse of pending) {
             pendingSpawnResponses.delete(childResponse);
             if (childResponse.destroyed || childResponse.writableEnded) continue;
-            childResponse.write(
-                `data: ${JSON.stringify({ choices: [{ delta: { content: "SPAWN_CHILD_DONE" } }] })}\n\n`,
-            );
-            childResponse.end("data: [DONE]\n\n");
+            writeText(childResponse, "SPAWN_CHILD_DONE");
+            writeDone(childResponse);
         }
         json(response, 200, { released: pending.length });
         return;

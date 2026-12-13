@@ -12,6 +12,7 @@ import { installApprovalSSE } from "./approval-sse";
 import { pushMockApproval } from "./approval-registry";
 import { mockWorkspaceEnvironment } from "../../../src/preview/mock/data/workspaceEnvironment";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../../timeouts";
+import { fulfilJson } from "./route-stubs";
 
 export const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 export const SESSION_ID = "task762-session";
@@ -107,49 +108,37 @@ export async function bootWorkspaceShell(page: Page): Promise<void> {
 
 export async function serveMembersProjection(page: Page): Promise<void> {
     await page.route("**/api/v1/me/permissions", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: [],
-                instancePermissions: [],
-                workspaces: [
-                    {
-                        workspaceId: WORKSPACE_ID,
-                        workspaceRole: "OWNER",
-                        workspaceAdmin: true,
-                        permissions: ["WRITE_WORKSPACE_CONTENT"],
-                    },
-                ],
-            }),
+        fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: [],
+            instancePermissions: [],
+            workspaces: [
+                {
+                    workspaceId: WORKSPACE_ID,
+                    workspaceRole: "OWNER",
+                    workspaceAdmin: true,
+                    permissions: ["WRITE_WORKSPACE_CONTENT"],
+                },
+            ],
         }),
     );
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/members**`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        }),
+        fulfilJson(route, []),
     );
 }
 
 export async function serveWorkspaceEnvironment(page: Page): Promise<void> {
     const environment = mockWorkspaceEnvironment(WORKSPACE_ID);
     await page.route("**/api/v1/workspaces/*/environment", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                ...environment,
-                executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "task762" },
-                runtime: {
-                    ...environment.runtime,
-                    status: "ready",
-                    deviceId: "task762-device",
-                    lastHeartbeatAt: "now",
-                },
-            }),
+        fulfilJson(route, {
+            ...environment,
+            executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "task762" },
+            runtime: {
+                ...environment.runtime,
+                status: "ready",
+                deviceId: "task762-device",
+                lastHeartbeatAt: "now",
+            },
         }),
     );
 }
@@ -158,11 +147,7 @@ export async function serveApprovalDeps(page: Page): Promise<void> {
     await page.route("**/api/v1/policy/mode*", (route) => {
         const url = new URL(route.request().url());
         const sessionId = url.searchParams.get("sessionId") ?? SESSION_ID;
-        void route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessionId, mode: "manual", sessionRules: 0 }),
-        });
+        void fulfilJson(route, { sessionId, mode: "manual", sessionRules: 0 });
     });
     await installApprovalSSE(page, { sessionId: SESSION_ID, runId: RUN_ID });
 }

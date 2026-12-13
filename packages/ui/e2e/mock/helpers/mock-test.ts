@@ -29,6 +29,7 @@
 import { test as base } from "@playwright/test";
 import type { BrowserContext, Page } from "@playwright/test";
 import { collectPageFailures, expectNoPageFailures, type PageFailures } from "./page-failures";
+import { fulfilJson } from "./route-stubs";
 
 /**
  * 默认 allow 清单（逐条写明来源；新增必须带出处，禁止"看到红就加一条"）。
@@ -73,11 +74,7 @@ export const test = base.extend<MockGateFixtures>({
             // context.newPage(), so a page-level fallback leaks those probes to Vite's proxy.
             // Spec-level page.route remains the more specific override for intentional cases.
             await context.route("**/api/v1/auth/bootstrap-status", (route) =>
-                route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ initialized: true }),
-                }),
+                fulfilJson(route, { initialized: true }),
             );
             // Unauthenticated entry pages (`/login`, `/onboarding`) run the router guard
             // before any setupMockAuth fixture exists. These two probes are shell startup
@@ -85,19 +82,11 @@ export const test = base.extend<MockGateFixtures>({
             // proxy as 502 and fail the shared page-failure gate.
             await context.route(/\/api\/v1\/health$/, (route) => {
                 if (route.request().method() !== "GET") return route.fallback();
-                return route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ status: "UP" }),
-                });
+                return fulfilJson(route, { status: "UP" });
             });
             await context.route(/\/api\/v1\/bootstrap\/first-run-account\/status$/, (route) => {
                 if (route.request().method() !== "GET") return route.fallback();
-                return route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ pending: false }),
-                });
+                return fulfilJson(route, { pending: false });
             });
             const allow = (Array.isArray(mockAllow) ? mockAllow : DEFAULT_MOCK_ALLOW).map(
                 (pattern) => new RegExp(pattern),

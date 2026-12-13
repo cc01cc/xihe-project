@@ -3,7 +3,13 @@
  *
  * <p>由 `fake-llm-server.mjs` 拆分而来。
  */
-import { pendingSpawnResponses } from "./core.mjs";
+import {
+    pendingSpawnResponses,
+    writeDone,
+    writeText,
+    writeToolCall,
+    writeToolCalls,
+} from "./core.mjs";
 import { sendApprovalCompletion } from "./completions-tools.mjs";
 
 export function sendSpawnAgentCompletion(response, requestBody) {
@@ -24,43 +30,18 @@ export function sendSpawnAgentCompletion(response, requestBody) {
             (tool) => tool.name === "spawn_agent" || tool.function?.name === "spawn_agent",
         );
         if (!hasSpawnTool) {
-            response.write(
-                `data: ${JSON.stringify({ choices: [{ delta: { content: "SPAWN_TOOL_MISSING" } }] })}\n\n`,
-            );
-            response.end("data: [DONE]\n\n");
+            writeText(response, "SPAWN_TOOL_MISSING");
+            writeDone(response);
             return;
         }
         const token = lastUserContent
             .slice(lastUserContent.indexOf(spawnMarker) + spawnMarker.length)
             .trim()
             .split(/\s/, 1)[0];
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-spawn-agent-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "spawn_agent",
-                                    arguments: JSON.stringify({
-                                        prompt: `XIHE-E2E-SPAWN-CHILD ${token}`,
-                                    }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "tool_calls" }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-spawn-agent-e2e-1", "spawn_agent", {
+            prompt: `XIHE-E2E-SPAWN-CHILD ${token}`,
+        });
+        writeDone(response);
         return;
     }
 
@@ -69,17 +50,13 @@ export function sendSpawnAgentCompletion(response, requestBody) {
             typeof last.content === "string" ? last.content : JSON.stringify(last.content);
         const childDispatched = toolResult.includes("sessionId") && toolResult.includes("runId");
         const summary = childDispatched ? "child dispatched" : "child dispatch failed";
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: `SPAWN_PARENT_DONE ${summary}` } }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeText(response, `SPAWN_PARENT_DONE ${summary}`);
+        writeDone(response);
         return;
     }
 
-    response.write(
-        `data: ${JSON.stringify({ choices: [{ delta: { content: "SPAWN_CHILD_READY" } }] })}\n\n`,
-    );
-    response.end("data: [DONE]\n\n");
+    writeText(response, "SPAWN_CHILD_READY");
+    writeDone(response);
 }
 
 // mode: exec_command — 确定性的长命令 execute_command 工具调用，
@@ -107,30 +84,8 @@ export function sendExecCommandCompletion(response, requestBody) {
         const command = (timeoutMatch ? rest.slice(0, timeoutMatch.index) : rest).trim(),
             args = { command };
         if (timeoutMatch) args.timeout = Number(timeoutMatch[1]);
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-exec-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "execute_command",
-                                    arguments: JSON.stringify(args),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-exec-e2e-1", "execute_command", args);
+        writeDone(response);
         return;
     }
 
@@ -144,9 +99,9 @@ export function sendExecCommandCompletion(response, requestBody) {
     );
     const chunks = ["Command completed. ", diagSeen ? "DIAG-VISIBLE" : "DIAG-ABSENT"];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: job — deterministic durable-job flow. The user message
@@ -163,41 +118,19 @@ export function sendJobCompletion(response, requestBody) {
     const followUp = last.role === "tool" || (last.role === "user" && !lastUserHasMarker);
 
     if (!followUp) {
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-job-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "start_background_process",
-                                    arguments: JSON.stringify({
-                                        command: "echo job-line-1; echo job-line-2; sleep 120",
-                                        timeout: 600,
-                                    }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-job-e2e-1", "start_background_process", {
+            command: "echo job-line-1; echo job-line-2; sleep 120",
+            timeout: 600,
+        });
+        writeDone(response);
         return;
     }
 
     const chunks = ["Background job started. ", "Resume its output from the job card."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: job-cancel — deterministic two-job flow for single-job cancel.
@@ -217,54 +150,42 @@ export function sendJobCancelCompletion(response, requestBody) {
     if (!lastUserHasMarker) {
         const chunks = ["Session continues after cancel. ", "The other job is still running."];
         for (const content of chunks) {
-            response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+            writeText(response, content);
         }
-        response.end("data: [DONE]\n\n");
+        writeDone(response);
         return;
     }
 
     if (!followUp) {
-        const toolCalls = [
+        writeToolCalls(response, [
             {
                 index: 0,
                 id: "call-job-cancel-a",
-                type: "function",
-                function: {
-                    name: "start_background_process",
-                    arguments: JSON.stringify({
-                        command: "echo cancel-target-a; sleep 300",
-                        timeout: 600,
-                    }),
+                name: "start_background_process",
+                arguments: {
+                    command: "echo cancel-target-a; sleep 300",
+                    timeout: 600,
                 },
             },
             {
                 index: 1,
                 id: "call-job-cancel-b",
-                type: "function",
-                function: {
-                    name: "start_background_process",
-                    arguments: JSON.stringify({
-                        command: "echo keep-running-b; sleep 300",
-                        timeout: 600,
-                    }),
+                name: "start_background_process",
+                arguments: {
+                    command: "echo keep-running-b; sleep 300",
+                    timeout: 600,
                 },
             },
-        ];
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: toolCalls }, finish_reason: null }] })}\n\n`,
-        );
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "tool_calls" }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        ]);
+        writeDone(response);
         return;
     }
 
     const chunks = ["Two jobs started. ", "Cancel one from its job card."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: read_file — 非审批工具调用的最小确定性驱动。
@@ -286,38 +207,16 @@ export function sendReadFileCompletion(response, requestBody) {
             return;
         }
         const path = text.slice(marker + "XIHE-E2E-READ ".length).trim();
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-read-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "read_file",
-                                    arguments: JSON.stringify({ path }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-read-e2e-1", "read_file", { path });
+        writeDone(response);
         return;
     }
 
     const chunks = ["Read completed. ", "The file content was returned."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 // mode: ask_user / chain 步 — 确定性的 `ask_user` 工具调用。
@@ -338,38 +237,16 @@ export function sendAskUserCompletion(response, requestBody) {
             marker = text.indexOf("XIHE-E2E-ASK "),
             question =
                 marker >= 0 ? text.slice(marker + "XIHE-E2E-ASK ".length).trim() : "Continue?";
-        const toolCallDelta = {
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id: "call-ask-user-e2e-1",
-                                type: "function",
-                                function: {
-                                    name: "ask_user",
-                                    arguments: JSON.stringify({ question }),
-                                },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        };
-        const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-        response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-        response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-        response.end("data: [DONE]\n\n");
+        writeToolCall(response, "call-ask-user-e2e-1", "ask_user", { question });
+        writeDone(response);
         return;
     }
 
     const chunks = ["Answer received. ", "The question was answered by the user."];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 /**
@@ -385,35 +262,18 @@ export function sendUnregisteredSchemaCompletion(response, requestBody) {
         // The invalid tool call has been answered with an error ToolMessage.
         // A well-behaved checkpoint saver latches here, so this marker only
         // proves the graph did not abort the in-memory run.
-        response.write(
-            `data: ${JSON.stringify({ choices: [{ delta: { content: "UNREGISTERED_SCHEMA_TOOL_RESULT_SEEN" } }] })}\n\n`,
-        );
-        response.end("data: [DONE]\n\n");
+        writeText(response, "UNREGISTERED_SCHEMA_TOOL_RESULT_SEEN");
+        writeDone(response);
         return;
     }
 
-    const toolCallDelta = {
-        choices: [
-            {
-                delta: {
-                    tool_calls: [
-                        {
-                            index: 0,
-                            id: "call-unregistered-schema-e2e-1",
-                            type: "function",
-                            function: {
-                                name: "xihe_e2e_unregistered_schema_probe",
-                                arguments: JSON.stringify({ probe: "unregistered_schema" }),
-                            },
-                        },
-                    ],
-                },
-                finish_reason: null,
-            },
-        ],
-    };
-    const finishDelta = { choices: [{ delta: {}, finish_reason: "tool_calls" }] };
-    response.write(`data: ${JSON.stringify(toolCallDelta)}\n\n`);
-    response.write(`data: ${JSON.stringify(finishDelta)}\n\n`);
-    response.end("data: [DONE]\n\n");
+    writeToolCall(
+        response,
+        "call-unregistered-schema-e2e-1",
+        "xihe_e2e_unregistered_schema_probe",
+        {
+            probe: "unregistered_schema",
+        },
+    );
+    writeDone(response);
 }

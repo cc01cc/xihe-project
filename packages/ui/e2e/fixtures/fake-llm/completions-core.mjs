@@ -4,7 +4,7 @@
  * <p>由 `fake-llm-server.mjs` 拆分而来。
  */
 import { REASONING_MODE, composeReasoningStream } from "../reasoning-chunks.mjs";
-import { mode, resolveChainMode } from "./core.mjs";
+import { mode, resolveChainMode, writeText, writeToolCall, writeDone } from "./core.mjs";
 import {
     sendReasoningCompletion,
     sendApprovalCompletion,
@@ -162,14 +162,14 @@ export async function sendCompletion(response, provider, requestBody) {
         ` response to: ${String(lastMessage).slice(0, 40)}`,
     ];
     for (const content of chunks) {
-        response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+        writeText(response, content);
         if (mode === "disconnect") {
             response.destroy();
             return;
         }
         await new Promise((resolve) => setTimeout(resolve, 30));
     }
-    response.end("data: [DONE]\n\n");
+    writeDone(response);
 }
 
 function sendScratchpadPrivacyCompletion(response, requestBody) {
@@ -216,7 +216,7 @@ function sendScratchpadPrivacyCompletion(response, requestBody) {
                 body: `E2E_PRIVATE_NOTE_BODY_${write[1]}`,
             });
         }
-        response.end("data: [DONE]\n\n");
+        writeDone(response);
         return true;
     }
 
@@ -256,7 +256,7 @@ function sendScratchpadPrivacyCompletion(response, requestBody) {
                 maxLines: 50,
             });
         }
-        response.end("data: [DONE]\n\n");
+        writeDone(response);
         return true;
     }
 
@@ -264,7 +264,7 @@ function sendScratchpadPrivacyCompletion(response, requestBody) {
     if (check) {
         const leaked = JSON.stringify(messages).includes(`E2E_PRIVATE_NOTE_BODY_${check[1]}`);
         writeText(response, leaked ? "SCRATCHPAD_CONTEXT_LEAK" : "SCRATCHPAD_CONTEXT_CLEAR");
-        response.end("data: [DONE]\n\n");
+        writeDone(response);
         return true;
     }
     return false;
@@ -324,35 +324,6 @@ function scratchpadLastToolWasEmptyOverview(messages) {
     } catch {
         return false;
     }
-}
-
-export function writeText(response, content) {
-    response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
-}
-
-export function writeToolCall(response, id, name, args) {
-    response.write(
-        `data: ${JSON.stringify({
-            choices: [
-                {
-                    delta: {
-                        tool_calls: [
-                            {
-                                index: 0,
-                                id,
-                                type: "function",
-                                function: { name, arguments: JSON.stringify(args) },
-                            },
-                        ],
-                    },
-                    finish_reason: null,
-                },
-            ],
-        })}\n\n`,
-    );
-    response.write(
-        `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: "tool_calls" }] })}\n\n`,
-    );
 }
 
 /**
