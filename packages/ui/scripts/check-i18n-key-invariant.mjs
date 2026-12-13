@@ -49,6 +49,7 @@ const EXPECTED_LOCALE_COUNT = 2;
 const LITERAL_CALL = /\bt\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/g;
 /** 动态拼键：`t(` + 模板串或标识符（这类无法静态判定，只计数）。 */
 const DYNAMIC_CALL = /\bt\(\s*(?:`|[A-Za-z_$])/g;
+const UNSCOPED_T = /const\s*\{\s*t\s*\}\s*=\s*useI18n\(/;
 
 /**
  * 去掉注释，避免把文档里举例的键当成真实调用（`<!-- … t("chat.input.*Hint") … -->` 这类）。
@@ -197,6 +198,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
     let literals = 0;
     let dynamic = 0;
     let typedDynamic = 0;
+    let untypedFiles = 0;
     const findings = [];
     for (const file of files) {
         const text = fs.readFileSync(file, "utf8");
@@ -205,6 +207,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
         dynamic += dyn;
         // 已迁 `useT()` 的文件里，动态键由编译器兜住；未迁的仍靠正则，算盲区。
         if (/from "@\/i18n\/useT"/.test(text)) typedDynamic += dyn;
+        else if (UNSCOPED_T.test(stripComments(text))) untypedFiles += 1;
         for (const call of calls) {
             if (derived.keys.has(call.key)) continue;
             findings.push({
@@ -217,7 +220,14 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
         }
     }
 
-    const summary = { keys: derived.keys.size, literals, dynamic, typedDynamic, violations: 0 };
+    const summary = {
+        keys: derived.keys.size,
+        literals,
+        dynamic,
+        typedDynamic,
+        untypedFiles,
+        violations: 0,
+    };
     if (literals === 0) {
         return {
             ok: false,
@@ -269,16 +279,14 @@ export function scanConventions(files) {
                 detail: "禁止 $t 全局注入，走 useT()",
             });
         }
-        // 自扩张：只要文件已经改走 useT()，它就不再允许取回未收窄的 t。
-        // 迁移一个文件，覆盖就多一个文件——不需要维护目录清单。
-        if (!/from "@\/i18n\/useT"/.test(clean)) continue;
+        // 全树红线：任何产品文件都不许取回未收窄的 `t`（迁移已完成，不再需要「自扩张」判据）。
         const match = /const\s*\{\s*t\s*\}\s*=\s*useI18n\(/.exec(clean);
         if (match) {
             violations.push({
                 code: "E_T_UNRENAMED",
                 file: rel,
                 line: lineOf(clean, match.index),
-                detail: "已迁 useT() 的文件必须 const t = useT()",
+                detail: "禁止 const { t } = useI18n()，改走 useT()（见 DEV-010 §4）",
             });
         }
     }
@@ -291,14 +299,14 @@ function toPosix(p) {
 
 function printResult(result) {
     const tag = "[check-i18n-key-invariant]";
-    const { keys, literals, dynamic, typedDynamic } = result.summary;
+    const { keys, literals, dynamic, typedDynamic, untypedFiles = 0 } = result.summary;
     const violations = result.summary.violations ?? 0;
     if (result.code === "E_TOP_LEVEL_COLLISION" || result.code === "E_FLATTEN_FAILED") {
         console.error(`${tag} FAIL ${result.code}: ${result.detail}`);
         return;
     }
     console.log(
-        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic} typed=${typedDynamic} unchecked=${dynamic - (typedDynamic ?? 0)} violations=${violations}`,
+        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic} typed=${typedDynamic} unchecked=${dynamic - (typedDynamic ?? 0)} untyped=${untypedFiles} violations=${violations}`,
     );
     if (result.ok) {
         console.log(`${tag} PASS (派生键与用法一致)`);
