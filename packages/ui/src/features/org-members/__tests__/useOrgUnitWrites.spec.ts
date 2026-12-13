@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import { mount } from "@vue/test-utils";
+import { useQuery } from "@tanstack/vue-query";
+import { createQueryClientPlugin } from "../../../lib/queryClient";
+import { fetchOrgUnitRoots, orgUnitQueryKeys } from "../orgMemberQueries";
 import {
     ORG_GOVERNANCE_ATOMS,
     ORG_UNIT_MOVE_CONFIRMATION_CODE,
@@ -62,13 +67,48 @@ function problem(status: number, code: string, detail: string, requestId = "req-
 
 const CALLER = "dc962fb0-fa74-46b4-a287-7433c0c7fa45";
 
+/**
+ * 驱动写面状态机。`useOrgUnitWrites` 内部取 `useQueryClient()`（写成功后失效组织单元键族），
+ * 所以必须在组件 setup 里跑 —— 这也是生产里的实际形态（面板 setup 中调用）。
+ */
 function setup(callerId: string | null = CALLER) {
     const written: OrgWriteKind[] = [];
-    const writes = useOrgUnitWrites({
-        onWritten: (kind) => written.push(kind),
-        callerId: () => callerId,
+    let writes!: ReturnType<typeof useOrgUnitWrites>;
+    const Probe = defineComponent({
+        setup() {
+            writes = useOrgUnitWrites({
+                onWritten: (kind) => written.push(kind),
+                callerId: () => callerId,
+            });
+            return () => h("div");
+        },
     });
+    mount(Probe, { global: { plugins: [createQueryClientPlugin()] } });
     return { writes, written };
+}
+
+/** 有活跃观察者的组织单元根查询：写后失效会触发它重新取（判据是请求计数）。 */
+function setupWithObserver(callerId: string | null = CALLER) {
+    const written: OrgWriteKind[] = [];
+    let writes!: ReturnType<typeof useOrgUnitWrites>;
+    const Probe = defineComponent({
+        setup() {
+            writes = useOrgUnitWrites({
+                onWritten: (kind) => written.push(kind),
+                callerId: () => callerId,
+            });
+            useQuery({ queryKey: orgUnitQueryKeys.roots(), queryFn: fetchOrgUnitRoots });
+            return () => h("div");
+        },
+    });
+    mount(Probe, { global: { plugins: [createQueryClientPlugin()] } });
+    return { writes, written };
+}
+
+function countOrgUnitGets(): number {
+    return seen.filter(
+        (request) => request.method === "GET" && request.path === "/api/v1/org-units",
+    ).length;
 }
 
 beforeEach(() => {
@@ -108,6 +148,39 @@ describe("纯函数（都是「宁可少说也不编」的分支）", () => {
         expect(isOrgGovernanceRole([{ name: "MANAGE_ORG_UNITS" }, { name: "VIEW_SECRET" }])).toBe(
             false,
         );
+    });
+});
+
+describe("写后失效：缓存失效由写面自己承担，不靠调用方回调", () => {
+    it("新建单元成功后，有观察者的组织单元查询自动重取一次", async () => {
+        mockApi(({ method }) =>
+            method === "POST"
+                ? { status: 201, body: { id: "u-new", name: "数据平台" } }
+                : { status: 200, body: { nodes: [] } },
+        );
+        const { writes } = setupWithObserver();
+
+        await vi.waitFor(() => expect(countOrgUnitGets()).toBe(1));
+        expect(await writes.createUnit({ name: "数据平台", parentId: null })).toBe(true);
+
+        // 失效 ⇒ 活跃查询重取；判据是 GET 计数而不是回调被调用。
+        await vi.waitFor(() => expect(countOrgUnitGets()).toBe(2));
+    });
+
+    it("写失败不失效：读面不因失败请求多取一次", async () => {
+        mockApi(({ method }) =>
+            method === "POST"
+                ? problem(409, "ORG_UNIT_NAME_CONFLICT", "同名单元已存在")
+                : { status: 200, body: { nodes: [] } },
+        );
+        const { writes } = setupWithObserver();
+
+        await vi.waitFor(() => expect(countOrgUnitGets()).toBe(1));
+        expect(await writes.createUnit({ name: "重复", parentId: null })).toBe(false);
+
+        // 给失效一次机会（若误失效，这里会变 2）。
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(countOrgUnitGets()).toBe(1);
     });
 });
 

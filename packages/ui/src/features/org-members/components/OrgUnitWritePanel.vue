@@ -46,7 +46,8 @@ import OrgUnitWriteActions from "./OrgUnitWriteActions.vue";
  * <p>分工：本组件只管「采集输入 + 渲染服务端原文」；契约调用、确认门（409
  * `ORG_UNIT_MOVE_CONFIRMATION_REQUIRED`）、错误原文的留存都在
  * `useOrgUnitWrites`。写成功后**不**在本地改树/改列表 —— 由父页 bump 刷新令牌重取
- * 读面（不乐观插入）。</p>
+ * 读面（不乐观插入）；Vue Query 侧的缓存失效另由 `useOrgUnitWrites` 统一发
+ * （`orgUnitQueryKeys.all`），所以新调用方即使忘了看 `written` 事件也不会读到旧树。</p>
  *
  * <p>三个刻意的「不做」：</p>
  * <ul>

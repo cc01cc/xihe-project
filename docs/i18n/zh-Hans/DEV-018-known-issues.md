@@ -54,3 +54,9 @@ Vue Query 目前只覆盖组织成员域的组织单元清单（`orgUnitChoicesQ
   版本仍由 `pnpm-workspace.yaml` 的 `patchedDependencies` 钉死，升 reka-ui 时必须手工核对上游是否已修、修了才摘 patch。
 - **截图孤儿**：交付截图与 manifest 的孤儿对照不再有专用脚本（原 `e2e/scripts/check-orphan-snapshots.mjs` 删除）；现状靠 manifest 里记录的 commit sha 与镜头清单人工对照。
 - **HTTP 形态对账**：mock 与 real 两条车道的响应形状对账设施已删（原 `e2e/dual-lane`）；形态一致性改由 `check:openapi` 与契约测试承担。
+- **写后刷新一致性**：不再有静态扫描逐点要求「写调用同函数内带读面刷新」（原 `check-write-invalidate` 及其 15 条存量基线删除）。
+    留下的是**两种真实保护**：(1) 读面已迁到 Vue Query 的域，失效由写面自身承担 —— `useOrgUnitWrites` 在成功路径里
+    `invalidateQueries({ queryKey: orgUnitQueryKeys.all })`，由 `useOrgUnitWrites.spec.ts` 用**请求计数**钉住（写成功⇒活跃查询重取一次，
+    写失败⇒读面不多取）；(2) 靠局部状态/事件委托收尾的域（agent 主体保存走 `@changed`、会话消息走 `chatStore.deleteMessage`、
+    工作区元信息走 `auth.workspace = updated`、导入取消走 `applyStatus`、任务取消走卡片本地结局），刷新确实发生但形态不被启发式认出。
+    新增写点时「该刷的读面刷了没有」只能靠评审；已迁 query 的域请顺手补一条请求计数断言。

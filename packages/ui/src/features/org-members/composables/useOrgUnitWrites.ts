@@ -1,5 +1,7 @@
 import { ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { api, ApiError, type ApiOrgUnitMember, type ApiWorkspace } from "../../../composables/api";
+import { orgUnitQueryKeys } from "../orgMemberQueries";
 
 /**
  * 组织成员页**写面**状态机。
@@ -144,6 +146,7 @@ export interface UseOrgUnitWritesOptions {
 }
 
 export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
+    const queryClient = useQueryClient();
     const busy = ref(false),
         problem = ref<OrgWriteProblemView | null>(null),
         pendingMove = ref<PendingMemberMove | null>(null),
@@ -164,6 +167,11 @@ export function useOrgUnitWrites(options: UseOrgUnitWritesOptions) {
             const value = await fn();
             // 写后重取 —— depth/hasChildren/orgUnitId 都是服务端算的，本地改副本会
             // 与懒加载缓存打架（不乐观插入）。
+            //
+            // 缓存失效由**本 composable** 承担，而不是继续靠调用方的 `onWritten`：
+            // 回调是「记得就刷」的约定，新调用方漏写一次就是一处静默陈旧读；
+            // 放在这里则任何写路径都必然失效同一批键（树根/子层/清单/搜索都挂在组织单元键族下）。
+            void queryClient.invalidateQueries({ queryKey: orgUnitQueryKeys.all });
             options.onWritten(kind);
             return { ok: true, value };
         } catch (cause) {
