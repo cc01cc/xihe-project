@@ -10,8 +10,8 @@
  *
  * <p><b>本检查器做的事比原规则少</b>：只接管「值命名空间」那一半（import * as X / import def, * as X），
  * 放行 import type * as。不是自研替代 oxlint。
- * 登记行见 docs/i18n/zh-Hans/DEV-041-ui-engineering-gates.md 的
- * lint-rule-registry 区间（登记册外置）。</p>
+ * 登记行见 docs/i18n/zh-Hans/DEV-010-ui-architecture.md 的
+ * lint-rule-registry 区间（登记册外置；原 DEV-041-ui-engineering-gates.md 已不存在）。</p>
  *
  * <p><b>已知盲区（诚实登记）</b>：① 只看静态 import 声明，动态 import() 不在判据内（它本就是
  * 取运行时模块对象的正规写法）；② 注释里的 import 不算（先剥注释）；③ 不做 AST，跨语句的极端
