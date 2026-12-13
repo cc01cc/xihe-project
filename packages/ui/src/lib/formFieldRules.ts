@@ -11,10 +11,12 @@
  * <p>helper text 只在这里留 `hintKey`，文案本体仍在 `messages/` 里；本表不复制一份中英文字面量。</p>
  */
 import type * as v from "valibot";
-import { check, maxLength, pipe, rawCheck, regex, string, trim } from "valibot";
+import { maxLength, pipe, regex, string, trim } from "valibot";
 
 import { principalNameError, usernameError } from "./principalName";
 import type { I18nKey } from "@/i18n/generated/I18nKey";
+import { GENERIC_FIELD_RULES } from "./formFieldGenericRules";
+import { codePointMax, customCheck, noControl, nonEmpty } from "./formFieldRulePrimitives";
 
 export type FormFieldRuleId =
     | "provider.connectionKey"
@@ -35,7 +37,21 @@ export type FormFieldRuleId =
     | "instance.nodeProxyCredential"
     | "instance.nodeProxyNoProxy"
     | "instance.auditFilter"
-    | "username";
+    | "username"
+    // 通用族：不绑定某个产品字段，按「必填与否 + 长度档 + 值类型」复用。
+    // 152 处未接入字段里绝大多数没有产品专属约束（只受「非空 + 长度上限」约束），
+    // 逐字段各编一条规则会把规则表变成 152 行的一次性配置。
+    | "text.required.short"
+    | "text.required.medium"
+    | "text.required.long"
+    | "text.optional.medium"
+    | "text.optional.long"
+    | "email.required"
+    | "email.optional"
+    | "url.optional"
+    | "number.integer.required"
+    | "number.integer.optional"
+    | "select.required";
 
 export type FieldIssueCode =
     | "required"
@@ -68,45 +84,6 @@ export interface FieldRuleSpec {
     hintKey?: I18nKey;
 }
 
-/** C0/C1 与控制行/段分隔符：表单不接受用户粘贴进来的不可见控制字符。 */
-// eslint-disable-next-line no-control-regex -- 这里就是要拦 C0/C1 与 Unicode 行/段分隔符
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f\u2028\u2029]/;
-
-/**
- * 判据动作一律**工厂函数**：`v.pipe` 只从内联调用里推断动作的输入类型，
- * 提成常量会把后续动作退化成 `unknown`，整条管道的输出类型就丢了。
- */
-// 用 `v.check` 而不是 `v.nonEmpty`：后者的输入是 `LengthInput` 联合，提成工厂后与 `string` 管道对不上；
-// 本表只处理字符串，判据写成字符串谓词，类型链才不会在中间退化成 `unknown`。
-const nonEmpty = () => check((value: string) => value.length > 0, "required");
-
-/** 控制字符判定排在长度之前，与历史顺序一致（同一字段只提示最靠前的一条）。 */
-const noControl = () =>
-    check((value: string) => !CONTROL_CHARACTERS.test(value), "control-character");
-
-/**
- * 长度按 Unicode 码点计。
- *
- * <p>`v.maxLength` 数的是 UTF-16 长度（`String#length`），连接名称这类上限按码点算，
- * 所以这里单独用一个 raw check —— 判据仍是 valibot 的动作，不回到手写引擎。</p>
- */
-function codePointMax(max: number) {
-    return rawCheck<string>(({ dataset, addIssue }) => {
-        if (dataset.typed && Array.from(dataset.value).length > max) {
-            addIssue({ message: "max-length" });
-        }
-    });
-}
-
-/** 交给既有单一实现（`principalName.ts`）的规则：`null` 合法，否则把错误码交给引擎取文案。 */
-function customCheck(predicate: (value: string) => FieldIssueCode | null) {
-    return rawCheck<string>(({ dataset, addIssue }) => {
-        if (!dataset.typed) return;
-        const code = predicate(dataset.value);
-        if (code) addIssue({ message: code });
-    });
-}
-
 /**
  * 单一规则表。新增字段时先在这里加一行，再把 helper text 与 i18n 对齐。
  *
@@ -117,7 +94,7 @@ function customCheck(predicate: (value: string) => FieldIssueCode | null) {
  *   （trim 后 1–40 码点、禁控制字符）；重复名称 `:888-899` 忽略大小写。
  * - `principal.name` / `username`：`principalName.ts`（与 CP `NameFormat` 同源）。
  */
-export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
+const NAMED_FIELD_RULES = {
     "provider.connectionKey": {
         id: "provider.connectionKey",
         schema: pipe(
@@ -396,6 +373,12 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
             "max-length": "orgMembers.createEmailInvalid",
         },
     },
+} satisfies Partial<Record<FormFieldRuleId, FieldRuleSpec>>;
+
+/** 运行时单一规则表：具名规则 + 通用规则族；类型层要求两批合起来覆盖整个 `FormFieldRuleId`。 */
+export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
+    ...NAMED_FIELD_RULES,
+    ...GENERIC_FIELD_RULES,
 };
 
 /** 有 helper text 的规则，供设置页按规则 id 取提示位（文案本体在 `messages/`）。 */
