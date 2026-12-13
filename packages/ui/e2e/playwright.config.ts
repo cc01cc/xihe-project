@@ -48,7 +48,7 @@ const viewport = (() => {
 // credentials are present in the test process.
 
 // Full and subset runs must write different report files. A subset run (explicit spec files)
-// previously overwrote the full report, so `check:mock-baseline` read subset numbers: the gate
+// previously overwrote the full report, so a count consumer read subset numbers: the check
 // computed correctly, but on the wrong input.
 // Detect a subset from argv instead of requiring an env var: explicit `*.spec.ts` means subset.
 const EXPLICIT_SPEC_FILES = process.argv

@@ -10,7 +10,8 @@
 
 分母只有一个数：`expected` 计数 − `[mock-self]` 计数。
 
-- `expected` 与 `skipped` 从 `e2e/mock-baseline.json` 的 `counts` 读，那是登记基线。
+- `expected` 与 `skipped` 取 `mise run test:mock` 合并出的 `e2e/.mock-report.json` 实际计数。
+  登记基线文件已随之删除（手工维护的计数只会和真实报告漂移，没有第二份真源可比）。
 - `collected`（`expected` + `skipped`）不是分母：skipped 用例没在证明任何覆盖，算进去只会让分母虚高。
 - 若某个 skip 其实在跑断言，正确做法是先去掉 skip 让它进 `expected`，而不是改分母口径。
 
@@ -36,17 +37,15 @@
 复算（在 `packages/ui` 下）：
 
 ```powershell
-node -e "const s=require('./e2e/mock-baseline.json').counts;console.log('expected='+s.expected,'skipped='+s.skipped)"
+node -e "const r=require('./e2e/.mock-report.json');const c=r.counts??r;console.log('expected='+c.expected,'skipped='+c.skipped)"
 (Select-String -Path e2e/mock/*.spec.ts -Pattern '\[mock-self\]' -AllMatches).Count
 ```
 
-## 2. mock 报告（基线门已移除）
+## 2. mock 报告
 
 `mise run test:mock` 分 3 片跑 mock 车道并合并成 `e2e/.mock-report.json`。
-`check:mock-baseline` 门已在 2026-12-13 精简中移除；以下判据保留为历史说明。
-
-- 判据：报告计数与 skip 标题要跟 `e2e/mock-baseline.json` 一致，不一致即 `E_MOCK_BASELINE_DRIFT`。
-- 计数自跟随：`failed=0` 时就地改写 `counts.expected/skipped`；`failed≠0` 时一个字都不写，仍按 drift 判红。
+计数门（`E_MOCK_BASELINE_DRIFT`）与它依赖的登记基线文件都已在 2026-12 的精简中移除：
+增量证据由 `test:mock` 自己的报告 + 下面的过期判据承担，不再有「手写数字对不对」这一层。
 - 报告过期判红：报告早于 spec 的最近一次提交，或 spec 处于未提交/脏状态，即 `E_STALE_REPORT`（exit 2）。
   一级只看 mtime 只会标"可疑"，二级按提交状态定性才判红。
 - 因此「改了 spec 但没提交」跑不出绿门。要绿就先提交再重跑全量；`--allow-stale-report` 是显式接受，

@@ -165,9 +165,8 @@ async function collapseThenReopenFromCollapsedStrip(page: Page): Promise<void> {
  * `config-locks`/`roles` 归设置区安全组（导航按能力过滤）。所以这条断言的是「不存在」，
  * 不是「换个元素继续找入口」：谁把 `NavRail`（或等价 admin 独立入口）挂回来，这里必红。
  *
- * 为什么挂在既有用例上而不新开一条：`mise run check:mock-baseline` 以 `expected`/`skipped`
- * 计数对齐 `e2e/mock-baseline.json`，**新增用例 = 计数漂移**；本卡边界只动两个 spec 文件、
- * 不动基线，所以两个折叠用例各带一次这条断言（默认视口 + 1440）。
+ * 为什么挂在既有用例上而不新开一条：这是「入口不存在」的断言，两个视口各验一次才完整；
+ * 单独开用例只会把同一条断言拆成两份维护，收益为负。
  */
 async function expectNoAdminEntryOnGlobalRail(page: Page): Promise<void> {
     const rail = page.getByTestId("global-rail");
