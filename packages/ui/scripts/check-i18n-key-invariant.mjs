@@ -22,6 +22,10 @@
  * <p>另：顶层键根碰撞由 `shard-merge.ts` 的 `mergeMessages` **碰撞即抛**保证（逐路径点名），
  * 本门把它折成 `E_TOP_LEVEL_COLLISION`，不再自己复制一份归属扫描。</p>
  *
+ * <p><b>规范兜底层</b>（试点起步）：类型层（`I18nKey` + `useT()`）已经能让写错键当场 TS2322，
+ * 但类型挡不住「绕过」——直接 `const { t } = useI18n()` 拿回未收窄的 `t`、用 `$t`、或强转。
+ * 所以这里再判两条形态：试点目录内必须走 `useT()`（`E_T_UNRENAMED`），全树禁 `$t(`（`E_DOLLAR_T`）。</p>
+ *
  * 用法：
  *   node scripts/check-i18n-key-invariant.mjs                 # 判定（lint gate 用）
  *   node scripts/check-i18n-key-invariant.mjs --json <path>   # 机读结果
@@ -158,7 +162,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
                 : "E_FLATTEN_FAILED",
             detail: message,
             findings: [],
-            summary: { keys: 0, literals: 0, dynamic: 0 },
+            summary: { keys: 0, literals: 0, dynamic: 0, violations: 0 },
         };
     }
 
@@ -169,7 +173,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
             code: "E_NOTHING_FLATTENED",
             detail: `展平结果为 0 键（i18nDir=${i18nDir}）`,
             findings: [],
-            summary: { keys: 0, literals: 0, dynamic: 0 },
+            summary: { keys: 0, literals: 0, dynamic: 0, violations: 0 },
         };
     }
     if (derived.parity.length > 0) {
@@ -208,7 +212,7 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
         }
     }
 
-    const summary = { keys: derived.keys.size, literals, dynamic };
+    const summary = { keys: derived.keys.size, literals, dynamic, violations: 0 };
     if (literals === 0) {
         return {
             ok: false,
@@ -218,16 +222,63 @@ export async function judge({ i18nDir = DEFAULT_I18N_DIR, srcDir = DEFAULT_SRC_D
             summary,
         };
     }
+    const violations = scanConventions(files);
+    if (violations.length > 0) {
+        return {
+            ok: false,
+            code: violations[0].code,
+            detail: `${violations.length} 处绕过类型层（规范兜底）`,
+            findings: [],
+            violations,
+            summary: { ...summary, violations: violations.length },
+        };
+    }
     if (findings.length > 0) {
         return {
             ok: false,
             code: "E_UNKNOWN_I18N_KEY",
             detail: `${findings.length} 个调用用了不存在的键`,
             findings,
+            violations: [],
             summary,
         };
     }
-    return { ok: true, code: null, detail: "", findings: [], summary };
+    return { ok: true, code: null, detail: "", findings: [], violations: [], summary };
+}
+
+/** 试点目录：类型层已覆盖，这里额外兜住「绕过类型」的形态。全量铺开时按目录逐个加入。 */
+const PILOT_DIRS = ["src/components/audit"];
+
+/**
+ * 规范兜底：类型挡不住「绕过」——试点目录内不许再用未收窄的 `t`，全树禁 `$t(`。
+ * @returns {{ code: string, file: string, line: number, detail: string }[]}
+ */
+export function scanConventions(files) {
+    const violations = [];
+    for (const file of files) {
+        const rel = toPosix(path.relative(PKG_ROOT, file));
+        if (rel.startsWith("src/i18n/messages/")) continue;
+        const clean = stripComments(fs.readFileSync(file, "utf8"));
+        if (clean.includes("$t(")) {
+            violations.push({
+                code: "E_DOLLAR_T",
+                file: rel,
+                line: lineOf(clean, clean.indexOf("$t(")),
+                detail: "禁止 $t 全局注入，走 useT()",
+            });
+        }
+        if (!PILOT_DIRS.some((dir) => rel.startsWith(dir + "/"))) continue;
+        const match = /const\s*\{\s*t\s*\}\s*=\s*useI18n\(/.exec(clean);
+        if (match) {
+            violations.push({
+                code: "E_T_UNRENAMED",
+                file: rel,
+                line: lineOf(clean, match.index),
+                detail: "试点目录必须 const t = useT()",
+            });
+        }
+    }
+    return violations;
 }
 
 function toPosix(p) {
@@ -237,18 +288,24 @@ function toPosix(p) {
 function printResult(result) {
     const tag = "[check-i18n-key-invariant]";
     const { keys, literals, dynamic } = result.summary;
+    const violations = result.summary.violations ?? 0;
     if (result.code === "E_TOP_LEVEL_COLLISION" || result.code === "E_FLATTEN_FAILED") {
         console.error(`${tag} FAIL ${result.code}: ${result.detail}`);
         return;
     }
     console.log(
-        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic}`,
+        `${tag} locales=${EXPECTED_LOCALE_COUNT} keys=${keys} literals=${literals} dynamic=${dynamic} violations=${violations}`,
     );
     if (result.ok) {
         console.log(`${tag} PASS (派生键与用法一致)`);
         return;
     }
     console.error(`${tag} FAIL ${result.code}: ${result.detail}`);
+    for (const violation of (result.violations ?? []).slice(0, 25)) {
+        console.error(
+            `  ${violation.code} ${violation.file}:${violation.line} ${violation.detail}`,
+        );
+    }
     for (const finding of result.findings.slice(0, 25)) {
         const where = finding.file ? `${finding.file}:${finding.line}` : "";
         const hint = finding.nearest ? `（最相近 ${finding.nearest}）` : "";

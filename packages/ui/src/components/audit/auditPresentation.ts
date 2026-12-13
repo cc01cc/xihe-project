@@ -1,4 +1,5 @@
 import type { AuditEntry, AuditEntryType } from "@/types";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  *  · 就近审计入口共用的**呈现纯函数**。
@@ -52,7 +53,7 @@ export function countByType(entries: readonly AuditEntry[]): Record<AuditEntryTy
     return counts;
 }
 
-export function auditTypeLabelKey(type: AuditEntryType): string {
+export function auditTypeLabelKey(type: AuditEntryType): I18nKey {
     switch (type) {
         case "chat_run":
             return "auditPanels.typeChatRun";

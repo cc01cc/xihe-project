@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntryDetail, AuditTimelineEvent } from "@/types";
 
@@ -15,7 +15,7 @@ const props = defineProps<{
     loading: boolean;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 function transition(event: AuditTimelineEvent): string {
     return [event.fromStatus, event.toStatus].filter(Boolean).join(" → ");

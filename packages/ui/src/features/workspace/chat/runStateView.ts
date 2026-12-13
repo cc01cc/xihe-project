@@ -4,6 +4,7 @@ import type {
     SessionDerivedTerminalState,
 } from "../../../types";
 import { hasOwn } from "../../../lib/hasOwn";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 
 /**
  * The single presentation projection for a Run's status.
@@ -41,7 +42,7 @@ const TIERS: Record<ChatRunResponse["status"], RunStateTier> = {
  * follow-up-queue wording (`chat.followUpStatus*`) because that is the only place the
  * user has already seen these states rendered inside the chat column.
  */
-const LABEL_KEYS: Record<ChatRunResponse["status"], string> = {
+const LABEL_KEYS: Record<ChatRunResponse["status"], I18nKey> = {
     accepted: "chat.derivedStateStatus.accepted",
     queued: "chat.runState.queued",
     dispatching: "chat.derivedStateStatus.dispatching",
@@ -67,7 +68,7 @@ export function runStateTier(status: string | undefined | null): RunStateTier | 
 }
 
 /** i18n key for the status label, or `null` when unknown (caller shows the raw value). */
-export function runStateLabelKey(status: string | undefined | null): string | null {
+export function runStateLabelKey(status: string | undefined | null): I18nKey | null {
     return status && isKnownStatus(status) ? LABEL_KEYS[status] : null;
 }
 

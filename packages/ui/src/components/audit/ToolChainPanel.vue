@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
+import type { I18nKey } from "@/i18n/generated/I18nKey";
 import { ChevronRight } from "@lucide/vue";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/dateFormat";
@@ -27,12 +28,12 @@ const props = withDefaults(
     { loading: false },
 );
 
-const { t } = useI18n();
+const t = useT();
 
 const steps = computed<ToolChainStep[]>(() => buildToolChain(props.entries));
 const counts = computed(() => countToolChainSteps(steps.value));
 
-const STEP_LABEL_KEYS: Record<ToolChainStepKind, string> = {
+const STEP_LABEL_KEYS: Record<ToolChainStepKind, I18nKey> = {
     search: "auditPanels.toolChainStepSearch",
     load: "auditPanels.toolChainStepLoad",
     call: "auditPanels.toolChainStepCall",

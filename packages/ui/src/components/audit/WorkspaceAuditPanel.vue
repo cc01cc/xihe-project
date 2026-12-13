@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronDown, ChevronRight } from "@lucide/vue";
 import { useAuditStore } from "../../stores/audit";
 import { formatDateTime } from "../../lib/dateFormat";
@@ -28,7 +28,7 @@ import {
  */
 const props = defineProps<{ workspaceId: string }>();
 
-const { t } = useI18n();
+const t = useT();
 const auditStore = useAuditStore();
 const chatStore = useChatStore();
 const participantsStore = useSessionParticipantsStore();
