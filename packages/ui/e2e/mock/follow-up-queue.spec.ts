@@ -2,6 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111",
     SESSION_ID = "follow-up-session",
@@ -80,41 +81,33 @@ async function setupFollowUpChat(page: Page, initial: QueueSnapshot = emptyQueue
         ],
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/branches`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                items: [
-                    {
-                        branchId: ROOT_BRANCH_ID,
-                        parentBranchId: null,
-                        forkPointMessageId: null,
-                        forkPointRunId: null,
-                        createdAt: "2026-10-06T12:00:00.000Z",
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            items: [
+                {
+                    branchId: ROOT_BRANCH_ID,
+                    parentBranchId: null,
+                    forkPointMessageId: null,
+                    forkPointRunId: null,
+                    createdAt: "2026-10-06T12:00:00.000Z",
+                },
+            ],
         });
     });
     await page.route("**/api/v1/sessions**", async (route) => {
         const request = route.request(),
             pathname = new URL(request.url()).pathname;
         if (request.method() === "GET" && pathname === "/api/v1/sessions") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify([
-                    {
-                        id: SESSION_ID,
-                        title: "Queue test",
-                        workspaceId: WORKSPACE_ID,
-                        agentPrincipalId: "agent-1",
-                        createdAt: "2026-10-06T12:00:00.000Z",
-                        updatedAt: "2026-10-06T12:00:00.000Z",
-                    },
-                ]),
-            });
+            await fulfilJson(route, [
+                {
+                    id: SESSION_ID,
+                    title: "Queue test",
+                    workspaceId: WORKSPACE_ID,
+                    agentPrincipalId: "agent-1",
+                    createdAt: "2026-10-06T12:00:00.000Z",
+                    updatedAt: "2026-10-06T12:00:00.000Z",
+                },
+            ]);
             return;
         }
         await route.fallback();
@@ -144,11 +137,7 @@ async function setupFollowUpChat(page: Page, initial: QueueSnapshot = emptyQueue
         const request = route.request(),
             pathname = new URL(request.url()).pathname;
         if (request.method() === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(current),
-            });
+            await fulfilJson(route, current);
             return;
         }
         if (request.method() === "POST" && pathname.endsWith("/continue")) {
@@ -199,11 +188,7 @@ async function setupFollowUpChat(page: Page, initial: QueueSnapshot = emptyQueue
                 pauseReason: items.length > 0 ? current.pauseReason : null,
                 items,
             };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(current),
-            });
+            await fulfilJson(route, current);
             return;
         }
         await route.fallback();

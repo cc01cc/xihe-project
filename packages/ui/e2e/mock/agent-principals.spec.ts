@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * 智能体主体统一为组织成员。
@@ -17,15 +18,11 @@ test.describe("agent-principals entry after unified member IA", () => {
     }) => {
         await setupMockAuth(page);
         await page.route("**/api/v1/me/permissions", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    userId: "user-1",
-                    instanceCapabilities: [],
-                    instancePermissions: [],
-                    workspaces: [],
-                }),
+            fulfilJson(route, {
+                userId: "user-1",
+                instanceCapabilities: [],
+                instancePermissions: [],
+                workspaces: [],
             }),
         );
         await page.route("**/api/v1/org-units**", (route) => {
@@ -53,18 +50,10 @@ test.describe("agent-principals entry after unified member IA", () => {
                           },
                       ],
                   };
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(body),
-            });
+            return fulfilJson(route, body);
         });
         await page.route("**/api/v1/bindings**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ scopeType: "instance", scopeId: null, bindings: [] }),
-            }),
+            fulfilJson(route, { scopeType: "instance", scopeId: null, bindings: [] }),
         );
         await page.route("**/api/v1/presets**", (route) =>
             route.fulfill({

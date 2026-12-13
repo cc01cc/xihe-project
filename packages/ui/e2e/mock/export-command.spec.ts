@@ -3,6 +3,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * `/export` is a **real download** (`Response.blob()` → `URL.createObjectURL` →
@@ -50,48 +51,32 @@ async function setupExportChat(
     // them with 404 (a pre-existing mock-lane gap, not an `/export` problem). Stubbing them keeps
     // "no console error" a real assertion instead of a filter that would hide export errors.
     await page.route(`**/api/v1/sessions/${SESSION_ID}/derived-state`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                activeChildren: [],
-                terminalNotices: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            activeChildren: [],
+            terminalNotices: [],
         });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/participants`, async (route) => {
         // Strict envelope (`{participants: []}`) is legal and means "no participants yet".
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ participants: [] }),
-        });
+        await fulfilJson(route, { participants: [] });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/follow-ups**`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                queueState: "empty",
-                outstandingCount: 0,
-                capacityLimit: 5,
-                pauseReason: null,
-                items: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            queueState: "empty",
+            outstandingCount: 0,
+            capacityLimit: 5,
+            pauseReason: null,
+            items: [],
         });
     });
 
     // The registry decides whether `/export` exists at all. Without this row the composer falls
     // back to the local table (`/clear`, `/help`) and typing `/export` would be sent as chat text.
     await page.route(`**/api/v1/sessions/${SESSION_ID}/commands`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                commands: [{ name: "/export", source: "builtin", available: true, reason: null }],
-            }),
+        await fulfilJson(route, {
+            commands: [{ name: "/export", source: "builtin", available: true, reason: null }],
         });
     });
 

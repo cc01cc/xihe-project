@@ -16,6 +16,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubSessionProjections } from "./helpers/session-projections";
 import type { Page } from "@playwright/test";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const SESSION_ID = "bl341-session";
 const WIDTHS = [
@@ -82,35 +83,31 @@ async function openChat(page: Page): Promise<void> {
     await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "BL-341" }] });
     await stubSessionProjections(page, SESSION_ID);
     await page.route("**/api/v1/sessions/*/participants*", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                participants: [
-                    {
-                        participantId: "part-owner",
-                        principalKind: "HUMAN",
-                        principalId: "user-1",
-                        displayName: "Owner One",
-                        role: "MEMBER",
-                        orderIndex: 1,
-                        wakePolicy: "ALL_MESSAGES",
-                        respondPolicy: "ALWAYS",
-                        readCursor: { lastReadSequence: 3, mentionCount: 1 },
-                    },
-                    {
-                        participantId: "part-agent",
-                        principalKind: "AGENT",
-                        principalId: "00000000-0000-4000-8000-0000000000a1",
-                        displayName: "Mock Agent",
-                        role: "MEMBER",
-                        orderIndex: 10,
-                        wakePolicy: "ALL_MESSAGES",
-                        respondPolicy: "ALWAYS",
-                    },
-                ],
-                capabilities: { view: true, manage: true, mention: true, speakAs: true },
-            }),
+        await fulfilJson(route, {
+            participants: [
+                {
+                    participantId: "part-owner",
+                    principalKind: "HUMAN",
+                    principalId: "user-1",
+                    displayName: "Owner One",
+                    role: "MEMBER",
+                    orderIndex: 1,
+                    wakePolicy: "ALL_MESSAGES",
+                    respondPolicy: "ALWAYS",
+                    readCursor: { lastReadSequence: 3, mentionCount: 1 },
+                },
+                {
+                    participantId: "part-agent",
+                    principalKind: "AGENT",
+                    principalId: "00000000-0000-4000-8000-0000000000a1",
+                    displayName: "Mock Agent",
+                    role: "MEMBER",
+                    orderIndex: 10,
+                    wakePolicy: "ALL_MESSAGES",
+                    respondPolicy: "ALWAYS",
+                },
+            ],
+            capabilities: { view: true, manage: true, mention: true, speakAs: true },
         });
     });
     await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);

@@ -2,6 +2,7 @@ import { type Page } from "@playwright/test";
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { selectByTestId } from "../helpers/select";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // 本文件有**故意**桩 503 的用例（`renders a recoverable API error` 验审计后端不可用时的降级
 // 横幅），逐条放行该端点的失败信号；其它端点不放行（allow 按来源加，不整体跳过判据）。
@@ -205,11 +206,7 @@ async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error"
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(detail),
-            });
+            await fulfilJson(route, detail);
             return;
         }
 
@@ -227,16 +224,12 @@ async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error"
             return;
         }
         if (mode === "empty") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    entries: [],
-                    page: 0,
-                    size: 20,
-                    totalElements: 0,
-                    totalPages: 0,
-                }),
+            await fulfilJson(route, {
+                entries: [],
+                page: 0,
+                size: 20,
+                totalElements: 0,
+                totalPages: 0,
             });
             return;
         }
@@ -245,50 +238,38 @@ async function installAuditRoutes(page: Page, mode: "normal" | "empty" | "error"
             typeFilter = url.searchParams.get("type");
         const pageNumber = Number(url.searchParams.get("page") ?? "0");
         if (typeFilter === "chat_run") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    entries: [chatEntry],
-                    page: pageNumber,
-                    size: 20,
-                    totalElements: 1,
-                    totalPages: 1,
-                }),
+            await fulfilJson(route, {
+                entries: [chatEntry],
+                page: pageNumber,
+                size: 20,
+                totalElements: 1,
+                totalPages: 1,
             });
             return;
         }
         if (status === "failed") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    entries: [
-                        {
-                            ...invAuto,
-                            id: pageNumber === 0 ? "inv-failed-1" : "inv-failed-2",
-                            status: "failed",
-                            summary: `Failed entry page ${pageNumber + 1}`,
-                        },
-                    ],
-                    page: pageNumber,
-                    size: 20,
-                    totalElements: 21,
-                    totalPages: 2,
-                }),
+            await fulfilJson(route, {
+                entries: [
+                    {
+                        ...invAuto,
+                        id: pageNumber === 0 ? "inv-failed-1" : "inv-failed-2",
+                        status: "failed",
+                        summary: `Failed entry page ${pageNumber + 1}`,
+                    },
+                ],
+                page: pageNumber,
+                size: 20,
+                totalElements: 21,
+                totalPages: 2,
             });
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                entries: listEntries,
-                page: pageNumber,
-                size: 20,
-                totalElements: listEntries.length,
-                totalPages: 1,
-            }),
+        await fulfilJson(route, {
+            entries: listEntries,
+            page: pageNumber,
+            size: 20,
+            totalElements: listEntries.length,
+            totalPages: 1,
         });
     });
 

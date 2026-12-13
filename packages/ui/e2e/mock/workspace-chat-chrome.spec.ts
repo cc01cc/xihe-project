@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * task-118（D-1907 rev7 红线）：**会话页不挂工作区级导航带**。
@@ -24,59 +25,37 @@ async function setupFixtures(page: Page) {
     await page.addInitScript(() => {
         localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
     });
-    await page.route("**/api/v1/config/**", (route) =>
-        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({}) }),
-    );
+    await page.route("**/api/v1/config/**", (route) => fulfilJson(route, {}));
     await page.route("**/api/v1/provider-catalog", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ catalogRevision: "chrome", providers: [] }),
-        }),
+        fulfilJson(route, { catalogRevision: "chrome", providers: [] }),
     );
     await page.route("**/api/v1/provider-connections", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ connections: [] }),
-        }),
+        fulfilJson(route, { connections: [] }),
     );
     await page.route("**/api/v1/mcp", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
-            }),
+        fulfilJson(route, {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
         }),
     );
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/environment`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                workspaceId: WORKSPACE_ID,
-                status: "ready",
-                storageBackend: "host_directory",
-                storageRef: WORKSPACE_ID,
-                executionSpec: {
-                    status: "assigned",
-                    generation: 1,
-                    sandboxSpecHash: "chrome-spec",
-                },
-                runtime: { status: "ready", deviceId: "chrome-device", lastHeartbeatAt: "now" },
-            }),
+        fulfilJson(route, {
+            workspaceId: WORKSPACE_ID,
+            status: "ready",
+            storageBackend: "host_directory",
+            storageRef: WORKSPACE_ID,
+            executionSpec: {
+                status: "assigned",
+                generation: 1,
+                sandboxSpecHash: "chrome-spec",
+            },
+            runtime: { status: "ready", deviceId: "chrome-device", lastHeartbeatAt: "now" },
         }),
     );
     // team_tasks 是聊天列仍保留的只读投影；形状必须过 `api.ts` 的 normalize。
     await page.route("**/api/v1/sessions/*/team-tasks", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ tasks: [] }),
-        }),
+        fulfilJson(route, { tasks: [] }),
     );
 }
 

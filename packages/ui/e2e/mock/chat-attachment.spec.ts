@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { ChatPage } from "../page-objects/pages";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const sessionId = "attachment-session";
 
@@ -28,30 +29,22 @@ test.describe("Chat attachment persistence", () => {
         let messagesResponse: Array<Record<string, unknown>> = [];
 
         await page.route(`**/api/v1/sessions/${sessionId}/attachments`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    success: [
-                        {
-                            id: "file-1",
-                            name: "note.txt",
-                            type: "text/plain",
-                            size: 12,
-                            url: "/files/file-1",
-                        },
-                    ],
-                    failed: [],
-                }),
+            await fulfilJson(route, {
+                success: [
+                    {
+                        id: "file-1",
+                        name: "note.txt",
+                        type: "text/plain",
+                        size: 12,
+                        url: "/files/file-1",
+                    },
+                ],
+                failed: [],
             });
         });
 
         await page.route(`**/api/v1/sessions/${sessionId}/messages*`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(messagesResponse),
-            });
+            await fulfilJson(route, messagesResponse);
         });
 
         const chat = new ChatPage(page);
@@ -116,30 +109,22 @@ test.describe("Chat attachment persistence", () => {
         });
 
         await page.route(`**/api/v1/sessions/${sessionId}/attachments`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    success: [
-                        {
-                            id: "file-2",
-                            name: "image.png",
-                            type: "image/png",
-                            size: 32,
-                            url: "/files/file-2",
-                        },
-                    ],
-                    failed: [],
-                }),
+            await fulfilJson(route, {
+                success: [
+                    {
+                        id: "file-2",
+                        name: "image.png",
+                        type: "image/png",
+                        size: 32,
+                        url: "/files/file-2",
+                    },
+                ],
+                failed: [],
             });
         });
 
         await page.route(`**/api/v1/sessions/${sessionId}/messages*`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify([]),
-            });
+            await fulfilJson(route, []);
         });
 
         const chat = new ChatPage(page);

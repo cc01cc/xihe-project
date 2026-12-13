@@ -15,6 +15,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { stubGroupedWorkspaceSessions, stubWorkspaceList } from "./helpers/grouped-sessions";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const WS_A = "11111111-1111-4111-8111-111111111111";
 const WS_B = "22222222-2222-4222-8222-222222222222";
@@ -145,24 +146,20 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([
-                        {
-                            id: WS_A,
-                            name: "Alpha 工作区",
-                            ownerId: "user-1",
-                            workspaceRole: "OWNER",
-                        },
-                        {
-                            id: WS_B,
-                            name: "Beta 工作区",
-                            ownerId: "user-1",
-                            workspaceRole: "OWNER",
-                        },
-                    ]),
-                });
+                await fulfilJson(route, [
+                    {
+                        id: WS_A,
+                        name: "Alpha 工作区",
+                        ownerId: "user-1",
+                        workspaceRole: "OWNER",
+                    },
+                    {
+                        id: WS_B,
+                        name: "Beta 工作区",
+                        ownerId: "user-1",
+                        workspaceRole: "OWNER",
+                    },
+                ]);
             },
         );
         await page.goto(`/workbench/${WS_A}/session/${ACTIVE_SESSION_ID}`);
@@ -180,11 +177,7 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([]),
-                });
+                await fulfilJson(route, []);
             },
         );
         await page.reload();
@@ -209,24 +202,20 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
                 await new Promise((resolve) => setTimeout(resolve, 1500));
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([
-                        {
-                            id: WS_A,
-                            name: "Alpha 工作区",
-                            ownerId: "user-1",
-                            workspaceRole: "OWNER",
-                        },
-                        {
-                            id: WS_B,
-                            name: "Beta 工作区",
-                            ownerId: "user-1",
-                            workspaceRole: "OWNER",
-                        },
-                    ]),
-                });
+                await fulfilJson(route, [
+                    {
+                        id: WS_A,
+                        name: "Alpha 工作区",
+                        ownerId: "user-1",
+                        workspaceRole: "OWNER",
+                    },
+                    {
+                        id: WS_B,
+                        name: "Beta 工作区",
+                        ownerId: "user-1",
+                        workspaceRole: "OWNER",
+                    },
+                ]);
             },
         );
 
@@ -284,24 +273,20 @@ test.describe("左栏工作区分组（task-352 / D-1206）", () => {
                         });
                         return;
                     }
-                    await route.fulfill({
-                        status: 200,
-                        contentType: "application/json",
-                        body: JSON.stringify([
-                            {
-                                id: WS_A,
-                                name: "Alpha 工作区",
-                                ownerId: "user-1",
-                                workspaceRole: "OWNER",
-                            },
-                            {
-                                id: WS_B,
-                                name: "Beta 工作区",
-                                ownerId: "user-1",
-                                workspaceRole: "OWNER",
-                            },
-                        ]),
-                    });
+                    await fulfilJson(route, [
+                        {
+                            id: WS_A,
+                            name: "Alpha 工作区",
+                            ownerId: "user-1",
+                            workspaceRole: "OWNER",
+                        },
+                        {
+                            id: WS_B,
+                            name: "Beta 工作区",
+                            ownerId: "user-1",
+                            workspaceRole: "OWNER",
+                        },
+                    ]);
                 },
             );
 

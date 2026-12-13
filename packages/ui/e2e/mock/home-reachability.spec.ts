@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { MOCK_DEFAULT_WORKSPACE_ID, setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * 首页点击可达性：移动端没有 GlobalRail，因此 picker 的全局索引与移动抽屉必须承担
@@ -120,58 +121,34 @@ const DRAWER_DESTINATIONS: readonly ReachableDestination[] = [
 async function installShellStubs(page: Page): Promise<void> {
     await page.route(/\/api\/v1\/calendar\/events(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ events: [] }),
-        });
+        await fulfilJson(route, { events: [] });
     });
     await page.route(/\/api\/v1\/announcements(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
     await page.route(/\/api\/v1\/announcements\/subscriptions$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([]),
-        });
+        await fulfilJson(route, []);
     });
     await page.route(/\/api\/v1\/scheduled-tasks(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                size: 200,
-                hasMore: false,
-                nextCursor: null,
-                tasks: [],
-            }),
+        await fulfilJson(route, {
+            size: 200,
+            hasMore: false,
+            nextCursor: null,
+            tasks: [],
         });
     });
     await page.route(/\/api\/v1\/scratchpad\/notes(?:\?.*)?$/, async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ notes: [] }),
-        });
+        await fulfilJson(route, { notes: [] });
     });
     await page.route(
         /\/api\/v1\/workspaces\/[^/]+\/decisions\?screen=unfulfilled$/,
         async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ decisions: [] }),
-            });
+            await fulfilJson(route, { decisions: [] });
         },
     );
 }

@@ -2,6 +2,7 @@ import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { workspaceWire } from "./helpers/workspace-fixture";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 test.describe("Session switch between chat and workspace", () => {
     const sessionId = "switch-session",
@@ -20,22 +21,18 @@ test.describe("Session switch between chat and workspace", () => {
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([
-                        {
-                            id: "11111111-1111-4111-8111-111111111111",
-                            name: "Workspace One",
-                            workspaceRole: "WS_OWNER",
-                        },
-                        {
-                            id: "22222222-2222-4222-8222-222222222222",
-                            name: "Workspace Two",
-                            workspaceRole: "WS_OWNER",
-                        },
-                    ]),
-                });
+                await fulfilJson(route, [
+                    {
+                        id: "11111111-1111-4111-8111-111111111111",
+                        name: "Workspace One",
+                        workspaceRole: "WS_OWNER",
+                    },
+                    {
+                        id: "22222222-2222-4222-8222-222222222222",
+                        name: "Workspace Two",
+                        workspaceRole: "WS_OWNER",
+                    },
+                ]);
             },
         );
         await setupMockSessions(page, {
@@ -178,14 +175,10 @@ test.describe("Session switch between chat and workspace", () => {
                     await route.fallback();
                     return;
                 }
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        workspace: workspaceWire({
-                            id: "22222222-2222-4222-8222-222222222222",
-                            name: "Workspace Two",
-                        }),
+                await fulfilJson(route, {
+                    workspace: workspaceWire({
+                        id: "22222222-2222-4222-8222-222222222222",
+                        name: "Workspace Two",
                     }),
                 });
             },
@@ -244,23 +237,20 @@ test.describe("Session switch between chat and workspace", () => {
         let historyReads = 0;
         await page.route(`**/api/v1/sessions/${firstSession}/messages*`, async (route) => {
             historyReads += 1;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(
-                    historyReads >= 2
-                        ? [
-                              {
-                                  id: "replayed-message",
-                                  sessionId: firstSession,
-                                  role: "ASSISTANT",
-                                  content: "replayed response",
-                                  createdAt: new Date().toISOString(),
-                              },
-                          ]
-                        : [],
-                ),
-            });
+            await fulfilJson(
+                route,
+                historyReads >= 2
+                    ? [
+                          {
+                              id: "replayed-message",
+                              sessionId: firstSession,
+                              role: "ASSISTANT",
+                              content: "replayed response",
+                              createdAt: new Date().toISOString(),
+                          },
+                      ]
+                    : [],
+            );
         });
 
         const firstHistory = page.waitForResponse((response) =>

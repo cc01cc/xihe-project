@@ -4,6 +4,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { GLOBAL_MODULES } from "../../src/lib/globalModules";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * P-class fix coverage: the desktop navigation panel used to be a one-way door.
@@ -39,24 +40,16 @@ async function collectPageErrors(page: Page): Promise<string[]> {
  */
 async function stubSessionProjections(page: Page): Promise<void> {
     await page.route("**/api/v1/sessions/*/derived-state", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessionId: "sid-1", activeChildren: [], terminalNotices: [] }),
-        });
+        await fulfilJson(route, { sessionId: "sid-1", activeChildren: [], terminalNotices: [] });
     });
     await page.route("**/api/v1/sessions/*/follow-ups", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: "sid-1",
-                queueState: "empty",
-                outstandingCount: 0,
-                capacityLimit: 8,
-                pauseReason: null,
-                items: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: "sid-1",
+            queueState: "empty",
+            outstandingCount: 0,
+            capacityLimit: 8,
+            pauseReason: null,
+            items: [],
         });
     });
 }

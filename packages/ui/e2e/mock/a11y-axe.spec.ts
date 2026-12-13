@@ -23,6 +23,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "task2083-session";
@@ -87,39 +88,31 @@ async function bootWorkspaceShell(page: Page): Promise<void> {
 
 async function serveMembersProjection(page: Page): Promise<void> {
     await page.route("**/api/v1/me/permissions", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: [],
-                instancePermissions: [],
-                workspaces: [
-                    {
-                        workspaceId: WORKSPACE_ID,
-                        workspaceRole: "OWNER",
-                        workspaceAdmin: true,
-                        permissions: ["WRITE_WORKSPACE_CONTENT"],
-                    },
-                ],
-            }),
+        fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: [],
+            instancePermissions: [],
+            workspaces: [
+                {
+                    workspaceId: WORKSPACE_ID,
+                    workspaceRole: "OWNER",
+                    workspaceAdmin: true,
+                    permissions: ["WRITE_WORKSPACE_CONTENT"],
+                },
+            ],
         }),
     );
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/members**`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([
-                {
-                    userId: "user-1",
-                    username: "owner",
-                    email: "owner@example.test",
-                    name: "Owner One",
-                    role: "OWNER",
-                    createdAt: "2026-01-01T00:00:00.000Z",
-                },
-            ]),
-        }),
+        fulfilJson(route, [
+            {
+                userId: "user-1",
+                username: "owner",
+                email: "owner@example.test",
+                name: "Owner One",
+                role: "OWNER",
+                createdAt: "2026-01-01T00:00:00.000Z",
+            },
+        ]),
     );
 }
 

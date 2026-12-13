@@ -1,6 +1,7 @@
 import { expect, test } from "./helpers/mock-test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 test.describe("Data Controls", () => {
     test.beforeEach(async ({ page }) => {
@@ -28,13 +29,7 @@ test.describe("Data Controls", () => {
     });
 
     test("renders export and import buttons", async ({ page }) => {
-        await page.route("**/api/v1/**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({}),
-            }),
-        );
+        await page.route("**/api/v1/**", (route) => fulfilJson(route, {}));
         // 可达性实测：本 spec **不加**会话集合桩 —— 2 条执行用例 passed、探针 0 命中（/settings/data）。
         // 兜底 `200 {}` 因此不会吞掉合法会话调用（没发就没得吞）。若将来路由/布局改动让它开始发，
         // 在兜底**之后**补两形态正则桩（非 GET fallback），别改断言或放宽 console 门。
@@ -81,12 +76,8 @@ test.describe("Data Controls", () => {
         // 在兜底**之后**补两形态正则桩（非 GET fallback），别改断言或放宽 console 门。
         // Playwright 路由后注册者优先（LIFO）⇒ 权威投影覆盖在兜底 {} 之后。
         await page.route("**/api/v1/me/permissions**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    instancePermissions: [{ actionClass: "WRITE_INSTANCE_CONTENT" }],
-                }),
+            fulfilJson(route, {
+                instancePermissions: [{ actionClass: "WRITE_INSTANCE_CONTENT" }],
             }),
         );
         await page.route("**/api/v1/events**", (route) =>

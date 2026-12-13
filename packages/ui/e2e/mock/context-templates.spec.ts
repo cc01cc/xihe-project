@@ -7,6 +7,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { selectByLocator } from "../helpers/select";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * Real-browser verification that the
@@ -95,28 +96,20 @@ test.describe("Context templates (PLAN-0414)", () => {
         // the visible templates to that connection's api type.
         await page.route(`**/api/v1/sessions/${SESSION_ID}`, async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(sessionProjection()),
-            });
+            await fulfilJson(route, sessionProjection());
         });
 
         await page.route("**/api/v1/provider-connections**", async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    connections: [
-                        {
-                            id: CONNECTION_ID,
-                            name: "E2E connection",
-                            apiTypeId: API_TYPE_ID,
-                            apiTypeVersion: 1,
-                            revision: CONNECTION_REVISION,
-                        },
-                    ],
-                }),
+            await fulfilJson(route, {
+                connections: [
+                    {
+                        id: CONNECTION_ID,
+                        name: "E2E connection",
+                        apiTypeId: API_TYPE_ID,
+                        apiTypeVersion: 1,
+                        revision: CONNECTION_REVISION,
+                    },
+                ],
             });
         });
 
@@ -129,20 +122,12 @@ test.describe("Context templates (PLAN-0414)", () => {
                 layer === "user"
                     ? { templates: JSON.stringify([template(1, "User Bound Template")]) }
                     : {};
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ domain: "api-request-templates", entries }),
-            });
+            await fulfilJson(route, { domain: "api-request-templates", entries });
         });
 
         await page.route(`**/api/v1/sessions/${SESSION_ID}/api-request-template`, async (route) => {
             bound = route.request().postDataJSON() as typeof bound;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(sessionProjection()),
-            });
+            await fulfilJson(route, sessionProjection());
         });
 
         await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`, {

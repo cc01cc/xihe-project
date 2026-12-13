@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { permissionAtomsWithout, setupMockAuth } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * 探针（**只读分诊用，不是验收用例**）。
@@ -131,24 +132,18 @@ test.describe("task-187 探针（只读分诊）", () => {
         });
         // 原用例的投影口径；`*` 后缀容忍 query，避免 glob 漏匹配。
         await page.route("**/api/v1/me/permissions*", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    userId: "user-1",
-                    instanceCapabilities: [],
-                    instancePermissions: [],
-                    workspaces: [
-                        {
-                            workspaceId: WORKSPACE_ID,
-                            workspaceRole: "EDITOR",
-                            workspaceAdmin: false,
-                            permissions: [
-                                { actionClass: "WRITE_WORKSPACE_CONTENT", resource: "*" },
-                            ],
-                        },
-                    ],
-                }),
+            fulfilJson(route, {
+                userId: "user-1",
+                instanceCapabilities: [],
+                instancePermissions: [],
+                workspaces: [
+                    {
+                        workspaceId: WORKSPACE_ID,
+                        workspaceRole: "EDITOR",
+                        workspaceAdmin: false,
+                        permissions: [{ actionClass: "WRITE_WORKSPACE_CONTENT", resource: "*" }],
+                    },
+                ],
             }),
         );
         await page.goto("/workbench/" + WORKSPACE_ID + "/members");
@@ -231,11 +226,7 @@ test.describe("task-187 探针（只读分诊）", () => {
     test("探针 3：技能统一列表不再用资源层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilitiesPreset: "owner" });
         await page.route(/\/api\/v1\/skills(?:\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ items: [] }),
-            }),
+            fulfilJson(route, { items: [] }),
         );
         await page.goto("/resources/skills");
         await expect(page.getByTestId("skills-resource-view")).toBeVisible({

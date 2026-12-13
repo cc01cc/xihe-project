@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { selectByIndex } from "../helpers/select";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // `a failed agent list resets the loading state…` 故意桩 500（验失败态 + 重试恢复），
 // 逐条放行 `/workspaces/*/agents` 的失败信号。
@@ -261,19 +262,11 @@ test("creates a Workspace Session straight from the default Agent without the pi
 async function stubWorkspacePanelSupport(page: Page): Promise<void> {
     // 面板挂载时并行读 MCP 配置；不桩会走未认领 URL 的 404 兜底，被 page-failures 判红。
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/mcp-config`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ mcpServers: {} }),
-        }),
+        fulfilJson(route, { mcpServers: {} }),
     );
     // 候选读面：默认空列表；需要候选的用例在本 helper 之后注册更具体的 route 覆盖。
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}/agents?includeBindable=true`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ bindableCandidates: [] }),
-        }),
+        fulfilJson(route, { bindableCandidates: [] }),
     );
 }
 
@@ -290,35 +283,27 @@ test("binds an existing candidate and confirms unbinding", async ({ page }) => {
         const url = new URL(request.url());
         if (request.method() === "GET") {
             if (url.searchParams.get("includeBindable") === "true") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        bindableCandidates:
-                            bindings.length > 0
-                                ? []
-                                : [
-                                      {
-                                          principalId: "agent-1",
-                                          name: "ResearchAgent",
-                                          ownership: "USER",
-                                          origin: "USER",
-                                          bound: false,
-                                          disabled: false,
-                                          isDefault: false,
-                                          bindable: true,
-                                          unbindableReason: null,
-                                      },
-                                  ],
-                    }),
+                await fulfilJson(route, {
+                    bindableCandidates:
+                        bindings.length > 0
+                            ? []
+                            : [
+                                  {
+                                      principalId: "agent-1",
+                                      name: "ResearchAgent",
+                                      ownership: "USER",
+                                      origin: "USER",
+                                      bound: false,
+                                      disabled: false,
+                                      isDefault: false,
+                                      bindable: true,
+                                      unbindableReason: null,
+                                  },
+                              ],
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ agents: bindings }),
-            });
+            await fulfilJson(route, { agents: bindings });
             return;
         }
         writes.push({
@@ -328,14 +313,10 @@ test("binds an existing candidate and confirms unbinding", async ({ page }) => {
         });
         if (request.method() === "PUT") {
             bindings.splice(0, bindings.length, agentViewRow({ permissionsSnapshot: [] }));
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    principalId: "agent-1",
-                    workspaceId: WORKSPACE_ID,
-                    permissions: [],
-                }),
+            await fulfilJson(route, {
+                principalId: "agent-1",
+                workspaceId: WORKSPACE_ID,
+                permissions: [],
             });
             return;
         }
@@ -377,22 +358,18 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot bind", async ({ page }) =>
     await setupMockSessions(page, { sessions: [] });
     await stubWorkspacePanelSupport(page);
     await page.route("**/api/v1/me/permissions", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: [],
-                instancePermissions: [{ actionClass: "MEMORY_WRITE_SELF", resource: "*" }],
-                workspaces: [
-                    {
-                        workspaceId: "11111111-1111-4111-8111-111111111111",
-                        workspaceRole: "EDITOR",
-                        workspaceAdmin: false,
-                        permissions: [],
-                    },
-                ],
-            }),
+        fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: [],
+            instancePermissions: [{ actionClass: "MEMORY_WRITE_SELF", resource: "*" }],
+            workspaces: [
+                {
+                    workspaceId: "11111111-1111-4111-8111-111111111111",
+                    workspaceRole: "EDITOR",
+                    workspaceAdmin: false,
+                    permissions: [],
+                },
+            ],
         }),
     );
 
@@ -417,11 +394,7 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot bind", async ({ page }) =>
                 return;
             }
             if (request.method() === "GET") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ agents: [] }),
-                });
+                await fulfilJson(route, { agents: [] });
                 return;
             }
             writes.push(request.method());
@@ -451,27 +424,23 @@ test("a caller without MANAGE_WORKSPACE_AGENTS cannot bind", async ({ page }) =>
 /** OWNER projection, so the panel opens in its normal (writable) shape. */
 async function stubOwnerPermissions(page: Page): Promise<void> {
     await page.route("**/api/v1/me/permissions", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: [],
-                instancePermissions: [],
-                workspaces: [
-                    {
-                        workspaceId: "11111111-1111-4111-8111-111111111111",
-                        workspaceRole: "OWNER",
-                        workspaceAdmin: true,
-                        permissions: [
-                            {
-                                actionClass: "MANAGE_WORKSPACE_AGENTS",
-                                resource: "11111111-1111-4111-8111-111111111111",
-                            },
-                        ],
-                    },
-                ],
-            }),
+        fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: [],
+            instancePermissions: [],
+            workspaces: [
+                {
+                    workspaceId: "11111111-1111-4111-8111-111111111111",
+                    workspaceRole: "OWNER",
+                    workspaceAdmin: true,
+                    permissions: [
+                        {
+                            actionClass: "MANAGE_WORKSPACE_AGENTS",
+                            resource: "11111111-1111-4111-8111-111111111111",
+                        },
+                    ],
+                },
+            ],
         }),
     );
 }
@@ -480,11 +449,7 @@ async function stubOwnerPermissions(page: Page): Promise<void> {
 async function stubAgentTemplates(page: Page): Promise<void> {
     await page.route("**/api/v1/agent-templates**", (route) => {
         const layer = new URL(route.request().url()).searchParams.get("layer") ?? "user";
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ layer, workspaceId: null, templates: [] }),
-        });
+        return fulfilJson(route, { layer, workspaceId: null, templates: [] });
     });
 }
 
@@ -534,11 +499,7 @@ test("a failed agent list resets the loading state, names the failure, and retry
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ agents: [agentViewRow()] }),
-            });
+            await fulfilJson(route, { agents: [agentViewRow()] });
         },
     );
 

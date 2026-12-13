@@ -6,6 +6,7 @@ import { pushMockApproval } from "./helpers/approval-registry";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { selectByLocator } from "../helpers/select";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const SESSION_ID = "a1a1a1a1-a1a1-41a1-81a1-a1a1a1a1a1a1",
     WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -319,15 +320,11 @@ function installDecisionRoute(page: Page) {
     const calls: Array<Record<string, unknown>> = [];
     void page.route("**/api/v1/chat/approvals/**", async (route) => {
         calls.push((route.request().postDataJSON() as Record<string, unknown>) ?? {});
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                status: "accepted",
-                requestId: REQUEST_ID,
-                approved: true,
-                decision: "once",
-            }),
+        await fulfilJson(route, {
+            status: "accepted",
+            requestId: REQUEST_ID,
+            approved: true,
+            decision: "once",
         });
     });
     return calls;
@@ -357,26 +354,18 @@ test.describe("Policy management (desktop)", () => {
         // `SettingsDomainView`（`src/views/settings/SettingsDomainView.vue:86-92`）按 CP 语义放行 ⇒ 本用例显形为红。
         // ⇒ 把「普通账号」显式表达出来：整份原子面里只缺实例读面这一条（不靠夹具默认缺）。
         await page.route("**/api/v1/me/permissions", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    userId: "user-1",
-                    instanceCapabilities: [
-                        "isInstanceAdmin",
-                        "isInstanceSuper",
-                        "canCreateWorkspace",
-                    ],
-                    instancePermissions: permissionAtomsWithout("READ_INSTANCE_CONTENT"),
-                    workspaces: [
-                        {
-                            workspaceId: "11111111-1111-4111-8111-111111111111",
-                            workspaceRole: "WS_OWNER",
-                            workspaceAdmin: true,
-                            permissions: permissionAtomsWithout("READ_INSTANCE_CONTENT"),
-                        },
-                    ],
-                }),
+            fulfilJson(route, {
+                userId: "user-1",
+                instanceCapabilities: ["isInstanceAdmin", "isInstanceSuper", "canCreateWorkspace"],
+                instancePermissions: permissionAtomsWithout("READ_INSTANCE_CONTENT"),
+                workspaces: [
+                    {
+                        workspaceId: "11111111-1111-4111-8111-111111111111",
+                        workspaceRole: "WS_OWNER",
+                        workspaceAdmin: true,
+                        permissions: permissionAtomsWithout("READ_INSTANCE_CONTENT"),
+                    },
+                ],
             }),
         );
         await page.goto("/settings/policy");

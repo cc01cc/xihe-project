@@ -4,56 +4,22 @@
 //   ② tool 结果后的续请求返回固定 prose，让 spec 能区分「闩住持久化」与「run 崩掉」。
 // 关闭该模式（普通 success）时 ① 必不成立，因此 spec 的负控会 FAIL 而非静默 PASS。
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { startServer, stopServer } from "./server-harness.mjs";
+
 const SERVER = fileURLToPath(new URL("../fake-llm-server.mjs", import.meta.url));
 const PROBE = "xihe_e2e_unregistered_schema_probe";
-const READY_TIMEOUT_MS = 5_000;
 
-function startServer(env) {
-    const child = spawn(process.execPath, [SERVER], {
-        env: { ...process.env, XIHE_FAKE_LLM_PORT: "0", ...env },
-        stdio: ["ignore", "pipe", "pipe"],
+/** 起 fake-llm（port 0，真实端口从 ready 行回填）；mode 由调用方给。 */
+function startFakeLlm(mode) {
+    return startServer({
+        script: SERVER,
+        env: { XIHE_FAKE_LLM_PORT: "0", XIHE_FAKE_LLM_MODE: mode },
+        readyPattern: /ready port=(\d+)/,
+        label: "fake-llm",
     });
-    let stderr = "";
-    child.stderr.on("data", (chunk) => {
-        stderr += chunk;
-    });
-    const ready = new Promise((resolve, reject) => {
-        let stdout = "";
-        const timer = setTimeout(
-            () => reject(new Error(`fake-llm 未就绪: ${stdout}${stderr}`)),
-            READY_TIMEOUT_MS,
-        );
-        child.stdout.on("data", (chunk) => {
-            stdout += chunk;
-            const match = stdout.match(/ready port=(\d+)/);
-            if (match) {
-                clearTimeout(timer);
-                resolve(Number(match[1]));
-            }
-        });
-        child.once("error", reject);
-    });
-    return { child, ready };
-}
-
-async function stopServer(server) {
-    const { child } = server;
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGTERM");
-        await Promise.race([
-            once(child, "exit"),
-            new Promise((resolve) => setTimeout(resolve, 2_000)),
-        ]);
-    }
-    if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL");
-        await once(child, "exit");
-    }
 }
 
 async function chat(port, messages) {
@@ -80,12 +46,12 @@ async function collectSseToolCalls(text) {
 }
 
 describe("fake-llm unregistered_schema（task-724 C1 负控夹具）", () => {
-    /** @type {ReturnType<typeof startServer>} */
+    /** @type {ReturnType<typeof startFakeLlm>} */
     let server;
     let port;
 
     before(async () => {
-        server = startServer({ XIHE_FAKE_LLM_MODE: "unregistered_schema" });
+        server = startFakeLlm("unregistered_schema");
         port = await server.ready;
     });
 
@@ -116,7 +82,7 @@ describe("fake-llm unregistered_schema（task-724 C1 负控夹具）", () => {
     });
 
     it("普通 success 模式不产生该探针（负控的证伪半边）", async () => {
-        const plain = startServer({ XIHE_FAKE_LLM_MODE: "success" });
+        const plain = startFakeLlm("success");
         const plainPort = await plain.ready;
         try {
             const text = await chat(plainPort, [{ role: "user", content: "plain turn" }]);

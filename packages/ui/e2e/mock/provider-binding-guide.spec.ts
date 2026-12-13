@@ -2,6 +2,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { MATRIX_AGENT_ALPHA, MATRIX_OWNER, setupMockParticipants } from "./helpers/session-matrix";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * model binding is not a Session property.
@@ -90,23 +91,19 @@ test.describe("task-1741: Agent model configuration guard", () => {
             });
         });
         await page.route(`**/api/v1/sessions/${SESSION_ID}/messages*`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    messages: [
-                        {
-                            id: "message-plain-1741",
-                            sessionId: SESSION_ID,
-                            branchId: BRANCH_ID,
-                            role: "user",
-                            content: "plain message without a model",
-                            createdAt: "2026-12-02T10:00:00Z",
-                            runId: null,
-                        },
-                    ],
-                    items: [],
-                }),
+            await fulfilJson(route, {
+                messages: [
+                    {
+                        id: "message-plain-1741",
+                        sessionId: SESSION_ID,
+                        branchId: BRANCH_ID,
+                        role: "user",
+                        content: "plain message without a model",
+                        createdAt: "2026-12-02T10:00:00Z",
+                        runId: null,
+                    },
+                ],
+                items: [],
             });
         });
 
@@ -190,23 +187,15 @@ test.describe("task-1741: Agent model configuration guard", () => {
         });
         await page.route("**/api/v1/provider-connections", async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ connections: [readyDeepseekConnection()] }),
-            });
+            await fulfilJson(route, { connections: [readyDeepseekConnection()] });
         });
         await page.route("**/api/v1/config/model-config**", async (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    profile: JSON.stringify({
-                        providerId: "deepseek",
-                        connectionKey: "default",
-                        model: "deepseek-flash",
-                    }),
+            await fulfilJson(route, {
+                profile: JSON.stringify({
+                    providerId: "deepseek",
+                    connectionKey: "default",
+                    model: "deepseek-flash",
                 }),
             });
         });
@@ -232,19 +221,15 @@ test.describe("task-1741: Agent model configuration guard", () => {
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    principalId: AGENT_PRINCIPAL_ID,
-                    defaultModelProvider: "deepseek",
-                    defaultModelName: "deepseek-flash",
-                    allowedModels: null,
-                    hooks: null,
-                    contextPolicy: null,
-                    delegationPolicy: null,
-                    systemPrompt: null,
-                }),
+            await fulfilJson(route, {
+                principalId: AGENT_PRINCIPAL_ID,
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+                allowedModels: null,
+                hooks: null,
+                contextPolicy: null,
+                delegationPolicy: null,
+                systemPrompt: null,
             });
         });
 

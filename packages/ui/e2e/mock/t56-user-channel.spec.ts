@@ -45,6 +45,7 @@ import type { PageFailures } from "./helpers/page-failures";
 import { FONT_ORIGIN_FAILURE, stubSessionProjections } from "./helpers/session-projections";
 import { closeDockPanel, dockToggle, openDockPanel } from "../helpers/dock";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // 用例 5 故意桩 `403 CURSOR_SELF_ONLY`（验"别人的游标不能推进"的本地化文案），
 // 逐条放行游标端点；本文件已有自己的 `expectNoPageFailures` 断言，公共门禁的 allow 也要同步。
@@ -167,18 +168,10 @@ async function setupT56Lane(page: Page): Promise<T56LaneState> {
     // Logout lands on an entry route, whose guard re-reads bootstrap status. Without this
     // deterministic answer the shared 404 fixture turns a successful SPA logout into a red gate.
     await page.route("**/api/v1/auth/bootstrap-status", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ initialized: true }),
-        });
+        await fulfilJson(route, { initialized: true });
     });
     await page.route("**/api/v1/bootstrap/first-run-account/status", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ pending: false }),
-        });
+        await fulfilJson(route, { pending: false });
     });
     // 聊天列挂载后会拉这三个侧投影；不桩就是真 404 + console error（夹具缺口，不是产品缺陷）。
     await stubSessionProjections(page, SESSION_ID);
@@ -186,22 +179,14 @@ async function setupT56Lane(page: Page): Promise<T56LaneState> {
     // 参与者名单：严格信封；读 `state.roster`，因此用例改完再被 GET 就能观察到变化。
     await page.route(`**/api/v1/sessions/${SESSION_ID}/participants`, async (route) => {
         state.participantsRequests += 1;
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ participants: state.roster, capabilities: CAPABILITIES }),
-        });
+        await fulfilJson(route, { participants: state.roster, capabilities: CAPABILITIES });
     });
 
     // 已读游标：记录请求体（判据 = 哨兵值），200 时回服务端夹取后的游标，403 时回 Problem。
     await page.route(`**/api/v1/sessions/${SESSION_ID}/participants/*/cursor`, async (route) => {
         state.cursorRequests.push(route.request().postDataJSON() as Record<string, unknown>);
         if (state.cursorStatus === 200) {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(state.cursorBody),
-            });
+            await fulfilJson(route, state.cursorBody);
             return;
         }
         await route.fulfill({

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
 import { i18n } from "../../src/i18n";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * **零连接时漂移线索必须仍在**（ProviderHub 空态短路修复的浏览器证据）。
@@ -112,21 +113,13 @@ async function stubApi(page: Page, options: StubOptions) {
         route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
     );
     await page.route("**/api/v1/workspaces/ws-1", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ id: "ws-1", name: "Mock Workspace" }),
-        }),
+        fulfilJson(route, { id: "ws-1", name: "Mock Workspace" }),
     );
     // 配置面：只有 user 层 model-config 的 profile 可能被预置；其余域一律空条目（形状与 CP 一致）。
     await page.route("**/api/v1/config/**", (route) => {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith("/meta")) {
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ keys: [] }),
-            });
+            return fulfilJson(route, { keys: [] });
         }
         const domain = url.pathname.split("/").pop() ?? "";
         const layer = url.searchParams.get("layer") ?? "user";
@@ -134,39 +127,15 @@ async function stubApi(page: Page, options: StubOptions) {
             options.driftProfile && domain === "model-config" && layer === "user"
                 ? { profile: JSON.stringify(GHOST_PROFILE) }
                 : {};
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ domain, entries }),
-        });
+        return fulfilJson(route, { domain, entries });
     });
     await page.route("**/api/v1/provider-connections", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ connections: options.connections }),
-        }),
+        fulfilJson(route, { connections: options.connections }),
     );
-    await page.route("**/api/v1/provider-catalog", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(CATALOG),
-        }),
-    );
-    await page.route("**/api/v1/api-input-types", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ types: [] }),
-        }),
-    );
+    await page.route("**/api/v1/provider-catalog", (route) => fulfilJson(route, CATALOG));
+    await page.route("**/api/v1/api-input-types", (route) => fulfilJson(route, { types: [] }));
     await page.route("**/api/v1/models", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ models: {}, providers: {} }),
-        }),
+        fulfilJson(route, { models: {}, providers: {} }),
     );
     await page.route("**/api/v1/events**", (route) =>
         route.fulfill({

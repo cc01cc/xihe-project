@@ -2,6 +2,7 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 let createPayload: Record<string, unknown> | null = null;
 
@@ -51,18 +52,14 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
                 "11111111-1111-4111-8111-111111111111";
             if (method === "PATCH") {
                 const body = route.request().postDataJSON() as Record<string, unknown>;
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        id: wsId,
-                        name: body.name ?? "Mock Workspace",
-                        description: body.description ?? null,
-                        ownerId: "user-1",
-                        storageBackend: "host_directory",
-                        storageRef: wsId,
-                        generation: 1,
-                    }),
+                await fulfilJson(route, {
+                    id: wsId,
+                    name: body.name ?? "Mock Workspace",
+                    description: body.description ?? null,
+                    ownerId: "user-1",
+                    storageBackend: "host_directory",
+                    storageRef: wsId,
+                    generation: 1,
                 });
                 return;
             }
@@ -130,46 +127,34 @@ test.describe("Workspace management dialogs (PLAN-262 M2)", () => {
         // WorkspaceView 判 404 后回到选择面，URL 停在 /workspace（2026-11-15 实测：修掉空态后
         // 红点才漂到这里 —— 这条用例原本有**两处**断点，前一处遮住了后一处）。
         await page.route(`**/api/v1/workspaces/${WS_NEW_ID}`, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    id: WS_NEW_ID,
-                    name: WS_NEW_ID,
-                    description: null,
-                    ownerId: "user-1",
-                    storageMode: "direct_attach",
-                    storageBackend: "host_directory",
-                    storageRef: "ws-new",
-                    generation: 1,
-                }),
+            fulfilJson(route, {
+                id: WS_NEW_ID,
+                name: WS_NEW_ID,
+                description: null,
+                ownerId: "user-1",
+                storageMode: "direct_attach",
+                storageBackend: "host_directory",
+                storageRef: "ws-new",
+                generation: 1,
             }),
         );
 
         // Current creation flow is direct-attach only: Runtime-visible source browser, then a real
         // capability preflight for both Windows execution modes (PLAN-0384 T1.1/T1.3).
         await page.route("**/api/v1/workspaces/import-sources**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    path: "H:/src/demo",
-                    entries: [{ name: "demo", kind: "directory", readable: true, size: 0 }],
-                }),
+            fulfilJson(route, {
+                path: "H:/src/demo",
+                entries: [{ name: "demo", kind: "directory", readable: true, size: 0 }],
             }),
         );
         await page.route("**/api/v1/workspaces/capabilities/preflight", async (route) => {
             const body = route.request().postDataJSON() as { executionMode?: string };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    storageMode: "direct_attach",
-                    executionMode: body.executionMode ?? "windows-mxc",
-                    available: true,
-                    maturity: "stable",
-                    reason: null,
-                }),
+            await fulfilJson(route, {
+                storageMode: "direct_attach",
+                executionMode: body.executionMode ?? "windows-mxc",
+                available: true,
+                maturity: "stable",
+                reason: null,
             });
         });
 

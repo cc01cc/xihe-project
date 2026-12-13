@@ -3,6 +3,7 @@ import type { Page, Route } from "@playwright/test";
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * `prune-host-ui-only`: host assertions that only prove browser UI
@@ -29,60 +30,44 @@ async function mockSettingsApi(page: Page): Promise<void> {
     await setupMockAuth(page);
     await page.route("**/api/v1/**", (route: Route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({}),
-        });
+        return fulfilJson(route, {});
     });
     await page.route("**/api/v1/config/user/user-preference**", (route: Route) => {
         if (route.request().method() === "PUT") {
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "ok", keys: 0 }),
-            });
+            return fulfilJson(route, { status: "ok", keys: 0 });
         }
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                domain: "user-preference",
-                entries: { theme: "dark" },
-                envOverridden: {},
-            }),
+        return fulfilJson(route, {
+            domain: "user-preference",
+            entries: { theme: "dark" },
+            envOverridden: {},
         });
     });
     await page.route("**/api/v1/config/user/user-preference/meta**", (route: Route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                domain: "user-preference",
-                layer: "user",
-                keys: [
-                    {
-                        key: "theme",
-                        source: "user",
-                        locked: false,
-                        writable: true,
-                        reason: null,
-                        instanceEligible: true,
-                        defaultPresent: false,
-                        overridable: true,
-                    },
-                    {
-                        key: "language",
-                        source: "user",
-                        locked: false,
-                        writable: true,
-                        reason: null,
-                        instanceEligible: true,
-                        defaultPresent: false,
-                        overridable: true,
-                    },
-                ],
-            }),
+        fulfilJson(route, {
+            domain: "user-preference",
+            layer: "user",
+            keys: [
+                {
+                    key: "theme",
+                    source: "user",
+                    locked: false,
+                    writable: true,
+                    reason: null,
+                    instanceEligible: true,
+                    defaultPresent: false,
+                    overridable: true,
+                },
+                {
+                    key: "language",
+                    source: "user",
+                    locked: false,
+                    writable: true,
+                    reason: null,
+                    instanceEligible: true,
+                    defaultPresent: false,
+                    overridable: true,
+                },
+            ],
         }),
     );
 }
@@ -245,60 +230,11 @@ test.describe("settings keyboard and unsaved-leave contract", () => {
         await setupMockAuth(page);
         await page.route("**/api/v1/config/**", (route: Route) => {
             if (route.request().method() === "PUT") {
-                return route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ status: "ok", keys: 1 }),
-                });
+                return fulfilJson(route, { status: "ok", keys: 1 });
             }
             const pathname = new URL(route.request().url()).pathname;
             if (pathname.endsWith("/meta")) {
-                return route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        domain: "logging",
-                        layer: "instance",
-                        keys: [
-                            {
-                                key: "level",
-                                source: "instance",
-                                locked: false,
-                                writable: true,
-                                reason: null,
-                                instanceEligible: true,
-                                defaultPresent: false,
-                                overridable: true,
-                            },
-                            {
-                                key: "levelCp",
-                                source: "instance",
-                                locked: false,
-                                writable: true,
-                                reason: null,
-                                instanceEligible: true,
-                                defaultPresent: false,
-                                overridable: true,
-                            },
-                        ],
-                    }),
-                });
-            }
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    domain: "logging",
-                    entries: { level: "INFO", levelCp: "DEBUG" },
-                    envOverridden: {},
-                }),
-            });
-        });
-        await page.route("**/api/v1/config/logging/meta**", (route: Route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
+                return fulfilJson(route, {
                     domain: "logging",
                     layer: "instance",
                     keys: [
@@ -323,7 +259,40 @@ test.describe("settings keyboard and unsaved-leave contract", () => {
                             overridable: true,
                         },
                     ],
-                }),
+                });
+            }
+            return fulfilJson(route, {
+                domain: "logging",
+                entries: { level: "INFO", levelCp: "DEBUG" },
+                envOverridden: {},
+            });
+        });
+        await page.route("**/api/v1/config/logging/meta**", (route: Route) =>
+            fulfilJson(route, {
+                domain: "logging",
+                layer: "instance",
+                keys: [
+                    {
+                        key: "level",
+                        source: "instance",
+                        locked: false,
+                        writable: true,
+                        reason: null,
+                        instanceEligible: true,
+                        defaultPresent: false,
+                        overridable: true,
+                    },
+                    {
+                        key: "levelCp",
+                        source: "instance",
+                        locked: false,
+                        writable: true,
+                        reason: null,
+                        instanceEligible: true,
+                        defaultPresent: false,
+                        overridable: true,
+                    },
+                ],
             }),
         );
     });
@@ -347,37 +316,33 @@ test.describe("audit keyboard layer behaviour", () => {
     test.beforeEach(async ({ page }) => {
         await setupMockAuth(page);
         await page.route("**/api/v1/audit/entries**", (route: Route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    entries: [
-                        {
-                            id: "inv-tab",
-                            type: "mcp_invocation",
-                            sessionId: "session-1",
-                            workspaceId: "11111111-1111-4111-8111-111111111111",
-                            runId: "run-tab",
-                            status: "completed",
-                            summary: "write_file",
-                            source: "agent",
-                            errorCode: null,
-                            scope: null,
-                            cancelReason: null,
-                            toolCallId: "call-tab",
-                            approvalRequestId: null,
-                            terminalOutcome: null,
-                            createdAt: "2026-12-09T00:00:00.000Z",
-                            startedAt: "2026-12-09T00:00:00.000Z",
-                            finishedAt: "2026-12-09T00:00:00.100Z",
-                            policy: null,
-                        },
-                    ],
-                    page: 0,
-                    size: 20,
-                    totalElements: 1,
-                    totalPages: 1,
-                }),
+            fulfilJson(route, {
+                entries: [
+                    {
+                        id: "inv-tab",
+                        type: "mcp_invocation",
+                        sessionId: "session-1",
+                        workspaceId: "11111111-1111-4111-8111-111111111111",
+                        runId: "run-tab",
+                        status: "completed",
+                        summary: "write_file",
+                        source: "agent",
+                        errorCode: null,
+                        scope: null,
+                        cancelReason: null,
+                        toolCallId: "call-tab",
+                        approvalRequestId: null,
+                        terminalOutcome: null,
+                        createdAt: "2026-12-09T00:00:00.000Z",
+                        startedAt: "2026-12-09T00:00:00.000Z",
+                        finishedAt: "2026-12-09T00:00:00.100Z",
+                        policy: null,
+                    },
+                ],
+                page: 0,
+                size: 20,
+                totalElements: 1,
+                totalPages: 1,
             }),
         );
     });

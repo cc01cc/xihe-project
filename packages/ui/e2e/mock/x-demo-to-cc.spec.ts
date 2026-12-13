@@ -27,6 +27,7 @@ import {
 } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 import { waitForStableFrames } from "../helpers/frame-gate";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const DEMO = process.env.XIHE_E2E_DEMO === "1";
 const SHOT_DIR = process.env.XIHE_E2E_DEMO_DIR ?? "";
@@ -274,22 +275,14 @@ async function stubBoundSession(page: Page): Promise<void> {
             await route.fallback();
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessions: [bound] }),
-        });
+        await fulfilJson(route, { sessions: [bound] });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}`, async (route) => {
         if (route.request().method() !== "GET") {
             await route.fallback();
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(bound),
-        });
+        await fulfilJson(route, bound);
     });
     // 请求模板摘要（会话设置条里显示名字而不是「模板未绑定」黄标）。
     await page.route(/\/api\/v1\/config\/api-request-templates(\?.*)?$/, async (route) => {
@@ -297,80 +290,64 @@ async function stubBoundSession(page: Page): Promise<void> {
             await route.fallback();
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                templates: [
-                    {
-                        id: "tpl-delivery-default",
-                        name: "产品交付默认模板",
-                        layer: "workspace",
-                        version: 3,
-                        apiTypeId: "openai-chat",
-                        apiTypeVersion: 1,
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            templates: [
+                {
+                    id: "tpl-delivery-default",
+                    name: "产品交付默认模板",
+                    layer: "workspace",
+                    version: 3,
+                    apiTypeId: "openai-chat",
+                    apiTypeVersion: 1,
+                },
+            ],
         });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/participants`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                participants: ROSTER,
-                capabilities: { view: true, manage: true, mention: true, speakAs: true },
-            }),
+        await fulfilJson(route, {
+            participants: ROSTER,
+            capabilities: { view: true, manage: true, mention: true, speakAs: true },
         });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/derived-state`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                activeChildren: [],
-                terminalNotices: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            activeChildren: [],
+            terminalNotices: [],
         });
     });
     // run 摘要（run 头的状态/耗时）；两条 run 都是已完成。
     await page.route(`**/api/v1/chat/sessions/${SESSION_ID}/runs*`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                page: 0,
-                size: 100,
-                runs: [
-                    {
-                        runId: RUN_A,
-                        sessionId: SESSION_ID,
-                        origin: "user_submission",
-                        status: "succeeded",
-                        terminalOutcome: "success",
-                        errorCode: null,
-                        createdAt: "2026-11-04T14:02:00.000Z",
-                        terminalAt: "2026-11-04T14:02:06.400Z",
-                        waitingOnRunId: null,
-                        waitingToolCallId: null,
-                    },
-                    {
-                        runId: RUN_B,
-                        sessionId: SESSION_ID,
-                        origin: "user_submission",
-                        status: "succeeded",
-                        terminalOutcome: "success",
-                        errorCode: null,
-                        createdAt: "2026-11-04T14:03:00.000Z",
-                        terminalAt: "2026-11-04T14:03:04.200Z",
-                        waitingOnRunId: null,
-                        waitingToolCallId: null,
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            page: 0,
+            size: 100,
+            runs: [
+                {
+                    runId: RUN_A,
+                    sessionId: SESSION_ID,
+                    origin: "user_submission",
+                    status: "succeeded",
+                    terminalOutcome: "success",
+                    errorCode: null,
+                    createdAt: "2026-11-04T14:02:00.000Z",
+                    terminalAt: "2026-11-04T14:02:06.400Z",
+                    waitingOnRunId: null,
+                    waitingToolCallId: null,
+                },
+                {
+                    runId: RUN_B,
+                    sessionId: SESSION_ID,
+                    origin: "user_submission",
+                    status: "succeeded",
+                    terminalOutcome: "success",
+                    errorCode: null,
+                    createdAt: "2026-11-04T14:03:00.000Z",
+                    terminalAt: "2026-11-04T14:03:04.200Z",
+                    waitingOnRunId: null,
+                    waitingToolCallId: null,
+                },
+            ],
         });
     });
 }
@@ -399,56 +376,44 @@ async function stubDelegation(page: Page): Promise<void> {
             await route.fallback();
             return;
         }
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessions: [
-                    session(SESSION_ID, "接口评审与排期", null, null),
-                    session(CHILD_A, "契约梳理", SESSION_ID, "2026-11-04T14:01:00.000Z"),
-                    session(CHILD_B, "用例补齐", SESSION_ID, "2026-11-04T14:02:00.000Z"),
-                ],
-            }),
+        await fulfilJson(route, {
+            sessions: [
+                session(SESSION_ID, "接口评审与排期", null, null),
+                session(CHILD_A, "契约梳理", SESSION_ID, "2026-11-04T14:01:00.000Z"),
+                session(CHILD_B, "用例补齐", SESSION_ID, "2026-11-04T14:02:00.000Z"),
+            ],
         });
     });
     await page.route(`**/api/v1/sessions/${SESSION_ID}/derived-state`, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                activeChildren: [
-                    { childSessionId: CHILD_A, runId: RUN_A, name: "契约梳理", status: "running" },
-                ],
-                terminalNotices: [
-                    {
-                        childSessionId: CHILD_B,
-                        runId: RUN_B,
-                        name: "用例补齐",
-                        state: "success",
-                        terminalAt: "2026-11-04T14:03:00.000Z",
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            activeChildren: [
+                { childSessionId: CHILD_A, runId: RUN_A, name: "契约梳理", status: "running" },
+            ],
+            terminalNotices: [
+                {
+                    childSessionId: CHILD_B,
+                    runId: RUN_B,
+                    name: "用例补齐",
+                    state: "success",
+                    terminalAt: "2026-11-04T14:03:00.000Z",
+                },
+            ],
         });
     });
     // DAG 面板会按当前会话的祖先链根取预算；子会话页（CHILD_A/CHILD_B）同样会请求。
     // 旧桩只匹配 SESSION_ID，子会话页 4 次 404 会触发 page-failure 门。
     await page.route(/\/api\/v1\/sessions\/[^/]+\/delegation-usage(?:\?.*)?$/, async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                rootSessionId: SESSION_ID,
-                usedSessions: 2,
-                maxCount: 5,
-                currentDepth: 0,
-                maxDepth: 3,
-                principalId: REVIEWER.principal,
-                principalName: REVIEWER.name,
-                policySource: "subject",
-                disabled: false,
-            }),
+        await fulfilJson(route, {
+            rootSessionId: SESSION_ID,
+            usedSessions: 2,
+            maxCount: 5,
+            currentDepth: 0,
+            maxDepth: 3,
+            principalId: REVIEWER.principal,
+            principalName: REVIEWER.name,
+            policySource: "subject",
+            disabled: false,
         });
     });
 }
@@ -463,22 +428,18 @@ async function installDemoLayout(page: Page): Promise<void> {
         const workspaceId = decodeURIComponent(
             new URL(route.request().url()).pathname.split("/").at(-1) ?? "",
         );
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                scope: "workspace",
-                workspaceId,
-                navWidth: null,
-                treeWidth: 240,
-                dockWidth: 480,
-                orgTreeWidth: null,
-                sessionOrder: [],
-                pinnedPanelViews: [],
-                mainFloorHintShown: false,
-                schemaVersion: 1,
-                revision: 0,
-            }),
+        return fulfilJson(route, {
+            scope: "workspace",
+            workspaceId,
+            navWidth: null,
+            treeWidth: 240,
+            dockWidth: 480,
+            orgTreeWidth: null,
+            sessionOrder: [],
+            pinnedPanelViews: [],
+            mainFloorHintShown: false,
+            schemaVersion: 1,
+            revision: 0,
         });
     });
 }

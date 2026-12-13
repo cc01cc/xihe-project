@@ -5,6 +5,7 @@ import { contextPanel, openContextPanel } from "../helpers/context-panel";
 import { copyForKey } from "../helpers/select";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 function markdownResponseTokens(): string[] {
     return [
@@ -36,17 +37,13 @@ test.describe("Chat", () => {
         await page.route(
             (url) => url.pathname === "/api/v1/workspaces",
             async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify([
-                        {
-                            id: "11111111-1111-4111-8111-111111111111",
-                            name: "Workspace 1",
-                            workspaceRole: "WS_OWNER",
-                        },
-                    ]),
-                });
+                await fulfilJson(route, [
+                    {
+                        id: "11111111-1111-4111-8111-111111111111",
+                        name: "Workspace 1",
+                        workspaceRole: "WS_OWNER",
+                    },
+                ]);
             },
         );
         await page.addInitScript((workspaceId) => {
@@ -220,14 +217,10 @@ test.describe("Chat", () => {
             sessions: [{ id: "context-session", title: "Context sources" }],
         });
         await page.route("**/api/v1/context/context-session/sources", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    sourceKey: "AGENTS.md",
-                    status: "updated",
-                    hashPrefix: "abc12345",
-                }),
+            fulfilJson(route, {
+                sourceKey: "AGENTS.md",
+                status: "updated",
+                hashPrefix: "abc12345",
             }),
         );
 

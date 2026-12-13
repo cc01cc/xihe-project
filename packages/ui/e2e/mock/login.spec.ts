@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/mock-test";
 import { expectPlatformScreenshot } from "../helpers/visual";
+import { fulfilJson } from "./helpers/route-stubs";
 
 test.describe("Authentication", () => {
     test.beforeEach(async ({ page }) => {
@@ -14,34 +15,18 @@ test.describe("Authentication", () => {
             // 落回 Vite proxy（无后端 ⇒ 502 + console-error 门禁假红）；这里显式桩成与路由守卫
             // 失败回退一致的语义（`router/index.ts` `{initialized:true}`）。
             if (url.includes("/auth/bootstrap-status")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ initialized: true }),
-                });
+                await fulfilJson(route, { initialized: true });
             } else if (url.includes("/bootstrap/first-run-account/status")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ pending: false }),
-                });
+                await fulfilJson(route, { pending: false });
             } else if (url.includes("/register")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        token: "mock-token",
-                        user: { id: "user-1", username: "newuser" },
-                    }),
+                await fulfilJson(route, {
+                    token: "mock-token",
+                    user: { id: "user-1", username: "newuser" },
                 });
             } else if (url.includes("/login")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        token: "mock-token",
-                        user: { id: "user-1", username: "testuser" },
-                    }),
+                await fulfilJson(route, {
+                    token: "mock-token",
+                    user: { id: "user-1", username: "testuser" },
                 });
             } else if (url.includes("/events")) {
                 await route.fulfill({

@@ -8,6 +8,7 @@ import { expectPlatformScreenshot } from "../helpers/visual";
 import { contextPanel, openContextPanel } from "../helpers/context-panel";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { copyForKey, selectByLocator } from "../helpers/select";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // 过期审批族：`expired decision` 用例**故意**让 decision 端点回 410（验"过期后卡片不关闭 + 可见错误"），
 // 逐条放行该端点与它的 logger 输出；其余通道不放行。
@@ -83,11 +84,7 @@ async function installPendingRoute(
     }>,
 ) {
     await page.route("**/api/v1/approvals/pending", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(summaries),
-        });
+        await fulfilJson(route, summaries);
     });
 }
 
@@ -100,15 +97,12 @@ async function installPolicyModeRoute(page: Page) {
                 : null;
         const sessionId = body?.sessionId ?? url.searchParams.get("sessionId") ?? SESSION_ID;
         const isPost = route.request().method() === "POST";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(
-                isPost
-                    ? { sessionId, mode: "manual", scope: "session" }
-                    : { sessionId, mode: "manual", sessionRules: 0 },
-            ),
-        });
+        await fulfilJson(
+            route,
+            isPost
+                ? { sessionId, mode: "manual", scope: "session" }
+                : { sessionId, mode: "manual", sessionRules: 0 },
+        );
     });
 }
 
@@ -191,11 +185,7 @@ test.describe("Chat approval flow", () => {
         // 修法：**同一份 wire 形状**（`workspaceWire`，不另编 `{id,name}`）给这个 id 补网络层桩；
         // 后注册优先，所以必须在 `setupMockAuth` 之后。判据与断言一个字不动。
         await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}`, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ workspace: workspaceWire({ id: WORKSPACE_ID }) }),
-            }),
+            fulfilJson(route, { workspace: workspaceWire({ id: WORKSPACE_ID }) }),
         );
 
         await installPolicyModeRoute(page);
@@ -517,11 +507,7 @@ test.describe("Chat approval flow", () => {
                 route.request().method() === "POST"
                     ? postResponse
                     : { sessionId: SESSION_ID, mode, sessionRules: 0 };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(response),
-            });
+            await fulfilJson(route, response);
         });
         await openApprovalChat(page);
 
@@ -567,11 +553,7 @@ test.describe("Chat approval flow", () => {
             const payload = route.request().postDataJSON() as Record<string, unknown> | null;
             calls.push(payload ?? {});
             await decisionHeld;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "accepted", requestId: REQUEST_ID, approved: true }),
-            });
+            await fulfilJson(route, { status: "accepted", requestId: REQUEST_ID, approved: true });
         });
         await openApprovalChat(page);
 
@@ -714,11 +696,7 @@ test.describe("Chat approval flow", () => {
     test("workspace chat keeps the auto warning and close action visible", async ({ page }) => {
         await page.unroute("**/api/v1/policy/mode*");
         await page.route("**/api/v1/policy/mode*", async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessionId: SESSION_ID, mode: "auto", sessionRules: 0 }),
-            });
+            await fulfilJson(route, { sessionId: SESSION_ID, mode: "auto", sessionRules: 0 });
         });
 
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
@@ -739,11 +717,7 @@ test.describe("Chat approval flow", () => {
         const cancelCalls: string[] = [];
         await page.route("**/api/v1/chat/runs/**/cancel", async (route) => {
             cancelCalls.push(route.request().url());
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "cancelled" }),
-            });
+            await fulfilJson(route, { status: "cancelled" });
         });
         await openApprovalChat(page);
         await page.locator('[data-testid="chat-input"]').fill("run in session A");

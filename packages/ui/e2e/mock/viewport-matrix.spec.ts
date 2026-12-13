@@ -4,6 +4,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { fulfilJson } from "./helpers/route-stubs";
 
 async function setupViewportFixtures(page: Page) {
     await setupMockAuth(page);
@@ -11,54 +12,32 @@ async function setupViewportFixtures(page: Page) {
     await page.addInitScript(() => {
         localStorage.setItem("xihe-mock-filetree", JSON.stringify([]));
     });
-    await page.route("**/api/v1/config/**", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({}),
-        }),
-    );
+    await page.route("**/api/v1/config/**", (route) => fulfilJson(route, {}));
     await page.route("**/api/v1/provider-catalog", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ catalogRevision: "viewport", providers: [] }),
-        }),
+        fulfilJson(route, { catalogRevision: "viewport", providers: [] }),
     );
     await page.route("**/api/v1/provider-connections", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ connections: [] }),
-        }),
+        fulfilJson(route, { connections: [] }),
     );
     await page.route("**/api/v1/mcp", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
-            }),
+        fulfilJson(route, {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
         }),
     );
     await page.route("**/api/v1/workspaces/*/environment", (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                workspaceId: "11111111-1111-4111-8111-111111111111",
-                status: "ready",
-                storageBackend: "host_directory",
-                storageRef: "11111111-1111-4111-8111-111111111111",
-                executionSpec: {
-                    status: "assigned",
-                    generation: 1,
-                    sandboxSpecHash: "viewport-spec",
-                },
-                runtime: { status: "ready", deviceId: "viewport-device", lastHeartbeatAt: "now" },
-            }),
+        fulfilJson(route, {
+            workspaceId: "11111111-1111-4111-8111-111111111111",
+            status: "ready",
+            storageBackend: "host_directory",
+            storageRef: "11111111-1111-4111-8111-111111111111",
+            executionSpec: {
+                status: "assigned",
+                generation: 1,
+                sandboxSpecHash: "viewport-spec",
+            },
+            runtime: { status: "ready", deviceId: "viewport-device", lastHeartbeatAt: "now" },
         }),
     );
 }

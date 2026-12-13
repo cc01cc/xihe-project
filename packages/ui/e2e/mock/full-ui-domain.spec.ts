@@ -25,6 +25,7 @@ import {
 import { dockTab, openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
 import { mockSettingsApis } from "./helpers/full-ui-domain-fixtures";
+import { fulfilJson } from "./helpers/route-stubs";
 
 test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
     test("protected route matrix reaches each current page", async ({ page }) => {
@@ -210,11 +211,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         await page.unroute("**/api/v1/provider-connections");
         await page.route("**/api/v1/provider-connections", async (route) => {
             if (route.request().method() === "GET") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ connections: connection ? [connection] : [] }),
-                });
+                await fulfilJson(route, { connections: connection ? [connection] : [] });
                 return;
             }
             if (route.request().method() === "POST") {
@@ -251,11 +248,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         // 用正则而不是 glob：`**/api/v1/credentials**` 会顺带吃掉 /credentials/{id}/references。
         await page.route(/\/api\/v1\/credentials(\?|$)/, (route) =>
             route.request().method() === "GET"
-                ? route.fulfill({
-                      status: 200,
-                      contentType: "application/json",
-                      body: JSON.stringify({ credentials: [], count: 0 }),
-                  })
+                ? fulfilJson(route, { credentials: [], count: 0 })
                 : route.fallback(),
         );
         await page.route("**/api/v1/provider-connections/*", async (route) => {
@@ -273,29 +266,21 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 modelCount: 2,
                 lastVerifiedAt: new Date().toISOString(),
             };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ connection, models: [{ name: "gpt-test" }] }),
-            });
+            await fulfilJson(route, { connection, models: [{ name: "gpt-test" }] });
         });
         // Delete flows through the impact preview before DELETE.
         await page.route("**/api/v1/provider-connections/*/delete-impact", async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    connectionId: "connection-1",
-                    providerId: "openai",
-                    connectionKey: "default",
-                    bindingCount: 0,
-                    bindingUserScopes: 0,
-                    defaultTemplateRef: false,
-                    profileCount: 0,
-                    profileScopes: [],
-                    sessionCount: 0,
-                    blocked: false,
-                }),
+            await fulfilJson(route, {
+                connectionId: "connection-1",
+                providerId: "openai",
+                connectionKey: "default",
+                bindingCount: 0,
+                bindingUserScopes: 0,
+                defaultTemplateRef: false,
+                profileCount: 0,
+                profileScopes: [],
+                sessionCount: 0,
+                blocked: false,
             });
         });
 
@@ -384,41 +369,25 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         // stdio = `{generation, hash, servers}`、status = `{servers, count}`），空集即可 ——
         // 本例断言的是 JSON 校验文案，不是服务器清单；**不放宽 console/404 门**（那是本 spec 的既有判据）。
         await page.route("**/api/v1/workspaces/*/stdio-servers", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ generation: 1, hash: "e2e-empty", servers: {} }),
-            }),
+            fulfilJson(route, { generation: 1, hash: "e2e-empty", servers: {} }),
         );
         await page.route("**/api/v1/workspaces/*/mcp/servers", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ servers: [], count: 0 }),
-            }),
+            fulfilJson(route, { servers: [], count: 0 }),
         );
         // 工作区 MCP 面板是「实例注册表开关清单」，挂载即读
         // mcp-effective（成员可见列表）与 mcp-settings（关闭清单）。
         await page.route("**/api/v1/workspaces/*/mcp-effective", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    servers: [
-                        { name: "mock-mcp", transport: "stdio", label: "mock-mcp", enabled: true },
-                    ],
-                    count: 1,
-                }),
+            fulfilJson(route, {
+                servers: [
+                    { name: "mock-mcp", transport: "stdio", label: "mock-mcp", enabled: true },
+                ],
+                count: 1,
             }),
         );
         let failMcpWrite = true;
         await page.route("**/api/v1/workspaces/*/mcp-settings", async (route) => {
             if (route.request().method() === "GET") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ disabled: [], count: 0 }),
-                });
+                await fulfilJson(route, { disabled: [], count: 0 });
                 return;
             }
             if (failMcpWrite) {
@@ -429,11 +398,7 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ disabled: ["mock-mcp"], count: 1 }),
-            });
+            await fulfilJson(route, { disabled: ["mock-mcp"], count: 1 });
         });
 
         // MCP 工作区层在设置页 `mcp` tab。
@@ -488,11 +453,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
                     : tool === "write_file"
                       ? (writes++, { content: [{ type: "text", text: "saved" }] })
                       : { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ jsonrpc: "2.0", id: 1, result }),
-            });
+            await fulfilJson(route, { jsonrpc: "2.0", id: 1, result });
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
@@ -543,14 +504,10 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
             localStorage.setItem("xihe-mock-filetree", JSON.stringify([])),
         );
         await page.route("**/api/v1/mcp", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    jsonrpc: "2.0",
-                    id: 1,
-                    result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
-                }),
+            fulfilJson(route, {
+                jsonrpc: "2.0",
+                id: 1,
+                result: { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] },
             }),
         );
 
@@ -629,11 +586,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
                     content: [{ type: "text", text: JSON.stringify({ entries: [] }) }],
                 };
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ jsonrpc: "2.0", id: 1, result }),
-            });
+            await fulfilJson(route, { jsonrpc: "2.0", id: 1, result });
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");
@@ -700,11 +653,7 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
                             ],
                         }
                       : { content: [{ type: "text", text: JSON.stringify({ entries: [] }) }] };
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ jsonrpc: "2.0", id: 1, result }),
-            });
+            await fulfilJson(route, { jsonrpc: "2.0", id: 1, result });
         });
 
         await page.goto("/workbench/11111111-1111-4111-8111-111111111111/session/session-1");

@@ -6,6 +6,7 @@ import { expectTriggerLabel } from "../helpers/select";
 import { dockTab, openDockPanel } from "../helpers/dock";
 import type { Page } from "@playwright/test";
 import { i18n } from "../../src/i18n";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const zh = i18n.global.getLocaleMessage("zh-Hans") as Record<string, unknown>;
 function copy(path: string): string {
@@ -66,44 +67,28 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
                 return;
             }
             if (tool === "list_directory") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        jsonrpc: "2.0",
-                        id: 1,
-                        result: { entries: TREE_ENTRIES },
-                    }),
+                await fulfilJson(route, {
+                    jsonrpc: "2.0",
+                    id: 1,
+                    result: { entries: TREE_ENTRIES },
                 });
                 return;
             }
             if (tool === "read_file") {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: "hello" } }),
-                });
+                await fulfilJson(route, { jsonrpc: "2.0", id: 1, result: { content: "hello" } });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ jsonrpc: "2.0", id: 1, result: { message: "ok" } }),
-            });
+            await fulfilJson(route, { jsonrpc: "2.0", id: 1, result: { message: "ok" } });
         });
         // Environment endpoint for the five-state view
         await page.route("**/api/v1/workspaces/*/environment", async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    workspaceId: "11111111-1111-4111-8111-111111111111",
-                    status: "ready",
-                    storageBackend: "host_directory",
-                    storageRef: "11111111-1111-4111-8111-111111111111",
-                    executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
-                    runtime: { status: "observed", deviceId: "dev-1", lastHeartbeatAt: "now" },
-                }),
+            await fulfilJson(route, {
+                workspaceId: "11111111-1111-4111-8111-111111111111",
+                status: "ready",
+                storageBackend: "host_directory",
+                storageRef: "11111111-1111-4111-8111-111111111111",
+                executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
+                runtime: { status: "observed", deviceId: "dev-1", lastHeartbeatAt: "now" },
             });
         });
     });
@@ -228,20 +213,16 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         let environmentCalls = 0;
         await page.route("**/api/v1/workspaces/*/environment", async (route) => {
             environmentCalls += 1;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    workspaceId: "11111111-1111-4111-8111-111111111111",
-                    status: "ready",
-                    storageBackend: "host_directory",
-                    storageMode: "direct_attach",
-                    storageRef: "11111111-1111-4111-8111-111111111111",
-                    hostPath: "H:/mock/11111111-1111-4111-8111-111111111111",
-                    executionMode: "windows-mxc",
-                    executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
-                    runtime: { status: "ready", deviceId: "dev-1", lastHeartbeatAt: "now" },
-                }),
+            await fulfilJson(route, {
+                workspaceId: "11111111-1111-4111-8111-111111111111",
+                status: "ready",
+                storageBackend: "host_directory",
+                storageMode: "direct_attach",
+                storageRef: "11111111-1111-4111-8111-111111111111",
+                hostPath: "H:/mock/11111111-1111-4111-8111-111111111111",
+                executionMode: "windows-mxc",
+                executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
+                runtime: { status: "ready", deviceId: "dev-1", lastHeartbeatAt: "now" },
             });
         });
 
@@ -274,21 +255,17 @@ test.describe("Workspace file operations (PLAN-262 M3)", () => {
         await page.route("**/api/v1/workspaces/*/environment", async (route) => {
             environmentCalls += 1;
             const status = environmentCalls === 1 ? "blocked" : "materializing";
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    workspaceId: "11111111-1111-4111-8111-111111111111",
-                    status,
-                    storageBackend: "host_directory",
-                    storageRef: "11111111-1111-4111-8111-111111111111",
-                    executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
-                    runtime: {
-                        status: environmentCalls === 1 ? "blocked" : "ready",
-                        deviceId: "dev-1",
-                        lastHeartbeatAt: "now",
-                    },
-                }),
+            await fulfilJson(route, {
+                workspaceId: "11111111-1111-4111-8111-111111111111",
+                status,
+                storageBackend: "host_directory",
+                storageRef: "11111111-1111-4111-8111-111111111111",
+                executionSpec: { status: "assigned", generation: 1, sandboxSpecHash: "abc" },
+                runtime: {
+                    status: environmentCalls === 1 ? "blocked" : "ready",
+                    deviceId: "dev-1",
+                    lastHeartbeatAt: "now",
+                },
             });
         });
         // The in-flight label (`Preparing…`) lives exactly as long as the POST is in flight:

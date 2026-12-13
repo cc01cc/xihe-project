@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/mock-test";
 import path from "node:path";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * ProviderHub 协议族分组与能力只读展示；
@@ -81,36 +82,18 @@ test.describe("Provider protocol groups (PLAN-0364 M4, discovery modes per PLAN-
         // 要验会话内容的 spec 必须给真行，空集会让断言变成空断言 ⇒ 不许照抄到需要内容的场景。
         await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
             if (route.request().method() !== "GET") return route.fallback();
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessions: [] }),
-            });
+            return fulfilJson(route, { sessions: [] });
         });
         // workspace settings page resolves the workspace context first.
         await page.route("**/api/v1/workspaces/ws-1", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ id: "ws-1", name: "Mock Workspace" }),
-            }),
+            fulfilJson(route, { id: "ws-1", name: "Mock Workspace" }),
         );
         await page.route("**/api/v1/config/**", (route) =>
             route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
         );
-        await page.route("**/api/v1/provider-catalog", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(CATALOG),
-            }),
-        );
+        await page.route("**/api/v1/provider-catalog", (route) => fulfilJson(route, CATALOG));
         await page.route("**/api/v1/provider-connections", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ connections: [] }),
-            }),
+            fulfilJson(route, { connections: [] }),
         );
         await page.route("**/api/v1/events**", (route) =>
             route.fulfill({

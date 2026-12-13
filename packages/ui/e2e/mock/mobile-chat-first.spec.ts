@@ -4,6 +4,7 @@
  */
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const MOBILE = { width: 390, height: 844 };
 const SESSION_ID = "mobile-chat-first";
@@ -59,13 +60,9 @@ test.describe("390×844 session first screen", () => {
         await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Mobile chat" }] });
         // Seed zero-agent roster (the modal-stacking repro) through the public contract.
         await page.route(`**/api/v1/sessions/${SESSION_ID}/participants*`, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    participants: [],
-                    capabilities: { view: true, manage: true, mention: true, speakAs: true },
-                }),
+            fulfilJson(route, {
+                participants: [],
+                capabilities: { view: true, manage: true, mention: true, speakAs: true },
             }),
         );
         await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);

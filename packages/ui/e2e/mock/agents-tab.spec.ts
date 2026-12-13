@@ -3,6 +3,7 @@ import { expect, test } from "./helpers/mock-test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * Agent management lives in the dock's `agents` tab. This spec pins the three things that could silently break:
@@ -64,36 +65,28 @@ async function setupAgentsLane(page: Page): Promise<void> {
     // CP capability projection: MANAGE_WORKSPACE_AGENTS for this workspace (+ instance
     // CREATE_ACCOUNT so the create form and management affordances are usable).
     await page.route("**/api/v1/me/permissions", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                userId: "user-1",
-                instanceCapabilities: ["CREATE_ACCOUNT"],
-                instancePermissions: [{ actionClass: "CREATE_ACCOUNT", resource: "*" }],
-                workspaces: [
-                    {
-                        workspaceId: WORKSPACE_ID,
-                        workspaceAdmin: true,
-                        permissions: [
-                            {
-                                actionClass: "MANAGE_WORKSPACE_AGENTS",
-                                resource: WORKSPACE_ID,
-                            },
-                        ],
-                    },
-                ],
-            }),
+        await fulfilJson(route, {
+            userId: "user-1",
+            instanceCapabilities: ["CREATE_ACCOUNT"],
+            instancePermissions: [{ actionClass: "CREATE_ACCOUNT", resource: "*" }],
+            workspaces: [
+                {
+                    workspaceId: WORKSPACE_ID,
+                    workspaceAdmin: true,
+                    permissions: [
+                        {
+                            actionClass: "MANAGE_WORKSPACE_AGENTS",
+                            resource: WORKSPACE_ID,
+                        },
+                    ],
+                },
+            ],
         });
     });
 
     await page.route("**/api/v1/agent-templates**", async (route) => {
         const layer = new URL(route.request().url()).searchParams.get("layer") ?? "user";
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ layer, workspaceId: null, templates: [] }),
-        });
+        await fulfilJson(route, { layer, workspaceId: null, templates: [] });
     });
 
     // Same pattern for the list (`{agents:[…]}`) and the 0629 memory envelope
@@ -103,28 +96,20 @@ async function setupAgentsLane(page: Page): Promise<void> {
         async (route) => {
             const pathname = new URL(route.request().url()).pathname;
             if (pathname.endsWith("/memories")) {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({
-                        memories: [
-                            {
-                                id: MEMORY_ID,
-                                type: "profile",
-                                pinned: true,
-                                updatedAt: "2026-11-02T10:00:00Z",
-                                content: "偏好中文回答",
-                            },
-                        ],
-                    }),
+                await fulfilJson(route, {
+                    memories: [
+                        {
+                            id: MEMORY_ID,
+                            type: "profile",
+                            pinned: true,
+                            updatedAt: "2026-11-02T10:00:00Z",
+                            content: "偏好中文回答",
+                        },
+                    ],
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ agents: [agentBinding()] }),
-            });
+            await fulfilJson(route, { agents: [agentBinding()] });
         },
     );
 
@@ -133,47 +118,31 @@ async function setupAgentsLane(page: Page): Promise<void> {
     // session id), which would put real `console.error` lines in the 0-error gate for a
     // reason unrelated to this change — stub the documented envelopes instead.
     await page.route("**/api/v1/sessions/*/derived-state", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                activeChildren: [],
-                terminalNotices: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            activeChildren: [],
+            terminalNotices: [],
         });
     });
     await page.route("**/api/v1/sessions/*/follow-ups", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                sessionId: SESSION_ID,
-                queueState: "empty",
-                outstandingCount: 0,
-                capacityLimit: 10,
-                pauseReason: null,
-                items: [],
-            }),
+        await fulfilJson(route, {
+            sessionId: SESSION_ID,
+            queueState: "empty",
+            outstandingCount: 0,
+            capacityLimit: 10,
+            pauseReason: null,
+            items: [],
         });
     });
     await page.route("**/api/v1/sessions/*/participants", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                participants: [],
-                capabilities: { view: true, manage: true, mention: true, speakAs: false },
-            }),
+        await fulfilJson(route, {
+            participants: [],
+            capabilities: { view: true, manage: true, mention: true, speakAs: false },
         });
     });
     // Command registry: an empty registry is a valid projection.
     await page.route("**/api/v1/sessions/*/commands", async (route) => {
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ commands: [] }),
-        });
+        await fulfilJson(route, { commands: [] });
     });
 }
 
@@ -264,20 +233,16 @@ test.describe("PLAN-0626 M3: deep links keep reaching the whole-page routes", ()
 
         await setupAgentsLane(page);
         await page.route(`**/api/v1/sessions/${DEEP_SESSION_ID}`, async (route) => {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    id: DEEP_SESSION_ID,
-                    title: "Deep Session",
-                    workspaceId: WORKSPACE_ID,
-                    agentPrincipalId: AGENT_ID,
-                    createdAt: "2026-11-02T00:00:00Z",
-                    updatedAt: "2026-11-02T00:00:00Z",
-                    modelProvider: null,
-                    modelName: null,
-                    archived: false,
-                }),
+            await fulfilJson(route, {
+                id: DEEP_SESSION_ID,
+                title: "Deep Session",
+                workspaceId: WORKSPACE_ID,
+                agentPrincipalId: AGENT_ID,
+                createdAt: "2026-11-02T00:00:00Z",
+                updatedAt: "2026-11-02T00:00:00Z",
+                modelProvider: null,
+                modelName: null,
+                archived: false,
             });
         });
 

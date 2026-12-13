@@ -15,6 +15,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { setupMockParticipants, setupMockProviderBinding } from "./helpers/session-matrix";
 import { installContextEventStream, pushContextEvent } from "./helpers/context-events";
 import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const SESSION_ID = "test-session";
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
@@ -49,16 +50,12 @@ test.describe("会话矩阵 M5 — 并发排队", () => {
                 });
                 return;
             }
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    items: [],
-                    outstandingCount: 0,
-                    queueState: "empty",
-                    limit: 5,
-                    pauseReason: null,
-                }),
+            await fulfilJson(route, {
+                items: [],
+                outstandingCount: 0,
+                queueState: "empty",
+                limit: 5,
+                pauseReason: null,
             });
         });
 

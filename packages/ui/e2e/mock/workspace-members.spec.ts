@@ -2,6 +2,7 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
 import type { Page } from "@playwright/test";
 import { formatWarmUp, warmUpViteDeps } from "./helpers/vite-deps";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // 本文件有两条**故意**制造成员写失败（409 已存在 / 404 未知用户名）以验裁定 #6 文案，
 // 逐条放行成员端点的失败信号。
@@ -159,11 +160,7 @@ test.describe("PLAN-0565 workspace members page", () => {
         await page.route(
             new RegExp(`/api/v1/workspaces/${WORKSPACE_ID}/agents(?:\\?.*)?$`),
             async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ agents: [workspaceAgent()] }),
-                });
+                await fulfilJson(route, { agents: [workspaceAgent()] });
             },
         );
         await page.route(
@@ -181,11 +178,7 @@ test.describe("PLAN-0565 workspace members page", () => {
                               },
                           ]
                         : [];
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify(candidates),
-                });
+                await fulfilJson(route, candidates);
             },
         );
         await page.route(
@@ -194,11 +187,7 @@ test.describe("PLAN-0565 workspace members page", () => {
                 const method = route.request().method();
                 const url = new URL(route.request().url());
                 if (method === "GET") {
-                    await route.fulfill({
-                        status: 200,
-                        contentType: "application/json",
-                        body: JSON.stringify(members),
-                    });
+                    await fulfilJson(route, members);
                     return;
                 }
                 if (method === "POST") {
@@ -262,11 +251,7 @@ test.describe("PLAN-0565 workspace members page", () => {
                     }
                     const body = route.request().postDataJSON() as { role?: string };
                     target.role = body.role ?? target.role;
-                    await route.fulfill({
-                        status: 200,
-                        contentType: "application/json",
-                        body: JSON.stringify(target),
-                    });
+                    await fulfilJson(route, target);
                     return;
                 }
                 if (method === "DELETE") {
@@ -302,11 +287,7 @@ test.describe("PLAN-0565 workspace members page", () => {
             },
         );
         await page.route("**/api/v1/config/**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ domain: "x", entries: {}, envOverridden: {} }),
-            }),
+            fulfilJson(route, { domain: "x", entries: {}, envOverridden: {} }),
         );
         await page.route("**/api/v1/events**", (route) =>
             route.fulfill({

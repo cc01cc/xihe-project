@@ -8,6 +8,7 @@ import { LEGACY_RESOURCE_PATHS } from "../../src/lib/legacyRoutes";
 // 模块条数的期望从 SSOT 取，不再写死字面量（同 `session-management.spec.ts:189`、
 // `global-rail-dual-state.spec.ts:120` 的既有范式）。
 import { GLOBAL_MODULES } from "../../src/lib/globalModules";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * 资源面搬出 `/settings`、成为**第三个顶层入口**（`/resources/*`）。
@@ -109,57 +110,37 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
             ],
         });
         await page.route(/\/api\/v1\/credentials(?:\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    credentials: [
-                        {
-                            id: "mock-cred-1",
-                            label: "部署令牌",
-                            kind: "token",
-                            deliveryTier: "lease",
-                            ownerType: "USER",
-                            ownerId: "user-1",
-                            status: "active",
-                            fingerprint: "fp:mock",
-                            revision: 1,
-                            createdAt: "2026-12-01T00:00:00Z",
-                            replacedAt: null,
-                            referenceCount: 0,
-                        },
-                    ],
-                    count: 1,
-                }),
+            fulfilJson(route, {
+                credentials: [
+                    {
+                        id: "mock-cred-1",
+                        label: "部署令牌",
+                        kind: "token",
+                        deliveryTier: "lease",
+                        ownerType: "USER",
+                        ownerId: "user-1",
+                        status: "active",
+                        fingerprint: "fp:mock",
+                        revision: 1,
+                        createdAt: "2026-12-01T00:00:00Z",
+                        replacedAt: null,
+                        referenceCount: 0,
+                    },
+                ],
+                count: 1,
             }),
         );
         await page.route(/\/api\/v1\/workspaces\/[^/]+\/credentials(?:\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ credentials: [], count: 0 }),
-            }),
+            fulfilJson(route, { credentials: [], count: 0 }),
         );
         await page.route("**/api/v1/instance/credentials", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ credentials: [], count: 0 }),
-            }),
+            fulfilJson(route, { credentials: [], count: 0 }),
         );
         await page.route("**/api/v1/provider-connections**", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ connections: [] }),
-            }),
+            fulfilJson(route, { connections: [] }),
         );
         await page.route(/\/api\/v1\/credentials\/[^/]+\/events(?:\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ events: [] }),
-            }),
+            fulfilJson(route, { events: [] }),
         );
         await page.goto("/resources/credentials");
 
@@ -200,53 +181,39 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         let instanceMcpHits = 0;
         await page.route("**/api/v1/instance/mcp", (route) => {
             instanceMcpHits += 1;
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    servers: [
-                        { id: "mcp-1", name: "fs-server", transport: "stdio", enabled: true },
-                    ],
-                    count: 1,
-                }),
+            return fulfilJson(route, {
+                servers: [{ id: "mcp-1", name: "fs-server", transport: "stdio", enabled: true }],
+                count: 1,
             });
         });
         // 实例 MCP 面板挂载即读 managed Node runtime 与 MCP catalog；
         // 兜底 `{}` 不认这两个端点，页面会发 404 并在控制台留错。给合法形状。
         await page.route("**/api/v1/instance/mcp/runtimes/node", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    kind: "node",
-                    version: "24.0.0",
-                    platform: "win32",
-                    state: "installed",
-                    installDir: "/mock/node",
-                    executablePath: "/mock/node/node.exe",
-                    sourceKind: "managed",
-                    source: "bundled",
-                    downloadBytes: 0,
-                    downloadedBytes: 0,
-                    installedBytes: 0,
-                    probedVersion: "24.0.0",
-                    pathIsolated: true,
-                    errorCode: null,
-                    errorDetail: null,
-                    checkedAt: "2026-12-01T00:00:00Z",
-                }),
+            fulfilJson(route, {
+                kind: "node",
+                version: "24.0.0",
+                platform: "win32",
+                state: "installed",
+                installDir: "/mock/node",
+                executablePath: "/mock/node/node.exe",
+                sourceKind: "managed",
+                source: "bundled",
+                downloadBytes: 0,
+                downloadedBytes: 0,
+                installedBytes: 0,
+                probedVersion: "24.0.0",
+                pathIsolated: true,
+                errorCode: null,
+                errorDetail: null,
+                checkedAt: "2026-12-01T00:00:00Z",
             }),
         );
         await page.route("**/api/v1/instance/mcp/catalog", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    version: 1,
-                    updatedAt: "2026-12-01T00:00:00Z",
-                    entries: [],
-                    count: 0,
-                }),
+            fulfilJson(route, {
+                version: 1,
+                updatedAt: "2026-12-01T00:00:00Z",
+                entries: [],
+                count: 0,
             }),
         );
         await page.goto("/resources/mcp");
@@ -278,41 +245,37 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     test("技能：三类共用一个列表，不再渲染资源层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
         await page.route(/\/api\/v1\/skills(\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    items: [
-                        {
-                            skillId: "skill-user-1",
-                            name: "my-snippets",
-                            definitionScope: { type: "user", workspaceId: null },
-                            description: "只属于我",
-                            bodyTokensEst: 120,
-                            oversize: false,
-                            trusted: false,
-                            sourcePath: "skills/my-snippets/SKILL.md",
-                            contentHash: "a".repeat(64),
-                            version: 2,
-                            attachments: [],
-                            updatedAt: "2026-11-12T08:00:00.000Z",
-                        },
-                        {
-                            skillId: "skill-instance-1",
-                            name: "platform-skill",
-                            definitionScope: { type: "instance", workspaceId: null },
-                            description: "平台定义",
-                            bodyTokensEst: 10,
-                            oversize: false,
-                            trusted: true,
-                            sourcePath: "skills/platform-skill/SKILL.md",
-                            contentHash: "b".repeat(64),
-                            version: 1,
-                            attachments: [],
-                            updatedAt: "2026-11-12T08:00:00.000Z",
-                        },
-                    ],
-                }),
+            fulfilJson(route, {
+                items: [
+                    {
+                        skillId: "skill-user-1",
+                        name: "my-snippets",
+                        definitionScope: { type: "user", workspaceId: null },
+                        description: "只属于我",
+                        bodyTokensEst: 120,
+                        oversize: false,
+                        trusted: false,
+                        sourcePath: "skills/my-snippets/SKILL.md",
+                        contentHash: "a".repeat(64),
+                        version: 2,
+                        attachments: [],
+                        updatedAt: "2026-11-12T08:00:00.000Z",
+                    },
+                    {
+                        skillId: "skill-instance-1",
+                        name: "platform-skill",
+                        definitionScope: { type: "instance", workspaceId: null },
+                        description: "平台定义",
+                        bodyTokensEst: 10,
+                        oversize: false,
+                        trusted: true,
+                        sourcePath: "skills/platform-skill/SKILL.md",
+                        contentHash: "b".repeat(64),
+                        version: 1,
+                        attachments: [],
+                        updatedAt: "2026-11-12T08:00:00.000Z",
+                    },
+                ],
             }),
         );
 
@@ -385,14 +348,10 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         // 把 `/me/permissions` 也回成 `{}` ⇒ 原子投影为空、写面按钮恒 disabled。本用例要断言"有写权"的
         // 形态，所以按真实授予组显式给原子（必须注册在 `setupMockAuth` **之后**：Playwright 后注册优先）。
         await page.route("**/api/v1/me/permissions", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    userId: "user-1",
-                    instanceCapabilities: ["config:instance:admin"],
-                    instancePermissions: [{ actionClass: "MANAGE_PERSONAL_SKILLS", resource: "*" }],
-                }),
+            fulfilJson(route, {
+                userId: "user-1",
+                instanceCapabilities: ["config:instance:admin"],
+                instancePermissions: [{ actionClass: "MANAGE_PERSONAL_SKILLS", resource: "*" }],
             }),
         );
         // 个人层读面 = `GET /skills?definitionScope=user`（**只带 scope、不带 workspaceId**）。
@@ -448,27 +407,23 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     test("技能：全平台筛选对已认证用户开放，且不伪造层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: false } });
         await page.route(/\/api\/v1\/skills(?:\?.*)?$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    items: [
-                        {
-                            skillId: "skill-instance-1",
-                            name: "platform-skill",
-                            definitionScope: { type: "instance", workspaceId: null },
-                            description: "平台定义",
-                            bodyTokensEst: 10,
-                            oversize: false,
-                            trusted: true,
-                            sourcePath: "skills/platform-skill/SKILL.md",
-                            contentHash: "b".repeat(64),
-                            version: 1,
-                            attachments: [],
-                            updatedAt: "2026-11-12T08:00:00.000Z",
-                        },
-                    ],
-                }),
+            fulfilJson(route, {
+                items: [
+                    {
+                        skillId: "skill-instance-1",
+                        name: "platform-skill",
+                        definitionScope: { type: "instance", workspaceId: null },
+                        description: "平台定义",
+                        bodyTokensEst: 10,
+                        oversize: false,
+                        trusted: true,
+                        sourcePath: "skills/platform-skill/SKILL.md",
+                        contentHash: "b".repeat(64),
+                        version: 1,
+                        attachments: [],
+                        updatedAt: "2026-11-12T08:00:00.000Z",
+                    },
+                ],
             }),
         );
         await page.goto("/resources/skills?layer=INSTANCE");

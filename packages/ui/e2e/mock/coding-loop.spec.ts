@@ -1,6 +1,7 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS } from "../timeouts";
+import { fulfilJson } from "./helpers/route-stubs";
 
 // `cancel mock returns 409 for terminal run` 故意桩 409（验取消终态 run 的降级路径），
 // 逐条放行 cancel 端点。
@@ -160,11 +161,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
     test.describe("Cancel endpoint contract", () => {
         test("cancel API mock returns correct response structure", async ({ page }) => {
             await page.route("**/api/v1/chat/runs/*/cancel", async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ status: "cancel_accepted", runId: RUN_ID_1 }),
-                });
+                await fulfilJson(route, { status: "cancel_accepted", runId: RUN_ID_1 });
             });
 
             await page.goto(

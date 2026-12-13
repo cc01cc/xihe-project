@@ -42,6 +42,7 @@ import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { setupMockAuth } from "./helpers/auth";
 import { LAYER_DOMAINS } from "../../src/stores/config";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111",
     PANEL = '[data-testid="ws-settings-config"]';
@@ -94,23 +95,15 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
     // 工作区外壳会拉会话列表；兜底的 `{}` 会让它整页加载失败。
     await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route) => {
         if (route.request().method() !== "GET") return route.fallback();
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ sessions: [] }),
-        });
+        return fulfilJson(route, { sessions: [] });
     });
 
     await page.route(`**/api/v1/workspaces/${WORKSPACE_ID}`, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                id: WORKSPACE_ID,
-                name: "Mock Workspace",
-                ownerId: "user-1",
-                workspaceRole: role,
-            }),
+        fulfilJson(route, {
+            id: WORKSPACE_ID,
+            name: "Mock Workspace",
+            ownerId: "user-1",
+            workspaceRole: role,
         }),
     );
 
@@ -125,11 +118,7 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
             layer: url.searchParams.get("layer"),
             domain,
         });
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ domain, layer: EXPECTED_LAYER, keys: [] }),
-        });
+        return fulfilJson(route, { domain, layer: EXPECTED_LAYER, keys: [] });
     });
 
     await page.route("**/api/v1/config/**", (route) => {
@@ -142,11 +131,7 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
             layer: url.searchParams.get("layer"),
             domain,
         });
-        return route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ domain, entries: {}, envOverridden: {} }),
-        });
+        return fulfilJson(route, { domain, entries: {}, envOverridden: {} });
     });
 
     // task-361 之后产品改走 per-workspace config path；记录器必须跟契约走，
@@ -164,17 +149,9 @@ async function bootConfigTab(page: Page, role: Role): Promise<{ calls: ConfigCal
                 domain,
             });
             if (url.pathname.endsWith("/meta")) {
-                return route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: JSON.stringify({ domain, layer: EXPECTED_LAYER, keys: [] }),
-                });
+                return fulfilJson(route, { domain, layer: EXPECTED_LAYER, keys: [] });
             }
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ domain, entries: {}, envOverridden: {} }),
-            });
+            return fulfilJson(route, { domain, entries: {}, envOverridden: {} });
         },
     );
 

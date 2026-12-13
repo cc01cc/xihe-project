@@ -5,6 +5,7 @@ import { setupMockAuth, setupMockSessions } from "./helpers/auth";
 import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
 import { ensureMobileChat } from "./helpers/mobile-chat";
+import { fulfilJson } from "./helpers/route-stubs";
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     RUN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -121,29 +122,17 @@ async function installCheckpointRoutes(page: Page, state: MockState) {
             url = new URL(request.url());
         if (url.pathname.endsWith("/checkpoints") && request.method() === "GET") {
             state.listCalls += 1;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(state.checkpoints),
-            });
+            await fulfilJson(route, state.checkpoints);
             return;
         }
         if (url.pathname.endsWith("/checkpoints/revert/preview")) {
             state.previewCalls += 1;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(state.preview),
-            });
+            await fulfilJson(route, state.preview);
             return;
         }
         if (url.pathname.endsWith("/checkpoints/revert")) {
             state.executeBodies.push((request.postDataJSON() as Record<string, unknown>) ?? {});
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(state.result),
-            });
+            await fulfilJson(route, state.result);
             return;
         }
         if (url.pathname.endsWith("/checkpoints/blob")) {
@@ -160,46 +149,30 @@ async function installCheckpointRoutes(page: Page, state: MockState) {
         }
         if (url.pathname.endsWith("/checkpoints/cleanup")) {
             state.cleanupCalls += 1;
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ removed: true }),
-            });
+            await fulfilJson(route, { removed: true });
             return;
         }
         await route.fallback();
     });
     await page.route("**/api/v1/workspaces/*/git-status", async (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify(state.gitStatus),
-        }),
+        fulfilJson(route, state.gitStatus),
     );
     await page.route("**/api/v1/workspaces/*/checkpoints/retention", async (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                maxRuns: 50,
-                ttlDays: 30,
-                unsealedNeverDeleted: true,
-                currentRuns: 1,
-                currentRefs: 2,
-            }),
+        fulfilJson(route, {
+            maxRuns: 50,
+            ttlDays: 30,
+            unsealedNeverDeleted: true,
+            currentRuns: 1,
+            currentRefs: 2,
         }),
     );
     await page.route("**/mcp", async (route) => {
         const body = route.request().postDataJSON() as { method?: string } | null;
         if (body?.method !== "tools/call") return route.fallback();
-        await route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({
-                jsonrpc: "2.0",
-                id: 1,
-                result: { content: [{ type: "text", text: JSON.stringify(CURRENT_FILE_TEXT) }] },
-            }),
+        await fulfilJson(route, {
+            jsonrpc: "2.0",
+            id: 1,
+            result: { content: [{ type: "text", text: JSON.stringify(CURRENT_FILE_TEXT) }] },
         });
     });
 }

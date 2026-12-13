@@ -6,6 +6,7 @@ import { expectTriggerLabel, selectByTestId } from "../helpers/select";
 import { LAYER_DOMAINS } from "../../src/stores/config";
 import { ensureDomainExpanded, mockSelfPermissions } from "./helpers/config-settings-fixtures";
 import { mockConfigAPIs } from "./helpers/config-settings-apis";
+import { fulfilJson } from "./helpers/route-stubs";
 
 test.describe("Config Settings (three layers)", () => {
     test.beforeEach(async ({ page }) => {
@@ -399,11 +400,7 @@ test.describe("Config Settings (three layers)", () => {
         const postedBodies: string[] = [];
         await page.route("**/api/v1/config/import**", async (route: any) => {
             postedBodies.push(route.request().postData() ?? "");
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "ok", imported: 2, skipped: 1, warnings }),
-            });
+            await fulfilJson(route, { status: "ok", imported: 2, skipped: 1, warnings });
         });
         await page.goto("/settings/data", { waitUntil: "load" });
 
@@ -486,11 +483,7 @@ test.describe("Config Settings (three layers)", () => {
         // 慢路由：只把「层配置」拖住，制造 pending 窗口（LIFO：后注册者优先）
         await page.route("**/api/v1/config/**", async (route: any) => {
             await new Promise((resolve) => setTimeout(resolve, 3000));
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ domain: "", entries: {}, envOverridden: {} }),
-            });
+            await fulfilJson(route, { domain: "", entries: {}, envOverridden: {} });
         });
         await page.goto("/settings/user/model-config", { waitUntil: "load" });
 
@@ -600,13 +593,7 @@ test.describe("Config Settings (three layers)", () => {
     });
 
     test("shows an error banner when layer config cannot be loaded", async ({ page }) => {
-        await page.route("**/api/v1/**", (route: any) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({}),
-            }),
-        );
+        await page.route("**/api/v1/**", (route: any) => fulfilJson(route, {}));
         // 本用例自带兜底（不调 mockConfigAPIs），同样要在它之后补权限投影，否则域页先 403、
         // 断言到的是 SettingsForbiddenView 而不是「层配置读取失败」的错误横幅。
         await mockSelfPermissions(page);
@@ -631,11 +618,7 @@ test.describe("Config Settings (three layers)", () => {
         // **不放宽 console 门、不给 sessions 错误加白名单**（那是把判据改绿）。
         await page.route(/\/api\/v1\/sessions(?:\?.*)?$/, (route: any) => {
             if (route.request().method() !== "GET") return route.fallback();
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ sessions: [] }),
-            });
+            return fulfilJson(route, { sessions: [] });
         });
         // 读数留着给下面的「重试不是装饰按钮」用（在 route 里数，不在
         // 请求事件里数 —— 被 route 拦掉的请求，请求事件与劫持的先后顺序不是契约）。

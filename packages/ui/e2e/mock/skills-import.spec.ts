@@ -1,5 +1,6 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
+import { fulfilJson } from "./helpers/route-stubs";
 
 /**
  * 实例层「导入技能」写面（mock 车道）。
@@ -78,21 +79,11 @@ test.describe("实例层技能导入（task-167）", () => {
 
         await setupMockAuth(page);
         await page.route("**/api/v1/me/permissions", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(permissionsBody(true)),
-            }),
+            fulfilJson(route, permissionsBody(true)),
         );
         // 只接列表：`/skills/{id}?includeBody=true` 的正文路径本用例不展开，交给兜底也无妨，
         // 但为了不让"展开正文"的 200 {} 噪声进 grep，这里显式给列表。
-        await page.route(/\/api\/v1\/skills$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ items }),
-            }),
-        );
+        await page.route(/\/api\/v1\/skills$/, (route) => fulfilJson(route, { items }));
         await page.route("**/api/v1/skills/import", (route) => {
             expect(route.request().method()).toBe("POST");
             const body = route.request().postDataJSON() as {
@@ -111,23 +102,19 @@ test.describe("实例层技能导入（task-167）", () => {
                     version: 1,
                 }),
             );
-            return route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    results: [
-                        {
-                            skillId: "skill-9001-release-notes-check",
-                            name: created.name,
-                            action: "created",
-                            version: 1,
-                            bodyTokensEst: 18,
-                            oversize: false,
-                        },
-                    ],
-                    rejected: [],
-                    summary: { created: 1, updated: 0, unchanged: 0, rejected: 0, oversize: 0 },
-                }),
+            return fulfilJson(route, {
+                results: [
+                    {
+                        skillId: "skill-9001-release-notes-check",
+                        name: created.name,
+                        action: "created",
+                        version: 1,
+                        bodyTokensEst: 18,
+                        oversize: false,
+                    },
+                ],
+                rejected: [],
+                summary: { created: 1, updated: 0, unchanged: 0, rejected: 0, oversize: 0 },
             });
         });
 
@@ -156,18 +143,10 @@ test.describe("实例层技能导入（task-167）", () => {
     }) => {
         await setupMockAuth(page);
         await page.route("**/api/v1/me/permissions", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify(permissionsBody(false)),
-            }),
+            fulfilJson(route, permissionsBody(false)),
         );
         await page.route(/\/api\/v1\/skills$/, (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ items: [skillRow()] }),
-            }),
+            fulfilJson(route, { items: [skillRow()] }),
         );
 
         // 技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
