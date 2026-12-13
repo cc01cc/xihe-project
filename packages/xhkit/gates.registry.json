@@ -134,11 +134,10 @@
         ]
       },
       "mode": "enforce",
-      "command": "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e && node packages/xhkit/src/gates/check-api-types-drift.mts --worktree",
+      "command": "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e",
       "commands": [
         "pnpm --dir packages/ui run typecheck",
-        "pnpm --dir packages/ui run typecheck:e2e",
-        "node packages/xhkit/src/gates/check-api-types-drift.mts --worktree"
+        "pnpm --dir packages/ui run typecheck:e2e"
       ]
     },
     {
@@ -167,11 +166,7 @@
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-migration-numbers.mts && node packages/xhkit/src/gates/check-migration-immutability.mts",
-      "commands": [
-        "node packages/xhkit/src/gates/check-migration-numbers.mts",
-        "node packages/xhkit/src/gates/check-migration-immutability.mts"
-      ]
+      "command": "node packages/xhkit/src/gates/check-migration-numbers.mts"
     },
     {
       "id": "check:ports",

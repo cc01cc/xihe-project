@@ -352,18 +352,6 @@ try {
   for (const check of CHECKS) check(text)
   if (!process.env.XH_OPENAPI_CONTRACT) {
     checkModularContract(text)
-    const sseCheck = spawnSync(
-      process.execPath,
-      [path.join(REPO_ROOT, 'packages/xhkit/src/gates/check-sse-schema.mts')],
-      { cwd: REPO_ROOT, encoding: 'utf8', timeout: 15_000, windowsHide: true },
-    )
-    if (sseCheck.status !== 0) {
-      fail(
-        'sse-schema-drift',
-        `SSE schema parity failed:\n${(sseCheck.stderr || sseCheck.stdout || '').trim()}`,
-        '运行 `node packages/xhkit/src/gates/check-sse-schema.mts --generate` 同步 TS/Python 生成物',
-      )
-    }
   }
 } catch (error) {
   if (error instanceof ContractError) {

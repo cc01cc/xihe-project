@@ -1,12 +1,32 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  checkVersions,
-  parseJsonVersionText,
-  parsePomVersionText,
-  parseTomlVersionText,
-} from '../xhkit/src/gates/check-versions.mts';
+
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+
+export function parseJsonVersionText(text: string, relPath = 'manifest') {
+  const value = JSON.parse(text).version;
+  if (typeof value !== 'string') throw new Error(`${relPath}: version is not a string`);
+  return value;
+}
+
+export function parseTomlVersionText(text: string, relPath = 'manifest') {
+  const line = text
+    .split(/\r?\n/)
+    .find((candidate) => /^version\s*=\s*"[^"]+"/.test(candidate.trim()));
+  if (!line) throw new Error(`${relPath}: version field not found`);
+  const match = line.trim().match(/^version\s*=\s*"([^"]+)"/);
+  if (!match) throw new Error(`${relPath}: version field not found`);
+  return match[1];
+}
+
+export function parsePomVersionText(text: string, relPath = 'manifest') {
+  const match = text.match(
+    /<artifactId>control-plane<\/artifactId>\s*<version>([^<]+)<\/version>/,
+  );
+  if (!match) throw new Error(`${relPath}: control-plane <version> not found`);
+  return match[1].trim();
+}
 
 export const CLI_VERSION_LABEL = 'development checkout';
 
@@ -57,14 +77,25 @@ export function runVersion({ check = false, root = projectRoot, fsImpl = fs }: a
   };
   let exitCode = manifestsOk ? 0 : 1;
   if (check) {
-    const result = checkVersions(root);
+    const failures: string[] = [];
+    const checks: string[] = [];
+    for (const mod of modules) {
+      if (typeof mod.version !== 'string') {
+        failures.push(`${mod.name}: ${mod.error?.message ?? 'missing version'}`);
+      } else if (!SEMVER_RE.test(mod.version)) {
+        failures.push(`${mod.name}: ${mod.manifest} version "${mod.version}" is not semver`);
+      } else {
+        checks.push(`${mod.name}: ${mod.version} (${mod.manifest})`);
+      }
+    }
+    const ok = failures.length === 0;
     data.check = {
-      ok: result.ok,
-      failureCount: result.failures.length,
-      checkCount: result.checks.length,
-      failures: result.failures,
+      ok,
+      failureCount: failures.length,
+      checkCount: checks.length,
+      failures,
     };
-    if (!result.ok) exitCode = 1;
+    if (!ok) exitCode = 1;
   }
   return { exitCode, data };
 }

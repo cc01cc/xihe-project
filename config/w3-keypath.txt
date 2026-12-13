@@ -1,7 +1,7 @@
 # W3 P0 keypath candidates
-# Source: host-classification of the full host suite (p0=47)
+# Source: host-classification of the full host suite (p0=43)
 # Format: e2e/real/<spec>.spec.ts<TAB>test title
-# These are candidates, not measured timings. 47 case entries cover 27 unique specs.
+# These are candidates, not measured timings. 43 case entries cover 25 unique specs.
 e2e/real/approval-policy.spec.ts	@host PLAN-0337 Workspace approval mode is set in Settings and survives a reload
 e2e/real/approval-policy.spec.ts	@host PLAN-0337 Session approval mode is persisted and reflected by the chat control
 e2e/real/approval-reuse.spec.ts	@host 审批复用护栏：once 对照组 3/3、session 复用 1 行 + grant_reused≥2、auto 0 卡 0 行、卡来自 CP 闸门
@@ -25,10 +25,6 @@ e2e/real/goldpath-first-install.spec.ts	@host @first-install-ui task-1691 first 
 e2e/real/goldpath-first-reply.spec.ts	@host task-1662 gold path — login to first assistant reply › logs in through the form and gets the first assistant reply without token injection
 e2e/real/goldpath-provider-connect.spec.ts	@host task-1662 gold path — provider connection verify READY › creates and verifies an OpenAI-compatible provider connection through the UI
 e2e/real/k1-batch2-agent-to.spec.ts	@host task-735 K1 batch2 agent-initiated TO › model calls dispatch_agent_task and the target agent answers
-e2e/real/plan0665-to-fanout-delivery.spec.ts	@host PLAN-0665 M2 real TO fan-out delivery › one TO message with two targets: two run groups, two durable badges, survive reload
-e2e/real/plan0772-login-entry.spec.ts	PLAN-0772 — Login entry guard (task-224 档 3) › @host 完整会话误访问 /login 仍弹到模块入口 /workbench（旧体验不许退化）
-e2e/real/plan0772-login-entry.spec.ts	PLAN-0772 — Login entry guard (task-224 档 3) › @host 残 token（有 token 无缓存 user）访问 /login 停在登录页
-e2e/real/plan0772-login-entry.spec.ts	PLAN-0772 — Login entry guard (task-224 档 3) › @host 同一批并发 401 只触发一次登录跳转（档 2 单飞）
 e2e/real/run-trace.spec.ts	@host PLAN-0509 Run trace browser acceptance › desktop: a real UI Run loads a safe trace and rebuilds it after refresh
 e2e/real/session-matrix-failures.spec.ts	@host PLAN-0658 R7 失败终态（durable） › R7-1 provider 流错误 → durable terminal ambiguous + 稳定 errorCode
 e2e/real/session-matrix-failures.spec.ts	@host PLAN-0658 R7 失败终态（durable） › R7-2 durable 读面带稳定 errorCode 与传输尝试行

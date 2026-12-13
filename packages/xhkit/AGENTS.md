@@ -6,7 +6,7 @@
 
 - 门清单唯一源：`gates.registry.json`；门数、档位与 report-only 名单用 `xhkit gate list --json` 现查，**不在规则文件抄写**。
 - `lint` 与 `validate` 分界：`lint` = 语言/类型门（改代码就能红）；`validate` = 注册门全集 keep-going 聚合器（门段并行、test 串行，交卡前跑）。
-- 关键阻断门：`check:openapi`（Redocly errors-only 基线 0、模块化源 `spec/protocol/http/src/` bundle 与 SSE schema 校验）、
+- 关键阻断门：`check:openapi`（Redocly errors-only 基线 0、模块化源 `spec/protocol/http/src/` bundle 校验）、
   `check:migrations`（迁移编号）、`check:ports`（端口事实源）；其余见 `DEV-002 §5`。
 
 ## 门治理判据
