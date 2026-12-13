@@ -3,7 +3,6 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { i18n } from "../../../i18n";
-import { useAuthStore } from "../../../stores/auth";
 import { ORG_TREE_EXPANDED_KEY, orgUnitNames } from "../composables/useOrgUnitTree";
 
 /**
@@ -84,20 +83,6 @@ function happyHandler(url: URL) {
         return { status: 200, body: { members: MEMBERS } };
     }
     return { status: 200, body: { nodes: [], members: [] } };
-}
-
-function grantOrgWrites() {
-    const auth = useAuthStore();
-    auth.selfPermissionsStatus = "ready";
-    auth.selfPermissions = {
-        userId: "u-1",
-        instanceCapabilities: ["instance:admin"],
-        instancePermissions: [
-            { actionClass: "MANAGE_ROLES", resource: "*" },
-            { actionClass: "MANAGE_ORG_UNIT_MEMBERS", resource: "*" },
-        ],
-        workspaces: [],
-    };
 }
 
 /**
@@ -722,8 +707,12 @@ describe("OrgMembersView — member semantics", () => {
 
         await wrapper.get('[data-testid="org-member-workspace-scope-m-1"]').trigger("click");
         await flushPromises();
-        expect(document.body.querySelector('[data-testid="org-member-detail-workspaces"]')).toBeTruthy();
-        expect(document.body.querySelector('[data-testid="org-member-detail-change-role"]')).toBeNull();
+        expect(
+            document.body.querySelector('[data-testid="org-member-detail-workspaces"]'),
+        ).toBeTruthy();
+        expect(
+            document.body.querySelector('[data-testid="org-member-detail-change-role"]'),
+        ).toBeNull();
 
         wrapper.unmount();
     });

@@ -8,6 +8,8 @@ import {
     type Ref,
 } from "vue";
 import { logger } from "@/lib/logger";
+import { useSharedEventLeaderWire } from "./sharedEventLeaderWire";
+import { useSharedEventLeaderStorage } from "./sharedEventLeaderStorage";
 
 /**
  * 同一 channelKey 的多标签页共享一条上游连接。
@@ -98,12 +100,6 @@ export interface SharedEventLeader<T> {
     publish: (event: T) => void;
     start: () => void;
     stop: () => void;
-}
-
-interface LeaderRecord {
-    tabId: string;
-    nonce: string;
-    expiresAt: number;
 }
 
 const DEFAULTS = {
@@ -201,54 +197,20 @@ export function useSharedEventLeader<T>(
     const lockName = () => `${DEFAULTS.lockPrefix}${toValue(channelKey) ?? ""}`;
     const storageKey = () => `${DEFAULTS.lockPrefix}${toValue(channelKey) ?? ""}`;
 
-    function post(message: unknown) {
-        try {
-            channel?.postMessage(message);
-        } catch (error) {
-            log.warn(`${tag}_post_failed`, { error });
-        }
-    }
-
-    function sequenceOf(event: T): number | undefined {
-        return options.sequenceOf?.(event);
-    }
-
-    /** 单调去重 + 缺口检测（缺口语义：要求上层拉一次全量，绝不从 0 重放）。 */
-    function accept(event: T): { apply: boolean } {
-        const seq = sequenceOf(event);
-        if (seq === undefined) {
-            return { apply: true };
-        }
-        if (seq <= lastSeq.value) {
-            return { apply: false };
-        }
-        if (lastSeq.value > 0 && seq > lastSeq.value + 1 && gapEpisodes++ === 0) {
-            options.onResync?.("gap");
-        }
-        if (seq > peerSeqMax) {
-            peerSeqMax = seq;
-        }
-        lastSeq.value = seq;
-        return { apply: true };
-    }
-
-    function applyUpstream(event: T) {
-        if (!accept(event).apply) {
-            return;
-        }
-        options.onEvent?.(event, { source: "upstream" });
-        post({ type: "event", seq: lastSeq.value, payload: event });
-    }
-
-    /** leader 家族：三者都"自己持有上游"，其余（follower/acquiring/idle）不是。 */
-    function leaderLike(): boolean {
-        return (
-            role.value === "leader" ||
-            role.value === "storage-leader" ||
-            role.value === "degraded-local"
-        );
-    }
-
+    const wireOps = useSharedEventLeaderWire({
+        log,
+        tag,
+        options,
+        lastSeq,
+        role,
+        getChannel: () => channel,
+        getPeerSeqMax: () => peerSeqMax,
+        setPeerSeqMax: (value: number) => {
+            peerSeqMax = value;
+        },
+        incGapEpisodes: () => gapEpisodes++,
+    });
+    const { post, accept, applyUpstream, leaderLike } = wireOps;
     function becomeLeader(kind: "leader" | "storage-leader" | "degraded-local") {
         if (leaderLike()) {
             return;
@@ -312,105 +274,31 @@ export function useSharedEventLeader<T>(
     }
 
     /** 干净关闭时立刻交还锁，让 follower 不必等 TTL 过期（崩溃仍由 TTL 兜底）。 */
-    function releaseStorageLock() {
-        const current = readRecord();
-        if (current && current.nonce === nonce) {
-            try {
-                storage?.removeItem(storageKey());
-            } catch (error) {
-                log.warn(`${tag}_storage_remove_failed`, { error });
-            }
-        }
-        post({ type: "leader-released" });
-    }
-
-    function readRecord(): LeaderRecord | null {
-        if (!storage) {
-            return null;
-        }
-        try {
-            const raw = storage.getItem(storageKey());
-            if (!raw) {
-                return null;
-            }
-            const parsed = JSON.parse(raw) as Partial<LeaderRecord>;
-            if (
-                !parsed ||
-                typeof parsed.nonce !== "string" ||
-                typeof parsed.expiresAt !== "number"
-            ) {
-                return null;
-            }
-            return {
-                tabId: String(parsed.tabId ?? ""),
-                nonce: parsed.nonce,
-                expiresAt: parsed.expiresAt,
-            };
-        } catch (error) {
-            log.warn(`${tag}_storage_read_failed`, { error });
-            return null;
-        }
-    }
-
-    function writeRecord(expiresAt: number) {
-        if (!storage) {
-            return;
-        }
-        try {
-            storage.setItem(
-                storageKey(),
-                JSON.stringify({ tabId, nonce, expiresAt } satisfies LeaderRecord),
-            );
-        } catch (error) {
-            log.warn(`${tag}_storage_write_failed`, { error });
-        }
-    }
-
-    function jitter(): number {
-        const [min, max] = jitterMs;
-        return min + Math.floor(random() * Math.max(1, max - min));
-    }
-
-    /**
-     * storage 抢锁（design §2 的 7 步）：写自己的 nonce → 抖动 50–150ms → **二次比对**
-     * （只认"读回来还是我的 nonce"）→ 成功才当 leader。抖动 + 二次比对是为了让两个同时
-     * 判定过期的标签页不会双双当选（localStorage 没有 CAS）。
-     */
-    async function acquireStorageLock(): Promise<boolean> {
-        const token = ++acquireToken;
-        const existing = readRecord();
-        if (existing && existing.expiresAt > now() + skewMs) {
-            return false;
-        }
-        nonce = randomId();
-        writeRecord(now() + ttlMs);
-        await delay(jitter());
-        const after = readRecord();
-        const won = after?.nonce === nonce && token === acquireToken;
-        if (!won) {
-            return false;
-        }
-        becomeLeader("storage-leader");
-        return true;
-    }
-
-    function renewStorageLock() {
-        const current = readRecord();
-        if (current && current.nonce !== nonce) {
-            stepDown("storage-lost");
-            return;
-        }
-        writeRecord(now() + ttlMs);
-    }
-
-    function degradeLocal() {
-        log.warn(`${tag}_degraded_local`, {
-            channel: channelName(),
-            reason: "no_web_locks_and_no_broadcast_channel",
-        });
-        becomeLeader("degraded-local");
-    }
-
+    const storageOps = useSharedEventLeaderStorage({
+        log,
+        tag,
+        storage,
+        storageKey,
+        channelName,
+        tabId,
+        now,
+        random,
+        delay,
+        ttlMs,
+        skewMs,
+        jitterMs,
+        post,
+        becomeLeader,
+        stepDown,
+        newNonce: randomId,
+        getNonce: () => nonce,
+        setNonce: (value: string) => {
+            nonce = value;
+        },
+        getAcquireToken: () => acquireToken,
+        incAcquireToken: () => ++acquireToken,
+    });
+    const { acquireStorageLock, degradeLocal, releaseStorageLock, renewStorageLock } = storageOps;
     function onChannelMessage(event: { data: unknown }) {
         const message = event.data as {
             type?: string;

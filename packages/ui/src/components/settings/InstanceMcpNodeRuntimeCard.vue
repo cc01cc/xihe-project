@@ -207,7 +207,11 @@ const nodeProxyModeChanged = computed(
                 <pre
                     class="mt-1 max-h-32 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
                     data-testid="instance-node-runtime-action-error-detail"
-                >{{ [nodeRuntimeActionFailure.code, nodeRuntimeActionFailure.technicalDetail].filter(Boolean).join(": ") }}</pre>
+                    >{{
+                        [nodeRuntimeActionFailure.code, nodeRuntimeActionFailure.technicalDetail]
+                            .filter(Boolean)
+                            .join(": ")
+                    }}</pre>
             </CollapsibleContent>
         </Collapsible>
     </p>

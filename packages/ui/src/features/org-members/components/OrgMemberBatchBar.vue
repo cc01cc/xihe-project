@@ -63,7 +63,6 @@ function confirmRemove(): void {
     emit("remove");
     removeOpen.value = false;
 }
-
 </script>
 
 <template>
@@ -222,6 +221,5 @@ function confirmRemove(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
     </div>
 </template>

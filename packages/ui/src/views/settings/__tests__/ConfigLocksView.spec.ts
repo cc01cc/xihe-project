@@ -9,7 +9,7 @@ import ConfigLocksView from "../ConfigLocksView.vue";
 const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 beforeAll(() => {
-    Element.prototype.scrollIntoView = vi.fn<(argCount?: number) => void>();
+    Element.prototype.scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
 });
 
 afterAll(() => {
@@ -266,7 +266,7 @@ describe("ConfigLocksView · 域选择器迁移", () => {
         await input.setValue("任务");
         await flushPromises();
         await nextTick();
-        expect(input.element.value).toBe("任务");
+        expect((input.element as HTMLInputElement).value).toBe("任务");
 
         const options = wrapper.findAll('[role="option"]');
         expect(options).toHaveLength(1);

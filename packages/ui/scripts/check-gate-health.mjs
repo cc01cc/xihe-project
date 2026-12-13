@@ -14,9 +14,9 @@
  *
  * <p>豁免（写在门本体，不散落到文档）：`oxfmt` / `oxlint` 的输入面由 CLI 决定，
  * 没有「扫描集」语义（`oxlint` 空输入本身 exit 1），本门不重复判定；
- * `file-size` 的判定引擎在 `packages/xhkit/src/gates/file-size-shared.mts`，
- * 本门不改它——它的空输入实测 exit 0（缺陷已登记进矩阵，见证据
- * `empty-input-matrix.md` 第 3 行），在修复前只能作为已知豁免。</p>
+ * `file-size` 与 `hardcoded-aria` 两门已随实现下线（`4c67bbb2a` 删了 xhkit 的
+ * `file-size-shared.mts` 与 `vendored/check-hardcoded-aria.mts`，UI 侧同批摘链），
+ * 因此不再出现在下面的注册表里——注册表与 `package.json` 的链必须逐项一致。</p>
  *
  * <p>为什么元门不判其它门的 exit：lint 链本身就是 keep-going 跑全部门，红门各有归属卡；
  * 本门只判「规模读数」这一轴，否则它会因为别人的在办红而永久红、失去区分力。</p>
@@ -41,7 +41,7 @@ export const PACKAGE_JSON = join(UI_ROOT, "package.json");
 export const EXIT = Object.freeze({ PASS: 0, FAIL: 1, BAD_INPUT: 2 });
 
 /**
- * 18 门 + 本元门自身的注册表（id 必须与 `package.json` 的 `--gate "id=…"` 逐字相同）。
+ * 门清单 + 本元门自身的注册表（id 必须与 `package.json` 的 `--gate "id=…"` 逐字相同）。
  *
  * `scanned` = 从输出里解析「本次检查了多少个对象」的正则（第一个捕获组必须是数字）。
  * `exempt`  = 无法定义扫描集时写理由（门本体登记，不散落文档）。
@@ -56,9 +56,6 @@ export const GATE_REGISTRY = Object.freeze([
         id: "oxlint",
         exempt: "空输入本身 exit 1（`No files found to lint`），本门不重复判定",
     },
-    // file-size 已由「豁免」转实测：`srcFiles=0` ⇒ 空集，元门判 zero。
-    // 不加 extra（存量条数降到 0 是正常终态，不能当判据强度）。
-    { id: "file-size", scanned: /srcFiles=(\d+)/ },
     { id: "value-namespace", scanned: /scanned=(\d+)/ },
     { id: "e2e-time-named-dirs", scanned: /scanned=(\d+)/ },
     { id: "agents-md-budget", scanned: /scanned=(\d+) bytes=/ },
@@ -66,7 +63,7 @@ export const GATE_REGISTRY = Object.freeze([
     { id: "i18n-key-invariant", scanned: /domains=(\d+) total=/, extra: /total=(\d+)/ },
     { id: "no-internal-terms", scanned: /strings=(\d+) locales=/ },
     { id: "ui-locale", scanned: /scanned=(\d+) files/ },
-    { id: "hardcoded-aria", scanned: /\((\d+) file\(s\) scanned\)/ },
+    { id: "vue-block", scanned: /scanned=(\d+) files/ },
     { id: "form-validation", scanned: /files=(\d+) controlled=/ },
     { id: "atom-display", scanned: /scanned=(\d+) raw atom/ },
     { id: "filetree-ia", scanned: /domains=(\d+) roots=/ },
@@ -245,6 +242,12 @@ function runGate(gate) {
         windowsHide: true,
         timeout: 300_000,
         maxBuffer: 32 * 1024 * 1024,
+        // 子进程默认拿不到 pnpm 注入的 PATH，直起 oxfmt/oxlint 会报 "不是内部或外部命令"；
+        // 显式补 node_modules/.bin，否则这两道门的读数只是"命令找不到"，不是真实判定。
+        env: {
+            ...process.env,
+            PATH: join(UI_ROOT, "node_modules", ".bin") + ";" + (process.env.PATH ?? ""),
+        },
     });
     return {
         exit: result.status,
@@ -257,20 +260,21 @@ export function loadChain() {
     return loadChainFrom(PACKAGE_JSON);
 }
 
-/** 从给定 package.json 路径解析链（合并 `scripts.lint` 与可选 `scripts["lint:hygiene"]`）。 */
+/** 从给定 package.json 路径解析链。**只读 `scripts.lint`**。 */
 export function loadChainFrom(pkgPath) {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
     const lintScript = pkg?.scripts?.lint;
     if (typeof lintScript !== "string" || lintScript.length === 0) {
         return { error: "package.json 没有 scripts.lint" };
     }
-    const hygieneScript =
-        typeof pkg?.scripts?.["lint:hygiene"] === "string" ? pkg.scripts["lint:hygiene"] : "";
-    const combined = hygieneScript ? `${lintScript} ${hygieneScript}` : lintScript;
-    const chainIds = parseLintChain(combined);
+    // 曾经把 `scripts["lint:hygiene"]` 也并进来再比对：两组子集合并后正好凑满注册表，
+    // 于是 7 道只存在于 lint:hygiene 的门被读成「已在链上」，元门照样 PASS —— 这正是
+    // 「3 道红门在 CI 路径上静默不跑」的同形缺陷。比对对象只能是真正要跑的那条链，
+    // `lint:hygiene` 保留为单跑子集，不参与链/注册表比对。
+    const chainIds = parseLintChain(lintScript);
     // 门命令行从链里取（而不是在注册表里再抄一份），保证「跑的」与「登记的」是同一份。
     const commands = new Map();
-    for (const match of combined.matchAll(/--gate\s+"([^"]+)"/g)) {
+    for (const match of lintScript.matchAll(/--gate\s+"([^"]+)"/g)) {
         const raw = match[1];
         const i = raw.indexOf("=");
         commands.set(raw.slice(0, i).trim(), raw.slice(i + 1).trim());

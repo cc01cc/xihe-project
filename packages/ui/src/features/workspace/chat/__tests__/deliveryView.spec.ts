@@ -87,8 +87,9 @@ describe("resolveDelivery", () => {
         const worker = { ...ALPHA, participantId: "part-worker", displayName: "WorkerA" };
         const content = "@WorkerA 复验";
         expect(mentionParticipantIds(content, [worker])).toEqual(["part-worker"]);
-        expect(resolveDelivery({ ...base, roster: [worker], content, delivery: { unresolved: [] } }))
-            .toEqual({ to: [], mentions: ["WorkerA"], cc: [], unresolved: [] });
+        expect(
+            resolveDelivery({ ...base, roster: [worker], content, delivery: { unresolved: [] } }),
+        ).toEqual({ to: [], mentions: ["WorkerA"], cc: [], unresolved: [] });
     });
 
     it("renders the three states with display names, deduping @ out of the cc list", () => {

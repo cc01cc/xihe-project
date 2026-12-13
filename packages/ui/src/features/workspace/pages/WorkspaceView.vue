@@ -42,6 +42,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { createMobileAuxToggles, type MobileAuxTab } from "./workspaceMobileAux";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 
 const route = useRoute(),
@@ -84,7 +85,7 @@ const showCreateDialog = ref(false);
 const showMobileFiles = ref(false),
     showMobileChanges = ref(false),
     mobileChatOpen = ref(false),
-    mobileAuxTab = ref<"monitor" | "changes" | "members" | "notes">("monitor");
+    mobileAuxTab = ref<MobileAuxTab>("monitor");
 const showAgentSelection = ref(false),
     workspaceAgents = ref<WorkspaceAgentBinding[]>([]);
 const selectedAgentPrincipalId = ref(""),
@@ -94,57 +95,12 @@ const selectedAgentPrincipalId = ref(""),
 // The file tree and the right dock (code / changes / monitor) live in
 // `WorkspaceWorkbench`; this page is data assembly + dialogs + the routed
 // center content. Dock state is per workspace and survives session switches.
-function handleToggleChanges() {
-    if (isMobileViewport.value) {
-        if (showMobileChanges.value && mobileAuxTab.value === "changes") {
-            showMobileChanges.value = false;
-            return;
-        }
-        mobileAuxTab.value = "changes";
-        showMobileChanges.value = true;
-    }
-}
-
-function handleToggleNotes() {
-    if (isMobileViewport.value) {
-        if (showMobileChanges.value && mobileAuxTab.value === "notes") {
-            showMobileChanges.value = false;
-            return;
-        }
-        mobileAuxTab.value = "notes";
-        showMobileChanges.value = true;
-    }
-}
-
-// the right-panel Monitor is the Chat default view.
-function handleToggleMonitor() {
-    if (isMobileViewport.value) {
-        if (showMobileChanges.value && mobileAuxTab.value === "monitor") {
-            showMobileChanges.value = false;
-            return;
-        }
-        mobileAuxTab.value = "monitor";
-        showMobileChanges.value = true;
-    }
-}
-
-/**
- * 溢出菜单的成员入口（**保留作兜底**，落点不变）。
- *
- * 主入口是标题区的「头像堆叠 + 人数 + @N」→ `MobileMembersSheet`（独立高 sheet）。
- * 这里仍走 aux tab：既有 e2e 覆盖这条路径，两个入口最终复用**同一个**
- * `SessionParticipantsPanel`。
- */
-function handleToggleMembers() {
-    if (isMobileViewport.value) {
-        if (showMobileChanges.value && mobileAuxTab.value === "members") {
-            showMobileChanges.value = false;
-            return;
-        }
-        mobileAuxTab.value = "members";
-        showMobileChanges.value = true;
-    }
-}
+const {
+    toggleChanges: handleToggleChanges,
+    toggleNotes: handleToggleNotes,
+    toggleMonitor: handleToggleMonitor,
+    toggleMembers: handleToggleMembers,
+} = createMobileAuxToggles({ isMobileViewport, showMobileChanges, mobileAuxTab });
 
 function handleWorkspaceCreated(id: string) {
     router.push(workspacePath(id));

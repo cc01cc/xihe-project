@@ -365,7 +365,7 @@ describe("ProviderHub credential binding", () => {
 
 // ── Q3：创建弹窗改用栈内 Dialog 原语，验证滚动锁 / dialog 语义 / 背景 AT 不可达 ──
 // 当前产品契约：连接编辑是 master-detail 就地编辑，不再走 modal。这里保留
-    // dialog 原语断言只覆盖仍在使用的**新建连接**弹窗（provider-connection-modal）。
+// dialog 原语断言只覆盖仍在使用的**新建连接**弹窗（provider-connection-modal）。
 describe("Q3 dialog primitive", () => {
     afterEach(() => {
         document.body.innerHTML = "";
@@ -727,7 +727,7 @@ describe("walkthrough (banner / terms / sibling nav)", () => {
     it("并域后不再渲染组页回跳/兄弟域锚点（组页机制已删）", async () => {
         const wrapper = mount(ProviderHub, { props: { scope: "INSTANCE", layer: "instance" } });
         await flushPromises();
-    // 原 P3 的「回组页 + 兄弟域锚点」是并域前的临时补丁；一域一页后
+        // 原 P3 的「回组页 + 兄弟域锚点」是并域前的临时补丁；一域一页后
         // model-config 自身就是那一页，兄弟域不再存在 ⇒ 组件退场（不是隐藏）。
         expect(wrapper.find('[data-testid="provider-sibling-nav"]').exists()).toBe(false);
         wrapper.unmount();

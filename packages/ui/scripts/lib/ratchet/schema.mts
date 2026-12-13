@@ -10,12 +10,12 @@
  * Exit codes come from the kernel so no gate re-decides what 2 and 3 mean.
  */
 
-import { EXIT_CODES, readJson, writeJson } from '../kernel/index.mts';
+import { EXIT_CODES, readJson, writeJson } from "../kernel/index.mts";
 
-export const BASELINE_SCHEMA = 'xh-baseline/v1';
+export const BASELINE_SCHEMA = "xh-baseline/v1";
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
+    return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** Default projection: `entries` when present, otherwise the whole document. */
@@ -86,23 +86,27 @@ export function loadEnvelope(options: LoadEnvelopeOptions): BaselineEnvelope {
     try {
         doc = readJson(options.file);
     } catch (cause) {
-        if (isPlainObject(cause) && cause.code === 'ENOENT') {
+        if (isPlainObject(cause) && cause.code === "ENOENT") {
             if (!options.allowMissing) {
-                return { ...base, error: 'E_BASELINE_MISSING', entries: project({}) };
+                return { ...base, error: "E_BASELINE_MISSING", entries: project({}) };
             }
             return { ...base, ok: true, missing: true, error: null, exitCode: EXIT_CODES.OK };
         }
-        return { ...base, error: 'E_BASELINE_PARSE', detail: String(isPlainObject(cause) && cause.message ? cause.message : cause) };
+        return {
+            ...base,
+            error: "E_BASELINE_PARSE",
+            detail: String(isPlainObject(cause) && cause.message ? cause.message : cause),
+        };
     }
 
     if (!isPlainObject(doc)) {
-        return { ...base, error: 'E_BASELINE_SHAPE', detail: 'top level is not a JSON object' };
+        return { ...base, error: "E_BASELINE_SHAPE", detail: "top level is not a JSON object" };
     }
 
     const entries = project(doc);
     const count = countEntries(entries);
     if (options.requireNonEmpty && count === 0) {
-        return { ...base, error: 'E_BASELINE_EMPTY', entries, count: 0, doc };
+        return { ...base, error: "E_BASELINE_EMPTY", entries, count: 0, doc };
     }
 
     return {
@@ -111,8 +115,8 @@ export function loadEnvelope(options: LoadEnvelopeOptions): BaselineEnvelope {
         exitCode: EXIT_CODES.OK,
         missing: false,
         legacy: doc.schema !== BASELINE_SCHEMA,
-        schema: typeof doc.schema === 'string' ? doc.schema : null,
-        generatedAt: typeof doc.generatedAt === 'string' ? doc.generatedAt : null,
+        schema: typeof doc.schema === "string" ? doc.schema : null,
+        generatedAt: typeof doc.generatedAt === "string" ? doc.generatedAt : null,
         entries,
         doc,
         count,
@@ -130,7 +134,10 @@ export interface BuildEnvelopeOptions {
     schema?: string;
 }
 
-export function buildEnvelope(entries: unknown, options: BuildEnvelopeOptions = {}): Record<string, unknown> {
+export function buildEnvelope(
+    entries: unknown,
+    options: BuildEnvelopeOptions = {},
+): Record<string, unknown> {
     const { generatedAt, extras = {}, schema = BASELINE_SCHEMA } = options;
     return { ...extras, schema, generatedAt, entries };
 }
@@ -141,12 +148,15 @@ export function buildEnvelope(entries: unknown, options: BuildEnvelopeOptions = 
  * was narrowed) passes this through instead of re-typing the text, so drift in
  * that prose cannot happen silently.
  */
-export function extractExtras(doc: unknown, options: { entriesKey?: string } = {}): Record<string, unknown> {
-    const { entriesKey = 'entries' } = options;
+export function extractExtras(
+    doc: unknown,
+    options: { entriesKey?: string } = {},
+): Record<string, unknown> {
+    const { entriesKey = "entries" } = options;
     if (!isPlainObject(doc)) return {};
     const extras: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(doc)) {
-        if (key === 'schema' || key === 'generatedAt' || key === entriesKey) continue;
+        if (key === "schema" || key === "generatedAt" || key === entriesKey) continue;
         extras[key] = value;
     }
     return extras;
@@ -156,7 +166,11 @@ export function extractExtras(doc: unknown, options: { entriesKey?: string } = {
  * Write an envelope deterministically: UTF-8 without BOM, LF, one trailing
  * newline, caller-chosen indent (existing gates differ between 2 and 4).
  */
-export function writeEnvelope(file: string, value: unknown, options: { indent?: number } = {}): string {
+export function writeEnvelope(
+    file: string,
+    value: unknown,
+    options: { indent?: number } = {},
+): string {
     const { indent = 4 } = options;
     return writeJson(file, value, { indent });
 }

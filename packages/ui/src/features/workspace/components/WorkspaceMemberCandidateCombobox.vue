@@ -19,8 +19,7 @@ import { CheckIcon } from "@lucide/vue";
 /**
  * 添加成员的实时搜索候选框。
  *
- * <p>为什么是独立组件：宿主 `WorkspaceMembersPanel.vue` 已有 197 行且受
- * `check-file-size` 的「只许变小」约束；搜索的状态机（去抖、过期响应丢弃、键盘高亮）
+ * <p>为什么是独立组件：宿主 `WorkspaceMembersPanel.vue` 已有 197 行；搜索的状态机（去抖、过期响应丢弃、键盘高亮）
  * 全部收在这里，宿主只做一行 v-model 接线。</p>
  *
  * <p>为什么用 reka 的 ComboboxRoot 而不是 SearchableCombobox：后者是「点开弹层后

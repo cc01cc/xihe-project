@@ -270,10 +270,7 @@ onMounted(() => {
                             {{ t("settings.auditRequestId") }}
                         </dt>
                         <dd class="mt-1 break-all font-mono text-xs">
-                            {{
-                                selectedEntry.requestId ||
-                                t("settings.auditRequestIdUnavailable")
-                            }}
+                            {{ selectedEntry.requestId || t("settings.auditRequestIdUnavailable") }}
                         </dd>
                     </div>
                     <div class="sm:col-span-2">

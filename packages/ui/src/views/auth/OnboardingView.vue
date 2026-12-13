@@ -10,6 +10,7 @@ import { logger } from "../../lib/logger";
 import { Download, Sun } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
+import OnboardingProviderSummary from "./OnboardingProviderSummary.vue";
 import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
 import ResourceReadinessPanel from "../../components/resources/ResourceReadinessPanel.vue";
 import { Button } from "../../components/ui/button";
@@ -426,43 +427,13 @@ async function installMcpRuntime(): Promise<void> {
                     class="min-h-0 space-y-4 overflow-y-auto pr-1"
                     :class="providerModel ? 'max-h-[45dvh] lg:max-h-none' : ''"
                 >
-                    <template v-if="providerModel">
-                        <div
-                            data-testid="onboarding-provider-summary"
-                            class="space-y-2 rounded-md border bg-muted/20 p-3"
-                        >
-                            <p role="status" class="text-sm">
-                                {{ t("onboarding.providerWizardReady", { model: providerModel }) }}
-                            </p>
-                            <p
-                                v-if="welcomeLandingBusy"
-                                role="status"
-                                data-testid="onboarding-provider-entering"
-                                class="flex items-center gap-2 text-xs text-muted-foreground"
-                            >
-                                <Loader2 class="size-3.5" aria-hidden="true" />
-                                {{ t("onboarding.providerWizardEntering") }}
-                            </p>
-                        </div>
-                        <p
-                            v-if="welcomeLandingError"
-                            role="alert"
-                            data-testid="onboarding-provider-welcome-error"
-                            class="rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive"
-                        >
-                            {{ welcomeLandingError }}
-                        </p>
-                        <button
-                            v-if="welcomeLandingError"
-                            type="button"
-                            data-testid="onboarding-provider-finish"
-                            class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
-                            :disabled="welcomeLandingBusy"
-                            @click="finishProviderSetup"
-                        >
-                            {{ t("onboarding.providerWizardRetryEnter") }}
-                        </button>
-                    </template>
+                    <OnboardingProviderSummary
+                        v-if="providerModel"
+                        :provider-model="providerModel"
+                        :welcome-landing-busy="welcomeLandingBusy"
+                        :welcome-landing-error="welcomeLandingError"
+                        @finish="finishProviderSetup"
+                    />
                     <form v-else class="space-y-4" @submit.prevent="saveProviderKey">
                         <label class="block text-sm font-medium" for="first-run-provider-key">
                             {{ t("onboarding.providerWizardKey") }}

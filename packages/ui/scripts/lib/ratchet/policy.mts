@@ -15,9 +15,9 @@
  * decides, which the migration explicitly forbids.
  */
 
-import { EXIT_CODES } from '../kernel/index.mts';
+import { EXIT_CODES } from "../kernel/index.mts";
 
-import { countEntries, isPlainObject, projectEntries } from './schema.mts';
+import { countEntries, isPlainObject, projectEntries } from "./schema.mts";
 
 /** `entries` as a plain key -> number map; non-count shapes come back null. */
 export function asCountMap(entries: unknown): Record<string, number> | null {
@@ -25,7 +25,7 @@ export function asCountMap(entries: unknown): Record<string, number> | null {
     if (!isPlainObject(value)) return null;
     const out: Record<string, number> = {};
     for (const [key, count] of Object.entries(value)) {
-        if (typeof count !== 'number') return null;
+        if (typeof count !== "number") return null;
         out[key] = count;
     }
     return out;
@@ -48,7 +48,7 @@ export interface CountDiff {
 }
 
 export interface JudgePolicy {
-    mode?: 'enforce' | 'reportOnly';
+    mode?: "enforce" | "reportOnly";
     failOnRemoved?: boolean;
     allStaleIsFailure?: boolean;
 }
@@ -121,11 +121,11 @@ export function diffCounts(before: unknown, after: unknown): CountDiff {
  * a gate opts down by naming the relaxation, never by leaving the field unset.
  */
 export function decide(diff: CountDiff, policy: JudgePolicy = {}): JudgeResult {
-    const mode = policy.mode ?? 'enforce';
-    if (mode === 'reportOnly') {
+    const mode = policy.mode ?? "enforce";
+    if (mode === "reportOnly") {
         return {
             exitCode: EXIT_CODES.OK,
-            report: { verdict: 'REPORT_ONLY', blocking: [], diff },
+            report: { verdict: "REPORT_ONLY", blocking: [], diff },
         };
     }
     const blocking = [...diff.added, ...diff.loosened];
@@ -137,33 +137,33 @@ export function decide(diff: CountDiff, policy: JudgePolicy = {}): JudgeResult {
     if (blocking.length > 0) {
         return {
             exitCode: EXIT_CODES.FAIL,
-            report: { verdict: 'GROWTH', blocking, diff },
+            report: { verdict: "GROWTH", blocking, diff },
         };
     }
     if (allStale) {
         return {
             exitCode: EXIT_CODES.FAIL,
-            report: { verdict: 'ALL_STALE', blocking: diff.removed, diff },
+            report: { verdict: "ALL_STALE", blocking: diff.removed, diff },
         };
     }
     if (failOnRemoval && diff.removed.length > 0) {
         return {
             exitCode: EXIT_CODES.FAIL,
-            report: { verdict: 'REMOVED', blocking: diff.removed, diff },
+            report: { verdict: "REMOVED", blocking: diff.removed, diff },
         };
     }
     return {
         exitCode: EXIT_CODES.OK,
-        report: { verdict: 'WITHIN_BASELINE', blocking: [], diff },
+        report: { verdict: "WITHIN_BASELINE", blocking: [], diff },
     };
 }
 
 /** True when `path` falls under one of `prefixes` (posix, prefix-segment aware). */
 export function matchesScope(target: string, prefixes: readonly string[]): boolean {
-    const path = String(target).replaceAll('\\', '/');
+    const path = String(target).replaceAll("\\", "/");
     return prefixes.some((raw) => {
-        const prefix = String(raw).replaceAll('\\', '/').replace(/\/+$/, '');
-        if (prefix === '') return true;
+        const prefix = String(raw).replaceAll("\\", "/").replace(/\/+$/, "");
+        if (prefix === "") return true;
         return path === prefix || path.startsWith(`${prefix}/`);
     });
 }
@@ -218,13 +218,17 @@ export interface PlanWriteResult {
  *   entries: object, changed: object[], unchanged: object[], dropped: object[],
  *   refusedForeign: object[]}}
  */
-export function planWrite(previous: unknown, current: unknown, plan: WritePlan = {}): PlanWriteResult {
+export function planWrite(
+    previous: unknown,
+    current: unknown,
+    plan: WritePlan = {},
+): PlanWriteResult {
     const before = asCountMap(previous) ?? {};
     const after = asCountMap(current) ?? {};
     const emptyResult: PlanWriteResult = {
         allowed: false,
         exitCode: EXIT_CODES.USAGE,
-        reason: 'E_BASELINE_EMPTY_SCAN',
+        reason: "E_BASELINE_EMPTY_SCAN",
         entries: before,
         changed: [],
         unchanged: [],
@@ -240,7 +244,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
         return {
             allowed: false,
             exitCode: EXIT_CODES.FAIL,
-            reason: 'E_ABSORB_SCOPE_MISSING',
+            reason: "E_ABSORB_SCOPE_MISSING",
             entries: before,
             changed: [],
             unchanged: Object.entries(before).map(([key, count]) => ({ key, count })),
@@ -252,7 +256,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
         return {
             allowed: false,
             exitCode: EXIT_CODES.USAGE,
-            reason: 'E_WRITE_ALL_NEEDS_REASON',
+            reason: "E_WRITE_ALL_NEEDS_REASON",
             entries: before,
             changed: [],
             unchanged: [],
@@ -261,12 +265,14 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
         };
     }
 
-    const unknown = only ? only.filter((key) => !Object.hasOwn(before, key) && !Object.hasOwn(after, key)) : [];
+    const unknown = only
+        ? only.filter((key) => !Object.hasOwn(before, key) && !Object.hasOwn(after, key))
+        : [];
     if (unknown.length > 0) {
         return {
             allowed: false,
             exitCode: EXIT_CODES.FAIL,
-            reason: 'E_ONLY_UNKNOWN',
+            reason: "E_ONLY_UNKNOWN",
             unknown,
             entries: before,
             changed: [],
@@ -319,7 +325,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
         return {
             allowed: false,
             exitCode: EXIT_CODES.REFUSED,
-            reason: 'E_FOREIGN_GROWTH',
+            reason: "E_FOREIGN_GROWTH",
             entries: before,
             changed: [],
             unchanged: [],
@@ -345,7 +351,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
         return {
             allowed: false,
             exitCode: EXIT_CODES.FAIL,
-            reason: 'E_ABSORB_EMPTY',
+            reason: "E_ABSORB_EMPTY",
             entries: before,
             changed: [],
             unchanged,
@@ -362,7 +368,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
             return {
                 allowed: false,
                 exitCode: EXIT_CODES.FAIL,
-                reason: 'E_ABSORB_OVER_THRESHOLD',
+                reason: "E_ABSORB_OVER_THRESHOLD",
                 over,
                 entries: before,
                 changed: [],
@@ -389,7 +395,7 @@ export function planWrite(previous: unknown, current: unknown, plan: WritePlan =
 export function entryPath(key: string, plan: WritePlan = {}): string {
     if (plan.keyPath) return plan.keyPath(key);
     const first = String(key).split(/[|]/)[0];
-    return first.split(':')[0] as string;
+    return first.split(":")[0] as string;
 }
 
 /** Structural guard: an empty scan set or empty baseline is never green. */
@@ -399,7 +405,7 @@ export function structuralCheck(
 ): { ok: boolean; exitCode: number; failures: string[] } {
     const failures: string[] = [];
     for (const [name, value] of Object.entries(values)) {
-        if (typeof value === 'number' && value === 0) failures.push(name);
+        if (typeof value === "number" && value === 0) failures.push(name);
         if (Array.isArray(value) && value.length === 0) failures.push(name);
     }
     if (failures.length === 0) {

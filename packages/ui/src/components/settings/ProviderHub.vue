@@ -6,14 +6,13 @@ import { createProviderHubLabels, createVerifyTimeoutWatcher } from "./providerH
 import { request } from "../../composables/api";
 import { toast } from "vue-sonner";
 import { logger } from "../../lib/logger";
-import type { ProviderCatalog, CatalogModel } from "../../types/provider";
+import type { ProviderCatalog } from "../../types/provider";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import type { CredentialSummary } from "../../types";
 import { Button } from "../ui/button";
 import { AlertTriangle, Search } from "@lucide/vue";
 import {
-    chatModelNamesOf,
     inspectModelDiscoveryUrl,
     type ConnectionTypeImpact,
     type DeleteImpact,
@@ -34,6 +33,7 @@ import type { ProviderResourceLimitsDraft } from "./provider-hub/ProviderConnect
 import ProviderConnectionList from "./provider-hub/ProviderConnectionList.vue";
 import ProviderDeleteDialog from "./provider-hub/ProviderDeleteDialog.vue";
 import { useProviderModelBindings } from "./provider-hub/useProviderModelBindings";
+import { useProviderHubCatalog } from "./provider-hub/useProviderHubCatalog";
 import { useProviderConnections } from "./provider-hub/useProviderConnections";
 import type {
     ProviderConnection,
@@ -258,89 +258,43 @@ const savingDefault = ref(false),
         >
     >({});
 
-const connectedProviderIds = computed(
-    () => new Set(connections.value.map((connection) => connection.providerId)),
-);
-
-const connectionGroups = computed(() => {
-    const query = search.value.trim().toLowerCase();
-    const groups = new Map<string, ProviderConnection[]>();
-    for (const connection of connections.value) {
-        if (defaultConnection.value && connection.id === defaultConnection.value.id) continue;
-        if (
-            query &&
-            !`${connection.providerId} ${connection.connectionKey} ${connection.label} ${connection.scope}`
-                .toLowerCase()
-                .includes(query)
-        )
-            continue;
-        const items = groups.get(connection.providerId) ?? [];
-        items.push(connection);
-        groups.set(connection.providerId, items);
-    }
-    return Array.from(groups, ([providerId, items]) => ({ providerId, items }));
+/** 目录派生（分组 / 当前连接 / 模型目录 / dirty / 拉取）在 `useProviderHubCatalog`。 */
+/** `loadModels` 由 `useProviderModelBindings` 提供，而它又依赖本调用的 `activeConnection`：
+ * 用一次性委托打破先有鸡还是先有蛋（`pullModels` 只在用户点拉取时调用）。 */
+let loadModelsDelegate: () => Promise<void> = () => Promise.resolve();
+const {
+    connectedProviderIds,
+    connectionGroups,
+    activeConnection,
+    activeProvider,
+    activeModelCount,
+    activeModels,
+    activeHasChatModels,
+    isDefaultConnectionActive,
+    displayModels,
+    draftDirty,
+    activeModelDetails,
+    orphanNotice,
+    pullingModels,
+    pulledModelCount,
+    needsKeyConnections,
+    chatModelsOf,
+    pullModels,
+} = useProviderHubCatalog({
+    providers,
+    connections,
+    search,
+    defaultConnection,
+    storedProfile,
+    selectedConnectionId,
+    editingConnection,
+    modelCatalogs,
+    modelsError,
+    paramDrafts,
+    storedModelParams,
+    t,
+    loadModels: () => loadModelsDelegate(),
 });
-const activeConnection = computed(() => {
-    const visible = connectionGroups.value.flatMap((group) => group.items),
-        pinned = defaultConnection.value,
-        pool = pinned ? [pinned, ...visible] : visible;
-    return pool.find((connection) => connection.id === selectedConnectionId.value) ?? pool[0];
-});
-const activeProvider = computed(
-    () =>
-        providers.value.find((provider) => provider.id === activeConnection.value?.providerId) ??
-        null,
-);
-const activeModelCatalog = computed(() => {
-    const connection = activeConnection.value;
-    if (!connection) return null;
-    const catalog = modelCatalogs.value[connection.id];
-    return catalog?.connectionId === connection.id ? catalog : null;
-});
-const activeModelCount = computed(() => activeModelCatalog.value?.models.length ?? 0);
-const activeModels = computed(() => {
-    const connection = activeConnection.value;
-    if (!connection) return [];
-    const catalog = modelCatalogs.value[connection.id];
-    if (catalog?.connectionId === connection.id) return catalog.models.map((model) => model.name);
-    return connection.modelDiscovery === "manual" ? connection.manualModels : [];
-});
-const activeHasChatModels = computed(
-    () => !!activeConnection.value && (activeModelCatalog.value?.models.length ?? 0) > 0,
-);
-const isDefaultConnectionActive = computed(
-    () => !!defaultConnection.value && activeConnection.value?.id === defaultConnection.value.id,
-);
-const displayModels = computed(() => {
-    const models = [...activeModels.value];
-    if (!isDefaultConnectionActive.value) return models;
-    const pinnedModel = storedProfile.value?.model,
-        index = models.indexOf(pinnedModel ?? "");
-    if (pinnedModel && index > 0) {
-        models.splice(index, 1);
-        models.unshift(pinnedModel);
-    } else if (pinnedModel && index === -1) {
-        models.unshift(pinnedModel);
-    }
-    return models;
-});
-function parseParamValue(raw: string | number): number | undefined {
-    const trimmed = String(raw).trim();
-    if (!trimmed) return undefined;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : undefined;
-}
-const draftDirty = computed(() =>
-    Object.entries(paramDrafts).some(([model, draft]) => {
-        if (!draft) return false;
-        const stored = storedModelParams.value[model] ?? {};
-        return (
-            parseParamValue(draft.maxTokens) !== stored.maxTokens ||
-            parseParamValue(draft.temperature) !== stored.temperature ||
-            parseParamValue(draft.timeout) !== stored.timeout
-        );
-    }),
-);
 watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
 onBeforeUnmount(() => {
     emit("dirty", false);
@@ -367,51 +321,6 @@ watch(
         }
     },
 );
-const activeModelDetails = computed<Record<string, CatalogModel>>(() => {
-    const connection = activeConnection.value;
-    if (!connection) return {};
-    const catalog = modelCatalogs.value[connection.id];
-    if (catalog?.connectionId !== connection.id) return {};
-    return Object.fromEntries(catalog.models.map((model) => [model.name, model]));
-});
-const orphanNotice = computed(() => {
-    if (modelsError.value) return t("settings.providerHub.orphanNoticeError");
-    return activeConnection.value?.operation === "chat"
-        ? t("settings.providerHub.orphanNoticeChat")
-        : t("settings.providerHub.orphanNoticeOther");
-});
-const pullingModels = ref(false);
-const pulledModelCount = computed(() => {
-    const connection = editingConnection.value;
-    if (!connection) return 0;
-    const catalog = modelCatalogs.value[connection.id];
-    if (catalog?.connectionId !== connection.id) return 0;
-    return catalog.models.length;
-});
-
-const needsKeyConnections = computed(() =>
-    connections.value.filter((connection) => {
-        const provider = providers.value.find((item) => item.id === connection.providerId);
-        const credential = provider?.credential;
-        const required =
-            !!credential && credential.type !== "none" && credential.required !== false;
-        return required && !connection.hasKey && !connection.credentialId;
-    }),
-);
-
-function chatModelsOf(connection: ProviderConnection): string[] {
-    return chatModelNamesOf(connection, modelCatalogs.value);
-}
-
-async function pullModels() {
-    if (pullingModels.value) return;
-    pullingModels.value = true;
-    try {
-        await loadModels();
-    } finally {
-        pullingModels.value = false;
-    }
-}
 
 const {
     connectionDefaults,
@@ -455,6 +364,8 @@ const {
     savingParams,
     storedModelParams,
 });
+/** bindings 就绪后再接上真实实现（见上面的 `loadModelsDelegate`）。 */
+loadModelsDelegate = loadModels;
 
 /**
  * 一条连接下可用于对话的模型名。**：改为委托唯一口径**

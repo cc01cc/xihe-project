@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, inject, nextTick, watch } from "vue";
+import { ref, computed, inject, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useWorkspaceStore } from "../../stores/workspace";
@@ -35,46 +35,20 @@ import { useDelegationSpawn } from "./input-area/useDelegationSpawn";
 import { useComposerMeta } from "./input-area/useComposerMeta";
 import { useToolbarActions } from "./input-area/useToolbarActions";
 import { useTriggerMenu } from "./input-area/useTriggerMenu";
+import {
+    composerTriggerFor,
+    sendDisabledFor,
+    triggerKeyActionFor,
+} from "./input-area/inputAreaEditing";
+import { submitComposer } from "./input-area/inputAreaSubmit";
+import { composerEditor } from "./input-area/inputAreaEditor";
+import { useComposerSessionSync, useComposerStatus } from "./input-area/useComposerStatus";
 
-const props = defineProps<{
-    sessionId: string;
-    isStreaming?: boolean;
-    queueMode?: boolean;
-    /** B1-04: why queue mode is on — a live turn, a paused queue, or only queued items. */
-    queueNotice?: "running" | "paused" | "queued" | "full" | null;
-    queueFull?: boolean;
-    queuePaused?: boolean;
-    queueSubmitting?: boolean;
-    queueActionBusy?: boolean;
-}>();
+import type { InputAreaEmits, InputAreaProps } from "./input-area/inputAreaContract";
 
-const emit = defineEmits<{
-    send: [
-        content: string,
-        attachments?: AttachmentFile[],
-        asParticipantId?: string,
-        cc?: string[],
-        toParticipantIds?: string[],
-        /** 草稿代次（内容一变就 +1，含清空）—— 幂等键槽据此判断「这是不是同一份稿」。 */
-        draftRevision?: number,
-    ];
-    queue: [
-        content: string,
-        attachments?: AttachmentFile[],
-        asParticipantId?: string,
-        cc?: string[],
-        toParticipantIds?: string[],
-        /** 草稿代次，见 send 的同名字段。 */
-        draftRevision?: number,
-    ];
-    stop: [];
-    /**
-     * 模型 chip 是可点入口：未绑定去绑定连接，已绑定去核对当前路由。
-     * 落点不由本组件拼路由：`settingsIa.settingsDomainPath("user", "model-config")` 是唯一稳妥的
-     * 构造方式，宿主页（ChatPanel 的 openProviderSettings）已经用过它一次。
-     */
-    settings: [];
-}>();
+const props = defineProps<InputAreaProps>();
+
+const emit = defineEmits<InputAreaEmits>();
 
 const { t } = useI18n();
 
@@ -182,37 +156,22 @@ const {
     currentUserId,
 });
 
-// 名册恒含人类 owner，所以「有没有参与者」不等于「能不能发送」。
-// 没有未停用的 AGENT 行 = 没有能作答的收件人；`participants === null` 是未加载，不当成空。
-const noAgentRecipient = computed(
-    () =>
-        participantsStore.sessionId === props.sessionId &&
-        participantsStore.participants !== null &&
-        !participantsStore.hasAgentRecipient,
-);
-
-watch(
-    () => props.sessionId,
-    (id) => {
-        // to/cc 是草稿级纯前端状态：换会话即重置，绝不跨会话残留。
+useComposerSessionSync({
+    sessionId: () => props.sessionId,
+    settledWorkspaceId: () => settledChatWorkspaceId.value,
+    resetRecipients: () => {
         resetCc();
         resetTo();
-        // 深链「不可满足」提示同理 —— 它是给这次深链的读者看的，换会话即失效。
-        unsatRecipients.value = [];
-        void participantsStore.ensureLoaded(id ?? null);
-        // 来源判定要「名册 + 工作区主体默认」两块数据；名册上面已经在拉，
-        // 这里幂等补齐后面那一块（失败只记日志 ⇒ 回落 profile，不阻塞输入）。
-        if (id && settledChatWorkspaceId.value) {
-            void configStore.ensureChatModelSource(id, settledChatWorkspaceId.value);
-        }
     },
-    { immediate: true },
-);
-
-// 工作区切换后主体默认模型会变；只有 auth、tab 与已提交路由收敛到同一个 id 才读取。
-watch(settledChatWorkspaceId, (workspaceId) => {
-    if (!workspaceId || !props.sessionId) return;
-    void configStore.ensureChatModelSource(props.sessionId, workspaceId ?? null);
+    clearUnsatRecipients: () => {
+        unsatRecipients.value = [];
+    },
+    ensureParticipants: (id) => {
+        void participantsStore.ensureLoaded(id);
+    },
+    ensureModelSource: (sessionId, workspaceId) => {
+        void configStore.ensureChatModelSource(sessionId, workspaceId);
+    },
 });
 
 /**
@@ -227,38 +186,18 @@ const input = computed({
     isComposing = ref(false),
     recipientMenuOpen = ref(false);
 
-/**
- * A message with no TO/CC/mention is a valid plain conversation message. Explain the
- * consequence while a draft exists, and keep a recoverable receipt after sending. It must not
- * sit permanently under an empty composer: that read as a warning and pushed the actual input
- * down before the user had done anything.
- */
-const hasDraft = computed(
-    () => input.value.trim().length > 0 || Boolean(attachments.value?.length),
-);
-const hasNoRecipientTarget = computed(
-    () =>
-        activeToTargetIds.value.length === 0 &&
-        ccIds.value.length === 0 &&
-        !hasMentionRecipient(input.value),
-);
-const showNoRecipientHint = computed(
-    () =>
-        participantsStore.sessionId === props.sessionId &&
-        participantsStore.participants !== null &&
-        !noAgentRecipient.value &&
-        hasNoRecipientTarget.value &&
-        hasDraft.value,
-);
-/**
- * B1-04: the follow-up explanation describes what will happen to the **draft in this
- * composer**. After a successful send `clearDraft()` empties both text and attachments,
- * so the old unconditional `queueMode` banner made the just-sent message look queued.
- * Queue controls stay available; only the explanatory sentence waits for real draft text.
- */
-const showQueueNotice = computed(
-    () => Boolean(props.queueMode) && (input.value.trim() !== "" || attachments.value.length > 0),
-);
+const { noAgentRecipient, showNoRecipientHint, showQueueNotice } = useComposerStatus({
+    sessionId: () => props.sessionId,
+    participantsSessionId: () => participantsStore.sessionId,
+    participantsLoaded: () => participantsStore.participants !== null,
+    hasAgentRecipient: () => participantsStore.hasAgentRecipient,
+    text: () => input.value,
+    attachmentCount: () => attachments.value?.length ?? 0,
+    toTargetIds: () => activeToTargetIds.value,
+    ccIds: () => ccIds.value,
+    hasMentionRecipient,
+    queueMode: () => Boolean(props.queueMode),
+});
 
 // 附件草稿状态与 preview URL 生命周期在 `input-area/useComposerAttachments.ts`。
 const {
@@ -315,20 +254,18 @@ const {
     fileTree: computed(() => workspaceStore.fileTree),
 });
 
-const sendDisabled = computed(() => {
-    // 没有参与者 = 没有收件人。发送键保持禁用，草稿留在输入框；不向 CP 发请求。
+const sendDisabled = computed(() =>
     // `participants === null` 仍是「名册未加载」，不当成空，避免打开会话瞬间误禁用。
-    if (noAgentRecipient.value) return true;
-    if (props.queueMode) {
-        return (
-            !input.value.trim() ||
-            Boolean(props.queueFull) ||
-            Boolean(props.queueSubmitting) ||
-            Boolean(props.queueActionBusy)
-        );
-    }
-    return !input.value.trim() && attachments.value.length === 0;
-});
+    sendDisabledFor({
+        noAgentRecipient: noAgentRecipient.value,
+        queueMode: Boolean(props.queueMode),
+        text: input.value,
+        attachmentCount: attachments.value.length,
+        queueFull: Boolean(props.queueFull),
+        queueSubmitting: Boolean(props.queueSubmitting),
+        queueActionBusy: Boolean(props.queueActionBusy),
+    }),
+);
 
 /**
  * 模型 chip 与会话级来源说明在 `ComposerModelChip.vue`。
@@ -365,99 +302,37 @@ const toolbarActions = useToolbarActions({
 });
 
 async function handleSend() {
-    const text = input.value.trim();
-    // A registered command submitted as text (menu already closed, e.g. a trailing space) must
-    // still run through the command path — otherwise the literal "/help" would be emitted as the
-    // user's message.
-    const command = slashCommands.value.find((cmd) => cmd.key === text);
-    if (command) {
-        await executeSlash(command);
-        return;
-    }
-    if (sendDisabled.value || isUploading.value || props.queueSubmitting || props.queueActionBusy)
-        return;
-    const uploadSessionId = props.sessionId;
-    let uploadedForSubmit: AttachmentFile[] = [],
-        uploadFailed = false;
-
-    if (attachments.value.length > 0) {
-        const filesToUpload = props.queueMode
-            ? attachments.value.filter((file) => !uploadedByFile.get(file)?.has(uploadSessionId))
-            : attachments.value;
-        if (filesToUpload.length > 0) {
-            isUploading.value = true;
+    await submitComposer({
+        text: input.value,
+        sessionId: props.sessionId,
+        queueMode: Boolean(props.queueMode),
+        queueSubmitting: Boolean(props.queueSubmitting),
+        queueActionBusy: Boolean(props.queueActionBusy),
+        slashCommands: slashCommands.value,
+        executeSlash: (command) => executeSlash(command),
+        sendDisabled: sendDisabled.value,
+        isUploading: isUploading.value,
+        setUploading: (value) => {
+            isUploading.value = value;
+        },
+        attachments: attachments.value,
+        uploadedByFile,
+        resetAttachmentErrors: () => {
             attachmentErrors.value = {};
-            try {
-                const { success, failed } = await uploadAttachments(uploadSessionId, filesToUpload);
-                if (props.sessionId !== uploadSessionId) return;
-                uploadedForSubmit = success;
-                uploadFailed = failed.length > 0;
-                for (const item of failed) {
-                    attachmentErrors.value[item.name] = item.reason;
-                    toast.error(`${item.name}: ${item.reason}`);
-                }
-                if (props.queueMode) {
-                    const matchedFiles = new Set<File>();
-                    for (const uploaded of success) {
-                        const file =
-                            filesToUpload.find(
-                                (candidate) =>
-                                    !matchedFiles.has(candidate) &&
-                                    candidate.name === uploaded.name &&
-                                    candidate.size === uploaded.size &&
-                                    candidate.type === uploaded.type,
-                            ) ??
-                            filesToUpload.find(
-                                (candidate) =>
-                                    !matchedFiles.has(candidate) &&
-                                    candidate.name === uploaded.name,
-                            );
-                        if (file) {
-                            const bySession =
-                                uploadedByFile.get(file) ?? new Map<string, AttachmentFile>();
-                            bySession.set(uploadSessionId, uploaded);
-                            uploadedByFile.set(file, bySession);
-                            matchedFiles.add(file);
-                        }
-                    }
-                }
-            } finally {
-                isUploading.value = false;
-            }
-        }
-        if (props.queueMode) {
-            uploadedForSubmit = attachments.value
-                .map((file) => uploadedByFile.get(file)?.get(uploadSessionId))
-                .filter((attachment): attachment is AttachmentFile => attachment !== undefined);
-        }
-    }
-
-    if (props.queueMode && uploadFailed) return;
-    if (attachments.value.length > 0 && uploadedForSubmit.length === 0) return;
-    if (props.queueMode)
-        emit(
-            "queue",
-            text,
-            uploadedForSubmit.length > 0 ? uploadedForSubmit : undefined,
-            // composer 不提供代发入口 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；参数位与
-            // 下游通路保留，调用方需要时可直接传身份。
-            undefined,
-            ccIds.value.length > 0 ? [...ccIds.value] : undefined,
-            toTargetsPayload.value,
-            draftRevision.value,
-        );
-    else
-        emit(
-            "send",
-            text,
-            uploadedForSubmit.length > 0 ? uploadedForSubmit : undefined,
-            // composer 不提供代发入口 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；参数位与
-            // 下游通路保留，调用方需要时可直接传身份。
-            undefined,
-            ccIds.value.length > 0 ? [...ccIds.value] : undefined,
-            toTargetsPayload.value,
-            draftRevision.value,
-        );
+            return attachmentErrors.value;
+        },
+        uploadAttachments,
+        notifyError: (message) => toast.error(message),
+        ccIds: ccIds.value,
+        toTargets: toTargetsPayload.value,
+        draftRevision: draftRevision.value,
+        emitSend: (text, files, cc, to, revision) => {
+            emit("send", text, files, undefined, cc, to, revision);
+        },
+        emitQueue: (text, files, cc, to, revision) => {
+            emit("queue", text, files, undefined, cc, to, revision);
+        },
+    });
 }
 
 function stopInput() {
@@ -470,6 +345,25 @@ function closeTriggerMenu(): void {
     triggerIndex.value = 0;
     mentionAnchor.value = -1;
 }
+
+const { clearDraft, insertMention, setDraft, recoverForRecipients, insertMentionToken } =
+    composerEditor({
+        input,
+        textarea: textareaRef,
+        mentionAnchor,
+        closeTriggerMenu,
+        revokeAllAttachmentUrls,
+        clearAttachments: () => {
+            attachments.value = [];
+        },
+        resetUploadedByFile: () => {
+            uploadedByFile = new WeakMap<File, Map<string, AttachmentFile>>();
+        },
+        resetAttachmentErrors: () => {
+            attachmentErrors.value = {};
+        },
+        resetCc,
+    });
 
 // 斜杠命令分派与 `/export` / `/compact` 在 `input-area/useComposerCommands.ts`。
 const { executeSlash } = useComposerCommands({
@@ -487,22 +381,6 @@ const { executeSlash } = useComposerCommands({
  * (or end-of-text) boundary after the name, otherwise the token stays literal and the participant
  * is never woken. Same format as the members-panel `insertMention` click path.
  */
-function insertMentionToken(name: string): void {
-    const element = textareaRef.value,
-        caret = element?.selectionStart ?? input.value.length,
-        anchor = mentionAnchor.value >= 0 ? mentionAnchor.value : caret,
-        before = input.value.slice(0, anchor),
-        after = input.value.slice(caret),
-        inserted = `@${name} `;
-    input.value = `${before}${inserted}${after}`;
-    closeTriggerMenu();
-    void nextTick(() => {
-        const position = before.length + inserted.length;
-        element?.setSelectionRange(position, position);
-        element?.focus();
-    });
-}
-
 function selectActiveItem(): void {
     const item = activeItems.value[triggerIndex.value];
     if (!item) return;
@@ -524,23 +402,22 @@ function handleKeydown(e: KeyboardEvent) {
     if (isComposing.value) return;
 
     if (menuOpen.value) {
-        const count = activeItems.value.length;
-        if (e.key === "ArrowDown") {
+        const action = triggerKeyActionFor({
+            key: e.key,
+            count: activeItems.value.length,
+            index: triggerIndex.value,
+        });
+        if (action.type === "index") {
             e.preventDefault();
-            triggerIndex.value = (triggerIndex.value + 1) % count;
+            triggerIndex.value = action.index;
             return;
         }
-        if (e.key === "ArrowUp") {
-            e.preventDefault();
-            triggerIndex.value = triggerIndex.value > 0 ? triggerIndex.value - 1 : count - 1;
-            return;
-        }
-        if (e.key === "Enter" || e.key === "Tab") {
+        if (action.type === "select") {
             e.preventDefault();
             selectActiveItem();
             return;
         }
-        if (e.key === "Escape") {
+        if (action.type === "close") {
             e.preventDefault();
             closeTriggerMenu();
             return;
@@ -568,76 +445,28 @@ function handleKeydown(e: KeyboardEvent) {
 function handleInput() {
     if (isComposing.value) return;
     showHelpPanel.value = false;
-    const element = textareaRef.value,
-        caret = element?.selectionStart ?? input.value.length,
-        value = input.value;
-
-    const at = findMentionAnchor(value, caret);
-    if (at >= 0) {
+    const element = textareaRef.value;
+    const caret = element?.selectionStart ?? input.value.length;
+    const trigger = composerTriggerFor({
+        value: input.value,
+        caret,
+        findAnchor: findMentionAnchor,
+    });
+    if (trigger.kind === "mention") {
         triggerKind.value = "mention";
-        mentionAnchor.value = at;
-        triggerFilter.value = value.slice(at + 1, caret);
+        mentionAnchor.value = trigger.anchor;
+        triggerFilter.value = trigger.filter;
         triggerIndex.value = 0;
         return;
     }
-
-    if (value === "/" || (value.startsWith("/") && !value.includes(" "))) {
+    if (trigger.kind === "slash") {
         triggerKind.value = "slash";
-        triggerFilter.value = value.slice(1);
+        triggerFilter.value = trigger.filter;
         mentionAnchor.value = -1;
         triggerIndex.value = 0;
         return;
     }
-
     closeTriggerMenu();
-}
-
-function focusInput(): void {
-    const element = document.querySelector<HTMLTextAreaElement>('[data-testid="chat-input"]');
-    element?.focus();
-}
-
-function clearDraft() {
-    input.value = "";
-    revokeAllAttachmentUrls();
-    attachments.value = [];
-    uploadedByFile = new WeakMap<File, Map<string, AttachmentFile>>();
-    attachmentErrors.value = {};
-    // cc 随本条消息发出后即清空，不带到下一条。
-    resetCc();
-}
-
-/**
- * 把 `@displayName` 插入草稿（参与者面板的「提及」）。
- * 只改本地草稿，不发消息 —— 发送仍走用户自己的发送动作。
- */
-function insertMention(name: string): void {
-    const mention = `@${name}`;
-    const current = input.value;
-    if (!current.trim()) {
-        input.value = `${mention} `;
-    } else if (current.endsWith(" ") || current.endsWith("\n")) {
-        input.value = `${current}${mention} `;
-    } else {
-        input.value = `${current} ${mention} `;
-    }
-    focusInput();
-}
-
-/** 守卫把发送拦下时，ChatPanel 用它把草稿还给用户（不丢消息）。 */
-function setDraft(text: string) {
-    input.value = text;
-}
-
-function recoverForRecipients(content: string): void {
-    input.value = content;
-    void nextTick(() => {
-        const target =
-            document.querySelector<HTMLInputElement>(
-                '[data-testid="chat-composer"] [data-testid="to-targets-input"]',
-            ) ?? document.querySelector<HTMLTextAreaElement>('[data-testid="chat-input"]');
-        target?.focus();
-    });
 }
 
 // 深链预填（四态 + 全有或全无）在 `input-area/useComposerPrefill.ts`。

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../i18n";
 import { api, ApiError } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
-import type { AuditListResponse } from "../../../types";
+import type { AuditListFilters, AuditListResponse } from "../../../types";
 import SessionAuditPanel from "../SessionAuditPanel.vue";
 import { notifySessionEvent } from "../../../features/workspace/chat/sessionEvents";
 import { useChatStore } from "../../../features/workspace/chat/stores/chat";
@@ -126,21 +126,22 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
 
     it("列表行带 run 短码、actor、TO/CC、动作、状态与时间", async () => {
         const runId = "3f2a9c11-aaaa-bbbb-cccc-dddddddddddd";
-        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type }) =>
-            list(
-                type === "chat_run"
-                    ? [
-                          {
-                              type: "chat_run",
-                              id: "entry-run-1",
-                              runId,
-                              status: "succeeded",
-                              summary: "deepseek-flash",
-                              createdAt: "2026-12-10T12:00:00.000Z",
-                          },
-                      ]
-                    : [],
-            ),
+        vi.mocked(api.listAuditEntries).mockImplementation(
+            async ({ type }: AuditListFilters = {}) =>
+                list(
+                    type === "chat_run"
+                        ? [
+                              {
+                                  type: "chat_run",
+                                  id: "entry-run-1",
+                                  runId,
+                                  status: "succeeded",
+                                  summary: "deepseek-flash",
+                                  createdAt: "2026-12-10T12:00:00.000Z",
+                              },
+                          ]
+                        : [],
+                ),
         );
         const chat = useChatStore();
         chat.messages["session-1"] = [
@@ -221,8 +222,9 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
             errorCode: "RUN_TIMEOUT",
             createdAt: "2026-12-10T12:00:00.000Z",
         };
-        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type }) =>
-            list(type === "chat_run" ? [failedEntry] : []),
+        vi.mocked(api.listAuditEntries).mockImplementation(
+            async ({ type }: AuditListFilters = {}) =>
+                list(type === "chat_run" ? [failedEntry] : []),
         );
         vi.mocked(api.getAuditEntry).mockResolvedValue({
             entry: failedEntry,
@@ -247,12 +249,13 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
 
     it("点击行跳到对应 run 容器", async () => {
         const runId = "5f2a9c11-aaaa-bbbb-cccc-dddddddddddd";
-        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type }) =>
-            list(
-                type === "chat_run"
-                    ? [{ type: "chat_run", id: "entry-run-jump", runId, status: "succeeded" }]
-                    : [],
-            ),
+        vi.mocked(api.listAuditEntries).mockImplementation(
+            async ({ type }: AuditListFilters = {}) =>
+                list(
+                    type === "chat_run"
+                        ? [{ type: "chat_run", id: "entry-run-jump", runId, status: "succeeded" }]
+                        : [],
+                ),
         );
         vi.mocked(api.getAuditEntry).mockResolvedValue({
             entry: { type: "chat_run", id: "entry-run-jump", runId, status: "succeeded" },
@@ -285,8 +288,8 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
             runId,
             status: "succeeded",
         };
-        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type }) =>
-            list(type === "chat_run" ? [entry] : []),
+        vi.mocked(api.listAuditEntries).mockImplementation(
+            async ({ type }: AuditListFilters = {}) => list(type === "chat_run" ? [entry] : []),
         );
         vi.mocked(api.getAuditEntry).mockResolvedValue({
             entry,

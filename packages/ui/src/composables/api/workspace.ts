@@ -1,6 +1,5 @@
 /* Workspace API re-exported by composables/api.ts. */
 import type {
-    WorkspaceEvent,
     WorkspaceEnvironment,
     WorkspaceReleaseOperation,
     WorkspaceJob,
@@ -11,7 +10,7 @@ import type {
     WorkspaceDirectAttachExecutionMode,
 } from "../../types";
 import { request, apiPost, workspaceHeaders } from "./_core";
-import { asRecord, asNonNegativeInteger, normalizeWorkspaceResponse } from "./_normalize";
+import { normalizeWorkspaceResponse } from "./_normalize";
 import type { ApiWorkspace } from "./_types";
 import type { components } from "../../types/generated/openapi";
 
@@ -73,68 +72,7 @@ export interface MxcInstallSnapshot {
     maturity?: string;
     isolationDisclaimer?: string;
 }
-export const workspaceEventKinds = [
-    "workspace_status",
-    "file_changed",
-    "snapshot_required",
-    "workspace_event_error",
-    "scheduled_tasks_changed",
-    "plugin_binding",
-    "heartbeat",
-] as const;
-export function normalizeWorkspaceEvent(
-    value: unknown,
-    fallbackWorkspaceId: string,
-    fallbackKind?: string,
-): WorkspaceEvent | null {
-    const record = asRecord(value);
-    if (
-        !record ||
-        typeof record.workspaceId !== "string" ||
-        record.workspaceId !== fallbackWorkspaceId
-    ) {
-        return null;
-    }
-    const kind = typeof record.kind === "string" ? record.kind : fallbackKind;
-    if (!kind || !workspaceEventKinds.includes(kind as (typeof workspaceEventKinds)[number])) {
-        return null;
-    }
-    const sequence = asNonNegativeInteger(record.sequence),
-        source =
-            typeof record.source === "string"
-                ? record.source
-                : kind === "heartbeat"
-                  ? "control-plane"
-                  : "";
-    if (sequence === null || source.length === 0) return null;
-    const path = typeof record.path === "string" ? record.path : undefined;
-    if (
-        path !== undefined &&
-        (path.length === 0 ||
-            path.startsWith("/") ||
-            path.includes("\\") ||
-            path.includes(":") ||
-            path.split("/").includes(".."))
-    ) {
-        return null;
-    }
-    return {
-        workspaceId: fallbackWorkspaceId,
-        sequence,
-        kind: kind as WorkspaceEvent["kind"],
-        path,
-        changeType: typeof record.changeType === "string" ? record.changeType : undefined,
-        source,
-        reason: typeof record.reason === "string" ? record.reason : undefined,
-        status: typeof record.status === "string" ? record.status : undefined,
-        // Root attribution rides the event envelope; absent on
-        // single-root events, where the primary root is implied.
-        rootId:
-            typeof record.rootId === "string" && record.rootId.length > 0
-                ? record.rootId
-                : undefined,
-    };
-}
+export { workspaceEventKinds, normalizeWorkspaceEvent } from "./workspaceEvents";
 
 export const workspaceApi = {
     getMcpEffective(wsId: string) {

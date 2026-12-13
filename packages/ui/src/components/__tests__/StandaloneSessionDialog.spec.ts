@@ -109,7 +109,7 @@ describe("StandaloneSessionDialog", () => {
             .mockResolvedValue(createdRow() as never);
         const wrapper = await mountDialog();
 
-    // 现在**显式传**本地化默认标题（原来不传 ⇒ 由 CP 兜底英文
+        // 现在**显式传**本地化默认标题（原来不传 ⇒ 由 CP 兜底英文
         // `"Untitled"`，中文界面里就露出英文）。断言走真实全局 i18n，不写死译文 ——
         // 改回「不传 title」⇒ 实收 `("p-1")` 与本行不符，会红。
         expect(create).toHaveBeenCalledWith("p-1", i18n.global.t("workspace.sessionDefaultTitle"));

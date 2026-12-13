@@ -8,18 +8,16 @@ import { api, type ApiSessionMessage } from "../../../../composables/api";
 import { parseRawToParts } from "./useStreamParser.ts";
 import { mergeHistoryReasoning, mergeHistoryToolCalls } from "../components/jobSummaryToolCalls.ts";
 import { logger } from "../../../../lib/logger";
+
 import { MESSAGE_ONLY_NO_RECIPIENT_RECEIPT } from "./useChatSend.ts";
-import type {
-    Message,
-    SessionDerivedStateResponse,
-    SessionRunSummary,
-    ToolCallWaitingOn,
-} from "../../../../types";
+import type { Message, SessionDerivedStateResponse, ToolCallWaitingOn } from "../../../../types";
 import {
     causeErrorToastText,
     presentCauseError,
     type ErrorPresentation,
 } from "../../../../lib/errorMessages";
+
+export { revealPromptsForCollapsedRuns } from "../chatRunVisibility";
 
 const MESSAGE_PAGE_SIZE = 50;
 /** 最近段内存上限：丢弃最旧必须显式折叠，不能静默丢。 */
@@ -30,53 +28,6 @@ const MAX_LOADED_MESSAGES = 500;
  * 1500 是已实测过的量级，不引入未知内存风险。
  */
 const MAX_EXPANDED_MESSAGES = 1_500;
-
-/**
- * Failed or cancelled runs stay collapsed, but their prompt is the user's own utterance, not
- * process noise. Keep that prompt outside the collapsed run block so a cold load cannot look like
- * an empty session. The run header and toggle still own the assistant process, and successful runs
- * keep their existing grouping unchanged.
- */
-export function revealPromptsForCollapsedRuns(
-    messages: readonly Message[],
-    runs: readonly SessionRunSummary[],
-): Message[] {
-    const runState = new Map<
-        string,
-        { status?: string | null; outcome?: string | null; hasBody: boolean }
-    >();
-    for (const message of messages) {
-        if (!message.runId) continue;
-        const state = runState.get(message.runId) ?? { hasBody: false };
-        state.hasBody ||= message.role !== "user";
-        state.status ??= message.runStatus;
-        state.outcome ??= message.terminalOutcome;
-        runState.set(message.runId, state);
-    }
-    for (const run of runs) {
-        const state = runState.get(run.runId) ?? { hasBody: false };
-        state.status = run.status ?? state.status;
-        if (run.terminalOutcome) state.outcome = run.terminalOutcome;
-        runState.set(run.runId, state);
-    }
-    const collapsedRunIds = new Set(
-        [...runState].flatMap(([runId, state]) =>
-            state.hasBody &&
-            (state.status === "failed" ||
-                state.status === "cancelled" ||
-                state.outcome === "error" ||
-                state.outcome === "cancelled")
-                ? [runId]
-                : [],
-        ),
-    );
-    if (collapsedRunIds.size === 0) return [...messages];
-    return messages.map((message) =>
-        message.role === "user" && message.runId && collapsedRunIds.has(message.runId)
-            ? { ...message, runId: undefined }
-            : message,
-    );
-}
 
 /**
  * 历史消息分页与失败发送提示。

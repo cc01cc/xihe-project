@@ -64,7 +64,7 @@ export interface ContainerRowKeyPayload {
     readonly event: KeyboardEvent;
 }
 
-export interface NavContext {
+interface NavContext {
     readonly rows: readonly ContainerRow[];
     readonly current: ContainerId | null;
     readonly shift: boolean;
@@ -115,7 +115,7 @@ export function resolveNavKey(key: string, context: NavContext): NavOutcome {
     return { kind: "focus", container: target.container, tabId, preventDefault: true };
 }
 
-export interface MoveContext {
+interface MoveContext {
     readonly rows: readonly ContainerRow[];
     readonly current: ContainerId | null;
 }

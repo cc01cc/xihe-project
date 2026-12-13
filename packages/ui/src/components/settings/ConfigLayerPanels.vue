@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
-import { toast } from "vue-sonner";
 import {
     useConfigStore,
     LAYER_DOMAINS,
@@ -10,16 +9,12 @@ import {
 } from "../../stores/config";
 import ConfigDomainPanel, { type DomainField } from "./ConfigDomainPanel.vue";
 import { useSettingsStore } from "../../stores/settings";
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locale";
-import type { Language } from "../../types";
+
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
 import { isEmbeddingWriteLayer } from "../../services/embeddingProfile";
 import ModelProviderPartition from "./ModelProviderPartition.vue";
-import { logger } from "../../lib/logger";
-import { causeErrorToastText } from "../../lib/errorMessages";
+
 import { getProviderInfo } from "../../types/provider";
-import type { ProviderDefinition } from "../../types/providerConnection";
-import { listProviderCatalog } from "../../services/providerConnectionService";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { usesOwnCredential } from "./llmProfileNotices";
 import { DOMAIN_LABEL_KEY } from "../../lib/settingsIa";
@@ -29,12 +24,13 @@ import {
     DEFAULTS_KEY,
     DEFAULTS_PREFIX,
     MODELS_KEY,
-    composeDefaults,
-    defaultsLeaves,
     decomposeDefaults,
     parseObjectValue,
-    valueToText,
 } from "./contextPolicyForm";
+import { buildDomainSchemas } from "./configLayerPanelSchemas";
+import { summarizeDomain } from "./configLayerPanelDerive";
+import { useConfigLayerPanelsReads } from "./useConfigLayerPanelsReads";
+import { useConfigLayerPanelsSave } from "./useConfigLayerPanelsSave";
 
 /**
  * 域清单 + 摘要 + 保存/重置 + 专用面板分派；全局设置域页共用，无 workspace 层分支。
@@ -82,380 +78,6 @@ function domainLabel(domain: string): string {
     return key ? t(key) : domain;
 }
 
-/**
- * 实例层「被个人层覆盖」徽标的数据面。
- *
- * <p>面板（ConfigDomainPanel）只负责渲染，**拉取只在这里做一次**：当前查看者的 user 层
- * 与实例层同域同键都有行 ⇒ 实例默认值对这个用户不生效。为什么要自己拉：ConfigKeyMeta
- * 没有覆盖人字段（docs/api/openapi.yaml:3093-3094 的做法是「读 merged 生效值 + 用
- * layer=user 检测覆盖」），所以覆盖关系只能由 UI 比两份层数据得出。</p>
- *
- * <p>为什么失败时不画徽标：userEntries 为 undefined 表示「不知道」；把「不知道」画成
- * 「没有覆盖」正是本卡要修的缺陷类（用户改了用户层，实例页却看不出被覆盖）。</p>
- */
-const userLayerLoaded = ref(false);
-let userLayerInFlight: Promise<void> | null = null;
-
-async function ensureUserLayerLoaded(): Promise<void> {
-    if (userLayerLoaded.value) return;
-    userLayerInFlight ??= configStore
-        .loadLayerDomains("user")
-        .then(
-            () => {
-                userLayerLoaded.value = true;
-            },
-            (e: unknown) => {
-                logger.warn("user layer prefetch failed, override badges stay hidden", e);
-            },
-        )
-        .finally(() => {
-            userLayerInFlight = null;
-        });
-    await userLayerInFlight;
-}
-
-/** 只在实例层用得上：用户层自己看自己没有「被覆盖」可言。 */
-function userEntriesFor(domain: ConfigDomain): Record<string, string> | undefined {
-    if (props.layer !== "instance" || !userLayerLoaded.value) return undefined;
-    return configStore.layerConfig.user[domain] ?? {};
-}
-
-/**
- * the provider list comes from the CP catalog; the builtin
- * list is only the offline fallback (its own comment declares the catalog as
- * the authoritative source).
- */
-const catalogProviders = ref<ProviderDefinition[]>([]);
-
-/** 语言显示名只有 id → i18n key 映射；清单本体永远是 SUPPORTED_LOCALES。 */
-const LANGUAGE_LABEL_KEY: Record<Language, string> = {
-    "zh-Hans": "settings.languageZh",
-    en: "settings.languageEn",
-};
-
-/** 日志级别是 CP 值（INFO/...），正文给中文名，值仍用原文。 */
-const LOG_LEVEL_LABEL_KEY: Record<string, string> = {
-    TRACE: "settings.logLevelTrace",
-    DEBUG: "settings.logLevelDebug",
-    INFO: "settings.logLevelInfo",
-    WARN: "settings.logLevelWarn",
-    ERROR: "settings.logLevelError",
-};
-function levelLabel(level: string): string {
-    // CP 的 enum 同时允许大写与小写（logging.json: INFO/info），词表按大写键归一。
-    const key = LOG_LEVEL_LABEL_KEY[level.toUpperCase()];
-    return key ? t(key) : level;
-}
-function levelOptions(): Array<{ label: string; value: string }> {
-    return ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"].map((level) => ({
-        label: levelLabel(level),
-        value: level,
-    }));
-}
-/**
- * 布尔枚举人话化。旧标签直接写 wire 值 `true` / `false`，与来源短语拼起来会变成
- * 「true（代码默认）」——用户读不懂；改成「开启 / 关闭」后同一处渲染为「开启（代码默认）」。
- * 值（value）仍是 CP 的 wire 值，展示层单独改词不影响读写语义。
- */
-function boolOptions(): { label: string; value: string }[] {
-    return [
-        { label: t("settings.boolValueTrue"), value: "true" },
-        { label: t("settings.boolValueFalse"), value: "false" },
-    ];
-}
-
-function providerDisplayName(providerId: string): string {
-    return (
-        catalogProviders.value.find((provider) => provider.id === providerId)?.displayName ??
-        getProviderInfo(providerId)?.name ??
-        providerId
-    );
-}
-
-/**
- * `model-config` 的控件按 catalog 的 typed 叶子生成，**不再手写两个 JSON 框**。
- *
- * <p>用户原话：「压缩为什么用的是 JSON 呀？它不是就一个值就可以了吗？」——`defaults` 不是「一个值」，
- * 它是装了 13 个类型化键的包；**控件清单必须来自 `configSchemaCatalog`**（生成物，真源是 CP 的
- * `config-schemas/model-config.json`），在这里手抄第二份就等于新造一个会漂的 SSOT。</p>
- *
- * <p>两处「为什么不是全都有范围校验」是**实测**不是取舍：`ConfigDomainPanel.numberRule` 的判据是
- * `Number.isInteger(num) && num >= 1 && num <= max`，所以 ①小数键（三个比例）套上去会恒红；
- * ②`keepRecentMessages` 的 CP 下界是 **0**，套上去会把合法的 0 判错。故只给「下界 ≥1 的整数键」
- * 加 `max`，其余交给 CP 校验（越界返回 400，UI 显示服务端错误）。</p>
- */
-const CTX_POLICY_MAX: Record<string, number> = {
-    agentsMdMaxBytes: 262144,
-    envMaxBytes: 65536,
-    maxInputTokens: 10000000,
-    pruneWindowChars: 2000000,
-    maxConsecutiveIneffective: 10,
-    summaryTimeoutMs: 60000,
-};
-
-function ctxPolicySummaryProviderLabel(value: string): string {
-    return value === "llm"
-        ? t("settings.ctxSummaryProviderLlm")
-        : t("settings.ctxSummaryProviderRule");
-}
-
-function ctxPolicyFields(): DomainField[] {
-    return defaultsLeaves().map((leaf) => {
-        const label = t(`settings.ctx.${leaf.key}`);
-        const key = DEFAULTS_PREFIX + leaf.key;
-        if (leaf.type === "boolean") return { key, label, type: "select", options: boolOptions() };
-        if (leaf.type === "enum") {
-            return {
-                key,
-                label,
-                type: "select",
-                options: (leaf.enumValues ?? []).map((option) => ({
-                    label: ctxPolicySummaryProviderLabel(option.value),
-                    value: option.value,
-                })),
-            };
-        }
-        if (leaf.type === "integer" || leaf.type === "number") {
-            const max = CTX_POLICY_MAX[leaf.key];
-            // 布尔字段这里用 select + boolOptions：本文件既有布尔键（useRegistry / useSupervisor /
-            // providerRequestFingerprintEnabled）都是这个形态，保持一致；不新引入 Switch 控件类型
-            // 是为了不碰 ConfigDomainPanel 的渲染分支。
-            return max === undefined
-                ? { key, label, type: "number" }
-                : { key, label, type: "number", max };
-        }
-        return { key, label, type: "text" };
-    });
-}
-
-const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
-    // `model-config` 是 llm-provider + context-policy + api-request-templates 的合并域。
-    //  (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，
-    // 所以这里只给 **context-policy 那一半**的字段。
-    // `defaults` 的 13 个类型化键逐个给控件；`models` 是按模型覆盖子表，
-    // 由下方 <ModelConfigOverridesSection> 渲染（**不在这里出现**，所以本域没有 json 字段了）。
-    "model-config": ctxPolicyFields(),
-    "approval-policy": [
-        {
-            key: "mode",
-            label: t("settings.fieldApprovalMode"),
-            type: "select",
-            options: [
-                { label: t("settings.approvalModeManual"), value: "manual" },
-                { label: t("settings.approvalModeAuto"), value: "auto" },
-            ],
-        },
-        {
-            key: "askActionClasses",
-            label: t("settings.fieldApprovalAskActionClasses"),
-            type: "json",
-        },
-    ],
-    "job-policy": [
-        { key: "defaultTimeoutSecs", label: t("settings.fieldDefaultTimeoutSecs"), type: "number" },
-        { key: "maxTimeoutSecs", label: t("settings.fieldMaxTimeoutSecs"), type: "number" },
-    ],
-    "provider-egress": [
-        {
-            key: "allowedHosts",
-            label: t("settings.fieldProviderEgressAllowedHosts"),
-            type: "textarea",
-        },
-        {
-            key: "allowLoopback",
-            label: t("settings.fieldProviderEgressAllowLoopback"),
-            type: "select",
-            options: boolOptions(),
-        },
-        {
-            key: "allowPrivate",
-            label: t("settings.fieldProviderEgressAllowPrivate"),
-            type: "select",
-            options: boolOptions(),
-        },
-    ],
-    rag: [
-        { key: "chunkSize", label: t("settings.fieldChunkSize"), type: "number" },
-        { key: "chunkOverlap", label: t("settings.fieldChunkOverlap"), type: "number" },
-        { key: "topK", label: t("settings.fieldTopK"), type: "number" },
-        { key: "minScore", label: t("settings.fieldMinScore"), type: "number" },
-    ],
-    "agent-config": [
-        {
-            key: "useRegistry",
-            label: t("settings.fieldUseRegistry"),
-            type: "select",
-            options: boolOptions(),
-        },
-        {
-            key: "useSupervisor",
-            label: t("settings.fieldUseSupervisor"),
-            type: "select",
-            options: boolOptions(),
-        },
-        //  B-1: provider-layer request fingerprint switch (workspace-writable,
-        // default true); independent from the context-fingerprint key.
-        {
-            key: "providerRequestFingerprintEnabled",
-            label: t("settings.fieldProviderRequestFingerprint"),
-            type: "select",
-            options: boolOptions(),
-        },
-        { key: "workersDir", label: t("settings.fieldWorkersDir"), type: "text" },
-        {
-            key: "instructions",
-            label: t("settings.fieldInstructions"),
-            type: "textarea",
-            instanceOnly: true,
-        },
-        {
-            key: "systemToolTimeoutS",
-            label: t("settings.fieldSystemToolTimeout"),
-            type: "number",
-            max: 30,
-        },
-        { key: "toolOutputLimitBytes", label: t("settings.fieldToolOutputLimit"), type: "number" },
-        // ChatRun 累计预算（值键 user/workspace 可写；*Ceiling 仅 instance
-        // 层可写，0 = 不钳制；runMaxTokens 当前观测模式）。
-        { key: "runMaxTurns", label: t("settings.fieldRunMaxTurns"), type: "number" },
-        {
-            key: "runMaxElapsedSeconds",
-            label: t("settings.fieldRunMaxElapsedSeconds"),
-            type: "number",
-        },
-        { key: "runMaxTokens", label: t("settings.fieldRunMaxTokens"), type: "number" },
-        {
-            key: "runMaxTurnsCeiling",
-            label: t("settings.fieldRunMaxTurnsCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        {
-            key: "runMaxElapsedSecondsCeiling",
-            label: t("settings.fieldRunMaxElapsedSecondsCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        {
-            key: "runMaxTokensCeiling",
-            label: t("settings.fieldRunMaxTokensCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        // 语义重复/无进展检测阈值与窗口（值键 user/workspace 可写；
-        // escalate/window 的 *Ceiling 仅 instance 层可写，0 = 不钳制）。
-        { key: "loopRepeatWarn", label: t("settings.fieldLoopRepeatWarn"), type: "number" },
-        { key: "loopRepeatRefuse", label: t("settings.fieldLoopRepeatRefuse"), type: "number" },
-        {
-            key: "loopRepeatEscalate",
-            label: t("settings.fieldLoopRepeatEscalate"),
-            type: "number",
-        },
-        { key: "loopErrorRunWarn", label: t("settings.fieldLoopErrorRunWarn"), type: "number" },
-        {
-            key: "loopErrorRunEscalate",
-            label: t("settings.fieldLoopErrorRunEscalate"),
-            type: "number",
-        },
-        {
-            key: "loopStaleResultWarn",
-            label: t("settings.fieldLoopStaleResultWarn"),
-            type: "number",
-        },
-        {
-            key: "loopStaleResultEscalate",
-            label: t("settings.fieldLoopStaleResultEscalate"),
-            type: "number",
-        },
-        { key: "loopWindowSize", label: t("settings.fieldLoopWindowSize"), type: "number" },
-        {
-            key: "loopRepeatEscalateCeiling",
-            label: t("settings.fieldLoopRepeatEscalateCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        {
-            key: "loopErrorRunEscalateCeiling",
-            label: t("settings.fieldLoopErrorRunEscalateCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        {
-            key: "loopStaleResultEscalateCeiling",
-            label: t("settings.fieldLoopStaleResultEscalateCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-        {
-            key: "loopWindowSizeCeiling",
-            label: t("settings.fieldLoopWindowSizeCeiling"),
-            type: "number",
-            instanceOnly: true,
-        },
-    ],
-    "agent-profile": [{ key: "userName", label: t("settings.fieldUserName"), type: "text" }],
-    "user-preference": [
-        {
-            key: "theme",
-            label: t("settings.fieldTheme"),
-            type: "select",
-            options: [
-                { label: t("settings.light"), value: "light" },
-                { label: t("settings.dark"), value: "dark" },
-                { label: t("settings.system"), value: "system" },
-            ],
-        },
-        {
-            key: "language",
-            label: t("settings.language"),
-            type: "select",
-            // 选项由 SSOT 派生，不写死两条；与 theme 同为 select（既有惯例）。
-            options: SUPPORTED_LOCALES.map((locale) => ({
-                label: t(LANGUAGE_LABEL_KEY[locale]),
-                value: locale,
-            })),
-        },
-    ],
-    logging: [
-        {
-            key: "logLevel",
-            label: t("settings.fieldLogLevel"),
-            type: "select",
-            options: levelOptions(),
-        },
-        {
-            key: "levelAgent",
-            label: t("settings.fieldLevelAgent"),
-            type: "select",
-            options: levelOptions(),
-        },
-        {
-            key: "levelCp",
-            label: t("settings.fieldLevelCp"),
-            type: "select",
-            options: levelOptions(),
-        },
-        {
-            key: "levelRuntime",
-            label: t("settings.fieldLevelRuntime"),
-            type: "select",
-            options: levelOptions(),
-        },
-        {
-            key: "levelUi",
-            label: t("settings.fieldLevelUi"),
-            type: "select",
-            options: levelOptions(),
-        },
-        {
-            key: "centralTelemetryEnabled",
-            label: t("settings.fieldCentralTelemetryEnabled"),
-            type: "select",
-            options: boolOptions(),
-        },
-    ],
-}));
-
 const savingDomains = ref<Record<string, boolean>>({});
 
 /** 保存被拒时按字段键回填服务端原文（消息自带 key；不解析边界）。 */
@@ -499,50 +121,35 @@ function envLockedFor(domain: string): Record<string, string> {
 const llmProviderLayer = computed<"instance" | "user">(() =>
     props.layer === "instance" ? "instance" : "user",
 );
-/**
- * 消费层（非实例层）展示实例模型时标注「此模型将使用你自己的凭据」。
- * 三个条件缺一不可：① 该层 profile 的 source 是 instance（真的在消费实例模型）；
- * ② 生效 profile 取 mergedConfig（无 layer 合并读面，非管理员可读；**不读 layerConfig.instance**，
- * 非管理员 403）；③ 用户自己有同 (providerId, connectionKey) 的 USER 连接且 enabled ∧ READY。
- * 判据函数与 CP 语义对齐，见 llmProfileNotices.ts（不复用 ProviderHub.defaultConnection）。
- */
-/**
- * 标注要的两个读面在本页**不一定已加载** —— SettingsDomainView 只调
- * `loadLayerDomains(layer)`（:183），不调 `loadAllDomains` ⇒ `mergedConfig` 可能是空的，
- * 判据就会恒假、标注永远不出现（这类「功能看起来做了但页面里从不渲染」正是本卡要防的）。
- * 按同一纪律补一次：inflight 去重 + **失败不画标注**（「不知道」不能画成「没有」）。
- * 只补 model-config 一个域的合并读面（`GET /config/model-config`，非管理员白名单内，
- * 不读 `layerConfig.instance` —— 非管理员 403），写回 store 的 mergedConfig 缓存
- * （与 loadAllDomains 的落点一致），不引入第二份状态。
- */
-const ownCredentialFacesLoaded = ref(false);
-let ownCredentialInFlight: Promise<void> | null = null;
 
-async function ensureOwnCredentialFaces(): Promise<void> {
-    if (props.layer === "instance" || ownCredentialFacesLoaded.value) return;
-    ownCredentialInFlight ??= Promise.all([
-        configStore.fetchDomain("model-config").then((entries) => {
-            configStore.mergedConfig["model-config"] = entries;
-        }),
-        configStore.loadProviderConnections(),
-    ])
-        .then(
-            () => {
-                ownCredentialFacesLoaded.value = true;
-            },
-            (e: unknown) => {
-                logger.warn(
-                    "model-config merged/connections prefetch failed, credential note stays hidden",
-                    e,
-                );
-            },
-        )
-        .finally(() => {
-            ownCredentialInFlight = null;
-        });
-    await ownCredentialInFlight;
-}
+/** 读面预取（user 层覆盖 / 生效值 / Provider 目录 / 凭据标注）集中在同一个 composable 里。 */
+const reads = useConfigLayerPanelsReads({
+    layer: () => props.layer,
+    visibleDomains: () => visibleDomains.value,
+});
+const {
+    catalogProviders,
+    userEntriesFor,
+    effectiveFor,
+    ensureUserLayerLoaded,
+    ensureOwnCredentialFaces,
+    ownCredentialFacesLoaded,
+    loadProviderCatalog,
+} = reads;
 
+/** 域 → 控件清单；`t` 在 computed 里读，切语言即重算。 */
+const domainSchemas = computed<Record<string, DomainField[]>>(() => buildDomainSchemas(t));
+
+/** 生效值按域补一次：可见域变了就补（同域只补一次，失败不画）。 */
+watchEffect(() => {
+    for (const domain of visibleDomains.value) void reads.ensureEffective(domain);
+});
+
+/**
+ * 凭据标注的读面在本页**不一定已加载** —— SettingsDomainView 只调 `loadLayerDomains(layer)`，
+ * 不调 `loadAllDomains` ⇒ `mergedConfig` 可能是空的，判据恒假、标注永远不出现。
+ * 按同一纪律补一次：inflight 去重 + 失败不画标注（实现见 composable）。
+ */
 watch(
     () => [props.layer, props.domain] as const,
     () => {
@@ -553,75 +160,13 @@ watch(
     { immediate: true },
 );
 
-/**
- * **生效值**读面（`GET /config/{domain}` 合并结果），按域补一次。
- *
- * <p>设置页只调 `loadLayerDomains(layer)`，而层读面**只含显式覆盖行** ⇒ 没有本层行的键在下拉里
- * 一片空白：用户看不出继承了什么，也看不出这个域到底配没配。</p>
- *
- * <p>与 `ensureOwnCredentialFaces` 同一条纪律：按域 inflight 去重、写回 store 的
- * `mergedConfig`（与 `loadAllDomains` 同一落点，不引入第二份状态）、**失败不画** ——
- * 把「不知道」画成「没有生效值」就是本卡要修的同一类缺陷。命中 `mergedConfig` 缓存则不发请求。</p>
- */
-const effectiveByDomain = ref<Record<string, Record<string, string>>>({});
-const effectiveInFlight = new Set<string>();
-/** 完全走专用面板、没有通用下拉的域：不预取（embedding 由自己的面板负责）。 */
-const NO_GENERIC_SELECT_DOMAINS: ReadonlySet<string> = new Set(["embedding"]);
-
-/**
- * 合并读面里的键与面板字段键可能不同构：`model-config` 存的是 `defaults` 这一个 JSON，
- * 而字段键是 `defaults.<leaf>`（`ctxPolicyFields` 由 `defaultsLeaves` 展开）。
- * 这里用与保存侧同一个 `decomposeDefaults` 展平，避免两处各写一份拆解逻辑。
- */
-function flattenEffective(domain: string, raw: Record<string, string>): Record<string, string> {
-    if (domain !== CONTEXT_POLICY_DOMAIN) return { ...raw };
-    const flat: Record<string, string> = {};
-    for (const [key, value] of Object.entries(raw)) {
-        if (key !== DEFAULTS_KEY) flat[key] = value;
-    }
-    for (const [leaf, value] of Object.entries(decomposeDefaults(raw[DEFAULTS_KEY]))) {
-        flat[DEFAULTS_PREFIX + leaf] = value;
-    }
-    return flat;
+function providerDisplayName(providerId: string): string {
+    return (
+        catalogProviders.value.find((provider) => provider.id === providerId)?.displayName ??
+        getProviderInfo(providerId)?.name ??
+        providerId
+    );
 }
-
-async function ensureEffective(domain: string): Promise<void> {
-    if (effectiveByDomain.value[domain] || effectiveInFlight.has(domain)) return;
-    if (NO_GENERIC_SELECT_DOMAINS.has(domain)) return;
-    const cached = configStore.mergedConfig[domain];
-    if (cached) {
-        effectiveByDomain.value = {
-            ...effectiveByDomain.value,
-            [domain]: flattenEffective(domain, cached),
-        };
-        return;
-    }
-    effectiveInFlight.add(domain);
-    try {
-        const entries = await configStore.fetchDomain(domain);
-        configStore.mergedConfig[domain] = entries;
-        effectiveByDomain.value = {
-            ...effectiveByDomain.value,
-            [domain]: flattenEffective(domain, entries),
-        };
-    } catch (e: unknown) {
-        logger.warn(`config ${domain} merged read failed, effective value stays unlabelled`, e);
-    } finally {
-        effectiveInFlight.delete(domain);
-    }
-}
-
-/**
- * 传给 `ConfigDomainPanel` 的生效值：`undefined` = 还没拿到（未加载 / 失败 / 无此面板），
- * 面板据此维持旧渲染；空对象 = 拿到了但该域没有任何生效值，面板显示「未设置」而不是空白。
- */
-function effectiveFor(domain: string): Record<string, string> | undefined {
-    return effectiveByDomain.value[domain];
-}
-
-watchEffect(() => {
-    for (const domain of visibleDomains.value) void ensureEffective(domain);
-});
 
 const llmOwnCredentialNote = computed(() => {
     if (props.layer === "instance" || !ownCredentialFacesLoaded.value) return false;
@@ -732,16 +277,6 @@ function entriesFor(domain: string): Record<string, string> {
     return { ...entries, language: settings.language };
 }
 
-async function loadProviderCatalog() {
-    try {
-        const response = await listProviderCatalog();
-        catalogProviders.value = response.providers ?? [];
-    } catch (e) {
-        logger.warn("Provider catalog load failed, using builtin fallback", e);
-        catalogProviders.value = [];
-    }
-}
-
 onMounted(() => {
     void loadProviderCatalog();
     void configStore.fetchModels();
@@ -763,205 +298,36 @@ async function reloadLayer() {
     );
 }
 
+/** 折叠态摘要：取值与文案规则都在 `configLayerPanelDerive`（本文件只绑定当前层）。 */
 function generateSummary(domain: string): string {
-    const entries = configStore.layerConfig[props.layer][domain] || {};
-    if (Object.keys(entries).length === 0) return "";
-    if (domain === "model-config") {
-        // summarize the resolved profile unit (profile + per-model overrides).
-        const profile = parseLlmProfileValue(entries["profile"]);
-        if (!profile) return "";
-        const provider = providerDisplayName(profile.providerId);
-        return `${provider} / ${profile.model}`;
-    }
-    if (domain === "rag") {
-        const cs = entries["chunkSize"],
-            tk = entries["topK"];
-        return [cs && `chunk: ${cs}`, tk && `topK: ${tk}`].filter(Boolean).join(", ");
-    }
-    if (domain === "logging") {
-        // 折叠态摘要不许转储裸 key:value（原先唯一可见内容就是 "level: INFO"）。
-        const level = entries["logLevel"] || entries["levelAgent"];
-        return level ? t("settings.logSummary", { level: levelLabel(level) }) : "";
-    }
-    if (domain === "agent-profile") {
-        return entries["userName"] || "";
-    }
-    if (domain === "user-preference") {
-        // 折叠态摘要行（原先用户偏好折叠后只剩域名 + 远距箭头）。
-        // theme 是 CP config 值；language 取自 settings store。
-        const THEME_LABEL_KEY: Record<string, string> = {
-            light: "settings.light",
-            dark: "settings.dark",
-            system: "settings.system",
-        };
-        const theme = entries["theme"],
-            themeLabel = theme && THEME_LABEL_KEY[theme] ? t(THEME_LABEL_KEY[theme]) : "";
-        return [themeLabel, t(LANGUAGE_LABEL_KEY[settings.language])].filter(Boolean).join(" · ");
-    }
-    return "";
+    return summarizeDomain({
+        domain,
+        entries: configStore.layerConfig[props.layer][domain] || {},
+        language: settings.language,
+        providerDisplayName,
+        t,
+    });
 }
 
 /**
- * 把「逐字段草稿」合回 CP 认的两个键（`defaults` / `models` 的 JSON 文本）。
- *
- * <p>三条判据的落点：
- * ② **往返字节不变** —— 深度相等时 `composeDefaults` 返回 `null`，这里就不往 payload 里放该键
- *  （`handleSave` 对空 payload 直接跳过 PUT）。真正改动过才重排版。
- * ④ **未登记键不丢** —— 重组以**原始对象**为底，只覆盖/删除本表单认识的键。
- *</p>
- *
- * <p>为什么「不在 body 里的叶子 = 取消该键」是安全的：`ConfigDomainPanel.handleSave` 只过滤
- * 「空值 / 锁定 / 不可写 / 实例专属落到下层」四种；而 model-config 的 CP meta 键是 `defaults`
- * 与 `models` 两个整键，**不存在** `defaults.<leaf>` 级别的锁定或不可写，所以叶子缺席只可能是
- * 「本来就没设 / 用户清空了」，两种都该等于删键。</p>
+ * 保存 / 重置动作在 \`useConfigLayerPanelsSave\` 里（同一套判据：空 payload 跳过、服务端原文按键回填、
+ * 错误面走 \`presentCauseError\` 的 toast 分支）；本组件只提供当前层、当前值与反馈通道。
  */
-function composeContextPolicyPayload(body: Record<string, string>): Record<string, string> {
-    const entries = configStore.layerConfig[props.layer][CONTEXT_POLICY_DOMAIN] || {};
-    const out: Record<string, string> = {};
-    if (MODELS_KEY in body) out[MODELS_KEY] = body[MODELS_KEY];
-    const drafts: Record<string, string> = {};
-    for (const [key, value] of Object.entries(body)) {
-        if (key.startsWith(DEFAULTS_PREFIX)) drafts[key.slice(DEFAULTS_PREFIX.length)] = value;
-    }
-    // 保存来自 models 子表时不要顺手重写 defaults（那会把「没动过」变成「动过」）。
-    const defaultsTouched = !(MODELS_KEY in body) || Object.keys(drafts).length > 0;
-    if (defaultsTouched) {
-        for (const leaf of defaultsLeaves()) if (!(leaf.key in drafts)) drafts[leaf.key] = "";
-        const text = composeDefaults(entries[DEFAULTS_KEY], drafts);
-        if (text !== null) out[DEFAULTS_KEY] = text;
-    }
-    return out;
-}
-
-function validateJsonFields(domain: string, body: Record<string, string>): string | null {
-    for (const field of domainSchemas.value[domain] ?? []) {
-        if (field.type !== "json") continue;
-        const value = body[field.key];
-        if (!value) continue;
-        try {
-            JSON.parse(value);
-        } catch {
-            return `${field.label}: ${t("settings.invalidJson")}`;
-        }
-    }
-    return null;
-}
-
-/**
- * @param quiet 专用面板自己给反馈时置 true（模板/智能体模板面板）；通用表单照旧由这里 toast。
- *  并域后 `model-config` / `agent-config` 同时承载「专用面板 + 通用表单」，
- *  不能再用「按域白名单」判断谁负责反馈 —— 那会让通用表单的保存静默无反馈。
- */
-async function handleSave(domain: string, body: Record<string, string>, quiet = false) {
-    const panelOwnsFeedback = quiet;
-    const jsonError = validateJsonFields(domain, body);
-    if (jsonError) {
-        if (panelOwnsFeedback) throw new Error(jsonError);
-        toast.error(jsonError);
-        return;
-    }
-    // user-preference.language 走 setLanguage（唯一
-    // 状态机），从 CP payload 剥离 —— 双写必然漂移（启动只读 localStorage，CP 值是死水）。
-    let payload = body;
-    if (domain === CONTEXT_POLICY_DOMAIN) payload = composeContextPolicyPayload(body);
-    if (domain === "user-preference" && "language" in body) {
-        const { language, ...rest } = body;
-        if (language) settings.setLanguage(language as Language);
-        payload = rest;
-    }
-    savingDomains.value[domain] = true;
-    try {
-        // `model-config` 的逐字段表单在「什么都没改」时 payload 会是空对象
-        // （`composeDefaults` 深度相等就返回 null ⇒ 不放 defaults；models 子表 unchanged 直接不 emit）。
-        // 这种情况必须**静默返回**：既不发空 PUT（有清库语义风险），也不报「已保存」——
-        // 报成功而实际一个请求都没发，就是把「跳过」伪装成「通过」。
-        if (Object.keys(payload).length === 0 && domain !== "user-preference") return;
-        // 只剩 language 被剥离时可能为空 —— 空 PUT 有清库语义风险，跳过（语言已成功应用）。
-        if (Object.keys(payload).length > 0) {
-            await configStore.putLayerConfig(
-                props.layer,
-                domain,
-                payload,
-                props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
-            );
-        }
-        serverErrorsByDomain.value = { ...serverErrorsByDomain.value, [domain]: {} };
-        await reloadLayer();
-        if (!panelOwnsFeedback) {
-            toast.success(`${domainLabel(domain)} ${t("common.saved")}`);
-        }
-    } catch (e) {
-        // 英文 detail 只进诊断日志，用户面走本地化文案 + 错误码。
-        logger.warn("Failed to save config layer", e);
-        const message = e instanceof Error ? e.message : String(e);
-        const mapped: Record<string, string> = {};
-        for (const key of Object.keys(payload)) if (message.includes(key)) mapped[key] = message;
+const { handleSave, handleReset } = useConfigLayerPanelsSave({
+    layer: () => props.layer,
+    workspaceId: () => props.workspaceId,
+    store: () => configStore,
+    settings: () => settings,
+    t,
+    schemas: () => domainSchemas.value,
+    labelOf: domainLabel,
+    saving: savingDomains,
+    setServerErrors: (domain, mapped) => {
         serverErrorsByDomain.value = { ...serverErrorsByDomain.value, [domain]: mapped };
-        if (!panelOwnsFeedback) {
-            toast.error(causeErrorToastText(t, e, `${t("settings.saveFailed")} ${domain}`));
-        }
-        if (panelOwnsFeedback) throw e;
-    } finally {
-        savingDomains.value[domain] = false;
-    }
-}
-
-async function handleReset(domain: string, key: string) {
-    try {
-        // language 的重置 = 回默认语言（走同一状态机），不写 CP。
-        if (domain === "user-preference" && key === "language") {
-            settings.setLanguage(DEFAULT_LOCALE);
-            await reloadLayer();
-            toast.success(`${key} ${t("common.reset")}`);
-            return;
-        }
-        // `defaults.<leaf>` 不是服务端的独立行，「重置」只能整键重写 —— 把该键从
-        // `defaults` 对象里去掉后写回；去掉后对象为空且是实例层 ⇒ 直接删掉 `defaults` 整行，
-        // 恢复「整域继承」，而不是把一个空对象钉在实例层。
-        if (domain === CONTEXT_POLICY_DOMAIN && key.startsWith(DEFAULTS_PREFIX)) {
-            const leaf = key.slice(DEFAULTS_PREFIX.length);
-            const entries = configStore.layerConfig[props.layer][domain] || {};
-            const obj = parseObjectValue(entries[DEFAULTS_KEY]);
-            const drafts: Record<string, string> = {};
-            for (const field of defaultsLeaves()) {
-                drafts[field.key] = field.key === leaf ? "" : valueToText(obj[field.key]);
-            }
-            const text = composeDefaults(entries[DEFAULTS_KEY], drafts);
-            if (text !== null) {
-                const empty = Object.keys(parseObjectValue(text)).length === 0;
-                if (props.layer === "instance" && empty) {
-                    await configStore.deleteInstanceKey(domain, DEFAULTS_KEY);
-                } else {
-                    await configStore.putLayerConfig(
-                        props.layer,
-                        domain,
-                        { [DEFAULTS_KEY]: text },
-                        props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
-                    );
-                }
-            }
-            await reloadLayer();
-            toast.success(`${key} ${t("common.reset")}`);
-            return;
-        }
-        if (props.layer === "instance") {
-            await configStore.deleteInstanceKey(domain, key);
-        } else {
-            await configStore.putLayerConfig(
-                props.layer,
-                domain,
-                { [key]: "" },
-                props.layer === "workspace" ? { workspaceId: props.workspaceId } : {},
-            );
-        }
-        await reloadLayer();
-        toast.success(`${key} ${t("common.reset")}`);
-    } catch (e) {
-        logger.warn("Failed to reset config key", e);
-        // 重置失败不再借用「保存失败」文案（P1-1 同类语义错位），错误码照常附上。
-        toast.error(causeErrorToastText(t, e, t("settings.resetFailed")));
-    }
-}
+    },
+    reload: reloadLayer,
+    entriesOf: (domain) => configStore.layerConfig[props.layer][domain] || {},
+});
 </script>
 
 <template>

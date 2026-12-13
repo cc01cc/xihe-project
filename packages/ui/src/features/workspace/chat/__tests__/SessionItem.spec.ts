@@ -8,7 +8,12 @@ vi.mock("vue-i18n", () => ({
 
 describe("SessionItem", () => {
     it("renders title and time", () => {
-        const session = { id: "s1", title: "My Chat", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "My Chat",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
         });
@@ -16,7 +21,12 @@ describe("SessionItem", () => {
     });
 
     it("uses the shared selected token and exposes the active state", () => {
-        const session = { id: "s1", title: "Active", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "Active",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: true },
         });
@@ -31,7 +41,12 @@ describe("SessionItem", () => {
     });
 
     it("renders clickable session", () => {
-        const session = { id: "s1", title: "Clickable", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "Clickable",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
         });
@@ -40,7 +55,12 @@ describe("SessionItem", () => {
     });
 
     it("renders a non-interactive pending approval badge with its count", () => {
-        const session = { id: "s1", title: "Pending", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "Pending",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false, pendingCount: 2 },
         });
@@ -53,7 +73,12 @@ describe("SessionItem", () => {
     });
 
     it("supports keyboard selection without adding a nested button", async () => {
-        const session = { id: "s1", title: "Keyboard", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "Keyboard",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
         });
@@ -64,7 +89,12 @@ describe("SessionItem", () => {
     });
 
     it("offers fork from the active session context menu only", async () => {
-        const session = { id: "s1", title: "Current", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "Current",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const active = mount(SessionItem, {
             props: { session, isActive: true },
             global: { stubs: { Teleport: true } },
@@ -91,7 +121,12 @@ describe("SessionItem", () => {
      * **负例锁**：若哪天行退回纯图标（标题只进 aria-label），text 立即丢标题 ⇒ 红。</p>
      */
     it("renders the title as a visible truncated span, not only aria-label (mobile ruling)", () => {
-        const session = { id: "s1", title: "移动态可见标题", updatedAt: new Date().toISOString() };
+        const session = {
+            id: "s1",
+            title: "移动态可见标题",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+        };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
         });
@@ -118,6 +153,7 @@ describe("SessionItem 行内 ⋯", () => {
             id: "s1",
             title: "More",
             workspaceId: "w1",
+            createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
         const wrapper = mount(SessionItem, {
@@ -154,6 +190,7 @@ describe("SessionItem 行内 ⋯", () => {
             id: "s1",
             title: "RO",
             workspaceId: "w1",
+            createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
         const wrapper = mount(SessionItem, {
@@ -168,6 +205,7 @@ describe("SessionItem 行内 ⋯", () => {
             id: "s1",
             title: "Keyboard more",
             workspaceId: "w1",
+            createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
         };
         const wrapper = mount(SessionItem, {

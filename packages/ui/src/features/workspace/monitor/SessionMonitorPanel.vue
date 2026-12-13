@@ -23,7 +23,6 @@ import RunTraceTimeline from "./RunTraceTimeline.vue";
 import SessionMonitorHeader from "./SessionMonitorHeader.vue";
 import SessionMonitorStatusRegion from "./SessionMonitorStatusRegion.vue";
 import type {
-    ChatTransportAttempt,
     RunTraceCompleteness,
     RunTraceResponse,
     RunTraceSourceName,
@@ -34,10 +33,11 @@ import type {
 } from "../../../types";
 import { onSessionSignals } from "../chat/sessionEvents";
 import {
-    TRANSPORT_STAGES,
-    liveRunAttempts,
-    type LiveTransportAttempt,
-} from "../chat/transportLive";
+    mergeAttemptRows,
+    stageCellsFor,
+    type TransportAttemptView,
+} from "./transportAttemptViews";
+import { liveRunAttempts } from "../chat/transportLive";
 
 /**
  * Right-panel Session monitor (activity / history / readiness).
@@ -405,113 +405,18 @@ async function fetchAttempts(runId: string | null): Promise<void> {
     }
 }
 
-interface TransportAttemptView {
-    attemptId: string;
-    seq: number;
-    status: "running" | "terminal";
-    outcome: string | null;
-    errorCode: string | number | null;
-    durationMs: number | null;
-    firstChunkMs: number | null;
-    chunkCount: number | null;
-    uploadBytes: number | null;
-    downloadBytes: number | null;
-    startedAt: string;
-    endedAt: string | null;
-    stage: string | null;
-    stageElapsedMs: number | null;
-}
-
-function durableView(row: ChatTransportAttempt): TransportAttemptView {
-    return {
-        attemptId: row.attemptId,
-        seq: row.seq,
-        status: row.status,
-        outcome: row.outcome,
-        errorCode: row.errorCode,
-        durationMs: row.durationMs,
-        firstChunkMs: row.firstChunkMs,
-        chunkCount: row.chunkCount,
-        uploadBytes: row.uploadBytes,
-        downloadBytes: row.downloadBytes,
-        startedAt: row.startedAt,
-        endedAt: row.endedAt,
-        stage: row.lastProgressStage,
-        stageElapsedMs: row.lastProgressElapsedMs,
-    };
-}
-
-function liveView(row: LiveTransportAttempt): TransportAttemptView {
-    return {
-        attemptId: row.attemptId,
-        seq: row.seq,
-        status: row.status,
-        outcome: row.outcome,
-        errorCode: row.errorCode,
-        durationMs: row.durationMs,
-        firstChunkMs: row.firstChunkMs,
-        chunkCount: row.chunkCount,
-        uploadBytes: row.uploadBytes,
-        downloadBytes: row.downloadBytes,
-        startedAt: row.startedAt,
-        endedAt: row.endedAt,
-        stage: row.stage,
-        stageElapsedMs: row.stageElapsedMs,
-    };
-}
-
 const mergedAttempts = computed<TransportAttemptView[]>(() => {
     const runId = attemptsRunId.value ?? diagnoseRunId.value;
     if (!runId) return [];
     const durableRows = attemptsRunId.value === runId ? (attempts.value?.attempts ?? []) : [];
-    const liveById = new Map(
-        liveRunAttempts(props.sessionId, runId).map((row) => [row.attemptId, row]),
-    );
-    const rows: TransportAttemptView[] = [];
-    const seen = new Set<string>();
-    for (const row of durableRows) {
-        const live = liveById.get(row.attemptId);
-        // A fetched running row lags the live mirror; a fetched terminal row is
-        // the authoritative projection (exact metrics, CP partial reconcile).
-        rows.push(live && row.status === "running" ? liveView(live) : durableView(row));
-        seen.add(row.attemptId);
-    }
-    for (const live of liveById.values()) {
-        if (!seen.has(live.attemptId)) rows.push(liveView(live));
-    }
-    rows.sort((left, right) => left.seq - right.seq);
-    return rows;
+    return mergeAttemptRows(durableRows, liveRunAttempts(props.sessionId, runId));
 });
 
 const latestAttempt = computed<TransportAttemptView | null>(
     () => mergedAttempts.value[mergedAttempts.value.length - 1] ?? null,
 );
 
-const stageCells = computed(() => {
-    const attempt = latestAttempt.value;
-    return TRANSPORT_STAGES.map((stage) => {
-        let value = "—";
-        if (attempt) {
-            if (stage === "attempt_started") value = formatTime(attempt.startedAt);
-            else if (stage === "first_chunk")
-                value =
-                    attempt.firstChunkMs !== null
-                        ? formatMs(attempt.firstChunkMs)
-                        : attempt.stage === "first_chunk"
-                          ? formatMs(attempt.stageElapsedMs)
-                          : "—";
-            else if (stage === "streaming")
-                value = attempt.stage === "streaming" ? formatMs(attempt.stageElapsedMs) : "—";
-            else if (stage === "attempt_finished")
-                value = attempt.status === "terminal" ? formatMs(attempt.durationMs) : "—";
-        }
-        return {
-            stage,
-            value,
-            active: attempt?.status === "running" && attempt.stage === stage,
-        };
-    });
-});
+const stageCells = computed(() => stageCellsFor(latestAttempt.value, formatMs, formatTime));
 
 const runIdentity = computed<string | null>(() => {
     const run = attempts.value;

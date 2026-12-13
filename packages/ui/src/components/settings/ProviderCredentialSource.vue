@@ -2,9 +2,9 @@
 /**
  * （Q1）+ （P2）：连接弹窗的「密钥来源」块。
  *
- * <p><b>为什么搬出行</b>：`ProviderHub.vue` 的行数与字节**正好等于** `file-size-baseline.json`
- * 的基线（2832 / 146240），ratchet 只许变小，且超 error 阈值的条目 `--write-baseline` 一律拒写
- * （`E_ABSORB_OVER_ERROR`）。本仓既定解法＝「搬出行 + 同目录兄弟组件」
+ * <p><b>为什么搬出行</b>：`ProviderHub.vue` 曾顶到 `file-size-baseline.json` 的基线
+ * （2832 / 146240）—— 当时的长度 ratchet 只许变小，超 error 阈值的条目一律拒写。
+ * 该门已随 xhkit 长度门在 4c67bbb2a 下线，搬行仍保留：本仓既定解法＝「搬出行 + 同目录兄弟组件」
  * （先例：`ApiTypeDetail.vue`、`ProviderConnectionDiscriminator.vue`、`providerHubUx.ts`）。</p>
  *
  * <p><b>Q1 的根因是状态分支，不是文案</b>：改前那颗按钮**没有任何 `v-if`**，只要编辑已有连接

@@ -35,458 +35,45 @@
  * `.local/evidence/checkpoint-slices/<llm-mode>.jsonl` (consumed by the
  * the host matrix write-up).
  */
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-    appendFileSync,
-    existsSync,
-    mkdirSync,
-    readFileSync,
-    unlinkSync,
-    writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import {
-    CP_URL,
-    ensureAgentWorkspaceBinding,
-    ensureChatBinding,
-    registerJourneyUser,
-    seedPage,
-    waitForControlPlaneAgentReady,
-    type JourneyContext,
-} from "./helpers/journey";
+import { expect, test } from "@playwright/test";
+import { CP_URL, registerJourneyUser, type JourneyContext } from "./helpers/journey";
 import {
     createSessionWithPrincipal,
     provisionWorkspaceAgentPrincipal,
 } from "./helpers/agent-principal";
-
 import { agentName } from "./helpers/agent-name";
-import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
-const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock",
-    RUN_ID = process.env.XIHE_E2E_RUN_ID ?? "";
-const PROJECT_DIR = path.resolve(process.cwd(), "../..");
-// e2e-host passes XIHE_WORKSPACE_HOST_ROOT to its native services only; the
-// Playwright env carries XIHE_E2E_RUN_ID and the runner root is
-// <project>/.tmp/e2e-host/<run-id> (e2e-host.mjs:54).
-const HOST_ROOT =
-    process.env.XIHE_WORKSPACE_HOST_ROOT ?? path.join(PROJECT_DIR, ".tmp", "e2e-host", RUN_ID);
-const EVIDENCE_DIR = path.join(PROJECT_DIR, ".local", "evidence", "checkpoint-slices");
-// workspace this file's Agent binding was ensured for.
-let agentBindingWorkspaceId = "";
-// the bound-principal chat session this spec sends through.
-let checkpointSessionId = "";
-
-const NONCE = Date.now().toString(36),
-    SEED_FILE = `s0-seed-${NONCE}.md`;
-const SEED_CONTENT = `S0-SEED-${NONCE}-read-only-target\n`;
-
-const TERMINAL_RUN_PATTERN = /^(succeeded|failed|partial|ambiguous|cancelled)$/;
-// A fresh user has no ChatRun before the first send.
-const SLICE_REF_PATTERN = /^refs\/xihe\/slices\/\d+-[0-9a-f]{40}$/;
-
-interface CheckpointChangedFile {
-    status: string;
-    path: string;
-}
-
-interface WorkspaceCheckpointView {
-    id: string;
-    sliceRef: string | null;
-    capturedAt: string | null;
-    sourceRunId: string | null;
-    sourceSessionId: string | null;
-    predecessorRef: string | null;
-    state: string;
-    unrollableReason: string | null;
-    changedCount: number;
-    changedFiles: CheckpointChangedFile[];
-    opaqueNestedRepos: string[];
-    truncated: boolean;
-    revert: {
-        state: string;
-        at: string | null;
-        counts: Record<string, number> | null;
-        ref: string | null;
-        attemptCount?: number;
-    } | null;
-}
-
-interface PreviewEntry {
-    path: string;
-    action: string;
-    state: string;
-    reason?: string;
-}
-
-interface PreviewBody {
-    sliceRef: string;
-    counts: { restore: number; delete: number; typeConflict: number };
-    entries: PreviewEntry[];
-    truncated: boolean;
-}
-
-interface RevertEntry {
-    path: string;
-    outcome: string;
-    reason?: string;
-}
-
-interface RevertBody {
-    sliceRef: string;
-    counts: { restored: number; deleted: number; failed: number };
-    entries: RevertEntry[];
-    durationMs: number;
-    suspects: string[];
-}
-
-interface ProblemBody {
-    code?: string;
-    detail?: string;
-}
-
-// ── Evidence recorder ───────────────────────────────────────────────────────
-
-function record(scenario: string, observed: Record<string, unknown>): void {
-    mkdirSync(EVIDENCE_DIR, { recursive: true });
-    const line = JSON.stringify({
-        at: new Date().toISOString(),
-        mode: LLM_MODE,
-        scenario,
-        observed,
-    });
-    appendFileSync(path.join(EVIDENCE_DIR, `${LLM_MODE}.jsonl`), `${line}\n`);
-}
-
-function sha256(input: string | Buffer): string {
-    return createHash("sha256").update(input).digest("hex");
-}
-
-// ── Host shadow-git helpers ─────────────────────────────────────────────────
-
-function shadowGitDir(workspaceId: string): string {
-    return path.join(HOST_ROOT, ".xihe-shadow", `${workspaceId}.git`);
-}
-
-/** Strict git call inside the workspace shadow repo (asserts exit 0). */
-function gitShadow(workspaceId: string, args: string[]): string {
-    const result = spawnSync(
-        "git",
-        ["--git-dir", shadowGitDir(workspaceId), "-c", "core.quotepath=false", ...args],
-        {
-            encoding: "utf8",
-        },
-    );
-    expect(result.status, `git ${args.join(" ")} failed: ${result.stderr}`).toBe(0);
-    return (result.stdout ?? "").trim();
-}
-
-/** Slice refs of the workspace shadow repo; [] while the repo does not exist. */
-function listSliceRefs(workspaceId: string): string[] {
-    if (!existsSync(shadowGitDir(workspaceId))) return [];
-    const result = spawnSync(
-        "git",
-        [
-            "--git-dir",
-            shadowGitDir(workspaceId),
-            "for-each-ref",
-            "--format=%(refname)",
-            "refs/xihe/slices",
-        ],
-        {
-            encoding: "utf8",
-        },
-    );
-    if (result.status !== 0) return [];
-    return (result.stdout ?? "")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
-function listAllRefs(workspaceId: string): string[] {
-    if (!existsSync(shadowGitDir(workspaceId))) return [];
-    const result = spawnSync(
-        "git",
-        ["--git-dir", shadowGitDir(workspaceId), "for-each-ref", "--format=%(refname)"],
-        {
-            encoding: "utf8",
-        },
-    );
-    if (result.status !== 0) return [];
-    return (result.stdout ?? "")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
-/** Plain git call in an arbitrary directory (nested-repo fixture). */
-function gitIn(cwd: string, args: string[]): string {
-    const result = spawnSync(
-        "git",
-        ["-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", ...args],
-        {
-            cwd,
-            encoding: "utf8",
-        },
-    );
-    expect(result.status, `git ${args.join(" ")} failed in ${cwd}: ${result.stderr}`).toBe(0);
-    return (result.stdout ?? "").trim();
-}
-
-// ── CP API helpers ──────────────────────────────────────────────────────────
-
-async function runStatus(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    runId: string,
-): Promise<string> {
-    const res = await request.get(`${CP_URL}/api/v1/chat/runs/${runId}`, { headers });
-    if (!res.ok()) return `http-${res.status()}`;
-    return ((await res.json()) as { status?: string }).status ?? "unknown";
-}
-
-/** Same-session sends must wait for the previous ChatRun to settle. */
-async function awaitPreviousRunSettled(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-): Promise<void> {
-    // A fresh workspace has no prior ChatRun — that is trivially settled. A strict
-    // terminal-status wait would fail on the empty list, so treat "no runs yet" as
-    // settled here (the first Run of the spec has nothing to wait for).
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(
-                    `${CP_URL}/api/v1/audit/entries?type=chat_run&size=5`,
-                    { headers },
-                );
-                if (!res.ok()) return "unavailable";
-                const body = (await res.json()) as { entries?: Array<{ status?: string }> };
-                const entries = body.entries ?? [];
-                if (entries.length === 0) return "settled";
-                return TERMINAL_RUN_PATTERN.test(entries[0]?.status ?? "") ? "settled" : "pending";
-            },
-            { timeout: LONG_TIMEOUT_MS, intervals: [1000, 2000] },
-        )
-        .toBe("settled");
-}
-
-async function awaitRunTerminal(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    runId: string,
-): Promise<string> {
-    await expect
-        .poll(() => runStatus(request, headers, runId), {
-            timeout: LONG_TIMEOUT_MS,
-            intervals: [1000, 2000],
-        })
-        .toMatch(TERMINAL_RUN_PATTERN);
-    return runStatus(request, headers, runId);
-}
-
-/** The terminal capture is asynchronous after the Run's terminal transition. */
-async function awaitCheckpointCaptured(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    runId: string,
-    timeoutMs: number,
-): Promise<WorkspaceCheckpointView> {
-    let view: WorkspaceCheckpointView | undefined;
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(
-                    `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints`,
-                    {
-                        headers,
-                    },
-                );
-                if (!res.ok()) return `http-${res.status()}`;
-                const rows = (await res.json()) as WorkspaceCheckpointView[];
-                view = rows.find((row) => row.sourceRunId === runId);
-                return view?.state ?? "pending";
-            },
-            { timeout: timeoutMs, intervals: [1000, 2000] },
-        )
-        .toBe("captured");
-    if (!view) throw new Error(`checkpoint projection never became readable for run ${runId}`);
-    return view;
-}
-
-/** Wait (bounded) until a projection row exists for the run; null = no row. */
-async function awaitCheckpointSettledOrNone(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    runId: string,
-    timeoutMs: number,
-): Promise<WorkspaceCheckpointView | null> {
-    let view: WorkspaceCheckpointView | null = null;
-    try {
-        await expect
-            .poll(
-                async () => {
-                    const res = await request.get(
-                        `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints`,
-                        { headers },
-                    );
-                    if (!res.ok()) return `http-${res.status()}`;
-                    const rows = (await res.json()) as WorkspaceCheckpointView[];
-                    view = rows.find((row) => row.sourceRunId === runId) ?? null;
-                    return view ? view.state : "missing";
-                },
-                { timeout: timeoutMs, intervals: [1000, 2000] },
-            )
-            .not.toBe("missing");
-    } catch {
-        return null;
-    }
-    return view;
-}
-
-async function previewRevert(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    sliceRef: string,
-): Promise<{ status: number; body: PreviewBody & ProblemBody }> {
-    const res = await request.post(
-        `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints/revert/preview`,
-        { headers, data: { sliceRef } },
-    );
-    return { status: res.status(), body: (await res.json()) as PreviewBody & ProblemBody };
-}
-
-async function executeRevert(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    sliceRef: string,
-    acknowledgeTypeChanges: string[] = [],
-): Promise<{ status: number; body: RevertBody & ProblemBody }> {
-    const res = await request.post(
-        `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints/revert`,
-        {
-            headers,
-            data: { sliceRef, acknowledgeTypeChanges },
-        },
-    );
-    return { status: res.status(), body: (await res.json()) as RevertBody & ProblemBody };
-}
-
-async function checkpointFile(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    sliceRef: string,
-    filePath: string,
-): Promise<string> {
-    const res = await request.get(`${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints/blob`, {
-        headers,
-        params: { sliceRef, path: filePath },
-    });
-    expect(res.ok(), `checkpoint file ${res.status()} ${await res.text()}`).toBeTruthy();
-    return res.text();
-}
-
-// ── Browser helpers (no fixed sleeps) ───────────────────────────────────────
-
-async function openWorkspace(page: Page, ctx: JourneyContext): Promise<void> {
-    seedPage(page, ctx);
-    // Checkpoint E2E bootstrap: sessions need a bound Agent principal,
-    // so open the bootstrapped session's chat route directly rather than relying on
-    // the removed auto-create path that left the workspace on its empty state.
-    await page.goto(`/workbench/${ctx.workspaceId}/session/${checkpointSessionId}`, {
-        waitUntil: "load",
-    });
-    await expect(page.locator('[data-testid="chat-input"]'), "workspace chat input").toBeVisible({
-        timeout: LONG_TIMEOUT_MS,
-    });
-}
-
-/**
- * Send a chat message and return the Run id from the `POST /api/v1/chat`
- * response. Retries cover the two known hazards without sleeps: a session
- * switch clearing the input asynchronously, and a click before the SSE
- * component hydrates that never POSTs .
- */
-async function startRun(
-    page: Page,
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    text: string,
-): Promise<string> {
-    // keep the Agent's single MCP workspace bound to this spec.
-    if (agentBindingWorkspaceId) await ensureAgentWorkspaceBinding(agentBindingWorkspaceId);
-    // The Agent rebind restarts the process; CP's cached Agent health gates chat
-    // admission. Without this wait the Run is queued with `agent_down` and can end
-    // without a `done` event → CP synthesizes `ambiguous` (AGENT_DONE_MISSING).
-    await waitForControlPlaneAgentReady(request, headers);
-    // chat admission requires an explicit Session binding (READY chat
-    // connection + template pin) — the send path binds the session first.
-    if (checkpointSessionId) await ensureChatBinding(page, checkpointSessionId);
-    const input = page.locator('[data-testid="chat-input"]'),
-        send = page.locator('[data-testid="chat-send-button"]');
-    await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-        await input.click().catch(() => {});
-        await input.fill(text).catch(() => {});
-        try {
-            await expect(send).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });
-        } catch {
-            continue;
-        }
-        const posted = page
-            .waitForResponse(
-                (response) =>
-                    response.url().endsWith("/api/v1/chat") &&
-                    response.request().method() === "POST",
-                { timeout: LONG_TIMEOUT_MS },
-            )
-            .catch(() => null);
-        await send.click().catch(() => {});
-        const response = await posted;
-        if (!response) continue;
-        const body = (await response.json().catch(() => ({}))) as { runId?: string };
-        if (body.runId) return body.runId;
-    }
-    throw new Error("chat send never returned a runId (POST /api/v1/chat)");
-}
-
-/** Approve the pending approval card (approval-specific testids only). */
-async function approveCard(page: Page): Promise<void> {
-    const card = page
-        .locator('[data-testid="approval-approve"], [data-testid="approval-allow-session"]')
-        .first();
-    await expect(card, "approval card").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    await card.click();
-    await expect(card).toBeHidden({ timeout: LONG_TIMEOUT_MS });
-}
-
-/** Poll the host file until the approved tool write lands (or time out). */
-async function awaitHostFile(filePath: string, expected: string, timeoutMs = 60000): Promise<void> {
-    await expect
-        .poll(
-            () => {
-                try {
-                    return readFileSync(filePath, "utf8");
-                } catch {
-                    return "";
-                }
-            },
-            {
-                message: `expected ${filePath} to contain the tool-written content`,
-                timeout: timeoutMs,
-                intervals: [500, 1000, 2000],
-            },
-        )
-        .toContain(expected);
-}
-
-// ── Spec ────────────────────────────────────────────────────────────────────
+import { LONG_TIMEOUT_MS } from "../timeouts";
+import {
+    LLM_MODE,
+    RUN_ID,
+    HOST_ROOT,
+    NONCE,
+    SEED_FILE,
+    SEED_CONTENT,
+    SLICE_REF_PATTERN,
+    record,
+    sha256,
+    gitShadow,
+    listSliceRefs,
+    listAllRefs,
+    gitIn,
+} from "./helpers/checkpoint-slices-git";
+import {
+    awaitPreviousRunSettled,
+    awaitRunTerminal,
+    awaitCheckpointCaptured,
+    awaitCheckpointSettledOrNone,
+    previewRevert,
+    executeRevert,
+    checkpointFile,
+    openWorkspace,
+    startRun,
+    approveCard,
+    awaitHostFile,
+} from "./helpers/checkpoint-slices-ui";
+import { sliceState } from "./helpers/checkpoint-slices-state";
 
 test.describe("@host PLAN-0338 checkpoint slice model (real Runtime + CP)", () => {
     test.describe.configure({ mode: "serial", retries: 0 });
@@ -499,7 +86,7 @@ test.describe("@host PLAN-0338 checkpoint slice model (real Runtime + CP)", () =
             "requires the isolated host stack (XIHE_E2E_RUN_ID); never runs against a dev stack",
         );
         ctx = await registerJourneyUser(request, "checkpoint-slices");
-        agentBindingWorkspaceId = ctx.workspaceId;
+        sliceState.agentBindingWorkspaceId = ctx.workspaceId;
         hostDir = path.join(HOST_ROOT, ctx.workspaceId);
         // New sessions require a bound Agent principal (UI contract), so provision
         // one and create the chat session the scenarios send through.
@@ -508,7 +95,7 @@ test.describe("@host PLAN-0338 checkpoint slice model (real Runtime + CP)", () =
             { accessToken: ctx.authToken, workspaceId: ctx.workspaceId },
             { name: agentName("CheckpointSlices", NONCE), actions: ["read", "write"] },
         );
-        checkpointSessionId = await createSessionWithPrincipal(
+        sliceState.checkpointSessionId = await createSessionWithPrincipal(
             request,
             { accessToken: ctx.authToken, workspaceId: ctx.workspaceId },
             { principalId, title: "checkpoint-slices" },

@@ -7,11 +7,10 @@
         "src/features/workspace/components/MemberPermissionDefaultsDialog.vue|atom.actionClass": 1,
         "src/features/workspace/components/SessionMemberDetailDrawer.vue|atom.actionClass": 1,
         "src/preview/sections/AgentPanelSection.vue|atom.actionClass": 1,
-        "src/views/settings/AuditView.vue|entry.policy.actionClass": 1,
+        "src/views/settings/AuthorizationExplainSection.vue|explainMissing.actionClass": 1,
+        "src/views/settings/AuthorizationExplainSection.vue|ref.actionClass": 1,
         "src/views/settings/AuthorizationOverviewView.vue|row.atom.actionClass": 1,
         "src/views/settings/AuthorizationOverviewView.vue|atom.actionClass": 1,
-        "src/views/settings/AuthorizationOverviewView.vue|explainMissing.actionClass": 1,
-        "src/views/settings/AuthorizationOverviewView.vue|ref.actionClass": 1,
         "src/views/settings/ToolFacesView.vue|face.actionClass": 1
     }
 }

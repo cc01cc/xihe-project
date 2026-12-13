@@ -5,497 +5,40 @@ import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import {
-    ensureAgentWorkspaceBinding,
-    ensureChatBinding,
-    waitForControlPlaneAgentReady,
-} from "./helpers/journey";
-import {
     createSessionWithPrincipal,
     provisionWorkspaceAgentPrincipal,
 } from "./helpers/agent-principal";
-import { test, expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
-
-/**
- * Workspace checkpoint slice restore, real host stack.
- *
- * Scenarios (all assertions are request/response/persistence/visible-result):
- *   S1  L1 write_file  : approve → file on host → capture → workspace list → UI preview (no raw
- *                        contents in the payload) → UI revert → localized checkpoint marker + ledger item.
- *   S2  L2 exec/shell  : command writes through the shell; captured change set includes the file.
- *   S3  post-slice edit: the file is edited through the UI file panel after the run; preview
- *                        lists the restore action and the target slice replaces the edit.
- *   S4  non-git        : asserts `HOST_ROOT/<ws>/.git` is absent, reruns the S1 flow.
- *   S5  no slice       : a read-only run gets no workspace slice row; restore answers 409.
- *   S6  concurrency    : revert while the run is active is rejected; back-to-back executes are
- *                        idempotent (second all-noop) and RunCheckpoint persists revert attempts.
- *   S7  dual diff      : this-run (shadow) and pending-commit (git status) render separately.
- *
- * Documented runner invocations (scripts/e2e-host.mjs starts the isolated stack; the fake-LLM
- * mode selects which scenarios run — the others self-skip). The flag form is the runner's own
- * documented usage (e2e-host.mjs:859); `XIHE_E2E_LLM_MODE=<mode>` works the same and takes
- * precedence, so use one form at a time:
- *   node scripts/e2e-host.mjs --llm-mode=write_file   --retries=0 e2e/real/checkpoint-rollback.spec.ts
- *   node scripts/e2e-host.mjs --llm-mode=exec_command --retries=0 e2e/real/checkpoint-rollback.spec.ts
- *   node scripts/e2e-host.mjs --llm-mode=read_file    --retries=0 e2e/real/checkpoint-rollback.spec.ts
- *
- * Constraints baked into the helpers:
- *  - One registered user/workspace per process — the Agent keeps ONE MCP workspace binding and
- *    retries would re-register (host specs run with --retries=0).
- *  - A terminal run is required before the next send (CHAT_IN_PROGRESS 409 otherwise); every
- *    send waits on the ChatRun domain state.
- *  - No screenshot baselines (spec/testing §7): assertions are DOM/request/server-value based.
- */
-
-const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
-// e2e-host passes XIHE_WORKSPACE_HOST_ROOT to its native services only; the Playwright env
-// carries XIHE_E2E_RUN_ID and the runner root is <project>/.tmp/e2e-host/<run-id> (e2e-host.mjs:54).
-const HOST_ROOT =
-    process.env.XIHE_WORKSPACE_HOST_ROOT ??
-    (process.env.XIHE_E2E_RUN_ID
-        ? path.resolve(process.cwd(), "../../.tmp/e2e-host", process.env.XIHE_E2E_RUN_ID)
-        : path.resolve(process.cwd(), "../../.xihe-workspaces"));
-const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
-const EVIDENCE_DIR = path.resolve(process.cwd(), "../../.local/evidence/checkpoint-rollback");
-// workspace this file's Agent binding was ensured for.
-let agentBindingWorkspaceId = "";
-// bound-principal chat session this spec sends through.
-let rollbackSessionId = "";
-const BASELINE_FILE = ".xihe-checkpoint-rollback-baseline.txt",
-    BASELINE_CONTENT = "checkpoint rollback baseline\n";
-
-const TERMINAL_RUN_STATUSES = ["succeeded", "failed", "partial", "ambiguous", "cancelled"] as const;
-const TERMINAL_RUN_PATTERN = new RegExp(`^(${TERMINAL_RUN_STATUSES.join("|")})$`);
-interface CheckpointChangedFile {
-    status: string;
-    path: string;
-}
-
-interface CheckpointView {
-    id: string;
-    sliceRef: string | null;
-    capturedAt: string | null;
-    sourceRunId: string | null;
-    sourceSessionId: string | null;
-    predecessorRef: string | null;
-    state: string;
-    changedCount: number;
-    changedFiles: CheckpointChangedFile[];
-    opaqueNestedRepos: string[];
-    truncated: boolean;
-    unrollableReason: string | null;
-    revert: {
-        state: string;
-        at: string | null;
-        counts: Record<string, number> | null;
-        ref: string | null;
-        attemptCount: number;
-    } | null;
-}
-
-interface RevertPreviewBody {
-    sliceRef: string;
-    counts: { restore: number; delete: number; typeConflict: number };
-    entries: Array<{ path: string; action: string; state: string; reason?: string }>;
-    truncated: boolean;
-}
-
-interface RevertResultBody {
-    sliceRef: string;
-    counts: { restored: number; deleted: number; failed: number };
-    entries: Array<{ path: string; outcome: string; reason?: string }>;
-    durationMs: number;
-    suspects: string[];
-}
-
-interface ProblemBody {
-    code?: string;
-    detail?: string;
-    reason?: string;
-    paths?: string[];
-    [key: string]: unknown;
-}
-
-interface WriteFlow {
-    runId: string;
-    hostFile: string;
-    view: CheckpointView;
-}
-
-// ── Browser helpers ─────────────────────────────────────────────────────────
-
-function seedPage(page: Page, token: string, wsId: string): void {
-    page.addInitScript((t) => localStorage.setItem("xihe-token", t), token);
-    page.addInitScript(
-        (raw) => localStorage.setItem("xihe-user", raw),
-        JSON.stringify({ workspaceId: wsId }),
-    );
-    page.addInitScript((ws) => localStorage.setItem("xihe-workspace", JSON.stringify(ws)), {
-        id: wsId,
-        name: "Default Workspace",
-    });
-}
-
-function listSliceRefs(workspaceId: string): string[] {
-    const gitDir = path.join(HOST_ROOT, ".xihe-shadow", `${workspaceId}.git`);
-    const result = spawnSync(
-        "git",
-        ["--git-dir", gitDir, "for-each-ref", "--format=%(refname)", "refs/xihe/slices"],
-        { encoding: "utf8" },
-    );
-    if (result.status !== 0) return [];
-    return result.stdout
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
-/**
- * Send a chat message and wait for the real request plus visible user bubble.
- */
-async function sendChat(
-    page: Page,
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    text: string,
-): Promise<void> {
-    // workspace-tool chats need the Agent bound to THIS spec's
-    // workspace (single-binding product rule); no-op when already bound.
-    if (agentBindingWorkspaceId) await ensureAgentWorkspaceBinding(agentBindingWorkspaceId);
-    // The rebind restarts the Agent; CP's cached health gates chat admission, and a
-    // queued `agent_down` Run can end without a `done` → CP marks it `ambiguous`.
-    await waitForControlPlaneAgentReady(request, headers);
-    // chat admission requires an explicit Session binding.
-    if (rollbackSessionId) await ensureChatBinding(page, rollbackSessionId);
-    const input = page.locator('[data-testid="chat-input"]'),
-        send = page.locator('[data-testid="chat-send-button"]');
-    await input.fill(text);
-    await expect(send).toBeEnabled({ timeout: LONG_TIMEOUT_MS });
-    const response = page.waitForResponse(
-        (item) => item.url().endsWith("/api/v1/chat") && item.request().method() === "POST",
-        { timeout: LONG_TIMEOUT_MS },
-    );
-    await send.click();
-    const chatResponse = await response;
-    expect(chatResponse.ok(), `chat request failed with ${chatResponse.status()}`).toBeTruthy();
-    await expect(page.locator('[data-slot="message"][data-align="end"]').first()).toBeVisible({
-        timeout: LONG_TIMEOUT_MS,
-    });
-}
-
-async function openWorkspace(page: Page, token: string, wsId: string): Promise<void> {
-    seedPage(page, token, wsId);
-    await page.goto(`/workbench/${wsId}/session/${rollbackSessionId}`, { waitUntil: "load" });
-    await expect(page.locator('[data-testid="chat-input"]'), "workspace chat input").toBeVisible({
-        timeout: LONG_TIMEOUT_MS,
-    });
-}
-
-/** Last checkpoint marker in the timeline (its message is the latest run). */
-function latestMarker(page: Page): Locator {
-    return page.locator('[data-testid="run-checkpoint-marker"]').last();
-}
-
-// ── API helpers ─────────────────────────────────────────────────────────────
-
-/** Wait until the latest ChatRun is terminal (the run send gate). */
-async function awaitPreviousRunSettled(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-): Promise<void> {
-    // A workspace with no prior ChatRun is trivially settled — a strict terminal
-    // wait fails on the empty list (the first Run has nothing to wait for).
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(
-                    `${CP_URL}/api/v1/audit/entries?type=chat_run&size=5&workspaceId=${encodeURIComponent(workspaceId)}`,
-                    { headers },
-                );
-                if (!res.ok()) return "unavailable";
-                const body = (await res.json()) as { entries?: Array<{ status?: string }> };
-                const entries = body.entries ?? [];
-                if (entries.length === 0) return "settled";
-                return TERMINAL_RUN_PATTERN.test(entries[0]?.status ?? "") ? "settled" : "pending";
-            },
-            { timeout: LONG_TIMEOUT_MS, intervals: [2000] },
-        )
-        .toBe("settled");
-}
-
-/** The newest ChatRun audit entry — i.e. the run just started. */
-async function currentRunId(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-): Promise<string> {
-    let runId = "";
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(
-                    `${CP_URL}/api/v1/audit/entries?type=chat_run&workspaceId=${workspaceId}&size=5`,
-                    { headers },
-                );
-                if (!res.ok()) return "pending";
-                const body = (await res.json()) as {
-                    entries?: Array<{ id?: string; runId?: string }>;
-                };
-                const entry = body.entries?.find((candidate) => candidate.runId || candidate.id);
-                const current = entry?.runId ?? entry?.id;
-                if (!current) return "pending";
-                runId = current;
-                return "found";
-            },
-            { timeout: LONG_TIMEOUT_MS, intervals: [1000] },
-        )
-        .toBe("found");
-    return runId;
-}
-
-async function awaitChatRunTerminal(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    runId: string,
-): Promise<string> {
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(`${CP_URL}/api/v1/chat/runs/${runId}`, { headers });
-                const body = (await res.json()) as { status?: string };
-                return body.status ?? "unknown";
-            },
-            { timeout: LONG_TIMEOUT_MS, intervals: [2000] },
-        )
-        .toMatch(TERMINAL_RUN_PATTERN);
-    const res = await request.get(`${CP_URL}/api/v1/chat/runs/${runId}`, { headers });
-    return ((await res.json()) as { status: string }).status;
-}
-
-async function checkpointView(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    runId: string,
-): Promise<CheckpointView> {
-    const rows = await workspaceCheckpointList(request, headers, workspaceId);
-    const view = rows.find((row) => row.sourceRunId === runId);
-    if (!view) throw new Error(`no workspace checkpoint for run ${runId}`);
-    return view;
-}
-
-async function workspaceCheckpointList(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-): Promise<CheckpointView[]> {
-    const res = await request.get(`${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints`, {
-        headers,
-    });
-    expect(res.ok(), `workspace checkpoint GET ${res.status()} ${await res.text()}`).toBeTruthy();
-    return (await res.json()) as CheckpointView[];
-}
-
-/** Capture is asynchronous after the terminal transition — poll the durable workspace list. */
-async function awaitCheckpointCaptured(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    runId: string,
-): Promise<CheckpointView> {
-    let view: CheckpointView | undefined;
-    await expect
-        .poll(
-            async () => {
-                const res = await request.get(
-                    `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints`,
-                    { headers },
-                );
-                if (!res.ok()) return `http-${res.status()}`;
-                const rows = (await res.json()) as CheckpointView[];
-                view = rows.find((row) => row.sourceRunId === runId);
-                return view?.state ?? "missing";
-            },
-            { timeout: LONG_TIMEOUT_MS, intervals: [1000, 2000] },
-        )
-        .toBe("captured");
-    if (!view) throw new Error(`checkpoint never became readable for run ${runId}`);
-    return view;
-}
-
-async function previewRevert(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    sliceRef: string,
-): Promise<{ status: number; body: RevertPreviewBody & ProblemBody }> {
-    const res = await request.post(
-        `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints/revert/preview`,
-        { headers, data: { sliceRef } },
-    );
-    return { status: res.status(), body: (await res.json()) as RevertPreviewBody & ProblemBody };
-}
-
-async function executeRevert(
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    sliceRef: string,
-    acknowledgeTypeChanges: string[] = [],
-): Promise<{ status: number; body: RevertResultBody & ProblemBody }> {
-    const res = await request.post(
-        `${CP_URL}/api/v1/workspaces/${workspaceId}/checkpoints/revert`,
-        { headers, data: { sliceRef, acknowledgeTypeChanges } },
-    );
-    return { status: res.status(), body: (await res.json()) as RevertResultBody & ProblemBody };
-}
-
-// ── Run drivers ─────────────────────────────────────────────────────────────
-
-/** Gate on the previous run, send the marker message and wait for the approval modal. */
-async function beginApprovalRun(
-    page: Page,
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    markerText: string,
-): Promise<Locator> {
-    await awaitPreviousRunSettled(request, headers, workspaceId);
-    const modal = page.locator('[data-testid="modal-content"]');
-    await sendChat(page, request, headers, markerText);
-    await expect(modal, "approval modal").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    return modal;
-}
-
-async function approveModal(modal: Locator): Promise<void> {
-    await modal.locator('[data-testid="approval-approve"]').click();
-    await expect(modal).toBeHidden({ timeout: LONG_TIMEOUT_MS });
-}
-
-/** Poll the host file until the approved run's write is visible (or the writer times out). */
-async function awaitHostFile(hostFile: string, expected: string): Promise<void> {
-    await expect
-        .poll(
-            () => {
-                try {
-                    return readFileSync(hostFile, "utf8");
-                } catch {
-                    return "";
-                }
-            },
-            {
-                message: `expected ${hostFile} to contain the approved content`,
-                timeout: LONG_TIMEOUT_MS,
-            },
-        )
-        .toContain(expected);
-}
-
-/** S1/S4 core: marker → approve → host file → terminal → captured workspace slice. */
-async function writeFileRunThroughUi(
-    page: Page,
-    request: APIRequestContext,
-    headers: Record<string, string>,
-    workspaceId: string,
-    hostDir: string,
-    fileName: string,
-    content: string,
-): Promise<WriteFlow> {
-    const modal = await beginApprovalRun(
-        page,
-        request,
-        headers,
-        workspaceId,
-        `XIHE-E2E-WRITE ${fileName} ${content}`,
-    );
-    const runId = await currentRunId(request, headers, workspaceId);
-    await approveModal(modal);
-    const hostFile = path.join(hostDir, fileName);
-    await awaitHostFile(hostFile, content);
-    const status = await awaitChatRunTerminal(request, headers, runId);
-    expect(status, "run terminal status").toBe("succeeded");
-    const view = await awaitCheckpointCaptured(request, headers, workspaceId, runId);
-    return { runId, hostFile, view };
-}
-
-/**
- * S1/S4 shared UI revert: drives the preview dialog on the LIVE timeline marker (counts +
- * conservative default focus), executes and returns the visible markers to assert on.
- * `previewBodies` collects the raw preview responses so callers can prove payload purity.
- *
- * No page reload here: the workspace chat surface does not hydrate persisted messages on
- * load (only the Workspace Chat route does, ChatView.vue:64-118), so a reload drops the whole
- * timeline including the marker (reported as a product gap; see the batch evidence).
- */
-async function revertThroughUi(
-    page: Page,
-    flow: WriteFlow,
-    hostDir: string,
-): Promise<{ previewBodies: string[]; resultBodies: string[] }> {
-    const previewBodies: string[] = [],
-        resultBodies: string[] = [];
-    page.on("response", (response) => {
-        const url = response.url();
-        if (url.includes("/checkpoints/revert/preview")) {
-            void response
-                .text()
-                .then((body) => previewBodies.push(body))
-                .catch(() => {});
-        }
-        if (url.endsWith("/checkpoints/revert")) {
-            void response
-                .text()
-                .then((body) => resultBodies.push(body))
-                .catch(() => {});
-        }
-    });
-    const marker = latestMarker(page);
-    await expect(marker).toHaveAttribute("data-checkpoint-kind", "captured", {
-        timeout: LONG_TIMEOUT_MS,
-    });
-    await expect(marker.getByTestId("run-checkpoint-summary")).toContainText(
-        String(flow.view.changedCount),
-    );
-    const extraFileName = `.xihe-checkpoint-extra-${Date.now()}.txt`,
-        extraPath = path.join(hostDir, extraFileName);
-    writeFileSync(extraPath, "this file must be deleted by restoring the captured slice\n");
-
-    await marker.getByTestId("run-checkpoint-revert-entry").click();
-    const dialog = page.getByTestId("checkpoint-dialog");
-    await expect(dialog).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    await expect(page.getByTestId("revert-preview-delete-count")).toHaveText(
-        String(flow.view.changedCount),
-    );
-    await expect(page.getByTestId("revert-preview-restore-count")).toHaveText("0");
-    await expect(page.getByTestId("revert-preview-type-conflict-count")).toHaveText("0");
-    await expect(page.getByTestId("revert-preview-paths")).toContainText(extraFileName);
-    // U2: the conservative default holds focus and no acknowledgement is required without conflicts.
-    await expect(page.getByTestId("revert-preview-cancel")).toBeFocused();
-    await expect(page.getByTestId("revert-preview-confirm")).toBeEnabled();
-
-    await page.getByTestId("revert-preview-confirm").click();
-    await expect(page.getByTestId("revert-result-counts")).toBeVisible({
-        timeout: LONG_TIMEOUT_MS,
-    });
-    await expect(page.getByTestId("revert-result-group-deleted")).toContainText(extraFileName);
-    await expect(page.getByTestId("revert-result-ref")).toContainText(flow.view.sliceRef ?? "");
-    await page.getByTestId("revert-result-dismiss").click();
-    await expect.poll(() => existsSync(extraPath)).toBe(false);
-
-    await expect(
-        page
-            .locator('[data-testid="run-checkpoint-marker"][data-checkpoint-kind="captured"]')
-            .last(),
-    ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    await expect(page.getByTestId("run-checkpoint-reverted").last()).toContainText(
-        "已恢复到该切片",
-    );
-    return { previewBodies, resultBodies };
-}
-
-// ── Spec ────────────────────────────────────────────────────────────────────
+import {
+    CP_URL,
+    HOST_ROOT,
+    LLM_MODE,
+    EVIDENCE_DIR,
+    BASELINE_FILE,
+    BASELINE_CONTENT,
+    listSliceRefs,
+    sendChat,
+    openWorkspace,
+    latestMarker,
+    awaitPreviousRunSettled,
+    currentRunId,
+} from "./helpers/checkpoint-rollback-git";
+import {
+    awaitChatRunTerminal,
+    checkpointView,
+    workspaceCheckpointList,
+    awaitCheckpointCaptured,
+    previewRevert,
+    executeRevert,
+    beginApprovalRun,
+    approveModal,
+    awaitHostFile,
+    writeFileRunThroughUi,
+    revertThroughUi,
+} from "./helpers/checkpoint-rollback-ui";
+import { rollbackState } from "./helpers/checkpoint-rollback-state";
 
 test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () => {
     test.describe.configure({ mode: "serial" });
@@ -522,7 +65,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
         auth.workspaceId = await ensureWorkspace(request, auth.accessToken);
         sharedAuth = auth.accessToken;
         sharedWs = auth.workspaceId;
-        agentBindingWorkspaceId = auth.workspaceId;
+        rollbackState.agentBindingWorkspaceId = auth.workspaceId;
         sharedHeaders = {
             Authorization: `Bearer ${auth.accessToken}`,
             "Content-Type": "application/json",
@@ -534,7 +77,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
             { accessToken: sharedAuth, workspaceId: sharedWs },
             { name: "checkpointRollback", actions: ["read", "write"] },
         );
-        rollbackSessionId = await createSessionWithPrincipal(
+        rollbackState.rollbackSessionId = await createSessionWithPrincipal(
             request,
             { accessToken: sharedAuth, workspaceId: sharedWs },
             { principalId, title: "checkpointRollback" },

@@ -10,6 +10,8 @@ import type {
     PendingApprovalSummary,
     ToolCall,
 } from "../types";
+import { isActionableApprovalState, isTerminalApprovalState } from "./agentApprovalState";
+import { createApprovalEpochs } from "./agentApprovalEpoch";
 
 export const useAgentStore = defineStore("agent", () => {
     const agentState = ref<AgentState>({
@@ -26,9 +28,8 @@ export const useAgentStore = defineStore("agent", () => {
         pendingApprovalsError = ref<string | null>(null),
         resolvedApprovals = ref<Record<string, ApprovalRequest>>({}),
         pendingSummaryScopeWorkspaceId = ref<string | null>(null);
-    let storeGeneration = 0,
-        approvalEpoch = 0;
-    const sessionApprovalEpochs = new Map<string, number>();
+    let storeGeneration = 0;
+    const approvalEpochs = createApprovalEpochs();
     let pendingRefresh: Promise<PendingApprovalSummary[]> | null = null,
         pendingRefreshController: AbortController | null = null;
     const decisionPromises = new Map<string, Promise<ChatApprovalDecisionResponse>>(),
@@ -38,22 +39,13 @@ export const useAgentStore = defineStore("agent", () => {
         { approvalId?: string; decision?: string; approved?: boolean }
     >();
 
-    function getApprovalEpoch(sessionId: string): string {
-        return `${approvalEpoch}:${sessionApprovalEpochs.get(sessionId) ?? 0}`;
-    }
-
-    function isApprovalEpochCurrent(sessionId: string, epoch: string): boolean {
-        return getApprovalEpoch(sessionId) === epoch;
-    }
-
-    function invalidateAllApprovalEpochs() {
-        approvalEpoch += 1;
-        sessionApprovalEpochs.clear();
-    }
-
-    function invalidateSessionApprovalEpoch(sessionId: string) {
-        sessionApprovalEpochs.set(sessionId, (sessionApprovalEpochs.get(sessionId) ?? 0) + 1);
-    }
+    /** 代际账本在 `agentApprovalEpoch`（两级计数 + 不透明串）；这里只留同名薄调用。 */
+    const getApprovalEpoch = (sessionId: string): string => approvalEpochs.get(sessionId);
+    const isApprovalEpochCurrent = (sessionId: string, epoch: string): boolean =>
+        approvalEpochs.isCurrent(sessionId, epoch);
+    const invalidateAllApprovalEpochs = (): void => approvalEpochs.invalidateAll();
+    const invalidateSessionApprovalEpoch = (sessionId: string): void =>
+        approvalEpochs.invalidateSession(sessionId);
 
     const pendingApprovalTotal = computed(() =>
         pendingApprovalSummaries.value.reduce((total, summary) => total + summary.count, 0),
@@ -113,16 +105,6 @@ export const useAgentStore = defineStore("agent", () => {
 
     function rememberResolved(request: ApprovalRequest, state: ApprovalRequestState) {
         resolvedApprovals.value[request.requestId] = { ...request, state };
-    }
-
-    function isTerminalApprovalState(
-        state: ApprovalRequestState | undefined,
-    ): state is "approved" | "rejected" | "expired" {
-        return state === "approved" || state === "rejected" || state === "expired";
-    }
-
-    function isActionableApprovalState(state: ApprovalRequestState | undefined): boolean {
-        return state === undefined || state === "pending" || state === "dispatch_unknown";
     }
 
     function addApprovalRequest(request: ApprovalRequest) {

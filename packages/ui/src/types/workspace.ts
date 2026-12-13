@@ -350,7 +350,7 @@ export interface ScheduledTaskDisposeResult {
     task: ScheduledTask;
 }
 
-export interface ThemeContext {
+interface ThemeContext {
     theme: Ref<"light" | "dark">;
     colorMode: Ref<"light" | "dark" | "system">;
     setColorMode: (mode: "light" | "dark" | "system") => void;

@@ -1,15 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { toast } from "vue-sonner";
 import { RotateCcw } from "@lucide/vue";
-import {
-    api,
-    ApiError,
-    type AgentModelRef,
-    type AgentPrincipalUpdateBody,
-    type AgentRoleBinding,
-} from "../../composables/api";
+import { ApiError, type AgentModelRef } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 // 换页时的整页草稿守卫；与 widget 内 `unsavedConfirmOpen` 共用同一 dirty 真源。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
@@ -34,18 +27,17 @@ import {
     AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Switch } from "../ui/switch";
-import AgentModelBindingFields, {
-    type AgentModelBindingDraft,
-} from "./AgentModelBindingFields.vue";
+import AgentModelBindingFields from "./AgentModelBindingFields.vue";
 import AgentPrincipalGovernanceSummary from "./AgentPrincipalGovernanceSummary.vue";
-import AgentPrincipalHooksSection, {
-    type HookAdvisorDraft,
-} from "./AgentPrincipalHooksSection.vue";
+import AgentPrincipalHooksSection from "./AgentPrincipalHooksSection.vue";
 import AgentPrincipalRolesSection from "./AgentPrincipalRolesSection.vue";
 import { useConfigStore } from "../../stores/config";
+import { useAgentPrincipalRolesExec } from "./agentPrincipalDetailRoles";
+import { useAgentPrincipalDetailActions, type ActionsContext } from "./agentPrincipalDetailActions";
 import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
+import { useAgentPrincipalDetailDraftState } from "./agentPrincipalDetailDraftState";
 import AgentPersonaSection from "./AgentPersonaSection.vue";
 import InstanceAgentSkillsDialog from "../resources/InstanceAgentSkillsDialog.vue";
 import {
@@ -53,7 +45,6 @@ import {
     delegationPolicyDirty,
     delegationPolicyValid,
     parseDelegationPolicy,
-    type DelegationPolicyValue,
 } from "./delegationPolicyValue";
 // components→features 引用有既有先例（InstanceAgentSkillsDialog 复用 agentSkillCandidates）：
 // 记忆口径的唯一 SSOT 在 memoryPolicy.ts，不复制第二份判定/合并逻辑。
@@ -191,335 +182,86 @@ function resolveConnectionId(provider: string, model: string): string {
 
 // ---- 工作副本与基准（dirty 判定用） --------------------------------------------------------
 
-interface ModelDraft {
-    provider: string;
-    /** 本地挑模型用的连接；wire 仍然只写 provider + model。 */
-    connectionId: string;
-    model: string;
-}
+let loadRolesRef: () => Promise<void> = async () => undefined;
 
-const modelDraft = reactive<ModelDraft>({
-    provider: "",
-    connectionId: "",
-    model: "",
+const draftState = useAgentPrincipalDetailDraftState({
+    props,
+    t,
+    K,
+    chatConnections,
+    resolveConnectionId,
+    loadRoles: () => loadRolesRef(),
+    readMemoryEnabled,
+    parseDelegationPolicy,
 });
-const modelBaseline = ref("");
-const delegationDraft = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
-const delegationBaseline = ref<DelegationPolicyValue>({ maxCount: null, maxDepth: null });
-const acceptsDelegation = ref(true);
-const acceptsDelegationBaseline = ref(true);
-/** Unknown list projections must not claim the default consent is the stored value. */
-const acceptsDelegationUnknown = computed(
-    () => props.principal != null && props.principal.acceptsDelegation === undefined,
-);
-const memoryEnabled = ref(false);
-const memoryBaseline = ref(false);
-const advisors = ref<HookAdvisorDraft[]>([]);
-const advisorsBaseline = ref("");
-// 固定组合的可用性只认 CP 注入的能力面，不再提供任意 kind/on 输入。
-/**
- * the current hook write contract is one fixed pair — "审批请求 →
- * 生成建议". notify_human belongs to the automation channel, not this hooks
- * document, so it is shown as unavailable instead of being written as a fake
- * subscription. The two capability sets still come from the host snapshot.
- */
-const HOOK_ADVICE_KIND = "guard";
-const HOOK_APPROVAL_EVENT = "approval.requested";
-const fixedAdviceKind = computed(() =>
-    props.advisorKinds.includes(HOOK_ADVICE_KIND) ? HOOK_ADVICE_KIND : "",
-);
-const fixedAdviceEvent = computed(() =>
-    props.advisorEvents.includes(HOOK_APPROVAL_EVENT) ? HOOK_APPROVAL_EVENT : "",
-);
-const adviceReady = computed(() => Boolean(fixedAdviceKind.value && fixedAdviceEvent.value));
-const memoryRetryTarget = ref<boolean | null>(null);
-const roles = ref<AgentRoleBinding[] | null>(null);
-const rolesError = ref<ErrorPresentation | null>(null);
-const rolesLoading = ref(false);
-const skillsOpen = ref(false);
-const skillsPrincipal = computed(() =>
-    props.principal ? { id: props.principal.principalId, name: props.principal.name } : null,
-);
-const sectionErrors = reactive<{
-    model: ErrorPresentation | null;
-    delegation: ErrorPresentation | null;
-    memory: ErrorPresentation | null;
-    hooks: ErrorPresentation | null;
-}>({ model: null, delegation: null, memory: null, hooks: null });
-const disableConfirmOpen = ref(false);
-const disabling = ref(false);
-const disableError = ref<ErrorPresentation | null>(null);
-const modelSaving = ref(false);
-const delegationSaving = ref(false);
-const memorySaving = ref(false);
-const hooksSaving = ref(false);
-/** instance exec switch state (declared here so {@link resetDrafts} can clear it). */
-const execBusy = ref(false);
-const execError = ref<ErrorPresentation | null>(null);
-function isPlainRecord(raw: unknown): raw is Record<string, unknown> {
-    return typeof raw === "object" && raw !== null && !Array.isArray(raw);
-}
-/** fail-closed：hooks 文档 → advisor 行（非对象/畸形行丢弃，与 CP 解析口径一致）。 */
-function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] {
-    const raw = doc?.advisors;
-    if (!Array.isArray(raw)) return [];
-    return raw.flatMap((entry) => {
-        if (!isPlainRecord(entry) || typeof entry.kind !== "string") return [];
-        const on = Array.isArray(entry.on)
-            ? entry.on.filter((action): action is string => typeof action === "string")
-            : [];
-        return [{ kind: entry.kind, on }];
-    });
-}
-
-function snapshotModel(draft: ModelDraft): string {
-    // 连接只是挑选态，不进快照 —— 换个等价连接不算脏。
-    return JSON.stringify([draft.provider.trim(), draft.model.trim()]);
-}
-
-function resetDrafts() {
-    const principal = props.principal;
-    // **不能因为「没有主体」就 early-return**。抽屉是常驻挂载的（`open=false` 时
-    // 仍在 setup 里注册路由离开守卫），若基线停在初值 `""` 而工作副本是空对象快照
-    // `["","",[]]`，`modelDirty` / `hooksDirty` 会恒为 true ⇒ 离开守卫以为有草稿、挂起导航，
-    // 而确认框只在 `DialogContent`（抽屉打开时）里渲染 ⇒ 决策 Promise 永不 settle，整条全局
-    // 导航在 /members 上全部失灵。无主体时就按「空主体」重置，工作副本与基线必须相等。
-    modelDraft.provider = principal?.defaultModelProvider ?? "";
-    modelDraft.model = principal?.defaultModelName ?? "";
-    modelDraft.connectionId = resolveConnectionId(modelDraft.provider, modelDraft.model);
-    modelBaseline.value = snapshotModel(modelDraft);
-    delegationDraft.value = parseDelegationPolicy(principal?.delegationPolicy ?? null);
-    delegationBaseline.value = { ...delegationDraft.value };
-    acceptsDelegation.value = principal?.acceptsDelegation ?? true;
-    acceptsDelegationBaseline.value = acceptsDelegation.value;
-    memoryEnabled.value = readMemoryEnabled(principal?.contextPolicy ?? null);
-    memoryBaseline.value = memoryEnabled.value;
-    advisors.value = parseAdvisors(principal?.hooks ?? null);
-    advisorsBaseline.value = JSON.stringify(advisors.value);
-    memoryRetryTarget.value = null;
-    sectionErrors.model = null;
-    sectionErrors.delegation = null;
-    sectionErrors.memory = null;
-    sectionErrors.hooks = null;
-    disableError.value = null;
-    execError.value = null;
-}
-
-// 打开或切换目标时重置工作副本；await 后回填一律走守卫（vue skill 硬约束：抽屉可能已被关掉）。
-watch(
-    [() => props.open, () => props.principal?.principalId],
-    () => {
-        // 关闭态/无主体也要重置一次（见 resetDrafts 注释）——工作副本与基线必须
-        // 始终同源，否则 dirty 会在抽屉根本没打开时成立，离开守卫随之悬挂。
-        resetDrafts();
-        skillsOpen.value = false;
-        if (props.open && props.principal) {
-            loadRoles();
-        }
-    },
-    { immediate: true },
-);
-
-const rolesPrincipalMissing = computed(
-    () => (rolesError.value?.code ?? "") === "AGENT_PRINCIPAL_NOT_FOUND",
-);
-
-function retryRoles() {
-    void loadRoles();
-}
-
-async function loadRoles() {
-    const principalId = props.principal?.principalId;
-    if (!principalId) return;
-    rolesLoading.value = true;
-    rolesError.value = null;
-    try {
-        const rows = await api.getAgentRoles(props.workspaceId, principalId);
-        // 守卫：等待期间可能已切换主体或关闭抽屉。
-        if (props.open && props.principal?.principalId === principalId) {
-            roles.value = rows;
-        }
-    } catch (cause) {
-        if (props.open && props.principal?.principalId === principalId) {
-            roles.value = null;
-            rolesError.value = presentCauseError(t, cause, t(K + "rolesLoadFailed"));
-        }
-    } finally {
-        rolesLoading.value = false;
-    }
-}
-
-// ---- 执行权限 ----------------------------------------------------------
-// 判据：执行 = 实例层 reach（WS_RUNNER，instance scope）+ 工作区层 cap 两级授权。
-// 这里只读/写**实例层那一半**；工作区侧仍由各自快照生效，所以文案必须写明，不做「一开就全开」
-// 暗示。行可删性由 CP 决定（seed=false 才允许解绑），UI 不预判。
-const WS_RUNNER_ROLE_NAME = "WS_RUNNER";
-/** CP's fixed system-preset id (V179); the fallback when the role list has no row to read it from. */
-const WS_RUNNER_PRESET_ID = "00000000-0000-4000-8000-000000000011";
-
-/** 实例档 WS_RUNNER 绑定（存在 = 已授予实例层运行通道）；工作区档同角色不算。 */
-const execBinding = computed<AgentRoleBinding | null>(
-    () =>
-        roles.value?.find(
-            (role) =>
-                role.scopeType === "instance" &&
-                (role.name || "").toUpperCase() === WS_RUNNER_ROLE_NAME,
-        ) ?? null,
-);
-const execGranted = computed(() => execBinding.value !== null);
-
-/**
- * 开关可点条件：宿主声明该层可渲染 + 写门通过（`MANAGE_AGENT_PRINCIPALS` 双门镜像）+ 读面已到齐。
- * 读面未回时禁用但**不**说「没权限」——那是「还不知道」。
- */
-const execSwitchDisabled = computed(
-    () =>
-        !props.execToggle ||
-        !props.execToggleEditable ||
-        execBusy.value ||
-        rolesLoading.value ||
-        roles.value === null,
-);
-
-async function setExecGrant(enabled: boolean) {
-    const principalId = props.principal?.principalId;
-    if (!principalId || execBusy.value) return;
-    if (!props.execToggleEditable) return;
-    if (enabled === execGranted.value) return;
-    execBusy.value = true;
-    execError.value = null;
-    try {
-        if (enabled) {
-            await api.bindAgentRole(
-                props.workspaceId,
-                principalId,
-                // 实例档绑定用 preset id；已知角色名时优先匹配，回退到 CP 的固定 WS_RUNNER id。
-                roles.value?.find((role) => (role.name || "").toUpperCase() === WS_RUNNER_ROLE_NAME)
-                    ?.roleId ?? WS_RUNNER_PRESET_ID,
-            );
-        } else {
-            const binding = execBinding.value;
-            if (!binding) return;
-            await api.unbindAgentRole(props.workspaceId, principalId, binding.bindingId);
-        }
-        // 写后重取：状态只认 CP 回包，不本地翻转。
-        await loadRoles();
-        if (props.open && props.principal?.principalId === principalId) {
-            toast.success(t(K + (enabled ? "execEnabled" : "execDisabled")));
-        }
-    } catch (cause) {
-        const failure = presentCauseError(t, cause, t(K + "execFailed"));
-        if (props.open && props.principal?.principalId === principalId) {
-            execError.value = failure;
-        }
-        // 失败可能已部分生效（先绑后解不适用此处，但 CP 可能已写）；重读取真值。
-        await loadRoles().catch(() => undefined);
-    } finally {
-        execBusy.value = false;
-    }
-}
-
-// ---- 分区可写性 ---------------------------------------------------------------------------
-
-const canEdit = (section: AgentPrincipalDetailSection): boolean =>
-    !props.readonly && props.editableSections.includes(section);
-
-const isUnknown = (section: AgentPrincipalDetailSection): boolean =>
-    props.unknownSections.includes(section);
-
-// ---- 分区 dirty / 校验 --------------------------------------------------------------------
-
-const bothOrNeitherError = computed(() => {
-    const providerBlank = modelDraft.provider.trim() === "";
-    const modelBlank = modelDraft.model.trim() === "";
-    return providerBlank !== modelBlank;
+const {
+    acceptsDelegation,
+    acceptsDelegationBaseline,
+    acceptsDelegationUnknown,
+    adviceReady,
+    advisors,
+    advisorsBaseline,
+    bothOrNeitherError,
+    canEdit,
+    delegationBaseline,
+    delegationDraft,
+    delegationSaving,
+    disableConfirmOpen,
+    disableError,
+    disabling,
+    execBusy,
+    execError,
+    fixedAdviceEvent,
+    fixedAdviceKind,
+    hooksSaving,
+    isUnknown,
+    memoryBaseline,
+    memoryEnabled,
+    memoryRetryTarget,
+    memorySaving,
+    modelBaseline,
+    modelBinding,
+    modelDiagnostic,
+    modelDiagnosticText,
+    modelDirty,
+    modelDraft,
+    modelIntent,
+    modelLegacyUnmapped,
+    modelSaveBlocked,
+    modelSaving,
+    modelValid,
+    parseAdvisors,
+    personaDirty,
+    personaSection,
+    roles,
+    rolesError,
+    rolesLoading,
+    sectionErrors,
+    skillsOpen,
+    skillsPrincipal,
+    snapshotModel,
+} = draftState;
+const {
+    rolesPrincipalMissing,
+    retryRoles,
+    loadRoles,
+    execGranted,
+    execSwitchDisabled,
+    setExecGrant,
+} = useAgentPrincipalRolesExec({
+    props,
+    t,
+    K,
+    roles,
+    rolesError,
+    rolesLoading,
+    execBusy,
+    execError,
 });
-
-const modelDirty = computed(() => snapshotModel(modelDraft) !== modelBaseline.value);
-const modelValid = computed(() => !bothOrNeitherError.value);
-const modelSaveBlocked = computed(
-    () => props.readonly || !modelDirty.value || !modelValid.value || modelSaving.value,
-);
-
-/** the child owns the persona draft/history; the drawer only asks its save state. */
-const personaSection = ref<{
-    dirty: boolean;
-    valid: boolean;
-    saving: boolean;
-    save: () => Promise<void>;
-} | null>(null);
-const personaDirty = computed(() => personaSection.value?.dirty === true);
-
-/** 当前 provider 名下的可用 chat 连接（诊断徽标口径，和建会话时后端现查的那组同源）。 */
-const modelProviderConnections = computed(() =>
-    chatConnections.value.filter((item) => item.providerId === modelDraft.provider.trim()),
-);
-
-/**
- * 连接诊断三态。文案对应后端真实后果 —— 建会话时
- * SessionService.bindProviderConnection 按 provider 现查可用 chat 连接：0 条 ⇒ 400
- * 创建会话本身不再失败；恰 1 条会在发送时使用，≥2 条会在发送时产生
- * PROVIDER_CONNECTION_AMBIGUOUS。
- * （detail: "Multiple usable chat connections (N); pass providerConnectionId explicitly"）。
- */
-const modelDiagnostic = computed<null | {
-    state: "none" | "single" | "ambiguous";
-    count: number;
-    name: string;
-}>(() => {
-    const provider = modelDraft.provider.trim();
-    if (!provider) return null;
-    const candidates = modelProviderConnections.value;
-    if (candidates.length === 0) return { state: "none", count: 0, name: "" };
-    if (candidates.length === 1) {
-        const only = candidates[0]!;
-        return { state: "single", count: 1, name: only.label || only.connectionKey || provider };
-    }
-    return { state: "ambiguous", count: candidates.length, name: "" };
-});
-
-const modelDiagnosticText = computed(() => {
-    const diagnostic = modelDiagnostic.value;
-    if (!diagnostic) return "";
-    if (diagnostic.state === "single")
-        return t(K + "modelDiagnosticSingle", { name: diagnostic.name });
-    if (diagnostic.state === "ambiguous") {
-        return t(K + "modelDiagnosticAmbiguous", { count: diagnostic.count });
-    }
-    return t(K + "modelDiagnosticNone", { provider: modelDraft.provider.trim() });
-});
-
-/** 存量裸串：有 provider+model 但映射不到任何可见连接 ⇒ 只警示（保留原值可继续保存）。 */
-const modelLegacyUnmapped = computed(
-    () =>
-        Boolean(modelDraft.provider.trim() && modelDraft.model.trim()) &&
-        modelDraft.connectionId === "",
-);
-
-/** 存量意图：让组件把 provider+model 预填到三段（映射不到就留空，另显示「当前：…」）。 */
-const modelIntent = computed(() =>
-    props.principal?.defaultModelProvider && props.principal?.defaultModelName
-        ? {
-              provider: props.principal.defaultModelProvider,
-              model: props.principal.defaultModelName,
-          }
-        : null,
-);
-
-/** AgentModelBindingFields 草稿（restrict 在详情抽屉不使用）。 */
-const modelBinding = computed<AgentModelBindingDraft>({
-    get: () => ({
-        provider: modelDraft.provider,
-        connectionId: modelDraft.connectionId,
-        model: modelDraft.model,
-        restrict: false,
-    }),
-    set: (value) => {
-        modelDraft.provider = value.provider;
-        modelDraft.connectionId = value.connectionId;
-        modelDraft.model = value.model;
-    },
-});
+loadRolesRef = loadRoles;
+// 首帧：draftState 的 watch 在工厂创建时已触发一次（当时 loadRoles 还是惰性空实现），
+// 这里补一次真正的读面加载，保证打开态/切主体时角色列表不缺。
+if (props.open && props.principal) void loadRoles();
 
 const delegationDirty = computed(
     () =>
@@ -652,184 +394,58 @@ function onPersonaChanged(systemPrompt: string | null): void {
     if (principalId) emit("changed", { principalId, systemPrompt });
 }
 
-async function saveModel() {
-    const principalId = props.principal?.principalId;
-    if (!principalId || modelSaveBlocked.value) return;
-    modelSaving.value = true;
-    sectionErrors.model = null;
-    const baseline = JSON.parse(modelBaseline.value) as [string, string];
-    try {
-        const provider = modelDraft.provider.trim();
-        const model = modelDraft.model.trim();
-        const body: AgentPrincipalUpdateBody = {
-            ...(provider !== baseline[0] ? { defaultModelProvider: provider || null } : {}),
-            ...(model !== baseline[1] ? { defaultModelName: model || null } : {}),
-        };
-        const view = await api.updateAgentPrincipal(principalId, body);
-        // 守卫：等待期间可能已关闭抽屉/切换主体 —— 不回填就能把旧抽屉复活（vue skill 硬约束）。
-        if (!principalGuard(principalId)) return;
-        modelDraft.provider = view.defaultModelProvider ?? "";
-        modelDraft.model = view.defaultModelName ?? "";
-        modelDraft.connectionId = resolveConnectionId(modelDraft.provider, modelDraft.model);
-        modelBaseline.value = snapshotModel(modelDraft);
-        emit("changed", {
-            principalId,
-            defaultModelProvider: view.defaultModelProvider,
-            defaultModelName: view.defaultModelName,
-        });
-        toast.success(t(K + "modelSaved"));
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            sectionErrors.model = sectionError(cause, t(K + "saveFailed"));
-        }
-    } finally {
-        modelSaving.value = false;
-    }
-}
+const actionCtx: ActionsContext = {
+    props,
+    modelSaveBlocked,
+    modelSaving,
+    sectionErrors,
+    modelBaseline,
+    modelDraft,
+    principalGuard,
+    resolveConnectionId,
+    snapshotModel,
+    sectionError,
+    delegationSaveBlocked,
+    delegationSaving,
+    buildDelegationPolicy,
+    delegationDraft,
+    acceptsDelegationUnknown,
+    acceptsDelegation,
+    acceptsDelegationBaseline,
+    parseDelegationPolicy,
+    delegationBaseline,
+    memorySaving,
+    memoryDirty,
+    memoryEnabled,
+    mergeMemoryEnabled,
+    memoryBaseline,
+    memoryRetryTarget,
+    adviceReady,
+    advisors,
+    fixedAdviceKind,
+    fixedAdviceEvent,
+    hooksSaveBlocked,
+    hooksSaving,
+    parseAdvisors,
+    advisorsBaseline,
+    disabling,
+    disableError,
+    disableConfirmOpen,
+    t,
+    K,
+    emit,
+};
 
-function resetModel() {
-    const baseline = JSON.parse(modelBaseline.value) as [string, string];
-    modelDraft.provider = baseline[0];
-    modelDraft.model = baseline[1];
-    modelDraft.connectionId = resolveConnectionId(modelDraft.provider, modelDraft.model);
-    sectionErrors.model = null;
-}
-
-async function saveDelegation() {
-    const principalId = props.principal?.principalId;
-    if (!principalId || delegationSaveBlocked.value) return;
-    delegationSaving.value = true;
-    sectionErrors.delegation = null;
-    try {
-        const body: AgentPrincipalUpdateBody = {
-            delegationPolicy: buildDelegationPolicy(delegationDraft.value),
-        };
-        // PATCH is additionalProperties:false with absent = untouched. Send consent only when
-        // the projection carried it and the user actually changed it; an unknown row must not
-        // overwrite the stored value with the UI default.
-        if (
-            !acceptsDelegationUnknown.value &&
-            acceptsDelegation.value !== acceptsDelegationBaseline.value
-        ) {
-            body.acceptsDelegation = acceptsDelegation.value;
-        }
-        const view = await api.updateAgentPrincipal(principalId, body);
-        if (!principalGuard(principalId)) return;
-        delegationDraft.value = parseDelegationPolicy(view.delegationPolicy);
-        delegationBaseline.value = { ...delegationDraft.value };
-        acceptsDelegation.value = view.acceptsDelegation;
-        acceptsDelegationBaseline.value = view.acceptsDelegation;
-        emit("changed", {
-            principalId,
-            delegationPolicy: view.delegationPolicy,
-            acceptsDelegation: view.acceptsDelegation,
-        });
-        toast.success(t(K + "delegationSaved"));
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            sectionErrors.delegation = sectionError(cause, t(K + "saveFailed"));
-        }
-    } finally {
-        delegationSaving.value = false;
-    }
-}
-
-/**
- * 记忆是**纯布尔**开关，翻转即写，没有保存按钮（§17.2 布尔控件的提交点就是它自己）。
- * 失败必须回滚开关并留下重试入口 —— 否则界面显示的值和库里的值会分叉。
- */
-async function commitMemory() {
-    const principalId = props.principal?.principalId;
-    if (!principalId || props.readonly || memorySaving.value || !memoryDirty.value) return;
-    const attempted = memoryEnabled.value;
-    memorySaving.value = true;
-    sectionErrors.memory = null;
-    try {
-        // PATCH 是整对象替换 ⇒ 必须与现值合并后发送（memoryPolicy.mergeMemoryEnabled 是唯一口径）。
-        const merged = mergeMemoryEnabled(props.principal?.contextPolicy ?? null, attempted);
-        const body: AgentPrincipalUpdateBody = { contextPolicy: merged };
-        const view = await api.updateAgentPrincipal(principalId, body);
-        if (!principalGuard(principalId)) return;
-        memoryBaseline.value = attempted;
-        memoryRetryTarget.value = null;
-        emit("changed", { principalId, contextPolicy: view.contextPolicy });
-        toast.success(t(K + "memorySaved"));
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            memoryEnabled.value = memoryBaseline.value;
-            memoryRetryTarget.value = attempted;
-            sectionErrors.memory = sectionError(cause, t(K + "saveFailed"));
-        }
-    } finally {
-        memorySaving.value = false;
-    }
-}
-
-function retryMemory() {
-    const target = memoryRetryTarget.value;
-    memoryRetryTarget.value = null;
-    if (target === null) return;
-    memoryEnabled.value = target;
-}
-
-// 基线回填与开关写入同 tick ⇒ dirty 立刻归零，watch 不会自激成死循环。
-watch(memoryEnabled, () => {
-    void commitMemory();
-});
-
-function addAdvisor() {
-    if (!adviceReady.value) return;
-    if (advisors.value.some((advisor) => advisor.kind === fixedAdviceKind.value)) return;
-    advisors.value.push({ kind: fixedAdviceKind.value, on: [fixedAdviceEvent.value] });
-}
-
-function removeAdvisor(index: number) {
-    advisors.value = advisors.value.filter((_, current) => current !== index);
-}
-
-async function saveHooks() {
-    const principalId = props.principal?.principalId;
-    if (!principalId || hooksSaveBlocked.value) return;
-    hooksSaving.value = true;
-    sectionErrors.hooks = null;
-    try {
-        const body: AgentPrincipalUpdateBody = {
-            hooks: advisors.value.length ? { advisors: advisors.value } : null,
-        };
-        const view = await api.updateAgentPrincipal(principalId, body);
-        if (!principalGuard(principalId)) return;
-        advisors.value = parseAdvisors(view.hooks);
-        advisorsBaseline.value = JSON.stringify(advisors.value);
-        emit("changed", { principalId, hooks: view.hooks });
-        toast.success(t(K + "hooksSaved"));
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            sectionErrors.hooks = sectionError(cause, t(K + "saveFailed"));
-        }
-    } finally {
-        hooksSaving.value = false;
-    }
-}
-
-async function confirmDisable() {
-    const principalId = props.principal?.principalId;
-    if (!principalId || disabling.value) return;
-    disabling.value = true;
-    disableError.value = null;
-    try {
-        await api.disableAgentPrincipal(principalId);
-        if (!principalGuard(principalId)) return;
-        emit("changed", { principalId, disabled: true });
-        toast.success(t(K + "disabled"));
-        disableConfirmOpen.value = false;
-    } catch (cause) {
-        if (principalGuard(principalId)) {
-            disableError.value = sectionError(cause, t(K + "disableFailed"));
-        }
-    } finally {
-        disabling.value = false;
-    }
-}
+const {
+    saveModel,
+    resetModel,
+    saveDelegation,
+    retryMemory,
+    addAdvisor,
+    removeAdvisor,
+    saveHooks,
+    confirmDisable,
+} = useAgentPrincipalDetailActions(actionCtx);
 
 function closeDrawer() {
     // §17.4 离开策略：表单类草稿未提交时不静默丢弃（开关类即时写，不进 unsavedDraft）。

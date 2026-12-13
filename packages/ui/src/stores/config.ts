@@ -4,189 +4,43 @@ import { useLocalStorage } from "@vueuse/core";
 import { type ModelCache } from "../types/provider";
 import type { SessionModelBinding, ModelFavorite } from "../types";
 import type { ProviderConnection } from "../types/providerConnection";
-import { api, request } from "../composables/api";
+import { request } from "../composables/api";
 import { listProviderConnections } from "../services/providerConnectionService";
-import { parseLlmProfileValue } from "../services/llmProviderProfile";
-import { logger } from "../lib/logger";
-import { readActiveWorkspaceId, readTabWorkspaceId } from "../lib/workspaceContext";
 import {
-    defaultAgentPrincipalId,
-    resolveChatModelSource,
-    type ChatModelSourceKind,
-} from "../features/workspace/chat/modelDisplay";
-import { useSessionParticipantsStore } from "../features/workspace/stores/sessionParticipants";
-import { useSessionStore } from "./session";
+    CONFIG_DOMAINS,
+    LAYER_DOMAINS,
+    MERGED_CONFIG_KEY,
+    MODEL_CACHE_KEY,
+    MODEL_FAVORITES_KEY,
+    SESSION_MODELS_KEY,
+    isDomainReadableWithoutAdmin,
+} from "./configDomains";
+import type { ConfigImportReport, ConfigKeyMeta, ConfigLayer } from "./configDomains";
+import { useConfigModelLayer } from "./configModelLayer";
 
 /**
  * 配置层：workspace-default 是部署级共享默认值，workspace 是单个工作区行集；两者并存。
  * 全局设置仍是三层，SettingsLayer 必须与 ConfigLayer 同批收窄。
  */
-export type ConfigLayer = "instance" | "workspace-default" | "workspace" | "user";
 
-/**
- * 配置值的**来源**（GET /config/{domain}/meta 回填的 provenance），与上面的层**不是同一个轴**：
- * workspace 层仍在 CP（每工作区的覆盖层），只是全局设置不写它；CP 仍可能报
- * source=workspace（该层的行为、历史行或 CP 侧其它写入口），UI 只负责如实显示它。
- * 所以这里保留 "workspace" 这个取值，不随 ConfigLayer 一起收窄。
- */
-export type ConfigSource =
-    | "env"
-    | "workspace"
-    | "workspace-default"
-    | "user"
-    | "instance"
-    | "code"
-    | "none";
-
-/**
- * One declared bound of a config meta row, as projected by
- * `GET /config/{domain}/meta`. `leaf` is the declaration key without its domain prefix —
- * the spelling the settings field keys use — so a field is matched to its bounds by name.
- *
- * The UI renders these values and never infers a limit: a null `min`/`max` means that side
- * is unbounded, and a null `unit` means no unit label is shown (it must not be derived from
- * the key name). On an array-typed key `max` is the item-count limit, not a value range.
- */
-export interface ConfigKeyBounds {
-    key: string;
-    leaf: string;
-    min?: number | null;
-    max?: number | null;
-    unit?: string | null;
-}
-
-/** Per-key provenance returned by GET /config/{domain}/meta. */
-export interface ConfigKeyMeta {
-    key: string;
-    source: ConfigSource;
-    locked: boolean;
-    writable: boolean;
-    reason: string | null;
-    instanceEligible: boolean;
-    defaultPresent: boolean;
-    overridable: boolean;
-    /** Administrator lock; the instance value is pinned above workspace/user. */
-    adminLocked?: boolean;
-    lockReason?: string | null;
-    /** Declared bounds of this storage row, one entry per nested declaration. */
-    bounds?: ConfigKeyBounds[];
-}
-
-/**
- * Target domain set. Instance layer only.
- *
- * 域宇宙是 9 个域：模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`。
- */
-export const INSTANCE_DOMAINS = [
-    "model-config",
-    "embedding",
-    "rag",
-    "agent-config",
-    "agent-profile",
-    "user-preference",
-    "logging",
-    "approval-policy",
-    "job-policy",
-    "provider-egress",
-] as const;
-
-export type ConfigDomain = (typeof INSTANCE_DOMAINS)[number];
-
-/** 合并读面域：`model-config` / `agent-config` 都可 layer-less 读，无排除项。 */
-export const CONFIG_DOMAINS: readonly ConfigDomain[] = [...INSTANCE_DOMAINS];
-
-/**
- * Domains a non-admin session may read via the merged
- * `GET /config/{domain}` view. Mirror of the CP semantics
- * (ConfigService.java:90-96,137-141: USER_WRITABLE ∪ WORKSPACE_WRITABLE ∪
- * EXPLICIT_ONLY; today only `logging` falls outside). CP stays authoritative —
- * the UI merely avoids issuing requests it knows will be rejected with 403.
- * 非管理员可读 8 域（`logging` 是唯一不在白名单里的 UI 域）。
- */
-const NON_ADMIN_READABLE_DOMAINS: ReadonlySet<ConfigDomain> = new Set<ConfigDomain>([
-    "model-config",
-    "embedding",
-    "rag",
-    "agent-config",
-    "agent-profile",
-    "user-preference",
-    "approval-policy",
-    "job-policy",
-]);
-
-/** True when the merged view of this domain is readable without the ADMIN bypass. */
-export function isDomainReadableWithoutAdmin(domain: ConfigDomain): boolean {
-    return NON_ADMIN_READABLE_DOMAINS.has(domain);
-}
-
-/** 工作区面只暴露 agent-config / approval-policy / job-policy 三个行为域。 */
-const GENERIC_WORKSPACE_DOMAINS = ["agent-config", "approval-policy", "job-policy"] as const;
-
-/** 实例层设置页域集；agent-profile 仍在 CP 域宇宙，但没有设置页路由。 */
-const SETTINGS_INSTANCE_DOMAINS: readonly ConfigDomain[] = INSTANCE_DOMAINS.filter(
-    (domain) => domain !== "agent-profile",
-);
-
-/** 用户层域集：并域后 5 域；不为凑数补 logging/approval-policy/job-policy。 */
-const SETTINGS_USER_DOMAINS: readonly ConfigDomain[] = [
-    "model-config",
-    "embedding",
-    "rag",
-    "agent-config",
-    "user-preference",
-];
-
-export const LAYER_DOMAINS: Record<ConfigLayer, readonly ConfigDomain[]> = {
-    // `agent-profile` 不在设置区；实例层 8 域
-    // （见 `SETTINGS_INSTANCE_DOMAINS`）。
-    instance: SETTINGS_INSTANCE_DOMAINS,
-    // 工作区层（workspace-default 与 per-workspace 共用）
-    // 是 **3 域**（`agent-config` 不在其中；规则是「工作区没有
-    // 智能体模板与角色，只有能用的智能体」）。CP 侧 `WORKSPACE_WRITABLE_DOMAINS` 仍是 5 域
-    // （含 service-only 的 `context-templates`），本数组是「UI 可服务 ∩ 矩阵允许」的交集。
-    // 刻意不列 context-templates：列了就是左栏出现一个点进去必然失败的入口。
-    "workspace-default": GENERIC_WORKSPACE_DOMAINS,
-    // **per-workspace 层**与 `workspace-default` 用**同一张矩阵**（3 域），
-    // 且共用同一个数组常量 —— 不是巧合，是同一个 CP 常量 `WORKSPACE_WRITABLE_DOMAINS` 的两个落库面：
-    // 一个写"某一工作区自己的行"，一个写"没显式覆盖时的部署级默认行"。分成两份数组等于
-    // 允许两层的可写域集漂移（今天相同、明天有人只改一处），而契约里它们是**同一个集合**。
-    workspace: GENERIC_WORKSPACE_DOMAINS,
-    // `agent-profile` 不在其中；用户层 5 域（见 `SETTINGS_USER_DOMAINS`）。
-    user: SETTINGS_USER_DOMAINS,
-};
-
-export interface ConfigImportReport {
-    status: string;
-    imported: number;
-    skipped: number;
-    warnings: string[];
-}
-
-const MODEL_CACHE_KEY = "xihe-model-cache",
-    SESSION_MODELS_KEY = "xihe-session-models",
-    MODEL_FAVORITES_KEY = "xihe-model-favorites",
-    MERGED_CONFIG_KEY = "xihe-config-merged";
-
-/**
- * 模型来源判定的结果。`loading`、`unavailable` 与 `none` 必须分开 ——
- * `loading` 是"数据还没到，不确定"，`unavailable` 是"该读的读失败了，仍然不确定"
- * （名册 403/失败、工作区主体默认读失败），`none` 才是"链路上确实没有来源"。
- * 把前两者渲染成 `none` 会让用户看到"未绑定模型"的告警态 —— 那是假否定：
- * CP 侧同一会话仍可能从主体默认/profile 解析出模型并发送成功。
- *
- * `unavailable` 是第三态。它**不猜来源**：
- * provider/model 置 null、source 保持 `none`，由展示层画「来源未知」并指向 explain 面
- * （命名以状态串 `unavailable` 为准，别另造）。
- */
-export type ChatModelSourceStatus = "loading" | "ready" | "unavailable";
-
-export interface ChatModelSourceResolution {
-    status: ChatModelSourceStatus;
-    provider: string | null;
-    model: string | null;
-    source: ChatModelSourceKind;
-    inDiscoveredList: boolean | null;
-}
+/** 域 / 层 常量与类型（实现见 `configDomains`；这里原样再导出，导出面不变）。 */
+export {
+    CONFIG_DOMAINS,
+    INSTANCE_DOMAINS,
+    LAYER_DOMAINS,
+    MODEL_CACHE_KEY,
+    isDomainReadableWithoutAdmin,
+} from "./configDomains";
+export type {
+    ChatModelSourceResolution,
+    ChatModelSourceStatus,
+    ConfigDomain,
+    ConfigImportReport,
+    ConfigKeyBounds,
+    ConfigKeyMeta,
+    ConfigLayer,
+    ConfigSource,
+} from "./configDomains";
 
 export const useConfigStore = defineStore("config", () => {
     const mergedConfig = useLocalStorage<Record<string, Record<string, string>>>(
@@ -505,250 +359,20 @@ export const useConfigStore = defineStore("config", () => {
      * `GET /workspaces/{id}/agents`（与 CP 的 binding 门同构），缓存按 workspaceId 隔离
      * （切工作区天然失效，不需要 watch）。
      */
-    const workspaceAgentDefaults = ref<
-        Record<string, Record<string, { provider: string; model: string } | null>>
-    >({});
-    const workspaceAgentDefaultsInflight = new Map<string, Promise<void>>();
-    /**
-     * 按 workspaceId 记"这份主体默认读失败了"。
-     *
-     * 为什么需要它：`ensureWorkspaceAgentDefaults` 失败时把该工作区写成 `{}`（与"读到但没有默认"
-     * 同形），于是 `getChatModelSource` 会把「没读到」判成「主体没有默认」再回落到 profile，
-     * 最后甚至可能落在 `none` 显示"未绑定模型" —— 取不到来源时不许猜。
-     * 失败面单独记，展示层据此画「来源未知」而不是「没有来源」。
-     */
-    const workspaceAgentDefaultsFailed = ref<Record<string, boolean>>({});
-
-    function getActiveModel(sessionId: string): SessionModelBinding | undefined {
-        return sessionModels.value[sessionId];
-    }
-
-    function isChatModelAvailable(provider: string, model: string, connectionId?: string): boolean {
-        return getChatModels(provider, connectionId).includes(model);
-    }
-
-    /**
-     * Ready + chat-capable models for a provider. An empty
-     * `provider` returns the union across providers (config-page candidates
-     * when no provider is selected yet).
-     */
-    function getChatModels(provider: string, connectionId?: string): string[] {
-        const entries = connectionId
-            ? ([[connectionId, modelCache.value.providers?.[connectionId]]] as const)
-            : Object.entries(modelCache.value.providers ?? {});
-        return [
-            ...new Set(
-                entries.flatMap(([catalogKey, catalog]) => {
-                    // Provider-keyed catalogs omit providerId; the map key IS the
-                    // provider id for that shape. Scoped catalogs carry providerId explicitly.
-                    const catalogProvider = catalog?.providerId ?? catalogKey;
-                    if (!catalog || catalog.status !== "ready") {
-                        return [];
-                    }
-                    if (provider && catalogProvider !== provider) {
-                        return [];
-                    }
-                    return catalog.models
-                        .filter((entry) => entry.capabilities.chat)
-                        .map((entry) => entry.name);
-                }),
-            ),
-        ];
-    }
-
-    function setSessionModel(
-        sessionId: string,
-        provider: string,
-        model: string,
-        connectionId?: string,
-        connectionRevision?: number,
-    ) {
-        sessionModels.value = {
-            ...sessionModels.value,
-            [sessionId]: { provider, model, connectionId, connectionRevision },
-        };
-    }
-
-    /** 读一次工作区智能体默认模型（幂等；失败只记日志 ⇒ 来源回落 profile，不阻塞发送）。 */
-    async function ensureWorkspaceAgentDefaults(workspaceId: string | null): Promise<void> {
-        if (!workspaceId) return;
-        if (workspaceAgentDefaults.value[workspaceId]) return;
-        const inflight = workspaceAgentDefaultsInflight.get(workspaceId);
-        if (inflight) return inflight;
-        const task = (async () => {
-            try {
-                const agents = await api.getWorkspaceAgents(workspaceId);
-                const defaults: Record<string, { provider: string; model: string } | null> = {};
-                for (const agent of agents) {
-                    const provider = (agent.defaultModelProvider ?? "").trim();
-                    const model = (agent.defaultModelName ?? "").trim();
-                    defaults[agent.principalId] = provider && model ? { provider, model } : null;
-                }
-                workspaceAgentDefaults.value = {
-                    ...workspaceAgentDefaults.value,
-                    [workspaceId]: defaults,
-                };
-            } catch (cause) {
-                // 读面失败 ≠ 主体没有默认：宁可回落 profile 并把失败留在日志里，
-                // 也不要把"没读到"渲染成"未绑定"（那类假否定）。
-                logger.warn(
-                    "workspace agent defaults read failed; model source falls back to the profile layer",
-                    cause,
-                );
-                workspaceAgentDefaults.value = {
-                    ...workspaceAgentDefaults.value,
-                    [workspaceId]: {},
-                };
-                // 读失败要和"读到但没有默认"分开记，否则下一句就变成猜。
-                workspaceAgentDefaultsFailed.value = {
-                    ...workspaceAgentDefaultsFailed.value,
-                    [workspaceId]: true,
-                };
-            } finally {
-                workspaceAgentDefaultsInflight.delete(workspaceId);
-            }
-        })();
-        workspaceAgentDefaultsInflight.set(workspaceId, task);
-        return task;
-    }
-
-    /** 主体默认模型被改过后失效（抽屉保存时调用；不传 = 全部失效）。 */
-    function invalidateWorkspaceAgentDefaults(workspaceId?: string): void {
-        if (!workspaceId) {
-            workspaceAgentDefaults.value = {};
-            // 失效即作废失败标记：下次 ensure 是一条新的读取，成败都重新记。
-            workspaceAgentDefaultsFailed.value = {};
-            return;
-        }
-        const next = { ...workspaceAgentDefaults.value };
-        delete next[workspaceId];
-        workspaceAgentDefaults.value = next;
-        if (workspaceAgentDefaultsFailed.value[workspaceId]) {
-            const failedNext = { ...workspaceAgentDefaultsFailed.value };
-            delete failedNext[workspaceId];
-            workspaceAgentDefaultsFailed.value = failedNext;
-        }
-    }
-
-    function discoveredChatModels(provider: string | null): string[] | null {
-        // 清单未就绪（没有任何 provider catalog）⇒ `null` = 角标未知。
-        // 绝不能把"清单还没拉到"当成"清单里没有它"（那会把角标变成假否定）。
-        if (!provider || Object.keys(modelCache.value.providers ?? {}).length === 0) return null;
-        return getChatModels(provider);
-    }
-
-    /**
-     * **运行期模型来源**的唯一判定入口。
-     *
-     * 三个消费方（composer chip / SSEStream 发送 / ChatPanel 幂等签名）都读这一份，
-     * 解析本身在 `chat/modelDisplay.ts` 的 `resolveChatModelSource`（与 CP 同构）。
-     * 这里只做"数据够不够"的判断：名册没到 / 主体默认没读到 ⇒ `loading`，
-     * 让调用方知道"现在还不知道"，而不是显示成"没有来源"。
-     */
-    function getChatModelSource(
-        sessionId: string,
-        workspaceId: string | null,
-    ): ChatModelSourceResolution {
-        const roster = useSessionParticipantsStore();
-        const participants = roster.participants;
-        const principalId = defaultAgentPrincipalId(participants);
-        // 第 1 层的数据源顺序：本地镜像（手选/自动回填，含连接与修订号）→ 会话行四列（CP dispatch 的真源）。
-        const mirror = sessionModels.value[sessionId];
-        const mirrorBound = Boolean(
-            (mirror?.provider ?? "").trim() && (mirror?.model ?? "").trim(),
-        );
-        const row = mirrorBound ? { complete: null, partial: false } : sessionRowBinding(sessionId);
-        const sessionBinding = mirrorBound ? mirror : (row.complete ?? mirror);
-        const sessionBound = Boolean(
-            (sessionBinding?.provider ?? "").trim() && (sessionBinding?.model ?? "").trim(),
-        );
-        const profile = parseLlmProfileValue(mergedConfig.value["model-config"]?.profile);
-        const pending = (): ChatModelSourceResolution => ({
-            status: "loading",
-            provider: null,
-            model: null,
-            source: "none",
-            inDiscoveredList: null,
-        });
-        // 读失败 = 仍然不知道，**不等于**没有来源。provider/model 一律 null，
-        // 由展示层画「来源未知」并指向 explain 面，绝不回落到下一层去猜。
-        const unreadable = (): ChatModelSourceResolution => ({
-            status: "unavailable",
-            provider: null,
-            model: null,
-            source: "none",
-            inDiscoveredList: null,
-        });
-
-        // 会话覆盖优先 ⇒ 名册还没到也不影响答案（它只会影响第 2 步）。
-        if (!sessionBound) {
-            // 会话行半绑（CP 409 partial_binding）：既不是"没绑"，也不能替 CP 看下一层。
-            if (row.partial) return unreadable();
-            if (participants === null) {
-                // 名册 403/失败 ⇒ To 主体是谁都不知道，第二步无从判定。
-                if (roster.forbidden || roster.error) return unreadable();
-                return pending();
-            }
-            if (principalId && workspaceId) {
-                // 主体默认模型读失败（不是"读到但没有默认"）⇒ 第二步同样无从判定。
-                if (workspaceAgentDefaultsFailed.value[workspaceId]) return unreadable();
-                if (!workspaceAgentDefaults.value[workspaceId]) return pending();
-            }
-        }
-
-        const defaults = workspaceId ? workspaceAgentDefaults.value[workspaceId] : undefined;
-        const principalDefault = principalId ? (defaults?.[principalId] ?? null) : null;
-        const base = resolveChatModelSource({ sessionBinding, principalDefault, profile });
-        const resolved = resolveChatModelSource({
-            sessionBinding,
-            principalDefault,
-            profile,
-            discoveredModels: discoveredChatModels(base.provider),
-        });
-        return { status: "ready", ...resolved };
-    }
-
-    /**
-     * 会话行模型绑定是会话覆盖层的唯一真源；列表只用 provider/model/providerConnectionId 三列，
-     * 部分有值判 partial，不回落到主体默认/profile 猜测。
-     */
-    function sessionRowBinding(sessionId: string): {
-        complete: { provider: string; model: string } | null;
-        partial: boolean;
-    } {
-        const row = useSessionStore().sessions.find((item) => item.id === sessionId);
-        if (!row) return { complete: null, partial: false };
-        const provider = (row.modelProvider ?? "").trim();
-        const model = (row.modelName ?? "").trim();
-        const connectionId = (row.providerConnectionId ?? "").trim();
-        const complete = Boolean(provider && model && connectionId);
-        return {
-            complete: complete ? { provider, model } : null,
-            partial: !complete && Boolean(provider || model || connectionId),
-        };
-    }
-
-    /** 幂等补齐 `getChatModelSource` 需要的数据（名册 + 工作区主体默认）。 */
-    async function ensureChatModelSource(
-        sessionId: string,
-        workspaceId: string | null,
-    ): Promise<void> {
-        if (!sessionId) return;
-        const roster = useSessionParticipantsStore();
-        await roster.ensureLoaded(sessionId);
-        // 调用方可能在 roster await 前仍持有旧 auth id。请求路径与请求头必须
-        // 指向同一个工作区；tab 和已提交路由任一未收敛到该 id 时，宁可这次不读主体默认，
-        // 也不让 `GET /workspaces/A/agents` 带着 B 的 `X-Workspace-Id` 发出去。
-        const settledWorkspaceId =
-            workspaceId &&
-            workspaceId === readTabWorkspaceId() &&
-            workspaceId === readActiveWorkspaceId()
-                ? workspaceId
-                : null;
-        if (settledWorkspaceId && defaultAgentPrincipalId(roster.participants)) {
-            await ensureWorkspaceAgentDefaults(settledWorkspaceId);
-        }
-    }
+    /** 模型层（绑定 / 主体默认 / 来源判定）整体在 `configModelLayer`。 */
+    const {
+        ensureChatModelSource,
+        ensureWorkspaceAgentDefaults,
+        getActiveModel,
+        getChatModels,
+        getChatModelSource,
+        invalidateWorkspaceAgentDefaults,
+        isChatModelAvailable,
+        setSessionModel,
+        workspaceAgentDefaults,
+        workspaceAgentDefaultsFailed,
+        workspaceAgentDefaultsInflight,
+    } = useConfigModelLayer({ modelCache, mergedConfig, sessionModels });
 
     function toggleFavorite(provider: string, model: string) {
         const idx = modelFavorites.value.findIndex(

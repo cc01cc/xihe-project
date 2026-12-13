@@ -107,7 +107,11 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                 {{ t(K + "hooksUnavailable") }}
             </p>
         </div>
-        <p v-if="advisors.length === 0" class="text-sm text-muted-foreground" data-testid="apd-hooks-empty">
+        <p
+            v-if="advisors.length === 0"
+            class="text-sm text-muted-foreground"
+            data-testid="apd-hooks-empty"
+        >
             {{ t(K + "hooksEmpty") }}
         </p>
         <ul v-else class="space-y-2" data-testid="apd-hooks-list">
@@ -139,7 +143,10 @@ function hookEventSummary(advisor: HookAdvisorDraft): string {
                     </Button>
                 </div>
                 <details class="text-xs text-muted-foreground">
-                    <summary class="cursor-pointer select-none" :data-testid="'apd-hooks-advanced-toggle-' + index">
+                    <summary
+                        class="cursor-pointer select-none"
+                        :data-testid="'apd-hooks-advanced-toggle-' + index"
+                    >
                         {{ t(K + "hooksAdvanced") }}
                     </summary>
                     <dl

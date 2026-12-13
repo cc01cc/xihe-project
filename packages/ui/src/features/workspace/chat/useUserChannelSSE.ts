@@ -31,6 +31,7 @@ import { createParser } from "eventsource-parser";
 import type { Ref } from "vue";
 import { SSE_SUBSCRIBER_LIMIT_CODES } from "../composables/sseSubscriberLimit";
 import { EventKeys } from "./eventKeys";
+import { readProblemDetail, readSubscriberLimit } from "./userChannelSseHttp";
 
 export interface SseFrame {
     event: string;
@@ -255,7 +256,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                 }
                 // 429 加订阅者上限码 ⇒ 明确告知这条通道已停、需关标签页，且不再重连；
                 // 其它失败保持退避重连（网络抖动属可恢复）。
-                const limit = await readSubscriberLimit(response);
+                const limit = await readSubscriberLimit(response, SSE_SUBSCRIBER_LIMIT_CODES);
                 if (limit) {
                     disposed = true;
                     requestController.abort();
@@ -468,38 +469,6 @@ export function useUserChannelSse(options: UserChannelSseSharedOptions): SharedU
         },
         dispose: shared.stop,
     };
-}
-
-async function readProblemDetail(response: Response): Promise<string | null> {
-    try {
-        const problem = (await response.clone().json()) as Record<string, unknown>;
-        return typeof problem?.detail === "string" ? problem.detail : null;
-    } catch {
-        return null;
-    }
-}
-
-/**
- * 读出 429 的 problem code，只认订阅者上限（其它 429 交回既有重连路径）。
- *
- * ⚠️ 调用方拿到上限后必须停止重连，不要「优化」回退避重试：上限是持续态（同一用户或工作区的
- * 并发订阅数），退避重试每 1s/2s/4s… 都会再撞一次同一个已满通道 —— 持续占配额，且用户侧只看到
- * 「页面不刷新」。该约束由 `__tests__/useUserChannelSSE.spec.ts` 的两条用例钉住
- * （上限 ⇒ 零重连；普通 503 ⇒ 仍退避）。
- */
-async function readSubscriberLimit(
-    response: Response,
-): Promise<{ code: string; detail: string | null } | null> {
-    if (response.status !== 429) return null;
-    let problem: Record<string, unknown> | null = null;
-    try {
-        problem = (await response.clone().json()) as Record<string, unknown>;
-    } catch {
-        return null;
-    }
-    const code = typeof problem?.code === "string" ? problem.code : null;
-    if (!code || !(SSE_SUBSCRIBER_LIMIT_CODES as readonly string[]).includes(code)) return null;
-    return { code, detail: typeof problem?.detail === "string" ? problem.detail : null };
 }
 
 function safeJson(raw: string): Record<string, unknown> | null {

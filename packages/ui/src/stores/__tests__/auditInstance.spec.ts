@@ -42,6 +42,8 @@ describe("audit instance store", () => {
                             resourceId: null,
                             actorUserId: null,
                             createdAt: null,
+                            source: "audit_logs",
+                            requestId: "req-a1",
                         },
                     ],
                     totalElements: 3,

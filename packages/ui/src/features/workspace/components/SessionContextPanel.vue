@@ -26,6 +26,7 @@ import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
 import SessionAgentGrantPanel from "../../settings/SessionAgentGrantPanel.vue";
 import SessionAuditPanel from "../../../components/audit/SessionAuditPanel.vue";
 import WorkingRootSection from "./WorkingRootSection.vue";
+import SessionIsolationSection from "./SessionIsolationSection.vue";
 import { useSessionConfigSnapshot } from "../composables/useSessionConfigSnapshot";
 
 /**
@@ -213,121 +214,16 @@ async function reloadParticipants(): Promise<void> {
                 <SessionAgentGrantPanel :session-id="sessionId" :workspace-id="workspaceId" />
             </SettingsSectionCard>
 
-            <SettingsSectionCard
-                :title="t('sessionSettings.isolationTitle')"
-                variant="nested"
-                data-testid="session-settings-section-isolation"
-            >
-                <div
-                    class="space-y-2 px-3 py-2"
-                    data-testid="session-isolation-section"
-                    :data-isolation="isolation"
-                    :data-execution-mode="executionMode"
-                    :data-saving="isolationSaving"
-                >
-                    <p class="text-muted-foreground">
-                        {{ t("sessionSettings.isolationAffectsNextRun") }}
-                    </p>
-                    <p
-                        v-if="isolationLoading"
-                        class="text-muted-foreground"
-                        data-testid="session-isolation-loading"
-                    >
-                        {{ t("sessionSettings.isolationLoading") }}
-                    </p>
-                    <Select
-                        v-else
-                        :model-value="isolation"
-                        :disabled="isolationSaving"
-                        data-testid="session-isolation-select"
-                        @update:model-value="changeIsolation"
-                    >
-                        <SelectTrigger
-                            class="w-full"
-                            data-testid="session-isolation-select-trigger"
-                            :aria-label="t('sessionSettings.isolationTitle')"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem
-                                v-for="option in isolationOptions"
-                                :key="option.value"
-                                :value="option.value"
-                                :disabled="option.value === 'scoped' && scopedDisabled"
-                            >
-                                {{ option.label }}
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
-                    <p
-                        v-if="scopedDisabled"
-                        class="text-muted-foreground"
-                        data-testid="session-isolation-scoped-disabled"
-                    >
-                        {{ t("sessionSettings.isolationScopedDisabled") }}
-                    </p>
-                    <p class="text-muted-foreground">
-                        {{ t("sessionSettings.isolationMxcPerCall") }}
-                    </p>
-                    <p class="text-muted-foreground">
-                        {{ t("sessionSettings.isolationScopedMeaning") }}
-                    </p>
-                    <div
-                        class="space-y-2 rounded-md border border-border/60 px-3 py-2"
-                        data-testid="session-isolation-host-advisory"
-                    >
-                        <p class="font-medium text-foreground">
-                            {{ t("sessionSettings.isolationHostTitle") }}
-                        </p>
-                        <div data-testid="session-isolation-host-invalid">
-                            <p class="font-medium">
-                                {{ t("sessionSettings.isolationHostInvalidTitle") }}
-                            </p>
-                            <ul class="list-disc space-y-0.5 pl-4 text-muted-foreground">
-                                <li data-testid="session-isolation-host-invalid-file-path">
-                                    {{ t("sessionSettings.isolationHostFilePath") }}
-                                </li>
-                                <li data-testid="session-isolation-host-invalid-command-path">
-                                    {{ t("sessionSettings.isolationHostCommandPath") }}
-                                </li>
-                                <li data-testid="session-isolation-host-invalid-workspace-write">
-                                    {{ t("sessionSettings.isolationHostWorkspaceWrite") }}
-                                </li>
-                                <li data-testid="session-isolation-host-invalid-network">
-                                    {{ t("sessionSettings.isolationHostNetwork") }}
-                                </li>
-                            </ul>
-                        </div>
-                        <div data-testid="session-isolation-host-valid">
-                            <p class="font-medium">
-                                {{ t("sessionSettings.isolationHostValidTitle") }}
-                            </p>
-                            <ul class="list-disc space-y-0.5 pl-4 text-muted-foreground">
-                                <li data-testid="session-isolation-host-valid-capabilities">
-                                    {{ t("sessionSettings.isolationHostCapabilities") }}
-                                </li>
-                                <li data-testid="session-isolation-host-valid-credentials">
-                                    {{ t("sessionSettings.isolationHostCredentials") }}
-                                </li>
-                                <li data-testid="session-isolation-host-valid-governance">
-                                    {{ t("sessionSettings.isolationHostGovernance") }}
-                                </li>
-                                <li data-testid="session-isolation-host-valid-tool-entry">
-                                    {{ t("sessionSettings.isolationHostToolEntry") }}
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                    <p
-                        v-if="isolationError"
-                        class="text-destructive"
-                        data-testid="session-isolation-error"
-                    >
-                        {{ isolationError }}
-                    </p>
-                </div>
-            </SettingsSectionCard>
+            <SessionIsolationSection
+                :isolation="isolation"
+                :isolation-loading="isolationLoading"
+                :isolation-saving="isolationSaving"
+                :isolation-error="isolationError"
+                :options="isolationOptions"
+                :scoped-disabled="scopedDisabled"
+                :execution-mode="executionMode"
+                @change="changeIsolation"
+            />
 
             <SettingsSectionCard
                 :title="t('sessionSettings.configSnapshotTitle')"

@@ -7,16 +7,14 @@ import type { Router } from "vue-router";
 import WorkspaceView from "../pages/WorkspaceView.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import { useSessionStore } from "../../../stores/session";
-import { useChatStore } from "../chat/stores/chat";
 import { useWorkspaceStore } from "../stores/workspace";
-import { api, ApiError } from "../../../composables/api";
+import { api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import {
     clearAllTabWorkspaceViews,
     patchTabSessionView,
 } from "../../../composables/useTabWorkspaceView";
 import { __resetWorkspaceRuntimeLayoutForTests } from "../components/workbench/useWorkbenchLayoutState";
-import { openSelect, selectItemValues, setSelectValue } from "../../../test-utils/select";
 // **真实全局 i18n** —— `stores/session.ts#createSession` 的默认标题读
 // 的是 `i18n.global`（store 没有组件实例），本文件下方那个局部 `createI18n` 不参与求值。
 import { i18n as globalI18n } from "../../../i18n";
@@ -391,12 +389,6 @@ function mountView(options: { sessionId?: string | null } = {}): VueWrapper {
     return wrapper;
 }
 
-function unmountView(wrapper: VueWrapper): void {
-    const index = mountedWrappers.indexOf(wrapper);
-    if (index >= 0) mountedWrappers.splice(index, 1);
-    wrapper.unmount();
-}
-
 /**
  * 打开右栏面板的**唯一入口** —— 主列行尾开合图标 `workspace-dock-toggle` →
  * 右栏页签行「+」→ 类型项 `dock-reopen-item-<id>`。没有第二套工具栏图标。
@@ -521,7 +513,48 @@ afterEach(() => {
     for (const wrapper of mountedWrappers.splice(0)) wrapper.unmount();
 });
 
-describe("WorkspaceView workbench layout", () => {
+// 会话选择器只列**已绑定且未禁用**的 agent
+// （未绑定 → CP 403 not bound；已禁用 → CP 409 AGENT_PRINCIPAL_DISABLED）。
+
+// 工作区里的 agent 都**已绑定但被禁用**时，不能对用户说"尚未绑定"
+// （那是错误归因 —— 用户会去重复绑定一个已经绑好的 agent）。UI 必须给出可操作的原因。
+
+// 第三态 —— 有可用 agent、只是工作区没设默认 TO。
+// 只看 bound 不看 disabled 会把这一态误报成「已绑定的智能体已被禁用」。
+
+// 第一态 —— 一个都没绑。
+
+/**
+ * 会话头**不承载** token/费用/来源计量。
+ *
+ * <p>用量在底部状态栏（`WorkspaceStatusBar` 的 `workspace-status-usage`，in/out 已在渲染）。
+ * 费用与计费来源仍需 `WorkspaceStatusBar.vue` + `stores/workspaceConnection.ts` 的扩写域。</p>
+ *
+ * <p>本用例钉住「旧节点不许回潮」：标题行一旦再挂 `workspace-usage-*`，这条断言同时红。</p>
+ */
+
+// 工作区「默认智能体」—— 建会话不必经选择框。
+// 契约：
+// - `WorkspaceAgentBinding.isDefault` 由 `GET /workspaces/{id}/agents` 的真实响应给出，
+//   UI **不缓存**（每次 loadAgents 重新读），因此改默认后刷新仍要能看到标记。
+// - `POST /sessions` 在不带已选 agent 时由 CP 取工作区默认值；这里的做法是**读列表里的默认值
+//   显式传参**，因为会话身份必须在创建时确定（principal-null 空 Session 不存在）。
+// - 只有「没有可用默认值」这一种情况才回退到选择框（400），其余错误照旧 toast，不弹框 ——
+//   把 500/403 也弹成选择框会让用户以为选一个就能成功。
+
+/**
+ * 会话头 = 页面身份行。
+ *
+ * <p><b>判什么</b>：①「文件事件已连接」与「只限启动目录」这两个状态节点**不在会话头**——
+ * 它们搬到壳层底部状态栏（`WorkspaceStatusBar`：连接态 `workspace-status-connection`、
+ * 沙箱 `workspace-status-sandbox`）；②头部子节点 ≤ 3（标题 / 只读徽标 / 用量），
+ * 再加就回到用户抱怨的「一行毫无意义的状态」。</p>
+ *
+ * <p>为什么不在这里断言底部有那两个节点：`WorkspaceStatusBar` 由 `WorkspaceShell` 挂载，
+ * 本文件里根本不存在它的实例（判断放 `components/__tests__/WorkspaceStatusBar.spec.ts`）。</p>
+ */
+
+describe("WorkspaceView workbench layout (part 1/2)", () => {
     it("会话页不渲染工作区概览（根页已改由 workspace root host 承载）", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
@@ -572,12 +605,6 @@ describe("WorkspaceView workbench layout", () => {
         }
     });
 
-    /**
-     * 树**不是**中栏里的一列，而是右栏容器的一个面板（面板 id = files）。因此「树可见」与
-     * 「dock 关闭」不能并存 —— 默认布局（本 spec 的 jsdom 视口 < 1800）右栏收起、且 dockTabs
-     * 为空 ⇒ 树无从渲染。这与 `WorkspaceWorkbench.spec.ts` 的「已知缺口」是同一条产品事实，
-     * 不是本测试的遗憾。
-     */
     it("renders the conversation as the main column with the dock closed", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         const wrapper = mountView();
@@ -605,11 +632,6 @@ describe("WorkspaceView workbench layout", () => {
         ).toBe("false");
     });
 
-    /**
-     * 折叠 = **files 面板体收成 rail**，右栏与其余页签照常渲染。
-     * 只断言「树没了 + 展开键在」会让「整栏一起被换成 rail」也能过；这里补上
-     * **可达性**读数：右栏行、dock 本体、其它页签仍在。
-     */
     it("collapses the files panel into a 40px rail inside the panel body and expands it again", async () => {
         useSessionStore().currentSessionId = SESSION_A;
         await withWideViewport(async () => {
@@ -713,802 +735,5 @@ describe("WorkspaceView workbench layout", () => {
         expect(
             wrapper.findAll('[data-testid^="dock-tab-pane:right:session-config:"]'),
         ).toHaveLength(1);
-    });
-
-    it("closes the dock from its own close action without dropping the tabs", async () => {
-        useSessionStore().currentSessionId = SESSION_A;
-        const wrapper = mountView();
-        await settle();
-        await flushPromises();
-
-        await openPanel(wrapper, "code");
-        await wrapper.find('[data-testid="workspace-aux-close"]').trigger("click");
-        expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
-
-        // Re-opening restores the same tab and the same width (collapse ≠ width loss).
-        await openPanel(wrapper, "code");
-        expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="file-editor-stub"]').exists()).toBe(true);
-    });
-
-    it("keeps each session's tab-private view across session switches", async () => {
-        const sessionStore = useSessionStore();
-        sessionStore.currentSessionId = SESSION_A;
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: ["files", "monitor"],
-            activeRightTab: "files",
-            treeCollapsed: true,
-            dockCollapsed: false,
-            activeColumn: "main",
-        });
-        patchTabSessionView("user-1", "workspace-1", SESSION_B, {
-            rightTabs: [],
-            activeRightTab: null,
-            treeCollapsed: false,
-            dockCollapsed: true,
-            activeColumn: "main",
-        });
-        await withWideViewport(async () => {
-            const wrapper = mountView();
-            await settle();
-            await flushPromises();
-
-            expect(wrapper.find('[data-testid="workspace-file-tree"]').exists()).toBe(false);
-            expect(wrapper.find('[data-testid="workspace-file-rail"]').exists()).toBe(true);
-            expect(wrapper.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
-            wrapper.unmount();
-
-            const sessionB = mountView({ sessionId: SESSION_B });
-            await settle();
-            await flushPromises();
-
-            expect(sessionB.find('[data-testid="workspace-file-rail"]').exists()).toBe(false);
-            expect(sessionB.find('[data-testid="workspace-aux-panel"]').exists()).toBe(false);
-            expect(
-                sessionB.get('[data-testid="workspace-dock-toggle"]').attributes("aria-pressed"),
-            ).toBe("false");
-            sessionB.unmount();
-
-            const sessionAAgain = mountView({ sessionId: SESSION_A });
-            await settle();
-            await flushPromises();
-
-            expect(sessionAAgain.find('[data-testid="workspace-file-rail"]').exists()).toBe(true);
-            expect(sessionAAgain.find('[data-testid="workspace-aux-panel"]').exists()).toBe(true);
-        });
-    });
-
-    it("does not auto-create a session on mount and asks for a server-declared default", async () => {
-        mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-        mockedApi.getWorkspaceAgents.mockResolvedValue([
-            {
-                principalId: "agent-1",
-                name: "Research Agent",
-                templateId: null,
-                templateName: null,
-                createdAt: new Date().toISOString(),
-                origin: "USER" as const,
-                permissionsSnapshot: [],
-                bound: true,
-                disabled: false,
-            },
-        ]);
-        mockedApi.createSession.mockResolvedValue({
-            id: SESSION_A,
-            title: "New Chat",
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            workspaceId: "workspace-1",
-            agentPrincipalId: "agent-1",
-            archived: false,
-        });
-        const wrapper = mountView();
-        await nextTick();
-        expect(wrapper.find('[data-testid="workspace-create-session"]').text()).toBe("New chat");
-
-        await flushPromises();
-        expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(false);
-        // 挂载不等于建会话。
-        expect(mockedApi.createSession).not.toHaveBeenCalled();
-
-        await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-        await flushPromises();
-        // 默认标记只认服务端 `isDefault`；没有默认就显式进入选择器，
-        // 不再发空 principal 让 CP 猜。
-        expect(mockedApi.createSession).not.toHaveBeenCalled();
-        expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(
-            true,
-        );
-    });
-
-    it("drops a persisted `agents` dock tab and mounts no agent panel on this page", async () => {
-        mockedApi.getWorkspaceAgents.mockResolvedValue([
-            {
-                principalId: "agent-1",
-                name: "Research Agent",
-                templateId: null,
-                templateName: null,
-                createdAt: new Date().toISOString(),
-                origin: "USER" as const,
-                permissionsSnapshot: [],
-                bound: true,
-                disabled: false,
-            },
-        ]);
-        // `agents` 不在 dock 值域内 ⇒ 读侧必须直接丢弃持久布局里的这个页签，
-        // 且本页不再挂载任何智能体面板（唯一宿主是成员页的合并成员列表）。
-        patchTabSessionView("user-1", "workspace-1", SESSION_A, {
-            rightTabs: ["agents" as never],
-            activeRightTab: "agents" as never,
-            dockCollapsed: false,
-            dockFocus: false,
-        });
-        const wrapper = mountView();
-        await flushPromises();
-
-        expect(wrapper.find('[data-testid="dock-tab-agents"]').exists()).toBe(false);
-        expect(wrapper.findAll('[data-testid="workspace-agent-management-dialog"]')).toHaveLength(
-            0,
-        );
-    });
-});
-
-// 会话选择器只列**已绑定且未禁用**的 agent
-// （未绑定 → CP 403 not bound；已禁用 → CP 409 AGENT_PRINCIPAL_DISABLED）。
-it("lists only bound and enabled agents in the session selector", async () => {
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([
-        {
-            principalId: "agent-bound",
-            name: "Bound Agent",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: true,
-            disabled: false,
-        },
-        {
-            principalId: "agent-unbound",
-            name: "Unbound Agent",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: false,
-            disabled: false,
-        },
-        {
-            principalId: "agent-disabled",
-            name: "Disabled Agent",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: true,
-            disabled: true,
-        },
-    ]);
-    // 本地没有默认时前端**仍发请求**（空白 agent id 交 CP 解析链）；
-    // CP 答「没有可用默认」⇒ 400 ⇒ 回退手动选择。
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            code: "INVALID_REQUEST",
-            detail: "no usable default agent was resolved",
-            status: 400,
-            requestId: "test-req",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
-    await openSelect(wrapper, '[data-testid="workspace-agent-principal-select"]');
-    const options = selectItemValues(wrapper);
-    expect(options).toContain("agent-bound");
-    expect(options, "an unbound agent must not be selectable").not.toContain("agent-unbound");
-    expect(options, "a disabled agent must not be selectable").not.toContain("agent-disabled");
-});
-
-// 工作区里的 agent 都**已绑定但被禁用**时，不能对用户说"尚未绑定"
-// （那是错误归因 —— 用户会去重复绑定一个已经绑好的 agent）。UI 必须给出可操作的原因。
-it("explains that the bound agents are disabled instead of claiming nothing is bound", async () => {
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([
-        {
-            principalId: "agent-bound-disabled",
-            name: "Bound but disabled",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: true,
-            disabled: true,
-        },
-    ]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            code: "INVALID_REQUEST",
-            detail: "no usable default agent was resolved",
-            status: 400,
-            requestId: "test-req",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const hint = wrapper.find('[data-testid="workspace-agent-unavailable-hint"]');
-    expect(hint.exists(), "the UI must explain why no agent is selectable").toBe(true);
-    expect(hint.text()).toMatch(/禁用|disabled/i);
-    expect(
-        wrapper.find('[data-testid="workspace-agent-principal-select"]').exists(),
-        "no selector when nothing is selectable",
-    ).toBe(false);
-});
-
-// 第三态 —— 有可用 agent、只是工作区没设默认 TO。
-// 只看 bound 不看 disabled 会把这一态误报成「已绑定的智能体已被禁用」。
-it("says no default TO agent when usable agents exist but none is default", async () => {
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([
-        {
-            principalId: "agent-usable",
-            name: "Usable Agent",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: true,
-            disabled: false,
-        },
-        {
-            principalId: "agent-disabled",
-            name: "Disabled Agent",
-            templateId: null,
-            templateName: null,
-            createdAt: new Date().toISOString(),
-            origin: "USER" as const,
-            permissionsSnapshot: [],
-            bound: true,
-            disabled: true,
-        },
-    ]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            code: "INVALID_REQUEST",
-            detail: "no usable default agent was resolved",
-            status: 400,
-            requestId: "test-req",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const hint = wrapper.find('[data-testid="workspace-agent-unavailable-hint"]');
-    expect(hint.exists(), "the UI must explain why the default is missing").toBe(true);
-    expect(hint.text()).toMatch(/no default TO Agent/i);
-    expect(hint.text(), "a usable agent must not be reported as disabled").not.toMatch(/disabled/i);
-    expect(
-        wrapper.find('[data-testid="workspace-agent-principal-select"]').exists(),
-        "the picker must stay available as an optional entry",
-    ).toBe(true);
-});
-
-// 第一态 —— 一个都没绑。
-it("says nothing is bound when the workspace has no agent at all", async () => {
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            code: "INVALID_REQUEST",
-            detail: "no usable default agent was resolved",
-            status: 400,
-            requestId: "test-req",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const hint = wrapper.find('[data-testid="workspace-agent-unavailable-hint"]');
-    expect(hint.exists()).toBe(true);
-    expect(hint.text()).toMatch(/No bound Agent/i);
-    expect(hint.text()).not.toMatch(/disabled/i);
-});
-
-/**
- * 会话头**不承载** token/费用/来源计量。
- *
- * <p>用量在底部状态栏（`WorkspaceStatusBar` 的 `workspace-status-usage`，in/out 已在渲染）。
- * 费用与计费来源仍需 `WorkspaceStatusBar.vue` + `stores/workspaceConnection.ts` 的扩写域。</p>
- *
- * <p>本用例钉住「旧节点不许回潮」：标题行一旦再挂 `workspace-usage-*`，这条断言同时红。</p>
- */
-describe("会话头不再承载用量", () => {
-    it("头部没有 token/费用/来源节点", async () => {
-        useSessionStore().currentSessionId = SESSION_A;
-        useChatStore().setSessionLastUsage(SESSION_A, {
-            inputTokens: 1206,
-            outputTokens: 28,
-            source: "real",
-            cost: null,
-            costSource: "unmapped",
-            costNote: "no token counts",
-        });
-        const wrapper = mountView();
-        await settle();
-        await flushPromises();
-
-        expect(wrapper.find('[data-testid="workspace-usage-cost"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="workspace-usage-source"]').exists()).toBe(false);
-    });
-});
-
-// 工作区「默认智能体」—— 建会话不必经选择框。
-// 契约：
-// - `WorkspaceAgentBinding.isDefault` 由 `GET /workspaces/{id}/agents` 的真实响应给出，
-//   UI **不缓存**（每次 loadAgents 重新读），因此改默认后刷新仍要能看到标记。
-// - `POST /sessions` 在不带已选 agent 时由 CP 取工作区默认值；这里的做法是**读列表里的默认值
-//   显式传参**，因为会话身份必须在创建时确定（principal-null 空 Session 不存在）。
-// - 只有「没有可用默认值」这一种情况才回退到选择框（400），其余错误照旧 toast，不弹框 ——
-//   把 500/403 也弹成选择框会让用户以为选一个就能成功。
-function boundAgent(principalId: string, isDefault: boolean) {
-    return {
-        principalId,
-        name: principalId,
-        templateId: null,
-        templateName: null,
-        createdAt: new Date().toISOString(),
-        origin: "USER" as const,
-        permissionsSnapshot: [],
-        bound: true,
-        disabled: false,
-        isDefault,
-    };
-}
-
-function workspaceSession(id: string, agentPrincipalId: string) {
-    return {
-        id,
-        title: "New Chat",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        workspaceId: "workspace-1",
-        agentPrincipalId,
-        archived: false,
-    };
-}
-
-it("creates the session directly with the default agent and never opens the picker", async () => {
-    // 本文件 beforeEach 不清调用历史（其它用例也会建会话）⇒ 断言次数前自己清一遍。
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([
-        boundAgent("agent-default", true),
-        boundAgent("agent-other", false),
-    ]);
-    mockedApi.createSession.mockResolvedValue(workspaceSession(SESSION_A, "agent-default"));
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    // 承重点 ①：默认值直接进会话 —— 选择框一次都不渲染，用户看不到多余的一步。
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(false);
-    // 承重点 ②：用的是**默认**那个 agent，不是列表第一个 bound agent。
-    expect(mockedApi.createSession).toHaveBeenCalledTimes(1);
-    expect(mockedApi.createSession).toHaveBeenCalledWith(
-        "agent-default",
-        globalI18n.global.t("workspace.sessionDefaultTitle"),
-    );
-    expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
-});
-
-it("opens the picker without submitting an empty principal when the list has no default", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-other", false)]);
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    expect(mockedApi.createSession).not.toHaveBeenCalled();
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
-});
-
-it("offers recovery when the default agent is rejected, then creates after manual selection", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-    // CP 侧「无默认值 / 默认值不可用」用 400 表达（与 500/403 区分开：后两者不是「换一个就好」）。
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError(
-            {
-                status: 400,
-                code: "WORKSPACE_AGENT_DEFAULT_MISSING",
-                detail: "No default agent configured",
-                requestId: "req-default",
-            },
-            undefined,
-        ),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    // 400 ⇒ 常驻可恢复提示；恢复动作打开同一条手动选择路径。
-    expect(wrapper.find('[data-testid="workspace-agent-session-notice"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(false);
-    expect(mockedApi.createSession).toHaveBeenCalledTimes(1);
-
-    await wrapper.find('[data-testid="workspace-agent-session-action"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.find('[data-testid="workspace-agent-principal-select"]').exists()).toBe(true);
-
-    // 选一个再提交仍然能建（恢复不是死路）。
-    mockedApi.createSession.mockResolvedValue(workspaceSession(SESSION_A, "agent-default"));
-    await setSelectValue(
-        wrapper,
-        '[data-testid="workspace-agent-principal-select"]',
-        "agent-default",
-    );
-    await wrapper.find('[data-testid="workspace-create-agent-session"]').trigger("click");
-    await flushPromises();
-    expect(wrapper.find('[data-testid="chat-panel-stub"]').exists()).toBe(true);
-});
-
-it("PROVIDER_REQUIRED 管理员可直达实例模型配置，成员只得到管理员处理指引", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError(
-            {
-                status: 400,
-                code: "PROVIDER_REQUIRED",
-                detail: "No provider binding: set an agent default model",
-                requestId: "req-provider-required",
-            },
-            undefined,
-        ),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
-    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeMissingConnection"));
-    expect(notice.text()).toContain("Model connections");
-
-    // 普通成员：不显示可编辑入口，只显示“联系实例管理员”与可复制的真实路径。
-    expect(wrapper.find('[data-testid="workspace-agent-provider-settings"]').exists()).toBe(false);
-    const memberGuidance = wrapper.get('[data-testid="workspace-agent-provider-member-guidance"]');
-    expect(memberGuidance.text()).toContain(globalCopy("workspace.providerNoticeMemberHint"));
-    expect(wrapper.get('[data-testid="workspace-agent-provider-open-my-settings"]').text()).toBe(
-        globalCopy("workspace.openMyModelSettings"),
-    );
-    expect(wrapper.get('[data-testid="workspace-agent-provider-request-admin"]').text()).toBe(
-        globalCopy("workspace.requestProviderAdminAction"),
-    );
-    expect(wrapper.get('[data-testid="workspace-agent-provider-view-access"]').text()).toBe(
-        globalCopy("workspace.providerNoticeViewRole"),
-    );
-    expect(wrapper.get('[data-testid="workspace-agent-provider-settings-path"]').text()).toContain(
-        "Instance settings",
-    );
-
-    // 实例管理员：同一 notice 上出现直达按钮，落点是 instance/model-config。
-    const auth = (await import("../../../stores/auth")).useAuthStore();
-    auth.user = {
-        ...(auth.user ?? { id: "user-1" }),
-        capabilities: {
-            isInstanceAdmin: true,
-            isInstanceSuper: false,
-            workspaceAdminOf: ["workspace-1"],
-        },
-    } as never;
-    await nextTick();
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
-        false,
-    );
-    const providerSettings = wrapper.get('[data-testid="workspace-agent-provider-settings"]');
-    expect(providerSettings.element.tagName).toBe("BUTTON");
-    expect(providerSettings.attributes("disabled")).toBeUndefined();
-    expect(providerSettings.text()).toBe(globalCopy("workspace.openProviderSettings"));
-
-    await providerSettings.trigger("click");
-    await flushPromises();
-    expect(routeState.path).toBe("/settings/instance/model-config");
-});
-
-it("Viewer：新建会话的恢复落到工作区概览，不提供成员页假入口", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedApi.getSelfPermissions.mockResolvedValue({
-        userId: "user-1",
-        instanceCapabilities: [],
-        instancePermissions: [],
-        workspaces: [
-            {
-                workspaceId: "workspace-1",
-                workspaceAdmin: false,
-                permissions: [],
-            },
-        ],
-    } as never);
-
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-agent-principal-select"]').exists();
-    const empty = wrapper.find('[data-testid="workspace-agent-picker-empty"]');
-    expect(empty.exists()).toBe(true);
-    const action = wrapper.get('[data-testid="workspace-agent-picker-manage"]');
-    expect(action.attributes("disabled")).toBeUndefined();
-    expect(action.text()).toBe(globalCopy("workspace.returnToWorkspaceOverview"));
-});
-
-it("零 Agent 且无 MANAGE_WORKSPACE_AGENTS：恢复按钮回到概览而不是成员页", async () => {
-    mockedApi.getWorkspaceAgents.mockResolvedValue([]);
-    mockedApi.getSelfPermissions.mockResolvedValue({
-        userId: "user-1",
-        instanceCapabilities: [],
-        instancePermissions: [],
-        workspaces: [
-            {
-                workspaceId: "workspace-1",
-                workspaceAdmin: false,
-                permissions: [],
-            },
-        ],
-    } as never);
-
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const action = wrapper.get('[data-testid="workspace-agent-picker-manage"]');
-    expect(action.text()).toBe(globalCopy("workspace.returnToWorkspaceOverview"));
-    expect(action.attributes("disabled")).toBeUndefined();
-});
-
-it("PROVIDER_CONNECTION_AMBIGUOUS：notice 指出多条连接并给出处置", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            status: 400,
-            code: "PROVIDER_CONNECTION_AMBIGUOUS",
-            detail: "Multiple usable chat connections (2)",
-            requestId: "req-provider-ambiguous",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
-    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeAmbiguousConnection"));
-    expect(notice.text()).toContain("multiple usable connections");
-    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
-        true,
-    );
-});
-
-it("默认智能体缺失：不显示 provider 按钮，只保留选择智能体入口", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            status: 400,
-            code: "INVALID_REQUEST",
-            detail: "agentPrincipalId is required: no usable default agent was resolved",
-            requestId: "req-default-missing",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    expect(wrapper.find('[data-testid="workspace-agent-provider-settings"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
-        false,
-    );
-    expect(wrapper.find('[data-testid="workspace-agent-session-action"]').exists()).toBe(true);
-});
-
-it("默认智能体缺失时首层只给中文可执行文案，原始 detail 只在技术详情展开后渲染", async () => {
-    mockedApi.createSession.mockClear();
-    mockedApi.getSessions.mockResolvedValue({ sessions: [] });
-    // 默认标记以服务端列表为准。这里模拟“列表曾给出默认，但创建时已失效”，
-    // 仍要验证 CP 400 的错误呈现与手动选择回退；列表本身没有默认则不应发起空 principal 请求。
-    mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-    const rawDetail =
-        "agentPrincipalId is required: no usable default agent was resolved. " +
-        "Set one with PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default.";
-    mockedApi.createSession.mockRejectedValue(
-        new ApiError({
-            status: 400,
-            code: "INVALID_REQUEST",
-            detail: rawDetail,
-            requestId: "req-agent-default",
-        }),
-    );
-    const wrapper = mountView();
-    await flushPromises();
-
-    await wrapper.find('[data-testid="workspace-create-session"]').trigger("click");
-    await flushPromises();
-
-    const notice = wrapper.find('[data-testid="workspace-agent-session-notice"]');
-    expect(notice.exists()).toBe(true);
-    expect(notice.text()).toContain(globalCopy("workspace.providerNoticeDefaultAgentMissing"));
-    expect(notice.text()).not.toMatch(/https?:\/\/|\/api\/|\b(?:PUT|POST)\b/);
-    const action = wrapper.find('[data-testid="workspace-agent-session-action"]');
-    expect(action.exists()).toBe(true);
-    expect(action.element.tagName).toBe("BUTTON");
-    expect(action.attributes("disabled")).toBeUndefined();
-    expect(
-        wrapper.find('[data-testid="workspace-agent-session-detail-body"]').exists(),
-        "collapsed technical detail must not be mounted",
-    ).toBe(false);
-
-    await wrapper.find('[data-testid="workspace-agent-session-detail-toggle"]').trigger("click");
-    await flushPromises();
-
-    const detail = wrapper.find('[data-testid="workspace-agent-session-detail-body"]');
-    expect(detail.exists()).toBe(true);
-    expect(detail.text()).toContain("agentPrincipalId is required");
-    expect(detail.text()).toContain("PUT /api/v1/");
-});
-
-/**
- * 会话头 = 页面身份行。
- *
- * <p><b>判什么</b>：①「文件事件已连接」与「只限启动目录」这两个状态节点**不在会话头**——
- * 它们搬到壳层底部状态栏（`WorkspaceStatusBar`：连接态 `workspace-status-connection`、
- * 沙箱 `workspace-status-sandbox`）；②头部子节点 ≤ 3（标题 / 只读徽标 / 用量），
- * 再加就回到用户抱怨的「一行毫无意义的状态」。</p>
- *
- * <p>为什么不在这里断言底部有那两个节点：`WorkspaceStatusBar` 由 `WorkspaceShell` 挂载，
- * 本文件里根本不存在它的实例（判断放 `components/__tests__/WorkspaceStatusBar.spec.ts`）。</p>
- */
-describe("会话头身份行", () => {
-    it("无工作区空态保留唯一 h1，而不是 h2", async () => {
-        const auth = (await import("../../../stores/auth")).useAuthStore();
-        auth.workspace = null;
-        routeState.params = {};
-        const wrapper = mount(WorkspaceView, { global: { plugins: [i18n], stubs } });
-
-        expect(wrapper.findAll("h1")).toHaveLength(1);
-        expect(wrapper.get('[data-testid="workspace-session-title"]').text()).toBe(
-            globalCopy("workspace.noWorkspaceTitle"),
-        );
-        wrapper.unmount();
-    });
-
-    async function mountWithSession(): Promise<VueWrapper> {
-        mockedApi.getSessions.mockResolvedValue({
-            sessions: [workspaceSession(SESSION_A, "agent-default")],
-        } as never);
-        mockedApi.getWorkspaceAgents.mockResolvedValue([boundAgent("agent-default", true)]);
-        useSessionStore().currentSessionId = SESSION_A;
-        useChatStore().setSessionLastUsage(SESSION_A, {
-            inputTokens: 12,
-            outputTokens: 3,
-            source: "real",
-            cost: 0.01,
-            costSource: "price_table",
-            costNote: null,
-        });
-        const wrapper = mountView();
-        await settle();
-        await flushPromises();
-        return wrapper;
-    }
-
-    it("不再渲染连接态与沙箱提示（两者搬到底部状态栏）", async () => {
-        const wrapper = await mountWithSession();
-        expect(wrapper.find('[data-testid="workspace-session-title"]').exists()).toBe(true);
-        const headings = wrapper.findAll("h1");
-        expect(headings).toHaveLength(1);
-        expect(headings[0]?.attributes("data-testid")).toBe("workspace-session-title");
-        expect(headings[0]?.text()).toBe(workspaceSession(SESSION_A, "agent-default").title);
-        expect(headings[0]?.attributes("title")).toBe(headings[0]?.text());
-        expect(headings[0]?.attributes("aria-label")).toBe(headings[0]?.text());
-        expect(wrapper.find('[data-testid="workspace-event-status"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="session-sandbox-enforcement"]').exists()).toBe(false);
-        const pageTab = wrapper.get(
-            '[data-testid="workspace-container-tabs"][data-container="main"] [data-tab-id^="session:"]',
-        );
-        expect(pageTab.text()).toBe("Chat");
-    });
-
-    it("sets a dynamic document title and restores it on unmount", async () => {
-        const previous = document.title;
-        const wrapper = await mountWithSession();
-        expect(document.title).toBe("New Chat · Mock Workspace · XIHE");
-
-        unmountView(wrapper);
-        expect(document.title).toBe(previous);
-    });
-
-    it("头部子节点 ≤3（可见 h1 / 只读徽标 / 右栏开关）", async () => {
-        const wrapper = await mountWithSession();
-        const header = wrapper.get('[data-testid="workspace-session-title"]').element.parentElement;
-        expect(header).not.toBeNull();
-        const children = Array.from((header as HTMLElement).children).filter(
-            (node) => node.nodeType === 1 && node.id !== "session-topbar-actions",
-        );
-        // 夹具里 canWriteWorkspace 为真 ⇒ 只读徽标不渲染，正常态就是 2（标题 + 右栏开关）。
-        expect(children.length).toBeLessThanOrEqual(3);
-        // 会话页必须有唯一可见 h1；不能再用 sr-only 冒充页面标题。
-        expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).not.toContain(
-            "sr-only",
-        );
-        expect(wrapper.get('[data-testid="workspace-session-title"]').classes()).toContain(
-            "text-foreground",
-        );
-        // 会话头右侧是唯一右栏开关，语义为 button + aria-pressed。
-        const toggle = wrapper.get('[data-testid="workspace-dock-toggle"]');
-        expect(toggle.element.tagName).toBe("BUTTON");
-        expect(toggle.attributes("aria-pressed")).toBe("false");
-        expect(toggle.attributes("aria-label")).toBeTruthy();
-    });
-
-    /**
-     * 右栏开合开关必须在**页级 topbar**，且同一屏只允许一颗。
-     *
-     * <p>它由 `WorkspaceWorkbench` 的 `session-topbar` 渲染：topbar 在**两栏之上**、
-     * 宽度 = 页面内容区宽度 ⇒ 右栏开合/侧栏/窗口缩放都不会改变它的 x。</p>
-     */
-    it("右栏开关在页级 topbar，同一屏恒为 1 颗，且与页签行同源", async () => {
-        const wrapper = await mountWithSession();
-        expect(wrapper.find('[data-testid="session-topbar"]').exists()).toBe(true);
-        const toggles = wrapper.findAll('[data-testid="workspace-dock-toggle"]');
-        expect(toggles.length).toBe(1);
-        // 它必须落在 topbar 内（而不是中栏 slot、也不在容器页签行）。
-        const topbar = wrapper.get('[data-testid="session-topbar"]');
-        expect(topbar.find('[data-testid="workspace-dock-toggle"]').exists()).toBe(true);
-        // 状态只有一个来源：点它翻的就是 WorkspaceWorkbench 的 dockOpen。
-        expect(toggles[0].attributes("aria-pressed")).toBe("false");
-        await toggles[0].trigger("click");
-        expect(
-            wrapper.get('[data-testid="workspace-dock-toggle"]').attributes("aria-pressed"),
-        ).toBe("true");
-        expect(wrapper.findAll('[data-testid="workspace-dock-toggle"]').length).toBe(1);
     });
 });

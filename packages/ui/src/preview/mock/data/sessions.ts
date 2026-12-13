@@ -20,6 +20,18 @@
  * <p>独立会话：`workspaceId` 是**显式 null**，不是缺字段。</p>
  */
 
+import { mockSessionRuns } from "./sessionRuns";
+
+import {
+    DEEP_JAVA_PATH,
+    DEEP_TS_PATH,
+    DEEP_LOG_PATH,
+    LONG_LOG,
+    LONG_CODE,
+    UNBREAKABLE,
+    LONG_CJK,
+    message,
+} from "./sessionLongValues";
 /** 与 api-server 的 `MOCK_WORKSPACE.id` 同一个工作区（不是第二套 id）。 */
 export const MOCK_SESSION_WORKSPACE_ID = "9f8e7d6c-5b4a-4321-8fed-cba987654321";
 /** 与 `data/agentSkillBindings.ts` 的种子主体同一个 principal（夹具之间不各造一个身份）。 */
@@ -70,59 +82,6 @@ export interface MockSessionMessageRow {
     partial?: boolean;
     reasoning?: string;
     toolCalls?: MockToolCallRow[];
-}
-
-const DEEP_JAVA_PATH =
-    "mock/main/packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/service/AgentPrincipalSkillBindingService.java";
-const DEEP_TS_PATH =
-    "mock/main/packages/ui/src/features/workspace/chat/components/message/MessageToolCallCard.vue";
-const DEEP_LOG_PATH =
-    "mock/main/.xihe-stacks/stack-1/logs/control-plane-2026-11-13T09-14-22.481Z-ingestion-pipeline.log";
-
-/** 长日志行（log-or-code 桶）：时间戳 + 级别 + logger + 长消息，单行 200+ 字符。 */
-const LONG_LOG = [
-    "2026-11-13T09:14:22.481Z ERROR 18422 --- [xihe-cp] [nio-12631-exec-7] c.c.p.x.c.chat.service.IngestionPipelineService : Failed to persist chunk batch for sessionId=c1f0c4d2-7b3e-4c55-8f10-5d2c9b000101 runId=e1f0c4d2-7b3e-4c55-8f10-5d2c9b000301 after 3 attempts; rolling back transaction and marking the Run partial",
-    "2026-11-13T09:14:22.483Z  WARN 18422 --- [xihe-cp] [nio-12631-exec-7] c.c.p.x.cp.chat.store.DurableMessageStore : appendMessage rejected: context_events.sequence gap detected (expected=4182, actual=4185) for participantId=d1f0c4d2-7b3e-4c55-8f10-5d2c9b000402",
-    '2026-11-13T09:14:22.490Z ERROR 18422 --- [xihe-cp] [nio-12631-exec-7] o.h.engine.jdbc.spi.SqlExceptionHelper : ERROR: duplicate key value violates unique constraint "uk_context_events_session_sequence" Detail: Key (session_id, sequence)=(c1f0c4d2-7b3e-4c55-8f10-5d2c9b000101, 4185) already exists.',
-    "2026-11-13T09:14:22.512Z  INFO 18422 --- [xihe-cp] [nio-12631-exec-7] c.c.p.x.c.chat.service.ChatRunService : Run e1f0c4d2-7b3e-4c55-8f10-5d2c9b000301 transitioned RUNNING -> PARTIAL (terminalOutcome=partial, retryable=true); notifying 2 subscribers over SSE",
-].join("\n");
-
-/** 长代码行（code 桶）：单行 180+ 字符的 TypeScript。 */
-const LONG_CODE = [
-    "export async function persistChunkBatch(sessionId: string, runId: string, chunks: ReadonlyArray<IngestionChunk>, options: PersistOptions = {}): Promise<PersistOutcome> {",
-    "    const outcome = await durableMessageStore.appendWithinTransaction(sessionId, runId, chunks.map((chunk) => ({ sequence: chunk.sequence, payload: chunk.payload, participantId: options.participantId ?? DEFAULT_TO_PARTICIPANT })), { retry: options.retry ?? 3, backoffMs: options.backoffMs ?? 250 });",
-    '    if (outcome.kind === "sequence-gap") return { kind: "partial", retryable: true, detail: outcome.detail };',
-    '    return { kind: "committed", written: outcome.written, lastSequence: outcome.lastSequence };',
-    "}",
-].join("\n");
-
-/** 超长不可断 token（path/URL 桶）：没有空格，必须靠容器折行。 */
-const UNBREAKABLE =
-    "https://xihe.internal.example.com/workspaces/9f8e7d6c-5b4a-4321-8fed-cba987654321/sessions/c1f0c4d2-7b3e-4c55-8f10-5d2c9b000101/runs/e1f0c4d2-7b3e-4c55-8f10-5d2c9b000301/events?branchId=d1f0c4d2-7b3e-4c55-8f10-5d2c9b000201&sinceSequence=4182&includeToolCalls=true&format=jsonl";
-
-const LONG_CJK =
-    "这一批改动把持久化路径从事务外挪进了事务内，因此序号缺口不会再被当成成功写入；但回滚之后运行态仍然停在部分完成，前端需要把这条消息渲染成中断态而不是失败态，否则用户会以为整轮对话都丢了，实际上前面已经落库的消息仍然可见，只是最后一段没有写完。";
-
-function message(
-    sessionId: string,
-    index: number,
-    role: "USER" | "ASSISTANT",
-    content: string,
-    extra: Partial<MockSessionMessageRow> = {},
-): MockSessionMessageRow {
-    return {
-        id: `f1f0c4d2-7b3e-4c55-8f10-5d2c9b0${String(index).padStart(5, "0")}`,
-        sessionId,
-        role,
-        content,
-        createdAt: `2026-11-13T09:${String(10 + index).padStart(2, "0")}:00.000Z`,
-        attachments: [],
-        participantId:
-            role === "USER"
-                ? "d1f0c4d2-7b3e-4c55-8f10-5d2c9b000401"
-                : "d1f0c4d2-7b3e-4c55-8f10-5d2c9b000402",
-        ...extra,
-    };
 }
 
 const S1 = "c1f0c4d2-7b3e-4c55-8f10-5d2c9b000101";
@@ -434,71 +393,9 @@ export function workspacelessSessions(): MockSessionRow[] {
 }
 
 /** ChatRun 投影行（契约 `SessionRunSummary`，required: runId / sessionId / origin / status）。 */
-export interface MockSessionRunRow {
-    runId: string;
-    sessionId: string;
-    origin: "user_submission" | "spawn";
-    status: string;
-    terminalOutcome: string | null;
-    errorCode: string | null;
-    createdAt: string | null;
-    terminalAt: string | null;
-    waitingOnRunId: string | null;
-    waitingToolCallId: string | null;
-}
 
-/**
- * 消息级 `runStatus` 与 ChatRun 的 `status` **不是同一套词表**，所以这里显式映射一次：
- * - 消息级（`SessionMessage.runStatus`，契约是自由 string）：UI 的 `runStateView` 认
- *   success / partial / cancelled / error / ambiguous；
- * - ChatRun（`SessionRunSummary.status`，契约 **enum**）：accepted / queued / running / streaming /
- *   awaiting_approval / cancelling / dispatching / succeeded / failed / partial / ambiguous / cancelled。
- * 把消息级的 "success" 直接塞进 runs 会是契约外的值 —— 那种「看起来绿」正是要避免的。
- */
-const RUN_STATUS_OF_MESSAGE: Record<string, string> = {
-    success: "succeeded",
-    error: "failed",
-    partial: "partial",
-    cancelled: "cancelled",
-    ambiguous: "ambiguous",
-    running: "running",
-};
-
-/** 从消息夹具投影出 runs（不是另造一份互相对不上的 run 列表）。 */
-export function mockSessionRuns(sessionId: string): MockSessionRunRow[] {
-    const seen = new Set<string>();
-    const rows: MockSessionRunRow[] = [];
-    for (const message of mockSessionMessages[sessionId] ?? []) {
-        const runId = message.runId;
-        if (!runId || seen.has(runId)) continue;
-        seen.add(runId);
-        const tools = message.toolCalls ?? [];
-        // 有 pending 工具卡 ⇒ 这一轮停在审批待确认（契约 enum 的 awaiting_approval）。
-        const status = tools.some((tool) => tool.status === "pending")
-            ? "awaiting_approval"
-            : (RUN_STATUS_OF_MESSAGE[message.runStatus ?? ""] ?? "succeeded");
-        const terminal = status !== "awaiting_approval" && status !== "running";
-        rows.push({
-            runId,
-            sessionId,
-            origin: "user_submission",
-            status,
-            terminalOutcome: message.terminalOutcome ?? null,
-            errorCode: message.errorCode ?? null,
-            createdAt: message.createdAt,
-            terminalAt: terminal ? message.createdAt : null,
-            waitingOnRunId: null,
-            waitingToolCallId: null,
-        });
-    }
-    return rows;
-}
-
-/**
- * 会话监控聚合（契约 `SessionMonitorResponse`；形状照 `e2e/mock/helpers/auth.ts:140` 对真实 CP 的留档）。
- * 静态预览没有活的传输尝试 ⇒ activity / recent / transport 计数给 0，但 **session 与 lastObservedRun
- * 从夹具投影**，不写死 "test-session"（那会让监控面板显示另一个会话）。
- */
+export { mockSessionRuns } from "./sessionRuns";
+export type { MockSessionRunRow } from "./sessionRuns";
 export function mockSessionMonitor(sessionId: string) {
     const session = mockSessions.find((item) => item.id === sessionId);
     const runs = mockSessionRuns(sessionId);

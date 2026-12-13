@@ -12,9 +12,7 @@ const e2eProfile = process.env.XIHE_E2E_PROFILE || "all",
 
 // Without XIHE_UI_PORT, say that the default port is in use so a stray UI is not mistaken for a stack.
 if (!process.env.XIHE_UI_PORT) {
-    console.log(
-        `[e2e] XIHE_UI_PORT 未设置 ⇒ 使用默认端口 ${UI_PORT}（非 stack 段）`,
-    );
+    console.log(`[e2e] XIHE_UI_PORT 未设置 ⇒ 使用默认端口 ${UI_PORT}（非 stack 段）`);
 }
 
 /**

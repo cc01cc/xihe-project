@@ -122,7 +122,7 @@ export async function mountHub(readonly = false) {
  * the reka dropdown overlay (its content teleports to body and needs a real
  * pointer) while still emitting through the same component contract.
  */
-type Hub = Awaited<ReturnType<typeof mountHub>>;
+export type Hub = Awaited<ReturnType<typeof mountHub>>;
 
 export async function openDetailActions(wrapper: Hub) {
     wrapper.get('[data-testid="provider-connection-detail"]');

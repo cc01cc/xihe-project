@@ -13,8 +13,7 @@ import { useI18n } from "vue-i18n";
 import type { Message, SessionRunSummary } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
-import { formatDate } from "../../../../lib/dateFormat";
-import { buildRunFailureView, type RunFailureView } from "../runFailureView";
+
 import { useChatStore } from "../stores/chat.ts";
 import MessageItem from "./MessageItem.vue";
 import ContextTruncationNotice from "./ContextTruncationNotice.vue";
@@ -36,11 +35,14 @@ import {
     historyPerfLongTaskCount,
     recordHistoryPerf,
 } from "./messageListHistoryPerf";
+import type { MessageListRow as Row } from "./messageListAnchors";
 import {
-    rowTimestamp,
-    type MessageListRow as Row,
-    type RunHeaderModel,
-} from "./messageListAnchors";
+    buildFailureByRunId,
+    buildMessageRows,
+    dateEntriesFor,
+    defaultCollapsedFor,
+    filterMessagesByQuery,
+} from "./messageListRows";
 /**
  * 行占位高按行身份（`row.key`）取缓存里的上次实测值，传给 `MessageScrollerItem`
  * 覆盖类里的 `contain-intrinsic-size: auto 10rem`（160 px，与 662 px 的真实行差 502）。
@@ -183,14 +185,7 @@ function handleDocumentClick(event: MouseEvent): void {
     void closeSearch();
 }
 
-const filteredMessages = computed(() => {
-    if (!searchQuery.value) {
-        return props.messages;
-    }
-
-    const q = searchQuery.value.toLowerCase();
-    return props.messages.filter((msg) => msg.content.toLowerCase().includes(q));
-});
+const filteredMessages = computed(() => filterMessagesByQuery(props.messages, searchQuery.value));
 
 watch(searchQuery, async () => {
     await nextTick();
@@ -201,24 +196,7 @@ watch(searchQuery, async () => {
     if (viewport) viewport.scrollTop = 0;
 });
 
-type Entry = { type: "message"; msg: Message } | { type: "date"; date: string; id: string };
-
-const entries = computed<Entry[]>(() => {
-    const result: Entry[] = [];
-    let lastDate = "";
-
-    for (const msg of filteredMessages.value) {
-        // `""` 是**哨兵**：解析失败时不插日期分隔行（不是渲染一个占位符）。
-        const date = formatDate(msg.timestamp, "");
-        if (date && date !== lastDate) {
-            result.push({ type: "date", date, id: `date-${date}` });
-            lastDate = date;
-        }
-        result.push({ type: "message", msg });
-    }
-
-    return result;
-});
+const entries = computed(() => dateEntriesFor(filteredMessages.value));
 
 /**
  * 同一 runId 的消息归入一个逻辑组，即使它们被其它 run 的消息隔开。显示时只在首次出现处
@@ -244,45 +222,13 @@ const runMessagesById = computed(() => {
     return map;
 });
 
-function runStatusOf(runId: string, groupMessages: Message[]): string | undefined {
-    const summary = runsById.value.get(runId);
-    if (summary) return summary.status;
-    return groupMessages.find((message) => message.runStatus)?.runStatus ?? undefined;
-}
-
-function runOutcomeOf(runId: string, groupMessages: Message[]): string | undefined {
-    const summary = runsById.value.get(runId);
-    if (summary?.terminalOutcome) return summary.terminalOutcome;
-    return groupMessages.find((message) => message.terminalOutcome)?.terminalOutcome ?? undefined;
-}
-
 /** 多 run 时失败/取消默认折叠；单 run 保持原内容可见。 */
 function defaultCollapsed(
     runId: string,
     groupMessages: Message[],
     collapseTerminal: boolean,
 ): boolean {
-    if (!collapseTerminal) return false;
-    const status = runStatusOf(runId, groupMessages);
-    if (status === "failed" || status === "cancelled") return true;
-    const outcome = runOutcomeOf(runId, groupMessages);
-    return outcome === "error" || outcome === "cancelled";
-}
-
-function retryMessageId(groupMessages: Message[]): string | undefined {
-    for (let index = groupMessages.length - 1; index >= 0; index -= 1) {
-        const message = groupMessages[index];
-        if (
-            message &&
-            message.role === "assistant" &&
-            message.terminalOutcome !== "ambiguous" &&
-            message.error &&
-            message.retryable
-        ) {
-            return message.id;
-        }
-    }
-    return undefined;
+    return defaultCollapsedFor(runsById.value.get(runId), groupMessages, collapseTerminal);
 }
 
 /** 用户手动切换的折叠覆盖（组件内 Map，不落 localStorage；跨会话切换自然失效）。 */
@@ -312,30 +258,13 @@ function principalNameOf(groupMessages: Message[]): string | undefined {
  * 折叠的失败 run 也需要一句可读原因。错误码只作为技术详情，不与原因拼成首屏标题；
  * 没有原因数据时返回 null，不渲染空占位。
  */
-const failureByRunId = computed(() => {
-    const failures = new Map<string, RunFailureView>();
-    for (const [runId, groupMessages] of runMessagesById.value) {
-        const status = runStatusOf(runId, groupMessages);
-        const outcome = runOutcomeOf(runId, groupMessages);
-        let errorMessage: Message | undefined;
-        for (let index = groupMessages.length - 1; index >= 0; index -= 1) {
-            const candidate = groupMessages[index];
-            if (candidate?.error || candidate?.errorCode) {
-                errorMessage = candidate;
-                break;
-            }
-        }
-        const view = buildRunFailureView({
-            status,
-            outcome,
-            code: errorMessage?.errorCode ?? runsById.value.get(runId)?.errorCode ?? null,
-            detail: errorMessage?.error ?? null,
-            t,
-        });
-        if (view) failures.set(runId, view);
-    }
-    return failures;
-});
+const failureByRunId = computed(() =>
+    buildFailureByRunId({
+        groupsById: runMessagesById.value,
+        runsById: runsById.value,
+        t: t as (key: string, named?: Record<string, unknown>) => string,
+    }),
+);
 
 /**
  * 线程是否混主体（至少 2 个不同产出者）。只有混主体线程才给过程行挂 actor 徽标 ——
@@ -349,114 +278,17 @@ const multiActor = computed(() => hasMultipleActors(props.messages));
  * 因此「组末尾」只在同 run 的连续消息处继续，遇到另一 run 的消息就停，否则会把 anchor 推到
  * 后续 run 之后。
  */
-function anchorInsertIndexFor(runRows: readonly Row[], startedAt: number): number {
-    const found = runRows.findIndex((row) => {
-        const timestamp = rowTimestamp(row);
-        return timestamp !== null && timestamp > startedAt;
-    });
-    const index = found === -1 ? runRows.length : found;
-    const row = runRows[index];
-    if (!row || row.type !== "message" || !row.indented) return index;
-    const runId = row.msg.runId;
-    if (!runId) return index;
-    let cursor = index;
-    while (cursor < runRows.length) {
-        const candidate = runRows[cursor];
-        if (!candidate) break;
-        if (candidate.type === "date") {
-            cursor += 1;
-            continue;
-        }
-        if (candidate.type === "message" && candidate.indented && candidate.msg.runId === runId) {
-            cursor += 1;
-            continue;
-        }
-        break;
-    }
-    return cursor;
-}
-
-const rows = computed<Row[]>(() => {
-    const groupsById = runMessagesById.value;
-    const collapseTerminal = groupsById.size > 1;
-    const result: Row[] = [];
-    const emittedHeaders = new Set<string>();
-    let currentDate = "";
-    let displayedDate = "";
-
-    const showCurrentDate = () => {
-        if (!currentDate || currentDate === displayedDate) return;
-        result.push({
-            type: "date",
-            date: currentDate,
-            id: `date-${currentDate}`,
-            key: `date-${currentDate}-${result.length}`,
-        });
-        displayedDate = currentDate;
-    };
-
-    for (const entry of entries.value) {
-        if (entry.type === "date") {
-            currentDate = entry.date;
-            continue;
-        }
-
-        const runId = entry.msg.runId;
-        const groupMessages = runId ? groupsById.get(runId) : undefined;
-        let collapsed = false;
-        if (runId && groupMessages) {
-            collapsed = isCollapsed(runId, groupMessages, collapseTerminal);
-            if (!emittedHeaders.has(runId)) {
-                showCurrentDate();
-                const summary = runsById.value.get(runId);
-                const header: RunHeaderModel = {
-                    runId,
-                    status: runStatusOf(runId, groupMessages) ?? null,
-                    terminalOutcome: runOutcomeOf(runId, groupMessages) ?? null,
-                    createdAt: summary?.createdAt ?? null,
-                    terminalAt: summary?.terminalAt ?? null,
-                    principalName: principalNameOf(groupMessages),
-                    collapsed,
-                    collapseTerminal,
-                };
-                result.push({
-                    type: "header",
-                    header,
-                    groupMessages,
-                    key: `header-${runId}-${groupMessages[0]?.id ?? "empty"}`,
-                });
-                emittedHeaders.add(runId);
-            }
-        }
-        if (collapsed) continue;
-
-        showCurrentDate();
-        result.push({
-            type: "message",
-            msg: entry.msg,
-            indented: Boolean(runId),
-            retryOwnerId: groupMessages ? retryMessageId(groupMessages) : undefined,
-            key: entry.msg.id,
-        });
-    }
-    // anchor 与消息共用同一条时间线（不是末尾追加、不是独立区块）。
-    if (searchQuery.value || (props.anchors ?? []).length === 0) return result;
-    const orderedAnchors = [...(props.anchors ?? [])].sort((left, right) => {
-        const byTime = Date.parse(left.startedAt) - Date.parse(right.startedAt);
-        return byTime === 0 ? left.key.localeCompare(right.key) : byTime;
-    });
-    const withAnchors = [...result];
-    for (const anchor of orderedAnchors) {
-        const startedAt = Date.parse(anchor.startedAt);
-        const anchorRow: Row = { type: "anchor", anchor, key: `anchor-${anchor.key}` };
-        if (!Number.isFinite(startedAt)) {
-            withAnchors.push(anchorRow);
-            continue;
-        }
-        withAnchors.splice(anchorInsertIndexFor(withAnchors, startedAt), 0, anchorRow);
-    }
-    return withAnchors;
-});
+const rows = computed<Row[]>(() =>
+    buildMessageRows({
+        entries: entries.value,
+        groupsById: runMessagesById.value,
+        runsById: runsById.value,
+        collapsedOverrides: collapsedOverrides.value,
+        searchQuery: searchQuery.value,
+        anchors: props.anchors ?? [],
+        principalNameOf,
+    }),
+);
 
 /**
  * 窗口化渲染（虚拟滚动）。

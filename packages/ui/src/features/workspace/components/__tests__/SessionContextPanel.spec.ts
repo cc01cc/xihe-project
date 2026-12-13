@@ -475,7 +475,7 @@ describe("SessionContextPanel", () => {
             ).toBe(false);
         });
 
-    it("mounts the editor after the read-only summary and before members", async () => {
+        it("mounts the editor after the read-only summary and before members", async () => {
             mockSnapshot({
                 "agent-config.runMaxTurns": {
                     v: "12",

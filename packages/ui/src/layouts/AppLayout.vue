@@ -8,11 +8,7 @@ import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from "reka-ui";
 import Sidebar from "../components/sidebar/Sidebar.vue";
 import SashGrip from "../components/shared/SashGrip.vue";
 import { Button } from "../components/ui/button";
-import {
-    GLOBAL_RAIL_OPEN_WIDTH_MAX,
-    GLOBAL_RAIL_OPEN_WIDTH_MIN,
-    useGlobalRailState,
-} from "../components/sidebar/globalRailState";
+import { useGlobalRailState } from "../components/sidebar/globalRailState";
 import AppMobileSidebar from "./AppMobileSidebar.vue";
 import AppShellNotices from "./AppShellNotices.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
@@ -53,6 +49,7 @@ import {
 } from "../composables/useSplitterPanelBridge";
 import { useNavSplitterPolicy } from "../components/sidebar/useNavSplitterPolicy";
 import { useAppShellSse } from "./useAppShellSse";
+import { createShellSplitterMetrics } from "./shellSplitterMetrics";
 
 const mobileMediaQuery =
     typeof window === "undefined" || typeof window.matchMedia !== "function"
@@ -143,43 +140,17 @@ const navPanelCollapsed = computed(() => !navOpen.value || navYielded.value);
  * 组宽首帧前按“视口减全局 rail”估算；ResizeObserver 量到真值后，再把导航面板
  * 校正回用户存储宽度（display-only，不写回 store）。
  */
-const SHELL_SPLITTER_FALLBACK_WIDTH = 1536;
+/** 分栏宽度换算在 `shellSplitterMetrics`（估算宽 / 测量宽 / 百分比三件套）。 */
+const splitterMetrics = createShellSplitterMetrics({
+    measuredWidth: () => splitterWidth.value,
+    viewportWidth: () => viewportWidth.value,
+    rail: () => ({ open: globalRailState.value.open, width: globalRailState.value.width }),
+});
+const { panelPercentOf, panelPxOf, constraintPercentOf } = splitterMetrics;
 const splitterGroupRef = ref<{ $el?: HTMLElement } | null>(null);
 const splitterWidth = ref(0);
 let splitterObserver: ResizeObserver | null = null;
 const globalRailState = useGlobalRailState();
-
-function estimatedShellSplitterWidth(): number {
-    const railWidth = globalRailState.value.open
-        ? Math.min(
-              GLOBAL_RAIL_OPEN_WIDTH_MAX,
-              Math.max(GLOBAL_RAIL_OPEN_WIDTH_MIN, globalRailState.value.width),
-          )
-        : RAIL_WIDTH;
-    const layoutViewportWidth =
-        typeof document !== "undefined" && document.documentElement.clientWidth > 0
-            ? document.documentElement.clientWidth
-            : viewportWidth.value;
-    const fromViewport = layoutViewportWidth - railWidth;
-    return fromViewport > 0 ? fromViewport : SHELL_SPLITTER_FALLBACK_WIDTH;
-}
-
-function shellSplitterWidth(): number {
-    return splitterWidth.value > 0 ? splitterWidth.value : estimatedShellSplitterWidth();
-}
-
-function panelPercentOf(px: number): number {
-    return Math.min(100, Math.max(0, (px / shellSplitterWidth()) * 100));
-}
-
-function panelPxOf(percent: number): number {
-    return (percent / 100) * shellSplitterWidth();
-}
-
-/** 约束百分比使用与 RO 解耦的估算宽，避免一两个像素的测量差触发二次约束求值。 */
-function constraintPercentOf(px: number): number {
-    return Math.min(100, Math.max(0, (px / estimatedShellSplitterWidth()) * 100));
-}
 
 /**
  * 默认尺寸恒按展开态计算。折叠由 `collapse()` 写入 `collapsedSize`；若 defaultSize

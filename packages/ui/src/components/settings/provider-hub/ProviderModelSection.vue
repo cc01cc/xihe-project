@@ -78,7 +78,7 @@ const { t } = useI18n();
 
 <template>
     <section data-testid="provider-connection-models" class="border-t pt-4">
-    <!-- 模型区标题即「模型」，请求模板与参数配置地位相同（两个平级块）。 -->
+        <!-- 模型区标题即「模型」，请求模板与参数配置地位相同（两个平级块）。 -->
         <h5 class="text-sm font-semibold">
             {{ t("settings.providerHub.models") }}
         </h5>

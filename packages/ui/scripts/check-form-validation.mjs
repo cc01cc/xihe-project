@@ -102,9 +102,7 @@ function markerValue(props) {
 function isFilterForm(node) {
     return (node.props ?? []).some(
         (prop) =>
-            prop.type === 6 &&
-            prop.name === "data-form-kind" &&
-            prop.value?.content === "filter",
+            prop.type === 6 && prop.name === "data-form-kind" && prop.value?.content === "filter",
     );
 }
 

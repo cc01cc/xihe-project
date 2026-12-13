@@ -1,6 +1,6 @@
 import { inject, provide, type InjectionKey } from "vue";
 
-export interface MarkdownRenderContext {
+interface MarkdownRenderContext {
     isStreaming: boolean;
 }
 

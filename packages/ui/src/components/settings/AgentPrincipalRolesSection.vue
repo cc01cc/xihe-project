@@ -75,7 +75,11 @@ const { t } = useI18n();
             {{ t(K + "rolesLoading") }}
         </p>
         <template v-else-if="rolesError">
-            <p v-if="rolesPrincipalMissing" class="text-sm text-muted-foreground" data-testid="apd-roles-empty">
+            <p
+                v-if="rolesPrincipalMissing"
+                class="text-sm text-muted-foreground"
+                data-testid="apd-roles-empty"
+            >
                 {{ t(K + "rolesNotBound") }}
             </p>
             <ErrorBlock v-else :presentation="rolesError" testid="apd-roles-error" />
@@ -100,7 +104,11 @@ const { t } = useI18n();
                 </a>
             </div>
         </template>
-        <p v-else-if="!roles || roles.length === 0" class="text-sm text-muted-foreground" data-testid="apd-roles-none">
+        <p
+            v-else-if="!roles || roles.length === 0"
+            class="text-sm text-muted-foreground"
+            data-testid="apd-roles-none"
+        >
             {{ t(K + "rolesEmpty") }}
         </p>
         <ul v-else class="space-y-2">
@@ -142,10 +150,18 @@ const { t } = useI18n();
                     @update:model-value="emit('setExecGrant', $event)"
                 />
                 <span class="text-sm">{{ t(K + "execToggleLabel") }}</span>
-                <span v-if="!execToggleEditable" class="text-xs text-muted-foreground" data-testid="apd-exec-denied">
+                <span
+                    v-if="!execToggleEditable"
+                    class="text-xs text-muted-foreground"
+                    data-testid="apd-exec-denied"
+                >
                     {{ t(K + "execRequiresAtom") }}
                 </span>
-                <span v-else-if="execBusy" class="text-xs text-muted-foreground" data-testid="apd-exec-saving">
+                <span
+                    v-else-if="execBusy"
+                    class="text-xs text-muted-foreground"
+                    data-testid="apd-exec-saving"
+                >
                     {{ t(K + "saving") }}
                 </span>
             </div>

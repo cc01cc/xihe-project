@@ -52,7 +52,7 @@ describe("ReasoningPart", () => {
         const wrapper = mountPart("##推理标题\n\n**重点**");
         await wrapper.get('[data-testid="process-row-toggle"]').trigger("click");
 
-        expect(wrapper.get(".xihe-chat-markdown").exists()).toBe(true);
+        expect(wrapper.find(".xihe-chat-markdown").exists()).toBe(true);
         expect(wrapper.get("h2").text()).toBe("推理标题");
         expect(wrapper.get("strong").text()).toBe("重点");
     });

@@ -17,7 +17,7 @@
  * Gate-owned top-level fields (`$comment`, `note`, totals) survive as extras.
  */
 
-import { EXIT_CODES } from '../kernel/index.mts';
+import { EXIT_CODES } from "../kernel/index.mts";
 
 import {
     BASELINE_SCHEMA,
@@ -27,7 +27,7 @@ import {
     loadEnvelope,
     projectEntries,
     writeEnvelope,
-} from './schema.mts';
+} from "./schema.mts";
 
 import {
     asCountMap,
@@ -37,13 +37,9 @@ import {
     matchesScope,
     planWrite,
     structuralCheck,
-} from './policy.mts';
+} from "./policy.mts";
 
-import type {
-    BaselineEnvelope,
-    BuildEnvelopeOptions,
-    LoadEnvelopeOptions,
-} from './schema.mts';
+import type { BaselineEnvelope, BuildEnvelopeOptions, LoadEnvelopeOptions } from "./schema.mts";
 import type {
     ChangeRow,
     CountDiff,
@@ -52,7 +48,7 @@ import type {
     JudgeResult,
     PlanWriteResult,
     WritePlan,
-} from './policy.mts';
+} from "./policy.mts";
 
 export type {
     BaselineEnvelope,
@@ -186,12 +182,12 @@ export function writeBaseline(options: WriteBaselineOptions): WriteBaselineResul
  */
 function resolveStamp(options: WriteBaselineOptions): string {
     const stamp = options.stamp ?? (() => new Date().toISOString());
-    if (stamp === 'keep') {
-        return typeof options.previousGeneratedAt === 'string'
+    if (stamp === "keep") {
+        return typeof options.previousGeneratedAt === "string"
             ? options.previousGeneratedAt
             : new Date().toISOString();
     }
-    return typeof stamp === 'function' ? stamp() : stamp;
+    return typeof stamp === "function" ? stamp() : stamp;
 }
 
 export {

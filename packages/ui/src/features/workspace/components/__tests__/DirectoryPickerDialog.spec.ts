@@ -12,6 +12,7 @@ describe("directory picker errors", () => {
                 status: 400,
                 code: "INVALID_REQUEST",
                 detail: "source path is not readable",
+                requestId: "test-request",
             }),
         );
         const wrapper = mount(DirectoryPickerDialog, {

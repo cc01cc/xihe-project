@@ -3,8 +3,10 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
+
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
+import AuthorizationReadfaceSection from "./AuthorizationReadfaceSection.vue";
+import AuthorizationExplainSection from "./AuthorizationExplainSection.vue";
 import { grantSourceLabelKey } from "../../i18n/grantSourceLabels";
 import { shortId as crockfordShortId } from "../../lib/shortId";
 import {
@@ -40,17 +42,6 @@ import {
  */
 
 const { t } = useI18n();
-
-/** 六来源闭集（CP `policy/GrantSources.java`），顺序即页面顺序。 */
-const READFACE_SOURCES = [
-    "role",
-    "credential_binding",
-    "agent_default",
-    "plugin_binding",
-    "spawn",
-    "template",
-] as const;
-type ReadfaceSource = (typeof READFACE_SOURCES)[number];
 
 /** 投影里**可能**出现的四类：另外两类（spawn / template）全仓无写面。 */
 const OBSERVABLE_SOURCES = [
@@ -159,39 +150,6 @@ function scopeText(row: SourceRow): string {
 }
 
 const shortId = (value: string | null | undefined): string => crockfordShortId(value, "—");
-
-// ---------------- 六来源读面表 ----------------
-type ReadfaceTier = "a" | "b" | "c";
-
-/** 读面三档：a 有读面、b 仅反向读面、c 当前无读面（判据见证据档 §逐来源端点表）。 */
-const READFACE_TIER: Record<ReadfaceSource, ReadfaceTier> = {
-    role: "a",
-    credential_binding: "b",
-    agent_default: "b",
-    plugin_binding: "b",
-    spawn: "c",
-    template: "c",
-};
-
-function tierLabel(tier: ReadfaceTier): string {
-    return t(`settings.authorizationOverview.readface.tier${tier.toUpperCase()}`);
-}
-
-function tierVariant(tier: ReadfaceTier): "secondary" | "outline" | "destructive" {
-    return tier === "a" ? "secondary" : tier === "b" ? "outline" : "destructive";
-}
-
-/** 有入口的来源给链接（不存在的入口不给假链接）。 */
-function readfaceLink(source: ReadfaceSource): string | null {
-    switch (source) {
-        case "role":
-            return "/settings/presets";
-        case "credential_binding":
-            return "/resources/credentials";
-        default:
-            return null;
-    }
-}
 
 // ---------------- 按主体（读面能到的部分） ----------------
 const activeWorkspaceId = ref<string | null>(null),
@@ -522,48 +480,7 @@ onMounted(async () => {
         </section>
 
         <!-- ② 六来源读面表 -->
-        <section class="space-y-3" data-testid="authorization-readface-section">
-            <div class="space-y-1">
-                <h2 class="text-sm font-semibold text-foreground">
-                    {{ t("settings.authorizationOverview.readface.title") }}
-                </h2>
-                <p class="text-xs text-muted-foreground">
-                    {{ t("settings.authorizationOverview.readface.hint") }}
-                </p>
-            </div>
-            <ul class="space-y-2">
-                <li
-                    v-for="source in READFACE_SOURCES"
-                    :key="source"
-                    class="rounded-md border border-border px-3 py-2"
-                    :data-testid="`authorization-readface-${source}`"
-                >
-                    <div class="flex flex-wrap items-center gap-2">
-                        <code class="font-mono text-xs text-foreground">{{ source }}</code>
-                        <Badge :variant="tierVariant(READFACE_TIER[source])">
-                            {{ tierLabel(READFACE_TIER[source]) }}
-                        </Badge>
-                        <router-link
-                            v-if="readfaceLink(source)"
-                            :to="readfaceLink(source)!"
-                            class="text-xs text-primary underline-offset-4 hover:underline"
-                            data-testid="authorization-readface-link"
-                        >
-                            {{ t("settings.authorizationOverview.readface.open") }}
-                        </router-link>
-                    </div>
-                    <p class="mt-1 text-xs leading-5 text-muted-foreground">
-                        {{ t(`settings.authorizationOverview.readface.${source}`) }}
-                    </p>
-                </li>
-            </ul>
-            <p
-                class="text-xs text-muted-foreground"
-                data-testid="authorization-readface-no-inference"
-            >
-                {{ t("settings.authorizationOverview.readface.noInference") }}
-            </p>
-        </section>
+        <AuthorizationReadfaceSection />
 
         <!-- ③ 按主体（读面能到的部分） -->
         <section class="space-y-3" data-testid="authorization-subjects-section">
@@ -832,155 +749,17 @@ onMounted(async () => {
         </section>
 
         <!-- ④ 以当前身份查询 -->
-        <section class="space-y-3" data-testid="authorization-explain-section">
-            <h2 class="text-sm font-semibold text-foreground">
-                {{ t("settings.authorizationOverview.explain.title") }}
-            </h2>
-            <p class="text-xs text-muted-foreground" data-testid="authorization-explain-note">
-                {{ t("settings.authorizationOverview.explain.note") }}
-            </p>
-
-            <form class="flex flex-wrap items-end gap-2" @submit.prevent="runExplain">
-                <label class="space-y-1">
-                    <span class="block text-xs text-muted-foreground">
-                        {{ t("settings.authorizationOverview.explain.actionClass") }}
-                    </span>
-                    <Input
-                        v-model="explainActionClass"
-                        data-testid="authorization-explain-action-class"
-                        class="w-56"
-                        :placeholder="
-                            t('settings.authorizationOverview.explain.actionClassExample')
-                        "
-                    />
-                </label>
-                <label class="space-y-1">
-                    <span class="block text-xs text-muted-foreground">
-                        {{ t("settings.authorizationOverview.explain.resource") }}
-                    </span>
-                    <Input
-                        v-model="explainResource"
-                        data-testid="authorization-explain-resource"
-                        class="w-56"
-                        placeholder="*"
-                    />
-                </label>
-                <Button
-                    type="submit"
-                    size="sm"
-                    :disabled="explainLoading"
-                    data-testid="authorization-explain-submit"
-                >
-                    {{ t("settings.authorizationOverview.explain.submit") }}
-                </Button>
-            </form>
-
-            <p
-                v-if="explainInvalid"
-                class="text-xs text-destructive"
-                data-testid="authorization-explain-invalid"
-            >
-                {{ t("settings.authorizationOverview.explain.needActionClass") }}
-            </p>
-
-            <SettingsErrorSurface v-if="explainCause" :cause="explainCause" />
-
-            <div
-                v-else-if="explainResult"
-                class="space-y-2 rounded-md border border-border px-3 py-2"
-                data-testid="authorization-explain-result"
-            >
-                <div class="flex flex-wrap items-center gap-2">
-                    <Badge :variant="explainResult.allowed ? 'secondary' : 'destructive'">
-                        {{
-                            explainResult.allowed
-                                ? t("settings.authorizationOverview.explain.allowed")
-                                : t("settings.authorizationOverview.explain.denied")
-                        }}
-                    </Badge>
-                    <span
-                        v-if="!explainResult.allowed && explainResult.deepestMissingLevel"
-                        class="text-xs text-muted-foreground"
-                        data-testid="authorization-explain-deepest-level"
-                    >
-                        {{ explainResult.deepestMissingLevel }}
-                    </span>
-                </div>
-
-                <div
-                    v-if="!explainResult.allowed && explainMissing"
-                    class="space-y-1"
-                    data-testid="authorization-explain-missing-atom"
-                >
-                    <p class="text-xs text-muted-foreground">
-                        {{ t("settings.authorizationOverview.explain.missingAtom") }}
-                    </p>
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        <code class="font-mono text-[11px] text-foreground">{{
-                            explainMissing.actionClass
-                        }}</code>
-                        <code class="font-mono text-[11px] text-muted-foreground">{{
-                            explainMissing.resource
-                        }}</code>
-                        <span v-if="explainMissing.levelLabel" class="text-muted-foreground">
-                            {{ explainMissing.levelLabel }}
-                        </span>
-                        <span v-if="explainMissing.reason" class="text-muted-foreground">
-                            {{ explainMissing.reason }}
-                        </span>
-                    </div>
-                </div>
-
-                <div class="space-y-1" data-testid="authorization-explain-levels">
-                    <p class="text-xs text-muted-foreground">
-                        {{ t("settings.authorizationOverview.explain.evaluated") }}
-                    </p>
-                    <ul class="space-y-0.5">
-                        <li
-                            v-for="level in explainLevels"
-                            :key="level.level"
-                            class="flex flex-wrap items-center gap-2 text-xs"
-                            data-testid="authorization-explain-level-row"
-                        >
-                            <span class="text-foreground">{{ level.label || level.level }}</span>
-                            <span class="text-muted-foreground"
-                                >{{ level.matched }} / {{ level.atomCount }}</span
-                            >
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="space-y-1" data-testid="authorization-explain-matched">
-                    <p class="text-xs text-muted-foreground">
-                        {{ t("settings.authorizationOverview.explain.matched") }}
-                    </p>
-                    <p
-                        v-if="explainMatched.length === 0"
-                        class="text-xs text-muted-foreground"
-                        data-testid="authorization-explain-matched-empty"
-                    >
-                        {{ t("settings.authorizationOverview.explain.noMatch") }}
-                    </p>
-                    <ul v-else class="space-y-0.5">
-                        <li
-                            v-for="ref in explainMatched"
-                            :key="`${ref.level}:${ref.grantId}:${ref.actionClass}`"
-                            class="flex flex-wrap items-center gap-2 text-xs"
-                            data-testid="authorization-explain-matched-row"
-                        >
-                            <code class="font-mono text-[11px] text-foreground">{{
-                                ref.actionClass
-                            }}</code>
-                            <code class="font-mono text-[11px] text-muted-foreground">{{
-                                ref.grantSource
-                            }}</code>
-                            <span class="font-mono text-[11px] text-muted-foreground/80">
-                                {{ shortId(ref.grantId) }}
-                            </span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
+        <AuthorizationExplainSection
+            v-model:action-class="explainActionClass"
+            v-model:resource="explainResource"
+            :explain-loading="explainLoading"
+            :explain-invalid="explainInvalid"
+            :explain-cause="explainCause"
+            :explain-result="explainResult"
+            :explain-missing="explainMissing"
+            :explain-matched="explainMatched"
+            :explain-levels="explainLevels"
+            @run="runExplain"
+        />
     </div>
 </template>

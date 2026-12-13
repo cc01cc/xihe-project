@@ -6,14 +6,9 @@ import { toast } from "vue-sonner";
 import { request, workspaceHeaders } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { shortId } from "@/lib/shortId";
-import {
-    parseCatalogMetadata,
-    toolLoadPolicy,
-    toolNamespace,
-    toolRisk,
-} from "@/services/toolCatalog";
+import { parseCatalogMetadata } from "@/services/toolCatalog";
 import { useAuthStore } from "@/stores/auth";
-import type { components } from "@/types/generated/openapi";
+
 import { Alert } from "@/components/ui/alert";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,49 +17,29 @@ import { DataTable, type TableColumn } from "@/components/ui/table";
 import LoadingSurface from "@/components/LoadingSurface.vue";
 import SessionGrantFieldEditor from "./SessionGrantFieldEditor.vue";
 
-type SessionGrantView = components["schemas"]["SessionGrantView"];
-type GrantField = "mcpServers" | "toolNames" | "skillIds" | "credentialIds";
-type GrantMode = "inherit" | "none" | "custom";
-
-interface GrantDraftEntry {
-    mode: GrantMode;
-    selected: string[];
-}
-
-type GrantDraft = Record<GrantField, GrantDraftEntry>;
-
-interface GrantOption {
-    id: string;
-    label: string;
-    detail: string;
-    selectable: boolean;
-}
-
-interface GrantSummaryRow {
-    id: GrantField | "fileRoot";
-    label: string;
-    effective: string;
-    source: string;
-    narrowed: string;
-    /** The upper-layer boundary this field is checked against. */
-    boundary: string;
-}
-
-interface McpToolRow {
-    name: string;
-    description: string;
-    namespace?: string;
-    loading?: string;
-    alwaysLoad?: boolean;
-    risk?: string;
-}
-
-interface McpToolsEnvelope {
-    result?: {
-        tools?: Array<McpToolRow & { name?: unknown; description?: unknown }>;
-    };
-    error?: { message?: unknown };
-}
+import {
+    FIELD_LABEL_KEYS,
+    GRANT_ERROR_KEYS,
+    effectiveFor as effectiveForValue,
+    effectiveText as effectiveTextValue,
+    freshDraft as freshDraftFrom,
+    isSessionGrantView as isSessionGrantViewCheck,
+    modeFromView as modeFromViewValue,
+    narrowedText as narrowedTextValue,
+    optionsFor as optionsForValue,
+    poolFor as poolForValue,
+    sourceFor as sourceForValue,
+    sourceLabel as sourceLabelFrom,
+    type GrantDraft,
+    type GrantField,
+    type GrantMode,
+    type GrantOption,
+    type GrantSummaryRow,
+    type GrantModel,
+    type McpToolRow,
+    type SessionGrantView,
+    type McpToolsEnvelope,
+} from "./sessionAgentGrantModel";
 
 const props = withDefaults(
     defineProps<{
@@ -89,16 +64,6 @@ const toolCatalog = ref<McpToolRow[]>([]);
 const skillNames = ref<Record<string, string>>({});
 const credentialLabels = ref<Record<string, string>>({});
 let loadGeneration = 0;
-
-const GRANT_ERROR_KEYS: Record<string, string> = {
-    TOOL_GRANT_OUT_OF_BOUNDS: "sessionSettings.grantErrorToolOutOfBounds",
-    SKILL_GRANT_OUT_OF_BOUNDS: "sessionSettings.grantErrorSkillOutOfBounds",
-    CREDENTIAL_GRANT_OUT_OF_BOUNDS: "sessionSettings.grantErrorCredentialOutOfBounds",
-    AGENT_TEMPLATE_TOOL_BOUND_EXCEEDED: "sessionSettings.grantErrorTemplateToolBound",
-    AGENT_TEMPLATE_SKILL_BOUND_EXCEEDED: "sessionSettings.grantErrorTemplateSkillBound",
-    MODEL_NOT_ALLOWED_BY_PRINCIPAL: "sessionSettings.grantErrorModelNotAllowed",
-    SESSION_GRANT_STALE: "sessionSettings.grantStale",
-};
 
 const summaryColumns = computed<readonly TableColumn<GrantSummaryRow>[]>(() => [
     {
@@ -128,175 +93,28 @@ const summaryColumns = computed<readonly TableColumn<GrantSummaryRow>[]>(() => [
     },
 ]);
 
-const FIELD_LABEL_KEYS: Record<GrantField, string> = {
-    mcpServers: "sessionSettings.grantMcpServers",
-    toolNames: "sessionSettings.grantTools",
-    skillIds: "sessionSettings.grantSkills",
-    credentialIds: "sessionSettings.grantCredentials",
-};
-
-const SOURCE_LABEL_KEYS: Record<string, string> = {
-    session: "sessionSettings.grantSourceSession",
-    workspace: "sessionSettings.grantSourceWorkspace",
-    binding: "sessionSettings.grantSourceBinding",
-    permission: "sessionSettings.grantSourcePermission",
-    workspace_default: "sessionSettings.grantSourceWorkspaceDefault",
-};
-
-function isSessionGrantView(value: unknown): value is SessionGrantView {
-    if (typeof value !== "object" || value === null) return false;
-    const candidate = value as Partial<SessionGrantView>;
-    return (
-        typeof candidate.revision === "number" &&
-        Array.isArray(candidate.mcpServers) &&
-        Array.isArray(candidate.skillIds) &&
-        typeof candidate.sources === "object" &&
-        candidate.sources !== null &&
-        typeof candidate.available === "object" &&
-        candidate.available !== null &&
-        typeof candidate.fileRoot === "object" &&
-        candidate.fileRoot !== null &&
-        (candidate.toolMode === "none" || candidate.toolMode === "workspace")
-    );
-}
-
-function sourceFor(field: GrantField): string {
-    return view.value?.sources[field] ?? "";
-}
-
-function effectiveFor(field: GrantField): string[] {
-    if (!view.value) return [];
-    const value = view.value[field];
-    return Array.isArray(value) ? [...value] : [];
-}
-
-function modeFromView(field: GrantField): GrantMode {
-    if (!view.value) return "inherit";
-    const source = sourceFor(field);
-    if (source !== "session") return "inherit";
-    return effectiveFor(field).length === 0 ? "none" : "custom";
-}
-
-function freshDraft(value: SessionGrantView): GrantDraft {
-    const seed = (field: GrantField): GrantDraftEntry => ({
-        mode:
-            field === "toolNames"
-                ? value.toolNames === null
-                    ? "inherit"
-                    : value.toolNames.length === 0
-                      ? "none"
-                      : "custom"
-                : value.sources[field] === "session"
-                  ? value[field]?.length
-                      ? "custom"
-                      : "none"
-                  : "inherit",
-        selected: Array.isArray(value[field]) ? [...value[field]] : [],
-    });
+function grantModel(): GrantModel {
     return {
-        mcpServers: seed("mcpServers"),
-        toolNames: seed("toolNames"),
-        skillIds: seed("skillIds"),
-        credentialIds: seed("credentialIds"),
+        view: view.value,
+        toolCatalog: toolCatalog.value,
+        skillNames: skillNames.value,
+        credentialLabels: credentialLabels.value,
+        t: t as GrantModel["t"],
     };
 }
 
-function poolFor(field: GrantField): string[] {
-    if (!view.value) return [];
-    if (field === "mcpServers") return [...view.value.available.mcpServers];
-    if (field === "skillIds") return [...view.value.available.skillIds];
-    if (field === "credentialIds") return [...view.value.available.credentialIds];
-    return toolCatalog.value.map((tool) => tool.name);
-}
+const isSessionGrantView = (value: unknown): value is SessionGrantView =>
+    isSessionGrantViewCheck(value);
+const sourceFor = (field: GrantField): string => sourceForValue(view.value, field);
+const effectiveFor = (field: GrantField): string[] => effectiveForValue(view.value, field);
+const modeFromView = (field: GrantField): GrantMode => modeFromViewValue(view.value, field);
+const freshDraft = (value: SessionGrantView): GrantDraft => freshDraftFrom(value);
+const poolFor = (field: GrantField): string[] => poolForValue(view.value, toolCatalog.value, field);
 
-function knownIdsFor(field: GrantField): string[] {
-    const values = new Set(poolFor(field));
-    for (const value of effectiveFor(field)) values.add(value);
-    return [...values];
-}
-
-function isPoolMember(field: GrantField, id: string): boolean {
-    if (field === "toolNames") {
-        return toolCatalog.value.some((tool) => tool.name === id);
-    }
-    return poolFor(field).includes(id);
-}
-
-function optionLabel(field: GrantField, id: string): string {
-    if (field === "skillIds") return skillNames.value[id] ?? shortId(id);
-    if (field === "credentialIds") return credentialLabels.value[id] ?? shortId(id);
-    return id;
-}
-
-function optionDetail(field: GrantField, id: string): string {
-    if (field === "toolNames") {
-        const tool = toolCatalog.value.find((item) => item.name === id);
-        if (!tool) return "";
-        const namespace = toolNamespace({ id: tool.name, namespace: tool.namespace });
-        const policy = toolLoadPolicy(tool);
-        const loadLabel = t(
-            policy === "deferred"
-                ? "sessionSettings.grantToolLoadDeferred"
-                : policy === "alwaysLoad"
-                  ? "sessionSettings.grantToolLoadAlways"
-                  : "sessionSettings.grantToolLoadEager",
-        );
-        const risk = t(`sessionSettings.grantToolRisk_${toolRisk(tool)}`);
-        const detail = tool.description ? `${tool.description} · ` : "";
-        return `${detail}${namespace} · ${loadLabel} · ${risk}`;
-    }
-    return id;
-}
-
-function optionsFor(field: GrantField): GrantOption[] {
-    return knownIdsFor(field)
-        .sort((left, right) => optionLabel(field, left).localeCompare(optionLabel(field, right)))
-        .map((id) => ({
-            id,
-            label: optionLabel(field, id),
-            detail: optionDetail(field, id),
-            selectable:
-                isPoolMember(field, id) ||
-                (field === "toolNames" && effectiveFor(field).includes(id)),
-        }));
-}
-
-function sourceLabel(source: string): string {
-    const key = SOURCE_LABEL_KEYS[source];
-    return key ? t(key) : source || t("sessionSettings.grantSourceUnknown");
-}
-
-function effectiveText(field: GrantField): string {
-    const values = effectiveFor(field);
-    if (values.length === 0) return t("sessionSettings.grantNone");
-    return values.map((id) => optionLabel(field, id)).join(", ");
-}
-
-function narrowedText(field: GrantField): string {
-    const source = sourceFor(field);
-    const effective = effectiveFor(field).length;
-    const pool = poolFor(field).length;
-    if (field === "toolNames") {
-        return source === "session"
-            ? t("sessionSettings.grantToolsNarrowedBySession", { count: effective })
-            : t("sessionSettings.grantToolsNotNarrowed");
-    }
-    if (source === "session") {
-        if (effective === pool) {
-            return t("sessionSettings.grantSessionSelectionNoFurtherNarrowing", {
-                count: effective,
-            });
-        }
-        return t("sessionSettings.grantSessionSelectionNarrowed", { effective, pool });
-    }
-    if (field === "skillIds" && source === "binding") {
-        return t("sessionSettings.grantSkillsFromBinding", { count: effective });
-    }
-    if (field === "credentialIds" && source === "permission") {
-        return t("sessionSettings.grantCredentialsFromPermission", { count: effective });
-    }
-    return t("sessionSettings.grantInheritedFromPool", { count: effective });
-}
+const optionsFor = (field: GrantField): GrantOption[] => optionsForValue(grantModel(), field);
+const sourceLabel = (source: string): string => sourceLabelFrom(t, source);
+const effectiveText = (field: GrantField): string => effectiveTextValue(grantModel(), field);
+const narrowedText = (field: GrantField): string => narrowedTextValue(grantModel(), field);
 
 /**
  * Names the boundary the session selection was validated against. `available` is the

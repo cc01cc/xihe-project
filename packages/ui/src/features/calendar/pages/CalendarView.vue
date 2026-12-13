@@ -47,25 +47,18 @@ import {
     addCalendarDays,
     buildCalendarDayLayout,
     calendarDayKey,
-    calendarRangeLabel,
-    monthLoadWindow,
-    monthLabel,
     startOfLocalDay,
-    startOfCalendarWeek,
-    weekLoadWindow,
     type CalendarDateWindow,
     type CalendarScheduleLayout,
 } from "../components/calendarTime";
+import {
+    initialAnchorDate,
+    layoutLabelFor,
+    loadWindow,
+    startsCompactViewport,
+} from "./calendarViewCalculations";
 import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
 import { useCalendarFocus } from "./useCalendarFocus";
-
-function startsCompactViewport(): boolean {
-    if (typeof window === "undefined") return false;
-    if (typeof window.matchMedia === "function") {
-        return window.matchMedia("(max-width: 1023px)").matches;
-    }
-    return window.innerWidth < 1024;
-}
 
 const route = useRoute();
 const router = useRouter();
@@ -75,7 +68,7 @@ const workspaceId = computed(() => String(route.query.workspaceId ?? "").trim())
 const activeView = ref<CalendarViewKind>("schedule");
 const scheduleLayout = ref<CalendarScheduleLayout>(compactCalendarViewport ? "list" : "month");
 const actualLayout = ref<CalendarScheduleLayout>(compactCalendarViewport ? "list" : "month");
-const anchorDate = ref(initialAnchorDate());
+const anchorDate = ref(initialAnchorDate(route.query.anchor));
 const actualSelectedDate = ref(startOfLocalDay(new Date()));
 const events = ref<CalendarEventRow[]>([]);
 const loading = ref(false);
@@ -114,36 +107,9 @@ const visibleEvents = computed(() =>
         statuses: statusFilter.value,
     }),
 );
-function initialAnchorDate(): Date {
-    const requested = String(route.query.anchor ?? "").trim();
-    const parsed = requested ? new Date(`${requested}T00:00:00`) : null;
-    return parsed && !Number.isNaN(parsed.getTime()) ? parsed : new Date();
-}
 
 function windowFor(view: CalendarViewKind): CalendarDateWindow {
-    const anchor = anchorDate.value;
-    if (view === "actual") {
-        if (actualLayout.value === "month") return monthLoadWindow(anchorDate.value);
-        if (actualLayout.value === "week") return weekLoadWindow(anchorDate.value);
-        const from = new Date(anchor);
-        from.setDate(from.getDate() - 30);
-        const to = new Date(anchor);
-        to.setDate(to.getDate() + 1);
-        return {
-            from: from.toISOString(),
-            to: to.toISOString(),
-        };
-    }
-    if (scheduleLayout.value === "week") return weekLoadWindow(anchorDate.value);
-    if (scheduleLayout.value === "month") return monthLoadWindow(anchorDate.value);
-    const from = new Date(anchor);
-    from.setDate(from.getDate() - 1);
-    const to = new Date(anchor);
-    to.setDate(to.getDate() + 30);
-    return {
-        from: from.toISOString(),
-        to: to.toISOString(),
-    };
+    return loadWindow(view, scheduleLayout.value, actualLayout.value, anchorDate.value);
 }
 
 function windowForBusy(): CalendarDateWindow {
@@ -151,23 +117,15 @@ function windowForBusy(): CalendarDateWindow {
     return windowFor("actual");
 }
 
-const layoutLabel = computed(() => {
-    if (activeView.value === "actual") {
-        if (actualLayout.value === "month") return monthLabel(anchorDate.value, locale.value);
-        if (actualLayout.value === "week") {
-            const start = startOfCalendarWeek(anchorDate.value);
-            return calendarRangeLabel(start, addCalendarDays(start, 6), locale.value);
-        }
-        return "";
-    }
-    if (scheduleLayout.value === "week") {
-        const start = startOfCalendarWeek(anchorDate.value);
-        const end = addCalendarDays(start, 6);
-        return calendarRangeLabel(start, end, locale.value);
-    }
-    if (scheduleLayout.value === "month") return monthLabel(anchorDate.value, locale.value);
-    return "";
-});
+const layoutLabel = computed(() =>
+    layoutLabelFor(
+        activeView.value,
+        scheduleLayout.value,
+        actualLayout.value,
+        anchorDate.value,
+        locale.value,
+    ),
+);
 
 const loadingLabel = computed(() => {
     if (scheduleLayout.value === "week") return t("workspaceNav.calendarPage.loadingWeek");

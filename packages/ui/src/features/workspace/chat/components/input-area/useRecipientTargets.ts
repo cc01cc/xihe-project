@@ -37,9 +37,7 @@ export function useRecipientTargets(deps: {
         !item.disabledAt &&
         Boolean(item.displayName) &&
         !isOwnHumanRow(item, deps.currentUserId.value);
-    const toTargetCandidates = computed(() =>
-        roster().filter(isSelectableTarget),
-    );
+    const toTargetCandidates = computed(() => roster().filter(isSelectableTarget));
     const showToTargets = computed(() => toTargetCandidates.value.length > 0);
     const activeToTargetIds = computed(() =>
         toTargetIds.value.filter((id) =>

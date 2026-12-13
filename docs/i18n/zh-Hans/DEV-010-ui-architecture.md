@@ -278,8 +278,9 @@ node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce
 ### 7.1 范围与文件长度
 
 本册覆盖 `packages/ui/src/**/*.{ts,vue}`、`src/**/*.spec.ts` 与 `__tests__`、`packages/ui/scripts/**`；根 `scripts/**` 归 `mise run lint:scripts`。
-长度阈值：源文件 ≤500 行、测试 ≤800 行；行数含空行与注释；存量登记基线，只许变小。
-执行者：TS/Vue 走 oxlint `max-lines`（`overrides` 放宽测试目录），Java 走 checkstyle `FileLength`，Python 走 pylint `too-many-lines`，Rust 走 `check-rust-length.mts`。
+长度阈值：源文件 ≤500 行、测试与 e2e 支撑 ≤800 行、`src/i18n/messages/**` 分片 ≤900 行（分片由 `split-i18n-messages.mjs` 生成、无法再切，故单列为独立档位）；行数含空行与注释；存量登记基线，只许变小。
+执行者：TS/Vue 走 oxlint `max-lines`（`overrides` 放宽测试与 e2e 支撑 800、i18n 分片 900），Java 走 checkstyle `FileLength`（主源 500 / 测试 800），Python 走 pylint `too-many-lines`（`src` 500 / `tests` 800），Rust 走 `check-rust-length.mts`（产品 500 / 测试 800）。
+`.vue` 的模板与样式块另走 `scripts/check-vue-block-budget.mjs`（gate `vue-block`：`<template>` ≤500、`<style>` ≤300，跳空行），对应 ESLint `vue/max-lines-per-block` 的按块口径——oxlint 对 `.vue` 只 lint `<script>`，模板不在其分析面内。
 基线只由各门 `--write-baseline` 生成或收紧，禁止手改或借收账吸收新增长。
 
 ### 7.2 lint 豁免与 warnings 棘轮

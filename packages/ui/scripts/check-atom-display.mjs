@@ -27,11 +27,7 @@
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-    diff,
-    loadBaseline,
-    writeBaseline as writeRatchetBaseline,
-} from "./lib/ratchet/index.mts";
+import { diff, loadBaseline, writeBaseline as writeRatchetBaseline } from "./lib/ratchet/index.mts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");

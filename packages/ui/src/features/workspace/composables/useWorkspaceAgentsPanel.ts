@@ -128,6 +128,6 @@ export function useWorkspaceAgentsPanel(
     };
 }
 
-export type WorkspaceAgentsPanelContext = ReturnType<typeof useWorkspaceAgentsPanel>;
+type WorkspaceAgentsPanelContext = ReturnType<typeof useWorkspaceAgentsPanel>;
 /** `reactive(ctx)` 之后传给子组件的形状（嵌套 ref 在属性访问时自动解包）。 */
 export type WorkspaceAgentsPanelReactive = UnwrapNestedRefs<WorkspaceAgentsPanelContext>;

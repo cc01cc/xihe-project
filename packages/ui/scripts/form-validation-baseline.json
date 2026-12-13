@@ -1,1070 +1,1070 @@
 {
-  "scanner": "packages/ui/scripts/check-form-validation.mjs",
-  "note": "只减不增：新接入字段后重跑 --write-baseline 收缩；不要手改 key。",
-  "entries": [
-    {
-      "key": "src/components/settings/AgentTemplateDetailDrawer.vue|input|createName|0",
-      "file": "src/components/settings/AgentTemplateDetailDrawer.vue",
-      "line": 748,
-      "tag": "input",
-      "model": "createName"
-    },
-    {
-      "key": "src/components/settings/AgentTemplateDetailDrawer.vue|input|syncPrincipalId|0",
-      "file": "src/components/settings/AgentTemplateDetailDrawer.vue",
-      "line": 794,
-      "tag": "input",
-      "model": "syncPrincipalId"
-    },
-    {
-      "key": "src/components/settings/AgentTemplatesPanel.vue|input|editDescription|0",
-      "file": "src/components/settings/AgentTemplatesPanel.vue",
-      "line": 483,
-      "tag": "input",
-      "model": "editDescription"
-    },
-    {
-      "key": "src/components/settings/AgentTemplatesPanel.vue|textarea|editSystemPrompt|0",
-      "file": "src/components/settings/AgentTemplatesPanel.vue",
-      "line": 494,
-      "tag": "textarea",
-      "model": "editSystemPrompt"
-    },
-    {
-      "key": "src/components/settings/AgentTemplatesPanel.vue|Select|editToolMode|0",
-      "file": "src/components/settings/AgentTemplatesPanel.vue",
-      "line": 506,
-      "tag": "Select",
-      "model": "editToolMode"
-    },
-    {
-      "key": "src/components/settings/ContextTemplatesPanel.vue|input|selected.name|0",
-      "file": "src/components/settings/ContextTemplatesPanel.vue",
-      "line": 536,
-      "tag": "input",
-      "model": "selected.name"
-    },
-    {
-      "key": "src/components/settings/ContextTemplatesPanel.vue|input|selected.description|0",
-      "file": "src/components/settings/ContextTemplatesPanel.vue",
-      "line": 545,
-      "tag": "input",
-      "model": "selected.description"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|label|0",
-      "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
-      "line": 188,
-      "tag": "Input",
-      "model": "label"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|token|0",
-      "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
-      "line": 353,
-      "tag": "Input",
-      "model": "token"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|accessKey|0",
-      "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
-      "line": 393,
-      "tag": "Input",
-      "model": "accessKey"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|secretKey|0",
-      "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
-      "line": 432,
-      "tag": "Input",
-      "model": "secretKey"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|token|0",
-      "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
-      "line": 117,
-      "tag": "Input",
-      "model": "token"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|accessKey|0",
-      "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
-      "line": 157,
-      "tag": "Input",
-      "model": "accessKey"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|secretKey|0",
-      "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
-      "line": 196,
-      "tag": "Input",
-      "model": "secretKey"
-    },
-    {
-      "key": "src/components/settings/credentials/CredentialRevealDialog.vue|Input|password|0",
-      "file": "src/components/settings/credentials/CredentialRevealDialog.vue",
-      "line": 143,
-      "tag": "Input",
-      "model": "password"
-    },
-    {
-      "key": "src/components/settings/FileStorageRootsPanel.vue|Input|newRootId|0",
-      "file": "src/components/settings/FileStorageRootsPanel.vue",
-      "line": 158,
-      "tag": "Input",
-      "model": "newRootId"
-    },
-    {
-      "key": "src/components/settings/FileStorageRootsPanel.vue|Input|newPath|0",
-      "file": "src/components/settings/FileStorageRootsPanel.vue",
-      "line": 164,
-      "tag": "Input",
-      "model": "newPath"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formLabel|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 484,
-      "tag": "Input",
-      "model": "formLabel"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Select|formKind|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 499,
-      "tag": "Select",
-      "model": "formKind"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Select|formTier|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 517,
-      "tag": "Select",
-      "model": "formTier"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formToken|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 535,
-      "tag": "Input",
-      "model": "formToken"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formAccessKey|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 547,
-      "tag": "Input",
-      "model": "formAccessKey"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formSecretKey|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 557,
-      "tag": "Input",
-      "model": "formSecretKey"
-    },
-    {
-      "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|revealPassword|0",
-      "file": "src/components/settings/InstanceCredentialsPanel.vue",
-      "line": 602,
-      "tag": "Input",
-      "model": "revealPassword"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|name|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 125,
-      "tag": "Input",
-      "model": "name"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Select|transport|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 136,
-      "tag": "Select",
-      "model": "transport"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|command|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 155,
-      "tag": "Input",
-      "model": "command"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Textarea|argsText|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 168,
-      "tag": "Textarea",
-      "model": "argsText"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|url|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 184,
-      "tag": "Input",
-      "model": "url"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|tools|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 195,
-      "tag": "Input",
-      "model": "tools"
-    },
-    {
-      "key": "src/components/settings/InstanceMcpFormDialog.vue|Select|credentialId|0",
-      "file": "src/components/settings/InstanceMcpFormDialog.vue",
-      "line": 205,
-      "tag": "Select",
-      "model": "credentialId"
-    },
-    {
-      "key": "src/components/settings/PersonalSkillCreateDialog.vue|Input|name|0",
-      "file": "src/components/settings/PersonalSkillCreateDialog.vue",
-      "line": 276,
-      "tag": "Input",
-      "model": "name"
-    },
-    {
-      "key": "src/components/settings/PersonalSkillCreateDialog.vue|Input|description|0",
-      "file": "src/components/settings/PersonalSkillCreateDialog.vue",
-      "line": 299,
-      "tag": "Input",
-      "model": "description"
-    },
-    {
-      "key": "src/components/settings/PersonalSkillCreateDialog.vue|Textarea|body|0",
-      "file": "src/components/settings/PersonalSkillCreateDialog.vue",
-      "line": 321,
-      "tag": "Textarea",
-      "model": "body"
-    },
-    {
-      "key": "src/components/settings/provider-hub/ProviderModelPickerDialog.vue|input|searchModel|0",
-      "file": "src/components/settings/provider-hub/ProviderModelPickerDialog.vue",
-      "line": 84,
-      "tag": "input",
-      "model": "searchModel"
-    },
-    {
-      "key": "src/components/settings/ProviderConnectionDetail.vue|input|draft.label|0",
-      "file": "src/components/settings/ProviderConnectionDetail.vue",
-      "line": 405,
-      "tag": "input",
-      "model": "draft.label"
-    },
-    {
-      "key": "src/components/settings/ProviderConnectionDetail.vue|input|draft.baseUrl|0",
-      "file": "src/components/settings/ProviderConnectionDetail.vue",
-      "line": 421,
-      "tag": "input",
-      "model": "draft.baseUrl"
-    },
-    {
-      "key": "src/components/settings/ProviderConnectionDetail.vue|textarea|draft.manualModels|0",
-      "file": "src/components/settings/ProviderConnectionDetail.vue",
-      "line": 570,
-      "tag": "textarea",
-      "model": "draft.manualModels"
-    },
-    {
-      "key": "src/components/settings/ProviderHub.vue|input|search|0",
-      "file": "src/components/settings/ProviderHub.vue",
-      "line": 576,
-      "tag": "input",
-      "model": "search"
-    },
-    {
-      "key": "src/components/settings/RoleBindingsPanel.vue|Input|subjectQuery|0",
-      "file": "src/components/settings/RoleBindingsPanel.vue",
-      "line": 494,
-      "tag": "Input",
-      "model": "subjectQuery"
-    },
-    {
-      "key": "src/components/settings/RoleEditorDialog.vue|Input|name|0",
-      "file": "src/components/settings/RoleEditorDialog.vue",
-      "line": 226,
-      "tag": "Input",
-      "model": "name"
-    },
-    {
-      "key": "src/components/settings/RoleEditorDialog.vue|Input|displayName|0",
-      "file": "src/components/settings/RoleEditorDialog.vue",
-      "line": 236,
-      "tag": "Input",
-      "model": "displayName"
-    },
-    {
-      "key": "src/components/settings/RoleEditorDialog.vue|Textarea|description|0",
-      "file": "src/components/settings/RoleEditorDialog.vue",
-      "line": 244,
-      "tag": "Textarea",
-      "model": "description"
-    },
-    {
-      "key": "src/components/settings/RoleEditorDialog.vue|Input|atomQuery|0",
-      "file": "src/components/settings/RoleEditorDialog.vue",
-      "line": 271,
-      "tag": "Input",
-      "model": "atomQuery"
-    },
-    {
-      "key": "src/components/settings/RoleEditorDialog.vue|Input|atomResources[atom.name]|0",
-      "file": "src/components/settings/RoleEditorDialog.vue",
-      "line": 363,
-      "tag": "Input",
-      "model": "atomResources[atom.name]"
-    },
-    {
-      "key": "src/components/settings/SkillsImportDialog.vue|Textarea|jsonText|0",
-      "file": "src/components/settings/SkillsImportDialog.vue",
-      "line": 305,
-      "tag": "Textarea",
-      "model": "jsonText"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventCard.vue|input|start|0",
-      "file": "src/features/calendar/components/CalendarEventCard.vue",
-      "line": 253,
-      "tag": "input",
-      "model": "start"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventCard.vue|input|end|0",
-      "file": "src/features/calendar/components/CalendarEventCard.vue",
-      "line": 261,
-      "tag": "input",
-      "model": "end"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.title|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 200,
-      "tag": "input",
-      "model": "form.title"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.description|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 210,
-      "tag": "textarea",
-      "model": "form.description"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.startsAt|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 219,
-      "tag": "input",
-      "model": "form.startsAt"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.endsAt|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 229,
-      "tag": "input",
-      "model": "form.endsAt"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.availability|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 239,
-      "tag": "select",
-      "model": "form.availability"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.disturbance|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 251,
-      "tag": "select",
-      "model": "form.disturbance"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.agentQuestionPolicy|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 263,
-      "tag": "select",
-      "model": "form.agentQuestionPolicy"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.visibility|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 275,
-      "tag": "select",
-      "model": "form.visibility"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.occurrenceKey|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 290,
-      "tag": "input",
-      "model": "form.occurrenceKey"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.scheduledTaskId|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 299,
-      "tag": "input",
-      "model": "form.scheduledTaskId"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.linkedRunId|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 307,
-      "tag": "input",
-      "model": "form.linkedRunId"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.participants|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 315,
-      "tag": "textarea",
-      "model": "form.participants"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.refs|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 323,
-      "tag": "textarea",
-      "model": "form.refs"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.conclusion|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 337,
-      "tag": "textarea",
-      "model": "form.conclusion"
-    },
-    {
-      "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.preparationEnabled|0",
-      "file": "src/features/calendar/components/CalendarEventForm.vue",
-      "line": 348,
-      "tag": "input",
-      "model": "form.preparationEnabled"
-    },
-    {
-      "key": "src/features/harness/pages/HarnessHistoryView.vue|select|filters.sourceKind|0",
-      "file": "src/features/harness/pages/HarnessHistoryView.vue",
-      "line": 211,
-      "tag": "select",
-      "model": "filters.sourceKind"
-    },
-    {
-      "key": "src/features/harness/pages/HarnessHistoryView.vue|input|filters.project|0",
-      "file": "src/features/harness/pages/HarnessHistoryView.vue",
-      "line": 224,
-      "tag": "input",
-      "model": "filters.project"
-    },
-    {
-      "key": "src/features/harness/pages/HarnessHistoryView.vue|select|filters.role|0",
-      "file": "src/features/harness/pages/HarnessHistoryView.vue",
-      "line": 228,
-      "tag": "select",
-      "model": "filters.role"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.workspaceId|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 585,
-      "tag": "select",
-      "model": "publishForm.workspaceId"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.channel|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 607,
-      "tag": "select",
-      "model": "publishForm.channel"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.visibility|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 625,
-      "tag": "select",
-      "model": "publishForm.visibility"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.notify|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 643,
-      "tag": "select",
-      "model": "publishForm.notify"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|input|publishForm.title|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 658,
-      "tag": "input",
-      "model": "publishForm.title"
-    },
-    {
-      "key": "src/features/notifications/pages/NotificationsView.vue|textarea|publishForm.body|0",
-      "file": "src/features/notifications/pages/NotificationsView.vue",
-      "line": 670,
-      "tag": "textarea",
-      "model": "publishForm.body"
-    },
-    {
-      "key": "src/features/org-members/components/OrgMemberBatchBar.vue|Select|targetUnit|0",
-      "file": "src/features/org-members/components/OrgMemberBatchBar.vue",
-      "line": 160,
-      "tag": "Select",
-      "model": "targetUnit"
-    },
-    {
-      "key": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue|Input|actionName|0",
-      "file": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue",
-      "line": 390,
-      "tag": "Input",
-      "model": "actionName"
-    },
-    {
-      "key": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue|Input|actionDescription|0",
-      "file": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue",
-      "line": 402,
-      "tag": "Input",
-      "model": "actionDescription"
-    },
-    {
-      "key": "src/features/org-members/components/OrgMemberMoveDialog.vue|Select|target|0",
-      "file": "src/features/org-members/components/OrgMemberMoveDialog.vue",
-      "line": 69,
-      "tag": "Select",
-      "model": "target"
-    },
-    {
-      "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Input|name|0",
-      "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
-      "line": 458,
-      "tag": "Input",
-      "model": "name"
-    },
-    {
-      "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|parentChoice|0",
-      "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
-      "line": 488,
-      "tag": "Select",
-      "model": "parentChoice"
-    },
-    {
-      "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|memberKind|0",
-      "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
-      "line": 517,
-      "tag": "Select",
-      "model": "memberKind"
-    },
-    {
-      "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Input|subjectQuery|0",
-      "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
-      "line": 541,
-      "tag": "Input",
-      "model": "subjectQuery"
-    },
-    {
-      "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|roleAddId|0",
-      "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
-      "line": 777,
-      "tag": "Select",
-      "model": "roleAddId"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.serverName|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 521,
-      "tag": "Input",
-      "model": "draft.serverName"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.softPct|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 537,
-      "tag": "Input",
-      "model": "draft.softPct"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.maxCalls|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 549,
-      "tag": "Input",
-      "model": "draft.maxCalls"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.maxBytes|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 560,
-      "tag": "Input",
-      "model": "draft.maxBytes"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|select|draft.period|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 571,
-      "tag": "select",
-      "model": "draft.period"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.depthLimit|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 583,
-      "tag": "Input",
-      "model": "draft.depthLimit"
-    },
-    {
-      "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.runFanoutLimit|0",
-      "file": "src/features/resources/mcp/McpBudgetPanel.vue",
-      "line": 593,
-      "tag": "Input",
-      "model": "draft.runFanoutLimit"
-    },
-    {
-      "key": "src/features/resources/model-templates/ModelRequestTemplatesView.vue|Input|search|0",
-      "file": "src/features/resources/model-templates/ModelRequestTemplatesView.vue",
-      "line": 303,
-      "tag": "Input",
-      "model": "search"
-    },
-    {
-      "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Input|name|0",
-      "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
-      "line": 158,
-      "tag": "Input",
-      "model": "name"
-    },
-    {
-      "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Input|description|0",
-      "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
-      "line": 167,
-      "tag": "Input",
-      "model": "description"
-    },
-    {
-      "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Textarea|bodySource|0",
-      "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
-      "line": 180,
-      "tag": "Textarea",
-      "model": "bodySource"
-    },
-    {
-      "key": "src/features/workspace/chat/components/approval-modal/ApprovalSaveRuleForm.vue|input|wildcardConfirmed|0",
-      "file": "src/features/workspace/chat/components/approval-modal/ApprovalSaveRuleForm.vue",
-      "line": 125,
-      "tag": "input",
-      "model": "wildcardConfirmed"
-    },
-    {
-      "key": "src/features/workspace/chat/components/DelegationDialog.vue|Textarea|task|0",
-      "file": "src/features/workspace/chat/components/DelegationDialog.vue",
-      "line": 141,
-      "tag": "Textarea",
-      "model": "task"
-    },
-    {
-      "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|typeConflictAck|0",
-      "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
-      "line": 335,
-      "tag": "input",
-      "model": "typeConflictAck"
-    },
-    {
-      "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|forceNestedAck|0",
-      "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
-      "line": 385,
-      "tag": "input",
-      "model": "forceNestedAck"
-    },
-    {
-      "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|nestedDriftAck|0",
-      "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
-      "line": 397,
-      "tag": "input",
-      "model": "nestedDriftAck"
-    },
-    {
-      "key": "src/features/workspace/components/agents/AgentCapEditorSection.vue|input|capMode|0",
-      "file": "src/features/workspace/components/agents/AgentCapEditorSection.vue",
-      "line": 172,
-      "tag": "input",
-      "model": "capMode"
-    },
-    {
-      "key": "src/features/workspace/components/agents/AgentCapEditorSection.vue|input|capMode|1",
-      "file": "src/features/workspace/components/agents/AgentCapEditorSection.vue",
-      "line": 181,
-      "tag": "input",
-      "model": "capMode"
-    },
-    {
-      "key": "src/features/workspace/components/agents/AgentMemorySection.vue|textarea|memoryCreateContent|0",
-      "file": "src/features/workspace/components/agents/AgentMemorySection.vue",
-      "line": 155,
-      "tag": "textarea",
-      "model": "memoryCreateContent"
-    },
-    {
-      "key": "src/features/workspace/components/DirectoryPickerDialog.vue|Input|manualPath|0",
-      "file": "src/features/workspace/components/DirectoryPickerDialog.vue",
-      "line": 291,
-      "tag": "Input",
-      "model": "manualPath"
-    },
-    {
-      "key": "src/features/workspace/components/DockPanelPicker.vue|input|query|0",
-      "file": "src/features/workspace/components/DockPanelPicker.vue",
-      "line": 220,
-      "tag": "input",
-      "model": "query"
-    },
-    {
-      "key": "src/features/workspace/components/FileImportDialog.vue|input|targetDir|0",
-      "file": "src/features/workspace/components/FileImportDialog.vue",
-      "line": 132,
-      "tag": "input",
-      "model": "targetDir"
-    },
-    {
-      "key": "src/features/workspace/components/FileImportDialog.vue|input|splitPreference|0",
-      "file": "src/features/workspace/components/FileImportDialog.vue",
-      "line": 140,
-      "tag": "input",
-      "model": "splitPreference"
-    },
-    {
-      "key": "src/features/workspace/components/MemberPermissionDefaultsDialog.vue|input|defaultEnabled|0",
-      "file": "src/features/workspace/components/MemberPermissionDefaultsDialog.vue",
-      "line": 253,
-      "tag": "input",
-      "model": "defaultEnabled"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|cronExpr|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 318,
-      "tag": "Input",
-      "model": "cronExpr"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|timezone|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 342,
-      "tag": "Input",
-      "model": "timezone"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|intervalUnit|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 374,
-      "tag": "Select",
-      "model": "intervalUnit"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|timezone|1",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 392,
-      "tag": "Input",
-      "model": "timezone"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|delayUnit|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 430,
-      "tag": "Select",
-      "model": "delayUnit"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|targetKind|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 465,
-      "tag": "Select",
-      "model": "targetKind"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|targetSessionId|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 494,
-      "tag": "Select",
-      "model": "targetSessionId"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Textarea|prompt|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 530,
-      "tag": "Textarea",
-      "model": "prompt"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|command|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 555,
-      "tag": "Input",
-      "model": "command"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Textarea|argsText|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 571,
-      "tag": "Textarea",
-      "model": "argsText"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|cwd|0",
-      "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
-      "line": 579,
-      "tag": "Input",
-      "model": "cwd"
-    },
-    {
-      "key": "src/features/workspace/components/ScheduledTaskPostponeDialog.vue|Input|at|0",
-      "file": "src/features/workspace/components/ScheduledTaskPostponeDialog.vue",
-      "line": 146,
-      "tag": "Input",
-      "model": "at"
-    },
-    {
-      "key": "src/features/workspace/components/SessionMemberDetailDrawer.vue|Select|wakePolicy|0",
-      "file": "src/features/workspace/components/SessionMemberDetailDrawer.vue",
-      "line": 312,
-      "tag": "Select",
-      "model": "wakePolicy"
-    },
-    {
-      "key": "src/features/workspace/components/SessionMemberDetailDrawer.vue|Select|respondPolicy|0",
-      "file": "src/features/workspace/components/SessionMemberDetailDrawer.vue",
-      "line": 328,
-      "tag": "Select",
-      "model": "respondPolicy"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceSourceImportDialog.vue|input|path|0",
-      "file": "src/features/workspace/components/WorkspaceSourceImportDialog.vue",
-      "line": 204,
-      "tag": "input",
-      "model": "path"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceSourceImportDialog.vue|textarea|excludeRules|0",
-      "file": "src/features/workspace/components/WorkspaceSourceImportDialog.vue",
-      "line": 248,
-      "tag": "textarea",
-      "model": "excludeRules"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Input|form.subject|0",
-      "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
-      "line": 604,
-      "tag": "Input",
-      "model": "form.subject"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Textarea|form.acceptanceCriteria|0",
-      "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
-      "line": 614,
-      "tag": "Textarea",
-      "model": "form.acceptanceCriteria"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Textarea|form.description|0",
-      "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
-      "line": 623,
-      "tag": "Textarea",
-      "model": "form.description"
-    },
-    {
-      "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Input|form.ownerName|0",
-      "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
-      "line": 632,
-      "tag": "Input",
-      "model": "form.ownerName"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|input|form.title|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 507,
-      "tag": "input",
-      "model": "form.title"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|input|form.projectKey|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 515,
-      "tag": "input",
-      "model": "form.projectKey"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|select|form.visibility|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 523,
-      "tag": "select",
-      "model": "form.visibility"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|input|form.revisitWhen|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 533,
-      "tag": "input",
-      "model": "form.revisitWhen"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.summary|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 542,
-      "tag": "textarea",
-      "model": "form.summary"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.refs|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 551,
-      "tag": "textarea",
-      "model": "form.refs"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.replaces|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 558,
-      "tag": "textarea",
-      "model": "form.replaces"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.evidence|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 565,
-      "tag": "textarea",
-      "model": "form.evidence"
-    },
-    {
-      "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.options|0",
-      "file": "src/features/workspace/pages/DecisionsView.vue",
-      "line": 572,
-      "tag": "textarea",
-      "model": "form.options"
-    },
-    {
-      "key": "src/features/workspace/pages/WorkspaceSettingsView.vue|Input|deleteConfirmName|0",
-      "file": "src/features/workspace/pages/WorkspaceSettingsView.vue",
-      "line": 633,
-      "tag": "Input",
-      "model": "deleteConfirmName"
-    },
-    {
-      "key": "src/views/auth/FirstRunAccount.vue|input|username|0",
-      "file": "src/views/auth/FirstRunAccount.vue",
-      "line": 275,
-      "tag": "input",
-      "model": "username"
-    },
-    {
-      "key": "src/views/auth/FirstRunAccount.vue|input|password|0",
-      "file": "src/views/auth/FirstRunAccount.vue",
-      "line": 293,
-      "tag": "input",
-      "model": "password"
-    },
-    {
-      "key": "src/views/auth/LoginView.vue|input|identifier|0",
-      "file": "src/views/auth/LoginView.vue",
-      "line": 99,
-      "tag": "input",
-      "model": "identifier"
-    },
-    {
-      "key": "src/views/auth/LoginView.vue|input|password|0",
-      "file": "src/views/auth/LoginView.vue",
-      "line": 116,
-      "tag": "input",
-      "model": "password"
-    },
-    {
-      "key": "src/views/auth/OnboardingView.vue|input|providerKey|0",
-      "file": "src/views/auth/OnboardingView.vue",
-      "line": 470,
-      "tag": "input",
-      "model": "providerKey"
-    },
-    {
-      "key": "src/views/auth/OnboardingView.vue|input|email|0",
-      "file": "src/views/auth/OnboardingView.vue",
-      "line": 543,
-      "tag": "input",
-      "model": "email"
-    },
-    {
-      "key": "src/views/auth/OnboardingView.vue|input|name|0",
-      "file": "src/views/auth/OnboardingView.vue",
-      "line": 566,
-      "tag": "input",
-      "model": "name"
-    },
-    {
-      "key": "src/views/auth/OnboardingView.vue|input|password|0",
-      "file": "src/views/auth/OnboardingView.vue",
-      "line": 579,
-      "tag": "input",
-      "model": "password"
-    },
-    {
-      "key": "src/views/auth/RegisterView.vue|input|email|0",
-      "file": "src/views/auth/RegisterView.vue",
-      "line": 97,
-      "tag": "input",
-      "model": "email"
-    },
-    {
-      "key": "src/views/auth/RegisterView.vue|input|username|0",
-      "file": "src/views/auth/RegisterView.vue",
-      "line": 111,
-      "tag": "input",
-      "model": "username"
-    },
-    {
-      "key": "src/views/auth/RegisterView.vue|input|password|0",
-      "file": "src/views/auth/RegisterView.vue",
-      "line": 137,
-      "tag": "input",
-      "model": "password"
-    },
-    {
-      "key": "src/views/auth/RegisterView.vue|input|confirmPassword|0",
-      "file": "src/views/auth/RegisterView.vue",
-      "line": 151,
-      "tag": "input",
-      "model": "confirmPassword"
-    },
-    {
-      "key": "src/views/settings/AuthorizationOverviewView.vue|Input|explainActionClass|0",
-      "file": "src/views/settings/AuthorizationOverviewView.vue",
-      "line": 849,
-      "tag": "Input",
-      "model": "explainActionClass"
-    },
-    {
-      "key": "src/views/settings/AuthorizationOverviewView.vue|Input|explainResource|0",
-      "file": "src/views/settings/AuthorizationOverviewView.vue",
-      "line": 862,
-      "tag": "Input",
-      "model": "explainResource"
-    },
-    {
-      "key": "src/views/settings/BrowserToolsSettingsView.vue|Input|draft|0",
-      "file": "src/views/settings/BrowserToolsSettingsView.vue",
-      "line": 265,
-      "tag": "Input",
-      "model": "draft"
-    },
-    {
-      "key": "src/views/settings/ConfigLocksView.vue|input|clearValue|0",
-      "file": "src/views/settings/ConfigLocksView.vue",
-      "line": 366,
-      "tag": "input",
-      "model": "clearValue"
-    },
-    {
-      "key": "src/views/settings/ToolFacesView.vue|input|classifyActionClass|0",
-      "file": "src/views/settings/ToolFacesView.vue",
-      "line": 406,
-      "tag": "input",
-      "model": "classifyActionClass"
-    }
-  ]
+    "scanner": "packages/ui/scripts/check-form-validation.mjs",
+    "note": "只减不增：新接入字段后重跑 --write-baseline 收缩；不要手改 key。",
+    "entries": [
+        {
+            "key": "src/components/settings/AgentTemplateDetailDrawer.vue|input|createName|0",
+            "file": "src/components/settings/AgentTemplateDetailDrawer.vue",
+            "line": 748,
+            "tag": "input",
+            "model": "createName"
+        },
+        {
+            "key": "src/components/settings/AgentTemplateDetailDrawer.vue|input|syncPrincipalId|0",
+            "file": "src/components/settings/AgentTemplateDetailDrawer.vue",
+            "line": 794,
+            "tag": "input",
+            "model": "syncPrincipalId"
+        },
+        {
+            "key": "src/components/settings/AgentTemplatesPanel.vue|input|editDescription|0",
+            "file": "src/components/settings/AgentTemplatesPanel.vue",
+            "line": 483,
+            "tag": "input",
+            "model": "editDescription"
+        },
+        {
+            "key": "src/components/settings/AgentTemplatesPanel.vue|textarea|editSystemPrompt|0",
+            "file": "src/components/settings/AgentTemplatesPanel.vue",
+            "line": 494,
+            "tag": "textarea",
+            "model": "editSystemPrompt"
+        },
+        {
+            "key": "src/components/settings/AgentTemplatesPanel.vue|Select|editToolMode|0",
+            "file": "src/components/settings/AgentTemplatesPanel.vue",
+            "line": 506,
+            "tag": "Select",
+            "model": "editToolMode"
+        },
+        {
+            "key": "src/components/settings/ContextTemplatesPanel.vue|input|selected.name|0",
+            "file": "src/components/settings/ContextTemplatesPanel.vue",
+            "line": 536,
+            "tag": "input",
+            "model": "selected.name"
+        },
+        {
+            "key": "src/components/settings/ContextTemplatesPanel.vue|input|selected.description|0",
+            "file": "src/components/settings/ContextTemplatesPanel.vue",
+            "line": 545,
+            "tag": "input",
+            "model": "selected.description"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|label|0",
+            "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
+            "line": 188,
+            "tag": "Input",
+            "model": "label"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|token|0",
+            "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
+            "line": 353,
+            "tag": "Input",
+            "model": "token"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|accessKey|0",
+            "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
+            "line": 393,
+            "tag": "Input",
+            "model": "accessKey"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialCreateDialog.vue|Input|secretKey|0",
+            "file": "src/components/settings/credentials/CredentialCreateDialog.vue",
+            "line": 432,
+            "tag": "Input",
+            "model": "secretKey"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|token|0",
+            "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
+            "line": 117,
+            "tag": "Input",
+            "model": "token"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|accessKey|0",
+            "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
+            "line": 157,
+            "tag": "Input",
+            "model": "accessKey"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialReplaceDialog.vue|Input|secretKey|0",
+            "file": "src/components/settings/credentials/CredentialReplaceDialog.vue",
+            "line": 196,
+            "tag": "Input",
+            "model": "secretKey"
+        },
+        {
+            "key": "src/components/settings/credentials/CredentialRevealDialog.vue|Input|password|0",
+            "file": "src/components/settings/credentials/CredentialRevealDialog.vue",
+            "line": 143,
+            "tag": "Input",
+            "model": "password"
+        },
+        {
+            "key": "src/components/settings/FileStorageRootsPanel.vue|Input|newRootId|0",
+            "file": "src/components/settings/FileStorageRootsPanel.vue",
+            "line": 158,
+            "tag": "Input",
+            "model": "newRootId"
+        },
+        {
+            "key": "src/components/settings/FileStorageRootsPanel.vue|Input|newPath|0",
+            "file": "src/components/settings/FileStorageRootsPanel.vue",
+            "line": 164,
+            "tag": "Input",
+            "model": "newPath"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formLabel|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 484,
+            "tag": "Input",
+            "model": "formLabel"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Select|formKind|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 499,
+            "tag": "Select",
+            "model": "formKind"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Select|formTier|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 517,
+            "tag": "Select",
+            "model": "formTier"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formToken|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 535,
+            "tag": "Input",
+            "model": "formToken"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formAccessKey|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 547,
+            "tag": "Input",
+            "model": "formAccessKey"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|formSecretKey|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 557,
+            "tag": "Input",
+            "model": "formSecretKey"
+        },
+        {
+            "key": "src/components/settings/InstanceCredentialsPanel.vue|Input|revealPassword|0",
+            "file": "src/components/settings/InstanceCredentialsPanel.vue",
+            "line": 602,
+            "tag": "Input",
+            "model": "revealPassword"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|name|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 125,
+            "tag": "Input",
+            "model": "name"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Select|transport|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 136,
+            "tag": "Select",
+            "model": "transport"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|command|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 155,
+            "tag": "Input",
+            "model": "command"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Textarea|argsText|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 168,
+            "tag": "Textarea",
+            "model": "argsText"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|url|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 184,
+            "tag": "Input",
+            "model": "url"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Input|tools|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 195,
+            "tag": "Input",
+            "model": "tools"
+        },
+        {
+            "key": "src/components/settings/InstanceMcpFormDialog.vue|Select|credentialId|0",
+            "file": "src/components/settings/InstanceMcpFormDialog.vue",
+            "line": 205,
+            "tag": "Select",
+            "model": "credentialId"
+        },
+        {
+            "key": "src/components/settings/PersonalSkillCreateDialog.vue|Input|name|0",
+            "file": "src/components/settings/PersonalSkillCreateDialog.vue",
+            "line": 276,
+            "tag": "Input",
+            "model": "name"
+        },
+        {
+            "key": "src/components/settings/PersonalSkillCreateDialog.vue|Input|description|0",
+            "file": "src/components/settings/PersonalSkillCreateDialog.vue",
+            "line": 299,
+            "tag": "Input",
+            "model": "description"
+        },
+        {
+            "key": "src/components/settings/PersonalSkillCreateDialog.vue|Textarea|body|0",
+            "file": "src/components/settings/PersonalSkillCreateDialog.vue",
+            "line": 321,
+            "tag": "Textarea",
+            "model": "body"
+        },
+        {
+            "key": "src/components/settings/provider-hub/ProviderModelPickerDialog.vue|input|searchModel|0",
+            "file": "src/components/settings/provider-hub/ProviderModelPickerDialog.vue",
+            "line": 84,
+            "tag": "input",
+            "model": "searchModel"
+        },
+        {
+            "key": "src/components/settings/ProviderConnectionDetail.vue|input|draft.label|0",
+            "file": "src/components/settings/ProviderConnectionDetail.vue",
+            "line": 405,
+            "tag": "input",
+            "model": "draft.label"
+        },
+        {
+            "key": "src/components/settings/ProviderConnectionDetail.vue|input|draft.baseUrl|0",
+            "file": "src/components/settings/ProviderConnectionDetail.vue",
+            "line": 421,
+            "tag": "input",
+            "model": "draft.baseUrl"
+        },
+        {
+            "key": "src/components/settings/ProviderConnectionDetail.vue|textarea|draft.manualModels|0",
+            "file": "src/components/settings/ProviderConnectionDetail.vue",
+            "line": 570,
+            "tag": "textarea",
+            "model": "draft.manualModels"
+        },
+        {
+            "key": "src/components/settings/ProviderHub.vue|input|search|0",
+            "file": "src/components/settings/ProviderHub.vue",
+            "line": 576,
+            "tag": "input",
+            "model": "search"
+        },
+        {
+            "key": "src/components/settings/RoleBindingsPanel.vue|Input|subjectQuery|0",
+            "file": "src/components/settings/RoleBindingsPanel.vue",
+            "line": 494,
+            "tag": "Input",
+            "model": "subjectQuery"
+        },
+        {
+            "key": "src/components/settings/RoleEditorDialog.vue|Input|name|0",
+            "file": "src/components/settings/RoleEditorDialog.vue",
+            "line": 226,
+            "tag": "Input",
+            "model": "name"
+        },
+        {
+            "key": "src/components/settings/RoleEditorDialog.vue|Input|displayName|0",
+            "file": "src/components/settings/RoleEditorDialog.vue",
+            "line": 236,
+            "tag": "Input",
+            "model": "displayName"
+        },
+        {
+            "key": "src/components/settings/RoleEditorDialog.vue|Textarea|description|0",
+            "file": "src/components/settings/RoleEditorDialog.vue",
+            "line": 244,
+            "tag": "Textarea",
+            "model": "description"
+        },
+        {
+            "key": "src/components/settings/RoleEditorDialog.vue|Input|atomQuery|0",
+            "file": "src/components/settings/RoleEditorDialog.vue",
+            "line": 271,
+            "tag": "Input",
+            "model": "atomQuery"
+        },
+        {
+            "key": "src/components/settings/RoleEditorDialog.vue|Input|atomResources[atom.name]|0",
+            "file": "src/components/settings/RoleEditorDialog.vue",
+            "line": 363,
+            "tag": "Input",
+            "model": "atomResources[atom.name]"
+        },
+        {
+            "key": "src/components/settings/SkillsImportDialog.vue|Textarea|jsonText|0",
+            "file": "src/components/settings/SkillsImportDialog.vue",
+            "line": 305,
+            "tag": "Textarea",
+            "model": "jsonText"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventCard.vue|input|start|0",
+            "file": "src/features/calendar/components/CalendarEventCard.vue",
+            "line": 253,
+            "tag": "input",
+            "model": "start"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventCard.vue|input|end|0",
+            "file": "src/features/calendar/components/CalendarEventCard.vue",
+            "line": 261,
+            "tag": "input",
+            "model": "end"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.title|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 200,
+            "tag": "input",
+            "model": "form.title"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.description|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 210,
+            "tag": "textarea",
+            "model": "form.description"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.startsAt|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 219,
+            "tag": "input",
+            "model": "form.startsAt"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.endsAt|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 229,
+            "tag": "input",
+            "model": "form.endsAt"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.availability|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 239,
+            "tag": "select",
+            "model": "form.availability"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.disturbance|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 251,
+            "tag": "select",
+            "model": "form.disturbance"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.agentQuestionPolicy|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 263,
+            "tag": "select",
+            "model": "form.agentQuestionPolicy"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|select|form.visibility|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 275,
+            "tag": "select",
+            "model": "form.visibility"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.occurrenceKey|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 290,
+            "tag": "input",
+            "model": "form.occurrenceKey"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.scheduledTaskId|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 299,
+            "tag": "input",
+            "model": "form.scheduledTaskId"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.linkedRunId|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 307,
+            "tag": "input",
+            "model": "form.linkedRunId"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.participants|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 315,
+            "tag": "textarea",
+            "model": "form.participants"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.refs|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 323,
+            "tag": "textarea",
+            "model": "form.refs"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|textarea|form.conclusion|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 337,
+            "tag": "textarea",
+            "model": "form.conclusion"
+        },
+        {
+            "key": "src/features/calendar/components/CalendarEventForm.vue|input|form.preparationEnabled|0",
+            "file": "src/features/calendar/components/CalendarEventForm.vue",
+            "line": 348,
+            "tag": "input",
+            "model": "form.preparationEnabled"
+        },
+        {
+            "key": "src/features/harness/pages/HarnessHistoryView.vue|select|filters.sourceKind|0",
+            "file": "src/features/harness/pages/HarnessHistoryView.vue",
+            "line": 211,
+            "tag": "select",
+            "model": "filters.sourceKind"
+        },
+        {
+            "key": "src/features/harness/pages/HarnessHistoryView.vue|input|filters.project|0",
+            "file": "src/features/harness/pages/HarnessHistoryView.vue",
+            "line": 224,
+            "tag": "input",
+            "model": "filters.project"
+        },
+        {
+            "key": "src/features/harness/pages/HarnessHistoryView.vue|select|filters.role|0",
+            "file": "src/features/harness/pages/HarnessHistoryView.vue",
+            "line": 228,
+            "tag": "select",
+            "model": "filters.role"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.workspaceId|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 585,
+            "tag": "select",
+            "model": "publishForm.workspaceId"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.channel|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 607,
+            "tag": "select",
+            "model": "publishForm.channel"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.visibility|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 625,
+            "tag": "select",
+            "model": "publishForm.visibility"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|select|publishForm.notify|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 643,
+            "tag": "select",
+            "model": "publishForm.notify"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|input|publishForm.title|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 658,
+            "tag": "input",
+            "model": "publishForm.title"
+        },
+        {
+            "key": "src/features/notifications/pages/NotificationsView.vue|textarea|publishForm.body|0",
+            "file": "src/features/notifications/pages/NotificationsView.vue",
+            "line": 670,
+            "tag": "textarea",
+            "model": "publishForm.body"
+        },
+        {
+            "key": "src/features/org-members/components/OrgMemberBatchBar.vue|Select|targetUnit|0",
+            "file": "src/features/org-members/components/OrgMemberBatchBar.vue",
+            "line": 160,
+            "tag": "Select",
+            "model": "targetUnit"
+        },
+        {
+            "key": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue|Input|actionName|0",
+            "file": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue",
+            "line": 390,
+            "tag": "Input",
+            "model": "actionName"
+        },
+        {
+            "key": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue|Input|actionDescription|0",
+            "file": "src/features/org-members/components/OrgMemberInstanceAgentSection.vue",
+            "line": 402,
+            "tag": "Input",
+            "model": "actionDescription"
+        },
+        {
+            "key": "src/features/org-members/components/OrgMemberMoveDialog.vue|Select|target|0",
+            "file": "src/features/org-members/components/OrgMemberMoveDialog.vue",
+            "line": 69,
+            "tag": "Select",
+            "model": "target"
+        },
+        {
+            "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Input|name|0",
+            "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
+            "line": 458,
+            "tag": "Input",
+            "model": "name"
+        },
+        {
+            "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|parentChoice|0",
+            "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
+            "line": 488,
+            "tag": "Select",
+            "model": "parentChoice"
+        },
+        {
+            "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|memberKind|0",
+            "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
+            "line": 517,
+            "tag": "Select",
+            "model": "memberKind"
+        },
+        {
+            "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Input|subjectQuery|0",
+            "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
+            "line": 541,
+            "tag": "Input",
+            "model": "subjectQuery"
+        },
+        {
+            "key": "src/features/org-members/components/OrgUnitWritePanel.vue|Select|roleAddId|0",
+            "file": "src/features/org-members/components/OrgUnitWritePanel.vue",
+            "line": 777,
+            "tag": "Select",
+            "model": "roleAddId"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.serverName|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 521,
+            "tag": "Input",
+            "model": "draft.serverName"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.softPct|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 537,
+            "tag": "Input",
+            "model": "draft.softPct"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.maxCalls|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 549,
+            "tag": "Input",
+            "model": "draft.maxCalls"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.maxBytes|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 560,
+            "tag": "Input",
+            "model": "draft.maxBytes"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|select|draft.period|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 571,
+            "tag": "select",
+            "model": "draft.period"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.depthLimit|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 583,
+            "tag": "Input",
+            "model": "draft.depthLimit"
+        },
+        {
+            "key": "src/features/resources/mcp/McpBudgetPanel.vue|Input|draft.runFanoutLimit|0",
+            "file": "src/features/resources/mcp/McpBudgetPanel.vue",
+            "line": 593,
+            "tag": "Input",
+            "model": "draft.runFanoutLimit"
+        },
+        {
+            "key": "src/features/resources/model-templates/ModelRequestTemplatesView.vue|Input|search|0",
+            "file": "src/features/resources/model-templates/ModelRequestTemplatesView.vue",
+            "line": 303,
+            "tag": "Input",
+            "model": "search"
+        },
+        {
+            "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Input|name|0",
+            "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
+            "line": 158,
+            "tag": "Input",
+            "model": "name"
+        },
+        {
+            "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Input|description|0",
+            "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
+            "line": 167,
+            "tag": "Input",
+            "model": "description"
+        },
+        {
+            "key": "src/features/resources/model-templates/TemplateCopyDialog.vue|Textarea|bodySource|0",
+            "file": "src/features/resources/model-templates/TemplateCopyDialog.vue",
+            "line": 180,
+            "tag": "Textarea",
+            "model": "bodySource"
+        },
+        {
+            "key": "src/features/workspace/chat/components/approval-modal/ApprovalSaveRuleForm.vue|input|wildcardConfirmed|0",
+            "file": "src/features/workspace/chat/components/approval-modal/ApprovalSaveRuleForm.vue",
+            "line": 125,
+            "tag": "input",
+            "model": "wildcardConfirmed"
+        },
+        {
+            "key": "src/features/workspace/chat/components/DelegationDialog.vue|Textarea|task|0",
+            "file": "src/features/workspace/chat/components/DelegationDialog.vue",
+            "line": 141,
+            "tag": "Textarea",
+            "model": "task"
+        },
+        {
+            "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|typeConflictAck|0",
+            "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
+            "line": 335,
+            "tag": "input",
+            "model": "typeConflictAck"
+        },
+        {
+            "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|forceNestedAck|0",
+            "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
+            "line": 385,
+            "tag": "input",
+            "model": "forceNestedAck"
+        },
+        {
+            "key": "src/features/workspace/chat/components/RevertPreviewDialog.vue|input|nestedDriftAck|0",
+            "file": "src/features/workspace/chat/components/RevertPreviewDialog.vue",
+            "line": 397,
+            "tag": "input",
+            "model": "nestedDriftAck"
+        },
+        {
+            "key": "src/features/workspace/components/agents/AgentCapEditorSection.vue|input|capMode|0",
+            "file": "src/features/workspace/components/agents/AgentCapEditorSection.vue",
+            "line": 172,
+            "tag": "input",
+            "model": "capMode"
+        },
+        {
+            "key": "src/features/workspace/components/agents/AgentCapEditorSection.vue|input|capMode|1",
+            "file": "src/features/workspace/components/agents/AgentCapEditorSection.vue",
+            "line": 181,
+            "tag": "input",
+            "model": "capMode"
+        },
+        {
+            "key": "src/features/workspace/components/agents/AgentMemorySection.vue|textarea|memoryCreateContent|0",
+            "file": "src/features/workspace/components/agents/AgentMemorySection.vue",
+            "line": 155,
+            "tag": "textarea",
+            "model": "memoryCreateContent"
+        },
+        {
+            "key": "src/features/workspace/components/DirectoryPickerDialog.vue|Input|manualPath|0",
+            "file": "src/features/workspace/components/DirectoryPickerDialog.vue",
+            "line": 291,
+            "tag": "Input",
+            "model": "manualPath"
+        },
+        {
+            "key": "src/features/workspace/components/DockPanelPicker.vue|input|query|0",
+            "file": "src/features/workspace/components/DockPanelPicker.vue",
+            "line": 220,
+            "tag": "input",
+            "model": "query"
+        },
+        {
+            "key": "src/features/workspace/components/FileImportDialog.vue|input|targetDir|0",
+            "file": "src/features/workspace/components/FileImportDialog.vue",
+            "line": 132,
+            "tag": "input",
+            "model": "targetDir"
+        },
+        {
+            "key": "src/features/workspace/components/FileImportDialog.vue|input|splitPreference|0",
+            "file": "src/features/workspace/components/FileImportDialog.vue",
+            "line": 140,
+            "tag": "input",
+            "model": "splitPreference"
+        },
+        {
+            "key": "src/features/workspace/components/MemberPermissionDefaultsDialog.vue|input|defaultEnabled|0",
+            "file": "src/features/workspace/components/MemberPermissionDefaultsDialog.vue",
+            "line": 253,
+            "tag": "input",
+            "model": "defaultEnabled"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|cronExpr|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 318,
+            "tag": "Input",
+            "model": "cronExpr"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|timezone|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 342,
+            "tag": "Input",
+            "model": "timezone"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|intervalUnit|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 374,
+            "tag": "Select",
+            "model": "intervalUnit"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|timezone|1",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 392,
+            "tag": "Input",
+            "model": "timezone"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|delayUnit|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 430,
+            "tag": "Select",
+            "model": "delayUnit"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|targetKind|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 465,
+            "tag": "Select",
+            "model": "targetKind"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Select|targetSessionId|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 494,
+            "tag": "Select",
+            "model": "targetSessionId"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Textarea|prompt|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 530,
+            "tag": "Textarea",
+            "model": "prompt"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|command|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 555,
+            "tag": "Input",
+            "model": "command"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Textarea|argsText|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 571,
+            "tag": "Textarea",
+            "model": "argsText"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskCreateDialog.vue|Input|cwd|0",
+            "file": "src/features/workspace/components/ScheduledTaskCreateDialog.vue",
+            "line": 579,
+            "tag": "Input",
+            "model": "cwd"
+        },
+        {
+            "key": "src/features/workspace/components/ScheduledTaskPostponeDialog.vue|Input|at|0",
+            "file": "src/features/workspace/components/ScheduledTaskPostponeDialog.vue",
+            "line": 146,
+            "tag": "Input",
+            "model": "at"
+        },
+        {
+            "key": "src/features/workspace/components/SessionMemberDetailDrawer.vue|Select|wakePolicy|0",
+            "file": "src/features/workspace/components/SessionMemberDetailDrawer.vue",
+            "line": 312,
+            "tag": "Select",
+            "model": "wakePolicy"
+        },
+        {
+            "key": "src/features/workspace/components/SessionMemberDetailDrawer.vue|Select|respondPolicy|0",
+            "file": "src/features/workspace/components/SessionMemberDetailDrawer.vue",
+            "line": 328,
+            "tag": "Select",
+            "model": "respondPolicy"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceSourceImportDialog.vue|input|path|0",
+            "file": "src/features/workspace/components/WorkspaceSourceImportDialog.vue",
+            "line": 204,
+            "tag": "input",
+            "model": "path"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceSourceImportDialog.vue|textarea|excludeRules|0",
+            "file": "src/features/workspace/components/WorkspaceSourceImportDialog.vue",
+            "line": 248,
+            "tag": "textarea",
+            "model": "excludeRules"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Input|form.subject|0",
+            "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
+            "line": 604,
+            "tag": "Input",
+            "model": "form.subject"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Textarea|form.acceptanceCriteria|0",
+            "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
+            "line": 614,
+            "tag": "Textarea",
+            "model": "form.acceptanceCriteria"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Textarea|form.description|0",
+            "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
+            "line": 623,
+            "tag": "Textarea",
+            "model": "form.description"
+        },
+        {
+            "key": "src/features/workspace/components/WorkspaceTaskPanel.vue|Input|form.ownerName|0",
+            "file": "src/features/workspace/components/WorkspaceTaskPanel.vue",
+            "line": 632,
+            "tag": "Input",
+            "model": "form.ownerName"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|input|form.title|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 507,
+            "tag": "input",
+            "model": "form.title"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|input|form.projectKey|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 515,
+            "tag": "input",
+            "model": "form.projectKey"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|select|form.visibility|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 523,
+            "tag": "select",
+            "model": "form.visibility"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|input|form.revisitWhen|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 533,
+            "tag": "input",
+            "model": "form.revisitWhen"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.summary|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 542,
+            "tag": "textarea",
+            "model": "form.summary"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.refs|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 551,
+            "tag": "textarea",
+            "model": "form.refs"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.replaces|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 558,
+            "tag": "textarea",
+            "model": "form.replaces"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.evidence|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 565,
+            "tag": "textarea",
+            "model": "form.evidence"
+        },
+        {
+            "key": "src/features/workspace/pages/DecisionsView.vue|textarea|form.options|0",
+            "file": "src/features/workspace/pages/DecisionsView.vue",
+            "line": 572,
+            "tag": "textarea",
+            "model": "form.options"
+        },
+        {
+            "key": "src/features/workspace/pages/WorkspaceSettingsView.vue|Input|deleteConfirmName|0",
+            "file": "src/features/workspace/pages/WorkspaceSettingsView.vue",
+            "line": 633,
+            "tag": "Input",
+            "model": "deleteConfirmName"
+        },
+        {
+            "key": "src/views/auth/FirstRunAccount.vue|input|username|0",
+            "file": "src/views/auth/FirstRunAccount.vue",
+            "line": 275,
+            "tag": "input",
+            "model": "username"
+        },
+        {
+            "key": "src/views/auth/FirstRunAccount.vue|input|password|0",
+            "file": "src/views/auth/FirstRunAccount.vue",
+            "line": 293,
+            "tag": "input",
+            "model": "password"
+        },
+        {
+            "key": "src/views/auth/LoginView.vue|input|identifier|0",
+            "file": "src/views/auth/LoginView.vue",
+            "line": 99,
+            "tag": "input",
+            "model": "identifier"
+        },
+        {
+            "key": "src/views/auth/LoginView.vue|input|password|0",
+            "file": "src/views/auth/LoginView.vue",
+            "line": 116,
+            "tag": "input",
+            "model": "password"
+        },
+        {
+            "key": "src/views/auth/OnboardingView.vue|input|providerKey|0",
+            "file": "src/views/auth/OnboardingView.vue",
+            "line": 470,
+            "tag": "input",
+            "model": "providerKey"
+        },
+        {
+            "key": "src/views/auth/OnboardingView.vue|input|email|0",
+            "file": "src/views/auth/OnboardingView.vue",
+            "line": 543,
+            "tag": "input",
+            "model": "email"
+        },
+        {
+            "key": "src/views/auth/OnboardingView.vue|input|name|0",
+            "file": "src/views/auth/OnboardingView.vue",
+            "line": 566,
+            "tag": "input",
+            "model": "name"
+        },
+        {
+            "key": "src/views/auth/OnboardingView.vue|input|password|0",
+            "file": "src/views/auth/OnboardingView.vue",
+            "line": 579,
+            "tag": "input",
+            "model": "password"
+        },
+        {
+            "key": "src/views/auth/RegisterView.vue|input|email|0",
+            "file": "src/views/auth/RegisterView.vue",
+            "line": 97,
+            "tag": "input",
+            "model": "email"
+        },
+        {
+            "key": "src/views/auth/RegisterView.vue|input|username|0",
+            "file": "src/views/auth/RegisterView.vue",
+            "line": 111,
+            "tag": "input",
+            "model": "username"
+        },
+        {
+            "key": "src/views/auth/RegisterView.vue|input|password|0",
+            "file": "src/views/auth/RegisterView.vue",
+            "line": 137,
+            "tag": "input",
+            "model": "password"
+        },
+        {
+            "key": "src/views/auth/RegisterView.vue|input|confirmPassword|0",
+            "file": "src/views/auth/RegisterView.vue",
+            "line": 151,
+            "tag": "input",
+            "model": "confirmPassword"
+        },
+        {
+            "key": "src/views/settings/AuthorizationExplainSection.vue|Input|actionClass|0",
+            "file": "src/views/settings/AuthorizationExplainSection.vue",
+            "line": 49,
+            "tag": "Input",
+            "model": "actionClass"
+        },
+        {
+            "key": "src/views/settings/AuthorizationExplainSection.vue|Input|resource|0",
+            "file": "src/views/settings/AuthorizationExplainSection.vue",
+            "line": 60,
+            "tag": "Input",
+            "model": "resource"
+        },
+        {
+            "key": "src/views/settings/BrowserToolsSettingsView.vue|Input|draft|0",
+            "file": "src/views/settings/BrowserToolsSettingsView.vue",
+            "line": 265,
+            "tag": "Input",
+            "model": "draft"
+        },
+        {
+            "key": "src/views/settings/ConfigLocksView.vue|input|clearValue|0",
+            "file": "src/views/settings/ConfigLocksView.vue",
+            "line": 366,
+            "tag": "input",
+            "model": "clearValue"
+        },
+        {
+            "key": "src/views/settings/ToolFacesView.vue|input|classifyActionClass|0",
+            "file": "src/views/settings/ToolFacesView.vue",
+            "line": 406,
+            "tag": "input",
+            "model": "classifyActionClass"
+        }
+    ]
 }

@@ -166,16 +166,26 @@ describe("夹具形状钉子（防「夹具做了隔离」的误读传播）", (
      */
     // vitest 的 cwd 是包根（`packages/ui`）—— 用 `process.cwd()` 而不是 `import.meta.url`：
     // jsdom 环境下 `import.meta.url` 不是 file: scheme（实测 `TypeError: The URL must be of scheme file`）。
-    const FIXTURE = readFileSync(resolve(process.cwd(), "e2e/mock/helpers/auth.ts"), "utf8");
+    // 落点：夹具从单个 `helpers/auth.ts` 拆成 `auth-*.ts` 后，两组钉子分居两个文件 ⇒ **各读各的**。
+    // 不要改成「glob 全目录拼成一个字符串再 toContain」：那时钉子会退化成「全仓任意位置出现过」，
+    // 而这组钉子钉的是「同一处变量喂两个字段」「同一个常量同时进两个词表」的**局部形状**。
+    const FIXTURE_CONFIG = readFileSync(
+        resolve(process.cwd(), "e2e/mock/helpers/auth-shell-config.ts"),
+        "utf8",
+    );
+    const FIXTURE_ATOMS = readFileSync(
+        resolve(process.cwd(), "e2e/mock/helpers/auth-fixtures.ts"),
+        "utf8",
+    );
 
     it("实例与工作区两个字段吃的是同一个 permissionAtoms 变量", () => {
-        expect(FIXTURE).toContain("instancePermissions: permissionAtoms");
-        expect(FIXTURE).toContain("permissions: permissionAtoms");
+        expect(FIXTURE_CONFIG).toContain("instancePermissions: permissionAtoms");
+        expect(FIXTURE_CONFIG).toContain("permissions: permissionAtoms");
     });
 
     it("新原子同时在 PERMISSION_ATOMS 与 INSTANCE_SCOPE_ATOMS 里（预设 filter 才排得掉）", () => {
-        expect(FIXTURE).toContain('{ actionClass: "WRITE_INSTANCE_CONTENT", resource: "*" }');
-        expect(FIXTURE).toContain(
+        expect(FIXTURE_ATOMS).toContain('{ actionClass: "WRITE_INSTANCE_CONTENT", resource: "*" }');
+        expect(FIXTURE_ATOMS).toContain(
             'export const INSTANCE_SCOPE_ATOMS = ["READ_INSTANCE_CONTENT", "WRITE_INSTANCE_CONTENT"]',
         );
     });

@@ -21,6 +21,14 @@ import { logger } from "../../lib/logger";
 import { formatDateTime } from "../../lib/dateFormat";
 import { listInstanceCredentials, listInstanceMcpServers } from "../../services/instanceResources";
 import { collectFields, type BooleanLabels, type DetailFields } from "./detailFields";
+import {
+    booleanLabels,
+    fieldTestId,
+    findOrNull,
+    isoTime,
+    layerLabel as layerLabelText,
+    scopeLabel as scopeLabelText,
+} from "./resourceDetailLabels";
 // `AgentRoleBinding` / `AgentSkillBinding` 随智能体详情读面一起删除（该资源已撤出资源区）。
 import type { CredentialEventView, CredentialReference } from "../../types";
 import { Button } from "../../components/ui/button";
@@ -94,57 +102,10 @@ const healthStatus = ref<string | null>(null);
 
 let loadToken = 0;
 
-function layerLabel(value: ResourceLayer): string {
-    const key = `resources.layerTab.${resourceId.value ?? "credentials"}.${value}`;
-    // `te()` 判存在而不是"t() 返回的是否等于键"：后者在真 vue-i18n 下会先打一条
-    // "Not found … key" 警告再回落，日志里的噪声会让人以为缺键。
-    if (te(key)) return t(key);
-    const generic: Record<ResourceLayer, string> = {
-        USER: "resources.layerUser",
-        WORKSPACE: "resources.layerWorkspace",
-        INSTANCE: "resources.layerInstance",
-    };
-    return t(generic[value]);
-}
-
-function scopeLabel(value: unknown): unknown {
-    if (typeof value !== "string") return value;
-    switch (value.toLowerCase()) {
-        case "instance":
-            return t("resources.layerInstance");
-        case "workspace":
-            return t("resources.layerWorkspace");
-        case "user":
-            return t("resources.layerUser");
-        default:
-            return value;
-    }
-}
-
-/**
- * 布尔值文案（`pushField` 时代由组件内联，现在下传给 `collectFields`）。
- *
- * <p>字段装配在 `detailFields.ts`（三态判定是纯函数，要能单测），本组件只提供文案。</p>
- */
-function boolLabels(): BooleanLabels {
-    return {
-        true: t("resources.detail.boolean.true"),
-        false: t("resources.detail.boolean.false"),
-    };
-}
-
-/** 字段行的 testid：取文案键末段（`resources.detail.fields.fingerprint` ⇒ `fingerprint`）。 */
-function fieldTestId(labelKey: string): string {
-    return `resource-detail-field-${labelKey.split(".").slice(-1)[0]}`;
-}
-
-function isoTime(ms: number): string {
-    return new Date(ms).toISOString();
-}
-
-function findOrNull<T>(rows: readonly T[], predicate: (row: T) => boolean): T | null {
-    return rows.find((row) => predicate(row)) ?? null;
-}
+// 文案 / 字段 / 时间的小工具都在 `resourceDetailLabels.ts`（纯函数，便于单测）。
+const layerLabel = (value: ResourceLayer): string => layerLabelText(t, te, resourceId.value, value);
+const scopeLabel = (value: unknown): unknown => scopeLabelText(t, value);
+const boolLabels = (): BooleanLabels => booleanLabels(t);
 
 /** credentials：USER / WORKSPACE 共用同一读面，INSTANCE 走 `/instance/credentials`。 */
 async function loadCredentials(): Promise<void> {

@@ -2,7 +2,8 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../../stores/auth";
-import { api, ApiError, type MxcInstallSnapshot } from "../../../composables/api";
+import { api, type MxcInstallSnapshot } from "../../../composables/api";
+import { createReason, mxcInstallReason, preflightReason } from "./workspaceCreateReasons";
 import type {
     WorkspaceBackendMaturity,
     WorkspaceCapabilityPreflight,
@@ -282,30 +283,6 @@ function reset() {
     rootsTouched.value = false;
 }
 
-function preflightReason(cause: unknown): string {
-    if (cause instanceof ApiError) {
-        if (cause.problem.code === "RUNTIME_UNAVAILABLE") return t("workspace.runtimeUnavailable");
-        if (cause.problem.code === "INVALID_EXECUTION_MODE")
-            return t("workspace.preflightInvalidMode");
-        if (cause.problem.code === "INVALID_HOST_PATH")
-            return t("workspace.preflightInvalidHostPath");
-        return cause.problem.detail || cause.message;
-    }
-    return cause instanceof Error ? cause.message : t("workspace.preflightFailed");
-}
-
-function createReason(cause: unknown): string {
-    if (cause instanceof ApiError) {
-        if (cause.problem.code === "RUNTIME_UNAVAILABLE") return t("workspace.runtimeUnavailable");
-        if (cause.problem.code === "DIRECT_ATTACH_UNAVAILABLE")
-            return t("workspace.directAttachUnavailable");
-        if (cause.problem.code === "IDEMPOTENCY_KEY_REUSE")
-            return t("workspace.idempotencyConflict");
-        return cause.problem.detail || cause.message;
-    }
-    return cause instanceof Error ? cause.message : t("workspace.createFailed");
-}
-
 function openPicker() {
     pickerOpen.value = true;
 }
@@ -338,13 +315,6 @@ function aggregatePreflights(
     if (results.length === 0) return null;
     if (results.every((preflight) => preflight.available)) return results[0]!;
     return results.find((preflight) => !preflight.available) ?? results[0]!;
-}
-
-function mxcInstallReason(cause: unknown): string {
-    if (cause instanceof ApiError) {
-        return cause.problem.detail || cause.problem.code;
-    }
-    return String(cause);
 }
 
 /** Read the install snapshot (never blocks creation; failure only disables the CTA). */
@@ -426,7 +396,7 @@ async function runPreflight() {
                       ? host.reason
                       : null;
             if (cause) logger.error("Workspace capability preflight failed", cause);
-            byPath[hostPath] = cause ? preflightReason(cause) : "";
+            byPath[hostPath] = cause ? preflightReason(t, cause) : "";
         }
         preflightByPath.value = byPath;
         // 任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
@@ -495,7 +465,7 @@ async function handleCreate() {
         emit("close");
         reset();
     } catch (cause) {
-        submitError.value = createReason(cause);
+        submitError.value = createReason(t, cause);
         logger.error("Create workspace failed", cause);
         toast.error(submitError.value);
     } finally {

@@ -87,10 +87,10 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
      * 面包屑三段：`工作台`（全局 picker）→ `<工作区名或 id>`（工作区根页）→ `<页>`（当前页）。
      * 无独立页名的路由（如聊天页）不追加同义段，不出现「工作区 › 工作区」这种重复。
      *
- * <p><b>`container` 必须被渲染</b>：本函数算出 `container`，而
- * `WorkspaceSecondaryNav.vue` 的模板若只渲染常量「工作区」+ 当前页 ⇒ `container`
- * 是**死字段**，面包屑永远读作「工作区 › 会话」、不含是哪个工作区。
- * 判据：面包屑必须能读出「在哪个工作区的哪一页」，所以 `container` 必须被渲染。</p>
+     * <p><b>`container` 必须被渲染</b>：本函数算出 `container`，而
+     * `WorkspaceSecondaryNav.vue` 的模板若只渲染常量「工作区」+ 当前页 ⇒ `container`
+     * 是**死字段**，面包屑永远读作「工作区 › 会话」、不含是哪个工作区。
+     * 判据：面包屑必须能读出「在哪个工作区的哪一页」，所以 `container` 必须被渲染。</p>
      */
     const trail = computed(() => {
         const rootPath = router.resolve({

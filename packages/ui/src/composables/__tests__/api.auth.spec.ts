@@ -3,6 +3,8 @@ import { api, registerForceLogout, registerWorkspaceContextRequired } from "../a
 import { handleUnauthorized } from "../../services/chatTransport";
 import { fetchSpy, TEST_PASSWORD, INVALID_PASSWORD, setupApiTests } from "./api-test-setup";
 
+type FetchCallArgs = Parameters<typeof fetch>;
+
 setupApiTests();
 
 describe("api.login", () => {
@@ -188,7 +190,9 @@ describe("silent refresh on 401", () => {
         const sessions = await api.getSessions();
 
         expect(sessions.sessions).toEqual([]);
-        const refreshCall = fetchSpy.mock.calls.find(([p]) => p === "/api/v1/auth/refresh");
+        const refreshCall = fetchSpy.mock.calls.find(
+            ([p]: FetchCallArgs) => p === "/api/v1/auth/refresh",
+        );
         expect(refreshCall).toBeTruthy();
         expect((refreshCall as unknown[])[1]).toMatchObject({
             method: "POST",
@@ -238,11 +242,13 @@ describe("silent refresh on 401", () => {
         setTimeout(() => releaseRefresh?.(), 0);
         await calls;
 
-        const refreshCalls = fetchSpy.mock.calls.filter(([p]) =>
+        const refreshCalls = fetchSpy.mock.calls.filter(([p]: FetchCallArgs) =>
             String(p).endsWith("/auth/refresh"),
         );
         expect(refreshCalls.length).toBe(1);
-        const replayed = fetchSpy.mock.calls.filter(([p]) => String(p).endsWith("/sessions"));
+        const replayed = fetchSpy.mock.calls.filter(([p]: FetchCallArgs) =>
+            String(p).endsWith("/sessions"),
+        );
         expect(replayed.length).toBe(10);
     });
 
@@ -284,7 +290,7 @@ describe("silent refresh on 401", () => {
 
         await expect(api.getSessions()).rejects.toThrow("Session expired");
         expect(logoutSpy).toHaveBeenCalledTimes(1);
-        const refreshCalls = fetchSpy.mock.calls.filter(([p]) =>
+        const refreshCalls = fetchSpy.mock.calls.filter(([p]: FetchCallArgs) =>
             String(p).endsWith("/auth/refresh"),
         );
         expect(refreshCalls.length).toBe(1);
@@ -442,9 +448,9 @@ describe("proactive refresh before expiry", () => {
         await Promise.all([api.getSessions(), api.getSessions(), api.getSessions()]);
 
         const calls = fetchSpy.mock.calls;
-        expect(calls.filter(([p]) => p === REFRESH_URL).length).toBe(1);
+        expect(calls.filter(([p]: FetchCallArgs) => p === REFRESH_URL).length).toBe(1);
         expect(calls[0]?.[0]).toBe(REFRESH_URL);
-        const business = calls.filter(([p]) => p !== REFRESH_URL);
+        const business = calls.filter(([p]: FetchCallArgs) => p !== REFRESH_URL);
         expect(business.length).toBe(3);
         for (const [, init] of business) {
             const headers = (init as RequestInit).headers as Record<string, string>;
@@ -458,7 +464,9 @@ describe("proactive refresh before expiry", () => {
         localStorage.setItem("xihe-refresh-token", "valid-refresh");
         fetchSpy.mockImplementation(async () => jsonRes(200, { sessions: [] }));
         await api.getSessions();
-        expect(fetchSpy.mock.calls.filter(([p]) => p === REFRESH_URL).length).toBe(0);
+        expect(fetchSpy.mock.calls.filter(([p]: FetchCallArgs) => p === REFRESH_URL).length).toBe(
+            0,
+        );
     });
 });
 

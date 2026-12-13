@@ -14,6 +14,8 @@ import {
 } from "../stores/scheduledTasks";
 import { useWorkspaceSSE } from "../composables/useWorkspaceSSE";
 import ScheduledTaskCreateDialog from "../components/ScheduledTaskCreateDialog.vue";
+import ScheduledTasksFilters from "../components/ScheduledTasksFilters.vue";
+import ScheduledTasksPlaceholders from "../components/ScheduledTasksPlaceholders.vue";
 import ScheduledTaskPostponeDialog from "../components/ScheduledTaskPostponeDialog.vue";
 import { Button } from "../../../components/ui/button";
 import {
@@ -27,11 +29,7 @@ import {
 } from "../../../components/ui/alert-dialog";
 import { Plus, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../../../components/ui/collapsible";
+
 import type { ScheduledTask, ScheduledTaskStatus } from "../../../types";
 
 const route = useRoute(),
@@ -71,6 +69,15 @@ function matchesFilter(task: ScheduledTask): boolean {
 }
 
 const visibleTasks = computed(() => store.tasks.filter(matchesFilter));
+const filterCounts = computed(() => ({
+    all: store.tasks.length,
+    active: countFor("active"),
+    pending: countFor("pending"),
+    done: countFor("done"),
+}));
+const placeholderVisible = computed(
+    () => store.tasks.length === 0 || visibleTasks.value.length === 0,
+);
 
 function countFor(kind: Exclude<StatusFilter, "all">): number {
     const set = kind === "active" ? ACTIVE : kind === "pending" ? PENDING : DONE;
@@ -322,147 +329,22 @@ function openCreate() {
                 （`ToolFacesView` 就是 `:aria-pressed="active === x"`）；
                 两套不混用 —— 这里不出现 role=tab / aria-selected。
             -->
-            <div class="mb-4 flex flex-wrap gap-2" data-testid="scheduled-tasks-filters">
-                <button
-                    v-for="option in [
-                        {
-                            key: 'all',
-                            label: t('workspace.scheduledTasks.filterAll'),
-                            count: store.tasks.length,
-                        },
-                        {
-                            key: 'active',
-                            label: t('workspace.scheduledTasks.filterActive'),
-                            count: countFor('active'),
-                        },
-                        {
-                            key: 'pending',
-                            label: t('workspace.scheduledTasks.filterPending'),
-                            count: countFor('pending'),
-                        },
-                        {
-                            key: 'done',
-                            label: t('workspace.scheduledTasks.filterDone'),
-                            count: countFor('done'),
-                        },
-                    ] as Array<{ key: StatusFilter; label: string; count: number }>"
-                    :key="option.key"
-                    type="button"
-                    :aria-pressed="filter === option.key"
-                    class="rounded-full border px-3 py-1 text-sm transition-colors"
-                    :class="
-                        filter === option.key
-                            ? 'border-selected-indicator bg-selected-bg text-selected-fg'
-                            : 'text-muted-foreground hover:bg-accent/50'
-                    "
-                    :data-testid="`scheduled-tasks-filter-${option.key}`"
-                    @click="filter = option.key"
-                >
-                    {{ option.label }}
-                    <!-- 计数不得用 opacity 压暗淡：opacity 不是背景层，而是把**前景**按 alpha
-                         与背后已合成结果混合 ⇒ 未选中态实测 2.740:1（8-bit 量化 2.748，探针 2.75）< 4.5。
-                         用实色继承（未选中 muted 实色 4.820、选中 accent-foreground 实色 14.630）：
-                         层级由「选中/未选中」的颜色差承担，不再用 opacity 制造不可预测的二次合成。
-                         spec 侧按 chip 结构锁住「这里不得再出现 opacity-*」。 -->
-                    <span>{{ option.count }}</span>
-                </button>
-            </div>
+            <ScheduledTasksFilters
+                :filter="filter"
+                :counts="filterCounts"
+                @update:filter="filter = $event"
+            />
 
-            <div
-                v-if="store.loading && store.tasks.length === 0"
-                class="rounded-lg border p-6 text-sm text-muted-foreground"
-                data-testid="scheduled-tasks-loading"
-            >
-                <LoaderCircle class="mr-1 inline-block size-4" aria-hidden="true" />
-                {{ t("workspace.scheduledTasks.loading") }}
-            </div>
-
-            <!--
-                本页错误条是**诊断面**（持久在屏的错误条，AGENTS.md「错误面：错误码 → 文案」）。
-                只渲染 `store.error`（= presentCauseError 的 copy）不够：copy 的兜底一句正是
-                「…请联系管理员并提供错误码」⇒ 文案要求用户做一件界面没提供的事（实测
-                `main.innerText` 里 hasCode=false）。所以 copy 照常渲染，错误码单独给出；
-                码收进折叠区，折叠态不渲染该节点，展开后可复制。原始 detail 与码同在 vendor
-                Collapsible 内，默认折叠、**两者都空时不渲染空壳**（`v-if="code || technicalDetail"`）。
-            -->
-            <div
-                v-else-if="store.error && store.tasks.length === 0"
-                class="rounded-lg border border-destructive/40 p-6 text-sm text-destructive"
-                data-testid="scheduled-tasks-error"
-            >
-                <p data-testid="scheduled-tasks-error-copy" role="alert">
-                    {{ store.error.copy }}
-                </p>
-                <Collapsible v-if="store.error.code || store.error.technicalDetail">
-                    <CollapsibleTrigger as-child>
-                        <button
-                            type="button"
-                            data-testid="scheduled-tasks-error-detail-toggle"
-                            class="mt-2 rounded text-xs text-muted-foreground underline underline-offset-2"
-                        >
-                            {{ t("errors.technicalDetail") }}
-                        </button>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                        <p
-                            v-if="store.error.code"
-                            data-testid="scheduled-tasks-error-code"
-                            class="mt-1 text-xs text-muted-foreground"
-                        >
-                            {{ t("errors.errorCodeLabel") }}
-                            <code
-                                class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
-                                data-testid="scheduled-tasks-error-code-value"
-                                >{{ store.error.code }}</code
-                            >
-                        </p>
-                        <pre
-                            v-if="store.error.technicalDetail"
-                            data-testid="scheduled-tasks-error-detail-body"
-                            class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                            >{{ store.error.technicalDetail }}</pre>
-                    </CollapsibleContent>
-                </Collapsible>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="mt-3"
-                    data-testid="scheduled-tasks-retry"
-                    @click="() => load(true)"
-                >
-                    {{ t("workspace.scheduledTasks.retry") }}
-                </Button>
-            </div>
-
-            <div
-                v-else-if="store.tasks.length === 0"
-                class="rounded-lg border p-12 text-center text-muted-foreground"
-                data-testid="scheduled-tasks-empty"
-            >
-                <p class="text-3xl opacity-50" aria-hidden="true">◷</p>
-                <h2 class="mt-2 font-medium text-foreground">
-                    {{ t("workspace.scheduledTasks.emptyTitle") }}
-                </h2>
-                <p class="mt-1 text-sm">{{ t("workspace.scheduledTasks.emptyDescription") }}</p>
-                <Button
-                    class="mt-4"
-                    size="sm"
-                    v-if="auth.canWriteWorkspace"
-                    data-testid="scheduled-tasks-empty-create"
-                    @click="openCreate"
-                >
-                    <Plus class="mr-1 size-3.5" aria-hidden="true" />
-                    {{ t("workspace.scheduledTasks.create") }}
-                </Button>
-            </div>
-
-            <div
-                v-else-if="visibleTasks.length === 0"
-                class="rounded-lg border p-8 text-center text-sm text-muted-foreground"
-                data-testid="scheduled-tasks-filter-empty"
-            >
-                {{ t("workspace.scheduledTasks.emptyTitle") }}
-            </div>
+            <ScheduledTasksPlaceholders
+                v-if="placeholderVisible"
+                :loading="store.loading"
+                :total-count="store.tasks.length"
+                :error="store.error"
+                :visible-count="visibleTasks.length"
+                :can-write-workspace="auth.canWriteWorkspace"
+                @retry="load(true)"
+                @create="openCreate"
+            />
 
             <template v-else>
                 <!-- 桌面：表格 -->

@@ -16,15 +16,7 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CONFIG = join(ROOT, ".oxlintrc.json");
-const REGISTRY = join(
-    ROOT,
-    "..",
-    "..",
-    "docs",
-    "i18n",
-    "zh-Hans",
-    "DEV-010-ui-architecture.md",
-);
+const REGISTRY = join(ROOT, "..", "..", "docs", "i18n", "zh-Hans", "DEV-010-ui-architecture.md");
 const BEGIN = "<!-- lint-rule-registry:begin -->";
 const END = "<!-- lint-rule-registry:end -->";
 
