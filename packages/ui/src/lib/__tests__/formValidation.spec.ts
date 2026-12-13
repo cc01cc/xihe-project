@@ -1,16 +1,19 @@
 /**
- * 共享校验器的语义 + 规则表与 i18n helper text 同源。
+ * 共享校验器的语义 + 规则表指向的 i18n 文案可解析。
  *
  * 用户裁定（2026-11-23）：所有表单输入都要在输入时校验，不能等提交才报错；
  * 能用程序约束的规范不要留在文案/注释里。所以这里不只测「函数返回值」，还钉住
- * i18n 里的 helper text 与 `FORM_FIELD_RULES` 逐字一致、服务端错误码折回同一规则。
+ * 规则表声明的每条 message/hint 键在两种语言里都能解析、服务端错误码折回同一规则。
+ *
+ * 判据本身（required/长度/形状/自定义）在 `formFieldRules.ts` 的 valibot schema 里，
+ * 这里测的是产品语义：什么时候算非法、什么时候显示红字、说什么话。
  */
 import { describe, expect, it } from "vitest";
 import { i18n } from "../../i18n";
 import type { I18nKey } from "@/i18n/generated/I18nKey";
+import { FORM_RULE_HINTS } from "../formFieldRules";
 import {
     FORM_FIELD_RULES,
-    FORM_RULE_HINTS,
     type FormFieldRuleId,
     serverProblemToFieldIssue,
     validateField,
@@ -273,11 +276,11 @@ describe("serverProblemToFieldIssue · same rule, same conclusion", () => {
 });
 
 describe("rule table ↔ i18n helper text", () => {
-    it("every hint declared by the rule table matches i18n word-for-word (zh + en)", () => {
+    it("every hint key resolves in both locales (文案本体只在 messages/ 里)", () => {
         expect(FORM_RULE_HINTS.length).toBeGreaterThan(0);
-        for (const { hintKey, hint } of FORM_RULE_HINTS) {
-            expect(messageAt("zh-Hans", hintKey)).toBe(hint.zh);
-            expect(messageAt("en", hintKey)).toBe(hint.en);
+        for (const { hintKey } of FORM_RULE_HINTS) {
+            expect(typeof messageAt("zh-Hans", hintKey)).toBe("string");
+            expect(typeof messageAt("en", hintKey)).toBe("string");
         }
     });
 

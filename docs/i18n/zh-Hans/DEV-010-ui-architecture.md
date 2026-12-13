@@ -263,6 +263,8 @@ P0 = 阻断合入。问题固定五类：布局/层级/遮挡/溢出（a）、�
 | 枚举 | 有限集合用选择器，不裸文本 |
 | 继承 | 「留空 = 继承」显式：显示生效值与来源层 |
 | 复杂度 | 单弹窗或抽屉 ≤6 个语义组；超限改整页或分节导航 |
+| 校验 | 判据在 `lib/formFieldRules.ts` 的 valibot schema（与 `services/apiPayload*.ts` 同套）；`formValidation.ts` 只管折文案、`showError`、服务端码归一 |
+| 接入 | 表单内受控输入带 `data-form-field="<规则 id>"`，所在 SFC 从 `lib/formValidation` 导入；`gate:form-validation` 普查，基线只减不增且 stale 判红 |
 
 ### 6.6 无障碍地标
 

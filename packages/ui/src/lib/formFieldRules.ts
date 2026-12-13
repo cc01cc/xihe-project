@@ -1,9 +1,18 @@
 /**
- * 表单字段的规则类型与单一规则表。
+ * 表单字段的判据与文案（单一规则表）。
  *
- * <p>从 `formValidation.ts` 抽出：规则表是数据密集区，验证逻辑（`validateField` /
- * `validateForm` / 服务端错误映射）留在原文件；两侧都从本模块取同一份规则表。</p>
+ * <p>判据用 valibot 表达 —— 本包 `src/services/apiPayload*.ts` 校验服务端载荷时用的是同一套，
+ * 不再自造一套「required/trim/maxLength/pattern/custom」的谓词引擎。本文件只管两件事：
+ * 一个字段**由什么构成**（schema），以及每类问题**说哪句话**（`messages`）。</p>
+ *
+ * <p>不变量：schema 里每个 `addIssue` 的 `message` 必须是 `FieldIssueCode`。引擎拿它查文案，
+ * 未登记的值直接抛错 —— 配置错误不静默成空串。</p>
+ *
+ * <p>helper text 只在这里留 `hintKey`，文案本体仍在 `messages/` 里；本表不复制一份中英文字面量。</p>
  */
+import type * as v from "valibot";
+import { check, maxLength, pipe, rawCheck, regex, string, trim } from "valibot";
+
 import { principalNameError, usernameError } from "./principalName";
 import type { I18nKey } from "@/i18n/generated/I18nKey";
 
@@ -37,36 +46,65 @@ export type FieldIssueCode =
     | "control-character"
     | "duplicate";
 
-export interface FieldRuleHint {
-    zh: string;
-    en: string;
-}
-
 export interface FieldRuleSpec {
     id: FormFieldRuleId;
-    required: boolean;
-    /** 是否先 trim 再判定/提交（服务端对 label 会 trim，对 connection key 不会）。 */
+    /** 判据。`addIssue` 的 `message` 用 `FieldIssueCode`，由引擎折成文案。 */
+    schema: v.GenericSchema<string, string>;
+    /** 是否先 trim（提交/回显用 `normalizedValue`；CP 对 label 会 trim、对 connection key 不会）。 */
     trim: boolean;
-    maxLength?: number;
-    /** 长度按 Unicode 码点计算（连接名称上限是码点，不是 UTF-16 长度）。 */
-    maxLengthUnit?: "code-point" | "utf16";
-    pattern?: RegExp;
-    forbidControlCharacters?: boolean;
-    /** 交给既有单一实现（`principalName.ts`）的规则，不再复制一份正则。 */
-    custom?: (value: string) => FieldIssueCode | null;
+    /** 跨字段重名判定（schema 管不了，需要同作用域的既有值）。 */
     unique?: {
         messageKey: I18nKey;
         normalize?: (value: string) => string;
     };
+    /** code → 文案；schema 报出的 code 必须在这里有文案。 */
     messages: Partial<Record<FieldIssueCode, I18nKey>>;
     /** 服务端错误码 → 同一规则/文案（两侧结论必须指向同一条规则）。 */
     server?: {
         invalid?: string;
         duplicate?: string;
     };
-    /** 有 helper text 的字段：key + 逐字文案（测试钉住 i18n 与这里一致）。 */
-    hintKey?: string;
-    hint?: FieldRuleHint;
+    /** helper text 的 i18n 键（文案本体只在 `messages/` 里）。 */
+    hintKey?: I18nKey;
+}
+
+/** C0/C1 与控制行/段分隔符：表单不接受用户粘贴进来的不可见控制字符。 */
+// eslint-disable-next-line no-control-regex -- 这里就是要拦 C0/C1 与 Unicode 行/段分隔符
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f\u2028\u2029]/;
+
+/**
+ * 判据动作一律**工厂函数**：`v.pipe` 只从内联调用里推断动作的输入类型，
+ * 提成常量会把后续动作退化成 `unknown`，整条管道的输出类型就丢了。
+ */
+// 用 `v.check` 而不是 `v.nonEmpty`：后者的输入是 `LengthInput` 联合，提成工厂后与 `string` 管道对不上；
+// 本表只处理字符串，判据写成字符串谓词，类型链才不会在中间退化成 `unknown`。
+const nonEmpty = () => check((value: string) => value.length > 0, "required");
+
+/** 控制字符判定排在长度之前，与历史顺序一致（同一字段只提示最靠前的一条）。 */
+const noControl = () =>
+    check((value: string) => !CONTROL_CHARACTERS.test(value), "control-character");
+
+/**
+ * 长度按 Unicode 码点计。
+ *
+ * <p>`v.maxLength` 数的是 UTF-16 长度（`String#length`），连接名称这类上限按码点算，
+ * 所以这里单独用一个 raw check —— 判据仍是 valibot 的动作，不回到手写引擎。</p>
+ */
+function codePointMax(max: number) {
+    return rawCheck<string>(({ dataset, addIssue }) => {
+        if (dataset.typed && Array.from(dataset.value).length > max) {
+            addIssue({ message: "max-length" });
+        }
+    });
+}
+
+/** 交给既有单一实现（`principalName.ts`）的规则：`null` 合法，否则把错误码交给引擎取文案。 */
+function customCheck(predicate: (value: string) => FieldIssueCode | null) {
+    return rawCheck<string>(({ dataset, addIssue }) => {
+        if (!dataset.typed) return;
+        const code = predicate(dataset.value);
+        if (code) addIssue({ message: code });
+    });
 }
 
 /**
@@ -82,11 +120,13 @@ export interface FieldRuleSpec {
 export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     "provider.connectionKey": {
         id: "provider.connectionKey",
-        required: true,
+        schema: pipe(
+            string(),
+            nonEmpty(),
+            maxLength(64, "max-length"),
+            regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "pattern"),
+        ),
         trim: false,
-        maxLength: 64,
-        maxLengthUnit: "utf16",
-        pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
         unique: { messageKey: "settings.providerHub.toastLabelConflict" },
         messages: {
             required: "settings.providerHub.toastKeyInvalid",
@@ -100,18 +140,11 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
             duplicate: "PROVIDER_CONNECTION_KEY_CONFLICT",
         },
         hintKey: "settings.providerHub.keyHint",
-        hint: {
-            zh: "小写字母、数字和连字符；同一模型服务/作用域内不可重复。保存后不可修改。",
-            en: "Lowercase letters, digits, and hyphens; unique per model service/scope. Cannot be changed after saving.",
-        },
     },
     "provider.label": {
         id: "provider.label",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), noControl(), codePointMax(40)),
         trim: true,
-        maxLength: 40,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         unique: {
             messageKey: "settings.providerHub.toastLabelConflict",
             normalize: (value) => value.trim().toLowerCase(),
@@ -134,26 +167,28 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
      */
     "provider.modelDiscoveryUrl": {
         id: "provider.modelDiscoveryUrl",
-        required: false,
+        schema: pipe(
+            string(),
+            trim(),
+            customCheck((value) => {
+                if (!value) return null;
+                try {
+                    const url = new URL(value);
+                    return url.protocol === "http:" || url.protocol === "https:" ? null : "invalid";
+                } catch {
+                    return "invalid";
+                }
+            }),
+        ),
         trim: true,
-        custom: (value) => {
-            if (!value) return null;
-            try {
-                const url = new URL(value);
-                return url.protocol === "http:" || url.protocol === "https:" ? null : "invalid";
-            } catch {
-                return "invalid";
-            }
-        },
         messages: {
             invalid: "settings.providerHub.modelDiscoveryUrlInvalid",
         },
     },
     "provider.proxySelection": {
         id: "provider.proxySelection",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), regex(/^(system|direct)$/, "pattern")),
         trim: true,
-        pattern: /^(system|direct)$/,
         messages: {
             required: "validation.fieldRequired",
             pattern: "settings.providerHub.proxySelectionHint",
@@ -163,12 +198,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     // plain token; the URL is http-only because the download path supports http proxies only.
     "instance.nodeProxyKey": {
         id: "instance.nodeProxyKey",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), regex(/^[A-Za-z0-9._-]+$/, "pattern")),
         trim: true,
-        custom: (value) => {
-            if (!value) return null;
-            return /^[A-Za-z0-9._-]+$/.test(value) ? null : "pattern";
-        },
         messages: {
             required: "settings.downloadProxy.entryKeyRequired",
             pattern: "settings.downloadProxy.entryKeyInvalid",
@@ -176,18 +207,22 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "instance.nodeProxyUrl": {
         id: "instance.nodeProxyUrl",
-        required: true,
+        schema: pipe(
+            string(),
+            trim(),
+            nonEmpty(),
+            customCheck((value) => {
+                if (!value) return null;
+                try {
+                    const url = new URL(value);
+                    if (url.protocol !== "http:") return "invalid";
+                    return url.hostname && url.port ? null : "invalid";
+                } catch {
+                    return "invalid";
+                }
+            }),
+        ),
         trim: true,
-        custom: (value) => {
-            if (!value) return null;
-            try {
-                const url = new URL(value);
-                if (url.protocol !== "http:") return "invalid";
-                return url.hostname && url.port ? null : "invalid";
-            } catch {
-                return "invalid";
-            }
-        },
         messages: {
             required: "settings.downloadProxy.entryUrlRequired",
             invalid: "settings.downloadProxy.entryUrlInvalid",
@@ -195,18 +230,21 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "instance.nodeProxyCredential": {
         id: "instance.nodeProxyCredential",
-        required: false,
+        schema: pipe(string(), trim()),
         trim: true,
         messages: {},
     },
     "instance.nodeProxyNoProxy": {
         id: "instance.nodeProxyNoProxy",
-        required: false,
+        schema: pipe(
+            string(),
+            trim(),
+            customCheck((value) => {
+                if (!value) return null;
+                return /^[^,]+(?:,[^,]+)*$/.test(value.replace(/\s/g, "")) ? null : "pattern";
+            }),
+        ),
         trim: true,
-        custom: (value) => {
-            if (!value) return null;
-            return /^[^,]+(?:,[^,]+)*$/.test(value.replace(/\s/g, "")) ? null : "pattern";
-        },
         messages: {
             pattern: "settings.downloadProxy.entryNoProxyInvalid",
         },
@@ -218,11 +256,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
      */
     "workspaceForm.name": {
         id: "workspaceForm.name",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), noControl(), codePointMax(120)),
         trim: true,
-        maxLength: 120,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         messages: {
             required: "validation.principalNameRequired",
             "max-length": "validation.nameTooLong",
@@ -231,11 +266,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "workspaceForm.rootPath": {
         id: "workspaceForm.rootPath",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), noControl(), maxLength(1024, "max-length")),
         trim: true,
-        maxLength: 1024,
-        maxLengthUnit: "utf16",
-        forbidControlCharacters: true,
         messages: {
             required: "validation.fieldRequired",
             "max-length": "validation.pathTooLong",
@@ -244,11 +276,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "workspaceForm.description": {
         id: "workspaceForm.description",
-        required: false,
+        schema: pipe(string(), trim(), noControl(), codePointMax(500)),
         trim: true,
-        maxLength: 500,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         messages: {
             "max-length": "validation.descriptionTooLong",
             "control-character": "validation.controlCharacter",
@@ -256,19 +285,17 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "principal.name": {
         id: "principal.name",
-        required: true,
+        schema: pipe(
+            string(),
+            customCheck((value) => principalNameError(value)),
+        ),
         trim: false,
-        custom: principalNameError,
         messages: {
             required: "validation.principalNameRequired",
             whitespace: "validation.principalNameWhitespace",
             pattern: "validation.principalNamePattern",
         },
         hintKey: "validation.nameAllowed",
-        hint: {
-            zh: "允许：英文字母 / 中文汉字 / 数字，且不能以数字开头",
-            en: "Allowed: letters / Chinese characters / digits, not starting with a digit",
-        },
     },
     /**
      * The editable persona. Optional and free-form; the only hard constraint is
@@ -276,21 +303,16 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
      */
     "principal.systemPrompt": {
         id: "principal.systemPrompt",
-        required: false,
+        schema: pipe(string(), codePointMax(65_536)),
         trim: false,
-        maxLength: 65_536,
-        maxLengthUnit: "code-point",
         messages: {
             "max-length": "agentPrincipalDetail.personaTooLong",
         },
     },
     "agent.memoryId": {
         id: "agent.memoryId",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), noControl(), codePointMax(200)),
         trim: true,
-        maxLength: 200,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         messages: {
             required: "validation.fieldRequired",
             "max-length": "chat.guidanceErrorTooLong",
@@ -299,11 +321,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "agent.breakGlassReason": {
         id: "agent.breakGlassReason",
-        required: true,
+        schema: pipe(string(), trim(), nonEmpty(), noControl(), codePointMax(500)),
         trim: true,
-        maxLength: 500,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         messages: {
             required: "workspace.agentMemoryBreakGlassReasonRequired",
             "max-length": "chat.guidanceErrorTooLong",
@@ -312,9 +331,12 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     "agent.breakGlassConfirm": {
         id: "agent.breakGlassConfirm",
-        required: true,
+        schema: pipe(
+            string(),
+            trim(),
+            customCheck((value) => (value === "true" ? null : value ? "invalid" : "required")),
+        ),
         trim: true,
-        custom: (value) => (value === "true" ? null : value ? "invalid" : "required"),
         messages: {
             required: "validation.fieldRequired",
             invalid: "workspace.agentMemoryBreakGlassConfirm",
@@ -328,11 +350,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
      */
     "instance.auditFilter": {
         id: "instance.auditFilter",
-        required: false,
+        schema: pipe(string(), trim(), noControl(), codePointMax(64)),
         trim: true,
-        maxLength: 64,
-        maxLengthUnit: "code-point",
-        forbidControlCharacters: true,
         messages: {
             "max-length": "validation.nameTooLong",
             "control-character": "validation.controlCharacter",
@@ -340,12 +359,14 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
     username: {
         id: "username",
-        required: true,
+        schema: pipe(
+            string(),
+            customCheck((value) => {
+                const error = usernameError(value);
+                return error === "length" ? "max-length" : error;
+            }),
+        ),
         trim: false,
-        custom: (value) => {
-            const error = usernameError(value);
-            return error === "length" ? "max-length" : error;
-        },
         messages: {
             required: "validation.principalNameRequired",
             whitespace: "validation.principalNameWhitespace",
@@ -353,10 +374,6 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
             pattern: "validation.principalNamePattern",
         },
         hintKey: "register.usernameRule",
-        hint: {
-            zh: "英文字母 / 中文汉字 / 数字，且不能以数字开头",
-            en: "letters / Chinese characters / digits, not starting with a digit",
-        },
     },
     /**
      * 新建人类成员的邮箱。CP `POST /api/v1/users` 只把 `email` 列为必填，
@@ -365,10 +382,14 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
      */
     "orgMember.email": {
         id: "orgMember.email",
-        required: true,
+        schema: pipe(
+            string(),
+            trim(),
+            nonEmpty(),
+            maxLength(254, "max-length"),
+            regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "pattern"),
+        ),
         trim: true,
-        maxLength: 254,
-        pattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
         messages: {
             required: "orgMembers.createEmailRequired",
             pattern: "orgMembers.createEmailInvalid",
@@ -377,4 +398,7 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
     },
 };
 
-/** 扫描器与业务页共用的标记：受控输入接入共享校验器时带上规则 id。 */
+/** 有 helper text 的规则，供设置页按规则 id 取提示位（文案本体在 `messages/`）。 */
+export const FORM_RULE_HINTS = (Object.values(FORM_FIELD_RULES) as FieldRuleSpec[])
+    .filter((rule): rule is FieldRuleSpec & { hintKey: I18nKey } => rule.hintKey !== undefined)
+    .map((rule) => ({ ruleId: rule.id, hintKey: rule.hintKey }));

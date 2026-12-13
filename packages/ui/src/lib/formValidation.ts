@@ -1,46 +1,46 @@
 /**
- * 表单字段的**共享校验器**与规则表。
+ * 表单字段校验：把 `formFieldRules.ts` 的 valibot 判据接成组件可直接消费的状态。
  *
- * 为什么要有这一层：同一约束容易散落在三处 —— 输入框的 `pattern` / `maxlength`、
- * helper text 里的自然语言、提交函数里的 if。三者任何一处漂移，用户就会看到
- * 「提示写着规则、输入非法却没有任何反馈」。这里把规则收成**一份可执行表**：
- * - `FORM_FIELD_RULES` 是字段规则的单一来源（格式、长度、必填、重名预判、服务端错误码）；
- * - `validateField` / `validateForm` 在**每次输入**时求值，返回错误文案 key 与提交禁用态；
- * - `FORM_RULE_HINTS` 给 helper text 提供同源文案，`formValidation.spec.ts` 钉住
- *   i18n 里的 helper text 与规则表逐字一致（不一致即红）。
+ * <p>本文件只做三件产品层的事，判据一概不在这里：</p>
  *
- * 本地只做**能做的预判**（格式/长度/已加载集合内重名），服务端仍是最终权威。
- * `serverProblemToFieldIssue` 把服务端错误码折回同一规则，保证两侧结论指向同一个字段与
- * 同一条文案；本地预判永远不会替代服务端的唯一性检查。
+ * <ol>
+ *   <li>把 valibot 的 issue 折成 i18n 文案（`message` 就是 `FieldIssueCode`，未登记即抛）；</li>
+ *   <li>把「已输入 / 已 touched」变成「要不要显示红字」的开关（`showError`）；</li>
+ *   <li>把服务端错误码折回**同一份**规则表，让两侧对「哪个字段、说哪句话」结论一致。</li>
+ * </ol>
+ *
+ * <p>即时求值、没有 blur 门槛：非法值立即返回错误态并禁用提交；是否渲染红字才是 `showError`。</p>
  */
+import { safeParse } from "valibot";
 
-import type {
-    FieldIssueCode,
-    FieldRuleHint,
-    FieldRuleSpec,
-    FormFieldRuleId,
+import { hasOwn } from "./hasOwn";
+import {
+    FORM_FIELD_RULES,
+    type FieldIssueCode,
+    type FieldRuleSpec,
+    type FormFieldRuleId,
 } from "./formFieldRules";
-import { FORM_FIELD_RULES } from "./formFieldRules";
 import type { I18nKey } from "@/i18n/generated/I18nKey";
 
-export type {
-    FieldIssueCode,
-    FieldRuleHint,
-    FieldRuleSpec,
-    FormFieldRuleId,
-} from "./formFieldRules";
+export type { FieldIssueCode, FieldRuleSpec, FormFieldRuleId } from "./formFieldRules";
 export { FORM_FIELD_RULES } from "./formFieldRules";
 
+/** 受控输入接入共享校验器时带的标记。 */
 export const FORM_FIELD_ATTRIBUTE = "data-form-field";
 
-interface FieldValidationContext {
-    /** 已加载集合内的同名候选（调用方负责按 Provider/作用域过滤）。 */
-    existingValues?: readonly string[];
-    /**
-     * 是否已经与用户交互过。非法值无论 touched 与否都会禁用提交；未 touched 的空必填
-     * 字段不提前弹红字（但仍禁用提交）。
-     */
-    touched?: boolean;
+/** schema 的 issue `message` 只允许这几个值；用真值表做类型收窄，读侧不需要 `as`。 */
+const ISSUE_CODES = {
+    required: true,
+    whitespace: true,
+    invalid: true,
+    "max-length": true,
+    pattern: true,
+    "control-character": true,
+    duplicate: true,
+} satisfies Record<FieldIssueCode, true>;
+
+function isFieldIssueCode(value: string): value is FieldIssueCode {
+    return hasOwn(ISSUE_CODES, value);
 }
 
 export interface FieldIssue {
@@ -53,16 +53,16 @@ export interface FieldValidation {
     valid: boolean;
     issues: FieldIssue[];
     primaryIssue: FieldIssue | null;
-    /** 非空且合法时可直接提交的规范化值（label 会 trim；其余原样返回）。 */
     normalizedValue: string;
-    /** 非法值 ⇒ true，调用方据此禁用提交。 */
     submitDisabled: boolean;
     /** 是否应显示字段错误态（非法 + 已输入或已 touched）。 */
     showError: boolean;
 }
 
-function codePointLength(value: string): number {
-    return Array.from(value).length;
+interface FieldValidationContext {
+    /** 同作用域内已有的值，供规则表声明了 `unique` 的字段判重。 */
+    existingValues?: readonly string[];
+    touched?: boolean;
 }
 
 function issueFor(rule: FieldRuleSpec, code: FieldIssueCode): FieldIssue {
@@ -87,18 +87,6 @@ function serverDuplicateMessageKey(rule: FieldRuleSpec): I18nKey {
     return key;
 }
 
-function measureLength(rule: FieldRuleSpec, value: string): number {
-    return rule.maxLengthUnit === "code-point" ? codePointLength(value) : value.length;
-}
-
-/**
- * 即时求值（没有 blur 门槛）：非法值立即返回错误态与禁用提交。
- *
- * 空必填值也会禁用提交；是否渲染红字由 `showError` 决定（未 touched 的空字段不提前弹）。
- */
-// eslint-disable-next-line no-control-regex -- 这里就是要拦 C0/C1 与 Unicode 行/段分隔符
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f\u2028\u2029]/;
-
 export function validateField(
     ruleId: FormFieldRuleId,
     value: unknown,
@@ -110,24 +98,14 @@ export function validateField(
     const candidate = rule.trim ? raw.trim() : raw;
     const issues: FieldIssue[] = [];
 
-    if (rule.custom) {
-        const customCode = rule.custom(candidate);
-        if (customCode) issues.push(issueFor(rule, customCode));
-    } else {
-        if (!candidate) {
-            if (rule.required) issues.push(issueFor(rule, "required"));
-        } else {
-            if (rule.forbidControlCharacters && CONTROL_CHARACTERS.test(candidate)) {
-                issues.push(issueFor(rule, "control-character"));
-            } else if (
-                rule.maxLength !== undefined &&
-                measureLength(rule, candidate) > rule.maxLength
-            ) {
-                issues.push(issueFor(rule, "max-length"));
-            } else if (rule.pattern && !rule.pattern.test(candidate)) {
-                issues.push(issueFor(rule, "pattern"));
-            }
+    // 一个字段只提示一句话：只取管道里最靠前的失败项，不让多条判据叠成多条红字。
+    const parsed = safeParse(rule.schema, raw, { abortPipeEarly: true });
+    if (!parsed.success) {
+        const message = parsed.issues[0]?.message ?? "";
+        if (!isFieldIssueCode(message)) {
+            throw new Error(`Form rule ${rule.id} emitted unknown issue code: ${message}`);
         }
+        issues.push(issueFor(rule, message));
     }
 
     if (rule.unique && candidate) {
@@ -223,10 +201,3 @@ export function serverProblemToFieldIssue(problem: ServerFieldProblem): ServerFi
     }
     return null;
 }
-
-/** 规则表声明的 helper text（i18n 的 key + 逐字文案；测试钉住两侧一致）。 */
-export const FORM_RULE_HINTS = (Object.values(FORM_FIELD_RULES) as FieldRuleSpec[])
-    .filter((rule): rule is typeof rule & { hintKey: string; hint: FieldRuleHint } =>
-        Boolean(rule.hintKey && rule.hint),
-    )
-    .map((rule) => ({ ruleId: rule.id, hintKey: rule.hintKey, hint: rule.hint }));
