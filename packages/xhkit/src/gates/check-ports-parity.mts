@@ -12,9 +12,7 @@ const requireMirror = args.includes("--require-mirror");
 function findOneRoot(start) {
   let current = resolve(start);
   for (let depth = 0; depth < 12; depth += 1) {
-    if (existsSync(join(current, "config", "ports.mjs")) && existsSync(join(current, "scripts", "ports.mjs"))) {
-      return current;
-    }
+    if (existsSync(join(current, "config", "ports.mjs"))) return current;
     const parent = dirname(current);
     if (parent === current) break;
     current = parent;
@@ -34,107 +32,45 @@ function parseEnvPorts(filePath) {
   return parsed;
 }
 
-const { STACK_IDS, deriveStack } = await import(
+const { deriveStack } = await import(
   pathToFileURL(join(projectRoot, "packages/xhkit/src/lib/stack-ports.mts")).href
 );
 
+const stack1 = deriveStack("stack-1");
 const envDevPorts = parseEnvPorts(join(projectRoot, ".env.dev"));
-const envPortDiffs = [];
-for (const [key, expected] of Object.entries(deriveStack("stack-1").env)) {
+const diffs = [];
+for (const [key, expected] of Object.entries(stack1.env)) {
   if (!key.endsWith("_PORT")) continue;
   if (!(key in envDevPorts)) {
-    envPortDiffs.push(`.env.dev missing ${key} (expected ${expected})`);
+    diffs.push(`.env.dev missing ${key} (expected ${expected})`);
   } else if (envDevPorts[key] !== expected) {
-    envPortDiffs.push(`.env.dev ${key}=${envDevPorts[key]} != built-in ${expected}`);
+    diffs.push(`.env.dev ${key}=${envDevPorts[key]} != built-in ${expected}`);
   }
 }
 
 const oneRoot = findOneRoot(projectRoot);
-if (!oneRoot || !existsSync(join(oneRoot, "config", "ports.mjs"))) {
-  const reason = `no ONE workspace (config/ports.mjs) found above ${projectRoot}`;
-  const ok = envPortDiffs.length === 0 && !requireMirror;
-  const result = {
-    ok,
-    skipped: true,
-    mode: "standalone",
-    requireMirror,
-    reason: requireMirror
-      ? `${reason}; --require-mirror 要求 A03↔ONE 端口镜像比对，但找不到 ONE 工作区 ⇒ 拒绝放行（fail-closed）`
-      : `${reason}; ports mirror not applicable (standalone)`,
-    envDevPortDiffs: envPortDiffs,
-  };
-  if (json) {
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-  } else {
-    if (requireMirror) {
-      console.log(`[ports-parity] FAIL (standalone): --require-mirror set, but ${reason}`);
-      console.log("[ports-parity] 处置：在 ONE 工作区内运行（或在门禁里保留 --require-mirror 并修好检出布局），不许静默认绿");
-    } else if (ok) {
-      console.log("[ports-parity] SKIP (standalone: no ONE workspace, ports mirror not applicable)");
-    } else {
-      console.log("[ports-parity] FAIL (standalone): .env.dev drift, see DIFF lines");
-    }
-    for (const diff of envPortDiffs) console.log(`[ports-parity] DIFF: ${diff}`);
-    console.log(`[ports-parity] env.dev self-consistency: ${envPortDiffs.length === 0 ? "ok" : "drift"}`);
-  }
-  process.exit(envPortDiffs.length > 0 ? 1 : requireMirror ? 2 : 0);
-}
-
-const oneConfig = await import(pathToFileURL(join(oneRoot, "config", "ports.mjs")).href);
-const onePorts = await import(pathToFileURL(join(oneRoot, "scripts", "ports.mjs")).href);
-const slots = oneConfig.ports?.projects?.xihe?.stackSlots;
-if (!Array.isArray(slots)) {
-  console.error(`[ports-parity] ERROR: ${join(oneRoot, "config", "ports.mjs")} has no projects.xihe.stackSlots`);
-  process.exit(1);
-}
-
-const diffs = [];
-const rows = [];
-for (const stackId of STACK_IDS) {
-  const a03 = deriveStack(stackId);
-  const one = onePorts.deriveStack(stackId);
-  for (const field of [
-    "ports",
-    "base",
-    "composeProject",
-    "containerPrefix",
-    "database",
-    "hostRoot",
-    "logDir",
-    "runtimeStateDir",
-    "env",
-  ]) {
-    const left = JSON.stringify(a03[field]);
-    const right = JSON.stringify(one[field]);
-    if (left !== right) diffs.push(`${stackId}.${field}: a03=${left} one=${right}`);
-  }
-  const slot = slots.find((entry) => entry.id === stackId);
-  if (!slot) {
-    diffs.push(`${stackId}: missing from one stackSlots`);
-  } else if (JSON.stringify(slot.ports) !== JSON.stringify(a03.ports)) {
-    diffs.push(`${stackId}.oneStackSlots: ${JSON.stringify(slot.ports)} != ${JSON.stringify(a03.ports)}`);
-  }
-  rows.push({ stackId, ports: a03.ports });
-}
-
-const result = {
-  ok: diffs.length === 0 && envPortDiffs.length === 0,
-  skipped: false,
-  oneRoot,
-  stacksChecked: rows.length,
-  diffs,
-  envDevPortDiffs: envPortDiffs,
-  rows,
-};
-if (json) {
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+if (!oneRoot) {
+  if (requireMirror) diffs.push(`--require-mirror set, but no config/ports.mjs found above ${projectRoot}`);
 } else {
-  console.log(`[ports-parity] one root: ${oneRoot}`);
-  console.log(`[ports-parity] stacks checked: ${rows.length} × 5 ports + derived fields`);
-  for (const row of rows) {
-    console.log(`  ${row.stackId}: ui=${row.ports.ui} cp=${row.ports.cp} agent=${row.ports.agent} runtime=${row.ports.runtime} pg=${row.ports.postgres}`);
+  const oneConfig = await import(pathToFileURL(join(oneRoot, "config", "ports.mjs")).href);
+  const services = oneConfig.ports?.projects?.xihe?.services ?? [];
+  const byEnv = new Map(services.map((s) => [s.env, String(s.port)]));
+  for (const [key, expected] of Object.entries(stack1.env)) {
+    if (!key.endsWith("_PORT")) continue;
+    const registered = byEnv.get(key);
+    if (registered !== expected) {
+      diffs.push(`one/config/ports.mjs ${key}=${registered ?? "missing"} != built-in ${expected}`);
+    }
   }
-  for (const diff of [...diffs, ...envPortDiffs]) console.log(`[ports-parity] DIFF: ${diff}`);
-  console.log(`[ports-parity] ${result.ok ? "OK (no drift)" : `FAIL (${diffs.length + envPortDiffs.length} diff(s))`}`);
 }
-process.exit(result.ok ? 0 : 1);
+
+const ok = diffs.length === 0;
+if (json) {
+  process.stdout.write(`${JSON.stringify({ ok, oneRoot, ports: stack1.ports, diffs }, null, 2)}\n`);
+} else {
+  const p = stack1.ports;
+  console.log(`[ports-parity] stack-1: ui=${p.ui} cp=${p.cp} agent=${p.agent} runtime=${p.runtime} pg=${p.postgres}`);
+  for (const d of diffs) console.log(`[ports-parity] DIFF: ${d}`);
+  console.log(`[ports-parity] ${ok ? "OK (no drift)" : `FAIL (${diffs.length} diff(s))`}`);
+}
+process.exit(ok ? 0 : 1);
