@@ -34,7 +34,17 @@ const i18n = createI18n({
                 approvalResolvedElsewhereDraftKept:
                     "Your draft is kept; you can copy it, but submitting is disabled.",
             },
-            common: { close: "Close", saving: "Saving..." },
+            // 动作类别词表（`src/lib/actionClassLabels.ts` 的 ACTION_VERB_KEYS）：
+            // 卡片在 first screen 就渲染它们，夹具缺键会显示裸键（`expectNoRawI18nKey` 的判据）。
+            common: {
+                close: "Close",
+                saving: "Saving...",
+                actionClassRead: "Read",
+                actionClassWrite: "Write",
+                actionClassExecute: "Execute",
+                actionClassDelete: "Delete",
+                actionClassManage: "Manage",
+            },
             chat: {
                 approvalDispatchUnknown:
                     "Recovery retry required: the previous approval dispatch did not report a result. Choose a decision to retry it; no decision is sent automatically.",
@@ -551,7 +561,8 @@ describe("ApprovalModal (part 1/2)", () => {
         expect(wrapper.find('[data-testid="approval-tool"]').text()).toBe("write_file");
         expect(wrapper.find('[data-testid="approval-action"]').text()).toContain("write file");
         expect(wrapper.find('[data-testid="approval-details"]').text()).toContain("/test.txt");
-        expect(wrapper.find('[data-testid="approval-evidence-action-class"]').text()).toBe("write");
+        // 证据行按动作类别词表渲染（`actionClassLabel`），不是机器码：夹具补齐文案后这里就是 "Write"。
+        expect(wrapper.find('[data-testid="approval-evidence-action-class"]').text()).toBe("Write");
         expect(wrapper.find('[data-testid="approval-evidence-shape"]').text()).toBe("Structured");
         expect(wrapper.find('[data-testid="approval-evidence-matched-rule"]').text()).toBe(
             "write:/test.txt",

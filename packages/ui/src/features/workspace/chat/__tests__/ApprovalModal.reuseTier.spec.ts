@@ -34,7 +34,17 @@ const i18n = createI18n({
                 approvalResolvedElsewhereDraftKept:
                     "Your draft is kept; you can copy it, but submitting is disabled.",
             },
-            common: { close: "Close", saving: "Saving..." },
+            // 动作类别词表（`src/lib/actionClassLabels.ts` 的 ACTION_VERB_KEYS）：
+            // 卡片在 first screen 就渲染它们，夹具缺键会显示裸键（`expectNoRawI18nKey` 的判据）。
+            common: {
+                close: "Close",
+                saving: "Saving...",
+                actionClassRead: "Read",
+                actionClassWrite: "Write",
+                actionClassExecute: "Execute",
+                actionClassDelete: "Delete",
+                actionClassManage: "Manage",
+            },
             chat: {
                 approvalDispatchUnknown:
                     "Recovery retry required: the previous approval dispatch did not report a result. Choose a decision to retry it; no decision is sent automatically.",
