@@ -6,7 +6,8 @@
     "correctness": "error"
   },
   "rules": {
-    "no-undef": "error"
+    "no-undef": "error",
+    "max-lines": ["error", { "max": 500 }]
   },
   "ignorePatterns": [
     "packages/xhkit/src/gates/vendored/**",

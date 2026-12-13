@@ -1,131 +1,12 @@
-import { CliError, confirmAction, getApiBase, requestJson, requireOption } from './provider.mts';
+import { CliError, confirmAction, requestJson, requireOption } from './provider.mts';
 import { writeExportFile } from './config-export.mts';
-import { TOKEN_ENV, tokenEntryFor } from './token-store.mts';
 
-const OPERATOR_TOKEN_ENV = 'XIHE_OPERATOR_TOKEN';
-const DEFAULT_BATCH_SIZE = 50;
-const DEFAULT_MAX_BATCHES = 200;
-const MAX_BATCH_SIZE = 500;
-
-export const ROTATION_STATUS_PATH = '/internal/v1/credentials/rotation/status';
-export const ROTATION_RUNS_PATH = '/internal/v1/credentials/rotation/runs';
 export const CREDENTIALS_PATH = '/api/v1/credentials';
 
 const CREDENTIAL_VIEW_FIELDS = [
   'id', 'label', 'kind', 'deliveryTier', 'ownerType', 'ownerId',
   'status', 'fingerprint', 'revision', 'referenceCount', 'createdAt', 'replacedAt',
 ];
-
-/**
- * Credential rotation accepts exactly two identities: the stack-scoped
- * operator token, or an administrator JWT (`XIHE_TOKEN` or the CLI auth
- * cache). The shared `XIHE_CP_API_TOKEN` is never read here: CP's
- * rotation surface rejects service tokens by design.
- */
-export function readRotationToken(env, { apiBase = getApiBase(env) }: any = {}) {
-  const operatorToken = (env[OPERATOR_TOKEN_ENV] ?? '').trim();
-  if (operatorToken) return operatorToken;
-
-  const adminToken = (env[TOKEN_ENV] ?? '').trim();
-  if (adminToken) return adminToken;
-
-  const cached: any = tokenEntryFor(env, apiBase);
-  if (cached.kind === 'hit') return cached.token;
-
-  throw new CliError(
-    'MISSING_ROTATION_CREDENTIAL',
-    `Set ${OPERATOR_TOKEN_ENV} to this stack's operator token, or authenticate as an instance `
-      + `administrator (${TOKEN_ENV} or \`xihe auth login\`) before rotating credentials.`,
-  );
-}
-
-function parsePositiveInt(value, flag, fallback) {
-  if (value === undefined) return fallback;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_BATCH_SIZE) {
-    throw new CliError('INVALID_ARGUMENT', `${flag} must be an integer between 1 and ${MAX_BATCH_SIZE}.`);
-  }
-  return parsed;
-}
-
-/**
- * `credential rotate` — ring completeness check, batched re-encryption until no row is
- * pending, then the retirement check (per-version counts must reach zero before an old key
- * is removed).
- */
-export async function rotateCredentials({ env, fetchImpl = fetch, options = {}, stdout = process.stdout }: any) {
-  const apiBase = getApiBase(env);
-  const token = readRotationToken(env, { apiBase });
-  const batchSize = parsePositiveInt(options['--batch-size'], '--batch-size', DEFAULT_BATCH_SIZE);
-  const maxBatches = parsePositiveInt(options['--max-batches'], '--max-batches', DEFAULT_MAX_BATCHES);
-  const dryRun = options['--dry-run'] === true;
-
-  const status = await requestJson(ROTATION_STATUS_PATH, { apiBase, fetchImpl, token });
-  const missingVersions = Object.keys(status?.pendingByVersion ?? {})
-    .filter((version) => !(status?.ringVersions ?? []).includes(version));
-  if (missingVersions.length > 0) {
-    throw new CliError(
-      'KEY_RING_INCOMPLETE',
-      `Pending key version(s) ${missingVersions.join(', ')} are missing from the key ring; `
-        + 'extend cp.credentials.key-ring (old + new, current=new) and restart CP first.',
-      { missingVersions },
-    );
-  }
-  if (dryRun || status.pendingTotal === 0) {
-    return {
-      dryRun,
-      rounds: 0,
-      totals: { migrated: 0, conflicts: 0, failures: 0 },
-      status,
-    };
-  }
-
-  const totals = { migrated: 0, conflicts: 0, failures: 0 };
-  let current = status;
-  let rounds = 0;
-  while (current.pendingTotal > 0) {
-    if (rounds >= maxBatches) {
-      throw new CliError(
-        'ROTATION_INCOMPLETE',
-        `Rotation stopped after ${maxBatches} batch(es) with ${current.pendingTotal} row(s) pending; ` +
-          'triage failures (if any) and re-run to continue.',
-        { pendingTotal: current.pendingTotal },
-      );
-    }
-    const batch = await requestJson(ROTATION_RUNS_PATH, {
-      apiBase,
-      fetchImpl,
-      token,
-      method: 'POST',
-      body: { batchSize },
-    });
-    rounds += 1;
-    totals.migrated += batch?.migrated ?? 0;
-    totals.conflicts += batch?.conflicts ?? 0;
-    totals.failures += batch?.failures ?? 0;
-    stdout.write(
-      `Batch ${rounds}: migrated=${batch?.migrated ?? 0} conflicts=${batch?.conflicts ?? 0} `
-        + `failures=${batch?.failures ?? 0} remaining=${batch?.remaining ?? 'unknown'}\n`,
-    );
-    if ((batch?.migrated ?? 0) === 0 && (batch?.conflicts ?? 0) === 0
-        && (batch?.failures ?? 0) > 0 && (batch?.remaining ?? 0) > 0) {
-      throw new CliError(
-        'ROTATION_STALLED',
-        `Rotation stalled with ${batch.remaining} row(s) pending and no progress in the current batch `
-          + '(every scanned row failed to decrypt); triage those rows before retrying.',
-        { remaining: batch.remaining },
-      );
-    }
-    current = await requestJson(ROTATION_STATUS_PATH, { apiBase, fetchImpl, token });
-  }
-  return {
-    dryRun: false,
-    rounds,
-    totals,
-    status: current,
-    retireReady: current.pendingTotal === 0,
-  };
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // User-facing credential surface
@@ -563,58 +444,13 @@ export async function runCredentialReveal({
   };
 }
 
-// Human-readable rendering for the credential group. `printResult` calls this
-// before the generic branches so `--json` stays the single machine contract.
-export function formatCredentialResult(data) {
-  const lines = [];
-  switch (data?.kind) {
-    case 'credential-list':
-      lines.push(`${data.count} credential(s)`);
-      for (const credential of data.credentials) {
-        lines.push(`  ${credential.id} ${credential.kind} ${credential.ownerType}:${credential.ownerId} `
-          + `label=${JSON.stringify(credential.label)} status=${credential.status} revision=${credential.revision} `
-          + `refs=${credential.referenceCount ?? 0} fingerprint=${credential.fingerprint ?? 'unknown'}`);
-      }
-      return lines.join('\n');
-    case 'credential-references':
-      lines.push(`credential ${data.credentialId}: ${data.references.length} reference(s)`);
-      for (const reference of data.references) {
-        lines.push(`  ${reference.source} ${reference.subjectType}:${reference.subjectId} `
-          + `${reference.actionClass}@${reference.resource}`);
-      }
-      return lines.join('\n');
-    case 'credential-events':
-      lines.push(`credential ${data.credentialId}: ${data.events.length} event(s)`);
-      for (const event of data.events) {
-        lines.push(`  ${event.createdAt ?? 'unknown'} ${event.eventType} actor=${event.actor ?? 'unknown'}`);
-      }
-      return lines.join('\n');
-    case 'credential-precheck':
-      lines.push(`precheck: ${data.uncovered.length} uncovered permission(s)`);
-      for (const item of data.uncovered) lines.push(`  ${item}`);
-      return lines.join('\n');
-    case 'credential-created':
-    case 'credential-replaced': {
-      const c = data.credential;
-      lines.push(`${data.kind === 'credential-created' ? 'created' : 'replaced'} credential ${c.id} `
-        + `kind=${c.kind} owner=${c.ownerType}:${c.ownerId} status=${c.status} revision=${c.revision}`);
-      return lines.join('\n');
-    }
-    case 'credential-delete':
-      lines.push(`deleted credential ${data.credentialId}; references before=${data.previewReferences.length} `
-        + `reported=${data.references.length}`);
-      return lines.join('\n');
-    case 'credential-bindings':
-      lines.push(`${data.action} credential=${data.credentialId} workspace=${data.workspaceId} `
-        + `agents=${data.agentPrincipalIds.length} bound=${data.bound}`);
-      return lines.join('\n');
-    case 'credential-reveal':
-      if (data.mode === 'file') {
-        lines.push(`revealed credential ${data.credentialId} to ${data.file.path} (${data.file.bytes} bytes, revision=${data.revision ?? 'unknown'})`);
-        return lines.join('\n');
-      }
-      return null; // stdout mode prints the raw value in printResult
-    default:
-      return null;
-  }
-}
+
+// Rotation and human-readable rendering live in dedicated modules; re-exported
+// here so `./credential.mts` stays the single import surface for callers.
+export {
+  ROTATION_RUNS_PATH,
+  ROTATION_STATUS_PATH,
+  readRotationToken,
+  rotateCredentials,
+} from './credential-rotation.mts';
+export { formatCredentialResult } from './credential-format.mts';

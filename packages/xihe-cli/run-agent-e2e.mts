@@ -12,7 +12,7 @@
  * Provisional outcomes are reported as their own exit code — never as a pass.
  */
 import { pathToFileURL } from 'node:url';
-import { CliError, parseOptions } from './provider.mts';
+import { CliError, createDataClient, parseOptions } from './provider.mts';
 import { discoverDrivePrincipal } from './drive.mts';
 import { bindingRequestBody, resolveSessionBinding } from './session-binding.mjs';
 import { runPersonalLifecycleProbe, runResourceLimitProbe, runWorkspaceLifecycleProbe } from './verify.mts';
@@ -79,45 +79,6 @@ function summarize({ exitCode, data, error, apiBase, workspaceId }: any) {
 function summaryLine(summary) {
   return `[agent-e2e] exit=${summary.exitCode} ${summary.label}`
     + `  a5=${summary.a5} a6=${summary.a6}  cp=${summary.cp} ws=${summary.workspaceId} at=${summary.at}`;
-}
-
-function createClient({ apiBase, fetchImpl, token, workspaceId }: any) {
-  return {
-    async call(method, pathname, { body, timeoutMs = 10_000 }: any = {}) {
-      const headers: any = { Authorization: `Bearer ${token}` };
-      if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
-      if (body !== undefined) headers['Content-Type'] = 'application/json';
-      let response;
-      try {
-        response = await fetchImpl(`${apiBase}${pathname}`, {
-          method,
-          headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (error) {
-        const aborted = error?.name === 'AbortError' || error?.name === 'TimeoutError';
-        return {
-          status: 0,
-          body: null,
-          code: aborted ? 'REQUEST_TIMEOUT' : 'CONNECTION_FAILED',
-          retryAfter: null,
-        };
-      }
-      let text = '';
-      try { text = await response.text(); } catch { /* status carries the result */ }
-      let parsed = null;
-      if (text.trim() !== '') {
-        try { parsed = JSON.parse(text); } catch { parsed = null; }
-      }
-      return {
-        status: response.status,
-        body: parsed,
-        code: typeof parsed?.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(parsed.code) ? parsed.code : null,
-        retryAfter: response.headers?.get?.('retry-after') ?? null,
-      };
-    },
-  };
 }
 
 async function login({ apiBase, fetchImpl, email, password }: any) {
@@ -192,7 +153,10 @@ export async function runAgentE2E({ env, fetchImpl = fetch, options }: any) {
   };
 
   const token = await login({ apiBase, fetchImpl, email, password });
-  const client = createClient({ apiBase, fetchImpl, token, workspaceId });
+  const client = createDataClient({
+    apiBase, fetchImpl, token, workspaceId,
+    authorization: 'always', workspaceMode: 'if-set',
+  });
 
   // Gate 1: the principal listing face exists. CP ignores unknown query params, so a
   // ?scope=PERSONAL probe would answer 200 even on a CP without the contract (fake green).

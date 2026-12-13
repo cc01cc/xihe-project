@@ -12,44 +12,10 @@
  * Exit codes: 0 ready · 1 failure · 2 usage error. Never prints tokens or the apiKey.
  */
 import { pathToFileURL } from 'node:url';
-import { CliError } from './provider.mts';
+import { CliError, createDataClient } from './provider.mts';
 
 function usageError(message) {
   return new CliError('INVALID_ARGUMENT', message, {}, 2);
-}
-
-function createClient({ apiBase, fetchImpl, token, workspaceId }) {
-  return {
-    async call(method, pathname, { body } = {}) {
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        'X-Workspace-Id': workspaceId,
-      };
-      let response;
-      try {
-        response = await fetchImpl(`${apiBase}${pathname}`, {
-          method,
-          headers,
-          body: body === undefined ? undefined : JSON.stringify(body),
-          signal: AbortSignal.timeout(15_000),
-        });
-      } catch (error) {
-        const aborted = error?.name === 'AbortError' || error?.name === 'TimeoutError';
-        throw new CliError(aborted ? 'REQUEST_TIMEOUT' : 'CONNECTION_FAILED', `Could not reach CP for ${method} ${pathname}.`, {}, 1);
-      }
-      const text = await response.text().catch(() => '');
-      let parsed = null;
-      if (text.trim() !== '') {
-        try { parsed = JSON.parse(text); } catch { parsed = null; }
-      }
-      return {
-        status: response.status,
-        body: parsed,
-        code: typeof parsed?.code === 'string' ? parsed.code : null,
-      };
-    },
-  };
 }
 
 async function login({ apiBase, fetchImpl, email, password }) {
@@ -87,7 +53,13 @@ export async function prepareConnection({ env, fetchImpl = fetch, options }) {
   const model = String(options['--model'] ?? 'fake-openai').trim();
 
   const token = await login({ apiBase, fetchImpl, email, password });
-  const client = createClient({ apiBase, fetchImpl, token, workspaceId });
+  // This preflight is the one former copy that throws on a transport failure and sends
+  // the JSON content type on every call (including GET); both stay explicit here.
+  const client = createDataClient({
+    apiBase, fetchImpl, token, workspaceId,
+    authorization: 'always', workspaceMode: 'always', jsonContentType: 'always',
+    timeoutMs: 15_000, transportError: 'throw', codePattern: null,
+  });
   const baseUrl = `http://127.0.0.1:${fakeLlmPort}/openai/v1`;
 
   const listed = expectOk(await client.call('GET', '/api/v1/provider-connections'), 'connection listing');

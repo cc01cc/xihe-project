@@ -1,4 +1,4 @@
-import { CliError, parseOptions } from './provider.mts';
+import { CliError, parseOptions, parsePositiveInt } from './provider.mts';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
@@ -319,15 +319,6 @@ export async function disableAgent({ apiBase, fetchImpl, token, options }: any) 
   return { kind: 'agent-disabled', principalId, alreadyDisabled: false };
 }
 
-function parsePositiveInt(raw, flag) {
-  const text = String(raw ?? '').trim();
-  if (/^(none|null)$/i.test(text)) return null;
-  if (!/^\d+$/.test(text) || Number(text) <= 0) {
-    throw usageError(`${flag} must be a positive integer or "none".`);
-  }
-  return Number(text);
-}
-
 /**
  * Walk `provider limit set` args in order so `--model p:m` starts a per-model limit
  * block: the following `--max-inflight/--max-queue/--tokens/--window` apply to it.
@@ -340,10 +331,10 @@ export function parseLimitArgs(args) {
   let currentModel = null;
   const setGlobalOrModel = (key, flag, value) => {
     if (currentModel) {
-      currentModel[key] = parsePositiveInt(value, flag);
+      currentModel[key] = parsePositiveInt(value, flag, { allowNone: true });
     } else {
       if (Object.hasOwn(values, key)) throw usageError(`${flag} was provided more than once.`);
-      values[key] = parsePositiveInt(value, flag);
+      values[key] = parsePositiveInt(value, flag, { allowNone: true });
     }
   };
   for (let index = 0; index < args.length; index += 1) {

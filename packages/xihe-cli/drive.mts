@@ -29,41 +29,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CODES, VERDICTS, createReceipt, validateReceipt } from '../../packages/xhkit/src/lib/gate-receipt.mts';
-import { CliError, login, parseOptions } from './provider.mts';
+import { CODES } from '../../packages/xhkit/src/lib/gate-receipt.mts';
+import { CliError, createDataClient, login, parseOptions } from './provider.mts';
 import { bindingRequestBody, resolveSessionBinding } from './session-binding.mjs';
+import { commandLine, driveReceiptDir, finalizeDriveReceipt } from './drive-receipt.mts';
+import {
+    openEventStream, pollRunToTerminal, SETTLE_MS, TERMINAL_SUCCESS,
+} from './drive-stream.mts';
 
 const projectRoot = fileURLToPath(new URL('../../', import.meta.url));
 
-/** drive receipt 的 gate 名。**故意**不在 `GATES` 里 —— 它不是门。 */
-export const DRIVE_GATE = 'drive-chat';
-
-/**
- * gate receipts 之外**唯一**允许的落点。挪动它会 poison 门批次（见文件头）。
- * @returns {string} 绝对路径
- */
-export function driveReceiptDir(root = projectRoot) {
-    return path.join(root, '.tmp', 'xh', 'receipts', 'drive');
-}
-
 const DEFAULT_TIMEOUT_SECONDS = 180;
 const MAX_TIMEOUT_SECONDS = 3600;
-const POLL_INTERVAL_MS = 500;
-const SSE_CONNECT_TIMEOUT_MS = 10_000;
-const SSE_BUFFER_LIMIT = 256 * 1024;
-/** 终态之后再看多久事件（事件可能比 run 状态晚到一帧）。0 事件时用满，有事件立刻退出。 */
-const SETTLE_MS = 1_000;
-/** 事件名样本上限：receipt 要能读，不能把整条流倒进去。 */
-const MAX_EVENT_SAMPLES = 40;
-
-// ChatRunRepository：active = accepted/queued/running/streaming/awaiting_approval/dispatching，
-// terminal = 下面这五个（与 xihe-cli/verify.mjs:22 同一口径；那边未导出，故此处重复常量 ——
-// 权威定义在 CP 侧，两处都只是读它）。
-const TERMINAL_STATUSES = new Set(['succeeded', 'failed', 'partial', 'ambiguous', 'cancelled']);
-const TERMINAL_SUCCESS = 'succeeded';
-
-/** 共享校验器「未知门」那一类问题的文案形态。白名单只减这一种，且只在 gate === DRIVE_GATE 时减。 */
-const UNKNOWN_GATE_PROBLEM = /^未知门 /;
 
 function usageError(message) {
     // 4th arg absent: INVALID_ARGUMENT maps to exit 2 (provider.mjs#exitCodeFor).
@@ -157,289 +134,6 @@ export async function discoverDrivePrincipal({ client, workspaceId }: any) {
     };
 }
 
-/** 与 run-agent-e2e/verify 同形的瘦客户端：HTTP 失败变成**数据**而不是异常（判据要落进 receipt）。 */
-function createClient({ apiBase, fetchImpl, token, workspaceId }: any) {
-    return {
-        async call(method, pathname, { body, timeoutMs = 10_000 }: any = {}) {
-            const headers = { Authorization: `Bearer ${token}` };
-            if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
-            if (body !== undefined) headers['Content-Type'] = 'application/json';
-            let response;
-            try {
-                response = await fetchImpl(`${apiBase}${pathname}`, {
-                    method,
-                    headers,
-                    body: body === undefined ? undefined : JSON.stringify(body),
-                    signal: AbortSignal.timeout(timeoutMs),
-                });
-            } catch (error) {
-                const aborted = error?.name === 'AbortError' || error?.name === 'TimeoutError';
-                return { status: 0, body: null, code: aborted ? 'REQUEST_TIMEOUT' : 'CONNECTION_FAILED', detail: null };
-            }
-            let text = '';
-            try { text = await response.text(); } catch { /* 状态码已经带结论 */ }
-            let parsed = null;
-            if (text.trim() !== '') {
-                try { parsed = JSON.parse(text); } catch { parsed = null; }
-            }
-            return {
-                status: response.status,
-                body: parsed,
-                code: typeof parsed?.code === 'string' && /^[A-Z0-9_]{1,80}$/.test(parsed.code) ? parsed.code : null,
-                // RFC 9457 problem detail（有界快照）——绑定校验失败时 receipt 要能给出可读原因。
-                detail: typeof parsed?.detail === 'string' ? parsed.detail.slice(0, 200) : null,
-            };
-        },
-    };
-}
-
-/**
- * 开一条会话 SSE 并持续计数。
- *
- * <p>必须**持续读**（而不是只读到 `connected` 就撒手）：不读则背压让后续帧堆在 TCP 里，
- * 「事件数」会系统性偏小 —— 而事件数正是本命令的假绿判据。</p>
- *
- * @returns {Promise<{connected: boolean, reason: string|null,
- *                    stop: () => Promise<number>, snapshot: () => {frames: number, names: string[]}}>}
- */
-async function openEventStream({
-    apiBase, fetchImpl, token, workspaceId, sessionId, sleep,
-    connectTimeoutMs = SSE_CONNECT_TIMEOUT_MS, now = Date.now,
-}: any) {
-    const controller = new AbortController();
-    const headers = { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' };
-    if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
-    let response;
-    try {
-        response = await fetchImpl(
-            `${apiBase}/api/v1/events?sessionId=${encodeURIComponent(sessionId)}`,
-            { headers, signal: controller.signal },
-        );
-    } catch (error) {
-        const aborted = error?.name === 'AbortError' || error?.name === 'TimeoutError';
-        return {
-            connected: false,
-            reason: aborted ? 'SSE_CONNECT_TIMEOUT' : 'SSE_CONNECT_FAILED',
-            stop: async () => 0,
-            snapshot: () => ({ frames: 0, names: [] }),
-        };
-    }
-    if (!response.ok || !response.body) {
-        try { controller.abort(); } catch { /* 已关 */ }
-        return {
-            connected: false,
-            reason: `SSE_HTTP_${response.status}`,
-            stop: async () => 0,
-            snapshot: () => ({ frames: 0, names: [] }),
-        };
-    }
-
-    const state = { frames: 0, names: [], connected: false };
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let eventName = null;
-    let dataLines = [];
-    const dispatch = () => {
-        if (dataLines.length === 0 && eventName === null) return;
-        const name = eventName ?? 'message';
-        if (name === 'connected') {
-            // CP 连上时先发一条合成事件（ChatController.java:506）：它证明「流开了」，
-            // 不证明「run 干了活」，故不计入事件数。
-            state.connected = true;
-        } else {
-            state.frames += 1;
-            if (state.names.length < MAX_EVENT_SAMPLES) state.names.push(name);
-        }
-        eventName = null;
-        dataLines = [];
-    };
-    const feed = (line) => {
-        if (line.startsWith(':')) return; // heartbeat 注释行
-        if (line === '') { dispatch(); return; }
-        const colon = line.indexOf(':');
-        const field = colon === -1 ? line : line.slice(0, colon);
-        let value = colon === -1 ? '' : line.slice(colon + 1);
-        if (value.startsWith(' ')) value = value.slice(1);
-        if (field === 'event') eventName = value;
-        else if (field === 'data') dataLines.push(value);
-    };
-
-    const pump = (async () => {
-        try {
-            for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-                buffer = lines.pop() ?? '';
-                for (const raw of lines) feed(raw.endsWith('\r') ? raw.slice(0, -1) : raw);
-                if (buffer.length > SSE_BUFFER_LIMIT) buffer = '';
-            }
-            if (buffer !== '') feed(buffer);
-            dispatch();
-        } catch { /* abort/关闭：设计内退出 */ }
-    })();
-    pump.catch(() => {});
-
-    // 等 connected（或超时）：判据是「读到 connected 事件」，不是固定 sleep。
-    const deadline = now() + connectTimeoutMs;
-    while (!state.connected && now() < deadline) {
-        await sleep(50);
-    }
-    return {
-        connected: state.connected,
-        reason: state.connected ? null : 'SSE_NOT_CONNECTED',
-        stop: async () => {
-            try { controller.abort(); } catch { /* 已关 */ }
-            try { await Promise.race([pump, sleep(1_000)]); } catch { /* 忽略 */ }
-            return state.frames;
-        },
-        snapshot: () => ({ frames: state.frames, names: [...state.names] }),
-    };
-}
-
-/**
- * 把一次 drive 的读数做成 receipt。**纯函数**（不碰网络/时钟），便于用例直接断言。
- */
-export function buildDriveReceipt(input) {
-    // 复用共享词表：不许自造第五个 verdict 词（与「不许往 GATES 加第 7 条」同一条纪律）。
-    if (!VERDICTS.includes(input.verdict)) {
-        throw new Error(`drive receipt 的 verdict 必须是 ${VERDICTS.join('/')} 之一，实为 "${input.verdict}"`);
-    }
-    const receipt = createReceipt({
-        gate: DRIVE_GATE,
-        verdict: input.verdict,
-        code: input.code,
-        numbers: input.numbers ?? {},
-        command: input.command,
-        durationMs: input.durationMs,
-        executed: input.executed ?? {},
-        reason: input.reason ?? null,
-        at: input.at,
-    });
-    return { ...receipt, drive: input.drive };
-}
-
-/**
- * **假绿判据**（`isFakeGreen` 的语义，drive 的工作计数是事件数）。
- *
- * <p>「0 事件」与「跑了一串事件」在退出码上无法区分 ⇒ 只有这里能区分。</p>
- */
-export function isDriveFakeGreen(receipt) {
-    if (receipt?.verdict !== 'pass') return false;
-    const events = receipt.executed?.events;
-    return typeof events !== 'number' || !(events > 0);
-}
-
-/**
- * drive receipt 的结构校验：共享校验器 + **白名单减去「未知门」一类** + drive 专有断言。
- *
- * @returns {{ok: boolean, problems: string[]}}
- */
-export function validateDriveReceipt(receipt, options = {}) {
-    const shared = validateReceipt(receipt, options);
-    const problems = shared.problems.filter(
-        (problem) => !(receipt?.gate === DRIVE_GATE && UNKNOWN_GATE_PROBLEM.test(problem)),
-    );
-    if (receipt?.gate !== DRIVE_GATE) {
-        problems.push(`gate 必须是 "${DRIVE_GATE}"，实为 "${String(receipt?.gate)}"`);
-    }
-    if (!receipt?.drive || typeof receipt.drive !== 'object') {
-        problems.push('drive 缺失：receipt 必须说清「哪个会话、哪个 run、多少个事件」');
-    } else {
-        // 建会话**之前**的失败（绑定解析 / principal 发现 / CP 拒绝 create）没有 sessionId，
-        // 但必须保留可读原因 —— 空串 + created:false + runId:null 是「会话从未存在」的合法形状；
-        // 除此之外（已建会话 / 已有 run / 非字符串）仍拒收，不放宽假绿缝。
-        const neverCreated = receipt.drive.sessionId === '' && receipt.drive.created === false && receipt.drive.runId === null;
-        if (!neverCreated && (typeof receipt.drive.sessionId !== 'string' || receipt.drive.sessionId.trim() === '')) {
-            problems.push('drive.sessionId 为空');
-        }
-        if (receipt.drive.runId !== null && typeof receipt.drive.runId !== 'string') {
-            problems.push('drive.runId 必须是字符串或 null');
-        }
-    }
-    return { ok: problems.length === 0, problems };
-}
-
-/**
- * 轮询 run 到终态。
- *
- * @returns {Promise<{outcome: string, status: string|null, terminalOutcome: string|null,
- *                    errorCode: string|null, waitedMs: number, polls: number}>}
- *          outcome ∈ TERMINAL | AWAITING_APPROVAL | TIMEOUT | HTTP_ERROR
- */
-export async function pollRunToTerminal({ client, runId, waitMs, sleep, pollIntervalMs = POLL_INTERVAL_MS, now = Date.now }: any): Promise<any> {
-    const started = now();
-    let polls = 0;
-    for (;;) {
-        polls += 1;
-        const response = await client.call('GET', `/api/v1/chat/runs/${encodeURIComponent(runId)}`);
-        const body = response.body ?? {};
-        const status = typeof body.status === 'string' ? body.status : null;
-        const snapshot = {
-            status,
-            terminalOutcome: typeof body.terminalOutcome === 'string' ? body.terminalOutcome : null,
-            errorCode: typeof body.errorCode === 'string' ? body.errorCode : null,
-            waitedMs: now() - started,
-            polls,
-        };
-        if (status !== null && TERMINAL_STATUSES.has(status)) return { outcome: 'TERMINAL', ...snapshot };
-        if (status === 'awaiting_approval') return { outcome: 'AWAITING_APPROVAL', ...snapshot };
-        if (response.status === 0 || response.status >= 500 || response.status === 404) {
-            return { outcome: 'HTTP_ERROR', ...snapshot, httpStatus: response.status, code: response.code };
-        }
-        if (now() - started >= waitMs) return { outcome: 'TIMEOUT', ...snapshot };
-        await sleep(pollIntervalMs);
-    }
-}
-
-/** receipt 里要留一条**可复现**的命令（契约要求 command 非空）。正文不落 receipt（可能很长）。 */
-export function commandLine({ workspaceId, content, timeoutSeconds, sessionId, keepSession, principalId = null }: any) {
-    return [
-        'node packages/xihe-cli/bin.mjs drive',
-        `--workspace ${workspaceId}`,
-        `--content <${content.length} chars>`,
-        `--timeout ${timeoutSeconds}`,
-        sessionId ? `--session ${sessionId}` : '',
-        // 显式 principal 才进可复现命令行；发现来源记在 drive.principalSource，不冒充显式参数。
-        principalId ? `--principal ${principalId}` : '',
-        keepSession ? '--keep-session' : '',
-    ].filter(Boolean).join(' ');
-}
-
-/**
- * 结算 receipt：结构不合格时**不许**当成结论（宁可判 error，e.g. 有人改了 drive 形状）。
- */
-export function finalizeDriveReceipt({ verdict, code, reason, drive, command, durationMs, now = Date.now }: any) {
-    const receipt = buildDriveReceipt({
-        verdict,
-        code,
-        numbers: { events: drive.events, waitedMs: drive.waitedMs, polls: drive.polls },
-        executed: { events: drive.events },
-        command,
-        durationMs,
-        reason,
-        at: new Date(now()).toISOString(),
-        // drive.reason 是**机读**的失败原因码（NO_EVENTS / RUN_TIMEOUT / SSE_* …），优先保留它；
-        // 只有它为空（非预期异常那条路）时才回落到人读文案。人读文案始终在 receipt.reason。
-        drive: { ...drive, reason: drive.reason ?? reason },
-    });
-    const checked = validateDriveReceipt(receipt);
-    if (!checked.ok) {
-        return {
-            receipt: {
-                ...receipt,
-                verdict: 'error',
-                code: CODES.E_SCHEMA,
-                reason: `receipt 结构不合格：${checked.problems.join('; ')}`,
-            },
-            exitCode: 1,
-        };
-    }
-    return { receipt, exitCode: verdict === 'pass' ? 0 : 1 };
-}
-
 /**
  * 驱动一次 chat 到终态。所有外部依赖可注入（用例不需要栈）。
  *
@@ -455,7 +149,10 @@ export async function driveChat({
     now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 }: any) {
     const started = now();
-    const client = createClient({ apiBase, fetchImpl, token, workspaceId });
+    const client = createDataClient({
+        apiBase, fetchImpl, token, workspaceId,
+        authorization: 'always', workspaceMode: 'if-set',
+    });
     const drive = {
         sessionId: sessionId ?? '',
         branchId: branchId ?? null,
@@ -703,3 +400,11 @@ export async function runDriveCommand({ rest, env, fetchImpl, apiBase, promptSec
     });
     return { exitCode: result.exitCode, data: { ...result.receipt, receiptPath: outPath } };
 }
+
+// Receipt construction and transport live in drive-receipt.mts / drive-stream.mts;
+// re-exported here so `./drive.mts` stays the single import surface for callers.
+export {
+    DRIVE_GATE, buildDriveReceipt, commandLine, driveReceiptDir, finalizeDriveReceipt,
+    isDriveFakeGreen, validateDriveReceipt,
+} from './drive-receipt.mts';
+export { pollRunToTerminal } from './drive-stream.mts';

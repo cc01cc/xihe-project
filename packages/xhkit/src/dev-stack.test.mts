@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('./dev-stack.mts', import.meta.url));
 const root = mkdtempSync(join(tmpdir(), 'dev-stack-gc-'));
 
+// dev-stack lives in the entry + one module per responsibility; source assertions must inspect
+// the whole set, not only the (now thin) entry file.
+function devStackSources() {
+  return ['./dev-stack.mts', './dev-stack/context.mts', './dev-stack/args.mts', './dev-stack/probe.mts',
+    './dev-stack/lease.mts', './dev-stack/lifecycle.mts', './dev-stack/start.mts', './dev-stack/pg.mts',
+    './dev-stack/ops.mts', './dev-stack/janitor.mts', './dev-stack/activity.mts']
+    .map((rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'))
+    .join('\n');
+}
+
 function prepareFixtureRoot() {
   for (const dir of ['packages/control-plane', 'packages/runtime', 'packages/agent', 'packages/ui', 'packages/xhkit/src']) {
     mkdirSync(join(root, dir), { recursive: true });
@@ -239,11 +249,11 @@ test('默认 gc（不带新 flag）行为不变：仍是只读 sweep 且 killed=
 });
 
 test('dev-stack 子进程 env 不带任何服务 token，由 stack-run 按目标注入', () => {
-  const source = readFileSync(script, 'utf8');
+  const source = devStackSources();
   assert.match(source, /ensureStackSecrets\(\)/);
   assert.match(source, /loadOrCreateStackSecrets\(/);
   assert.match(source, /withoutStackTokenEnv\(makeChildEnv\(/);
-  assert.match(source, /resetAdminEnv\(\{ env: withoutStackTokenEnv\(childEnv\)/);
+  assert.match(source, /resetAdminEnv\(\{ env: withoutStackTokenEnv\((?:ctx\.)?childEnv\)/);
   assert.doesNotMatch(source, /XIHE_CP_API_TOKEN/);
   assert.doesNotMatch(source, /childEnv\.XIHE_(?:RUNTIME|AGENT)_[A-Z_]*TOKEN/);
 });

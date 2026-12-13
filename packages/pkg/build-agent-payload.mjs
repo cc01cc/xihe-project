@@ -29,14 +29,12 @@
  * Zero dependencies: Node 24 built-ins only. Progress goes to stderr, the final JSON summary to
  * stdout (so `node ... | jq` stays parseable). Exit code 1 on any failure, with the log path.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  closeSync,
   copyFileSync,
   existsSync,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -44,29 +42,25 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-
-/* --------------------------------------------------------------- constants */
-
-const SCRIPT_DIR = import.meta.dirname; // <repo>/packages/pkg
-const REPO_ROOT = resolve(SCRIPT_DIR, '..', '..');
-const AGENT_DIR = join(REPO_ROOT, 'packages', 'agent');
-const AGENT_SRC = join(AGENT_DIR, 'src');
-const ENTRY_ASSET = join(SCRIPT_DIR, 'assets', 'agent-entry.py');
-
-/** Pinned to the spike baseline so size/startup numbers stay comparable. */
-const PYINSTALLER_VERSION = '6.22.3';
-/**
- * `pyinstaller-hooks-contrib` is a separate distribution that PyInstaller pulls in; the spike
- * resolved 2026.7, the lock-free install today resolves 2026.9. Pin it so two runs of this script
- * produce the same payload (an unpinned contrib silently changes which hooks/datas get collected).
- */
-const HOOKS_CONTRIB_VERSION = '2026.9';
-const PYTHON_VERSION = '3.14';
-const ONEDIR_NAME = 'xihe-agent-onedir';
-const IS_WINDOWS = process.platform === 'win32';
-const EXE_NAME = IS_WINDOWS ? `${ONEDIR_NAME}.exe` : ONEDIR_NAME;
-const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000;
+import { join, resolve } from 'node:path';
+import {
+  AGENT_API_INPUT_TYPES_DEST_DIR,
+  AGENT_API_INPUT_TYPES_NAME,
+  AGENT_API_INPUT_TYPES_SOURCE,
+  AGENT_DIR,
+  AGENT_SRC,
+  DEFAULT_TIMEOUT_MS,
+  ENTRY_ASSET,
+  EXE_NAME,
+  HOOKS_CONTRIB_VERSION,
+  IS_WINDOWS,
+  ONEDIR_NAME,
+  PYINSTALLER_VERSION,
+  PYTHON_VERSION,
+  REPO_ROOT,
+  renderSpec,
+} from './agent-payload-spec.mjs';
+import { byteSizeToMiB, fail, log, runLogged } from './agent-payload-process.mjs';
 
 /* ------------------------------------------------------------------- args */
 
@@ -119,250 +113,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-/* --------------------------------------------------------------- plumbing */
-
-const startedAt = Date.now();
-
-function log(message) {
-  const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1).padStart(6);
-  process.stderr.write(`[+${elapsed}s] ${message}\n`);
-}
-
-function byteSizeToMiB(bytes) {
-  return Math.round((bytes / (1024 * 1024)) * 100) / 100;
-}
-
-function killTree(pid) {
-  if (IS_WINDOWS) {
-    // Windows has no process-group signal here; taskkill /T is the tree kill the repo uses.
-    const res = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
-    if (res.error) log(`warning: taskkill failed for pid ${pid}: ${res.error.message}`);
-    return;
-  }
-  try {
-    process.kill(-pid, 'SIGKILL');
-  } catch (error) {
-    log(`warning: SIGKILL group ${pid} failed: ${error.message}`);
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch (inner) {
-      log(`warning: SIGKILL ${pid} failed too: ${inner.message}`);
-    }
-  }
-}
-
-/**
- * Run one external command with **file-redirected** stdio (never a pipe — a packaged Python build
- * writes megabytes and a full pipe blocks it), a hard timeout, and a tree kill on timeout.
- * Returns { code, elapsedMs, logPath }.
- */
-function runLogged({ label, cmd, args, cwd, env, logPath, timeoutMs }) {
-  mkdirSync(dirname(logPath), { recursive: true });
-  const fd = openSync(logPath, 'w');
-  const header = [
-    `# label:  ${label}`,
-    `# cmd:    ${cmd} ${args.join(' ')}`,
-    `# cwd:    ${cwd}`,
-    `# start:  ${new Date().toISOString()}`,
-    '# ---- output ----',
-    '',
-  ].join('\n');
-  writeFileSync(fd, header);
-
-  const t0 = Date.now();
-  log(`${label}: ${cmd} ${args.join(' ')}`);
-  log(`${label}: log -> ${logPath}`);
-
-  return new Promise((resolvePromise, rejectPromise) => {
-    let child;
-    try {
-      child = spawn(cmd, args, {
-        cwd,
-        env,
-        stdio: ['ignore', fd, fd],
-        windowsHide: true,
-      });
-    } catch (error) {
-      closeSync(fd);
-      rejectPromise(new Error(`${label}: spawn failed: ${error.message}\n  log: ${logPath}`));
-      return;
-    }
-
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      log(`${label}: TIMEOUT after ${timeoutMs} ms — killing pid ${child.pid} (tree)`);
-      if (child.pid) killTree(child.pid);
-    }, timeoutMs);
-
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      closeSync(fd);
-      rejectPromise(new Error(`${label}: spawn error: ${error.message}\n  log: ${logPath}`));
-    });
-
-    child.on('close', (code, signal) => {
-      clearTimeout(timer);
-      const elapsedMs = Date.now() - t0;
-      const footer = [
-        '',
-        '# ---- end ----',
-        `# exit:   ${code}${signal ? ` (signal ${signal})` : ''}${timedOut ? ' TIMEOUT' : ''}`,
-        `# elapsed_ms: ${elapsedMs}`,
-      ].join('\n');
-      try {
-        writeFileSync(fd, `${footer}\n`);
-        closeSync(fd);
-      } catch {
-        // fd may already be closed when 'error' fired; the log content is what matters.
-      }
-      resolvePromise({ code: code ?? -1, signal, timedOut, elapsedMs, logPath });
-    });
-  });
-}
-
-function tailLines(file, count) {
-  try {
-    const text = readFileSync(file, 'utf8');
-    const lines = text.split('\n').filter((line) => line.length > 0);
-    return lines.slice(-count);
-  } catch (error) {
-    return [`<unreadable log ${file}: ${error.message}>`];
-  }
-}
-
-function fail(detail, logPath) {
-  const payload = {
-    ok: false,
-    error: detail,
-    log: logPath ?? null,
-    hint: logPath ? `tail: ${tailLines(logPath, 25).join('\n')}` : undefined,
-    elapsedMs: Date.now() - startedAt,
-  };
-  process.stderr.write(`\nFAILED: ${detail}\n`);
-  if (logPath) {
-    process.stderr.write(`--- last 25 lines of ${logPath} ---\n`);
-    process.stderr.write(`${tailLines(logPath, 25).join('\n')}\n`);
-  }
-  process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-  process.exit(1);
-}
-
-/* ----------------------------------------------------------- spec template */
-
-/**
- * One onedir spec, single-sourced here so the payload cannot drift from the launcher's expected
- * layout. UPX stays off everywhere (AV false positives) and `console=True` keeps stdout/stderr
- * capturable by the launcher's log redirection.
- */
-export function renderSpec({ name, entryPath, srcPath }) {
-  const q = JSON.stringify;
-  return `# -*- mode: python ; coding: utf-8 -*-
-# GENERATED by packages/pkg/build-agent-payload.mjs — DO NOT EDIT (edit the template in the script).
-# Shape: onedir   Entry: ${entryPath}
-# Name:  ${name}
-from PyInstaller.utils.hooks import collect_all
-from PyInstaller.utils.hooks import collect_data_files
-from PyInstaller.utils.hooks import collect_submodules
-from PyInstaller.utils.hooks import copy_metadata
-
-datas = [(${q(AGENT_API_INPUT_TYPES_SOURCE)}, ${q(AGENT_API_INPUT_TYPES_DEST_DIR)})]
-binaries = []
-hiddenimports = [
-    'tiktoken_ext.openai_public',
-    'uvicorn.logging',
-    'uvicorn.loops.auto',
-    'uvicorn.protocols.http.auto',
-    'uvicorn.protocols.websockets.auto',
-    'uvicorn.lifespan.on',
-    'xihe_agent.main',
-]
-
-
-def _metadata(spec):
-    """copy_metadata() that tolerates distributions the current lock no longer carries.
-
-    The pinned lock no longer carries langgraph-supervisor; a bare copy_metadata() for it aborts the
-    whole build. Distribution presence belongs to the lock, not to this spec, so a miss is logged
-    and treated as "no metadata to copy" — the spec then builds for both old and new dependency sets.
-    """
-    try:
-        return copy_metadata(spec)
-    except Exception as exc:  # noqa: BLE001 - a removed dependency must not break packaging
-        print('[spec] copy_metadata(%r) skipped: %s' % (spec, exc))
-        return []
-
-
-datas += collect_data_files('litellm')
-for _dist in (
-    'fastmcp',
-    'litellm',
-    'langchain-core',
-    'langchain',
-    'langgraph',
-    'langgraph-supervisor',  # no longer in the lock; kept so an older lock still builds
-    'langchain-litellm',
-    'langchain-postgres',
-    'pydantic',
-    'loguru',
-    'uvicorn',
-    'httpx',
-    'watchdog',
-    'pyyaml',
-    'python-dotenv',
-):
-    datas += _metadata(_dist)
-
-hiddenimports += collect_submodules('tiktoken_ext')
-_tiktoken = collect_all('tiktoken')
-datas += _tiktoken[0]
-binaries += _tiktoken[1]
-hiddenimports += _tiktoken[2]
-
-a = Analysis(
-    [${q(entryPath)}],
-    pathex=[${q(srcPath)}],
-    binaries=binaries,
-    datas=datas,
-    hiddenimports=hiddenimports,
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    excludes=[],
-    noarchive=False,
-    optimize=0,
-)
-pyz = PYZ(a.pure)
-
-exe = EXE(
-    pyz,
-    a.scripts,
-    [],
-    exclude_binaries=True,
-    name=${q(name)},
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=False,           # no UPX anywhere (AV false positives)
-    console=True,        # launcher redirects stdout/stderr to logs; console=True keeps them capturable
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-)
-
-coll = COLLECT(
-    exe,
-    a.binaries,
-    a.datas,
-    strip=False,
-    upx=False,
-    upx_exclude=[],
-    name=${q(name)},
-)
-`;
-}
 
 /* -------------------------------------------------------------- payload io */
 
@@ -656,15 +406,6 @@ async function main() {
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 }
 
-export const AGENT_API_INPUT_TYPES_SOURCE = join(
-  AGENT_SRC,
-  'xihe_agent',
-  'llm',
-  'api-input-types.json',
-);
-export const AGENT_API_INPUT_TYPES_DEST_DIR = join('xihe_agent', 'llm');
-const AGENT_API_INPUT_TYPES_NAME = 'api-input-types.json';
-
 export function sha256FileStrict(file) {
   try {
     if (!statSync(file).isFile()) throw new Error('not a regular file');
@@ -693,3 +434,9 @@ if (
     fail(error?.stack ?? String(error));
   });
 }
+
+// Layout constants and the spec template live in agent-payload-spec.mjs; re-exported
+// here so `./build-agent-payload.mjs` stays the single import surface for callers.
+export {
+  AGENT_API_INPUT_TYPES_DEST_DIR, AGENT_API_INPUT_TYPES_SOURCE, renderSpec,
+} from './agent-payload-spec.mjs';

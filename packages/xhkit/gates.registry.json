@@ -47,11 +47,12 @@
         ]
       },
       "mode": "enforce",
-      "command": "uv run ruff check && uv run mypy src/ && uv run pylint src",
+      "command": "uv run ruff check && uv run mypy src/ && uv run pylint src && uv run pylint tests --disable=all --enable=too-many-lines --max-module-lines=800",
       "commands": [
         "uv run ruff check",
         "uv run mypy src/",
-        "uv run pylint src"
+        "uv run pylint src",
+        "uv run pylint tests --disable=all --enable=too-many-lines --max-module-lines=800"
       ]
     },
     {

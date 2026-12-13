@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveHostRoot } from '../xhkit/src/host-root.mts';
-import { CliError } from './provider.mts';
+import { CliError, parseOptions } from './provider.mts';
 
 const PREFLIGHT_REQUEST_TIMEOUT_MS = 1_500;
 const TOOL_TIMEOUT_MS = 5_000;
@@ -292,29 +292,6 @@ export async function checkDevelopmentEnvironment({
   return { ok: !failed, checks, workspaceBackend };
 }
 
-function parseCommandOptions(args, valueOptions) {
-  const values = {};
-  const positionals = [];
-  const allowed = new Set(valueOptions);
-  for (let index = 0; index < args.length; index += 1) {
-    const token = args[index];
-    if (!token.startsWith('--')) {
-      positionals.push(token);
-      continue;
-    }
-    const separator = token.indexOf('=');
-    const flag = separator === -1 ? token : token.slice(0, separator);
-    if (!allowed.has(flag)) throw new CliError('INVALID_ARGUMENT', `Unknown option ${flag}`);
-    const value = separator === -1 ? args[index + 1] : token.slice(separator + 1);
-    if (value === undefined || (separator === -1 && value.startsWith('--'))) {
-      throw new CliError('INVALID_ARGUMENT', `Option ${flag} requires a value`);
-    }
-    values[flag] = value;
-    if (separator === -1) index += 1;
-  }
-  return { values, positionals };
-}
-
 function secretValues(env: any) {
   return Object.entries(env)
     .filter(([name, value]) => /(API_KEY|_KEY|PASSWORD|TOKEN|SECRET)$/i.test(name) && typeof value === 'string' && value.length > 0)
@@ -337,7 +314,9 @@ export async function runConfigImport({
   stdout = process.stdout,
   stderr = process.stderr,
 }: any) {
-  const { positionals, values } = parseCommandOptions(args, ['--email']);
+  // Same parser as every other command; the two legacy call sites keep their
+  // historical last-wins tolerance for a repeated flag (`rejectDuplicates: false`).
+  const { positionals, values } = parseOptions(args, ['--email'], [], { rejectDuplicates: false });
   if (positionals.length > 1) throw new CliError('INVALID_ARGUMENT', 'config import accepts one file path.');
   const importPath = path.resolve(projectRoot, positionals[0] ?? 'config.import.local.jsonc');
   if (!fs.existsSync(importPath) || !fs.statSync(importPath).isFile()) {
@@ -443,7 +422,7 @@ export async function runRealTest({
   stdout = process.stdout,
   stderr = process.stderr,
 }: any) {
-  const { positionals, values } = parseCommandOptions(args, ['--route']);
+  const { positionals, values } = parseOptions(args, ['--route'], [], { rejectDuplicates: false });
   if (positionals.length !== 1) throw new CliError('INVALID_ARGUMENT', 'test real requires exactly one Playwright spec path.');
   const spec = positionals[0].replaceAll('\\', '/');
   if (!/^e2e\/real\/[A-Za-z0-9._-]+\.spec\.ts$/.test(spec)) {

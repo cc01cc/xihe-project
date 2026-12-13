@@ -416,7 +416,20 @@ describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
 });
 
 describe("dev-stack.mts 结论行接线（防回退内联串）", () => {
-    const source = readFileSync(new URL("../dev-stack.mts", import.meta.url), "utf8");
+    // dev-stack is split into the entry plus one module per responsibility; inspect them all.
+    const source = [
+        "../dev-stack.mts",
+        "../dev-stack/context.mts",
+        "../dev-stack/args.mts",
+        "../dev-stack/probe.mts",
+        "../dev-stack/lease.mts",
+        "../dev-stack/lifecycle.mts",
+        "../dev-stack/start.mts",
+        "../dev-stack/pg.mts",
+        "../dev-stack/ops.mts",
+        "../dev-stack/janitor.mts",
+        "../dev-stack/activity.mts",
+    ].map((rel) => readFileSync(new URL(rel, import.meta.url), "utf8")).join("\n");
 
     test("六处调用点都在：ok×1 + failed×1 + skipped×3（non-windows/no-password/stack-not-ready）+ import", () => {
         assert.match(source, /formatDevAdminUpsertLine,/, "import 列表必须带上它");

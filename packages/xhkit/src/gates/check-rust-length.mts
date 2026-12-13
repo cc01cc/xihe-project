@@ -63,10 +63,18 @@ function parseArgs(argv) {
     return result;
 }
 
-const isTestModule = (rel) =>
-    /\/tests?$/.test(path.dirname(rel)) ||
-    /_tests?\.rs$/.test(rel) ||
-    /\/tests\//.test(rel);
+const isTestModule = (rel) => {
+    const leaf = path.basename(rel);
+    const base = leaf.replace(/\.rs$/, "");
+    const dir = path.dirname(rel).replace(/\\/g, "/");
+    // 测试模块三种形态：`tests/` 目录下的文件、文件名以 `tests` / `test` 开头、
+    // 文件名内含 `_tests` / `_test`（含 `tests_ops.rs`、`routes_tests_b.rs`、`tests_guard_b.rs` 这类分片）。
+    return (
+        /\/tests?\/?$/.test(dir) ||
+        /\/tests?\//.test(rel) ||
+        /(^|_)tests?(_|$)/.test(base)
+    );
+};
 
 const toPosix = (value) => value.replace(/\\/g, "/");
 

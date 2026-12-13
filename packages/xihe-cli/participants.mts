@@ -8,7 +8,7 @@
  * (`PARTICIPANT_PRIMARY_IMMUTABLE`, `PARTICIPANT_ALREADY_EXISTS`,
  * `PARTICIPANT_PRIMARY_EXISTS`, ...).
  */
-import { CliError, getApiBase, login, parseOptions } from './provider.mts';
+import { CliError, getApiBase, login, parseOptions, parsePositiveInt } from './provider.mts';
 import crypto from 'node:crypto';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -149,9 +149,9 @@ export async function updateParticipantPolicy({ apiBase, fetchImpl, token, optio
   if (respond) body.respondPolicy = respond;
 
   // wake=SCHEDULE carries wakeConfig; switching back clears it.
-  const interval = parsePositiveInt(options['--interval'], '--interval');
-  const jitter = parsePositiveInt(options['--jitter'], '--jitter');
-  const maxConcurrent = parsePositiveInt(options['--max-concurrent'], '--max-concurrent');
+  const interval = parsePositiveInt(options['--interval'], '--interval', { allowUndefined: true });
+  const jitter = parsePositiveInt(options['--jitter'], '--jitter', { allowUndefined: true });
+  const maxConcurrent = parsePositiveInt(options['--max-concurrent'], '--max-concurrent', { allowUndefined: true });
   if (wake === 'SCHEDULE') {
     if (interval === undefined) {
       throw usageError('--wake SCHEDULE requires --interval <seconds>.');
@@ -180,15 +180,6 @@ export async function updateParticipantPolicy({ apiBase, fetchImpl, token, optio
   });
   expectSuccess(response, 'session participant policy update');
   return { kind: 'session-participant', action: 'policy', sessionId, participantId, participant: response.body };
-}
-
-function parsePositiveInt(value, flag) {
-  if (value === undefined) return undefined;
-  const text = String(value).trim();
-  if (!/^\d+$/.test(text) || Number(text) <= 0) {
-    throw usageError(`${flag} must be a positive integer.`);
-  }
-  return Number(text);
 }
 
 /**

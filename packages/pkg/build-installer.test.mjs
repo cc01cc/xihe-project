@@ -69,8 +69,15 @@ function findFrozenPgvectorDist() {
   return null;
 }
 
+// Source-inspection assertions follow the implementation across its split modules.
+function installerSources() {
+  return ['build-installer.mjs', 'installer-support.mjs', 'installer-pg-payload.mjs']
+    .map((name) => readFileSync(join(PKG_DIR, name), 'utf8'))
+    .join('\n');
+}
+
 test('packaged PostgreSQL payload includes pinned backup tools', () => {
-  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
+  const source = installerSources();
   assert.match(source, /pgDumpSha256: '[0-9A-F]{64}'/);
   assert.match(source, /pgRestoreSha256: '[0-9A-F]{64}'/);
   assert.match(source, /'bin\/pg_dump\.exe'/);
@@ -234,7 +241,7 @@ test('pgvector pin gate rejects a missing LICENSE', () => {
 });
 
 test('the frozen ship pin is explicit and the older M1 pin is rejected', () => {
-  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
+  const source = installerSources();
   assert.match(source, /dllSha256: 'BB2DC3EBE638E5C15FC278CF145F8C7C325414CB731B42ACB460413507CB05CB'/);
   assert.match(source, /sqlSha256: 'A4CECA5931CB614B40BEC09CE6994A57058513D9AF612C15B1458A338134609D'/);
   assert.match(source, /licenseSha256: '6BBA9EBEB73E27477463B05E5EF1BF303BCCBDDB3DB9BBC95905D351604D6A87'/);
@@ -245,8 +252,10 @@ test('the frozen ship pin is explicit and the older M1 pin is rejected', () => {
 });
 
 test('pgvector resolution requires an explicit --pgvector path; legacy auto-detection is gone', () => {
-  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
-  const block = source.slice(source.indexOf('function resolvePgvector()'), source.indexOf('function resolveEmpiricalPgvector'));
+  const source = installerSources();
+  // resolvePgvector now takes an explicit args parameter: anchor on the signature's `(` so the
+  // slice still proves the function was declared (and does not silently match a bare word).
+  const block = source.slice(source.search(/function resolvePgvector\s*\(/u), source.search(/function resolveEmpiricalPgvector\s*\(/u));
   assert.doesNotMatch(block, /plan-0632-pgvector/);
   assert.doesNotMatch(block, /task-1978-pgvector/);
   assert.match(block, /if \(!args\.pgvector\)/);
