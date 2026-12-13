@@ -1,4 +1,10 @@
-# mock 车道存量红点分诊（2026-11-03）
+# mock 车道存量红点分诊（2026-11-03 · 历史快照，非活台账）
+
+> **状态声明（2026-12-14 复核）**：本文是 2026-11-03 的一次性分诊快照，不是有人维护的台账；
+> 它记录的通过/失败数字、分支名与文件行号都已不再是事实，且文中引用的 4 个 spec 已被删除
+> （`plan-0554-config-meta.spec.ts`、`model-popover.spec.ts`、`plan-0557-mcp-errors.spec.ts`）。
+> 保留它只是为了不丢掉「当时判定的产品缺陷」这条线索；**未处置的产品缺陷应迁到 `DEV-018`（Known Issues）**，
+> 迁完后本文可删。不要把这里的任何计数当现值引用。
 
 > 车道：`XIHE_E2E_PROFILE=mock`，`pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock`
 > 分支：`plan-mocklane-clean`（base `73d14ffc`）。本车道长期无入口（host runner 强制 `--grep @host`，mock spec 无该 tag），
@@ -36,10 +42,10 @@
 
 | spec:line | 用例 | 症状 | 依据 | 处置 |
 |---|---|---|---|---|
-| `config-settings.spec.ts:118/132/158/239/260/272`、`plan-0554-config-meta.spec.ts:173` | instance 层页签 / 导入导出 / 保存 / 来源徽标 | 页面只渲染 user 层，无 `config-tab-instance`、无导入导出块，来源徽标全是 `user` | 夹具只种了退役的 `role: "ADMIN"`；`authStore.isAdmin` 读能力投影 `user.capabilities.isInstanceAdmin`（PLAN-0610 W3-2b #22） | 种 `capabilities` 而不是 `role` |
+| `config-settings.spec.ts:118/132/158/239/260/272`、已删除的 `plan-0554-config-meta.spec.ts:173` | instance 层页签 / 导入导出 / 保存 / 来源徽标 | 页面只渲染 user 层，无 `config-tab-instance`、无导入导出块，来源徽标全是 `user` | 夹具只种了退役的 `role: "ADMIN"`；`authStore.isAdmin` 读能力投影 `user.capabilities.isInstanceAdmin`（PLAN-0610 W3-2b #22） | 种 `capabilities` 而不是 `role` |
 | `data-controls.spec.ts:12` | 导出/导入按钮 | 页面渲染英文，断言读中文文案 | `xihe-language` 现按 **raw 字符串**持久化并在启动时应用（PLAN-0602），夹具写 `"en"` 就真的是英文 | 夹具改为 `zh-CN`（断言的中文文案不变） |
-| `model-popover.spec.ts:60/74/95/110/127` | 分组 / 选择 / 搜索 / 重载 / 收藏 | 弹层打开但**零分组**；触发器一直「选择模型」 | 目录现按 **ProviderConnection id** 作键，且只保留「enabled + READY + operation=chat」的连接（PLAN-0438/0523）；夹具用 provider 键且没有连接 | 夹具改为连接键目录 + 补 `GET /provider-connections` |
-| `model-popover.spec.ts:121`（选择后持久化） | 选择后写 localStorage | 绑定对象多了 `connectionId`/`connectionRevision` | PLAN-0438 scoped binding：选择会连同具体连接与 revision 一起持久化 | **唯一一处改断言**：`toEqual` 里补上这两个字段（断言更严，未放宽；不是用户可见文案） |
+| 已删除的 `model-popover.spec.ts:60/74/95/110/127` | 分组 / 选择 / 搜索 / 重载 / 收藏 | 弹层打开但**零分组**；触发器一直「选择模型」 | 目录现按 **ProviderConnection id** 作键，且只保留「enabled + READY + operation=chat」的连接（PLAN-0438/0523）；夹具用 provider 键且没有连接 | 夹具改为连接键目录 + 补 `GET /provider-connections` |
+| 已删除的 `model-popover.spec.ts:121`（选择后持久化） | 选择后写 localStorage | 绑定对象多了 `connectionId`/`connectionRevision` | PLAN-0438 scoped binding：选择会连同具体连接与 revision 一起持久化 | **唯一一处改断言**：`toEqual` 里补上这两个字段（断言更严，未放宽；不是用户可见文案） |
 | `session-agent-selection.spec.ts:4` | 选 Agent 后建会话 | 选择器永不出现；`GET agents` 返回裸数组 | PLAN-0622 M1.2：列表信封是 `{agents:[…]}`，每项带 `bound`/`disabled`；裸数组让 `raw.agents.map` 抛错 | 夹具改为信封 + `bound: true` |
 | `helpers/auth.ts`（`POST /chat`） | 全局 | 错误事件无法挂到消息上；`/chat/runs/{id}/guidance` 打到 dev proxy（ECONNREFUSED） | `202` 必须回 `ChatRunResponse`（`origin`/`status`/`sessionId`/`runId` 必填）；旧夹具只回 `{status:"accepted"}`。catch-all 又用 `url.includes("/chat")` 把所有 `/chat/runs/**` 放行到网络 | `202` 回完整 `ChatRunResponse`；SSE `error` 事件带 `runId`；catch-all 只放行 `/api/v1/chat`、`/api/v1/models`、`/api/v1/events` 三个精确路径 |
 
@@ -54,7 +60,7 @@
 | `chat-scroll.spec.ts:10/60` | `[data-testid="message-scroller-viewport"]` 的 `scrollHeight <= clientHeight`，60 条长消息也滚不动 | 消息本身可见（`Message 0` 断言通过），视口元素可见且 `overflow-y-auto`；说明高度约束链断了，视口随内容长高。与已知 workbench 行高缺陷同源待查 |
 | `diagnostics.spec.ts:14` | `[data-testid="tool-diagnostics"]` 不渲染 | OpenAPI 明确：`tool_result` 的 `diagnostics` **不过公共 SSE 边界**（PLAN-0510），结构化诊断只在 internal 通道。该用例用公共 SSE 喂 `diagnostics`，与契约冲突；要绿只能改通道或改断言 |
 | `journey-d-overflow.spec.ts:14` | `context_overflow_retry` 的 toast 出现，随后的 `token` 不渲染 | toast 绿 ⇒ 事件确实送达并被处理；`token` 丢失指向重试后的 run 关联（疑似与上一行同源） |
-| `plan-0557-mcp-errors.spec.ts:84/93/104` | 文件树只剩通用文案「文件树加载失败…」，具体 code 文案只进 `title` | `FileTreePanel.vue:187-205`（P0-4「One inline error style」）把 `treeError` 挪进 tooltip。PLAN-0557/BL-109 要求「可见文案区分 Runtime 不可达 vs 工具不存在」，现状**可见面已无法区分** |
+| 已删除的 `plan-0557-mcp-errors.spec.ts:84/93/104` | 文件树只剩通用文案「文件树加载失败…」，具体 code 文案只进 `title` | `FileTreePanel.vue:187-205`（P0-4「One inline error style」）把 `treeError` 挪进 tooltip。PLAN-0557/BL-109 要求「可见文案区分 Runtime 不可达 vs 工具不存在」，现状**可见面已无法区分** |
 | `session-agent-selection.spec.ts:101` | 绑定成功后「已绑定智能体」列表一直 `正在加载智能体…` | 已按契约改成 `{agents:[…]}`（create/bind 均通过）；bind 后的 `GET agents` 有响应但面板 `loading` 不复位，`workspace-agent-agent-1` 从不渲染。待进一步定位 |
 | `policy-management.spec.ts:501` | 移动端审批面板里 `approval-classify-action-class` 输入后仍为 `""` | 元素存在且可见，`pressSequentially("exec")` 后 value 为空；疑似面板重渲染夺焦 |
 
@@ -79,9 +85,9 @@
 ## 7. 改动清单（只动夹具 + 1 处内部状态断言）
 
 - `e2e/mock/helpers/auth.ts`：会话默认绑定 principal；`POST /chat` 回 `ChatRunResponse`；SSE `error` 带 `runId`；catch-all 放行名单收窄到三个精确路径。
-- `e2e/mock/config-settings.spec.ts`、`e2e/mock/plan-0554-config-meta.spec.ts`：种 `capabilities`。
+- `e2e/mock/config-settings.spec.ts`、已删除的 `e2e/mock/plan-0554-config-meta.spec.ts`：种 `capabilities`。
 - `e2e/mock/data-controls.spec.ts`：`xihe-language` = `zh-CN`。
-- `e2e/mock/model-popover.spec.ts`：连接键目录 + `provider-connections` stub；1 处 localStorage 形状断言补齐 scoped binding 字段。
+- 已删除的 `e2e/mock/model-popover.spec.ts`：连接键目录 + `provider-connections` stub；1 处 localStorage 形状断言补齐 scoped binding 字段。
 - `e2e/mock/session-agent-selection.spec.ts`：`{agents:[…]}` 信封 + `bound`；补 `/me/permissions`；create body 断言补 `scope`。
 - `e2e/mock/screenshots.spec.ts`：补 `/version`。
 
@@ -95,7 +101,7 @@
 | 失败文件数 | 14 | 见下（全为 P 类） |
 
 **剩余 13 条全部是 P 类产品缺陷**（无一条是用例或夹具问题）：
-`chat-scroll:10`、`chat-scroll:60`、`chat:223`（SSE error 气泡）、`diagnostics:14`、`journey-d-overflow:14`、`plan-0557:84/93/104`、`policy-management:487`（移动端 classify 输入框 value 恒 ""，原记 `:501`）、`run-budget-exhausted:16/61`、`session-agent-selection:101`（bind 后 agents 列表 loading 不复位）、`sse-liveness:115`。
+`chat-scroll:10`、`chat-scroll:60`、`chat:223`（SSE error 气泡）、`diagnostics:14`、`journey-d-overflow:14`、已删除的 `plan-0557:84/93/104`、`policy-management:487`（移动端 classify 输入框 value 恒 ""，原记 `:501`）、`run-budget-exhausted:16/61`、`session-agent-selection:101`（bind 后 agents 列表 loading 不复位）、`sse-liveness:115`。
 
 **T 类处置（10 条，未删例）**：`/settings/policy` 4 条改为断言**重定向 + 落点能力 + 零 `/policy` 请求**；`chat:130` 改用 `openContextPanel`；`workspace-files:131` 改断言 hostPath/executionMode/提示；`workspace-management:65` 走 `WorkspacePicker` + `direct_attach` 全流程；`session-management:51` 收敛 testid + 折叠真实语义（0px + inert + 保留 56px rail）；`checkpoint-rollback:299` 390 视口先开 chat sheet；`session-agent-selection:252` 改为**点前禁用 + 指向授权页 + 零请求**。
 
