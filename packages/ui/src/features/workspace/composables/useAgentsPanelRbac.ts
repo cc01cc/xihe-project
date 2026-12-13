@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../../lib/logger";
 import {
     ApiError,
@@ -19,7 +19,7 @@ export function useAgentsPanelRbac(opts: {
     state: AgentsPanelState;
     canManageWorkspaceAgents: () => boolean | null;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const {
         rbacPrincipalId,
         agentRoles,

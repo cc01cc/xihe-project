@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ArrowLeft, House, Menu as MenuIcon } from "@lucide/vue";
 import { GLOBAL_MODULES, globalModule, type GlobalModuleId } from "../lib/globalModules";
 import { WORKSPACE_PICKER_PATH } from "../lib/routes";
@@ -21,7 +21,8 @@ const props = defineProps<{
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const menuOpen = ref(false);
 
 const module = computed(() => globalModule(props.moduleId));
@@ -95,7 +96,7 @@ watch(
             <ArrowLeft class="size-4" aria-hidden="true" />
         </Button>
 
-        <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ t(module.labelKey) }}</p>
+        <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ runtimeT(module.labelKey) }}</p>
 
         <a
             :href="WORKSPACE_PICKER_PATH"
@@ -154,7 +155,7 @@ watch(
                     @click="navigateTo(item, $event)"
                 >
                     <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="truncate">{{ t(item.labelKey) }}</span>
+                    <span class="truncate">{{ runtimeT(item.labelKey) }}</span>
                 </a>
             </nav>
         </SheetContent>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { RefreshCw } from "@lucide/vue";
 import { StatusBadge, type StatusTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ retry: [] }>();
-const { t } = useI18n();
+const t = useT();
 
 const connectionTone = computed<StatusTone>(() => {
     if (props.connection === "live") return "success";

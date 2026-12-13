@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { foldGutter, foldKeymap } from "@codemirror/language";
 import { json } from "@codemirror/lang-json";
@@ -24,7 +24,7 @@ const props = defineProps<{
 
 const formatted = ref(prettyBody(props.value));
 const readonly = ref(true);
-const { t } = useI18n();
+const t = useT();
 
 watch(
     () => props.value,

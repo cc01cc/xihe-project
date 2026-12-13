@@ -9,7 +9,7 @@
  * ever loaded on that explicit action; the budget never pretends to be a full-file cap.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { Download, FileText, ImageIcon, TriangleAlert } from "@lucide/vue";
 import type { AttachmentFile } from "../../../../types";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
@@ -43,7 +43,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ "update:open": [value: boolean] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const IMAGE_EXTENSIONS = new Set([
     "avif",
@@ -235,7 +235,11 @@ async function load() {
         if (current.signal.aborted || isAbortError(error)) return;
         // 附件预览失败也只给本地化文案与稳定错误码，原始 Error.message 进日志。
         logger.warn("Attachment preview failed", error);
-        errorMessage.value = causeErrorToastText(t, error, t("files.previewFailed"));
+        errorMessage.value = causeErrorToastText(
+            widenTranslate(t),
+            error,
+            t("files.previewFailed"),
+        );
         state.value = "error";
     } finally {
         if (controller === current) controller = null;
@@ -269,7 +273,11 @@ async function loadRemainder() {
     } catch (error) {
         if (current.signal.aborted || isAbortError(error)) return;
         logger.warn("Attachment preview remainder failed", error);
-        loadMoreError.value = causeErrorToastText(t, error, t("files.previewLoadMoreFailed"));
+        loadMoreError.value = causeErrorToastText(
+            widenTranslate(t),
+            error,
+            t("files.previewLoadMoreFailed"),
+        );
     } finally {
         if (controller === current) controller = null;
         loadingMore.value = false;

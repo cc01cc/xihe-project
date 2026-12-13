@@ -11,7 +11,7 @@
  */
 import { computed, getCurrentInstance, onMounted } from "vue";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ArrowUpRight, CircleAlert, CircleSlash, ShieldAlert } from "@lucide/vue";
 import MotionStateIcon from "../../../../components/MotionStateIcon.vue";
 import NewEntityFlash from "../../../../components/NewEntityFlash.vue";
@@ -31,7 +31,7 @@ import { formatRunDuration, runShortCode } from "../runView";
 
 const props = defineProps<{ anchor: DerivedRunAnchor }>();
 defineEmits<{ open: [sessionId: string] }>();
-const { t } = useI18n();
+const t = useT();
 const route = getCurrentInstance()?.appContext.config.globalProperties.$route as
     | RouteLocationNormalizedLoaded
     | undefined;

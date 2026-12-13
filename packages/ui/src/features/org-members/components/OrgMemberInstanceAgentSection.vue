@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import {
     api,
@@ -37,7 +37,7 @@ import { Label } from "../../../components/ui/label";
 const props = defineProps<{ member: ApiOrgUnitMember }>();
 const emit = defineEmits<{ changed: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 const { state: skillsGateState, retry: retrySkillsGate } =
     useInstanceWriteGate("MANAGE_AGENT_PRINCIPALS");
 

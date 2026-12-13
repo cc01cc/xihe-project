@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronDown } from "@lucide/vue";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -32,7 +32,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ toggle: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const refValue = computed<EntityRef>(() => ({
     kind: "announcement",

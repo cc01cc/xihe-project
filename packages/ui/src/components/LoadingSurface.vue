@@ -6,7 +6,7 @@
  * without inventing another spinner.
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import MotionStateIcon from "./MotionStateIcon.vue";
 import { Skeleton } from "./ui/skeleton";
 
@@ -24,7 +24,7 @@ const props = withDefaults(
     },
 );
 
-const { t } = useI18n();
+const t = useT();
 const text = computed(() => props.label ?? t("common.loading"));
 const rowCount = computed(() => Math.max(1, Math.floor(props.rows)));
 const widths = ["w-1/3", "w-2/3", "w-1/2", "w-3/4", "w-2/5"];

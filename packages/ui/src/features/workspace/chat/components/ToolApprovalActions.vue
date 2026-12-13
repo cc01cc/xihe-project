@@ -4,11 +4,11 @@
  * the dedicated command/patch/read cards. The caller owns the pending gate, so
  * this component stays a pure action surface.
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 defineProps<{ toolCallId: string }>();
 const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

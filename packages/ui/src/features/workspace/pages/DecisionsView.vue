@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { Download, Plus, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { apiRaw, request, workspaceHeaders } from "../../../composables/api";
@@ -61,7 +61,8 @@ interface DecisionRow {
     reviewDue: boolean;
 }
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const copy = computed(() => ({
     title: t("workspaceDecisions.title"),
@@ -217,7 +218,7 @@ async function load(): Promise<void> {
         prepareFocusedScreen();
     } catch (cause) {
         decisions.value = null;
-        error.value = presentCauseError(t, cause, copy.value.loadFailed);
+        error.value = presentCauseError(widenTranslate(t), cause, copy.value.loadFailed);
     } finally {
         loading.value = false;
     }
@@ -290,7 +291,11 @@ async function createDecision(): Promise<void> {
         showCreate.value = false;
         await load();
     } catch (cause) {
-        createError.value = presentCauseError(t, cause, copy.value.createFailed).copy;
+        createError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            copy.value.createFailed,
+        ).copy;
     } finally {
         createBusy.value = false;
     }
@@ -313,7 +318,11 @@ async function changeState(id: string, action: "effective" | "voided"): Promise<
         voidReason.value = "";
         await load();
     } catch (cause) {
-        actionError.value = presentCauseError(t, cause, copy.value.createFailed).copy;
+        actionError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            copy.value.createFailed,
+        ).copy;
     } finally {
         actionBusy.value = "";
     }
@@ -381,7 +390,7 @@ watch([screen, loading, decisions], () => {
 });
 
 function statusLabel(status: DecisionStatus): string {
-    return t(STATUS_LABELS[status]);
+    return runtimeT(STATUS_LABELS[status]);
 }
 
 function statusClass(status: DecisionStatus): string {
@@ -625,7 +634,7 @@ onMounted(() => {
             </p>
             <TabsList class="w-fit">
                 <TabsTrigger v-for="item in SCREENS" :key="item.id" :value="item.id">
-                    {{ t(item.labelKey) }}
+                    {{ runtimeT(item.labelKey) }}
                     <span class="ml-1 text-xs tabular-nums text-muted-foreground">
                         {{ counts[item.id] }}
                     </span>
@@ -637,8 +646,8 @@ onMounted(() => {
                     :data-testid="`decisions-empty-${item.id}`"
                 >
                     <EmptyHeader>
-                        <EmptyTitle>{{ t(item.emptyTitleKey) }}</EmptyTitle>
-                        <EmptyDescription>{{ t(item.emptyDescKey) }}</EmptyDescription>
+                        <EmptyTitle>{{ runtimeT(item.emptyTitleKey) }}</EmptyTitle>
+                        <EmptyDescription>{{ runtimeT(item.emptyDescKey) }}</EmptyDescription>
                     </EmptyHeader>
                 </Empty>
                 <div v-else class="flex flex-col gap-2">

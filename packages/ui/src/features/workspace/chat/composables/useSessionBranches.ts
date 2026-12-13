@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { shortId } from "../../../../lib/shortId";
 import { useChatStore } from "../stores/chat";
 
@@ -17,7 +17,7 @@ export interface SessionBranchOption {
  */
 export function useSessionBranches(sessionId: () => string) {
     const chatStore = useChatStore();
-    const { t } = useI18n();
+    const t = useT();
 
     const sessionBranches = computed(() => chatStore.getSessionBranches(sessionId()));
     const selectedBranchId = computed(() => chatStore.getSelectedBranchId(sessionId()) ?? "");

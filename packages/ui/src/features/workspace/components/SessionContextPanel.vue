@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { api, request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
@@ -51,7 +51,7 @@ import { useSessionConfigSnapshot } from "../composables/useSessionConfigSnapsho
  */
 const props = defineProps<{ sessionId: string | null }>();
 
-const { t } = useI18n();
+const t = useT();
 const participantStore = useSessionParticipantsStore();
 const sessionStore = useSessionStore();
 const { branchOptions, selectedBranchId, branchSelectionDisabled, selectBranch } =
@@ -92,7 +92,7 @@ async function loadIsolation(sessionId: string | null): Promise<void> {
         isolation.value = current.isolation === "scoped" ? "scoped" : "workspace";
     } catch (cause) {
         isolationError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("sessionSettings.isolationReadFailed"),
         ).copy;
@@ -129,7 +129,7 @@ async function changeIsolation(value: unknown): Promise<void> {
     } catch (cause) {
         isolation.value = previous;
         isolationError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("sessionSettings.isolationSaveFailed"),
         ).copy;

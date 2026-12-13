@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { CircleAlert, FileDiff, RefreshCw, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -37,7 +37,8 @@ const emit = defineEmits<{
     close: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const checkpointStore = useCheckpointStore();
 
 type DiffTab = "timeline" | "pending";
@@ -67,7 +68,11 @@ async function loadTimeline(force = false) {
         }
     } catch (cause) {
         if (generation !== timelineGeneration || props.workspaceId !== workspaceId) return;
-        timelineError.value = presentCauseError(t, cause, t("errors.requestFailed"));
+        timelineError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("errors.requestFailed"),
+        );
         logger.warn("Failed to load workspace checkpoint timeline", cause);
     } finally {
         if (generation === timelineGeneration) timelineLoading.value = false;
@@ -115,7 +120,11 @@ async function confirmRestore(acknowledgeTypeChanges: string[]) {
     } catch (cause) {
         if (props.workspaceId !== workspaceId) return;
         // 弹窗内的失败提示：只给可读文案；原始 detail 由下面那行 logger.warn 留痕。
-        restoreError.value = presentCauseError(t, cause, t("chat.checkpointRevertFailed"));
+        restoreError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("chat.checkpointRevertFailed"),
+        );
         logger.warn("Failed to execute workspace checkpoint restore", cause);
     } finally {
         restoreBusy.value = false;
@@ -161,7 +170,11 @@ async function loadGitStatus() {
         pendingStatus.value = status;
     } catch (cause) {
         if (generation !== pendingGeneration || props.workspaceId !== workspaceId) return;
-        pendingError.value = presentCauseError(t, cause, t("workspace.diffPendingLoadFailed"));
+        pendingError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("workspace.diffPendingLoadFailed"),
+        );
         logger.warn("Failed to load workspace git status", cause);
     } finally {
         if (generation === pendingGeneration) pendingLoading.value = false;
@@ -415,7 +428,7 @@ watch(
                                 :title="checkpointReasonTitle(checkpoint.unrollableReason)"
                                 class="text-xs text-destructive"
                             >
-                                {{ t(checkpointReasonKey(checkpoint.unrollableReason)) }}
+                                {{ runtimeT(checkpointReasonKey(checkpoint.unrollableReason)) }}
                             </p>
                             <button
                                 v-if="

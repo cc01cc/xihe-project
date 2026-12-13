@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Button } from "../../../components/ui/button";
 import type { ApiOrgUnitNode } from "../../../composables/api";
 import type { OrgWriteMode } from "../composables/useOrgUnitWrites";
@@ -18,7 +18,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ open: [mode: OrgWriteMode] }>();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: OrgWriteMode }> = [
     { testid: "org-write-new-unit", labelKey: "orgMembers.writeNewUnit", mode: "create" },
@@ -50,7 +51,7 @@ const WRITE_ACTIONS: ReadonlyArray<{ testid: string; labelKey: string; mode: Org
                 :aria-describedby="unit ? undefined : 'org-write-needs-selection'"
                 @click="emit('open', action.mode)"
             >
-                {{ t(action.labelKey) }}
+                {{ runtimeT(action.labelKey) }}
             </Button>
         </span>
         <!-- 禁用原因常驻可读，不能只靠 `title`（`persistentHint=false`）。 -->

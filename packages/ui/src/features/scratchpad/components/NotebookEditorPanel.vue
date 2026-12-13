@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Archive, Download, Save } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -35,7 +35,7 @@ const emit = defineEmits<{
     export: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const TTL_OPTIONS = [3, 7, 14] as const;
 </script>
 

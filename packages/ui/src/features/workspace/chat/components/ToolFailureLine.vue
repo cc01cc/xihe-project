@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Copy } from "@lucide/vue";
 import { logger } from "../../../../lib/logger";
 import ToolAuditPanel from "./ToolAuditPanel.vue";
@@ -15,7 +15,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ retry: [id: string] }>();
-const { t } = useI18n();
+const t = useT();
 const auditOpen = ref(false);
 const copied = ref(false);
 

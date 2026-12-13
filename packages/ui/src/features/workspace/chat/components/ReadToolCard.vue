@@ -7,7 +7,7 @@
  * never adds its own numbering.
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ToolCall } from "../../../../types";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
@@ -43,7 +43,7 @@ const emit = defineEmits<{
     reject: [id: string];
     retry: [id: string];
 }>();
-const { t } = useI18n();
+const t = useT();
 
 const rangeLabel = computed(() => {
     const view = props.view;

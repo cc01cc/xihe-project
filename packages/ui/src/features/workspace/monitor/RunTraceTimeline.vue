@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { formatDateTimeMedium } from "../../../lib/dateFormat";
 import type { RunTraceEvent, RunTraceResponse } from "../../../types";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -20,7 +20,8 @@ const props = defineProps<{
     loadMore?: () => void;
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 // The API orders by full-precision (occurredAt, source, sourceRecordId).
 // Preserve that order because Date.parse() would truncate sub-millisecond precision.
@@ -344,7 +345,7 @@ function safeProvenanceIdentifier(value: string | null): string | null {
                             data-testid="run-trace-usage"
                         >
                             <dt class="inline text-muted-foreground">
-                                {{ t(`monitor.trace.usage.${name}`) }}:
+                                {{ runtimeT(`monitor.trace.usage.${name}`) }}:
                             </dt>
                             <dd class="inline">{{ count }}</dd>
                         </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import { Mic } from "@lucide/vue";
 
@@ -8,7 +8,7 @@ const emit = defineEmits<{
     transcript: [text: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const isRecording = ref(false),
     recognitionText = ref("");
 let recognition: SpeechRecognition | null = null;

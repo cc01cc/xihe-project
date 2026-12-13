@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useWorkspaceConnectionStore } from "../../../stores/workspaceConnection";
 
 /**
@@ -30,7 +30,7 @@ export type WorkspaceEventState =
     | "disconnected";
 
 export function useWorkspaceEventStatus() {
-    const { t } = useI18n();
+    const t = useT();
     const connection = useWorkspaceConnectionStore();
 
     const state = computed<WorkspaceEventState>(() => {

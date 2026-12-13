@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { CalendarScheduleLayout } from "./calendarTime";
 
 const props = defineProps<{
@@ -11,7 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     "update:modelValue": [value: CalendarScheduleLayout];
 }>();
-const { t } = useI18n();
+const t = useT();
 
 const options = computed((): Array<{ key: CalendarScheduleLayout; label: string }> => [
     { key: "list", label: t("workspaceNav.calendarPage.layoutList") },

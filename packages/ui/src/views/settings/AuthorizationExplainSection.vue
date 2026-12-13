@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import type { AuthorizationExplainView } from "../../composables/api";
 import { Badge } from "../../components/ui/badge";
@@ -29,7 +29,7 @@ defineProps<{
 
 const emit = defineEmits<{ run: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 const shortId = (value: string | null | undefined): string => crockfordShortId(value, "—");
 </script>
 
@@ -119,7 +119,7 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                     <code
                         class="font-mono text-[11px] text-foreground"
                         :title="explainMissing.actionClass"
-                        >{{ actionLabel(explainMissing.actionClass, t) }}</code
+                        >{{ actionLabel(explainMissing.actionClass, widenTranslate(t)) }}</code
                     >
                     <code class="font-mono text-[11px] text-muted-foreground">{{
                         explainMissing.resource
@@ -173,7 +173,7 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
                         <code
                             class="font-mono text-[11px] text-foreground"
                             :title="ref.actionClass"
-                            >{{ actionLabel(ref.actionClass, t) }}</code
+                            >{{ actionLabel(ref.actionClass, widenTranslate(t)) }}</code
                         >
                         <code class="font-mono text-[11px] text-muted-foreground">{{
                             ref.grantSource

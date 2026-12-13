@@ -7,7 +7,8 @@
  * 写错键、运行期拼键都在 `vue-tsc` 当场红（模板里的 `{{ t("…") }}` 同样在检查面内）。</p>
  *
  * <p>用法：`const t = useT();`（禁止再 `const { t } = useI18n()`）。需要运行期拼键的场景
- * 必须先把键收成 `as const` 表或联合类型，让类型仍可判定；不许用 `as any` 绕。</p>
+ * 优先把键收成联合类型（可由 `I18nKey` 派生后缀，见 DEV-010 §4）；确实来自运行期字符串时
+ * 走 `useRuntimeT()`（走 vue-i18n 的 `te()` 判定，查不到显示原文）。都不许用 `as any` 绕。</p>
  */
 import { useI18n } from "vue-i18n";
 
@@ -32,6 +33,28 @@ export type LegacyTranslate = (key: string, ...args: unknown[]) => string;
  */
 export function widenTranslate(t: TypedTranslate): LegacyTranslate {
     return t as unknown as LegacyTranslate;
+}
+
+/** 运行期拼键的受控入口（见 `useRuntimeT`）。 */
+export type RuntimeTranslate = (key: string, params?: TranslateParams) => string;
+
+/**
+ * 运行期拼键的受控入口：`te()` 判定翻译存在才译，否则**原样返回传入的键**。
+ *
+ * <p>为什么不新造机制：vue-i18n 自带 `te(key)` 就是「这个键有没有翻译」，本入口只把它包成
+ * 一个可检索的形态。键来自服务端码、层 id、状态值这类运行期字符串时，要么先收窄成联合
+ * （首选），要么走这里 —— 让「查不到就显示原文」成为显式行为，而不是让 `t()` 静默渲染裸键。</p>
+ *
+ * <p>它与 `widenTranslate` 同性质：可 `grep`、可计数、**不需要任何手工维护的键清单**
+ * （判据来自 `messages/` 派生，不是第二份真值）。</p>
+ */
+export function useRuntimeT(): RuntimeTranslate {
+    const composer = useI18n();
+    const translate = composer.t as unknown as RuntimeTranslate;
+    // 测试替身可能只实现 `t`（没有 `te`）：探测一次并退回「直接翻译」，等价于引入本入口前的行为。
+    // 真 composer 一定有 `te`，所以生产路径始终走存在性判定。
+    const canCheck = typeof composer.te === "function";
+    return (key, params) => (canCheck && !composer.te(key) ? key : translate(key, params));
 }
 
 export function useT(): TypedTranslate {

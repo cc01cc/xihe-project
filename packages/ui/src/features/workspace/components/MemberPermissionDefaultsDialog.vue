@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -40,7 +40,7 @@ const emit = defineEmits<{
     saved: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const view = ref<ApiWorkspaceMemberPermissionView | null>(null);
 const loading = ref(false);
 const saving = ref(false);
@@ -97,7 +97,7 @@ async function load(): Promise<void> {
     } catch (cause) {
         logger.warn("Failed to load member permission default", cause);
         loadError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("workspace.memberPermissionDefaultLoadFailed"),
         );
@@ -148,7 +148,11 @@ async function save(): Promise<void> {
         emit("update:open", false);
     } catch (cause) {
         logger.warn("Failed to save member permission default", cause);
-        saveError.value = presentCauseError(t, cause, permissionErrorMessage(cause));
+        saveError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            permissionErrorMessage(cause),
+        );
     } finally {
         saving.value = false;
     }
@@ -289,7 +293,7 @@ async function save(): Promise<void> {
                             @change="toggleAtom(atom, ($event.target as HTMLInputElement).checked)"
                         />
                         <span class="min-w-0 flex-1 truncate font-mono">
-                            {{ actionLabel(atom.actionClass, t) }}
+                            {{ actionLabel(atom.actionClass, widenTranslate(t)) }}
                         </span>
                         <span class="max-w-48 truncate text-muted-foreground">
                             {{ atom.resource }}

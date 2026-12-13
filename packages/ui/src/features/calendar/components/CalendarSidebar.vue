@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { CalendarPlus } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Button } from "../../../components/ui/button";
 import {
     Sheet,
@@ -16,7 +16,7 @@ import CalendarSubscriptionList from "./CalendarSubscriptionList.vue";
 import type { CalendarBusyBlock } from "./calendarTypes";
 import type { CalendarSubscription, CalendarMemberFilter } from "./calendarSubscriptions";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = defineProps<{
     anchor: Date;

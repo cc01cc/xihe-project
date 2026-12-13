@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Download, RefreshCw } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
@@ -15,7 +15,7 @@ const emit = defineEmits<{
     export: [];
     "update:preferringPanel": [value: boolean | "indeterminate"];
 }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

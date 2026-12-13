@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT } from "@/i18n/useT";
 import { useChatStore } from "../stores/chat.ts";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
@@ -26,7 +26,7 @@ export function useChatDerivedState(opts: {
     loadSessionMessages: (sessionId: string, required?: ReadonlySet<string>) => Promise<void>;
     guidancePanelRef: Ref<{ refetch?: () => void } | null>;
 }) {
-    const { t } = useI18n();
+    const runtimeT = useRuntimeT();
     const chatStore = useChatStore();
     const derivedState = ref<SessionDerivedStateResponse | null>(null);
     const derivedStateLoading = ref(false);
@@ -64,7 +64,9 @@ export function useChatDerivedState(opts: {
     };
     const runQueuedHint = computed(() => {
         const reason = runQueued.value?.reason;
-        return t((reason ? QUEUED_REASON_KEYS[reason] : undefined) ?? "chat.runState.queuedHint");
+        return runtimeT(
+            (reason ? QUEUED_REASON_KEYS[reason] : undefined) ?? "chat.runState.queuedHint",
+        );
     });
 
     async function refreshDispatchQueue(sessionId: string): Promise<void> {

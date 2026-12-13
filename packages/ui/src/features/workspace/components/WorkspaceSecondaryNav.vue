@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useMediaQuery } from "@vueuse/core";
 import { ChevronDown, ChevronRight, Circle } from "@lucide/vue";
 import { useRouter } from "vue-router";
@@ -34,7 +34,8 @@ import {
  * <p><b>高度链</b>：本组件是壳层的第一条 chrome，占自己的高度；剩余高度由
  * `WorkspaceShell` 的 `min-h-0 flex-1` 交给路由页 —— 这里不写固定像素高度，也不改外层 viewport 的滚动语义。</p>
  */
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const { items, active } = useWorkspaceNav();
 const router = useRouter();
 /**
@@ -113,7 +114,7 @@ onBeforeUnmount(() => {
                 >
                     <ChevronDown class="size-3.5 shrink-0" aria-hidden="true" />
                     <span class="truncate">{{
-                        active ? t(active.labelKey) : t("workspaceNav.morePages")
+                        active ? runtimeT(active.labelKey) : t("workspaceNav.morePages")
                     }}</span>
                 </button>
             </DropdownMenuTrigger>
@@ -132,7 +133,7 @@ onBeforeUnmount(() => {
                         class="size-4 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                     />
-                    <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
+                    <span class="min-w-0 flex-1 truncate">{{ runtimeT(item.labelKey) }}</span>
                     <span v-if="active?.name === item.name" class="text-xs text-muted-foreground">
                         {{ t("workspaceNav.currentPage") }}
                     </span>
@@ -173,7 +174,7 @@ onBeforeUnmount(() => {
                                 class="inline-block size-3.5 shrink-0 align-middle"
                                 aria-hidden="true"
                             />
-                            {{ t(item.labelKey) }}
+                            {{ runtimeT(item.labelKey) }}
                         </RouterLink>
                     </li>
                 </ul>

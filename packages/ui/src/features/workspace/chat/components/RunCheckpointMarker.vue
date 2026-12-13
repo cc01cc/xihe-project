@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ArchiveRestore, CircleAlert, Clock, RotateCcw } from "@lucide/vue";
 import { useAuthStore } from "../../../../stores/auth";
 import { formatDateTime, isValidDate } from "../../../../lib/dateFormat";
@@ -23,7 +23,8 @@ const emit = defineEmits<{
     revert: [sliceRef: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const authStore = useAuthStore(),
     checkpointStore = useCheckpointStore();
 
@@ -81,7 +82,10 @@ const sliceShortId = computed(() => {
  */
 const unrollableTitle = computed(() => {
     const reason = record.value?.unrollableReason;
-    return checkpointReasonTitle(reason) ?? (reason ? t(checkpointReasonKey(reason)) : undefined);
+    return (
+        checkpointReasonTitle(reason) ??
+        (reason ? runtimeT(checkpointReasonKey(reason)) : undefined)
+    );
 });
 
 /** 缺值是**哨兵**（模板 `v-if="revertedAt"` 决定是否渲染这段），故返回 `""`。 */
@@ -101,7 +105,7 @@ const revertSummary = computed(() => {
     const parts: string[] = [];
     for (const { key, labelKey } of labels) {
         const value = counts[key];
-        if (value !== undefined) parts.push(`${t(labelKey)} ${value}`);
+        if (value !== undefined) parts.push(`${runtimeT(labelKey)} ${value}`);
     }
     return parts;
 });

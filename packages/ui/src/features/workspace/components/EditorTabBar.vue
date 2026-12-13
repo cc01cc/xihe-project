@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { OpenFile } from "../../../types";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { X } from "@lucide/vue";
 
-const { t } = useI18n();
+const t = useT();
 
 defineProps<{
     openFiles: OpenFile[];

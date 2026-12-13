@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -13,7 +13,7 @@ import { Button } from "../../../components/ui/button";
 
 defineProps<{ open: boolean }>();
 const emit = defineEmits<{ keep: []; discard: [] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

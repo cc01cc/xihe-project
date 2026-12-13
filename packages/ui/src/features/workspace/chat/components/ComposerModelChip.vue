@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { useConfigStore } from "../../../../stores/config";
 import { useAuthStore } from "../../../../stores/auth";
@@ -43,7 +43,7 @@ const props = defineProps<{
     onOpenSettings?: () => void;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const configStore = useConfigStore();
 const authStore = useAuthStore();
 const router = useRouter();

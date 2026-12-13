@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { ChevronDown, ChevronUp, FileSearch, LockKeyhole } from "@lucide/vue";
 import MotionStateIcon from "../../../components/MotionStateIcon.vue";
 import { isDenied, localInstant, UUID_PATTERN } from "../workspaceAuditGuards";
@@ -15,7 +15,7 @@ import { governanceActionLabel, governanceResourceLabel } from "../workspaceGove
 
 const props = defineProps<{ workspaceId: string }>();
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const PAGE_SIZE = 20;
 
@@ -153,11 +153,11 @@ function toggleDetail(id: string): void {
 }
 
 function actionLabel(entry: WorkspaceAuditEntry): string {
-    return governanceActionLabel(t, entry.action);
+    return governanceActionLabel(widenTranslate(t), entry.action);
 }
 
 function resourceLabel(entry: WorkspaceAuditEntry): string {
-    const type = governanceResourceLabel(t, entry.resourceType);
+    const type = governanceResourceLabel(widenTranslate(t), entry.resourceType);
     const id = shortOpaqueId(entry.resourceId);
     if (type && id) return `${type} · ${id}`;
     return type || id || t("settings.workspaceAuditNoResource");

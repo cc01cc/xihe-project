@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     BookOpen,
     Circle,
@@ -41,7 +41,8 @@ const props = defineProps<{
     activeId?: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const RESOURCE_ICONS: Record<string, Component> = {
     mcp: Plug,
@@ -95,7 +96,7 @@ function gapTitle(item: ResourceNavItem): string {
                 as="p"
                 class="h-auto px-0 pb-1 pl-4 pr-2 pt-2 text-xs font-medium text-muted-foreground"
             >
-                {{ t(group.labelKey) }}
+                {{ runtimeT(group.labelKey) }}
                 <span
                     :data-testid="`resources-nav-count-${group.id}`"
                     class="ml-1.5 shrink-0 text-xs font-normal text-muted-foreground"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import { formatDateTime } from "../../../../lib/dateFormat";
@@ -8,7 +8,7 @@ import { Switch } from "../../../../components/ui/switch";
 
 /** 记忆面板：读写都经 `panel` 的会话级状态，本组件不自持请求。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
-const { t } = useI18n();
+const t = useT();
 const memoryPrincipalId = toRef(props.panel, "memoryPrincipalId");
 const memories = toRef(props.panel, "memories");
 const memoryState = toRef(props.panel, "memoryState");

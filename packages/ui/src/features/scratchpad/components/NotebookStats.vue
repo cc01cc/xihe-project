@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatDateTimeMedium } from "../../../lib/dateFormat";
 
 const props = defineProps<{
@@ -13,7 +13,7 @@ const props = defineProps<{
     expiresAt: string | null;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
 const formatDate = (value: string | null) =>
     value ? formatDateTimeMedium(value) : t("workspaceNav.scratchpadPage.neverExpires");

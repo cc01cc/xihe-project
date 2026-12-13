@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     ArrowDown,
     ArrowUp,
@@ -48,7 +48,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: [id: string] }>();
 
-const { t } = useI18n();
+const t = useT();
 const catalog = usePanelPickerCatalog(() => props.choices);
 
 const query = ref("");

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import {
     api,
@@ -56,7 +56,7 @@ const props = defineProps<{
     member: ApiOrgUnitMember | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 
 const workspaces = ref<Array<{ id: string; name: string }>>([]);

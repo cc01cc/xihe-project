@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { PanelLeftOpen } from "@lucide/vue";
 import { useWindowSize } from "@vueuse/core";
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from "reka-ui";
@@ -77,7 +77,7 @@ const { navOpen, navWidth, effectiveNavWidth, navYielded } = workspaceLayout;
 provide(WORKSPACE_LAYOUT_KEY, workspaceLayout);
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
 const agentStore = useAgentStore();
 const sessionStore = useSessionStore();
 const workspaceStore = useWorkspaceStore();

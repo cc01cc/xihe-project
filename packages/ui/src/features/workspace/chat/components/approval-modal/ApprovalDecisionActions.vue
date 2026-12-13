@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ShieldCheck } from "@lucide/vue";
 import type { ApprovalRequest } from "../../../../../types";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
@@ -30,7 +30,7 @@ const emit = defineEmits<{
     "submit-reject": [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const onceButton = useTemplateRef<HTMLButtonElement>("onceButton");
 const sessionButton = useTemplateRef<HTMLButtonElement>("sessionButton");

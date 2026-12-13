@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { Menu, X } from "@lucide/vue";
 import ResourceNav from "../features/resources/components/ResourceNav.vue";
@@ -50,7 +50,7 @@ import {
  */
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 const resourceId = computed<ResourceId | null>(() => {

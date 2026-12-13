@@ -1,5 +1,5 @@
 import { ref, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useChatStore } from "../stores/chat.ts";
@@ -58,7 +58,7 @@ export function useChatSend(opts: {
     isSteerMode: () => boolean;
     steer: (content: string, attachments?: AttachmentFile[]) => Promise<void>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const chatStore = useChatStore();
     const authStore = useAuthStore();
     const sessionStore = useSessionStore();
@@ -394,7 +394,11 @@ export function useChatSend(opts: {
             pendingBranchKeys.delete(keyScope);
             toast.success(t("chat.branchCreated"));
         } catch (cause) {
-            const message = presentCauseError(t, cause, t("chat.branchCreateFailed")).copy;
+            const message = presentCauseError(
+                widenTranslate(t),
+                cause,
+                t("chat.branchCreateFailed"),
+            ).copy;
             logger.error("Failed to create Session branch", cause);
             toast.error(message);
         } finally {

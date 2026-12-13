@@ -1,5 +1,5 @@
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api, ApiError, type ChatRunGuidanceSnapshot } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 
@@ -17,7 +17,7 @@ interface UseGuidanceOptions {
 }
 
 export function useGuidance(options: UseGuidanceOptions) {
-    const { t } = useI18n();
+    const t = useT();
     const snapshot = ref<ChatRunGuidanceSnapshot | null>(null);
     const submitting = ref(false);
     const error = ref<string | null>(null);

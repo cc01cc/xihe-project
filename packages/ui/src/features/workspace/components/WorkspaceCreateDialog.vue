@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useAuthStore } from "../../../stores/auth";
 import { api, type MxcInstallSnapshot } from "../../../composables/api";
 import { createReason, mxcInstallReason, preflightReason } from "./workspaceCreateReasons";
@@ -46,7 +46,7 @@ const emit = defineEmits<{
     created: [workspaceId: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 // 托管副本冻结，所以没有存储模式说明块。
@@ -396,7 +396,7 @@ async function runPreflight() {
                       ? host.reason
                       : null;
             if (cause) logger.error("Workspace capability preflight failed", cause);
-            byPath[hostPath] = cause ? preflightReason(t, cause) : "";
+            byPath[hostPath] = cause ? preflightReason(widenTranslate(t), cause) : "";
         }
         preflightByPath.value = byPath;
         // 任一目录失败则后端汇总保持未知态，避免摘要与行内错误自相矛盾。
@@ -465,7 +465,7 @@ async function handleCreate() {
         emit("close");
         reset();
     } catch (cause) {
-        submitError.value = createReason(t, cause);
+        submitError.value = createReason(widenTranslate(t), cause);
         logger.error("Create workspace failed", cause);
         toast.error(submitError.value);
     } finally {

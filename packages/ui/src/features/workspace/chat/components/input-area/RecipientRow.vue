@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus } from "@lucide/vue";
 import type { SessionParticipantView } from "../../../../../types/participant";
 import RecipientField from "../RecipientField.vue";
@@ -28,7 +28,7 @@ const emit = defineEmits<{
     "menu-open-change": [open: boolean];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -8,7 +8,7 @@
  * - 可关闭：父组件把关闭状态按 `sessionId:runId` 持久在 store 的内存集合里，
  *   虚拟滚动导致组件重挂载也不会重复弹出（“默认展示一次”）。
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { AgentContextTruncation } from "../composables/useSSE";
 
 const props = defineProps<{
@@ -18,7 +18,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ dismiss: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { ChevronRight, LibraryBig } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { formatApiType } from "@/lib/apiTypeLabels";
@@ -16,7 +16,8 @@ const emit = defineEmits<{
     select: [key: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const groups = computed(() => {
     const order = [
@@ -56,7 +57,7 @@ function referenceCount(family: TemplateFamily): number {
     >
         <div v-for="group in groups" :key="group.id" class="space-y-1.5">
             <p class="px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                {{ t(group.labelKey) }}
+                {{ runtimeT(group.labelKey) }}
             </p>
             <button
                 v-for="family in group.families"
@@ -84,7 +85,13 @@ function referenceCount(family: TemplateFamily): number {
                         </Badge>
                     </span>
                     <span class="mt-0.5 block truncate text-xs text-muted-foreground">
-                        {{ formatApiType(family.apiTypeId, family.apiTypeVersion, t) }}
+                        {{
+                            formatApiType(
+                                family.apiTypeId,
+                                family.apiTypeVersion,
+                                widenTranslate(t),
+                            )
+                        }}
                     </span>
                     <span
                         class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"

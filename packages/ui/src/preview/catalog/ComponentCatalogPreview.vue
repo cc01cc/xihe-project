@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 const props = defineProps<{ name: string }>();
 
-const { t } = useI18n();
+const t = useT();
 const text = ref(t("catalog.preview.sampleText"));
 const multiline = ref(t("catalog.preview.sampleMultiline"));
 const checked = ref(true);

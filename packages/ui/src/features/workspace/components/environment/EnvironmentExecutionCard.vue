@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { CircleCheck, CircleHelp, TriangleAlert } from "@lucide/vue";
 import { logger } from "../../../../lib/logger";
@@ -44,7 +44,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ changeExecutionMode: [value: string] }>();
 
-const { t } = useI18n();
+const t = useT();
 const { statusLabel, executionModeLabel, maturityLabel } = useEnvironmentLabels();
 type McpCapabilityLane = "host" | "mxc" | "docker-frozen" | "unknown";
 const mcpCapabilityLane = computed<McpCapabilityLane>(() => {

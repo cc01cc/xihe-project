@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { ChevronDown, ChevronUp } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
@@ -32,7 +32,7 @@ const emit = defineEmits<{
     close: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const loading = ref(false),
     loadError = ref<string | null>(null),
@@ -121,7 +121,11 @@ async function loadPreview() {
             props.sliceRef !== sliceRef
         )
             return;
-        loadError.value = presentCauseError(t, cause, t("chat.checkpointPreviewFailed")).copy;
+        loadError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("chat.checkpointPreviewFailed"),
+        ).copy;
         logger.warn("Failed to load workspace slice restore preview", cause);
     } finally {
         if (generation === loadGeneration) {

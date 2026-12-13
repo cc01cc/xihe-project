@@ -6,10 +6,10 @@ import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
 import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
 import { useWorkspaceStore } from "../stores/workspace";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatFileSize } from "../../../lib/fileSize";
 
-const { t } = useI18n();
+const t = useT();
 
 const ws = useWorkspaceStore(),
     targetDir = ref(""),

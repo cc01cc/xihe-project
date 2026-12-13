@@ -10,7 +10,7 @@ import {
     type DialogContentProps,
 } from "reka-ui";
 import type { HTMLAttributes } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { reactiveOmit } from "@vueuse/core";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ const emits = defineEmits<DialogContentEmits>();
 const delegatedProps = reactiveOmit(props, "class", "side", "showCloseButton", "width");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
-const { t } = useI18n();
+const t = useT();
 // Sheet 也是 reka Dialog 原语 ⇒ 同一条条件产出（modal=false 不输出）。
 const ariaModal = useAriaModal();
 </script>

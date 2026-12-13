@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT } from "@/i18n/useT";
 import { api } from "../../../../composables/api";
 import { bareAtom } from "../../../../stores/auth";
 
@@ -18,7 +18,7 @@ import { bareAtom } from "../../../../stores/auth";
  * @param workspaceId the workspace the composer is speaking in (the atom is workspace-scoped)
  */
 export function useDelegationPermission(workspaceId: () => string) {
-    const { t } = useI18n();
+    const runtimeT = useRuntimeT();
 
     const loading = ref(true),
         canDelegate = ref(false),
@@ -67,7 +67,7 @@ export function useDelegationPermission(workspaceId: () => string) {
 
     /** Resolved tooltip text for the current state. */
     function reason() {
-        return t(reasonKey.value);
+        return runtimeT(reasonKey.value);
     }
 
     return { loading, canDelegate, refresh, reason };

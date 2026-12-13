@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
 import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
@@ -10,7 +10,7 @@ import { logger } from "../../../lib/logger";
 const props = defineProps<{ open: boolean; workspaceId: string }>();
 const emit = defineEmits<{ close: []; completed: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const path = ref(""),
     entries = ref<Array<{ name: string; kind: string; readable: boolean; size: number }>>([]);

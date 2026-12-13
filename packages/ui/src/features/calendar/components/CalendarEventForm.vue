@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
@@ -17,7 +17,8 @@ import {
     type CalendarVisibility,
 } from "./calendarTypes";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const props = defineProps<{
     view: CalendarViewKind;
@@ -242,7 +243,7 @@ function submit(): void {
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in AVAILABILITY_OPTIONS" :key="value" :value="value">
-                        {{ t(AVAILABILITY_LABEL_KEYS[value]) }}
+                        {{ runtimeT(AVAILABILITY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>
@@ -254,7 +255,7 @@ function submit(): void {
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in DISTURBANCE_OPTIONS" :key="value" :value="value">
-                        {{ t(DISTURBANCE_LABEL_KEYS[value]) }}
+                        {{ runtimeT(DISTURBANCE_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>
@@ -266,7 +267,7 @@ function submit(): void {
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                 >
                     <option v-for="value in QUESTION_OPTIONS" :key="value" :value="value">
-                        {{ t(QUESTION_POLICY_LABEL_KEYS[value]) }}
+                        {{ runtimeT(QUESTION_POLICY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
             </label>

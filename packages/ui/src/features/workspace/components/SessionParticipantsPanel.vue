@@ -19,7 +19,7 @@
  * 与 `WorkspaceMembersPanel`（工作区成员）**是两个域**，不得互相复用。
  */
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { MessageCircleQuestion } from "@lucide/vue";
 import {
     ApiError,
@@ -61,7 +61,7 @@ const props = withDefaults(
     { density: "full" },
 );
 
-const { t } = useI18n();
+const t = useT();
 
 /**
  * 单一数据源：dock 面板与 composer 的「代发」下拉共用 `useSessionParticipantsStore`，

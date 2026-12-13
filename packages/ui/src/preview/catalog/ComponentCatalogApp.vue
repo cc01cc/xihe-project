@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -27,7 +27,8 @@ const STATUS_COPY: Record<Status, { labelKey: string; descriptionKey: string }> 
     },
 };
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const query = ref("");
 const category = ref("all");
 const status = ref<"all" | Status>("all");
@@ -44,9 +45,9 @@ const filtered = computed(() => {
             component.name,
             component.category,
             component.path,
-            t(catalogCategoryLabelKey(component.category)),
-            t(component.categoryDescriptionKey),
-            t(STATUS_COPY[component.status].labelKey),
+            runtimeT(catalogCategoryLabelKey(component.category)),
+            runtimeT(component.categoryDescriptionKey),
+            runtimeT(STATUS_COPY[component.status].labelKey),
             ...component.nativeControls,
         ]
             .join("\n")
@@ -187,11 +188,11 @@ function clearFilters() {
                                         ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
                                         : ''
                                 "
-                                :title="t(STATUS_COPY[key].descriptionKey)"
+                                :title="runtimeT(STATUS_COPY[key].descriptionKey)"
                                 :aria-pressed="status === key"
                                 @click="status = key"
                             >
-                                <span>{{ t(STATUS_COPY[key].labelKey) }}</span>
+                                <span>{{ runtimeT(STATUS_COPY[key].labelKey) }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     statusCounts[key]
                                 }}</span>
@@ -241,12 +242,12 @@ function clearFilters() {
                                         ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
                                         : ''
                                 "
-                                :title="t(catalogCategoryLabelKey(group.id))"
+                                :title="runtimeT(catalogCategoryLabelKey(group.id))"
                                 :aria-pressed="category === group.id"
                                 @click="category = group.id"
                             >
                                 <span class="truncate">{{
-                                    t(catalogCategoryLabelKey(group.id))
+                                    runtimeT(catalogCategoryLabelKey(group.id))
                                 }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     group.visibleCount
@@ -294,10 +295,10 @@ function clearFilters() {
                                     :id="`catalog-group-${group.id}`"
                                     class="text-base font-semibold tracking-tight"
                                 >
-                                    {{ t(catalogCategoryLabelKey(group.id)) }}
+                                    {{ runtimeT(catalogCategoryLabelKey(group.id)) }}
                                 </h2>
                                 <span class="text-xs text-muted-foreground">{{
-                                    t(group.descriptionKey)
+                                    runtimeT(group.descriptionKey)
                                 }}</span>
                                 <span class="ml-auto font-mono text-xs text-muted-foreground">{{
                                     group.filteredComponents.length
@@ -330,15 +331,19 @@ function clearFilters() {
                                                     : 'outline'
                                             "
                                             :data-testid="`catalog-status-badge-${component.name}`"
-                                            :title="t(STATUS_COPY[component.status].descriptionKey)"
+                                            :title="
+                                                runtimeT(
+                                                    STATUS_COPY[component.status].descriptionKey,
+                                                )
+                                            "
                                         >
-                                            {{ t(STATUS_COPY[component.status].labelKey) }}
+                                            {{ runtimeT(STATUS_COPY[component.status].labelKey) }}
                                         </Badge>
                                     </div>
 
                                     <div class="flex flex-wrap items-center gap-1.5 text-xs">
                                         <Badge variant="outline">{{
-                                            t(catalogCategoryLabelKey(component.category))
+                                            runtimeT(catalogCategoryLabelKey(component.category))
                                         }}</Badge>
                                         <Badge
                                             v-if="component.hasLivePreview"

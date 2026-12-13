@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Info } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore, type ConfigLayer } from "../../stores/config";
@@ -49,7 +49,8 @@ const props = defineProps<{
     domain: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const configStore = useConfigStore();
 
@@ -310,7 +311,7 @@ const {
             data-testid="settings-domain-hint"
             class="mt-2 text-xs text-muted-foreground"
         >
-            {{ t(domainHintKey) }}
+            {{ runtimeT(domainHintKey) }}
         </p>
 
         <!--

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { FileDiff, X } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
@@ -25,7 +25,8 @@ const emit = defineEmits<{
     close: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const groupOrder: Array<{ key: CheckpointResultEntry["outcome"]; labelKey: string; tone: string }> =
     [
@@ -104,7 +105,11 @@ async function openDiff(entry: CheckpointResultEntry) {
         diffRef.value = "slice";
     } catch (cause) {
         if (generation !== diffGeneration) return;
-        diffError.value = presentCauseError(t, cause, t("chat.checkpointResultDiffFailed")).copy;
+        diffError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("chat.checkpointResultDiffFailed"),
+        ).copy;
         logger.warn("Failed to load checkpoint slice diff", cause);
     } finally {
         if (generation === diffGeneration) diffLoading.value = false;
@@ -179,7 +184,9 @@ watch(
                 :data-testid="`revert-result-group-${group.key}`"
                 class="space-y-1"
             >
-                <h3 class="text-sm font-semibold" :class="group.tone">{{ t(group.labelKey) }}</h3>
+                <h3 class="text-sm font-semibold" :class="group.tone">
+                    {{ runtimeT(group.labelKey) }}
+                </h3>
                 <ul
                     class="max-h-40 space-y-1 overflow-y-auto rounded-lg border bg-muted/10 p-2 text-xs"
                 >

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, markRaw, ref, watch, type Component } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Button } from "../../../components/ui/button";
 import {
     Collapsible,
@@ -93,7 +93,8 @@ const RESOURCE_VIEW_COMPONENTS = new Map<ResourceId, Component>(
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 
@@ -164,7 +165,7 @@ const referenceLayers = computed<ResourceLayer[]>(() => {
 
 function layerLabel(id: WorkspaceResourceTab, layer: ResourceLayer): string {
     if (id === TOOL_PARAMETERS_TAB) return "";
-    return t(`resources.layerTab.${id}.${layer}`);
+    return runtimeT(`resources.layerTab.${id}.${layer}`);
 }
 
 function referenceHref(id: WorkspaceResourceTab, layer: ResourceLayer): string {

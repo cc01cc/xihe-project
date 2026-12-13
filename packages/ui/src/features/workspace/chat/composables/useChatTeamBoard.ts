@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { useTeamTasksStore } from "../../../../stores/teamTasks";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
@@ -11,12 +11,13 @@ import { chatSessionRoute } from "../sessionRoute";
  * <p>只读：这里只有挂载、错误文案与两处纯读导航，零写面。</p>
  */
 export function useChatTeamBoard(opts: { sessionId: () => string }) {
-    const { t } = useI18n();
+    const t = useT();
     const router = useRouter();
     const teamTasksStore = useTeamTasksStore();
 
     teamTasksStore.configure({
-        presentError: (cause) => causeErrorToastText(t, cause, t("teamBoard.errorTitle")),
+        presentError: (cause) =>
+            causeErrorToastText(widenTranslate(t), cause, t("teamBoard.errorTitle")),
     });
     watch(
         () => opts.sessionId(),

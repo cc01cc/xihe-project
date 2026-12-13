@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import ImportPreview, { type ImportData } from "../../components/settings/ImportPreview.vue";
 import { apiRaw, api } from "../../composables/api";
@@ -15,7 +15,7 @@ import { useAuthStore } from "../../stores/auth";
 import { useCheckpointStore } from "../../stores/checkpoint";
 import type { CheckpointRetention } from "../../types";
 
-const { t } = useI18n(),
+const t = useT(),
     authStore = useAuthStore(),
     checkpointStore = useCheckpointStore(),
     exporting = ref(false),
@@ -93,7 +93,7 @@ const workspaceId = computed(() => authStore.currentWorkspaceId),
  * detail 允许出现在 vendor `Collapsible` 里（默认折叠）；非 ApiError 仍回落到本页文案。</p>
  */
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(t, cause, fallback);
+    return presentCauseError(widenTranslate(t), cause, fallback);
 }
 
 async function loadRetention() {

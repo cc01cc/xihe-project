@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Copy } from "@lucide/vue";
 import { Button } from "./ui/button";
@@ -36,7 +36,7 @@ const props = withDefaults(
     { shortCode: null, uuid: null, fallback: "—", copyable: true },
 );
 
-const { t } = useI18n();
+const t = useT();
 
 const fullValue = computed(() => (props.uuid ?? "").trim());
 const code = computed(() => displayShortCode(props.shortCode, fullValue.value, props.fallback));

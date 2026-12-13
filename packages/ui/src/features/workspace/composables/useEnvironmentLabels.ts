@@ -8,10 +8,10 @@
  * <p>词值仍在**渲染期求值**（工厂返回的是闭包，不是常量），所以切语言不会把界面冻结在挂载时
  * 的语言 —— 渲染期求值这条口径不变。</p>
  */
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { createEnvironmentLabels } from "../lib/environmentLabels";
 
 export function useEnvironmentLabels() {
-    const { t } = useI18n();
-    return createEnvironmentLabels(t);
+    const t = useT();
+    return createEnvironmentLabels(widenTranslate(t));
 }

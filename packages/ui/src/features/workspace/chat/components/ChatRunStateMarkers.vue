@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Clock, ShieldAlert } from "@lucide/vue";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 
@@ -14,7 +14,7 @@ defineProps<{
     approvalLabel: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

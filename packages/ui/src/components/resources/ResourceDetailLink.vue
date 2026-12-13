@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 import { type ResourceId, type ResourceLayer } from "../../lib/settingsIa";
 import { resourceDetailPath } from "../../lib/resourceDetail";
@@ -33,7 +33,7 @@ const props = defineProps<{
     testId?: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const id = computed(() => props.pk.trim());
 const available = computed(() => id.value.length > 0 && hasResourceDetail(props.resourceId));

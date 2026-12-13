@@ -20,12 +20,12 @@ const openModalStack: symbol[] = [];
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from "vue";
 import { X } from "@lucide/vue";
 import { FocusScope } from "reka-ui";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useScrollLock } from "@/composables/useScrollLock";
 import { dialogWidthClass, type DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
 import { Button } from "@/components/ui/button";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = withDefaults(
     defineProps<{

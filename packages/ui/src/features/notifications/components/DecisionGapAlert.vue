@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { CheckCircle2, RefreshCw, TriangleAlert } from "@lucide/vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
@@ -27,7 +27,7 @@ const props = defineProps<{
     decisions?: GapDecision[];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const rows = ref<GapDecision[]>(props.decisions ?? []);
 const loading = ref(false);
 const error = ref("");
@@ -56,7 +56,11 @@ async function load(): Promise<void> {
         applyRows(Array.isArray(next) ? next : []);
     } catch (cause) {
         rows.value = [];
-        error.value = presentCauseError(t, cause, t("userQuestions.decisionGap.loadFailed")).copy;
+        error.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("userQuestions.decisionGap.loadFailed"),
+        ).copy;
     } finally {
         loading.value = false;
     }

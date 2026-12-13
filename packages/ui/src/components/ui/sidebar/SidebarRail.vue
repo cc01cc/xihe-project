@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "./utils";
 
@@ -11,7 +11,7 @@ const props = defineProps<{
 const { toggleSidebar } = useSidebar();
 
 // 上游 shadcn-vue 把 aria-label / title 写成英文字面量；i18n 门要求走 t。
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

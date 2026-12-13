@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, onMounted, onUnmounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useMediaQuery } from "@vueuse/core";
 import { useTheme } from "./composables/useTheme";
 import { useMobileSafeArea } from "./composables/useMobileSafeArea";
@@ -19,7 +19,7 @@ import { moduleForPath } from "./lib/globalModules";
 const theme = useTheme();
 provide(ThemeInjectionKey, theme);
 useMobileSafeArea();
-const { t } = useI18n();
+const t = useT();
 
 const authStore = useAuthStore(),
     configStore = useConfigStore(),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus } from "@lucide/vue";
 import Sheet from "../../../components/ui/sheet/Sheet.vue";
 import SheetContent from "../../../components/ui/sheet/SheetContent.vue";
@@ -22,7 +22,7 @@ const emit = defineEmits<{
     addWorkspace: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 function handleOpenChange(open: boolean) {
     if (!open) emit("close");

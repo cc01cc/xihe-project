@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 
 defineProps<{
@@ -8,7 +8,7 @@ defineProps<{
 }>();
 defineEmits<{ retry: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

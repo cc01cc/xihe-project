@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus, RefreshCw, Search } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { api } from "../../../composables/api";
@@ -45,7 +45,7 @@ interface CredentialTableFilters extends Record<string, unknown> {
 
 const props = defineProps<{ workspaceId?: string }>();
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const workspaceId = computed(() => props.workspaceId?.trim() || readTabWorkspaceId() || "");
 const canManage = computed(() => auth.hasInstanceAtom("credential_manage"));

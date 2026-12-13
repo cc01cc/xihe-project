@@ -1,4 +1,4 @@
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 
 /**
@@ -60,13 +60,14 @@ const CAP_LABEL_KEYS: Record<string, string> = {
 };
 
 export function useWorkspaceAgentLabels(extraLabels: Record<string, string> = {}) {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
     const atomLabels = { ...ATOM_LABEL_KEYS, ...extraLabels };
 
     function localizedLabel(key: string, fallbackKey: string): string {
         const full = `workspace.${key}`;
-        const label = t(full);
-        return label === full ? t(fallbackKey) : label;
+        const label = runtimeT(full);
+        return label === full ? runtimeT(fallbackKey) : label;
     }
 
     function atomDisplayLabel(actionClass: string): string {

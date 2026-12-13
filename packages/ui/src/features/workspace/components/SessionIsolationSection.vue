@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     Select,
     SelectContent,
@@ -29,7 +29,7 @@ defineProps<{
 
 const emit = defineEmits<{ change: [value: unknown] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

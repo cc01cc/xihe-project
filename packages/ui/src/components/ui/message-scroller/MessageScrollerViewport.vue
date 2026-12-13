@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { USER_SCROLL_KEYS, type MessageScrollerViewportProps } from "@/lib/messageScrollerTypes";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useMessageScrollerContext } from "@/composables/messageScroller";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = withDefaults(defineProps<MessageScrollerViewportProps>(), {
     preserveScrollOnPrepend: true,

@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import {
     mergeMemoryEnabled,
     readMemoryEnabled,
@@ -24,7 +24,7 @@ import {
  * 记忆区（只读 + 写入面）与「启用记忆」开关。
  */
 export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: AgentsPanelState }) {
-    const { t } = useI18n();
+    const t = useT();
     const {
         agents,
         memoryPrincipalId,
@@ -122,7 +122,11 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
             myMemoryError.value =
                 cause instanceof ApiError && cause.problem.status === 403
                     ? withErrorCode(t("workspace.agentMemoryMineForbidden"), cause.problem.code)
-                    : causeErrorToastText(t, cause, t("workspace.agentMemoryMineLoadFailed"));
+                    : causeErrorToastText(
+                          widenTranslate(t),
+                          cause,
+                          t("workspace.agentMemoryMineLoadFailed"),
+                      );
             myMemoryState.value = "failed";
         }
     }
@@ -141,7 +145,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         } catch (cause) {
             logger.warn("Export own agent memories failed", cause);
             myMemoryActionError.value = causeErrorToastText(
-                t,
+                widenTranslate(t),
                 cause,
                 t("workspace.agentMemoryMineExportFailed"),
             );
@@ -176,7 +180,11 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
             myMemoryActionError.value =
                 cause instanceof ApiError && cause.problem.status === 404
                     ? withErrorCode(t("workspace.agentMemoryMineDeleteMissing"), cause.problem.code)
-                    : causeErrorToastText(t, cause, t("workspace.agentMemoryMineDeleteFailed"));
+                    : causeErrorToastText(
+                          widenTranslate(t),
+                          cause,
+                          t("workspace.agentMemoryMineDeleteFailed"),
+                      );
             return null;
         } finally {
             myMemoryBusyId.value = null;
@@ -216,7 +224,11 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
             memoryError.value =
                 cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_NOT_FOUND"
                     ? withErrorCode(t("workspace.agentMemoryNotFound"), cause.problem.code)
-                    : causeErrorToastText(t, cause, t("workspace.agentMemoryLoadFailed"));
+                    : causeErrorToastText(
+                          widenTranslate(t),
+                          cause,
+                          t("workspace.agentMemoryLoadFailed"),
+                      );
             memoryState.value = "failed";
         }
     }
@@ -261,7 +273,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         } catch (cause) {
             logger.warn("Toggle agent memory failed", cause);
             memoryToggleError.value = causeErrorToastText(
-                t,
+                widenTranslate(t),
                 cause,
                 t("workspace.agentMemoryToggleFailed"),
             );

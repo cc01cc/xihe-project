@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { FolderTree } from "@lucide/vue";
 import type { FileNode } from "../../../types";
 
@@ -28,7 +28,7 @@ import type { FileNode } from "../../../types";
  */
 const props = defineProps<{ node: FileNode | null; path: string; snapshotAt: number | null }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const children = computed<FileNode[]>(() => props.node?.children ?? []);
 const dirCount = computed(() => children.value.filter((n) => n.type === "directory").length);

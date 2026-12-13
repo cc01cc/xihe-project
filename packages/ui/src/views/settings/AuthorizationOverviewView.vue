@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -42,7 +42,8 @@ import {
  * 观测到的来源里没有行就写「该来源没有命中」，不写「加载中」。</p>
  */
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 /** 投影里**可能**出现的四类：另外两类（spawn / template）全仓无写面。 */
 const OBSERVABLE_SOURCES = [
@@ -250,7 +251,7 @@ const CAP_MODES = ["baseline", "explicit", "none"] as const;
 
 function capModeLabel(mode = "none"): string {
     if ((CAP_MODES as readonly string[]).includes(mode)) {
-        return t(`settings.authorizationOverview.subjects.capMode.${mode}`);
+        return runtimeT(`settings.authorizationOverview.subjects.capMode.${mode}`);
     }
     // 未知取值原样显示：宁可露出 wire 真值，也不让页面上出现裸 i18n key。
     return mode;
@@ -261,7 +262,7 @@ const CAP_BINDINGS = ["binding-snapshot", "role-binding"] as const;
 
 function capBindingLabel(binding: string): string {
     if ((CAP_BINDINGS as readonly string[]).includes(binding)) {
-        return t(`settings.authorizationOverview.subjects.capSource.${binding}`);
+        return runtimeT(`settings.authorizationOverview.subjects.capSource.${binding}`);
     }
     return binding;
 }
@@ -281,7 +282,7 @@ function capSourcesSummary(cap: WorkspaceAgentEffectiveCap): string {
     for (const id of ids) {
         const raw = cap.provenance.grantSources[id];
         const key = raw === undefined ? null : grantSourceLabelKey(raw);
-        const label = raw === undefined ? unknown : key ? t(key) : `${raw} · ${unknown}`;
+        const label = raw === undefined ? unknown : key ? runtimeT(key) : `${raw} · ${unknown}`;
         counts.set(label, (counts.get(label) ?? 0) + 1);
     }
     return [...counts.entries()].map(([label, count]) => `${label} ×${count}`).join(" · ");
@@ -419,7 +420,7 @@ onMounted(async () => {
                                 data-testid="authorization-atom-row"
                             >
                                 <code class="font-mono text-[11px] text-foreground">
-                                    {{ actionLabel(row.atom.actionClass, t) }}
+                                    {{ actionLabel(row.atom.actionClass, widenTranslate(t)) }}
                                 </code>
                                 <span class="font-mono text-[11px] text-muted-foreground">
                                     {{ row.atom.resource }}
@@ -638,7 +639,7 @@ onMounted(async () => {
                                             :key="`${atom.actionClass}:${atom.resource}`"
                                             variant="outline"
                                         >
-                                            {{ actionLabel(atom.actionClass, t) }}
+                                            {{ actionLabel(atom.actionClass, widenTranslate(t)) }}
                                         </Badge>
                                     </div>
                                     <p

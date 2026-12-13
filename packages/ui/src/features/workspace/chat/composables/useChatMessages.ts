@@ -1,5 +1,5 @@
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useChatStore } from "../stores/chat.ts";
 import { useConfigStore } from "../../../../stores/config";
@@ -44,7 +44,7 @@ export function useChatMessages(opts: {
         activeChildren: SessionDerivedStateResponse["activeChildren"],
     ) => Promise<void>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const chatStore = useChatStore();
     const sessionStore = useSessionStore();
     const configStore = useConfigStore();
@@ -118,7 +118,7 @@ export function useChatMessages(opts: {
         const notice = failedSendNotice.value;
         if (!notice) return null;
         const presentation = presentCauseError(
-            t,
+            widenTranslate(t),
             { problem: { code: notice.errorCode, detail: notice.error ?? undefined } },
             t("errors.requestFailed"),
         );
@@ -376,7 +376,11 @@ export function useChatMessages(opts: {
             if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId) return;
             logger.error("Failed to load session messages", cause);
             // 本地化文案加稳定错误码；英文 detail 只留在上面的 logger.error。
-            const message = causeErrorToastText(t, cause, t("chat.loadMessagesFailed"));
+            const message = causeErrorToastText(
+                widenTranslate(t),
+                cause,
+                t("chat.loadMessagesFailed"),
+            );
             historyErrorBySession.value = {
                 ...historyErrorBySession.value,
                 [sessionId]: message,
@@ -431,7 +435,7 @@ export function useChatMessages(opts: {
             if (!hasOlderMessages.value) olderExhausted.value = true;
         } catch (cause) {
             logger.error("Failed to load older messages", cause);
-            toast.error(causeErrorToastText(t, cause, t("chat.loadOlderFailed")));
+            toast.error(causeErrorToastText(widenTranslate(t), cause, t("chat.loadOlderFailed")));
         } finally {
             loadingOlder.value = false;
         }

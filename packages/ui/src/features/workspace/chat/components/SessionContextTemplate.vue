@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { request, type ApiSession } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
@@ -26,7 +26,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     "update:summary": [summary: { label: string | null; loading: boolean; failed: boolean }];
 }>();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const sessionStore = useSessionStore(),
     configStore = useConfigStore();
 /**
@@ -63,7 +64,7 @@ const LAYER_KEYS: Record<string, string> = {
 };
 function layerLabel(layer: string): string {
     const key = LAYER_KEYS[layer];
-    return key ? t(key) : layer;
+    return key ? runtimeT(key) : layer;
 }
 /** DSD-1508 ③：选项次级文本 = 层 + API 类型/版本，让同名的 v1 / v2 不只靠尾部数字区分。 */
 function optionMeta(option: TemplateDisplay): string {

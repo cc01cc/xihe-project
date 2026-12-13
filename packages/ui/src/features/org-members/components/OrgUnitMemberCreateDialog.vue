@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Check, Copy } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../../components/ui/button";
@@ -35,7 +35,7 @@ const props = defineProps<{
     refresh?: () => unknown;
 }>();
 const emit = defineEmits<{ "update:open": [value: boolean]; created: [] }>();
-const { t } = useI18n();
+const t = useT();
 
 type MemberKind = "human" | "agent_principal";
 

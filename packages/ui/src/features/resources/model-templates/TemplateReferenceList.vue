@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Link2 } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,7 +24,8 @@ const props = withDefaults(
     },
 );
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const groups = computed(() => {
     const order: TemplateReferenceKind[] = ["connection-default", "model-binding", "session-pin"];
@@ -38,11 +39,11 @@ const groups = computed(() => {
 
 function bindingLayerLabel(layer: TemplateBindingLayer): string {
     if (layer === "session") return t("resources.modelTemplates.refBindingSession");
-    return t(TEMPLATE_LAYER_LABEL_KEYS[layer]);
+    return runtimeT(TEMPLATE_LAYER_LABEL_KEYS[layer]);
 }
 
 function templateLayerLabel(layer: TemplateSourceLayer): string {
-    return t(TEMPLATE_LAYER_LABEL_KEYS[layer]);
+    return runtimeT(TEMPLATE_LAYER_LABEL_KEYS[layer]);
 }
 
 function referenceTitle(reference: TemplateReference): string {
@@ -63,12 +64,12 @@ function referenceTitle(reference: TemplateReference): string {
 <template>
     <div data-testid="model-template-references" class="space-y-2">
         <p v-if="references.length === 0" class="text-xs text-muted-foreground">
-            {{ t(emptyKey) }}
+            {{ runtimeT(emptyKey) }}
         </p>
         <div v-for="group in groups" :key="group.kind" class="space-y-1.5">
             <div class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <Link2 class="size-3.5" aria-hidden="true" />
-                {{ t(TEMPLATE_REFERENCE_LABEL_KEYS[group.kind]) }}
+                {{ runtimeT(TEMPLATE_REFERENCE_LABEL_KEYS[group.kind]) }}
                 <Badge variant="outline" class="ml-auto text-[10px]">{{ group.rows.length }}</Badge>
             </div>
             <ul class="space-y-1">
@@ -104,7 +105,7 @@ function referenceTitle(reference: TemplateReference): string {
             </ul>
         </div>
         <p v-if="noteKey" class="text-xs leading-relaxed text-muted-foreground">
-            {{ t(noteKey) }}
+            {{ runtimeT(noteKey) }}
         </p>
     </div>
 </template>

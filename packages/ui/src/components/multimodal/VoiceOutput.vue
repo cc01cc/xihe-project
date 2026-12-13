@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Volume2, VolumeX } from "@lucide/vue";
 import { logger } from "../../lib/logger";
 
@@ -8,7 +8,7 @@ const props = defineProps<{
     text: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const isSpeaking = ref(false);
 let utterance: SpeechSynthesisUtterance | null = null;
 const isSupported = typeof window !== "undefined" && "speechSynthesis" in window;

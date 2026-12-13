@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Button } from "../../../components/ui/button";
 import {
     Dialog,
@@ -23,7 +23,7 @@ const emit = defineEmits<{
     confirm: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

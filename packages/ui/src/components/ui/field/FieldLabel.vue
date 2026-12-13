@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 
@@ -9,7 +9,7 @@ const props = defineProps<{
     required?: boolean;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

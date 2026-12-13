@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { useSessionStore } from "../../../../stores/session";
 import { useChatStore } from "../stores/chat.ts";
@@ -18,7 +18,7 @@ import { VueDraggable } from "vue-draggable-plus";
 import { moveInList, orderIds, type MoveAction } from "../orderPure";
 import { sessionDisplayTitle } from "../../lib/sessionTitle";
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 const sessionStore = useSessionStore();
 const chatStore = useChatStore();
@@ -228,7 +228,7 @@ function handleRename(id: string, title: string) {
     sessionStore.renameSession(id, title).catch((cause) => {
         // `ApiError.message` 就是 CP detail（或 `API error <status>`），直接当文案用等于英文
         // detail 直出 ⇒ 走统一入口取可读文案，原文交给下面那行 logger。
-        const message = presentCauseError(t, cause, t("sidebar.renameFailed")).copy;
+        const message = presentCauseError(widenTranslate(t), cause, t("sidebar.renameFailed")).copy;
         logger.error("Rename session failed", cause);
         toast.error(message);
     });
@@ -377,7 +377,7 @@ async function handleFork(id: string) {
         toast.success(t("sidebar.forkCreated"));
     } catch (cause) {
         // toast 面只给可读文案，不直出 `CODE: english detail`；原文交给 logger。
-        const message = presentCauseError(t, cause, t("sidebar.forkFailed")).copy;
+        const message = presentCauseError(widenTranslate(t), cause, t("sidebar.forkFailed")).copy;
         logger.error("Fork Session failed", cause);
         toast.error(message);
     } finally {
@@ -399,7 +399,7 @@ async function confirmDelete() {
         chatStore.clearSession(id);
         pendingDeleteSessionId.value = null;
     } catch (cause) {
-        const message = presentCauseError(t, cause, t("sidebar.deleteFailed")).copy;
+        const message = presentCauseError(widenTranslate(t), cause, t("sidebar.deleteFailed")).copy;
         logger.error("Delete session failed", cause);
         toast.error(message);
     } finally {

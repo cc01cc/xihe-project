@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { formatDateTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
@@ -26,7 +26,7 @@ import {
  * <p>Visibility is `cap:instance:admin`, mirrored from the auth capability projection. The CP
  * route enforces the same atom; hiding the page here is only an affordance, never the decision.</p>
  */
-const { t } = useI18n(),
+const t = useT(),
     auth = useAuthStore(),
     store = useAuditInstanceStore(),
     actionFilter = ref(""),
@@ -192,19 +192,19 @@ onMounted(() => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <span class="min-w-0 truncate text-sm font-medium">
-                                    {{ auditEntryTitle(t, entry) }}
+                                    {{ auditEntryTitle(widenTranslate(t), entry) }}
                                 </span>
                                 <span
-                                    v-if="auditEntryReference(t, entry)"
+                                    v-if="auditEntryReference(widenTranslate(t), entry)"
                                     class="shrink-0 font-mono text-xs text-muted-foreground"
                                 >
-                                    {{ auditEntryReference(t, entry) }}
+                                    {{ auditEntryReference(widenTranslate(t), entry) }}
                                 </span>
                             </div>
                             <div
                                 class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
                             >
-                                <span>{{ auditEntryTypeLabel(t, entry) }}</span>
+                                <span>{{ auditEntryTypeLabel(widenTranslate(t), entry) }}</span>
                                 <span>{{ formatTime(entry.createdAt) }}</span>
                             </div>
                         </button>
@@ -255,7 +255,9 @@ onMounted(() => {
                     </div>
                     <div>
                         <dt class="text-xs text-muted-foreground">{{ t("settings.auditKind") }}</dt>
-                        <dd class="mt-1">{{ auditEntryTypeLabel(t, selectedEntry) }}</dd>
+                        <dd class="mt-1">
+                            {{ auditEntryTypeLabel(widenTranslate(t), selectedEntry) }}
+                        </dd>
                     </div>
                     <div>
                         <dt class="text-xs text-muted-foreground">

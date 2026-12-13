@@ -7,7 +7,7 @@
  * Page text is untrusted input — the card shows it verbatim and never treats it as UI copy.
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ToolCall } from "../../../../types";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ProcessRow from "./ProcessRow.vue";
@@ -48,7 +48,7 @@ const emit = defineEmits<{
     reject: [id: string];
     retry: [id: string];
 }>();
-const { t } = useI18n();
+const t = useT();
 
 const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));
 const statusTone = computed(() => toolStatusTone(props.toolCall.status));

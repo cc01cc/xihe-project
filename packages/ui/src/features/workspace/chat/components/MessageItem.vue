@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import type { AttachmentFile, Message, MessagePart } from "../../../../types";
 import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import { participantDisplayName, participantInitials } from "../../components/participantInitials";
@@ -75,7 +75,8 @@ const props = withDefaults(
         showRetry: true,
     },
 );
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 /**
  * 该消息的产出主体。只从服务端归因派生（`responder`），没有归因就没有
@@ -212,7 +213,7 @@ const ROLE_KEYS: Record<SessionParticipantRole, string> = {
     GUARD: "workspace.participantRoleGuardBuiltin",
 };
 const responderRoleLabel = computed(() =>
-    props.responder ? t(ROLE_KEYS[props.responder.role]) : "",
+    props.responder ? runtimeT(ROLE_KEYS[props.responder.role]) : "",
 );
 
 const timestamp = computed(() => {
@@ -421,9 +422,11 @@ const failureTargetPrefix = computed(() => {
 // The four recoverable codes share one first-screen action contract.
 // The code and raw detail move into Technical details instead of being prefixed to the copy.
 const recoverableError = computed(() => errorRecoveryForCode(props.message.errorCode));
-const recoveryActions = computed(() => errorRecoveryActionsForCode(props.message.errorCode, t));
+const recoveryActions = computed(() =>
+    errorRecoveryActionsForCode(props.message.errorCode, widenTranslate(t)),
+);
 const recoveryAlternative = computed(() =>
-    recoverableError.value ? t(recoverableError.value.alternativeKey) : null,
+    recoverableError.value ? runtimeT(recoverableError.value.alternativeKey) : null,
 );
 
 // These two business refusals get their own actionable branch; the generic branch would prefix
@@ -447,7 +450,7 @@ const resourceKindLabel = computed(() => {
         .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
         .join("");
     const key = `chat.resourceKind${pascal}`;
-    const label = t(key);
+    const label = runtimeT(key);
     return label === key ? t("chat.resourceKindUnknown") : label;
 });
 const resourceExhaustedText = computed(() => {
@@ -715,7 +718,7 @@ onUnmounted(() => {
                         title-testid="message-error-recovery-target"
                         :title="failureTargetPrefix"
                         :code="message.errorCode ?? ''"
-                        :copy="t(recoverableError.copyKey)"
+                        :copy="runtimeT(recoverableError.copyKey)"
                         :actions="recoveryActions"
                         :alternative="recoveryAlternative"
                         :detail="message.error"

@@ -1,6 +1,6 @@
 import { ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useConfigStore } from "../../../../stores/config";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
@@ -37,7 +37,7 @@ export function useChatProviderBinding(opts: {
     inputComponent: Ref<unknown>;
     send: ChatSend;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const router = useRouter();
     const configStore = useConfigStore();
     const participantsStore = useSessionParticipantsStore();

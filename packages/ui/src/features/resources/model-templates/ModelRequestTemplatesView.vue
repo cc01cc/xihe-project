@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { RefreshCw, Search, TriangleAlert } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,8 @@ import {
 
 const props = withDefaults(defineProps<{ workspaceId?: string }>(), { workspaceId: "" });
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const workspaceId = computed(() => props.workspaceId.trim() || readTabWorkspaceId() || "");
 
@@ -278,7 +279,11 @@ async function submitCopy(payload: {
         selectedVersion.value = 1;
     } catch (cause) {
         logger.warn("Model request template copy failed", cause);
-        const presented = presentCauseError(t, cause, t("resources.modelTemplates.copySaveFailed"));
+        const presented = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("resources.modelTemplates.copySaveFailed"),
+        );
         copyError.value = presented.copy;
     } finally {
         copySaving.value = false;
@@ -327,7 +332,7 @@ onMounted(reload);
                     :data-testid="`model-templates-filter-${option.id}`"
                     @click="filter = option.id"
                 >
-                    {{ t(option.key) }}
+                    {{ runtimeT(option.key) }}
                 </Button>
                 <Button
                     type="button"

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { HTMLAttributes } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { cn } from "@/lib/utils";
 
 const props = defineProps<{
@@ -8,7 +8,7 @@ const props = defineProps<{
 }>();
 
 // 上游 shadcn-vue 的 aria-label 是英文字面量；i18n 门要求走 t。
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 import { computed, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 import { logger } from "../../../lib/logger";
 import { api, type ApiPreset, type WorkspaceAgentBinding } from "../../../composables/api";
@@ -17,7 +17,8 @@ export function useAgentsPanelCapability(opts: {
     loadAgents: () => Promise<void>;
     agentErrorMessage: (cause: unknown, forbiddenKey: string, fallbackKey: string) => string;
 }) {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
     const {
         permissions,
         editingPrincipalId,
@@ -51,7 +52,7 @@ export function useAgentsPanelCapability(opts: {
             if (raw === undefined) return { grantId, label: unknown, labelled: false };
             const key = grantSourceLabelKey(raw);
             return key
-                ? { grantId, label: t(key), labelled: true }
+                ? { grantId, label: runtimeT(key), labelled: true }
                 : { grantId, label: `${raw} · ${unknown}`, labelled: false };
         });
     });
@@ -161,7 +162,11 @@ export function useAgentsPanelCapability(opts: {
         } catch (cause) {
             if (generation !== mcpGeneration) return;
             mcpState.value = "failed";
-            mcpError.value = presentCauseError(t, cause, t("workspace.agentMcpFailed")).copy;
+            mcpError.value = presentCauseError(
+                widenTranslate(t),
+                cause,
+                t("workspace.agentMcpFailed"),
+            ).copy;
         }
     }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { DiffModeEnum, DiffView } from "@git-diff-view/vue";
 import "@git-diff-view/vue/styles/diff-view.css";
 import type { DiffFile } from "@git-diff-view/core";
@@ -16,7 +16,7 @@ const props = defineProps<{
     language?: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const viewMode = ref<"unified" | "split">("unified");
 const diffFile = ref<DiffFile | null>(null);
 const diffError = ref<ErrorPresentation | null>(null);
@@ -43,7 +43,11 @@ function buildDiffFile(): void {
         }
         diffFile.value = file;
     } catch (error) {
-        diffError.value = presentCauseError(t, error, t("workspace.diffLoadFailed"));
+        diffError.value = presentCauseError(
+            widenTranslate(t),
+            error,
+            t("workspace.diffLoadFailed"),
+        );
     }
 }
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import type { ActiveColumn } from "../lib/containers";
 
@@ -22,7 +22,7 @@ const emit = defineEmits<{
     (event: "update:activeColumn", value: ActiveColumn): void;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const domId = useId();
 
 const COLUMNS: readonly ActiveColumn[] = ["main", "right"];

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
@@ -27,7 +27,8 @@ import { presetErrorMessage } from "../../../components/settings/roleErrorMessag
  * 只替换本成员的那几行。少带一行就等于把别人解绑 —— 这是本组件最容易踩的坑。</p>
  */
 const props = defineProps<{ member: ApiOrgUnitMember | null }>();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 
 type LoadState = "idle" | "pending" | "unread" | "gated" | "loading" | "ready" | "error";
@@ -44,7 +45,7 @@ function permissionPackErrorMessage(cause: unknown): string {
         if (cause instanceof ApiError && cause.problem?.code === "LAST_OWNER") {
             return t("workspace.membersLastOwner");
         }
-        return t(key);
+        return runtimeT(key);
     });
 }
 

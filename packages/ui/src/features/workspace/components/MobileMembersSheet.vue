@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { X } from "@lucide/vue";
 import { cn } from "../../../lib/utils";
 import Sheet from "../../../components/ui/sheet/Sheet.vue";
@@ -34,7 +34,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{ close: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 const store = useSessionParticipantsStore();
 
 /** 打开前的焦点落点（触发按钮）；关闭时归还。 */

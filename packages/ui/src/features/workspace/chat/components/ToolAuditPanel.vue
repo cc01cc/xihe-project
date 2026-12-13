@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import type { RunTraceEvent, RunTraceResponse } from "../../../../types";
@@ -11,7 +11,7 @@ const props = defineProps<{
     toolName: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const loading = ref(false);
 const failed = ref(false);
 const trace = ref<RunTraceResponse | null>(null);

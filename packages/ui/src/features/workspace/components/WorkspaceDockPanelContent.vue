@@ -7,7 +7,7 @@ import SessionParticipantsPanel from "./SessionParticipantsPanel.vue";
 import SessionContextPanel from "./SessionContextPanel.vue";
 import DelegationDagPanel from "../chat/components/DelegationDagPanel.vue";
 import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
 import SessionAuditPanel from "../../../components/audit/SessionAuditPanel.vue";
 
@@ -33,7 +33,7 @@ const emit = defineEmits<{
     collapseTree: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

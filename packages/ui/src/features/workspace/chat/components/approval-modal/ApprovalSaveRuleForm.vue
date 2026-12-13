@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../../../lib/actionClassLabels";
 import type { ApprovalRequest } from "../../../../../types";
 import {
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     submit: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const savedLayer = defineModel<"workspace" | "user">("layer", { required: true });
 const resource = defineModel<string>("resource", { required: true });
@@ -101,7 +101,7 @@ defineExpose({ confirmButton: saveConfirmButton });
                     </dt>
                     <dd class="font-mono">
                         {{
-                            actionLabel(approval.policy?.actionClass, t) ||
+                            actionLabel(approval.policy?.actionClass, widenTranslate(t)) ||
                             t("chat.approvalRuleActionClassDerived")
                         }}
                     </dd>

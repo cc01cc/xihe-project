@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, inject, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useWorkspaceStore } from "../../stores/workspace";
 import { useAuthStore } from "../../../../stores/auth";
@@ -51,7 +51,7 @@ const props = defineProps<InputAreaProps>();
 
 const emit = defineEmits<InputAreaEmits>();
 
-const { t } = useI18n();
+const t = useT();
 
 /**
  * composer 不提供「代发身份」入口：口径固定为「人在 composer 点 TO」—— TO 同时决定受众与 run
@@ -299,7 +299,7 @@ const toolbarActions = useToolbarActions({
     addAttachment,
     addAttachmentBlob,
     handleTranscript,
-    t,
+    t: widenTranslate(t),
 });
 
 async function handleSend() {

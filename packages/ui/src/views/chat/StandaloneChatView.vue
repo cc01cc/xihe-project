@@ -21,7 +21,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { MessageSquare } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 import ChatPanel from "../../features/workspace/chat/components/ChatPanel.vue";
@@ -33,7 +33,7 @@ import { logger } from "../../lib/logger";
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
 

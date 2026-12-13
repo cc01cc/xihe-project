@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     api,
     ApiError,
@@ -46,7 +46,7 @@ export function memberRowKey(member: Pick<ApiOrgUnitMember, "memberKind" | "memb
 }
 
 export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
-    const { t } = useI18n();
+    const t = useT();
 
     const initialFilters: OrgMemberTableFilters = {
         search: "",

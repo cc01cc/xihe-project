@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Button } from "../ui/button";
 
 /**
@@ -12,7 +12,7 @@ import { Button } from "../ui/button";
  * `GET /skills?definitionScope=workspace&workspaceId=`）⇒ 没有 workspaceId 时**没有任何合法数据
  * 可显示**，只能给「先选工作区」的出口。</p>
  */
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

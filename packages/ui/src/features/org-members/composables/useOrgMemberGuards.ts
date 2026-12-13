@@ -1,5 +1,5 @@
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api, type ApiOrgUnitMember } from "../../../composables/api";
 import type { useAuthStore } from "../../../stores/auth";
 
@@ -18,7 +18,7 @@ export interface UseOrgMemberGuardsOptions {
  * 不把「不知道是不是超管」当成「不是超管」。</p>
  */
 export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
-    const { t } = useI18n();
+    const t = useT();
     const superAdminDirectory = ref<Set<string>>(new Set());
     const superAdminDirectoryState = ref<DirectoryState>("idle");
 

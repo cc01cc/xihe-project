@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { RefreshCw } from "@lucide/vue";
 import MotionStateIcon from "../../components/MotionStateIcon.vue";
 import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
@@ -25,7 +25,7 @@ import type { NodeDownloadProxyView } from "../../components/settings/useInstanc
  * 没有新增实例级读/写 API；「实例 Provider 默认与批准边界」在当前 CP 没有聚合读面，
  * 因此页面**不渲染**这一节，也不拿缺省值冒充边界。</p>
  */
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const configStore = useConfigStore();
 

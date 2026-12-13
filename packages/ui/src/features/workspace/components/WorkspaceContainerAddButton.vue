@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Plus } from "@lucide/vue";
 
 /**
@@ -18,7 +18,7 @@ const emit = defineEmits<{
     create: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../../../lib/logger";
 
 const props = withDefaults(
@@ -28,7 +28,7 @@ const props = withDefaults(
     },
 );
 
-const { t } = useI18n();
+const t = useT();
 const charLimit = ref(props.maxChars);
 const lineLimit = ref(props.maxLines ?? Number.POSITIVE_INFINITY);
 const copied = ref(false);

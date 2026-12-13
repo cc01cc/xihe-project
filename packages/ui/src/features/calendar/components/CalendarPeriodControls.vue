@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Button } from "../../../components/ui/button";
 
 defineProps<{
@@ -12,7 +12,7 @@ const emit = defineEmits<{
     next: [];
     today: [];
 }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

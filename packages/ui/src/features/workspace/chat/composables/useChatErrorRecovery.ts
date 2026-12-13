@@ -1,5 +1,5 @@
 import type { Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import router from "../../../../router";
 import { logger } from "../../../../lib/logger";
@@ -39,7 +39,7 @@ export function useChatErrorRecovery(opts: {
         toParticipantIds?: string[];
     }) => Promise<boolean>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const sessionStore = useSessionStore();
     const participantsStore = useSessionParticipantsStore();
 

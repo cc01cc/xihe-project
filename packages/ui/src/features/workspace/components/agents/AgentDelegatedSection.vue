@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 
 /** 委派会话区：数据与动作全部由 `panel` 注入，只按 agent 切换展示。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
-const { t } = useI18n();
+const t = useT();
 const spawnPrincipalId = toRef(props.panel, "spawnPrincipalId");
 const spawnSessions = toRef(props.panel, "spawnSessions");
 const spawnState = toRef(props.panel, "spawnState");

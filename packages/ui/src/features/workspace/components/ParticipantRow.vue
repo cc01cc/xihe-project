@@ -13,7 +13,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { Shield } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { participantDisplayName, participantInitials } from "./participantInitials";
 import {
     Select,
@@ -119,7 +119,8 @@ const modelIntent = computed(() => {
     return `${provider ?? "—"} / ${name ?? "—"}`;
 });
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 /**
  * 首字母头像：取 displayName 的前两个词首字母；缺名时用「未知用户」的首字。
@@ -166,9 +167,9 @@ const RESPOND_KEYS: Record<ParticipantRespondPolicy, string> = {
     MUTED: "workspace.participantRespondMuted",
 };
 
-const roleLabel = computed(() => t(ROLE_KEYS[props.participant.role]));
-const wakeLabel = computed(() => t(WAKE_KEYS[props.participant.wakePolicy]));
-const respondLabel = computed(() => t(RESPOND_KEYS[props.participant.respondPolicy]));
+const roleLabel = computed(() => runtimeT(ROLE_KEYS[props.participant.role]));
+const wakeLabel = computed(() => runtimeT(WAKE_KEYS[props.participant.wakePolicy]));
+const respondLabel = computed(() => runtimeT(RESPOND_KEYS[props.participant.respondPolicy]));
 
 /** R7：服务端游标是唯一真相；缺失即为"未知"，不渲染徽标、不当成 0。 */
 const mentionCount = computed(() => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import type { Diagnostic, ToolCall } from "../../../../types";
 import { ApiError, api } from "../../../../composables/api";
 import {
@@ -51,7 +51,8 @@ const emit = defineEmits<{
     recover: [action: ErrorRecoveryActionId];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const VISIBLE_DIAGNOSTICS = 3;
 
@@ -104,17 +105,19 @@ const refusalReason = computed(() => {
     if (!code) return "";
     const key = toolRefusalCopyKey(code);
     // An unmapped code still renders the generic line plus the raw code.
-    return key ? t(key) : t("chat.toolRefusedGeneric");
+    return key ? runtimeT(key) : t("chat.toolRefusedGeneric");
 });
 // An actionable code gets a code-specific exit instead of the generic
 // 「adjust the task or retry later」line, which is actively wrong advice for a
 // grant denial (retrying verbatim cannot help — the permission itself is missing).
 const refusalHint = computed(() => {
     const key = toolRefusalHintKey(refusalCode.value);
-    return key ? t(key) : t("chat.toolRefusedHint");
+    return key ? runtimeT(key) : t("chat.toolRefusedHint");
 });
 const grantRecovery = computed(() => errorRecoveryForCode(refusalCode.value));
-const grantActions = computed(() => errorRecoveryActionsForCode(refusalCode.value, t));
+const grantActions = computed(() =>
+    errorRecoveryActionsForCode(refusalCode.value, widenTranslate(t)),
+);
 const grantContext = computed(() => t("chat.toolGrantContext", { tool: props.toolCall.name }));
 const statusLabel = computed(() => {
     if (!refusalCode.value) {
@@ -221,9 +224,13 @@ async function submitJobCancel() {
                     ? t("chat.jobCancelUnconfirmed")
                     : err.problem.code === "RUNTIME_UNAVAILABLE"
                       ? t("chat.jobCancelUnavailable")
-                      : causeErrorToastText(t, err, t("chat.jobCancelFailed"));
+                      : causeErrorToastText(widenTranslate(t), err, t("chat.jobCancelFailed"));
         } else {
-            cancelError.value = causeErrorToastText(t, err, t("chat.jobCancelFailed"));
+            cancelError.value = causeErrorToastText(
+                widenTranslate(t),
+                err,
+                t("chat.jobCancelFailed"),
+            );
         }
     } finally {
         cancelPending.value = false;
@@ -266,9 +273,17 @@ async function loadJobOutput(reset: boolean) {
                       ? t("chat.jobOutputExpired")
                       : err.problem.code === "RUNTIME_UNAVAILABLE"
                         ? t("chat.jobOutputUnavailable")
-                        : causeErrorToastText(t, err, t("chat.jobOutputLoadFailed"));
+                        : causeErrorToastText(
+                              widenTranslate(t),
+                              err,
+                              t("chat.jobOutputLoadFailed"),
+                          );
         } else {
-            jobError.value = causeErrorToastText(t, err, t("chat.jobOutputLoadFailed"));
+            jobError.value = causeErrorToastText(
+                widenTranslate(t),
+                err,
+                t("chat.jobOutputLoadFailed"),
+            );
         }
     } finally {
         jobLoading.value = false;
@@ -367,9 +382,9 @@ async function loadJobOutput(reset: boolean) {
                     testid="tool-refusal-recovery"
                     :code="refusalCode"
                     :title="t('chat.toolRefusedTitle')"
-                    :copy="t(grantRecovery.copyKey)"
+                    :copy="runtimeT(grantRecovery.copyKey)"
                     :actions="grantActions"
-                    :alternative="t(grantRecovery.alternativeKey)"
+                    :alternative="runtimeT(grantRecovery.alternativeKey)"
                     :context="grantContext"
                     @action="emit('recover', $event)"
                 />
@@ -445,7 +460,7 @@ async function loadJobOutput(reset: boolean) {
                         class="rounded px-1.5 py-0.5 text-xs"
                         :class="jobStatusClass(displayJobStatus)"
                         data-testid="job-status"
-                        >{{ t(`chat.jobStatus.${displayJobStatus}`) }}</span
+                        >{{ runtimeT(`chat.jobStatus.${displayJobStatus}`) }}</span
                     >
                     <button
                         type="button"

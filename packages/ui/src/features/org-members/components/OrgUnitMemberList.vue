@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { MoreHorizontal } from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
@@ -45,7 +45,7 @@ const props = defineProps<{
     /** 写操作成功后的重取令牌（J5）。 */
     refreshToken?: number;
 }>();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const descendantsLabelId = `org-member-descendants-label-${useId()}`;
 

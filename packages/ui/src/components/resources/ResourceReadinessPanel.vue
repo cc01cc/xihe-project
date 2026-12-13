@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Bot, Plug, RefreshCw, Sparkles } from "@lucide/vue";
 import MotionStateIcon from "../MotionStateIcon.vue";
 
@@ -23,7 +23,7 @@ import {
  */
 const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const { snapshot, loading, load } = useResourceReadiness();
 

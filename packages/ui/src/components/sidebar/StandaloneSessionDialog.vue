@@ -10,7 +10,7 @@
  * 多个 ⇒ 选一个再建。失败保留弹窗（先拿 payload 再关窗的顺序陷阱见 `packages/ui/AGENTS.md`）。</p>
  */
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import Loader2 from "@/components/MotionStateIcon.vue";
 import { toast } from "vue-sonner";
@@ -22,7 +22,7 @@ import { logger } from "../../lib/logger";
 const props = defineProps<{ show: boolean }>();
 const emit = defineEmits<{ close: []; created: [sessionId: string] }>();
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 const sessionStore = useSessionStore();
 

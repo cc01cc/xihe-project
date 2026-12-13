@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Check } from "@lucide/vue";
 import {
     CALENDAR_SUBSCRIPTION_GROUPS,
@@ -9,7 +9,8 @@ import {
     type CalendarSubscriptionGroup,
 } from "./calendarSubscriptions";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const props = defineProps<{
     subscriptions: CalendarSubscription[];
@@ -53,7 +54,9 @@ function toggle(subscription: CalendarSubscription): void {
                     :aria-label="
                         t('workspaceNav.calendarSidebar.subscriptionToggleLabel', {
                             name: subscription.name,
-                            visibility: t(timeVisibilityLabelKey(subscription.timeVisibility)),
+                            visibility: runtimeT(
+                                timeVisibilityLabelKey(subscription.timeVisibility),
+                            ),
                         })
                     "
                     :data-testid="`calendar-source-${subscription.calendarId}`"
@@ -78,7 +81,7 @@ function toggle(subscription: CalendarSubscription): void {
                         class="shrink-0 rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground"
                         :data-testid="`calendar-source-visibility-${subscription.calendarId}`"
                     >
-                        {{ t(timeVisibilityLabelKey(subscription.timeVisibility)) }}
+                        {{ runtimeT(timeVisibilityLabelKey(subscription.timeVisibility)) }}
                     </span>
                 </button>
             </div>

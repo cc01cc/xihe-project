@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import {
@@ -15,7 +15,7 @@ const props = defineProps<{
     agent: WorkspaceAgentBinding;
     workspaceId: string;
 }>();
-const { t } = useI18n();
+const t = useT();
 const saving = toRef(props.panel, "saving");
 const mcpServers = toRef(props.panel, "mcpServers");
 const mcpState = toRef(props.panel, "mcpState");

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Trash2 } from "@lucide/vue";
 import { type ApiOrgUnitMember } from "../../../composables/api";
 import { Badge } from "../../../components/ui/badge";
@@ -37,7 +37,7 @@ const emit = defineEmits<{
 function forwardChanged(): void {
     emit("changed");
 }
-const { t } = useI18n();
+const t = useT();
 const kindLabel = computed(() =>
     props.member?.memberKind === "human" ? t("orgMembers.kindHuman") : t("orgMembers.kindAgent"),
 );

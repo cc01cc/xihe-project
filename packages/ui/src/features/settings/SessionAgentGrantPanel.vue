@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 
 import { request, workspaceHeaders } from "@/composables/api";
@@ -49,7 +49,8 @@ const props = withDefaults(
     { workspaceId: "" },
 );
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 
 const view = ref<SessionGrantView | null>(null);
@@ -112,7 +113,7 @@ const freshDraft = (value: SessionGrantView): GrantDraft => freshDraftFrom(value
 const poolFor = (field: GrantField): string[] => poolForValue(view.value, toolCatalog.value, field);
 
 const optionsFor = (field: GrantField): GrantOption[] => optionsForValue(grantModel(), field);
-const sourceLabel = (source: string): string => sourceLabelFrom(t, source);
+const sourceLabel = (source: string): string => sourceLabelFrom(widenTranslate(t), source);
 const effectiveText = (field: GrantField): string => effectiveTextValue(grantModel(), field);
 const narrowedText = (field: GrantField): string => narrowedTextValue(grantModel(), field);
 
@@ -149,7 +150,7 @@ const summaryRows = computed<GrantSummaryRow[]>(() => {
     return [
         ...(["mcpServers", "toolNames", "skillIds", "credentialIds"] as const).map((field) => ({
             id: field,
-            label: t(FIELD_LABEL_KEYS[field]),
+            label: runtimeT(FIELD_LABEL_KEYS[field]),
             effective: effectiveText(field),
             source: sourceLabel(sourceFor(field)),
             boundary: boundaryText(field),
@@ -223,12 +224,12 @@ const canWrite = computed(() => Boolean(props.workspaceId) && view.value !== nul
 function errorCopy(cause: unknown, fallback: string): string {
     const problem = (cause as { problem?: { code?: string } } | null | undefined)?.problem;
     const key = problem?.code ? GRANT_ERROR_KEYS[problem.code] : "";
-    return key ? t(key) : presentCauseError(t, cause, fallback).copy;
+    return key ? runtimeT(key) : presentCauseError(widenTranslate(t), cause, fallback).copy;
 }
 
 function diagnosticText(code: string): string {
     const key = `sessionSettings.grantDiagnostic_${code}`;
-    const translated = t(key);
+    const translated = runtimeT(key);
     return translated === key ? t("sessionSettings.grantDiagnosticUnknown", { code }) : translated;
 }
 
@@ -337,7 +338,7 @@ async function loadToolCatalog(sessionId: string, generation: number): Promise<v
         if (generation !== loadGeneration || sessionId !== props.sessionId) return;
         toolCatalog.value = [];
         toolCatalogError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("sessionSettings.grantToolCatalogFailed"),
         ).copy;
@@ -373,7 +374,11 @@ async function load(sessionId: string | null = props.sessionId): Promise<void> {
         void loadNames(sessionId, generation);
     } catch (cause) {
         if (generation !== loadGeneration || sessionId !== props.sessionId) return;
-        loadError.value = presentCauseError(t, cause, t("sessionSettings.grantLoadFailed")).copy;
+        loadError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("sessionSettings.grantLoadFailed"),
+        ).copy;
     } finally {
         if (generation === loadGeneration && sessionId === props.sessionId) loading.value = false;
     }

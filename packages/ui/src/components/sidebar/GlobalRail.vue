@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "@lucide/vue";
 import { useAuthStore } from "../../stores/auth";
 import {
@@ -67,7 +67,7 @@ import {
  * （`lib/globalModules.ts` 投影 `settingsIa.ts`），只是不再在 rail 上渲染。</p>
  *
  */
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();

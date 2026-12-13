@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { CircleAlert, MoreHorizontal } from "@lucide/vue";
 import { useRouter } from "vue-router";
 import {
@@ -52,7 +52,7 @@ const emit = defineEmits<{
     fork: [id: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 const displayTitle = computed(() =>
     sessionDisplayTitle(props.session.title, t("workspace.sessionDefaultTitle")),

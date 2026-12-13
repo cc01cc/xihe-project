@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import {
     api,
     type ApiPreset,
@@ -52,7 +52,7 @@ import {
  *       server still says no (`SYSTEM_ROLE_IMMUTABLE` / `ROLE_IN_USE`).</li>
  * </ol>
  */
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 /**
  * CP gates this face on the `MANAGE_ROLES` action atom
@@ -158,7 +158,7 @@ async function submitEditor(payload: ApiPresetWrite) {
         editorOpen.value = false;
         await loadAll();
     } catch (cause) {
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         saving.value = false;
     }
@@ -176,7 +176,7 @@ async function confirmDelete() {
         await loadAll();
     } catch (cause) {
         // ROLE_IN_USE / SYSTEM_ROLE_IMMUTABLE stay on the page as localized copy — never the detail.
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
         deleteTarget.value = null;
     } finally {
         deleting.value = false;

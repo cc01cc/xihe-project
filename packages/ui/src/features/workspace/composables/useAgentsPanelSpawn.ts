@@ -1,5 +1,5 @@
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { logger } from "../../../lib/logger";
 import { ApiError, api } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
@@ -12,7 +12,7 @@ import type { AgentsPanelState } from "./agentsPanelState";
  * 失败说「取不到」——都不许回落成 0。</p>
  */
 export function useAgentsPanelSpawn(opts: { workspaceId: () => string; state: AgentsPanelState }) {
-    const { t } = useI18n();
+    const t = useT();
     const { spawnPrincipalId, spawnSessions, spawnState, spawnError, spawnIncludeArchived } =
         opts.state;
     let spawnGeneration = 0;
@@ -54,7 +54,7 @@ export function useAgentsPanelSpawn(opts: { workspaceId: () => string; state: Ag
             }
             spawnState.value = "failed";
             spawnError.value = presentCauseError(
-                t,
+                widenTranslate(t),
                 cause,
                 t("workspace.agentDelegatedUnavailable"),
             ).copy;

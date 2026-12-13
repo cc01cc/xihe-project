@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 defineProps<{
     workspaceId: string;
@@ -9,7 +9,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ showMore: [] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

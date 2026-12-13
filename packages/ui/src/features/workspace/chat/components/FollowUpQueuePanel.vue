@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ApiFollowUpItem, ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type { Message } from "../../../../types";
 import { shortId } from "../../../../lib/shortId";
@@ -23,7 +23,7 @@ const emit = defineEmits<{
     navigate: [sessionId: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const visibleItems = computed(() => {
     const outstanding = props.snapshot.items.filter(

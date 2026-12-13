@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { WorkspaceEnvironment } from "../../../../types";
 import {
     Collapsible,
@@ -27,7 +27,7 @@ defineProps<{
     storageModeFrozen: boolean;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 async function copyHostPath(path: string): Promise<void> {
     try {

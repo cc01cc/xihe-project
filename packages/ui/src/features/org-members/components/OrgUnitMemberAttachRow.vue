@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Search } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
@@ -24,7 +24,7 @@ import { useOrgUnitWrites } from "../composables/useOrgUnitWrites";
  */
 const props = defineProps<{ unit: ApiOrgUnitNode }>();
 const emit = defineEmits<{ attached: []; close: []; cancel: [] }>();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 type MemberKind = ApiOrgUnitMember["memberKind"];

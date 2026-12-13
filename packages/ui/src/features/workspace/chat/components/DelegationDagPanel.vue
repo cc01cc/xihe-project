@@ -10,7 +10,7 @@
  * 不做轮询：derived-state 由 ChatPanel 的 SSE 提示驱动；本面板只在打开、切会话或手动刷新时拉。
  */
 import { computed, inject, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { routerKey } from "vue-router";
 import { RefreshCw } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
@@ -35,7 +35,8 @@ const props = defineProps<{ sessionId: string }>();
  */
 const emit = defineEmits<{ openSession: [sessionId: string] }>();
 const router = inject(routerKey, null);
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const sessionStore = useSessionStore();
 
 const statusBySessionId = ref(new Map<string, DelegationNodeStatus>());
@@ -108,7 +109,7 @@ function edgePath(from: string, to: string): string {
 
 function statusLabel(node: DelegationNode): string {
     const key = delegationStatusLabelKey(node.status);
-    return key ? t(key) : "";
+    return key ? runtimeT(key) : "";
 }
 
 function statusTone(node: DelegationNode): string {

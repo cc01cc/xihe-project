@@ -18,7 +18,7 @@
  * 永不上屏，也不在本组件里猜错误码 —— 组件只负责显示。
  */
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Check, CircleSlash, Clock, XCircle } from "@lucide/vue";
 import { formatDateTime } from "../../../lib/dateFormat";
 import type { Component } from "vue";
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ answer: [text: string] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const draft = ref("");
 

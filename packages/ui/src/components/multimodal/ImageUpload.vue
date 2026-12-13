@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import { Image as ImageIcon } from "@lucide/vue";
 
@@ -8,7 +8,7 @@ const emit = defineEmits<{
     upload: [files: File[]];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const isDragOver = ref(false),
     fileInput = ref<HTMLInputElement | null>(null);
 

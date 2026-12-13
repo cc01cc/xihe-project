@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronDown, Maximize2, Minimize2, X } from "@lucide/vue";
 import {
     DOCK_MAX_TABS,
@@ -109,7 +109,7 @@ const emit = defineEmits<{
     ];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const overflowOpen = ref(false);
 const panelRef = ref<HTMLElement | null>(null);
 const bubbleRef = ref<HTMLElement | null>(null);

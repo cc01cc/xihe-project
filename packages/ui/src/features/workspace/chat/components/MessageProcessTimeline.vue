@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { MessagePart, ToolCall } from "../../../../types";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ReasoningPart from "./parts/ReasoningPart.vue";
@@ -24,7 +24,7 @@ const emit = defineEmits<{
     recover: [action: ErrorRecoveryActionId];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const tools = computed(() => props.toolCalls ?? []);
 const groups = computed(() => groupToolCallProcess(tools.value));
 const steps = computed(() => toolCallStepNumbers(tools.value));

@@ -8,7 +8,7 @@ import {
     onBeforeUnmount,
     type ComponentPublicInstance,
 } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 import type { Message, SessionRunSummary } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
@@ -121,7 +121,7 @@ function dismissTruncation(runId: string): void {
         chatStore.dismissRunContextTruncation(truncationSessionId.value, runId);
     }
 }
-const { t } = useI18n();
+const t = useT();
 const responderById = computed(() => {
     const byId = new Map<string, SessionParticipantView>();
     for (const row of participantsStore.participants ?? []) byId.set(row.participantId, row);

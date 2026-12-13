@@ -3,7 +3,7 @@
  * 会话模型段的只读状态视图（继承或覆盖、来源、连接、模板 pin、生效说明）。
  * 不持有 store 状态；状态与动作由 `SessionModelBindingSection.vue` 唯一编排。
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 defineProps<{
     override: boolean;
@@ -16,7 +16,7 @@ defineProps<{
     sourceStatus: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -15,7 +15,7 @@
  * `parseFocusTarget` 的一次兼容输入，页面本身不再另造协议。
  */
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { Megaphone, Plus, RefreshCw, MessageCircleQuestion } from "@lucide/vue";
 import { storeToRefs } from "pinia";
@@ -42,7 +42,8 @@ import { SECURITY_NOTICE_TEXT_KEYS, useSecurityNotices } from "../useSecurityNot
 import { questionErrorKey } from "../../workspace/composables/userQuestionError";
 import type { UserQuestionView } from "../../../types/userQuestion";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const route = useRoute();
 
@@ -353,7 +354,7 @@ async function publishAnnouncement(): Promise<void> {
         await reloadAnnouncements();
     } catch (cause) {
         publishError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("userQuestions.announcements.publishFailed"),
         ).copy;
@@ -363,19 +364,19 @@ async function publishAnnouncement(): Promise<void> {
 }
 
 function channelLabel(channel: AnnouncementChannel): string {
-    return t(CHANNEL_LABEL_KEYS[channel]);
+    return runtimeT(CHANNEL_LABEL_KEYS[channel]);
 }
 
 function visibilityLabel(visibility: AnnouncementVisibility): string {
-    return t(VISIBILITY_LABEL_KEYS[visibility]);
+    return runtimeT(VISIBILITY_LABEL_KEYS[visibility]);
 }
 
 function notifyLabel(notify: AnnouncementNotify): string {
-    return t(NOTIFY_LABEL_KEYS[notify]);
+    return runtimeT(NOTIFY_LABEL_KEYS[notify]);
 }
 
 function subscriptionLabel(subscription: AnnouncementSubscription): string {
-    return t(SUBSCRIPTION_LABEL_KEYS[subscription]);
+    return runtimeT(SUBSCRIPTION_LABEL_KEYS[subscription]);
 }
 
 function retry(): void {
@@ -393,7 +394,7 @@ async function submit(question: UserQuestionView, text: string): Promise<void> {
     try {
         await questions.answer(question.id, text);
     } catch (cause) {
-        errorById.value = { ...errorById.value, [question.id]: t(questionErrorKey(cause)) };
+        errorById.value = { ...errorById.value, [question.id]: runtimeT(questionErrorKey(cause)) };
     } finally {
         submittingId.value = null;
     }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import { shortId } from "../../../../lib/shortId";
@@ -14,7 +14,7 @@ import {
 
 /** 权限编辑区：状态与动作全部由 `panel` 注入，本组件不自持数据源。 */
 const props = defineProps<{ panel: WorkspaceAgentsPanelReactive; agent: WorkspaceAgentBinding }>();
-const { t } = useI18n();
+const t = useT();
 const saving = toRef(props.panel, "saving");
 const editingPrincipalId = toRef(props.panel, "editingPrincipalId");
 const effectiveCap = toRef(props.panel, "effectiveCap");

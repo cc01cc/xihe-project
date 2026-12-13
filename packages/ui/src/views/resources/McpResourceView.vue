@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Gauge } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import InstanceMcpPanel from "../../components/settings/InstanceMcpPanel.vue";
 import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
 import { Button } from "../../components/ui/button";
@@ -35,7 +35,7 @@ const props = defineProps<{ layer?: ResourceLayer }>();
 
 const route = useRoute();
 const router = useRouter();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const layer = computed(() => props.layer ?? resolveResourceLayer("mcp", route.query.layer));
 const canManageInstance = computed(() => auth.hasInstanceAdminCapability);

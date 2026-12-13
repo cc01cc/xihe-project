@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref, onUnmounted } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatDateTime, formatTime } from "../../lib/dateFormat";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
 import SettingsPermissionGate from "../../components/settings/SettingsPermissionGate.vue";
 import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { api, type VersionInfo } from "../../composables/api";
 
-const { t } = useI18n();
+const t = useT();
 const uiVersion = import.meta.env.VITE_XIHE_SERVICE_VERSION || "unknown";
 
 interface ServiceStatus {

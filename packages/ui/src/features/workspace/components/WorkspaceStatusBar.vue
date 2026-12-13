@@ -33,7 +33,7 @@
  * 待审批总数本来就是全局 store（`agentStore.pendingApprovalTotal`）。</p>
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { RefreshCw, ShieldAlert } from "@lucide/vue";
 import {
@@ -61,7 +61,8 @@ import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { WORKSPACE_PICKER_PATH } from "../../../lib/routes";
 import { navigateToWorkspacePicker } from "../../../lib/workspacePickerNavigation";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const agentStore = useAgentStore();
 const auth = useAuthStore();
 const connection = useWorkspaceConnectionStore();
@@ -268,7 +269,7 @@ const showUsage = computed(() => typeof connection.usageInput === "number");
  */
 const usageSourceLabel = computed(() => {
     const key = connection.usageSourceKey;
-    return key ? t(key) : (connection.usageSource ?? "");
+    return key ? runtimeT(key) : (connection.usageSource ?? "");
 });
 const usageCostText = computed(() => {
     if (connection.usageCost != null) return `$${connection.usageCost}`;
@@ -277,7 +278,7 @@ const usageCostText = computed(() => {
 const usageCostTitle = computed(() =>
     connection.usageCost != null
         ? ""
-        : t(connection.usageCostNoteKey ?? "workspace.usageCostNoteUnknown"),
+        : runtimeT(connection.usageCostNoteKey ?? "workspace.usageCostNoteUnknown"),
 );
 </script>
 
@@ -324,7 +325,7 @@ const usageCostTitle = computed(() =>
                 <BreadcrumbSeparator v-if="trail.page || sessionPageLabel" />
                 <BreadcrumbItem v-if="trail.page || sessionPageLabel">
                     <BreadcrumbPage>{{
-                        trail.page ? t(trail.page.labelKey) : sessionPageLabel
+                        trail.page ? runtimeT(trail.page.labelKey) : sessionPageLabel
                     }}</BreadcrumbPage>
                 </BreadcrumbItem>
             </BreadcrumbList>

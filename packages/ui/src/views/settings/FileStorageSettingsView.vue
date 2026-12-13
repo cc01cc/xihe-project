@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { RefreshCw, Save } from "@lucide/vue";
 import MotionStateIcon from "../../components/MotionStateIcon.vue";
 import FileStorageRootsPanel from "../../components/settings/FileStorageRootsPanel.vue";
@@ -24,7 +24,7 @@ import SettingsForbiddenView from "./SettingsForbiddenView.vue";
 const WRITE_ATOM = "WRITE_INSTANCE_CONTENT";
 const READ_ATOM = "READ_INSTANCE_CONTENT";
 
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 const loading = ref(false);
@@ -100,7 +100,7 @@ function errorPresentation(cause: unknown, fallback: string): ErrorPresentation 
                     : null,
         };
     }
-    return presentCauseError(t, cause, fallback);
+    return presentCauseError(widenTranslate(t), cause, fallback);
 }
 
 function adopt(view: Awaited<ReturnType<typeof getInstanceManifest>>) {
@@ -137,7 +137,7 @@ async function save() {
     conflict.value = false;
     const issue = validateStorageRoots(roots.value)[0];
     if (issue) {
-        error.value = presentCauseError(t, null, storageRootIssueCopy(issue));
+        error.value = presentCauseError(widenTranslate(t), null, storageRootIssueCopy(issue));
         return;
     }
     saving.value = true;
@@ -157,11 +157,11 @@ async function save() {
         // observed rows would therefore overwrite them; edits stay blocked until a field-level
         // launcher command exists.
         if (editedRoot) {
-            error.value = presentCauseError(t, null, t("files.storage.editGap"));
+            error.value = presentCauseError(widenTranslate(t), null, t("files.storage.editGap"));
             return;
         }
         if (addedRoots.length === 0 && removedRootIds.length === 0) {
-            error.value = presentCauseError(t, null, t("files.storage.saveFailed"));
+            error.value = presentCauseError(widenTranslate(t), null, t("files.storage.saveFailed"));
             return;
         }
         const patch: InstanceManifestPatch = {

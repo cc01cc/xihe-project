@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api } from "../../../composables/api";
 import type { ApiWorkspaceMemberCandidate } from "../../../composables/api/workspace";
 import { logger } from "../../../lib/logger";
@@ -43,7 +43,7 @@ const emit = defineEmits<{
 }>();
 
 const DEBOUNCE_MS = 300;
-const { t } = useI18n();
+const t = useT();
 
 const open = ref(false);
 const search = ref(props.modelValue);

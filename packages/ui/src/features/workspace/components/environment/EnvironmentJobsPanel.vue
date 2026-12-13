@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useEnvironmentLabels } from "../../composables/useEnvironmentLabels";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import type { WorkspaceJob } from "../../../../types";
@@ -20,7 +20,7 @@ defineProps<{
     jobStartReason: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const {
     jobSourceLabel,
     jobScopeLabel,

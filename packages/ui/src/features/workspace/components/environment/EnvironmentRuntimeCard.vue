@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { CircleCheck, CircleHelp, CircleX, Copy, TriangleAlert } from "@lucide/vue";
 import { Button } from "../../../../components/ui/button";
 import { formatDateTime } from "../../../../lib/dateFormat";
@@ -16,7 +16,7 @@ import type { WorkspaceEnvironment } from "../../../../types";
  */
 const props = defineProps<{ environment: WorkspaceEnvironment }>();
 
-const { t } = useI18n();
+const t = useT();
 const { statusLabel, releaseReasonLabel } = useEnvironmentLabels();
 const runtimeStatus = computed(() =>
     String(props.environment.runtime.status ?? "")

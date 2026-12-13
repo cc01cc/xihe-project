@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Button } from "@/components/ui/button";
 import BaseModal from "../../../../components/shared/BaseModal.vue";
 
@@ -31,7 +31,7 @@ const emit = defineEmits<{
     settings: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const body = computed(() =>
     t("chat.providerBindingGuideProviderRequired", {

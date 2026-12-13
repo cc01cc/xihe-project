@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { RefreshCw, ShieldCheck } from "@lucide/vue";
 import type { PendingApprovalSummary } from "../../../types";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -30,7 +30,7 @@ const emit = defineEmits<{
     open: [sessionId: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const total = computed(() => props.rows.reduce((sum, row) => sum + row.count, 0));
 </script>

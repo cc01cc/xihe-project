@@ -8,7 +8,7 @@
  * `toolCallStatus.ts`; data parsing and routing stay in ToolCallHost.vue.
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ToolCall } from "../../../../types";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
@@ -30,7 +30,7 @@ const props = defineProps<{
 
 const expanded = defineModel<boolean>("expanded", { default: false });
 const emit = defineEmits<{ retry: [id: string] }>();
-const { t } = useI18n();
+const t = useT();
 
 const statusTone = computed(() => toolStatusTone(props.toolCall.status));
 const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));

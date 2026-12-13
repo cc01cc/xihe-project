@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     Collapsible,
     CollapsibleContent,
@@ -18,7 +18,7 @@ defineProps<{
     executionMode: string | null | undefined;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

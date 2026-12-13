@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { ErrorPresentation } from "../../../../lib/errorMessages";
 import { shortId } from "../../../../lib/shortId";
@@ -21,7 +21,7 @@ defineEmits<{
     exit: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

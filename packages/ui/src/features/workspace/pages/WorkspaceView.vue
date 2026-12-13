@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useWorkspaceStore } from "../stores/workspace";
 import { useSessionStore } from "../../../stores/session";
 import { sessionDisplayTitle } from "../lib/sessionTitle";
@@ -51,7 +51,7 @@ const route = useRoute(),
     sessionStore = useSessionStore();
 const auth = useAuthStore(),
     chatStore = useChatStore();
-const { t } = useI18n();
+const t = useT();
 const isMobileViewport = useMediaQuery("(max-width: 767px)");
 const mobileFileEditing = computed(() => !!(ws.activeFilePath || ws.activeDirPath));
 const routeWorkspaceId = computed(() => {
@@ -297,7 +297,7 @@ async function selectSessionForWorkspace() {
             return null;
         }
         // CP 英文 detail 不当 toast 主文案；本地化文案 + 稳定错误码。
-        const message = causeErrorToastText(t, cause, t("workspace.loadFailed"));
+        const message = causeErrorToastText(widenTranslate(t), cause, t("workspace.loadFailed"));
         logger.error("Load workspace failed", cause);
         toast.error(message);
         return null;
@@ -350,7 +350,11 @@ async function submitAgentSession(
             logger.warn("Workspace default Agent rejected; falling back to the picker", cause);
             return { id: null, missingDefault: true };
         }
-        const message = causeErrorToastText(t, cause, t("workspace.createSessionFailed"));
+        const message = causeErrorToastText(
+            widenTranslate(t),
+            cause,
+            t("workspace.createSessionFailed"),
+        );
         logger.error("Create session failed", cause);
         toast.error(message);
         // a workspace-context rejection must be
@@ -380,7 +384,11 @@ async function createSessionForWorkspace() {
         workspaceAgents.value = await api.getWorkspaceAgents(workspaceId.value);
     } catch (cause) {
         // 列表**读失败** ≠ 没有绑定：403/网络失败必须说「读不到」，不能伪装成「尚未绑定」。
-        const message = causeErrorToastText(t, cause, t("workspace.agentsLoadFailed"));
+        const message = causeErrorToastText(
+            widenTranslate(t),
+            cause,
+            t("workspace.agentsLoadFailed"),
+        );
         logger.error("Load Workspace Agents failed", cause);
         toast.error(message);
         return null;

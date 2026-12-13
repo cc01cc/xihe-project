@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { BookOpen, Copy, FileJson, GitCompareArrows, History, Link2, Pencil } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,8 @@ const emit = defineEmits<{
     edit: [row: TemplateRow];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const diffOptions = computed(() =>
     diffBaseOptions(props.family, props.selectedRow, props.families),
@@ -72,10 +73,10 @@ const diffModified = computed(() => prettyBody(props.selectedRow.bodySource));
 const diffSame = computed(
     () => diffBase.value !== null && diffOriginal.value === diffModified.value,
 );
-const sourceLabel = computed(() => t(TEMPLATE_LAYER_LABEL_KEYS[props.family.layer]));
+const sourceLabel = computed(() => runtimeT(TEMPLATE_LAYER_LABEL_KEYS[props.family.layer]));
 const description = computed(() => {
     const descriptionKey = builtinTemplateDescriptionKey(props.selectedRow);
-    return descriptionKey ? t(descriptionKey) : props.selectedRow.description;
+    return descriptionKey ? runtimeT(descriptionKey) : props.selectedRow.description;
 });
 const componentsJson = computed(() =>
     props.selectedRow.components ? JSON.stringify(props.selectedRow.components, null, 2) : "",
@@ -125,7 +126,13 @@ function referenceCountFor(version: number): number {
                     {{ description }}
                 </p>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    {{ formatApiType(selectedRow.apiTypeId, selectedRow.apiTypeVersion, t) }}
+                    {{
+                        formatApiType(
+                            selectedRow.apiTypeId,
+                            selectedRow.apiTypeVersion,
+                            widenTranslate(t),
+                        )
+                    }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">

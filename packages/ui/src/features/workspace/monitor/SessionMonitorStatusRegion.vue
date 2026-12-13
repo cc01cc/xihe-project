@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import LoadingSurface from "@/components/LoadingSurface.vue";
@@ -12,7 +12,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{ retry: [] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

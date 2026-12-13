@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import { Button } from "../../components/ui/button";
 import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
@@ -9,7 +9,7 @@ import { defaultLayerPath } from "../../lib/settingsIa";
  * 层×域矩阵里不存在的组合 ⇒ 404 视图（不是 403、更不是空页）。
  * 入口分层（verify.md）：直链/书签走这里；UI 内可预见动作由路由守卫拦截，两者不互替。
  */
-const { t } = useI18n();
+const t = useT();
 const route = useRoute();
 
 /** 找不到页面时给一条**存在的**出口：按 URL 段判断原来想去哪一层。 */

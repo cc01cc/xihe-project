@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { FileText } from "@lucide/vue";
 import { openFileKey, useWorkspaceStore } from "../stores/workspace";
 import { useAuthStore } from "../../../stores/auth";
@@ -19,7 +19,7 @@ import { showsMetadata, type OpenOutcome } from "../lib/openOutcome";
 const ws = useWorkspaceStore();
 const authStore = useAuthStore();
 const canWrite = computed(() => authStore.canWriteWorkspace);
-const { t } = useI18n();
+const t = useT();
 const diffMode = ref(false);
 /** 「元信息」按钮的显式开关：① / ② 两档自动展示，其余状态由用户点开。 */
 const metaPinned = ref(false);

@@ -3,7 +3,7 @@
 
  */
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { useChatStore } from "../../stores/chat";
 
 /**
@@ -32,7 +32,7 @@ export function useComposerMeta(
     chatStore: ReturnType<typeof useChatStore>,
     sessionId: () => string,
 ) {
-    const { t } = useI18n();
+    const t = useT();
 
     const composerRounds = ref<number | null>(null);
     const composerSteps = ref<number | null>(null);

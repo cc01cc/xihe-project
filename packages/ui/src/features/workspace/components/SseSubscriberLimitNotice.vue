@@ -16,7 +16,7 @@
  * 'data-reason="'` 的计数必须为 1。
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { TriangleAlertIcon, RefreshCwIcon } from "@lucide/vue";
 import { useSseSubscriberLimit } from "../composables/sseSubscriberLimit";
 
@@ -34,7 +34,7 @@ const props = defineProps<{
     onOpenHelp?: () => void;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const { isActive, codes } = useSseSubscriberLimit();
 
 const visible = computed(() => (props.state ? true : isActive.value));

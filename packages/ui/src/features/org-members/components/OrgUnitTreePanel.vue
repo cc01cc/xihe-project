@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronDown, ChevronRight, Pencil, Plus, Search } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Tree, TreeItem } from "../../../components/ui/tree";
@@ -14,7 +14,7 @@ const props = defineProps<{
     refreshToken?: number;
 }>();
 const emit = defineEmits<{ select: [unit: ApiOrgUnitNode]; written: []; ready: [] }>();
-const { t } = useI18n();
+const t = useT();
 
 const tree = useOrgUnitTree();
 const query = ref("");

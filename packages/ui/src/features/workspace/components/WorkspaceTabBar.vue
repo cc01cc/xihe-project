@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { AppWindow, X } from "@lucide/vue";
 // The hand-rolled `role="tablist"` markup is replaced by the
 // vendored reka `Tabs` primitives (see src/components/ui/VENDOR.md); reka owns
@@ -41,7 +41,7 @@ const props = defineProps<{
 const route = useRoute(),
     router = useRouter(),
     sessionStore = useSessionStore();
-const { t } = useI18n();
+const t = useT();
 
 interface RouteTab {
     id: WorkTabId;

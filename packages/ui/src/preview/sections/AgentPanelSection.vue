@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import {
     Bot,
@@ -32,7 +32,7 @@ import { mockAgents } from "../mockData";
  * row and a CTA-driven empty state. The mock create form has no principal scope, and the
  * agent role-binding block is a preview-only twin of the real child component.
  */
-const { t } = useI18n();
+const t = useT();
 const formOpen = ref(true);
 const name = ref("Nova 实现");
 /** 2026-11-04 用户裁定：实时校验 + 阻止提交（空格即非法）。 */
@@ -123,7 +123,7 @@ const showEmpty = ref(true);
                                     class="font-mono text-xs"
                                 >
                                     <Shield class="mr-1 size-3" />
-                                    {{ actionLabel(atom.actionClass, t) }}
+                                    {{ actionLabel(atom.actionClass, widenTranslate(t)) }}
                                 </Badge>
                                 <span
                                     v-if="agent.permissionsSnapshot.length === 0"

@@ -1,5 +1,5 @@
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useCheckpointStore } from "../../../../stores/checkpoint";
@@ -15,7 +15,7 @@ import type { CheckpointResult } from "../../../../types";
  * mobile sheet）拿到同一条流程。</p>
  */
 export function useChatRevert(opts: { sessionId: () => string }) {
-    const { t } = useI18n();
+    const t = useT();
     const authStore = useAuthStore();
     const checkpointStore = useCheckpointStore();
 
@@ -72,7 +72,11 @@ export function useChatRevert(opts: { sessionId: () => string }) {
             if (opts.sessionId() !== sessionId || authStore.currentWorkspaceId !== workspaceId) {
                 return;
             }
-            revertError.value = presentCauseError(t, cause, t("chat.checkpointRevertFailed")).copy;
+            revertError.value = presentCauseError(
+                widenTranslate(t),
+                cause,
+                t("chat.checkpointRevertFailed"),
+            ).copy;
             logger.warn("Failed to execute workspace checkpoint restore", cause);
         } finally {
             revertBusy.value = false;

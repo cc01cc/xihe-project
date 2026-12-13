@@ -3,7 +3,7 @@
 
  */
 import { computed, ref, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import {
     commandReasonKey,
     useSessionCommands,
@@ -56,7 +56,8 @@ export function useTriggerMenu(deps: {
     participants: Ref<SessionParticipantView[] | null>;
     fileTree: Ref<FileNode[] | null | undefined>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
 
     const TRIGGER_MENU_ID = "chat-input-trigger-menu";
     const triggerKind = ref<TriggerKind | null>(null);
@@ -84,8 +85,8 @@ export function useTriggerMenu(deps: {
             id: `xihe-slash-${cmd.key.slice(1)}`,
             label: cmd.key,
             hint: cmd.disabled
-                ? `${t(cmd.descriptionKey)} · ${t(commandReasonKey(cmd.reason))}`
-                : t(cmd.descriptionKey),
+                ? `${runtimeT(cmd.descriptionKey)} · ${runtimeT(commandReasonKey(cmd.reason))}`
+                : runtimeT(cmd.descriptionKey),
             group: "command" as const,
             disabled: cmd.disabled,
         }));

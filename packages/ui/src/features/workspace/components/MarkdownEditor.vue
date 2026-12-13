@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { markdown } from "@codemirror/lang-markdown";
@@ -13,7 +13,7 @@ const props = defineProps<{
     readonly?: boolean;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const emit = defineEmits<{
     "update:modelValue": [value: string];

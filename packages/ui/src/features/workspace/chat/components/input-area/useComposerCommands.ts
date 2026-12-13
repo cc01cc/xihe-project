@@ -3,7 +3,7 @@
 
  */
 import type { Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { api } from "../../../../../composables/api";
 import { causeErrorToastText } from "../../../../../lib/errorMessages";
@@ -18,7 +18,8 @@ export function useComposerCommands(deps: {
     closeTriggerMenu: () => void;
     clearDraft: () => void;
 }) {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
     const chatStore = useChatStore();
 
     /**
@@ -77,7 +78,7 @@ export function useComposerCommands(deps: {
         } catch (error) {
             logCommandFailure({ command: "/export", sessionId: deps.sessionId() }, error);
             // 本地化文案与稳定错误码；英文 detail 只留在 logCommandFailure 的诊断记录里。
-            toast.error(causeErrorToastText(t, error, t("chat.commands.failed")));
+            toast.error(causeErrorToastText(widenTranslate(t), error, t("chat.commands.failed")));
         } finally {
             // The click has already handed the blob to the browser; a leaked object URL would pin the
             // whole session export in memory.
@@ -111,7 +112,7 @@ export function useComposerCommands(deps: {
         deps.showHelpPanel.value = false;
         deps.input.value = "";
         if (cmd.disabled) {
-            toast.error(t(commandReasonKey(cmd.reason)));
+            toast.error(runtimeT(commandReasonKey(cmd.reason)));
             return;
         }
         if (cmd.key === "/help") {

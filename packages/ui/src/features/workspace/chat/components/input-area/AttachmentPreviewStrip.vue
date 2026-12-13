@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { FileText } from "@lucide/vue";
 import { formatFileSize } from "../../../../../lib/fileSize";
 
@@ -22,7 +22,7 @@ const emit = defineEmits<{
     remove: [index: number];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 function extensionOf(name: string): string {
     const dot = name.lastIndexOf(".");

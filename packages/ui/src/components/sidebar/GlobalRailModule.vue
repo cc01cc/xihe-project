@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT } from "@/i18n/useT";
 import type { GlobalModuleDef } from "../../lib/globalModules";
 import { useSecurityNotices } from "../../features/notifications/useSecurityNotices";
 import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
@@ -25,8 +25,7 @@ defineProps<{
 const emit = defineEmits<{
     navigate: [path: string];
 }>();
-
-const { t } = useI18n();
+const runtimeT = useRuntimeT();
 
 /**
  * 认证主体安全访问通知的入口徽标。
@@ -52,14 +51,14 @@ const { unreadCount } = useSecurityNotices();
             :data-testid="`global-rail-module-${module.id}`"
             :is-active="active"
             :aria-current="active ? 'page' : undefined"
-            :aria-label="t(module.labelKey)"
-            :tooltip="t(module.labelKey)"
+            :aria-label="runtimeT(module.labelKey)"
+            :tooltip="runtimeT(module.labelKey)"
             class="min-w-0 flex-1 basis-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground data-[active=true]:font-medium"
             @click="emit('navigate', module.path)"
         >
             <component :is="module.icon" class="size-4 shrink-0" aria-hidden="true" />
             <span class="truncate group-data-[collapsible=icon]:hidden">{{
-                t(module.labelKey)
+                runtimeT(module.labelKey)
             }}</span>
             <SidebarMenuBadge
                 v-if="module.id === 'notifications' && unreadCount > 0"

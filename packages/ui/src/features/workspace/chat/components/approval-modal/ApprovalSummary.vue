@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../../../lib/actionClassLabels";
 import type {
     ApprovalPolicyMode,
@@ -19,7 +19,8 @@ const props = defineProps<{
     queueTotal: number;
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const sourceLayerLabels: Record<ApprovalPolicySourceLayer, string> = {
     builtin: "chat.approvalLayerBuiltin",
@@ -40,7 +41,7 @@ const sourceLayerName = computed(() => {
     if (!layer) return "";
     const key =
         sourceLayerLabels[layer as ApprovalPolicySourceLayer] ?? sourceLayerExtraLabels[layer];
-    return key ? t(key) : layer;
+    return key ? runtimeT(key) : layer;
 });
 
 const modeLabels: Record<Exclude<ApprovalPolicyMode, null>, string> = {
@@ -58,7 +59,7 @@ const originLabel = computed(() => {
     const origin = props.approval.origin;
     if (!origin) return "";
     const labelKey = (originLabels as Record<string, string | undefined>)[origin];
-    return labelKey ? t(labelKey) : "";
+    return labelKey ? runtimeT(labelKey) : "";
 });
 
 const shapeLabels: Record<ApprovalPolicyShape, string> = {
@@ -72,7 +73,7 @@ const shapeLabel = computed(() => {
     const shape = props.approval.policy?.shape;
     if (!shape) return "";
     const labelKey = (shapeLabels as Record<string, string | undefined>)[shape];
-    return labelKey ? t(labelKey) : shape;
+    return labelKey ? runtimeT(labelKey) : shape;
 });
 
 const shapeWarning = computed(() => {
@@ -96,8 +97,8 @@ const policyConclusion = computed(() => {
     const params = { ...conclusion.params, layer: sourceLayerName.value };
     return {
         kind: conclusion.kind,
-        conclusion: t(conclusion.conclusionKey, params),
-        basis: t(conclusion.basisKey, params),
+        conclusion: runtimeT(conclusion.conclusionKey, params),
+        basis: runtimeT(conclusion.basisKey, params),
     };
 });
 
@@ -117,11 +118,11 @@ const action = computed(() => {
         // CP already resolved the action through its catalog business-name table. Prefer the UI
         // copy when this tool has one; otherwise keep CP's label rather than inventing a second
         // name table in the approval feature.
-        return nameKey ? t(nameKey) : raw;
+        return nameKey ? runtimeT(nameKey) : raw;
     }
     if (!/^execute\s+\S+$/i.test(raw)) return raw;
     return nameKey
-        ? t(nameKey)
+        ? runtimeT(nameKey)
         : t("chat.approvalActionToolFallback", { tool: props.approval.tool });
 });
 
@@ -356,7 +357,7 @@ const stateBadgeClass = computed(() => {
                                 data-testid="approval-evidence-action-class"
                                 class="break-all font-mono"
                             >
-                                {{ actionLabel(approval.policy.actionClass, t) }}
+                                {{ actionLabel(approval.policy.actionClass, widenTranslate(t)) }}
                             </dd>
                             <dt class="text-muted-foreground">
                                 {{ t("chat.approvalEvidenceShape") }}
@@ -392,7 +393,7 @@ const stateBadgeClass = computed(() => {
                                 {{
                                     approval.policy.mode === null
                                         ? t("chat.approvalModeUnavailable")
-                                        : t(modeLabels[approval.policy.mode])
+                                        : runtimeT(modeLabels[approval.policy.mode])
                                 }}
                             </dd>
                         </template>
@@ -404,7 +405,7 @@ const stateBadgeClass = computed(() => {
                                 {{
                                     modeAtGrant === null
                                         ? t("chat.approvalModeUnavailable")
-                                        : t(modeLabels[modeAtGrant])
+                                        : runtimeT(modeLabels[modeAtGrant])
                                 }}
                             </dd>
                         </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { CircleCheck, CircleHelp, CircleX, TriangleAlert } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { computed } from "vue";
@@ -50,7 +50,8 @@ const releaseConfirmOpen = defineModel<boolean>("releaseConfirmOpen", {
     required: true,
 });
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const { statusLabel, executionModeLabel } = useEnvironmentLabels();
 
 const summaryVisuals = {
@@ -192,7 +193,7 @@ function handleRelease(): void {
                         data-testid="workspace-environment-recovery"
                         data-summary-testid="workspace-environment-summary-hint"
                     >
-                        {{ t(statusMeta.recoveryKey) }}
+                        {{ runtimeT(statusMeta.recoveryKey) }}
                     </p>
                 </div>
             </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, toRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import AgentMemorySection from "./AgentMemorySection.vue";
@@ -30,7 +30,8 @@ const props = defineProps<{
     agent: WorkspaceAgentBinding;
     workspaceId: string;
 }>();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const myMemories = toRef(props.panel, "myMemories");
 const myMemoryState = toRef(props.panel, "myMemoryState");
@@ -255,11 +256,11 @@ onMounted(() => {
                 :data-testid="partitionTestId(partition)"
                 @click="open(partition)"
             >
-                {{ t(partitionLabelKey(partition)) }}
+                {{ runtimeT(partitionLabelKey(partition)) }}
             </button>
         </div>
         <p class="text-xs text-muted-foreground" data-testid="agent-memory-others-disabled-reason">
-            <span class="font-medium">{{ t(partitionLabelKey("other_users")) }}</span>
+            <span class="font-medium">{{ runtimeT(partitionLabelKey("other_users")) }}</span>
             <span> · {{ t("workspace.agentMemoryOthersUnavailable") }}</span>
         </p>
 

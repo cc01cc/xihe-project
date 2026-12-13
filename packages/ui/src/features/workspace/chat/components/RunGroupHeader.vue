@@ -15,7 +15,7 @@ import MotionStateIcon, { type MotionState } from "../../../../components/Motion
 import StatusTransition from "../../../../components/StatusTransition.vue";
 import { runStateLabelKey, runStateTier } from "../runStateView";
 import { formatRunDuration, runShortCode } from "../runView";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 const props = defineProps<{
     runId: string;
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 defineEmits<{ toggle: []; openAudit: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const shortCode = computed(() => runShortCode(props.runId));
 const duration = computed(() => formatRunDuration(props.createdAt, props.terminalAt));

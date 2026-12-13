@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 type StatusFilter = "all" | "active" | "pending" | "done";
 
@@ -11,7 +11,7 @@ defineProps<{
 
 const emit = defineEmits<{ "update:filter": [value: StatusFilter] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

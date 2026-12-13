@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
@@ -58,7 +58,7 @@ import OrgUnitWriteActions from "./OrgUnitWriteActions.vue";
  */
 const props = defineProps<{ unit: ApiOrgUnitNode | null }>();
 const emit = defineEmits<{ written: [kind: OrgWriteKind] }>();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 
 type WriteMode = OrgWriteMode;

@@ -3,7 +3,7 @@
 
  */
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import type { DelegationBudgetView, DelegationPrincipal } from "../DelegationDialog.vue";
 import { api } from "../../../../../composables/api";
@@ -14,7 +14,7 @@ export function useDelegationSpawn(deps: {
     workspaceId: () => string | undefined | null;
     resolvedApprovals: () => Record<string, { state?: string } | undefined>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
 
     const delegationOpen = ref(false);
     const delegationSubmitting = ref(false);

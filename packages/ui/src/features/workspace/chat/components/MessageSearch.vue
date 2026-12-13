@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { CircleX, Search, X } from "@lucide/vue";
 
-const { t } = useI18n();
+const t = useT();
 
 const model = defineModel<string>("modelValue", { required: true }),
     emit = defineEmits<{ close: [] }>();

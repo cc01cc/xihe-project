@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { CalendarClock, RefreshCw } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -20,7 +20,8 @@ import { WORKSPACE_PICKER_PATH } from "../../lib/routes";
 import { navigateToWorkspacePicker } from "../../lib/workspacePickerNavigation";
 import type { ScheduledTask, ScheduledTaskStatus } from "../../types";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const store = useScheduledTasksStore();
 
@@ -48,7 +49,7 @@ const STATUS_BADGE_CLS: Record<ScheduledTaskStatus, string> = {
 };
 
 function statusLabel(status: ScheduledTaskStatus): string {
-    return t(STATUS_LABEL_KEYS[status]);
+    return runtimeT(STATUS_LABEL_KEYS[status]);
 }
 
 function formatInZone(iso: string | null, timeZone: string): string {

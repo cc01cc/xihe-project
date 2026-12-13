@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { AlertCircle, CheckCircle } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import BaseModal from "./BaseModal.vue";
@@ -61,7 +61,7 @@ const emit = defineEmits<{
     close: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const cancelText = computed(() => props.cancelLabel ?? t("common.cancel"));
 const confirmText = computed(() => props.confirmLabel ?? t("common.confirm"));
 

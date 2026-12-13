@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import Dialog from "../../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../../components/ui/dialog/DialogContent.vue";
 import DialogDescription from "../../../../components/ui/dialog/DialogDescription.vue";
@@ -49,7 +49,7 @@ const props = defineProps<{
         principalChange: [principalId: string];
     }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const selectedPrincipalId = ref("");
 const task = ref("");

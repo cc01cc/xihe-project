@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { DisclosureChevron } from "../../../../components/ui/disclosure";
 import { api } from "../../../../composables/api";
 
 const props = defineProps<{ sessionId: string }>();
-const { t } = useI18n();
+const t = useT();
 
 const open = ref(false),
     loading = ref(false),

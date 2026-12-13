@@ -12,9 +12,9 @@
  * —— 读屏用户不需要它，只要 `role="status"` 那一句。</p>
  */
 import LoadingSurface from "../../../components/LoadingSurface.vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

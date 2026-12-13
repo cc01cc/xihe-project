@@ -1,5 +1,5 @@
 import { computed, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { bareAtom } from "../../../stores/auth";
 import { logger } from "../../../lib/logger";
 import {
@@ -20,7 +20,8 @@ export function useAgentsPanelList(opts: {
     state: AgentsPanelState;
     canManageWorkspaceAgents: Ref<boolean | null>;
 }) {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
     const {
         agents,
         loading,
@@ -80,7 +81,11 @@ export function useAgentsPanelList(opts: {
             agents.value = await api.getWorkspaceAgents(opts.workspaceId());
         } catch (cause) {
             logger.warn("Load workspace agents failed", cause);
-            error.value = causeErrorToastText(t, cause, t("workspace.agentLoadFailed"));
+            error.value = causeErrorToastText(
+                widenTranslate(t),
+                cause,
+                t("workspace.agentLoadFailed"),
+            );
         } finally {
             loading.value = false;
         }
@@ -171,7 +176,11 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             capabilityState.value = "failed";
             logger.warn("Load agent capability failed", cause);
-            error.value = causeErrorToastText(t, cause, t("workspace.agentLoadFailed"));
+            error.value = causeErrorToastText(
+                widenTranslate(t),
+                cause,
+                t("workspace.agentLoadFailed"),
+            );
         }
     }
 
@@ -180,11 +189,11 @@ export function useAgentsPanelList(opts: {
      */
     function agentErrorMessage(cause: unknown, forbiddenKey: string, fallbackKey: string): string {
         if (cause instanceof ApiError && cause.problem.code === "FORBIDDEN") {
-            return withErrorCode(t(forbiddenKey), cause.problem.code);
+            return withErrorCode(runtimeT(forbiddenKey), cause.problem.code);
         }
         logger.warn("Workspace agent action failed", cause);
         const code = cause instanceof ApiError ? cause.problem?.code : undefined;
-        return withErrorCode(t(fallbackKey), code);
+        return withErrorCode(runtimeT(fallbackKey), code);
     }
 
     /** 默认智能体写入，不做乐观更新（成功后重读列表）。 */
@@ -198,7 +207,7 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             logger.warn("Set default Workspace Agent failed", cause);
             defaultAgentError.value = presentCauseError(
-                t,
+                widenTranslate(t),
                 cause,
                 t("workspaceAgents.setDefaultFailed"),
             ).copy;
@@ -217,7 +226,7 @@ export function useAgentsPanelList(opts: {
         } catch (cause) {
             logger.warn("Clear default Workspace Agent failed", cause);
             defaultAgentError.value = presentCauseError(
-                t,
+                widenTranslate(t),
                 cause,
                 t("workspaceAgents.clearDefaultFailed"),
             ).copy;
@@ -299,7 +308,11 @@ export function useAgentsPanelList(opts: {
             status.value = t("workspace.agentUnboundSuccess");
         } catch (cause) {
             logger.warn("Delete workspace agent failed", cause);
-            error.value = causeErrorToastText(t, cause, t("workspace.agentUnbindFailed"));
+            error.value = causeErrorToastText(
+                widenTranslate(t),
+                cause,
+                t("workspace.agentUnbindFailed"),
+            );
         } finally {
             saving.value = false;
         }

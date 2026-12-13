@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Info } from "@lucide/vue";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
@@ -42,7 +42,7 @@ const props = withDefaults(
     }>(),
     { fetcher: undefined },
 );
-const { t } = useI18n();
+const t = useT();
 
 const data = ref<Awaited<ReturnType<RunStatusFetcher>> | null>(null);
 const loading = ref(false);

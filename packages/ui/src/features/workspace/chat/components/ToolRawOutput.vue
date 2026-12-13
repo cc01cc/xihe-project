@@ -8,7 +8,7 @@
  */
 import { computed } from "vue";
 import { ChevronDown } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import ToolOutputBlock from "./ToolOutputBlock.vue";
 
 const props = defineProps<{
@@ -18,7 +18,7 @@ const props = defineProps<{
 }>();
 
 const rawExpanded = defineModel<boolean>("expanded", { default: false });
-const { t } = useI18n();
+const t = useT();
 const rawResultText = computed(() => props.resultText ?? "");
 </script>
 

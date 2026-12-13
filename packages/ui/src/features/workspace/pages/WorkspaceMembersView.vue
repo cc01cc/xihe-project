@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../../stores/auth";
@@ -37,7 +37,8 @@ import MemberPermissionDefaultsDialog from "../components/MemberPermissionDefaul
  */
 const route = useRoute(),
     auth = useAuthStore();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 
@@ -72,7 +73,7 @@ function memberMessage(cause: unknown, fallbackKey: string): string {
     if (code === "WORKSPACE_FORBIDDEN" || code === "WORKSPACE_READ_ONLY") {
         return t("workspace.membersForbidden");
     }
-    return t(fallbackKey);
+    return runtimeT(fallbackKey);
 }
 
 function errorCodeOf(cause: unknown): string {

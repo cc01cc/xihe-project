@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { LoaderCircle, Plus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
@@ -25,7 +25,7 @@ defineProps<{
 
 const emit = defineEmits<{ retry: []; create: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

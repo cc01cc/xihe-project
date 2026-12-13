@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { formatDateTime, isValidDate } from "../../../../lib/dateFormat";
 import { shortId } from "../../../../lib/shortId";
 import type { ChatRunGuidanceItem } from "../../../../composables/api";
@@ -17,7 +17,7 @@ const emit = defineEmits<{
     refreshNeeded: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const input = ref("");
 
 const guidance = useGuidance({

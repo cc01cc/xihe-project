@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { DataTable, type TableColumn } from "@/components/ui/table";
@@ -31,7 +31,7 @@ const emit = defineEmits<{
     "update:selected-ids": [ids: string[]];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const columns = computed<readonly TableColumn<GrantOption>[]>(() => [
     { key: "label", label: t("sessionSettings.grantOptionColumn") },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, type Component } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     Database,
     File,
@@ -57,7 +57,7 @@ const emit = defineEmits<{
     "declare-nested-repo": [path: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const ws = useWorkspaceStore();
 /** Which nested-repo node currently shows its inline confirm step. */

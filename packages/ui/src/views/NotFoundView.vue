@@ -5,11 +5,11 @@
  * 路由本身带 requiresAuth：未登录访问未知地址时先由守卫送去登录页，
  * 因此本页不会在未认证状态下暴露任何内部导航或页面结构。
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { Button } from "../components/ui/button";
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 
 /** 直接输入地址（无历史）时不能把用户留在原地：回退失败就回工作台。 */

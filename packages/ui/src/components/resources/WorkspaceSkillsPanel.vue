@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { AlertCircle } from "@lucide/vue";
 import LoadingSurface from "@/components/LoadingSurface.vue";
 import { Badge } from "../ui/badge";
@@ -36,7 +36,7 @@ const props = defineProps<{
     workspaceId: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const skills = ref<AgentSkillSummary[]>([]);
 const loading = ref(false);
@@ -80,7 +80,11 @@ async function load(): Promise<void> {
     } catch (cause) {
         // 失败要能说清"是读不到"而不是"没有"：本地化主文案 + 折叠技术详情。
         skills.value = [];
-        loadError.value = presentCauseError(t, cause, t("resources.workspaceSkillsErrorTitle"));
+        loadError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("resources.workspaceSkillsErrorTitle"),
+        );
         logger.warn("Failed to load workspace skills", cause);
     } finally {
         loading.value = false;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ref, computed } from "vue";
 import { useWorkspaceStore } from "../stores/workspace";
 import { toast } from "vue-sonner";
@@ -22,7 +22,7 @@ import {
 } from "@lucide/vue";
 import BaseModal from "../../../components/shared/BaseModal.vue";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = defineProps<{
     node: FileNode;

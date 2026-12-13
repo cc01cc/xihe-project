@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { logger } from "../../lib/logger";
 import { Camera } from "@lucide/vue";
 
@@ -8,7 +8,7 @@ const emit = defineEmits<{
     capture: [blob: Blob];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const isCapturing = ref(false);
 const isSupported = typeof window !== "undefined" && "getDisplayMedia" in navigator.mediaDevices;
 

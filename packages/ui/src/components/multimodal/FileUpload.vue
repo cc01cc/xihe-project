@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Paperclip } from "@lucide/vue";
 
 const emit = defineEmits<{
     upload: [files: File[]];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const fileInput = ref<HTMLInputElement | null>(null),
     isDragOver = ref(false);
 

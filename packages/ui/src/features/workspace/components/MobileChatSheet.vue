@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import Sheet from "../../../components/ui/sheet/Sheet.vue";
 import SheetContent from "../../../components/ui/sheet/SheetContent.vue";
 import SheetHeader from "../../../components/ui/sheet/SheetHeader.vue";
@@ -47,7 +47,7 @@ const props = withDefaults(
 const agentStore = useAgentStore(),
     sessionStore = useSessionStore(),
     membersStore = useSessionParticipantsStore();
-const { t } = useI18n();
+const t = useT();
 const open = defineModel<boolean>("open", { default: false });
 /** BL-317b：独立的成员 sheet 开关（关闭后焦点由 `MobileMembersSheet` 还给触发按钮）。 */
 const membersOpen = ref(false);

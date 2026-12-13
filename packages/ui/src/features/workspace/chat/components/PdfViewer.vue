@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { Play } from "@lucide/vue";
 import { usePdfDocument } from "../../../../composables/usePdfDocument";
 import { api } from "../../../../composables/api";
@@ -11,7 +11,7 @@ import { useAuthStore } from "../../../../stores/auth";
 import PdfToolbar from "./PdfToolbar.vue";
 import PdfPageCanvas from "./PdfPageCanvas.vue";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = defineProps<{
     src: string | ArrayBuffer | null;
@@ -100,7 +100,7 @@ watch(
         } catch (e) {
             // 本地化文案与稳定错误码；原始 Error.message 只留在诊断日志。
             logger.warn("Failed to load PDF chunk", e);
-            chunkError.value = causeErrorToastText(t, e, t("files.pdfLoadFailed"));
+            chunkError.value = causeErrorToastText(widenTranslate(t), e, t("files.pdfLoadFailed"));
         } finally {
             chunkLoading.value = false;
         }

@@ -4,7 +4,7 @@
  * 单行可折叠 chip（icon + label + 首行摘要 + chevron），展开看全文。
  */
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import MarkdownRender from "markstream-vue";
 import ProcessRow, { type ProcessRowActor } from "../ProcessRow.vue";
 import type { MotionState } from "../../../../../components/MotionStateIcon.vue";
@@ -22,7 +22,7 @@ const props = defineProps<{
     terminalOutcome?: string | null;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const cancelled = computed(
     () =>

@@ -11,7 +11,7 @@ import {
     type DialogContentProps,
 } from "reka-ui";
 import type { HTMLAttributes } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { reactiveOmit } from "@vueuse/core";
 import { cn } from "@/lib/utils";
 import { useAriaModal } from "./useAriaModal";
@@ -38,7 +38,7 @@ const emits = defineEmits<DialogContentEmits>();
 const delegatedProps = reactiveOmit(props, "class", "width");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
-const { t } = useI18n();
+const t = useT();
 // 条件产出 aria-modal（与 DialogContent 同一条判据）。
 const ariaModal = useAriaModal();
 </script>

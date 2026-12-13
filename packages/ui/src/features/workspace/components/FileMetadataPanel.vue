@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Info, X } from "@lucide/vue";
 import { formatFileSize } from "../../../lib/fileSize";
 import type { FileNode } from "../../../types";
@@ -34,7 +34,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ close: [] }>();
-const { t } = useI18n();
+const t = useT();
 
 /** 「X 秒前」：快照年龄。取整到秒，负数（时钟回拨）按 0 处理。 */
 const snapshotAgeSeconds = computed(() => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import { Lock, RefreshCw, TriangleAlert, Wrench } from "@lucide/vue";
@@ -54,9 +54,10 @@ const props = withDefaults(
     },
 );
 
-const { t } = useI18n(),
-    authStore = useAuthStore(),
-    policyAdmin = usePolicyAdminStore();
+const t = useT();
+const runtimeT = useRuntimeT();
+const authStore = useAuthStore();
+const policyAdmin = usePolicyAdminStore();
 
 const UNCLASSIFIED = "unclassified";
 
@@ -111,7 +112,7 @@ function canOpenClassifyForm(face: PolicyToolFaceView): boolean {
 
 /** 工具面页是**诊断面** ⇒ 走统一入口拿「可读文案 + 可选技术详情」（折叠显示）。 */
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
-    return presentCauseError(t, cause, fallback);
+    return presentCauseError(widenTranslate(t), cause, fallback);
 }
 
 async function selectScope(scope: PolicyToolFaceQueryScope) {
@@ -182,13 +183,13 @@ onMounted(async () => {
                             : 'text-xl font-semibold tracking-tight'
                     "
                 >
-                    {{ t(props.titleKey ?? "settings.toolFacesTitle") }}
+                    {{ runtimeT(props.titleKey ?? "settings.toolFacesTitle") }}
                 </h1>
                 <p
                     class="mt-1 text-muted-foreground"
                     :class="props.embedded ? 'text-xs' : 'text-sm'"
                 >
-                    {{ t(props.descriptionKey ?? "settings.toolFacesDesc") }}
+                    {{ runtimeT(props.descriptionKey ?? "settings.toolFacesDesc") }}
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -212,7 +213,7 @@ onMounted(async () => {
                         :aria-pressed="activeScope === scope"
                         @click="selectScope(scope)"
                     >
-                        {{ t(scopeLabels[scope]) }}
+                        {{ runtimeT(scopeLabels[scope]) }}
                     </button>
                 </div>
                 <button
@@ -247,7 +248,7 @@ onMounted(async () => {
             class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
             role="status"
         >
-            {{ t(props.readOnlyKey ?? "settings.toolFacesForbidden") }}
+            {{ runtimeT(props.readOnlyKey ?? "settings.toolFacesForbidden") }}
         </div>
         <!--
             本卡是**诊断面**（设置页里持久在屏的错误条）：码单独给出且**可选可复制**
@@ -335,7 +336,7 @@ onMounted(async () => {
                                     :data-testid="`settings-tool-face-source-${face.tool}`"
                                     class="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs"
                                 >
-                                    {{ t(sourceLabels[face.scope] ?? face.scope) }}
+                                    {{ runtimeT(sourceLabels[face.scope] ?? face.scope) }}
                                 </span>
                                 <span
                                     v-if="face.id === null"
@@ -351,11 +352,13 @@ onMounted(async () => {
                             >
                                 <span :data-testid="`settings-tool-face-action-class-${face.tool}`">
                                     {{ t("settings.toolFacesActionClass") }}:
-                                    <span>{{ actionLabel(face.actionClass, t) }}</span>
+                                    <span>{{
+                                        actionLabel(face.actionClass, widenTranslate(t))
+                                    }}</span>
                                 </span>
                                 <span :data-testid="`settings-tool-face-shape-${face.tool}`">
                                     {{ t("settings.toolFacesShape") }}:
-                                    {{ t(shapeLabels[face.shape]) }}
+                                    {{ runtimeT(shapeLabels[face.shape]) }}
                                 </span>
                             </div>
                             <p

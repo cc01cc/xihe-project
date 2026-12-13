@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { useWorkspaceAgentsPanel } from "../composables/useWorkspaceAgentsPanel";
 
@@ -22,7 +22,7 @@ const props = defineProps<{
     expandPrincipalId?: string | null;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 /**
  * 这两条 gating 判定表达式必须出现在面板源内（`authInstanceAtomScope.spec.ts`
  * 直接读本文件文本）。判定仍只认工作区原子名，实例原子不参与。

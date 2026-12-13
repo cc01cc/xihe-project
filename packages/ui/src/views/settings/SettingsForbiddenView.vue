@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { ShieldAlert } from "@lucide/vue";
 import { formatPermissionAtom } from "../../lib/permissionAtomLabels";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
@@ -41,9 +41,9 @@ const props = withDefaults(
     { atom: "READ_INSTANCE_CONTENT" },
 );
 
-const { t } = useI18n();
+const t = useT();
 const backPath = defaultLayerPath("user");
-const atomLabel = computed(() => formatPermissionAtom(props.atom, t) || "—");
+const atomLabel = computed(() => formatPermissionAtom(props.atom, widenTranslate(t)) || "—");
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import { Menu, X } from "@lucide/vue";
 import BackToChatButton from "../components/settings/BackToChatButton.vue";
@@ -38,7 +38,8 @@ import {
  * 「左栏（层内二级）+ 层标题与域标题 + 内容区」，DOM 里不出现工作区侧栏。</p>
  */
 const route = useRoute();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 
 // 层是外框：这里决定它。路由 meta 有层就用 meta；兜底路由（404）没有 meta，按路径推导。
@@ -81,7 +82,7 @@ const domainLabel = computed(() => {
     // 运维/安全页不是配置域，末段取「目的页页标题」（登记在 settingsIa 的
     // instanceOpsGroups 里，不在这里另造映射）；取不到就不渲染末段。
     const pageTitleKey = settingsPageTitleKey(route.path);
-    return pageTitleKey ? t(pageTitleKey) : undefined;
+    return pageTitleKey ? runtimeT(pageTitleKey) : undefined;
 });
 
 const drawerOpen = ref(false);

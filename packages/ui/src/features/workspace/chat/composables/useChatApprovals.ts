@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, watch, type Ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { useAgentStore } from "../../../../stores/agent";
@@ -24,7 +24,7 @@ export function useChatApprovals(opts: {
     refreshDispatchQueue: (sessionId: string) => Promise<void>;
     dispatchQueueLength: () => number;
 }) {
-    const { t } = useI18n();
+    const t = useT();
     const agentStore = useAgentStore();
     const authStore = useAuthStore();
     const chatStore = useChatStore();
@@ -194,7 +194,11 @@ export function useChatApprovals(opts: {
             }
         } catch (err) {
             // 兜底文案必须本地化，不能漏出英文硬编码。
-            const message = presentCauseError(t, err, t("errors.requestFailed")).copy;
+            const message = presentCauseError(
+                widenTranslate(t),
+                err,
+                t("errors.requestFailed"),
+            ).copy;
             if (err instanceof ApiError && err.problem.code === "APPROVAL_EXPIRED") {
                 // The store already retired the expired request, so the modal is gone — explain it
                 // with a NON-modal notice instead. The user-driven recovery path is offered there;

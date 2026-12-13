@@ -1,4 +1,4 @@
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 
 import {
     formatEffectiveValue,
@@ -24,7 +24,8 @@ import {
  * hard-coded here.
  */
 export function useToolDescriptorPresentation() {
-    const { t } = useI18n();
+    const t = useT();
+    const runtimeT = useRuntimeT();
 
     const toolDescriptionKeys: Record<string, string> = {
         read_file: "resources.toolDescriptors.tools.read_file.description",
@@ -92,7 +93,7 @@ export function useToolDescriptorPresentation() {
         const catalogName = localizedToolName(descriptor);
         if (catalogName !== descriptor.id) return catalogName;
         const key = builtinToolNameKey(descriptor.id);
-        if (key) return t(key);
+        if (key) return runtimeT(key);
         return t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id });
     }
 
@@ -103,7 +104,7 @@ export function useToolDescriptorPresentation() {
                 : "";
         if (zh) return zh;
         const key = toolDescriptionKeys[descriptor.id];
-        if (key) return t(key);
+        if (key) return runtimeT(key);
         if (descriptor.description) return descriptor.description;
         if (descriptor.source === "MCP") {
             return t("resources.toolDescriptors.mcpToolDescription");
@@ -113,17 +114,17 @@ export function useToolDescriptorPresentation() {
 
     function parameterLabel(property: ToolParameterProperty): string {
         const key = parameterLabelKeys[parameterName(property)];
-        return key ? t(key) : property.title || parameterName(property);
+        return key ? runtimeT(key) : property.title || parameterName(property);
     }
 
     function parameterDescription(property: ToolParameterProperty): string {
         const key = parameterDescriptionKeys[parameterName(property)];
-        return key ? t(key) : (property.description ?? "");
+        return key ? runtimeT(key) : (property.description ?? "");
     }
 
     function capabilityLabel(atom: string): string {
         const key = capabilityKeys[atom];
-        return key ? t(key) : atom;
+        return key ? runtimeT(key) : atom;
     }
 
     function namespaceLabel(descriptor: ToolDescriptorView): string {
@@ -140,7 +141,7 @@ export function useToolDescriptorPresentation() {
 
     function sourceLabel(value: string): string {
         const key = valueSourceKeys[value];
-        return key ? t(key) : value;
+        return key ? runtimeT(key) : value;
     }
 
     function boundLabel(bound: ToolBound | undefined): string {

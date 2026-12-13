@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { shortDigest } from "../../../lib/shortId";
@@ -50,7 +50,7 @@ const props = withDefaults(
     }>(),
     { initialAgainst: "", fetcher: undefined },
 );
-const { t } = useI18n();
+const t = useT();
 
 const LAYER_ORDER = ["systemTemplate", "history", "userInput", "toolSchema", "config"] as const;
 const OUTBOUND_LAYER = "outbound";

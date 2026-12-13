@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useSSE, type SSEErrorPayload } from "../composables/useSSE.ts";
 import { useStreamParser } from "../composables/useStreamParser.ts";
 import { useChatStore } from "../stores/chat.ts";
@@ -30,7 +30,8 @@ const chatStore = useChatStore(),
     authStore = useAuthStore(),
     agentStore = useAgentStore(),
     configStore = useConfigStore();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const { handleToolCall, handleToolResult } = useWorkspaceAgentSync();
 
 const {
@@ -268,7 +269,9 @@ function connectSession(id: string) {
             // toast IS the user-visible refusal. Resolve the code through i18n so an English locale
             // does not get Chinese copy.
             const copyKey = chatErrorCopyKey(payload.code);
-            toast.error(copyKey ? t(copyKey) : chatErrorToastText(payload.code, payload.detail));
+            toast.error(
+                copyKey ? runtimeT(copyKey) : chatErrorToastText(payload.code, payload.detail),
+            );
         },
         onApprovalRequest: (data) => {
             if (!isCurrentSession()) return;

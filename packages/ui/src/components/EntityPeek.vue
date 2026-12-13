@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ArrowUpRight, AtSign, Clock3, Link2 } from "@lucide/vue";
 import EntityLink from "./EntityLink.vue";
 import type { EntityRef } from "../lib/entityRoutes";
 import type { EntityPeekProjection } from "../lib/entityPeek";
 import { entityPeekFallback, entityPeekProjection } from "../lib/entityPeek";
 
-const { t } = useI18n();
+const t = useT();
 
 const props = withDefaults(
     defineProps<{

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import type { ResourceId, ResourceLayer } from "../../lib/settingsIa";
 
@@ -32,7 +32,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ select: [layer: ResourceLayer] }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 /**
  * 每个 (资源, 层) 的 tab 文案都不同（凭据 = 我的凭据 / 技能 = 我的技能 / 智能体 = 我的主体…），
@@ -40,13 +41,13 @@ const { t } = useI18n();
  */
 function labelOf(layer: ResourceLayer): string {
     const tabKey = `resources.layerTab.${props.resourceId}.${layer}`;
-    if (t(tabKey) !== tabKey) return t(tabKey);
+    if (runtimeT(tabKey) !== tabKey) return runtimeT(tabKey);
     const generic: Record<ResourceLayer, string> = {
         USER: "resources.layerUser",
         WORKSPACE: "resources.layerWorkspace",
         INSTANCE: "resources.layerInstance",
     };
-    return t(generic[layer]);
+    return runtimeT(generic[layer]);
 }
 
 const reasons = computed(() =>

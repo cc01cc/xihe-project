@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -26,7 +26,7 @@ const emit = defineEmits<{
     "update:selected": [value: string[]];
     submit: [];
 }>();
-const { t } = useI18n();
+const t = useT();
 
 const filteredWorkspaces = computed(() => {
     const query = props.search.trim().toLowerCase();

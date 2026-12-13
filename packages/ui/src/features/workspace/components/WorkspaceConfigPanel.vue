@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import ConfigLayerPanels from "../../../components/settings/ConfigLayerPanels.vue";
 import { useAuthStore } from "../../../stores/auth";
@@ -27,7 +27,7 @@ import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
  * （判据记在 `WorkspaceWriteGuard.java:104`）裁定，UI 侧目前用
  * `canManageWorkspace` 做只读镜像（**不是**新发明能力原子；若 CP 的门实际更细，这里要跟着改）。</p>
  */
-const { t } = useI18n();
+const t = useT();
 const configStore = useConfigStore();
 const auth = useAuthStore();
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { getActivePinia } from "pinia";
 import BaseModal from "../../../../components/shared/BaseModal.vue";
 import { api } from "../../../../composables/api";
@@ -55,7 +55,7 @@ const emit = defineEmits<{
     "update:draft": [value: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const authStore = getActivePinia() ? useAuthStore() : null;
 const canWriteWorkspace = computed(() => authStore?.canWriteWorkspace ?? true);
 
@@ -357,7 +357,11 @@ async function submitClassification() {
             logger.warn("Discarded a stale failed tool classification", cause);
             return;
         }
-        classifyError.value = presentCauseError(t, cause, t("chat.approvalClassifyFailed")).copy;
+        classifyError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("chat.approvalClassifyFailed"),
+        ).copy;
         logger.warn("Failed to classify tool before approval", cause);
     } finally {
         if (classifyGeneration === generation) classifySubmitting.value = false;

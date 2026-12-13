@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { useRoute } from "vue-router";
 import { ArrowLeft, ChevronRight, SlidersHorizontal, Wrench } from "@lucide/vue";
 import { toast } from "vue-sonner";
@@ -49,7 +49,7 @@ const props = withDefaults(
     { workspaceId: "", sessionId: "", embedded: false },
 );
 
-const { t } = useI18n();
+const t = useT();
 const route = useRoute();
 const auth = useAuthStore();
 
@@ -257,7 +257,10 @@ async function save(): Promise<void> {
         toast.success(t("resources.toolDescriptors.saved"));
     } catch (cause) {
         error.value = cause;
-        toast.error(presentCauseError(t, cause, "resources.toolDescriptors.saveFailed").copy);
+        toast.error(
+            presentCauseError(widenTranslate(t), cause, "resources.toolDescriptors.saveFailed")
+                .copy,
+        );
     } finally {
         saving.value = false;
     }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Search, X } from "@lucide/vue";
 
 defineProps<{ query: string }>();
 const emit = defineEmits<{ "update:query": [value: string]; clear: [] }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

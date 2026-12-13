@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import { DiffView } from "@git-diff-view/vue";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import "@git-diff-view/vue/styles/diff-view.css";
@@ -43,7 +43,7 @@ const props = withDefaults(
     },
 );
 
-const { t } = useI18n();
+const t = useT();
 
 /** 服务端 hunks 形态：有 files/hunks 时走预计算 diff。 */
 const isUnifiedMode = computed(() => props.files !== undefined || props.hunks !== undefined);
@@ -101,7 +101,11 @@ function buildDiffFile(): void {
         }
         if (diffFile.value) assertDiffNotEmpty(diffFile.value);
     } catch (error) {
-        diffError.value = presentCauseError(t, error, t("workspace.diffLoadFailed"));
+        diffError.value = presentCauseError(
+            widenTranslate(t),
+            error,
+            t("workspace.diffLoadFailed"),
+        );
     }
 }
 

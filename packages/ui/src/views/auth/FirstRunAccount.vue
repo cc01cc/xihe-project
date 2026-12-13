@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { Check, Copy } from "@lucide/vue";
 import { api, ApiError, request, type FirstRunAccountDisclosure } from "../../composables/api";
@@ -13,7 +13,8 @@ import { welcomeSessionTarget } from "./workspaceLanding";
 
 const props = defineProps<{ autoReveal?: boolean }>();
 const emit = defineEmits<{ unavailable: []; signedIn: [] }>();
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const auth = useAuthStore();
 const disclosure = ref<FirstRunAccountDisclosure | null>(null);
@@ -318,7 +319,7 @@ const laterLabel = computed(() =>
                 t(signedIn ? "onboarding.firstRunRewritten" : "onboarding.firstRunAlreadyRewritten")
             }}
         </p>
-        <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
+        <p v-if="error" role="alert" class="text-sm text-destructive">{{ runtimeT(error) }}</p>
         <button
             v-if="disclosure || consumed || rewritten || unavailable"
             type="button"

@@ -22,7 +22,7 @@
  */
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { api, type ApiWorkspace, type SessionResponse } from "../composables/api";
 import { standaloneChatPath, workspacePath } from "../lib/routes";
 import { isExplicitPickerEntry } from "../lib/lastLocation";
@@ -37,7 +37,8 @@ import WorkspaceCreateDialog from "../features/workspace/components/WorkspaceCre
 import StandaloneSessionDialog from "./sidebar/StandaloneSessionDialog.vue";
 import { GLOBAL_MODULES } from "../lib/globalModules";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const router = useRouter();
 const route = useRoute();
 
@@ -134,7 +135,11 @@ async function openWorkspace(workspace: ApiWorkspace): Promise<void> {
         await router.push(workspacePath(workspace.id));
     } catch (cause) {
         logger.error("Open workspace failed", cause);
-        error.value = presentCauseError(t, cause, t("workspacePicker.openFailed")).copy;
+        error.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("workspacePicker.openFailed"),
+        ).copy;
     } finally {
         selecting.value = null;
     }
@@ -146,7 +151,11 @@ async function refreshWorkspaces(): Promise<void> {
         workspaces.value = await api.listWorkspaces();
     } catch (cause) {
         logger.error("Load workspaces failed", cause);
-        error.value = presentCauseError(t, cause, t("workspacePicker.loadFailed")).copy;
+        error.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("workspacePicker.loadFailed"),
+        ).copy;
     }
 }
 
@@ -468,7 +477,7 @@ onMounted(async () => {
                 @click.prevent="goGlobal(module.path)"
             >
                 <component :is="module.icon" class="size-4" aria-hidden="true" />
-                {{ t(module.labelKey) }}
+                {{ runtimeT(module.labelKey) }}
             </a>
         </nav>
 

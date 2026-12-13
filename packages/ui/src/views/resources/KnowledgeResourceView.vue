@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 
 /**
  * 知识库（`/resources/knowledge`）—— 后端缺口，本页只解释缺口。
@@ -27,10 +27,11 @@ import { useI18n } from "vue-i18n";
 /** 缺口条目 id（顺序即页面顺序；文案键 = `resources.knowledgeGap.gaps.<id>.<field>`）。 */
 const GAPS = ["noLibrary", "noDocList", "partition", "noWriteEntry", "chatSide"] as const;
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 function gapText(id: string, field: "title" | "body"): string {
-    return t(`resources.knowledgeGap.gaps.${id}.${field}`);
+    return runtimeT(`resources.knowledgeGap.gaps.${id}.${field}`);
 }
 </script>
 

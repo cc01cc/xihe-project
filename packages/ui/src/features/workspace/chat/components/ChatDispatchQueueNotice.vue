@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 /**
  * 恢复投放队列的位置标记。
@@ -9,7 +9,7 @@ defineProps<{ entries: ReadonlyArray<{ runId: string; position: number }> }>();
 
 defineEmits<{ jump: [runId: string] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

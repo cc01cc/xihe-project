@@ -9,12 +9,12 @@
  * Entry: Settings navigation, instance section → `/components`. This page is not a global
  * rail module.
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { ArrowLeft } from "@lucide/vue";
 import ComponentCatalogApp from "../../preview/catalog/ComponentCatalogApp.vue";
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 
 function goBack(): void {

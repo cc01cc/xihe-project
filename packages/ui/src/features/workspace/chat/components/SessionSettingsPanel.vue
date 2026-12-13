@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronDown, CircleAlert, Settings2 } from "@lucide/vue";
 import { toast } from "vue-sonner";
 import { logger } from "../../../../lib/logger";
@@ -33,7 +33,7 @@ const emit = defineEmits<{
     "open-context-panel": [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const policyStore = usePolicyStore();
 /**
  * 只读工作区（VIEWER）的「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。

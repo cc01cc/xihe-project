@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ChevronRight, Folder, FolderOpen } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import type { ApiNestedRepoItem, ApiWorkspaceRoot } from "../../../composables/api";
@@ -27,7 +27,7 @@ defineEmits<{
     "declare-nested-repo": [path: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const ws = useWorkspaceStore();
 </script>
 

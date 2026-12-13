@@ -5,7 +5,7 @@
  * 只渲染三键选择与动作，不读 store；`provider → connection → model` 的候选与提交逻辑
  * 全部由 `SessionModelBindingSection.vue` 编排。
  */
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     Select,
     SelectContent,
@@ -41,7 +41,7 @@ const emit = defineEmits<{
     save: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

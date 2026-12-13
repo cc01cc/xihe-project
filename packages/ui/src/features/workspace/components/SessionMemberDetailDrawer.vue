@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../../lib/actionClassLabels";
 import { toast } from "vue-sonner";
 import { Settings2 } from "@lucide/vue";
@@ -47,7 +47,8 @@ const emit = defineEmits<{
     changed: [participantId: string];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const authStore = useAuthStore();
 
 const DELIVERY_TOKENS = ["to", "cc", "mention_only"] as const;
@@ -86,7 +87,7 @@ const displayName = computed(() =>
     ),
 );
 const roleLabel = computed(() =>
-    props.participant ? t(ROLE_LABEL_KEYS[props.participant.role]) : "",
+    props.participant ? runtimeT(ROLE_LABEL_KEYS[props.participant.role]) : "",
 );
 const workspaceId = computed(() => readTabWorkspaceId() ?? authStore.workspace?.id ?? "");
 const workspaceConfigTarget = computed(() =>
@@ -365,7 +366,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                     )
                                 "
                             />
-                            <span>{{ t(DELIVERY_LABEL_KEYS[token]) }}</span>
+                            <span>{{ runtimeT(DELIVERY_LABEL_KEYS[token]) }}</span>
                         </label>
                     </div>
                     <p
@@ -484,7 +485,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                 "
                             />
                             <span class="min-w-0 flex-1 truncate font-mono">
-                                {{ actionLabel(atom.actionClass, t) }}
+                                {{ actionLabel(atom.actionClass, widenTranslate(t)) }}
                             </span>
                             <span class="max-w-48 truncate text-muted-foreground">
                                 {{ atom.resource }}

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRouter } from "vue-router";
 import { resolveSettingsEntryRedirect } from "../../router/settingsEntry";
 
-const { t } = useI18n();
+const t = useT();
 const router = useRouter();
 
 onMounted(async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { commandReasonKey, type SlashCommand } from "../../composables/useSessionCommands";
 import type { MenuGroup, TriggerKind } from "./useTriggerMenu";
 
@@ -21,7 +21,8 @@ const emit = defineEmits<{
     pick: [index: number];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 </script>
 
 <template>
@@ -46,14 +47,14 @@ const { t } = useI18n();
                     <span
                         class="ml-2 text-muted-foreground"
                         :class="cmd.disabled ? 'opacity-60' : ''"
-                        >{{ t(cmd.descriptionKey) }}</span
+                        >{{ runtimeT(cmd.descriptionKey) }}</span
                     >
                     <span
                         v-if="cmd.disabled"
                         class="ml-2 text-destructive/80"
                         :data-testid="`slash-command-reason-${cmd.key.slice(1)}`"
                     >
-                        {{ t(commandReasonKey(cmd.reason)) }}
+                        {{ runtimeT(commandReasonKey(cmd.reason)) }}
                     </span>
                 </li>
             </ul>
@@ -77,7 +78,7 @@ const { t } = useI18n();
                     role="presentation"
                     :data-testid="`chat-input-group-${group.id}`"
                 >
-                    {{ t(group.titleKey) }}
+                    {{ runtimeT(group.titleKey) }}
                 </div>
                 <button
                     v-for="item in group.items"

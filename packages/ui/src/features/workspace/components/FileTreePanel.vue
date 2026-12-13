@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { FileText, FolderPlus, PanelLeftClose, RefreshCw, Search, Upload, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useWorkspaceStore } from "../stores/workspace";
@@ -39,7 +39,8 @@ const props = withDefaults(defineProps<{ nestedRepoDeclareEnabled?: boolean }>()
     nestedRepoDeclareEnabled: true,
 });
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const ws = useWorkspaceStore(),
     auth = useAuthStore();
 const searchQuery = ref(""),
@@ -273,14 +274,14 @@ const fileOpTitle = computed(() => {
     const op = fileOp.value;
     if (!op) return "";
     const name = op.path ? op.path.split("/").pop() || op.path : "";
-    return t(fileOpTitleKey(op.kind), { name });
+    return runtimeT(fileOpTitleKey(op.kind), { name });
 });
 
 /** 原因：说清**为什么**失败；未判定的原因才附稳定码（不展示后端英文原文）。 */
 const fileOpReason = computed(() => {
     const op = fileOp.value;
     if (!op) return "";
-    const copy = t(fileOpReasonKey(op.reason));
+    const copy = runtimeT(fileOpReasonKey(op.reason));
     return op.code && fileOpShowsRawDetail(op.reason) ? `${copy}（${op.code}）` : copy;
 });
 

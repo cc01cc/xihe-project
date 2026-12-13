@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import type { ErrorPresentation } from "../../../../lib/errorMessages";
 import {
     errorRecoveryActionsForCode,
@@ -27,17 +27,22 @@ const emit = defineEmits<{
     recover: [payload: { code: string; messageId: string; action: ErrorRecoveryActionId }];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const recovery = computed(() => errorRecoveryForCode(props.notice.errorCode));
 const actions = computed(() => {
     if (!recovery.value) {
         return [{ id: "retry" as const, label: t("common.retry"), emphasis: "primary" as const }];
     }
-    return errorRecoveryActionsForCode(props.notice.errorCode, t);
+    return errorRecoveryActionsForCode(props.notice.errorCode, widenTranslate(t));
 });
-const alternative = computed(() => (recovery.value ? t(recovery.value.alternativeKey) : null));
-const copy = computed(() => (recovery.value ? t(recovery.value.copyKey) : props.presentation.copy));
+const alternative = computed(() =>
+    recovery.value ? runtimeT(recovery.value.alternativeKey) : null,
+);
+const copy = computed(() =>
+    recovery.value ? runtimeT(recovery.value.copyKey) : props.presentation.copy,
+);
 const title = computed(() =>
     props.agentName ? t("chat.delivery.failureTarget", { name: props.agentName }) : t("chat.error"),
 );

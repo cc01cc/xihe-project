@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 /**
  * 空会话首屏：标语与建议按钮。
@@ -16,7 +16,7 @@ defineProps<{
 
 defineEmits<{ send: [text: string]; addAgent: [] }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ExternalLink } from "@lucide/vue";
 import { Badge } from "../../../../components/ui/badge";
 
@@ -24,7 +24,7 @@ const emit = defineEmits<{
     navigate: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

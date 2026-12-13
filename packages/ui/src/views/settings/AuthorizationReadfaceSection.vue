@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Badge } from "../../components/ui/badge";
 
 /** 六来源闭集（CP \policy/GrantSources.java\），顺序即页面顺序。 */
@@ -24,10 +24,11 @@ const READFACE_TIER: Record<ReadfaceSource, ReadfaceTier> = {
     template: "c",
 };
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 function tierLabel(tier: ReadfaceTier): string {
-    return t(`settings.authorizationOverview.readface.tier${tier.toUpperCase()}`);
+    return runtimeT(`settings.authorizationOverview.readface.tier${tier.toUpperCase()}`);
 }
 
 function tierVariant(tier: ReadfaceTier): "secondary" | "outline" | "destructive" {

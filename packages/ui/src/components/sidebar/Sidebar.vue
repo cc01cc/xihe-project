@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import {
     FolderOpen,
     LayoutGrid,
@@ -75,7 +75,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const route = useRoute();
-const { t } = useI18n();
+const t = useT();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);

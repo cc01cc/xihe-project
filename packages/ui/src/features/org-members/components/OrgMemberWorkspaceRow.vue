@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import OrgMemberAtomsSection from "./OrgMemberAtomsSection.vue";
@@ -30,7 +30,7 @@ const emit = defineEmits<{
     "confirm-remove": [];
     "cancel-remove": [];
 }>();
-const { t } = useI18n();
+const t = useT();
 </script>
 
 <template>

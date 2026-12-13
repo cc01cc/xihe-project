@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import type { ApprovalPolicyShape } from "../../../../../types";
 import {
     Select,
@@ -23,7 +23,7 @@ const emit = defineEmits<{
     submit: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 const classifyActionClass = defineModel<string>("actionClass", { required: true });
 const classifyShape = defineModel<ApprovalPolicyShape>("shape", { required: true });

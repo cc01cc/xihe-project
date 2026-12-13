@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useAuthStore } from "../../../stores/auth";
 import { MoreHorizontal, PanelLeft, Plus } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
@@ -55,7 +55,7 @@ const emit = defineEmits<{
  * `codeOpen` 等六个状态 prop 暂时没有消费方，等 `#workspace-nav-actions` 宿主接线
  * 定稿时一并收；保留声明是为了不动 `WorkspaceWorkbench` 的绑定。
  */
-const { t } = useI18n();
+const t = useT();
 const router = useRouter(),
     auth = useAuthStore();
 

@@ -15,7 +15,7 @@
  * current digest and returns the freshly rendered snapshot, so a conflict keeps the draft.
  */
 import { computed, reactive, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
@@ -55,7 +55,8 @@ const emit = defineEmits<{
     saved: [snapshot: SessionConfigSnapshotView];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const meta = ref<SessionConfigEditorMeta>({ keys: {} });
 const metaLoading = ref(false);
@@ -88,7 +89,7 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
 
 function sourceLabel(src: string): string {
     const key = SOURCE_LABEL_KEYS[src];
-    return key ? t(key) : src;
+    return key ? runtimeT(key) : src;
 }
 
 function guardrailReasonLabel(reason: string): string {
@@ -135,7 +136,7 @@ async function loadMeta(sessionId: string | null): Promise<void> {
                     // rows. Anything else is a real failure, not a silent empty domain.
                     if (!isConfigMetaUnreadable(cause)) {
                         metaError.value = presentCauseError(
-                            t,
+                            widenTranslate(t),
                             cause,
                             t("sessionSettings.configSnapshotReadFailed"),
                         ).copy;
@@ -172,7 +173,7 @@ const groupedRows = computed(() => {
             const order = ["model", "agent", "other"];
             return order.indexOf(left) - order.indexOf(right);
         })
-        .map(([id, items]) => ({ id, label: t(GROUP_LABEL_KEYS[id]), items }));
+        .map(([id, items]) => ({ id, label: runtimeT(GROUP_LABEL_KEYS[id]), items }));
 });
 
 const modifiedCount = computed(
@@ -272,7 +273,7 @@ async function resetRow(row: SessionConfigRow): Promise<void> {
     } catch (cause) {
         conflict.value = isSessionConfigConflict(cause);
         saveError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             conflict.value
                 ? t("sessionSettings.configEditorConflict")
@@ -325,7 +326,7 @@ async function save(): Promise<void> {
             saveError.value = t("sessionSettings.configEditorUnknownKey");
         } else {
             saveError.value = presentCauseError(
-                t,
+                widenTranslate(t),
                 cause,
                 conflict.value
                     ? t("sessionSettings.configEditorConflict")
@@ -350,7 +351,7 @@ async function reloadAfterConflict(): Promise<void> {
         await loadMeta(props.sessionId);
     } catch (cause) {
         saveError.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("sessionSettings.configSnapshotReadFailed"),
         ).copy;

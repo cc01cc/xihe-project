@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useRoute, useRouter } from "vue-router";
 import { useMediaQuery } from "@vueuse/core";
 import OrgUnitTreePanel from "../components/OrgUnitTreePanel.vue";
@@ -8,7 +8,7 @@ import OrgUnitMemberList from "../components/OrgUnitMemberList.vue";
 import { api, type ApiOrgUnitNode } from "../../../composables/api";
 import { ORG_TREE_MIN_WIDTH, useOrgTreeWidth } from "../composables/useOrgTreeWidth";
 
-const { t } = useI18n();
+const t = useT();
 
 /**
  * 组织成员 = **全局模块**（实例级面）。

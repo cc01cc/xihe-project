@@ -1,6 +1,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { useAuthStore } from "../../../stores/auth";
 import { workspaceDisplayName } from "../../../lib/workspaceName";
 import {
@@ -22,7 +22,7 @@ import {
 export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     const route = useRoute();
     const router = useRouter();
-    const { t } = useI18n();
+    const t = useT();
     const auth = useAuthStore();
 
     /**

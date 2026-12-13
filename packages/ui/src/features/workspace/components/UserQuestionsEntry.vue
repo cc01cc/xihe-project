@@ -20,7 +20,7 @@
  * 中途不跳页。
  */
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { ChevronDown, MessageCircleQuestion } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../stores/userQuestions";
@@ -28,7 +28,8 @@ import { questionErrorKey } from "../composables/userQuestionError";
 import UserQuestionCard from "./UserQuestionCard.vue";
 import type { UserQuestionView } from "../../../types/userQuestion";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const store = useUserQuestionsStore();
 const { items, pendingCount, loading, error, forbidden, hasPending } = storeToRefs(store);
 
@@ -47,7 +48,7 @@ async function submit(question: UserQuestionView, text: string): Promise<void> {
         await store.answer(question.id, text);
     } catch (cause) {
         // 只映射成我们自己的文案：CP 的英文 detail 不上屏。
-        errorById.value = { ...errorById.value, [question.id]: t(questionErrorKey(cause)) };
+        errorById.value = { ...errorById.value, [question.id]: runtimeT(questionErrorKey(cause)) };
     } finally {
         submittingId.value = null;
     }

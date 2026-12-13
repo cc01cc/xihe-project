@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { CircleUser, LogOut, PanelLeftClose } from "@lucide/vue";
 
 type MobileModule = {
@@ -21,7 +21,8 @@ const emit = defineEmits<{
     logout: [];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 </script>
 
 <template>
@@ -38,7 +39,7 @@ const { t } = useI18n();
                 @click.prevent="emit('navigate', item)"
             >
                 <component :is="item.icon" class="size-4" aria-hidden="true" />
-                {{ t(item.labelKey) }}
+                {{ runtimeT(item.labelKey) }}
             </a>
         </nav>
         <button

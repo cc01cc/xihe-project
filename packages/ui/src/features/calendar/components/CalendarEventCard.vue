@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { CalendarClock, Check, Clock3, Link2, X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
@@ -16,7 +16,8 @@ import {
     type CalendarEventRow,
 } from "./calendarTypes";
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const props = defineProps<{
     event: CalendarEventRow;
@@ -47,7 +48,7 @@ const canReschedule = computed(
 );
 const actualSource = computed(() =>
     props.event.actualSource
-        ? t(ACTUAL_SOURCE_LABEL_KEYS[props.event.actualSource])
+        ? runtimeT(ACTUAL_SOURCE_LABEL_KEYS[props.event.actualSource])
         : t("workspaceNav.calendarPage.event.actualNotHuman"),
 );
 const refLinks = computed(() =>
@@ -103,7 +104,7 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     <span
                         class="rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
                     >
-                        {{ t(STATUS_LABEL_KEYS[event.status]) }}
+                        {{ runtimeT(STATUS_LABEL_KEYS[event.status]) }}
                     </span>
                     <span
                         v-if="event.creatorType === 'agent'"
@@ -148,13 +149,13 @@ function participantLabel(type: string, id: string, label: string | null): strin
 
         <div class="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ t(AVAILABILITY_LABEL_KEYS[event.availability]) }}
+                {{ runtimeT(AVAILABILITY_LABEL_KEYS[event.availability]) }}
             </span>
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ t(DISTURBANCE_LABEL_KEYS[event.disturbance]) }}
+                {{ runtimeT(DISTURBANCE_LABEL_KEYS[event.disturbance]) }}
             </span>
             <span class="rounded bg-muted px-1.5 py-0.5">
-                {{ t(QUESTION_POLICY_LABEL_KEYS[event.agentQuestionPolicy]) }}
+                {{ runtimeT(QUESTION_POLICY_LABEL_KEYS[event.agentQuestionPolicy]) }}
             </span>
             <span class="rounded border border-border px-1.5 py-0.5">
                 {{

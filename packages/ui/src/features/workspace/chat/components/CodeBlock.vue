@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import DOMPurify from "dompurify";
 import { logger } from "@/lib/logger";
 import { escapeHtml } from "@/lib/escapeHtml";
@@ -11,7 +11,7 @@ const props = defineProps<{
     highlightedHtml?: string;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 const copied = ref(false);
 
 function handleCopy() {

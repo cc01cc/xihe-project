@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RefreshCw } from "@lucide/vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -20,7 +20,7 @@ const emit = defineEmits<{
     (event: "refresh"): void;
 }>();
 
-const { t } = useI18n();
+const t = useT();
 
 function layerLabel(layer: ToolLayer): string {
     if (layer === "session") return t("resources.toolDescriptors.layerSession");

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { computed, nextTick, onUnmounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
@@ -49,7 +49,7 @@ interface McpCatalogHandle {
     addAfterRuntime: (entryId: string, enabled?: boolean) => Promise<boolean>;
 }
 
-const { t } = useI18n(),
+const t = useT(),
     router = useRouter(),
     route = useRoute(),
     auth = useAuthStore();

@@ -13,7 +13,7 @@
  * 当"未提供"，全空是 no-op）。</p>
  */
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { request, type ApiSession } from "../../../../composables/api";
 import { useAuthStore } from "../../../../stores/auth";
@@ -41,7 +41,8 @@ import SessionModelBindingEditor from "./SessionModelBindingEditor.vue";
 
 const props = defineProps<{ sessionId: string }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const authStore = useAuthStore(),
     configStore = useConfigStore(),
     sessionStore = useSessionStore(),
@@ -86,7 +87,7 @@ const modelTemplateLabel = computed(() => {
         workspace: "settings.contextTemplate.layerWorkspace",
     };
     const layer = layerKeys[row.contextTemplateLayer]
-        ? t(layerKeys[row.contextTemplateLayer]!)
+        ? runtimeT(layerKeys[row.contextTemplateLayer]!)
         : row.contextTemplateLayer;
     return `${layer} · ${row.contextTemplateId} v${row.contextTemplateVersion}`;
 });
@@ -253,8 +254,14 @@ async function saveOverride(): Promise<void> {
         toast.success(t("sessionSettings.modelSaved"));
     } catch (cause) {
         if (props.sessionId !== sessionId) return;
-        modelError.value = presentCauseError(t, cause, t("sessionSettings.modelSaveFailed")).copy;
-        toast.error(causeErrorToastText(t, cause, t("sessionSettings.modelSaveFailed")));
+        modelError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("sessionSettings.modelSaveFailed"),
+        ).copy;
+        toast.error(
+            causeErrorToastText(widenTranslate(t), cause, t("sessionSettings.modelSaveFailed")),
+        );
         logger.warn("Session model binding save failed", cause);
     } finally {
         modelBusy.value = false;
@@ -279,8 +286,14 @@ async function clearOverride(): Promise<void> {
         toast.success(t("sessionSettings.modelCleared"));
     } catch (cause) {
         if (props.sessionId !== sessionId) return;
-        modelError.value = presentCauseError(t, cause, t("sessionSettings.modelClearFailed")).copy;
-        toast.error(causeErrorToastText(t, cause, t("sessionSettings.modelClearFailed")));
+        modelError.value = presentCauseError(
+            widenTranslate(t),
+            cause,
+            t("sessionSettings.modelClearFailed"),
+        ).copy;
+        toast.error(
+            causeErrorToastText(widenTranslate(t), cause, t("sessionSettings.modelClearFailed")),
+        );
         logger.warn("Session model binding clear failed", cause);
     } finally {
         modelBusy.value = false;

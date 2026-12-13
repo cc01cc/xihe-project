@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT } from "@/i18n/useT";
 import { Info } from "@lucide/vue";
 import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import {
@@ -44,7 +44,8 @@ const emit = defineEmits<{
     "open-change": [open: boolean];
 }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const ROLE_LABEL_KEYS: Record<SessionParticipantRole, string> = {
     OWNER: "chat.input.recipientRoleOwner",
@@ -56,7 +57,7 @@ function roleLabel(role: SessionParticipantRole): string {
     // A future CP role value must not leak into the candidate row as a raw token; fall back to the
     // generic member word and leave the raw value to the folded technical surface.
     const key = ROLE_LABEL_KEYS[role];
-    return key ? t(key) : t("chat.input.recipientRoleMember");
+    return key ? runtimeT(key) : t("chat.input.recipientRoleMember");
 }
 
 const query = ref("");

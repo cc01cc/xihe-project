@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { Check, Copy } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { Button } from "../../../components/ui/button";
@@ -34,7 +34,7 @@ import {
  */
 const props = defineProps<{ unit: ApiOrgUnitNode; refresh?: () => unknown }>();
 const emit = defineEmits<{ created: []; close: []; cancel: [] }>();
-const { t } = useI18n();
+const t = useT();
 const configStore = useConfigStore();
 
 type MemberKind = "human" | "agent_principal";

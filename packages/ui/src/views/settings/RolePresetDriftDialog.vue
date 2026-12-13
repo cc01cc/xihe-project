@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import {
     api,
     type ApiPresetGovernanceAtom,
@@ -43,7 +43,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: []; realigned: [] }>();
 
-const { t } = useI18n();
+const t = useT();
+const runtimeT = useRuntimeT();
 const auth = useAuthStore();
 const canManageRoles = computed(() => auth.canManageRoles);
 
@@ -79,7 +80,7 @@ const CAP_KEYS: Record<string, string> = {
 
 function workspaceLabel(key: string): string {
     const full = `workspace.${key}`;
-    const label = t(full);
+    const label = runtimeT(full);
     return label === full ? t("settings.presetsDriftAtomOther") : label;
 }
 
@@ -164,7 +165,7 @@ async function loadComparison() {
         comparison.value = await api.comparePresetGovernance(props.subjectType, props.subjectId);
     } catch (cause) {
         comparison.value = null;
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         loading.value = false;
     }
@@ -191,7 +192,7 @@ async function confirmRealign() {
         emit("realigned");
         await loadComparison();
     } catch (cause) {
-        error.value = presetErrorMessage(cause, t);
+        error.value = presetErrorMessage(cause, widenTranslate(t));
     } finally {
         realigning.value = false;
     }

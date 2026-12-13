@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { ApiError, request, type ApiOrgUnitMember } from "../../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
@@ -35,7 +35,7 @@ const props = withDefaults(
     { preferredWorkspaceIds: () => [] },
 );
 
-const { t } = useI18n();
+const t = useT();
 const selectedWorkspaceId = ref("");
 const state = ref<"idle" | "loading" | "ready" | "forbidden" | "failed">("idle");
 const summary = ref<HumanSubjectSummary | null>(null);
@@ -77,7 +77,7 @@ async function load(): Promise<void> {
         }
         state.value = "failed";
         failure.value = presentCauseError(
-            t,
+            widenTranslate(t),
             cause,
             t("agentBindings.principalSessionsUnavailable"),
         );

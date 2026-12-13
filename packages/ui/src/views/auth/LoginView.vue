@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { computed, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
@@ -8,7 +8,7 @@ import { safeRedirect } from "../../router/safeRedirect";
 import { defaultWorkspacePath } from "./workspaceLanding";
 import { Sun } from "@lucide/vue";
 
-const { t } = useI18n(),
+const t = useT(),
     router = useRouter(),
     route = useRoute(),
     auth = useAuthStore(),
