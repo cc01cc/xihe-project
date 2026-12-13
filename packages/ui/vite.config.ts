@@ -143,6 +143,16 @@ export default defineConfig(({ mode }) => {
             // 再由 `src/tests/setup.ts` 在顶层捕获它（canvas stub、Teleport 桩、body 复位）。
             // 反证见 `src/mocks/__tests__/mswWiring.spec.ts`：运行时注册的 handler 必须被拦。
             setupFiles: ["src/test-setup.ts", "src/tests/setup.ts"],
+            // 共享面：命中这些 glob 的改动会让增量失去意义，交给 vitest 自己的
+            // `forceRerunTriggers`（见 docs/config/changed.md）整轮重跑。config、
+            // `setupFiles` 及其依赖已由 vitest 默认覆盖，这里只列它不知道的入口类文件。
+            forceRerunTriggers: [
+                "**/src/main.ts",
+                "**/src/router/index.ts",
+                "**/src/i18n/index.ts",
+                "**/src/i18n/locale.ts",
+                "**/src/styles/main.css",
+            ],
             include: ["src/**/*.spec.ts"],
             exclude: ["e2e/**", "node_modules/**"],
             testTimeout: 5000,

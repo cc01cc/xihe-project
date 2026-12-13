@@ -48,7 +48,7 @@ node packages/xhkit/src/cli.mts gate list
 |---|---|---|
 | UI unit | `cd packages/ui; pnpm test:unit` | Vitest + jsdom |
 | UI lint | `cd packages/ui; pnpm run lint` | UI package only |
-| UI changed specs | `mise run test:ui:changed` | Report-only incremental entry |
+| UI changed specs | `mise run test:ui:changed` | `vitest run --changed`; shared entry files fall back to full; exits 0 when nothing is affected |
 | CP unit | `mise run test:cp` | H2 by default; no frozen Docker lane |
 | CP known baseline | `mise run test:cp:baseline` | Failures must be a subset of the known baseline |
 | Agent | `mise run test:agent` | Excludes integration |

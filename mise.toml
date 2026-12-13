@@ -119,8 +119,11 @@ run = "pnpm run test:unit"
 dir = "packages/ui"
 
 # Declared as the incremental UI test entry in A03-xihe/AGENTS.md §上手与命令.
+# Delegates to vitest's own `--changed` (git diff based); shared entry files fall back
+# to a full run through `forceRerunTriggers` in packages/ui/vite.config.ts. When no
+# spec is affected vitest prints "No affected test files found" and exits 0.
 [tasks."test:ui:changed"]
-run = "node scripts/test-ui-changed.mjs"
+run = "pnpm exec vitest run --changed"
 dir = "packages/ui"
 
 # Fixture self-tests; run before touching packages/ui/e2e/fixtures/.

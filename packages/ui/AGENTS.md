@@ -51,8 +51,11 @@ pnpm run build
 - 单跑某一道用 `pnpm run lint:oxfmt` / `pnpm run lint:oxlint`，或 `node scripts/lint-gates.mjs --gate "ui-locale=node scripts/check-locale-normalized.mjs"`。
 - oxfmt 版本与格式参数（tabWidth / printWidth）以 `.oxfmtrc.jsonc` 与 `package.json` 为准；它忽略 Markdown 与 `AGENTS.md`。
 - 新增 / 修改文件必须保持已格式化；禁止整包随意 `--write` 后不经 diff 复核入库。
-- Vue 模板**行数**由 `scripts/check-vue-block-budget.mjs`（gate id `vue-block`）约束：`<template>` ≤ 500 行、每个 `<style>` 块 ≤ 300 行（跳空行），对应 ESLint `vue/max-lines-per-block` 的按块口径；oxlint 仍只 lint `<script>`，模板的语义规则依旧不在门禁内（类型检查由 `pnpm run typecheck` 承担）。
-- oxlint 行数档位：源文件 ≤500、测试与 e2e 支撑（`fixtures`/`helpers`/`page-objects`/`scripts`/`dual-lane`）≤800、`src/i18n/messages/**` 分片 ≤900；`.oxlintrc.json` 只允许**一个** `overrides` 数组——出现第二个同名键会被 JSON last-wins 静默吃掉前一组，测试区规则整块失效（曾发生过）。
+- Vue 模板**行数**由 `scripts/check-vue-block-budget.mjs`（gate id `vue-block`）约束：`<template>` ≤ 500 行、每个 `<style>` 块 ≤ 300 行（跳空行）。
+  该口径对应 ESLint `vue/max-lines-per-block` 的按块计法。
+- oxlint 仍只 lint `<script>`；模板的语义规则不在任何门禁内，类型检查由 `pnpm run typecheck` 承担。
+- oxlint 行数档位：源文件 ≤500、测试与 e2e 支撑（`fixtures`/`helpers`/`page-objects`/`scripts`/`dual-lane`）≤800、`src/i18n/messages/**` 分片 ≤900。
+- `.oxlintrc.json` 只允许**一个** `overrides` 数组；出现第二个同名键会被 JSON last-wins 静默吃掉前一组，测试区规则整块失效（曾发生过）。
 
 ### test:unit 形态
 
