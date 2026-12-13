@@ -283,7 +283,7 @@ node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce
 `.vue` 的模板与样式块另走 `scripts/check-vue-block-budget.mjs`（gate `vue-block`：`<template>` ≤500、`<style>` ≤300，跳空行），对应 ESLint `vue/max-lines-per-block` 的按块口径——oxlint 对 `.vue` 只 lint `<script>`，模板不在其分析面内。
 基线只由各门 `--write-baseline` 生成或收紧，禁止手改或借收账吸收新增长。
 
-### 7.2 lint 豁免与 warnings 棘轮
+### 7.2 lint 豁免与 warnings 容差
 
 <!-- lint-rule-registry:begin -->
 
@@ -299,8 +299,8 @@ node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce
 <!-- lint-rule-registry:end -->
 
 - 新增豁免须写明依据、命中读数与类别；禁整目录放行。
-- 包级 `pnpm run lint` 的 warnings 总数是基线；改代码不得提高，能清零的同批清零。
-- 登记册与 `.oxlintrc.json` 必须一一对应，用 `check-lint-rule-registry.mjs` 核对。
+- 包级 `pnpm run lint` 的 oxlint 段带 `--deny-warnings`：warnings 视同红，容差为 0。
+- 登记册与 `.oxlintrc.json` 的一一对应不再由门校验（原登记册校验脚本已退役，2026-12-13 实测漂移 129 条）；新增 `off` 仍须在本表写理由，评审看 diff。
 
 ### 7.3 spec 类型与用例
 

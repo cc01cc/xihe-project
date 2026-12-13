@@ -92,12 +92,12 @@ Storage.prototype.setItem = function setItem(key, value) { /* … */ };
 
 **实测顺序（先看到哪条错、改了又被哪条拦）**
 
-1. 首版匿名函数 ⇒ `check-lint-warnings --enforce` 报 **`+2 eslint(func-names)`**（该族 `1 → 3`）。
-2. 改名 `xhSetItem` / `xhRemoveItem` ⇒ `func-names` 绿，但同一门改报 **`+2 eslint(func-name-matching)`（`0 → 2`）** —— **红点只是换了名字、总数没变**，这一步最容易误判成「上一步的修复没生效」。
-3. 改名成与赋值目标**完全同名**（`function setItem` / `function removeItem`）⇒ 两条同时绿，回到 `warnings 711 / 基线 711（Δ+0）/ errors 0`。
+1. 首版匿名函数 ⇒ `oxlint . --deny-warnings` 报 **2 条 `eslint(func-names)`**。
+2. 改名 `xhSetItem` / `xhRemoveItem` ⇒ `func-names` 绿，但同一份输出改报 **2 条 `eslint(func-name-matching)`** —— **红点只是换了名字**，这一步最容易误判成「上一步的修复没生效」。
+3. 改名成与赋值目标**完全同名**（`function setItem` / `function removeItem`）⇒ 两条同时绿。
 
 **判据与规则**
 
-- 钩子/包装代码写完后**一次跑完** `node scripts/check-lint-warnings.mjs --enforce`（在 `packages/ui`）看**族名**，不要只看条数：`errors` 是硬失败、`warnings` 有 ratchet 基线，**族名才是「哪条规则」**。
+- 钩子/包装代码写完后**一次跑完** `pnpm exec oxlint . --deny-warnings`（在 `packages/ui`），看**规则名**而不是条数：`--deny-warnings` 让 warnings 也判红，规则名才是「哪条规则」。
 - 连续两次红、**条数相等而族名不同** ⇒ 先怀疑规则夹逼，把两条规则名一起查；不要在两颗红之间来回改。
 - 这类截面结论写进卡面时**两条规则都要写**（只写一条会让下一个人重踩另一半）。
