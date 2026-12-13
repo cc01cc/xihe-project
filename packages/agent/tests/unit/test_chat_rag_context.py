@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from _api_request_runtime_fixtures import TYPES, VALUES, body, cp_recorder, grant, snapshot_request
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from run_lease_support import make_run_lease
-from test_api_request_runtime import TYPES, VALUES, body, cp_recorder, grant, snapshot_request
 
 from xihe_agent import app_state
 from xihe_agent.adapters.api_chat_model import ApiChatModel
