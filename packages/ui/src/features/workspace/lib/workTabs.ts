@@ -141,14 +141,6 @@ export function normalizeWorkTabs(value: unknown): WorkTabId[] {
 }
 
 /**
- * 读侧解析 `openTabs: ["session:a", ...]` ⇒ `["session:a:chat", ...]`。
- * 与 `normalizeWorkTabs` 同一实现是刻意的 —— 迁移不是第二条规则，只是「旧格式能被解析」。
- */
-export function migrateLegacyOpenTabs(value: unknown): WorkTabId[] {
-    return normalizeWorkTabs(value);
-}
-
-/**
  * 主区页签是工作台级窗口，右栏页签是当前会话的辅助面板。
  *
  * 两个页签组件只共享这一份视觉契约：外层只负责布局，选中底色、正文色与指示条都落在

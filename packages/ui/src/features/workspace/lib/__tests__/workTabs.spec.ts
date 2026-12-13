@@ -10,7 +10,6 @@ import {
     isPanelView,
     isSessionView,
     isWorkTabId,
-    migrateLegacyOpenTabs,
     normalizeWorkTabs,
     parseWorkTab,
     sessionIdOfWorkTab,
@@ -67,7 +66,6 @@ describe("workTabs 三元组 id", () => {
             sessionId: "legacy-1",
             view: "chat",
         });
-        expect(migrateLegacyOpenTabs(["session:legacy-1"])).toEqual(["session:legacy-1:chat"]);
     });
 
     it("非法 id 一律 null：空串、缺 sid、面板值域外、C3 之前的页面 id", () => {
@@ -145,7 +143,7 @@ describe("与 containers.ts 的归属口径一致", () => {
     });
 });
 
-describe("normalizeWorkTabs / migrateLegacyOpenTabs", () => {
+describe("normalizeWorkTabs", () => {
     it("非数组 ⇒ 空集合；非法项丢弃且保序", () => {
         expect(normalizeWorkTabs(undefined)).toEqual([]);
         expect(normalizeWorkTabs("session:a")).toEqual([]);

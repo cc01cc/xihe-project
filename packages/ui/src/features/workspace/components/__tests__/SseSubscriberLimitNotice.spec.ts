@@ -53,7 +53,7 @@ describe("SseSubscriberLimitNotice", () => {
     });
 
     it("keeps the module-state path working (no state prop)", () => {
-        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT");
+        reportSseSubscriberLimit("WORKSPACE_EVENT_SUBSCRIBERS_LIMIT", "workspace:ws-1");
         const wrapper = mountNotice();
         const notice = wrapper.get('[data-testid="sse-subscriber-limit-notice"]');
 

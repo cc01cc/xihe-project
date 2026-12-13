@@ -1,5 +1,5 @@
 import { i18n } from "../i18n";
-import { DEFAULT_LOCALE, normalizeLocale } from "../i18n/locale";
+import { normalizeLocale } from "../i18n/locale";
 
 /**
  * 用户可见日期/时间的**唯一**渲染入口。
@@ -101,16 +101,11 @@ function formatterFor(
 /**
  * 当前界面语言（`i18n.global.locale` 是唯一 SSOT，写入方只有 `applyLocale`）。
  *
- * <p>`legacy: false` 下它是 `WritableComputedRef` ⇒ 读 `.value`；这里同时容忍字符串形态，因为
- * 单测里的局部 `createI18n` 可能以 `legacy: true` 配置构造。</p>
+ * <p>`src/i18n/index.ts` 的 `createI18n` 固定为 `legacy: false` ⇒ `global.locale` 是
+ * `WritableComputedRef`，只读 `.value`；没有"locale 是 string"的第二种形态需要兼容。</p>
  */
 function currentLocale(): string {
-    const locale: unknown = i18n.global.locale;
-    const raw: unknown =
-        typeof locale === "string"
-            ? locale
-            : ((locale as { value?: unknown } | null | undefined)?.value ?? DEFAULT_LOCALE);
-    return normalizeLocale(raw);
+    return normalizeLocale(i18n.global.locale.value);
 }
 
 function toDate(value: DateInput): Date | null {

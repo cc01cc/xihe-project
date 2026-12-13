@@ -11,7 +11,7 @@
  *
  * 通道隔离：同一 code 可能同时出现在多个工作区/用户通道；A 通道重连成功
  * 只能清掉 A 自己的上限，否则 B 工作区的横幅会被无辜撤掉。状态因此按 `channel` 分组，
- * 不带 channel 的旧调用仍按"全局"语义兼容（`*` 分组）。
+ * 上报**必须显式给通道键**（没有"全局 `*`"这种兜底分组：省略通道会让两个通道的上限互相覆盖）。
  *
  * 只认这两个 code：其它 429（模型配额、审批限流…）各有自己的提示面，不在这里兜。
  */
@@ -23,9 +23,6 @@ export const SSE_SUBSCRIBER_LIMIT_CODES = [
 ] as const;
 
 export type SseSubscriberLimitCode = (typeof SSE_SUBSCRIBER_LIMIT_CODES)[number];
-
-/** 不传 channel 的旧调用归到 `*` 分组（全局横幅），向后兼容。 */
-const GLOBAL_CHANNEL = "*";
 
 /** Workspace SSE 的通道键：订阅上报与横幅过滤必须共用这一处，避免两套字符串漂移。 */
 export function workspaceSseChannel(workspaceId: string): string {
@@ -43,11 +40,10 @@ function isLimitCode(code: string | null | undefined): code is SseSubscriberLimi
 }
 
 /** 通道报告"撞上订阅上限"。非上限 code 一律忽略（不吞别人的错误语义）。 */
-export function reportSseSubscriberLimit(
-    code: string | null | undefined,
-    channel: string = GLOBAL_CHANNEL,
-): void {
+export function reportSseSubscriberLimit(code: string | null | undefined, channel: string): void {
     if (!isLimitCode(code)) return;
+    if (channel.length === 0)
+        throw new Error("reportSseSubscriberLimit: channel must be non-empty");
     const current = activeByChannel.value.get(channel);
     if (current?.has(code)) return;
     const next = new Map(activeByChannel.value);

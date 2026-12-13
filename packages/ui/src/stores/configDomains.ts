@@ -60,7 +60,9 @@ export interface ConfigKeyMeta {
 /**
  * Target domain set. Instance layer only.
  *
- * 域宇宙是 9 个域：模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`。
+ * 域宇宙是 10 个域：模型 3 域并为 `model-config`，智能体 2 域并为 `agent-config`。
+ * 其中**实例层设置页只有 9 个域** = 域宇宙 10 减掉没有设置页路由的 `agent-profile`
+ * （见下方 `SETTINGS_INSTANCE_DOMAINS`）；两个数字不是同一件事，别拿后者当域宇宙长度。
  */
 export const INSTANCE_DOMAINS = [
     "model-config",
@@ -122,8 +124,8 @@ const SETTINGS_USER_DOMAINS: readonly ConfigDomain[] = [
 ];
 
 export const LAYER_DOMAINS: Record<ConfigLayer, readonly ConfigDomain[]> = {
-    // `agent-profile` 不在设置区；实例层 8 域
-    // （见 `SETTINGS_INSTANCE_DOMAINS`）。
+    // `agent-profile` 不在设置区；实例层设置页 9 域
+    // （域宇宙 10 域见 `INSTANCE_DOMAINS`，见 `SETTINGS_INSTANCE_DOMAINS`）。
     instance: SETTINGS_INSTANCE_DOMAINS,
     // 工作区层（workspace-default 与 per-workspace 共用）
     // 是 **3 域**（`agent-config` 不在其中；规则是「工作区没有

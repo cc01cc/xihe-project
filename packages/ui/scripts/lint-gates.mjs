@@ -10,8 +10,9 @@
  *
  * 本文件的定位（防养出两套机制）：
  *   **门清单是数据，从命令行传入或从外部调用 runGates(gates) 注入；runner 本身不含任何门名。**
- *   设计为**可被 mise 层复用**：收拾 mise.toml 里那 5 条 run = "...&&..." 门内链
- *   （lint:agent / lint:runtime / check:types / check:config-schema / test:cli）时直接复用本 runner。
+ *   设计为**可被 mise 层复用**：mise.toml 里剩下的 `run = "...&&..."` 内链，今后收拾时可直接复用本 runner。
+ *   现查（不抄数字，数字会漂）：`Select-String mise.toml -Pattern '&&'`
+ *   —— 今天只剩 1 条任务内链（`clean:runtime-sweep`，time 扫描 + maxsize 扫描）。
  *   **终态是方案 (b)**（复用 mise 自己的 -c continue-on-error）；届时本文件要么被 mise 任务调用、
  *   要么退役 —— 它只是把 ui 包的门先变诚实的过渡件，不是第二个长期实现。
  *
