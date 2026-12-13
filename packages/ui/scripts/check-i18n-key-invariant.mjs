@@ -49,7 +49,7 @@ const EXPECTED_LOCALE_COUNT = 2;
 const LITERAL_CALL = /\bt\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)')/g;
 /** 动态拼键：`t(` + 模板串或标识符（这类无法静态判定，只计数）。 */
 const DYNAMIC_CALL = /\bt\(\s*(?:`|[A-Za-z_$])/g;
-const UNSCOPED_T = /const\s*\{\s*t\s*\}\s*=\s*useI18n\(/;
+const UNSCOPED_T = /\{\s*t\s*\}\s*=\s*useI18n\(/;
 
 /**
  * 去掉注释，避免把文档里举例的键当成真实调用（`<!-- … t("chat.input.*Hint") … -->` 这类）。

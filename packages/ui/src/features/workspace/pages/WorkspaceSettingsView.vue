@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../../stores/auth";
@@ -45,8 +45,8 @@ type SettingsTab = "config" | "mcp" | "skills" | "audit" | "general";
 const route = useRoute(),
     router = useRouter(),
     auth = useAuthStore(),
-    sessionStore = useSessionStore(),
-    { t } = useI18n();
+    sessionStore = useSessionStore();
+const t = useT();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 const workspaceDisplayLabel = computed(() =>

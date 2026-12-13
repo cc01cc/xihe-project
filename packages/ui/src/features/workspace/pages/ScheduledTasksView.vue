@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT, widenTranslate, useRuntimeT } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../stores/auth";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -34,8 +34,9 @@ import type { ScheduledTask, ScheduledTaskStatus } from "../../../types";
 
 const route = useRoute(),
     auth = useAuthStore(),
-    store = useScheduledTasksStore(),
-    { t } = useI18n();
+    store = useScheduledTasksStore();
+const t = useT();
+const runtimeT = useRuntimeT();
 
 const workspaceId = computed(() => {
     const fromRoute = String(route.params.workspaceId ?? "").trim();
@@ -107,7 +108,7 @@ const STATUS_BADGE_CLS: Record<ScheduledTaskStatus, string> = {
 };
 
 function statusLabel(status: ScheduledTaskStatus): string {
-    return t(STATUS_LABEL_KEYS[status]);
+    return runtimeT(STATUS_LABEL_KEYS[status]);
 }
 
 const MISSED_REASON_KEYS: Record<string, string> = {
@@ -119,7 +120,7 @@ const MISSED_REASON_KEYS: Record<string, string> = {
 function reasonText(task: ScheduledTask): string {
     if (task.status === "expired") return t("workspace.scheduledTasks.reasonExpiredTtl");
     if (task.missedReason && MISSED_REASON_KEYS[task.missedReason]) {
-        return t(MISSED_REASON_KEYS[task.missedReason]);
+        return runtimeT(MISSED_REASON_KEYS[task.missedReason]);
     }
     return "";
 }
@@ -233,7 +234,7 @@ async function handleRerun(task: ScheduledTask) {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Rerun scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(t, cause);
+        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
         toast.error(disposeError.value);
     }
 }
@@ -254,7 +255,7 @@ async function handleRemove() {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Remove scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(t, cause);
+        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
         toast.error(disposeError.value);
     }
 }
@@ -271,7 +272,7 @@ async function handleCancel() {
         refreshAfterDispose();
     } catch (cause) {
         logger.warn("Cancel scheduled task failed", cause);
-        disposeError.value = scheduledTaskErrorText(t, cause);
+        disposeError.value = scheduledTaskErrorText(widenTranslate(t), cause);
         toast.error(disposeError.value);
     }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useI18n } from "vue-i18n";
+import { useT } from "@/i18n/useT";
 import { ArrowRight, Users } from "@lucide/vue";
 import { api } from "../../../composables/api";
 import type { WorkspaceEnvironment } from "../../../types";
@@ -42,9 +42,9 @@ import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSes
  */
 const router = useRouter(),
     auth = useAuthStore(),
-    sessionStore = useSessionStore(),
-    { t } = useI18n(),
-    { statusLabel } = useEnvironmentLabels();
+    sessionStore = useSessionStore();
+const t = useT();
+const { statusLabel } = useEnvironmentLabels();
 const emit = defineEmits<{ "new-session": []; "open-session": [sessionId: string] }>();
 
 const { workspaceId, workspaceName } = useWorkspaceNav(() => auth.currentWorkspaceId || "");
