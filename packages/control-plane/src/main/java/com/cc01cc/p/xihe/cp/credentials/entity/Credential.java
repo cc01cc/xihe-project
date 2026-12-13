@@ -23,7 +23,6 @@ public class Credential {
     public static final String TIER_REVEAL = "reveal";
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_DISABLED = "disabled";
-    public static final short AAD_VERSION_LEGACY = 1;
     public static final short AAD_VERSION_V2 = 2;
     public static final String FINGERPRINT_VERSION_SHA256 = "sha256";
     public static final String FINGERPRINT_VERSION_HMAC_SHA256_V1 = "hmac-sha256-v1";

@@ -18,16 +18,18 @@ class CredentialEnvelopeTest {
     private final EnvelopeEncryptionService encryption = new EnvelopeEncryptionService(
             Map.of("v1", KEY_V1, "v2", KEY_V2), "v2");
     private final CredentialEnvelope envelope = new CredentialEnvelope(encryption);
+    // AAD version 1 is the data fact of historical pre-V2 ciphertext rows; production has no
+    // constant for it anymore because every write stamps AAD_VERSION_V2.
     @Test
     void v1RowIsRejected() {
-        Credential row = row(Credential.AAD_VERSION_LEGACY, 1, "v1");
+        Credential row = row((short) 1, 1, "v1");
         row.setSecretCiphertext(encryption.encrypt("{\"token\":\"legacy\"}",
                 CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId())));
         assertThrows(IllegalArgumentException.class, () -> envelope.decrypt(row));
     }
     @Test
     void encryptV2StampsTheVersionAndRoundTrips() {
-        Credential row = row(Credential.AAD_VERSION_LEGACY, 1, "v2");
+        Credential row = row((short) 1, 1, "v2");
         String ciphertext = envelope.encryptV2(row, "{\"token\":\"fresh\"}");
         row.setSecretCiphertext(ciphertext);
         assertEquals(Credential.AAD_VERSION_V2, row.getAadVersion(),
