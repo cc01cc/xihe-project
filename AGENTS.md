@@ -16,7 +16,7 @@
 | `packages/runtime/` | 文件系统 + 沙盒 + 进程管理 | Rust / rmcp | `packages/runtime/AGENTS.md` |
 | `packages/xhkit/` | 门禁注册表 + 端口事实源 | TypeScript | `packages/xhkit/AGENTS.md` |
 
-- 精确版本以各包 manifest 与 toolchain 为准（不在此手写小版本号）；架构边界见 `DEV-001/013/014/015/016/017`。
+- 精确版本以各包 manifest 与 toolchain 为准（不在此手写小版本号）；架构边界见 `DEV-001`（系统架构）与 `DEV-031`（沙盒后端）。
 
 ## 高频命令与运行红线
 
@@ -31,10 +31,10 @@
   先定契约并同批同步 OpenAPI、消费者、受影响 DEV 与测试，验真实链路（OpenAPI 流程见 `spec/AGENTS.md`）。
 - **配置边界（`DEV-003`）**：bootstrap/deploy env 与 ConfigService 业务配置不同层；配置 key 变更同批同步 schema、导入模板、
   UI 表单与 store 域白名单；新增 `XIHE_*` 变量须登记；env/DB 冲突显式呈现不静默。
-- **日志与 secret**：禁记录原始 token/凭证/私钥/不可信正文（保留脱敏 + secret 扫描门，`DEV-004`）；`.env*` 入库只放非敏感占位，真实凭证由本机或部署注入（`DEV-002/003/024`）。
-- **代码与安全底线**：术语见 `DEV-032`；`catch` 必须记录、转换或重抛（`exception-audit`）；Service 层保留纯函数边界；MCP 逻辑入口无协议会话（入站 403 `MCP_SESSION_INVALID`，`DEV-016/024`）。
+- **日志与 secret**：禁记录原始 token/凭证/私钥/不可信正文（保留脱敏 + secret 扫描门，`DEV-002`）；`.env*` 入库只放非敏感占位，真实凭证由本机或部署注入（`DEV-002/003/024`）。
+- **代码与安全底线**：术语见 `DEV-030`；`catch` 必须记录、转换或重抛（`exception-audit`）；Service 层保留纯函数边界；MCP 逻辑入口无协议会话（入站 403 `MCP_SESSION_INVALID`，`DEV-001/024`）。
 - **验证分级与测试**：L0 默认受影响子集，L1 里程碑，L2 全量三触发点（卡面判据全绿 / 跨层契约合并前 / 发布或归档前）；
-  编译/类型/lint 永不冻结；UI/浏览器消费者必跑真实 Playwright，Mock/Compose/Host 串行防 OOM（`DEV-002/020/021`）。
+  编译/类型/lint 永不冻结；UI/浏览器消费者必跑真实 Playwright，Mock/Compose/Host 串行防 OOM（`DEV-002/020`）。
 - **开发期无兼容包袱**：MVP 前直接清库重建，不引入别名、双活、deprecated 或迁移存量；确需兼容层先停手评审。
 
 ## 项目 Skills
@@ -43,6 +43,7 @@
 
 - `ai-chat-ui-design`：AI 聊天界面设计（MessageScroller 流式/自动滚动）
 - `dev-host-verification`：host readiness / M1 / E2E profile 与可恢复清理
+- `team-roles`：常驻团队工位制与并行度核算（DSH 专用）
 - `xh-settings-ui-design`：设置区 UI 判据（层×域两层模型 / 内容列 1152px / 计数与徽标量纲 / 字段级编辑闭环 / vendor 优先）
 
 ## 权限与提交

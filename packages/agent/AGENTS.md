@@ -28,13 +28,13 @@ LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于
 - `src/xihe_agent/main.py`：FastAPI app composition root（logging 装配、`reload_runtime_config` 原子快照、lifespan、middleware / exception handlers、router 注册）；
   HTTP 路由与请求 schema 在 `src/xihe_agent/api/`（按域分组），进程级共享单例 / env 常量 / 纯 helper 在 `src/xihe_agent/app_state.py`。
 - `src/xihe_agent/config_client.py`：CP business-configuration client。
-- `src/xihe_agent/interfaces/` 与 `agent_runner/`：Agent 抽象与编排；架构见 DEV-013。
+- `src/xihe_agent/interfaces/` 与 `agent_runner/`：Agent 抽象与编排；架构见 `DEV-001`。
 
 ## Module Boundaries
 
 - `api/` 按域分组承载 HTTP 路由、请求 schema 与路由级错误映射；`api/` 不得直接 import LangChain / LangGraph。
-- `agent_runner/tool_adapter.py` 是 `LCToolAdapter` 的唯一归属（writer gate、bounded preview、append 失败记录等共享事件 helper）；`agent_runner/graph_builder.py` 是 `create_react_agent` 直调的唯一归属
-  （runner 主图与 registry / supervisor 均经其建图）。
+- `agent_runner/tool_adapter.py` 是 `LCToolAdapter` 的唯一归属（writer gate、bounded preview、append 失败记录等共享 helper）；
+  `agent_runner/graph_builder.py` 是 `create_react_agent` 直调的唯一归属（runner 主图与 registry / supervisor 均经其建图）。
 - `registry/` 保留 worker 配置 / 启停 / 文件持久化职责；`get_tools_for_worker` 为公开选择函数，supervisor / registry 不得引用其他模块私有符号（`_` 前缀）。
 - `llm/` 是 LLM 供应商调用的唯一落点：错误分类唯一实现在`llm/error_classification.py`，其他模块不得自建分类分支。
 - `agent/supervisor.py` 自持 supervisor 图：`StateGraph` + `graph_builder.build_react_graph`，路由靠 `transfer_to_<id>` 工具返回`Command(goto=…, graph=Command.PARENT)`；v1 不挂 checkpointer。
@@ -63,7 +63,7 @@ LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于
 - **Agent principal / spawn caller**：Agent 不本地推导 principal；`spawn_agent` 是 CP-owned tool， 只能经 CP logical MCP endpoint 发现 / 调用；`LCToolAdapter` 使用 LangChain callback
   `run_manager.run_id` 作为 EventStore / AgentEvent / MCP context 的唯一 tool-call correlation id；LLM provider ToolMessage ID 仅用于 LangGraph 内部；
   `POST /internal/v1/agents/spawn` 是非-Agent service surface，不得由 Agent 直调。
-- **Diagnostics security**：诊断内容是不可信输入；模型可见诊断必须在不可信信封内，结构化 artifact 不得进入 model wire（见 DEV-013 §3.5）。
+- **Diagnostics security**：诊断内容是不可信输入；模型可见诊断必须在不可信信封内，结构化 artifact 不得进入 model wire（见 `DEV-001`）。
 - **Streaming and logs**：流式 token 不得因 end-event fallback 重复；日志必须脱敏 `Authorization`，不得记录 token 内容。
 - **Approval/grant**：CP gate 后仅可对同一 request id 等待并重试一次；grant 必须绑定同一工具及 canonical arguments SHA-256；
   错配、过期、复用、重复 gate 或传输失败均 fail-closed。不可用截断 preview 授权。

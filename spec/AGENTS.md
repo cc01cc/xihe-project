@@ -35,7 +35,7 @@ XH 的跨 PLAN 稳定领域契约层 — 只写目标态，不写实现进度。
 - `docs/i18n/*/DEV-*`：架构解释、实现导航、命令与排错。可以指向本目录，**不得复制出第二份有冲突的正文**。
 - `spec/protocol/http/openapi.yaml`：HTTP route 与 schema 的唯一 SSOT；说明与生成物仍在 `docs/`。
 - **OpenAPI 治理**：`spec/protocol/http/src/` 为模块化源，`openapi.yaml` 为 bundle；改动顺序 `src/` → `--bundle` → 代码 → 门；
-  `RouteContractParityTest` 两侧 `unexpected` 为 0（细则见 `DEV-034 §8–§9`）。
+  `RouteContractParityTest` 两侧 `unexpected` 为 0（契约地图见 `DEV-030`）。
 - 内部证据库与决策台账：实测事实与取舍理由，本目录不复制。
 
 ## Where to Look

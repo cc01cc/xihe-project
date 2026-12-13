@@ -1,6 +1,6 @@
 # A03-xihe Agent Skills 索引
 
-本项目特有的 Agent Skills 位于 `./<name>/SKILL.md`（开放标准位置，兼容工具在项目根下自动发现）；在 workspace 根会话里按根指南的「Skills 体系」节导航。
+本项目特有的 Agent Skills 位于 `./<name>/SKILL.md`（开放标准位置，兼容工具在项目根下自动发现）；在 workspace 根会话里按根 `AGENTS.md`「总览与路由」导航。
 
 | Skill | 用途 |
 | --- | --- |

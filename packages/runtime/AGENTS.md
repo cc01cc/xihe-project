@@ -13,7 +13,7 @@
 ## Commands
 
 - 定向测试：`cargo test --locked --lib test_name`
-- 构建身份（不连栈）：`<cargo-target>/debug/xihe-runtime --print-build-commit` ⇒ `<sha12>[-dirty]` 或 `unknown`（见 DEV-015 §8）
+- 构建身份（不连栈）：`<cargo-target>/debug/xihe-runtime --print-build-commit` ⇒ `<sha12>[-dirty]` 或 `unknown`（见 `DEV-002`）
 
 ### Full suite
 
@@ -56,14 +56,14 @@ src/
 
 上图只注释主链路文件；其余模块以 `src/` 实际内容为准，新增模块同批更新本表。
 
-Runtime MCP session 的项目级 proposed 生命周期边界见 `../../spec/session/mcp-session.md`；当前实现以代码及 DEV-015 / DEV-016 为准。
+Runtime MCP session 的项目级 proposed 生命周期边界见 `../../spec/session/mcp-session.md`；当前实现以代码及 `DEV-001` 为准。
 
 ## Key Conventions
 
 - `snake_case` 命名（Rust 标准）。
 - `packages/runtime/Cargo.lock` 是随部署二进制走的锁文件；Docker 构建一律 `cargo build --locked`。
 - MCP endpoint 通过 rmcp 自动注册；配置文件通过 ConfigClient（HTTP）从 CP 获取。
-- Sandbox backend、Workspace execution、Job、MCP transport 与 checkpoint 的实现细节见 DEV-015；backend 语义边界见 DEV-031。
+- Sandbox backend、Workspace execution、Job、MCP transport 与 checkpoint 的实现细节见 `DEV-001`；backend 语义边界见 `DEV-031`。
 - `apply_patch` 多文件写入失败时必须 best-effort rollback 已写文件。
 - Checkpoint 使用 host-side shadow Git；不得读写用户仓库的 `.git/index` 或 branch。Workspace 不明、host Git 不可用或版本不适用时显式失败，不得静默回退。
 - Linux container FS 写路径使用 `rustix::fs::openat2` 限制在 workspace 内并拒绝 symlink；内核不支持或路径校验失败时 fail-closed。其他 backend 的路径语义见 DEV-031。
