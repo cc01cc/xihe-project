@@ -30,7 +30,7 @@ function stripJsonQuotes(value: string): string {
 /**
  * 持久化值或外部输入 → 规范 locale。
  *
- * <p><b>这是全仓唯一允许输入别名出现的位置</b>（`check-locale-normalized` 据此豁免本文件）：
+ * <p><b>这是全仓唯一允许输入别名出现的位置</b>（`check-i18n-key-invariant` 的 locale 段据此豁免本文件）：
  * 比较前一律小写、`_` 视作 `-`，未知输入回落 {@link DEFAULT_LOCALE}。
  * 首屏脚本 `packages/ui/index.html` 另有一份同形别名表（在模块加载前设置 `lang`），
  * 两处必须逐条对应，改一处要同批改另一处。</p>

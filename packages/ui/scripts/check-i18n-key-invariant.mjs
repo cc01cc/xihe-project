@@ -19,6 +19,12 @@
  *       `E_NOTHING_SCANNED`。「什么都没扫到」不等于绿。</li>
  * </ol>
  *
+ * <p><b>locale 规范化（并入本门）</b>：运行层 locale 统一为书写系统标签 `zh-Hans` / `en`（SSOT = `src/i18n/locales.ts`），
+ * 因此再判三件：① `src/i18n/**`、`src/lib/**`、`src/types/index.ts`、`index.html` 里不得出现 region-based 旧 locale 字面量
+ * （`zh-CN` / `en-US`，大小写敏感；历史读取只许走 `locale.ts#normalizeLocale` 的小写别名 switch，故该文件豁免）⇒ `E_OLD_LOCALE_LITERAL`；
+ * ② `index.html` 的静态 `<html lang>` 必须是 `zh-Hans` ⇒ `E_HTML_LANG`；③ 每个 `src/i18n/messages/*.ts` 必须有 `"zh-Hans"` 根键 ⇒ `E_MESSAGE_ROOT_KEY`。
+ * 这三条原先是一道单独的脚本，与键门扫同一批目录、同一个 i18n 面，合并后少一套重复的文件遍历与自检设施。</p>
+ *
  * <p>另：顶层键根碰撞由 `shard-merge.ts` 的 `mergeMessages` **碰撞即抛**保证（逐路径点名），
  * 本门把它折成 `E_TOP_LEVEL_COLLISION`，不再自己复制一份归属扫描。</p>
  *
@@ -37,6 +43,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { checkLocaleNormalization, findOldLocaleLiterals } from "./lib/i18n-locale.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = path.resolve(HERE, "..");
@@ -393,6 +400,19 @@ async function runSelftest() {
         if (caseDir) fs.rmSync(caseDir, { recursive: true, force: true });
     }
 
+    // locale 判据的两条：坏样本必须点名两个旧字面量，好样本（含小写别名）必须不命中。
+    cases.push([
+        "locale: 旧 region 字面量 ⇒ 判中",
+        findOldLocaleLiterals('const a = "zh-CN"; const b = "en-US"; "zh-Hans"; "en";').length ===
+            2,
+        "bad-locale",
+    ]);
+    cases.push([
+        "locale: 规范标签与小写别名 ⇒ 不命中",
+        findOldLocaleLiterals('"zh-Hans"; en; "zh-cn"').length === 0,
+        "ok-locale",
+    ]);
+
     let failed = 0;
     for (const [name, ok, code] of cases) {
         console.log(
@@ -425,6 +445,27 @@ async function main() {
         fs.writeFileSync(out, JSON.stringify(result, null, 2) + "\n");
     }
     printResult(result);
+
+    const locale = checkLocaleNormalization({
+        uiRoot: PKG_ROOT,
+        allowedFile: path.join(DEFAULT_I18N_DIR, "locale.ts"),
+        files: [
+            ...listSourceFiles(path.join(PKG_ROOT, "src/i18n")),
+            ...listSourceFiles(path.join(PKG_ROOT, "src/lib")),
+            path.join(PKG_ROOT, "src/types/index.ts"),
+            path.join(PKG_ROOT, "index.html"),
+        ],
+    });
+    if (locale.problems.length > 0) {
+        console.error(
+            `[check-i18n-key-invariant] FAIL E_LOCALE_NORMALIZED：${locale.problems.length} 项`,
+        );
+        for (const problem of locale.problems.slice(0, 25)) console.error(`  ${problem}`);
+        return 1;
+    }
+    console.log(
+        `[check-i18n-key-invariant] PASS locale（scanned=${locale.scanned} files, messages=${locale.messageFiles}）：无旧 locale 字面量，<html lang>=zh-Hans，message 根键=规范值`,
+    );
     return result.ok ? 0 : 1;
 }
 
