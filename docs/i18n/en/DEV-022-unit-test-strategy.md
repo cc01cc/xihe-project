@@ -23,18 +23,26 @@ xihe is a four-module architecture, each with different tech stacks and test fra
 | Agent (Agent Service) | Python 3.12 | pytest + pytest-asyncio | `packages/agent/tests/unit/` | ❌ |
 | Runtime (Sandbox) | Rust 1.97.1 | cargo test --lib | `packages/runtime/tests/` | ❌ (unit) |
 
-### 1.1 Current Overview (2026-06-17)
+### 1.1 Current Overview (snapshot 2026-06-17; counts re-measured 2026-12-14)
 
-| Module | Test Files | Estimated Cases | Estimated Coverage | Target Coverage |
-|--------|-----------|-----------------|-------------------|-----------------|
-| UI | 39 spec | ~245 | ~68% | ≥ 70% |
-| Agent | 18 files | ~60 | ~70% | ≥ 80% |
-| CP | 26 test classes | ~90 | ~67% | ≥ 80% |
-| Runtime | 10 files | ~26 | ~55% | ≥ 70% |
-| E2E Mock | 19 spec | ~66 | — | — |
-| E2E Real | 13 spec | ~37 | — | — |
+The file and case counts below were re-measured on 2026-12-14 and were badly stale before that
+(the 2026-06 numbers undercounted by an order of magnitude because most of the suite did not exist yet).
+**Cases are static counts of test functions** (`def test_`, `@Test`, `#[test]`/`#[tokio::test]`, `it(`),
+except UI, which is the executed count from a full `pnpm run test:unit` run. **Coverage columns are
+still the 2026-06 estimates and have not been re-measured** -- treat them as unknown, not as fact.
 
-> Data source: §1 baseline + file scan update. fixed the E2E test debt; 66 mock + 37 real tests are green.
+| Module | Test Files | Cases (static unless noted) | Coverage | Target |
+|--------|-----------|-----------------------------|----------|--------|
+| UI | 639 spec | 5,364 (executed, full run) | not re-measured | ≥ 70% |
+| Agent | 153 py | 1,502 `def test_` | not re-measured | ≥ 80% |
+| CP | 1,084 test classes | 6,980 `@Test` | not re-measured | ≥ 80% |
+| Runtime | 25 `*_test.rs` | 1,031 (`#[test]` + `#[tokio::test]`) | not re-measured | ≥ 70% |
+| E2E mock | 68 spec | not counted | — | — |
+| E2E real | 101 spec | not listed without a lane profile | — | — |
+| E2E headed | 4 spec | 23 (executed `--list`) | — | — |
+
+> Data source: `git ls-files` + `git grep` static counts and one executed run, 2026-12-14. The old note
+> ("66 mock + 37 real tests are green") referred to the 2026-06 suite and no longer describes the lanes.
 
 ## 2. UI Unit Test Strategy
 
@@ -164,6 +172,9 @@ packages/agent/tests/
 
 ### 7.1 Per-module Gaps
 
+> The percentages in this table are 2026-06 estimates and were **not** re-measured on 2026-12-14; the
+> missing-file lists are also stale. Use them as a direction, not a measurement.
+
 | Module | Current | Target | Gap | Main Missing |
 |--------|---------|--------|-----|-------------|
 | UI | ~65% | ≥ 70% | ~5% | 22 components + 2 composables + 6 stores without tests |
@@ -171,7 +182,8 @@ packages/agent/tests/
 | CP | ~67% | ≥ 80% | ~13% | ImportService, ExportService, security filters, etc. 16 files |
 | Runtime | ~55% | ≥ 70% | ~15% | fetch.rs, workspace.rs, dotenv_loader no inline tests |
 
-See `plans/-unit-test-gap-fill.md` §2.1 for the complete gap list.
+There is no maintained detailed gap list any more: the former workspace-internal pointer is gone, and
+`docs/AGENTS.md` forbids citing those paths. If a gap list is wanted, it belongs in this document.
 
 ### 7.2 additions
 
