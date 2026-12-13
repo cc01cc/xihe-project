@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 18
 status: active
 created: 2026-09-02
-updated: 2026-12-13
+updated: 2026-12-14
 doc_type: reference
 ---
 
@@ -30,7 +30,13 @@ doc_type: reference
 `LoginAttemptService` 的登录失败计数在进程内存中，重启清空；锁定状态丢失会短暂放宽暴力破解保护。
 多实例部署前必须把该状态外置，或显式声明单实例边界。
 
+
 ## 4. 迁移登记册与清单
 
 基线收敛后登记册与清单尚未同步：`check:migrations` 报 `E_REGISTRY_STALE` 并以 exit 1 阻断，`verify.mjs` 报清单与 `V*.sql` 不一致。
 以实测迁移清单与 `verify.mjs` 为准，同批刷新登记册与 manifest。
+
+## 5. 取数层迁移只完成一个域
+
+Vue Query 目前只覆盖组织成员域的组织单元清单（`orgUnitChoicesQuery.spec.ts` 以请求计数钉住缓存与失效）。其余读面仍是手写的 `idle/loading/ready/error` 状态机，约 233 个文件含此类 `loading` 标记。
+未迁移期间两套口径并存：Vue Query 的读面自动失效，手写读面靠调用点回调重取；跨域写操作若只失效前者，另一个域不会刷新。收口方向是按域逐个迁移，不新增手写状态机。

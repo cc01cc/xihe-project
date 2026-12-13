@@ -63,6 +63,7 @@
         "@lucide/vue": "^1.74.0",
         "@microsoft/fetch-event-source": "^2.0.1",
         "@tailwindcss/vite": "^4.3.5",
+        "@tanstack/vue-query": "5.108.6",
         "@uiw/codemirror-themes-all": "4.25.12",
         "@vueuse/core": "^15.0.0",
         "class-variance-authority": "^0.7.1",

@@ -1,4 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
+import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import {
     api,
@@ -12,6 +13,7 @@ import {
     type TableSortDirection,
 } from "../../../composables/useTableState";
 import { orgUnitNames } from "./useOrgUnitTree";
+import { fetchOrgUnitChoices, orgUnitQueryKeys, type OrgUnitChoice } from "../orgMemberQueries";
 
 export type OrgMemberRow = ApiOrgUnitMember;
 
@@ -47,6 +49,7 @@ export function memberRowKey(member: Pick<ApiOrgUnitMember, "memberKind" | "memb
 
 export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
     const t = useT();
+    const queryClient = useQueryClient();
 
     const initialFilters: OrgMemberTableFilters = {
         search: "",
@@ -191,6 +194,9 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         if (batchResults.value.some((row) => row.ok)) {
             await options.onReload();
             clearSelection();
+            // 写成功后显式失效组织单元读面：下一次打开移动/批量面板拿到的是新结构，
+            // 而不是靠「每次都传 force=true」绕开缓存。
+            void queryClient.invalidateQueries({ queryKey: orgUnitQueryKeys.all });
         }
         batchBusy.value = false;
     }
@@ -279,39 +285,32 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         await finishBatch();
     }
 
-    const unitChoices = ref<Array<{ id: string; name: string; depth: number }>>([]);
-    const unitChoicesState = ref<"idle" | "loading" | "ready" | "error">("idle");
+    // 组织单元清单是「结构性字典」：一次会话内几乎不变，写单元后才会变。
+    // 所以缓存与失效交给 Vue Query，界面按需触发（面板打开时才走一次 N+1 树）。
+    const requestedUnitChoices = ref(false);
+    const unitChoicesQuery = useQuery({
+        queryKey: orgUnitQueryKeys.choices(),
+        queryFn: fetchOrgUnitChoices,
+        enabled: requestedUnitChoices,
+    });
+    const unitChoices = computed<OrgUnitChoice[]>(() => unitChoicesQuery.data.value ?? []);
+    const unitChoicesState = computed<"idle" | "loading" | "ready" | "error">(() => {
+        if (unitChoicesQuery.isFetching.value) return "loading";
+        if (unitChoicesQuery.isError.value) return "error";
+        return unitChoicesQuery.data.value ? "ready" : "idle";
+    });
 
+    /**
+     * 面板打开时调用。
+     *
+     * 命中**未过期**的缓存就直接用清单；被写路径失效过（stale）或显式 force 才重走树。
+     * 只看「有没有 data」是不够的：失效后 data 仍在，只是标了 stale，那样会拿旧结构上屏。
+     */
     async function loadUnitChoices(force = false): Promise<void> {
-        if (
-            !force &&
-            (unitChoicesState.value === "loading" || unitChoicesState.value === "ready")
-        ) {
-            return;
-        }
-        if (force) unitChoicesState.value = "idle";
-        unitChoicesState.value = "loading";
-        try {
-            const choices: Array<{ id: string; name: string; depth: number }> = [];
-            const queue: Array<{ id: string | null; depth: number }> = [{ id: null, depth: 0 }];
-            const seen = new Set<string>();
-            while (queue.length) {
-                const cursor = queue.shift();
-                if (!cursor) break;
-                const nodes = await api.listOrgUnits(cursor.id ? { parentId: cursor.id } : {});
-                for (const node of nodes) {
-                    if (seen.has(node.id)) continue;
-                    seen.add(node.id);
-                    choices.push({ id: node.id, name: node.name, depth: cursor.depth });
-                    if (node.hasChildren) queue.push({ id: node.id, depth: cursor.depth + 1 });
-                }
-            }
-            unitChoices.value = choices;
-            unitChoicesState.value = "ready";
-        } catch {
-            unitChoices.value = [];
-            unitChoicesState.value = "error";
-        }
+        const stale = unitChoicesQuery.isStale.value;
+        if (!force && unitChoicesQuery.data.value && !stale) return;
+        requestedUnitChoices.value = true;
+        if (force || stale) await unitChoicesQuery.refetch();
     }
 
     return {

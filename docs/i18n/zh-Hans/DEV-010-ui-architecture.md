@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 10
 status: active
 created: 2026-09-03
-updated: 2026-12-13
+updated: 2026-12-14
 doc_type: architecture
 ---
 
@@ -159,6 +159,16 @@ flowchart LR
 actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO 猜回答者。
 投递分 TO、CC、@ 三态；TO/CC 落 `Message.delivery` 重载后仍在；缺该载体的历史消息只重建 `@`。
 委派关系画父到子图；截断、孤儿、环三种脏数据都显式化，不静默修图。
+
+### 3.5 取数层：Vue Query（试点中）
+
+服务端读面统一走 `@tanstack/vue-query`，client 只在 `src/lib/queryClient.ts` 构造一次；应用在 `main.ts` 注册，单测在 `src/tests/setup.ts` **逐 mount** 新建（缓存跨用例可见，复用单例会让「加载中」断言读到上一个用例的缓存）。
+
+- 默认值对齐既有行为，不是照抄示例：`retry: false`（失败即落错误态，重试由界面给按钮）、`refetchOnWindowFocus: false`（禁静默跳动）、`staleTime: 30s` / `gcTime: 5min`（结构性字典一次会话几乎不变，写路径用失效显式刷新）。
+- 查询键集中在各域的 `*Queries.ts`（例：`features/org-members/orgMemberQueries.ts`）：读侧按键取数，写侧 `invalidateQueries({ queryKey: keys.all })` 一次失效全族；键写散在组件里迟早漏失效。
+- 失效会让**活动中的** query 立刻重取，所以写成功后不需要调用点再手走一遍取数；这是「写后重取、禁乐观更新」在框架层的落点。
+- 判据看**请求计数**不看 DOM：`orgUnitChoicesQuery.spec.ts` 钉住「首次 2 个 GET、再次打开 0 个、失效后自动重取」。
+- 现状：组织成员域已迁移；其余手写 `loading` 状态机仍在（登记在 DEV-018）。迁移顺序按「读面是否结构性字典」优先，不按文件体积。
 
 ## 4. i18n、主题与附件
 
