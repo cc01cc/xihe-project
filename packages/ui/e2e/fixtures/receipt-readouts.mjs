@@ -9,8 +9,7 @@
  * teardown -> expectNoPageFailures); so the lie is the receipt cell, not the assertion. This class
  * (claim = readout, written as a constant) had no instrument before this checker.</p>
  *
- * <p><b>Criterion (deliberately narrow -- see check-orphan-snapshots.mjs on "a criterion that
- * misfires is worse than none")</b>:</p>
+ * <p><b>Criterion (deliberately narrow: a criterion that misfires is worse than none)</b>:</p>
  *
  * 1. Only EVIDENCE EMISSION SITES: the object literal serialised by testInfo.attach(...) /
  *    writeFileSync(...) / writeFile(...) / appendFileSync(...) via JSON.stringify(<identifier>).

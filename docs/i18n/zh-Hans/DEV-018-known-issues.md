@@ -40,3 +40,17 @@ doc_type: reference
 
 Vue Query 目前只覆盖组织成员域的组织单元清单（`orgUnitChoicesQuery.spec.ts` 以请求计数钉住缓存与失效）。其余读面仍是手写的 `idle/loading/ready/error` 状态机，约 233 个文件含此类 `loading` 标记。
 未迁移期间两套口径并存：Vue Query 的读面自动失效，手写读面靠调用点回调重取；跨域写操作若只失效前者，另一个域不会刷新。收口方向是按域逐个迁移，不新增手写状态机。
+
+## 6. 已退役看守机制留下的盲区
+
+以下性质现在**没有机器看守**，只能靠评审或旁证发现；删掉对应脚本的理由是它们守的对象已消失或判据已被既有测试覆盖，不是为了省行数。
+
+- **门名单漂移**：`packages/ui/AGENTS.md` 点名的门与 `package.json` 的链命令不再有门校验（原 `check-gate-docs-sync` 删除）。
+  留存的旁证是 `packages/xhkit` 的 registry 会校验执行文件存在；门数与门名以 `xhkit gate list --json` 现查为准，改门必须同批改本文件。
+- **e2e 宿主目录名**：不再有静态扫描禁止手写 `e2e-ws-${Date.now()}`（原 `check-e2e-time-named-dirs` 删除）。
+  现在是「唯一构造点 + 行为测试」模式：`e2e/real/helpers/workspace.ts` 的 `isolatedWorkspaceHostPath()` 是唯一出处，
+  `e2e/fixtures/__tests__/workspace-host-path.test.mjs` 钉住 `e2e-ws-<ts>-<seq>-<nonce>` 形状；绕过 helper 手写名字只能靠评审拦住。
+- **第三方 patch 退役时点**：reka-ui Tab 吞键 patch 是否可退役不再有探针（原 `check-reka-select-tab-patch` 删除）。
+  版本仍由 `pnpm-workspace.yaml` 的 `patchedDependencies` 钉死，升 reka-ui 时必须手工核对上游是否已修、修了才摘 patch。
+- **截图孤儿**：交付截图与 manifest 的孤儿对照不再有专用脚本（原 `e2e/scripts/check-orphan-snapshots.mjs` 删除）；现状靠 manifest 里记录的 commit sha 与镜头清单人工对照。
+- **HTTP 形态对账**：mock 与 real 两条车道的响应形状对账设施已删（原 `e2e/dual-lane`）；形态一致性改由 `check:openapi` 与契约测试承担。

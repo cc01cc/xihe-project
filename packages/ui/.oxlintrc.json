@@ -233,9 +233,7 @@
                 "e2e/**/*.test.ts",
                 "e2e/fixtures/**",
                 "e2e/helpers/**",
-                "e2e/page-objects/**",
-                "e2e/scripts/**",
-                "e2e/dual-lane/**"
+                "e2e/page-objects/**"
             ],
             "rules": {
                 "max-lines": [

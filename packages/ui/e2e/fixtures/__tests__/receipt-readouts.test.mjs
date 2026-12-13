@@ -15,7 +15,7 @@
 //       cannot detect the very bug it was built for;
 //   (3) five legitimate writing styles must stay at zero hits (stub response bodies / criterion
 //       inputs / assertion expectation objects / accumulators / prose fields) -- a criterion that
-//       misfires is worse than no criterion (same lesson as check-orphan-snapshots.mjs).
+//       misfires is worse than no criterion.
 // Run: pnpm run test:e2e:fixtures
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -12,7 +12,7 @@
 ## 目录与命令
 
 - `src/features/workspace/`（含 `chat/`）：Workspace 页面、Chat UI、ChatStore 与 SSE；`src/components/`、`src/composables/`、`src/stores/`、`src/types/`、`src/i18n/`：跨 feature 共享层。
-- `src/**/__tests__/`：Vitest 单测；`e2e/{mock,real,headed}/`：Mock/真实/有头 E2E；`e2e/{page-objects,helpers,fixtures,dual-lane,scripts}/`：测试支撑。
+- `src/**/__tests__/`：Vitest 单测；`e2e/{mock,real,headed}/`：Mock/真实/有头 E2E；`e2e/{page-objects,helpers,fixtures}/`：测试支撑。
 - 本包是 XH 唯一 pnpm workspace（`pnpm-workspace.yaml` 与唯一 lock 归本目录）；运行 `pnpm install` 禁止加 `--ignore-workspace`。
 - UI store 只做本地视图，不拥有 CP durable lifecycle；`../../spec/` 里的 proposed SPEC 不能当作已实现事实。
 
