@@ -212,4 +212,61 @@ export const GENERIC_FIELD_RULES = {
             pattern: "validation.fieldInvalid",
         },
     },
+    "boolean.optional": {
+        id: "boolean.optional",
+        schema: pipe(
+            string(),
+            // 复选框未勾选时 validateField 把布尔折成空串（formValidation.ts:97），
+            // 所以「空 = 合法」必须进判据，否则默认 false 的开关会一直判红。
+            customCheck((value) =>
+                value === "" || value === "true" || value === "false" ? null : "pattern",
+            ),
+        ),
+        trim: true,
+        messages: {
+            pattern: "validation.fieldInvalid",
+        },
+    },
+    "password.required": {
+        id: "password.required",
+        schema: pipe(string(), nonEmpty(), noControl(), codePointMax(2000)),
+        // 口令不 trim：前后空格都是合法口令字符，trim 会静默改掉提交值。
+        trim: false,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongLong",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    // 技能导入这类「一次粘贴整批」的字段：真实边界在既有解析器里（批内 ≤64 条、
+    // 单条 body ≤262144），这里的体积档只防病理粘贴，不重复表达批内规则。
+    "textarea.required.262144": {
+        id: "textarea.required.262144",
+        schema: pipe(string(), trim(), nonEmpty(), textareaControl(), codePointMax(262144)),
+        trim: true,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongSkillBody",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    "textarea.required.bulk": {
+        id: "textarea.required.bulk",
+        schema: pipe(
+            string(),
+            trim(),
+            nonEmpty(),
+            textareaControl(),
+            codePointMax(16 * 1024 * 1024),
+        ),
+        trim: true,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongBulk",
+            invalid: "validation.fieldInvalid",
+        },
+    },
 } satisfies Partial<Record<FormFieldRuleId, FieldRuleSpec>>;
