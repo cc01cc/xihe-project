@@ -1,6 +1,35 @@
 #!/usr/bin/env node
 
-export const STACK_PORTS = Object.freeze({
+/** 一个栈的 5 个服务端口。 */
+export interface StackPorts {
+  ui: number;
+  cp: number;
+  agent: number;
+  runtime: number;
+  postgres: number;
+}
+
+/** `deriveStack` 的产物：一整套自洽的 stack 标识与派生值。 */
+export interface DerivedStack {
+  stackId: string;
+  index: number;
+  base: number;
+  ports: StackPorts;
+  composeProject: string;
+  containerPrefix: string;
+  database: string;
+  hostRoot: string;
+  logDir: string;
+  runtimeStateDir: string;
+  env: Record<string, string>;
+  /** 只有 `applyDatabaseOverride` 写这个键：库名是派生的还是被 env 覆盖的。 */
+  databaseSource?: "derived" | "env";
+}
+
+/** 环境变量表：`process.env`、测试夹具与 launch 期派生表都满足它。 */
+export type EnvLike = Record<string, string | undefined | null>;
+
+export const STACK_PORTS: Readonly<Record<string, Readonly<StackPorts>>> = Object.freeze({
   "stack-1": Object.freeze({ ui: 12630, cp: 12631, agent: 12632, runtime: 12633, postgres: 12634 }),
   "stack-2": Object.freeze({ ui: 12640, cp: 12641, agent: 12642, runtime: 12643, postgres: 12644 }),
   "stack-3": Object.freeze({ ui: 12650, cp: 12651, agent: 12652, runtime: 12653, postgres: 12654 }),
@@ -11,34 +40,27 @@ export const STACK_PORTS = Object.freeze({
   "stack-8": Object.freeze({ ui: 12740, cp: 12741, agent: 12742, runtime: 12743, postgres: 12744 }),
 });
 
-export const STACK_IDS = Object.freeze(Object.keys(STACK_PORTS));
+export const STACK_IDS: readonly string[] = Object.freeze(Object.keys(STACK_PORTS));
 export const DEFAULT_STACK_ID = "stack-1";
 
 export const PG_DATABASE_ENV = "XIHE_PG_DATABASE";
 const PG_DATABASE_RE = /^[a-z][a-z0-9_]{0,62}$/;
 
-export function deriveStack(stackId = DEFAULT_STACK_ID) {
+export function deriveStack(stackId: unknown = DEFAULT_STACK_ID): DerivedStack {
   if (typeof stackId !== "string" || !Object.hasOwn(STACK_PORTS, stackId)) {
     throw new Error(`invalid XIHE_STACK_ID ${JSON.stringify(stackId)}; expected one of ${STACK_IDS.join(", ")}`);
   }
   const index = Number(stackId.slice("stack-".length));
-  const ports = { ...STACK_PORTS[stackId] };
+  const ports: StackPorts = { ...STACK_PORTS[stackId] };
   const isDefault = index === 1;
   const suffix = String(index);
   const database = `xihe_${suffix}`;
-  const derived = {
-    stackId,
-    index,
-    base: ports.ui,
-    ports,
-    composeProject: isDefault ? "a03-xihe" : `xihe-stack-${suffix}`,
-    containerPrefix: isDefault ? "xihe-workspace-ws_" : `xihe-ws-s${suffix}-ws_`,
-    database,
-    hostRoot: isDefault ? ".xihe-workspaces" : `.xihe-stacks/${suffix}/workspaces`,
-    logDir: isDefault ? "logs" : `.xihe-stacks/${suffix}/logs`,
-    runtimeStateDir: isDefault ? ".xihe-state" : `.xihe-stacks/${suffix}/state`,
-  };
-  derived.env = {
+  const composeProject = isDefault ? "a03-xihe" : `xihe-stack-${suffix}`;
+  const containerPrefix = isDefault ? "xihe-workspace-ws_" : `xihe-ws-s${suffix}-ws_`;
+  const hostRoot = isDefault ? ".xihe-workspaces" : `.xihe-stacks/${suffix}/workspaces`;
+  const logDir = isDefault ? "logs" : `.xihe-stacks/${suffix}/logs`;
+  const runtimeStateDir = isDefault ? ".xihe-state" : `.xihe-stacks/${suffix}/state`;
+  const env: Record<string, string> = {
     XIHE_STACK_ID: stackId,
     XIHE_UI_PORT: String(ports.ui),
     XIHE_CP_PORT: String(ports.cp),
@@ -52,26 +74,38 @@ export function deriveStack(stackId = DEFAULT_STACK_ID) {
     XIHE_RUNTIME_URL: `http://localhost:${ports.runtime}`,
     XIHE_CP_DATASOURCE_URL: `jdbc:postgresql://localhost:${ports.postgres}/${database}`,
     XIHE_PG_DSN: `postgresql+psycopg://xihe:@localhost:${ports.postgres}/${database}`,
-    XIHE_WORKSPACE_HOST_ROOT: derived.hostRoot,
-    XIHE_LOG_DIR: derived.logDir,
-    XIHE_RUNTIME_STATE_DIR: derived.runtimeStateDir,
-    XIHE_COMPOSE_PROJECT: derived.composeProject,
-    XIHE_SANDBOX_CONTAINER_PREFIX: derived.containerPrefix,
+    XIHE_WORKSPACE_HOST_ROOT: hostRoot,
+    XIHE_LOG_DIR: logDir,
+    XIHE_RUNTIME_STATE_DIR: runtimeStateDir,
+    XIHE_COMPOSE_PROJECT: composeProject,
+    XIHE_SANDBOX_CONTAINER_PREFIX: containerPrefix,
     XIHE_SANDBOX_STACK_ID: stackId,
     POSTGRES_DB: database,
   };
-  return derived;
+  return {
+    stackId,
+    index,
+    base: ports.ui,
+    ports,
+    composeProject,
+    containerPrefix,
+    database,
+    hostRoot,
+    logDir,
+    runtimeStateDir,
+    env,
+  };
 }
 
-export function stackEnvDefaults(derived, env = process.env) {
-  const applied = {};
+export function stackEnvDefaults(derived: DerivedStack, env: EnvLike = process.env): Record<string, string> {
+  const applied: Record<string, string> = {};
   for (const [key, value] of Object.entries(derived.env)) {
     if (env[key] === undefined || env[key] === "") applied[key] = value;
   }
   return applied;
 }
 
-export function applyDatabaseOverride(derived, env = process.env) {
+export function applyDatabaseOverride(derived: DerivedStack, env: EnvLike = process.env): DerivedStack {
   const raw = env?.[PG_DATABASE_ENV];
   if (raw === undefined || raw === null || String(raw).trim() === "") {
     return derived;
@@ -98,7 +132,7 @@ export function applyDatabaseOverride(derived, env = process.env) {
   };
 }
 
-export function normalizeStackArg(raw) {
+export function normalizeStackArg(raw: string | null | undefined): string {
   if (raw === undefined) return DEFAULT_STACK_ID;
   const value = String(raw).trim();
   return /^\d+$/.test(value) ? `stack-${value}` : value;

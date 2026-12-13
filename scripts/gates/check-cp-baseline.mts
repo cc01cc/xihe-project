@@ -29,7 +29,69 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 
 const USAGE = '用法：node scripts/gates/check-cp-baseline.mts --checkstyle [--json]';
 
-function parseArgs(argv) {
+/** 一条合法的 `<!-- baseline: … -->` 登记。 */
+export interface CheckstyleBaselineEntry {
+  at: number;
+  path: string;
+  lines: number;
+  maxLine: number;
+  threshold: number;
+  lineThreshold: number;
+  date: string;
+  shrinkTo: string;
+  checks: string[];
+  bound: boolean;
+}
+
+/** 注释以 `<!-- baseline:` 开头但字段解析失败的登记（结构错误，判红）。 */
+export interface MalformedBaselineEntry {
+  at: number;
+  malformed: string;
+}
+
+export type ParsedBaselineEntry = CheckstyleBaselineEntry | MalformedBaselineEntry;
+
+/** 实测读数。 */
+export interface JavaFileMeasure {
+  lines: number;
+  maxLine: number;
+}
+
+export interface CheckstyleReconcileRow {
+  config: string;
+  path: string;
+  verdict: string;
+  registeredLines?: number;
+  actualLines?: number | null;
+  registeredMaxLine?: number;
+  actualMaxLine?: number | null;
+  checks?: string;
+}
+
+export interface CheckstyleFinding {
+  level: 'error' | 'warn';
+  code: string;
+  text: string;
+}
+
+export interface CheckstyleReconcileResult {
+  ok: boolean;
+  findings: CheckstyleFinding[];
+  rows: CheckstyleReconcileRow[];
+}
+
+/** 把抛出的任意值收窄成可打印的错误信息。 */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** 从抛出的值里读 Node 风格错误码；读不到就是 undefined。 */
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('code' in error)) return undefined;
+  return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function parseArgs(argv: string[]): { json: boolean; checkstyleOnly: boolean } {
   const out = { json: false, checkstyleOnly: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--checkstyle') out.checkstyleOnly = true;
@@ -65,7 +127,7 @@ const BASELINE_FIELDS =
   /path=(?<path>\S+)\s+lines=(?<lines>\d+)\s+maxLine=(?<maxLine>\d+)\s+threshold=(?<threshold>\d+)\s+lineThreshold=(?<lineThreshold>\d+)\s+date=(?<date>\S+)\s+shrinkTo=(?<shrinkTo>.*?)\s+checks=(?<checks>[A-Za-z,]+)/u;
 
 /** 实测：行数按「最后一个换行后的空尾不算一行」，最长行按 UTF-16 长度（与 checkstyle 同口径）。 */
-export function measureJavaFile(file) {
+export function measureJavaFile(file: string): JavaFileMeasure {
   const text = fs.readFileSync(file, 'utf8');
   const lines = text.split(/\r?\n/u);
   if (lines.length > 0 && lines.at(-1) === '') lines.pop();
@@ -76,9 +138,9 @@ export function measureJavaFile(file) {
   return { lines: lines.length, maxLine };
 }
 
-export function parseCheckstyleBaselines(configFile) {
+export function parseCheckstyleBaselines(configFile: string): ParsedBaselineEntry[] {
   const configLines = fs.readFileSync(configFile, 'utf8').split(/\r?\n/u);
-  const entries = [];
+  const entries: ParsedBaselineEntry[] = [];
   configLines.forEach((text, index) => {
     if (!BASELINE_ANNOTATION.test(text)) return;
     const fields = BASELINE_FIELDS.exec(text);
@@ -87,6 +149,10 @@ export function parseCheckstyleBaselines(configFile) {
       return;
     }
     const groups = fields.groups;
+    if (!groups) {
+      entries.push({ at: index + 1, malformed: text.trim() });
+      return;
+    }
     const nextModule = configLines.slice(index + 1).find((line) => line.includes('<module')) ?? '';
     entries.push({
       at: index + 1,
@@ -105,7 +171,7 @@ export function parseCheckstyleBaselines(configFile) {
 }
 
 /** 单条判定：该删（红）/ 登记值过期（WARN）。 */
-export function judgeCheckstyleEntry(entry, actual) {
+export function judgeCheckstyleEntry(entry: CheckstyleBaselineEntry, actual: JavaFileMeasure): { stale: string[]; warnings: string[] } {
   const stale = [];
   const warnings = [];
   if (entry.checks.includes('FileLength') && actual.lines <= entry.threshold) {
@@ -116,7 +182,7 @@ export function judgeCheckstyleEntry(entry, actual) {
       `checks=LineLength 但实测最长行 ${actual.maxLine} ≤ lineThreshold=${entry.lineThreshold} ⇒ 该删`,
     );
   }
-  for (const key of ['lines', 'maxLine']) {
+  for (const key of ['lines', 'maxLine'] as const) {
     const registered = entry[key];
     if (registered <= 0) continue;
     const delta = Math.abs(actual[key] - registered);
@@ -127,19 +193,19 @@ export function judgeCheckstyleEntry(entry, actual) {
   return { stale, warnings };
 }
 
-export function reconcileCheckstyleBaselines({ root = ROOT } = {}) {
-  const findings = [];
-  const rows = [];
+export function reconcileCheckstyleBaselines({ root = ROOT }: { root?: string } = {}): CheckstyleReconcileResult {
+  const findings: CheckstyleFinding[] = [];
+  const rows: CheckstyleReconcileRow[] = [];
   for (const spec of CHECKSTYLE_CONFIGS) {
     let entries;
     try {
       entries = parseCheckstyleBaselines(path.join(root, spec.config));
     } catch (error) {
-      findings.push({ level: 'error', code: 'E_CHECKSTYLE_CONFIG', text: `${spec.config}: ${error.message}` });
+      findings.push({ level: 'error', code: 'E_CHECKSTYLE_CONFIG', text: `${spec.config}: ${errorMessage(error)}` });
       continue;
     }
     for (const entry of entries) {
-      if (entry.malformed) {
+      if ('malformed' in entry) {
         findings.push({
           level: 'error',
           code: 'E_BASELINE_MALFORMED',
@@ -162,7 +228,7 @@ export function reconcileCheckstyleBaselines({ root = ROOT } = {}) {
         findings.push({
           level: 'error',
           code: 'E_BASELINE_STALE',
-          text: `${entry.path}: 源文件读不到（${error?.code ?? 'ERROR'}）⇒ 该条目该删`,
+          text: `${entry.path}: 源文件读不到（${errorCode(error) ?? 'ERROR'}）⇒ 该条目该删`,
         });
         rows.push({
           config: spec.config,
@@ -199,7 +265,7 @@ export function reconcileCheckstyleBaselines({ root = ROOT } = {}) {
 }
 
 /** 打印对账读数：逐条点名，行数读作「登记/实测」。 */
-function reportCheckstyle(result, json) {
+function reportCheckstyle(result: CheckstyleReconcileResult, json: boolean): void {
   const emit = json ? console.error : console.log;
   emit(`[cp-baseline] checkstyle 对账：${result.rows.length} 条条目 / ${CHECKSTYLE_CONFIGS.length} 个配置`);
   for (const row of result.rows) {
@@ -216,7 +282,7 @@ function reportCheckstyle(result, json) {
   if (result.ok) emit('[cp-baseline] checkstyle 对账 PASS（条目均仍成立）');
 }
 
-function main(argv) {
+function main(argv: string[]): void {
   const args = parseArgs(argv);
   if (!args.checkstyleOnly) {
     console.error('[cp-baseline] known-red 基线判定已移除；本门只做 checkstyle `baseline:` 注释对账。');

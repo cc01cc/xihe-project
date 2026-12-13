@@ -27,15 +27,15 @@ const PATTERNS = [
 
 const LOG_FILE_RE = /\.(log|jsonl|txt)$/
 
-function collectFiles(path, out) {
-  let stat
+function collectFiles(path: string, out: string[]): void {
+  let stat: ReturnType<typeof statSync>
   try {
     stat = statSync(path)
   } catch (error) {
     throw new Error(`cannot inspect ${path}`, { cause: error })
   }
   if (stat.isDirectory()) {
-    let entries
+    let entries: string[]
     try {
       entries = readdirSync(path)
     } catch (error) {
@@ -49,7 +49,7 @@ function collectFiles(path, out) {
   if (LOG_FILE_RE.test(path)) out.push(path)
 }
 
-function trackedFilesUnder(roots, cwd) {
+function trackedFilesUnder(roots: string[], cwd: string): string[] | null {
   const result = spawnSync('git', ['ls-files', '-z', '--', ...roots], {
     cwd,
     maxBuffer: 64 * 1024 * 1024,
@@ -63,7 +63,7 @@ function trackedFilesUnder(roots, cwd) {
     .map((entry) => resolve(cwd, entry))
 }
 
-function scan(roots, cwd = process.cwd()) {
+function scan(roots: string[], cwd = process.cwd()): void {
   const tracked = trackedFilesUnder(roots, cwd)
   if (tracked === null) {
     console.error(
@@ -72,7 +72,7 @@ function scan(roots, cwd = process.cwd()) {
     process.exit(2)
   }
   const trackedSet = new Set(tracked)
-  const files = []
+  const files: string[] = []
   try {
     for (const root of roots) collectFiles(resolve(cwd, root), files)
   } catch (error) {
@@ -83,7 +83,7 @@ function scan(roots, cwd = process.cwd()) {
   const skipped = files.length - kept.length
   let hits = 0
   for (const file of kept) {
-    let content
+    let content: string
     try {
       content = readFileSync(file, 'utf8')
     } catch (error) {

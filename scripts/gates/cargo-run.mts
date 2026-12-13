@@ -7,6 +7,11 @@ import { cargoTargetForStack } from '../lib/stack-cargo-target.mts';
 import { A03_ROOT } from "../paths.mts";
 
 const projectRoot = A03_ROOT;
+
+/** 把抛出的任意值收窄成可打印的错误信息。 */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 const args = process.argv.slice(2);
 
 if (args.length === 0) {
@@ -18,14 +23,14 @@ let env: Record<string, string | undefined>;
 try {
   env = normalizeCargoTargetEnv({ env: process.env });
 } catch (err) {
-  console.error(`error: ${err.message}`);
+  console.error(`error: ${errorMessage(err)}`);
   process.exit(2);
 }
-let target;
+let target: string | undefined;
 try {
   target = cargoTargetForStack({ stackId: DEFAULT_STACK_ID, projectRoot, env });
 } catch (err) {
-  console.error(`error: ${err.message}`);
+  console.error(`error: ${errorMessage(err)}`);
   process.exit(2);
 }
 
@@ -35,6 +40,7 @@ if (!alreadySet && typeof target === 'string' && target !== '') env.CARGO_TARGET
 const result = spawnSync('cargo', args, { stdio: 'inherit', env, windowsHide: true });
 if (result.error) {
   console.error(`error: failed to spawn cargo: ${result.error.message}`);
-  process.exit(result.error.code === 'ENOENT' ? 127 : 1);
+  const spawnErrorCode = 'code' in result.error ? result.error.code : undefined;
+  process.exit(spawnErrorCode === 'ENOENT' ? 127 : 1);
 }
 process.exit(typeof result.status === 'number' ? result.status : 1);

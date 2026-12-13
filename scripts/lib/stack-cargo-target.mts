@@ -1,11 +1,32 @@
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { DEFAULT_STACK_ID } from './stack-ports.mts';
 
 export const CARGO_TARGET_ROOT_ENV = 'XH_CARGO_TARGET_ROOT';
 
-export function cargoTargetRoot({ env = {}, exists = existsSync } = {}) {
+/** 环境变量表：`process.env`、测试夹具与 WSL 归一化后的副本都满足它。 */
+export type CargoTargetEnv = Record<string, string | undefined>;
+
+/** 存在性探针：默认 `fs.existsSync`，测试注入假表。 */
+export type ExistsFn = (path: string) => boolean;
+
+export interface CargoTargetRootOptions {
+  env?: CargoTargetEnv;
+  exists?: ExistsFn;
+}
+
+export interface CargoTargetForStackOptions extends CargoTargetRootOptions {
+  stackId?: string;
+  projectRoot: string;
+}
+
+export interface CargoTargetLaunch {
+  target: string | undefined;
+  override: { ambient: string; target: string } | null;
+}
+
+export function cargoTargetRoot({ env = {}, exists = existsSync }: CargoTargetRootOptions = {}): string | null {
   const raw = typeof env[CARGO_TARGET_ROOT_ENV] === 'string' ? env[CARGO_TARGET_ROOT_ENV].trim() : '';
   if (raw === '') return null;
   if (!isAbsolute(raw)) {
@@ -24,19 +45,26 @@ export function cargoTargetRoot({ env = {}, exists = existsSync } = {}) {
   return root;
 }
 
-export function isLinkedWorktree(projectRoot, exists = existsSync) {
+export function isLinkedWorktree(projectRoot: string, exists: ExistsFn = existsSync): boolean {
   const dotGit = join(resolve(projectRoot), '.git');
   return exists(dotGit) && !exists(join(dotGit, 'HEAD'));
 }
 
-export function cargoTargetRootForProject(projectRoot, { env = {}, exists = existsSync } = {}) {
+export function cargoTargetRootForProject(
+  projectRoot: string,
+  { env = {}, exists = existsSync }: CargoTargetRootOptions = {},
+): string | null {
   const root = cargoTargetRoot({ env, exists });
   if (root === null) return null;
-  if (isLinkedWorktree(projectRoot, exists)) return join(root, resolve(projectRoot).split(/[\\/]/).pop());
+  if (isLinkedWorktree(projectRoot, exists)) return join(root, basename(resolve(projectRoot)));
   return root;
 }
 
-export function cargoTargetBase(projectRoot, exists = existsSync, env = process.env) {
+export function cargoTargetBase(
+  projectRoot: string,
+  exists: ExistsFn = existsSync,
+  env: CargoTargetEnv = process.env,
+): string {
   const root = cargoTargetRootForProject(projectRoot, { env, exists });
   if (root !== null) return root;
   let dir = resolve(projectRoot);
@@ -51,7 +79,12 @@ export function cargoTargetBase(projectRoot, exists = existsSync, env = process.
   return resolve(dirname(resolve(projectRoot)), '.tmp', 'cargo-target');
 }
 
-export function cargoTargetForStack({ stackId, projectRoot, env = {}, exists = existsSync } = {}) {
+export function cargoTargetForStack({
+  stackId,
+  projectRoot,
+  env = {},
+  exists = existsSync,
+}: CargoTargetForStackOptions): string | undefined {
   const isDefault = stackId === undefined || stackId === DEFAULT_STACK_ID;
   const existing = typeof env.CARGO_TARGET_DIR === 'string' ? env.CARGO_TARGET_DIR.trim() : '';
   if (existing !== '') return existing;
@@ -61,7 +94,12 @@ export function cargoTargetForStack({ stackId, projectRoot, env = {}, exists = e
   return join(cargoTargetBase(projectRoot, exists, env), stackId);
 }
 
-export function cargoTargetForStackLaunch({ stackId, projectRoot, env = {}, exists = existsSync } = {}) {
+export function cargoTargetForStackLaunch({
+  stackId,
+  projectRoot,
+  env = {},
+  exists = existsSync,
+}: CargoTargetForStackOptions): CargoTargetLaunch {
   const ambient = typeof env.CARGO_TARGET_DIR === 'string' ? env.CARGO_TARGET_DIR.trim() : '';
   const derived = cargoTargetForStack({
     stackId,

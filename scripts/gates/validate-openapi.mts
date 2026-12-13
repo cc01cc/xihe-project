@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -18,18 +18,20 @@ const REDOCLY_CONFIG = path.join(REPO_ROOT, '.redocly.yaml')
 const FIX_COMMAND = '`mise run check:openapi`'
 
 class ContractError extends Error {
-  constructor(code, message, hint) {
+  readonly code: string
+  readonly hint: string
+  constructor(code: string, message: string, hint: string) {
     super(message)
     this.code = code
     this.hint = hint
   }
 }
 
-function fail(code, message, hint) {
+function fail(code: string, message: string, hint: string): never {
   throw new ContractError(code, message, hint)
 }
 
-function checkBytes(buffer) {
+function checkBytes(buffer: Buffer): void {
   let line = 1
   let column = 1
   for (let i = 0; i < buffer.length; i += 1) {
@@ -50,7 +52,7 @@ function checkBytes(buffer) {
   }
 }
 
-function checkYamlSyntax(buffer) {
+function checkYamlSyntax(buffer: Buffer): void {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xh-openapi-'))
   const file = path.join(dir, 'openapi.yaml')
   try {
@@ -82,11 +84,11 @@ function checkYamlSyntax(buffer) {
   }
 }
 
-function parsePaths(text) {
+function parsePaths(text: string): string[] {
   return [...text.matchAll(/^  (\/[^:]+):\s*$/gm)].map((match) => match[1])
 }
 
-function sliceBetween(text, startMarker, endMarker) {
+function sliceBetween(text: string, startMarker: string, endMarker: string): string {
   const start = text.indexOf(startMarker)
   if (start < 0) {
     fail(
@@ -99,7 +101,7 @@ function sliceBetween(text, startMarker, endMarker) {
   return end < 0 ? text.slice(start) : text.slice(start, end)
 }
 
-function checkHeader(text) {
+function checkHeader(text: string): void {
   if (!/^openapi:\s*3\.1\.0\s*$/m.test(text)) {
     fail(
       'openapi-header',
@@ -109,7 +111,7 @@ function checkHeader(text) {
   }
 }
 
-function checkPaths(text) {
+function checkPaths(text: string): void {
   const paths = parsePaths(text)
   if (paths.length === 0) {
     fail('no-paths', 'no path was parsed under `paths:`', '确认 `paths:` 下的键缩进为两个空格且以 `/` 开头')
@@ -141,7 +143,7 @@ function checkPaths(text) {
   }
 }
 
-function checkProblemDetails(text) {
+function checkProblemDetails(text: string): void {
   if (!text.includes('application/problem+json') || !text.includes('ProblemDetails')) {
     fail(
       'problem-details',
@@ -151,7 +153,7 @@ function checkProblemDetails(text) {
   }
 }
 
-function checkCheckpointRevert(text) {
+function checkCheckpointRevert(text: string): void {
   const revertRequest = sliceBetween(
     text,
     '\n    CheckpointRevertRequest:',
@@ -223,13 +225,13 @@ function checkCheckpointRevert(text) {
   }
 }
 
-function hasRequiredField(block, field) {
+function hasRequiredField(block: string, field: string): boolean {
   if (new RegExp(`required:\\s*\\[[^\\]]*\\b${field}\\b`).test(block)) return true
   const matches = [...block.matchAll(/^\s*required:\s*\r?\n((?:\s+-\s+[^\r\n]+\r?\n)+)/gm)]
   return matches.some((m) => new RegExp(`^\\s+-\\s+['"]?${field}['"]?\\s*$`, 'm').test(m[1]))
 }
 
-function checkSessionReadProjection(text) {
+function checkSessionReadProjection(text: string): void {
   const sessionBlock = sliceBetween(text, '\n    Session:', '\n    SessionForkResponse:')
   for (const field of ['kind:', 'spawnedFromSessionId:', 'spawnedFromRunId:', 'spawnedAt:']) {
     if (!sessionBlock.includes(field)) {
@@ -259,10 +261,10 @@ function checkSessionReadProjection(text) {
   }
 }
 
-const CHECKS = [checkHeader, checkPaths, checkProblemDetails, checkCheckpointRevert, checkSessionReadProjection]
+const CHECKS: Array<(text: string) => void> = [checkHeader, checkPaths, checkProblemDetails, checkCheckpointRevert, checkSessionReadProjection]
 const FROZEN_SLICES = ['checkpoint-revert', 'session-read']
 
-function reportFailure(error, paths) {
+function reportFailure(error: ContractError, paths: string[]): void {
   console.error(
     [
       `✗ OpenAPI contract invalid: ${CONTRACT}`,
@@ -274,7 +276,7 @@ function reportFailure(error, paths) {
   )
 }
 
-function runRedocly(args) {
+function runRedocly(args: string[]): SpawnSyncReturns<string> {
   return spawnSync(process.execPath, [REDOCLY_BIN, ...args], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -283,7 +285,7 @@ function runRedocly(args) {
   })
 }
 
-function checkModularContract(bundledText) {
+function checkModularContract(bundledText: string): void {
   if (!fs.existsSync(SRC_CONTRACT_FILE)) return
   const lint = runRedocly([
     'lint',
@@ -336,11 +338,11 @@ if (process.argv.includes('--bundle')) {
   process.exit(0)
 }
 
-let buffer
+let buffer: Buffer
 try {
   buffer = fs.readFileSync(CONTRACT_FILE)
 } catch (error) {
-  console.error(`✗ cannot read ${CONTRACT}: ${error.message}`)
+  console.error(`✗ cannot read ${CONTRACT}: ${error instanceof Error ? error.message : String(error)}`)
   process.exit(1)
 }
 
@@ -356,9 +358,11 @@ try {
 } catch (error) {
   if (error instanceof ContractError) {
     reportFailure(error, paths)
-  } else {
+  } else if (error instanceof Error) {
     console.error(`✗ OpenAPI contract check crashed: ${error.message}`)
     console.error(error.stack)
+  } else {
+    console.error(`✗ OpenAPI contract check crashed: ${String(error)}`)
   }
   process.exit(1)
 }

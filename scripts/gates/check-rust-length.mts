@@ -33,7 +33,7 @@ const TEST_MAX = 800;
 
 const EXIT = { OK: 0, FAIL: 1, ENV: 2 };
 
-function parseArgs(argv) {
+function parseArgs(argv: string[]): { root: string; quiet: boolean } {
     const result = { root: DEFAULT_ROOT, quiet: false };
     for (let i = 0; i < argv.length; i += 1) {
         const arg = argv[i];
@@ -50,7 +50,7 @@ function parseArgs(argv) {
     return result;
 }
 
-const isTestModule = (rel) => {
+const isTestModule = (rel: string): boolean => {
     const leaf = path.basename(rel);
     const base = leaf.replace(/\.rs$/, "");
     const dir = path.dirname(rel).replace(/\\/g, "/");
@@ -63,10 +63,10 @@ const isTestModule = (rel) => {
     );
 };
 
-const toPosix = (value) => value.replace(/\\/g, "/");
+const toPosix = (value: string): string => value.replace(/\\/g, "/");
 
 /** 跑 rust-code-analysis-cli 到临时目录，返回 [{ rel, lines }]。 */
-function scan(rootAbs) {
+function scan(rootAbs: string): Array<{ rel: string; lines: number }> {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "xh-rust-length-"));
     // CLI 对绝对 `-p` 会静默产出 0 个文件（实测 v0.0.25），所以固定 cwd 到仓库根、只给相对路径。
     const relativeRoot = toPosix(path.relative(REPO_ROOT, rootAbs)) || ".";
@@ -75,7 +75,7 @@ function scan(rootAbs) {
         ["-m", "-p", relativeRoot, "-O", "json", "-o", outDir],
         { cwd: REPO_ROOT, encoding: "utf8", timeout: 240_000 },
     );
-    if (cli.error?.code === "ENOENT") {
+    if (cli.error && "code" in cli.error && cli.error.code === "ENOENT") {
         console.error(
             "[rust-length] 找不到 rust-code-analysis-cli；安装：cargo install rust-code-analysis-cli --locked",
         );
@@ -90,7 +90,7 @@ function scan(rootAbs) {
     const rows = [];
     for (const entry of fs.readdirSync(outDir, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-        const jsonPath = path.join(entry.parentPath ?? entry.path, entry.name);
+        const jsonPath = path.join(entry.parentPath, entry.name);
         let parsed;
         try {
             parsed = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
@@ -114,12 +114,12 @@ function scan(rootAbs) {
  * 这类残留既污染工作树、又会让「扫描了 N 个文件」与「仓库里有 N 个垃圾」混在一起，
  * 所以先探测再判定 —— 有残留就退 2，要求清理，不静默继续。
  */
-function findLeftovers(rootAbs) {
+function findLeftovers(rootAbs: string): string[] {
     const found = [];
     for (const entry of fs.readdirSync(rootAbs, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile()) continue;
         if (/\.(rs|py|java|ts|vue|mjs|mts)\.json$/.test(entry.name)) {
-            found.push(path.join(entry.parentPath ?? entry.path, entry.name));
+            found.push(path.join(entry.parentPath, entry.name));
         }
     }
     return found;
