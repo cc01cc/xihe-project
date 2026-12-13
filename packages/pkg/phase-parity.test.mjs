@@ -4,7 +4,7 @@
  *
  * The product ships one launcher: `packages/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`
  * (a clean Windows machine has no Node, so the installer cannot ship `packages/pkg/launcher.mjs`).
- * The Node lane (`packages/xhkit/src/lib/service-supervisor.mts` + `packages/pkg/launcher.mjs`) is kept as the
+ * The Node lane (`scripts/lib/service-supervisor.mts` + `packages/pkg/launcher.mjs`) is kept as the
  * dev/CI equivalent. Two implementations of one ordering contract drift silently unless something
  * compares them; this test is that something.
  *
@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULT_TIMEOUTS, PHASE_ORDER } from '../../packages/xhkit/src/lib/service-supervisor.mts';
+import { DEFAULT_TIMEOUTS, PHASE_ORDER } from '../../scripts/lib/service-supervisor.mts';
 
 const PKG_DIR = dirname(fileURLToPath(import.meta.url));
 const JAVA_LAUNCHER = join(

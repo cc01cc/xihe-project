@@ -7,7 +7,7 @@
  * and re-running them from here would hide their failures behind a five-minute NSIS run. What it
  * does do is make the *packaging* step deterministic and self-checking:
  *
- *   1. render app/ports.json from packages/xhkit/src/lib/stack-ports.mts and re-parse it,
+ *   1. render app/ports.json from scripts/lib/stack-ports.mts and re-parse it,
  *      unless --port-base or --ports-json supplies a packaged-install override;
  *   2. compile the Java launcher (packages/pkg/launcher) with the JDK that built the package;
  *   3. assemble <stage>/app + <stage>/payload from the four service artifacts + PG payload

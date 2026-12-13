@@ -42,7 +42,7 @@ const OUT_PREFLIGHT_RECEIPT = JSON.stringify({
     verdict: "pass",
     code: "OK",
     numbers: { stack: "stack-2", treeVerdict: "equal", behind: 0, servicesReady: 4, dirtyCount: 23 },
-    command: "node packages/xhkit/src/gate-screenshot-preflight.mts --stack stack-2 --pages WorkspaceView.vue",
+    command: "node scripts/gate-screenshot-preflight.mts --stack stack-2 --pages WorkspaceView.vue",
     durationMs: 4210,
     executed: { checks: 4, servicesProbed: 4, pagesChecked: 1 },
     reason: null,

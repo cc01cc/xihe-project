@@ -18,7 +18,7 @@ import { handleAgentGroups } from './index-dispatch-agent.mts';
 import { handleLibraryGroups } from './index-dispatch-library.mts';
 import { handlePlatformGroups } from './index-dispatch-platform.mts';
 import { printResultResources } from './index-print-resources.mts';
-import { loadEnvFileChain } from '../../packages/xhkit/src/lib/env-file.mts';
+import { loadEnvFileChain } from '../../scripts/lib/env-file.mts';
 
 export async function runCommand(argv: string[], dependencies: any = {}) {
   const baseEnv = dependencies.env ?? process.env;

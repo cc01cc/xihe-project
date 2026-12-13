@@ -9,9 +9,9 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { get as httpGet } from 'node:http';
 import { connect } from 'node:net';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { DEFAULT_TIMEOUTS, sanitizeNoProxyEnv } from '../../packages/xhkit/src/lib/service-supervisor.mts';
-import { stackEnvDefaults } from '../../packages/xhkit/src/lib/stack-ports.mts';
-import { buildCommitEnv } from '../../packages/xhkit/src/lib/build-commit-env.mts';
+import { DEFAULT_TIMEOUTS, sanitizeNoProxyEnv } from '../../scripts/lib/service-supervisor.mts';
+import { stackEnvDefaults } from '../../scripts/lib/stack-ports.mts';
+import { buildCommitEnv } from '../../scripts/lib/build-commit-env.mts';
 
 const isWindows = process.platform === 'win32';
 
@@ -127,7 +127,7 @@ export function buildServices({ installDir, exes = {}, skip = [], derived, dataD
 }
 
 /**
- * Environment for one service. Mirrors `packages/xhkit/src/stack-run.mts`:
+ * Environment for one service. Mirrors `scripts/stack-run.mts`:
  * stack defaults only fill what the caller did not set, and NO_PROXY is scrubbed for the
  * Agent (bracketed `[::1]` breaks httpx URLPatterns — see sanitizeNoProxyEnv).
  */

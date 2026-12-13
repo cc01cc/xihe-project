@@ -234,7 +234,7 @@ export function resolveOneRoot(): string {
     const start = hostRoot ? path.resolve(hostRoot, "../../..") : process.cwd();
     let dir = path.resolve(start);
     for (;;) {
-        if (existsSync(path.join(dir, "A03-xihe", "packages", "xhkit", "package.json"))) {
+        if (existsSync(path.join(dir, "A03-xihe", "mise.toml"))) {
             return dir;
         }
         const parent = path.dirname(dir);
@@ -243,7 +243,7 @@ export function resolveOneRoot(): string {
     }
     throw new Error(
         `[PLAN-0683] cannot find the one workspace from ${start}; expected ` +
-            "A03-xihe/packages/xhkit/package.json (one root marker)",
+            "A03-xihe/mise.toml (one root marker)",
     );
 }
 

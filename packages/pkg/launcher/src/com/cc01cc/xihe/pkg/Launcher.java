@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  * control plane, so the launcher reuses that runtime instead of adding a second ~80 MB runtime
  * just to execute a few hundred lines of supervision logic.
  *
- * <p>What it does (the same five-phase contract as {@code packages/xhkit/src/lib/service-supervisor.mts};
+ * <p>What it does (the same five-phase contract as {@code scripts/lib/service-supervisor.mts};
  * this is a port, not a second design):
  *
  * <pre>
@@ -91,7 +91,7 @@ public final class Launcher {
 
     /**
      * Readiness budgets. Numbers and their evidence are copied from
-     * {@code packages/xhkit/src/lib/service-supervisor.mts} so the two implementations cannot drift silently.
+     * {@code scripts/lib/service-supervisor.mts} so the two implementations cannot drift silently.
      */
     private static final long PG_TIMEOUT_MS = 45_000;
     private static final long CP_TIMEOUT_MS = 240_000;
@@ -2534,7 +2534,7 @@ public final class Launcher {
     private Map<String, Integer> readPorts(Path file) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new LauncherException("ports.json 不存在：" + file,
-                    "安装包不完整：ports.json 由构建期从 packages/xhkit/src/lib/stack-ports.mts 生成，重新安装即可");
+                    "安装包不完整：ports.json 由构建期从 scripts/lib/stack-ports.mts 生成，重新安装即可");
         }
         return portsFromText(Files.readString(file, StandardCharsets.UTF_8), file.toString());
     }
@@ -4573,7 +4573,7 @@ public final class Launcher {
         String noProxy = env.get("NO_PROXY");
         if (noProxy != null && (noProxy.contains("[") || noProxy.contains("]"))) {
             // Bracketed IPv6 literals break httpx URLPatterns in the Agent (`Invalid port ':1]'`),
-            // the same defect packages/xhkit/src/stack-run.mts and the Node supervisor already scrub.
+            // the same defect scripts/stack-run.mts and the Node supervisor already scrub.
             env.put("NO_PROXY", scrubNoProxy(noProxy));
             env.put("no_proxy", scrubNoProxy(env.getOrDefault("no_proxy", noProxy)));
         }

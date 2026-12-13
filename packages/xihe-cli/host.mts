@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { resolveHostRoot } from '../xhkit/src/host-root.mts';
+import { resolveHostRoot } from '../../scripts/host-root.mts';
 import { CliError, parseOptions } from './provider.mts';
 
 const PREFLIGHT_REQUEST_TIMEOUT_MS = 1_500;
@@ -323,7 +323,7 @@ export async function runConfigImport({
     throw new CliError('CONFIG_FILE_NOT_FOUND', 'The requested config import file does not exist.');
   }
   const password = env.XIHE_DEV_ADMIN_PASSWORD || await promptSecret('XH local admin password');
-  const importerPath = path.join(projectRoot, 'packages/xhkit/src/dev-host-import-config.mts');
+  const importerPath = path.join(projectRoot, 'scripts/dev-host-import-config.mts');
   const childEnv = {
     ...env,
     XIHE_DEV_ADMIN_PASSWORD: password,
@@ -386,7 +386,7 @@ function spawnRealRunner({
   stdout = process.stdout,
   stderr = process.stderr,
 }: any) {
-  const runnerPath = path.join(projectRoot, 'packages/xhkit/src/e2e-host.mts');
+  const runnerPath = path.join(projectRoot, 'scripts/e2e-host.mts');
   const runnerEnv = { ...env, XIHE_E2E_LLM_MODE: 'real' };
   const args = [runnerPath, '--llm-mode=real', '--retries=0', spec];
   return new Promise((resolve, reject) => {

@@ -1,5 +1,5 @@
 # A03 development and gate entrypoints (single source of truth).
-# Internal helper scripts live in packages/xhkit/src/.
+# Internal helper scripts live in scripts/.
 
 [env]
 NODE_OPTIONS = "--max-old-space-size=2048"
@@ -47,50 +47,50 @@ depends = ["dev:pg"]
 run = [{ tasks = ["dev:start:cp", "dev:start:agent", "dev:start:runtime", "dev:start:ui"] }]
 
 [tasks."dev:pg"]
-run = "node packages/xhkit/src/stack-run.mts pg"
+run = "node scripts/stack-run.mts pg"
 
 [tasks."dev:wait-cp"]
-run = "node packages/xhkit/src/wait-for-cp.mts"
+run = "node scripts/wait-for-cp.mts"
 
 [tasks."dev:start:cp"]
-run = "node packages/xhkit/src/stack-run.mts cp"
+run = "node scripts/stack-run.mts cp"
 
 [tasks."dev:start:agent"]
 depends = ["dev:wait-cp"]
-run = "node packages/xhkit/src/stack-run.mts agent"
+run = "node scripts/stack-run.mts agent"
 
 [tasks."dev:start:runtime"]
-run = "node packages/xhkit/src/stack-run.mts runtime"
+run = "node scripts/stack-run.mts runtime"
 
 [tasks."dev:start:ui"]
-run = "node packages/xhkit/src/stack-run.mts ui"
+run = "node scripts/stack-run.mts ui"
 
 [tasks.xihe]
 run = "node packages/xihe-cli/bin.mjs"
 
 [tasks."dev:ui"]
-run = "node packages/xhkit/src/stack-run.mts ui"
+run = "node scripts/stack-run.mts ui"
 
 [tasks."dev:agent"]
-run = "node packages/xhkit/src/stack-run.mts agent"
+run = "node scripts/stack-run.mts agent"
 
 [tasks."dev:cp"]
-run = "node packages/xhkit/src/stack-run.mts cp"
+run = "node scripts/stack-run.mts cp"
 
 [tasks."dev:runtime"]
-run = "node packages/xhkit/src/stack-run.mts runtime"
+run = "node scripts/stack-run.mts runtime"
 
 [tasks."dev:stop"]
-run = "pwsh -NoProfile -File packages/xhkit/src/dev-host.ps1 -Stop"
+run = "pwsh -NoProfile -File scripts/dev-host.ps1 -Stop"
 
 [tasks."dev:reset"]
-run = "pwsh -NoProfile -File packages/xhkit/src/dev-reset.ps1"
+run = "pwsh -NoProfile -File scripts/dev-reset.ps1"
 
 [tasks."dev:import-config"]
-run = "node packages/xhkit/src/dev-host-import-config.mts config.import.local.jsonc"
+run = "node scripts/dev-host-import-config.mts config.import.local.jsonc"
 
 [tasks."reset-admin"]
-run = "pwsh -NoProfile -File packages/xhkit/src/reset-admin.ps1 -WriteBack"
+run = "pwsh -NoProfile -File scripts/reset-admin.ps1 -WriteBack"
 
 # --- Build ---
 
@@ -102,13 +102,13 @@ run = "pnpm run build"
 dir = "packages/ui"
 
 [tasks."build:runtime"]
-run = "node ../../packages/xhkit/src/gates/cargo-run.mts build --release --features mxc-sdk-isolation-session"
+run = "node ../../scripts/gates/cargo-run.mts build --release --features mxc-sdk-isolation-session"
 dir = "packages/runtime"
 
 # --- Tests ---
 
 [tasks.test]
-depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:xhkit", "test:cli"]
+depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:scripts", "test:cli"]
 
 [tasks."test:ui"]
 run = "pnpm run test:unit"
@@ -131,14 +131,14 @@ run = "mvn test -DfailIfNoTests=true"
 dir = "packages/control-plane"
 
 [tasks."test:cp:migration"]
-run = "node packages/xhkit/src/run-migration-tests.mts"
+run = "node scripts/run-migration-tests.mts"
 
 [tasks."test:runtime"]
-run = "node ../../packages/xhkit/src/gates/cargo-run.mts test"
+run = "node ../../scripts/gates/cargo-run.mts test"
 dir = "packages/runtime"
 
 [tasks."test:runtime:lib"]
-run = "node ../../packages/xhkit/src/gates/cargo-run.mts test --lib"
+run = "node ../../scripts/gates/cargo-run.mts test --lib"
 dir = "packages/runtime"
 
 [tasks."test:e2e:host:real"]
@@ -153,16 +153,16 @@ env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIH
 depends = ["test:integration:t2", "test:integration:t3"]
 
 [tasks."test:integration:t2"]
-run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/integration-test-t2.sh"
+run = "node scripts/mise/run-posix.mts scripts/mise/integration-test-t2.sh"
 
 [tasks."test:integration:t3"]
-run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/integration-test-t3.sh"
+run = "node scripts/mise/run-posix.mts scripts/mise/integration-test-t3.sh"
 
 [tasks."test:cli"]
 run = "node --test \"packages/xihe-cli/__tests__/**/*.test.mjs\""
 
-[tasks."test:xhkit"]
-run = "pnpm --dir packages/xhkit test"
+[tasks."test:scripts"]
+run = "node --test \"scripts/**/*.test.mts\" \"scripts/**/*.test.mjs\""
 
 # --- Gates & Lint ---
 
@@ -175,37 +175,37 @@ run = ["uv run ruff check", "uv run mypy src/", "uv run pylint src", "uv run pyl
 dir = "packages/agent"
 
 [tasks."lint:cp"]
-run = ["mvn checkstyle:check \"-Dxihe.build.suffix=-lint\"", "node ../xhkit/src/gates/check-cp-baseline.mts --checkstyle"]
+run = ["mvn checkstyle:check \"-Dxihe.build.suffix=-lint\"", "node ../../scripts/gates/check-cp-baseline.mts --checkstyle"]
 dir = "packages/control-plane"
 
 [tasks."lint:runtime"]
 run = [
-  "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check",
-  "node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings",
-  "node ../../packages/xhkit/src/gates/check-rust-length.mts",
+  "node ../../scripts/gates/cargo-run.mts fmt --check",
+  "node ../../scripts/gates/cargo-run.mts clippy --all-targets -- -D warnings",
+  "node ../../scripts/gates/check-rust-length.mts",
 ]
 dir = "packages/runtime"
 
 [tasks."lint:scripts"]
-run = "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg"
+run = "node packages/ui/node_modules/oxlint/bin/oxlint scripts packages/xihe-cli packages/pkg"
 
 [tasks."lint:log-secrets"]
-run = "node packages/xhkit/src/gates/scan-log-secrets.mts"
+run = "node scripts/gates/scan-log-secrets.mts"
 
 [tasks."check:types"]
 run = ["pnpm --dir packages/ui run typecheck", "pnpm --dir packages/ui run typecheck:e2e"]
 
 [tasks."check:openapi"]
-run = "node packages/xhkit/src/gates/validate-openapi.mts"
+run = "node scripts/gates/validate-openapi.mts"
 
 [tasks."check:migrations"]
-run = "node packages/xhkit/src/gates/check-migration-numbers.mts"
+run = "node scripts/gates/check-migration-numbers.mts"
 
 [tasks."check:ports"]
-run = "node packages/xhkit/src/gates/check-ports-parity.mts --require-mirror"
+run = "node scripts/gates/check-ports-parity.mts --require-mirror"
 
 [tasks."check:public-provenance"]
-run = "node packages/xhkit/src/gates/check-public-provenance.mts"
+run = "node scripts/gates/check-public-provenance.mts"
 
 [tasks.lint]
 depends = ["lint:ui", "lint:agent", "lint:cp", "lint:runtime", "lint:scripts", "lint:log-secrets"]
@@ -220,22 +220,22 @@ depends = ["validate"]
 depends = ["validate", "test:runtime", "test:integration"]
 
 [tasks.typecheck]
-depends = ["typecheck:ui", "typecheck:xhkit"]
+depends = ["typecheck:ui", "typecheck:scripts"]
 
 [tasks."typecheck:ui"]
 run = "pnpm run typecheck"
 dir = "packages/ui"
 
-[tasks."typecheck:xhkit"]
-run = "node ../ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
-dir = "packages/xhkit"
+[tasks."typecheck:scripts"]
+run = "node ../packages/ui/node_modules/typescript/bin/tsc -p tsconfig.json --noEmit"
+dir = "scripts"
 
 [tasks.format]
-run = "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/mise/format.sh"
+run = "node scripts/mise/run-posix.mts scripts/mise/format.sh"
 
 [tasks.clean]
 run = "rm -rf logs packages/*/target packages/*/dist packages/*/coverage"
 
 [tasks."clean:runtime-sweep"]
-run = "node ../../packages/xhkit/src/gates/cargo-run.mts sweep --time 7 && node ../../packages/xhkit/src/gates/cargo-run.mts sweep --maxsize 12GB"
+run = "node ../../scripts/gates/cargo-run.mts sweep --time 7 && node ../../scripts/gates/cargo-run.mts sweep --maxsize 12GB"
 dir = "packages/runtime"

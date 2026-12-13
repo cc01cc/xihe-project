@@ -21,7 +21,7 @@ export const TERMINAL_SUCCESS = 'succeeded';
 export function deriveStackEnv({ stack, root, spawnSyncImpl }: any) {
   let result;
   try {
-    result = spawnSyncImpl(process.execPath, [path.join(root, 'packages/xhkit/src/stack-run.mts'), 'env-json', '--stack', stack], {
+    result = spawnSyncImpl(process.execPath, [path.join(root, 'scripts/stack-run.mts'), 'env-json', '--stack', stack], {
       cwd: root,
       encoding: 'utf8',
       windowsHide: true,

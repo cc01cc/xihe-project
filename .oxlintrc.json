@@ -10,8 +10,8 @@
     "max-lines": ["error", { "max": 500 }]
   },
   "ignorePatterns": [
-    "packages/xhkit/src/gates/vendored/**",
-    "packages/xhkit/src/**/*.test.mts",
+    "scripts/gates/vendored/**",
+    "scripts/**/*.test.mts",
     "packages/xihe-cli/__tests__/**",
     "packages/pkg/**/*.test.mjs"
   ]

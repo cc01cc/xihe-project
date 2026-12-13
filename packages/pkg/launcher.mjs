@@ -4,10 +4,10 @@
  *
  * What it is: the product-facing supervisor that turns "double click" into "five services
  * up, in the only order that gives the user a sane first minute". It is deliberately NOT a
- * second orchestration system: ports come from `packages/xhkit/src/lib/stack-ports.mts` (the repo's
+ * second orchestration system: ports come from `scripts/lib/stack-ports.mts` (the repo's
  * single source of truth), the ordering/gate/diagnostics live in
- * `packages/xhkit/src/lib/service-supervisor.mts`, and the PID/teardown conventions mirror
- * `packages/xhkit/src/dev-stack.mts` (PID JSON + `taskkill /PID /T /F` + residual port check).
+ * `scripts/lib/service-supervisor.mts`, and the PID/teardown conventions mirror
+ * `scripts/dev-stack.mts` (PID JSON + `taskkill /PID /T /F` + residual port check).
  *
  * What it is not (this slice): the installer, the first-run data root/secret generation, or
  * the CP-served UI. The manifest below uses **install-relative paths** and does not guess the real
@@ -34,9 +34,9 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatFailure, runPhases, stopServices } from '../../packages/xhkit/src/lib/service-supervisor.mts';
-import { DEFAULT_STACK_ID, deriveStack, normalizeStackArg } from '../../packages/xhkit/src/lib/stack-ports.mts';
-import { describeBuildCommit, resolveBuildCommit } from '../../packages/xhkit/src/lib/build-commit-env.mts';
+import { formatFailure, runPhases, stopServices } from '../../scripts/lib/service-supervisor.mts';
+import { DEFAULT_STACK_ID, deriveStack, normalizeStackArg } from '../../scripts/lib/stack-ports.mts';
+import { describeBuildCommit, resolveBuildCommit } from '../../scripts/lib/build-commit-env.mts';
 import {
   buildServices, imageName, listListeners, makeDeps, makeProbe, pidFilePath,
   planPhases, processAlive, readRecord, writeRecord,
@@ -92,7 +92,7 @@ function usage() {
       'usage: node packages/pkg/launcher.mjs <start|stop|status> [options]',
       '',
       '  --install <dir>         安装目录（manifest 的 exe 相对此目录）',
-      '  --stack <id|N>          stack-1..stack-8（端口来自 packages/xhkit/src/lib/stack-ports.mts）',
+      '  --stack <id|N>          stack-1..stack-8（端口来自 scripts/lib/stack-ports.mts）',
       '  --exe <service>=<path>  覆盖某个服务的可执行文件（可重复）',
       '  --skip <service>        跳过某 phase（可重复；本刀用它免 PG 做冒烟）',
       '  --timeout <svc>=<sec>   覆盖该 step 的 readiness 上限（可重复）',

@@ -15,7 +15,7 @@ import { acquireLoginLock, loginLockPath } from '../../xihe-cli/login-lock.mts';
 import { HELP_GROUPS } from '../../xihe-cli/help.mts';
 import { login, promptSecret, readResponseText } from '../../xihe-cli/provider.mts';
 import { clearToken, readStore } from '../../xihe-cli/token-store.mts';
-import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from '../../../packages/xhkit/src/lib/stack-set.mts';
+import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from '../../../scripts/lib/stack-set.mts';
 import { createReceipt, validateReceipt } from '../gate-receipt.mts';
 import {
   DRIVE_GATE,
@@ -272,7 +272,7 @@ async function startCpMock({ barrierFirstTwoLists = false, dropCreateResponse = 
 
 function runImportHelper(configPath, env) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['packages/xhkit/src/dev-host-import-config.mts'], {
+    const child = spawn(process.execPath, ['scripts/dev-host-import-config.mts'], {
       cwd: process.cwd(),
       env: { ...env, XIHE_DEV_IMPORT_CONFIG_PATH: configPath },
       stdio: ['ignore', 'pipe', 'pipe'],

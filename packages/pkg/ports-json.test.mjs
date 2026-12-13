@@ -2,7 +2,7 @@
 /**
  * Parity test: the packaged `ports.json` must equal the dev stack's ports.
  *
- * Why this exists: the packaged launcher is Java and cannot import `packages/xhkit/src/lib/stack-ports.mts`,
+ * Why this exists: the packaged launcher is Java and cannot import `scripts/lib/stack-ports.mts`,
  * so its port knowledge is a rendered artifact. A rendered artifact that nobody asserts against
  * its source is a copy, and copies drift. This test is the assertion.
  *
@@ -10,7 +10,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_STACK_ID, STACK_IDS, deriveStack } from '../../packages/xhkit/src/lib/stack-ports.mts';
+import { DEFAULT_STACK_ID, STACK_IDS, deriveStack } from '../../scripts/lib/stack-ports.mts';
 import { PORTS_JSON_KEYS, parsePortsJson, renderPortsJson } from './ports-json.mjs';
 
 test('every registered stack renders its own ports and round-trips', () => {

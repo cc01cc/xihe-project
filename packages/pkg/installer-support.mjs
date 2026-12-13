@@ -10,7 +10,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs as parseNodeArgs } from 'node:util';
-import { DEFAULT_STACK_ID } from '../../packages/xhkit/src/lib/stack-ports.mts';
+import { DEFAULT_STACK_ID } from '../../scripts/lib/stack-ports.mts';
 import { PORTS_JSON_KEYS, parsePortsJson, renderPortsJson } from './ports-json.mjs';
 
 export const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)));

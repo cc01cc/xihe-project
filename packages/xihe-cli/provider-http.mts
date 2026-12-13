@@ -197,7 +197,7 @@ function absoluteHttpUrl(value, code) {
  * One precedence chain for the CP endpoint —
  * `--base-url` > `XIHE_CP_URL` > `XIHE_CP_PORT` (loopback) > default 12631.
  * Without it a parallel stack (stack-2..8) or a remote CP would be unreachable even though
- * `packages/xhkit/src/lib/stack-ports.mts` already exports `XIHE_CP_URL`.
+ * `scripts/lib/stack-ports.mts` already exports `XIHE_CP_URL`.
  */
 export function resolveBaseUrl(env: any = {}, override?: string) {
   const explicit = typeof override === 'string' ? override.trim() : '';

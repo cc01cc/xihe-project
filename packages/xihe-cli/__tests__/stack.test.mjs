@@ -258,7 +258,7 @@ test('applyUrlSyncToEnv rewrites only the computed derived URLs', () => {
 
 test('stack-run refuses --set misuses before launching any process', () => {
   const workdir = path.resolve(import.meta.dirname ?? '.', '../../..');
-  const run = (args) => spawnSync(process.execPath, ['packages/xhkit/src/stack-run.mts', ...args], {
+  const run = (args) => spawnSync(process.execPath, ['scripts/stack-run.mts', ...args], {
     cwd: workdir,
     encoding: 'utf8',
     timeout: 30000,

@@ -211,7 +211,7 @@ function gitDirty(repoRoot, execImpl = execFileSync) {
 
 function stackStatus(repoRoot, stack, spawnImpl = spawnSync) {
     const result = spawnImpl(process.execPath,
-        [path.join(repoRoot, 'packages/xhkit/src/dev-stack.mts'), 'status', '--stack', String(stack), '--json'],
+        [path.join(repoRoot, 'scripts/dev-stack.mts'), 'status', '--stack', String(stack), '--json'],
         { encoding: 'utf8', cwd: repoRoot, timeout: 120_000 });
     const stdout = result.stdout ?? '';
     const start = stdout.indexOf('{');
