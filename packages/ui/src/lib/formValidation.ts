@@ -37,6 +37,7 @@ const ISSUE_CODES = {
     pattern: true,
     "control-character": true,
     duplicate: true,
+    mismatch: true,
 } satisfies Record<FieldIssueCode, true>;
 
 function isFieldIssueCode(value: string): value is FieldIssueCode {
@@ -60,6 +61,8 @@ export interface FieldValidation {
 }
 
 interface FieldValidationContext {
+    /** 跨字段比对的目标值（确认口令 vs 口令）；规则未声明 `compare` 时忽略。 */
+    compareValue?: string;
     /** 同作用域内已有的值，供规则表声明了 `unique` 的字段判重。 */
     existingValues?: readonly string[];
     touched?: boolean;
@@ -115,6 +118,11 @@ export function validateField(
         if (existing.some((item) => normalize(item) === normalized)) {
             issues.push(issueFor(rule, "duplicate"));
         }
+    }
+
+    // 跨字段比对：只在调用方显式给了对照值时才判（否则每位调用方都得传一遍）。
+    if (rule.compare && context.compareValue !== undefined && candidate !== context.compareValue) {
+        issues.push({ code: "mismatch", messageKey: rule.compare.messageKey });
     }
 
     const primaryIssue = issues[0] ?? null;

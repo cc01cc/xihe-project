@@ -15,6 +15,7 @@ import { Input } from "../../ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ui/select";
 import { FieldControl, FieldError, FieldLabel, FieldRoot, FormRoot } from "reka-ui";
 import { api, ApiError, type ApiWorkspace } from "../../../composables/api";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { workspaceDisplayName } from "../../../lib/workspaceName";
 import { useCredentialsStore } from "../../../stores/credentials";
@@ -65,6 +66,32 @@ const label = ref(""),
 
 const workspaces = ref<ApiWorkspace[]>([]),
     workspacesLoading = ref(false);
+
+/**
+ * 提交门控：与既有 reka `FieldRoot.validate` 并存 —— reka 管「空值提示」，共享校验器管
+ * 「必填 + 长度档 + 控制字符」，两者结论一致才允许发请求。
+ * 凭据本体（token / accessKey / secretKey）只判必填与长度上限：格式由 CP 权威判。
+ */
+const tried = ref(false);
+const labelValidation = computed(() =>
+    validateField("text.required.medium", label.value, { touched: tried.value }),
+);
+const tokenValidation = computed(() =>
+    validateField("text.required.long", token.value, { touched: tried.value }),
+);
+const accessKeyValidation = computed(() =>
+    validateField("text.required.long", accessKey.value, { touched: tried.value }),
+);
+const secretKeyValidation = computed(() =>
+    validateField("text.required.long", secretKey.value, { touched: tried.value }),
+);
+/** 只校验当前可见分支（token 与 key_pair 互斥）。 */
+const submitDisabled = computed(() => {
+    if (!labelValidation.value.valid) return true;
+    return kind.value === "token"
+        ? !tokenValidation.value.valid
+        : !(accessKeyValidation.value.valid && secretKeyValidation.value.valid);
+});
 
 const selectedWorkspaceLabel = computed(() => {
     const workspace = workspaces.value.find((candidate) => candidate.id === workspaceId.value);
@@ -142,6 +169,8 @@ function validateWorkspace(value: unknown): string | null {
 }
 
 async function submit() {
+    tried.value = true;
+    if (submitDisabled.value || submitting.value) return;
     submitting.value = true;
     serverErrors.value = {};
     try {
@@ -187,6 +216,7 @@ async function submit() {
                     <FieldControl as-child>
                         <Input
                             v-model="label"
+                            data-form-field="text.required.medium"
                             data-testid="credentials-create-label"
                             :maxlength="128"
                             autocomplete="off"
@@ -196,6 +226,9 @@ async function submit() {
                         class="text-xs text-destructive"
                         data-testid="credentials-create-label-error"
                     />
+                    <p v-if="labelValidation.showError" class="text-xs text-destructive">
+                        {{ t(labelValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </FieldRoot>
 
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -352,6 +385,7 @@ async function submit() {
                         <FieldControl as-child>
                             <Input
                                 v-model="token"
+                                data-form-field="text.required.long"
                                 data-testid="credentials-create-token"
                                 :type="tokenVisible ? 'text' : 'password'"
                                 autocomplete="off"
@@ -377,6 +411,9 @@ async function submit() {
                         class="text-xs text-destructive"
                         data-testid="credentials-create-token-error"
                     />
+                    <p v-if="tokenValidation.showError" class="text-xs text-destructive">
+                        {{ t(tokenValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </FieldRoot>
                 <template v-else>
                     <FieldRoot
@@ -392,6 +429,7 @@ async function submit() {
                             <FieldControl as-child>
                                 <Input
                                     v-model="accessKey"
+                                    data-form-field="text.required.long"
                                     data-testid="credentials-create-access-key"
                                     :type="accessKeyVisible ? 'text' : 'password'"
                                     autocomplete="off"
@@ -417,6 +455,9 @@ async function submit() {
                             class="text-xs text-destructive"
                             data-testid="credentials-create-access-key-error"
                         />
+                        <p v-if="accessKeyValidation.showError" class="text-xs text-destructive">
+                            {{ t(accessKeyValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                     <FieldRoot
                         name="secretKey"
@@ -431,6 +472,7 @@ async function submit() {
                             <FieldControl as-child>
                                 <Input
                                     v-model="secretKey"
+                                    data-form-field="text.required.long"
                                     data-testid="credentials-create-secret-key"
                                     :type="secretKeyVisible ? 'text' : 'password'"
                                     autocomplete="off"
@@ -456,6 +498,9 @@ async function submit() {
                             class="text-xs text-destructive"
                             data-testid="credentials-create-secret-key-error"
                         />
+                        <p v-if="secretKeyValidation.showError" class="text-xs text-destructive">
+                            {{ t(secretKeyValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </template>
 
@@ -479,7 +524,7 @@ async function submit() {
                     <Button
                         type="submit"
                         data-testid="credentials-create-submit"
-                        :disabled="submitting"
+                        :disabled="submitting || (tried && submitDisabled)"
                     >
                         <LoaderCircle v-if="submitting" aria-hidden="true" />
                         {{ submitting ? t("credentials.creating") : t("credentials.createSubmit") }}

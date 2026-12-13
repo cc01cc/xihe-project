@@ -5,6 +5,7 @@ import { useT, widenTranslate } from "@/i18n/useT";
 import { createProviderHubLabels, createVerifyTimeoutWatcher } from "./providerHubUx";
 import { request } from "../../composables/api";
 import { toast } from "vue-sonner";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import type { ProviderCatalog } from "../../types/provider";
 import { parseLlmProfileValue } from "../../services/llmProviderProfile";
@@ -100,6 +101,13 @@ const configStore = useConfigStore(),
     providers = ref<ProviderDefinition[]>([]),
     connections = computed<ProviderConnection[]>(() => configStore.providerConnections),
     search = ref("");
+/**
+ * 连接列表检索框：视图过滤，无提交动作。接通用族可选文本判据只为输入卫生，不参与提交门控。
+ */
+const searchTried = ref(false);
+const searchValidation = computed(() =>
+    validateField("text.optional.medium", search.value, { touched: searchTried.value }),
+);
 
 // layer-scope default identity (profile) and per-model
 // sampling params, both read/written on the current scope layer's
@@ -486,11 +494,15 @@ const {
                     <span class="sr-only">{{ t("settings.providerHub.searchLabel") }}</span>
                     <input
                         v-model="search"
+                        data-form-field="text.optional.medium"
                         data-testid="provider-connection-search"
                         class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                         :aria-label="t('settings.providerHub.searchLabel')"
                         :placeholder="t('settings.providerHub.searchPlaceholder')"
                     />
+                    <p v-if="searchValidation.showError" class="text-xs text-destructive">
+                        {{ t(searchValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <button
                     v-if="!props.readonly"

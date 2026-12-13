@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import type { SkillImportRequestPayload, SkillImportResultPayload } from "../../composables/api";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import {
@@ -96,6 +97,30 @@ const pendingOverwrite = ref<{
 } | null>(null);
 
 const canSubmit = computed(() => !submitting.value);
+/**
+ * 提交门控：与 `buildPersonalSkillCreateRequest` 的逐字段预检并存 —— 后者的判据更严
+ * （名字 pattern、描述 1024 上界与首尾空白、正文 262144 上界），共享校验器只补「必填 + 长度档 +
+ * 控制字符」这层，两者任一不通过都不发请求。
+ *
+ * <p><b>正文（body）未接</b>：CP 上界是 262144，现有 textarea 族最大档只有 20000，硬接会拒掉合法长正文。
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.short", name.value, { touched: tried.value }),
+);
+const descriptionValidation = computed(() =>
+    validateField("text.required.long", description.value, { touched: tried.value }),
+);
+/** 正文用 textarea 族 262144 档：与 CP 的 SKILL_BODY_MAX_LENGTH 同源，换行/制表合法。 */
+const bodyValidation = computed(() =>
+    validateField("textarea.required.262144", body.value, { touched: tried.value }),
+);
+const submitDisabled = computed(
+    () =>
+        !nameValidation.value.valid ||
+        !descriptionValidation.value.valid ||
+        !bodyValidation.value.valid,
+);
 const scopeLabel = computed(() =>
     t(props.scope === "instance" ? "settings.skills.badgeInstance" : "resources.layerUser"),
 );
@@ -201,6 +226,7 @@ async function performSubmit(payload: SkillImportRequestPayload): Promise<void> 
 }
 
 async function onSubmit(): Promise<void> {
+    tried.value = true;
     if (submitting.value) return;
     const draft = buildScopedCreateRequest({
         name: name.value,
@@ -214,6 +240,8 @@ async function onSubmit(): Promise<void> {
         outcome.value = null;
         return;
     }
+    // 既有逐字段预检先走；必填/长度档/控制字符由共享校验器兜住。
+    if (submitDisabled.value) return;
     draftError.value = null;
     const existingVersion = findExistingVersion(name.value);
     if (existingVersion !== null) {
@@ -274,6 +302,7 @@ const draftErrorReason = computed(() =>
                     <Input
                         id="personal-skill-create-name"
                         v-model="name"
+                        data-form-field="text.required.short"
                         data-testid="personal-skill-create-name"
                         :aria-invalid="draftErrorField === 'name'"
                         spellcheck="false"
@@ -288,6 +317,9 @@ const draftErrorReason = computed(() =>
                     >
                         {{ draftErrorReason }}
                     </p>
+                    <p v-if="nameValidation.showError" class="text-xs text-destructive">
+                        {{ t(nameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
 
                 <div class="space-y-1">
@@ -297,6 +329,7 @@ const draftErrorReason = computed(() =>
                     <Input
                         id="personal-skill-create-description"
                         v-model="description"
+                        data-form-field="text.required.long"
                         data-testid="personal-skill-create-description"
                         :aria-invalid="draftErrorField === 'description'"
                     />
@@ -310,6 +343,9 @@ const draftErrorReason = computed(() =>
                     >
                         {{ draftErrorReason }}
                     </p>
+                    <p v-if="descriptionValidation.showError" class="text-xs text-destructive">
+                        {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
 
                 <div class="space-y-1">
@@ -319,6 +355,7 @@ const draftErrorReason = computed(() =>
                     <Textarea
                         id="personal-skill-create-body"
                         v-model="body"
+                        data-form-field="textarea.required.262144"
                         data-testid="personal-skill-create-body"
                         :rows="10"
                         spellcheck="false"
@@ -334,6 +371,9 @@ const draftErrorReason = computed(() =>
                         class="text-xs text-destructive"
                     >
                         {{ draftErrorReason }}
+                    </p>
+                    <p v-if="bodyValidation.showError" class="text-xs text-destructive">
+                        {{ t(bodyValidation.primaryIssue!.messageKey) }}
                     </p>
                 </div>
 
@@ -408,7 +448,7 @@ const draftErrorReason = computed(() =>
                 </Button>
                 <Button
                     data-testid="personal-skill-create-submit"
-                    :disabled="!canSubmit"
+                    :disabled="!canSubmit || (tried && submitDisabled)"
                     @click="onSubmit"
                 >
                     <LoaderCircle v-if="submitting" class="size-3.5" aria-hidden="true" />

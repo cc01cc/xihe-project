@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 import type { SkillImportRequestPayload, SkillImportResultPayload } from "../../composables/api";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
@@ -97,6 +98,14 @@ const error = ref<ReturnType<typeof mapSkillImportError> | null>(null);
 const result = ref<SkillImportResultPayload | null>(null);
 
 const canSubmit = computed(() => !submitting.value && jsonText.value.trim() !== "");
+/**
+ * 粘贴框接入共享校验器：`textarea.required.bulk`（16 MiB 体积档）**只防病理粘贴**；
+ * 批内「≤64 条 / 单条 ≤262144」仍由既有 `parseSkillImportDraft` 判定，规则里不重复表达。
+ */
+const tried = ref(false);
+const jsonValidation = computed(() =>
+    validateField("textarea.required.bulk", jsonText.value, { touched: tried.value }),
+);
 
 /** 关闭即清空：下次打开是干净表单，别把上一次的报错留在屏幕上。 */
 watch(
@@ -149,6 +158,7 @@ function rejectedReason(code: string): string {
 }
 
 async function submitBatch() {
+    tried.value = true;
     draftError.value = null;
     error.value = null;
     result.value = null;
@@ -157,6 +167,8 @@ async function submitBatch() {
         draftError.value = { code: parsed.code, hint: parsed.hint };
         return;
     }
+    // 批内规则先由 parseSkillImportDraft 判；这里只兜「病理体积」。
+    if (jsonValidation.value.submitDisabled) return;
     submitting.value = true;
     try {
         const payload = await props.submit(parsed.payload);
@@ -308,12 +320,16 @@ const rejectedRows = computed(() =>
                     <Textarea
                         id="skills-import-json"
                         v-model="jsonText"
+                        data-form-field="textarea.required.bulk"
                         data-testid="skills-import-json"
                         :rows="10"
                         spellcheck="false"
                         class="min-h-56 whitespace-pre font-mono text-xs"
                         :placeholder="t('settings.skills.import.jsonPlaceholder')"
                     />
+                    <p v-if="jsonValidation.showError" class="text-xs text-destructive">
+                        {{ t(jsonValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
 
                 <Alert
@@ -416,7 +432,7 @@ const rejectedRows = computed(() =>
                 <Button
                     v-if="!result"
                     data-testid="skills-import-submit"
-                    :disabled="!canSubmit"
+                    :disabled="!canSubmit || (tried && jsonValidation.submitDisabled)"
                     @click="submitBatch"
                 >
                     <LoaderCircle v-if="submitting" class="size-3.5" aria-hidden="true" />

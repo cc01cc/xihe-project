@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useT } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
 import { Button } from "../../../components/ui/button";
 import {
     Dialog,
@@ -40,6 +41,11 @@ const t = useT();
 const moveOpen = ref(false);
 const removeOpen = ref(false);
 const targetUnit = ref("");
+/** 未选目标单元 = 「必填未填」：通用族 select.required，与单条搬移弹窗同一判据。 */
+const tried = ref(false);
+const targetUnitValidation = computed(() =>
+    validateField("select.required", targetUnit.value, { touched: tried.value }),
+);
 
 const succeed = computed(() => props.results.filter((row) => row.ok).length);
 const failed = computed(() => props.results.filter((row) => !row.ok).length);
@@ -49,12 +55,14 @@ const blockedReasons = computed(() => [
 
 function openMove(): void {
     targetUnit.value = "";
+    tried.value = false;
     moveOpen.value = true;
     emit("load-units");
 }
 
 function confirmMove(): void {
-    if (!targetUnit.value) return;
+    tried.value = true;
+    if (targetUnitValidation.value.submitDisabled) return;
     emit("move", targetUnit.value);
     moveOpen.value = false;
 }
@@ -156,7 +164,7 @@ function confirmRemove(): void {
                 <p v-else-if="unitChoicesState === 'error'" class="text-sm text-destructive">
                     {{ t("orgMembers.batchMoveLoadFailed") }}
                 </p>
-                <Select v-else v-model="targetUnit">
+                <Select v-else v-model="targetUnit" data-form-field="select.required">
                     <SelectTrigger class="w-full" data-testid="org-member-batch-move-target">
                         <SelectValue :placeholder="t('orgMembers.batchMoveTarget')" />
                     </SelectTrigger>
@@ -171,6 +179,9 @@ function confirmRemove(): void {
                     </SelectContent>
                 </Select>
                 <p class="text-xs text-muted-foreground">{{ t("orgMembers.batchMoveHint") }}</p>
+                <p v-if="targetUnitValidation.showError" class="text-xs text-destructive">
+                    {{ t(targetUnitValidation.primaryIssue!.messageKey) }}
+                </p>
                 <DialogFooter>
                     <Button
                         type="button"
@@ -182,7 +193,7 @@ function confirmRemove(): void {
                     </Button>
                     <Button
                         type="button"
-                        :disabled="busy || !targetUnit"
+                        :disabled="busy || targetUnitValidation.submitDisabled"
                         data-testid="org-member-batch-move-confirm"
                         @click="confirmMove"
                     >

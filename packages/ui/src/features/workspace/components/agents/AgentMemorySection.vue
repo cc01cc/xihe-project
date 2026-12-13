@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { toRef } from "vue";
+import { computed, ref, toRef } from "vue";
 import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
+import { validateField } from "../../../../lib/formValidation";
 import { formatDateTime } from "../../../../lib/dateFormat";
 import { Switch } from "../../../../components/ui/switch";
 
@@ -30,6 +31,19 @@ const capabilityState = toRef(props.panel, "capabilityState");
 const canWriteMemories = toRef(props.panel, "canWriteMemories");
 const memoryEnabled = toRef(props.panel, "memoryEnabled");
 const memoryTypesMissing = toRef(props.panel, "memoryTypesMissing");
+/** 新建记忆的内容必填、多行：走 textarea.required.2000（允许换行，上限 2000 码点）。 */
+const tried = ref(false);
+const memoryContentValidation = computed(() =>
+    validateField("textarea.required.2000", memoryCreateContent.value, { touched: tried.value }),
+);
+
+/** 保存入口：置位 tried 后交给 panel，非法值挡在提交前。 */
+function submitMemoryCreateChecked(): void {
+    tried.value = true;
+    if (memoryContentValidation.value.submitDisabled) return;
+    submitMemoryCreate(props.agent.principalId);
+}
+
 const memoryOriginLabel = props.panel.memoryOriginLabel;
 const loadMemories = props.panel.loadMemories;
 const toggleShowArchived = props.panel.toggleShowArchived;
@@ -154,6 +168,7 @@ const confirmArchiveMemory = props.panel.confirmArchiveMemory;
                         {{ t("workspace.agentMemoryContentLabel") }}
                         <textarea
                             v-model="memoryCreateContent"
+                            data-form-field="textarea.required.2000"
                             class="mt-1 w-full rounded-md border px-2 py-1 text-xs"
                             rows="3"
                             :data-testid="`agent-memory-create-content-${agent.principalId}`"
@@ -181,14 +196,23 @@ const confirmArchiveMemory = props.panel.confirmArchiveMemory;
                                 type="button"
                                 class="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground disabled:opacity-50"
                                 :data-testid="`agent-memory-create-save-${agent.principalId}`"
-                                :disabled="memoryWriteBusy || !memoryCreateContent.trim()"
-                                @click="submitMemoryCreate(agent.principalId)"
+                                :disabled="
+                                    memoryWriteBusy || memoryContentValidation.submitDisabled
+                                "
+                                @click="submitMemoryCreateChecked"
                             >
                                 {{ t("workspace.agentMemorySave") }}
                             </button>
                         </div>
                     </div>
                 </div>
+                <p
+                    v-if="memoryContentValidation.showError"
+                    class="text-xs text-destructive"
+                    :data-testid="`agent-memory-create-content-error-${agent.principalId}`"
+                >
+                    {{ t(memoryContentValidation.primaryIssue!.messageKey) }}
+                </p>
                 <p
                     v-if="memoryActionError"
                     role="alert"

@@ -8,6 +8,7 @@ import SettingsSectionCard from "../../components/settings/SettingsSectionCard.v
 import { INSTANCE_DOMAINS, type ConfigDomain } from "../../stores/config";
 import { SearchableCombobox, type SearchableComboboxOption } from "@/components/ui/combobox";
 import { configDomainLabel, configKeyLabel } from "../../lib/settingsDisplayLabels";
+import { validateField } from "../../lib/formValidation";
 
 /**
  * The admin-only lock page. Ordinary config pages only render the
@@ -57,6 +58,15 @@ const formValue = ref("");
 const formReason = ref("");
 const clearValue = ref(false);
 const saving = ref(false);
+/**
+ * 「解锁时同时清空值」复选框。`validateField` 会把布尔 `false` 折成空串
+ * （`lib/formValidation.ts:97`），所以判据必须用 `boolean.optional`（空 / "true" / "false" 均合法）;
+ * 未勾选（false）是合法默认值，不能套 `boolean.required`。
+ */
+const tried = ref(false);
+const clearValueValidation = computed(() =>
+    validateField("boolean.optional", clearValue.value, { touched: tried.value }),
+);
 
 const selectedKey = computed(
     () => catalog.value?.keys.find((row) => row.key === selected.value) ?? null,
@@ -133,6 +143,8 @@ async function saveLock() {
 async function unlock() {
     const row = selectedKey.value;
     if (!row || saving.value) return;
+    tried.value = true;
+    if (clearValueValidation.value.submitDisabled) return;
     saving.value = true;
     errorCause.value = null;
     notice.value = "";
@@ -367,10 +379,14 @@ watch(domain, () => {
                     <input
                         v-model="clearValue"
                         type="checkbox"
+                        data-form-field="boolean.optional"
                         data-testid="config-lock-clear-value"
                     />
                     <span>{{ t("settings.configLockClearValue") }}</span>
                 </label>
+                <p v-if="clearValueValidation.showError" class="text-xs text-destructive">
+                    {{ t(clearValueValidation.primaryIssue!.messageKey) }}
+                </p>
                 <div class="flex flex-wrap gap-2">
                     <button
                         type="button"

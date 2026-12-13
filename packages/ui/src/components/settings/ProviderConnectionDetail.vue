@@ -95,6 +95,28 @@ const credentialsError = ref("");
 const resourceLimits = ref<ResourceLimits | null>(null);
 const limitsRef = ref<{ hasError: boolean } | null>(null);
 const apiTypeExpanded = ref(false);
+/**
+ * 提交门控：三个字段接入共享校验器。
+ * - `label` 用 `provider.label`（trim 后 1–40 码点、禁控制字符）—— 与本文件既有的 toast 预检同口径；
+ * - `baseUrl` 标注为可选，因此用 `url.optional`（空值合法，只拦非 http(s) 的写法）；
+ * - `manualModels` 是多行清单，用 textarea 族（text.* 会把换行判成非法）。
+ */
+const tried = ref(false);
+const labelValidation = computed(() =>
+    validateField("provider.label", draft.label, { touched: tried.value }),
+);
+const baseUrlValidation = computed(() =>
+    validateField("url.optional", draft.baseUrl, { touched: tried.value }),
+);
+const manualModelsValidation = computed(() =>
+    validateField("textarea.optional.2000", draft.manualModels, { touched: tried.value }),
+);
+const formDisabled = computed(
+    () =>
+        !labelValidation.value.valid ||
+        !baseUrlValidation.value.valid ||
+        !manualModelsValidation.value.valid,
+);
 const credentialSectionRef = ref<HTMLElement | null>(null);
 
 const discoveryOptions = computed<
@@ -231,6 +253,7 @@ function saveCredentialKey() {
 }
 
 function save() {
+    tried.value = true;
     if (props.readonly || props.saving) return;
     const label = draft.label.trim();
     if (!label) {
@@ -263,6 +286,8 @@ function save() {
             return;
         }
     }
+    // 既有 label toast 先走；url / 多行清单的新判据由共享校验器兜住。
+    if (formDisabled.value) return;
     const input: ProviderConnectionInput = {
         providerId: props.connection.providerId,
         label,
@@ -307,7 +332,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 <Button
                     size="sm"
                     data-testid="provider-connection-detail-save"
-                    :disabled="readonly || saving"
+                    :disabled="readonly || saving || (tried && formDisabled)"
                     @click="save"
                 >
                     {{ saving ? t("settings.providerHub.saving") : t("common.save") }}
@@ -404,12 +429,16 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 }}</span>
                 <input
                     v-model="draft.label"
+                    data-form-field="provider.label"
                     :aria-label="t('settings.providerHub.fieldLabel')"
                     data-testid="provider-connection-detail-label"
                     class="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     maxlength="40"
                     :disabled="readonly"
                 />
+                <p v-if="labelValidation.showError" class="text-xs text-destructive">
+                    {{ t(labelValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label v-if="provider?.supports.customBaseUrl" class="block">
                 <span class="mb-1.5 block text-xs font-semibold">
@@ -420,6 +449,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 </span>
                 <input
                     v-model="draft.baseUrl"
+                    data-form-field="url.optional"
                     :aria-label="t('settings.providerHub.fieldBaseUrl')"
                     data-testid="provider-connection-detail-base-url"
                     class="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
@@ -427,6 +457,9 @@ watch(() => props.connection, resetDraft, { immediate: true });
                     :placeholder="provider.defaultBaseUrl || 'https://...'"
                     :disabled="readonly"
                 />
+                <p v-if="baseUrlValidation.showError" class="text-xs text-destructive">
+                    {{ t(baseUrlValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
         </div>
 
@@ -569,12 +602,16 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 }}</span>
                 <textarea
                     v-model="draft.manualModels"
+                    data-form-field="textarea.optional.2000"
                     :aria-label="t('settings.providerHub.fieldManualModels')"
                     data-testid="provider-connection-detail-manual-models"
                     class="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
                     :placeholder="t('settings.providerHub.manualModelsPlaceholder')"
                     :disabled="readonly"
                 />
+                <p v-if="manualModelsValidation.showError" class="text-xs text-destructive">
+                    {{ t(manualModelsValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
         </div>
         <div v-if="modelsError || modelsFetched" class="flex flex-wrap items-center gap-2">

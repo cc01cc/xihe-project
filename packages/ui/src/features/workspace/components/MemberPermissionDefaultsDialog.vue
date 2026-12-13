@@ -11,6 +11,7 @@ import {
     type ApiWorkspaceMemberPermissionView,
     type WorkspaceMemberPrincipalKind,
 } from "../../../composables/api";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { Button } from "../../../components/ui/button";
@@ -48,6 +49,17 @@ const loadError = ref<ErrorPresentation | null>(null);
 const saveError = ref<ErrorPresentation | null>(null);
 const defaultEnabled = ref(false);
 const selectedKeys = ref<string[]>([]);
+
+/**
+ * 「启用工作区默认权限」是可选开关：显式投影 "true"/"false" 走 boolean.required 的类型判据，
+ * 只要求「是个布尔」，不引入「必须勾选」的语义（启用与清空都合法）。
+ */
+const tried = ref(false);
+const defaultEnabledValidation = computed(() =>
+    validateField("boolean.required", defaultEnabled.value ? "true" : "false", {
+        touched: tried.value,
+    }),
+);
 
 const basePermission = computed(() => view.value?.basePermission ?? []);
 const selectedSet = computed(() => new Set(selectedKeys.value));
@@ -125,7 +137,9 @@ function toggleAtom(atom: ApiWorkspaceMemberPermissionAtom, checked: boolean): v
 }
 
 async function save(): Promise<void> {
+    tried.value = true;
     if (!props.canManage || saving.value || !view.value) return;
+    if (defaultEnabledValidation.value.submitDisabled) return;
     saving.value = true;
     saveError.value = null;
     try {
@@ -257,6 +271,7 @@ async function save(): Promise<void> {
                 <label class="flex items-start gap-2 rounded-md border p-3">
                     <input
                         v-model="defaultEnabled"
+                        data-form-field="boolean.required"
                         type="checkbox"
                         class="mt-0.5"
                         :disabled="!canManage"
@@ -271,6 +286,14 @@ async function save(): Promise<void> {
                         </span>
                     </span>
                 </label>
+
+                <p
+                    v-if="defaultEnabledValidation.showError"
+                    class="text-sm text-destructive"
+                    data-testid="member-permission-default-enabled-error"
+                >
+                    {{ t(defaultEnabledValidation.primaryIssue!.messageKey) }}
+                </p>
 
                 <p
                     v-if="basePermission.length === 0"
@@ -327,7 +350,14 @@ async function save(): Promise<void> {
                     {{ t("common.cancel") }}
                 </Button>
                 <Button
-                    :disabled="!canManage || saving || loading || !!loadError || !view"
+                    :disabled="
+                        !canManage ||
+                        saving ||
+                        loading ||
+                        !!loadError ||
+                        !view ||
+                        defaultEnabledValidation.submitDisabled
+                    "
                     data-testid="member-permission-defaults-save"
                     @click="save"
                 >

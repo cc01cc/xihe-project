@@ -11,6 +11,7 @@ import SettingsSectionCard from "../../components/settings/SettingsSectionCard.v
 import InstanceReadonlyNotice from "./InstanceReadonlyNotice.vue";
 import { useAuthStore } from "../../stores/auth";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
+import { validateField } from "../../lib/formValidation";
 
 type AllowlistSource = "settings" | "environment" | "unset";
 
@@ -87,6 +88,15 @@ const result = ref<string | null>(null);
 const origins = ref<string[]>([]);
 const initial = ref<string[]>([]);
 const draft = ref("");
+/**
+ * origin 输入走通用族 `url.optional`：本地判据只保证「填的是合法的 http(s) URL」——
+ * 合法 origin 一定过，所以不会误伤；CP 的 origin 规范（无路径/查询/片段、loopback 明细,
+ * `BrowserAllowlistService.normalizeOrigin`）仍是唯一权威，不在前端复制。
+ */
+const tried = ref(false);
+const draftValidation = computed(() =>
+    validateField("url.optional", draft.value, { touched: tried.value }),
+);
 const source = ref<AllowlistSource>("unset");
 const restartRequired = ref(false);
 const permissionsChecked = ref(false);
@@ -119,8 +129,9 @@ async function load() {
 }
 
 function addOrigin() {
+    tried.value = true;
     const value = draft.value.trim();
-    if (!value) return;
+    if (!value || draftValidation.value.submitDisabled) return;
     error.value = null;
     result.value = null;
     if (origins.value.includes(value)) {
@@ -266,11 +277,23 @@ onMounted(async () => {
                         v-model="draft"
                         type="url"
                         class="mt-1"
+                        data-form-field="url.optional"
                         :placeholder="copy.originPlaceholder"
                         data-testid="settings-browser-tools-origin-input"
                     />
+                    <span
+                        v-if="draftValidation.showError"
+                        class="mt-1 block text-xs text-destructive"
+                    >
+                        {{ t(draftValidation.primaryIssue!.messageKey) }}
+                    </span>
                 </label>
-                <Button type="submit" variant="outline" data-testid="settings-browser-tools-add">
+                <Button
+                    type="submit"
+                    variant="outline"
+                    :disabled="draft.trim().length === 0 || draftValidation.submitDisabled"
+                    data-testid="settings-browser-tools-add"
+                >
                     <Plus />
                     {{ copy.add }}
                 </Button>

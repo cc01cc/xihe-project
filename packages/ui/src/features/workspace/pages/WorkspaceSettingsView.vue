@@ -7,6 +7,7 @@ import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { useAuthStore } from "../../../stores/auth";
 import { useSessionStore } from "../../../stores/session";
 import { api, ApiError } from "../../../composables/api";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { clearTabWorkspace, writeTabWorkspace } from "../../../lib/workspaceContext";
 import { workspacePath } from "../../../lib/routes";
@@ -262,6 +263,12 @@ const confirmDeleteOpen = ref(false),
  * "**可点 ⇒ handler 必过**"，两处不会各说各话。handler 里的判断**保留**（双保险：
  * 程序化触发、或将来有人把按钮换成别的形态时不至于裸奔）。</p>
  */
+/** 删除确认框输入的是工作区名：走 `workspaceForm.name`（必填 + ≤120 码点 + 禁控制字符）。 */
+const tried = ref(false);
+const deleteNameValidation = computed(() =>
+    validateField("workspaceForm.name", deleteConfirmName.value, { touched: tried.value }),
+);
+
 const deleteNameConfirmed = computed(() => {
     const expected = auth.workspace?.name?.trim() ?? "";
     const entered = deleteConfirmName.value.trim();
@@ -270,7 +277,8 @@ const deleteNameConfirmed = computed(() => {
 
 async function handleDelete() {
     const ws = auth.workspace;
-    if (!ws || deleting.value) return;
+    tried.value = true;
+    if (!ws || deleting.value || deleteNameValidation.value.submitDisabled) return;
     if (!deleteNameConfirmed.value) {
         deleteError.value = t("workspace.settingsDeleteNameMismatch");
         return;
@@ -634,16 +642,26 @@ onMounted(async () => {
                         id="ws-delete-confirm-input"
                         aria-labelledby="ws-delete-confirm-label"
                         v-model="deleteConfirmName"
+                        data-form-field="workspaceForm.name"
                         :placeholder="workspaceDisplayLabel"
                         data-testid="ws-delete-confirm-input"
                     />
+                    <p
+                        v-if="deleteNameValidation.showError"
+                        class="text-sm text-destructive"
+                        data-testid="ws-delete-confirm-shared-error"
+                    >
+                        {{ t(deleteNameValidation.primaryIssue!.messageKey) }}
+                    </p>
                     <p v-if="deleteError" class="text-sm text-destructive">{{ deleteError }}</p>
                 </div>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{{ t("common.cancel") }}</AlertDialogCancel>
                     <Button
                         variant="destructive"
-                        :disabled="deleting || !deleteNameConfirmed"
+                        :disabled="
+                            deleting || !deleteNameConfirmed || deleteNameValidation.submitDisabled
+                        "
                         data-testid="ws-delete-confirm-btn"
                         @click="() => void handleDelete()"
                     >

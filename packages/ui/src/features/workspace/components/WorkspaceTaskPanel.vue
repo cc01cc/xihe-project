@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { Check, ClipboardList, Link2, Pencil, Play, Plus, Trash2, Unlink } from "@lucide/vue";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { formatDate } from "../../../lib/dateFormat";
@@ -92,6 +93,30 @@ const form = reactive({
     acceptanceCriteria: "",
     ownerName: "",
 });
+/**
+ * 任务编辑器的共享校验接入：subject 必填（DOM maxlength=200 ⇒ medium），
+ * 描述/验收标准是多行 textarea（走 textarea.*，允许换行），ownerName 可选（DOM maxlength=128）。
+ */
+const tried = ref(false);
+const subjectValidation = computed(() =>
+    validateField("text.required.medium", form.subject, { touched: tried.value }),
+);
+const acceptanceValidation = computed(() =>
+    validateField("textarea.optional.20000", form.acceptanceCriteria, { touched: tried.value }),
+);
+const descriptionValidation = computed(() =>
+    validateField("textarea.optional.20000", form.description, { touched: tried.value }),
+);
+const ownerValidation = computed(() =>
+    validateField("text.optional.medium", form.ownerName, { touched: tried.value }),
+);
+const submitGate = computed(
+    () =>
+        subjectValidation.value.submitDisabled ||
+        acceptanceValidation.value.submitDisabled ||
+        descriptionValidation.value.submitDisabled ||
+        ownerValidation.value.submitDisabled,
+);
 const teamRows = ref<ReturnType<typeof normalizeTeamTaskProjection> | null>(null);
 const teamLoading = ref(false);
 const teamError = ref<string | null>(null);
@@ -342,7 +367,8 @@ async function mutate(action: () => Promise<unknown>) {
 }
 
 async function saveComposer() {
-    if (form.subject.trim().length === 0) return;
+    tried.value = true;
+    if (submitGate.value) return;
     const input = {
         subject: form.subject.trim(),
         description: form.description.trim() || null,
@@ -604,38 +630,70 @@ watch(
                     <Input
                         id="workspace-task-subject"
                         v-model="form.subject"
+                        data-form-field="text.required.medium"
                         maxlength="200"
                         required
                         data-testid="workspace-task-subject"
                     />
+                    <p
+                        v-if="subjectValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-task-subject-error"
+                    >
+                        {{ t(subjectValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="workspace-task-acceptance">{{ t(`${K}acceptanceCriteria`) }}</Label>
                     <Textarea
                         id="workspace-task-acceptance"
                         v-model="form.acceptanceCriteria"
+                        data-form-field="textarea.optional.20000"
                         rows="3"
                         data-testid="workspace-task-acceptance"
                     />
+                    <p
+                        v-if="acceptanceValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-task-acceptance-error"
+                    >
+                        {{ t(acceptanceValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="workspace-task-description">{{ t(`${K}description`) }}</Label>
                     <Textarea
                         id="workspace-task-description"
                         v-model="form.description"
+                        data-form-field="textarea.optional.20000"
                         rows="3"
                         data-testid="workspace-task-description"
                     />
+                    <p
+                        v-if="descriptionValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-task-description-error"
+                    >
+                        {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="workspace-task-owner">{{ t(`${K}owner`) }}</Label>
                     <Input
                         id="workspace-task-owner"
                         v-model="form.ownerName"
+                        data-form-field="text.optional.medium"
                         maxlength="128"
                         :placeholder="t(`${K}ownerPlaceholder`)"
                         data-testid="workspace-task-owner"
                     />
+                    <p
+                        v-if="ownerValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-task-owner-error"
+                    >
+                        {{ t(ownerValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="flex justify-end gap-2">
                     <Button type="button" variant="outline" size="sm" @click="closeComposer">
@@ -644,7 +702,7 @@ watch(
                     <Button
                         type="submit"
                         size="sm"
-                        :disabled="saving"
+                        :disabled="saving || submitGate"
                         data-testid="workspace-task-save"
                     >
                         {{ t("common.save") }}

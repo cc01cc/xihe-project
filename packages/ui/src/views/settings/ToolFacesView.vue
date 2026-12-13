@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
+import { validateField } from "../../lib/formValidation";
 import { toast } from "vue-sonner";
 import { Lock, RefreshCw, TriangleAlert, Wrench } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -76,6 +77,13 @@ const classifyTarget = ref<PolicyToolFaceView | null>(null),
     classifyShape = ref<ApprovalPolicyShape>("opaque"),
     classifyValidation = ref<ErrorPresentation | null>(null);
 
+/** 工具面分类是**写入表单**（`submitClassify` 调 upsert），动作类必填且输入框 `maxlength=64`
+ *  ⇒ 通用必填短档（`text.required.short`）。 */
+const tried = ref(false);
+const actionClassValidation = computed(() =>
+    validateField("text.required.short", classifyActionClass.value, { touched: tried.value }),
+);
+
 const scopeLabels: Record<PolicyToolFaceQueryScope, string> = {
         workspace: "settings.toolFacesScopeWorkspace",
         instance: "settings.toolFacesScopeInstance",
@@ -137,8 +145,9 @@ function closeClassify() {
 async function submitClassify() {
     const target = classifyTarget.value;
     if (!target) return;
+    tried.value = true;
     const actionClass = classifyActionClass.value.trim();
-    if (!actionClass) {
+    if (actionClassValidation.value.submitDisabled) {
         classifyValidation.value = presentLocalError(t("settings.toolFacesClassifyRequired"));
         return;
     }
@@ -410,6 +419,7 @@ onMounted(async () => {
                                         :id="`tool-face-action-class-${face.tool}`"
                                         v-model="classifyActionClass"
                                         :data-testid="`settings-tool-face-classify-action-class-${face.tool}`"
+                                        data-form-field="text.required.short"
                                         type="text"
                                         list="tool-face-action-class-suggestions"
                                         autocomplete="off"
@@ -417,6 +427,12 @@ onMounted(async () => {
                                         class="w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
                                         :disabled="policyAdmin.classifyingTool"
                                     />
+                                    <p
+                                        v-if="actionClassValidation.showError"
+                                        class="text-xs text-destructive"
+                                    >
+                                        {{ t(actionClassValidation.primaryIssue!.messageKey) }}
+                                    </p>
                                 </div>
                                 <div class="space-y-1.5">
                                     <label
@@ -499,7 +515,10 @@ onMounted(async () => {
                                     type="submit"
                                     :data-testid="`settings-tool-face-classify-submit-${face.tool}`"
                                     class="inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                                    :disabled="policyAdmin.classifyingTool"
+                                    :disabled="
+                                        policyAdmin.classifyingTool ||
+                                        actionClassValidation.submitDisabled
+                                    "
                                 >
                                     <LoaderCircle
                                         v-if="policyAdmin.classifyingTool"

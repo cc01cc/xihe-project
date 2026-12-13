@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRuntimeT, useT } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
 import { CalendarClock, Check, Clock3, Link2, X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
@@ -35,6 +36,18 @@ const confirmCancel = ref(false);
 const rescheduleError = ref("");
 const start = ref(toInputValue(new Date(props.event.startsAt)));
 const end = ref(toInputValue(new Date(props.event.endsAt)));
+// 日期时间输入只接「必填」语义：`text.required.short` 只判非空（值形如 2026-12-14T09:00，< 64 字符）；
+// 改期区间的先后（start < end）没有跨字段规则，仍由 `submitReschedule()` 既有的 timeOrder 检查兜住。
+const tried = ref(false);
+const startValidation = computed(() =>
+    validateField("text.required.short", start.value, { touched: tried.value }),
+);
+const endValidation = computed(() =>
+    validateField("text.required.short", end.value, { touched: tried.value }),
+);
+const rescheduleSubmitDisabled = computed(
+    () => startValidation.value.submitDisabled || endValidation.value.submitDisabled,
+);
 const timezone = computed(
     () => new Intl.DateTimeFormat().resolvedOptions().timeZone || props.event.timezone || "UTC",
 );
@@ -74,6 +87,8 @@ function toIso(value: string): string | null {
 
 function submitReschedule(): void {
     rescheduleError.value = "";
+    tried.value = true;
+    if (rescheduleSubmitDisabled.value) return;
     const startsAt = toIso(start.value);
     const endsAt = toIso(end.value);
     if (!startsAt || !endsAt || new Date(startsAt).getTime() >= new Date(endsAt).getTime()) {
@@ -255,7 +270,11 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     v-model="start"
                     type="datetime-local"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="text.required.short"
                 />
+                <p v-if="startValidation.showError" class="text-xs text-destructive">
+                    {{ t(startValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.event.rescheduleEnd") }}</span>
@@ -263,7 +282,11 @@ function participantLabel(type: string, id: string, label: string | null): strin
                     v-model="end"
                     type="datetime-local"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="text.required.short"
                 />
+                <p v-if="endValidation.showError" class="text-xs text-destructive">
+                    {{ t(endValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <p v-if="rescheduleError" class="text-xs text-destructive sm:col-span-2" role="alert">
                 {{ rescheduleError }}
@@ -272,7 +295,11 @@ function participantLabel(type: string, id: string, label: string | null): strin
                 <Button size="sm" variant="ghost" @click="rescheduleOpen = false">
                     {{ t("workspaceNav.calendarPage.form.cancel") }}
                 </Button>
-                <Button size="sm" :disabled="busy" @click="submitReschedule">
+                <Button
+                    size="sm"
+                    :disabled="busy || rescheduleSubmitDisabled"
+                    @click="submitReschedule"
+                >
                     {{ t("workspaceNav.calendarPage.event.saveReschedule") }}
                 </Button>
             </div>

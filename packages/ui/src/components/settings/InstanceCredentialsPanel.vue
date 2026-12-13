@@ -5,6 +5,7 @@ import { toast } from "vue-sonner";
 import { KeyRound, Plus, Trash2, Eye } from "@lucide/vue";
 
 import { useAuthStore } from "../../stores/auth";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import {
     createInstanceCredential,
@@ -118,6 +119,31 @@ const formToken = ref("");
 const formAccessKey = ref("");
 const formSecretKey = ref("");
 
+/**
+ * 创建弹窗的提交门控：所有字段走共享校验器，任一非法即禁用提交。
+ * 凭据本体（token / accessKey / secretKey）只判「必填 + 长度上限」，不自造形态正则
+ * （凭据格式由 CP 与服务侧权威判，UI 自造只会把合法凭据挡在门外）。
+ */
+const createTried = ref(false);
+const formLabelValidation = computed(() =>
+    validateField("text.required.short", formLabel.value, { touched: createTried.value }),
+);
+const formKindValidation = computed(() =>
+    validateField("select.required", formKind.value, { touched: createTried.value }),
+);
+const formTierValidation = computed(() =>
+    validateField("select.required", formTier.value, { touched: createTried.value }),
+);
+const formTokenValidation = computed(() =>
+    validateField("text.required.long", formToken.value, { touched: createTried.value }),
+);
+const formAccessKeyValidation = computed(() =>
+    validateField("text.required.long", formAccessKey.value, { touched: createTried.value }),
+);
+const formSecretKeyValidation = computed(() =>
+    validateField("text.required.long", formSecretKey.value, { touched: createTried.value }),
+);
+
 const deleteTarget = ref<InstanceCredential | null>(null);
 /**
  * 确认删除时的**稳定对象**：reka 的 `AlertDialogAction` 点下即无条件关闭，先触发
@@ -135,6 +161,11 @@ const revealTarget = ref<InstanceCredential | null>(null);
 const revealPassword = ref("");
 const revealBusy = ref(false);
 const revealed = ref<{ token?: string; accessKey?: string; secretKey?: string } | null>(null);
+/** reveal 弹窗的口令同样走共享校验器：空值即「必填未填」。 */
+const revealTried = ref(false);
+const revealPasswordValidation = computed(() =>
+    validateField("text.required.medium", revealPassword.value, { touched: revealTried.value }),
+);
 
 const countLabel = computed(() =>
     t("settings.instanceResources.credentials.count", { count: credentials.value.length }),
@@ -171,6 +202,7 @@ watch(
 );
 
 function resetForm(): void {
+    createTried.value = false;
     formLabel.value = "";
     formKind.value = "token";
     formTier.value = "lease";
@@ -190,9 +222,19 @@ const canSubmit = computed(() => {
     if (formKind.value === "token") return Boolean(formToken.value.trim());
     return Boolean(formAccessKey.value.trim()) && Boolean(formSecretKey.value.trim());
 });
+/** 提交按钮的禁用态 = 既有必填预判 或 任一接入字段的校验失败（条件字段按当前 kind 取用）。 */
+const createSubmitDisabled = computed(() => {
+    if (!canSubmit.value) return true;
+    if (!formLabelValidation.value.valid) return true;
+    if (!formKindValidation.value.valid || !formTierValidation.value.valid) return true;
+    return formKind.value === "token"
+        ? !formTokenValidation.value.valid
+        : !(formAccessKeyValidation.value.valid && formSecretKeyValidation.value.valid);
+});
 
 async function submitCreate(): Promise<void> {
-    if (!canSubmit.value || submitting.value) return;
+    createTried.value = true;
+    if (createSubmitDisabled.value || submitting.value) return;
     submitting.value = true;
     actionError.value = null;
     try {
@@ -234,6 +276,7 @@ async function confirmDelete(): Promise<void> {
 }
 
 function openReveal(credential: InstanceCredential): void {
+    revealTried.value = false;
     revealTarget.value = credential;
     revealPassword.value = "";
     revealed.value = null;
@@ -241,8 +284,9 @@ function openReveal(credential: InstanceCredential): void {
 }
 
 async function submitReveal(): Promise<void> {
+    revealTried.value = true;
     const target = revealTarget.value;
-    if (!target || revealBusy.value) return;
+    if (!target || revealBusy.value || revealPasswordValidation.value.submitDisabled) return;
     revealBusy.value = true;
     actionError.value = null;
     try {
@@ -484,6 +528,7 @@ async function submitReveal(): Promise<void> {
                             <Input
                                 id="instance-credential-label"
                                 v-model="formLabel"
+                                data-form-field="text.required.short"
                                 data-testid="instance-credentials-form-label"
                                 :placeholder="
                                     t(
@@ -491,12 +536,18 @@ async function submitReveal(): Promise<void> {
                                     )
                                 "
                             />
+                            <p
+                                v-if="formLabelValidation.showError"
+                                class="text-xs text-destructive"
+                            >
+                                {{ t(formLabelValidation.primaryIssue!.messageKey) }}
+                            </p>
                         </div>
                         <div class="space-y-1">
                             <Label>{{
                                 t("settings.instanceResources.credentials.fieldKind")
                             }}</Label>
-                            <Select v-model="formKind">
+                            <Select v-model="formKind" data-form-field="select.required">
                                 <SelectTrigger data-testid="instance-credentials-form-kind">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -509,12 +560,15 @@ async function submitReveal(): Promise<void> {
                                     }}</SelectItem>
                                 </SelectContent>
                             </Select>
+                            <p v-if="formKindValidation.showError" class="text-xs text-destructive">
+                                {{ t(formKindValidation.primaryIssue!.messageKey) }}
+                            </p>
                         </div>
                         <div class="space-y-1">
                             <Label>{{
                                 t("settings.instanceResources.credentials.fieldTier")
                             }}</Label>
-                            <Select v-model="formTier">
+                            <Select v-model="formTier" data-form-field="select.required">
                                 <SelectTrigger data-testid="instance-credentials-form-tier">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -527,6 +581,9 @@ async function submitReveal(): Promise<void> {
                                     }}</SelectItem>
                                 </SelectContent>
                             </Select>
+                            <p v-if="formTierValidation.showError" class="text-xs text-destructive">
+                                {{ t(formTierValidation.primaryIssue!.messageKey) }}
+                            </p>
                         </div>
                         <div v-if="formKind === 'token'" class="space-y-1">
                             <Label for="instance-credential-token">
@@ -536,8 +593,15 @@ async function submitReveal(): Promise<void> {
                                 id="instance-credential-token"
                                 v-model="formToken"
                                 type="password"
+                                data-form-field="text.required.long"
                                 data-testid="instance-credentials-form-token"
                             />
+                            <p
+                                v-if="formTokenValidation.showError"
+                                class="text-xs text-destructive"
+                            >
+                                {{ t(formTokenValidation.primaryIssue!.messageKey) }}
+                            </p>
                         </div>
                         <template v-else>
                             <div class="space-y-1">
@@ -547,8 +611,15 @@ async function submitReveal(): Promise<void> {
                                 <Input
                                     id="instance-credential-access-key"
                                     v-model="formAccessKey"
+                                    data-form-field="text.required.long"
                                     data-testid="instance-credentials-form-access-key"
                                 />
+                                <p
+                                    v-if="formAccessKeyValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(formAccessKeyValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </div>
                             <div class="space-y-1">
                                 <Label for="instance-credential-secret-key">
@@ -558,8 +629,15 @@ async function submitReveal(): Promise<void> {
                                     id="instance-credential-secret-key"
                                     v-model="formSecretKey"
                                     type="password"
+                                    data-form-field="text.required.long"
                                     data-testid="instance-credentials-form-secret-key"
                                 />
+                                <p
+                                    v-if="formSecretKeyValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(formSecretKeyValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </div>
                         </template>
                     </div>
@@ -572,7 +650,7 @@ async function submitReveal(): Promise<void> {
                             {{ t("settings.instanceResources.cancel") }}
                         </Button>
                         <Button
-                            :disabled="!canSubmit || submitting"
+                            :disabled="createSubmitDisabled || submitting"
                             data-testid="instance-credentials-create-submit"
                             @click="submitCreate"
                         >
@@ -603,8 +681,15 @@ async function submitReveal(): Promise<void> {
                             id="instance-credential-reveal-password"
                             v-model="revealPassword"
                             type="password"
+                            data-form-field="text.required.medium"
                             data-testid="instance-credential-reveal-password"
                         />
+                        <p
+                            v-if="revealPasswordValidation.showError"
+                            class="text-xs text-destructive"
+                        >
+                            {{ t(revealPasswordValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
                     <div v-else class="space-y-2" data-testid="instance-credential-revealed">
                         <div v-if="revealed.token" class="space-y-1">
@@ -639,7 +724,7 @@ async function submitReveal(): Promise<void> {
                         </Button>
                         <Button
                             v-if="!revealed"
-                            :disabled="!revealPassword || revealBusy"
+                            :disabled="revealPasswordValidation.submitDisabled || revealBusy"
                             data-testid="instance-credential-reveal-submit"
                             @click="submitReveal"
                         >

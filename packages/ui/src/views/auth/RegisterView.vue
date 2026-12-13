@@ -4,7 +4,7 @@ import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { Sun } from "@lucide/vue";
-import { usernameError } from "../../lib/principalName";
+import { validateField } from "../../lib/formValidation";
 import { defaultWorkspacePath } from "./workspaceLanding";
 
 const t = useT(),
@@ -19,9 +19,35 @@ const email = ref(""),
     phase = ref<"idle" | "submitting" | "entering">("idle"),
     busy = computed(() => phase.value !== "idle");
 
-const passwordMismatch = computed(() => {
-    return !!(confirmPassword.value && password.value !== confirmPassword.value);
-});
+/** 模板里的「不一致」态从 `confirmValidation` 取：判据只有规则表那一份。 */
+const passwordMismatch = computed(() => confirmValidation.value.primaryIssue?.code === "mismatch");
+
+/**
+ * 共享校验器接入：邮箱走通用族 `email.optional`（留空合法，有值才判格式）；用户名走具名
+ * `username`（与 `usernameError` 同一规则源）。口令走 `password.required`（不 trim、不判策略，
+ * 与 CP 只判非空一致）；确认口令走 `password.confirmMatch`（引擎跨字段比对）。
+ */
+const tried = ref(false);
+const emailValidation = computed(() =>
+    validateField("email.optional", email.value, { touched: tried.value }),
+);
+const usernameValidation = computed(() =>
+    validateField("username", username.value, { touched: tried.value }),
+);
+/**
+ * 口令只判「非空 + 无不可见控制字符」（`password.required`，不 trim/不做长度档）；
+ * 提交值仍是原始口令，不 trim 后再发。
+ */
+const passwordValidation = computed(() =>
+    validateField("password.required", password.value, { touched: tried.value }),
+);
+/** 确认口令：判据同 `password.required`，另加「与口令一致」的跨字段比对。 */
+const confirmValidation = computed(() =>
+    validateField("password.confirmMatch", confirmPassword.value, {
+        touched: tried.value,
+        compareValue: password.value,
+    }),
+);
 
 /**
  * 2026-11-04 用户裁定（v23 + v29）：username 与 agent 主体名/昵称共用一条字符规范 ——
@@ -30,8 +56,9 @@ const passwordMismatch = computed(() => {
  * 对**原始输入**判定（不 trim，与 CP 一致——静默 trim 会让 `" abc "` 在前端放行、到 CP 才 400）。
  * 留空合法 —— 由 CP 从邮箱派生。前端**前置拦截**，错误文案走 i18n。
  */
+/** 留空合法（CP 从邮箱派生）：`username` 规则的 required 只对非空值生效，别把空值判成必填。 */
 const usernameInvalid = computed(
-    () => username.value !== "" && usernameError(username.value) !== null,
+    () => username.value !== "" && usernameValidation.value.primaryIssue !== null,
 );
 
 function rateLimitMessage(): string | null {
@@ -42,14 +69,20 @@ function rateLimitMessage(): string | null {
 
 async function handleSubmit() {
     // Email is optional — only the password is required to submit.
-    if (phase.value !== "idle" || !password.value) return;
+    tried.value = true;
+    if (phase.value !== "idle" || passwordValidation.value.submitDisabled) return;
+    if (emailValidation.value.submitDisabled) {
+        // 有值但格式非法：本地拦住，别把明显错的邮箱发给 CP。
+        localError.value = t(emailValidation.value.primaryIssue!.messageKey);
+        return;
+    }
     if (usernameInvalid.value) {
         // 不发请求：规则在客户端就能判定，没必要让用户等一次 400。
         localError.value = t("register.usernameInvalid");
         return;
     }
-    if (password.value !== confirmPassword.value) {
-        localError.value = t("common.passwordMismatch");
+    if (confirmValidation.value.submitDisabled) {
+        localError.value = t(confirmValidation.value.primaryIssue!.messageKey);
         return;
     }
     phase.value = "submitting";
@@ -105,9 +138,17 @@ async function handleSubmit() {
                         type="text"
                         name="email"
                         autocomplete="email"
+                        data-form-field="email.optional"
                         :disabled="busy"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
                     />
+                    <p
+                        v-if="emailValidation.showError"
+                        data-testid="register-email-invalid"
+                        class="mt-1 text-xs text-destructive"
+                    >
+                        {{ t(emailValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1" for="username">{{
@@ -119,6 +160,7 @@ async function handleSubmit() {
                         type="text"
                         name="username"
                         autocomplete="username"
+                        data-form-field="username"
                         :disabled="busy"
                         :placeholder="t('register.usernameHint')"
                         :aria-invalid="usernameInvalid"
@@ -145,9 +187,17 @@ async function handleSubmit() {
                         type="password"
                         name="password"
                         autocomplete="new-password"
+                        data-form-field="password.required"
                         :disabled="busy"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
                     />
+                    <p
+                        v-if="passwordValidation.showError"
+                        data-testid="register-password-invalid"
+                        class="mt-1 text-xs text-destructive"
+                    >
+                        {{ t(passwordValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1" for="confirmPassword">{{
@@ -156,6 +206,7 @@ async function handleSubmit() {
                     <input
                         id="confirmPassword"
                         v-model="confirmPassword"
+                        data-form-field="password.confirmMatch"
                         type="password"
                         name="confirmPassword"
                         autocomplete="new-password"
@@ -163,8 +214,8 @@ async function handleSubmit() {
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-60"
                         :class="passwordMismatch ? 'ring-1 ring-destructive' : ''"
                     />
-                    <p v-if="passwordMismatch" class="text-xs text-destructive mt-1">
-                        {{ t("common.passwordMismatch") }}
+                    <p v-if="confirmValidation.showError" class="text-xs text-destructive mt-1">
+                        {{ t(confirmValidation.primaryIssue!.messageKey) }}
                     </p>
                 </div>
 
@@ -172,7 +223,14 @@ async function handleSubmit() {
 
                 <button
                     type="submit"
-                    :disabled="busy || !password || passwordMismatch"
+                    :disabled="
+                        busy ||
+                        !password ||
+                        passwordMismatch ||
+                        passwordValidation.submitDisabled ||
+                        emailValidation.submitDisabled ||
+                        usernameInvalid
+                    "
                     class="w-full px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity"
                 >
                     {{

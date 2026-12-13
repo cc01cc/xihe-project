@@ -42,7 +42,16 @@ const shortId = (value: string | null | undefined): string => crockfordShortId(v
             {{ t("settings.authorizationOverview.explain.note") }}
         </p>
 
-        <form class="flex flex-wrap items-end gap-2" @submit.prevent="emit('run')">
+        <!--
+            查询过滤表单：输入只拼 explain 查询参数（actionClassRequired / resource），没有逐字段校验
+            规则，非法值由 CP 的 explain 接口报回。按 `scripts/check-form-validation.mjs:15-16` 的
+            判据显式标 `data-form-kind="filter"`，门跳过其子树。
+        -->
+        <form
+            class="flex flex-wrap items-end gap-2"
+            data-form-kind="filter"
+            @submit.prevent="emit('run')"
+        >
             <label class="space-y-1">
                 <span class="block text-xs text-muted-foreground">
                     {{ t("settings.authorizationOverview.explain.actionClass") }}

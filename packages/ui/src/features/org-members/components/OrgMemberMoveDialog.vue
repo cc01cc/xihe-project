@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useT } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
 import { Button } from "../../../components/ui/button";
 import {
     Dialog,
@@ -35,6 +36,11 @@ const emit = defineEmits<{
 
 const t = useT();
 const target = ref("");
+/** 未选目标单元 = 「必填未填」：用通用族 select.required，不另编一条产品规则。 */
+const tried = ref(false);
+const targetValidation = computed(() =>
+    validateField("select.required", target.value, { touched: tried.value }),
+);
 
 watch(
     () => props.open,
@@ -46,7 +52,8 @@ watch(
 );
 
 function confirm(): void {
-    if (!target.value) return;
+    tried.value = true;
+    if (targetValidation.value.submitDisabled) return;
     emit("confirm", target.value);
 }
 </script>
@@ -66,7 +73,7 @@ function confirm(): void {
             <p v-else-if="unitChoicesState === 'error'" class="text-sm text-destructive">
                 {{ t("orgMembers.batchMoveLoadFailed") }}
             </p>
-            <Select v-else v-model="target">
+            <Select v-else v-model="target" data-form-field="select.required">
                 <SelectTrigger class="w-full" data-testid="org-member-move-target">
                     <SelectValue :placeholder="t('orgMembers.batchMoveTarget')" />
                 </SelectTrigger>
@@ -77,6 +84,9 @@ function confirm(): void {
                 </SelectContent>
             </Select>
             <p class="text-xs text-muted-foreground">{{ t("orgMembers.batchMoveHint") }}</p>
+            <p v-if="targetValidation.showError" class="text-xs text-destructive">
+                {{ t(targetValidation.primaryIssue!.messageKey) }}
+            </p>
             <p v-if="problem" class="font-mono text-xs break-words text-destructive">
                 {{ problem }}
             </p>
@@ -91,7 +101,7 @@ function confirm(): void {
                 </Button>
                 <Button
                     type="button"
-                    :disabled="busy || !target"
+                    :disabled="busy || targetValidation.submitDisabled"
                     data-testid="org-member-move-confirm"
                     @click="confirm"
                 >

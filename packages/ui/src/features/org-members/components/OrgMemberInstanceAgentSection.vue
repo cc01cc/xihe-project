@@ -9,6 +9,7 @@ import {
     type ApiOrgUnitMember,
 } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { validateField } from "../../../lib/formValidation";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { useInstanceWriteGate } from "../../../composables/useInstanceWriteGate";
 import AgentPrincipalDetailDrawer, {
@@ -52,6 +53,18 @@ const actionName = ref("");
 const actionDescription = ref("");
 const actionBusy = ref(false);
 const actionError = ref("");
+/**
+ * 两个字段共用一次提交尝试标记：模板名 / 描述都只在点提交后才显示红字。
+ * 名称只判「必填 + 长度 + 控制字符」：CP 的模板表名称只要求非空（TEXT 列），
+ * clone 分支另走 NameFormat，同一格同时喂两条契约 ⇒ 取两者都能满足的通用档。
+ */
+const tried = ref(false);
+const actionNameValidation = computed(() =>
+    validateField("text.required.medium", actionName.value, { touched: tried.value }),
+);
+const actionDescriptionValidation = computed(() =>
+    validateField("text.optional.medium", actionDescription.value, { touched: tried.value }),
+);
 
 function isPrincipalNotFound(cause: unknown): boolean {
     return cause instanceof ApiError && cause.problem.code === "AGENT_PRINCIPAL_NOT_FOUND";
@@ -153,6 +166,7 @@ function openAction(kind: "clone" | "save-as-template"): void {
     if (!row || skillsGateState.value !== "allowed") return;
     actionOpen.value = kind;
     actionError.value = "";
+    tried.value = false;
     actionName.value =
         kind === "clone" ? t("agentTemplates.cloneTitle") : t("agentTemplates.saveAsTitle");
     actionDescription.value = "";
@@ -171,8 +185,12 @@ async function confirmAction(): Promise<void> {
         actionError.value = t("agentTemplates.actionForbidden");
         return;
     }
-    if (!actionName.value.trim()) {
-        actionError.value = t("agentTemplates.pickerRequired");
+    tried.value = true;
+    // 名称与描述都只在点提交后才显示红字；非法值时保留窗口，不发必然 400 的请求。
+    if (
+        actionNameValidation.value.submitDisabled ||
+        actionDescriptionValidation.value.submitDisabled
+    ) {
         return;
     }
     actionBusy.value = true;
@@ -390,9 +408,17 @@ async function confirmAction(): Promise<void> {
                     <Input
                         id="agent-template-action-name"
                         v-model="actionName"
+                        data-form-field="text.required.medium"
                         data-testid="agent-template-action-name"
                         :disabled="actionBusy"
                     />
+                    <p
+                        v-if="actionNameValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="agent-template-action-name-error"
+                    >
+                        {{ t(actionNameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div v-if="actionOpen === 'save-as-template'" class="space-y-3">
                     <div class="space-y-1">
@@ -402,9 +428,17 @@ async function confirmAction(): Promise<void> {
                         <Input
                             id="agent-template-action-description"
                             v-model="actionDescription"
+                            data-form-field="text.optional.medium"
                             data-testid="agent-template-action-description"
                             :disabled="actionBusy"
                         />
+                        <p
+                            v-if="actionDescriptionValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="agent-template-action-description-error"
+                        >
+                            {{ t(actionDescriptionValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
                     <p class="text-xs text-muted-foreground">
                         {{ t("agentTemplates.saveAsScopeHint") }}
@@ -436,7 +470,11 @@ async function confirmAction(): Promise<void> {
                 </Button>
                 <Button
                     type="button"
-                    :disabled="actionBusy || !actionName.trim()"
+                    :disabled="
+                        actionBusy ||
+                        actionNameValidation.submitDisabled ||
+                        actionDescriptionValidation.submitDisabled
+                    "
                     data-testid="agent-template-action-confirm"
                     @click="void confirmAction()"
                 >

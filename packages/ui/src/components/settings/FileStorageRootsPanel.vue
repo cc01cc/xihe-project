@@ -4,6 +4,7 @@ import { useT } from "@/i18n/useT";
 import { Plus, Trash2 } from "@lucide/vue";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { validateField } from "../../lib/formValidation";
 import { formatFileSize } from "../../lib/fileSize";
 import {
     manifestPathKey,
@@ -35,6 +36,19 @@ const localError = ref<string | null>(null);
 const newRootAvailable = computed(() =>
     props.roots.every((root) => root.rootId.trim() !== newRootId.value.trim()),
 );
+/**
+ * 两个新增字段接入共享校验器：rootId 必填 + ≤64（字符集/首字符仍由本文件既有的 ROOT_ID 正则预检）；
+ * path 只判「必填 + 长度档 + 控制字符」——根路径形态（盘符 / 绝对路径 / 不得含 ..）是产品判据，
+ * 仍走既有 overlapsExistingRoot 与路径正则。
+ */
+const tried = ref(false);
+const rootIdValidation = computed(() =>
+    validateField("text.required.short", newRootId.value, { touched: tried.value }),
+);
+const pathValidation = computed(() =>
+    validateField("text.required.long", newPath.value, { touched: tried.value }),
+);
+const formDisabled = computed(() => !rootIdValidation.value.valid || !pathValidation.value.valid);
 
 function overlapsExistingRoot(path: string): boolean {
     const candidate = manifestPathKey(path);
@@ -50,6 +64,7 @@ function overlapsExistingRoot(path: string): boolean {
 }
 
 function addRoot() {
+    tried.value = true;
     if (props.readonly) return;
     const rootId = newRootId.value.trim();
     const path = normalizeManifestPath(newPath.value);
@@ -75,6 +90,7 @@ function addRoot() {
         localError.value = t("files.storage.issuePath", { index: props.roots.length + 1 });
         return;
     }
+    if (formDisabled.value) return;
     localError.value = null;
     emit("add", {
         rootId,
@@ -155,7 +171,14 @@ function removeRoot(root: ManifestStorageRoot) {
                 <span class="mb-1 block text-muted-foreground">
                     {{ t("files.storage.newRootId") }}
                 </span>
-                <Input v-model="newRootId" data-testid="file-storage-new-root-id" />
+                <Input
+                    v-model="newRootId"
+                    data-form-field="text.required.short"
+                    data-testid="file-storage-new-root-id"
+                />
+                <p v-if="rootIdValidation.showError" class="text-xs text-destructive">
+                    {{ t(rootIdValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="min-w-0 text-xs">
                 <span class="mb-1 block text-muted-foreground">
@@ -163,16 +186,22 @@ function removeRoot(root: ManifestStorageRoot) {
                 </span>
                 <Input
                     v-model="newPath"
+                    data-form-field="text.required.long"
                     class="font-mono"
                     :placeholder="t('files.storage.pathPlaceholder')"
                     data-testid="file-storage-new-path"
                 />
+                <p v-if="pathValidation.showError" class="text-xs text-destructive">
+                    {{ t(pathValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <div class="flex items-end">
                 <Button
                     type="submit"
                     variant="outline"
-                    :disabled="readonly || !newRootId.trim() || !newPath.trim()"
+                    :disabled="
+                        readonly || !newRootId.trim() || !newPath.trim() || (tried && formDisabled)
+                    "
                     data-testid="file-storage-add-root"
                 >
                     <Plus class="size-4" aria-hidden="true" />

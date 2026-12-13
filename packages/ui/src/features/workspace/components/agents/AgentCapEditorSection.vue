@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { toRef } from "vue";
+import { computed, ref, toRef } from "vue";
 import { useT } from "@/i18n/useT";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
+import { validateField } from "../../../../lib/formValidation";
 import { shortId } from "../../../../lib/shortId";
 import {
     Select,
@@ -41,7 +42,22 @@ const togglePermission = props.panel.togglePermission;
 const setPermissionResource = props.panel.setPermissionResource;
 const saveCap = props.panel.saveCap;
 const atomDisplayLabel = props.panel.atomDisplayLabel;
+/**
+ * 权限模式是两个 radio 拼成的必选枚举（inherit / explicit）：走通用 `select.required`。
+ * 取值域由 CP 契约锁定，共享表只判「有没有选」。
+ */
+const tried = ref(false);
+const capModeValidation = computed(() =>
+    validateField("select.required", capMode.value, { touched: tried.value }),
+);
 const actionClasses = ["read", "write", "delete", "exec", "network", "credential"] as const;
+
+/** 保存入口：置位 tried 后交给 panel，非法值挡在提交前。 */
+function saveCapChecked(): void {
+    tried.value = true;
+    if (capModeValidation.value.submitDisabled) return;
+    saveCap(props.agent);
+}
 </script>
 
 <template>
@@ -171,6 +187,7 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
             <label class="flex items-center gap-1.5 text-xs">
                 <input
                     v-model="capMode"
+                    data-form-field="select.required"
                     type="radio"
                     value="inherit"
                     :data-testid="`workspace-agent-cap-mode-inherit-${agent.principalId}`"
@@ -180,6 +197,7 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
             <label class="flex items-center gap-1.5 text-xs">
                 <input
                     v-model="capMode"
+                    data-form-field="select.required"
                     type="radio"
                     value="explicit"
                     :data-testid="`workspace-agent-cap-mode-explicit-${agent.principalId}`"
@@ -187,6 +205,13 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                 {{ t("workspace.agentCapExplicit") }}
             </label>
         </div>
+        <p
+            v-if="capModeValidation.showError"
+            class="text-xs text-destructive"
+            :data-testid="`workspace-agent-cap-mode-error-${agent.principalId}`"
+        >
+            {{ t(capModeValidation.primaryIssue!.messageKey) }}
+        </p>
         <p
             v-if="capMode === 'inherit'"
             :data-testid="`workspace-agent-cap-inherit-hint-${agent.principalId}`"
@@ -359,8 +384,13 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                 type="button"
                 :data-testid="`workspace-agent-save-cap-${agent.principalId}`"
                 class="rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground disabled:opacity-50"
-                :disabled="saving || canManageWorkspaceAgents !== true || !!capExceedsActorError"
-                @click="saveCap(agent)"
+                :disabled="
+                    saving ||
+                    canManageWorkspaceAgents !== true ||
+                    !!capExceedsActorError ||
+                    capModeValidation.submitDisabled
+                "
+                @click="saveCapChecked"
             >
                 {{ t("workspace.saveAgentCap") }}
             </button>

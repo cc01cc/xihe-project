@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore } from "../../stores/config";
+import { validateField } from "../../lib/formValidation";
 import { safeRedirect } from "../../router/safeRedirect";
 import { defaultWorkspacePath } from "./workspaceLanding";
 import { Sun } from "@lucide/vue";
@@ -24,6 +25,21 @@ const identifier = ref(""),
 /** 错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
+
+/**
+ * 登录标识符 = 邮箱**或**用户名（CP 对含 `@` 的走邮箱、否则走用户名），两条具名规则都不适用：
+ * `username` 会把合法邮箱判错，`email.required` 会把合法用户名判错。故用通用长档，只判
+ * 「必填 + 无控制字符 + 长度上限」，不发明格式判据；口令不做判定（共享规则表无口令策略）。
+ */
+const tried = ref(false);
+const identifierValidation = computed(() =>
+    validateField("text.required.long", identifier.value, { touched: tried.value }),
+);
+/** 口令只判「非空 + 无不可见控制字符」，不做长度/复杂度判定（`password.required` 不 trim，
+ *  提交值仍是原始口令）。 */
+const passwordValidation = computed(() =>
+    validateField("password.required", password.value, { touched: tried.value }),
+);
 
 function rateLimitMessage(): string | null {
     if (auth.lastError?.code !== "AUTH_RATE_LIMITED") return null;
@@ -63,7 +79,15 @@ async function enterWorkspace() {
 }
 
 async function handleSubmit() {
-    if (phase.value !== "idle" || !identifier.value || !password.value) return;
+    tried.value = true;
+    if (
+        phase.value !== "idle" ||
+        !identifier.value ||
+        !password.value ||
+        identifierValidation.value.submitDisabled ||
+        passwordValidation.value.submitDisabled
+    )
+        return;
     phase.value = "submitting";
     errorMsg.value = null;
     const ok = await auth.login(identifier.value, password.value);
@@ -101,11 +125,19 @@ async function handleSubmit() {
                         type="text"
                         name="identifier"
                         autocomplete="username"
+                        data-form-field="text.required.long"
                         :disabled="busy"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
                     />
                     <p class="mt-1 text-xs text-muted-foreground">
                         {{ t("login.identifierHint") }}
+                    </p>
+                    <p
+                        v-if="identifierValidation.showError"
+                        class="mt-1 text-xs text-destructive"
+                        data-testid="login-identifier-error"
+                    >
+                        {{ t(identifierValidation.primaryIssue!.messageKey) }}
                     </p>
                 </div>
                 <div>
@@ -118,9 +150,17 @@ async function handleSubmit() {
                         type="password"
                         name="password"
                         autocomplete="current-password"
+                        data-form-field="password.required"
                         :disabled="busy"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
                     />
+                    <p
+                        v-if="passwordValidation.showError"
+                        class="mt-1 text-xs text-destructive"
+                        data-testid="login-password-error"
+                    >
+                        {{ t(passwordValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <!--
                     禁用观感不靠整行 opacity，且文字色**按分支给全**。
@@ -141,7 +181,13 @@ async function handleSubmit() {
                             ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
                             : 'bg-muted-foreground/30 text-muted-foreground'
                     "
-                    :disabled="!identifier || !password || busy"
+                    :disabled="
+                        !identifier ||
+                        !password ||
+                        busy ||
+                        identifierValidation.submitDisabled ||
+                        passwordValidation.submitDisabled
+                    "
                 >
                     {{
                         phase === "submitting"

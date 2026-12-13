@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { validateField } from "../../lib/formValidation";
 import { useT, widenTranslate } from "@/i18n/useT";
 import {
     api,
@@ -79,6 +80,13 @@ const subjectQuery = ref(""),
     subjectSearching = ref(false);
 const selectedSubject = ref<ApiAdminUser | null>(null),
     selectedRoleId = ref("");
+/**
+ * 成员检索框：视图过滤，无提交动作。接通用族可选文本判据只为输入卫生，不参与提交门控。
+ */
+const subjectQueryTried = ref(false);
+const subjectQueryValidation = computed(() =>
+    validateField("text.optional.medium", subjectQuery.value, { touched: subjectQueryTried.value }),
+);
 
 /**
  * 搜索结果一次最多回 11 个账号，Select 弹层宽度跟着 `min-w-56` 的触发器走，
@@ -493,11 +501,15 @@ defineExpose({ load });
                 {{ t("settings.presetsBindingsSubjectSearch") }}
                 <Input
                     v-model="subjectQuery"
+                    data-form-field="text.optional.medium"
                     data-testid="preset-bindings-subject-query"
                     class="w-56"
                     :placeholder="t('settings.presetsBindingsSubjectSearchPlaceholder')"
                     @keyup.enter="searchSubjects"
                 />
+                <p v-if="subjectQueryValidation.showError" class="text-xs text-destructive">
+                    {{ t(subjectQueryValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <Button
                 variant="outline"

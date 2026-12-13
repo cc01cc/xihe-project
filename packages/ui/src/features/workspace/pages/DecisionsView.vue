@@ -13,6 +13,7 @@ import {
     presentLocalError,
     type ErrorPresentation,
 } from "../../../lib/errorMessages";
+import { validateField, type FormFieldRuleId } from "../../../lib/formValidation";
 import { shortId } from "../../../lib/shortId";
 import { focusIdFor, parseFocusTarget } from "../../../lib/entityRoutes";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
@@ -182,6 +183,23 @@ const form = ref({
     deferUntil: "",
 });
 
+const tried = ref(false);
+/** 一字段一行：ruleId + 取值；错误行按字段名取 showError / primaryIssue。 */
+const fieldCheck = (ruleId: FormFieldRuleId, read: () => string) =>
+    computed(() => validateField(ruleId, read(), { touched: tried.value }));
+const checks = {
+    title: fieldCheck("text.required.medium", () => form.value.title),
+    projectKey: fieldCheck("text.optional.medium", () => form.value.projectKey),
+    visibility: fieldCheck("select.required", () => form.value.visibility),
+    revisit: fieldCheck("text.optional.medium", () => form.value.revisitWhen),
+    summary: fieldCheck("textarea.required.20000", () => form.value.summary),
+    refs: fieldCheck("textarea.optional.2000", () => form.value.refs),
+    replaces: fieldCheck("textarea.optional.2000", () => form.value.replaces),
+    evidence: fieldCheck("textarea.optional.20000", () => form.value.evidence),
+    options: fieldCheck("textarea.optional.20000", () => form.value.options),
+};
+const submitGate = computed(() => Object.values(checks).some((c) => c.value.submitDisabled));
+
 const counts = computed(() => ({
     pending: decisions.value?.filter((row) => row.status === "proposed").length ?? 0,
     unfulfilled:
@@ -253,11 +271,9 @@ function toIso(value: string): string | null {
 }
 
 async function createDecision(): Promise<void> {
+    tried.value = true;
     createError.value = "";
-    if (!form.value.title.trim() || !form.value.summary.trim()) {
-        createError.value = copy.value.required;
-        return;
-    }
+    if (submitGate.value) return;
     createBusy.value = true;
     try {
         await request(`/workspaces/${encodeURIComponent(workspaceId.value)}/decisions`, {
@@ -515,22 +531,39 @@ onMounted(() => {
                     <span>{{ copy.createTitle }}</span>
                     <input
                         v-model="form.title"
+                        data-form-field="text.required.medium"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                         maxlength="200"
                     />
+                    <p
+                        v-if="checks.title.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-title-error"
+                    >
+                        {{ t(checks.title.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.projectKeyField }}</span>
                     <input
                         v-model="form.projectKey"
+                        data-form-field="text.optional.medium"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                         maxlength="80"
                     />
+                    <p
+                        v-if="checks.projectKey.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-project-key-error"
+                    >
+                        {{ t(checks.projectKey.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.visibility }}</span>
                     <select
                         v-model="form.visibility"
+                        data-form-field="select.required"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     >
                         <option value="workspace">{{ copy.workspace }}</option>
@@ -541,47 +574,102 @@ onMounted(() => {
                     <span>{{ copy.revisitField }}</span>
                     <input
                         v-model="form.revisitWhen"
+                        data-form-field="text.optional.medium"
                         type="datetime-local"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     />
+                    <p
+                        v-if="checks.visibility.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-visibility-error"
+                    >
+                        {{ t(checks.visibility.value.primaryIssue!.messageKey) }}
+                    </p>
+                    <p
+                        v-if="checks.revisit.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-revisit-error"
+                    >
+                        {{ t(checks.revisit.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
             </div>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ copy.summary }}</span>
                 <textarea
                     v-model="form.summary"
+                    data-form-field="textarea.required.20000"
                     class="min-h-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                     maxlength="20000"
                 />
+                <p
+                    v-if="checks.summary.value.showError"
+                    class="text-xs text-destructive"
+                    data-testid="decisions-form-summary-error"
+                >
+                    {{ t(checks.summary.value.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <div class="grid gap-3 sm:grid-cols-2">
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.refsField }}</span>
                     <textarea
                         v-model="form.refs"
+                        data-form-field="textarea.optional.2000"
                         class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                     />
+                    <p
+                        v-if="checks.refs.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-refs-error"
+                    >
+                        {{ t(checks.refs.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.replacesField }}</span>
                     <textarea
                         v-model="form.replaces"
+                        data-form-field="textarea.optional.2000"
                         class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
                     />
+                    <p
+                        v-if="checks.replaces.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-replaces-error"
+                    >
+                        {{ t(checks.replaces.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.evidenceField }}</span>
                     <textarea
                         v-model="form.evidence"
+                        data-form-field="textarea.optional.20000"
                         class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 text-xs"
                     />
+                    <p
+                        v-if="checks.evidence.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-evidence-error"
+                    >
+                        {{ t(checks.evidence.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="flex flex-col gap-1 text-xs">
                     <span>{{ copy.optionsField }}</span>
                     <textarea
                         v-model="form.options"
+                        data-form-field="textarea.optional.20000"
                         class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 text-xs"
                     />
+                    <p
+                        v-if="checks.options.value.showError"
+                        class="text-xs text-destructive"
+                        data-testid="decisions-form-options-error"
+                    >
+                        {{ t(checks.options.value.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
             </div>
             <p v-if="createError" class="text-xs text-destructive" role="alert">
@@ -591,7 +679,12 @@ onMounted(() => {
                 <Button variant="ghost" size="sm" @click="showCreate = false">{{
                     copy.cancel
                 }}</Button>
-                <Button size="sm" :disabled="createBusy" @click="createDecision">
+                <Button
+                    size="sm"
+                    :disabled="createBusy || submitGate"
+                    data-testid="decisions-form-save"
+                    @click="createDecision"
+                >
                     {{ createBusy ? copy.saving : copy.save }}
                 </Button>
             </div>

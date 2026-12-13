@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useT } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
 import {
     ArrowDown,
     ArrowUp,
@@ -61,6 +62,16 @@ const keyboardActive = ref(-1);
 /** 「面板设置」内联区：展开时显示钉住开关 / 排序 / 重置。 */
 const listOpen = ref(false);
 const customizing = ref(false);
+
+/**
+ * 搜索词是可选自由文本：接通用 `text.optional.long`（禁控制字符 + ≤2000 码点）。
+ * 本组件没有提交动作（输入即过滤，Enter 直接开面板），所以只接「标记 + 错误行」，
+ * 不参与任何提交门控 —— 没有按钮可用作门控承载点。
+ */
+const tried = ref(false);
+const queryValidation = computed(() =>
+    validateField("text.optional.long", query.value, { touched: tried.value }),
+);
 
 const searchTerm = computed(() => query.value.trim().toLocaleLowerCase());
 /**
@@ -220,6 +231,7 @@ onBeforeUnmount(() => {
                 <input
                     ref="searchRef"
                     v-model="query"
+                    data-form-field="text.optional.long"
                     type="text"
                     autocomplete="off"
                     role="combobox"
@@ -236,6 +248,13 @@ onBeforeUnmount(() => {
                     @keydown="onSearchKeydown"
                 />
             </label>
+            <p
+                v-if="queryValidation.showError"
+                class="text-xs text-destructive"
+                data-testid="dock-panel-picker-search-error"
+            >
+                {{ t(queryValidation.primaryIssue!.messageKey) }}
+            </p>
 
             <!-- 后果说明压缩成一行，紧跟搜索框（不再是独立成段的两件事）。 -->
             <p class="text-sm text-muted-foreground" data-testid="dock-panel-picker-hint">

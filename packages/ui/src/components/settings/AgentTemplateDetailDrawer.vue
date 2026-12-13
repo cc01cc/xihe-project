@@ -12,6 +12,7 @@ import {
 } from "../../composables/api";
 import { formatDate } from "../../lib/dateFormat";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -268,6 +269,14 @@ async function refreshAll() {
 
 const createOpen = ref(false);
 const createName = ref("");
+/**
+ * 克隆名走通用族「必填 + ≤64」：本抽屉既有行为接受带空格的名字（CP 是权威判定），
+ * 接 `principal.name` 会把这些名字在本地先拦掉 —— 那是改提交语义，不是接线。
+ */
+const createTried = ref(false);
+const createNameValidation = computed(() =>
+    validateField("text.required.short", createName.value, { touched: createTried.value }),
+);
 const creating = ref(false);
 const createError = ref<ErrorPresentation | null>(null);
 
@@ -278,9 +287,11 @@ function openCreate() {
 }
 
 async function submitCreate() {
+    createTried.value = true;
     if (creating.value || props.readonly) return;
     const name = createName.value.trim();
     if (!name || !template.value) return;
+    if (createNameValidation.value.submitDisabled) return;
     creating.value = true;
     createError.value = null;
     try {
@@ -303,6 +314,15 @@ async function submitCreate() {
 
 const syncOpen = ref(false);
 const syncPrincipalId = ref("");
+/**
+ * 目标 Agent 的 id 输入是**查找框**（@change 即取快照，没有提交动作）：
+ * 只接输入卫生判据（可选文本 / 长度 / 控制字符），不参与任何提交门控。
+ * 没有「UUID 格式」规则可接 —— 记作规则缺口，不硬凑。
+ */
+const syncTried = ref(false);
+const syncPrincipalIdValidation = computed(() =>
+    validateField("text.optional.medium", syncPrincipalId.value, { touched: syncTried.value }),
+);
 const syncLoading = ref(false);
 const syncError = ref<ErrorPresentation | null>(null);
 const syncSnapshot = ref<Record<string, unknown> | null>(null);
@@ -747,10 +767,14 @@ watch(
                 <span class="text-xs text-muted-foreground">{{ t(`${K}cloneName`) }}</span>
                 <input
                     v-model="createName"
+                    data-form-field="text.required.short"
                     data-testid="agent-template-create-name"
                     class="mt-1 w-full rounded border bg-background px-2 py-1.5 text-sm"
                     :aria-label="t(`${K}cloneName`)"
                 />
+                <p v-if="createNameValidation.showError" class="text-xs text-destructive">
+                    {{ t(createNameValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <p class="text-xs text-muted-foreground">{{ t(`${K}noCopyNotice`) }}</p>
             <div
@@ -773,7 +797,9 @@ watch(
                 <Button
                     type="button"
                     data-testid="agent-template-create-confirm"
-                    :disabled="creating || !createName.trim()"
+                    :disabled="
+                        creating || !createName.trim() || createNameValidation.submitDisabled
+                    "
                     @click="submitCreate"
                 >
                     <LoaderCircle v-if="creating" aria-hidden="true" />
@@ -793,11 +819,15 @@ watch(
                 <span class="text-xs text-muted-foreground">{{ t(`${K}syncTargetLabel`) }}</span>
                 <input
                     v-model="syncPrincipalId"
+                    data-form-field="text.optional.medium"
                     data-testid="agent-template-sync-target"
                     class="mt-1 w-full rounded border bg-background px-2 py-1.5 font-mono text-xs"
                     :aria-label="t(`${K}syncTargetLabel`)"
                     @change="loadSyncTarget"
                 />
+                <p v-if="syncPrincipalIdValidation.showError" class="text-xs text-destructive">
+                    {{ t(syncPrincipalIdValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <div
                 v-if="syncLoading"

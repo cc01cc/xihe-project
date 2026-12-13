@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { Check, Upload, X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
@@ -8,6 +8,7 @@ import DialogTitle from "../../../components/ui/dialog/DialogTitle.vue";
 import { useWorkspaceStore } from "../stores/workspace";
 import { useT } from "@/i18n/useT";
 import { formatFileSize } from "../../../lib/fileSize";
+import { validateField } from "../../../lib/formValidation";
 
 const t = useT();
 
@@ -16,6 +17,24 @@ const ws = useWorkspaceStore(),
     isDragOver = ref(false),
     splitPreference = ref(true);
 const fileInput = ref<HTMLInputElement | null>(null);
+
+/**
+ * 目标目录可选（空 = 传到当前目录）：走通用 `text.optional.long`（禁控制字符 + ≤2000）。
+ * `splitPreference` 是可选布尔勾选，规则族没有布尔档，**不接入**（见汇报缺口）。
+ */
+const tried = ref(false);
+const targetDirValidation = computed(() =>
+    validateField("text.optional.long", targetDir.value, { touched: tried.value }),
+);
+/**
+ * 可选布尔开关（是否自动拆分大 PDF）：显式投影 "true"/"false" 走 boolean.required 的类型判据，
+ * 只要求「是个布尔」、不引入「必须勾选」的语义（勾/不勾都合法）。
+ */
+const splitPreferenceValidation = computed(() =>
+    validateField("boolean.required", splitPreference.value ? "true" : "false", {
+        touched: tried.value,
+    }),
+);
 
 const hasLargePdf = ref(false);
 
@@ -47,6 +66,8 @@ function removeItem(index: number) {
 }
 
 async function handleImport() {
+    tried.value = true;
+    if (targetDirValidation.value.submitDisabled) return;
     await ws.executeUpload(
         targetDir.value,
         splitPreference.value,
@@ -131,15 +152,24 @@ function handleCancel() {
                 }}</label>
                 <input
                     v-model="targetDir"
+                    data-form-field="text.optional.long"
                     class="w-full mt-1 px-2 py-1 text-sm rounded border bg-background"
                     :placeholder="t('files.importTargetDirPlaceholder')"
                 />
+                <p
+                    v-if="targetDirValidation.showError"
+                    class="text-xs text-destructive"
+                    data-testid="import-target-dir-error"
+                >
+                    {{ t(targetDirValidation.primaryIssue!.messageKey) }}
+                </p>
             </div>
 
             <div v-if="hasLargePdf" class="mt-2 flex items-center gap-2 text-xs">
                 <input
                     id="split-pdf"
                     v-model="splitPreference"
+                    data-form-field="boolean.required"
                     type="checkbox"
                     class="accent-primary"
                 />
@@ -147,6 +177,14 @@ function handleCancel() {
                     {{ t("files.importAutoSplitPdf") }}
                 </label>
             </div>
+
+            <p
+                v-if="splitPreferenceValidation.showError"
+                class="text-xs text-destructive"
+                data-testid="import-split-preference-error"
+            >
+                {{ t(splitPreferenceValidation.primaryIssue!.messageKey) }}
+            </p>
 
             <div class="flex justify-end gap-2 mt-4">
                 <button
@@ -157,7 +195,11 @@ function handleCancel() {
                 </button>
                 <button
                     class="px-3 py-1.5 text-sm rounded bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                    :disabled="ws.uploadQueue.length === 0"
+                    :disabled="
+                        ws.uploadQueue.length === 0 ||
+                        targetDirValidation.submitDisabled ||
+                        splitPreferenceValidation.submitDisabled
+                    "
                     @click="handleImport"
                 >
                     {{ t("files.importAction") }}

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
+import { validateField } from "../../../lib/formValidation";
 import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import {
@@ -96,6 +97,37 @@ const mode = ref<WriteMode | null>(null),
     /** 工具条提示的色调：成功走中性色，缺选中走警示色。 */
     noticeOk = ref(false);
 
+/**
+ * 五个字段共用一次「提交尝试」标记：红字只在用户点过提交之后出现。
+ *
+ * <p>判据来源（不是猜测）：</p>
+ * <ul>
+ * <li>单元名：CP `OrgUnitWriteService.requireName` 只判「非空 + trim 后 ≤120」，
+ * 不套 `NameFormat`（那是 username / principal name 的规则），因此用通用档
+ * `text.required.medium`，120 的精确上限继续由输入框的 `maxlength` 承担。</li>
+ * <li>父单元 / 成员类型 / 待加角色：三处都是「必填选择」，用通用族 `select.required`。</li>
+ * <li>主体搜索词：可选文本，只受 `text.optional.medium`（trim / 无控制字符 / ≤200）约束。</li>
+ * </ul>
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.medium", name.value, { touched: tried.value }),
+);
+const parentChoiceValidation = computed(() =>
+    validateField("select.required", parentChoice.value, { touched: tried.value }),
+);
+const memberKindValidation = computed(() =>
+    validateField("select.required", memberKind.value, { touched: tried.value }),
+);
+/** 搜索词自己带着 `queryTried`：它的「提交」是重新检索，不该复用写操作那次 tried。 */
+const queryTried = ref(false);
+const queryCheck = computed(() =>
+    validateField("text.optional.medium", subjectQuery.value, { touched: queryTried.value }),
+);
+const rolePick = computed(() =>
+    validateField("select.required", roleAddId.value, { touched: tried.value }),
+);
+
 const writes = useOrgUnitWrites({
     onWritten: (kind) => emit("written", kind),
     callerId: () => auth.user?.id ?? null,
@@ -133,6 +165,8 @@ const busy = computed(() => writes.busy.value);
 const problem = computed(() => writes.problem.value);
 
 function resetTransient(): void {
+    tried.value = false;
+    queryTried.value = false;
     name.value = "";
     parentChoice.value = "__top__";
     memberKind.value = "human";
@@ -214,6 +248,9 @@ async function loadRemovableMembers(): Promise<void> {
 }
 
 async function loadSubjects(): Promise<void> {
+    queryTried.value = true;
+    // 搜索词非法（超长 / 控制字符）时不发检索请求：它是这一格的「提交」动作。
+    if (queryCheck.value.submitDisabled) return;
     subjectLoading.value = true;
     subjectError.value = "";
     try {
@@ -240,8 +277,9 @@ async function loadSubjects(): Promise<void> {
 }
 
 async function submitName(target: "create" | "rename"): Promise<void> {
-    const trimmed = name.value.trim();
-    if (!trimmed) return;
+    tried.value = true;
+    if (nameValidation.value.submitDisabled) return;
+    const trimmed = nameValidation.value.normalizedValue;
     const unit = props.unit;
     if (target === "create") {
         // R22：没有选中单元就没有父单元，建根需要更高权限 ⇒ 不发必然 403 的请求。
@@ -258,6 +296,8 @@ async function submitName(target: "create" | "rename"): Promise<void> {
 }
 
 async function submitMove(): Promise<void> {
+    tried.value = true;
+    if (parentChoiceValidation.value.submitDisabled) return;
     const unit = props.unit;
     if (!unit) return;
     const parentId = parentChoice.value === "__top__" ? null : parentChoice.value;
@@ -284,6 +324,8 @@ function toggleSubject(row: { id: string; label: string }, checked: boolean): vo
 
 /** R28 第一步：只落确认态，不发任何写请求。 */
 function submitAddMember(): void {
+    tried.value = true;
+    if (memberKindValidation.value.submitDisabled) return;
     if (!props.unit || subjectIds.value.length === 0) return;
     addConfirmPending.value = true;
 }
@@ -361,12 +403,16 @@ async function establishBaseline(): Promise<void> {
 }
 
 async function addRole(): Promise<void> {
+    tried.value = true;
+    if (rolePick.value.submitDisabled) return;
     const unit = props.unit;
-    if (!unit || !baseline.value || !roleAddId.value) return;
+    if (!unit || !baseline.value) return;
     const result = await writes.replaceRoleBindings(unit.id, [...baseline.value, roleAddId.value]);
     if (result.ok) {
         baseline.value = result.roleIds ?? [];
         roleAddId.value = "";
+        // 成功后清空选择器：不回显「必填未填」的红字，下一次添加重新从空开始。
+        tried.value = false;
     }
 }
 
@@ -466,9 +512,13 @@ defineExpose({ open, openForMember });
                         <Input
                             id="org-write-name"
                             v-model="name"
+                            data-form-field="text.required.medium"
                             data-testid="org-write-name"
                             maxlength="120"
                         />
+                        <p v-if="nameValidation.showError" class="text-xs text-destructive">
+                            {{ t(nameValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
 
                     <!-- R20：新建子单元时把「将挂在哪个单元」摆在界面上（只读，不可选） -->
@@ -493,7 +543,7 @@ defineExpose({ open, openForMember });
                     <!-- 搬移：新父单元 -->
                     <div v-if="mode === 'move'" class="space-y-2">
                         <Label for="org-write-parent">{{ t("orgMembers.writeParentLabel") }}</Label>
-                        <Select v-model="parentChoice">
+                        <Select v-model="parentChoice" data-form-field="select.required">
                             <SelectTrigger id="org-write-parent" data-testid="org-write-parent">
                                 <SelectValue />
                             </SelectTrigger>
@@ -513,6 +563,9 @@ defineExpose({ open, openForMember });
                         <p class="text-xs text-muted-foreground">
                             {{ t("orgMembers.writeParentScan") }}
                         </p>
+                        <p v-if="parentChoiceValidation.showError" class="text-xs text-destructive">
+                            {{ t(parentChoiceValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
 
                     <!-- 加成员：类型 + 主体 -->
@@ -524,6 +577,7 @@ defineExpose({ open, openForMember });
                                 }}</Label>
                                 <Select
                                     v-model="memberKind"
+                                    data-form-field="select.required"
                                     @update:model-value="onMemberKindChange"
                                 >
                                     <SelectTrigger
@@ -549,6 +603,7 @@ defineExpose({ open, openForMember });
                                 <Input
                                     id="org-write-search"
                                     v-model="subjectQuery"
+                                    data-form-field="text.optional.medium"
                                     data-testid="org-write-search"
                                     :placeholder="
                                         memberKind === 'agent_principal'
@@ -562,6 +617,9 @@ defineExpose({ open, openForMember });
                                     class="text-xs text-muted-foreground"
                                 >
                                     {{ t("orgMembers.writeSubjectAgents") }}
+                                </p>
+                                <p v-if="queryCheck.showError" class="text-xs text-destructive">
+                                    {{ t(queryCheck.primaryIssue!.messageKey) }}
                                 </p>
                             </div>
                             <div class="max-h-48 space-y-1 overflow-y-auto">
@@ -782,7 +840,7 @@ defineExpose({ open, openForMember });
                                     <Label for="org-write-role-add">{{
                                         t("orgMembers.writeRolesAdd")
                                     }}</Label>
-                                    <Select v-model="roleAddId">
+                                    <Select v-model="roleAddId" data-form-field="select.required">
                                         <SelectTrigger
                                             id="org-write-role-add"
                                             data-testid="org-write-role-add"
@@ -799,11 +857,14 @@ defineExpose({ open, openForMember });
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
+                                    <p v-if="rolePick.showError" class="text-xs text-destructive">
+                                        {{ t(rolePick.primaryIssue!.messageKey) }}
+                                    </p>
                                 </div>
                                 <Button
                                     type="button"
                                     data-testid="org-write-role-add-submit"
-                                    :disabled="busy || !roleAddId"
+                                    :disabled="busy || rolePick.submitDisabled"
                                     @click="addRole"
                                 >
                                     {{ t("orgMembers.writeSubmit") }}
@@ -865,7 +926,9 @@ defineExpose({ open, openForMember });
                         v-if="mode === 'create' || mode === 'rename'"
                         type="button"
                         data-testid="org-write-submit"
-                        :disabled="busy || !name.trim() || (mode === 'create' && !unit)"
+                        :disabled="
+                            busy || nameValidation.submitDisabled || (mode === 'create' && !unit)
+                        "
                         @click="submitName(mode)"
                     >
                         <LoaderCircle v-if="busy" class="mr-1 h-3 w-3" />
@@ -875,7 +938,7 @@ defineExpose({ open, openForMember });
                         v-else-if="mode === 'move'"
                         type="button"
                         data-testid="org-write-submit"
-                        :disabled="busy"
+                        :disabled="busy || parentChoiceValidation.submitDisabled"
                         @click="submitMove"
                     >
                         {{ busy ? t("orgMembers.writeBusy") : t("orgMembers.writeSubmit") }}

@@ -4550,6 +4550,7 @@ export type I18nKey =
     | "validation.nameAllowed"
     | "validation.nameTooLong"
     | "validation.numberInvalid"
+    | "validation.passwordPolicy"
     | "validation.pathTooLong"
     | "validation.principalNamePattern"
     | "validation.principalNameRequired"

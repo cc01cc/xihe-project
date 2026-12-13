@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { api, ApiError, type AgentTemplateSummary, request } from "../../composables/api";
 import { presentCauseError } from "../../lib/errorMessages";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { parseAgentTemplateLayerPayload } from "../../services/apiPayloadValidation";
 import { LayoutTemplate } from "@lucide/vue";
@@ -54,6 +55,27 @@ const editing = ref(false);
 const editDescription = ref("");
 const editSystemPrompt = ref("");
 const editToolMode = ref<"none" | "workspace">("none");
+/**
+ * 编辑表单的提交门控：三个字段走共享校验器。
+ * `systemPrompt` 借 `principal.systemPrompt` 的判据 —— 全表里只有它表达「系统提示词」这件事，
+ * 且上界与 CP 一致（65536）；通用族的 long 档只有 2000，会把正常长度的提示词误判成超长。
+ */
+const editTried = ref(false);
+const editDescriptionValidation = computed(() =>
+    validateField("text.optional.long", editDescription.value, { touched: editTried.value }),
+);
+const editSystemPromptValidation = computed(() =>
+    validateField("principal.systemPrompt", editSystemPrompt.value, { touched: editTried.value }),
+);
+const editToolModeValidation = computed(() =>
+    validateField("select.required", editToolMode.value, { touched: editTried.value }),
+);
+const editSubmitDisabled = computed(
+    () =>
+        !editDescriptionValidation.value.valid ||
+        !editSystemPromptValidation.value.valid ||
+        !editToolModeValidation.value.valid,
+);
 const saveError = ref("");
 const saveStatus = ref("");
 const pendingDeleteId = ref("");
@@ -172,11 +194,14 @@ function startEdit(template: TemplateRow): void {
 }
 
 async function saveEdit(): Promise<void> {
+    editTried.value = true;
     if (!selectedId.value || busy.value) return;
     if (!editSystemPrompt.value.trim()) {
         saveError.value = t("settings.agentTemplateRequired");
         return;
     }
+    // 既有「必填」文案先走；长度/控制字符等新判据由共享校验器兜住。
+    if (editSubmitDisabled.value) return;
     busy.value = true;
     saveError.value = "";
     saveStatus.value = "";
@@ -482,17 +507,25 @@ onMounted(() => {
                         <span>{{ t("settings.agentTemplateDescription") }}</span>
                         <input
                             v-model="editDescription"
+                            data-form-field="text.optional.long"
                             maxlength="500"
                             :aria-label="t('settings.agentTemplateDescription')"
                             data-testid="agent-template-edit-description"
                             class="w-full rounded border bg-background px-2 py-1 text-sm"
                             :disabled="busy"
                         />
+                        <p
+                            v-if="editDescriptionValidation.showError"
+                            class="text-xs text-destructive"
+                        >
+                            {{ t(editDescriptionValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </label>
                     <label class="block space-y-1 text-xs">
                         <span>{{ t("settings.agentTemplatePrompt") }}</span>
                         <textarea
                             v-model="editSystemPrompt"
+                            data-form-field="principal.systemPrompt"
                             required
                             rows="5"
                             :aria-label="t('settings.agentTemplatePrompt')"
@@ -500,10 +533,16 @@ onMounted(() => {
                             class="w-full rounded border bg-background px-2 py-1 text-sm"
                             :disabled="busy"
                         />
+                        <p
+                            v-if="editSystemPromptValidation.showError"
+                            class="text-xs text-destructive"
+                        >
+                            {{ t(editSystemPromptValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </label>
                     <label class="block space-y-1 text-xs">
                         <span>{{ t("settings.agentTemplateToolMode") }}</span>
-                        <Select v-model="editToolMode">
+                        <Select v-model="editToolMode" data-form-field="select.required">
                             <SelectTrigger
                                 :aria-label="t('settings.agentTemplateToolMode')"
                                 data-testid="agent-template-edit-tool-mode"
@@ -521,12 +560,15 @@ onMounted(() => {
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+                        <p v-if="editToolModeValidation.showError" class="text-xs text-destructive">
+                            {{ t(editToolModeValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </label>
                     <div class="flex flex-wrap gap-2">
                         <button
                             type="submit"
                             class="rounded bg-primary px-3 py-1.5 text-xs text-primary-foreground disabled:opacity-50"
-                            :disabled="busy"
+                            :disabled="busy || editSubmitDisabled"
                             data-testid="agent-template-edit-save"
                         >
                             {{ busy ? t("common.saving") : t("common.save") }}

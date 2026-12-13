@@ -17,6 +17,7 @@ import DialogFooter from "../ui/dialog/DialogFooter.vue";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
+import { validateField, type FieldValidation } from "../../lib/formValidation";
 import { Checkbox } from "../ui/checkbox";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
@@ -79,6 +80,43 @@ const title = computed(() =>
  * 只加一个 vendor 输入框，过滤逻辑是 name/displayName 的大小写不敏感子串匹配。
  */
 const atomQuery = ref("");
+
+/**
+ * 提交门控：文本字段全部走共享校验器。
+ * `atomQuery` 是「只过滤可见集」的视图操作，不是提交字段 —— 只接输入卫生判据，不进提交门控。
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.short", name.value, { touched: tried.value }),
+);
+const displayNameValidation = computed(() =>
+    validateField("text.required.short", displayName.value, { touched: tried.value }),
+);
+const descriptionValidation = computed(() =>
+    validateField("textarea.optional.2000", description.value, { touched: tried.value }),
+);
+const atomQueryValidation = computed(() =>
+    validateField("text.optional.medium", atomQuery.value, { touched: tried.value }),
+);
+/**
+ * 每行「资源前缀」的校验态（键 = 原子名）。只判长度/控制字符：**格式**仍由 CP 权威判，
+ * 本地不许先拦（否则 `INVALID_GRANT_RESOURCE` 的原文到不了用户）。
+ */
+const atomResourceIssues = computed<Record<string, FieldValidation>>(() => {
+    const out: Record<string, FieldValidation> = {};
+    for (const [atomName, resource] of Object.entries(atomResources)) {
+        out[atomName] = validateField("text.optional.medium", resource, { touched: tried.value });
+    }
+    return out;
+});
+/** 提交按钮禁用态：任一接入字段非法即禁用；视图过滤字段不在此列。 */
+const submitDisabled = computed(
+    () =>
+        !nameValidation.value.valid ||
+        !displayNameValidation.value.valid ||
+        !descriptionValidation.value.valid ||
+        Object.values(atomResourceIssues.value).some((issue) => issue.submitDisabled),
+);
 
 function matchesAtomQuery(atom: ApiPresetAtom): boolean {
     const query = atomQuery.value.trim().toLowerCase();
@@ -171,6 +209,7 @@ function storedResource(atomName: string): string {
 }
 
 function submit() {
+    tried.value = true;
     error.value = "";
     const trimmedName = name.value.trim();
     if (!props.preset && !trimmedName) {
@@ -185,6 +224,8 @@ function submit() {
         error.value = t("settings.presetsEditorAtomsRequired");
         return;
     }
+    // 既有必填文案先走（保持既有提示语），长度/控制字符等新判据由共享校验器兜住。
+    if (submitDisabled.value) return;
     // PATCH is partial: null means "unchanged". A system preset only ever sends the display name, so
     // the request cannot carry a forbidden field even if the template was tampered with.
     const payload: ApiPresetWrite = props.preset
@@ -225,28 +266,40 @@ defineExpose({ error });
                     {{ t("settings.presetsEditorName") }}
                     <Input
                         v-model="name"
+                        data-form-field="text.required.short"
                         data-testid="role-editor-name"
                         class="mt-1"
                         :disabled="isSystem"
                         :placeholder="t('settings.presetsEditorNamePlaceholder')"
                     />
+                    <p v-if="nameValidation.showError" class="text-xs text-destructive">
+                        {{ t(nameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="block text-xs text-muted-foreground">
                     {{ t("settings.presetsEditorDisplayName") }}
                     <Input
                         v-model="displayName"
+                        data-form-field="text.required.short"
                         data-testid="role-editor-display-name"
                         class="mt-1"
                     />
+                    <p v-if="displayNameValidation.showError" class="text-xs text-destructive">
+                        {{ t(displayNameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
                 <label class="block text-xs text-muted-foreground">
                     {{ t("settings.presetsEditorDescription") }}
                     <Textarea
                         v-model="description"
+                        data-form-field="textarea.optional.2000"
                         data-testid="role-editor-description"
                         class="mt-1"
                         rows="2"
                     />
+                    <p v-if="descriptionValidation.showError" class="text-xs text-destructive">
+                        {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
 
                 <p
@@ -271,11 +324,15 @@ defineExpose({ error });
                     <Input
                         v-model="atomQuery"
                         type="search"
+                        data-form-field="text.optional.medium"
                         class="mb-2 h-8 text-sm"
                         data-testid="role-editor-atom-search"
                         :placeholder="t('settings.presetsEditorAtomSearch')"
                         :aria-label="t('settings.presetsEditorAtomSearch')"
                     />
+                    <p v-if="atomQueryValidation.showError" class="text-xs text-destructive">
+                        {{ t(atomQueryValidation.primaryIssue!.messageKey) }}
+                    </p>
                     <p
                         v-if="noAtomMatches"
                         class="mb-2 text-xs text-muted-foreground"
@@ -362,6 +419,7 @@ defineExpose({ error });
                                     <div class="flex items-center gap-2">
                                         <Input
                                             v-model="atomResources[atom.name]"
+                                            data-form-field="text.optional.medium"
                                             class="h-8 font-mono text-xs"
                                             :data-testid="`role-editor-atom-resource-${atom.name}`"
                                             :placeholder="
@@ -381,6 +439,17 @@ defineExpose({ error });
                                             {{ t("settings.presetsEditorResourceUseWorkspace") }}
                                         </Button>
                                     </div>
+                                    <p
+                                        v-if="atomResourceIssues[atom.name]?.showError"
+                                        class="text-xs text-destructive"
+                                    >
+                                        {{
+                                            t(
+                                                atomResourceIssues[atom.name]!.primaryIssue!
+                                                    .messageKey,
+                                            )
+                                        }}
+                                    </p>
                                     <p class="text-xs text-muted-foreground">
                                         {{ t("settings.presetsEditorResourceHint") }}
                                     </p>
@@ -418,7 +487,7 @@ defineExpose({ error });
                 }}</Button>
                 <Button
                     data-testid="role-editor-submit"
-                    :disabled="saving || !catalog"
+                    :disabled="saving || !catalog || submitDisabled"
                     :title="!catalog ? t('settings.presetsCreateDisabledNoCatalog') : undefined"
                     @click="submit"
                 >

@@ -16,6 +16,7 @@ import {
     type McpBudgetScopeKind,
 } from "./McpBudgetApi";
 import { presentCauseError } from "../../../lib/errorMessages";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 
 /**
@@ -135,6 +136,58 @@ const draft = reactive<DraftRow>({
 
 const effectiveServerName = computed(() => (props.serverName || draft.serverName).trim());
 
+/**
+ * 七个受控输入全部走共享校验器。
+ *
+ * <p>`serverName` 校验的是**生效值**（固定服务名时输入被 disabled，`draft.serverName` 是空串，
+ * 直接判空会把只读态误判成非法）。数值档位（`type="number"`）的 `v-model` 原值可能是 number，
+ * 校验器只吃字符串，所以用 `String(...)` 传值；提交逻辑仍按原类型解析，长度/范围的档位语义
+ * （`maxCalls`/`maxBytes` 留空 = 不设限，`softPct` 留空 = 80）保持不变。</p>
+ */
+const tried = ref(false);
+const serverNameValidation = computed(() =>
+    validateField("text.required.short", effectiveServerName.value, { touched: tried.value }),
+);
+const softPctValidation = computed(() =>
+    validateField("number.integer.optional", String(draft.softPct ?? ""), { touched: tried.value }),
+);
+const maxCallsValidation = computed(() =>
+    validateField("number.integer.optional", String(draft.maxCalls ?? ""), {
+        touched: tried.value,
+    }),
+);
+const maxBytesValidation = computed(() =>
+    validateField("number.integer.optional", String(draft.maxBytes ?? ""), {
+        touched: tried.value,
+    }),
+);
+const periodValidation = computed(() =>
+    validateField("select.required", String(draft.period ?? ""), { touched: tried.value }),
+);
+const depthLimitValidation = computed(() =>
+    validateField("number.integer.optional", String(draft.depthLimit ?? ""), {
+        touched: tried.value,
+    }),
+);
+const runFanoutLimitValidation = computed(() =>
+    validateField("number.integer.optional", String(draft.runFanoutLimit ?? ""), {
+        touched: tried.value,
+    }),
+);
+/**
+ * 数值/选择档位只要有一项非法就禁用提交。服务名缺席不在这里判：空表单是「还没填」而不是
+ * 「填错」，既有语义是按钮保持可点、点了才提示必填（`save()` 里用 `serverNameValidation` 拦）。
+ */
+const submitDisabled = computed(
+    () =>
+        softPctValidation.value.submitDisabled ||
+        maxCallsValidation.value.submitDisabled ||
+        maxBytesValidation.value.submitDisabled ||
+        periodValidation.value.submitDisabled ||
+        depthLimitValidation.value.submitDisabled ||
+        runFanoutLimitValidation.value.submitDisabled,
+);
+
 const candidateServers = computed(() => {
     const known = new Set(caps.value.map((cap) => cap.serverName));
     return props.serverNames.filter((name) => !known.has(name));
@@ -212,6 +265,8 @@ async function save(): Promise<void> {
     ) {
         return;
     }
+    tried.value = true;
+    if (submitDisabled.value || serverNameValidation.value.submitDisabled) return;
     inputCause.value = null;
     let maxCalls: number | null, maxBytes: number | null, softPct: number;
     try {
@@ -252,6 +307,8 @@ async function save(): Promise<void> {
                 : {}),
         });
         upsertCap(saved);
+        // 保存成功后表单回到「未开始填写」：错误行不得继续挂着（tried 复位）。
+        tried.value = false;
         draft.serverName = "";
         draft.maxCalls = "";
         draft.maxBytes = "";
@@ -522,6 +579,7 @@ onMounted(load);
                                     v-model="draft.serverName"
                                     :disabled="Boolean(serverName)"
                                     :list="serverNamesListId"
+                                    data-form-field="text.required.short"
                                     data-testid="mcp-budget-server"
                                 />
                                 <datalist :id="serverNamesListId">
@@ -531,6 +589,12 @@ onMounted(load);
                                         :value="name"
                                     />
                                 </datalist>
+                                <p
+                                    v-if="serverNameValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(serverNameValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </label>
                             <label class="grid gap-1 text-xs">
                                 <span>{{ t("settings.instanceResources.mcpBudget.softPct") }}</span>
@@ -539,8 +603,15 @@ onMounted(load);
                                     type="number"
                                     min="0"
                                     max="100"
+                                    data-form-field="number.integer.optional"
                                     data-testid="mcp-budget-soft-pct"
                                 />
+                                <p
+                                    v-if="softPctValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(softPctValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </label>
                             <label class="grid gap-1 text-xs">
                                 <span>{{
@@ -550,8 +621,15 @@ onMounted(load);
                                     v-model="draft.maxCalls"
                                     type="number"
                                     min="0"
+                                    data-form-field="number.integer.optional"
                                     data-testid="mcp-budget-max-calls"
                                 />
+                                <p
+                                    v-if="maxCallsValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(maxCallsValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </label>
                             <label class="grid gap-1 text-xs">
                                 <span>{{
@@ -561,8 +639,15 @@ onMounted(load);
                                     v-model="draft.maxBytes"
                                     type="number"
                                     min="0"
+                                    data-form-field="number.integer.optional"
                                     data-testid="mcp-budget-max-bytes"
                                 />
+                                <p
+                                    v-if="maxBytesValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(maxBytesValidation.primaryIssue!.messageKey) }}
+                                </p>
                             </label>
                         </div>
                         <div v-if="layer === 'instance'" class="mt-2 grid gap-2 sm:grid-cols-3">
@@ -571,10 +656,17 @@ onMounted(load);
                                 ><select
                                     v-model="draft.period"
                                     class="h-9 rounded-md border bg-background px-2"
+                                    data-form-field="select.required"
                                 >
                                     <option value="day">day</option>
                                     <option value="month">month</option>
-                                </select></label
+                                </select>
+                                <p
+                                    v-if="periodValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(periodValidation.primaryIssue!.messageKey) }}
+                                </p></label
                             >
                             <label class="grid gap-1 text-xs"
                                 ><span>{{
@@ -584,8 +676,16 @@ onMounted(load);
                                     v-model="draft.depthLimit"
                                     type="number"
                                     min="1"
+                                    data-form-field="number.integer.optional"
                                     data-testid="mcp-budget-depth"
-                            /></label>
+                                />
+                                <p
+                                    v-if="depthLimitValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(depthLimitValidation.primaryIssue!.messageKey) }}
+                                </p></label
+                            >
                             <label class="grid gap-1 text-xs"
                                 ><span>{{
                                     t("settings.instanceResources.mcpBudget.runFanoutLimit")
@@ -594,8 +694,16 @@ onMounted(load);
                                     v-model="draft.runFanoutLimit"
                                     type="number"
                                     min="1"
+                                    data-form-field="number.integer.optional"
                                     data-testid="mcp-budget-fanout"
-                            /></label>
+                                />
+                                <p
+                                    v-if="runFanoutLimitValidation.showError"
+                                    class="text-xs text-destructive"
+                                >
+                                    {{ t(runFanoutLimitValidation.primaryIssue!.messageKey) }}
+                                </p></label
+                            >
                         </div>
                         <p
                             v-if="inputCause"
@@ -608,7 +716,7 @@ onMounted(load);
                         <div class="mt-2 flex flex-wrap items-center gap-2">
                             <Button
                                 size="sm"
-                                :disabled="saving"
+                                :disabled="saving || submitDisabled"
                                 data-testid="mcp-budget-save"
                                 @click="save"
                             >

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import SettingsErrorSurface from "@/components/settings/SettingsErrorSurface.vue";
 import { request } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
 import {
@@ -47,6 +48,11 @@ const { loading, loadCause, failures, families, references, connections, load } 
     useModelRequestTemplateLibrary();
 
 const search = ref("");
+/**
+ * 搜索框是即时过滤输入（没有提交动作），只接通用可选档：不发明产品格式判据，只给
+ * 「无控制字符 + 长度上限」的通用约束；过滤本身仍按 `visibleFamilies` 的既有逻辑走。
+ */
+const searchValidation = computed(() => validateField("text.optional.medium", search.value));
 const filter = ref<"all" | "builtin" | "custom">("all");
 const filterOptions = [
     { id: "all" as const, key: "resources.modelTemplates.filterAll" },
@@ -308,10 +314,14 @@ onMounted(reload);
                 <Input
                     v-model="search"
                     data-testid="model-templates-search"
+                    data-form-field="text.optional.medium"
                     class="pl-8"
                     :placeholder="t('resources.modelTemplates.searchPlaceholder')"
                     :aria-label="t('resources.modelTemplates.searchPlaceholder')"
                 />
+                <span v-if="searchValidation.showError" class="mt-1 block text-xs text-destructive">
+                    {{ t(searchValidation.primaryIssue!.messageKey) }}
+                </span>
             </label>
             <div class="flex flex-wrap items-center gap-1.5">
                 <Button

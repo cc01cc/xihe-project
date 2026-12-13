@@ -7,6 +7,7 @@ import { Settings2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { ApiError, api, type ApiWorkspaceMemberPermissionView } from "../../../composables/api";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { useAuthStore } from "../../../stores/auth";
 import { Button } from "../../../components/ui/button";
@@ -77,6 +78,15 @@ const deliveryDefaults = ref<string[]>([]);
  * Delivery defaults are changed only by an explicit member setting. A save that only tweaks
  * wake/respond policy must not rewrite this participant's TO/CC flags as a side effect.
  */
+/** 两个策略下拉都是必选枚举：走通用 `select.required`（非空即合法，取值域由 CP 契约限定）。 */
+const tried = ref(false);
+const wakePolicyValidation = computed(() =>
+    validateField("select.required", wakePolicy.value, { touched: tried.value }),
+);
+const respondPolicyValidation = computed(() =>
+    validateField("select.required", respondPolicy.value, { touched: tried.value }),
+);
+
 const deliveryTouched = ref(false);
 
 const basePermission = computed(() => props.participant?.basePermission ?? []);
@@ -194,8 +204,11 @@ function permissionErrorMessage(cause: unknown): string {
 }
 
 async function save(): Promise<void> {
+    tried.value = true;
     const participant = props.participant;
     if (!props.sessionId || !participant || !props.canManage || saving.value) return;
+    if (wakePolicyValidation.value.submitDisabled || respondPolicyValidation.value.submitDisabled)
+        return;
     saving.value = true;
     error.value = "";
     try {
@@ -311,7 +324,11 @@ async function resetToWorkspaceDefault(): Promise<void> {
                     </h3>
                     <label class="flex items-center justify-between gap-3">
                         <span>{{ t("workspace.participantWakeLabel") }}</span>
-                        <Select v-model="wakePolicy" :disabled="!canManage || saving">
+                        <Select
+                            v-model="wakePolicy"
+                            data-form-field="select.required"
+                            :disabled="!canManage || saving"
+                        >
                             <SelectTrigger class="h-7 w-40 text-xs">
                                 <SelectValue />
                             </SelectTrigger>
@@ -327,7 +344,11 @@ async function resetToWorkspaceDefault(): Promise<void> {
                     </label>
                     <label class="flex items-center justify-between gap-3">
                         <span>{{ t("workspace.participantRespondLabel") }}</span>
-                        <Select v-model="respondPolicy" :disabled="!canManage || saving">
+                        <Select
+                            v-model="respondPolicy"
+                            data-form-field="select.required"
+                            :disabled="!canManage || saving"
+                        >
                             <SelectTrigger class="h-7 w-40 text-xs">
                                 <SelectValue />
                             </SelectTrigger>
@@ -347,6 +368,20 @@ async function resetToWorkspaceDefault(): Promise<void> {
                             </SelectContent>
                         </Select>
                     </label>
+                    <p
+                        v-if="wakePolicyValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="session-member-wake-policy-error"
+                    >
+                        {{ t(wakePolicyValidation.primaryIssue!.messageKey) }}
+                    </p>
+                    <p
+                        v-if="respondPolicyValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="session-member-respond-policy-error"
+                    >
+                        {{ t(respondPolicyValidation.primaryIssue!.messageKey) }}
+                    </p>
                     <div class="flex flex-wrap items-center gap-3">
                         <span>{{ t("sessionSettings.memberDeliveryTitle") }}</span>
                         <label
@@ -511,7 +546,13 @@ async function resetToWorkspaceDefault(): Promise<void> {
                     {{ t("common.cancel") }}
                 </Button>
                 <Button
-                    :disabled="!participant || !canManage || saving"
+                    :disabled="
+                        !participant ||
+                        !canManage ||
+                        saving ||
+                        wakePolicyValidation.submitDisabled ||
+                        respondPolicyValidation.submitDisabled
+                    "
                     data-testid="session-member-detail-save"
                     @click="save"
                 >

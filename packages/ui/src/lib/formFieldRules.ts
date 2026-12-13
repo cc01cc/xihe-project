@@ -13,6 +13,7 @@
 import type * as v from "valibot";
 import { maxLength, pipe, regex, string, trim } from "valibot";
 
+import { cronExpressionIssue } from "./cronExpression";
 import { principalNameError, usernameError } from "./principalName";
 import type { I18nKey } from "@/i18n/generated/I18nKey";
 import { GENERIC_FIELD_RULES } from "./formFieldGenericRules";
@@ -38,6 +39,7 @@ export type FormFieldRuleId =
     | "instance.nodeProxyNoProxy"
     | "instance.auditFilter"
     | "username"
+    | "scheduledTask.cronExpression"
     // 通用族：不绑定某个产品字段，按「必填与否 + 长度档 + 值类型」复用。
     // 152 处未接入字段里绝大多数没有产品专属约束（只受「非空 + 长度上限」约束），
     // 逐字段各编一条规则会把规则表变成 152 行的一次性配置。
@@ -64,7 +66,9 @@ export type FormFieldRuleId =
     | "boolean.optional"
     // 口令族：**不 trim**（前后空格是合法字符），只判非空与不可见控制字符；
     // 复杂度/最短长度属于产品策略，未确认前不进规则表（免得把合法口令判红）。
-    | "password.required";
+    | "password.required"
+    | "password.confirmMatch"
+    | "password.policy";
 
 export type FieldIssueCode =
     | "required"
@@ -73,7 +77,10 @@ export type FieldIssueCode =
     | "max-length"
     | "pattern"
     | "control-character"
-    | "duplicate";
+    | "duplicate"
+    // 跨字段比对（确认口令这类）：单字段 schema 看不到另一个字段的值，
+    // 由引擎在 `compare` 规格下判定，文案仍登记在规则里。
+    | "mismatch";
 
 export interface FieldRuleSpec {
     id: FormFieldRuleId;
@@ -88,6 +95,10 @@ export interface FieldRuleSpec {
     };
     /** code → 文案；schema 报出的 code 必须在这里有文案。 */
     messages: Partial<Record<FieldIssueCode, I18nKey>>;
+    /** 跨字段比对：调用方传 `compareValue` 时，值与之不同即报 `mismatch`。 */
+    compare?: {
+        messageKey: I18nKey;
+    };
     /** 服务端错误码 → 同一规则/文案（两侧结论必须指向同一条规则）。 */
     server?: {
         invalid?: string;
@@ -384,6 +395,23 @@ const NAMED_FIELD_RULES = {
             required: "orgMembers.createEmailRequired",
             pattern: "orgMembers.createEmailInvalid",
             "max-length": "orgMembers.createEmailInvalid",
+        },
+    },
+    /**
+     * cron 表达式（定时任务）：形状判据委托 `lib/cronExpression.ts` 的单一实现，
+     * 与创建弹窗里 `FieldRoot` 的既有校验同源；语法正确性仍由 CP 的 `INVALID_CRON_EXPR` 说话。
+     */
+    "scheduledTask.cronExpression": {
+        id: "scheduledTask.cronExpression",
+        schema: pipe(
+            string(),
+            trim(),
+            customCheck((value) => cronExpressionIssue(value)),
+        ),
+        trim: true,
+        messages: {
+            required: "workspace.scheduledTasks.cronRequired",
+            pattern: "workspace.scheduledTasks.errInvalidCronExpr",
         },
     },
 } satisfies Partial<Record<FormFieldRuleId, FieldRuleSpec>>;

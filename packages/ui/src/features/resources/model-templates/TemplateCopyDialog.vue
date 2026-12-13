@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatApiType } from "@/lib/apiTypeLabels";
+import { validateField } from "@/lib/formValidation";
 import type { TemplateDiagnostic } from "@/services/apiRequestTemplates";
 import { prettyBody, type TemplateCopyTypeOption, type TemplateRow } from "./templateLibrary";
 
@@ -49,6 +50,28 @@ const apiTypeVersion = ref(0);
 const components = ref<unknown[] | undefined>();
 const selectedTypeKey = computed(() => `${apiTypeId.value}@${apiTypeVersion.value}`);
 
+/**
+ * 三个受控输入全部走共享校验器：名称必填（通用中档）、描述可选（通用中档）、
+ * 正文是多行 JSON 文本 ⇒ 必须用 `textarea.*`（`text.*` 的 `noControl()` 会把合法换行判成非法），
+ * 长度档取后端大字段的 20000。
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.medium", name.value, { touched: tried.value }),
+);
+const descriptionValidation = computed(() =>
+    validateField("text.optional.medium", description.value, { touched: tried.value }),
+);
+const bodySourceValidation = computed(() =>
+    validateField("textarea.required.20000", bodySource.value, { touched: tried.value }),
+);
+const submitDisabled = computed(
+    () =>
+        nameValidation.value.submitDisabled ||
+        descriptionValidation.value.submitDisabled ||
+        bodySourceValidation.value.submitDisabled,
+);
+
 watch(
     () => [props.open, props.source] as const,
     ([open, source]) => {
@@ -80,13 +103,22 @@ function selectType(value: string): void {
 
 function submit(publish: boolean): void {
     if (props.saving) return;
+    tried.value = true;
     localError.value = "";
-    if (!name.value.trim()) {
-        localError.value = t("resources.modelTemplates.copyNameRequired");
-        return;
-    }
-    if (!bodySource.value.trim()) {
-        localError.value = t("resources.modelTemplates.copyBodyRequired");
+    if (submitDisabled.value) {
+        // 既有两句具体文案（名称为空 / 正文为空）优先，其余问题用共享规则的同一句文案。
+        const primary =
+            nameValidation.value.primaryIssue ??
+            descriptionValidation.value.primaryIssue ??
+            bodySourceValidation.value.primaryIssue;
+        localError.value =
+            nameValidation.value.primaryIssue?.code === "required"
+                ? t("resources.modelTemplates.copyNameRequired")
+                : bodySourceValidation.value.primaryIssue?.code === "required"
+                  ? t("resources.modelTemplates.copyBodyRequired")
+                  : primary
+                    ? t(primary.messageKey)
+                    : "";
         return;
     }
     emit("submit", {
@@ -169,6 +201,7 @@ function submit(publish: boolean): void {
                     <span>{{ t("resources.modelTemplates.copyName") }}</span>
                     <Input
                         v-model="name"
+                        data-form-field="text.required.medium"
                         data-testid="model-template-copy-name"
                         :placeholder="t('resources.modelTemplates.copyNamePlaceholder')"
                     />
@@ -176,7 +209,11 @@ function submit(publish: boolean): void {
 
                 <label class="grid gap-1 text-sm">
                     <span>{{ t("resources.modelTemplates.copyDescriptionLabel") }}</span>
-                    <Input v-model="description" data-testid="model-template-copy-description" />
+                    <Input
+                        v-model="description"
+                        data-form-field="text.optional.medium"
+                        data-testid="model-template-copy-description"
+                    />
                 </label>
 
                 <details
@@ -191,6 +228,7 @@ function submit(publish: boolean): void {
                     </p>
                     <Textarea
                         v-model="bodySource"
+                        data-form-field="textarea.required.20000"
                         data-testid="model-template-copy-body"
                         class="mt-2 min-h-64 font-mono text-[11px]"
                         spellcheck="false"
@@ -231,6 +269,7 @@ function submit(publish: boolean): void {
                 >
                     {{ t("resources.modelTemplates.copyCancel") }}
                 </Button>
+                <!-- 既有语义：按钮保持可点，点了才在下方给出具体文案（既有用例钉住这条） ⇒ 门控在 submit() 内。 -->
                 <Button
                     type="button"
                     variant="outline"

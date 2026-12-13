@@ -19,6 +19,7 @@ import ContextTemplatesPanelProbeBar from "./ContextTemplatesPanelProbeBar.vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 import TemplateSchemaHelp from "./TemplateSchemaHelp.vue";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -87,6 +88,22 @@ const validating = ref(false);
 const submitting = ref(false);
 const busy = computed(() => props.saving || submitting.value || validating.value);
 const error = ref("");
+/**
+ * 编辑器两个文本字段接入共享校验器：`name` 必填（既有「空名字」提示保留在前，这里补长度档），
+ * `description` 可选。JSON / components 两个编辑面各自有专用解析判据，不走本表。
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.short", selected.value?.name ?? "", { touched: tried.value }),
+);
+const descriptionValidation = computed(() =>
+    validateField("text.optional.long", selected.value?.description ?? "", {
+        touched: tried.value,
+    }),
+);
+const formDisabled = computed(
+    () => !nameValidation.value.valid || !descriptionValidation.value.valid,
+);
 const componentsDraft = ref("");
 const componentsError = ref("");
 /** 试发面在 ContextTemplatesPanelProbeBar；父组件只保留连接全集。 */
@@ -377,6 +394,9 @@ async function save(publish: boolean) {
         error.value = t("resources.modelTemplates.editorNameRequired");
         return;
     }
+    tried.value = true;
+    // 既有「必填」提示先走；长度档/控制字符由共享校验器兜住。
+    if (formDisabled.value) return;
     if (!next.apiTypeId) {
         error.value = t("resources.modelTemplates.editorDefaultUnavailable");
         return;
@@ -537,19 +557,29 @@ async function save(publish: boolean) {
                     >{{ t("resources.modelTemplates.editorName")
                     }}<input
                         v-model="selected.name"
+                        data-form-field="text.required.short"
                         :aria-label="t('resources.modelTemplates.editorName')"
                         data-testid="api-request-name"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
-                /></label>
+                    />
+                    <p v-if="nameValidation.showError" class="text-xs text-destructive">
+                        {{ t(nameValidation.primaryIssue!.messageKey) }}
+                    </p></label
+                >
                 <label class="block text-sm"
                     >{{ t("resources.modelTemplates.editorDescriptionLabel")
                     }}<input
                         v-model="selected.description"
+                        data-form-field="text.optional.long"
                         :aria-label="t('resources.modelTemplates.editorDescriptionLabel')"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
-                /></label>
+                    />
+                    <p v-if="descriptionValidation.showError" class="text-xs text-destructive">
+                        {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                    </p></label
+                >
                 <div
                     v-if="!readonly && !selectedBuiltin"
                     class="flex flex-wrap gap-1"
@@ -641,7 +671,7 @@ async function save(publish: boolean) {
                         type="button"
                         data-testid="api-request-save-draft"
                         class="rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-                        :disabled="busy || !selected?.apiTypeId"
+                        :disabled="busy || !selected?.apiTypeId || (tried && formDisabled)"
                         @click="save(false)"
                     >
                         {{ t("resources.modelTemplates.copySaveDraft") }}
@@ -650,7 +680,7 @@ async function save(publish: boolean) {
                         type="button"
                         data-testid="api-request-publish"
                         class="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-60"
-                        :disabled="busy || !selected?.apiTypeId"
+                        :disabled="busy || !selected?.apiTypeId || (tried && formDisabled)"
                         @click="save(true)"
                     >
                         {{ t("resources.modelTemplates.copySavePublish") }}

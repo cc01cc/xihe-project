@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useRuntimeT, useT } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
 import { X } from "@lucide/vue";
 import { Button } from "../../../components/ui/button";
 import {
@@ -73,6 +74,81 @@ const form = ref({
     preparationEnabled: false,
 });
 const formError = ref("");
+/** 提交过至少一次才显示必填红字；值非法则即时禁用保存。 */
+const tried = ref(false);
+const titleValidation = computed(() =>
+    validateField("text.required.medium", form.value.title, { touched: tried.value }),
+);
+// 日期时间输入只接「必填」语义：通用族里不带长度/格式判据的只有 `text.required.short`
+// （值形如 2026-12-14T09:00，16 字符 < 64）。区间先后（startsAt < endsAt）没有跨字段规则，
+// 仍由 `submit()` 里既有的 timeOrder 检查兜住。
+const startsAtValidation = computed(() =>
+    validateField("text.required.short", form.value.startsAt, { touched: tried.value }),
+);
+const endsAtValidation = computed(() =>
+    validateField("text.required.short", form.value.endsAt, { touched: tried.value }),
+);
+const availabilityValidation = computed(() =>
+    validateField("select.required", form.value.availability, { touched: tried.value }),
+);
+const disturbanceValidation = computed(() =>
+    validateField("select.required", form.value.disturbance, { touched: tried.value }),
+);
+const questionPolicyValidation = computed(() =>
+    validateField("select.required", form.value.agentQuestionPolicy, { touched: tried.value }),
+);
+const visibilityValidation = computed(() =>
+    validateField("select.required", form.value.visibility, { touched: tried.value }),
+);
+// occurrenceKey 的既有上限 200（maxlength）与 text.optional.medium 同档；两个 UUID 输入按同一档兜住。
+const occurrenceKeyValidation = computed(() =>
+    validateField("text.optional.medium", form.value.occurrenceKey, { touched: tried.value }),
+);
+const scheduledTaskValidation = computed(() =>
+    validateField("text.optional.medium", form.value.scheduledTaskId, { touched: tried.value }),
+);
+const linkedRunValidation = computed(() =>
+    validateField("text.optional.medium", form.value.linkedRunId, { touched: tried.value }),
+);
+// 三个多行文本域走多行族（`textarea.*` 只拦换行/制表之外的控制字符，长度按码点）：
+// description/conclusion 与后端 20 000 上限对齐；participants/refs 的行内语义仍由
+// 既有 `parseParticipants` / `parseRefs` 校验，这里只管长度与控制字符。
+const descriptionValidation = computed(() =>
+    validateField("textarea.optional.20000", form.value.description, { touched: tried.value }),
+);
+const participantsValidation = computed(() =>
+    validateField("textarea.optional.20000", form.value.participants, { touched: tried.value }),
+);
+const refsValidation = computed(() =>
+    validateField("textarea.optional.20000", form.value.refs, { touched: tried.value }),
+);
+const conclusionValidation = computed(() =>
+    validateField("textarea.optional.20000", form.value.conclusion, { touched: tried.value }),
+);
+// 布尔族只吃字符串：`validateField` 对 `false` 会折成空串，故显式 `String(...)` 取 "true"/"false"。
+const preparationValidation = computed(() =>
+    validateField("boolean.required", String(form.value.preparationEnabled), {
+        touched: tried.value,
+    }),
+);
+const formSubmitDisabled = computed(
+    () =>
+        titleValidation.value.submitDisabled ||
+        startsAtValidation.value.submitDisabled ||
+        endsAtValidation.value.submitDisabled ||
+        availabilityValidation.value.submitDisabled ||
+        disturbanceValidation.value.submitDisabled ||
+        questionPolicyValidation.value.submitDisabled ||
+        visibilityValidation.value.submitDisabled ||
+        occurrenceKeyValidation.value.submitDisabled ||
+        scheduledTaskValidation.value.submitDisabled ||
+        linkedRunValidation.value.submitDisabled ||
+        descriptionValidation.value.submitDisabled ||
+        participantsValidation.value.submitDisabled ||
+        refsValidation.value.submitDisabled ||
+        conclusionValidation.value.submitDisabled ||
+        preparationValidation.value.submitDisabled,
+);
 const isActual = computed(() => props.view === "actual");
 
 function resetTimes(): void {
@@ -128,6 +204,8 @@ function toIso(value: string): string | null {
 
 function submit(): void {
     formError.value = "";
+    tried.value = true;
+    if (formSubmitDisabled.value) return;
     const startsAt = toIso(form.value.startsAt);
     const endsAt = toIso(form.value.endsAt);
     if (!form.value.title.trim() || !startsAt || !endsAt) {
@@ -204,7 +282,11 @@ function submit(): void {
                     :aria-label="t('workspaceNav.calendarPage.form.title')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-title"
+                    data-form-field="text.required.medium"
                 />
+                <p v-if="titleValidation.showError" class="text-xs text-destructive">
+                    {{ t(titleValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs md:col-span-2">
                 <span>{{ t("workspaceNav.calendarPage.form.description") }}</span>
@@ -213,7 +295,11 @@ function submit(): void {
                     maxlength="20000"
                     :aria-label="t('workspaceNav.calendarPage.form.description')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                    data-form-field="textarea.optional.20000"
                 />
+                <p v-if="descriptionValidation.showError" class="text-xs text-destructive">
+                    {{ t(descriptionValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.startsAt") }}</span>
@@ -223,7 +309,11 @@ function submit(): void {
                     :aria-label="t('workspaceNav.calendarPage.form.startsAt')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-start"
+                    data-form-field="text.required.short"
                 />
+                <p v-if="startsAtValidation.showError" class="text-xs text-destructive">
+                    {{ t(startsAtValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.endsAt") }}</span>
@@ -233,7 +323,11 @@ function submit(): void {
                     :aria-label="t('workspaceNav.calendarPage.form.endsAt')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                     data-testid="calendar-form-end"
+                    data-form-field="text.required.short"
                 />
+                <p v-if="endsAtValidation.showError" class="text-xs text-destructive">
+                    {{ t(endsAtValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.availability") }}</span>
@@ -241,11 +335,15 @@ function submit(): void {
                     v-model="form.availability"
                     :aria-label="t('workspaceNav.calendarPage.form.availability')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="select.required"
                 >
                     <option v-for="value in AVAILABILITY_OPTIONS" :key="value" :value="value">
                         {{ runtimeT(AVAILABILITY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
+                <p v-if="availabilityValidation.showError" class="text-xs text-destructive">
+                    {{ t(availabilityValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.disturbance") }}</span>
@@ -253,11 +351,15 @@ function submit(): void {
                     v-model="form.disturbance"
                     :aria-label="t('workspaceNav.calendarPage.form.disturbance')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="select.required"
                 >
                     <option v-for="value in DISTURBANCE_OPTIONS" :key="value" :value="value">
                         {{ runtimeT(DISTURBANCE_LABEL_KEYS[value]) }}
                     </option>
                 </select>
+                <p v-if="disturbanceValidation.showError" class="text-xs text-destructive">
+                    {{ t(disturbanceValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.agentQuestions") }}</span>
@@ -265,11 +367,15 @@ function submit(): void {
                     v-model="form.agentQuestionPolicy"
                     :aria-label="t('workspaceNav.calendarPage.form.agentQuestions')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="select.required"
                 >
                     <option v-for="value in QUESTION_OPTIONS" :key="value" :value="value">
                         {{ runtimeT(QUESTION_POLICY_LABEL_KEYS[value]) }}
                     </option>
                 </select>
+                <p v-if="questionPolicyValidation.showError" class="text-xs text-destructive">
+                    {{ t(questionPolicyValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.visibility") }}</span>
@@ -277,6 +383,7 @@ function submit(): void {
                     v-model="form.visibility"
                     :aria-label="t('workspaceNav.calendarPage.form.visibility')"
                     class="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                    data-form-field="select.required"
                 >
                     <option value="private">
                         {{ t("workspaceNav.calendarPage.form.private") }}
@@ -285,6 +392,9 @@ function submit(): void {
                         {{ t("workspaceNav.calendarPage.form.workspace") }}
                     </option>
                 </select>
+                <p v-if="visibilityValidation.showError" class="text-xs text-destructive">
+                    {{ t(visibilityValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.occurrence") }}</span>
@@ -293,7 +403,11 @@ function submit(): void {
                     maxlength="200"
                     :aria-label="t('workspaceNav.calendarPage.form.occurrence')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
+                    data-form-field="text.optional.medium"
                 />
+                <p v-if="occurrenceKeyValidation.showError" class="text-xs text-destructive">
+                    {{ t(occurrenceKeyValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.scheduledTask") }}</span>
@@ -301,7 +415,11 @@ function submit(): void {
                     v-model="form.scheduledTaskId"
                     :aria-label="t('workspaceNav.calendarPage.form.scheduledTask')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
+                    data-form-field="text.optional.medium"
                 />
+                <p v-if="scheduledTaskValidation.showError" class="text-xs text-destructive">
+                    {{ t(scheduledTaskValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label v-if="isActual" class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.linkedRun") }}</span>
@@ -309,7 +427,11 @@ function submit(): void {
                     v-model="form.linkedRunId"
                     :aria-label="t('workspaceNav.calendarPage.form.linkedRun')"
                     class="h-8 rounded-md border border-border bg-background px-2 font-mono text-xs"
+                    data-form-field="text.optional.medium"
                 />
+                <p v-if="linkedRunValidation.showError" class="text-xs text-destructive">
+                    {{ t(linkedRunValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.participants") }}</span>
@@ -317,7 +439,11 @@ function submit(): void {
                     v-model="form.participants"
                     :aria-label="t('workspaceNav.calendarPage.form.participants')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
+                    data-form-field="textarea.optional.20000"
                 />
+                <p v-if="participantsValidation.showError" class="text-xs text-destructive">
+                    {{ t(participantsValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label class="flex flex-col gap-1 text-xs">
                 <span>{{ t("workspaceNav.calendarPage.form.refs") }}</span>
@@ -325,7 +451,11 @@ function submit(): void {
                     v-model="form.refs"
                     :aria-label="t('workspaceNav.calendarPage.form.refs')"
                     class="min-h-16 rounded-md border border-border bg-background px-2 py-1.5 font-mono text-xs"
+                    data-form-field="textarea.optional.20000"
                 />
+                <p v-if="refsValidation.showError" class="text-xs text-destructive">
+                    {{ t(refsValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
             <label v-if="isActual" class="flex flex-col gap-1 text-xs md:col-span-2">
                 <span>{{ t("workspaceNav.calendarPage.form.conclusion") }}</span>
@@ -341,17 +471,24 @@ function submit(): void {
                     :aria-label="t('workspaceNav.calendarPage.form.conclusion')"
                     class="min-h-20 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                     data-testid="calendar-form-conclusion"
+                    data-form-field="textarea.optional.20000"
                 />
+                <p v-if="conclusionValidation.showError" class="text-xs text-destructive">
+                    {{ t(conclusionValidation.primaryIssue!.messageKey) }}
+                </p>
             </label>
         </div>
-
         <label v-if="!isActual" class="flex items-center gap-2 text-xs">
             <input
                 v-model="form.preparationEnabled"
                 type="checkbox"
                 :aria-label="t('workspaceNav.calendarPage.form.preparation')"
+                data-form-field="boolean.required"
             />
             <span>{{ t("workspaceNav.calendarPage.form.preparation") }}</span>
+            <p v-if="preparationValidation.showError" class="text-xs text-destructive">
+                {{ t(preparationValidation.primaryIssue!.messageKey) }}
+            </p>
         </label>
         <p v-if="formError || errorText" class="text-xs text-destructive" role="alert">
             {{ formError || errorText }}
@@ -360,7 +497,7 @@ function submit(): void {
             <Button type="button" variant="ghost" size="sm" @click="emit('cancel')">
                 {{ t("workspaceNav.calendarPage.form.cancel") }}
             </Button>
-            <Button type="submit" size="sm" :disabled="submitting">
+            <Button type="submit" size="sm" :disabled="submitting || formSubmitDisabled">
                 {{
                     submitting
                         ? t("workspaceNav.calendarPage.form.saving")

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Copy, Eye, EyeOff } from "@lucide/vue";
@@ -13,6 +13,7 @@ import DialogFooter from "../../ui/dialog/DialogFooter.vue";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { api, ApiError } from "../../../composables/api";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { credentialRevealErrorText } from "./errorText";
 
@@ -39,6 +40,12 @@ const password = ref(""),
     value = ref<string | null>(null),
     valueVisible = ref(true),
     countdown = ref(AUTO_HIDE_SECONDS);
+
+/** 口令接入共享校验器：空值 / 纯空白即「必填未填」，长度档按通用 medium。 */
+const tried = ref(false);
+const passwordValidation = computed(() =>
+    validateField("text.required.medium", password.value, { touched: tried.value }),
+);
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -84,11 +91,13 @@ watch(
 );
 
 async function submit() {
+    tried.value = true;
     if (submitting.value || value.value !== null) return;
     if (!password.value) {
         error.value = t("credentials.revealPasswordRequired");
         return;
     }
+    if (passwordValidation.value.submitDisabled) return;
     submitting.value = true;
     error.value = "";
     try {
@@ -143,10 +152,14 @@ onBeforeUnmount(() => {
                     <Input
                         id="credential-reveal-password"
                         v-model="password"
+                        data-form-field="text.required.medium"
                         data-testid="credentials-reveal-password"
                         type="password"
                         autocomplete="off"
                     />
+                    <p v-if="passwordValidation.showError" class="text-xs text-destructive">
+                        {{ t(passwordValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <p
                     v-if="error"
@@ -167,7 +180,7 @@ onBeforeUnmount(() => {
                     <Button
                         type="submit"
                         data-testid="credentials-reveal-submit"
-                        :disabled="submitting"
+                        :disabled="submitting || (tried && passwordValidation.submitDisabled)"
                     >
                         <LoaderCircle v-if="submitting" aria-hidden="true" />
                         {{

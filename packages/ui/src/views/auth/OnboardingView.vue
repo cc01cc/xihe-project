@@ -6,6 +6,7 @@ import { useAuthStore } from "../../stores/auth";
 import { completeFirstRunProviderSetup } from "../../components/settings/provider-hub/useProviderConnections";
 import { ApiError, request } from "../../composables/api";
 import { formatFileSize } from "../../lib/fileSize";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import { Download, Sun } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
@@ -125,30 +126,48 @@ async function refreshRuntimeProgress(): Promise<void> {
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
 
-/** Client-side mirror of the CP's email shape; the server stays the authority (400). */
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * 共享校验器接入：邮箱走 `email.required`（本地镜像 CP 的邮箱形状，服务端仍是权威）；
+ * 姓名走通用可选档（自由文本、留空合法）；首启 Provider API Key 走通用长档（凭证类无具名规则,
+ * 只判必填 + 无控制字符）。口令不接校验：规则表没有口令策略，硬套长度档会误判合法口令。
+ */
+const tried = ref(false);
+const emailValidation = computed(() =>
+    validateField("email.required", email.value, { touched: tried.value || emailTouched.value }),
+);
+const nameValidation = computed(() =>
+    validateField("text.optional.medium", name.value, { touched: tried.value }),
+);
+const providerKeyValidation = computed(() =>
+    validateField("text.required.long", providerKey.value, { touched: tried.value }),
+);
+/** 口令只判「非空 + 无不可见控制字符」（`password.required`，不 trim），提交值保持原样。 */
+const passwordValidation = computed(() =>
+    validateField("password.required", password.value, {
+        touched: tried.value || passwordTouched.value,
+    }),
+);
 
 const emailError = computed(() => {
-    if (!emailTouched.value) return null;
-    const value = email.value.trim();
-    if (!value) return t("onboarding.emailRequired");
-    return EMAIL_PATTERN.test(value) ? null : t("onboarding.emailInvalid");
+    if (!emailTouched.value || emailValidation.value.valid) return null;
+    return t(email.value.trim() ? "onboarding.emailInvalid" : "onboarding.emailRequired");
 });
 
 const passwordError = computed(() => {
-    if (!passwordTouched.value || password.value) return null;
+    if (!passwordTouched.value || passwordValidation.value.valid) return null;
     return t("onboarding.passwordRequired");
 });
 
 const canSubmit = () =>
-    Boolean(email.value.trim()) &&
-    EMAIL_PATTERN.test(email.value.trim()) &&
-    Boolean(password.value) &&
+    !emailValidation.value.submitDisabled &&
+    !nameValidation.value.submitDisabled &&
+    !passwordValidation.value.submitDisabled &&
     !loading.value;
 
 async function handleSubmit() {
     // The submit button stays clickable when the form is incomplete so the inline errors can
     // explain what is missing.
+    tried.value = true;
     emailTouched.value = true;
     passwordTouched.value = true;
     if (!canSubmit()) return;
@@ -196,7 +215,9 @@ async function retryFirstWorkspace() {
 }
 
 async function saveProviderKey() {
-    if (providerBusy.value || !providerKey.value.trim()) return;
+    if (providerBusy.value) return;
+    tried.value = true;
+    if (providerKeyValidation.value.submitDisabled) return;
     providerBusy.value = true;
     providerError.value = "";
     providerDiagnostic.value = "";
@@ -448,15 +469,19 @@ async function installMcpRuntime(): Promise<void> {
                             type="password"
                             autocomplete="off"
                             spellcheck="false"
+                            data-form-field="text.required.long"
                             class="w-full rounded-md border bg-background px-3 py-2"
                         />
+                        <p v-if="providerKeyValidation.showError" class="text-xs text-destructive">
+                            {{ t(providerKeyValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <p class="text-xs text-muted-foreground">
                             {{ t("onboarding.providerWizardKeyHint") }}
                         </p>
                         <button
                             type="submit"
                             class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
-                            :disabled="providerBusy || !providerKey.trim()"
+                            :disabled="providerBusy || providerKeyValidation.submitDisabled"
                         >
                             {{
                                 providerBusy
@@ -522,6 +547,7 @@ async function installMcpRuntime(): Promise<void> {
                         inputmode="email"
                         name="email"
                         autocomplete="email"
+                        data-form-field="email.required"
                         @blur="emailTouched = true"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-primary"
                     />
@@ -544,8 +570,12 @@ async function installMcpRuntime(): Promise<void> {
                         type="text"
                         name="name"
                         autocomplete="name"
+                        data-form-field="text.optional.medium"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-primary"
                     />
+                    <p v-if="nameValidation.showError" class="mt-1 text-sm text-destructive">
+                        {{ t(nameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium mb-1" for="password">{{
@@ -557,6 +587,7 @@ async function installMcpRuntime(): Promise<void> {
                         type="password"
                         name="password"
                         autocomplete="new-password"
+                        data-form-field="password.required"
                         class="w-full px-3 py-2 rounded-md border bg-background focus:outline-none focus:ring-2 focus:ring-primary"
                         @blur="passwordTouched = true"
                     />

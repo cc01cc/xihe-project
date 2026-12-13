@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useT } from "@/i18n/useT";
 
 import type { InstanceCredential, InstanceMcpServer } from "../../services/instanceResources";
+import { validateField } from "../../lib/formValidation";
 import { Button } from "../ui/button";
 import {
     Dialog,
@@ -49,6 +50,43 @@ const tools = ref("");
 const enabled = ref(true);
 const credentialId = ref(NO_CREDENTIAL);
 
+/**
+ * 提交门控：7 个字段全部走共享校验器。
+ * URL 用通用族的可选 URL 判据（现无「URL 必填」规则），「必填」仍由既有 `canSubmit` 判
+ * —— 两者合起来才是本字段的完整判据，缺一半会让空值直接提交出去。
+ */
+const tried = ref(false);
+const nameValidation = computed(() =>
+    validateField("text.required.short", name.value, { touched: tried.value }),
+);
+const transportValidation = computed(() =>
+    validateField("select.required", transport.value, { touched: tried.value }),
+);
+const commandValidation = computed(() =>
+    validateField("text.required.medium", command.value, { touched: tried.value }),
+);
+const argsValidation = computed(() =>
+    validateField("textarea.optional.2000", argsText.value, { touched: tried.value }),
+);
+const urlValidation = computed(() =>
+    validateField("url.optional", url.value, { touched: tried.value }),
+);
+const toolsValidation = computed(() =>
+    validateField("text.optional.medium", tools.value, { touched: tried.value }),
+);
+const credentialValidation = computed(() =>
+    validateField("select.required", credentialId.value, { touched: tried.value }),
+);
+/** stdio 与 http/sse 是互斥分支：只校验当前可见分支的字段。 */
+const submitDisabled = computed(() => {
+    if (!canSubmit.value) return true;
+    if (!nameValidation.value.valid || !transportValidation.value.valid) return true;
+    if (!toolsValidation.value.valid || !credentialValidation.value.valid) return true;
+    return transport.value === "stdio"
+        ? !(commandValidation.value.valid && argsValidation.value.valid)
+        : !urlValidation.value.valid;
+});
+
 watch(
     () => props.open,
     (open) => {
@@ -72,7 +110,8 @@ const canSubmit = computed(
 );
 
 function submit(): void {
-    if (!canSubmit.value || props.submitting) return;
+    tried.value = true;
+    if (submitDisabled.value || props.submitting) return;
     const parsedTools = tools.value
         .split(/[,，\s]+/)
         .map((tool) => tool.trim())
@@ -129,11 +168,15 @@ function submit(): void {
                         :disabled="mode === 'edit'"
                         :title="t('settings.instanceResources.mcp.nameImmutableHint')"
                         :placeholder="t('settings.instanceResources.mcp.fieldNamePlaceholder')"
+                        data-form-field="text.required.short"
                     />
+                    <p v-if="nameValidation.showError" class="text-xs text-destructive">
+                        {{ t(nameValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="space-y-1">
                     <Label>{{ t("settings.instanceResources.mcp.fieldTransport") }}</Label>
-                    <Select v-model="transport">
+                    <Select v-model="transport" data-form-field="select.required">
                         <SelectTrigger
                             data-testid="instance-mcp-form-transport"
                             class="w-full min-w-0"
@@ -146,6 +189,9 @@ function submit(): void {
                             <SelectItem value="stdio">stdio</SelectItem>
                         </SelectContent>
                     </Select>
+                    <p v-if="transportValidation.showError" class="text-xs text-destructive">
+                        {{ t(transportValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <template v-if="transport === 'stdio'">
                     <div class="space-y-1">
@@ -159,7 +205,11 @@ function submit(): void {
                             :placeholder="
                                 t('settings.instanceResources.mcp.fieldCommandPlaceholder')
                             "
+                            data-form-field="text.required.medium"
                         />
+                        <p v-if="commandValidation.showError" class="text-xs text-destructive">
+                            {{ t(commandValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
                     <div class="space-y-1">
                         <Label for="instance-mcp-args">
@@ -171,7 +221,11 @@ function submit(): void {
                             data-testid="instance-mcp-form-args"
                             rows="4"
                             :placeholder="t('settings.instanceResources.mcp.fieldArgsPlaceholder')"
+                            data-form-field="textarea.optional.2000"
                         />
+                        <p v-if="argsValidation.showError" class="text-xs text-destructive">
+                            {{ t(argsValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <p class="text-xs text-muted-foreground">
                             {{ t("settings.instanceResources.mcp.fieldArgsHint") }}
                         </p>
@@ -186,7 +240,11 @@ function submit(): void {
                         v-model="url"
                         data-testid="instance-mcp-form-url"
                         :placeholder="t('settings.instanceResources.mcp.fieldUrlPlaceholder')"
+                        data-form-field="url.optional"
                     />
+                    <p v-if="urlValidation.showError" class="text-xs text-destructive">
+                        {{ t(urlValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="space-y-1">
                     <Label for="instance-mcp-tools">
@@ -198,11 +256,15 @@ function submit(): void {
                         data-testid="instance-mcp-form-tools"
                         :title="t('settings.instanceResources.mcp.fieldToolsHint')"
                         :placeholder="t('settings.instanceResources.mcp.fieldToolsPlaceholder')"
+                        data-form-field="text.optional.medium"
                     />
+                    <p v-if="toolsValidation.showError" class="text-xs text-destructive">
+                        {{ t(toolsValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </div>
                 <div class="space-y-1">
                     <Label>{{ t("settings.instanceResources.mcp.fieldCredential") }}</Label>
-                    <Select v-model="credentialId">
+                    <Select v-model="credentialId" data-form-field="select.required">
                         <SelectTrigger
                             data-testid="instance-mcp-form-credential"
                             class="w-full min-w-0"
@@ -222,6 +284,9 @@ function submit(): void {
                             </SelectItem>
                         </SelectContent>
                     </Select>
+                    <p v-if="credentialValidation.showError" class="text-xs text-destructive">
+                        {{ t(credentialValidation.primaryIssue!.messageKey) }}
+                    </p>
                     <p class="text-xs text-muted-foreground">
                         {{ t("settings.instanceResources.mcp.credentialHint") }}
                     </p>
@@ -253,7 +318,7 @@ function submit(): void {
                     {{ t("settings.instanceResources.cancel") }}
                 </Button>
                 <Button
-                    :disabled="!canSubmit || submitting"
+                    :disabled="submitDisabled || submitting"
                     data-testid="instance-mcp-form-submit"
                     @click="submit"
                 >

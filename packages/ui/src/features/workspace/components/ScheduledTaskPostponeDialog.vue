@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { scheduledTaskErrorText, useScheduledTasksStore } from "../stores/scheduledTasks";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
@@ -57,6 +58,15 @@ const at = ref(""),
      */
     serverErrors = ref<Record<string, string | string[]>>({});
 
+/**
+ * 推迟时间是必填的未来墙钟：接入通用 `text.required.short`（非空 + 禁控制字符 + ≤64）。
+ * 具体格式 / 必须是未来 / 不超 TTL 仍由下面的 reka `validateAt` 判（共享表没有时间档）。
+ */
+const tried = ref(false);
+const atValidation = computed(() =>
+    validateField("text.required.short", at.value, { touched: tried.value }),
+);
+
 const taskLabel = computed(
     () => props.task?.prompt?.slice(0, 60) || props.task?.cronExpr || props.task?.id || "",
 );
@@ -99,8 +109,10 @@ function validateAt(value: unknown): string | null {
 }
 
 async function handleSubmit() {
+    tried.value = true;
     const task = props.task;
     if (submitting.value || !task || !props.workspaceId) return;
+    if (atValidation.value.submitDisabled) return;
     // reka `FormRoot` runs every field's `validate` before `formSubmit`; reaching
     // here means the field passed, so the only remaining failure mode is the API.
     serverErrors.value = {};
@@ -145,6 +157,7 @@ function handleOpenChange(open: boolean) {
                         <FieldControl as-child>
                             <Input
                                 v-model="at"
+                                data-form-field="text.required.short"
                                 type="datetime-local"
                                 data-testid="st-postpone-at"
                             />
@@ -156,6 +169,13 @@ function handleOpenChange(open: boolean) {
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-postpone-error"
                         />
+                        <p
+                            v-if="atValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-postpone-shared-error"
+                        >
+                            {{ t(atValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </div>
 
@@ -163,7 +183,11 @@ function handleOpenChange(open: boolean) {
                     <Button type="button" variant="outline" @click="emit('close')">{{
                         t("common.cancel")
                     }}</Button>
-                    <Button type="submit" :disabled="submitting" data-testid="st-postpone-submit">
+                    <Button
+                        type="submit"
+                        :disabled="submitting || atValidation.submitDisabled"
+                        data-testid="st-postpone-submit"
+                    >
                         <LoaderCircle
                             v-if="submitting"
                             class="mr-1 inline-block size-3"

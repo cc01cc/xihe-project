@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import { toast } from "vue-sonner";
 import { Eye, EyeOff } from "@lucide/vue";
@@ -14,6 +14,7 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { FieldControl, FieldError, FieldLabel, FieldRoot, FormRoot } from "reka-ui";
 import { ApiError } from "../../../composables/api";
+import { validateField } from "../../../lib/formValidation";
 import { logger } from "../../../lib/logger";
 import { useCredentialsStore } from "../../../stores/credentials";
 import { credentialErrorText } from "./errorText";
@@ -46,6 +47,27 @@ const token = ref(""),
     /** server-side errors keyed by field name, cleared by reka on edit. */
     serverErrors = ref<Record<string, string | string[]>>({});
 
+/**
+ * 提交门控：与既有 reka `FieldRoot.validate` 并存（reka 管空值提示，共享校验器管必填 + 长度档 +
+ * 控制字符）。凭据本体只判必填与长度上限，格式由 CP 权威判。
+ */
+const tried = ref(false);
+const tokenValidation = computed(() =>
+    validateField("text.required.long", token.value, { touched: tried.value }),
+);
+const accessKeyValidation = computed(() =>
+    validateField("text.required.long", accessKey.value, { touched: tried.value }),
+);
+const secretKeyValidation = computed(() =>
+    validateField("text.required.long", secretKey.value, { touched: tried.value }),
+);
+/** 只校验当前 kind 的可见分支。 */
+const submitDisabled = computed(() =>
+    props.kind === "token"
+        ? !tokenValidation.value.valid
+        : !(accessKeyValidation.value.valid && secretKeyValidation.value.valid),
+);
+
 watch(
     () => props.open,
     (open) => {
@@ -72,6 +94,8 @@ function validateKeyPair(value: unknown): string | null {
 }
 
 async function submit() {
+    tried.value = true;
+    if (submitDisabled.value || submitting.value) return;
     submitting.value = true;
     serverErrors.value = {};
     try {
@@ -116,6 +140,7 @@ async function submit() {
                         <FieldControl as-child>
                             <Input
                                 v-model="token"
+                                data-form-field="text.required.long"
                                 data-testid="credentials-replace-token"
                                 :type="tokenVisible ? 'text' : 'password'"
                                 autocomplete="off"
@@ -141,6 +166,9 @@ async function submit() {
                         class="text-xs text-destructive"
                         data-testid="credentials-replace-token-error"
                     />
+                    <p v-if="tokenValidation.showError" class="text-xs text-destructive">
+                        {{ t(tokenValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </FieldRoot>
                 <template v-else>
                     <FieldRoot
@@ -156,6 +184,7 @@ async function submit() {
                             <FieldControl as-child>
                                 <Input
                                     v-model="accessKey"
+                                    data-form-field="text.required.long"
                                     data-testid="credentials-replace-access-key"
                                     :type="accessKeyVisible ? 'text' : 'password'"
                                     autocomplete="off"
@@ -181,6 +210,9 @@ async function submit() {
                             class="text-xs text-destructive"
                             data-testid="credentials-replace-access-key-error"
                         />
+                        <p v-if="accessKeyValidation.showError" class="text-xs text-destructive">
+                            {{ t(accessKeyValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                     <FieldRoot
                         name="secretKey"
@@ -195,6 +227,7 @@ async function submit() {
                             <FieldControl as-child>
                                 <Input
                                     v-model="secretKey"
+                                    data-form-field="text.required.long"
                                     data-testid="credentials-replace-secret-key"
                                     :type="secretKeyVisible ? 'text' : 'password'"
                                     autocomplete="off"
@@ -220,6 +253,9 @@ async function submit() {
                             class="text-xs text-destructive"
                             data-testid="credentials-replace-secret-key-error"
                         />
+                        <p v-if="secretKeyValidation.showError" class="text-xs text-destructive">
+                            {{ t(secretKeyValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </template>
 
@@ -243,7 +279,7 @@ async function submit() {
                     <Button
                         type="submit"
                         data-testid="credentials-replace-submit"
-                        :disabled="submitting"
+                        :disabled="submitting || (tried && submitDisabled)"
                     >
                         <LoaderCircle v-if="submitting" aria-hidden="true" />
                         {{

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
 import DialogTitle from "../../ui/dialog/DialogTitle.vue";
 import { Search } from "@lucide/vue";
 import type { ProviderDefinition } from "../../../types/providerConnection";
+import { validateField } from "../../../lib/formValidation";
 import {
     adapterLabel,
     discoveryLabelOf,
@@ -33,6 +34,15 @@ const searchModel = computed({
     get: () => props.search,
     set: (value: string) => emit("update:search", value),
 });
+
+/**
+ * 检索框：视图过滤，**没有提交动作**。接通用族的可选文本判据只为输入卫生
+ * （长度 / 控制字符），不参与任何提交门控 —— 过滤参数非法时列表自然为空。
+ */
+const searchTried = ref(false);
+const searchModelValidation = computed(() =>
+    validateField("text.optional.medium", searchModel.value, { touched: searchTried.value }),
+);
 
 const discoveryOptions = computed(() => providerHubDiscoveryOptions(widenTranslate(t)));
 
@@ -83,10 +93,14 @@ const pickerGroups = computed(() => {
                     <Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <input
                         v-model="searchModel"
+                        data-form-field="text.optional.medium"
                         data-testid="provider-picker-search"
                         class="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                         :placeholder="t('settings.providerHub.pickSearchPlaceholder')"
                     />
+                    <p v-if="searchModelValidation.showError" class="text-xs text-destructive">
+                        {{ t(searchModelValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </label>
             </header>
             <div class="flex-1 overflow-y-auto px-2 py-2">

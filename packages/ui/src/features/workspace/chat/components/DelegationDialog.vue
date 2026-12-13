@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useT } from "@/i18n/useT";
+import { validateField } from "../../../../lib/formValidation";
 import Dialog from "../../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../../components/ui/dialog/DialogContent.vue";
 import DialogDescription from "../../../../components/ui/dialog/DialogDescription.vue";
@@ -54,6 +55,12 @@ const t = useT();
 const selectedPrincipalId = ref("");
 const task = ref("");
 
+/** 委派任务说明必填、多行（DOM maxlength=4000 ⇒ 用 20000 档，不收紧既有上限）。 */
+const tried = ref(false);
+const taskValidation = computed(() =>
+    validateField("textarea.required.20000", task.value, { touched: tried.value }),
+);
+
 const visiblePrincipals = computed(() =>
     props.principals.filter((principal) => principal.principalId && principal.name),
 );
@@ -63,6 +70,7 @@ const canSubmit = computed(
         Boolean(selectedPrincipalId.value) &&
         Boolean(task.value.trim()) &&
         task.value.length <= 4000 &&
+        !taskValidation.value.submitDisabled &&
         !budgetDisabled.value &&
         !props.submitting &&
         !props.approvalPending,
@@ -88,6 +96,7 @@ function onPrincipalChange() {
 }
 
 function submit() {
+    tried.value = true;
     if (!canSubmit.value) return;
     emit("submit", { principalId: selectedPrincipalId.value, task: task.value.trim() });
 }
@@ -141,12 +150,21 @@ function submit() {
                     <Textarea
                         id="delegation-task"
                         v-model="task"
+                        data-form-field="textarea.required.20000"
                         data-testid="delegation-task-input"
                         :placeholder="t('chat.delegation.taskPlaceholder')"
                         :maxlength="4000"
                         rows="4"
                     />
                 </div>
+
+                <p
+                    v-if="taskValidation.showError"
+                    class="text-xs text-destructive"
+                    data-testid="delegation-task-error"
+                >
+                    {{ t(taskValidation.primaryIssue!.messageKey) }}
+                </p>
 
                 <div class="grid gap-1.5">
                     <span class="text-sm font-medium">{{ t("chat.delegation.budgetLabel") }}</span>

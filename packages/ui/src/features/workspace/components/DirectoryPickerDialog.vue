@@ -71,6 +71,12 @@ const systemRoots = ref<SystemRoot[]>([]),
     rootsLoading = ref(false),
     rootsError = ref("");
 
+/** 手输路径是必填绝对路径：接入 `workspaceForm.rootPath`（必填 + 控制字符 + 路径长度），不另编规则。 */
+const tried = ref(false);
+const manualPathValidation = computed(() =>
+    validateField("workspaceForm.rootPath", manualPath.value, { touched: tried.value }),
+);
+
 const canGoUp = computed(() => parentPath(currentPath.value) !== "");
 const currentParent = computed(() => parentPath(currentPath.value));
 const canSelect = computed(
@@ -155,7 +161,9 @@ async function browse(nextPath = currentPath.value) {
 }
 
 async function browseManual() {
+    tried.value = true;
     manualPathError.value = "";
+    if (manualPathValidation.value.submitDisabled) return;
     const parsed = normalizeSourcePath(manualPath.value);
     if (parsed.path === null) {
         manualPathError.value = sourcePathMessage(parsed.error ?? "notAbsolute");
@@ -290,6 +298,7 @@ watch(
                 <div class="flex items-center gap-2">
                     <Input
                         v-model="manualPath"
+                        data-form-field="workspaceForm.rootPath"
                         data-testid="directory-picker-path"
                         class="font-mono text-xs"
                         :placeholder="t('workspace.sourcePathPlaceholder')"
@@ -302,7 +311,7 @@ watch(
                     <Button
                         type="button"
                         variant="outline"
-                        :disabled="loading || creating || !manualPath.trim()"
+                        :disabled="loading || creating || manualPathValidation.submitDisabled"
                         data-testid="directory-picker-read"
                         @click="browseManual"
                     >
@@ -320,6 +329,13 @@ watch(
                     data-testid="directory-picker-path-error"
                 >
                     {{ manualPathError }}
+                </p>
+                <p
+                    v-if="manualPathValidation.showError"
+                    class="text-xs text-destructive"
+                    data-testid="directory-picker-path-shared-error"
+                >
+                    {{ t(manualPathValidation.primaryIssue!.messageKey) }}
                 </p>
 
                 <div

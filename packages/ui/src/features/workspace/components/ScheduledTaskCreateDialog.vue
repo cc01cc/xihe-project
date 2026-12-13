@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useT, widenTranslate } from "@/i18n/useT";
+import { validateField } from "../../../lib/formValidation";
+import { cronExpressionIssue } from "../../../lib/cronExpression";
 import { toast } from "vue-sonner";
 import { ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
@@ -84,6 +86,69 @@ const TTL_MS = 7 * 86_400_000;
 /** CP's floor (ScheduledTaskContracts.MIN_INTERVAL_SECONDS); the DB CHECK holds the same bound. */
 const MIN_INTERVAL_SECONDS = 60;
 
+/**
+ * 共享校验器接入（tried 在提交时置位 ⇒ 即时禁用 + 失焦后才出红字）。
+ * cron 表达式走具名规则 `scheduledTask.cronExpression`（形状判据委托 `lib/cronExpression.ts`，
+ * 与 FieldRoot 的 validateCron 同源；语法正确性仍归 CP 的 `INVALID_CRON_EXPR`）。
+ */
+const tried = ref(false);
+const cronValidation = computed(() =>
+    validateField("scheduledTask.cronExpression", cronExpr.value, { touched: tried.value }),
+);
+/**
+ * cron 只在 cron 模式下必填（其它模式 `cronExpr` 为空是合法的），且**首次点击仍放行**：
+ * `ScheduledTaskCreateDialog.spec.ts` 钉住「形状非法时点击提交要看到 CP 的 INVALID_CRON_EXPR 内联文案」，
+ * 先禁用按钮就永远看不到服务端那条原文。第一次提交后（`tried`）才随校验器禁用。
+ */
+const cronGate = computed(
+    () => tried.value && mode.value === "cron" && cronValidation.value.submitDisabled,
+);
+const timezoneValidation = computed(() =>
+    validateField("text.required.short", timezone.value, { touched: tried.value }),
+);
+const intervalUnitValidation = computed(() =>
+    validateField("select.required", intervalUnit.value, { touched: tried.value }),
+);
+const delayUnitValidation = computed(() =>
+    validateField("select.required", delayUnit.value, { touched: tried.value }),
+);
+const targetKindValidation = computed(() =>
+    validateField("select.required", targetKind.value, { touched: tried.value }),
+);
+const targetSessionValidation = computed(() =>
+    validateField("select.required", targetSessionId.value, { touched: tried.value }),
+);
+const promptValidation = computed(() =>
+    validateField("textarea.required.2000", prompt.value, { touched: tried.value }),
+);
+const commandValidation = computed(() =>
+    validateField("text.required.medium", command.value, { touched: tried.value }),
+);
+const argsValidation = computed(() =>
+    validateField("textarea.optional.2000", argsText.value, { touched: tried.value }),
+);
+const cwdValidation = computed(() =>
+    validateField("text.optional.long", cwd.value, { touched: tried.value }),
+);
+/**
+ * 提交门控合流（按当前分支取用，隐藏分支的必填字段不参与门控——否则永远提交不了）。
+ * targetSessionId 不在其中：它已由 reka FieldRoot（validateSession）在 form-submit 阶段挡下，
+ * 再加 disabled 会让「点提交看到字段级红字」这条既有路径失效（见汇报的行为变更声明）。
+ */
+const sharedGate = computed(() => {
+    if (timezoneValidation.value.submitDisabled || targetKindValidation.value.submitDisabled) {
+        return true;
+    }
+    if (mode.value === "interval" && intervalUnitValidation.value.submitDisabled) return true;
+    if (mode.value === "delay" && delayUnitValidation.value.submitDisabled) return true;
+    if (targetKind.value === "session_wakeup") return promptValidation.value.submitDisabled;
+    return (
+        commandValidation.value.submitDisabled ||
+        argsValidation.value.submitDisabled ||
+        cwdValidation.value.submitDisabled
+    );
+});
+
 const sessions = computed(() =>
     sessionStore.sessions.filter(
         (session) => !session.workspaceId || session.workspaceId === props.workspaceId,
@@ -120,9 +185,9 @@ watch(
 
 /** Field rules — each a pure function of the value, fed to a FieldRoot. */
 function validateCron(value: unknown): string | null {
-    const raw = typeof value === "string" ? value.trim() : "";
-    if (!raw) return t("workspace.scheduledTasks.cronRequired");
-    if (raw.split(/\s+/).length !== 5) return t("workspace.scheduledTasks.errInvalidCronExpr");
+    const issue = cronExpressionIssue(typeof value === "string" ? value : "");
+    if (issue === "required") return t("workspace.scheduledTasks.cronRequired");
+    if (issue === "pattern") return t("workspace.scheduledTasks.errInvalidCronExpr");
     return null;
 }
 function validateTimezone(value: unknown): string | null {
@@ -218,7 +283,8 @@ function buildRequest(): ScheduledTaskCreateRequest {
 }
 
 async function handleSubmit() {
-    if (submitting.value || !props.workspaceId) return;
+    tried.value = true;
+    if (submitting.value || !props.workspaceId || sharedGate.value) return;
     submitting.value = true;
     serverErrors.value = {};
     try {
@@ -317,6 +383,7 @@ function handleOpenChange(open: boolean) {
                         <FieldControl as-child>
                             <Input
                                 v-model="cronExpr"
+                                data-form-field="scheduledTask.cronExpression"
                                 data-testid="st-create-cron-expr"
                                 placeholder="0 9 * * *"
                             />
@@ -324,6 +391,9 @@ function handleOpenChange(open: boolean) {
                         <FieldDescription class="text-xs text-muted-foreground">
                             {{ t("workspace.scheduledTasks.cronHint") }}
                         </FieldDescription>
+                        <p v-if="cronValidation.showError" class="text-xs text-destructive">
+                            {{ t(cronValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <FieldError
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-create-field-error"
@@ -339,7 +409,11 @@ function handleOpenChange(open: boolean) {
                             {{ t("workspace.scheduledTasks.timezoneLabel") }}
                         </FieldLabel>
                         <FieldControl as-child>
-                            <Input v-model="timezone" data-testid="st-create-timezone" />
+                            <Input
+                                v-model="timezone"
+                                data-form-field="text.required.short"
+                                data-testid="st-create-timezone"
+                            />
                         </FieldControl>
                         <FieldDescription class="text-xs text-muted-foreground">
                             {{ t("workspace.scheduledTasks.timezoneHint") }}
@@ -348,6 +422,13 @@ function handleOpenChange(open: boolean) {
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-create-timezone-error"
                         />
+                        <p
+                            v-if="timezoneValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-timezone-shared-error"
+                        >
+                            {{ t(timezoneValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </template>
 
@@ -371,7 +452,7 @@ function handleOpenChange(open: boolean) {
                                 data-testid="st-create-interval-amount"
                             />
                             <FieldRoot name="intervalUnit" class="contents">
-                                <Select v-model="intervalUnit">
+                                <Select v-model="intervalUnit" data-form-field="select.required">
                                     <SelectTrigger
                                         class="rounded-md border border-input bg-background px-3 py-2 text-sm"
                                         data-testid="st-create-interval-unit"
@@ -391,12 +472,27 @@ function handleOpenChange(open: boolean) {
                             <FieldRoot name="intervalTimezone" class="contents">
                                 <Input
                                     v-model="timezone"
+                                    data-form-field="text.required.short"
                                     class="h-8 w-40"
                                     data-testid="st-create-interval-timezone"
                                     :placeholder="t('workspace.scheduledTasks.timezoneLabel')"
                                 />
                             </FieldRoot>
                         </div>
+                        <p
+                            v-if="intervalUnitValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-interval-unit-shared-error"
+                        >
+                            {{ t(intervalUnitValidation.primaryIssue!.messageKey) }}
+                        </p>
+                        <p
+                            v-if="timezoneValidation.showError && mode === 'interval'"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-interval-timezone-shared-error"
+                        >
+                            {{ t(timezoneValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <FieldDescription class="text-xs text-muted-foreground">
                             {{ t("workspace.scheduledTasks.intervalHint") }}
                         </FieldDescription>
@@ -427,7 +523,7 @@ function handleOpenChange(open: boolean) {
                                 data-testid="st-create-delay-amount"
                             />
                             <FieldRoot name="delayUnit" class="contents">
-                                <Select v-model="delayUnit">
+                                <Select v-model="delayUnit" data-form-field="select.required">
                                     <SelectTrigger
                                         class="rounded-md border border-input bg-background px-3 py-2 text-sm"
                                         data-testid="st-create-delay-unit"
@@ -448,6 +544,13 @@ function handleOpenChange(open: boolean) {
                                 </Select>
                             </FieldRoot>
                         </div>
+                        <p
+                            v-if="delayUnitValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-delay-unit-shared-error"
+                        >
+                            {{ t(delayUnitValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <FieldDescription class="text-xs text-muted-foreground">
                             {{ t("workspace.scheduledTasks.delayHint") }}
                         </FieldDescription>
@@ -462,7 +565,7 @@ function handleOpenChange(open: boolean) {
                     <label class="text-sm font-medium" for="st-target-kind">
                         {{ t("workspace.scheduledTasks.targetLabel") }}
                     </label>
-                    <Select v-model="targetKind">
+                    <Select v-model="targetKind" data-form-field="select.required">
                         <SelectTrigger
                             id="st-target-kind"
                             class="rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -481,6 +584,14 @@ function handleOpenChange(open: boolean) {
                     </Select>
                 </div>
 
+                <p
+                    v-if="targetKindValidation.showError"
+                    class="text-xs text-destructive"
+                    data-testid="st-create-target-kind-shared-error"
+                >
+                    {{ t(targetKindValidation.primaryIssue!.messageKey) }}
+                </p>
+
                 <template v-if="targetKind === 'session_wakeup'">
                     <FieldRoot
                         name="targetSessionId"
@@ -491,7 +602,7 @@ function handleOpenChange(open: boolean) {
                         <FieldLabel class="text-sm font-medium">
                             {{ t("workspace.scheduledTasks.sessionSelectLabel") }}
                         </FieldLabel>
-                        <Select v-model="targetSessionId">
+                        <Select v-model="targetSessionId" data-form-field="select.required">
                             <SelectTrigger
                                 class="rounded-md border border-input bg-background px-3 py-2 text-sm"
                                 data-testid="st-create-session"
@@ -521,6 +632,13 @@ function handleOpenChange(open: boolean) {
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-create-session-error"
                         />
+                        <p
+                            v-if="targetSessionValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-session-shared-error"
+                        >
+                            {{ t(targetSessionValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                     <FieldRoot name="prompt" class="grid gap-2" :validate="validatePrompt" required>
                         <FieldLabel class="text-sm font-medium">
@@ -529,6 +647,7 @@ function handleOpenChange(open: boolean) {
                         <FieldControl as-child>
                             <Textarea
                                 v-model="prompt"
+                                data-form-field="textarea.required.2000"
                                 rows="3"
                                 data-testid="st-create-prompt"
                                 :placeholder="t('workspace.scheduledTasks.promptPlaceholder')"
@@ -538,6 +657,13 @@ function handleOpenChange(open: boolean) {
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-create-prompt-error"
                         />
+                        <p
+                            v-if="promptValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-prompt-shared-error"
+                        >
+                            {{ t(promptValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </template>
 
@@ -554,6 +680,7 @@ function handleOpenChange(open: boolean) {
                         <FieldControl as-child>
                             <Input
                                 v-model="command"
+                                data-form-field="text.required.medium"
                                 data-testid="st-create-command"
                                 :placeholder="t('workspace.scheduledTasks.commandPlaceholder')"
                             />
@@ -562,22 +689,52 @@ function handleOpenChange(open: boolean) {
                             class="rounded-md border border-destructive/40 px-3 py-2 text-sm text-destructive"
                             data-testid="st-create-command-error"
                         />
+                        <p
+                            v-if="commandValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-command-shared-error"
+                        >
+                            {{ t(commandValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                     <FieldRoot name="argsText" class="grid gap-2">
                         <FieldLabel class="text-sm font-medium">
                             {{ t("workspace.scheduledTasks.argsLabel") }}
                         </FieldLabel>
                         <FieldControl as-child>
-                            <Textarea v-model="argsText" rows="2" data-testid="st-create-args" />
+                            <Textarea
+                                v-model="argsText"
+                                data-form-field="textarea.optional.2000"
+                                rows="2"
+                                data-testid="st-create-args"
+                            />
                         </FieldControl>
+                        <p
+                            v-if="argsValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-args-shared-error"
+                        >
+                            {{ t(argsValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                     <FieldRoot name="cwd" class="grid gap-2">
                         <FieldLabel class="text-sm font-medium">
                             {{ t("workspace.scheduledTasks.cwdLabel") }}
                         </FieldLabel>
                         <FieldControl as-child>
-                            <Input v-model="cwd" data-testid="st-create-cwd" />
+                            <Input
+                                v-model="cwd"
+                                data-form-field="text.optional.long"
+                                data-testid="st-create-cwd"
+                            />
                         </FieldControl>
+                        <p
+                            v-if="cwdValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="st-create-cwd-shared-error"
+                        >
+                            {{ t(cwdValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </FieldRoot>
                 </template>
 
@@ -598,7 +755,11 @@ function handleOpenChange(open: boolean) {
                     >
                         {{ t("common.cancel") }}
                     </Button>
-                    <Button type="submit" :disabled="submitting" data-testid="st-create-submit">
+                    <Button
+                        type="submit"
+                        :disabled="submitting || sharedGate || cronGate"
+                        data-testid="st-create-submit"
+                    >
                         <LoaderCircle
                             v-if="submitting"
                             class="mr-1 inline-block size-3"

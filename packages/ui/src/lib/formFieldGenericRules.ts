@@ -5,7 +5,7 @@
  * 就不必再往具名规则表里加一行。产品专属约束（connection key 的 kebab 形态、名额上限、
  * 服务端错误码映射）仍然写在 `formFieldRules.ts` 的具名规则里。</p>
  */
-import { pipe, regex, string, trim } from "valibot";
+import { check, pipe, regex, string, trim } from "valibot";
 
 import type { FieldRuleSpec, FormFieldRuleId } from "./formFieldRules";
 import {
@@ -266,6 +266,39 @@ export const GENERIC_FIELD_RULES = {
             required: "validation.fieldRequired",
             "control-character": "validation.controlCharacter",
             "max-length": "validation.fieldTooLongBulk",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    // 确认口令：判据与 password.required 同源，另加「与口令一致」的跨字段比对。
+    "password.confirmMatch": {
+        id: "password.confirmMatch",
+        schema: pipe(string(), nonEmpty(), noControl(), codePointMax(2000)),
+        trim: false,
+        compare: { messageKey: "common.passwordMismatch" },
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            "max-length": "validation.fieldTooLongLong",
+            invalid: "validation.fieldInvalid",
+        },
+    },
+    // 口令策略 8–128：镜像 UI 与 CP 同批确认过的既有约束（首启改写账号口令），
+    // 登录/注册面**不要**用它（那些面后端只判非空，套上会拒掉合法短口令）。
+    "password.policy": {
+        id: "password.policy",
+        schema: pipe(
+            string(),
+            nonEmpty(),
+            noControl(),
+            check((value: string) => Array.from(value).length >= 8, "pattern"),
+            codePointMax(128),
+        ),
+        trim: false,
+        messages: {
+            required: "validation.fieldRequired",
+            "control-character": "validation.controlCharacter",
+            pattern: "validation.passwordPolicy",
+            "max-length": "validation.fieldTooLongShort",
             invalid: "validation.fieldInvalid",
         },
     },

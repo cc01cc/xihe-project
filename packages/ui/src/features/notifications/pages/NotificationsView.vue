@@ -23,6 +23,7 @@ import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
 import { presentCauseError } from "../../../lib/errorMessages";
+import { validateField, type FormFieldRuleId } from "../../../lib/formValidation";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
 import { entityRoute } from "../../../lib/entityRoutes";
 import { readActiveWorkspaceId, tabWorkspaceRevisionRef } from "../../../lib/workspaceContext";
@@ -158,6 +159,36 @@ const publishForm = ref({
     visibility: "workspace" as AnnouncementVisibility,
     notify: "immediate" as AnnouncementNotify,
 });
+/** 提交过至少一次才显示必填红字；值非法则即时禁用发布。 */
+const publishTried = ref(false);
+/** 一个字段一条 computed；`touched` 统一跟 `publishTried` 走（本页只有发布这一个提交动作）。 */
+const fieldCheck = (ruleId: FormFieldRuleId, read: () => string) =>
+    computed(() => validateField(ruleId, read(), { touched: publishTried.value }));
+const titleValidation = fieldCheck("text.required.medium", () => publishForm.value.title);
+// 三个枚举 select 的取值恒来自固定选项表；`select.required` 只判「选了值」，与既有行为等价。
+const channelValidation = fieldCheck("select.required", () => publishForm.value.channel);
+const visibilityValidation = fieldCheck("select.required", () => publishForm.value.visibility);
+const notifyValidation = fieldCheck("select.required", () => publishForm.value.notify);
+/**
+ * 工作区选择只在非 `instance` 可见性下必填（instance 公告不带 workspaceId）。
+ * `validateField` 不做条件，因此「是否必填」在 `workspaceRequired` 里按可见性收口。
+ */
+const workspaceValidation = fieldCheck("select.required", () => publishForm.value.workspaceId);
+const workspaceRequired = computed(
+    () => publishForm.value.visibility !== "instance" && workspaceValidation.value.submitDisabled,
+);
+// 公告正文是必填多行文本域（`maxlength` 20 000，与后端上限一致）：走多行必填族，
+// 只拦换行/制表之外的控制字符，长度按码点。
+const bodyValidation = fieldCheck("textarea.required.20000", () => publishForm.value.body);
+const publishSubmitDisabled = computed(
+    () =>
+        titleValidation.value.submitDisabled ||
+        bodyValidation.value.submitDisabled ||
+        workspaceRequired.value ||
+        channelValidation.value.submitDisabled ||
+        visibilityValidation.value.submitDisabled ||
+        notifyValidation.value.submitDisabled,
+);
 
 const questionRows = computed(() => items.value ?? []);
 const approvalRows = computed(() => pendingApprovalSummaries.value);
@@ -321,6 +352,7 @@ function announcementPayload(): Record<string, unknown> {
 
 async function publishAnnouncement(): Promise<void> {
     publishError.value = "";
+    publishTried.value = true;
     if (!publishForm.value.title.trim() || !publishForm.value.body.trim()) {
         publishError.value = t("userQuestions.announcements.titleRequired");
         return;
@@ -331,6 +363,7 @@ async function publishAnnouncement(): Promise<void> {
         publishError.value = t("userQuestions.announcements.workspaceRequired");
         return;
     }
+    if (publishSubmitDisabled.value) return;
     publishBusy.value = true;
     try {
         if (isInstance) {
@@ -588,6 +621,7 @@ onMounted(() => {
                             v-model="publishForm.workspaceId"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                             :disabled="publishForm.visibility === 'instance'"
+                            data-form-field="select.required"
                         >
                             <option v-if="workspaceOptions.length === 0" value="">
                                 {{ t("userQuestions.announcements.noWorkspace") }}
@@ -600,6 +634,12 @@ onMounted(() => {
                                 {{ workspace.name }}
                             </option>
                         </select>
+                        <p
+                            v-if="workspaceRequired && workspaceValidation.showError"
+                            class="text-xs text-destructive"
+                        >
+                            {{ t(workspaceValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </Field>
                     <Field class="gap-1 text-xs">
                         <FieldLabel for="announcement-channel" class="text-xs">
@@ -609,6 +649,7 @@ onMounted(() => {
                             id="announcement-channel"
                             v-model="publishForm.channel"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                            data-form-field="select.required"
                         >
                             <option
                                 v-for="channel in CHANNEL_OPTIONS"
@@ -618,6 +659,9 @@ onMounted(() => {
                                 {{ channelLabel(channel) }}
                             </option>
                         </select>
+                        <p v-if="channelValidation.showError" class="text-xs text-destructive">
+                            {{ t(channelValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </Field>
                     <Field class="gap-1 text-xs">
                         <FieldLabel for="announcement-visibility" class="text-xs">
@@ -627,6 +671,7 @@ onMounted(() => {
                             id="announcement-visibility"
                             v-model="publishForm.visibility"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                            data-form-field="select.required"
                         >
                             <option
                                 v-for="visibility in VISIBILITY_OPTIONS"
@@ -636,6 +681,9 @@ onMounted(() => {
                                 {{ visibilityLabel(visibility) }}
                             </option>
                         </select>
+                        <p v-if="visibilityValidation.showError" class="text-xs text-destructive">
+                            {{ t(visibilityValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </Field>
                     <Field class="gap-1 text-xs">
                         <FieldLabel for="announcement-notify" class="text-xs">
@@ -645,11 +693,15 @@ onMounted(() => {
                             id="announcement-notify"
                             v-model="publishForm.notify"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
+                            data-form-field="select.required"
                         >
                             <option v-for="notify in NOTIFY_OPTIONS" :key="notify" :value="notify">
                                 {{ notifyLabel(notify) }}
                             </option>
                         </select>
+                        <p v-if="notifyValidation.showError" class="text-xs text-destructive">
+                            {{ t(notifyValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </Field>
                 </div>
                 <Field class="gap-1 text-xs">
@@ -662,7 +714,11 @@ onMounted(() => {
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                         :placeholder="t('userQuestions.announcements.titlePlaceholder')"
                         maxlength="200"
+                        data-form-field="text.required.medium"
                     />
+                    <p v-if="titleValidation.showError" class="text-xs text-destructive">
+                        {{ t(titleValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </Field>
                 <Field class="gap-1 text-xs">
                     <FieldLabel for="announcement-body" class="text-xs">
@@ -674,7 +730,11 @@ onMounted(() => {
                         class="min-h-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                         :placeholder="t('userQuestions.announcements.bodyPlaceholder')"
                         maxlength="20000"
+                        data-form-field="textarea.required.20000"
                     />
+                    <p v-if="bodyValidation.showError" class="text-xs text-destructive">
+                        {{ t(bodyValidation.primaryIssue!.messageKey) }}
+                    </p>
                 </Field>
                 <Alert v-if="publishError" variant="destructive" class="text-xs">
                     <AlertDescription>{{ publishError }}</AlertDescription>
@@ -683,7 +743,11 @@ onMounted(() => {
                     <Button variant="ghost" size="sm" @click="showAnnouncementComposer = false">
                         {{ t("userQuestions.announcements.cancel") }}
                     </Button>
-                    <Button size="sm" :disabled="publishBusy" @click="publishAnnouncement">
+                    <Button
+                        size="sm"
+                        :disabled="publishBusy || publishSubmitDisabled"
+                        @click="publishAnnouncement"
+                    >
                         {{
                             publishBusy
                                 ? t("userQuestions.announcements.publishing")

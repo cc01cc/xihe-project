@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { Check, Copy } from "@lucide/vue";
 import { api, ApiError, request, type FirstRunAccountDisclosure } from "../../composables/api";
 import { markFirstRunAccountConfirmed } from "../../lib/authEntry";
+import { validateField } from "../../lib/formValidation";
 import { useAuthStore } from "../../stores/auth";
 import { FIRST_RUN_PROVIDER_SETUP_MARKER } from "../../router/entryGuard";
 import type { components } from "../../types/generated/openapi";
@@ -114,7 +115,15 @@ async function reveal() {
 }
 
 async function rewrite() {
-    if (busy.value || password.value.length < 8 || password.value.length > 128) return;
+    tried.value = true;
+    if (
+        busy.value ||
+        password.value.length < 8 ||
+        password.value.length > 128 ||
+        usernameInvalid.value ||
+        passwordValidation.value.submitDisabled
+    )
+        return;
     busy.value = true;
     error.value = "";
     try {
@@ -218,6 +227,28 @@ async function acknowledgeLater() {
     }
 }
 
+/**
+ * 首启账号改写表单：用户名走具名 `username`（与 CP `NameFormat` 同源），口令不接校验
+ * （共享规则表没有口令策略；本表单的 8–128 由既有提交守卫保持）。
+ *
+ * <p>用户名**留空合法**（CP 留空则沿用种子账号名），所以 `username` 规则的 required 只对
+ * 非空值生效 —— 空值不判必填，由既有语义兜住。</p>
+ */
+const tried = ref(false);
+const usernameValidation = computed(() =>
+    validateField("username", username.value, { touched: tried.value }),
+);
+const usernameInvalid = computed(
+    () => username.value !== "" && usernameValidation.value.primaryIssue !== null,
+);
+/**
+ * 口令走 `password.required`：只判「非空 + 无不可见控制字符 + ≤2000 码点」，不 trim、不做长度档。
+ * 8–128 的本表策略仍由组件内守卫与 minlength/maxlength 保持（规则表未确认该策略，见缺口）。
+ */
+const passwordValidation = computed(() =>
+    validateField("password.required", password.value, { touched: tried.value }),
+);
+
 const laterLabel = computed(() =>
     auth.isAuthenticated ? t("onboarding.firstRunEnterWorkspace") : t("onboarding.firstRunLogin"),
 );
@@ -283,6 +314,7 @@ const laterLabel = computed(() =>
                     v-model="username"
                     autocomplete="username"
                     maxlength="32"
+                    data-form-field="username"
                     aria-describedby="first-run-username-hint"
                     @mousedown="onUsernameMouseDown"
                     @focus="onUsernameFocus"
@@ -291,6 +323,14 @@ const laterLabel = computed(() =>
                 />
                 <p id="first-run-username-hint" class="text-xs text-muted-foreground">
                     {{ t("onboarding.firstRunUsernameHint") }}
+                </p>
+                <p
+                    v-if="usernameInvalid"
+                    role="alert"
+                    data-testid="first-run-username-invalid"
+                    class="text-xs text-destructive"
+                >
+                    {{ t(usernameValidation.primaryIssue!.messageKey) }}
                 </p>
             </div>
             <label class="block text-sm" for="first-run-password">
@@ -304,11 +344,15 @@ const laterLabel = computed(() =>
                 minlength="8"
                 maxlength="128"
                 required
+                data-form-field="password.required"
                 class="w-full rounded-md border bg-background px-3 py-2"
             />
+            <p v-if="passwordValidation.showError" role="alert" class="text-xs text-destructive">
+                {{ t(passwordValidation.primaryIssue!.messageKey) }}
+            </p>
             <button
                 type="submit"
-                :disabled="busy"
+                :disabled="busy || usernameInvalid || passwordValidation.submitDisabled"
                 class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
             >
                 {{ t("onboarding.firstRunRewrite") }}

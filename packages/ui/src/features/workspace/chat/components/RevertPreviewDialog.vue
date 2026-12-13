@@ -4,6 +4,7 @@ import { useT, widenTranslate } from "@/i18n/useT";
 import { ChevronDown, ChevronUp } from "@lucide/vue";
 import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import { api } from "../../../../composables/api";
+import { validateField } from "../../../../lib/formValidation";
 import { presentCauseError } from "../../../../lib/errorMessages";
 import { logger } from "../../../../lib/logger";
 import type { CheckpointPreview, CheckpointPreviewEntry } from "../../../../types";
@@ -75,7 +76,36 @@ const canSubmit = computed(
         (!typeConflictRequired.value || typeConflictAck.value) &&
         (dirtyNestedRepos.value.length === 0 || forceNestedAck.value) &&
         (driftedNestedRepos.value.length === 0 || nestedDriftAck.value) &&
+        !typeConflictAckValidation.value.submitDisabled &&
+        !forceNestedAckValidation.value.submitDisabled &&
+        !nestedDriftAckValidation.value.submitDisabled &&
         !props.busy,
+);
+
+/**
+ * 三个确认勾选都是**条件必填**：只有预览真的命中对应冲突 / 脏仓 / 漂移时才要求勾上。
+ * `boolean.required` 的判据是「值必须是字符串 true/false」⇒ 未勾选（布尔 false 归一成空串）
+ * 判非法；未命中时按「不适用 ⇒ 通过」喂 "true"，不把可选路径判成必填。
+ */
+const tried = ref(false);
+const typeConflictAckValidation = computed(() =>
+    validateField("boolean.required", typeConflictRequired.value ? typeConflictAck.value : "true", {
+        touched: tried.value,
+    }),
+);
+const forceNestedAckValidation = computed(() =>
+    validateField(
+        "boolean.required",
+        dirtyNestedRepos.value.length > 0 ? forceNestedAck.value : "true",
+        { touched: tried.value },
+    ),
+);
+const nestedDriftAckValidation = computed(() =>
+    validateField(
+        "boolean.required",
+        driftedNestedRepos.value.length > 0 ? nestedDriftAck.value : "true",
+        { touched: tried.value },
+    ),
 );
 
 function entryActionLabel(entry: CheckpointPreviewEntry): string {
@@ -162,6 +192,7 @@ function handleClose() {
 }
 
 function submit() {
+    tried.value = true;
     if (!preview.value || !canSubmit.value) return;
     // The acknowledgement list always covers every head-drifted repo the preview reported
     // (ruling (a)); force is sent only when the user confirmed overwriting dirty repos.
@@ -338,12 +369,20 @@ function submit() {
                     <label v-if="typeConflictRequired" class="flex items-start gap-2 text-sm">
                         <input
                             v-model="typeConflictAck"
+                            data-form-field="boolean.required"
                             data-testid="revert-preview-type-conflict-ack"
                             type="checkbox"
                             class="mt-0.5 size-4 rounded border"
                         />
                         <span>{{ t("chat.checkpointTypeConflictAck") }}</span>
                     </label>
+                    <p
+                        v-if="typeConflictAckValidation.showError"
+                        class="text-xs text-destructive"
+                        data-testid="revert-preview-type-conflict-ack-error"
+                    >
+                        {{ t(typeConflictAckValidation.primaryIssue!.messageKey) }}
+                    </p>
                     <p
                         v-if="typeConflictIncomplete"
                         data-testid="revert-preview-type-conflict-incomplete"
@@ -388,24 +427,40 @@ function submit() {
                         >
                             <input
                                 v-model="forceNestedAck"
+                                data-form-field="boolean.required"
                                 data-testid="revert-preview-nested-force-ack"
                                 type="checkbox"
                                 class="mt-0.5 size-4 rounded border"
                             />
                             <span>{{ t("chat.checkpointNestedRepoForceAck") }}</span>
                         </label>
+                        <p
+                            v-if="forceNestedAckValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="revert-preview-nested-force-ack-error"
+                        >
+                            {{ t(forceNestedAckValidation.primaryIssue!.messageKey) }}
+                        </p>
                         <label
                             v-if="driftedNestedRepos.length > 0"
                             class="flex items-start gap-2 text-sm"
                         >
                             <input
                                 v-model="nestedDriftAck"
+                                data-form-field="boolean.required"
                                 data-testid="revert-preview-nested-drift-ack"
                                 type="checkbox"
                                 class="mt-0.5 size-4 rounded border"
                             />
                             <span>{{ t("chat.checkpointNestedRepoDriftAck") }}</span>
                         </label>
+                        <p
+                            v-if="nestedDriftAckValidation.showError"
+                            class="text-xs text-destructive"
+                            data-testid="revert-preview-nested-drift-ack-error"
+                        >
+                            {{ t(nestedDriftAckValidation.primaryIssue!.messageKey) }}
+                        </p>
                     </div>
                 </div>
 

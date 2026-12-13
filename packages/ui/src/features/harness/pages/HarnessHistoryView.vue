@@ -205,7 +205,11 @@ onMounted(() => {
         </section>
 
         <template v-else>
-            <form class="harness-filters" @submit.prevent="applyFilters">
+            <!--
+                查询过滤表单：三个控件的值只拼 `browseHarnessHistory` 的检索参数，没有逐字段校验规则，
+                非法值由查询构造忽略/报错，故按 `check-form-validation.mjs` 的判据显式标 `data-form-kind="filter"`。
+            -->
+            <form class="harness-filters" data-form-kind="filter" @submit.prevent="applyFilters">
                 <label class="harness-field">
                     <span>{{ harnessLabel(locale, "sourceKind") }}</span>
                     <select v-model="filters.sourceKind">
