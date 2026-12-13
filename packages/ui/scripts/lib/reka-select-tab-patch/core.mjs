@@ -3,7 +3,7 @@
  *
  * <p>由 `check-reka-select-tab-patch.mjs` 拆分而来。
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
