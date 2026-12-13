@@ -1,10 +1,11 @@
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted } from "vue";
+import { useQuery } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
-import { api, type ApiOrgUnitMember } from "../../../composables/api";
+import type { ApiOrgUnitMember } from "../../../composables/api";
+import { fetchInstanceBindings, rbacQueryKeys } from "../../../composables/queries/rbacQueries";
 import type { useAuthStore } from "../../../stores/auth";
 
 type AuthStore = ReturnType<typeof useAuthStore>;
-type DirectoryState = "idle" | "loading" | "ready" | "error";
 
 export interface UseOrgMemberGuardsOptions {
     auth: AuthStore;
@@ -19,32 +20,23 @@ export interface UseOrgMemberGuardsOptions {
  */
 export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
     const t = useT();
-    const superAdminDirectory = ref<Set<string>>(new Set());
-    const superAdminDirectoryState = ref<DirectoryState>("idle");
 
-    const superAdminKnown = computed(() => superAdminDirectoryState.value === "ready");
-
-    async function loadSuperAdminDirectory(): Promise<void> {
-        if (
-            superAdminDirectoryState.value === "ready" ||
-            superAdminDirectoryState.value === "loading"
-        ) {
-            return;
-        }
-        superAdminDirectoryState.value = "loading";
-        try {
-            const set = await api.getBindings("instance");
-            superAdminDirectory.value = new Set(
-                set.bindings
-                    .filter((row) => row.roleName === "SUPER_ADMIN")
-                    .map((row) => row.subjectId),
-            );
-            superAdminDirectoryState.value = "ready";
-        } catch {
-            superAdminDirectory.value = new Set();
-            superAdminDirectoryState.value = "error";
-        }
-    }
+    /**
+     * 实例绑定是实例级字典：一次会话内基本不变，且授权总览/成员抽屉读的是同一份数据。
+     * 所以状态机交给 Vue Query，读不到（isSuccess 为假）时**同样 fail-closed**：
+     * 「不知道是不是超管」不许当成「不是超管」。
+     */
+    const instanceBindingsQuery = useQuery({
+        queryKey: rbacQueryKeys.instanceBindings(),
+        queryFn: fetchInstanceBindings,
+    });
+    const superAdminDirectory = computed<Set<string>>(() => {
+        const bindings = instanceBindingsQuery.data.value?.bindings ?? [];
+        return new Set(
+            bindings.filter((row) => row.roleName === "SUPER_ADMIN").map((row) => row.subjectId),
+        );
+    });
+    const superAdminKnown = computed(() => instanceBindingsQuery.isSuccess.value);
 
     function isSelf(member: ApiOrgUnitMember): boolean {
         return (
@@ -117,13 +109,10 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         if (permission) return permission;
         return canManageMembers.value ? "" : t("orgMembers.guardManageMembers");
     });
-    watch(superAdminDirectoryState, (state) => {
-        if (state === "idle") void loadSuperAdminDirectory();
-    });
-
     onMounted(() => {
+        // 只保留权限投影这一条：绑定目录由 useQuery 在组件挂载时自己取，
+        // 已有缓存（例如成员抽屉先打开过）就直接复用，不再重复请求。
         void options.auth.ensureSelfPermissions();
-        void loadSuperAdminDirectory();
     });
 
     return {

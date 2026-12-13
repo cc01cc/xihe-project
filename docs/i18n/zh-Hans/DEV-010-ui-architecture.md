@@ -168,7 +168,10 @@ actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO
 - 查询键集中在各域的 `*Queries.ts`（例：`features/org-members/orgMemberQueries.ts`）：读侧按键取数，写侧 `invalidateQueries({ queryKey: keys.all })` 一次失效全族；键写散在组件里迟早漏失效。
 - 失效会让**活动中的** query 立刻重取，所以写成功后不需要调用点再手走一遍取数；这是「写后重取、禁乐观更新」在框架层的落点。
 - 判据看**请求计数**不看 DOM：`orgUnitChoicesQuery.spec.ts` 钉住「首次 2 个 GET、再次打开 0 个、失效后自动重取」。
-- 现状：组织成员域已迁移；其余手写 `loading` 状态机仍在（登记在 DEV-018）。迁移顺序按「读面是否结构性字典」优先，不按文件体积。
+- 键族按**资源**而不是按页面建：`rbacQueryKeys` 覆盖 `GET /bindings?scope=instance` 与角色预设，
+  护栏、成员抽屉权限包段、授权总览三处读者共用一份缓存（判据：`instanceBindingsQuery.spec.ts` 钉住同树两处读者只发 1 个 GET）。
+  审计面（授权总览）用 `staleTime: 0` 保「每次读最新」，但仍写同一个键，所以后续打开的面板拿到的是刚读到的那份。
+- 现状：组织成员域已迁移（组织单元清单、成员写护栏目录）；其余手写 `loading` 状态机仍在（登记在 DEV-018）。迁移顺序按「读面是否结构性字典」优先，不按文件体积。
 
 ## 4. i18n、主题与附件
 

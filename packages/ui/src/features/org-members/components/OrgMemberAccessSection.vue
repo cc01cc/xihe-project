@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useRuntimeT, useT } from "@/i18n/useT";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
@@ -16,6 +17,11 @@ import {
 import { logger } from "../../../lib/logger";
 import { useAuthStore } from "../../../stores/auth";
 import { presetErrorMessage } from "../../../components/settings/roleErrorMessages";
+import {
+    fetchInstanceBindings,
+    fetchPresets,
+    rbacQueryKeys,
+} from "../../../composables/queries/rbacQueries";
 
 /**
  * 账号的自身权限包段。
@@ -30,6 +36,7 @@ const props = defineProps<{ member: ApiOrgUnitMember | null }>();
 const t = useT();
 const runtimeT = useRuntimeT();
 const auth = useAuthStore();
+const queryClient = useQueryClient();
 
 type LoadState = "idle" | "pending" | "unread" | "gated" | "loading" | "ready" | "error";
 
@@ -76,7 +83,15 @@ async function load(): Promise<void> {
     }
     state.value = "loading";
     try {
-        const [set, catalog] = await Promise.all([api.getBindings("instance"), api.listPresets()]);
+        // 与成员写护栏共用一份实例绑定缓存：护栏先取过（本页的成员列表会先挂载）就直接命中，
+        // 不再为同一个抽屉再发一次 GET。角色预设同理走 rbac 键族。
+        const [set, catalog] = await Promise.all([
+            queryClient.fetchQuery({
+                queryKey: rbacQueryKeys.instanceBindings(),
+                queryFn: fetchInstanceBindings,
+            }),
+            queryClient.fetchQuery({ queryKey: rbacQueryKeys.presets(), queryFn: fetchPresets }),
+        ]);
         allRows.value = set.bindings;
         presets.value = catalog.map((preset) => ({
             id: preset.id,

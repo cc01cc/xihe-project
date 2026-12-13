@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useRuntimeT, useT, widenTranslate } from "@/i18n/useT";
 import { actionClassLabel as actionLabel } from "../../lib/actionClassLabels";
 import { Badge } from "../../components/ui/badge";
@@ -10,6 +11,7 @@ import AuthorizationReadfaceSection from "./AuthorizationReadfaceSection.vue";
 import AuthorizationExplainSection from "./AuthorizationExplainSection.vue";
 import { grantSourceLabelKey } from "../../i18n/grantSourceLabels";
 import { shortId as crockfordShortId } from "../../lib/shortId";
+import { fetchInstanceBindings, rbacQueryKeys } from "../../composables/queries/rbacQueries";
 import {
     api,
     ApiError,
@@ -216,6 +218,7 @@ const activeAgent = computed(
 );
 
 // user 主体绑定（instance scope）：有 MANAGE_ROLES 才拿得到 200，否则 403 显式呈现。
+const queryClient = useQueryClient();
 const userBindings = ref<ApiBindingRow[] | null>(null),
     userBindingsDeniedRaw = ref<string | null>(null),
     userBindingsCause = ref<unknown | null>(null),
@@ -227,7 +230,13 @@ async function loadUserBindings(): Promise<void> {
     userBindingsCause.value = null;
     bindingPage.value = 1;
     try {
-        const set = await api.getBindings("instance");
+        // 授权总览是审计面：每次都读最新绑定（staleTime 0），不吃 30s 缓存；
+        // 但仍写同一个键，所以成员抽屉/护栏随后打开时拿到的是刚读到的这份。
+        const set = await queryClient.fetchQuery({
+            queryKey: rbacQueryKeys.instanceBindings(),
+            queryFn: fetchInstanceBindings,
+            staleTime: 0,
+        });
         userBindings.value = set.bindings ?? [];
     } catch (e) {
         userBindings.value = null;
