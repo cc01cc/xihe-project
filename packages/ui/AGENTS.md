@@ -71,7 +71,10 @@ pnpm run build
   `MANAGE_WORKSPACE_AGENTS` 必传具体 UUID 禁 `*`。
 - **Session 身份与凭据**：新建 Session 显式携带 `agentPrincipalId`；连接弹窗凭据三态（`inline`/`bind`/`keep`）由 UI 保互斥；保存必须等真实 PUT 200。
 - **UI 预览与交付自审**：禁止手写静态 HTML 预览稿，用真组件 + mock（`preview.html` + `src/preview/main.ts`，图标 `@lucide/vue`，零 `/api/v1/**`）；
-  交付图唯一拍法 `node packages/ui/scripts/ui-mock-shot.mjs`（禁手拍）；交付前按根池 `ui-review` 截图自审并留证。
+  交付图**由 Playwright 用例产出、不许手拍**：证据图走 `e2e/helpers/visual.ts#captureEvidence`
+  （`XIHE_EVIDENCE_DIR` 注入落点，路径记进 `evidence` 注解）；需要独立目录的态由 spec 自带的 env 开关出图
+  （如 `sidebar-workspace-groups.spec.ts` 的 `XIHE_RAIL_SHOT_DIR`）。视觉基线走 `expectPlatformScreenshot`
+  （仅 linux 比对，非 linux 记 `skipped`）。交付前按根池 `ui-review` 截图自审并留证。
 
 ## 权限边界
 

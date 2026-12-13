@@ -47,8 +47,8 @@ function recordSessionGets(page: Page): {
 }
 
 /**
- * 交付图（1920x1080）。`ui-mock-shot.mjs` 拍不了这两个态 —— 它的数据来自 mock 路由拦截，
- * 而那是 Playwright 进程内的东西；所以图由本 spec 自己按 commit + 一条命令重拍：
+ * 交付图（1920x1080）。这两个态的数据来自本节内的 mock 路由拦截（Playwright 进程内），
+ * 通用截图入口拿不到；所以图由本 spec 自己按 commit + 一条命令重拍：
  * `XIHE_RAIL_SHOT_DIR=<dir> pnpm exec playwright test e2e/mock/sidebar-workspace-groups.spec.ts`
  * （不设该变量时**一条断言都不多做**，测试行为逐字不变）。
  */

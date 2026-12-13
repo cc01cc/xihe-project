@@ -134,6 +134,6 @@ test.describe("Auth — Real Backend", () => {
         // 不在此出图：page.screenshot 会把 PNG 写进包根
         // （packages/ui/login-mobile.png），是未跟踪的运行产物，且**不参与任何断言**
         // —— 本条判据就是上面的 expect(overflows).toBe(false)。
-        // 运行产物不提交 ⇒ 交付图一律走 ui-mock-shot.mjs（带 manifest/指纹）。
+        // 运行产物不提交 ⇒ 交付图只从 Playwright 证据截图用例产出（落点由 env 注入、可复算）。
     });
 });

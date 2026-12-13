@@ -135,8 +135,7 @@ export function mockWorkspaceJobs(workspaceId: string): WorkspaceJob[] {
  *
  * <p>形状照既有先例 `XIHE_UI_MOCK_MEMBER_VIEWER`（`data/workspaceMembers.ts:108`）：
  * **请求期**读 `process.env`，覆盖测用 `vi.stubEnv`（见 `__tests__/workspaceEnvironment.coverage.spec.ts`）。
- * 该开关会影响渲染 ⇒ 截图 manifest 的 `env` 字段会记录它（`scripts/ui-mock-shot.mjs` 的
- * `MOCK_ENV_KEYS`），否则同一 commit 的两组图事后无法区分。</p>
+ * 该开关会影响渲染 ⇒ 出图时必须显式钉住取值（否则同一 commit 的两组图事后无法区分）；</p>
  */
 export const MOCK_ENV_STORAGE_MODE_FLAG = "XIHE_UI_MOCK_ENV_STORAGE_MODE";
 

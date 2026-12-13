@@ -9,7 +9,7 @@
 1. **钉 commit**：拍前与拍完后各取一次 lane `git rev-parse HEAD`，不一致 ⇒ 整批作废重拍（mock/预览 lane 随合入热更新，2026-11-11 task-155 实证整批作废）。
 2. **视口**：1920×1080（最小）主用 + 390×844 移动端一轮；深色模式单独一轮。
 3. **数据真实**：mock lane = `XIHE_UI_MOCK_API=1` 起 `pnpm dev -- --port <自有端口> --strictPort`；**5199/5200 是他人 lane，不碰**；页面出现 `MOCK_ENDPOINT_MISSING` 或错误横幅 ⇒ 先补**最小** mock 端点（响应按真实 shape，不虚构状态）再拍，不带红条出图。
-4. **交付图唯一拍法** = `packages/ui/scripts/ui-mock-shot.mjs`（manifest 钉 commit sha / 浏览器 channel）；报告只给路径与结论。
+4. **交付图拍法** = Playwright 证据截图（`packages/ui/e2e/helpers/visual.ts#captureEvidence`，`XIHE_EVIDENCE_DIR` 注入落点）或 spec 自带目录开关；拍前拍后各钉一次 commit sha，报告只给路径与结论。
 
 ## 1. 六维 → 设置区换算
 
