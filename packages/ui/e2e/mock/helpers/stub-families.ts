@@ -31,31 +31,6 @@ export interface ConfigKeyMetaWire {
     lockReason: string | null;
 }
 
-/** 生成器输出必须逐条带齐的字段（测试按这个清单核对「结构一致」）。 */
-export const CONFIG_KEY_META_FIELDS = [
-    "key",
-    "source",
-    "locked",
-    "writable",
-    "reason",
-    "instanceEligible",
-    "defaultPresent",
-    "overridable",
-    "adminLocked",
-    "lockReason",
-] as const satisfies readonly (keyof ConfigKeyMetaWire)[];
-
-/** `source` 的契约枚举（openapi.yaml:6357）；生成器只允许落在这里面。 */
-export const CONFIG_SOURCE_ENUM = [
-    "env",
-    "workspace",
-    "workspace-default",
-    "user",
-    "instance",
-    "code",
-    "none",
-] as const;
-
 /**
  * 从 URL 路径解析要出 meta 的域；不是本族端点则返回 `null`（调用方 `route.fallback()` ⇒ 走 404 兜底，
  * 保持「没桩」可见）。

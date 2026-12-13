@@ -140,12 +140,6 @@ export async function installWorkspaceEventStream(
     await page.addInitScript((streamScenario: WorkspaceStreamScenario) => {
         let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
         const encode = (value: string) => new TextEncoder().encode(value);
-        (window as unknown as Record<string, unknown>).__pushWorkspaceEvent = (
-            name: string,
-            data: unknown,
-        ) => {
-            controller?.enqueue(encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
-        };
         const originalFetch = window.fetch.bind(window);
         window.fetch = async (input, init) => {
             // `input` 也可能是 `URL`（fetch 签名是 `RequestInfo | URL`），`String()` 覆盖这一支。
@@ -200,19 +194,6 @@ export async function installWorkspaceEventStream(
     }, scenario);
 }
 
-/** 往页面推一条工作区事件（`event: <name>` + JSON data）。预留钩子，当前没有用例依赖它。 */
-export async function pushWorkspaceEvent(page: Page, name: string, data: unknown): Promise<void> {
-    await page.evaluate(
-        ([eventName, payload]) => {
-            const w = window as unknown as {
-                __pushWorkspaceEvent?: (name: string, data: unknown) => void;
-            };
-            w.__pushWorkspaceEvent?.(eventName, payload);
-        },
-        [name, data] as const,
-    );
-}
-
 /**
  * 会话聊天流（`GET /api/v1/events?sessionId=…`，见 `useSSE.ts:821`）的**长连接**桩。
  *
@@ -233,14 +214,7 @@ export async function pushWorkspaceEvent(page: Page, name: string, data: unknown
  */
 export async function installChatSessionEventStream(page: Page): Promise<void> {
     await page.addInitScript(() => {
-        let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
         const encode = (value: string) => new TextEncoder().encode(value);
-        (window as unknown as Record<string, unknown>).__pushChatEvent = (
-            name: string,
-            data: unknown,
-        ) => {
-            controller?.enqueue(encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
-        };
         const originalFetch = window.fetch.bind(window);
         window.fetch = async (input, init) => {
             const url =
@@ -253,11 +227,7 @@ export async function installChatSessionEventStream(page: Page): Promise<void> {
             if (url.includes("/api/v1/events") && url.includes("sessionId=")) {
                 const body = new ReadableStream<Uint8Array>({
                     start(next) {
-                        controller = next;
                         next.enqueue(encode("retry: 1000\n\n"));
-                    },
-                    cancel() {
-                        controller = null;
                     },
                 });
                 return new Response(body, {
@@ -268,17 +238,4 @@ export async function installChatSessionEventStream(page: Page): Promise<void> {
             return originalFetch(input, init);
         };
     });
-}
-
-/** 往页面推一条聊天流事件（`event: <name>` + JSON data）。留给需要逐帧驱动的用例。 */
-export async function pushChatEvent(page: Page, name: string, data: unknown): Promise<void> {
-    await page.evaluate(
-        ([eventName, payload]) => {
-            const w = window as unknown as {
-                __pushChatEvent?: (name: string, data: unknown) => void;
-            };
-            w.__pushChatEvent?.(eventName, payload);
-        },
-        [name, data] as const,
-    );
 }

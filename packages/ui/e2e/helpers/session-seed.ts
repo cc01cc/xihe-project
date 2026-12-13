@@ -49,8 +49,6 @@ export const SESSION_STORAGE_KEYS = {
     language: "xihe-language",
 } as const;
 
-export type SessionStorageKey = (typeof SESSION_STORAGE_KEYS)[keyof typeof SESSION_STORAGE_KEYS];
-
 /** `[key, rawValue]` 对；`rawValue` 是**已经序列化好**的落盘字符串。 */
 export type SeedEntry = [string, string];
 
