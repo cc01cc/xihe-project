@@ -173,6 +173,10 @@ actor 徽标只从服务端归因派生；无归因不渲染，不用 default TO
   审计面（授权总览）用 `staleTime: 0` 保「每次读最新」，但仍写同一个键，所以后续打开的面板拿到的是刚读到的那份。
 - 静态目录按**新鲜期**而不是时间猜：提供方目录（`GET /provider-catalog`）与 `api-input-types` 是部署内静态数据，
   四个组件原先各拉一遍；现在共用 `providerCatalogQueryKeys` 并给 `PROVIDER_CATALOG_STALE_MS`（5 分钟），判据见 `providerQueries.spec.ts`（并发只 1 个请求 / 新鲜期 0 个 / 失效后 1 个）。
+- **懒加载树也走同一条查询线**：组织单元树的根、每一层子级与子树内名搜各有一个键（`orgUnitQueryKeys.roots/children/search`）。
+  此前树面板与成员表名字解析之间靠一张模块级 `inflightChildren` 表去重（各自完成即删），现在删除那张表 —— 请求去重与跨调用方共享由缓存承担，
+  两套去重并存只会让人不知道该信哪一套。写后作废也只剩一条路径：清本地 item 子层 + `invalidateQueries(orgUnitQueryKeys.all)`。
+  直接驱动 composable 的用法要自带 client（`useOrgUnitTree(client)`）；组件里传 `useQueryClient()`，判据是请求计数（`useOrgUnitTree.spec.ts`：树拉过的子层，名字解析 0 个请求；写后作废再展开重新取 1 次）。
 - **命中缓存的域不迁**：`stores/config.ts`（层×域读面 + 逐域 allSettled 隔离）与 `stores/credentials.ts`（含 stale-request token）本身就是缓存层，
   把它们的取数换成查询键是净负收益（多一层映射、少一层产品语义）；这类域要动的是「绕过 store 另拉一遍」的调用点，不是 store 本身。
 - 非响应式取数用 `queryClient.query(options)`（v5.108 起 `fetchQuery` / `ensureQueryData` 已废弃，别再写）。

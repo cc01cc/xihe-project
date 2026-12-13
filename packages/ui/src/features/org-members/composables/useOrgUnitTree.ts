@@ -1,5 +1,13 @@
 import { ref } from "vue";
-import { api, ApiError, type ApiOrgUnitNode } from "../../../composables/api";
+import type { QueryClient } from "@tanstack/vue-query";
+import { ApiError, type ApiOrgUnitNode } from "../../../composables/api";
+import { appQueryClient } from "../../../lib/queryClient";
+import {
+    fetchOrgUnitChildren,
+    fetchOrgUnitRoots,
+    orgUnitQueryKeys,
+    searchOrgUnitTree,
+} from "../orgMemberQueries";
 
 /**
  * 组织单元树的状态机。与渲染（reka-ui Tree）分离 ——
@@ -34,19 +42,18 @@ function rememberUnitName(unit: Pick<ApiOrgUnitNode, "id" | "name">): void {
 }
 
 /**
- * 同一父级的子层请求去重（只去**进行中**的重复：完成后即移除，写后重取仍会拿到新数据）。
- * 树面板懒加载与成员表的名字解析可能同时要同一层，没有这张表就会发两份请求。
+ * 子层取数：走查询缓存。
+ *
+ * <p>原先这里有一张模块级 `inflightChildren` 表，只为「树面板懒加载」与「成员表名字解析」
+ * 同时要同一层时不发两份请求。现在请求去重、跨组件共享与写后失效都由查询键承担
+ * （`orgUnitQueryKeys.children(parentId)`），那张表连同它的清理时机一起删掉 —— 两套去重
+ * 并存只会让人不知道该信哪一套。</p>
  */
-const inflightChildren = new Map<string, Promise<ApiOrgUnitNode[]>>();
-
-function fetchChildren(parentId: string): Promise<ApiOrgUnitNode[]> {
-    const running = inflightChildren.get(parentId);
-    if (running) return running;
-    const request = api.listOrgUnits({ parentId }).finally(() => {
-        if (inflightChildren.get(parentId) === request) inflightChildren.delete(parentId);
+function fetchChildren(client: QueryClient, parentId: string): Promise<ApiOrgUnitNode[]> {
+    return client.query({
+        queryKey: orgUnitQueryKeys.children(parentId),
+        queryFn: () => fetchOrgUnitChildren(parentId),
     });
-    inflightChildren.set(parentId, request);
-    return request;
 }
 
 /**
@@ -60,6 +67,7 @@ function fetchChildren(parentId: string): Promise<ApiOrgUnitNode[]> {
 export async function resolveOrgUnitNames(
     root: Pick<ApiOrgUnitNode, "id" | "name" | "hasChildren">,
     ids: Iterable<string>,
+    client: QueryClient = appQueryClient,
 ): Promise<void> {
     rememberUnitName(root);
     const missing = new Set<string>();
@@ -76,7 +84,7 @@ export async function resolveOrgUnitNames(
         if (!cursor.hasChildren) break;
         let children: ApiOrgUnitNode[];
         try {
-            children = await fetchChildren(cursor.id);
+            children = await fetchChildren(client, cursor.id);
         } catch {
             return;
         }
@@ -147,7 +155,7 @@ function writeExpandedIds(ids: readonly string[]): void {
     }
 }
 
-export function useOrgUnitTree() {
+export function useOrgUnitTree(client: QueryClient = appQueryClient) {
     const storedExpandedIds = readExpandedIds();
     const roots = ref<OrgTreeItem[]>([]),
         loading = ref(false),
@@ -189,7 +197,12 @@ export function useOrgUnitTree() {
         error.value = "";
         errorDetail.value = "";
         try {
-            roots.value = (await api.listOrgUnits()).map(toItem);
+            roots.value = (
+                await client.query({
+                    queryKey: orgUnitQueryKeys.roots(),
+                    queryFn: fetchOrgUnitRoots,
+                })
+            ).map(toItem);
         } catch (cause) {
             error.value = classifyOrgTreeError(cause);
             errorDetail.value =
@@ -253,7 +266,7 @@ export function useOrgUnitTree() {
         item.childrenLoading = true;
         item.childrenError = "";
         try {
-            const units = await fetchChildren(id);
+            const units = await fetchChildren(client, id);
             item.children = units.map(toItem);
             item.childrenLoaded = true;
         } catch (cause) {
@@ -323,6 +336,8 @@ export function useOrgUnitTree() {
         };
         walk(roots.value);
         if (searchResults.value) walk(searchResults.value);
+        // 缓存的子层同样作废：否则下一次展开会命中旧结构（本地 item 已清空，缓存却还在）。
+        void client.invalidateQueries({ queryKey: orgUnitQueryKeys.all });
     }
 
     function rememberExpanded(ids: string[]): void {
@@ -342,7 +357,12 @@ export function useOrgUnitTree() {
         searching.value = true;
         searchError.value = "";
         try {
-            searchResults.value = (await api.listOrgUnits({ q: query })).map(toItem);
+            searchResults.value = (
+                await client.query({
+                    queryKey: orgUnitQueryKeys.search(query),
+                    queryFn: () => searchOrgUnitTree(query),
+                })
+            ).map(toItem);
         } catch (cause) {
             searchResults.value = null;
             searchError.value = classifyOrgTreeError(cause);

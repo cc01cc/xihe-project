@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import { ChevronDown, ChevronRight, Pencil, Plus, Search } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
@@ -16,7 +17,7 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [unit: ApiOrgUnitNode]; written: []; ready: [] }>();
 const t = useT();
 
-const tree = useOrgUnitTree();
+const tree = useOrgUnitTree(useQueryClient());
 const query = ref("");
 /**
  * 选中态必须同时驱动 `<Tree>` 与左侧指示条：reka 的 `selectedKeys` 只从 `modelValue` 派生，

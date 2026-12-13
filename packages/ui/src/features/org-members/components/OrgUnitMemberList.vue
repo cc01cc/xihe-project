@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from "vue";
+import { useQueryClient } from "@tanstack/vue-query";
 import { useT } from "@/i18n/useT";
 import { MoreHorizontal } from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
@@ -47,6 +48,7 @@ const props = defineProps<{
 }>();
 const t = useT();
 const auth = useAuthStore();
+const queryClient = useQueryClient();
 const descendantsLabelId = `org-member-descendants-label-${useId()}`;
 
 const members = ref<OrgMemberRow[]>([]),
@@ -74,9 +76,11 @@ async function load() {
         const rows = await api.listOrgUnitMembers(unit.id, {
             includeDescendants: includeDescendants.value,
         });
+        // 名字解析与树共用查询缓存：同一层的子级请求不会再发第二份。
         await resolveOrgUnitNames(
             unit,
             rows.map((row) => row.orgUnitId),
+            queryClient,
         );
         if (seq !== loadSeq) return;
         members.value = rows.map((row): OrgMemberRow => ({

@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createQueryClient } from "../../../lib/queryClient";
 import { ApiError } from "../../../composables/api";
 import {
     classifyOrgTreeError,
     ORG_TREE_EXPANDED_KEY,
+    resolveOrgUnitNames,
     useOrgUnitTree,
 } from "../composables/useOrgUnitTree";
 
@@ -68,7 +70,7 @@ beforeEach(() => {
 describe("useOrgUnitTree：懒加载（判据是请求计数，不看 DOM）", () => {
     it("首屏只发 1 个 GET /org-units；展开 hasChildren 节点才有第 2 个", async () => {
         mockFetch(orgUnitsHandler);
-        const tree = useOrgUnitTree();
+        const tree = useOrgUnitTree(createQueryClient());
 
         await tree.loadRoots();
         expect(calls).toEqual(["/api/v1/org-units"]);
@@ -90,7 +92,7 @@ describe("useOrgUnitTree：懒加载（判据是请求计数，不看 DOM）", (
 
     it("q 是子树内搜索：带 q 的请求不带 parentId（不许发成全局/层级搜索）", async () => {
         mockFetch(orgUnitsHandler);
-        const tree = useOrgUnitTree();
+        const tree = useOrgUnitTree(createQueryClient());
         await tree.loadRoots();
 
         await tree.search("平台");
@@ -108,15 +110,53 @@ describe("useOrgUnitTree：懒加载（判据是请求计数，不看 DOM）", (
 
     it("展开集写进 localStorage（记住展开），新实例读回", async () => {
         mockFetch(orgUnitsHandler);
-        const first = useOrgUnitTree();
+        const first = useOrgUnitTree(createQueryClient());
         first.rememberExpanded(["u-root", "u-other"]);
         expect(JSON.parse(localStorage.getItem(ORG_TREE_EXPANDED_KEY) ?? "[]")).toEqual([
             "u-root",
             "u-other",
         ]);
 
-        const second = useOrgUnitTree();
+        const second = useOrgUnitTree(createQueryClient());
         expect(second.expandedIds.value).toEqual(["u-root", "u-other"]);
+    });
+});
+
+describe("子层取数走查询缓存：树面板与成员表名字解析共用一份", () => {
+    it("树已拉过的子层，名字解析不再发请求（原先靠模块级 inflight 表）", async () => {
+        mockFetch(orgUnitsHandler);
+        const client = createQueryClient();
+        const tree = useOrgUnitTree(client);
+
+        await tree.loadRoots();
+        await tree.ensureChildren("u-root");
+        expect(calls).toEqual(["/api/v1/org-units", "/api/v1/org-units?parentId=u-root"]);
+
+        const before = calls.length;
+        await resolveOrgUnitNames(
+            { id: "u-root", name: "研发部", hasChildren: true },
+            ["u-child"],
+            client,
+        );
+        expect(calls.length).toBe(before);
+    });
+
+    it("写后作废：本地子层清空且缓存失效，再展开会重新取", async () => {
+        mockFetch(orgUnitsHandler);
+        const client = createQueryClient();
+        const tree = useOrgUnitTree(client);
+
+        await tree.loadRoots();
+        await tree.ensureChildren("u-root");
+        const afterFirstLoad = calls.length;
+
+        tree.invalidateChildren();
+        const rootItem = tree.roots.value[0];
+        expect(rootItem?.childrenLoaded).toBe(false);
+        expect(rootItem?.children).toEqual([]);
+
+        await tree.ensureChildren("u-root");
+        expect(calls.length).toBe(afterFirstLoad + 1);
     });
 });
 
