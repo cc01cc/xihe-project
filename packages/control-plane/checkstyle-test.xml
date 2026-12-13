@@ -33,12 +33,12 @@
        对账脚本已下线（xhkit 长度门随 4c67bbb2a 移除）：只有 FileLength 在拦，
        缩短文件后应同步收紧 lines/date。
        抑制只减不增：缩短文件后同步收紧 lines/date。 -->
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java lines=567 maxLine=229 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-70-task-1373已减实测567行余量在行宽229 checks=LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ForkPropagationTest.java lines=435 maxLine=229 threshold=800 lineThreshold=200 date=2026-11-28 shrinkTo=CP-70-task-1373已减实测435行余量在行宽229 checks=LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ForkPropagationTest\.java$"/>
       <property name="checks" value="LineLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/status/HealthMonitorTest.java lines=109 maxLine=233 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-76 checks=LineLength -->
+    <!-- baseline: path=com/cc01cc/p/xihe/cp/status/HealthMonitorTest.java lines=93 maxLine=233 threshold=800 lineThreshold=200 date=2026-11-26 shrinkTo=CP-76 checks=LineLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]HealthMonitorTest\.java$"/>
       <property name="checks" value="LineLength"/>
