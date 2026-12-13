@@ -67,7 +67,7 @@ def problem_details(
         media_type="application/problem+json",
         headers={"X-Request-Id": request_id},
         content={
-            "type": f"https://xihe.dev/problems/{code.lower()}",
+            "type": "about:blank",
             "title": code,
             "status": status_code,
             "code": code,

@@ -106,7 +106,7 @@ describe("api.startWorkspaceJob", () => {
             headers: new Headers({ "X-Request-Id": "req-launch-pending" }),
             json: () =>
                 Promise.resolve({
-                    type: "https://xihe.dev/problems/job-backend-launch-pending",
+                    type: "about:blank",
                     title: "Job launcher unavailable",
                     status: 501,
                     code: "JOB_BACKEND_LAUNCH_PENDING",

@@ -317,7 +317,7 @@ describe("apiErrorFromResponse Resource Governor fields", () => {
 
     it("carries resourceKind and retryAfterSeconds from the problem body", async () => {
         mock429({
-            type: "https://xihe.dev/problems/resource-exhausted",
+            type: "about:blank",
             title: "Too Many Requests",
             status: 429,
             code: "RESOURCE_EXHAUSTED",

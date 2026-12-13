@@ -125,7 +125,7 @@ class McpProxyCatalogListTest extends McpProxyTestBase {
         });
         stub.createContext("/internal/v1/runtime/remote-mcp/" + TEST_WS_UUID + "/"
                 + java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()) + "/call", exchange -> {
-            String body = "{\"type\":\"https://xihe.dev/problems/remote_mcp_protocol_not_acceptable\","
+            String body = "{\"type\":\"about:blank\","
                     + "\"title\":\"Remote MCP request failed\",\"status\":502,"
                     + "\"code\":\"REMOTE_MCP_PROTOCOL_NOT_ACCEPTABLE\",\"category\":\"protocol\","
                     + "\"upstreamStatus\":406,\"detail\":\"Remote MCP request failed\",\"requestId\":\"r1\"}";

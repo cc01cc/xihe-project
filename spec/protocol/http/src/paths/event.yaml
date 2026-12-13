@@ -166,7 +166,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
             example:
-              type: https://xihe.dev/problems/sse-connection-limit
+              type: about:blank
               title: SSE connection limit
               status: 409
               code: SSE_CONNECTION_LIMIT

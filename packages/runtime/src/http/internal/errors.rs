@@ -108,7 +108,7 @@ pub(crate) fn remote_mcp_error_response(
         status,
         [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
         AxumJson(serde_json::json!({
-            "type": format!("https://xihe.dev/problems/{code}"),
+            "type": "about:blank",
             "title": "Remote MCP request failed",
             "status": status.as_u16(),
             "code": code.to_ascii_uppercase(),

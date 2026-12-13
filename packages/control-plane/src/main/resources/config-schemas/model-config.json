@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://xihe.dev/config-schemas/model-config.json",
   "description": "task-1411: llm-provider + context-policy + api-request-templates 合并域。templates / connectionDefaultTemplates / providerModelBindings 仍由 ApiRequestTemplateService 按 key 承接（值是 JSON 文本），其余键走通用读写。",
   "type": "object",
   "properties": {

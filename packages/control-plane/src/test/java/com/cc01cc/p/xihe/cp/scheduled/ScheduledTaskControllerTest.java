@@ -67,7 +67,7 @@ class ScheduledTaskControllerTest {
         Map<?, ?> body = (Map<?, ?>) response.getBody();
         assertNotNull(body);
         assertEquals("INVALID_CRON_EXPR", body.get("code"));
-        assertEquals("https://xihe.dev/problems/invalid_cron_expr", body.get("type"));
+        assertEquals("about:blank", body.get("type"));
         assertNotNull(body.get("requestId"));
     }
     @Test

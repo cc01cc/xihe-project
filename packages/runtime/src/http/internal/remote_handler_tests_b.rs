@@ -232,7 +232,7 @@ async fn oauth_mode_broker_failures_map_per_call_site() {
                 StatusCode::SERVICE_UNAVAILABLE,
                 [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
                 AxumJson(serde_json::json!({
-                    "type": "https://xihe.dev/problems/oauth_token_unavailable",
+                    "type": "about:blank",
                     "code": "OAUTH_TOKEN_UNAVAILABLE",
                 })),
             )

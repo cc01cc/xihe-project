@@ -60,7 +60,7 @@ class ChatRunDiagnostics {
                 ? "Agent LLM readiness is unknown"
                 : "Agent LLM is not ready: " + readiness;
         Map<String, Object> body = new java.util.LinkedHashMap<>();
-        body.put("type", "https://xihe.dev/problems/llm-not-ready");
+        body.put("type", "about:blank");
         body.put("title", "LLM is not ready");
         body.put("status", 503);
         body.put("code", code);
@@ -83,7 +83,7 @@ class ChatRunDiagnostics {
     ResponseEntity<Map<String, Object>> llmNotConfiguredResponse(String requestId, String runId) {
         LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.effectiveModelMissing();
         Map<String, Object> body = new java.util.LinkedHashMap<>();
-        body.put("type", "https://xihe.dev/problems/llm-not-ready");
+        body.put("type", "about:blank");
         body.put("title", "LLM is not ready");
         body.put("status", 503);
         body.put("code", "LLM_NOT_CONFIGURED");

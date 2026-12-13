@@ -109,10 +109,7 @@ async fn workspace_git_status_returns_503_git_unavailable_without_host_git() {
     let value: serde_json::Value = serde_json::from_str(&body).expect("problem json");
     assert_eq!(value["code"], "CHECKPOINT_UNAVAILABLE", "{body}");
     assert_eq!(value["status"], 503, "{body}");
-    assert_eq!(
-        value["type"], "https://xihe.dev/problems/checkpoint_unavailable",
-        "{body}"
-    );
+    assert_eq!(value["type"], "about:blank", "{body}");
     assert!(!value["title"].as_str().unwrap_or("").is_empty(), "{body}");
     assert!(!value["detail"].as_str().unwrap_or("").is_empty(), "{body}");
     assert!(

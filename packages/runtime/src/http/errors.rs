@@ -79,7 +79,7 @@ pub(crate) fn runtime_problem(error: RuntimeError) -> (StatusCode, AxumJson<serd
     (
         status,
         AxumJson(serde_json::json!({
-            "type": format!("https://xihe.dev/problems/{}", code.to_ascii_lowercase()),
+            "type": "about:blank",
             "title": status.canonical_reason().unwrap_or("Runtime request failed"),
             "status": status.as_u16(),
             "code": code,
@@ -119,7 +119,7 @@ pub(crate) async fn internal_auth_middleware(
             StatusCode::INTERNAL_SERVER_ERROR,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(serde_json::json!({
-                "type": "https://xihe.dev/problems/runtime-credential-missing",
+                "type": "about:blank",
                 "title": "Runtime credential missing",
                 "status": 500,
                 "code": "RUNTIME_CREDENTIAL_MISSING",
@@ -140,7 +140,7 @@ pub(crate) async fn internal_auth_middleware(
         StatusCode::UNAUTHORIZED,
         [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
         AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/authorization-required",
+            "type": "about:blank",
             "title": "Authorization required",
             "status": 401,
             "code": "AUTHORIZATION_REQUIRED",
@@ -203,7 +203,7 @@ fn run_lease_problem(error: xihe_runtime::run_lease::LeaseError) -> Response {
         status,
         [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
         AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/lease-rejected",
+            "type": "about:blank",
             "title": status.canonical_reason().unwrap_or("Lease rejected"),
             "status": status.as_u16(),
             "code": error.code(),

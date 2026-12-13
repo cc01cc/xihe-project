@@ -7,7 +7,7 @@ pub(crate) fn job_not_found_problem(
     (
         StatusCode::NOT_FOUND,
         AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/job-not-found",
+            "type": "about:blank",
             "title": "Job not found",
             "status": 404,
             "code": "JOB_NOT_FOUND",

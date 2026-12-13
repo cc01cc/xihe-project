@@ -57,7 +57,7 @@ pub(crate) fn job_engine_problem(
     (
         status,
         AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/job-engine",
+            "type": "about:blank",
             "title": status.canonical_reason().unwrap_or("Job Engine Error"),
             "status": status.as_u16(),
             "code": error.code(),
@@ -107,7 +107,7 @@ pub(crate) fn job_backend_launch_pending_problem(
     (
         status,
         AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/job-backend-launch-pending",
+            "type": "about:blank",
             "title": status.canonical_reason().unwrap_or("Not Implemented"),
             "status": status.as_u16(),
             "code": "JOB_BACKEND_LAUNCH_PENDING",

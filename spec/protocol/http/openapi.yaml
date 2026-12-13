@@ -6625,7 +6625,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               example:
-                type: https://xihe.dev/problems/mcp-session-invalid
+                type: about:blank
                 title: MCP session is invalid
                 status: 403
                 code: MCP_SESSION_INVALID
@@ -6641,7 +6641,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               example:
-                type: https://xihe.dev/problems/approval-required
+                type: about:blank
                 title: Approval required
                 status: 409
                 code: APPROVAL_REQUIRED
@@ -7207,7 +7207,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               example:
-                type: https://xihe.dev/problems/sse-subscription-required
+                type: about:blank
                 title: SSE subscription required
                 status: 409
                 code: SSE_SUBSCRIPTION_REQUIRED
@@ -8491,7 +8491,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               example:
-                type: https://xihe.dev/problems/sse-connection-limit
+                type: about:blank
                 title: SSE connection limit
                 status: 409
                 code: SSE_CONNECTION_LIMIT

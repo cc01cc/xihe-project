@@ -337,7 +337,7 @@ async def chat(request: Request):
             media_type="application/problem+json",
             headers={"X-Request-Id": request_id},
             content={
-                "type": "https://xihe.dev/problems/api-request",
+                "type": "about:blank",
                 "title": "Chat request unavailable",
                 "status": exc.status,
                 "code": code,

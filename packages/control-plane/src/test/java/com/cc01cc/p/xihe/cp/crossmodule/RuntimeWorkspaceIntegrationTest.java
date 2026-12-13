@@ -356,7 +356,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/" + target + "/materialize"))
                 .willReturn(aResponse().withStatus(409)
                         .withHeader("Content-Type", "application/json")
-                        .withBody("{\"type\":\"https://xihe.dev/problems/workspace_destroying\","
+                        .withBody("{\"type\":\"about:blank\","
                                 + "\"title\":\"Conflict\",\"status\":409,"
                                 + "\"code\":\"WORKSPACE_DESTROYING\","
                                 + "\"detail\":\"Workspace " + target + " is being destroyed\"}")));

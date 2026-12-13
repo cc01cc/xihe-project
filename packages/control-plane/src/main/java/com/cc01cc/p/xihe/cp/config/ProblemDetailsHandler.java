@@ -74,7 +74,7 @@ public class ProblemDetailsHandler {
             requestId = UUID.randomUUID().toString();
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("type", "https://xihe.dev/problems/" + code.toLowerCase());
+        body.put("type", "about:blank");
         body.put("title", status.getReasonPhrase());
         body.put("status", status.value());
         body.put("code", code);
@@ -253,7 +253,7 @@ public class ProblemDetailsHandler {
     private ResponseEntity<Map<String, Object>> problem(
             HttpStatus status, String code, String detail, String requestId) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("type", "https://xihe.dev/problems/" + code.toLowerCase());
+        body.put("type", "about:blank");
         body.put("title", status.getReasonPhrase());
         body.put("status", status.value());
         body.put("code", code);

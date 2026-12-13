@@ -18,7 +18,7 @@ pub(crate) async fn remote_mcp_call_handler(
             StatusCode::UNAUTHORIZED,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(
-                serde_json::json!({"type":"https://xihe.dev/problems/authorization-required","title":"Authorization required","status":401,"code":"AUTHORIZATION_REQUIRED","detail":"X-Runtime-Inbound-Token is required","requestId":xihe_runtime::request_id::current()}),
+                serde_json::json!({"type":"about:blank","title":"Authorization required","status":401,"code":"AUTHORIZATION_REQUIRED","detail":"X-Runtime-Inbound-Token is required","requestId":xihe_runtime::request_id::current()}),
             ),
         ));
     }
@@ -32,7 +32,7 @@ pub(crate) async fn remote_mcp_call_handler(
             StatusCode::BAD_REQUEST,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(
-                serde_json::json!({"type":"https://xihe.dev/problems/invalid-request","title":"Invalid request","status":400,"code":"INVALID_REQUEST","detail":"userId and scope are required","requestId":xihe_runtime::request_id::current()}),
+                serde_json::json!({"type":"about:blank","title":"Invalid request","status":400,"code":"INVALID_REQUEST","detail":"userId and scope are required","requestId":xihe_runtime::request_id::current()}),
             ),
         ));
     }
@@ -41,7 +41,7 @@ pub(crate) async fn remote_mcp_call_handler(
             StatusCode::BAD_REQUEST,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(
-                serde_json::json!({"type":"https://xihe.dev/problems/invalid-request","title":"Invalid request","status":400,"code":"INVALID_REQUEST","detail":"tool is required","requestId":xihe_runtime::request_id::current()}),
+                serde_json::json!({"type":"about:blank","title":"Invalid request","status":400,"code":"INVALID_REQUEST","detail":"tool is required","requestId":xihe_runtime::request_id::current()}),
             ),
         ));
     }
@@ -97,7 +97,7 @@ pub(crate) async fn remote_mcp_call_handler(
                     }
                     _ => (StatusCode::BAD_GATEWAY, "token_broker_unavailable"),
                 };
-                (status, [(axum::http::header::CONTENT_TYPE, "application/problem+json")], AxumJson(serde_json::json!({"type":format!("https://xihe.dev/problems/{code}"),"title":"Token broker failed","status":status.as_u16(),"code":code.to_ascii_uppercase(),"detail":"Token broker request failed","requestId":xihe_runtime::request_id::current()})))
+                (status, [(axum::http::header::CONTENT_TYPE, "application/problem+json")], AxumJson(serde_json::json!({"type":"about:blank","title":"Token broker failed","status":status.as_u16(),"code":code.to_ascii_uppercase(),"detail":"Token broker request failed","requestId":xihe_runtime::request_id::current()})))
             })?
         };
         let connector = RemoteMcpConnector::new_with_context(
@@ -138,7 +138,7 @@ pub(crate) async fn remote_mcp_call_handler(
                 }
                 _ => (StatusCode::BAD_GATEWAY, "token_broker_unavailable"),
             };
-            (status, [(axum::http::header::CONTENT_TYPE, "application/problem+json")], AxumJson(serde_json::json!({"type":format!("https://xihe.dev/problems/{code}"),"title":"Token broker failed","status":status.as_u16(),"code":code.to_ascii_uppercase(),"detail":"Token broker request failed","requestId":xihe_runtime::request_id::current()})))
+            (status, [(axum::http::header::CONTENT_TYPE, "application/problem+json")], AxumJson(serde_json::json!({"type":"about:blank","title":"Token broker failed","status":status.as_u16(),"code":code.to_ascii_uppercase(),"detail":"Token broker request failed","requestId":xihe_runtime::request_id::current()})))
         })?
     };
     let result = run_remote_mcp_call(

@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://xihe.dev/config-schemas/multiuser-policy.json",
   "description": "MULTIUSER-001: instance-scope multiuser policy. Five declared keys, all defaulting to 0 = unlimited. Instance only; a workspace owner cannot raise their own instance quota.",
   "type": "object",
   "properties": {

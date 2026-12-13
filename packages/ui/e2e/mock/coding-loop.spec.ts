@@ -192,7 +192,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
                     status: 409,
                     contentType: "application/json",
                     body: JSON.stringify({
-                        type: "https://xihe.dev/problems/run-not-cancellable",
+                        type: "about:blank",
                         title: "Conflict",
                         status: 409,
                         code: "RUN_NOT_CANCELLABLE",

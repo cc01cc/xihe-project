@@ -42,7 +42,7 @@ pub(crate) fn checkpoint_problem_response_with(
     extra: serde_json::Map<String, serde_json::Value>,
 ) -> Response {
     let mut body = serde_json::json!({
-        "type": format!("https://xihe.dev/problems/{}", code.to_ascii_lowercase()),
+        "type": "about:blank",
         "title": status.canonical_reason().unwrap_or("Run checkpoint request failed"),
         "status": status.as_u16(),
         "code": code,

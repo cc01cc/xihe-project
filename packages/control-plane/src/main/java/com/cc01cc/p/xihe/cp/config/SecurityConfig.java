@@ -79,7 +79,7 @@ public class SecurityConfig {
                     String requestId = java.util.UUID.randomUUID().toString();
                     response.setHeader("X-Request-Id", requestId);
                     response.getWriter().write(
-                            "{\"type\":\"https://xihe.dev/problems/authorization-required\",\"title\":\"Authorization required\",\"status\":401,"
+                            "{\"type\":\"about:blank\",\"title\":\"Authorization required\",\"status\":401,"
                                     + "\"code\":\"AUTHORIZATION_REQUIRED\",\"detail\":\"Authorization required\","
                                     + "\"requestId\":\"" + requestId + "\"}");
                 })
@@ -89,7 +89,7 @@ public class SecurityConfig {
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     String requestId = java.util.UUID.randomUUID().toString();
                     response.setHeader("X-Request-Id", requestId);
-                    response.getWriter().write("{\"type\":\"https://xihe.dev/problems/forbidden\",\"title\":\"Forbidden\","
+                    response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Forbidden\","
                             + "\"status\":403,\"code\":\"FORBIDDEN\",\"detail\":\"Access denied\","
                             + "\"requestId\":\"" + requestId + "\"}");
                 })

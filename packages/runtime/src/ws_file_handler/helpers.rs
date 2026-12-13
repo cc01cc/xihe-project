@@ -12,7 +12,7 @@ pub(crate) fn problem(status: StatusCode, code: &str, detail: &str) -> (StatusCo
     (
         status,
         Json(serde_json::json!({
-            "type": format!("https://xihe.dev/problems/{}", code.to_ascii_lowercase()),
+            "type": "about:blank",
             "title": status.canonical_reason().unwrap_or("Request failed"),
             "status": status.as_u16(),
             "code": code,

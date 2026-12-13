@@ -266,7 +266,7 @@ final class ChatRunSubmission {
                 .contentType(MediaType.parseMediaType("application/problem+json"))
                 .header("X-Request-Id", requestId)
                 .body(Map.of(
-                    "type", "https://xihe.dev/problems/agent-circuit-open",
+                    "type", "about:blank",
                     "title", "Agent service temporarily unavailable",
                     "status", 503,
                     "code", "AGENT_CIRCUIT_OPEN",

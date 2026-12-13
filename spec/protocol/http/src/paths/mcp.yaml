@@ -38,7 +38,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
             example:
-              type: https://xihe.dev/problems/mcp-session-invalid
+              type: about:blank
               title: MCP session is invalid
               status: 403
               code: MCP_SESSION_INVALID
@@ -54,7 +54,7 @@
             schema:
               $ref: ../schemas/common.yaml#/ProblemDetails
             example:
-              type: https://xihe.dev/problems/approval-required
+              type: about:blank
               title: Approval required
               status: 409
               code: APPROVAL_REQUIRED

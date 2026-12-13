@@ -170,7 +170,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
                            String code, String detail) throws IOException {
         String requestId = UUID.randomUUID().toString();
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("type", "https://xihe.dev/problems/" + code.toLowerCase().replace('_', '-'));
+        body.put("type", "about:blank".replace('_', '-'));
         body.put("title", status.getReasonPhrase());
         body.put("status", status.value());
         body.put("code", code);

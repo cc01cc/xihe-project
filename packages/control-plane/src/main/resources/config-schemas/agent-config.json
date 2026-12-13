@@ -1,6 +1,5 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://xihe.dev/config-schemas/agent-config.json",
   "description": "task-1411: agent-runtime + agent-templates 合并域；task-2084 起模板文档键已退役。",
   "type": "object",
   "properties": {

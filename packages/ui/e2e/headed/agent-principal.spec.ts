@@ -595,7 +595,7 @@ test.describe("PLAN-0622 M4 有头走查：PERSONAL agent 生命周期 + 429 提
                 status: 429,
                 headers: { "content-type": "application/json", "retry-after": "2" },
                 body: JSON.stringify({
-                    type: "https://xihe.dev/problems/resource-exhausted",
+                    type: "about:blank",
                     title: "Too Many Requests",
                     status: 429,
                     code: "RESOURCE_EXHAUSTED",

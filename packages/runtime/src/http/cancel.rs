@@ -43,7 +43,7 @@ pub(crate) async fn cancel_execution_handler(
             StatusCode::NOT_FOUND,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(serde_json::json!({
-                "type": "https://xihe.dev/problems/execution-not-found",
+                "type": "about:blank",
                 "title": "Execution not found",
                 "status": 404,
                 "code": "EXECUTION_NOT_FOUND",

@@ -66,7 +66,7 @@ pub async fn handle_write_binary(
             (
                 StatusCode::BAD_REQUEST,
                 Json(serde_json::json!({
-                    "type": "https://xihe.dev/problems/invalid-request",
+                    "type": "about:blank",
                     "title": "Bad Request",
                     "status": 400,
                     "code": "INVALID_REQUEST",

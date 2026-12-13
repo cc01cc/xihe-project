@@ -312,7 +312,7 @@ async def problem_details_handler(request: Request, exc: HTTPException) -> JSONR
         media_type="application/problem+json",
         headers={"X-Request-Id": request_id},
         content={
-            "type": "https://xihe.dev/problems/agent-error",
+            "type": "about:blank",
             "title": "Agent request failed",
             "status": exc.status_code,
             "code": "AGENT_REQUEST_FAILED",
@@ -330,7 +330,7 @@ async def validation_problem_handler(request: Request, exc: RequestValidationErr
         media_type="application/problem+json",
         headers={"X-Request-Id": request_id},
         content={
-            "type": "https://xihe.dev/problems/invalid-request",
+            "type": "about:blank",
             "title": "Invalid request",
             "status": 400,
             "code": "INVALID_REQUEST",
@@ -349,7 +349,7 @@ async def internal_problem_handler(request: Request, exc: Exception) -> JSONResp
         media_type="application/problem+json",
         headers={"X-Request-Id": request_id},
         content={
-            "type": "https://xihe.dev/problems/internal-error",
+            "type": "about:blank",
             "title": "Internal server error",
             "status": 500,
             "code": "INTERNAL_ERROR",

@@ -222,7 +222,7 @@ test.describe("task-1741: Agent model configuration guard", () => {
                     status: 503,
                     contentType: "application/problem+json",
                     body: JSON.stringify({
-                        type: "https://xihe.dev/problems/service-unavailable",
+                        type: "about:blank",
                         title: "Service Unavailable",
                         status: 503,
                         code: "SERVICE_UNAVAILABLE",

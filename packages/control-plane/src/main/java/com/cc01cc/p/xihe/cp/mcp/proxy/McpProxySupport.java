@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -366,7 +365,7 @@ public class McpProxySupport {
             requestId = UUID.randomUUID().toString();
         }
         ObjectNode problem = objectMapper.createObjectNode();
-        problem.put("type", "https://xihe.dev/problems/" + code.toLowerCase(Locale.ROOT));
+        problem.put("type", "about:blank");
         problem.put("title", "Request failed");
         problem.put("status", status.value());
         problem.put("code", code);

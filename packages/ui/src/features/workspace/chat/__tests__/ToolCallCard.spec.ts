@@ -457,7 +457,7 @@ describe("ToolCallCard job output", () => {
         const { ApiError } = await import("../../../../composables/api");
         getJobOutput.mockRejectedValueOnce(
             new ApiError({
-                type: "https://xihe.dev/problems/output-expired",
+                type: "about:blank",
                 title: "Conflict",
                 status: 409,
                 detail: "output expired",
@@ -578,7 +578,7 @@ describe("ToolCallCard job cancel", () => {
         const { ApiError } = await import("../../../../composables/api");
         cancelJob.mockRejectedValueOnce(
             new ApiError({
-                type: "https://xihe.dev/problems/job-cancel-unconfirmed",
+                type: "about:blank",
                 title: "Bad Gateway",
                 status: 502,
                 detail: "unconfirmed",
@@ -604,7 +604,7 @@ describe("ToolCallCard job cancel", () => {
         const { ApiError } = await import("../../../../composables/api");
         cancelJob.mockRejectedValueOnce(
             new ApiError({
-                type: "https://xihe.dev/problems/runtime-unavailable",
+                type: "about:blank",
                 title: "Bad Gateway",
                 status: 502,
                 detail: "unreachable",

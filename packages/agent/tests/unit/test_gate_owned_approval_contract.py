@@ -83,7 +83,7 @@ def _future_iso(seconds: float = 30.0) -> str:
 
 def _gate_problem(tool: str, **overrides) -> dict:
     problem = {
-        "type": "https://xihe.dev/problems/approval_required",
+        "type": "about:blank",
         "title": "Request failed",
         "status": 409,
         "code": "APPROVAL_REQUIRED",
